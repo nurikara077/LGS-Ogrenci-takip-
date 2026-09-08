@@ -31,9 +31,12 @@ export const InstituteDashboard: React.FC<InstituteDashboardProps> = ({ onSelect
     studyRecords 
   } = useApp();
 
-  const currentOrg = organizations[0];
-  const institutionStudents = studentProfiles.filter((s) => s.organizationId === currentOrg?.id);
-  const institutionTeachers = teacherProfiles.filter((t) => t.organizationId === currentOrg?.id);
+  const currentOrg = organizations.find((organization) => organization.id === currentUser.organizationId) || organizations[0];
+  const institutionUsers = users.filter((user) => user.organizationId === currentOrg?.id);
+  const institutionUserIds = new Set(institutionUsers.map((user) => user.id));
+  const institutionStudents = studentProfiles.filter((student) => institutionUserIds.has(student.userId));
+  const institutionTeachers = teacherProfiles.filter((teacher) => institutionUserIds.has(teacher.userId));
+  const institutionClasses = classes.filter((classItem) => classItem.organizationId === currentOrg?.id);
   const [isDbModalOpen, setIsDbModalOpen] = useState(false);
 
   // Overall statistics
@@ -134,7 +137,7 @@ export const InstituteDashboard: React.FC<InstituteDashboardProps> = ({ onSelect
             </div>
           </div>
           <div className="flex items-baseline gap-2">
-            <span className="text-3xl font-bold text-slate-900">{classes.length}</span>
+            <span className="text-3xl font-bold text-slate-900">{institutionClasses.length}</span>
             <span className="text-xs text-slate-500 font-medium">şube</span>
           </div>
           <div className="text-xs text-purple-700 font-medium">8-A ve 8-B</div>
@@ -162,7 +165,7 @@ export const InstituteDashboard: React.FC<InstituteDashboardProps> = ({ onSelect
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {classes.map((cls) => {
+              {institutionClasses.map((cls) => {
                 const sInClass = studentProfiles.filter((s) => s.classId === cls.id);
                 const sIds = sInClass.map((s) => s.id);
                 const classTasks = dailyTasks.filter((t) => sIds.includes(t.studentId));

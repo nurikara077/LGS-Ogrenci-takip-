@@ -16,6 +16,7 @@ import {
   LogOut,
   AlertTriangle
 } from 'lucide-react';
+import { DEFAULT_SIMULATION_DATE } from '../utils/dateUtils';
 
 interface NavbarProps {
   activeTab: string;
@@ -24,14 +25,27 @@ interface NavbarProps {
 }
 
 export const Navbar: React.FC<NavbarProps> = ({ activeTab, setActiveTab, onOpenNotifications }) => {
-  const { currentUser, switchUser, logout, users, notifications, dailyTasks, studentProfiles, isTaskOverdue } = useApp();
+  const {
+    currentUser,
+    switchUser,
+    logout,
+    users,
+    notifications,
+    dailyTasks,
+    studentProfiles,
+    teacherProfiles,
+    teacherClassRelations,
+    classes,
+    organizations,
+    isTaskOverdue,
+  } = useApp();
   const [showUserMenu, setShowUserMenu] = useState(false);
 
   const unreadNotifs = notifications.filter((n) => n.userId === currentUser.id && !n.isRead).length;
 
   const currentStudent = studentProfiles.find((sp) => sp.userId === currentUser.id);
   const overdueCount = currentUser.role === 'STUDENT' && currentStudent
-    ? dailyTasks.filter((t) => t.studentId === currentStudent.id && !t.isDeleted && isTaskOverdue(t, '2026-08-31')).length
+    ? dailyTasks.filter((t) => t.studentId === currentStudent.id && !t.isDeleted && isTaskOverdue(t, DEFAULT_SIMULATION_DATE)).length
     : 0;
 
   const roleLabelMap: Record<string, string> = {
@@ -347,7 +361,17 @@ export const Navbar: React.FC<NavbarProps> = ({ activeTab, setActiveTab, onOpenN
                   <div className="max-h-80 overflow-y-auto py-1">
                     {users
                       .filter((u) => ['INSTITUTE_ADMIN', 'TEACHER', 'STUDENT'].includes(u.role))
-                      .map((u) => (
+                      .map((u) => {
+                        const organization = organizations.find((item) => item.id === u.organizationId);
+                        const studentProfile = studentProfiles.find((profile) => profile.userId === u.id);
+                        const teacherProfile = teacherProfiles.find((profile) => profile.userId === u.id);
+                        const teacherClassRelation = teacherClassRelations.find((relation) => relation.teacherId === teacherProfile?.id);
+                        const className = classes.find((classItem) => classItem.id === (studentProfile?.classId || teacherClassRelation?.classId))?.name;
+                        const locationLabel = className
+                          ? `${className} • ${organization?.name || 'Kurum'}`
+                          : organization?.name || 'Bireysel Özel Ders';
+
+                        return (
                         <button
                           key={u.id}
                           onClick={() => {
@@ -369,14 +393,15 @@ export const Navbar: React.FC<NavbarProps> = ({ activeTab, setActiveTab, onOpenN
                           <div className="flex-1 min-w-0">
                             <div className="text-xs font-semibold truncate">{u.fullName}</div>
                             <div className="text-[11px] text-slate-500">
-                              {roleLabelMap[u.role]} • {u.organizationId ? '8-A Kurum' : 'Bireysel Özel'}
+                              {roleLabelMap[u.role]} • {locationLabel}
                             </div>
                           </div>
                           {u.id === currentUser.id && (
                             <CheckCircle2 className="w-4 h-4 text-blue-600 shrink-0" />
                           )}
                         </button>
-                      ))}
+                        );
+                      })}
                   </div>
 
                   <div className="p-2 border-t border-slate-100 bg-slate-50/50 flex flex-col gap-1.5">

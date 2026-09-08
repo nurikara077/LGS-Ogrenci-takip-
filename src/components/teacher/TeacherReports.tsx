@@ -52,6 +52,11 @@ export const TeacherReports: React.FC<TeacherReportsProps> = ({ onSelectStudent 
 
   // Overdue incomplete tasks
   const overdueTasks = dailyTasks.filter((t) => !t.isCompleted && t.taskDate <= '2026-09-01');
+  const questionDataMessage = totalPlannedQuestions === 0
+    ? 'Henüz hedef tanımlanmamış'
+    : totalActualQuestions === 0
+      ? 'Henüz çalışma kaydı yok'
+      : null;
 
   return (
     <div className="space-y-6">
@@ -102,13 +107,19 @@ export const TeacherReports: React.FC<TeacherReportsProps> = ({ onSelectStudent 
           <div className="flex items-center justify-between text-xs font-semibold text-slate-500 uppercase">
             <span>Soru Başarısı</span>
             <span className="text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded font-bold">
-              %{overallQuestionRate}
+              {questionDataMessage || `%${overallQuestionRate}`}
             </span>
           </div>
           <div className="flex items-baseline justify-between">
             <div>
-              <span className="text-2xl font-bold text-slate-900">{totalActualQuestions}</span>
-              <span className="text-xs text-slate-400 ml-1">çözüldü</span>
+              {questionDataMessage ? (
+                <span className="text-sm font-semibold text-slate-500">{questionDataMessage}</span>
+              ) : (
+                <>
+                  <span className="text-2xl font-bold text-slate-900">{totalActualQuestions}</span>
+                  <span className="text-xs text-slate-400 ml-1">çözüldü</span>
+                </>
+              )}
             </div>
             <div className="text-right">
               <span className="text-sm font-semibold text-slate-500">Hedef: {totalPlannedQuestions}</span>
@@ -204,7 +215,11 @@ export const TeacherReports: React.FC<TeacherReportsProps> = ({ onSelectStudent 
                     <div>
                       <div className="font-semibold text-slate-900 text-sm">{user?.fullName}</div>
                       <div className="text-xs text-slate-500">
-                        {summary.actualQuestions} / {summary.plannedQuestions} Soru • {summary.actualMinutes} dk
+                        {summary.plannedQuestions === 0
+                          ? 'Henüz hedef tanımlanmamış'
+                          : summary.actualQuestions === 0
+                            ? 'Henüz çalışma kaydı yok'
+                            : `${summary.actualQuestions} / ${summary.plannedQuestions} Soru • ${summary.actualMinutes} dk`}
                       </div>
                     </div>
                   </div>
@@ -212,7 +227,13 @@ export const TeacherReports: React.FC<TeacherReportsProps> = ({ onSelectStudent 
                   <div className="flex items-center gap-4">
                     <div className="text-right">
                       <div className="text-xs font-bold text-slate-800 flex items-center justify-end gap-1">
-                        <span>{summary.questionDisplayText} Soru</span>
+                        <span>
+                          {summary.plannedQuestions === 0
+                            ? 'Henüz hedef tanımlanmamış'
+                            : summary.actualQuestions === 0
+                              ? 'Henüz çalışma kaydı yok'
+                              : `${summary.questionDisplayText} Soru`}
+                        </span>
                         {summary.isQuestionOverTarget && (
                           <span className="text-[10px] text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded border border-emerald-200 font-bold">
                             {summary.questionExtraBadgeText}
