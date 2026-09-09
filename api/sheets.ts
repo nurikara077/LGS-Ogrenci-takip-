@@ -18,6 +18,20 @@ function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : 'Google Sheets servisine bağlanılamadı.';
 }
 
+function upstreamErrorMessage(payload: unknown): string | undefined {
+  if (!payload || typeof payload !== 'object') return undefined;
+  const record = payload as Record<string, unknown>;
+  for (const key of ['error', 'message', 'details']) {
+    const value = record[key];
+    if (typeof value === 'string' && value.trim()) return value.trim();
+    if (value && typeof value === 'object') {
+      const nested = upstreamErrorMessage(value);
+      if (nested) return nested;
+    }
+  }
+  return undefined;
+}
+
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (req.method !== 'POST') {
     res.setHeader('Allow', 'POST');
@@ -52,8 +66,13 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     } catch {
       return res.status(502).json({success: false, error: 'Apps Script geçerli JSON döndürmedi.'});
     }
-    if (!upstream.ok || (payload && typeof payload === 'object' && 'success' in payload && payload.success === false)) {
-      return res.status(upstream.ok ? 502 : upstream.status).json({success: false, error: 'Google Sheets isteği başarısız oldu.', details: payload});
+    const upstreamFailed = !upstream.ok || (payload && typeof payload === 'object' && 'success' in payload && payload.success === false);
+    if (upstreamFailed) {
+      return res.status(upstream.ok ? 502 : upstream.status).json({
+        success: false,
+        error: upstreamErrorMessage(payload) || `Google Sheets isteği başarısız oldu (HTTP ${upstream.status}).`,
+        upstreamStatus: upstream.status,
+      });
     }
     return res.status(200).json(payload);
   } catch (error) {
