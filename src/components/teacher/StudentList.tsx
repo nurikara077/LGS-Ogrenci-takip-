@@ -77,7 +77,7 @@ export const StudentList: React.FC<StudentListProps> = ({ onSelectStudent, onOpe
     return true;
   });
 
-  const handleAddSubmit = (e: React.FormEvent) => {
+  const handleAddSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setFormError('');
 
@@ -87,7 +87,7 @@ export const StudentList: React.FC<StudentListProps> = ({ onSelectStudent, onOpe
     }
 
     try {
-      const newSp = addStudent({
+      await addStudent({
         fullName: fullName.trim(),
         phone: phone.trim() || undefined,
         classId: isIndependent ? undefined : classId,

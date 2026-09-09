@@ -48,6 +48,71 @@ describe('GoogleSheetsDataStore', () => {
     }));
   });
 
+  it('yeni kullanıcı ve öğrenci kayıtlarını ilgili Google Sheets sekmelerine gönderir', async () => {
+    const fetchMock = vi.fn()
+      .mockImplementationOnce(() => response({success: true, data: {
+        id: 'user-student-1',
+        email: 'yeni.ogrenci@okul.k12.tr',
+        fullName: 'Yeni Öğrenci',
+        role: 'STUDENT',
+        organizationId: 'org-1',
+        createdAt: '2026-09-09T00:00:00.000Z',
+        isActive: true,
+      }}))
+      .mockImplementationOnce(() => response({success: true, data: {
+        id: 'sp-1',
+        userId: 'user-student-1',
+        studentNumber: '100',
+        organizationId: 'org-1',
+      }}));
+    vi.stubGlobal('fetch', fetchMock);
+    const store = new GoogleSheetsDataStore(fallback);
+
+    await store.users.create({
+      id: 'user-student-1',
+      email: 'yeni.ogrenci@okul.k12.tr',
+      fullName: 'Yeni Öğrenci',
+      role: 'STUDENT',
+      organizationId: 'org-1',
+      createdAt: '2026-09-09T00:00:00.000Z',
+      isActive: true,
+    });
+    await store.studentProfiles.create({
+      id: 'sp-1',
+      userId: 'user-student-1',
+      studentNumber: '100',
+      organizationId: 'org-1',
+    });
+
+    expect(fetchMock).toHaveBeenNthCalledWith(1, '/api/sheets', expect.objectContaining({
+      body: JSON.stringify({
+        action: 'create',
+        entity: 'Kullanicilar',
+        data: {
+          id: 'user-student-1',
+          email: 'yeni.ogrenci@okul.k12.tr',
+          fullName: 'Yeni Öğrenci',
+          role: 'STUDENT',
+          organizationId: 'org-1',
+          createdAt: '2026-09-09T00:00:00.000Z',
+          isActive: true,
+        },
+      }),
+    }));
+    expect(fetchMock).toHaveBeenNthCalledWith(2, '/api/sheets', expect.objectContaining({
+      body: JSON.stringify({
+        action: 'create',
+        entity: 'Ogrenciler',
+        data: {
+          id: 'sp-1',
+          userId: 'user-student-1',
+          studentNumber: '100',
+          organizationId: 'org-1',
+        },
+      }),
+    }));
+  });
+
   it('geçersiz JSON ve API hatasını anlaşılır Error olarak döndürür', async () => {
     vi.stubGlobal('fetch', vi.fn(() => Promise.resolve({ok: true, text: () => Promise.resolve('not-json')})));
     const store = new GoogleSheetsDataStore(fallback);

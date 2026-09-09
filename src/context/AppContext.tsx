@@ -119,7 +119,7 @@ interface AppContextType {
     studentNumber?: string;
     notes?: string;
     isIndependent: boolean;
-  }) => StudentProfile;
+  }) => Promise<StudentProfile>;
   updateStudentProfile: (studentId: string, updates: Partial<StudentProfile>) => void;
 
   addResource: (resourceData: {
@@ -452,7 +452,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   // Add new student
-  const addStudent = (data: {
+  const addStudent = async (data: {
     fullName: string;
     email?: string;
     phone?: string;
@@ -460,7 +460,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     studentNumber?: string;
     notes?: string;
     isIndependent: boolean;
-  }): StudentProfile => {
+  }): Promise<StudentProfile> => {
     const newUserId = `user-student-${Date.now()}`;
     const newUser: User = {
       id: newUserId,
@@ -480,32 +480,50 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       classId: data.classId,
       studentNumber: data.studentNumber || `${Math.floor(100 + Math.random() * 900)}`,
       notes: data.notes,
+      organizationId: data.isIndependent ? undefined : 'org-1',
     };
 
-    // If teacher added it, relate them
-    const currentTeacherProfile = teacherProfiles.find((tp) => tp.userId === currentUser.id);
-    if (currentTeacherProfile) {
-      const newRelation: TeacherStudentRelation = {
-        id: `tsr-${Date.now()}`,
-        teacherId: currentTeacherProfile.id,
-        studentId: newProfileId,
-        organizationId: data.isIndependent ? undefined : 'org-1',
-        relationType: data.isIndependent ? 'PRIVATE_TUTOR' : 'INSTITUTIONAL',
-        isActive: true,
-      };
-      setTeacherStudentRelations((prev) => [...prev, newRelation]);
-    }
+    let remoteUserCreated = false;
+    try {
+      if (IS_GOOGLE_SHEETS_PROVIDER) {
+        await dataStore.users.create(newUser);
+        remoteUserCreated = true;
+        await dataStore.studentProfiles.create(newProfile);
+      }
 
-    setUsers((prev) => [...prev, newUser]);
-    setStudentProfiles((prev) => [...prev, newProfile]);
-    if ((import.meta as ImportMeta & {env?: Record<string, string | undefined>}).env?.VITE_DATA_STORE_PROVIDER === 'GOOGLE_SHEETS') {
-      void dataStore.studentProfiles.create(newProfile).catch((error: unknown) => {
-        setDataStoreError(error instanceof Error ? error.message : 'Öğrenci Google Sheets kaydına yazılamadı.');
-        setSyncStatus('OFFLINE_FALLBACK');
-      });
-    }
+      const currentTeacherProfile = teacherProfiles.find((tp) => tp.userId === currentUser.id);
+      const newRelation: TeacherStudentRelation | undefined = currentTeacherProfile
+        ? {
+            id: `tsr-${Date.now()}`,
+            teacherId: currentTeacherProfile.id,
+            studentId: newProfileId,
+            organizationId: data.isIndependent ? undefined : 'org-1',
+            relationType: data.isIndependent ? 'PRIVATE_TUTOR' : 'INSTITUTIONAL',
+            isActive: true,
+          }
+        : undefined;
 
-    return newProfile;
+      setUsers((prev) => [...prev, newUser]);
+      setStudentProfiles((prev) => [...prev, newProfile]);
+      if (newRelation) {
+        setTeacherStudentRelations((prev) => [...prev, newRelation]);
+      }
+      setDataStoreError(undefined);
+      setSyncStatus('ONLINE_SYNCED');
+      return newProfile;
+    } catch (error: unknown) {
+      if (IS_GOOGLE_SHEETS_PROVIDER && remoteUserCreated) {
+        try {
+          await dataStore.users.delete(newUserId);
+        } catch {
+          // Keep the original write error; do not hide it with rollback failure.
+        }
+      }
+      const message = error instanceof Error ? error.message : 'Öğrenci Google Sheets kayıtlarına yazılamadı.';
+      setDataStoreError(message);
+      setSyncStatus('OFFLINE_FALLBACK');
+      throw new Error(message);
+    }
   };
 
   // Add new resource with topics

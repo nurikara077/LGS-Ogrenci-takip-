@@ -138,7 +138,7 @@ class GoogleOrganizationRepository extends GoogleSheetsRepository<Organization> 
 
 class GoogleUserRepository extends GoogleSheetsRepository<User> implements IUserRepository {
   constructor() {
-    super('Kullanicilar', mapUser, ['list', 'get']);
+    super('Kullanicilar', mapUser, ['list', 'get', 'create', 'delete']);
   }
 
   async findByUsername(username: string): Promise<User | null> {
