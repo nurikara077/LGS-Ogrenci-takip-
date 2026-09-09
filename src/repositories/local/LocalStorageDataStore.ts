@@ -2,7 +2,7 @@
  * LocalStorage DataStore (Unit of Work / Repository Registry)
  * 
  * Central data registry coordinating all 19 entity repositories under a single unified interface.
- * Matches existing LocalStorage keys ('ogrenci_takip_state_v1_*') and initial seed fallback behavior.
+ * Uses the production LocalStorage namespace and a minimal admin-only seed.
  */
 
 import { IDataStore } from '../interfaces/IRepository';
@@ -48,7 +48,7 @@ import {
   initialAuditLogs,
 } from '../../data/productionSeed';
 
-export const APP_STORAGE_KEY_PREFIX = 'ogrenci_takip_state_v1';
+export const APP_STORAGE_KEY_PREFIX = 'ogrenci_takip_state_v2';
 
 export class LocalStorageDataStore implements IDataStore {
   public organizations: LocalStorageOrganizationRepository;

@@ -82,6 +82,7 @@ import {
   initialStudyRecords,
   initialNotifications,
   initialAuditLogs,
+  isDemoUser,
 } from '../data/productionSeed';
 
 interface AppContextType {
@@ -314,84 +315,51 @@ interface AppContextType {
 
 const AppContext = createContext<AppContextType | undefined>(undefined);
 
-const STORAGE_KEY = 'ogrenci_takip_state_v1';
+const STORAGE_KEY = 'ogrenci_takip_state_v2';
+const IS_GOOGLE_SHEETS_PROVIDER = (import.meta as ImportMeta & {env?: Record<string, string | undefined>}).env?.VITE_DATA_STORE_PROVIDER === 'GOOGLE_SHEETS';
+
+function loadLocalArray<T>(suffix: string, seed: T[]): T[] {
+  if (IS_GOOGLE_SHEETS_PROVIDER) return [...seed];
+  const saved = localStorage.getItem(`${STORAGE_KEY}_${suffix}`);
+  if (!saved) return [...seed];
+  try {
+    const parsed = JSON.parse(saved);
+    return Array.isArray(parsed) ? parsed : [...seed];
+  } catch {
+    return [...seed];
+  }
+}
 
 export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const dataStore = getDataStore();
-  // Load state from localStorage or initialize with seed data
-  const [users, setUsers] = useState<User[]>(() => {
-    const saved = localStorage.getItem(`${STORAGE_KEY}_users`);
-    return saved ? JSON.parse(saved) : initialUsers;
-  });
+  const [users, setUsers] = useState<User[]>(() => loadLocalArray('users', initialUsers));
 
   const [currentUserId, setCurrentUserId] = useState<string>(() => {
-    return localStorage.getItem(`${STORAGE_KEY}_currentUserId`) || 'user-admin-kurum';
+    return IS_GOOGLE_SHEETS_PROVIDER ? 'user-admin-kurum' : localStorage.getItem(`${STORAGE_KEY}_currentUserId`) || 'user-admin-kurum';
   });
 
   const [isAuthenticated, setIsAuthenticated] = useState<boolean>(() => {
-    const saved = localStorage.getItem(`${STORAGE_KEY}_isAuthenticated`);
+    const saved = IS_GOOGLE_SHEETS_PROVIDER ? null : localStorage.getItem(`${STORAGE_KEY}_isAuthenticated`);
     return saved !== null ? saved === 'true' : false;
   });
 
   const [organizations, setOrganizations] = useState<Organization[]>(initialOrganizations);
-  const [classes, setClasses] = useState<Class[]>(() => {
-    const saved = localStorage.getItem(`${STORAGE_KEY}_classes`);
-    return saved ? JSON.parse(saved) : initialClasses;
-  });
-  const [subjects, setSubjects] = useState<Subject[]>(initialSubjects);
-  const [teacherProfiles, setTeacherProfiles] = useState<TeacherProfile[]>(initialTeacherProfiles);
-  const [studentProfiles, setStudentProfiles] = useState<StudentProfile[]>(() => {
-    const saved = localStorage.getItem(`${STORAGE_KEY}_studentProfiles`);
-    return saved ? JSON.parse(saved) : initialStudentProfiles;
-  });
-  const [teacherClassRelations, setTeacherClassRelations] = useState<TeacherClassRelation[]>(() => {
-    const saved = localStorage.getItem(`${STORAGE_KEY}_tcr`);
-    return saved ? JSON.parse(saved) : initialTeacherClassRelations;
-  });
-  const [teacherStudentRelations, setTeacherStudentRelations] = useState<TeacherStudentRelation[]>(() => {
-    const saved = localStorage.getItem(`${STORAGE_KEY}_tsr`);
-    return saved ? JSON.parse(saved) : initialTeacherStudentRelations;
-  });
-  const [resources, setResources] = useState<Resource[]>(() => {
-    const saved = localStorage.getItem(`${STORAGE_KEY}_resources`);
-    return saved ? JSON.parse(saved) : initialResources;
-  });
-  const [teacherResources, setTeacherResources] = useState<TeacherResource[]>(() => {
-    const saved = localStorage.getItem(`${STORAGE_KEY}_teacherResources`);
-    return saved ? JSON.parse(saved) : initialTeacherResources;
-  });
-  const [resourceTopics, setResourceTopics] = useState<ResourceTopic[]>(() => {
-    const saved = localStorage.getItem(`${STORAGE_KEY}_topics`);
-    return saved ? JSON.parse(saved) : initialResourceTopics;
-  });
-  const [studentResources, setStudentResources] = useState<StudentResource[]>(() => {
-    const saved = localStorage.getItem(`${STORAGE_KEY}_studentResources`);
-    return saved ? JSON.parse(saved) : initialStudentResources;
-  });
-  const [studentCompletedPages, setStudentCompletedPages] = useState<StudentCompletedPage[]>(() => {
-    const saved = localStorage.getItem(`${STORAGE_KEY}_completedPages`);
-    return saved ? JSON.parse(saved) : initialStudentCompletedPages;
-  });
-  const [weeklyPlans, setWeeklyPlans] = useState<WeeklyPlan[]>(() => {
-    const saved = localStorage.getItem(`${STORAGE_KEY}_weeklyPlans`);
-    return saved ? JSON.parse(saved) : initialWeeklyPlans;
-  });
-  const [dailyTasks, setDailyTasks] = useState<DailyTask[]>(() => {
-    const saved = localStorage.getItem(`${STORAGE_KEY}_dailyTasks`);
-    return saved ? JSON.parse(saved) : initialDailyTasks;
-  });
-  const [studyRecords, setStudyRecords] = useState<StudyRecord[]>(() => {
-    const saved = localStorage.getItem(`${STORAGE_KEY}_studyRecords`);
-    return saved ? JSON.parse(saved) : initialStudyRecords;
-  });
-  const [notifications, setNotifications] = useState<Notification[]>(() => {
-    const saved = localStorage.getItem(`${STORAGE_KEY}_notifications`);
-    return saved ? JSON.parse(saved) : initialNotifications;
-  });
-  const [auditLogs, setAuditLogs] = useState<AuditLog[]>(() => {
-    const saved = localStorage.getItem(`${STORAGE_KEY}_auditLogs`);
-    return saved ? JSON.parse(saved) : initialAuditLogs;
-  });
+  const [classes, setClasses] = useState<Class[]>(() => loadLocalArray('classes', initialClasses));
+  const [subjects, setSubjects] = useState<Subject[]>(() => loadLocalArray('subjects', initialSubjects));
+  const [teacherProfiles, setTeacherProfiles] = useState<TeacherProfile[]>(() => loadLocalArray('teacherProfiles', initialTeacherProfiles));
+  const [studentProfiles, setStudentProfiles] = useState<StudentProfile[]>(() => loadLocalArray('studentProfiles', initialStudentProfiles));
+  const [teacherClassRelations, setTeacherClassRelations] = useState<TeacherClassRelation[]>(() => loadLocalArray('tcr', initialTeacherClassRelations));
+  const [teacherStudentRelations, setTeacherStudentRelations] = useState<TeacherStudentRelation[]>(() => loadLocalArray('tsr', initialTeacherStudentRelations));
+  const [resources, setResources] = useState<Resource[]>(() => loadLocalArray('resources', initialResources));
+  const [teacherResources, setTeacherResources] = useState<TeacherResource[]>(() => loadLocalArray('teacherResources', initialTeacherResources));
+  const [resourceTopics, setResourceTopics] = useState<ResourceTopic[]>(() => loadLocalArray('topics', initialResourceTopics));
+  const [studentResources, setStudentResources] = useState<StudentResource[]>(() => loadLocalArray('studentResources', initialStudentResources));
+  const [studentCompletedPages, setStudentCompletedPages] = useState<StudentCompletedPage[]>(() => loadLocalArray('completedPages', initialStudentCompletedPages));
+  const [weeklyPlans, setWeeklyPlans] = useState<WeeklyPlan[]>(() => loadLocalArray('weeklyPlans', initialWeeklyPlans));
+  const [dailyTasks, setDailyTasks] = useState<DailyTask[]>(() => loadLocalArray('dailyTasks', initialDailyTasks));
+  const [studyRecords, setStudyRecords] = useState<StudyRecord[]>(() => loadLocalArray('studyRecords', initialStudyRecords));
+  const [notifications, setNotifications] = useState<Notification[]>(() => loadLocalArray('notifications', initialNotifications));
+  const [auditLogs, setAuditLogs] = useState<AuditLog[]>(() => loadLocalArray('auditLogs', initialAuditLogs));
 
   // Production Sync & Connection Status (FAZ 4)
   const [syncStatus, setSyncStatus] = useState<'ONLINE_SYNCED' | 'SYNCING' | 'OFFLINE_FALLBACK'>('ONLINE_SYNCED');
@@ -402,9 +370,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       setSyncStatus('SYNCING');
       Promise.all([dataStore.organizations.getAll(), dataStore.users.getAll(), dataStore.studentProfiles.getAll()])
         .then(([remoteOrganizations, remoteUsers, remoteStudents]) => {
-          setOrganizations(remoteOrganizations);
-          setUsers(remoteUsers.length > 0 ? remoteUsers : initialUsers);
-          setStudentProfiles(remoteStudents);
+          setOrganizations(remoteOrganizations.length > 0 ? remoteOrganizations : initialOrganizations);
+          const activeRemoteUsers = remoteUsers.filter((user) => !isDemoUser(user));
+          const activeUserIds = new Set(activeRemoteUsers.map((user) => user.id));
+          setUsers(activeRemoteUsers.length > 0 ? activeRemoteUsers : initialUsers);
+          setStudentProfiles(remoteStudents.filter((student) => activeUserIds.has(student.userId)));
           setDataStoreError(undefined);
           setSyncStatus('ONLINE_SYNCED');
         })

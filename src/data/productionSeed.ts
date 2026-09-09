@@ -41,6 +41,32 @@ export const initialUsers: User[] = [
   },
 ];
 
+const DEMO_USER_IDS = new Set([
+  'user-teacher-ahmet',
+  'user-teacher-ayse',
+  'user-teacher-mehmet',
+  'user-student-mehmet',
+  'user-student-zeynep',
+  'user-student-can',
+  'user-student-burak',
+  'user-teacher-izmir',
+]);
+
+const DEMO_USER_EMAILS = new Set([
+  'ahmet.yilmaz@tarhankoleji.k12.tr',
+  'ayse.demir@tarhankoleji.k12.tr',
+  'mehmet.kaya@tarhankoleji.k12.tr',
+  'mehmet.ogrenci@okul.k12.tr',
+  'zeynep.ogrenci@okul.k12.tr',
+  'can.berk@gmail.com',
+  'burak.kaya@okul.k12.tr',
+  'selim.izmir@izmirders.k12.tr',
+]);
+
+export function isDemoUser(user: Pick<User, 'id' | 'email'>): boolean {
+  return DEMO_USER_IDS.has(user.id) || DEMO_USER_EMAILS.has(user.email.trim().toLowerCase());
+}
+
 export const initialClasses: Class[] = [];
 export const initialSubjects: Subject[] = [];
 export const initialTeacherProfiles: TeacherProfile[] = [];

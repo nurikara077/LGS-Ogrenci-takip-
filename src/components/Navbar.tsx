@@ -1,10 +1,9 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { useApp } from '../context/AppContext';
 import { 
   GraduationCap, 
   Bell, 
   CheckCircle2, 
-  ArrowRightLeft, 
   BookOpen, 
   Calendar, 
   Users, 
@@ -12,7 +11,6 @@ import {
   Building2, 
   Sparkles,
   Layers,
-  ChevronDown,
   LogOut,
   AlertTriangle
 } from 'lucide-react';
@@ -27,19 +25,12 @@ interface NavbarProps {
 export const Navbar: React.FC<NavbarProps> = ({ activeTab, setActiveTab, onOpenNotifications }) => {
   const {
     currentUser,
-    switchUser,
     logout,
-    users,
     notifications,
     dailyTasks,
     studentProfiles,
-    teacherProfiles,
-    teacherClassRelations,
-    classes,
-    organizations,
     isTaskOverdue,
   } = useApp();
-  const [showUserMenu, setShowUserMenu] = useState(false);
 
   const unreadNotifs = notifications.filter((n) => n.userId === currentUser.id && !n.isRead).length;
 
@@ -312,7 +303,7 @@ export const Navbar: React.FC<NavbarProps> = ({ activeTab, setActiveTab, onOpenN
             )}
           </nav>
 
-          {/* Right Action Bar: Notifications & Demo User Switcher */}
+          {/* Right Action Bar */}
           <div className="flex items-center gap-3">
             {/* Notification Bell */}
             <button
@@ -328,100 +319,22 @@ export const Navbar: React.FC<NavbarProps> = ({ activeTab, setActiveTab, onOpenN
               )}
             </button>
 
-            {/* Quick Role & Persona Switcher */}
-            <div className="relative">
+            <div className="flex items-center gap-2.5">
+              <div className="text-right hidden sm:block">
+                <div className="text-xs font-semibold text-slate-800 line-clamp-1">{currentUser.fullName}</div>
+                <span className={`px-1.5 py-0.2 rounded text-[10px] border ${roleBadgeColor[currentUser.role]}`}>
+                  {roleLabelMap[currentUser.role]}
+                </span>
+              </div>
               <button
-                onClick={() => setShowUserMenu(!showUserMenu)}
-                className="flex items-center gap-2.5 p-1.5 pl-2.5 pr-3 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 transition-colors"
+                type="button"
+                onClick={logout}
+                className="p-2 text-slate-500 hover:text-rose-700 hover:bg-rose-50 rounded-lg transition-colors"
+                title="Oturumu Kapat"
+                aria-label="Oturumu Kapat"
               >
-                <img
-                  src={currentUser.avatarUrl || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150'}
-                  alt={currentUser.fullName}
-                  className="w-7 h-7 rounded-full object-cover border border-slate-300"
-                />
-                <div className="text-left hidden sm:block">
-                  <div className="text-xs font-semibold text-slate-800 line-clamp-1">{currentUser.fullName}</div>
-                  <div className="text-[11px] text-slate-500 flex items-center gap-1">
-                    <span className={`px-1.5 py-0.2 rounded text-[10px] border ${roleBadgeColor[currentUser.role]}`}>
-                      {roleLabelMap[currentUser.role]}
-                    </span>
-                  </div>
-                </div>
-                <ChevronDown className="w-3.5 h-3.5 text-slate-500" />
+                <LogOut className="w-5 h-5" />
               </button>
-
-              {/* User Switcher Dropdown */}
-              {showUserMenu && (
-                <div className="absolute right-0 mt-2 w-72 bg-white rounded-xl shadow-xl border border-slate-200 py-2 z-50 animate-in fade-in slide-in-from-top-2 duration-150">
-                  <div className="px-3 py-2 border-b border-slate-100 text-xs font-semibold text-slate-500 uppercase tracking-wider flex items-center justify-between">
-                    <span>Hızlı Rol & Test Değiştirici</span>
-                    <ArrowRightLeft className="w-3.5 h-3.5 text-slate-400" />
-                  </div>
-
-                  <div className="max-h-80 overflow-y-auto py-1">
-                    {users
-                      .filter((u) => ['INSTITUTE_ADMIN', 'TEACHER', 'STUDENT'].includes(u.role))
-                      .map((u) => {
-                        const organization = organizations.find((item) => item.id === u.organizationId);
-                        const studentProfile = studentProfiles.find((profile) => profile.userId === u.id);
-                        const teacherProfile = teacherProfiles.find((profile) => profile.userId === u.id);
-                        const teacherClassRelation = teacherClassRelations.find((relation) => relation.teacherId === teacherProfile?.id);
-                        const className = classes.find((classItem) => classItem.id === (studentProfile?.classId || teacherClassRelation?.classId))?.name;
-                        const locationLabel = className
-                          ? `${className} • ${organization?.name || 'Kurum'}`
-                          : organization?.name || 'Bireysel Özel Ders';
-
-                        return (
-                        <button
-                          key={u.id}
-                          onClick={() => {
-                            switchUser(u.id);
-                            setShowUserMenu(false);
-                            if (u.role === 'TEACHER') setActiveTab('teacher-dashboard');
-                            else if (u.role === 'STUDENT') setActiveTab('student-dashboard');
-                            else if (u.role === 'INSTITUTE_ADMIN') setActiveTab('admin-dashboard');
-                          }}
-                          className={`w-full px-3 py-2 flex items-center gap-2.5 text-left hover:bg-slate-50 transition-colors ${
-                            u.id === currentUser.id ? 'bg-blue-50/70 text-blue-900' : 'text-slate-700'
-                          }`}
-                        >
-                          <img
-                            src={u.avatarUrl || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150'}
-                            alt={u.fullName}
-                            className="w-8 h-8 rounded-full object-cover border border-slate-200"
-                          />
-                          <div className="flex-1 min-w-0">
-                            <div className="text-xs font-semibold truncate">{u.fullName}</div>
-                            <div className="text-[11px] text-slate-500">
-                              {roleLabelMap[u.role]} • {locationLabel}
-                            </div>
-                          </div>
-                          {u.id === currentUser.id && (
-                            <CheckCircle2 className="w-4 h-4 text-blue-600 shrink-0" />
-                          )}
-                        </button>
-                        );
-                      })}
-                  </div>
-
-                  <div className="p-2 border-t border-slate-100 bg-slate-50/50 flex flex-col gap-1.5">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setShowUserMenu(false);
-                        logout();
-                      }}
-                      className="w-full py-1.5 px-2.5 rounded-lg text-xs font-semibold text-rose-700 hover:bg-rose-50 border border-rose-200 transition-colors flex items-center justify-center gap-1.5"
-                    >
-                      <LogOut className="w-3.5 h-3.5" />
-                      <span>Oturumu Kapat (Giriş Ekranına Dön)</span>
-                    </button>
-                    <div className="text-[10px] text-slate-400 text-center">
-                      Tüm rolleri test etmek için profili dilediğiniz an değiştirebilirsiniz.
-                    </div>
-                  </div>
-                </div>
-              )}
             </div>
           </div>
         </div>
