@@ -29,7 +29,8 @@ export const DatabaseStatusModal: React.FC<DatabaseStatusModalProps> = ({ isOpen
     resources, 
     dailyTasks, 
     studyRecords, 
-    users 
+    users,
+    dataStoreError,
   } = useApp();
 
   const [migrationSummary, setMigrationSummary] = useState<MigrationSummary | null>(null);
@@ -172,6 +173,12 @@ export const DatabaseStatusModal: React.FC<DatabaseStatusModalProps> = ({ isOpen
         <div className="p-6 overflow-y-auto space-y-6 text-xs text-slate-700">
           {activeTab === 'status' && (
             <div className="space-y-4">
+              {dataStoreError && (
+                <div className="p-3 bg-rose-50 border border-rose-200 rounded-xl text-rose-800 flex items-start gap-2">
+                  <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+                  <span>{dataStoreError}</span>
+                </div>
+              )}
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                 <div className="p-3.5 bg-slate-50 border border-slate-200 rounded-xl">
                   <span className="text-slate-500 block mb-1">Kurum (Tenant)</span>

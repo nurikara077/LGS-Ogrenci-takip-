@@ -18,3 +18,10 @@ View your app in AI Studio: https://ai.studio/apps/e0acac7c-672b-4a70-a161-10da2
 2. Set the `GEMINI_API_KEY` in [.env.local](.env.local) to your Gemini API key
 3. Run the app:
    `npm run dev`
+
+## Data Provider
+
+The default provider is `LocalStorageDataStore`. To use the Google Sheets integration, set
+`VITE_DATA_STORE_PROVIDER=GOOGLE_SHEETS` and define `GOOGLE_SHEETS_API_TOKEN` and
+`GOOGLE_SHEETS_API_URL` in Vercel. The token is injected only by the `/api/sheets` serverless
+function and is never included in the browser bundle.

@@ -8,8 +8,10 @@ export * from './interfaces/IRepository';
 export * from './local/LocalStorageBaseRepository';
 export * from './local/LocalStorageDomainRepositories';
 export * from './local/LocalStorageDataStore';
+export * from './google/GoogleSheetsDataStore';
 
 import { IDataStore } from './interfaces/IRepository';
+import { GoogleSheetsDataStore } from './google/GoogleSheetsDataStore';
 import { localDataStore } from './local/LocalStorageDataStore';
 
 /**
@@ -18,5 +20,10 @@ import { localDataStore } from './local/LocalStorageDataStore';
  * GoogleSheetsDataStore based on AppSettings or environment configuration.
  */
 export function getDataStore(): IDataStore {
-  return localDataStore;
+  const provider = (import.meta as ImportMeta & {env?: Record<string, string | undefined>}).env?.VITE_DATA_STORE_PROVIDER;
+  return provider === 'GOOGLE_SHEETS'
+    ? googleSheetsDataStore
+    : localDataStore;
 }
+
+export const googleSheetsDataStore = new GoogleSheetsDataStore(localDataStore);

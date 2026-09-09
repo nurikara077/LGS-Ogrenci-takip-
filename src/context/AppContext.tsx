@@ -24,7 +24,7 @@ import {
 } from '../types';
 import { MigrationService, MigrationSummary, BackupData } from '../services/migrationService';
 import { DEFAULT_SIMULATION_DATE } from '../utils/dateUtils';
-import { localDataStore, IDataStore } from '../repositories';
+import { getDataStore, IDataStore } from '../repositories';
 
 export interface TaskRealization {
   actualQuestions: number;
@@ -301,6 +301,7 @@ interface AppContextType {
 
   // Production Infrastructure & Multi-tenant (FAZ 4)
   syncStatus: 'ONLINE_SYNCED' | 'SYNCING' | 'OFFLINE_FALLBACK';
+  dataStoreError?: string;
   runDataMigration: () => MigrationSummary;
   exportBackup: () => BackupData;
   restoreBackup: () => boolean;
@@ -316,6 +317,7 @@ const AppContext = createContext<AppContextType | undefined>(undefined);
 const STORAGE_KEY = 'ogrenci_takip_state_v1';
 
 export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const dataStore = getDataStore();
   // Load state from localStorage or initialize with seed data
   const [users, setUsers] = useState<User[]>(() => {
     const saved = localStorage.getItem(`${STORAGE_KEY}_users`);
@@ -393,6 +395,24 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   // Production Sync & Connection Status (FAZ 4)
   const [syncStatus, setSyncStatus] = useState<'ONLINE_SYNCED' | 'SYNCING' | 'OFFLINE_FALLBACK'>('ONLINE_SYNCED');
+  const [dataStoreError, setDataStoreError] = useState<string>();
+
+  useEffect(() => {
+    if (dataStore === getDataStore() && (import.meta as ImportMeta & {env?: Record<string, string | undefined>}).env?.VITE_DATA_STORE_PROVIDER === 'GOOGLE_SHEETS') {
+      setSyncStatus('SYNCING');
+      Promise.all([dataStore.organizations.getAll(), dataStore.studentProfiles.getAll()])
+        .then(([remoteOrganizations, remoteStudents]) => {
+          setOrganizations(remoteOrganizations);
+          setStudentProfiles(remoteStudents);
+          setDataStoreError(undefined);
+          setSyncStatus('ONLINE_SYNCED');
+        })
+        .catch((error: unknown) => {
+          setDataStoreError(error instanceof Error ? error.message : 'Google Sheets verileri alınamadı.');
+          setSyncStatus('OFFLINE_FALLBACK');
+        });
+    }
+  }, [dataStore]);
 
   // Reactive Data Flow Listener (Requirement 8 - TEST 13)
   useEffect(() => {
@@ -507,6 +527,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
     setUsers((prev) => [...prev, newUser]);
     setStudentProfiles((prev) => [...prev, newProfile]);
+    if ((import.meta as ImportMeta & {env?: Record<string, string | undefined>}).env?.VITE_DATA_STORE_PROVIDER === 'GOOGLE_SHEETS') {
+      void dataStore.studentProfiles.create(newProfile).catch((error: unknown) => {
+        setDataStoreError(error instanceof Error ? error.message : 'Öğrenci Google Sheets kaydına yazılamadı.');
+        setSyncStatus('OFFLINE_FALLBACK');
+      });
+    }
 
     return newProfile;
   };
@@ -2194,6 +2220,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setStudentProfiles((prev) =>
       prev.map((s) => (s.id === studentId ? { ...s, ...updates } : s))
     );
+    if ((import.meta as ImportMeta & {env?: Record<string, string | undefined>}).env?.VITE_DATA_STORE_PROVIDER === 'GOOGLE_SHEETS') {
+      void dataStore.studentProfiles.update(studentId, updates).catch((error: unknown) => {
+        setDataStoreError(error instanceof Error ? error.message : 'Öğrenci Google Sheets kaydı güncellenemedi.');
+        setSyncStatus('OFFLINE_FALLBACK');
+      });
+    }
   };
 
   const addClass = (classData: {
@@ -2592,7 +2624,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const resetToInitialData = () => {
-    localDataStore.resetToInitial().catch(console.error);
+    dataStore.resetToInitial?.().catch(console.error);
     setUsers(initialUsers);
     setClasses(initialClasses);
     setStudentProfiles(initialStudentProfiles);
@@ -2794,11 +2826,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         getResourceProgress,
         getStudentSummary,
         syncStatus,
+        dataStoreError,
         runDataMigration,
         exportBackup,
         restoreBackup,
         checkTenantAccess,
-        dataStore: localDataStore,
+        dataStore,
         resetToInitialData,
       }}
     >

@@ -1,0 +1,62 @@
+type VercelRequest = {method?: string; body?: unknown};
+type VercelResponse = {
+  status: (code: number) => VercelResponse;
+  json: (body: unknown) => VercelResponse;
+  setHeader: (name: string, value: string) => void;
+};
+
+const DEFAULT_APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbyOm2HJzz8qXPW8XeM9zJDubo3qgzyw0vW0gSW-Y9WIktn99GkclK3Ko9eWXjfu_v18/exec';
+const ALLOWED_ENTITIES = new Set([
+  'Kurumlar', 'Kullanicilar', 'Ogrenciler', 'Ogretmenler', 'Siniflar', 'Dersler',
+  'OgretmenOgrenciIliskileri', 'OgretmenSinifIliskileri', 'Kaynaklar', 'KaynakKonulari',
+  'OgretmenKaynakAtamalari', 'OgrenciKaynakAtamalari', 'TamamlananSayfalar',
+  'HaftalikPlanlar', 'Gorevler', 'CalismaKayitlari', 'Bildirimler', 'IslemKayitlari',
+  'UygulamaAyarlari',
+]);
+
+function errorMessage(error: unknown): string {
+  return error instanceof Error ? error.message : 'Google Sheets servisine bağlanılamadı.';
+}
+
+export default async function handler(req: VercelRequest, res: VercelResponse) {
+  if (req.method !== 'POST') {
+    res.setHeader('Allow', 'POST');
+    return res.status(405).json({success: false, error: 'Yalnızca POST istekleri desteklenir.'});
+  }
+
+  let body: Record<string, unknown>;
+  try {
+    body = (typeof req.body === 'string' ? JSON.parse(req.body) : req.body) as Record<string, unknown>;
+  } catch {
+    return res.status(400).json({success: false, error: 'İstek gövdesi geçerli JSON değil.'});
+  }
+  if (!body || typeof body !== 'object' || typeof body.entity !== 'string' || !ALLOWED_ENTITIES.has(body.entity as typeof ALLOWED_ENTITIES extends Set<infer T> ? T : never)) {
+    return res.status(400).json({success: false, error: 'Geçersiz veya desteklenmeyen entity.'});
+  }
+
+  const token = process.env.GOOGLE_SHEETS_API_TOKEN;
+  if (!token) {
+    return res.status(500).json({success: false, error: 'GOOGLE_SHEETS_API_TOKEN Vercel ortamında tanımlı değil.'});
+  }
+
+  try {
+    const upstream = await fetch(process.env.GOOGLE_SHEETS_API_URL || DEFAULT_APPS_SCRIPT_URL, {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({...body, token}),
+    });
+    const text = await upstream.text();
+    let payload: unknown;
+    try {
+      payload = JSON.parse(text);
+    } catch {
+      return res.status(502).json({success: false, error: 'Apps Script geçerli JSON döndürmedi.'});
+    }
+    if (!upstream.ok || (payload && typeof payload === 'object' && 'success' in payload && payload.success === false)) {
+      return res.status(upstream.ok ? 502 : upstream.status).json({success: false, error: 'Google Sheets isteği başarısız oldu.', details: payload});
+    }
+    return res.status(200).json(payload);
+  } catch (error) {
+    return res.status(502).json({success: false, error: errorMessage(error)});
+  }
+}

@@ -1,0 +1,219 @@
+import {
+  Organization,
+  StudentProfile,
+} from '../../types';
+import {
+  IDataStore,
+  IOrganizationRepository,
+  IStudentProfileRepository,
+  IRepository,
+} from '../interfaces/IRepository';
+import {LocalStorageDataStore} from '../local/LocalStorageDataStore';
+
+export const GOOGLE_SHEETS_ENTITIES = [
+  'Kurumlar', 'Kullanicilar', 'Ogrenciler', 'Ogretmenler', 'Siniflar', 'Dersler',
+  'OgretmenOgrenciIliskileri', 'OgretmenSinifIliskileri', 'Kaynaklar', 'KaynakKonulari',
+  'OgretmenKaynakAtamalari', 'OgrenciKaynakAtamalari', 'TamamlananSayfalar',
+  'HaftalikPlanlar', 'Gorevler', 'CalismaKayitlari', 'Bildirimler', 'IslemKayitlari',
+  'UygulamaAyarlari',
+] as const;
+
+const REQUEST_TIMEOUT_MS = 10_000;
+type GoogleEntity = typeof GOOGLE_SHEETS_ENTITIES[number];
+type RemoteItem = Record<string, unknown>;
+
+type ApiRequest = {
+  action: 'list' | 'get' | 'create' | 'update' | 'delete';
+  entity: GoogleEntity;
+  id?: string;
+  data?: RemoteItem;
+};
+
+function mapOrganization(row: RemoteItem): Organization {
+  return {
+    id: String(row.id ?? row.ID ?? ''),
+    name: String(row.name ?? row.ad ?? row.kurumAdi ?? ''),
+    code: String(row.code ?? row.kod ?? ''),
+    logoUrl: row.logoUrl == null ? undefined : String(row.logoUrl),
+    createdAt: String(row.createdAt ?? row.olusturulmaTarihi ?? new Date(0).toISOString()),
+  };
+}
+
+function mapStudent(row: RemoteItem): StudentProfile {
+  return {
+    id: String(row.id ?? row.ID ?? ''),
+    userId: String(row.userId ?? row.kullaniciId ?? ''),
+    classId: row.classId == null && row.sinifId == null ? undefined : String(row.classId ?? row.sinifId),
+    studentNumber: row.studentNumber == null && row.ogrenciNo == null ? undefined : String(row.studentNumber ?? row.ogrenciNo),
+    parentPhone: row.parentPhone == null && row.veliTelefonu == null ? undefined : String(row.parentPhone ?? row.veliTelefonu),
+    notes: row.notes == null && row.notlar == null ? undefined : String(row.notes ?? row.notlar),
+    organizationId: row.organizationId == null && row.kurumId == null ? undefined : String(row.organizationId ?? row.kurumId),
+  };
+}
+
+function toRemoteData(item: object): RemoteItem {
+  return {...item} as RemoteItem;
+}
+
+class GoogleSheetsRepository<T extends object> implements IRepository<T> {
+  constructor(
+    private readonly entity: GoogleEntity,
+    private readonly map: (row: RemoteItem) => T,
+    private readonly allowedActions: ApiRequest['action'][] = ['list', 'get', 'create', 'update', 'delete'],
+  ) {}
+
+  private ensureSupported(action: ApiRequest['action']): void {
+    if (!this.allowedActions.includes(action)) {
+      throw new Error(`${this.entity} için ${action} işlemi henüz desteklenmiyor.`);
+    }
+  }
+
+  async getAll(filter?: (item: T) => boolean): Promise<T[]> {
+    this.ensureSupported('list');
+    const response = await request({action: 'list', entity: this.entity});
+    const rows = extractRows(response).map(this.map);
+    return filter ? rows.filter(filter) : rows;
+  }
+
+  async getById(id: string): Promise<T | null> {
+    this.ensureSupported('get');
+    const response = await request({action: 'get', entity: this.entity, id});
+    const row = extractOne(response);
+    return row ? this.map(row) : null;
+  }
+
+  async create(item: Omit<T, 'id'> & {id?: string}): Promise<T> {
+    this.ensureSupported('create');
+    const response = await request({action: 'create', entity: this.entity, data: toRemoteData(item)});
+    const row = extractOne(response);
+    if (!row) throw new Error('Google Sheets yeni kayıt döndürmedi.');
+    return this.map(row);
+  }
+
+  async update(id: string, updates: Partial<T>): Promise<T> {
+    this.ensureSupported('update');
+    const response = await request({action: 'update', entity: this.entity, id, data: toRemoteData(updates)});
+    const row = extractOne(response);
+    if (!row) throw new Error('Google Sheets güncellenen kaydı döndürmedi.');
+    return this.map(row);
+  }
+
+  async delete(id: string): Promise<boolean> {
+    this.ensureSupported('delete');
+    await request({action: 'delete', entity: this.entity, id});
+    return true;
+  }
+}
+
+class GoogleOrganizationRepository extends GoogleSheetsRepository<Organization> implements IOrganizationRepository {
+  constructor() {
+    super('Kurumlar', mapOrganization, ['list']);
+  }
+
+  async getDefaultOrganization(): Promise<Organization | null> {
+    const organizations = await this.getAll();
+    return organizations[0] ?? null;
+  }
+}
+
+class GoogleStudentRepository extends GoogleSheetsRepository<StudentProfile> implements IStudentProfileRepository {
+  constructor() {
+    super('Ogrenciler', mapStudent, ['list', 'get', 'create', 'update']);
+  }
+
+  async getByUserId(userId: string): Promise<StudentProfile | null> {
+    return (await this.getAll((student) => student.userId === userId))[0] ?? null;
+  }
+
+  async getByClassId(classId: string): Promise<StudentProfile[]> {
+    return this.getAll((student) => student.classId === classId);
+  }
+}
+
+function extractRows(response: unknown): RemoteItem[] {
+  if (Array.isArray(response)) return response as RemoteItem[];
+  if (response && typeof response === 'object' && Array.isArray((response as {data?: unknown}).data)) {
+    return (response as {data: RemoteItem[]}).data;
+  }
+  return [];
+}
+
+function extractOne(response: unknown): RemoteItem | null {
+  if (response && typeof response === 'object' && (response as {data?: unknown}).data && !Array.isArray((response as {data: unknown}).data)) {
+    return (response as {data: RemoteItem}).data;
+  }
+  return response && typeof response === 'object' && !Array.isArray(response) ? response as RemoteItem : null;
+}
+
+async function request(payload: ApiRequest): Promise<unknown> {
+  const controller = new AbortController();
+  const timeout = globalThis.setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+  try {
+    const response = await fetch('/api/sheets', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify(payload),
+      signal: controller.signal,
+    });
+    const text = await response.text();
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(text);
+    } catch {
+      throw new Error('Google Sheets servisi geçerli JSON döndürmedi.');
+    }
+    if (!response.ok || !parsed || typeof parsed !== 'object' || (parsed as {success?: unknown}).success === false) {
+      const message = parsed && typeof parsed === 'object' && typeof (parsed as {error?: unknown}).error === 'string'
+        ? (parsed as {error: string}).error
+        : 'Google Sheets isteği başarısız oldu.';
+      throw new Error(message);
+    }
+    return parsed;
+  } catch (error) {
+    if (error instanceof DOMException && error.name === 'AbortError') {
+      throw new Error('Google Sheets isteği zaman aşımına uğradı.');
+    }
+    if (error instanceof TypeError) {
+      throw new Error('Google Sheets servisine ulaşılamadı.');
+    }
+    throw error;
+  } finally {
+    globalThis.clearTimeout(timeout);
+  }
+}
+
+export class GoogleSheetsDataStore implements IDataStore {
+  public organizations: IOrganizationRepository;
+  public studentProfiles: IStudentProfileRepository;
+  private readonly fallback: LocalStorageDataStore;
+
+  constructor(fallback: LocalStorageDataStore) {
+    this.fallback = fallback;
+    this.organizations = new GoogleOrganizationRepository();
+    this.studentProfiles = new GoogleStudentRepository();
+  }
+
+  get users() { return this.fallback.users; }
+  get teacherProfiles() { return this.fallback.teacherProfiles; }
+  get teacherStudentRelations() { return this.fallback.teacherStudentRelations; }
+  get teacherClassRelations() { return this.fallback.teacherClassRelations; }
+  get classes() { return this.fallback.classes; }
+  get subjects() { return this.fallback.subjects; }
+  get resources() { return this.fallback.resources; }
+  get resourceTopics() { return this.fallback.resourceTopics; }
+  get teacherResources() { return this.fallback.teacherResources; }
+  get studentResources() { return this.fallback.studentResources; }
+  get studentCompletedPages() { return this.fallback.studentCompletedPages; }
+  get weeklyPlans() { return this.fallback.weeklyPlans; }
+  get dailyTasks() { return this.fallback.dailyTasks; }
+  get studyRecords() { return this.fallback.studyRecords; }
+  get notifications() { return this.fallback.notifications; }
+  get auditLogs() { return this.fallback.auditLogs; }
+  get appSettings() { return this.fallback.appSettings; }
+
+  async isReady(): Promise<boolean> { return true; }
+  async sync(): Promise<{success: boolean; syncedAt: string}> {
+    return {success: true, syncedAt: new Date().toISOString()};
+  }
+  async resetToInitial(): Promise<boolean> { return this.fallback.resetToInitial(); }
+}
