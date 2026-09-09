@@ -4,12 +4,6 @@ import {
   GraduationCap, 
   LogIn, 
   ShieldCheck, 
-  UserCheck, 
-  BookOpen, 
-  Building2, 
-  Sparkles, 
-  ArrowRight,
-  CheckCircle2,
   Lock,
   Mail,
   AlertCircle
@@ -20,19 +14,19 @@ interface LoginViewProps {
 }
 
 export const LoginView: React.FC<LoginViewProps> = ({ onLoginSuccess }) => {
-  const { users, login, switchUser } = useApp();
-  const [email, setEmail] = useState('ahmet.yilmaz@tarhankoleji.k12.tr');
-  const [password, setPassword] = useState('123456');
+  const { login } = useApp();
+  const [email, setEmail] = useState('nuri.kara@tarhankoleji.k12.tr');
+  const [password, setPassword] = useState('');
   const [errorMessage, setErrorMessage] = useState('');
   const [isLoading, setIsLoading] = useState(false);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMessage('');
     setIsLoading(true);
 
-    setTimeout(() => {
-      const res = login(email.trim(), password);
+    setTimeout(async () => {
+      const res = await login(email.trim(), password);
       setIsLoading(false);
       if (!res.success) {
         setErrorMessage(res.message || 'Geçersiz e-posta adresi veya şifre.');
@@ -41,89 +35,6 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLoginSuccess }) => {
       }
     }, 250);
   };
-
-  const handleQuickLogin = (userEmail: string) => {
-    setEmail(userEmail);
-    setPassword('123456');
-    setErrorMessage('');
-    const res = login(userEmail, '123456');
-    if (res.success && onLoginSuccess) {
-      onLoginSuccess();
-    }
-  };
-
-  const demoAccounts = [
-    {
-      id: 'user-teacher-ahmet',
-      name: 'Ahmet Yılmaz',
-      role: 'TEACHER',
-      roleLabel: 'Öğretmen (Matematik)',
-      email: 'ahmet.yilmaz@tarhankoleji.k12.tr',
-      desc: '8-A Şubesi Matematik Öğretmeni ve Bireysel Özel Ders Eğitmeni',
-      badgeColor: 'bg-blue-50 text-blue-700 border-blue-200',
-      icon: BookOpen,
-    },
-    {
-      id: 'user-teacher-ayse',
-      name: 'Ayşe Demir',
-      role: 'TEACHER',
-      roleLabel: 'Öğretmen (Türkçe)',
-      email: 'ayse.demir@tarhankoleji.k12.tr',
-      desc: '8-A Şubesi Türkçe ve Paragraf Öğretmeni',
-      badgeColor: 'bg-rose-50 text-rose-700 border-rose-200',
-      icon: BookOpen,
-    },
-    {
-      id: 'user-teacher-mehmet',
-      name: 'Mehmet Kaya',
-      role: 'TEACHER',
-      roleLabel: 'Öğretmen (Fen Bilimleri)',
-      email: 'mehmet.kaya@tarhankoleji.k12.tr',
-      desc: '8-A ve 8-B Şubeleri Fen Bilimleri Öğretmeni',
-      badgeColor: 'bg-emerald-50 text-emerald-700 border-emerald-200',
-      icon: BookOpen,
-    },
-    {
-      id: 'user-student-mehmet',
-      name: 'Mehmet Demir',
-      role: 'STUDENT',
-      roleLabel: 'Öğrenci (8-A Sınıfı)',
-      email: 'mehmet.ogrenci@okul.k12.tr',
-      desc: '8-A Kurum Öğrencisi (Ahmet, Ayşe ve Mehmet Hoca dersine girer)',
-      badgeColor: 'bg-teal-50 text-teal-700 border-teal-200',
-      icon: Sparkles,
-    },
-    {
-      id: 'user-student-can',
-      name: 'Can Berk',
-      role: 'STUDENT',
-      roleLabel: 'Öğrenci (Özel Ders)',
-      email: 'can.berk@gmail.com',
-      desc: 'Bireysel Özel Ders Öğrencisi (Yalnızca Ahmet Hoca ile ilişkili)',
-      badgeColor: 'bg-amber-50 text-amber-700 border-amber-200',
-      icon: Sparkles,
-    },
-    {
-      id: 'user-admin-kurum',
-      name: 'Nuri Kara',
-      role: 'INSTITUTE_ADMIN',
-      roleLabel: 'Kurum Yöneticisi',
-      email: 'nuri.kara@tarhankoleji.k12.tr',
-      desc: 'Kurum Yöneticisi (Tarhan Koleji Şube ve Öğretmen Atama Yetkilisi)',
-      badgeColor: 'bg-purple-50 text-purple-700 border-purple-200',
-      icon: Building2,
-    },
-    {
-      id: 'user-teacher-izmir',
-      name: 'Selim Akın',
-      role: 'TEACHER',
-      roleLabel: 'İzmir Şubesi Öğretmeni (Org 2)',
-      email: 'selim.izmir@izmirders.k12.tr',
-      desc: 'Farklı Kurum (İzmir Fen Akademi) - Multi-tenant izolasyon testi için',
-      badgeColor: 'bg-orange-50 text-orange-700 border-orange-200',
-      icon: BookOpen,
-    },
-  ];
 
   return (
     <div className="min-h-[85vh] flex flex-col justify-center items-center py-10 px-4 sm:px-6">
@@ -172,7 +83,6 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLoginSuccess }) => {
             <div className="space-y-1.5">
               <div className="flex items-center justify-between">
                 <label className="text-xs font-semibold text-slate-700">Şifre</label>
-                <span className="text-[11px] text-slate-400">Demo şifresi: 123456</span>
               </div>
               <div className="relative">
                 <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
@@ -207,56 +117,6 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLoginSuccess }) => {
               Öğretmenler yalnızca yetkili oldukları öğrencileri ve kendi atadıkları görevleri yönetebilir. 
               Öğrenciler yalnızca kendi çalışma kayıtlarını görebilir ve düzenleyebilir.
             </p>
-          </div>
-        </div>
-
-        {/* Right Column: Quick Demo Switcher Cards */}
-        <div className="lg:col-span-6 space-y-4">
-          <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-3">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <UserCheck className="w-4 h-4 text-purple-600" />
-                <h2 className="font-bold text-slate-900 text-sm">Hızlı Test / Demo Hesapları</h2>
-              </div>
-              <span className="text-[11px] text-slate-400 font-medium">Tek tıkla giriş</span>
-            </div>
-            <p className="text-xs text-slate-500">
-              FAZ 1 gereksinimlerini hemen test etmek için istediğiniz role tıklayın:
-            </p>
-
-            <div className="space-y-2.5 pt-1">
-              {demoAccounts.map((account) => {
-                const IconComponent = account.icon;
-                const isSelected = email === account.email;
-
-                return (
-                  <button
-                    key={account.id}
-                    type="button"
-                    onClick={() => handleQuickLogin(account.email)}
-                    className={`w-full text-left p-3 rounded-xl border transition-all flex items-start justify-between gap-3 ${
-                      isSelected
-                        ? 'bg-blue-50/70 border-blue-300 ring-1 ring-blue-300'
-                        : 'bg-white border-slate-200 hover:border-slate-300 hover:bg-slate-50/70'
-                    }`}
-                  >
-                    <div className="space-y-1 flex-1">
-                      <div className="flex items-center gap-2">
-                        <span className="font-bold text-xs text-slate-900">{account.name}</span>
-                        <span className={`px-1.5 py-0.2 rounded text-[10px] border font-medium ${account.badgeColor}`}>
-                          {account.roleLabel}
-                        </span>
-                      </div>
-                      <p className="text-[11px] text-slate-500 line-clamp-1">{account.desc}</p>
-                      <div className="text-[10px] text-slate-400 font-mono">{account.email}</div>
-                    </div>
-                    <div className="shrink-0 pt-1 text-slate-400">
-                      <ArrowRight className="w-3.5 h-3.5" />
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
           </div>
         </div>
 

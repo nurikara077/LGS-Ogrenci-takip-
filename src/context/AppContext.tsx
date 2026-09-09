@@ -82,12 +82,12 @@ import {
   initialStudyRecords,
   initialNotifications,
   initialAuditLogs,
-} from '../data/mockData';
+} from '../data/productionSeed';
 
 interface AppContextType {
   isAuthenticated: boolean;
   currentUser: User;
-  login: (email: string, password?: string) => { success: boolean; message?: string };
+  login: (email: string, password?: string) => Promise<{ success: boolean; message?: string }>;
   logout: () => void;
   switchUser: (userId: string) => void;
   users: User[];
@@ -325,12 +325,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   });
 
   const [currentUserId, setCurrentUserId] = useState<string>(() => {
-    return localStorage.getItem(`${STORAGE_KEY}_currentUserId`) || 'user-teacher-ahmet';
+    return localStorage.getItem(`${STORAGE_KEY}_currentUserId`) || 'user-admin-kurum';
   });
 
   const [isAuthenticated, setIsAuthenticated] = useState<boolean>(() => {
     const saved = localStorage.getItem(`${STORAGE_KEY}_isAuthenticated`);
-    return saved !== null ? saved === 'true' : true;
+    return saved !== null ? saved === 'true' : false;
   });
 
   const [organizations, setOrganizations] = useState<Organization[]>(initialOrganizations);
@@ -400,9 +400,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   useEffect(() => {
     if (dataStore === getDataStore() && (import.meta as ImportMeta & {env?: Record<string, string | undefined>}).env?.VITE_DATA_STORE_PROVIDER === 'GOOGLE_SHEETS') {
       setSyncStatus('SYNCING');
-      Promise.all([dataStore.organizations.getAll(), dataStore.studentProfiles.getAll()])
-        .then(([remoteOrganizations, remoteStudents]) => {
+      Promise.all([dataStore.organizations.getAll(), dataStore.users.getAll(), dataStore.studentProfiles.getAll()])
+        .then(([remoteOrganizations, remoteUsers, remoteStudents]) => {
           setOrganizations(remoteOrganizations);
+          setUsers(remoteUsers.length > 0 ? remoteUsers : initialUsers);
           setStudentProfiles(remoteStudents);
           setDataStoreError(undefined);
           setSyncStatus('ONLINE_SYNCED');
@@ -2196,7 +2197,32 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
   };
 
-  const login = (email: string, password?: string) => {
+  const login = async (email: string, password?: string) => {
+    if (!password) {
+      return { success: false, message: 'Parola zorunludur.' };
+    }
+
+    let authResponse: Response;
+    try {
+      authResponse = await fetch('/api/auth', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({email: email.trim(), password}),
+      });
+    } catch {
+      return { success: false, message: 'Kimlik doğrulama servisine ulaşılamadı.' };
+    }
+
+    let authPayload: {success?: boolean; error?: string};
+    try {
+      authPayload = await authResponse.json() as {success?: boolean; error?: string};
+    } catch {
+      return { success: false, message: 'Kimlik doğrulama servisi geçerli yanıt vermedi.' };
+    }
+    if (!authResponse.ok || authPayload.success !== true) {
+      return { success: false, message: authPayload.error || 'Geçersiz e-posta adresi veya parola.' };
+    }
+
     const foundUser = users.find((u) => u.email.toLowerCase() === email.toLowerCase().trim());
     if (!foundUser) {
       return { success: false, message: 'Bu e-posta adresine kayıtlı kullanıcı bulunamadı.' };

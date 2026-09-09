@@ -1,11 +1,13 @@
 import {
   Organization,
   StudentProfile,
+  User,
 } from '../../types';
 import {
   IDataStore,
   IOrganizationRepository,
   IStudentProfileRepository,
+  IUserRepository,
   IRepository,
 } from '../interfaces/IRepository';
 import {LocalStorageDataStore} from '../local/LocalStorageDataStore';
@@ -48,6 +50,24 @@ function mapStudent(row: RemoteItem): StudentProfile {
     parentPhone: row.parentPhone == null && row.veliTelefonu == null ? undefined : String(row.parentPhone ?? row.veliTelefonu),
     notes: row.notes == null && row.notlar == null ? undefined : String(row.notes ?? row.notlar),
     organizationId: row.organizationId == null && row.kurumId == null ? undefined : String(row.organizationId ?? row.kurumId),
+  };
+}
+
+function mapUser(row: RemoteItem): User {
+  return {
+    id: String(row.id ?? row.ID ?? ''),
+    email: String(row.email ?? row.eposta ?? ''),
+    fullName: String(row.fullName ?? row.adSoyad ?? row.name ?? ''),
+    role: String(row.role ?? row.rol ?? 'STUDENT') as User['role'],
+    username: row.username == null ? undefined : String(row.username),
+    passwordHash: row.passwordHash == null ? undefined : String(row.passwordHash),
+    mustChangePassword: row.mustChangePassword == null ? undefined : Boolean(row.mustChangePassword),
+    phone: row.phone == null ? undefined : String(row.phone),
+    avatarUrl: row.avatarUrl == null ? undefined : String(row.avatarUrl),
+    organizationId: row.organizationId == null && row.kurumId == null ? undefined : String(row.organizationId ?? row.kurumId),
+    createdAt: String(row.createdAt ?? row.olusturulmaTarihi ?? new Date(0).toISOString()),
+    updatedAt: row.updatedAt == null ? undefined : String(row.updatedAt),
+    isActive: row.isActive == null ? true : Boolean(row.isActive),
   };
 }
 
@@ -113,6 +133,29 @@ class GoogleOrganizationRepository extends GoogleSheetsRepository<Organization> 
   async getDefaultOrganization(): Promise<Organization | null> {
     const organizations = await this.getAll();
     return organizations[0] ?? null;
+  }
+}
+
+class GoogleUserRepository extends GoogleSheetsRepository<User> implements IUserRepository {
+  constructor() {
+    super('Kullanicilar', mapUser, ['list', 'get']);
+  }
+
+  async findByUsername(username: string): Promise<User | null> {
+    return (await this.getAll((user) => user.username === username))[0] ?? null;
+  }
+
+  async findByEmail(email: string): Promise<User | null> {
+    const normalizedEmail = email.trim().toLowerCase();
+    return (await this.getAll((user) => user.email.toLowerCase() === normalizedEmail))[0] ?? null;
+  }
+
+  async updatePasswordHash(): Promise<boolean> {
+    throw new Error('Parola güncelleme bu Google Sheets entegrasyonunda desteklenmiyor.');
+  }
+
+  async setActiveStatus(): Promise<boolean> {
+    throw new Error('Kullanıcı etkinlik durumu bu Google Sheets entegrasyonunda desteklenmiyor.');
   }
 }
 
@@ -184,16 +227,17 @@ async function request(payload: ApiRequest): Promise<unknown> {
 
 export class GoogleSheetsDataStore implements IDataStore {
   public organizations: IOrganizationRepository;
+  public users: IUserRepository;
   public studentProfiles: IStudentProfileRepository;
   private readonly fallback: LocalStorageDataStore;
 
   constructor(fallback: LocalStorageDataStore) {
     this.fallback = fallback;
     this.organizations = new GoogleOrganizationRepository();
+    this.users = new GoogleUserRepository();
     this.studentProfiles = new GoogleStudentRepository();
   }
 
-  get users() { return this.fallback.users; }
   get teacherProfiles() { return this.fallback.teacherProfiles; }
   get teacherStudentRelations() { return this.fallback.teacherStudentRelations; }
   get teacherClassRelations() { return this.fallback.teacherClassRelations; }
