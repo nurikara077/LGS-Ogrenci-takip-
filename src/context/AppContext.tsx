@@ -558,10 +558,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     isIndependent: boolean;
   }): Promise<StudentProfile> => {
     const trimmedFullName = data.fullName.trim();
-    
+    const duplicateCheckEmail = normalizeEmail(
+      data.email || createUniqueUserEmail(trimmedFullName, [])
+    );
+
     // Check if an ACTIVE student already exists (Rule 9)
     const existingActiveUser = users.find(
-      (u) => u.fullName.trim().toLowerCase() === trimmedFullName.toLowerCase() && u.isActive && u.role === 'STUDENT'
+      (u) => normalizeEmail(u.email) === duplicateCheckEmail && u.isActive && u.role === 'STUDENT'
     );
     if (existingActiveUser) {
       const existingProfile = studentProfiles.find((sp) => sp.userId === existingActiveUser.id);
@@ -572,6 +575,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           initialPassword: '12345',
         };
       }
+      throw new Error('Öğrenci zaten kayıtlı.');
     }
 
     const newUserId = `user-student-${Date.now()}`;
@@ -615,6 +619,15 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         });
         newProfile.userId = newUser.id;
         remoteUserCreated = true;
+        const existingProfile = studentProfiles.find((sp) => sp.userId === newUser.id)
+          || await dataStore.studentProfiles.getByUserId(newUser.id);
+        if (existingProfile) {
+          return {
+            ...existingProfile,
+            generatedEmail: newUser.email,
+            initialPassword: '12345',
+          };
+        }
         await dataStore.studentProfiles.create(newProfile);
       }
 
