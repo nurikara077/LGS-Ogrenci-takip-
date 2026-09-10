@@ -445,13 +445,17 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         .then(([remoteOrganizations, remoteUsers, remoteStudents]) => {
           setOrganizations(remoteOrganizations.length > 0 ? remoteOrganizations : initialOrganizations);
           const activeRemoteUsers = remoteUsers.filter((user) => !isDemoUser(user));
-          const activeUserIds = new Set(activeRemoteUsers.map((user) => user.id));
-          setUsers(activeRemoteUsers.length > 0 ? activeRemoteUsers : initialUsers);
+          const seedAdmin = initialUsers.find((user) => user.id === PROTECTED_ADMIN_USER_ID)!;
+          const syncedUsers = [seedAdmin, ...activeRemoteUsers.filter((user) => user.id !== PROTECTED_ADMIN_USER_ID)];
+          const activeUserIds = new Set(syncedUsers.map((user) => user.id));
+          setUsers(syncedUsers);
           setStudentProfiles(remoteStudents.filter((student) => activeUserIds.has(student.userId)));
           setDataStoreError(undefined);
           setSyncStatus('ONLINE_SYNCED');
         })
         .catch((error: unknown) => {
+          setUsers(initialUsers);
+          setStudentProfiles([]);
           setDataStoreError(error instanceof Error ? error.message : 'Google Sheets verileri alınamadı.');
           setSyncStatus('OFFLINE_FALLBACK');
         });
