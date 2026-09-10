@@ -47,7 +47,11 @@ export const ClassDetailView: React.FC<ClassDetailViewProps> = ({ classId: initi
   const currentClass = classes.find((c) => c.id === selectedClassId) || classes[0];
 
   // Students in this class
-  const classStudents = studentProfiles.filter((s) => s.classId === currentClass?.id);
+  const classStudents = studentProfiles.filter((s) => {
+    if (s.classId !== currentClass?.id) return false;
+    const user = users.find((u) => u.id === s.userId);
+    return user && user.isActive !== false;
+  });
 
   // Teachers teaching in this class
   const classTeacherRelations = teacherClassRelations.filter((tcr) => tcr.classId === currentClass?.id);

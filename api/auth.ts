@@ -41,10 +41,170 @@ const DEFAULT_DEMO_USERS: SafeUser[] = [
     email: 'nuri.kara@tarhankoleji.k12.tr',
     fullName: 'Nuri Kara',
     role: 'INSTITUTE_ADMIN',
-    organizationId: 'org-1',
+    organizationId: 'kurum-1',
     createdAt: '2026-01-01T08:00:00Z',
     isActive: true,
     mustChangePassword: false,
+  },
+  {
+    id: 'user-student-yusuf-eren-kara',
+    email: 'yusuf.eren.kara@tarhankoleji.k12.tr',
+    fullName: 'Yusuf Eren Kara',
+    role: 'STUDENT',
+    organizationId: 'kurum-1',
+    createdAt: '2026-09-01T08:00:00Z',
+    isActive: true,
+    mustChangePassword: true,
+  },
+  {
+    id: 'user-student-aras-tutuk',
+    email: 'aras.tutuk@tarhankoleji.k12.tr',
+    fullName: 'Aras Tutuk',
+    role: 'STUDENT',
+    organizationId: 'kurum-1',
+    createdAt: '2026-09-01T08:00:00Z',
+    isActive: true,
+    mustChangePassword: true,
+  },
+  {
+    id: 'user-student-arda-gamgam',
+    email: 'arda.gamgam@tarhankoleji.k12.tr',
+    fullName: 'Arda Gamgam',
+    role: 'STUDENT',
+    organizationId: 'kurum-1',
+    createdAt: '2026-09-01T08:00:00Z',
+    isActive: true,
+    mustChangePassword: true,
+  },
+  {
+    id: 'user-student-beshir-aburass',
+    email: 'beshir.aburass@tarhankoleji.k12.tr',
+    fullName: 'Beshir Aburass',
+    role: 'STUDENT',
+    organizationId: 'kurum-1',
+    createdAt: '2026-09-01T08:00:00Z',
+    isActive: true,
+    mustChangePassword: true,
+  },
+  {
+    id: 'user-student-cuneyt-emre-demirel',
+    email: 'cuneyt.emre.demirel@tarhankoleji.k12.tr',
+    fullName: 'Cüneyt Emre Demirel',
+    role: 'STUDENT',
+    organizationId: 'kurum-1',
+    createdAt: '2026-09-01T08:00:00Z',
+    isActive: true,
+    mustChangePassword: true,
+  },
+  {
+    id: 'user-student-cinar-ensar-yildiz',
+    email: 'cinar.ensar.yildiz@tarhankoleji.k12.tr',
+    fullName: 'Çınar Ensar Yıldız',
+    role: 'STUDENT',
+    organizationId: 'kurum-1',
+    createdAt: '2026-09-01T08:00:00Z',
+    isActive: true,
+    mustChangePassword: true,
+  },
+  {
+    id: 'user-student-ecrin-sevval-kipsoz',
+    email: 'ecrin.sevval.kipsoz@tarhankoleji.k12.tr',
+    fullName: 'Ecrin Şevval Kipsöz',
+    role: 'STUDENT',
+    organizationId: 'kurum-1',
+    createdAt: '2026-09-01T08:00:00Z',
+    isActive: true,
+    mustChangePassword: true,
+  },
+  {
+    id: 'user-student-ezgi-yetgin',
+    email: 'ezgi.yetgin@tarhankoleji.k12.tr',
+    fullName: 'Ezgi Yetgin',
+    role: 'STUDENT',
+    organizationId: 'kurum-1',
+    createdAt: '2026-09-01T08:00:00Z',
+    isActive: true,
+    mustChangePassword: true,
+  },
+  {
+    id: 'user-student-haydar-altundal',
+    email: 'haydar.altundal@tarhankoleji.k12.tr',
+    fullName: 'Haydar Altundal',
+    role: 'STUDENT',
+    organizationId: 'kurum-1',
+    createdAt: '2026-09-01T08:00:00Z',
+    isActive: true,
+    mustChangePassword: true,
+  },
+  {
+    id: 'user-student-irmak-naz-aydan',
+    email: 'irmak.naz.aydan@tarhankoleji.k12.tr',
+    fullName: 'Irmak Naz Aydan',
+    role: 'STUDENT',
+    organizationId: 'kurum-1',
+    createdAt: '2026-09-01T08:00:00Z',
+    isActive: true,
+    mustChangePassword: true,
+  },
+  {
+    id: 'user-student-ibrahim-taha-ilik',
+    email: 'ibrahim.taha.ilik@tarhankoleji.k12.tr',
+    fullName: 'İbrahim Taha Ilık',
+    role: 'STUDENT',
+    organizationId: 'kurum-1',
+    createdAt: '2026-09-01T08:00:00Z',
+    isActive: true,
+    mustChangePassword: true,
+  },
+  {
+    id: 'user-student-mirhan-kerim-nacar',
+    email: 'mirhan.kerim.nacar@tarhankoleji.k12.tr',
+    fullName: 'Mirhan Kerim Nacar',
+    role: 'STUDENT',
+    organizationId: 'kurum-1',
+    createdAt: '2026-09-01T08:00:00Z',
+    isActive: true,
+    mustChangePassword: true,
+  },
+  {
+    id: 'user-student-mumin-tugra-guler',
+    email: 'mumin.tugra.guler@tarhankoleji.k12.tr',
+    fullName: 'Mümin Tuğra Güler',
+    role: 'STUDENT',
+    organizationId: 'kurum-1',
+    createdAt: '2026-09-01T08:00:00Z',
+    isActive: true,
+    mustChangePassword: true,
+  },
+  {
+    id: 'user-student-toprak-yilmaz',
+    email: 'toprak.yilmaz@tarhankoleji.k12.tr',
+    fullName: 'Toprak Yılmaz',
+    role: 'STUDENT',
+    organizationId: 'kurum-1',
+    createdAt: '2026-09-01T08:00:00Z',
+    isActive: true,
+    mustChangePassword: true,
+  },
+  {
+    id: 'user-student-yusuf-asaf-kara',
+    email: 'yusuf.asaf.kara@tarhankoleji.k12.tr',
+    fullName: 'Yusuf Asaf Kara',
+    role: 'STUDENT',
+    organizationId: 'kurum-1',
+    createdAt: '2026-09-01T08:00:00Z',
+    isActive: true,
+    mustChangePassword: true,
+  },
+  {
+    id: 'user-student-yusuf-mahir-cecen',
+    email: 'yusuf.mahir.cecen@tarhankoleji.k12.tr',
+    fullName: 'Yusuf Mahir Çeçen',
+    role: 'STUDENT',
+    organizationId: 'kurum-1',
+    createdAt: '2026-09-01T08:00:00Z',
+    isActive: true,
+    mustChangePassword: true,
   },
 ];
 
@@ -239,13 +399,21 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
       if (process.env.GOOGLE_SHEETS_API_TOKEN) {
         const users = await getSheetUsers();
+        // Check if an ACTIVE student/user already exists
+        const existingActive = users.find(
+          (u) => String(u.fullName ?? '').trim().toLowerCase() === fullName.toLowerCase() && u.isActive !== false
+        );
+        if (existingActive) {
+          return res.status(200).json({success: true, user: safeUser(existingActive)});
+        }
+
         const user = {
           id: typeof body.id === 'string' && body.id ? body.id : `user-${Date.now()}`,
           email: uniqueEmail(fullName, users),
           fullName,
           role,
           phone: typeof body.phone === 'string' ? body.phone : undefined,
-          organizationId: typeof body.organizationId === 'string' ? body.organizationId : undefined,
+          organizationId: typeof body.organizationId === 'string' ? body.organizationId : 'kurum-1',
           createdAt: new Date().toISOString(),
           isActive: true,
           passwordHash: hashPbkdf2Password('12345'),
@@ -257,13 +425,21 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       }
 
       // Offline / In-memory creation
+      // Check if an ACTIVE student/user already exists
+      const existingActive = localStoreUsers.find(
+        (u) => String(u.fullName ?? '').trim().toLowerCase() === fullName.toLowerCase() && u.isActive !== false
+      );
+      if (existingActive) {
+        return res.status(200).json({success: true, user: safeUser(existingActive)});
+      }
+
       const user = {
         id: typeof body.id === 'string' && body.id ? body.id : `user-${Date.now()}`,
         email: uniqueEmail(fullName, localStoreUsers),
         fullName,
         role,
         phone: typeof body.phone === 'string' ? body.phone : undefined,
-        organizationId: typeof body.organizationId === 'string' ? body.organizationId : 'org-1',
+        organizationId: typeof body.organizationId === 'string' ? body.organizationId : 'kurum-1',
         createdAt: new Date().toISOString(),
         isActive: true,
         passwordHash: hashPbkdf2Password('12345'),

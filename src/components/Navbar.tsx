@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { useApp } from '../context/AppContext';
 import { 
   GraduationCap, 
@@ -15,6 +15,7 @@ import {
   AlertTriangle
 } from 'lucide-react';
 import { DEFAULT_SIMULATION_DATE } from '../utils/dateUtils';
+import { QuickSwitchModal } from './common/QuickSwitchModal';
 
 interface NavbarProps {
   activeTab: string;
@@ -31,6 +32,8 @@ export const Navbar: React.FC<NavbarProps> = ({ activeTab, setActiveTab, onOpenN
     studentProfiles,
     isTaskOverdue,
   } = useApp();
+
+  const [isQuickMenuOpen, setIsQuickMenuOpen] = useState(false);
 
   const unreadNotifs = notifications.filter((n) => n.userId === currentUser.id && !n.isRead).length;
 
@@ -305,6 +308,16 @@ export const Navbar: React.FC<NavbarProps> = ({ activeTab, setActiveTab, onOpenN
 
           {/* Right Action Bar */}
           <div className="flex items-center gap-3">
+            {/* Quick Menu Button */}
+            <button
+              onClick={() => setIsQuickMenuOpen(true)}
+              className="flex items-center gap-1.5 px-2.5 py-1.5 bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 rounded-lg text-xs font-semibold transition-colors cursor-pointer"
+              title="Hızlı Menü - Öğrenci Seçimi"
+            >
+              <Sparkles className="w-3.5 h-3.5 text-amber-600" />
+              <span className="hidden sm:inline">Hızlı Menü</span>
+            </button>
+
             {/* Notification Bell */}
             <button
               onClick={onOpenNotifications}
@@ -514,6 +527,11 @@ export const Navbar: React.FC<NavbarProps> = ({ activeTab, setActiveTab, onOpenN
           )}
         </div>
       </div>
+
+      <QuickSwitchModal
+        isOpen={isQuickMenuOpen}
+        onClose={() => setIsQuickMenuOpen(false)}
+      />
     </header>
   );
 };

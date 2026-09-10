@@ -29,11 +29,62 @@ const TEST_ACCOUNTS = [
 ];
 
 export const LoginView: React.FC<LoginViewProps> = ({ onLoginSuccess }) => {
-  const { login } = useApp();
+  const { login, users, studentProfiles, classes } = useApp();
   const [email, setEmail] = useState('nuri.kara@tarhankoleji.k12.tr');
   const [password, setPassword] = useState('12345');
   const [errorMessage, setErrorMessage] = useState('');
   const [isLoading, setIsLoading] = useState(false);
+  const [activeTabFilter, setActiveTabFilter] = useState<'ALL' | 'ADMIN' | 'STUDENTS'>('STUDENTS');
+  const [quickSearch, setQuickSearch] = useState('');
+
+  // Active accounts for Hızlı Menü
+  const activeAdmins = users.filter((u) => u.role === 'INSTITUTE_ADMIN' && u.isActive !== false);
+  const activeTeachers = users.filter((u) => u.role === 'TEACHER' && u.isActive !== false);
+  const activeStudents = users.filter((u) => u.role === 'STUDENT' && u.isActive !== false);
+
+  const getStudentInfo = (userId: string) => {
+    const profile = studentProfiles.find((sp) => sp.userId === userId);
+    const cls = profile ? classes.find((c) => c.id === profile.classId) : undefined;
+    return {
+      studentNumber: profile?.studentNumber || '',
+      className: cls?.name || '8-A',
+    };
+  };
+
+  const filteredQuickAccounts = [
+    ...(activeTabFilter === 'ALL' || activeTabFilter === 'ADMIN' ? activeAdmins.map((u) => ({
+      user: u,
+      roleLabel: 'Kurum Yöneticisi',
+      badgeClass: 'bg-purple-50 text-purple-700 border-purple-200',
+      description: 'Tarhan Koleji Tam Yetkili Yönetici Hesabı',
+      icon: Building2,
+    })) : []),
+    ...(activeTabFilter === 'ALL' ? activeTeachers.map((u) => ({
+      user: u,
+      roleLabel: 'Öğretmen',
+      badgeClass: 'bg-blue-50 text-blue-700 border-blue-200',
+      description: 'Branş Öğretmeni Hesabı',
+      icon: Users,
+    })) : []),
+    ...(activeTabFilter === 'ALL' || activeTabFilter === 'STUDENTS' ? activeStudents.map((u) => {
+      const info = getStudentInfo(u.id);
+      return {
+        user: u,
+        roleLabel: 'Öğrenci',
+        badgeClass: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+        description: `${info.className} Sınıfı • No: ${info.studentNumber} • Tarhan Koleji`,
+        icon: GraduationCap,
+      };
+    }) : []),
+  ].filter((acc) => {
+    if (!quickSearch.trim()) return true;
+    const q = quickSearch.toLowerCase().trim();
+    return (
+      acc.user.fullName.toLowerCase().includes(q) ||
+      acc.user.email.toLowerCase().includes(q) ||
+      acc.description.toLowerCase().includes(q)
+    );
+  });
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -67,10 +118,10 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLoginSuccess }) => {
 
   return (
     <div className="min-h-[85vh] flex flex-col justify-center items-center py-10 px-4 sm:px-6">
-      <div className="max-w-4xl w-full grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+      <div className="max-w-5xl w-full grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
         
         {/* Left Column: Form Card */}
-        <div className="lg:col-span-6 bg-white p-7 sm:p-8 rounded-2xl border border-slate-200 shadow-sm space-y-6">
+        <div className="lg:col-span-5 bg-white p-7 sm:p-8 rounded-2xl border border-slate-200 shadow-sm space-y-6">
           <div className="space-y-2">
             <div className="flex items-center gap-3">
               <div className="w-10 h-10 rounded-xl bg-blue-600 text-white flex items-center justify-center shadow-xs">
@@ -78,11 +129,11 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLoginSuccess }) => {
               </div>
               <div>
                 <h1 className="text-xl font-bold text-slate-900 tracking-tight">Giriş Yap</h1>
-                <p className="text-xs text-slate-500">Öğrenci Takip Platformu</p>
+                <p className="text-xs text-slate-500">Tarhan Koleji Öğrenci Takip Platformu</p>
               </div>
             </div>
             <p className="text-sm text-slate-600 pt-1">
-              Platforma erişmek için e-posta ve şifrenizle giriş yapın veya yandaki test hesaplarını seçin.
+              Platforma erişmek için e-posta ve şifrenizle giriş yapın veya yandaki Hızlı Menü'den dilediğiniz hesaba tek tıkla geçin.
             </p>
           </div>
 
@@ -141,59 +192,112 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLoginSuccess }) => {
           <div className="p-4 bg-slate-50 rounded-xl border border-slate-100 text-[11px] text-slate-600 space-y-1.5">
             <div className="flex items-center gap-1.5 font-semibold text-slate-800">
               <ShieldCheck className="w-3.5 h-3.5 text-blue-600" />
-              <span>Yetkilendirme ve Rol İzolasyonu</span>
+              <span>Güvenli PBKDF2 Şifreleme</span>
             </div>
             <p className="text-slate-500 leading-relaxed">
-              Öğretmenler yalnızca yetkili oldukları öğrencileri ve kendi atadıkları görevleri yönetebilir. 
-              Öğrenciler yalnızca kendi çalışma kayıtlarını görebilir ve düzenleyebilir.
+              Tüm kullanıcı parolaları 120.000 iterasyonlu PBKDF2-SHA256 ve benzersiz tuzlama (salt) ile korunmaktadır.
             </p>
           </div>
         </div>
 
-        {/* Right Column: Test Accounts */}
-        <div className="lg:col-span-6 bg-white p-7 sm:p-8 rounded-2xl border border-slate-200 shadow-sm space-y-4">
+        {/* Right Column: Hızlı Menü & Test Hesapları */}
+        <div className="lg:col-span-7 bg-white p-6 sm:p-7 rounded-2xl border border-slate-200 shadow-sm space-y-4">
           <div className="flex items-center justify-between border-b border-slate-100 pb-3">
             <div className="flex items-center gap-2">
               <Sparkles className="w-4 h-4 text-amber-500" />
-              <h2 className="text-sm font-bold text-slate-900">Hızlı Test Hesapları</h2>
+              <h2 className="text-sm font-bold text-slate-900">Hızlı Menü & Kullanıcı Seçimi</h2>
             </div>
-            <span className="text-[11px] text-slate-400">Şifre: 12345</span>
+            <span className="text-[11px] bg-emerald-50 text-emerald-700 px-2 py-0.5 rounded-full border border-emerald-200 font-medium">
+              {activeStudents.length} Aktif Öğrenci
+            </span>
           </div>
+
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5">
+            {/* Filter Tabs */}
+            <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-xl text-xs font-medium">
+              <button
+                type="button"
+                onClick={() => setActiveTabFilter('STUDENTS')}
+                className={`px-2.5 py-1 rounded-lg transition-colors ${
+                  activeTabFilter === 'STUDENTS' ? 'bg-white text-slate-900 shadow-2xs font-semibold' : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                8-A Öğrencileri ({activeStudents.length})
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveTabFilter('ADMIN')}
+                className={`px-2.5 py-1 rounded-lg transition-colors ${
+                  activeTabFilter === 'ADMIN' ? 'bg-white text-slate-900 shadow-2xs font-semibold' : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                Yönetici ({activeAdmins.length})
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveTabFilter('ALL')}
+                className={`px-2.5 py-1 rounded-lg transition-colors ${
+                  activeTabFilter === 'ALL' ? 'bg-white text-slate-900 shadow-2xs font-semibold' : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                Tümü
+              </button>
+            </div>
+
+            {/* Quick Search */}
+            <div className="relative">
+              <input
+                type="text"
+                value={quickSearch}
+                onChange={(e) => setQuickSearch(e.target.value)}
+                placeholder="Öğrenci ara..."
+                className="w-full sm:w-44 px-3 py-1.5 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-800 placeholder:text-slate-400 focus:bg-white focus:outline-none focus:ring-1 focus:ring-blue-500"
+              />
+            </div>
+          </div>
+
           <p className="text-xs text-slate-500">
-            Rol bazlı işlevleri doğrudan test etmek için aşağıdaki hesaplardan birine tıklayarak hemen oturum açabilirsiniz:
+            Aşağıdaki öğrencilerden birine tıklayarak doğrudan o öğrencinin paneline giriş yapabilirsiniz:
           </p>
 
-          <div className="space-y-2.5 pt-1">
-            {TEST_ACCOUNTS.map((acc) => {
-              const IconComp = acc.icon;
-              return (
-                <button
-                  key={acc.email}
-                  type="button"
-                  onClick={() => handleQuickLogin(acc.email)}
-                  disabled={isLoading}
-                  className="w-full text-left p-3 rounded-xl border border-slate-200 hover:border-blue-400 hover:bg-blue-50/40 transition-all flex items-center justify-between group cursor-pointer disabled:opacity-50"
-                >
-                  <div className="flex items-center gap-3 min-w-0">
-                    <div className="w-8 h-8 rounded-lg bg-slate-100 group-hover:bg-blue-100 text-slate-600 group-hover:text-blue-600 flex items-center justify-center shrink-0 transition-colors">
-                      <IconComp className="w-4 h-4" />
-                    </div>
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-2">
-                        <span className="text-xs font-semibold text-slate-900 group-hover:text-blue-700 truncate">
-                          {acc.name}
-                        </span>
-                        <span className={`text-[10px] font-medium px-1.5 py-0.5 rounded border ${acc.badgeClass}`}>
-                          {acc.roleLabel}
-                        </span>
+          <div className="space-y-2 max-h-[460px] overflow-y-auto pr-1">
+            {filteredQuickAccounts.length === 0 ? (
+              <div className="text-center py-8 text-xs text-slate-400">
+                Arama kriterine uygun kullanıcı bulunamadı.
+              </div>
+            ) : (
+              filteredQuickAccounts.map((acc) => {
+                const IconComp = acc.icon;
+                return (
+                  <button
+                    key={acc.user.id}
+                    type="button"
+                    onClick={() => handleQuickLogin(acc.user.email)}
+                    disabled={isLoading}
+                    className="w-full text-left p-3 rounded-xl border border-slate-200 hover:border-blue-400 hover:bg-blue-50/40 transition-all flex items-center justify-between group cursor-pointer disabled:opacity-50"
+                  >
+                    <div className="flex items-center gap-3 min-w-0">
+                      <div className="w-8 h-8 rounded-lg bg-slate-100 group-hover:bg-blue-100 text-slate-600 group-hover:text-blue-600 flex items-center justify-center shrink-0 transition-colors">
+                        <IconComp className="w-4 h-4" />
                       </div>
-                      <p className="text-[11px] text-slate-500 truncate mt-0.5">{acc.description}</p>
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2">
+                          <span className="text-xs font-semibold text-slate-900 group-hover:text-blue-700 truncate">
+                            {acc.user.fullName}
+                          </span>
+                          <span className={`text-[10px] font-medium px-1.5 py-0.5 rounded border ${acc.badgeClass}`}>
+                            {acc.roleLabel}
+                          </span>
+                        </div>
+                        <p className="text-[11px] text-slate-500 truncate mt-0.5">{acc.description}</p>
+                        <p className="text-[10px] text-slate-400 truncate">{acc.user.email}</p>
+                      </div>
                     </div>
-                  </div>
-                  <ArrowRight className="w-4 h-4 text-slate-400 group-hover:text-blue-600 group-hover:translate-x-0.5 transition-all shrink-0 ml-2" />
-                </button>
-              );
-            })}
+                    <ArrowRight className="w-4 h-4 text-slate-400 group-hover:text-blue-600 group-hover:translate-x-0.5 transition-all shrink-0 ml-2" />
+                  </button>
+                );
+              })
+            )}
           </div>
         </div>
 

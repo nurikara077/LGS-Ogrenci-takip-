@@ -26,6 +26,7 @@ import { MigrationService, MigrationSummary, BackupData } from '../services/migr
 import { DEFAULT_SIMULATION_DATE } from '../utils/dateUtils';
 import { getDataStore, IDataStore } from '../repositories';
 import { createUniqueUserEmail, normalizeEmail } from '../utils/accountUtils';
+import { hashPassword } from '../utils/cryptoUtils';
 
 export interface TaskRealization {
   actualQuestions: number;
@@ -344,14 +345,6 @@ if (typeof window !== 'undefined' && window.localStorage) {
       'ogrenci_takip_state_v2_classes',
       'ogrenci_takip_state_v2_teacherProfiles',
       'ogrenci_takip_state_v2_currentUserId',
-      'ogrenci_takip_state_v3_studentProfiles',
-      'ogrenci_takip_state_v3_studentResources',
-      'ogrenci_takip_state_v3_completedPages',
-      'ogrenci_takip_state_v3_weeklyPlans',
-      'ogrenci_takip_state_v3_dailyTasks',
-      'ogrenci_takip_state_v3_studyRecords',
-      'ogrenci_takip_state_v3_tsr',
-      'ogrenci_takip_state_v3_users',
     ];
     keysToPurge.forEach((k) => localStorage.removeItem(k));
   } catch {
@@ -375,9 +368,17 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const dataStore = getDataStore();
   const [users, setUsers] = useState<User[]>(() => {
     const loaded = loadLocalArray('users', initialUsers);
-    const nonStudents = loaded.filter((u) => u.role !== 'STUDENT');
-    const adminOnly = nonStudents.filter((u) => u.role === 'INSTITUTE_ADMIN' || u.id === PROTECTED_ADMIN_USER_ID);
-    return adminOnly.length > 0 ? adminOnly : initialUsers;
+    const userMap = new Map<string, User>();
+    initialUsers.forEach((u) => userMap.set(u.id, u));
+    loaded.forEach((u) => {
+      if (!userMap.has(u.id)) {
+        userMap.set(u.id, u);
+      } else {
+        const seedUser = userMap.get(u.id)!;
+        userMap.set(u.id, { ...seedUser, ...u });
+      }
+    });
+    return Array.from(userMap.values());
   });
 
   const [currentUserId, setCurrentUserId] = useState<string>(() => {
@@ -396,10 +397,30 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [authPassword, setAuthPassword] = useState('');
 
   const [organizations, setOrganizations] = useState<Organization[]>(initialOrganizations);
-  const [classes, setClasses] = useState<Class[]>(() => loadLocalArray('classes', initialClasses));
+  const [classes, setClasses] = useState<Class[]>(() => {
+    const loaded = loadLocalArray('classes', initialClasses);
+    const classMap = new Map<string, Class>();
+    initialClasses.forEach((c) => classMap.set(c.id, c));
+    loaded.forEach((c) => {
+      if (!classMap.has(c.id)) {
+        classMap.set(c.id, c);
+      }
+    });
+    return Array.from(classMap.values());
+  });
   const [subjects, setSubjects] = useState<Subject[]>(() => loadLocalArray('subjects', initialSubjects));
   const [teacherProfiles, setTeacherProfiles] = useState<TeacherProfile[]>(() => loadLocalArray('teacherProfiles', initialTeacherProfiles));
-  const [studentProfiles, setStudentProfiles] = useState<StudentProfile[]>(() => loadLocalArray('studentProfiles', initialStudentProfiles));
+  const [studentProfiles, setStudentProfiles] = useState<StudentProfile[]>(() => {
+    const loaded = loadLocalArray('studentProfiles', initialStudentProfiles);
+    const profileMap = new Map<string, StudentProfile>();
+    initialStudentProfiles.forEach((sp) => profileMap.set(sp.id, sp));
+    loaded.forEach((sp) => {
+      if (!profileMap.has(sp.id)) {
+        profileMap.set(sp.id, sp);
+      }
+    });
+    return Array.from(profileMap.values());
+  });
   const [teacherClassRelations, setTeacherClassRelations] = useState<TeacherClassRelation[]>(() => loadLocalArray('tcr', initialTeacherClassRelations));
   const [teacherStudentRelations, setTeacherStudentRelations] = useState<TeacherStudentRelation[]>(() => loadLocalArray('tsr', initialTeacherStudentRelations));
   const [resources, setResources] = useState<Resource[]>(() => loadLocalArray('resources', initialResources));
@@ -532,28 +553,50 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     notes?: string;
     isIndependent: boolean;
   }): Promise<StudentProfile> => {
+    const trimmedFullName = data.fullName.trim();
+    
+    // Check if an ACTIVE student already exists (Rule 9)
+    const existingActiveUser = users.find(
+      (u) => u.fullName.trim().toLowerCase() === trimmedFullName.toLowerCase() && u.isActive && u.role === 'STUDENT'
+    );
+    if (existingActiveUser) {
+      const existingProfile = studentProfiles.find((sp) => sp.userId === existingActiveUser.id);
+      if (existingProfile) {
+        return {
+          ...existingProfile,
+          generatedEmail: existingActiveUser.email,
+          initialPassword: '12345',
+        };
+      }
+    }
+
     const newUserId = `user-student-${Date.now()}`;
-    const requestedEmail = createUniqueUserEmail(data.fullName, users.map((user) => user.email));
+    const requestedEmail = createUniqueUserEmail(trimmedFullName, users.map((user) => user.email));
+    const targetOrgId = data.isIndependent ? undefined : 'kurum-1';
+    const targetClassId = data.classId || 'class-8a';
+    const passwordHash = await hashPassword('12345');
+
     let newUser: User = {
       id: newUserId,
       email: data.email ? normalizeEmail(data.email) : requestedEmail,
-      fullName: data.fullName,
+      fullName: trimmedFullName,
       role: 'STUDENT',
       phone: data.phone,
-      organizationId: data.isIndependent ? undefined : 'org-1',
+      organizationId: targetOrgId,
       createdAt: new Date().toISOString(),
       isActive: true,
       mustChangePassword: true,
+      passwordHash,
     };
 
     const newProfileId = `sp-${Date.now()}`;
     const newProfile: StudentProfile = {
       id: newProfileId,
       userId: newUserId,
-      classId: data.classId,
+      classId: targetClassId,
       studentNumber: data.studentNumber || `${Math.floor(100 + Math.random() * 900)}`,
       notes: data.notes,
-      organizationId: data.isIndependent ? undefined : 'org-1',
+      organizationId: targetOrgId,
     };
 
     let remoteUserCreated = false;
@@ -561,10 +604,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       if (IS_GOOGLE_SHEETS_PROVIDER) {
         newUser = await createRemoteUser({
           id: newUserId,
-          fullName: data.fullName,
+          fullName: trimmedFullName,
           role: 'STUDENT',
           phone: data.phone,
-          organizationId: newUser.organizationId,
+          organizationId: targetOrgId,
         });
         remoteUserCreated = true;
         await dataStore.studentProfiles.create(newProfile);
@@ -576,7 +619,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             id: `tsr-${Date.now()}`,
             teacherId: currentTeacherProfile.id,
             studentId: newProfileId,
-            organizationId: data.isIndependent ? undefined : 'org-1',
+            organizationId: targetOrgId,
             relationType: data.isIndependent ? 'PRIVATE_TUTOR' : 'INSTITUTIONAL',
             isActive: true,
           }

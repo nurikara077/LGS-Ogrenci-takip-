@@ -74,7 +74,7 @@ export const StudentList: React.FC<StudentListProps> = ({ onSelectStudent, onOpe
   // Filtering
   const filteredStudents = accessibleStudents.filter((student) => {
     const user = users.find((u) => u.id === student.userId);
-    if (!user) return false;
+    if (!user || user.isActive === false) return false;
 
     const matchesSearch = 
       user.fullName.toLowerCase().includes(searchQuery.toLowerCase()) ||
