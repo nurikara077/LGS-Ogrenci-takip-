@@ -26,38 +26,6 @@ const TEST_ACCOUNTS = [
     description: 'Tarhan Koleji Tam Yönetici Yetkisi',
     icon: Building2,
   },
-  {
-    roleLabel: 'Branş Öğretmeni',
-    name: 'Ahmet Yılmaz',
-    email: 'ahmet.yilmaz@tarhankoleji.k12.tr',
-    badgeClass: 'bg-blue-50 text-blue-700 border-blue-200',
-    description: 'Matematik Zümresi • 8-A & 8-B',
-    icon: Users,
-  },
-  {
-    roleLabel: 'Branş Öğretmeni',
-    name: 'Ayşe Demir',
-    email: 'ayse.demir@tarhankoleji.k12.tr',
-    badgeClass: 'bg-blue-50 text-blue-700 border-blue-200',
-    description: 'Fen Bilimleri Zümresi • 8-A',
-    icon: Users,
-  },
-  {
-    roleLabel: 'LGS Öğrencisi',
-    name: 'Mehmet Demir',
-    email: 'mehmet.ogrenci@okul.k12.tr',
-    badgeClass: 'bg-emerald-50 text-emerald-700 border-emerald-200',
-    description: '8-A Sınıfı • No: 104',
-    icon: GraduationCap,
-  },
-  {
-    roleLabel: 'LGS Öğrencisi',
-    name: 'Zeynep Çelik',
-    email: 'zeynep.ogrenci@okul.k12.tr',
-    badgeClass: 'bg-emerald-50 text-emerald-700 border-emerald-200',
-    description: '8-A Sınıfı • No: 108',
-    icon: GraduationCap,
-  },
 ];
 
 export const LoginView: React.FC<LoginViewProps> = ({ onLoginSuccess }) => {

@@ -84,6 +84,7 @@ import {
   initialNotifications,
   initialAuditLogs,
   isDemoUser,
+  PROTECTED_ADMIN_USER_ID,
 } from '../data/productionSeed';
 
 interface AppContextType {
@@ -324,8 +325,39 @@ interface AppContextType {
 
 const AppContext = createContext<AppContextType | undefined>(undefined);
 
-const STORAGE_KEY = 'ogrenci_takip_state_v2';
+const STORAGE_KEY = 'ogrenci_takip_state_v3';
 const IS_GOOGLE_SHEETS_PROVIDER = (import.meta as ImportMeta & {env?: Record<string, string | undefined>}).env?.VITE_DATA_STORE_PROVIDER === 'GOOGLE_SHEETS';
+
+// Clear legacy / cached student data and keep only admin as requested
+if (typeof window !== 'undefined' && window.localStorage) {
+  try {
+    const keysToPurge = [
+      'ogrenci_takip_state_v2_users',
+      'ogrenci_takip_state_v2_studentProfiles',
+      'ogrenci_takip_state_v2_studentResources',
+      'ogrenci_takip_state_v2_completedPages',
+      'ogrenci_takip_state_v2_weeklyPlans',
+      'ogrenci_takip_state_v2_dailyTasks',
+      'ogrenci_takip_state_v2_studyRecords',
+      'ogrenci_takip_state_v2_tsr',
+      'ogrenci_takip_state_v2_tcr',
+      'ogrenci_takip_state_v2_classes',
+      'ogrenci_takip_state_v2_teacherProfiles',
+      'ogrenci_takip_state_v2_currentUserId',
+      'ogrenci_takip_state_v3_studentProfiles',
+      'ogrenci_takip_state_v3_studentResources',
+      'ogrenci_takip_state_v3_completedPages',
+      'ogrenci_takip_state_v3_weeklyPlans',
+      'ogrenci_takip_state_v3_dailyTasks',
+      'ogrenci_takip_state_v3_studyRecords',
+      'ogrenci_takip_state_v3_tsr',
+      'ogrenci_takip_state_v3_users',
+    ];
+    keysToPurge.forEach((k) => localStorage.removeItem(k));
+  } catch {
+    // Ignore storage access errors
+  }
+}
 
 function loadLocalArray<T>(suffix: string, seed: T[]): T[] {
   if (IS_GOOGLE_SHEETS_PROVIDER) return [...seed];
@@ -341,10 +373,19 @@ function loadLocalArray<T>(suffix: string, seed: T[]): T[] {
 
 export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const dataStore = getDataStore();
-  const [users, setUsers] = useState<User[]>(() => loadLocalArray('users', initialUsers));
+  const [users, setUsers] = useState<User[]>(() => {
+    const loaded = loadLocalArray('users', initialUsers);
+    const nonStudents = loaded.filter((u) => u.role !== 'STUDENT');
+    const adminOnly = nonStudents.filter((u) => u.role === 'INSTITUTE_ADMIN' || u.id === PROTECTED_ADMIN_USER_ID);
+    return adminOnly.length > 0 ? adminOnly : initialUsers;
+  });
 
   const [currentUserId, setCurrentUserId] = useState<string>(() => {
-    return IS_GOOGLE_SHEETS_PROVIDER ? 'admin-nuri-kara' : localStorage.getItem(`${STORAGE_KEY}_currentUserId`) || 'admin-nuri-kara';
+    const saved = localStorage.getItem(`${STORAGE_KEY}_currentUserId`);
+    if (saved && !saved.startsWith('user-student-') && saved === PROTECTED_ADMIN_USER_ID) {
+      return saved;
+    }
+    return PROTECTED_ADMIN_USER_ID;
   });
 
   const [isAuthenticated, setIsAuthenticated] = useState<boolean>(() => {

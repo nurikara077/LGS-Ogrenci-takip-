@@ -48,7 +48,7 @@ import {
   initialAuditLogs,
 } from '../../data/productionSeed';
 
-export const APP_STORAGE_KEY_PREFIX = 'ogrenci_takip_state_v2';
+export const APP_STORAGE_KEY_PREFIX = 'ogrenci_takip_state_v3';
 
 export class LocalStorageDataStore implements IDataStore {
   public organizations: LocalStorageOrganizationRepository;
