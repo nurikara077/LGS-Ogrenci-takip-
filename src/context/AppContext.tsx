@@ -613,6 +613,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           phone: data.phone,
           organizationId: targetOrgId,
         });
+        newProfile.userId = newUser.id;
         remoteUserCreated = true;
         await dataStore.studentProfiles.create(newProfile);
       }
