@@ -1,4 +1,4 @@
-import {pbkdf2Sync, timingSafeEqual} from 'node:crypto';
+import {pbkdf2Sync, randomBytes, timingSafeEqual} from 'node:crypto';
 
 type VercelRequest = {method?: string; body?: unknown};
 type VercelResponse = {
@@ -6,7 +6,111 @@ type VercelResponse = {
   json: (body: unknown) => VercelResponse;
 };
 
-type AuthBody = {email?: unknown; password?: unknown};
+type AuthBody = {
+  action?: unknown;
+  email?: unknown;
+  password?: unknown;
+  currentPassword?: unknown;
+  newPassword?: unknown;
+  fullName?: unknown;
+  role?: unknown;
+  phone?: unknown;
+  organizationId?: unknown;
+  id?: unknown;
+};
+
+type SafeUser = {
+  id: string;
+  email: string;
+  fullName: string;
+  role: string;
+  phone?: string;
+  organizationId?: string;
+  createdAt: string;
+  isActive: boolean;
+  mustChangePassword: boolean;
+};
+
+const DEFAULT_APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbyOm2HJzz8qXPW8XeM9zJDubo3qgzyw0vW0gSW-Y9WIktn99GkclK3Ko9eWXjfu_v18/exec';
+const PASSWORD_ITERATIONS = 120_000;
+const PASSWORD_BYTES = 32;
+
+function normalizeEmail(email: string): string {
+  return email.trim().toLowerCase();
+}
+
+function hashPbkdf2Password(password: string): string {
+  const salt = randomBytes(16);
+  const derived = pbkdf2Sync(password, salt, PASSWORD_ITERATIONS, PASSWORD_BYTES, 'sha256');
+  return `pbkdf2$${PASSWORD_ITERATIONS}$${salt.toString('hex')}$${derived.toString('hex')}`;
+}
+
+function safeUser(user: Record<string, unknown>): SafeUser {
+  return {
+    id: String(user.id ?? ''),
+    email: normalizeEmail(String(user.email ?? '')),
+    fullName: String(user.fullName ?? ''),
+    role: String(user.role ?? 'STUDENT'),
+    phone: user.phone == null ? undefined : String(user.phone),
+    organizationId: user.organizationId == null ? undefined : String(user.organizationId),
+    createdAt: String(user.createdAt ?? new Date().toISOString()),
+    isActive: user.isActive !== false,
+    mustChangePassword: user.mustChangePassword === true,
+  };
+}
+
+function extractRows(payload: unknown): Record<string, unknown>[] {
+  if (Array.isArray(payload)) return payload as Record<string, unknown>[];
+  if (payload && typeof payload === 'object' && Array.isArray((payload as {data?: unknown}).data)) {
+    return (payload as {data: Record<string, unknown>[]}).data;
+  }
+  return [];
+}
+
+async function sheetsRequest(payload: Record<string, unknown>): Promise<unknown> {
+  const token = process.env.GOOGLE_SHEETS_API_TOKEN;
+  if (!token) throw new Error('Google Sheets kimlik doğrulaması server ortamında yapılandırılmamış.');
+  const response = await fetch(process.env.GOOGLE_SHEETS_API_URL || DEFAULT_APPS_SCRIPT_URL, {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({...payload, token}),
+  });
+  const parsed = await response.json() as unknown;
+  if (!response.ok || (parsed && typeof parsed === 'object' && 'success' in parsed && parsed.success === false)) {
+    throw new Error('Google Sheets kimlik doğrulama isteği başarısız oldu.');
+  }
+  return parsed;
+}
+
+async function getSheetUsers(): Promise<Record<string, unknown>[]> {
+  return extractRows(await sheetsRequest({action: 'list', entity: 'Kullanicilar'}));
+}
+
+function createEmailBase(fullName: string): string {
+  const transliterated = fullName.trim().toLowerCase().replace(/[çğıöşü]/g, (character) => ({ç: 'c', ğ: 'g', ı: 'i', ö: 'o', ş: 's', ü: 'u'})[character] || character);
+  return transliterated.replace(/[^a-z0-9]+/g, '.').replace(/\.+/g, '.').replace(/^\.|\.$/g, '');
+}
+
+function uniqueEmail(fullName: string, users: Record<string, unknown>[]): string {
+  const base = createEmailBase(fullName) || 'kullanici';
+  const domain = '@tarhankoleji.k12.tr';
+  const existing = new Set(users.map((user) => normalizeEmail(String(user.email ?? ''))));
+  let suffix = 1;
+  let candidate = `${base}${domain}`;
+  while (existing.has(candidate)) {
+    suffix += 1;
+    candidate = `${base}${suffix}${domain}`;
+  }
+  return candidate;
+}
+
+function parseBody(req: VercelRequest): AuthBody | null {
+  try {
+    return (typeof req.body === 'string' ? JSON.parse(req.body) : req.body) as AuthBody | null;
+  } catch {
+    return null;
+  }
+}
 
 function verifyPbkdf2Password(password: string, storedHash: string): boolean {
   const parts = storedHash.split('$');
@@ -24,28 +128,77 @@ function verifyPbkdf2Password(password: string, storedHash: string): boolean {
   return actual.length === expected.length && timingSafeEqual(actual, expected);
 }
 
-export default function handler(req: VercelRequest, res: VercelResponse) {
+export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (req.method !== 'POST') {
     return res.status(405).json({success: false, error: 'Yalnızca POST istekleri desteklenir.'});
   }
 
-  let body: AuthBody | null;
-  try {
-    body = (typeof req.body === 'string' ? JSON.parse(req.body) : req.body) as AuthBody | null;
-  } catch {
+  const body = parseBody(req);
+  if (!body) {
     return res.status(400).json({success: false, error: 'İstek gövdesi geçerli JSON değil.'});
   }
-  const email = typeof body?.email === 'string' ? body.email.trim().toLowerCase() : '';
-  const password = typeof body?.password === 'string' ? body.password : '';
+  const action = body.action === 'create-user' || body.action === 'change-password' ? body.action : 'login';
+  const email = typeof body.email === 'string' ? normalizeEmail(body.email) : '';
+  const password = typeof body.password === 'string' ? body.password : '';
   const configuredEmail = process.env.ADMIN_EMAIL?.trim().toLowerCase();
   const configuredHash = process.env.ADMIN_PASSWORD_HASH;
 
-  if (!configuredEmail || !configuredHash) {
-    return res.status(503).json({success: false, error: 'Yönetici kimlik doğrulaması server ortamında yapılandırılmamış.'});
-  }
-  if (!email || !password || email !== configuredEmail || !verifyPbkdf2Password(password, configuredHash)) {
-    return res.status(401).json({success: false, error: 'Geçersiz e-posta adresi veya parola.'});
+  if (action === 'login' && configuredEmail && configuredHash && email === configuredEmail && verifyPbkdf2Password(password, configuredHash)) {
+    return res.status(200).json({success: true, user: {
+      id: 'admin-nuri-kara',
+      email: configuredEmail,
+      fullName: 'Nuri Kara',
+      role: 'INSTITUTE_ADMIN',
+      isActive: true,
+      mustChangePassword: false,
+    }});
   }
 
-  return res.status(200).json({success: true});
+  try {
+    if (action === 'login') {
+      const user = (await getSheetUsers()).find((candidate) => normalizeEmail(String(candidate.email ?? '')) === email);
+      if (!user || user.isActive === false || !password || typeof user.passwordHash !== 'string' || !verifyPbkdf2Password(password, user.passwordHash)) {
+        return res.status(401).json({success: false, error: 'Geçersiz e-posta adresi veya parola.'});
+      }
+      return res.status(200).json({success: true, user: safeUser(user)});
+    }
+
+    if (action === 'create-user') {
+      const fullName = typeof body.fullName === 'string' ? body.fullName.trim() : '';
+      const role = body.role === 'STUDENT' || body.role === 'TEACHER' ? body.role : '';
+      if (!fullName || !role) return res.status(400).json({success: false, error: 'Kullanıcı adı ve rolü zorunludur.'});
+      const users = await getSheetUsers();
+      const user = {
+        id: typeof body.id === 'string' && body.id ? body.id : `user-${Date.now()}`,
+        email: uniqueEmail(fullName, users),
+        fullName,
+        role,
+        phone: typeof body.phone === 'string' ? body.phone : undefined,
+        organizationId: typeof body.organizationId === 'string' ? body.organizationId : undefined,
+        createdAt: new Date().toISOString(),
+        isActive: true,
+        passwordHash: hashPbkdf2Password('12345'),
+        mustChangePassword: true,
+      };
+      const created = await sheetsRequest({action: 'create', entity: 'Kullanicilar', data: user});
+      const createdRow = extractRows(created)[0] || user;
+      return res.status(200).json({success: true, user: safeUser(createdRow)});
+    }
+
+    const newPassword = typeof body.newPassword === 'string' ? body.newPassword : '';
+    if (newPassword.length < 5) return res.status(400).json({success: false, error: 'Yeni şifre en az 5 karakter olmalıdır.'});
+    const users = await getSheetUsers();
+    const user = users.find((candidate) => String(candidate.id ?? '') === String(body.id ?? '') || normalizeEmail(String(candidate.email ?? '')) === email);
+    if (!user || typeof user.passwordHash !== 'string' || !verifyPbkdf2Password(typeof body.currentPassword === 'string' ? body.currentPassword : password, user.passwordHash)) {
+      return res.status(401).json({success: false, error: 'Mevcut şifre geçersiz.'});
+    }
+    const updated = await sheetsRequest({action: 'update', entity: 'Kullanicilar', id: String(user.id), data: {
+      passwordHash: hashPbkdf2Password(newPassword),
+      mustChangePassword: false,
+      updatedAt: new Date().toISOString(),
+    }});
+    return res.status(200).json({success: true, user: safeUser(extractRows(updated)[0] || {...user, mustChangePassword: false})});
+  } catch {
+    return res.status(503).json({success: false, error: 'Kimlik doğrulama servisi kullanılamıyor.'});
+  }
 }

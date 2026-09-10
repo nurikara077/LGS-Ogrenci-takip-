@@ -25,6 +25,7 @@ import {
 import { MigrationService, MigrationSummary, BackupData } from '../services/migrationService';
 import { DEFAULT_SIMULATION_DATE } from '../utils/dateUtils';
 import { getDataStore, IDataStore } from '../repositories';
+import { createUniqueUserEmail, normalizeEmail } from '../utils/accountUtils';
 
 export interface TaskRealization {
   actualQuestions: number;
@@ -88,7 +89,8 @@ import {
 interface AppContextType {
   isAuthenticated: boolean;
   currentUser: User;
-  login: (email: string, password?: string) => Promise<{ success: boolean; message?: string }>;
+  login: (email: string, password?: string) => Promise<{ success: boolean; message?: string; mustChangePassword?: boolean }>;
+  changePassword: (newPassword: string) => Promise<{ success: boolean; message?: string }>;
   logout: () => void;
   switchUser: (userId: string) => void;
   users: User[];
@@ -120,6 +122,13 @@ interface AppContextType {
     notes?: string;
     isIndependent: boolean;
   }) => Promise<StudentProfile>;
+  addTeacher: (teacherData: {
+    firstName: string;
+    lastName: string;
+    branch: string;
+    phone?: string;
+    status: 'ACTIVE' | 'INACTIVE';
+  }) => Promise<TeacherProfile>;
   updateStudentProfile: (studentId: string, updates: Partial<StudentProfile>) => void;
 
   addResource: (resourceData: {
@@ -335,13 +344,15 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [users, setUsers] = useState<User[]>(() => loadLocalArray('users', initialUsers));
 
   const [currentUserId, setCurrentUserId] = useState<string>(() => {
-    return IS_GOOGLE_SHEETS_PROVIDER ? 'user-admin-kurum' : localStorage.getItem(`${STORAGE_KEY}_currentUserId`) || 'user-admin-kurum';
+    return IS_GOOGLE_SHEETS_PROVIDER ? 'admin-nuri-kara' : localStorage.getItem(`${STORAGE_KEY}_currentUserId`) || 'admin-nuri-kara';
   });
 
   const [isAuthenticated, setIsAuthenticated] = useState<boolean>(() => {
     const saved = IS_GOOGLE_SHEETS_PROVIDER ? null : localStorage.getItem(`${STORAGE_KEY}_isAuthenticated`);
     return saved !== null ? saved === 'true' : false;
   });
+  const [mustChangePassword, setMustChangePassword] = useState(false);
+  const [authPassword, setAuthPassword] = useState('');
 
   const [organizations, setOrganizations] = useState<Organization[]>(initialOrganizations);
   const [classes, setClasses] = useState<Class[]>(() => loadLocalArray('classes', initialClasses));
@@ -444,6 +455,25 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const currentUser = users.find((u) => u.id === currentUserId) || users[0];
 
+  async function createRemoteUser(input: {
+    id: string;
+    fullName: string;
+    role: 'STUDENT' | 'TEACHER';
+    phone?: string;
+    organizationId?: string;
+  }): Promise<User> {
+    const response = await fetch('/api/auth', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({action: 'create-user', ...input}),
+    });
+    const payload = await response.json() as {success?: boolean; error?: string; user?: User};
+    if (!response.ok || payload.success !== true || !payload.user) {
+      throw new Error(payload.error || 'Kullanıcı hesabı oluşturulamadı.');
+    }
+    return payload.user;
+  }
+
   const switchUser = (userId: string) => {
     const target = users.find((u) => u.id === userId);
     if (target) {
@@ -462,15 +492,17 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     isIndependent: boolean;
   }): Promise<StudentProfile> => {
     const newUserId = `user-student-${Date.now()}`;
-    const newUser: User = {
+    const requestedEmail = createUniqueUserEmail(data.fullName, users.map((user) => user.email));
+    let newUser: User = {
       id: newUserId,
-      email: data.email || `${data.fullName.toLowerCase().replace(/\s+/g, '.')}@okul.k12.tr`,
+      email: data.email ? normalizeEmail(data.email) : requestedEmail,
       fullName: data.fullName,
       role: 'STUDENT',
       phone: data.phone,
       organizationId: data.isIndependent ? undefined : 'org-1',
       createdAt: new Date().toISOString(),
       isActive: true,
+      mustChangePassword: true,
     };
 
     const newProfileId = `sp-${Date.now()}`;
@@ -486,7 +518,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     let remoteUserCreated = false;
     try {
       if (IS_GOOGLE_SHEETS_PROVIDER) {
-        await dataStore.users.create(newUser);
+        newUser = await createRemoteUser({
+          id: newUserId,
+          fullName: data.fullName,
+          role: 'STUDENT',
+          phone: data.phone,
+          organizationId: newUser.organizationId,
+        });
         remoteUserCreated = true;
         await dataStore.studentProfiles.create(newProfile);
       }
@@ -524,6 +562,43 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       setSyncStatus('OFFLINE_FALLBACK');
       throw new Error(message);
     }
+  };
+
+  const addTeacher = async (data: {
+    firstName: string;
+    lastName: string;
+    branch: string;
+    phone?: string;
+    status: 'ACTIVE' | 'INACTIVE';
+  }): Promise<TeacherProfile> => {
+    if (currentUser.role !== 'INSTITUTE_ADMIN') throw new Error('Yalnızca kurum yöneticisi öğretmen ekleyebilir.');
+    const fullName = `${data.firstName.trim()} ${data.lastName.trim()}`.trim();
+    const userId = `user-teacher-${Date.now()}`;
+    let newUser: User = {
+      id: userId,
+      email: createUniqueUserEmail(fullName, users.map((user) => user.email)),
+      fullName,
+      role: 'TEACHER',
+      phone: data.phone,
+      organizationId: currentUser.organizationId || 'org-1',
+      createdAt: new Date().toISOString(),
+      isActive: data.status === 'ACTIVE',
+      mustChangePassword: true,
+    };
+    const profile: TeacherProfile = {
+      id: `tp-${Date.now()}`,
+      userId,
+      branchSubjectId: subjects.find((subject) => subject.name === data.branch)?.id || subjects[0]?.id || '',
+      branch: data.branch,
+      isIndependent: false,
+      organizationId: newUser.organizationId,
+    };
+    if (IS_GOOGLE_SHEETS_PROVIDER) {
+      newUser = await createRemoteUser({id: userId, fullName, role: 'TEACHER', phone: data.phone, organizationId: newUser.organizationId});
+    }
+    setUsers((prev) => [...prev, newUser]);
+    setTeacherProfiles((prev) => [...prev, profile]);
+    return profile;
   };
 
   // Add new resource with topics

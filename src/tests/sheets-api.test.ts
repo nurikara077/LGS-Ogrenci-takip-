@@ -24,6 +24,21 @@ function response(): MockResponse {
 }
 
 describe('/api/sheets', () => {
+  it('ana yönetici kullanıcısının delete isteğini Apps Script’e göndermeden reddeder', async () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+    const result = response();
+
+    await handler({
+      method: 'POST',
+      body: {action: 'delete', entity: 'Kullanicilar', id: 'admin-nuri-kara'},
+    }, result);
+
+    expect(result.statusCode).toBe(403);
+    expect(result.body).toEqual({success: false, error: 'Ana kurum yöneticisi hesabı silinemez.'});
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
   it('Apps Script hata mesajını HTTP status ile birlikte secret sızdırmadan iletir', async () => {
     vi.stubEnv('GOOGLE_SHEETS_API_TOKEN', 'test-token');
     vi.stubEnv('GOOGLE_SHEETS_API_URL', 'https://example.test/apps-script');

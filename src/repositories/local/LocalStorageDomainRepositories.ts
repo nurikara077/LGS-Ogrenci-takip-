@@ -48,6 +48,7 @@ import {
   AppSettingItem,
 } from '../interfaces/IRepository';
 import { LocalStorageBaseRepository } from './LocalStorageBaseRepository';
+import { initialUsers, PROTECTED_ADMIN_USER_IDS } from '../../data/productionSeed';
 
 /**
  * 1. Organization Repository
@@ -69,6 +70,25 @@ export class LocalStorageUserRepository
   extends LocalStorageBaseRepository<User>
   implements IUserRepository
 {
+  public override async delete(userId: string): Promise<boolean> {
+    if (PROTECTED_ADMIN_USER_IDS.has(String(userId))) {
+      throw new Error('Ana kurum yöneticisi hesabı silinemez.');
+    }
+    return super.delete(userId);
+  }
+
+  public override async resetToInitial(): Promise<void> {
+    const existingUsers = await this.getAll();
+    const protectedUsers = existingUsers.filter((user) => PROTECTED_ADMIN_USER_IDS.has(user.id));
+    const seededUsers = [...initialUsers];
+    for (const protectedUser of protectedUsers) {
+      if (!seededUsers.some((user) => user.id === protectedUser.id)) {
+        seededUsers.push(protectedUser);
+      }
+    }
+    this.rawSave(seededUsers);
+  }
+
   public async findByUsername(username: string): Promise<User | null> {
     if (!username) return null;
     const items = await this.getAll();

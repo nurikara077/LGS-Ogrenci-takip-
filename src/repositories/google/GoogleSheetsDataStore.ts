@@ -11,6 +11,7 @@ import {
   IRepository,
 } from '../interfaces/IRepository';
 import {LocalStorageDataStore} from '../local/LocalStorageDataStore';
+import {PROTECTED_ADMIN_USER_IDS} from '../../data/productionSeed';
 
 export const GOOGLE_SHEETS_ENTITIES = [
   'Kurumlar', 'Kullanicilar', 'Ogrenciler', 'Ogretmenler', 'Siniflar', 'Dersler',
@@ -61,14 +62,19 @@ function mapUser(row: RemoteItem): User {
     role: String(row.role ?? row.rol ?? 'STUDENT') as User['role'],
     username: row.username == null ? undefined : String(row.username),
     passwordHash: row.passwordHash == null ? undefined : String(row.passwordHash),
-    mustChangePassword: row.mustChangePassword == null ? undefined : Boolean(row.mustChangePassword),
+    mustChangePassword: row.mustChangePassword == null ? undefined : parseBoolean(row.mustChangePassword),
     phone: row.phone == null ? undefined : String(row.phone),
     avatarUrl: row.avatarUrl == null ? undefined : String(row.avatarUrl),
     organizationId: row.organizationId == null && row.kurumId == null ? undefined : String(row.organizationId ?? row.kurumId),
     createdAt: String(row.createdAt ?? row.olusturulmaTarihi ?? new Date(0).toISOString()),
     updatedAt: row.updatedAt == null ? undefined : String(row.updatedAt),
-    isActive: row.isActive == null ? true : Boolean(row.isActive),
+    isActive: row.isActive == null ? true : parseBoolean(row.isActive),
   };
+}
+
+function parseBoolean(value: unknown): boolean {
+  if (typeof value === 'boolean') return value;
+  return String(value).trim().toLowerCase() === 'true' || String(value).trim() === '1';
 }
 
 function toRemoteData(item: object): RemoteItem {
@@ -119,6 +125,9 @@ class GoogleSheetsRepository<T extends object> implements IRepository<T> {
   }
 
   async delete(id: string): Promise<boolean> {
+    if (PROTECTED_ADMIN_USER_IDS.has(String(id))) {
+      throw new Error('Ana kurum yöneticisi hesabı silinemez.');
+    }
     this.ensureSupported('delete');
     await request({action: 'delete', entity: this.entity, id});
     return true;
@@ -138,7 +147,7 @@ class GoogleOrganizationRepository extends GoogleSheetsRepository<Organization> 
 
 class GoogleUserRepository extends GoogleSheetsRepository<User> implements IUserRepository {
   constructor() {
-    super('Kullanicilar', mapUser, ['list', 'get', 'create', 'delete']);
+    super('Kullanicilar', mapUser, ['list', 'get', 'create', 'update', 'delete']);
   }
 
   async findByUsername(username: string): Promise<User | null> {
@@ -150,12 +159,14 @@ class GoogleUserRepository extends GoogleSheetsRepository<User> implements IUser
     return (await this.getAll((user) => user.email.toLowerCase() === normalizedEmail))[0] ?? null;
   }
 
-  async updatePasswordHash(): Promise<boolean> {
-    throw new Error('Parola güncelleme bu Google Sheets entegrasyonunda desteklenmiyor.');
+  async updatePasswordHash(userId: string, passwordHash: string, mustChangePassword = false): Promise<boolean> {
+    await this.update(userId, {passwordHash, mustChangePassword, updatedAt: new Date().toISOString()});
+    return true;
   }
 
-  async setActiveStatus(): Promise<boolean> {
-    throw new Error('Kullanıcı etkinlik durumu bu Google Sheets entegrasyonunda desteklenmiyor.');
+  async setActiveStatus(userId: string, isActive: boolean): Promise<boolean> {
+    await this.update(userId, {isActive, updatedAt: new Date().toISOString()});
+    return true;
   }
 }
 

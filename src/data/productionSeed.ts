@@ -29,9 +29,16 @@ export const initialOrganizations: Organization[] = [
   },
 ];
 
+export const PROTECTED_ADMIN_USER_ID = 'admin-nuri-kara';
+export const LEGACY_PROTECTED_ADMIN_USER_IDS = ['user-admin-kurum'] as const;
+export const PROTECTED_ADMIN_USER_IDS = new Set<string>([
+  PROTECTED_ADMIN_USER_ID,
+  ...LEGACY_PROTECTED_ADMIN_USER_IDS,
+]);
+
 export const initialUsers: User[] = [
   {
-    id: 'user-admin-kurum',
+    id: PROTECTED_ADMIN_USER_ID,
     email: 'nuri.kara@tarhankoleji.k12.tr',
     fullName: 'Nuri Kara',
     role: 'INSTITUTE_ADMIN',

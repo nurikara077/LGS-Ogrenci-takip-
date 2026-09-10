@@ -13,6 +13,7 @@ const ALLOWED_ENTITIES = new Set([
   'HaftalikPlanlar', 'Gorevler', 'CalismaKayitlari', 'Bildirimler', 'IslemKayitlari',
   'UygulamaAyarlari',
 ]);
+const PROTECTED_ADMIN_USER_IDS = new Set(['admin-nuri-kara', 'user-admin-kurum']);
 
 function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : 'Google Sheets servisine bağlanılamadı.';
@@ -46,6 +47,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   }
   if (!body || typeof body !== 'object' || typeof body.entity !== 'string' || !ALLOWED_ENTITIES.has(body.entity as typeof ALLOWED_ENTITIES extends Set<infer T> ? T : never)) {
     return res.status(400).json({success: false, error: 'Geçersiz veya desteklenmeyen entity.'});
+  }
+
+  if (body.entity === 'Kullanicilar' && body.action === 'delete' && PROTECTED_ADMIN_USER_IDS.has(String(body.id))) {
+    return res.status(403).json({success: false, error: 'Ana kurum yöneticisi hesabı silinemez.'});
   }
 
   const token = process.env.GOOGLE_SHEETS_API_TOKEN;

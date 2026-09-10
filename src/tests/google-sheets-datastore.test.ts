@@ -113,6 +113,15 @@ describe('GoogleSheetsDataStore', () => {
     }));
   });
 
+  it('ana yönetici kullanıcısının Google Sheets silinmesini engeller', async () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+    const store = new GoogleSheetsDataStore(fallback);
+
+    await expect(store.users.delete('admin-nuri-kara')).rejects.toThrow('silinemez');
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
   it('geçersiz JSON ve API hatasını anlaşılır Error olarak döndürür', async () => {
     vi.stubGlobal('fetch', vi.fn(() => Promise.resolve({ok: true, text: () => Promise.resolve('not-json')})));
     const store = new GoogleSheetsDataStore(fallback);
