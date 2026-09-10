@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { useApp } from '../../context/AppContext';
 import { 
   Users, 
@@ -48,6 +48,8 @@ export const StudentList: React.FC<StudentListProps> = ({ onSelectStudent, onOpe
   const [studentNumber, setStudentNumber] = useState('');
   const [notes, setNotes] = useState('');
   const [formError, setFormError] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const isSubmittingRef = useRef(false);
   const [successToast, setSuccessToast] = useState('');
   const [createdAccountInfo, setCreatedAccountInfo] = useState<{
     name: string;
@@ -94,6 +96,7 @@ export const StudentList: React.FC<StudentListProps> = ({ onSelectStudent, onOpe
 
   const handleAddSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isSubmittingRef.current) return;
     setFormError('');
 
     if (!fullName.trim() || fullName.trim().length < 3) {
@@ -101,6 +104,8 @@ export const StudentList: React.FC<StudentListProps> = ({ onSelectStudent, onOpe
       return;
     }
 
+    isSubmittingRef.current = true;
+    setIsSubmitting(true);
     try {
       const created = await addStudent({
         fullName: fullName.trim(),
@@ -123,6 +128,9 @@ export const StudentList: React.FC<StudentListProps> = ({ onSelectStudent, onOpe
       });
     } catch (err: any) {
       setFormError(err.message || 'Öğrenci eklenirken bir hata oluştu.');
+    } finally {
+      isSubmittingRef.current = false;
+      setIsSubmitting(false);
     }
   };
 
@@ -467,9 +475,10 @@ export const StudentList: React.FC<StudentListProps> = ({ onSelectStudent, onOpe
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-2 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-xl shadow-xs transition-colors"
+                  disabled={isSubmitting}
+                  className="px-4 py-2 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 disabled:bg-blue-400 disabled:cursor-not-allowed rounded-xl shadow-xs transition-colors"
                 >
-                  Öğrenciyi Kaydet
+                  {isSubmitting ? 'Kaydediliyor...' : 'Öğrenciyi Kaydet'}
                 </button>
               </div>
             </form>
