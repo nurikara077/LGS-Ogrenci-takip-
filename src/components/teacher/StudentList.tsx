@@ -11,7 +11,10 @@ import {
   Phone, 
   Check, 
   X,
-  GraduationCap
+  GraduationCap,
+  Copy,
+  CheckCheck,
+  KeyRound
 } from 'lucide-react';
 
 interface StudentListProps {
@@ -46,6 +49,18 @@ export const StudentList: React.FC<StudentListProps> = ({ onSelectStudent, onOpe
   const [notes, setNotes] = useState('');
   const [formError, setFormError] = useState('');
   const [successToast, setSuccessToast] = useState('');
+  const [createdAccountInfo, setCreatedAccountInfo] = useState<{
+    name: string;
+    email: string;
+    initialPassword: string;
+  } | null>(null);
+  const [copiedField, setCopiedField] = useState<string | null>(null);
+
+  const copyToClipboard = (text: string, field: string) => {
+    navigator.clipboard.writeText(text);
+    setCopiedField(field);
+    setTimeout(() => setCopiedField(null), 2000);
+  };
 
   // Scoped students & classes based on user role
   const accessibleStudents = currentUser.role === 'TEACHER' 
@@ -87,7 +102,7 @@ export const StudentList: React.FC<StudentListProps> = ({ onSelectStudent, onOpe
     }
 
     try {
-      await addStudent({
+      const created = await addStudent({
         fullName: fullName.trim(),
         phone: phone.trim() || undefined,
         classId: isIndependent ? undefined : classId,
@@ -101,8 +116,11 @@ export const StudentList: React.FC<StudentListProps> = ({ onSelectStudent, onOpe
       setPhone('');
       setStudentNumber('');
       setNotes('');
-      setSuccessToast('Yeni öğrenci başarıyla eklendi ve listenize bağlandı!');
-      setTimeout(() => setSuccessToast(''), 4000);
+      setCreatedAccountInfo({
+        name: fullName.trim(),
+        email: created.generatedEmail || '',
+        initialPassword: created.initialPassword || '12345',
+      });
     } catch (err: any) {
       setFormError(err.message || 'Öğrenci eklenirken bir hata oluştu.');
     }
@@ -455,6 +473,76 @@ export const StudentList: React.FC<StudentListProps> = ({ onSelectStudent, onOpe
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* Modal: Öğrenci Hesap Bilgileri (E-posta ve Başlangıç Şifresi) */}
+      {createdAccountInfo && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs">
+          <div className="bg-white w-full max-w-md rounded-2xl shadow-xl border border-slate-200 p-6 space-y-5 animate-in fade-in zoom-in-95 duration-150">
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-600 flex items-center justify-center">
+                <Check className="w-5 h-5" />
+              </div>
+              <div>
+                <h3 className="text-base font-bold text-slate-900">Öğrenci Başarıyla Oluşturuldu</h3>
+                <p className="text-xs text-slate-500">{createdAccountInfo.name} sisteme kaydedildi.</p>
+              </div>
+            </div>
+
+            <div className="bg-slate-50 rounded-xl border border-slate-200 p-4 space-y-3">
+              <div>
+                <div className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider mb-1">
+                  Otomatik Oluşturulan E-posta
+                </div>
+                <div className="flex items-center justify-between bg-white px-3 py-2 rounded-lg border border-slate-200 text-sm font-medium text-slate-900">
+                  <span className="select-all font-mono text-xs">{createdAccountInfo.email}</span>
+                  <button
+                    type="button"
+                    onClick={() => copyToClipboard(createdAccountInfo.email, 'email')}
+                    className="text-slate-400 hover:text-blue-600 p-1"
+                    title="E-postayı Kopyala"
+                  >
+                    {copiedField === 'email' ? <CheckCheck className="w-4 h-4 text-emerald-600" /> : <Copy className="w-4 h-4" />}
+                  </button>
+                </div>
+              </div>
+
+              <div>
+                <div className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider mb-1">
+                  Başlangıç Şifresi
+                </div>
+                <div className="flex items-center justify-between bg-white px-3 py-2 rounded-lg border border-slate-200 text-sm font-medium text-slate-900">
+                  <span className="select-all font-mono text-xs">{createdAccountInfo.initialPassword}</span>
+                  <button
+                    type="button"
+                    onClick={() => copyToClipboard(createdAccountInfo.initialPassword, 'password')}
+                    className="text-slate-400 hover:text-blue-600 p-1"
+                    title="Şifreyi Kopyala"
+                  >
+                    {copiedField === 'password' ? <CheckCheck className="w-4 h-4 text-emerald-600" /> : <Copy className="w-4 h-4" />}
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <div className="bg-amber-50 border border-amber-200 text-amber-800 text-xs px-3.5 py-2.5 rounded-xl flex items-start gap-2">
+              <KeyRound className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+              <div className="leading-snug">
+                İlk girişte öğrenciden şifresini değiştirmesi istenecektir.
+              </div>
+            </div>
+
+            <div className="pt-2 flex justify-end">
+              <button
+                type="button"
+                onClick={() => setCreatedAccountInfo(null)}
+                className="w-full sm:w-auto px-5 py-2 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-xl shadow-xs transition-colors"
+              >
+                Bilgileri Kaydettim, Kapat
+              </button>
+            </div>
           </div>
         </div>
       )}

@@ -548,7 +548,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       }
       setDataStoreError(undefined);
       setSyncStatus('ONLINE_SYNCED');
-      return newProfile;
+      return {
+        ...newProfile,
+        generatedEmail: newUser.email,
+        initialPassword: '12345',
+      };
     } catch (error: unknown) {
       if (IS_GOOGLE_SHEETS_PROVIDER && remoteUserCreated) {
         try {
@@ -598,7 +602,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
     setUsers((prev) => [...prev, newUser]);
     setTeacherProfiles((prev) => [...prev, profile]);
-    return profile;
+    return {
+      ...profile,
+      generatedEmail: newUser.email,
+      initialPassword: '12345',
+    };
   };
 
   // Add new resource with topics
@@ -2276,9 +2284,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       return { success: false, message: 'Kimlik doğrulama servisine ulaşılamadı.' };
     }
 
-    let authPayload: {success?: boolean; error?: string};
+    let authPayload: {success?: boolean; error?: string; user?: User};
     try {
-      authPayload = await authResponse.json() as {success?: boolean; error?: string};
+      authPayload = await authResponse.json() as {success?: boolean; error?: string; user?: User};
     } catch {
       return { success: false, message: 'Kimlik doğrulama servisi geçerli yanıt vermedi.' };
     }
@@ -2286,7 +2294,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       return { success: false, message: authPayload.error || 'Geçersiz e-posta adresi veya parola.' };
     }
 
-    const foundUser = users.find((u) => u.email.toLowerCase() === email.toLowerCase().trim());
+    let foundUser = users.find((u) => u.email.toLowerCase() === email.toLowerCase().trim());
+    if (authPayload.user) {
+      if (foundUser) {
+        foundUser = { ...foundUser, ...authPayload.user };
+        setUsers((prev) => prev.map((u) => u.id === foundUser!.id ? foundUser! : u));
+      } else {
+        foundUser = authPayload.user;
+        setUsers((prev) => [...prev, authPayload.user!]);
+      }
+    }
     if (!foundUser) {
       return { success: false, message: 'Bu e-posta adresine kayıtlı kullanıcı bulunamadı.' };
     }
@@ -2297,7 +2314,47 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setIsAuthenticated(true);
     localStorage.setItem(`${STORAGE_KEY}_isAuthenticated`, 'true');
     localStorage.setItem(`${STORAGE_KEY}_currentUserId`, foundUser.id);
-    return { success: true };
+    return { success: true, mustChangePassword: foundUser.mustChangePassword };
+  };
+
+  const changePassword = async (newPassword: string, currentPassword?: string): Promise<{ success: boolean; message?: string }> => {
+    if (!currentUser) {
+      return { success: false, message: 'Aktif kullanıcı oturumu bulunamadı.' };
+    }
+    if (!newPassword || newPassword.length < 5) {
+      return { success: false, message: 'Yeni şifre en az 5 karakter olmalıdır.' };
+    }
+
+    try {
+      const response = await fetch('/api/auth', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({
+          action: 'change-password',
+          id: currentUser.id,
+          email: currentUser.email,
+          newPassword,
+          currentPassword,
+        }),
+      });
+
+      const payload = await response.json() as { success?: boolean; error?: string; user?: User };
+      if (!response.ok || payload.success !== true) {
+        return { success: false, message: payload.error || 'Şifre güncellenemedi.' };
+      }
+
+      setUsers((prev) =>
+        prev.map((u) =>
+          u.id === currentUser.id
+            ? { ...u, mustChangePassword: false, updatedAt: new Date().toISOString() }
+            : u
+        )
+      );
+
+      return { success: true, message: 'Şifreniz başarıyla güncellendi.' };
+    } catch {
+      return { success: false, message: 'Şifre değiştirme servisine ulaşılamadı.' };
+    }
   };
 
   const logout = () => {
@@ -2842,6 +2899,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         isAuthenticated,
         currentUser,
         login,
+        changePassword,
         logout,
         switchUser,
         users,

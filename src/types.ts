@@ -41,6 +41,8 @@ export interface TeacherProfile {
   organizationId?: string;
   branch?: string;
   title?: string;
+  generatedEmail?: string;
+  initialPassword?: string;
 }
 
 export interface StudentProfile {
@@ -51,6 +53,8 @@ export interface StudentProfile {
   parentPhone?: string;
   notes?: string;
   organizationId?: string;
+  generatedEmail?: string;
+  initialPassword?: string;
 }
 
 export type RelationType = 'PRIVATE_TUTOR' | 'INSTITUTIONAL';

@@ -21,6 +21,7 @@ import { AdminClassesView } from './components/admin/AdminClassesView';
 import { ClassDetailView } from './components/admin/ClassDetailView';
 import { NotificationsModal } from './components/common/NotificationsModal';
 import { LoginView } from './components/auth/LoginView';
+import { ForcePasswordChangeView } from './components/auth/ForcePasswordChangeView';
 
 function MainAppContent() {
   const { currentUser, isAuthenticated } = useApp();
@@ -53,6 +54,11 @@ function MainAppContent() {
         <LoginView />
       </div>
     );
+  }
+
+  // If user is authenticated but must change initial password (12345)
+  if (currentUser?.mustChangePassword) {
+    return <ForcePasswordChangeView />;
   }
 
   const handleSelectStudent = (sId: string) => {

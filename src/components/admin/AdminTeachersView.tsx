@@ -11,8 +11,13 @@ import {
   CheckCircle2, 
   X, 
   Building2,
-  ChevronRight
+  ChevronRight,
+  Copy,
+  CheckCheck,
+  KeyRound,
+  Check
 } from 'lucide-react';
+import { emailLocalPart } from '../../utils/accountUtils';
 
 interface AdminTeachersViewProps {
   onSelectTeacher?: (teacherId: string) => void;
@@ -49,6 +54,22 @@ export const AdminTeachersView: React.FC<AdminTeachersViewProps> = ({ onSelectTe
   const [status, setStatus] = useState<'ACTIVE' | 'INACTIVE'>('ACTIVE');
   const [formError, setFormError] = useState('');
   const [successToast, setSuccessToast] = useState('');
+  const [createdAccountInfo, setCreatedAccountInfo] = useState<{
+    name: string;
+    email: string;
+    initialPassword: string;
+  } | null>(null);
+  const [copiedField, setCopiedField] = useState<string | null>(null);
+
+  const copyToClipboard = (text: string, field: string) => {
+    navigator.clipboard.writeText(text);
+    setCopiedField(field);
+    setTimeout(() => setCopiedField(null), 2000);
+  };
+
+  const predictedEmail = (firstName || lastName)
+    ? `${emailLocalPart(`${firstName} ${lastName}`)}@tarhankoleji.k12.tr`
+    : 'ad.soyad@tarhankoleji.k12.tr';
 
   // Kurum öğretmenleri
   const institutionTeachers = teacherProfiles.filter((tp) => {
@@ -78,16 +99,12 @@ export const AdminTeachersView: React.FC<AdminTeachersViewProps> = ({ onSelectTe
     return true;
   });
 
-  const handleAddSubmit = (e: React.FormEvent) => {
+  const handleAddSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setFormError('');
 
     if (!firstName.trim() || !lastName.trim()) {
       setFormError('Lütfen ad ve soyad alanlarını doldurun.');
-      return;
-    }
-    if (!email.trim() || !email.includes('@')) {
-      setFormError('Lütfen geçerli bir e-posta adresi girin.');
       return;
     }
     if (!branch.trim()) {
@@ -96,10 +113,9 @@ export const AdminTeachersView: React.FC<AdminTeachersViewProps> = ({ onSelectTe
     }
 
     try {
-      addTeacher({
+      const created = await addTeacher({
         firstName: firstName.trim(),
         lastName: lastName.trim(),
-        email: email.trim(),
         branch: branch.trim(),
         status,
         phone: phone.trim() || undefined,
@@ -108,11 +124,13 @@ export const AdminTeachersView: React.FC<AdminTeachersViewProps> = ({ onSelectTe
       setShowAddModal(false);
       setFirstName('');
       setLastName('');
-      setEmail('');
       setPhone('');
       setStatus('ACTIVE');
-      setSuccessToast('Yeni öğretmen başarıyla oluşturuldu ve kuruma eklendi!');
-      setTimeout(() => setSuccessToast(''), 4000);
+      setCreatedAccountInfo({
+        name: `${firstName.trim()} ${lastName.trim()}`,
+        email: created.generatedEmail || '',
+        initialPassword: created.initialPassword || '12345',
+      });
     } catch (err: any) {
       setFormError(err.message || 'Öğretmen eklenirken bir hata oluştu.');
     }
@@ -386,15 +404,15 @@ export const AdminTeachersView: React.FC<AdminTeachersViewProps> = ({ onSelectTe
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">E-posta Adresi *</label>
-                <input
-                  type="email"
-                  required
-                  placeholder="serdar.yilmaz@tarhankoleji.k12.tr"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-purple-500"
-                />
+                <label className="block text-xs font-semibold text-slate-700 mb-1">Kurumsal E-posta (Otomatik Oluşturulur)</label>
+                <div className="w-full px-3 py-2.5 bg-purple-50/50 border border-purple-200 rounded-xl text-xs font-mono text-purple-900 flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <Mail className="w-3.5 h-3.5 text-purple-500" />
+                    <span>{predictedEmail}</span>
+                  </div>
+                  <span className="text-[10px] bg-purple-200 text-purple-800 px-2 py-0.5 rounded font-sans font-medium">Otomatik</span>
+                </div>
+                <p className="text-[11px] text-slate-400 mt-1">Ad ve soyad üzerinden @tarhankoleji.k12.tr uzantılı olarak otomatik tanımlanır.</p>
               </div>
 
               <div>
@@ -517,6 +535,76 @@ export const AdminTeachersView: React.FC<AdminTeachersViewProps> = ({ onSelectTe
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* Modal: Öğretmen Hesap Bilgileri (E-posta ve Başlangıç Şifresi) */}
+      {createdAccountInfo && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs">
+          <div className="bg-white w-full max-w-md rounded-2xl shadow-xl border border-slate-200 p-6 space-y-5 animate-in fade-in zoom-in-95 duration-150">
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-xl bg-purple-50 border border-purple-200 text-purple-600 flex items-center justify-center">
+                <Check className="w-5 h-5" />
+              </div>
+              <div>
+                <h3 className="text-base font-bold text-slate-900">Öğretmen Başarıyla Oluşturuldu</h3>
+                <p className="text-xs text-slate-500">{createdAccountInfo.name} kuruma eklendi.</p>
+              </div>
+            </div>
+
+            <div className="bg-slate-50 rounded-xl border border-slate-200 p-4 space-y-3">
+              <div>
+                <div className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider mb-1">
+                  Otomatik Oluşturulan E-posta
+                </div>
+                <div className="flex items-center justify-between bg-white px-3 py-2 rounded-lg border border-slate-200 text-sm font-medium text-slate-900">
+                  <span className="select-all font-mono text-xs">{createdAccountInfo.email}</span>
+                  <button
+                    type="button"
+                    onClick={() => copyToClipboard(createdAccountInfo.email, 'email')}
+                    className="text-slate-400 hover:text-purple-600 p-1"
+                    title="E-postayı Kopyala"
+                  >
+                    {copiedField === 'email' ? <CheckCheck className="w-4 h-4 text-emerald-600" /> : <Copy className="w-4 h-4" />}
+                  </button>
+                </div>
+              </div>
+
+              <div>
+                <div className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider mb-1">
+                  Başlangıç Şifresi
+                </div>
+                <div className="flex items-center justify-between bg-white px-3 py-2 rounded-lg border border-slate-200 text-sm font-medium text-slate-900">
+                  <span className="select-all font-mono text-xs">{createdAccountInfo.initialPassword}</span>
+                  <button
+                    type="button"
+                    onClick={() => copyToClipboard(createdAccountInfo.initialPassword, 'password')}
+                    className="text-slate-400 hover:text-purple-600 p-1"
+                    title="Şifreyi Kopyala"
+                  >
+                    {copiedField === 'password' ? <CheckCheck className="w-4 h-4 text-emerald-600" /> : <Copy className="w-4 h-4" />}
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <div className="bg-amber-50 border border-amber-200 text-amber-800 text-xs px-3.5 py-2.5 rounded-xl flex items-start gap-2">
+              <KeyRound className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+              <div className="leading-snug">
+                İlk girişte öğretmenden şifresini değiştirmesi istenecektir.
+              </div>
+            </div>
+
+            <div className="pt-2 flex justify-end">
+              <button
+                type="button"
+                onClick={() => setCreatedAccountInfo(null)}
+                className="w-full sm:w-auto px-5 py-2 text-xs font-semibold text-white bg-purple-600 hover:bg-purple-700 rounded-xl shadow-xs transition-colors"
+              >
+                Bilgileri Kaydettim, Kapat
+              </button>
+            </div>
           </div>
         </div>
       )}
