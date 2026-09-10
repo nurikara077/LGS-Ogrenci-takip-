@@ -93,6 +93,13 @@ function extractRows(payload: unknown): Record<string, unknown>[] {
   return [];
 }
 
+function hasPersistedInitialCredentials(user: Record<string, unknown>, passwordHash: string): boolean {
+  const mustChangePassword = user.mustChangePassword === true
+    || String(user.mustChangePassword ?? '').trim().toLowerCase() === 'true'
+    || String(user.mustChangePassword ?? '').trim() === '1';
+  return user.passwordHash === passwordHash && mustChangePassword;
+}
+
 async function sheetsRequest(payload: Record<string, unknown>): Promise<unknown> {
   const token = process.env.GOOGLE_SHEETS_API_TOKEN;
   if (!token) throw new Error('Google Sheets kimlik doğrulaması server ortamında yapılandırılmamış.');
@@ -261,7 +268,17 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         };
         const created = await sheetsRequest({action: 'create', entity: 'Kullanicilar', data: user});
         const createdRow = extractRows(created)[0] || user;
-        return res.status(200).json({success: true, user: safeUser(createdRow)});
+        await sheetsRequest({action: 'update', entity: 'Kullanicilar', id: String(createdRow.id ?? user.id), data: {
+          passwordHash: user.passwordHash,
+          mustChangePassword: user.mustChangePassword,
+        }});
+        const persistedUser = (await getSheetUsers()).find(
+          (candidate) => String(candidate.id ?? '') === String(createdRow.id ?? user.id)
+        );
+        if (!persistedUser || !hasPersistedInitialCredentials(persistedUser, user.passwordHash)) {
+          throw new Error('Kullanicilar tablosunda passwordHash ve mustChangePassword alanları kalıcı olarak saklanamadı.');
+        }
+        return res.status(200).json({success: true, user: safeUser(persistedUser)});
       }
 
       // Offline / In-memory creation

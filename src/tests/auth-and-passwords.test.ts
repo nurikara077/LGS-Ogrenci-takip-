@@ -1,4 +1,5 @@
-import { describe, it, expect } from 'vitest';
+import { afterEach, describe, it, expect, vi } from 'vitest';
+import authHandler from '../../api/auth';
 import {
   normalizeTurkishChars,
   emailLocalPart,
@@ -8,6 +9,65 @@ import {
   hashPbkdf2Password,
   verifyPbkdf2Password,
 } from '../../api/authCrypto';
+
+afterEach(() => {
+  vi.unstubAllEnvs();
+  vi.restoreAllMocks();
+});
+
+describe('/api/auth create-user kimlik bilgisi kalıcılığı', () => {
+  it('oluşturulan kullanıcının passwordHash ve mustChangePassword alanlarını doğrular', async () => {
+    vi.stubEnv('GOOGLE_SHEETS_API_TOKEN', 'test-token');
+    vi.stubEnv('GOOGLE_SHEETS_API_URL', 'https://example.test/apps-script');
+    let createdPasswordHash = '';
+    const fetchMock = vi.fn(async (_url: string | URL | Request, options?: RequestInit) => {
+      const body = JSON.parse(String(options?.body)) as {
+        action: string;
+        data?: {passwordHash?: string; mustChangePassword?: boolean};
+      };
+      if (body.action === 'list' && !createdPasswordHash) {
+        return {ok: true, json: async () => ({success: true, data: []})};
+      }
+      if (body.action === 'create') {
+        createdPasswordHash = String(body.data?.passwordHash ?? '');
+        return {ok: true, json: async () => ({success: true, data: [{id: 'user-student-1'}]})};
+      }
+      if (body.action === 'update') {
+        expect(body.data).toEqual({passwordHash: createdPasswordHash, mustChangePassword: true});
+        return {ok: true, json: async () => ({success: true})};
+      }
+      return {ok: true, json: async () => ({success: true, data: [{
+        id: 'user-student-1',
+        email: 'yeni.ogrenci@tarhankoleji.k12.tr',
+        fullName: 'Yeni Öğrenci',
+        role: 'STUDENT',
+        organizationId: 'kurum-1',
+        createdAt: '2026-09-11T00:00:00.000Z',
+        isActive: true,
+        passwordHash: createdPasswordHash,
+        mustChangePassword: true,
+      }]})};
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    const result: {statusCode?: number; body?: unknown; status: (code: number) => typeof result; json: (body: unknown) => typeof result} = {
+      status(code) { this.statusCode = code; return this; },
+      json(body) { this.body = body; return this; },
+    };
+
+    await authHandler({method: 'POST', body: {
+      action: 'create-user',
+      id: 'user-student-1',
+      fullName: 'Yeni Öğrenci',
+      role: 'STUDENT',
+      organizationId: 'kurum-1',
+    }}, result);
+
+    expect(result.statusCode).toBe(200);
+    expect(fetchMock).toHaveBeenCalledTimes(4);
+    expect(createdPasswordHash).toMatch(/^pbkdf2\$120000\$/);
+    expect(result.body).toMatchObject({success: true, user: {id: 'user-student-1', mustChangePassword: true}});
+  });
+});
 
 describe('Otomatik E-posta Üretimi ve Türkçe Karakter Normalizasyonu', () => {
   it('Türkçe karakterleri kurallara uygun olarak İngilizce karşılıklarına dönüştürmeli', () => {
