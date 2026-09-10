@@ -569,11 +569,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     if (existingActiveUser) {
       const existingProfile = studentProfiles.find((sp) => sp.userId === existingActiveUser.id);
       if (existingProfile) {
-        return {
-          ...existingProfile,
-          generatedEmail: existingActiveUser.email,
-          initialPassword: '12345',
-        };
+        throw new Error('Öğrenci zaten kayıtlı.');
       }
       throw new Error('Öğrenci zaten kayıtlı.');
     }
@@ -622,11 +618,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         const existingProfile = studentProfiles.find((sp) => sp.userId === newUser.id)
           || await dataStore.studentProfiles.getByUserId(newUser.id);
         if (existingProfile) {
-          return {
-            ...existingProfile,
-            generatedEmail: newUser.email,
-            initialPassword: '12345',
-          };
+          remoteUserCreated = false;
+          throw new Error('Öğrenci zaten kayıtlı.');
         }
         await dataStore.studentProfiles.create(newProfile);
       }
