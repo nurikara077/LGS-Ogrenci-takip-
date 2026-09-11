@@ -61,7 +61,6 @@ function mapUser(row: RemoteItem): User {
     fullName: String(row.fullName ?? row.adSoyad ?? row.name ?? ''),
     role: String(row.role ?? row.rol ?? 'STUDENT') as User['role'],
     username: row.username == null ? undefined : String(row.username),
-    passwordHash: row.passwordHash == null ? undefined : String(row.passwordHash),
     mustChangePassword: row.mustChangePassword == null ? undefined : parseBoolean(row.mustChangePassword),
     phone: row.phone == null ? undefined : String(row.phone),
     avatarUrl: row.avatarUrl == null ? undefined : String(row.avatarUrl),
@@ -157,11 +156,6 @@ class GoogleUserRepository extends GoogleSheetsRepository<User> implements IUser
   async findByEmail(email: string): Promise<User | null> {
     const normalizedEmail = email.trim().toLowerCase();
     return (await this.getAll((user) => user.email.toLowerCase() === normalizedEmail))[0] ?? null;
-  }
-
-  async updatePasswordHash(userId: string, passwordHash: string, mustChangePassword = false): Promise<boolean> {
-    await this.update(userId, {passwordHash, mustChangePassword, updatedAt: new Date().toISOString()});
-    return true;
   }
 
   async setActiveStatus(userId: string, isActive: boolean): Promise<boolean> {

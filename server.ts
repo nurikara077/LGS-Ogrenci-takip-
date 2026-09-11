@@ -6,7 +6,7 @@ import sheetsHandler from './api/sheets';
 
 async function startServer() {
   const app = express();
-  const PORT = 3000;
+  const PORT = Number.parseInt(process.env.PORT || '3000', 10);
 
   // JSON Body Parser
   app.use(express.json());
@@ -38,6 +38,20 @@ async function startServer() {
         res.status(500).json({ success: false, error: 'Google Sheets proxy sunucu hatası.' });
       }
     }
+  });
+
+  // API routes must never fall through to the SPA HTML shell.  A JSON response
+  // makes a missing route/deployment configuration actionable for the client.
+  app.use('/api', (req, res) => {
+    res.status(404).json({success: false, error: `API endpoint bulunamadı: ${req.originalUrl}`});
+  });
+
+  // Express otherwise renders malformed JSON bodies as an HTML error document.
+  app.use((error: unknown, _req: express.Request, res: express.Response, next: express.NextFunction) => {
+    if (error instanceof SyntaxError && 'body' in error) {
+      return res.status(400).json({success: false, error: 'İstek gövdesi geçerli JSON değil.'});
+    }
+    next(error);
   });
 
   // Vite middleware in development; Static dist in production

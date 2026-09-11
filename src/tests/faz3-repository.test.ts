@@ -179,12 +179,7 @@ describe('FAZ 3: Repository Pattern ve LocalStorage Adaptörü Testleri', () => 
       expect(byUsername).not.toBeNull();
       expect(byUsername?.id).toBe('u-1');
 
-      // Şifre hash güncelleme
-      const updatedHash = await repo.updatePasswordHash('u-1', 'pbkdf2$100000$salt$hash', true);
-      expect(updatedHash).toBe(true);
-      const userAfter = await repo.getById('u-1');
-      expect(userAfter?.passwordHash).toBe('pbkdf2$100000$salt$hash');
-      expect(userAfter?.mustChangePassword).toBe(true);
+      expect(JSON.stringify(await repo.getById('u-1'))).not.toContain('passwordHash');
     });
 
     it('TeacherStudentRelationRepository ilişki sorguları ve link kontrolü yapmalıdır', async () => {

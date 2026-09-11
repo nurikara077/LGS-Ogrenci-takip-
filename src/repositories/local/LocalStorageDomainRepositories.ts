@@ -109,21 +109,6 @@ export class LocalStorageUserRepository
     return items.find((u) => u.email.trim().toLowerCase() === clean) || null;
   }
 
-  public async updatePasswordHash(
-    userId: string,
-    passwordHash: string,
-    mustChangePassword: boolean = false
-  ): Promise<boolean> {
-    const user = await this.getById(userId);
-    if (!user) return false;
-    await this.update(userId, {
-      passwordHash,
-      mustChangePassword,
-      updatedAt: new Date().toISOString(),
-    });
-    return true;
-  }
-
   public async setActiveStatus(userId: string, isActive: boolean): Promise<boolean> {
     const user = await this.getById(userId);
     if (!user) return false;

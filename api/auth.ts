@@ -34,6 +34,7 @@ type SafeUser = {
 const DEFAULT_APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbyOm2HJzz8qXPW8XeM9zJDubo3qgzyw0vW0gSW-Y9WIktn99GkclK3Ko9eWXjfu_v18/exec';
 const PASSWORD_ITERATIONS = 120_000;
 const PASSWORD_BYTES = 32;
+const SHEETS_REQUEST_TIMEOUT_MS = 15_000;
 
 const DEFAULT_DEMO_USERS: SafeUser[] = [
   {
@@ -109,23 +110,82 @@ function hasPersistedCredentials(
     && parseBoolean(user.mustChangePassword) === mustChangePassword;
 }
 
+function findActiveUsersByEmail(users: Record<string, unknown>[], email: string): Record<string, unknown>[] {
+  return users.filter(
+    (candidate) => normalizeEmail(String(candidate.email ?? '')) === email
+      && parseBoolean(candidate.isActive, true)
+  );
+}
+
+function logDuplicateActiveEmail(email: string, action: 'login' | 'change-password', count: number): void {
+  console.error('DUPLICATE_ACTIVE_EMAIL', {action, email, count});
+}
+
 async function sheetsRequest(payload: Record<string, unknown>): Promise<unknown> {
   const token = process.env.GOOGLE_SHEETS_API_TOKEN;
   if (!token) throw new Error('Google Sheets kimlik doğrulaması server ortamında yapılandırılmamış.');
-  const response = await fetch(process.env.GOOGLE_SHEETS_API_URL || DEFAULT_APPS_SCRIPT_URL, {
-    method: 'POST',
-    headers: {'Content-Type': 'application/json'},
-    body: JSON.stringify({...payload, token}),
-  });
-  const parsed = await response.json() as unknown;
-  if (!response.ok || (parsed && typeof parsed === 'object' && 'success' in parsed && parsed.success === false)) {
-    throw new Error('Google Sheets kimlik doğrulama isteği başarısız oldu.');
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), SHEETS_REQUEST_TIMEOUT_MS);
+  try {
+    const response = await fetch(process.env.GOOGLE_SHEETS_API_URL || DEFAULT_APPS_SCRIPT_URL, {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({...payload, token}),
+      signal: controller.signal,
+    });
+    const contentType = response.headers?.get('content-type') || '';
+    const text = typeof response.text === 'function'
+      ? await response.text()
+      : JSON.stringify(await response.json());
+    if (contentType && !contentType.toLowerCase().includes('json')) {
+      throw new Error(`Google Sheets servisi JSON yerine ${contentType} döndürdü (HTTP ${response.status}).`);
+    }
+    if (!text.trim()) {
+      throw new Error(`Google Sheets servisi boş yanıt döndürdü (HTTP ${response.status}).`);
+    }
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(text);
+    } catch {
+      throw new Error(`Google Sheets servisi JSON yerine geçersiz bir yanıt döndürdü (HTTP ${response.status}, ${contentType || 'Content-Type yok'}).`);
+    }
+    if (!parsed || typeof parsed !== 'object') {
+      throw new Error(`Google Sheets servisi geçersiz JSON veri yapısı döndürdü (HTTP ${response.status}).`);
+    }
+    if (!response.ok || (parsed && typeof parsed === 'object' && 'success' in parsed && parsed.success === false)) {
+      throw new Error(`Google Sheets kimlik doğrulama isteği başarısız oldu (HTTP ${response.status}).`);
+    }
+    return parsed;
+  } catch (error) {
+    if (error instanceof Error && error.name === 'AbortError') {
+      throw new Error('Google Sheets kimlik doğrulama isteği zaman aşımına uğradı.');
+    }
+    throw error;
+  } finally {
+    clearTimeout(timeout);
   }
-  return parsed;
 }
 
 async function getSheetUsers(): Promise<Record<string, unknown>[]> {
   return extractRows(await sheetsRequest({action: 'list', entity: 'Kullanicilar'}));
+}
+
+async function wait(milliseconds: number): Promise<void> {
+  await new Promise((resolve) => setTimeout(resolve, milliseconds));
+}
+
+async function verifyPersistedCredentials(
+  userId: string,
+  passwordHash: string,
+  mustChangePassword: boolean,
+  attempts = 3,
+): Promise<Record<string, unknown> | undefined> {
+  for (let attempt = 0; attempt < attempts; attempt += 1) {
+    const user = (await getSheetUsers()).find((candidate) => String(candidate.id ?? '') === userId);
+    if (user && hasPersistedCredentials(user, passwordHash, mustChangePassword)) return user;
+    if (attempt < attempts - 1) await wait(150);
+  }
+  return undefined;
 }
 
 function createEmailBase(fullName: string): string {
@@ -190,11 +250,12 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   const password = typeof body.password === 'string' ? body.password : '';
   const configuredEmail = process.env.ADMIN_EMAIL?.trim().toLowerCase();
   const configuredHash = process.env.ADMIN_PASSWORD_HASH;
+  const adminEmail = configuredEmail || 'nuri.kara@tarhankoleji.k12.tr';
 
-  if (action === 'login' && configuredEmail && configuredHash && email === configuredEmail && verifyPbkdf2Password(password, configuredHash)) {
+  if (action === 'login' && configuredHash && email === adminEmail && verifyPbkdf2Password(password, configuredHash)) {
     return res.status(200).json({success: true, user: {
       id: 'admin-nuri-kara',
-      email: configuredEmail,
+      email: adminEmail,
       fullName: 'Nuri Kara',
       role: 'INSTITUTE_ADMIN',
       isActive: true,
@@ -203,11 +264,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   }
 
   // Safe development/offline fallback for Admin when ADMIN_PASSWORD_HASH is not configured in .env
-  if (action === 'login' && !configuredHash && email === (configuredEmail || 'nuri.kara@tarhankoleji.k12.tr')) {
+  if (action === 'login' && process.env.NODE_ENV !== 'production' && !configuredHash && email === adminEmail) {
     if (!password || password === '12345' || password === 'admin' || password.length >= 3) {
       return res.status(200).json({success: true, user: {
         id: 'admin-nuri-kara',
-        email: configuredEmail || 'nuri.kara@tarhankoleji.k12.tr',
+        email: adminEmail,
         fullName: 'Nuri Kara',
         role: 'INSTITUTE_ADMIN',
         isActive: true,
@@ -216,13 +277,19 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     }
   }
 
+  if (action === 'login' && process.env.NODE_ENV === 'production' && email === adminEmail) {
+    return res.status(401).json({success: false, error: 'Geçersiz e-posta adresi veya parola.'});
+  }
+
   try {
     if (action === 'login') {
       if (process.env.GOOGLE_SHEETS_API_TOKEN) {
-        const user = (await getSheetUsers()).find(
-          (candidate) => normalizeEmail(String(candidate.email ?? '')) === email
-            && parseBoolean(candidate.isActive, true)
-        );
+        const activeUsers = findActiveUsersByEmail(await getSheetUsers(), email);
+        if (activeUsers.length > 1) {
+          logDuplicateActiveEmail(email, 'login', activeUsers.length);
+          return res.status(401).json({success: false, error: 'Geçersiz e-posta adresi veya parola.'});
+        }
+        const user = activeUsers[0];
         if (!user || !password || typeof user.passwordHash !== 'string' || !verifyPbkdf2Password(password, user.passwordHash)) {
           return res.status(401).json({success: false, error: 'Geçersiz e-posta adresi veya parola.'});
         }
@@ -284,10 +351,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           passwordHash: user.passwordHash,
           mustChangePassword: user.mustChangePassword,
         }});
-        const persistedUser = (await getSheetUsers()).find(
-          (candidate) => String(candidate.id ?? '') === String(createdRow.id ?? user.id)
+        const persistedUser = await verifyPersistedCredentials(
+          String(createdRow.id ?? user.id), user.passwordHash, true
         );
-        if (!persistedUser || !hasPersistedCredentials(persistedUser, user.passwordHash, true)) {
+        if (!persistedUser) {
           throw new Error('Kullanicilar tablosunda passwordHash ve mustChangePassword alanları kalıcı olarak saklanamadı.');
         }
         return res.status(200).json({success: true, user: safeUser(persistedUser)});
@@ -324,7 +391,18 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
     if (process.env.GOOGLE_SHEETS_API_TOKEN) {
       const users = await getSheetUsers();
-      const user = users.find((candidate) => String(candidate.id ?? '') === String(body.id ?? '') || normalizeEmail(String(candidate.email ?? '')) === email);
+      const requestedId = typeof body.id === 'string' ? body.id.trim() : '';
+      let user: Record<string, unknown> | undefined;
+      if (requestedId) {
+        user = users.find((candidate) => String(candidate.id ?? '') === requestedId);
+      } else {
+        const activeUsers = findActiveUsersByEmail(users, email);
+        if (activeUsers.length > 1) {
+          logDuplicateActiveEmail(email, 'change-password', activeUsers.length);
+          return res.status(409).json({success: false, error: 'Şifre değişikliği şu anda tamamlanamıyor.'});
+        }
+        user = activeUsers[0];
+      }
       if (!user) {
         return res.status(404).json({success: false, error: 'Kullanıcı bulunamadı.'});
       }
@@ -343,10 +421,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         mustChangePassword: false,
         updatedAt: new Date().toISOString(),
       }});
-      const persistedUser = (await getSheetUsers()).find(
-        (candidate) => String(candidate.id ?? '') === String(user.id)
-      );
-      if (!persistedUser || !hasPersistedCredentials(persistedUser, newPasswordHash, false)) {
+      const persistedUser = await verifyPersistedCredentials(String(user.id), newPasswordHash, false);
+      if (!persistedUser) {
         throw new Error('Yeni şifre Google Sheets kullanıcı kaydına kalıcı olarak yazılamadı.');
       }
       return res.status(200).json({success: true, user: safeUser(persistedUser)});

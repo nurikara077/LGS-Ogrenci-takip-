@@ -1,5 +1,14 @@
-import {describe, expect, it} from 'vitest';
-import {resolveGoogleSheetsSyncResults} from '../context/AppContext';
+import React from 'react';
+import {renderToString} from 'react-dom/server';
+import {describe, expect, it, vi} from 'vitest';
+import {
+  AppProvider,
+  readApiPayload,
+  resolveGoogleSheetsSyncResults,
+  sanitizeUsersForStorage,
+  upsertAuthenticatedUser,
+  useApp,
+} from '../context/AppContext';
 import {User} from '../types';
 
 const admin: User = {
@@ -72,5 +81,90 @@ describe('Google Sheets giriş listesi kararlılığı', () => {
 
     expect(result.users?.map((user) => user.id)).toEqual([admin.id, activeStudent.id]);
     expect(result.studentProfiles?.map((profile) => profile.id)).toEqual(['sp-active']);
+  });
+
+  it('backend kullanıcısını email yerine exact ID ile upsert eder', () => {
+    const staleDuplicate: User = {
+      ...activeStudent,
+      id: 'student-stale',
+      email: activeStudent.email,
+      mustChangePassword: true,
+    };
+    const authenticatedUser: User = {
+      ...activeStudent,
+      mustChangePassword: false,
+    };
+
+    const result = upsertAuthenticatedUser([staleDuplicate, activeStudent], authenticatedUser);
+
+    expect(result.find((user) => user.id === authenticatedUser.id)?.mustChangePassword).toBe(false);
+    expect(result.filter((user) => user.id === authenticatedUser.id)).toHaveLength(1);
+  });
+
+  it('kullanıcı LocalStorage verisine passwordHash yazmaz', () => {
+    const usersWithRuntimeHash = [
+      {...activeStudent, passwordHash: 'secret-hash'},
+    ] as Array<User & {passwordHash: string}>;
+    const serialized = JSON.stringify(sanitizeUsersForStorage(usersWithRuntimeHash));
+
+    expect(serialized).not.toContain('passwordHash');
+    expect(serialized).not.toContain('secret-hash');
+  });
+
+  it('auth route SPA HTML döndürürse anlaşılır deployment hatası üretir', async () => {
+    const response = new Response('<!DOCTYPE html><html><body>SPA fallback</body></html>', {
+      status: 200,
+      headers: {'Content-Type': 'text/html; charset=utf-8'},
+    });
+
+    await expect(readApiPayload(response)).rejects.toThrow(
+      "Kimlik doğrulama API'si JSON yerine text/html; charset=utf-8 döndürdü (HTTP 200)."
+    );
+  });
+
+  it('JSON Content-Type ile bozuk body döndürülürse parse hatasını güvenli raporlar', async () => {
+    const response = new Response('<not-json>', {
+      status: 502,
+      headers: {'Content-Type': 'application/json'},
+    });
+
+    await expect(readApiPayload(response)).rejects.toThrow(
+      "Kimlik doğrulama API'si geçersiz JSON döndürdü (HTTP 502)."
+    );
+  });
+
+  it('changePassword HTML API yanıtındaki açıklayıcı mesajı korur', async () => {
+    const storage = new Map<string, string>();
+    vi.stubGlobal('localStorage', {
+      getItem: (key: string) => storage.get(key) ?? null,
+      setItem: (key: string, value: string) => storage.set(key, value),
+      removeItem: (key: string) => storage.delete(key),
+      clear: () => storage.clear(),
+      key: (index: number) => Array.from(storage.keys())[index] ?? null,
+      get length() { return storage.size; },
+    });
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(
+      '<!DOCTYPE html><html><body>SPA fallback</body></html>',
+      {status: 200, headers: {'Content-Type': 'text/html; charset=utf-8'}},
+    )));
+    let changePassword: ReturnType<typeof useApp>['changePassword'] | undefined;
+    const CaptureContext = () => {
+      changePassword = useApp().changePassword;
+      return null;
+    };
+
+    try {
+      renderToString(
+        React.createElement(AppProvider, null, React.createElement(CaptureContext))
+      );
+      const result = await changePassword!('YeniSifre*2026');
+
+      expect(result).toEqual({
+        success: false,
+        message: "Kimlik doğrulama API'si JSON yerine text/html; charset=utf-8 döndürdü (HTTP 200). Uygulamayı Express API sunucusu üzerinden çalıştırın ve /api yollarının SPA yönlendirmesine düşmediğini kontrol edin.",
+      });
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });

@@ -26,7 +26,6 @@ import { MigrationService, MigrationSummary, BackupData } from '../services/migr
 import { DEFAULT_SIMULATION_DATE } from '../utils/dateUtils';
 import { getDataStore, IDataStore } from '../repositories';
 import { createUniqueUserEmail, normalizeEmail } from '../utils/accountUtils';
-import { hashPassword } from '../utils/cryptoUtils';
 
 export interface TaskRealization {
   actualQuestions: number;
@@ -364,6 +363,39 @@ export function resolveGoogleSheetsSyncResults(
   return {organizations, users, studentProfiles, error: rejectedResult?.reason};
 }
 
+export function sanitizeUsersForStorage(users: User[]): User[] {
+  return users.map((user) => {
+    const {passwordHash: _passwordHash, ...safeUser} = user as User & {passwordHash?: unknown};
+    return safeUser;
+  });
+}
+
+export function upsertAuthenticatedUser(users: User[], authenticatedUser: User): User[] {
+  return [...users.filter((user) => user.id !== authenticatedUser.id), authenticatedUser];
+}
+
+type ApiPayload = {success?: boolean; error?: string; user?: User};
+
+export async function readApiPayload(response: Response): Promise<ApiPayload> {
+  const contentType = response.headers.get('content-type') || '';
+  const body = await response.text();
+  if (!contentType.toLowerCase().includes('json')) {
+    throw new Error(`Kimlik doğrulama API'si JSON yerine ${contentType || 'Content-Type belirtilmemiş bir yanıt'} döndürdü (HTTP ${response.status}). Uygulamayı Express API sunucusu üzerinden çalıştırın ve /api yollarının SPA yönlendirmesine düşmediğini kontrol edin.`);
+  }
+  if (!body.trim()) {
+    throw new Error(`Kimlik doğrulama API'si boş yanıt döndürdü (HTTP ${response.status}).`);
+  }
+  try {
+    const parsed = JSON.parse(body) as unknown;
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      throw new Error('invalid payload');
+    }
+    return parsed as ApiPayload;
+  } catch {
+    throw new Error(`Kimlik doğrulama API'si geçersiz JSON döndürdü (HTTP ${response.status}).`);
+  }
+}
+
 // Clear legacy / cached student data and keep only admin as requested
 if (typeof window !== 'undefined' && window.localStorage) {
   try {
@@ -537,7 +569,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   }, [currentUserId]);
 
   useEffect(() => {
-    localStorage.setItem(`${STORAGE_KEY}_users`, JSON.stringify(users));
+    const safeUsers = sanitizeUsersForStorage(users);
+    localStorage.setItem(`${STORAGE_KEY}_users`, JSON.stringify(safeUsers));
     localStorage.setItem(`${STORAGE_KEY}_classes`, JSON.stringify(classes));
     localStorage.setItem(`${STORAGE_KEY}_studentProfiles`, JSON.stringify(studentProfiles));
     localStorage.setItem(`${STORAGE_KEY}_tcr`, JSON.stringify(teacherClassRelations));
@@ -584,7 +617,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       headers: {'Content-Type': 'application/json'},
       body: JSON.stringify({action: 'create-user', ...input}),
     });
-    const payload = await response.json() as {success?: boolean; error?: string; user?: User};
+    const payload = await readApiPayload(response);
     if (!response.ok || payload.success !== true || !payload.user) {
       throw new Error(payload.error || 'Kullanıcı hesabı oluşturulamadı.');
     }
@@ -629,8 +662,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const requestedEmail = createUniqueUserEmail(trimmedFullName, users.map((user) => user.email));
     const targetOrgId = data.isIndependent ? undefined : 'kurum-1';
     const targetClassId = data.classId || 'class-8a';
-    const passwordHash = await hashPassword('12345');
-
     let newUser: User = {
       id: newUserId,
       email: data.email ? normalizeEmail(data.email) : requestedEmail,
@@ -641,7 +672,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       createdAt: new Date().toISOString(),
       isActive: true,
       mustChangePassword: true,
-      passwordHash,
     };
 
     const newProfileId = `sp-${Date.now()}`;
@@ -2430,37 +2460,31 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       return { success: false, message: 'Kimlik doğrulama servisine ulaşılamadı.' };
     }
 
-    let authPayload: {success?: boolean; error?: string; user?: User};
+    let authPayload: ApiPayload;
     try {
-      authPayload = await authResponse.json() as {success?: boolean; error?: string; user?: User};
-    } catch {
-      return { success: false, message: 'Kimlik doğrulama servisi geçerli yanıt vermedi.' };
+      authPayload = await readApiPayload(authResponse);
+    } catch (error) {
+      return { success: false, message: error instanceof Error ? error.message : 'Kimlik doğrulama servisi geçerli yanıt vermedi.' };
     }
     if (!authResponse.ok || authPayload.success !== true) {
       return { success: false, message: authPayload.error || 'Geçersiz e-posta adresi veya parola.' };
     }
 
-    let foundUser = users.find((u) => u.email.toLowerCase() === email.toLowerCase().trim());
-    if (authPayload.user) {
-      if (foundUser) {
-        foundUser = { ...foundUser, ...authPayload.user };
-        setUsers((prev) => prev.map((u) => u.id === foundUser!.id ? foundUser! : u));
-      } else {
-        foundUser = authPayload.user;
-        setUsers((prev) => [...prev, authPayload.user!]);
-      }
-    }
-    if (!foundUser) {
+    const authenticatedUser = authPayload.user;
+    if (!authenticatedUser) {
       return { success: false, message: 'Bu e-posta adresine kayıtlı kullanıcı bulunamadı.' };
     }
-    if (!foundUser.isActive) {
+    if (!authenticatedUser.isActive) {
       return { success: false, message: 'Bu kullanıcı hesabı aktif değil.' };
     }
-    setCurrentUserId(foundUser.id);
+    setUsers((prev) => {
+      return upsertAuthenticatedUser(prev, authenticatedUser);
+    });
+    setCurrentUserId(authenticatedUser.id);
     setIsAuthenticated(true);
     localStorage.setItem(`${STORAGE_KEY}_isAuthenticated`, 'true');
-    localStorage.setItem(`${STORAGE_KEY}_currentUserId`, foundUser.id);
-    return { success: true, mustChangePassword: foundUser.mustChangePassword };
+    localStorage.setItem(`${STORAGE_KEY}_currentUserId`, authenticatedUser.id);
+    return { success: true, mustChangePassword: authenticatedUser.mustChangePassword };
   };
 
   const changePassword = async (newPassword: string, currentPassword?: string): Promise<{ success: boolean; message?: string }> => {
@@ -2484,22 +2508,23 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         }),
       });
 
-      const payload = await response.json() as { success?: boolean; error?: string; user?: User };
-      if (!response.ok || payload.success !== true) {
+      const payload = await readApiPayload(response);
+      if (!response.ok || payload.success !== true || !payload.user) {
         return { success: false, message: payload.error || 'Şifre güncellenemedi.' };
       }
 
-      setUsers((prev) =>
-        prev.map((u) =>
-          u.id === currentUser.id
-            ? { ...u, mustChangePassword: false, updatedAt: new Date().toISOString() }
-            : u
-        )
-      );
+      const updatedUser = payload.user;
+      setUsers((prev) => {
+        return upsertAuthenticatedUser(prev, updatedUser);
+      });
+      setCurrentUserId(updatedUser.id);
 
       return { success: true, message: 'Şifreniz başarıyla güncellendi.' };
-    } catch {
-      return { success: false, message: 'Şifre değiştirme servisine ulaşılamadı.' };
+    } catch (error) {
+      return {
+        success: false,
+        message: error instanceof Error ? error.message : 'Şifre değiştirme servisine ulaşılamadı.',
+      };
     }
   };
 

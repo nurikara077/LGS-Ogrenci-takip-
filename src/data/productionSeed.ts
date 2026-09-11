@@ -53,7 +53,6 @@ export const initialUsers: User[] = [
     createdAt: '2026-01-01T08:00:00Z',
     isActive: true,
     mustChangePassword: false,
-    passwordHash: 'pbkdf2$120000$d8b56f91c944882e5b7b99c09c9fa5f1$f05ca154f78cf79eeddf95fd3bdae66f27c41203eb60665b1c17d6b25d68805f',
   },
 ];
 

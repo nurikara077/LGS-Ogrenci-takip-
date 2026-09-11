@@ -50,7 +50,6 @@ export interface IOrganizationRepository extends IRepository<Organization> {
 export interface IUserRepository extends IRepository<User> {
   findByUsername(username: string): Promise<User | null>;
   findByEmail(email: string): Promise<User | null>;
-  updatePasswordHash(userId: string, passwordHash: string, mustChangePassword?: boolean): Promise<boolean>;
   setActiveStatus(userId: string, isActive: boolean): Promise<boolean>;
 }
 

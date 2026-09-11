@@ -6,7 +6,6 @@ export interface User {
   fullName: string;
   role: Role;
   username?: string;
-  passwordHash?: string;
   mustChangePassword?: boolean;
   phone?: string;
   avatarUrl?: string;

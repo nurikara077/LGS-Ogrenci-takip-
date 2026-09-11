@@ -90,16 +90,16 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLoginSuccess }) => {
     e.preventDefault();
     setErrorMessage('');
     setIsLoading(true);
-
-    setTimeout(async () => {
+    try {
       const res = await login(email.trim(), password);
-      setIsLoading(false);
       if (!res.success) {
         setErrorMessage(res.message || 'Geçersiz e-posta adresi veya şifre.');
       } else if (onLoginSuccess) {
         onLoginSuccess();
       }
-    }, 250);
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   const handleQuickLogin = async (account: (typeof users)[number]) => {

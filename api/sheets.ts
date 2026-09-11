@@ -6,6 +6,7 @@ type VercelResponse = {
 };
 
 const DEFAULT_APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbyOm2HJzz8qXPW8XeM9zJDubo3qgzyw0vW0gSW-Y9WIktn99GkclK3Ko9eWXjfu_v18/exec';
+const SHEETS_REQUEST_TIMEOUT_MS = 15_000;
 const ALLOWED_ENTITIES = new Set([
   'Kurumlar', 'Kullanicilar', 'Ogrenciler', 'Ogretmenler', 'Siniflar', 'Dersler',
   'OgretmenOgrenciIliskileri', 'OgretmenSinifIliskileri', 'Kaynaklar', 'KaynakKonulari',
@@ -33,6 +34,15 @@ function upstreamErrorMessage(payload: unknown): string | undefined {
   return undefined;
 }
 
+function omitPasswordHash(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(omitPasswordHash);
+  if (!value || typeof value !== 'object') return value;
+  const {passwordHash: _passwordHash, ...safeRecord} = value as Record<string, unknown>;
+  return Object.fromEntries(
+    Object.entries(safeRecord).map(([key, nestedValue]) => [key, omitPasswordHash(nestedValue)])
+  );
+}
+
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (req.method !== 'POST') {
     res.setHeader('Allow', 'POST');
@@ -58,13 +68,31 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     return res.status(500).json({success: false, error: 'GOOGLE_SHEETS_API_TOKEN Vercel ortamında tanımlı değil.'});
   }
 
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), SHEETS_REQUEST_TIMEOUT_MS);
   try {
     const upstream = await fetch(process.env.GOOGLE_SHEETS_API_URL || DEFAULT_APPS_SCRIPT_URL, {
       method: 'POST',
       headers: {'Content-Type': 'application/json'},
       body: JSON.stringify({...body, token}),
+      signal: controller.signal,
     });
+    const contentType = upstream.headers?.get('content-type') || '';
     const text = await upstream.text();
+    if (contentType && !contentType.toLowerCase().includes('json')) {
+      return res.status(502).json({
+        success: false,
+        error: `Apps Script JSON yerine ${contentType} döndürdü (HTTP ${upstream.status}).`,
+        upstreamStatus: upstream.status,
+      });
+    }
+    if (!text.trim()) {
+      return res.status(502).json({
+        success: false,
+        error: `Apps Script boş yanıt döndürdü (HTTP ${upstream.status}).`,
+        upstreamStatus: upstream.status,
+      });
+    }
     let payload: unknown;
     try {
       payload = JSON.parse(text);
@@ -79,8 +107,16 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         upstreamStatus: upstream.status,
       });
     }
-    return res.status(200).json(payload);
+    const safePayload = body.entity === 'Kullanicilar' && (body.action === 'list' || body.action === 'get')
+      ? omitPasswordHash(payload)
+      : payload;
+    return res.status(200).json(safePayload);
   } catch (error) {
+    if (error instanceof Error && error.name === 'AbortError') {
+      return res.status(504).json({success: false, error: 'Google Sheets isteği zaman aşımına uğradı.'});
+    }
     return res.status(502).json({success: false, error: errorMessage(error)});
+  } finally {
+    clearTimeout(timeout);
   }
 }

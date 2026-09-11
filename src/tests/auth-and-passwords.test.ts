@@ -130,6 +130,45 @@ describe('/api/auth create-user kimlik bilgisi kalıcılığı', () => {
 });
 
 describe('/api/auth login kararlılığı', () => {
+  it('Google Sheets HTML döndürürse dışarıya 503 JSON uyumlu hata verir', async () => {
+    vi.stubEnv('GOOGLE_SHEETS_API_TOKEN', 'test-token');
+    vi.stubGlobal('fetch', vi.fn(async () => ({
+      ok: true,
+      status: 200,
+      headers: new Headers({'Content-Type': 'text/html; charset=utf-8'}),
+      text: async () => '<!DOCTYPE html><html><body>Google login</body></html>',
+    })));
+    const result = mockResponse();
+
+    await authHandler({method: 'POST', body: {
+      email: 'ogrenci@tarhankoleji.k12.tr', password: '12345',
+    }}, result);
+
+    expect(result.statusCode).toBe(503);
+    expect(result.body).toEqual({
+      success: false,
+      error: 'Google Sheets servisi JSON yerine text/html; charset=utf-8 döndürdü (HTTP 200).',
+    });
+  });
+
+  it('Google Sheets isteği iptal edilirse timeout hatasını JSON olarak verir', async () => {
+    vi.stubEnv('GOOGLE_SHEETS_API_TOKEN', 'test-token');
+    const abortError = new Error('aborted');
+    abortError.name = 'AbortError';
+    vi.stubGlobal('fetch', vi.fn(async () => Promise.reject(abortError)));
+    const result = mockResponse();
+
+    await authHandler({method: 'POST', body: {
+      email: 'ogrenci@tarhankoleji.k12.tr', password: '12345',
+    }}, result);
+
+    expect(result.statusCode).toBe(503);
+    expect(result.body).toEqual({
+      success: false,
+      error: 'Google Sheets kimlik doğrulama isteği zaman aşımına uğradı.',
+    });
+  });
+
   function apiHash(password: string): string {
     const salt = randomBytes(16);
     return `pbkdf2$120000$${salt.toString('hex')}$${pbkdf2Sync(password, salt, 120_000, 32, 'sha256').toString('hex')}`;
@@ -229,9 +268,134 @@ describe('/api/auth login kararlılığı', () => {
     expect(result.body).toMatchObject({success: true, user: {id: 'user-active', isActive: true}});
   });
 
+  it('aynı normalize e-postaya sahip birden fazla aktif kullanıcıyı reddeder ve güvenli log bırakır', async () => {
+    vi.stubEnv('GOOGLE_SHEETS_API_TOKEN', 'test-token');
+    const duplicateEmail = 'duplicate@tarhankoleji.k12.tr';
+    vi.stubGlobal('fetch', vi.fn(async () => ({ok: true, json: async () => ({success: true, data: [
+      {id: 'user-1', email: duplicateEmail, isActive: true, passwordHash: apiHash('12345')},
+      {id: 'user-2', email: duplicateEmail.toUpperCase(), isActive: 'TRUE', passwordHash: apiHash('12345')},
+    ]})})));
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const result = mockResponse();
+
+    await authHandler({method: 'POST', body: {
+      email: ` ${duplicateEmail.toUpperCase()} `, password: '12345',
+    }}, result);
+
+    expect(result.statusCode).toBe(401);
+    expect(result.body).toEqual({success: false, error: 'Geçersiz e-posta adresi veya parola.'});
+    expect(consoleError).toHaveBeenCalledWith('DUPLICATE_ACTIVE_EMAIL', {
+      action: 'login', email: duplicateEmail, count: 2,
+    });
+  });
+
+  it('change-password işleminde email duplicate olsa bile yalnızca exact ID kaydını günceller', async () => {
+    vi.stubEnv('GOOGLE_SHEETS_API_TOKEN', 'test-token');
+    const email = 'duplicate@tarhankoleji.k12.tr';
+    const initialHash = apiHash('12345');
+    let targetHash = initialHash;
+    let targetMustChangePassword = true;
+    let updatedId = '';
+    const fetchMock = vi.fn(async (_url: string | URL | Request, options?: RequestInit) => {
+      const body = JSON.parse(String(options?.body)) as {
+        action: string;
+        id?: string;
+        data?: {passwordHash?: string; mustChangePassword?: boolean};
+      };
+      if (body.action === 'update') {
+        updatedId = String(body.id ?? '');
+        targetHash = String(body.data?.passwordHash ?? '');
+        targetMustChangePassword = body.data?.mustChangePassword ?? true;
+        return {ok: true, json: async () => ({success: true})};
+      }
+      return {ok: true, json: async () => ({success: true, data: [
+        {id: 'user-wrong', email, isActive: true, passwordHash: apiHash('12345'), mustChangePassword: true},
+        {id: 'user-target', email, isActive: true, passwordHash: targetHash, mustChangePassword: targetMustChangePassword},
+      ]})};
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    const result = mockResponse();
+
+    await authHandler({method: 'POST', body: {
+      action: 'change-password',
+      id: 'user-target',
+      email,
+      newPassword: 'YeniExactSifre*2026',
+    }}, result);
+
+    expect(result.statusCode).toBe(200);
+    expect(updatedId).toBe('user-target');
+    expect(result.body).toMatchObject({success: true, user: {id: 'user-target', mustChangePassword: false}});
+  });
+
+  it('şifre kalıcılığı ilk okumada gecikirse sınırlı retry ile exact ID kaydını doğrular', async () => {
+    vi.stubEnv('GOOGLE_SHEETS_API_TOKEN', 'test-token');
+    const initialHash = apiHash('12345');
+    let updatedHash = '';
+    let listCount = 0;
+    const fetchMock = vi.fn(async (_url: string | URL | Request, options?: RequestInit) => {
+      const body = JSON.parse(String(options?.body)) as {
+        action: string;
+        data?: {passwordHash?: string};
+      };
+      if (body.action === 'update') {
+        updatedHash = String(body.data?.passwordHash ?? '');
+        return {ok: true, json: async () => ({success: true})};
+      }
+      listCount += 1;
+      const persisted = listCount >= 3;
+      return {ok: true, json: async () => ({success: true, data: [{
+        id: 'user-target',
+        email: 'retry@tarhankoleji.k12.tr',
+        isActive: true,
+        passwordHash: persisted ? updatedHash : initialHash,
+        mustChangePassword: persisted ? false : true,
+      }]})};
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    const result = mockResponse();
+
+    await authHandler({method: 'POST', body: {
+      action: 'change-password', id: 'user-target', newPassword: 'RetrySifre*2026',
+    }}, result);
+
+    expect(result.statusCode).toBe(200);
+    expect(listCount).toBe(3);
+    expect(fetchMock).toHaveBeenCalledTimes(4);
+  });
+
+  it('configured admin hash yolunu korur', async () => {
+    const adminHash = apiHash('GuvenliAdmin*2026');
+    vi.stubEnv('ADMIN_EMAIL', 'nuri.kara@tarhankoleji.k12.tr');
+    vi.stubEnv('ADMIN_PASSWORD_HASH', adminHash);
+    vi.stubEnv('NODE_ENV', 'production');
+    const result = mockResponse();
+
+    await authHandler({method: 'POST', body: {
+      email: 'NURI.KARA@TARHANKOLEJI.K12.TR', password: 'GuvenliAdmin*2026',
+    }}, result);
+
+    expect(result.statusCode).toBe(200);
+    expect(result.body).toMatchObject({success: true, user: {id: 'admin-nuri-kara'}});
+  });
+
+  it('zayıf admin fallback girişini production ortamında kapatır', async () => {
+    vi.stubEnv('ADMIN_PASSWORD_HASH', '');
+    vi.stubEnv('GOOGLE_SHEETS_API_TOKEN', '');
+    vi.stubEnv('NODE_ENV', 'production');
+    const result = mockResponse();
+
+    await authHandler({method: 'POST', body: {
+      email: 'nuri.kara@tarhankoleji.k12.tr', password: 'herhangi-bir-sifre',
+    }}, result);
+
+    expect(result.statusCode).toBe(401);
+  });
+
   it('admin fallback giriş davranışını korur', async () => {
     vi.stubEnv('GOOGLE_SHEETS_API_TOKEN', '');
     vi.stubEnv('ADMIN_PASSWORD_HASH', '');
+    vi.stubEnv('NODE_ENV', 'development');
     const result = mockResponse();
 
     await authHandler({method: 'POST', body: {
@@ -243,6 +407,34 @@ describe('/api/auth login kararlılığı', () => {
       success: true,
       user: {id: 'admin-nuri-kara', role: 'INSTITUTE_ADMIN', mustChangePassword: false},
     });
+  });
+
+  it('production admin girişinde configured hash yolunu kullanır', async () => {
+    vi.stubEnv('NODE_ENV', 'production');
+    vi.stubEnv('ADMIN_EMAIL', 'nuri.kara@tarhankoleji.k12.tr');
+    vi.stubEnv('ADMIN_PASSWORD_HASH', apiHash('GuvenliAdminSifresi*2026'));
+    const result = mockResponse();
+
+    await authHandler({method: 'POST', body: {
+      email: 'NURI.KARA@TARHANKOLEJI.K12.TR', password: 'GuvenliAdminSifresi*2026',
+    }}, result);
+
+    expect(result.statusCode).toBe(200);
+    expect(result.body).toMatchObject({success: true, user: {id: 'admin-nuri-kara'}});
+  });
+
+  it('production ortamında zayıf admin fallback girişini reddeder', async () => {
+    vi.stubEnv('NODE_ENV', 'production');
+    vi.stubEnv('ADMIN_PASSWORD_HASH', '');
+    vi.stubEnv('GOOGLE_SHEETS_API_TOKEN', '');
+    const result = mockResponse();
+
+    await authHandler({method: 'POST', body: {
+      email: 'nuri.kara@tarhankoleji.k12.tr', password: '12345',
+    }}, result);
+
+    expect(result.statusCode).toBe(401);
+    expect(result.body).toEqual({success: false, error: 'Geçersiz e-posta adresi veya parola.'});
   });
 });
 
