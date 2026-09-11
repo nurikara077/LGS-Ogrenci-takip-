@@ -329,6 +329,41 @@ const AppContext = createContext<AppContextType | undefined>(undefined);
 const STORAGE_KEY = 'ogrenci_takip_state_v3';
 const IS_GOOGLE_SHEETS_PROVIDER = (import.meta as ImportMeta & {env?: Record<string, string | undefined>}).env?.VITE_DATA_STORE_PROVIDER === 'GOOGLE_SHEETS';
 
+export function resolveGoogleSheetsSyncResults(
+  organizationsResult: PromiseSettledResult<Organization[]>,
+  usersResult: PromiseSettledResult<User[]>,
+  studentsResult: PromiseSettledResult<StudentProfile[]>,
+  seedAdmin: User,
+): {
+  organizations?: Organization[];
+  users?: User[];
+  studentProfiles?: StudentProfile[];
+  error?: unknown;
+} {
+  const organizations = organizationsResult.status === 'fulfilled'
+    ? organizationsResult.value
+    : undefined;
+  let users: User[] | undefined;
+  let studentProfiles: StudentProfile[] | undefined;
+
+  if (usersResult.status === 'fulfilled') {
+    const activeRemoteUsers = usersResult.value.filter(
+      (user) => !isDemoUser(user) && user.isActive !== false
+    );
+    users = [seedAdmin, ...activeRemoteUsers.filter((user) => user.id !== PROTECTED_ADMIN_USER_ID)];
+
+    if (studentsResult.status === 'fulfilled') {
+      const activeUserIds = new Set(users.map((user) => user.id));
+      studentProfiles = studentsResult.value.filter((student) => activeUserIds.has(student.userId));
+    }
+  }
+
+  const rejectedResult = [organizationsResult, usersResult, studentsResult]
+    .find((result) => result.status === 'rejected') as PromiseRejectedResult | undefined;
+
+  return {organizations, users, studentProfiles, error: rejectedResult?.reason};
+}
+
 // Clear legacy / cached student data and keep only admin as requested
 if (typeof window !== 'undefined' && window.localStorage) {
   try {
@@ -441,23 +476,39 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   useEffect(() => {
     if (dataStore === getDataStore() && (import.meta as ImportMeta & {env?: Record<string, string | undefined>}).env?.VITE_DATA_STORE_PROVIDER === 'GOOGLE_SHEETS') {
       setSyncStatus('SYNCING');
-      Promise.all([dataStore.organizations.getAll(), dataStore.users.getAll(), dataStore.studentProfiles.getAll()])
-        .then(([remoteOrganizations, remoteUsers, remoteStudents]) => {
-          setOrganizations(remoteOrganizations.length > 0 ? remoteOrganizations : initialOrganizations);
-          const activeRemoteUsers = remoteUsers.filter((user) => !isDemoUser(user));
+      const loadWithRetry = async <T,>(load: () => Promise<T>, attempts = 2): Promise<T> => {
+        let lastError: unknown;
+        for (let attempt = 0; attempt < attempts; attempt += 1) {
+          try {
+            return await load();
+          } catch (error) {
+            lastError = error;
+          }
+        }
+        throw lastError;
+      };
+
+      Promise.allSettled([
+        loadWithRetry(() => dataStore.organizations.getAll()),
+        loadWithRetry(() => dataStore.users.getAll()),
+        loadWithRetry(() => dataStore.studentProfiles.getAll()),
+      ]).then(([organizationsResult, usersResult, studentsResult]) => {
           const seedAdmin = initialUsers.find((user) => user.id === PROTECTED_ADMIN_USER_ID)!;
-          const syncedUsers = [seedAdmin, ...activeRemoteUsers.filter((user) => user.id !== PROTECTED_ADMIN_USER_ID)];
-          const activeUserIds = new Set(syncedUsers.map((user) => user.id));
-          setUsers(syncedUsers);
-          setStudentProfiles(remoteStudents.filter((student) => activeUserIds.has(student.userId)));
-          setDataStoreError(undefined);
-          setSyncStatus('ONLINE_SYNCED');
-        })
-        .catch((error: unknown) => {
-          setUsers(initialUsers);
-          setStudentProfiles([]);
-          setDataStoreError(error instanceof Error ? error.message : 'Google Sheets verileri alınamadı.');
-          setSyncStatus('OFFLINE_FALLBACK');
+          const syncResult = resolveGoogleSheetsSyncResults(
+            organizationsResult,
+            usersResult,
+            studentsResult,
+            seedAdmin,
+          );
+          if (syncResult.organizations) {
+            setOrganizations(syncResult.organizations.length > 0 ? syncResult.organizations : initialOrganizations);
+          }
+          if (syncResult.users) setUsers(syncResult.users);
+          if (syncResult.studentProfiles) setStudentProfiles(syncResult.studentProfiles);
+          setDataStoreError(syncResult.error
+            ? (syncResult.error instanceof Error ? syncResult.error.message : 'Google Sheets verilerinin bir bölümü alınamadı.')
+            : undefined);
+          setSyncStatus(syncResult.error ? 'OFFLINE_FALLBACK' : 'ONLINE_SYNCED');
         });
     }
   }, [dataStore]);

@@ -21,7 +21,7 @@ export const GOOGLE_SHEETS_ENTITIES = [
   'UygulamaAyarlari',
 ] as const;
 
-const REQUEST_TIMEOUT_MS = 10_000;
+const REQUEST_TIMEOUT_MS = 30_000;
 type GoogleEntity = typeof GOOGLE_SHEETS_ENTITIES[number];
 type RemoteItem = Record<string, unknown>;
 

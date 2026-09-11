@@ -102,12 +102,17 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLoginSuccess }) => {
     }, 250);
   };
 
-  const handleQuickLogin = async (accountEmail: string) => {
-    setEmail(accountEmail);
-    setPassword('12345');
+  const handleQuickLogin = async (account: (typeof users)[number]) => {
+    setEmail(account.email);
     setErrorMessage('');
+    if (account.role !== 'INSTITUTE_ADMIN' && !account.mustChangePassword) {
+      setPassword('');
+      setErrorMessage('Bu hesap için güncel şifrenizi girin.');
+      return;
+    }
+    setPassword('12345');
     setIsLoading(true);
-    const res = await login(accountEmail, '12345');
+    const res = await login(account.email, '12345');
     setIsLoading(false);
     if (!res.success) {
       setErrorMessage(res.message || 'Geçersiz e-posta adresi veya şifre.');
@@ -272,7 +277,7 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLoginSuccess }) => {
                   <button
                     key={acc.user.id}
                     type="button"
-                    onClick={() => handleQuickLogin(acc.user.email)}
+                    onClick={() => handleQuickLogin(acc.user)}
                     disabled={isLoading}
                     className="w-full text-left p-3 rounded-xl border border-slate-200 hover:border-blue-400 hover:bg-blue-50/40 transition-all flex items-center justify-between group cursor-pointer disabled:opacity-50"
                   >

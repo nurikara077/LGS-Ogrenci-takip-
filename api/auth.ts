@@ -65,6 +65,13 @@ function normalizeEmail(email: string): string {
   return email.trim().toLowerCase();
 }
 
+function parseBoolean(value: unknown, defaultValue = false): boolean {
+  if (value == null || String(value).trim() === '') return defaultValue;
+  if (typeof value === 'boolean') return value;
+  const normalized = String(value).trim().toLowerCase();
+  return normalized === 'true' || normalized === '1';
+}
+
 function hashPbkdf2Password(password: string): string {
   const salt = randomBytes(16);
   const derived = pbkdf2Sync(password, salt, PASSWORD_ITERATIONS, PASSWORD_BYTES, 'sha256');
@@ -80,8 +87,8 @@ function safeUser(user: Record<string, unknown>): SafeUser {
     phone: user.phone == null ? undefined : String(user.phone),
     organizationId: user.organizationId == null ? undefined : String(user.organizationId),
     createdAt: String(user.createdAt ?? new Date().toISOString()),
-    isActive: user.isActive !== false,
-    mustChangePassword: user.mustChangePassword === true,
+    isActive: parseBoolean(user.isActive, true),
+    mustChangePassword: parseBoolean(user.mustChangePassword),
   };
 }
 
@@ -93,11 +100,13 @@ function extractRows(payload: unknown): Record<string, unknown>[] {
   return [];
 }
 
-function hasPersistedInitialCredentials(user: Record<string, unknown>, passwordHash: string): boolean {
-  const mustChangePassword = user.mustChangePassword === true
-    || String(user.mustChangePassword ?? '').trim().toLowerCase() === 'true'
-    || String(user.mustChangePassword ?? '').trim() === '1';
-  return user.passwordHash === passwordHash && mustChangePassword;
+function hasPersistedCredentials(
+  user: Record<string, unknown>,
+  passwordHash: string,
+  mustChangePassword: boolean,
+): boolean {
+  return user.passwordHash === passwordHash
+    && parseBoolean(user.mustChangePassword) === mustChangePassword;
 }
 
 async function sheetsRequest(payload: Record<string, unknown>): Promise<unknown> {
@@ -210,8 +219,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   try {
     if (action === 'login') {
       if (process.env.GOOGLE_SHEETS_API_TOKEN) {
-        const user = (await getSheetUsers()).find((candidate) => normalizeEmail(String(candidate.email ?? '')) === email);
-        if (!user || user.isActive === false || !password || typeof user.passwordHash !== 'string' || !verifyPbkdf2Password(password, user.passwordHash)) {
+        const user = (await getSheetUsers()).find(
+          (candidate) => normalizeEmail(String(candidate.email ?? '')) === email
+            && parseBoolean(candidate.isActive, true)
+        );
+        if (!user || !password || typeof user.passwordHash !== 'string' || !verifyPbkdf2Password(password, user.passwordHash)) {
           return res.status(401).json({success: false, error: 'Geçersiz e-posta adresi veya parola.'});
         }
         return res.status(200).json({success: true, user: safeUser(user)});
@@ -275,7 +287,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         const persistedUser = (await getSheetUsers()).find(
           (candidate) => String(candidate.id ?? '') === String(createdRow.id ?? user.id)
         );
-        if (!persistedUser || !hasPersistedInitialCredentials(persistedUser, user.passwordHash)) {
+        if (!persistedUser || !hasPersistedCredentials(persistedUser, user.passwordHash, true)) {
           throw new Error('Kullanicilar tablosunda passwordHash ve mustChangePassword alanları kalıcı olarak saklanamadı.');
         }
         return res.status(200).json({success: true, user: safeUser(persistedUser)});
@@ -319,19 +331,25 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
       const currentPassword = typeof body.currentPassword === 'string' && body.currentPassword
         ? body.currentPassword
-        : (typeof body.password === 'string' && body.password ? body.password : (user.mustChangePassword ? '12345' : ''));
+        : (typeof body.password === 'string' && body.password ? body.password : (parseBoolean(user.mustChangePassword) ? '12345' : ''));
 
       if (typeof user.passwordHash === 'string' && !verifyPbkdf2Password(currentPassword, user.passwordHash)) {
         return res.status(401).json({success: false, error: 'Mevcut şifre geçersiz.'});
       }
 
       const newPasswordHash = hashPbkdf2Password(newPassword);
-      const updated = await sheetsRequest({action: 'update', entity: 'Kullanicilar', id: String(user.id), data: {
+      await sheetsRequest({action: 'update', entity: 'Kullanicilar', id: String(user.id), data: {
         passwordHash: newPasswordHash,
         mustChangePassword: false,
         updatedAt: new Date().toISOString(),
       }});
-      return res.status(200).json({success: true, user: safeUser(extractRows(updated)[0] || {...user, mustChangePassword: false})});
+      const persistedUser = (await getSheetUsers()).find(
+        (candidate) => String(candidate.id ?? '') === String(user.id)
+      );
+      if (!persistedUser || !hasPersistedCredentials(persistedUser, newPasswordHash, false)) {
+        throw new Error('Yeni şifre Google Sheets kullanıcı kaydına kalıcı olarak yazılamadı.');
+      }
+      return res.status(200).json({success: true, user: safeUser(persistedUser)});
     }
 
     // Offline / In-memory change-password
