@@ -1,6 +1,8 @@
 import {
   Class,
   Organization,
+  Resource,
+  ResourceTopic,
   StudentProfile,
   Subject,
   TeacherProfile,
@@ -10,6 +12,8 @@ import {
   IClassRepository,
   IDataStore,
   IOrganizationRepository,
+  IResourceRepository,
+  IResourceTopicRepository,
   IStudentProfileRepository,
   ISubjectRepository,
   ITeacherProfileRepository,
@@ -90,6 +94,47 @@ function mapSubject(row: RemoteItem): Subject {
     isCustom: row.isCustom == null && row.ozelMi == null && row.is_custom == null
       ? undefined
       : parseBoolean(row.isCustom ?? row.ozelMi ?? row.is_custom),
+  };
+}
+
+function mapResource(row: RemoteItem): Resource {
+  return {
+    id: String(row.id ?? row.ID ?? ''),
+    createdByTeacherId: row.createdByTeacherId == null ? undefined : String(row.createdByTeacherId),
+    createdBy: row.createdBy == null ? undefined : String(row.createdBy),
+    organizationId: row.organizationId == null && row.kurumId == null
+      ? undefined
+      : String(row.organizationId ?? row.kurumId),
+    institutionId: row.institutionId == null && row.kurumId == null
+      ? undefined
+      : String(row.institutionId ?? row.kurumId),
+    subjectId: String(row.subjectId ?? row.dersId ?? ''),
+    title: String(row.title ?? row.baslik ?? row.ad ?? ''),
+    publisher: String(row.publisher ?? row.yayinci ?? ''),
+    gradeLevel: Number(row.gradeLevel ?? row.sinifSeviyesi ?? 8),
+    totalPages: Number(row.totalPages ?? row.toplamSayfa ?? 0),
+    startPage: Number(row.startPage ?? row.baslangicSayfasi ?? 1),
+    endPage: Number(row.endPage ?? row.bitisSayfasi ?? row.totalPages ?? 0),
+    description: row.description == null && row.aciklama == null
+      ? undefined
+      : String(row.description ?? row.aciklama),
+    isArchived: row.isArchived == null ? false : parseBoolean(row.isArchived),
+    status: String(row.status ?? row.durum ?? 'ACTIVE') === 'ARCHIVED' ? 'ARCHIVED' : 'ACTIVE',
+    isDeleted: row.isDeleted == null ? undefined : parseBoolean(row.isDeleted),
+    deletedAt: row.deletedAt == null ? undefined : String(row.deletedAt),
+    createdAt: String(row.createdAt ?? row.olusturulmaTarihi ?? new Date(0).toISOString()),
+    updatedAt: row.updatedAt == null ? undefined : String(row.updatedAt),
+  };
+}
+
+function mapResourceTopic(row: RemoteItem): ResourceTopic {
+  return {
+    id: String(row.id ?? row.ID ?? ''),
+    resourceId: String(row.resourceId ?? row.kaynakId ?? ''),
+    title: String(row.title ?? row.baslik ?? row.ad ?? ''),
+    startPage: Number(row.startPage ?? row.baslangicSayfasi ?? 1),
+    endPage: Number(row.endPage ?? row.bitisSayfasi ?? 1),
+    orderIndex: Number(row.orderIndex ?? row.sira ?? 0),
   };
 }
 
@@ -267,6 +312,39 @@ class GoogleSubjectRepository extends GoogleSheetsRepository<Subject> implements
   }
 }
 
+class GoogleResourceRepository extends GoogleSheetsRepository<Resource> implements IResourceRepository {
+  constructor() {
+    super('Kaynaklar', mapResource, ['list', 'get', 'create', 'update']);
+  }
+
+  async getBySubjectId(subjectId: string): Promise<Resource[]> {
+    return this.getAll((resource) => resource.subjectId === subjectId && !resource.isDeleted);
+  }
+
+  async getActiveResources(): Promise<Resource[]> {
+    return this.getAll((resource) => !resource.isDeleted && !resource.isArchived && resource.status !== 'ARCHIVED');
+  }
+
+  async archive(resourceId: string): Promise<Resource> {
+    return this.update(resourceId, {
+      isArchived: true,
+      status: 'ARCHIVED',
+      updatedAt: new Date().toISOString(),
+    });
+  }
+}
+
+class GoogleResourceTopicRepository extends GoogleSheetsRepository<ResourceTopic> implements IResourceTopicRepository {
+  constructor() {
+    super('KaynakKonulari', mapResourceTopic, ['list', 'get', 'create', 'update', 'delete']);
+  }
+
+  async getByResourceId(resourceId: string): Promise<ResourceTopic[]> {
+    return (await this.getAll((topic) => topic.resourceId === resourceId))
+      .sort((a, b) => a.orderIndex - b.orderIndex);
+  }
+}
+
 export function extractRows(response: unknown): RemoteItem[] {
   if (Array.isArray(response)) return response.filter(isRemoteItem);
   if (!response || typeof response !== 'object') return [];
@@ -341,6 +419,8 @@ export class GoogleSheetsDataStore implements IDataStore {
   public teacherProfiles: ITeacherProfileRepository;
   public classes: IClassRepository;
   public subjects: ISubjectRepository;
+  public resources: IResourceRepository;
+  public resourceTopics: IResourceTopicRepository;
   private readonly fallback: LocalStorageDataStore;
 
   constructor(fallback: LocalStorageDataStore) {
@@ -351,12 +431,12 @@ export class GoogleSheetsDataStore implements IDataStore {
     this.teacherProfiles = new GoogleTeacherRepository();
     this.classes = new GoogleClassRepository();
     this.subjects = new GoogleSubjectRepository();
+    this.resources = new GoogleResourceRepository();
+    this.resourceTopics = new GoogleResourceTopicRepository();
   }
 
   get teacherStudentRelations() { return this.fallback.teacherStudentRelations; }
   get teacherClassRelations() { return this.fallback.teacherClassRelations; }
-  get resources() { return this.fallback.resources; }
-  get resourceTopics() { return this.fallback.resourceTopics; }
   get teacherResources() { return this.fallback.teacherResources; }
   get studentResources() { return this.fallback.studentResources; }
   get studentCompletedPages() { return this.fallback.studentCompletedPages; }

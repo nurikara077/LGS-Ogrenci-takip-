@@ -142,10 +142,10 @@ interface AppContextType {
     endPage: number;
     description?: string;
     topics?: { title: string; startPage: number; endPage: number }[];
-  }) => Resource;
-  updateResource: (resourceId: string, updates: Partial<Resource>) => void;
+  }) => Promise<Resource>;
+  updateResource: (resourceId: string, updates: Partial<Resource>) => Promise<void>;
   deleteResource: (resourceId: string) => void;
-  archiveResource: (resourceId: string) => Resource;
+  archiveResource: (resourceId: string) => Promise<Resource>;
   assignResourceToTeacher: (resourceId: string, teacherId: string, assignedBy?: string) => TeacherResource;
   unassignResourceFromTeacher: (resourceId: string, teacherId: string) => void;
   canTeacherAccessResource: (teacherUserIdOrId: string, resourceId: string) => boolean;
@@ -168,9 +168,9 @@ interface AppContextType {
   addResourceTopic: (
     resourceId: string,
     topic: { title: string; startPage: number; endPage: number }
-  ) => ResourceTopic;
-  updateResourceTopic: (topicId: string, updates: Partial<ResourceTopic>) => void;
-  deleteResourceTopic: (topicId: string) => void;
+  ) => Promise<ResourceTopic>;
+  updateResourceTopic: (topicId: string, updates: Partial<ResourceTopic>) => Promise<void>;
+  deleteResourceTopic: (topicId: string) => Promise<void>;
 
   assignResourceToStudent: (
     resourceId: string,
@@ -337,6 +337,8 @@ export function resolveGoogleSheetsSyncResults(
   classesResult?: PromiseSettledResult<Class[]>,
   subjectsResult?: PromiseSettledResult<Subject[]>,
   teachersResult?: PromiseSettledResult<TeacherProfile[]>,
+  resourcesResult?: PromiseSettledResult<Resource[]>,
+  resourceTopicsResult?: PromiseSettledResult<ResourceTopic[]>,
 ): {
   organizations?: Organization[];
   users?: User[];
@@ -344,6 +346,8 @@ export function resolveGoogleSheetsSyncResults(
   classes?: Class[];
   subjects?: Subject[];
   teacherProfiles?: TeacherProfile[];
+  resources?: Resource[];
+  resourceTopics?: ResourceTopic[];
   error?: unknown;
 } {
   const organizations = organizationsResult.status === 'fulfilled'
@@ -353,6 +357,8 @@ export function resolveGoogleSheetsSyncResults(
   let studentProfiles: StudentProfile[] | undefined;
   const classes = classesResult?.status === 'fulfilled' ? classesResult.value : undefined;
   const subjects = subjectsResult?.status === 'fulfilled' ? subjectsResult.value : undefined;
+  const resources = resourcesResult?.status === 'fulfilled' ? resourcesResult.value : undefined;
+  const resourceTopics = resourceTopicsResult?.status === 'fulfilled' ? resourceTopicsResult.value : undefined;
 
   if (usersResult.status === 'fulfilled') {
     const activeRemoteUsers = usersResult.value.filter(
@@ -375,10 +381,10 @@ export function resolveGoogleSheetsSyncResults(
     ? reconcileTeacherProfiles(users, teachersResult.value)
     : undefined;
 
-  const rejectedResult = [organizationsResult, usersResult, studentsResult, classesResult, subjectsResult, teachersResult]
+  const rejectedResult = [organizationsResult, usersResult, studentsResult, classesResult, subjectsResult, teachersResult, resourcesResult, resourceTopicsResult]
     .find((result) => result?.status === 'rejected') as PromiseRejectedResult | undefined;
 
-  return {organizations, users, studentProfiles, classes, subjects, teacherProfiles, error: rejectedResult?.reason};
+  return {organizations, users, studentProfiles, classes, subjects, teacherProfiles, resources, resourceTopics, error: rejectedResult?.reason};
 }
 
 export function reconcileTeacherProfiles(users: User[], profiles: TeacherProfile[]): TeacherProfile[] {
@@ -595,7 +601,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         loadWithRetry(() => dataStore.teacherProfiles.getAll()),
         loadWithRetry(() => dataStore.classes.getAll()),
         loadWithRetry(() => dataStore.subjects.getAll()),
-      ]).then(([organizationsResult, usersResult, studentsResult, teachersResult, classesResult, subjectsResult]) => {
+        loadWithRetry(() => dataStore.resources.getAll()),
+        loadWithRetry(() => dataStore.resourceTopics.getAll()),
+      ]).then(([organizationsResult, usersResult, studentsResult, teachersResult, classesResult, subjectsResult, resourcesResult, resourceTopicsResult]) => {
           const seedAdmin = initialUsers.find((user) => user.id === PROTECTED_ADMIN_USER_ID)!;
           const syncResult = resolveGoogleSheetsSyncResults(
             organizationsResult,
@@ -605,6 +613,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             classesResult,
             subjectsResult,
             teachersResult,
+            resourcesResult,
+            resourceTopicsResult,
           );
           if (syncResult.organizations) {
             setOrganizations(syncResult.organizations.length > 0 ? syncResult.organizations : initialOrganizations);
@@ -629,6 +639,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           if (syncResult.classes) setClasses(syncResult.classes);
           if (syncResult.subjects) setSubjects(resolveSubjectsForUi(syncResult.subjects));
           if (syncResult.teacherProfiles) setTeacherProfiles(syncResult.teacherProfiles);
+          if (syncResult.resources) setResources(syncResult.resources);
+          if (syncResult.resourceTopics) setResourceTopics(syncResult.resourceTopics);
           const syncError = syncResult.error;
           setDataStoreError(syncError
             ? (syncError instanceof Error ? syncError.message : 'Google Sheets verilerinin bir bölümü alınamadı.')
@@ -637,6 +649,45 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         });
     }
   }, [dataStore]);
+
+  // A cached UI session is provisional. The server cookie is the authority
+  // after a reload, so disabled accounts and changed roles take effect before
+  // the user can continue working.
+  useEffect(() => {
+    if (!isAuthenticated) return;
+    void fetch('/api/auth', {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({action: 'restore-session'}),
+    }).then(async (response) => {
+      const payload = await readApiPayload(response);
+      if (response.status === 401) {
+        setIsAuthenticated(false);
+        clearStoredSession();
+        return undefined;
+      }
+      if (!response.ok) throw new Error(payload.error || 'Oturum doğrulanamadı.');
+      return payload;
+    }).then((payload) => {
+      if (!payload) return;
+      if (payload.success !== true || !payload.user || payload.user.isActive === false) {
+        setIsAuthenticated(false);
+        clearStoredSession();
+        return;
+      }
+      setUsers((previous) => upsertAuthenticatedUser(previous, payload.user!));
+      setCurrentUserId(payload.user.id);
+      storeSessionUser(payload.user);
+    }).catch(() => {
+      // A temporary network failure must not erase an already authenticated
+      // browser session or invalidate teacher/student assignment state.
+      setSyncStatus('OFFLINE_FALLBACK');
+      setDataStoreError('Oturum doğrulaması geçici olarak tamamlanamadı.');
+    });
+  // This validation intentionally runs once per application boot.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   // Reactive Data Flow Listener (Requirement 8 - TEST 13)
   useEffect(() => {
@@ -972,7 +1023,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   // Add new resource with topics
-  const addResource = (data: {
+  const addResource = async (data: {
     subjectId: string;
     title: string;
     publisher: string;
@@ -982,7 +1033,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     endPage: number;
     description?: string;
     topics?: { title: string; startPage: number; endPage: number }[];
-  }): Resource => {
+  }): Promise<Resource> => {
     if (currentUser.role !== 'INSTITUTE_ADMIN') {
       throw new Error('Yalnızca kurum yöneticisi kurumsal kaynak ekleyebilir.');
     }
@@ -1017,9 +1068,20 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       orderIndex: idx + 1,
     }));
 
-    setResources((prev) => [...prev, newResource]);
-    if (newTopics.length > 0) {
-      setResourceTopics((prev) => [...prev, ...newTopics]);
+    const persistedResource = IS_GOOGLE_SHEETS_PROVIDER
+      ? await dataStore.resources.create(newResource)
+      : newResource;
+    const topicsWithPersistedResourceId = newTopics.map((topic) => ({
+      ...topic,
+      resourceId: persistedResource.id,
+    }));
+    const persistedTopics = IS_GOOGLE_SHEETS_PROVIDER
+      ? await Promise.all(topicsWithPersistedResourceId.map((topic) => dataStore.resourceTopics.create(topic)))
+      : topicsWithPersistedResourceId;
+
+    setResources((prev) => [...prev.filter((resource) => resource.id !== persistedResource.id), persistedResource]);
+    if (persistedTopics.length > 0) {
+      setResourceTopics((prev) => [...prev.filter((topic) => topic.resourceId !== persistedResource.id), ...persistedTopics]);
     }
 
     addAuditLog({
@@ -1028,26 +1090,26 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       actorRole: currentUser.role,
       action: 'RESOURCE_CREATED',
       targetType: 'RESOURCE',
-      targetId: newResourceId,
+      targetId: persistedResource.id,
       newValue: { title: data.title, publisher: data.publisher, subjectId: data.subjectId },
       note: `"${data.title}" kurumsal kütüphaneye eklendi.`,
     });
 
-    return newResource;
+    return persistedResource;
   };
 
-  const updateResource = (resourceId: string, updates: Partial<Resource>) => {
+  const updateResource = async (resourceId: string, updates: Partial<Resource>): Promise<void> => {
     if (currentUser.role !== 'INSTITUTE_ADMIN') {
       throw new Error('Yalnızca kurum yöneticisi kaynak bilgilerini güncelleyebilir.');
     }
     const res = resources.find((r) => r.id === resourceId);
     if (!res) throw new Error('Kaynak bulunamadı.');
 
-    setResources((prev) =>
-      prev.map((r) =>
-        r.id === resourceId ? { ...r, ...updates, updatedAt: new Date().toISOString() } : r
-      )
-    );
+    const localUpdatedResource = { ...res, ...updates, updatedAt: new Date().toISOString() };
+    const persistedResource = IS_GOOGLE_SHEETS_PROVIDER
+      ? await dataStore.resources.update(resourceId, localUpdatedResource)
+      : localUpdatedResource;
+    setResources((prev) => prev.map((resource) => resource.id === resourceId ? persistedResource : resource));
 
     addAuditLog({
       actorId: currentUser.id,
@@ -1062,7 +1124,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     });
   };
 
-  const archiveResource = (resourceId: string): Resource => {
+  const archiveResource = async (resourceId: string): Promise<Resource> => {
     if (currentUser.role !== 'INSTITUTE_ADMIN') {
       throw new Error('Yalnızca kurum yöneticisi kaynak arşivleyebilir.');
     }
@@ -1077,7 +1139,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       updatedAt: nowStr,
     };
 
-    setResources((prev) => prev.map((r) => (r.id === resourceId ? updatedRes : r)));
+    const persistedResource = IS_GOOGLE_SHEETS_PROVIDER
+      ? await dataStore.resources.archive(resourceId)
+      : updatedRes;
+    setResources((prev) => prev.map((resource) => (resource.id === resourceId ? persistedResource : resource)));
 
     addAuditLog({
       actorId: currentUser.id,
@@ -1091,11 +1156,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       note: `"${res.title}" kaynağı arşivlendi.`,
     });
 
-    return updatedRes;
+    return persistedResource;
   };
 
   const deleteResource = (resourceId: string) => {
-    archiveResource(resourceId);
+    void archiveResource(resourceId);
   };
 
   // FAZ 4: Institutional Resource & Teacher Authorization
@@ -1420,10 +1485,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   // Topic Management (Requirement 2)
-  const addResourceTopic = (
+  const addResourceTopic = async (
     resourceId: string,
     topic: { title: string; startPage: number; endPage: number }
-  ): ResourceTopic => {
+  ): Promise<ResourceTopic> => {
     const existingTopics = resourceTopics.filter((t) => t.resourceId === resourceId);
     const newTopic: ResourceTopic = {
       id: `rt-${Date.now()}-${existingTopics.length + 1}`,
@@ -1433,15 +1498,24 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       endPage: topic.endPage,
       orderIndex: existingTopics.length + 1,
     };
-    setResourceTopics((prev) => [...prev, newTopic]);
-    return newTopic;
+    const persistedTopic = IS_GOOGLE_SHEETS_PROVIDER
+      ? await dataStore.resourceTopics.create(newTopic)
+      : newTopic;
+    setResourceTopics((prev) => [...prev.filter((item) => item.id !== persistedTopic.id), persistedTopic]);
+    return persistedTopic;
   };
 
-  const updateResourceTopic = (topicId: string, updates: Partial<ResourceTopic>) => {
-    setResourceTopics((prev) => prev.map((t) => (t.id === topicId ? { ...t, ...updates } : t)));
+  const updateResourceTopic = async (topicId: string, updates: Partial<ResourceTopic>): Promise<void> => {
+    const topic = resourceTopics.find((item) => item.id === topicId);
+    if (!topic) throw new Error('Konu bulunamadı.');
+    const persistedTopic = IS_GOOGLE_SHEETS_PROVIDER
+      ? await dataStore.resourceTopics.update(topicId, {...topic, ...updates})
+      : {...topic, ...updates};
+    setResourceTopics((prev) => prev.map((item) => item.id === topicId ? persistedTopic : item));
   };
 
-  const deleteResourceTopic = (topicId: string) => {
+  const deleteResourceTopic = async (topicId: string): Promise<void> => {
+    if (IS_GOOGLE_SHEETS_PROVIDER) await dataStore.resourceTopics.delete(topicId);
     setResourceTopics((prev) => prev.filter((t) => t.id !== topicId));
   };
 

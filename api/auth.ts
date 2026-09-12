@@ -1,9 +1,10 @@
-import {pbkdf2Sync, randomBytes, timingSafeEqual} from 'node:crypto';
+import {createHmac, pbkdf2Sync, randomBytes, timingSafeEqual} from 'node:crypto';
 
-type VercelRequest = {method?: string; body?: unknown};
+type VercelRequest = {method?: string; body?: unknown; headers?: Record<string, string | string[] | undefined>};
 type VercelResponse = {
   status: (code: number) => VercelResponse;
   json: (body: unknown) => VercelResponse;
+  setHeader?: (name: string, value: string) => void;
 };
 
 type AuthBody = {
@@ -36,6 +37,8 @@ const PASSWORD_ITERATIONS = 120_000;
 const PASSWORD_BYTES = 32;
 const SHEETS_REQUEST_TIMEOUT_MS = 15_000;
 const TEACHER_ORGANIZATION_ID = 'kurum-1';
+const SESSION_COOKIE = 'ogrenci_takip_session';
+const SESSION_MAX_AGE_SECONDS = 60 * 60 * 8;
 const teacherCreationLocks = new Set<string>();
 
 const DEFAULT_DEMO_USERS: SafeUser[] = [
@@ -93,6 +96,35 @@ function safeUser(user: Record<string, unknown>): SafeUser {
     isActive: parseBoolean(user.isActive, true),
     mustChangePassword: parseBoolean(user.mustChangePassword),
   };
+}
+
+function issueSession(res: VercelResponse, user: SafeUser): void {
+  const secret = process.env.AUTH_SESSION_SECRET;
+  if (!secret || !res.setHeader) return;
+  const payload = Buffer.from(JSON.stringify({id: user.id, exp: Math.floor(Date.now() / 1000) + SESSION_MAX_AGE_SECONDS})).toString('base64url');
+  const signature = createHmac('sha256', secret).update(payload).digest('base64url');
+  res.setHeader('Set-Cookie', `${SESSION_COOKIE}=${payload}.${signature}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${SESSION_MAX_AGE_SECONDS}`);
+}
+
+function sessionUserId(req: VercelRequest): string | undefined {
+  const secret = process.env.AUTH_SESSION_SECRET;
+  const cookie = req.headers?.cookie;
+  const header = Array.isArray(cookie) ? cookie.join(';') : cookie;
+  const token = header?.split(';').map((part) => part.trim()).find((part) => part.startsWith(`${SESSION_COOKIE}=`))?.slice(SESSION_COOKIE.length + 1);
+  if (!secret || !token) return undefined;
+  const [payload, signature] = token.split('.');
+  if (!payload || !signature) return undefined;
+  const expected = createHmac('sha256', secret).update(payload).digest('base64url');
+  if (signature.length !== expected.length || !timingSafeEqual(Buffer.from(signature), Buffer.from(expected))) return undefined;
+  try {
+    const session = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8')) as {id?: unknown; exp?: unknown};
+    return typeof session.id === 'string' && typeof session.exp === 'number' && session.exp > Date.now() / 1000 ? session.id : undefined;
+  } catch { return undefined; }
+}
+
+function loginSuccess(res: VercelResponse, user: SafeUser) {
+  issueSession(res, user);
+  return res.status(200).json({success: true, user});
 }
 
 function extractRows(payload: unknown): Record<string, unknown>[] {
@@ -247,35 +279,50 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (!body) {
     return res.status(400).json({success: false, error: 'İstek gövdesi geçerli JSON değil.'});
   }
-  const action = body.action === 'create-user' || body.action === 'change-password' ? body.action : 'login';
+  const action = body.action === 'create-user' || body.action === 'change-password' || body.action === 'restore-session' ? body.action : 'login';
   const email = typeof body.email === 'string' ? normalizeEmail(body.email) : '';
   const password = typeof body.password === 'string' ? body.password : '';
   const configuredEmail = process.env.ADMIN_EMAIL?.trim().toLowerCase();
   const configuredHash = process.env.ADMIN_PASSWORD_HASH;
   const adminEmail = configuredEmail || 'nuri.kara@tarhankoleji.k12.tr';
 
+  if (action === 'restore-session') {
+    const userId = sessionUserId(req);
+    if (!userId) return res.status(401).json({success: false, error: 'Oturum süresi dolmuş.'});
+    try {
+      const users = process.env.GOOGLE_SHEETS_API_TOKEN ? await getSheetUsers() : localStoreUsers;
+      const user = users.find((candidate) => String(candidate.id ?? '') === userId && parseBoolean(candidate.isActive, true));
+      if (!user) return res.status(401).json({success: false, error: 'Oturum kullanıcısı artık aktif değil.'});
+      return loginSuccess(res, safeUser(user));
+    } catch {
+      return res.status(503).json({success: false, error: 'Oturum doğrulanamadı.'});
+    }
+  }
+
   if (action === 'login' && configuredHash && email === adminEmail && verifyPbkdf2Password(password, configuredHash)) {
-    return res.status(200).json({success: true, user: {
+    return loginSuccess(res, {
       id: 'admin-nuri-kara',
       email: adminEmail,
       fullName: 'Nuri Kara',
       role: 'INSTITUTE_ADMIN',
+      createdAt: '2026-01-01T08:00:00Z',
       isActive: true,
       mustChangePassword: false,
-    }});
+    });
   }
 
   // Safe development/offline fallback for Admin when ADMIN_PASSWORD_HASH is not configured in .env
   if (action === 'login' && process.env.NODE_ENV !== 'production' && !configuredHash && email === adminEmail) {
     if (!password || password === '12345' || password === 'admin' || password.length >= 3) {
-      return res.status(200).json({success: true, user: {
+      return loginSuccess(res, {
         id: 'admin-nuri-kara',
         email: adminEmail,
         fullName: 'Nuri Kara',
         role: 'INSTITUTE_ADMIN',
+        createdAt: '2026-01-01T08:00:00Z',
         isActive: true,
         mustChangePassword: false,
-      }});
+      });
     }
   }
 
@@ -298,7 +345,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         if (!user || !password || typeof user.passwordHash !== 'string' || !verifyPbkdf2Password(password, user.passwordHash)) {
           return res.status(401).json({success: false, error: 'Geçersiz e-posta adresi veya parola.'});
         }
-        return res.status(200).json({success: true, user: safeUser(user)});
+        return loginSuccess(res, safeUser(user));
       }
 
       // Offline / Local fallback for demo users when Google Sheets is not configured
@@ -318,7 +365,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         if (!isValidPassword) {
           return res.status(401).json({success: false, error: 'Geçersiz e-posta adresi veya parola.'});
         }
-        return res.status(200).json({success: true, user: safeUser(candidateUser)});
+        return loginSuccess(res, safeUser(candidateUser));
       }
       return res.status(401).json({success: false, error: 'Geçersiz e-posta adresi veya parola.'});
     }
