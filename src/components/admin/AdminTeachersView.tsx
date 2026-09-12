@@ -42,8 +42,8 @@ export const AdminTeachersView: React.FC<AdminTeachersViewProps> = ({ onSelectTe
   const [showAddModal, setShowAddModal] = useState(false);
   const [showAssignModal, setShowAssignModal] = useState(false);
   const [selectedTeacherForAssign, setSelectedTeacherForAssign] = useState<string | null>(null);
-  const [assignClassId, setAssignClassId] = useState('class-8a');
-  const [assignSubjectId, setAssignSubjectId] = useState('sub-mat');
+  const [assignClassId, setAssignClassId] = useState('');
+  const [assignSubjectId, setAssignSubjectId] = useState('');
 
   // Form State
   const [firstName, setFirstName] = useState('');
@@ -139,6 +139,10 @@ export const AdminTeachersView: React.FC<AdminTeachersViewProps> = ({ onSelectTe
   const handleAssignSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedTeacherForAssign) return;
+    if (!classes.some((classItem) => classItem.id === assignClassId) || !subjects.some((subject) => subject.id === assignSubjectId)) {
+      setFormError('Atama için geçerli bir şube ve ders seçin.');
+      return;
+    }
 
     try {
       assignTeacherToClass(selectedTeacherForAssign, assignClassId, assignSubjectId);
@@ -336,6 +340,9 @@ export const AdminTeachersView: React.FC<AdminTeachersViewProps> = ({ onSelectTe
                       <td className="py-3.5 px-4 text-right">
                         <button
                           onClick={() => {
+                            setFormError('');
+                            setAssignClassId(classes[0]?.id ?? '');
+                            setAssignSubjectId(subjects[0]?.id ?? '');
                             setSelectedTeacherForAssign(tp.id);
                             setShowAssignModal(true);
                           }}
@@ -493,6 +500,11 @@ export const AdminTeachersView: React.FC<AdminTeachersViewProps> = ({ onSelectTe
             </div>
 
             <form onSubmit={handleAssignSubmit} className="mt-4 space-y-3.5">
+              {formError && (
+                <div className="p-3 bg-rose-50 border border-rose-200 rounded-xl text-xs text-rose-700 font-medium">
+                  {formError}
+                </div>
+              )}
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1">Şube Seçin</label>
                 <select

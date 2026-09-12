@@ -333,10 +333,14 @@ export function resolveGoogleSheetsSyncResults(
   usersResult: PromiseSettledResult<User[]>,
   studentsResult: PromiseSettledResult<StudentProfile[]>,
   seedAdmin: User,
+  classesResult?: PromiseSettledResult<Class[]>,
+  subjectsResult?: PromiseSettledResult<Subject[]>,
 ): {
   organizations?: Organization[];
   users?: User[];
   studentProfiles?: StudentProfile[];
+  classes?: Class[];
+  subjects?: Subject[];
   error?: unknown;
 } {
   const organizations = organizationsResult.status === 'fulfilled'
@@ -344,6 +348,8 @@ export function resolveGoogleSheetsSyncResults(
     : undefined;
   let users: User[] | undefined;
   let studentProfiles: StudentProfile[] | undefined;
+  const classes = classesResult?.status === 'fulfilled' ? classesResult.value : undefined;
+  const subjects = subjectsResult?.status === 'fulfilled' ? subjectsResult.value : undefined;
 
   if (usersResult.status === 'fulfilled') {
     const activeRemoteUsers = usersResult.value.filter(
@@ -357,10 +363,10 @@ export function resolveGoogleSheetsSyncResults(
     }
   }
 
-  const rejectedResult = [organizationsResult, usersResult, studentsResult]
-    .find((result) => result.status === 'rejected') as PromiseRejectedResult | undefined;
+  const rejectedResult = [organizationsResult, usersResult, studentsResult, classesResult, subjectsResult]
+    .find((result) => result?.status === 'rejected') as PromiseRejectedResult | undefined;
 
-  return {organizations, users, studentProfiles, error: rejectedResult?.reason};
+  return {organizations, users, studentProfiles, classes, subjects, error: rejectedResult?.reason};
 }
 
 export function sanitizeUsersForStorage(users: User[]): User[] {
@@ -525,19 +531,25 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         loadWithRetry(() => dataStore.users.getAll()),
         loadWithRetry(() => dataStore.studentProfiles.getAll()),
         loadWithRetry(() => dataStore.teacherProfiles.getAll()),
-      ]).then(([organizationsResult, usersResult, studentsResult, teachersResult]) => {
+        loadWithRetry(() => dataStore.classes.getAll()),
+        loadWithRetry(() => dataStore.subjects.getAll()),
+      ]).then(([organizationsResult, usersResult, studentsResult, teachersResult, classesResult, subjectsResult]) => {
           const seedAdmin = initialUsers.find((user) => user.id === PROTECTED_ADMIN_USER_ID)!;
           const syncResult = resolveGoogleSheetsSyncResults(
             organizationsResult,
             usersResult,
             studentsResult,
             seedAdmin,
+            classesResult,
+            subjectsResult,
           );
           if (syncResult.organizations) {
             setOrganizations(syncResult.organizations.length > 0 ? syncResult.organizations : initialOrganizations);
           }
           if (syncResult.users) setUsers(syncResult.users);
           if (syncResult.studentProfiles) setStudentProfiles(syncResult.studentProfiles);
+          if (syncResult.classes) setClasses(syncResult.classes);
+          if (syncResult.subjects) setSubjects(syncResult.subjects);
           if (teachersResult.status === 'fulfilled') setTeacherProfiles(teachersResult.value);
           const syncError = syncResult.error || (teachersResult.status === 'rejected' ? teachersResult.reason : undefined);
           setDataStoreError(syncError

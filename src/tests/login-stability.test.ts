@@ -83,6 +83,35 @@ describe('Google Sheets giriş listesi kararlılığı', () => {
     expect(result.studentProfiles?.map((profile) => profile.id)).toEqual(['sp-active']);
   });
 
+  it('ilk senkronizasyonda Google Sheets sınıf ve ders listelerini kullanır', () => {
+    const remoteClasses = [{
+      id: 'class-8b',
+      organizationId: 'kurum-1',
+      name: '8-B',
+      gradeLevel: 8,
+      academicYear: '2026-2027',
+    }];
+    const remoteSubjects = [{
+      id: 'sub-fen',
+      name: 'Fen Bilimleri',
+      code: 'FEN',
+      colorHex: '#059669',
+    }];
+
+    const result = resolveGoogleSheetsSyncResults(
+      {status: 'fulfilled', value: []},
+      {status: 'fulfilled', value: []},
+      {status: 'fulfilled', value: []},
+      admin,
+      {status: 'fulfilled', value: remoteClasses},
+      {status: 'fulfilled', value: remoteSubjects},
+    );
+
+    expect(result.classes).toEqual(remoteClasses);
+    expect(result.subjects).toEqual(remoteSubjects);
+    expect(result.error).toBeUndefined();
+  });
+
   it('backend kullanıcısını email yerine exact ID ile upsert eder', () => {
     const staleDuplicate: User = {
       ...activeStudent,

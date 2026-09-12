@@ -34,6 +34,60 @@ describe('GoogleSheetsDataStore', () => {
     }));
   });
 
+  it('Siniflar ve Dersler listelerini uygulama modellerine dönüştürür', async () => {
+    const fetchMock = vi.fn()
+      .mockImplementationOnce(() => response({success: true, data: [{
+        id: 'class-8b',
+        kurumId: 'kurum-1',
+        sinifAdi: '8-B',
+        sinifSeviyesi: '8',
+        akademikYil: '2026-2027',
+      }]}))
+      .mockImplementationOnce(() => response({success: true, data: [{
+        id: 'sub-fen',
+        name: 'Fen Bilimleri',
+        code: 'FEN',
+        colorHex: '#059669',
+        isCustom: false,
+      }]}));
+    vi.stubGlobal('fetch', fetchMock);
+    const store = new GoogleSheetsDataStore(fallback);
+
+    await expect(store.classes.getAll()).resolves.toEqual([{
+      id: 'class-8b',
+      organizationId: 'kurum-1',
+      name: '8-B',
+      gradeLevel: 8,
+      academicYear: '2026-2027',
+    }]);
+    await expect(store.subjects.getAll()).resolves.toEqual([{
+      id: 'sub-fen',
+      name: 'Fen Bilimleri',
+      code: 'FEN',
+      colorHex: '#059669',
+      isCustom: false,
+    }]);
+
+    expect(fetchMock).toHaveBeenNthCalledWith(1, '/api/sheets', expect.objectContaining({
+      body: JSON.stringify({action: 'list', entity: 'Siniflar'}),
+    }));
+    expect(fetchMock).toHaveBeenNthCalledWith(2, '/api/sheets', expect.objectContaining({
+      body: JSON.stringify({action: 'list', entity: 'Dersler'}),
+    }));
+  });
+
+  it('Siniflar ve Dersler repositorylerini salt okunur tutar', async () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+    const store = new GoogleSheetsDataStore(fallback);
+
+    await expect(store.classes.update('class-8b', {academicYear: '2027-2028'}))
+      .rejects.toThrow('henüz desteklenmiyor');
+    await expect(store.subjects.create({name: 'Matematik', code: 'MAT', colorHex: '#2563EB'}))
+      .rejects.toThrow('henüz desteklenmiyor');
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
   it('Ogrenciler update işlemini id ve data ile gönderir', async () => {
     const fetchMock = vi.fn(() => response({success: true, data: {id: 'sp-1', userId: 'u-1', notes: 'Güncel'}}));
     vi.stubGlobal('fetch', fetchMock);

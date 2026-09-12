@@ -1,13 +1,17 @@
 import {
+  Class,
   Organization,
   StudentProfile,
+  Subject,
   TeacherProfile,
   User,
 } from '../../types';
 import {
+  IClassRepository,
   IDataStore,
   IOrganizationRepository,
   IStudentProfileRepository,
+  ISubjectRepository,
   ITeacherProfileRepository,
   IUserRepository,
   IRepository,
@@ -64,6 +68,28 @@ function mapTeacher(row: RemoteItem): TeacherProfile {
     branch: row.branch == null && row.brans == null ? undefined : String(row.branch ?? row.brans),
     isIndependent: parseBoolean(row.isIndependent ?? row.bagimsizMi),
     organizationId: row.organizationId == null && row.kurumId == null ? undefined : String(row.organizationId ?? row.kurumId),
+  };
+}
+
+function mapClass(row: RemoteItem): Class {
+  return {
+    id: String(row.id ?? row.ID ?? ''),
+    organizationId: String(row.organizationId ?? row.kurumId ?? row.institution_id ?? ''),
+    name: String(row.name ?? row.ad ?? row.sinifAdi ?? ''),
+    gradeLevel: Number(row.gradeLevel ?? row.sinifSeviyesi ?? row.grade_level ?? 0),
+    academicYear: String(row.academicYear ?? row.akademikYil ?? row.academic_year ?? ''),
+  };
+}
+
+function mapSubject(row: RemoteItem): Subject {
+  return {
+    id: String(row.id ?? row.ID ?? ''),
+    name: String(row.name ?? row.ad ?? row.dersAdi ?? ''),
+    code: String(row.code ?? row.kod ?? row.dersKodu ?? ''),
+    colorHex: String(row.colorHex ?? row.renkKodu ?? row.color_hex ?? '#2563EB'),
+    isCustom: row.isCustom == null && row.ozelMi == null && row.is_custom == null
+      ? undefined
+      : parseBoolean(row.isCustom ?? row.ozelMi ?? row.is_custom),
   };
 }
 
@@ -205,6 +231,27 @@ class GoogleTeacherRepository extends GoogleSheetsRepository<TeacherProfile> imp
   }
 }
 
+class GoogleClassRepository extends GoogleSheetsRepository<Class> implements IClassRepository {
+  constructor() {
+    super('Siniflar', mapClass, ['list', 'get']);
+  }
+
+  async getByGradeLevel(gradeLevel: number): Promise<Class[]> {
+    return this.getAll((classItem) => classItem.gradeLevel === gradeLevel);
+  }
+}
+
+class GoogleSubjectRepository extends GoogleSheetsRepository<Subject> implements ISubjectRepository {
+  constructor() {
+    super('Dersler', mapSubject, ['list', 'get']);
+  }
+
+  async getByCode(code: string): Promise<Subject | null> {
+    const normalizedCode = code.trim().toUpperCase();
+    return (await this.getAll((subject) => subject.code.trim().toUpperCase() === normalizedCode))[0] ?? null;
+  }
+}
+
 function extractRows(response: unknown): RemoteItem[] {
   if (Array.isArray(response)) return response as RemoteItem[];
   if (response && typeof response === 'object' && Array.isArray((response as {data?: unknown}).data)) {
@@ -262,6 +309,8 @@ export class GoogleSheetsDataStore implements IDataStore {
   public users: IUserRepository;
   public studentProfiles: IStudentProfileRepository;
   public teacherProfiles: ITeacherProfileRepository;
+  public classes: IClassRepository;
+  public subjects: ISubjectRepository;
   private readonly fallback: LocalStorageDataStore;
 
   constructor(fallback: LocalStorageDataStore) {
@@ -270,12 +319,12 @@ export class GoogleSheetsDataStore implements IDataStore {
     this.users = new GoogleUserRepository();
     this.studentProfiles = new GoogleStudentRepository();
     this.teacherProfiles = new GoogleTeacherRepository();
+    this.classes = new GoogleClassRepository();
+    this.subjects = new GoogleSubjectRepository();
   }
 
   get teacherStudentRelations() { return this.fallback.teacherStudentRelations; }
   get teacherClassRelations() { return this.fallback.teacherClassRelations; }
-  get classes() { return this.fallback.classes; }
-  get subjects() { return this.fallback.subjects; }
   get resources() { return this.fallback.resources; }
   get resourceTopics() { return this.fallback.resourceTopics; }
   get teacherResources() { return this.fallback.teacherResources; }
