@@ -11,7 +11,7 @@ import {
   useApp,
 } from '../context/AppContext';
 import {User} from '../types';
-import {isUserInOrganization, teacherSaveButtonState} from '../components/admin/AdminTeachersView';
+import {acquireTeacherSaveLock, isUserInOrganization, teacherSaveButtonState} from '../components/admin/AdminTeachersView';
 import {canUseInitialPasswordQuickLogin} from '../components/auth/LoginView';
 
 const admin: User = {
@@ -149,9 +149,11 @@ describe('Google Sheets giriş listesi kararlılığı', () => {
       .toEqual(profiles);
   });
 
-  it('legacy kurum kimliklerini aynı kurum adıyla eşleştirir', () => {
-    const teacher = {...activeStudent, id: 'teacher-1', role: 'TEACHER' as const, organizationId: 'org-1'};
-    expect(isUserInOrganization(teacher, admin, [])).toBe(true);
+  it('yalnız kurum-1 öğretmenlerini kurum listesine dahil eder', () => {
+    const validTeacher = {...activeStudent, id: 'teacher-1', role: 'TEACHER' as const, organizationId: 'kurum-1'};
+    const legacyTeacher = {...validTeacher, id: 'teacher-legacy', organizationId: 'org-1'};
+    expect(isUserInOrganization(validTeacher, admin, [])).toBe(true);
+    expect(isUserInOrganization(legacyTeacher, admin, [])).toBe(false);
   });
 
   it('öğretmen kaydı sürerken düğmeyi kilitler ve hızlı girişi yalnız ilk şifre hesabına açar', () => {
@@ -159,6 +161,9 @@ describe('Google Sheets giriş listesi kararlılığı', () => {
     expect(teacherSaveButtonState(false)).toEqual({disabled: false, label: 'Öğretmeni Kaydet'});
     expect(canUseInitialPasswordQuickLogin({mustChangePassword: true})).toBe(true);
     expect(canUseInitialPasswordQuickLogin({mustChangePassword: false})).toBe(false);
+    const lock = {current: false};
+    expect(acquireTeacherSaveLock(lock)).toBe(true);
+    expect(acquireTeacherSaveLock(lock)).toBe(false);
   });
 
   it('backend kullanıcısını email yerine exact ID ile upsert eder', () => {

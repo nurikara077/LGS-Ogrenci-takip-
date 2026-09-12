@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { useApp } from '../../context/AppContext';
 import { 
   Users, 
@@ -26,20 +26,8 @@ interface AdminTeachersViewProps {
 }
 
 export function isUserInOrganization(user: User, currentUser: User, organizations: Organization[]): boolean {
-  const userOrganizationId = user.organizationId || 'org-1';
-  const currentOrganizationId = currentUser.organizationId || 'org-1';
-  if (userOrganizationId === currentOrganizationId) return true;
-  const legacyDefaultOrganizationIds = new Set(['org-1', 'kurum-1']);
-  if (legacyDefaultOrganizationIds.has(userOrganizationId) && legacyDefaultOrganizationIds.has(currentOrganizationId)) {
-    return true;
-  }
-  const userOrganization = organizations.find((organization) => organization.id === userOrganizationId);
-  const currentOrganization = organizations.find((organization) => organization.id === currentOrganizationId);
-  return Boolean(
-    userOrganization?.name
-    && currentOrganization?.name
-    && userOrganization.name.trim().toLocaleLowerCase('tr-TR') === currentOrganization.name.trim().toLocaleLowerCase('tr-TR')
-  );
+  void organizations;
+  return user.organizationId === 'kurum-1' && currentUser.organizationId === 'kurum-1';
 }
 
 export function teacherSaveButtonState(isSaving: boolean): {disabled: boolean; label: string} {
@@ -47,6 +35,12 @@ export function teacherSaveButtonState(isSaving: boolean): {disabled: boolean; l
     disabled: isSaving,
     label: isSaving ? 'Kaydediliyor…' : 'Öğretmeni Kaydet',
   };
+}
+
+export function acquireTeacherSaveLock(lock: {current: boolean}): boolean {
+  if (lock.current) return false;
+  lock.current = true;
+  return true;
 }
 
 export const AdminTeachersView: React.FC<AdminTeachersViewProps> = ({ onSelectTeacher, onNavigateTab }) => {
@@ -80,6 +74,7 @@ export const AdminTeachersView: React.FC<AdminTeachersViewProps> = ({ onSelectTe
   const [status, setStatus] = useState<'ACTIVE' | 'INACTIVE'>('ACTIVE');
   const [formError, setFormError] = useState('');
   const [isSavingTeacher, setIsSavingTeacher] = useState(false);
+  const isSavingTeacherRef = useRef(false);
   const [successToast, setSuccessToast] = useState('');
   const [createdAccountInfo, setCreatedAccountInfo] = useState<{
     name: string;
@@ -129,7 +124,6 @@ export const AdminTeachersView: React.FC<AdminTeachersViewProps> = ({ onSelectTe
 
   const handleAddSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (isSavingTeacher) return;
     setFormError('');
 
     if (!firstName.trim() || !lastName.trim()) {
@@ -141,6 +135,7 @@ export const AdminTeachersView: React.FC<AdminTeachersViewProps> = ({ onSelectTe
       return;
     }
 
+    if (!acquireTeacherSaveLock(isSavingTeacherRef)) return;
     setIsSavingTeacher(true);
     try {
       const created = await addTeacher({
@@ -166,6 +161,7 @@ export const AdminTeachersView: React.FC<AdminTeachersViewProps> = ({ onSelectTe
     } catch (err: any) {
       setFormError(err.message || 'Öğretmen eklenirken bir hata oluştu.');
     } finally {
+      isSavingTeacherRef.current = false;
       setIsSavingTeacher(false);
     }
   };

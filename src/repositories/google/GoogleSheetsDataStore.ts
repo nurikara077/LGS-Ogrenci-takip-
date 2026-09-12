@@ -218,12 +218,27 @@ class GoogleStudentRepository extends GoogleSheetsRepository<StudentProfile> imp
 }
 
 class GoogleTeacherRepository extends GoogleSheetsRepository<TeacherProfile> implements ITeacherProfileRepository {
+  private readonly pendingUserIds = new Set<string>();
+
   constructor() {
     super('Ogretmenler', mapTeacher, ['list', 'get', 'create', 'update', 'delete']);
   }
 
   async getByUserId(userId: string): Promise<TeacherProfile | null> {
     return (await this.getAll((teacher) => teacher.userId === userId))[0] ?? null;
+  }
+
+  override async create(item: Omit<TeacherProfile, 'id'> & {id?: string}): Promise<TeacherProfile> {
+    if (!item.userId) throw new Error('Öğretmen profili için kullanıcı kimliği zorunludur.');
+    if (item.organizationId !== 'kurum-1') throw new Error('Öğretmen profili yalnızca kurum-1 organizasyonunda oluşturulabilir.');
+    if (this.pendingUserIds.has(item.userId)) throw new Error('Bu kullanıcı için öğretmen profili zaten kayıtlı.');
+    this.pendingUserIds.add(item.userId);
+    try {
+      if (await this.getByUserId(item.userId)) throw new Error('Bu kullanıcı için öğretmen profili zaten kayıtlı.');
+      return await super.create(item);
+    } finally {
+      this.pendingUserIds.delete(item.userId);
+    }
   }
 
   async getByBranch(branch: string): Promise<TeacherProfile[]> {

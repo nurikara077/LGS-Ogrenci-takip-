@@ -177,6 +177,7 @@ describe('GoogleSheetsDataStore', () => {
       organizationId: 'kurum-1',
     };
     const fetchMock = vi.fn()
+      .mockImplementationOnce(() => response({success: true, data: []}))
       .mockImplementationOnce(() => response({success: true, data: persistedProfile}))
       .mockImplementationOnce(() => response({success: true, data: [persistedProfile]}));
     vi.stubGlobal('fetch', fetchMock);
@@ -194,6 +195,9 @@ describe('GoogleSheetsDataStore', () => {
       .resolves.toEqual(persistedProfile);
 
     expect(fetchMock).toHaveBeenNthCalledWith(1, '/api/sheets', expect.objectContaining({
+      body: JSON.stringify({action: 'list', entity: 'Ogretmenler'}),
+    }));
+    expect(fetchMock).toHaveBeenNthCalledWith(2, '/api/sheets', expect.objectContaining({
       body: JSON.stringify({
         action: 'create',
         entity: 'Ogretmenler',
@@ -207,9 +211,60 @@ describe('GoogleSheetsDataStore', () => {
         },
       }),
     }));
-    expect(fetchMock).toHaveBeenNthCalledWith(2, '/api/sheets', expect.objectContaining({
+    expect(fetchMock).toHaveBeenNthCalledWith(3, '/api/sheets', expect.objectContaining({
       body: JSON.stringify({action: 'list', entity: 'Ogretmenler'}),
     }));
+  });
+
+  it('aynı userId için ikinci öğretmen profilini create çağrısı yapmadan reddeder', async () => {
+    const fetchMock = vi.fn(() => response({success: true, data: [{
+      id: 'tp-existing', userId: 'user-teacher-1', branchSubjectId: 'sub-mat', branch: 'Matematik',
+      isIndependent: false, organizationId: 'kurum-1',
+    }]}));
+    vi.stubGlobal('fetch', fetchMock);
+    const store = new GoogleSheetsDataStore(fallback);
+
+    await expect(store.teacherProfiles.create({
+      userId: 'user-teacher-1', branchSubjectId: 'sub-fen', branch: 'Fen', isIndependent: false, organizationId: 'kurum-1',
+    })).rejects.toThrow('öğretmen profili zaten kayıtlı');
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock).toHaveBeenCalledWith('/api/sheets', expect.objectContaining({
+      body: JSON.stringify({action: 'list', entity: 'Ogretmenler'}),
+    }));
+  });
+
+  it('eş zamanlı aynı userId profil isteklerinden yalnız birini oluşturur', async () => {
+    let releaseList!: () => void;
+    const listBlocked = new Promise<void>((resolve) => { releaseList = resolve; });
+    const fetchMock = vi.fn(async (_url: string, options?: RequestInit) => {
+      const body = JSON.parse(String(options?.body)) as {action: string};
+      if (body.action === 'list') {
+        await listBlocked;
+        return response({success: true, data: []});
+      }
+      return response({success: true, data: {
+        id: 'tp-concurrent', userId: 'user-concurrent', branchSubjectId: 'sub-mat',
+        branch: 'Matematik', isIndependent: false, organizationId: 'kurum-1',
+      }});
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    const store = new GoogleSheetsDataStore(fallback);
+    const profile = {
+      userId: 'user-concurrent', branchSubjectId: 'sub-mat', branch: 'Matematik',
+      isIndependent: false, organizationId: 'kurum-1',
+    };
+
+    const firstCreate = store.teacherProfiles.create(profile);
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+    await expect(store.teacherProfiles.create(profile)).rejects.toThrow('Bu kullanıcı için öğretmen profili zaten kayıtlı.');
+    releaseList();
+    await expect(firstCreate).resolves.toMatchObject({id: 'tp-concurrent', userId: 'user-concurrent'});
+
+    const createCalls = fetchMock.mock.calls.filter(([, options]) =>
+      JSON.parse(String(options?.body)).action === 'create'
+    );
+    expect(createCalls).toHaveLength(1);
   });
 
   it('ana yönetici kullanıcısının Google Sheets silinmesini engeller', async () => {

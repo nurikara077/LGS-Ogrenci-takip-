@@ -58,7 +58,7 @@ describe('/api/auth create-user kimlik bilgisi kalıcılığı', () => {
     expect(verifyPbkdf2Password('12345', String(createdUser?.passwordHash))).toBe(true);
   });
 
-  it('aynı e-postaya sahip aktif öğretmeni yeniden kullanır ve duplicate yazmaz', async () => {
+  it('kurum-1 içinde aynı e-postaya sahip aktif öğretmeni 409 ile reddeder ve duplicate yazmaz', async () => {
     vi.stubEnv('GOOGLE_SHEETS_API_TOKEN', 'test-token');
     vi.stubEnv('GOOGLE_SHEETS_API_URL', 'https://example.test/apps-script');
     const existingTeacher = {
@@ -67,6 +67,7 @@ describe('/api/auth create-user kimlik bilgisi kalıcılığı', () => {
       fullName: 'Emre Aktas',
       role: 'TEACHER',
       isActive: true,
+      organizationId: 'kurum-1',
       mustChangePassword: true,
     };
     const fetchMock = vi.fn(async (_url: string | URL | Request, options?: RequestInit) => {
@@ -81,8 +82,91 @@ describe('/api/auth create-user kimlik bilgisi kalıcılığı', () => {
       action: 'create-user', id: 'user-teacher-new', fullName: 'EMRE AKTAS', role: 'TEACHER', organizationId: 'kurum-1',
     }}, result);
 
-    expect(result.body).toMatchObject({success: true, created: false, user: {id: existingTeacher.id}});
+    expect(result.statusCode).toBe(409);
+    expect(result.body).toEqual({success: false, error: 'Bu e-posta ile aktif bir öğretmen zaten kayıtlı.'});
     expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('öğretmen oluştururken org-1 fallback organizasyonunu reddeder', async () => {
+    vi.stubEnv('GOOGLE_SHEETS_API_TOKEN', 'test-token');
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+    const result = createMockResponse();
+
+    await authHandler({method: 'POST', body: {
+      action: 'create-user', id: 'teacher-invalid-org', fullName: 'Geçersiz Kurum', role: 'TEACHER', organizationId: 'org-1',
+    }}, result);
+
+    expect(result.statusCode).toBe(400);
+    expect(result.body).toEqual({success: false, error: 'Öğretmen yalnızca kurum-1 organizasyonunda oluşturulabilir.'});
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('org-1 öğretmen kaydını kurum-1 duplicate kontrolüne dahil etmez', async () => {
+    vi.stubEnv('GOOGLE_SHEETS_API_TOKEN', 'test-token');
+    vi.stubEnv('GOOGLE_SHEETS_API_URL', 'https://example.test/apps-script');
+    let persistedUser: Record<string, unknown> | undefined;
+    const fetchMock = vi.fn(async (_url: string | URL | Request, options?: RequestInit) => {
+      const body = JSON.parse(String(options?.body)) as {action: string; data?: Record<string, unknown>};
+      if (body.action === 'create') {
+        persistedUser = body.data;
+        return {ok: true, json: async () => ({success: true, data: [persistedUser]})};
+      }
+      if (body.action === 'update') {
+        persistedUser = {...persistedUser, ...body.data};
+        return {ok: true, json: async () => ({success: true})};
+      }
+      return {ok: true, json: async () => ({success: true, data: persistedUser ? [persistedUser] : [{
+        id: 'legacy-emre', email: 'emre.aktas@tarhankoleji.k12.tr', role: 'TEACHER', isActive: true, organizationId: 'org-1',
+      }]})};
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    const result = createMockResponse();
+
+    await authHandler({method: 'POST', body: {
+      action: 'create-user', id: 'kurum-emre', fullName: 'Emre Aktas', role: 'TEACHER', organizationId: 'kurum-1',
+    }}, result);
+
+    expect(result.statusCode).toBe(200);
+    expect(result.body).toMatchObject({success: true, created: true, user: {id: 'kurum-emre', organizationId: 'kurum-1'}});
+  });
+
+  it('eş zamanlı aynı öğretmen isteklerinden ikincisini backend kilidiyle reddeder', async () => {
+    vi.stubEnv('GOOGLE_SHEETS_API_TOKEN', 'test-token');
+    vi.stubEnv('GOOGLE_SHEETS_API_URL', 'https://example.test/apps-script');
+    let releaseFirstList!: () => void;
+    const firstListBlocked = new Promise<void>((resolve) => { releaseFirstList = resolve; });
+    let persistedUser: Record<string, unknown> | undefined;
+    let listCalls = 0;
+    const fetchMock = vi.fn(async (_url: string | URL | Request, options?: RequestInit) => {
+      const body = JSON.parse(String(options?.body)) as {action: string; data?: Record<string, unknown>};
+      if (body.action === 'list') {
+        listCalls += 1;
+        if (listCalls === 1) await firstListBlocked;
+        return {ok: true, json: async () => ({success: true, data: persistedUser ? [persistedUser] : []})};
+      }
+      if (body.action === 'create') {
+        persistedUser = body.data;
+        return {ok: true, json: async () => ({success: true, data: [persistedUser]})};
+      }
+      if (body.action === 'update') persistedUser = {...persistedUser, ...body.data};
+      return {ok: true, json: async () => ({success: true})};
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    const firstResult = createMockResponse();
+    const secondResult = createMockResponse();
+    const requestBody = {action: 'create-user', fullName: 'Eş Zamanlı Öğretmen', role: 'TEACHER', organizationId: 'kurum-1'};
+
+    const firstRequest = authHandler({method: 'POST', body: {...requestBody, id: 'teacher-first'}}, firstResult);
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+    await authHandler({method: 'POST', body: {...requestBody, id: 'teacher-second'}}, secondResult);
+    releaseFirstList();
+    await firstRequest;
+
+    expect(firstResult.statusCode).toBe(200);
+    expect(secondResult.statusCode).toBe(409);
+    expect(secondResult.body).toEqual({success: false, error: 'Bu e-posta ile aktif bir öğretmen zaten kayıtlı.'});
+    expect(fetchMock.mock.calls.filter(([, options]) => JSON.parse(String(options?.body)).action === 'create')).toHaveLength(1);
   });
 
   it('kimlik bilgisi read-back doğrulaması başarısız olursa yeni kullanıcıyı geri alır', async () => {

@@ -792,8 +792,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     status: 'ACTIVE' | 'INACTIVE';
   }): Promise<TeacherProfile> => {
     if (currentUser.role !== 'INSTITUTE_ADMIN') throw new Error('Yalnızca kurum yöneticisi öğretmen ekleyebilir.');
+    if (currentUser.organizationId !== 'kurum-1') throw new Error('Öğretmen yalnızca kurum-1 organizasyonunda oluşturulabilir.');
     const fullName = `${data.firstName.trim()} ${data.lastName.trim()}`.trim();
     const normalizedTeacherEmail = normalizeEmail(createUniqueUserEmail(fullName, []));
+    const existingLocalTeacher = users.find((user) =>
+      user.role === 'TEACHER'
+      && user.isActive !== false
+      && user.organizationId === 'kurum-1'
+      && normalizeEmail(user.email) === normalizedTeacherEmail
+    );
+    if (existingLocalTeacher) throw new Error('Bu e-posta ile aktif bir öğretmen zaten kayıtlı.');
     const userId = `user-teacher-${Date.now()}`;
     let newUser: User = {
       id: userId,
@@ -801,7 +809,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       fullName,
       role: 'TEACHER',
       phone: data.phone,
-      organizationId: currentUser.organizationId || 'org-1',
+      organizationId: 'kurum-1',
       createdAt: new Date().toISOString(),
       isActive: data.status === 'ACTIVE',
       mustChangePassword: true,
@@ -826,6 +834,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           user.role === 'TEACHER'
           && user.isActive !== false
           && normalizeEmail(user.email) === normalizedTeacherEmail
+          && user.organizationId === 'kurum-1'
         );
         const existingProfile = remoteProfiles.find((candidate) =>
           activeTeacherUsers.some((user) => user.id === candidate.userId)
@@ -837,10 +846,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             [...users.filter((user) => user.id !== existingUser.id), existingUser],
             [...previous.filter((candidate) => candidate.userId !== existingProfile.userId), existingProfile],
           ));
-          throw new Error(`Bu öğretmen zaten kayıtlı: ${existingUser.email}`);
+          throw new Error('Bu e-posta ile aktif bir öğretmen zaten kayıtlı.');
         }
         if (activeTeacherUsers.length > 0) {
-          throw new Error('Aynı e-posta ile aktif bir öğretmen hesabı zaten var; profil eşleştirmesi yöneticiniz tarafından kontrol edilmelidir.');
+          throw new Error('Bu e-posta ile aktif bir öğretmen zaten kayıtlı.');
         }
 
         const remoteUserResult = await createRemoteUser({id: userId, fullName, role: 'TEACHER', phone: data.phone, organizationId: newUser.organizationId});
@@ -848,7 +857,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         profile.userId = newUser.id;
         remoteUserCreated = remoteUserResult.created;
         const profileForUser = await dataStore.teacherProfiles.getByUserId(newUser.id);
-        if (profileForUser) throw new Error(`Bu öğretmen zaten kayıtlı: ${newUser.email}`);
+        if (profileForUser) throw new Error('Bu kullanıcı için öğretmen profili zaten kayıtlı.');
         if (!remoteUserCreated) {
           throw new Error('Aktif öğretmen hesabı bulundu ancak öğretmen profili eksik; duplicate oluşturmamak için kayıt durduruldu.');
         }
@@ -859,10 +868,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           dataStore.users.getById(newUser.id),
           dataStore.teacherProfiles.getByUserId(newUser.id),
         ]);
-        if (!persistedUser || persistedUser.role !== 'TEACHER' || persistedUser.mustChangePassword !== true) {
+        if (!persistedUser
+          || normalizeEmail(persistedUser.email) !== normalizedTeacherEmail
+          || persistedUser.role !== 'TEACHER'
+          || persistedUser.organizationId !== 'kurum-1'
+          || persistedUser.mustChangePassword !== true) {
           throw new Error('Öğretmen kullanıcı hesabı Google Sheets’ten doğrulanamadı.');
         }
-        if (!persistedProfile || persistedProfile.userId !== newUser.id) {
+        if (!persistedProfile || persistedProfile.userId !== newUser.id || persistedProfile.organizationId !== 'kurum-1') {
           throw new Error('Öğretmen profili Google Sheets’ten doğrulanamadı.');
         }
         newUser = persistedUser;

@@ -35,6 +35,8 @@ const DEFAULT_APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbyOm2HJ
 const PASSWORD_ITERATIONS = 120_000;
 const PASSWORD_BYTES = 32;
 const SHEETS_REQUEST_TIMEOUT_MS = 15_000;
+const TEACHER_ORGANIZATION_ID = 'kurum-1';
+const teacherCreationLocks = new Set<string>();
 
 const DEFAULT_DEMO_USERS: SafeUser[] = [
   {
@@ -326,89 +328,109 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       const role = body.role === 'STUDENT' || body.role === 'TEACHER' ? body.role : '';
       if (!fullName || !role) return res.status(400).json({success: false, error: 'Kullanıcı adı ve rolü zorunludur.'});
 
-      if (process.env.GOOGLE_SHEETS_API_TOKEN) {
-        const users = await getSheetUsers();
-        const canonicalEmail = `${createEmailBase(fullName) || 'kullanici'}@tarhankoleji.k12.tr`;
-        // Reuse only an active account of the same role; never create a duplicate canonical email.
-        const existingActive = users.find(
-          (u) => String(u.role ?? '') === role
-            && parseBoolean(u.isActive, true)
-            && (
-              String(u.fullName ?? '').trim().toLowerCase() === fullName.toLowerCase()
-              || normalizeEmail(String(u.email ?? '')) === canonicalEmail
-            )
+      const requestedOrganizationId = typeof body.organizationId === 'string' ? body.organizationId.trim() : '';
+      const canonicalEmail = `${createEmailBase(fullName) || 'kullanici'}@tarhankoleji.k12.tr`;
+      if (role === 'TEACHER' && requestedOrganizationId !== TEACHER_ORGANIZATION_ID) {
+        return res.status(400).json({success: false, error: 'Öğretmen yalnızca kurum-1 organizasyonunda oluşturulabilir.'});
+      }
+      const teacherCreationKey = `${TEACHER_ORGANIZATION_ID}:${canonicalEmail}`;
+      if (role === 'TEACHER' && teacherCreationLocks.has(teacherCreationKey)) {
+        return res.status(409).json({success: false, error: 'Bu e-posta ile aktif bir öğretmen zaten kayıtlı.'});
+      }
+      if (role === 'TEACHER') teacherCreationLocks.add(teacherCreationKey);
+
+      try {
+        if (process.env.GOOGLE_SHEETS_API_TOKEN) {
+          const users = await getSheetUsers();
+          // Duplicate teacher checks are scoped to the canonical institution.
+          const existingActive = users.find(
+            (u) => String(u.role ?? '') === role
+              && parseBoolean(u.isActive, true)
+              && (role !== 'TEACHER' || String(u.organizationId ?? u.kurumId ?? '') === TEACHER_ORGANIZATION_ID)
+              && normalizeEmail(String(u.email ?? u.eposta ?? '')) === canonicalEmail
+          );
+          if (existingActive) {
+            if (role === 'TEACHER') {
+              return res.status(409).json({success: false, error: 'Bu e-posta ile aktif bir öğretmen zaten kayıtlı.'});
+            }
+            return res.status(200).json({success: true, user: safeUser(existingActive), created: false});
+          }
+
+          const requestedUserId = typeof body.id === 'string' && body.id ? body.id : `user-${Date.now()}`;
+          if (users.some((candidate) => String(candidate.id ?? '') === requestedUserId)) {
+            return res.status(409).json({success: false, error: 'Bu kullanıcı kimliği zaten kullanılıyor.'});
+          }
+          const user = {
+            id: requestedUserId,
+            email: role === 'TEACHER' ? canonicalEmail : uniqueEmail(fullName, users),
+            fullName,
+            role,
+            phone: typeof body.phone === 'string' ? body.phone : undefined,
+            organizationId: role === 'TEACHER' ? TEACHER_ORGANIZATION_ID : (requestedOrganizationId || TEACHER_ORGANIZATION_ID),
+            createdAt: new Date().toISOString(),
+            isActive: true,
+            passwordHash: hashPbkdf2Password('12345'),
+            mustChangePassword: true,
+          };
+          let createdUserId = user.id;
+          let userCreatedByRequest = false;
+          try {
+            const created = await sheetsRequest({action: 'create', entity: 'Kullanicilar', data: user});
+            userCreatedByRequest = true;
+            const createdRow = extractRows(created)[0] || user;
+            createdUserId = String(createdRow.id ?? user.id);
+            await sheetsRequest({action: 'update', entity: 'Kullanicilar', id: createdUserId, data: {
+              passwordHash: user.passwordHash,
+              mustChangePassword: user.mustChangePassword,
+            }});
+            const persistedUser = await verifyPersistedCredentials(createdUserId, user.passwordHash, true);
+            if (!persistedUser) {
+              throw new Error('Kullanicilar tablosunda passwordHash ve mustChangePassword alanları kalıcı olarak saklanamadı.');
+            }
+            return res.status(200).json({success: true, user: safeUser(persistedUser), created: true});
+          } catch (error) {
+            if (userCreatedByRequest) {
+              try {
+                await sheetsRequest({action: 'delete', entity: 'Kullanicilar', id: createdUserId});
+              } catch {
+                // Preserve the original persistence error if rollback also fails.
+              }
+            }
+            throw error;
+          }
+        }
+
+        // Offline / In-memory creation
+        const existingActive = localStoreUsers.find(
+          (u) => parseBoolean(u.isActive, true)
+            && String(u.role ?? '') === role
+            && (role !== 'TEACHER' || String(u.organizationId ?? '') === TEACHER_ORGANIZATION_ID)
+            && normalizeEmail(String(u.email ?? '')) === canonicalEmail
         );
         if (existingActive) {
+          if (role === 'TEACHER') {
+            return res.status(409).json({success: false, error: 'Bu e-posta ile aktif bir öğretmen zaten kayıtlı.'});
+          }
           return res.status(200).json({success: true, user: safeUser(existingActive), created: false});
         }
 
-        const requestedUserId = typeof body.id === 'string' && body.id ? body.id : `user-${Date.now()}`;
-        if (users.some((candidate) => String(candidate.id ?? '') === requestedUserId)) {
-          return res.status(409).json({success: false, error: 'Bu kullanıcı kimliği zaten kullanılıyor.'});
-        }
         const user = {
-          id: requestedUserId,
-          email: uniqueEmail(fullName, users),
+          id: typeof body.id === 'string' && body.id ? body.id : `user-${Date.now()}`,
+          email: role === 'TEACHER' ? canonicalEmail : uniqueEmail(fullName, localStoreUsers),
           fullName,
           role,
           phone: typeof body.phone === 'string' ? body.phone : undefined,
-          organizationId: typeof body.organizationId === 'string' ? body.organizationId : 'kurum-1',
+          organizationId: role === 'TEACHER' ? TEACHER_ORGANIZATION_ID : (requestedOrganizationId || TEACHER_ORGANIZATION_ID),
           createdAt: new Date().toISOString(),
           isActive: true,
           passwordHash: hashPbkdf2Password('12345'),
           mustChangePassword: true,
         };
-        let createdUserId = user.id;
-        let userCreateAttempted = false;
-        try {
-          userCreateAttempted = true;
-          const created = await sheetsRequest({action: 'create', entity: 'Kullanicilar', data: user});
-          const createdRow = extractRows(created)[0] || user;
-          createdUserId = String(createdRow.id ?? user.id);
-          await sheetsRequest({action: 'update', entity: 'Kullanicilar', id: createdUserId, data: {
-            passwordHash: user.passwordHash,
-            mustChangePassword: user.mustChangePassword,
-          }});
-          const persistedUser = await verifyPersistedCredentials(createdUserId, user.passwordHash, true);
-          if (!persistedUser) {
-            throw new Error('Kullanicilar tablosunda passwordHash ve mustChangePassword alanları kalıcı olarak saklanamadı.');
-          }
-          return res.status(200).json({success: true, user: safeUser(persistedUser), created: true});
-        } catch (error) {
-          if (userCreateAttempted) {
-            try {
-              await sheetsRequest({action: 'delete', entity: 'Kullanicilar', id: createdUserId});
-            } catch {
-              // Preserve the original persistence error if rollback also fails.
-            }
-          }
-          throw error;
-        }
+        localStoreUsers.push(user);
+        return res.status(200).json({success: true, user: safeUser(user), created: true});
+      } finally {
+        if (role === 'TEACHER') teacherCreationLocks.delete(teacherCreationKey);
       }
-
-      // Offline / In-memory creation
-      // Check if an ACTIVE student/user already exists
-      const existingActive = localStoreUsers.find(
-        (u) => String(u.fullName ?? '').trim().toLowerCase() === fullName.toLowerCase() && u.isActive !== false
-      );
-      if (existingActive) {
-        return res.status(200).json({success: true, user: safeUser(existingActive), created: false});
-      }
-
-      const user = {
-        id: typeof body.id === 'string' && body.id ? body.id : `user-${Date.now()}`,
-        email: uniqueEmail(fullName, localStoreUsers),
-        fullName,
-        role,
-        phone: typeof body.phone === 'string' ? body.phone : undefined,
-        organizationId: typeof body.organizationId === 'string' ? body.organizationId : 'kurum-1',
-        createdAt: new Date().toISOString(),
-        isActive: true,
-        passwordHash: hashPbkdf2Password('12345'),
-        mustChangePassword: true,
-      };
-      localStoreUsers.push(user);
-      return res.status(200).json({success: true, user: safeUser(user), created: true});
     }
 
     // action === 'change-password'
