@@ -267,12 +267,27 @@ class GoogleSubjectRepository extends GoogleSheetsRepository<Subject> implements
   }
 }
 
-function extractRows(response: unknown): RemoteItem[] {
-  if (Array.isArray(response)) return response as RemoteItem[];
-  if (response && typeof response === 'object' && Array.isArray((response as {data?: unknown}).data)) {
-    return (response as {data: RemoteItem[]}).data;
+export function extractRows(response: unknown): RemoteItem[] {
+  if (Array.isArray(response)) return response.filter(isRemoteItem);
+  if (!response || typeof response !== 'object') return [];
+
+  // Apps Script deployments may wrap list results as data, rows, values or
+  // result. Accept the supported wrappers instead of silently treating a
+  // successful response as an empty collection.
+  const record = response as Record<string, unknown>;
+  for (const key of ['data', 'rows', 'items', 'values', 'records', 'result']) {
+    const candidate = record[key];
+    if (Array.isArray(candidate)) return candidate.filter(isRemoteItem);
+    if (candidate && typeof candidate === 'object') {
+      const nestedRows = extractRows(candidate);
+      if (nestedRows.length > 0) return nestedRows;
+    }
   }
   return [];
+}
+
+function isRemoteItem(value: unknown): value is RemoteItem {
+  return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
 }
 
 function extractOne(response: unknown): RemoteItem | null {

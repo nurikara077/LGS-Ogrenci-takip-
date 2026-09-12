@@ -1,5 +1,5 @@
 import {beforeEach, describe, expect, it, vi} from 'vitest';
-import {GoogleSheetsDataStore} from '../repositories/google/GoogleSheetsDataStore';
+import {extractRows, GoogleSheetsDataStore} from '../repositories/google/GoogleSheetsDataStore';
 import {LocalStorageDataStore} from '../repositories/local/LocalStorageDataStore';
 
 function response(body: unknown, ok = true) {
@@ -14,6 +14,11 @@ describe('GoogleSheetsDataStore', () => {
 
   beforeEach(() => {
     vi.restoreAllMocks();
+  });
+
+  it('Apps Script iç içe liste yanıtlarını da satır dizisine dönüştürür', () => {
+    expect(extractRows({success: true, result: {rows: [{id: 'student-1'}]}}))
+      .toEqual([{id: 'student-1'}]);
   });
 
   it('Kurumlar listesini mevcut Organization modeline dönüştürür', async () => {
