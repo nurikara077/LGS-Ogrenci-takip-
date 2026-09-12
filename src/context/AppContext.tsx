@@ -524,7 +524,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         loadWithRetry(() => dataStore.organizations.getAll()),
         loadWithRetry(() => dataStore.users.getAll()),
         loadWithRetry(() => dataStore.studentProfiles.getAll()),
-      ]).then(([organizationsResult, usersResult, studentsResult]) => {
+        loadWithRetry(() => dataStore.teacherProfiles.getAll()),
+      ]).then(([organizationsResult, usersResult, studentsResult, teachersResult]) => {
           const seedAdmin = initialUsers.find((user) => user.id === PROTECTED_ADMIN_USER_ID)!;
           const syncResult = resolveGoogleSheetsSyncResults(
             organizationsResult,
@@ -537,10 +538,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           }
           if (syncResult.users) setUsers(syncResult.users);
           if (syncResult.studentProfiles) setStudentProfiles(syncResult.studentProfiles);
-          setDataStoreError(syncResult.error
-            ? (syncResult.error instanceof Error ? syncResult.error.message : 'Google Sheets verilerinin bir bölümü alınamadı.')
+          if (teachersResult.status === 'fulfilled') setTeacherProfiles(teachersResult.value);
+          const syncError = syncResult.error || (teachersResult.status === 'rejected' ? teachersResult.reason : undefined);
+          setDataStoreError(syncError
+            ? (syncError instanceof Error ? syncError.message : 'Google Sheets verilerinin bir bölümü alınamadı.')
             : undefined);
-          setSyncStatus(syncResult.error ? 'OFFLINE_FALLBACK' : 'ONLINE_SYNCED');
+          setSyncStatus(syncError ? 'OFFLINE_FALLBACK' : 'ONLINE_SYNCED');
         });
     }
   }, [dataStore]);
@@ -773,16 +776,40 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       isIndependent: false,
       organizationId: newUser.organizationId,
     };
-    if (IS_GOOGLE_SHEETS_PROVIDER) {
-      newUser = await createRemoteUser({id: userId, fullName, role: 'TEACHER', phone: data.phone, organizationId: newUser.organizationId});
+    let remoteUserCreated = false;
+    try {
+      if (IS_GOOGLE_SHEETS_PROVIDER) {
+        newUser = await createRemoteUser({id: userId, fullName, role: 'TEACHER', phone: data.phone, organizationId: newUser.organizationId});
+        profile.userId = newUser.id;
+        remoteUserCreated = true;
+        const existingProfile = await dataStore.teacherProfiles.getByUserId(newUser.id);
+        if (existingProfile) throw new Error('Bu kullanıcı için zaten bir öğretmen profili var.');
+        await dataStore.teacherProfiles.create(profile);
+      }
+      setUsers((prev) => [...prev, newUser]);
+      setTeacherProfiles((prev) => [...prev, profile]);
+      setDataStoreError(undefined);
+      setSyncStatus('ONLINE_SYNCED');
+      return {
+        ...profile,
+        generatedEmail: newUser.email,
+        initialPassword: '12345',
+      };
+    } catch (error: unknown) {
+      if (IS_GOOGLE_SHEETS_PROVIDER && remoteUserCreated) {
+        try {
+          await dataStore.users.delete(newUser.id);
+        } catch {
+          // The original persistence error is more useful than a rollback failure.
+        }
+      }
+      const message = error instanceof Error && !/is not a function/i.test(error.message)
+        ? error.message
+        : 'Öğretmen hesabı Google Sheets’e kaydedilemedi.';
+      setDataStoreError(message);
+      setSyncStatus('OFFLINE_FALLBACK');
+      throw new Error(message);
     }
-    setUsers((prev) => [...prev, newUser]);
-    setTeacherProfiles((prev) => [...prev, profile]);
-    return {
-      ...profile,
-      generatedEmail: newUser.email,
-      initialPassword: '12345',
-    };
   };
 
   // Add new resource with topics

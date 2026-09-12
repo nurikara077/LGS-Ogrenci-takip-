@@ -113,6 +113,43 @@ describe('GoogleSheetsDataStore', () => {
     }));
   });
 
+  it('öğretmen profilini Ogretmenler sekmesine kaydeder', async () => {
+    const fetchMock = vi.fn(() => response({success: true, data: {
+      id: 'tp-1',
+      userId: 'user-teacher-1',
+      branchSubjectId: 'subject-science',
+      branch: 'Fen Bilimleri',
+      isIndependent: false,
+      organizationId: 'kurum-1',
+    }}));
+    vi.stubGlobal('fetch', fetchMock);
+    const store = new GoogleSheetsDataStore(fallback);
+
+    await expect(store.teacherProfiles.create({
+      id: 'tp-1',
+      userId: 'user-teacher-1',
+      branchSubjectId: 'subject-science',
+      branch: 'Fen Bilimleri',
+      isIndependent: false,
+      organizationId: 'kurum-1',
+    })).resolves.toMatchObject({id: 'tp-1', userId: 'user-teacher-1'});
+
+    expect(fetchMock).toHaveBeenCalledWith('/api/sheets', expect.objectContaining({
+      body: JSON.stringify({
+        action: 'create',
+        entity: 'Ogretmenler',
+        data: {
+          id: 'tp-1',
+          userId: 'user-teacher-1',
+          branchSubjectId: 'subject-science',
+          branch: 'Fen Bilimleri',
+          isIndependent: false,
+          organizationId: 'kurum-1',
+        },
+      }),
+    }));
+  });
+
   it('ana yönetici kullanıcısının Google Sheets silinmesini engeller', async () => {
     const fetchMock = vi.fn();
     vi.stubGlobal('fetch', fetchMock);

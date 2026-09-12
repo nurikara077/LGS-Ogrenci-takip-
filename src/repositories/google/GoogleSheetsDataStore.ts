@@ -1,12 +1,14 @@
 import {
   Organization,
   StudentProfile,
+  TeacherProfile,
   User,
 } from '../../types';
 import {
   IDataStore,
   IOrganizationRepository,
   IStudentProfileRepository,
+  ITeacherProfileRepository,
   IUserRepository,
   IRepository,
 } from '../interfaces/IRepository';
@@ -50,6 +52,17 @@ function mapStudent(row: RemoteItem): StudentProfile {
     studentNumber: row.studentNumber == null && row.ogrenciNo == null ? undefined : String(row.studentNumber ?? row.ogrenciNo),
     parentPhone: row.parentPhone == null && row.veliTelefonu == null ? undefined : String(row.parentPhone ?? row.veliTelefonu),
     notes: row.notes == null && row.notlar == null ? undefined : String(row.notes ?? row.notlar),
+    organizationId: row.organizationId == null && row.kurumId == null ? undefined : String(row.organizationId ?? row.kurumId),
+  };
+}
+
+function mapTeacher(row: RemoteItem): TeacherProfile {
+  return {
+    id: String(row.id ?? row.ID ?? ''),
+    userId: String(row.userId ?? row.kullaniciId ?? ''),
+    branchSubjectId: String(row.branchSubjectId ?? row.bransDersId ?? ''),
+    branch: row.branch == null && row.brans == null ? undefined : String(row.branch ?? row.brans),
+    isIndependent: parseBoolean(row.isIndependent ?? row.bagimsizMi),
     organizationId: row.organizationId == null && row.kurumId == null ? undefined : String(row.organizationId ?? row.kurumId),
   };
 }
@@ -178,6 +191,20 @@ class GoogleStudentRepository extends GoogleSheetsRepository<StudentProfile> imp
   }
 }
 
+class GoogleTeacherRepository extends GoogleSheetsRepository<TeacherProfile> implements ITeacherProfileRepository {
+  constructor() {
+    super('Ogretmenler', mapTeacher, ['list', 'get', 'create', 'update']);
+  }
+
+  async getByUserId(userId: string): Promise<TeacherProfile | null> {
+    return (await this.getAll((teacher) => teacher.userId === userId))[0] ?? null;
+  }
+
+  async getByBranch(branch: string): Promise<TeacherProfile[]> {
+    return this.getAll((teacher) => teacher.branch === branch);
+  }
+}
+
 function extractRows(response: unknown): RemoteItem[] {
   if (Array.isArray(response)) return response as RemoteItem[];
   if (response && typeof response === 'object' && Array.isArray((response as {data?: unknown}).data)) {
@@ -234,6 +261,7 @@ export class GoogleSheetsDataStore implements IDataStore {
   public organizations: IOrganizationRepository;
   public users: IUserRepository;
   public studentProfiles: IStudentProfileRepository;
+  public teacherProfiles: ITeacherProfileRepository;
   private readonly fallback: LocalStorageDataStore;
 
   constructor(fallback: LocalStorageDataStore) {
@@ -241,9 +269,9 @@ export class GoogleSheetsDataStore implements IDataStore {
     this.organizations = new GoogleOrganizationRepository();
     this.users = new GoogleUserRepository();
     this.studentProfiles = new GoogleStudentRepository();
+    this.teacherProfiles = new GoogleTeacherRepository();
   }
 
-  get teacherProfiles() { return this.fallback.teacherProfiles; }
   get teacherStudentRelations() { return this.fallback.teacherStudentRelations; }
   get teacherClassRelations() { return this.fallback.teacherClassRelations; }
   get classes() { return this.fallback.classes; }
