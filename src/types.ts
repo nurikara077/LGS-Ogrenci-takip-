@@ -72,6 +72,10 @@ export interface TeacherClassRelation {
   teacherId: string;
   classId: string;
   subjectId: string;
+  organizationId?: string;
+  isActive?: boolean;
+  createdAt?: string;
+  updatedAt?: string;
 }
 
 export interface Subject {

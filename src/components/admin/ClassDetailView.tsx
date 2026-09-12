@@ -74,13 +74,17 @@ export const ClassDetailView: React.FC<ClassDetailViewProps> = ({ classId: initi
     setTimeout(() => setToastMessage(''), 4000);
   };
 
-  const handleAssignTeacher = (e: React.FormEvent) => {
+  const handleAssignTeacher = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!assignTeacherId || !assignSubjectId || !currentClass) return;
 
-    assignTeacherToClass(assignTeacherId, currentClass.id, assignSubjectId);
-    setShowAssignTeacherModal(false);
-    setToastMessage('Öğretmen branş ataması başarıyla kaydedildi!');
+    try {
+      await assignTeacherToClass(assignTeacherId, currentClass.id, assignSubjectId);
+      setShowAssignTeacherModal(false);
+      setToastMessage('Öğretmen branş ataması başarıyla kaydedildi!');
+    } catch (error) {
+      setToastMessage(error instanceof Error ? error.message : 'Öğretmen ataması kaydedilemedi.');
+    }
     setTimeout(() => setToastMessage(''), 4000);
   };
 

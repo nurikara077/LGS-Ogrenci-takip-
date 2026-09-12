@@ -6,6 +6,7 @@ import {
   StudentProfile,
   Subject,
   TeacherProfile,
+  TeacherClassRelation,
   User,
 } from '../../types';
 import {
@@ -17,6 +18,7 @@ import {
   IStudentProfileRepository,
   ISubjectRepository,
   ITeacherProfileRepository,
+  ITeacherClassRelationRepository,
   IUserRepository,
   IRepository,
 } from '../interfaces/IRepository';
@@ -72,6 +74,19 @@ function mapTeacher(row: RemoteItem): TeacherProfile {
     branch: row.branch == null && row.brans == null ? undefined : String(row.branch ?? row.brans),
     isIndependent: parseBoolean(row.isIndependent ?? row.bagimsizMi),
     organizationId: row.organizationId == null && row.kurumId == null ? undefined : String(row.organizationId ?? row.kurumId),
+  };
+}
+
+function mapTeacherClassRelation(row: RemoteItem): TeacherClassRelation {
+  return {
+    id: String(row.id ?? row.ID ?? ''),
+    teacherId: String(row.teacherId ?? row.ogretmenId ?? ''),
+    classId: String(row.classId ?? row.sinifId ?? ''),
+    subjectId: String(row.subjectId ?? row.dersId ?? ''),
+    organizationId: row.organizationId == null && row.kurumId == null ? undefined : String(row.organizationId ?? row.kurumId),
+    isActive: row.isActive == null ? true : parseBoolean(row.isActive),
+    createdAt: row.createdAt == null ? undefined : String(row.createdAt),
+    updatedAt: row.updatedAt == null ? undefined : String(row.updatedAt),
   };
 }
 
@@ -291,6 +306,40 @@ class GoogleTeacherRepository extends GoogleSheetsRepository<TeacherProfile> imp
   }
 }
 
+class GoogleTeacherClassRelationRepository extends GoogleSheetsRepository<TeacherClassRelation> implements ITeacherClassRelationRepository {
+  private readonly pendingKeys = new Set<string>();
+
+  constructor() {
+    super('OgretmenSinifIliskileri', mapTeacherClassRelation, ['list', 'get', 'create', 'delete']);
+  }
+
+  private key(item: Pick<TeacherClassRelation, 'teacherId' | 'classId' | 'subjectId' | 'organizationId'>): string {
+    return [item.teacherId, item.classId, item.subjectId, item.organizationId || 'kurum-1'].join('|');
+  }
+
+  override async create(item: Omit<TeacherClassRelation, 'id'> & {id?: string}): Promise<TeacherClassRelation> {
+    const key = this.key(item);
+    if (this.pendingKeys.has(key)) throw new Error('Bu öğretmen, sınıf ve ders için aktif atama zaten mevcut.');
+    this.pendingKeys.add(key);
+    try {
+      const existing = await this.getAll((relation) => relation.isActive !== false && this.key(relation) === key);
+      if (existing.length > 0) throw new Error('Bu öğretmen, sınıf ve ders için aktif atama zaten mevcut.');
+      const {organizationId: _organizationId, isActive: _isActive, updatedAt: _updatedAt, ...sheetItem} = item;
+      return super.create(sheetItem);
+    } finally {
+      this.pendingKeys.delete(key);
+    }
+  }
+
+  async getByTeacherId(teacherId: string): Promise<TeacherClassRelation[]> {
+    return this.getAll((relation) => relation.teacherId === teacherId && relation.isActive !== false);
+  }
+
+  async getByClassId(classId: string): Promise<TeacherClassRelation[]> {
+    return this.getAll((relation) => relation.classId === classId && relation.isActive !== false);
+  }
+}
+
 class GoogleClassRepository extends GoogleSheetsRepository<Class> implements IClassRepository {
   constructor() {
     super('Siniflar', mapClass, ['list', 'get']);
@@ -417,6 +466,7 @@ export class GoogleSheetsDataStore implements IDataStore {
   public users: IUserRepository;
   public studentProfiles: IStudentProfileRepository;
   public teacherProfiles: ITeacherProfileRepository;
+  public teacherClassRelations: ITeacherClassRelationRepository;
   public classes: IClassRepository;
   public subjects: ISubjectRepository;
   public resources: IResourceRepository;
@@ -429,6 +479,7 @@ export class GoogleSheetsDataStore implements IDataStore {
     this.users = new GoogleUserRepository();
     this.studentProfiles = new GoogleStudentRepository();
     this.teacherProfiles = new GoogleTeacherRepository();
+    this.teacherClassRelations = new GoogleTeacherClassRelationRepository();
     this.classes = new GoogleClassRepository();
     this.subjects = new GoogleSubjectRepository();
     this.resources = new GoogleResourceRepository();
@@ -436,7 +487,6 @@ export class GoogleSheetsDataStore implements IDataStore {
   }
 
   get teacherStudentRelations() { return this.fallback.teacherStudentRelations; }
-  get teacherClassRelations() { return this.fallback.teacherClassRelations; }
   get teacherResources() { return this.fallback.teacherResources; }
   get studentResources() { return this.fallback.studentResources; }
   get studentCompletedPages() { return this.fallback.studentCompletedPages; }

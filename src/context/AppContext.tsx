@@ -337,6 +337,7 @@ export function resolveGoogleSheetsSyncResults(
   classesResult?: PromiseSettledResult<Class[]>,
   subjectsResult?: PromiseSettledResult<Subject[]>,
   teachersResult?: PromiseSettledResult<TeacherProfile[]>,
+  teacherClassRelationsResult?: PromiseSettledResult<TeacherClassRelation[]>,
   resourcesResult?: PromiseSettledResult<Resource[]>,
   resourceTopicsResult?: PromiseSettledResult<ResourceTopic[]>,
 ): {
@@ -346,6 +347,7 @@ export function resolveGoogleSheetsSyncResults(
   classes?: Class[];
   subjects?: Subject[];
   teacherProfiles?: TeacherProfile[];
+  teacherClassRelations?: TeacherClassRelation[];
   resources?: Resource[];
   resourceTopics?: ResourceTopic[];
   error?: unknown;
@@ -380,11 +382,14 @@ export function resolveGoogleSheetsSyncResults(
   const teacherProfiles = teachersResult?.status === 'fulfilled' && users
     ? reconcileTeacherProfiles(users, teachersResult.value)
     : undefined;
+  const teacherClassRelations = teacherClassRelationsResult?.status === 'fulfilled'
+    ? teacherClassRelationsResult.value.filter((relation) => relation.isActive !== false)
+    : undefined;
 
-  const rejectedResult = [organizationsResult, usersResult, studentsResult, classesResult, subjectsResult, teachersResult, resourcesResult, resourceTopicsResult]
+  const rejectedResult = [organizationsResult, usersResult, studentsResult, classesResult, subjectsResult, teachersResult, teacherClassRelationsResult, resourcesResult, resourceTopicsResult]
     .find((result) => result?.status === 'rejected') as PromiseRejectedResult | undefined;
 
-  return {organizations, users, studentProfiles, classes, subjects, teacherProfiles, resources, resourceTopics, error: rejectedResult?.reason};
+  return {organizations, users, studentProfiles, classes, subjects, teacherProfiles, teacherClassRelations, resources, resourceTopics, error: rejectedResult?.reason};
 }
 
 export function reconcileTeacherProfiles(users: User[], profiles: TeacherProfile[]): TeacherProfile[] {
@@ -599,11 +604,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         loadWithRetry(() => dataStore.users.getAll()),
         loadWithRetry(() => dataStore.studentProfiles.getAll()),
         loadWithRetry(() => dataStore.teacherProfiles.getAll()),
+        loadWithRetry(() => dataStore.teacherClassRelations.getAll()),
         loadWithRetry(() => dataStore.classes.getAll()),
         loadWithRetry(() => dataStore.subjects.getAll()),
         loadWithRetry(() => dataStore.resources.getAll()),
         loadWithRetry(() => dataStore.resourceTopics.getAll()),
-      ]).then(([organizationsResult, usersResult, studentsResult, teachersResult, classesResult, subjectsResult, resourcesResult, resourceTopicsResult]) => {
+      ]).then(([organizationsResult, usersResult, studentsResult, teachersResult, teacherClassRelationsResult, classesResult, subjectsResult, resourcesResult, resourceTopicsResult]) => {
           const seedAdmin = initialUsers.find((user) => user.id === PROTECTED_ADMIN_USER_ID)!;
           const syncResult = resolveGoogleSheetsSyncResults(
             organizationsResult,
@@ -613,6 +619,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             classesResult,
             subjectsResult,
             teachersResult,
+            teacherClassRelationsResult,
             resourcesResult,
             resourceTopicsResult,
           );
@@ -639,6 +646,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           if (syncResult.classes) setClasses(syncResult.classes);
           if (syncResult.subjects) setSubjects(resolveSubjectsForUi(syncResult.subjects));
           if (syncResult.teacherProfiles) setTeacherProfiles(syncResult.teacherProfiles);
+          if (syncResult.teacherClassRelations) setTeacherClassRelations(syncResult.teacherClassRelations);
           if (syncResult.resources) setResources(syncResult.resources);
           if (syncResult.resourceTopics) setResourceTopics(syncResult.resourceTopics);
           const syncError = syncResult.error;
@@ -2836,15 +2844,30 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return newSubject;
   };
 
-  const assignTeacherToClass = (teacherId: string, classId: string, subjectId: string): TeacherClassRelation => {
+  const assignTeacherToClass = async (teacherId: string, classId: string, subjectId: string): Promise<TeacherClassRelation> => {
+    const organizationId = currentUser.organizationId || 'kurum-1';
+    const duplicate = teacherClassRelations.find((relation) =>
+      relation.isActive !== false
+      && relation.teacherId === teacherId
+      && relation.classId === classId
+      && relation.subjectId === subjectId
+      && (relation.organizationId || organizationId) === organizationId
+    );
+    if (duplicate) throw new Error('Bu öğretmen, sınıf ve ders için aktif atama zaten mevcut.');
     const newRel: TeacherClassRelation = {
       id: `tcr-${Date.now()}`,
       teacherId,
       classId,
       subjectId,
+      organizationId,
+      isActive: true,
+      createdAt: new Date().toISOString(),
     };
-    setTeacherClassRelations((prev) => [...prev, newRel]);
-    return newRel;
+    const persistedRelation = IS_GOOGLE_SHEETS_PROVIDER
+      ? await dataStore.teacherClassRelations.create(newRel)
+      : newRel;
+    setTeacherClassRelations((prev) => [...prev.filter((relation) => relation.id !== persistedRelation.id), persistedRelation]);
+    return persistedRelation;
   };
 
   const removeTeacherFromClass = (relationId: string) => {

@@ -272,6 +272,43 @@ describe('GoogleSheetsDataStore', () => {
     expect(createCalls).toHaveLength(1);
   });
 
+  it('öğretmen-sınıf ilişkisini OgretmenSinifIliskileri sekmesine yazar ve ID alanlarını korur', async () => {
+    const fetchMock = vi.fn()
+      .mockImplementationOnce(() => response({success: true, data: []}))
+      .mockImplementationOnce(() => response({success: true, data: {
+        id: 'tcr-1', teacherId: 'tp-1', classId: 'class-8a', subjectId: 'subject-fen', createdAt: '2026-09-12T00:00:00.000Z',
+      }}));
+    vi.stubGlobal('fetch', fetchMock);
+    const store = new GoogleSheetsDataStore(fallback);
+
+    await expect(store.teacherClassRelations.create({
+      id: 'tcr-1',
+      teacherId: 'tp-1',
+      classId: 'class-8a',
+      subjectId: 'subject-fen',
+      organizationId: 'kurum-1',
+      isActive: true,
+      createdAt: '2026-09-12T00:00:00.000Z',
+    })).resolves.toMatchObject({id: 'tcr-1', teacherId: 'tp-1', classId: 'class-8a', subjectId: 'subject-fen'});
+
+    expect(fetchMock).toHaveBeenNthCalledWith(1, '/api/sheets', expect.objectContaining({
+      body: JSON.stringify({action: 'list', entity: 'OgretmenSinifIliskileri'}),
+    }));
+    expect(fetchMock).toHaveBeenNthCalledWith(2, '/api/sheets', expect.objectContaining({
+      body: JSON.stringify({
+        action: 'create',
+        entity: 'OgretmenSinifIliskileri',
+        data: {
+          id: 'tcr-1',
+          teacherId: 'tp-1',
+          classId: 'class-8a',
+          subjectId: 'subject-fen',
+          createdAt: '2026-09-12T00:00:00.000Z',
+        },
+      }),
+    }));
+  });
+
   it('ana yönetici kullanıcısının Google Sheets silinmesini engeller', async () => {
     const fetchMock = vi.fn();
     vi.stubGlobal('fetch', fetchMock);

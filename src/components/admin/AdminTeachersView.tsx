@@ -166,7 +166,7 @@ export const AdminTeachersView: React.FC<AdminTeachersViewProps> = ({ onSelectTe
     }
   };
 
-  const handleAssignSubmit = (e: React.FormEvent) => {
+  const handleAssignSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedTeacherForAssign) return;
     if (!classes.some((classItem) => classItem.id === assignClassId) || !subjects.some((subject) => subject.id === assignSubjectId)) {
@@ -175,7 +175,7 @@ export const AdminTeachersView: React.FC<AdminTeachersViewProps> = ({ onSelectTe
     }
 
     try {
-      assignTeacherToClass(selectedTeacherForAssign, assignClassId, assignSubjectId);
+      await assignTeacherToClass(selectedTeacherForAssign, assignClassId, assignSubjectId);
       setShowAssignModal(false);
       setSelectedTeacherForAssign(null);
       setSuccessToast('Öğretmen başarıyla sınıfa atandı!');
