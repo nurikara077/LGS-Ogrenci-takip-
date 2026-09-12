@@ -7,6 +7,7 @@ import {
   readStoredSessionUser,
   reconcileTeacherProfiles,
   resolveGoogleSheetsSyncResults,
+  resolveSubjectsForUi,
   sanitizeUsersForStorage,
   storeSessionUser,
   upsertAuthenticatedUser,
@@ -115,6 +116,13 @@ describe('Google Sheets giriş listesi kararlılığı', () => {
     expect(result.classes).toEqual(remoteClasses);
     expect(result.subjects).toEqual(remoteSubjects);
     expect(result.error).toBeUndefined();
+  });
+
+  it('Google Sheets Dersler listesi boşsa atama ekranı için temel dersleri korur', () => {
+    const subjects = resolveSubjectsForUi([]);
+
+    expect(subjects.length).toBeGreaterThan(0);
+    expect(subjects.some((subject) => subject.name === 'Matematik')).toBe(true);
   });
 
   it('aktif öğretmen kullanıcılarını profilleriyle exact userId üzerinden eşleştirir', () => {

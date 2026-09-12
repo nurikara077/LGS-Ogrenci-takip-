@@ -92,7 +92,16 @@ export const initialClasses: Class[] = [
   },
 ];
 
-export const initialSubjects: Subject[] = [];
+// These keep teacher creation and class assignment usable until a remote
+// Google Sheets Dersler list is available.
+export const initialSubjects: Subject[] = [
+  {id: 'subject-matematik', name: 'Matematik', code: 'MAT', colorHex: '#7C3AED'},
+  {id: 'subject-turkce', name: 'Türkçe', code: 'TUR', colorHex: '#2563EB'},
+  {id: 'subject-fen', name: 'Fen Bilimleri', code: 'FEN', colorHex: '#059669'},
+  {id: 'subject-sosyal', name: 'Sosyal Bilgiler', code: 'SOS', colorHex: '#D97706'},
+  {id: 'subject-ingilizce', name: 'İngilizce', code: 'ING', colorHex: '#DB2777'},
+  {id: 'subject-din', name: 'Din Kültürü', code: 'DIN', colorHex: '#64748B'},
+];
 export const initialTeacherProfiles: TeacherProfile[] = [];
 
 export const initialStudentProfiles: StudentProfile[] = [];

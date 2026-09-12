@@ -400,6 +400,11 @@ export function sanitizeUsersForStorage(users: User[]): User[] {
   });
 }
 
+/** A missing or empty remote Dersler sheet must not leave assignment forms unusable. */
+export function resolveSubjectsForUi(remoteSubjects?: Subject[]): Subject[] {
+  return remoteSubjects && remoteSubjects.length > 0 ? remoteSubjects : initialSubjects;
+}
+
 /**
  * Authentication is verified by /api/auth at login time.  Keep only the
  * password-free user snapshot needed to restore that browser session after a
@@ -622,7 +627,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           }
           if (syncResult.studentProfiles) setStudentProfiles(syncResult.studentProfiles);
           if (syncResult.classes) setClasses(syncResult.classes);
-          if (syncResult.subjects) setSubjects(syncResult.subjects);
+          if (syncResult.subjects) setSubjects(resolveSubjectsForUi(syncResult.subjects));
           if (syncResult.teacherProfiles) setTeacherProfiles(syncResult.teacherProfiles);
           const syncError = syncResult.error;
           setDataStoreError(syncError
