@@ -219,7 +219,7 @@ class GoogleStudentRepository extends GoogleSheetsRepository<StudentProfile> imp
 
 class GoogleTeacherRepository extends GoogleSheetsRepository<TeacherProfile> implements ITeacherProfileRepository {
   constructor() {
-    super('Ogretmenler', mapTeacher, ['list', 'get', 'create', 'update']);
+    super('Ogretmenler', mapTeacher, ['list', 'get', 'create', 'update', 'delete']);
   }
 
   async getByUserId(userId: string): Promise<TeacherProfile | null> {

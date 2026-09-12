@@ -18,10 +18,35 @@ import {
   Check
 } from 'lucide-react';
 import { emailLocalPart } from '../../utils/accountUtils';
+import {Organization, User} from '../../types';
 
 interface AdminTeachersViewProps {
   onSelectTeacher?: (teacherId: string) => void;
   onNavigateTab?: (tab: string) => void;
+}
+
+export function isUserInOrganization(user: User, currentUser: User, organizations: Organization[]): boolean {
+  const userOrganizationId = user.organizationId || 'org-1';
+  const currentOrganizationId = currentUser.organizationId || 'org-1';
+  if (userOrganizationId === currentOrganizationId) return true;
+  const legacyDefaultOrganizationIds = new Set(['org-1', 'kurum-1']);
+  if (legacyDefaultOrganizationIds.has(userOrganizationId) && legacyDefaultOrganizationIds.has(currentOrganizationId)) {
+    return true;
+  }
+  const userOrganization = organizations.find((organization) => organization.id === userOrganizationId);
+  const currentOrganization = organizations.find((organization) => organization.id === currentOrganizationId);
+  return Boolean(
+    userOrganization?.name
+    && currentOrganization?.name
+    && userOrganization.name.trim().toLocaleLowerCase('tr-TR') === currentOrganization.name.trim().toLocaleLowerCase('tr-TR')
+  );
+}
+
+export function teacherSaveButtonState(isSaving: boolean): {disabled: boolean; label: string} {
+  return {
+    disabled: isSaving,
+    label: isSaving ? 'Kaydediliyor…' : 'Öğretmeni Kaydet',
+  };
 }
 
 export const AdminTeachersView: React.FC<AdminTeachersViewProps> = ({ onSelectTeacher, onNavigateTab }) => {
@@ -29,6 +54,7 @@ export const AdminTeachersView: React.FC<AdminTeachersViewProps> = ({ onSelectTe
     currentUser, 
     teacherProfiles, 
     users, 
+    organizations,
     subjects, 
     classes, 
     teacherClassRelations, 
@@ -53,6 +79,7 @@ export const AdminTeachersView: React.FC<AdminTeachersViewProps> = ({ onSelectTe
   const [phone, setPhone] = useState('');
   const [status, setStatus] = useState<'ACTIVE' | 'INACTIVE'>('ACTIVE');
   const [formError, setFormError] = useState('');
+  const [isSavingTeacher, setIsSavingTeacher] = useState(false);
   const [successToast, setSuccessToast] = useState('');
   const [createdAccountInfo, setCreatedAccountInfo] = useState<{
     name: string;
@@ -60,6 +87,7 @@ export const AdminTeachersView: React.FC<AdminTeachersViewProps> = ({ onSelectTe
     initialPassword: string;
   } | null>(null);
   const [copiedField, setCopiedField] = useState<string | null>(null);
+  const saveButton = teacherSaveButtonState(isSavingTeacher);
 
   const copyToClipboard = (text: string, field: string) => {
     navigator.clipboard.writeText(text);
@@ -75,7 +103,7 @@ export const AdminTeachersView: React.FC<AdminTeachersViewProps> = ({ onSelectTe
   const institutionTeachers = teacherProfiles.filter((tp) => {
     const u = users.find((user) => user.id === tp.userId);
     if (!u) return false;
-    return (u.organizationId || 'org-1') === (currentUser.organizationId || 'org-1');
+    return u.role === 'TEACHER' && u.isActive !== false && isUserInOrganization(u, currentUser, organizations);
   });
 
   const filteredTeachers = institutionTeachers.filter((tp) => {
@@ -101,6 +129,7 @@ export const AdminTeachersView: React.FC<AdminTeachersViewProps> = ({ onSelectTe
 
   const handleAddSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isSavingTeacher) return;
     setFormError('');
 
     if (!firstName.trim() || !lastName.trim()) {
@@ -112,6 +141,7 @@ export const AdminTeachersView: React.FC<AdminTeachersViewProps> = ({ onSelectTe
       return;
     }
 
+    setIsSavingTeacher(true);
     try {
       const created = await addTeacher({
         firstName: firstName.trim(),
@@ -131,8 +161,12 @@ export const AdminTeachersView: React.FC<AdminTeachersViewProps> = ({ onSelectTe
         email: created.generatedEmail || '',
         initialPassword: created.initialPassword || '12345',
       });
+      setSuccessToast(`Öğretmen oluşturuldu. E-posta: ${created.generatedEmail || ''}`);
+      setTimeout(() => setSuccessToast(''), 6000);
     } catch (err: any) {
       setFormError(err.message || 'Öğretmen eklenirken bir hata oluştu.');
+    } finally {
+      setIsSavingTeacher(false);
     }
   };
 
@@ -372,6 +406,7 @@ export const AdminTeachersView: React.FC<AdminTeachersViewProps> = ({ onSelectTe
               </div>
               <button
                 onClick={() => setShowAddModal(false)}
+                disabled={isSavingTeacher}
                 className="p-1 text-slate-400 hover:text-slate-600 rounded-lg hover:bg-slate-100 transition-colors"
               >
                 <X className="w-5 h-5" />
@@ -391,6 +426,7 @@ export const AdminTeachersView: React.FC<AdminTeachersViewProps> = ({ onSelectTe
                   <input
                     type="text"
                     required
+                    disabled={isSavingTeacher}
                     placeholder="Örn: Serdar"
                     value={firstName}
                     onChange={(e) => setFirstName(e.target.value)}
@@ -402,6 +438,7 @@ export const AdminTeachersView: React.FC<AdminTeachersViewProps> = ({ onSelectTe
                   <input
                     type="text"
                     required
+                    disabled={isSavingTeacher}
                     placeholder="Örn: Yılmaz"
                     value={lastName}
                     onChange={(e) => setLastName(e.target.value)}
@@ -426,6 +463,7 @@ export const AdminTeachersView: React.FC<AdminTeachersViewProps> = ({ onSelectTe
                 <label className="block text-xs font-semibold text-slate-700 mb-1">Branş *</label>
                 <select
                   value={branch}
+                  disabled={saveButton.disabled}
                   onChange={(e) => setBranch(e.target.value)}
                   className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-purple-500"
                 >
@@ -448,6 +486,7 @@ export const AdminTeachersView: React.FC<AdminTeachersViewProps> = ({ onSelectTe
                     type="text"
                     placeholder="0555 123 4567"
                     value={phone}
+                    disabled={isSavingTeacher}
                     onChange={(e) => setPhone(e.target.value)}
                     className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-purple-500"
                   />
@@ -456,6 +495,7 @@ export const AdminTeachersView: React.FC<AdminTeachersViewProps> = ({ onSelectTe
                   <label className="block text-xs font-semibold text-slate-700 mb-1">Hesap Durumu</label>
                   <select
                     value={status}
+                    disabled={isSavingTeacher}
                     onChange={(e) => setStatus(e.target.value as 'ACTIVE' | 'INACTIVE')}
                     className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-purple-500"
                   >
@@ -469,15 +509,17 @@ export const AdminTeachersView: React.FC<AdminTeachersViewProps> = ({ onSelectTe
                 <button
                   type="button"
                   onClick={() => setShowAddModal(false)}
+                  disabled={isSavingTeacher}
                   className="px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 rounded-xl transition-colors"
                 >
                   İptal
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-2 text-xs font-semibold bg-purple-600 hover:bg-purple-700 text-white rounded-xl shadow-xs transition-colors"
+                  disabled={isSavingTeacher}
+                  className="px-4 py-2 text-xs font-semibold bg-purple-600 hover:bg-purple-700 text-white rounded-xl shadow-xs transition-colors disabled:opacity-60 disabled:cursor-not-allowed"
                 >
-                  Öğretmeni Kaydet
+                  {saveButton.label}
                 </button>
               </div>
             </form>

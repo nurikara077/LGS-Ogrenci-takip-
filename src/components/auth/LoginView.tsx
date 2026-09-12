@@ -17,6 +17,10 @@ interface LoginViewProps {
   onLoginSuccess?: () => void;
 }
 
+export function canUseInitialPasswordQuickLogin(user: {mustChangePassword?: boolean}): boolean {
+  return user.mustChangePassword === true;
+}
+
 const TEST_ACCOUNTS = [
   {
     roleLabel: 'Kurum Yöneticisi',
@@ -34,7 +38,7 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLoginSuccess }) => {
   const [password, setPassword] = useState('12345');
   const [errorMessage, setErrorMessage] = useState('');
   const [isLoading, setIsLoading] = useState(false);
-  const [activeTabFilter, setActiveTabFilter] = useState<'ALL' | 'ADMIN' | 'STUDENTS'>('STUDENTS');
+  const [activeTabFilter, setActiveTabFilter] = useState<'ALL' | 'ADMIN' | 'TEACHERS' | 'STUDENTS'>('STUDENTS');
   const [quickSearch, setQuickSearch] = useState('');
 
   // Active accounts for Hızlı Menü
@@ -59,7 +63,7 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLoginSuccess }) => {
       description: 'Tarhan Koleji Tam Yetkili Yönetici Hesabı',
       icon: Building2,
     })) : []),
-    ...(activeTabFilter === 'ALL' ? activeTeachers.map((u) => ({
+    ...(activeTabFilter === 'ALL' || activeTabFilter === 'TEACHERS' ? activeTeachers.map((u) => ({
       user: u,
       roleLabel: 'Öğretmen',
       badgeClass: 'bg-blue-50 text-blue-700 border-blue-200',
@@ -105,14 +109,14 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLoginSuccess }) => {
   const handleQuickLogin = async (account: (typeof users)[number]) => {
     setEmail(account.email);
     setErrorMessage('');
-    if (account.role !== 'INSTITUTE_ADMIN' && !account.mustChangePassword) {
+    if (account.role !== 'INSTITUTE_ADMIN' && !canUseInitialPasswordQuickLogin(account)) {
       setPassword('');
       setErrorMessage('Bu hesap için güncel şifrenizi girin.');
       return;
     }
     setPassword('12345');
     setIsLoading(true);
-    const res = await login(account.email, '12345');
+    const res = await login(account.email, '12345', account.id);
     setIsLoading(false);
     if (!res.success) {
       setErrorMessage(res.message || 'Geçersiz e-posta adresi veya şifre.');
@@ -222,6 +226,15 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLoginSuccess }) => {
             <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-xl text-xs font-medium">
               <button
                 type="button"
+                onClick={() => setActiveTabFilter('TEACHERS')}
+                className={`px-2.5 py-1 rounded-lg transition-colors ${
+                  activeTabFilter === 'TEACHERS' ? 'bg-white text-slate-900 shadow-2xs font-semibold' : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                Öğretmenler ({activeTeachers.length})
+              </button>
+              <button
+                type="button"
                 onClick={() => setActiveTabFilter('STUDENTS')}
                 className={`px-2.5 py-1 rounded-lg transition-colors ${
                   activeTabFilter === 'STUDENTS' ? 'bg-white text-slate-900 shadow-2xs font-semibold' : 'text-slate-600 hover:text-slate-900'
@@ -255,14 +268,14 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLoginSuccess }) => {
                 type="text"
                 value={quickSearch}
                 onChange={(e) => setQuickSearch(e.target.value)}
-                placeholder="Öğrenci ara..."
+                placeholder="Kullanıcı ara..."
                 className="w-full sm:w-44 px-3 py-1.5 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-800 placeholder:text-slate-400 focus:bg-white focus:outline-none focus:ring-1 focus:ring-blue-500"
               />
             </div>
           </div>
 
           <p className="text-xs text-slate-500">
-            Aşağıdaki öğrencilerden birine tıklayarak doğrudan o öğrencinin paneline giriş yapabilirsiniz:
+            İlk giriş şifresini kullanan hesaplara tek tıkla erişebilir; şifresi değişen hesaplarda güncel şifreyi girebilirsiniz.
           </p>
 
           <div className="space-y-2 max-h-[460px] overflow-y-auto pr-1">

@@ -90,7 +90,7 @@ import {
 interface AppContextType {
   isAuthenticated: boolean;
   currentUser: User;
-  login: (email: string, password?: string) => Promise<{ success: boolean; message?: string; mustChangePassword?: boolean }>;
+  login: (email: string, password?: string, userId?: string) => Promise<{ success: boolean; message?: string; mustChangePassword?: boolean }>;
   changePassword: (newPassword: string) => Promise<{ success: boolean; message?: string }>;
   logout: () => void;
   switchUser: (userId: string) => void;
@@ -335,12 +335,14 @@ export function resolveGoogleSheetsSyncResults(
   seedAdmin: User,
   classesResult?: PromiseSettledResult<Class[]>,
   subjectsResult?: PromiseSettledResult<Subject[]>,
+  teachersResult?: PromiseSettledResult<TeacherProfile[]>,
 ): {
   organizations?: Organization[];
   users?: User[];
   studentProfiles?: StudentProfile[];
   classes?: Class[];
   subjects?: Subject[];
+  teacherProfiles?: TeacherProfile[];
   error?: unknown;
 } {
   const organizations = organizationsResult.status === 'fulfilled'
@@ -361,12 +363,33 @@ export function resolveGoogleSheetsSyncResults(
       const activeUserIds = new Set(users.map((user) => user.id));
       studentProfiles = studentsResult.value.filter((student) => activeUserIds.has(student.userId));
     }
+
+    if (teachersResult?.status === 'fulfilled') {
+      const teacherUserIds = new Set(teachersResult.value.map((teacher) => teacher.userId));
+      users = users.filter((user) => user.role !== 'TEACHER' || teacherUserIds.has(user.id));
+    }
   }
 
-  const rejectedResult = [organizationsResult, usersResult, studentsResult, classesResult, subjectsResult]
+  const teacherProfiles = teachersResult?.status === 'fulfilled' && users
+    ? reconcileTeacherProfiles(users, teachersResult.value)
+    : undefined;
+
+  const rejectedResult = [organizationsResult, usersResult, studentsResult, classesResult, subjectsResult, teachersResult]
     .find((result) => result?.status === 'rejected') as PromiseRejectedResult | undefined;
 
-  return {organizations, users, studentProfiles, classes, subjects, error: rejectedResult?.reason};
+  return {organizations, users, studentProfiles, classes, subjects, teacherProfiles, error: rejectedResult?.reason};
+}
+
+export function reconcileTeacherProfiles(users: User[], profiles: TeacherProfile[]): TeacherProfile[] {
+  const activeTeacherUserIds = new Set(
+    users.filter((user) => user.role === 'TEACHER' && user.isActive !== false).map((user) => user.id)
+  );
+  const seenUserIds = new Set<string>();
+  return profiles.filter((profile) => {
+    if (!activeTeacherUserIds.has(profile.userId) || seenUserIds.has(profile.userId)) return false;
+    seenUserIds.add(profile.userId);
+    return true;
+  });
 }
 
 export function sanitizeUsersForStorage(users: User[]): User[] {
@@ -380,7 +403,7 @@ export function upsertAuthenticatedUser(users: User[], authenticatedUser: User):
   return [...users.filter((user) => user.id !== authenticatedUser.id), authenticatedUser];
 }
 
-type ApiPayload = {success?: boolean; error?: string; user?: User};
+type ApiPayload = {success?: boolean; error?: string; user?: User; created?: boolean};
 
 export async function readApiPayload(response: Response): Promise<ApiPayload> {
   const contentType = response.headers.get('content-type') || '';
@@ -542,6 +565,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             seedAdmin,
             classesResult,
             subjectsResult,
+            teachersResult,
           );
           if (syncResult.organizations) {
             setOrganizations(syncResult.organizations.length > 0 ? syncResult.organizations : initialOrganizations);
@@ -550,8 +574,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           if (syncResult.studentProfiles) setStudentProfiles(syncResult.studentProfiles);
           if (syncResult.classes) setClasses(syncResult.classes);
           if (syncResult.subjects) setSubjects(syncResult.subjects);
-          if (teachersResult.status === 'fulfilled') setTeacherProfiles(teachersResult.value);
-          const syncError = syncResult.error || (teachersResult.status === 'rejected' ? teachersResult.reason : undefined);
+          if (syncResult.teacherProfiles) setTeacherProfiles(syncResult.teacherProfiles);
+          const syncError = syncResult.error;
           setDataStoreError(syncError
             ? (syncError instanceof Error ? syncError.message : 'Google Sheets verilerinin bir bölümü alınamadı.')
             : undefined);
@@ -626,7 +650,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     role: 'STUDENT' | 'TEACHER';
     phone?: string;
     organizationId?: string;
-  }): Promise<User> {
+  }): Promise<{user: User; created: boolean}> {
     const response = await fetch('/api/auth', {
       method: 'POST',
       headers: {'Content-Type': 'application/json'},
@@ -636,7 +660,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     if (!response.ok || payload.success !== true || !payload.user) {
       throw new Error(payload.error || 'Kullanıcı hesabı oluşturulamadı.');
     }
-    return payload.user;
+    return {user: payload.user, created: payload.created === true};
   }
 
   const switchUser = (userId: string) => {
@@ -702,15 +726,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     let remoteUserCreated = false;
     try {
       if (IS_GOOGLE_SHEETS_PROVIDER) {
-        newUser = await createRemoteUser({
+        const remoteUserResult = await createRemoteUser({
           id: newUserId,
           fullName: trimmedFullName,
           role: 'STUDENT',
           phone: data.phone,
           organizationId: targetOrgId,
         });
+        newUser = remoteUserResult.user;
         newProfile.userId = newUser.id;
-        remoteUserCreated = true;
+        remoteUserCreated = remoteUserResult.created;
         const existingProfile = studentProfiles.find((sp) => sp.userId === newUser.id)
           || await dataStore.studentProfiles.getByUserId(newUser.id);
         if (existingProfile) {
@@ -768,6 +793,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   }): Promise<TeacherProfile> => {
     if (currentUser.role !== 'INSTITUTE_ADMIN') throw new Error('Yalnızca kurum yöneticisi öğretmen ekleyebilir.');
     const fullName = `${data.firstName.trim()} ${data.lastName.trim()}`.trim();
+    const normalizedTeacherEmail = normalizeEmail(createUniqueUserEmail(fullName, []));
     const userId = `user-teacher-${Date.now()}`;
     let newUser: User = {
       id: userId,
@@ -789,17 +815,61 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       organizationId: newUser.organizationId,
     };
     let remoteUserCreated = false;
+    let remoteProfileCreated = false;
     try {
       if (IS_GOOGLE_SHEETS_PROVIDER) {
-        newUser = await createRemoteUser({id: userId, fullName, role: 'TEACHER', phone: data.phone, organizationId: newUser.organizationId});
+        const [remoteUsers, remoteProfiles] = await Promise.all([
+          dataStore.users.getAll(),
+          dataStore.teacherProfiles.getAll(),
+        ]);
+        const activeTeacherUsers = remoteUsers.filter((user) =>
+          user.role === 'TEACHER'
+          && user.isActive !== false
+          && normalizeEmail(user.email) === normalizedTeacherEmail
+        );
+        const existingProfile = remoteProfiles.find((candidate) =>
+          activeTeacherUsers.some((user) => user.id === candidate.userId)
+        );
+        if (existingProfile) {
+          const existingUser = activeTeacherUsers.find((user) => user.id === existingProfile.userId)!;
+          setUsers((previous) => upsertAuthenticatedUser(previous, existingUser));
+          setTeacherProfiles((previous) => reconcileTeacherProfiles(
+            [...users.filter((user) => user.id !== existingUser.id), existingUser],
+            [...previous.filter((candidate) => candidate.userId !== existingProfile.userId), existingProfile],
+          ));
+          throw new Error(`Bu öğretmen zaten kayıtlı: ${existingUser.email}`);
+        }
+        if (activeTeacherUsers.length > 0) {
+          throw new Error('Aynı e-posta ile aktif bir öğretmen hesabı zaten var; profil eşleştirmesi yöneticiniz tarafından kontrol edilmelidir.');
+        }
+
+        const remoteUserResult = await createRemoteUser({id: userId, fullName, role: 'TEACHER', phone: data.phone, organizationId: newUser.organizationId});
+        newUser = remoteUserResult.user;
         profile.userId = newUser.id;
-        remoteUserCreated = true;
-        const existingProfile = await dataStore.teacherProfiles.getByUserId(newUser.id);
-        if (existingProfile) throw new Error('Bu kullanıcı için zaten bir öğretmen profili var.');
-        await dataStore.teacherProfiles.create(profile);
+        remoteUserCreated = remoteUserResult.created;
+        const profileForUser = await dataStore.teacherProfiles.getByUserId(newUser.id);
+        if (profileForUser) throw new Error(`Bu öğretmen zaten kayıtlı: ${newUser.email}`);
+        if (!remoteUserCreated) {
+          throw new Error('Aktif öğretmen hesabı bulundu ancak öğretmen profili eksik; duplicate oluşturmamak için kayıt durduruldu.');
+        }
+        const createdProfile = await dataStore.teacherProfiles.create(profile);
+        Object.assign(profile, createdProfile);
+        remoteProfileCreated = true;
+        const [persistedUser, persistedProfile] = await Promise.all([
+          dataStore.users.getById(newUser.id),
+          dataStore.teacherProfiles.getByUserId(newUser.id),
+        ]);
+        if (!persistedUser || persistedUser.role !== 'TEACHER' || persistedUser.mustChangePassword !== true) {
+          throw new Error('Öğretmen kullanıcı hesabı Google Sheets’ten doğrulanamadı.');
+        }
+        if (!persistedProfile || persistedProfile.userId !== newUser.id) {
+          throw new Error('Öğretmen profili Google Sheets’ten doğrulanamadı.');
+        }
+        newUser = persistedUser;
+        Object.assign(profile, persistedProfile);
       }
-      setUsers((prev) => [...prev, newUser]);
-      setTeacherProfiles((prev) => [...prev, profile]);
+      setUsers((prev) => upsertAuthenticatedUser(prev, newUser));
+      setTeacherProfiles((prev) => [...prev.filter((candidate) => candidate.userId !== profile.userId), profile]);
       setDataStoreError(undefined);
       setSyncStatus('ONLINE_SYNCED');
       return {
@@ -808,6 +878,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         initialPassword: '12345',
       };
     } catch (error: unknown) {
+      if (IS_GOOGLE_SHEETS_PROVIDER && remoteUserCreated) {
+        try {
+          const profileToRollback = remoteProfileCreated
+            ? profile
+            : await dataStore.teacherProfiles.getByUserId(newUser.id);
+          if (profileToRollback) await dataStore.teacherProfiles.delete(profileToRollback.id);
+        } catch {
+          // Preserve the original persistence error if profile rollback also fails.
+        }
+      }
       if (IS_GOOGLE_SHEETS_PROVIDER && remoteUserCreated) {
         try {
           await dataStore.users.delete(newUser.id);
@@ -2483,7 +2563,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
   };
 
-  const login = async (email: string, password?: string) => {
+  const login = async (email: string, password?: string, userId?: string) => {
     if (!password) {
       return { success: false, message: 'Parola zorunludur.' };
     }
@@ -2493,7 +2573,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       authResponse = await fetch('/api/auth', {
         method: 'POST',
         headers: {'Content-Type': 'application/json'},
-        body: JSON.stringify({email: email.trim(), password}),
+        body: JSON.stringify({email: email.trim(), password, id: userId}),
       });
     } catch {
       return { success: false, message: 'Kimlik doğrulama servisine ulaşılamadı.' };

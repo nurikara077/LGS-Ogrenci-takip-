@@ -168,14 +168,17 @@ describe('GoogleSheetsDataStore', () => {
   });
 
   it('öğretmen profilini Ogretmenler sekmesine kaydeder', async () => {
-    const fetchMock = vi.fn(() => response({success: true, data: {
+    const persistedProfile = {
       id: 'tp-1',
       userId: 'user-teacher-1',
       branchSubjectId: 'subject-science',
       branch: 'Fen Bilimleri',
       isIndependent: false,
       organizationId: 'kurum-1',
-    }}));
+    };
+    const fetchMock = vi.fn()
+      .mockImplementationOnce(() => response({success: true, data: persistedProfile}))
+      .mockImplementationOnce(() => response({success: true, data: [persistedProfile]}));
     vi.stubGlobal('fetch', fetchMock);
     const store = new GoogleSheetsDataStore(fallback);
 
@@ -187,8 +190,10 @@ describe('GoogleSheetsDataStore', () => {
       isIndependent: false,
       organizationId: 'kurum-1',
     })).resolves.toMatchObject({id: 'tp-1', userId: 'user-teacher-1'});
+    await expect(store.teacherProfiles.getByUserId('user-teacher-1'))
+      .resolves.toEqual(persistedProfile);
 
-    expect(fetchMock).toHaveBeenCalledWith('/api/sheets', expect.objectContaining({
+    expect(fetchMock).toHaveBeenNthCalledWith(1, '/api/sheets', expect.objectContaining({
       body: JSON.stringify({
         action: 'create',
         entity: 'Ogretmenler',
@@ -201,6 +206,9 @@ describe('GoogleSheetsDataStore', () => {
           organizationId: 'kurum-1',
         },
       }),
+    }));
+    expect(fetchMock).toHaveBeenNthCalledWith(2, '/api/sheets', expect.objectContaining({
+      body: JSON.stringify({action: 'list', entity: 'Ogretmenler'}),
     }));
   });
 

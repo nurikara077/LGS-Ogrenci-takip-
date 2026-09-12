@@ -285,11 +285,14 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     if (action === 'login') {
       if (process.env.GOOGLE_SHEETS_API_TOKEN) {
         const activeUsers = findActiveUsersByEmail(await getSheetUsers(), email);
-        if (activeUsers.length > 1) {
+        const requestedId = typeof body.id === 'string' ? body.id.trim() : '';
+        if (!requestedId && activeUsers.length > 1) {
           logDuplicateActiveEmail(email, 'login', activeUsers.length);
           return res.status(401).json({success: false, error: 'Geçersiz e-posta adresi veya parola.'});
         }
-        const user = activeUsers[0];
+        const user = requestedId
+          ? activeUsers.find((candidate) => String(candidate.id ?? '') === requestedId)
+          : activeUsers[0];
         if (!user || !password || typeof user.passwordHash !== 'string' || !verifyPbkdf2Password(password, user.passwordHash)) {
           return res.status(401).json({success: false, error: 'Geçersiz e-posta adresi veya parola.'});
         }
@@ -325,16 +328,26 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
       if (process.env.GOOGLE_SHEETS_API_TOKEN) {
         const users = await getSheetUsers();
-        // Check if an ACTIVE student/user already exists
+        const canonicalEmail = `${createEmailBase(fullName) || 'kullanici'}@tarhankoleji.k12.tr`;
+        // Reuse only an active account of the same role; never create a duplicate canonical email.
         const existingActive = users.find(
-          (u) => String(u.fullName ?? '').trim().toLowerCase() === fullName.toLowerCase() && u.isActive !== false
+          (u) => String(u.role ?? '') === role
+            && parseBoolean(u.isActive, true)
+            && (
+              String(u.fullName ?? '').trim().toLowerCase() === fullName.toLowerCase()
+              || normalizeEmail(String(u.email ?? '')) === canonicalEmail
+            )
         );
         if (existingActive) {
-          return res.status(200).json({success: true, user: safeUser(existingActive)});
+          return res.status(200).json({success: true, user: safeUser(existingActive), created: false});
         }
 
+        const requestedUserId = typeof body.id === 'string' && body.id ? body.id : `user-${Date.now()}`;
+        if (users.some((candidate) => String(candidate.id ?? '') === requestedUserId)) {
+          return res.status(409).json({success: false, error: 'Bu kullanıcı kimliği zaten kullanılıyor.'});
+        }
         const user = {
-          id: typeof body.id === 'string' && body.id ? body.id : `user-${Date.now()}`,
+          id: requestedUserId,
           email: uniqueEmail(fullName, users),
           fullName,
           role,
@@ -345,19 +358,32 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           passwordHash: hashPbkdf2Password('12345'),
           mustChangePassword: true,
         };
-        const created = await sheetsRequest({action: 'create', entity: 'Kullanicilar', data: user});
-        const createdRow = extractRows(created)[0] || user;
-        await sheetsRequest({action: 'update', entity: 'Kullanicilar', id: String(createdRow.id ?? user.id), data: {
-          passwordHash: user.passwordHash,
-          mustChangePassword: user.mustChangePassword,
-        }});
-        const persistedUser = await verifyPersistedCredentials(
-          String(createdRow.id ?? user.id), user.passwordHash, true
-        );
-        if (!persistedUser) {
-          throw new Error('Kullanicilar tablosunda passwordHash ve mustChangePassword alanları kalıcı olarak saklanamadı.');
+        let createdUserId = user.id;
+        let userCreateAttempted = false;
+        try {
+          userCreateAttempted = true;
+          const created = await sheetsRequest({action: 'create', entity: 'Kullanicilar', data: user});
+          const createdRow = extractRows(created)[0] || user;
+          createdUserId = String(createdRow.id ?? user.id);
+          await sheetsRequest({action: 'update', entity: 'Kullanicilar', id: createdUserId, data: {
+            passwordHash: user.passwordHash,
+            mustChangePassword: user.mustChangePassword,
+          }});
+          const persistedUser = await verifyPersistedCredentials(createdUserId, user.passwordHash, true);
+          if (!persistedUser) {
+            throw new Error('Kullanicilar tablosunda passwordHash ve mustChangePassword alanları kalıcı olarak saklanamadı.');
+          }
+          return res.status(200).json({success: true, user: safeUser(persistedUser), created: true});
+        } catch (error) {
+          if (userCreateAttempted) {
+            try {
+              await sheetsRequest({action: 'delete', entity: 'Kullanicilar', id: createdUserId});
+            } catch {
+              // Preserve the original persistence error if rollback also fails.
+            }
+          }
+          throw error;
         }
-        return res.status(200).json({success: true, user: safeUser(persistedUser)});
       }
 
       // Offline / In-memory creation
@@ -366,7 +392,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         (u) => String(u.fullName ?? '').trim().toLowerCase() === fullName.toLowerCase() && u.isActive !== false
       );
       if (existingActive) {
-        return res.status(200).json({success: true, user: safeUser(existingActive)});
+        return res.status(200).json({success: true, user: safeUser(existingActive), created: false});
       }
 
       const user = {
@@ -382,7 +408,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         mustChangePassword: true,
       };
       localStoreUsers.push(user);
-      return res.status(200).json({success: true, user: safeUser(user)});
+      return res.status(200).json({success: true, user: safeUser(user), created: true});
     }
 
     // action === 'change-password'

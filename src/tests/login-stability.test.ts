@@ -4,12 +4,15 @@ import {describe, expect, it, vi} from 'vitest';
 import {
   AppProvider,
   readApiPayload,
+  reconcileTeacherProfiles,
   resolveGoogleSheetsSyncResults,
   sanitizeUsersForStorage,
   upsertAuthenticatedUser,
   useApp,
 } from '../context/AppContext';
 import {User} from '../types';
+import {isUserInOrganization, teacherSaveButtonState} from '../components/admin/AdminTeachersView';
+import {canUseInitialPasswordQuickLogin} from '../components/auth/LoginView';
 
 const admin: User = {
   id: 'admin-nuri-kara',
@@ -110,6 +113,52 @@ describe('Google Sheets giriş listesi kararlılığı', () => {
     expect(result.classes).toEqual(remoteClasses);
     expect(result.subjects).toEqual(remoteSubjects);
     expect(result.error).toBeUndefined();
+  });
+
+  it('aktif öğretmen kullanıcılarını profilleriyle exact userId üzerinden eşleştirir', () => {
+    const profileUser: User = {
+      ...activeStudent,
+      id: 'user-teacher-profiled',
+      email: 'emre.aktas@tarhankoleji.k12.tr',
+      fullName: 'Emre Aktas',
+      role: 'TEACHER',
+    };
+    const duplicateWithoutProfile: User = {...profileUser, id: 'user-teacher-duplicate'};
+    const profiles = [{
+      id: 'tp-emre',
+      userId: profileUser.id,
+      branchSubjectId: 'sub-mat',
+      branch: 'Matematik',
+      isIndependent: false,
+      organizationId: 'org-1',
+    }];
+
+    const result = resolveGoogleSheetsSyncResults(
+      {status: 'fulfilled', value: []},
+      {status: 'fulfilled', value: [duplicateWithoutProfile, profileUser]},
+      {status: 'fulfilled', value: []},
+      admin,
+      undefined,
+      undefined,
+      {status: 'fulfilled', value: profiles},
+    );
+
+    expect(result.users?.map((user) => user.id)).toEqual([admin.id, profileUser.id]);
+    expect(result.teacherProfiles).toEqual(profiles);
+    expect(reconcileTeacherProfiles([profileUser], [...profiles, {...profiles[0], id: 'tp-duplicate'}]))
+      .toEqual(profiles);
+  });
+
+  it('legacy kurum kimliklerini aynı kurum adıyla eşleştirir', () => {
+    const teacher = {...activeStudent, id: 'teacher-1', role: 'TEACHER' as const, organizationId: 'org-1'};
+    expect(isUserInOrganization(teacher, admin, [])).toBe(true);
+  });
+
+  it('öğretmen kaydı sürerken düğmeyi kilitler ve hızlı girişi yalnız ilk şifre hesabına açar', () => {
+    expect(teacherSaveButtonState(true)).toEqual({disabled: true, label: 'Kaydediliyor…'});
+    expect(teacherSaveButtonState(false)).toEqual({disabled: false, label: 'Öğretmeni Kaydet'});
+    expect(canUseInitialPasswordQuickLogin({mustChangePassword: true})).toBe(true);
+    expect(canUseInitialPasswordQuickLogin({mustChangePassword: false})).toBe(false);
   });
 
   it('backend kullanıcısını email yerine exact ID ile upsert eder', () => {
