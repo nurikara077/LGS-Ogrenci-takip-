@@ -4,9 +4,11 @@ import {describe, expect, it, vi} from 'vitest';
 import {
   AppProvider,
   readApiPayload,
+  readStoredSessionUser,
   reconcileTeacherProfiles,
   resolveGoogleSheetsSyncResults,
   sanitizeUsersForStorage,
+  storeSessionUser,
   upsertAuthenticatedUser,
   useApp,
 } from '../context/AppContext';
@@ -192,6 +194,25 @@ describe('Google Sheets giriş listesi kararlılığı', () => {
 
     expect(serialized).not.toContain('passwordHash');
     expect(serialized).not.toContain('secret-hash');
+  });
+
+  it('yenilemede oturumu parola özeti saklamadan geri yükler', () => {
+    const storage = new Map<string, string>();
+    vi.stubGlobal('localStorage', {
+      getItem: (key: string) => storage.get(key) ?? null,
+      setItem: (key: string, value: string) => storage.set(key, value),
+      removeItem: (key: string) => storage.delete(key),
+    });
+
+    try {
+      storeSessionUser({...activeStudent, passwordHash: 'never-store-this'} as User);
+      const restored = readStoredSessionUser();
+
+      expect(restored).toMatchObject({id: activeStudent.id, email: activeStudent.email});
+      expect(JSON.stringify([...storage.values()])).not.toContain('never-store-this');
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it('auth route SPA HTML döndürürse anlaşılır deployment hatası üretir', async () => {

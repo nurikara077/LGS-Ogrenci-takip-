@@ -327,6 +327,7 @@ const AppContext = createContext<AppContextType | undefined>(undefined);
 
 const STORAGE_KEY = 'ogrenci_takip_state_v3';
 const IS_GOOGLE_SHEETS_PROVIDER = (import.meta as ImportMeta & {env?: Record<string, string | undefined>}).env?.VITE_DATA_STORE_PROVIDER === 'GOOGLE_SHEETS';
+const SESSION_USER_STORAGE_KEY = `${STORAGE_KEY}_sessionUser`;
 
 export function resolveGoogleSheetsSyncResults(
   organizationsResult: PromiseSettledResult<Organization[]>,
@@ -397,6 +398,41 @@ export function sanitizeUsersForStorage(users: User[]): User[] {
     const {passwordHash: _passwordHash, ...safeUser} = user as User & {passwordHash?: unknown};
     return safeUser;
   });
+}
+
+/**
+ * Authentication is verified by /api/auth at login time.  Keep only the
+ * password-free user snapshot needed to restore that browser session after a
+ * reload; Google Sheets remains the source of truth and refreshes it on boot.
+ */
+export function readStoredSessionUser(): User | undefined {
+  try {
+    const raw = localStorage.getItem(SESSION_USER_STORAGE_KEY);
+    if (!raw) return undefined;
+    const parsed = JSON.parse(raw) as Partial<User>;
+    if (
+      typeof parsed.id !== 'string' ||
+      typeof parsed.email !== 'string' ||
+      typeof parsed.fullName !== 'string' ||
+      (parsed.role !== 'INSTITUTE_ADMIN' && parsed.role !== 'TEACHER' && parsed.role !== 'STUDENT') ||
+      parsed.isActive === false
+    ) {
+      return undefined;
+    }
+    return parsed as User;
+  } catch {
+    return undefined;
+  }
+}
+
+export function storeSessionUser(user: User): void {
+  localStorage.setItem(SESSION_USER_STORAGE_KEY, JSON.stringify(sanitizeUsersForStorage([user])[0]));
+}
+
+export function clearStoredSession(): void {
+  localStorage.removeItem(`${STORAGE_KEY}_isAuthenticated`);
+  localStorage.removeItem(`${STORAGE_KEY}_currentUserId`);
+  localStorage.removeItem(SESSION_USER_STORAGE_KEY);
 }
 
 export function upsertAuthenticatedUser(users: User[], authenticatedUser: User): User[] {
@@ -474,20 +510,18 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         userMap.set(u.id, { ...seedUser, ...u });
       }
     });
+    const sessionUser = readStoredSessionUser();
+    if (sessionUser) userMap.set(sessionUser.id, sessionUser);
     return Array.from(userMap.values());
   });
 
   const [currentUserId, setCurrentUserId] = useState<string>(() => {
     const saved = localStorage.getItem(`${STORAGE_KEY}_currentUserId`);
-    if (saved && !saved.startsWith('user-student-') && saved === PROTECTED_ADMIN_USER_ID) {
-      return saved;
-    }
-    return PROTECTED_ADMIN_USER_ID;
+    return saved || PROTECTED_ADMIN_USER_ID;
   });
 
   const [isAuthenticated, setIsAuthenticated] = useState<boolean>(() => {
-    const saved = IS_GOOGLE_SHEETS_PROVIDER ? null : localStorage.getItem(`${STORAGE_KEY}_isAuthenticated`);
-    return saved !== null ? saved === 'true' : false;
+    return localStorage.getItem(`${STORAGE_KEY}_isAuthenticated`) === 'true';
   });
   const [mustChangePassword, setMustChangePassword] = useState(false);
   const [authPassword, setAuthPassword] = useState('');
@@ -570,7 +604,22 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           if (syncResult.organizations) {
             setOrganizations(syncResult.organizations.length > 0 ? syncResult.organizations : initialOrganizations);
           }
-          if (syncResult.users) setUsers(syncResult.users);
+          if (syncResult.users) {
+            const refreshedCurrentUser = syncResult.users.find((user) => user.id === currentUserId);
+            if (isAuthenticated && !refreshedCurrentUser) {
+              // A Google Sheets read can temporarily lag just after a user is
+              // created. Preserve the password-free session snapshot until
+              // the next successful remote refresh, rather than bouncing the
+              // user back to the login screen.
+              const cachedSessionUser = readStoredSessionUser();
+              setUsers(cachedSessionUser
+                ? upsertAuthenticatedUser(syncResult.users, cachedSessionUser)
+                : syncResult.users);
+            } else {
+              setUsers(syncResult.users);
+              if (refreshedCurrentUser) storeSessionUser(refreshedCurrentUser);
+            }
+          }
           if (syncResult.studentProfiles) setStudentProfiles(syncResult.studentProfiles);
           if (syncResult.classes) setClasses(syncResult.classes);
           if (syncResult.subjects) setSubjects(syncResult.subjects);
@@ -2616,6 +2665,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setIsAuthenticated(true);
     localStorage.setItem(`${STORAGE_KEY}_isAuthenticated`, 'true');
     localStorage.setItem(`${STORAGE_KEY}_currentUserId`, authenticatedUser.id);
+    storeSessionUser(authenticatedUser);
     return { success: true, mustChangePassword: authenticatedUser.mustChangePassword };
   };
 
@@ -2650,6 +2700,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         return upsertAuthenticatedUser(prev, updatedUser);
       });
       setCurrentUserId(updatedUser.id);
+      storeSessionUser(updatedUser);
 
       return { success: true, message: 'Şifreniz başarıyla güncellendi.' };
     } catch (error) {
@@ -2662,7 +2713,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const logout = () => {
     setIsAuthenticated(false);
-    localStorage.setItem(`${STORAGE_KEY}_isAuthenticated`, 'false');
+    clearStoredSession();
   };
 
   const updateStudentProfile = (studentId: string, updates: Partial<StudentProfile>) => {
