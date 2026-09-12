@@ -3119,6 +3119,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         notifications,
         auditLogs,
         addStudent,
+        addTeacher,
         updateStudentProfile,
         addResource,
         updateResource,
