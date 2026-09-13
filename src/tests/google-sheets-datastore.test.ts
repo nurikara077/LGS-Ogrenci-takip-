@@ -1,6 +1,10 @@
-import {beforeEach, describe, expect, it, vi} from 'vitest';
-import {extractRows, GoogleSheetsDataStore} from '../repositories/google/GoogleSheetsDataStore';
-import {LocalStorageDataStore} from '../repositories/local/LocalStorageDataStore';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  extractRows,
+  GOOGLE_SHEETS_READ_CACHE_TTL_MS,
+  GoogleSheetsDataStore,
+} from '../repositories/google/GoogleSheetsDataStore';
+import { LocalStorageDataStore } from '../repositories/local/LocalStorageDataStore';
 
 function response(body: unknown, ok = true) {
   return Promise.resolve({
@@ -17,12 +21,12 @@ describe('GoogleSheetsDataStore', () => {
   });
 
   it('Apps Script iç içe liste yanıtlarını da satır dizisine dönüştürür', () => {
-    expect(extractRows({success: true, result: {rows: [{id: 'student-1'}]}}))
-      .toEqual([{id: 'student-1'}]);
+    expect(extractRows({ success: true, result: { rows: [{ id: 'student-1' }] } }))
+      .toEqual([{ id: 'student-1' }]);
   });
 
   it('Kurumlar listesini mevcut Organization modeline dönüştürür', async () => {
-    const fetchMock = vi.fn(() => response({success: true, data: [{id: 'org-1', ad: 'Tarhan Koleji', kod: 'TARHAN'}]}));
+    const fetchMock = vi.fn(() => response({ success: true, data: [{ id: 'org-1', ad: 'Tarhan Koleji', kod: 'TARHAN' }] }));
     vi.stubGlobal('fetch', fetchMock);
     const store = new GoogleSheetsDataStore(fallback);
 
@@ -35,26 +39,207 @@ describe('GoogleSheetsDataStore', () => {
     }]);
     expect(fetchMock).toHaveBeenCalledWith('/api/sheets', expect.objectContaining({
       method: 'POST',
-      body: JSON.stringify({action: 'list', entity: 'Kurumlar'}),
+      body: JSON.stringify({ action: 'list', entity: 'Kurumlar' }),
     }));
+  });
+
+  it('tek snapshot isteğiyle dokuz Google koleksiyonunu map eder', async () => {
+    const fetchMock = vi.fn(() => response({
+      success: true,
+      data: {
+        organizations: [{ id: 'org-1', ad: 'Tarhan Koleji', kod: 'TARHAN' }],
+        users: [{ id: 'user-1', email: 'student@example.com', fullName: 'Student', role: 'STUDENT' }],
+        studentProfiles: [{ id: 'sp-1', userId: 'user-1', sinifId: 'class-1' }],
+        teacherProfiles: [{ id: 'tp-1', userId: 'teacher-1', bransDersId: 'sub-1' }],
+        teacherClassRelations: [{ id: 'tcr-1', teacherId: 'tp-1', classId: 'class-1', subjectId: 'sub-1' }],
+        classes: [{ id: 'class-1', kurumId: 'org-1', sinifAdi: '8-A', sinifSeviyesi: 8, akademikYil: '2026-2027' }],
+        subjects: [{ id: 'sub-1', name: 'Matematik', code: 'MAT' }],
+        resources: [{ id: 'resource-1', dersId: 'sub-1', baslik: 'Test' }],
+        resourceTopics: [{ id: 'topic-1', kaynakId: 'resource-1', baslik: 'Konu' }],
+      },
+    }));
+    vi.stubGlobal('fetch', fetchMock);
+    const store = new GoogleSheetsDataStore(fallback);
+
+    await expect(store.getInitialSnapshot()).resolves.toMatchObject({
+      organizations: [{ id: 'org-1' }],
+      users: [{ id: 'user-1' }],
+      studentProfiles: [{ id: 'sp-1', classId: 'class-1' }],
+      teacherProfiles: [{ id: 'tp-1', branchSubjectId: 'sub-1' }],
+      teacherClassRelations: [{ id: 'tcr-1' }],
+      classes: [{ id: 'class-1' }],
+      subjects: [{ id: 'sub-1' }],
+      resources: [{ id: 'resource-1', title: 'Test' }],
+      resourceTopics: [{ id: 'topic-1', resourceId: 'resource-1' }],
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock).toHaveBeenCalledWith('/api/sheets', expect.objectContaining({
+      body: JSON.stringify({ action: 'snapshot' }),
+    }));
+  });
+
+  it('eşzamanlı snapshot okumalarını tek network isteğinde birleştirir', async () => {
+    let releaseSnapshot!: () => void;
+    const snapshotBlocked = new Promise<void>((resolve) => { releaseSnapshot = resolve; });
+    const snapshot = {
+      organizations: [], users: [], studentProfiles: [], teacherProfiles: [],
+      teacherClassRelations: [], classes: [], subjects: [], resources: [], resourceTopics: [],
+    };
+    const fetchMock = vi.fn(async () => {
+      await snapshotBlocked;
+      return response({ success: true, data: snapshot });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    const store = new GoogleSheetsDataStore(fallback);
+
+    const first = store.getInitialSnapshot();
+    const second = store.getInitialSnapshot();
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+    releaseSnapshot();
+    await expect(Promise.all([first, second])).resolves.toHaveLength(2);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('aynı entity için eş zamanlı getAll çağrılarını tek network isteğinde birleştirir', async () => {
+    let releaseList!: () => void;
+    const listBlocked = new Promise<void>((resolve) => { releaseList = resolve; });
+    const fetchMock = vi.fn(async () => {
+      await listBlocked;
+      return response({ success: true, data: [{ id: 'org-1', ad: 'Tarhan Koleji', kod: 'TARHAN' }] });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    const store = new GoogleSheetsDataStore(fallback);
+
+    const first = store.organizations.getAll();
+    const second = store.organizations.getAll();
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+    releaseList();
+
+    await expect(Promise.all([first, second])).resolves.toHaveLength(2);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('başarılı getAll sonrası TTL içinde memory cache kullanır', async () => {
+    const fetchMock = vi.fn(() => response({ success: true, data: [{ id: 'org-1', ad: 'Tarhan Koleji', kod: 'TARHAN' }] }));
+    vi.stubGlobal('fetch', fetchMock);
+    const store = new GoogleSheetsDataStore(fallback);
+
+    await store.organizations.getAll();
+    await store.organizations.getAll();
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('TTL dolduğunda aynı entity için yeni network isteği gönderir', async () => {
+    vi.useFakeTimers();
+    try {
+      const fetchMock = vi.fn(() => response({ success: true, data: [{ id: 'org-1', ad: 'Tarhan Koleji', kod: 'TARHAN' }] }));
+      vi.stubGlobal('fetch', fetchMock);
+      const store = new GoogleSheetsDataStore(fallback);
+
+      await store.organizations.getAll();
+      vi.advanceTimersByTime(GOOGLE_SHEETS_READ_CACHE_TTL_MS);
+      await store.organizations.getAll();
+
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('create sonrası ilgili entity cacheini invalidate eder', async () => {
+    const fetchMock = vi.fn()
+      .mockImplementationOnce(() => response({ success: true, data: [{ id: 'user-1', email: 'one@example.com' }] }))
+      .mockImplementationOnce(() => response({ success: true, data: { id: 'user-2', email: 'two@example.com', fullName: 'Two', role: 'STUDENT' } }))
+      .mockImplementationOnce(() => response({ success: true, data: [{ id: 'user-1', email: 'one@example.com' }, { id: 'user-2', email: 'two@example.com', fullName: 'Two', role: 'STUDENT' }] }));
+    vi.stubGlobal('fetch', fetchMock);
+    const store = new GoogleSheetsDataStore(fallback);
+
+    await store.users.getAll();
+    await store.users.create({ email: 'two@example.com', fullName: 'Two', role: 'STUDENT', createdAt: '2026-09-13T00:00:00.000Z', isActive: true });
+    await store.users.getAll();
+
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+  });
+
+  it('update sonrası ilgili entity cacheini invalidate eder', async () => {
+    const fetchMock = vi.fn()
+      .mockImplementationOnce(() => response({ success: true, data: [{ id: 'sp-1', userId: 'u-1' }] }))
+      .mockImplementationOnce(() => response({ success: true, data: { id: 'sp-1', userId: 'u-1', notes: 'Güncel' } }))
+      .mockImplementationOnce(() => response({ success: true, data: [{ id: 'sp-1', userId: 'u-1', notes: 'Güncel' }] }));
+    vi.stubGlobal('fetch', fetchMock);
+    const store = new GoogleSheetsDataStore(fallback);
+
+    await store.studentProfiles.getAll();
+    await store.studentProfiles.update('sp-1', { notes: 'Güncel' });
+    await store.studentProfiles.getAll();
+
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+  });
+
+  it('delete sonrası ilgili entity cacheini invalidate eder', async () => {
+    const fetchMock = vi.fn()
+      .mockImplementationOnce(() => response({ success: true, data: [{ id: 'tp-1', userId: 'u-1', branchSubjectId: 'sub-1' }] }))
+      .mockImplementationOnce(() => response({ success: true, data: { success: true } }))
+      .mockImplementationOnce(() => response({ success: true, data: [] }));
+    vi.stubGlobal('fetch', fetchMock);
+    const store = new GoogleSheetsDataStore(fallback);
+
+    await store.teacherProfiles.getAll();
+    await store.teacherProfiles.delete('tp-1');
+    await store.teacherProfiles.getAll();
+
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+  });
+
+  it('farklı entity cacheleri birbirini etkilemez', async () => {
+    const fetchMock = vi.fn()
+      .mockImplementationOnce(() => response({ success: true, data: [{ id: 'class-1', kurumId: 'org-1', sinifAdi: '8-A', sinifSeviyesi: 8, akademikYil: '2026-2027' }] }))
+      .mockImplementationOnce(() => response({ success: true, data: [{ id: 'subject-1', name: 'Matematik', code: 'MAT' }] }));
+    vi.stubGlobal('fetch', fetchMock);
+    const store = new GoogleSheetsDataStore(fallback);
+
+    await store.classes.getAll();
+    await store.subjects.getAll();
+    await store.classes.getAll();
+    await store.subjects.getAll();
+
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it('başarısız request cachee yazılmaz ve başarısız in-flight Promise temizlenir', async () => {
+    const fetchMock = vi.fn()
+      .mockImplementationOnce(() => Promise.reject(new TypeError('network failure')))
+      .mockImplementationOnce(() => response({ success: true, data: [{ id: 'org-1', ad: 'Tarhan Koleji', kod: 'TARHAN' }] }));
+    vi.stubGlobal('fetch', fetchMock);
+    const store = new GoogleSheetsDataStore(fallback);
+
+    await expect(store.organizations.getAll()).rejects.toThrow('Google Sheets servisine ulaşılamadı');
+    await expect(store.organizations.getAll()).resolves.toHaveLength(1);
+
+    expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
   it('Siniflar ve Dersler listelerini uygulama modellerine dönüştürür', async () => {
     const fetchMock = vi.fn()
-      .mockImplementationOnce(() => response({success: true, data: [{
-        id: 'class-8b',
-        kurumId: 'kurum-1',
-        sinifAdi: '8-B',
-        sinifSeviyesi: '8',
-        akademikYil: '2026-2027',
-      }]}))
-      .mockImplementationOnce(() => response({success: true, data: [{
-        id: 'sub-fen',
-        name: 'Fen Bilimleri',
-        code: 'FEN',
-        colorHex: '#059669',
-        isCustom: false,
-      }]}));
+      .mockImplementationOnce(() => response({
+        success: true, data: [{
+          id: 'class-8b',
+          kurumId: 'kurum-1',
+          sinifAdi: '8-B',
+          sinifSeviyesi: '8',
+          akademikYil: '2026-2027',
+        }]
+      }))
+      .mockImplementationOnce(() => response({
+        success: true, data: [{
+          id: 'sub-fen',
+          name: 'Fen Bilimleri',
+          code: 'FEN',
+          colorHex: '#059669',
+          isCustom: false,
+        }]
+      }));
     vi.stubGlobal('fetch', fetchMock);
     const store = new GoogleSheetsDataStore(fallback);
 
@@ -74,10 +259,10 @@ describe('GoogleSheetsDataStore', () => {
     }]);
 
     expect(fetchMock).toHaveBeenNthCalledWith(1, '/api/sheets', expect.objectContaining({
-      body: JSON.stringify({action: 'list', entity: 'Siniflar'}),
+      body: JSON.stringify({ action: 'list', entity: 'Siniflar' }),
     }));
     expect(fetchMock).toHaveBeenNthCalledWith(2, '/api/sheets', expect.objectContaining({
-      body: JSON.stringify({action: 'list', entity: 'Dersler'}),
+      body: JSON.stringify({ action: 'list', entity: 'Dersler' }),
     }));
   });
 
@@ -86,44 +271,48 @@ describe('GoogleSheetsDataStore', () => {
     vi.stubGlobal('fetch', fetchMock);
     const store = new GoogleSheetsDataStore(fallback);
 
-    await expect(store.classes.update('class-8b', {academicYear: '2027-2028'}))
+    await expect(store.classes.update('class-8b', { academicYear: '2027-2028' }))
       .rejects.toThrow('henüz desteklenmiyor');
-    await expect(store.subjects.create({name: 'Matematik', code: 'MAT', colorHex: '#2563EB'}))
+    await expect(store.subjects.create({ name: 'Matematik', code: 'MAT', colorHex: '#2563EB' }))
       .rejects.toThrow('henüz desteklenmiyor');
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it('Ogrenciler update işlemini id ve data ile gönderir', async () => {
-    const fetchMock = vi.fn(() => response({success: true, data: {id: 'sp-1', userId: 'u-1', notes: 'Güncel'}}));
+    const fetchMock = vi.fn(() => response({ success: true, data: { id: 'sp-1', userId: 'u-1', notes: 'Güncel' } }));
     vi.stubGlobal('fetch', fetchMock);
     const store = new GoogleSheetsDataStore(fallback);
 
-    await expect(store.studentProfiles.update('sp-1', {notes: 'Güncel'})).resolves.toMatchObject({
+    await expect(store.studentProfiles.update('sp-1', { notes: 'Güncel' })).resolves.toMatchObject({
       id: 'sp-1',
       notes: 'Güncel',
     });
     expect(fetchMock).toHaveBeenCalledWith('/api/sheets', expect.objectContaining({
-      body: JSON.stringify({action: 'update', entity: 'Ogrenciler', id: 'sp-1', data: {notes: 'Güncel'}}),
+      body: JSON.stringify({ action: 'update', entity: 'Ogrenciler', id: 'sp-1', data: { notes: 'Güncel' } }),
     }));
   });
 
   it('yeni kullanıcı ve öğrenci kayıtlarını ilgili Google Sheets sekmelerine gönderir', async () => {
     const fetchMock = vi.fn()
-      .mockImplementationOnce(() => response({success: true, data: {
-        id: 'user-student-1',
-        email: 'yeni.ogrenci@okul.k12.tr',
-        fullName: 'Yeni Öğrenci',
-        role: 'STUDENT',
-        organizationId: 'org-1',
-        createdAt: '2026-09-09T00:00:00.000Z',
-        isActive: true,
-      }}))
-      .mockImplementationOnce(() => response({success: true, data: {
-        id: 'sp-1',
-        userId: 'user-student-1',
-        studentNumber: '100',
-        organizationId: 'org-1',
-      }}));
+      .mockImplementationOnce(() => response({
+        success: true, data: {
+          id: 'user-student-1',
+          email: 'yeni.ogrenci@okul.k12.tr',
+          fullName: 'Yeni Öğrenci',
+          role: 'STUDENT',
+          organizationId: 'org-1',
+          createdAt: '2026-09-09T00:00:00.000Z',
+          isActive: true,
+        }
+      }))
+      .mockImplementationOnce(() => response({
+        success: true, data: {
+          id: 'sp-1',
+          userId: 'user-student-1',
+          studentNumber: '100',
+          organizationId: 'org-1',
+        }
+      }));
     vi.stubGlobal('fetch', fetchMock);
     const store = new GoogleSheetsDataStore(fallback);
 
@@ -182,9 +371,9 @@ describe('GoogleSheetsDataStore', () => {
       organizationId: 'kurum-1',
     };
     const fetchMock = vi.fn()
-      .mockImplementationOnce(() => response({success: true, data: []}))
-      .mockImplementationOnce(() => response({success: true, data: persistedProfile}))
-      .mockImplementationOnce(() => response({success: true, data: [persistedProfile]}));
+      .mockImplementationOnce(() => response({ success: true, data: [] }))
+      .mockImplementationOnce(() => response({ success: true, data: persistedProfile }))
+      .mockImplementationOnce(() => response({ success: true, data: [persistedProfile] }));
     vi.stubGlobal('fetch', fetchMock);
     const store = new GoogleSheetsDataStore(fallback);
 
@@ -195,12 +384,12 @@ describe('GoogleSheetsDataStore', () => {
       branch: 'Fen Bilimleri',
       isIndependent: false,
       organizationId: 'kurum-1',
-    })).resolves.toMatchObject({id: 'tp-1', userId: 'user-teacher-1'});
+    })).resolves.toMatchObject({ id: 'tp-1', userId: 'user-teacher-1' });
     await expect(store.teacherProfiles.getByUserId('user-teacher-1'))
       .resolves.toEqual(persistedProfile);
 
     expect(fetchMock).toHaveBeenNthCalledWith(1, '/api/sheets', expect.objectContaining({
-      body: JSON.stringify({action: 'list', entity: 'Ogretmenler'}),
+      body: JSON.stringify({ action: 'list', entity: 'Ogretmenler' }),
     }));
     expect(fetchMock).toHaveBeenNthCalledWith(2, '/api/sheets', expect.objectContaining({
       body: JSON.stringify({
@@ -217,15 +406,17 @@ describe('GoogleSheetsDataStore', () => {
       }),
     }));
     expect(fetchMock).toHaveBeenNthCalledWith(3, '/api/sheets', expect.objectContaining({
-      body: JSON.stringify({action: 'list', entity: 'Ogretmenler'}),
+      body: JSON.stringify({ action: 'list', entity: 'Ogretmenler' }),
     }));
   });
 
   it('aynı userId için ikinci öğretmen profilini create çağrısı yapmadan reddeder', async () => {
-    const fetchMock = vi.fn(() => response({success: true, data: [{
-      id: 'tp-existing', userId: 'user-teacher-1', branchSubjectId: 'sub-mat', branch: 'Matematik',
-      isIndependent: false, organizationId: 'kurum-1',
-    }]}));
+    const fetchMock = vi.fn(() => response({
+      success: true, data: [{
+        id: 'tp-existing', userId: 'user-teacher-1', branchSubjectId: 'sub-mat', branch: 'Matematik',
+        isIndependent: false, organizationId: 'kurum-1',
+      }]
+    }));
     vi.stubGlobal('fetch', fetchMock);
     const store = new GoogleSheetsDataStore(fallback);
 
@@ -235,7 +426,7 @@ describe('GoogleSheetsDataStore', () => {
 
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(fetchMock).toHaveBeenCalledWith('/api/sheets', expect.objectContaining({
-      body: JSON.stringify({action: 'list', entity: 'Ogretmenler'}),
+      body: JSON.stringify({ action: 'list', entity: 'Ogretmenler' }),
     }));
   });
 
@@ -243,15 +434,17 @@ describe('GoogleSheetsDataStore', () => {
     let releaseList!: () => void;
     const listBlocked = new Promise<void>((resolve) => { releaseList = resolve; });
     const fetchMock = vi.fn(async (_url: string, options?: RequestInit) => {
-      const body = JSON.parse(String(options?.body)) as {action: string};
+      const body = JSON.parse(String(options?.body)) as { action: string };
       if (body.action === 'list') {
         await listBlocked;
-        return response({success: true, data: []});
+        return response({ success: true, data: [] });
       }
-      return response({success: true, data: {
-        id: 'tp-concurrent', userId: 'user-concurrent', branchSubjectId: 'sub-mat',
-        branch: 'Matematik', isIndependent: false, organizationId: 'kurum-1',
-      }});
+      return response({
+        success: true, data: {
+          id: 'tp-concurrent', userId: 'user-concurrent', branchSubjectId: 'sub-mat',
+          branch: 'Matematik', isIndependent: false, organizationId: 'kurum-1',
+        }
+      });
     });
     vi.stubGlobal('fetch', fetchMock);
     const store = new GoogleSheetsDataStore(fallback);
@@ -264,7 +457,7 @@ describe('GoogleSheetsDataStore', () => {
     await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
     await expect(store.teacherProfiles.create(profile)).rejects.toThrow('Bu kullanıcı için öğretmen profili zaten kayıtlı.');
     releaseList();
-    await expect(firstCreate).resolves.toMatchObject({id: 'tp-concurrent', userId: 'user-concurrent'});
+    await expect(firstCreate).resolves.toMatchObject({ id: 'tp-concurrent', userId: 'user-concurrent' });
 
     const createCalls = fetchMock.mock.calls.filter(([, options]) =>
       JSON.parse(String(options?.body)).action === 'create'
@@ -274,10 +467,12 @@ describe('GoogleSheetsDataStore', () => {
 
   it('öğretmen-sınıf ilişkisini OgretmenSinifIliskileri sekmesine yazar ve ID alanlarını korur', async () => {
     const fetchMock = vi.fn()
-      .mockImplementationOnce(() => response({success: true, data: []}))
-      .mockImplementationOnce(() => response({success: true, data: {
-        id: 'tcr-1', teacherId: 'tp-1', classId: 'class-8a', subjectId: 'subject-fen', createdAt: '2026-09-12T00:00:00.000Z',
-      }}));
+      .mockImplementationOnce(() => response({ success: true, data: [] }))
+      .mockImplementationOnce(() => response({
+        success: true, data: {
+          id: 'tcr-1', teacherId: 'tp-1', classId: 'class-8a', subjectId: 'subject-fen', createdAt: '2026-09-12T00:00:00.000Z',
+        }
+      }));
     vi.stubGlobal('fetch', fetchMock);
     const store = new GoogleSheetsDataStore(fallback);
 
@@ -289,10 +484,10 @@ describe('GoogleSheetsDataStore', () => {
       organizationId: 'kurum-1',
       isActive: true,
       createdAt: '2026-09-12T00:00:00.000Z',
-    })).resolves.toMatchObject({id: 'tcr-1', teacherId: 'tp-1', classId: 'class-8a', subjectId: 'subject-fen'});
+    })).resolves.toMatchObject({ id: 'tcr-1', teacherId: 'tp-1', classId: 'class-8a', subjectId: 'subject-fen' });
 
     expect(fetchMock).toHaveBeenNthCalledWith(1, '/api/sheets', expect.objectContaining({
-      body: JSON.stringify({action: 'list', entity: 'OgretmenSinifIliskileri'}),
+      body: JSON.stringify({ action: 'list', entity: 'OgretmenSinifIliskileri' }),
     }));
     expect(fetchMock).toHaveBeenNthCalledWith(2, '/api/sheets', expect.objectContaining({
       body: JSON.stringify({
@@ -319,11 +514,11 @@ describe('GoogleSheetsDataStore', () => {
   });
 
   it('geçersiz JSON ve API hatasını anlaşılır Error olarak döndürür', async () => {
-    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve({ok: true, text: () => Promise.resolve('not-json')})));
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve({ ok: true, text: () => Promise.resolve('not-json') })));
     const store = new GoogleSheetsDataStore(fallback);
     await expect(store.organizations.getAll()).rejects.toThrow('geçerli JSON');
 
-    vi.stubGlobal('fetch', vi.fn(() => response({success: false, error: 'Yetkisiz token'}, false)));
+    vi.stubGlobal('fetch', vi.fn(() => response({ success: false, error: 'Yetkisiz token' }, false)));
     await expect(store.organizations.getAll()).rejects.toThrow('Yetkisiz token');
   });
 });

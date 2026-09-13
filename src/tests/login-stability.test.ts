@@ -1,21 +1,23 @@
 import React from 'react';
-import {renderToString} from 'react-dom/server';
-import {describe, expect, it, vi} from 'vitest';
+import { renderToString } from 'react-dom/server';
+import { describe, expect, it, vi } from 'vitest';
 import {
   AppProvider,
   readApiPayload,
+  readStoredGoogleSnapshot,
   readStoredSessionUser,
   reconcileTeacherProfiles,
   resolveGoogleSheetsSyncResults,
   resolveSubjectsForUi,
   sanitizeUsersForStorage,
   storeSessionUser,
+  storeGoogleSnapshot,
   upsertAuthenticatedUser,
   useApp,
 } from '../context/AppContext';
-import {User} from '../types';
-import {acquireTeacherSaveLock, isUserInOrganization, teacherSaveButtonState} from '../components/admin/AdminTeachersView';
-import {canUseInitialPasswordQuickLogin} from '../components/auth/LoginView';
+import { User } from '../types';
+import { acquireTeacherSaveLock, isUserInOrganization, teacherSaveButtonState } from '../components/admin/AdminTeachersView';
+import { canUseInitialPasswordQuickLogin } from '../components/auth/LoginView';
 
 const admin: User = {
   id: 'admin-nuri-kara',
@@ -50,9 +52,9 @@ const inactiveStudent: User = {
 describe('Google Sheets giriş listesi kararlılığı', () => {
   it('kullanıcı sorgusu hata verirse mevcut users ve studentProfiles state değerlerini korur', () => {
     const result = resolveGoogleSheetsSyncResults(
-      {status: 'fulfilled', value: []},
-      {status: 'rejected', reason: new Error('Kullanıcı sorgusu başarısız')},
-      {status: 'fulfilled', value: []},
+      { status: 'fulfilled', value: [] },
+      { status: 'rejected', reason: new Error('Kullanıcı sorgusu başarısız') },
+      { status: 'fulfilled', value: [] },
       admin,
     );
 
@@ -63,9 +65,9 @@ describe('Google Sheets giriş listesi kararlılığı', () => {
 
   it('organizasyon veya profil sorgusu hata verse de başarılı aktif kullanıcı listesini korur', () => {
     const result = resolveGoogleSheetsSyncResults(
-      {status: 'rejected', reason: new Error('Organizasyon sorgusu başarısız')},
-      {status: 'fulfilled', value: [activeStudent, inactiveStudent]},
-      {status: 'rejected', reason: new Error('Profil sorgusu başarısız')},
+      { status: 'rejected', reason: new Error('Organizasyon sorgusu başarısız') },
+      { status: 'fulfilled', value: [activeStudent, inactiveStudent] },
+      { status: 'rejected', reason: new Error('Profil sorgusu başarısız') },
       admin,
     );
 
@@ -76,12 +78,14 @@ describe('Google Sheets giriş listesi kararlılığı', () => {
 
   it('pasif kullanıcıları çıkarır, admini korur ve profilleri aktif userId ile sınırlar', () => {
     const result = resolveGoogleSheetsSyncResults(
-      {status: 'fulfilled', value: []},
-      {status: 'fulfilled', value: [activeStudent, inactiveStudent]},
-      {status: 'fulfilled', value: [
-        {id: 'sp-active', userId: activeStudent.id},
-        {id: 'sp-inactive', userId: inactiveStudent.id},
-      ]},
+      { status: 'fulfilled', value: [] },
+      { status: 'fulfilled', value: [activeStudent, inactiveStudent] },
+      {
+        status: 'fulfilled', value: [
+          { id: 'sp-active', userId: activeStudent.id },
+          { id: 'sp-inactive', userId: inactiveStudent.id },
+        ]
+      },
       admin,
     );
 
@@ -105,12 +109,12 @@ describe('Google Sheets giriş listesi kararlılığı', () => {
     }];
 
     const result = resolveGoogleSheetsSyncResults(
-      {status: 'fulfilled', value: []},
-      {status: 'fulfilled', value: []},
-      {status: 'fulfilled', value: []},
+      { status: 'fulfilled', value: [] },
+      { status: 'fulfilled', value: [] },
+      { status: 'fulfilled', value: [] },
       admin,
-      {status: 'fulfilled', value: remoteClasses},
-      {status: 'fulfilled', value: remoteSubjects},
+      { status: 'fulfilled', value: remoteClasses },
+      { status: 'fulfilled', value: remoteSubjects },
     );
 
     expect(result.classes).toEqual(remoteClasses);
@@ -133,7 +137,7 @@ describe('Google Sheets giriş listesi kararlılığı', () => {
       fullName: 'Emre Aktas',
       role: 'TEACHER',
     };
-    const duplicateWithoutProfile: User = {...profileUser, id: 'user-teacher-duplicate'};
+    const duplicateWithoutProfile: User = { ...profileUser, id: 'user-teacher-duplicate' };
     const profiles = [{
       id: 'tp-emre',
       userId: profileUser.id,
@@ -144,34 +148,34 @@ describe('Google Sheets giriş listesi kararlılığı', () => {
     }];
 
     const result = resolveGoogleSheetsSyncResults(
-      {status: 'fulfilled', value: []},
-      {status: 'fulfilled', value: [duplicateWithoutProfile, profileUser]},
-      {status: 'fulfilled', value: []},
+      { status: 'fulfilled', value: [] },
+      { status: 'fulfilled', value: [duplicateWithoutProfile, profileUser] },
+      { status: 'fulfilled', value: [] },
       admin,
       undefined,
       undefined,
-      {status: 'fulfilled', value: profiles},
+      { status: 'fulfilled', value: profiles },
     );
 
     expect(result.users?.map((user) => user.id)).toEqual([admin.id, profileUser.id]);
     expect(result.teacherProfiles).toEqual(profiles);
-    expect(reconcileTeacherProfiles([profileUser], [...profiles, {...profiles[0], id: 'tp-duplicate'}]))
+    expect(reconcileTeacherProfiles([profileUser], [...profiles, { ...profiles[0], id: 'tp-duplicate' }]))
       .toEqual(profiles);
   });
 
   it('yalnız kurum-1 öğretmenlerini kurum listesine dahil eder', () => {
-    const validTeacher = {...activeStudent, id: 'teacher-1', role: 'TEACHER' as const, organizationId: 'kurum-1'};
-    const legacyTeacher = {...validTeacher, id: 'teacher-legacy', organizationId: 'org-1'};
+    const validTeacher = { ...activeStudent, id: 'teacher-1', role: 'TEACHER' as const, organizationId: 'kurum-1' };
+    const legacyTeacher = { ...validTeacher, id: 'teacher-legacy', organizationId: 'org-1' };
     expect(isUserInOrganization(validTeacher, admin, [])).toBe(true);
     expect(isUserInOrganization(legacyTeacher, admin, [])).toBe(false);
   });
 
   it('öğretmen kaydı sürerken düğmeyi kilitler ve hızlı girişi yalnız ilk şifre hesabına açar', () => {
-    expect(teacherSaveButtonState(true)).toEqual({disabled: true, label: 'Kaydediliyor…'});
-    expect(teacherSaveButtonState(false)).toEqual({disabled: false, label: 'Öğretmeni Kaydet'});
-    expect(canUseInitialPasswordQuickLogin({mustChangePassword: true})).toBe(true);
-    expect(canUseInitialPasswordQuickLogin({mustChangePassword: false})).toBe(false);
-    const lock = {current: false};
+    expect(teacherSaveButtonState(true)).toEqual({ disabled: true, label: 'Kaydediliyor…' });
+    expect(teacherSaveButtonState(false)).toEqual({ disabled: false, label: 'Öğretmeni Kaydet' });
+    expect(canUseInitialPasswordQuickLogin({ mustChangePassword: true })).toBe(true);
+    expect(canUseInitialPasswordQuickLogin({ mustChangePassword: false })).toBe(false);
+    const lock = { current: false };
     expect(acquireTeacherSaveLock(lock)).toBe(true);
     expect(acquireTeacherSaveLock(lock)).toBe(false);
   });
@@ -196,8 +200,8 @@ describe('Google Sheets giriş listesi kararlılığı', () => {
 
   it('kullanıcı LocalStorage verisine passwordHash yazmaz', () => {
     const usersWithRuntimeHash = [
-      {...activeStudent, passwordHash: 'secret-hash'},
-    ] as Array<User & {passwordHash: string}>;
+      { ...activeStudent, passwordHash: 'secret-hash' },
+    ] as Array<User & { passwordHash: string }>;
     const serialized = JSON.stringify(sanitizeUsersForStorage(usersWithRuntimeHash));
 
     expect(serialized).not.toContain('passwordHash');
@@ -213,11 +217,58 @@ describe('Google Sheets giriş listesi kararlılığı', () => {
     });
 
     try {
-      storeSessionUser({...activeStudent, passwordHash: 'never-store-this'} as User);
+      storeSessionUser({ ...activeStudent, passwordHash: 'never-store-this' } as User);
       const restored = readStoredSessionUser();
 
-      expect(restored).toMatchObject({id: activeStudent.id, email: activeStudent.email});
+      expect(restored).toMatchObject({ id: activeStudent.id, email: activeStudent.email });
       expect(JSON.stringify([...storage.values()])).not.toContain('never-store-this');
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('Google Sheets snapshotını parola özeti olmadan saklar ve geri yükler', () => {
+    const storage = new Map<string, string>();
+    vi.stubGlobal('localStorage', {
+      getItem: (key: string) => storage.get(key) ?? null,
+      setItem: (key: string, value: string) => storage.set(key, value),
+      removeItem: (key: string) => storage.delete(key),
+    });
+
+    try {
+      storeGoogleSnapshot({
+        organizations: [],
+        users: [{ ...activeStudent, passwordHash: 'never-store-this' } as User],
+        studentProfiles: [],
+        teacherProfiles: [],
+        teacherClassRelations: [],
+        classes: [],
+        subjects: [],
+        resources: [],
+        resourceTopics: [],
+      });
+
+      const restored = readStoredGoogleSnapshot();
+      expect(restored?.users).toEqual([activeStudent]);
+      expect(JSON.stringify([...storage.values()])).not.toContain('passwordHash');
+      expect(JSON.stringify([...storage.values()])).not.toContain('never-store-this');
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('eksik Google Sheets snapshotını geçersiz kabul eder', () => {
+    const storage = new Map<string, string>([
+      ['ogrenci_takip_state_v3_googleSnapshot_v1', JSON.stringify({ version: 1, savedAt: '2026-09-13T00:00:00.000Z', users: [] })],
+    ]);
+    vi.stubGlobal('localStorage', {
+      getItem: (key: string) => storage.get(key) ?? null,
+      setItem: (key: string, value: string) => storage.set(key, value),
+      removeItem: (key: string) => storage.delete(key),
+    });
+
+    try {
+      expect(readStoredGoogleSnapshot()).toBeUndefined();
     } finally {
       vi.unstubAllGlobals();
     }
@@ -226,7 +277,7 @@ describe('Google Sheets giriş listesi kararlılığı', () => {
   it('auth route SPA HTML döndürürse anlaşılır deployment hatası üretir', async () => {
     const response = new Response('<!DOCTYPE html><html><body>SPA fallback</body></html>', {
       status: 200,
-      headers: {'Content-Type': 'text/html; charset=utf-8'},
+      headers: { 'Content-Type': 'text/html; charset=utf-8' },
     });
 
     await expect(readApiPayload(response)).rejects.toThrow(
@@ -237,7 +288,7 @@ describe('Google Sheets giriş listesi kararlılığı', () => {
   it('JSON Content-Type ile bozuk body döndürülürse parse hatasını güvenli raporlar', async () => {
     const response = new Response('<not-json>', {
       status: 502,
-      headers: {'Content-Type': 'application/json'},
+      headers: { 'Content-Type': 'application/json' },
     });
 
     await expect(readApiPayload(response)).rejects.toThrow(
@@ -257,7 +308,7 @@ describe('Google Sheets giriş listesi kararlılığı', () => {
     });
     vi.stubGlobal('fetch', vi.fn(async () => new Response(
       '<!DOCTYPE html><html><body>SPA fallback</body></html>',
-      {status: 200, headers: {'Content-Type': 'text/html; charset=utf-8'}},
+      { status: 200, headers: { 'Content-Type': 'text/html; charset=utf-8' } },
     )));
     let changePassword: ReturnType<typeof useApp>['changePassword'] | undefined;
     const CaptureContext = () => {

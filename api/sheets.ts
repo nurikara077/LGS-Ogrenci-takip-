@@ -1,4 +1,4 @@
-type VercelRequest = {method?: string; body?: unknown};
+type VercelRequest = { method?: string; body?: unknown };
 type VercelResponse = {
   status: (code: number) => VercelResponse;
   json: (body: unknown) => VercelResponse;
@@ -37,7 +37,11 @@ function upstreamErrorMessage(payload: unknown): string | undefined {
 function omitPasswordHash(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(omitPasswordHash);
   if (!value || typeof value !== 'object') return value;
-  const {passwordHash: _passwordHash, ...safeRecord} = value as Record<string, unknown>;
+  const sensitiveKeys = new Set(['passwordHash', 'password', 'accessToken', 'refreshToken', 'apiToken', 'token', 'secret']);
+  const safeRecord = Object.fromEntries(
+    Object.entries(value as Record<string, unknown>)
+      .filter(([key]) => !sensitiveKeys.has(key))
+  );
   return Object.fromEntries(
     Object.entries(safeRecord).map(([key, nestedValue]) => [key, omitPasswordHash(nestedValue)])
   );
@@ -46,26 +50,27 @@ function omitPasswordHash(value: unknown): unknown {
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (req.method !== 'POST') {
     res.setHeader('Allow', 'POST');
-    return res.status(405).json({success: false, error: 'Yalnızca POST istekleri desteklenir.'});
+    return res.status(405).json({ success: false, error: 'Yalnızca POST istekleri desteklenir.' });
   }
 
   let body: Record<string, unknown>;
   try {
     body = (typeof req.body === 'string' ? JSON.parse(req.body) : req.body) as Record<string, unknown>;
   } catch {
-    return res.status(400).json({success: false, error: 'İstek gövdesi geçerli JSON değil.'});
+    return res.status(400).json({ success: false, error: 'İstek gövdesi geçerli JSON değil.' });
   }
-  if (!body || typeof body !== 'object' || typeof body.entity !== 'string' || !ALLOWED_ENTITIES.has(body.entity as typeof ALLOWED_ENTITIES extends Set<infer T> ? T : never)) {
-    return res.status(400).json({success: false, error: 'Geçersiz veya desteklenmeyen entity.'});
+  const isSnapshotRequest = body?.action === 'snapshot';
+  if (!body || typeof body !== 'object' || (!isSnapshotRequest && (typeof body.entity !== 'string' || !ALLOWED_ENTITIES.has(body.entity as typeof ALLOWED_ENTITIES extends Set<infer T> ? T : never)))) {
+    return res.status(400).json({ success: false, error: 'Geçersiz veya desteklenmeyen entity.' });
   }
 
   if (body.entity === 'Kullanicilar' && body.action === 'delete' && PROTECTED_ADMIN_USER_IDS.has(String(body.id))) {
-    return res.status(403).json({success: false, error: 'Ana kurum yöneticisi hesabı silinemez.'});
+    return res.status(403).json({ success: false, error: 'Ana kurum yöneticisi hesabı silinemez.' });
   }
 
   const token = process.env.GOOGLE_SHEETS_API_TOKEN;
   if (!token) {
-    return res.status(500).json({success: false, error: 'GOOGLE_SHEETS_API_TOKEN Vercel ortamında tanımlı değil.'});
+    return res.status(500).json({ success: false, error: 'GOOGLE_SHEETS_API_TOKEN Vercel ortamında tanımlı değil.' });
   }
 
   const controller = new AbortController();
@@ -73,8 +78,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   try {
     const upstream = await fetch(process.env.GOOGLE_SHEETS_API_URL || DEFAULT_APPS_SCRIPT_URL, {
       method: 'POST',
-      headers: {'Content-Type': 'application/json'},
-      body: JSON.stringify({...body, token}),
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ...body, token }),
       signal: controller.signal,
     });
     const contentType = upstream.headers?.get('content-type') || '';
@@ -97,7 +102,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     try {
       payload = JSON.parse(text);
     } catch {
-      return res.status(502).json({success: false, error: 'Apps Script geçerli JSON döndürmedi.'});
+      return res.status(502).json({ success: false, error: 'Apps Script geçerli JSON döndürmedi.' });
     }
     const upstreamFailed = !upstream.ok || (payload && typeof payload === 'object' && 'success' in payload && payload.success === false);
     if (upstreamFailed) {
@@ -107,15 +112,15 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         upstreamStatus: upstream.status,
       });
     }
-    const safePayload = body.entity === 'Kullanicilar' && (body.action === 'list' || body.action === 'get')
+    const safePayload = isSnapshotRequest || (body.entity === 'Kullanicilar' && (body.action === 'list' || body.action === 'get'))
       ? omitPasswordHash(payload)
       : payload;
     return res.status(200).json(safePayload);
   } catch (error) {
     if (error instanceof Error && error.name === 'AbortError') {
-      return res.status(504).json({success: false, error: 'Google Sheets isteği zaman aşımına uğradı.'});
+      return res.status(504).json({ success: false, error: 'Google Sheets isteği zaman aşımına uğradı.' });
     }
-    return res.status(502).json({success: false, error: errorMessage(error)});
+    return res.status(502).json({ success: false, error: errorMessage(error) });
   } finally {
     clearTimeout(timeout);
   }

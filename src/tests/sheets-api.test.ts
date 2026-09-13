@@ -1,4 +1,4 @@
-import {describe, expect, it, vi} from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import handler from '../../api/sheets';
 
 type MockResponse = {
@@ -31,11 +31,11 @@ describe('/api/sheets', () => {
 
     await handler({
       method: 'POST',
-      body: {action: 'delete', entity: 'Kullanicilar', id: 'admin-nuri-kara'},
+      body: { action: 'delete', entity: 'Kullanicilar', id: 'admin-nuri-kara' },
     }, result);
 
     expect(result.statusCode).toBe(403);
-    expect(result.body).toEqual({success: false, error: 'Ana kurum yöneticisi hesabı silinemez.'});
+    expect(result.body).toEqual({ success: false, error: 'Ana kurum yöneticisi hesabı silinemez.' });
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
@@ -45,13 +45,13 @@ describe('/api/sheets', () => {
     vi.stubGlobal('fetch', vi.fn(() => Promise.resolve({
       ok: false,
       status: 400,
-      text: () => Promise.resolve(JSON.stringify({success: false, error: 'Kullanicilar sekmesi bulunamadı.'})),
+      text: () => Promise.resolve(JSON.stringify({ success: false, error: 'Kullanicilar sekmesi bulunamadı.' })),
     })));
 
     const result = response();
     await handler({
       method: 'POST',
-      body: {action: 'create', entity: 'Kullanicilar', data: {id: 'u-1'}},
+      body: { action: 'create', entity: 'Kullanicilar', data: { id: 'u-1' } },
     }, result);
 
     expect(result.statusCode).toBe(400);
@@ -68,24 +68,90 @@ describe('/api/sheets', () => {
     vi.stubGlobal('fetch', vi.fn(() => Promise.resolve({
       ok: true,
       status: 200,
-      text: () => Promise.resolve(JSON.stringify({success: true, data: [{
-        id: 'user-1',
-        email: 'ogrenci@tarhankoleji.k12.tr',
-        passwordHash: 'secret-hash',
-        mustChangePassword: true,
-      }]})),
+      text: () => Promise.resolve(JSON.stringify({
+        success: true, data: [{
+          id: 'user-1',
+          email: 'ogrenci@tarhankoleji.k12.tr',
+          passwordHash: 'secret-hash',
+          mustChangePassword: true,
+        }]
+      })),
     })));
 
     for (const action of ['list', 'get']) {
       const result = response();
-      await handler({method: 'POST', body: {
-        action, entity: 'Kullanicilar', id: action === 'get' ? 'user-1' : undefined,
-      }}, result);
+      await handler({
+        method: 'POST', body: {
+          action, entity: 'Kullanicilar', id: action === 'get' ? 'user-1' : undefined,
+        }
+      }, result);
 
       expect(result.statusCode).toBe(200);
       expect(JSON.stringify(result.body)).not.toContain('passwordHash');
-      expect(result.body).toMatchObject({success: true, data: [{mustChangePassword: true}]});
+      expect(result.body).toMatchObject({ success: true, data: [{ mustChangePassword: true }] });
     }
+  });
+
+  it('snapshot action entity olmadan geçer ve tüm hassas alanları response içinden çıkarır', async () => {
+    vi.stubEnv('GOOGLE_SHEETS_API_TOKEN', 'test-token');
+    vi.stubEnv('GOOGLE_SHEETS_API_URL', 'https://example.test/apps-script');
+    const fetchMock = vi.fn(() => Promise.resolve({
+      ok: true,
+      status: 200,
+      text: () => Promise.resolve(JSON.stringify({
+        success: true, data: {
+          organizations: [],
+          users: [{
+            id: 'user-1',
+            passwordHash: 'hash',
+            password: 'password',
+            accessToken: 'access',
+            refreshToken: 'refresh',
+            apiToken: 'api',
+            token: 'token',
+            secret: 'secret',
+            fullName: 'User',
+          }],
+          studentProfiles: [],
+          teacherProfiles: [],
+          teacherClassRelations: [],
+          classes: [],
+          subjects: [],
+          resources: [],
+          resourceTopics: [],
+        }
+      })),
+    }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    const result = response();
+    await handler({ method: 'POST', body: { action: 'snapshot' } }, result);
+
+    expect(result.statusCode).toBe(200);
+    expect(fetchMock).toHaveBeenCalledWith('https://example.test/apps-script', expect.objectContaining({
+      body: JSON.stringify({ action: 'snapshot', token: 'test-token' }),
+    }));
+    const serialized = JSON.stringify(result.body);
+    expect(serialized).toContain('fullName');
+    expect(serialized).not.toContain('passwordHash');
+    expect(serialized).not.toContain('password');
+    expect(serialized).not.toContain('accessToken');
+    expect(serialized).not.toContain('refreshToken');
+    expect(serialized).not.toContain('apiToken');
+    expect(serialized).not.toContain('token');
+    expect(serialized).not.toContain('secret');
+  });
+
+  it('normal list action için entity validation devam eder', async () => {
+    vi.stubEnv('GOOGLE_SHEETS_API_TOKEN', 'test-token');
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+    const result = response();
+
+    await handler({ method: 'POST', body: { action: 'list' } }, result);
+
+    expect(result.statusCode).toBe(400);
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it('Apps Script HTML döndürürse 502 JSON hata üretir', async () => {
@@ -93,12 +159,12 @@ describe('/api/sheets', () => {
     vi.stubGlobal('fetch', vi.fn(() => Promise.resolve({
       ok: true,
       status: 200,
-      headers: new Headers({'Content-Type': 'text/html; charset=utf-8'}),
+      headers: new Headers({ 'Content-Type': 'text/html; charset=utf-8' }),
       text: () => Promise.resolve('<!DOCTYPE html><html><body>Google login</body></html>'),
     })));
 
     const result = response();
-    await handler({method: 'POST', body: {action: 'list', entity: 'Kullanicilar'}}, result);
+    await handler({ method: 'POST', body: { action: 'list', entity: 'Kullanicilar' } }, result);
 
     expect(result.statusCode).toBe(502);
     expect(result.body).toEqual({
@@ -115,9 +181,9 @@ describe('/api/sheets', () => {
     vi.stubGlobal('fetch', vi.fn(() => Promise.reject(abortError)));
 
     const result = response();
-    await handler({method: 'POST', body: {action: 'list', entity: 'Kullanicilar'}}, result);
+    await handler({ method: 'POST', body: { action: 'list', entity: 'Kullanicilar' } }, result);
 
     expect(result.statusCode).toBe(504);
-    expect(result.body).toEqual({success: false, error: 'Google Sheets isteği zaman aşımına uğradı.'});
+    expect(result.body).toEqual({ success: false, error: 'Google Sheets isteği zaman aşımına uğradı.' });
   });
 });

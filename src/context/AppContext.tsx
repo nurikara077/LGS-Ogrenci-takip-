@@ -25,6 +25,7 @@ import {
 import { MigrationService, MigrationSummary, BackupData } from '../services/migrationService';
 import { DEFAULT_SIMULATION_DATE } from '../utils/dateUtils';
 import { getDataStore, IDataStore } from '../repositories';
+import type { GoogleInitialSnapshot } from '../repositories/google/GoogleSheetsDataStore';
 import { createUniqueUserEmail, normalizeEmail } from '../utils/accountUtils';
 
 export interface TaskRealization {
@@ -326,8 +327,24 @@ interface AppContextType {
 const AppContext = createContext<AppContextType | undefined>(undefined);
 
 const STORAGE_KEY = 'ogrenci_takip_state_v3';
-const IS_GOOGLE_SHEETS_PROVIDER = (import.meta as ImportMeta & {env?: Record<string, string | undefined>}).env?.VITE_DATA_STORE_PROVIDER === 'GOOGLE_SHEETS';
+const IS_GOOGLE_SHEETS_PROVIDER = (import.meta as ImportMeta & { env?: Record<string, string | undefined> }).env?.VITE_DATA_STORE_PROVIDER === 'GOOGLE_SHEETS';
 const SESSION_USER_STORAGE_KEY = `${STORAGE_KEY}_sessionUser`;
+const GOOGLE_SNAPSHOT_STORAGE_KEY = `${STORAGE_KEY}_googleSnapshot_v1`;
+const GOOGLE_SNAPSHOT_VERSION = 1;
+
+export type GoogleSheetsSnapshot = {
+  version: 1;
+  savedAt: string;
+  organizations: Organization[];
+  users: User[];
+  studentProfiles: StudentProfile[];
+  teacherProfiles: TeacherProfile[];
+  teacherClassRelations: TeacherClassRelation[];
+  classes: Class[];
+  subjects: Subject[];
+  resources: Resource[];
+  resourceTopics: ResourceTopic[];
+};
 
 export function resolveGoogleSheetsSyncResults(
   organizationsResult: PromiseSettledResult<Organization[]>,
@@ -389,7 +406,7 @@ export function resolveGoogleSheetsSyncResults(
   const rejectedResult = [organizationsResult, usersResult, studentsResult, classesResult, subjectsResult, teachersResult, teacherClassRelationsResult, resourcesResult, resourceTopicsResult]
     .find((result) => result?.status === 'rejected') as PromiseRejectedResult | undefined;
 
-  return {organizations, users, studentProfiles, classes, subjects, teacherProfiles, teacherClassRelations, resources, resourceTopics, error: rejectedResult?.reason};
+  return { organizations, users, studentProfiles, classes, subjects, teacherProfiles, teacherClassRelations, resources, resourceTopics, error: rejectedResult?.reason };
 }
 
 export function reconcileTeacherProfiles(users: User[], profiles: TeacherProfile[]): TeacherProfile[] {
@@ -406,9 +423,63 @@ export function reconcileTeacherProfiles(users: User[], profiles: TeacherProfile
 
 export function sanitizeUsersForStorage(users: User[]): User[] {
   return users.map((user) => {
-    const {passwordHash: _passwordHash, ...safeUser} = user as User & {passwordHash?: unknown};
+    const { passwordHash: _passwordHash, ...safeUser } = user as User & { passwordHash?: unknown };
     return safeUser;
   });
+}
+
+export function readStoredGoogleSnapshot(): GoogleSheetsSnapshot | undefined {
+  try {
+    const raw = localStorage.getItem(GOOGLE_SNAPSHOT_STORAGE_KEY);
+    if (!raw) return undefined;
+    const parsed = JSON.parse(raw) as Partial<GoogleSheetsSnapshot>;
+    const collections = [
+      parsed.organizations,
+      parsed.users,
+      parsed.studentProfiles,
+      parsed.teacherProfiles,
+      parsed.teacherClassRelations,
+      parsed.classes,
+      parsed.subjects,
+      parsed.resources,
+      parsed.resourceTopics,
+    ];
+    if (parsed.version !== GOOGLE_SNAPSHOT_VERSION || typeof parsed.savedAt !== 'string' || collections.some((collection) => !Array.isArray(collection))) {
+      return undefined;
+    }
+    return {
+      version: GOOGLE_SNAPSHOT_VERSION,
+      savedAt: parsed.savedAt,
+      organizations: parsed.organizations!,
+      users: sanitizeUsersForStorage(parsed.users!),
+      studentProfiles: parsed.studentProfiles!,
+      teacherProfiles: parsed.teacherProfiles!,
+      teacherClassRelations: parsed.teacherClassRelations!,
+      classes: parsed.classes!,
+      subjects: parsed.subjects!,
+      resources: parsed.resources!,
+      resourceTopics: parsed.resourceTopics!,
+    };
+  } catch {
+    return undefined;
+  }
+}
+
+export function storeGoogleSnapshot(snapshot: Omit<GoogleSheetsSnapshot, 'version' | 'savedAt'>): void {
+  const payload: GoogleSheetsSnapshot = {
+    ...snapshot,
+    users: sanitizeUsersForStorage(snapshot.users),
+    version: GOOGLE_SNAPSHOT_VERSION,
+    savedAt: new Date().toISOString(),
+  };
+  const temporaryKey = `${GOOGLE_SNAPSHOT_STORAGE_KEY}_pending`;
+  try {
+    localStorage.setItem(temporaryKey, JSON.stringify(payload));
+    localStorage.setItem(GOOGLE_SNAPSHOT_STORAGE_KEY, JSON.stringify(payload));
+    localStorage.removeItem(temporaryKey);
+  } catch {
+    localStorage.removeItem(temporaryKey);
+  }
 }
 
 /** A missing or empty remote Dersler sheet must not leave assignment forms unusable. */
@@ -455,7 +526,7 @@ export function upsertAuthenticatedUser(users: User[], authenticatedUser: User):
   return [...users.filter((user) => user.id !== authenticatedUser.id), authenticatedUser];
 }
 
-type ApiPayload = {success?: boolean; error?: string; user?: User; created?: boolean};
+type ApiPayload = { success?: boolean; error?: string; user?: User; created?: boolean };
 
 export async function readApiPayload(response: Response): Promise<ApiPayload> {
   const contentType = response.headers.get('content-type') || '';
@@ -501,7 +572,22 @@ if (typeof window !== 'undefined' && window.localStorage) {
 }
 
 function loadLocalArray<T>(suffix: string, seed: T[]): T[] {
-  if (IS_GOOGLE_SHEETS_PROVIDER) return [...seed];
+  if (IS_GOOGLE_SHEETS_PROVIDER) {
+    const snapshot = readStoredGoogleSnapshot();
+    const snapshotKey: Record<string, keyof GoogleSheetsSnapshot> = {
+      organizations: 'organizations',
+      users: 'users',
+      studentProfiles: 'studentProfiles',
+      teacherProfiles: 'teacherProfiles',
+      tcr: 'teacherClassRelations',
+      classes: 'classes',
+      subjects: 'subjects',
+      resources: 'resources',
+      topics: 'resourceTopics',
+    };
+    const collection = snapshot?.[snapshotKey[suffix]];
+    return Array.isArray(collection) ? [...collection] as T[] : [...seed];
+  }
   const saved = localStorage.getItem(`${STORAGE_KEY}_${suffix}`);
   if (!saved) return [...seed];
   try {
@@ -542,7 +628,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [mustChangePassword, setMustChangePassword] = useState(false);
   const [authPassword, setAuthPassword] = useState('');
 
-  const [organizations, setOrganizations] = useState<Organization[]>(initialOrganizations);
+  const [organizations, setOrganizations] = useState<Organization[]>(() => loadLocalArray('organizations', initialOrganizations));
   const [classes, setClasses] = useState<Class[]>(() => {
     const loaded = loadLocalArray('classes', initialClasses);
     const classMap = new Map<string, Class>();
@@ -585,7 +671,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [dataStoreError, setDataStoreError] = useState<string>();
 
   useEffect(() => {
-    if (dataStore === getDataStore() && (import.meta as ImportMeta & {env?: Record<string, string | undefined>}).env?.VITE_DATA_STORE_PROVIDER === 'GOOGLE_SHEETS') {
+    if (dataStore === getDataStore() && (import.meta as ImportMeta & { env?: Record<string, string | undefined> }).env?.VITE_DATA_STORE_PROVIDER === 'GOOGLE_SHEETS') {
       setSyncStatus('SYNCING');
       const loadWithRetry = async <T,>(load: () => Promise<T>, attempts = 2): Promise<T> => {
         let lastError: unknown;
@@ -599,62 +685,86 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         throw lastError;
       };
 
+      const snapshotStore = dataStore as IDataStore & {
+        getInitialSnapshot: () => Promise<GoogleInitialSnapshot>;
+      };
       Promise.allSettled([
-        loadWithRetry(() => dataStore.organizations.getAll()),
-        loadWithRetry(() => dataStore.users.getAll()),
-        loadWithRetry(() => dataStore.studentProfiles.getAll()),
-        loadWithRetry(() => dataStore.teacherProfiles.getAll()),
-        loadWithRetry(() => dataStore.teacherClassRelations.getAll()),
-        loadWithRetry(() => dataStore.classes.getAll()),
-        loadWithRetry(() => dataStore.subjects.getAll()),
-        loadWithRetry(() => dataStore.resources.getAll()),
-        loadWithRetry(() => dataStore.resourceTopics.getAll()),
-      ]).then(([organizationsResult, usersResult, studentsResult, teachersResult, teacherClassRelationsResult, classesResult, subjectsResult, resourcesResult, resourceTopicsResult]) => {
-          const seedAdmin = initialUsers.find((user) => user.id === PROTECTED_ADMIN_USER_ID)!;
-          const syncResult = resolveGoogleSheetsSyncResults(
-            organizationsResult,
-            usersResult,
-            studentsResult,
-            seedAdmin,
-            classesResult,
-            subjectsResult,
-            teachersResult,
-            teacherClassRelationsResult,
-            resourcesResult,
-            resourceTopicsResult,
-          );
-          if (syncResult.organizations) {
-            setOrganizations(syncResult.organizations.length > 0 ? syncResult.organizations : initialOrganizations);
+        loadWithRetry(() => snapshotStore.getInitialSnapshot()),
+      ]).then(([snapshotResult]) => {
+        const fulfilledSnapshot = snapshotResult.status === 'fulfilled' ? snapshotResult.value : undefined;
+        const rejectedSnapshot = snapshotResult.status === 'rejected'
+          ? { status: 'rejected', reason: snapshotResult.reason } as PromiseRejectedResult
+          : undefined;
+        const organizationsResult: PromiseSettledResult<Organization[]> = rejectedSnapshot || { status: 'fulfilled', value: fulfilledSnapshot!.organizations };
+        const usersResult: PromiseSettledResult<User[]> = rejectedSnapshot || { status: 'fulfilled', value: fulfilledSnapshot!.users };
+        const studentsResult: PromiseSettledResult<StudentProfile[]> = rejectedSnapshot || { status: 'fulfilled', value: fulfilledSnapshot!.studentProfiles };
+        const teachersResult: PromiseSettledResult<TeacherProfile[]> = rejectedSnapshot || { status: 'fulfilled', value: fulfilledSnapshot!.teacherProfiles };
+        const teacherClassRelationsResult: PromiseSettledResult<TeacherClassRelation[]> = rejectedSnapshot || { status: 'fulfilled', value: fulfilledSnapshot!.teacherClassRelations };
+        const classesResult: PromiseSettledResult<Class[]> = rejectedSnapshot || { status: 'fulfilled', value: fulfilledSnapshot!.classes };
+        const subjectsResult: PromiseSettledResult<Subject[]> = rejectedSnapshot || { status: 'fulfilled', value: fulfilledSnapshot!.subjects };
+        const resourcesResult: PromiseSettledResult<Resource[]> = rejectedSnapshot || { status: 'fulfilled', value: fulfilledSnapshot!.resources };
+        const resourceTopicsResult: PromiseSettledResult<ResourceTopic[]> = rejectedSnapshot || { status: 'fulfilled', value: fulfilledSnapshot!.resourceTopics };
+        const seedAdmin = initialUsers.find((user) => user.id === PROTECTED_ADMIN_USER_ID)!;
+        const syncResult = resolveGoogleSheetsSyncResults(
+          organizationsResult,
+          usersResult,
+          studentsResult,
+          seedAdmin,
+          classesResult,
+          subjectsResult,
+          teachersResult,
+          teacherClassRelationsResult,
+          resourcesResult,
+          resourceTopicsResult,
+        );
+        const allRemoteResultsSucceeded = snapshotResult.status === 'fulfilled';
+        if (allRemoteResultsSucceeded) {
+          storeGoogleSnapshot({
+            organizations: syncResult.organizations && syncResult.organizations.length > 0
+              ? syncResult.organizations
+              : initialOrganizations,
+            users: syncResult.users!,
+            studentProfiles: syncResult.studentProfiles!,
+            teacherProfiles: syncResult.teacherProfiles!,
+            teacherClassRelations: syncResult.teacherClassRelations!,
+            classes: syncResult.classes!,
+            subjects: resolveSubjectsForUi(syncResult.subjects),
+            resources: syncResult.resources!,
+            resourceTopics: syncResult.resourceTopics!,
+          });
+        }
+        if (syncResult.organizations) {
+          setOrganizations(syncResult.organizations.length > 0 ? syncResult.organizations : initialOrganizations);
+        }
+        if (syncResult.users) {
+          const refreshedCurrentUser = syncResult.users.find((user) => user.id === currentUserId);
+          if (isAuthenticated && !refreshedCurrentUser) {
+            // A Google Sheets read can temporarily lag just after a user is
+            // created. Preserve the password-free session snapshot until
+            // the next successful remote refresh, rather than bouncing the
+            // user back to the login screen.
+            const cachedSessionUser = readStoredSessionUser();
+            setUsers(cachedSessionUser
+              ? upsertAuthenticatedUser(syncResult.users, cachedSessionUser)
+              : syncResult.users);
+          } else {
+            setUsers(syncResult.users);
+            if (refreshedCurrentUser) storeSessionUser(refreshedCurrentUser);
           }
-          if (syncResult.users) {
-            const refreshedCurrentUser = syncResult.users.find((user) => user.id === currentUserId);
-            if (isAuthenticated && !refreshedCurrentUser) {
-              // A Google Sheets read can temporarily lag just after a user is
-              // created. Preserve the password-free session snapshot until
-              // the next successful remote refresh, rather than bouncing the
-              // user back to the login screen.
-              const cachedSessionUser = readStoredSessionUser();
-              setUsers(cachedSessionUser
-                ? upsertAuthenticatedUser(syncResult.users, cachedSessionUser)
-                : syncResult.users);
-            } else {
-              setUsers(syncResult.users);
-              if (refreshedCurrentUser) storeSessionUser(refreshedCurrentUser);
-            }
-          }
-          if (syncResult.studentProfiles) setStudentProfiles(syncResult.studentProfiles);
-          if (syncResult.classes) setClasses(syncResult.classes);
-          if (syncResult.subjects) setSubjects(resolveSubjectsForUi(syncResult.subjects));
-          if (syncResult.teacherProfiles) setTeacherProfiles(syncResult.teacherProfiles);
-          if (syncResult.teacherClassRelations) setTeacherClassRelations(syncResult.teacherClassRelations);
-          if (syncResult.resources) setResources(syncResult.resources);
-          if (syncResult.resourceTopics) setResourceTopics(syncResult.resourceTopics);
-          const syncError = syncResult.error;
-          setDataStoreError(syncError
-            ? (syncError instanceof Error ? syncError.message : 'Google Sheets verilerinin bir bölümü alınamadı.')
-            : undefined);
-          setSyncStatus(syncError ? 'OFFLINE_FALLBACK' : 'ONLINE_SYNCED');
-        });
+        }
+        if (syncResult.studentProfiles) setStudentProfiles(syncResult.studentProfiles);
+        if (syncResult.classes) setClasses(syncResult.classes);
+        if (syncResult.subjects) setSubjects(resolveSubjectsForUi(syncResult.subjects));
+        if (syncResult.teacherProfiles) setTeacherProfiles(syncResult.teacherProfiles);
+        if (syncResult.teacherClassRelations) setTeacherClassRelations(syncResult.teacherClassRelations);
+        if (syncResult.resources) setResources(syncResult.resources);
+        if (syncResult.resourceTopics) setResourceTopics(syncResult.resourceTopics);
+        const syncError = syncResult.error;
+        setDataStoreError(syncError
+          ? (syncError instanceof Error ? syncError.message : 'Google Sheets verilerinin bir bölümü alınamadı.')
+          : undefined);
+        setSyncStatus(syncError ? 'OFFLINE_FALLBACK' : 'ONLINE_SYNCED');
+      });
     }
   }, [dataStore]);
 
@@ -666,8 +776,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     void fetch('/api/auth', {
       method: 'POST',
       credentials: 'same-origin',
-      headers: {'Content-Type': 'application/json'},
-      body: JSON.stringify({action: 'restore-session'}),
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'restore-session' }),
     }).then(async (response) => {
       const payload = await readApiPayload(response);
       if (response.status === 401) {
@@ -693,8 +803,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       setSyncStatus('OFFLINE_FALLBACK');
       setDataStoreError('Oturum doğrulaması geçici olarak tamamlanamadı.');
     });
-  // This validation intentionally runs once per application boot.
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+    // This validation intentionally runs once per application boot.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // Reactive Data Flow Listener (Requirement 8 - TEST 13)
@@ -763,17 +873,17 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     role: 'STUDENT' | 'TEACHER';
     phone?: string;
     organizationId?: string;
-  }): Promise<{user: User; created: boolean}> {
+  }): Promise<{ user: User; created: boolean }> {
     const response = await fetch('/api/auth', {
       method: 'POST',
-      headers: {'Content-Type': 'application/json'},
-      body: JSON.stringify({action: 'create-user', ...input}),
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'create-user', ...input }),
     });
     const payload = await readApiPayload(response);
     if (!response.ok || payload.success !== true || !payload.user) {
       throw new Error(payload.error || 'Kullanıcı hesabı oluşturulamadı.');
     }
-    return {user: payload.user, created: payload.created === true};
+    return { user: payload.user, created: payload.created === true };
   }
 
   const switchUser = (userId: string) => {
@@ -861,13 +971,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       const currentTeacherProfile = teacherProfiles.find((tp) => tp.userId === currentUser.id);
       const newRelation: TeacherStudentRelation | undefined = currentTeacherProfile
         ? {
-            id: `tsr-${Date.now()}`,
-            teacherId: currentTeacherProfile.id,
-            studentId: newProfileId,
-            organizationId: targetOrgId,
-            relationType: data.isIndependent ? 'PRIVATE_TUTOR' : 'INSTITUTIONAL',
-            isActive: true,
-          }
+          id: `tsr-${Date.now()}`,
+          teacherId: currentTeacherProfile.id,
+          studentId: newProfileId,
+          organizationId: targetOrgId,
+          relationType: data.isIndependent ? 'PRIVATE_TUTOR' : 'INSTITUTIONAL',
+          isActive: true,
+        }
         : undefined;
 
       setUsers((prev) => [...prev, newUser]);
@@ -965,7 +1075,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           throw new Error('Bu e-posta ile aktif bir öğretmen zaten kayıtlı.');
         }
 
-        const remoteUserResult = await createRemoteUser({id: userId, fullName, role: 'TEACHER', phone: data.phone, organizationId: newUser.organizationId});
+        const remoteUserResult = await createRemoteUser({ id: userId, fullName, role: 'TEACHER', phone: data.phone, organizationId: newUser.organizationId });
         newUser = remoteUserResult.user;
         profile.userId = newUser.id;
         remoteUserCreated = remoteUserResult.created;
@@ -1517,8 +1627,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const topic = resourceTopics.find((item) => item.id === topicId);
     if (!topic) throw new Error('Konu bulunamadı.');
     const persistedTopic = IS_GOOGLE_SHEETS_PROVIDER
-      ? await dataStore.resourceTopics.update(topicId, {...topic, ...updates})
-      : {...topic, ...updates};
+      ? await dataStore.resourceTopics.update(topicId, { ...topic, ...updates })
+      : { ...topic, ...updates };
     setResourceTopics((prev) => prev.map((item) => item.id === topicId ? persistedTopic : item));
   };
 
@@ -1841,7 +1951,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         if (
           !taskData.autoExpandScope &&
           (taskData.startPage < studentRes.assignedStartPage ||
-          taskData.endPage > studentRes.assignedEndPage)
+            taskData.endPage > studentRes.assignedEndPage)
         ) {
           return {
             isValid: false,
@@ -2142,10 +2252,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       verificationStatus === 'VERIFIED'
         ? `Öğretmen Tarafından Doğrulandı${task.verifiedAt ? ' (' + new Date(task.verifiedAt).toLocaleDateString('tr-TR') + ')' : ''}`
         : verificationStatus === 'REJECTED'
-        ? `Öğretmen Kontrolü: Yapılmadı${task.verificationNote ? ' — ' + task.verificationNote : ''}`
-        : records.length > 0
-        ? 'Öğretmen Kontrolü Bekliyor'
-        : 'Doğrulama Beklemede';
+          ? `Öğretmen Kontrolü: Yapılmadı${task.verificationNote ? ' — ' + task.verificationNote : ''}`
+          : records.length > 0
+            ? 'Öğretmen Kontrolü Bekliyor'
+            : 'Doğrulama Beklemede';
 
     return {
       actualQuestions,
@@ -2335,11 +2445,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       prev.map((t) =>
         t.id === taskId
           ? {
-              ...t,
-              ...cleanUpdates,
-              revisionCount,
-              revisionHistory: updatedRevisionHistory,
-            }
+            ...t,
+            ...cleanUpdates,
+            revisionCount,
+            revisionHistory: updatedRevisionHistory,
+          }
           : t
       )
     );
@@ -2353,11 +2463,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       targetId: taskId,
       previousValue: previousSnapshot,
       newValue: newSnapshot,
-      note: `Görev revize edildi (Revizyon ${revisionCount}). Öğrencinin geçmiş çalışma kayıtları korundu.${
-        task.isCompleted || task.verificationStatus === 'VERIFIED'
-          ? ' [DİKKAT: Daha önce tamamlanmış/doğrulanmış görev revize edildi]'
-          : ''
-      }`,
+      note: `Görev revize edildi (Revizyon ${revisionCount}). Öğrencinin geçmiş çalışma kayıtları korundu.${task.isCompleted || task.verificationStatus === 'VERIFIED'
+        ? ' [DİKKAT: Daha önce tamamlanmış/doğrulanmış görev revize edildi]'
+        : ''
+        }`,
     });
 
     MigrationService.broadcastEvent('TASK_UPDATED', { taskId, action: 'REVISED', revisionCount });
@@ -2574,12 +2683,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       prev.map((t) =>
         t.id === recordData.dailyTaskId
           ? {
-              ...t,
-              isCompleted: isTargetMet,
-              status: nextStatus,
-              verificationStatus: isTargetMet ? 'PENDING' : t.verificationStatus || 'PENDING',
-              completionDate: isTargetMet ? DEFAULT_SIMULATION_DATE : t.completionDate,
-            }
+            ...t,
+            isCompleted: isTargetMet,
+            status: nextStatus,
+            verificationStatus: isTargetMet ? 'PENDING' : t.verificationStatus || 'PENDING',
+            completionDate: isTargetMet ? DEFAULT_SIMULATION_DATE : t.completionDate,
+          }
           : t
       )
     );
@@ -2721,8 +2830,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     try {
       authResponse = await fetch('/api/auth', {
         method: 'POST',
-        headers: {'Content-Type': 'application/json'},
-        body: JSON.stringify({email: email.trim(), password, id: userId}),
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: email.trim(), password, id: userId }),
       });
     } catch {
       return { success: false, message: 'Kimlik doğrulama servisine ulaşılamadı.' };
@@ -2767,7 +2876,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     try {
       const response = await fetch('/api/auth', {
         method: 'POST',
-        headers: {'Content-Type': 'application/json'},
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           action: 'change-password',
           id: currentUser.id,
@@ -2807,7 +2916,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setStudentProfiles((prev) =>
       prev.map((s) => (s.id === studentId ? { ...s, ...updates } : s))
     );
-    if ((import.meta as ImportMeta & {env?: Record<string, string | undefined>}).env?.VITE_DATA_STORE_PROVIDER === 'GOOGLE_SHEETS') {
+    if ((import.meta as ImportMeta & { env?: Record<string, string | undefined> }).env?.VITE_DATA_STORE_PROVIDER === 'GOOGLE_SHEETS') {
       void dataStore.studentProfiles.update(studentId, updates).catch((error: unknown) => {
         setDataStoreError(error instanceof Error ? error.message : 'Öğrenci Google Sheets kaydı güncellenemedi.');
         setSyncStatus('OFFLINE_FALLBACK');
@@ -3020,12 +3129,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       prev.map((t) =>
         t.id === taskId
           ? {
-              ...t,
-              verificationStatus: 'VERIFIED',
-              verifiedBy: teacherId,
-              verifiedAt: verifiedTimestamp,
-              verificationNote: undefined,
-            }
+            ...t,
+            verificationStatus: 'VERIFIED',
+            verifiedBy: teacherId,
+            verifiedAt: verifiedTimestamp,
+            verificationNote: undefined,
+          }
           : t
       )
     );
@@ -3072,12 +3181,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       prev.map((t) =>
         t.id === taskId
           ? {
-              ...t,
-              verificationStatus: 'REJECTED',
-              verifiedBy: teacherId,
-              verifiedAt: rejectedTimestamp,
-              verificationNote: note || 'Öğretmen tarafından yapılmadı olarak işaretlendi.',
-            }
+            ...t,
+            verificationStatus: 'REJECTED',
+            verifiedBy: teacherId,
+            verifiedAt: rejectedTimestamp,
+            verificationNote: note || 'Öğretmen tarafından yapılmadı olarak işaretlendi.',
+          }
           : t
       )
     );
@@ -3140,13 +3249,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       prev.map((t) =>
         t.id === taskId
           ? {
-              ...t,
-              originalTaskDate: t.originalTaskDate || t.taskDate,
-              completionDate: todayStr,
-              isCompleted: true,
-              status: isLate ? 'LATE_COMPLETED' : 'COMPLETED',
-              verificationStatus: 'PENDING',
-            }
+            ...t,
+            originalTaskDate: t.originalTaskDate || t.taskDate,
+            completionDate: todayStr,
+            isCompleted: true,
+            status: isLate ? 'LATE_COMPLETED' : 'COMPLETED',
+            verificationStatus: 'PENDING',
+          }
           : t
       )
     );

@@ -22,8 +22,8 @@ import {
   IUserRepository,
   IRepository,
 } from '../interfaces/IRepository';
-import {LocalStorageDataStore} from '../local/LocalStorageDataStore';
-import {PROTECTED_ADMIN_USER_IDS} from '../../data/productionSeed';
+import { LocalStorageDataStore } from '../local/LocalStorageDataStore';
+import { PROTECTED_ADMIN_USER_IDS } from '../../data/productionSeed';
 
 export const GOOGLE_SHEETS_ENTITIES = [
   'Kurumlar', 'Kullanicilar', 'Ogrenciler', 'Ogretmenler', 'Siniflar', 'Dersler',
@@ -34,12 +34,25 @@ export const GOOGLE_SHEETS_ENTITIES = [
 ] as const;
 
 const REQUEST_TIMEOUT_MS = 30_000;
+export const GOOGLE_SHEETS_READ_CACHE_TTL_MS = 30_000;
 type GoogleEntity = typeof GOOGLE_SHEETS_ENTITIES[number];
 type RemoteItem = Record<string, unknown>;
 
+export type GoogleInitialSnapshot = {
+  organizations: Organization[];
+  users: User[];
+  studentProfiles: StudentProfile[];
+  teacherProfiles: TeacherProfile[];
+  teacherClassRelations: TeacherClassRelation[];
+  classes: Class[];
+  subjects: Subject[];
+  resources: Resource[];
+  resourceTopics: ResourceTopic[];
+};
+
 type ApiRequest = {
-  action: 'list' | 'get' | 'create' | 'update' | 'delete';
-  entity: GoogleEntity;
+  action: 'list' | 'get' | 'create' | 'update' | 'delete' | 'snapshot';
+  entity?: GoogleEntity;
   id?: string;
   data?: RemoteItem;
 };
@@ -176,15 +189,18 @@ function parseBoolean(value: unknown): boolean {
 }
 
 function toRemoteData(item: object): RemoteItem {
-  return {...item} as RemoteItem;
+  return { ...item } as RemoteItem;
 }
 
 class GoogleSheetsRepository<T extends object> implements IRepository<T> {
+  private cachedRows?: { expiresAt: number; rows: T[] };
+  private inFlightRows?: Promise<T[]>;
+
   constructor(
     private readonly entity: GoogleEntity,
     private readonly map: (row: RemoteItem) => T,
     private readonly allowedActions: ApiRequest['action'][] = ['list', 'get', 'create', 'update', 'delete'],
-  ) {}
+  ) { }
 
   private ensureSupported(action: ApiRequest['action']): void {
     if (!this.allowedActions.includes(action)) {
@@ -194,31 +210,63 @@ class GoogleSheetsRepository<T extends object> implements IRepository<T> {
 
   async getAll(filter?: (item: T) => boolean): Promise<T[]> {
     this.ensureSupported('list');
-    const response = await request({action: 'list', entity: this.entity});
-    const rows = extractRows(response).map(this.map);
+    const rows = await this.getRows();
     return filter ? rows.filter(filter) : rows;
+  }
+
+  protected async getAllFresh(filter?: (item: T) => boolean): Promise<T[]> {
+    this.ensureSupported('list');
+    const rows = await this.getRows(true);
+    return filter ? rows.filter(filter) : rows;
+  }
+
+  private async getRows(forceRefresh = false): Promise<T[]> {
+    if (!forceRefresh && this.cachedRows && this.cachedRows.expiresAt > Date.now()) {
+      return [...this.cachedRows.rows];
+    }
+    if (this.inFlightRows) return this.inFlightRows.then((rows) => [...rows]);
+
+    const requestPromise = request({ action: 'list', entity: this.entity })
+      .then((response) => extractRows(response).map(this.map));
+    this.inFlightRows = requestPromise;
+    try {
+      const rows = await requestPromise;
+      this.cachedRows = {
+        rows: [...rows],
+        expiresAt: Date.now() + GOOGLE_SHEETS_READ_CACHE_TTL_MS,
+      };
+      return [...rows];
+    } finally {
+      if (this.inFlightRows === requestPromise) this.inFlightRows = undefined;
+    }
+  }
+
+  private invalidateReadCache(): void {
+    this.cachedRows = undefined;
   }
 
   async getById(id: string): Promise<T | null> {
     this.ensureSupported('get');
-    const response = await request({action: 'get', entity: this.entity, id});
+    const response = await request({ action: 'get', entity: this.entity, id });
     const row = extractOne(response);
     return row ? this.map(row) : null;
   }
 
-  async create(item: Omit<T, 'id'> & {id?: string}): Promise<T> {
+  async create(item: Omit<T, 'id'> & { id?: string }): Promise<T> {
     this.ensureSupported('create');
-    const response = await request({action: 'create', entity: this.entity, data: toRemoteData(item)});
+    const response = await request({ action: 'create', entity: this.entity, data: toRemoteData(item) });
     const row = extractOne(response);
     if (!row) throw new Error('Google Sheets yeni kayıt döndürmedi.');
+    this.invalidateReadCache();
     return this.map(row);
   }
 
   async update(id: string, updates: Partial<T>): Promise<T> {
     this.ensureSupported('update');
-    const response = await request({action: 'update', entity: this.entity, id, data: toRemoteData(updates)});
+    const response = await request({ action: 'update', entity: this.entity, id, data: toRemoteData(updates) });
     const row = extractOne(response);
     if (!row) throw new Error('Google Sheets güncellenen kaydı döndürmedi.');
+    this.invalidateReadCache();
     return this.map(row);
   }
 
@@ -227,7 +275,8 @@ class GoogleSheetsRepository<T extends object> implements IRepository<T> {
       throw new Error('Ana kurum yöneticisi hesabı silinemez.');
     }
     this.ensureSupported('delete');
-    await request({action: 'delete', entity: this.entity, id});
+    await request({ action: 'delete', entity: this.entity, id });
+    this.invalidateReadCache();
     return true;
   }
 }
@@ -258,7 +307,7 @@ class GoogleUserRepository extends GoogleSheetsRepository<User> implements IUser
   }
 
   async setActiveStatus(userId: string, isActive: boolean): Promise<boolean> {
-    await this.update(userId, {isActive, updatedAt: new Date().toISOString()});
+    await this.update(userId, { isActive, updatedAt: new Date().toISOString() });
     return true;
   }
 }
@@ -288,13 +337,14 @@ class GoogleTeacherRepository extends GoogleSheetsRepository<TeacherProfile> imp
     return (await this.getAll((teacher) => teacher.userId === userId))[0] ?? null;
   }
 
-  override async create(item: Omit<TeacherProfile, 'id'> & {id?: string}): Promise<TeacherProfile> {
+  override async create(item: Omit<TeacherProfile, 'id'> & { id?: string }): Promise<TeacherProfile> {
     if (!item.userId) throw new Error('Öğretmen profili için kullanıcı kimliği zorunludur.');
     if (item.organizationId !== 'kurum-1') throw new Error('Öğretmen profili yalnızca kurum-1 organizasyonunda oluşturulabilir.');
     if (this.pendingUserIds.has(item.userId)) throw new Error('Bu kullanıcı için öğretmen profili zaten kayıtlı.');
     this.pendingUserIds.add(item.userId);
     try {
-      if (await this.getByUserId(item.userId)) throw new Error('Bu kullanıcı için öğretmen profili zaten kayıtlı.');
+      const existing = await this.getAllFresh((teacher) => teacher.userId === item.userId);
+      if (existing[0]) throw new Error('Bu kullanıcı için öğretmen profili zaten kayıtlı.');
       return await super.create(item);
     } finally {
       this.pendingUserIds.delete(item.userId);
@@ -317,14 +367,14 @@ class GoogleTeacherClassRelationRepository extends GoogleSheetsRepository<Teache
     return [item.teacherId, item.classId, item.subjectId, item.organizationId || 'kurum-1'].join('|');
   }
 
-  override async create(item: Omit<TeacherClassRelation, 'id'> & {id?: string}): Promise<TeacherClassRelation> {
+  override async create(item: Omit<TeacherClassRelation, 'id'> & { id?: string }): Promise<TeacherClassRelation> {
     const key = this.key(item);
     if (this.pendingKeys.has(key)) throw new Error('Bu öğretmen, sınıf ve ders için aktif atama zaten mevcut.');
     this.pendingKeys.add(key);
     try {
-      const existing = await this.getAll((relation) => relation.isActive !== false && this.key(relation) === key);
+      const existing = await this.getAllFresh((relation) => relation.isActive !== false && this.key(relation) === key);
       if (existing.length > 0) throw new Error('Bu öğretmen, sınıf ve ders için aktif atama zaten mevcut.');
-      const {organizationId: _organizationId, isActive: _isActive, updatedAt: _updatedAt, ...sheetItem} = item;
+      const { organizationId: _organizationId, isActive: _isActive, updatedAt: _updatedAt, ...sheetItem } = item;
       return super.create(sheetItem);
     } finally {
       this.pendingKeys.delete(key);
@@ -418,10 +468,36 @@ function isRemoteItem(value: unknown): value is RemoteItem {
 }
 
 function extractOne(response: unknown): RemoteItem | null {
-  if (response && typeof response === 'object' && (response as {data?: unknown}).data && !Array.isArray((response as {data: unknown}).data)) {
-    return (response as {data: RemoteItem}).data;
+  if (response && typeof response === 'object' && (response as { data?: unknown }).data && !Array.isArray((response as { data: unknown }).data)) {
+    return (response as { data: RemoteItem }).data;
   }
   return response && typeof response === 'object' && !Array.isArray(response) ? response as RemoteItem : null;
+}
+
+function extractInitialSnapshot(response: unknown): GoogleInitialSnapshot {
+  const container = response && typeof response === 'object' && !Array.isArray(response)
+    ? (response as { data?: unknown }).data
+    : undefined;
+  if (!container || typeof container !== 'object' || Array.isArray(container)) {
+    throw new Error('Google Sheets snapshot geçerli veri döndürmedi.');
+  }
+  const data = container as Record<string, unknown>;
+  const collection = (key: string): RemoteItem[] => {
+    const rows = data[key];
+    if (!Array.isArray(rows)) throw new Error(`Google Sheets snapshot ${key} listesini döndürmedi.`);
+    return rows.filter(isRemoteItem);
+  };
+  return {
+    organizations: collection('organizations').map(mapOrganization),
+    users: collection('users').map(mapUser),
+    studentProfiles: collection('studentProfiles').map(mapStudent),
+    teacherProfiles: collection('teacherProfiles').map(mapTeacher),
+    teacherClassRelations: collection('teacherClassRelations').map(mapTeacherClassRelation),
+    classes: collection('classes').map(mapClass),
+    subjects: collection('subjects').map(mapSubject),
+    resources: collection('resources').map(mapResource),
+    resourceTopics: collection('resourceTopics').map(mapResourceTopic),
+  };
 }
 
 async function request(payload: ApiRequest): Promise<unknown> {
@@ -430,7 +506,7 @@ async function request(payload: ApiRequest): Promise<unknown> {
   try {
     const response = await fetch('/api/sheets', {
       method: 'POST',
-      headers: {'Content-Type': 'application/json'},
+      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),
       signal: controller.signal,
     });
@@ -441,9 +517,9 @@ async function request(payload: ApiRequest): Promise<unknown> {
     } catch {
       throw new Error('Google Sheets servisi geçerli JSON döndürmedi.');
     }
-    if (!response.ok || !parsed || typeof parsed !== 'object' || (parsed as {success?: unknown}).success === false) {
-      const message = parsed && typeof parsed === 'object' && typeof (parsed as {error?: unknown}).error === 'string'
-        ? (parsed as {error: string}).error
+    if (!response.ok || !parsed || typeof parsed !== 'object' || (parsed as { success?: unknown }).success === false) {
+      const message = parsed && typeof parsed === 'object' && typeof (parsed as { error?: unknown }).error === 'string'
+        ? (parsed as { error: string }).error
         : 'Google Sheets isteği başarısız oldu.';
       throw new Error(message);
     }
@@ -472,6 +548,8 @@ export class GoogleSheetsDataStore implements IDataStore {
   public resources: IResourceRepository;
   public resourceTopics: IResourceTopicRepository;
   private readonly fallback: LocalStorageDataStore;
+  private initialSnapshotCache?: { expiresAt: number; snapshot: GoogleInitialSnapshot };
+  private initialSnapshotInFlight?: Promise<GoogleInitialSnapshot>;
 
   constructor(fallback: LocalStorageDataStore) {
     this.fallback = fallback;
@@ -497,9 +575,47 @@ export class GoogleSheetsDataStore implements IDataStore {
   get auditLogs() { return this.fallback.auditLogs; }
   get appSettings() { return this.fallback.appSettings; }
 
+  async getInitialSnapshot(): Promise<GoogleInitialSnapshot> {
+    if (this.initialSnapshotCache && this.initialSnapshotCache.expiresAt > Date.now()) {
+      return cloneInitialSnapshot(this.initialSnapshotCache.snapshot);
+    }
+    if (this.initialSnapshotInFlight) return this.initialSnapshotInFlight.then(cloneInitialSnapshot);
+
+    const snapshotRequest = request({ action: 'snapshot' }).then(extractInitialSnapshot);
+    this.initialSnapshotInFlight = snapshotRequest;
+    try {
+      const snapshot = await snapshotRequest;
+      this.initialSnapshotCache = {
+        snapshot: cloneInitialSnapshot(snapshot),
+        expiresAt: Date.now() + GOOGLE_SHEETS_READ_CACHE_TTL_MS,
+      };
+      return cloneInitialSnapshot(snapshot);
+    } finally {
+      if (this.initialSnapshotInFlight === snapshotRequest) this.initialSnapshotInFlight = undefined;
+    }
+  }
+
+  private invalidateInitialSnapshotCache(): void {
+    this.initialSnapshotCache = undefined;
+  }
+
   async isReady(): Promise<boolean> { return true; }
-  async sync(): Promise<{success: boolean; syncedAt: string}> {
-    return {success: true, syncedAt: new Date().toISOString()};
+  async sync(): Promise<{ success: boolean; syncedAt: string }> {
+    return { success: true, syncedAt: new Date().toISOString() };
   }
   async resetToInitial(): Promise<boolean> { return this.fallback.resetToInitial(); }
+}
+
+function cloneInitialSnapshot(snapshot: GoogleInitialSnapshot): GoogleInitialSnapshot {
+  return {
+    organizations: [...snapshot.organizations],
+    users: [...snapshot.users],
+    studentProfiles: [...snapshot.studentProfiles],
+    teacherProfiles: [...snapshot.teacherProfiles],
+    teacherClassRelations: [...snapshot.teacherClassRelations],
+    classes: [...snapshot.classes],
+    subjects: [...snapshot.subjects],
+    resources: [...snapshot.resources],
+    resourceTopics: [...snapshot.resourceTopics],
+  };
 }
