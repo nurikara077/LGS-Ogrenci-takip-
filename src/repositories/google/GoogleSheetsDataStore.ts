@@ -216,6 +216,7 @@ function toRemoteData(item: object): RemoteItem {
 class GoogleSheetsRepository<T extends object> implements IRepository<T> {
   private cachedRows?: { expiresAt: number; rows: T[] };
   private inFlightRows?: Promise<T[]>;
+  private onMutationSuccess: () => void = () => undefined;
 
   constructor(
     private readonly entity: GoogleEntity,
@@ -266,6 +267,10 @@ class GoogleSheetsRepository<T extends object> implements IRepository<T> {
     this.cachedRows = undefined;
   }
 
+  setMutationSuccessHandler(handler: () => void): void {
+    this.onMutationSuccess = handler;
+  }
+
   async getById(id: string): Promise<T | null> {
     this.ensureSupported('get');
     const response = await request({ action: 'get', entity: this.entity, id });
@@ -279,6 +284,7 @@ class GoogleSheetsRepository<T extends object> implements IRepository<T> {
     const row = extractOne(response);
     if (!row) throw new Error('Google Sheets yeni kayıt döndürmedi.');
     this.invalidateReadCache();
+    this.onMutationSuccess();
     return this.map(row);
   }
 
@@ -288,6 +294,7 @@ class GoogleSheetsRepository<T extends object> implements IRepository<T> {
     const row = extractOne(response);
     if (!row) throw new Error('Google Sheets güncellenen kaydı döndürmedi.');
     this.invalidateReadCache();
+    this.onMutationSuccess();
     return this.map(row);
   }
 
@@ -298,6 +305,7 @@ class GoogleSheetsRepository<T extends object> implements IRepository<T> {
     this.ensureSupported('delete');
     await request({ action: 'delete', entity: this.entity, id });
     this.invalidateReadCache();
+    this.onMutationSuccess();
     return true;
   }
 }
@@ -466,8 +474,29 @@ class GoogleResourceTopicRepository extends GoogleSheetsRepository<ResourceTopic
 }
 
 class GoogleStudentResourceRepository extends GoogleSheetsRepository<StudentResource> implements IStudentResourceRepository {
+  private readonly pendingAssignmentKeys = new Set<string>();
+
   constructor() {
     super('OgrenciKaynakAtamalari', mapStudentResource, ['list', 'get', 'create', 'update', 'delete']);
+  }
+
+  override async create(item: Omit<StudentResource, 'id'> & { id?: string }): Promise<StudentResource> {
+    const key = `${item.studentId}|${item.resourceId}`;
+    if (this.pendingAssignmentKeys.has(key)) {
+      throw new Error('Bu kaynak öğrenciye zaten atanıyor.');
+    }
+    this.pendingAssignmentKeys.add(key);
+    try {
+      const existing = await this.getAllFresh((assignment) =>
+        assignment.studentId === item.studentId
+        && assignment.resourceId === item.resourceId
+        && assignment.status === 'ACTIVE'
+      );
+      if (existing[0]) return existing[0];
+      return await super.create(item);
+    } finally {
+      this.pendingAssignmentKeys.delete(key);
+    }
   }
 
   async getByStudentId(studentId: string): Promise<StudentResource[]> {
@@ -475,7 +504,7 @@ class GoogleStudentResourceRepository extends GoogleSheetsRepository<StudentReso
   }
 
   async getByStudentAndResource(studentId: string, resourceId: string): Promise<StudentResource | null> {
-    return (await this.getAll((studentResource) => studentResource.studentId === studentId && studentResource.resourceId === resourceId))[0] ?? null;
+    return (await this.getAllFresh((studentResource) => studentResource.studentId === studentId && studentResource.resourceId === resourceId))[0] ?? null;
   }
 }
 
@@ -602,6 +631,21 @@ export class GoogleSheetsDataStore implements IDataStore {
     this.resources = new GoogleResourceRepository();
     this.resourceTopics = new GoogleResourceTopicRepository();
     this.studentResources = new GoogleStudentResourceRepository();
+    const repositories = [
+      this.organizations,
+      this.users,
+      this.studentProfiles,
+      this.teacherProfiles,
+      this.teacherClassRelations,
+      this.classes,
+      this.subjects,
+      this.resources,
+      this.resourceTopics,
+      this.studentResources,
+    ];
+    repositories.forEach((repository) => {
+      (repository as unknown as GoogleSheetsRepository<object>).setMutationSuccessHandler(() => this.invalidateInitialSnapshotCache());
+    });
   }
 
   get teacherStudentRelations() { return this.fallback.teacherStudentRelations; }

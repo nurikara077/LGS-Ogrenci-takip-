@@ -131,7 +131,7 @@ interface AppContextType {
     phone?: string;
     status: 'ACTIVE' | 'INACTIVE';
   }) => Promise<TeacherProfile>;
-  updateStudentProfile: (studentId: string, updates: Partial<StudentProfile>) => void;
+  updateStudentProfile: (studentId: string, updates: Partial<StudentProfile>) => Promise<void>;
 
   addResource: (resourceData: {
     subjectId: string;
@@ -192,7 +192,7 @@ interface AppContextType {
       dailyQuestionTarget?: number;
       description?: string;
     }
-  ) => Promise<StudentResource[]>;
+  ) => Promise<{ assigned: StudentResource[]; skipped: number }>;
   updateStudentResource: (studentResourceId: string, updates: Partial<StudentResource>) => Promise<void>;
   removeStudentResource: (studentResourceId: string) => Promise<void>;
 
@@ -331,10 +331,12 @@ const IS_GOOGLE_SHEETS_PROVIDER = (import.meta as ImportMeta & { env?: Record<st
 const SESSION_USER_STORAGE_KEY = `${STORAGE_KEY}_sessionUser`;
 const GOOGLE_SNAPSHOT_STORAGE_KEY = `${STORAGE_KEY}_googleSnapshot_v1`;
 const GOOGLE_SNAPSHOT_VERSION = 1;
+export const GOOGLE_SNAPSHOT_MAX_AGE_MS = 24 * 60 * 60 * 1000;
 
 export type GoogleSheetsSnapshot = {
   version: 1;
   savedAt: string;
+  stale?: boolean;
   organizations: Organization[];
   users: User[];
   studentProfiles: StudentProfile[];
@@ -346,6 +348,11 @@ export type GoogleSheetsSnapshot = {
   resourceTopics: ResourceTopic[];
   studentResources?: StudentResource[];
 };
+
+export function isGoogleSnapshotStale(snapshot: Pick<GoogleSheetsSnapshot, 'savedAt'>, now = Date.now()): boolean {
+  const savedAt = Date.parse(snapshot.savedAt);
+  return !Number.isFinite(savedAt) || now - savedAt > GOOGLE_SNAPSHOT_MAX_AGE_MS;
+}
 
 export function resolveGoogleSheetsSyncResults(
   organizationsResult: PromiseSettledResult<Organization[]>,
@@ -451,6 +458,7 @@ export function readStoredGoogleSnapshot(): GoogleSheetsSnapshot | undefined {
     return {
       version: GOOGLE_SNAPSHOT_VERSION,
       savedAt: parsed.savedAt,
+      stale: isGoogleSnapshotStale({ savedAt: parsed.savedAt }),
       organizations: parsed.organizations!,
       users: sanitizeUsersForStorage(parsed.users!),
       studentProfiles: parsed.studentProfiles!,
@@ -486,7 +494,14 @@ export function storeGoogleSnapshot(snapshot: Omit<GoogleSheetsSnapshot, 'versio
 
 /** A missing or empty remote Dersler sheet must not leave assignment forms unusable. */
 export function resolveSubjectsForUi(remoteSubjects?: Subject[]): Subject[] {
-  return remoteSubjects && remoteSubjects.length > 0 ? remoteSubjects : initialSubjects;
+  return remoteSubjects ?? initialSubjects;
+}
+
+export function resolveStudentResourcesFromSnapshot(
+  remoteStudentResources: StudentResource[] | undefined,
+  currentStudentResources: StudentResource[],
+): StudentResource[] {
+  return remoteStudentResources ?? currentStudentResources;
 }
 
 /**
@@ -668,10 +683,15 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [studyRecords, setStudyRecords] = useState<StudyRecord[]>(() => loadLocalArray('studyRecords', initialStudyRecords));
   const [notifications, setNotifications] = useState<Notification[]>(() => loadLocalArray('notifications', initialNotifications));
   const [auditLogs, setAuditLogs] = useState<AuditLog[]>(() => loadLocalArray('auditLogs', initialAuditLogs));
+  const [googleSnapshotRevision, setGoogleSnapshotRevision] = useState(0);
 
   // Production Sync & Connection Status (FAZ 4)
   const [syncStatus, setSyncStatus] = useState<'ONLINE_SYNCED' | 'SYNCING' | 'OFFLINE_FALLBACK'>('ONLINE_SYNCED');
   const [dataStoreError, setDataStoreError] = useState<string>();
+
+  const markGoogleSnapshotDirty = () => {
+    if (IS_GOOGLE_SHEETS_PROVIDER) setGoogleSnapshotRevision((revision) => revision + 1);
+  };
 
   useEffect(() => {
     if (dataStore === getDataStore() && (import.meta as ImportMeta & { env?: Record<string, string | undefined> }).env?.VITE_DATA_STORE_PROVIDER === 'GOOGLE_SHEETS') {
@@ -724,9 +744,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           && fulfilledSnapshot?.studentResources !== undefined;
         if (allRemoteResultsSucceeded) {
           storeGoogleSnapshot({
-            organizations: syncResult.organizations && syncResult.organizations.length > 0
-              ? syncResult.organizations
-              : initialOrganizations,
+            organizations: syncResult.organizations!,
             users: syncResult.users!,
             studentProfiles: syncResult.studentProfiles!,
             teacherProfiles: syncResult.teacherProfiles!,
@@ -738,9 +756,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             studentResources: fulfilledSnapshot.studentResources,
           });
         }
-        if (syncResult.organizations) {
-          setOrganizations(syncResult.organizations.length > 0 ? syncResult.organizations : initialOrganizations);
-        }
+        if (syncResult.organizations) setOrganizations(syncResult.organizations);
         if (syncResult.users) {
           const refreshedCurrentUser = syncResult.users.find((user) => user.id === currentUserId);
           if (isAuthenticated && !refreshedCurrentUser) {
@@ -764,7 +780,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         if (syncResult.teacherClassRelations) setTeacherClassRelations(syncResult.teacherClassRelations);
         if (syncResult.resources) setResources(syncResult.resources);
         if (syncResult.resourceTopics) setResourceTopics(syncResult.resourceTopics);
-        if (fulfilledSnapshot?.studentResources) setStudentResources(fulfilledSnapshot.studentResources);
+        if (snapshotResult.status === 'fulfilled') {
+          setStudentResources((previous) => resolveStudentResourcesFromSnapshot(fulfilledSnapshot.studentResources, previous));
+        }
         const syncError = syncResult.error;
         setDataStoreError(syncError
           ? (syncError instanceof Error ? syncError.message : 'Google Sheets verilerinin bir bölümü alınamadı.')
@@ -871,6 +889,35 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     auditLogs,
   ]);
 
+  useEffect(() => {
+    if (!IS_GOOGLE_SHEETS_PROVIDER || googleSnapshotRevision === 0) return;
+    if (!readStoredGoogleSnapshot()) return;
+    storeGoogleSnapshot({
+      organizations,
+      users,
+      studentProfiles,
+      teacherProfiles,
+      teacherClassRelations,
+      classes,
+      subjects,
+      resources,
+      resourceTopics,
+      studentResources,
+    });
+  }, [
+    googleSnapshotRevision,
+    organizations,
+    users,
+    studentProfiles,
+    teacherProfiles,
+    teacherClassRelations,
+    classes,
+    subjects,
+    resources,
+    resourceTopics,
+    studentResources,
+  ]);
+
   const currentUser = users.find((u) => u.id === currentUserId) || users[0];
 
   async function createRemoteUser(input: {
@@ -972,6 +1019,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           throw new Error('Öğrenci zaten kayıtlı.');
         }
         await dataStore.studentProfiles.create(newProfile);
+        markGoogleSnapshotDirty();
       }
 
       const currentTeacherProfile = teacherProfiles.find((tp) => tp.userId === currentUser.id);
@@ -1110,6 +1158,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         newUser = persistedUser;
         Object.assign(profile, persistedProfile);
       }
+      if (IS_GOOGLE_SHEETS_PROVIDER) markGoogleSnapshotDirty();
       setUsers((prev) => upsertAuthenticatedUser(prev, newUser));
       setTeacherProfiles((prev) => [...prev.filter((candidate) => candidate.userId !== profile.userId), profile]);
       setDataStoreError(undefined);
@@ -1202,6 +1251,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const persistedTopics = IS_GOOGLE_SHEETS_PROVIDER
       ? await Promise.all(topicsWithPersistedResourceId.map((topic) => dataStore.resourceTopics.create(topic)))
       : topicsWithPersistedResourceId;
+    if (IS_GOOGLE_SHEETS_PROVIDER) markGoogleSnapshotDirty();
 
     setResources((prev) => [...prev.filter((resource) => resource.id !== persistedResource.id), persistedResource]);
     if (persistedTopics.length > 0) {
@@ -1233,6 +1283,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const persistedResource = IS_GOOGLE_SHEETS_PROVIDER
       ? await dataStore.resources.update(resourceId, localUpdatedResource)
       : localUpdatedResource;
+    if (IS_GOOGLE_SHEETS_PROVIDER) markGoogleSnapshotDirty();
     setResources((prev) => prev.map((resource) => resource.id === resourceId ? persistedResource : resource));
 
     addAuditLog({
@@ -1266,6 +1317,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const persistedResource = IS_GOOGLE_SHEETS_PROVIDER
       ? await dataStore.resources.archive(resourceId)
       : updatedRes;
+    if (IS_GOOGLE_SHEETS_PROVIDER) markGoogleSnapshotDirty();
     setResources((prev) => prev.map((resource) => (resource.id === resourceId ? persistedResource : resource)));
 
     addAuditLog({
@@ -1625,6 +1677,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const persistedTopic = IS_GOOGLE_SHEETS_PROVIDER
       ? await dataStore.resourceTopics.create(newTopic)
       : newTopic;
+    if (IS_GOOGLE_SHEETS_PROVIDER) markGoogleSnapshotDirty();
     setResourceTopics((prev) => [...prev.filter((item) => item.id !== persistedTopic.id), persistedTopic]);
     return persistedTopic;
   };
@@ -1635,11 +1688,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const persistedTopic = IS_GOOGLE_SHEETS_PROVIDER
       ? await dataStore.resourceTopics.update(topicId, { ...topic, ...updates })
       : { ...topic, ...updates };
+    if (IS_GOOGLE_SHEETS_PROVIDER) markGoogleSnapshotDirty();
     setResourceTopics((prev) => prev.map((item) => item.id === topicId ? persistedTopic : item));
   };
 
   const deleteResourceTopic = async (topicId: string): Promise<void> => {
     if (IS_GOOGLE_SHEETS_PROVIDER) await dataStore.resourceTopics.delete(topicId);
+    if (IS_GOOGLE_SHEETS_PROVIDER) markGoogleSnapshotDirty();
     setResourceTopics((prev) => prev.filter((t) => t.id !== topicId));
   };
 
@@ -1706,7 +1761,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   // Assign resource to student with independent scope (Requirement 3)
-  const assignResourceToStudent = async (
+  const assignResourceToStudentInternal = async (
     resourceId: string,
     studentId: string,
     startPage?: number,
@@ -1714,7 +1769,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     targetDate?: string,
     dailyQuestionTarget?: number,
     description?: string
-  ): Promise<StudentResource> => {
+  ): Promise<{ assignment: StudentResource; created: boolean }> => {
     const res = resources.find((r) => r.id === resourceId);
     if (!res) throw new Error('Kaynak bulunamadı.');
     if (res.isArchived || res.status === 'ARCHIVED') {
@@ -1722,6 +1777,24 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
     if (currentUser.role === 'TEACHER' && !canTeacherAccessResource(currentUser.id, resourceId)) {
       throw new Error('Yetkisiz işlem: Bu kaynağı öğrenciye atama yetkiniz bulunmamaktadır.');
+    }
+
+    const localExistingAssignment = studentResources.find(
+      (assignment) => assignment.studentId === studentId
+        && assignment.resourceId === resourceId
+        && assignment.status === 'ACTIVE'
+    );
+    if (localExistingAssignment) return { assignment: localExistingAssignment, created: false };
+
+    if (IS_GOOGLE_SHEETS_PROVIDER) {
+      const remoteExistingAssignment = await dataStore.studentResources.getByStudentAndResource(studentId, resourceId);
+      if (remoteExistingAssignment?.status === 'ACTIVE') {
+        setStudentResources((previous) => [
+          ...previous.filter((assignment) => assignment.id !== remoteExistingAssignment.id),
+          remoteExistingAssignment,
+        ]);
+        return { assignment: remoteExistingAssignment, created: false };
+      }
     }
 
     const currentTeacherProfile = teacherProfiles.find((tp) => tp.userId === currentUser.id);
@@ -1744,13 +1817,34 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     };
 
     const persistedStudentResource = await dataStore.studentResources.create(newSr);
+    markGoogleSnapshotDirty();
     setStudentResources((prev) => {
-      // replace if exists for this student & resource, or append
       const filtered = prev.filter((item) => !(item.studentId === studentId && item.resourceId === resourceId));
       return [...filtered, persistedStudentResource];
     });
 
-    return persistedStudentResource;
+    return { assignment: persistedStudentResource, created: true };
+  };
+
+  const assignResourceToStudent = async (
+    resourceId: string,
+    studentId: string,
+    startPage?: number,
+    endPage?: number,
+    targetDate?: string,
+    dailyQuestionTarget?: number,
+    description?: string
+  ): Promise<StudentResource> => {
+    const result = await assignResourceToStudentInternal(
+      resourceId,
+      studentId,
+      startPage,
+      endPage,
+      targetDate,
+      dailyQuestionTarget,
+      description,
+    );
+    return result.assignment;
   };
 
   // Multi-student assignment (Requirement 3)
@@ -1764,10 +1858,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       dailyQuestionTarget?: number;
       description?: string;
     }
-  ): Promise<StudentResource[]> => {
-    const createdList: StudentResource[] = [];
+  ): Promise<{ assigned: StudentResource[]; skipped: number }> => {
+    const assigned: StudentResource[] = [];
+    let skipped = 0;
     for (const sId of studentIds) {
-      const sr = await assignResourceToStudent(
+      const result = await assignResourceToStudentInternal(
         resourceId,
         sId,
         options.startPage,
@@ -1776,18 +1871,21 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         options.dailyQuestionTarget,
         options.description
       );
-      createdList.push(sr);
+      if (result.created) assigned.push(result.assignment);
+      else skipped += 1;
     }
-    return createdList;
+    return { assigned, skipped };
   };
 
   const updateStudentResource = async (studentResourceId: string, updates: Partial<StudentResource>): Promise<void> => {
     const persistedStudentResource = await dataStore.studentResources.update(studentResourceId, updates);
+    markGoogleSnapshotDirty();
     setStudentResources((prev) => prev.map((sr) => (sr.id === studentResourceId ? persistedStudentResource : sr)));
   };
 
   const removeStudentResource = async (studentResourceId: string): Promise<void> => {
     await dataStore.studentResources.delete(studentResourceId);
+    markGoogleSnapshotDirty();
     setStudentResources((prev) => prev.filter((sr) => sr.id !== studentResourceId));
     setStudentCompletedPages((prev) => prev.filter((p) => p.studentResourceId !== studentResourceId));
   };
@@ -2919,16 +3017,20 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     clearStoredSession();
   };
 
-  const updateStudentProfile = (studentId: string, updates: Partial<StudentProfile>) => {
-    setStudentProfiles((prev) =>
-      prev.map((s) => (s.id === studentId ? { ...s, ...updates } : s))
-    );
-    if ((import.meta as ImportMeta & { env?: Record<string, string | undefined> }).env?.VITE_DATA_STORE_PROVIDER === 'GOOGLE_SHEETS') {
-      void dataStore.studentProfiles.update(studentId, updates).catch((error: unknown) => {
+  const updateStudentProfile = async (studentId: string, updates: Partial<StudentProfile>): Promise<void> => {
+    if (IS_GOOGLE_SHEETS_PROVIDER) {
+      try {
+        const persistedProfile = await dataStore.studentProfiles.update(studentId, updates);
+        setStudentProfiles((prev) => prev.map((student) => student.id === studentId ? persistedProfile : student));
+        markGoogleSnapshotDirty();
+      } catch (error: unknown) {
         setDataStoreError(error instanceof Error ? error.message : 'Öğrenci Google Sheets kaydı güncellenemedi.');
         setSyncStatus('OFFLINE_FALLBACK');
-      });
+        throw error;
+      }
+      return;
     }
+    setStudentProfiles((prev) => prev.map((student) => student.id === studentId ? { ...student, ...updates } : student));
   };
 
   const addClass = (classData: {
@@ -2982,6 +3084,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const persistedRelation = IS_GOOGLE_SHEETS_PROVIDER
       ? await dataStore.teacherClassRelations.create(newRel)
       : newRel;
+    if (IS_GOOGLE_SHEETS_PROVIDER) markGoogleSnapshotDirty();
     setTeacherClassRelations((prev) => [...prev.filter((relation) => relation.id !== persistedRelation.id), persistedRelation]);
     return persistedRelation;
   };

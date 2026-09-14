@@ -82,6 +82,7 @@ describe('GoogleSheetsDataStore', () => {
 
   it('OgrenciKaynakAtamalari create, update ve delete işlemlerini remote entity ile yapar', async () => {
     const fetchMock = vi.fn()
+      .mockImplementationOnce(() => response({ success: true, data: [] }))
       .mockImplementationOnce(() => response({
         success: true, data: {
           id: 'sr-1', studentId: 'sp-1', resourceId: 'resource-1', assignedByTeacherId: 'tp-1', assignedStartPage: 1, assignedEndPage: 10, status: 'ACTIVE', assignedAt: '2026-09-13T00:00:00.000Z',
@@ -105,13 +106,38 @@ describe('GoogleSheetsDataStore', () => {
     await expect(store.studentResources.delete('sr-1')).resolves.toBe(true);
 
     expect(fetchMock).toHaveBeenNthCalledWith(1, '/api/sheets', expect.objectContaining({
-      body: JSON.stringify({ action: 'create', entity: 'OgrenciKaynakAtamalari', data: assignment }),
+      body: JSON.stringify({ action: 'list', entity: 'OgrenciKaynakAtamalari' }),
     }));
     expect(fetchMock).toHaveBeenNthCalledWith(2, '/api/sheets', expect.objectContaining({
-      body: JSON.stringify({ action: 'update', entity: 'OgrenciKaynakAtamalari', id: 'sr-1', data: { assignedStartPage: 2, assignedEndPage: 12 } }),
+      body: JSON.stringify({ action: 'create', entity: 'OgrenciKaynakAtamalari', data: assignment }),
     }));
     expect(fetchMock).toHaveBeenNthCalledWith(3, '/api/sheets', expect.objectContaining({
+      body: JSON.stringify({ action: 'update', entity: 'OgrenciKaynakAtamalari', id: 'sr-1', data: { assignedStartPage: 2, assignedEndPage: 12 } }),
+    }));
+    expect(fetchMock).toHaveBeenNthCalledWith(4, '/api/sheets', expect.objectContaining({
       body: JSON.stringify({ action: 'delete', entity: 'OgrenciKaynakAtamalari', id: 'sr-1' }),
+    }));
+  });
+
+  it('aktif aynı öğrenci-kaynak ataması varsa ikinci create isteğini göndermez', async () => {
+    const existing = {
+      id: 'sr-existing',
+      studentId: 'sp-1',
+      resourceId: 'resource-1',
+      assignedByTeacherId: 'tp-1',
+      assignedStartPage: 1,
+      assignedEndPage: 10,
+      status: 'ACTIVE' as const,
+      assignedAt: '2026-09-13T00:00:00.000Z',
+    };
+    const fetchMock = vi.fn(() => response({ success: true, data: [existing] }));
+    vi.stubGlobal('fetch', fetchMock);
+    const store = new GoogleSheetsDataStore(fallback);
+
+    await expect(store.studentResources.create({ ...existing, id: undefined })).resolves.toMatchObject({ id: 'sr-existing' });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock).toHaveBeenCalledWith('/api/sheets', expect.objectContaining({
+      body: JSON.stringify({ action: 'list', entity: 'OgrenciKaynakAtamalari' }),
     }));
   });
 
@@ -151,6 +177,43 @@ describe('GoogleSheetsDataStore', () => {
     releaseSnapshot();
     await expect(Promise.all([first, second])).resolves.toHaveLength(2);
     expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('başarılı snapshot kapsamı mutation sonrası initial snapshot cacheini invalidate eder', async () => {
+    const firstSnapshot = {
+      organizations: [], users: [], studentProfiles: [], teacherProfiles: [],
+      teacherClassRelations: [], classes: [], subjects: [], resources: [], resourceTopics: [],
+    };
+    const secondSnapshot = {
+      ...firstSnapshot,
+      users: [{ id: 'user-2', email: 'two@example.com', fullName: 'Two', role: 'STUDENT' }],
+    };
+    const fetchMock = vi.fn()
+      .mockImplementationOnce(() => response({ success: true, data: firstSnapshot }))
+      .mockImplementationOnce(() => response({ success: true, data: { id: 'user-2', email: 'two@example.com', fullName: 'Two', role: 'STUDENT' } }))
+      .mockImplementationOnce(() => response({ success: true, data: secondSnapshot }));
+    vi.stubGlobal('fetch', fetchMock);
+    const store = new GoogleSheetsDataStore(fallback);
+
+    await store.getInitialSnapshot();
+    await store.users.create({ id: 'user-2', email: 'two@example.com', fullName: 'Two', role: 'STUDENT', createdAt: '2026-09-13T00:00:00.000Z', isActive: true });
+    await expect(store.getInitialSnapshot()).resolves.toMatchObject({ users: [{ id: 'user-2' }] });
+
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+  });
+
+  it('eski dokuz gruplu snapshot yanıtını studentResources olmadan geriye dönük okur', async () => {
+    const fetchMock = vi.fn(() => response({
+      success: true,
+      data: {
+        organizations: [], users: [], studentProfiles: [], teacherProfiles: [],
+        teacherClassRelations: [], classes: [], subjects: [], resources: [], resourceTopics: [],
+      },
+    }));
+    vi.stubGlobal('fetch', fetchMock);
+    const store = new GoogleSheetsDataStore(fallback);
+
+    await expect(store.getInitialSnapshot()).resolves.toMatchObject({ studentResources: undefined });
   });
 
   it('aynı entity için eş zamanlı getAll çağrılarını tek network isteğinde birleştirir', async () => {

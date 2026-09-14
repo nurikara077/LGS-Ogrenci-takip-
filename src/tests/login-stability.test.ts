@@ -8,12 +8,15 @@ import {
   readStoredSessionUser,
   reconcileTeacherProfiles,
   resolveGoogleSheetsSyncResults,
-  resolveSubjectsForUi,
   sanitizeUsersForStorage,
   storeSessionUser,
   storeGoogleSnapshot,
   upsertAuthenticatedUser,
   useApp,
+  GOOGLE_SNAPSHOT_MAX_AGE_MS,
+  isGoogleSnapshotStale,
+  resolveStudentResourcesFromSnapshot,
+  resolveSubjectsForUi,
 } from '../context/AppContext';
 import { User } from '../types';
 import { acquireTeacherSaveLock, isUserInOrganization, teacherSaveButtonState } from '../components/admin/AdminTeachersView';
@@ -122,11 +125,8 @@ describe('Google Sheets giriş listesi kararlılığı', () => {
     expect(result.error).toBeUndefined();
   });
 
-  it('Google Sheets Dersler listesi boşsa atama ekranı için temel dersleri korur', () => {
-    const subjects = resolveSubjectsForUi([]);
-
-    expect(subjects.length).toBeGreaterThan(0);
-    expect(subjects.some((subject) => subject.name === 'Matematik')).toBe(true);
+  it('geçerli boş Google Sheets Dersler listesine seed eklemez', () => {
+    expect(resolveSubjectsForUi([])).toEqual([]);
   });
 
   it('aktif öğretmen kullanıcılarını profilleriyle exact userId üzerinden eşleştirir', () => {
@@ -266,6 +266,43 @@ describe('Google Sheets giriş listesi kararlılığı', () => {
     } finally {
       vi.unstubAllGlobals();
     }
+  });
+
+  it('fresh snapshotı stale saymaz, maksimum yaş aşılınca stale kabul eder', () => {
+    const now = Date.parse('2026-09-14T12:00:00.000Z');
+    expect(isGoogleSnapshotStale({ savedAt: new Date(now - GOOGLE_SNAPSHOT_MAX_AGE_MS + 1).toISOString() }, now)).toBe(false);
+    expect(isGoogleSnapshotStale({ savedAt: new Date(now - GOOGLE_SNAPSHOT_MAX_AGE_MS - 1).toISOString() }, now)).toBe(true);
+  });
+
+  it('stale snapshotı çöpe atmadan okunabilir bırakır', () => {
+    const storage = new Map<string, string>([
+      ['ogrenci_takip_state_v3_googleSnapshot_v1', JSON.stringify({
+        version: 1,
+        savedAt: '2020-01-01T00:00:00.000Z',
+        organizations: [], users: [], studentProfiles: [], teacherProfiles: [],
+        teacherClassRelations: [], classes: [], subjects: [], resources: [], resourceTopics: [],
+        studentResources: [{ id: 'sr-stale', studentId: 'sp-1', resourceId: 'res-1', assignedByTeacherId: 'tp-1', assignedStartPage: 1, assignedEndPage: 2, status: 'ACTIVE', assignedAt: '2020-01-01T00:00:00.000Z' }],
+      })],
+    ]);
+    vi.stubGlobal('localStorage', {
+      getItem: (key: string) => storage.get(key) ?? null,
+      setItem: (key: string, value: string) => storage.set(key, value),
+      removeItem: (key: string) => storage.delete(key),
+    });
+
+    try {
+      const snapshot = readStoredGoogleSnapshot();
+      expect(snapshot?.studentResources).toHaveLength(1);
+      expect(isGoogleSnapshotStale(snapshot!)).toBe(true);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('eski dokuz gruplu response mevcut studentResources stateini ezmez', () => {
+    const current = [{ id: 'sr-existing', studentId: 'sp-1', resourceId: 'res-1', assignedByTeacherId: 'tp-1', assignedStartPage: 1, assignedEndPage: 2, status: 'ACTIVE' as const, assignedAt: '2026-09-13T00:00:00.000Z' }];
+    expect(resolveStudentResourcesFromSnapshot(undefined, current)).toBe(current);
+    expect(resolveStudentResourcesFromSnapshot([], current)).toEqual([]);
   });
 
   it('eksik Google Sheets snapshotını geçersiz kabul eder', () => {
