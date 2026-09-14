@@ -1,13 +1,13 @@
 import React, { useState } from 'react';
 import { useApp } from '../../context/AppContext';
-import { 
-  BookOpen, 
-  Plus, 
-  Search, 
-  Users, 
-  Layers, 
-  Check, 
-  X, 
+import {
+  BookOpen,
+  Plus,
+  Search,
+  Users,
+  Layers,
+  Check,
+  X,
   ChevronRight,
   Sparkles,
   BookMarked,
@@ -31,16 +31,16 @@ interface ResourcesViewProps {
 }
 
 export const ResourcesView: React.FC<ResourcesViewProps> = ({ initialSelectedStudentId }) => {
-  const { 
-    resources, 
+  const {
+    resources,
     teacherResources,
-    resourceTopics, 
-    subjects, 
+    resourceTopics,
+    subjects,
     classes,
-    studentResources, 
-    studentProfiles, 
+    studentResources,
+    studentProfiles,
     teacherProfiles,
-    users, 
+    users,
     addResource,
     updateResource,
     deleteResource,
@@ -419,7 +419,7 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({ initialSelectedStu
     }
   };
 
-  const handleAssignSubmit = (e: React.FormEvent) => {
+  const handleAssignSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!activeRes) return;
     setErrorMessage('');
@@ -440,7 +440,7 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({ initialSelectedStu
     }
 
     try {
-      assignResourceToMultipleStudents(activeRes.id, selectedStudentIds, {
+      await assignResourceToMultipleStudents(activeRes.id, selectedStudentIds, {
         startPage: Number(assignStartPage),
         endPage: Number(assignEndPage),
         targetDate: assignTargetDate || undefined,
@@ -467,7 +467,7 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({ initialSelectedStu
     setEditSrDescription(sr.description || '');
   };
 
-  const handleSaveEditSr = (e: React.FormEvent) => {
+  const handleSaveEditSr = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!editingStudentResource || !activeRes) return;
     setErrorMessage('');
@@ -483,7 +483,7 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({ initialSelectedStu
     }
 
     try {
-      updateStudentResource(editingStudentResource.id, {
+      await updateStudentResource(editingStudentResource.id, {
         assignedStartPage: Number(editSrStartPage),
         assignedEndPage: Number(editSrEndPage),
         targetDate: editSrTargetDate || undefined,
@@ -499,9 +499,9 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({ initialSelectedStu
     }
   };
 
-  const handleRemoveStudentResource = (srId: string, studentName: string) => {
+  const handleRemoveStudentResource = async (srId: string, studentName: string) => {
     if (window.confirm(`${studentName} adlı öğrenciden bu kaynak atamasını kaldırmak istiyor musunuz?`)) {
-      removeStudentResource(srId);
+      await removeStudentResource(srId);
       setToastMessage('Kaynak ataması kaldırıldı.');
       setTimeout(() => setToastMessage(''), 3000);
     }
@@ -577,11 +577,10 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({ initialSelectedStu
             <div className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none">
               <button
                 onClick={() => setSelectedSubjectFilter('ALL')}
-                className={`px-3 py-1 rounded-lg text-xs font-semibold shrink-0 transition-colors ${
-                  selectedSubjectFilter === 'ALL'
+                className={`px-3 py-1 rounded-lg text-xs font-semibold shrink-0 transition-colors ${selectedSubjectFilter === 'ALL'
                     ? 'bg-blue-600 text-white'
                     : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-                }`}
+                  }`}
               >
                 Tümü ({visibleResources.length})
               </button>
@@ -592,11 +591,10 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({ initialSelectedStu
                   <button
                     key={sub.id}
                     onClick={() => setSelectedSubjectFilter(sub.id)}
-                    className={`px-3 py-1 rounded-lg text-xs font-semibold shrink-0 transition-colors flex items-center gap-1.5 ${
-                      selectedSubjectFilter === sub.id
+                    className={`px-3 py-1 rounded-lg text-xs font-semibold shrink-0 transition-colors flex items-center gap-1.5 ${selectedSubjectFilter === sub.id
                         ? 'bg-blue-600 text-white'
                         : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-                    }`}
+                      }`}
                   >
                     <span
                       className="w-2 h-2 rounded-full"
@@ -627,11 +625,10 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({ initialSelectedStu
                   <div
                     key={res.id}
                     onClick={() => setSelectedResource(res.id)}
-                    className={`p-4 rounded-2xl border transition-all cursor-pointer ${
-                      isSelected
+                    className={`p-4 rounded-2xl border transition-all cursor-pointer ${isSelected
                         ? 'bg-blue-50/70 border-blue-500 shadow-xs ring-1 ring-blue-500/20'
                         : 'bg-white border-slate-200 hover:border-slate-300'
-                    }`}
+                      }`}
                   >
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0 flex-1">
@@ -739,11 +736,10 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({ initialSelectedStu
               <div className="flex items-center gap-3 border-b border-slate-100 pb-3">
                 <button
                   onClick={() => setDetailTab('topics')}
-                  className={`pb-2 text-xs font-bold flex items-center gap-2 border-b-2 transition-colors ${
-                    detailTab === 'topics'
+                  className={`pb-2 text-xs font-bold flex items-center gap-2 border-b-2 transition-colors ${detailTab === 'topics'
                       ? 'border-blue-600 text-blue-600'
                       : 'border-transparent text-slate-500 hover:text-slate-800'
-                  }`}
+                    }`}
                 >
                   <Layers className="w-4 h-4" />
                   Konu ve Sayfa Aralıkları ({activeTopics.length})
@@ -752,11 +748,10 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({ initialSelectedStu
                 {isInstituteAdmin && (
                   <button
                     onClick={() => setDetailTab('teachers')}
-                    className={`pb-2 text-xs font-bold flex items-center gap-2 border-b-2 transition-colors ${
-                      detailTab === 'teachers'
+                    className={`pb-2 text-xs font-bold flex items-center gap-2 border-b-2 transition-colors ${detailTab === 'teachers'
                         ? 'border-blue-600 text-blue-600'
                         : 'border-transparent text-slate-500 hover:text-slate-800'
-                    }`}
+                      }`}
                   >
                     <GraduationCap className="w-4 h-4" />
                     Öğretmen Yetkilendirme ({activeTeacherAssignments.length})
@@ -765,11 +760,10 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({ initialSelectedStu
 
                 <button
                   onClick={() => setDetailTab('assignments')}
-                  className={`pb-2 text-xs font-bold flex items-center gap-2 border-b-2 transition-colors ${
-                    detailTab === 'assignments'
+                  className={`pb-2 text-xs font-bold flex items-center gap-2 border-b-2 transition-colors ${detailTab === 'assignments'
                       ? 'border-blue-600 text-blue-600'
                       : 'border-transparent text-slate-500 hover:text-slate-800'
-                  }`}
+                    }`}
                 >
                   <Users className="w-4 h-4" />
                   Atanan Öğrenciler & İlerleme ({assignedList.length})
@@ -946,11 +940,10 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({ initialSelectedStu
                                 <td className="py-3 px-4 text-right">
                                   <button
                                     onClick={() => handleToggleTeacherAssignment(teacher.id, isAssigned)}
-                                    className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
-                                      isAssigned
+                                    className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${isAssigned
                                         ? 'border border-rose-200 text-rose-600 hover:bg-rose-50'
                                         : 'bg-blue-600 text-white hover:bg-blue-700 shadow-2xs'
-                                    }`}
+                                      }`}
                                   >
                                     {isAssigned ? 'Yetkiyi Kaldır' : 'Kitabı Ata'}
                                   </button>
@@ -1075,11 +1068,10 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({ initialSelectedStu
                                 <div className="flex items-center gap-1.5">
                                   <button
                                     onClick={() => setExpandedStudentId(isExpanded ? null : sr.studentId)}
-                                    className={`px-2.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1 border transition-colors ${
-                                      isExpanded
+                                    className={`px-2.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1 border transition-colors ${isExpanded
                                         ? 'bg-blue-50 border-blue-200 text-blue-700'
                                         : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-100'
-                                    }`}
+                                      }`}
                                     title="Sayfa matrisini incele"
                                   >
                                     <BookMarked className="w-3.5 h-3.5" />
@@ -1126,11 +1118,10 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({ initialSelectedStu
                                     return (
                                       <div
                                         key={pageNum}
-                                        className={`w-7 h-7 rounded text-[10px] font-bold flex items-center justify-center transition-all ${
-                                          isDone
+                                        className={`w-7 h-7 rounded text-[10px] font-bold flex items-center justify-center transition-all ${isDone
                                             ? 'bg-emerald-500 text-white shadow-2xs'
                                             : 'bg-slate-50 text-slate-600 border border-slate-200'
-                                        }`}
+                                          }`}
                                         title={`Sayfa ${pageNum}: ${isDone ? 'Çözüldü' : 'Henüz Çözülmedi'}`}
                                       >
                                         {pageNum}
@@ -1686,11 +1677,10 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({ initialSelectedStu
                     return (
                       <label
                         key={sp.id}
-                        className={`flex items-center gap-2.5 p-2 rounded-lg border text-xs cursor-pointer transition-all ${
-                          isSelected
+                        className={`flex items-center gap-2.5 p-2 rounded-lg border text-xs cursor-pointer transition-all ${isSelected
                             ? 'bg-blue-50 border-blue-300 text-blue-900 font-semibold'
                             : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-100'
-                        }`}
+                          }`}
                       >
                         <input
                           type="checkbox"

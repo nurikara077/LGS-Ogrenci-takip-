@@ -20,13 +20,13 @@ export const TaskModal: React.FC<TaskModalProps> = ({
   defaultDate = '2026-08-31',
   editTask = null,
 }) => {
-  const { 
-    subjects, 
-    resources, 
-    resourceTopics, 
-    studentProfiles, 
-    users, 
-    teacherProfiles, 
+  const {
+    subjects,
+    resources,
+    resourceTopics,
+    studentProfiles,
+    users,
+    teacherProfiles,
     teacherClassRelations,
     currentUser,
     addDailyTask,
@@ -45,10 +45,10 @@ export const TaskModal: React.FC<TaskModalProps> = ({
     .map((tcr) => tcr.subjectId);
 
   const allowedSubjects = currentUser.role === 'TEACHER' && currentTeacherProfile
-    ? subjects.filter((s) => 
-        teacherSubjectIds.includes(s.id) || 
-        (currentTeacherProfile.branch && s.name.toLowerCase().includes(currentTeacherProfile.branch.toLowerCase()))
-      )
+    ? subjects.filter((s) =>
+      teacherSubjectIds.includes(s.id) ||
+      (currentTeacherProfile.branch && s.name.toLowerCase().includes(currentTeacherProfile.branch.toLowerCase()))
+    )
     : subjects;
 
   const defaultSubjectId = allowedSubjects[0]?.id || 'sub-mat';
@@ -153,7 +153,7 @@ export const TaskModal: React.FC<TaskModalProps> = ({
     }
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMessage('');
 
@@ -184,7 +184,7 @@ export const TaskModal: React.FC<TaskModalProps> = ({
           (sr) => sr.studentId === selectedStudentId && sr.resourceId === resourceId
         );
         if (!assignedSr) {
-          assignResourceToStudent(
+          await assignResourceToStudent(
             resourceId,
             selectedStudentId,
             Number(startPage),
@@ -197,7 +197,7 @@ export const TaskModal: React.FC<TaskModalProps> = ({
           autoExpandScope &&
           (Number(startPage) < assignedSr.assignedStartPage || Number(endPage) > assignedSr.assignedEndPage)
         ) {
-          updateStudentResource(assignedSr.id, {
+          await updateStudentResource(assignedSr.id, {
             assignedStartPage: Math.min(assignedSr.assignedStartPage, Number(startPage)),
             assignedEndPage: Math.max(assignedSr.assignedEndPage, Number(endPage)),
           });

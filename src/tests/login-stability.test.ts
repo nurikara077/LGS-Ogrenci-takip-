@@ -246,10 +246,21 @@ describe('Google Sheets giriş listesi kararlılığı', () => {
         subjects: [],
         resources: [],
         resourceTopics: [],
+        studentResources: [{
+          id: 'sr-1',
+          studentId: 'sp-1',
+          resourceId: 'resource-1',
+          assignedByTeacherId: 'tp-1',
+          assignedStartPage: 1,
+          assignedEndPage: 10,
+          status: 'ACTIVE',
+          assignedAt: '2026-09-13T00:00:00.000Z',
+        }],
       });
 
       const restored = readStoredGoogleSnapshot();
       expect(restored?.users).toEqual([activeStudent]);
+      expect(restored?.studentResources?.[0]).toMatchObject({ id: 'sr-1', studentId: 'sp-1' });
       expect(JSON.stringify([...storage.values()])).not.toContain('passwordHash');
       expect(JSON.stringify([...storage.values()])).not.toContain('never-store-this');
     } finally {

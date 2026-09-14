@@ -1,16 +1,16 @@
 import React, { useState } from 'react';
 import { useApp } from '../../context/AppContext';
-import { 
-  Calendar, 
-  ChevronLeft, 
-  ChevronRight, 
-  Plus, 
-  Sparkles, 
-  Clock, 
-  CheckCircle2, 
-  Lock, 
-  Trash2, 
-  Edit2, 
+import {
+  Calendar,
+  ChevronLeft,
+  ChevronRight,
+  Plus,
+  Sparkles,
+  Clock,
+  CheckCircle2,
+  Lock,
+  Trash2,
+  Edit2,
   BookOpen,
   Wand2,
   X,
@@ -20,13 +20,13 @@ import {
 } from 'lucide-react';
 import { TaskModal } from './TaskModal';
 import { DailyTask } from '../../types';
-import { 
-  DEFAULT_SIMULATION_DATE, 
-  DEFAULT_SIMULATION_WEEK_START, 
-  getWeekDates, 
-  formatDateTR, 
-  formatDateRange, 
-  shiftDate 
+import {
+  DEFAULT_SIMULATION_DATE,
+  DEFAULT_SIMULATION_WEEK_START,
+  getWeekDates,
+  formatDateTR,
+  formatDateRange,
+  shiftDate
 } from '../../utils/dateUtils';
 
 interface WeeklyPlannerProps {
@@ -36,14 +36,14 @@ interface WeeklyPlannerProps {
 const DAYS_OF_WEEK = ['Pazartesi', 'Salı', 'Çarşamba', 'Perşembe', 'Cuma', 'Cumartesi', 'Pazar'] as const;
 
 export const WeeklyPlanner: React.FC<WeeklyPlannerProps> = ({ initialStudentId }) => {
-  const { 
-    studentProfiles, 
-    users, 
+  const {
+    studentProfiles,
+    users,
     classes,
-    dailyTasks, 
-    subjects, 
-    resources, 
-    teacherProfiles, 
+    dailyTasks,
+    subjects,
+    resources,
+    teacherProfiles,
     currentUser,
     deleteDailyTask,
     addDailyTask,
@@ -113,9 +113,9 @@ export const WeeklyPlanner: React.FC<WeeklyPlannerProps> = ({ initialStudentId }
   const handleOpenWizard = () => {
     setWizardError('');
     const studentAssigned = studentResources.filter(
-      (sr) => sr.studentId === selectedStudentId && 
-             sr.status === 'ACTIVE' &&
-             (currentUser.role !== 'TEACHER' || canTeacherAccessResource(currentUser.id, sr.resourceId))
+      (sr) => sr.studentId === selectedStudentId &&
+        sr.status === 'ACTIVE' &&
+        (currentUser.role !== 'TEACHER' || canTeacherAccessResource(currentUser.id, sr.resourceId))
     );
 
     let targetResId = allowedWizardResources.some((r) => r.id === wizardResource)
@@ -225,17 +225,17 @@ export const WeeklyPlanner: React.FC<WeeklyPlannerProps> = ({ initialStudentId }
 
   // Tasks for this student in the currently selected week (Teacher sees only authorized tasks)
   const studentTasks = dailyTasks.filter(
-    (t) => t.studentId === selectedStudentId && 
-           activeWeekDateStrings.includes(t.taskDate) &&
-           (currentUser.role !== 'TEACHER' || canTeacherAccessTask(currentUser.id, t.id))
+    (t) => t.studentId === selectedStudentId &&
+      activeWeekDateStrings.includes(t.taskDate) &&
+      (currentUser.role !== 'TEACHER' || canTeacherAccessTask(currentUser.id, t.id))
   );
 
   // Incomplete / overdue past tasks (before simulation date 2026-09-03)
   const pastIncompleteTasks = dailyTasks.filter(
-    (t) => t.studentId === selectedStudentId && 
-           !t.isCompleted && 
-           t.taskDate < DEFAULT_SIMULATION_DATE &&
-           (currentUser.role !== 'TEACHER' || canTeacherAccessTask(currentUser.id, t.id))
+    (t) => t.studentId === selectedStudentId &&
+      !t.isCompleted &&
+      t.taskDate < DEFAULT_SIMULATION_DATE &&
+      (currentUser.role !== 'TEACHER' || canTeacherAccessTask(currentUser.id, t.id))
   );
 
   const handleOpenAddTask = (day: typeof DAYS_OF_WEEK[number]) => {
@@ -251,7 +251,7 @@ export const WeeklyPlanner: React.FC<WeeklyPlannerProps> = ({ initialStudentId }
   };
 
   // Smart Distribution: creates work only for today and future dates.
-  const handleRunSmartDistribution = () => {
+  const handleRunSmartDistribution = async () => {
     setWizardError('');
 
     if (wizardStartPage > wizardEndPage) {
@@ -279,7 +279,7 @@ export const WeeklyPlanner: React.FC<WeeklyPlannerProps> = ({ initialStudentId }
 
       // If resource is not assigned to student yet, assign it
       if (!studentRes) {
-        assignResourceToStudent(
+        await assignResourceToStudent(
           wizardResource,
           selectedStudentId,
           wizardStartPage,
@@ -293,7 +293,7 @@ export const WeeklyPlanner: React.FC<WeeklyPlannerProps> = ({ initialStudentId }
         (wizardStartPage < studentRes.assignedStartPage || wizardEndPage > studentRes.assignedEndPage)
       ) {
         // Auto-expand scope if requested
-        updateStudentResource(studentRes.id, {
+        await updateStudentResource(studentRes.id, {
           assignedStartPage: Math.min(studentRes.assignedStartPage, wizardStartPage),
           assignedEndPage: Math.max(studentRes.assignedEndPage, wizardEndPage),
         });
@@ -571,15 +571,14 @@ export const WeeklyPlanner: React.FC<WeeklyPlannerProps> = ({ initialStudentId }
                     return (
                       <div
                         key={task.id}
-                        className={`p-3 rounded-xl border transition-all text-xs relative group ${
-                          realization.status === 'COMPLETED'
+                        className={`p-3 rounded-xl border transition-all text-xs relative group ${realization.status === 'COMPLETED'
                             ? 'bg-emerald-50/50 border-emerald-200'
                             : realization.status === 'LATE_COMPLETED'
-                            ? 'bg-amber-50/40 border-amber-200'
-                            : realization.status === 'OVERDUE'
-                            ? 'bg-rose-50/40 border-rose-200 hover:border-rose-300'
-                            : 'bg-white border-slate-200 hover:border-slate-300 shadow-2xs'
-                        }`}
+                              ? 'bg-amber-50/40 border-amber-200'
+                              : realization.status === 'OVERDUE'
+                                ? 'bg-rose-50/40 border-rose-200 hover:border-rose-300'
+                                : 'bg-white border-slate-200 hover:border-slate-300 shadow-2xs'
+                          }`}
                       >
                         {/* Subject Badge, Status Badge & Action Controls */}
                         <div className="flex items-center justify-between mb-1.5 gap-1">
@@ -680,13 +679,12 @@ export const WeeklyPlanner: React.FC<WeeklyPlannerProps> = ({ initialStudentId }
                             )}
                             <div className="w-full bg-slate-100 h-1.5 rounded-full overflow-hidden">
                               <div
-                                className={`h-full rounded-full transition-all duration-300 ${
-                                  realization.questionPercent >= 100
+                                className={`h-full rounded-full transition-all duration-300 ${realization.questionPercent >= 100
                                     ? 'bg-emerald-500'
                                     : realization.questionPercent >= 70
-                                    ? 'bg-blue-500'
-                                    : 'bg-amber-500'
-                                }`}
+                                      ? 'bg-blue-500'
+                                      : 'bg-amber-500'
+                                  }`}
                                 style={{ width: `${realization.displayQuestionPercent}%` }}
                               />
                             </div>

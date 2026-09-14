@@ -56,6 +56,7 @@ describe('GoogleSheetsDataStore', () => {
         subjects: [{ id: 'sub-1', name: 'Matematik', code: 'MAT' }],
         resources: [{ id: 'resource-1', dersId: 'sub-1', baslik: 'Test' }],
         resourceTopics: [{ id: 'topic-1', kaynakId: 'resource-1', baslik: 'Konu' }],
+        studentResources: [{ id: 'sr-1', studentId: 'sp-1', resourceId: 'resource-1', assignedByTeacherId: 'tp-1', assignedStartPage: 1, assignedEndPage: 10, status: 'ACTIVE', assignedAt: '2026-09-13T00:00:00.000Z' }],
       },
     }));
     vi.stubGlobal('fetch', fetchMock);
@@ -71,11 +72,63 @@ describe('GoogleSheetsDataStore', () => {
       subjects: [{ id: 'sub-1' }],
       resources: [{ id: 'resource-1', title: 'Test' }],
       resourceTopics: [{ id: 'topic-1', resourceId: 'resource-1' }],
+      studentResources: [{ id: 'sr-1', studentId: 'sp-1', resourceId: 'resource-1', assignedByTeacherId: 'tp-1' }],
     });
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(fetchMock).toHaveBeenCalledWith('/api/sheets', expect.objectContaining({
       body: JSON.stringify({ action: 'snapshot' }),
     }));
+  });
+
+  it('OgrenciKaynakAtamalari create, update ve delete işlemlerini remote entity ile yapar', async () => {
+    const fetchMock = vi.fn()
+      .mockImplementationOnce(() => response({
+        success: true, data: {
+          id: 'sr-1', studentId: 'sp-1', resourceId: 'resource-1', assignedByTeacherId: 'tp-1', assignedStartPage: 1, assignedEndPage: 10, status: 'ACTIVE', assignedAt: '2026-09-13T00:00:00.000Z',
+        }
+      }))
+      .mockImplementationOnce(() => response({
+        success: true, data: {
+          id: 'sr-1', studentId: 'sp-1', resourceId: 'resource-1', assignedByTeacherId: 'tp-1', assignedStartPage: 2, assignedEndPage: 12, status: 'ACTIVE', assignedAt: '2026-09-13T00:00:00.000Z',
+        }
+      }))
+      .mockImplementationOnce(() => response({ success: true, data: { success: true } }));
+    vi.stubGlobal('fetch', fetchMock);
+    const store = new GoogleSheetsDataStore(fallback);
+    const assignment = {
+      id: 'sr-1', studentId: 'sp-1', resourceId: 'resource-1', assignedByTeacherId: 'tp-1',
+      assignedStartPage: 1, assignedEndPage: 10, status: 'ACTIVE' as const, assignedAt: '2026-09-13T00:00:00.000Z',
+    };
+
+    await expect(store.studentResources.create(assignment)).resolves.toMatchObject({ id: 'sr-1', studentId: 'sp-1' });
+    await expect(store.studentResources.update('sr-1', { assignedStartPage: 2, assignedEndPage: 12 })).resolves.toMatchObject({ assignedStartPage: 2, assignedEndPage: 12 });
+    await expect(store.studentResources.delete('sr-1')).resolves.toBe(true);
+
+    expect(fetchMock).toHaveBeenNthCalledWith(1, '/api/sheets', expect.objectContaining({
+      body: JSON.stringify({ action: 'create', entity: 'OgrenciKaynakAtamalari', data: assignment }),
+    }));
+    expect(fetchMock).toHaveBeenNthCalledWith(2, '/api/sheets', expect.objectContaining({
+      body: JSON.stringify({ action: 'update', entity: 'OgrenciKaynakAtamalari', id: 'sr-1', data: { assignedStartPage: 2, assignedEndPage: 12 } }),
+    }));
+    expect(fetchMock).toHaveBeenNthCalledWith(3, '/api/sheets', expect.objectContaining({
+      body: JSON.stringify({ action: 'delete', entity: 'OgrenciKaynakAtamalari', id: 'sr-1' }),
+    }));
+  });
+
+  it('OgrenciKaynakAtamalari create başarısızsa başarılı kayıt sonucu üretmez', async () => {
+    vi.stubGlobal('fetch', vi.fn(() => response({ success: false, error: 'Sheets write failed' }, false)));
+    const store = new GoogleSheetsDataStore(fallback);
+
+    await expect(store.studentResources.create({
+      id: 'sr-failed',
+      studentId: 'sp-1',
+      resourceId: 'resource-1',
+      assignedByTeacherId: 'tp-1',
+      assignedStartPage: 1,
+      assignedEndPage: 10,
+      status: 'ACTIVE',
+      assignedAt: '2026-09-13T00:00:00.000Z',
+    })).rejects.toThrow('Sheets write failed');
   });
 
   it('eşzamanlı snapshot okumalarını tek network isteğinde birleştirir', async () => {

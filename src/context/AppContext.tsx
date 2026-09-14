@@ -181,7 +181,7 @@ interface AppContextType {
     targetDate?: string,
     dailyQuestionTarget?: number,
     description?: string
-  ) => StudentResource;
+  ) => Promise<StudentResource>;
   assignResourceToMultipleStudents: (
     resourceId: string,
     studentIds: string[],
@@ -192,9 +192,9 @@ interface AppContextType {
       dailyQuestionTarget?: number;
       description?: string;
     }
-  ) => StudentResource[];
-  updateStudentResource: (studentResourceId: string, updates: Partial<StudentResource>) => void;
-  removeStudentResource: (studentResourceId: string) => void;
+  ) => Promise<StudentResource[]>;
+  updateStudentResource: (studentResourceId: string, updates: Partial<StudentResource>) => Promise<void>;
+  removeStudentResource: (studentResourceId: string) => Promise<void>;
 
   addDailyTask: (taskData: Omit<DailyTask, 'id' | 'createdAt' | 'isCompleted'> & { autoExpandScope?: boolean }) => DailyTask;
   updateDailyTask: (taskId: string, updates: Partial<DailyTask> & { autoExpandScope?: boolean; revisionNote?: string }) => void;
@@ -344,6 +344,7 @@ export type GoogleSheetsSnapshot = {
   subjects: Subject[];
   resources: Resource[];
   resourceTopics: ResourceTopic[];
+  studentResources?: StudentResource[];
 };
 
 export function resolveGoogleSheetsSyncResults(
@@ -459,6 +460,7 @@ export function readStoredGoogleSnapshot(): GoogleSheetsSnapshot | undefined {
       subjects: parsed.subjects!,
       resources: parsed.resources!,
       resourceTopics: parsed.resourceTopics!,
+      studentResources: Array.isArray(parsed.studentResources) ? parsed.studentResources : undefined,
     };
   } catch {
     return undefined;
@@ -584,6 +586,7 @@ function loadLocalArray<T>(suffix: string, seed: T[]): T[] {
       subjects: 'subjects',
       resources: 'resources',
       topics: 'resourceTopics',
+      studentResources: 'studentResources',
     };
     const collection = snapshot?.[snapshotKey[suffix]];
     return Array.isArray(collection) ? [...collection] as T[] : [...seed];
@@ -717,7 +720,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           resourcesResult,
           resourceTopicsResult,
         );
-        const allRemoteResultsSucceeded = snapshotResult.status === 'fulfilled';
+        const allRemoteResultsSucceeded = snapshotResult.status === 'fulfilled'
+          && fulfilledSnapshot?.studentResources !== undefined;
         if (allRemoteResultsSucceeded) {
           storeGoogleSnapshot({
             organizations: syncResult.organizations && syncResult.organizations.length > 0
@@ -731,6 +735,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             subjects: resolveSubjectsForUi(syncResult.subjects),
             resources: syncResult.resources!,
             resourceTopics: syncResult.resourceTopics!,
+            studentResources: fulfilledSnapshot.studentResources,
           });
         }
         if (syncResult.organizations) {
@@ -759,6 +764,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         if (syncResult.teacherClassRelations) setTeacherClassRelations(syncResult.teacherClassRelations);
         if (syncResult.resources) setResources(syncResult.resources);
         if (syncResult.resourceTopics) setResourceTopics(syncResult.resourceTopics);
+        if (fulfilledSnapshot?.studentResources) setStudentResources(fulfilledSnapshot.studentResources);
         const syncError = syncResult.error;
         setDataStoreError(syncError
           ? (syncError instanceof Error ? syncError.message : 'Google Sheets verilerinin bir bölümü alınamadı.')
@@ -1700,7 +1706,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   // Assign resource to student with independent scope (Requirement 3)
-  const assignResourceToStudent = (
+  const assignResourceToStudent = async (
     resourceId: string,
     studentId: string,
     startPage?: number,
@@ -1708,7 +1714,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     targetDate?: string,
     dailyQuestionTarget?: number,
     description?: string
-  ): StudentResource => {
+  ): Promise<StudentResource> => {
     const res = resources.find((r) => r.id === resourceId);
     if (!res) throw new Error('Kaynak bulunamadı.');
     if (res.isArchived || res.status === 'ARCHIVED') {
@@ -1737,17 +1743,18 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       assignedAt: new Date().toISOString(),
     };
 
+    const persistedStudentResource = await dataStore.studentResources.create(newSr);
     setStudentResources((prev) => {
       // replace if exists for this student & resource, or append
       const filtered = prev.filter((item) => !(item.studentId === studentId && item.resourceId === resourceId));
-      return [...filtered, newSr];
+      return [...filtered, persistedStudentResource];
     });
 
-    return newSr;
+    return persistedStudentResource;
   };
 
   // Multi-student assignment (Requirement 3)
-  const assignResourceToMultipleStudents = (
+  const assignResourceToMultipleStudents = async (
     resourceId: string,
     studentIds: string[],
     options: {
@@ -1757,10 +1764,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       dailyQuestionTarget?: number;
       description?: string;
     }
-  ): StudentResource[] => {
+  ): Promise<StudentResource[]> => {
     const createdList: StudentResource[] = [];
-    studentIds.forEach((sId) => {
-      const sr = assignResourceToStudent(
+    for (const sId of studentIds) {
+      const sr = await assignResourceToStudent(
         resourceId,
         sId,
         options.startPage,
@@ -1770,17 +1777,17 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         options.description
       );
       createdList.push(sr);
-    });
+    }
     return createdList;
   };
 
-  const updateStudentResource = (studentResourceId: string, updates: Partial<StudentResource>) => {
-    setStudentResources((prev) =>
-      prev.map((sr) => (sr.id === studentResourceId ? { ...sr, ...updates } : sr))
-    );
+  const updateStudentResource = async (studentResourceId: string, updates: Partial<StudentResource>): Promise<void> => {
+    const persistedStudentResource = await dataStore.studentResources.update(studentResourceId, updates);
+    setStudentResources((prev) => prev.map((sr) => (sr.id === studentResourceId ? persistedStudentResource : sr)));
   };
 
-  const removeStudentResource = (studentResourceId: string) => {
+  const removeStudentResource = async (studentResourceId: string): Promise<void> => {
+    await dataStore.studentResources.delete(studentResourceId);
     setStudentResources((prev) => prev.filter((sr) => sr.id !== studentResourceId));
     setStudentCompletedPages((prev) => prev.filter((p) => p.studentResourceId !== studentResourceId));
   };

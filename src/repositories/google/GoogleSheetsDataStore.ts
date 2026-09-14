@@ -3,6 +3,7 @@ import {
   Organization,
   Resource,
   ResourceTopic,
+  StudentResource,
   StudentProfile,
   Subject,
   TeacherProfile,
@@ -15,6 +16,7 @@ import {
   IOrganizationRepository,
   IResourceRepository,
   IResourceTopicRepository,
+  IStudentResourceRepository,
   IStudentProfileRepository,
   ISubjectRepository,
   ITeacherProfileRepository,
@@ -48,6 +50,7 @@ export type GoogleInitialSnapshot = {
   subjects: Subject[];
   resources: Resource[];
   resourceTopics: ResourceTopic[];
+  studentResources?: StudentResource[];
 };
 
 type ApiRequest = {
@@ -163,6 +166,24 @@ function mapResourceTopic(row: RemoteItem): ResourceTopic {
     startPage: Number(row.startPage ?? row.baslangicSayfasi ?? 1),
     endPage: Number(row.endPage ?? row.bitisSayfasi ?? 1),
     orderIndex: Number(row.orderIndex ?? row.sira ?? 0),
+  };
+}
+
+function mapStudentResource(row: RemoteItem): StudentResource {
+  return {
+    id: String(row.id ?? row.ID ?? ''),
+    studentId: String(row.studentId ?? row.ogrenciId ?? ''),
+    resourceId: String(row.resourceId ?? row.kaynakId ?? ''),
+    assignedByTeacherId: String(row.assignedByTeacherId ?? row.atananOgretmenId ?? row.teacherId ?? ''),
+    assignedStartPage: Number(row.assignedStartPage ?? row.atananBaslangicSayfasi ?? 1),
+    assignedEndPage: Number(row.assignedEndPage ?? row.atananBitisSayfasi ?? 1),
+    targetDate: row.targetDate == null && row.hedefTarih == null ? undefined : String(row.targetDate ?? row.hedefTarih),
+    dailyQuestionTarget: row.dailyQuestionTarget == null && row.gunlukSoruHedefi == null
+      ? undefined
+      : Number(row.dailyQuestionTarget ?? row.gunlukSoruHedefi),
+    description: row.description == null && row.aciklama == null ? undefined : String(row.description ?? row.aciklama),
+    status: String(row.status ?? row.durum ?? 'ACTIVE') as StudentResource['status'],
+    assignedAt: String(row.assignedAt ?? row.atanmaTarihi ?? new Date(0).toISOString()),
   };
 }
 
@@ -444,6 +465,20 @@ class GoogleResourceTopicRepository extends GoogleSheetsRepository<ResourceTopic
   }
 }
 
+class GoogleStudentResourceRepository extends GoogleSheetsRepository<StudentResource> implements IStudentResourceRepository {
+  constructor() {
+    super('OgrenciKaynakAtamalari', mapStudentResource, ['list', 'get', 'create', 'update', 'delete']);
+  }
+
+  async getByStudentId(studentId: string): Promise<StudentResource[]> {
+    return this.getAll((studentResource) => studentResource.studentId === studentId);
+  }
+
+  async getByStudentAndResource(studentId: string, resourceId: string): Promise<StudentResource | null> {
+    return (await this.getAll((studentResource) => studentResource.studentId === studentId && studentResource.resourceId === resourceId))[0] ?? null;
+  }
+}
+
 export function extractRows(response: unknown): RemoteItem[] {
   if (Array.isArray(response)) return response.filter(isRemoteItem);
   if (!response || typeof response !== 'object') return [];
@@ -497,6 +532,9 @@ function extractInitialSnapshot(response: unknown): GoogleInitialSnapshot {
     subjects: collection('subjects').map(mapSubject),
     resources: collection('resources').map(mapResource),
     resourceTopics: collection('resourceTopics').map(mapResourceTopic),
+    studentResources: Array.isArray(data.studentResources)
+      ? data.studentResources.filter(isRemoteItem).map(mapStudentResource)
+      : undefined,
   };
 }
 
@@ -547,6 +585,7 @@ export class GoogleSheetsDataStore implements IDataStore {
   public subjects: ISubjectRepository;
   public resources: IResourceRepository;
   public resourceTopics: IResourceTopicRepository;
+  public studentResources: IStudentResourceRepository;
   private readonly fallback: LocalStorageDataStore;
   private initialSnapshotCache?: { expiresAt: number; snapshot: GoogleInitialSnapshot };
   private initialSnapshotInFlight?: Promise<GoogleInitialSnapshot>;
@@ -562,11 +601,11 @@ export class GoogleSheetsDataStore implements IDataStore {
     this.subjects = new GoogleSubjectRepository();
     this.resources = new GoogleResourceRepository();
     this.resourceTopics = new GoogleResourceTopicRepository();
+    this.studentResources = new GoogleStudentResourceRepository();
   }
 
   get teacherStudentRelations() { return this.fallback.teacherStudentRelations; }
   get teacherResources() { return this.fallback.teacherResources; }
-  get studentResources() { return this.fallback.studentResources; }
   get studentCompletedPages() { return this.fallback.studentCompletedPages; }
   get weeklyPlans() { return this.fallback.weeklyPlans; }
   get dailyTasks() { return this.fallback.dailyTasks; }
@@ -617,5 +656,6 @@ function cloneInitialSnapshot(snapshot: GoogleInitialSnapshot): GoogleInitialSna
     subjects: [...snapshot.subjects],
     resources: [...snapshot.resources],
     resourceTopics: [...snapshot.resourceTopics],
+    studentResources: snapshot.studentResources ? [...snapshot.studentResources] : undefined,
   };
 }

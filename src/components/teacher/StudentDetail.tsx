@@ -1,17 +1,17 @@
 import React, { useState } from 'react';
 import { useApp } from '../../context/AppContext';
-import { 
-  ArrowLeft, 
-  Calendar, 
-  CheckCircle, 
-  Clock, 
-  BookOpen, 
-  AlertCircle, 
-  ChevronRight, 
-  Lock, 
-  FileText, 
-  BarChart2, 
-  User, 
+import {
+  ArrowLeft,
+  Calendar,
+  CheckCircle,
+  Clock,
+  BookOpen,
+  AlertCircle,
+  ChevronRight,
+  Lock,
+  FileText,
+  BarChart2,
+  User,
   Plus,
   TrendingUp,
   Bookmark,
@@ -39,15 +39,15 @@ export const StudentDetail: React.FC<StudentDetailProps> = ({
   onOpenPlanner,
   onOpenAssignResource,
 }) => {
-  const { 
-    studentProfiles, 
-    users, 
-    classes, 
-    dailyTasks, 
-    studyRecords, 
-    resources, 
+  const {
+    studentProfiles,
+    users,
+    classes,
+    dailyTasks,
+    studyRecords,
+    resources,
     resourceTopics,
-    subjects, 
+    subjects,
     studentResources,
     teacherProfiles,
     getResourceProgress,
@@ -109,14 +109,14 @@ export const StudentDetail: React.FC<StudentDetailProps> = ({
   // Student tasks & records (Teacher sees only authorized tasks)
   const myTasks = dailyTasks.filter(
     (t) => t.studentId === student.id &&
-           (currentUser.role !== 'TEACHER' || canTeacherAccessTask(currentUser.id, t.id))
+      (currentUser.role !== 'TEACHER' || canTeacherAccessTask(currentUser.id, t.id))
   );
   const myRecords = studyRecords.filter((r) => r.studentId === student.id);
 
   // Assigned resources (Teacher sees only authorized resources)
   const myStudentResources = studentResources.filter(
     (sr) => sr.studentId === student.id &&
-           (currentUser.role !== 'TEACHER' || canTeacherAccessResource(currentUser.id, sr.resourceId))
+      (currentUser.role !== 'TEACHER' || canTeacherAccessResource(currentUser.id, sr.resourceId))
   );
 
   // Multi-teacher check
@@ -198,11 +198,10 @@ export const StudentDetail: React.FC<StudentDetailProps> = ({
             </span>
             <div className="flex items-center gap-1">
               <span
-                className={`text-xs font-bold px-2 py-0.5 rounded-full ${
-                  summary.questionSuccessRate >= 80
+                className={`text-xs font-bold px-2 py-0.5 rounded-full ${summary.questionSuccessRate >= 80
                     ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
                     : 'bg-amber-50 text-amber-700 border border-amber-200'
-                }`}
+                  }`}
               >
                 {summary.questionDisplayText}
               </span>
@@ -215,9 +214,8 @@ export const StudentDetail: React.FC<StudentDetailProps> = ({
           </div>
           <div className="mt-2 w-full bg-slate-100 h-1.5 rounded-full overflow-hidden">
             <div
-              className={`h-full rounded-full transition-all duration-300 ${
-                summary.questionSuccessRate >= 80 ? 'bg-emerald-500' : 'bg-amber-500'
-              }`}
+              className={`h-full rounded-full transition-all duration-300 ${summary.questionSuccessRate >= 80 ? 'bg-emerald-500' : 'bg-amber-500'
+                }`}
               style={{ width: `${summary.displayQuestionSuccessRate}%` }}
             />
           </div>
@@ -232,11 +230,10 @@ export const StudentDetail: React.FC<StudentDetailProps> = ({
             </span>
             <div className="flex items-center gap-1">
               <span
-                className={`text-xs font-bold px-2 py-0.5 rounded-full ${
-                  summary.timeSuccessRate >= 80
+                className={`text-xs font-bold px-2 py-0.5 rounded-full ${summary.timeSuccessRate >= 80
                     ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
                     : 'bg-amber-50 text-amber-700 border border-amber-200'
-                }`}
+                  }`}
               >
                 {summary.timeDisplayText}
               </span>
@@ -249,9 +246,8 @@ export const StudentDetail: React.FC<StudentDetailProps> = ({
           </div>
           <div className="mt-2 w-full bg-slate-100 h-1.5 rounded-full overflow-hidden">
             <div
-              className={`h-full rounded-full transition-all duration-300 ${
-                summary.timeSuccessRate >= 80 ? 'bg-indigo-500' : 'bg-amber-500'
-              }`}
+              className={`h-full rounded-full transition-all duration-300 ${summary.timeSuccessRate >= 80 ? 'bg-indigo-500' : 'bg-amber-500'
+                }`}
               style={{ width: `${summary.displayTimeSuccessRate}%` }}
             />
           </div>
@@ -300,44 +296,40 @@ export const StudentDetail: React.FC<StudentDetailProps> = ({
       <div className="flex border-b border-slate-200 gap-6 flex-wrap">
         <button
           onClick={() => setActiveTab('tasks')}
-          className={`pb-3 text-sm font-semibold border-b-2 transition-all flex items-center gap-1.5 ${
-            activeTab === 'tasks'
+          className={`pb-3 text-sm font-semibold border-b-2 transition-all flex items-center gap-1.5 ${activeTab === 'tasks'
               ? 'border-blue-600 text-blue-600'
               : 'border-transparent text-slate-500 hover:text-slate-800'
-          }`}
+            }`}
         >
           <CheckCircle className="w-4 h-4" />
           Günlük Görevler & Çalışma Kayıtları
         </button>
         <button
           onClick={() => setActiveTab('resources')}
-          className={`pb-3 text-sm font-semibold border-b-2 transition-all flex items-center gap-1.5 ${
-            activeTab === 'resources'
+          className={`pb-3 text-sm font-semibold border-b-2 transition-all flex items-center gap-1.5 ${activeTab === 'resources'
               ? 'border-blue-600 text-blue-600'
               : 'border-transparent text-slate-500 hover:text-slate-800'
-          }`}
+            }`}
         >
           <BookOpen className="w-4 h-4" />
           Kaynak İlerlemesi & Sayfa Matrisi
         </button>
         <button
           onClick={() => setActiveTab('subjects')}
-          className={`pb-3 text-sm font-semibold border-b-2 transition-all flex items-center gap-1.5 ${
-            activeTab === 'subjects'
+          className={`pb-3 text-sm font-semibold border-b-2 transition-all flex items-center gap-1.5 ${activeTab === 'subjects'
               ? 'border-blue-600 text-blue-600'
               : 'border-transparent text-slate-500 hover:text-slate-800'
-          }`}
+            }`}
         >
           <BarChart2 className="w-4 h-4" />
           Ders & Branş Dağılımı (Çoklu Öğretmen)
         </button>
         <button
           onClick={() => setActiveTab('audit')}
-          className={`pb-3 text-sm font-semibold border-b-2 transition-all flex items-center gap-1.5 ${
-            activeTab === 'audit'
+          className={`pb-3 text-sm font-semibold border-b-2 transition-all flex items-center gap-1.5 ${activeTab === 'audit'
               ? 'border-blue-600 text-blue-600'
               : 'border-transparent text-slate-500 hover:text-slate-800'
-          }`}
+            }`}
         >
           <History className="w-4 h-4" />
           İşlem Geçmişi & Denetim İzleri (Audit)
@@ -366,13 +358,12 @@ export const StudentDetail: React.FC<StudentDetailProps> = ({
               return (
                 <div
                   key={task.id}
-                  className={`p-5 rounded-2xl border transition-all ${
-                    realization.status === 'COMPLETED'
+                  className={`p-5 rounded-2xl border transition-all ${realization.status === 'COMPLETED'
                       ? 'bg-white border-slate-200 shadow-2xs'
                       : realization.status === 'OVERDUE'
-                      ? 'bg-rose-50/40 border-rose-200'
-                      : 'bg-slate-50/70 border-dashed border-slate-300'
-                  }`}
+                        ? 'bg-rose-50/40 border-rose-200'
+                        : 'bg-slate-50/70 border-dashed border-slate-300'
+                    }`}
                 >
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-2">
@@ -617,9 +608,9 @@ export const StudentDetail: React.FC<StudentDetailProps> = ({
                           <Edit2 className="w-3.5 h-3.5" />
                         </button>
                         <button
-                          onClick={() => {
+                          onClick={async () => {
                             if (window.confirm(`Bu kaynak atamasını kaldırmak istediğinizden emin misiniz?`)) {
-                              removeStudentResource(sr.id);
+                              await removeStudentResource(sr.id);
                             }
                           }}
                           className="p-1.5 text-slate-400 hover:text-rose-600 bg-slate-50 hover:bg-slate-100 rounded-lg border border-slate-200"
@@ -857,23 +848,22 @@ export const StudentDetail: React.FC<StudentDetailProps> = ({
                       <div className="flex items-center justify-between flex-wrap gap-2">
                         <div className="flex items-center gap-2">
                           <span
-                            className={`px-2.5 py-0.5 rounded-full font-bold text-[11px] ${
-                              log.action === 'VERIFY_TASK'
+                            className={`px-2.5 py-0.5 rounded-full font-bold text-[11px] ${log.action === 'VERIFY_TASK'
                                 ? 'bg-emerald-100 text-emerald-800'
                                 : log.action === 'REJECT_TASK'
-                                ? 'bg-rose-100 text-rose-800'
-                                : log.action === 'COMPLETE_LATE_TASK'
-                                ? 'bg-amber-100 text-amber-900'
-                                : 'bg-blue-100 text-blue-800'
-                            }`}
+                                  ? 'bg-rose-100 text-rose-800'
+                                  : log.action === 'COMPLETE_LATE_TASK'
+                                    ? 'bg-amber-100 text-amber-900'
+                                    : 'bg-blue-100 text-blue-800'
+                              }`}
                           >
                             {log.action === 'VERIFY_TASK'
                               ? '✓ Doğrulama (VERIFY_TASK)'
                               : log.action === 'REJECT_TASK'
-                              ? '✕ Yapılmadı (REJECT_TASK)'
-                              : log.action === 'COMPLETE_LATE_TASK'
-                              ? '⏰ Geç Bitirme (COMPLETE_LATE_TASK)'
-                              : log.action}
+                                ? '✕ Yapılmadı (REJECT_TASK)'
+                                : log.action === 'COMPLETE_LATE_TASK'
+                                  ? '⏰ Geç Bitirme (COMPLETE_LATE_TASK)'
+                                  : log.action}
                           </span>
                           {task && (
                             <span className="text-[11px] font-semibold text-slate-600">
@@ -930,7 +920,7 @@ export const StudentDetail: React.FC<StudentDetailProps> = ({
             </div>
 
             <form
-              onSubmit={(e) => {
+              onSubmit={async (e) => {
                 e.preventDefault();
                 setSrError('');
                 const res = resources.find((r) => r.id === editingSr.resourceId);
@@ -944,7 +934,7 @@ export const StudentDetail: React.FC<StudentDetailProps> = ({
                 }
 
                 try {
-                  updateStudentResource(editingSr.id, {
+                  await updateStudentResource(editingSr.id, {
                     assignedStartPage: Number(editSrStart),
                     assignedEndPage: Number(editSrEnd),
                     targetDate: editSrTargetDate || undefined,
