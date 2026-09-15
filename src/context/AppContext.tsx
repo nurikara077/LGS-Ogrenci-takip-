@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import {
   User,
   Organization,
@@ -24,7 +24,7 @@ import {
 } from '../types';
 import { MigrationService, MigrationSummary, BackupData } from '../services/migrationService';
 import { DEFAULT_SIMULATION_DATE } from '../utils/dateUtils';
-import { getDataStore, IDataStore } from '../repositories';
+import { getDataStore, DataStoreScope, IDataStore, IRepository, ScopedBootstrapData } from '../repositories';
 import type { GoogleInitialSnapshot } from '../repositories/google/GoogleSheetsDataStore';
 import { createUniqueUserEmail, normalizeEmail } from '../utils/accountUtils';
 
@@ -333,6 +333,14 @@ const GOOGLE_SNAPSHOT_STORAGE_KEY = `${STORAGE_KEY}_googleSnapshot_v1`;
 const GOOGLE_SNAPSHOT_VERSION = 1;
 export const GOOGLE_SNAPSHOT_MAX_AGE_MS = 24 * 60 * 60 * 1000;
 
+/**
+ * Role-Scoped Bootstrap V3 cache. The last good role-scoped payload is kept in
+ * the browser so a reload paints instantly, while the fresh scoped snapshot is
+ * requested from Google Sheets in the background.
+ */
+const SCOPED_SNAPSHOT_STORAGE_KEY = `${STORAGE_KEY}_scopedSnapshot_v1`;
+const SCOPED_SNAPSHOT_VERSION = 1;
+
 export type GoogleSheetsSnapshot = {
   version: 1;
   savedAt: string;
@@ -348,6 +356,140 @@ export type GoogleSheetsSnapshot = {
   resourceTopics: ResourceTopic[];
   studentResources?: StudentResource[];
 };
+
+/**
+ * Role-scoped Bootstrap V3 payload: the collections that belong to exactly one
+ * role. Unlike the shared snapshot these are never seeded with demo rows in
+ * Google mode, because Google Sheets is their source of truth.
+ */
+export type ScopedBootstrapSnapshot = {
+  version: 1;
+  savedAt: string;
+  scopeKey: string;
+  stale?: boolean;
+  teacherStudentRelations: TeacherStudentRelation[];
+  teacherResources: TeacherResource[];
+  studentCompletedPages: StudentCompletedPage[];
+  weeklyPlans: WeeklyPlan[];
+  dailyTasks: DailyTask[];
+  studyRecords: StudyRecord[];
+  notifications: Notification[];
+  auditLogs: AuditLog[];
+};
+
+export type ScopedBootstrapPayload = Omit<ScopedBootstrapSnapshot, 'version' | 'savedAt' | 'stale' | 'scopeKey'>;
+
+export const SCOPED_COLLECTION_SUFFIX_KEYS = {
+  tsr: 'teacherStudentRelations',
+  teacherResources: 'teacherResources',
+  completedPages: 'studentCompletedPages',
+  weeklyPlans: 'weeklyPlans',
+  dailyTasks: 'dailyTasks',
+  studyRecords: 'studyRecords',
+  notifications: 'notifications',
+  auditLogs: 'auditLogs',
+} as const satisfies Record<string, keyof ScopedBootstrapPayload>;
+
+export type ScopedWriteCollection =
+  | 'teacherStudentRelations'
+  | 'teacherResources'
+  | 'studentCompletedPages'
+  | 'weeklyPlans'
+  | 'dailyTasks'
+  | 'studyRecords'
+  | 'notifications'
+  | 'auditLogs';
+
+/** Bootstrap V3 only scopes the three production roles. */
+export function buildBootstrapScope(user?: Pick<User, 'id' | 'role' | 'organizationId'>): DataStoreScope | undefined {
+  if (!user) return undefined;
+  if (user.role !== 'INSTITUTE_ADMIN' && user.role !== 'TEACHER' && user.role !== 'STUDENT') return undefined;
+  return { role: user.role, userId: user.id, organizationId: user.organizationId };
+}
+
+export function buildBootstrapScopeKey(scope?: DataStoreScope): string {
+  return scope ? `${scope.role}:${scope.userId}` : '';
+}
+
+export function readStoredScopedSnapshot(scopeKey?: string): ScopedBootstrapSnapshot | undefined {
+  try {
+    const raw = localStorage.getItem(SCOPED_SNAPSHOT_STORAGE_KEY);
+    if (!raw) return undefined;
+    const parsed = JSON.parse(raw) as Partial<ScopedBootstrapSnapshot>;
+    const collections = [
+      parsed.teacherStudentRelations,
+      parsed.teacherResources,
+      parsed.studentCompletedPages,
+      parsed.weeklyPlans,
+      parsed.dailyTasks,
+      parsed.studyRecords,
+      parsed.notifications,
+      parsed.auditLogs,
+    ];
+    if (
+      parsed.version !== SCOPED_SNAPSHOT_VERSION ||
+      typeof parsed.savedAt !== 'string' ||
+      typeof parsed.scopeKey !== 'string' ||
+      collections.some((collection) => !Array.isArray(collection))
+    ) {
+      return undefined;
+    }
+    if (typeof scopeKey === 'string' && parsed.scopeKey !== scopeKey) return undefined;
+    return {
+      version: SCOPED_SNAPSHOT_VERSION,
+      savedAt: parsed.savedAt,
+      scopeKey: parsed.scopeKey,
+      stale: isGoogleSnapshotStale({ savedAt: parsed.savedAt }),
+      teacherStudentRelations: parsed.teacherStudentRelations as TeacherStudentRelation[],
+      teacherResources: parsed.teacherResources as TeacherResource[],
+      studentCompletedPages: parsed.studentCompletedPages as StudentCompletedPage[],
+      weeklyPlans: parsed.weeklyPlans as WeeklyPlan[],
+      dailyTasks: parsed.dailyTasks as DailyTask[],
+      studyRecords: parsed.studyRecords as StudyRecord[],
+      notifications: parsed.notifications as Notification[],
+      auditLogs: parsed.auditLogs as AuditLog[],
+    };
+  } catch {
+    return undefined;
+  }
+}
+
+export function storeScopedSnapshot(payload: ScopedBootstrapPayload, scopeKey: string): void {
+  const snapshot: ScopedBootstrapSnapshot = {
+    ...payload,
+    scopeKey,
+    version: SCOPED_SNAPSHOT_VERSION,
+    savedAt: new Date().toISOString(),
+  };
+  const temporaryKey = `${SCOPED_SNAPSHOT_STORAGE_KEY}_pending`;
+  try {
+    localStorage.setItem(temporaryKey, JSON.stringify(snapshot));
+    localStorage.setItem(SCOPED_SNAPSHOT_STORAGE_KEY, JSON.stringify(snapshot));
+    localStorage.removeItem(temporaryKey);
+  } catch {
+    localStorage.removeItem(temporaryKey);
+  }
+}
+
+export function clearStoredScopedSnapshot(): void {
+  localStorage.removeItem(SCOPED_SNAPSHOT_STORAGE_KEY);
+  localStorage.removeItem(`${SCOPED_SNAPSHOT_STORAGE_KEY}_pending`);
+}
+
+/**
+ * TamamlananSayfalar has no isDeleted column (column layout is frozen), so the
+ * sheet is append-only: a page only counts while its study record still exists.
+ * Study records are soft deleted, which keeps progress recalculation exact.
+ */
+export function resolveCompletedPagesWithStudyRecords(
+  pages: StudentCompletedPage[],
+  studyRecords: StudyRecord[],
+): StudentCompletedPage[] {
+  const activeRecordIds = new Set(
+    studyRecords.filter((record) => !record.isDeleted).map((record) => record.id)
+  );
+  return pages.filter((page) => !page.studyRecordId || activeRecordIds.has(page.studyRecordId));
+}
 
 export function isGoogleSnapshotStale(snapshot: Pick<GoogleSheetsSnapshot, 'savedAt'>, now = Date.now()): boolean {
   const savedAt = Date.parse(snapshot.savedAt);
@@ -588,8 +730,31 @@ if (typeof window !== 'undefined' && window.localStorage) {
   }
 }
 
+/**
+ * The scope key the current browser session is allowed to read from the local
+ * Bootstrap V3 cache. A session user that does not match the stored current
+ * user id yields an empty key so another role's cached data is never hydrated.
+ */
+export function readLocalBootstrapScopeKey(): string {
+  const sessionUser = readStoredSessionUser();
+  const storedUserId = localStorage.getItem(`${STORAGE_KEY}_currentUserId`);
+  if (!sessionUser || !storedUserId || sessionUser.id !== storedUserId) return '';
+  return buildBootstrapScopeKey(buildBootstrapScope(sessionUser));
+}
+
 function loadLocalArray<T>(suffix: string, seed: T[]): T[] {
   if (IS_GOOGLE_SHEETS_PROVIDER) {
+    const scopedKey = (SCOPED_COLLECTION_SUFFIX_KEYS as Record<string, keyof ScopedBootstrapPayload>)[suffix];
+    if (scopedKey) {
+      // Bootstrap V3: role-scoped collections are read from the scoped cache
+      // only. Without a cache the collection starts empty instead of falling
+      // back to demo seed rows, because Google Sheets owns this data.
+      const scopeKey = readLocalBootstrapScopeKey();
+      if (!scopeKey) return [];
+      const scopedSnapshot = readStoredScopedSnapshot(scopeKey);
+      const scopedCollection = scopedSnapshot?.[scopedKey];
+      return Array.isArray(scopedCollection) ? [...scopedCollection] as T[] : [];
+    }
     const snapshot = readStoredGoogleSnapshot();
     const snapshotKey: Record<string, keyof GoogleSheetsSnapshot> = {
       organizations: 'organizations',
@@ -684,6 +849,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [notifications, setNotifications] = useState<Notification[]>(() => loadLocalArray('notifications', initialNotifications));
   const [auditLogs, setAuditLogs] = useState<AuditLog[]>(() => loadLocalArray('auditLogs', initialAuditLogs));
   const [googleSnapshotRevision, setGoogleSnapshotRevision] = useState(0);
+  // Role-Scoped Bootstrap V3
+  const [scopedBootstrapState, setScopedBootstrapState] = useState<'IDLE' | 'LOADING' | 'READY' | 'FAILED'>('IDLE');
+  const scopedBootstrapScopeRef = useRef('');
 
   // Production Sync & Connection Status (FAZ 4)
   const [syncStatus, setSyncStatus] = useState<'ONLINE_SYNCED' | 'SYNCING' | 'OFFLINE_FALLBACK'>('ONLINE_SYNCED');
@@ -691,6 +859,62 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const markGoogleSnapshotDirty = () => {
     if (IS_GOOGLE_SHEETS_PROVIDER) setGoogleSnapshotRevision((revision) => revision + 1);
+  };
+
+  const reportDataStoreFailure = (error: unknown, fallbackMessage: string) => {
+    const message = error instanceof Error ? error.message : fallbackMessage;
+    setDataStoreError(message);
+    setSyncStatus('OFFLINE_FALLBACK');
+  };
+
+  /**
+   * Write-through helpers for the role-scoped collections. Local state remains
+   * the optimistic UI source of truth; every change is mirrored to Google Sheets
+   * and rolled back when the remote write fails. Outside Google Sheets mode, and
+   * until the role-scoped bootstrap has loaded real rows, these are no-ops.
+   */
+  const canWriteScopedCollections = IS_GOOGLE_SHEETS_PROVIDER && scopedBootstrapState === 'READY';
+
+  const persistScopedCreate = (collection: ScopedWriteCollection, item: object, revert: () => void) => {
+    if (!canWriteScopedCollections) return;
+    void (async () => {
+      try {
+        const repository = dataStore[collection] as unknown as IRepository<object>;
+        await repository.create(item as never);
+        markGoogleSnapshotDirty();
+      } catch (error) {
+        revert();
+        reportDataStoreFailure(error, 'Google Sheets kaydı oluşturulamadı.');
+      }
+    })();
+  };
+
+  const persistScopedUpdate = (collection: ScopedWriteCollection, id: string, updates: object, revert: () => void) => {
+    if (!canWriteScopedCollections) return;
+    void (async () => {
+      try {
+        const repository = dataStore[collection] as unknown as IRepository<object>;
+        await repository.update(id, updates as never);
+        markGoogleSnapshotDirty();
+      } catch (error) {
+        revert();
+        reportDataStoreFailure(error, 'Google Sheets kaydı güncellenemedi.');
+      }
+    })();
+  };
+
+  const persistScopedDelete = (collection: ScopedWriteCollection, id: string, revert: () => void) => {
+    if (!canWriteScopedCollections) return;
+    void (async () => {
+      try {
+        const repository = dataStore[collection] as unknown as IRepository<object>;
+        await repository.delete(id);
+        markGoogleSnapshotDirty();
+      } catch (error) {
+        revert();
+        reportDataStoreFailure(error, 'Google Sheets kaydı silinemedi.');
+      }
+    })();
   };
 
   useEffect(() => {
@@ -920,6 +1144,97 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const currentUser = users.find((u) => u.id === currentUserId) || users[0];
 
+  // Role-Scoped Bootstrap V3 scope descriptor for the signed-in session.
+  const bootstrapScope = useMemo(
+    () => (isAuthenticated ? buildBootstrapScope(currentUser) : undefined),
+    [currentUser?.id, currentUser?.role, currentUser?.organizationId, isAuthenticated],
+  );
+  const bootstrapScopeKey = buildBootstrapScopeKey(bootstrapScope);
+
+  /**
+   * Role-Scoped Bootstrap V3 loader. One scoped request replaces eighteen
+   * per-sheet list calls and never downloads another role's rows. The result is
+   * cached per scope key for instant hydration on the next reload.
+   */
+  useEffect(() => {
+    if (!IS_GOOGLE_SHEETS_PROVIDER || !bootstrapScope || !bootstrapScopeKey) return;
+    if (scopedBootstrapScopeRef.current === bootstrapScopeKey) return;
+
+    const loadScopedSnapshot: ((scope: DataStoreScope) => Promise<ScopedBootstrapData>) | undefined =
+      typeof dataStore.getScopedSnapshot === 'function' ? dataStore.getScopedSnapshot.bind(dataStore) : undefined;
+    if (!loadScopedSnapshot) {
+      setScopedBootstrapState('FAILED');
+      setDataStoreError('Bootstrap V3: aktif veri kaynağı rol bazlı özeti desteklemiyor.');
+      return;
+    }
+
+    const requestedScopeKey = bootstrapScopeKey;
+    scopedBootstrapScopeRef.current = requestedScopeKey;
+    setScopedBootstrapState('LOADING');
+
+    void loadScopedSnapshot(bootstrapScope).then((snapshot) => {
+      if (scopedBootstrapScopeRef.current !== requestedScopeKey) return;
+      const scopedPages = resolveCompletedPagesWithStudyRecords(snapshot.studentCompletedPages, snapshot.studyRecords);
+      setTeacherStudentRelations(snapshot.teacherStudentRelations);
+      setTeacherResources(snapshot.teacherResources);
+      setWeeklyPlans(snapshot.weeklyPlans);
+      setDailyTasks(snapshot.dailyTasks);
+      setStudyRecords(snapshot.studyRecords);
+      setNotifications(snapshot.notifications);
+      setAuditLogs(snapshot.auditLogs);
+      setStudentCompletedPages(scopedPages);
+      storeScopedSnapshot({
+        teacherStudentRelations: snapshot.teacherStudentRelations,
+        teacherResources: snapshot.teacherResources,
+        studentCompletedPages: scopedPages,
+        weeklyPlans: snapshot.weeklyPlans,
+        dailyTasks: snapshot.dailyTasks,
+        studyRecords: snapshot.studyRecords,
+        notifications: snapshot.notifications,
+        auditLogs: snapshot.auditLogs,
+      }, requestedScopeKey);
+      setScopedBootstrapState('READY');
+      setSyncStatus('ONLINE_SYNCED');
+      setDataStoreError(undefined);
+    }).catch((error: unknown) => {
+      if (scopedBootstrapScopeRef.current !== requestedScopeKey) return;
+      // Allow a retry on the next scope change instead of looping on failure.
+      scopedBootstrapScopeRef.current = '';
+      setScopedBootstrapState('FAILED');
+      setDataStoreError(error instanceof Error
+        ? error.message
+        : 'Rol bazlı Google Sheets özeti alınamadı. Code.gs scopedSnapshot eylemi yayınlanmış olmalıdır.');
+      setSyncStatus('OFFLINE_FALLBACK');
+    });
+  }, [bootstrapScope, bootstrapScopeKey, dataStore]);
+
+  // Keep the role-scoped cache warm so the next reload hydrates instantly.
+  useEffect(() => {
+    if (!IS_GOOGLE_SHEETS_PROVIDER || googleSnapshotRevision === 0) return;
+    if (!bootstrapScopeKey || !readStoredScopedSnapshot(bootstrapScopeKey)) return;
+    storeScopedSnapshot({
+      teacherStudentRelations,
+      teacherResources,
+      studentCompletedPages,
+      weeklyPlans,
+      dailyTasks,
+      studyRecords,
+      notifications,
+      auditLogs,
+    }, bootstrapScopeKey);
+  }, [
+    googleSnapshotRevision,
+    bootstrapScopeKey,
+    teacherStudentRelations,
+    teacherResources,
+    studentCompletedPages,
+    weeklyPlans,
+    dailyTasks,
+    studyRecords,
+    notifications,
+    auditLogs,
+  ]);
+
   async function createRemoteUser(input: {
     id: string;
     fullName: string;
@@ -1038,6 +1353,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       setStudentProfiles((prev) => [...prev, newProfile]);
       if (newRelation) {
         setTeacherStudentRelations((prev) => [...prev, newRelation]);
+        // Bootstrap V3: öğretmen-öğrenci ilişkisi Google Sheets'e yazılır.
+        persistScopedCreate('teacherStudentRelations', newRelation, () => {
+          setTeacherStudentRelations((prev) => prev.filter((relation) => relation.id !== newRelation.id));
+        });
       }
       setDataStoreError(undefined);
       setSyncStatus('ONLINE_SYNCED');
@@ -1379,33 +1698,51 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const assignedById = assignerUser?.id || currentUser.id;
     const nowStr = new Date().toISOString();
 
-    let trRecord: TeacherResource | undefined;
-    setTeacherResources((prev) => {
-      const existing = prev.find((tr) => tr.teacherId === tp.id && tr.resourceId === resourceId);
-      if (existing) {
-        trRecord = {
-          ...existing,
-          isActive: true,
-          assignedBy: assignedById,
-          assignedAt: nowStr,
-          updatedAt: nowStr,
-        };
-        return prev.map((tr) => (tr.id === existing.id ? trRecord! : tr));
-      } else {
-        trRecord = {
-          id: `tr-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
-          institutionId: targetOrgId,
-          organizationId: targetOrgId,
-          teacherId: tp.id,
-          resourceId,
-          assignedBy: assignedById,
-          assignedAt: nowStr,
-          isActive: true,
-          createdAt: nowStr,
-        };
-        return [...prev, trRecord!];
+    const existingTeacherResource = teacherResources.find(
+      (tr) => tr.teacherId === tp.id && tr.resourceId === resourceId
+    );
+
+    const trRecord: TeacherResource = existingTeacherResource
+      ? {
+        ...existingTeacherResource,
+        isActive: true,
+        assignedBy: assignedById,
+        assignedAt: nowStr,
+        updatedAt: nowStr,
       }
-    });
+      : {
+        id: `tr-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+        institutionId: targetOrgId,
+        organizationId: targetOrgId,
+        teacherId: tp.id,
+        resourceId,
+        assignedBy: assignedById,
+        assignedAt: nowStr,
+        isActive: true,
+        createdAt: nowStr,
+      };
+
+    setTeacherResources((prev) => (existingTeacherResource
+      ? prev.map((tr) => (tr.id === existingTeacherResource.id ? trRecord : tr))
+      : [...prev, trRecord]));
+
+    // Bootstrap V3: öğretmen kaynak ataması OgretmenKaynakAtamalari sekmesine yazılır.
+    if (existingTeacherResource) {
+      persistScopedUpdate('teacherResources', trRecord.id, {
+        isActive: true,
+        assignedBy: assignedById,
+        assignedAt: nowStr,
+        updatedAt: nowStr,
+      }, () => {
+        setTeacherResources((prev) => prev.map(
+          (tr) => (tr.id === existingTeacherResource.id ? existingTeacherResource : tr)
+        ));
+      });
+    } else {
+      persistScopedCreate('teacherResources', trRecord, () => {
+        setTeacherResources((prev) => prev.filter((tr) => tr.id !== trRecord.id));
+      });
+    }
 
     addAuditLog({
       actorId: assignedById,
@@ -1418,16 +1755,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       note: `"${res.title}" kaynağı ${teacherUser?.fullName || 'öğretmene'} atandı.`,
     });
 
-    return trRecord || {
-      id: `tr-${Date.now()}`,
-      institutionId: targetOrgId,
-      organizationId: targetOrgId,
-      teacherId: tp.id,
-      resourceId,
-      assignedBy: assignedById,
-      assignedAt: nowStr,
-      isActive: true,
-    };
+    return trRecord;
   };
 
   const unassignResourceFromTeacher = (resourceId: string, teacherId: string) => {
@@ -1438,13 +1766,30 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const teacherProfileId = tp?.id || teacherId;
     const res = resources.find((r) => r.id === resourceId);
 
+    const unassignTimestamp = new Date().toISOString();
+    const affectedAssignments = teacherResources.filter(
+      (tr) => tr.resourceId === resourceId && tr.teacherId === teacherProfileId
+    );
+
     setTeacherResources((prev) =>
       prev.map((tr) =>
         tr.resourceId === resourceId && tr.teacherId === teacherProfileId
-          ? { ...tr, isActive: false, updatedAt: new Date().toISOString() }
+          ? { ...tr, isActive: false, updatedAt: unassignTimestamp }
           : tr
       )
     );
+
+    // Bootstrap V3: pasifleştirme Google Sheets'e yazılır.
+    affectedAssignments
+      .filter((assignment) => assignment.isActive !== false)
+      .forEach((assignment) => {
+        persistScopedUpdate('teacherResources', assignment.id, {
+          isActive: false,
+          updatedAt: unassignTimestamp,
+        }, () => {
+          setTeacherResources((prev) => prev.map((tr) => (tr.id === assignment.id ? assignment : tr)));
+        });
+      });
 
     addAuditLog({
       actorId: currentUser.id,
@@ -1743,21 +2088,32 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       }
     });
 
-    setStudentCompletedPages((prev) => {
-      // Keep pages for all other student resources
-      const otherPages = prev.filter((p) => p.studentResourceId !== sr.id);
-      const newPagesList: StudentCompletedPage[] = Array.from(uniquePagesSet)
-        .sort((a, b) => a - b)
-        .map((pNum) => ({
-          id: `scp-${sr.id}-${pNum}`,
-          studentResourceId: sr.id,
-          studentId,
-          pageNumber: pNum,
-          completedAt: new Date().toISOString(),
-        }));
+    const previousCompletedPages = studentCompletedPages;
+    const pagesForOtherAssignments = previousCompletedPages.filter((p) => p.studentResourceId !== sr.id);
+    const nextPagesList: StudentCompletedPage[] = Array.from(uniquePagesSet)
+      .sort((a, b) => a - b)
+      .map((pNum) => ({
+        id: `scp-${sr.id}-${pNum}`,
+        studentResourceId: sr.id,
+        studentId,
+        pageNumber: pNum,
+        completedAt: new Date().toISOString(),
+      }));
 
-      return [...otherPages, ...newPagesList];
-    });
+    // Keep pages for all other student resources
+    setStudentCompletedPages([...pagesForOtherAssignments, ...nextPagesList]);
+
+    // Bootstrap V3: TamamlananSayfalar sekmesinde isDeleted sütunu yoktur, bu
+    // yüzden sayfa satırları yalnızca eklenir. Kaldırılan sayfalar ilerlemeden
+    // düşer çünkü artık bağlı çalışma kaydı bulunmaz.
+    const knownPageIds = new Set(previousCompletedPages.map((page) => page.id));
+    nextPagesList
+      .filter((page) => !knownPageIds.has(page.id))
+      .forEach((page) => {
+        persistScopedCreate('studentCompletedPages', page, () => {
+          setStudentCompletedPages((prev) => prev.filter((item) => item.id !== page.id));
+        });
+      });
   };
 
   // Assign resource to student with independent scope (Requirement 3)
@@ -1887,6 +2243,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     await dataStore.studentResources.delete(studentResourceId);
     markGoogleSnapshotDirty();
     setStudentResources((prev) => prev.filter((sr) => sr.id !== studentResourceId));
+    // Bootstrap V3: TamamlananSayfalar sütun düzeni sabit olduğu için (isDeleted
+    // yok) bu satırlar uzaktan silinmez; kaynak ataması kaldırıldığı için
+    // ilerleme hesabında artık kullanılmazlar.
     setStudentCompletedPages((prev) => prev.filter((p) => p.studentResourceId !== studentResourceId));
   };
 
@@ -2434,6 +2793,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     };
 
     setDailyTasks((prev) => [...prev, newTask]);
+    // Bootstrap V3: görev Gorevler sekmesine yazılır.
+    persistScopedCreate('dailyTasks', newTask, () => {
+      setDailyTasks((prev) => prev.filter((task) => task.id !== newTask.id));
+    });
 
     // Send notification to student
     const studentUser = users.find((u) => {
@@ -2454,6 +2817,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         relatedTaskId: newTask.id,
       };
       setNotifications((prev) => [newNotif, ...prev]);
+      // Bootstrap V3: bildirim Bildirimler sekmesine yazılır.
+      persistScopedCreate('notifications', newNotif, () => {
+        setNotifications((prev) => prev.filter((notification) => notification.id !== newNotif.id));
+      });
     }
 
     return newTask;
@@ -2545,19 +2912,21 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
     const updatedRevisionHistory = [...(task.revisionHistory || []), newRevision];
 
+    const revisionPatch = {
+      ...cleanUpdates,
+      revisionCount,
+      revisionHistory: updatedRevisionHistory,
+    };
+
     // NOTE: StudyRecords are explicitly PRESERVED and untouched to protect student's past effort!
     setDailyTasks((prev) =>
-      prev.map((t) =>
-        t.id === taskId
-          ? {
-            ...t,
-            ...cleanUpdates,
-            revisionCount,
-            revisionHistory: updatedRevisionHistory,
-          }
-          : t
-      )
+      prev.map((t) => (t.id === taskId ? { ...t, ...revisionPatch } : t))
     );
+
+    // Bootstrap V3: revizyon Gorevler sekmesine yazılır (çalışma kayıtları korunur).
+    persistScopedUpdate('dailyTasks', taskId, revisionPatch, () => {
+      setDailyTasks((prev) => prev.map((t) => (t.id === taskId ? task : t)));
+    });
 
     addAuditLog({
       actorId: currentUser.id,
@@ -2586,6 +2955,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
 
     setDailyTasks((prev) => prev.filter((t) => t.id !== taskId));
+
+    // Bootstrap V3: Gorevler soft-delete destekler (isDeleted + deletedAt).
+    persistScopedDelete('dailyTasks', taskId, () => {
+      setDailyTasks((prev) => (prev.some((t) => t.id === taskId) ? prev : [...prev, task]));
+    });
   };
 
   const copyDailyTask = (
@@ -2641,6 +3015,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     };
 
     setDailyTasks((prev) => [...prev, newTask]);
+
+    // Bootstrap V3: kopyalanan görev Gorevler sekmesine yazılır.
+    persistScopedCreate('dailyTasks', newTask, () => {
+      setDailyTasks((prev) => prev.filter((task) => task.id !== newTask.id));
+    });
 
     // Audit log
     const user = users.find((u) => u.id === currentUser.id);
@@ -2700,6 +3079,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
     if (createdTasks.length > 0) {
       setDailyTasks((prev) => [...prev, ...createdTasks]);
+      // Bootstrap V3: toplu görevler Gorevler sekmesine yazılır.
+      createdTasks.forEach((createdTask) => {
+        persistScopedCreate('dailyTasks', createdTask, () => {
+          setDailyTasks((prev) => prev.filter((task) => task.id !== createdTask.id));
+        });
+      });
     }
 
     return { createdTasks, errors };
@@ -2784,22 +3169,29 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         ? 'IN_PROGRESS'
         : task.status || 'IN_PROGRESS';
 
+    const taskProgressPatch = {
+      isCompleted: isTargetMet,
+      status: nextStatus,
+      verificationStatus: isTargetMet ? 'PENDING' : task.verificationStatus || 'PENDING',
+      completionDate: isTargetMet ? DEFAULT_SIMULATION_DATE : task.completionDate,
+    };
+
     setDailyTasks((prev) =>
-      prev.map((t) =>
-        t.id === recordData.dailyTaskId
-          ? {
-            ...t,
-            isCompleted: isTargetMet,
-            status: nextStatus,
-            verificationStatus: isTargetMet ? 'PENDING' : t.verificationStatus || 'PENDING',
-            completionDate: isTargetMet ? DEFAULT_SIMULATION_DATE : t.completionDate,
-          }
-          : t
-      )
+      prev.map((t) => (t.id === recordData.dailyTaskId ? { ...t, ...taskProgressPatch } : t))
     );
+
+    // Bootstrap V3: görev ilerlemesi Gorevler sekmesine yazılır.
+    persistScopedUpdate('dailyTasks', recordData.dailyTaskId, taskProgressPatch, () => {
+      setDailyTasks((prev) => prev.map((t) => (t.id === task.id ? task : t)));
+    });
 
     const updatedRecords = [...studyRecords, newRecord];
     setStudyRecords(updatedRecords);
+
+    // Bootstrap V3: çalışma kaydı CalismaKayitlari sekmesine yazılır.
+    persistScopedCreate('studyRecords', newRecord, () => {
+      setStudyRecords((prev) => prev.filter((record) => record.id !== newRecord.id));
+    });
 
     // Sync pages for unique calculation (Requirement 4, 6, 11)
     if (task.resourceId) {
@@ -2833,6 +3225,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         relatedStudentId: task.studentId,
       };
       setNotifications((prev) => [notif, ...prev]);
+      // Bootstrap V3: öğretmen bildirimi Bildirimler sekmesine yazılır.
+      persistScopedCreate('notifications', notif, () => {
+        setNotifications((prev) => prev.filter((notification) => notification.id !== notif.id));
+      });
     }
 
     return newRecord;
@@ -2875,6 +3271,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const updatedRecords = studyRecords.map((r) => (r.id === recordId ? updatedRecord : r));
     setStudyRecords(updatedRecords);
 
+    // Bootstrap V3: güncellenen çalışma kaydı CalismaKayitlari sekmesine yazılır.
+    persistScopedUpdate('studyRecords', recordId, updates, () => {
+      setStudyRecords((prev) => prev.map((r) => (r.id === recordId ? existing : r)));
+    });
+
     if (updatedRecord.resourceId) {
       syncCompletedPagesForStudent(
         studentResources,
@@ -2893,6 +3294,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       setDailyTasks((prev) =>
         prev.map((t) => (t.id === task.id ? { ...t, isCompleted: isTargetMet } : t))
       );
+      // Bootstrap V3: görev tamamlanma durumu Gorevler sekmesine yazılır.
+      persistScopedUpdate('dailyTasks', task.id, { isCompleted: isTargetMet }, () => {
+        setDailyTasks((prev) => prev.map((t) => (t.id === task.id ? task : t)));
+      });
     }
 
     return updatedRecord;
@@ -2915,10 +3320,20 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const remainingRecords = studyRecords.filter((r) => r.id !== recordId);
     setStudyRecords(remainingRecords);
 
+    // Bootstrap V3: CalismaKayitlari soft-delete destekler.
+    persistScopedDelete('studyRecords', recordId, () => {
+      setStudyRecords((prev) => (prev.some((r) => r.id === recordId) ? prev : [...prev, recordToDelete]));
+    });
+
     // If task has no other study records, mark incomplete
     const otherRecords = remainingRecords.filter((r) => r.dailyTaskId === taskId);
     if (otherRecords.length === 0) {
       setDailyTasks((prev) => prev.map((t) => (t.id === taskId ? { ...t, isCompleted: false } : t)));
+      // Bootstrap V3: görev durumu Gorevler sekmesine yazılır.
+      persistScopedUpdate('dailyTasks', taskId, { isCompleted: false }, () => {
+        if (!lockedTask) return;
+        setDailyTasks((prev) => prev.map((t) => (t.id === taskId ? lockedTask : t)));
+      });
     }
 
     if (resourceId) {
@@ -3208,6 +3623,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       timestamp: new Date().toISOString(),
     };
     setAuditLogs((prev) => [newLog, ...prev]);
+    // Bootstrap V3: IslemKayitlari yalnızca eklenir (append-only denetim izi).
+    persistScopedCreate('auditLogs', newLog, () => {
+      setAuditLogs((prev) => prev.filter((log) => log.id !== newLog.id));
+    });
   };
 
   const verifyDailyTask = (taskId: string, teacherId: string): { success: boolean; error?: string } => {
@@ -3235,19 +3654,26 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
     const verifiedTimestamp = new Date().toISOString();
 
+    const verifiedPatch = {
+      verificationStatus: 'VERIFIED' as VerificationStatus,
+      verifiedBy: teacherId,
+      verifiedAt: verifiedTimestamp,
+      verificationNote: undefined,
+    };
+
     setDailyTasks((prev) =>
-      prev.map((t) =>
-        t.id === taskId
-          ? {
-            ...t,
-            verificationStatus: 'VERIFIED',
-            verifiedBy: teacherId,
-            verifiedAt: verifiedTimestamp,
-            verificationNote: undefined,
-          }
-          : t
-      )
+      prev.map((t) => (t.id === taskId ? { ...t, ...verifiedPatch } : t))
     );
+
+    // Bootstrap V3: doğrulama Gorevler sekmesine yazılır ve eski not temizlenir.
+    persistScopedUpdate('dailyTasks', taskId, {
+      verificationStatus: 'VERIFIED' as VerificationStatus,
+      verifiedBy: teacherId,
+      verifiedAt: verifiedTimestamp,
+      verificationNote: '',
+    }, () => {
+      setDailyTasks((prev) => prev.map((t) => (t.id === taskId ? task : t)));
+    });
 
     addAuditLog({
       actorId: teacherId,
@@ -3286,20 +3712,27 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const prevVerification = task.verificationStatus || 'PENDING';
     const rejectedTimestamp = new Date().toISOString();
 
+    const rejectedPatch = {
+      verificationStatus: 'REJECTED' as VerificationStatus,
+      verifiedBy: teacherId,
+      verifiedAt: rejectedTimestamp,
+      verificationNote: note || 'Öğretmen tarafından yapılmadı olarak işaretlendi.',
+    };
+
     // Student's studyRecords are NEVER deleted!
     setDailyTasks((prev) =>
-      prev.map((t) =>
-        t.id === taskId
-          ? {
-            ...t,
-            verificationStatus: 'REJECTED',
-            verifiedBy: teacherId,
-            verifiedAt: rejectedTimestamp,
-            verificationNote: note || 'Öğretmen tarafından yapılmadı olarak işaretlendi.',
-          }
-          : t
-      )
+      prev.map((t) => (t.id === taskId ? { ...t, ...rejectedPatch } : t))
     );
+
+    // Bootstrap V3: ret durumu Gorevler sekmesine yazılır (çalışma kayıtları korunur).
+    persistScopedUpdate('dailyTasks', taskId, {
+      verificationStatus: 'REJECTED' as VerificationStatus,
+      verifiedBy: teacherId,
+      verifiedAt: rejectedTimestamp,
+      verificationNote: rejectedPatch.verificationNote,
+    }, () => {
+      setDailyTasks((prev) => prev.map((t) => (t.id === taskId ? task : t)));
+    });
 
     addAuditLog({
       actorId: teacherId,
@@ -3355,20 +3788,22 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const dueDate = task.dueDate || task.taskDate;
     const isLate = dueDate < todayStr;
 
+    const lateCompletionPatch = {
+      originalTaskDate: task.originalTaskDate || task.taskDate,
+      completionDate: todayStr,
+      isCompleted: true,
+      status: (isLate ? 'LATE_COMPLETED' : 'COMPLETED') as TaskStatus,
+      verificationStatus: 'PENDING' as VerificationStatus,
+    };
+
     setDailyTasks((prev) =>
-      prev.map((t) =>
-        t.id === taskId
-          ? {
-            ...t,
-            originalTaskDate: t.originalTaskDate || t.taskDate,
-            completionDate: todayStr,
-            isCompleted: true,
-            status: isLate ? 'LATE_COMPLETED' : 'COMPLETED',
-            verificationStatus: 'PENDING',
-          }
-          : t
-      )
+      prev.map((t) => (t.id === taskId ? { ...t, ...lateCompletionPatch } : t))
     );
+
+    // Bootstrap V3: geç tamamlanan görev Gorevler sekmesine yazılır.
+    persistScopedUpdate('dailyTasks', taskId, lateCompletionPatch, () => {
+      setDailyTasks((prev) => prev.map((t) => (t.id === taskId ? task : t)));
+    });
 
     const studentUser = users.find((u) => {
       const sp = studentProfiles.find((s) => s.id === studentId);

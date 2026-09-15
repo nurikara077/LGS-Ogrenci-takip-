@@ -43,6 +43,33 @@ var SNAPSHOT_SENSITIVE_KEYS = {
   secret: true
 };
 
+/*
+ * Role-Scoped Bootstrap V3
+ * ------------------------
+ * Kullanıcının rolüne göre yalnızca kendi kapsamındaki kayıtlar döner.
+ * Sütun düzeni değişmez; filtreleme sayfa başlık adlarıyla yapılır.
+ */
+var SCOPED_SNAPSHOT_ENTITIES = {
+  teacherStudentRelations: "OgretmenOgrenciIliskileri",
+  teacherResources: "OgretmenKaynakAtamalari",
+  studentCompletedPages: "TamamlananSayfalar",
+  weeklyPlans: "HaftalikPlanlar",
+  dailyTasks: "Gorevler",
+  studyRecords: "CalismaKayitlari",
+  notifications: "Bildirimler",
+  auditLogs: "IslemKayitlari",
+  appSettings: "UygulamaAyarlari"
+};
+
+var SCOPE_STUDENT_FIELDS = ["studentId", "ogrenciId"];
+var SCOPE_TEACHER_FIELDS = ["teacherId", "ogretmenId"];
+var SCOPE_USER_FIELDS = ["userId", "kullaniciId"];
+var SCOPE_ACTOR_FIELDS = ["actorId", "userId", "kullaniciId"];
+var SCOPE_ASSIGNER_FIELDS = ["assignedBy", "atananId"];
+
+var SCOPED_SNAPSHOT_CACHE_PREFIX = "scopedSnapshot:v3:";
+var SCOPED_SNAPSHOT_CACHE_TTL_SECONDS = 60;
+
 const PROTECTED_ADMIN_USER_IDS = [
   "admin-nuri-kara",
   "user-admin-kurum"
@@ -92,6 +119,13 @@ function doPost(e) {
       return jsonResponse({
         success: true,
         data: getInitialSnapshotWithCache()
+      });
+    }
+
+    if (body.action === "scopedSnapshot") {
+      return jsonResponse({
+        success: true,
+        data: getScopedSnapshotWithCache(body.scope || {})
       });
     }
 
@@ -1185,6 +1219,350 @@ function buildInitialSnapshot() {
       )
   };
 }
+
+/* ===============================
+   ROLE-SCOPED SNAPSHOT (BOOTSTRAP V3)
+================================ */
+
+function readScopeField(row, fields) {
+  for (var i = 0; i < fields.length; i++) {
+    var value = row[fields[i]];
+
+    if (value !== undefined && value !== null && String(value) !== "") {
+      return String(value);
+    }
+  }
+
+  return "";
+}
+
+
+function rowMatchesScope(row, fields, values) {
+  return values.indexOf(readScopeField(row, fields)) !== -1;
+}
+
+
+function filterRowsForScope(records, fields, values) {
+  return records.filter(function(row) {
+    return rowMatchesScope(row, fields, values);
+  });
+}
+
+
+function uniqueIds(values) {
+  return values.filter(function(value, index, self) {
+    return String(value) !== "" && self.indexOf(value) === index;
+  }).map(function(value) {
+    return String(value);
+  });
+}
+
+
+function resolveSnapshotScope(scope) {
+  var role = scope && scope.role ? String(scope.role) : "";
+  var userId = scope && scope.userId ? String(scope.userId) : "";
+
+  if (
+    role !== "INSTITUTE_ADMIN" &&
+    role !== "TEACHER" &&
+    role !== "STUDENT"
+  ) {
+    throw new Error("Geçersiz rol kapsamı: " + (role || "belirtilmedi"));
+  }
+
+  if (!userId) {
+    throw new Error("Rol bazlı özet için userId zorunludur.");
+  }
+
+  return {
+    role: role,
+    userId: userId,
+    organizationId: scope && scope.organizationId
+      ? String(scope.organizationId)
+      : "",
+    isAdmin: role === "INSTITUTE_ADMIN",
+    isTeacher: role === "TEACHER",
+    isStudent: role === "STUDENT"
+  };
+}
+
+
+/*
+ * İstemci kendi kapsamını beyan eder; beyan edilen rol, kullanıcı kaydındaki
+ * rolle eşleşmek zorundadır. Böylece öğrenci/öğretmen hesabı yönetici
+ * kapsamını isteyemez.
+ */
+function validateScopeUser(spreadsheet, resolved) {
+  var users = readSheetRecordsFast(
+    spreadsheet,
+    SNAPSHOT_ENTITIES.users
+  );
+
+  var user = users.filter(function(item) {
+    return String(item.id) === resolved.userId;
+  })[0];
+
+  if (!user) {
+    throw new Error(
+      "Kapsam kullanıcısı bulunamadı: " + resolved.userId
+    );
+  }
+
+  if (String(user.role) !== resolved.role) {
+    throw new Error(
+      "Kapsam rolü kullanıcı kaydıyla uyuşmuyor."
+    );
+  }
+
+  if (user.isActive === false) {
+    throw new Error(
+      "Pasif kullanıcı için rol bazlı özet üretilemez."
+    );
+  }
+
+  return user;
+}
+
+
+function buildScopedSnapshot(scope) {
+  var resolved = resolveSnapshotScope(scope);
+  var spreadsheet = getSpreadsheet();
+
+  validateScopeUser(spreadsheet, resolved);
+
+  var students = readSheetRecordsFast(
+    spreadsheet,
+    SNAPSHOT_ENTITIES.studentProfiles
+  );
+
+  var teachers = readSheetRecordsFast(
+    spreadsheet,
+    SNAPSHOT_ENTITIES.teacherProfiles
+  );
+
+  var relations = readSheetRecordsFast(
+    spreadsheet,
+    SCOPED_SNAPSHOT_ENTITIES.teacherStudentRelations
+  );
+
+  var teacherIds = [];
+  var studentIds = [];
+
+  if (resolved.isAdmin) {
+    teacherIds = uniqueIds(teachers.map(function(teacher) {
+      return teacher.id;
+    }));
+
+    studentIds = uniqueIds(students.map(function(student) {
+      return student.id;
+    }));
+  } else if (resolved.isTeacher) {
+    teacherIds = uniqueIds(teachers.filter(function(teacher) {
+      return String(teacher.userId) === resolved.userId;
+    }).map(function(teacher) {
+      return teacher.id;
+    }));
+
+    studentIds = uniqueIds(relations.filter(function(relation) {
+      if (relation.isActive === false) {
+        return false;
+      }
+
+      return teacherIds.indexOf(String(relation.teacherId)) !== -1;
+    }).map(function(relation) {
+      return relation.studentId;
+    }));
+  } else {
+    studentIds = uniqueIds(students.filter(function(student) {
+      return String(student.userId) === resolved.userId;
+    }).map(function(student) {
+      return student.id;
+    }));
+  }
+
+  var teacherResources = readSheetRecordsFast(
+    spreadsheet,
+    SCOPED_SNAPSHOT_ENTITIES.teacherResources
+  );
+
+  var auditLogs = readSheetRecordsFast(
+    spreadsheet,
+    SCOPED_SNAPSHOT_ENTITIES.auditLogs
+  );
+
+  var notifications = readSheetRecordsFast(
+    spreadsheet,
+    SCOPED_SNAPSHOT_ENTITIES.notifications
+  );
+
+  var scopedRelations;
+  var scopedTeacherResources;
+  var scopedAuditLogs;
+  var scopedNotifications;
+
+  if (resolved.isAdmin) {
+    scopedRelations = relations;
+    scopedTeacherResources = teacherResources;
+    scopedAuditLogs = auditLogs;
+    scopedNotifications = notifications;
+  } else if (resolved.isTeacher) {
+    scopedRelations = filterRowsForScope(
+      relations,
+      SCOPE_TEACHER_FIELDS,
+      teacherIds
+    );
+
+    scopedTeacherResources = teacherResources.filter(function(row) {
+      return (
+        teacherIds.indexOf(
+          readScopeField(row, SCOPE_TEACHER_FIELDS)
+        ) !== -1 ||
+        readScopeField(row, SCOPE_ASSIGNER_FIELDS) === resolved.userId
+      );
+    });
+
+    scopedAuditLogs = filterRowsForScope(
+      auditLogs,
+      SCOPE_ACTOR_FIELDS,
+      [resolved.userId]
+    );
+
+    scopedNotifications = filterRowsForScope(
+      notifications,
+      SCOPE_USER_FIELDS,
+      [resolved.userId]
+    );
+  } else {
+    scopedRelations = filterRowsForScope(
+      relations,
+      SCOPE_STUDENT_FIELDS,
+      studentIds
+    );
+
+    scopedTeacherResources = [];
+    scopedAuditLogs = [];
+
+    scopedNotifications = filterRowsForScope(
+      notifications,
+      SCOPE_USER_FIELDS,
+      [resolved.userId]
+    );
+  }
+
+  return {
+    scope: {
+      role: resolved.role,
+      userId: resolved.userId
+    },
+
+    generatedAt: new Date().toISOString(),
+
+    teacherStudentRelations: scopedRelations.filter(function(relation) {
+      return relation.isActive !== false;
+    }),
+
+    teacherResources: scopedTeacherResources,
+
+    studentCompletedPages: filterRowsForScope(
+      readSheetRecordsFast(
+        spreadsheet,
+        SCOPED_SNAPSHOT_ENTITIES.studentCompletedPages
+      ),
+      SCOPE_STUDENT_FIELDS,
+      studentIds
+    ),
+
+    weeklyPlans: filterRowsForScope(
+      readSheetRecordsFast(
+        spreadsheet,
+        SCOPED_SNAPSHOT_ENTITIES.weeklyPlans
+      ),
+      SCOPE_STUDENT_FIELDS,
+      studentIds
+    ),
+
+    dailyTasks: filterRowsForScope(
+      readSheetRecordsFast(
+        spreadsheet,
+        SCOPED_SNAPSHOT_ENTITIES.dailyTasks
+      ),
+      SCOPE_STUDENT_FIELDS,
+      studentIds
+    ).filter(function(task) {
+      return task.isDeleted !== true;
+    }),
+
+    studyRecords: filterRowsForScope(
+      readSheetRecordsFast(
+        spreadsheet,
+        SCOPED_SNAPSHOT_ENTITIES.studyRecords
+      ),
+      SCOPE_STUDENT_FIELDS,
+      studentIds
+    ).filter(function(record) {
+      return record.isDeleted !== true;
+    }),
+
+    notifications: scopedNotifications,
+
+    auditLogs: scopedAuditLogs,
+
+    appSettings: readSheetRecordsFast(
+      spreadsheet,
+      SCOPED_SNAPSHOT_ENTITIES.appSettings
+    )
+  };
+}
+
+
+function getScopedSnapshotWithCache(scope) {
+  var resolved = resolveSnapshotScope(scope);
+
+  var cacheKey =
+    SCOPED_SNAPSHOT_CACHE_PREFIX +
+    resolved.role +
+    ":" +
+    resolved.userId;
+
+  var cache = null;
+
+  try {
+    cache = CacheService.getScriptCache();
+
+    var cached = cache.get(cacheKey);
+
+    if (cached) {
+      try {
+        var parsed = JSON.parse(cached);
+
+        if (parsed && typeof parsed === "object") {
+          return parsed;
+        }
+      } catch (e) {
+        // Bozuk cache yok sayılır ve özet yeniden üretilir.
+      }
+    }
+  } catch (e) {
+    // CacheService kullanılamazsa özet normal şekilde üretilir.
+  }
+
+  var snapshot = buildScopedSnapshot(resolved);
+
+  if (cache) {
+    try {
+      cache.put(
+        cacheKey,
+        JSON.stringify(snapshot),
+        SCOPED_SNAPSHOT_CACHE_TTL_SECONDS
+      );
+    } catch (e) {
+      // Cache yazımı başarısız olsa da geçerli özet kullanıcıya döner.
+    }
+  }
+
+  return snapshot;
+}
+
 
 /* ===============================
    VALIDATION / HELPERS

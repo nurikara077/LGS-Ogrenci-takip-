@@ -147,6 +147,41 @@ export interface AppSettingItem {
 export interface IAppSettingsRepository extends IRepository<AppSettingItem, string> {
   getValue(key: string, defaultValue?: string): Promise<string>;
   setValue(key: string, value: string, description?: string): Promise<boolean>;
+
+  /**
+   * Optional post-mutation hook used by data stores to invalidate read
+   * caches. Implementations that do not cache reads may omit it.
+   */
+  setMutationSuccessHandler?(handler: () => void): void;
+}
+
+/**
+ * Role-Scoped Bootstrap V3 Contracts
+ *
+ * Bootstrap V3 loads the heavy, role-owned collections (tasks, plans, records,
+ * notifications, relations, assignments, completed pages, audit logs) through a
+ * single role-scoped request instead of exposing every row to every browser.
+ */
+export type DataStoreScope = {
+  role: 'INSTITUTE_ADMIN' | 'TEACHER' | 'STUDENT';
+  userId: string;
+  organizationId?: string;
+};
+
+export type ScopedBootstrapData = {
+  teacherStudentRelations: TeacherStudentRelation[];
+  teacherResources: TeacherResource[];
+  studentCompletedPages: StudentCompletedPage[];
+  weeklyPlans: WeeklyPlan[];
+  dailyTasks: DailyTask[];
+  studyRecords: StudyRecord[];
+  notifications: Notification[];
+  auditLogs: AuditLog[];
+  appSettings: AppSettingItem[];
+};
+
+export interface IScopedSnapshotProvider {
+  getScopedSnapshot(scope: DataStoreScope): Promise<ScopedBootstrapData>;
 }
 
 /**
@@ -172,6 +207,12 @@ export interface IDataStore {
   notifications: INotificationRepository;
   auditLogs: IAuditLogRepository;
   appSettings: IAppSettingsRepository;
+
+  /**
+   * Role-scoped Bootstrap V3 loader. Google Sheets provider implements this so
+   * the browser only receives the rows that belong to the signed-in role.
+   */
+  getScopedSnapshot?(scope: DataStoreScope): Promise<ScopedBootstrapData>;
 
   /**
    * Status and sync mechanisms

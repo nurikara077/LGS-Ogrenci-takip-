@@ -1,28 +1,50 @@
 import {
+  AuditLog,
   Class,
+  DailyTask,
+  Notification,
   Organization,
   Resource,
   ResourceTopic,
+  StudentCompletedPage,
   StudentResource,
   StudentProfile,
+  StudyRecord,
   Subject,
+  TaskRevision,
   TeacherProfile,
   TeacherClassRelation,
+  TeacherResource,
+  TeacherStudentRelation,
   User,
+  WeeklyPlan,
 } from '../../types';
 import {
+  AppSettingItem,
+  DataStoreScope,
+  IAppSettingsRepository,
+  IAuditLogRepository,
   IClassRepository,
+  IDailyTaskRepository,
   IDataStore,
+  INotificationRepository,
   IOrganizationRepository,
+  IRepository,
   IResourceRepository,
   IResourceTopicRepository,
+  IScopedSnapshotProvider,
+  IStudentCompletedPageRepository,
   IStudentResourceRepository,
   IStudentProfileRepository,
+  IStudyRecordRepository,
   ISubjectRepository,
-  ITeacherProfileRepository,
   ITeacherClassRelationRepository,
+  ITeacherProfileRepository,
+  ITeacherResourceRepository,
+  ITeacherStudentRelationRepository,
   IUserRepository,
-  IRepository,
+  IWeeklyPlanRepository,
+  ScopedBootstrapData,
 } from '../interfaces/IRepository';
 import { LocalStorageDataStore } from '../local/LocalStorageDataStore';
 import { PROTECTED_ADMIN_USER_IDS } from '../../data/productionSeed';
@@ -54,11 +76,34 @@ export type GoogleInitialSnapshot = {
 };
 
 type ApiRequest = {
-  action: 'list' | 'get' | 'create' | 'update' | 'delete' | 'snapshot';
+  action: 'list' | 'get' | 'create' | 'update' | 'delete' | 'snapshot' | 'scopedSnapshot';
   entity?: GoogleEntity;
   id?: string;
   data?: RemoteItem;
+  scope?: DataStoreScope;
 };
+
+/**
+ * Role-scoped Bootstrap V3: the heavy, role-owned collections loaded with a
+ * single request instead of one `list` call per sheet.
+ */
+export const GOOGLE_SCOPED_SNAPSHOT_ENTITIES = {
+  teacherStudentRelations: 'OgretmenOgrenciIliskileri',
+  teacherResources: 'OgretmenKaynakAtamalari',
+  studentCompletedPages: 'TamamlananSayfalar',
+  weeklyPlans: 'HaftalikPlanlar',
+  dailyTasks: 'Gorevler',
+  studyRecords: 'CalismaKayitlari',
+  notifications: 'Bildirimler',
+  auditLogs: 'IslemKayitlari',
+  appSettings: 'UygulamaAyarlari',
+} as const;
+
+export type GoogleScopedSnapshot = ScopedBootstrapData;
+
+export function buildScopedSnapshotKey(scope: DataStoreScope): string {
+  return `${scope.role}:${scope.userId}`;
+}
 
 function mapOrganization(row: RemoteItem): Organization {
   return {
@@ -207,6 +252,193 @@ function mapUser(row: RemoteItem): User {
 function parseBoolean(value: unknown): boolean {
   if (typeof value === 'boolean') return value;
   return String(value).trim().toLowerCase() === 'true' || String(value).trim() === '1';
+}
+
+function optionalNumber(value: unknown): number | undefined {
+  if (value === undefined || value === null || value === '') return undefined;
+  const parsed = Number(value);
+  return Number.isFinite(parsed) ? parsed : undefined;
+}
+
+function optionalText(value: unknown): string | undefined {
+  if (value === undefined || value === null || value === '') return undefined;
+  return String(value);
+}
+
+function parseRevisionHistory(value: unknown): TaskRevision[] | undefined {
+  if (Array.isArray(value)) return value as TaskRevision[];
+  if (typeof value !== 'string' || value.trim() === '') return undefined;
+  try {
+    const parsed = JSON.parse(value) as unknown;
+    return Array.isArray(parsed) ? parsed as TaskRevision[] : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function parseJsonValue(value: unknown): unknown {
+  if (typeof value !== 'string' || value.trim() === '') return value === '' ? undefined : value;
+  try {
+    return JSON.parse(value) as unknown;
+  } catch {
+    return value;
+  }
+}
+
+function mapTeacherStudentRelation(row: RemoteItem): TeacherStudentRelation {
+  return {
+    id: String(row.id ?? row.ID ?? ''),
+    teacherId: String(row.teacherId ?? row.ogretmenId ?? ''),
+    studentId: String(row.studentId ?? row.ogrenciId ?? ''),
+    organizationId: row.organizationId == null && row.kurumId == null
+      ? undefined
+      : String(row.organizationId ?? row.kurumId),
+    relationType: String(row.relationType ?? row.iliskiTuru ?? 'INSTITUTIONAL') === 'PRIVATE_TUTOR'
+      ? 'PRIVATE_TUTOR'
+      : 'INSTITUTIONAL',
+    isActive: row.isActive == null ? true : parseBoolean(row.isActive),
+  };
+}
+
+function mapTeacherResource(row: RemoteItem): TeacherResource {
+  const organizationId = row.organizationId ?? row.institutionId ?? row.kurumId;
+  return {
+    id: String(row.id ?? row.ID ?? ''),
+    institutionId: String(organizationId ?? 'kurum-1'),
+    organizationId: organizationId == null ? undefined : String(organizationId),
+    teacherId: String(row.teacherId ?? row.ogretmenId ?? ''),
+    resourceId: String(row.resourceId ?? row.kaynakId ?? ''),
+    assignedBy: String(row.assignedBy ?? row.atananId ?? ''),
+    assignedAt: String(row.assignedAt ?? row.atanmaTarihi ?? new Date(0).toISOString()),
+    isActive: row.isActive == null ? true : parseBoolean(row.isActive),
+    createdAt: optionalText(row.createdAt),
+    updatedAt: optionalText(row.updatedAt),
+  };
+}
+
+function mapCompletedPage(row: RemoteItem): StudentCompletedPage {
+  return {
+    id: String(row.id ?? row.ID ?? ''),
+    studentResourceId: String(row.studentResourceId ?? row.ogrenciKaynakId ?? ''),
+    studentId: String(row.studentId ?? row.ogrenciId ?? ''),
+    pageNumber: Number(row.pageNumber ?? row.sayfaNumarasi ?? 0),
+    completedAt: String(row.completedAt ?? row.tamamlanmaTarihi ?? new Date(0).toISOString()),
+    studyRecordId: optionalText(row.studyRecordId),
+  };
+}
+
+function mapWeeklyPlan(row: RemoteItem): WeeklyPlan {
+  return {
+    id: String(row.id ?? row.ID ?? ''),
+    studentId: String(row.studentId ?? row.ogrenciId ?? ''),
+    weekStartDate: String(row.weekStartDate ?? row.haftaBaslangic ?? ''),
+    weekEndDate: String(row.weekEndDate ?? row.haftaBitis ?? ''),
+    title: optionalText(row.title),
+    createdAt: String(row.createdAt ?? row.olusturulmaTarihi ?? new Date(0).toISOString()),
+  };
+}
+
+function mapDailyTask(row: RemoteItem): DailyTask {
+  return {
+    id: String(row.id ?? row.ID ?? ''),
+    weeklyPlanId: String(row.weeklyPlanId ?? row.haftalikPlanId ?? ''),
+    studentId: String(row.studentId ?? row.ogrenciId ?? ''),
+    teacherId: String(row.teacherId ?? row.ogretmenId ?? ''),
+    subjectId: String(row.subjectId ?? row.dersId ?? ''),
+    resourceId: optionalText(row.resourceId),
+    resourceTopicId: optionalText(row.resourceTopicId),
+    taskDate: String(row.taskDate ?? row.gorevTarihi ?? ''),
+    startDate: optionalText(row.startDate),
+    dueDate: optionalText(row.dueDate),
+    dayOfWeek: String(row.dayOfWeek ?? row.gun ?? 'Pazartesi') as DailyTask['dayOfWeek'],
+    taskType: String(row.taskType ?? row.gorevTuru ?? 'QUESTION_TARGET') as DailyTask['taskType'],
+    targetQuestionCount: optionalNumber(row.targetQuestionCount),
+    targetDurationMinutes: optionalNumber(row.targetDurationMinutes),
+    startPage: optionalNumber(row.startPage),
+    endPage: optionalNumber(row.endPage),
+    description: optionalText(row.description),
+    status: optionalText(row.status) as DailyTask['status'],
+    verificationStatus: optionalText(row.verificationStatus) as DailyTask['verificationStatus'],
+    verifiedBy: optionalText(row.verifiedBy),
+    verifiedAt: optionalText(row.verifiedAt),
+    verificationNote: optionalText(row.verificationNote),
+    originalTaskDate: optionalText(row.originalTaskDate),
+    completionDate: optionalText(row.completionDate),
+    copiedFromTaskId: optionalText(row.copiedFromTaskId),
+    revisionCount: optionalNumber(row.revisionCount),
+    revisionHistory: parseRevisionHistory(row.revisionHistory),
+    isCompleted: row.isCompleted == null ? false : parseBoolean(row.isCompleted),
+    isDeleted: row.isDeleted == null ? undefined : parseBoolean(row.isDeleted),
+    deletedAt: optionalText(row.deletedAt),
+    createdAt: String(row.createdAt ?? row.olusturulmaTarihi ?? new Date(0).toISOString()),
+  };
+}
+
+function mapStudyRecord(row: RemoteItem): StudyRecord {
+  return {
+    id: String(row.id ?? row.ID ?? ''),
+    dailyTaskId: String(row.dailyTaskId ?? row.gorevId ?? ''),
+    studentId: String(row.studentId ?? row.ogrenciId ?? ''),
+    subjectId: String(row.subjectId ?? row.dersId ?? ''),
+    resourceId: optionalText(row.resourceId),
+    recordDate: String(row.recordDate ?? row.calismaTarihi ?? ''),
+    actualQuestionCount: Number(row.actualQuestionCount ?? row.cozulenSoru ?? 0),
+    actualDurationMinutes: Number(row.actualDurationMinutes ?? row.calismaSuresi ?? 0),
+    completedStartPage: optionalNumber(row.completedStartPage),
+    completedEndPage: optionalNumber(row.completedEndPage),
+    studentNotes: optionalText(row.studentNotes),
+    isDeleted: row.isDeleted == null ? undefined : parseBoolean(row.isDeleted),
+    deletedAt: optionalText(row.deletedAt),
+    createdAt: String(row.createdAt ?? row.olusturulmaTarihi ?? new Date(0).toISOString()),
+  };
+}
+
+const NOTIFICATION_TYPES: Notification['type'][] = [
+  'NEW_TASK', 'TASK_COMPLETED', 'TASK_OVERDUE', 'STUDY_RECORD_ENTERED', 'ANNOUNCEMENT',
+];
+
+function mapNotification(row: RemoteItem): Notification {
+  const rawType = String(row.type ?? row.tur ?? 'ANNOUNCEMENT');
+  return {
+    id: String(row.id ?? row.ID ?? ''),
+    userId: String(row.userId ?? row.kullaniciId ?? ''),
+    title: String(row.title ?? row.baslik ?? ''),
+    message: String(row.message ?? row.mesaj ?? ''),
+    type: NOTIFICATION_TYPES.includes(rawType as Notification['type'])
+      ? rawType as Notification['type']
+      : 'ANNOUNCEMENT',
+    isRead: row.isRead == null ? false : parseBoolean(row.isRead),
+    createdAt: String(row.createdAt ?? row.olusturulmaTarihi ?? new Date(0).toISOString()),
+    relatedTaskId: optionalText(row.relatedTaskId),
+    relatedStudentId: optionalText(row.relatedStudentId),
+  };
+}
+
+function mapAuditLog(row: RemoteItem): AuditLog {
+  const previousValue = row.previousValue ?? row.previousValueJson;
+  const newValue = row.newValue ?? row.newValueJson;
+  return {
+    id: String(row.id ?? row.ID ?? ''),
+    actorId: String(row.actorId ?? row.kullaniciId ?? ''),
+    actorName: String(row.actorName ?? ''),
+    actorRole: String(row.actorRole ?? ''),
+    action: String(row.action ?? ''),
+    targetType: String(row.targetType ?? ''),
+    targetId: String(row.targetId ?? ''),
+    timestamp: String(row.timestamp ?? row.islemZamani ?? new Date(0).toISOString()),
+    previousValue: parseJsonValue(previousValue),
+    newValue: parseJsonValue(newValue),
+    note: optionalText(row.note),
+  };
+}
+
+function mapAppSetting(row: RemoteItem): AppSettingItem {
+  return {
+    key: String(row.key ?? row.ID ?? ''),
+    value: String(row.value ?? ''),
+    description: optionalText(row.description),
+    updatedAt: String(row.updatedAt ?? row.guncellenmeTarihi ?? new Date(0).toISOString()),
+  };
 }
 
 function toRemoteData(item: object): RemoteItem {
@@ -508,6 +740,317 @@ class GoogleStudentResourceRepository extends GoogleSheetsRepository<StudentReso
   }
 }
 
+/**
+ * Role-scoped Bootstrap V3 repositories (OgretmenOgrenciIliskileri →
+ * UygulamaAyarlari). These previously fell back to LocalStorage, which is why
+ * the app served demo seed rows instead of the Google Sheets records.
+ */
+class GoogleTeacherStudentRelationRepository
+  extends GoogleSheetsRepository<TeacherStudentRelation>
+  implements ITeacherStudentRelationRepository {
+  constructor() {
+    super('OgretmenOgrenciIliskileri', mapTeacherStudentRelation, ['list', 'get', 'create', 'update']);
+  }
+
+  async getRelationsForTeacher(teacherId: string): Promise<TeacherStudentRelation[]> {
+    return this.getAll((relation) => relation.teacherId === teacherId && relation.isActive !== false);
+  }
+
+  async getRelationsForStudent(studentId: string): Promise<TeacherStudentRelation[]> {
+    return this.getAll((relation) => relation.studentId === studentId && relation.isActive !== false);
+  }
+
+  async isTeacherLinkedToStudent(teacherId: string, studentId: string): Promise<boolean> {
+    const matches = await this.getAll((relation) =>
+      relation.teacherId === teacherId && relation.studentId === studentId && relation.isActive !== false
+    );
+    return matches.length > 0;
+  }
+}
+
+class GoogleTeacherResourceRepository
+  extends GoogleSheetsRepository<TeacherResource>
+  implements ITeacherResourceRepository {
+  constructor() {
+    super('OgretmenKaynakAtamalari', mapTeacherResource, ['list', 'get', 'create', 'update']);
+  }
+
+  async getByTeacherId(teacherId: string): Promise<TeacherResource[]> {
+    return this.getAll((assignment) => assignment.teacherId === teacherId && assignment.isActive !== false);
+  }
+
+  async isResourceAssignedToTeacher(teacherId: string, resourceId: string): Promise<boolean> {
+    const matches = await this.getAll((assignment) =>
+      assignment.teacherId === teacherId && assignment.resourceId === resourceId && assignment.isActive !== false
+    );
+    return matches.length > 0;
+  }
+}
+
+class GoogleStudentCompletedPageRepository
+  extends GoogleSheetsRepository<StudentCompletedPage>
+  implements IStudentCompletedPageRepository {
+  constructor() {
+    // TamamlananSayfalar has no isDeleted column, so Apps Script refuses
+    // physical deletes: the sheet is append-only and page validity is derived
+    // from the linked study record.
+    super('TamamlananSayfalar', mapCompletedPage, ['list', 'get', 'create']);
+  }
+
+  async getByStudentResourceId(studentResourceId: string): Promise<StudentCompletedPage[]> {
+    return this.getAll((page) => page.studentResourceId === studentResourceId);
+  }
+
+  async getByStudentId(studentId: string): Promise<StudentCompletedPage[]> {
+    return this.getAll((page) => page.studentId === studentId);
+  }
+
+  async getCompletedPageNumbers(studentResourceId: string): Promise<number[]> {
+    const pages = await this.getByStudentResourceId(studentResourceId);
+    const uniquePages = new Set<number>();
+    pages.forEach((page) => {
+      if (typeof page.pageNumber === 'number' && page.pageNumber > 0) uniquePages.add(page.pageNumber);
+    });
+    return Array.from(uniquePages).sort((a, b) => a - b);
+  }
+
+  async addUniquePages(
+    studentResourceId: string,
+    studentId: string,
+    pages: number[],
+    studyRecordId?: string,
+  ): Promise<StudentCompletedPage[]> {
+    const existingPages = await this.getAllFresh((page) => page.studentResourceId === studentResourceId);
+    const existingNumbers = new Set(existingPages.map((page) => page.pageNumber));
+    const created: StudentCompletedPage[] = [];
+    for (const pageNumber of pages) {
+      if (existingNumbers.has(pageNumber)) continue;
+      const createdPage = await super.create({
+        id: `scp-${studentResourceId}-${pageNumber}`,
+        studentResourceId,
+        studentId,
+        pageNumber,
+        studyRecordId,
+        completedAt: new Date().toISOString(),
+      });
+      existingNumbers.add(pageNumber);
+      created.push(createdPage);
+    }
+    return created;
+  }
+}
+
+class GoogleWeeklyPlanRepository
+  extends GoogleSheetsRepository<WeeklyPlan>
+  implements IWeeklyPlanRepository {
+  constructor() {
+    super('HaftalikPlanlar', mapWeeklyPlan, ['list', 'get', 'create', 'update']);
+  }
+
+  async getByStudentAndDate(studentId: string, dateIso: string): Promise<WeeklyPlan | null> {
+    const targetDate = dateIso.substring(0, 10);
+    return (await this.getAll((plan) => {
+      if (plan.studentId !== studentId) return false;
+      return targetDate >= plan.weekStartDate.substring(0, 10) && targetDate <= plan.weekEndDate.substring(0, 10);
+    }))[0] ?? null;
+  }
+}
+
+class GoogleDailyTaskRepository
+  extends GoogleSheetsRepository<DailyTask>
+  implements IDailyTaskRepository {
+  constructor() {
+    super('Gorevler', mapDailyTask, ['list', 'get', 'create', 'update', 'delete']);
+  }
+
+  async getByStudentId(studentId: string): Promise<DailyTask[]> {
+    return this.getAll((task) => task.studentId === studentId && !task.isDeleted);
+  }
+
+  async getByTeacherId(teacherId: string): Promise<DailyTask[]> {
+    return this.getAll((task) => task.teacherId === teacherId && !task.isDeleted);
+  }
+
+  async getByWeeklyPlanId(weeklyPlanId: string): Promise<DailyTask[]> {
+    return this.getAll((task) => task.weeklyPlanId === weeklyPlanId && !task.isDeleted);
+  }
+
+  async verifyTask(taskId: string, verifiedByUserId: string, note?: string): Promise<DailyTask> {
+    return this.update(taskId, {
+      verificationStatus: 'VERIFIED',
+      verifiedBy: verifiedByUserId,
+      verifiedAt: new Date().toISOString(),
+      verificationNote: note ?? '',
+    });
+  }
+
+  async rejectTask(taskId: string, rejectedByUserId: string, note?: string): Promise<DailyTask> {
+    return this.update(taskId, {
+      verificationStatus: 'REJECTED',
+      verifiedBy: rejectedByUserId,
+      verifiedAt: new Date().toISOString(),
+      verificationNote: note ?? '',
+    });
+  }
+}
+
+class GoogleStudyRecordRepository
+  extends GoogleSheetsRepository<StudyRecord>
+  implements IStudyRecordRepository {
+  constructor() {
+    super('CalismaKayitlari', mapStudyRecord, ['list', 'get', 'create', 'update', 'delete']);
+  }
+
+  async getByDailyTaskId(dailyTaskId: string): Promise<StudyRecord | null> {
+    return (await this.getAll((record) => record.dailyTaskId === dailyTaskId && !record.isDeleted))[0] ?? null;
+  }
+
+  async getByStudentId(studentId: string): Promise<StudyRecord[]> {
+    return this.getAll((record) => record.studentId === studentId && !record.isDeleted);
+  }
+}
+
+class GoogleNotificationRepository
+  extends GoogleSheetsRepository<Notification>
+  implements INotificationRepository {
+  constructor() {
+    super('Bildirimler', mapNotification, ['list', 'get', 'create', 'update']);
+  }
+
+  async getByUserId(userId: string): Promise<Notification[]> {
+    return (await this.getAll((notification) => notification.userId === userId))
+      .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+  }
+
+  async markAsRead(notificationId: string): Promise<boolean> {
+    await this.update(notificationId, { isRead: true });
+    return true;
+  }
+
+  async markAllAsRead(userId: string): Promise<boolean> {
+    const unread = await this.getAllFresh((notification) => notification.userId === userId && !notification.isRead);
+    if (unread.length === 0) return false;
+    for (const notification of unread) {
+      await this.update(notification.id, { isRead: true });
+    }
+    return true;
+  }
+}
+
+class GoogleAuditLogRepository
+  extends GoogleSheetsRepository<AuditLog>
+  implements IAuditLogRepository {
+  constructor() {
+    // IslemKayitlari is an immutable audit trail: only appends are allowed.
+    super('IslemKayitlari', mapAuditLog, ['list', 'get', 'create']);
+  }
+
+  async getRecentLogs(limit = 100): Promise<AuditLog[]> {
+    return (await this.getAll())
+      .sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime())
+      .slice(0, limit);
+  }
+
+  async logAction(log: Omit<AuditLog, 'id' | 'timestamp'>): Promise<AuditLog> {
+    return this.create({
+      ...log,
+      id: `audit-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+      timestamp: new Date().toISOString(),
+    });
+  }
+}
+
+/**
+ * UygulamaAyarlari is keyed by `key` instead of `id`, so it talks to the Apps
+ * Script API directly instead of reusing the id-based base repository.
+ */
+class GoogleAppSettingsRepository implements IAppSettingsRepository {
+  private cachedItems?: { expiresAt: number; items: AppSettingItem[] };
+  private inFlightItems?: Promise<AppSettingItem[]>;
+  private onMutationSuccess: () => void = () => undefined;
+
+  async getAll(filter?: (item: AppSettingItem) => boolean): Promise<AppSettingItem[]> {
+    const items = await this.getItems();
+    return filter ? items.filter(filter) : items;
+  }
+
+  private async getItems(forceRefresh = false): Promise<AppSettingItem[]> {
+    if (!forceRefresh && this.cachedItems && this.cachedItems.expiresAt > Date.now()) {
+      return [...this.cachedItems.items];
+    }
+    if (this.inFlightItems) return this.inFlightItems.then((items) => [...items]);
+
+    const requestPromise = request({ action: 'list', entity: 'UygulamaAyarlari' })
+      .then((response) => extractRows(response).map(mapAppSetting));
+    this.inFlightItems = requestPromise;
+    try {
+      const items = await requestPromise;
+      this.cachedItems = { items: [...items], expiresAt: Date.now() + GOOGLE_SHEETS_READ_CACHE_TTL_MS };
+      return [...items];
+    } finally {
+      if (this.inFlightItems === requestPromise) this.inFlightItems = undefined;
+    }
+  }
+
+  async getById(key: string): Promise<AppSettingItem | null> {
+    return (await this.getAll((item) => item.key === key))[0] ?? null;
+  }
+
+  async create(item: AppSettingItem & { id?: string }): Promise<AppSettingItem> {
+    const row = extractOne(await request({
+      action: 'create',
+      entity: 'UygulamaAyarlari',
+      data: toRemoteData({
+        key: item.key,
+        value: item.value,
+        description: item.description,
+        updatedAt: item.updatedAt,
+      }),
+    }));
+    if (!row) throw new Error('Google Sheets yeni ayar kaydı döndürmedi.');
+    this.cachedItems = undefined;
+    this.onMutationSuccess();
+    return mapAppSetting(row);
+  }
+
+  async update(key: string, updates: Partial<AppSettingItem>): Promise<AppSettingItem> {
+    const row = extractOne(await request({
+      action: 'update',
+      entity: 'UygulamaAyarlari',
+      id: key,
+      data: toRemoteData({ ...updates, key }),
+    }));
+    if (!row) throw new Error('Google Sheets güncellenen ayar kaydını döndürmedi.');
+    this.cachedItems = undefined;
+    this.onMutationSuccess();
+    return mapAppSetting(row);
+  }
+
+  async delete(_key: string): Promise<boolean> {
+    throw new Error('UygulamaAyarlari için fiziksel silme kapalı. Bu model soft-delete desteklemiyor.');
+  }
+
+  async getValue(key: string, defaultValue = ''): Promise<string> {
+    const item = await this.getById(key);
+    return item?.value ?? defaultValue;
+  }
+
+  async setValue(key: string, value: string, description?: string): Promise<boolean> {
+    const existing = await this.getById(key);
+    const updatedAt = new Date().toISOString();
+    if (existing) {
+      await this.update(key, { value, description: description ?? existing.description, updatedAt });
+      return true;
+    }
+    await this.create({ key, value, description, updatedAt });
+    return true;
+  }
+
+  setMutationSuccessHandler(handler: () => void): void {
+    this.onMutationSuccess = handler;
+  }
+}
+
 export function extractRows(response: unknown): RemoteItem[] {
   if (Array.isArray(response)) return response.filter(isRemoteItem);
   if (!response || typeof response !== 'object') return [];
@@ -604,7 +1147,7 @@ async function request(payload: ApiRequest): Promise<unknown> {
   }
 }
 
-export class GoogleSheetsDataStore implements IDataStore {
+export class GoogleSheetsDataStore implements IDataStore, IScopedSnapshotProvider {
   public organizations: IOrganizationRepository;
   public users: IUserRepository;
   public studentProfiles: IStudentProfileRepository;
@@ -615,9 +1158,20 @@ export class GoogleSheetsDataStore implements IDataStore {
   public resources: IResourceRepository;
   public resourceTopics: IResourceTopicRepository;
   public studentResources: IStudentResourceRepository;
+  public teacherStudentRelations: ITeacherStudentRelationRepository;
+  public teacherResources: ITeacherResourceRepository;
+  public studentCompletedPages: IStudentCompletedPageRepository;
+  public weeklyPlans: IWeeklyPlanRepository;
+  public dailyTasks: IDailyTaskRepository;
+  public studyRecords: IStudyRecordRepository;
+  public notifications: INotificationRepository;
+  public auditLogs: IAuditLogRepository;
+  public appSettings: IAppSettingsRepository;
   private readonly fallback: LocalStorageDataStore;
   private initialSnapshotCache?: { expiresAt: number; snapshot: GoogleInitialSnapshot };
   private initialSnapshotInFlight?: Promise<GoogleInitialSnapshot>;
+  private scopedSnapshotCache?: { scopeKey: string; expiresAt: number; snapshot: GoogleScopedSnapshot };
+  private scopedSnapshotInFlight?: { scopeKey: string; promise: Promise<GoogleScopedSnapshot> };
 
   constructor(fallback: LocalStorageDataStore) {
     this.fallback = fallback;
@@ -631,6 +1185,15 @@ export class GoogleSheetsDataStore implements IDataStore {
     this.resources = new GoogleResourceRepository();
     this.resourceTopics = new GoogleResourceTopicRepository();
     this.studentResources = new GoogleStudentResourceRepository();
+    this.teacherStudentRelations = new GoogleTeacherStudentRelationRepository();
+    this.teacherResources = new GoogleTeacherResourceRepository();
+    this.studentCompletedPages = new GoogleStudentCompletedPageRepository();
+    this.weeklyPlans = new GoogleWeeklyPlanRepository();
+    this.dailyTasks = new GoogleDailyTaskRepository();
+    this.studyRecords = new GoogleStudyRecordRepository();
+    this.notifications = new GoogleNotificationRepository();
+    this.auditLogs = new GoogleAuditLogRepository();
+    this.appSettings = new GoogleAppSettingsRepository();
     const repositories = [
       this.organizations,
       this.users,
@@ -642,22 +1205,49 @@ export class GoogleSheetsDataStore implements IDataStore {
       this.resources,
       this.resourceTopics,
       this.studentResources,
+      this.teacherStudentRelations,
+      this.teacherResources,
+      this.studentCompletedPages,
+      this.weeklyPlans,
+      this.dailyTasks,
+      this.studyRecords,
+      this.notifications,
+      this.auditLogs,
     ];
     repositories.forEach((repository) => {
-      (repository as unknown as GoogleSheetsRepository<object>).setMutationSuccessHandler(() => this.invalidateInitialSnapshotCache());
+      (repository as unknown as GoogleSheetsRepository<object>).setMutationSuccessHandler(() => this.invalidateSnapshotCaches());
     });
+    this.appSettings.setMutationSuccessHandler(() => this.invalidateSnapshotCaches());
   }
 
-  get teacherStudentRelations() { return this.fallback.teacherStudentRelations; }
-  get teacherResources() { return this.fallback.teacherResources; }
-  get studentCompletedPages() { return this.fallback.studentCompletedPages; }
-  get weeklyPlans() { return this.fallback.weeklyPlans; }
-  get dailyTasks() { return this.fallback.dailyTasks; }
-  get studyRecords() { return this.fallback.studyRecords; }
-  get notifications() { return this.fallback.notifications; }
-  get auditLogs() { return this.fallback.auditLogs; }
-  get appSettings() { return this.fallback.appSettings; }
+  async getScopedSnapshot(scope: DataStoreScope): Promise<GoogleScopedSnapshot> {
+    const scopeKey = buildScopedSnapshotKey(scope);
+    if (this.scopedSnapshotCache && this.scopedSnapshotCache.scopeKey === scopeKey && this.scopedSnapshotCache.expiresAt > Date.now()) {
+      return cloneScopedSnapshot(this.scopedSnapshotCache.snapshot);
+    }
+    if (this.scopedSnapshotInFlight && this.scopedSnapshotInFlight.scopeKey === scopeKey) {
+      return this.scopedSnapshotInFlight.promise.then(cloneScopedSnapshot);
+    }
 
+    const snapshotRequest = request({ action: 'scopedSnapshot', scope }).then(extractScopedSnapshot);
+    this.scopedSnapshotInFlight = { scopeKey, promise: snapshotRequest };
+    try {
+      const snapshot = await snapshotRequest;
+      this.scopedSnapshotCache = {
+        scopeKey,
+        snapshot: cloneScopedSnapshot(snapshot),
+        expiresAt: Date.now() + GOOGLE_SHEETS_READ_CACHE_TTL_MS,
+      };
+      return cloneScopedSnapshot(snapshot);
+    } finally {
+      if (this.scopedSnapshotInFlight?.promise === snapshotRequest) this.scopedSnapshotInFlight = undefined;
+    }
+  }
+
+  private invalidateSnapshotCaches(): void {
+    this.initialSnapshotCache = undefined;
+    this.scopedSnapshotCache = undefined;
+  }
   async getInitialSnapshot(): Promise<GoogleInitialSnapshot> {
     if (this.initialSnapshotCache && this.initialSnapshotCache.expiresAt > Date.now()) {
       return cloneInitialSnapshot(this.initialSnapshotCache.snapshot);
@@ -676,10 +1266,6 @@ export class GoogleSheetsDataStore implements IDataStore {
     } finally {
       if (this.initialSnapshotInFlight === snapshotRequest) this.initialSnapshotInFlight = undefined;
     }
-  }
-
-  private invalidateInitialSnapshotCache(): void {
-    this.initialSnapshotCache = undefined;
   }
 
   async isReady(): Promise<boolean> { return true; }
@@ -701,5 +1287,49 @@ function cloneInitialSnapshot(snapshot: GoogleInitialSnapshot): GoogleInitialSna
     resources: [...snapshot.resources],
     resourceTopics: [...snapshot.resourceTopics],
     studentResources: snapshot.studentResources ? [...snapshot.studentResources] : undefined,
+  };
+}
+
+/**
+ * Reads the role-scoped Bootstrap V3 payload. A partially filled payload (for
+ * example the audit log for a student) is accepted and defaulted to an empty
+ * collection, while a missing container is rejected so the caller can keep the
+ * last known good cache instead of wiping role data.
+ */
+function extractScopedSnapshot(response: unknown): GoogleScopedSnapshot {
+  const container = response && typeof response === 'object' && !Array.isArray(response)
+    ? (response as { data?: unknown }).data
+    : undefined;
+  if (!container || typeof container !== 'object' || Array.isArray(container)) {
+    throw new Error('Google Sheets rol bazlı özeti geçerli veri döndürmedi.');
+  }
+  const data = container as Record<string, unknown>;
+  const rows = (key: string): RemoteItem[] => Array.isArray(data[key])
+    ? (data[key] as unknown[]).filter(isRemoteItem)
+    : [];
+  return {
+    teacherStudentRelations: rows('teacherStudentRelations').map(mapTeacherStudentRelation),
+    teacherResources: rows('teacherResources').map(mapTeacherResource),
+    studentCompletedPages: rows('studentCompletedPages').map(mapCompletedPage),
+    weeklyPlans: rows('weeklyPlans').map(mapWeeklyPlan),
+    dailyTasks: rows('dailyTasks').map(mapDailyTask),
+    studyRecords: rows('studyRecords').map(mapStudyRecord),
+    notifications: rows('notifications').map(mapNotification),
+    auditLogs: rows('auditLogs').map(mapAuditLog),
+    appSettings: rows('appSettings').map(mapAppSetting),
+  };
+}
+
+function cloneScopedSnapshot(snapshot: GoogleScopedSnapshot): GoogleScopedSnapshot {
+  return {
+    teacherStudentRelations: [...snapshot.teacherStudentRelations],
+    teacherResources: [...snapshot.teacherResources],
+    studentCompletedPages: [...snapshot.studentCompletedPages],
+    weeklyPlans: [...snapshot.weeklyPlans],
+    dailyTasks: [...snapshot.dailyTasks],
+    studyRecords: [...snapshot.studyRecords],
+    notifications: [...snapshot.notifications],
+    auditLogs: [...snapshot.auditLogs],
+    appSettings: [...snapshot.appSettings],
   };
 }
