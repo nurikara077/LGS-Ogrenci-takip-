@@ -48,6 +48,7 @@ import {
 } from '../interfaces/IRepository';
 import { LocalStorageDataStore } from '../local/LocalStorageDataStore';
 import { PROTECTED_ADMIN_USER_IDS } from '../../data/productionSeed';
+import { normalizeOrganizationId } from '../../utils/organizationUtils';
 
 export const GOOGLE_SHEETS_ENTITIES = [
   'Kurumlar', 'Kullanicilar', 'Ogrenciler', 'Ogretmenler', 'Siniflar', 'Dersler',
@@ -123,7 +124,7 @@ function mapStudent(row: RemoteItem): StudentProfile {
     studentNumber: row.studentNumber == null && row.ogrenciNo == null ? undefined : String(row.studentNumber ?? row.ogrenciNo),
     parentPhone: row.parentPhone == null && row.veliTelefonu == null ? undefined : String(row.parentPhone ?? row.veliTelefonu),
     notes: row.notes == null && row.notlar == null ? undefined : String(row.notes ?? row.notlar),
-    organizationId: row.organizationId == null && row.kurumId == null ? undefined : String(row.organizationId ?? row.kurumId),
+    organizationId: normalizeOrganizationId(row.organizationId == null && row.kurumId == null ? undefined : String(row.organizationId ?? row.kurumId)),
   };
 }
 
@@ -134,7 +135,7 @@ function mapTeacher(row: RemoteItem): TeacherProfile {
     branchSubjectId: String(row.branchSubjectId ?? row.bransDersId ?? ''),
     branch: row.branch == null && row.brans == null ? undefined : String(row.branch ?? row.brans),
     isIndependent: parseBoolean(row.isIndependent ?? row.bagimsizMi),
-    organizationId: row.organizationId == null && row.kurumId == null ? undefined : String(row.organizationId ?? row.kurumId),
+    organizationId: normalizeOrganizationId(row.organizationId == null && row.kurumId == null ? undefined : String(row.organizationId ?? row.kurumId)),
   };
 }
 
@@ -144,7 +145,7 @@ function mapTeacherClassRelation(row: RemoteItem): TeacherClassRelation {
     teacherId: String(row.teacherId ?? row.ogretmenId ?? ''),
     classId: String(row.classId ?? row.sinifId ?? ''),
     subjectId: String(row.subjectId ?? row.dersId ?? ''),
-    organizationId: row.organizationId == null && row.kurumId == null ? undefined : String(row.organizationId ?? row.kurumId),
+    organizationId: normalizeOrganizationId(row.organizationId == null && row.kurumId == null ? undefined : String(row.organizationId ?? row.kurumId)),
     isActive: row.isActive == null ? true : parseBoolean(row.isActive),
     createdAt: row.createdAt == null ? undefined : String(row.createdAt),
     updatedAt: row.updatedAt == null ? undefined : String(row.updatedAt),
@@ -154,7 +155,7 @@ function mapTeacherClassRelation(row: RemoteItem): TeacherClassRelation {
 function mapClass(row: RemoteItem): Class {
   return {
     id: String(row.id ?? row.ID ?? ''),
-    organizationId: String(row.organizationId ?? row.kurumId ?? row.institution_id ?? ''),
+    organizationId: normalizeOrganizationId(String(row.organizationId ?? row.kurumId ?? row.institution_id ?? '')) ?? '',
     name: String(row.name ?? row.ad ?? row.sinifAdi ?? ''),
     gradeLevel: Number(row.gradeLevel ?? row.sinifSeviyesi ?? row.grade_level ?? 0),
     academicYear: String(row.academicYear ?? row.akademikYil ?? row.academic_year ?? ''),
@@ -178,12 +179,12 @@ function mapResource(row: RemoteItem): Resource {
     id: String(row.id ?? row.ID ?? ''),
     createdByTeacherId: row.createdByTeacherId == null ? undefined : String(row.createdByTeacherId),
     createdBy: row.createdBy == null ? undefined : String(row.createdBy),
-    organizationId: row.organizationId == null && row.kurumId == null
+    organizationId: normalizeOrganizationId(row.organizationId == null && row.kurumId == null
       ? undefined
-      : String(row.organizationId ?? row.kurumId),
-    institutionId: row.institutionId == null && row.kurumId == null
+      : String(row.organizationId ?? row.kurumId)),
+    institutionId: normalizeOrganizationId(row.institutionId == null && row.kurumId == null
       ? undefined
-      : String(row.institutionId ?? row.kurumId),
+      : String(row.institutionId ?? row.kurumId)),
     subjectId: String(row.subjectId ?? row.dersId ?? ''),
     title: String(row.title ?? row.baslik ?? row.ad ?? ''),
     publisher: String(row.publisher ?? row.yayinci ?? ''),
@@ -242,7 +243,7 @@ function mapUser(row: RemoteItem): User {
     mustChangePassword: row.mustChangePassword == null ? undefined : parseBoolean(row.mustChangePassword),
     phone: row.phone == null ? undefined : String(row.phone),
     avatarUrl: row.avatarUrl == null ? undefined : String(row.avatarUrl),
-    organizationId: row.organizationId == null && row.kurumId == null ? undefined : String(row.organizationId ?? row.kurumId),
+    organizationId: normalizeOrganizationId(row.organizationId == null && row.kurumId == null ? undefined : String(row.organizationId ?? row.kurumId)),
     createdAt: String(row.createdAt ?? row.olusturulmaTarihi ?? new Date(0).toISOString()),
     updatedAt: row.updatedAt == null ? undefined : String(row.updatedAt),
     isActive: row.isActive == null ? true : parseBoolean(row.isActive),
@@ -290,9 +291,9 @@ function mapTeacherStudentRelation(row: RemoteItem): TeacherStudentRelation {
     id: String(row.id ?? row.ID ?? ''),
     teacherId: String(row.teacherId ?? row.ogretmenId ?? ''),
     studentId: String(row.studentId ?? row.ogrenciId ?? ''),
-    organizationId: row.organizationId == null && row.kurumId == null
+    organizationId: normalizeOrganizationId(row.organizationId == null && row.kurumId == null
       ? undefined
-      : String(row.organizationId ?? row.kurumId),
+      : String(row.organizationId ?? row.kurumId)),
     relationType: String(row.relationType ?? row.iliskiTuru ?? 'INSTITUTIONAL') === 'PRIVATE_TUTOR'
       ? 'PRIVATE_TUTOR'
       : 'INSTITUTIONAL',
@@ -301,11 +302,15 @@ function mapTeacherStudentRelation(row: RemoteItem): TeacherStudentRelation {
 }
 
 function mapTeacherResource(row: RemoteItem): TeacherResource {
-  const organizationId = row.organizationId ?? row.institutionId ?? row.kurumId;
+  const organizationId = normalizeOrganizationId(
+    row.organizationId == null && row.institutionId == null && row.kurumId == null
+      ? undefined
+      : String(row.organizationId ?? row.institutionId ?? row.kurumId),
+  );
   return {
     id: String(row.id ?? row.ID ?? ''),
-    institutionId: String(organizationId ?? 'kurum-1'),
-    organizationId: organizationId == null ? undefined : String(organizationId),
+    institutionId: organizationId ?? 'kurum-1',
+    organizationId,
     teacherId: String(row.teacherId ?? row.ogretmenId ?? ''),
     resourceId: String(row.resourceId ?? row.kaynakId ?? ''),
     assignedBy: String(row.assignedBy ?? row.atananId ?? ''),

@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useApp } from '../../context/AppContext';
 import { MigrationService, MigrationSummary, BackupData } from '../../services/migrationService';
+import { resolveWriteOrganizationId } from '../../utils/organizationUtils';
 import { 
   Database, 
   CheckCircle2, 
@@ -96,8 +97,8 @@ export const DatabaseStatusModal: React.FC<DatabaseStatusModalProps> = ({ isOpen
   };
 
   const handleTestTenantIsolation = () => {
-    // Attempt cross-tenant check between Tarhan Koleji (org-1) and Izmir Fen Akademi (org-2)
-    const result = MigrationService.verifyMultiTenantIsolation(currentUser.organizationId || 'org-1', 'org-2');
+    // Attempt cross-tenant check between Tarhan Koleji (kurum-1) and Izmir Fen Akademi (org-2)
+    const result = MigrationService.verifyMultiTenantIsolation(resolveWriteOrganizationId(currentUser.organizationId), 'org-2');
     if (!result.isAllowed) {
       setTestResult(`GÜVENLİK TESTİ BAŞARILI (KORUNDU): ${result.error}`);
     } else {
@@ -185,7 +186,7 @@ export const DatabaseStatusModal: React.FC<DatabaseStatusModalProps> = ({ isOpen
                   <span className="text-sm font-bold text-slate-900 block truncate">
                     {currentUser.organizationId === 'org-2' ? 'İzmir Fen Akademi' : 'Tarhan Koleji'}
                   </span>
-                  <span className="text-[10px] text-slate-400">ID: {currentUser.organizationId || 'org-1'}</span>
+                  <span className="text-[10px] text-slate-400">ID: {resolveWriteOrganizationId(currentUser.organizationId)}</span>
                 </div>
                 <div className="p-3.5 bg-slate-50 border border-slate-200 rounded-xl">
                   <span className="text-slate-500 block mb-1">Aktif Görevler</span>

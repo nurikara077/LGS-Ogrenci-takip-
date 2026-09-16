@@ -163,11 +163,25 @@ describe('Google Sheets giriş listesi kararlılığı', () => {
       .toEqual(profiles);
   });
 
-  it('yalnız kurum-1 öğretmenlerini kurum listesine dahil eder', () => {
+  it('kurum-1, legacy org-1 ve boş organizationId öğretmenlerini kurum listesine dahil eder, yabancı kurumu dışlar', () => {
     const validTeacher = { ...activeStudent, id: 'teacher-1', role: 'TEACHER' as const, organizationId: 'kurum-1' };
     const legacyTeacher = { ...validTeacher, id: 'teacher-legacy', organizationId: 'org-1' };
+    const blankOrgTeacher = { ...validTeacher, id: 'teacher-blank' } as User;
+    delete (blankOrgTeacher as { organizationId?: string }).organizationId;
+    const foreignTeacher = { ...validTeacher, id: 'teacher-izmir', organizationId: 'org-2' };
+    const blankOrgAdmin = { ...admin } as User;
+    delete (blankOrgAdmin as { organizationId?: string }).organizationId;
+
     expect(isUserInOrganization(validTeacher, admin, [])).toBe(true);
-    expect(isUserInOrganization(legacyTeacher, admin, [])).toBe(false);
+    // Legacy `org-1` (Tarhan) ve organizationId'siz satırlar kurum-1 sayılır:
+    // aksi halde Sheets'teki eski kayıtlar yönetici ekranından kaybolurdu.
+    expect(isUserInOrganization(legacyTeacher, admin, [])).toBe(true);
+    expect(isUserInOrganization(blankOrgTeacher, admin, [])).toBe(true);
+    // Kullanicilar satırı boş olan korumalı yönetici de öğretmenlerini görür.
+    expect(isUserInOrganization(validTeacher, blankOrgAdmin, [])).toBe(true);
+    // Gerçek yabancı kurum asla eşleşmez (tenant izolasyonu).
+    expect(isUserInOrganization(foreignTeacher, admin, [])).toBe(false);
+    expect(isUserInOrganization(validTeacher, { ...admin, organizationId: 'org-2' }, [])).toBe(false);
   });
 
   it('öğretmen kaydı sürerken düğmeyi kilitler ve hızlı girişi yalnız ilk şifre hesabına açar', () => {

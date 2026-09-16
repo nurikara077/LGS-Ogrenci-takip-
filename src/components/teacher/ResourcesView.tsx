@@ -25,6 +25,7 @@ import {
   GraduationCap
 } from 'lucide-react';
 import { Resource, ResourceTopic, StudentResource } from '../../types';
+import { isResourceVisibleForOrganization, organizationIdsMatch } from '../../utils/organizationUtils';
 
 interface ResourcesViewProps {
   initialSelectedStudentId?: string;
@@ -60,7 +61,6 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({ initialSelectedStu
   } = useApp();
 
   const isInstituteAdmin = currentUser.role === 'INSTITUTE_ADMIN';
-  const userOrgId = currentUser.organizationId || 'org-1';
 
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedSubjectFilter, setSelectedSubjectFilter] = useState('ALL');
@@ -134,10 +134,11 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({ initialSelectedStu
   const [errorMessage, setErrorMessage] = useState('');
 
   // Institutional visibility logic:
-  // Institute Admin: sees all institution resources
+  // Institute Admin: sees all institution resources (legacy `org-1` / blank
+  // organization rows of the same kurum included; foreign tenants excluded)
   // Teacher: sees ONLY assigned resources
   const visibleResources = isInstituteAdmin
-    ? resources.filter(r => (r.institutionId || r.organizationId || 'org-1') === userOrgId && !r.isArchived)
+    ? resources.filter(r => isResourceVisibleForOrganization(r, currentUser.organizationId) && !r.isArchived)
     : resources.filter(r => canTeacherAccessResource(currentUser.id, r.id));
 
   // Active Resource for detail
@@ -155,7 +156,7 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({ initialSelectedStu
   // Teachers in the institution eligible for this subject/branch
   const eligibleTeachers = teacherProfiles.filter((tp) => {
     const teacherUser = users.find((u) => u.id === tp.userId);
-    if (!teacherUser || (teacherUser.organizationId || 'org-1') !== userOrgId) return false;
+    if (!teacherUser || !organizationIdsMatch(teacherUser.organizationId, currentUser.organizationId)) return false;
     if (tp.branchSubjectId && activeRes?.subjectId && tp.branchSubjectId !== activeRes.subjectId) return false;
     return true;
   });

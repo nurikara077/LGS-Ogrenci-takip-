@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { useApp } from '../../context/AppContext';
+import { CANONICAL_ORGANIZATION_ID } from '../../utils/organizationUtils';
 import { 
   ArrowLeft, 
   Users, 
@@ -64,7 +65,7 @@ export const ClassDetailView: React.FC<ClassDetailViewProps> = ({ classId: initi
       name: newClassName.trim(),
       gradeLevel: Number(newGradeLevel),
       academicYear: '2026-2027',
-      organizationId: 'org-1',
+      organizationId: CANONICAL_ORGANIZATION_ID,
     });
 
     setSelectedClassId(created.id);

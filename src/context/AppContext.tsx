@@ -27,6 +27,8 @@ import { DEFAULT_SIMULATION_DATE } from '../utils/dateUtils';
 import { getDataStore, DataStoreScope, IDataStore, IRepository, ScopedBootstrapData } from '../repositories';
 import type { GoogleInitialSnapshot } from '../repositories/google/GoogleSheetsDataStore';
 import { createUniqueUserEmail, normalizeEmail } from '../utils/accountUtils';
+import { CANONICAL_ORGANIZATION_ID, isResourceVisibleForOrganization, normalizeOrganizationId, organizationIdsMatch, resolveWriteOrganizationId } from '../utils/organizationUtils';
+import { collectLocalWritesSince, mergeRemoteCollectionById } from '../utils/collectionUtils';
 
 export interface TaskRealization {
   actualQuestions: number;
@@ -814,8 +816,26 @@ export function clearStoredSession(): void {
   localStorage.removeItem(SESSION_USER_STORAGE_KEY);
 }
 
+/**
+ * Applies an authenticated user (from `/api/auth` login or session restore) to
+ * the local user list.
+ *
+ * The legacy Google Sheets `Kullanicilar` row of the protected admin has no
+ * organizationId cell, so the server response can carry `""` (or the old
+ * `org-1` alias). Replacing the seed admin with that payload used to wipe the
+ * canonical `kurum-1`, which made the whole session fall back to the legacy
+ * `org-1` tenant and hid every `kurum-1` teacher/resource. A missing or legacy
+ * organization is therefore resolved to the canonical one instead of
+ * overwriting an already known good value.
+ */
 export function upsertAuthenticatedUser(users: User[], authenticatedUser: User): User[] {
-  return [...users.filter((user) => user.id !== authenticatedUser.id), authenticatedUser];
+  const previousUser = users.find((user) => user.id === authenticatedUser.id);
+  const organizationId = normalizeOrganizationId(authenticatedUser.organizationId)
+    ?? normalizeOrganizationId(previousUser?.organizationId);
+  return [
+    ...users.filter((user) => user.id !== authenticatedUser.id),
+    { ...authenticatedUser, organizationId },
+  ];
 }
 
 type ApiPayload = { success?: boolean; error?: string; user?: User; created?: boolean };
@@ -925,11 +945,23 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         userMap.set(u.id, u);
       } else {
         const seedUser = userMap.get(u.id)!;
-        userMap.set(u.id, { ...seedUser, ...u });
+        // A legacy snapshot row with a blank organizationId (e.g. the Nuri Kara
+        // Kullanicilar row) must never wipe the seed admin's canonical kurum-1.
+        userMap.set(u.id, {
+          ...seedUser,
+          ...u,
+          organizationId: normalizeOrganizationId(u.organizationId) ?? seedUser.organizationId,
+        });
       }
     });
     const sessionUser = readStoredSessionUser();
-    if (sessionUser) userMap.set(sessionUser.id, sessionUser);
+    if (sessionUser) {
+      const seedOrganizationId = userMap.get(sessionUser.id)?.organizationId;
+      userMap.set(sessionUser.id, {
+        ...sessionUser,
+        organizationId: normalizeOrganizationId(sessionUser.organizationId) ?? seedOrganizationId,
+      });
+    }
     return Array.from(userMap.values());
   });
 
@@ -982,6 +1014,17 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [notifications, setNotifications] = useState<Notification[]>(() => loadLocalArray('notifications', initialNotifications));
   const [auditLogs, setAuditLogs] = useState<AuditLog[]>(() => loadLocalArray('auditLogs', initialAuditLogs));
   const [googleSnapshotRevision, setGoogleSnapshotRevision] = useState(0);
+
+  /**
+   * Live view of the shared (non role-scoped) collections for the boot
+   * revalidation. It starts as the cache-hydrated state of the first render, so
+   * the snapshot handler below can tell apart rows this session wrote while the
+   * request was in flight from rows that were only cached.
+   */
+  const sharedCollectionsRef = useRef({ users, teacherProfiles, resources });
+  useEffect(() => {
+    sharedCollectionsRef.current = { users, teacherProfiles, resources };
+  }, [users, teacherProfiles, resources]);
   // Role-Scoped Bootstrap V3
   const [scopedBootstrapState, setScopedBootstrapState] = useState<'IDLE' | 'LOADING' | 'READY' | 'FAILED'>('IDLE');
   const scopedBootstrapScopeRef = useRef('');
@@ -1088,6 +1131,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       const snapshotStore = dataStore as IDataStore & {
         getInitialSnapshot: () => Promise<GoogleInitialSnapshot>;
       };
+      // Snapshot of the collections as they were hydrated before the request, so
+      // the handler below can detect rows written while it is in flight.
+      const collectionsAtRequest = sharedCollectionsRef.current;
       Promise.allSettled([
         loadWithRetry(() => snapshotStore.getInitialSnapshot()),
       ]).then(([snapshotResult]) => {
@@ -1124,6 +1170,17 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         // whenever the remote snapshot omitted that optional collection,
         // leaving the browser without a cache and delaying teachers/resources
         // until the slow Apps Script snapshot answered.
+        //
+        // The cache always keeps the AUTHORITATIVE remote payload; rows written
+        // by this session while the request was in flight are only merged into
+        // the in-memory state below (and re-cached by the mutation effect), so a
+        // row that was deleted from Google Sheets can never be resurrected by
+        // the local cache.
+        const localWritesDuringRequest = {
+          users: collectLocalWritesSince<User>(collectionsAtRequest.users, sharedCollectionsRef.current.users),
+          teacherProfiles: collectLocalWritesSince<TeacherProfile>(collectionsAtRequest.teacherProfiles, sharedCollectionsRef.current.teacherProfiles),
+          resources: collectLocalWritesSince<Resource>(collectionsAtRequest.resources, sharedCollectionsRef.current.resources),
+        };
         if (snapshotResult.status === 'fulfilled') {
           storeGoogleSnapshot({
             organizations: syncResult.organizations!,
@@ -1138,9 +1195,18 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             studentResources: fulfilledSnapshot?.studentResources,
           });
         }
+        const remoteUsers = syncResult.users && localWritesDuringRequest.users.length > 0
+          ? mergeRemoteCollectionById<User>(localWritesDuringRequest.users, syncResult.users) ?? syncResult.users
+          : syncResult.users;
+        const remoteTeacherProfiles = syncResult.teacherProfiles && localWritesDuringRequest.teacherProfiles.length > 0
+          ? mergeRemoteCollectionById<TeacherProfile>(localWritesDuringRequest.teacherProfiles, syncResult.teacherProfiles) ?? syncResult.teacherProfiles
+          : syncResult.teacherProfiles;
+        const remoteResources = syncResult.resources && localWritesDuringRequest.resources.length > 0
+          ? mergeRemoteCollectionById<Resource>(localWritesDuringRequest.resources, syncResult.resources) ?? syncResult.resources
+          : syncResult.resources;
         if (syncResult.organizations) setOrganizations(syncResult.organizations);
-        if (syncResult.users) {
-          const refreshedCurrentUser = syncResult.users.find((user) => user.id === currentUserId);
+        if (remoteUsers) {
+          const refreshedCurrentUser = remoteUsers.find((user) => user.id === currentUserId);
           if (isAuthenticated && !refreshedCurrentUser) {
             // A Google Sheets read can temporarily lag just after a user is
             // created. Preserve the password-free session snapshot until
@@ -1148,19 +1214,19 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             // user back to the login screen.
             const cachedSessionUser = readStoredSessionUser();
             setUsers(cachedSessionUser
-              ? upsertAuthenticatedUser(syncResult.users, cachedSessionUser)
-              : syncResult.users);
+              ? upsertAuthenticatedUser(remoteUsers, cachedSessionUser)
+              : remoteUsers);
           } else {
-            setUsers(syncResult.users);
+            setUsers(remoteUsers);
             if (refreshedCurrentUser) storeSessionUser(refreshedCurrentUser);
           }
         }
         if (syncResult.studentProfiles) setStudentProfiles(syncResult.studentProfiles);
         if (syncResult.classes) setClasses(syncResult.classes);
         if (syncResult.subjects) setSubjects(resolveSubjectsForUi(syncResult.subjects));
-        if (syncResult.teacherProfiles) setTeacherProfiles(syncResult.teacherProfiles);
+        if (remoteTeacherProfiles) setTeacherProfiles(remoteTeacherProfiles);
         if (syncResult.teacherClassRelations) setTeacherClassRelations(syncResult.teacherClassRelations);
-        if (syncResult.resources) setResources(syncResult.resources);
+        if (remoteResources) setResources(remoteResources);
         if (syncResult.resourceTopics) setResourceTopics(syncResult.resourceTopics);
         if (snapshotResult.status === 'fulfilled') {
           setStudentResources((previous) => resolveStudentResourcesFromSnapshot(fulfilledSnapshot.studentResources, previous));
@@ -1550,13 +1616,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     status: 'ACTIVE' | 'INACTIVE';
   }): Promise<TeacherProfile> => {
     if (currentUser.role !== 'INSTITUTE_ADMIN') throw new Error('Yalnızca kurum yöneticisi öğretmen ekleyebilir.');
-    if (currentUser.organizationId !== 'kurum-1') throw new Error('Öğretmen yalnızca kurum-1 organizasyonunda oluşturulabilir.');
+    if (resolveWriteOrganizationId(currentUser.organizationId) !== CANONICAL_ORGANIZATION_ID) throw new Error('Öğretmen yalnızca kurum-1 organizasyonunda oluşturulabilir.');
     const fullName = `${data.firstName.trim()} ${data.lastName.trim()}`.trim();
     const normalizedTeacherEmail = normalizeEmail(createUniqueUserEmail(fullName, []));
     const existingLocalTeacher = users.find((user) =>
       user.role === 'TEACHER'
       && user.isActive !== false
-      && user.organizationId === 'kurum-1'
+      && resolveWriteOrganizationId(user.organizationId) === CANONICAL_ORGANIZATION_ID
       && normalizeEmail(user.email) === normalizedTeacherEmail
     );
     if (existingLocalTeacher) throw new Error('Bu e-posta ile aktif bir öğretmen zaten kayıtlı.');
@@ -1592,7 +1658,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           user.role === 'TEACHER'
           && user.isActive !== false
           && normalizeEmail(user.email) === normalizedTeacherEmail
-          && user.organizationId === 'kurum-1'
+          && resolveWriteOrganizationId(user.organizationId) === CANONICAL_ORGANIZATION_ID
         );
         const existingProfile = remoteProfiles.find((candidate) =>
           activeTeacherUsers.some((user) => user.id === candidate.userId)
@@ -1629,11 +1695,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         if (!persistedUser
           || normalizeEmail(persistedUser.email) !== normalizedTeacherEmail
           || persistedUser.role !== 'TEACHER'
-          || persistedUser.organizationId !== 'kurum-1'
+          || resolveWriteOrganizationId(persistedUser.organizationId) !== CANONICAL_ORGANIZATION_ID
           || persistedUser.mustChangePassword !== true) {
           throw new Error('Öğretmen kullanıcı hesabı Google Sheets’ten doğrulanamadı.');
         }
-        if (!persistedProfile || persistedProfile.userId !== newUser.id || persistedProfile.organizationId !== 'kurum-1') {
+        if (!persistedProfile || persistedProfile.userId !== newUser.id || resolveWriteOrganizationId(persistedProfile.organizationId) !== CANONICAL_ORGANIZATION_ID) {
           throw new Error('Öğretmen profili Google Sheets’ten doğrulanamadı.');
         }
         newUser = persistedUser;
@@ -1694,12 +1760,15 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
     const currentTeacherProfile = teacherProfiles.find((tp) => tp.userId === currentUser.id);
     const newResourceId = `res-${Date.now()}`;
+    // Canonical kurum kimliği: Nuri Kara'nın organizationId'si boş olsa bile
+    // (legacy Kullanicilar satırı) kaynak her zaman kurum-1'e yazılır.
+    const resourceOrganizationId = resolveWriteOrganizationId(currentUser.organizationId);
     const newResource: Resource = {
       id: newResourceId,
       createdByTeacherId: currentTeacherProfile?.id,
       createdBy: currentUser.id,
-      organizationId: currentUser.organizationId || 'org-1',
-      institutionId: currentUser.organizationId || 'org-1',
+      organizationId: resourceOrganizationId,
+      institutionId: resourceOrganizationId,
       subjectId: data.subjectId,
       title: data.title,
       publisher: data.publisher,
@@ -1846,10 +1915,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
 
     const teacherUser = users.find((u) => u.id === tp.userId);
-    const targetOrgId = teacherUser?.organizationId || assignerUser?.organizationId || 'org-1';
-    const resOrgId = res.institutionId || res.organizationId || 'org-1';
+    const targetOrgId = normalizeOrganizationId(teacherUser?.organizationId)
+      ?? normalizeOrganizationId(assignerUser?.organizationId)
+      ?? CANONICAL_ORGANIZATION_ID;
 
-    if (resOrgId !== targetOrgId) {
+    if (!isResourceVisibleForOrganization(res, targetOrgId)) {
       throw new Error('Farklı bir kuruma ait kaynak atanamaz.');
     }
 
@@ -1975,9 +2045,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const res = resources.find((r) => r.id === resourceId);
     if (!res) return false;
 
-    const userOrgId = effectiveUser.organizationId || 'org-1';
-    const resOrgId = res.institutionId || res.organizationId || 'org-1';
-    if (resOrgId !== userOrgId) {
+    const userOrgId = resolveWriteOrganizationId(effectiveUser.organizationId);
+    if (!isResourceVisibleForOrganization(res, userOrgId)) {
       return false;
     }
 
@@ -2007,7 +2076,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             tr.teacherId === teacherProfile.id &&
             tr.resourceId === resourceId &&
             tr.isActive === true &&
-            (tr.institutionId === userOrgId || tr.organizationId === userOrgId)
+            organizationIdsMatch(tr.institutionId || tr.organizationId, userOrgId)
         );
       }
 
@@ -2024,11 +2093,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const effectiveUser = user || (tp ? users.find((u) => u.id === tp.userId) : undefined);
     if (!effectiveUser) return [];
 
-    const userOrgId = effectiveUser.organizationId || 'org-1';
+    const userOrgId = resolveWriteOrganizationId(effectiveUser.organizationId);
 
     if (effectiveUser.role === 'INSTITUTE_ADMIN') {
       return resources.filter(
-        (r) => (r.institutionId || r.organizationId || 'org-1') === userOrgId && !r.isArchived && r.status !== 'ARCHIVED'
+        (r) => isResourceVisibleForOrganization(r, userOrgId) && !r.isArchived && r.status !== 'ARCHIVED'
       );
     }
 
@@ -2048,12 +2117,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const task = dailyTasks.find((t) => t.id === taskId);
     if (!task) return false;
 
-    const userOrgId = effectiveUser.organizationId || 'org-1';
+    const userOrgId = resolveWriteOrganizationId(effectiveUser.organizationId);
 
     if (effectiveUser.role === 'INSTITUTE_ADMIN') {
       const taskTeacher = teacherProfiles.find((t) => t.id === task.teacherId);
       const taskTeacherUser = taskTeacher ? users.find((u) => u.id === taskTeacher.userId) : undefined;
-      return (taskTeacherUser?.organizationId || 'org-1') === userOrgId;
+      return organizationIdsMatch(taskTeacherUser?.organizationId, userOrgId);
     }
 
     if (effectiveUser.role === 'TEACHER') {
@@ -2087,13 +2156,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       tasks = tasks.filter((t) => t.studentId === studentId);
     }
 
-    const userOrgId = effectiveUser.organizationId || 'org-1';
+    const userOrgId = resolveWriteOrganizationId(effectiveUser.organizationId);
 
     if (effectiveUser.role === 'INSTITUTE_ADMIN') {
       return tasks.filter((task) => {
         const taskTeacher = teacherProfiles.find((t) => t.id === task.teacherId);
         const taskTeacherUser = taskTeacher ? users.find((u) => u.id === taskTeacher.userId) : undefined;
-        return (taskTeacherUser?.organizationId || 'org-1') === userOrgId;
+        return organizationIdsMatch(taskTeacherUser?.organizationId, userOrgId);
       });
     }
 
@@ -3628,7 +3697,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   }): Class => {
     const newClass: Class = {
       id: `class-${Date.now()}`,
-      organizationId: classData.organizationId || 'org-1',
+      organizationId: resolveWriteOrganizationId(classData.organizationId),
       name: classData.name,
       gradeLevel: classData.gradeLevel,
       academicYear: classData.academicYear,
@@ -3650,13 +3719,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const assignTeacherToClass = async (teacherId: string, classId: string, subjectId: string): Promise<TeacherClassRelation> => {
-    const organizationId = currentUser.organizationId || 'kurum-1';
+    const organizationId = resolveWriteOrganizationId(currentUser.organizationId);
     const duplicate = teacherClassRelations.find((relation) =>
       relation.isActive !== false
       && relation.teacherId === teacherId
       && relation.classId === classId
       && relation.subjectId === subjectId
-      && (relation.organizationId || organizationId) === organizationId
+      && (resolveWriteOrganizationId(relation.organizationId) === organizationId)
     );
     if (duplicate) throw new Error('Bu öğretmen, sınıf ve ders için aktif atama zaten mevcut.');
     const newRel: TeacherClassRelation = {
@@ -4171,7 +4240,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const checkTenantAccess = (targetOrgId?: string): boolean => {
-    const res = MigrationService.verifyMultiTenantIsolation(currentUser.organizationId || 'org-1', targetOrgId);
+    const res = MigrationService.verifyMultiTenantIsolation(resolveWriteOrganizationId(currentUser.organizationId), targetOrgId);
     return res.isAllowed;
   };
 
