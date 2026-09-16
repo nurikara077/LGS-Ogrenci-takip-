@@ -70,6 +70,55 @@ var SCOPE_ASSIGNER_FIELDS = ["assignedBy", "atananId"];
 var SCOPED_SNAPSHOT_CACHE_PREFIX = "scopedSnapshot:v3:";
 var SCOPED_SNAPSHOT_CACHE_TTL_SECONDS = 60;
 
+/*
+ * Scoped snapshot cache sürümü: her başarılı create/update/delete işleminde
+ * artırılır. CacheService anahtarlarını enumerate etmek mümkün olmadığı için
+ * sürüm değişince eski anahtarlar okunamaz hale gelir ve TTL ile düşer.
+ * Böylece mutation sonrası 60 saniyeye kadar bayat scoped özet dönmez.
+ */
+var SCOPED_SNAPSHOT_VERSION_PROPERTY = "scopedSnapshotCacheVersion";
+
+function getScopedSnapshotCacheVersion() {
+  try {
+    const raw = PropertiesService
+      .getScriptProperties()
+      .getProperty(SCOPED_SNAPSHOT_VERSION_PROPERTY);
+
+    const parsed = parseInt(raw || "0", 10);
+
+    if (Number.isFinite(parsed) && parsed >= 0) {
+      return String(parsed);
+    }
+  } catch (e) {
+    // Properties okunamazsa sürümsüz anahtar kullanılır.
+  }
+
+  return "0";
+}
+
+function invalidateScopedSnapshotCaches() {
+  try {
+    const props = PropertiesService.getScriptProperties();
+    const current = parseInt(
+      props.getProperty(SCOPED_SNAPSHOT_VERSION_PROPERTY) || "0",
+      10
+    );
+
+    props.setProperty(
+      SCOPED_SNAPSHOT_VERSION_PROPERTY,
+      String(Number.isFinite(current) ? current + 1 : 1)
+    );
+
+    try {
+      CacheService.getScriptCache().remove(INITIAL_SNAPSHOT_CACHE_KEY);
+    } catch (e) {
+      // Paylaşılan özet cache'i 60 s TTL ile zaten düşer.
+    }
+  } catch (e) {
+    // Sürüm artırılamazsa mevcut TTL davranışı korunur.
+  }
+}
+
 const PROTECTED_ADMIN_USER_IDS = [
   "admin-nuri-kara",
   "user-admin-kurum"
@@ -156,32 +205,50 @@ function doPost(e) {
         });
 
       case "create":
-        return jsonResponse({
-          success: true,
-          data: createRecord(
+        {
+          const created = createRecord(
             entity,
             body.data || {}
-          )
-        });
+          );
+
+          invalidateScopedSnapshotCaches();
+
+          return jsonResponse({
+            success: true,
+            data: created
+          });
+        }
 
       case "update":
-        return jsonResponse({
-          success: true,
-          data: updateRecord(
+        {
+          const updated = updateRecord(
             entity,
             body.id,
             body.data || {}
-          )
-        });
+          );
+
+          invalidateScopedSnapshotCaches();
+
+          return jsonResponse({
+            success: true,
+            data: updated
+          });
+        }
 
       case "delete":
-        return jsonResponse({
-          success: true,
-          data: deleteRecord(
+        {
+          const deleted = deleteRecord(
             entity,
             body.id
-          )
-        });
+          );
+
+          invalidateScopedSnapshotCaches();
+
+          return jsonResponse({
+            success: true,
+            data: deleted
+          });
+        }
 
       default:
         throw new Error(
@@ -1520,6 +1587,8 @@ function getScopedSnapshotWithCache(scope) {
 
   var cacheKey =
     SCOPED_SNAPSHOT_CACHE_PREFIX +
+    getScopedSnapshotCacheVersion() +
+    ":" +
     resolved.role +
     ":" +
     resolved.userId;

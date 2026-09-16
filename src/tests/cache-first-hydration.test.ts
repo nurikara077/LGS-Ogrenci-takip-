@@ -3,15 +3,19 @@ import {
   readStoredGoogleSnapshot,
   readStoredScopedSnapshot,
   resolveGoogleSheetsSyncResults,
+  scopedCollectionsFromSnapshot,
+  scopedSnapshotStorageKey,
   storeGoogleSnapshot,
   storeScopedSnapshot,
 } from '../context/AppContext';
+import type { ScopedBootstrapPayload } from '../context/AppContext';
 import {
   Resource,
   TeacherProfile,
   TeacherResource,
   TeacherStudentRelation,
   User,
+  WeeklyPlan,
 } from '../types';
 
 /**
@@ -62,6 +66,10 @@ function createStorageStub() {
     getItem: (key: string) => storage.get(key) ?? null,
     setItem: (key: string, value: string) => storage.set(key, value),
     removeItem: (key: string) => storage.delete(key),
+    get length() {
+      return storage.size;
+    },
+    key: (index: number) => Array.from(storage.keys())[index] ?? null,
   });
   return storage;
 }
@@ -239,6 +247,157 @@ describe('Arka plan senkronizasyonu ve izolasyon', () => {
     expect(result.users?.map((u) => u.id)).toEqual(['admin-nuri-kara', 'user-student-1']);
     // Pasif kullanıcının profili listeye sızmaz.
     expect(result.studentProfiles?.map((sp) => sp.id)).toEqual(['sp-1']);
+  });
+});
+
+describe('Role-scoped cache storage (per-scope anahtarlar, LRU, quota)', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  function scopedPayload(pad: string): ScopedBootstrapPayload {
+    return {
+      teacherStudentRelations: [],
+      teacherResources: [],
+      studentCompletedPages: [],
+      weeklyPlans: [{ id: `wp-${pad}`, title: 'X'.repeat(300) } as unknown as WeeklyPlan],
+      dailyTasks: [],
+      studyRecords: [],
+      notifications: [],
+      auditLogs: [],
+    };
+  }
+
+  it('her kapsam kendi localStorage anahtarına yazılır; A → B → A geçişinde A cache’i yaşar', () => {
+    const storage = createStorageStub();
+
+    storeScopedSnapshot(scopedPayload('a'), 'TEACHER:a');
+    storeScopedSnapshot(scopedPayload('b'), 'STUDENT:b');
+
+    expect(storage.get(scopedSnapshotStorageKey('TEACHER:a'))).toBeTruthy();
+    expect(storage.get(scopedSnapshotStorageKey('STUDENT:b'))).toBeTruthy();
+
+    expect(readStoredScopedSnapshot('TEACHER:a')?.weeklyPlans[0].id).toBe('wp-a');
+    expect(readStoredScopedSnapshot('STUDENT:b')?.weeklyPlans[0].id).toBe('wp-b');
+    // Rol/kullanıcı eşleşmeyen kapsam okuyamaz.
+    expect(readStoredScopedSnapshot('TEACHER:b')).toBeUndefined();
+    expect(readStoredScopedSnapshot('STUDENT:a')).toBeUndefined();
+  });
+
+  it('boş scopeKey ile yazım no-op’tur ve boş scopeKey okuması veri dönmez', () => {
+    const storage = createStorageStub();
+
+    storeScopedSnapshot(scopedPayload('a'), '');
+
+    expect(storage.size).toBe(0);
+    expect(readStoredScopedSnapshot('')).toBeUndefined();
+  });
+
+  it('LRU sınırı: en eski kapsamdan fazlası budanır, son üç kapsam tutulur', () => {
+    createStorageStub();
+    vi.useFakeTimers();
+    const start = new Date('2026-09-16T10:00:00Z').getTime();
+
+    vi.setSystemTime(start);
+    storeScopedSnapshot(scopedPayload('a'), 'TEACHER:a');
+    vi.setSystemTime(start + 1000);
+    storeScopedSnapshot(scopedPayload('b'), 'TEACHER:b');
+    vi.setSystemTime(start + 2000);
+    storeScopedSnapshot(scopedPayload('c'), 'TEACHER:c');
+    vi.setSystemTime(start + 3000);
+    storeScopedSnapshot(scopedPayload('d'), 'TEACHER:d');
+
+    // En eski kapsam budanır; son üç kapsam (b, c, d) tutulur.
+    expect(readStoredScopedSnapshot('TEACHER:a')).toBeUndefined();
+    expect(readStoredScopedSnapshot('TEACHER:b')?.weeklyPlans[0].id).toBe('wp-b');
+    expect(readStoredScopedSnapshot('TEACHER:c')?.weeklyPlans[0].id).toBe('wp-c');
+    expect(readStoredScopedSnapshot('TEACHER:d')?.weeklyPlans[0].id).toBe('wp-d');
+  });
+
+  it('quota dolunca diğer kapsamlar feda edilir ama aktif kullanıcının cache’i mutlaka yazılır', () => {
+    const storage = new Map<string, string>();
+    const LIMIT = 1200;
+    vi.stubGlobal('localStorage', {
+      getItem: (key: string) => storage.get(key) ?? null,
+      setItem: (key: string, value: string) => {
+        let total = value.length;
+        storage.forEach((stored, storedKey) => {
+          if (storedKey !== key) total += stored.length;
+        });
+        if (total > LIMIT) throw new Error('QuotaExceededError');
+        storage.set(key, value);
+      },
+      removeItem: (key: string) => storage.delete(key),
+      get length() {
+        return storage.size;
+      },
+      key: (index: number) => Array.from(storage.keys())[index] ?? null,
+    });
+
+    storeScopedSnapshot(scopedPayload('a'), 'TEACHER:a');
+    storeScopedSnapshot(scopedPayload('b'), 'TEACHER:b');
+    // a + b limiti zorlar; c yazımı taşar → retry diğer kapsamları düşer.
+    storeScopedSnapshot(scopedPayload('c'), 'TEACHER:c');
+
+    expect(readStoredScopedSnapshot('TEACHER:a')).toBeUndefined();
+    expect(readStoredScopedSnapshot('TEACHER:b')).toBeUndefined();
+    expect(readStoredScopedSnapshot('TEACHER:c')?.weeklyPlans[0].id).toBe('wp-c');
+  });
+
+  it('eski tek anahtarlı cache geriye dönük okunur, yalnızca kendi kapsamına', () => {
+    const storage = createStorageStub();
+    storage.set('ogrenci_takip_state_v3_scopedSnapshot_v1', JSON.stringify({
+      version: 1,
+      savedAt: '2026-09-16T10:00:00.000Z',
+      scopeKey: 'TEACHER:legacy',
+      teacherStudentRelations: [],
+      teacherResources: [],
+      studentCompletedPages: [],
+      weeklyPlans: [{ id: 'wp-legacy' }],
+      dailyTasks: [],
+      studyRecords: [],
+      notifications: [],
+      auditLogs: [],
+    }));
+
+    expect(readStoredScopedSnapshot('TEACHER:legacy')?.weeklyPlans[0].id).toBe('wp-legacy');
+    expect(readStoredScopedSnapshot('STUDENT:legacy')).toBeUndefined();
+  });
+
+  it('scopedCollectionsFromSnapshot: cache yoksa boş; TamamlananSayfalar çalışma kayıtlarıyla bağlanır', () => {
+    expect(scopedCollectionsFromSnapshot(undefined)).toEqual({
+      teacherStudentRelations: [],
+      teacherResources: [],
+      studentCompletedPages: [],
+      weeklyPlans: [],
+      dailyTasks: [],
+      studyRecords: [],
+      notifications: [],
+      auditLogs: [],
+    });
+
+    createStorageStub();
+    storeScopedSnapshot({
+      teacherStudentRelations: [],
+      teacherResources: [],
+      // studyRecordId'si soft-delete edilmiş kayda bağlı sayfa sayılmaz.
+      studentCompletedPages: [
+        { id: 'page-1', studyRecordId: 'rec-1' },
+        { id: 'page-2', studyRecordId: 'rec-2' },
+      ] as unknown as ScopedBootstrapPayload['studentCompletedPages'],
+      weeklyPlans: [],
+      dailyTasks: [],
+      studyRecords: [
+        { id: 'rec-1', isDeleted: true },
+        { id: 'rec-2', isDeleted: false },
+      ] as unknown as ScopedBootstrapPayload['studyRecords'],
+      notifications: [],
+      auditLogs: [],
+    }, 'TEACHER:resolved');
+
+    const snapshot = readStoredScopedSnapshot('TEACHER:resolved');
+    const collections = scopedCollectionsFromSnapshot(snapshot);
+    expect(collections.studentCompletedPages.map((page) => page.id)).toEqual(['page-2']);
   });
 });
 

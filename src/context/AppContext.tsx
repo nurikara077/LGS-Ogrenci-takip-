@@ -340,6 +340,17 @@ export const GOOGLE_SNAPSHOT_MAX_AGE_MS = 24 * 60 * 60 * 1000;
  */
 const SCOPED_SNAPSHOT_STORAGE_KEY = `${STORAGE_KEY}_scopedSnapshot_v1`;
 const SCOPED_SNAPSHOT_VERSION = 1;
+/**
+ * Each scope (ROLE:userId) owns its own cache entry so switching between two
+ * accounts no longer destroys the previous account's warm cache. The LRU cap
+ * bounds localStorage usage; security isolation comes from the per-scope key,
+ * not from the cap.
+ */
+const SCOPED_SNAPSHOT_MAX_SCOPES = 3;
+
+export function scopedSnapshotStorageKey(scopeKey: string): string {
+  return `${SCOPED_SNAPSHOT_STORAGE_KEY}:${scopeKey}`;
+}
 
 export type GoogleSheetsSnapshot = {
   version: 1;
@@ -411,10 +422,13 @@ export function buildBootstrapScopeKey(scope?: DataStoreScope): string {
   return scope ? `${scope.role}:${scope.userId}` : '';
 }
 
-export function readStoredScopedSnapshot(scopeKey?: string): ScopedBootstrapSnapshot | undefined {
+/**
+ * Parse + validate a serialized scoped snapshot. A snapshot missing any of the
+ * eight collections, or with an unknown version, is rejected so the caller
+ * keeps its last known good data instead of hydrating garbage.
+ */
+function parseScopedSnapshot(raw: string): ScopedBootstrapSnapshot | undefined {
   try {
-    const raw = localStorage.getItem(SCOPED_SNAPSHOT_STORAGE_KEY);
-    if (!raw) return undefined;
     const parsed = JSON.parse(raw) as Partial<ScopedBootstrapSnapshot>;
     const collections = [
       parsed.teacherStudentRelations,
@@ -434,7 +448,6 @@ export function readStoredScopedSnapshot(scopeKey?: string): ScopedBootstrapSnap
     ) {
       return undefined;
     }
-    if (typeof scopeKey === 'string' && parsed.scopeKey !== scopeKey) return undefined;
     return {
       version: SCOPED_SNAPSHOT_VERSION,
       savedAt: parsed.savedAt,
@@ -454,26 +467,109 @@ export function readStoredScopedSnapshot(scopeKey?: string): ScopedBootstrapSnap
   }
 }
 
+/**
+ * Reads the scoped snapshot of exactly one scope key. Each scope owns its own
+ * localStorage entry (TEACHER:A → logout → STUDENT:B no longer destroys A's
+ * cache), and the pre-V3.1 single-key entry is still honored as a fallback for
+ * browsers that already hold a warm cache, provided its recorded scope
+ * matches. An empty scope key never reads anything: isolation is enforced at
+ * the read boundary, not only at the write boundary.
+ */
+export function readStoredScopedSnapshot(scopeKey?: string): ScopedBootstrapSnapshot | undefined {
+  try {
+    if (typeof scopeKey === 'string') {
+      if (!scopeKey) return undefined;
+      const raw = localStorage.getItem(scopedSnapshotStorageKey(scopeKey)) ?? localStorage.getItem(SCOPED_SNAPSHOT_STORAGE_KEY);
+      if (!raw) return undefined;
+      const parsed = parseScopedSnapshot(raw);
+      if (!parsed || parsed.scopeKey !== scopeKey) return undefined;
+      return parsed;
+    }
+    const raw = localStorage.getItem(SCOPED_SNAPSHOT_STORAGE_KEY);
+    return raw ? parseScopedSnapshot(raw) : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function listScopedSnapshotScopes(): Array<{ scopeKey: string; savedAt: number }> {
+  const prefix = `${SCOPED_SNAPSHOT_STORAGE_KEY}:`;
+  const scopes: Array<{ scopeKey: string; savedAt: number }> = [];
+  for (let index = 0; index < localStorage.length; index += 1) {
+    const key = localStorage.key(index);
+    if (!key || !key.startsWith(prefix) || key.endsWith('_pending')) continue;
+    const scopeKey = key.slice(prefix.length);
+    let savedAt = 0;
+    try {
+      const parsed = JSON.parse(localStorage.getItem(key) || '{}') as { savedAt?: string };
+      const parsedTime = Date.parse(parsed.savedAt || '');
+      if (Number.isFinite(parsedTime)) savedAt = parsedTime;
+    } catch {
+      // Unparsable entries are treated as the oldest and pruned first.
+    }
+    scopes.push({ scopeKey, savedAt });
+  }
+  return scopes;
+}
+
+function pruneScopedSnapshotScopes(keepScopeKeys: readonly string[]): void {
+  const prefix = `${SCOPED_SNAPSHOT_STORAGE_KEY}:`;
+  listScopedSnapshotScopes()
+    .filter((scope) => !keepScopeKeys.includes(scope.scopeKey))
+    .forEach((scope) => {
+      try {
+        localStorage.removeItem(prefix + scope.scopeKey);
+      } catch {
+        // Pruning must never throw.
+      }
+    });
+}
+
 export function storeScopedSnapshot(payload: ScopedBootstrapPayload, scopeKey: string): void {
+  if (!scopeKey) return;
   const snapshot: ScopedBootstrapSnapshot = {
     ...payload,
     scopeKey,
     version: SCOPED_SNAPSHOT_VERSION,
     savedAt: new Date().toISOString(),
   };
-  const temporaryKey = `${SCOPED_SNAPSHOT_STORAGE_KEY}_pending`;
+  const serialized = JSON.stringify(snapshot);
+  const storageKey = scopedSnapshotStorageKey(scopeKey);
+  const temporaryKey = `${storageKey}_pending`;
   try {
-    localStorage.setItem(temporaryKey, JSON.stringify(snapshot));
-    localStorage.setItem(SCOPED_SNAPSHOT_STORAGE_KEY, JSON.stringify(snapshot));
+    localStorage.setItem(temporaryKey, serialized);
+    localStorage.setItem(storageKey, serialized);
     localStorage.removeItem(temporaryKey);
+    const keepers = listScopedSnapshotScopes()
+      .sort((a, b) => b.savedAt - a.savedAt)
+      .slice(0, SCOPED_SNAPSHOT_MAX_SCOPES)
+      .map((scope) => scope.scopeKey);
+    pruneScopedSnapshotScopes(keepers);
   } catch {
     localStorage.removeItem(temporaryKey);
+    // Quota exceeded: drop every other scope and retry once so the signed-in
+    // user always keeps a warm cache for the next reload.
+    try {
+      pruneScopedSnapshotScopes([scopeKey]);
+      localStorage.setItem(storageKey, serialized);
+    } catch {
+      // Legacy behavior: storage failures never break the app.
+    }
   }
 }
 
+/** Maintenance helper: removes every persisted scoped cache (all scopes). */
 export function clearStoredScopedSnapshot(): void {
-  localStorage.removeItem(SCOPED_SNAPSHOT_STORAGE_KEY);
-  localStorage.removeItem(`${SCOPED_SNAPSHOT_STORAGE_KEY}_pending`);
+  try {
+    const doomed = [
+      SCOPED_SNAPSHOT_STORAGE_KEY,
+      `${SCOPED_SNAPSHOT_STORAGE_KEY}_pending`,
+      ...listScopedSnapshotScopes().map((scope) => `${SCOPED_SNAPSHOT_STORAGE_KEY}:${scope.scopeKey}`),
+    ];
+    doomed.forEach((key) => localStorage.removeItem(key));
+  } catch {
+    // Storage access errors are ignored.
+  }
 }
 
 /**
@@ -489,6 +585,43 @@ export function resolveCompletedPagesWithStudyRecords(
     studyRecords.filter((record) => !record.isDeleted).map((record) => record.id)
   );
   return pages.filter((page) => !page.studyRecordId || activeRecordIds.has(page.studyRecordId));
+}
+
+/**
+ * Cache-first hydration source for the eight role-scoped collections: the last
+ * known good snapshot, or clean empty collections when no cache exists. A
+ * reload and a fresh login read from exactly the same source, so a returning
+ * user never waits for the scopedSnapshot network round trip and a different
+ * account never inherits the previous account's in-memory rows.
+ */
+export function scopedCollectionsFromSnapshot(
+  snapshot: ScopedBootstrapSnapshot | undefined,
+): ScopedBootstrapPayload {
+  if (!snapshot) {
+    return {
+      teacherStudentRelations: [],
+      teacherResources: [],
+      studentCompletedPages: [],
+      weeklyPlans: [],
+      dailyTasks: [],
+      studyRecords: [],
+      notifications: [],
+      auditLogs: [],
+    };
+  }
+  return {
+    teacherStudentRelations: snapshot.teacherStudentRelations,
+    teacherResources: snapshot.teacherResources,
+    studentCompletedPages: resolveCompletedPagesWithStudyRecords(
+      snapshot.studentCompletedPages,
+      snapshot.studyRecords,
+    ),
+    weeklyPlans: snapshot.weeklyPlans,
+    dailyTasks: snapshot.dailyTasks,
+    studyRecords: snapshot.studyRecords,
+    notifications: snapshot.notifications,
+    auditLogs: snapshot.auditLogs,
+  };
 }
 
 export function isGoogleSnapshotStale(snapshot: Pick<GoogleSheetsSnapshot, 'savedAt'>, now = Date.now()): boolean {
@@ -875,6 +1008,26 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
    */
   const canWriteScopedCollections = IS_GOOGLE_SHEETS_PROVIDER && scopedBootstrapState === 'READY';
 
+  /**
+   * Cache-first hydrate (stale-while-revalidate): paints the last known good
+   * scoped snapshot of the given scope synchronously, or a clean empty state
+   * when that scope has no cache. Called on login and on every scope change so
+   * a returning user never waits for the scopedSnapshot round trip and no
+   * account can inherit another account's in-memory rows.
+   */
+  const applyScopedCollections = React.useCallback((scopeKey: string) => {
+    const snapshot = scopeKey ? readStoredScopedSnapshot(scopeKey) : undefined;
+    const collections = scopedCollectionsFromSnapshot(snapshot);
+    setTeacherStudentRelations(collections.teacherStudentRelations);
+    setTeacherResources(collections.teacherResources);
+    setStudentCompletedPages(collections.studentCompletedPages);
+    setWeeklyPlans(collections.weeklyPlans);
+    setDailyTasks(collections.dailyTasks);
+    setStudyRecords(collections.studyRecords);
+    setNotifications(collections.notifications);
+    setAuditLogs(collections.auditLogs);
+  }, []);
+
   const persistScopedCreate = (collection: ScopedWriteCollection, item: object, revert: () => void) => {
     if (!canWriteScopedCollections) return;
     void (async () => {
@@ -1175,6 +1328,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
     const requestedScopeKey = bootstrapScopeKey;
     scopedBootstrapScopeRef.current = requestedScopeKey;
+    // Stale-while-revalidate: paint the persisted last-known-good snapshot
+    // before the network revalidation starts. Without a cache this resets the
+    // collections to empty so another account's rows can never linger.
+    applyScopedCollections(requestedScopeKey);
     setScopedBootstrapState('LOADING');
 
     void loadScopedSnapshot(bootstrapScope).then((snapshot) => {
@@ -1211,7 +1368,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         : 'Rol bazlı Google Sheets özeti alınamadı. Code.gs scopedSnapshot eylemi yayınlanmış olmalıdır.');
       setSyncStatus('OFFLINE_FALLBACK');
     });
-  }, [bootstrapScope, bootstrapScopeKey, dataStore]);
+  }, [applyScopedCollections, bootstrapScope, bootstrapScopeKey, dataStore]);
 
   // Keep the role-scoped cache warm so the next reload hydrates instantly.
   useEffect(() => {
@@ -3387,6 +3544,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     localStorage.setItem(`${STORAGE_KEY}_isAuthenticated`, 'true');
     localStorage.setItem(`${STORAGE_KEY}_currentUserId`, authenticatedUser.id);
     storeSessionUser(authenticatedUser);
+    // Cache-first: paint this user's last known good scoped data immediately.
+    // Without a cache the collections reset to empty, so the previous
+    // account's rows can never leak into the new session's first frame.
+    applyScopedCollections(buildBootstrapScopeKey(buildBootstrapScope(authenticatedUser)));
     return { success: true, mustChangePassword: authenticatedUser.mustChangePassword };
   };
 
@@ -3435,6 +3596,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const logout = () => {
     setIsAuthenticated(false);
     clearStoredSession();
+    // Reset the scoped bootstrap so the next login of the same account still
+    // revalidates against Google Sheets, and wipe in-memory scoped rows so a
+    // different account never inherits them while the cache hydrates.
+    scopedBootstrapScopeRef.current = '';
+    setScopedBootstrapState('IDLE');
+    applyScopedCollections('');
   };
 
   const updateStudentProfile = async (studentId: string, updates: Partial<StudentProfile>): Promise<void> => {
