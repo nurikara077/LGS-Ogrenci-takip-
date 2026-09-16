@@ -964,9 +964,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           resourcesResult,
           resourceTopicsResult,
         );
-        const allRemoteResultsSucceeded = snapshotResult.status === 'fulfilled'
-          && fulfilledSnapshot?.studentResources !== undefined;
-        if (allRemoteResultsSucceeded) {
+        // Cache-first hydration: persist the snapshot after EVERY successful
+        // sync so teacherProfiles, resources and the other shared collections
+        // hydrate instantly on the next load, exactly like studentProfiles.
+        // The previous studentResources guard skipped the whole cache write
+        // whenever the remote snapshot omitted that optional collection,
+        // leaving the browser without a cache and delaying teachers/resources
+        // until the slow Apps Script snapshot answered.
+        if (snapshotResult.status === 'fulfilled') {
           storeGoogleSnapshot({
             organizations: syncResult.organizations!,
             users: syncResult.users!,
@@ -977,7 +982,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             subjects: resolveSubjectsForUi(syncResult.subjects),
             resources: syncResult.resources!,
             resourceTopics: syncResult.resourceTopics!,
-            studentResources: fulfilledSnapshot.studentResources,
+            studentResources: fulfilledSnapshot?.studentResources,
           });
         }
         if (syncResult.organizations) setOrganizations(syncResult.organizations);
