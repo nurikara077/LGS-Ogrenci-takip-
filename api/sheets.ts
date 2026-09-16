@@ -59,7 +59,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   } catch {
     return res.status(400).json({ success: false, error: 'İstek gövdesi geçerli JSON değil.' });
   }
-  const isSnapshotRequest = body?.action === 'snapshot';
+  const isSnapshotRequest =
+    body?.action === 'snapshot' || body?.action === 'scopedSnapshot';
   if (!body || typeof body !== 'object' || (!isSnapshotRequest && (typeof body.entity !== 'string' || !ALLOWED_ENTITIES.has(body.entity as typeof ALLOWED_ENTITIES extends Set<infer T> ? T : never)))) {
     return res.status(400).json({ success: false, error: 'Geçersiz veya desteklenmeyen entity.' });
   }
