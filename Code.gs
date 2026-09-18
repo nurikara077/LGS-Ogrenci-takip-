@@ -192,6 +192,24 @@ function doPost(e) {
 
     switch (action) {
 
+      case "find-user-by-email":
+        if (entity !== "Kullanicilar") {
+          throw new Error(
+            "find-user-by-email yalnızca Kullanicilar için desteklenir."
+          );
+        }
+
+        return jsonResponse({
+          success: true,
+          data: findUserByEmail(
+            body.email,
+            body.role,
+            body.organizationId,
+            body.isActive,
+            body.id
+          )
+        });
+
       case "list":
         return jsonResponse({
           success: true,
@@ -460,6 +478,144 @@ function listRecords(entity) {
         row
       )
     );
+}
+
+
+function findUserByEmail(
+  email,
+  role,
+  organizationId,
+  isActive,
+  requestedId
+) {
+
+  const sheet =
+    getSheet("Kullanicilar");
+
+  const headers =
+    getHeaders(sheet);
+
+  const emailHeader =
+    headers.includes("email")
+      ? "email"
+      : headers.includes("eposta")
+      ? "eposta"
+      : null;
+
+  if (!emailHeader) {
+    throw new Error(
+      "Kullanicilar sayfasında email/eposta alanı bulunamadı."
+    );
+  }
+
+  const idHeader =
+    headers.includes("id")
+      ? "id"
+      : headers.includes("key")
+      ? "key"
+      : null;
+
+  const roleHeader =
+    headers.includes("role")
+      ? "role"
+      : headers.includes("rol")
+      ? "rol"
+      : null;
+
+  const organizationHeader =
+    headers.includes("organizationId")
+      ? "organizationId"
+      : headers.includes("kurumId")
+      ? "kurumId"
+      : null;
+
+  const activeHeader =
+    headers.includes("isActive")
+      ? "isActive"
+      : null;
+
+  const requiredHeaders =
+    [emailHeader, idHeader, roleHeader, organizationHeader, activeHeader]
+      .filter(Boolean);
+
+  const requiredIndexes =
+    requiredHeaders.map(header => headers.indexOf(header));
+
+  const firstColumn =
+    Math.min.apply(null, requiredIndexes);
+
+  const lastColumn =
+    Math.max.apply(null, requiredIndexes);
+
+  const lastRow =
+    sheet.getLastRow();
+
+  const result = {
+    duplicateEmail: false,
+    duplicateId: false
+  };
+
+  if (lastRow <= 1) {
+    return result;
+  }
+
+  const values =
+    sheet
+      .getRange(
+        2,
+        firstColumn + 1,
+        lastRow - 1,
+        lastColumn - firstColumn + 1
+      )
+      .getValues();
+
+  values.forEach(row => {
+    const valueAt = header =>
+      row[headers.indexOf(header) - firstColumn];
+
+    const rowEmail =
+      normalizeLookupEmail(
+        valueAt(emailHeader)
+      );
+
+    const rowRole =
+      roleHeader
+        ? String(valueAt(roleHeader) || "")
+        : "";
+
+    const rowOrganizationId =
+      organizationHeader
+        ? String(valueAt(organizationHeader) || "")
+        : "";
+
+    const rowIsActive =
+      activeHeader
+        ? parseLookupBoolean(valueAt(activeHeader), true)
+        : true;
+
+    const rowId =
+      idHeader
+        ? String(valueAt(idHeader) || "")
+        : "";
+
+    if (
+      rowEmail === normalizeLookupEmail(email) &&
+      (!role || rowRole === String(role)) &&
+      (!organizationId || rowOrganizationId === String(organizationId)) &&
+      (!isActive || rowIsActive === parseLookupBoolean(isActive, true))
+    ) {
+      result.duplicateEmail = true;
+    }
+
+    if (
+      requestedId &&
+      rowId === String(requestedId)
+    ) {
+      result.duplicateId = true;
+    }
+  });
+
+  return result;
 }
 
 
@@ -1751,4 +1907,47 @@ function normalizeTurkishText(value) {
   });
 
   return result;
+}
+
+
+function normalizeLookupEmail(value) {
+  if (value === null || value === undefined) {
+    return "";
+  }
+
+  const replacements = {
+    "ç": "c",
+    "ğ": "g",
+    "ı": "i",
+    "İ": "i",
+    "ö": "o",
+    "ş": "s",
+    "ü": "u",
+    "Ç": "c",
+    "Ğ": "g",
+    "Ö": "o",
+    "Ş": "s",
+    "Ü": "u"
+  };
+
+  return String(value)
+    .trim()
+    .split("")
+    .map(character => replacements[character] || character)
+    .join("")
+    .toLowerCase();
+}
+
+
+function parseLookupBoolean(value, defaultValue) {
+  if (value === null || value === undefined || String(value).trim() === "") {
+    return defaultValue;
+  }
+
+  if (value === true || value === false) {
+    return value;
+  }
+
+  return String(value).trim().toUpperCase() === "TRUE"
+    || String(value).trim() === "1";
 }

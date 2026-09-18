@@ -214,6 +214,28 @@ async function getSheetUsers(): Promise<Record<string, unknown>[]> {
   return extractRows(await sheetsRequest({action: 'list', entity: 'Kullanicilar'}));
 }
 
+async function findTeacherDuplicate(email: string, requestedId: string): Promise<{duplicateEmail: boolean; duplicateId: boolean}> {
+  const payload = await sheetsRequest({
+    action: 'find-user-by-email',
+    entity: 'Kullanicilar',
+    email,
+    role: 'TEACHER',
+    organizationId: TEACHER_ORGANIZATION_ID,
+    isActive: true,
+    id: requestedId || undefined,
+  });
+  const data = payload && typeof payload === 'object'
+    ? (payload as {data?: unknown}).data
+    : undefined;
+  const result = data && typeof data === 'object'
+    ? data as {duplicateEmail?: unknown; duplicateId?: unknown}
+    : {};
+  return {
+    duplicateEmail: result.duplicateEmail === true,
+    duplicateId: result.duplicateId === true,
+  };
+}
+
 async function wait(milliseconds: number): Promise<void> {
   await new Promise((resolve) => setTimeout(resolve, milliseconds));
 }
@@ -403,25 +425,17 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
       try {
         if (process.env.GOOGLE_SHEETS_API_TOKEN) {
-          const users = await getSheetUsers();
-          // Duplicate teacher checks are scoped to the canonical institution.
-          const existingActive = users.find(
-            (u) => String(u.role ?? '') === role
-              && parseBoolean(u.isActive, true)
-              && (role !== 'TEACHER' || String(u.organizationId ?? u.kurumId ?? '') === TEACHER_ORGANIZATION_ID)
-              && normalizeEmail(String(u.email ?? u.eposta ?? '')) === canonicalEmail
-          );
-          if (existingActive) {
-            if (role === 'TEACHER') {
-              return res.status(409).json({success: false, error: 'Bu e-posta ile aktif bir öğretmen zaten kayıtlı.'});
-            }
-            return res.status(200).json({success: true, user: safeUser(existingActive), created: false});
-          }
-
           const requestedUserId = typeof body.id === 'string' && body.id ? body.id : `user-${Date.now()}`;
-          if (users.some((candidate) => String(candidate.id ?? '') === requestedUserId)) {
+          const duplicate = role === 'TEACHER'
+            ? await findTeacherDuplicate(canonicalEmail, requestedUserId)
+            : undefined;
+          if (duplicate?.duplicateEmail) {
+            return res.status(409).json({success: false, error: 'Bu e-posta ile aktif bir öğretmen zaten kayıtlı.'});
+          }
+          if (duplicate?.duplicateId) {
             return res.status(409).json({success: false, error: 'Bu kullanıcı kimliği zaten kullanılıyor.'});
           }
+          const users = role === 'TEACHER' ? [] : await getSheetUsers();
           const passwordHash = hashPbkdf2Password('12345');
           const user = {
             id: requestedUserId,

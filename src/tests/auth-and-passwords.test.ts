@@ -33,6 +33,9 @@ describe('/api/auth create-user kimlik bilgisi kalıcılığı', () => {
     const fetchMock = vi.fn(async (_url: string | URL | Request, options?: RequestInit) => {
       const body = JSON.parse(String(options?.body)) as {action: string; data?: Record<string, unknown>};
       actions.push(body.action);
+      if (body.action === 'find-user-by-email') {
+        return {ok: true, json: async () => ({success: true, data: {duplicateEmail: false, duplicateId: false}})};
+      }
       if (body.action === 'create') {
         createdUser = body.data;
         return {ok: true, json: async () => ({success: true, data: [{id: createdUser?.id}]})};
@@ -55,26 +58,21 @@ describe('/api/auth create-user kimlik bilgisi kalıcılığı', () => {
     expect(String(createdUser?.passwordHash)).toMatch(/^pbkdf2\$120000\$/);
     expect(verifyPbkdf2Password('12345', String(createdUser?.passwordHash))).toBe(true);
     expect(createdUser?.mustChangePassword).toBe(true);
-    expect(actions).toEqual(['list', 'create', 'get']);
+    expect(actions).toEqual(['find-user-by-email', 'create', 'get']);
     expect(result.body).not.toHaveProperty('user.passwordHash');
   });
 
   it('kurum-1 içinde aynı e-postaya sahip aktif öğretmeni 409 ile reddeder ve duplicate yazmaz', async () => {
     vi.stubEnv('GOOGLE_SHEETS_API_TOKEN', 'test-token');
     vi.stubEnv('GOOGLE_SHEETS_API_URL', 'https://example.test/apps-script');
-    const existingTeacher = {
-      id: 'user-teacher-existing',
-      email: 'emre.aktas@tarhankoleji.k12.tr',
-      fullName: 'Emre Aktas',
-      role: 'TEACHER',
-      isActive: true,
-      organizationId: 'kurum-1',
-      mustChangePassword: true,
-    };
     const fetchMock = vi.fn(async (_url: string | URL | Request, options?: RequestInit) => {
-      const body = JSON.parse(String(options?.body)) as {action: string};
-      expect(body.action).toBe('list');
-      return {ok: true, json: async () => ({success: true, data: [existingTeacher]})};
+      const body = JSON.parse(String(options?.body)) as {action: string; email?: string; role?: string; organizationId?: string; isActive?: boolean};
+      expect(body.action).toBe('find-user-by-email');
+      expect(body.email).toBe('emre.aktas@tarhankoleji.k12.tr');
+      expect(body.role).toBe('TEACHER');
+      expect(body.organizationId).toBe('kurum-1');
+      expect(body.isActive).toBe(true);
+      return {ok: true, json: async () => ({success: true, data: {duplicateEmail: true, duplicateId: false}})};
     });
     vi.stubGlobal('fetch', fetchMock);
     const result = createMockResponse();
@@ -109,6 +107,9 @@ describe('/api/auth create-user kimlik bilgisi kalıcılığı', () => {
     let persistedUser: Record<string, unknown> | undefined;
     const fetchMock = vi.fn(async (_url: string | URL | Request, options?: RequestInit) => {
       const body = JSON.parse(String(options?.body)) as {action: string; data?: Record<string, unknown>};
+      if (body.action === 'find-user-by-email') {
+        return {ok: true, json: async () => ({success: true, data: {duplicateEmail: false, duplicateId: false}})};
+      }
       if (body.action === 'create') {
         persistedUser = body.data;
         return {ok: true, json: async () => ({success: true, data: [persistedUser]})};
@@ -135,16 +136,14 @@ describe('/api/auth create-user kimlik bilgisi kalıcılığı', () => {
   it('eş zamanlı aynı öğretmen isteklerinden ikincisini backend kilidiyle reddeder', async () => {
     vi.stubEnv('GOOGLE_SHEETS_API_TOKEN', 'test-token');
     vi.stubEnv('GOOGLE_SHEETS_API_URL', 'https://example.test/apps-script');
-    let releaseFirstList!: () => void;
-    const firstListBlocked = new Promise<void>((resolve) => { releaseFirstList = resolve; });
+    let releaseFirstLookup!: () => void;
+    const firstLookupBlocked = new Promise<void>((resolve) => { releaseFirstLookup = resolve; });
     let persistedUser: Record<string, unknown> | undefined;
-    let listCalls = 0;
     const fetchMock = vi.fn(async (_url: string | URL | Request, options?: RequestInit) => {
       const body = JSON.parse(String(options?.body)) as {action: string; data?: Record<string, unknown>};
-      if (body.action === 'list') {
-        listCalls += 1;
-        if (listCalls === 1) await firstListBlocked;
-        return {ok: true, json: async () => ({success: true, data: persistedUser ? [persistedUser] : []})};
+      if (body.action === 'find-user-by-email') {
+        await firstLookupBlocked;
+        return {ok: true, json: async () => ({success: true, data: {duplicateEmail: false, duplicateId: false}})};
       }
       if (body.action === 'create') {
         persistedUser = body.data;
@@ -161,7 +160,7 @@ describe('/api/auth create-user kimlik bilgisi kalıcılığı', () => {
     const firstRequest = authHandler({method: 'POST', body: {...requestBody, id: 'teacher-first'}}, firstResult);
     await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
     await authHandler({method: 'POST', body: {...requestBody, id: 'teacher-second'}}, secondResult);
-    releaseFirstList();
+    releaseFirstLookup();
     await firstRequest;
 
     expect(firstResult.statusCode).toBe(200);
@@ -177,6 +176,9 @@ describe('/api/auth create-user kimlik bilgisi kalıcılığı', () => {
     const fetchMock = vi.fn(async (_url: string | URL | Request, options?: RequestInit) => {
       const body = JSON.parse(String(options?.body)) as {action: string; data?: Record<string, unknown>};
       actions.push(body.action);
+      if (body.action === 'find-user-by-email') {
+        return {ok: true, json: async () => ({success: true, data: {duplicateEmail: false, duplicateId: false}})};
+      }
       if (body.action === 'create') {
         return {ok: true, json: async () => ({success: true, data: [{id: 'user-teacher-rollback'}]})};
       }
