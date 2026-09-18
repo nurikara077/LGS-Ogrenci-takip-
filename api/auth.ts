@@ -35,7 +35,7 @@ type SafeUser = {
 const DEFAULT_APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbyOm2HJzz8qXPW8XeM9zJDubo3qgzyw0vW0gSW-Y9WIktn99GkclK3Ko9eWXjfu_v18/exec';
 const PASSWORD_ITERATIONS = 120_000;
 const PASSWORD_BYTES = 32;
-const SHEETS_REQUEST_TIMEOUT_MS = 15_000;
+const SHEETS_REQUEST_TIMEOUT_MS = 30_000;
 const TEACHER_ORGANIZATION_ID = 'kurum-1';
 const SESSION_COOKIE = 'ogrenci_takip_session';
 const SESSION_MAX_AGE_SECONDS = 60 * 60 * 8;
@@ -407,6 +407,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           if (users.some((candidate) => String(candidate.id ?? '') === requestedUserId)) {
             return res.status(409).json({success: false, error: 'Bu kullanıcı kimliği zaten kullanılıyor.'});
           }
+          const passwordHash = hashPbkdf2Password('12345');
           const user = {
             id: requestedUserId,
             email: role === 'TEACHER' ? canonicalEmail : uniqueEmail(fullName, users),
@@ -416,7 +417,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             organizationId: role === 'TEACHER' ? TEACHER_ORGANIZATION_ID : (requestedOrganizationId || TEACHER_ORGANIZATION_ID),
             createdAt: new Date().toISOString(),
             isActive: true,
-            passwordHash: hashPbkdf2Password('12345'),
+            passwordHash,
             mustChangePassword: true,
           };
           let createdUserId = user.id;
@@ -426,14 +427,17 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             userCreatedByRequest = true;
             const createdRow = extractRows(created)[0] || user;
             createdUserId = String(createdRow.id ?? user.id);
+
             await sheetsRequest({action: 'update', entity: 'Kullanicilar', id: createdUserId, data: {
               passwordHash: user.passwordHash,
               mustChangePassword: user.mustChangePassword,
             }});
+
             const persistedUser = await verifyPersistedCredentials(createdUserId, user.passwordHash, true);
             if (!persistedUser) {
               throw new Error('Kullanicilar tablosunda passwordHash ve mustChangePassword alanları kalıcı olarak saklanamadı.');
             }
+
             return res.status(200).json({success: true, user: safeUser(persistedUser), created: true});
           } catch (error) {
             if (userCreatedByRequest) {

@@ -1650,44 +1650,20 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     let remoteProfileCreated = false;
     try {
       if (IS_GOOGLE_SHEETS_PROVIDER) {
-        const [remoteUsers, remoteProfiles] = await Promise.all([
-          dataStore.users.getAll(),
-          dataStore.teacherProfiles.getAll(),
-        ]);
-        const activeTeacherUsers = remoteUsers.filter((user) =>
-          user.role === 'TEACHER'
-          && user.isActive !== false
-          && normalizeEmail(user.email) === normalizedTeacherEmail
-          && resolveWriteOrganizationId(user.organizationId) === CANONICAL_ORGANIZATION_ID
-        );
-        const existingProfile = remoteProfiles.find((candidate) =>
-          activeTeacherUsers.some((user) => user.id === candidate.userId)
-        );
-        if (existingProfile) {
-          const existingUser = activeTeacherUsers.find((user) => user.id === existingProfile.userId)!;
-          setUsers((previous) => upsertAuthenticatedUser(previous, existingUser));
-          setTeacherProfiles((previous) => reconcileTeacherProfiles(
-            [...users.filter((user) => user.id !== existingUser.id), existingUser],
-            [...previous.filter((candidate) => candidate.userId !== existingProfile.userId), existingProfile],
-          ));
-          throw new Error('Bu e-posta ile aktif bir öğretmen zaten kayıtlı.');
-        }
-        if (activeTeacherUsers.length > 0) {
-          throw new Error('Bu e-posta ile aktif bir öğretmen zaten kayıtlı.');
-        }
-
+        // Backend (/api/auth) is the authoritative duplicate check.
+        // Local state check above provides fast-path UX.
+        // Only a single create path is allowed here; the second duplicate path is intentionally removed.
         const remoteUserResult = await createRemoteUser({ id: userId, fullName, role: 'TEACHER', phone: data.phone, organizationId: newUser.organizationId });
         newUser = remoteUserResult.user;
         profile.userId = newUser.id;
         remoteUserCreated = remoteUserResult.created;
-        const profileForUser = await dataStore.teacherProfiles.getByUserId(newUser.id);
-        if (profileForUser) throw new Error('Bu kullanıcı için öğretmen profili zaten kayıtlı.');
         if (!remoteUserCreated) {
           throw new Error('Aktif öğretmen hesabı bulundu ancak öğretmen profili eksik; duplicate oluşturmamak için kayıt durduruldu.');
         }
         const createdProfile = await dataStore.teacherProfiles.create(profile);
         Object.assign(profile, createdProfile);
         remoteProfileCreated = true;
+
         const [persistedUser, persistedProfile] = await Promise.all([
           dataStore.users.getById(newUser.id),
           dataStore.teacherProfiles.getByUserId(newUser.id),
