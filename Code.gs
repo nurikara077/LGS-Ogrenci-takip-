@@ -471,24 +471,76 @@ function getRecord(entity, id) {
     );
   }
 
-  const records =
-    listRecords(entity);
+  const sheet =
+    getSheet(entity);
 
-  const record =
-    records.find(
-      item =>
-        String(
-          item.id || item.key
-        ) === String(id)
+  const headers =
+    getHeaders(sheet);
+
+  const idHeader =
+    headers.includes("id")
+      ? "id"
+      : headers.includes("key")
+      ? "key"
+      : null;
+
+  if (!idHeader) {
+    throw new Error(
+      entity +
+      " sayfasında id/key alanı bulunamadı."
     );
+  }
 
-  if (!record) {
+  const idColumn =
+    headers.indexOf(idHeader) + 1;
+
+  const lastRow =
+    sheet.getLastRow();
+
+  if (lastRow <= 1) {
     throw new Error(
       "Kayıt bulunamadı: " + id
     );
   }
 
-  return record;
+  const ids =
+    sheet
+      .getRange(
+        2,
+        idColumn,
+        lastRow - 1,
+        1
+      )
+      .getValues();
+
+  const index =
+    ids.findIndex(
+      row =>
+        String(row[0]) ===
+        String(id)
+    );
+
+  if (index === -1) {
+    throw new Error(
+      "Kayıt bulunamadı: " + id
+    );
+  }
+
+  const row =
+    sheet
+      .getRange(
+        index + 2,
+        1,
+        1,
+        headers.length
+      )
+      .getValues()[0];
+
+  return rowToObject(
+    entity,
+    headers,
+    row
+  );
 }
 
 
@@ -552,9 +604,10 @@ function createRecord(entity, data) {
 
   sheet.appendRow(row);
 
-  return getRecord(
+  return rowToObject(
     entity,
-    record.id || record.key
+    headers,
+    row
   );
 }
 

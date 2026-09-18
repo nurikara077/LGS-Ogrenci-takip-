@@ -29,15 +29,13 @@ describe('/api/auth create-user kimlik bilgisi kalıcılığı', () => {
     vi.stubEnv('GOOGLE_SHEETS_API_TOKEN', 'test-token');
     vi.stubEnv('GOOGLE_SHEETS_API_URL', 'https://example.test/apps-script');
     let createdUser: Record<string, unknown> | undefined;
+    const actions: string[] = [];
     const fetchMock = vi.fn(async (_url: string | URL | Request, options?: RequestInit) => {
       const body = JSON.parse(String(options?.body)) as {action: string; data?: Record<string, unknown>};
+      actions.push(body.action);
       if (body.action === 'create') {
         createdUser = body.data;
         return {ok: true, json: async () => ({success: true, data: [{id: createdUser?.id}]})};
-      }
-      if (body.action === 'update') {
-        createdUser = {...createdUser, ...body.data};
-        return {ok: true, json: async () => ({success: true})};
       }
       return {ok: true, json: async () => ({success: true, data: createdUser ? [createdUser] : []})};
     });
@@ -56,6 +54,9 @@ describe('/api/auth create-user kimlik bilgisi kalıcılığı', () => {
     });
     expect(String(createdUser?.passwordHash)).toMatch(/^pbkdf2\$120000\$/);
     expect(verifyPbkdf2Password('12345', String(createdUser?.passwordHash))).toBe(true);
+    expect(createdUser?.mustChangePassword).toBe(true);
+    expect(actions).toEqual(['list', 'create', 'get']);
+    expect(result.body).not.toHaveProperty('user.passwordHash');
   });
 
   it('kurum-1 içinde aynı e-postaya sahip aktif öğretmeni 409 ile reddeder ve duplicate yazmaz', async () => {
@@ -150,7 +151,7 @@ describe('/api/auth create-user kimlik bilgisi kalıcılığı', () => {
         return {ok: true, json: async () => ({success: true, data: [persistedUser]})};
       }
       if (body.action === 'update') persistedUser = {...persistedUser, ...body.data};
-      return {ok: true, json: async () => ({success: true})};
+      return {ok: true, json: async () => ({success: true, data: persistedUser ? [persistedUser] : []})};
     });
     vi.stubGlobal('fetch', fetchMock);
     const firstResult = createMockResponse();
@@ -208,10 +209,6 @@ describe('/api/auth create-user kimlik bilgisi kalıcılığı', () => {
       if (body.action === 'create') {
         createdPasswordHash = String(body.data?.passwordHash ?? '');
         return {ok: true, json: async () => ({success: true, data: [{id: 'user-student-1'}]})};
-      }
-      if (body.action === 'update') {
-        expect(body.data).toEqual({passwordHash: createdPasswordHash, mustChangePassword: true});
-        return {ok: true, json: async () => ({success: true})};
       }
       return {ok: true, json: async () => ({success: true, data: [{
         id: 'user-student-1',
@@ -501,6 +498,15 @@ describe('/api/auth login kararlılığı', () => {
         targetMustChangePassword = body.data?.mustChangePassword ?? true;
         return {ok: true, json: async () => ({success: true})};
       }
+      if (body.action === 'get') {
+        return {ok: true, json: async () => ({success: true, data: {
+          id: 'user-target',
+          email,
+          isActive: true,
+          passwordHash: targetHash,
+          mustChangePassword: targetMustChangePassword,
+        }})};
+      }
       return {ok: true, json: async () => ({success: true, data: [
         {id: 'user-wrong', email, isActive: true, passwordHash: apiHash('12345'), mustChangePassword: true},
         {id: 'user-target', email, isActive: true, passwordHash: targetHash, mustChangePassword: targetMustChangePassword},
@@ -525,7 +531,7 @@ describe('/api/auth login kararlılığı', () => {
     vi.stubEnv('GOOGLE_SHEETS_API_TOKEN', 'test-token');
     const initialHash = apiHash('12345');
     let updatedHash = '';
-    let listCount = 0;
+    let getCount = 0;
     const fetchMock = vi.fn(async (_url: string | URL | Request, options?: RequestInit) => {
       const body = JSON.parse(String(options?.body)) as {
         action: string;
@@ -535,15 +541,25 @@ describe('/api/auth login kararlılığı', () => {
         updatedHash = String(body.data?.passwordHash ?? '');
         return {ok: true, json: async () => ({success: true})};
       }
-      listCount += 1;
-      const persisted = listCount >= 3;
-      return {ok: true, json: async () => ({success: true, data: [{
+      if (body.action === 'list') {
+        return {ok: true, json: async () => ({success: true, data: [{
+          id: 'user-target',
+          email: 'retry@tarhankoleji.k12.tr',
+          isActive: true,
+          passwordHash: initialHash,
+          mustChangePassword: true,
+        }]})};
+      }
+      expect(body.action).toBe('get');
+      getCount += 1;
+      const persisted = getCount >= 3;
+      return {ok: true, json: async () => ({success: true, data: {
         id: 'user-target',
         email: 'retry@tarhankoleji.k12.tr',
         isActive: true,
         passwordHash: persisted ? updatedHash : initialHash,
         mustChangePassword: persisted ? false : true,
-      }]})};
+      }})};
     });
     vi.stubGlobal('fetch', fetchMock);
     const result = mockResponse();
@@ -553,8 +569,8 @@ describe('/api/auth login kararlılığı', () => {
     }}, result);
 
     expect(result.statusCode).toBe(200);
-    expect(listCount).toBe(3);
-    expect(fetchMock).toHaveBeenCalledTimes(4);
+    expect(getCount).toBe(3);
+    expect(fetchMock).toHaveBeenCalledTimes(5);
   });
 
   it('configured admin hash yolunu korur', async () => {

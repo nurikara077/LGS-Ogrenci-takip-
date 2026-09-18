@@ -35,7 +35,7 @@ type SafeUser = {
 const DEFAULT_APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbyOm2HJzz8qXPW8XeM9zJDubo3qgzyw0vW0gSW-Y9WIktn99GkclK3Ko9eWXjfu_v18/exec';
 const PASSWORD_ITERATIONS = 120_000;
 const PASSWORD_BYTES = 32;
-const SHEETS_REQUEST_TIMEOUT_MS = 30_000;
+const SHEETS_REQUEST_TIMEOUT_MS = 15_000;
 const TEACHER_ORGANIZATION_ID = 'kurum-1';
 const SESSION_COOKIE = 'ogrenci_takip_session';
 const SESSION_MAX_AGE_SECONDS = 60 * 60 * 8;
@@ -135,6 +135,16 @@ function extractRows(payload: unknown): Record<string, unknown>[] {
   return [];
 }
 
+function extractRecord(payload: unknown): Record<string, unknown> | undefined {
+  if (payload && typeof payload === 'object') {
+    const data = (payload as {data?: unknown}).data;
+    if (data && typeof data === 'object' && !Array.isArray(data)) {
+      return data as Record<string, unknown>;
+    }
+  }
+  return extractRows(payload)[0];
+}
+
 function hasPersistedCredentials(
   user: Record<string, unknown>,
   passwordHash: string,
@@ -215,7 +225,12 @@ async function verifyPersistedCredentials(
   attempts = 3,
 ): Promise<Record<string, unknown> | undefined> {
   for (let attempt = 0; attempt < attempts; attempt += 1) {
-    const user = (await getSheetUsers()).find((candidate) => String(candidate.id ?? '') === userId);
+    let user: Record<string, unknown> | undefined;
+    try {
+      user = extractRecord(await sheetsRequest({action: 'get', entity: 'Kullanicilar', id: userId}));
+    } catch (error) {
+      if (attempt === attempts - 1) throw error;
+    }
     if (user && hasPersistedCredentials(user, passwordHash, mustChangePassword)) return user;
     if (attempt < attempts - 1) await wait(150);
   }
@@ -545,4 +560,3 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     return res.status(503).json({success: false, error: error?.message || 'Kimlik doğrulama servisi kullanılamıyor.'});
   }
 }
-
