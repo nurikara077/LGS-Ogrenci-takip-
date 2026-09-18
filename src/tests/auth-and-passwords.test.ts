@@ -240,7 +240,7 @@ describe('/api/auth create-user kimlik bilgisi kalıcılığı', () => {
     }}, result);
 
     expect(result.statusCode).toBe(200);
-    expect(fetchMock).toHaveBeenCalledTimes(4);
+    expect(fetchMock).toHaveBeenCalledTimes(3);
     expect(createdPasswordHash).toMatch(/^pbkdf2\$120000\$/);
     expect(result.body).toMatchObject({success: true, user: {id: 'user-student-1', mustChangePassword: true}});
   });

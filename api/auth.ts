@@ -428,11 +428,6 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             const createdRow = extractRows(created)[0] || user;
             createdUserId = String(createdRow.id ?? user.id);
 
-            await sheetsRequest({action: 'update', entity: 'Kullanicilar', id: createdUserId, data: {
-              passwordHash: user.passwordHash,
-              mustChangePassword: user.mustChangePassword,
-            }});
-
             const persistedUser = await verifyPersistedCredentials(createdUserId, user.passwordHash, true);
             if (!persistedUser) {
               throw new Error('Kullanicilar tablosunda passwordHash ve mustChangePassword alanları kalıcı olarak saklanamadı.');
