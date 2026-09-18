@@ -838,7 +838,7 @@ export function upsertAuthenticatedUser(users: User[], authenticatedUser: User):
   ];
 }
 
-type ApiPayload = { success?: boolean; error?: string; user?: User; created?: boolean };
+type ApiPayload = { success?: boolean; error?: string; user?: User; created?: boolean; recovery?: boolean };
 
 export async function readApiPayload(response: Response): Promise<ApiPayload> {
   const contentType = response.headers.get('content-type') || '';
@@ -1469,7 +1469,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     role: 'STUDENT' | 'TEACHER';
     phone?: string;
     organizationId?: string;
-  }): Promise<{ user: User; created: boolean }> {
+  }): Promise<{ user: User; created: boolean; recovery?: boolean }> {
     const response = await fetch('/api/auth', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -1479,7 +1479,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     if (!response.ok || payload.success !== true || !payload.user) {
       throw new Error(payload.error || 'Kullanıcı hesabı oluşturulamadı.');
     }
-    return { user: payload.user, created: payload.created === true };
+    return { user: payload.user, created: payload.created === true, recovery: payload.recovery === true };
   }
 
   const switchUser = (userId: string) => {
@@ -1658,7 +1658,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         profile.userId = newUser.id;
         remoteUserCreated = remoteUserResult.created;
         if (!remoteUserCreated) {
-          throw new Error('Aktif öğretmen hesabı bulundu ancak öğretmen profili eksik; duplicate oluşturmamak için kayıt durduruldu.');
+          if (!remoteUserResult.recovery) {
+            throw new Error('Aktif öğretmen hesabı bulundu ancak öğretmen profili eksik; duplicate oluşturmamak için kayıt durduruldu.');
+          }
+        }
+        const existingProfile = await dataStore.teacherProfiles.getByUserId(newUser.id);
+        if (existingProfile) {
+          throw new Error('Bu öğretmen için profil zaten kayıtlı.');
         }
         const createdProfile = await dataStore.teacherProfiles.create(profile);
         Object.assign(profile, createdProfile);
@@ -3696,14 +3702,20 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const assignTeacherToClass = async (teacherId: string, classId: string, subjectId: string): Promise<TeacherClassRelation> => {
     const organizationId = resolveWriteOrganizationId(currentUser.organizationId);
+    const teacherProfile = teacherProfiles.find((profile) => profile.id === teacherId);
+    if (!teacherProfile?.branchSubjectId) {
+      throw new Error('Öğretmenin geçerli bir branş profili bulunamadı.');
+    }
+    if (teacherProfile.branchSubjectId !== subjectId) {
+      throw new Error('Öğretmen yalnızca kendi profilindeki branşa atanabilir.');
+    }
     const duplicate = teacherClassRelations.find((relation) =>
       relation.isActive !== false
       && relation.teacherId === teacherId
       && relation.classId === classId
-      && relation.subjectId === subjectId
       && (resolveWriteOrganizationId(relation.organizationId) === organizationId)
     );
-    if (duplicate) throw new Error('Bu öğretmen, sınıf ve ders için aktif atama zaten mevcut.');
+    if (duplicate) throw new Error('Bu öğretmen bu şubeye zaten atanmış.');
     const newRel: TeacherClassRelation = {
       id: `tcr-${Date.now()}`,
       teacherId,

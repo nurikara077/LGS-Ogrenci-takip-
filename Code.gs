@@ -224,10 +224,9 @@ function doPost(e) {
 
       case "create":
         {
-          const created = createRecord(
-            entity,
-            body.data || {}
-          );
+          const created = entity === "OgretmenSinifIliskileri"
+            ? createTeacherClassRelationRecord(body.data || {})
+            : createRecord(entity, body.data || {});
 
           invalidateScopedSnapshotCaches();
 
@@ -552,7 +551,8 @@ function findUserByEmail(
 
   const result = {
     duplicateEmail: false,
-    duplicateId: false
+    duplicateId: false,
+    existingUser: null
   };
 
   if (lastRow <= 1) {
@@ -605,6 +605,14 @@ function findUserByEmail(
       (!isActive || rowIsActive === parseLookupBoolean(isActive, true))
     ) {
       result.duplicateEmail = true;
+      result.existingUser = {
+        id: rowId,
+        email: valueAt(emailHeader),
+        fullName: valueAt(headers.includes("fullName") ? "fullName" : headers.includes("adSoyad") ? "adSoyad" : emailHeader),
+        role: rowRole,
+        organizationId: rowOrganizationId,
+        isActive: rowIsActive
+      };
     }
 
     if (
@@ -765,6 +773,69 @@ function createRecord(entity, data) {
     headers,
     row
   );
+}
+
+
+function createTeacherClassRelationRecord(data) {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(15000);
+  try {
+    const relationSheet = getSheet("OgretmenSinifIliskileri");
+    const relationHeaders = getHeaders(relationSheet);
+    const teacherId = String(data.teacherId || data.ogretmenId || "");
+    const classId = String(data.classId || data.sinifId || "");
+    const subjectId = String(data.subjectId || data.dersId || "");
+    const organizationId = String(data.organizationId || data.kurumId || "kurum-1");
+
+    if (!teacherId || !classId || !subjectId) {
+      throw new Error("teacherId, classId ve subjectId zorunludur.");
+    }
+
+    const teacherRecords = listRecords("Ogretmenler");
+    const teacher = teacherRecords.find(function(record) {
+      return String(record.id || record.key || "") === teacherId;
+    });
+    if (!teacher) {
+      throw new Error("Öğretmen profili bulunamadı.");
+    }
+
+    const teacherBranchSubjectId = String(
+      teacher.branchSubjectId || teacher.bransDersId || ""
+    );
+    if (!teacherBranchSubjectId || teacherBranchSubjectId !== subjectId) {
+      throw new Error("Öğretmen yalnızca kendi profilindeki branşa atanabilir.");
+    }
+
+    const relationRecords = listRecords("OgretmenSinifIliskileri");
+    const duplicate = relationRecords.some(function(relation) {
+      return relation.isActive !== false
+        && String(relation.teacherId || relation.ogretmenId || "") === teacherId
+        && String(relation.classId || relation.sinifId || "") === classId
+        && String(relation.organizationId || relation.kurumId || "kurum-1") === organizationId;
+    });
+    if (duplicate) {
+      throw new Error("Bu öğretmen bu şubeye zaten atanmış.");
+    }
+
+    const record = Object.assign({}, data, {
+      teacherId: teacherId,
+      classId: classId,
+      subjectId: subjectId,
+      organizationId: organizationId,
+      isActive: data.isActive !== false,
+      createdAt: data.createdAt || new Date().toISOString()
+    });
+    if (relationHeaders.includes("id") && !record.id) {
+      record.id = Utilities.getUuid();
+    }
+    const row = relationHeaders.map(function(header) {
+      return prepareForSheet("OgretmenSinifIliskileri", header, record[header]);
+    });
+    relationSheet.appendRow(row);
+    return rowToObject("OgretmenSinifIliskileri", relationHeaders, row);
+  } finally {
+    lock.releaseLock();
+  }
 }
 
 

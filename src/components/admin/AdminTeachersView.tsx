@@ -70,6 +70,8 @@ export const AdminTeachersView: React.FC<AdminTeachersViewProps> = ({ onSelectTe
   const [selectedTeacherForAssign, setSelectedTeacherForAssign] = useState<string | null>(null);
   const [assignClassId, setAssignClassId] = useState('');
   const [assignSubjectId, setAssignSubjectId] = useState('');
+  const [isAssigning, setIsAssigning] = useState(false);
+  const isAssigningRef = useRef(false);
 
   // Form State
   const [firstName, setFirstName] = useState('');
@@ -174,12 +176,23 @@ export const AdminTeachersView: React.FC<AdminTeachersViewProps> = ({ onSelectTe
 
   const handleAssignSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!selectedTeacherForAssign) return;
+    if (isAssigningRef.current || !selectedTeacherForAssign) return;
+    const selectedTeacher = teacherProfiles.find((teacher) => teacher.id === selectedTeacherForAssign);
+    if (!selectedTeacher?.branchSubjectId) {
+      setFormError('Seçilen öğretmenin geçerli bir branş profili bulunamadı.');
+      return;
+    }
+    if (assignSubjectId !== selectedTeacher.branchSubjectId) {
+      setFormError('Öğretmen yalnızca kendi profilindeki branşa atanabilir.');
+      return;
+    }
     if (!classes.some((classItem) => classItem.id === assignClassId) || !subjects.some((subject) => subject.id === assignSubjectId)) {
       setFormError('Atama için geçerli bir şube ve ders seçin.');
       return;
     }
 
+    isAssigningRef.current = true;
+    setIsAssigning(true);
     try {
       await assignTeacherToClass(selectedTeacherForAssign, assignClassId, assignSubjectId);
       setShowAssignModal(false);
@@ -188,6 +201,9 @@ export const AdminTeachersView: React.FC<AdminTeachersViewProps> = ({ onSelectTe
       setTimeout(() => setSuccessToast(''), 4000);
     } catch (err: any) {
       setFormError(err.message || 'Atama sırasında bir hata oluştu.');
+    } finally {
+      isAssigningRef.current = false;
+      setIsAssigning(false);
     }
   };
 
@@ -378,7 +394,7 @@ export const AdminTeachersView: React.FC<AdminTeachersViewProps> = ({ onSelectTe
                           onClick={() => {
                             setFormError('');
                             setAssignClassId(classes[0]?.id ?? '');
-                            setAssignSubjectId(subjects[0]?.id ?? '');
+                            setAssignSubjectId(tp.branchSubjectId);
                             setSelectedTeacherForAssign(tp.id);
                             setShowAssignModal(true);
                           }}
@@ -566,12 +582,15 @@ export const AdminTeachersView: React.FC<AdminTeachersViewProps> = ({ onSelectTe
                 <label className="block text-xs font-semibold text-slate-700 mb-1">Ders / Branş</label>
                 <select
                   value={assignSubjectId}
-                  onChange={(e) => setAssignSubjectId(e.target.value)}
+                  disabled={isAssigning}
                   className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-purple-500"
                 >
-                  {subjects.map((s) => (
-                    <option key={s.id} value={s.id}>{s.name}</option>
-                  ))}
+                  {(() => {
+                    const subject = subjects.find((item) => item.id === assignSubjectId);
+                    return subject
+                      ? <option value={subject.id}>{subject.name}</option>
+                      : <option value="">Branş bulunamadı</option>;
+                  })()}
                 </select>
               </div>
 
@@ -585,9 +604,10 @@ export const AdminTeachersView: React.FC<AdminTeachersViewProps> = ({ onSelectTe
                 </button>
                 <button
                   type="submit"
+                  disabled={isAssigning}
                   className="px-4 py-2 text-xs font-semibold bg-purple-600 hover:bg-purple-700 text-white rounded-xl shadow-xs transition-colors"
                 >
-                  Atamayı Kaydet
+                  {isAssigning ? 'Atanıyor...' : 'Atamayı Kaydet'}
                 </button>
               </div>
             </form>

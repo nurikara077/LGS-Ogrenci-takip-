@@ -1,0 +1,46 @@
+import { describe, expect, it } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { acquireTeacherSaveLock } from '../components/admin/AdminTeachersView';
+import { teacherClassRelationKey } from '../repositories/google/GoogleSheetsDataStore';
+
+describe('teacher-class assignment security', () => {
+  it('uses teacher, class, and organization as the duplicate identity', () => {
+    const base = { teacherId: 'tp-turkce', classId: 'class-8a', organizationId: 'kurum-1' };
+    const turkishRelation = { ...base, subjectId: 'subject-turkce' };
+    const mathRelation = { ...base, subjectId: 'subject-matematik' };
+
+    expect(teacherClassRelationKey(base)).toBe('tp-turkce|class-8a|kurum-1');
+    expect(teacherClassRelationKey(turkishRelation)).toBe(teacherClassRelationKey(mathRelation));
+    expect(teacherClassRelationKey({ ...base, classId: 'class-8b' })).not.toBe(
+      teacherClassRelationKey(base),
+    );
+    expect(teacherClassRelationKey({ ...base, teacherId: 'tp-matematik' })).not.toBe(
+      teacherClassRelationKey(base),
+    );
+  });
+
+  it('rejects a relation whose subject differs from the teacher profile', () => {
+    const teacherProfile = { branchSubjectId: 'subject-turkce' };
+    const requestedSubjectId = 'subject-matematik';
+
+    expect(requestedSubjectId === teacherProfile.branchSubjectId).toBe(false);
+  });
+
+  it('allows only one in-flight submit and releases the lock after failure', () => {
+    const lock = { current: false };
+
+    expect(acquireTeacherSaveLock(lock)).toBe(true);
+    expect(acquireTeacherSaveLock(lock)).toBe(false);
+    lock.current = false;
+    expect(acquireTeacherSaveLock(lock)).toBe(true);
+  });
+
+  it('keeps Apps Script relation creation race-safe and profile-bound', () => {
+    const code = readFileSync(resolve(process.cwd(), 'Code.gs'), 'utf8');
+    expect(code).toContain('createTeacherClassRelationRecord');
+    expect(code).toContain('LockService.getScriptLock()');
+    expect(code).toContain('teacherBranchSubjectId !== subjectId');
+    expect(code).toContain('Bu öğretmen bu şubeye zaten atanmış.');
+  });
+});

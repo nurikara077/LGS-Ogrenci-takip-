@@ -214,7 +214,11 @@ async function getSheetUsers(): Promise<Record<string, unknown>[]> {
   return extractRows(await sheetsRequest({action: 'list', entity: 'Kullanicilar'}));
 }
 
-async function findTeacherDuplicate(email: string, requestedId: string): Promise<{duplicateEmail: boolean; duplicateId: boolean}> {
+async function findTeacherDuplicate(email: string, requestedId: string): Promise<{
+  duplicateEmail: boolean;
+  duplicateId: boolean;
+  existingUser?: Record<string, unknown>;
+}> {
   const payload = await sheetsRequest({
     action: 'find-user-by-email',
     entity: 'Kullanicilar',
@@ -228,11 +232,14 @@ async function findTeacherDuplicate(email: string, requestedId: string): Promise
     ? (payload as {data?: unknown}).data
     : undefined;
   const result = data && typeof data === 'object'
-    ? data as {duplicateEmail?: unknown; duplicateId?: unknown}
+    ? data as {duplicateEmail?: unknown; duplicateId?: unknown; existingUser?: unknown}
     : {};
   return {
     duplicateEmail: result.duplicateEmail === true,
     duplicateId: result.duplicateId === true,
+    existingUser: result.existingUser && typeof result.existingUser === 'object'
+      ? result.existingUser as Record<string, unknown>
+      : undefined,
   };
 }
 
@@ -430,6 +437,17 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             ? await findTeacherDuplicate(canonicalEmail, requestedUserId)
             : undefined;
           if (duplicate?.duplicateEmail) {
+            const existingUser = duplicate.existingUser;
+            if (existingUser && String(existingUser.role ?? '') === 'TEACHER'
+              && String(existingUser.organizationId ?? '') === TEACHER_ORGANIZATION_ID
+              && parseBoolean(existingUser.isActive, true)) {
+              return res.status(200).json({
+                success: true,
+                user: safeUser(existingUser),
+                created: false,
+                recovery: true,
+              });
+            }
             return res.status(409).json({success: false, error: 'Bu e-posta ile aktif bir öğretmen zaten kayıtlı.'});
           }
           if (duplicate?.duplicateId) {
@@ -484,7 +502,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         );
         if (existingActive) {
           if (role === 'TEACHER') {
-            return res.status(409).json({success: false, error: 'Bu e-posta ile aktif bir öğretmen zaten kayıtlı.'});
+            return res.status(200).json({success: true, user: safeUser(existingActive), created: false, recovery: true});
           }
           return res.status(200).json({success: true, user: safeUser(existingActive), created: false});
         }

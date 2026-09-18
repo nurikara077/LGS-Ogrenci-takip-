@@ -622,6 +622,10 @@ class GoogleTeacherRepository extends GoogleSheetsRepository<TeacherProfile> imp
   }
 }
 
+export function teacherClassRelationKey(item: Pick<TeacherClassRelation, 'teacherId' | 'classId' | 'organizationId'>): string {
+  return [item.teacherId, item.classId, item.organizationId || 'kurum-1'].join('|');
+}
+
 class GoogleTeacherClassRelationRepository extends GoogleSheetsRepository<TeacherClassRelation> implements ITeacherClassRelationRepository {
   private readonly pendingKeys = new Set<string>();
 
@@ -629,17 +633,17 @@ class GoogleTeacherClassRelationRepository extends GoogleSheetsRepository<Teache
     super('OgretmenSinifIliskileri', mapTeacherClassRelation, ['list', 'get', 'create', 'delete']);
   }
 
-  private key(item: Pick<TeacherClassRelation, 'teacherId' | 'classId' | 'subjectId' | 'organizationId'>): string {
-    return [item.teacherId, item.classId, item.subjectId, item.organizationId || 'kurum-1'].join('|');
+  private key(item: Pick<TeacherClassRelation, 'teacherId' | 'classId' | 'organizationId'>): string {
+    return teacherClassRelationKey(item);
   }
 
   override async create(item: Omit<TeacherClassRelation, 'id'> & { id?: string }): Promise<TeacherClassRelation> {
     const key = this.key(item);
-    if (this.pendingKeys.has(key)) throw new Error('Bu öğretmen, sınıf ve ders için aktif atama zaten mevcut.');
+    if (this.pendingKeys.has(key)) throw new Error('Bu öğretmen bu şubeye zaten atanmış.');
     this.pendingKeys.add(key);
     try {
       const existing = await this.getAllFresh((relation) => relation.isActive !== false && this.key(relation) === key);
-      if (existing.length > 0) throw new Error('Bu öğretmen, sınıf ve ders için aktif atama zaten mevcut.');
+      if (existing.length > 0) throw new Error('Bu öğretmen bu şubeye zaten atanmış.');
       const { organizationId: _organizationId, isActive: _isActive, updatedAt: _updatedAt, ...sheetItem } = item;
       return super.create(sheetItem);
     } finally {

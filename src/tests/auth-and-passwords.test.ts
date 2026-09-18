@@ -86,6 +86,89 @@ describe('/api/auth create-user kimlik bilgisi kalıcılığı', () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
+  it('eksik profil recovery adayı için mevcut öğretmen hesabını yeniden kullanır', async () => {
+    vi.stubEnv('GOOGLE_SHEETS_API_TOKEN', 'test-token');
+    vi.stubEnv('GOOGLE_SHEETS_API_URL', 'https://example.test/apps-script');
+    const existingUser = {
+      id: 'user-existing-teacher',
+      email: 'eksik.profil@tarhankoleji.k12.tr',
+      fullName: 'Eksik Profil',
+      role: 'TEACHER',
+      organizationId: 'kurum-1',
+      isActive: true,
+      mustChangePassword: true,
+      passwordHash: 'pbkdf2$120000$secret',
+    };
+    const fetchMock = vi.fn(async (_url: string | URL | Request, options?: RequestInit) => {
+      const body = JSON.parse(String(options?.body)) as {action: string};
+      if (body.action === 'find-user-by-email') {
+        return {ok: true, json: async () => ({
+          success: true,
+          data: {duplicateEmail: true, duplicateId: false, existingUser},
+        })};
+      }
+      return {ok: true, json: async () => ({success: true, data: []})};
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    const result = createMockResponse();
+
+    await authHandler({method: 'POST', body: {
+      action: 'create-user',
+      id: 'user-new-request',
+      fullName: 'Eksik Profil',
+      role: 'TEACHER',
+      organizationId: 'kurum-1',
+    }}, result);
+
+    expect(result.statusCode).toBe(200);
+    expect(result.body).toMatchObject({
+      success: true,
+      created: false,
+      recovery: true,
+      user: {id: 'user-existing-teacher', email: existingUser.email},
+    });
+    expect(result.body).not.toHaveProperty('user.passwordHash');
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('recovery responseu farklı rol veya organizasyon bilgisine güvenmez', async () => {
+    vi.stubEnv('GOOGLE_SHEETS_API_TOKEN', 'test-token');
+    vi.stubEnv('GOOGLE_SHEETS_API_URL', 'https://example.test/apps-script');
+    const fetchMock = vi.fn(async (_url: string | URL | Request, options?: RequestInit) => {
+      const body = JSON.parse(String(options?.body)) as {action: string};
+      if (body.action === 'find-user-by-email') {
+        return {ok: true, json: async () => ({
+          success: true,
+          data: {
+            duplicateEmail: true,
+            duplicateId: false,
+            existingUser: {
+              id: 'user-foreign',
+              email: 'foreign@example.test',
+              role: 'STUDENT',
+              organizationId: 'other-org',
+              isActive: true,
+            },
+          },
+        })};
+      }
+      return {ok: true, json: async () => ({success: true, data: []})};
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    const result = createMockResponse();
+
+    await authHandler({method: 'POST', body: {
+      action: 'create-user',
+      id: 'user-new-request',
+      fullName: 'Foreign User',
+      role: 'TEACHER',
+      organizationId: 'kurum-1',
+    }}, result);
+
+    expect(result.statusCode).toBe(409);
+    expect(result.body).toEqual({success: false, error: 'Bu e-posta ile aktif bir öğretmen zaten kayıtlı.'});
+  });
+
   it('öğretmen oluştururken org-1 fallback organizasyonunu reddeder', async () => {
     vi.stubEnv('GOOGLE_SHEETS_API_TOKEN', 'test-token');
     const fetchMock = vi.fn();
