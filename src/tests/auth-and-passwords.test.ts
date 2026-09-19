@@ -435,6 +435,27 @@ describe('/api/auth login kararlılığı', () => {
     });
   });
 
+  it('Google Sheets HTTP 200 ile başarısız JSON döndürürse güvenli error alanını korur', async () => {
+    vi.stubEnv('GOOGLE_SHEETS_API_TOKEN', 'test-token');
+    vi.stubGlobal('fetch', vi.fn(async () => ({
+      ok: true,
+      status: 200,
+      headers: new Headers({'Content-Type': 'application/json'}),
+      text: async () => JSON.stringify({success: false, error: 'TEST_ERROR'}),
+    })));
+    const result = mockResponse();
+
+    await authHandler({method: 'POST', body: {
+      email: 'ogrenci@tarhankoleji.k12.tr', password: '12345',
+    }}, result);
+
+    expect(result.statusCode).toBe(503);
+    expect(result.body).toEqual({
+      success: false,
+      error: 'TEST_ERROR',
+    });
+  });
+
   it('Google Sheets isteği iptal edilirse timeout hatasını JSON olarak verir', async () => {
     vi.stubEnv('GOOGLE_SHEETS_API_TOKEN', 'test-token');
     const abortError = new Error('aborted');

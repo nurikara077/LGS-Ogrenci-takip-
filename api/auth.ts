@@ -140,6 +140,23 @@ function logDuplicateActiveEmail(email: string, action: 'login' | 'change-passwo
   console.error('DUPLICATE_ACTIVE_EMAIL', {action, email, count});
 }
 
+function sanitizeSheetsError(message: string): string {
+  let sanitized = message.trim();
+  const configuredSecrets = [
+    process.env.GOOGLE_SHEETS_API_TOKEN,
+    process.env.ACTOR_ASSERTION_SECRET,
+  ].filter((value): value is string => Boolean(value));
+
+  for (const secret of configuredSecrets) {
+    sanitized = sanitized.split(secret).join('[REDACTED]');
+  }
+
+  return sanitized.replace(
+    /\b(passwordHash|password|cookie|session|actorAssertion|token|secret)\b\s*[:=]\s*["']?[^,\s}"']+/gi,
+    '$1=[REDACTED]',
+  );
+}
+
 async function sheetsRequest(payload: Record<string, unknown>): Promise<unknown> {
   const token = process.env.GOOGLE_SHEETS_API_TOKEN;
   if (!token) throw new Error('Google Sheets kimlik doğrulaması server ortamında yapılandırılmamış.');
@@ -172,7 +189,15 @@ async function sheetsRequest(payload: Record<string, unknown>): Promise<unknown>
       throw new Error(`Google Sheets servisi geçersiz JSON veri yapısı döndürdü (HTTP ${response.status}).`);
     }
     if (!response.ok || (parsed && typeof parsed === 'object' && 'success' in parsed && parsed.success === false)) {
-      throw new Error(`Google Sheets kimlik doğrulama isteği başarısız oldu (HTTP ${response.status}).`);
+      const upstreamError = 'error' in parsed && typeof parsed.error === 'string'
+        ? sanitizeSheetsError(parsed.error)
+        : '';
+      const message = upstreamError || `Google Sheets kimlik doğrulama isteği başarısız oldu (HTTP ${response.status}).`;
+      console.error('GOOGLE_SHEETS_AUTH_SERVICE_ERROR', {
+        status: response.status,
+        error: message,
+      });
+      throw new Error(message);
     }
     return parsed;
   } catch (error) {
