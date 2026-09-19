@@ -1,5 +1,5 @@
-import {sessionUserId} from './session';
-import {createActorAssertion} from './actorAssertion';
+import {sessionUserId} from './session.js';
+import {createActorAssertion} from './actorAssertion.js';
 
 type VercelRequest = { method?: string; body?: unknown; headers?: Record<string, string | string[] | undefined> };
 type VercelResponse = {
