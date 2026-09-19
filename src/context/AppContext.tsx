@@ -136,6 +136,8 @@ interface AppContextType {
     status: 'ACTIVE' | 'INACTIVE';
   }) => Promise<TeacherProfile>;
   updateStudentProfile: (studentId: string, updates: Partial<StudentProfile>) => Promise<void>;
+  assignTeacherToStudent: (teacherId: string, studentId: string) => Promise<TeacherStudentRelation>;
+  unassignTeacherFromStudent: (relationId: string) => Promise<void>;
 
   addResource: (resourceData: {
     subjectId: string;
@@ -1503,6 +1505,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     isIndependent: boolean;
   }): Promise<StudentProfile> => {
     const trimmedFullName = data.fullName.trim();
+    if (!data.isIndependent && !data.classId) {
+      throw new Error('Kurum sınıfı öğrencisi için sınıf seçimi zorunludur.');
+    }
     const duplicateCheckEmail = normalizeEmail(
       data.email || createUniqueUserEmail(trimmedFullName, [])
     );
@@ -1521,8 +1526,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
     const newUserId = `user-student-${Date.now()}`;
     const requestedEmail = createUniqueUserEmail(trimmedFullName, users.map((user) => user.email));
-    const targetOrgId = data.isIndependent ? undefined : 'kurum-1';
-    const targetClassId = data.classId || 'class-8a';
+    const targetOrgId = resolveWriteOrganizationId(currentUser.organizationId);
+    const targetClassId = data.isIndependent ? undefined : data.classId;
     let newUser: User = {
       id: newUserId,
       email: data.email ? normalizeEmail(data.email) : requestedEmail,
@@ -3842,6 +3847,70 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return persistedRelation;
   };
 
+  const assignTeacherToStudent = async (teacherId: string, studentId: string): Promise<TeacherStudentRelation> => {
+    if (currentUser.role !== 'INSTITUTE_ADMIN') {
+      throw new Error('Yalnızca kurum yöneticisi bireysel öğrenci atayabilir.');
+    }
+    const organizationId = resolveWriteOrganizationId(currentUser.organizationId);
+    const teacher = teacherProfiles.find((profile) => profile.id === teacherId);
+    const teacherUser = teacher ? users.find((user) => user.id === teacher.userId) : undefined;
+    const student = studentProfiles.find((profile) => profile.id === studentId);
+    if (!teacher || !teacherUser || teacherUser.isActive === false) {
+      throw new Error('Aktif öğretmen bulunamadı.');
+    }
+    if (!student || student.classId) {
+      throw new Error('Yalnızca bireysel öğrenciler atanabilir.');
+    }
+    if (!organizationIdsMatch(teacher.organizationId ?? teacherUser.organizationId, organizationId)
+      || !organizationIdsMatch(student.organizationId, organizationId)) {
+      throw new Error('Öğretmen ve öğrenci aynı kurumda olmalıdır.');
+    }
+    const duplicate = teacherStudentRelations.find((relation) =>
+      relation.teacherId === teacherId
+      && relation.studentId === studentId
+      && relation.relationType === 'PRIVATE_TUTOR'
+      && relation.isActive !== false
+      && organizationIdsMatch(relation.organizationId, organizationId)
+    );
+    if (duplicate) throw new Error('Bu bireysel öğrenci öğretmene zaten atanmış.');
+    const relation: TeacherStudentRelation = {
+      id: `tsr-${Date.now()}`,
+      teacherId,
+      studentId,
+      organizationId,
+      relationType: 'PRIVATE_TUTOR',
+      isActive: true,
+    };
+    const persisted = IS_GOOGLE_SHEETS_PROVIDER
+      ? await dataStore.teacherStudentRelations.create(relation)
+      : relation;
+    setTeacherStudentRelations((previous) => [
+      ...previous.filter((item) => item.id !== persisted.id),
+      persisted,
+    ]);
+    if (IS_GOOGLE_SHEETS_PROVIDER) markGoogleSnapshotDirty();
+    return persisted;
+  };
+
+  const unassignTeacherFromStudent = async (relationId: string): Promise<void> => {
+    if (currentUser.role !== 'INSTITUTE_ADMIN') {
+      throw new Error('Yalnızca kurum yöneticisi bireysel öğrenci atamasını kaldırabilir.');
+    }
+    const relation = teacherStudentRelations.find((item) => item.id === relationId);
+    if (!relation || relation.relationType !== 'PRIVATE_TUTOR') {
+      throw new Error('Bireysel öğrenci ataması bulunamadı.');
+    }
+    if (!organizationIdsMatch(relation.organizationId, resolveWriteOrganizationId(currentUser.organizationId))) {
+      throw new Error('Atama farklı kuruma ait.');
+    }
+    const updated = {...relation, isActive: false};
+    if (IS_GOOGLE_SHEETS_PROVIDER) {
+      await dataStore.teacherStudentRelations.update(relationId, {isActive: false});
+      markGoogleSnapshotDirty();
+    }
+    setTeacherStudentRelations((previous) => previous.map((item) => item.id === relationId ? updated : item));
+  };
+
   const removeTeacherFromClass = (relationId: string) => {
     setTeacherClassRelations((prev) => prev.filter((r) => r.id !== relationId));
   };
@@ -4407,6 +4476,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         addClass,
         addSubject,
         assignTeacherToClass,
+        assignTeacherToStudent,
+        unassignTeacherFromStudent,
         removeTeacherFromClass,
         canTeacherAccessStudent,
         canTeacherModifyStudent,

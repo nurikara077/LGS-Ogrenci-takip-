@@ -3302,6 +3302,43 @@ function handleAuthorizedRequest(body, verifiedAssertion) {
   if (["create", "update", "delete"].indexOf(action) === -1) throw new Error("Desteklenmeyen işlem.");
   const current = action === "create" ? null : auth.requireRow(entity, body.id);
   const prepared = Object.assign({}, data);
+  if (entity === "OgretmenOgrenciIliskileri") {
+    const candidate = Object.assign({}, current || {}, prepared);
+    const relationType = String(candidate.relationType || candidate.iliskiTuru || "");
+    if (relationType === "PRIVATE_TUTOR" && parseLookupBoolean(candidate.isActive, true)) {
+      if (auth.actor.role !== "INSTITUTE_ADMIN") throw new Error("Bireysel öğrenci atamasını yalnızca kurum yöneticisi yapabilir.");
+      const teacherId = auth.field(candidate, SCOPE_TEACHER_FIELDS);
+      const studentId = auth.field(candidate, SCOPE_STUDENT_FIELDS);
+      const teacher = auth.rows("Ogretmenler").find(function(row) { return auth.id(row) === teacherId; });
+      const student = auth.rows("Ogrenciler").find(function(row) { return auth.id(row) === studentId; });
+      const teacherUser = teacher && auth.rows("Kullanicilar").find(function(row) {
+        return auth.id(row) === auth.field(teacher, SCOPE_USER_FIELDS);
+      });
+      if (!teacher || !student || !teacherUser
+        || String(teacherUser.role || "") !== "TEACHER"
+        || !parseLookupBoolean(teacherUser.isActive, false)) {
+        throw new Error("Aktif öğretmen bulunamadı.");
+      }
+      if (auth.tenant("Ogretmenler", teacher) !== auth.organizationId
+        || auth.tenant("Ogrenciler", student) !== auth.organizationId) {
+        throw new Error("Öğretmen ve öğrenci aynı kurumda olmalıdır.");
+      }
+      if (auth.field(student, ["classId", "sinifId"])) throw new Error("PRIVATE_TUTOR öğrencisinin sınıfı olamaz.");
+      const duplicate = auth.rows("OgretmenOgrenciIliskileri").some(function(row) {
+        return (!current || auth.id(row) !== auth.id(current))
+          && parseLookupBoolean(row.isActive, true)
+          && auth.field(row, SCOPE_TEACHER_FIELDS) === teacherId
+          && auth.field(row, SCOPE_STUDENT_FIELDS) === studentId
+          && String(row.relationType || row.iliskiTuru || "") === "PRIVATE_TUTOR"
+          && auth.tenant("OgretmenOgrenciIliskileri", row) === auth.organizationId;
+      });
+      if (duplicate) throw new Error("Bu bireysel öğrenci öğretmene zaten atanmış.");
+      prepared.organizationId = auth.organizationId;
+      if (action === "create" && !auth.id(prepared)) prepared.id = "tsr-" + new Date().getTime();
+      prepared.relationType = "PRIVATE_TUTOR";
+      prepared.isActive = true;
+    }
+  }
   // Only root records store a tenant. Child rows derive it through existing links.
   if (action === "create" && ["Kullanicilar", "Siniflar", "Kaynaklar", "Dersler", "UygulamaAyarlari"].indexOf(entity) !== -1
     && !auth.field(prepared, ["organizationId", "institutionId", "kurumId"])) prepared.organizationId = auth.organizationId;

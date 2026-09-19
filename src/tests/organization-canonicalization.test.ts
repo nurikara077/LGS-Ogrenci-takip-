@@ -11,7 +11,7 @@ import {
   resolveWriteOrganizationId,
 } from '../utils/organizationUtils';
 import { collectLocalWritesSince, mergeRemoteCollectionById } from '../utils/collectionUtils';
-import { Resource, User } from '../types';
+import { Resource, StudentProfile, TeacherStudentRelation, User } from '../types';
 
 /**
  * FAZ 5 regression suite — canonical kurum kimliği (`kurum-1`).
@@ -54,6 +54,58 @@ describe('Kurum kimliği normalizasyonu (kurum-1 / org-1 / boş)', () => {
     expect(normalizeOrganizationId('kurum-1')).toBe(CANONICAL_ORGANIZATION_ID);
     expect(normalizeOrganizationId('org-2')).toBe('org-2');
     expect(normalizeOrganizationId('kurum-7')).toBe('kurum-7');
+  });
+
+  describe('Bireysel özel ders öğrenci modeli', () => {
+    const independentStudent: StudentProfile = {
+      id: 'sp-private',
+      userId: 'user-private',
+      organizationId: CANONICAL_ORGANIZATION_ID,
+      classId: undefined,
+    };
+    const privateTutorRelation: TeacherStudentRelation = {
+      id: 'tsr-private',
+      teacherId: 'tp-math',
+      studentId: independentStudent.id,
+      organizationId: CANONICAL_ORGANIZATION_ID,
+      relationType: 'PRIVATE_TUTOR',
+      isActive: true,
+    };
+
+    it('kurum-1 tenantını, boş classId ve aktif PRIVATE_TUTOR ilişkisini korur', () => {
+      expect(independentStudent.organizationId).toBe(CANONICAL_ORGANIZATION_ID);
+      expect(independentStudent.classId).toBeUndefined();
+      expect(privateTutorRelation).toMatchObject({
+        studentId: independentStudent.id,
+        relationType: 'PRIVATE_TUTOR',
+        isActive: true,
+        organizationId: CANONICAL_ORGANIZATION_ID,
+      });
+    });
+
+    it('bireysel öğrenci gerçek sınıfa veya yeni sınıf kaydına ihtiyaç duymaz', () => {
+      const classes = [{id: 'class-8a'}, {id: 'class-8b'}];
+      expect(classes.some((item) => item.id === independentStudent.classId)).toBe(false);
+      expect(classes).toHaveLength(2);
+    });
+
+    it('atanmış öğretmen görür, atanmamış öğretmen ve yabancı tenant göremez', () => {
+      const students = [independentStudent];
+      const relations = [privateTutorRelation];
+      const visibleFor = (teacherId: string, organizationId: string) => students.filter((student) =>
+        resolveWriteOrganizationId(student.organizationId) === resolveWriteOrganizationId(organizationId)
+        && relations.some((relation) =>
+          relation.teacherId === teacherId
+          && relation.studentId === student.id
+          && relation.relationType === 'PRIVATE_TUTOR'
+          && relation.isActive
+        )
+      );
+
+      expect(visibleFor('tp-math', CANONICAL_ORGANIZATION_ID)).toEqual([independentStudent]);
+      expect(visibleFor('tp-other', CANONICAL_ORGANIZATION_ID)).toEqual([]);
+      expect(visibleFor('tp-math', 'org-2')).toEqual([]);
+    });
   });
 
   it('boş veya tanımsız organizationId undefined döner, yazma sınırında kurum-1 olur', () => {

@@ -178,6 +178,51 @@ describe('trusted session boundary', () => {
       expect.objectContaining({id: 'tp-new', organizationId: 'kurum-1'}),
     ]));
   });
+  it('allows admins to create private-tutor relations without class assignments', () => {
+    const f = fixture();
+    f.tables.Kullanicilar.push({
+      id: 'private-user',
+      role: 'STUDENT',
+      organizationId: 'a',
+      isActive: true,
+    });
+    f.tables.Ogrenciler.push({
+      id: 'private-student',
+      userId: 'private-user',
+      organizationId: 'a',
+    });
+
+    const created = f.request('admin-a', {
+      action: 'create',
+      entity: 'OgretmenOgrenciIliskileri',
+      data: {
+        teacherId: 'ta',
+        studentId: 'private-student',
+        relationType: 'PRIVATE_TUTOR',
+        isActive: true,
+      },
+    });
+    expect(created.success).toBe(true);
+    expect(created.data).toMatchObject({
+      teacherId: 'ta',
+      studentId: 'private-student',
+      organizationId: 'a',
+      relationType: 'PRIVATE_TUTOR',
+      isActive: true,
+    });
+
+    const duplicate = f.request('admin-a', {
+      action: 'create',
+      entity: 'OgretmenOgrenciIliskileri',
+      data: {
+        teacherId: 'ta',
+        studentId: 'private-student',
+        relationType: 'PRIVATE_TUTOR',
+        isActive: true,
+      },
+    });
+    expect(duplicate.success).toBe(false);
+  });
   it('requires a session to create accounts', async () => {
     const fetch = vi.fn(); vi.stubGlobal('fetch', fetch); const res = response();
     await authHandler({method: 'POST', body: {action: 'create-user', fullName: 'X', role: 'STUDENT'}}, res);

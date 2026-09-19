@@ -58,8 +58,12 @@ export const AdminTeachersView: React.FC<AdminTeachersViewProps> = ({ onSelectTe
     subjects, 
     classes, 
     teacherClassRelations, 
+    studentProfiles,
+    teacherStudentRelations,
     addTeacher,
     assignTeacherToClass,
+    assignTeacherToStudent,
+    unassignTeacherFromStudent,
     getTeacherStudents
   } = useApp();
 
@@ -71,6 +75,8 @@ export const AdminTeachersView: React.FC<AdminTeachersViewProps> = ({ onSelectTe
   const [assignClassId, setAssignClassId] = useState('');
   const [assignSubjectId, setAssignSubjectId] = useState('');
   const [isAssigning, setIsAssigning] = useState(false);
+  const [showStudentAssignModal, setShowStudentAssignModal] = useState(false);
+  const [assignStudentId, setAssignStudentId] = useState('');
   const isAssigningRef = useRef(false);
 
   // Form State
@@ -203,6 +209,32 @@ export const AdminTeachersView: React.FC<AdminTeachersViewProps> = ({ onSelectTe
       setFormError(err.message || 'Atama sırasında bir hata oluştu.');
     } finally {
       isAssigningRef.current = false;
+      setIsAssigning(false);
+    }
+  };
+
+  const assignedPrivateStudents = selectedTeacherForAssign
+    ? teacherStudentRelations.filter((relation) =>
+      relation.teacherId === selectedTeacherForAssign
+      && relation.relationType === 'PRIVATE_TUTOR'
+      && relation.isActive !== false
+    )
+    : [];
+  const independentStudents = studentProfiles.filter((profile) =>
+    !profile.classId && organizationIdsMatch(profile.organizationId, currentUser.organizationId)
+  );
+
+  const handleStudentAssignSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedTeacherForAssign || !assignStudentId || isAssigning) return;
+    setFormError('');
+    setIsAssigning(true);
+    try {
+      await assignTeacherToStudent(selectedTeacherForAssign, assignStudentId);
+      setAssignStudentId('');
+    } catch (err: any) {
+      setFormError(err.message || 'Öğrenci ataması sırasında hata oluştu.');
+    } finally {
       setIsAssigning(false);
     }
   };
@@ -403,6 +435,18 @@ export const AdminTeachersView: React.FC<AdminTeachersViewProps> = ({ onSelectTe
                           <Plus className="w-3 h-3" />
                           <span>Şube Ata</span>
                         </button>
+                        <button
+                          onClick={() => {
+                            setFormError('');
+                            setAssignStudentId('');
+                            setSelectedTeacherForAssign(tp.id);
+                            setShowStudentAssignModal(true);
+                          }}
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold text-blue-700 hover:bg-blue-50 border border-blue-200 transition-colors"
+                        >
+                          <Users className="w-3 h-3" />
+                          <span>Öğrenci Ata</span>
+                        </button>
                       </td>
                     </tr>
                   );
@@ -563,6 +607,66 @@ export const AdminTeachersView: React.FC<AdminTeachersViewProps> = ({ onSelectTe
               {formError && (
                 <div className="p-3 bg-rose-50 border border-rose-200 rounded-xl text-xs text-rose-700 font-medium">
                   {formError}
+                </div>
+              )}
+
+              {showStudentAssignModal && selectedTeacherForAssign && (
+                <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs">
+                  <div className="bg-white w-full max-w-md rounded-2xl shadow-xl border border-slate-200 p-6 animate-in fade-in zoom-in-95 duration-150">
+                    <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+                      <h3 className="text-base font-bold text-slate-900">Bireysel Öğrenciler</h3>
+                      <button onClick={() => setShowStudentAssignModal(false)} className="p-1 text-slate-400 hover:text-slate-600 rounded-lg hover:bg-slate-100">
+                        <X className="w-5 h-5" />
+                      </button>
+                    </div>
+                    {formError && <div className="mt-3 p-3 bg-rose-50 border border-rose-200 rounded-xl text-xs text-rose-700 font-medium">{formError}</div>}
+                    <div className="mt-4 space-y-3">
+                      <form onSubmit={handleStudentAssignSubmit} className="flex gap-2">
+                        <select
+                          value={assignStudentId}
+                          onChange={(event) => setAssignStudentId(event.target.value)}
+                          className="min-w-0 flex-1 px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm"
+                        >
+                          <option value="">Bireysel öğrenci seçin</option>
+                          {independentStudents
+                            .filter((student) => !assignedPrivateStudents.some((relation) => relation.studentId === student.id))
+                            .map((student) => {
+                              const user = users.find((item) => item.id === student.userId);
+                              return <option key={student.id} value={student.id}>{user?.fullName || student.id}</option>;
+                            })}
+                        </select>
+                        <button type="submit" disabled={!assignStudentId || isAssigning} className="px-3 py-2 bg-blue-600 text-white rounded-xl text-xs font-semibold disabled:opacity-50">
+                          Ata
+                        </button>
+                      </form>
+                      <div className="space-y-2">
+                        {assignedPrivateStudents.length === 0
+                          ? <p className="text-xs text-slate-500">Henüz bireysel öğrenci atanmadı.</p>
+                          : assignedPrivateStudents.map((relation) => {
+                            const student = studentProfiles.find((profile) => profile.id === relation.studentId);
+                            const user = student ? users.find((item) => item.id === student.userId) : undefined;
+                            return (
+                              <div key={relation.id} className="flex items-center justify-between rounded-xl border border-slate-200 px-3 py-2">
+                                <span className="text-sm text-slate-700">{user?.fullName || relation.studentId}</span>
+                                <button
+                                  type="button"
+                                  onClick={async () => {
+                                    try {
+                                      await unassignTeacherFromStudent(relation.id);
+                                    } catch (err: any) {
+                                      setFormError(err.message || 'Atama kaldırılamadı.');
+                                    }
+                                  }}
+                                  className="text-xs font-semibold text-rose-600 hover:text-rose-700"
+                                >
+                                  Kaldır
+                                </button>
+                              </div>
+                            );
+                          })}
+                      </div>
+                    </div>
+                  </div>
                 </div>
               )}
               <div>
