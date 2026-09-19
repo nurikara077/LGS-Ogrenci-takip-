@@ -869,19 +869,35 @@ function findUserByEmail(
     return result;
   }
 
-  const values =
-    sheet
-      .getRange(
-        2,
-        firstColumn + 1,
-        lastRow - 1,
-        lastColumn - firstColumn + 1
-      )
-      .getValues();
+  const matchingRows = {};
+  const findMatchingRows = (header, value) => {
+    if (!header || value == null || String(value) === "") return;
+    const column = headers.indexOf(header) + 1;
+    const ranges = sheet
+      .getRange(2, column, lastRow - 1, 1)
+      .createTextFinder(String(value))
+      .matchEntireCell(true)
+      .matchCase(false)
+      .findAll();
+    ranges.forEach(range => {
+      matchingRows[range.getRow()] = true;
+    });
+  };
 
-  values.forEach(row => {
-    const valueAt = header =>
-      row[headers.indexOf(header) - firstColumn];
+  findMatchingRows(emailHeader, email);
+  findMatchingRows(idHeader, requestedId);
+
+  Object.keys(matchingRows).forEach(rowNumber => {
+    const row =
+      sheet
+        .getRange(
+          Number(rowNumber),
+          1,
+          1,
+          headers.length
+        )
+        .getValues()[0];
+    const valueAt = header => row[headers.indexOf(header)];
 
     const rowEmail =
       normalizeLookupEmail(

@@ -434,7 +434,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
       const actorId = sessionUserId(req);
       if (!actorId) return res.status(401).json({success: false, error: 'Authenticated session required.'});
-      const actorUsers = process.env.GOOGLE_SHEETS_API_TOKEN ? await getSheetUsers() : localStoreUsers;
+      const actorUsers = process.env.GOOGLE_SHEETS_API_TOKEN
+        ? [extractRecord(await sheetsRequest({action: 'get', entity: 'Kullanicilar', id: actorId}))].filter(
+          (row): row is Record<string, unknown> => Boolean(row),
+        )
+        : localStoreUsers;
       const actor = actorUsers.find((row) => String(row.id) === actorId && parseBoolean(row.isActive, true));
       if (!actor || actor.role !== 'INSTITUTE_ADMIN') return res.status(403).json({success: false, error: 'User creation is restricted to administrators.'});
       const actorOrganizations = [actor.organizationId, actor.institutionId, actor.kurumId]
@@ -506,10 +510,12 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           try {
             const created = await sheetsRequest({action: 'create', entity: 'Kullanicilar', data: user});
             userCreatedByRequest = true;
-            const createdRow = extractRows(created)[0] || user;
+            const createdRow = extractRecord(created) || extractRows(created)[0] || user;
             createdUserId = String(createdRow.id ?? user.id);
 
-            const persistedUser = await verifyPersistedCredentials(createdUserId, user.passwordHash, true);
+            const persistedUser = hasPersistedCredentials(createdRow, user.passwordHash, true)
+              ? createdRow
+              : await verifyPersistedCredentials(createdUserId, user.passwordHash, true);
             if (!persistedUser) {
               throw new Error('Kullanicilar tablosunda passwordHash ve mustChangePassword alanları kalıcı olarak saklanamadı.');
             }

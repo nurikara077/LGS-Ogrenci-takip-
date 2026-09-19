@@ -16,9 +16,9 @@ const authHandler: typeof realAuthHandler = async (req, res) => {
   let actorLookup = true;
   globalThis.fetch = ((url, options) => {
     const request = JSON.parse(String(options?.body));
-    if (actorLookup && request.action === 'list' && request.entity === 'Kullanicilar') {
+    if (actorLookup && request.action === 'get' && request.entity === 'Kullanicilar') {
       actorLookup = false;
-      return Promise.resolve({ok: true, json: async () => ({success: true, data: [{id: 'test-admin', role: 'INSTITUTE_ADMIN', organizationId: 'kurum-1', isActive: true}]})} as Response);
+      return Promise.resolve({ok: true, json: async () => ({success: true, data: {id: 'test-admin', role: 'INSTITUTE_ADMIN', organizationId: 'kurum-1', isActive: true}})} as Response);
     }
     return upstream(url, options);
   }) as typeof fetch;
@@ -63,7 +63,7 @@ describe('/api/auth create-user kimlik bilgisi kalıcılığı', () => {
       }
       if (body.action === 'create') {
         createdUser = body.data;
-        return {ok: true, json: async () => ({success: true, data: [{id: createdUser?.id}]})};
+        return {ok: true, json: async () => ({success: true, data: createdUser})};
       }
       return {ok: true, json: async () => ({success: true, data: createdUser ? [createdUser] : []})};
     });
@@ -83,7 +83,7 @@ describe('/api/auth create-user kimlik bilgisi kalıcılığı', () => {
     expect(String(createdUser?.passwordHash)).toMatch(/^pbkdf2\$120000\$/);
     expect(verifyPbkdf2Password('12345', String(createdUser?.passwordHash))).toBe(true);
     expect(createdUser?.mustChangePassword).toBe(true);
-    expect(actions).toEqual(['find-user-by-email', 'create', 'get']);
+    expect(actions).toEqual(['find-user-by-email', 'create']);
     expect(result.body).not.toHaveProperty('user.passwordHash');
   });
 
