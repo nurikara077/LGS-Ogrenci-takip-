@@ -194,14 +194,45 @@ describe('/api/auth create-user kimlik bilgisi kalıcılığı', () => {
     expect(result.body).toEqual({success: false, error: 'Bu e-posta ile aktif bir öğretmen zaten kayıtlı.'});
   });
 
-  it('öğretmen oluştururken org-1 fallback organizasyonunu reddeder', async () => {
+  it('aynı kurumun org-1 alias organizasyonunu kabul eder', async () => {
+    vi.stubEnv('GOOGLE_SHEETS_API_TOKEN', 'test-token');
+    const fetchMock = vi.fn(async () => ({
+      ok: true,
+      json: async () => ({
+        success: true,
+        data: {
+          duplicateEmail: true,
+          duplicateId: false,
+          existingUser: {
+            id: 'teacher-existing-alias',
+            email: 'ayni.kurum@tarhankoleji.k12.tr',
+            role: 'TEACHER',
+            organizationId: 'kurum-1',
+            isActive: true,
+          },
+        },
+      }),
+    }));
+    vi.stubGlobal('fetch', fetchMock);
+    const result = createMockResponse();
+
+    await authHandler({method: 'POST', body: {
+      action: 'create-user', id: 'teacher-alias-org', fullName: 'Aynı Kurum', role: 'TEACHER',
+      organizationId: 'kurum-1', institutionId: 'org-1', kurumId: 'kurum-1',
+    }}, result);
+
+    expect(result.statusCode).not.toBe(403);
+    expect(result.body).not.toEqual({success: false, error: 'Organization access denied.'});
+  });
+
+  it('farklı kurum organizasyonunu reddeder', async () => {
     vi.stubEnv('GOOGLE_SHEETS_API_TOKEN', 'test-token');
     const fetchMock = vi.fn();
     vi.stubGlobal('fetch', fetchMock);
     const result = createMockResponse();
 
     await authHandler({method: 'POST', body: {
-      action: 'create-user', id: 'teacher-invalid-org', fullName: 'Geçersiz Kurum', role: 'TEACHER', organizationId: 'org-1',
+      action: 'create-user', id: 'teacher-foreign-org', fullName: 'Farklı Kurum', role: 'TEACHER', organizationId: 'org-2',
     }}, result);
 
     expect(result.statusCode).toBe(403);

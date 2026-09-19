@@ -18,6 +18,8 @@ type AuthBody = {
   role?: unknown;
   phone?: unknown;
   organizationId?: unknown;
+  institutionId?: unknown;
+  kurumId?: unknown;
   id?: unknown;
 };
 
@@ -39,6 +41,9 @@ const PASSWORD_BYTES = 32;
 const SHEETS_REQUEST_TIMEOUT_MS = 15_000;
 const TEACHER_ORGANIZATION_ID = 'kurum-1';
 const teacherCreationLocks = new Set<string>();
+const LEGACY_ORGANIZATION_ALIASES: Record<string, string> = {
+  'org-1': TEACHER_ORGANIZATION_ID,
+};
 
 const DEFAULT_DEMO_USERS: SafeUser[] = [
   {
@@ -75,6 +80,11 @@ function parseBoolean(value: unknown, defaultValue = false): boolean {
   if (typeof value === 'boolean') return value;
   const normalized = String(value).trim().toLowerCase();
   return normalized === 'true' || normalized === '1';
+}
+
+function canonicalOrganizationId(value: unknown): string {
+  const normalized = typeof value === 'string' ? value.trim().toLowerCase() : '';
+  return LEGACY_ORGANIZATION_ALIASES[normalized] || normalized || TEACHER_ORGANIZATION_ID;
 }
 
 function hashPbkdf2Password(password: string): string {
@@ -427,12 +437,19 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       const actorUsers = process.env.GOOGLE_SHEETS_API_TOKEN ? await getSheetUsers() : localStoreUsers;
       const actor = actorUsers.find((row) => String(row.id) === actorId && parseBoolean(row.isActive, true));
       if (!actor || actor.role !== 'INSTITUTE_ADMIN') return res.status(403).json({success: false, error: 'User creation is restricted to administrators.'});
-      const organizations = [actor.organizationId, actor.institutionId, actor.kurumId].filter((value) => value != null && String(value).trim() !== '').map(String);
-      if (!organizations.length || new Set(organizations).size !== 1
-        || (body.organizationId && body.organizationId !== organizations[0])) {
+      const actorOrganizations = [actor.organizationId, actor.institutionId, actor.kurumId]
+        .filter((value) => value != null && String(value).trim() !== '')
+        .map(canonicalOrganizationId);
+      const actorOrganizationId = canonicalOrganizationId(actorOrganizations[0]);
+      const requestedOrganizations = [body.organizationId, body.institutionId, body.kurumId]
+        .filter((value) => value != null && String(value).trim() !== '')
+        .map(canonicalOrganizationId);
+      if (new Set(actorOrganizations).size > 1
+        || new Set(requestedOrganizations).size > 1
+        || (requestedOrganizations.length > 0 && requestedOrganizations[0] !== actorOrganizationId)) {
         return res.status(403).json({success: false, error: 'Organization access denied.'});
       }
-      body.organizationId = organizations[0];
+      body.organizationId = actorOrganizationId;
       if (role === 'STUDENT' && body.id && actorUsers.some((row) => String(row.id) === String(body.id))) {
         return res.status(409).json({success: false, error: 'Bu kullanıcı kimliği zaten kullanılıyor.'});
       }
