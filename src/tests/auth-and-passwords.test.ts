@@ -383,8 +383,9 @@ describe('/api/auth create-user kimlik bilgisi kalıcılığı', () => {
       }]})};
     });
     vi.stubGlobal('fetch', fetchMock);
-    const result: {statusCode?: number; body?: unknown; status: (code: number) => typeof result; json: (body: unknown) => typeof result} = {
-      status(code) { this.statusCode = code; return this; },
+    const result: {setHeader: () => void; statusCode?: number; body?: unknown; status: (code: number) => typeof result; json: (body: unknown) => typeof result} = {
+      setHeader() {},
+    status(code) { this.statusCode = code; return this; },
       json(body) { this.body = body; return this; },
     };
 
