@@ -1,5 +1,7 @@
-import { describe, expect, it, vi } from 'vitest';
-import handler from '../../api/sheets';
+import {issueSession} from '../../api/session';
+import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
+import realHandler from '../../api/sheets';
+const handler: typeof realHandler = (req, res) => realHandler({...req, headers: {cookie: testCookie}}, res);
 
 type MockResponse = {
   statusCode?: number;
@@ -128,9 +130,18 @@ describe('/api/sheets', () => {
     await handler({ method: 'POST', body: { action: 'snapshot' } }, result);
 
     expect(result.statusCode).toBe(200);
-    expect(fetchMock).toHaveBeenCalledWith('https://example.test/apps-script', expect.objectContaining({
-      body: JSON.stringify({ action: 'snapshot', token: 'test-token' }),
-    }));
+    const forwarded = JSON.parse(String((fetchMock.mock.calls[0] as unknown[])[1] && ((fetchMock.mock.calls[0] as unknown[])[1] as {body?: string}).body));
+    expect(forwarded).toMatchObject({
+      action: 'snapshot',
+      authenticatedUserId: 'test-admin',
+      token: 'test-token',
+    });
+    expect(forwarded.actorAssertion).toEqual(expect.any(String));
+    const assertionPayload = JSON.parse(Buffer.from(forwarded.actorAssertion.split('.')[0], 'base64url').toString('utf8'));
+    expect(assertionPayload).toMatchObject({
+      sub: 'test-admin',
+      aud: 'lgs-ogrenci-takip-sheets',
+    });
     const serialized = JSON.stringify(result.body);
     expect(serialized).toContain('fullName');
     expect(serialized).not.toContain('passwordHash');
@@ -187,3 +198,12 @@ describe('/api/sheets', () => {
     expect(result.body).toEqual({ success: false, error: 'Google Sheets isteği zaman aşımına uğradı.' });
   });
 });
+
+let testCookie = '';
+beforeEach(() => {
+  vi.stubEnv('AUTH_SESSION_SECRET', 'unit-test-session-secret');
+  vi.stubEnv('ACTOR_ASSERTION_SECRET', 'unit-test-assertion-secret');
+  vi.stubEnv('ACTOR_ASSERTION_AUDIENCE', 'lgs-ogrenci-takip-sheets');
+  issueSession({setHeader: (_name, value) => { testCookie = value.split(';')[0]; }}, {id: 'test-admin'});
+});
+afterEach(() => { vi.unstubAllEnvs(); vi.unstubAllGlobals(); });

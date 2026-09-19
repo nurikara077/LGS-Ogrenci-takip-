@@ -161,6 +161,15 @@ export interface StudentResource {
   assignedAt: string;
 }
 
+export interface StudentResourceBatchResult {
+  createdStudentIds: string[];
+  skippedStudentIds: string[];
+  createdCount: number;
+  skippedCount: number;
+  createdAssignments: StudentResource[];
+  skippedAssignments: StudentResource[];
+}
+
 // Separate table for unique page completions to avoid duplicate counting
 export interface StudentCompletedPage {
   id: string;

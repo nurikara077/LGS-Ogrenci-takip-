@@ -20,6 +20,7 @@ import {
   ResourceTopic,
   TeacherResource,
   StudentResource,
+  StudentResourceBatchResult,
   StudentCompletedPage,
   WeeklyPlan,
   DailyTask,
@@ -328,6 +329,41 @@ export class LocalStorageStudentResourceRepository
     return (
       items.find((sr) => sr.studentId === studentId && sr.resourceId === resourceId) || null
     );
+  }
+
+  public async createBatch(
+    resourceId: string,
+    studentIds: string[],
+    data: Omit<StudentResource, 'id' | 'studentId' | 'resourceId'>,
+    _actorUserId: string,
+  ): Promise<StudentResourceBatchResult> {
+    const createdAssignments: StudentResource[] = [];
+    const skippedStudentIds: string[] = [];
+    const skippedAssignments: StudentResource[] = [];
+    const uniqueStudentIds = Array.from(new Set(studentIds));
+    for (const studentId of uniqueStudentIds) {
+      const existing = await this.getByStudentAndResource(studentId, resourceId);
+      if (existing?.status === 'ACTIVE') {
+        skippedStudentIds.push(studentId);
+        skippedAssignments.push(existing);
+        continue;
+      }
+      const assignment = await this.create({
+        ...data,
+        id: `sr-${Date.now()}-${studentId}`,
+        studentId,
+        resourceId,
+      });
+      createdAssignments.push(assignment);
+    }
+    return {
+      createdStudentIds: createdAssignments.map((assignment) => assignment.studentId),
+      skippedStudentIds,
+      createdCount: createdAssignments.length,
+      skippedCount: skippedStudentIds.length,
+      createdAssignments,
+      skippedAssignments,
+    };
   }
 }
 

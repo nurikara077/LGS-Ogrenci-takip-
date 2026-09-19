@@ -34,6 +34,7 @@ var SNAPSHOT_ENTITIES = {
 };
 
 var SNAPSHOT_SENSITIVE_KEYS = {
+  initialPassword: true,
   passwordHash: true,
   password: true,
   accessToken: true,
@@ -153,6 +154,160 @@ function doGet() {
   });
 }
 
+function createStudentResourceBatch(data, verifiedActorId) {
+  const resourceId = String(data.resourceId || "").trim();
+  const actorUserId = String(verifiedActorId || "").trim();
+  const requestedStudentIds = Array.isArray(data.studentIds)
+    ? data.studentIds.map(function(id) { return String(id || "").trim(); }).filter(Boolean)
+    : [];
+  const studentIds = Array.from(new Set(requestedStudentIds));
+  const assignment = data.assignment && typeof data.assignment === "object"
+    ? data.assignment
+    : {};
+  const organizationOf = function(row) {
+    return String(
+      row.organizationId || row.institutionId || row.kurumId || "kurum-1"
+    ) || "kurum-1";
+  };
+
+  if (!resourceId || !actorUserId || studentIds.length === 0) {
+    throw new Error("resourceId ve en az bir studentId zorunludur.");
+  }
+
+  const lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  try {
+    const resource = getRecord("Kaynaklar", resourceId);
+    if (!resource || resource.isDeleted === true) {
+      throw new Error("Kaynak bulunamadı.");
+    }
+    if (resource.isArchived === true || String(resource.status || "") === "ARCHIVED") {
+      throw new Error("Arşivlenmiş bir kaynak öğrenciye atanamaz.");
+    }
+
+    const users = listRecords("Kullanicilar");
+    const actor = users.find(function(user) {
+      return String(user.id || "") === actorUserId;
+    });
+    if (!actor || actor.isActive === false
+      || (actor.role !== "TEACHER" && actor.role !== "INSTITUTE_ADMIN")) {
+      throw new Error("Öğrenci kaynak ataması için aktif öğretmen veya kurum yöneticisi doğrulaması zorunludur.");
+    }
+
+    const organizationId = organizationOf(actor);
+    const resourceOrganizationId = organizationOf(resource);
+    if (organizationId !== resourceOrganizationId) {
+      throw new Error("Farklı bir kuruma ait kaynak atanamaz.");
+    }
+
+    const teacherProfiles = listRecords("Ogretmenler");
+    const teacherProfile = teacherProfiles.find(function(profile) {
+      return String(profile.userId || profile.kullaniciId || "") === actorUserId;
+    });
+    if (actor.role === "TEACHER") {
+      if (!teacherProfile) {
+        throw new Error("Öğretmen profili bulunamadı.");
+      }
+      if (organizationOf(teacherProfile) !== organizationId) {
+        throw new Error("Öğretmen profili farklı bir kuruma ait.");
+      }
+      const branchSubjectId = String(
+        teacherProfile.branchSubjectId || teacherProfile.subjectId || ""
+      );
+      if (branchSubjectId && String(resource.subjectId || "") && branchSubjectId !== String(resource.subjectId)) {
+        throw new Error("Bir kaynak yalnızca kendi branşındaki öğretmen tarafından atanabilir.");
+      }
+
+      const teacherAssignments = listRecords("OgretmenKaynakAtamalari");
+      const activeAssignments = teacherAssignments.filter(function(row) {
+        return String(row.teacherId || row.ogretmenId || "") === String(teacherProfile.id || "")
+          && row.isActive !== false
+          && organizationOf(row) === organizationId;
+      });
+      if (activeAssignments.length > 0 && !activeAssignments.some(function(row) {
+        return String(row.resourceId || row.kaynakId || "") === resourceId;
+      })) {
+        throw new Error("Bu kaynağı öğrencilere atama yetkiniz bulunmamaktadır.");
+      }
+    }
+
+    const studentProfiles = listRecords("Ogrenciler");
+    const studentProfileIds = new Set(studentProfiles
+      .filter(function(profile) {
+        return organizationOf(profile) === organizationId;
+      })
+      .map(function(profile) {
+        return String(profile.id || profile.ID || "");
+      }));
+    studentIds.forEach(function(studentId) {
+      if (!studentProfileIds.has(studentId)) {
+        throw new Error("Seçilen öğrencilerden biri bu kurumda bulunamadı: " + studentId);
+      }
+    });
+
+    // The lock makes this single read plus append atomic across concurrent requests.
+    const existingRows = listRecords("OgrenciKaynakAtamalari");
+    const existingStudentIds = new Set(existingRows
+      .filter(function(row) {
+        return String(row.resourceId || row.kaynakId || "") === resourceId
+          && organizationOf(row) === organizationId
+          && row.status === "ACTIVE";
+      })
+      .map(function(row) {
+        return String(row.studentId || row.ogrenciId || "");
+      }));
+
+    const skippedStudentIds = studentIds.filter(function(studentId) {
+      return existingStudentIds.has(studentId);
+    });
+    const createdStudentIds = studentIds.filter(function(studentId) {
+      return !existingStudentIds.has(studentId);
+    });
+    const createdAssignments = [];
+    const skippedAssignments = existingRows.filter(function(row) {
+      return String(row.resourceId || row.kaynakId || "") === resourceId
+        && organizationOf(row) === organizationId
+        && row.status === "ACTIVE"
+        && studentIds.indexOf(String(row.studentId || row.ogrenciId || "")) !== -1;
+    });
+
+    if (createdStudentIds.length > 0) {
+      const sheet = getSheet("OgrenciKaynakAtamalari");
+      const headers = getHeaders(sheet);
+      const now = new Date().toISOString();
+      const rows = createdStudentIds.map(function(studentId, index) {
+        const record = Object.assign({}, assignment, {
+          id: "sr-" + Date.now() + "-" + index + "-" + studentId,
+          studentId: studentId,
+          resourceId: resourceId,
+          organizationId: organizationId,
+          status: "ACTIVE",
+          assignedAt: assignment.assignedAt || now,
+          createdAt: assignment.createdAt || now,
+          updatedAt: assignment.updatedAt || now
+        });
+        const row = headers.map(function(header) {
+          return prepareForSheet("OgrenciKaynakAtamalari", header, record[header]);
+        });
+        createdAssignments.push(record);
+        return row;
+      });
+      sheet.getRange(sheet.getLastRow() + 1, 1, rows.length, headers.length).setValues(rows);
+    }
+
+    return {
+      createdStudentIds: createdStudentIds,
+      skippedStudentIds: skippedStudentIds,
+      createdCount: createdStudentIds.length,
+      skippedCount: skippedStudentIds.length,
+      createdAssignments: createdAssignments,
+      skippedAssignments: skippedAssignments
+    };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
 
 function doPost(e) {
   try {
@@ -163,6 +318,19 @@ function doPost(e) {
     );
 
     validateToken(body.token);
+
+    if (body.authService !== true) {
+      const verifiedAssertion = validateActorAssertion(
+        body.actorAssertion,
+        isWriteAuthorizationAction(body.action),
+        body.authenticatedUserId
+      );
+      return jsonResponse({success: true, data: handleAuthorizedRequest(body, verifiedAssertion)});
+    }
+    // Private auth-service channel. The public proxy never forwards this flag.
+    if (body.entity !== "Kullanicilar" || ["list", "get", "find-user-by-email", "create", "update", "delete"].indexOf(body.action) === -1) {
+      throw new Error("Ge?ersiz auth servisi i?lemi.");
+    }
 
     if (body.action === "snapshot") {
       return jsonResponse({
@@ -234,6 +402,19 @@ function doPost(e) {
         return jsonResponse({
           success: true,
           data: deletedResource
+        });
+
+      case "student-resource-batch-create":
+        if (entity !== "OgrenciKaynakAtamalari") {
+          throw new Error("Toplu öğrenci kaynak ataması yalnızca OgrenciKaynakAtamalari için desteklenir.");
+        }
+        const batchResult = createStudentResourceBatch(
+          body.data || {}
+        );
+        invalidateScopedSnapshotCaches();
+        return jsonResponse({
+          success: true,
+          data: batchResult
         });
 
       case "list":
@@ -316,6 +497,109 @@ function doPost(e) {
 /* ===============================
    SECURITY
 ================================ */
+
+function isWriteAuthorizationAction(action) {
+  return ["create", "update", "delete", "resource-delete", "student-resource-batch-create"].indexOf(action) !== -1;
+}
+
+function assertionBase64UrlDecode(value) {
+  var normalized = String(value || "").replace(/-/g, "+").replace(/_/g, "/");
+  while (normalized.length % 4) normalized += "=";
+  return Utilities.newBlob(Utilities.base64Decode(normalized)).getDataAsString("UTF-8");
+}
+
+function assertionBase64UrlEncode(bytes) {
+  return Utilities.base64EncodeWebSafe(bytes).replace(/=+$/, "");
+}
+
+function constantTimeBytesEqual(left, right) {
+  if (!left || !right || left.length !== right.length) return false;
+  var difference = 0;
+  for (var index = 0; index < left.length; index += 1) {
+    difference |= (left[index] ^ right[index]);
+  }
+  return difference === 0;
+}
+
+function actorAssertionRequirement() {
+  var configured = String(
+    PropertiesService.getScriptProperties().getProperty("ACTOR_ASSERTION_REQUIREMENT") || "required"
+  ).toLowerCase();
+  return configured === "optional" ? "optional" : "required";
+}
+
+function consumeActorAssertionNonce(nonce, exp) {
+  var properties = PropertiesService.getScriptProperties();
+  var lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  try {
+    var now = Math.floor(Date.now() / 1000);
+    var ledger = {};
+    var raw = properties.getProperty("ACTOR_ASSERTION_NONCE_LEDGER");
+    if (raw) {
+      try { ledger = JSON.parse(raw) || {}; } catch (ignored) { ledger = {}; }
+    }
+    Object.keys(ledger).forEach(function(key) {
+      if (!Number.isFinite(Number(ledger[key])) || Number(ledger[key]) <= now) delete ledger[key];
+    });
+    if (ledger[nonce]) throw new Error("Actor assertion replay edildi.");
+    ledger[nonce] = exp;
+    properties.setProperty("ACTOR_ASSERTION_NONCE_LEDGER", JSON.stringify(ledger));
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function validateActorAssertion(assertion, consumeNonce, legacyUserId) {
+  var requirement = actorAssertionRequirement();
+  if (!assertion) {
+    if (requirement === "optional" && legacyUserId) {
+      return {sub: String(legacyUserId), nonce: ""};
+    }
+    throw new Error("Actor assertion zorunludur.");
+  }
+
+  var parts = String(assertion).split(".");
+  if (parts.length !== 2 || !parts[0] || !parts[1]) {
+    throw new Error("Geçersiz actor assertion formatı.");
+  }
+  var secret = PropertiesService.getScriptProperties().getProperty("ACTOR_ASSERTION_SECRET");
+  if (!secret) throw new Error("ACTOR_ASSERTION_SECRET Script Properties içinde tanımlı değil.");
+  var expectedAudience = PropertiesService.getScriptProperties().getProperty("ACTOR_ASSERTION_AUDIENCE")
+    || "lgs-ogrenci-takip-sheets";
+  var receivedSignature;
+  var payload;
+  try {
+    receivedSignature = Utilities.base64DecodeWebSafe(parts[1]);
+    payload = JSON.parse(assertionBase64UrlDecode(parts[0]));
+  } catch (error) {
+    throw new Error("Geçersiz actor assertion.");
+  }
+  var expectedSignature = Utilities.computeHmacSha256Signature(parts[0], secret);
+  if (!constantTimeBytesEqual(receivedSignature, expectedSignature)) {
+    throw new Error("Actor assertion imzası geçersiz.");
+  }
+  if (!payload || typeof payload.sub !== "string" || !payload.sub
+    || typeof payload.aud !== "string" || payload.aud !== expectedAudience
+    || typeof payload.iat !== "number" || typeof payload.exp !== "number"
+    || typeof payload.nonce !== "string" || !payload.nonce) {
+    throw new Error("Actor assertion alanları geçersiz.");
+  }
+  var now = Math.floor(Date.now() / 1000);
+  if (!Number.isFinite(payload.iat) || !Number.isFinite(payload.exp)
+    || payload.exp <= payload.iat || payload.exp <= now || payload.iat > now + 30
+    || payload.iat < now - 300) {
+    throw new Error("Actor assertion zaman aralığı geçersiz.");
+  }
+  if (consumeNonce) consumeActorAssertionNonce(payload.nonce, payload.exp);
+  return {sub: payload.sub, nonce: payload.nonce};
+}
+
+function createVerifiedAuthorizationContext(assertion) {
+  if (!assertion || !assertion.sub) throw new Error("Doğrulanmış actor bulunamadı.");
+  return createAuthorizationContext(assertion.sub);
+}
+
 
 function validateToken(token) {
 
@@ -1020,152 +1304,6 @@ function deleteRecord(entity, id) {
     );
   }
 
-
-  function assertResourceDeleteAdmin(resource, actorUserId) {
-    if (!actorUserId) {
-      throw new Error("Kaynak silme için yönetici hesabı doğrulaması zorunludur.");
-    }
-
-    const actor = listRecords("Kullanicilar").find(function(user) {
-      return String(user.id || "") === String(actorUserId);
-    });
-    if (!actor || actor.role !== "INSTITUTE_ADMIN" || actor.isActive === false) {
-      throw new Error("Kaynak silme yetkisi yalnızca aktif kurum yöneticilerine aittir.");
-    }
-
-    const resourceOrganizationId = String(
-      resource.organizationId || resource.institutionId || "kurum-1"
-    ) || "kurum-1";
-    const actorOrganizationId = String(actor.organizationId || "kurum-1") || "kurum-1";
-    if (resourceOrganizationId !== actorOrganizationId) {
-      throw new Error("Bu kaynağı silmek için kurum yetkiniz bulunmamaktadır.");
-    }
-  }
-
-
-  function buildResourceDeletionPreview(resourceId, actorUserId) {
-    if (!resourceId) {
-      throw new Error("resourceId zorunludur.");
-    }
-
-    const resource = getRecord("Kaynaklar", resourceId);
-    if (!resource || resource.isDeleted === true) {
-      throw new Error("Kaynak bulunamadı.");
-    }
-    assertResourceDeleteAdmin(resource, actorUserId);
-
-    const topicRows = listRecords("KaynakKonulari");
-    const teacherAssignmentRows = listRecords("OgretmenKaynakAtamalari");
-    const studentAssignmentRows = listRecords("OgrenciKaynakAtamalari");
-    const completedPageRows = listRecords("TamamlananSayfalar");
-    const taskRows = listRecords("Gorevler");
-    const studyRecordRows = listRecords("CalismaKayitlari");
-    const resourceIdText = String(resourceId);
-    const topicIds = topicRows
-      .filter(function(row) {
-        return String(row.resourceId || row.kaynakId || "") === resourceIdText;
-      })
-      .map(function(row) {
-        return String(row.id || row.ID || "");
-      })
-      .filter(function(id) { return id !== ""; });
-    const topicIdSet = new Set(topicIds);
-    const studentResourceIds = new Set(
-      studentAssignmentRows
-        .filter(function(row) {
-          return String(row.resourceId || row.kaynakId || "") === resourceIdText;
-        })
-        .map(function(row) {
-          return String(row.id || row.ID || "");
-        })
-        .filter(function(id) { return id !== ""; })
-    );
-    const taskCount = taskRows.filter(function(row) {
-      return String(row.resourceId || row.kaynakId || "") === resourceIdText
-        || topicIdSet.has(String(row.resourceTopicId || row.kaynakKonuId || ""));
-    }).length;
-    const completedPageCount = completedPageRows.filter(function(row) {
-      return studentResourceIds.has(
-        String(row.studentResourceId || row.ogrenciKaynakId || "")
-      );
-    }).length;
-    const preview = {
-      resourceId: resourceIdText,
-      resourceTitle: String(resource.title || resource.ad || ""),
-      topicCount: topicIds.length,
-      teacherAssignmentCount: teacherAssignmentRows.filter(function(row) {
-        return String(row.resourceId || row.kaynakId || "") === resourceIdText;
-      }).length,
-      studentAssignmentCount: studentAssignmentRows.filter(function(row) {
-        return String(row.resourceId || row.kaynakId || "") === resourceIdText;
-      }).length,
-      taskCount: taskCount,
-      completedPageCount: completedPageCount,
-      studyRecordCount: studyRecordRows.filter(function(row) {
-        return String(row.resourceId || row.kaynakId || "") === resourceIdText;
-      }).length,
-      action: "DELETE"
-    };
-    preview.action =
-      preview.teacherAssignmentCount > 0
-        || preview.studentAssignmentCount > 0
-        || preview.taskCount > 0
-        || preview.completedPageCount > 0
-        || preview.studyRecordCount > 0
-        ? "ARCHIVE"
-        : "DELETE";
-    return preview;
-  }
-
-
-  function deleteResourceSafely(resourceId, actorUserId) {
-    const lock = LockService.getScriptLock();
-    lock.waitLock(30000);
-    try {
-      const preview = buildResourceDeletionPreview(resourceId, actorUserId);
-      if (preview.action === "ARCHIVE") {
-        updateRecord("Kaynaklar", resourceId, {
-          isArchived: true,
-          status: "ARCHIVED",
-          updatedAt: new Date().toISOString()
-        });
-        return Object.assign({}, preview, {
-          deleted: false,
-          archived: true
-        });
-      }
-
-      const latestPreview = buildResourceDeletionPreview(resourceId, actorUserId);
-      if (latestPreview.action !== "DELETE") {
-        updateRecord("Kaynaklar", resourceId, {
-          isArchived: true,
-          status: "ARCHIVED",
-          updatedAt: new Date().toISOString()
-        });
-        return Object.assign({}, latestPreview, {
-          deleted: false,
-          archived: true
-        });
-      }
-
-      const topicRows = listRecords("KaynakKonulari");
-      const topicIds = topicRows
-        .filter(function(row) {
-          return String(row.resourceId || row.kaynakId || "") === String(resourceId);
-        })
-        .map(function(row) { return String(row.id || row.ID || ""); })
-        .filter(function(id) { return id !== ""; });
-      deleteResourceCleanupRows("KaynakKonulari", topicIds);
-      deleteResourceCleanupRows("Kaynaklar", [String(resourceId)]);
-
-      return Object.assign({}, latestPreview, {
-        deleted: true,
-        archived: false
-      });
-    } finally {
-      lock.releaseLock();
-    }
-  }
 
   /*
    * İkinci savunma katmanı.
@@ -2730,4 +2868,425 @@ function parseLookupBoolean(value, defaultValue) {
 
   return String(value).trim().toUpperCase() === "TRUE"
     || String(value).trim() === "1";
+}
+function assertResourceDeleteAdmin(resource, actorUserId) {
+  if (!actorUserId) {
+    throw new Error("Kaynak silme için yönetici hesabı doğrulaması zorunludur.");
+  }
+
+  const actor = listRecords("Kullanicilar").find(function(user) {
+    return String(user.id || "") === String(actorUserId);
+  });
+  if (!actor || actor.role !== "INSTITUTE_ADMIN" || actor.isActive === false) {
+    throw new Error("Kaynak silme yetkisi yalnızca aktif kurum yöneticilerine aittir.");
+  }
+
+  const resourceOrganizationId = String(
+    resource.organizationId || resource.institutionId || "kurum-1"
+  ) || "kurum-1";
+  const actorOrganizationId = String(actor.organizationId || "kurum-1") || "kurum-1";
+  if (resourceOrganizationId !== actorOrganizationId) {
+    throw new Error("Bu kaynağı silmek için kurum yetkiniz bulunmamaktadır.");
+  }
+}
+
+
+function buildResourceDeletionPreview(resourceId, actorUserId) {
+  if (!resourceId) {
+    throw new Error("resourceId zorunludur.");
+  }
+
+  const resource = getRecord("Kaynaklar", resourceId);
+  if (!resource || resource.isDeleted === true) {
+    throw new Error("Kaynak bulunamadı.");
+  }
+  assertResourceDeleteAdmin(resource, actorUserId);
+
+  const topicRows = listRecords("KaynakKonulari");
+  const teacherAssignmentRows = listRecords("OgretmenKaynakAtamalari");
+  const studentAssignmentRows = listRecords("OgrenciKaynakAtamalari");
+  const completedPageRows = listRecords("TamamlananSayfalar");
+  const taskRows = listRecords("Gorevler");
+  const studyRecordRows = listRecords("CalismaKayitlari");
+  const resourceIdText = String(resourceId);
+  const topicIds = topicRows
+    .filter(function(row) {
+      return String(row.resourceId || row.kaynakId || "") === resourceIdText;
+    })
+    .map(function(row) {
+      return String(row.id || row.ID || "");
+    })
+    .filter(function(id) { return id !== ""; });
+  const topicIdSet = new Set(topicIds);
+  const studentResourceIds = new Set(
+    studentAssignmentRows
+      .filter(function(row) {
+        return String(row.resourceId || row.kaynakId || "") === resourceIdText;
+      })
+      .map(function(row) {
+        return String(row.id || row.ID || "");
+      })
+      .filter(function(id) { return id !== ""; })
+  );
+  const taskCount = taskRows.filter(function(row) {
+    return String(row.resourceId || row.kaynakId || "") === resourceIdText
+      || topicIdSet.has(String(row.resourceTopicId || row.kaynakKonuId || ""));
+  }).length;
+  const completedPageCount = completedPageRows.filter(function(row) {
+    return studentResourceIds.has(
+      String(row.studentResourceId || row.ogrenciKaynakId || "")
+    );
+  }).length;
+  const preview = {
+    resourceId: resourceIdText,
+    resourceTitle: String(resource.title || resource.ad || ""),
+    topicCount: topicIds.length,
+    teacherAssignmentCount: teacherAssignmentRows.filter(function(row) {
+      return String(row.resourceId || row.kaynakId || "") === resourceIdText;
+    }).length,
+    studentAssignmentCount: studentAssignmentRows.filter(function(row) {
+      return String(row.resourceId || row.kaynakId || "") === resourceIdText;
+    }).length,
+    taskCount: taskCount,
+    completedPageCount: completedPageCount,
+    studyRecordCount: studyRecordRows.filter(function(row) {
+      return String(row.resourceId || row.kaynakId || "") === resourceIdText;
+    }).length,
+    action: "DELETE"
+  };
+  preview.action =
+    preview.teacherAssignmentCount > 0
+      || preview.studentAssignmentCount > 0
+      || preview.taskCount > 0
+      || preview.completedPageCount > 0
+      || preview.studyRecordCount > 0
+      ? "ARCHIVE"
+      : "DELETE";
+  return preview;
+}
+
+
+function deleteResourceSafely(resourceId, actorUserId) {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  try {
+    const preview = buildResourceDeletionPreview(resourceId, actorUserId);
+    if (preview.action === "ARCHIVE") {
+      updateRecord("Kaynaklar", resourceId, {
+        isArchived: true,
+        status: "ARCHIVED",
+        updatedAt: new Date().toISOString()
+      });
+      return Object.assign({}, preview, {
+        deleted: false,
+        archived: true
+      });
+    }
+
+    const latestPreview = buildResourceDeletionPreview(resourceId, actorUserId);
+    if (latestPreview.action !== "DELETE") {
+      updateRecord("Kaynaklar", resourceId, {
+        isArchived: true,
+        status: "ARCHIVED",
+        updatedAt: new Date().toISOString()
+      });
+      return Object.assign({}, latestPreview, {
+        deleted: false,
+        archived: true
+      });
+    }
+
+    const topicRows = listRecords("KaynakKonulari");
+    const topicIds = topicRows
+      .filter(function(row) {
+        return String(row.resourceId || row.kaynakId || "") === String(resourceId);
+      })
+      .map(function(row) { return String(row.id || row.ID || ""); })
+      .filter(function(id) { return id !== ""; });
+    deleteResourceCleanupRows("KaynakKonulari", topicIds);
+    deleteResourceCleanupRows("Kaynaklar", [String(resourceId)]);
+
+    return Object.assign({}, latestPreview, {
+      deleted: true,
+      archived: false
+    });
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+
+/*
+ * API authorization boundary. authenticatedUserId is supplied only by the
+ * session-verifying proxy, after validateToken authenticates that service.
+ * Never use scope/data identity fields to resolve the caller.
+ */
+function createAuthorizationContext(userId) {
+  const records = {};
+  function rows(entity) {
+    if (!records[entity]) records[entity] = listRecords(entity);
+    return records[entity];
+  }
+  function id(row) { return String(row.id || row.key || row.ID || ""); }
+  function find(entity, value) {
+    const matches = rows(entity).filter(function(row) { return id(row) === String(value); });
+    return matches.length === 1 ? matches[0] : null;
+  }
+  function field(row, names) {
+    const values = names.map(function(name) { return row[name]; }).filter(function(value) {
+      return value !== undefined && value !== null && String(value).trim() !== "";
+    }).map(String);
+    if (new Set(values).size > 1) throw new Error("Çelişkili kimlik alanları.");
+    return values[0] || "";
+  }
+  const references = [
+    ["Kullanicilar", ["userId", "kullaniciId"]],
+    ["Kullanicilar", ["actorId"]],
+    ["Kullanicilar", ["createdBy"]],
+    ["Kullanicilar", ["assignedBy", "atananId"]],
+    ["Ogrenciler", ["studentId", "ogrenciId"]],
+    ["Ogrenciler", ["relatedStudentId"]],
+    ["Ogretmenler", ["teacherId", "ogretmenId"]],
+    ["Ogretmenler", ["assignedByTeacherId"]],
+    ["Ogretmenler", ["createdByTeacherId"]],
+    ["Siniflar", ["classId", "sinifId"]],
+    ["Kaynaklar", ["resourceId", "kaynakId"]],
+    ["KaynakKonulari", ["resourceTopicId", "kaynakKonuId"]],
+    ["OgrenciKaynakAtamalari", ["studentResourceId", "ogrenciKaynakId"]],
+    ["HaftalikPlanlar", ["weeklyPlanId"]],
+    ["Gorevler", ["dailyTaskId", "relatedTaskId"]],
+    ["CalismaKayitlari", ["studyRecordId"]],
+    ["Dersler", ["subjectId", "dersId", "branchSubjectId", "bransDersId"]]
+  ];
+  function tenant(entity, row, seen) {
+    if (!row) return "";
+    const key = entity + ":" + id(row);
+    if ((seen || []).indexOf(key) !== -1) return "";
+    const path = (seen || []).concat(key);
+    const direct = entity === "Kurumlar" ? id(row)
+      : field(row, ["organizationId", "institutionId", "kurumId"]);
+    const tenants = direct ? [direct] : [];
+    let invalid = false;
+    references.forEach(function(ref) {
+      const value = field(row, ref[1]);
+      if (!value) return;
+      const parent = find(ref[0], value);
+      if (!parent) { invalid = true; return; }
+      const parentTenant = tenant(ref[0], parent, path);
+      // Subjects with no tenant are shared curriculum, read-only to clients.
+      if (!parentTenant && ref[0] !== "Dersler") invalid = true;
+      if (parentTenant) tenants.push(parentTenant);
+    });
+    return !invalid && new Set(tenants).size === 1 ? tenants[0] : "";
+  }
+  const actor = find("Kullanicilar", userId);
+  if (!actor || !parseLookupBoolean(actor.isActive, false)
+    || ["INSTITUTE_ADMIN", "TEACHER", "STUDENT"].indexOf(String(actor.role)) === -1) {
+    throw new Error("Aktif oturum kullanıcısı bulunamadı.");
+  }
+  const organizationId = tenant("Kullanicilar", actor);
+  if (!organizationId) throw new Error("Kullanıcının kurumu doğrulanamadı.");
+  const admin = actor.role === "INSTITUTE_ADMIN";
+  function inTenant(entity, row) {
+    try {
+      if (entity === "Dersler" && !field(row, ["organizationId", "institutionId", "kurumId"])) return true;
+      return tenant(entity, row) === organizationId;
+    } catch (e) { return false; }
+  }
+  const teacherIds = rows("Ogretmenler").filter(function(row) {
+    return inTenant("Ogretmenler", row) && field(row, SCOPE_USER_FIELDS) === id(actor);
+  }).map(id);
+  const ownStudentIds = rows("Ogrenciler").filter(function(row) {
+    return inTenant("Ogrenciler", row) && field(row, SCOPE_USER_FIELDS) === id(actor);
+  }).map(id);
+  const classIds = rows("OgretmenSinifIliskileri").filter(function(row) {
+    return inTenant("OgretmenSinifIliskileri", row) && parseLookupBoolean(row.isActive, true)
+      && teacherIds.indexOf(field(row, SCOPE_TEACHER_FIELDS)) !== -1;
+  }).map(function(row) { return field(row, ["classId", "sinifId"]); });
+  const relatedStudentIds = rows("OgretmenOgrenciIliskileri").filter(function(row) {
+    return inTenant("OgretmenOgrenciIliskileri", row) && parseLookupBoolean(row.isActive, true)
+      && teacherIds.indexOf(field(row, SCOPE_TEACHER_FIELDS)) !== -1;
+  }).map(function(row) { return field(row, SCOPE_STUDENT_FIELDS); });
+  const studentIds = rows("Ogrenciler").filter(function(row) {
+    return inTenant("Ogrenciler", row) && (admin || ownStudentIds.indexOf(id(row)) !== -1
+      || (actor.role === "TEACHER" && (relatedStudentIds.indexOf(id(row)) !== -1
+        || classIds.indexOf(field(row, ["classId", "sinifId"])) !== -1)));
+  }).map(id);
+  function readable(entity, row) {
+    if (!row || !inTenant(entity, row)) return false;
+    if (admin) return true;
+    if (entity === "IslemKayitlari") return field(row, SCOPE_ACTOR_FIELDS) === id(actor);
+    if (entity === "Bildirimler") return field(row, SCOPE_USER_FIELDS) === id(actor);
+    if (entity === "Ogrenciler") return studentIds.indexOf(id(row)) !== -1;
+    const studentId = field(row, SCOPE_STUDENT_FIELDS);
+    if (studentId) return studentIds.indexOf(studentId) !== -1;
+    if (entity === "OgretmenKaynakAtamalari") return teacherIds.indexOf(field(row, SCOPE_TEACHER_FIELDS)) !== -1;
+    // Existing directory/resource screens retain their tenant-wide catalogs.
+    return true;
+  }
+  function requireRow(entity, value) {
+    const row = find(entity, value);
+    if (!readable(entity, row)) throw new Error("Kayıt erişim yetkisi yok.");
+    return row;
+  }
+  function write(entity, action, data, current) {
+    const row = Object.assign({}, current || {}, data || {});
+    if (current && !readable(entity, current)) throw new Error("Kayıt erişim yetkisi yok.");
+    if (current && ["id", "key", "ID"].some(function(key) {
+      return data[key] !== undefined && String(data[key]) !== String(current[key] || "");
+    })) throw new Error("Kayıt kimliği değiştirilemez.");
+    if (!inTenant(entity, row) || (entity === "Dersler" && tenant(entity, row) !== organizationId)) {
+      throw new Error("Kurum dışına yazma yetkisi yok.");
+    }
+    references.forEach(function(ref) {
+      const value = field(row, ref[1]);
+      if (!value || ["Gorevler", "HaftalikPlanlar", "OgrenciKaynakAtamalari", "CalismaKayitlari", "KaynakKonulari"].indexOf(ref[0]) === -1) return;
+      const parent = requireRow(ref[0], value);
+      [SCOPE_STUDENT_FIELDS, ["resourceId", "kaynakId"]].forEach(function(names) {
+        const childValue = field(row, names);
+        const parentValue = field(parent, names);
+        if (childValue && parentValue && childValue !== parentValue) throw new Error("Kayıt ilişkileri uyuşmuyor.");
+      });
+    });
+    if (action === "create" && id(row) && rows(entity).some(function(existing) { return id(existing) === id(row); })) {
+      throw new Error("Kayıt kimliği zaten mevcut.");
+    }
+    // Audit identity is always server-owned.
+    if (entity === "IslemKayitlari") {
+      if (action !== "create") throw new Error("İşlem kayıtları değiştirilemez.");
+      row.actorId = id(actor); row.actorName = actor.fullName; row.actorRole = actor.role;
+      row.timestamp = new Date().toISOString();
+      return row;
+    }
+    if (admin) return row;
+    if (entity === "Bildirimler") {
+      if (action === "create") {
+        const task = requireRow("Gorevler", field(row, ["relatedTaskId"]));
+        const student = find("Ogrenciler", field(task, SCOPE_STUDENT_FIELDS));
+        const teacher = find("Ogretmenler", field(task, SCOPE_TEACHER_FIELDS));
+        const recipient = field(row, SCOPE_USER_FIELDS);
+        if ([student && field(student, SCOPE_USER_FIELDS), teacher && field(teacher, SCOPE_USER_FIELDS)].indexOf(recipient) === -1) {
+          throw new Error("Bildirim alıcısı görev kapsamında değil.");
+        }
+      } else if (!current || field(current, SCOPE_USER_FIELDS) !== id(actor)
+        || action !== "update" || Object.keys(data).some(function(key) { return ["isRead", "updatedAt"].indexOf(key) === -1; })) {
+        throw new Error("Bildirim değiştirme yetkisi yok.");
+      }
+      return row;
+    }
+    if (entity === "Kullanicilar") {
+      if (!current || id(current) !== id(actor) || action !== "update"
+        || Object.keys(data).some(function(key) { return ["fullName", "phone", "avatarUrl", "updatedAt"].indexOf(key) === -1; })) {
+        throw new Error("Kullanıcı değiştirme yetkisi yok.");
+      }
+      return row;
+    }
+    if (actor.role === "TEACHER") {
+      if (["HaftalikPlanlar", "Gorevler", "OgrenciKaynakAtamalari"].indexOf(entity) === -1
+        || studentIds.indexOf(field(row, SCOPE_STUDENT_FIELDS)) === -1) throw new Error("Öğretmen yazma yetkisi yok.");
+      if (entity === "Gorevler" && teacherIds.indexOf(field(row, SCOPE_TEACHER_FIELDS)) === -1) throw new Error("Başka öğretmenin görevi değiştirilemez.");
+      if (entity === "Gorevler" && current && teacherIds.indexOf(field(current, SCOPE_TEACHER_FIELDS)) === -1) throw new Error("Başka öğretmenin görevi değiştirilemez.");
+      if (entity === "Gorevler") {
+        const teacher = find("Ogretmenler", field(row, SCOPE_TEACHER_FIELDS));
+        if (field(teacher, ["branchSubjectId", "bransDersId", "subjectId"]) !== field(row, ["subjectId", "dersId"])) throw new Error("Branş yetkisi yok.");
+      }
+      if (entity === "OgrenciKaynakAtamalari") {
+        row.assignedByTeacherId = teacherIds[0];
+        const resource = requireRow("Kaynaklar", field(row, ["resourceId", "kaynakId"]));
+        const teacher = find("Ogretmenler", teacherIds[0]);
+        if (!teacher || field(teacher, ["branchSubjectId", "bransDersId", "subjectId"]) !== field(resource, ["subjectId", "dersId"])) throw new Error("Branş yetkisi yok.");
+        if (resource.isArchived === true || resource.isDeleted === true || resource.status === "ARCHIVED") throw new Error("Kaynak atamaya kapalı.");
+        const activeAssignments = rows("OgretmenKaynakAtamalari").filter(function(assignment) {
+          return inTenant("OgretmenKaynakAtamalari", assignment) && parseLookupBoolean(assignment.isActive, true)
+            && teacherIds.indexOf(field(assignment, SCOPE_TEACHER_FIELDS)) !== -1;
+        });
+        if (activeAssignments.length && !activeAssignments.some(function(assignment) {
+          return field(assignment, ["resourceId", "kaynakId"]) === id(resource);
+        })) throw new Error("Kaynak atama yetkisi yok.");
+      }
+      return row;
+    }
+    if (["Gorevler", "CalismaKayitlari", "TamamlananSayfalar"].indexOf(entity) === -1
+      || ownStudentIds.indexOf(field(row, SCOPE_STUDENT_FIELDS)) === -1) throw new Error("Öğrenci yazma yetkisi yok.");
+    if (entity === "Gorevler") {
+      if (action !== "update" || !current || current.verificationStatus === "VERIFIED"
+        || Object.keys(data).some(function(key) { return ["isCompleted", "status", "completionDate", "verificationStatus", "updatedAt"].indexOf(key) === -1; })
+        || (data.verificationStatus !== undefined && data.verificationStatus !== "PENDING")) throw new Error("Görev ilerlemesi değiştirme yetkisi yok.");
+    } else {
+      const taskId = field(row, ["dailyTaskId"]);
+      if (entity === "CalismaKayitlari") {
+        const task = requireRow("Gorevler", taskId);
+        if (task.verificationStatus === "VERIFIED" || field(task, SCOPE_STUDENT_FIELDS) !== field(row, SCOPE_STUDENT_FIELDS)) throw new Error("Çalışma kaydı kilitli veya kapsam dışı.");
+      }
+      if (current && field(current, ["dailyTaskId", "studentResourceId"]) !== field(row, ["dailyTaskId", "studentResourceId"])) throw new Error("Kayıt ilişkisi değiştirilemez.");
+    }
+    return row;
+  }
+  return {actor: actor, organizationId: organizationId, rows: rows, id: id, field: field,
+    tenant: tenant, readable: readable, requireRow: requireRow, write: write, teacherIds: teacherIds, studentIds: studentIds};
+}
+
+function handleAuthorizedRequest(body, verifiedAssertion) {
+  const auth = createVerifiedAuthorizationContext(verifiedAssertion);
+  const action = body.action;
+  const entity = body.entity;
+  const data = body.data && typeof body.data === "object" && !Array.isArray(body.data) ? body.data : {};
+  const actorId = auth.id(auth.actor);
+  if (action === "snapshot" || action === "scopedSnapshot") {
+    const result = {};
+    const mapping = action === "snapshot" ? SNAPSHOT_ENTITIES : SCOPED_SNAPSHOT_ENTITIES;
+    Object.keys(mapping).forEach(function(key) {
+      result[key] = auth.rows(mapping[key]).filter(function(row) {
+        return auth.readable(mapping[key], row) && row.isDeleted !== true;
+      });
+    });
+    if (action === "scopedSnapshot") {
+      result.scope = {userId: actorId, role: auth.actor.role, organizationId: auth.organizationId};
+      result.generatedAt = new Date().toISOString();
+      result.teacherStudentRelations = result.teacherStudentRelations.filter(function(row) { return parseLookupBoolean(row.isActive, true); });
+    }
+    // No shared cache: authorization is re-evaluated against current user/relations.
+    return sanitizeSnapshotValue(result);
+  }
+  validateEntity(entity);
+  validateProtectedAdminOperation(action, entity, body.id, data);
+  if (action === "list") return sanitizeSnapshotValue(auth.rows(entity).filter(function(row) { return auth.readable(entity, row); }));
+  if (action === "get") return sanitizeSnapshotValue(auth.requireRow(entity, body.id));
+  if (action === "resource-delete-preview" || action === "resource-delete") {
+    if (entity !== "Kaynaklar" || auth.actor.role !== "INSTITUTE_ADMIN") throw new Error("Kaynak silme yetkisi yok.");
+    auth.requireRow(entity, body.id);
+    if (action === "resource-delete-preview") return buildResourceDeletionPreview(body.id, actorId);
+    const result = deleteResourceSafely(body.id, actorId);
+    invalidateScopedSnapshotCaches();
+    return result;
+  }
+  if (action === "student-resource-batch-create") {
+    if (entity !== "OgrenciKaynakAtamalari" || ["TEACHER", "INSTITUTE_ADMIN"].indexOf(auth.actor.role) === -1) throw new Error("Kaynak atama yetkisi yok.");
+    auth.requireRow("Kaynaklar", data.resourceId);
+    const studentIds = Array.isArray(data.studentIds) ? data.studentIds : [];
+    studentIds.forEach(function(id) { auth.requireRow("Ogrenciler", id); });
+    const assignment = Object.assign({}, data.assignment || {}, {organizationId: auth.organizationId});
+    if (auth.actor.role === "TEACHER") assignment.assignedByTeacherId = auth.teacherIds[0];
+    // Validate every relationship, including institutionId/kurumId aliases.
+    studentIds.forEach(function(id) { auth.write(entity, "create", Object.assign({}, assignment, {studentId: String(id), resourceId: data.resourceId})); });
+    const result = createStudentResourceBatch(Object.assign({}, data, {assignment: assignment}), actorId);
+    invalidateScopedSnapshotCaches();
+    return sanitizeSnapshotValue(result);
+  }
+  if (["create", "update", "delete"].indexOf(action) === -1) throw new Error("Desteklenmeyen işlem.");
+  const current = action === "create" ? null : auth.requireRow(entity, body.id);
+  const prepared = Object.assign({}, data);
+  // Only root records store a tenant. Child rows derive it through existing links.
+  if (action === "create" && ["Kullanicilar", "Siniflar", "Kaynaklar", "Dersler", "UygulamaAyarlari"].indexOf(entity) !== -1
+    && !auth.field(prepared, ["organizationId", "institutionId", "kurumId"])) prepared.organizationId = auth.organizationId;
+  if (entity === "IslemKayitlari") { prepared.actorId = actorId; prepared.actorName = auth.actor.fullName; prepared.actorRole = auth.actor.role; }
+  // Passwords are exclusively managed by the password-verifying auth endpoint.
+  if (entity === "Kullanicilar" && (action === "create" || ["passwordHash", "password", "mustChangePassword"].some(function(key) { return prepared[key] !== undefined; }))) throw new Error("Hesap kimlik bilgileri auth servisi üzerinden yönetilmelidir.");
+  const row = auth.write(entity, action, prepared, current);
+  let result;
+  if (action === "create") result = entity === "OgretmenSinifIliskileri" ? createTeacherClassRelationRecord(row) : createRecord(entity, row);
+  if (action === "update") result = updateRecord(entity, body.id, row);
+  if (action === "delete") result = deleteRecord(entity, body.id);
+  invalidateScopedSnapshotCaches();
+  return sanitizeSnapshotValue(result);
 }

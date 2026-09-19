@@ -2431,26 +2431,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     );
     if (localExistingAssignment) return { assignment: localExistingAssignment, created: false };
 
-    if (IS_GOOGLE_SHEETS_PROVIDER) {
-      const remoteExistingAssignment = await dataStore.studentResources.getByStudentAndResource(studentId, resourceId);
-      if (remoteExistingAssignment?.status === 'ACTIVE') {
-        setStudentResources((previous) => [
-          ...previous.filter((assignment) => assignment.id !== remoteExistingAssignment.id),
-          remoteExistingAssignment,
-        ]);
-        return { assignment: remoteExistingAssignment, created: false };
-      }
-    }
-
     const currentTeacherProfile = teacherProfiles.find((tp) => tp.userId === currentUser.id);
 
     const sStart = startPage ?? (res?.startPage || 1);
     const sEnd = endPage ?? (res?.endPage || res?.totalPages || 100);
 
-    const newSr: StudentResource = {
-      id: `sr-${Date.now()}-${studentId}`,
-      studentId,
-      resourceId,
+    const assignmentData: Omit<StudentResource, 'id' | 'studentId' | 'resourceId'> = {
       assignedByTeacherId: currentTeacherProfile?.id || 'tp-ahmet',
       assignedStartPage: Math.min(sStart, sEnd),
       assignedEndPage: Math.max(sStart, sEnd),
@@ -2461,7 +2447,22 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       assignedAt: new Date().toISOString(),
     };
 
-    const persistedStudentResource = await dataStore.studentResources.create(newSr);
+    const result = await dataStore.studentResources.createBatch(
+      resourceId,
+      [studentId],
+      assignmentData,
+      currentUser.id,
+    );
+    const persistedStudentResource = result.createdAssignments[0];
+    if (!persistedStudentResource) {
+      const existing = localExistingAssignment || result.skippedAssignments[0];
+      if (!existing) throw new Error('Kaynak ataması zaten mevcut ancak okunamadı.');
+      setStudentResources((previous) => [
+        ...previous.filter((assignment) => assignment.id !== existing.id),
+        existing,
+      ]);
+      return { assignment: existing, created: false };
+    }
     markGoogleSnapshotDirty();
     setStudentResources((prev) => {
       const filtered = prev.filter((item) => !(item.studentId === studentId && item.resourceId === resourceId));
@@ -2504,22 +2505,54 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       description?: string;
     }
   ): Promise<{ assigned: StudentResource[]; skipped: number }> => {
-    const assigned: StudentResource[] = [];
-    let skipped = 0;
-    for (const sId of studentIds) {
-      const result = await assignResourceToStudentInternal(
-        resourceId,
-        sId,
-        options.startPage,
-        options.endPage,
-        options.targetDate,
-        options.dailyQuestionTarget,
-        options.description
-      );
-      if (result.created) assigned.push(result.assignment);
-      else skipped += 1;
+    const res = resources.find((r) => r.id === resourceId);
+    if (!res) throw new Error('Kaynak bulunamadı.');
+    if (res.isArchived || res.status === 'ARCHIVED') {
+      throw new Error('Arşivlenmiş bir kaynak öğrenciye atanamaz.');
     }
-    return { assigned, skipped };
+    if (currentUser.role === 'TEACHER' && !canTeacherAccessResource(currentUser.id, resourceId)) {
+      throw new Error('Yetkisiz işlem: Bu kaynağı öğrenciye atama yetkiniz bulunmamaktadır.');
+    }
+
+    const uniqueStudentIds = Array.from(new Set(studentIds));
+    const currentTeacherProfile = teacherProfiles.find((tp) => tp.userId === currentUser.id);
+    const sStart = options.startPage ?? (res.startPage || 1);
+    const sEnd = options.endPage ?? (res.endPage || res.totalPages || 100);
+    const assignmentData: Omit<StudentResource, 'id' | 'studentId' | 'resourceId'> = {
+      assignedByTeacherId: currentTeacherProfile?.id || 'tp-ahmet',
+      assignedStartPage: Math.min(sStart, sEnd),
+      assignedEndPage: Math.max(sStart, sEnd),
+      targetDate: options.targetDate,
+      dailyQuestionTarget: options.dailyQuestionTarget,
+      description: options.description,
+      status: 'ACTIVE',
+      assignedAt: new Date().toISOString(),
+    };
+
+    const result = await dataStore.studentResources.createBatch(
+      resourceId,
+      uniqueStudentIds,
+      assignmentData,
+      currentUser.id,
+    );
+    const assigned = result.createdAssignments;
+    const returnedAssignments = [...result.skippedAssignments, ...assigned];
+    if (returnedAssignments.length > 0) {
+      if (assigned.length > 0) markGoogleSnapshotDirty();
+      setStudentResources((previous) => {
+        const returnedKeys = new Set(
+          returnedAssignments.map((assignment) => `${assignment.studentId}|${assignment.resourceId}`)
+        );
+        return [
+          ...previous.filter((assignment) => !returnedKeys.has(`${assignment.studentId}|${assignment.resourceId}`)),
+          ...returnedAssignments,
+        ];
+      });
+    }
+    return {
+      assigned,
+      skipped: result.skippedCount,
+    };
   };
 
   const updateStudentResource = async (studentResourceId: string, updates: Partial<StudentResource>): Promise<void> => {

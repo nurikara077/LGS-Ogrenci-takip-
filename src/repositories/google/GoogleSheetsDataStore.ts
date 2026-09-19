@@ -10,6 +10,7 @@ import {
   ResourceTopic,
   StudentCompletedPage,
   StudentResource,
+  StudentResourceBatchResult,
   StudentProfile,
   StudyRecord,
   Subject,
@@ -79,7 +80,7 @@ export type GoogleInitialSnapshot = {
 };
 
 type ApiRequest = {
-  action: 'list' | 'get' | 'create' | 'update' | 'delete' | 'resource-delete-preview' | 'resource-delete' | 'snapshot' | 'scopedSnapshot';
+  action: 'list' | 'get' | 'create' | 'update' | 'delete' | 'student-resource-batch-create' | 'resource-delete-preview' | 'resource-delete' | 'snapshot' | 'scopedSnapshot';
   entity?: GoogleEntity;
   id?: string;
   data?: RemoteItem;
@@ -772,6 +773,28 @@ class GoogleStudentResourceRepository extends GoogleSheetsRepository<StudentReso
 
   async getByStudentAndResource(studentId: string, resourceId: string): Promise<StudentResource | null> {
     return (await this.getAllFresh((studentResource) => studentResource.studentId === studentId && studentResource.resourceId === resourceId))[0] ?? null;
+  }
+
+  async createBatch(
+    resourceId: string,
+    studentIds: string[],
+    data: Omit<StudentResource, 'id' | 'studentId' | 'resourceId'>,
+    actorUserId: string,
+  ): Promise<StudentResourceBatchResult> {
+    const response = await request({
+      action: 'student-resource-batch-create',
+      entity: 'OgrenciKaynakAtamalari',
+      data: {
+        resourceId,
+        studentIds,
+        assignment: toRemoteData(data),
+        actorUserId,
+      },
+    });
+    const result = extractOne(response) as unknown as StudentResourceBatchResult;
+    this.invalidateReadCache();
+    this.onMutationSuccess();
+    return result;
   }
 }
 

@@ -1,4 +1,7 @@
-type VercelRequest = { method?: string; body?: unknown };
+import {sessionUserId} from './session';
+import {createActorAssertion} from './actorAssertion';
+
+type VercelRequest = { method?: string; body?: unknown; headers?: Record<string, string | string[] | undefined> };
 type VercelResponse = {
   status: (code: number) => VercelResponse;
   json: (body: unknown) => VercelResponse;
@@ -69,9 +72,22 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     return res.status(403).json({ success: false, error: 'Ana kurum yöneticisi hesabı silinemez.' });
   }
 
+  const actorId = sessionUserId(req);
+  if (!actorId) return res.status(401).json({success: false, error: 'Authenticated session required.'});
+  res.setHeader('Cache-Control', 'no-store');
+
   const token = process.env.GOOGLE_SHEETS_API_TOKEN;
   if (!token) {
     return res.status(500).json({ success: false, error: 'GOOGLE_SHEETS_API_TOKEN Vercel ortamında tanımlı değil.' });
+  }
+  let actorAssertion: string;
+  try {
+    actorAssertion = createActorAssertion(actorId);
+  } catch (error) {
+    return res.status(503).json({
+      success: false,
+      error: error instanceof Error ? error.message : 'Actor assertion yapılandırması eksik.',
+    });
   }
 
   const controller = new AbortController();
@@ -80,7 +96,16 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     const upstream = await fetch(process.env.GOOGLE_SHEETS_API_URL || DEFAULT_APPS_SCRIPT_URL, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ ...body, token }),
+      body: JSON.stringify({
+        action: body.action,
+        entity: body.entity,
+        id: body.id,
+        data: body.data,
+        scope: body.scope,
+        authenticatedUserId: actorId,
+        actorAssertion,
+        token,
+      }),
       signal: controller.signal,
     });
     const contentType = upstream.headers?.get('content-type') || '';
@@ -113,9 +138,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         upstreamStatus: upstream.status,
       });
     }
-    const safePayload = isSnapshotRequest || (body.entity === 'Kullanicilar' && (body.action === 'list' || body.action === 'get'))
-      ? omitPasswordHash(payload)
-      : payload;
+    const safePayload = omitPasswordHash(payload);
     return res.status(200).json(safePayload);
   } catch (error) {
     if (error instanceof Error && error.name === 'AbortError') {

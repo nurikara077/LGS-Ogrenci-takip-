@@ -20,6 +20,7 @@ import {
   ResourceTopic,
   TeacherResource,
   StudentResource,
+  StudentResourceBatchResult,
   StudentCompletedPage,
   WeeklyPlan,
   DailyTask,
@@ -104,6 +105,12 @@ export interface ITeacherResourceRepository extends IRepository<TeacherResource>
 export interface IStudentResourceRepository extends IRepository<StudentResource> {
   getByStudentId(studentId: string): Promise<StudentResource[]>;
   getByStudentAndResource(studentId: string, resourceId: string): Promise<StudentResource | null>;
+  createBatch(
+    resourceId: string,
+    studentIds: string[],
+    data: Omit<StudentResource, 'id' | 'studentId' | 'resourceId'>,
+    actorUserId: string,
+  ): Promise<StudentResourceBatchResult>;
 }
 
 export interface IStudentCompletedPageRepository extends IRepository<StudentCompletedPage> {

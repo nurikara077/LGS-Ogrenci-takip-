@@ -1,0 +1,266 @@
+import {readFileSync} from 'node:fs';
+import {createContext, runInContext} from 'node:vm';
+import {createHmac} from 'node:crypto';
+import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
+import sheetsHandler from '../../api/sheets';
+import authHandler from '../../api/auth';
+import {issueSession, sessionUserId} from '../../api/session';
+import {createActorAssertion} from '../../api/actorAssertion';
+
+type Row = Record<string, any>;
+const source = readFileSync('Code.gs', 'utf8');
+function fixture(requirement = 'optional') {
+  const tables: Record<string, Row[]> = {
+    Kurumlar: [{id: 'a'}, {id: 'b'}],
+    Kullanicilar: [
+      {id: 'admin-a', role: 'INSTITUTE_ADMIN', organizationId: 'a', isActive: true},
+      {id: 'admin-b', role: 'INSTITUTE_ADMIN', organizationId: 'b', isActive: true},
+      {id: 'teacher-a', role: 'TEACHER', kurumId: 'a', isActive: true},
+      {id: 'student-a', role: 'STUDENT', institutionId: 'a', isActive: true},
+      {id: 'student-b', role: 'STUDENT', organizationId: 'b', isActive: true},
+      {id: 'peer-a', role: 'STUDENT', organizationId: 'a', isActive: true},
+    ],
+    Ogretmenler: [{id: 'ta', userId: 'teacher-a', kurumId: 'a', branchSubjectId: 'fen'}],
+    Ogrenciler: [{id: 'sa', userId: 'student-a', kurumId: 'a'}, {id: 'sb', userId: 'student-b', organizationId: 'b'}, {id: 'pa', userId: 'peer-a', organizationId: 'a'}],
+    Dersler: [{id: 'fen', name: 'Fen'}],
+    Kaynaklar: [{id: 'ra', institutionId: 'a', subjectId: 'fen'}, {id: 'rb', organizationId: 'b', subjectId: 'fen'}],
+    KaynakKonulari: [{id: 'topic-a', resourceId: 'ra'}, {id: 'topic-b', resourceId: 'rb'}],
+    OgretmenOgrenciIliskileri: [{id: 'rel-a', teacherId: 'ta', studentId: 'sa', isActive: true}],
+    OgretmenSinifIliskileri: [], Siniflar: [], OgretmenKaynakAtamalari: [],
+    OgrenciKaynakAtamalari: [], TamamlananSayfalar: [], HaftalikPlanlar: [],
+    Gorevler: [{id: 'task-a', studentId: 'sa', teacherId: 'ta', subjectId: 'fen'}, {id: 'task-b', studentId: 'sb'}],
+    CalismaKayitlari: [], Bildirimler: [], IslemKayitlari: [], UygulamaAyarlari: [],
+  };
+  const writes = vi.fn();
+  const locks = {waitLock: vi.fn(), releaseLock: vi.fn()};
+  const properties: Record<string, string> = {
+    API_TOKEN: 'service-secret',
+    ACTOR_ASSERTION_SECRET: 'assertion-secret',
+    ACTOR_ASSERTION_AUDIENCE: 'lgs-ogrenci-takip-sheets',
+    ACTOR_ASSERTION_REQUIREMENT: requirement,
+  };
+  const headers = ['id', 'studentId', 'resourceId', 'organizationId', 'status', 'assignedByTeacherId', 'assignedAt', 'createdAt', 'updatedAt'];
+  const vm = createContext({
+    PropertiesService: {getScriptProperties: () => ({
+      getProperty: (key: string) => properties[key] || null,
+      setProperty: (key: string, value: string) => { properties[key] = value; },
+    })},
+    Utilities: {
+      base64DecodeWebSafe: (value: string) => Buffer.from(value, 'base64url'),
+      base64EncodeWebSafe: (value: Uint8Array) => Buffer.from(value).toString('base64url'),
+      base64Decode: (value: string) => Buffer.from(value, 'base64'),
+      newBlob: (value: Uint8Array) => ({getDataAsString: () => Buffer.from(value).toString('utf8')}),
+      computeHmacSha256Signature: (value: string, secret: string) => createHmac('sha256', secret).update(value).digest(),
+    },
+    CacheService: {getScriptCache: () => ({remove: vi.fn()})},
+    LockService: {getScriptLock: () => locks},
+    ContentService: {MimeType: {JSON: 'json'}, createTextOutput: (value: string) => ({setMimeType: () => JSON.parse(value)})},
+  });
+  runInContext(source, vm);
+  vm.listRecords = (entity: string) => tables[entity] || [];
+  vm.getRecord = (entity: string, id: string) => tables[entity].find(row => row.id === id);
+  vm.createRecord = (entity: string, data: Row) => { writes(entity, data); tables[entity].push(data); return data; };
+  vm.updateRecord = (entity: string, id: string, data: Row) => { writes(entity, data); Object.assign(vm.getRecord(entity, id), data); return data; };
+  vm.deleteRecord = (entity: string, id: string) => { writes(entity, id); return {id}; };
+  vm.getSheet = (entity: string) => ({
+    getLastRow: () => tables[entity].length + 1,
+    getRange: () => ({setValues: (values: any[][]) => {
+      writes(entity, values);
+      tables[entity].push(...values.map(row => Object.fromEntries(headers.map((header, i) => [header, row[i]]))));
+    }}),
+  });
+  vm.getHeaders = () => headers;
+  const request = (user: string, body: Row) => vm.doPost({postData: {contents: JSON.stringify({
+    token: 'service-secret',
+    authenticatedUserId: user,
+    actorAssertion: user ? createActorAssertion(user) : undefined,
+    ...body,
+  })}});
+  return {tables, writes, locks, request, vm};
+}
+function response() {
+  return {statusCode: 0, body: {} as any, headers: {} as Record<string, string>,
+    status(code: number) { this.statusCode = code; return this; },
+    json(body: unknown) { this.body = body; return this; },
+    setHeader(name: string, value: string) { this.headers[name] = value; }};
+}
+function cookie(id: string) {
+  const res = response(); issueSession(res, {id}); return res.headers['Set-Cookie'].split(';')[0];
+}
+beforeEach(() => {
+  vi.stubEnv('AUTH_SESSION_SECRET', 'local-test-secret');
+  vi.stubEnv('GOOGLE_SHEETS_API_TOKEN', 'service-secret');
+  vi.stubEnv('ACTOR_ASSERTION_SECRET', 'assertion-secret');
+  vi.stubEnv('ACTOR_ASSERTION_AUDIENCE', 'lgs-ogrenci-takip-sheets');
+});
+afterEach(() => { vi.unstubAllEnvs(); vi.unstubAllGlobals(); });
+
+describe('trusted session boundary', () => {
+  it('issues a signed HttpOnly cookie and validates its identity', () => {
+    const res = response(); issueSession(res, {id: 'teacher-a'});
+    expect(res.headers['Set-Cookie']).toContain('HttpOnly; Secure; SameSite=Lax');
+    expect(sessionUserId({headers: {cookie: res.headers['Set-Cookie']}})).toBe('teacher-a');
+  });
+  it.each(['missing', 'tampered', 'expired', 'extra-part', 'unicode', 'missing-secret'])('rejects %s sessions before any upstream request', async (kind) => {
+    let value = cookie('teacher-a');
+    if (kind === 'missing') value = '';
+    if (kind === 'tampered') value = value.replace('=', '=x');
+    if (kind === 'extra-part') value += '.ignored';
+    if (kind === 'unicode') value = value.split('.')[0] + '.' + 'ü'.repeat(43);
+    if (kind === 'expired') {
+      const payload = Buffer.from(JSON.stringify({id: 'teacher-a', exp: 1})).toString('base64url');
+      value = 'ogrenci_takip_session=' + payload + '.' + createHmac('sha256', 'local-test-secret').update(payload).digest('base64url');
+    }
+    if (kind === 'missing-secret') vi.stubEnv('AUTH_SESSION_SECRET', '');
+    const fetch = vi.fn(); vi.stubGlobal('fetch', fetch); const res = response();
+    await sheetsHandler({method: 'POST', headers: {cookie: value}, body: {action: 'snapshot'}}, res);
+    expect(res.statusCode).toBe(401); expect(fetch).not.toHaveBeenCalled();
+  });
+  it('overwrites forged service identity and strips the auth-service bypass flag', async () => {
+    const f = fixture(); let forwarded: Row = {};
+    vi.stubGlobal('fetch', vi.fn(async (_url, options) => {
+      forwarded = JSON.parse(options.body);
+      return {ok: true, status: 200, text: async () => JSON.stringify(f.vm.doPost({postData: {contents: options.body}}))};
+    }));
+    const res = response();
+    await sheetsHandler({method: 'POST', headers: {cookie: cookie('teacher-a')}, body: {
+      action: 'scopedSnapshot', authenticatedUserId: 'admin-b', authService: true,
+      actorUserId: 'admin-b', role: 'INSTITUTE_ADMIN', organizationId: 'b',
+      scope: {userId: 'admin-b', role: 'INSTITUTE_ADMIN', organizationId: 'b'},
+    }}, res);
+    expect(res.statusCode).toBe(200);
+    expect(forwarded.authenticatedUserId).toBe('teacher-a'); expect(forwarded).not.toHaveProperty('authService');
+    expect(res.body.data.scope).toMatchObject({userId: 'teacher-a', role: 'TEACHER', organizationId: 'a'});
+    expect(res.body.data.dailyTasks.map((r: Row) => r.id)).toEqual(['task-a']);
+  });
+  it('requires a session to create accounts', async () => {
+    const fetch = vi.fn(); vi.stubGlobal('fetch', fetch); const res = response();
+    await authHandler({method: 'POST', body: {action: 'create-user', fullName: 'X', role: 'STUDENT'}}, res);
+    expect(res.statusCode).toBe(401); expect(fetch).not.toHaveBeenCalled();
+  });
+  it('denies teacher account provisioning regardless of body role', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => ({ok: true, json: async () => ({success: true, data: fixture().tables.Kullanicilar})})));
+    const res = response();
+    await authHandler({method: 'POST', headers: {cookie: cookie('teacher-a')}, body: {action: 'create-user', fullName: 'X', role: 'STUDENT', organizationId: 'a'}}, res);
+    expect(res.statusCode).toBe(403);
+  });
+  it('denies changing a different account password even with a valid session', async () => {
+    const fetch = vi.fn(); vi.stubGlobal('fetch', fetch); const res = response();
+    await authHandler({method: 'POST', headers: {cookie: cookie('student-a')}, body: {action: 'change-password', id: 'student-b', newPassword: 'new-secret'}}, res);
+    expect(res.statusCode).toBe(403); expect(fetch).not.toHaveBeenCalled();
+  });
+});
+
+describe('Apps Script authorization', () => {
+  it('allows the authenticated user to read and update their own record', () => {
+    const f = fixture();
+    expect(f.request('student-a', {action: 'get', entity: 'Ogrenciler', id: 'sa'}).data.id).toBe('sa');
+    expect(f.request('student-a', {action: 'update', entity: 'Kullanicilar', id: 'student-a', data: {phone: '123'}}).success).toBe(true);
+  });
+  it('rejects requests with only a service token and client actorUserId', () => {
+    expect(fixture().request('', {action: 'snapshot', actorUserId: 'admin-a'}).success).toBe(false);
+  });
+  it('validates the service token before trusting proxy identity', () => {
+    expect(fixture().request('admin-a', {action: 'snapshot', token: 'wrong'}).success).toBe(false);
+  });
+  it('does not let a teacher change their role or another teacher profile', () => {
+    const f = fixture();
+    expect(f.request('teacher-a', {action: 'update', entity: 'Kullanicilar', id: 'teacher-a', data: {role: 'INSTITUTE_ADMIN'}}).success).toBe(false);
+    expect(f.request('teacher-a', {action: 'update', entity: 'Ogretmenler', id: 'ta', data: {userId: 'admin-a'}}).success).toBe(false);
+    expect(f.writes).not.toHaveBeenCalled();
+  });
+  it('filters list and both snapshots by verified tenant, including child records without tenant columns', () => {
+    const f = fixture();
+    expect(f.request('admin-a', {action: 'list', entity: 'Kaynaklar', organizationId: 'b'}).data.map((row: Row) => row.id)).toEqual(['ra']);
+    const snapshot = f.request('admin-a', {action: 'snapshot', scope: {organizationId: 'b'}}).data;
+    expect(snapshot.resources.map((row: Row) => row.id)).toEqual(['ra']);
+    expect(snapshot.resourceTopics.map((row: Row) => row.id)).toEqual(['topic-a']);
+    expect(snapshot.studentProfiles.map((row: Row) => row.id)).toEqual(['sa', 'pa']);
+    expect(f.request('admin-a', {action: 'scopedSnapshot', scope: {userId: 'admin-b', role: 'INSTITUTE_ADMIN'}}).data.dailyTasks.map((row: Row) => row.id)).toEqual(['task-a']);
+  });
+  it.each(['get', 'update', 'delete'])('denies cross-tenant %s', action => {
+    const f = fixture();
+    expect(f.request('admin-a', {action, entity: 'Ogrenciler', id: 'sb', data: {organizationId: 'a'}}).success).toBe(false);
+    expect(f.writes).not.toHaveBeenCalled();
+  });
+  it.each(['organizationId', 'institutionId', 'kurumId'])('denies cross-tenant create and tenant reassignment using %s', key => {
+    const f = fixture();
+    expect(f.request('admin-a', {action: 'create', entity: 'Kaynaklar', data: {id: 'new', [key]: 'b'}}).success).toBe(false);
+    expect(f.request('admin-a', {action: 'update', entity: 'Kaynaklar', id: 'ra', data: {[key]: 'b'}}).success).toBe(false);
+    expect(f.writes).not.toHaveBeenCalled();
+  });
+  it('denies forged child references even when a matching tenant field is supplied', () => {
+    const f = fixture();
+    expect(f.request('admin-a', {action: 'create', entity: 'KaynakKonulari', data: {id: 'new', organizationId: 'a', resourceId: 'rb'}}).success).toBe(false);
+    expect(f.writes).not.toHaveBeenCalled();
+  });
+  it('fails closed on unknown tenants, conflicting aliases, disabled users and duplicate identities', () => {
+    const f = fixture();
+    f.tables.Kaynaklar.push({id: 'unknown'}, {id: 'conflict', organizationId: 'a', kurumId: 'b'});
+    expect(f.request('admin-a', {action: 'list', entity: 'Kaynaklar'}).data.map((row: Row) => row.id)).toEqual(['ra']);
+    f.tables.Kullanicilar[0].isActive = false;
+    expect(f.request('admin-a', {action: 'snapshot'}).success).toBe(false);
+    f.tables.Kullanicilar.push({...f.tables.Kullanicilar[2]});
+    expect(f.request('teacher-a', {action: 'snapshot'}).success).toBe(false);
+  });
+  it('re-evaluates user revocation instead of returning a cached snapshot', () => {
+    const f = fixture(); expect(f.request('teacher-a', {action: 'scopedSnapshot'}).success).toBe(true);
+    f.tables.Kullanicilar[2].isActive = false;
+    expect(f.request('teacher-a', {action: 'scopedSnapshot'}).success).toBe(false);
+  });
+  it('prevents students approving their own tasks and reassigning study records', () => {
+    const f = fixture();
+    expect(f.request('student-a', {action: 'update', entity: 'Gorevler', id: 'task-a', data: {verificationStatus: 'VERIFIED'}}).success).toBe(false);
+    expect(f.request('student-a', {action: 'create', entity: 'CalismaKayitlari', data: {id: 'new', studentId: 'sa', dailyTaskId: 'task-b'}}).success).toBe(false);
+    expect(f.writes).not.toHaveBeenCalled();
+  });
+  it('protects batch writes from spoofed actor, tenant and out-of-scope students', () => {
+    const f = fixture();
+    for (const [actor, resource, student] of [['student-a', 'ra', 'sa'], ['teacher-a', 'rb', 'sb'], ['teacher-a', 'ra', 'pa']]) {
+      expect(f.request(actor, {action: 'student-resource-batch-create', entity: 'OgrenciKaynakAtamalari', data: {actorUserId: 'admin-b', resourceId: resource, studentIds: [student]}}).success).toBe(false);
+    }
+    expect(f.writes).not.toHaveBeenCalled();
+  });
+  it('keeps one locked batch append, deduplication and created/skipped assignments with a trusted actor', () => {
+    const f = fixture();
+    const body = {action: 'student-resource-batch-create', entity: 'OgrenciKaynakAtamalari', data: {actorUserId: 'admin-b', resourceId: 'ra', studentIds: ['sa', 'sa'], assignment: {assignedByTeacherId: 'ta'}}};
+    const first = f.request('teacher-a', body);
+    expect(first.success).toBe(true); expect(first.data.createdCount).toBe(1);
+    expect(first.data.createdAssignments[0]).toMatchObject({studentId: 'sa', organizationId: 'a'});
+    const second = f.request('teacher-a', body);
+    expect(second.data.createdCount).toBe(0); expect(second.data.skippedCount).toBe(1);
+    expect(second.data.skippedAssignments).toHaveLength(1);
+    expect(f.writes).toHaveBeenCalledTimes(1);
+    expect(f.locks.waitLock).toHaveBeenCalledTimes(4); expect(f.locks.releaseLock).toHaveBeenCalledTimes(4);
+  });
+  it('rejects a modified or expired actor assertion and accepts a valid one', () => {
+    const f = fixture('required');
+    const valid = createActorAssertion('teacher-a');
+    expect(f.request('teacher-a', {action: 'scopedSnapshot', actorAssertion: valid}).success).toBe(true);
+    expect(f.request('teacher-a', {
+      action: 'scopedSnapshot',
+      actorAssertion: valid.slice(0, -1) + (valid.endsWith('A') ? 'B' : 'A'),
+    }).success).toBe(false);
+    const expiredPayload = Buffer.from(JSON.stringify({
+      sub: 'teacher-a', aud: 'lgs-ogrenci-takip-sheets', iat: 1, exp: 2, nonce: 'expired',
+    })).toString('base64url');
+    const expired = `${expiredPayload}.${createHmac('sha256', 'assertion-secret').update(expiredPayload).digest('base64url')}`;
+    expect(f.request('teacher-a', {action: 'scopedSnapshot', actorAssertion: expired}).success).toBe(false);
+  });
+  it('requires an assertion in required mode and rejects a replayed write nonce', () => {
+    const f = fixture('required');
+    const missing = f.vm.doPost({postData: {contents: JSON.stringify({
+      token: 'service-secret', authenticatedUserId: 'teacher-a', action: 'scopedSnapshot',
+    })}});
+    expect(missing.success).toBe(false);
+    const assertion = createActorAssertion('teacher-a');
+    const body = {
+      action: 'student-resource-batch-create',
+      entity: 'OgrenciKaynakAtamalari',
+      actorAssertion: assertion,
+      data: {actorUserId: 'admin-b', resourceId: 'ra', studentIds: ['sa']},
+    };
+    expect(f.request('teacher-a', body).success).toBe(true);
+    expect(f.request('teacher-a', body).success).toBe(false);
+  });
+});
