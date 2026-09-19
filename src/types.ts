@@ -108,6 +108,23 @@ export interface Resource {
   updatedAt?: string;
 }
 
+export interface ResourceDeletionPreview {
+  resourceId: string;
+  resourceTitle: string;
+  topicCount: number;
+  teacherAssignmentCount: number;
+  studentAssignmentCount: number;
+  taskCount: number;
+  completedPageCount: number;
+  studyRecordCount: number;
+  action: 'DELETE' | 'ARCHIVE';
+}
+
+export interface ResourceDeletionResult extends ResourceDeletionPreview {
+  deleted: boolean;
+  archived: boolean;
+}
+
 export interface TeacherResource {
   id: string;
   institutionId: string;

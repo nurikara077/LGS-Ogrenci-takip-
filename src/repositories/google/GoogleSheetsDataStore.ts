@@ -5,6 +5,8 @@ import {
   Notification,
   Organization,
   Resource,
+  ResourceDeletionPreview,
+  ResourceDeletionResult,
   ResourceTopic,
   StudentCompletedPage,
   StudentResource,
@@ -77,7 +79,7 @@ export type GoogleInitialSnapshot = {
 };
 
 type ApiRequest = {
-  action: 'list' | 'get' | 'create' | 'update' | 'delete' | 'snapshot' | 'scopedSnapshot';
+  action: 'list' | 'get' | 'create' | 'update' | 'delete' | 'resource-delete-preview' | 'resource-delete' | 'snapshot' | 'scopedSnapshot';
   entity?: GoogleEntity;
   id?: string;
   data?: RemoteItem;
@@ -453,7 +455,7 @@ function toRemoteData(item: object): RemoteItem {
 class GoogleSheetsRepository<T extends object> implements IRepository<T> {
   private cachedRows?: { expiresAt: number; rows: T[] };
   private inFlightRows?: Promise<T[]>;
-  private onMutationSuccess: () => void = () => undefined;
+  protected onMutationSuccess: () => void = () => undefined;
 
   constructor(
     private readonly entity: GoogleEntity,
@@ -500,7 +502,7 @@ class GoogleSheetsRepository<T extends object> implements IRepository<T> {
     }
   }
 
-  private invalidateReadCache(): void {
+  protected invalidateReadCache(): void {
     this.cachedRows = undefined;
   }
 
@@ -700,6 +702,30 @@ class GoogleResourceRepository extends GoogleSheetsRepository<Resource> implemen
       status: 'ARCHIVED',
       updatedAt: new Date().toISOString(),
     });
+  }
+
+  async getDeletionPreview(resourceId: string, actorUserId: string): Promise<ResourceDeletionPreview> {
+    const response = await request({
+      action: 'resource-delete-preview',
+      entity: 'Kaynaklar',
+      id: resourceId,
+      data: { actorUserId },
+    });
+    return extractOne(response) as unknown as ResourceDeletionPreview;
+  }
+
+  async deleteSafely(resourceId: string, actorUserId: string): Promise<ResourceDeletionResult> {
+    const response = await request({
+      action: 'resource-delete',
+      entity: 'Kaynaklar',
+      id: resourceId,
+      data: { actorUserId },
+    });
+    const result = extractOne(response);
+    if (!result) throw new Error('Kaynak silme sonucu döndürülmedi.');
+    this.invalidateReadCache();
+    this.onMutationSuccess();
+    return result as unknown as ResourceDeletionResult;
   }
 }
 

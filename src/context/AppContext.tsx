@@ -9,6 +9,8 @@ import {
   TeacherStudentRelation,
   TeacherClassRelation,
   Resource,
+  ResourceDeletionPreview,
+  ResourceDeletionResult,
   TeacherResource,
   ResourceTopic,
   StudentResource,
@@ -147,7 +149,8 @@ interface AppContextType {
     topics?: { title: string; startPage: number; endPage: number }[];
   }) => Promise<Resource>;
   updateResource: (resourceId: string, updates: Partial<Resource>) => Promise<void>;
-  deleteResource: (resourceId: string) => void;
+  getResourceDeletionPreview: (resourceId: string) => Promise<ResourceDeletionPreview>;
+  deleteResource: (resourceId: string) => Promise<ResourceDeletionResult>;
   archiveResource: (resourceId: string) => Promise<Resource>;
   assignResourceToTeacher: (resourceId: string, teacherId: string, assignedBy?: string) => TeacherResource;
   unassignResourceFromTeacher: (resourceId: string, teacherId: string) => void;
@@ -1867,8 +1870,81 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return persistedResource;
   };
 
-  const deleteResource = (resourceId: string) => {
-    void archiveResource(resourceId);
+  const getResourceDeletionPreview = async (resourceId: string): Promise<ResourceDeletionPreview> => {
+    if (currentUser.role !== 'INSTITUTE_ADMIN') {
+      throw new Error('Yalnızca kurum yöneticisi kaynak silebilir.');
+    }
+    if (IS_GOOGLE_SHEETS_PROVIDER) {
+      return dataStore.resources.getDeletionPreview(resourceId, currentUser.id);
+    }
+
+    const resource = resources.find((item) => item.id === resourceId);
+    if (!resource) throw new Error('Kaynak bulunamadı.');
+    const topicIds = new Set(resourceTopics.filter((topic) => topic.resourceId === resourceId).map((topic) => topic.id));
+    const studentResourceIds = new Set(studentResources.filter((item) => item.resourceId === resourceId).map((item) => item.id));
+    const preview: ResourceDeletionPreview = {
+      resourceId,
+      resourceTitle: resource.title,
+      topicCount: topicIds.size,
+      teacherAssignmentCount: teacherResources.filter((item) => item.resourceId === resourceId).length,
+      studentAssignmentCount: studentResources.filter((item) => item.resourceId === resourceId).length,
+      taskCount: dailyTasks.filter((task) => task.resourceId === resourceId || (task.resourceTopicId && topicIds.has(task.resourceTopicId))).length,
+      completedPageCount: studentCompletedPages.filter((page) => studentResourceIds.has(page.studentResourceId)).length,
+      studyRecordCount: studyRecords.filter((record) => record.resourceId === resourceId).length,
+      action: 'DELETE',
+    };
+    preview.action = preview.teacherAssignmentCount > 0
+      || preview.studentAssignmentCount > 0
+      || preview.taskCount > 0
+      || preview.completedPageCount > 0
+      || preview.studyRecordCount > 0
+      ? 'ARCHIVE'
+      : 'DELETE';
+    return preview;
+  };
+
+  const deleteResource = async (resourceId: string): Promise<ResourceDeletionResult> => {
+    const preview = await getResourceDeletionPreview(resourceId);
+    let result: ResourceDeletionResult;
+    if (IS_GOOGLE_SHEETS_PROVIDER) {
+      result = await dataStore.resources.deleteSafely(resourceId, currentUser.id);
+    } else if (preview.action === 'ARCHIVE') {
+      await archiveResource(resourceId);
+      result = { ...preview, deleted: false, archived: true };
+    } else {
+      const topicsToDelete = resourceTopics.filter((topic) => topic.resourceId === resourceId);
+      await Promise.all(topicsToDelete.map((topic) => dataStore.resourceTopics.delete(topic.id)));
+      await dataStore.resources.delete(resourceId);
+      result = { ...preview, deleted: true, archived: false };
+    }
+
+    if (result.archived) {
+      const resource = resources.find((item) => item.id === resourceId);
+      if (resource) {
+        setResources((prev) => prev.map((item) => item.id === resourceId
+          ? { ...item, isArchived: true, status: 'ARCHIVED', updatedAt: new Date().toISOString() }
+          : item));
+      }
+    } else if (result.deleted) {
+      setResources((prev) => prev.filter((item) => item.id !== resourceId));
+      setResourceTopics((prev) => prev.filter((topic) => topic.resourceId !== resourceId));
+    }
+    if (IS_GOOGLE_SHEETS_PROVIDER) markGoogleSnapshotDirty();
+
+    addAuditLog({
+      actorId: currentUser.id,
+      actorName: currentUser.fullName,
+      actorRole: currentUser.role,
+      action: result.archived ? 'RESOURCE_ARCHIVED' : 'RESOURCE_DELETED',
+      targetType: 'RESOURCE',
+      targetId: resourceId,
+      previousValue: preview,
+      newValue: { deleted: result.deleted, archived: result.archived },
+      note: result.archived
+        ? `"${preview.resourceTitle}" kullanılmış olduğu için geçmiş korunarak arşivlendi.`
+        : `"${preview.resourceTitle}" ve bağlı konuları silindi.`,
+    });
+    return result;
   };
 
   // FAZ 4: Institutional Resource & Teacher Authorization
@@ -4264,6 +4340,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         updateStudentProfile,
         addResource,
         updateResource,
+        getResourceDeletionPreview,
         deleteResource,
         archiveResource,
         assignResourceToTeacher,

@@ -15,6 +15,8 @@ import {
   Class,
   Subject,
   Resource,
+  ResourceDeletionPreview,
+  ResourceDeletionResult,
   ResourceTopic,
   TeacherResource,
   StudentResource,
@@ -249,6 +251,28 @@ export class LocalStorageResourceRepository
       status: 'ARCHIVED',
       updatedAt: new Date().toISOString(),
     });
+  }
+
+  public async getDeletionPreview(resourceId: string, _actorUserId: string): Promise<ResourceDeletionPreview> {
+    const resource = await this.getById(resourceId);
+    if (!resource) throw new Error('Kaynak bulunamadı.');
+    return {
+      resourceId,
+      resourceTitle: resource.title,
+      topicCount: 0,
+      teacherAssignmentCount: 0,
+      studentAssignmentCount: 0,
+      taskCount: 0,
+      completedPageCount: 0,
+      studyRecordCount: 0,
+      action: 'DELETE',
+    };
+  }
+
+  public async deleteSafely(resourceId: string, actorUserId: string): Promise<ResourceDeletionResult> {
+    const preview = await this.getDeletionPreview(resourceId, actorUserId);
+    await this.delete(resourceId);
+    return { ...preview, deleted: true, archived: false };
   }
 }
 

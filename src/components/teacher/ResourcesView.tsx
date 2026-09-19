@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { useApp } from '../../context/AppContext';
 import {
   BookOpen,
@@ -24,7 +24,7 @@ import {
   Info,
   GraduationCap
 } from 'lucide-react';
-import { Resource, ResourceTopic, StudentResource } from '../../types';
+import { Resource, ResourceDeletionPreview, ResourceTopic, StudentResource } from '../../types';
 import { isResourceVisibleForOrganization, organizationIdsMatch } from '../../utils/organizationUtils';
 
 interface ResourcesViewProps {
@@ -44,8 +44,8 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({ initialSelectedStu
     users,
     addResource,
     updateResource,
+    getResourceDeletionPreview,
     deleteResource,
-    archiveResource,
     assignResourceToTeacher,
     unassignResourceFromTeacher,
     canTeacherAccessResource,
@@ -96,6 +96,10 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({ initialSelectedStu
 
   // Delete Resource Confirm Modal
   const [deletingResourceId, setDeletingResourceId] = useState<string | null>(null);
+  const [resourceDeletionPreview, setResourceDeletionPreview] = useState<ResourceDeletionPreview | null>(null);
+  const [isLoadingDeletionPreview, setIsLoadingDeletionPreview] = useState(false);
+  const [isDeletingResource, setIsDeletingResource] = useState(false);
+  const deletingResourceRef = useRef(false);
 
   // Add / Edit Topic Modal
   const [showTopicModal, setShowTopicModal] = useState(false);
@@ -270,16 +274,43 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({ initialSelectedStu
     }
   };
 
-  const handleConfirmDeleteResource = () => {
-    if (!deletingResourceId) return;
-    const resTitle = resources.find((r) => r.id === deletingResourceId)?.title;
-    archiveResource(deletingResourceId);
-    setDeletingResourceId(null);
-    if (selectedResource === deletingResourceId) {
-      setSelectedResource(resources.find((r) => r.id !== deletingResourceId)?.id || null);
+  const handleOpenDeleteResource = async (resourceId: string) => {
+    if (deletingResourceRef.current) return;
+    setErrorMessage('');
+    setDeletingResourceId(resourceId);
+    setResourceDeletionPreview(null);
+    setIsLoadingDeletionPreview(true);
+    try {
+      setResourceDeletionPreview(await getResourceDeletionPreview(resourceId));
+    } catch (err: any) {
+      setDeletingResourceId(null);
+      setErrorMessage(err.message || 'Kaynak ilişkileri okunamadı.');
+    } finally {
+      setIsLoadingDeletionPreview(false);
     }
-    setToastMessage(`"${resTitle}" kaynağı arşivlendi.`);
-    setTimeout(() => setToastMessage(''), 4000);
+  };
+
+  const handleConfirmDeleteResource = async () => {
+    if (!deletingResourceId || deletingResourceRef.current || !resourceDeletionPreview) return;
+    deletingResourceRef.current = true;
+    setIsDeletingResource(true);
+    setErrorMessage('');
+    try {
+      const result = await deleteResource(deletingResourceId);
+      const nextResource = visibleResources.find((resource) => resource.id !== deletingResourceId);
+      if (selectedResource === deletingResourceId) setSelectedResource(nextResource?.id || null);
+      setDeletingResourceId(null);
+      setResourceDeletionPreview(null);
+      setToastMessage(result.archived
+        ? `"${result.resourceTitle}" geçmiş korunarak arşivlendi.`
+        : `"${result.resourceTitle}" kaynağı başarıyla silindi.`);
+      setTimeout(() => setToastMessage(''), 4000);
+    } catch (err: any) {
+      setErrorMessage(err.message || 'Kaynak silinemedi.');
+    } finally {
+      deletingResourceRef.current = false;
+      setIsDeletingResource(false);
+    }
   };
 
   // Teacher authorization toggling (Institute Admin only)
@@ -739,12 +770,12 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({ initialSelectedStu
                         <span>Düzenle</span>
                       </button>
                       <button
-                        onClick={() => setDeletingResourceId(activeRes.id)}
+                        onClick={() => void handleOpenDeleteResource(activeRes.id)}
                         className="p-2 border border-rose-200 hover:bg-rose-50 text-rose-600 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5"
-                        title="Kaynağı Arşivle"
+                        title="Kaynağı Sil"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
-                        <span>Arşivle</span>
+                        <span>Sil</span>
                       </button>
                     </>
                   )}
@@ -1528,23 +1559,47 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({ initialSelectedStu
               <Trash2 className="w-6 h-6" />
             </div>
             <div className="text-center">
-              <h3 className="text-base font-bold text-slate-900">Kaynak Kitabı Sil</h3>
-              <p className="text-xs text-slate-500 mt-1">
-                Bu kaynağı silmek, bağlı olan tüm konuları ve öğrenci atama bağlantılarını da silecektir. Devam etmek istiyor musunuz?
+              <h3 className="text-base font-bold text-slate-900">Bu kaynağı silmek istediğinize emin misiniz?</h3>
+              <p className="text-sm font-semibold text-slate-800 mt-2">
+                {resources.find((resource) => resource.id === deletingResourceId)?.title}
               </p>
+              {isLoadingDeletionPreview ? (
+                <p className="text-xs text-slate-500 mt-2">Kaynak ilişkileri kontrol ediliyor...</p>
+              ) : resourceDeletionPreview ? (
+                <div className="mt-3 text-left text-xs text-slate-600 bg-slate-50 rounded-xl p-3 space-y-1">
+                  <p>Konu: <strong>{resourceDeletionPreview.topicCount}</strong></p>
+                  <p>Öğrenci ataması: <strong>{resourceDeletionPreview.studentAssignmentCount}</strong></p>
+                  <p>Öğretmen ataması: <strong>{resourceDeletionPreview.teacherAssignmentCount}</strong></p>
+                  <p>Görev: <strong>{resourceDeletionPreview.taskCount}</strong></p>
+                  <p>Tamamlanan sayfa: <strong>{resourceDeletionPreview.completedPageCount}</strong></p>
+                  <p>Çalışma kaydı: <strong>{resourceDeletionPreview.studyRecordCount}</strong></p>
+                  {resourceDeletionPreview.action === 'ARCHIVE' && (
+                    <p className="pt-2 text-amber-700 font-semibold">
+                      Geçmiş veriler bulunduğu için kaynak silinmeyecek, arşivlenecek.
+                    </p>
+                  )}
+                </div>
+              ) : null}
             </div>
+            {errorMessage && (
+              <div className="p-3 bg-rose-50 border border-rose-200 text-rose-700 text-xs rounded-xl">
+                {errorMessage}
+              </div>
+            )}
             <div className="flex items-center justify-center gap-3 pt-2">
               <button
                 onClick={() => setDeletingResourceId(null)}
+                disabled={isDeletingResource}
                 className="px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 rounded-xl"
               >
                 Vazgeç
               </button>
               <button
-                onClick={handleConfirmDeleteResource}
-                className="px-4 py-2 text-xs font-semibold text-white bg-rose-600 hover:bg-rose-700 rounded-xl shadow-xs"
+                onClick={() => void handleConfirmDeleteResource()}
+                disabled={isLoadingDeletionPreview || isDeletingResource || !resourceDeletionPreview}
+                className="px-4 py-2 text-xs font-semibold text-white bg-rose-600 hover:bg-rose-700 disabled:opacity-50 disabled:cursor-not-allowed rounded-xl shadow-xs"
               >
-                Evet, Kaynağı Sil
+                {isDeletingResource ? 'Siliniyor...' : 'Kaynağı Sil'}
               </button>
             </div>
           </div>

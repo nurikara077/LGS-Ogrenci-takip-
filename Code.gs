@@ -210,6 +210,32 @@ function doPost(e) {
           )
         });
 
+      case "resource-delete-preview":
+        if (entity !== "Kaynaklar") {
+          throw new Error("Kaynak silme önizlemesi yalnızca Kaynaklar için desteklenir.");
+        }
+        return jsonResponse({
+          success: true,
+          data: buildResourceDeletionPreview(
+            body.id,
+            body.data && body.data.actorUserId
+          )
+        });
+
+      case "resource-delete":
+        if (entity !== "Kaynaklar") {
+          throw new Error("Kaynak silme yalnızca Kaynaklar için desteklenir.");
+        }
+        const deletedResource = deleteResourceSafely(
+          body.id,
+          body.data && body.data.actorUserId
+        );
+        invalidateScopedSnapshotCaches();
+        return jsonResponse({
+          success: true,
+          data: deletedResource
+        });
+
       case "list":
         return jsonResponse({
           success: true,
@@ -994,6 +1020,153 @@ function deleteRecord(entity, id) {
     );
   }
 
+
+  function assertResourceDeleteAdmin(resource, actorUserId) {
+    if (!actorUserId) {
+      throw new Error("Kaynak silme için yönetici hesabı doğrulaması zorunludur.");
+    }
+
+    const actor = listRecords("Kullanicilar").find(function(user) {
+      return String(user.id || "") === String(actorUserId);
+    });
+    if (!actor || actor.role !== "INSTITUTE_ADMIN" || actor.isActive === false) {
+      throw new Error("Kaynak silme yetkisi yalnızca aktif kurum yöneticilerine aittir.");
+    }
+
+    const resourceOrganizationId = String(
+      resource.organizationId || resource.institutionId || "kurum-1"
+    ) || "kurum-1";
+    const actorOrganizationId = String(actor.organizationId || "kurum-1") || "kurum-1";
+    if (resourceOrganizationId !== actorOrganizationId) {
+      throw new Error("Bu kaynağı silmek için kurum yetkiniz bulunmamaktadır.");
+    }
+  }
+
+
+  function buildResourceDeletionPreview(resourceId, actorUserId) {
+    if (!resourceId) {
+      throw new Error("resourceId zorunludur.");
+    }
+
+    const resource = getRecord("Kaynaklar", resourceId);
+    if (!resource || resource.isDeleted === true) {
+      throw new Error("Kaynak bulunamadı.");
+    }
+    assertResourceDeleteAdmin(resource, actorUserId);
+
+    const topicRows = listRecords("KaynakKonulari");
+    const teacherAssignmentRows = listRecords("OgretmenKaynakAtamalari");
+    const studentAssignmentRows = listRecords("OgrenciKaynakAtamalari");
+    const completedPageRows = listRecords("TamamlananSayfalar");
+    const taskRows = listRecords("Gorevler");
+    const studyRecordRows = listRecords("CalismaKayitlari");
+    const resourceIdText = String(resourceId);
+    const topicIds = topicRows
+      .filter(function(row) {
+        return String(row.resourceId || row.kaynakId || "") === resourceIdText;
+      })
+      .map(function(row) {
+        return String(row.id || row.ID || "");
+      })
+      .filter(function(id) { return id !== ""; });
+    const topicIdSet = new Set(topicIds);
+    const studentResourceIds = new Set(
+      studentAssignmentRows
+        .filter(function(row) {
+          return String(row.resourceId || row.kaynakId || "") === resourceIdText;
+        })
+        .map(function(row) {
+          return String(row.id || row.ID || "");
+        })
+        .filter(function(id) { return id !== ""; })
+    );
+    const taskCount = taskRows.filter(function(row) {
+      return String(row.resourceId || row.kaynakId || "") === resourceIdText
+        || topicIdSet.has(String(row.resourceTopicId || row.kaynakKonuId || ""));
+    }).length;
+    const completedPageCount = completedPageRows.filter(function(row) {
+      return studentResourceIds.has(
+        String(row.studentResourceId || row.ogrenciKaynakId || "")
+      );
+    }).length;
+    const preview = {
+      resourceId: resourceIdText,
+      resourceTitle: String(resource.title || resource.ad || ""),
+      topicCount: topicIds.length,
+      teacherAssignmentCount: teacherAssignmentRows.filter(function(row) {
+        return String(row.resourceId || row.kaynakId || "") === resourceIdText;
+      }).length,
+      studentAssignmentCount: studentAssignmentRows.filter(function(row) {
+        return String(row.resourceId || row.kaynakId || "") === resourceIdText;
+      }).length,
+      taskCount: taskCount,
+      completedPageCount: completedPageCount,
+      studyRecordCount: studyRecordRows.filter(function(row) {
+        return String(row.resourceId || row.kaynakId || "") === resourceIdText;
+      }).length,
+      action: "DELETE"
+    };
+    preview.action =
+      preview.teacherAssignmentCount > 0
+        || preview.studentAssignmentCount > 0
+        || preview.taskCount > 0
+        || preview.completedPageCount > 0
+        || preview.studyRecordCount > 0
+        ? "ARCHIVE"
+        : "DELETE";
+    return preview;
+  }
+
+
+  function deleteResourceSafely(resourceId, actorUserId) {
+    const lock = LockService.getScriptLock();
+    lock.waitLock(30000);
+    try {
+      const preview = buildResourceDeletionPreview(resourceId, actorUserId);
+      if (preview.action === "ARCHIVE") {
+        updateRecord("Kaynaklar", resourceId, {
+          isArchived: true,
+          status: "ARCHIVED",
+          updatedAt: new Date().toISOString()
+        });
+        return Object.assign({}, preview, {
+          deleted: false,
+          archived: true
+        });
+      }
+
+      const latestPreview = buildResourceDeletionPreview(resourceId, actorUserId);
+      if (latestPreview.action !== "DELETE") {
+        updateRecord("Kaynaklar", resourceId, {
+          isArchived: true,
+          status: "ARCHIVED",
+          updatedAt: new Date().toISOString()
+        });
+        return Object.assign({}, latestPreview, {
+          deleted: false,
+          archived: true
+        });
+      }
+
+      const topicRows = listRecords("KaynakKonulari");
+      const topicIds = topicRows
+        .filter(function(row) {
+          return String(row.resourceId || row.kaynakId || "") === String(resourceId);
+        })
+        .map(function(row) { return String(row.id || row.ID || ""); })
+        .filter(function(id) { return id !== ""; });
+      deleteResourceCleanupRows("KaynakKonulari", topicIds);
+      deleteResourceCleanupRows("Kaynaklar", [String(resourceId)]);
+
+      return Object.assign({}, latestPreview, {
+        deleted: true,
+        archived: false
+      });
+    } finally {
+      lock.releaseLock();
+    }
+  }
+
   /*
    * İkinci savunma katmanı.
    */
@@ -1034,6 +1207,542 @@ function deleteRecord(entity, id) {
     entity +
     " için fiziksel silme kapalı. Bu model soft-delete desteklemiyor."
   );
+}
+
+
+/*
+ * One-time maintenance cleanup for the current resource dataset.
+ *
+ * This function is intentionally not reachable through doPost. It defaults to
+ * dry-run and physically removes only the IDs calculated from Kaynaklar and
+ * their resource relationships. Run manually from Apps Script with
+ * cleanupAllTestResourceData() for a report, then explicitly call
+ * cleanupAllTestResourceData({dryRun: false}) only after reviewing it.
+ */
+function cleanupAllTestResourceData(options) {
+  const dryRun = !options || options.dryRun !== false;
+  const lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+
+  try {
+    const plan = buildResourceCleanupPlan();
+    if (dryRun) {
+      Logger.log(JSON.stringify(plan, null, 2));
+      return plan;
+    }
+
+    /*
+     * Recompute while holding the script lock so a second maintenance run
+     * cannot mutate a stale target set.
+     */
+    const confirmedPlan = buildResourceCleanupPlan();
+    const deletionOrder = [
+      "TamamlananSayfalar",
+      "Gorevler",
+      "CalismaKayitlari",
+      "OgretmenKaynakAtamalari",
+      "OgrenciKaynakAtamalari",
+      "KaynakKonulari",
+      "Kaynaklar"
+    ];
+
+    deletionOrder.forEach(function(entity) {
+      deleteResourceCleanupRows(
+        entity,
+        confirmedPlan.targets[entity] || []
+      );
+    });
+
+    const residualPlan = buildResourceCleanupPlan(
+      confirmedPlan.targets.Kaynaklar
+    );
+    const residuals = {};
+    deletionOrder.forEach(function(entity) {
+      const remaining = residualPlan.targets[entity] || [];
+      if (remaining.length > 0) {
+        residuals[entity] = remaining;
+      }
+    });
+
+    if (Object.keys(residuals).length > 0 || residualPlan.totalResources !== 0) {
+      throw new Error(
+        "Kaynak cleanup residual doğrulaması başarısız: " +
+        JSON.stringify({
+          totalResources: residualPlan.totalResources,
+          residuals: residuals
+        })
+      );
+    }
+
+    const result = {
+      dryRun: false,
+      before: confirmedPlan.counts,
+      deleted: confirmedPlan.targets,
+      after: residualPlan.counts,
+      residuals: {}
+    };
+    Logger.log(JSON.stringify(result, null, 2));
+    return result;
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+
+function executeCleanupAllTestResourceData() {
+  return cleanupAllTestResourceData({ dryRun: false });
+}
+
+
+function importFen8Resources(options) {
+  var lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  try {
+    var result = importFen8ResourcesLocked_(options);
+    Logger.log(JSON.stringify(result, null, 2));
+    return result;
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+
+function importFen8ResourcesLocked_(options) {
+  var dryRun = !options || options.dryRun !== false;
+  var specs = getFen8ImportSpecs_();
+  validateFen8ImportSpecs_(specs);
+  var subjects = listRecords("Dersler");
+  var subjectMatches = subjects.filter(function(subject) {
+    return normalizeFenImportText_(subject.name || subject.ad || "") === "fen bilimleri";
+  });
+  if (subjectMatches.length !== 1) {
+    throw new Error(
+      "Dersler içinde Fen Bilimleri için benzersiz subject ID bulunamadı (" +
+      subjectMatches.length + " eşleşme)."
+    );
+  }
+
+  var subjectId = String(subjectMatches[0].id || subjectMatches[0].ID || "");
+  var existingResources = listRecords("Kaynaklar");
+  var existingTopics = listRecords("KaynakKonulari");
+  var result = {
+    dryRun: dryRun,
+    subjectId: subjectId,
+    resources: [],
+    totalTopics: 65,
+    summary: {
+      createdResources: 0,
+      plannedResources: 0,
+      skippedResources: 0,
+      createdTopics: 0,
+      plannedTopics: 0,
+      skippedTopics: 0,
+      duplicateCount: 0
+    }
+  };
+
+  specs.forEach(function(spec) {
+    var expectedId = "res-import-" + spec.key;
+    var byId = existingResources.find(function(resource) {
+      return String(resource.id || resource.ID || "") === expectedId;
+    });
+    var byFingerprint = existingResources.find(function(resource) {
+      return normalizeFenImportText_(resource.title || resource.ad || "") === normalizeFenImportText_(spec.title)
+        && normalizeFenImportText_(resource.publisher || resource.yayinevi || "") === normalizeFenImportText_(spec.publisher)
+        && Number(resource.gradeLevel || resource.sinif || 0) === 8
+        && String(resource.subjectId || resource.dersId || "") === subjectId;
+    });
+    if (byId && !isFenImportResourceMatch_(byId, spec, subjectId)) {
+      throw new Error("Deterministik kaynak ID'si başka bir kayıt tarafından kullanılıyor: " + expectedId);
+    }
+    if (byFingerprint && String(byFingerprint.id || byFingerprint.ID || "") !== expectedId) {
+      throw new Error("Aynı kaynak farklı bir ID ile zaten mevcut: " + (byFingerprint.id || byFingerprint.ID));
+    }
+
+    var resource = byId || byFingerprint;
+    var resourceWasExisting = Boolean(resource);
+    var topicsForResource = existingTopics.filter(function(topic) {
+      return String(topic.resourceId || topic.kaynakId || "") === String(resource ? (resource.id || resource.ID) : expectedId);
+    });
+    if (!resource && !dryRun) {
+      resource = createRecord("Kaynaklar", {
+        id: expectedId,
+        title: spec.title,
+        publisher: spec.publisher,
+        subjectId: subjectId,
+        gradeLevel: 8,
+        totalPages: spec.endPage,
+        startPage: spec.startPage,
+        endPage: spec.endPage,
+        status: "ACTIVE",
+        isArchived: false,
+        isDeleted: false,
+        createdAt: new Date().toISOString()
+      });
+      result.summary.createdResources++;
+    } else if (resourceWasExisting) {
+      result.summary.skippedResources++;
+    } else {
+      result.summary.plannedResources++;
+    }
+    var topicsCreated = 0;
+    var topicsPlanned = 0;
+    spec.topics.forEach(function(topicSpec, index) {
+      var topicId = expectedId + "-topic-" + ("0" + (index + 1)).slice(-2);
+      var existingTopic = topicsForResource.find(function(topic) {
+        return String(topic.id || topic.ID || "") === topicId;
+      });
+      if (existingTopic && !isFenImportTopicMatch_(existingTopic, topicSpec)) {
+        throw new Error("Deterministik konu ID'si başka bir kayıt tarafından kullanılıyor: " + topicId);
+      }
+      if (!existingTopic) {
+        var topicFingerprint = topicsForResource.find(function(topic) {
+          return String(topic.title || topic.baslik || "") === topicSpec.title
+            && Number(topic.startPage || topic.baslangicSayfasi || 0) === topicSpec.startPage
+            && Number(topic.endPage || topic.bitisSayfasi || 0) === topicSpec.endPage;
+        });
+        if (topicFingerprint && String(topicFingerprint.id || topicFingerprint.ID || "") !== topicId) {
+          throw new Error("Aynı konu farklı bir ID ile zaten mevcut: " + topicFingerprint.id);
+        }
+        if (topicFingerprint) {
+          existingTopic = topicFingerprint;
+        }
+      }
+      if (!existingTopic) {
+        topicsCreated++;
+        topicsPlanned++;
+        if (dryRun) {
+          result.summary.plannedTopics++;
+        } else {
+          result.summary.createdTopics++;
+        }
+        if (!dryRun) {
+          createRecord("KaynakKonulari", {
+            id: topicId,
+            resourceId: resource ? (resource.id || resource.ID) : expectedId,
+            title: topicSpec.title,
+            startPage: topicSpec.startPage,
+            endPage: topicSpec.endPage,
+            orderIndex: index + 1,
+            createdAt: new Date().toISOString()
+          });
+        }
+      } else {
+        result.summary.skippedTopics++;
+      }
+    });
+
+    result.resources.push({
+      id: expectedId,
+      title: spec.title,
+      status: resourceWasExisting ? "existing" : (dryRun ? "planned" : "created"),
+      topicCount: spec.topics.length,
+      topicsCreated: topicsCreated,
+      topicsPlanned: topicsPlanned,
+      topics: spec.topics.map(function(topicSpec, index) {
+        return {
+          id: expectedId + "-topic-" + ("0" + (index + 1)).slice(-2),
+          title: topicSpec.title,
+          startPage: topicSpec.startPage,
+          endPage: topicSpec.endPage
+        };
+      })
+    });
+  });
+
+  if (!dryRun) {
+    result = verifyFen8ImportReadBack_(result, subjectId);
+  } else {
+    result.validation = {
+      expectedResourceCount: 2,
+      expectedTopicCount: 65,
+      resourceCount: result.resources.length,
+      topicCount: result.resources.reduce(function(total, resource) {
+        return total + resource.topicCount;
+      }, 0),
+      valid: result.resources.length === 2
+        && result.resources.reduce(function(total, resource) {
+          return total + resource.topicCount;
+        }, 0) === 65
+    };
+  }
+  return result;
+}
+
+
+function executeImportFen8Resources() {
+  return importFen8Resources({ dryRun: false });
+}
+
+
+function normalizeFenImportText_(value) {
+  return String(value || "").trim().toLocaleLowerCase("tr-TR");
+}
+
+
+function isFenImportResourceMatch_(resource, spec, subjectId) {
+  return normalizeFenImportText_(resource.title || resource.ad || "") === normalizeFenImportText_(spec.title)
+    && normalizeFenImportText_(resource.publisher || resource.yayinevi || "") === normalizeFenImportText_(spec.publisher)
+    && Number(resource.gradeLevel || resource.sinif || 0) === 8
+    && String(resource.subjectId || resource.dersId || "") === subjectId;
+}
+
+
+function isFenImportTopicMatch_(topic, spec) {
+  return String(topic.title || topic.baslik || "") === spec.title
+    && Number(topic.startPage || topic.baslangicSayfasi || 0) === spec.startPage
+    && Number(topic.endPage || topic.bitisSayfasi || 0) === spec.endPage;
+}
+
+
+function verifyFen8ImportReadBack_(result, subjectId) {
+  var resources = listRecords("Kaynaklar").filter(function(resource) {
+    return resource.id === "res-import-yargi-8-fen-15-deneme"
+      || resource.id === "res-import-fenomen-okul-8b-fen-soru-bankasi";
+  });
+  var topics = listRecords("KaynakKonulari").filter(function(topic) {
+    return topic.resourceId === "res-import-yargi-8-fen-15-deneme"
+      || topic.resourceId === "res-import-fenomen-okul-8b-fen-soru-bankasi";
+  });
+  if (resources.length !== 2 || topics.length !== 65) {
+    throw new Error(
+      "Fen import read-back doğrulaması başarısız: " +
+      resources.length + " kaynak, " + topics.length + " konu/test bulundu."
+    );
+  }
+  if (resources.some(function(resource) { return String(resource.subjectId) !== subjectId; })) {
+    throw new Error("Fen import read-back subjectId doğrulaması başarısız.");
+  }
+  result.validation = {
+    expectedResourceCount: 2,
+    expectedTopicCount: 65,
+    resourceCount: resources.length,
+    topicCount: topics.length,
+    valid: resources.length === 2 && topics.length === 65
+  };
+  result.readBack = { resourceCount: resources.length, topicCount: topics.length };
+  return result;
+}
+
+
+function getFen8ImportSpecs_() {
+  var yargiPages = [
+    [5, 12], [13, 20], [21, 28], [29, 36], [37, 44],
+    [45, 52], [53, 60], [61, 68], [69, 76], [77, 85],
+    [86, 92], [93, 100], [101, 108], [109, 116], [117, 124]
+  ];
+  var fenomenRows = [
+    ["Mevsimlerin Oluşumu – Test 1", 5, 10],
+    ["Mevsimlerin Oluşumu – Test 2", 11, 17],
+    ["Mevsimlerin Oluşumu – Test 3", 18, 23],
+    ["İklim ve Hava Hareketleri – Test 4", 24, 28],
+    ["İklim ve Hava Hareketleri – Test 5", 29, 34],
+    ["DNA ve Genetik Kod – Test 1", 35, 42],
+    ["DNA ve Genetik Kod – Test 2", 43, 51],
+    ["Kalıtım – Test 3", 52, 57],
+    ["Kalıtım – Test 4", 58, 63],
+    ["Mutasyon-Modifikasyon – Test 5", 64, 68],
+    ["Mutasyon-Modifikasyon – Test 6", 69, 72],
+    ["Adaptasyon – Test 7", 73, 79],
+    ["Adaptasyon – Test 8", 80, 87],
+    ["Biyoteknoloji – Test 9", 88, 98],
+    ["Katı Basıncı – Test 1", 99, 107],
+    ["Katı Basıncı – Test 2", 108, 114],
+    ["Sıvı Basıncı – Test 3", 115, 121],
+    ["Sıvı Basıncı – Test 4", 122, 128],
+    ["Gaz Basıncı – Test 5", 129, 135],
+    ["Basıncın Günlük Yaşamdaki Uygulamaları – Test 6", 136, 142],
+    ["Periyodik Sistem – Test 1", 143, 146],
+    ["Periyodik Sistem – Test 2", 147, 150],
+    ["Fiziksel ve Kimyasal Değişimler – Test 3", 151, 156],
+    ["Kimyasal Tepkimeler – Test 4", 157, 160],
+    ["Kimyasal Tepkimeler – Test 5", 161, 165],
+    ["Asitler ve Bazlar – Test 6", 166, 169],
+    ["Asitler ve Bazlar – Test 7", 170, 174],
+    ["Maddenin Isı ile Etkileşimi – Test 8", 175, 178],
+    ["Maddenin Isı ile Etkileşimi – Test 9", 179, 182],
+    ["Maddenin Isı ile Etkileşimi – Test 10", 183, 186],
+    ["Türkiye'de Kimya Endüstrisi – Test 11", 187, 192],
+    ["Makaralar – Test 1", 193, 196],
+    ["Makaralar – Test 2", 197, 201],
+    ["Kaldıraçlar – Test 3", 202, 206],
+    ["Kaldıraçlar – Test 4", 207, 210],
+    ["Eğik Düzlem – Test 5", 211, 214],
+    ["Çıkrık-Vida-Dişli-Kasnak – Test 6", 215, 222],
+    ["Bileşik Makine – Test 7", 223, 228],
+    ["Besin Zinciri ve Enerji Akışı – Test 1", 229, 235],
+    ["Fotosentez – Test 2", 236, 241],
+    ["Solunum – Test 3", 242, 246],
+    ["Fotosentez-Solunum – Test 4", 247, 251],
+    ["Madde Döngüleri ve Çevre Sorunları – Test 5", 252, 256],
+    ["Madde Döngüleri ve Çevre Sorunları – Test 6", 257, 260],
+    ["Sürdürülebilir Kalkınma – Test 7", 261, 264],
+    ["Elektrik Yükleri ve Elektriklenme – Test 1", 265, 268],
+    ["Elektrik Yükleri ve Elektriklenme – Test 2", 269, 273],
+    ["Elektrik Yüklü Cisimler – Test 3", 274, 277],
+    ["Elektrik Yüklü Cisimler – Test 4", 278, 281],
+    ["Elektrik Enerjisi Dönüşümü – Test 5", 282, 286]
+  ];
+  return [
+    {
+      key: "yargi-8-fen-15-deneme",
+      title: "8. Sınıf Fen Bilimleri 15 Branş Denemeleri",
+      publisher: "Yargı Yayınları / Yargı Ders Arkadaşım",
+      startPage: 5,
+      endPage: 124,
+      topics: yargiPages.map(function(range, index) {
+        return { title: (index + 1) + ". Deneme", startPage: range[0], endPage: range[1] };
+      })
+    },
+    {
+      key: "fenomen-okul-8b-fen-soru-bankasi",
+      title: "8B Fenomen Fen Bilimleri Soru Bankası",
+      publisher: "Fenomen Okul",
+      startPage: 5,
+      endPage: 286,
+      topics: fenomenRows.map(function(row) {
+        return { title: row[0], startPage: row[1], endPage: row[2] };
+      })
+    }
+  ];
+}
+
+
+function validateFen8ImportSpecs_(specs) {
+  if (specs.length !== 2 || specs[0].topics.length !== 15 || specs[1].topics.length !== 50) {
+    throw new Error("Fen import tanımı tam olarak 2 kaynak ve 15 + 50 konu/test içermelidir.");
+  }
+  specs.forEach(function(spec) {
+    spec.topics.forEach(function(topic, index) {
+      if (!Number.isInteger(topic.startPage)
+        || !Number.isInteger(topic.endPage)
+        || topic.startPage < 1
+        || topic.endPage < topic.startPage) {
+        throw new Error(spec.title + " konu/test " + (index + 1) + " için geçersiz sayfa aralığı.");
+      }
+    });
+  });
+}
+
+
+function buildResourceCleanupPlan(resourceIdsOverride) {
+  const allResourceRows = listRecords("Kaynaklar");
+  const topicRows = listRecords("KaynakKonulari");
+  const teacherResourceRows = listRecords("OgretmenKaynakAtamalari");
+  const studentResourceRows = listRecords("OgrenciKaynakAtamalari");
+  const completedPageRows = listRecords("TamamlananSayfalar");
+  const taskRows = listRecords("Gorevler");
+  const studyRecordRows = listRecords("CalismaKayitlari");
+
+  const allResourceIds = allResourceRows
+    .map(function(row) { return String(row.id || row.ID || ""); })
+    .filter(function(id) { return id !== ""; });
+  const resourceIds = resourceIdsOverride
+    ? resourceIdsOverride.map(function(id) { return String(id); })
+    : allResourceIds;
+  const resourceIdSet = new Set(resourceIds);
+  const topicIds = topicRows
+    .filter(function(row) {
+      return resourceIdSet.has(String(row.resourceId || row.kaynakId || ""));
+    })
+    .map(function(row) { return String(row.id || row.ID || ""); })
+    .filter(function(id) { return id !== ""; });
+  const topicIdSet = new Set(topicIds);
+  const teacherResourceIds = teacherResourceRows
+    .filter(function(row) {
+      return resourceIdSet.has(String(row.resourceId || row.kaynakId || ""));
+    })
+    .map(function(row) { return String(row.id || row.ID || ""); })
+    .filter(function(id) { return id !== ""; });
+  const studentResourceIds = studentResourceRows
+    .filter(function(row) {
+      return resourceIdSet.has(String(row.resourceId || row.kaynakId || ""));
+    })
+    .map(function(row) { return String(row.id || row.ID || ""); })
+    .filter(function(id) { return id !== ""; });
+  const studentResourceIdSet = new Set(studentResourceIds);
+  const completedPageIds = completedPageRows
+    .filter(function(row) {
+      return studentResourceIdSet.has(String(row.studentResourceId || row.ogrenciKaynakId || ""));
+    })
+    .map(function(row) { return String(row.id || row.ID || ""); })
+    .filter(function(id) { return id !== ""; });
+  const taskIds = taskRows
+    .filter(function(row) {
+      return resourceIdSet.has(String(row.resourceId || row.kaynakId || ""))
+        || topicIdSet.has(String(row.resourceTopicId || row.kaynakKonuId || ""));
+    })
+    .map(function(row) { return String(row.id || row.ID || ""); })
+    .filter(function(id) { return id !== ""; });
+  const studyRecordIds = studyRecordRows
+    .filter(function(row) {
+      return resourceIdSet.has(String(row.resourceId || row.kaynakId || ""));
+    })
+    .map(function(row) { return String(row.id || row.ID || ""); })
+    .filter(function(id) { return id !== ""; });
+
+  return {
+    dryRun: true,
+    totalResources: allResourceIds.filter(function(id) {
+      return resourceIdSet.has(id);
+    }).length,
+    counts: {
+      Kaynaklar: allResourceRows.length,
+      KaynakKonulari: topicRows.length,
+      OgretmenKaynakAtamalari: teacherResourceRows.length,
+      OgrenciKaynakAtamalari: studentResourceRows.length,
+      TamamlananSayfalar: completedPageRows.length,
+      Gorevler: taskRows.length,
+      CalismaKayitlari: studyRecordRows.length
+    },
+    targets: {
+      Kaynaklar: resourceIds,
+      KaynakKonulari: topicIds,
+      OgretmenKaynakAtamalari: teacherResourceIds,
+      OgrenciKaynakAtamalari: studentResourceIds,
+      TamamlananSayfalar: completedPageIds,
+      Gorevler: taskIds,
+      CalismaKayitlari: studyRecordIds
+    }
+  };
+}
+
+
+function deleteResourceCleanupRows(entity, ids) {
+  if (!ids || ids.length === 0) {
+    return;
+  }
+
+  const targetIds = new Set(ids.map(function(id) { return String(id); }));
+  const sheet = getSheet(entity);
+  const headers = getHeaders(sheet);
+  const idHeader = headers.includes("id")
+    ? "id"
+    : headers.includes("ID")
+    ? "ID"
+    : null;
+
+  if (!idHeader) {
+    throw new Error(entity + " sayfasında cleanup için id alanı bulunamadı.");
+  }
+
+  const idColumn = headers.indexOf(idHeader) + 1;
+  const lastRow = sheet.getLastRow();
+  if (lastRow <= 1) {
+    return;
+  }
+
+  const values = sheet.getRange(2, idColumn, lastRow - 1, 1).getValues();
+  const rowsToDelete = [];
+  values.forEach(function(row, index) {
+    if (targetIds.has(String(row[0]))) {
+      rowsToDelete.push(index + 2);
+    }
+  });
+
+  rowsToDelete.reverse().forEach(function(rowNumber) {
+    sheet.deleteRow(rowNumber);
+  });
 }
 
 

@@ -15,6 +15,8 @@ import {
   Class,
   Subject,
   Resource,
+  ResourceDeletionPreview,
+  ResourceDeletionResult,
   ResourceTopic,
   TeacherResource,
   StudentResource,
@@ -86,6 +88,8 @@ export interface IResourceRepository extends IRepository<Resource> {
   getBySubjectId(subjectId: string): Promise<Resource[]>;
   getActiveResources(): Promise<Resource[]>;
   archive(resourceId: string): Promise<Resource>;
+  getDeletionPreview(resourceId: string, actorUserId: string): Promise<ResourceDeletionPreview>;
+  deleteSafely(resourceId: string, actorUserId: string): Promise<ResourceDeletionResult>;
 }
 
 export interface IResourceTopicRepository extends IRepository<ResourceTopic> {
