@@ -23,8 +23,16 @@ function fixture(requirement = 'optional') {
     Ogretmenler: [{id: 'ta', userId: 'teacher-a', kurumId: 'a', branchSubjectId: 'fen'}],
     Ogrenciler: [{id: 'sa', userId: 'student-a', kurumId: 'a'}, {id: 'sb', userId: 'student-b', organizationId: 'b'}, {id: 'pa', userId: 'peer-a', organizationId: 'a'}],
     Dersler: [{id: 'fen', name: 'Fen'}],
-    Kaynaklar: [{id: 'ra', institutionId: 'a', subjectId: 'fen'}, {id: 'rb', organizationId: 'b', subjectId: 'fen'}],
-    KaynakKonulari: [{id: 'topic-a', resourceId: 'ra'}, {id: 'topic-b', resourceId: 'rb'}],
+    Kaynaklar: [
+      {id: 'ra', institutionId: 'a', subjectId: 'fen'},
+      {id: 'rb', organizationId: 'b', subjectId: 'fen'},
+      {id: 'legacy-resource', title: 'Legacy', subjectId: 'fen'},
+    ],
+    KaynakKonulari: [
+      {id: 'topic-a', resourceId: 'ra'},
+      {id: 'topic-b', resourceId: 'rb'},
+      {id: 'topic-legacy', resourceId: 'legacy-resource'},
+    ],
     OgretmenOgrenciIliskileri: [{id: 'rel-a', teacherId: 'ta', studentId: 'sa', isActive: true}],
     OgretmenSinifIliskileri: [], Siniflar: [], OgretmenKaynakAtamalari: [],
     OgrenciKaynakAtamalari: [], TamamlananSayfalar: [], HaftalikPlanlar: [],
@@ -132,6 +140,23 @@ describe('trusted session boundary', () => {
     expect(forwarded.authenticatedUserId).toBe('teacher-a'); expect(forwarded).not.toHaveProperty('authService');
     expect(res.body.data.scope).toMatchObject({userId: 'teacher-a', role: 'TEACHER', organizationId: 'a'});
     expect(res.body.data.dailyTasks.map((r: Row) => r.id)).toEqual(['task-a']);
+  });
+  it('shows blank legacy institution resources and their topics only to kurum-1', async () => {
+    const f = fixture();
+    f.tables.Kullanicilar.find((row) => row.id === 'admin-a')!.organizationId = 'org-1';
+
+    const resources = f.request('admin-a', {action: 'list', entity: 'Kaynaklar'});
+    expect(resources.success).toBe(true);
+    expect(resources.data.map((row: Row) => row.id)).toEqual(['legacy-resource']);
+
+    const topics = f.request('admin-a', {action: 'list', entity: 'KaynakKonulari'});
+    expect(topics.success).toBe(true);
+    expect(topics.data.map((row: Row) => row.id)).toEqual(['topic-legacy']);
+
+    f.tables.Kullanicilar.find((row) => row.id === 'admin-a')!.organizationId = 'b';
+    const foreignResources = f.request('admin-a', {action: 'list', entity: 'Kaynaklar'});
+    expect(foreignResources.success).toBe(true);
+    expect(foreignResources.data.map((row: Row) => row.id)).toEqual(['rb']);
   });
   it('accepts a legacy admin row with a blank organization for teacher profile creation', async () => {
     const f = fixture();

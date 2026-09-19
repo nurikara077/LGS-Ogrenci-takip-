@@ -3090,7 +3090,7 @@ function createAuthorizationContext(userId) {
       : field(row, ["organizationId", "institutionId", "kurumId"]);
     const direct = directValue
       ? canonicalOrganizationId(directValue)
-      : (entity === "Kullanicilar" ? "kurum-1" : "");
+      : (entity === "Kullanicilar" || entity === "Kaynaklar" ? "kurum-1" : "");
     const tenants = direct ? [direct] : [];
     let invalid = false;
     references.forEach(function(ref) {
