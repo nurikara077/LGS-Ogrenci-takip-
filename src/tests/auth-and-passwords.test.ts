@@ -1,6 +1,30 @@
-import { afterEach, describe, it, expect, vi } from 'vitest';
+import {issueSession} from '../../api/session';
+import { beforeEach, afterEach, describe, it, expect, vi } from 'vitest';
 import { pbkdf2Sync, randomBytes } from 'node:crypto';
-import authHandler from '../../api/auth';
+import realAuthHandler from '../../api/auth';
+const authHandler: typeof realAuthHandler = async (req, res) => {
+  const body = req.body as {action?: string; id?: string};
+  if (body.action === 'change-password') {
+    let cookie = '';
+    issueSession({setHeader: (_name, value) => { cookie = value.split(';')[0]; }}, {id: String(body.id)});
+    return realAuthHandler({...req, headers: {cookie}}, res);
+  }
+  if (body.action !== 'create-user') return realAuthHandler(req, res);
+  // Supply the newly required caller lookup independently of each scenario's
+  // credential persistence/duplicate-check fixture.
+  const upstream = globalThis.fetch;
+  let actorLookup = true;
+  globalThis.fetch = ((url, options) => {
+    const request = JSON.parse(String(options?.body));
+    if (actorLookup && request.action === 'list' && request.entity === 'Kullanicilar') {
+      actorLookup = false;
+      return Promise.resolve({ok: true, json: async () => ({success: true, data: [{id: 'test-admin', role: 'INSTITUTE_ADMIN', organizationId: 'kurum-1', isActive: true}]})} as Response);
+    }
+    return upstream(url, options);
+  }) as typeof fetch;
+  try { return await realAuthHandler({...req, headers: {cookie: testCookie}}, res); }
+  finally { globalThis.fetch = upstream; }
+};
 import {
   normalizeTurkishChars,
   emailLocalPart,
@@ -17,7 +41,8 @@ afterEach(() => {
 });
 
 function createMockResponse() {
-  const result: {statusCode?: number; body?: unknown; status: (code: number) => typeof result; json: (body: unknown) => typeof result} = {
+  const result: {setHeader: () => void; statusCode?: number; body?: unknown; status: (code: number) => typeof result; json: (body: unknown) => typeof result} = {
+    setHeader() {},
     status(code) { this.statusCode = code; return this; },
     json(body) { this.body = body; return this; },
   };
@@ -179,8 +204,8 @@ describe('/api/auth create-user kimlik bilgisi kalıcılığı', () => {
       action: 'create-user', id: 'teacher-invalid-org', fullName: 'Geçersiz Kurum', role: 'TEACHER', organizationId: 'org-1',
     }}, result);
 
-    expect(result.statusCode).toBe(400);
-    expect(result.body).toEqual({success: false, error: 'Öğretmen yalnızca kurum-1 organizasyonunda oluşturulabilir.'});
+    expect(result.statusCode).toBe(403);
+    expect(result.body).toEqual({success: false, error: 'Organization access denied.'});
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
@@ -308,8 +333,9 @@ describe('/api/auth create-user kimlik bilgisi kalıcılığı', () => {
       }]})};
     });
     vi.stubGlobal('fetch', fetchMock);
-    const result: {statusCode?: number; body?: unknown; status: (code: number) => typeof result; json: (body: unknown) => typeof result} = {
-      status(code) { this.statusCode = code; return this; },
+    const result: {setHeader: () => void; statusCode?: number; body?: unknown; status: (code: number) => typeof result; json: (body: unknown) => typeof result} = {
+      setHeader() {},
+    status(code) { this.statusCode = code; return this; },
       json(body) { this.body = body; return this; },
     };
 
@@ -433,8 +459,9 @@ describe('/api/auth login kararlılığı', () => {
   }
 
   function mockResponse() {
-    const result: {statusCode?: number; body?: unknown; status: (code: number) => typeof result; json: (body: unknown) => typeof result} = {
-      status(code) { this.statusCode = code; return this; },
+    const result: {setHeader: () => void; statusCode?: number; body?: unknown; status: (code: number) => typeof result; json: (body: unknown) => typeof result} = {
+      setHeader() {},
+    status(code) { this.statusCode = code; return this; },
       json(body) { this.body = body; return this; },
     };
     return result;
@@ -795,4 +822,10 @@ describe('PBKDF2 Parola Güvenliği ve Hash Doğrulama', () => {
     expect(verifyPbkdf2Password(newPassword, hash)).toBe(true);
     expect(verifyPbkdf2Password('YeniGucluSifre', hash)).toBe(false);
   });
+});
+
+let testCookie = '';
+beforeEach(() => {
+  vi.stubEnv('AUTH_SESSION_SECRET', 'unit-test-session-secret');
+  issueSession({setHeader: (_name, value) => { testCookie = value.split(';')[0]; }}, {id: 'test-admin'});
 });

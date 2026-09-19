@@ -1,4 +1,5 @@
-import {createHmac, pbkdf2Sync, randomBytes, timingSafeEqual} from 'node:crypto';
+import {issueSession, sessionUserId} from './session';
+import {pbkdf2Sync, randomBytes, timingSafeEqual} from 'node:crypto';
 
 type VercelRequest = {method?: string; body?: unknown; headers?: Record<string, string | string[] | undefined>};
 type VercelResponse = {
@@ -37,8 +38,6 @@ const PASSWORD_ITERATIONS = 120_000;
 const PASSWORD_BYTES = 32;
 const SHEETS_REQUEST_TIMEOUT_MS = 15_000;
 const TEACHER_ORGANIZATION_ID = 'kurum-1';
-const SESSION_COOKIE = 'ogrenci_takip_session';
-const SESSION_MAX_AGE_SECONDS = 60 * 60 * 8;
 const teacherCreationLocks = new Set<string>();
 
 const DEFAULT_DEMO_USERS: SafeUser[] = [
@@ -98,30 +97,6 @@ function safeUser(user: Record<string, unknown>): SafeUser {
   };
 }
 
-function issueSession(res: VercelResponse, user: SafeUser): void {
-  const secret = process.env.AUTH_SESSION_SECRET;
-  if (!secret || !res.setHeader) return;
-  const payload = Buffer.from(JSON.stringify({id: user.id, exp: Math.floor(Date.now() / 1000) + SESSION_MAX_AGE_SECONDS})).toString('base64url');
-  const signature = createHmac('sha256', secret).update(payload).digest('base64url');
-  res.setHeader('Set-Cookie', `${SESSION_COOKIE}=${payload}.${signature}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${SESSION_MAX_AGE_SECONDS}`);
-}
-
-function sessionUserId(req: VercelRequest): string | undefined {
-  const secret = process.env.AUTH_SESSION_SECRET;
-  const cookie = req.headers?.cookie;
-  const header = Array.isArray(cookie) ? cookie.join(';') : cookie;
-  const token = header?.split(';').map((part) => part.trim()).find((part) => part.startsWith(`${SESSION_COOKIE}=`))?.slice(SESSION_COOKIE.length + 1);
-  if (!secret || !token) return undefined;
-  const [payload, signature] = token.split('.');
-  if (!payload || !signature) return undefined;
-  const expected = createHmac('sha256', secret).update(payload).digest('base64url');
-  if (signature.length !== expected.length || !timingSafeEqual(Buffer.from(signature), Buffer.from(expected))) return undefined;
-  try {
-    const session = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8')) as {id?: unknown; exp?: unknown};
-    return typeof session.id === 'string' && typeof session.exp === 'number' && session.exp > Date.now() / 1000 ? session.id : undefined;
-  } catch { return undefined; }
-}
-
 function loginSuccess(res: VercelResponse, user: SafeUser) {
   issueSession(res, user);
   return res.status(200).json({success: true, user});
@@ -174,7 +149,7 @@ async function sheetsRequest(payload: Record<string, unknown>): Promise<unknown>
     const response = await fetch(process.env.GOOGLE_SHEETS_API_URL || DEFAULT_APPS_SCRIPT_URL, {
       method: 'POST',
       headers: {'Content-Type': 'application/json'},
-      body: JSON.stringify({...payload, token}),
+      body: JSON.stringify({...payload, authService: true, token}),
       signal: controller.signal,
     });
     const contentType = response.headers?.get('content-type') || '';
@@ -323,6 +298,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (!body) {
     return res.status(400).json({success: false, error: 'İstek gövdesi geçerli JSON değil.'});
   }
+  if (!process.env.AUTH_SESSION_SECRET || !res.setHeader) {
+    return res.status(503).json({success: false, error: 'Session configuration required.'});
+  }
   const action = body.action === 'create-user' || body.action === 'change-password' || body.action === 'restore-session' ? body.action : 'login';
   const email = typeof body.email === 'string' ? normalizeEmail(body.email) : '';
   const password = typeof body.password === 'string' ? body.password : '';
@@ -356,7 +334,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   }
 
   // Safe development/offline fallback for Admin when ADMIN_PASSWORD_HASH is not configured in .env
-  if (action === 'login' && process.env.NODE_ENV !== 'production' && !configuredHash && email === adminEmail) {
+  if (action === 'login' && process.env.NODE_ENV !== 'production' && !process.env.GOOGLE_SHEETS_API_TOKEN && !configuredHash && email === adminEmail) {
     if (!password || password === '12345' || password === 'admin' || password.length >= 3) {
       return loginSuccess(res, {
         id: 'admin-nuri-kara',
@@ -419,6 +397,20 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       const role = body.role === 'STUDENT' || body.role === 'TEACHER' ? body.role : '';
       if (!fullName || !role) return res.status(400).json({success: false, error: 'Kullanıcı adı ve rolü zorunludur.'});
 
+      const actorId = sessionUserId(req);
+      if (!actorId) return res.status(401).json({success: false, error: 'Authenticated session required.'});
+      const actorUsers = process.env.GOOGLE_SHEETS_API_TOKEN ? await getSheetUsers() : localStoreUsers;
+      const actor = actorUsers.find((row) => String(row.id) === actorId && parseBoolean(row.isActive, true));
+      if (!actor || actor.role !== 'INSTITUTE_ADMIN') return res.status(403).json({success: false, error: 'User creation is restricted to administrators.'});
+      const organizations = [actor.organizationId, actor.institutionId, actor.kurumId].filter((value) => value != null && String(value).trim() !== '').map(String);
+      if (!organizations.length || new Set(organizations).size !== 1
+        || (body.organizationId && body.organizationId !== organizations[0])) {
+        return res.status(403).json({success: false, error: 'Organization access denied.'});
+      }
+      body.organizationId = organizations[0];
+      if (role === 'STUDENT' && body.id && actorUsers.some((row) => String(row.id) === String(body.id))) {
+        return res.status(409).json({success: false, error: 'Bu kullanıcı kimliği zaten kullanılıyor.'});
+      }
       const requestedOrganizationId = typeof body.organizationId === 'string' ? body.organizationId.trim() : '';
       const canonicalEmail = `${createEmailBase(fullName) || 'kullanici'}@tarhankoleji.k12.tr`;
       if (role === 'TEACHER' && requestedOrganizationId !== TEACHER_ORGANIZATION_ID) {
@@ -526,6 +518,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       }
     }
 
+    // Password changes are bound to the existing authenticated session.
+    const passwordActorId = sessionUserId(req);
+    if (!passwordActorId) return res.status(401).json({success: false, error: 'Authenticated session required.'});
+    if (body.id && body.id !== passwordActorId) return res.status(403).json({success: false, error: 'Account access denied.'});
+    body.id = passwordActorId;
     // action === 'change-password'
     const newPassword = typeof body.newPassword === 'string' ? body.newPassword : '';
     if (newPassword.length < 5) return res.status(400).json({success: false, error: 'Yeni şifre en az 5 karakter olmalıdır.'});
@@ -552,7 +549,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         ? body.currentPassword
         : (typeof body.password === 'string' && body.password ? body.password : (parseBoolean(user.mustChangePassword) ? '12345' : ''));
 
-      if (typeof user.passwordHash === 'string' && !verifyPbkdf2Password(currentPassword, user.passwordHash)) {
+      if (!parseBoolean(user.isActive, true) || typeof user.passwordHash !== 'string' || !currentPassword || !verifyPbkdf2Password(currentPassword, user.passwordHash)) {
         return res.status(401).json({success: false, error: 'Mevcut şifre geçersiz.'});
       }
 
@@ -570,16 +567,16 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     }
 
     // Offline / In-memory change-password
-    const localUser = localStoreUsers.find((candidate) => String(candidate.id ?? '') === String(body.id ?? '') || normalizeEmail(String(candidate.email ?? '')) === email);
+    const localUser = localStoreUsers.find((candidate) => String(candidate.id ?? '') === passwordActorId);
     if (!localUser) {
       return res.status(404).json({success: false, error: 'Kullanıcı bulunamadı.'});
     }
 
     const currentPassword = typeof body.currentPassword === 'string' && body.currentPassword
       ? body.currentPassword
-      : (typeof body.password === 'string' && body.password ? body.password : (localUser.mustChangePassword ? '12345' : ''));
+      : (typeof body.password === 'string' && body.password ? body.password : '');
 
-    if (typeof localUser.passwordHash === 'string' && !verifyPbkdf2Password(currentPassword, localUser.passwordHash)) {
+    if (!parseBoolean(localUser.isActive, true) || typeof localUser.passwordHash !== 'string' || !currentPassword || !verifyPbkdf2Password(currentPassword, localUser.passwordHash)) {
       return res.status(401).json({success: false, error: 'Mevcut şifre geçersiz.'});
     }
 
