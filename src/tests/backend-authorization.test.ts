@@ -133,6 +133,26 @@ describe('trusted session boundary', () => {
     expect(res.body.data.scope).toMatchObject({userId: 'teacher-a', role: 'TEACHER', organizationId: 'a'});
     expect(res.body.data.dailyTasks.map((r: Row) => r.id)).toEqual(['task-a']);
   });
+  it('accepts a legacy admin row with a blank organization for teacher profile creation', async () => {
+    const f = fixture();
+    f.tables.Kullanicilar[0].organizationId = '';
+    f.tables.Kullanicilar.find((row) => row.id === 'teacher-a')!.kurumId = 'kurum-1';
+    const result = f.request('admin-a', {action: 'snapshot'});
+
+    expect(result.success).toBe(true);
+    expect(result.data.users).toEqual(expect.arrayContaining([
+      expect.objectContaining({id: 'admin-a'}),
+    ]));
+    const profileResult = f.request('admin-a', {
+      action: 'create',
+      entity: 'Ogretmenler',
+      data: {id: 'tp-new', userId: 'teacher-a', organizationId: 'kurum-1', branchSubjectId: 'fen'},
+    });
+    expect(profileResult.success).toBe(true);
+    expect(f.tables.Ogretmenler).toEqual(expect.arrayContaining([
+      expect.objectContaining({id: 'tp-new', organizationId: 'kurum-1'}),
+    ]));
+  });
   it('requires a session to create accounts', async () => {
     const fetch = vi.fn(); vi.stubGlobal('fetch', fetch); const res = response();
     await authHandler({method: 'POST', body: {action: 'create-user', fullName: 'X', role: 'STUDENT'}}, res);

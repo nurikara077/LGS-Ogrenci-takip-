@@ -2885,6 +2885,13 @@ function parseLookupBoolean(value, defaultValue) {
   return String(value).trim().toUpperCase() === "TRUE"
     || String(value).trim() === "1";
 }
+
+function canonicalOrganizationId(value) {
+  const normalized = String(value || "").trim().toLowerCase();
+  if (!normalized || normalized === "org-1") return "kurum-1";
+  return normalized;
+}
+
 function assertResourceDeleteAdmin(resource, actorUserId) {
   if (!actorUserId) {
     throw new Error("Kaynak silme için yönetici hesabı doğrulaması zorunludur.");
@@ -3079,8 +3086,11 @@ function createAuthorizationContext(userId) {
     const key = entity + ":" + id(row);
     if ((seen || []).indexOf(key) !== -1) return "";
     const path = (seen || []).concat(key);
-    const direct = entity === "Kurumlar" ? id(row)
+    const directValue = entity === "Kurumlar" ? id(row)
       : field(row, ["organizationId", "institutionId", "kurumId"]);
+    const direct = directValue
+      ? canonicalOrganizationId(directValue)
+      : (entity === "Kullanicilar" ? "kurum-1" : "");
     const tenants = direct ? [direct] : [];
     let invalid = false;
     references.forEach(function(ref) {
