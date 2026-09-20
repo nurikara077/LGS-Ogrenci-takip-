@@ -45,6 +45,31 @@ describe('student resource batch assignment contract', () => {
     expect(batch).toContain('organizationOf(profile) === organizationId');
     expect(batch).toContain('organizationOf(resource)');
     expect(batch).toContain('organizationOf(actor)');
+    expect(batch).not.toContain('Bu kaynağı öğrencilere atama yetkiniz bulunmamaktadır.');
+  });
+
+  it('does not require legacy teacher-resource assignments for branch-matching resources', () => {
+    const authStart = code.indexOf('if (entity === "OgrenciKaynakAtamalari")');
+    const authEnd = code.indexOf('return row;', authStart);
+    const authorization = code.slice(authStart, authEnd);
+    expect(authorization).toContain('branchSubjectId');
+    expect(authorization).toContain('resource');
+    expect(authorization).not.toContain('OgretmenKaynakAtamalari');
+    expect(context).toContain('canTeacherAccessStudent(currentUser.id, studentId)');
+    expect(context).not.toContain('hasExplicitAssignments');
+  });
+
+  it('keeps student resources assignment-only and removes the global fallback', () => {
+    const studentView = readFileSync(
+      resolve(process.cwd(), 'src/components/student/StudentResourcesView.tsx'),
+      'utf8'
+    );
+    expect(studentView).toContain("sr.studentId === currentStudent.id");
+    expect(studentView).toContain("sr.status === 'ACTIVE'");
+    expect(studentView).toContain('assignedResources');
+    expect(studentView).not.toContain('institutionResources[0]');
+    expect(studentView).not.toContain('institutionResources.map');
+    expect(studentView).toContain('Henüz atanmış kaynak bulunmamaktadır.');
   });
 
   it('does not create topics or tasks as part of assignment', () => {

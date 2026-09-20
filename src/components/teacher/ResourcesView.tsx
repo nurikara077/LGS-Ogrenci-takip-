@@ -57,6 +57,7 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({ initialSelectedStu
     updateStudentResource,
     removeStudentResource,
     getResourceProgress,
+    canTeacherAccessStudent,
     currentUser
   } = useApp();
 
@@ -142,7 +143,12 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({ initialSelectedStu
   // organization rows of the same kurum included; foreign tenants excluded)
   // Teacher: sees ONLY assigned resources
   const visibleResources = isInstituteAdmin
-    ? resources.filter(r => isResourceVisibleForOrganization(r, currentUser.organizationId) && !r.isArchived)
+    ? resources.filter(
+      (r) =>
+        isResourceVisibleForOrganization(r, currentUser.organizationId)
+        && !r.isArchived
+        && r.status !== 'ARCHIVED'
+    )
     : resources.filter(r => canTeacherAccessResource(currentUser.id, r.id));
 
   // Active Resource for detail
@@ -566,6 +572,9 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({ initialSelectedStu
 
   // Filter students for assignment modal
   const eligibleStudents = studentProfiles.filter((sp) => {
+    if (currentUser.role === 'TEACHER' && !canTeacherAccessStudent(currentUser.id, sp.id)) {
+      return false;
+    }
     if (selectedClassFilter === 'ALL') return true;
     if (selectedClassFilter === 'INDEPENDENT') return !sp.classId;
     return sp.classId === selectedClassFilter;

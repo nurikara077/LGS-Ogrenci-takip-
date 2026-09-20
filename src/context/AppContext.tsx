@@ -2153,21 +2153,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         return false;
       }
 
-      const hasExplicitAssignments = teacherResources.some(
-        (tr) => tr.teacherId === teacherProfile.id && tr.isActive === true
-      );
-
-      if (hasExplicitAssignments) {
-        return teacherResources.some(
-          (tr) =>
-            tr.teacherId === teacherProfile.id &&
-            tr.resourceId === resourceId &&
-            tr.isActive === true &&
-            organizationIdsMatch(tr.institutionId || tr.organizationId, userOrgId)
-        );
-      }
-
-      // Explicit atama yoksa kendi branşının tüm aktif kurum kaynaklarına erişir
+      // Teacher-resource assignments are legacy metadata, not an additional
+      // authorization requirement. Branch and organization isolation remain
+      // enforced above.
       return teacherProfile.branchSubjectId === res.subjectId;
     }
 
@@ -2544,6 +2532,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
 
     const uniqueStudentIds = Array.from(new Set(studentIds));
+    if (currentUser.role === 'TEACHER') {
+      const unauthorizedStudentId = uniqueStudentIds.find(
+        (studentId) => !canTeacherAccessStudent(currentUser.id, studentId)
+      );
+      if (unauthorizedStudentId) {
+        throw new Error('Bu öğrenciye kaynak atama yetkiniz bulunmamaktadır.');
+      }
+    }
     const currentTeacherProfile = teacherProfiles.find((tp) => tp.userId === currentUser.id);
     const sStart = options.startPage ?? (res.startPage || 1);
     const sEnd = options.endPage ?? (res.endPage || res.totalPages || 100);

@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useApp } from '../../context/AppContext';
-import { BookOpen, CheckCircle, Sparkles, BookMarked, Layers, Calendar, Target } from 'lucide-react';
+import { BookOpen, Sparkles, BookMarked, Layers, Calendar, Target } from 'lucide-react';
 import { PageMatrixModal } from '../common/PageMatrixModal';
 import { ResourceTopic } from '../../types';
 import { DEFAULT_SIMULATION_DATE } from '../../utils/dateUtils';
@@ -19,12 +19,33 @@ export const StudentResourcesView: React.FC = () => {
   } = useApp();
 
   const currentStudent = studentProfiles.find((sp) => sp.userId === currentUser.id);
-  const studentId = currentStudent?.id || 'sp-mehmet';
+  const studentId = currentStudent?.id || '';
 
-  const institutionResources = resources.filter((r) => !r.isArchived && r.status !== 'ARCHIVED');
-  const myAssignedBooks = studentResources.filter((sr) => sr.studentId === studentId);
+  const myAssignedBooks = currentStudent
+    ? studentResources
+      .filter((sr) =>
+        sr.studentId === currentStudent.id
+        && sr.status === 'ACTIVE'
+      )
+      .reduce<typeof studentResources>((uniqueAssignments, assignment) => {
+        if (
+          uniqueAssignments.some((existing) => existing.resourceId === assignment.resourceId)
+          || !resources.some((resource) =>
+            resource.id === assignment.resourceId
+            && !resource.isArchived
+            && resource.status !== 'ARCHIVED'
+          )
+        ) {
+          return uniqueAssignments;
+        }
+        return [...uniqueAssignments, assignment];
+      }, [])
+    : [];
+  const assignedResources = myAssignedBooks
+    .map((assignment) => resources.find((resource) => resource.id === assignment.resourceId))
+    .filter((resource): resource is NonNullable<typeof resource> => Boolean(resource));
   const [selectedResourceId, setSelectedResourceId] = useState<string>(
-    myAssignedBooks[0]?.resourceId || institutionResources[0]?.id || ''
+    assignedResources[0]?.id || ''
   );
 
   const [selectedMatrixPage, setSelectedMatrixPage] = useState<{
@@ -32,7 +53,7 @@ export const StudentResourcesView: React.FC = () => {
     topic?: ResourceTopic;
   } | null>(null);
 
-  const activeResource = resources.find((r) => r.id === (selectedResourceId || institutionResources[0]?.id));
+  const activeResource = assignedResources.find((resource) => resource.id === selectedResourceId);
   const activeAssignment = myAssignedBooks.find((sr) => sr.resourceId === activeResource?.id);
   const activeSubject = subjects.find((s) => s.id === activeResource?.subjectId);
   const activeTopics = resourceTopics.filter((t) => t.resourceId === activeResource?.id);
@@ -72,18 +93,15 @@ export const StudentResourcesView: React.FC = () => {
         <div className="flex items-center gap-2">
           <span className="text-xs font-semibold text-slate-500">Kitap Seç:</span>
           <select
-            value={activeResource?.id}
+            value={selectedResourceId}
             onChange={(e) => setSelectedResourceId(e.target.value)}
             className="px-3 py-1.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-800 focus:ring-2 focus:ring-emerald-500 max-w-[240px]"
           >
-            {institutionResources.map((res) => {
-              const isAssigned = myAssignedBooks.some((sr) => sr.resourceId === res.id);
-              return (
-                <option key={res.id} value={res.id}>
-                  {isAssigned ? '✓ ' : ''}{res.title}
-                </option>
-              );
-            })}
+            {assignedResources.map((res) => (
+              <option key={res.id} value={res.id}>
+                {res.title}
+              </option>
+            ))}
           </select>
         </div>
       </div>
@@ -286,7 +304,7 @@ export const StudentResourcesView: React.FC = () => {
       ) : (
         <div className="p-12 text-center bg-white rounded-2xl border border-slate-200">
           <BookOpen className="w-12 h-12 text-slate-300 mx-auto mb-2" />
-          <p className="text-slate-600 font-semibold text-sm">Henüz atanmış bir kitap bulunmamaktadır.</p>
+          <p className="text-slate-600 font-semibold text-sm">Henüz atanmış kaynak bulunmamaktadır.</p>
         </div>
       )}
 

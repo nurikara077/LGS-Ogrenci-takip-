@@ -218,17 +218,6 @@ function createStudentResourceBatch(data, verifiedActorId) {
         throw new Error("Bir kaynak yalnızca kendi branşındaki öğretmen tarafından atanabilir.");
       }
 
-      const teacherAssignments = listRecords("OgretmenKaynakAtamalari");
-      const activeAssignments = teacherAssignments.filter(function(row) {
-        return String(row.teacherId || row.ogretmenId || "") === String(teacherProfile.id || "")
-          && row.isActive !== false
-          && organizationOf(row) === organizationId;
-      });
-      if (activeAssignments.length > 0 && !activeAssignments.some(function(row) {
-        return String(row.resourceId || row.kaynakId || "") === resourceId;
-      })) {
-        throw new Error("Bu kaynağı öğrencilere atama yetkiniz bulunmamaktadır.");
-      }
     }
 
     const studentProfiles = listRecords("Ogrenciler");
@@ -3284,13 +3273,6 @@ function createAuthorizationContext(userId) {
         const teacher = find("Ogretmenler", teacherIds[0]);
         if (!teacher || field(teacher, ["branchSubjectId", "bransDersId", "subjectId"]) !== field(resource, ["subjectId", "dersId"])) throw new Error("Branş yetkisi yok.");
         if (resource.isArchived === true || resource.isDeleted === true || resource.status === "ARCHIVED") throw new Error("Kaynak atamaya kapalı.");
-        const activeAssignments = rows("OgretmenKaynakAtamalari").filter(function(assignment) {
-          return inTenant("OgretmenKaynakAtamalari", assignment) && parseLookupBoolean(assignment.isActive, true)
-            && teacherIds.indexOf(field(assignment, SCOPE_TEACHER_FIELDS)) !== -1;
-        });
-        if (activeAssignments.length && !activeAssignments.some(function(assignment) {
-          return field(assignment, ["resourceId", "kaynakId"]) === id(resource);
-        })) throw new Error("Kaynak atama yetkisi yok.");
       }
       return row;
     }
