@@ -252,7 +252,7 @@ interface AppContextType {
   }) => Promise<Class>;
   addSubject: (subjectData: { name: string; code: string; colorHex: string }) => Subject;
   assignTeacherToClass: (teacherId: string, classId: string, subjectId: string) => TeacherClassRelation;
-  removeTeacherFromClass: (relationId: string) => void;
+  removeTeacherFromClass: (relationId: string) => Promise<void>;
 
   // Authorization & Permissions (RBAC)
   canTeacherAccessStudent: (teacherUserId: string, studentId: string) => boolean;
@@ -3970,8 +3970,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setTeacherStudentRelations((previous) => previous.map((item) => item.id === relationId ? updated : item));
   };
 
-  const removeTeacherFromClass = (relationId: string) => {
-    setTeacherClassRelations((prev) => prev.filter((r) => r.id !== relationId));
+  const removeTeacherFromClass = async (relationId: string): Promise<void> => {
+    const relation = teacherClassRelations.find((item) => item.id === relationId);
+    if (!relation) throw new Error('Öğretmen sınıf ataması bulunamadı.');
+
+    await dataStore.teacherClassRelations.delete(relationId);
+    if (IS_GOOGLE_SHEETS_PROVIDER) markGoogleSnapshotDirty();
+
+    setTeacherClassRelations((prev) => prev.filter((item) => item.id !== relationId));
   };
 
   // RBAC and Teacher Scope
@@ -3986,21 +3992,40 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     if (!tp) return [];
 
     // Classes this teacher teaches
+    const organizationId = resolveWriteOrganizationId(user.organizationId ?? tp.organizationId);
     const taughtClassIds = teacherClassRelations
-      .filter((tcr) => tcr.teacherId === tp.id)
+      .filter((tcr) =>
+        tcr.teacherId === tp.id
+        && tcr.isActive !== false
+        && organizationIdsMatch(tcr.organizationId, organizationId)
+        && classes.some((classItem) =>
+          classItem.id === tcr.classId
+          && organizationIdsMatch(classItem.organizationId, organizationId)
+        )
+      )
       .map((tcr) => tcr.classId);
 
     // Students in those classes
     const classStudents = studentProfiles.filter(
-      (sp) => sp.classId && taughtClassIds.includes(sp.classId)
+      (sp) =>
+        Boolean(sp.classId)
+        && taughtClassIds.includes(sp.classId)
+        && organizationIdsMatch(sp.organizationId, organizationId)
     );
 
     // Direct students (e.g. private tutor relations)
     const directStudentIds = teacherStudentRelations
-      .filter((tsr) => tsr.teacherId === tp.id && tsr.isActive)
+      .filter((tsr) =>
+        tsr.teacherId === tp.id
+        && tsr.isActive !== false
+        && organizationIdsMatch(tsr.organizationId, organizationId)
+      )
       .map((tsr) => tsr.studentId);
 
-    const directStudents = studentProfiles.filter((sp) => directStudentIds.includes(sp.id));
+    const directStudents = studentProfiles.filter((sp) =>
+      directStudentIds.includes(sp.id)
+      && organizationIdsMatch(sp.organizationId, organizationId)
+    );
 
     // Combine distinct
     const seen = new Set<string>();

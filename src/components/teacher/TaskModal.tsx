@@ -10,6 +10,7 @@ interface TaskModalProps {
   isOpen: boolean;
   onClose: () => void;
   selectedStudentId: string;
+  onStudentChange?: (studentId: string) => void;
   /** Retained for callers that open the modal from the weekly planner. */
   defaultDayOfWeek?: 'Pazartesi' | 'Salı' | 'Çarşamba' | 'Perşembe' | 'Cuma' | 'Cumartesi' | 'Pazar';
   defaultDate?: string;
@@ -20,6 +21,7 @@ export const TaskModal: React.FC<TaskModalProps> = ({
   isOpen,
   onClose,
   selectedStudentId,
+  onStudentChange,
   editTask = null,
 }) => {
   const {
@@ -36,7 +38,9 @@ export const TaskModal: React.FC<TaskModalProps> = ({
     studentResources,
     updateStudentResource,
     assignResourceToStudent,
-    canTeacherAccessResource
+    canTeacherAccessResource,
+    getTeacherStudents,
+    classes
   } = useApp();
 
   const currentTeacherProfile = teacherProfiles.find((tp) => tp.userId === currentUser.id);
@@ -73,6 +77,7 @@ export const TaskModal: React.FC<TaskModalProps> = ({
   const [endPage, setEndPage] = useState<number>(64);
   const [description, setDescription] = useState('');
   const [errorMessage, setErrorMessage] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const [autoExpandScope, setAutoExpandScope] = useState<boolean>(true);
   const isSubmittingRef = useRef(false);
 
@@ -179,7 +184,13 @@ export const TaskModal: React.FC<TaskModalProps> = ({
       return;
     }
 
+    if (!selectedStudentId) {
+      setErrorMessage('Lütfen görev vermek istediğiniz öğrenciyi seçin.');
+      return;
+    }
+
     if (!acquireSubmitLock(isSubmittingRef)) return;
+    setIsSubmitting(true);
 
     try {
       if (resourceId) {
@@ -225,7 +236,6 @@ export const TaskModal: React.FC<TaskModalProps> = ({
         });
       } else {
         await addDailyTask({
-          weeklyPlanId: `wp-${selectedStudentId}-week1`,
           studentId: selectedStudentId,
           teacherId: currentTeacherProfile?.id || 'tp-ahmet',
           subjectId,
@@ -247,12 +257,17 @@ export const TaskModal: React.FC<TaskModalProps> = ({
       onClose();
     } catch (err: any) {
       isSubmittingRef.current = false;
+      setIsSubmitting(false);
       setErrorMessage(err.message || 'Görev kaydedilirken bir hata oluştu.');
     }
   };
 
   const student = studentProfiles.find((s) => s.id === selectedStudentId);
   const studentUser = users.find((u) => u.id === student?.userId);
+  const accessibleStudents = currentUser.role === 'TEACHER'
+    ? getTeacherStudents(currentUser.id)
+    : studentProfiles;
+  const studentClass = classes.find((classItem) => classItem.id === student?.classId);
 
   return (
     <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
@@ -264,7 +279,12 @@ export const TaskModal: React.FC<TaskModalProps> = ({
               {editTask ? 'Görevi Düzenle' : 'Yeni Görev Ekle'}
             </h3>
             <p className="text-xs text-slate-500 mt-0.5">
-              Öğrenci: <span className="font-semibold text-slate-700">{studentUser?.fullName}</span>
+              Öğrenci: <span className="font-semibold text-slate-700">{studentUser?.fullName || 'Seçilmedi'}</span>
+              {student && (
+                <span className="font-semibold text-slate-700">
+                  {' '}• Sınıf: {studentClass?.name || 'Sınıfsız / Özel Öğrenci'}
+                </span>
+              )}
             </p>
           </div>
           <button onClick={onClose} className="p-1.5 text-slate-400 hover:text-slate-600 rounded-lg">
@@ -279,6 +299,27 @@ export const TaskModal: React.FC<TaskModalProps> = ({
               {errorMessage}
             </div>
           )}
+
+          <div>
+            <label className="block text-xs font-semibold text-slate-700 mb-1">Öğrenci</label>
+            <select
+              value={selectedStudentId}
+              onChange={(event) => onStudentChange?.(event.target.value)}
+              disabled={Boolean(editTask) || isSubmitting}
+              className="w-full px-3 py-2 border border-slate-200 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none"
+            >
+              <option value="">Öğrenci seçin...</option>
+              {accessibleStudents.map((studentOption) => {
+                const user = users.find((item) => item.id === studentOption.userId);
+                const classItem = classes.find((item) => item.id === studentOption.classId);
+                return (
+                  <option key={studentOption.id} value={studentOption.id}>
+                    {user?.fullName || studentOption.id} — {classItem?.name || 'Sınıfsız / Özel Öğrenci'}
+                  </option>
+                );
+              })}
+            </select>
+          </div>
 
           {/* Day & Date Selection: Start Date & Due Date */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -498,15 +539,17 @@ export const TaskModal: React.FC<TaskModalProps> = ({
             <button
               type="button"
               onClick={onClose}
+              disabled={isSubmitting}
               className="px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 rounded-xl"
             >
               İptal
             </button>
             <button
               type="submit"
+              disabled={isSubmitting}
               className="px-5 py-2 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-xl shadow-xs"
             >
-              {editTask ? 'Değişiklikleri Kaydet' : 'Görevi Ekle'}
+              {isSubmitting ? 'Kaydediliyor...' : (editTask ? 'Değişiklikleri Kaydet' : 'Görevi Ekle')}
             </button>
           </div>
         </form>

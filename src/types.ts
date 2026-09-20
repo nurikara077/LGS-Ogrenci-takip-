@@ -236,7 +236,7 @@ export interface TaskRevision {
 
 export interface DailyTask {
   id: string;
-  weeklyPlanId: string;
+  weeklyPlanId?: string;
   studentId: string;
   teacherId: string;
   subjectId: string;

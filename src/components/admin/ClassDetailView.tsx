@@ -1,6 +1,7 @@
 import React, { useRef, useState } from 'react';
 import { useApp } from '../../context/AppContext';
 import { CANONICAL_ORGANIZATION_ID } from '../../utils/organizationUtils';
+import { acquireSubmitLock } from '../../utils/submitLock';
 import { 
   ArrowLeft, 
   Users, 
@@ -45,6 +46,7 @@ export const ClassDetailView: React.FC<ClassDetailViewProps> = ({ classId: initi
   const [assignSubjectId, setAssignSubjectId] = useState(teacherProfiles[0]?.branchSubjectId || '');
   const [isAssigning, setIsAssigning] = useState(false);
   const isAssigningRef = useRef(false);
+  const isRemovingTeacherRef = useRef(false);
   const [toastMessage, setToastMessage] = useState('');
 
   const currentClass = classes.find((c) => c.id === selectedClassId) || classes[0];
@@ -109,9 +111,16 @@ export const ClassDetailView: React.FC<ClassDetailViewProps> = ({ classId: initi
     setTimeout(() => setToastMessage(''), 4000);
   };
 
-  const handleRemoveTeacher = (relationId: string) => {
-    removeTeacherFromClass(relationId);
-    setToastMessage('Öğretmen sınıf ataması kaldırıldı.');
+  const handleRemoveTeacher = async (relationId: string) => {
+    if (!acquireSubmitLock(isRemovingTeacherRef)) return;
+    try {
+      await removeTeacherFromClass(relationId);
+      setToastMessage('Öğretmen sınıf ataması kaldırıldı.');
+    } catch (error) {
+      setToastMessage(error instanceof Error ? error.message : 'Öğretmen sınıf ataması kaldırılamadı.');
+    } finally {
+      isRemovingTeacherRef.current = false;
+    }
     setTimeout(() => setToastMessage(''), 4000);
   };
 

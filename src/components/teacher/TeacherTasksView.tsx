@@ -160,7 +160,9 @@ export const TeacherTasksView: React.FC<TeacherTasksViewProps> = ({ onSelectStud
 
   const handleOpenNewTask = () => {
     setEditingTask(null);
-    setTargetStudentId(myStudents[0]?.id || '');
+    setTargetStudentId(selectedStudentFilter === 'ALL' ? '' : (
+      myStudents.some((student) => student.id === selectedStudentFilter) ? selectedStudentFilter : ''
+    ));
     setIsTaskModalOpen(true);
   };
 
@@ -466,6 +468,7 @@ export const TeacherTasksView: React.FC<TeacherTasksViewProps> = ({ onSelectStud
           isOpen={isTaskModalOpen}
           onClose={() => setIsTaskModalOpen(false)}
           selectedStudentId={targetStudentId}
+          onStudentChange={setTargetStudentId}
           editTask={editingTask}
         />
       )}

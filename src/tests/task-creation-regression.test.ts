@@ -37,4 +37,31 @@ describe('task creation regression contract', () => {
     expect(appContext).not.toContain('taskData.dayOfWeek} günü');
     expect(appContext).toContain('throw error;');
   });
+
+  it('omits fake weekly plan ids while preserving persisted plan ids', () => {
+    expect(taskModal).not.toContain('wp-${selectedStudentId}-week1');
+    expect(taskModal).toContain('await addDailyTask({');
+    expect(appContext).toContain('weeklyPlans');
+    expect(readFileSync(resolve(process.cwd(), 'src/components/teacher/WeeklyPlanner.tsx'), 'utf8'))
+      .toContain('weeklyPlanId');
+  });
+
+  it('requires explicit student selection and uses only teacher-scoped students', () => {
+    const teacherTasksView = readFileSync(
+      resolve(process.cwd(), 'src/components/teacher/TeacherTasksView.tsx'),
+      'utf8'
+    );
+    expect(teacherTasksView).toContain("setTargetStudentId(selectedStudentFilter === 'ALL' ?");
+    expect(teacherTasksView).toContain('onStudentChange={setTargetStudentId}');
+    expect(taskModal).toContain('Lütfen görev vermek istediğiniz öğrenciyi seçin.');
+    expect(taskModal).toContain('getTeacherStudents(currentUser.id)');
+    expect(taskModal).toContain('Öğrenci seçin...');
+  });
+
+  it('filters inactive class relations and persists class relation removal', () => {
+    expect(appContext).toContain('tcr.isActive !== false');
+    expect(appContext).toContain('await dataStore.teacherClassRelations.delete(relationId)');
+    expect(appContext).toContain('setTeacherClassRelations((prev) => prev.filter');
+    expect(appContext).toContain('markGoogleSnapshotDirty()');
+  });
 });

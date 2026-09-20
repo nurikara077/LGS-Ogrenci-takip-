@@ -56,7 +56,8 @@ export const WeeklyPlanner: React.FC<WeeklyPlannerProps> = ({ initialStudentId }
     verifyDailyTask,
     rejectDailyTask,
     canTeacherAccessTask,
-    canTeacherAccessResource
+    canTeacherAccessResource,
+    weeklyPlans
   } = useApp();
 
   const accessibleStudents = currentUser.role === 'TEACHER'
@@ -312,7 +313,15 @@ export const WeeklyPlanner: React.FC<WeeklyPlannerProps> = ({ initialStudentId }
         currentP = pEnd + 1;
 
         addDailyTask({
-          weeklyPlanId: `wp-${selectedStudentId}-week1`,
+          ...(weeklyPlans.find((plan) =>
+            plan.studentId === selectedStudentId
+            && plan.weekStartDate === DEFAULT_SIMULATION_WEEK_START
+          )?.id ? {
+            weeklyPlanId: weeklyPlans.find((plan) =>
+              plan.studentId === selectedStudentId
+              && plan.weekStartDate === DEFAULT_SIMULATION_WEEK_START
+            )?.id
+          } : {}),
           studentId: selectedStudentId,
           teacherId: currentTeacherProfile?.id || 'tp-ahmet',
           subjectId: subId,
