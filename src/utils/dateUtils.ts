@@ -62,6 +62,16 @@ export const formatDateTR = (dateStr: string): string => {
   return formatFullTurkishDate(dateStr);
 };
 
+export function getLocalToday(): string {
+  const today = new Date();
+  return `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+}
+
+export function formatDateInputTR(dateStr: string): string {
+  const [year, month, day] = dateStr.split('-');
+  return year && month && day ? `${day}.${month}.${year}` : '';
+}
+
 /**
  * Returns Monday of the week containing the given date string (YYYY-MM-DD).
  */

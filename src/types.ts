@@ -245,7 +245,8 @@ export interface DailyTask {
   taskDate: string; // YYYY-MM-DD
   startDate?: string; // YYYY-MM-DD (alias for taskDate)
   dueDate?: string; // YYYY-MM-DD (Due date)
-  dayOfWeek: 'Pazartesi' | 'Salı' | 'Çarşamba' | 'Perşembe' | 'Cuma' | 'Cumartesi' | 'Pazar';
+  /** Legacy display field; new tasks are determined by taskDate. */
+  dayOfWeek?: 'Pazartesi' | 'Salı' | 'Çarşamba' | 'Perşembe' | 'Cuma' | 'Cumartesi' | 'Pazar';
   taskType: TaskType;
   targetQuestionCount?: number;
   targetDurationMinutes?: number;

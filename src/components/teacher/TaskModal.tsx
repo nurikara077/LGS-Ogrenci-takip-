@@ -1,12 +1,16 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useApp } from '../../context/AppContext';
-import { X, Calendar, BookOpen, Clock, Target, FileText } from 'lucide-react';
+import { X } from 'lucide-react';
 import { DailyTask, TaskType } from '../../types';
+import { TurkishDatePicker } from '../common/TurkishDatePicker';
+import { getLocalToday } from '../../utils/dateUtils';
+import { acquireSubmitLock } from '../../utils/submitLock';
 
 interface TaskModalProps {
   isOpen: boolean;
   onClose: () => void;
   selectedStudentId: string;
+  /** Retained for callers that open the modal from the weekly planner. */
   defaultDayOfWeek?: 'Pazartesi' | 'Salı' | 'Çarşamba' | 'Perşembe' | 'Cuma' | 'Cumartesi' | 'Pazar';
   defaultDate?: string;
   editTask?: DailyTask | null;
@@ -16,8 +20,6 @@ export const TaskModal: React.FC<TaskModalProps> = ({
   isOpen,
   onClose,
   selectedStudentId,
-  defaultDayOfWeek = 'Pazartesi',
-  defaultDate = '2026-08-31',
   editTask = null,
 }) => {
   const {
@@ -59,9 +61,8 @@ export const TaskModal: React.FC<TaskModalProps> = ({
     : resources.filter((r) => !r.isArchived && r.status !== 'ARCHIVED');
 
   // Form states
-  const [dayOfWeek, setDayOfWeek] = useState(defaultDayOfWeek);
-  const [taskDate, setTaskDate] = useState(defaultDate);
-  const [dueDate, setDueDate] = useState(defaultDate);
+  const [taskDate, setTaskDate] = useState(getLocalToday);
+  const [dueDate, setDueDate] = useState(getLocalToday);
   const [subjectId, setSubjectId] = useState(defaultSubjectId);
   const [resourceId, setResourceId] = useState<string>(() => allowedTeacherResources[0]?.id || '');
   const [resourceTopicId, setResourceTopicId] = useState<string>('');
@@ -73,11 +74,11 @@ export const TaskModal: React.FC<TaskModalProps> = ({
   const [description, setDescription] = useState('');
   const [errorMessage, setErrorMessage] = useState('');
   const [autoExpandScope, setAutoExpandScope] = useState<boolean>(true);
+  const isSubmittingRef = useRef(false);
 
   // Auto-fill when editing or opening
   useEffect(() => {
     if (editTask) {
-      setDayOfWeek(editTask.dayOfWeek);
       setTaskDate(editTask.startDate || editTask.taskDate);
       setDueDate(editTask.dueDate || editTask.taskDate);
       setSubjectId(editTask.subjectId);
@@ -90,9 +91,9 @@ export const TaskModal: React.FC<TaskModalProps> = ({
       setEndPage(editTask.endPage || 1);
       setDescription(editTask.description || '');
     } else {
-      setDayOfWeek(defaultDayOfWeek);
-      setTaskDate(defaultDate);
-      setDueDate(defaultDate);
+      const today = getLocalToday();
+      setTaskDate(today);
+      setDueDate(today);
       // Pick first assigned resource for student if accessible by teacher
       const studentAssigned = studentResources.filter(
         (sr) => sr.studentId === selectedStudentId && sr.status === 'ACTIVE' &&
@@ -117,7 +118,7 @@ export const TaskModal: React.FC<TaskModalProps> = ({
         setResourceId('');
       }
     }
-  }, [editTask, defaultDayOfWeek, defaultDate, isOpen, selectedStudentId]);
+  }, [editTask, isOpen, selectedStudentId]);
 
   if (!isOpen) return null;
 
@@ -178,6 +179,8 @@ export const TaskModal: React.FC<TaskModalProps> = ({
       return;
     }
 
+    if (!acquireSubmitLock(isSubmittingRef)) return;
+
     try {
       if (resourceId) {
         const assignedSr = studentResources.find(
@@ -209,7 +212,6 @@ export const TaskModal: React.FC<TaskModalProps> = ({
           subjectId,
           resourceId: resourceId || undefined,
           resourceTopicId: resourceTopicId || undefined,
-          dayOfWeek,
           taskDate,
           startDate: taskDate,
           dueDate: dueDate || taskDate,
@@ -222,14 +224,13 @@ export const TaskModal: React.FC<TaskModalProps> = ({
           autoExpandScope: true,
         });
       } else {
-        addDailyTask({
+        await addDailyTask({
           weeklyPlanId: `wp-${selectedStudentId}-week1`,
           studentId: selectedStudentId,
           teacherId: currentTeacherProfile?.id || 'tp-ahmet',
           subjectId,
           resourceId: resourceId || undefined,
           resourceTopicId: resourceTopicId || undefined,
-          dayOfWeek,
           taskDate,
           startDate: taskDate,
           dueDate: dueDate || taskDate,
@@ -245,6 +246,7 @@ export const TaskModal: React.FC<TaskModalProps> = ({
 
       onClose();
     } catch (err: any) {
+      isSubmittingRef.current = false;
       setErrorMessage(err.message || 'Görev kaydedilirken bir hata oluştu.');
     }
   };
@@ -262,7 +264,7 @@ export const TaskModal: React.FC<TaskModalProps> = ({
               {editTask ? 'Görevi Düzenle' : 'Yeni Görev Ekle'}
             </h3>
             <p className="text-xs text-slate-500 mt-0.5">
-              Öğrenci: <span className="font-semibold text-slate-700">{studentUser?.fullName}</span> • {dayOfWeek}
+              Öğrenci: <span className="font-semibold text-slate-700">{studentUser?.fullName}</span>
             </p>
           </div>
           <button onClick={onClose} className="p-1.5 text-slate-400 hover:text-slate-600 rounded-lg">
@@ -279,49 +281,21 @@ export const TaskModal: React.FC<TaskModalProps> = ({
           )}
 
           {/* Day & Date Selection: Start Date & Due Date */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">Başlangıç Tarihi</label>
-              <input
-                type="date"
-                value={taskDate}
-                onChange={(e) => {
-                  setTaskDate(e.target.value);
-                  if (dueDate < e.target.value) {
-                    setDueDate(e.target.value);
-                  }
-                }}
-                className="w-full px-3 py-2 border border-slate-200 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none"
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">Bitiş Tarihi (Son Gün)</label>
-              <input
-                type="date"
-                value={dueDate}
-                min={taskDate}
-                onChange={(e) => setDueDate(e.target.value)}
-                className="w-full px-3 py-2 border border-slate-200 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none"
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">Haftanın Günü</label>
-              <select
-                value={dayOfWeek}
-                onChange={(e) => setDayOfWeek(e.target.value as any)}
-                className="w-full px-3 py-2 border border-slate-200 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none"
-              >
-                <option value="Pazartesi">Pazartesi</option>
-                <option value="Salı">Salı</option>
-                <option value="Çarşamba">Çarşamba</option>
-                <option value="Perşembe">Perşembe</option>
-                <option value="Cuma">Cuma</option>
-                <option value="Cumartesi">Cumartesi</option>
-                <option value="Pazar">Pazar</option>
-              </select>
-            </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <TurkishDatePicker
+              label="Başlangıç Tarihi"
+              value={taskDate}
+              onChange={(value) => {
+                setTaskDate(value);
+                if (value && (!dueDate || dueDate < value)) setDueDate(value);
+              }}
+            />
+            <TurkishDatePicker
+              label="Bitiş Tarihi (Son Gün)"
+              value={dueDate}
+              min={taskDate}
+              onChange={(value) => setDueDate(value)}
+            />
           </div>
 
           {/* Subject & Resource */}

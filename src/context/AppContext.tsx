@@ -25,7 +25,7 @@ import {
   TaskRevision,
 } from '../types';
 import { MigrationService, MigrationSummary, BackupData } from '../services/migrationService';
-import { DEFAULT_SIMULATION_DATE } from '../utils/dateUtils';
+import { DEFAULT_SIMULATION_DATE, formatDateInputTR } from '../utils/dateUtils';
 import { getDataStore, DataStoreScope, IDataStore, IRepository, ScopedBootstrapData } from '../repositories';
 import type { GoogleInitialSnapshot } from '../repositories/google/GoogleSheetsDataStore';
 import { createUniqueUserEmail, normalizeEmail } from '../utils/accountUtils';
@@ -202,7 +202,7 @@ interface AppContextType {
   updateStudentResource: (studentResourceId: string, updates: Partial<StudentResource>) => Promise<void>;
   removeStudentResource: (studentResourceId: string) => Promise<void>;
 
-  addDailyTask: (taskData: Omit<DailyTask, 'id' | 'createdAt' | 'isCompleted'> & { autoExpandScope?: boolean }) => DailyTask;
+  addDailyTask: (taskData: Omit<DailyTask, 'id' | 'createdAt' | 'isCompleted'> & { autoExpandScope?: boolean }) => Promise<DailyTask>;
   updateDailyTask: (taskId: string, updates: Partial<DailyTask> & { autoExpandScope?: boolean; revisionNote?: string }) => void;
   deleteDailyTask: (taskId: string) => void;
   copyDailyTask: (
@@ -1094,6 +1094,33 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         reportDataStoreFailure(error, 'Google Sheets kaydı oluşturulamadı.');
       }
     })();
+  };
+
+  const persistScopedCreateAndReturn = async <T extends object>(
+    collection: ScopedWriteCollection,
+    item: T,
+    revert: () => void,
+  ): Promise<T> => {
+    if (!canWriteScopedCollections) {
+      if (IS_GOOGLE_SHEETS_PROVIDER) {
+        revert();
+        const error = new Error('Google Sheets kapsamı henüz hazır değil. Kayıt uzak veri kaynağına yazılmadı.');
+        reportDataStoreFailure(error, 'Google Sheets kapsamı hazır değil.');
+        throw error;
+      }
+      return item;
+    }
+
+    try {
+      const repository = dataStore[collection] as unknown as IRepository<T>;
+      const persisted = await repository.create(item);
+      markGoogleSnapshotDirty();
+      return persisted;
+    } catch (error) {
+      revert();
+      reportDataStoreFailure(error, 'Google Sheets kaydı oluşturulamadı.');
+      throw error;
+    }
   };
 
   const persistScopedUpdate = (collection: ScopedWriteCollection, id: string, updates: object, revert: () => void) => {
@@ -3101,9 +3128,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     };
   };
 
-  const addDailyTask = (
+  const addDailyTask = async (
     taskData: Omit<DailyTask, 'id' | 'createdAt' | 'isCompleted'> & { autoExpandScope?: boolean }
-  ): DailyTask => {
+  ): Promise<DailyTask> => {
     // Öğrencilerin görev oluşturma yetkisi bulunmamaktadır
     if (currentUser.role === 'STUDENT') {
       throw new Error('Öğrencilerin görev oluşturma yetkisi bulunmamaktadır. Görev atamaları yalnızca öğretmen veya yöneticiler tarafından yapılabilir.');
@@ -3140,10 +3167,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     };
 
     setDailyTasks((prev) => [...prev, newTask]);
-    // Bootstrap V3: görev Gorevler sekmesine yazılır.
-    persistScopedCreate('dailyTasks', newTask, () => {
+    const persistedTask = await persistScopedCreateAndReturn('dailyTasks', newTask, () => {
       setDailyTasks((prev) => prev.filter((task) => task.id !== newTask.id));
     });
+    setDailyTasks((prev) => prev.map((task) => task.id === newTask.id ? persistedTask : task));
 
     // Send notification to student
     const studentUser = users.find((u) => {
@@ -3157,11 +3184,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         id: `notif-${Date.now()}`,
         userId: studentUser.id,
         title: `Yeni Görev: ${sub?.name || 'Ödev'}`,
-        message: `${taskData.dayOfWeek} günü için ${taskData.targetQuestionCount || 0} soru hedefi eklendi.`,
+        message: `${formatDateInputTR(taskData.taskDate || '')} tarihi için ${taskData.targetQuestionCount || 0} soru hedefi eklendi.`,
         type: 'NEW_TASK',
         isRead: false,
         createdAt: new Date().toISOString(),
-        relatedTaskId: newTask.id,
+        relatedTaskId: persistedTask.id,
       };
       setNotifications((prev) => [newNotif, ...prev]);
       // Bootstrap V3: bildirim Bildirimler sekmesine yazılır.
@@ -3170,7 +3197,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       });
     }
 
-    return newTask;
+    return persistedTask;
   };
 
   const updateDailyTask = (
