@@ -59,21 +59,25 @@ export const ClassDetailView: React.FC<ClassDetailViewProps> = ({ classId: initi
   // Teachers teaching in this class
   const classTeacherRelations = teacherClassRelations.filter((tcr) => tcr.classId === currentClass?.id);
 
-  const handleCreateClass = (e: React.FormEvent) => {
+  const handleCreateClass = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newClassName.trim()) return;
 
-    const created = addClass({
-      name: newClassName.trim(),
-      gradeLevel: Number(newGradeLevel),
-      academicYear: '2026-2027',
-      organizationId: CANONICAL_ORGANIZATION_ID,
-    });
+    try {
+      const created = await addClass({
+        name: newClassName.trim(),
+        gradeLevel: Number(newGradeLevel),
+        academicYear: '2026-2027',
+        organizationId: CANONICAL_ORGANIZATION_ID,
+      });
 
-    setSelectedClassId(created.id);
-    setShowAddClassModal(false);
-    setNewClassName('');
-    setToastMessage(`"${newClassName.trim()}" şubesi başarıyla oluşturuldu!`);
+      setSelectedClassId(created.id);
+      setShowAddClassModal(false);
+      setNewClassName('');
+      setToastMessage(`"${newClassName.trim()}" şubesi başarıyla oluşturuldu!`);
+    } catch (error) {
+      setToastMessage(error instanceof Error ? error.message : 'Sınıf oluşturulamadı.');
+    }
     setTimeout(() => setToastMessage(''), 4000);
   };
 

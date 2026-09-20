@@ -44,7 +44,7 @@ export const AdminClassesView: React.FC<AdminClassesViewProps> = ({ onSelectClas
     );
   });
 
-  const handleAddSubmit = (e: React.FormEvent) => {
+  const handleAddSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setFormError('');
 
@@ -54,7 +54,7 @@ export const AdminClassesView: React.FC<AdminClassesViewProps> = ({ onSelectClas
     }
 
     try {
-      const created = addClass({
+      const created = await addClass({
         name: className.trim(),
         gradeLevel: Number(gradeLevel),
         academicYear: academicYear.trim(),

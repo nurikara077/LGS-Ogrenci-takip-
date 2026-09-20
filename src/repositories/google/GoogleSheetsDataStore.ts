@@ -665,7 +665,7 @@ class GoogleTeacherClassRelationRepository extends GoogleSheetsRepository<Teache
 
 class GoogleClassRepository extends GoogleSheetsRepository<Class> implements IClassRepository {
   constructor() {
-    super('Siniflar', mapClass, ['list', 'get']);
+    super('Siniflar', mapClass, ['list', 'get', 'create']);
   }
 
   async getByGradeLevel(gradeLevel: number): Promise<Class[]> {

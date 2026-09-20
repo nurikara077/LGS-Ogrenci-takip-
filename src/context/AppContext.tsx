@@ -88,7 +88,6 @@ import {
   initialStudyRecords,
   initialNotifications,
   initialAuditLogs,
-  isDemoUser,
   PROTECTED_ADMIN_USER_ID,
 } from '../data/productionSeed';
 
@@ -250,7 +249,7 @@ interface AppContextType {
     gradeLevel: number;
     academicYear: string;
     organizationId?: string;
-  }) => Class;
+  }) => Promise<Class>;
   addSubject: (subjectData: { name: string; code: string; colorHex: string }) => Subject;
   assignTeacherToClass: (teacherId: string, classId: string, subjectId: string) => TeacherClassRelation;
   removeTeacherFromClass: (relationId: string) => void;
@@ -670,9 +669,7 @@ export function resolveGoogleSheetsSyncResults(
   const resourceTopics = resourceTopicsResult?.status === 'fulfilled' ? resourceTopicsResult.value : undefined;
 
   if (usersResult.status === 'fulfilled') {
-    const activeRemoteUsers = usersResult.value.filter(
-      (user) => !isDemoUser(user) && user.isActive !== false
-    );
+    const activeRemoteUsers = usersResult.value.filter((user) => user.isActive !== false);
     users = [seedAdmin, ...activeRemoteUsers.filter((user) => user.id !== PROTECTED_ADMIN_USER_ID)];
 
     if (studentsResult.status === 'fulfilled') {
@@ -1077,7 +1074,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   }, []);
 
   const persistScopedCreate = (collection: ScopedWriteCollection, item: object, revert: () => void) => {
-    if (!canWriteScopedCollections) return;
+    if (!canWriteScopedCollections) {
+      if (IS_GOOGLE_SHEETS_PROVIDER) {
+        revert();
+        reportDataStoreFailure(
+          new Error('Google Sheets kapsamı henüz hazır değil. Kayıt uzak veri kaynağına yazılmadı.'),
+          'Google Sheets kapsamı hazır değil.',
+        );
+      }
+      return;
+    }
     void (async () => {
       try {
         const repository = dataStore[collection] as unknown as IRepository<object>;
@@ -1091,7 +1097,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const persistScopedUpdate = (collection: ScopedWriteCollection, id: string, updates: object, revert: () => void) => {
-    if (!canWriteScopedCollections) return;
+    if (!canWriteScopedCollections) {
+      if (IS_GOOGLE_SHEETS_PROVIDER) {
+        revert();
+        reportDataStoreFailure(
+          new Error('Google Sheets kapsamı henüz hazır değil. Kayıt uzak veri kaynağına yazılmadı.'),
+          'Google Sheets kapsamı hazır değil.',
+        );
+      }
+      return;
+    }
     void (async () => {
       try {
         const repository = dataStore[collection] as unknown as IRepository<object>;
@@ -1105,7 +1120,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const persistScopedDelete = (collection: ScopedWriteCollection, id: string, revert: () => void) => {
-    if (!canWriteScopedCollections) return;
+    if (!canWriteScopedCollections) {
+      if (IS_GOOGLE_SHEETS_PROVIDER) {
+        revert();
+        reportDataStoreFailure(
+          new Error('Google Sheets kapsamı henüz hazır değil. Kayıt uzak veri kaynağına yazılmadı.'),
+          'Google Sheets kapsamı hazır değil.',
+        );
+      }
+      return;
+    }
     void (async () => {
       try {
         const repository = dataStore[collection] as unknown as IRepository<object>;
@@ -3785,12 +3809,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setStudentProfiles((prev) => prev.map((student) => student.id === studentId ? { ...student, ...updates } : student));
   };
 
-  const addClass = (classData: {
+  const addClass = async (classData: {
     name: string;
     gradeLevel: number;
     academicYear: string;
     organizationId?: string;
-  }): Class => {
+  }): Promise<Class> => {
     const newClass: Class = {
       id: `class-${Date.now()}`,
       organizationId: resolveWriteOrganizationId(classData.organizationId),
@@ -3798,8 +3822,20 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       gradeLevel: classData.gradeLevel,
       academicYear: classData.academicYear,
     };
-    setClasses((prev) => [...prev, newClass]);
-    return newClass;
+    if (!IS_GOOGLE_SHEETS_PROVIDER) {
+      setClasses((prev) => [...prev, newClass]);
+      return newClass;
+    }
+
+    try {
+      const persistedClass = await dataStore.classes.create(newClass);
+      setClasses((prev) => [...prev, persistedClass]);
+      markGoogleSnapshotDirty();
+      return persistedClass;
+    } catch (error) {
+      reportDataStoreFailure(error, 'Google Sheets sınıf kaydı oluşturulamadı.');
+      throw error;
+    }
   };
 
   const addSubject = (subjectData: { name: string; code: string; colorHex: string }): Subject => {

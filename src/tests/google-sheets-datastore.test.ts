@@ -382,16 +382,44 @@ describe('GoogleSheetsDataStore', () => {
     }));
   });
 
-  it('Siniflar ve Dersler repositorylerini salt okunur tutar', async () => {
+  it('Siniflar yazma, Dersler ise salt okunur olarak desteklenir', async () => {
     const fetchMock = vi.fn();
     vi.stubGlobal('fetch', fetchMock);
     const store = new GoogleSheetsDataStore(fallback);
 
-    await expect(store.classes.update('class-8b', { academicYear: '2027-2028' }))
-      .rejects.toThrow('henüz desteklenmiyor');
+    fetchMock.mockResolvedValueOnce(response({
+      success: true,
+      data: {
+        id: 'class-new',
+        organizationId: 'kurum-1',
+        name: '8-C',
+        gradeLevel: 8,
+        academicYear: '2026-2027',
+      },
+    }));
+    await expect(store.classes.create({
+      id: 'class-new',
+      organizationId: 'kurum-1',
+      name: '8-C',
+      gradeLevel: 8,
+      academicYear: '2026-2027',
+    })).resolves.toMatchObject({ id: 'class-new', name: '8-C' });
+    expect(fetchMock).toHaveBeenCalledWith('/api/sheets', expect.objectContaining({
+      body: JSON.stringify({
+        action: 'create',
+        entity: 'Siniflar',
+        data: {
+          id: 'class-new',
+          organizationId: 'kurum-1',
+          name: '8-C',
+          gradeLevel: 8,
+          academicYear: '2026-2027',
+        },
+      }),
+    }));
     await expect(store.subjects.create({ name: 'Matematik', code: 'MAT', colorHex: '#2563EB' }))
       .rejects.toThrow('henüz desteklenmiyor');
-    expect(fetchMock).not.toHaveBeenCalled();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
   it('Ogrenciler update işlemini id ve data ile gönderir', async () => {
