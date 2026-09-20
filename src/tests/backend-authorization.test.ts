@@ -323,6 +323,22 @@ describe('Apps Script authorization', () => {
     expect(f.writes).toHaveBeenCalledTimes(1);
     expect(f.locks.waitLock).toHaveBeenCalledTimes(4); expect(f.locks.releaseLock).toHaveBeenCalledTimes(4);
   });
+  it('ignores a client teacher reference for admin batch assignments', () => {
+    const f = fixture();
+    const result = f.request('admin-a', {
+      action: 'student-resource-batch-create',
+      entity: 'OgrenciKaynakAtamalari',
+      data: {
+        resourceId: 'ra',
+        studentIds: ['sa'],
+        assignment: {assignedByTeacherId: 'fake-teacher'},
+      },
+    });
+
+    expect(result.success).toBe(true);
+    expect(result.data.createdAssignments[0]).not.toHaveProperty('assignedByTeacherId');
+    expect(result.data.createdAssignments[0].organizationId).toBe('a');
+  });
   it('rejects a modified or expired actor assertion and accepts a valid one', () => {
     const f = fixture('required');
     const valid = createActorAssertion('teacher-a');

@@ -2453,8 +2453,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const sStart = startPage ?? (res?.startPage || 1);
     const sEnd = endPage ?? (res?.endPage || res?.totalPages || 100);
 
-    const assignmentData: Omit<StudentResource, 'id' | 'studentId' | 'resourceId'> = {
-      assignedByTeacherId: currentTeacherProfile?.id || 'tp-ahmet',
+    const assignmentData = {
+      ...(currentTeacherProfile?.id ? { assignedByTeacherId: currentTeacherProfile.id } : {}),
       assignedStartPage: Math.min(sStart, sEnd),
       assignedEndPage: Math.max(sStart, sEnd),
       targetDate,
@@ -2462,7 +2462,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       description,
       status: 'ACTIVE',
       assignedAt: new Date().toISOString(),
-    };
+    } as Omit<StudentResource, 'id' | 'studentId' | 'resourceId'>;
 
     const result = await dataStore.studentResources.createBatch(
       resourceId,
@@ -2543,8 +2543,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const currentTeacherProfile = teacherProfiles.find((tp) => tp.userId === currentUser.id);
     const sStart = options.startPage ?? (res.startPage || 1);
     const sEnd = options.endPage ?? (res.endPage || res.totalPages || 100);
-    const assignmentData: Omit<StudentResource, 'id' | 'studentId' | 'resourceId'> = {
-      assignedByTeacherId: currentTeacherProfile?.id || 'tp-ahmet',
+    const assignmentData = {
+      ...(currentTeacherProfile?.id ? { assignedByTeacherId: currentTeacherProfile.id } : {}),
       assignedStartPage: Math.min(sStart, sEnd),
       assignedEndPage: Math.max(sStart, sEnd),
       targetDate: options.targetDate,
@@ -2552,7 +2552,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       description: options.description,
       status: 'ACTIVE',
       assignedAt: new Date().toISOString(),
-    };
+    } as Omit<StudentResource, 'id' | 'studentId' | 'resourceId'>;
 
     const result = await dataStore.studentResources.createBatch(
       resourceId,

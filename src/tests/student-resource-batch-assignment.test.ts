@@ -59,6 +59,16 @@ describe('student resource batch assignment contract', () => {
     expect(context).not.toContain('hasExplicitAssignments');
   });
 
+  it('omits the fake teacher fallback and makes the server own assignment identity', () => {
+    expect(context).not.toContain("'tp-ahmet'");
+    const batchStart = code.indexOf('if (action === "student-resource-batch-create")');
+    const batchEnd = code.indexOf('\n  if (["create", "update", "delete"].indexOf(action)', batchStart);
+    const batch = code.slice(batchStart, batchEnd);
+    expect(batch).toContain('assignment.assignedByTeacherId = auth.teacherIds[0]');
+    expect(batch).toContain('delete assignment.assignedByTeacherId');
+    expect(batch).toContain('{organizationId: auth.organizationId}');
+  });
+
   it('keeps student resources assignment-only and removes the global fallback', () => {
     const studentView = readFileSync(
       resolve(process.cwd(), 'src/components/student/StudentResourcesView.tsx'),

@@ -3336,7 +3336,12 @@ function handleAuthorizedRequest(body, verifiedAssertion) {
     const studentIds = Array.isArray(data.studentIds) ? data.studentIds : [];
     studentIds.forEach(function(id) { auth.requireRow("Ogrenciler", id); });
     const assignment = Object.assign({}, data.assignment || {}, {organizationId: auth.organizationId});
-    if (auth.actor.role === "TEACHER") assignment.assignedByTeacherId = auth.teacherIds[0];
+    if (auth.actor.role === "TEACHER") {
+      if (!auth.teacherIds[0]) throw new Error("Öğretmen profili bulunamadı.");
+      assignment.assignedByTeacherId = auth.teacherIds[0];
+    } else {
+      delete assignment.assignedByTeacherId;
+    }
     // Validate every relationship, including institutionId/kurumId aliases.
     studentIds.forEach(function(id) { auth.write(entity, "create", Object.assign({}, assignment, {studentId: String(id), resourceId: data.resourceId})); });
     const result = createStudentResourceBatch(Object.assign({}, data, {assignment: assignment}), actorId);
