@@ -367,6 +367,14 @@ function doPost(e) {
           );
         }
 
+        if (body.authService === true) {
+          return jsonResponse({
+            success: true,
+            data: {
+              matches: findAuthUsersByEmail(body.email, body.id, body.isActive)
+            }
+          });
+        }
         return jsonResponse({
           success: true,
           data: findUserByEmail(
@@ -950,6 +958,60 @@ function findUserByEmail(
   });
 
   return result;
+}
+
+function findAuthUsersByEmail(email, requestedId, isActive) {
+  const sheet = getSheet("Kullanicilar");
+  const headers = getHeaders(sheet);
+  const emailHeader = headers.includes("email")
+    ? "email"
+    : headers.includes("eposta")
+    ? "eposta"
+    : null;
+  const idHeader = headers.includes("id")
+    ? "id"
+    : headers.includes("key")
+    ? "key"
+    : null;
+  const activeHeader = headers.includes("isActive") ? "isActive" : null;
+  if (!emailHeader || !idHeader) {
+    throw new Error("Kullanicilar sayfasında email/eposta ve id/key alanları zorunludur.");
+  }
+
+  const lastRow = sheet.getLastRow();
+  if (lastRow <= 1) return [];
+
+  const matchingRows = {};
+  const emailColumn = headers.indexOf(emailHeader) + 1;
+  [String(email || ""), normalizeLookupEmail(email)].forEach(function(value) {
+    if (!value) return;
+    sheet.getRange(2, emailColumn, lastRow - 1, 1)
+      .createTextFinder(value)
+      .matchEntireCell(true)
+      .matchCase(false)
+      .findAll()
+      .forEach(function(range) { matchingRows[range.getRow()] = true; });
+  });
+
+  if (requestedId) {
+    const idColumn = headers.indexOf(idHeader) + 1;
+    sheet.getRange(2, idColumn, lastRow - 1, 1)
+      .createTextFinder(String(requestedId))
+      .matchEntireCell(true)
+      .matchCase(false)
+      .findAll()
+      .forEach(function(range) { matchingRows[range.getRow()] = true; });
+  }
+
+  return Object.keys(matchingRows).map(function(rowNumber) {
+    const row = sheet.getRange(Number(rowNumber), 1, 1, headers.length).getValues()[0];
+    const record = rowToObject("Kullanicilar", headers, row);
+    const active = activeHeader ? parseLookupBoolean(record[activeHeader], true) : true;
+    const matchesEmail = normalizeLookupEmail(record[emailHeader]) === normalizeLookupEmail(email);
+    const matchesId = !requestedId || String(record[idHeader] || "") === String(requestedId);
+    const matchesActive = isActive === undefined || active === parseLookupBoolean(isActive, true);
+    return matchesEmail && matchesId && matchesActive ? record : null;
+  }).filter(function(record) { return record !== null; });
 }
 
 

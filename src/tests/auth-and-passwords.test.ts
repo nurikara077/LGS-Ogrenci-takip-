@@ -797,6 +797,110 @@ describe('/api/auth login kararlılığı', () => {
     expect(result.body).toMatchObject({success: true, user: {id: 'admin-nuri-kara'}});
   });
 
+  it('production admin configured hash eşleşmezse Sheets passwordHash doğrulamasına devam eder', async () => {
+    vi.stubEnv('NODE_ENV', 'production');
+    vi.stubEnv('ADMIN_EMAIL', 'nuri.kara@tarhankoleji.k12.tr');
+    vi.stubEnv('ADMIN_PASSWORD_HASH', apiHash('FarkliAdminSifresi*2026'));
+    vi.stubEnv('GOOGLE_SHEETS_API_TOKEN', 'test-token');
+    const storedHash = apiHash('SheetsAdminSifresi*2026');
+    let requestBody = '';
+    const fetchMock = vi.fn(async (_url: string | URL | Request, options?: RequestInit) => {
+      requestBody = String(options?.body ?? '');
+      return {
+        ok: true,
+        json: async () => ({
+          success: true,
+          data: [{
+            id: 'admin-nuri-kara',
+            email: 'nuri.kara@tarhankoleji.k12.tr',
+            fullName: 'Nuri Kara',
+            role: 'INSTITUTE_ADMIN',
+            organizationId: 'kurum-1',
+            isActive: true,
+            passwordHash: storedHash,
+            mustChangePassword: false,
+          }],
+        }),
+      };
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    const result = mockResponse();
+
+    await authHandler({method: 'POST', body: {
+      email: 'nuri.kara@tarhankoleji.k12.tr', password: 'SheetsAdminSifresi*2026',
+    }}, result);
+
+    expect(result.statusCode).toBe(200);
+    expect(result.body).toMatchObject({success: true, user: {id: 'admin-nuri-kara'}});
+    expect(result.body).not.toHaveProperty('user.passwordHash');
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(JSON.parse(requestBody)).toMatchObject({action: 'find-user-by-email', entity: 'Kullanicilar'});
+  });
+
+  it('restore-session kullanıcı ID ile targeted get kullanır ve passwordHash döndürmez', async () => {
+    vi.stubEnv('GOOGLE_SHEETS_API_TOKEN', 'test-token');
+    vi.stubEnv('AUTH_SESSION_SECRET', 'test-session-secret');
+    const fetchMock = vi.fn(async (_url: string | URL | Request, options?: RequestInit) => {
+      const request = JSON.parse(String(options?.body ?? '')) as {action?: string; entity?: string; id?: string};
+      expect(request).toMatchObject({action: 'get', entity: 'Kullanicilar', id: 'user-1'});
+      return {
+        ok: true,
+        json: async () => ({
+          success: true,
+          data: {
+            id: 'user-1',
+            email: 'user-1@tarhankoleji.k12.tr',
+            fullName: 'User One',
+            role: 'STUDENT',
+            isActive: true,
+            passwordHash: 'internal-only',
+          },
+        }),
+      };
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    let cookie = '';
+    issueSession({setHeader: (_name, value) => { cookie = value.split(';')[0]; }}, {id: 'user-1'});
+    const result = mockResponse();
+
+    await authHandler({method: 'POST', headers: {cookie}, body: {action: 'restore-session'}}, result);
+
+    expect(result.statusCode).toBe(200);
+    expect(result.body).toMatchObject({success: true, user: {id: 'user-1'}});
+    expect(result.body).not.toHaveProperty('user.passwordHash');
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('production admin iki passwordHash de eşleşmezse 401 döndürür', async () => {
+    vi.stubEnv('NODE_ENV', 'production');
+    vi.stubEnv('ADMIN_EMAIL', 'nuri.kara@tarhankoleji.k12.tr');
+    vi.stubEnv('ADMIN_PASSWORD_HASH', apiHash('FarkliAdminSifresi*2026'));
+    vi.stubEnv('GOOGLE_SHEETS_API_TOKEN', 'test-token');
+    const fetchMock = vi.fn(async () => ({
+      ok: true,
+      json: async () => ({
+        success: true,
+        data: [{
+          id: 'admin-nuri-kara',
+          email: 'nuri.kara@tarhankoleji.k12.tr',
+          role: 'INSTITUTE_ADMIN',
+          isActive: true,
+          passwordHash: apiHash('BaskaSheetsSifresi*2026'),
+        }],
+      }),
+    }));
+    vi.stubGlobal('fetch', fetchMock);
+    const result = mockResponse();
+
+    await authHandler({method: 'POST', body: {
+      email: 'nuri.kara@tarhankoleji.k12.tr', password: 'YanlisSifre*2026',
+    }}, result);
+
+    expect(result.statusCode).toBe(401);
+    expect(result.body).toEqual({success: false, error: 'Geçersiz e-posta adresi veya parola.'});
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
   it('production ortamında zayıf admin fallback girişini reddeder', async () => {
     vi.stubEnv('NODE_ENV', 'production');
     vi.stubEnv('ADMIN_PASSWORD_HASH', '');

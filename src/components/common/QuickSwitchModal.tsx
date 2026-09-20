@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { useApp } from '../../context/AppContext';
+import { getQuickMenuStudents } from '../../utils/quickMenu';
 import { 
   Sparkles, 
   X, 
@@ -7,7 +8,6 @@ import {
   Check, 
   Building2, 
   GraduationCap, 
-  Users, 
   ArrowRight,
   ShieldCheck
 } from 'lucide-react';
@@ -25,14 +25,14 @@ export const QuickSwitchModal: React.FC<QuickSwitchModalProps> = ({ isOpen, onCl
   if (!isOpen) return null;
 
   const activeAdmins = users.filter((u) => u.role === 'INSTITUTE_ADMIN' && u.isActive !== false);
-  const activeStudents = users.filter((u) => u.role === 'STUDENT' && u.isActive !== false);
+  const activeStudents = getQuickMenuStudents(users, studentProfiles, classes);
 
   const getStudentInfo = (userId: string) => {
     const profile = studentProfiles.find((sp) => sp.userId === userId);
     const cls = profile ? classes.find((c) => c.id === profile.classId) : undefined;
     return {
       studentNumber: profile?.studentNumber || '',
-      className: cls?.name || '8-A',
+      className: cls?.name || 'Bireysel Özel Ders',
     };
   };
 
@@ -105,7 +105,7 @@ export const QuickSwitchModal: React.FC<QuickSwitchModalProps> = ({ isOpen, onCl
                   activeTab === 'STUDENTS' ? 'bg-white text-slate-900 shadow-2xs font-semibold' : 'text-slate-600 hover:text-slate-900'
                 }`}
               >
-                8-A Öğrencileri ({activeStudents.length})
+                Öğrenciler ({activeStudents.length})
               </button>
               <button
                 type="button"
@@ -205,7 +205,7 @@ export const QuickSwitchModal: React.FC<QuickSwitchModalProps> = ({ isOpen, onCl
         {/* Footer info */}
         <div className="p-3 bg-slate-50 border-t border-slate-100 text-center text-[11px] text-slate-500 flex items-center justify-center gap-1.5">
           <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
-          <span>Tüm öğrenciler Tarhan Koleji 8-A sınıfına bağlıdır ve PBKDF2 şifreleme ile korunur.</span>
+          <span>Kurum öğrencileri PBKDF2 şifreleme ile korunur.</span>
         </div>
       </div>
     </div>

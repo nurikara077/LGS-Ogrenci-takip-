@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { useApp } from '../../context/AppContext';
+import { getQuickMenuStudents } from '../../utils/quickMenu';
 import { 
   GraduationCap, 
   LogIn, 
@@ -44,14 +45,14 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLoginSuccess }) => {
   // Active accounts for Hızlı Menü
   const activeAdmins = users.filter((u) => u.role === 'INSTITUTE_ADMIN' && u.isActive !== false);
   const activeTeachers = users.filter((u) => u.role === 'TEACHER' && u.isActive !== false);
-  const activeStudents = users.filter((u) => u.role === 'STUDENT' && u.isActive !== false);
+  const activeStudents = getQuickMenuStudents(users, studentProfiles, classes);
 
   const getStudentInfo = (userId: string) => {
     const profile = studentProfiles.find((sp) => sp.userId === userId);
     const cls = profile ? classes.find((c) => c.id === profile.classId) : undefined;
     return {
       studentNumber: profile?.studentNumber || '',
-      className: cls?.name || '8-A',
+      className: cls?.name || 'Bireysel Özel Ders',
     };
   };
 
@@ -240,7 +241,7 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLoginSuccess }) => {
                   activeTabFilter === 'STUDENTS' ? 'bg-white text-slate-900 shadow-2xs font-semibold' : 'text-slate-600 hover:text-slate-900'
                 }`}
               >
-                8-A Öğrencileri ({activeStudents.length})
+                Öğrenciler ({activeStudents.length})
               </button>
               <button
                 type="button"
@@ -323,4 +324,3 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLoginSuccess }) => {
     </div>
   );
 };
-

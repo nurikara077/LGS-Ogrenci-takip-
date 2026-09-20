@@ -220,6 +220,27 @@ async function sheetsRequest(payload: Record<string, unknown>): Promise<unknown>
   }
 }
 
+async function findSheetUsersByEmail(email: string, requestedId?: string): Promise<Record<string, unknown>[]> {
+  const payload = await sheetsRequest({
+    action: 'find-user-by-email',
+    entity: 'Kullanicilar',
+    email,
+    id: requestedId || undefined,
+    isActive: true,
+  });
+  const data = payload && typeof payload === 'object'
+    ? (payload as {data?: unknown}).data
+    : undefined;
+  if (Array.isArray(data)) return data.filter(
+    (row): row is Record<string, unknown> => Boolean(row) && typeof row === 'object' && !Array.isArray(row),
+  );
+  if (!data || typeof data !== 'object') return [];
+  const matches = (data as {matches?: unknown}).matches;
+  return Array.isArray(matches) ? matches.filter(
+    (row): row is Record<string, unknown> => Boolean(row) && typeof row === 'object' && !Array.isArray(row),
+  ) : [];
+}
+
 async function getSheetUsers(): Promise<Record<string, unknown>[]> {
   return extractRows(await sheetsRequest({action: 'list', entity: 'Kullanicilar'}));
 }
@@ -347,8 +368,12 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     const userId = sessionUserId(req);
     if (!userId) return res.status(401).json({success: false, error: 'Oturum süresi dolmuş.'});
     try {
-      const users = process.env.GOOGLE_SHEETS_API_TOKEN ? await getSheetUsers() : localStoreUsers;
-      const user = users.find((candidate) => String(candidate.id ?? '') === userId && parseBoolean(candidate.isActive, true));
+      const user = process.env.GOOGLE_SHEETS_API_TOKEN
+        ? extractRecord(await sheetsRequest({action: 'get', entity: 'Kullanicilar', id: userId}))
+        : localStoreUsers.find((candidate) => String(candidate.id ?? '') === userId);
+      if (user && !parseBoolean(user.isActive, true)) {
+        return res.status(401).json({success: false, error: 'Oturum kullanıcısı artık aktif değil.'});
+      }
       if (!user) return res.status(401).json({success: false, error: 'Oturum kullanıcısı artık aktif değil.'});
       return loginSuccess(res, safeUser(user));
     } catch {
@@ -368,6 +393,14 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     });
   }
 
+  if (action === 'login'
+    && email === adminEmail
+    && process.env.NODE_ENV !== 'development'
+    && !process.env.GOOGLE_SHEETS_API_TOKEN
+    && !configuredHash) {
+    return res.status(401).json({success: false, error: 'Geçersiz e-posta adresi veya parola.'});
+  }
+
   // Safe development/offline fallback for Admin when ADMIN_PASSWORD_HASH is not configured in .env
   if (action === 'login' && process.env.NODE_ENV !== 'production' && !process.env.GOOGLE_SHEETS_API_TOKEN && !configuredHash && email === adminEmail) {
     if (!password || password === '12345' || password === 'admin' || password.length >= 3) {
@@ -383,15 +416,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     }
   }
 
-  if (action === 'login' && process.env.NODE_ENV === 'production' && email === adminEmail) {
-    return res.status(401).json({success: false, error: 'Geçersiz e-posta adresi veya parola.'});
-  }
-
   try {
     if (action === 'login') {
       if (process.env.GOOGLE_SHEETS_API_TOKEN) {
-        const activeUsers = findActiveUsersByEmail(await getSheetUsers(), email);
         const requestedId = typeof body.id === 'string' ? body.id.trim() : '';
+        const activeUsers = findActiveUsersByEmail(await findSheetUsersByEmail(email, requestedId), email);
         if (!requestedId && activeUsers.length > 1) {
           logDuplicateActiveEmail(email, 'login', activeUsers.length);
           return res.status(401).json({success: false, error: 'Geçersiz e-posta adresi veya parola.'});
