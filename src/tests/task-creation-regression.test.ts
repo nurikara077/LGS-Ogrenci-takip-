@@ -64,4 +64,33 @@ describe('task creation regression contract', () => {
     expect(appContext).toContain('setTeacherClassRelations((prev) => prev.filter');
     expect(appContext).toContain('markGoogleSnapshotDirty()');
   });
+
+  it('keeps new task selection scoped to active teacher classes and students', () => {
+    expect(taskModal).toContain('getTeacherStudents(currentUser.id)');
+    expect(taskModal).toContain('relation.isActive !== false');
+    expect(taskModal).toContain('organizationIdsMatch(relation.organizationId, currentUser.organizationId)');
+    expect(taskModal).toContain('organizationIdsMatch(classItem.organizationId, currentUser.organizationId)');
+    expect(taskModal).toContain('<option value="INDEPENDENT">Özel Öğrenciler</option>');
+    expect(taskModal).toContain('if (selectedClassId === \'INDEPENDENT\') return !studentOption.classId;');
+    expect(taskModal).toContain('setSelectedStudentIds((previous)');
+    expect(taskModal).toContain('Tüm sınıfı seç');
+  });
+
+  it('creates one task per selected student serially and reports partial failures', () => {
+    expect(taskModal).toContain('for (const studentId of taskStudentIds)');
+    expect(taskModal).toContain('await addDailyTask({');
+    expect(taskModal).toContain('successes.push(studentId)');
+    expect(taskModal).toContain('failedStudents');
+    expect(taskModal).toContain('öğrenci için görev oluşturuldu');
+    expect(taskModal).not.toContain('addBatchDailyTasks(');
+    expect(taskModal).not.toContain('studentIds: selectedStudentIds');
+  });
+
+  it('keeps edit mode single-student and preserves the DailyTask model', () => {
+    expect(taskModal).toContain('{editTask ? <div>');
+    expect(taskModal).toContain('const taskStudentIds = editTask ? [selectedStudentId] : selectedStudentIds;');
+    expect(taskModal).toContain('updateDailyTask(editTask.id');
+    expect(readFileSync(resolve(process.cwd(), 'src/types.ts'), 'utf8'))
+      .toContain('studentId: string;');
+  });
 });

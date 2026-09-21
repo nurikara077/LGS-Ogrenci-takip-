@@ -5,6 +5,7 @@ import { DailyTask, TaskType } from '../../types';
 import { TurkishDatePicker } from '../common/TurkishDatePicker';
 import { getLocalToday } from '../../utils/dateUtils';
 import { acquireSubmitLock } from '../../utils/submitLock';
+import { organizationIdsMatch } from '../../utils/organizationUtils';
 
 interface TaskModalProps {
   isOpen: boolean;
@@ -78,6 +79,12 @@ export const TaskModal: React.FC<TaskModalProps> = ({
   const [description, setDescription] = useState('');
   const [errorMessage, setErrorMessage] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [selectedClassId, setSelectedClassId] = useState('');
+  const [selectedStudentIds, setSelectedStudentIds] = useState<string[]>(
+    selectedStudentId ? [selectedStudentId] : []
+  );
+  const [submitProgress, setSubmitProgress] = useState({ completed: 0, total: 0 });
+  const [failedStudents, setFailedStudents] = useState<{ id: string; name: string; error: string }[]>([]);
   const [autoExpandScope, setAutoExpandScope] = useState<boolean>(true);
   const isSubmittingRef = useRef(false);
 
@@ -99,9 +106,14 @@ export const TaskModal: React.FC<TaskModalProps> = ({
       const today = getLocalToday();
       setTaskDate(today);
       setDueDate(today);
+      setSelectedStudentIds(selectedStudentId ? [selectedStudentId] : []);
+      const initialStudent = studentProfiles.find((student) => student.id === selectedStudentId);
+      setSelectedClassId(initialStudent?.classId || (selectedStudentId && !initialStudent?.classId ? 'INDEPENDENT' : ''));
+      setFailedStudents([]);
+      setSubmitProgress({ completed: 0, total: 0 });
       // Pick first assigned resource for student if accessible by teacher
       const studentAssigned = studentResources.filter(
-        (sr) => sr.studentId === selectedStudentId && sr.status === 'ACTIVE' &&
+        (sr) => sr.studentId === (selectedStudentId || '') && sr.status === 'ACTIVE' &&
           (currentUser.role !== 'TEACHER' || canTeacherAccessResource(currentUser.id, sr.resourceId))
       );
       if (studentAssigned.length > 0) {
@@ -123,12 +135,35 @@ export const TaskModal: React.FC<TaskModalProps> = ({
         setResourceId('');
       }
     }
-  }, [editTask, isOpen, selectedStudentId]);
+  }, [editTask, isOpen]);
 
   if (!isOpen) return null;
 
   const filteredResources = allowedTeacherResources.filter((r) => r.subjectId === subjectId);
   const filteredTopics = resourceTopics.filter((t) => t.resourceId === resourceId);
+  const accessibleStudents = currentUser.role === 'TEACHER'
+    ? getTeacherStudents(currentUser.id)
+    : studentProfiles;
+  const teacherClassIds = new Set(
+    teacherClassRelations
+      .filter((relation) =>
+        relation.teacherId === currentTeacherProfile?.id
+        && relation.isActive !== false
+        && organizationIdsMatch(relation.organizationId, currentUser.organizationId)
+      )
+      .map((relation) => relation.classId)
+  );
+  const accessibleClasses = classes.filter((classItem) =>
+    (currentUser.role !== 'TEACHER' || teacherClassIds.has(classItem.id))
+    && organizationIdsMatch(classItem.organizationId, currentUser.organizationId)
+  );
+  const visibleStudents = accessibleStudents.filter((studentOption) => {
+    if (selectedClassId === 'INDEPENDENT') return !studentOption.classId;
+    if (!selectedClassId) return false;
+    return studentOption.classId === selectedClassId;
+  });
+  const primaryStudentId = editTask ? selectedStudentId : (selectedStudentIds[0] || '');
+  const selectedStudent = studentProfiles.find((studentOption) => studentOption.id === primaryStudentId);
 
   const handleResourceChange = (newResId: string) => {
     setResourceId(newResId);
@@ -136,7 +171,7 @@ export const TaskModal: React.FC<TaskModalProps> = ({
     if (!newResId) return;
 
     const assigned = studentResources.find(
-      (sr) => sr.studentId === selectedStudentId && sr.resourceId === newResId
+      (sr) => sr.studentId === primaryStudentId && sr.resourceId === newResId
     );
     if (assigned) {
       setStartPage(assigned.assignedStartPage);
@@ -184,41 +219,43 @@ export const TaskModal: React.FC<TaskModalProps> = ({
       return;
     }
 
-    if (!selectedStudentId) {
+    const taskStudentIds = editTask ? [selectedStudentId] : selectedStudentIds;
+    if (taskStudentIds.length === 0 || taskStudentIds.some((studentId) => !accessibleStudents.some((student) => student.id === studentId))) {
       setErrorMessage('Lütfen görev vermek istediğiniz öğrenciyi seçin.');
       return;
     }
 
     if (!acquireSubmitLock(isSubmittingRef)) return;
     setIsSubmitting(true);
+    setFailedStudents([]);
+    setSubmitProgress({ completed: 0, total: taskStudentIds.length });
 
     try {
-      if (resourceId) {
-        const assignedSr = studentResources.find(
-          (sr) => sr.studentId === selectedStudentId && sr.resourceId === resourceId
-        );
-        if (!assignedSr) {
-          await assignResourceToStudent(
-            resourceId,
-            selectedStudentId,
-            Number(startPage),
-            Number(endPage),
-            taskDate,
-            Number(targetQuestionCount),
-            'Görev oluşturulurken atandı'
-          );
-        } else if (
-          autoExpandScope &&
-          (Number(startPage) < assignedSr.assignedStartPage || Number(endPage) > assignedSr.assignedEndPage)
-        ) {
-          await updateStudentResource(assignedSr.id, {
-            assignedStartPage: Math.min(assignedSr.assignedStartPage, Number(startPage)),
-            assignedEndPage: Math.max(assignedSr.assignedEndPage, Number(endPage)),
-          });
-        }
-      }
-
       if (editTask) {
+        if (resourceId) {
+          const assignedSr = studentResources.find(
+            (sr) => sr.studentId === selectedStudentId && sr.resourceId === resourceId && sr.status === 'ACTIVE'
+          );
+          if (!assignedSr) {
+            await assignResourceToStudent(
+              resourceId,
+              selectedStudentId,
+              Number(startPage),
+              Number(endPage),
+              taskDate,
+              Number(targetQuestionCount),
+              'Görev oluşturulurken atandı'
+            );
+          } else if (
+            autoExpandScope &&
+            (Number(startPage) < assignedSr.assignedStartPage || Number(endPage) > assignedSr.assignedEndPage)
+          ) {
+            await updateStudentResource(assignedSr.id, {
+              assignedStartPage: Math.min(assignedSr.assignedStartPage, Number(startPage)),
+              assignedEndPage: Math.max(assignedSr.assignedEndPage, Number(endPage)),
+            });
+          }
+        }
         updateDailyTask(editTask.id, {
           subjectId,
           resourceId: resourceId || undefined,
@@ -234,27 +271,79 @@ export const TaskModal: React.FC<TaskModalProps> = ({
           description: description.trim() || undefined,
           autoExpandScope: true,
         });
+        onClose();
       } else {
-        await addDailyTask({
-          studentId: selectedStudentId,
-          teacherId: currentTeacherProfile?.id || 'tp-ahmet',
-          subjectId,
-          resourceId: resourceId || undefined,
-          resourceTopicId: resourceTopicId || undefined,
-          taskDate,
-          startDate: taskDate,
-          dueDate: dueDate || taskDate,
-          taskType,
-          targetQuestionCount: Number(targetQuestionCount),
-          targetDurationMinutes: Number(targetDurationMinutes),
-          startPage: Number(startPage),
-          endPage: Number(endPage),
-          description: description.trim() || undefined,
-          autoExpandScope: true,
-        });
-      }
+        const successes: string[] = [];
+        const failures: { id: string; name: string; error: string }[] = [];
+        for (const studentId of taskStudentIds) {
+          try {
+            if (resourceId) {
+              const assignedSr = studentResources.find(
+                (sr) => sr.studentId === studentId && sr.resourceId === resourceId && sr.status === 'ACTIVE'
+              );
+              if (!assignedSr) {
+                await assignResourceToStudent(
+                  resourceId,
+                  studentId,
+                  Number(startPage),
+                  Number(endPage),
+                  taskDate,
+                  Number(targetQuestionCount),
+                  'Görev oluşturulurken atandı'
+                );
+              } else if (
+                autoExpandScope &&
+                (Number(startPage) < assignedSr.assignedStartPage || Number(endPage) > assignedSr.assignedEndPage)
+              ) {
+                await updateStudentResource(assignedSr.id, {
+                  assignedStartPage: Math.min(assignedSr.assignedStartPage, Number(startPage)),
+                  assignedEndPage: Math.max(assignedSr.assignedEndPage, Number(endPage)),
+                });
+              }
+            }
 
-      onClose();
+            await addDailyTask({
+              studentId,
+              teacherId: currentTeacherProfile?.id || 'tp-ahmet',
+              subjectId,
+              resourceId: resourceId || undefined,
+              resourceTopicId: resourceTopicId || undefined,
+              taskDate,
+              startDate: taskDate,
+              dueDate: dueDate || taskDate,
+              taskType,
+              targetQuestionCount: Number(targetQuestionCount),
+              targetDurationMinutes: Number(targetDurationMinutes),
+              startPage: Number(startPage),
+              endPage: Number(endPage),
+              description: description.trim() || undefined,
+              autoExpandScope: true,
+            });
+            successes.push(studentId);
+          } catch (error) {
+            const studentOption = studentProfiles.find((student) => student.id === studentId);
+            const user = users.find((item) => item.id === studentOption?.userId);
+            failures.push({
+              id: studentId,
+              name: user?.fullName || studentId,
+              error: error instanceof Error ? error.message : 'Bilinmeyen hata',
+            });
+          } finally {
+            setSubmitProgress((previous) => ({ ...previous, completed: previous.completed + 1 }));
+          }
+        }
+
+        if (failures.length > 0) {
+          setSelectedStudentIds(failures.map((failure) => failure.id));
+          setFailedStudents(failures);
+          setErrorMessage(`${successes.length} öğrenci için görev oluşturuldu. ${failures.length} öğrenci için görev oluşturulamadı.`);
+          isSubmittingRef.current = false;
+          setIsSubmitting(false);
+          return;
+        }
+
+        onClose();
+      }
     } catch (err: any) {
       isSubmittingRef.current = false;
       setIsSubmitting(false);
@@ -262,12 +351,18 @@ export const TaskModal: React.FC<TaskModalProps> = ({
     }
   };
 
-  const student = studentProfiles.find((s) => s.id === selectedStudentId);
+  const student = studentProfiles.find((s) => s.id === primaryStudentId);
   const studentUser = users.find((u) => u.id === student?.userId);
-  const accessibleStudents = currentUser.role === 'TEACHER'
-    ? getTeacherStudents(currentUser.id)
-    : studentProfiles;
   const studentClass = classes.find((classItem) => classItem.id === student?.classId);
+  const toggleAllVisibleStudents = () => {
+    const visibleIds = visibleStudents.map((studentOption) => studentOption.id);
+    const allSelected = visibleIds.length > 0 && visibleIds.every((id) => selectedStudentIds.includes(id));
+    setSelectedStudentIds((previous) =>
+      allSelected
+        ? previous.filter((id) => !visibleIds.includes(id))
+        : Array.from(new Set([...previous, ...visibleIds]))
+    );
+  };
 
   return (
     <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
@@ -300,7 +395,7 @@ export const TaskModal: React.FC<TaskModalProps> = ({
             </div>
           )}
 
-          <div>
+          {editTask ? <div>
             <label className="block text-xs font-semibold text-slate-700 mb-1">Öğrenci</label>
             <select
               value={selectedStudentId}
@@ -319,7 +414,85 @@ export const TaskModal: React.FC<TaskModalProps> = ({
                 );
               })}
             </select>
-          </div>
+          </div> : <div className="space-y-3">
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">Sınıf</label>
+              <select
+                value={selectedClassId}
+                onChange={(event) => {
+                  setSelectedClassId(event.target.value);
+                  setSelectedStudentIds([]);
+                  setFailedStudents([]);
+                }}
+                disabled={isSubmitting}
+                className="w-full px-3 py-2 border border-slate-200 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none"
+              >
+                <option value="">Sınıf seçin...</option>
+                {accessibleClasses.map((classItem) => (
+                  <option key={classItem.id} value={classItem.id}>{classItem.name}</option>
+                ))}
+                <option value="INDEPENDENT">Özel Öğrenciler</option>
+              </select>
+            </div>
+            {selectedClassId && (
+              <div className="p-3 bg-slate-50 rounded-xl border border-slate-200">
+                <div className="flex items-center justify-between mb-2">
+                  <span className="text-xs font-bold text-slate-800">
+                    {selectedStudentIds.length} öğrenci seçildi
+                  </span>
+                  <button
+                    type="button"
+                    onClick={toggleAllVisibleStudents}
+                    disabled={isSubmitting || visibleStudents.length === 0}
+                    className="text-xs font-semibold text-blue-600 hover:underline disabled:opacity-50"
+                  >
+                    {visibleStudents.length > 0 && visibleStudents.every((studentOption) => selectedStudentIds.includes(studentOption.id))
+                      ? 'Tümünü Kaldır'
+                      : 'Tüm sınıfı seç'}
+                  </button>
+                </div>
+                <div className="space-y-1.5 max-h-40 overflow-y-auto">
+                  {visibleStudents.map((studentOption) => {
+                    const user = users.find((item) => item.id === studentOption.userId);
+                    const checked = selectedStudentIds.includes(studentOption.id);
+                    return (
+                      <label key={studentOption.id} className="flex items-center gap-2 p-2 bg-white rounded-lg border border-slate-200 text-xs cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          disabled={isSubmitting}
+                          onChange={() => setSelectedStudentIds((previous) =>
+                            checked
+                              ? previous.filter((id) => id !== studentOption.id)
+                              : [...previous, studentOption.id]
+                          )}
+                          className="w-4 h-4 text-blue-600 rounded border-slate-300"
+                        />
+                        <span>{user?.fullName || studentOption.id}</span>
+                      </label>
+                    );
+                  })}
+                  {visibleStudents.length === 0 && (
+                    <p className="text-xs text-slate-500">Bu kapsamda yetkili öğrenci bulunmuyor.</p>
+                  )}
+                </div>
+              </div>
+            )}
+          </div>}
+
+          {isSubmitting && submitProgress.total > 0 && (
+            <div className="text-xs font-semibold text-blue-700">
+              Görevler kaydediliyor... ({submitProgress.completed}/{submitProgress.total})
+            </div>
+          )}
+          {failedStudents.length > 0 && (
+            <div className="p-3 bg-amber-50 border border-amber-200 text-amber-900 text-xs rounded-xl">
+              <p className="font-semibold mb-1">Başarısız öğrenciler:</p>
+              <ul className="list-disc pl-4 space-y-0.5">
+                {failedStudents.map((failure) => <li key={failure.id}>{failure.name}: {failure.error}</li>)}
+              </ul>
+            </div>
+          )}
 
           {/* Day & Date Selection: Start Date & Due Date */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -370,7 +543,7 @@ export const TaskModal: React.FC<TaskModalProps> = ({
                 <option value="">(Serbest Görev / Kaynaksız)</option>
                 {filteredResources.map((r) => {
                   const isAssigned = studentResources.some(
-                    (sr) => sr.studentId === selectedStudentId && sr.resourceId === r.id && sr.status === 'ACTIVE'
+                    (sr) => sr.studentId === primaryStudentId && sr.resourceId === r.id && sr.status === 'ACTIVE'
                   );
                   return (
                     <option key={r.id} value={r.id}>
@@ -398,7 +571,7 @@ export const TaskModal: React.FC<TaskModalProps> = ({
               {/* Student Scope Info */}
               {(() => {
                 const assigned = studentResources.find(
-                  (sr) => sr.studentId === selectedStudentId && sr.resourceId === resourceId
+                  (sr) => sr.studentId === primaryStudentId && sr.resourceId === resourceId
                 );
                 if (assigned) {
                   const isOutOfScope = Number(startPage) < assigned.assignedStartPage || Number(endPage) > assigned.assignedEndPage;
