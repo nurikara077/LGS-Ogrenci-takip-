@@ -3266,6 +3266,9 @@ function createAuthorizationContext(userId) {
       if (entity === "Gorevler") {
         const teacher = find("Ogretmenler", field(row, SCOPE_TEACHER_FIELDS));
         if (field(teacher, ["branchSubjectId", "bransDersId", "subjectId"]) !== field(row, ["subjectId", "dersId"])) throw new Error("Branş yetkisi yok.");
+        if (action === "update" && Object.keys(data).some(function(key) {
+          return ["isCompleted", "status", "completionDate", "verificationStatus", "verifiedBy", "verifiedAt", "verificationNote", "updatedAt"].indexOf(key) === -1;
+        })) throw new Error("Görev güncelleme alanı yetkili değil.");
       }
       if (entity === "OgrenciKaynakAtamalari") {
         row.assignedByTeacherId = teacherIds[0];
@@ -3396,9 +3399,52 @@ function handleAuthorizedRequest(body, verifiedAssertion) {
   if (entity === "Kullanicilar" && (action === "create" || ["passwordHash", "password", "mustChangePassword"].some(function(key) { return prepared[key] !== undefined; }))) throw new Error("Hesap kimlik bilgileri auth servisi üzerinden yönetilmelidir.");
   const row = auth.write(entity, action, prepared, current);
   let result;
-  if (action === "create") result = entity === "OgretmenSinifIliskileri" ? createTeacherClassRelationRecord(row) : createRecord(entity, row);
-  if (action === "update") result = updateRecord(entity, body.id, row);
-  if (action === "delete") result = deleteRecord(entity, body.id);
+  if (entity === "Gorevler" && action === "delete") {
+    if (parseLookupBoolean(current.isCompleted, false) || String(current.verificationStatus || "") === "VERIFIED") {
+      throw new Error("Tamamlanmış veya doğrulanmış görev silinemez.");
+    }
+    if (current.status && String(current.status) !== "PLANNED") {
+      throw new Error("Yalnızca planlanmış görevler silinebilir.");
+    }
+    const hasStudyRecord = rows("CalismaKayitlari").some(function(record) {
+      return field(record, ["dailyTaskId"]) === body.id && !parseLookupBoolean(record.isDeleted, false);
+    });
+    if (hasStudyRecord) throw new Error("Çalışma kaydı bulunan görev silinemez.");
+  }
+  if (entity === "Gorevler" && action === "create") {
+    const lock = LockService.getScriptLock();
+    lock.waitLock(30000);
+    try {
+      const newStart = Number(row.startPage);
+      const newEnd = Number(row.endPage);
+      if (row.studentId && row.resourceId && Number.isFinite(newStart) && Number.isFinite(newEnd)) {
+        const normalizedStart = Math.min(newStart, newEnd);
+        const normalizedEnd = Math.max(newStart, newEnd);
+        const duplicate = rows("Gorevler").some(function(existing) {
+          if (
+            parseLookupBoolean(existing.isDeleted, false) ||
+            field(existing, SCOPE_STUDENT_FIELDS) !== field(row, SCOPE_STUDENT_FIELDS) ||
+            field(existing, ["resourceId", "kaynakId"]) !== field(row, ["resourceId", "kaynakId"])
+          ) return false;
+          const existingStart = Number(existing.startPage);
+          const existingEnd = Number(existing.endPage);
+          if (!Number.isFinite(existingStart) || !Number.isFinite(existingEnd)) return false;
+          return normalizedStart <= Math.max(existingStart, existingEnd)
+            && normalizedEnd >= Math.min(existingStart, existingEnd);
+        });
+        if (duplicate) {
+          throw new Error("Bu öğrenciye bu kaynaktan çakışan sayfa aralığıyla bir görev daha önce verilmiş.");
+        }
+      }
+      result = createRecord(entity, row);
+    } finally {
+      lock.releaseLock();
+    }
+  } else {
+    if (action === "create") result = entity === "OgretmenSinifIliskileri" ? createTeacherClassRelationRecord(row) : createRecord(entity, row);
+    if (action === "update") result = updateRecord(entity, body.id, row);
+    if (action === "delete") result = deleteRecord(entity, body.id);
+  }
   invalidateScopedSnapshotCaches();
   return sanitizeSnapshotValue(result);
 }

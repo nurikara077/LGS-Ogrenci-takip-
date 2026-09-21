@@ -5,6 +5,8 @@ import { formatDateInputTR, getLocalToday } from '../utils/dateUtils';
 
 const taskModal = readFileSync(resolve(process.cwd(), 'src/components/teacher/TaskModal.tsx'), 'utf8');
 const appContext = readFileSync(resolve(process.cwd(), 'src/context/AppContext.tsx'), 'utf8');
+const teacherTasksView = readFileSync(resolve(process.cwd(), 'src/components/teacher/TeacherTasksView.tsx'), 'utf8');
+const codeGs = readFileSync(resolve(process.cwd(), 'Code.gs'), 'utf8');
 
 describe('task creation regression contract', () => {
   it('uses local calendar date without UTC conversion', () => {
@@ -92,5 +94,45 @@ describe('task creation regression contract', () => {
     expect(taskModal).toContain('updateDailyTask(editTask.id');
     expect(readFileSync(resolve(process.cwd(), 'src/types.ts'), 'utf8'))
       .toContain('studentId: string;');
+  });
+
+  it('renders complete resource, page, and student class information', () => {
+    expect(teacherTasksView).toContain('res.publisher');
+    expect(teacherTasksView).toContain('res.gradeLevel');
+    expect(teacherTasksView).toContain('Math.min(task.startPage, task.endPage)');
+    expect(teacherTasksView).toContain('Math.max(task.startPage, task.endPage)');
+    expect(teacherTasksView).toContain("studentClass?.name || 'Özel Öğrenci'");
+    expect(teacherTasksView).not.toContain('8-A Şubesi');
+    expect(teacherTasksView).not.toContain('line-clamp-1 max-w-[180px]');
+  });
+
+  it('allows direct teacher verification without creating student progress records', () => {
+    expect(appContext).not.toContain('Öğrenci çalışma kaydı girmeden görev doğrulanamaz.');
+    expect(appContext).toContain("verificationStatus: 'VERIFIED'");
+    expect(appContext).toContain('verifiedBy: teacherId');
+    expect(appContext).toContain('verifiedAt: verifiedTimestamp');
+    expect(appContext).toContain('canTeacherAccessStudent(teacherId, task.studentId)');
+    expect(appContext).toContain('canTeacherAccessTask(teacherId, taskId)');
+  });
+
+  it('restricts deletion to uncompleted planned tasks without study records', () => {
+    expect(teacherTasksView).toContain("window.confirm('Bu ödevi silmek istediğinize emin misiniz?')");
+    expect(teacherTasksView).toContain('deleteDailyTask(task.id)');
+    expect(appContext).toContain('Çalışma kaydı bulunan görev silinemez.');
+    expect(appContext).toContain('Yalnızca yapılmamış ve planlanmış görevler silinebilir.');
+    expect(teacherTasksView).toContain('studyRecords.some');
+  });
+
+  it('blocks overlapping assignments in memory and on the backend', () => {
+    expect(taskModal).toContain('existing.isDeleted === true');
+    expect(taskModal).toContain('newStart <= existingEnd && newEnd >= existingStart');
+    expect(taskModal).toContain('eligibleStudentIds');
+    expect(taskModal).toContain('Daha önce Sayfa');
+    expect(appContext).toContain('excludeTaskId');
+    expect(appContext).toContain('newStart <= existingEnd && newEnd >= existingStart');
+    expect(codeGs).toContain('LockService.getScriptLock()');
+    expect(codeGs).toContain('çakışan sayfa aralığıyla');
+    expect(codeGs).toContain('Tamamlanmış veya doğrulanmış görev silinemez.');
+    expect(codeGs).toContain('Çalışma kaydı bulunan görev silinemez.');
   });
 });

@@ -13,7 +13,8 @@ import {
   BookOpen, 
   Calendar, 
   User,
-  Filter
+  Filter,
+  Trash2
 } from 'lucide-react';
 import { TaskModal } from './TaskModal';
 
@@ -34,7 +35,10 @@ export const TeacherTasksView: React.FC<TeacherTasksViewProps> = ({ onSelectStud
     getTaskRealization,
     verifyDailyTask,
     rejectDailyTask,
-    getTeacherStudents
+    getTeacherStudents,
+    deleteDailyTask,
+    studyRecords,
+    classes
   } = useApp();
 
   const currentTeacherProfile = teacherProfiles.find((tp) => tp.userId === currentUser.id);
@@ -180,6 +184,15 @@ export const TeacherTasksView: React.FC<TeacherTasksViewProps> = ({ onSelectStud
     rejectDailyTask(taskId, currentUser.id, 'Ödev eksik veya yapılmadı.');
   };
 
+  const handleDelete = (task: DailyTask) => {
+    if (!window.confirm('Bu ödevi silmek istediğinize emin misiniz?')) return;
+    try {
+      deleteDailyTask(task.id);
+    } catch (error) {
+      window.alert(error instanceof Error ? error.message : 'Ödev silinemedi.');
+    }
+  };
+
   return (
     <div className="space-y-6">
       {/* Top Header */}
@@ -304,10 +317,21 @@ export const TeacherTasksView: React.FC<TeacherTasksViewProps> = ({ onSelectStud
                   const studentProfile = studentProfiles.find((s) => s.id === task.studentId);
                   const studentUser = users.find((u) => u.id === studentProfile?.userId);
                   const res = resources.find((r) => r.id === task.resourceId);
+                  const studentClass = classes.find((classItem) => classItem.id === studentProfile?.classId);
                   const calc = getTaskRealization(task.id);
                   const startDate = task.startDate || task.taskDate;
                   const dueDate = task.dueDate || task.taskDate;
                   const isOverdue = dueDate < todayStr && !task.isCompleted && calc.verificationStatus !== 'VERIFIED';
+                  const canDelete =
+                    !task.isCompleted &&
+                    calc.verificationStatus !== 'VERIFIED' &&
+                    (task.status === undefined || task.status === 'PLANNED') &&
+                    !studyRecords.some((record) => record.dailyTaskId === task.id && record.isDeleted !== true);
+                  const resourceDisplayName = res
+                    ? [res.publisher, res.gradeLevel ? `${res.gradeLevel}. Sınıf` : '', res.title]
+                      .filter(Boolean)
+                      .join(' ')
+                    : '';
 
                   return (
                     <tr key={task.id} className="hover:bg-slate-50/70 transition-colors">
@@ -326,7 +350,9 @@ export const TeacherTasksView: React.FC<TeacherTasksViewProps> = ({ onSelectStud
                             >
                               {studentUser?.fullName || 'Öğrenci'}
                             </button>
-                            <div className="text-[11px] text-slate-500">8-A Şubesi</div>
+                            <div className="text-[11px] text-slate-500">
+                              {studentClass?.name || 'Özel Öğrenci'}
+                            </div>
                           </div>
                         </div>
                       </td>
@@ -334,8 +360,8 @@ export const TeacherTasksView: React.FC<TeacherTasksViewProps> = ({ onSelectStud
                       {/* Kaynak */}
                       <td className="px-5 py-4">
                         {res ? (
-                          <div className="font-medium text-slate-800 line-clamp-1 max-w-[180px]" title={res.title}>
-                            {res.title}
+                          <div className="font-medium text-slate-800 max-w-[min(28rem,30vw)] whitespace-normal break-words" title={resourceDisplayName}>
+                            {resourceDisplayName}
                           </div>
                         ) : (
                           <span className="text-xs text-slate-400 italic">Serbest Görev</span>
@@ -344,10 +370,20 @@ export const TeacherTasksView: React.FC<TeacherTasksViewProps> = ({ onSelectStud
 
                       {/* Ödev / Kapsam */}
                       <td className="px-5 py-4">
-                        <div className="font-medium text-slate-900 line-clamp-1">
-                          {task.description || (task.startPage ? `Sayfa ${task.startPage}-${task.endPage}` : 'Ödev')}
-                        </div>
-                        <div className="text-xs text-slate-500 mt-0.5 flex items-center gap-2">
+                        {task.startPage !== undefined && task.endPage !== undefined && (
+                          <div className="font-medium text-slate-900">
+                            Sayfa {Math.min(task.startPage, task.endPage)}–{Math.max(task.startPage, task.endPage)}
+                          </div>
+                        )}
+                        {task.description && (
+                          <div className="text-xs text-slate-600 mt-0.5 whitespace-normal break-words">
+                            {task.description}
+                          </div>
+                        )}
+                        {!task.description && task.startPage === undefined && (
+                          <div className="font-medium text-slate-900">Ödev</div>
+                        )}
+                        <div className="text-xs text-slate-500 mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5">
                           {task.targetQuestionCount ? <span>🎯 {task.targetQuestionCount} soru</span> : null}
                           {task.targetDurationMinutes ? <span>⏱️ {task.targetDurationMinutes} dk</span> : null}
                         </div>
@@ -451,6 +487,16 @@ export const TeacherTasksView: React.FC<TeacherTasksViewProps> = ({ onSelectStud
                             <Edit3 className="w-3.5 h-3.5" />
                             <span className="hidden sm:inline">Düzenle</span>
                           </button>
+                          {canDelete && (
+                            <button
+                              onClick={() => handleDelete(task)}
+                              title="Planlanan ödevi sil"
+                              className="p-1.5 text-rose-700 hover:bg-rose-50 rounded-lg border border-rose-200 transition-colors flex items-center gap-1 text-xs font-medium"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                              <span className="hidden sm:inline">Sil</span>
+                            </button>
+                          )}
                         </div>
                       </td>
                     </tr>

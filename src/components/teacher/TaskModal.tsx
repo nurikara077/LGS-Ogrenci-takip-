@@ -30,6 +30,7 @@ export const TaskModal: React.FC<TaskModalProps> = ({
     resources,
     resourceTopics,
     studentProfiles,
+    dailyTasks,
     users,
     teacherProfiles,
     teacherClassRelations,
@@ -275,7 +276,42 @@ export const TaskModal: React.FC<TaskModalProps> = ({
       } else {
         const successes: string[] = [];
         const failures: { id: string; name: string; error: string }[] = [];
+        const eligibleStudentIds: string[] = [];
         for (const studentId of taskStudentIds) {
+          const existingTask = resourceId
+            ? dailyTasks.find((existing) => {
+              if (
+                existing.isDeleted === true ||
+                existing.studentId !== studentId ||
+                existing.resourceId !== resourceId ||
+                existing.startPage === undefined ||
+                existing.endPage === undefined
+              ) {
+                return false;
+              }
+              const existingStart = Math.min(existing.startPage, existing.endPage);
+              const existingEnd = Math.max(existing.startPage, existing.endPage);
+              const newStart = Math.min(Number(startPage), Number(endPage));
+              const newEnd = Math.max(Number(startPage), Number(endPage));
+              return newStart <= existingEnd && newEnd >= existingStart;
+            })
+            : undefined;
+          if (existingTask) {
+            const studentOption = studentProfiles.find((student) => student.id === studentId);
+            const user = users.find((item) => item.id === studentOption?.userId);
+            const existingStart = Math.min(existingTask.startPage!, existingTask.endPage!);
+            const existingEnd = Math.max(existingTask.startPage!, existingTask.endPage!);
+            failures.push({
+              id: studentId,
+              name: user?.fullName || studentId,
+              error: `Daha önce Sayfa ${existingStart}-${existingEnd} verildi.`,
+            });
+            setSubmitProgress((previous) => ({ ...previous, completed: previous.completed + 1 }));
+          } else {
+            eligibleStudentIds.push(studentId);
+          }
+        }
+        for (const studentId of eligibleStudentIds) {
           try {
             if (resourceId) {
               const assignedSr = studentResources.find(
@@ -336,7 +372,10 @@ export const TaskModal: React.FC<TaskModalProps> = ({
         if (failures.length > 0) {
           setSelectedStudentIds(failures.map((failure) => failure.id));
           setFailedStudents(failures);
-          setErrorMessage(`${successes.length} öğrenci için görev oluşturuldu. ${failures.length} öğrenci için görev oluşturulamadı.`);
+          setErrorMessage(
+            `${successes.length} öğrenci için görev oluşturuldu. ${failures.length} öğrenci için görev oluşturulamadı:\n\n` +
+            failures.map((failure) => `${failure.name} — ${failure.error}`).join('\n')
+          );
           isSubmittingRef.current = false;
           setIsSubmitting(false);
           return;

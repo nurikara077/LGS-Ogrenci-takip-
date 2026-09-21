@@ -2674,6 +2674,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       targetDurationMinutes?: number;
       taskDate?: string;
       autoExpandScope?: boolean;
+      excludeTaskId?: string;
     }
   ): { isValid: boolean; error?: string } => {
     // 0. Rol Kontrolü: Öğrenciler kesinlikle görev oluşturamaz
@@ -2794,6 +2795,35 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           return {
             isValid: false,
             error: `Seçtiğiniz sayfa aralığı (${taskData.startPage}-${taskData.endPage}), öğrencinin atanmış kaynak kapsamı (${studentRes.assignedStartPage}-${studentRes.assignedEndPage}) dışındadır!`,
+          };
+        }
+
+      }
+
+      if (taskData.startPage !== undefined && taskData.endPage !== undefined) {
+        const newStart = Math.min(taskData.startPage, taskData.endPage);
+        const newEnd = Math.max(taskData.startPage, taskData.endPage);
+        const overlappingTask = dailyTasks.find((existingTask) => {
+          if (
+            existingTask.isDeleted === true ||
+            existingTask.id === taskData.excludeTaskId ||
+            existingTask.studentId !== taskData.studentId ||
+            existingTask.resourceId !== taskData.resourceId ||
+            existingTask.startPage === undefined ||
+            existingTask.endPage === undefined
+          ) {
+            return false;
+          }
+          const existingStart = Math.min(existingTask.startPage, existingTask.endPage);
+          const existingEnd = Math.max(existingTask.startPage, existingTask.endPage);
+          return newStart <= existingEnd && newEnd >= existingStart;
+        });
+        if (overlappingTask) {
+          const existingStart = Math.min(overlappingTask.startPage!, overlappingTask.endPage!);
+          const existingEnd = Math.max(overlappingTask.startPage!, overlappingTask.endPage!);
+          return {
+            isValid: false,
+            error: `Bu öğrenciye bu kaynaktan Sayfa ${existingStart}-${existingEnd} aralığıyla çakışan bir görev daha önce verilmiş.`,
           };
         }
       }
@@ -3247,7 +3277,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       }
     }
 
-    const val = validateTaskCreation(currentUser.id, merged);
+    const val = validateTaskCreation(currentUser.id, { ...merged, excludeTaskId: taskId });
     if (!val.isValid) {
       throw new Error(val.error || 'Görev güncelleme kurallara uygun değil.');
     }
@@ -3326,6 +3356,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
     if (!canModifyTask(currentUser.id, task)) {
       throw new Error('Bu görevi silme yetkiniz bulunmamaktadır.');
+    }
+    if (task.isCompleted || task.verificationStatus === 'VERIFIED' || (task.status && task.status !== 'PLANNED')) {
+      throw new Error('Yalnızca yapılmamış ve planlanmış görevler silinebilir.');
+    }
+    if (studyRecords.some((record) => record.dailyTaskId === taskId && record.isDeleted !== true)) {
+      throw new Error('Çalışma kaydı bulunan görev silinemez.');
     }
 
     setDailyTasks((prev) => prev.filter((t) => t.id !== taskId));
@@ -4139,10 +4175,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
 
     const prevVerification = task.verificationStatus || 'PENDING';
-    const hasStudentSubmission = task.isCompleted || studyRecords.some((record) => record.dailyTaskId === taskId);
-    if (!hasStudentSubmission) {
-      return { success: false, error: 'Öğrenci çalışma kaydı girmeden görev doğrulanamaz.' };
-    }
     const verifiedTimestamp = new Date().toISOString();
 
     const verifiedPatch = {
