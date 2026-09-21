@@ -86,8 +86,29 @@ export const TaskModal: React.FC<TaskModalProps> = ({
   );
   const [submitProgress, setSubmitProgress] = useState({ completed: 0, total: 0 });
   const [failedStudents, setFailedStudents] = useState<{ id: string; name: string; error: string }[]>([]);
+  const [successMessage, setSuccessMessage] = useState('');
   const [autoExpandScope, setAutoExpandScope] = useState<boolean>(true);
   const isSubmittingRef = useRef(false);
+  const resultRef = useRef<HTMLDivElement>(null);
+
+  // Auto-scroll the result banner into view so the user always sees the
+  // outcome of a submit (error/partial-failure/success), even though the
+  // submit button lives at the bottom of a potentially long form.
+  useEffect(() => {
+    if (errorMessage || successMessage) {
+      resultRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  }, [errorMessage, successMessage]);
+
+  // Auto-close the modal shortly after a full success so the user has time
+  // to read the confirmation message.
+  useEffect(() => {
+    if (!successMessage) return;
+    const timeoutId = window.setTimeout(() => {
+      onClose();
+    }, 1400);
+    return () => window.clearTimeout(timeoutId);
+  }, [successMessage, onClose]);
 
   // Auto-fill when editing or opening
   useEffect(() => {
@@ -198,6 +219,7 @@ export const TaskModal: React.FC<TaskModalProps> = ({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMessage('');
+    setSuccessMessage('');
 
     if (startPage > endPage) {
       setErrorMessage('Bitiş sayfası başlangıç sayfasından küçük olamaz.');
@@ -381,7 +403,13 @@ export const TaskModal: React.FC<TaskModalProps> = ({
           return;
         }
 
-        onClose();
+        setSuccessMessage(
+          successes.length === 1
+            ? '1 öğrenci için görev başarıyla oluşturuldu.'
+            : `${successes.length} öğrenci için görev başarıyla oluşturuldu.`
+        );
+        isSubmittingRef.current = false;
+        setIsSubmitting(false);
       }
     } catch (err: any) {
       isSubmittingRef.current = false;
@@ -428,9 +456,18 @@ export const TaskModal: React.FC<TaskModalProps> = ({
 
         {/* Modal Form Body */}
         <form onSubmit={handleSubmit} className="p-5 space-y-4 overflow-y-auto flex-1">
-          {errorMessage && (
-            <div className="p-3 bg-rose-50 border border-rose-200 text-rose-700 text-xs rounded-xl">
-              {errorMessage}
+          {(errorMessage || successMessage) && (
+            <div ref={resultRef}>
+              {errorMessage && (
+                <div className="p-3 bg-rose-50 border border-rose-200 text-rose-700 text-xs rounded-xl whitespace-pre-line">
+                  {errorMessage}
+                </div>
+              )}
+              {successMessage && (
+                <div className="p-3 bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-semibold rounded-xl">
+                  ✓ {successMessage}
+                </div>
+              )}
             </div>
           )}
 

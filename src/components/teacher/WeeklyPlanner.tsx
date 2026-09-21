@@ -622,7 +622,12 @@ export const WeeklyPlanner: React.FC<WeeklyPlannerProps> = ({ initialStudentId }
                                     <Edit2 className="w-3 h-3" />
                                   </button>
                                   <button
-                                    onClick={() => deleteDailyTask(task.id)}
+                                    onClick={() => {
+                                      void deleteDailyTask(task.id).catch(() => {
+                                        // Failure feedback for weekly planner quick-delete is
+                                        // already surfaced via the shared data-store error banner.
+                                      });
+                                    }}
                                     className="p-1 text-slate-400 hover:text-rose-600 rounded"
                                     title="Sil"
                                   >

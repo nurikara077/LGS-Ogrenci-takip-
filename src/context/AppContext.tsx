@@ -204,7 +204,7 @@ interface AppContextType {
 
   addDailyTask: (taskData: Omit<DailyTask, 'id' | 'createdAt' | 'isCompleted'> & { autoExpandScope?: boolean }) => Promise<DailyTask>;
   updateDailyTask: (taskId: string, updates: Partial<DailyTask> & { autoExpandScope?: boolean; revisionNote?: string }) => void;
-  deleteDailyTask: (taskId: string) => void;
+  deleteDailyTask: (taskId: string) => Promise<void>;
   copyDailyTask: (
     taskId: string,
     targetDate: string,
@@ -1146,27 +1146,25 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     })();
   };
 
-  const persistScopedDelete = (collection: ScopedWriteCollection, id: string, revert: () => void) => {
+  const persistScopedDelete = async (collection: ScopedWriteCollection, id: string, revert: () => void): Promise<void> => {
     if (!canWriteScopedCollections) {
       if (IS_GOOGLE_SHEETS_PROVIDER) {
         revert();
-        reportDataStoreFailure(
-          new Error('Google Sheets kapsamı henüz hazır değil. Kayıt uzak veri kaynağına yazılmadı.'),
-          'Google Sheets kapsamı hazır değil.',
-        );
+        const error = new Error('Google Sheets kapsamı henüz hazır değil. Kayıt uzak veri kaynağına yazılmadı.');
+        reportDataStoreFailure(error, 'Google Sheets kapsamı hazır değil.');
+        throw error;
       }
       return;
     }
-    void (async () => {
-      try {
-        const repository = dataStore[collection] as unknown as IRepository<object>;
-        await repository.delete(id);
-        markGoogleSnapshotDirty();
-      } catch (error) {
-        revert();
-        reportDataStoreFailure(error, 'Google Sheets kaydı silinemedi.');
-      }
-    })();
+    try {
+      const repository = dataStore[collection] as unknown as IRepository<object>;
+      await repository.delete(id);
+      markGoogleSnapshotDirty();
+    } catch (error) {
+      revert();
+      reportDataStoreFailure(error, 'Google Sheets kaydı silinemedi.');
+      throw error;
+    }
   };
 
   useEffect(() => {
@@ -3356,9 +3354,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     MigrationService.broadcastEvent('TASK_UPDATED', { taskId, action: 'REVISED', revisionCount });
   };
 
-  const deleteDailyTask = (taskId: string) => {
+  const deleteDailyTask = (taskId: string): Promise<void> => {
     const task = dailyTasks.find((t) => t.id === taskId);
-    if (!task) return;
+    if (!task) return Promise.resolve();
 
     if (!canModifyTask(currentUser.id, task)) {
       throw new Error('Bu görevi silme yetkiniz bulunmamaktadır.');
@@ -3373,7 +3371,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setDailyTasks((prev) => prev.filter((t) => t.id !== taskId));
 
     // Bootstrap V3: Gorevler soft-delete destekler (isDeleted + deletedAt).
-    persistScopedDelete('dailyTasks', taskId, () => {
+    // The returned promise resolves/rejects with the real backend outcome so
+    // callers (e.g. TeacherTasksView) can await it and show accurate
+    // success/failure feedback instead of relying on fire-and-forget writes.
+    return persistScopedDelete('dailyTasks', taskId, () => {
       setDailyTasks((prev) => (prev.some((t) => t.id === taskId) ? prev : [...prev, task]));
     });
   };
@@ -3737,8 +3738,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setStudyRecords(remainingRecords);
 
     // Bootstrap V3: CalismaKayitlari soft-delete destekler.
-    persistScopedDelete('studyRecords', recordId, () => {
+    void persistScopedDelete('studyRecords', recordId, () => {
       setStudyRecords((prev) => (prev.some((r) => r.id === recordId) ? prev : [...prev, recordToDelete]));
+    }).catch(() => {
+      // Failure already reverted state and reported via reportDataStoreFailure above.
     });
 
     // If task has no other study records, mark incomplete

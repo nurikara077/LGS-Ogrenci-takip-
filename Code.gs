@@ -3431,8 +3431,8 @@ function handleAuthorizedRequest(body, verifiedAssertion) {
     if (current.status && String(current.status) !== "PLANNED") {
       throw new Error("Yalnızca planlanmış görevler silinebilir.");
     }
-    const hasStudyRecord = rows("CalismaKayitlari").some(function(record) {
-      return field(record, ["dailyTaskId"]) === body.id && !parseLookupBoolean(record.isDeleted, false);
+    const hasStudyRecord = auth.rows("CalismaKayitlari").some(function(record) {
+      return auth.field(record, ["dailyTaskId"]) === body.id && !parseLookupBoolean(record.isDeleted, false);
     });
     if (hasStudyRecord) throw new Error("Çalışma kaydı bulunan görev silinemez.");
   }
@@ -3445,11 +3445,11 @@ function handleAuthorizedRequest(body, verifiedAssertion) {
       if (row.studentId && row.resourceId && Number.isFinite(newStart) && Number.isFinite(newEnd)) {
         const normalizedStart = Math.min(newStart, newEnd);
         const normalizedEnd = Math.max(newStart, newEnd);
-        const duplicate = rows("Gorevler").some(function(existing) {
+        const duplicate = auth.rows("Gorevler").some(function(existing) {
           if (
             parseLookupBoolean(existing.isDeleted, false) ||
-            field(existing, SCOPE_STUDENT_FIELDS) !== field(row, SCOPE_STUDENT_FIELDS) ||
-            field(existing, ["resourceId", "kaynakId"]) !== field(row, ["resourceId", "kaynakId"])
+            auth.field(existing, SCOPE_STUDENT_FIELDS) !== auth.field(row, SCOPE_STUDENT_FIELDS) ||
+            auth.field(existing, ["resourceId", "kaynakId"]) !== auth.field(row, ["resourceId", "kaynakId"])
           ) return false;
           const existingStart = Number(existing.startPage);
           const existingEnd = Number(existing.endPage);

@@ -184,12 +184,27 @@ export const TeacherTasksView: React.FC<TeacherTasksViewProps> = ({ onSelectStud
     rejectDailyTask(taskId, currentUser.id, 'Ödev eksik veya yapılmadı.');
   };
 
-  const handleDelete = (task: DailyTask) => {
+  const [deletingTaskIds, setDeletingTaskIds] = useState<Set<string>>(new Set());
+
+  const handleDelete = async (task: DailyTask) => {
+    if (deletingTaskIds.has(task.id)) return; // prevent double-click while a delete is already in-flight
     if (!window.confirm('Bu ödevi silmek istediğinize emin misiniz?')) return;
+
+    setDeletingTaskIds((prev) => {
+      const next = new Set(prev);
+      next.add(task.id);
+      return next;
+    });
     try {
-      deleteDailyTask(task.id);
+      await deleteDailyTask(task.id);
     } catch (error) {
       window.alert(error instanceof Error ? error.message : 'Ödev silinemedi.');
+    } finally {
+      setDeletingTaskIds((prev) => {
+        const next = new Set(prev);
+        next.delete(task.id);
+        return next;
+      });
     }
   };
 
@@ -425,10 +440,11 @@ export const TeacherTasksView: React.FC<TeacherTasksViewProps> = ({ onSelectStud
                       {canDelete && (
                         <button
                           onClick={() => handleDelete(task)}
-                          className="px-2 py-2 text-rose-700 hover:bg-rose-50 rounded-lg border border-rose-200 transition-colors flex items-center justify-center gap-1 text-xs font-medium"
+                          disabled={deletingTaskIds.has(task.id)}
+                          className="px-2 py-2 text-rose-700 hover:bg-rose-50 rounded-lg border border-rose-200 transition-colors flex items-center justify-center gap-1 text-xs font-medium disabled:opacity-50 disabled:cursor-not-allowed"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
-                          Sil
+                          {deletingTaskIds.has(task.id) ? 'Siliniyor...' : 'Sil'}
                         </button>
                       )}
                     </div>
@@ -630,11 +646,12 @@ export const TeacherTasksView: React.FC<TeacherTasksViewProps> = ({ onSelectStud
                           {canDelete && (
                             <button
                               onClick={() => handleDelete(task)}
+                              disabled={deletingTaskIds.has(task.id)}
                               title="Planlanan ödevi sil"
-                              className="p-1.5 text-rose-700 hover:bg-rose-50 rounded-lg border border-rose-200 transition-colors flex items-center gap-1 text-xs font-medium"
+                              className="p-1.5 text-rose-700 hover:bg-rose-50 rounded-lg border border-rose-200 transition-colors flex items-center gap-1 text-xs font-medium disabled:opacity-50 disabled:cursor-not-allowed"
                             >
                               <Trash2 className="w-3.5 h-3.5" />
-                              <span className="hidden sm:inline">Sil</span>
+                              <span className="hidden sm:inline">{deletingTaskIds.has(task.id) ? 'Siliniyor...' : 'Sil'}</span>
                             </button>
                           )}
                         </div>

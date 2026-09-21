@@ -135,4 +135,62 @@ describe('task creation regression contract', () => {
     expect(codeGs).toContain('Tamamlanmış veya doğrulanmış görev silinemez.');
     expect(codeGs).toContain('Çalışma kaydı bulunan görev silinemez.');
   });
+
+  it('uses the authorized scope closures for Gorevler create/delete instead of bare rows()/field() calls', () => {
+    const handlerStart = codeGs.indexOf('function handleAuthorizedRequest(body, verifiedAssertion) {');
+    expect(handlerStart).toBeGreaterThan(-1);
+    const gorevlerDeleteIndex = codeGs.indexOf('entity === "Gorevler" && action === "delete"', handlerStart);
+    const gorevlerCreateIndex = codeGs.indexOf('entity === "Gorevler" && action === "create"', handlerStart);
+    expect(gorevlerDeleteIndex).toBeGreaterThan(handlerStart);
+    expect(gorevlerCreateIndex).toBeGreaterThan(gorevlerDeleteIndex);
+
+    // Slice out just the Gorevler create/delete block to make sure the
+    // previously reported "rows is not defined" / "field is not defined"
+    // ReferenceError cannot reoccur there.
+    const blockEnd = codeGs.indexOf('\nfunction ', gorevlerCreateIndex);
+    const gorevlerBlock = codeGs.slice(gorevlerDeleteIndex, blockEnd > -1 ? blockEnd : undefined);
+
+    expect(gorevlerBlock).toContain('auth.rows("CalismaKayitlari")');
+    expect(gorevlerBlock).toContain('auth.field(record, ["dailyTaskId"])');
+    expect(gorevlerBlock).toContain('auth.rows("Gorevler")');
+    expect(gorevlerBlock).toContain('auth.field(row, SCOPE_STUDENT_FIELDS)');
+    expect(gorevlerBlock).toContain('auth.field(row, ["resourceId", "kaynakId"])');
+    expect(gorevlerBlock).toContain('auth.field(existing, SCOPE_STUDENT_FIELDS)');
+    expect(gorevlerBlock).toContain('auth.field(existing, ["resourceId", "kaynakId"])');
+
+    // No bare (non "auth."-prefixed) rows(/field( calls should remain in this block.
+    const bareCallPattern = /[^.\w]rows\(|[^.\w]field\(/g;
+    const bareMatches = gorevlerBlock.match(bareCallPattern) || [];
+    expect(bareMatches).toEqual([]);
+  });
+
+  it('makes task creation results visible without requiring the user to scroll manually', () => {
+    expect(taskModal).toContain('const resultRef = useRef<HTMLDivElement>(null);');
+    expect(taskModal).toContain('resultRef.current?.scrollIntoView({ behavior: \'smooth\', block: \'start\' });');
+    expect(taskModal).toContain('<div ref={resultRef}>');
+  });
+
+  it('shows an explicit success message using the real created-student count', () => {
+    expect(taskModal).toContain("const [successMessage, setSuccessMessage] = useState('');");
+    expect(taskModal).toContain('öğrenci için görev başarıyla oluşturuldu.');
+    expect(taskModal).toContain('successes.length === 1');
+    expect(taskModal).not.toMatch(/setFailedStudents\(failures\);[\s\S]{0,400}onClose\(\);\s*\n\s*}\s*\n\s*} catch/);
+  });
+
+  it('awaits the real delete outcome and shows deleting/disabled state on the Sil button', () => {
+    expect(appContext).toContain('const deleteDailyTask = (taskId: string): Promise<void> =>');
+    expect(appContext).toContain("return persistScopedDelete('dailyTasks', taskId,");
+    expect(appContext).toContain('const persistScopedDelete = async (collection: ScopedWriteCollection, id: string, revert: () => void): Promise<void> =>');
+    expect(teacherTasksView).toContain('const handleDelete = async (task: DailyTask) => {');
+    expect(teacherTasksView).toContain('await deleteDailyTask(task.id);');
+    expect(teacherTasksView).toContain('deletingTaskIds');
+    expect(teacherTasksView).toContain('if (deletingTaskIds.has(task.id)) return;');
+    expect(teacherTasksView).toContain('disabled={deletingTaskIds.has(task.id)}');
+  });
+
+  it('surfaces the real backend delete error to the user after rollback', () => {
+    expect(appContext).toContain('reportDataStoreFailure(error, \'Google Sheets kaydı silinemedi.\');');
+    expect(appContext).toMatch(/catch \(error\) \{\s*revert\(\);\s*reportDataStoreFailure\(error, 'Google Sheets kaydı silinemedi\.'\);\s*throw error;/);
+    expect(teacherTasksView).toContain("window.alert(error instanceof Error ? error.message : 'Ödev silinemedi.')");
+  });
 });
