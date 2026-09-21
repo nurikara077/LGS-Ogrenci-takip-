@@ -1559,6 +1559,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     if (!data.isIndependent && !data.classId) {
       throw new Error('Kurum sınıfı öğrencisi için sınıf seçimi zorunludur.');
     }
+    // Defense-in-depth: teachers may only ever create their own PRIVATE_TUTOR student.
+    // This mirrors (but does not replace) the authoritative backend enforcement in
+    // api/auth.ts and Code.gs — never rely on this check alone.
+    if (currentUser.role === 'TEACHER' && !data.isIndependent) {
+      throw new Error('Öğretmen yalnızca bireysel özel öğrenci ekleyebilir; kurum sınıfına öğrenci ekleyemez.');
+    }
     const duplicateCheckEmail = normalizeEmail(
       data.email || createUniqueUserEmail(trimmedFullName, [])
     );

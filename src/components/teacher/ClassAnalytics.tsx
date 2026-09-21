@@ -8,7 +8,6 @@ import {
   CartesianGrid,
   Tooltip,
   ResponsiveContainer,
-  Legend,
   Cell
 } from 'recharts';
 import {
@@ -16,7 +15,6 @@ import {
   Users,
   CheckCircle2,
   AlertCircle,
-  Clock,
   TrendingUp,
   Filter,
   ArrowUpRight,

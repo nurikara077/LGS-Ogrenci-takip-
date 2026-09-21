@@ -1,21 +1,24 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { useApp } from '../../context/AppContext';
 import { DailyTask } from '../../types';
 import { 
   CheckCircle2, 
   Calendar, 
-  Clock, 
   BookOpen, 
   AlertTriangle, 
   Check, 
   PlusCircle, 
   Filter,
-  Search,
-  ChevronRight
+  Search
 } from 'lucide-react';
 import { StudyRecordModal } from './StudyRecordModal';
 
-export const StudentTasksView: React.FC = () => {
+interface StudentTasksViewProps {
+  // Optional filter to pre-select on mount (e.g. navigating here from an overdue-tasks badge/notification)
+  initialFilter?: 'ALL' | 'TODAY' | 'OVERDUE' | 'COMPLETED';
+}
+
+export const StudentTasksView: React.FC<StudentTasksViewProps> = ({ initialFilter }) => {
   const { 
     currentUser, 
     studentProfiles, 
@@ -33,6 +36,13 @@ export const StudentTasksView: React.FC = () => {
 
   // Filters: 'ALL' | 'TODAY' | 'OVERDUE' | 'COMPLETED'
   const [activeFilter, setActiveFilter] = useState<'ALL' | 'TODAY' | 'OVERDUE' | 'COMPLETED'>('ALL');
+
+  // Apply a requested initial filter (e.g. from the overdue-tasks badge navigation)
+  useEffect(() => {
+    if (initialFilter) {
+      setActiveFilter(initialFilter);
+    }
+  }, [initialFilter]);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedSubjectFilter, setSelectedSubjectFilter] = useState('ALL');
 

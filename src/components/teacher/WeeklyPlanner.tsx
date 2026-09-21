@@ -5,13 +5,9 @@ import {
   ChevronLeft,
   ChevronRight,
   Plus,
-  Sparkles,
-  Clock,
-  CheckCircle2,
   Lock,
   Trash2,
   Edit2,
-  BookOpen,
   Wand2,
   X,
   Check,
@@ -306,13 +302,13 @@ export const WeeklyPlanner: React.FC<WeeklyPlannerProps> = ({ initialStudentId }
 
       const subId = res?.subjectId || currentTeacherProfile?.branchSubjectId || 'sub-mat';
 
-      daysList.forEach((day) => {
+      for (const day of daysList) {
         if (currentP > wizardEndPage) return;
         const pStart = currentP;
         const pEnd = Math.min(wizardEndPage, currentP + pagesPerDay - 1);
         currentP = pEnd + 1;
 
-        addDailyTask({
+        await addDailyTask({
           ...(weeklyPlans.find((plan) =>
             plan.studentId === selectedStudentId
             && plan.weekStartDate === DEFAULT_SIMULATION_WEEK_START
@@ -336,7 +332,7 @@ export const WeeklyPlanner: React.FC<WeeklyPlannerProps> = ({ initialStudentId }
           description: `${res?.title || 'Kaynak'} otomatik dağıtılan ödev (Sayfa ${pStart}-${pEnd}).`,
           autoExpandScope: true,
         });
-      });
+      }
 
       setShowWizard(false);
       setToastMessage('Sayfalar haftanın günlerine otomatik olarak başarıyla dağıtıldı!');

@@ -1,16 +1,8 @@
 import React, { useState } from 'react';
 import { useApp } from '../../context/AppContext';
 import { 
-  BarChart3, 
-  Calendar, 
-  TrendingUp, 
   AlertTriangle, 
-  CheckCircle2, 
-  Clock, 
-  Users, 
-  BookOpen, 
-  ArrowUpRight,
-  Filter
+  ArrowUpRight
 } from 'lucide-react';
 
 interface TeacherReportsProps {

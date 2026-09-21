@@ -3,12 +3,7 @@ import { useApp } from '../../context/AppContext';
 import { 
   BarChart3, 
   Flame, 
-  Clock, 
-  CheckCircle2, 
-  Award, 
-  Sparkles, 
-  Calendar,
-  BookOpen
+  Clock
 } from 'lucide-react';
 
 export const StudentPerformanceView: React.FC = () => {

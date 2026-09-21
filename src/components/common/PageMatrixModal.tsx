@@ -1,14 +1,8 @@
 import React, { useState } from 'react';
 import { useApp } from '../../context/AppContext';
 import { 
-  BookOpen, 
   X, 
-  CheckCircle, 
-  AlertCircle, 
-  Clock, 
-  User, 
   FileText, 
-  Check, 
   Calendar 
 } from 'lucide-react';
 import { DailyTask, Resource, ResourceTopic, StudyRecord } from '../../types';

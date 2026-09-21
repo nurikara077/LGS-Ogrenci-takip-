@@ -289,7 +289,156 @@ export const TeacherTasksView: React.FC<TeacherTasksViewProps> = ({ onSelectStud
 
       {/* Tasks Table */}
       <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
-        <div className="overflow-x-auto">
+        {filteredTasks.length === 0 ? (
+          <div className="px-6 py-12 text-center text-slate-500">
+            <BookOpen className="w-10 h-10 text-slate-300 mx-auto mb-3" />
+            <p className="font-semibold text-slate-700">Seçilen kriterlere uygun ödev bulunamadı.</p>
+            <p className="text-xs text-slate-500 mt-1">Farklı bir filtre seçebilir veya "Yeni Ödev Ver" butonunu kullanabilirsiniz.</p>
+          </div>
+        ) : (
+          <>
+            {/* Mobile card view (< sm) */}
+            <div className="sm:hidden divide-y divide-slate-100">
+              {filteredTasks.map((task) => {
+                const studentProfile = studentProfiles.find((s) => s.id === task.studentId);
+                const studentUser = users.find((u) => u.id === studentProfile?.userId);
+                const res = resources.find((r) => r.id === task.resourceId);
+                const studentClass = classes.find((classItem) => classItem.id === studentProfile?.classId);
+                const calc = getTaskRealization(task.id);
+                const dueDate = task.dueDate || task.taskDate;
+                const isOverdue = dueDate < todayStr && !task.isCompleted && calc.verificationStatus !== 'VERIFIED';
+                const canDelete =
+                  !task.isCompleted &&
+                  calc.verificationStatus !== 'VERIFIED' &&
+                  (task.status === undefined || task.status === 'PLANNED') &&
+                  !studyRecords.some((record) => record.dailyTaskId === task.id && record.isDeleted !== true);
+                const resourceDisplayName = res
+                  ? [res.publisher, res.gradeLevel ? `${res.gradeLevel}. Sınıf` : '', res.title]
+                    .filter(Boolean)
+                    .join(' ')
+                  : '';
+
+                return (
+                  <div key={task.id} className="p-4 space-y-3">
+                    <div className="flex items-center gap-2.5">
+                      <img
+                        src={studentUser?.avatarUrl || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150'}
+                        alt={studentUser?.fullName || 'Öğrenci'}
+                        className="w-8 h-8 rounded-full object-cover border border-slate-200 shrink-0"
+                      />
+                      <div className="min-w-0 flex-1">
+                        <button
+                          onClick={() => onSelectStudent && onSelectStudent(task.studentId)}
+                          className="font-semibold text-slate-900 hover:text-blue-600 transition-colors text-left text-sm truncate block w-full"
+                        >
+                          {studentUser?.fullName || 'Öğrenci'}
+                        </button>
+                        <div className="text-[11px] text-slate-500">
+                          {studentClass?.name || 'Özel Öğrenci'}
+                        </div>
+                      </div>
+                      <div className="shrink-0">
+                        {calc.verificationStatus === 'VERIFIED' ? (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-100 text-emerald-800 border border-emerald-300">
+                            <Check className="w-3 h-3" />
+                            Doğrulandı
+                          </span>
+                        ) : calc.verificationStatus === 'REJECTED' ? (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-rose-100 text-rose-800 border border-rose-300">
+                            <XCircle className="w-3 h-3" />
+                            Yapılmadı
+                          </span>
+                        ) : isOverdue ? (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-rose-50 text-rose-700 border border-rose-200">
+                            <AlertTriangle className="w-3 h-3" />
+                            Gecikmiş
+                          </span>
+                        ) : task.isCompleted || calc.actualQuestions > 0 ? (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-100 text-amber-800 border border-amber-300">
+                            <Clock className="w-3 h-3" />
+                            Bekliyor
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-700 border border-slate-200">
+                            Planlandı
+                          </span>
+                        )}
+                      </div>
+                    </div>
+
+                    <div>
+                      {res ? (
+                        <div className="font-medium text-slate-800 text-sm whitespace-normal break-words" title={resourceDisplayName}>
+                          {resourceDisplayName}
+                        </div>
+                      ) : (
+                        <span className="text-xs text-slate-400 italic">Serbest Görev</span>
+                      )}
+                      {task.startPage !== undefined && task.endPage !== undefined && (
+                        <div className="text-xs font-medium text-slate-700 mt-0.5">
+                          Sayfa {Math.min(task.startPage, task.endPage)}–{Math.max(task.startPage, task.endPage)}
+                        </div>
+                      )}
+                      {task.description && (
+                        <div className="text-xs text-slate-600 mt-0.5 whitespace-normal break-words">
+                          {task.description}
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="flex items-center justify-between text-xs text-slate-600">
+                      <span className={isOverdue ? 'text-rose-600 font-bold flex items-center gap-1' : ''}>
+                        {isOverdue && <AlertTriangle className="w-3.5 h-3.5" />}
+                        Son Tarih: {dueDate}
+                      </span>
+                      <span className="font-semibold text-slate-800">
+                        {calc.actualQuestions} / {task.targetQuestionCount || 0} soru
+                      </span>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-2">
+                      {calc.verificationStatus !== 'VERIFIED' && (
+                        <button
+                          onClick={() => handleVerify(task.id)}
+                          className="px-2 py-2 text-emerald-700 hover:bg-emerald-50 rounded-lg border border-emerald-200 transition-colors flex items-center justify-center gap-1 text-xs font-medium"
+                        >
+                          <Check className="w-3.5 h-3.5" />
+                          Doğrula
+                        </button>
+                      )}
+                      {calc.verificationStatus !== 'REJECTED' && (
+                        <button
+                          onClick={() => handleReject(task.id)}
+                          className="px-2 py-2 text-rose-700 hover:bg-rose-50 rounded-lg border border-rose-200 transition-colors flex items-center justify-center gap-1 text-xs font-medium"
+                        >
+                          <XCircle className="w-3.5 h-3.5" />
+                          Yapılmadı
+                        </button>
+                      )}
+                      <button
+                        onClick={() => handleEditTask(task)}
+                        className="px-2 py-2 text-blue-700 hover:bg-blue-50 rounded-lg border border-blue-200 transition-colors flex items-center justify-center gap-1 text-xs font-medium"
+                      >
+                        <Edit3 className="w-3.5 h-3.5" />
+                        Düzenle
+                      </button>
+                      {canDelete && (
+                        <button
+                          onClick={() => handleDelete(task)}
+                          className="px-2 py-2 text-rose-700 hover:bg-rose-50 rounded-lg border border-rose-200 transition-colors flex items-center justify-center gap-1 text-xs font-medium"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                          Sil
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* Desktop table view (sm and up) */}
+            <div className="hidden sm:block overflow-x-auto">
           <table className="w-full text-left text-sm">
             <thead className="bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-600 uppercase tracking-wider">
               <tr>
@@ -304,16 +453,7 @@ export const TeacherTasksView: React.FC<TeacherTasksViewProps> = ({ onSelectStud
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {filteredTasks.length === 0 ? (
-                <tr>
-                  <td colSpan={8} className="px-6 py-12 text-center text-slate-500">
-                    <BookOpen className="w-10 h-10 text-slate-300 mx-auto mb-3" />
-                    <p className="font-semibold text-slate-700">Seçilen kriterlere uygun ödev bulunamadı.</p>
-                    <p className="text-xs text-slate-500 mt-1">Farklı bir filtre seçebilir veya "Yeni Ödev Ver" butonunu kullanabilirsiniz.</p>
-                  </td>
-                </tr>
-              ) : (
-                filteredTasks.map((task) => {
+              {filteredTasks.map((task) => {
                   const studentProfile = studentProfiles.find((s) => s.id === task.studentId);
                   const studentUser = users.find((u) => u.id === studentProfile?.userId);
                   const res = resources.find((r) => r.id === task.resourceId);
@@ -501,11 +641,12 @@ export const TeacherTasksView: React.FC<TeacherTasksViewProps> = ({ onSelectStud
                       </td>
                     </tr>
                   );
-                })
-              )}
+                })}
             </tbody>
           </table>
-        </div>
+            </div>
+          </>
+        )}
       </div>
 
       {/* Task Creation & Revision Modal */}

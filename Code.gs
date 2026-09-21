@@ -3259,6 +3259,16 @@ function createAuthorizationContext(userId) {
       return row;
     }
     if (actor.role === "TEACHER") {
+      // Narrow gate: a teacher may create their own PRIVATE_TUTOR student, never a class-assigned one.
+      if (entity === "Ogrenciler") {
+        if (action !== "create" || field(row, ["classId", "sinifId"])) throw new Error("Öğretmen yazma yetkisi yok.");
+        return row;
+      }
+      if (entity === "OgretmenOgrenciIliskileri") {
+        if (action !== "create" || String(row.relationType || row.iliskiTuru || "") !== "PRIVATE_TUTOR"
+          || field(row, SCOPE_TEACHER_FIELDS) !== teacherIds[0]) throw new Error("Öğretmen yazma yetkisi yok.");
+        return row;
+      }
       if (["HaftalikPlanlar", "Gorevler", "OgrenciKaynakAtamalari"].indexOf(entity) === -1
         || studentIds.indexOf(field(row, SCOPE_STUDENT_FIELDS)) === -1) throw new Error("Öğretmen yazma yetkisi yok.");
       if (entity === "Gorevler" && teacherIds.indexOf(field(row, SCOPE_TEACHER_FIELDS)) === -1) throw new Error("Başka öğretmenin görevi değiştirilemez.");
@@ -3358,9 +3368,24 @@ function handleAuthorizedRequest(body, verifiedAssertion) {
     const candidate = Object.assign({}, current || {}, prepared);
     const relationType = String(candidate.relationType || candidate.iliskiTuru || "");
     if (relationType === "PRIVATE_TUTOR" && parseLookupBoolean(candidate.isActive, true)) {
-      if (auth.actor.role !== "INSTITUTE_ADMIN") throw new Error("Bireysel öğrenci atamasını yalnızca kurum yöneticisi yapabilir.");
+      const isOwnTeacherCreation = auth.actor.role === "TEACHER" && action === "create";
+      if (auth.actor.role !== "INSTITUTE_ADMIN" && !isOwnTeacherCreation) {
+        throw new Error("Bireysel öğrenci atamasını yalnızca kurum yöneticisi yapabilir.");
+      }
+      if (isOwnTeacherCreation) {
+        if (!auth.teacherIds[0]) throw new Error("Öğretmen profili bulunamadı.");
+        // A teacher can only ever create the PRIVATE_TUTOR relation for their own verified profile,
+        // never for another teacherId supplied by the client.
+        prepared.teacherId = auth.teacherIds[0];
+        delete prepared.ogretmenId;
+        candidate.teacherId = auth.teacherIds[0];
+        delete candidate.ogretmenId;
+      }
       const teacherId = auth.field(candidate, SCOPE_TEACHER_FIELDS);
       const studentId = auth.field(candidate, SCOPE_STUDENT_FIELDS);
+      if (isOwnTeacherCreation && teacherId !== auth.teacherIds[0]) {
+        throw new Error("Başka öğretmen adına bireysel öğrenci ataması yapılamaz.");
+      }
       const teacher = auth.rows("Ogretmenler").find(function(row) { return auth.id(row) === teacherId; });
       const student = auth.rows("Ogrenciler").find(function(row) { return auth.id(row) === studentId; });
       const teacherUser = teacher && auth.rows("Kullanicilar").find(function(row) {

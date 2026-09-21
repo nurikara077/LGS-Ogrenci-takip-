@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useApp } from '../../context/AppContext';
-import { Calendar, CheckCircle2, Clock, BookOpen } from 'lucide-react';
+import { Calendar, CheckCircle2 } from 'lucide-react';
 import { StudyRecordModal } from './StudyRecordModal';
 import { DailyTask } from '../../types';
 

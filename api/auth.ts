@@ -469,7 +469,13 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         )
         : localStoreUsers;
       const actor = actorUsers.find((row) => String(row.id) === actorId && parseBoolean(row.isActive, true));
-      if (!actor || actor.role !== 'INSTITUTE_ADMIN') return res.status(403).json({success: false, error: 'User creation is restricted to administrators.'});
+      if (!actor || (actor.role !== 'INSTITUTE_ADMIN' && actor.role !== 'TEACHER')) {
+        return res.status(403).json({success: false, error: 'User creation is restricted to administrators.'});
+      }
+      // A teacher may only ever provision their own PRIVATE_TUTOR student account, never another teacher/admin account.
+      if (actor.role === 'TEACHER' && role !== 'STUDENT') {
+        return res.status(403).json({success: false, error: 'Öğretmen yalnızca kendi özel öğrencisi için hesap oluşturabilir.'});
+      }
       const actorOrganizations = [actor.organizationId, actor.institutionId, actor.kurumId]
         .filter((value) => value != null && String(value).trim() !== '')
         .map(canonicalOrganizationId);

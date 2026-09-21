@@ -1,6 +1,6 @@
 import React from 'react';
 import { useApp } from '../../context/AppContext';
-import { X, Bell, CheckCircle2, AlertTriangle, Info, Calendar } from 'lucide-react';
+import { X, Bell } from 'lucide-react';
 
 interface NotificationsModalProps {
   isOpen: boolean;

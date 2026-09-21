@@ -153,7 +153,50 @@ export const InstituteDashboard: React.FC<InstituteDashboardProps> = ({ onSelect
           </div>
         </div>
 
-        <div className="overflow-x-auto">
+        {/* Mobile card view (< sm) */}
+        <div className="sm:hidden divide-y divide-slate-100">
+          {institutionClasses.map((cls) => {
+            const sInClass = studentProfiles.filter((s) => s.classId === cls.id);
+            const sIds = sInClass.map((s) => s.id);
+            const classTasks = dailyTasks.filter((t) => sIds.includes(t.studentId));
+            const classCompleted = classTasks.filter((t) => t.isCompleted).length;
+            const rate = classTasks.length > 0 ? Math.round((classCompleted / classTasks.length) * 100) : 0;
+
+            return (
+              <div
+                key={cls.id}
+                onClick={() => onSelectClass(cls.id)}
+                className="p-4 space-y-3 active:bg-slate-50 cursor-pointer"
+              >
+                <div className="flex items-center gap-2">
+                  <span className="w-8 h-8 rounded-lg bg-purple-100 text-purple-700 font-bold text-xs flex items-center justify-center shrink-0">
+                    {cls.name}
+                  </span>
+                  <span className="font-bold text-slate-900 text-sm truncate">{cls.name} Sınıfı</span>
+                </div>
+                <div className="text-xs text-slate-600">
+                  <span className="font-semibold text-slate-700">{sInClass.length} Öğrenci</span>
+                  <span className="mx-1.5 text-slate-300">•</span>
+                  <span>Matematik, Türkçe, Fen Bilimleri</span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <span className="text-xs font-bold text-slate-800 shrink-0">%{rate}</span>
+                  <div className="flex-1 bg-slate-100 h-2 rounded-full overflow-hidden">
+                    <div
+                      className={`h-full rounded-full ${rate >= 70 ? 'bg-emerald-500' : 'bg-amber-500'}`}
+                      style={{ width: `${rate}%` }}
+                    />
+                  </div>
+                </div>
+                <button className="w-full px-3 py-2 text-xs font-semibold text-purple-700 bg-purple-50 hover:bg-purple-100 rounded-lg inline-flex items-center justify-center gap-1 transition-colors">
+                  Sınıf Detayı <ChevronRight className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            );
+          })}
+        </div>
+
+        <div className="hidden sm:block overflow-x-auto">
           <table className="w-full text-left text-sm">
             <thead>
               <tr className="bg-slate-50 border-b border-slate-200 text-xs text-slate-500 font-semibold uppercase">

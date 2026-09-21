@@ -2,14 +2,9 @@ import React, { useState, useEffect } from 'react';
 import { useApp } from '../../context/AppContext';
 import { 
   X, 
-  CheckCircle, 
-  Clock, 
-  Target, 
-  BookOpen, 
   Plus, 
   Minus, 
-  Sparkles,
-  HelpCircle
+  Sparkles
 } from 'lucide-react';
 import { DailyTask } from '../../types';
 import { DEFAULT_SIMULATION_DATE } from '../../utils/dateUtils';
@@ -237,7 +232,7 @@ export const StudyRecordModal: React.FC<StudyRecordModalProps> = ({ isOpen, onCl
             <label className="block text-xs font-semibold text-slate-700 mb-2">
               Ne Kadar Süre Çalıştın? <span className="text-slate-400 font-normal">(Dakika)</span>
             </label>
-            <div className="grid grid-cols-4 gap-2 mb-2">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mb-2">
               {[20, 30, 45, 60].map((mins) => (
                 <button
                   key={mins}
@@ -336,7 +331,7 @@ export const StudyRecordModal: React.FC<StudyRecordModalProps> = ({ isOpen, onCl
           </div>
 
           {/* Actions */}
-          <div className="pt-3 border-t border-slate-100 flex items-center justify-end gap-2.5">
+          <div className="pt-3 border-t border-slate-100 flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-2.5">
             <button
               type="button"
               onClick={onClose}

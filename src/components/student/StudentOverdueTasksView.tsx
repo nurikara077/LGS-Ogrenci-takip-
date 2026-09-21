@@ -4,13 +4,11 @@ import { DailyTask } from '../../types';
 import { 
   AlertTriangle, 
   Clock, 
-  BookOpen, 
   Calendar, 
   CheckCircle2, 
   Search, 
   PlusCircle, 
-  ChevronRight,
-  Sparkles
+  ChevronRight
 } from 'lucide-react';
 import { StudyRecordModal } from './StudyRecordModal';
 import { DEFAULT_SIMULATION_DATE } from '../../utils/dateUtils';

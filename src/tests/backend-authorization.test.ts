@@ -95,6 +95,18 @@ function response() {
 function cookie(id: string) {
   const res = response(); issueSession(res, {id}); return res.headers['Set-Cookie'].split(';')[0];
 }
+// api/auth.ts create-user looks the actor up via a real Sheets 'get' request; mock it against
+// the same fixture users so the actor lookup reflects the requesting session id.
+function actorLookupFetch(f: ReturnType<typeof fixture>) {
+  return vi.fn(async (_url: string, options?: RequestInit) => {
+    const request = JSON.parse(String(options?.body));
+    if (request.action === 'get' && request.entity === 'Kullanicilar') {
+      const found = f.tables.Kullanicilar.find((row) => row.id === request.id);
+      return {ok: true, json: async () => ({success: true, data: found})};
+    }
+    return {ok: true, json: async () => ({success: true, data: null})};
+  });
+}
 beforeEach(() => {
   vi.stubEnv('AUTH_SESSION_SECRET', 'local-test-secret');
   vi.stubEnv('GOOGLE_SHEETS_API_TOKEN', 'service-secret');
@@ -223,15 +235,98 @@ describe('trusted session boundary', () => {
     });
     expect(duplicate.success).toBe(false);
   });
+  it('lets a teacher create their own classId-less private student but blocks institutional students', () => {
+    const f = fixture();
+    f.tables.Kullanicilar.push({id: 'new-private-user', role: 'STUDENT', organizationId: 'a', isActive: true});
+    f.tables.Kullanicilar.push({id: 'new-institutional-user', role: 'STUDENT', organizationId: 'a', isActive: true});
+    const privateStudent = f.request('teacher-a', {
+      action: 'create', entity: 'Ogrenciler',
+      data: {id: 'new-private-student', userId: 'new-private-user', organizationId: 'a'},
+    });
+    expect(privateStudent.success).toBe(true);
+
+    const institutionalStudent = f.request('teacher-a', {
+      action: 'create', entity: 'Ogrenciler',
+      data: {id: 'new-institutional-student', userId: 'new-institutional-user', organizationId: 'a', classId: 'class-1'},
+    });
+    expect(institutionalStudent.success).toBe(false);
+  });
+  it('lets a teacher link their own PRIVATE_TUTOR relation and forces the server-verified teacherId', () => {
+    const f = fixture();
+    f.tables.Kullanicilar.push({id: 'private-user', role: 'STUDENT', organizationId: 'a', isActive: true});
+    f.tables.Ogrenciler.push({id: 'private-student', userId: 'private-user', organizationId: 'a'});
+
+    const created = f.request('teacher-a', {
+      action: 'create', entity: 'OgretmenOgrenciIliskileri',
+      data: {teacherId: 'ta', studentId: 'private-student', relationType: 'PRIVATE_TUTOR', isActive: true},
+    });
+    expect(created.success).toBe(true);
+    expect(created.data).toMatchObject({
+      teacherId: 'ta', studentId: 'private-student', organizationId: 'a', relationType: 'PRIVATE_TUTOR',
+    });
+  });
+  it("rejects a teacher forging another teacher's id in a PRIVATE_TUTOR relation", () => {
+    const f = fixture();
+    f.tables.Kullanicilar.push({id: 'teacher-b-user', role: 'TEACHER', organizationId: 'a', isActive: true});
+    f.tables.Ogretmenler.push({id: 'tb', userId: 'teacher-b-user', kurumId: 'a', branchSubjectId: 'fen'});
+    f.tables.Kullanicilar.push({id: 'private-user', role: 'STUDENT', organizationId: 'a', isActive: true});
+    f.tables.Ogrenciler.push({id: 'private-student', userId: 'private-user', organizationId: 'a'});
+
+    const result = f.request('teacher-a', {
+      action: 'create', entity: 'OgretmenOgrenciIliskileri',
+      data: {teacherId: 'tb', studentId: 'private-student', relationType: 'PRIVATE_TUTOR', isActive: true},
+    });
+    // The client-supplied teacherId ('tb') must never be trusted; it is force-overridden to the
+    // requesting teacher's own server-verified profile id ('ta').
+    expect(result.success).toBe(true);
+    expect(result.data.teacherId).toBe('ta');
+  });
+  it('rejects a teacher creating a PRIVATE_TUTOR relation for a student in another organization', () => {
+    const f = fixture();
+    const result = f.request('teacher-a', {
+      action: 'create', entity: 'OgretmenOgrenciIliskileri',
+      data: {teacherId: 'ta', studentId: 'sb', relationType: 'PRIVATE_TUTOR', isActive: true},
+    });
+    expect(result.success).toBe(false);
+  });
+  it('rejects a teacher creating a PRIVATE_TUTOR relation for a classId-bearing (institutional) student', () => {
+    const f = fixture();
+    f.tables.Ogrenciler.find((row) => row.id === 'sa')!.classId = 'class-1';
+    const result = f.request('teacher-a', {
+      action: 'create', entity: 'OgretmenOgrenciIliskileri',
+      data: {teacherId: 'ta', studentId: 'sa', relationType: 'PRIVATE_TUTOR', isActive: true},
+    });
+    expect(result.success).toBe(false);
+  });
   it('requires a session to create accounts', async () => {
     const fetch = vi.fn(); vi.stubGlobal('fetch', fetch); const res = response();
     await authHandler({method: 'POST', body: {action: 'create-user', fullName: 'X', role: 'STUDENT'}}, res);
     expect(res.statusCode).toBe(401); expect(fetch).not.toHaveBeenCalled();
   });
-  it('denies teacher account provisioning regardless of body role', async () => {
-    vi.stubGlobal('fetch', vi.fn(async () => ({ok: true, json: async () => ({success: true, data: fixture().tables.Kullanicilar})})));
+  it('allows a teacher to provision only their own PRIVATE_TUTOR student account', async () => {
+    const f = fixture();
+    vi.stubGlobal('fetch', actorLookupFetch(f));
     const res = response();
-    await authHandler({method: 'POST', headers: {cookie: cookie('teacher-a')}, body: {action: 'create-user', fullName: 'X', role: 'STUDENT', organizationId: 'a'}}, res);
+    await authHandler({method: 'POST', headers: {cookie: cookie('teacher-a')}, body: {
+      action: 'create-user', id: 'user-private-student', fullName: 'Özel Öğrenci', role: 'STUDENT',
+    }}, res);
+    expect(res.statusCode).toBe(200);
+    expect(res.body.user).toMatchObject({id: 'user-private-student', role: 'STUDENT'});
+  });
+  it('denies teacher account provisioning regardless of body role', async () => {
+    const f = fixture();
+    vi.stubGlobal('fetch', actorLookupFetch(f));
+    const res = response();
+    await authHandler({method: 'POST', headers: {cookie: cookie('teacher-a')}, body: {action: 'create-user', fullName: 'X', role: 'TEACHER', organizationId: 'a'}}, res);
+    expect(res.statusCode).toBe(403);
+  });
+  it('denies a teacher from provisioning a student for a different organization', async () => {
+    const f = fixture();
+    vi.stubGlobal('fetch', actorLookupFetch(f));
+    const res = response();
+    await authHandler({method: 'POST', headers: {cookie: cookie('teacher-a')}, body: {
+      action: 'create-user', fullName: 'Yabancı Kurum', role: 'STUDENT', organizationId: 'b',
+    }}, res);
     expect(res.statusCode).toBe(403);
   });
   it('denies changing a different account password even with a valid session', async () => {

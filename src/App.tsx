@@ -7,14 +7,12 @@ import { StudentDetail } from './components/teacher/StudentDetail';
 import { WeeklyPlanner } from './components/teacher/WeeklyPlanner';
 import { ResourcesView } from './components/teacher/ResourcesView';
 import { TeacherReports } from './components/teacher/TeacherReports';
-import { ClassAnalytics } from './components/teacher/ClassAnalytics';
 import { TeacherTasksView } from './components/teacher/TeacherTasksView';
 import { StudentDashboard } from './components/student/StudentDashboard';
 import { StudentTasksView } from './components/student/StudentTasksView';
 import { StudentWeeklyProgram } from './components/student/StudentWeeklyProgram';
 import { StudentResourcesView } from './components/student/StudentResourcesView';
 import { StudentPerformanceView } from './components/student/StudentPerformanceView';
-import { StudentOverdueTasksView } from './components/student/StudentOverdueTasksView';
 import { InstituteDashboard } from './components/admin/InstituteDashboard';
 import { AdminTeachersView } from './components/admin/AdminTeachersView';
 import { AdminClassesView } from './components/admin/AdminClassesView';
@@ -33,6 +31,8 @@ function MainAppContent() {
   const [selectedStudentId, setSelectedStudentId] = useState<string | null>(null);
   const [selectedClassId, setSelectedClassId] = useState<string | null>(null);
   const [isNotificationsOpen, setIsNotificationsOpen] = useState<boolean>(false);
+  // Requested initial filter for student-tasks (e.g. arriving from the overdue-tasks badge)
+  const [studentTasksInitialFilter, setStudentTasksInitialFilter] = useState<'OVERDUE' | null>(null);
 
   // Sync default tab when user switches role or logs in
   useEffect(() => {
@@ -76,6 +76,11 @@ function MainAppContent() {
     setActiveTab('admin-class-detail');
   };
 
+  const handleNavigateToOverdueTasks = () => {
+    setStudentTasksInitialFilter('OVERDUE');
+    setActiveTab('student-tasks');
+  };
+
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900 flex flex-col font-sans antialiased selection:bg-blue-100 selection:text-blue-900">
       {/* Top Navigation */}
@@ -85,8 +90,10 @@ function MainAppContent() {
           setActiveTab(tab);
           if (tab !== 'student-detail') setSelectedStudentId(null);
           if (tab !== 'admin-class-detail') setSelectedClassId(null);
+          if (tab !== 'student-tasks') setStudentTasksInitialFilter(null);
         }}
         onOpenNotifications={() => setIsNotificationsOpen(true)}
+        onNavigateToOverdueTasks={handleNavigateToOverdueTasks}
       />
 
       {/* Main Content Area */}
@@ -134,17 +141,13 @@ function MainAppContent() {
           <TeacherReports onSelectStudent={handleSelectStudent} />
         )}
 
-        {activeTab === 'teacher-analytics' && (
-          <ClassAnalytics onSelectStudent={handleSelectStudent} />
-        )}
-
         {/* STUDENT VIEWS */}
         {activeTab === 'student-dashboard' && (
           <StudentDashboard onNavigateTab={setActiveTab} />
         )}
 
         {activeTab === 'student-tasks' && (
-          <StudentTasksView />
+          <StudentTasksView initialFilter={studentTasksInitialFilter || undefined} />
         )}
 
         {activeTab === 'student-weekly' && (
@@ -153,10 +156,6 @@ function MainAppContent() {
 
         {activeTab === 'student-resources' && (
           <StudentResourcesView />
-        )}
-
-        {activeTab === 'student-overdue' && (
-          <StudentOverdueTasksView onNavigateTab={setActiveTab} />
         )}
 
         {activeTab === 'student-performance' && (
@@ -194,21 +193,13 @@ function MainAppContent() {
           <TeacherTasksView onSelectStudent={handleSelectStudent} />
         )}
 
-        {activeTab === 'admin-progress' && (
-          <ClassDetailView
-            classId={selectedClassId || 'class-8a'}
-            onBack={() => setActiveTab('admin-dashboard')}
-            onSelectStudent={handleSelectStudent}
-          />
-        )}
-
         {activeTab === 'admin-reports' && (
           <TeacherReports onSelectStudent={handleSelectStudent} />
         )}
 
-        {activeTab === 'admin-class-detail' && (
+        {activeTab === 'admin-class-detail' && selectedClassId && (
           <ClassDetailView
-            classId={selectedClassId || 'class-8a'}
+            classId={selectedClassId}
             onBack={() => setActiveTab('admin-dashboard')}
             onSelectStudent={handleSelectStudent}
           />
