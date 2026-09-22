@@ -18,6 +18,16 @@ const ALLOWED_ENTITIES = new Set([
   'UygulamaAyarlari',
 ]);
 const PROTECTED_ADMIN_USER_IDS = new Set(['admin-nuri-kara', 'user-admin-kurum']);
+const DATA_MANAGEMENT_OPERATIONS = new Set([
+  'STUDENT_RESOURCE_ASSIGNMENTS',
+  'INSTITUTIONAL_RELATIONS_BY_TEACHER',
+  'INSTITUTIONAL_RELATIONS_ALL',
+]);
+const DATA_MANAGEMENT_CONFIRMATIONS: Record<string, string> = {
+  STUDENT_RESOURCE_ASSIGNMENTS: 'KAYNAK ATAMALARINI TEMİZLE',
+  INSTITUTIONAL_RELATIONS_BY_TEACHER: 'ÖĞRENCİ ATAMALARINI TEMİZLE',
+  INSTITUTIONAL_RELATIONS_ALL: 'TÜM KURUMSAL ATAMALARI TEMİZLE',
+};
 
 function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : 'Google Sheets servisine bağlanılamadı.';
@@ -64,7 +74,29 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   }
   const isSnapshotRequest =
     body?.action === 'snapshot' || body?.action === 'scopedSnapshot';
-  if (!body || typeof body !== 'object' || (!isSnapshotRequest && (typeof body.entity !== 'string' || !ALLOWED_ENTITIES.has(body.entity as typeof ALLOWED_ENTITIES extends Set<infer T> ? T : never)))) {
+  const isDataManagementRequest =
+    body?.action === 'data-management-preview' || body?.action === 'data-management-execute';
+  const operation = body?.data && typeof body.data === 'object' && !Array.isArray(body.data)
+    ? String((body.data as Record<string, unknown>).operation || '')
+    : '';
+  const managementData = body?.data && typeof body.data === 'object' && !Array.isArray(body.data)
+    ? body.data as Record<string, unknown>
+    : {};
+  if (isDataManagementRequest && !DATA_MANAGEMENT_OPERATIONS.has(operation)) {
+    return res.status(400).json({ success: false, error: 'Geçersiz veri yönetimi işlemi.' });
+  }
+  if (isDataManagementRequest) {
+    const expectedEntity = operation === 'STUDENT_RESOURCE_ASSIGNMENTS'
+      ? 'OgrenciKaynakAtamalari' : 'OgretmenOgrenciIliskileri';
+    if (body.entity !== expectedEntity) {
+      return res.status(400).json({ success: false, error: 'Veri yönetimi entity eşleşmiyor.' });
+    }
+  }
+  if (body?.action === 'data-management-execute'
+    && String(managementData.confirmation || '') !== DATA_MANAGEMENT_CONFIRMATIONS[operation]) {
+    return res.status(400).json({ success: false, error: 'Onay metni hatalı.' });
+  }
+  if (!body || typeof body !== 'object' || (!isSnapshotRequest && !isDataManagementRequest && (typeof body.entity !== 'string' || !ALLOWED_ENTITIES.has(body.entity as typeof ALLOWED_ENTITIES extends Set<infer T> ? T : never)))) {
     return res.status(400).json({ success: false, error: 'Geçersiz veya desteklenmeyen entity.' });
   }
 

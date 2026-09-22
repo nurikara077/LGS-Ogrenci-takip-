@@ -53,6 +53,7 @@ import {
 import { LocalStorageDataStore } from '../local/LocalStorageDataStore';
 import { PROTECTED_ADMIN_USER_IDS } from '../../data/productionSeed';
 import { normalizeOrganizationId } from '../../utils/organizationUtils';
+import type { DataManagementOperation, DataManagementPreview, DataManagementResult } from '../../types';
 
 export const GOOGLE_SHEETS_ENTITIES = [
   'Kurumlar', 'Kullanicilar', 'Ogrenciler', 'Ogretmenler', 'Siniflar', 'Dersler',
@@ -81,7 +82,7 @@ export type GoogleInitialSnapshot = {
 };
 
 type ApiRequest = {
-  action: 'list' | 'get' | 'create' | 'update' | 'delete' | 'student-resource-batch-create' | 'resource-delete-preview' | 'resource-delete' | 'snapshot' | 'scopedSnapshot';
+  action: 'list' | 'get' | 'create' | 'update' | 'delete' | 'student-resource-batch-create' | 'resource-delete-preview' | 'resource-delete' | 'data-management-preview' | 'data-management-execute' | 'snapshot' | 'scopedSnapshot';
   entity?: GoogleEntity;
   id?: string;
   data?: RemoteItem;
@@ -1226,6 +1227,35 @@ export class GoogleSheetsDataStore implements IDataStore, IScopedSnapshotProvide
   public notifications: INotificationRepository;
   public auditLogs: IAuditLogRepository;
   public appSettings: IAppSettingsRepository;
+
+  async dataManagementPreview(operation: DataManagementOperation, teacherId?: string): Promise<DataManagementPreview> {
+    const response = await request({
+      action: 'data-management-preview',
+      entity: operation === 'STUDENT_RESOURCE_ASSIGNMENTS'
+        ? 'OgrenciKaynakAtamalari'
+        : 'OgretmenOgrenciIliskileri',
+      data: teacherId ? { operation, teacherId } : { operation },
+    });
+    return extractOne(response) as unknown as DataManagementPreview;
+  }
+
+  async dataManagementExecute(
+    operation: DataManagementOperation,
+    confirmation: string,
+    planToken: string,
+    teacherId?: string,
+  ): Promise<DataManagementResult> {
+    const response = await request({
+      action: 'data-management-execute',
+      entity: operation === 'STUDENT_RESOURCE_ASSIGNMENTS'
+        ? 'OgrenciKaynakAtamalari'
+        : 'OgretmenOgrenciIliskileri',
+      data: teacherId
+        ? { operation, teacherId, confirmation, planToken }
+        : { operation, confirmation, planToken },
+    });
+    return extractOne(response) as unknown as DataManagementResult;
+  }
   private readonly fallback: LocalStorageDataStore;
   private initialSnapshotCache?: { scopeKey: string; expiresAt: number; snapshot: GoogleInitialSnapshot };
   private initialSnapshotInFlight?: { scopeKey: string; promise: Promise<GoogleInitialSnapshot> };

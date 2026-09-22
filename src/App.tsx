@@ -17,6 +17,7 @@ import { InstituteDashboard } from './components/admin/InstituteDashboard';
 import { AdminTeachersView } from './components/admin/AdminTeachersView';
 import { AdminClassesView } from './components/admin/AdminClassesView';
 import { ClassDetailView } from './components/admin/ClassDetailView';
+import { DataManagementView } from './components/admin/DataManagementView';
 import { NotificationsModal } from './components/common/NotificationsModal';
 import { LoginView } from './components/auth/LoginView';
 import { ForcePasswordChangeView } from './components/auth/ForcePasswordChangeView';
@@ -196,6 +197,8 @@ function MainAppContent() {
         {activeTab === 'admin-reports' && (
           <TeacherReports onSelectStudent={handleSelectStudent} />
         )}
+
+        {activeTab === 'admin-data-management' && <DataManagementView />}
 
         {activeTab === 'admin-class-detail' && selectedClassId && (
           <ClassDetailView

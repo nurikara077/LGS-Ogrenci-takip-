@@ -12,7 +12,8 @@ import {
   Sparkles,
   Layers,
   LogOut,
-  AlertTriangle
+  AlertTriangle,
+  Database
 } from 'lucide-react';
 import { DEFAULT_SIMULATION_DATE } from '../utils/dateUtils';
 import { QuickSwitchModal } from './common/QuickSwitchModal';
@@ -285,6 +286,15 @@ export const Navbar: React.FC<NavbarProps> = ({ activeTab, setActiveTab, onOpenN
                   <Layers className="w-4 h-4" />
                   Raporlar
                 </button>
+                <button
+                  onClick={() => setActiveTab('admin-data-management')}
+                  className={`tarhan-nav-link px-3 py-2 rounded-lg text-sm font-medium transition-colors flex items-center gap-1.5 ${
+                    activeTab === 'admin-data-management' ? 'is-active' : ''
+                  }`}
+                >
+                  <Database className="w-4 h-4" />
+                  Veri Yönetimi
+                </button>
               </>
             )}
           </nav>
@@ -490,6 +500,14 @@ export const Navbar: React.FC<NavbarProps> = ({ activeTab, setActiveTab, onOpenN
                 }`}
               >
                 Raporlar
+              </button>
+              <button
+                onClick={() => setActiveTab('admin-data-management')}
+                className={`px-3 py-1.5 rounded-lg text-xs font-medium shrink-0 ${
+                  activeTab === 'admin-data-management' ? 'is-active' : ''
+                }`}
+              >
+                Veri Yönetimi
               </button>
             </>
           )}

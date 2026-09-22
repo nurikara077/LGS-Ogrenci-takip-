@@ -496,7 +496,8 @@ function doPost(e) {
 ================================ */
 
 function isWriteAuthorizationAction(action) {
-  return ["create", "update", "delete", "resource-delete", "student-resource-batch-create"].indexOf(action) !== -1;
+  return ["create", "update", "delete", "resource-delete", "student-resource-batch-create",
+    "data-management-preview", "data-management-execute"].indexOf(action) !== -1;
 }
 
 function assertionBase64UrlDecode(value) {
@@ -3089,6 +3090,133 @@ function deleteResourceSafely(resourceId, actorUserId) {
   }
 }
 
+var DATA_MANAGEMENT_OPERATIONS = {
+  STUDENT_RESOURCE_ASSIGNMENTS: true,
+  INSTITUTIONAL_RELATIONS_BY_TEACHER: true,
+  INSTITUTIONAL_RELATIONS_ALL: true
+};
+
+var DATA_MANAGEMENT_CONFIRMATIONS = {
+  STUDENT_RESOURCE_ASSIGNMENTS: "KAYNAK ATAMALARINI TEM�ZLE",
+  INSTITUTIONAL_RELATIONS_BY_TEACHER: "��RENC� ATAMALARINI TEM�ZLE",
+  INSTITUTIONAL_RELATIONS_ALL: "T�M KURUMSAL ATAMALARI TEM�ZLE"
+};
+
+function dataManagementOrganizationOf(row) {
+  return canonicalOrganizationId(String(
+    row && (row.organizationId || row.institutionId || row.kurumId || "")
+  ).trim());
+}
+
+function dataManagementPlan(operation, organizationId, teacherId, authContext) {
+  if (!DATA_MANAGEMENT_OPERATIONS[operation]) throw new Error("Desteklenmeyen veri y�netimi i�lemi.");
+  var organization = canonicalOrganizationId(organizationId);
+  var belongs = function(entity, row) {
+    if (authContext) {
+      try { return authContext.tenant(entity, row) === organization; } catch (e) { return false; }
+    }
+    return dataManagementOrganizationOf(row) === organization;
+  };
+  var users = listRecords("Kullanicilar");
+  var teachers = listRecords("Ogretmenler");
+  var teacherIds = {};
+  teachers.forEach(function(row) {
+    if (belongs("Ogretmenler", row)) {
+      var profileId = String(row.id || row.ID || "");
+      var userId = String(row.userId || row.kullaniciId || "");
+      if (profileId) teacherIds[profileId] = true;
+      if (userId) teacherIds[userId] = true;
+    }
+  });
+  var selectedTeacher = String(teacherId || "").trim();
+  if (operation === "INSTITUTIONAL_RELATIONS_BY_TEACHER" && (!selectedTeacher || !teacherIds[selectedTeacher])) {
+    throw new Error("��retmen ayn� kurumda bulunamad�.");
+  }
+  var targetEntity = operation === "STUDENT_RESOURCE_ASSIGNMENTS"
+    ? "OgrenciKaynakAtamalari" : "OgretmenOgrenciIliskileri";
+  var targets = listRecords(targetEntity).filter(function(row) {
+    if (!belongs(targetEntity, row)) return false;
+    if (operation === "STUDENT_RESOURCE_ASSIGNMENTS") return true;
+    if (String(row.relationType || row.iliskiTuru || "INSTITUTIONAL").trim().toUpperCase() !== "INSTITUTIONAL") return false;
+    if (operation === "INSTITUTIONAL_RELATIONS_BY_TEACHER") {
+      return String(row.teacherId || row.ogretmenId || "") === selectedTeacher;
+    }
+    return true;
+  });
+  var privateTutorCount = listRecords("OgretmenOgrenciIliskileri").filter(function(row) {
+    return belongs("OgretmenOgrenciIliskileri", row)
+      && String(row.relationType || row.iliskiTuru || "").trim().toUpperCase() === "PRIVATE_TUTOR"
+      && parseLookupBoolean(row.isActive, true);
+  }).length;
+  var protectedCounts = {
+    users: users.filter(function(row) { return belongs("Kullanicilar", row); }).length,
+    teachers: teachers.filter(function(row) { return belongs("Ogretmenler", row); }).length,
+    students: listRecords("Ogrenciler").filter(function(row) { return belongs("Ogrenciler", row); }).length,
+    classes: listRecords("Siniflar").filter(function(row) { return belongs("Siniflar", row); }).length,
+    organizations: listRecords("Kurumlar").filter(function(row) { return canonicalOrganizationId(String(row.id || "")) === organization; }).length,
+    subjects: listRecords("Dersler").filter(function(row) { return !dataManagementOrganizationOf(row) || dataManagementOrganizationOf(row) === organization; }).length,
+    resources: listRecords("Kaynaklar").filter(function(row) { return belongs("Kaynaklar", row); }).length,
+    resourceTopics: listRecords("KaynakKonulari").filter(function(row) { return belongs("KaynakKonulari", row); }).length,
+    teacherClassRelations: listRecords("OgretmenSinifIliskileri").filter(function(row) { return belongs("OgretmenSinifIliskileri", row); }).length
+  };
+  var ids = targets.map(function(row) { return String(row.id || row.ID || ""); }).sort();
+  var fingerprint = [operation, organization, selectedTeacher, ids.join(",")].join("|");
+  return {
+    operation: operation,
+    organizationId: organization,
+    teacherId: operation === "INSTITUTIONAL_RELATIONS_BY_TEACHER" ? selectedTeacher : undefined,
+    targetCount: targets.length,
+    protectedPrivateTutorCount: privateTutorCount,
+    protectedRecords: protectedCounts,
+    planToken: assertionBase64UrlEncode(Utilities.computeHmacSha256Signature(fingerprint, String(PropertiesService.getScriptProperties().getProperty("API_TOKEN") || "data-management"))),
+    targetIds: ids,
+    targetEntity: targetEntity
+  };
+}
+
+function assertDataManagementAdmin(auth, operation) {
+  if (!DATA_MANAGEMENT_OPERATIONS[operation] || auth.actor.role !== "INSTITUTE_ADMIN") {
+    throw new Error("Veri y�netimi i�lemleri yaln�zca kurum y�neticisi taraf�ndan yap�labilir.");
+  }
+}
+
+function dataManagementAudit(auth, operation, plan, cleanedCount) {
+  createRecord("IslemKayitlari", {
+    action: "DATA_MANAGEMENT",
+    operation: operation,
+    organizationId: auth.organizationId,
+    targetCount: plan.targetCount,
+    cleanedCount: cleanedCount,
+    timestamp: new Date().toISOString()
+  });
+}
+
+function executeDataManagement(auth, data) {
+  var operation = String(data.operation || "");
+  assertDataManagementAdmin(auth, operation);
+  if (String(data.confirmation || "") !== DATA_MANAGEMENT_CONFIRMATIONS[operation]) {
+    throw new Error("Onay metni hatal�.");
+  }
+  var lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  try {
+    var latest = dataManagementPlan(operation, auth.organizationId, data.teacherId, auth);
+    if (!data.planToken || String(data.planToken) !== latest.planToken) {
+      throw new Error("�nizleme g�ncel de�il; yeniden �nizleme al�n.");
+    }
+    latest.targetIds.forEach(function(id) {
+      deleteResourceCleanupRows(latest.targetEntity, [id]);
+    });
+    var residual = dataManagementPlan(operation, auth.organizationId, data.teacherId, auth);
+    if (residual.targetCount !== 0) throw new Error("Residual do�rulamas� ba�ar�s�z.");
+    invalidateScopedSnapshotCaches();
+    dataManagementAudit(auth, operation, latest, latest.targetCount);
+    return Object.assign({}, latest, {cleanedCount: latest.targetCount, residualCount: residual.targetCount});
+  } finally {
+    lock.releaseLock();
+  }
+}
+
 
 /*
  * API authorization boundary. authenticatedUserId is supplied only by the
@@ -3330,6 +3458,22 @@ function handleAuthorizedRequest(body, verifiedAssertion) {
     }
     // No shared cache: authorization is re-evaluated against current user/relations.
     return sanitizeSnapshotValue(result);
+  }
+  if (action === "data-management-preview") {
+    assertDataManagementAdmin(auth, String(data.operation || ""));
+    var previewEntity = String(data.operation || "") === "STUDENT_RESOURCE_ASSIGNMENTS"
+      ? "OgrenciKaynakAtamalari" : "OgretmenOgrenciIliskileri";
+    if (entity !== previewEntity) throw new Error("Veri y�netimi entity e�le�miyor.");
+    var preview = dataManagementPlan(String(data.operation || ""), auth.organizationId, data.teacherId, auth);
+    delete preview.targetIds;
+    delete preview.targetEntity;
+    return sanitizeSnapshotValue(preview);
+  }
+  if (action === "data-management-execute") {
+    var executeEntity = String(data.operation || "") === "STUDENT_RESOURCE_ASSIGNMENTS"
+      ? "OgrenciKaynakAtamalari" : "OgretmenOgrenciIliskileri";
+    if (entity !== executeEntity) throw new Error("Veri y�netimi entity e�le�miyor.");
+    return sanitizeSnapshotValue(executeDataManagement(auth, data));
   }
   validateEntity(entity);
   validateProtectedAdminOperation(action, entity, body.id, data);

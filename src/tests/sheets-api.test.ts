@@ -104,7 +104,9 @@ describe('/api/sheets', () => {
         success: true, data: {
           organizations: [],
           users: [{
-            id: 'user-1',
+            id: 'test-admin',
+            role: 'INSTITUTE_ADMIN',
+            organizationId: 'kurum-1',
             passwordHash: 'hash',
             password: 'password',
             accessToken: 'access',
@@ -151,6 +153,24 @@ describe('/api/sheets', () => {
     expect(serialized).not.toContain('apiToken');
     expect(serialized).not.toContain('token');
     expect(serialized).not.toContain('secret');
+  });
+
+  it('snapshot actor fixture içinde yoksa session scope unavailable döndürür', async () => {
+    vi.stubEnv('GOOGLE_SHEETS_API_TOKEN', 'test-token');
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve({
+      ok: true,
+      status: 200,
+      text: () => Promise.resolve(JSON.stringify({
+        success: true,
+        data: { users: [{ id: 'another-user', role: 'INSTITUTE_ADMIN', organizationId: 'kurum-1' }] },
+      })),
+    })));
+
+    const result = response();
+    await handler({ method: 'POST', body: { action: 'snapshot' } }, result);
+
+    expect(result.statusCode).toBe(409);
+    expect(result.body).toEqual({ success: false, error: 'Session scope unavailable.' });
   });
 
   it('normal list action için entity validation devam eder', async () => {

@@ -231,4 +231,15 @@ export interface IDataStore {
   isReady(): Promise<boolean>;
   sync?(): Promise<{ success: boolean; syncedAt: string }>;
   resetToInitial?(): Promise<boolean>;
+
+  dataManagementPreview?(
+    operation: import('../../types').DataManagementOperation,
+    teacherId?: string,
+  ): Promise<import('../../types').DataManagementPreview>;
+  dataManagementExecute?(
+    operation: import('../../types').DataManagementOperation,
+    confirmation: string,
+    planToken: string,
+    teacherId?: string,
+  ): Promise<import('../../types').DataManagementResult>;
 }

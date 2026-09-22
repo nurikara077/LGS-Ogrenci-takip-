@@ -24,6 +24,9 @@ import {
   VerificationStatus,
   AuditLog,
   TaskRevision,
+  DataManagementOperation,
+  DataManagementPreview,
+  DataManagementResult,
 } from '../types';
 import { MigrationService, MigrationSummary, BackupData } from '../services/migrationService';
 import { DEFAULT_SIMULATION_DATE, formatDateInputTR } from '../utils/dateUtils';
@@ -154,6 +157,13 @@ interface AppContextType {
   getResourceDeletionPreview: (resourceId: string) => Promise<ResourceDeletionPreview>;
   deleteResource: (resourceId: string) => Promise<ResourceDeletionResult>;
   archiveResource: (resourceId: string) => Promise<Resource>;
+  dataManagementPreview: (operation: DataManagementOperation, teacherId?: string) => Promise<DataManagementPreview>;
+  dataManagementExecute: (
+    operation: DataManagementOperation,
+    confirmation: string,
+    planToken: string,
+    teacherId?: string,
+  ) => Promise<DataManagementResult>;
   assignResourceToTeacher: (resourceId: string, teacherId: string, assignedBy?: string) => TeacherResource;
   unassignResourceFromTeacher: (resourceId: string, teacherId: string) => void;
   canTeacherAccessResource: (teacherUserIdOrId: string, resourceId: string) => boolean;
@@ -2084,6 +2094,36 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     });
 
     return persistedResource;
+  };
+
+  const dataManagementPreview = async (
+    operation: DataManagementOperation,
+    teacherId?: string,
+  ): Promise<DataManagementPreview> => {
+    if (currentUser.role !== 'INSTITUTE_ADMIN') {
+      throw new Error('Veri yönetimi işlemleri yalnızca kurum yöneticisine açıktır.');
+    }
+    if (!dataStore.dataManagementPreview) {
+      throw new Error('Veri yönetimi Google Sheets sağlayıcısında kullanılabilir.');
+    }
+    return dataStore.dataManagementPreview(operation, teacherId);
+  };
+
+  const dataManagementExecute = async (
+    operation: DataManagementOperation,
+    confirmation: string,
+    planToken: string,
+    teacherId?: string,
+  ): Promise<DataManagementResult> => {
+    if (currentUser.role !== 'INSTITUTE_ADMIN') {
+      throw new Error('Veri yönetimi işlemleri yalnızca kurum yöneticisine açıktır.');
+    }
+    if (!dataStore.dataManagementExecute) {
+      throw new Error('Veri yönetimi Google Sheets sağlayıcısında kullanılabilir.');
+    }
+    const result = await dataStore.dataManagementExecute(operation, confirmation, planToken, teacherId);
+    markGoogleSnapshotDirty();
+    return result;
   };
 
   const getResourceDeletionPreview = async (resourceId: string): Promise<ResourceDeletionPreview> => {
@@ -4723,6 +4763,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         getResourceDeletionPreview,
         deleteResource,
         archiveResource,
+        dataManagementPreview,
+        dataManagementExecute,
         assignResourceToTeacher,
         unassignResourceFromTeacher,
         canTeacherAccessResource,

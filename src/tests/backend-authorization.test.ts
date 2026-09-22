@@ -136,7 +136,20 @@ describe('trusted session boundary', () => {
     await sheetsHandler({method: 'POST', headers: {cookie: value}, body: {action: 'snapshot'}}, res);
     expect(res.statusCode).toBe(401); expect(fetch).not.toHaveBeenCalled();
   });
-  it('overwrites forged service identity and strips the auth-service bypass flag', async () => {
+  it('rejects forged or mismatched scope before any upstream request', async () => {
+    const fetch = vi.fn();
+    vi.stubGlobal('fetch', fetch);
+    const res = response();
+    await sheetsHandler({method: 'POST', headers: {cookie: cookie('teacher-a')}, body: {
+      action: 'scopedSnapshot', authenticatedUserId: 'admin-b', authService: true,
+      actorUserId: 'admin-b', role: 'INSTITUTE_ADMIN', organizationId: 'b',
+      scope: {userId: 'admin-b', role: 'INSTITUTE_ADMIN', organizationId: 'b'},
+    }}, res);
+    expect(res.statusCode).toBe(409);
+    expect(res.body).toEqual({success: false, error: 'Session scope changed.'});
+    expect(fetch).not.toHaveBeenCalled();
+  });
+  it('forwards a matching session scope while ignoring forged service identity fields', async () => {
     const f = fixture(); let forwarded: Row = {};
     vi.stubGlobal('fetch', vi.fn(async (_url, options) => {
       forwarded = JSON.parse(options.body);
@@ -146,7 +159,7 @@ describe('trusted session boundary', () => {
     await sheetsHandler({method: 'POST', headers: {cookie: cookie('teacher-a')}, body: {
       action: 'scopedSnapshot', authenticatedUserId: 'admin-b', authService: true,
       actorUserId: 'admin-b', role: 'INSTITUTE_ADMIN', organizationId: 'b',
-      scope: {userId: 'admin-b', role: 'INSTITUTE_ADMIN', organizationId: 'b'},
+      scope: {userId: 'teacher-a', role: 'TEACHER', organizationId: 'a'},
     }}, res);
     expect(res.statusCode).toBe(200);
     expect(forwarded.authenticatedUserId).toBe('teacher-a'); expect(forwarded).not.toHaveProperty('authService');

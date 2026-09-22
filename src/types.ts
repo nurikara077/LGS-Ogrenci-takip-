@@ -125,6 +125,36 @@ export interface ResourceDeletionResult extends ResourceDeletionPreview {
   archived: boolean;
 }
 
+export type DataManagementOperation =
+  | 'STUDENT_RESOURCE_ASSIGNMENTS'
+  | 'INSTITUTIONAL_RELATIONS_BY_TEACHER'
+  | 'INSTITUTIONAL_RELATIONS_ALL';
+
+export interface DataManagementPreview {
+  operation: DataManagementOperation;
+  organizationId: string;
+  teacherId?: string;
+  targetCount: number;
+  protectedPrivateTutorCount: number;
+  protectedRecords: {
+    users: number;
+    teachers: number;
+    students: number;
+    classes: number;
+    organizations: number;
+    subjects: number;
+    resources: number;
+    resourceTopics: number;
+    teacherClassRelations: number;
+  };
+  planToken: string;
+}
+
+export interface DataManagementResult extends DataManagementPreview {
+  cleanedCount: number;
+  residualCount: number;
+}
+
 export interface TeacherResource {
   id: string;
   institutionId: string;
