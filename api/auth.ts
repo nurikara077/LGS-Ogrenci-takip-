@@ -1,4 +1,4 @@
-import {issueSession, sessionUserId} from './session.js';
+import {clearSession, issueSession, sessionUserId} from './session.js';
 import {pbkdf2Sync, randomBytes, timingSafeEqual} from 'node:crypto';
 
 type VercelRequest = {method?: string; body?: unknown; headers?: Record<string, string | string[] | undefined>};
@@ -354,6 +354,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (!body) {
     return res.status(400).json({success: false, error: 'İstek gövdesi geçerli JSON değil.'});
   }
+  if (body.action === 'logout') {
+    clearSession(res);
+    return res.status(200).json({success: true});
+  }
   if (!process.env.AUTH_SESSION_SECRET || !res.setHeader) {
     return res.status(503).json({success: false, error: 'Session configuration required.'});
   }
@@ -375,7 +379,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         return res.status(401).json({success: false, error: 'Oturum kullanıcısı artık aktif değil.'});
       }
       if (!user) return res.status(401).json({success: false, error: 'Oturum kullanıcısı artık aktif değil.'});
-      return loginSuccess(res, safeUser(user));
+      // Restoring must not reissue an old cookie after a concurrent login/logout.
+      return res.status(200).json({success: true, user: safeUser(user)});
     } catch {
       return res.status(503).json({success: false, error: 'Oturum doğrulanamadı.'});
     }

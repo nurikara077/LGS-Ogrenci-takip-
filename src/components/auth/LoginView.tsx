@@ -218,7 +218,7 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLoginSuccess }) => {
               <h2 className="text-sm font-bold text-slate-900">Hızlı Menü & Kullanıcı Seçimi</h2>
             </div>
             <span className="text-[11px] bg-emerald-50 text-emerald-700 px-2 py-0.5 rounded-full border border-emerald-200 font-medium">
-              {activeStudents.length} Aktif Öğrenci
+              {activeStudents.length} Listelenen Öğrenci
             </span>
           </div>
 

@@ -21,6 +21,7 @@ import {
 import { User } from '../types';
 import { acquireTeacherSaveLock, isUserInOrganization, teacherSaveButtonState } from '../components/admin/AdminTeachersView';
 import { canUseInitialPasswordQuickLogin } from '../components/auth/LoginView';
+import { sessionScopeKey } from '../utils/sessionScope';
 
 const admin: User = {
   id: 'admin-nuri-kara',
@@ -51,6 +52,12 @@ const inactiveStudent: User = {
   fullName: 'Pasif Öğrenci',
   isActive: false,
 };
+
+const studentScopeKey = sessionScopeKey({
+  userId: activeStudent.id,
+  role: 'STUDENT',
+  organizationId: activeStudent.organizationId,
+});
 
 describe('Google Sheets giriş listesi kararlılığı', () => {
   it('kullanıcı sorgusu hata verirse mevcut users ve studentProfiles state değerlerini korur', () => {
@@ -270,9 +277,9 @@ describe('Google Sheets giriş listesi kararlılığı', () => {
           status: 'ACTIVE',
           assignedAt: '2026-09-13T00:00:00.000Z',
         }],
-      });
+      }, studentScopeKey);
 
-      const restored = readStoredGoogleSnapshot();
+      const restored = readStoredGoogleSnapshot(studentScopeKey);
       expect(restored?.users).toEqual([activeStudent]);
       expect(restored?.studentResources?.[0]).toMatchObject({ id: 'sr-1', studentId: 'sp-1' });
       expect(JSON.stringify([...storage.values()])).not.toContain('passwordHash');
@@ -290,7 +297,7 @@ describe('Google Sheets giriş listesi kararlılığı', () => {
 
   it('stale snapshotı çöpe atmadan okunabilir bırakır', () => {
     const storage = new Map<string, string>([
-      ['ogrenci_takip_state_v3_googleSnapshot_v1', JSON.stringify({
+      [`ogrenci_takip_state_v3_googleSnapshot_v1:${studentScopeKey}`, JSON.stringify({
         version: 1,
         savedAt: '2020-01-01T00:00:00.000Z',
         organizations: [], users: [], studentProfiles: [], teacherProfiles: [],
@@ -305,7 +312,7 @@ describe('Google Sheets giriş listesi kararlılığı', () => {
     });
 
     try {
-      const snapshot = readStoredGoogleSnapshot();
+      const snapshot = readStoredGoogleSnapshot(studentScopeKey);
       expect(snapshot?.studentResources).toHaveLength(1);
       expect(isGoogleSnapshotStale(snapshot!)).toBe(true);
     } finally {
@@ -330,7 +337,7 @@ describe('Google Sheets giriş listesi kararlılığı', () => {
     });
 
     try {
-      expect(readStoredGoogleSnapshot()).toBeUndefined();
+      expect(readStoredGoogleSnapshot(studentScopeKey)).toBeUndefined();
     } finally {
       vi.unstubAllGlobals();
     }

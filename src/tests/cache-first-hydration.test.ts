@@ -17,6 +17,7 @@ import {
   User,
   WeeklyPlan,
 } from '../types';
+import { sessionScopeKey } from '../utils/sessionScope';
 
 /**
  * Cache-first hydration tests: teacherProfiles and resources must hydrate
@@ -60,6 +61,12 @@ const resource: Resource = {
   createdAt: '2026-09-01T08:00:00Z',
 };
 
+const teacherScopeKey = sessionScopeKey({
+  userId: teacherUser.id,
+  role: 'TEACHER',
+  organizationId: teacherUser.organizationId,
+});
+
 function createStorageStub() {
   const storage = new Map<string, string>();
   vi.stubGlobal('localStorage', {
@@ -97,8 +104,8 @@ describe('Cache-first hydration (Öğretmenler & Kaynaklar)', () => {
   it('cache mevcutken öğretmenler anında hydrate edilir', () => {
     createStorageStub();
 
-    storeGoogleSnapshot(snapshotPayload());
-    const restored = readStoredGoogleSnapshot();
+    storeGoogleSnapshot(snapshotPayload(), teacherScopeKey);
+    const restored = readStoredGoogleSnapshot(teacherScopeKey);
 
     expect(restored?.teacherProfiles).toEqual([teacherProfile]);
     // Parola özeti asla cache'e yazılmaz.
@@ -108,8 +115,8 @@ describe('Cache-first hydration (Öğretmenler & Kaynaklar)', () => {
   it('cache mevcutken kaynaklar anında hydrate edilir', () => {
     createStorageStub();
 
-    storeGoogleSnapshot(snapshotPayload());
-    const restored = readStoredGoogleSnapshot();
+    storeGoogleSnapshot(snapshotPayload(), teacherScopeKey);
+    const restored = readStoredGoogleSnapshot(teacherScopeKey);
 
     expect(restored?.resources).toEqual([resource]);
   });
@@ -142,8 +149,8 @@ describe('Arka plan senkronizasyonu ve izolasyon', () => {
     createStorageStub();
 
     const staleResource: Resource = { ...resource, title: 'Eski Başlık' };
-    storeGoogleSnapshot(snapshotPayload({ resources: [staleResource] }));
-    expect(readStoredGoogleSnapshot()?.resources[0].title).toBe('Eski Başlık');
+    storeGoogleSnapshot(snapshotPayload({ resources: [staleResource] }), teacherScopeKey);
+    expect(readStoredGoogleSnapshot(teacherScopeKey)?.resources[0].title).toBe('Eski Başlık');
 
     // Arka plan senkronizasyonu yeni snapshot'ı getirdi: cache güncellenir.
     const freshTeacher: TeacherProfile = {
@@ -156,9 +163,9 @@ describe('Arka plan senkronizasyonu ve izolasyon', () => {
     storeGoogleSnapshot(snapshotPayload({
       teacherProfiles: [teacherProfile, freshTeacher],
       resources: [freshResource],
-    }));
+    }), teacherScopeKey);
 
-    const refreshed = readStoredGoogleSnapshot();
+    const refreshed = readStoredGoogleSnapshot(teacherScopeKey);
     expect(refreshed?.resources[0].title).toBe('Yeni Başlık');
     expect(refreshed?.teacherProfiles).toHaveLength(2);
 
@@ -344,12 +351,17 @@ describe('Role-scoped cache storage (per-scope anahtarlar, LRU, quota)', () => {
     expect(readStoredScopedSnapshot('TEACHER:c')?.weeklyPlans[0].id).toBe('wp-c');
   });
 
-  it('eski tek anahtarlı cache geriye dönük okunur, yalnızca kendi kapsamına', () => {
+  it('eski tek anahtarlı cache yanlış kapsamdan okunmaz', () => {
     const storage = createStorageStub();
-    storage.set('ogrenci_takip_state_v3_scopedSnapshot_v1', JSON.stringify({
+    const legacyScopeKey = sessionScopeKey({
+      userId: teacherUser.id,
+      role: 'TEACHER',
+      organizationId: teacherUser.organizationId,
+    });
+    storage.set('ogrenci_takip_state_v3_scopedSnapshot_v2', JSON.stringify({
       version: 1,
       savedAt: '2026-09-16T10:00:00.000Z',
-      scopeKey: 'TEACHER:legacy',
+      scopeKey: legacyScopeKey,
       teacherStudentRelations: [],
       teacherResources: [],
       studentCompletedPages: [],
@@ -360,8 +372,12 @@ describe('Role-scoped cache storage (per-scope anahtarlar, LRU, quota)', () => {
       auditLogs: [],
     }));
 
-    expect(readStoredScopedSnapshot('TEACHER:legacy')?.weeklyPlans[0].id).toBe('wp-legacy');
-    expect(readStoredScopedSnapshot('STUDENT:legacy')).toBeUndefined();
+    expect(readStoredScopedSnapshot(legacyScopeKey)?.weeklyPlans[0].id).toBe('wp-legacy');
+    expect(readStoredScopedSnapshot(sessionScopeKey({
+      userId: 'user-teacher-2',
+      role: 'TEACHER',
+      organizationId: teacherUser.organizationId,
+    }))).toBeUndefined();
   });
 
   it('scopedCollectionsFromSnapshot: cache yoksa boş; TamamlananSayfalar çalışma kayıtlarıyla bağlanır', () => {

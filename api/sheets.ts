@@ -74,6 +74,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
   const actorId = sessionUserId(req);
   if (!actorId) return res.status(401).json({success: false, error: 'Authenticated session required.'});
+  const requestedScope = body.scope as {userId?: string} | undefined;
+  if (requestedScope && requestedScope.userId !== actorId) return res.status(409).json({success: false, error: 'Session scope changed.'});
   res.setHeader('Cache-Control', 'no-store');
 
   const token = process.env.GOOGLE_SHEETS_API_TOKEN;
@@ -137,6 +139,13 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         error: upstreamErrorMessage(payload) || `Google Sheets isteği başarısız oldu (HTTP ${upstream.status}).`,
         upstreamStatus: upstream.status,
       });
+    }
+    if (body.action === 'snapshot' && payload && typeof payload === 'object') {
+      const data = (payload as {data?: {users?: Array<Record<string, unknown>>; scope?: unknown}}).data;
+      const actor = data?.users?.find((user) => user.id === actorId);
+      if (!data || !actor) return res.status(409).json({success: false, error: 'Session scope unavailable.'});
+      const organization = String(actor.organizationId || actor.institutionId || actor.kurumId || 'kurum-1').trim().toLowerCase();
+      data.scope = {userId: actorId, role: actor.role, organizationId: organization === 'org-1' ? 'kurum-1' : organization};
     }
     const safePayload = omitPasswordHash(payload);
     return res.status(200).json(safePayload);

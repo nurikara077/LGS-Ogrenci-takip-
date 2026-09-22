@@ -4,6 +4,9 @@ type VercelResponse = {setHeader?: (name: string, value: string) => void};
 type SafeUser = {id: string};
 const SESSION_COOKIE = 'ogrenci_takip_session';
 const SESSION_MAX_AGE_SECONDS = 60 * 60 * 8;
+export function clearSession(res: VercelResponse): void {
+  res.setHeader?.('Set-Cookie', `${SESSION_COOKIE}=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0`);
+}
 export function issueSession(res: VercelResponse, user: SafeUser): void {
   const secret = process.env.AUTH_SESSION_SECRET;
   if (!secret || !res.setHeader) throw new Error('Session configuration required.');

@@ -1,3 +1,4 @@
+import {sessionScopeKey, SessionGeneration, SESSION_CHANGE_KEY, listenSessionChanges} from '../utils/sessionScope';
 import React, { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import {
   User,
@@ -334,6 +335,7 @@ const AppContext = createContext<AppContextType | undefined>(undefined);
 
 const STORAGE_KEY = 'ogrenci_takip_state_v3';
 const IS_GOOGLE_SHEETS_PROVIDER = (import.meta as ImportMeta & { env?: Record<string, string | undefined> }).env?.VITE_DATA_STORE_PROVIDER === 'GOOGLE_SHEETS';
+const publishSessionChange = () => localStorage.setItem(SESSION_CHANGE_KEY, `${Date.now()}:${Math.random()}`);
 const SESSION_USER_STORAGE_KEY = `${STORAGE_KEY}_sessionUser`;
 const GOOGLE_SNAPSHOT_STORAGE_KEY = `${STORAGE_KEY}_googleSnapshot_v1`;
 const GOOGLE_SNAPSHOT_VERSION = 1;
@@ -344,7 +346,7 @@ export const GOOGLE_SNAPSHOT_MAX_AGE_MS = 24 * 60 * 60 * 1000;
  * the browser so a reload paints instantly, while the fresh scoped snapshot is
  * requested from Google Sheets in the background.
  */
-const SCOPED_SNAPSHOT_STORAGE_KEY = `${STORAGE_KEY}_scopedSnapshot_v1`;
+const SCOPED_SNAPSHOT_STORAGE_KEY = `${STORAGE_KEY}_scopedSnapshot_v2`;
 const SCOPED_SNAPSHOT_VERSION = 1;
 /**
  * Each scope (ROLE:userId) owns its own cache entry so switching between two
@@ -425,7 +427,7 @@ export function buildBootstrapScope(user?: Pick<User, 'id' | 'role' | 'organizat
 }
 
 export function buildBootstrapScopeKey(scope?: DataStoreScope): string {
-  return scope ? `${scope.role}:${scope.userId}` : '';
+  return sessionScopeKey(scope);
 }
 
 /**
@@ -715,9 +717,10 @@ export function sanitizeUsersForStorage(users: User[]): User[] {
   });
 }
 
-export function readStoredGoogleSnapshot(): GoogleSheetsSnapshot | undefined {
+export function readStoredGoogleSnapshot(scopeKey = ''): GoogleSheetsSnapshot | undefined {
   try {
-    const raw = localStorage.getItem(GOOGLE_SNAPSHOT_STORAGE_KEY);
+    if (!scopeKey) return undefined;
+    const raw = localStorage.getItem(`${GOOGLE_SNAPSHOT_STORAGE_KEY}:${scopeKey}`);
     if (!raw) return undefined;
     const parsed = JSON.parse(raw) as Partial<GoogleSheetsSnapshot>;
     const collections = [
@@ -754,17 +757,19 @@ export function readStoredGoogleSnapshot(): GoogleSheetsSnapshot | undefined {
   }
 }
 
-export function storeGoogleSnapshot(snapshot: Omit<GoogleSheetsSnapshot, 'version' | 'savedAt'>): void {
+export function storeGoogleSnapshot(snapshot: Omit<GoogleSheetsSnapshot, 'version' | 'savedAt'>, scopeKey = ''): void {
+  if (!scopeKey) return;
+  const storageKey = `${GOOGLE_SNAPSHOT_STORAGE_KEY}:${scopeKey}`;
   const payload: GoogleSheetsSnapshot = {
     ...snapshot,
     users: sanitizeUsersForStorage(snapshot.users),
     version: GOOGLE_SNAPSHOT_VERSION,
     savedAt: new Date().toISOString(),
   };
-  const temporaryKey = `${GOOGLE_SNAPSHOT_STORAGE_KEY}_pending`;
+  const temporaryKey = `${storageKey}_pending`;
   try {
     localStorage.setItem(temporaryKey, JSON.stringify(payload));
-    localStorage.setItem(GOOGLE_SNAPSHOT_STORAGE_KEY, JSON.stringify(payload));
+    localStorage.setItem(storageKey, JSON.stringify(payload));
     localStorage.removeItem(temporaryKey);
   } catch {
     localStorage.removeItem(temporaryKey);
@@ -899,32 +904,7 @@ export function readLocalBootstrapScopeKey(): string {
 
 function loadLocalArray<T>(suffix: string, seed: T[]): T[] {
   if (IS_GOOGLE_SHEETS_PROVIDER) {
-    const scopedKey = (SCOPED_COLLECTION_SUFFIX_KEYS as Record<string, keyof ScopedBootstrapPayload>)[suffix];
-    if (scopedKey) {
-      // Bootstrap V3: role-scoped collections are read from the scoped cache
-      // only. Without a cache the collection starts empty instead of falling
-      // back to demo seed rows, because Google Sheets owns this data.
-      const scopeKey = readLocalBootstrapScopeKey();
-      if (!scopeKey) return [];
-      const scopedSnapshot = readStoredScopedSnapshot(scopeKey);
-      const scopedCollection = scopedSnapshot?.[scopedKey];
-      return Array.isArray(scopedCollection) ? [...scopedCollection] as T[] : [];
-    }
-    const snapshot = readStoredGoogleSnapshot();
-    const snapshotKey: Record<string, keyof GoogleSheetsSnapshot> = {
-      organizations: 'organizations',
-      users: 'users',
-      studentProfiles: 'studentProfiles',
-      teacherProfiles: 'teacherProfiles',
-      tcr: 'teacherClassRelations',
-      classes: 'classes',
-      subjects: 'subjects',
-      resources: 'resources',
-      topics: 'resourceTopics',
-      studentResources: 'studentResources',
-    };
-    const collection = snapshot?.[snapshotKey[suffix]];
-    return Array.isArray(collection) ? [...collection] as T[] : [...seed];
+    return suffix in SCOPED_COLLECTION_SUFFIX_KEYS ? [] : [...seed];
   }
   const saved = localStorage.getItem(`${STORAGE_KEY}_${suffix}`);
   if (!saved) return [...seed];
@@ -972,9 +952,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return saved || PROTECTED_ADMIN_USER_ID;
   });
 
-  const [isAuthenticated, setIsAuthenticated] = useState<boolean>(() => {
-    return localStorage.getItem(`${STORAGE_KEY}_isAuthenticated`) === 'true';
-  });
+  const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const [verifiedUser, setVerifiedUser] = useState<User>();
+  const sessionGeneration = useRef(new SessionGeneration());
+  const verifiedScopeKey = buildBootstrapScopeKey(buildBootstrapScope(verifiedUser));
+  const [sharedHydratedScope, setSharedHydratedScope] = useState('');
+  const [hydratedScopedKey, setHydratedScopedKey] = useState('');
+  const logoutPending = useRef<Promise<void> | undefined>(undefined);
   const [mustChangePassword, setMustChangePassword] = useState(false);
   const [authPassword, setAuthPassword] = useState('');
 
@@ -1061,6 +1045,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
    * account can inherit another account's in-memory rows.
    */
   const applyScopedCollections = React.useCallback((scopeKey: string) => {
+    setHydratedScopedKey(scopeKey);
     const snapshot = scopeKey ? readStoredScopedSnapshot(scopeKey) : undefined;
     const collections = scopedCollectionsFromSnapshot(snapshot);
     setTeacherStudentRelations(collections.teacherStudentRelations);
@@ -1168,7 +1153,20 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   useEffect(() => {
+    if (!verifiedUser) return;
     if (dataStore === getDataStore() && (import.meta as ImportMeta & { env?: Record<string, string | undefined> }).env?.VITE_DATA_STORE_PROVIDER === 'GOOGLE_SHEETS') {
+      const requestGeneration = sessionGeneration.current.next();
+      const scope = buildBootstrapScope(verifiedUser)!;
+      const scopeKey = buildBootstrapScopeKey(scope);
+      const cached = readStoredGoogleSnapshot(scopeKey);
+      if (cached) {
+        setOrganizations(cached.organizations); setUsers(upsertAuthenticatedUser(cached.users, verifiedUser));
+        setStudentProfiles(cached.studentProfiles); setTeacherProfiles(cached.teacherProfiles);
+        setTeacherClassRelations(cached.teacherClassRelations); setClasses(cached.classes);
+        setSubjects(cached.subjects); setResources(cached.resources); setResourceTopics(cached.resourceTopics);
+        setStudentResources(cached.studentResources || []);
+      }
+      setSharedHydratedScope(scopeKey);
       setSyncStatus('SYNCING');
       const loadWithRetry = async <T,>(load: () => Promise<T>, attempts = 2): Promise<T> => {
         let lastError: unknown;
@@ -1183,14 +1181,15 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       };
 
       const snapshotStore = dataStore as IDataStore & {
-        getInitialSnapshot: () => Promise<GoogleInitialSnapshot>;
+        getInitialSnapshot: (scope: DataStoreScope) => Promise<GoogleInitialSnapshot>;
       };
       // Snapshot of the collections as they were hydrated before the request, so
       // the handler below can detect rows written while it is in flight.
-      const collectionsAtRequest = sharedCollectionsRef.current;
+      const collectionsAtRequest = cached || sharedCollectionsRef.current;
       Promise.allSettled([
-        loadWithRetry(() => snapshotStore.getInitialSnapshot()),
+        loadWithRetry(() => snapshotStore.getInitialSnapshot(scope)),
       ]).then(([snapshotResult]) => {
+        if (!sessionGeneration.current.current(requestGeneration)) return;
         const fulfilledSnapshot = snapshotResult.status === 'fulfilled' ? snapshotResult.value : undefined;
         const rejectedSnapshot = snapshotResult.status === 'rejected'
           ? { status: 'rejected', reason: snapshotResult.reason } as PromiseRejectedResult
@@ -1247,7 +1246,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             resources: syncResult.resources!,
             resourceTopics: syncResult.resourceTopics!,
             studentResources: fulfilledSnapshot?.studentResources,
-          });
+          }, scopeKey);
         }
         const remoteUsers = syncResult.users && localWritesDuringRequest.users.length > 0
           ? mergeRemoteCollectionById<User>(localWritesDuringRequest.users, syncResult.users) ?? syncResult.users
@@ -1292,45 +1291,48 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         setSyncStatus(syncError ? 'OFFLINE_FALLBACK' : 'ONLINE_SYNCED');
       });
     }
-  }, [dataStore]);
+  }, [dataStore, verifiedUser]);
 
   // A cached UI session is provisional. The server cookie is the authority
   // after a reload, so disabled accounts and changed roles take effect before
   // the user can continue working.
+  const resetSessionView = () => {
+    sessionGeneration.current.next();
+    (dataStore as IDataStore & {resetSessionCaches?: () => void}).resetSessionCaches?.();
+    setVerifiedUser(undefined); setIsAuthenticated(false); setGoogleSnapshotRevision(0);
+    scopedBootstrapScopeRef.current = ''; setSharedHydratedScope('');
+    setScopedBootstrapState('IDLE'); applyScopedCollections('');
+    setUsers(initialUsers); setStudentProfiles([]); setTeacherProfiles([]);
+    setOrganizations([]); setClasses([]); setTeacherClassRelations([]);
+    setResources([]); setResourceTopics([]); setStudentResources([]);
+  };
+  const acceptSession = (user: User) => {
+    setUsers((previous) => upsertAuthenticatedUser(previous, user));
+    setCurrentUserId(user.id); setIsAuthenticated(true); setVerifiedUser(user);
+    localStorage.setItem(`${STORAGE_KEY}_isAuthenticated`, 'true');
+    localStorage.setItem(`${STORAGE_KEY}_currentUserId`, user.id);
+    storeSessionUser(user);
+  };
   useEffect(() => {
-    if (!isAuthenticated) return;
-    void fetch('/api/auth', {
-      method: 'POST',
-      credentials: 'same-origin',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action: 'restore-session' }),
-    }).then(async (response) => {
-      const payload = await readApiPayload(response);
-      if (response.status === 401) {
-        setIsAuthenticated(false);
-        clearStoredSession();
-        return undefined;
+    let disposed = false;
+    const restore = async () => {
+      resetSessionView();
+      const generation = sessionGeneration.current.next();
+      try {
+        const response = await fetch('/api/auth', {method: 'POST', credentials: 'same-origin',
+          headers: {'Content-Type': 'application/json'}, body: JSON.stringify({action: 'restore-session'})});
+        const payload = await readApiPayload(response);
+        if (disposed || !sessionGeneration.current.current(generation)) return;
+        if (response.ok && payload.success && payload.user && payload.user.isActive !== false) acceptSession(payload.user);
+        else if (response.status === 401) clearStoredSession();
+        else throw new Error('Oturum do\u011frulanamad\u0131.');
+      } catch {
+        if (!disposed && sessionGeneration.current.current(generation)) setDataStoreError('Oturum do?rulanamad?. L\u00fctfen tekrar giri\u015f yap\u0131n.');
       }
-      if (!response.ok) throw new Error(payload.error || 'Oturum doğrulanamadı.');
-      return payload;
-    }).then((payload) => {
-      if (!payload) return;
-      if (payload.success !== true || !payload.user || payload.user.isActive === false) {
-        setIsAuthenticated(false);
-        clearStoredSession();
-        return;
-      }
-      setUsers((previous) => upsertAuthenticatedUser(previous, payload.user!));
-      setCurrentUserId(payload.user.id);
-      storeSessionUser(payload.user);
-    }).catch(() => {
-      // A temporary network failure must not erase an already authenticated
-      // browser session or invalidate teacher/student assignment state.
-      setSyncStatus('OFFLINE_FALLBACK');
-      setDataStoreError('Oturum doğrulaması geçici olarak tamamlanamadı.');
-    });
-    // This validation intentionally runs once per application boot.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    };
+    void restore();
+    const unsubscribe = listenSessionChanges(window, () => { void restore(); });
+    return () => { disposed = true; sessionGeneration.current.next(); unsubscribe(); };
   }, []);
 
   // Reactive Data Flow Listener (Requirement 8 - TEST 13)
@@ -1392,8 +1394,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   ]);
 
   useEffect(() => {
-    if (!IS_GOOGLE_SHEETS_PROVIDER || googleSnapshotRevision === 0) return;
-    if (!readStoredGoogleSnapshot()) return;
+    if (!IS_GOOGLE_SHEETS_PROVIDER || googleSnapshotRevision === 0 || !verifiedScopeKey || sharedHydratedScope !== verifiedScopeKey) return;
+    if (!readStoredGoogleSnapshot(verifiedScopeKey)) return;
     storeGoogleSnapshot({
       organizations,
       users,
@@ -1405,9 +1407,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       resources,
       resourceTopics,
       studentResources,
-    });
+    }, verifiedScopeKey);
   }, [
     googleSnapshotRevision,
+    verifiedScopeKey,
+    sharedHydratedScope,
     organizations,
     users,
     studentProfiles,
@@ -1424,8 +1428,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   // Role-Scoped Bootstrap V3 scope descriptor for the signed-in session.
   const bootstrapScope = useMemo(
-    () => (isAuthenticated ? buildBootstrapScope(currentUser) : undefined),
-    [currentUser?.id, currentUser?.role, currentUser?.organizationId, isAuthenticated],
+    () => (isAuthenticated && verifiedUser ? buildBootstrapScope(verifiedUser) : undefined),
+    [verifiedUser, isAuthenticated],
   );
   const bootstrapScopeKey = buildBootstrapScopeKey(bootstrapScope);
 
@@ -1447,6 +1451,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
 
     const requestedScopeKey = bootstrapScopeKey;
+    let cancelled = false;
     scopedBootstrapScopeRef.current = requestedScopeKey;
     // Stale-while-revalidate: paint the persisted last-known-good snapshot
     // before the network revalidation starts. Without a cache this resets the
@@ -1455,7 +1460,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setScopedBootstrapState('LOADING');
 
     void loadScopedSnapshot(bootstrapScope).then((snapshot) => {
-      if (scopedBootstrapScopeRef.current !== requestedScopeKey) return;
+      if (cancelled || scopedBootstrapScopeRef.current !== requestedScopeKey) return;
       const scopedPages = resolveCompletedPagesWithStudyRecords(snapshot.studentCompletedPages, snapshot.studyRecords);
       setTeacherStudentRelations(snapshot.teacherStudentRelations);
       setTeacherResources(snapshot.teacherResources);
@@ -1479,7 +1484,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       setSyncStatus('ONLINE_SYNCED');
       setDataStoreError(undefined);
     }).catch((error: unknown) => {
-      if (scopedBootstrapScopeRef.current !== requestedScopeKey) return;
+      if (cancelled || scopedBootstrapScopeRef.current !== requestedScopeKey) return;
       // Allow a retry on the next scope change instead of looping on failure.
       scopedBootstrapScopeRef.current = '';
       setScopedBootstrapState('FAILED');
@@ -1488,12 +1493,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         : 'Rol bazlı Google Sheets özeti alınamadı. Code.gs scopedSnapshot eylemi yayınlanmış olmalıdır.');
       setSyncStatus('OFFLINE_FALLBACK');
     });
+    return () => { cancelled = true; };
   }, [applyScopedCollections, bootstrapScope, bootstrapScopeKey, dataStore]);
 
   // Keep the role-scoped cache warm so the next reload hydrates instantly.
   useEffect(() => {
     if (!IS_GOOGLE_SHEETS_PROVIDER || googleSnapshotRevision === 0) return;
-    if (!bootstrapScopeKey || !readStoredScopedSnapshot(bootstrapScopeKey)) return;
+    if (!bootstrapScopeKey || hydratedScopedKey !== bootstrapScopeKey || !readStoredScopedSnapshot(bootstrapScopeKey)) return;
     storeScopedSnapshot({
       teacherStudentRelations,
       teacherResources,
@@ -1507,6 +1513,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   }, [
     googleSnapshotRevision,
     bootstrapScopeKey,
+    hydratedScopedKey,
     teacherStudentRelations,
     teacherResources,
     studentCompletedPages,
@@ -3765,6 +3772,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       return { success: false, message: 'Parola zorunludur.' };
     }
 
+    await logoutPending.current;
+    resetSessionView();
+    const generation = sessionGeneration.current.next();
     let authResponse: Response;
     try {
       authResponse = await fetch('/api/auth', {
@@ -3786,6 +3796,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       return { success: false, message: authPayload.error || 'Geçersiz e-posta adresi veya parola.' };
     }
 
+    if (!sessionGeneration.current.current(generation)) { publishSessionChange(); return {success: false, message: 'Oturum de\u011fi\u015fti. Tekrar giri\u015f yap\u0131n.'}; }
     const authenticatedUser = authPayload.user;
     if (!authenticatedUser) {
       return { success: false, message: 'Bu e-posta adresine kayıtlı kullanıcı bulunamadı.' };
@@ -3793,18 +3804,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     if (!authenticatedUser.isActive) {
       return { success: false, message: 'Bu kullanıcı hesabı aktif değil.' };
     }
-    setUsers((prev) => {
-      return upsertAuthenticatedUser(prev, authenticatedUser);
-    });
-    setCurrentUserId(authenticatedUser.id);
-    setIsAuthenticated(true);
-    localStorage.setItem(`${STORAGE_KEY}_isAuthenticated`, 'true');
-    localStorage.setItem(`${STORAGE_KEY}_currentUserId`, authenticatedUser.id);
-    storeSessionUser(authenticatedUser);
-    // Cache-first: paint this user's last known good scoped data immediately.
-    // Without a cache the collections reset to empty, so the previous
-    // account's rows can never leak into the new session's first frame.
-    applyScopedCollections(buildBootstrapScopeKey(buildBootstrapScope(authenticatedUser)));
+    acceptSession(authenticatedUser);
+    publishSessionChange();
     return { success: true, mustChangePassword: authenticatedUser.mustChangePassword };
   };
 
@@ -3851,14 +3852,17 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const logout = () => {
-    setIsAuthenticated(false);
-    clearStoredSession();
-    // Reset the scoped bootstrap so the next login of the same account still
-    // revalidates against Google Sheets, and wipe in-memory scoped rows so a
-    // different account never inherits them while the cache hydrates.
-    scopedBootstrapScopeRef.current = '';
-    setScopedBootstrapState('IDLE');
-    applyScopedCollections('');
+    resetSessionView(); clearStoredSession();
+    logoutPending.current = (async () => {
+      try {
+        const response = await fetch('/api/auth', {method: 'POST', credentials: 'same-origin',
+          headers: {'Content-Type': 'application/json'}, body: JSON.stringify({action: 'logout'})});
+        if (!response.ok) throw new Error('Logout failed');
+        publishSessionChange();
+      } catch {
+        setDataStoreError('Sunucu oturumu kapat\u0131lamad\u0131. L\u00fctfen \u00e7\u0131k\u0131\u015f\u0131 tekrar deneyin.');
+      }
+    })();
   };
 
   const updateStudentProfile = async (studentId: string, updates: Partial<StudentProfile>): Promise<void> => {
