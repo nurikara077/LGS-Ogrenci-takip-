@@ -151,6 +151,7 @@ export interface DataManagementPreview {
     resources: number;
     resourceTopics: number;
     teacherClassRelations: number;
+    studentResourceAssignments: number;
   };
   planToken: string;
   dependencyCounts?: {
@@ -161,9 +162,18 @@ export interface DataManagementPreview {
     teacherClassRelations: number;
     teacherResourceAssignments: number;
     tasks: number;
+    activeTasksToArchive: number;
+    completedVerifiedTasks: number;
     studyRecords: number;
     weeklyPlans: number;
     completedPages: number;
+    studentResourceAssignments: number;
+    studentAccounts: number;
+    studentProfiles: number;
+    classes: number;
+    resources: number;
+    preservedStudyRecords: number;
+    preservedCompletedPages: number;
   };
   blocked?: boolean;
   blockedReason?: string;

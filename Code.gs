@@ -3114,8 +3114,26 @@ function dataManagementOrganizationOf(row) {
   ).trim());
 }
 
+function assertTeacherArchiveSchema() {
+  var requiredColumns = [
+    ["Kullanicilar", ["isActive"]],
+    ["OgretmenOgrenciIliskileri", ["isActive"]],
+    ["OgretmenSinifIliskileri", ["isActive"]],
+    ["OgretmenKaynakAtamalari", ["isActive"]],
+    ["Gorevler", ["isDeleted", "deletedAt"]]
+  ];
+  requiredColumns.forEach(function(spec) {
+    var headers = getHeaders(getSheet(spec[0]));
+    var missing = spec[1].filter(function(column) { return headers.indexOf(column) === -1; });
+    if (missing.length > 0) {
+      throw new Error(spec[0] + " sayfasında TEACHER_ARCHIVE için gerekli alan yok: " + missing.join(", "));
+    }
+  });
+}
+
 function dataManagementPlan(operation, organizationId, teacherId, authContext, relationId, studentIds) {
   if (!DATA_MANAGEMENT_OPERATIONS[operation]) throw new Error("Desteklenmeyen veri yönetimi işlemi.");
+  if (operation === "TEACHER_ARCHIVE") assertTeacherArchiveSchema();
   var organization = canonicalOrganizationId(organizationId);
   var belongs = function(entity, row) {
     if (authContext) {
@@ -3180,39 +3198,96 @@ function dataManagementPlan(operation, organizationId, teacherId, authContext, r
     return belongs("OgretmenOgrenciIliskileri", row)
       && String(row.teacherId || row.ogretmenId || "") === selectedTeacher;
   });
+  var activeTeacherRelationRows = teacherRelationRows.filter(function(row) {
+    return parseLookupBoolean(row.isActive, true);
+  });
+  var teacherClassRows = listRecords("OgretmenSinifIliskileri").filter(function(row) {
+    return belongs("OgretmenSinifIliskileri", row)
+      && String(row.teacherId || row.ogretmenId || "") === selectedTeacher;
+  });
+  var activeTeacherClassRows = teacherClassRows.filter(function(row) {
+    return parseLookupBoolean(row.isActive, true);
+  });
+  var teacherResourceRows = listRecords("OgretmenKaynakAtamalari").filter(function(row) {
+    return belongs("OgretmenKaynakAtamalari", row)
+      && String(row.teacherId || row.ogretmenId || "") === selectedTeacher;
+  });
+  var activeTeacherResourceRows = teacherResourceRows.filter(function(row) {
+    return parseLookupBoolean(row.isActive, true);
+  });
   var teacherTaskRows = listRecords("Gorevler").filter(function(row) {
     return belongs("Gorevler", row) && String(row.teacherId || row.ogretmenId || "") === selectedTeacher;
+  });
+  var activeTasksToArchive = teacherTaskRows.filter(function(row) {
+    return !parseLookupBoolean(row.isDeleted, false)
+      && !parseLookupBoolean(row.isCompleted, false)
+      && String(row.verificationStatus || "").trim().toUpperCase() !== "VERIFIED";
+  });
+  var completedVerifiedTasks = teacherTaskRows.filter(function(row) {
+    return parseLookupBoolean(row.isCompleted, false)
+      || String(row.verificationStatus || "").trim().toUpperCase() === "VERIFIED";
+  });
+  var teacherTaskIds = {};
+  teacherTaskRows.forEach(function(task) {
+    teacherTaskIds[String(task.id || task.ID || "")] = true;
+  });
+  var teacherStudyRecordIds = {};
+  listRecords("CalismaKayitlari").forEach(function(record) {
+    if (teacherTaskIds[String(record.dailyTaskId || "")]) {
+      teacherStudyRecordIds[String(record.id || record.ID || "")] = true;
+    }
   });
   var dependencyCounts = {
     user: teacherUserId ? 1 : 0,
     teacherProfile: teacherProfile ? 1 : 0,
-    institutionalRelations: teacherRelationRows.filter(function(row) {
-      return String(row.relationType || row.iliskiTuru || "").toUpperCase() === "INSTITUTIONAL";
+    institutionalRelations: activeTeacherRelationRows.filter(function(row) {
+      return String(row.relationType || row.iliskiTuru || "INSTITUTIONAL").toUpperCase() === "INSTITUTIONAL";
     }).length,
-    privateTutorRelations: teacherRelationRows.filter(function(row) {
+    privateTutorRelations: activeTeacherRelationRows.filter(function(row) {
       return String(row.relationType || row.iliskiTuru || "").toUpperCase() === "PRIVATE_TUTOR";
     }).length,
-    teacherClassRelations: listRecords("OgretmenSinifIliskileri").filter(function(row) {
-      return belongs("OgretmenSinifIliskileri", row) && String(row.teacherId || row.ogretmenId || "") === selectedTeacher;
-    }).length,
-    teacherResourceAssignments: listRecords("OgretmenKaynakAtamalari").filter(function(row) {
-      return belongs("OgretmenKaynakAtamalari", row) && String(row.teacherId || row.ogretmenId || "") === selectedTeacher;
-    }).length,
-    tasks: teacherTaskRows.length,
+    teacherClassRelations: activeTeacherClassRows.length,
+    teacherResourceAssignments: activeTeacherResourceRows.length,
+    tasks: activeTasksToArchive.length,
+    activeTasksToArchive: activeTasksToArchive.length,
+    completedVerifiedTasks: completedVerifiedTasks.length,
     studyRecords: listRecords("CalismaKayitlari").filter(function(row) {
-      return belongs("CalismaKayitlari", row) && teacherTaskRows.some(function(task) {
-        return String(task.id || task.ID || "") === String(row.dailyTaskId || "");
-      });
+      return belongs("CalismaKayitlari", row) && teacherTaskIds[String(row.dailyTaskId || "")];
     }).length,
     weeklyPlans: listRecords("HaftalikPlanlar").filter(function(row) {
       return belongs("HaftalikPlanlar", row) && teacherTaskRows.some(function(task) {
-        return String(task.weeklyPlanId || "") === String(row.id || row.ID || "");
-      });
+          return String(task.weeklyPlanId || "") === String(row.id || row.ID || "");
+        });
     }).length,
     completedPages: listRecords("TamamlananSayfalar").filter(function(row) {
-      return belongs("TamamlananSayfalar", row) && teacherTaskRows.some(function(task) {
-        return String(task.id || task.ID || "") === String(row.studyRecordId || "");
-      });
+      return belongs("TamamlananSayfalar", row) && teacherStudyRecordIds[String(row.studyRecordId || "")];
+    }).length,
+    studentResourceAssignments: listRecords("OgrenciKaynakAtamalari").filter(function(row) {
+      return belongs("OgrenciKaynakAtamalari", row)
+        && String(row.assignedByTeacherId || "") === selectedTeacher;
+    }).length,
+    studentAccounts: listRecords("Kullanicilar").filter(function(row) {
+      return belongs("Kullanicilar", row)
+        && String(row.role || "").toUpperCase() === "STUDENT";
+    }).length,
+    studentProfiles: listRecords("Ogrenciler").filter(function(row) {
+      return belongs("Ogrenciler", row);
+    }).length,
+    classes: listRecords("Siniflar").filter(function(row) {
+      return belongs("Siniflar", row);
+    }).length,
+    resources: listRecords("Kaynaklar").filter(function(row) {
+      return belongs("Kaynaklar", row);
+    }).length,
+    /*
+     * These counts are intentionally scoped to the teacher's task ids. They
+     * describe preserved history, never mutation targets.
+     */
+    preservedStudyRecords: listRecords("CalismaKayitlari").filter(function(row) {
+      return belongs("CalismaKayitlari", row) && teacherTaskIds[String(row.dailyTaskId || "")];
+    }).length,
+    preservedCompletedPages: listRecords("TamamlananSayfalar").filter(function(row) {
+      return belongs("TamamlananSayfalar", row) && teacherStudyRecordIds[String(row.studyRecordId || "")];
     }).length
   };
   var protectedCounts = {
@@ -3224,26 +3299,48 @@ function dataManagementPlan(operation, organizationId, teacherId, authContext, r
     subjects: listRecords("Dersler").filter(function(row) { return !dataManagementOrganizationOf(row) || dataManagementOrganizationOf(row) === organization; }).length,
     resources: listRecords("Kaynaklar").filter(function(row) { return belongs("Kaynaklar", row); }).length,
     resourceTopics: listRecords("KaynakKonulari").filter(function(row) { return belongs("KaynakKonulari", row); }).length,
-    teacherClassRelations: listRecords("OgretmenSinifIliskileri").filter(function(row) { return belongs("OgretmenSinifIliskileri", row); }).length
+    teacherClassRelations: listRecords("OgretmenSinifIliskileri").filter(function(row) { return belongs("OgretmenSinifIliskileri", row); }).length,
+    studentResourceAssignments: listRecords("OgrenciKaynakAtamalari").filter(function(row) { return belongs("OgrenciKaynakAtamalari", row); }).length
   };
+  var archiveTargetIds = operation === "TEACHER_ARCHIVE" ? {
+    users: targets.map(function(row) { return String(row.id || row.ID || ""); }),
+    relations: activeTeacherRelationRows.map(function(row) { return String(row.id || row.ID || ""); }),
+    classRelations: activeTeacherClassRows.map(function(row) { return String(row.id || row.ID || ""); }),
+    resourceAssignments: activeTeacherResourceRows.map(function(row) { return String(row.id || row.ID || ""); }),
+    tasks: activeTasksToArchive.map(function(row) { return String(row.id || row.ID || ""); })
+  } : undefined;
   var ids = targets.map(function(row) { return String(row.id || row.ID || ""); }).sort();
-  var fingerprint = [operation, organization, selectedTeacher, selectedRelation, selectedStudents.sort().join(","), ids.join(",")].join("|");
+  var archiveFingerprint = archiveTargetIds ? [
+    archiveTargetIds.users,
+    archiveTargetIds.relations,
+    archiveTargetIds.classRelations,
+    archiveTargetIds.resourceAssignments,
+    archiveTargetIds.tasks
+  ].map(function(group) { return group.slice().sort().join(","); }).join("|") : "";
+  var fingerprint = [operation, organization, selectedTeacher, selectedRelation, selectedStudents.sort().join(","), ids.join(","), archiveFingerprint].join("|");
+  var archiveTargetCount = archiveTargetIds
+    ? archiveTargetIds.users.length
+      + archiveTargetIds.relations.length
+      + archiveTargetIds.classRelations.length
+      + archiveTargetIds.resourceAssignments.length
+      + archiveTargetIds.tasks.length
+    : ids.length;
   return {
     operation: operation,
     organizationId: organization,
     teacherId: ["INSTITUTIONAL_RELATIONS_BY_TEACHER", "INSTITUTIONAL_RELATIONS_BY_TEACHER_AND_STUDENTS", "TEACHER_ARCHIVE"].indexOf(operation) !== -1 ? selectedTeacher : undefined,
     relationId: operation === "INSTITUTIONAL_RELATION_BY_ID" ? selectedRelation : undefined,
     studentIds: operation === "INSTITUTIONAL_RELATIONS_BY_TEACHER_AND_STUDENTS" ? selectedStudents : undefined,
-    targetCount: targets.length,
-    protectedPrivateTutorCount: privateTutorCount,
+    targetCount: archiveTargetCount,
+    protectedPrivateTutorCount: operation === "TEACHER_ARCHIVE" ? 0 : privateTutorCount,
     protectedRecords: protectedCounts,
     planToken: assertionBase64UrlEncode(Utilities.computeHmacSha256Signature(fingerprint, String(PropertiesService.getScriptProperties().getProperty("API_TOKEN") || "data-management"))),
     targetIds: ids,
     targetEntity: targetEntity,
     dependencyCounts: operation === "TEACHER_ARCHIVE" ? dependencyCounts : undefined,
-    blocked: operation === "TEACHER_ARCHIVE" && dependencyCounts.privateTutorRelations > 0,
-    blockedReason: operation === "TEACHER_ARCHIVE" && dependencyCounts.privateTutorRelations > 0
-      ? "PRIVATE_TUTOR ilişkileri bulunan öğretmen arşivlenemez; önce bağımsız ilişkiler korunarak ayrı yönetilmelidir." : undefined
+    archiveTargetIds: archiveTargetIds,
+    blocked: false,
+    blockedReason: undefined
   };
 }
 
@@ -3286,8 +3383,22 @@ function executeDataManagement(auth, data) {
     }
     if (latest.blocked) throw new Error(latest.blockedReason || "Öğretmen arşivlenemedi.");
     if (operation === "TEACHER_ARCHIVE") {
-      latest.targetIds.forEach(function(id) {
+      var archiveIds = latest.archiveTargetIds;
+      var archivedAt = new Date().toISOString();
+      archiveIds.users.forEach(function(id) {
         updateRecord("Kullanicilar", id, {isActive: false, updatedAt: new Date().toISOString()});
+      });
+      archiveIds.relations.forEach(function(id) {
+        updateRecord("OgretmenOgrenciIliskileri", id, {isActive: false, updatedAt: archivedAt});
+      });
+      archiveIds.classRelations.forEach(function(id) {
+        updateRecord("OgretmenSinifIliskileri", id, {isActive: false, updatedAt: archivedAt});
+      });
+      archiveIds.resourceAssignments.forEach(function(id) {
+        updateRecord("OgretmenKaynakAtamalari", id, {isActive: false, updatedAt: archivedAt});
+      });
+      archiveIds.tasks.forEach(function(id) {
+        updateRecord("Gorevler", id, {isDeleted: true, deletedAt: archivedAt, updatedAt: archivedAt});
       });
     } else {
       latest.targetIds.forEach(function(id) {
@@ -3303,7 +3414,12 @@ function executeDataManagement(auth, data) {
       data.studentIds
     );
     if (operation === "TEACHER_ARCHIVE") {
-      residual.targetCount = residual.targetIds.length;
+      var residualIds = residual.archiveTargetIds;
+      residual.targetCount = residualIds.users.length
+        + residualIds.relations.length
+        + residualIds.classRelations.length
+        + residualIds.resourceAssignments.length
+        + residualIds.tasks.length;
     }
     if (residual.targetCount !== 0) throw new Error("Residual doğrulaması başarısız.");
     invalidateScopedSnapshotCaches();
@@ -3572,6 +3688,7 @@ function handleAuthorizedRequest(body, verifiedAssertion) {
     );
     delete preview.targetIds;
     delete preview.targetEntity;
+    delete preview.archiveTargetIds;
     return sanitizeSnapshotValue(preview);
   }
   if (action === "data-management-execute") {

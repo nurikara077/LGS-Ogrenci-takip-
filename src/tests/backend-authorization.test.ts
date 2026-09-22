@@ -47,7 +47,13 @@ function fixture(requirement = 'optional') {
     ACTOR_ASSERTION_AUDIENCE: 'lgs-ogrenci-takip-sheets',
     ACTOR_ASSERTION_REQUIREMENT: requirement,
   };
-  const headers = ['id', 'studentId', 'resourceId', 'organizationId', 'status', 'assignedByTeacherId', 'assignedAt', 'createdAt', 'updatedAt'];
+  const headers = [
+    'id', 'studentId', 'resourceId', 'teacherId', 'classId', 'relationType',
+    'organizationId', 'institutionId', 'status', 'assignedByTeacherId',
+    'assignedAt', 'createdAt', 'updatedAt', 'isActive', 'isCompleted',
+    'verificationStatus', 'isDeleted', 'deletedAt', 'weeklyPlanId', 'dailyTaskId',
+    'studyRecordId',
+  ];
   const vm = createContext({
     PropertiesService: {getScriptProperties: () => ({
       getProperty: (key: string) => properties[key] || null,
@@ -72,10 +78,22 @@ function fixture(requirement = 'optional') {
   vm.deleteRecord = (entity: string, id: string) => { writes(entity, id); return {id}; };
   vm.getSheet = (entity: string) => ({
     getLastRow: () => tables[entity].length + 1,
-    getRange: () => ({setValues: (values: any[][]) => {
-      writes(entity, values);
-      tables[entity].push(...values.map(row => Object.fromEntries(headers.map((header, i) => [header, row[i]]))));
-    }}),
+    getRange: (startRow = 2, _startColumn = 1, numRows = tables[entity].length, numColumns = headers.length) => ({
+      getValues: () => tables[entity].slice(startRow - 2, startRow - 2 + numRows).map((record) =>
+        headers.slice(_startColumn - 1, _startColumn - 1 + numColumns).map((header) => record[header])),
+      setValues: (values: any[][]) => {
+        writes(entity, values);
+        const firstIndex = startRow - 2;
+        if (firstIndex >= tables[entity].length) {
+          tables[entity].push(...values.map(row => Object.fromEntries(headers.map((header, i) => [header, row[i]]))));
+          return;
+        }
+        values.forEach((row, rowIndex) => {
+          const record = tables[entity][firstIndex + rowIndex];
+          headers.forEach((header, columnIndex) => { record[header] = row[columnIndex]; });
+        });
+      },
+    }),
   });
   vm.getHeaders = () => headers;
   const request = (user: string, body: Row) => vm.doPost({postData: {contents: JSON.stringify({
@@ -446,6 +464,92 @@ describe('Apps Script authorization', () => {
     expect(result.success).toBe(true);
     expect(result.data.createdAssignments[0]).not.toHaveProperty('assignedByTeacherId');
     expect(result.data.createdAssignments[0].organizationId).toBe('a');
+  });
+  it('archives a teacher and preserves private students and historical records', () => {
+    const f = fixture();
+    f.tables.OgretmenOgrenciIliskileri.push({
+      id: 'private-rel-a', teacherId: 'ta', studentId: 'pa',
+      relationType: 'PRIVATE_TUTOR', organizationId: 'a', isActive: true,
+    });
+    f.tables.OgretmenSinifIliskileri.push({
+      id: 'class-rel-a', teacherId: 'ta', classId: 'class-a',
+      organizationId: 'a', isActive: true,
+    });
+    f.tables.OgretmenKaynakAtamalari.push({
+      id: 'teacher-resource-a', teacherId: 'ta', resourceId: 'ra',
+      organizationId: 'a', isActive: true,
+    });
+    f.tables.Siniflar.push({id: 'class-a', organizationId: 'a'});
+    f.tables.OgrenciKaynakAtamalari.push({
+      id: 'student-resource-a', studentId: 'sa', resourceId: 'ra',
+      assignedByTeacherId: 'ta', organizationId: 'a', status: 'ACTIVE',
+    });
+    f.tables.Gorevler.push(
+      {id: 'active-task-a', studentId: 'sa', teacherId: 'ta', organizationId: 'a', isCompleted: false, verificationStatus: 'PENDING', isDeleted: false},
+      {id: 'completed-task-a', studentId: 'sa', teacherId: 'ta', organizationId: 'a', isCompleted: true, verificationStatus: 'PENDING', isDeleted: false},
+      {id: 'verified-task-a', studentId: 'sa', teacherId: 'ta', organizationId: 'a', isCompleted: false, verificationStatus: 'VERIFIED', isDeleted: false},
+      {id: 'other-task-a', studentId: 'pa', teacherId: 'other-teacher', organizationId: 'a', isCompleted: false, verificationStatus: 'PENDING', isDeleted: false},
+    );
+    f.tables.CalismaKayitlari.push({id: 'study-a', dailyTaskId: 'active-task-a', studentId: 'sa', organizationId: 'a'});
+    f.tables.TamamlananSayfalar.push({id: 'page-a', studyRecordId: 'study-a', studentId: 'sa', organizationId: 'a'});
+
+    const preview = f.request('admin-a', {
+      action: 'data-management-preview',
+      entity: 'Ogretmenler',
+      data: {operation: 'TEACHER_ARCHIVE', teacherId: 'ta'},
+    });
+    expect(preview.success).toBe(true);
+    expect(preview.data.blocked).toBe(false);
+    expect(preview.data.dependencyCounts).toMatchObject({
+      institutionalRelations: 1,
+      privateTutorRelations: 1,
+      teacherClassRelations: 1,
+      teacherResourceAssignments: 1,
+      activeTasksToArchive: 2,
+      completedVerifiedTasks: 2,
+      preservedStudyRecords: 1,
+      preservedCompletedPages: 1,
+      studentResourceAssignments: 1,
+    });
+
+    const result = f.request('admin-a', {
+      action: 'data-management-execute',
+      entity: 'Ogretmenler',
+      data: {
+        operation: 'TEACHER_ARCHIVE',
+        teacherId: 'ta',
+        confirmation: 'ÖĞRETMENİ ARŞİVLE',
+        planToken: preview.data.planToken,
+      },
+    });
+    expect(result.success).toBe(true);
+    expect(f.tables.Kullanicilar.find(row => row.id === 'teacher-a').isActive).toBe(false);
+    expect(f.tables.OgretmenOgrenciIliskileri.filter(row => row.teacherId === 'ta').every(row => row.isActive === false)).toBe(true);
+    expect(f.tables.OgretmenSinifIliskileri.find(row => row.id === 'class-rel-a').isActive).toBe(false);
+    expect(f.tables.OgretmenKaynakAtamalari.find(row => row.id === 'teacher-resource-a').isActive).toBe(false);
+    expect(f.tables.Gorevler.find(row => row.id === 'active-task-a').isDeleted).toBe(true);
+    expect(f.tables.Gorevler.find(row => row.id === 'completed-task-a').isDeleted).toBe(false);
+    expect(f.tables.Gorevler.find(row => row.id === 'verified-task-a').isDeleted).toBe(false);
+    expect(f.tables.Gorevler.find(row => row.id === 'other-task-a').isDeleted).toBe(false);
+    expect(f.tables.CalismaKayitlari).toHaveLength(1);
+    expect(f.tables.TamamlananSayfalar).toHaveLength(1);
+    expect(f.tables.OgrenciKaynakAtamalari).toHaveLength(1);
+    expect(f.tables.Kullanicilar.find(row => row.id === 'student-a').isActive).toBe(true);
+    expect(f.tables.Kullanicilar.find(row => row.id === 'peer-a').isActive).toBe(true);
+  });
+  it('rejects teacher archive for a non-admin or another tenant', () => {
+    const f = fixture();
+    expect(f.request('teacher-a', {
+      action: 'data-management-preview',
+      entity: 'Ogretmenler',
+      data: {operation: 'TEACHER_ARCHIVE', teacherId: 'ta'},
+    }).success).toBe(false);
+    expect(f.request('admin-b', {
+      action: 'data-management-preview',
+      entity: 'Ogretmenler',
+      data: {operation: 'TEACHER_ARCHIVE', teacherId: 'ta'},
+    }).success).toBe(false);
+    expect(f.tables.Kullanicilar.find(row => row.id === 'teacher-a').isActive).toBe(true);
   });
   it('rejects a modified or expired actor assertion and accepts a valid one', () => {
     const f = fixture('required');

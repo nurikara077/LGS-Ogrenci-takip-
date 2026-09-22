@@ -60,9 +60,13 @@ describe('Phase 1-2 data management contract', () => {
     expect(code).toContain('INSTITUTIONAL_RELATIONS_ALL');
   });
 
-  it('keeps teacher archive server-side and blocks private-tutor dependencies', () => {
+  it('keeps teacher archive server-side and deactivates private-tutor dependencies', () => {
     expect(code).toContain('TEACHER_ARCHIVE');
-    expect(code).toContain('PRIVATE_TUTOR ilişkileri bulunan öğretmen arşivlenemez');
+    expect(code).toContain('archiveIds.relations');
+    expect(code).toContain('updateRecord("OgretmenOgrenciIliskileri", id, {isActive: false');
+    expect(code).toContain('updateRecord("OgretmenSinifIliskileri", id, {isActive: false');
+    expect(code).toContain('updateRecord("OgretmenKaynakAtamalari", id, {isActive: false');
+    expect(code).toContain('updateRecord("Gorevler", id, {isDeleted: true');
     expect(code).toContain('updateRecord("Kullanicilar", id, {isActive: false');
     expect(code).not.toContain('deleteRecord("Ogretmenler"');
   });
@@ -85,6 +89,8 @@ describe('Phase 1-2 data management contract', () => {
     expect(code).toContain('PRIVATE_TUTOR');
     expect(code).toContain('protectedPrivateTutorCount');
     expect(code).toContain('parseLookupBoolean(row.isActive, true)');
+    expect(code).toContain('blocked: false');
+    expect(code).toContain('activeTasksToArchive');
   });
 
   it('does not add task or resource deletion operations', () => {
@@ -98,6 +104,7 @@ describe('Phase 1-2 data management contract', () => {
     expect(code).toContain('users:');
     expect(code).toContain('resources:');
     expect(code).toContain('teacherClassRelations:');
+    expect(code).toContain('studentResourceAssignments:');
   });
 
   it('verifies no residual targets and invalidates scoped caches', () => {

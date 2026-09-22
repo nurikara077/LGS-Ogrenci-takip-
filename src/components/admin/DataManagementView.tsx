@@ -224,9 +224,35 @@ export const DataManagementView: React.FC = () => {
             <AlertTriangle className="mt-1 h-5 w-5 text-red-600" />
             <div className="min-w-0 flex-1">
               <h2 className="font-semibold text-red-900">İşlem onayı gerekli</h2>
-              <p className="mt-2 text-sm text-red-800">İşlem: {preview.operation} · Kurum: {preview.organizationId} · Hedef: {preview.targetCount} · Korunan PRIVATE_TUTOR: {preview.protectedPrivateTutorCount}</p>
+              <p className="mt-2 text-sm text-red-800">İşlem: {preview.operation} · Kurum: {preview.organizationId} · Hedef: {preview.targetCount}{preview.operation === 'TEACHER_ARCHIVE' && preview.dependencyCounts ? ` · Sonlandırılacak PRIVATE_TUTOR: ${preview.dependencyCounts.privateTutorRelations}` : ` · Korunan PRIVATE_TUTOR: ${preview.protectedPrivateTutorCount}`}</p>
               {preview.dependencyCounts && <p className="mt-2 text-xs text-red-700">Hesap: {preview.dependencyCounts.user} · Profil: {preview.dependencyCounts.teacherProfile} · Sınıf ilişkisi: {preview.dependencyCounts.teacherClassRelations} · Görev: {preview.dependencyCounts.tasks} · Çalışma: {preview.dependencyCounts.studyRecords}</p>}
               {preview.blockedReason && <p className="mt-2 font-semibold text-red-800">{preview.blockedReason}</p>}
+              {preview.operation === 'TEACHER_ARCHIVE' && preview.dependencyCounts && (
+                <div className="mt-4 grid gap-4 md:grid-cols-2">
+                  <div className="rounded-lg border border-red-200 bg-white p-3">
+                    <h3 className="font-semibold text-red-900">Sonlandırılacak</h3>
+                    <ul className="mt-2 space-y-1 text-xs text-red-800">
+                      <li>Öğretmen hesabı: {preview.dependencyCounts.user}</li>
+                      <li>INSTITUTIONAL ilişkiler: {preview.dependencyCounts.institutionalRelations}</li>
+                      <li>PRIVATE_TUTOR ilişkiler: {preview.dependencyCounts.privateTutorRelations}</li>
+                      <li>Sınıf ilişkileri: {preview.dependencyCounts.teacherClassRelations}</li>
+                      <li>Öğretmen kaynak atamaları: {preview.dependencyCounts.teacherResourceAssignments}</li>
+                      <li>Aktif görevler: {preview.dependencyCounts.activeTasksToArchive}</li>
+                    </ul>
+                  </div>
+                  <div className="rounded-lg border border-emerald-200 bg-emerald-50 p-3">
+                    <h3 className="font-semibold text-emerald-900">Korunacak geçmiş veriler</h3>
+                    <ul className="mt-2 space-y-1 text-xs text-emerald-800">
+                      <li>Tamamlanmış/doğrulanmış görevler: {preview.dependencyCounts.completedVerifiedTasks}</li>
+                      <li>Çalışma kayıtları: {preview.dependencyCounts.preservedStudyRecords}</li>
+                      <li>Tamamlanan sayfalar: {preview.dependencyCounts.preservedCompletedPages}</li>
+                      <li>Öğrenci kaynak atamaları: {preview.dependencyCounts.studentResourceAssignments}</li>
+                      <li>Öğrenci hesapları/profilleri: {preview.dependencyCounts.studentAccounts}/{preview.dependencyCounts.studentProfiles}</li>
+                      <li>Sınıflar/kaynaklar: {preview.dependencyCounts.classes}/{preview.dependencyCounts.resources}</li>
+                    </ul>
+                  </div>
+                </div>
+              )}
               <input value={confirmation} onChange={(event) => setConfirmation(event.target.value)} placeholder={CONFIRMATIONS[preview.operation]} className="mt-4 w-full rounded-lg border border-red-300 bg-white px-3 py-2 text-sm" />
               <button type="button" disabled={busy || preview.blocked === true || confirmation !== CONFIRMATIONS[preview.operation]} onClick={execute} className="mt-3 rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">
                 {busy ? <Loader2 className="inline h-4 w-4 animate-spin" /> : 'Onayla ve uygula'}
