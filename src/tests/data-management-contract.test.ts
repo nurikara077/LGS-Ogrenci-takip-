@@ -4,6 +4,7 @@ import { resolve } from 'node:path';
 
 const code = readFileSync(resolve(process.cwd(), 'Code.gs'), 'utf8');
 const proxy = readFileSync(resolve(process.cwd(), 'api/sheets.ts'), 'utf8');
+const view = readFileSync(resolve(process.cwd(), 'src/components/admin/DataManagementView.tsx'), 'utf8');
 
 describe('Phase 1-2 data management contract', () => {
   it('exposes only the two explicit actions', () => {
@@ -83,5 +84,13 @@ describe('Phase 1-2 data management contract', () => {
     expect(code).toContain('dataManagementAudit');
     expect(code).toContain('createRecord("IslemKayitlari"');
     expect(proxy).toContain('operation');
+  });
+
+  it('keeps data-management feedback local to its own operation state', () => {
+    expect(view).toContain('operationError');
+    expect(view).toContain('operationSuccess');
+    expect(view).toContain('setOperationSuccess(`Önizleme hazır:');
+    expect(view).toContain('setOperationError(caught instanceof Error');
+    expect(view).not.toContain('dataStoreError');
   });
 });

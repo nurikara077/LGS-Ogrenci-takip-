@@ -22,7 +22,8 @@ export const DataManagementView: React.FC = () => {
   const [result, setResult] = useState<DataManagementResult | null>(null);
   const [confirmation, setConfirmation] = useState('');
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
+  const [operationError, setOperationError] = useState('');
+  const [operationSuccess, setOperationSuccess] = useState('');
 
   const teacherOptions = useMemo(() => teacherProfiles.map((teacher) => ({
     ...teacher,
@@ -31,16 +32,19 @@ export const DataManagementView: React.FC = () => {
 
   const runPreview = async (operation: DataManagementOperation) => {
     setBusy(true);
-    setError('');
+    setOperationError('');
+    setOperationSuccess('');
     setResult(null);
     try {
-      setPreview(await dataManagementPreview(
+      const nextPreview = await dataManagementPreview(
         operation,
         operation === 'INSTITUTIONAL_RELATIONS_BY_TEACHER' ? teacherId : undefined,
-      ));
+      );
+      setPreview(nextPreview);
+      setOperationSuccess(`Önizleme hazır: ${nextPreview.targetCount} hedef kayıt.`);
       setConfirmation('');
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : 'Önizleme alınamadı.');
+      setOperationError(caught instanceof Error ? caught.message : 'Önizleme alınamadı.');
     } finally {
       setBusy(false);
     }
@@ -49,18 +53,21 @@ export const DataManagementView: React.FC = () => {
   const execute = async () => {
     if (!preview) return;
     setBusy(true);
-    setError('');
+    setOperationError('');
+    setOperationSuccess('');
     try {
-      setResult(await dataManagementExecute(
+      const nextResult = await dataManagementExecute(
         preview.operation,
         confirmation,
         preview.planToken,
         preview.teacherId,
-      ));
+      );
+      setResult(nextResult);
+      setOperationSuccess(`İşlem tamamlandı: ${nextResult.cleanedCount} kayıt temizlendi.`);
       setPreview(null);
       setConfirmation('');
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : 'Temizlik işlemi başarısız oldu.');
+      setOperationError(caught instanceof Error ? caught.message : 'Temizlik işlemi başarısız oldu.');
     } finally {
       setBusy(false);
     }
@@ -76,7 +83,8 @@ export const DataManagementView: React.FC = () => {
         <p className="mt-2 text-sm text-slate-600">Kritik temizlik işlemleri önce önizlenir, sonra açık onayla çalıştırılır.</p>
       </header>
 
-      {error && <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800">{error}</div>}
+      {operationError && <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800">{operationError}</div>}
+      {operationSuccess && <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-900">{operationSuccess}</div>}
       {result && (
         <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-900">
           İşlem tamamlandı: {result.cleanedCount} kayıt temizlendi. Kalan hedef kayıt: {result.residualCount}.
