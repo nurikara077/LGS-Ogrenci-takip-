@@ -1,6 +1,6 @@
 import {describe, expect, it} from 'vitest';
 import {getQuickMenuStudents} from '../utils/quickMenu';
-import {Class, StudentProfile, User} from '../types';
+import {Class, StudentProfile, TeacherStudentRelation, User} from '../types';
 
 const users: User[] = [
   {
@@ -50,5 +50,17 @@ describe('Hızlı Menü öğrenci filtresi', () => {
   it('yalnız gerçek sınıf kaydı olan öğrencileri gösterir', () => {
     expect(getQuickMenuStudents(users, profiles, classes).map((user) => user.id))
       .toEqual(['student-class']);
+  });
+
+  it('PRIVATE_TUTOR ilişkili öğrencileri hızlı menüden çıkarır', () => {
+    const relations: TeacherStudentRelation[] = [{
+      id: 'relation-private',
+      teacherId: 'teacher-1',
+      studentId: 'profile-class',
+      relationType: 'PRIVATE_TUTOR',
+      isActive: true,
+    }];
+
+    expect(getQuickMenuStudents(users, profiles, classes, relations)).toEqual([]);
   });
 });

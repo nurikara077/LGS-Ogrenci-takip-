@@ -1,1 +1,85 @@
 @import "tailwindcss";
+
+:root {
+  --tarhan-navy: #102a43;
+  --tarhan-navy-deep: #0b1f33;
+  --tarhan-red: #b4232f;
+  --tarhan-red-soft: #fdf0f1;
+  --tarhan-surface: #f7f9fc;
+  --tarhan-text: #172b4d;
+}
+
+.tarhan-app-shell {
+  background-color: var(--tarhan-surface);
+  color: var(--tarhan-text);
+}
+
+.tarhan-nav {
+  background: linear-gradient(110deg, var(--tarhan-navy-deep), var(--tarhan-navy));
+  border-color: rgba(255, 255, 255, 0.14);
+  color: white;
+}
+
+.tarhan-nav .tarhan-nav-link {
+  color: rgba(255, 255, 255, 0.78);
+}
+
+.tarhan-nav .tarhan-nav-link:hover {
+  color: white;
+  background-color: rgba(255, 255, 255, 0.1);
+}
+
+.tarhan-nav .tarhan-nav-link.bg-blue-50 {
+  background-color: var(--tarhan-red);
+  color: white;
+}
+
+.tarhan-nav .tarhan-nav-link.text-blue-700 {
+  color: white;
+}
+
+.tarhan-nav .tarhan-mobile-link.bg-blue-600 {
+  background-color: var(--tarhan-red);
+}
+
+.tarhan-nav .tarhan-mobile-link:not(.bg-blue-600) {
+  background-color: rgba(255, 255, 255, 0.1);
+  color: rgba(255, 255, 255, 0.82);
+}
+
+.tarhan-nav .tarhan-brand-name {
+  color: white;
+}
+
+.tarhan-nav .tarhan-brand-tag {
+  background-color: rgba(255, 255, 255, 0.12);
+  border-color: rgba(255, 255, 255, 0.2);
+  color: rgba(255, 255, 255, 0.82);
+}
+
+.tarhan-nav .tarhan-action {
+  color: rgba(255, 255, 255, 0.82);
+}
+
+.tarhan-nav .tarhan-action:hover {
+  color: white;
+  background-color: rgba(255, 255, 255, 0.1);
+}
+
+.tarhan-nav .tarhan-user-name {
+  color: white;
+}
+
+.tarhan-nav .tarhan-mobile-tabs {
+  border-color: rgba(255, 255, 255, 0.14);
+}
+
+.tarhan-nav .tarhan-mobile-tabs button.bg-blue-600,
+.tarhan-nav .tarhan-mobile-tabs button.bg-emerald-600 {
+  background-color: var(--tarhan-red);
+}
+
+.tarhan-nav .tarhan-mobile-tabs button.bg-slate-100 {
+  background-color: rgba(255, 255, 255, 0.1);
+  color: rgba(255, 255, 255, 0.82);
+}

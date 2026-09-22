@@ -34,7 +34,7 @@ const TEST_ACCOUNTS = [
 ];
 
 export const LoginView: React.FC<LoginViewProps> = ({ onLoginSuccess }) => {
-  const { login, users, studentProfiles, classes } = useApp();
+  const { login, users, studentProfiles, classes, teacherStudentRelations } = useApp();
   const [email, setEmail] = useState('nuri.kara@tarhankoleji.k12.tr');
   const [password, setPassword] = useState('12345');
   const [errorMessage, setErrorMessage] = useState('');
@@ -45,7 +45,7 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLoginSuccess }) => {
   // Active accounts for Hızlı Menü
   const activeAdmins = users.filter((u) => u.role === 'INSTITUTE_ADMIN' && u.isActive !== false);
   const activeTeachers = users.filter((u) => u.role === 'TEACHER' && u.isActive !== false);
-  const activeStudents = getQuickMenuStudents(users, studentProfiles, classes);
+  const activeStudents = getQuickMenuStudents(users, studentProfiles, classes, teacherStudentRelations);
 
   const getStudentInfo = (userId: string) => {
     const profile = studentProfiles.find((sp) => sp.userId === userId);
@@ -127,24 +127,29 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLoginSuccess }) => {
   };
 
   return (
-    <div className="min-h-[85vh] flex flex-col justify-center items-center py-10 px-4 sm:px-6">
-      <div className="max-w-5xl w-full grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+    <div className="min-h-[85vh] flex flex-col justify-center items-center py-8 sm:py-10 px-4 sm:px-6 bg-gradient-to-br from-slate-50 via-white to-blue-50/60">
+      <div className="max-w-6xl w-full grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-6 items-stretch">
         
         {/* Left Column: Form Card */}
-        <div className="lg:col-span-5 bg-white p-7 sm:p-8 rounded-2xl border border-slate-200 shadow-sm space-y-6">
-          <div className="space-y-2">
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-blue-600 text-white flex items-center justify-center shadow-xs">
-                <GraduationCap className="w-6 h-6" />
-              </div>
-              <div>
-                <h1 className="text-xl font-bold text-slate-900 tracking-tight">Giriş Yap</h1>
-                <p className="text-xs text-slate-500">Tarhan Koleji Öğrenci Takip Platformu</p>
+        <div className="lg:col-span-5 bg-white/95 p-6 sm:p-8 rounded-3xl border border-slate-200 shadow-xl shadow-slate-200/60 space-y-6">
+          <div className="space-y-5">
+            <div className="flex items-center gap-3.5">
+              <img
+                src="/images/tarhan-logo.png"
+                alt="Özel Tarhan Koleji 1959"
+                className="w-16 h-16 sm:w-[4.5rem] sm:h-[4.5rem] object-contain shrink-0"
+              />
+              <div className="min-w-0">
+                <h1 className="text-lg sm:text-xl font-extrabold text-slate-950 tracking-tight leading-tight">BAŞAKŞEHİR TARHAN KOLEJİ</h1>
+                <p className="text-xs text-slate-500">Öğrenci Takip Platformu</p>
               </div>
             </div>
-            <p className="text-sm text-slate-600 pt-1">
-              Platforma erişmek için e-posta ve şifrenizle giriş yapın veya yandaki Hızlı Menü'den dilediğiniz hesaba tek tıkla geçin.
-            </p>
+            <div>
+              <h2 className="text-2xl font-bold text-slate-950 tracking-tight">Giriş Yap</h2>
+              <p className="text-sm text-slate-600 mt-1.5 leading-relaxed">
+                Platforma erişmek için e-posta ve şifrenizle giriş yapın.
+              </p>
+            </div>
           </div>
 
           {errorMessage && (
@@ -191,7 +196,7 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLoginSuccess }) => {
             <button
               type="submit"
               disabled={isLoading}
-              className="w-full py-2.5 px-4 bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white text-xs font-semibold rounded-xl shadow-xs transition-colors flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer"
+              className="w-full py-3 px-4 bg-blue-700 hover:bg-blue-800 active:bg-blue-900 text-white text-xs font-semibold rounded-xl shadow-lg shadow-blue-700/20 transition-colors flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer"
             >
               <LogIn className="w-4 h-4" />
               {isLoading ? 'Giriş Yapılıyor...' : 'Oturum Aç'}
@@ -211,13 +216,18 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLoginSuccess }) => {
         </div>
 
         {/* Right Column: Hızlı Menü & Test Hesapları */}
-        <div className="lg:col-span-7 bg-white p-6 sm:p-7 rounded-2xl border border-slate-200 shadow-sm space-y-4">
-          <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+        <div className="lg:col-span-7 bg-white/95 p-5 sm:p-7 rounded-3xl border border-slate-200 shadow-xl shadow-slate-200/60 space-y-4">
+          <div className="flex items-center justify-between border-b border-slate-100 pb-4 gap-3">
             <div className="flex items-center gap-2">
-              <Sparkles className="w-4 h-4 text-amber-500" />
-              <h2 className="text-sm font-bold text-slate-900">Hızlı Menü & Kullanıcı Seçimi</h2>
+              <div className="w-8 h-8 rounded-xl bg-blue-50 text-blue-700 flex items-center justify-center">
+                <Sparkles className="w-4 h-4" />
+              </div>
+              <div>
+                <h2 className="text-sm font-bold text-slate-900">Hızlı Menü & Kullanıcı Seçimi</h2>
+                <p className="text-[11px] text-slate-500 mt-0.5">Yetkili hesaplardan hızlıca devam edin</p>
+              </div>
             </div>
-            <span className="text-[11px] bg-emerald-50 text-emerald-700 px-2 py-0.5 rounded-full border border-emerald-200 font-medium">
+            <span className="text-[11px] whitespace-nowrap bg-emerald-50 text-emerald-700 px-2.5 py-1 rounded-full border border-emerald-200 font-medium">
               {activeStudents.length} Listelenen Öğrenci
             </span>
           </div>

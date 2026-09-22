@@ -50,7 +50,7 @@ function MainAppContent() {
   // If user is not authenticated, display LoginView
   if (!isAuthenticated) {
     return (
-      <div className="min-h-screen bg-slate-50 text-slate-900 flex flex-col font-sans antialiased selection:bg-blue-100 selection:text-blue-900">
+      <div className="tarhan-app-shell min-h-screen flex flex-col font-sans antialiased selection:bg-blue-100 selection:text-blue-900">
         <LoginView />
       </div>
     );
@@ -82,7 +82,7 @@ function MainAppContent() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900 flex flex-col font-sans antialiased selection:bg-blue-100 selection:text-blue-900">
+    <div className="tarhan-app-shell min-h-screen flex flex-col font-sans antialiased selection:bg-blue-100 selection:text-blue-900">
       {/* Top Navigation */}
       <Navbar
         activeTab={activeTab}
