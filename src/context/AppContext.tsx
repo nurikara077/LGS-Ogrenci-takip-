@@ -340,6 +340,22 @@ const SESSION_USER_STORAGE_KEY = `${STORAGE_KEY}_sessionUser`;
 const GOOGLE_SNAPSHOT_STORAGE_KEY = `${STORAGE_KEY}_googleSnapshot_v1`;
 const GOOGLE_SNAPSHOT_VERSION = 1;
 export const GOOGLE_SNAPSHOT_MAX_AGE_MS = 24 * 60 * 60 * 1000;
+const LOGIN_BOOTSTRAP_STORAGE_KEY = `${STORAGE_KEY}_loginBootstrap_v1`;
+const LOGIN_BOOTSTRAP_VERSION = 1;
+
+type LoginBootstrapSnapshot = {
+  version: 1;
+  savedAt: string;
+  organizationId: string;
+  organizations: Organization[];
+  users: User[];
+  studentProfiles: StudentProfile[];
+  teacherProfiles: TeacherProfile[];
+  classes: Class[];
+  subjects: Subject[];
+  resources: Resource[];
+  resourceTopics: ResourceTopic[];
+};
 
 /**
  * Role-Scoped Bootstrap V3 cache. The last good role-scoped payload is kept in
@@ -712,7 +728,11 @@ export function reconcileTeacherProfiles(users: User[], profiles: TeacherProfile
 
 export function sanitizeUsersForStorage(users: User[]): User[] {
   return users.map((user) => {
-    const { passwordHash: _passwordHash, ...safeUser } = user as User & { passwordHash?: unknown };
+    const {
+      password: _password,
+      passwordHash: _passwordHash,
+      ...safeUser
+    } = user as User & { password?: unknown; passwordHash?: unknown };
     return safeUser;
   });
 }
@@ -774,6 +794,102 @@ export function storeGoogleSnapshot(snapshot: Omit<GoogleSheetsSnapshot, 'versio
   } catch {
     localStorage.removeItem(temporaryKey);
   }
+}
+
+function loginBootstrapStorageKey(organizationId: string): string {
+  return `${LOGIN_BOOTSTRAP_STORAGE_KEY}:${normalizeOrganizationId(organizationId) ?? CANONICAL_ORGANIZATION_ID}`;
+}
+
+export function readStoredLoginBootstrap(organizationId = CANONICAL_ORGANIZATION_ID): LoginBootstrapSnapshot | undefined {
+  try {
+    const raw = localStorage.getItem(loginBootstrapStorageKey(organizationId));
+    if (!raw) return undefined;
+    const parsed = JSON.parse(raw) as Partial<LoginBootstrapSnapshot>;
+    if (
+      parsed.version !== LOGIN_BOOTSTRAP_VERSION ||
+      typeof parsed.savedAt !== 'string' ||
+      typeof parsed.organizationId !== 'string' ||
+      normalizeOrganizationId(parsed.organizationId) !== normalizeOrganizationId(organizationId) ||
+      !Array.isArray(parsed.organizations) ||
+      !Array.isArray(parsed.users) ||
+      !Array.isArray(parsed.studentProfiles) ||
+      !Array.isArray(parsed.teacherProfiles) ||
+      !Array.isArray(parsed.classes) ||
+      !Array.isArray(parsed.subjects) ||
+      !Array.isArray(parsed.resources) ||
+      !Array.isArray(parsed.resourceTopics)
+    ) {
+      return undefined;
+    }
+    return {
+      version: LOGIN_BOOTSTRAP_VERSION,
+      savedAt: parsed.savedAt,
+      organizationId: normalizeOrganizationId(parsed.organizationId) ?? CANONICAL_ORGANIZATION_ID,
+      organizations: parsed.organizations,
+      users: sanitizeUsersForStorage(parsed.users),
+      studentProfiles: parsed.studentProfiles,
+      teacherProfiles: parsed.teacherProfiles,
+      classes: parsed.classes,
+      subjects: parsed.subjects,
+      resources: parsed.resources,
+      resourceTopics: parsed.resourceTopics,
+    };
+  } catch {
+    return undefined;
+  }
+}
+
+export function storeLoginBootstrap(
+  snapshot: Pick<GoogleSheetsSnapshot, 'organizations' | 'users' | 'studentProfiles' | 'teacherProfiles' | 'classes' | 'subjects' | 'resources' | 'resourceTopics'>,
+): void {
+  const organizationIds = new Set(
+    snapshot.organizations
+      .map((organization) => normalizeOrganizationId(organization.id))
+      .filter((organizationId): organizationId is string => Boolean(organizationId)),
+  );
+  if (organizationIds.size === 0) organizationIds.add(CANONICAL_ORGANIZATION_ID);
+
+  organizationIds.forEach((organizationId) => {
+    const users = snapshot.users.filter((user) =>
+      user.isActive !== false && normalizeOrganizationId(user.organizationId) === organizationId,
+    );
+    const userIds = new Set(users.map((user) => user.id));
+    const classes = snapshot.classes.filter((studentClass) =>
+      normalizeOrganizationId(studentClass.organizationId) === organizationId,
+    );
+    const classIds = new Set(classes.map((studentClass) => studentClass.id));
+    const studentProfiles = snapshot.studentProfiles.filter((profile) =>
+      userIds.has(profile.userId) &&
+      (!profile.classId || classIds.has(profile.classId)),
+    );
+    const teacherProfiles = snapshot.teacherProfiles.filter((profile) =>
+      userIds.has(profile.userId) && normalizeOrganizationId(profile.organizationId) === organizationId,
+    );
+    const resources = snapshot.resources.filter((resource) =>
+      normalizeOrganizationId(resource.organizationId || resource.institutionId) === organizationId,
+    );
+    const resourceIds = new Set(resources.map((resource) => resource.id));
+    const payload: LoginBootstrapSnapshot = {
+      version: LOGIN_BOOTSTRAP_VERSION,
+      savedAt: new Date().toISOString(),
+      organizationId,
+      organizations: snapshot.organizations.filter((organization) =>
+        normalizeOrganizationId(organization.id) === organizationId,
+      ),
+      users: sanitizeUsersForStorage(users),
+      studentProfiles,
+      teacherProfiles,
+      classes,
+      subjects: snapshot.subjects,
+      resources,
+      resourceTopics: snapshot.resourceTopics.filter((topic) => resourceIds.has(topic.resourceId)),
+    };
+    try {
+      localStorage.setItem(loginBootstrapStorageKey(organizationId), JSON.stringify(payload));
+    } catch {
+      // A full browser cache must not block authentication or remote refresh.
+    }
+  });
 }
 
 /** A missing or empty remote Dersler sheet must not leave assignment forms unusable. */
@@ -919,6 +1035,8 @@ function loadLocalArray<T>(suffix: string, seed: T[]): T[] {
 export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const dataStore = getDataStore();
   const [users, setUsers] = useState<User[]>(() => {
+    const loginBootstrap = readStoredLoginBootstrap();
+    if (loginBootstrap) return loginBootstrap.users;
     const loaded = loadLocalArray('users', initialUsers);
     const userMap = new Map<string, User>();
     initialUsers.forEach((u) => userMap.set(u.id, u));
@@ -964,6 +1082,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const [organizations, setOrganizations] = useState<Organization[]>(() => loadLocalArray('organizations', initialOrganizations));
   const [classes, setClasses] = useState<Class[]>(() => {
+    const loginBootstrap = readStoredLoginBootstrap();
+    if (loginBootstrap) return loginBootstrap.classes;
     const loaded = loadLocalArray('classes', initialClasses);
     const classMap = new Map<string, Class>();
     initialClasses.forEach((c) => classMap.set(c.id, c));
@@ -977,6 +1097,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [subjects, setSubjects] = useState<Subject[]>(() => loadLocalArray('subjects', initialSubjects));
   const [teacherProfiles, setTeacherProfiles] = useState<TeacherProfile[]>(() => loadLocalArray('teacherProfiles', initialTeacherProfiles));
   const [studentProfiles, setStudentProfiles] = useState<StudentProfile[]>(() => {
+    const loginBootstrap = readStoredLoginBootstrap();
+    if (loginBootstrap) return loginBootstrap.studentProfiles;
     const loaded = loadLocalArray('studentProfiles', initialStudentProfiles);
     const profileMap = new Map<string, StudentProfile>();
     initialStudentProfiles.forEach((sp) => profileMap.set(sp.id, sp));
@@ -1165,6 +1287,18 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         setTeacherClassRelations(cached.teacherClassRelations); setClasses(cached.classes);
         setSubjects(cached.subjects); setResources(cached.resources); setResourceTopics(cached.resourceTopics);
         setStudentResources(cached.studentResources || []);
+      } else {
+        const bootstrap = readStoredLoginBootstrap(verifiedUser.organizationId);
+        if (bootstrap) {
+          setOrganizations(bootstrap.organizations);
+          setUsers(upsertAuthenticatedUser(bootstrap.users, verifiedUser));
+          setStudentProfiles(bootstrap.studentProfiles);
+          setTeacherProfiles(bootstrap.teacherProfiles);
+          setClasses(bootstrap.classes);
+          setSubjects(bootstrap.subjects);
+          setResources(bootstrap.resources);
+          setResourceTopics(bootstrap.resourceTopics);
+        }
       }
       setSharedHydratedScope(scopeKey);
       setSyncStatus('SYNCING');
@@ -1247,6 +1381,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             resourceTopics: syncResult.resourceTopics!,
             studentResources: fulfilledSnapshot?.studentResources,
           }, scopeKey);
+          storeLoginBootstrap({
+            organizations: syncResult.organizations!,
+            users: syncResult.users!,
+            studentProfiles: syncResult.studentProfiles!,
+            teacherProfiles: syncResult.teacherProfiles!,
+            classes: syncResult.classes!,
+            subjects: resolveSubjectsForUi(syncResult.subjects),
+            resources: syncResult.resources!,
+            resourceTopics: syncResult.resourceTopics!,
+          });
         }
         const remoteUsers = syncResult.users && localWritesDuringRequest.users.length > 0
           ? mergeRemoteCollectionById<User>(localWritesDuringRequest.users, syncResult.users) ?? syncResult.users
@@ -1302,8 +1446,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setVerifiedUser(undefined); setIsAuthenticated(false); setGoogleSnapshotRevision(0);
     scopedBootstrapScopeRef.current = ''; setSharedHydratedScope('');
     setScopedBootstrapState('IDLE'); applyScopedCollections('');
-    setUsers(initialUsers); setStudentProfiles([]); setTeacherProfiles([]);
-    setOrganizations([]); setClasses([]); setTeacherClassRelations([]);
+    const loginBootstrap = readStoredLoginBootstrap();
+    setUsers(loginBootstrap?.users ?? initialUsers);
+    setStudentProfiles(loginBootstrap?.studentProfiles ?? []);
+    setTeacherProfiles([]);
+    setOrganizations([]);
+    setClasses(loginBootstrap?.classes ?? []);
+    setTeacherClassRelations([]);
     setResources([]); setResourceTopics([]); setStudentResources([]);
   };
   const acceptSession = (user: User) => {

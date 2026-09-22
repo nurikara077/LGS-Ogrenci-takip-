@@ -227,9 +227,6 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLoginSuccess }) => {
                 <p className="text-[11px] text-slate-500 mt-0.5">Yetkili hesaplardan hızlıca devam edin</p>
               </div>
             </div>
-            <span className="text-[11px] whitespace-nowrap bg-emerald-50 text-emerald-700 px-2.5 py-1 rounded-full border border-emerald-200 font-medium">
-              {activeStudents.length} Listelenen Öğrenci
-            </span>
           </div>
 
           <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5">

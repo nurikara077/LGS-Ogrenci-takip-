@@ -49,18 +49,12 @@ export const Navbar: React.FC<NavbarProps> = ({ activeTab, setActiveTab, onOpenN
     INSTITUTE_ADMIN: 'Kurum Yöneticisi',
   };
 
-  const roleBadgeColor: Record<string, string> = {
-    TEACHER: 'bg-blue-50 text-blue-700 border-blue-200',
-    STUDENT: 'bg-emerald-50 text-emerald-700 border-emerald-200',
-    INSTITUTE_ADMIN: 'bg-purple-50 text-purple-700 border-purple-200',
-  };
-
   return (
-    <header className="tarhan-nav sticky top-0 z-40 border-b shadow-xs">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="flex items-center justify-between h-16">
+    <header className="tarhan-nav sticky top-0 z-40">
+      <div className="tarhan-nav-container">
+        <div className="tarhan-nav-grid">
           {/* Logo & App Brand */}
-          <div className="flex items-center gap-3 min-w-0">
+          <div className="tarhan-brand">
             <img
               src="/images/tarhan-logo.png"
               alt="Özel Tarhan Koleji 1959"
@@ -68,25 +62,22 @@ export const Navbar: React.FC<NavbarProps> = ({ activeTab, setActiveTab, onOpenN
             />
             <div className="min-w-0">
               <div className="flex items-center gap-2">
-                <span className="tarhan-brand-name font-bold text-lg tracking-tight truncate">Başakşehir Tarhan Koleji</span>
-                <span className="tarhan-brand-tag text-xs font-medium px-2 py-0.5 rounded-full border hidden sm:inline-flex">
-                  MVP v1.0
-                </span>
+                <span className="tarhan-brand-name">Başakşehir Tarhan Koleji</span>
               </div>
-              <p className="text-xs text-white/65 hidden sm:block">Öğrenci Takip Platformu</p>
+              <p className="tarhan-brand-subtitle">Öğrenci Takip Platformu</p>
             </div>
           </div>
 
           {/* Navigation Links based on Role */}
-          <nav className="hidden md:flex items-center gap-1">
+          <nav className="tarhan-desktop-links" aria-label="Ana gezinme">
             {currentUser.role === 'TEACHER' && (
               <>
                 <button
                   onClick={() => setActiveTab('teacher-dashboard')}
                   className={`tarhan-nav-link px-3 py-2 rounded-lg text-sm font-medium transition-colors flex items-center gap-1.5 ${
                     activeTab === 'teacher-dashboard'
-                      ? 'bg-blue-50 text-blue-700 font-semibold'
-                      : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
+                      ? 'is-active'
+                      : ''
                   }`}
                 >
                   <BarChart3 className="w-4 h-4" />
@@ -96,8 +87,8 @@ export const Navbar: React.FC<NavbarProps> = ({ activeTab, setActiveTab, onOpenN
                   onClick={() => setActiveTab('teacher-students')}
                   className={`tarhan-nav-link px-3 py-2 rounded-lg text-sm font-medium transition-colors flex items-center gap-1.5 ${
                     activeTab === 'teacher-students'
-                      ? 'bg-blue-50 text-blue-700 font-semibold'
-                      : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
+                      ? 'is-active'
+                      : ''
                   }`}
                 >
                   <Users className="w-4 h-4" />
@@ -107,8 +98,8 @@ export const Navbar: React.FC<NavbarProps> = ({ activeTab, setActiveTab, onOpenN
                   onClick={() => setActiveTab('teacher-tasks')}
                   className={`tarhan-nav-link px-3 py-2 rounded-lg text-sm font-medium transition-colors flex items-center gap-1.5 ${
                     activeTab === 'teacher-tasks'
-                      ? 'bg-blue-50 text-blue-700 font-semibold'
-                      : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
+                      ? 'is-active'
+                      : ''
                   }`}
                 >
                   <CheckCircle2 className="w-4 h-4 text-emerald-600" />
@@ -118,8 +109,8 @@ export const Navbar: React.FC<NavbarProps> = ({ activeTab, setActiveTab, onOpenN
                   onClick={() => setActiveTab('teacher-resources')}
                   className={`tarhan-nav-link px-3 py-2 rounded-lg text-sm font-medium transition-colors flex items-center gap-1.5 ${
                     activeTab === 'teacher-resources'
-                      ? 'bg-blue-50 text-blue-700 font-semibold'
-                      : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
+                      ? 'is-active'
+                      : ''
                   }`}
                 >
                   <BookOpen className="w-4 h-4" />
@@ -129,8 +120,8 @@ export const Navbar: React.FC<NavbarProps> = ({ activeTab, setActiveTab, onOpenN
                   onClick={() => setActiveTab('teacher-reports')}
                   className={`tarhan-nav-link px-3 py-2 rounded-lg text-sm font-medium transition-colors flex items-center gap-1.5 ${
                     activeTab === 'teacher-reports'
-                      ? 'bg-blue-50 text-blue-700 font-semibold'
-                      : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
+                      ? 'is-active'
+                      : ''
                   }`}
                 >
                   <Layers className="w-4 h-4" />
@@ -145,8 +136,8 @@ export const Navbar: React.FC<NavbarProps> = ({ activeTab, setActiveTab, onOpenN
                   onClick={() => setActiveTab('student-dashboard')}
                   className={`tarhan-nav-link px-3 py-2 rounded-lg text-sm font-medium transition-colors flex items-center gap-1.5 ${
                     activeTab === 'student-dashboard'
-                      ? 'bg-emerald-50 text-emerald-700 font-semibold'
-                      : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
+                      ? 'is-active'
+                      : ''
                   }`}
                 >
                   <Sparkles className="w-4 h-4" />
@@ -156,8 +147,8 @@ export const Navbar: React.FC<NavbarProps> = ({ activeTab, setActiveTab, onOpenN
                   onClick={() => setActiveTab('student-tasks')}
                   className={`tarhan-nav-link px-3 py-2 rounded-lg text-sm font-medium transition-colors flex items-center gap-1.5 ${
                     activeTab === 'student-tasks'
-                      ? 'bg-emerald-50 text-emerald-700 font-semibold'
-                      : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
+                      ? 'is-active'
+                      : ''
                   }`}
                 >
                   <CheckCircle2 className="w-4 h-4 text-emerald-600" />
@@ -167,8 +158,8 @@ export const Navbar: React.FC<NavbarProps> = ({ activeTab, setActiveTab, onOpenN
                   onClick={() => setActiveTab('student-weekly')}
                   className={`tarhan-nav-link px-3 py-2 rounded-lg text-sm font-medium transition-colors flex items-center gap-1.5 ${
                     activeTab === 'student-weekly'
-                      ? 'bg-emerald-50 text-emerald-700 font-semibold'
-                      : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
+                      ? 'is-active'
+                      : ''
                   }`}
                 >
                   <Calendar className="w-4 h-4" />
@@ -178,8 +169,8 @@ export const Navbar: React.FC<NavbarProps> = ({ activeTab, setActiveTab, onOpenN
                   onClick={onNavigateToOverdueTasks}
                   className={`tarhan-nav-link px-3 py-2 rounded-lg text-sm font-medium transition-colors flex items-center gap-1.5 ${
                     activeTab === 'student-tasks'
-                      ? 'bg-rose-50 text-rose-700 font-semibold'
-                      : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
+                      ? 'is-active'
+                      : ''
                   }`}
                 >
                   <AlertTriangle className="w-4 h-4 text-rose-600" />
@@ -194,8 +185,8 @@ export const Navbar: React.FC<NavbarProps> = ({ activeTab, setActiveTab, onOpenN
                   onClick={() => setActiveTab('student-resources')}
                   className={`tarhan-nav-link px-3 py-2 rounded-lg text-sm font-medium transition-colors flex items-center gap-1.5 ${
                     activeTab === 'student-resources'
-                      ? 'bg-emerald-50 text-emerald-700 font-semibold'
-                      : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
+                      ? 'is-active'
+                      : ''
                   }`}
                 >
                   <BookOpen className="w-4 h-4" />
@@ -205,8 +196,8 @@ export const Navbar: React.FC<NavbarProps> = ({ activeTab, setActiveTab, onOpenN
                   onClick={() => setActiveTab('student-performance')}
                   className={`tarhan-nav-link px-3 py-2 rounded-lg text-sm font-medium transition-colors flex items-center gap-1.5 ${
                     activeTab === 'student-performance'
-                      ? 'bg-emerald-50 text-emerald-700 font-semibold'
-                      : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
+                      ? 'is-active'
+                      : ''
                   }`}
                 >
                   <BarChart3 className="w-4 h-4" />
@@ -221,8 +212,8 @@ export const Navbar: React.FC<NavbarProps> = ({ activeTab, setActiveTab, onOpenN
                   onClick={() => setActiveTab('admin-dashboard')}
                   className={`tarhan-nav-link px-3 py-2 rounded-lg text-sm font-medium transition-colors flex items-center gap-1.5 ${
                     activeTab === 'admin-dashboard'
-                      ? 'bg-purple-50 text-purple-700 font-semibold'
-                      : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
+                      ? 'is-active'
+                      : ''
                   }`}
                 >
                   <Building2 className="w-4 h-4" />
@@ -232,8 +223,8 @@ export const Navbar: React.FC<NavbarProps> = ({ activeTab, setActiveTab, onOpenN
                   onClick={() => setActiveTab('admin-classes')}
                   className={`tarhan-nav-link px-3 py-2 rounded-lg text-sm font-medium transition-colors flex items-center gap-1.5 ${
                     activeTab === 'admin-classes'
-                      ? 'bg-purple-50 text-purple-700 font-semibold'
-                      : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
+                      ? 'is-active'
+                      : ''
                   }`}
                 >
                   <GraduationCap className="w-4 h-4" />
@@ -243,8 +234,8 @@ export const Navbar: React.FC<NavbarProps> = ({ activeTab, setActiveTab, onOpenN
                   onClick={() => setActiveTab('admin-teachers')}
                   className={`tarhan-nav-link px-3 py-2 rounded-lg text-sm font-medium transition-colors flex items-center gap-1.5 ${
                     activeTab === 'admin-teachers'
-                      ? 'bg-purple-50 text-purple-700 font-semibold'
-                      : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
+                      ? 'is-active'
+                      : ''
                   }`}
                 >
                   <Users className="w-4 h-4" />
@@ -254,8 +245,8 @@ export const Navbar: React.FC<NavbarProps> = ({ activeTab, setActiveTab, onOpenN
                   onClick={() => setActiveTab('admin-students')}
                   className={`tarhan-nav-link px-3 py-2 rounded-lg text-sm font-medium transition-colors flex items-center gap-1.5 ${
                     activeTab === 'admin-students'
-                      ? 'bg-purple-50 text-purple-700 font-semibold'
-                      : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
+                      ? 'is-active'
+                      : ''
                   }`}
                 >
                   <Users className="w-4 h-4" />
@@ -265,8 +256,8 @@ export const Navbar: React.FC<NavbarProps> = ({ activeTab, setActiveTab, onOpenN
                   onClick={() => setActiveTab('admin-resources')}
                   className={`tarhan-nav-link px-3 py-2 rounded-lg text-sm font-medium transition-colors flex items-center gap-1.5 ${
                     activeTab === 'admin-resources'
-                      ? 'bg-purple-50 text-purple-700 font-semibold'
-                      : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
+                      ? 'is-active'
+                      : ''
                   }`}
                 >
                   <BookOpen className="w-4 h-4" />
@@ -274,10 +265,10 @@ export const Navbar: React.FC<NavbarProps> = ({ activeTab, setActiveTab, onOpenN
                 </button>
                 <button
                   onClick={() => setActiveTab('admin-tasks')}
-                  className={`px-3 py-2 rounded-lg text-sm font-medium transition-colors flex items-center gap-1.5 ${
+                  className={`tarhan-nav-link px-3 py-2 rounded-lg text-sm font-medium transition-colors flex items-center gap-1.5 ${
                     activeTab === 'admin-tasks'
-                      ? 'bg-purple-50 text-purple-700 font-semibold'
-                      : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
+                      ? 'is-active'
+                      : ''
                   }`}
                 >
                   <CheckCircle2 className="w-4 h-4" />
@@ -285,10 +276,10 @@ export const Navbar: React.FC<NavbarProps> = ({ activeTab, setActiveTab, onOpenN
                 </button>
                 <button
                   onClick={() => setActiveTab('admin-reports')}
-                  className={`px-3 py-2 rounded-lg text-sm font-medium transition-colors flex items-center gap-1.5 ${
+                  className={`tarhan-nav-link px-3 py-2 rounded-lg text-sm font-medium transition-colors flex items-center gap-1.5 ${
                     activeTab === 'admin-reports'
-                      ? 'bg-purple-50 text-purple-700 font-semibold'
-                      : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
+                      ? 'is-active'
+                      : ''
                   }`}
                 >
                   <Layers className="w-4 h-4" />
@@ -299,14 +290,15 @@ export const Navbar: React.FC<NavbarProps> = ({ activeTab, setActiveTab, onOpenN
           </nav>
 
           {/* Right Action Bar */}
-          <div className="flex items-center gap-3">
+          <div className="tarhan-nav-actions">
             {/* Quick Menu Button */}
             <button
               onClick={() => setIsQuickMenuOpen(true)}
-              className="flex items-center gap-1.5 px-2.5 py-1.5 bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 rounded-lg text-xs font-semibold transition-colors cursor-pointer"
+              className="tarhan-quick-menu"
               title="Hızlı Menü - Öğrenci Seçimi"
+              aria-label="Hızlı Menü"
             >
-              <Sparkles className="w-3.5 h-3.5 text-amber-600" />
+              <Sparkles className="w-4 h-4" />
               <span className="hidden sm:inline">Hızlı Menü</span>
             </button>
 
@@ -314,7 +306,7 @@ export const Navbar: React.FC<NavbarProps> = ({ activeTab, setActiveTab, onOpenN
             <button
               onClick={onOpenNotifications}
               className="tarhan-action relative p-2 rounded-lg transition-colors"
-              title="Bildirimler"
+              title="Bildirimler" aria-label="Bildirimler"
             >
               <Bell className="w-5 h-5" />
               {unreadNotifs > 0 && (
@@ -325,9 +317,9 @@ export const Navbar: React.FC<NavbarProps> = ({ activeTab, setActiveTab, onOpenN
             </button>
 
             <div className="flex items-center gap-2.5">
-              <div className="text-right hidden sm:block">
-                <div className="tarhan-user-name text-xs font-semibold line-clamp-1">{currentUser.fullName}</div>
-                <span className={`px-1.5 py-0.2 rounded text-[10px] border ${roleBadgeColor[currentUser.role]}`}>
+              <div className="tarhan-profile">
+                <div className="tarhan-user-name">{currentUser.fullName}</div>
+                <span className="tarhan-user-role">
                   {roleLabelMap[currentUser.role]}
                 </span>
               </div>
@@ -345,13 +337,13 @@ export const Navbar: React.FC<NavbarProps> = ({ activeTab, setActiveTab, onOpenN
         </div>
 
         {/* Mobile Navigation Tabs */}
-        <div className="tarhan-mobile-tabs flex md:hidden overflow-x-auto py-2 border-t gap-2 scrollbar-none">
+        <div className="tarhan-mobile-tabs">
           {currentUser.role === 'TEACHER' && (
             <>
               <button
                 onClick={() => setActiveTab('teacher-dashboard')}
                 className={`px-3 py-1.5 rounded-lg text-xs font-medium shrink-0 ${
-                  activeTab === 'teacher-dashboard' ? 'bg-blue-600 text-white' : 'bg-slate-100 text-slate-700'
+                  activeTab === 'teacher-dashboard' ? 'is-active' : ''
                 }`}
               >
                 Genel Bakış
@@ -359,7 +351,7 @@ export const Navbar: React.FC<NavbarProps> = ({ activeTab, setActiveTab, onOpenN
               <button
                 onClick={() => setActiveTab('teacher-students')}
                 className={`px-3 py-1.5 rounded-lg text-xs font-medium shrink-0 ${
-                  activeTab === 'teacher-students' ? 'bg-blue-600 text-white' : 'bg-slate-100 text-slate-700'
+                  activeTab === 'teacher-students' ? 'is-active' : ''
                 }`}
               >
                 Öğrencilerim
@@ -367,7 +359,7 @@ export const Navbar: React.FC<NavbarProps> = ({ activeTab, setActiveTab, onOpenN
               <button
                 onClick={() => setActiveTab('teacher-tasks')}
                 className={`px-3 py-1.5 rounded-lg text-xs font-medium shrink-0 ${
-                  activeTab === 'teacher-tasks' ? 'bg-blue-600 text-white' : 'bg-slate-100 text-slate-700'
+                  activeTab === 'teacher-tasks' ? 'is-active' : ''
                 }`}
               >
                 Ödevlerim
@@ -375,7 +367,7 @@ export const Navbar: React.FC<NavbarProps> = ({ activeTab, setActiveTab, onOpenN
               <button
                 onClick={() => setActiveTab('teacher-resources')}
                 className={`px-3 py-1.5 rounded-lg text-xs font-medium shrink-0 ${
-                  activeTab === 'teacher-resources' ? 'bg-blue-600 text-white' : 'bg-slate-100 text-slate-700'
+                  activeTab === 'teacher-resources' ? 'is-active' : ''
                 }`}
               >
                 Kaynaklarım
@@ -383,7 +375,7 @@ export const Navbar: React.FC<NavbarProps> = ({ activeTab, setActiveTab, onOpenN
               <button
                 onClick={() => setActiveTab('teacher-reports')}
                 className={`px-3 py-1.5 rounded-lg text-xs font-medium shrink-0 ${
-                  activeTab === 'teacher-reports' ? 'bg-blue-600 text-white' : 'bg-slate-100 text-slate-700'
+                  activeTab === 'teacher-reports' ? 'is-active' : ''
                 }`}
               >
                 Raporlar
@@ -396,7 +388,7 @@ export const Navbar: React.FC<NavbarProps> = ({ activeTab, setActiveTab, onOpenN
               <button
                 onClick={() => setActiveTab('student-dashboard')}
                 className={`px-3 py-1.5 rounded-lg text-xs font-medium shrink-0 ${
-                  activeTab === 'student-dashboard' ? 'bg-emerald-600 text-white' : 'bg-slate-100 text-slate-700'
+                  activeTab === 'student-dashboard' ? 'is-active' : ''
                 }`}
               >
                 Bugün
@@ -404,7 +396,7 @@ export const Navbar: React.FC<NavbarProps> = ({ activeTab, setActiveTab, onOpenN
               <button
                 onClick={() => setActiveTab('student-tasks')}
                 className={`px-3 py-1.5 rounded-lg text-xs font-medium shrink-0 flex items-center gap-1 ${
-                  activeTab === 'student-tasks' ? 'bg-emerald-600 text-white' : 'bg-slate-100 text-slate-700'
+                  activeTab === 'student-tasks' ? 'is-active' : ''
                 }`}
               >
                 <span>Ödevlerim</span>
@@ -417,7 +409,7 @@ export const Navbar: React.FC<NavbarProps> = ({ activeTab, setActiveTab, onOpenN
               <button
                 onClick={() => setActiveTab('student-weekly')}
                 className={`px-3 py-1.5 rounded-lg text-xs font-medium shrink-0 ${
-                  activeTab === 'student-weekly' ? 'bg-emerald-600 text-white' : 'bg-slate-100 text-slate-700'
+                  activeTab === 'student-weekly' ? 'is-active' : ''
                 }`}
               >
                 Haftalık Program
@@ -425,7 +417,7 @@ export const Navbar: React.FC<NavbarProps> = ({ activeTab, setActiveTab, onOpenN
               <button
                 onClick={() => setActiveTab('student-resources')}
                 className={`px-3 py-1.5 rounded-lg text-xs font-medium shrink-0 ${
-                  activeTab === 'student-resources' ? 'bg-emerald-600 text-white' : 'bg-slate-100 text-slate-700'
+                  activeTab === 'student-resources' ? 'is-active' : ''
                 }`}
               >
                 Kaynaklarım
@@ -433,7 +425,7 @@ export const Navbar: React.FC<NavbarProps> = ({ activeTab, setActiveTab, onOpenN
               <button
                 onClick={() => setActiveTab('student-performance')}
                 className={`px-3 py-1.5 rounded-lg text-xs font-medium shrink-0 ${
-                  activeTab === 'student-performance' ? 'bg-emerald-600 text-white' : 'bg-slate-100 text-slate-700'
+                  activeTab === 'student-performance' ? 'is-active' : ''
                 }`}
               >
                 Performans
@@ -446,7 +438,7 @@ export const Navbar: React.FC<NavbarProps> = ({ activeTab, setActiveTab, onOpenN
               <button
                 onClick={() => setActiveTab('admin-dashboard')}
                 className={`px-3 py-1.5 rounded-lg text-xs font-medium shrink-0 ${
-                  activeTab === 'admin-dashboard' ? 'bg-purple-600 text-white' : 'bg-slate-100 text-slate-700'
+                  activeTab === 'admin-dashboard' ? 'is-active' : ''
                 }`}
               >
                 Genel Bakış
@@ -454,7 +446,7 @@ export const Navbar: React.FC<NavbarProps> = ({ activeTab, setActiveTab, onOpenN
               <button
                 onClick={() => setActiveTab('admin-classes')}
                 className={`px-3 py-1.5 rounded-lg text-xs font-medium shrink-0 ${
-                  activeTab === 'admin-classes' ? 'bg-purple-600 text-white' : 'bg-slate-100 text-slate-700'
+                  activeTab === 'admin-classes' ? 'is-active' : ''
                 }`}
               >
                 Sınıflar
@@ -462,7 +454,7 @@ export const Navbar: React.FC<NavbarProps> = ({ activeTab, setActiveTab, onOpenN
               <button
                 onClick={() => setActiveTab('admin-teachers')}
                 className={`px-3 py-1.5 rounded-lg text-xs font-medium shrink-0 ${
-                  activeTab === 'admin-teachers' ? 'bg-purple-600 text-white' : 'bg-slate-100 text-slate-700'
+                  activeTab === 'admin-teachers' ? 'is-active' : ''
                 }`}
               >
                 Öğretmenler
@@ -470,7 +462,7 @@ export const Navbar: React.FC<NavbarProps> = ({ activeTab, setActiveTab, onOpenN
               <button
                 onClick={() => setActiveTab('admin-students')}
                 className={`px-3 py-1.5 rounded-lg text-xs font-medium shrink-0 ${
-                  activeTab === 'admin-students' ? 'bg-purple-600 text-white' : 'bg-slate-100 text-slate-700'
+                  activeTab === 'admin-students' ? 'is-active' : ''
                 }`}
               >
                 Öğrenciler
@@ -478,7 +470,7 @@ export const Navbar: React.FC<NavbarProps> = ({ activeTab, setActiveTab, onOpenN
               <button
                 onClick={() => setActiveTab('admin-resources')}
                 className={`px-3 py-1.5 rounded-lg text-xs font-medium shrink-0 ${
-                  activeTab === 'admin-resources' ? 'bg-purple-600 text-white' : 'bg-slate-100 text-slate-700'
+                  activeTab === 'admin-resources' ? 'is-active' : ''
                 }`}
               >
                 Kaynaklar
@@ -486,7 +478,7 @@ export const Navbar: React.FC<NavbarProps> = ({ activeTab, setActiveTab, onOpenN
               <button
                 onClick={() => setActiveTab('admin-tasks')}
                 className={`px-3 py-1.5 rounded-lg text-xs font-medium shrink-0 ${
-                  activeTab === 'admin-tasks' ? 'bg-purple-600 text-white' : 'bg-slate-100 text-slate-700'
+                  activeTab === 'admin-tasks' ? 'is-active' : ''
                 }`}
               >
                 Ödevler
@@ -494,7 +486,7 @@ export const Navbar: React.FC<NavbarProps> = ({ activeTab, setActiveTab, onOpenN
               <button
                 onClick={() => setActiveTab('admin-reports')}
                 className={`px-3 py-1.5 rounded-lg text-xs font-medium shrink-0 ${
-                  activeTab === 'admin-reports' ? 'bg-purple-600 text-white' : 'bg-slate-100 text-slate-700'
+                  activeTab === 'admin-reports' ? 'is-active' : ''
                 }`}
               >
                 Raporlar

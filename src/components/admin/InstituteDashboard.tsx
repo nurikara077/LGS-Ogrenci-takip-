@@ -47,10 +47,10 @@ export const InstituteDashboard: React.FC<InstituteDashboardProps> = ({ onSelect
   return (
     <div className="space-y-6">
       {/* Top Banner */}
-      <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="tarhan-page-header">
         <div>
-          <div className="flex items-center gap-2">
-            <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-purple-100 text-purple-800 border border-purple-200">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="tarhan-eyebrow">
               Kurum Yöneticisi Paneli
             </span>
             <span className="text-xs text-slate-400">•</span>
@@ -67,15 +67,15 @@ export const InstituteDashboard: React.FC<InstituteDashboardProps> = ({ onSelect
         <div className="flex flex-wrap items-center gap-2.5">
           <button
             onClick={() => setIsDbModalOpen(true)}
-            className="px-3.5 py-2.5 bg-slate-50 hover:bg-slate-100 text-slate-700 text-xs font-semibold rounded-xl border border-slate-200 transition-colors inline-flex items-center gap-1.5 shadow-2xs"
+            className="tarhan-button tarhan-button-secondary"
             title="PostgreSQL / Supabase Durumu, Migration ve Multi-Tenant Yönetimi"
           >
-            <Database className="w-4 h-4 text-emerald-600" />
+            <Database className="w-4 h-4" />
             <span>Sistem & DB Yönetimi</span>
           </button>
           <button
             onClick={() => onNavigateTab('admin-classes')}
-            className="px-4 py-2.5 bg-purple-600 hover:bg-purple-700 text-white text-xs font-semibold rounded-xl shadow-xs transition-colors inline-flex items-center gap-1.5"
+            className="tarhan-button tarhan-button-primary"
           >
             <Users className="w-4 h-4" />
             Sınıfları Yönet

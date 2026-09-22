@@ -418,3 +418,85 @@ describe('Role-scoped cache storage (per-scope anahtarlar, LRU, quota)', () => {
 });
 
 
+  readStoredLoginBootstrap,
+  storeLoginBootstrap,
+  it('do?rulanm?? snapshot sonras? login men?s? i?in kurum kapsaml? bootstrap cache olu?turur', () => {
+    createStorageStub();
+
+    storeLoginBootstrap({
+      organizations: [{ id: 'kurum-1', name: 'Tarhan Koleji', code: 'TARHAN', createdAt: '' }],
+      users: [teacherUser],
+      studentProfiles: [],
+      teacherProfiles: [teacherProfile],
+      classes: [],
+      subjects: [],
+      resources: [resource],
+      resourceTopics: [],
+    });
+
+    expect(readStoredLoginBootstrap()?.users).toEqual([teacherUser]);
+    expect(readStoredLoginBootstrap()?.organizationId).toBe('kurum-1');
+    expect(readStoredLoginBootstrap()?.teacherProfiles).toEqual([teacherProfile]);
+    expect(readStoredLoginBootstrap()?.resources).toEqual([resource]);
+  });
+
+  it('farkl? kurum bootstrap cache verisini reddeder', () => {
+    createStorageStub();
+
+    storeLoginBootstrap({
+      organizations: [{ id: 'kurum-2', name: 'Di?er Kurum', code: 'OTHER', createdAt: '' }],
+      users: [{ ...teacherUser, organizationId: 'kurum-2' }],
+      studentProfiles: [],
+      teacherProfiles: [{ ...teacherProfile, organizationId: 'kurum-2' }],
+      classes: [],
+      subjects: [],
+      resources: [],
+      resourceTopics: [],
+    });
+
+    expect(readStoredLoginBootstrap('kurum-1')).toBeUndefined();
+    expect(readStoredLoginBootstrap('kurum-2')?.organizationId).toBe('kurum-2');
+  });
+
+  it('bootstrap cache parola alanlar?n? saklamaz', () => {
+    createStorageStub();
+
+    storeLoginBootstrap({
+      organizations: [{ id: 'kurum-1', name: 'Tarhan Koleji', code: 'TARHAN', createdAt: '' }],
+      users: [{ ...teacherUser, password: 'secret', passwordHash: 'hash' } as User & { password?: string; passwordHash?: string }],
+      studentProfiles: [],
+      teacherProfiles: [teacherProfile],
+      classes: [],
+      subjects: [],
+      resources: [],
+      resourceTopics: [],
+    });
+
+    const storedUser = readStoredLoginBootstrap()?.users[0] as User & {
+      password?: string;
+      passwordHash?: string;
+    };
+    expect(storedUser.password).toBeUndefined();
+    expect(storedUser.passwordHash).toBeUndefined();
+  });
+
+  it('bootstrap refresh geldi?inde h?zl? katalog sessizce g?ncellenir ve hata durumunda korunur', () => {
+    createStorageStub();
+    const base = {
+      organizations: [{ id: 'kurum-1', name: 'Tarhan Koleji', code: 'TARHAN', createdAt: '' }],
+      users: [teacherUser],
+      studentProfiles: [],
+      teacherProfiles: [teacherProfile],
+      classes: [],
+      subjects: [],
+      resources: [resource],
+      resourceTopics: [],
+    };
+
+    storeLoginBootstrap(base);
+    expect(readStoredLoginBootstrap()?.resources[0].title).toBe(resource.title);
+    storeLoginBootstrap({ ...base, resources: [{ ...resource, title: 'G?ncel Kaynak' }] });
+    expect(readStoredLoginBootstrap()?.resources[0].title).toBe('G?ncel Kaynak');
+    expect(readStoredLoginBootstrap()?.resources).toHaveLength(1);
+  });
+

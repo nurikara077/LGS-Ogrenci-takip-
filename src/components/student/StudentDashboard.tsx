@@ -73,19 +73,19 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({ onNavigateTa
   const myAssignedBooks = studentResources.filter((sr) => sr.studentId === studentId);
 
   return (
-    <div className="max-w-4xl mx-auto space-y-6">
+    <div className="space-y-6">
       {/* Top Greeting & Daily Motivational Banner */}
-      <div className="bg-gradient-to-br from-emerald-600 to-teal-700 rounded-3xl p-6 sm:p-8 text-white shadow-sm relative overflow-hidden">
+      <div className="tarhan-student-welcome relative overflow-hidden">
         <div className="relative z-10">
-          <div className="flex items-center gap-2 text-emerald-100 text-xs font-semibold uppercase tracking-wider">
+          <div className="tarhan-eyebrow flex items-center gap-2">
             <Sparkles className="w-4 h-4" />
             Bugün Ne Yapacağım?
           </div>
           <h1 className="text-2xl sm:text-3xl font-bold mt-1">
             Merhaba, {currentUser.fullName.split(' ')[0]}! 📚
           </h1>
-          <p className="text-emerald-100 text-sm mt-1 max-w-md">
-            Bugün için planlanan <span className="font-bold text-white">{todaysTasks.length} çalışma görevin</span> var.{' '}
+          <p className="text-slate-600 text-sm mt-2 max-w-xl">
+            Bugün için planlanan <span className="font-semibold text-slate-900">{todaysTasks.length} çalışma görevin</span> var.{' '}
             {completedCount === todaysTasks.length && todaysTasks.length > 0
               ? 'Tebrikler! Bugünkü tüm görevlerini tamamladın! 🎉'
               : 'Hadi, ilk görevini tamamlayıp kaydını gir!'}
@@ -93,12 +93,12 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({ onNavigateTa
 
           {/* Quick Streak & Daily Badges */}
           <div className="mt-5 flex flex-wrap items-center gap-3">
-            <div className="flex items-center gap-1.5 bg-white/15 backdrop-blur-xs px-3 py-1.5 rounded-full text-xs font-semibold">
-              <Flame className="w-4 h-4 text-amber-300 fill-amber-300" />
+            <div className="flex items-center gap-1.5 bg-white border border-slate-200 px-3 py-1.5 rounded-full text-xs font-semibold">
+              <Flame className="w-4 h-4 text-slate-500" />
               <span>4 Günlük Seri</span>
             </div>
-            <div className="flex items-center gap-1.5 bg-white/15 backdrop-blur-xs px-3 py-1.5 rounded-full text-xs font-semibold">
-              <CheckCircle2 className="w-4 h-4 text-emerald-300" />
+            <div className="flex items-center gap-1.5 bg-white border border-slate-200 px-3 py-1.5 rounded-full text-xs font-semibold">
+              <CheckCircle2 className="w-4 h-4 text-emerald-600" />
               <span>
                 {completedCount}/{todaysTasks.length} Görev Tamamlandı
               </span>
@@ -309,7 +309,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({ onNavigateTa
                     ) : (
                       <button
                         onClick={() => handleOpenRecordModal(task)}
-                        className="w-full sm:w-auto px-5 py-3 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-sm font-bold shadow-xs transition-colors flex items-center justify-center gap-2"
+                        className="tarhan-button tarhan-button-primary w-full sm:w-auto"
                       >
                         <CheckCircle2 className="w-4 h-4" />
                         Çalışmayı Kaydet

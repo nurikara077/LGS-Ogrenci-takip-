@@ -1,85 +1,120 @@
-@import "tailwindcss";
+﻿@import "tailwindcss";
 
 :root {
   --tarhan-navy: #102a43;
   --tarhan-navy-deep: #0b1f33;
   --tarhan-red: #b4232f;
   --tarhan-red-soft: #fdf0f1;
+  --surface: #ffffff;
+  --surface-muted: #f3f6fa;
+  --border: #dce4ed;
+  --text-primary: #172b4d;
+  --text-secondary: #52657b;
   --tarhan-surface: #f7f9fc;
-  --tarhan-text: #172b4d;
+  --tarhan-text: var(--text-primary);
+  --card-radius: 16px;
+  --card-shadow: 0 2px 8px rgb(16 42 67 / 3%);
 }
 
-.tarhan-app-shell {
-  background-color: var(--tarhan-surface);
-  color: var(--tarhan-text);
+.tarhan-app-shell { background: var(--tarhan-surface); color: var(--tarhan-text); }
+/* Reuse existing utility classes within authenticated panels only.
+   Success, warning, error and blue status indicators retain their palettes. */
+.tarhan-panel {
+  --color-purple-50: #f0f4f8;
+  --color-purple-100: #e3ebf3;
+  --color-purple-200: #c9d7e6;
+  --color-purple-300: #a0b8ce;
+  --color-purple-400: #698ba9;
+  --color-purple-500: #345978;
+  --color-purple-600: var(--tarhan-navy);
+  --color-purple-700: var(--tarhan-navy-deep);
+  --color-purple-800: #102a43;
+  --color-purple-900: #0b1f33;
+  --color-violet-50: #f0f4f8;
+  --color-violet-100: #e3ebf3;
+  --color-violet-200: #c9d7e6;
+  --color-violet-500: #345978;
+  --color-violet-600: var(--tarhan-navy);
+  --color-violet-700: var(--tarhan-navy);
+  --color-violet-800: var(--tarhan-navy-deep);
+  --color-indigo-50: #f0f4f8;
+  --color-indigo-100: #e3ebf3;
+  --color-indigo-200: #c9d7e6;
+  --color-indigo-300: #a0b8ce;
+  --color-indigo-500: #345978;
+  --color-indigo-600: var(--tarhan-navy);
+  --color-indigo-700: var(--tarhan-navy);
+  --color-indigo-800: var(--tarhan-navy-deep);
+  --color-indigo-900: var(--tarhan-navy-deep);
+  font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  line-height: 1.5;
 }
+.tarhan-main, .tarhan-footer-inner { width: 100%; max-width: 1480px; margin-inline: auto; padding-inline: 32px; }
+.tarhan-main { padding-block: 36px 48px; min-width: 0; }
+.tarhan-panel h1 { color: var(--text-primary); font-size: clamp(1.4rem, 2vw, 1.8rem); font-weight: 650; line-height: 1.3; letter-spacing: -.025em; }
+.tarhan-panel h2 { font-weight: 650; letter-spacing: -.015em; }
+.tarhan-panel :is(button, input, select, textarea):focus-visible { outline: 3px solid #89a7c4; outline-offset: 3px; }
+.tarhan-panel button { cursor: pointer; }
+.tarhan-panel button:disabled { cursor: not-allowed; opacity: .5; }
+.tarhan-panel :is(.bg-white.rounded-2xl, .bg-white.rounded-3xl) { border-radius: var(--card-radius); border-color: var(--border); box-shadow: var(--card-shadow); }
+.tarhan-panel button:is(.bg-blue-600, .bg-indigo-600, .bg-purple-600) { background: var(--tarhan-navy); }
+.tarhan-panel button:is(.bg-blue-600, .bg-indigo-600, .bg-purple-600):hover { background: var(--tarhan-navy-deep); }
+.tarhan-panel thead { background: var(--surface-muted); }
+.tarhan-panel th { font-weight: 600; letter-spacing: .025em; }
+.tarhan-page-header { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 24px; padding-block: 4px 12px; }
+.tarhan-page-header > :first-child { flex: 1 1 480px; }
+.tarhan-page-header p:not(.tarhan-eyebrow) { font-size: 14px; line-height: 1.65; margin-top: 8px; color: var(--text-secondary); }
+.tarhan-eyebrow { font-size: 11px; font-weight: 650; letter-spacing: .075em; color: var(--tarhan-red); text-transform: uppercase; }
+.tarhan-button { display: inline-flex; justify-content: center; align-items: center; gap: 8px; border: 1px solid transparent; border-radius: 10px; padding: 11px 16px; min-height: 42px; font-size: 13px; font-weight: 600; transition: background-color .15s; }
+.tarhan-button-primary { background: var(--tarhan-navy); color: white; }
+.tarhan-button-primary:hover { background: var(--tarhan-navy-deep); }
+.tarhan-button-secondary { background: var(--surface); color: var(--text-primary); border-color: var(--border); }
+.tarhan-button-secondary:hover { background: var(--surface-muted); }
+.tarhan-button-accent { background: var(--tarhan-red); color: white; }
+.tarhan-button-accent:hover { background: #941d27; }
+.tarhan-student-welcome { padding: 4px 0 12px; }
 
-.tarhan-nav {
-  background: linear-gradient(110deg, var(--tarhan-navy-deep), var(--tarhan-navy));
-  border-color: rgba(255, 255, 255, 0.14);
-  color: white;
+.tarhan-nav { background: var(--surface); border-top: 3px solid var(--tarhan-navy); border-bottom: 1px solid var(--border); box-shadow: 0 3px 12px rgb(16 42 67 / 3%); }
+.tarhan-nav-container { max-width: 1760px; margin-inline: auto; padding-inline: 32px; }
+.tarhan-nav-grid { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 24px; min-height: 88px; }
+.tarhan-brand { display: flex; align-items: center; gap: 12px; }
+.tarhan-brand-name { display: block; font-size: 16px; font-weight: 650; letter-spacing: -.025em; white-space: nowrap; color: var(--tarhan-navy); }
+.tarhan-brand-subtitle { font-size: 11px; color: var(--text-secondary); margin-top: 3px; }
+.tarhan-desktop-links { display: flex; align-items: center; justify-content: center; gap: 4px; }
+.tarhan-nav .tarhan-nav-link { white-space: nowrap; font-size: 13px; padding: 11px 10px; color: var(--text-secondary); border-radius: 8px; }
+.tarhan-nav .tarhan-nav-link svg { color: currentColor; flex-shrink: 0; }
+.tarhan-nav .tarhan-nav-link:hover { background: var(--surface-muted); color: var(--tarhan-navy); }
+.tarhan-nav .tarhan-nav-link.is-active { color: var(--tarhan-navy); background: #edf2f7; box-shadow: inset 0 -2px var(--tarhan-red); font-weight: 650; }
+.tarhan-nav-actions { display: flex; align-items: center; gap: 12px; }
+.tarhan-quick-menu { display: inline-flex; align-items: center; gap: 7px; min-height: 38px; padding: 8px 11px; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; color: var(--tarhan-navy); font-size: 12px; font-weight: 600; white-space: nowrap; }
+.tarhan-quick-menu:hover, .tarhan-action:hover { background: var(--surface-muted); }
+.tarhan-action { color: var(--text-secondary); min-width: 38px; min-height: 38px; display: inline-flex; align-items: center; justify-content: center; }
+.tarhan-profile { border-left: 1px solid var(--border); padding-left: 16px; max-width: 180px; }
+.tarhan-user-name { font-size: 13px; font-weight: 650; overflow-wrap: anywhere; color: var(--text-primary); }
+.tarhan-user-role { display: block; font-size: 11px; color: var(--text-secondary); white-space: nowrap; margin-top: 2px; }
+.tarhan-mobile-tabs { display: none; }
+@media (min-width: 1024px) and (max-width: 1599px) {
+  .tarhan-nav-grid { grid-template-columns: 1fr auto; gap: 0 24px; padding-top: 16px; }
+  .tarhan-desktop-links { grid-column: 1 / -1; grid-row: 2; justify-content: flex-start; border-top: 1px solid var(--border); margin-top: 16px; padding-block: 8px; gap: 8px; }
+  .tarhan-nav-actions { grid-column: 2; grid-row: 1; }
 }
-
-.tarhan-nav .tarhan-nav-link {
-  color: rgba(255, 255, 255, 0.78);
+@media (max-width: 1023px) {
+  .tarhan-nav-container { padding-inline: 16px; }
+  .tarhan-nav-grid { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; padding-block: 14px; min-height: 0; }
+  .tarhan-brand-name { font-size: 14px; }
+  .tarhan-brand-subtitle { font-size: 10px; }
+  .tarhan-brand { gap: 8px; }
+  .tarhan-desktop-links { display: none; }
+  .tarhan-profile { display: none; }
+  .tarhan-nav-actions { gap: 6px; margin-left: auto; }
+  .tarhan-mobile-tabs { display: flex; gap: 6px; overflow-x: auto; padding-block: 10px; border-top: 1px solid var(--border); }
+  .tarhan-mobile-tabs button { padding: 9px 12px; color: var(--text-secondary); white-space: nowrap; }
+  .tarhan-mobile-tabs button.is-active { color: var(--tarhan-navy); background: #edf2f7; box-shadow: inset 0 -2px var(--tarhan-red); }
+  .tarhan-main { padding: 24px 16px 32px; }
+  .tarhan-footer-inner { padding-inline: 16px; }
+  .tarhan-page-header { gap: 18px; }
+  .tarhan-page-header > :first-child { flex-basis: 100%; }
 }
-
-.tarhan-nav .tarhan-nav-link:hover {
-  color: white;
-  background-color: rgba(255, 255, 255, 0.1);
-}
-
-.tarhan-nav .tarhan-nav-link.bg-blue-50 {
-  background-color: var(--tarhan-red);
-  color: white;
-}
-
-.tarhan-nav .tarhan-nav-link.text-blue-700 {
-  color: white;
-}
-
-.tarhan-nav .tarhan-mobile-link.bg-blue-600 {
-  background-color: var(--tarhan-red);
-}
-
-.tarhan-nav .tarhan-mobile-link:not(.bg-blue-600) {
-  background-color: rgba(255, 255, 255, 0.1);
-  color: rgba(255, 255, 255, 0.82);
-}
-
-.tarhan-nav .tarhan-brand-name {
-  color: white;
-}
-
-.tarhan-nav .tarhan-brand-tag {
-  background-color: rgba(255, 255, 255, 0.12);
-  border-color: rgba(255, 255, 255, 0.2);
-  color: rgba(255, 255, 255, 0.82);
-}
-
-.tarhan-nav .tarhan-action {
-  color: rgba(255, 255, 255, 0.82);
-}
-
-.tarhan-nav .tarhan-action:hover {
-  color: white;
-  background-color: rgba(255, 255, 255, 0.1);
-}
-
-.tarhan-nav .tarhan-user-name {
-  color: white;
-}
-
-.tarhan-nav .tarhan-mobile-tabs {
-  border-color: rgba(255, 255, 255, 0.14);
-}
-
-.tarhan-nav .tarhan-mobile-tabs button.bg-blue-600,
-.tarhan-nav .tarhan-mobile-tabs button.bg-emerald-600 {
-  background-color: var(--tarhan-red);
-}
-
-.tarhan-nav .tarhan-mobile-tabs button.bg-slate-100 {
-  background-color: rgba(255, 255, 255, 0.1);
-  color: rgba(255, 255, 255, 0.82);
+@media (prefers-reduced-motion: reduce) {
+  .tarhan-panel *, .tarhan-panel *::before, .tarhan-panel *::after { transition-duration: .01ms !important; animation-duration: .01ms !important; }
 }

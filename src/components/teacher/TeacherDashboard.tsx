@@ -51,22 +51,22 @@ export const TeacherDashboard: React.FC<TeacherDashboardProps> = ({ onNavigateTa
       description: 'Ödevleri gelecek günlere dağıtın.',
       tab: 'teacher-planner',
       icon: CalendarDays,
-      color: 'bg-emerald-50 text-emerald-700',
+      color: 'bg-blue-50 text-blue-700',
     },
   ];
 
   return (
-    <div className="max-w-5xl mx-auto space-y-6">
-      <section className="bg-white border border-slate-200 rounded-2xl p-6 sm:p-8 flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4">
+    <div className="space-y-6">
+      <section className="tarhan-page-header">
         <div>
-          <p className="text-xs font-semibold uppercase tracking-wide text-blue-700">{subject?.name || 'Branş'} Öğretmeni</p>
+          <p className="tarhan-eyebrow">{subject?.name || 'Branş'} Öğretmeni</p>
           <h1 className="mt-1 text-2xl font-bold text-slate-900">Hoş geldiniz, {currentUser.fullName.split(' ')[0]}</h1>
           <p className="mt-2 text-sm text-slate-600">Atandığınız kaynaklardan öğrencilerinize ileri tarihli ödev planı oluşturun.</p>
         </div>
         <button
           type="button"
           onClick={() => onNavigateTab('teacher-planner')}
-          className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold transition-colors"
+          className="tarhan-button tarhan-button-primary"
         >
           <CalendarDays className="w-4 h-4" />
           Ödev planla
