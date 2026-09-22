@@ -128,12 +128,17 @@ export interface ResourceDeletionResult extends ResourceDeletionPreview {
 export type DataManagementOperation =
   | 'STUDENT_RESOURCE_ASSIGNMENTS'
   | 'INSTITUTIONAL_RELATIONS_BY_TEACHER'
-  | 'INSTITUTIONAL_RELATIONS_ALL';
+  | 'INSTITUTIONAL_RELATIONS_ALL'
+  | 'INSTITUTIONAL_RELATION_BY_ID'
+  | 'INSTITUTIONAL_RELATIONS_BY_TEACHER_AND_STUDENTS'
+  | 'TEACHER_ARCHIVE';
 
 export interface DataManagementPreview {
   operation: DataManagementOperation;
   organizationId: string;
   teacherId?: string;
+  relationId?: string;
+  studentIds?: string[];
   targetCount: number;
   protectedPrivateTutorCount: number;
   protectedRecords: {
@@ -148,6 +153,20 @@ export interface DataManagementPreview {
     teacherClassRelations: number;
   };
   planToken: string;
+  dependencyCounts?: {
+    user: number;
+    teacherProfile: number;
+    institutionalRelations: number;
+    privateTutorRelations: number;
+    teacherClassRelations: number;
+    teacherResourceAssignments: number;
+    tasks: number;
+    studyRecords: number;
+    weeklyPlans: number;
+    completedPages: number;
+  };
+  blocked?: boolean;
+  blockedReason?: string;
 }
 
 export interface DataManagementResult extends DataManagementPreview {

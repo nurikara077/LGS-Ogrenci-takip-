@@ -14,10 +14,13 @@ describe('Phase 1-2 data management contract', () => {
     expect(proxy).toContain('data-management-execute');
   });
 
-  it('allowlists exactly the three requested operations', () => {
+  it('allowlists the existing cleanup and teacher-management operations', () => {
     expect(code).toContain('STUDENT_RESOURCE_ASSIGNMENTS: true');
     expect(code).toContain('INSTITUTIONAL_RELATIONS_BY_TEACHER: true');
     expect(code).toContain('INSTITUTIONAL_RELATIONS_ALL: true');
+    expect(code).toContain('INSTITUTIONAL_RELATION_BY_ID: true');
+    expect(code).toContain('INSTITUTIONAL_RELATIONS_BY_TEACHER_AND_STUDENTS: true');
+    expect(code).toContain('TEACHER_ARCHIVE: true');
     expect(code).not.toContain('TASK_DELETE_ALL');
     expect(code).not.toContain('TEST_DATA_CLEANUP');
   });
@@ -56,6 +59,20 @@ describe('Phase 1-2 data management contract', () => {
     expect(code).toContain('INSTITUTIONAL_RELATIONS_ALL');
   });
 
+  it('keeps teacher archive server-side and blocks private-tutor dependencies', () => {
+    expect(code).toContain('TEACHER_ARCHIVE');
+    expect(code).toContain('PRIVATE_TUTOR ilişkileri bulunan öğretmen arşivlenemez');
+    expect(code).toContain('updateRecord("Kullanicilar", id, {isActive: false');
+    expect(code).not.toContain('deleteRecord("Ogretmenler"');
+  });
+
+  it('supports selected institutional relation operations without trusting private-tutor rows', () => {
+    expect(code).toContain('INSTITUTIONAL_RELATION_BY_ID');
+    expect(code).toContain('INSTITUTIONAL_RELATIONS_BY_TEACHER_AND_STUDENTS');
+    expect(code).toContain('String(row.relationType || row.iliskiTuru || "INSTITUTIONAL").trim().toUpperCase() !== "INSTITUTIONAL"');
+    expect(proxy).toContain('TEK KURUMSAL ATAMAYI KALDIR');
+  });
+
   it('counts and protects private-tutor relations', () => {
     expect(code).toContain('PRIVATE_TUTOR');
     expect(code).toContain('protectedPrivateTutorCount');
@@ -92,5 +109,16 @@ describe('Phase 1-2 data management contract', () => {
     expect(view).toContain('setOperationSuccess(`Önizleme hazır:');
     expect(view).toContain('setOperationError(caught instanceof Error');
     expect(view).not.toContain('dataStoreError');
+  });
+
+  it('renders the V2 teacher sections and keeps non-teacher mutations deferred', () => {
+    expect(view).toContain('Öğretmenler');
+    expect(view).toContain('Öğrenciler');
+    expect(view).toContain('Kaynak Atamaları');
+    expect(view).toContain('Kaynaklar');
+    expect(view).toContain('Ödevler');
+    expect(view).toContain('TEACHER_ARCHIVE');
+    expect(view).toContain('INSTITUTIONAL_RELATIONS_BY_TEACHER_AND_STUDENTS');
+    expect(view).toContain('privateTutorRelations');
   });
 });

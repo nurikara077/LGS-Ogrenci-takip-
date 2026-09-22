@@ -3093,13 +3093,19 @@ function deleteResourceSafely(resourceId, actorUserId) {
 var DATA_MANAGEMENT_OPERATIONS = {
   STUDENT_RESOURCE_ASSIGNMENTS: true,
   INSTITUTIONAL_RELATIONS_BY_TEACHER: true,
-  INSTITUTIONAL_RELATIONS_ALL: true
+  INSTITUTIONAL_RELATIONS_ALL: true,
+  INSTITUTIONAL_RELATION_BY_ID: true,
+  INSTITUTIONAL_RELATIONS_BY_TEACHER_AND_STUDENTS: true,
+  TEACHER_ARCHIVE: true
 };
 
 var DATA_MANAGEMENT_CONFIRMATIONS = {
-  STUDENT_RESOURCE_ASSIGNMENTS: "KAYNAK ATAMALARINI TEM�ZLE",
-  INSTITUTIONAL_RELATIONS_BY_TEACHER: "��RENC� ATAMALARINI TEM�ZLE",
-  INSTITUTIONAL_RELATIONS_ALL: "T�M KURUMSAL ATAMALARI TEM�ZLE"
+  STUDENT_RESOURCE_ASSIGNMENTS: "KAYNAK ATAMALARINI TEMİZLE",
+  INSTITUTIONAL_RELATIONS_BY_TEACHER: "ÖĞRENCİ ATAMALARINI TEMİZLE",
+  INSTITUTIONAL_RELATIONS_ALL: "TÜM KURUMSAL ATAMALARI TEMİZLE",
+  INSTITUTIONAL_RELATION_BY_ID: "TEK KURUMSAL ATAMAYI KALDIR",
+  INSTITUTIONAL_RELATIONS_BY_TEACHER_AND_STUDENTS: "SEÇİLİ KURUMSAL ATAMALARI KALDIR",
+  TEACHER_ARCHIVE: "ÖĞRETMENİ ARŞİVLE"
 };
 
 function dataManagementOrganizationOf(row) {
@@ -3108,8 +3114,8 @@ function dataManagementOrganizationOf(row) {
   ).trim());
 }
 
-function dataManagementPlan(operation, organizationId, teacherId, authContext) {
-  if (!DATA_MANAGEMENT_OPERATIONS[operation]) throw new Error("Desteklenmeyen veri y�netimi i�lemi.");
+function dataManagementPlan(operation, organizationId, teacherId, authContext, relationId, studentIds) {
+  if (!DATA_MANAGEMENT_OPERATIONS[operation]) throw new Error("Desteklenmeyen veri yönetimi işlemi.");
   var organization = canonicalOrganizationId(organizationId);
   var belongs = function(entity, row) {
     if (authContext) {
@@ -3129,17 +3135,39 @@ function dataManagementPlan(operation, organizationId, teacherId, authContext) {
     }
   });
   var selectedTeacher = String(teacherId || "").trim();
-  if (operation === "INSTITUTIONAL_RELATIONS_BY_TEACHER" && (!selectedTeacher || !teacherIds[selectedTeacher])) {
-    throw new Error("��retmen ayn� kurumda bulunamad�.");
+  if (["INSTITUTIONAL_RELATIONS_BY_TEACHER", "INSTITUTIONAL_RELATIONS_BY_TEACHER_AND_STUDENTS", "TEACHER_ARCHIVE"].indexOf(operation) !== -1
+    && (!selectedTeacher || !teacherIds[selectedTeacher])) {
+    throw new Error("Öğretmen aynı kurumda bulunamadı.");
   }
+  var selectedStudents = Array.isArray(studentIds) ? studentIds.map(String) : [];
+  var selectedRelation = String(relationId || "").trim();
+  var teacherProfile = teachers.filter(function(row) {
+    return String(row.id || row.ID || "") === selectedTeacher && belongs("Ogretmenler", row);
+  })[0];
+  var teacherUserId = teacherProfile ? String(teacherProfile.userId || teacherProfile.kullaniciId || "") : "";
+  if (operation === "TEACHER_ARCHIVE" && !teacherUserId) throw new Error("Öğretmen hesabı bulunamadı.");
+  if (operation === "INSTITUTIONAL_RELATION_BY_ID" && !selectedRelation) throw new Error("İlişki kaydı belirtilmedi.");
   var targetEntity = operation === "STUDENT_RESOURCE_ASSIGNMENTS"
-    ? "OgrenciKaynakAtamalari" : "OgretmenOgrenciIliskileri";
+    ? "OgrenciKaynakAtamalari"
+    : operation === "TEACHER_ARCHIVE" ? "Kullanicilar" : "OgretmenOgrenciIliskileri";
   var targets = listRecords(targetEntity).filter(function(row) {
     if (!belongs(targetEntity, row)) return false;
+    if (operation === "TEACHER_ARCHIVE") {
+      return String(row.id || row.ID || "") === teacherUserId
+        && parseLookupBoolean(row.isActive, true);
+    }
     if (operation === "STUDENT_RESOURCE_ASSIGNMENTS") return true;
     if (String(row.relationType || row.iliskiTuru || "INSTITUTIONAL").trim().toUpperCase() !== "INSTITUTIONAL") return false;
+    if (operation === "INSTITUTIONAL_RELATION_BY_ID") {
+      return String(row.id || row.ID || "") === selectedRelation
+        && (!selectedTeacher || String(row.teacherId || row.ogretmenId || "") === selectedTeacher);
+    }
     if (operation === "INSTITUTIONAL_RELATIONS_BY_TEACHER") {
       return String(row.teacherId || row.ogretmenId || "") === selectedTeacher;
+    }
+    if (operation === "INSTITUTIONAL_RELATIONS_BY_TEACHER_AND_STUDENTS") {
+      return String(row.teacherId || row.ogretmenId || "") === selectedTeacher
+        && selectedStudents.indexOf(String(row.studentId || row.ogrenciId || "")) !== -1;
     }
     return true;
   });
@@ -3148,6 +3176,45 @@ function dataManagementPlan(operation, organizationId, teacherId, authContext) {
       && String(row.relationType || row.iliskiTuru || "").trim().toUpperCase() === "PRIVATE_TUTOR"
       && parseLookupBoolean(row.isActive, true);
   }).length;
+  var teacherRelationRows = listRecords("OgretmenOgrenciIliskileri").filter(function(row) {
+    return belongs("OgretmenOgrenciIliskileri", row)
+      && String(row.teacherId || row.ogretmenId || "") === selectedTeacher;
+  });
+  var teacherTaskRows = listRecords("Gorevler").filter(function(row) {
+    return belongs("Gorevler", row) && String(row.teacherId || row.ogretmenId || "") === selectedTeacher;
+  });
+  var dependencyCounts = {
+    user: teacherUserId ? 1 : 0,
+    teacherProfile: teacherProfile ? 1 : 0,
+    institutionalRelations: teacherRelationRows.filter(function(row) {
+      return String(row.relationType || row.iliskiTuru || "").toUpperCase() === "INSTITUTIONAL";
+    }).length,
+    privateTutorRelations: teacherRelationRows.filter(function(row) {
+      return String(row.relationType || row.iliskiTuru || "").toUpperCase() === "PRIVATE_TUTOR";
+    }).length,
+    teacherClassRelations: listRecords("OgretmenSinifIliskileri").filter(function(row) {
+      return belongs("OgretmenSinifIliskileri", row) && String(row.teacherId || row.ogretmenId || "") === selectedTeacher;
+    }).length,
+    teacherResourceAssignments: listRecords("OgretmenKaynakAtamalari").filter(function(row) {
+      return belongs("OgretmenKaynakAtamalari", row) && String(row.teacherId || row.ogretmenId || "") === selectedTeacher;
+    }).length,
+    tasks: teacherTaskRows.length,
+    studyRecords: listRecords("CalismaKayitlari").filter(function(row) {
+      return belongs("CalismaKayitlari", row) && teacherTaskRows.some(function(task) {
+        return String(task.id || task.ID || "") === String(row.dailyTaskId || "");
+      });
+    }).length,
+    weeklyPlans: listRecords("HaftalikPlanlar").filter(function(row) {
+      return belongs("HaftalikPlanlar", row) && teacherTaskRows.some(function(task) {
+        return String(task.weeklyPlanId || "") === String(row.id || row.ID || "");
+      });
+    }).length,
+    completedPages: listRecords("TamamlananSayfalar").filter(function(row) {
+      return belongs("TamamlananSayfalar", row) && teacherTaskRows.some(function(task) {
+        return String(task.id || task.ID || "") === String(row.studyRecordId || "");
+      });
+    }).length
+  };
   var protectedCounts = {
     users: users.filter(function(row) { return belongs("Kullanicilar", row); }).length,
     teachers: teachers.filter(function(row) { return belongs("Ogretmenler", row); }).length,
@@ -3160,23 +3227,29 @@ function dataManagementPlan(operation, organizationId, teacherId, authContext) {
     teacherClassRelations: listRecords("OgretmenSinifIliskileri").filter(function(row) { return belongs("OgretmenSinifIliskileri", row); }).length
   };
   var ids = targets.map(function(row) { return String(row.id || row.ID || ""); }).sort();
-  var fingerprint = [operation, organization, selectedTeacher, ids.join(",")].join("|");
+  var fingerprint = [operation, organization, selectedTeacher, selectedRelation, selectedStudents.sort().join(","), ids.join(",")].join("|");
   return {
     operation: operation,
     organizationId: organization,
-    teacherId: operation === "INSTITUTIONAL_RELATIONS_BY_TEACHER" ? selectedTeacher : undefined,
+    teacherId: ["INSTITUTIONAL_RELATIONS_BY_TEACHER", "INSTITUTIONAL_RELATIONS_BY_TEACHER_AND_STUDENTS", "TEACHER_ARCHIVE"].indexOf(operation) !== -1 ? selectedTeacher : undefined,
+    relationId: operation === "INSTITUTIONAL_RELATION_BY_ID" ? selectedRelation : undefined,
+    studentIds: operation === "INSTITUTIONAL_RELATIONS_BY_TEACHER_AND_STUDENTS" ? selectedStudents : undefined,
     targetCount: targets.length,
     protectedPrivateTutorCount: privateTutorCount,
     protectedRecords: protectedCounts,
     planToken: assertionBase64UrlEncode(Utilities.computeHmacSha256Signature(fingerprint, String(PropertiesService.getScriptProperties().getProperty("API_TOKEN") || "data-management"))),
     targetIds: ids,
-    targetEntity: targetEntity
+    targetEntity: targetEntity,
+    dependencyCounts: operation === "TEACHER_ARCHIVE" ? dependencyCounts : undefined,
+    blocked: operation === "TEACHER_ARCHIVE" && dependencyCounts.privateTutorRelations > 0,
+    blockedReason: operation === "TEACHER_ARCHIVE" && dependencyCounts.privateTutorRelations > 0
+      ? "PRIVATE_TUTOR ilişkileri bulunan öğretmen arşivlenemez; önce bağımsız ilişkiler korunarak ayrı yönetilmelidir." : undefined
   };
 }
 
 function assertDataManagementAdmin(auth, operation) {
   if (!DATA_MANAGEMENT_OPERATIONS[operation] || auth.actor.role !== "INSTITUTE_ADMIN") {
-    throw new Error("Veri y�netimi i�lemleri yaln�zca kurum y�neticisi taraf�ndan yap�labilir.");
+    throw new Error("Veri yönetimi işlemleri yalnızca kurum yöneticisi tarafından yapılabilir.");
   }
 }
 
@@ -3195,20 +3268,44 @@ function executeDataManagement(auth, data) {
   var operation = String(data.operation || "");
   assertDataManagementAdmin(auth, operation);
   if (String(data.confirmation || "") !== DATA_MANAGEMENT_CONFIRMATIONS[operation]) {
-    throw new Error("Onay metni hatal�.");
+    throw new Error("Onay metni hatalı.");
   }
   var lock = LockService.getScriptLock();
   lock.waitLock(30000);
   try {
-    var latest = dataManagementPlan(operation, auth.organizationId, data.teacherId, auth);
+    var latest = dataManagementPlan(
+      operation,
+      auth.organizationId,
+      data.teacherId,
+      auth,
+      data.relationId,
+      data.studentIds
+    );
     if (!data.planToken || String(data.planToken) !== latest.planToken) {
-      throw new Error("�nizleme g�ncel de�il; yeniden �nizleme al�n.");
+      throw new Error("Önizleme güncel değil; yeniden önizleme alın.");
     }
-    latest.targetIds.forEach(function(id) {
-      deleteResourceCleanupRows(latest.targetEntity, [id]);
-    });
-    var residual = dataManagementPlan(operation, auth.organizationId, data.teacherId, auth);
-    if (residual.targetCount !== 0) throw new Error("Residual do�rulamas� ba�ar�s�z.");
+    if (latest.blocked) throw new Error(latest.blockedReason || "Öğretmen arşivlenemedi.");
+    if (operation === "TEACHER_ARCHIVE") {
+      latest.targetIds.forEach(function(id) {
+        updateRecord("Kullanicilar", id, {isActive: false, updatedAt: new Date().toISOString()});
+      });
+    } else {
+      latest.targetIds.forEach(function(id) {
+        deleteResourceCleanupRows(latest.targetEntity, [id]);
+      });
+    }
+    var residual = dataManagementPlan(
+      operation,
+      auth.organizationId,
+      data.teacherId,
+      auth,
+      data.relationId,
+      data.studentIds
+    );
+    if (operation === "TEACHER_ARCHIVE") {
+      residual.targetCount = residual.targetIds.length;
+    }
+    if (residual.targetCount !== 0) throw new Error("Residual doğrulaması başarısız.");
     invalidateScopedSnapshotCaches();
     dataManagementAudit(auth, operation, latest, latest.targetCount);
     return Object.assign({}, latest, {cleanedCount: latest.targetCount, residualCount: residual.targetCount});
@@ -3462,17 +3559,26 @@ function handleAuthorizedRequest(body, verifiedAssertion) {
   if (action === "data-management-preview") {
     assertDataManagementAdmin(auth, String(data.operation || ""));
     var previewEntity = String(data.operation || "") === "STUDENT_RESOURCE_ASSIGNMENTS"
-      ? "OgrenciKaynakAtamalari" : "OgretmenOgrenciIliskileri";
-    if (entity !== previewEntity) throw new Error("Veri y�netimi entity e�le�miyor.");
-    var preview = dataManagementPlan(String(data.operation || ""), auth.organizationId, data.teacherId, auth);
+      ? "OgrenciKaynakAtamalari"
+      : String(data.operation || "") === "TEACHER_ARCHIVE" ? "Ogretmenler" : "OgretmenOgrenciIliskileri";
+    if (entity !== previewEntity) throw new Error("Veri yönetimi entity eşleşmiyor.");
+    var preview = dataManagementPlan(
+      String(data.operation || ""),
+      auth.organizationId,
+      data.teacherId,
+      auth,
+      data.relationId,
+      data.studentIds
+    );
     delete preview.targetIds;
     delete preview.targetEntity;
     return sanitizeSnapshotValue(preview);
   }
   if (action === "data-management-execute") {
     var executeEntity = String(data.operation || "") === "STUDENT_RESOURCE_ASSIGNMENTS"
-      ? "OgrenciKaynakAtamalari" : "OgretmenOgrenciIliskileri";
-    if (entity !== executeEntity) throw new Error("Veri y�netimi entity e�le�miyor.");
+      ? "OgrenciKaynakAtamalari"
+      : String(data.operation || "") === "TEACHER_ARCHIVE" ? "Ogretmenler" : "OgretmenOgrenciIliskileri";
+    if (entity !== executeEntity) throw new Error("Veri yönetimi entity eşleşmiyor.");
     return sanitizeSnapshotValue(executeDataManagement(auth, data));
   }
   validateEntity(entity);

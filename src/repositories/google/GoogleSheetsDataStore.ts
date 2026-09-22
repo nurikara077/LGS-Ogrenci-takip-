@@ -1228,13 +1228,16 @@ export class GoogleSheetsDataStore implements IDataStore, IScopedSnapshotProvide
   public auditLogs: IAuditLogRepository;
   public appSettings: IAppSettingsRepository;
 
-  async dataManagementPreview(operation: DataManagementOperation, teacherId?: string): Promise<DataManagementPreview> {
+  async dataManagementPreview(
+    operation: DataManagementOperation,
+    options: { teacherId?: string; relationId?: string; studentIds?: string[] } = {},
+  ): Promise<DataManagementPreview> {
     const response = await request({
       action: 'data-management-preview',
       entity: operation === 'STUDENT_RESOURCE_ASSIGNMENTS'
         ? 'OgrenciKaynakAtamalari'
         : 'OgretmenOgrenciIliskileri',
-      data: teacherId ? { operation, teacherId } : { operation },
+      data: { operation, ...options },
     });
     return extractOne(response) as unknown as DataManagementPreview;
   }
@@ -1243,16 +1246,14 @@ export class GoogleSheetsDataStore implements IDataStore, IScopedSnapshotProvide
     operation: DataManagementOperation,
     confirmation: string,
     planToken: string,
-    teacherId?: string,
+    options: { teacherId?: string; relationId?: string; studentIds?: string[] } = {},
   ): Promise<DataManagementResult> {
     const response = await request({
       action: 'data-management-execute',
       entity: operation === 'STUDENT_RESOURCE_ASSIGNMENTS'
         ? 'OgrenciKaynakAtamalari'
         : 'OgretmenOgrenciIliskileri',
-      data: teacherId
-        ? { operation, teacherId, confirmation, planToken }
-        : { operation, confirmation, planToken },
+      data: { operation, ...options, confirmation, planToken },
     });
     return extractOne(response) as unknown as DataManagementResult;
   }

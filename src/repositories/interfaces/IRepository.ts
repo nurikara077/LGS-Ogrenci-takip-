@@ -234,12 +234,20 @@ export interface IDataStore {
 
   dataManagementPreview?(
     operation: import('../../types').DataManagementOperation,
-    teacherId?: string,
+    options?: {
+      teacherId?: string;
+      relationId?: string;
+      studentIds?: string[];
+    },
   ): Promise<import('../../types').DataManagementPreview>;
   dataManagementExecute?(
     operation: import('../../types').DataManagementOperation,
     confirmation: string,
     planToken: string,
-    teacherId?: string,
+    options?: {
+      teacherId?: string;
+      relationId?: string;
+      studentIds?: string[];
+    },
   ): Promise<import('../../types').DataManagementResult>;
 }

@@ -22,11 +22,17 @@ const DATA_MANAGEMENT_OPERATIONS = new Set([
   'STUDENT_RESOURCE_ASSIGNMENTS',
   'INSTITUTIONAL_RELATIONS_BY_TEACHER',
   'INSTITUTIONAL_RELATIONS_ALL',
+  'INSTITUTIONAL_RELATION_BY_ID',
+  'INSTITUTIONAL_RELATIONS_BY_TEACHER_AND_STUDENTS',
+  'TEACHER_ARCHIVE',
 ]);
 const DATA_MANAGEMENT_CONFIRMATIONS: Record<string, string> = {
   STUDENT_RESOURCE_ASSIGNMENTS: 'KAYNAK ATAMALARINI TEMİZLE',
   INSTITUTIONAL_RELATIONS_BY_TEACHER: 'ÖĞRENCİ ATAMALARINI TEMİZLE',
   INSTITUTIONAL_RELATIONS_ALL: 'TÜM KURUMSAL ATAMALARI TEMİZLE',
+  INSTITUTIONAL_RELATION_BY_ID: 'TEK KURUMSAL ATAMAYI KALDIR',
+  INSTITUTIONAL_RELATIONS_BY_TEACHER_AND_STUDENTS: 'SEÇİLİ KURUMSAL ATAMALARI KALDIR',
+  TEACHER_ARCHIVE: 'ÖĞRETMENİ ARŞİVLE',
 };
 
 function errorMessage(error: unknown): string {
@@ -87,7 +93,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   }
   if (isDataManagementRequest) {
     const expectedEntity = operation === 'STUDENT_RESOURCE_ASSIGNMENTS'
-      ? 'OgrenciKaynakAtamalari' : 'OgretmenOgrenciIliskileri';
+      ? 'OgrenciKaynakAtamalari'
+      : operation === 'TEACHER_ARCHIVE' ? 'Ogretmenler' : 'OgretmenOgrenciIliskileri';
     if (body.entity !== expectedEntity) {
       return res.status(400).json({ success: false, error: 'Veri yönetimi entity eşleşmiyor.' });
     }
