@@ -1236,7 +1236,9 @@ export class GoogleSheetsDataStore implements IDataStore, IScopedSnapshotProvide
       action: 'data-management-preview',
       entity: operation === 'STUDENT_RESOURCE_ASSIGNMENTS'
         ? 'OgrenciKaynakAtamalari'
-        : 'OgretmenOgrenciIliskileri',
+        : operation === 'TEACHER_ARCHIVE'
+          ? 'Ogretmenler'
+          : 'OgretmenOgrenciIliskileri',
       data: { operation, ...options },
     });
     return extractOne(response) as unknown as DataManagementPreview;
@@ -1252,7 +1254,9 @@ export class GoogleSheetsDataStore implements IDataStore, IScopedSnapshotProvide
       action: 'data-management-execute',
       entity: operation === 'STUDENT_RESOURCE_ASSIGNMENTS'
         ? 'OgrenciKaynakAtamalari'
-        : 'OgretmenOgrenciIliskileri',
+        : operation === 'TEACHER_ARCHIVE'
+          ? 'Ogretmenler'
+          : 'OgretmenOgrenciIliskileri',
       data: { operation, ...options, confirmation, planToken },
     });
     return extractOne(response) as unknown as DataManagementResult;

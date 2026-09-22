@@ -5,6 +5,7 @@ import { resolve } from 'node:path';
 const code = readFileSync(resolve(process.cwd(), 'Code.gs'), 'utf8');
 const proxy = readFileSync(resolve(process.cwd(), 'api/sheets.ts'), 'utf8');
 const view = readFileSync(resolve(process.cwd(), 'src/components/admin/DataManagementView.tsx'), 'utf8');
+const datastore = readFileSync(resolve(process.cwd(), 'src/repositories/google/GoogleSheetsDataStore.ts'), 'utf8');
 
 describe('Phase 1-2 data management contract', () => {
   it('exposes only the two explicit actions', () => {
@@ -71,6 +72,13 @@ describe('Phase 1-2 data management contract', () => {
     expect(code).toContain('INSTITUTIONAL_RELATIONS_BY_TEACHER_AND_STUDENTS');
     expect(code).toContain('String(row.relationType || row.iliskiTuru || "INSTITUTIONAL").trim().toUpperCase() !== "INSTITUTIONAL"');
     expect(proxy).toContain('TEK KURUMSAL ATAMAYI KALDIR');
+  });
+
+  it('routes every data-management payload to its operation entity', () => {
+    const expectedMapping = /operation === 'STUDENT_RESOURCE_ASSIGNMENTS'[\s\S]*?'OgrenciKaynakAtamalari'[\s\S]*?operation === 'TEACHER_ARCHIVE'[\s\S]*?'Ogretmenler'[\s\S]*?'OgretmenOgrenciIliskileri'/g;
+    expect(datastore.match(expectedMapping)).toHaveLength(2);
+    expect(datastore).toContain("data: { operation, ...options }");
+    expect(datastore).toContain("data: { operation, ...options, confirmation, planToken }");
   });
 
   it('counts and protects private-tutor relations', () => {
