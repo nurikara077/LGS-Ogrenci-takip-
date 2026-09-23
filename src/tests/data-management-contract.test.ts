@@ -67,6 +67,14 @@ describe('Phase 1-2 data management contract', () => {
     expect(code).toContain('updateRecord("OgretmenSinifIliskileri", id, {isActive: false');
     expect(code).toContain('updateRecord("OgretmenKaynakAtamalari", id, {isActive: false');
     expect(code).toContain('updateRecord("Gorevler", id, {isDeleted: true');
+  });
+
+  it('skips update read-back only for teacher archive mutations', () => {
+    expect(code).toContain('function updateRecord(');
+    expect(code).toContain('options && options.skipReadBack === true');
+    expect(code).toContain('updateRecord("Kullanicilar", id, {isActive: false, updatedAt: new Date().toISOString()}, {skipReadBack: true});');
+    expect(code).toContain('updateRecord("Gorevler", id, {isDeleted: true, deletedAt: archivedAt, updatedAt: archivedAt}, {skipReadBack: true});');
+    expect(code).toContain('if (action === "update") result = updateRecord(entity, body.id, row);');
     expect(code).toContain('updateRecord("Kullanicilar", id, {isActive: false');
     expect(code).not.toContain('deleteRecord("Ogretmenler"');
   });

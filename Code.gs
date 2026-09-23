@@ -1269,7 +1269,8 @@ function createTeacherClassRelationRecord(data) {
 function updateRecord(
   entity,
   id,
-  data
+  data,
+  options
 ) {
 
   if (!id) {
@@ -1406,6 +1407,14 @@ function updateRecord(
     )
     .setValues([row]);
   invalidateRequestLocalCacheEntity(entity);
+
+  if (options && options.skipReadBack === true) {
+    return rowToObject(
+      entity,
+      headers,
+      row
+    );
+  }
 
   return getRecord(
     entity,
@@ -3444,19 +3453,19 @@ function executeDataManagement(auth, data) {
       var archiveIds = latest.archiveTargetIds;
       var archivedAt = new Date().toISOString();
       archiveIds.users.forEach(function(id) {
-        updateRecord("Kullanicilar", id, {isActive: false, updatedAt: new Date().toISOString()});
+        updateRecord("Kullanicilar", id, {isActive: false, updatedAt: new Date().toISOString()}, {skipReadBack: true});
       });
       archiveIds.relations.forEach(function(id) {
-        updateRecord("OgretmenOgrenciIliskileri", id, {isActive: false, updatedAt: archivedAt});
+        updateRecord("OgretmenOgrenciIliskileri", id, {isActive: false, updatedAt: archivedAt}, {skipReadBack: true});
       });
       archiveIds.classRelations.forEach(function(id) {
-        updateRecord("OgretmenSinifIliskileri", id, {isActive: false, updatedAt: archivedAt});
+        updateRecord("OgretmenSinifIliskileri", id, {isActive: false, updatedAt: archivedAt}, {skipReadBack: true});
       });
       archiveIds.resourceAssignments.forEach(function(id) {
-        updateRecord("OgretmenKaynakAtamalari", id, {isActive: false, updatedAt: archivedAt});
+        updateRecord("OgretmenKaynakAtamalari", id, {isActive: false, updatedAt: archivedAt}, {skipReadBack: true});
       });
       archiveIds.tasks.forEach(function(id) {
-        updateRecord("Gorevler", id, {isDeleted: true, deletedAt: archivedAt, updatedAt: archivedAt});
+        updateRecord("Gorevler", id, {isDeleted: true, deletedAt: archivedAt, updatedAt: archivedAt}, {skipReadBack: true});
       });
     } else {
       latest.targetIds.forEach(function(id) {
