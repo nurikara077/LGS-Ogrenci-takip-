@@ -1,11 +1,13 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   readStoredGoogleSnapshot,
+  readStoredLoginBootstrap,
   readStoredScopedSnapshot,
   resolveGoogleSheetsSyncResults,
   scopedCollectionsFromSnapshot,
   scopedSnapshotStorageKey,
   storeGoogleSnapshot,
+  storeLoginBootstrap,
   storeScopedSnapshot,
 } from '../context/AppContext';
 import type { ScopedBootstrapPayload } from '../context/AppContext';
@@ -415,12 +417,7 @@ describe('Role-scoped cache storage (per-scope anahtarlar, LRU, quota)', () => {
     const collections = scopedCollectionsFromSnapshot(snapshot);
     expect(collections.studentCompletedPages.map((page) => page.id)).toEqual(['page-2']);
   });
-});
-
-
-  readStoredLoginBootstrap,
-  storeLoginBootstrap,
-  it('do?rulanm?? snapshot sonras? login men?s? i?in kurum kapsaml? bootstrap cache olu?turur', () => {
+  it('doğrulanmış snapshot sonrası login menüsü için kurum kapsamlı bootstrap cache oluşturur', () => {
     createStorageStub();
 
     storeLoginBootstrap({
@@ -440,11 +437,11 @@ describe('Role-scoped cache storage (per-scope anahtarlar, LRU, quota)', () => {
     expect(readStoredLoginBootstrap()?.resources).toEqual([resource]);
   });
 
-  it('farkl? kurum bootstrap cache verisini reddeder', () => {
+  it('farklı kurum bootstrap cache verisini reddeder', () => {
     createStorageStub();
 
     storeLoginBootstrap({
-      organizations: [{ id: 'kurum-2', name: 'Di?er Kurum', code: 'OTHER', createdAt: '' }],
+      organizations: [{ id: 'kurum-2', name: 'Diğer Kurum', code: 'OTHER', createdAt: '' }],
       users: [{ ...teacherUser, organizationId: 'kurum-2' }],
       studentProfiles: [],
       teacherProfiles: [{ ...teacherProfile, organizationId: 'kurum-2' }],
@@ -458,7 +455,7 @@ describe('Role-scoped cache storage (per-scope anahtarlar, LRU, quota)', () => {
     expect(readStoredLoginBootstrap('kurum-2')?.organizationId).toBe('kurum-2');
   });
 
-  it('bootstrap cache parola alanlar?n? saklamaz', () => {
+  it('bootstrap cache parola alanlarını saklamaz', () => {
     createStorageStub();
 
     storeLoginBootstrap({
@@ -480,7 +477,7 @@ describe('Role-scoped cache storage (per-scope anahtarlar, LRU, quota)', () => {
     expect(storedUser.passwordHash).toBeUndefined();
   });
 
-  it('bootstrap refresh geldi?inde h?zl? katalog sessizce g?ncellenir ve hata durumunda korunur', () => {
+  it('bootstrap refresh geldiğinde hızlı katalog sessizce güncellenir ve hata durumunda korunur', () => {
     createStorageStub();
     const base = {
       organizations: [{ id: 'kurum-1', name: 'Tarhan Koleji', code: 'TARHAN', createdAt: '' }],
@@ -495,8 +492,9 @@ describe('Role-scoped cache storage (per-scope anahtarlar, LRU, quota)', () => {
 
     storeLoginBootstrap(base);
     expect(readStoredLoginBootstrap()?.resources[0].title).toBe(resource.title);
-    storeLoginBootstrap({ ...base, resources: [{ ...resource, title: 'G?ncel Kaynak' }] });
-    expect(readStoredLoginBootstrap()?.resources[0].title).toBe('G?ncel Kaynak');
+    storeLoginBootstrap({ ...base, resources: [{ ...resource, title: 'Güncel Kaynak' }] });
+    expect(readStoredLoginBootstrap()?.resources[0].title).toBe('Güncel Kaynak');
     expect(readStoredLoginBootstrap()?.resources).toHaveLength(1);
   });
 
+});

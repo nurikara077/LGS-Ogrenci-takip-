@@ -182,6 +182,31 @@ export interface DataManagementPreview {
 export interface DataManagementResult extends DataManagementPreview {
   cleanedCount: number;
   residualCount: number;
+  diagnosticTiming?: {
+    operation: 'TEACHER_ARCHIVE';
+    phases: {
+      authorization: number;
+      lockAcquisition: number;
+      initialPlan: number;
+      prepareUsers: number;
+      prepareRelations: number;
+      prepareClassRelations: number;
+      prepareResourceAssignments: number;
+      prepareTasks: number;
+      prepareTotal: number;
+      writeUsers: number;
+      writeRelations: number;
+      writeClassRelations: number;
+      writeResourceAssignments: number;
+      writeTasks: number;
+      writeTotal: number;
+      residualPlan: number;
+      residualVerification: number;
+      cacheInvalidation: number;
+      audit: number;
+      total: number;
+    };
+  };
 }
 
 export interface TeacherResource {

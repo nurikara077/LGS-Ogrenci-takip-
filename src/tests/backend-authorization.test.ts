@@ -56,7 +56,7 @@ function fixture(requirement = 'optional') {
   };
   const headers = [
     'id', 'studentId', 'resourceId', 'teacherId', 'classId', 'relationType',
-    'organizationId', 'institutionId', 'status', 'assignedByTeacherId',
+    'organizationId', 'institutionId', 'kurumId', 'status', 'assignedByTeacherId',
     'assignedAt', 'createdAt', 'updatedAt', 'isActive', 'isCompleted',
     'verificationStatus', 'isDeleted', 'deletedAt', 'weeklyPlanId', 'dailyTaskId',
     'studyRecordId',
@@ -525,7 +525,7 @@ describe('Apps Script authorization', () => {
       data: {
         operation: 'TEACHER_ARCHIVE',
         teacherId: 'ta',
-        confirmation: 'ÖĞRETMENİ ARŞİVLE',
+        confirmation: teacherArchiveConfirmation,
         planToken: preview.data.planToken,
       },
     });
@@ -623,7 +623,7 @@ describe('Apps Script authorization', () => {
 
     expect(() => f.vm.executeDataManagement(
       {actor: {role: 'INSTITUTE_ADMIN'}, organizationId: 'a', tenant: (_entity: string, row: Row) => row.organizationId || row.kurumId || row.institutionId || 'a'},
-      {operation: 'TEACHER_ARCHIVE', confirmation: 'ÖĞRETMENİ ARŞİVLE', planToken: 'plan-token', teacherId: 'ta'},
+      {operation: 'TEACHER_ARCHIVE', confirmation: teacherArchiveConfirmation, planToken: 'plan-token', teacherId: 'ta'},
     )).toThrow('TEACHER_ARCHIVE batch hedef kaydı bulunamadı: missing-relation');
 
     expect(f.writes).not.toHaveBeenCalled();
@@ -669,7 +669,7 @@ describe('Apps Script authorization', () => {
 
     expect(() => f.vm.executeDataManagement(
       {actor: {role: 'INSTITUTE_ADMIN'}, organizationId: 'a', tenant: (_entity: string, row: Row) => row.organizationId || row.kurumId || row.institutionId || 'a'},
-      {operation: 'TEACHER_ARCHIVE', confirmation: 'ÖĞRETMENİ ARŞİVLE', planToken: 'plan-token', teacherId: 'ta'},
+      {operation: 'TEACHER_ARCHIVE', confirmation: teacherArchiveConfirmation, planToken: 'plan-token', teacherId: 'ta'},
     )).toThrow('relation write failed');
 
     expect(f.tables.Kullanicilar.find(row => row.id === 'teacher-a')).toMatchObject({isActive: true});
@@ -723,7 +723,7 @@ describe('Apps Script authorization', () => {
 
     expect(() => f.vm.executeDataManagement(
       {actor: {role: 'INSTITUTE_ADMIN'}, organizationId: 'a', tenant: (_entity: string, row: Row) => row.organizationId || row.kurumId || row.institutionId || 'a'},
-      {operation: 'TEACHER_ARCHIVE', confirmation: 'ÖĞRETMENİ ARŞİVLE', planToken: 'plan-token', teacherId: 'ta'},
+      {operation: 'TEACHER_ARCHIVE', confirmation: teacherArchiveConfirmation, planToken: 'plan-token', teacherId: 'ta'},
     )).toThrow(/original relation write failed.*rollback.*rollback user write failed/);
 
     expect(scopedInvalidation).toHaveBeenCalledTimes(1);
