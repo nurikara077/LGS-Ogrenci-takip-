@@ -3428,6 +3428,191 @@ function dataManagementAudit(auth, operation, plan, cleanedCount) {
   });
 }
 
+function prepareTeacherArchiveBatch(
+  entity,
+  targetIds,
+  archivedAt,
+  organizationId,
+  teacherId,
+  teacherUserId,
+  authContext
+) {
+  var allowedEntities = {
+    Kullanicilar: true,
+    OgretmenOgrenciIliskileri: true,
+    OgretmenSinifIliskileri: true,
+    OgretmenKaynakAtamalari: true,
+    Gorevler: true
+  };
+  if (!allowedEntities[entity]) {
+    throw new Error("TEACHER_ARCHIVE batch entity desteklenmiyor.");
+  }
+  if (!authContext || !authContext.tenant) {
+    throw new Error("TEACHER_ARCHIVE batch authorization context eksik.");
+  }
+
+  var ids = (targetIds || []).map(function(id) { return String(id); });
+  var requestedIds = {};
+  ids.forEach(function(id) {
+    if (!id || requestedIds[id]) throw new Error("TEACHER_ARCHIVE batch hedef ID listesi geçersiz.");
+    requestedIds[id] = true;
+  });
+
+  var sheet = getSheet(entity);
+  var headers = getHeaders(sheet);
+  var idHeader = headers.indexOf("id") !== -1
+    ? "id"
+    : headers.indexOf("key") !== -1
+    ? "key"
+    : headers.indexOf("ID") !== -1
+    ? "ID"
+    : null;
+  if (!idHeader) throw new Error(entity + " sayfasında batch ID alanı bulunamadı.");
+
+  var lastRow = sheet.getLastRow();
+  if (lastRow <= 1 && ids.length > 0) {
+    throw new Error(entity + " sayfasında TEACHER_ARCHIVE hedefi bulunamadı.");
+  }
+  var values = lastRow <= 1
+    ? []
+    : sheet.getRange(2, 1, lastRow - 1, headers.length).getValues();
+  var found = {};
+  var preparedRows = [];
+  values.forEach(function(row, index) {
+    var sheetCurrent = rowToObject(entity, headers, row);
+    var id = String(sheetCurrent[idHeader] || "");
+    if (!id) return;
+    if (found[id]) throw new Error(entity + " sayfasında duplicate ID bulundu: " + id);
+    found[id] = true;
+    if (!requestedIds[id]) return;
+    var current = sheetCurrent;
+
+    var belongsToOrganization = false;
+    try {
+      belongsToOrganization =
+        authContext.tenant(entity, current) === canonicalOrganizationId(organizationId);
+    } catch (e) {
+      belongsToOrganization = false;
+    }
+    if (!belongsToOrganization) throw new Error("TEACHER_ARCHIVE batch tenant kapsamı geçersiz.");
+
+    if (entity === "Kullanicilar") {
+      if (id !== String(teacherUserId) || isProtectedAdminId(id)) {
+        throw new Error("TEACHER_ARCHIVE batch kullanıcı hedefi geçersiz.");
+      }
+    } else {
+      var currentTeacherId = String(
+        current.teacherId || current.ogretmenId || ""
+      );
+      if (currentTeacherId !== String(teacherId)) {
+        throw new Error("TEACHER_ARCHIVE batch öğretmen hedefi geçersiz.");
+      }
+    }
+
+    if (entity === "Gorevler") {
+      if (parseLookupBoolean(current.isDeleted, false)
+        || parseLookupBoolean(current.isCompleted, false)
+        || String(current.verificationStatus || "").trim().toUpperCase() === "VERIFIED") {
+        throw new Error("Tamamlanmış veya doğrulanmış görev batch ile arşivlenemez.");
+      }
+    } else if (!parseLookupBoolean(current.isActive, true)) {
+      throw new Error("Pasif kayıt TEACHER_ARCHIVE batch hedefine alınamaz.");
+    }
+
+    var updated = Object.assign({}, sheetCurrent);
+    if (entity === "Gorevler") {
+      updated.isDeleted = true;
+      updated.deletedAt = archivedAt;
+      updated.updatedAt = archivedAt;
+    } else {
+      updated.isActive = false;
+      updated.updatedAt = archivedAt;
+    }
+    preparedRows.push({
+      rowNumber: index + 2,
+      originalValues: row.slice(),
+      values: headers.map(function(header) {
+        return prepareForSheet(entity, header, updated[header]);
+      })
+    });
+  });
+
+  ids.forEach(function(id) {
+    if (!found[id] || !requestedIds[id]) {
+      throw new Error("TEACHER_ARCHIVE batch hedef kaydı bulunamadı: " + id);
+    }
+  });
+
+  preparedRows.sort(function(left, right) {
+    return left.rowNumber - right.rowNumber;
+  });
+  var groups = [];
+  preparedRows.forEach(function(item) {
+    var currentGroup = groups[groups.length - 1];
+    if (!currentGroup || item.rowNumber !== currentGroup.endRow + 1) {
+      currentGroup = {
+        startRow: item.rowNumber,
+        endRow: item.rowNumber,
+        values: [],
+        originalValues: []
+      };
+      groups.push(currentGroup);
+    }
+    currentGroup.endRow = item.rowNumber;
+    currentGroup.values.push(item.values);
+    currentGroup.originalValues.push(item.originalValues);
+  });
+  return {
+    entity: entity,
+    sheet: sheet,
+    headers: headers,
+    groups: groups
+  };
+}
+
+function writeTeacherArchiveBatch(batch) {
+  batch.attemptedGroups = [];
+  batch.groups.forEach(function(group) {
+    batch.attemptedGroups.push(group);
+    batch.sheet
+      .getRange(
+        group.startRow,
+        1,
+        group.values.length,
+        batch.headers.length
+      )
+      .setValues(group.values);
+  });
+  invalidateRequestLocalCacheEntity(batch.entity);
+}
+
+function rollbackTeacherArchiveBatches(batches) {
+  var rollbackError = null;
+  for (var batchIndex = batches.length - 1; batchIndex >= 0; batchIndex -= 1) {
+    var batch = batches[batchIndex];
+    var attemptedGroups = batch.attemptedGroups || [];
+    for (var groupIndex = attemptedGroups.length - 1; groupIndex >= 0; groupIndex -= 1) {
+      var group = attemptedGroups[groupIndex];
+      try {
+        batch.sheet
+          .getRange(
+            group.startRow,
+            1,
+            group.originalValues.length,
+            batch.headers.length
+          )
+          .setValues(group.originalValues);
+      } catch (error) {
+        rollbackError = error;
+      }
+    }
+    if (attemptedGroups.length) invalidateRequestLocalCacheEntity(batch.entity);
+  }
+  if (rollbackError) {
+    throw new Error("TEACHER_ARCHIVE rollback başarısız: " + rollbackError.message);
+  }
+}
+
 function executeDataManagement(auth, data) {
   var operation = String(data.operation || "");
   assertDataManagementAdmin(auth, operation);
@@ -3435,6 +3620,8 @@ function executeDataManagement(auth, data) {
     throw new Error("Onay metni hatalı.");
   }
   var lock = LockService.getScriptLock();
+  var mutationStarted = false;
+  var scopedSnapshotInvalidated = false;
   lock.waitLock(30000);
   try {
     var latest = dataManagementPlan(
@@ -3452,23 +3639,35 @@ function executeDataManagement(auth, data) {
     if (operation === "TEACHER_ARCHIVE") {
       var archiveIds = latest.archiveTargetIds;
       var archivedAt = new Date().toISOString();
-      archiveIds.users.forEach(function(id) {
-        updateRecord("Kullanicilar", id, {isActive: false, updatedAt: new Date().toISOString()}, {skipReadBack: true});
-      });
-      archiveIds.relations.forEach(function(id) {
-        updateRecord("OgretmenOgrenciIliskileri", id, {isActive: false, updatedAt: archivedAt}, {skipReadBack: true});
-      });
-      archiveIds.classRelations.forEach(function(id) {
-        updateRecord("OgretmenSinifIliskileri", id, {isActive: false, updatedAt: archivedAt}, {skipReadBack: true});
-      });
-      archiveIds.resourceAssignments.forEach(function(id) {
-        updateRecord("OgretmenKaynakAtamalari", id, {isActive: false, updatedAt: archivedAt}, {skipReadBack: true});
-      });
-      archiveIds.tasks.forEach(function(id) {
-        updateRecord("Gorevler", id, {isDeleted: true, deletedAt: archivedAt, updatedAt: archivedAt}, {skipReadBack: true});
-      });
+      var teacherArchiveBatches = [
+        prepareTeacherArchiveBatch("Kullanicilar", archiveIds.users, archivedAt, auth.organizationId, data.teacherId, archiveIds.users[0], auth),
+        prepareTeacherArchiveBatch("OgretmenOgrenciIliskileri", archiveIds.relations, archivedAt, auth.organizationId, data.teacherId, archiveIds.users[0], auth),
+        prepareTeacherArchiveBatch("OgretmenSinifIliskileri", archiveIds.classRelations, archivedAt, auth.organizationId, data.teacherId, archiveIds.users[0], auth),
+        prepareTeacherArchiveBatch("OgretmenKaynakAtamalari", archiveIds.resourceAssignments, archivedAt, auth.organizationId, data.teacherId, archiveIds.users[0], auth),
+        prepareTeacherArchiveBatch("Gorevler", archiveIds.tasks, archivedAt, auth.organizationId, data.teacherId, archiveIds.users[0], auth)
+      ];
+      var writtenBatches = [];
+      try {
+        teacherArchiveBatches.forEach(function(batch) {
+          writtenBatches.push(batch);
+          mutationStarted = true;
+          writeTeacherArchiveBatch(batch);
+        });
+      } catch (error) {
+        try {
+          rollbackTeacherArchiveBatches(writtenBatches);
+        } catch (rollbackError) {
+          throw new Error(
+            String(error && error.message || error)
+              + " | TEACHER_ARCHIVE rollback başarısız: "
+              + String(rollbackError && rollbackError.message || rollbackError)
+          );
+        }
+        throw error;
+      }
     } else {
       latest.targetIds.forEach(function(id) {
+        mutationStarted = true;
         deleteResourceCleanupRows(latest.targetEntity, [id]);
       });
     }
@@ -3490,9 +3689,11 @@ function executeDataManagement(auth, data) {
     }
     if (residual.targetCount !== 0) throw new Error("Residual doğrulaması başarısız.");
     invalidateScopedSnapshotCaches();
+    scopedSnapshotInvalidated = true;
     dataManagementAudit(auth, operation, latest, latest.targetCount);
     return Object.assign({}, latest, {cleanedCount: latest.targetCount, residualCount: residual.targetCount});
   } finally {
+    if (mutationStarted && !scopedSnapshotInvalidated) invalidateScopedSnapshotCaches();
     lock.releaseLock();
   }
 }

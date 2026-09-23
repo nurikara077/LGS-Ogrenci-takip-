@@ -551,6 +551,177 @@ describe('Apps Script authorization', () => {
     }).success).toBe(false);
     expect(f.tables.Kullanicilar.find(row => row.id === 'teacher-a').isActive).toBe(true);
   });
+  it('prepares contiguous teacher archive rows as one write group', () => {
+    const f = fixture();
+    f.tables.OgretmenOgrenciIliskileri.push(
+      {id: 'rel-a2', teacherId: 'ta', studentId: 'pa', organizationId: 'a', isActive: true},
+      {id: 'rel-a3', teacherId: 'ta', studentId: 'sa', organizationId: 'a', isActive: true},
+    );
+    f.vm.beginRequestLocalCache();
+    const auth = {
+      tenant: (_entity: string, row: Row) => row.organizationId || row.kurumId || 'a',
+    };
+    const batch = f.vm.prepareTeacherArchiveBatch(
+      'OgretmenOgrenciIliskileri',
+      ['rel-a', 'rel-a2', 'rel-a3'],
+      '2026-09-23T00:00:00.000Z',
+      'a',
+      'ta',
+      'teacher-a',
+      auth,
+    );
+    f.vm.writeTeacherArchiveBatch(batch);
+    f.vm.endRequestLocalCache();
+    const writes = f.writes.mock.calls.filter(([entity]) => entity === 'OgretmenOgrenciIliskileri');
+    expect(writes).toHaveLength(1);
+    expect(writes[0][1]).toHaveLength(3);
+    expect(f.tables.OgretmenOgrenciIliskileri.filter(row => row.teacherId === 'ta').every(row => row.isActive === false)).toBe(true);
+  });
+  it('does not write when a teacher archive batch target is missing', () => {
+    const f = fixture();
+    f.vm.beginRequestLocalCache();
+    const auth = {
+      tenant: (_entity: string, row: Row) => row.organizationId || row.kurumId || 'a',
+    };
+    expect(() => f.vm.prepareTeacherArchiveBatch(
+      'OgretmenOgrenciIliskileri',
+      ['rel-a', 'missing-relation'],
+      '2026-09-23T00:00:00.000Z',
+      'a',
+      'ta',
+      'teacher-a',
+      auth,
+    )).toThrow();
+    f.vm.endRequestLocalCache();
+    expect(f.writes).not.toHaveBeenCalled();
+  });
+  it('validates every teacher archive batch before writing any entity', () => {
+    const f = fixture();
+    const scopedInvalidation = vi.fn();
+    const requestCacheInvalidation = vi.fn();
+    f.vm.invalidateScopedSnapshotCaches = scopedInvalidation;
+    f.vm.invalidateRequestLocalCacheEntity = requestCacheInvalidation;
+    f.vm.dataManagementPlan = vi.fn(() => ({
+      blocked: false,
+      planToken: 'plan-token',
+      targetCount: 2,
+      archiveTargetIds: {
+        users: ['teacher-a'],
+        relations: ['missing-relation'],
+        classRelations: [],
+        resourceAssignments: [],
+        tasks: [],
+      },
+    }));
+
+    expect(() => f.vm.executeDataManagement(
+      {actor: {role: 'INSTITUTE_ADMIN'}, organizationId: 'a', tenant: (_entity: string, row: Row) => row.organizationId || row.kurumId || row.institutionId || 'a'},
+      {operation: 'TEACHER_ARCHIVE', confirmation: 'ÖĞRETMENİ ARŞİVLE', planToken: 'plan-token', teacherId: 'ta'},
+    )).toThrow('TEACHER_ARCHIVE batch hedef kaydı bulunamadı: missing-relation');
+
+    expect(f.writes).not.toHaveBeenCalled();
+    expect(scopedInvalidation).not.toHaveBeenCalled();
+    expect(requestCacheInvalidation).not.toHaveBeenCalled();
+  });
+  it('rolls back earlier archive writes and invalidates request-local caches after a later write fails', () => {
+    const f = fixture();
+    const scopedInvalidation = vi.fn();
+    const requestCacheInvalidation = vi.fn();
+    f.vm.invalidateScopedSnapshotCaches = scopedInvalidation;
+    f.vm.invalidateRequestLocalCacheEntity = requestCacheInvalidation;
+    let planCall = 0;
+    f.vm.dataManagementPlan = vi.fn(() => planCall++ === 0 ? {
+      blocked: false,
+      planToken: 'plan-token',
+      targetCount: 2,
+      archiveTargetIds: {
+        users: ['teacher-a'],
+        relations: ['rel-a'],
+        classRelations: [],
+        resourceAssignments: [],
+        tasks: [],
+      },
+    } : {
+      blocked: false,
+      targetCount: 0,
+      archiveTargetIds: {users: [], relations: [], classRelations: [], resourceAssignments: [], tasks: []},
+    });
+    const originalGetSheet = f.vm.getSheet;
+    f.vm.getSheet = (entity: string) => {
+      const sheet = originalGetSheet(entity);
+      if (entity === 'OgretmenOgrenciIliskileri') {
+        const originalGetRange = sheet.getRange;
+        sheet.getRange = (...args: any[]) => {
+          const range = originalGetRange(...args);
+          range.setValues = () => { throw new Error('relation write failed'); };
+          return range;
+        };
+      }
+      return sheet;
+    };
+
+    expect(() => f.vm.executeDataManagement(
+      {actor: {role: 'INSTITUTE_ADMIN'}, organizationId: 'a', tenant: (_entity: string, row: Row) => row.organizationId || row.kurumId || row.institutionId || 'a'},
+      {operation: 'TEACHER_ARCHIVE', confirmation: 'ÖĞRETMENİ ARŞİVLE', planToken: 'plan-token', teacherId: 'ta'},
+    )).toThrow('relation write failed');
+
+    expect(f.tables.Kullanicilar.find(row => row.id === 'teacher-a')).toMatchObject({isActive: true});
+    expect(requestCacheInvalidation).toHaveBeenCalledWith('Kullanicilar');
+    expect(scopedInvalidation).toHaveBeenCalledTimes(1);
+    expect(f.writes.mock.calls.some(([entity]) => entity === 'IslemKayitlari')).toBe(false);
+  });
+  it('preserves the original write error and exposes rollback failure context', () => {
+    const f = fixture();
+    const scopedInvalidation = vi.fn();
+    f.vm.invalidateScopedSnapshotCaches = scopedInvalidation;
+    let planCall = 0;
+    f.vm.dataManagementPlan = vi.fn(() => planCall++ === 0 ? {
+      blocked: false,
+      planToken: 'plan-token',
+      targetCount: 2,
+      archiveTargetIds: {
+        users: ['teacher-a'],
+        relations: ['rel-a'],
+        classRelations: [],
+        resourceAssignments: [],
+        tasks: [],
+      },
+    } : {
+      blocked: false,
+      targetCount: 0,
+      archiveTargetIds: {users: [], relations: [], classRelations: [], resourceAssignments: [], tasks: []},
+    });
+    const originalGetSheet = f.vm.getSheet;
+    let userSetValuesCalls = 0;
+    f.vm.getSheet = (entity: string) => {
+      const sheet = originalGetSheet(entity);
+      const originalGetRange = sheet.getRange;
+      sheet.getRange = (...args: any[]) => {
+        const range = originalGetRange(...args);
+        if (entity === 'OgretmenOgrenciIliskileri') {
+          range.setValues = () => { throw new Error('original relation write failed'); };
+        }
+        if (entity === 'Kullanicilar') {
+          const originalSetValues = range.setValues;
+          range.setValues = (values: any[][]) => {
+            userSetValuesCalls += 1;
+            if (userSetValuesCalls > 1) throw new Error('rollback user write failed');
+            return originalSetValues(values);
+          };
+        }
+        return range;
+      };
+      return sheet;
+    };
+
+    expect(() => f.vm.executeDataManagement(
+      {actor: {role: 'INSTITUTE_ADMIN'}, organizationId: 'a', tenant: (_entity: string, row: Row) => row.organizationId || row.kurumId || row.institutionId || 'a'},
+      {operation: 'TEACHER_ARCHIVE', confirmation: 'ÖĞRETMENİ ARŞİVLE', planToken: 'plan-token', teacherId: 'ta'},
+    )).toThrow(/original relation write failed.*rollback.*rollback user write failed/);
+
+    expect(scopedInvalidation).toHaveBeenCalledTimes(1);
+    expect(f.writes.mock.calls.some(([entity]) => entity === 'IslemKayitlari')).toBe(false);
+  });
   it('rejects a modified or expired actor assertion and accepts a valid one', () => {
     const f = fixture('required');
     const valid = createActorAssertion('teacher-a');

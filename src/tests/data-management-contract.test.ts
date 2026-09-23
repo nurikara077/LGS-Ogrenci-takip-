@@ -63,19 +63,20 @@ describe('Phase 1-2 data management contract', () => {
   it('keeps teacher archive server-side and deactivates private-tutor dependencies', () => {
     expect(code).toContain('TEACHER_ARCHIVE');
     expect(code).toContain('archiveIds.relations');
-    expect(code).toContain('updateRecord("OgretmenOgrenciIliskileri", id, {isActive: false');
-    expect(code).toContain('updateRecord("OgretmenSinifIliskileri", id, {isActive: false');
-    expect(code).toContain('updateRecord("OgretmenKaynakAtamalari", id, {isActive: false');
-    expect(code).toContain('updateRecord("Gorevler", id, {isDeleted: true');
+    expect(code).toContain('prepareTeacherArchiveBatch("OgretmenOgrenciIliskileri"');
+    expect(code).toContain('prepareTeacherArchiveBatch("OgretmenSinifIliskileri"');
+    expect(code).toContain('prepareTeacherArchiveBatch("OgretmenKaynakAtamalari"');
+    expect(code).toContain('prepareTeacherArchiveBatch("Gorevler"');
+    expect(code).toContain('writeTeacherArchiveBatch');
   });
 
   it('skips update read-back only for teacher archive mutations', () => {
     expect(code).toContain('function updateRecord(');
     expect(code).toContain('options && options.skipReadBack === true');
-    expect(code).toContain('updateRecord("Kullanicilar", id, {isActive: false, updatedAt: new Date().toISOString()}, {skipReadBack: true});');
-    expect(code).toContain('updateRecord("Gorevler", id, {isDeleted: true, deletedAt: archivedAt, updatedAt: archivedAt}, {skipReadBack: true});');
+    expect(code).toContain('var teacherArchiveBatches = [');
+    expect(code).toContain('archiveIds.users[0]');
+    expect(code).toContain('updated.isDeleted = true;');
     expect(code).toContain('if (action === "update") result = updateRecord(entity, body.id, row);');
-    expect(code).toContain('updateRecord("Kullanicilar", id, {isActive: false');
     expect(code).not.toContain('deleteRecord("Ogretmenler"');
   });
 
