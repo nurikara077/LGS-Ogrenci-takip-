@@ -6,6 +6,10 @@ const code = readFileSync(resolve(process.cwd(), 'Code.gs'), 'utf8');
 const proxy = readFileSync(resolve(process.cwd(), 'api/sheets.ts'), 'utf8');
 const view = readFileSync(resolve(process.cwd(), 'src/components/admin/DataManagementView.tsx'), 'utf8');
 const datastore = readFileSync(resolve(process.cwd(), 'src/repositories/google/GoogleSheetsDataStore.ts'), 'utf8');
+const executeDataManagementSource = code.slice(
+  code.indexOf('function executeDataManagement('),
+  code.indexOf('\n\n\n/*\n * API authorization boundary.')
+);
 
 describe('Phase 1-2 data management contract', () => {
   it('exposes only the two explicit actions', () => {
@@ -40,7 +44,9 @@ describe('Phase 1-2 data management contract', () => {
 
   it('takes a script lock and recomputes the target plan', () => {
     expect(code).toContain('LockService.getScriptLock()');
-    expect(code).toContain('var latest = dataManagementPlan');
+    expect(executeDataManagementSource).toMatch(/dataManagementPlan\(/g);
+    expect(executeDataManagementSource.match(/dataManagementPlan\(/g).length).toBeGreaterThanOrEqual(2);
+    expect(executeDataManagementSource).toContain('initial dataManagementPlan');
     expect(code).toContain('Önizleme güncel değil; yeniden önizleme alın.');
   });
 
@@ -73,11 +79,21 @@ describe('Phase 1-2 data management contract', () => {
   it('skips update read-back only for teacher archive mutations', () => {
     expect(code).toContain('function updateRecord(');
     expect(code).toContain('options && options.skipReadBack === true');
-    expect(code).toContain('var teacherArchiveBatches = [');
+    expect(executeDataManagementSource).toContain('prepareTeacherArchiveBatch total');
+    expect(executeDataManagementSource).toContain('writeTeacherArchiveBatch total');
     expect(code).toContain('archiveIds.users[0]');
     expect(code).toContain('updated.isDeleted = true;');
     expect(code).toContain('if (action === "update") result = updateRecord(entity, body.id, row);');
     expect(code).not.toContain('deleteRecord("Ogretmenler"');
+  });
+
+  it('keeps residual verification, rollback and cache invalidation in the archive path', () => {
+    expect(executeDataManagementSource).toContain('residual dataManagementPlan');
+    expect(executeDataManagementSource).toContain('residual verification');
+    expect(executeDataManagementSource).toContain('if (residual.targetCount !== 0)');
+    expect(executeDataManagementSource).toContain('rollbackTeacherArchiveBatches');
+    expect(executeDataManagementSource).toContain('cache invalidation');
+    expect(executeDataManagementSource).toContain('dataManagementAudit');
   });
 
   it('supports selected institutional relation operations without trusting private-tutor rows', () => {

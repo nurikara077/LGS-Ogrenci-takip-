@@ -3428,6 +3428,25 @@ function dataManagementAudit(auth, operation, plan, cleanedCount) {
   });
 }
 
+function logTeacherArchiveTiming(phase, startedAt) {
+  if (typeof Logger !== "undefined" && Logger.log) {
+    Logger.log(JSON.stringify({
+      operation: "TEACHER_ARCHIVE",
+      phase: phase,
+      durationMs: Date.now() - startedAt
+    }));
+  }
+}
+
+function measureTeacherArchivePhase(phase, callback) {
+  var startedAt = Date.now();
+  try {
+    return callback();
+  } finally {
+    logTeacherArchiveTiming(phase, startedAt);
+  }
+}
+
 function prepareTeacherArchiveBatch(
   entity,
   targetIds,
@@ -3614,24 +3633,44 @@ function rollbackTeacherArchiveBatches(batches) {
 }
 
 function executeDataManagement(auth, data) {
+  var totalStartedAt = Date.now();
   var operation = String(data.operation || "");
+  var authorizationStartedAt = Date.now();
   assertDataManagementAdmin(auth, operation);
   if (String(data.confirmation || "") !== DATA_MANAGEMENT_CONFIRMATIONS[operation]) {
     throw new Error("Onay metni hatalı.");
   }
+  if (operation === "TEACHER_ARCHIVE") {
+    logTeacherArchiveTiming("authorization", authorizationStartedAt);
+  }
   var lock = LockService.getScriptLock();
   var mutationStarted = false;
   var scopedSnapshotInvalidated = false;
+  var lockStartedAt = Date.now();
   lock.waitLock(30000);
+  if (operation === "TEACHER_ARCHIVE") {
+    logTeacherArchiveTiming("lock acquisition", lockStartedAt);
+  }
   try {
-    var latest = dataManagementPlan(
-      operation,
-      auth.organizationId,
-      data.teacherId,
-      auth,
-      data.relationId,
-      data.studentIds
-    );
+    var latest = operation === "TEACHER_ARCHIVE"
+      ? measureTeacherArchivePhase("initial dataManagementPlan", function() {
+          return dataManagementPlan(
+            operation,
+            auth.organizationId,
+            data.teacherId,
+            auth,
+            data.relationId,
+            data.studentIds
+          );
+        })
+      : dataManagementPlan(
+          operation,
+          auth.organizationId,
+          data.teacherId,
+          auth,
+          data.relationId,
+          data.studentIds
+        );
     if (!data.planToken || String(data.planToken) !== latest.planToken) {
       throw new Error("Önizleme güncel değil; yeniden önizleme alın.");
     }
@@ -3639,19 +3678,23 @@ function executeDataManagement(auth, data) {
     if (operation === "TEACHER_ARCHIVE") {
       var archiveIds = latest.archiveTargetIds;
       var archivedAt = new Date().toISOString();
-      var teacherArchiveBatches = [
-        prepareTeacherArchiveBatch("Kullanicilar", archiveIds.users, archivedAt, auth.organizationId, data.teacherId, archiveIds.users[0], auth),
-        prepareTeacherArchiveBatch("OgretmenOgrenciIliskileri", archiveIds.relations, archivedAt, auth.organizationId, data.teacherId, archiveIds.users[0], auth),
-        prepareTeacherArchiveBatch("OgretmenSinifIliskileri", archiveIds.classRelations, archivedAt, auth.organizationId, data.teacherId, archiveIds.users[0], auth),
-        prepareTeacherArchiveBatch("OgretmenKaynakAtamalari", archiveIds.resourceAssignments, archivedAt, auth.organizationId, data.teacherId, archiveIds.users[0], auth),
-        prepareTeacherArchiveBatch("Gorevler", archiveIds.tasks, archivedAt, auth.organizationId, data.teacherId, archiveIds.users[0], auth)
-      ];
+      var teacherArchiveBatches = measureTeacherArchivePhase("prepareTeacherArchiveBatch total", function() {
+        return [
+          measureTeacherArchivePhase("prepare Kullanicilar", function() { return prepareTeacherArchiveBatch("Kullanicilar", archiveIds.users, archivedAt, auth.organizationId, data.teacherId, archiveIds.users[0], auth); }),
+          measureTeacherArchivePhase("prepare OgretmenOgrenciIliskileri", function() { return prepareTeacherArchiveBatch("OgretmenOgrenciIliskileri", archiveIds.relations, archivedAt, auth.organizationId, data.teacherId, archiveIds.users[0], auth); }),
+          measureTeacherArchivePhase("prepare OgretmenSinifIliskileri", function() { return prepareTeacherArchiveBatch("OgretmenSinifIliskileri", archiveIds.classRelations, archivedAt, auth.organizationId, data.teacherId, archiveIds.users[0], auth); }),
+          measureTeacherArchivePhase("prepare OgretmenKaynakAtamalari", function() { return prepareTeacherArchiveBatch("OgretmenKaynakAtamalari", archiveIds.resourceAssignments, archivedAt, auth.organizationId, data.teacherId, archiveIds.users[0], auth); }),
+          measureTeacherArchivePhase("prepare Gorevler", function() { return prepareTeacherArchiveBatch("Gorevler", archiveIds.tasks, archivedAt, auth.organizationId, data.teacherId, archiveIds.users[0], auth); })
+        ];
+      });
       var writtenBatches = [];
       try {
-        teacherArchiveBatches.forEach(function(batch) {
-          writtenBatches.push(batch);
-          mutationStarted = true;
-          writeTeacherArchiveBatch(batch);
+        measureTeacherArchivePhase("writeTeacherArchiveBatch total", function() {
+          teacherArchiveBatches.forEach(function(batch) {
+            writtenBatches.push(batch);
+            mutationStarted = true;
+            measureTeacherArchivePhase("write " + batch.entity, function() { writeTeacherArchiveBatch(batch); });
+          });
         });
       } catch (error) {
         try {
@@ -3671,30 +3714,26 @@ function executeDataManagement(auth, data) {
         deleteResourceCleanupRows(latest.targetEntity, [id]);
       });
     }
-    var residual = dataManagementPlan(
-      operation,
-      auth.organizationId,
-      data.teacherId,
-      auth,
-      data.relationId,
-      data.studentIds
-    );
+    var residual = operation === "TEACHER_ARCHIVE"
+      ? measureTeacherArchivePhase("residual dataManagementPlan", function() { return dataManagementPlan(operation, auth.organizationId, data.teacherId, auth, data.relationId, data.studentIds); })
+      : dataManagementPlan(operation, auth.organizationId, data.teacherId, auth, data.relationId, data.studentIds);
     if (operation === "TEACHER_ARCHIVE") {
-      var residualIds = residual.archiveTargetIds;
-      residual.targetCount = residualIds.users.length
-        + residualIds.relations.length
-        + residualIds.classRelations.length
-        + residualIds.resourceAssignments.length
-        + residualIds.tasks.length;
-    }
-    if (residual.targetCount !== 0) throw new Error("Residual doğrulaması başarısız.");
-    invalidateScopedSnapshotCaches();
+      measureTeacherArchivePhase("residual verification", function() {
+        var residualIds = residual.archiveTargetIds;
+        residual.targetCount = residualIds.users.length + residualIds.relations.length + residualIds.classRelations.length + residualIds.resourceAssignments.length + residualIds.tasks.length;
+        if (residual.targetCount !== 0) throw new Error("Residual doğrulaması başarısız.");
+      });
+    } else if (residual.targetCount !== 0) throw new Error("Residual doğrulaması başarısız.");
+    if (operation === "TEACHER_ARCHIVE") measureTeacherArchivePhase("cache invalidation", function() { invalidateScopedSnapshotCaches(); });
+    else invalidateScopedSnapshotCaches();
     scopedSnapshotInvalidated = true;
-    dataManagementAudit(auth, operation, latest, latest.targetCount);
+    if (operation === "TEACHER_ARCHIVE") measureTeacherArchivePhase("audit", function() { dataManagementAudit(auth, operation, latest, latest.targetCount); });
+    else dataManagementAudit(auth, operation, latest, latest.targetCount);
     return Object.assign({}, latest, {cleanedCount: latest.targetCount, residualCount: residual.targetCount});
   } finally {
     if (mutationStarted && !scopedSnapshotInvalidated) invalidateScopedSnapshotCaches();
     lock.releaseLock();
+    if (operation === "TEACHER_ARCHIVE") logTeacherArchiveTiming("total executeDataManagement", totalStartedAt);
   }
 }
 

@@ -9,6 +9,13 @@ import {createActorAssertion} from '../../api/actorAssertion';
 
 type Row = Record<string, any>;
 const source = readFileSync('Code.gs', 'utf8');
+const teacherArchiveConfirmation = source.match(
+  /TEACHER_ARCHIVE:\s*"([^"]+)"/
+)?.[1];
+if (!teacherArchiveConfirmation) {
+  throw new Error('TEACHER_ARCHIVE confirmation contract bulunamad?.');
+}
+
 function fixture(requirement = 'optional') {
   const tables: Record<string, Row[]> = {
     Kurumlar: [{id: 'a'}, {id: 'b'}],
@@ -726,9 +733,11 @@ describe('Apps Script authorization', () => {
     const f = fixture('required');
     const valid = createActorAssertion('teacher-a');
     expect(f.request('teacher-a', {action: 'scopedSnapshot', actorAssertion: valid}).success).toBe(true);
+    const [payload, signature] = valid.split('.');
+    const tampered = `${payload}.${signature[0] === 'A' ? 'B' : 'A'}${signature.slice(1)}`;
     expect(f.request('teacher-a', {
       action: 'scopedSnapshot',
-      actorAssertion: valid.slice(0, -1) + (valid.endsWith('A') ? 'B' : 'A'),
+      actorAssertion: tampered,
     }).success).toBe(false);
     const expiredPayload = Buffer.from(JSON.stringify({
       sub: 'teacher-a', aud: 'lgs-ogrenci-takip-sheets', iat: 1, exp: 2, nonce: 'expired',
