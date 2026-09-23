@@ -79,6 +79,34 @@ var SCOPED_SNAPSHOT_CACHE_TTL_SECONDS = 60;
  */
 var SCOPED_SNAPSHOT_VERSION_PROPERTY = "scopedSnapshotCacheVersion";
 
+/*
+ * Each doPost execution gets a fresh cache. This cache is deliberately kept
+ * out of CacheService so rows can never be shared between users or tenants.
+ */
+var REQUEST_LOCAL_CACHE = null;
+
+function beginRequestLocalCache() {
+  REQUEST_LOCAL_CACHE = {
+    sheets: {},
+    headers: {},
+    rows: {}
+  };
+}
+
+function endRequestLocalCache() {
+  REQUEST_LOCAL_CACHE = null;
+}
+
+function requestLocalCache() {
+  if (!REQUEST_LOCAL_CACHE) beginRequestLocalCache();
+  return REQUEST_LOCAL_CACHE;
+}
+
+function invalidateRequestLocalCacheEntity(entity) {
+  var cache = requestLocalCache();
+  delete cache.rows[entity];
+}
+
 function getScopedSnapshotCacheVersion() {
   try {
     const raw = PropertiesService
@@ -282,6 +310,7 @@ function createStudentResourceBatch(data, verifiedActorId) {
         return row;
       });
       sheet.getRange(sheet.getLastRow() + 1, 1, rows.length, headers.length).setValues(rows);
+      invalidateRequestLocalCacheEntity("OgrenciKaynakAtamalari");
     }
 
     return {
@@ -299,6 +328,7 @@ function createStudentResourceBatch(data, verifiedActorId) {
 
 
 function doPost(e) {
+  beginRequestLocalCache();
   try {
     const body = JSON.parse(
       e && e.postData && e.postData.contents
@@ -487,6 +517,8 @@ function doPost(e) {
           : "Beklenmeyen sunucu hatası."
     });
 
+  } finally {
+    endRequestLocalCache();
   }
 }
 
@@ -707,6 +739,9 @@ function getSpreadsheet() {
 
 function getSheet(entity) {
 
+  const cache = requestLocalCache();
+  if (cache.sheets[entity]) return cache.sheets[entity];
+
   const sheet =
     getSpreadsheet()
       .getSheetByName(entity);
@@ -717,11 +752,16 @@ function getSheet(entity) {
     );
   }
 
+  cache.sheets[entity] = sheet;
   return sheet;
 }
 
 
 function getHeaders(sheet) {
+
+  const cache = requestLocalCache();
+  const entity = sheet.getName();
+  if (cache.headers[entity]) return cache.headers[entity];
 
   const lastColumn =
     sheet.getLastColumn();
@@ -733,7 +773,7 @@ function getHeaders(sheet) {
     );
   }
 
-  return sheet
+  const headers = sheet
     .getRange(
       1,
       1,
@@ -744,10 +784,14 @@ function getHeaders(sheet) {
     .map(value =>
       String(value).trim()
     );
+  cache.headers[entity] = headers;
+  return headers;
 }
 
-
 function listRecords(entity) {
+
+  const cache = requestLocalCache();
+  if (cache.rows[entity]) return cache.rows[entity];
 
   const sheet =
     getSheet(entity);
@@ -759,7 +803,8 @@ function listRecords(entity) {
     sheet.getLastRow();
 
   if (lastRow <= 1) {
-    return [];
+    cache.rows[entity] = [];
+    return cache.rows[entity];
   }
 
   const values =
@@ -772,7 +817,7 @@ function listRecords(entity) {
       )
       .getValues();
 
-  return values
+  const records = values
     .filter(row =>
       row.some(
         value => value !== ""
@@ -785,6 +830,8 @@ function listRecords(entity) {
         row
       )
     );
+  cache.rows[entity] = records;
+  return records;
 }
 
 
@@ -1145,6 +1192,7 @@ function createRecord(entity, data) {
     );
 
   sheet.appendRow(row);
+  invalidateRequestLocalCacheEntity(entity);
 
   return rowToObject(
     entity,
@@ -1210,6 +1258,7 @@ function createTeacherClassRelationRecord(data) {
       return prepareForSheet("OgretmenSinifIliskileri", header, record[header]);
     });
     relationSheet.appendRow(row);
+    invalidateRequestLocalCacheEntity("OgretmenSinifIliskileri");
     return rowToObject("OgretmenSinifIliskileri", relationHeaders, row);
   } finally {
     lock.releaseLock();
@@ -1356,6 +1405,7 @@ function updateRecord(
       headers.length
     )
     .setValues([row]);
+  invalidateRequestLocalCacheEntity(entity);
 
   return getRecord(
     entity,
@@ -1949,6 +1999,7 @@ function deleteResourceCleanupRows(entity, ids) {
   rowsToDelete.reverse().forEach(function(rowNumber) {
     sheet.deleteRow(rowNumber);
   });
+  invalidateRequestLocalCacheEntity(entity);
 }
 
 
@@ -2320,6 +2371,9 @@ function sanitizeSnapshotUsers(users) {
 
 
 function readSheetRecordsFast(spreadsheet, entity) {
+  var cache = requestLocalCache();
+  if (cache.rows[entity]) return cache.rows[entity];
+
   const sheet = spreadsheet.getSheetByName(entity);
 
   if (!sheet) {
@@ -2339,6 +2393,8 @@ function readSheetRecordsFast(spreadsheet, entity) {
   const headers = values[0].map(function(value) {
     return String(value).trim();
   });
+  cache.sheets[entity] = sheet;
+  cache.headers[entity] = headers;
 
   if (headers.length < 1) {
     throw new Error(
@@ -2346,7 +2402,7 @@ function readSheetRecordsFast(spreadsheet, entity) {
     );
   }
 
-  return values
+  const records = values
     .slice(1)
     .filter(function(row) {
       return row.some(function(value) {
@@ -2360,6 +2416,8 @@ function readSheetRecordsFast(spreadsheet, entity) {
         row
       );
     });
+  cache.rows[entity] = records;
+  return records;
 }
 
 
@@ -3437,10 +3495,8 @@ function executeDataManagement(auth, data) {
  * Never use scope/data identity fields to resolve the caller.
  */
 function createAuthorizationContext(userId) {
-  const records = {};
   function rows(entity) {
-    if (!records[entity]) records[entity] = listRecords(entity);
-    return records[entity];
+    return listRecords(entity);
   }
   function id(row) { return String(row.id || row.key || row.ID || ""); }
   function find(entity, value) {
