@@ -2,6 +2,7 @@ import express from 'express';
 import path from 'path';
 import { createServer as createViteServer } from 'vite';
 import authHandler from './api/auth';
+import dbHealthHandler from './api/db-health';
 import sheetsHandler from './api/sheets';
 
 async function startServer() {
@@ -14,6 +15,18 @@ async function startServer() {
   // Health check
   app.get('/api/health', (_req, res) => {
     res.json({ status: 'ok' });
+  });
+
+  // Read-only Supabase connectivity check.
+  app.get('/api/db-health', async (req, res) => {
+    try {
+      await dbHealthHandler(req, res);
+    } catch (err) {
+      console.error('API /api/db-health unhandled error:', err);
+      if (!res.headersSent) {
+        res.status(503).json({ success: false, error: 'Veritabanı bağlantısı doğrulanamadı.' });
+      }
+    }
   });
 
   // Authentication API Route
