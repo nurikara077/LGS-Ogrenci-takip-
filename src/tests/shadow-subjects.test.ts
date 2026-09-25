@@ -36,11 +36,11 @@ describe('shadow subjects read-only endpoint', () => {
     expect(getClient).not.toHaveBeenCalled();
   });
 
-  it('selects only shared subjects, bounds the read and maps safe fields', async () => {
+  it.each(['MAT', null])('reads the fixed organization and maps production fields (code=%s)', async (code) => {
     const query = {
-      select: vi.fn().mockReturnThis(), is: vi.fn().mockReturnThis(),
+      select: vi.fn().mockReturnThis(), eq: vi.fn().mockReturnThis(),
       order: vi.fn().mockReturnThis(), limit: vi.fn().mockResolvedValue({
-        data: [{id: 'id-1', name: 'Matematik', code: 'MAT', color_hex: '#2563EB', is_custom: false, secret: 'excluded'}],
+        data: [{id: 'id-1', organization_id: 'kurum-1', name: 'Matematik', code, is_active: false}],
         error: null,
       }),
     };
@@ -49,21 +49,21 @@ describe('shadow subjects read-only endpoint', () => {
     const res = response();
     await handler(authenticatedRequest(), res);
     expect(from).toHaveBeenCalledWith('subjects');
-    expect(query.select).toHaveBeenCalledWith('id,name,code,color_hex,is_custom');
-    expect(query.is).toHaveBeenCalledWith('institution_id', null);
+    expect(query.select).toHaveBeenCalledWith('id,organization_id,name,code,is_active');
+    expect(query.eq).toHaveBeenCalledExactlyOnceWith('organization_id', 'kurum-1');
     expect(query.order).toHaveBeenCalledWith('id');
     expect(query.limit).toHaveBeenCalledWith(100);
     expect(res.setHeader).toHaveBeenCalledWith('Cache-Control', 'no-store');
     expect(res.status).toHaveBeenCalledWith(200);
-    expect(res.json).toHaveBeenCalledWith({success: true, scope: 'shared', limit: 100, data: [
-      {id: 'id-1', name: 'Matematik', code: 'MAT', colorHex: '#2563EB', isCustom: false},
+    expect(res.json).toHaveBeenCalledWith({success: true, scope: 'kurum-1', limit: 100, data: [
+      {id: 'id-1', name: 'Matematik', code: code ?? '', colorHex: '#2563EB', isCustom: false},
     ]});
   });
 
   it.each([false, true])('hides query and configuration errors (throws=%s)', async (throws) => {
     if (throws) getClient.mockImplementation(() => {throw new Error('private configuration');});
     else {
-      const query = {select: vi.fn().mockReturnThis(), is: vi.fn().mockReturnThis(), order: vi.fn().mockReturnThis(),
+      const query = {select: vi.fn().mockReturnThis(), eq: vi.fn().mockReturnThis(), order: vi.fn().mockReturnThis(),
         limit: vi.fn().mockResolvedValue({data: null, error: {message: 'private database detail'}})};
       getClient.mockReturnValue({from: vi.fn().mockReturnValue(query)});
     }

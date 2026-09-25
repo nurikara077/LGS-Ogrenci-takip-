@@ -1,5 +1,5 @@
 import {sessionUserId} from './session.js';
-import {readSharedSubjects} from './_lib/supabaseSubjectsRepository.js';
+import {readShadowSubjects} from './_lib/supabaseSubjectsRepository.js';
 
 type VercelRequest = {
   method?: string;
@@ -21,8 +21,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     return res.status(401).json({success: false, error: 'Authenticated session required.'});
   }
   try {
-    const data = await readSharedSubjects();
-    return res.status(200).json({success: true, scope: 'shared', limit: 100, data});
+    const data = await readShadowSubjects();
+    return res.status(200).json({success: true, scope: 'kurum-1', limit: 100, data});
   } catch {
     return res.status(503).json({success: false, error: 'Dersler okunamadı.'});
   }
