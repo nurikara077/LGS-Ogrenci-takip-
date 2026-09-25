@@ -12,7 +12,6 @@ export async function readShadowSubjects(): Promise<Subject[]> {
     .limit(100);
 
   if (error) {
-    console.error({code: error.code, message: error.message});
     throw new Error('Subjects read failed.');
   }
   return (data ?? []).map((row) => ({
