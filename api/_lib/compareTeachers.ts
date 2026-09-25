@@ -44,6 +44,66 @@ export type TeacherUserDependencyComparison = {
   matches: boolean;
 };
 
+export type TeacherUserMigrationPreview = {
+  records: Array<ComparableTeacherUser & {
+    organizationId: string;
+    migrationReady: boolean;
+    issues: string[];
+  }>;
+  readyCount: number;
+  problemCount: number;
+  duplicateIds: string[];
+  duplicateEmails: string[];
+  existingSupabaseIds: string[];
+};
+
+export function buildTeacherUserMigrationPreview(
+  teachers: ComparableTeacher[],
+  sheetsUsers: Array<ComparableTeacherUser & {organizationId: string}>,
+  supabaseUsers: ComparableTeacherUser[],
+): TeacherUserMigrationPreview {
+  const teacherUserIds = [...new Set(teachers
+    .filter((teacher) => !KNOWN_DEMO_TEACHER_IDS.has(teacher.id))
+    .map((teacher) => teacher.userId)
+    .filter(Boolean))];
+  const sheetsById = new Map(sheetsUsers.map((user) => [user.id, user]));
+  const relevantUsers = teacherUserIds.map((id) => sheetsById.get(id)).filter((user): user is ComparableTeacherUser & {organizationId: string} => Boolean(user));
+  const countValues = (values: string[]) => [...new Set(values.filter(Boolean).filter((value, index) => values.indexOf(value) !== index))];
+  const duplicateIds = countValues(relevantUsers.map((user) => user.id));
+  const duplicateEmails = countValues(relevantUsers.map((user) => user.email));
+  const existingSupabaseIds = teacherUserIds.filter((id) => supabaseUsers.some((user) => user.id === id));
+  const records = teacherUserIds.map((id) => {
+    const user = sheetsById.get(id);
+    const issues = [
+      ...(user ? [] : ['Sheets user kaydı bulunamadı.']),
+      ...(user && !user.id ? ['id boş.'] : []),
+      ...(user && !user.displayName.trim() ? ['display_name boş.'] : []),
+      ...(user && user.organizationId !== 'kurum-1' ? ['organizationId kurum-1 değil.'] : []),
+      ...(user && duplicateIds.includes(user.id) ? ['duplicate id.'] : []),
+      ...(user && user.email && duplicateEmails.includes(user.email) ? ['duplicate email.'] : []),
+      ...(existingSupabaseIds.includes(id) ? ['Supabase users kaydı zaten mevcut.'] : []),
+    ];
+    return {
+      id,
+      email: user?.email ?? '',
+      displayName: user?.displayName ?? '',
+      role: user?.role ?? '',
+      organizationId: user?.organizationId ?? '',
+      migrationReady: issues.length === 0,
+      issues,
+    };
+  });
+
+  return {
+    records,
+    readyCount: records.filter((record) => record.migrationReady).length,
+    problemCount: records.filter((record) => !record.migrationReady).length,
+    duplicateIds,
+    duplicateEmails,
+    existingSupabaseIds,
+  };
+}
+
 export function compareTeacherUserDependencies(
   teachers: ComparableTeacher[],
   sheetsUsers: ComparableTeacherUser[],

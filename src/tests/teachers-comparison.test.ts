@@ -1,5 +1,5 @@
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
-import {compareTeacherUserDependencies, compareTeachers} from '../../api/_lib/compareTeachers';
+import {buildTeacherUserMigrationPreview, compareTeacherUserDependencies, compareTeachers} from '../../api/_lib/compareTeachers';
 import {issueSession} from '../../api/session';
 
 const {sheetsHandler, readShadowTeachers, readShadowUsers} = vi.hoisted(() => ({
@@ -37,9 +37,7 @@ describe('teacher comparison', () => {
     readShadowTeachers.mockResolvedValue([
       {id: 'tp-real', userId: 'user-real', branchSubjectId: 'sub-mat'},
     ]);
-    readShadowUsers.mockResolvedValue([
-      {id: 'user-real', email: 'real@example.com', displayName: 'Real Teacher', role: 'TEACHER'},
-    ]);
+    readShadowUsers.mockResolvedValue([]);
     const response = {
       status: vi.fn().mockReturnThis(),
       json: vi.fn().mockReturnThis(),
@@ -71,10 +69,26 @@ describe('teacher comparison', () => {
         teacherUserCount: 1,
         sheetsUsersFound: 1,
         sheetsMissingUserIds: [],
-        supabaseUsersFound: 1,
-        supabaseMissingUserIds: [],
+        supabaseUsersFound: 0,
+        supabaseMissingUserIds: ['user-real'],
         mismatched: [],
-        matches: true,
+        matches: false,
+      },
+      migrationPreview: {
+        records: [{
+          id: 'user-real',
+          email: 'real@example.com',
+          displayName: 'Real Teacher',
+          role: 'TEACHER',
+          organizationId: 'kurum-1',
+          migrationReady: true,
+          issues: [],
+        }],
+        readyCount: 1,
+        problemCount: 0,
+        duplicateIds: [],
+        duplicateEmails: [],
+        existingSupabaseIds: [],
       },
     }));
   });
@@ -119,6 +133,39 @@ describe('teacher comparison', () => {
       supabaseMissingUserIds: ['user-real'],
       mismatched: [],
       matches: false,
+    });
+
+  });
+
+  it('builds a migration preview only for real teachers', () => {
+    expect(buildTeacherUserMigrationPreview(
+      [
+        {id: 'tp-1789851850383', userId: 'demo-user', branchSubjectId: 'sub-demo'},
+        {id: 'tp-real', userId: 'user-real', branchSubjectId: 'sub-real'},
+      ],
+      [{
+        id: 'user-real',
+        email: 'real@example.com',
+        displayName: 'Real Teacher',
+        role: 'TEACHER',
+        organizationId: 'kurum-1',
+      }],
+      [],
+    )).toEqual({
+      records: [{
+        id: 'user-real',
+        email: 'real@example.com',
+        displayName: 'Real Teacher',
+        role: 'TEACHER',
+        organizationId: 'kurum-1',
+        migrationReady: true,
+        issues: [],
+      }],
+      readyCount: 1,
+      problemCount: 0,
+      duplicateIds: [],
+      duplicateEmails: [],
+      existingSupabaseIds: [],
     });
   });
 });

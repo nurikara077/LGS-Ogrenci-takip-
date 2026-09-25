@@ -1,6 +1,6 @@
 import {sessionUserId} from './session.js';
 import type {ComparableTeacher, ComparableTeacherUser} from './_lib/compareTeachers.js';
-import {compareTeacherUserDependencies, compareTeachers} from './_lib/compareTeachers.js';
+import {buildTeacherUserMigrationPreview, compareTeacherUserDependencies, compareTeachers} from './_lib/compareTeachers.js';
 import sheetsHandler from './sheets.js';
 import {readShadowTeachers} from './_lib/supabaseTeachersRepository.js';
 import {readShadowUsers} from './_lib/supabaseUsersRepository.js';
@@ -59,14 +59,14 @@ function extractTeachers(body: unknown): ComparableTeacher[] {
     });
 }
 
-function extractUsers(body: unknown): ComparableTeacherUser[] {
+function extractUsers(body: unknown): Array<ComparableTeacherUser & {organizationId: string}> {
   return extractRows(body)
-    .filter((item) => String(item.organizationId ?? item.kurumId ?? '') === 'kurum-1')
     .map((item) => ({
       id: String(item.id ?? item.ID ?? ''),
       email: String(item.email ?? item.eposta ?? ''),
       displayName: String(item.fullName ?? item.adSoyad ?? item.name ?? ''),
       role: String(item.role ?? item.rol ?? ''),
+      organizationId: String(item.organizationId ?? item.kurumId ?? ''),
     }));
 }
 
@@ -93,13 +93,20 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
   try {
     const sheetsTeachers = extractTeachers(teachersResponse.body);
+    const sheetsUsers = extractUsers(usersResponse.body);
+    const supabaseUsers = await readShadowUsers();
     const result = compareTeachers(sheetsTeachers, await readShadowTeachers());
     const userDependencies = compareTeacherUserDependencies(
       sheetsTeachers,
-      extractUsers(usersResponse.body),
-      await readShadowUsers(),
+      sheetsUsers.filter((user) => user.organizationId === 'kurum-1'),
+      supabaseUsers,
     );
-    return res.status(200).json({success: true, scope: 'kurum-1', ...result, userDependencies});
+    const migrationPreview = buildTeacherUserMigrationPreview(
+      sheetsTeachers,
+      sheetsUsers,
+      supabaseUsers,
+    );
+    return res.status(200).json({success: true, scope: 'kurum-1', ...result, userDependencies, migrationPreview});
   } catch {
     return res.status(503).json({success: false, error: 'Öğretmen karşılaştırması yapılamadı.'});
   }
