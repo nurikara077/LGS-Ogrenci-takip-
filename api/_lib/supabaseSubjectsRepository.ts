@@ -10,7 +10,10 @@ export async function readSharedSubjects(): Promise<Subject[]> {
     .order('id')
     .limit(100);
 
-  if (error) throw new Error('Subjects read failed.');
+  if (error) {
+    console.error({code: error.code, message: error.message});
+    throw new Error('Subjects read failed.');
+  }
   return (data ?? []).map((row) => ({
     id: row.id,
     name: row.name,
