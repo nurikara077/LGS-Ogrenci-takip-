@@ -1,35 +1,44 @@
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
-import {compareTeachers} from '../../api/_lib/compareTeachers';
+import {compareTeacherUserDependencies, compareTeachers} from '../../api/_lib/compareTeachers';
 import {issueSession} from '../../api/session';
 
-const {sheetsHandler, readShadowTeachers} = vi.hoisted(() => ({
+const {sheetsHandler, readShadowTeachers, readShadowUsers} = vi.hoisted(() => ({
   sheetsHandler: vi.fn(),
   readShadowTeachers: vi.fn(),
+  readShadowUsers: vi.fn(),
 }));
 vi.mock('../../api/sheets.js', () => ({default: sheetsHandler}));
 vi.mock('../../api/_lib/supabaseTeachersRepository.js', () => ({readShadowTeachers}));
+vi.mock('../../api/_lib/supabaseUsersRepository.js', () => ({readShadowUsers}));
 import handler from '../../api/compare-teachers';
 
 describe('teacher comparison', () => {
   beforeEach(() => {
     vi.resetAllMocks();
     vi.stubEnv('AUTH_SESSION_SECRET', 'test-only-teachers-secret');
+    readShadowUsers.mockResolvedValue([]);
   });
   afterEach(() => vi.unstubAllEnvs());
 
   it('compares scoped teacher fields and excludes known demo teachers from mismatches', async () => {
     sheetsHandler.mockImplementation(async (_req, response) => {
+      const entity = _req.body.entity;
       response.status(200).json({
         success: true,
-        data: [
-          {id: 'tp-real', organizationId: 'kurum-1', userId: 'user-real', branchSubjectId: 'sub-mat', branch: 'Matematik'},
-          {id: 'tp-1789851850383', organizationId: 'kurum-1', userId: 'user-demo', branchSubjectId: 'sub-fen'},
-          {id: 'tp-other', organizationId: 'other', userId: 'user-other', branchSubjectId: 'sub-other'},
-        ],
+        data: entity === 'Ogretmenler'
+          ? [
+            {id: 'tp-real', organizationId: 'kurum-1', userId: 'user-real', branchSubjectId: 'sub-mat', branch: 'Matematik'},
+            {id: 'tp-1789851850383', organizationId: 'kurum-1', userId: 'user-demo', branchSubjectId: 'sub-fen'},
+            {id: 'tp-other', organizationId: 'other', userId: 'user-other', branchSubjectId: 'sub-other'},
+          ]
+          : [{id: 'user-real', organizationId: 'kurum-1', email: 'real@example.com', fullName: 'Real Teacher', role: 'TEACHER'}],
       });
     });
     readShadowTeachers.mockResolvedValue([
       {id: 'tp-real', userId: 'user-real', branchSubjectId: 'sub-mat'},
+    ]);
+    readShadowUsers.mockResolvedValue([
+      {id: 'user-real', email: 'real@example.com', displayName: 'Real Teacher', role: 'TEACHER'},
     ]);
     const response = {
       status: vi.fn().mockReturnThis(),
@@ -58,6 +67,15 @@ describe('teacher comparison', () => {
       }],
       mismatched: [],
       matches: true,
+      userDependencies: {
+        teacherUserCount: 1,
+        sheetsUsersFound: 1,
+        sheetsMissingUserIds: [],
+        supabaseUsersFound: 1,
+        supabaseMissingUserIds: [],
+        mismatched: [],
+        matches: true,
+      },
     }));
   });
 
@@ -83,5 +101,24 @@ describe('teacher comparison', () => {
       sheets: {userId: 'user-a', branchSubjectId: 'sub-a'},
       supabase: {userId: 'user-b', branchSubjectId: 'sub-b'},
     }]);
+  });
+
+  it('excludes known demo teachers from user dependency checks', () => {
+    expect(compareTeacherUserDependencies(
+      [
+        {id: 'tp-1789851850383', userId: 'demo-user', branchSubjectId: 'sub-demo'},
+        {id: 'tp-real', userId: 'user-real', branchSubjectId: 'sub-real'},
+      ],
+      [],
+      [],
+    )).toEqual({
+      teacherUserCount: 1,
+      sheetsUsersFound: 0,
+      sheetsMissingUserIds: ['user-real'],
+      supabaseUsersFound: 0,
+      supabaseMissingUserIds: ['user-real'],
+      mismatched: [],
+      matches: false,
+    });
   });
 });
