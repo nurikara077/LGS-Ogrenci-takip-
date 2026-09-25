@@ -2,6 +2,7 @@ import {assertSnapshotScope, sessionScopeKey} from '../../utils/sessionScope';
 import {
   AuditLog,
   Class,
+  ClassResourceAssignment,
   DailyTask,
   Notification,
   Organization,
@@ -29,6 +30,7 @@ import {
   IAppSettingsRepository,
   IAuditLogRepository,
   IClassRepository,
+  IClassResourceAssignmentRepository,
   IDailyTaskRepository,
   IDataStore,
   INotificationRepository,
@@ -1207,7 +1209,24 @@ async function request(payload: ApiRequest): Promise<unknown> {
   }
 }
 
+// No class-assignment Sheet exists. Never route these writes to Sheets or local
+// storage: an empty read is supported, but a write must not report success.
+class UnavailableClassResourceAssignmentRepository implements IClassResourceAssignmentRepository {
+  async getAll(): Promise<ClassResourceAssignment[]> { return []; }
+  async getById(_id: string): Promise<ClassResourceAssignment | null> { return null; }
+  async create(_item: Omit<ClassResourceAssignment, 'id'> & { id?: string }): Promise<ClassResourceAssignment> {
+    throw new Error('Class resource assignments are not supported by Google Sheets.');
+  }
+  async update(_id: string, _updates: Partial<ClassResourceAssignment>): Promise<ClassResourceAssignment> {
+    throw new Error('Class resource assignments are not supported by Google Sheets.');
+  }
+  async delete(_id: string): Promise<boolean> {
+    throw new Error('Class resource assignments are not supported by Google Sheets.');
+  }
+}
+
 export class GoogleSheetsDataStore implements IDataStore, IScopedSnapshotProvider {
+  public classResourceAssignments: IClassResourceAssignmentRepository = new UnavailableClassResourceAssignmentRepository();
   public organizations: IOrganizationRepository;
   public users: IUserRepository;
   public studentProfiles: IStudentProfileRepository;
@@ -1420,6 +1439,8 @@ function extractScopedSnapshot(response: unknown): GoogleScopedSnapshot {
     : [];
   return {
     teacherStudentRelations: rows('teacherStudentRelations').map(mapTeacherStudentRelation),
+    // No remote class-assignment collection exists in this provider yet.
+    classResourceAssignments: [],
     teacherResources: rows('teacherResources').map(mapTeacherResource),
     studentCompletedPages: rows('studentCompletedPages').map(mapCompletedPage),
     weeklyPlans: rows('weeklyPlans').map(mapWeeklyPlan),
@@ -1433,6 +1454,7 @@ function extractScopedSnapshot(response: unknown): GoogleScopedSnapshot {
 
 function cloneScopedSnapshot(snapshot: GoogleScopedSnapshot): GoogleScopedSnapshot {
   return {
+    classResourceAssignments: [...(snapshot.classResourceAssignments ?? [])],
     teacherStudentRelations: [...snapshot.teacherStudentRelations],
     teacherResources: [...snapshot.teacherResources],
     studentCompletedPages: [...snapshot.studentCompletedPages],

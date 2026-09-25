@@ -6,6 +6,8 @@
  */
 
 import { IDataStore } from '../interfaces/IRepository';
+import { ClassResourceAssignment } from '../../types';
+import { LocalStorageBaseRepository } from './LocalStorageBaseRepository';
 import {
   LocalStorageOrganizationRepository,
   LocalStorageUserRepository,
@@ -63,6 +65,7 @@ export class LocalStorageDataStore implements IDataStore {
   public resourceTopics: LocalStorageResourceTopicRepository;
   public teacherResources: LocalStorageTeacherResourceRepository;
   public studentResources: LocalStorageStudentResourceRepository;
+  public classResourceAssignments: LocalStorageBaseRepository<ClassResourceAssignment>;
   public studentCompletedPages: LocalStorageStudentCompletedPageRepository;
   public weeklyPlans: LocalStorageWeeklyPlanRepository;
   public dailyTasks: LocalStorageDailyTaskRepository;
@@ -74,6 +77,10 @@ export class LocalStorageDataStore implements IDataStore {
   private isInitialized = false;
 
   constructor(prefix: string = APP_STORAGE_KEY_PREFIX) {
+    this.classResourceAssignments = new LocalStorageBaseRepository<ClassResourceAssignment>(
+      `${prefix}_classResourceAssignments`,
+      []
+    );
     this.organizations = new LocalStorageOrganizationRepository(
       `${prefix}_organizations`,
       initialOrganizations
@@ -192,6 +199,7 @@ export class LocalStorageDataStore implements IDataStore {
       this.resourceTopics.resetToInitial(),
       this.teacherResources.resetToInitial(),
       this.studentResources.resetToInitial(),
+      this.classResourceAssignments.resetToInitial(),
       this.studentCompletedPages.resetToInitial(),
       this.weeklyPlans.resetToInitial(),
       this.dailyTasks.resetToInitial(),
@@ -220,6 +228,7 @@ export class LocalStorageDataStore implements IDataStore {
       resourceTopics: await this.resourceTopics.getAll(),
       teacherResources: await this.teacherResources.getAll(),
       studentResources: await this.studentResources.getAll(),
+      classResourceAssignments: await this.classResourceAssignments.getAll(),
       studentCompletedPages: await this.studentCompletedPages.getAll(),
       weeklyPlans: await this.weeklyPlans.getAll(),
       dailyTasks: await this.dailyTasks.getAll(),

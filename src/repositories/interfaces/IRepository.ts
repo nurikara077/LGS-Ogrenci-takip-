@@ -13,6 +13,7 @@ import {
   TeacherStudentRelation,
   TeacherClassRelation,
   Class,
+  ClassResourceAssignment,
   Subject,
   Resource,
   ResourceDeletionPreview,
@@ -102,6 +103,8 @@ export interface ITeacherResourceRepository extends IRepository<TeacherResource>
   isResourceAssignedToTeacher(teacherId: string, resourceId: string): Promise<boolean>;
 }
 
+export type IClassResourceAssignmentRepository = IRepository<ClassResourceAssignment>;
+
 export interface IStudentResourceRepository extends IRepository<StudentResource> {
   getByStudentId(studentId: string): Promise<StudentResource[]>;
   getByStudentAndResource(studentId: string, resourceId: string): Promise<StudentResource | null>;
@@ -180,6 +183,8 @@ export type DataStoreScope = {
 };
 
 export type ScopedBootstrapData = {
+  // Absent in older providers and persisted snapshots.
+  classResourceAssignments?: ClassResourceAssignment[];
   teacherStudentRelations: TeacherStudentRelation[];
   teacherResources: TeacherResource[];
   studentCompletedPages: StudentCompletedPage[];
@@ -211,6 +216,7 @@ export interface IDataStore {
   resourceTopics: IResourceTopicRepository;
   teacherResources: ITeacherResourceRepository;
   studentResources: IStudentResourceRepository;
+  classResourceAssignments: IClassResourceAssignmentRepository;
   studentCompletedPages: IStudentCompletedPageRepository;
   weeklyPlans: IWeeklyPlanRepository;
   dailyTasks: IDailyTaskRepository;

@@ -231,11 +231,31 @@ export interface ResourceTopic {
   orderIndex: number;
 }
 
+export interface ClassResourceAssignment {
+  id: string;
+  organizationId: string;
+  classId: string;
+  resourceId: string;
+  assignedBy: string | null;
+  isActive: boolean;
+  assignedAt: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface StudentResource {
   id: string;
   studentId: string;
   resourceId: string;
-  assignedByTeacherId: string;
+  // Legacy Sheets attribution; retained while assignment providers migrate.
+  assignedByTeacherId?: string;
+  // Production assignment metadata is optional for existing Sheets/cache rows.
+  organizationId?: string;
+  teacherId?: string | null;
+  assignedBy?: string | null;
+  isActive?: boolean;
+  createdAt?: string;
+  updatedAt?: string;
   assignedStartPage: number;
   assignedEndPage: number;
   targetDate?: string;
