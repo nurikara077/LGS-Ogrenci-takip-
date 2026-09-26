@@ -11,6 +11,7 @@ import {
   listAuthorizedTeacherClassRelations,
 } from './_lib/teacherClassRelations.js';
 import {SupabaseActorAuthenticationError} from './_lib/supabaseActor.js';
+import {readResources} from './_lib/supabaseResourcesRepository.js';
 
 type VercelRequest = { method?: string; body?: unknown; headers?: Record<string, string | string[] | undefined> };
 type VercelResponse = {
@@ -272,6 +273,19 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (requestedScope && requestedScope.userId !== actorId) return res.status(409).json({success: false, error: 'Session scope changed.'});
   res.setHeader('Cache-Control', 'no-store');
 
+  if (body.entity === 'Kaynaklar' && (body.action === 'list' || body.action === 'get')) {
+    if (body.action === 'get' && (typeof body.id !== 'string' || !body.id.trim())) {
+      return res.status(400).json({success: false, error: 'resourceId is required.'});
+    }
+    try {
+      const resources = await readResources(actorId, body.action === 'get' ? body.id as string : undefined);
+      return res.status(200).json({success: true, data: body.action === 'get' ? resources[0] ?? null : resources});
+    } catch (error) {
+      return res.status(error instanceof SupabaseActorAuthenticationError ? 403 : 502)
+        .json({success: false, error: 'Resources read failed.'});
+    }
+  }
+
   const token = process.env.GOOGLE_SHEETS_API_TOKEN;
   if (!token) {
     return res.status(500).json({ success: false, error: 'GOOGLE_SHEETS_API_TOKEN Vercel ortamında tanımlı değil.' });
@@ -372,6 +386,13 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       if (body.action === 'scopedSnapshot' && data && typeof data === 'object' && !Array.isArray(data)) {
         (data as Record<string, unknown>).classResourceAssignments =
           await listClassResourceAssignments(actorId);
+      }
+    }
+    if (body.action === 'snapshot' && payload && typeof payload === 'object') {
+      const data = (payload as {data?: unknown}).data;
+      if (data && typeof data === 'object' && !Array.isArray(data)) {
+        // Replace only the catalog; all related entities keep their existing paths.
+        (data as Record<string, unknown>).resources = await readResources(actorId);
       }
     }
     const safePayload = omitPasswordHash(payload);

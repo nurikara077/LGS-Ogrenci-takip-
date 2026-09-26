@@ -1,6 +1,7 @@
 import {issueSession} from '../../api/session';
 import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
 import realHandler from '../../api/sheets';
+vi.mock('../../api/_lib/supabaseResourcesRepository.js', () => ({readResources: vi.fn(async () => [])}));
 const handler: typeof realHandler = (req, res) => realHandler({...req, headers: {cookie: testCookie}}, res);
 
 type MockResponse = {
