@@ -1,10 +1,20 @@
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 
-const {readResources, readResourceTopics, sessionUserId} = vi.hoisted(() => ({
-  readResources: vi.fn(), readResourceTopics: vi.fn(), sessionUserId: vi.fn(),
+const {readResources, readResourceTopics, readTeacherProfiles, requireSupabaseActor, sessionUserId} = vi.hoisted(() => ({
+  readResources: vi.fn(),
+  readResourceTopics: vi.fn(),
+  readTeacherProfiles: vi.fn(),
+  requireSupabaseActor: vi.fn(),
+  sessionUserId: vi.fn(),
 }));
 vi.mock('./_lib/supabaseResourcesRepository.js', () => ({readResources}));
 vi.mock('./_lib/supabaseResourceTopicsRepository.js', () => ({readResourceTopics}));
+vi.mock('./_lib/supabaseTeachersRepository.js', () => ({readTeacherProfiles}));
+vi.mock('./_lib/supabaseActor.js', () => ({
+  requireSupabaseActor,
+  diagnoseSupabaseActor: vi.fn(),
+  SupabaseActorAuthenticationError: class extends Error {},
+}));
 vi.mock('./session.js', () => ({sessionUserId}));
 vi.mock('./actorAssertion.js', () => ({createActorAssertion: () => 'assertion'}));
 vi.mock('./_lib/classResourceAssignments.js', () => ({listClassResourceAssignments: async () => []}));
@@ -21,6 +31,10 @@ beforeEach(() => {
   sessionUserId.mockReturnValue('session-user');
   readResources.mockResolvedValue(resources);
   readResourceTopics.mockResolvedValue(resourceTopics);
+  readTeacherProfiles.mockResolvedValue([]);
+  requireSupabaseActor.mockResolvedValue({
+    id: 'session-user', organizationId: 'org-server', role: 'ADMIN', isActive: true,
+  });
   vi.stubGlobal('fetch', vi.fn());
   vi.stubEnv('GOOGLE_SHEETS_API_TOKEN', '');
 });

@@ -18,10 +18,10 @@ beforeEach(() => {
 });
 
 describe('resource topics READ repository', () => {
-  it('maps topic fields and scopes topics through their parent resource tenant', async () => {
+  it('maps production topic fields and scopes directly to the verified actor tenant', async () => {
     query.range.mockResolvedValue({data: [{
-      id: 'topic-1', resource_id: 'resource-1', title: 'Fractions',
-      start_page: 12, end_page: 19, order_index: 3,
+      id: 'topic-1', organization_id: 'org-server', resource_id: 'resource-1', name: 'Fractions',
+      start_page: 12, end_page: 19, sort_order: 3,
     }], error: null});
 
     await expect(readResourceTopics('session-user')).resolves.toEqual([{
@@ -35,20 +35,21 @@ describe('resource topics READ repository', () => {
     expect(actor).toHaveBeenCalledWith('session-user');
     expect(client.from).toHaveBeenCalledWith('resource_topics');
     expect(query.select).toHaveBeenCalledWith(
-      'id,resource_id,title,start_page,end_page,order_index,resources!inner(organization_id)',
+      'id,organization_id,resource_id,name,start_page,end_page,sort_order',
     );
-    expect(query.eq).toHaveBeenCalledWith('resources.organization_id', 'org-server');
-    expect(query.order).toHaveBeenNthCalledWith(1, 'order_index');
+    expect(query.eq).toHaveBeenCalledWith('organization_id', 'org-server');
+    expect(query.select.mock.calls[0]?.[0]).not.toContain('resources!inner');
+    expect(query.order).toHaveBeenNthCalledWith(1, 'sort_order');
     expect(query.order).toHaveBeenNthCalledWith(2, 'id');
   });
 
   it('paginates a complete topic catalog', async () => {
     query.range.mockResolvedValueOnce({data: Array.from({length: 500}, (_, index) => ({
-      id: String(index), resource_id: 'resource-1', title: 'Topic',
-      start_page: 1, end_page: 2, order_index: index,
+      id: String(index), organization_id: 'org-server', resource_id: 'resource-1', name: 'Topic',
+      start_page: 1, end_page: 2, sort_order: index,
     }))}).mockResolvedValueOnce({data: [{
-      id: 'last', resource_id: 'resource-1', title: 'Last',
-      start_page: 3, end_page: 4, order_index: 501,
+      id: 'last', organization_id: 'org-server', resource_id: 'resource-1', name: 'Last',
+      start_page: 3, end_page: 4, sort_order: 501,
     }]});
 
     const topics = await readResourceTopics('session-user');
@@ -63,7 +64,7 @@ describe('resource topics READ repository', () => {
 
     await expect(readResourceTopics('session-user', 'topic-other')).resolves.toEqual([]);
 
-    expect(query.eq).toHaveBeenCalledWith('resources.organization_id', 'org-server');
+    expect(query.eq).toHaveBeenCalledWith('organization_id', 'org-server');
     expect(query.eq).toHaveBeenCalledWith('id', 'topic-other');
   });
 
