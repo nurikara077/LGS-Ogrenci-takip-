@@ -10,9 +10,14 @@ import {
   deleteTeacherClassRelation,
   listAuthorizedTeacherClassRelations,
 } from './_lib/teacherClassRelations.js';
-import {diagnoseSupabaseActor, SupabaseActorAuthenticationError} from './_lib/supabaseActor.js';
+import {
+  diagnoseSupabaseActor,
+  requireSupabaseActor,
+  SupabaseActorAuthenticationError,
+} from './_lib/supabaseActor.js';
 import {readResources} from './_lib/supabaseResourcesRepository.js';
 import {readResourceTopics} from './_lib/supabaseResourceTopicsRepository.js';
+import {readTeacherProfiles} from './_lib/supabaseTeachersRepository.js';
 import {diagnoseTeacherSchema} from './_lib/teacherSchemaDiagnostic.js';
 
 type VercelRequest = { method?: string; body?: unknown; headers?: Record<string, string | string[] | undefined> };
@@ -331,6 +336,28 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     }
   }
 
+  if (body.entity === 'Ogretmenler' && (body.action === 'list' || body.action === 'get')) {
+    if (body.action === 'get' && (typeof body.id !== 'string' || !body.id.trim())) {
+      return res.status(400).json({success: false, error: 'teacherId is required.'});
+    }
+    let actor;
+    try {
+      actor = await requireSupabaseActor(actorId);
+    } catch (error) {
+      return res.status(error instanceof SupabaseActorAuthenticationError ? 403 : 502)
+        .json({success: false, error: 'Teachers read failed.'});
+    }
+    try {
+      const teachers = await readTeacherProfiles(actor, body.action === 'get' ? body.id as string : undefined);
+      return res.status(200).json({
+        success: true,
+        data: body.action === 'get' ? teachers[0] ?? null : teachers,
+      });
+    } catch {
+      console.error('SUPABASE_TEACHERS_READ_FAILED; using Google Sheets fallback.');
+    }
+  }
+
   const token = process.env.GOOGLE_SHEETS_API_TOKEN;
   if (!token) {
     return res.status(500).json({ success: false, error: 'GOOGLE_SHEETS_API_TOKEN Vercel ortamında tanımlı değil.' });
@@ -410,11 +437,29 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       });
     }
     if (body.action === 'snapshot' && payload && typeof payload === 'object') {
-      const data = (payload as {data?: {users?: Array<Record<string, unknown>>; scope?: unknown}}).data;
+      const data = (payload as {
+        data?: {
+          users?: Array<Record<string, unknown>>;
+          scope?: unknown;
+          teacherProfiles?: unknown;
+        };
+      }).data;
       const actor = data?.users?.find((user) => user.id === actorId);
       if (!data || !actor) return res.status(409).json({success: false, error: 'Session scope unavailable.'});
       const organization = String(actor.organizationId || actor.institutionId || actor.kurumId || 'kurum-1').trim().toLowerCase();
       data.scope = {userId: actorId, role: actor.role, organizationId: organization === 'org-1' ? 'kurum-1' : organization};
+      let supabaseActor;
+      try {
+        supabaseActor = await requireSupabaseActor(actorId);
+      } catch (error) {
+        return res.status(error instanceof SupabaseActorAuthenticationError ? 403 : 502)
+          .json({success: false, error: 'Teachers read failed.'});
+      }
+      try {
+        data.teacherProfiles = await readTeacherProfiles(supabaseActor);
+      } catch {
+        console.error('SUPABASE_TEACHERS_READ_FAILED; using Google Sheets fallback.');
+      }
     }
     if (body.action === 'scopedSnapshot' && payload && typeof payload === 'object') {
       const data = (payload as {data?: unknown}).data;
