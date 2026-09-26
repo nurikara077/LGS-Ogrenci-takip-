@@ -6,14 +6,14 @@ const {client, sessionUserId, requireAdmin, calls} = vi.hoisted(() => ({
   requireAdmin: vi.fn(),
   calls: [] as Array<{table: string; method: string; args: unknown[]}>,
 }));
-vi.mock('./session.js', () => ({sessionUserId}));
-vi.mock('./_lib/supabaseActor.js', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('./_lib/supabaseActor.js')>();
+vi.mock('../../api/session.js', () => ({sessionUserId}));
+vi.mock('../../api/_lib/supabaseActor.js', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../api/_lib/supabaseActor.js')>();
   return {...actual, requireSupabaseAdminActor: requireAdmin};
 });
-vi.mock('./_lib/supabase.js', () => ({getSupabaseServerClient: () => client}));
-import handler from './sheets.js';
-import {SupabaseActorAuthenticationError} from './_lib/supabaseActor.js';
+vi.mock('../../api/_lib/supabase.js', () => ({getSupabaseServerClient: () => client}));
+import handler from '../../api/sheets.js';
+import {SupabaseActorAuthenticationError} from '../../api/_lib/supabaseActor.js';
 
 function response() {
   return {status: vi.fn().mockReturnThis(), json: vi.fn().mockReturnThis(), setHeader: vi.fn()};
