@@ -1,7 +1,10 @@
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 
-const {readResources, sessionUserId} = vi.hoisted(() => ({readResources: vi.fn(), sessionUserId: vi.fn()}));
+const {readResources, readResourceTopics, sessionUserId} = vi.hoisted(() => ({
+  readResources: vi.fn(), readResourceTopics: vi.fn(), sessionUserId: vi.fn(),
+}));
 vi.mock('./_lib/supabaseResourcesRepository.js', () => ({readResources}));
+vi.mock('./_lib/supabaseResourceTopicsRepository.js', () => ({readResourceTopics}));
 vi.mock('./session.js', () => ({sessionUserId}));
 vi.mock('./actorAssertion.js', () => ({createActorAssertion: () => 'assertion'}));
 vi.mock('./_lib/classResourceAssignments.js', () => ({listClassResourceAssignments: async () => []}));
@@ -12,10 +15,12 @@ function response() {
   return {status: vi.fn().mockReturnThis(), json: vi.fn().mockReturnThis(), setHeader: vi.fn()};
 }
 const resources = [{id: 'supabase-resource', title: 'Book'}];
+const resourceTopics = [{id: 'supabase-topic', resourceId: 'supabase-resource', title: 'Chapter'}];
 beforeEach(() => {
   vi.clearAllMocks();
   sessionUserId.mockReturnValue('session-user');
   readResources.mockResolvedValue(resources);
+  readResourceTopics.mockResolvedValue(resourceTopics);
   vi.stubGlobal('fetch', vi.fn());
   vi.stubEnv('GOOGLE_SHEETS_API_TOKEN', '');
 });
@@ -30,18 +35,31 @@ describe('resources read routing', () => {
     expect(fetch).not.toHaveBeenCalled();
   });
 
-  it('replaces only resources in the initial snapshot', async () => {
+  it.each(['list', 'get'])('routes resource topics %s through Supabase', async (action) => {
+    const res = response();
+    await handler({method: 'POST', body: {action, entity: 'KaynakKonulari', id: 'supabase-topic'}}, res);
+    expect(readResourceTopics).toHaveBeenCalledWith(
+      'session-user', action === 'get' ? 'supabase-topic' : undefined,
+    );
+    expect(res.json).toHaveBeenCalledWith({
+      success: true, data: action === 'get' ? resourceTopics[0] : resourceTopics,
+    });
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it('replaces resources and resource topics in the initial snapshot only', async () => {
     vi.stubEnv('GOOGLE_SHEETS_API_TOKEN', 'test');
     const data = {users: [{id: 'session-user'}], resources: [{id: 'old-sheet-resource'}],
-      resourceTopics: [{id: 'topic-unchanged'}], studentResources: [{id: 'assignment-unchanged'}]};
+      resourceTopics: [{id: 'old-sheet-topic'}], studentResources: [{id: 'assignment-unchanged'}]};
     vi.mocked(fetch).mockResolvedValue(new Response(JSON.stringify({success: true, data}), {headers: {'Content-Type': 'application/json'}}));
     const res = response();
     await handler({method: 'POST', body: {action: 'snapshot'}}, res);
     expect(res.status).toHaveBeenCalledWith(200);
     expect(res.json).toHaveBeenCalledWith(expect.objectContaining({data: expect.objectContaining({
-      resources, resourceTopics: data.resourceTopics, studentResources: data.studentResources,
+      resources, resourceTopics, studentResources: data.studentResources,
     })}));
     expect(readResources).toHaveBeenCalledWith('session-user');
+    expect(readResourceTopics).toHaveBeenCalledWith('session-user');
   });
 
   it('does not fall back to Sheets on a resources read error', async () => {
@@ -62,6 +80,18 @@ describe('resources read routing', () => {
     await handler({method: 'POST', body: {action: 'snapshot'}}, res);
     expect(res.status).toHaveBeenCalledWith(502);
     expect(res.json).toHaveBeenCalledWith({success: false, error: 'Resources read failed.'});
+  });
+
+  it('rejects the snapshot instead of exposing stale Sheets topics when Supabase fails', async () => {
+    vi.stubEnv('GOOGLE_SHEETS_API_TOKEN', 'test');
+    vi.mocked(fetch).mockResolvedValue(new Response(JSON.stringify({success: true, data: {
+      users: [{id: 'session-user'}], resourceTopics: [{id: 'stale-topic'}],
+    }}), {headers: {'Content-Type': 'application/json'}}));
+    readResourceTopics.mockRejectedValue(new Error('Resource topics read failed.'));
+    const res = response();
+    await handler({method: 'POST', body: {action: 'snapshot'}}, res);
+    expect(res.status).toHaveBeenCalledWith(502);
+    expect(res.json).toHaveBeenCalledWith({success: false, error: 'Resource topics read failed.'});
   });
 
   it('keeps resource writes on the existing Sheets path', async () => {

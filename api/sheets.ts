@@ -12,6 +12,7 @@ import {
 } from './_lib/teacherClassRelations.js';
 import {SupabaseActorAuthenticationError} from './_lib/supabaseActor.js';
 import {readResources} from './_lib/supabaseResourcesRepository.js';
+import {readResourceTopics} from './_lib/supabaseResourceTopicsRepository.js';
 
 type VercelRequest = { method?: string; body?: unknown; headers?: Record<string, string | string[] | undefined> };
 type VercelResponse = {
@@ -286,6 +287,19 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     }
   }
 
+  if (body.entity === 'KaynakKonulari' && (body.action === 'list' || body.action === 'get')) {
+    if (body.action === 'get' && (typeof body.id !== 'string' || !body.id.trim())) {
+      return res.status(400).json({success: false, error: 'resourceTopicId is required.'});
+    }
+    try {
+      const topics = await readResourceTopics(actorId, body.action === 'get' ? body.id as string : undefined);
+      return res.status(200).json({success: true, data: body.action === 'get' ? topics[0] ?? null : topics});
+    } catch (error) {
+      return res.status(error instanceof SupabaseActorAuthenticationError ? 403 : 502)
+        .json({success: false, error: 'Resource topics read failed.'});
+    }
+  }
+
   const token = process.env.GOOGLE_SHEETS_API_TOKEN;
   if (!token) {
     return res.status(500).json({ success: false, error: 'GOOGLE_SHEETS_API_TOKEN Vercel ortamında tanımlı değil.' });
@@ -393,6 +407,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       if (data && typeof data === 'object' && !Array.isArray(data)) {
         // Replace only the catalog; all related entities keep their existing paths.
         (data as Record<string, unknown>).resources = await readResources(actorId);
+        (data as Record<string, unknown>).resourceTopics = await readResourceTopics(actorId);
       }
     }
     const safePayload = omitPasswordHash(payload);
