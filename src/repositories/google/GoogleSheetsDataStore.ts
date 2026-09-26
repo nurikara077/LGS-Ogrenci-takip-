@@ -84,7 +84,7 @@ export type GoogleInitialSnapshot = {
 };
 
 type ApiRequest = {
-  action: 'list' | 'get' | 'create' | 'update' | 'delete' | 'student-resource-batch-create' | 'resource-delete-preview' | 'resource-delete' | 'data-management-preview' | 'data-management-execute' | 'snapshot' | 'scopedSnapshot';
+  action: 'list' | 'get' | 'create' | 'update' | 'delete' | 'student-resource-batch-create' | 'resource-delete-preview' | 'resource-delete' | 'data-management-preview' | 'data-management-execute' | 'snapshot' | 'scopedSnapshot' | 'class-resource-assignment-list' | 'class-resource-assignment-create' | 'class-resource-assignment-deactivate' | 'teacher-class-relation-create' | 'teacher-class-relation-delete';
   entity?: GoogleEntity;
   id?: string;
   data?: RemoteItem;
@@ -166,6 +166,9 @@ function mapClass(row: RemoteItem): Class {
     name: String(row.name ?? row.ad ?? row.sinifAdi ?? ''),
     gradeLevel: Number(row.gradeLevel ?? row.sinifSeviyesi ?? row.grade_level ?? 0),
     academicYear: String(row.academicYear ?? row.akademikYil ?? row.academic_year ?? ''),
+    isActive: row.isActive == null && row.is_active == null
+      ? undefined
+      : parseBoolean(row.isActive ?? row.is_active),
   };
 }
 
@@ -649,13 +652,34 @@ class GoogleTeacherClassRelationRepository extends GoogleSheetsRepository<Teache
     if (this.pendingKeys.has(key)) throw new Error('Bu öğretmen bu şubeye zaten atanmış.');
     this.pendingKeys.add(key);
     try {
-      const existing = await this.getAllFresh((relation) => relation.isActive !== false && this.key(relation) === key);
-      if (existing.length > 0) throw new Error('Bu öğretmen bu şubeye zaten atanmış.');
-      const { organizationId: _organizationId, isActive: _isActive, updatedAt: _updatedAt, ...sheetItem } = item;
-      return super.create(sheetItem);
+      const response = await request({
+        action: 'teacher-class-relation-create',
+        data: {
+          teacherId: item.teacherId,
+          classId: item.classId,
+          subjectId: item.subjectId,
+        },
+      });
+      const row = extractOne(response);
+      if (!row) throw new Error('Supabase yeni öğretmen-sınıf ilişkisi döndürmedi.');
+      this.invalidateReadCache();
+      this.onMutationSuccess();
+      return mapTeacherClassRelation(row);
     } finally {
       this.pendingKeys.delete(key);
     }
+  }
+
+  override async delete(id: string): Promise<boolean> {
+    const response = await request({
+      action: 'teacher-class-relation-delete',
+      data: {relationId: id},
+    });
+    const row = extractOne(response);
+    if (!row) throw new Error('Supabase silinen öğretmen-sınıf ilişkisini döndürmedi.');
+    this.invalidateReadCache();
+    this.onMutationSuccess();
+    return true;
   }
 
   async getByTeacherId(teacherId: string): Promise<TeacherClassRelation[]> {
@@ -1209,24 +1233,112 @@ async function request(payload: ApiRequest): Promise<unknown> {
   }
 }
 
-// No class-assignment Sheet exists. Never route these writes to Sheets or local
-// storage: an empty read is supported, but a write must not report success.
-class UnavailableClassResourceAssignmentRepository implements IClassResourceAssignmentRepository {
-  async getAll(): Promise<ClassResourceAssignment[]> { return []; }
-  async getById(_id: string): Promise<ClassResourceAssignment | null> { return null; }
-  async create(_item: Omit<ClassResourceAssignment, 'id'> & { id?: string }): Promise<ClassResourceAssignment> {
-    throw new Error('Class resource assignments are not supported by Google Sheets.');
+function isClassResourceAssignment(value: unknown): value is ClassResourceAssignment {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+  const assignment = value as Record<string, unknown>;
+  return typeof assignment.id === 'string'
+    && typeof assignment.organizationId === 'string'
+    && typeof assignment.classId === 'string'
+    && typeof assignment.resourceId === 'string'
+    && (assignment.assignedBy === null || typeof assignment.assignedBy === 'string')
+    && typeof assignment.isActive === 'boolean'
+    && typeof assignment.assignedAt === 'string'
+    && typeof assignment.createdAt === 'string'
+    && typeof assignment.updatedAt === 'string';
+}
+
+class GoogleClassResourceAssignmentRepository implements IClassResourceAssignmentRepository {
+  private cachedRows?: {expiresAt: number; rows: ClassResourceAssignment[]};
+  private inFlightRows?: Promise<ClassResourceAssignment[]>;
+  private onMutationSuccess: () => void = () => undefined;
+
+  setMutationSuccessHandler(handler: () => void): void {
+    this.onMutationSuccess = handler;
   }
-  async update(_id: string, _updates: Partial<ClassResourceAssignment>): Promise<ClassResourceAssignment> {
-    throw new Error('Class resource assignments are not supported by Google Sheets.');
+
+  async getAll(filter?: (item: ClassResourceAssignment) => boolean): Promise<ClassResourceAssignment[]> {
+    if (this.cachedRows && this.cachedRows.expiresAt > Date.now()) {
+      const rows = [...this.cachedRows.rows];
+      return filter ? rows.filter(filter) : rows;
+    }
+    if (this.inFlightRows) {
+      const rows = await this.inFlightRows;
+      return filter ? rows.filter(filter) : [...rows];
+    }
+
+    const requestPromise = request({action: 'class-resource-assignment-list'})
+      .then((response) => {
+        const rows = extractRows(response);
+        if (rows.some((row) => !isClassResourceAssignment(row))) {
+          throw new Error('Class resource assignment API returned an invalid record.');
+        }
+        return rows as ClassResourceAssignment[];
+      });
+    this.inFlightRows = requestPromise;
+    try {
+      const rows = await requestPromise;
+      this.cachedRows = {
+        rows: [...rows],
+        expiresAt: Date.now() + GOOGLE_SHEETS_READ_CACHE_TTL_MS,
+      };
+      return filter ? rows.filter(filter) : [...rows];
+    } finally {
+      if (this.inFlightRows === requestPromise) this.inFlightRows = undefined;
+    }
   }
+
+  async getById(id: string): Promise<ClassResourceAssignment | null> {
+    return (await this.getAll()).find((assignment) => assignment.id === id) ?? null;
+  }
+
+  async create(
+    item: Omit<ClassResourceAssignment, 'id'> & {id?: string},
+  ): Promise<ClassResourceAssignment> {
+    const response = await request({
+      action: 'class-resource-assignment-create',
+      data: {
+        classId: item.classId,
+        resourceId: item.resourceId,
+      },
+    });
+    const row = extractOne(response);
+    if (!isClassResourceAssignment(row)) {
+      throw new Error('Class resource assignment API did not return a valid created record.');
+    }
+    this.invalidateReadCache();
+    this.onMutationSuccess();
+    return row;
+  }
+
+  async update(id: string, updates: Partial<ClassResourceAssignment>): Promise<ClassResourceAssignment> {
+    const updateFields = Object.keys(updates);
+    if (updates.isActive !== false || updateFields.some((field) => field !== 'isActive')) {
+      throw new Error('Only class resource assignment deactivation is supported.');
+    }
+    const response = await request({
+      action: 'class-resource-assignment-deactivate',
+      data: {assignmentId: id},
+    });
+    const row = extractOne(response);
+    if (!isClassResourceAssignment(row)) {
+      throw new Error('Class resource assignment API did not return a valid deactivated record.');
+    }
+    this.invalidateReadCache();
+    this.onMutationSuccess();
+    return row;
+  }
+
   async delete(_id: string): Promise<boolean> {
-    throw new Error('Class resource assignments are not supported by Google Sheets.');
+    throw new Error('Physical deletion of class resource assignments is not supported.');
+  }
+
+  private invalidateReadCache(): void {
+    this.cachedRows = undefined;
   }
 }
 
 export class GoogleSheetsDataStore implements IDataStore, IScopedSnapshotProvider {
-  public classResourceAssignments: IClassResourceAssignmentRepository = new UnavailableClassResourceAssignmentRepository();
+  public classResourceAssignments: IClassResourceAssignmentRepository;
   public organizations: IOrganizationRepository;
   public users: IUserRepository;
   public studentProfiles: IStudentProfileRepository;
@@ -1295,6 +1407,7 @@ export class GoogleSheetsDataStore implements IDataStore, IScopedSnapshotProvide
 
   constructor(fallback: LocalStorageDataStore) {
     this.fallback = fallback;
+    this.classResourceAssignments = new GoogleClassResourceAssignmentRepository();
     this.organizations = new GoogleOrganizationRepository();
     this.users = new GoogleUserRepository();
     this.studentProfiles = new GoogleStudentRepository();
@@ -1327,6 +1440,7 @@ export class GoogleSheetsDataStore implements IDataStore, IScopedSnapshotProvide
       this.studentResources,
       this.teacherStudentRelations,
       this.teacherResources,
+      this.classResourceAssignments,
       this.studentCompletedPages,
       this.weeklyPlans,
       this.dailyTasks,
@@ -1437,10 +1551,36 @@ function extractScopedSnapshot(response: unknown): GoogleScopedSnapshot {
   const rows = (key: string): RemoteItem[] => Array.isArray(data[key])
     ? (data[key] as unknown[]).filter(isRemoteItem)
     : [];
+  const rawClassResourceAssignments = data.classResourceAssignments;
+  if (rawClassResourceAssignments !== undefined && !Array.isArray(rawClassResourceAssignments)) {
+    throw new Error('Google Sheets scoped snapshot returned an invalid class resource assignment list.');
+  }
+  const rawTeacherClassRelations = data.teacherClassRelations;
+  if (rawTeacherClassRelations !== undefined && !Array.isArray(rawTeacherClassRelations)) {
+    throw new Error('Google Sheets scoped snapshot returned an invalid teacher class relation list.');
+  }
+  const classResourceAssignments: ClassResourceAssignment[] = [];
+  for (const row of (rawClassResourceAssignments ?? []) as unknown[]) {
+    if (!isClassResourceAssignment(row)) {
+      throw new Error('Google Sheets scoped snapshot returned an invalid class resource assignment.');
+    }
+    classResourceAssignments.push(row);
+  }
+  const teacherClassRelations: TeacherClassRelation[] = [];
+  for (const row of (rawTeacherClassRelations ?? []) as unknown[]) {
+    if (!isRemoteItem(row)
+      || typeof row.id !== 'string'
+      || typeof row.teacherId !== 'string'
+      || typeof row.classId !== 'string'
+      || typeof row.subjectId !== 'string') {
+      throw new Error('Google Sheets scoped snapshot returned an invalid teacher class relation.');
+    }
+    teacherClassRelations.push(mapTeacherClassRelation(row));
+  }
   return {
     teacherStudentRelations: rows('teacherStudentRelations').map(mapTeacherStudentRelation),
-    // No remote class-assignment collection exists in this provider yet.
-    classResourceAssignments: [],
+    classResourceAssignments,
+    ...(rawTeacherClassRelations !== undefined ? {teacherClassRelations} : {}),
     teacherResources: rows('teacherResources').map(mapTeacherResource),
     studentCompletedPages: rows('studentCompletedPages').map(mapCompletedPage),
     weeklyPlans: rows('weeklyPlans').map(mapWeeklyPlan),
@@ -1455,6 +1595,9 @@ function extractScopedSnapshot(response: unknown): GoogleScopedSnapshot {
 function cloneScopedSnapshot(snapshot: GoogleScopedSnapshot): GoogleScopedSnapshot {
   return {
     classResourceAssignments: [...(snapshot.classResourceAssignments ?? [])],
+    ...(snapshot.teacherClassRelations !== undefined
+      ? {teacherClassRelations: [...snapshot.teacherClassRelations]}
+      : {}),
     teacherStudentRelations: [...snapshot.teacherStudentRelations],
     teacherResources: [...snapshot.teacherResources],
     studentCompletedPages: [...snapshot.studentCompletedPages],

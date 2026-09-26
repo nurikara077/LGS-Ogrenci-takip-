@@ -185,6 +185,7 @@ export type DataStoreScope = {
 export type ScopedBootstrapData = {
   // Absent in older providers and persisted snapshots.
   classResourceAssignments?: ClassResourceAssignment[];
+  teacherClassRelations?: TeacherClassRelation[];
   teacherStudentRelations: TeacherStudentRelation[];
   teacherResources: TeacherResource[];
   studentCompletedPages: StudentCompletedPage[];

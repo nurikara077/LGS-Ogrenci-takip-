@@ -40,6 +40,98 @@ describe('task creation regression contract', () => {
     expect(appContext).toContain('throw error;');
   });
 
+  it('keeps task create/update independent from resource assignment mutations for every role', () => {
+    const addStart = appContext.indexOf('const addDailyTask = async');
+    const updateStart = appContext.indexOf('const updateDailyTask =', addStart);
+    const deleteStart = appContext.indexOf('const deleteDailyTask =', updateStart);
+    const addTask = appContext.slice(addStart, updateStart);
+    const updateTask = appContext.slice(updateStart, deleteStart);
+    const classAssignmentStart = appContext.indexOf('const assignResourceToClass =');
+    const studentAssignmentStart = appContext.indexOf('const assignResourceToStudentInternal =');
+    const updateResourceStart = appContext.indexOf('const updateStudentResource =');
+    const classAssignment = appContext.slice(classAssignmentStart, studentAssignmentStart);
+    const studentAssignment = appContext.slice(studentAssignmentStart, updateResourceStart);
+
+    expect(addTask).toContain("persistScopedCreateAndReturn('dailyTasks'");
+    expect(updateTask).toContain("persistScopedUpdate('dailyTasks'");
+    for (const taskFunction of [addTask, updateTask]) {
+      expect(taskFunction).not.toContain('updateStudentResource(');
+      expect(taskFunction).not.toContain('dataStore.studentResources');
+      expect(taskFunction).not.toContain('dataStore.classResourceAssignments');
+      expect(taskFunction).not.toContain('assignResourceToStudent(');
+      expect(taskFunction).not.toContain('assignResourceToMultipleStudents(');
+      expect(taskFunction).not.toContain('assignResourceToClass(');
+    }
+    expect(classAssignment).toContain('dataStore.classResourceAssignments.create(assignment)');
+    expect(studentAssignment).toContain('dataStore.studentResources.createBatch(');
+  });
+
+  it('keeps TaskModal task create/update free of resource assignment mutations', () => {
+    const submitStart = taskModal.indexOf('const handleSubmit = async');
+    const submitEnd = taskModal.indexOf('const student = studentProfiles.find', submitStart);
+    const submitHandler = taskModal.slice(submitStart, submitEnd);
+
+    expect(submitHandler).toContain('updateDailyTask(editTask.id');
+    expect(submitHandler).toContain('await addDailyTask({');
+    for (const mutation of [
+      'assignResourceToStudent(',
+      'assignResourceToMultipleStudents(',
+      'updateStudentResource(',
+      'removeStudentResource(',
+      'assignResourceToClass(',
+      'removeClassResourceAssignment(',
+    ]) {
+      expect(submitHandler).not.toContain(mutation);
+    }
+    expect(taskModal).not.toContain('autoExpandScope: true');
+    expect(taskModal).not.toContain('otomatik atanacaktır');
+  });
+
+  it('authorizes teacher tasks through the shared resource access path for each target student', () => {
+    const validationStart = appContext.indexOf('const validateTaskCreation =');
+    const validationEnd = appContext.indexOf('const getTaskRealization =', validationStart);
+    const validation = appContext.slice(validationStart, validationEnd);
+
+    expect(validation).toContain('createTeacherLibraryAccess({');
+    expect(validation).toContain('canTeacherAssignResourceToStudent(access, taskData.resourceId, taskData.studentId)');
+    expect(validation).not.toContain('canTeacherAccessResource(teacherUserId, taskData.resourceId)');
+    expect(validation).toContain('if (!studentRes && !isTeacher)');
+    expect(validation).toContain('const scopeStartPage = studentRes?.assignedStartPage ?? res.startPage ?? 1;');
+
+    expect(taskModal).toContain('createTeacherLibraryAccess({');
+    expect(taskModal).toContain('taskStudentIds.slice(1).every((studentId)');
+    expect(taskModal).toContain('resourceIdsAvailableForTargets?.has(resource.id)');
+    expect(taskModal).toContain('canTeacherAssignResourceToStudent(teacherLibraryAccess, resourceId, studentId)');
+    expect(taskModal).not.toContain('canTeacherAccessResource(');
+  });
+
+  it('enforces server-side task resource grants against the exact student and current supervised classes', () => {
+    const authorizationStart = codeGs.indexOf('function authorizeTeacherTaskCreate(row) {');
+    const authorizationEnd = codeGs.indexOf('\n  function readable(', authorizationStart);
+    const authorization = codeGs.slice(authorizationStart, authorizationEnd);
+    const taskWriteStart = codeGs.indexOf('const isTeacherTaskCreate =');
+    const taskWriteEnd = codeGs.indexOf('if (entity === "OgretmenKaynakAtamalari"', taskWriteStart);
+    const taskWrite = codeGs.slice(taskWriteStart, taskWriteEnd);
+
+    expect(authorizationStart).toBeGreaterThanOrEqual(0);
+    expect(codeGs).toContain('createVerifiedAuthorizationContext(verifiedAssertion, body.taskAuthorization)');
+    expect(authorization).toContain('if (!Array.isArray(suppliedRelations) || !Array.isArray(suppliedAssignments))');
+    expect(authorization).toContain('taskAuthorization.teacherClassRelations');
+    expect(authorization).toContain('taskAuthorization.classResourceAssignments');
+    expect(authorization).toContain('relation.isActive !== true');
+    expect(authorization).toContain('classRecord.isActive');
+    expect(authorization).toContain('relation.subjectId !== teacherSubjectId');
+    expect(authorization).toContain('relation.relationType || relation.iliskiTuru || ""');
+    expect(authorization).toContain('"PRIVATE_TUTOR"');
+    expect(authorization).toContain('field(assignment, SCOPE_STUDENT_FIELDS) === studentId');
+    expect(authorization).toContain('field(assignment, ["resourceId", "kaynakId"]) === resourceId');
+    expect(authorization).toContain('assignment.isActive === true');
+    expect(authorization).toContain('status === "ACTIVE"');
+    expect(authorization).toContain('inTenant("Kaynaklar", resource)');
+    expect(authorization).not.toContain('OgretmenKaynakAtamalari');
+    expect(taskWrite).toContain('if (isTeacherTaskCreate) authorizeTeacherTaskCreate(row)');
+  });
+
   it('omits fake weekly plan ids while preserving persisted plan ids', () => {
     expect(taskModal).not.toContain('wp-${selectedStudentId}-week1');
     expect(taskModal).toContain('await addDailyTask({');

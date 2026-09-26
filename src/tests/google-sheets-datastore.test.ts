@@ -52,7 +52,7 @@ describe('GoogleSheetsDataStore', () => {
         studentProfiles: [{ id: 'sp-1', userId: 'user-1', sinifId: 'class-1' }],
         teacherProfiles: [{ id: 'tp-1', userId: 'teacher-1', bransDersId: 'sub-1' }],
         teacherClassRelations: [{ id: 'tcr-1', teacherId: 'tp-1', classId: 'class-1', subjectId: 'sub-1' }],
-        classes: [{ id: 'class-1', kurumId: 'org-1', sinifAdi: '8-A', sinifSeviyesi: 8, akademikYil: '2026-2027' }],
+        classes: [{ id: 'class-1', kurumId: 'org-1', sinifAdi: '8-A', sinifSeviyesi: 8, akademikYil: '2026-2027', is_active: false }],
         subjects: [{ id: 'sub-1', name: 'Matematik', code: 'MAT' }],
         resources: [{ id: 'resource-1', dersId: 'sub-1', baslik: 'Test' }],
         resourceTopics: [{ id: 'topic-1', kaynakId: 'resource-1', baslik: 'Konu' }],
@@ -68,7 +68,7 @@ describe('GoogleSheetsDataStore', () => {
       studentProfiles: [{ id: 'sp-1', classId: 'class-1' }],
       teacherProfiles: [{ id: 'tp-1', branchSubjectId: 'sub-1' }],
       teacherClassRelations: [{ id: 'tcr-1' }],
-      classes: [{ id: 'class-1' }],
+      classes: [{ id: 'class-1', isActive: false }],
       subjects: [{ id: 'sub-1' }],
       resources: [{ id: 'resource-1', title: 'Test' }],
       resourceTopics: [{ id: 'topic-1', resourceId: 'resource-1' }],
@@ -609,14 +609,17 @@ describe('GoogleSheetsDataStore', () => {
     expect(createCalls).toHaveLength(1);
   });
 
-  it('öğretmen-sınıf ilişkisini OgretmenSinifIliskileri sekmesine yazar ve ID alanlarını korur', async () => {
-    const fetchMock = vi.fn()
-      .mockImplementationOnce(() => response({ success: true, data: [] }))
-      .mockImplementationOnce(() => response({
-        success: true, data: {
-          id: 'tcr-1', teacherId: 'tp-1', classId: 'class-8a', subjectId: 'subject-fen', createdAt: '2026-09-12T00:00:00.000Z',
-        }
-      }));
+  it('öğretmen-sınıf ilişkisini Supabase API üzerinden oluşturur', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(response({
+      success: true,
+      data: {
+        id: 'tcr-1',
+        teacherId: 'tp-1',
+        classId: 'class-8a',
+        subjectId: 'subject-fen',
+        createdAt: '2026-09-12T00:00:00.000Z',
+      },
+    }));
     vi.stubGlobal('fetch', fetchMock);
     const store = new GoogleSheetsDataStore(fallback);
 
@@ -630,20 +633,39 @@ describe('GoogleSheetsDataStore', () => {
       createdAt: '2026-09-12T00:00:00.000Z',
     })).resolves.toMatchObject({ id: 'tcr-1', teacherId: 'tp-1', classId: 'class-8a', subjectId: 'subject-fen' });
 
-    expect(fetchMock).toHaveBeenNthCalledWith(1, '/api/sheets', expect.objectContaining({
-      body: JSON.stringify({ action: 'list', entity: 'OgretmenSinifIliskileri' }),
-    }));
-    expect(fetchMock).toHaveBeenNthCalledWith(2, '/api/sheets', expect.objectContaining({
+    expect(fetchMock).toHaveBeenCalledOnce();
+    expect(fetchMock).toHaveBeenCalledWith('/api/sheets', expect.objectContaining({
       body: JSON.stringify({
-        action: 'create',
-        entity: 'OgretmenSinifIliskileri',
+        action: 'teacher-class-relation-create',
         data: {
-          id: 'tcr-1',
           teacherId: 'tp-1',
           classId: 'class-8a',
           subjectId: 'subject-fen',
-          createdAt: '2026-09-12T00:00:00.000Z',
         },
+      }),
+    }));
+  });
+
+  it('öğretmen-sınıf ilişkisini Supabase üzerinde fiziksel olarak kaldırır', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(response({
+      success: true,
+      data: {
+        id: 'tcr-1',
+        teacherId: 'tp-1',
+        classId: 'class-8a',
+        subjectId: 'subject-fen',
+        createdAt: '2026-09-12T00:00:00.000Z',
+      },
+    }));
+    vi.stubGlobal('fetch', fetchMock);
+    const store = new GoogleSheetsDataStore(fallback);
+
+    await expect(store.teacherClassRelations.delete('tcr-1')).resolves.toBe(true);
+    expect(fetchMock).toHaveBeenCalledOnce();
+    expect(fetchMock).toHaveBeenCalledWith('/api/sheets', expect.objectContaining({
+      body: JSON.stringify({
+        action: 'teacher-class-relation-delete',
+        data: {relationId: 'tcr-1'},
       }),
     }));
   });

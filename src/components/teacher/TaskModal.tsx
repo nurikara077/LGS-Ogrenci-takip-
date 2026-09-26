@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { useApp } from '../../context/AppContext';
 import { X } from 'lucide-react';
 import { DailyTask, TaskType } from '../../types';
@@ -6,6 +6,7 @@ import { TurkishDatePicker } from '../common/TurkishDatePicker';
 import { getLocalToday } from '../../utils/dateUtils';
 import { acquireSubmitLock } from '../../utils/submitLock';
 import { organizationIdsMatch } from '../../utils/organizationUtils';
+import { canTeacherAssignResourceToStudent, createTeacherLibraryAccess } from '../../utils/teacherLibraryVisibility';
 
 interface TaskModalProps {
   isOpen: boolean;
@@ -38,11 +39,10 @@ export const TaskModal: React.FC<TaskModalProps> = ({
     addDailyTask,
     updateDailyTask,
     studentResources,
-    updateStudentResource,
-    assignResourceToStudent,
-    canTeacherAccessResource,
     getTeacherStudents,
-    classes
+    classes,
+    classResourceAssignments,
+    teacherStudentRelations,
   } = useApp();
 
   const currentTeacherProfile = teacherProfiles.find((tp) => tp.userId === currentUser.id);
@@ -61,9 +61,37 @@ export const TaskModal: React.FC<TaskModalProps> = ({
 
   const defaultSubjectId = allowedSubjects[0]?.id || 'sub-mat';
 
-  // Only show resources authorized for this teacher
+  const teacherLibraryAccess = useMemo(() =>
+    currentUser.role === 'TEACHER'
+      ? createTeacherLibraryAccess({
+        teacher: currentUser,
+        teacherProfile: currentTeacherProfile,
+        resources,
+        classes,
+        teacherClassRelations,
+        classResourceAssignments,
+        studentProfiles,
+        users,
+        studentResources,
+        teacherStudentRelations,
+      })
+      : undefined,
+  [
+    currentUser,
+    currentTeacherProfile,
+    resources,
+    classes,
+    teacherClassRelations,
+    classResourceAssignments,
+    studentProfiles,
+    users,
+    studentResources,
+    teacherStudentRelations,
+  ]);
+
+  // Only show resources that have an active assignment access path for this teacher.
   const allowedTeacherResources = currentUser.role === 'TEACHER'
-    ? resources.filter((r) => canTeacherAccessResource(currentUser.id, r.id))
+    ? teacherLibraryAccess?.resources ?? []
     : resources.filter((r) => !r.isArchived && r.status !== 'ARCHIVED');
 
   // Form states
@@ -87,9 +115,20 @@ export const TaskModal: React.FC<TaskModalProps> = ({
   const [submitProgress, setSubmitProgress] = useState({ completed: 0, total: 0 });
   const [failedStudents, setFailedStudents] = useState<{ id: string; name: string; error: string }[]>([]);
   const [successMessage, setSuccessMessage] = useState('');
-  const [autoExpandScope, setAutoExpandScope] = useState<boolean>(true);
   const isSubmittingRef = useRef(false);
   const resultRef = useRef<HTMLDivElement>(null);
+
+  const getStudentResource = (studentId: string, targetResourceId: string) =>
+    studentResources.find((assignment) =>
+      assignment.studentId === studentId
+      && assignment.resourceId === targetResourceId
+      && (currentUser.role !== 'TEACHER' || (
+        assignment.status === 'ACTIVE'
+        && assignment.isActive !== false
+        && (assignment.organizationId === undefined
+          || organizationIdsMatch(assignment.organizationId, currentUser.organizationId))
+      ))
+    );
 
   // Auto-scroll the result banner into view so the user always sees the
   // outcome of a submit (error/partial-failure/success), even though the
@@ -133,22 +172,32 @@ export const TaskModal: React.FC<TaskModalProps> = ({
       setSelectedClassId(initialStudent?.classId || (selectedStudentId && !initialStudent?.classId ? 'INDEPENDENT' : ''));
       setFailedStudents([]);
       setSubmitProgress({ completed: 0, total: 0 });
-      // Pick first assigned resource for student if accessible by teacher
+      const studentAccessibleResources = selectedStudentId && teacherLibraryAccess
+        ? allowedTeacherResources.filter((resource) =>
+          canTeacherAssignResourceToStudent(teacherLibraryAccess, resource.id, selectedStudentId)
+        )
+        : allowedTeacherResources;
+      // Prefer an individually assigned resource, otherwise use another valid path for this student.
       const studentAssigned = studentResources.filter(
-        (sr) => sr.studentId === (selectedStudentId || '') && sr.status === 'ACTIVE' &&
-          (currentUser.role !== 'TEACHER' || canTeacherAccessResource(currentUser.id, sr.resourceId))
+        (sr) => sr.studentId === (selectedStudentId || '')
+          && sr.status === 'ACTIVE'
+          && sr.isActive !== false
+          && (sr.organizationId === undefined
+            || organizationIdsMatch(sr.organizationId, currentUser.organizationId))
+          && (currentUser.role !== 'TEACHER'
+            || studentAccessibleResources.some((resource) => resource.id === sr.resourceId))
       );
       if (studentAssigned.length > 0) {
         const firstSr = studentAssigned[0];
-        const matchRes = allowedTeacherResources.find((r) => r.id === firstSr.resourceId);
+        const matchRes = studentAccessibleResources.find((r) => r.id === firstSr.resourceId);
         if (matchRes) {
           setSubjectId(matchRes.subjectId);
           setResourceId(matchRes.id);
           setStartPage(firstSr.assignedStartPage);
           setEndPage(Math.min(firstSr.assignedStartPage + 4, firstSr.assignedEndPage));
         }
-      } else if (allowedTeacherResources.length > 0) {
-        const firstMatch = allowedTeacherResources.find((r) => r.subjectId === defaultSubjectId) || allowedTeacherResources[0];
+      } else if (studentAccessibleResources.length > 0) {
+        const firstMatch = studentAccessibleResources.find((r) => r.subjectId === defaultSubjectId) || studentAccessibleResources[0];
         setSubjectId(firstMatch.subjectId);
         setResourceId(firstMatch.id);
         setStartPage(firstMatch.startPage || 1);
@@ -161,7 +210,6 @@ export const TaskModal: React.FC<TaskModalProps> = ({
 
   if (!isOpen) return null;
 
-  const filteredResources = allowedTeacherResources.filter((r) => r.subjectId === subjectId);
   const filteredTopics = resourceTopics.filter((t) => t.resourceId === resourceId);
   const accessibleStudents = currentUser.role === 'TEACHER'
     ? getTeacherStudents(currentUser.id)
@@ -185,6 +233,26 @@ export const TaskModal: React.FC<TaskModalProps> = ({
     return studentOption.classId === selectedClassId;
   });
   const primaryStudentId = editTask ? selectedStudentId : (selectedStudentIds[0] || '');
+  const taskStudentIds = editTask ? [selectedStudentId] : selectedStudentIds;
+  const resourceIdsAvailableForTargets = teacherLibraryAccess && taskStudentIds.length > 0
+    ? new Set(
+      [...(teacherLibraryAccess.resourceIdsByStudent.get(taskStudentIds[0]) ?? [])]
+        .filter((resourceId) =>
+          taskStudentIds.slice(1).every((studentId) =>
+            teacherLibraryAccess.resourceIdsByStudent.get(studentId)?.has(resourceId) === true
+          )
+        )
+    )
+    : undefined;
+  const filteredResources = allowedTeacherResources.filter((resource) =>
+    resource.subjectId === subjectId
+    && (
+      currentUser.role !== 'TEACHER'
+      || !teacherLibraryAccess
+      || taskStudentIds.length === 0
+      || resourceIdsAvailableForTargets?.has(resource.id)
+    )
+  );
   const selectedStudent = studentProfiles.find((studentOption) => studentOption.id === primaryStudentId);
 
   const handleResourceChange = (newResId: string) => {
@@ -192,9 +260,7 @@ export const TaskModal: React.FC<TaskModalProps> = ({
     setResourceTopicId('');
     if (!newResId) return;
 
-    const assigned = studentResources.find(
-      (sr) => sr.studentId === primaryStudentId && sr.resourceId === newResId
-    );
+    const assigned = getStudentResource(primaryStudentId, newResId);
     if (assigned) {
       setStartPage(assigned.assignedStartPage);
       setEndPage(Math.min(assigned.assignedStartPage + 4, assigned.assignedEndPage));
@@ -242,9 +308,20 @@ export const TaskModal: React.FC<TaskModalProps> = ({
       return;
     }
 
-    const taskStudentIds = editTask ? [selectedStudentId] : selectedStudentIds;
     if (taskStudentIds.length === 0 || taskStudentIds.some((studentId) => !accessibleStudents.some((student) => student.id === studentId))) {
       setErrorMessage('Lütfen görev vermek istediğiniz öğrenciyi seçin.');
+      return;
+    }
+
+    if (
+      resourceId
+      && currentUser.role === 'TEACHER'
+      && teacherLibraryAccess
+      && taskStudentIds.some((studentId) =>
+        !canTeacherAssignResourceToStudent(teacherLibraryAccess, resourceId, studentId)
+      )
+    ) {
+      setErrorMessage('Bu kaynak, seçilen öğrencilerden en az biri için size atanmış erişim kapsamında değildir.');
       return;
     }
 
@@ -255,30 +332,6 @@ export const TaskModal: React.FC<TaskModalProps> = ({
 
     try {
       if (editTask) {
-        if (resourceId) {
-          const assignedSr = studentResources.find(
-            (sr) => sr.studentId === selectedStudentId && sr.resourceId === resourceId && sr.status === 'ACTIVE'
-          );
-          if (!assignedSr) {
-            await assignResourceToStudent(
-              resourceId,
-              selectedStudentId,
-              Number(startPage),
-              Number(endPage),
-              taskDate,
-              Number(targetQuestionCount),
-              'Görev oluşturulurken atandı'
-            );
-          } else if (
-            autoExpandScope &&
-            (Number(startPage) < assignedSr.assignedStartPage || Number(endPage) > assignedSr.assignedEndPage)
-          ) {
-            await updateStudentResource(assignedSr.id, {
-              assignedStartPage: Math.min(assignedSr.assignedStartPage, Number(startPage)),
-              assignedEndPage: Math.max(assignedSr.assignedEndPage, Number(endPage)),
-            });
-          }
-        }
         updateDailyTask(editTask.id, {
           subjectId,
           resourceId: resourceId || undefined,
@@ -292,7 +345,6 @@ export const TaskModal: React.FC<TaskModalProps> = ({
           startPage: Number(startPage),
           endPage: Number(endPage),
           description: description.trim() || undefined,
-          autoExpandScope: true,
         });
         onClose();
       } else {
@@ -335,31 +387,6 @@ export const TaskModal: React.FC<TaskModalProps> = ({
         }
         for (const studentId of eligibleStudentIds) {
           try {
-            if (resourceId) {
-              const assignedSr = studentResources.find(
-                (sr) => sr.studentId === studentId && sr.resourceId === resourceId && sr.status === 'ACTIVE'
-              );
-              if (!assignedSr) {
-                await assignResourceToStudent(
-                  resourceId,
-                  studentId,
-                  Number(startPage),
-                  Number(endPage),
-                  taskDate,
-                  Number(targetQuestionCount),
-                  'Görev oluşturulurken atandı'
-                );
-              } else if (
-                autoExpandScope &&
-                (Number(startPage) < assignedSr.assignedStartPage || Number(endPage) > assignedSr.assignedEndPage)
-              ) {
-                await updateStudentResource(assignedSr.id, {
-                  assignedStartPage: Math.min(assignedSr.assignedStartPage, Number(startPage)),
-                  assignedEndPage: Math.max(assignedSr.assignedEndPage, Number(endPage)),
-                });
-              }
-            }
-
             await addDailyTask({
               studentId,
               teacherId: currentTeacherProfile?.id || 'tp-ahmet',
@@ -375,7 +402,6 @@ export const TaskModal: React.FC<TaskModalProps> = ({
               startPage: Number(startPage),
               endPage: Number(endPage),
               description: description.trim() || undefined,
-              autoExpandScope: true,
             });
             successes.push(studentId);
           } catch (error) {
@@ -646,9 +672,7 @@ export const TaskModal: React.FC<TaskModalProps> = ({
             <div className="p-3.5 bg-slate-50 rounded-xl border border-slate-200 space-y-3">
               {/* Student Scope Info */}
               {(() => {
-                const assigned = studentResources.find(
-                  (sr) => sr.studentId === primaryStudentId && sr.resourceId === resourceId
-                );
+                const assigned = getStudentResource(primaryStudentId, resourceId);
                 if (assigned) {
                   const isOutOfScope = Number(startPage) < assigned.assignedStartPage || Number(endPage) > assigned.assignedEndPage;
                   return (
@@ -669,22 +693,16 @@ export const TaskModal: React.FC<TaskModalProps> = ({
                         </button>
                       </div>
                       {isOutOfScope && (
-                        <label className="flex items-center gap-2 cursor-pointer pt-1 font-medium text-amber-900 text-[11px] border-t border-amber-200/60">
-                          <input
-                            type="checkbox"
-                            checked={autoExpandScope}
-                            onChange={(e) => setAutoExpandScope(e.target.checked)}
-                            className="rounded text-indigo-600 focus:ring-indigo-500"
-                          />
-                          <span>Öğrencinin kaynak kapsamını ({Math.min(assigned.assignedStartPage, Number(startPage))} - {Math.max(assigned.assignedEndPage, Number(endPage))}) olarak genişlet</span>
-                        </label>
+                        <p className="pt-1 font-medium text-amber-900 text-[11px] border-t border-amber-200/60">
+                          Görev sayfaları atanmış kapsamın dışında. Kaynak kapsamını yalnızca ADMIN değiştirebilir.
+                        </p>
                       )}
                     </div>
                   );
                 } else {
                   return (
                     <div className="p-2.5 bg-blue-50/70 border border-blue-200 rounded-lg text-blue-900 text-xs">
-                      ℹ️ Bu kaynak bu öğrenciye henüz atanmamış. Görev kaydedildiğinde kaynak öğrenciye ({startPage}-{endPage}) sayfasıyla otomatik atanacaktır.
+                      ℹ️ Bu kaynak öğrenciye henüz atanmamış. Ödev kaydı kaynak ataması oluşturmaz; kaynak atamasını ADMIN yapmalıdır.
                     </div>
                   );
                 }

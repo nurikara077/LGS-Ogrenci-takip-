@@ -12,8 +12,10 @@ import {
 } from '../context/AppContext';
 import type { ScopedBootstrapPayload } from '../context/AppContext';
 import {
+  ClassResourceAssignment,
   Resource,
   TeacherProfile,
+  TeacherClassRelation,
   TeacherResource,
   TeacherStudentRelation,
   User,
@@ -29,6 +31,26 @@ import { sessionScopeKey } from '../utils/sessionScope';
  */
 
 const GOOGLE_SNAPSHOT_KEY = 'ogrenci_takip_state_v3_googleSnapshot_v1';
+const classResourceAssignment: ClassResourceAssignment = {
+  id: 'cra-1',
+  organizationId: 'kurum-1',
+  classId: 'class-8a',
+  resourceId: 'resource-1',
+  assignedBy: 'admin-1',
+  isActive: true,
+  assignedAt: '2026-09-01T08:00:00Z',
+  createdAt: '2026-09-01T08:00:00Z',
+  updatedAt: '2026-09-01T08:00:00Z',
+};
+const teacherClassRelation: TeacherClassRelation = {
+  id: 'tcr-1',
+  teacherId: 'tp-1',
+  classId: 'class-8a',
+  subjectId: 'sub-mat',
+  organizationId: 'kurum-1',
+  isActive: true,
+  createdAt: '2026-09-01T08:00:00Z',
+};
 
 const teacherUser: User = {
   id: 'user-teacher-1',
@@ -208,6 +230,8 @@ describe('Arka plan senkronizasyonu ve izolasyon', () => {
       isActive: true,
     };
     storeScopedSnapshot({
+      classResourceAssignments: [classResourceAssignment],
+      teacherClassRelations: [teacherClassRelation],
       teacherStudentRelations: [teacherRelation],
       teacherResources: [teacherResource],
       studentCompletedPages: [],
@@ -220,6 +244,8 @@ describe('Arka plan senkronizasyonu ve izolasyon', () => {
 
     // Aynı öğretmen okur: veri gelir.
     const own = readStoredScopedSnapshot('TEACHER:user-teacher-1');
+    expect(own?.classResourceAssignments).toEqual([classResourceAssignment]);
+    expect(own?.teacherClassRelations).toEqual([teacherClassRelation]);
     expect(own?.teacherStudentRelations).toEqual([teacherRelation]);
     expect(own?.teacherResources).toEqual([teacherResource]);
 
@@ -267,6 +293,7 @@ describe('Role-scoped cache storage (per-scope anahtarlar, LRU, quota)', () => {
   function scopedPayload(pad: string): ScopedBootstrapPayload {
     return {
       teacherStudentRelations: [],
+      classResourceAssignments: [classResourceAssignment],
       teacherResources: [],
       studentCompletedPages: [],
       weeklyPlans: [{ id: `wp-${pad}`, title: 'X'.repeat(300) } as unknown as WeeklyPlan],
@@ -287,6 +314,7 @@ describe('Role-scoped cache storage (per-scope anahtarlar, LRU, quota)', () => {
     expect(storage.get(scopedSnapshotStorageKey('STUDENT:b'))).toBeTruthy();
 
     expect(readStoredScopedSnapshot('TEACHER:a')?.weeklyPlans[0].id).toBe('wp-a');
+    expect(readStoredScopedSnapshot('TEACHER:a')?.classResourceAssignments).toEqual([classResourceAssignment]);
     expect(readStoredScopedSnapshot('STUDENT:b')?.weeklyPlans[0].id).toBe('wp-b');
     // Rol/kullanıcı eşleşmeyen kapsam okuyamaz.
     expect(readStoredScopedSnapshot('TEACHER:b')).toBeUndefined();
@@ -384,6 +412,7 @@ describe('Role-scoped cache storage (per-scope anahtarlar, LRU, quota)', () => {
 
   it('scopedCollectionsFromSnapshot: cache yoksa boş; TamamlananSayfalar çalışma kayıtlarıyla bağlanır', () => {
     expect(scopedCollectionsFromSnapshot(undefined)).toEqual({
+      classResourceAssignments: [],
       teacherStudentRelations: [],
       teacherResources: [],
       studentCompletedPages: [],
@@ -396,6 +425,7 @@ describe('Role-scoped cache storage (per-scope anahtarlar, LRU, quota)', () => {
 
     createStorageStub();
     storeScopedSnapshot({
+      classResourceAssignments: [],
       teacherStudentRelations: [],
       teacherResources: [],
       // studyRecordId'si soft-delete edilmiş kayda bağlı sayfa sayılmaz.

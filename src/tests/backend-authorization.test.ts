@@ -7,6 +7,18 @@ import authHandler from '../../api/auth';
 import {issueSession, sessionUserId} from '../../api/session';
 import {createActorAssertion} from '../../api/actorAssertion';
 
+const {listClassResourceAssignmentsMock, listAuthorizedTeacherClassRelationsMock} = vi.hoisted(() => ({
+  listClassResourceAssignmentsMock: vi.fn(),
+  listAuthorizedTeacherClassRelationsMock: vi.fn(),
+}));
+
+vi.mock('../../api/_lib/classResourceAssignments', () => ({
+  listClassResourceAssignments: listClassResourceAssignmentsMock,
+}));
+vi.mock('../../api/_lib/teacherClassRelations', () => ({
+  listAuthorizedTeacherClassRelations: listAuthorizedTeacherClassRelationsMock,
+}));
+
 type Row = Record<string, any>;
 const source = readFileSync('Code.gs', 'utf8');
 const teacherArchiveConfirmation = source.match(
@@ -133,6 +145,8 @@ function actorLookupFetch(f: ReturnType<typeof fixture>) {
   });
 }
 beforeEach(() => {
+  listClassResourceAssignmentsMock.mockResolvedValue([]);
+  listAuthorizedTeacherClassRelationsMock.mockResolvedValue([]);
   vi.stubEnv('AUTH_SESSION_SECRET', 'local-test-secret');
   vi.stubEnv('GOOGLE_SHEETS_API_TOKEN', 'service-secret');
   vi.stubEnv('ACTOR_ASSERTION_SECRET', 'assertion-secret');
@@ -446,11 +460,11 @@ describe('Apps Script authorization', () => {
   });
   it('keeps one locked batch append, deduplication and created/skipped assignments with a trusted actor', () => {
     const f = fixture();
-    const body = {action: 'student-resource-batch-create', entity: 'OgrenciKaynakAtamalari', data: {actorUserId: 'admin-b', resourceId: 'ra', studentIds: ['sa', 'sa'], assignment: {assignedByTeacherId: 'ta'}}};
-    const first = f.request('teacher-a', body);
+    const body = {action: 'student-resource-batch-create', entity: 'OgrenciKaynakAtamalari', data: {actorUserId: 'admin-a', resourceId: 'ra', studentIds: ['sa', 'sa'], assignment: {assignedByTeacherId: 'ta'}}};
+    const first = f.request('admin-a', body);
     expect(first.success).toBe(true); expect(first.data.createdCount).toBe(1);
-    expect(first.data.createdAssignments[0]).toMatchObject({studentId: 'sa', organizationId: 'a'});
-    const second = f.request('teacher-a', body);
+    expect(first.data.createdAssignments[0]).toMatchObject({studentId: 'sa', organizationId: 'a', assignedBy: 'admin-a'});
+    const second = f.request('admin-a', body);
     expect(second.data.createdCount).toBe(0); expect(second.data.skippedCount).toBe(1);
     expect(second.data.skippedAssignments).toHaveLength(1);
     expect(f.writes).toHaveBeenCalledTimes(1);
@@ -756,9 +770,10 @@ describe('Apps Script authorization', () => {
       action: 'student-resource-batch-create',
       entity: 'OgrenciKaynakAtamalari',
       actorAssertion: assertion,
-      data: {actorUserId: 'admin-b', resourceId: 'ra', studentIds: ['sa']},
+      data: {actorUserId: 'admin-a', resourceId: 'ra', studentIds: ['sa']},
     };
-    expect(f.request('teacher-a', body).success).toBe(true);
-    expect(f.request('teacher-a', body).success).toBe(false);
+    const adminAssertion = createActorAssertion('admin-a');
+    expect(f.request('admin-a', {...body, actorAssertion: adminAssertion}).success).toBe(true);
+    expect(f.request('admin-a', {...body, actorAssertion: adminAssertion}).success).toBe(false);
   });
 });

@@ -218,7 +218,7 @@ function createStudentResourceBatch(data, verifiedActorId) {
       return String(user.id || "") === actorUserId;
     });
     if (!actor || actor.isActive === false
-      || (actor.role !== "TEACHER" && actor.role !== "INSTITUTE_ADMIN")) {
+      || actor.role !== "INSTITUTE_ADMIN") {
       throw new Error("Öğrenci kaynak ataması için aktif öğretmen veya kurum yöneticisi doğrulaması zorunludur.");
     }
 
@@ -226,26 +226,6 @@ function createStudentResourceBatch(data, verifiedActorId) {
     const resourceOrganizationId = organizationOf(resource);
     if (organizationId !== resourceOrganizationId) {
       throw new Error("Farklı bir kuruma ait kaynak atanamaz.");
-    }
-
-    const teacherProfiles = listRecords("Ogretmenler");
-    const teacherProfile = teacherProfiles.find(function(profile) {
-      return String(profile.userId || profile.kullaniciId || "") === actorUserId;
-    });
-    if (actor.role === "TEACHER") {
-      if (!teacherProfile) {
-        throw new Error("Öğretmen profili bulunamadı.");
-      }
-      if (organizationOf(teacherProfile) !== organizationId) {
-        throw new Error("Öğretmen profili farklı bir kuruma ait.");
-      }
-      const branchSubjectId = String(
-        teacherProfile.branchSubjectId || teacherProfile.subjectId || ""
-      );
-      if (branchSubjectId && String(resource.subjectId || "") && branchSubjectId !== String(resource.subjectId)) {
-        throw new Error("Bir kaynak yalnızca kendi branşındaki öğretmen tarafından atanabilir.");
-      }
-
     }
 
     const studentProfiles = listRecords("Ogrenciler");
@@ -298,6 +278,8 @@ function createStudentResourceBatch(data, verifiedActorId) {
           studentId: studentId,
           resourceId: resourceId,
           organizationId: organizationId,
+          assignedBy: actorUserId,
+          isActive: true,
           status: "ACTIVE",
           assignedAt: assignment.assignedAt || now,
           createdAt: assignment.createdAt || now,
@@ -625,9 +607,9 @@ function validateActorAssertion(assertion, consumeNonce, legacyUserId) {
   return {sub: payload.sub, nonce: payload.nonce};
 }
 
-function createVerifiedAuthorizationContext(assertion) {
+function createVerifiedAuthorizationContext(assertion, taskAuthorization) {
   if (!assertion || !assertion.sub) throw new Error("Doğrulanmış actor bulunamadı.");
-  return createAuthorizationContext(assertion.sub);
+  return createAuthorizationContext(assertion.sub, taskAuthorization);
 }
 
 
@@ -3837,7 +3819,7 @@ function executeDataManagement(auth, data) {
  * session-verifying proxy, after validateToken authenticates that service.
  * Never use scope/data identity fields to resolve the caller.
  */
-function createAuthorizationContext(userId) {
+function createAuthorizationContext(userId, taskAuthorization) {
   function rows(entity) {
     return listRecords(entity);
   }
@@ -3910,6 +3892,99 @@ function createAuthorizationContext(userId) {
       return tenant(entity, row) === organizationId;
     } catch (e) { return false; }
   }
+  function authorizeTeacherTaskCreate(row) {
+    const teacherId = teacherIds[0] || "";
+    const teacher = find("Ogretmenler", teacherId);
+    if (!teacher || !inTenant("Ogretmenler", teacher)
+      || field(teacher, SCOPE_USER_FIELDS) !== id(actor)) {
+      throw new Error("Görev oluşturma yetkisi yok.");
+    }
+    const teacherSubjectId = field(teacher, ["branchSubjectId", "bransDersId", "subjectId"]);
+    if (!teacherSubjectId
+      || field(row, SCOPE_TEACHER_FIELDS) !== teacherId
+      || field(row, ["subjectId", "dersId"]) !== teacherSubjectId) {
+      throw new Error("Görev oluşturma yetkisi yok.");
+    }
+
+    const suppliedRelations = taskAuthorization && taskAuthorization.teacherClassRelations;
+    const suppliedAssignments = taskAuthorization && taskAuthorization.classResourceAssignments;
+    if (!Array.isArray(suppliedRelations) || !Array.isArray(suppliedAssignments)) {
+      throw new Error("Güncel öğretmen-sınıf yetkisi doğrulanamadı.");
+    }
+
+    const supervisedClassIds = new Set();
+    suppliedRelations.forEach(function(relation) {
+      if (!relation || relation.teacherId !== teacherId || relation.isActive !== true
+        || relation.subjectId !== teacherSubjectId
+        || !String(relation.organizationId || "").trim()
+        || canonicalOrganizationId(relation.organizationId) !== organizationId) return;
+      const classId = String(relation.classId || "");
+      const classRecord = find("Siniflar", classId);
+      if (!classId || !classRecord || !inTenant("Siniflar", classRecord)
+        || parseLookupBoolean(classRecord.isActive, true) === false
+        || parseLookupBoolean(classRecord.isDeleted, false)) return;
+      supervisedClassIds.add(classId);
+    });
+
+    const studentId = field(row, SCOPE_STUDENT_FIELDS);
+    const student = find("Ogrenciler", studentId);
+    const studentUser = student && find("Kullanicilar", field(student, SCOPE_USER_FIELDS));
+    if (!student || !inTenant("Ogrenciler", student)
+      || !studentUser || String(studentUser.role || "") !== "STUDENT"
+      || !parseLookupBoolean(studentUser.isActive, false)
+      || !inTenant("Kullanicilar", studentUser)) {
+      throw new Error("Görev öğrencisi etkin kurum kapsamında değil.");
+    }
+
+    const studentClassId = field(student, ["classId", "sinifId"]);
+    const studentHasTeacherAccess = studentClassId
+      ? supervisedClassIds.has(studentClassId)
+      : rows("OgretmenOgrenciIliskileri").some(function(relation) {
+          return field(relation, SCOPE_TEACHER_FIELDS) === teacherId
+            && field(relation, SCOPE_STUDENT_FIELDS) === studentId
+            && String(relation.relationType || relation.iliskiTuru || "") === "PRIVATE_TUTOR"
+            && parseLookupBoolean(relation.isActive, false)
+            && !parseLookupBoolean(relation.isDeleted, false)
+            && inTenant("OgretmenOgrenciIliskileri", relation);
+        });
+    if (!studentHasTeacherAccess) throw new Error("Görev öğrencisi etkin öğretmen kapsamı dışında.");
+
+    const resourceId = field(row, ["resourceId", "kaynakId"]);
+    if (!resourceId) return;
+    const resource = find("Kaynaklar", resourceId);
+    const resourceStatus = String(resource && (resource.status || resource.durum) || "").toUpperCase();
+    if (!resource || !inTenant("Kaynaklar", resource)
+      || field(resource, ["subjectId", "dersId", "branchSubjectId", "bransDersId"]) !== teacherSubjectId
+      || parseLookupBoolean(resource.isActive, true) === false
+      || parseLookupBoolean(resource.isArchived, false)
+      || parseLookupBoolean(resource.isDeleted, false)
+      || (resourceStatus && resourceStatus !== "ACTIVE")) {
+      throw new Error("Görev kaynağı etkin, aynı kurumda ve öğretmen branşıyla eşleşen bir kaynak olmalıdır.");
+    }
+
+    const hasClassAssignment = studentClassId
+      && supervisedClassIds.has(studentClassId)
+      && suppliedAssignments.some(function(assignment) {
+        return assignment
+          && assignment.isActive === true
+          && String(assignment.classId || "") === studentClassId
+          && String(assignment.resourceId || "") === resourceId
+          && String(assignment.organizationId || "").trim()
+          && canonicalOrganizationId(assignment.organizationId) === organizationId;
+      });
+    const hasStudentAssignment = rows("OgrenciKaynakAtamalari").some(function(assignment) {
+      const status = String(assignment.status || assignment.durum || "ACTIVE").toUpperCase();
+      return field(assignment, SCOPE_STUDENT_FIELDS) === studentId
+        && field(assignment, ["resourceId", "kaynakId"]) === resourceId
+        && status === "ACTIVE"
+        && parseLookupBoolean(assignment.isActive, true)
+        && !parseLookupBoolean(assignment.isDeleted, false)
+        && inTenant("OgrenciKaynakAtamalari", assignment);
+    });
+    if (!hasClassAssignment && !hasStudentAssignment) {
+      throw new Error("Kaynak bu öğrenciye etkin sınıf veya öğrenci atamasıyla verilmemiş.");
+    }
+  }
   const teacherIds = rows("Ogretmenler").filter(function(row) {
     return inTenant("Ogretmenler", row) && field(row, SCOPE_USER_FIELDS) === id(actor);
   }).map(id);
@@ -3948,6 +4023,21 @@ function createAuthorizationContext(userId) {
   }
   function write(entity, action, data, current) {
     const row = Object.assign({}, current || {}, data || {});
+    const isTeacherTaskCreate = actor.role === "TEACHER" && entity === "Gorevler" && action === "create";
+    if (isTeacherTaskCreate) authorizeTeacherTaskCreate(row);
+    if (entity === "OgretmenKaynakAtamalari" && (action === "create" || (action === "update" && data.isActive !== false))) {
+      throw new Error("Manual teacher resource assignment is disabled.");
+    }
+    if (entity === "OgrenciKaynakAtamalari") {
+      if (!admin) throw new Error("Only admins may change resource assignments.");
+      if (action === "create") {
+        row.assignedBy = id(actor);
+        row.organizationId = organizationId;
+        row.isActive = true;
+        delete row.assignedByTeacherId;
+        delete row.teacherId;
+      }
+    }
     if (current && !readable(entity, current)) throw new Error("Kayıt erişim yetkisi yok.");
     if (current && ["id", "key", "ID"].some(function(key) {
       return data[key] !== undefined && String(data[key]) !== String(current[key] || "");
@@ -3958,7 +4048,12 @@ function createAuthorizationContext(userId) {
     references.forEach(function(ref) {
       const value = field(row, ref[1]);
       if (!value || ["Gorevler", "HaftalikPlanlar", "OgrenciKaynakAtamalari", "CalismaKayitlari", "KaynakKonulari"].indexOf(ref[0]) === -1) return;
-      const parent = requireRow(ref[0], value);
+      const parent = isTeacherTaskCreate && ref[0] === "Ogrenciler"
+        ? find(ref[0], value)
+        : requireRow(ref[0], value);
+      if (!parent || (isTeacherTaskCreate && ref[0] === "Ogrenciler" && !inTenant(ref[0], parent))) {
+        throw new Error("Kayıt erişim yetkisi yok.");
+      }
       [SCOPE_STUDENT_FIELDS, ["resourceId", "kaynakId"]].forEach(function(names) {
         const childValue = field(row, names);
         const parentValue = field(parent, names);
@@ -4009,8 +4104,10 @@ function createAuthorizationContext(userId) {
           || field(row, SCOPE_TEACHER_FIELDS) !== teacherIds[0]) throw new Error("Öğretmen yazma yetkisi yok.");
         return row;
       }
-      if (["HaftalikPlanlar", "Gorevler", "OgrenciKaynakAtamalari"].indexOf(entity) === -1
-        || studentIds.indexOf(field(row, SCOPE_STUDENT_FIELDS)) === -1) throw new Error("Öğretmen yazma yetkisi yok.");
+      if (["HaftalikPlanlar", "Gorevler"].indexOf(entity) === -1
+        || (!isTeacherTaskCreate && studentIds.indexOf(field(row, SCOPE_STUDENT_FIELDS)) === -1)) {
+        throw new Error("Öğretmen yazma yetkisi yok.");
+      }
       if (entity === "Gorevler" && teacherIds.indexOf(field(row, SCOPE_TEACHER_FIELDS)) === -1) throw new Error("Başka öğretmenin görevi değiştirilemez.");
       if (entity === "Gorevler" && current && teacherIds.indexOf(field(current, SCOPE_TEACHER_FIELDS)) === -1) throw new Error("Başka öğretmenin görevi değiştirilemez.");
       if (entity === "Gorevler") {
@@ -4020,13 +4117,7 @@ function createAuthorizationContext(userId) {
           return ["isCompleted", "status", "completionDate", "verificationStatus", "verifiedBy", "verifiedAt", "verificationNote", "updatedAt"].indexOf(key) === -1;
         })) throw new Error("Görev güncelleme alanı yetkili değil.");
       }
-      if (entity === "OgrenciKaynakAtamalari") {
-        row.assignedByTeacherId = teacherIds[0];
-        const resource = requireRow("Kaynaklar", field(row, ["resourceId", "kaynakId"]));
-        const teacher = find("Ogretmenler", teacherIds[0]);
-        if (!teacher || field(teacher, ["branchSubjectId", "bransDersId", "subjectId"]) !== field(resource, ["subjectId", "dersId"])) throw new Error("Branş yetkisi yok.");
-        if (resource.isArchived === true || resource.isDeleted === true || resource.status === "ARCHIVED") throw new Error("Kaynak atamaya kapalı.");
-      }
+
       return row;
     }
     if (["Gorevler", "CalismaKayitlari", "TamamlananSayfalar"].indexOf(entity) === -1
@@ -4050,7 +4141,7 @@ function createAuthorizationContext(userId) {
 }
 
 function handleAuthorizedRequest(body, verifiedAssertion) {
-  const auth = createVerifiedAuthorizationContext(verifiedAssertion);
+  const auth = createVerifiedAuthorizationContext(verifiedAssertion, body.taskAuthorization);
   const action = body.action;
   const entity = body.entity;
   const data = body.data && typeof body.data === "object" && !Array.isArray(body.data) ? body.data : {};
@@ -4110,17 +4201,15 @@ function handleAuthorizedRequest(body, verifiedAssertion) {
     return result;
   }
   if (action === "student-resource-batch-create") {
-    if (entity !== "OgrenciKaynakAtamalari" || ["TEACHER", "INSTITUTE_ADMIN"].indexOf(auth.actor.role) === -1) throw new Error("Kaynak atama yetkisi yok.");
+    if (entity !== "OgrenciKaynakAtamalari" || auth.actor.role !== "INSTITUTE_ADMIN") throw new Error("Kaynak atama yetkisi yok.");
     auth.requireRow("Kaynaklar", data.resourceId);
     const studentIds = Array.isArray(data.studentIds) ? data.studentIds : [];
     studentIds.forEach(function(id) { auth.requireRow("Ogrenciler", id); });
     const assignment = Object.assign({}, data.assignment || {}, {organizationId: auth.organizationId});
-    if (auth.actor.role === "TEACHER") {
-      if (!auth.teacherIds[0]) throw new Error("Öğretmen profili bulunamadı.");
-      assignment.assignedByTeacherId = auth.teacherIds[0];
-    } else {
-      delete assignment.assignedByTeacherId;
-    }
+    assignment.assignedBy = actorId;
+    assignment.isActive = true;
+    delete assignment.assignedByTeacherId;
+    delete assignment.teacherId;
     // Validate every relationship, including institutionId/kurumId aliases.
     studentIds.forEach(function(id) { auth.write(entity, "create", Object.assign({}, assignment, {studentId: String(id), resourceId: data.resourceId})); });
     const result = createStudentResourceBatch(Object.assign({}, data, {assignment: assignment}), actorId);

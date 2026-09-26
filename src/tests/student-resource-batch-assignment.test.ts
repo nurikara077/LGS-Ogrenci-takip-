@@ -6,6 +6,7 @@ const code = readFileSync(resolve(process.cwd(), 'Code.gs'), 'utf8');
 const context = readFileSync(resolve(process.cwd(), 'src/context/AppContext.tsx'), 'utf8');
 const repository = readFileSync(resolve(process.cwd(), 'src/repositories/google/GoogleSheetsDataStore.ts'), 'utf8');
 const localRepository = readFileSync(resolve(process.cwd(), 'src/repositories/local/LocalStorageDomainRepositories.ts'), 'utf8');
+const assignmentPolicy = readFileSync(resolve(process.cwd(), 'src/utils/resourceAssignmentPolicy.ts'), 'utf8');
 
 describe('student resource batch assignment contract', () => {
   it('uses one batch API action for single and multi-student assignment', () => {
@@ -30,33 +31,32 @@ describe('student resource batch assignment contract', () => {
     expect(batch).toContain('skippedCount');
   });
 
-  it('keeps authorization, organization isolation, and resource scope checks server-side', () => {
+  it('keeps StudentResource batch assignment ADMIN-only and validates tenant/resource scope server-side', () => {
     const batchStart = code.indexOf('function createStudentResourceBatch(');
     const batchEnd = code.indexOf('\nfunction doPost', batchStart);
     const batch = code.slice(batchStart, batchEnd);
-    expect(batch).toContain('actor.role !== "TEACHER" && actor.role !== "INSTITUTE_ADMIN"');
+    expect(batch).toContain('actor.role !== "INSTITUTE_ADMIN"');
+    expect(batch).not.toContain('actor.role === "TEACHER"');
+    expect(batch).not.toContain('teacherProfile');
+    expect(batch).not.toContain('branchSubjectId');
     expect(batch).toContain('organizationId !== resourceOrganizationId');
-    expect(batch).toContain('teacherProfile');
-    expect(batch).toContain('resource.subjectId');
     expect(batch).toContain('studentProfileIds.has(studentId)');
     expect(batch).toContain('row.organizationId || row.institutionId || row.kurumId || "kurum-1"');
-    expect(batch).toContain('organizationOf(teacherProfile) !== organizationId');
     expect(batch).toContain('organizationOf(row) === organizationId');
     expect(batch).toContain('organizationOf(profile) === organizationId');
     expect(batch).toContain('organizationOf(resource)');
     expect(batch).toContain('organizationOf(actor)');
-    expect(batch).not.toContain('Bu kaynağı öğrencilere atama yetkiniz bulunmamaktadır.');
   });
 
-  it('does not require legacy teacher-resource assignments for branch-matching resources', () => {
+  it('does not grant StudentResource write authorization through teacher branches or legacy TeacherResource rows', () => {
     const authStart = code.indexOf('if (entity === "OgrenciKaynakAtamalari")');
     const authEnd = code.indexOf('return row;', authStart);
     const authorization = code.slice(authStart, authEnd);
-    expect(authorization).toContain('branchSubjectId');
-    expect(authorization).toContain('resource');
     expect(authorization).not.toContain('OgretmenKaynakAtamalari');
-    expect(context).toContain('canTeacherAccessStudent(currentUser.id, studentId)');
-    expect(context).not.toContain('hasExplicitAssignments');
+    expect(authorization).not.toContain('branchSubjectId');
+    expect(authorization).toContain('if (!admin) throw new Error("Only admins may change resource assignments.")');
+    expect(assignmentPolicy).toContain("actor.role !== 'INSTITUTE_ADMIN'");
+    expect(context).toContain('assertResourceAssignmentAdmin(currentUser)');
   });
 
   it('omits the fake teacher fallback and makes the server own assignment identity', () => {
@@ -64,7 +64,8 @@ describe('student resource batch assignment contract', () => {
     const batchStart = code.indexOf('if (action === "student-resource-batch-create")');
     const batchEnd = code.indexOf('\n  if (["create", "update", "delete"].indexOf(action)', batchStart);
     const batch = code.slice(batchStart, batchEnd);
-    expect(batch).toContain('assignment.assignedByTeacherId = auth.teacherIds[0]');
+    expect(batch).toContain('assignment.assignedBy = actorId');
+    expect(batch).not.toContain('assignment.assignedByTeacherId = auth.teacherIds[0]');
     expect(batch).toContain('delete assignment.assignedByTeacherId');
     expect(batch).toContain('{organizationId: auth.organizationId}');
   });

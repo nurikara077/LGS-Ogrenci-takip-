@@ -10,7 +10,7 @@ import {issueSession, sessionUserId} from '../../api/session';
 const alice: DataStoreScope = {userId: 'alice', role: 'STUDENT', organizationId: 'kurum-1'};
 const bob: DataStoreScope = {...alice, userId: 'bob'};
 const shared = {organizations: [], users: [], studentProfiles: [], teacherProfiles: [], teacherClassRelations: [], classes: [], subjects: [], resources: [], resourceTopics: [], studentResources: []};
-const scoped = {teacherStudentRelations: [], teacherResources: [], studentCompletedPages: [], weeklyPlans: [], dailyTasks: [], studyRecords: [], notifications: [], auditLogs: []};
+const scoped = {classResourceAssignments: [], teacherStudentRelations: [], teacherResources: [], studentCompletedPages: [], weeklyPlans: [], dailyTasks: [], studyRecords: [], notifications: [], auditLogs: []};
 const reply = (scope: DataStoreScope) => new Response(JSON.stringify({success: true, data: {...scoped, scope}}));
 afterEach(() => {vi.unstubAllGlobals(); vi.unstubAllEnvs();});
 function storage() {

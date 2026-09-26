@@ -29,6 +29,7 @@ export interface Class {
   name: string; // e.g. "8-A", "12-SAY"
   gradeLevel: number; // 8, 12, etc.
   academicYear: string;
+  isActive?: boolean;
 }
 
 export interface TeacherProfile {

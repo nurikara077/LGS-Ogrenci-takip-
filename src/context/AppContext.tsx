@@ -1,3 +1,5 @@
+import { assertResourceAssignmentAdmin, assignmentMetadata, assertAssignmentStudent, createClassAssignment } from '../utils/resourceAssignmentPolicy';
+import type { ClassResourceAssignment } from '../types';
 import {sessionScopeKey, SessionGeneration, SESSION_CHANGE_KEY, listenSessionChanges} from '../utils/sessionScope';
 import React, { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -35,6 +37,7 @@ import type { GoogleInitialSnapshot } from '../repositories/google/GoogleSheetsD
 import { createUniqueUserEmail, normalizeEmail } from '../utils/accountUtils';
 import { CANONICAL_ORGANIZATION_ID, isResourceVisibleForOrganization, normalizeOrganizationId, organizationIdsMatch, resolveWriteOrganizationId } from '../utils/organizationUtils';
 import { collectLocalWritesSince, mergeRemoteCollectionById } from '../utils/collectionUtils';
+import { canTeacherAssignResourceToStudent, createTeacherLibraryAccess } from '../utils/teacherLibraryVisibility';
 
 export interface TaskRealization {
   actualQuestions: number;
@@ -114,6 +117,7 @@ interface AppContextType {
   teacherResources: TeacherResource[];
   resourceTopics: ResourceTopic[];
   studentResources: StudentResource[];
+  classResourceAssignments: ClassResourceAssignment[];
   studentCompletedPages: StudentCompletedPage[];
   weeklyPlans: WeeklyPlan[];
   dailyTasks: DailyTask[];
@@ -195,6 +199,9 @@ interface AppContextType {
   updateResourceTopic: (topicId: string, updates: Partial<ResourceTopic>) => Promise<void>;
   deleteResourceTopic: (topicId: string) => Promise<void>;
 
+  assignResourceToClass: (resourceId: string, classId: string) => Promise<ClassResourceAssignment>;
+  getClassResourceAssignments: (resourceId: string) => Promise<ClassResourceAssignment[]>;
+  removeClassResourceAssignment: (assignmentId: string) => Promise<void>;
   assignResourceToStudent: (
     resourceId: string,
     studentId: string,
@@ -417,6 +424,8 @@ export type ScopedBootstrapSnapshot = {
   savedAt: string;
   scopeKey: string;
   stale?: boolean;
+  classResourceAssignments: ClassResourceAssignment[];
+  teacherClassRelations?: TeacherClassRelation[];
   teacherStudentRelations: TeacherStudentRelation[];
   teacherResources: TeacherResource[];
   studentCompletedPages: StudentCompletedPage[];
@@ -463,7 +472,7 @@ export function buildBootstrapScopeKey(scope?: DataStoreScope): string {
 
 /**
  * Parse + validate a serialized scoped snapshot. A snapshot missing any of the
- * eight collections, or with an unknown version, is rejected so the caller
+ * required collections, or with an unknown version, is rejected so the caller
  * keeps its last known good data instead of hydrating garbage.
  */
 function parseScopedSnapshot(raw: string): ScopedBootstrapSnapshot | undefined {
@@ -483,6 +492,8 @@ function parseScopedSnapshot(raw: string): ScopedBootstrapSnapshot | undefined {
       parsed.version !== SCOPED_SNAPSHOT_VERSION ||
       typeof parsed.savedAt !== 'string' ||
       typeof parsed.scopeKey !== 'string' ||
+      (parsed.classResourceAssignments !== undefined && !Array.isArray(parsed.classResourceAssignments)) ||
+      (parsed.teacherClassRelations !== undefined && !Array.isArray(parsed.teacherClassRelations)) ||
       collections.some((collection) => !Array.isArray(collection))
     ) {
       return undefined;
@@ -492,6 +503,8 @@ function parseScopedSnapshot(raw: string): ScopedBootstrapSnapshot | undefined {
       savedAt: parsed.savedAt,
       scopeKey: parsed.scopeKey,
       stale: isGoogleSnapshotStale({ savedAt: parsed.savedAt }),
+      classResourceAssignments: parsed.classResourceAssignments ?? [],
+      teacherClassRelations: parsed.teacherClassRelations as TeacherClassRelation[] | undefined,
       teacherStudentRelations: parsed.teacherStudentRelations as TeacherStudentRelation[],
       teacherResources: parsed.teacherResources as TeacherResource[],
       studentCompletedPages: parsed.studentCompletedPages as StudentCompletedPage[],
@@ -627,7 +640,7 @@ export function resolveCompletedPagesWithStudyRecords(
 }
 
 /**
- * Cache-first hydration source for the eight role-scoped collections: the last
+ * Cache-first hydration source for the role-scoped collections: the last
  * known good snapshot, or clean empty collections when no cache exists. A
  * reload and a fresh login read from exactly the same source, so a returning
  * user never waits for the scopedSnapshot network round trip and a different
@@ -638,6 +651,7 @@ export function scopedCollectionsFromSnapshot(
 ): ScopedBootstrapPayload {
   if (!snapshot) {
     return {
+      classResourceAssignments: [],
       teacherStudentRelations: [],
       teacherResources: [],
       studentCompletedPages: [],
@@ -649,6 +663,7 @@ export function scopedCollectionsFromSnapshot(
     };
   }
   return {
+    classResourceAssignments: snapshot.classResourceAssignments ?? [],
     teacherStudentRelations: snapshot.teacherStudentRelations,
     teacherResources: snapshot.teacherResources,
     studentCompletedPages: resolveCompletedPagesWithStudyRecords(
@@ -1126,6 +1141,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   });
   const [teacherClassRelations, setTeacherClassRelations] = useState<TeacherClassRelation[]>(() => loadLocalArray('tcr', initialTeacherClassRelations));
   const [teacherStudentRelations, setTeacherStudentRelations] = useState<TeacherStudentRelation[]>(() => loadLocalArray('tsr', initialTeacherStudentRelations));
+  const [classResourceAssignments, setClassResourceAssignments] = useState<ClassResourceAssignment[]>([]);
   const [resources, setResources] = useState<Resource[]>(() => loadLocalArray('resources', initialResources));
   const [teacherResources, setTeacherResources] = useState<TeacherResource[]>(() => loadLocalArray('teacherResources', initialTeacherResources));
   const [resourceTopics, setResourceTopics] = useState<ResourceTopic[]>(() => loadLocalArray('topics', initialResourceTopics));
@@ -1185,6 +1201,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setHydratedScopedKey(scopeKey);
     const snapshot = scopeKey ? readStoredScopedSnapshot(scopeKey) : undefined;
     const collections = scopedCollectionsFromSnapshot(snapshot);
+    setClassResourceAssignments(collections.classResourceAssignments);
+    if (scopeKey.startsWith('TEACHER:')) {
+      setTeacherClassRelations(snapshot?.teacherClassRelations ?? []);
+    } else if (snapshot?.teacherClassRelations) {
+      setTeacherClassRelations(snapshot.teacherClassRelations);
+    }
     setTeacherStudentRelations(collections.teacherStudentRelations);
     setTeacherResources(collections.teacherResources);
     setStudentCompletedPages(collections.studentCompletedPages);
@@ -1626,6 +1648,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     void loadScopedSnapshot(bootstrapScope).then((snapshot) => {
       if (cancelled || scopedBootstrapScopeRef.current !== requestedScopeKey) return;
       const scopedPages = resolveCompletedPagesWithStudyRecords(snapshot.studentCompletedPages, snapshot.studyRecords);
+      setClassResourceAssignments(snapshot.classResourceAssignments ?? []);
+      if (snapshot.teacherClassRelations !== undefined) {
+        setTeacherClassRelations(snapshot.teacherClassRelations);
+      }
       setTeacherStudentRelations(snapshot.teacherStudentRelations);
       setTeacherResources(snapshot.teacherResources);
       setWeeklyPlans(snapshot.weeklyPlans);
@@ -1635,6 +1661,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       setAuditLogs(snapshot.auditLogs);
       setStudentCompletedPages(scopedPages);
       storeScopedSnapshot({
+        classResourceAssignments: snapshot.classResourceAssignments ?? [],
+        ...(snapshot.teacherClassRelations !== undefined
+          ? {teacherClassRelations: snapshot.teacherClassRelations}
+          : {}),
         teacherStudentRelations: snapshot.teacherStudentRelations,
         teacherResources: snapshot.teacherResources,
         studentCompletedPages: scopedPages,
@@ -1665,6 +1695,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     if (!IS_GOOGLE_SHEETS_PROVIDER || googleSnapshotRevision === 0) return;
     if (!bootstrapScopeKey || hydratedScopedKey !== bootstrapScopeKey || !readStoredScopedSnapshot(bootstrapScopeKey)) return;
     storeScopedSnapshot({
+      classResourceAssignments,
+      ...(bootstrapScope?.role === 'TEACHER' ? {teacherClassRelations} : {}),
       teacherStudentRelations,
       teacherResources,
       studentCompletedPages,
@@ -1677,7 +1709,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   }, [
     googleSnapshotRevision,
     bootstrapScopeKey,
+    bootstrapScope?.role,
     hydratedScopedKey,
+    classResourceAssignments,
     teacherStudentRelations,
     teacherResources,
     studentCompletedPages,
@@ -2219,99 +2253,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     teacherId: string,
     assignedBy?: string
   ): TeacherResource => {
-    const assignerUser = assignedBy ? users.find((u) => u.id === assignedBy) : currentUser;
-    if (assignerUser && assignerUser.role !== 'INSTITUTE_ADMIN') {
-      throw new Error('Yalnızca kurum yöneticisi öğretmenlere kaynak atayabilir.');
-    }
-
-    const res = resources.find((r) => r.id === resourceId);
-    if (!res) {
-      throw new Error('Kaynak bulunamadı.');
-    }
-
-    if (res.isArchived || res.status === 'ARCHIVED') {
-      throw new Error('Arşivlenmiş bir kaynak öğretmene atanamaz.');
-    }
-
-    const tp = teacherProfiles.find((t) => t.id === teacherId || t.userId === teacherId);
-    if (!tp) {
-      throw new Error('Öğretmen profili bulunamadı.');
-    }
-
-    const teacherUser = users.find((u) => u.id === tp.userId);
-    const targetOrgId = normalizeOrganizationId(teacherUser?.organizationId)
-      ?? normalizeOrganizationId(assignerUser?.organizationId)
-      ?? CANONICAL_ORGANIZATION_ID;
-
-    if (!isResourceVisibleForOrganization(res, targetOrgId)) {
-      throw new Error('Farklı bir kuruma ait kaynak atanamaz.');
-    }
-
-    if (tp.branchSubjectId && res.subjectId && tp.branchSubjectId !== res.subjectId) {
-      throw new Error('Bir kaynak yalnızca kendi branşındaki öğretmenlere atanabilir.');
-    }
-
-    const assignedById = assignerUser?.id || currentUser.id;
-    const nowStr = new Date().toISOString();
-
-    const existingTeacherResource = teacherResources.find(
-      (tr) => tr.teacherId === tp.id && tr.resourceId === resourceId
-    );
-
-    const trRecord: TeacherResource = existingTeacherResource
-      ? {
-        ...existingTeacherResource,
-        isActive: true,
-        assignedBy: assignedById,
-        assignedAt: nowStr,
-        updatedAt: nowStr,
-      }
-      : {
-        id: `tr-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
-        institutionId: targetOrgId,
-        organizationId: targetOrgId,
-        teacherId: tp.id,
-        resourceId,
-        assignedBy: assignedById,
-        assignedAt: nowStr,
-        isActive: true,
-        createdAt: nowStr,
-      };
-
-    setTeacherResources((prev) => (existingTeacherResource
-      ? prev.map((tr) => (tr.id === existingTeacherResource.id ? trRecord : tr))
-      : [...prev, trRecord]));
-
-    // Bootstrap V3: öğretmen kaynak ataması OgretmenKaynakAtamalari sekmesine yazılır.
-    if (existingTeacherResource) {
-      persistScopedUpdate('teacherResources', trRecord.id, {
-        isActive: true,
-        assignedBy: assignedById,
-        assignedAt: nowStr,
-        updatedAt: nowStr,
-      }, () => {
-        setTeacherResources((prev) => prev.map(
-          (tr) => (tr.id === existingTeacherResource.id ? existingTeacherResource : tr)
-        ));
-      });
-    } else {
-      persistScopedCreate('teacherResources', trRecord, () => {
-        setTeacherResources((prev) => prev.filter((tr) => tr.id !== trRecord.id));
-      });
-    }
-
-    addAuditLog({
-      actorId: assignedById,
-      actorName: assignerUser?.fullName || 'Kurum Yöneticisi',
-      actorRole: assignerUser?.role || 'INSTITUTE_ADMIN',
-      action: 'RESOURCE_ASSIGNED_TO_TEACHER',
-      targetType: 'TEACHER_RESOURCE',
-      targetId: resourceId,
-      newValue: { teacherId: tp.id, resourceId, assignedBy: assignedById },
-      note: `"${res.title}" kaynağı ${teacherUser?.fullName || 'öğretmene'} atandı.`,
-    });
-
-    return trRecord;
+    assertResourceAssignmentAdmin(currentUser);
+    throw new Error('Manuel öğretmen kaynak ataması artık desteklenmiyor.');
   };
 
   const unassignResourceFromTeacher = (resourceId: string, teacherId: string) => {
@@ -2659,6 +2602,50 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       });
   };
 
+  const assignResourceToClass = async (resourceId: string, classId: string): Promise<ClassResourceAssignment> => {
+    const assignment = createClassAssignment(currentUser, resources.find((r) => r.id === resourceId), classes.find((c) => c.id === classId));
+    const existing = await dataStore.classResourceAssignments.getAll((item) =>
+      item.organizationId === assignment.organizationId && item.classId === classId && item.resourceId === resourceId && item.isActive
+    );
+    if (existing.length) {
+      setClassResourceAssignments((previous) => [
+        ...previous.filter((item) => item.id !== existing[0].id),
+        existing[0],
+      ]);
+      return existing[0];
+    }
+    const persisted = await dataStore.classResourceAssignments.create(assignment);
+    markGoogleSnapshotDirty();
+    setClassResourceAssignments((previous) => [
+      ...previous.filter((item) => item.id !== persisted.id),
+      persisted,
+    ]);
+    return persisted;
+  };
+
+  const getClassResourceAssignments = async (resourceId: string): Promise<ClassResourceAssignment[]> => {
+    assertResourceAssignmentAdmin(currentUser);
+    const organizationId = resolveWriteOrganizationId(currentUser.organizationId);
+    return dataStore.classResourceAssignments.getAll((item) =>
+      item.resourceId === resourceId
+      && item.isActive
+      && organizationIdsMatch(item.organizationId, organizationId)
+    );
+  };
+
+  const removeClassResourceAssignment = async (assignmentId: string): Promise<void> => {
+    assertResourceAssignmentAdmin(currentUser);
+    const assignment = await dataStore.classResourceAssignments.getById(assignmentId);
+    if (!assignment) throw new Error('Sınıf kaynak ataması bulunamadı.');
+    if (!assignment.isActive) throw new Error('Sınıf kaynak ataması zaten pasif.');
+    if (!organizationIdsMatch(assignment.organizationId, currentUser.organizationId)) {
+      throw new Error('Başka kuruma ait sınıf kaynak ataması kaldırılamaz.');
+    }
+    await dataStore.classResourceAssignments.update(assignmentId, { isActive: false });
+    markGoogleSnapshotDirty();
+    setClassResourceAssignments((previous) => previous.filter((item) => item.id !== assignmentId));
+  };
+
   // Assign resource to student with independent scope (Requirement 3)
   const assignResourceToStudentInternal = async (
     resourceId: string,
@@ -2669,15 +2656,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     dailyQuestionTarget?: number,
     description?: string
   ): Promise<{ assignment: StudentResource; created: boolean }> => {
+    assertResourceAssignmentAdmin(currentUser);
     const res = resources.find((r) => r.id === resourceId);
+    const metadata = assignmentMetadata(currentUser, res);
     if (!res) throw new Error('Kaynak bulunamadı.');
     if (res.isArchived || res.status === 'ARCHIVED') {
       throw new Error('Arşivlenmiş bir kaynak öğrenciye atanamaz.');
     }
-    if (currentUser.role === 'TEACHER' && !canTeacherAccessResource(currentUser.id, resourceId)) {
-      throw new Error('Yetkisiz işlem: Bu kaynağı öğrenciye atama yetkiniz bulunmamaktadır.');
-    }
 
+
+    assertAssignmentStudent(currentUser, studentProfiles.find((s) => s.id === studentId), users);
     const localExistingAssignment = studentResources.find(
       (assignment) => assignment.studentId === studentId
         && assignment.resourceId === resourceId
@@ -2685,13 +2673,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     );
     if (localExistingAssignment) return { assignment: localExistingAssignment, created: false };
 
-    const currentTeacherProfile = teacherProfiles.find((tp) => tp.userId === currentUser.id);
 
     const sStart = startPage ?? (res?.startPage || 1);
     const sEnd = endPage ?? (res?.endPage || res?.totalPages || 100);
 
     const assignmentData = {
-      ...(currentTeacherProfile?.id ? { assignedByTeacherId: currentTeacherProfile.id } : {}),
+      ...metadata,
       assignedStartPage: Math.min(sStart, sEnd),
       assignedEndPage: Math.max(sStart, sEnd),
       targetDate,
@@ -2759,29 +2746,21 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       description?: string;
     }
   ): Promise<{ assigned: StudentResource[]; skipped: number }> => {
+    assertResourceAssignmentAdmin(currentUser);
     const res = resources.find((r) => r.id === resourceId);
+    const metadata = assignmentMetadata(currentUser, res);
     if (!res) throw new Error('Kaynak bulunamadı.');
     if (res.isArchived || res.status === 'ARCHIVED') {
       throw new Error('Arşivlenmiş bir kaynak öğrenciye atanamaz.');
     }
-    if (currentUser.role === 'TEACHER' && !canTeacherAccessResource(currentUser.id, resourceId)) {
-      throw new Error('Yetkisiz işlem: Bu kaynağı öğrenciye atama yetkiniz bulunmamaktadır.');
-    }
+
 
     const uniqueStudentIds = Array.from(new Set(studentIds));
-    if (currentUser.role === 'TEACHER') {
-      const unauthorizedStudentId = uniqueStudentIds.find(
-        (studentId) => !canTeacherAccessStudent(currentUser.id, studentId)
-      );
-      if (unauthorizedStudentId) {
-        throw new Error('Bu öğrenciye kaynak atama yetkiniz bulunmamaktadır.');
-      }
-    }
-    const currentTeacherProfile = teacherProfiles.find((tp) => tp.userId === currentUser.id);
+    uniqueStudentIds.forEach((id) => assertAssignmentStudent(currentUser, studentProfiles.find((s) => s.id === id), users));
     const sStart = options.startPage ?? (res.startPage || 1);
     const sEnd = options.endPage ?? (res.endPage || res.totalPages || 100);
     const assignmentData = {
-      ...(currentTeacherProfile?.id ? { assignedByTeacherId: currentTeacherProfile.id } : {}),
+      ...metadata,
       assignedStartPage: Math.min(sStart, sEnd),
       assignedEndPage: Math.max(sStart, sEnd),
       targetDate: options.targetDate,
@@ -2818,12 +2797,22 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const updateStudentResource = async (studentResourceId: string, updates: Partial<StudentResource>): Promise<void> => {
+    assertResourceAssignmentAdmin(currentUser);
+    const assignment = studentResources.find((item) => item.id === studentResourceId);
+    if (!assignment) throw new Error('Kaynak ataması bulunamadı.');
+    assertAssignmentStudent(currentUser, studentProfiles.find((s) => s.id === assignment.studentId), users);
+    const allowed = ['assignedStartPage', 'assignedEndPage', 'targetDate', 'dailyQuestionTarget', 'description', 'status'];
+    if (Object.keys(updates).some((key) => !allowed.includes(key))) throw new Error('Atama kimliği ve hedefi değiştirilemez.');
     const persistedStudentResource = await dataStore.studentResources.update(studentResourceId, updates);
     markGoogleSnapshotDirty();
     setStudentResources((prev) => prev.map((sr) => (sr.id === studentResourceId ? persistedStudentResource : sr)));
   };
 
   const removeStudentResource = async (studentResourceId: string): Promise<void> => {
+    assertResourceAssignmentAdmin(currentUser);
+    const assignment = studentResources.find((item) => item.id === studentResourceId);
+    if (!assignment) throw new Error('Kaynak ataması bulunamadı.');
+    assertAssignmentStudent(currentUser, studentProfiles.find((s) => s.id === assignment.studentId), users);
     await dataStore.studentResources.delete(studentResourceId);
     markGoogleSnapshotDirty();
     setStudentResources((prev) => prev.filter((sr) => sr.id !== studentResourceId));
@@ -2958,13 +2947,26 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       }
 
       // Öğretmen kaynak yetkilendirme kontrolü (FAZ 4)
-      const user = users.find((u) => u.id === teacherUserId);
-      if (user?.role === 'TEACHER') {
-        const canAccess = canTeacherAccessResource(teacherUserId, taskData.resourceId);
-        if (!canAccess) {
+      const actorUser = users.find((u) => u.id === teacherUserId);
+      const isTeacher = actorUser?.role === 'TEACHER';
+      if (isTeacher && actorUser) {
+        const teacherProfile = teacherProfiles.find((profile) => profile.userId === actorUser.id);
+        const access = createTeacherLibraryAccess({
+          teacher: actorUser,
+          teacherProfile,
+          resources,
+          classes,
+          teacherClassRelations,
+          classResourceAssignments,
+          studentProfiles,
+          users,
+          studentResources,
+          teacherStudentRelations,
+        });
+        if (!canTeacherAssignResourceToStudent(access, taskData.resourceId, taskData.studentId)) {
           return {
             isValid: false,
-            error: 'Bu kaynağı kullanarak görev oluşturma yetkiniz yok. Kaynak size atanmamış veya aktif değil.',
+            error: 'Bu kaynak, seçilen öğrenci için size atanmış erişim kapsamında değildir.',
           };
         }
       }
@@ -2978,11 +2980,17 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       }
 
       // Öğrenciye atanmış kaynak kontrolü
-      const studentRes = studentResources.find(
-        (sr) => sr.studentId === taskData.studentId && sr.resourceId === taskData.resourceId
+      const studentRes = studentResources.find((sr) =>
+        sr.studentId === taskData.studentId
+        && sr.resourceId === taskData.resourceId
+        && (!isTeacher || (
+          sr.status === 'ACTIVE'
+          && sr.isActive !== false
+          && (sr.organizationId === undefined || organizationIdsMatch(sr.organizationId, actorUser?.organizationId))
+        ))
       );
 
-      if (!studentRes) {
+      if (!studentRes && !isTeacher) {
         return {
           isValid: false,
           error: `"${res.title}" kaynağı bu öğrenciye henüz atanmamıştır. Görev vermeden önce kaynağı öğrencinin kaynaklarına ekleyiniz.`,
@@ -2997,14 +3005,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           };
         }
 
-        if (
-          !taskData.autoExpandScope &&
-          (taskData.startPage < studentRes.assignedStartPage ||
-            taskData.endPage > studentRes.assignedEndPage)
-        ) {
+        const scopeStartPage = studentRes?.assignedStartPage ?? res.startPage ?? 1;
+        const scopeEndPage = studentRes?.assignedEndPage ?? res.endPage ?? res.totalPages ?? 100;
+        if (!taskData.autoExpandScope && (
+          taskData.startPage < scopeStartPage || taskData.endPage > scopeEndPage
+        )) {
           return {
             isValid: false,
-            error: `Seçtiğiniz sayfa aralığı (${taskData.startPage}-${taskData.endPage}), öğrencinin atanmış kaynak kapsamı (${studentRes.assignedStartPage}-${studentRes.assignedEndPage}) dışındadır!`,
+            error: studentRes
+              ? `Seçtiğiniz sayfa aralığı (${taskData.startPage}-${taskData.endPage}), öğrencinin atanmış kaynak kapsamı (${scopeStartPage}-${scopeEndPage}) dışındadır!`
+              : `Seçtiğiniz sayfa aralığı (${taskData.startPage}-${taskData.endPage}), kaynağın sayfa aralığı (${scopeStartPage}-${scopeEndPage}) dışındadır!`,
           };
         }
 
@@ -3376,23 +3386,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       throw new Error('Öğrencilerin görev oluşturma yetkisi bulunmamaktadır. Görev atamaları yalnızca öğretmen veya yöneticiler tarafından yapılabilir.');
     }
 
-    // If autoExpandScope is requested and resource is assigned, expand student's scope if pages are outside
-    if (taskData.resourceId && taskData.startPage !== undefined && taskData.endPage !== undefined && taskData.autoExpandScope) {
-      const studentRes = studentResources.find(
-        (sr) => sr.studentId === taskData.studentId && sr.resourceId === taskData.resourceId
-      );
-      if (studentRes) {
-        const newStart = Math.min(studentRes.assignedStartPage, taskData.startPage);
-        const newEnd = Math.max(studentRes.assignedEndPage, taskData.endPage);
-        if (newStart !== studentRes.assignedStartPage || newEnd !== studentRes.assignedEndPage) {
-          updateStudentResource(studentRes.id, {
-            assignedStartPage: newStart,
-            assignedEndPage: newEnd,
-          });
-        }
-      }
-    }
-
     const val = validateTaskCreation(currentUser.id, taskData);
     if (!val.isValid) {
       throw new Error(val.error || 'Görev oluşturma kurallara uygun değil.');
@@ -3461,31 +3454,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       if (!tp || task.teacherId !== tp.id) {
         throw new Error('Yalnızca kendi sorumluluğunuzdaki görevleri revize edebilirsiniz.');
       }
-      if (updates.resourceId && !canTeacherAccessResource(currentUser.id, updates.resourceId)) {
-        throw new Error('Yetkiniz olmayan bir kaynağa görev revize edemezsiniz.');
-      }
       if (updates.studentId && !canTeacherAccessStudent(currentUser.id, updates.studentId)) {
         throw new Error('Sorumluluğunuzda olmayan bir öğrenciye görev revize edemezsiniz.');
       }
     }
 
     const merged = { ...task, ...updates };
-
-    if (merged.resourceId && merged.startPage !== undefined && merged.endPage !== undefined && updates.autoExpandScope) {
-      const studentRes = studentResources.find(
-        (sr) => sr.studentId === merged.studentId && sr.resourceId === merged.resourceId
-      );
-      if (studentRes) {
-        const newStart = Math.min(studentRes.assignedStartPage, merged.startPage);
-        const newEnd = Math.max(studentRes.assignedEndPage, merged.endPage);
-        if (newStart !== studentRes.assignedStartPage || newEnd !== studentRes.assignedEndPage) {
-          updateStudentResource(studentRes.id, {
-            assignedStartPage: newStart,
-            assignedEndPage: newEnd,
-          });
-        }
-      }
-    }
 
     const val = validateTaskCreation(currentUser.id, { ...merged, excludeTaskId: taskId });
     if (!val.isValid) {
@@ -4122,6 +4096,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const assignTeacherToClass = async (teacherId: string, classId: string, subjectId: string): Promise<TeacherClassRelation> => {
+    if (currentUser.role !== 'INSTITUTE_ADMIN' || currentUser.isActive === false) {
+      throw new Error('Öğretmen-sınıf ilişkisini yalnızca kurum yöneticisi değiştirebilir.');
+    }
     const organizationId = resolveWriteOrganizationId(currentUser.organizationId);
     const teacherProfile = teacherProfiles.find((profile) => profile.id === teacherId);
     if (!teacherProfile?.branchSubjectId) {
@@ -4219,6 +4196,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const removeTeacherFromClass = async (relationId: string): Promise<void> => {
+    if (currentUser.role !== 'INSTITUTE_ADMIN' || currentUser.isActive === false) {
+      throw new Error('Öğretmen-sınıf ilişkisini yalnızca kurum yöneticisi değiştirebilir.');
+    }
     const relation = teacherClassRelations.find((item) => item.id === relationId);
     if (!relation) throw new Error('Öğretmen sınıf ataması bulunamadı.');
 
@@ -4787,6 +4767,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         addResourceTopic,
         updateResourceTopic,
         deleteResourceTopic,
+        assignResourceToClass,
+        getClassResourceAssignments,
+        removeClassResourceAssignment,
         assignResourceToStudent,
         assignResourceToMultipleStudents,
         updateStudentResource,

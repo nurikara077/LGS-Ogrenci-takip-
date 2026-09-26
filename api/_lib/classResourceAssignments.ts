@@ -1,0 +1,215 @@
+import type {ClassResourceAssignment} from '../../src/types.js';
+import {requireSupabaseActor, requireSupabaseAdminActor} from './supabaseActor.js';
+import {getSupabaseServerClient} from './supabase.js';
+import {teacherClassRelationsForTeacherRead} from './teacherClassRelations.js';
+
+const ASSIGNMENT_COLUMNS =
+  'id,organization_id,class_id,resource_id,assigned_by,is_active,assigned_at,created_at,updated_at';
+
+export interface CreateClassResourceAssignmentInput {
+  classId: string;
+  resourceId: string;
+}
+
+type AssignmentRow = {
+  id: string;
+  organization_id: string;
+  class_id: string;
+  resource_id: string;
+  assigned_by: string | null;
+  is_active: boolean;
+  assigned_at: string;
+  created_at: string;
+  updated_at: string;
+};
+
+type TenantRecord = {
+  id: string;
+  organization_id: string;
+};
+
+function requiredId(value: string, label: string): string {
+  const id = value.trim();
+  if (!id) throw new Error(`${label} is required.`);
+  return id;
+}
+
+function tenantRecord(data: unknown, label: string): TenantRecord {
+  if (
+    !data
+    || typeof data !== 'object'
+    || !('id' in data)
+    || !('organization_id' in data)
+    || typeof data.id !== 'string'
+    || typeof data.organization_id !== 'string'
+  ) {
+    throw new Error(`${label} was not found in the ADMIN's organization.`);
+  }
+  return {id: data.id, organization_id: data.organization_id};
+}
+
+function toClassResourceAssignment(data: unknown): ClassResourceAssignment {
+  if (!data || typeof data !== 'object') {
+    throw new Error('Supabase returned an invalid class resource assignment.');
+  }
+  const row = data as Partial<AssignmentRow>;
+  if (
+    typeof row.id !== 'string'
+    || typeof row.organization_id !== 'string'
+    || typeof row.class_id !== 'string'
+    || typeof row.resource_id !== 'string'
+    || (row.assigned_by !== null && typeof row.assigned_by !== 'string')
+    || typeof row.is_active !== 'boolean'
+    || typeof row.assigned_at !== 'string'
+    || typeof row.created_at !== 'string'
+    || typeof row.updated_at !== 'string'
+  ) {
+    throw new Error('Supabase returned an invalid class resource assignment.');
+  }
+
+  return {
+    id: row.id,
+    organizationId: row.organization_id,
+    classId: row.class_id,
+    resourceId: row.resource_id,
+    assignedBy: row.assigned_by,
+    isActive: row.is_active,
+    assignedAt: row.assigned_at,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  };
+}
+
+function throwDatabaseError(error: unknown, operation: string): never {
+  if (
+    error
+    && typeof error === 'object'
+    && 'code' in error
+    && error.code === '23505'
+  ) {
+    throw new Error('An active assignment already exists for this class and resource.');
+  }
+  throw new Error(`Class resource assignment ${operation} failed.`);
+}
+
+export async function listClassResourceAssignments(
+  sessionUserId: string,
+): Promise<ClassResourceAssignment[]> {
+  const actor = await requireSupabaseActor(sessionUserId);
+  if (actor.role === 'STUDENT') {
+    return [];
+  }
+
+  const supabase = getSupabaseServerClient();
+  if (actor.role === 'TEACHER') {
+    const relations = await teacherClassRelationsForTeacherRead(actor);
+    const relationClassIds = Array.from(new Set(relations.map((relation) => relation.classId)));
+    if (relationClassIds.length === 0) return [];
+
+    const {data, error} = await supabase
+      .from('class_resource_assignments')
+      .select(ASSIGNMENT_COLUMNS)
+      .eq('organization_id', actor.organizationId)
+      .eq('is_active', true)
+      .in('class_id', relationClassIds);
+
+    if (error) throwDatabaseError(error, 'list');
+    if (!Array.isArray(data)) {
+      throw new Error('Supabase returned an invalid class resource assignment list.');
+    }
+    return data.map(toClassResourceAssignment);
+  }
+
+  const {data, error} = await supabase
+    .from('class_resource_assignments')
+    .select(ASSIGNMENT_COLUMNS)
+    .eq('organization_id', actor.organizationId)
+    .eq('is_active', true);
+
+  if (error) throwDatabaseError(error, 'list');
+  if (!Array.isArray(data)) {
+    throw new Error('Supabase returned an invalid class resource assignment list.');
+  }
+  return data.map(toClassResourceAssignment);
+}
+
+export async function createClassResourceAssignment(
+  sessionUserId: string,
+  input: CreateClassResourceAssignmentInput,
+): Promise<ClassResourceAssignment> {
+  const actor = await requireSupabaseAdminActor(sessionUserId);
+  const classId = requiredId(input.classId, 'classId');
+  const resourceId = requiredId(input.resourceId, 'resourceId');
+  const supabase = getSupabaseServerClient();
+
+  const classResult = await supabase
+    .from('classes')
+    .select('id,organization_id,is_active')
+    .eq('id', classId)
+    .eq('organization_id', actor.organizationId)
+    .maybeSingle();
+  if (classResult.error) throw new Error('Class lookup failed.');
+  const classRecord = tenantRecord(classResult.data, 'Class');
+  if (classRecord.id !== classId || classRecord.organization_id !== actor.organizationId) {
+    throw new Error("Class was not found in the ADMIN's organization.");
+  }
+  if (classResult.data.is_active !== true) {
+    throw new Error('Inactive classes cannot receive resource assignments.');
+  }
+
+  const resourceResult = await supabase
+    .from('resources')
+    .select('id,organization_id,status,is_deleted')
+    .eq('id', resourceId)
+    .eq('organization_id', actor.organizationId)
+    .maybeSingle();
+  if (resourceResult.error) throw new Error('Resource lookup failed.');
+  const resourceRecord = tenantRecord(resourceResult.data, 'Resource');
+  if (resourceRecord.id !== resourceId || resourceRecord.organization_id !== actor.organizationId) {
+    throw new Error("Resource was not found in the ADMIN's organization.");
+  }
+  if (resourceResult.data.status !== 'ACTIVE' || resourceResult.data.is_deleted !== false) {
+    throw new Error('Inactive or deleted resources cannot be assigned.');
+  }
+
+  const {data, error} = await supabase
+    .from('class_resource_assignments')
+    .insert({
+      id: `cra-${crypto.randomUUID()}`,
+      organization_id: actor.organizationId,
+      class_id: classRecord.id,
+      resource_id: resourceRecord.id,
+      assigned_by: actor.id,
+      is_active: true,
+    })
+    .select(ASSIGNMENT_COLUMNS)
+    .single();
+
+  if (error) throwDatabaseError(error, 'create');
+  return toClassResourceAssignment(data);
+}
+
+export async function deactivateClassResourceAssignment(
+  sessionUserId: string,
+  assignmentId: string,
+): Promise<ClassResourceAssignment> {
+  const actor = await requireSupabaseAdminActor(sessionUserId);
+  const id = requiredId(assignmentId, 'assignmentId');
+  const {data, error} = await getSupabaseServerClient()
+    .from('class_resource_assignments')
+    .update({
+      is_active: false,
+      updated_at: new Date().toISOString(),
+    })
+    .eq('id', id)
+    .eq('organization_id', actor.organizationId)
+    .eq('is_active', true)
+    .select(ASSIGNMENT_COLUMNS)
+    .maybeSingle();
+
+  if (error) throwDatabaseError(error, 'deactivate');
+  if (!data) {
+    throw new Error('Active class resource assignment was not found in the ADMIN’s organization.');
+  }
+  return toClassResourceAssignment(data);
+}

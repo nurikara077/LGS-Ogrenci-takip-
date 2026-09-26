@@ -43,4 +43,17 @@ describe('teacher-class assignment security', () => {
     expect(code).toContain('teacherBranchSubjectId !== subjectId');
     expect(code).toContain('Bu öğretmen bu şubeye zaten atanmış.');
   });
+
+  it('guards class relation creation and removal to active institute admins', () => {
+    const appContext = readFileSync(resolve(process.cwd(), 'src/context/AppContext.tsx'), 'utf8');
+    const createStart = appContext.indexOf('const assignTeacherToClass = async');
+    const createEnd = appContext.indexOf('const assignTeacherToStudent = async', createStart);
+    const removeStart = appContext.indexOf('const removeTeacherFromClass = async');
+    const removeEnd = appContext.indexOf('// RBAC and Teacher Scope', removeStart);
+
+    expect(appContext.slice(createStart, createEnd))
+      .toContain("if (currentUser.role !== 'INSTITUTE_ADMIN' || currentUser.isActive === false)");
+    expect(appContext.slice(removeStart, removeEnd))
+      .toContain("if (currentUser.role !== 'INSTITUTE_ADMIN' || currentUser.isActive === false)");
+  });
 });

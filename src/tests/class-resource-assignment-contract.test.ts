@@ -1,14 +1,26 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { ClassResourceAssignment } from '../types';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import type { ClassResourceAssignment, TeacherClassRelation, User } from '../types';
 import type { DataStoreScope } from '../repositories/interfaces/IRepository';
 import { GoogleSheetsDataStore } from '../repositories/google/GoogleSheetsDataStore';
 import { LocalStorageDataStore } from '../repositories/local/LocalStorageDataStore';
+import { assertResourceAssignmentAdmin } from '../utils/resourceAssignmentPolicy';
 
 const assignment: ClassResourceAssignment = {
   id: 'cra-test', organizationId: 'org-test', classId: 'class-test',
   resourceId: 'resource-test', assignedBy: null, isActive: true,
   assignedAt: '2026-09-26T00:00:00Z', createdAt: '2026-09-26T00:00:00Z',
   updatedAt: '2026-09-26T00:00:00Z',
+};
+const teacherClassRelation: TeacherClassRelation = {
+  id: 'tcr-test',
+  teacherId: 'teacher-profile-test',
+  classId: 'class-test',
+  subjectId: 'subject-test',
+  organizationId: 'org-test',
+  isActive: true,
+  createdAt: '2026-09-26T00:00:00Z',
 };
 
 afterEach(() => vi.unstubAllGlobals());
@@ -27,33 +39,183 @@ describe('class resource assignment provider contract', () => {
     await expect(store.classResourceAssignments.getAll()).resolves.toEqual([]);
   });
 
-  it('returns empty Sheets reads and rejects all writes without network or local fallback', async () => {
+  it('supports admin-only class assignment deactivation without changing student assignments', async () => {
+    const appContext = readFileSync(resolve(process.cwd(), 'src/context/AppContext.tsx'), 'utf8');
+    const resourcesView = readFileSync(resolve(process.cwd(), 'src/components/teacher/ResourcesView.tsx'), 'utf8');
+    const removeStart = appContext.indexOf('const removeClassResourceAssignment =');
+    const removeEnd = appContext.indexOf('\n  // Assign resource to student', removeStart);
+    const removeMethod = appContext.slice(removeStart, removeEnd);
+    const store = new LocalStorageDataStore('class_assignment_deactivation_test');
+    await store.classResourceAssignments.resetToInitial();
+    await store.studentResources.resetToInitial();
+    await store.classResourceAssignments.create(assignment);
+    const studentAssignment = {
+      id: 'sr-test',
+      studentId: 'student-test',
+      resourceId: assignment.resourceId,
+      assignedByTeacherId: '',
+      assignedStartPage: 1,
+      assignedEndPage: 5,
+      status: 'ACTIVE' as const,
+      assignedAt: assignment.assignedAt,
+    };
+    await store.studentResources.create(studentAssignment);
+    const persisted = await store.classResourceAssignments.update(assignment.id, { isActive: false });
+
+    expect(persisted.isActive).toBe(false);
+    await expect(store.classResourceAssignments.getById(assignment.id)).resolves.toMatchObject({ isActive: false });
+    await expect(store.studentResources.getById(studentAssignment.id)).resolves.toEqual(studentAssignment);
+
+    expect(removeMethod).toContain('assertResourceAssignmentAdmin(currentUser)');
+    expect(removeMethod).toContain('getById(assignmentId)');
+    expect(removeMethod).toContain('organizationIdsMatch(assignment.organizationId, currentUser.organizationId)');
+    expect(removeMethod).toContain('if (!organizationIdsMatch(assignment.organizationId, currentUser.organizationId))');
+    expect(removeMethod).toContain('update(assignmentId, {');
+    expect(removeMethod).toContain('isActive: false');
+    expect(removeMethod).toContain('update(assignmentId, { isActive: false })');
+    expect(removeMethod).not.toContain('updatedAt');
+    expect(removeMethod).toContain('markGoogleSnapshotDirty()');
+    expect(resourcesView).toContain('isInstituteAdmin && (');
+    expect(resourcesView).toContain('onClick={() => void handleRemoveClassAssignment(assignment)}');
+    expect(resourcesView).toContain('await removeClassResourceAssignment(assignment.id)');
+    expect(resourcesView).not.toContain('removeStudentResource(assignment.id)');
+
+    const actor = (id: string, role: User['role']): User => ({
+      id, role, email: `${id}@example.test`, fullName: id, createdAt: '', isActive: true,
+    });
+    expect(() => assertResourceAssignmentAdmin(actor('admin-test', 'INSTITUTE_ADMIN'))).not.toThrow();
+    expect(() => assertResourceAssignmentAdmin(actor('teacher-test', 'TEACHER'))).toThrow();
+  });
+
+  it('routes class assignment listing to the Supabase action and returns backend records', async () => {
+    const fetchMock = vi.fn(async () => ({
+      ok: true,
+      text: async () => JSON.stringify({success: true, data: [assignment]}),
+    }));
+    vi.stubGlobal('fetch', fetchMock);
+    const store = new GoogleSheetsDataStore({} as LocalStorageDataStore);
+    await expect(store.classResourceAssignments.getAll()).resolves.toEqual([assignment]);
+    await expect(store.classResourceAssignments.getAll((item) => item.id === assignment.id)).resolves.toEqual([assignment]);
+    await expect(store.classResourceAssignments.getById(assignment.id)).resolves.toEqual(assignment);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(JSON.parse(fetchMock.mock.calls[0][0] ? fetchMock.mock.calls[0][1].body : '{}')).toEqual({
+      action: 'class-resource-assignment-list',
+    });
+  });
+
+  it('creates using only target IDs and returns the backend-generated assignment', async () => {
+    const created = {...assignment, id: 'cra-created', assignedBy: 'admin-1'};
+    const fetchMock = vi.fn(async () => ({
+      ok: true,
+      text: async () => JSON.stringify({success: true, data: created}),
+    }));
+    vi.stubGlobal('fetch', fetchMock);
+    const store = new GoogleSheetsDataStore({} as LocalStorageDataStore);
+
+    await expect(store.classResourceAssignments.create(assignment)).resolves.toEqual(created);
+
+    const body = JSON.parse(fetchMock.mock.calls[0][1].body);
+    expect(body).toEqual({action: 'class-resource-assignment-create', data: {
+      classId: assignment.classId,
+      resourceId: assignment.resourceId,
+    }});
+    expect(body.data).not.toHaveProperty('organizationId');
+    expect(body.data).not.toHaveProperty('assignedBy');
+    expect(body.data).not.toHaveProperty('isActive');
+    expect(body.data).not.toHaveProperty('createdAt');
+  });
+
+  it('maps only isActive=false updates to backend deactivation', async () => {
+    const deactivated = {...assignment, isActive: false};
+    const fetchMock = vi.fn(async () => ({
+      ok: true,
+      text: async () => JSON.stringify({success: true, data: deactivated}),
+    }));
+    vi.stubGlobal('fetch', fetchMock);
+    const store = new GoogleSheetsDataStore({} as LocalStorageDataStore);
+
+    await expect(store.classResourceAssignments.update(assignment.id, {isActive: false}))
+      .resolves.toEqual(deactivated);
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({
+      action: 'class-resource-assignment-deactivate',
+      data: {assignmentId: assignment.id},
+    });
+    await expect(store.classResourceAssignments.update(assignment.id, {isActive: true}))
+      .rejects.toThrow('Only class resource assignment deactivation is supported.');
+    await expect(store.classResourceAssignments.update(assignment.id, {
+      isActive: false,
+      resourceId: 'changed-resource',
+    })).rejects.toThrow('Only class resource assignment deactivation is supported.');
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('rejects physical deletion without contacting the API', async () => {
     const fetchMock = vi.fn();
     vi.stubGlobal('fetch', fetchMock);
-    // An empty fallback also proves these operations do not access local data.
     const store = new GoogleSheetsDataStore({} as LocalStorageDataStore);
-    const repository = store.classResourceAssignments;
-    await expect(repository.getAll()).resolves.toEqual([]);
-    await expect(repository.getAll(() => true)).resolves.toEqual([]);
-    await expect(repository.getById(assignment.id)).resolves.toBeNull();
-    await expect(repository.create(assignment)).rejects.toThrow('not supported');
-    await expect(repository.update(assignment.id, { isActive: false })).rejects.toThrow('not supported');
-    await expect(repository.delete(assignment.id)).rejects.toThrow('not supported');
+
+    await expect(store.classResourceAssignments.delete(assignment.id))
+      .rejects.toThrow('Physical deletion');
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it('accepts old scoped snapshots and caches an isolated empty class collection', async () => {
+  it('surfaces API errors and leaves other Google Sheets repositories on their existing path', async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce({
+        ok: false,
+        text: async () => JSON.stringify({success: false, error: 'Permission denied.'}),
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        text: async () => JSON.stringify({success: true, data: []}),
+      });
+    vi.stubGlobal('fetch', fetchMock);
+    const store = new GoogleSheetsDataStore({} as LocalStorageDataStore);
+
+    await expect(store.classResourceAssignments.getAll()).rejects.toThrow('Permission denied.');
+    await expect(store.resources.getAll()).resolves.toEqual([]);
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({
+      action: 'class-resource-assignment-list',
+    });
+    expect(JSON.parse(fetchMock.mock.calls[1][1].body)).toEqual({
+      action: 'list',
+      entity: 'Kaynaklar',
+    });
+  });
+
+  it('parses and caches class assignments in one scoped snapshot request', async () => {
     const scope: DataStoreScope = { role: 'TEACHER', userId: 'teacher-test', organizationId: 'org-test' };
     const fetchMock = vi.fn(async () => ({
       ok: true,
-      text: async () => JSON.stringify({ success: true, data: { scope } }),
+      text: async () => JSON.stringify({
+        success: true,
+        data: {
+          scope,
+          classResourceAssignments: [assignment],
+          teacherClassRelations: [teacherClassRelation],
+        },
+      }),
     }));
     vi.stubGlobal('fetch', fetchMock);
     const store = new GoogleSheetsDataStore({} as LocalStorageDataStore);
     const snapshot = await store.getScopedSnapshot(scope);
-    expect(snapshot.classResourceAssignments).toEqual([]);
+    expect(snapshot.classResourceAssignments).toEqual([assignment]);
+    expect(snapshot.teacherClassRelations).toEqual([teacherClassRelation]);
     snapshot.classResourceAssignments!.push(assignment);
-    expect((await store.getScopedSnapshot(scope)).classResourceAssignments).toEqual([]);
+    expect((await store.getScopedSnapshot(scope)).classResourceAssignments).toEqual([assignment]);
     expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('rejects malformed class assignment entries in a scoped snapshot', async () => {
+    const scope: DataStoreScope = { role: 'TEACHER', userId: 'teacher-test', organizationId: 'org-test' };
+    vi.stubGlobal('fetch', vi.fn(async () => ({
+      ok: true,
+      text: async () => JSON.stringify({ success: true, data: { scope, classResourceAssignments: [null] } }),
+    })));
+    const store = new GoogleSheetsDataStore({} as LocalStorageDataStore);
+
+    await expect(store.getScopedSnapshot(scope)).rejects.toThrow(
+      'Google Sheets scoped snapshot returned an invalid class resource assignment.',
+    );
   });
 });
