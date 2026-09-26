@@ -12,7 +12,7 @@ const CONFIRMATIONS: Record<DataManagementOperation, string> = {
   TEACHER_ARCHIVE: 'ÖĞRETMENİ ARŞİVLE',
 };
 
-const sections = ['Öğretmenler', 'Öğrenciler', 'Kaynak Atamaları', 'Kaynaklar', 'Ödevler'] as const;
+const sections = ['Öğretmenler', 'Öğrenciler', 'Kaynaklar', 'Ödevler'] as const;
 
 export const DataManagementView: React.FC = () => {
   const {

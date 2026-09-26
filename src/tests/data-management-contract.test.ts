@@ -154,7 +154,7 @@ describe('Phase 1-2 data management contract', () => {
   it('renders the V2 teacher sections and keeps non-teacher mutations deferred', () => {
     expect(view).toContain('Öğretmenler');
     expect(view).toContain('Öğrenciler');
-    expect(view).toContain('Kaynak Atamaları');
+    expect(view).not.toContain('Kaynak Atamaları');
     expect(view).toContain('Kaynaklar');
     expect(view).toContain('Ödevler');
     expect(view).toContain('TEACHER_ARCHIVE');
