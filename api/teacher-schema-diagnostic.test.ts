@@ -12,7 +12,7 @@ vi.mock('./_lib/supabaseActor.js', async (importOriginal) => {
   return {...actual, requireSupabaseAdminActor: requireAdmin};
 });
 vi.mock('./_lib/supabase.js', () => ({getSupabaseServerClient: () => client}));
-import handler from './teacher-schema-diagnostic.js';
+import handler from './sheets.js';
 import {SupabaseActorAuthenticationError} from './_lib/supabaseActor.js';
 
 function response() {
@@ -64,11 +64,11 @@ beforeEach(() => {
 });
 afterEach(() => vi.unstubAllEnvs());
 
-describe('teacher schema diagnostic endpoint', () => {
+describe('/api/sheets teacher schema diagnostic action', () => {
   it('rejects requests without an authenticated session', async () => {
     sessionUserId.mockReturnValue(undefined);
     const res = response();
-    await handler({method: 'GET'}, res);
+    await handler({method: 'POST', body: {action: 'teacherSchemaDiagnostic'}}, res);
     expect(res.status).toHaveBeenCalledWith(401);
     expect(client.from).not.toHaveBeenCalled();
   });
@@ -76,14 +76,16 @@ describe('teacher schema diagnostic endpoint', () => {
   it('rejects a TEACHER actor', async () => {
     requireAdmin.mockRejectedValue(new SupabaseActorAuthenticationError('ADMIN role required.'));
     const res = response();
-    await handler({method: 'GET', headers: {cookie: 'signed-teacher-session'}}, res);
+    await handler({method: 'POST', headers: {cookie: 'signed-teacher-session'},
+      body: {action: 'teacherSchemaDiagnostic'}}, res);
     expect(res.status).toHaveBeenCalledWith(403);
     expect(client.from).not.toHaveBeenCalled();
   });
 
   it('allows an ADMIN and returns counts, columns, linkage and tenant field without row values', async () => {
     const res = response();
-    await handler({method: 'GET', headers: {cookie: 'signed-admin-session'}}, res);
+    await handler({method: 'POST', headers: {cookie: 'signed-admin-session'},
+      body: {action: 'teacherSchemaDiagnostic', organizationId: 'attacker-org'}}, res);
     expect(res.status).toHaveBeenCalledWith(200);
     expect(res.json).toHaveBeenCalledWith({
       success: true,
@@ -111,7 +113,7 @@ describe('teacher schema diagnostic endpoint', () => {
       return queryFor(table);
     });
     const res = response();
-    await handler({method: 'GET'}, res);
+    await handler({method: 'POST', body: {action: 'teacherSchemaDiagnostic'}}, res);
     expect(res.status).toHaveBeenCalledWith(200);
     const body = res.json.mock.calls[0][0] as {diagnostic: {tables: Record<string, {accessible: boolean}>}};
     expect(body.diagnostic.tables.teachers.accessible).toBe(false);

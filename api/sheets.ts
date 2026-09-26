@@ -13,6 +13,7 @@ import {
 import {SupabaseActorAuthenticationError} from './_lib/supabaseActor.js';
 import {readResources} from './_lib/supabaseResourcesRepository.js';
 import {readResourceTopics} from './_lib/supabaseResourceTopicsRepository.js';
+import {diagnoseTeacherSchema} from './_lib/teacherSchemaDiagnostic.js';
 
 type VercelRequest = { method?: string; body?: unknown; headers?: Record<string, string | string[] | undefined> };
 type VercelResponse = {
@@ -154,6 +155,24 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   const specialAction = body && typeof body === 'object' && !Array.isArray(body)
     ? body.action
     : undefined;
+  if (specialAction === 'teacherSchemaDiagnostic') {
+    const actorId = sessionUserId(req);
+    if (!actorId) {
+      return res.status(401).json({success: false, error: 'Authenticated session required.'});
+    }
+    res.setHeader('Cache-Control', 'no-store');
+    try {
+      return res.status(200).json({
+        success: true,
+        diagnostic: await diagnoseTeacherSchema(actorId),
+      });
+    } catch (error) {
+      if (error instanceof SupabaseActorAuthenticationError) {
+        return res.status(403).json({success: false, error: 'Bu tanılama için ADMIN yetkisi gerekir.'});
+      }
+      return res.status(503).json({success: false, error: 'Öğretmen şema tanılaması yapılamadı.'});
+    }
+  }
   if (typeof specialAction === 'string' && TEACHER_CLASS_RELATION_ACTIONS.has(specialAction)) {
     const actorId = sessionUserId(req);
     if (!actorId) {

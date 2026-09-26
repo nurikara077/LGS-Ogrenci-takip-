@@ -34,9 +34,9 @@ function rowColumns(value: unknown, nestedKey?: string): string[] {
 }
 
 async function inspectTeachers(organizationId: string): Promise<TableDiagnostic> {
-  const supabase = getSupabaseServerClient();
   let columns: string[] = [];
   try {
+    const supabase = getSupabaseServerClient();
     const sample = await supabase.from('teachers')
       .select('*')
       .eq('organization_id', organizationId)
@@ -49,6 +49,7 @@ async function inspectTeachers(organizationId: string): Promise<TableDiagnostic>
   }
 
   try {
+    const supabase = getSupabaseServerClient();
     const result = await supabase.from('teachers')
       .select('id', {count: 'exact', head: true})
       .eq('organization_id', organizationId);
@@ -60,9 +61,9 @@ async function inspectTeachers(organizationId: string): Promise<TableDiagnostic>
 }
 
 async function inspectTeacherProfiles(organizationId: string): Promise<TableDiagnostic> {
-  const supabase = getSupabaseServerClient();
   let columns: string[] = [];
   try {
+    const supabase = getSupabaseServerClient();
     const sample = await supabase.from('teacher_profiles')
       .select('*,users!inner(organization_id)')
       .eq('users.organization_id', organizationId)
@@ -75,6 +76,7 @@ async function inspectTeacherProfiles(organizationId: string): Promise<TableDiag
   }
 
   try {
+    const supabase = getSupabaseServerClient();
     const result = await supabase.from('teacher_profiles')
       .select('id,users!inner(organization_id)', {count: 'exact', head: true})
       .eq('users.organization_id', organizationId);
@@ -86,9 +88,9 @@ async function inspectTeacherProfiles(organizationId: string): Promise<TableDiag
 }
 
 async function inspectUsers(organizationId: string): Promise<TableDiagnostic> {
-  const supabase = getSupabaseServerClient();
   let columns: string[] = [];
   try {
+    const supabase = getSupabaseServerClient();
     const sample = await supabase.from('users')
       .select('*')
       .eq('organization_id', organizationId)
@@ -102,6 +104,7 @@ async function inspectUsers(organizationId: string): Promise<TableDiagnostic> {
   }
 
   try {
+    const supabase = getSupabaseServerClient();
     const result = await supabase.from('users')
       .select('id', {count: 'exact', head: true})
       .eq('organization_id', organizationId)
