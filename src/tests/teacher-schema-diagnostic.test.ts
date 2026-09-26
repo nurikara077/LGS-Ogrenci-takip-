@@ -1,10 +1,11 @@
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 
-const {client, sessionUserId, requireAdmin, calls} = vi.hoisted(() => ({
+const {client, sessionUserId, requireAdmin, calls, actorRow} = vi.hoisted(() => ({
   client: {from: vi.fn()},
   sessionUserId: vi.fn(),
   requireAdmin: vi.fn(),
   calls: [] as Array<{table: string; method: string; args: unknown[]}>,
+  actorRow: {current: {id: 'admin-user', organization_id: 'org-admin', role: 'ADMIN', is_active: true}},
 }));
 vi.mock('../../api/session.js', () => ({sessionUserId}));
 vi.mock('../../api/_lib/supabaseActor.js', async (importOriginal) => {
@@ -38,6 +39,10 @@ function queryFor(table: string) {
     }[table] ?? [];
     return {data: rows, error: null};
   };
+  query.maybeSingle = async () => {
+    calls.push({table, method: 'maybeSingle', args: []});
+    return {data: actorRow.current, error: null};
+  };
   query.then = (resolve: (value: unknown) => unknown, reject: (reason?: unknown) => unknown) => {
     const options = Array.isArray(selection) ? selection[1] as {head?: boolean} | undefined : undefined;
     if (!options?.head) return Promise.resolve().then(resolve, reject);
@@ -56,6 +61,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   calls.length = 0;
   sessionUserId.mockReturnValue('admin-user');
+  actorRow.current = {id: 'admin-user', organization_id: 'org-admin', role: 'ADMIN', is_active: true};
   requireAdmin.mockResolvedValue({id: 'admin-user', organizationId: 'org-admin', role: 'ADMIN'});
   client.from.mockImplementation((table: string) => {
     calls.push({table, method: 'from', args: []});
@@ -71,6 +77,64 @@ describe('/api/sheets teacher schema diagnostic action', () => {
     await handler({method: 'POST', body: {action: 'teacherSchemaDiagnostic'}}, res);
     expect(res.status).toHaveBeenCalledWith(401);
     expect(client.from).not.toHaveBeenCalled();
+  });
+
+  describe('/api/sheets actor diagnostic action', () => {
+    it('requires a valid signed session before querying Supabase', async () => {
+      sessionUserId.mockReturnValue(undefined);
+      const res = response();
+      await handler({method: 'POST', body: {action: 'actorDiagnostic'}}, res);
+      expect(res.status).toHaveBeenCalledWith(401);
+      expect(client.from).not.toHaveBeenCalled();
+    });
+
+    it('uses only the session ID, returns authorization fields only, and performs reads only', async () => {
+      actorRow.current = {
+        id: 'admin-user',
+        organization_id: 'secret-organization-id',
+        role: 'INSTITUTE_ADMIN',
+        is_active: true,
+      };
+      const res = response();
+      await handler({
+        method: 'POST',
+        body: {
+          action: 'actorDiagnostic',
+          userId: 'forged-user',
+          role: 'ADMIN',
+          organizationId: 'forged-organization',
+        },
+      }, res);
+
+      expect(res.status).toHaveBeenCalledWith(200);
+      expect(res.json).toHaveBeenCalledWith({
+        found: true,
+        role: 'INSTITUTE_ADMIN',
+        active: true,
+        organizationPresent: true,
+        rejectionReason: 'ROLE_INVALID',
+      });
+      expect(client.from).toHaveBeenCalledWith('users');
+      expect(calls).toContainEqual({table: 'users', method: 'eq', args: ['id', 'admin-user']});
+      expect(JSON.stringify(res.json.mock.calls[0])).not.toContain('secret-organization-id');
+      expect(JSON.stringify(res.json.mock.calls[0])).not.toContain('admin-user');
+      expect(calls.every((call) => !['insert', 'update', 'delete', 'upsert'].includes(call.method))).toBe(true);
+    });
+
+    it.each([
+      [{id: 'admin-user', organization_id: 'org-admin', role: 'ADMIN', is_active: true}, 'NONE'],
+      [{id: 'admin-user', organization_id: 'org-admin', role: 'TEACHER', is_active: true}, 'ADMIN_ROLE_MISMATCH'],
+      [{id: 'admin-user', organization_id: 'org-admin', role: 'ADMIN', is_active: false}, 'INACTIVE'],
+      [{id: 'admin-user', organization_id: null, role: 'ADMIN', is_active: true}, 'ORGANIZATION_MISSING'],
+      [{id: 'admin-user', organization_id: 'org-admin', role: 'UNKNOWN', is_active: true}, 'ROLE_INVALID'],
+      [null, 'NOT_FOUND'],
+    ])('classifies the actor authorization result', async (row, rejectionReason) => {
+      actorRow.current = row as typeof actorRow.current;
+      const res = response();
+      await handler({method: 'POST', body: {action: 'actorDiagnostic'}}, res);
+      expect(res.status).toHaveBeenCalledWith(200);
+      expect(res.json).toHaveBeenCalledWith(expect.objectContaining({rejectionReason}));
+    });
   });
 
   it('rejects a TEACHER actor', async () => {

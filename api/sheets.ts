@@ -10,7 +10,7 @@ import {
   deleteTeacherClassRelation,
   listAuthorizedTeacherClassRelations,
 } from './_lib/teacherClassRelations.js';
-import {SupabaseActorAuthenticationError} from './_lib/supabaseActor.js';
+import {diagnoseSupabaseActor, SupabaseActorAuthenticationError} from './_lib/supabaseActor.js';
 import {readResources} from './_lib/supabaseResourcesRepository.js';
 import {readResourceTopics} from './_lib/supabaseResourceTopicsRepository.js';
 import {diagnoseTeacherSchema} from './_lib/teacherSchemaDiagnostic.js';
@@ -155,6 +155,18 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   const specialAction = body && typeof body === 'object' && !Array.isArray(body)
     ? body.action
     : undefined;
+  if (specialAction === 'actorDiagnostic') {
+    const actorId = sessionUserId(req);
+    if (!actorId) {
+      return res.status(401).json({success: false, error: 'Authenticated session required.'});
+    }
+    res.setHeader('Cache-Control', 'no-store');
+    try {
+      return res.status(200).json(await diagnoseSupabaseActor(actorId));
+    } catch {
+      return res.status(503).json({success: false, error: 'Actor tanılaması yapılamadı.'});
+    }
+  }
   if (specialAction === 'teacherSchemaDiagnostic') {
     const actorId = sessionUserId(req);
     if (!actorId) {

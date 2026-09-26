@@ -16,11 +16,81 @@ type SupabaseUserRow = {
   is_active: unknown;
 };
 
+export type SupabaseActorDiagnostic = {
+  found: boolean;
+  role: string | null;
+  active: boolean | null;
+  organizationPresent: boolean;
+  rejectionReason:
+    | 'NOT_FOUND'
+    | 'INACTIVE'
+    | 'ORGANIZATION_MISSING'
+    | 'ROLE_INVALID'
+    | 'ADMIN_ROLE_MISMATCH'
+    | 'NONE';
+};
+
 export class SupabaseActorAuthenticationError extends Error {
   constructor(message: string) {
     super(message);
     this.name = 'SupabaseActorAuthenticationError';
   }
+}
+
+export async function diagnoseSupabaseActor(sessionUserId: string): Promise<SupabaseActorDiagnostic> {
+  const userId = sessionUserId.trim();
+  if (!userId) {
+    return {
+      found: false,
+      role: null,
+      active: null,
+      organizationPresent: false,
+      rejectionReason: 'NOT_FOUND',
+    };
+  }
+
+  const {data, error} = await getSupabaseServerClient()
+    .from('users')
+    .select('id,organization_id,role,is_active')
+    .eq('id', userId)
+    .maybeSingle();
+
+  if (error) throw new Error('Supabase actor lookup failed.');
+  if (!data) {
+    return {
+      found: false,
+      role: null,
+      active: null,
+      organizationPresent: false,
+      rejectionReason: 'NOT_FOUND',
+    };
+  }
+
+  const row = data as SupabaseUserRow;
+  if (row.id !== userId) {
+    return {
+      found: false,
+      role: typeof row.role === 'string' ? row.role : null,
+      active: typeof row.is_active === 'boolean' ? row.is_active : null,
+      organizationPresent: typeof row.organization_id === 'string' && Boolean(row.organization_id.trim()),
+      rejectionReason: 'NOT_FOUND',
+    };
+  }
+
+  const role = typeof row.role === 'string' ? row.role : null;
+  const active = typeof row.is_active === 'boolean' ? row.is_active : null;
+  const organizationPresent = typeof row.organization_id === 'string' && Boolean(row.organization_id.trim());
+  const rejectionReason = row.is_active !== true
+    ? 'INACTIVE'
+    : !organizationPresent
+      ? 'ORGANIZATION_MISSING'
+      : role !== 'ADMIN' && role !== 'TEACHER' && role !== 'STUDENT'
+        ? 'ROLE_INVALID'
+        : role !== 'ADMIN'
+          ? 'ADMIN_ROLE_MISMATCH'
+          : 'NONE';
+
+  return {found: true, role, active, organizationPresent, rejectionReason};
 }
 
 export async function requireSupabaseActor(sessionUserId: string): Promise<SupabaseActor> {
