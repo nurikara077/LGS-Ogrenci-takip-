@@ -1,0 +1,123 @@
+import {afterEach, describe, expect, it, vi} from 'vitest';
+
+const {sessionUserIdMock, queryMock, runPreflightMock} = vi.hoisted(() => ({
+  sessionUserIdMock: vi.fn(),
+  queryMock: {
+    select: vi.fn(),
+    eq: vi.fn(),
+    maybeSingle: vi.fn(),
+  },
+  runPreflightMock: vi.fn(),
+}));
+
+vi.mock('./session.js', () => ({sessionUserId: sessionUserIdMock}));
+vi.mock('./_lib/supabase.js', () => ({
+  getSupabaseServerClient: () => ({from: vi.fn(() => queryMock)}),
+}));
+vi.mock('./_lib/authCredentialMigrationPreflight.js', () => ({
+  runAuthCredentialMigrationPreflight: runPreflightMock,
+}));
+
+import handler from './auth-credential-migration-diagnostic.js';
+
+function responseHarness() {
+  const response = {
+    code: 200,
+    headers: {} as Record<string, string>,
+    body: undefined as unknown,
+    status(code: number) {
+      this.code = code;
+      return this;
+    },
+    json(body: unknown) {
+      this.body = body;
+      return this;
+    },
+    setHeader(name: string, value: string) {
+      this.headers[name] = value;
+    },
+  };
+  return response;
+}
+
+afterEach(() => vi.clearAllMocks());
+
+describe('auth credential migration diagnostic endpoint', () => {
+  it('verifies the session user from Supabase and returns only aggregate results', async () => {
+    sessionUserIdMock.mockReturnValue('verified-admin-id');
+    queryMock.select.mockReturnValue(queryMock);
+    queryMock.eq.mockReturnValue(queryMock);
+    queryMock.maybeSingle.mockResolvedValue({
+      data: {
+        id: 'verified-admin-id',
+        organization_id: 'org-server',
+        role: 'INSTITUTE_ADMIN',
+        is_active: true,
+      },
+      error: null,
+    });
+    runPreflightMock.mockResolvedValue({googleTotalUsers: 28, migrationReady: true});
+    const response = responseHarness();
+
+    await handler({method: 'GET', headers: {cookie: 'session-cookie'}}, response);
+
+    expect(queryMock.select).toHaveBeenCalledWith('id,organization_id,role,is_active');
+    expect(queryMock.eq).toHaveBeenCalledWith('id', 'verified-admin-id');
+    expect(runPreflightMock).toHaveBeenCalledOnce();
+    expect(response.headers['Cache-Control']).toBe('no-store');
+    expect(response.body).toEqual({googleTotalUsers: 28, migrationReady: true});
+  });
+
+  it('rejects a non-admin actor and ignores client authorization fields', async () => {
+    sessionUserIdMock.mockReturnValue('verified-teacher-id');
+    queryMock.select.mockReturnValue(queryMock);
+    queryMock.eq.mockReturnValue(queryMock);
+    queryMock.maybeSingle.mockResolvedValue({
+      data: {
+        id: 'verified-teacher-id',
+        organization_id: 'org-server',
+        role: 'TEACHER',
+        is_active: true,
+      },
+      error: null,
+    });
+    const response = responseHarness();
+
+    await handler({
+      method: 'GET',
+      headers: {cookie: 'session-cookie'},
+      role: 'ADMIN',
+      organizationId: 'forged-org',
+    } as never, response);
+
+    expect(response.code).toBe(403);
+    expect(runPreflightMock).not.toHaveBeenCalled();
+  });
+
+  it('rejects inactive or unknown session users', async () => {
+    sessionUserIdMock.mockReturnValue('session-id');
+    queryMock.select.mockReturnValue(queryMock);
+    queryMock.eq.mockReturnValue(queryMock);
+    queryMock.maybeSingle.mockResolvedValue({
+      data: {id: 'session-id', organization_id: 'org-server', role: 'ADMIN', is_active: false},
+      error: null,
+    });
+    const response = responseHarness();
+
+    await handler({method: 'GET'}, response);
+
+    expect(response.code).toBe(403);
+    expect(runPreflightMock).not.toHaveBeenCalled();
+  });
+
+  it('rejects unauthenticated requests before querying Supabase', async () => {
+    sessionUserIdMock.mockReturnValue('');
+    const response = responseHarness();
+
+    await handler({method: 'GET'}, response);
+
+    expect(response.code).toBe(401);
+    expect(queryMock.maybeSingle).not.toHaveBeenCalled();
+    expect(runPreflightMock).not.toHaveBeenCalled();
+  });
+});
