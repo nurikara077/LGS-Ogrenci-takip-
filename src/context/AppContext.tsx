@@ -142,6 +142,7 @@ interface AppContextType {
     phone?: string;
     status: 'ACTIVE' | 'INACTIVE';
   }) => Promise<TeacherProfile>;
+  archiveTeacher: (teacherId: string) => Promise<void>;
   updateStudentProfile: (studentId: string, updates: Partial<StudentProfile>) => Promise<void>;
   assignTeacherToStudent: (teacherId: string, studentId: string) => Promise<TeacherStudentRelation>;
   unassignTeacherFromStudent: (relationId: string) => Promise<void>;
@@ -2008,6 +2009,34 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     });
 
     return persistedResource;
+  };
+
+  const archiveTeacher = async (teacherId: string): Promise<void> => {
+    if (currentUser.role !== 'INSTITUTE_ADMIN') {
+      throw new Error('Yalnızca kurum yöneticisi öğretmen silebilir.');
+    }
+    const profile = teacherProfiles.find((candidate) => candidate.id === teacherId);
+    if (!profile) throw new Error('Öğretmen bulunamadı.');
+
+    const response = await callSupabaseWrite('supabase-teacher-archive', { teacherId });
+    if (response.archived !== true) {
+      throw new Error('Öğretmen arşivlenemedi.');
+    }
+
+    setUsers((prev) => prev.map((user) =>
+      user.id === profile.userId ? { ...user, isActive: false } : user
+    ));
+    addAuditLog({
+      actorId: currentUser.id,
+      actorName: currentUser.fullName,
+      actorRole: currentUser.role,
+      action: 'TEACHER_ARCHIVED',
+      targetType: 'TEACHER',
+      targetId: teacherId,
+      previousValue: { isActive: true },
+      newValue: { isActive: false },
+      note: `"${users.find((user) => user.id === profile.userId)?.fullName || 'Öğretmen'}" hesabı arşivlendi.`,
+    });
   };
 
   const updateResource = async (resourceId: string, updates: Partial<Resource>): Promise<void> => {
@@ -4694,6 +4723,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         auditLogs,
         addStudent,
         addTeacher,
+        archiveTeacher,
         updateStudentProfile,
         addResource,
         updateResource,

@@ -62,6 +62,7 @@ export const AdminTeachersView: React.FC<AdminTeachersViewProps> = ({ onSelectTe
     studentProfiles,
     teacherStudentRelations,
     addTeacher,
+    archiveTeacher,
     assignTeacherToClass,
     assignTeacherToStudent,
     unassignTeacherFromStudent,
@@ -212,6 +213,20 @@ export const AdminTeachersView: React.FC<AdminTeachersViewProps> = ({ onSelectTe
     } finally {
       isSavingTeacherRef.current = false;
       setIsSavingTeacher(false);
+    }
+  };
+
+  const handleArchiveTeacher = async (teacherId: string, teacherName: string) => {
+    if (currentUser.role !== 'INSTITUTE_ADMIN') return;
+    if (!window.confirm(`${teacherName} adlı öğretmeni silmek istediğinize emin misiniz?`)) return;
+
+    setFormError('');
+    try {
+      await archiveTeacher(teacherId);
+      setSuccessToast('Öğretmen arşivlendi.');
+      setTimeout(() => setSuccessToast(''), 4000);
+    } catch (err: unknown) {
+      setFormError(err instanceof Error ? err.message : 'Öğretmen silinirken bir hata oluştu.');
     }
   };
 
@@ -465,6 +480,16 @@ export const AdminTeachersView: React.FC<AdminTeachersViewProps> = ({ onSelectTe
                           : <Users className="w-3 h-3" />}
                         <span>{openingAssignments[tp.id] === 'student' ? 'Açılıyor...' : 'Öğrenci Ata'}</span>
                       </button>
+                      {currentUser.role === 'INSTITUTE_ADMIN' && (
+                        <button
+                          type="button"
+                          onClick={() => void handleArchiveTeacher(tp.id, user.fullName)}
+                          className="col-span-2 inline-flex items-center justify-center gap-1 px-2.5 py-2 rounded-lg text-xs font-semibold text-rose-700 hover:bg-rose-50 border border-rose-200 transition-colors"
+                        >
+                          <X className="w-3 h-3" />
+                          Sil
+                        </button>
+                      )}
                     </div>
                   </div>
                 );
@@ -566,6 +591,16 @@ export const AdminTeachersView: React.FC<AdminTeachersViewProps> = ({ onSelectTe
                             : <Users className="w-3 h-3" />}
                           <span>{openingAssignments[tp.id] === 'student' ? 'Açılıyor...' : 'Öğrenci Ata'}</span>
                         </button>
+                        {currentUser.role === 'INSTITUTE_ADMIN' && (
+                          <button
+                            type="button"
+                            onClick={() => void handleArchiveTeacher(tp.id, user.fullName)}
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 ml-1 rounded-lg text-xs font-semibold text-rose-700 hover:bg-rose-50 border border-rose-200 transition-colors"
+                          >
+                            <X className="w-3 h-3" />
+                            Sil
+                          </button>
+                        )}
                       </td>
                     </tr>
                   );
