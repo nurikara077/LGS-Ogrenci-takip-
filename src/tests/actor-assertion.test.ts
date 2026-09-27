@@ -1,4 +1,4 @@
-import {createActorAssertion} from '../../api/actorAssertion';
+import {createActorAssertion} from '../../api/_lib/actorAssertion';
 import {afterEach, describe, expect, it, vi} from 'vitest';
 
 describe('actor assertion', () => {

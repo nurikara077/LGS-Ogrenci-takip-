@@ -1,5 +1,5 @@
-import {sessionUserId} from './session.js';
-import {createActorAssertion} from './actorAssertion.js';
+import {sessionUserId} from './_lib/session.js';
+import {createActorAssertion} from './_lib/actorAssertion.js';
 import {
   createClassResourceAssignment,
   deactivateClassResourceAssignment,
@@ -13,12 +13,14 @@ import {
 import {
   diagnoseSupabaseActor,
   requireSupabaseActor,
+  requireSupabaseAdminActor,
   SupabaseActorAuthenticationError,
 } from './_lib/supabaseActor.js';
 import {readResources} from './_lib/supabaseResourcesRepository.js';
 import {readResourceTopics} from './_lib/supabaseResourceTopicsRepository.js';
 import {readTeacherProfiles} from './_lib/supabaseTeachersRepository.js';
 import {diagnoseTeacherSchema} from './_lib/teacherSchemaDiagnostic.js';
+import {runAuthCredentialMigrationPreflight} from './_lib/authCredentialMigrationPreflight.js';
 
 type VercelRequest = { method?: string; body?: unknown; headers?: Record<string, string | string[] | undefined> };
 type VercelResponse = {
@@ -160,6 +162,22 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   const specialAction = body && typeof body === 'object' && !Array.isArray(body)
     ? body.action
     : undefined;
+  if (specialAction === 'authCredentialMigrationDiagnostic') {
+    res.setHeader('Cache-Control', 'no-store');
+    const actorId = sessionUserId(req);
+    if (!actorId) {
+      return res.status(401).json({success: false, error: 'Authenticated session required.'});
+    }
+    try {
+      await requireSupabaseAdminActor(actorId);
+      return res.status(200).json(await runAuthCredentialMigrationPreflight());
+    } catch (error) {
+      if (error instanceof SupabaseActorAuthenticationError) {
+        return res.status(403).json({success: false, error: 'Bu tanılama için ADMIN yetkisi gerekir.'});
+      }
+      return res.status(503).json({success: false, error: 'Credential preflight çalıştırılamadı.'});
+    }
+  }
   if (specialAction === 'actorDiagnostic') {
     const actorId = sessionUserId(req);
     if (!actorId) {

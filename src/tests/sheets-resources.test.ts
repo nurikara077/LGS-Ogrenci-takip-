@@ -7,19 +7,19 @@ const {readResources, readResourceTopics, readTeacherProfiles, requireSupabaseAc
   requireSupabaseActor: vi.fn(),
   sessionUserId: vi.fn(),
 }));
-vi.mock('./_lib/supabaseResourcesRepository.js', () => ({readResources}));
-vi.mock('./_lib/supabaseResourceTopicsRepository.js', () => ({readResourceTopics}));
-vi.mock('./_lib/supabaseTeachersRepository.js', () => ({readTeacherProfiles}));
-vi.mock('./_lib/supabaseActor.js', () => ({
+vi.mock('../../api/_lib/supabaseResourcesRepository.js', () => ({readResources}));
+vi.mock('../../api/_lib/supabaseResourceTopicsRepository.js', () => ({readResourceTopics}));
+vi.mock('../../api/_lib/supabaseTeachersRepository.js', () => ({readTeacherProfiles}));
+vi.mock('../../api/_lib/supabaseActor.js', () => ({
   requireSupabaseActor,
   diagnoseSupabaseActor: vi.fn(),
   SupabaseActorAuthenticationError: class extends Error {},
 }));
-vi.mock('./session.js', () => ({sessionUserId}));
-vi.mock('./actorAssertion.js', () => ({createActorAssertion: () => 'assertion'}));
-vi.mock('./_lib/classResourceAssignments.js', () => ({listClassResourceAssignments: async () => []}));
-vi.mock('./_lib/teacherClassRelations.js', () => ({listAuthorizedTeacherClassRelations: async () => null}));
-import handler from './sheets.js';
+vi.mock('../../api/_lib/session.js', () => ({sessionUserId}));
+vi.mock('../../api/_lib/actorAssertion.js', () => ({createActorAssertion: () => 'assertion'}));
+vi.mock('../../api/_lib/classResourceAssignments.js', () => ({listClassResourceAssignments: async () => []}));
+vi.mock('../../api/_lib/teacherClassRelations.js', () => ({listAuthorizedTeacherClassRelations: async () => null}));
+import handler from '../../api/sheets.js';
 
 function response() {
   return {status: vi.fn().mockReturnThis(), json: vi.fn().mockReturnThis(), setHeader: vi.fn()};

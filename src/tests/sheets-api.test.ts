@@ -1,4 +1,4 @@
-import {issueSession} from '../../api/session';
+import {issueSession} from '../../api/_lib/session';
 import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
 import realHandler from '../../api/sheets';
 const {requireSupabaseActor, readTeacherProfiles} = vi.hoisted(() => ({

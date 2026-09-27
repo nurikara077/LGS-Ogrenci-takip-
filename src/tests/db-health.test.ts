@@ -9,7 +9,7 @@ vi.mock('@supabase/supabase-js', () => ({
   createClient: createClientMock,
 }));
 
-import handler from './db-health';
+import handler from '../../api/db-health';
 
 type MockResponse = {
   statusCode?: number;

@@ -4,8 +4,8 @@ import {createHmac} from 'node:crypto';
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 import sheetsHandler from '../../api/sheets';
 import authHandler from '../../api/auth';
-import {issueSession, sessionUserId} from '../../api/session';
-import {createActorAssertion} from '../../api/actorAssertion';
+import {issueSession, sessionUserId} from '../../api/_lib/session';
+import {createActorAssertion} from '../../api/_lib/actorAssertion';
 
 const {listClassResourceAssignmentsMock, listAuthorizedTeacherClassRelationsMock} = vi.hoisted(() => ({
   listClassResourceAssignmentsMock: vi.fn(),

@@ -1,6 +1,6 @@
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 import {buildTeacherUserMigrationPreview, compareTeacherUserDependencies, compareTeachers} from '../../api/_lib/compareTeachers';
-import {issueSession} from '../../api/session';
+import {issueSession} from '../../api/_lib/session';
 
 const {sheetsHandler, readShadowTeachers, readShadowUsers} = vi.hoisted(() => ({
   sheetsHandler: vi.fn(),

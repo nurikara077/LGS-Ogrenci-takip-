@@ -32,7 +32,7 @@ const {client, sessionUserId, requireAdmin, calls, actorRow, teacherLinks, userL
     },
   ] as Array<Record<string, unknown>>},
 }));
-vi.mock('../../api/session.js', () => ({sessionUserId}));
+vi.mock('../../api/_lib/session.js', () => ({sessionUserId}));
 vi.mock('../../api/_lib/supabaseActor.js', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../api/_lib/supabaseActor.js')>();
   return {...actual, requireSupabaseAdminActor: requireAdmin};

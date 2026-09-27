@@ -10,15 +10,15 @@ const {sessionUserIdMock, queryMock, runPreflightMock} = vi.hoisted(() => ({
   runPreflightMock: vi.fn(),
 }));
 
-vi.mock('./session.js', () => ({sessionUserId: sessionUserIdMock}));
-vi.mock('./_lib/supabase.js', () => ({
+vi.mock('../../api/_lib/session.js', () => ({sessionUserId: sessionUserIdMock}));
+vi.mock('../../api/_lib/supabase.js', () => ({
   getSupabaseServerClient: () => ({from: vi.fn(() => queryMock)}),
 }));
-vi.mock('./_lib/authCredentialMigrationPreflight.js', () => ({
+vi.mock('../../api/_lib/authCredentialMigrationPreflight.js', () => ({
   runAuthCredentialMigrationPreflight: runPreflightMock,
 }));
 
-import handler from './auth-credential-migration-diagnostic.js';
+import handler from '../../api/sheets.js';
 
 function responseHarness() {
   const response = {
@@ -42,7 +42,7 @@ function responseHarness() {
 
 afterEach(() => vi.clearAllMocks());
 
-describe('auth credential migration diagnostic endpoint', () => {
+describe('auth credential migration diagnostic /api/sheets action', () => {
   it('verifies the session user from Supabase and returns only aggregate results', async () => {
     sessionUserIdMock.mockReturnValue('verified-admin-id');
     queryMock.select.mockReturnValue(queryMock);
@@ -51,7 +51,7 @@ describe('auth credential migration diagnostic endpoint', () => {
       data: {
         id: 'verified-admin-id',
         organization_id: 'org-server',
-        role: 'INSTITUTE_ADMIN',
+        role: 'ADMIN',
         is_active: true,
       },
       error: null,
@@ -59,7 +59,7 @@ describe('auth credential migration diagnostic endpoint', () => {
     runPreflightMock.mockResolvedValue({googleTotalUsers: 28, migrationReady: true});
     const response = responseHarness();
 
-    await handler({method: 'GET', headers: {cookie: 'session-cookie'}}, response);
+    await handler({method: 'POST', body: {action: 'authCredentialMigrationDiagnostic', role: 'ADMIN', organizationId: 'forged-org'}, headers: {cookie: 'session-cookie'}}, response);
 
     expect(queryMock.select).toHaveBeenCalledWith('id,organization_id,role,is_active');
     expect(queryMock.eq).toHaveBeenCalledWith('id', 'verified-admin-id');
@@ -84,7 +84,7 @@ describe('auth credential migration diagnostic endpoint', () => {
     const response = responseHarness();
 
     await handler({
-      method: 'GET',
+      method: 'POST', body: {action: 'authCredentialMigrationDiagnostic', role: 'ADMIN', organizationId: 'forged-org'},
       headers: {cookie: 'session-cookie'},
       role: 'ADMIN',
       organizationId: 'forged-org',
@@ -104,7 +104,7 @@ describe('auth credential migration diagnostic endpoint', () => {
     });
     const response = responseHarness();
 
-    await handler({method: 'GET'}, response);
+    await handler({method: 'POST', body: {action: 'authCredentialMigrationDiagnostic', role: 'ADMIN', organizationId: 'forged-org'}}, response);
 
     expect(response.code).toBe(403);
     expect(runPreflightMock).not.toHaveBeenCalled();
@@ -114,10 +114,32 @@ describe('auth credential migration diagnostic endpoint', () => {
     sessionUserIdMock.mockReturnValue('');
     const response = responseHarness();
 
-    await handler({method: 'GET'}, response);
+    await handler({method: 'POST', body: {action: 'authCredentialMigrationDiagnostic', role: 'ADMIN', organizationId: 'forged-org'}}, response);
 
     expect(response.code).toBe(401);
     expect(queryMock.maybeSingle).not.toHaveBeenCalled();
     expect(runPreflightMock).not.toHaveBeenCalled();
+  });
+
+  it('requires POST without performing any reads for GET', async () => {
+    const response = responseHarness();
+    await handler({method: 'GET', body: {action: 'authCredentialMigrationDiagnostic'}}, response);
+    expect(response.code).toBe(405);
+    expect(queryMock.maybeSingle).not.toHaveBeenCalled();
+    expect(runPreflightMock).not.toHaveBeenCalled();
+  });
+
+  it('does not expose sensitive diagnostic failure details', async () => {
+    sessionUserIdMock.mockReturnValue('verified-admin-id');
+    queryMock.select.mockReturnValue(queryMock);
+    queryMock.eq.mockReturnValue(queryMock);
+    queryMock.maybeSingle.mockResolvedValue({data: {
+      id: 'verified-admin-id', organization_id: 'org-server', role: 'ADMIN', is_active: true,
+    }, error: null});
+    runPreflightMock.mockRejectedValue(new Error('private@example.test password hash salt'));
+    const response = responseHarness();
+    await handler({method: 'POST', body: {action: 'authCredentialMigrationDiagnostic'}}, response);
+    expect(response.code).toBe(503);
+    expect(response.body).toEqual({success: false, error: 'Credential preflight çalıştırılamadı.'});
   });
 });

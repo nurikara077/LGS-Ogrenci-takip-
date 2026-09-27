@@ -1,4 +1,4 @@
-import {sessionUserId} from './session.js';
+import {sessionUserId} from './_lib/session.js';
 import {readShadowClasses} from './_lib/supabaseClassesRepository.js';
 
 type VercelRequest = {

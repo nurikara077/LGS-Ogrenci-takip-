@@ -5,7 +5,7 @@ import type {DataStoreScope} from '../repositories/interfaces/IRepository';
 import {readStoredGoogleSnapshot, storeGoogleSnapshot, readStoredScopedSnapshot, storeScopedSnapshot} from '../context/AppContext';
 import type {LocalStorageDataStore} from '../repositories/local/LocalStorageDataStore';
 import auth from '../../api/auth';
-import {issueSession, sessionUserId} from '../../api/session';
+import {issueSession, sessionUserId} from '../../api/_lib/session';
 
 const alice: DataStoreScope = {userId: 'alice', role: 'STUDENT', organizationId: 'kurum-1'};
 const bob: DataStoreScope = {...alice, userId: 'bob'};

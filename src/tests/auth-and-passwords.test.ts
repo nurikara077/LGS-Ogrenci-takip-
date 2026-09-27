@@ -1,4 +1,4 @@
-import {issueSession} from '../../api/session';
+import {issueSession} from '../../api/_lib/session';
 import { beforeEach, afterEach, describe, it, expect, vi } from 'vitest';
 import { pbkdf2Sync, randomBytes } from 'node:crypto';
 import realAuthHandler from '../../api/auth';
@@ -33,7 +33,7 @@ import {
 import {
   hashPbkdf2Password,
   verifyPbkdf2Password,
-} from '../../api/authCrypto';
+} from '../../api/_lib/authCrypto';
 
 afterEach(() => {
   vi.unstubAllEnvs();

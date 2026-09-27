@@ -1,4 +1,4 @@
-import {sessionUserId} from './session.js';
+import {sessionUserId} from './_lib/session.js';
 import type {ComparableTeacher, ComparableTeacherUser} from './_lib/compareTeachers.js';
 import {buildTeacherUserMigrationPreview, compareTeacherUserDependencies, compareTeachers} from './_lib/compareTeachers.js';
 import sheetsHandler from './sheets.js';

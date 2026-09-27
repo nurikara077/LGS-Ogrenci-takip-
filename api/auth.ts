@@ -1,4 +1,4 @@
-import {clearSession, issueSession, sessionUserId} from './session.js';
+import {clearSession, issueSession, sessionUserId} from './_lib/session.js';
 import {pbkdf2Sync, randomBytes, timingSafeEqual} from 'node:crypto';
 
 type VercelRequest = {method?: string; body?: unknown; headers?: Record<string, string | string[] | undefined>};

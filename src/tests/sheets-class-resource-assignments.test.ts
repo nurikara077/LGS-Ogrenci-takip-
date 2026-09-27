@@ -20,21 +20,21 @@ const {
   deleteTeacherClassRelationMock: vi.fn(),
 }));
 
-vi.mock('./session.js', () => ({sessionUserId: sessionUserIdMock}));
-vi.mock('./actorAssertion.js', () => ({createActorAssertion: createActorAssertionMock}));
-vi.mock('./_lib/classResourceAssignments.js', () => ({
+vi.mock('../../api/_lib/session.js', () => ({sessionUserId: sessionUserIdMock}));
+vi.mock('../../api/_lib/actorAssertion.js', () => ({createActorAssertion: createActorAssertionMock}));
+vi.mock('../../api/_lib/classResourceAssignments.js', () => ({
   listClassResourceAssignments: listClassResourceAssignmentsMock,
   createClassResourceAssignment: createClassResourceAssignmentMock,
   deactivateClassResourceAssignment: deactivateClassResourceAssignmentMock,
 }));
-vi.mock('./_lib/teacherClassRelations.js', () => ({
+vi.mock('../../api/_lib/teacherClassRelations.js', () => ({
   listAuthorizedTeacherClassRelations: listAuthorizedTeacherClassRelationsMock,
   createTeacherClassRelation: createTeacherClassRelationMock,
   deleteTeacherClassRelation: deleteTeacherClassRelationMock,
 }));
 
-import handler from './sheets.js';
-import {SupabaseActorAuthenticationError} from './_lib/supabaseActor.js';
+import handler from '../../api/sheets.js';
+import {SupabaseActorAuthenticationError} from '../../api/_lib/supabaseActor.js';
 
 type MockResponse = {
   statusCode?: number;
