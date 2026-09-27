@@ -33,6 +33,24 @@ function validPageCount(value: number): number {
   return value;
 }
 
+function logResourceCreateFailure(stage: 'subject_lookup' | 'resource_insert', error: unknown): void {
+  if (!error || typeof error !== 'object') {
+    console.error('SUPABASE_RESOURCE_CREATE_FAILED', {event: 'SUPABASE_RESOURCE_CREATE_FAILED', stage});
+    return;
+  }
+  const record = error as Record<string, unknown>;
+  const diagnostic: Record<string, unknown> = {
+    event: 'SUPABASE_RESOURCE_CREATE_FAILED',
+    stage,
+  };
+  for (const key of ['code', 'message', 'details', 'hint', 'status']) {
+    if (key in record && (typeof record[key] === 'string' || typeof record[key] === 'number')) {
+      diagnostic[key] = record[key];
+    }
+  }
+  console.error('SUPABASE_RESOURCE_CREATE_FAILED', diagnostic);
+}
+
 type ResourceRow = {
   id: string;
   organization_id: string;
@@ -108,7 +126,10 @@ export async function createResource(
     .eq('id', subjectId)
     .eq('organization_id', actor.organizationId)
     .maybeSingle();
-  if (subject.error) throw new Error('Subject lookup failed.');
+  if (subject.error) {
+    logResourceCreateFailure('subject_lookup', subject.error);
+    throw new Error('Subject lookup failed.');
+  }
   if (!subject.data || subject.data.is_active !== true) {
     throw new Error('Subject was not found in the ADMIN organization.');
   }
@@ -128,7 +149,14 @@ export async function createResource(
     })
     .select('id,organization_id,subject_id,name,publisher,total_pages,image_url,is_archived,is_deleted,created_at,updated_at')
     .single();
-  if (result.error || !result.data) throw new Error('Resource creation failed.');
+  if (result.error) {
+    logResourceCreateFailure('resource_insert', result.error);
+    throw new Error('Resource creation failed.');
+  }
+  if (!result.data) {
+    logResourceCreateFailure('resource_insert', {message: 'Resource creation returned no row.'});
+    throw new Error('Resource creation failed.');
+  }
   return mapResource(result.data as ResourceRow);
 }
 
