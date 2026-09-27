@@ -92,6 +92,25 @@ function throwDatabaseError(error: unknown, operation: string): never {
   throw new Error(`Class resource assignment ${operation} failed.`);
 }
 
+function logClassResourceAssignmentFailure(
+  stage: 'actor_lookup' | 'class_lookup' | 'resource_lookup' | 'assignment_insert',
+  error: unknown,
+): void {
+  const diagnostic: Record<string, unknown> = {
+    event: 'SUPABASE_CLASS_RESOURCE_ASSIGNMENT_FAILED',
+    stage,
+  };
+  if (error && typeof error === 'object') {
+    const record = error as Record<string, unknown>;
+    for (const key of ['code', 'message', 'details', 'hint', 'status']) {
+      if (key in record && (typeof record[key] === 'string' || typeof record[key] === 'number')) {
+        diagnostic[key] = record[key];
+      }
+    }
+  }
+  console.error('SUPABASE_CLASS_RESOURCE_ASSIGNMENT_FAILED', diagnostic);
+}
+
 export async function listClassResourceAssignments(
   sessionUserId: string,
 ): Promise<ClassResourceAssignment[]> {
@@ -137,56 +156,79 @@ export async function createClassResourceAssignment(
   sessionUserId: string,
   input: CreateClassResourceAssignmentInput,
 ): Promise<ClassResourceAssignment> {
-  const actor = await requireSupabaseAdminActor(sessionUserId);
+  let actor;
+  try {
+    actor = await requireSupabaseAdminActor(sessionUserId);
+  } catch (error) {
+    logClassResourceAssignmentFailure('actor_lookup', error);
+    throw error;
+  }
   const classId = requiredId(input.classId, 'classId');
   const resourceId = requiredId(input.resourceId, 'resourceId');
   const supabase = getSupabaseServerClient();
 
-  const classResult = await supabase
-    .from('classes')
-    .select('id,organization_id,is_active')
-    .eq('id', classId)
-    .eq('organization_id', actor.organizationId)
-    .maybeSingle();
-  if (classResult.error) throw new Error('Class lookup failed.');
-  const classRecord = tenantRecord(classResult.data, 'Class');
-  if (classRecord.id !== classId || classRecord.organization_id !== actor.organizationId) {
-    throw new Error("Class was not found in the ADMIN's organization.");
-  }
-  if (classResult.data.is_active !== true) {
-    throw new Error('Inactive classes cannot receive resource assignments.');
-  }
-
-  const resourceResult = await supabase
-    .from('resources')
-    .select('id,organization_id,status,is_deleted')
-    .eq('id', resourceId)
-    .eq('organization_id', actor.organizationId)
-    .maybeSingle();
-  if (resourceResult.error) throw new Error('Resource lookup failed.');
-  const resourceRecord = tenantRecord(resourceResult.data, 'Resource');
-  if (resourceRecord.id !== resourceId || resourceRecord.organization_id !== actor.organizationId) {
-    throw new Error("Resource was not found in the ADMIN's organization.");
-  }
-  if (resourceResult.data.status !== 'ACTIVE' || resourceResult.data.is_deleted !== false) {
-    throw new Error('Inactive or deleted resources cannot be assigned.');
+  let classRecord: TenantRecord;
+  try {
+    const classResult = await supabase
+      .from('classes')
+      .select('id,organization_id,is_active')
+      .eq('id', classId)
+      .eq('organization_id', actor.organizationId)
+      .maybeSingle();
+    if (classResult.error) throw new Error('Class lookup failed.');
+    classRecord = tenantRecord(classResult.data, 'Class');
+    if (classRecord.id !== classId || classRecord.organization_id !== actor.organizationId) {
+      throw new Error("Class was not found in the ADMIN's organization.");
+    }
+    if (classResult.data.is_active !== true) {
+      throw new Error('Inactive classes cannot receive resource assignments.');
+    }
+  } catch (error) {
+    logClassResourceAssignmentFailure('class_lookup', error);
+    throw error;
   }
 
-  const {data, error} = await supabase
-    .from('class_resource_assignments')
-    .insert({
-      id: `cra-${crypto.randomUUID()}`,
-      organization_id: actor.organizationId,
-      class_id: classRecord.id,
-      resource_id: resourceRecord.id,
-      assigned_by: actor.id,
-      is_active: true,
-    })
-    .select(ASSIGNMENT_COLUMNS)
-    .single();
+  let resourceRecord: TenantRecord;
+  try {
+    const resourceResult = await supabase
+      .from('resources')
+      .select('id,organization_id,status,is_deleted')
+      .eq('id', resourceId)
+      .eq('organization_id', actor.organizationId)
+      .maybeSingle();
+    if (resourceResult.error) throw new Error('Resource lookup failed.');
+    resourceRecord = tenantRecord(resourceResult.data, 'Resource');
+    if (resourceRecord.id !== resourceId || resourceRecord.organization_id !== actor.organizationId) {
+      throw new Error("Resource was not found in the ADMIN's organization.");
+    }
+    if (resourceResult.data.status !== 'ACTIVE' || resourceResult.data.is_deleted !== false) {
+      throw new Error('Inactive or deleted resources cannot be assigned.');
+    }
+  } catch (error) {
+    logClassResourceAssignmentFailure('resource_lookup', error);
+    throw error;
+  }
 
-  if (error) throwDatabaseError(error, 'create');
-  return toClassResourceAssignment(data);
+  try {
+    const {data, error} = await supabase
+      .from('class_resource_assignments')
+      .insert({
+        id: `cra-${crypto.randomUUID()}`,
+        organization_id: actor.organizationId,
+        class_id: classRecord.id,
+        resource_id: resourceRecord.id,
+        assigned_by: actor.id,
+        is_active: true,
+      })
+      .select(ASSIGNMENT_COLUMNS)
+      .single();
+
+    if (error) throwDatabaseError(error, 'create');
+    return toClassResourceAssignment(data);
+  } catch (error) {
+    logClassResourceAssignmentFailure('assignment_insert', error);
+    throw error;
+  }
 }
 
 export async function deactivateClassResourceAssignment(

@@ -83,8 +83,28 @@ describe('class resource assignment provider contract', () => {
     const actor = (id: string, role: User['role']): User => ({
       id, role, email: `${id}@example.test`, fullName: id, createdAt: '', isActive: true,
     });
+
     expect(() => assertResourceAssignmentAdmin(actor('admin-test', 'INSTITUTE_ADMIN'))).not.toThrow();
     expect(() => assertResourceAssignmentAdmin(actor('teacher-test', 'TEACHER'))).toThrow();
+  });
+
+  it('keeps class assignment diagnostics safe and distinguishes the class target UI', () => {
+    const repository = readFileSync(resolve(process.cwd(), 'api/_lib/classResourceAssignments.ts'), 'utf8');
+    const resourcesView = readFileSync(resolve(process.cwd(), 'src/components/teacher/ResourcesView.tsx'), 'utf8');
+
+    expect(repository).toContain('SUPABASE_CLASS_RESOURCE_ASSIGNMENT_FAILED');
+    expect(repository).toContain("'actor_lookup'");
+    expect(repository).toContain("'class_lookup'");
+    expect(repository).toContain("'resource_lookup'");
+    expect(repository).toContain("'assignment_insert'");
+    expect(repository).toContain("['code', 'message', 'details', 'hint', 'status']");
+    expect(repository).not.toContain('sessionToken');
+    expect(repository).not.toContain('service_role');
+    expect(resourcesView).toContain('selectedClassAlreadyAssigned');
+    expect(resourcesView).toContain("'Atandı'");
+    expect(resourcesView).toContain('`${selectedClass.name} Sınıfına Ata`');
+    expect(resourcesView).toContain("assignmentTarget === 'class'");
+    expect(resourcesView).toContain("selectedClass ? `${selectedClass.name} Sınıfına Ata`");
   });
 
   it('routes class assignment listing to the Supabase action and returns backend records', async () => {

@@ -188,6 +188,7 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({ initialSelectedStu
     .filter((t) => t.resourceId === activeRes?.id)
     .sort((a, b) => a.orderIndex - b.orderIndex);
   const assignedList = studentResources.filter((sr) => sr.resourceId === activeRes?.id);
+  const activeClassAssignments = [...classResourceAssignments, ...classAssignments];
 
   const filteredResources = visibleResources.filter((r) => {
     const matchesSearch = r.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -466,6 +467,10 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({ initialSelectedStu
         setErrorMessage('Lütfen bir sınıf seçin.');
         return;
       }
+      if (selectedClassAlreadyAssigned) {
+        setErrorMessage('Bu kaynak seçilen sınıfa zaten atanmış.');
+        return;
+      }
       setIsAssigning(true);
       try {
         await assignResourceToClass(activeRes.id, selectedClassFilter);
@@ -598,6 +603,16 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({ initialSelectedStu
   };
 
   const eligibleClasses = classes.filter((item) => organizationIdsMatch(item.organizationId, currentUser.organizationId));
+  const selectedClass = eligibleClasses.find((item) => item.id === selectedClassFilter);
+  const selectedClassAlreadyAssigned = Boolean(
+    activeRes
+    && selectedClass
+    && activeClassAssignments.some((assignment) =>
+      assignment.isActive
+      && assignment.classId === selectedClass.id
+      && assignment.resourceId === activeRes.id
+    )
+  );
   const eligibleStudents = studentProfiles.filter((sp) => {
     const user = users.find((item) => item.id === sp.userId);
     if (!user || !organizationIdsMatch(sp.organizationId ?? user.organizationId, currentUser.organizationId)) return false;
@@ -1957,10 +1972,22 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({ initialSelectedStu
                 </button>
                 <button
                   type="submit"
-                  disabled={isAssigning}
+                  disabled={
+                    isAssigning
+                    || (assignmentTarget === 'class' && (
+                      !selectedClass
+                      || selectedClassAlreadyAssigned
+                    ))
+                  }
                   className="px-5 py-2 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-xl shadow-xs disabled:opacity-60 disabled:cursor-not-allowed"
                 >
-                  {isAssigning ? 'Öğrenciler atanıyor...' : `${selectedStudentIds.length} Öğrenciye Atamayı Tamamla`}
+                  {isAssigning
+                    ? assignmentTarget === 'class' ? 'Sınıfa atanıyor...' : 'Öğrenciler atanıyor...'
+                    : assignmentTarget === 'class'
+                      ? selectedClassAlreadyAssigned
+                        ? 'Atandı'
+                        : selectedClass ? `${selectedClass.name} Sınıfına Ata` : 'Sınıf Seçin'
+                      : `${selectedStudentIds.length} Öğrenciye Atamayı Tamamla`}
                 </button>
               </div>
             </form>
