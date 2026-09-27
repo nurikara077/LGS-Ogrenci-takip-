@@ -1,20 +1,25 @@
 import {beforeEach, describe, expect, it, vi} from 'vitest';
 
-const {client, query, actor} = vi.hoisted(() => {
-  const query = {select: vi.fn(), eq: vi.fn(), order: vi.fn(), range: vi.fn()};
-  return {client: {from: vi.fn()}, query, actor: vi.fn()};
+const {client, query, actor, adminActor} = vi.hoisted(() => {
+  const query = {
+    select: vi.fn(), eq: vi.fn(), order: vi.fn(), range: vi.fn(),
+    update: vi.fn(), maybeSingle: vi.fn(), delete: vi.fn(),
+  };
+  return {client: {from: vi.fn()}, query, actor: vi.fn(), adminActor: vi.fn()};
 });
 vi.mock('./supabase.js', () => ({getSupabaseServerClient: () => client}));
-vi.mock('./supabaseActor.js', () => ({requireSupabaseActor: actor}));
-import {readResources} from './supabaseResourcesRepository.js';
+vi.mock('./supabaseActor.js', () => ({requireSupabaseActor: actor, requireSupabaseAdminActor: adminActor}));
+import {readResources, softDeleteResource} from './supabaseResourcesRepository.js';
 
 beforeEach(() => {
   vi.resetAllMocks();
   actor.mockResolvedValue({organizationId: 'org-server'});
+  adminActor.mockResolvedValue({organizationId: 'org-server'});
   client.from.mockReturnValue(query);
   query.select.mockReturnValue(query);
   query.eq.mockReturnValue(query);
   query.order.mockReturnValue(query);
+  query.update.mockReturnValue(query);
 });
 
 describe('resources READ repository', () => {
@@ -106,5 +111,22 @@ describe('resources READ repository', () => {
     expect(client.from).not.toHaveBeenCalled();
     query.range.mockResolvedValue({data: null, error: {message: 'secret detail'}});
     await expect(readResources('session-user')).rejects.toThrow('Resources read failed.');
+  });
+
+  it('soft-deletes in the actor tenant without hard-deleting the resource', async () => {
+    query.maybeSingle = vi.fn().mockResolvedValue({
+      data: {id: 'resource-1', organization_id: 'org-server', is_deleted: false},
+      error: null,
+    });
+    query.update.mockReturnValue(query);
+
+    await expect(softDeleteResource('admin-session', 'resource-1')).resolves.toBeUndefined();
+
+    expect(adminActor).toHaveBeenCalledWith('admin-session');
+    expect(query.select).toHaveBeenCalledWith('id,organization_id,is_deleted');
+    expect(query.update).toHaveBeenCalledWith({is_deleted: true, is_archived: true});
+    expect(query.eq).toHaveBeenCalledWith('id', 'resource-1');
+    expect(query.eq).toHaveBeenCalledWith('organization_id', 'org-server');
+    expect(query.delete).not.toHaveBeenCalled();
   });
 });

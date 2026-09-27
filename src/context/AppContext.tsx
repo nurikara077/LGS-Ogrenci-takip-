@@ -2181,17 +2181,26 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
     const resource = resources.find((item) => item.id === resourceId);
     if (!resource) throw new Error('Kaynak bulunamadı.');
-    const topicIds = new Set(resourceTopics.filter((topic) => topic.resourceId === resourceId).map((topic) => topic.id));
-    const studentResourceIds = new Set(studentResources.filter((item) => item.resourceId === resourceId).map((item) => item.id));
+    const topicIds = new Set((Array.isArray(resourceTopics) ? resourceTopics : [])
+      .filter((topic) => topic.resourceId === resourceId)
+      .map((topic) => topic.id));
+    const studentResourceIds = new Set((Array.isArray(studentResources) ? studentResources : [])
+      .filter((item) => item.resourceId === resourceId)
+      .map((item) => item.id));
+    const safeTeacherResources = Array.isArray(teacherResources) ? teacherResources : [];
+    const safeStudentResources = Array.isArray(studentResources) ? studentResources : [];
+    const safeDailyTasks = Array.isArray(dailyTasks) ? dailyTasks : [];
+    const safeCompletedPages = Array.isArray(studentCompletedPages) ? studentCompletedPages : [];
+    const safeStudyRecords = Array.isArray(studyRecords) ? studyRecords : [];
     const preview: ResourceDeletionPreview = {
       resourceId,
       resourceTitle: resource.title,
       topicCount: topicIds.size,
-      teacherAssignmentCount: teacherResources.filter((item) => item.resourceId === resourceId).length,
-      studentAssignmentCount: studentResources.filter((item) => item.resourceId === resourceId).length,
-      taskCount: dailyTasks.filter((task) => task.resourceId === resourceId || (task.resourceTopicId && topicIds.has(task.resourceTopicId))).length,
-      completedPageCount: studentCompletedPages.filter((page) => studentResourceIds.has(page.studentResourceId)).length,
-      studyRecordCount: studyRecords.filter((record) => record.resourceId === resourceId).length,
+      teacherAssignmentCount: safeTeacherResources.filter((item) => item.resourceId === resourceId).length,
+      studentAssignmentCount: safeStudentResources.filter((item) => item.resourceId === resourceId).length,
+      taskCount: safeDailyTasks.filter((task) => task.resourceId === resourceId || (task.resourceTopicId && topicIds.has(task.resourceTopicId))).length,
+      completedPageCount: safeCompletedPages.filter((page) => studentResourceIds.has(page.studentResourceId)).length,
+      studyRecordCount: safeStudyRecords.filter((record) => record.resourceId === resourceId).length,
       action: 'DELETE',
     };
     preview.action = preview.teacherAssignmentCount > 0

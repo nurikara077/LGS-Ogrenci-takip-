@@ -307,7 +307,6 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({ initialSelectedStu
     try {
       setResourceDeletionPreview(await getResourceDeletionPreview(resourceId));
     } catch (err: any) {
-      setDeletingResourceId(null);
       setErrorMessage(err.message || 'Kaynak ilişkileri okunamadı.');
     } finally {
       setIsLoadingDeletionPreview(false);

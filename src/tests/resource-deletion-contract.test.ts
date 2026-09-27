@@ -37,6 +37,18 @@ describe('single-resource deletion contract', () => {
     expect(view).toContain("setIsDeletingResource(true);");
     expect(view).toContain("'Siliniyor...'");
     expect(view).toContain('disabled={isLoadingDeletionPreview || isDeletingResource || !resourceDeletionPreview}');
+    expect(view).not.toMatch(/catch \(err: any\) \{\s*setDeletingResourceId\(null\);\s*setErrorMessage\(err\.message \|\| 'Kaynak ilişkileri okunamadı\.'/);
+    expect(view).toContain("setErrorMessage(err.message || 'Kaynak ilişkileri okunamadı.');");
+    expect(view).toContain('setIsLoadingDeletionPreview(false);');
+  });
+
+  it('keeps preview resilient while cache or snapshot collections hydrate', () => {
+    expect(context).toContain('Array.isArray(resourceTopics) ? resourceTopics : []');
+    expect(context).toContain('Array.isArray(studentResources) ? studentResources : []');
+    expect(context).toContain('Array.isArray(teacherResources) ? teacherResources : []');
+    expect(context).toContain('Array.isArray(dailyTasks) ? dailyTasks : []');
+    expect(context).toContain('Array.isArray(studentCompletedPages) ? studentCompletedPages : []');
+    expect(context).toContain('Array.isArray(studyRecords) ? studyRecords : []');
   });
 
   it('keeps cleanup manual and preserves import functionality', () => {
@@ -54,5 +66,14 @@ describe('single-resource deletion contract', () => {
     expect(repository).toContain('action: \'resource-delete\'');
     expect(readFileSync(resolve(process.cwd(), 'src/migrations/import-fen-8-resources.ts'), 'utf8'))
       .toContain('options.dryRun !== false');
+  });
+
+  it('keeps resource management controls ADMIN-only while preserving teacher library access', () => {
+    expect(view).toContain('{isInstituteAdmin ? (');
+    expect(view).toContain('Yeni Kaynak Kitap Ekle');
+    expect(view).toContain('title="Kaynağı Düzenle"');
+    expect(view).toContain('title="Kaynağı Sil"');
+    expect(view).toContain("currentUser.role === 'TEACHER'");
+    expect(view).toContain('getTeacherLibraryResources');
   });
 });
