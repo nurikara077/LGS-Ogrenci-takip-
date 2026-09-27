@@ -1,8 +1,29 @@
 import type {Resource} from '../../src/types.js';
 import {getSupabaseServerClient} from './supabase.js';
-import {requireSupabaseActor} from './supabaseActor.js';
+import {requireSupabaseActor, requireSupabaseAdminActor} from './supabaseActor.js';
 
 const PAGE_SIZE = 500;
+
+export type CreateSupabaseResourceInput = {
+  subjectId: string;
+  title: string;
+  publisher: string;
+  totalPages: number;
+  imageUrl?: string;
+};
+
+function requiredValue(value: string, label: string): string {
+  const normalized = value.trim();
+  if (!normalized) throw new Error(`${label} is required.`);
+  return normalized;
+}
+
+function validPageCount(value: number): number {
+  if (!Number.isInteger(value) || value <= 0) {
+    throw new Error('totalPages must be a positive integer.');
+  }
+  return value;
+}
 
 type ResourceRow = {
   id: string;
@@ -60,4 +81,72 @@ export async function readResources(actorId: string, resourceId?: string): Promi
     resources.push(...rows.map((row) => mapResource(row as ResourceRow)));
     if (rows.length < PAGE_SIZE) return resources;
   }
+}
+
+export async function createResource(
+  sessionUserId: string,
+  input: CreateSupabaseResourceInput,
+): Promise<Resource> {
+  const actor = await requireSupabaseAdminActor(sessionUserId);
+  const subjectId = requiredValue(input.subjectId, 'subjectId');
+  const title = requiredValue(input.title, 'title');
+  const publisher = requiredValue(input.publisher, 'publisher');
+  const totalPages = validPageCount(input.totalPages);
+  const supabase = getSupabaseServerClient();
+
+  const subject = await supabase
+    .from('subjects')
+    .select('id,organization_id,is_active')
+    .eq('id', subjectId)
+    .eq('organization_id', actor.organizationId)
+    .maybeSingle();
+  if (subject.error) throw new Error('Subject lookup failed.');
+  if (!subject.data || subject.data.is_active !== true) {
+    throw new Error('Subject was not found in the ADMIN organization.');
+  }
+
+  const result = await supabase
+    .from('resources')
+    .insert({
+      id: crypto.randomUUID(),
+      organization_id: actor.organizationId,
+      subject_id: subjectId,
+      name: title,
+      publisher,
+      total_pages: totalPages,
+      image_url: input.imageUrl?.trim() || null,
+      is_archived: false,
+      is_deleted: false,
+    })
+    .select('id,organization_id,subject_id,name,publisher,total_pages,image_url,is_archived,is_deleted,created_at,updated_at')
+    .single();
+  if (result.error || !result.data) throw new Error('Resource creation failed.');
+  return mapResource(result.data as ResourceRow);
+}
+
+export async function softDeleteResource(
+  sessionUserId: string,
+  resourceId: string,
+): Promise<void> {
+  const actor = await requireSupabaseAdminActor(sessionUserId);
+  const id = requiredValue(resourceId, 'resourceId');
+  const supabase = getSupabaseServerClient();
+  const existing = await supabase
+    .from('resources')
+    .select('id,organization_id,is_deleted')
+    .eq('id', id)
+    .eq('organization_id', actor.organizationId)
+    .maybeSingle();
+  if (existing.error) throw new Error('Resource lookup failed.');
+  if (!existing.data || existing.data.organization_id !== actor.organizationId) {
+    throw new Error("Resource was not found in the ADMIN's organization.");
+  }
+  if (existing.data.is_deleted === true) return;
+
+  const result = await supabase
+    .from('resources')
+    .update({is_deleted: true, is_archived: true})
+    .eq('id', id)
+    .eq('organization_id', actor.organizationId);
+  if (result.error) throw new Error('Resource deletion failed.');
 }

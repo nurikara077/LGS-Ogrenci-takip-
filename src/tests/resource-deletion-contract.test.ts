@@ -48,7 +48,8 @@ describe('single-resource deletion contract', () => {
     expect(code).toContain('return importFen8Resources({ dryRun: false });');
     expect(code).toContain('validateFen8ImportSpecs_(specs);');
     expect(code).toContain('resources.length !== 2 || topics.length !== 65');
-    expect(context).toContain('dataStore.resources.deleteSafely(resourceId, currentUser.id)');
+    expect(context).toContain("callSupabaseWrite('supabase-resource-delete'");
+    expect(context).not.toContain('dataStore.resources.deleteSafely(resourceId, currentUser.id)');
     expect(repository).toContain('action: \'resource-delete-preview\'');
     expect(repository).toContain('action: \'resource-delete\'');
     expect(readFileSync(resolve(process.cwd(), 'src/migrations/import-fen-8-resources.ts'), 'utf8'))

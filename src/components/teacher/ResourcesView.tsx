@@ -197,7 +197,7 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({ initialSelectedStu
     setTopicsInput(topicsInput.filter((_, i) => i !== index));
   };
 
-  const handleCreateResource = (e: React.FormEvent) => {
+  const handleCreateResource = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMessage('');
 
@@ -212,7 +212,7 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({ initialSelectedStu
     }
 
     try {
-      const newRes = addResource({
+      const newRes = await addResource({
         subjectId,
         title: title.trim(),
         publisher: publisher.trim() || 'Genel Yayın',

@@ -17,8 +17,11 @@ import {
   SupabaseActorAuthenticationError,
 } from './_lib/supabaseActor.js';
 import {readResources} from './_lib/supabaseResourcesRepository.js';
+import {createResource, softDeleteResource} from './_lib/supabaseResourcesRepository.js';
 import {readResourceTopics} from './_lib/supabaseResourceTopicsRepository.js';
-import {readTeacherProfiles} from './_lib/supabaseTeachersRepository.js';
+import {createResourceTopic} from './_lib/supabaseResourceTopicsRepository.js';
+import {createTeacher, archiveTeacher, readTeacherProfiles} from './_lib/supabaseTeachersRepository.js';
+import {hashPbkdf2Password} from './_lib/authCrypto.js';
 import {diagnoseTeacherSchema} from './_lib/teacherSchemaDiagnostic.js';
 import {runAuthCredentialMigrationPreflight} from './_lib/authCredentialMigrationPreflight.js';
 
@@ -64,6 +67,12 @@ const TEACHER_CLASS_RELATION_ACTIONS = new Set([
   'teacher-class-relation-create',
   'teacher-class-relation-delete',
 ]);
+const SUPABASE_WRITE_ACTIONS = new Set([
+  'supabase-teacher-create',
+  'supabase-teacher-archive',
+  'supabase-resource-create',
+  'supabase-resource-delete',
+]);
 
 function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : 'Google Sheets servisine bağlanılamadı.';
@@ -86,7 +95,7 @@ function upstreamErrorMessage(payload: unknown): string | undefined {
 function omitPasswordHash(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(omitPasswordHash);
   if (!value || typeof value !== 'object') return value;
-  const sensitiveKeys = new Set(['passwordHash', 'password', 'accessToken', 'refreshToken', 'apiToken', 'token', 'secret']);
+  const sensitiveKeys = new Set(['passwordHash', 'password_hash', 'password', 'accessToken', 'refreshToken', 'apiToken', 'token', 'secret']);
   const safeRecord = Object.fromEntries(
     Object.entries(value as Record<string, unknown>)
       .filter(([key]) => !sensitiveKeys.has(key))
@@ -247,10 +256,114 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       return teacherClassRelationErrorResponse(error, res);
     }
   }
-  if (typeof specialAction === 'string' && CLASS_RESOURCE_ASSIGNMENT_ACTIONS.has(specialAction)) {
+  if (
+    typeof specialAction === 'string'
+    && (CLASS_RESOURCE_ASSIGNMENT_ACTIONS.has(specialAction) || SUPABASE_WRITE_ACTIONS.has(specialAction))
+  ) {
     const actorId = sessionUserId(req);
     if (!actorId) {
       return res.status(401).json({success: false, error: 'Authenticated session required.'});
+    }
+    if (typeof specialAction === 'string' && SUPABASE_WRITE_ACTIONS.has(specialAction)) {
+      const actorId = sessionUserId(req);
+      if (!actorId) return res.status(401).json({success: false, error: 'Authenticated session required.'});
+      res.setHeader('Cache-Control', 'no-store');
+      const data = body.data && typeof body.data === 'object' && !Array.isArray(body.data)
+        ? body.data as Record<string, unknown> : {};
+      try {
+        const adminActor = await requireSupabaseAdminActor(actorId);
+        if (specialAction === 'supabase-teacher-create') {
+          if (
+            typeof data.email !== 'string'
+            || typeof data.fullName !== 'string'
+            || typeof data.initialPassword !== 'string'
+          ) {
+            return res.status(400).json({success: false, error: 'email, fullName ve initialPassword zorunludur.'});
+          }
+          const teacher = await createTeacher(actorId, {
+            email: data.email,
+            fullName: data.fullName,
+            passwordHash: hashPbkdf2Password(data.initialPassword),
+            branchSubjectId: typeof data.branchSubjectId === 'string' ? data.branchSubjectId : undefined,
+          });
+          return res.status(200).json({
+            success: true,
+            data: {
+              teacher,
+              user: {
+                id: teacher.userId,
+                email: data.email,
+                fullName: data.fullName,
+                role: 'TEACHER',
+                organizationId: adminActor.organizationId,
+                isActive: true,
+                mustChangePassword: true,
+              },
+            },
+          });
+        }
+        if (specialAction === 'supabase-teacher-archive') {
+          if (typeof data.teacherId !== 'string' || !data.teacherId.trim()) {
+            return res.status(400).json({success: false, error: 'teacherId zorunludur.'});
+          }
+          await archiveTeacher(actorId, data.teacherId);
+          return res.status(200).json({success: true, data: {teacherId: data.teacherId, archived: true}});
+        }
+        if (specialAction === 'supabase-resource-create') {
+          if (
+            typeof data.subjectId !== 'string'
+            || typeof data.title !== 'string'
+            || typeof data.publisher !== 'string'
+            || typeof data.totalPages !== 'number'
+          ) {
+            return res.status(400).json({success: false, error: 'subjectId, title, publisher ve totalPages zorunludur.'});
+          }
+          const resource = await createResource(actorId, {
+            subjectId: data.subjectId,
+            title: data.title,
+            publisher: data.publisher,
+            totalPages: data.totalPages,
+            imageUrl: typeof data.imageUrl === 'string' ? data.imageUrl : undefined,
+          });
+          const topics = Array.isArray(data.topics) ? data.topics : [];
+          const createdTopics = [];
+          for (const topic of topics) {
+            if (!topic || typeof topic !== 'object' || Array.isArray(topic)) {
+              return res.status(400).json({success: false, error: 'Geçersiz resource topic.'});
+            }
+            const row = topic as Record<string, unknown>;
+            if (
+              typeof row.title !== 'string'
+              || typeof row.startPage !== 'number'
+              || typeof row.endPage !== 'number'
+              || typeof row.orderIndex !== 'number'
+            ) {
+              return res.status(400).json({success: false, error: 'Geçersiz resource topic.'});
+            }
+            createdTopics.push(await createResourceTopic(actorId, {
+              resourceId: resource.id,
+              title: row.title,
+              startPage: row.startPage,
+              endPage: row.endPage,
+              orderIndex: row.orderIndex,
+            }));
+          }
+          return res.status(200).json({success: true, data: {resource, topics: createdTopics}});
+        }
+        if (typeof data.resourceId !== 'string' || !data.resourceId.trim()) {
+          return res.status(400).json({success: false, error: 'resourceId zorunludur.'});
+        }
+        await softDeleteResource(actorId, data.resourceId);
+        return res.status(200).json({success: true, data: {resourceId: data.resourceId, deleted: true, archived: true}});
+      } catch (error) {
+        if (
+          error instanceof SupabaseActorAuthenticationError
+          || (error instanceof Error && error.message === 'ADMIN role required.')
+        ) {
+          return res.status(403).json({success: false, error: 'Bu işlem için ADMIN yetkisi gerekir.'});
+        }
+        return res.status(502).json({success: false, error: 'Supabase write işlemi tamamlanamadı.'});
+      }
     }
     res.setHeader('Cache-Control', 'no-store');
 

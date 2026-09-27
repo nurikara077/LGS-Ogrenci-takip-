@@ -991,7 +991,7 @@ export function upsertAuthenticatedUser(users: User[], authenticatedUser: User):
   ];
 }
 
-type ApiPayload = { success?: boolean; error?: string; user?: User; created?: boolean; recovery?: boolean };
+type ApiPayload = { success?: boolean; error?: string; user?: User; created?: boolean; recovery?: boolean; data?: unknown };
 
 export async function readApiPayload(response: Response): Promise<ApiPayload> {
   const contentType = response.headers.get('content-type') || '';
@@ -1741,6 +1741,20 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return { user: payload.user, created: payload.created === true, recovery: payload.recovery === true };
   }
 
+  async function callSupabaseWrite(action: string, data: Record<string, unknown>): Promise<Record<string, unknown>> {
+    const response = await fetch('/api/sheets', {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({action, data}),
+    });
+    const payload = await readApiPayload(response);
+    if (!response.ok || payload.success !== true || !payload.data || typeof payload.data !== 'object') {
+      throw new Error(payload.error || 'Supabase write işlemi başarısız oldu.');
+    }
+    return payload.data as Record<string, unknown>;
+  }
+
   const switchUser = (userId: string) => {
     const target = users.find((u) => u.id === userId);
     if (target) {
@@ -1914,48 +1928,18 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       isIndependent: false,
       organizationId: newUser.organizationId,
     };
-    let remoteUserCreated = false;
-    let remoteProfileCreated = false;
     try {
-      if (IS_GOOGLE_SHEETS_PROVIDER) {
-        // Backend (/api/auth) is the authoritative duplicate check.
-        // Local state check above provides fast-path UX.
-        // Only a single create path is allowed here; the second duplicate path is intentionally removed.
-        const remoteUserResult = await createRemoteUser({ id: userId, fullName, role: 'TEACHER', phone: data.phone, organizationId: newUser.organizationId });
-        newUser = remoteUserResult.user;
-        profile.userId = newUser.id;
-        remoteUserCreated = remoteUserResult.created;
-        if (!remoteUserCreated) {
-          if (!remoteUserResult.recovery) {
-            throw new Error('Aktif öğretmen hesabı bulundu ancak öğretmen profili eksik; duplicate oluşturmamak için kayıt durduruldu.');
-          }
-        }
-        const existingProfile = await dataStore.teacherProfiles.getByUserId(newUser.id);
-        if (existingProfile) {
-          throw new Error('Bu öğretmen için profil zaten kayıtlı.');
-        }
-        const createdProfile = await dataStore.teacherProfiles.create(profile);
-        Object.assign(profile, createdProfile);
-        remoteProfileCreated = true;
-
-        const [persistedUser, persistedProfile] = await Promise.all([
-          dataStore.users.getById(newUser.id),
-          dataStore.teacherProfiles.getByUserId(newUser.id),
-        ]);
-        if (!persistedUser
-          || normalizeEmail(persistedUser.email) !== normalizedTeacherEmail
-          || persistedUser.role !== 'TEACHER'
-          || resolveWriteOrganizationId(persistedUser.organizationId) !== CANONICAL_ORGANIZATION_ID
-          || persistedUser.mustChangePassword !== true) {
-          throw new Error('Öğretmen kullanıcı hesabı Google Sheets’ten doğrulanamadı.');
-        }
-        if (!persistedProfile || persistedProfile.userId !== newUser.id || resolveWriteOrganizationId(persistedProfile.organizationId) !== CANONICAL_ORGANIZATION_ID) {
-          throw new Error('Öğretmen profili Google Sheets’ten doğrulanamadı.');
-        }
-        newUser = persistedUser;
-        Object.assign(profile, persistedProfile);
-      }
-      if (IS_GOOGLE_SHEETS_PROVIDER) markGoogleSnapshotDirty();
+      const result = await callSupabaseWrite('supabase-teacher-create', {
+        email: newUser.email,
+        fullName,
+        initialPassword: '12345',
+        branchSubjectId: profile.branchSubjectId,
+      });
+      const persistedProfile = result.teacher as TeacherProfile;
+      const persistedUser = result.user as User;
+      if (!persistedProfile || !persistedUser) throw new Error('Supabase öğretmen yanıtı geçersiz.');
+      Object.assign(profile, persistedProfile);
+      newUser = persistedUser;
       setUsers((prev) => upsertAuthenticatedUser(prev, newUser));
       setTeacherProfiles((prev) => [...prev.filter((candidate) => candidate.userId !== profile.userId), profile]);
       setDataStoreError(undefined);
@@ -1966,26 +1950,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         initialPassword: '12345',
       };
     } catch (error: unknown) {
-      if (IS_GOOGLE_SHEETS_PROVIDER && remoteUserCreated) {
-        try {
-          const profileToRollback = remoteProfileCreated
-            ? profile
-            : await dataStore.teacherProfiles.getByUserId(newUser.id);
-          if (profileToRollback) await dataStore.teacherProfiles.delete(profileToRollback.id);
-        } catch {
-          // Preserve the original persistence error if profile rollback also fails.
-        }
-      }
-      if (IS_GOOGLE_SHEETS_PROVIDER && remoteUserCreated) {
-        try {
-          await dataStore.users.delete(newUser.id);
-        } catch {
-          // The original persistence error is more useful than a rollback failure.
-        }
-      }
       const message = error instanceof Error && !/is not a function/i.test(error.message)
         ? error.message
-        : 'Öğretmen hesabı Google Sheets’e kaydedilemedi.';
+        : 'Öğretmen hesabı Supabase’e kaydedilemedi.';
       setDataStoreError(message);
       setSyncStatus('OFFLINE_FALLBACK');
       throw new Error(message);
@@ -2008,50 +1975,21 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       throw new Error('Yalnızca kurum yöneticisi kurumsal kaynak ekleyebilir.');
     }
 
-    const currentTeacherProfile = teacherProfiles.find((tp) => tp.userId === currentUser.id);
-    const newResourceId = `res-${Date.now()}`;
-    // Canonical kurum kimliği: Nuri Kara'nın organizationId'si boş olsa bile
-    // (legacy Kullanicilar satırı) kaynak her zaman kurum-1'e yazılır.
-    const resourceOrganizationId = resolveWriteOrganizationId(currentUser.organizationId);
-    const newResource: Resource = {
-      id: newResourceId,
-      createdByTeacherId: currentTeacherProfile?.id,
-      createdBy: currentUser.id,
-      organizationId: resourceOrganizationId,
-      institutionId: resourceOrganizationId,
+    const result = await callSupabaseWrite('supabase-resource-create', {
       subjectId: data.subjectId,
       title: data.title,
       publisher: data.publisher,
-      gradeLevel: data.gradeLevel,
       totalPages: data.totalPages,
-      startPage: data.startPage,
-      endPage: data.endPage,
-      description: data.description,
-      isArchived: false,
-      status: 'ACTIVE',
-      createdAt: new Date().toISOString(),
-    };
-
-    const newTopics: ResourceTopic[] = (data.topics || []).map((t, idx) => ({
-      id: `rt-${Date.now()}-${idx}`,
-      resourceId: newResourceId,
-      title: t.title,
-      startPage: t.startPage,
-      endPage: t.endPage,
-      orderIndex: idx + 1,
-    }));
-
-    const persistedResource = IS_GOOGLE_SHEETS_PROVIDER
-      ? await dataStore.resources.create(newResource)
-      : newResource;
-    const topicsWithPersistedResourceId = newTopics.map((topic) => ({
-      ...topic,
-      resourceId: persistedResource.id,
-    }));
-    const persistedTopics = IS_GOOGLE_SHEETS_PROVIDER
-      ? await Promise.all(topicsWithPersistedResourceId.map((topic) => dataStore.resourceTopics.create(topic)))
-      : topicsWithPersistedResourceId;
-    if (IS_GOOGLE_SHEETS_PROVIDER) markGoogleSnapshotDirty();
+      imageUrl: undefined,
+      topics: (data.topics || []).map((topic, index) => ({
+        title: topic.title,
+        startPage: topic.startPage,
+        endPage: topic.endPage,
+        orderIndex: index + 1,
+      })),
+    });
+    const persistedResource = result.resource as Resource;
+    const persistedTopics = (result.topics || []) as ResourceTopic[];
 
     setResources((prev) => [...prev.filter((resource) => resource.id !== persistedResource.id), persistedResource]);
     if (persistedTopics.length > 0) {
@@ -2162,6 +2100,24 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     if (!dataStore.dataManagementExecute) {
       throw new Error('Veri yönetimi Google Sheets sağlayıcısında kullanılabilir.');
     }
+    if (operation === 'TEACHER_ARCHIVE') {
+      const response = await callSupabaseWrite('supabase-teacher-archive', {teacherId});
+      return {
+        operation,
+        organizationId: resolveWriteOrganizationId(currentUser.organizationId),
+        teacherId,
+        targetCount: 1,
+        protectedPrivateTutorCount: 0,
+        protectedRecords: {
+          users: 0, teachers: 0, students: 0, classes: 0, organizations: 0,
+          subjects: 0, resources: 0, resourceTopics: 0, teacherClassRelations: 0,
+          studentResourceAssignments: 0,
+        },
+        planToken,
+        cleanedCount: response.archived === true ? 1 : 0,
+        residualCount: 0,
+      };
+    }
     const result = await dataStore.dataManagementExecute(operation, confirmation, planToken, {
       teacherId,
       ...options,
@@ -2206,17 +2162,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const deleteResource = async (resourceId: string): Promise<ResourceDeletionResult> => {
     const preview = await getResourceDeletionPreview(resourceId);
     let result: ResourceDeletionResult;
-    if (IS_GOOGLE_SHEETS_PROVIDER) {
-      result = await dataStore.resources.deleteSafely(resourceId, currentUser.id);
-    } else if (preview.action === 'ARCHIVE') {
-      await archiveResource(resourceId);
-      result = { ...preview, deleted: false, archived: true };
-    } else {
-      const topicsToDelete = resourceTopics.filter((topic) => topic.resourceId === resourceId);
-      await Promise.all(topicsToDelete.map((topic) => dataStore.resourceTopics.delete(topic.id)));
-      await dataStore.resources.delete(resourceId);
-      result = { ...preview, deleted: true, archived: false };
-    }
+    await callSupabaseWrite('supabase-resource-delete', {resourceId});
+    result = { ...preview, deleted: false, archived: true };
 
     if (result.archived) {
       const resource = resources.find((item) => item.id === resourceId);

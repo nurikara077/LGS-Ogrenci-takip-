@@ -1,19 +1,42 @@
 import {issueSession} from '../../api/_lib/session';
 import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
 import realHandler from '../../api/sheets';
-const {requireSupabaseActor, readTeacherProfiles} = vi.hoisted(() => ({
+const {
+  requireSupabaseActor,
+  requireSupabaseAdminActor,
+  readTeacherProfiles,
+  createTeacher,
+  archiveTeacher,
+  createResource,
+  softDeleteResource,
+  createResourceTopic,
+} = vi.hoisted(() => ({
   requireSupabaseActor: vi.fn(),
+  requireSupabaseAdminActor: vi.fn(),
   readTeacherProfiles: vi.fn(),
+  createTeacher: vi.fn(),
+  archiveTeacher: vi.fn(),
+  createResource: vi.fn(),
+  softDeleteResource: vi.fn(),
+  createResourceTopic: vi.fn(),
 }));
 vi.mock('../../api/_lib/supabaseActor.js', () => ({
   requireSupabaseActor,
+  requireSupabaseAdminActor,
   diagnoseSupabaseActor: vi.fn(),
   SupabaseActorAuthenticationError: class extends Error {},
 }));
-vi.mock('../../api/_lib/supabaseTeachersRepository.js', () => ({readTeacherProfiles}));
-vi.mock('../../api/_lib/supabaseResourcesRepository.js', () => ({readResources: vi.fn(async () => [])}));
-vi.mock('../../api/_lib/supabaseResourceTopicsRepository.js', () => ({readResourceTopics: vi.fn(async () => [])}));
+vi.mock('../../api/_lib/supabaseTeachersRepository.js', () => ({
+  readTeacherProfiles, createTeacher, archiveTeacher,
+}));
+vi.mock('../../api/_lib/supabaseResourcesRepository.js', () => ({
+  readResources: vi.fn(async () => []), createResource, softDeleteResource,
+}));
+vi.mock('../../api/_lib/supabaseResourceTopicsRepository.js', () => ({
+  readResourceTopics: vi.fn(async () => []), createResourceTopic,
+}));
 const handler: typeof realHandler = (req, res) => realHandler({...req, headers: {cookie: testCookie}}, res);
+const unauthenticatedHandler: typeof realHandler = (req, res) => realHandler({...req, headers: {}}, res);
 
 type MockResponse = {
   statusCode?: number;
@@ -38,6 +61,82 @@ function response(): MockResponse {
 }
 
 describe('/api/sheets', () => {
+  it.each([
+    'supabase-teacher-create',
+    'supabase-teacher-archive',
+    'supabase-resource-create',
+    'supabase-resource-delete',
+  ])('%s unauthenticated isteği reddeder', async (action) => {
+    const result = response();
+    await unauthenticatedHandler({method: 'POST', body: {action}}, result);
+    expect(result.statusCode).toBe(401);
+  });
+
+  it('ADMIN teacher create action calls the repository without trusting client organization', async () => {
+    requireSupabaseAdminActor.mockResolvedValue({id: 'admin-1', organizationId: 'org-1', role: 'ADMIN', isActive: true});
+    createTeacher.mockResolvedValue({
+      id: 'teacher-1', userId: 'user-1', branchSubjectId: 'subject-1',
+      isIndependent: false, organizationId: 'org-1',
+    });
+
+    const result = response();
+    await handler({
+      method: 'POST',
+      body: {action: 'supabase-teacher-create', data: {
+        email: 'teacher@example.test', fullName: 'Teacher', initialPassword: '12345',
+        organizationId: 'forged-org', role: 'ADMIN',
+      }},
+    }, result);
+    expect(result.statusCode).toBe(200);
+    expect(createTeacher).toHaveBeenCalledWith('test-admin', expect.objectContaining({
+      email: 'teacher@example.test', fullName: 'Teacher', branchSubjectId: undefined,
+    }));
+    expect(JSON.stringify(result.body)).not.toContain('passwordHash');
+  });
+
+  it('non-ADMIN repository authorization is returned as forbidden', async () => {
+    requireSupabaseAdminActor.mockRejectedValue(new Error('ADMIN role required.'));
+    const result = response();
+    await handler({method: 'POST', body: {
+      action: 'supabase-resource-delete', data: {resourceId: 'resource-1'},
+    }}, result);
+    expect(result.statusCode).toBe(403);
+    expect(softDeleteResource).not.toHaveBeenCalled();
+  });
+
+  it('teacher archive and resource actions call repositories and hide repository errors', async () => {
+    archiveTeacher.mockResolvedValue(undefined);
+    const archiveResult = response();
+    await handler({method: 'POST', body: {
+      action: 'supabase-teacher-archive', data: {teacherId: 'teacher-1', organizationId: 'forged-org'},
+    }}, archiveResult);
+    expect(archiveResult.statusCode).toBe(200);
+    expect(archiveTeacher).toHaveBeenCalledWith('test-admin', 'teacher-1');
+
+    createResource.mockResolvedValue({
+      id: 'resource-1', organizationId: 'org-1', subjectId: 'subject-1',
+      title: 'Book', publisher: 'Publisher', totalPages: 100, startPage: 1, endPage: 100,
+      status: 'ACTIVE', isArchived: false, isDeleted: false,
+      createdAt: '2026-01-01',
+    });
+    const createResult = response();
+    await handler({method: 'POST', body: {
+      action: 'supabase-resource-create',
+      data: {subjectId: 'subject-1', title: 'Book', publisher: 'Publisher', totalPages: 100, organizationId: 'forged-org'},
+    }}, createResult);
+    expect(createResult.statusCode).toBe(200);
+    expect(createResource).toHaveBeenCalledWith('test-admin', expect.objectContaining({subjectId: 'subject-1'}));
+
+    softDeleteResource.mockRejectedValue(new Error('private database detail'));
+    const deleteResult = response();
+    await handler({method: 'POST', body: {
+      action: 'supabase-resource-delete', data: {resourceId: 'resource-1'},
+    }}, deleteResult);
+    expect(deleteResult.statusCode).toBe(502);
+    expect(deleteResult.body).toEqual({success: false, error: 'Supabase write işlemi tamamlanamadı.'});
+    expect(JSON.stringify(deleteResult.body)).not.toContain('private database detail');
+  });
+
   it('ana yönetici kullanıcısının delete isteğini Apps Script’e göndermeden reddeder', async () => {
     const fetchMock = vi.fn();
     vi.stubGlobal('fetch', fetchMock);
@@ -77,7 +176,7 @@ describe('/api/sheets', () => {
     expect(JSON.stringify(result.body)).not.toContain('test-token');
   });
 
-  it('Kullanicilar list ve get yanıtlarından passwordHash alanını çıkarır', async () => {
+  it('Kullanicilar list ve get yanıtlarından camelCase ve snake_case password hash alanlarını çıkarır', async () => {
     vi.stubEnv('GOOGLE_SHEETS_API_TOKEN', 'test-token');
     vi.stubGlobal('fetch', vi.fn(() => Promise.resolve({
       ok: true,
@@ -87,6 +186,7 @@ describe('/api/sheets', () => {
           id: 'user-1',
           email: 'ogrenci@tarhankoleji.k12.tr',
           passwordHash: 'secret-hash',
+          password_hash: 'secret-hash-snake',
           mustChangePassword: true,
         }]
       })),
@@ -102,6 +202,7 @@ describe('/api/sheets', () => {
 
       expect(result.statusCode).toBe(200);
       expect(JSON.stringify(result.body)).not.toContain('passwordHash');
+      expect(JSON.stringify(result.body)).not.toContain('password_hash');
       expect(result.body).toMatchObject({ success: true, data: [{ mustChangePassword: true }] });
     }
   });
@@ -120,6 +221,7 @@ describe('/api/sheets', () => {
             role: 'INSTITUTE_ADMIN',
             organizationId: 'kurum-1',
             passwordHash: 'hash',
+            password_hash: 'snake-hash',
             password: 'password',
             accessToken: 'access',
             refreshToken: 'refresh',
@@ -183,6 +285,7 @@ describe('/api/sheets', () => {
     const serialized = JSON.stringify(result.body);
     expect(serialized).toContain('fullName');
     expect(serialized).not.toContain('passwordHash');
+    expect(serialized).not.toContain('password_hash');
     expect(serialized).not.toContain('password');
     expect(serialized).not.toContain('accessToken');
     expect(serialized).not.toContain('refreshToken');
@@ -366,6 +469,12 @@ let testCookie = '';
 beforeEach(() => {
   vi.clearAllMocks();
   requireSupabaseActor.mockReset();
+  requireSupabaseAdminActor.mockReset();
+  createTeacher.mockReset();
+  archiveTeacher.mockReset();
+  createResource.mockReset();
+  softDeleteResource.mockReset();
+  createResourceTopic.mockReset();
   readTeacherProfiles.mockReset();
   vi.stubEnv('AUTH_SESSION_SECRET', 'unit-test-session-secret');
   vi.stubEnv('ACTOR_ASSERTION_SECRET', 'unit-test-assertion-secret');

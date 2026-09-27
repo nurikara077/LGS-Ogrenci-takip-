@@ -1,5 +1,5 @@
 import type {TeacherProfile} from '../../src/types.js';
-import type {SupabaseActor} from './supabaseActor.js';
+import {requireSupabaseAdminActor, type SupabaseActor} from './supabaseActor.js';
 import {getSupabaseServerClient} from './supabase.js';
 import type {ComparableTeacher} from './compareTeachers.js';
 
@@ -33,6 +33,40 @@ type TeacherUserRow = {
   organization_id: string;
   role: string;
 };
+
+export type CreateSupabaseTeacherInput = {
+  email: string;
+  fullName: string;
+  passwordHash: string;
+  branchSubjectId?: string;
+};
+
+function requiredValue(value: string, label: string): string {
+  const normalized = value.trim();
+  if (!normalized) throw new Error(`${label} is required.`);
+  return normalized;
+}
+
+function databaseError(operation: string): never {
+  throw new Error(`Teacher ${operation} failed.`);
+}
+
+async function teacherProfileForAdmin(
+  actor: SupabaseActor,
+  teacherId: string,
+): Promise<{id: string; user_id: string}> {
+  const {data, error} = await getSupabaseServerClient()
+    .from('teachers')
+    .select('id,user_id,organization_id')
+    .eq('id', teacherId)
+    .eq('organization_id', actor.organizationId)
+    .maybeSingle();
+  if (error) throw new Error('Teacher lookup failed.');
+  if (!data || data.id !== teacherId || data.organization_id !== actor.organizationId) {
+    throw new Error("Teacher was not found in the ADMIN's organization.");
+  }
+  return {id: data.id, user_id: data.user_id};
+}
 
 function isTeacherRow(value: unknown): value is TeacherRow {
   if (!value || typeof value !== 'object') return false;
@@ -112,4 +146,135 @@ export async function readTeacherProfiles(
       isIndependent: false,
       organizationId: teacher.organization_id,
     }));
+}
+
+export async function createTeacher(
+  sessionUserId: string,
+  input: CreateSupabaseTeacherInput,
+): Promise<TeacherProfile> {
+  const actor = await requireSupabaseAdminActor(sessionUserId);
+  const email = requiredValue(input.email, 'email');
+  const fullName = requiredValue(input.fullName, 'fullName');
+  const passwordHash = requiredValue(input.passwordHash, 'passwordHash');
+  const branchSubjectId = input.branchSubjectId?.trim() || null;
+  const supabase = getSupabaseServerClient();
+
+  const existing = await supabase
+    .from('users')
+    .select('id')
+    .eq('email', email)
+    .maybeSingle();
+  if (existing.error) throw new Error('Teacher email lookup failed.');
+  if (existing.data) throw new Error('A user with this email already exists.');
+
+  if (branchSubjectId) {
+    const subject = await supabase
+      .from('subjects')
+      .select('id,organization_id,is_active')
+      .eq('id', branchSubjectId)
+      .eq('organization_id', actor.organizationId)
+      .maybeSingle();
+    if (subject.error) throw new Error('Subject lookup failed.');
+    if (!subject.data || subject.data.is_active !== true) {
+      throw new Error('Subject was not found in the ADMIN organization.');
+    }
+  }
+
+  const userId = crypto.randomUUID();
+  const userResult = await supabase
+    .from('users')
+    .insert({
+      id: userId,
+      organization_id: actor.organizationId,
+      email,
+      display_name: fullName,
+      role: 'TEACHER',
+      is_active: true,
+    })
+    .select('id,organization_id,role,is_active')
+    .single();
+  if (userResult.error || !userResult.data) databaseError('user creation');
+
+  const credentialResult = await supabase
+    .from('auth_credentials')
+    .insert({
+      user_id: userId,
+      password_hash: passwordHash,
+      must_change_password: true,
+    });
+  if (credentialResult.error) {
+    const rollback = await supabase
+      .from('users')
+      .delete()
+      .eq('id', userId)
+      .eq('organization_id', actor.organizationId);
+    if (rollback.error) throw new Error('Teacher creation rollback failed.');
+    databaseError('credential creation');
+  }
+
+  const teacherResult = await supabase
+    .from('teachers')
+    .insert({
+      id: crypto.randomUUID(),
+      organization_id: actor.organizationId,
+      user_id: userId,
+      branch_subject_id: branchSubjectId,
+      is_active: true,
+    })
+    .select('id,organization_id,user_id,branch_subject_id')
+    .single();
+  if (teacherResult.error || !teacherResult.data) {
+    const credentialRollback = await supabase
+      .from('auth_credentials')
+      .delete()
+      .eq('user_id', userId);
+    const userRollback = await supabase
+      .from('users')
+      .delete()
+      .eq('id', userId)
+      .eq('organization_id', actor.organizationId);
+    if (credentialRollback.error || userRollback.error) {
+      throw new Error('Teacher creation rollback failed.');
+    }
+    databaseError('profile creation');
+  }
+
+  return {
+    id: teacherResult.data.id,
+    userId: teacherResult.data.user_id,
+    branchSubjectId: teacherResult.data.branch_subject_id ?? '',
+    isIndependent: false,
+    organizationId: teacherResult.data.organization_id,
+  };
+}
+
+export async function archiveTeacher(
+  sessionUserId: string,
+  teacherId: string,
+): Promise<void> {
+  const actor = await requireSupabaseAdminActor(sessionUserId);
+  const normalizedTeacherId = requiredValue(teacherId, 'teacherId');
+  const profile = await teacherProfileForAdmin(actor, normalizedTeacherId);
+  const supabase = getSupabaseServerClient();
+
+  const teacherUpdate = await supabase
+    .from('teachers')
+    .update({is_active: false})
+    .eq('id', profile.id)
+    .eq('organization_id', actor.organizationId);
+  if (teacherUpdate.error) databaseError('archive');
+
+  const userUpdate = await supabase
+    .from('users')
+    .update({is_active: false})
+    .eq('id', profile.user_id)
+    .eq('organization_id', actor.organizationId);
+  if (userUpdate.error) {
+    await supabase
+      .from('teachers')
+      .update({is_active: true})
+      .eq('id', profile.id)
+      .eq('organization_id', actor.organizationId);
+    databaseError('archive');
+  }
 }
