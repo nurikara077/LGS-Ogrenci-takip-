@@ -168,6 +168,44 @@ describe('POST /api/sheets class resource assignment actions', () => {
     expect((res.body as {data: Record<string, unknown>}).data.teacherClassRelations).toEqual([teacherRelation]);
   });
 
+  it('keeps an ADMIN scoped snapshot successful without teacher profile data', async () => {
+    listAuthorizedTeacherClassRelationsMock.mockResolvedValue([]);
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      headers: {get: () => 'application/json'},
+      text: async () => JSON.stringify({
+        success: true,
+        data: {
+          scope: {userId: 'session-admin', role: 'INSTITUTE_ADMIN', organizationId: 'org-1'},
+          users: [
+            {id: 'admin-1', organizationId: 'org-1', role: 'INSTITUTE_ADMIN'},
+          ],
+          classes: [
+            {id: 'class-1', organizationId: 'org-1'},
+          ],
+        },
+      }),
+    }));
+    sessionUserIdMock.mockReturnValue('session-admin');
+    const res = response();
+
+    await handler(post({
+      action: 'scopedSnapshot',
+      scope: {userId: 'session-admin', role: 'INSTITUTE_ADMIN', organizationId: 'org-1'},
+    }), res);
+
+    expect(res.statusCode).toBe(200);
+    expect(listAuthorizedTeacherClassRelationsMock).toHaveBeenCalledWith('session-admin');
+    expect((res.body as {data: {
+      classes: Array<{organizationId: string}>;
+      users: Array<{organizationId: string}>;
+    }}).data.classes).toEqual([{id: 'class-1', organizationId: 'org-1'}]);
+    expect((res.body as {data: {
+      users: Array<{organizationId: string}>;
+    }}).data.users).toEqual([{id: 'admin-1', organizationId: 'org-1', role: 'INSTITUTE_ADMIN'}]);
+  });
+
   it('routes teacher class relation creation and deletion through the verified session', async () => {
     const createRes = response();
     const deleteRes = response();

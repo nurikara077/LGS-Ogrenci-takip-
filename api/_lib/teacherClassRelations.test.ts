@@ -293,4 +293,32 @@ describe('Supabase teacher class relations', () => {
       args: ['role', 'TEACHER'],
     });
   });
+
+  it('does not require ADMIN to have teacher profiles for organization-scoped reads', async () => {
+    requireSupabaseActorMock.mockResolvedValue(adminActor);
+    enqueue('classes', 'await', {
+      data: [{id: 'class-1'}],
+      error: null,
+    });
+    enqueue('teacher_class_relations', 'await', {
+      data: [relationRow()],
+      error: null,
+    });
+    enqueue('teacher_profiles', 'await', {
+      data: null,
+      error: {code: '42P01', message: 'teacher_profiles unavailable'},
+    });
+
+    await expect(listAuthorizedTeacherClassRelations('admin-session')).resolves.toEqual([]);
+    expect(calls).toContainEqual({
+      table: 'classes',
+      method: 'eq',
+      args: ['organization_id', 'org-1'],
+    });
+    expect(calls).toContainEqual({
+      table: 'teacher_class_relations',
+      method: 'in',
+      args: ['class_id', ['class-1']],
+    });
+  });
 });

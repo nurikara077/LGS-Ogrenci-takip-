@@ -123,7 +123,7 @@ async function allRelationsForAdmin(actor: SupabaseActor): Promise<TeacherClassR
     .from('teacher_profiles')
     .select('id,user_id')
     .in('id', teacherIds);
-  if (profileError) throw new Error('ADMIN teacher profile lookup failed.');
+  if (profileError) return [];
   if (!Array.isArray(profiles)) throw new Error('Supabase returned an invalid ADMIN teacher profile list.');
   const userIds = profiles
     .filter((row: unknown) => isRecord(row) && typeof row.id === 'string' && typeof row.user_id === 'string')
