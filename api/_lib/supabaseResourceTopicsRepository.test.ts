@@ -1,12 +1,12 @@
 import {beforeEach, describe, expect, it, vi} from 'vitest';
 
 const {client, query, actor} = vi.hoisted(() => {
-  const query = {select: vi.fn(), eq: vi.fn(), order: vi.fn(), range: vi.fn()};
+  const query = {select: vi.fn(), eq: vi.fn(), order: vi.fn(), range: vi.fn(), maybeSingle: vi.fn(), update: vi.fn(), delete: vi.fn(), single: vi.fn()};
   return {client: {from: vi.fn()}, query, actor: vi.fn()};
 });
 vi.mock('./supabase.js', () => ({getSupabaseServerClient: () => client}));
-vi.mock('./supabaseActor.js', () => ({requireSupabaseActor: actor}));
-import {readResourceTopics} from './supabaseResourceTopicsRepository.js';
+vi.mock('./supabaseActor.js', () => ({requireSupabaseActor: actor, requireSupabaseAdminActor: actor}));
+import {deleteResourceTopic, readResourceTopics, updateResourceTopic} from './supabaseResourceTopicsRepository.js';
 
 beforeEach(() => {
   vi.resetAllMocks();
@@ -15,6 +15,8 @@ beforeEach(() => {
   query.select.mockReturnValue(query);
   query.eq.mockReturnValue(query);
   query.order.mockReturnValue(query);
+  query.update.mockReturnValue(query);
+  query.delete.mockReturnValue(query);
 });
 
 describe('resource topics READ repository', () => {
@@ -75,5 +77,37 @@ describe('resource topics READ repository', () => {
 
     query.range.mockResolvedValue({data: null, error: {message: 'database error'}});
     await expect(readResourceTopics('session-user')).rejects.toThrow('Resource topics read failed.');
+  });
+
+  it('updates an owned topic through the tenant-scoped row', async () => {
+    query.maybeSingle.mockResolvedValue({
+      data: {id: 'topic-1', resource_id: 'resource-1', organization_id: 'org-server'},
+      error: null,
+    });
+    query.single.mockResolvedValue({
+      data: {id: 'topic-1', resource_id: 'resource-1', name: 'Updated', start_page: 2, end_page: 8, sort_order: 1},
+      error: null,
+    });
+
+    await expect(updateResourceTopic('session-user', 'topic-1', {
+      title: 'Updated', startPage: 2, endPage: 8,
+    })).resolves.toMatchObject({id: 'topic-1', title: 'Updated'});
+    expect(query.update).toHaveBeenCalledWith({name: 'Updated', start_page: 2, end_page: 8});
+    expect(query.eq).toHaveBeenCalledWith('organization_id', 'org-server');
+  });
+
+  it('deletes only an owned topic', async () => {
+    query.maybeSingle.mockResolvedValue({
+      data: {id: 'topic-1', resource_id: 'resource-1', organization_id: 'org-server'},
+      error: null,
+    });
+
+    await expect(deleteResourceTopic('session-user', 'topic-1')).resolves.toBeUndefined();
+    expect(query.delete).toHaveBeenCalled();
+    expect(query.eq).toHaveBeenCalledWith('id', 'topic-1');
+    expect(query.eq).toHaveBeenCalledWith('organization_id', 'org-server');
+
+    query.maybeSingle.mockResolvedValue({data: null, error: null});
+    await expect(deleteResourceTopic('session-user', 'other-topic')).rejects.toThrow('not found');
   });
 });

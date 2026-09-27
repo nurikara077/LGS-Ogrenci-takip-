@@ -17,9 +17,9 @@ import {
   SupabaseActorAuthenticationError,
 } from './_lib/supabaseActor.js';
 import {readResources} from './_lib/supabaseResourcesRepository.js';
-import {createResource, softDeleteResource} from './_lib/supabaseResourcesRepository.js';
+import {createResource, softDeleteResource, updateResource} from './_lib/supabaseResourcesRepository.js';
 import {readResourceTopics} from './_lib/supabaseResourceTopicsRepository.js';
-import {createResourceTopic} from './_lib/supabaseResourceTopicsRepository.js';
+import {createResourceTopic, deleteResourceTopic, updateResourceTopic} from './_lib/supabaseResourceTopicsRepository.js';
 import {createTeacher, archiveTeacher, readTeacherDirectory, readTeacherProfiles} from './_lib/supabaseTeachersRepository.js';
 import {hashPbkdf2Password} from './_lib/authCrypto.js';
 import {diagnoseTeacherSchema} from './_lib/teacherSchemaDiagnostic.js';
@@ -72,6 +72,10 @@ const SUPABASE_WRITE_ACTIONS = new Set([
   'supabase-teacher-archive',
   'supabase-resource-create',
   'supabase-resource-delete',
+  'supabase-resource-update',
+  'supabase-resource-topic-create',
+  'supabase-resource-topic-update',
+  'supabase-resource-topic-delete',
 ]);
 
 function errorMessage(error: unknown): string {
@@ -349,6 +353,51 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             }));
           }
           return res.status(200).json({success: true, data: {resource, topics: createdTopics}});
+        }
+        if (specialAction === 'supabase-resource-update') {
+          if (typeof data.resourceId !== 'string' || !data.resourceId.trim()) {
+            return res.status(400).json({success: false, error: 'resourceId zorunludur.'});
+          }
+          const resource = await updateResource(actorId, data.resourceId, {
+            subjectId: typeof data.subjectId === 'string' ? data.subjectId : undefined,
+            title: typeof data.title === 'string' ? data.title : undefined,
+            publisher: typeof data.publisher === 'string' ? data.publisher : undefined,
+            totalPages: typeof data.totalPages === 'number' ? data.totalPages : undefined,
+            imageUrl: typeof data.imageUrl === 'string' ? data.imageUrl : undefined,
+          });
+          return res.status(200).json({success: true, data: {resource}});
+        }
+        if (specialAction === 'supabase-resource-topic-create') {
+          if (typeof data.resourceId !== 'string' || typeof data.title !== 'string'
+            || typeof data.startPage !== 'number' || typeof data.endPage !== 'number') {
+            return res.status(400).json({success: false, error: 'resourceId, title, startPage ve endPage zorunludur.'});
+          }
+          const topic = await createResourceTopic(actorId, {
+            resourceId: data.resourceId,
+            title: data.title,
+            startPage: data.startPage,
+            endPage: data.endPage,
+            orderIndex: typeof data.orderIndex === 'number' ? data.orderIndex : 1,
+          });
+          return res.status(200).json({success: true, data: {topic}});
+        }
+        if (specialAction === 'supabase-resource-topic-update') {
+          if (typeof data.topicId !== 'string' || !data.topicId.trim()) {
+            return res.status(400).json({success: false, error: 'topicId zorunludur.'});
+          }
+          const topic = await updateResourceTopic(actorId, data.topicId, {
+            title: typeof data.title === 'string' ? data.title : undefined,
+            startPage: typeof data.startPage === 'number' ? data.startPage : undefined,
+            endPage: typeof data.endPage === 'number' ? data.endPage : undefined,
+          });
+          return res.status(200).json({success: true, data: {topic}});
+        }
+        if (specialAction === 'supabase-resource-topic-delete') {
+          if (typeof data.topicId !== 'string' || !data.topicId.trim()) {
+            return res.status(400).json({success: false, error: 'topicId zorunludur.'});
+          }
+          await deleteResourceTopic(actorId, data.topicId);
+          return res.status(200).json({success: true, data: {topicId: data.topicId, deleted: true}});
         }
         if (typeof data.resourceId !== 'string' || !data.resourceId.trim()) {
           return res.status(400).json({success: false, error: 'resourceId zorunludur.'});

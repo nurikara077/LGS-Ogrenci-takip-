@@ -12,6 +12,14 @@ export type CreateSupabaseResourceInput = {
   imageUrl?: string;
 };
 
+export type UpdateSupabaseResourceInput = {
+  subjectId?: string;
+  title?: string;
+  publisher?: string;
+  totalPages?: number;
+  imageUrl?: string;
+};
+
 function requiredValue(value: string, label: string): string {
   const normalized = value.trim();
   if (!normalized) throw new Error(`${label} is required.`);
@@ -149,4 +157,58 @@ export async function softDeleteResource(
     .eq('id', id)
     .eq('organization_id', actor.organizationId);
   if (result.error) throw new Error('Resource deletion failed.');
+}
+
+export async function updateResource(
+  sessionUserId: string,
+  resourceId: string,
+  input: UpdateSupabaseResourceInput,
+): Promise<Resource> {
+  const actor = await requireSupabaseAdminActor(sessionUserId);
+  const id = requiredValue(resourceId, 'resourceId');
+  const supabase = getSupabaseServerClient();
+  const existing = await supabase
+    .from('resources')
+    .select('id,organization_id,is_deleted')
+    .eq('id', id)
+    .eq('organization_id', actor.organizationId)
+    .maybeSingle();
+  if (existing.error) throw new Error('Resource lookup failed.');
+  if (!existing.data || existing.data.organization_id !== actor.organizationId) {
+    throw new Error("Resource was not found in the ADMIN's organization.");
+  }
+  if (existing.data.is_deleted === true) {
+    throw new Error('Deleted resources cannot be updated.');
+  }
+
+  const updates: Record<string, unknown> = {};
+  if (input.subjectId !== undefined) {
+    const subjectId = requiredValue(input.subjectId, 'subjectId');
+    const subject = await supabase
+      .from('subjects')
+      .select('id,organization_id,is_active')
+      .eq('id', subjectId)
+      .eq('organization_id', actor.organizationId)
+      .maybeSingle();
+    if (subject.error) throw new Error('Subject lookup failed.');
+    if (!subject.data || subject.data.is_active !== true) {
+      throw new Error('Subject was not found in the ADMIN organization.');
+    }
+    updates.subject_id = subjectId;
+  }
+  if (input.title !== undefined) updates.name = requiredValue(input.title, 'title');
+  if (input.publisher !== undefined) updates.publisher = requiredValue(input.publisher, 'publisher');
+  if (input.totalPages !== undefined) updates.total_pages = validPageCount(input.totalPages);
+  if (input.imageUrl !== undefined) updates.image_url = input.imageUrl.trim() || null;
+  if (Object.keys(updates).length === 0) return readResources(sessionUserId, id).then((rows) => rows[0]!);
+
+  const result = await supabase
+    .from('resources')
+    .update(updates)
+    .eq('id', id)
+    .eq('organization_id', actor.organizationId)
+    .select('id,organization_id,subject_id,name,publisher,total_pages,image_url,is_archived,is_deleted,created_at,updated_at')
+    .single();
+  if (result.error || !result.data) throw new Error('Resource update failed.');
+  return mapResource(result.data as ResourceRow);
 }

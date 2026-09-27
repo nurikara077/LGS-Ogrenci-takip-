@@ -65,3 +65,62 @@ export async function createResourceTopic(
   if (result.error || !result.data) throw new Error('Resource topic creation failed.');
   return mapResourceTopic(result.data as Record<string, unknown>);
 }
+
+async function topicForAdmin(
+  sessionUserId: string,
+  topicId: string,
+): Promise<{id: string; resource_id: string; organization_id: string}> {
+  const actor = await requireSupabaseAdminActor(sessionUserId);
+  const id = topicId.trim();
+  if (!id) throw new Error('resourceTopicId is required.');
+  const result = await getSupabaseServerClient()
+    .from('resource_topics')
+    .select('id,resource_id,organization_id')
+    .eq('id', id)
+    .eq('organization_id', actor.organizationId)
+    .maybeSingle();
+  if (result.error) throw new Error('Resource topic lookup failed.');
+  if (!result.data) throw new Error("Resource topic was not found in the ADMIN's organization.");
+  return result.data;
+}
+
+export async function updateResourceTopic(
+  sessionUserId: string,
+  topicId: string,
+  updates: Partial<Pick<ResourceTopic, 'title' | 'startPage' | 'endPage'>>,
+): Promise<ResourceTopic> {
+  const topic = await topicForAdmin(sessionUserId, topicId);
+  const values: Record<string, unknown> = {};
+  if (updates.title !== undefined) values.name = updates.title.trim();
+  if (updates.startPage !== undefined) values.start_page = updates.startPage;
+  if (updates.endPage !== undefined) values.end_page = updates.endPage;
+  if (Object.keys(values).length === 0) {
+    const result = await getSupabaseServerClient()
+      .from('resource_topics')
+      .select('id,resource_id,name,start_page,end_page,sort_order')
+      .eq('id', topic.id)
+      .eq('organization_id', topic.organization_id)
+      .single();
+    if (result.error || !result.data) throw new Error('Resource topic read failed.');
+    return mapResourceTopic(result.data as Record<string, unknown>);
+  }
+  const result = await getSupabaseServerClient()
+    .from('resource_topics')
+    .update(values)
+    .eq('id', topic.id)
+    .eq('organization_id', topic.organization_id)
+    .select('id,resource_id,name,start_page,end_page,sort_order')
+    .single();
+  if (result.error || !result.data) throw new Error('Resource topic update failed.');
+  return mapResourceTopic(result.data as Record<string, unknown>);
+}
+
+export async function deleteResourceTopic(sessionUserId: string, topicId: string): Promise<void> {
+  const topic = await topicForAdmin(sessionUserId, topicId);
+  const result = await getSupabaseServerClient()
+    .from('resource_topics')
+    .delete()
+    .eq('id', topic.id)
+    .eq('organization_id', topic.organization_id);
+  if (result.error) throw new Error('Resource topic deletion failed.');
+}

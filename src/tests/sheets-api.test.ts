@@ -11,6 +11,9 @@ const {
   createResource,
   softDeleteResource,
   createResourceTopic,
+  updateResource,
+  updateResourceTopic,
+  deleteResourceTopic,
 } = vi.hoisted(() => ({
   requireSupabaseActor: vi.fn(),
   requireSupabaseAdminActor: vi.fn(),
@@ -21,6 +24,9 @@ const {
   createResource: vi.fn(),
   softDeleteResource: vi.fn(),
   createResourceTopic: vi.fn(),
+  updateResource: vi.fn(),
+  updateResourceTopic: vi.fn(),
+  deleteResourceTopic: vi.fn(),
 }));
 vi.mock('../../api/_lib/supabaseActor.js', () => ({
   requireSupabaseActor,
@@ -32,10 +38,10 @@ vi.mock('../../api/_lib/supabaseTeachersRepository.js', () => ({
   readTeacherDirectory, readTeacherProfiles, createTeacher, archiveTeacher,
 }));
 vi.mock('../../api/_lib/supabaseResourcesRepository.js', () => ({
-  readResources: vi.fn(async () => []), createResource, softDeleteResource,
+  readResources: vi.fn(async () => []), createResource, softDeleteResource, updateResource,
 }));
 vi.mock('../../api/_lib/supabaseResourceTopicsRepository.js', () => ({
-  readResourceTopics: vi.fn(async () => []), createResourceTopic,
+  readResourceTopics: vi.fn(async () => []), createResourceTopic, updateResourceTopic, deleteResourceTopic,
 }));
 const handler: typeof realHandler = (req, res) => realHandler({...req, headers: {cookie: testCookie}}, res);
 const unauthenticatedHandler: typeof realHandler = (req, res) => realHandler({...req, headers: {}}, res);
@@ -121,6 +127,7 @@ describe('/api/sheets', () => {
       status: 'ACTIVE', isArchived: false, isDeleted: false,
       createdAt: '2026-01-01',
     });
+
     const createResult = response();
     await handler({method: 'POST', body: {
       action: 'supabase-resource-create',
@@ -152,6 +159,45 @@ describe('/api/sheets', () => {
     expect(result.statusCode).toBe(403);
     expect(result.body).toEqual({ success: false, error: 'Ana kurum yöneticisi hesabı silinemez.' });
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('routes resource and topic updates/deletes to Supabase repositories', async () => {
+    updateResource.mockResolvedValue({id: 'resource-1'});
+    createResourceTopic.mockResolvedValue({id: 'topic-1'});
+    updateResourceTopic.mockResolvedValue({id: 'topic-1'});
+    deleteResourceTopic.mockResolvedValue(undefined);
+
+    const updateResult = response();
+    await handler({method: 'POST', body: {
+      action: 'supabase-resource-update',
+      data: {resourceId: 'resource-1', title: 'Updated', organizationId: 'forged-org'},
+    }}, updateResult);
+    expect(updateResult.statusCode).toBe(200);
+    expect(updateResource).toHaveBeenCalledWith('test-admin', 'resource-1', expect.objectContaining({title: 'Updated'}));
+
+    const topicCreateResult = response();
+    await handler({method: 'POST', body: {
+      action: 'supabase-resource-topic-create',
+      data: {resourceId: 'resource-1', title: 'Chapter', startPage: 1, endPage: 10, orderIndex: 1},
+    }}, topicCreateResult);
+    expect(topicCreateResult.statusCode).toBe(200);
+    expect(createResourceTopic).toHaveBeenCalledWith('test-admin', expect.objectContaining({resourceId: 'resource-1'}));
+
+    const topicUpdateResult = response();
+    await handler({method: 'POST', body: {
+      action: 'supabase-resource-topic-update',
+      data: {topicId: 'topic-1', title: 'Updated chapter'},
+    }}, topicUpdateResult);
+    expect(topicUpdateResult.statusCode).toBe(200);
+    expect(updateResourceTopic).toHaveBeenCalledWith('test-admin', 'topic-1', expect.objectContaining({title: 'Updated chapter'}));
+
+    const topicDeleteResult = response();
+    await handler({method: 'POST', body: {
+      action: 'supabase-resource-topic-delete',
+      data: {topicId: 'topic-1'},
+    }}, topicDeleteResult);
+    expect(topicDeleteResult.statusCode).toBe(200);
+    expect(deleteResourceTopic).toHaveBeenCalledWith('test-admin', 'topic-1');
   });
 
   it('Apps Script hata mesajını HTTP status ile birlikte secret sızdırmadan iletir', async () => {

@@ -2046,11 +2046,15 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const res = resources.find((r) => r.id === resourceId);
     if (!res) throw new Error('Kaynak bulunamadı.');
 
-    const localUpdatedResource = { ...res, ...updates, updatedAt: new Date().toISOString() };
-    const persistedResource = IS_GOOGLE_SHEETS_PROVIDER
-      ? await dataStore.resources.update(resourceId, localUpdatedResource)
-      : localUpdatedResource;
-    if (IS_GOOGLE_SHEETS_PROVIDER) markGoogleSnapshotDirty();
+    const result = await callSupabaseWrite('supabase-resource-update', {
+      resourceId,
+      subjectId: updates.subjectId ?? res.subjectId,
+      title: updates.title ?? res.title,
+      publisher: updates.publisher ?? res.publisher,
+      totalPages: updates.totalPages ?? res.totalPages,
+      imageUrl: updates.imageUrl ?? res.imageUrl,
+    });
+    const persistedResource = result.resource as Resource;
     setResources((prev) => prev.map((resource) => resource.id === resourceId ? persistedResource : resource));
 
     addAuditLog({
@@ -2481,10 +2485,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       endPage: topic.endPage,
       orderIndex: existingTopics.length + 1,
     };
-    const persistedTopic = IS_GOOGLE_SHEETS_PROVIDER
-      ? await dataStore.resourceTopics.create(newTopic)
-      : newTopic;
-    if (IS_GOOGLE_SHEETS_PROVIDER) markGoogleSnapshotDirty();
+    const result = await callSupabaseWrite('supabase-resource-topic-create', {
+      resourceId,
+      title: topic.title,
+      startPage: topic.startPage,
+      endPage: topic.endPage,
+      orderIndex: newTopic.orderIndex,
+    });
+    const persistedTopic = result.topic as ResourceTopic;
     setResourceTopics((prev) => [...prev.filter((item) => item.id !== persistedTopic.id), persistedTopic]);
     return persistedTopic;
   };
@@ -2492,16 +2500,18 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const updateResourceTopic = async (topicId: string, updates: Partial<ResourceTopic>): Promise<void> => {
     const topic = resourceTopics.find((item) => item.id === topicId);
     if (!topic) throw new Error('Konu bulunamadı.');
-    const persistedTopic = IS_GOOGLE_SHEETS_PROVIDER
-      ? await dataStore.resourceTopics.update(topicId, { ...topic, ...updates })
-      : { ...topic, ...updates };
-    if (IS_GOOGLE_SHEETS_PROVIDER) markGoogleSnapshotDirty();
+    const result = await callSupabaseWrite('supabase-resource-topic-update', {
+      topicId,
+      title: updates.title ?? topic.title,
+      startPage: updates.startPage ?? topic.startPage,
+      endPage: updates.endPage ?? topic.endPage,
+    });
+    const persistedTopic = result.topic as ResourceTopic;
     setResourceTopics((prev) => prev.map((item) => item.id === topicId ? persistedTopic : item));
   };
 
   const deleteResourceTopic = async (topicId: string): Promise<void> => {
-    if (IS_GOOGLE_SHEETS_PROVIDER) await dataStore.resourceTopics.delete(topicId);
-    if (IS_GOOGLE_SHEETS_PROVIDER) markGoogleSnapshotDirty();
+    await callSupabaseWrite('supabase-resource-topic-delete', {topicId});
     setResourceTopics((prev) => prev.filter((t) => t.id !== topicId));
   };
 
