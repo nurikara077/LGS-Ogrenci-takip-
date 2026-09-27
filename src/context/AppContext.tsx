@@ -2175,10 +2175,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     if (currentUser.role !== 'INSTITUTE_ADMIN') {
       throw new Error('Yalnızca kurum yöneticisi kaynak silebilir.');
     }
-    if (IS_GOOGLE_SHEETS_PROVIDER) {
-      return dataStore.resources.getDeletionPreview(resourceId, currentUser.id);
-    }
-
     const resource = resources.find((item) => item.id === resourceId);
     if (!resource) throw new Error('Kaynak bulunamadı.');
     const topicIds = new Set((Array.isArray(resourceTopics) ? resourceTopics : [])

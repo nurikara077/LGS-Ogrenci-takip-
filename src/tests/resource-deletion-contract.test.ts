@@ -43,6 +43,7 @@ describe('single-resource deletion contract', () => {
   });
 
   it('keeps preview resilient while cache or snapshot collections hydrate', () => {
+    expect(context).not.toContain('dataStore.resources.getDeletionPreview(resourceId, currentUser.id)');
     expect(context).toContain('Array.isArray(resourceTopics) ? resourceTopics : []');
     expect(context).toContain('Array.isArray(studentResources) ? studentResources : []');
     expect(context).toContain('Array.isArray(teacherResources) ? teacherResources : []');
