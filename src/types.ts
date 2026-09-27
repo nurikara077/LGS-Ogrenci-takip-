@@ -96,6 +96,7 @@ export interface Resource {
   subjectId: string;
   title: string; // e.g. "Fenomen Fasikül 3"
   publisher: string; // e.g. "Fenomen Yayınları"
+  imageUrl?: string;
   gradeLevel: number;
   totalPages: number;
   startPage: number;

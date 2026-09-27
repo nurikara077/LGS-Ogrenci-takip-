@@ -24,7 +24,24 @@ import handler from './sheets.js';
 function response() {
   return {status: vi.fn().mockReturnThis(), json: vi.fn().mockReturnThis(), setHeader: vi.fn()};
 }
-const resources = [{id: 'supabase-resource', title: 'Book'}];
+const resources = [{
+  id: 'supabase-resource',
+  organizationId: 'org-server',
+  institutionId: 'org-server',
+  subjectId: 'subject-1',
+  title: 'Book',
+  publisher: 'Publisher',
+  gradeLevel: 8,
+  totalPages: 120,
+  startPage: 1,
+  endPage: 120,
+  imageUrl: 'https://example.test/book.png',
+  status: 'ACTIVE' as const,
+  isArchived: false,
+  isDeleted: false,
+  createdAt: '2026-01-01',
+  updatedAt: '2026-01-02',
+}];
 const resourceTopics = [{id: 'supabase-topic', resourceId: 'supabase-resource', title: 'Chapter'}];
 beforeEach(() => {
   vi.clearAllMocks();
@@ -70,7 +87,13 @@ describe('resources read routing', () => {
     await handler({method: 'POST', body: {action: 'snapshot'}}, res);
     expect(res.status).toHaveBeenCalledWith(200);
     expect(res.json).toHaveBeenCalledWith(expect.objectContaining({data: expect.objectContaining({
-      resources, resourceTopics, studentResources: data.studentResources,
+      resources: [expect.objectContaining({
+        id: 'supabase-resource',
+        title: 'Book',
+        imageUrl: 'https://example.test/book.png',
+      })],
+      resourceTopics,
+      studentResources: data.studentResources,
     })}));
     expect(readResources).toHaveBeenCalledWith('session-user');
     expect(readResourceTopics).toHaveBeenCalledWith('session-user');

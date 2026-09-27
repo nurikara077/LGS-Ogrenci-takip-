@@ -18,27 +18,76 @@ beforeEach(() => {
 });
 
 describe('resources READ repository', () => {
-  it('uses the verified tenant and preserves IDs, page ranges and archive flags', async () => {
-    query.range.mockResolvedValue({data: [{
-      id: 'legacy-id', organization_id: 'org-server', subject_id: 'subject-1',
-      title: 'Book', publisher: 'Publisher', grade_level: 8, total_pages: 200,
-      start_page: 7, end_page: 190, status: 'ARCHIVED', is_deleted: true,
-      created_by_teacher_id: 'teacher-1', created_at: '2026-01-01',
-    }], error: null});
-    await expect(readResources('session-user')).resolves.toEqual([expect.objectContaining({
-      id: 'legacy-id', organizationId: 'org-server', subjectId: 'subject-1',
-      title: 'Book', publisher: 'Publisher', gradeLevel: 8, totalPages: 200,
-      startPage: 7, endPage: 190, status: 'ARCHIVED', isArchived: true,
-      isDeleted: true, createdByTeacherId: 'teacher-1', createdAt: '2026-01-01',
-    })]);
+  it('maps production columns to the frontend Resource contract and reads active tenant rows', async () => {
+    query.select.mockReturnValue(query);
+    const activeResource = {
+      id: 'resource-1', organization_id: 'org-server', subject_id: 'subject-1',
+      name: 'Book', publisher: 'Publisher', total_pages: 200, image_url: 'https://example.test/book.png',
+      is_archived: false, is_deleted: false,
+      created_at: '2026-01-01', updated_at: '2026-01-02',
+    };
+    const deletedResource = {
+      ...activeResource, id: 'deleted-resource', name: 'Deleted book', is_deleted: true,
+    };
+    query.range.mockImplementation(async () => ({
+      data: [activeResource, deletedResource].filter((row) => row.is_deleted === false),
+      error: null,
+    }));
+    await expect(readResources('session-user')).resolves.toEqual([{
+      id: 'resource-1',
+      organizationId: 'org-server',
+      institutionId: 'org-server',
+      subjectId: 'subject-1',
+      title: 'Book',
+      publisher: 'Publisher',
+      gradeLevel: 8,
+      totalPages: 200,
+      startPage: 1,
+      endPage: 200,
+      imageUrl: 'https://example.test/book.png',
+      status: 'ACTIVE',
+      isArchived: false,
+      isDeleted: false,
+      createdAt: '2026-01-01',
+      updatedAt: '2026-01-02',
+    }]);
     expect(actor).toHaveBeenCalledWith('session-user');
     expect(client.from).toHaveBeenCalledWith('resources');
+    expect(query.select).toHaveBeenCalledWith(
+      'id,organization_id,subject_id,name,publisher,total_pages,image_url,is_archived,is_deleted,created_at,updated_at',
+    );
     expect(query.eq).toHaveBeenCalledWith('organization_id', 'org-server');
+    expect(query.eq).toHaveBeenCalledWith('is_deleted', false);
+  });
+
+  it('keeps archived rows readable and maps archive state without a status column', async () => {
+    query.range.mockResolvedValue({data: [{
+      id: 'archived-resource', organization_id: 'org-server', subject_id: null,
+      name: 'Archived book', publisher: null, total_pages: null, image_url: null,
+      is_archived: true, is_deleted: false, created_at: '2026-02-01', updated_at: '2026-02-02',
+    }], error: null});
+    await expect(readResources('session-user')).resolves.toEqual([expect.objectContaining({
+      id: 'archived-resource',
+      subjectId: '',
+      title: 'Archived book',
+      publisher: '',
+      totalPages: 0,
+      endPage: 0,
+      isArchived: true,
+      status: 'ARCHIVED',
+      isDeleted: false,
+    })]);
+    expect(query.eq).not.toHaveBeenCalledWith('is_archived', false);
   });
 
   it('reads beyond the first page without truncating the catalog', async () => {
-    query.range.mockResolvedValueOnce({data: Array.from({length: 500}, (_, i) => ({id: String(i)}))})
-      .mockResolvedValueOnce({data: [{id: 'last'}]});
+    const resourceRow = (id: string) => ({
+      id, organization_id: 'org-server', subject_id: 'subject-1', name: id,
+      publisher: null, total_pages: null, image_url: null, is_archived: false,
+      is_deleted: false, created_at: '2026-01-01', updated_at: '2026-01-01',
+    });
+    query.range.mockResolvedValueOnce({data: Array.from({length: 500}, (_, i) => resourceRow(String(i)))})
+      .mockResolvedValueOnce({data: [resourceRow('last')]});
     const rows = await readResources('session-user');
     expect(rows).toHaveLength(501);
     expect(rows[500].id).toBe('last');
