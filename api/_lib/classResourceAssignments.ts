@@ -93,7 +93,7 @@ function throwDatabaseError(error: unknown, operation: string): never {
 }
 
 function logClassResourceAssignmentFailure(
-  stage: 'actor_lookup' | 'class_lookup' | 'resource_lookup' | 'assignment_insert',
+  stage: 'actor_lookup' | 'class_lookup' | 'resource_lookup' | 'assignment_insert' | 'assignment_list',
   error: unknown,
 ): void {
   const diagnostic: Record<string, unknown> = {
@@ -132,7 +132,10 @@ export async function listClassResourceAssignments(
       .eq('is_active', true)
       .in('class_id', relationClassIds);
 
-    if (error) throwDatabaseError(error, 'list');
+    if (error) {
+      logClassResourceAssignmentFailure('assignment_list', error);
+      throwDatabaseError(error, 'list');
+    }
     if (!Array.isArray(data)) {
       throw new Error('Supabase returned an invalid class resource assignment list.');
     }
@@ -145,7 +148,10 @@ export async function listClassResourceAssignments(
     .eq('organization_id', actor.organizationId)
     .eq('is_active', true);
 
-  if (error) throwDatabaseError(error, 'list');
+  if (error) {
+    logClassResourceAssignmentFailure('assignment_list', error);
+    throwDatabaseError(error, 'list');
+  }
   if (!Array.isArray(data)) {
     throw new Error('Supabase returned an invalid class resource assignment list.');
   }

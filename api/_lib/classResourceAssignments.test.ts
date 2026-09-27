@@ -106,6 +106,57 @@ afterEach(() => {
 });
 
 describe('Supabase class resource assignments service', () => {
+  it.each([actor, teacherActor])('logs only allowed list error diagnostics for $role and preserves the generic exception', async (verifiedActor) => {
+    requireSupabaseActorMock.mockResolvedValue(verifiedActor);
+    teacherClassRelationsForTeacherReadMock.mockResolvedValue([
+      {id: 'tcr-active', teacherId: 'teacher-profile-1', classId: 'class-active', subjectId: 'subject-1'},
+    ]);
+    const allowedFields = {
+      code: '42703',
+      message: 'column class_resource_assignments.assigned_at does not exist',
+      details: 'The selected column is unavailable.',
+      hint: 'Check the selected columns.',
+      status: 400,
+    };
+    const sensitiveFields = {
+      token: 'secret-token',
+      cookie: 'secret-cookie',
+      session: 'secret-session',
+      requestBody: {password: 'secret-body-password'},
+      serviceRoleKey: 'secret-service-role-key',
+      password: 'secret-password',
+      classId: 'secret-class-id',
+      resourceId: 'secret-resource-id',
+      organizationId: verifiedActor.organizationId,
+      userId: verifiedActor.id,
+      teacherId: 'teacher-profile-1',
+      studentId: 'secret-student-id',
+    };
+    enqueue('class_resource_assignments', 'await', {
+      data: null,
+      error: {...allowedFields, ...sensitiveFields},
+    });
+    const logSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      await expect(listClassResourceAssignments('secret-session'))
+        .rejects.toEqual(new Error('Class resource assignment list failed.'));
+      expect(logSpy.mock.calls).toEqual([[
+        'SUPABASE_CLASS_RESOURCE_ASSIGNMENT_FAILED',
+        {
+          event: 'SUPABASE_CLASS_RESOURCE_ASSIGNMENT_FAILED',
+          stage: 'assignment_list',
+          ...allowedFields,
+        },
+      ]]);
+      const logged = JSON.stringify(logSpy.mock.calls);
+      for (const value of Object.values(sensitiveFields)) {
+        expect(logged).not.toContain(typeof value === 'string' ? value : JSON.stringify(value));
+      }
+    } finally {
+      logSpy.mockRestore();
+    }
+  });
+
   it('lists active assignments only from the verified ADMIN organization', async () => {
     enqueue('class_resource_assignments', 'await', {
       data: [assignmentRow()],
