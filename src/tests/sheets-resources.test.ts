@@ -1,14 +1,16 @@
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 
-const {readResources, readResourceTopics, readTeacherProfiles, requireSupabaseActor, sessionUserId} = vi.hoisted(() => ({
+const {readResources, readResourceTopics, readSubjects, readTeacherProfiles, requireSupabaseActor, sessionUserId} = vi.hoisted(() => ({
   readResources: vi.fn(),
   readResourceTopics: vi.fn(),
+  readSubjects: vi.fn(),
   readTeacherProfiles: vi.fn(),
   requireSupabaseActor: vi.fn(),
   sessionUserId: vi.fn(),
 }));
 vi.mock('../../api/_lib/supabaseResourcesRepository.js', () => ({readResources}));
 vi.mock('../../api/_lib/supabaseResourceTopicsRepository.js', () => ({readResourceTopics}));
+vi.mock('../../api/_lib/supabaseSubjectsRepository.js', () => ({readSubjects}));
 vi.mock('../../api/_lib/supabaseTeachersRepository.js', () => ({readTeacherProfiles}));
 vi.mock('../../api/_lib/supabaseActor.js', () => ({
   requireSupabaseActor,
@@ -48,6 +50,14 @@ beforeEach(() => {
   sessionUserId.mockReturnValue('session-user');
   readResources.mockResolvedValue(resources);
   readResourceTopics.mockResolvedValue(resourceTopics);
+  readSubjects.mockResolvedValue([
+    {id: 'subject-din', name: 'Din Kültürü', code: 'DIN', colorHex: '#2563EB', isCustom: false},
+    {id: 'subject-fen', name: 'Fen Bilimleri', code: 'FEN', colorHex: '#2563EB', isCustom: false},
+    {id: 'subject-ingilizce', name: 'İngilizce', code: 'ING', colorHex: '#2563EB', isCustom: false},
+    {id: 'subject-matematik', name: 'Matematik', code: 'MAT', colorHex: '#2563EB', isCustom: false},
+    {id: 'subject-sosyal', name: 'Sosyal Bilgiler', code: 'SOS', colorHex: '#2563EB', isCustom: false},
+    {id: 'subject-turkce', name: 'Türkçe', code: 'TUR', colorHex: '#2563EB', isCustom: false},
+  ]);
   readTeacherProfiles.mockResolvedValue([]);
   requireSupabaseActor.mockResolvedValue({
     id: 'session-user', organizationId: 'org-server', role: 'ADMIN', isActive: true,
@@ -97,6 +107,17 @@ describe('resources read routing', () => {
     })}));
     expect(readResources).toHaveBeenCalledWith('session-user');
     expect(readResourceTopics).toHaveBeenCalledWith('session-user');
+    expect(readSubjects).toHaveBeenCalledWith('session-user');
+    expect(res.json).toHaveBeenCalledWith(expect.objectContaining({data: expect.objectContaining({
+      subjects: expect.arrayContaining([
+        expect.objectContaining({id: 'subject-din'}),
+        expect.objectContaining({id: 'subject-fen'}),
+        expect.objectContaining({id: 'subject-ingilizce'}),
+        expect.objectContaining({id: 'subject-matematik'}),
+        expect.objectContaining({id: 'subject-sosyal'}),
+        expect.objectContaining({id: 'subject-turkce'}),
+      ]),
+    })}));
   });
 
   it('does not fall back to Sheets on a resources read error', async () => {

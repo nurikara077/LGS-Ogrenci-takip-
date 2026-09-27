@@ -14,6 +14,7 @@ const {
   updateResource,
   updateResourceTopic,
   deleteResourceTopic,
+  readSubjects,
 } = vi.hoisted(() => ({
   requireSupabaseActor: vi.fn(),
   requireSupabaseAdminActor: vi.fn(),
@@ -27,6 +28,9 @@ const {
   updateResource: vi.fn(),
   updateResourceTopic: vi.fn(),
   deleteResourceTopic: vi.fn(),
+  readSubjects: vi.fn(async () => [{
+    id: 'subject-1', name: 'Matematik', code: 'MAT', colorHex: '#2563EB', isCustom: false,
+  }]),
 }));
 vi.mock('../../api/_lib/supabaseActor.js', () => ({
   requireSupabaseActor,
@@ -43,6 +47,7 @@ vi.mock('../../api/_lib/supabaseResourcesRepository.js', () => ({
 vi.mock('../../api/_lib/supabaseResourceTopicsRepository.js', () => ({
   readResourceTopics: vi.fn(async () => []), createResourceTopic, updateResourceTopic, deleteResourceTopic,
 }));
+vi.mock('../../api/_lib/supabaseSubjectsRepository.js', () => ({readSubjects}));
 const handler: typeof realHandler = (req, res) => realHandler({...req, headers: {cookie: testCookie}}, res);
 const unauthenticatedHandler: typeof realHandler = (req, res) => realHandler({...req, headers: {}}, res);
 
@@ -282,7 +287,7 @@ describe('/api/sheets', () => {
           teacherProfiles: [],
           teacherClassRelations: [],
           classes: [],
-          subjects: [],
+          subjects: [{id: 'subject-1', name: 'Matematik', code: 'MAT', colorHex: '#2563EB', isCustom: false}],
           resources: [],
           resourceTopics: [],
         }
@@ -321,7 +326,7 @@ describe('/api/sheets', () => {
       ],
       studentProfiles: [],
       classes: [],
-      subjects: [],
+      subjects: [{id: 'subject-1', name: 'Matematik', code: 'MAT', colorHex: '#2563EB', isCustom: false}],
       resources: [],
       resourceTopics: [],
     }});

@@ -19,6 +19,7 @@ import {
 import {readResources} from './_lib/supabaseResourcesRepository.js';
 import {createResource, softDeleteResource, updateResource} from './_lib/supabaseResourcesRepository.js';
 import {readResourceTopics} from './_lib/supabaseResourceTopicsRepository.js';
+import {readSubjects} from './_lib/supabaseSubjectsRepository.js';
 import {createResourceTopic, deleteResourceTopic, updateResourceTopic} from './_lib/supabaseResourceTopicsRepository.js';
 import {createTeacher, archiveTeacher, readTeacherDirectory, readTeacherProfiles} from './_lib/supabaseTeachersRepository.js';
 import {hashPbkdf2Password} from './_lib/authCrypto.js';
@@ -668,6 +669,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       const data = (payload as {data?: unknown}).data;
       if (data && typeof data === 'object' && !Array.isArray(data)) {
         // Replace only the catalog; all related entities keep their existing paths.
+        (data as Record<string, unknown>).subjects = await readSubjects(actorId);
         (data as Record<string, unknown>).resources = await readResources(actorId);
         (data as Record<string, unknown>).resourceTopics = await readResourceTopics(actorId);
       }

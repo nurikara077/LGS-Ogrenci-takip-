@@ -925,7 +925,31 @@ export function storeLoginBootstrap(
 
 /** A missing or empty remote Dersler sheet must not leave assignment forms unusable. */
 export function resolveSubjectsForUi(remoteSubjects?: Subject[]): Subject[] {
-  return remoteSubjects ?? initialSubjects;
+  if (!remoteSubjects) return initialSubjects;
+  if (remoteSubjects.some((subject) => subject.id.startsWith('sub-'))) return initialSubjects;
+  return remoteSubjects;
+}
+
+export function buildResourceCreatePayload(data: {
+  subjectId: string;
+  title: string;
+  publisher: string;
+  totalPages: number;
+  topics?: {title: string; startPage: number; endPage: number}[];
+}): Record<string, unknown> {
+  return {
+    subjectId: data.subjectId,
+    title: data.title,
+    publisher: data.publisher,
+    totalPages: data.totalPages,
+    imageUrl: undefined,
+    topics: (data.topics || []).map((topic, index) => ({
+      title: topic.title,
+      startPage: topic.startPage,
+      endPage: topic.endPage,
+      orderIndex: index + 1,
+    })),
+  };
 }
 
 export function resolveStudentResourcesFromSnapshot(
@@ -1125,7 +1149,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     });
     return Array.from(classMap.values());
   });
-  const [subjects, setSubjects] = useState<Subject[]>(() => loadLocalArray('subjects', initialSubjects));
+  const [subjects, setSubjects] = useState<Subject[]>(() => resolveSubjectsForUi(loadLocalArray('subjects', initialSubjects)));
   const [teacherProfiles, setTeacherProfiles] = useState<TeacherProfile[]>(() => loadLocalArray('teacherProfiles', initialTeacherProfiles));
   const [studentProfiles, setStudentProfiles] = useState<StudentProfile[]>(() => {
     const loginBootstrap = readStoredLoginBootstrap();
@@ -1323,7 +1347,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         setOrganizations(cached.organizations); setUsers(upsertAuthenticatedUser(cached.users, verifiedUser));
         setStudentProfiles(cached.studentProfiles); setTeacherProfiles(cached.teacherProfiles);
         setTeacherClassRelations(cached.teacherClassRelations); setClasses(cached.classes);
-        setSubjects(cached.subjects); setResources(cached.resources); setResourceTopics(cached.resourceTopics);
+        setSubjects(resolveSubjectsForUi(cached.subjects)); setResources(cached.resources); setResourceTopics(cached.resourceTopics);
         setStudentResources(cached.studentResources || []);
       } else {
         const bootstrap = readStoredLoginBootstrap(verifiedUser.organizationId);
@@ -1333,7 +1357,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           setStudentProfiles(bootstrap.studentProfiles);
           setTeacherProfiles(bootstrap.teacherProfiles);
           setClasses(bootstrap.classes);
-          setSubjects(bootstrap.subjects);
+          setSubjects(resolveSubjectsForUi(bootstrap.subjects));
           setResources(bootstrap.resources);
           setResourceTopics(bootstrap.resourceTopics);
         }
@@ -1976,19 +2000,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       throw new Error('Yalnızca kurum yöneticisi kurumsal kaynak ekleyebilir.');
     }
 
-    const result = await callSupabaseWrite('supabase-resource-create', {
-      subjectId: data.subjectId,
-      title: data.title,
-      publisher: data.publisher,
-      totalPages: data.totalPages,
-      imageUrl: undefined,
-      topics: (data.topics || []).map((topic, index) => ({
-        title: topic.title,
-        startPage: topic.startPage,
-        endPage: topic.endPage,
-        orderIndex: index + 1,
-      })),
-    });
+    const result = await callSupabaseWrite('supabase-resource-create', buildResourceCreatePayload(data));
     const persistedResource = result.resource as Resource;
     const persistedTopics = (result.topics || []) as ResourceTopic[];
 

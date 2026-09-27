@@ -1,13 +1,14 @@
 import type {Subject} from '../../src/types.js';
 import {getSupabaseServerClient} from './supabase.js';
+import {requireSupabaseActor} from './supabaseActor.js';
 
-// Temporary shadow-read scope: session supplies only a user ID, not an organization.
-// Production schema and kurum-1 were verified in Supabase SQL Editor.
-export async function readShadowSubjects(): Promise<Subject[]> {
+export async function readSubjects(sessionUserId: string): Promise<Subject[]> {
+  const actor = await requireSupabaseActor(sessionUserId);
   const {data, error} = await getSupabaseServerClient()
     .from('subjects')
     .select('id,organization_id,name,code,is_active')
-    .eq('organization_id', 'kurum-1')
+    .eq('organization_id', actor.organizationId)
+    .eq('is_active', true)
     .order('id')
     .limit(100);
 
@@ -18,8 +19,9 @@ export async function readShadowSubjects(): Promise<Subject[]> {
     id: row.id,
     name: row.name,
     code: row.code ?? '',
-    // Presentation defaults only; these columns do not exist in production.
     colorHex: '#2563EB',
     isCustom: false,
   }));
 }
+
+export const readShadowSubjects = readSubjects;

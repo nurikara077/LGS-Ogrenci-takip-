@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useApp } from '../../context/AppContext';
 import {
   BookOpen,
@@ -30,6 +30,13 @@ import { getTeacherLibraryResources } from '../../utils/teacherLibraryVisibility
 
 interface ResourcesViewProps {
   initialSelectedStudentId?: string;
+}
+
+export function selectResourceSubjectId(subjects: {id: string; name: string}[], selectedSubjectId?: string): string {
+  if (selectedSubjectId && subjects.some((subject) => subject.id === selectedSubjectId)) {
+    return selectedSubjectId;
+  }
+  return subjects.find((subject) => subject.name === 'Matematik')?.id ?? subjects[0]?.id ?? '';
 }
 
 export const ResourcesView: React.FC<ResourcesViewProps> = ({ initialSelectedStudentId }) => {
@@ -76,7 +83,14 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({ initialSelectedStu
   const [showAddModal, setShowAddModal] = useState(false);
   const [title, setTitle] = useState('');
   const [publisher, setPublisher] = useState('');
-  const [subjectId, setSubjectId] = useState('sub-mat');
+  const [subjectId, setSubjectId] = useState(
+    () => selectResourceSubjectId(subjects)
+  );
+  useEffect(() => {
+    const resolvedSubjectId = selectResourceSubjectId(subjects, subjectId);
+    if (resolvedSubjectId === subjectId) return;
+    setSubjectId(resolvedSubjectId);
+  }, [subjectId, subjects]);
   const [gradeLevel, setGradeLevel] = useState(8);
   const [totalPages, setTotalPages] = useState(120);
   const [startPage, setStartPage] = useState(1);
