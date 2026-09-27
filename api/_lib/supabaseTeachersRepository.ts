@@ -1,4 +1,4 @@
-import type {TeacherProfile} from '../../src/types.js';
+import type {TeacherProfile, User} from '../../src/types.js';
 import {requireSupabaseAdminActor, type SupabaseActor} from './supabaseActor.js';
 import {getSupabaseServerClient} from './supabase.js';
 import type {ComparableTeacher} from './compareTeachers.js';
@@ -32,6 +32,13 @@ type TeacherUserRow = {
   id: string;
   organization_id: string;
   role: string;
+  email: string;
+  display_name: string;
+  phone: string | null;
+  avatar_url: string | null;
+  created_at: string;
+  updated_at: string | null;
+  is_active: boolean;
 };
 
 export type CreateSupabaseTeacherInput = {
@@ -82,7 +89,14 @@ function isTeacherUserRow(value: unknown): value is TeacherUserRow {
   const row = value as Record<string, unknown>;
   return typeof row.id === 'string'
     && typeof row.organization_id === 'string'
-    && typeof row.role === 'string';
+    && typeof row.role === 'string'
+    && typeof row.email === 'string'
+    && typeof row.display_name === 'string'
+    && (typeof row.phone === 'string' || row.phone === null)
+    && (typeof row.avatar_url === 'string' || row.avatar_url === null)
+    && typeof row.created_at === 'string'
+    && (typeof row.updated_at === 'string' || row.updated_at === null)
+    && typeof row.is_active === 'boolean';
 }
 
 async function readTeacherRows(organizationId: string, teacherId?: string): Promise<TeacherRow[]> {
@@ -109,7 +123,7 @@ async function readTeacherUsers(organizationId: string): Promise<TeacherUserRow[
   for (let offset = 0; ; offset += PAGE_SIZE) {
     const {data, error} = await getSupabaseServerClient()
       .from('users')
-      .select('id,organization_id,role')
+      .select('id,organization_id,role,email,display_name,phone,avatar_url,created_at,updated_at,is_active')
       .eq('organization_id', organizationId)
       .eq('role', 'TEACHER')
       .order('id')
@@ -123,22 +137,26 @@ async function readTeacherUsers(organizationId: string): Promise<TeacherUserRow[
   }
 }
 
-export async function readTeacherProfiles(
+export type SupabaseTeacherDirectory = {
+  users: User[];
+  teacherProfiles: TeacherProfile[];
+};
+
+export async function readTeacherDirectory(
   actor: Pick<SupabaseActor, 'organizationId'>,
   teacherId?: string,
-): Promise<TeacherProfile[]> {
+): Promise<SupabaseTeacherDirectory> {
   const [teacherRows, userRows] = await Promise.all([
     readTeacherRows(actor.organizationId, teacherId),
     readTeacherUsers(actor.organizationId),
   ]);
-  const tenantTeacherUsers = new Set(userRows
-    .filter((user) => user.organization_id === actor.organizationId && user.role === 'TEACHER')
-    .map((user) => user.id));
-
-  return teacherRows
+  const teacherUsers = userRows.filter((user) => user.role === 'TEACHER');
+  const usersById = new Map(teacherUsers.map((user) => [user.id, user]));
+  const teacherProfiles = teacherRows
     .filter((teacher) =>
       teacher.organization_id === actor.organizationId
-      && tenantTeacherUsers.has(teacher.user_id))
+      && usersById.has(teacher.user_id)
+    )
     .map((teacher) => ({
       id: teacher.id,
       userId: teacher.user_id,
@@ -146,6 +164,29 @@ export async function readTeacherProfiles(
       isIndependent: false,
       organizationId: teacher.organization_id,
     }));
+
+  return {
+    users: teacherUsers.map((user) => ({
+      id: user.id,
+      email: user.email,
+      fullName: user.display_name,
+      role: 'TEACHER',
+      phone: user.phone ?? undefined,
+      avatarUrl: user.avatar_url ?? undefined,
+      organizationId: user.organization_id,
+      createdAt: user.created_at,
+      updatedAt: user.updated_at ?? undefined,
+      isActive: user.is_active,
+    })),
+    teacherProfiles,
+  };
+}
+
+export async function readTeacherProfiles(
+  actor: Pick<SupabaseActor, 'organizationId'>,
+  teacherId?: string,
+): Promise<TeacherProfile[]> {
+  return (await readTeacherDirectory(actor, teacherId)).teacherProfiles;
 }
 
 export async function createTeacher(

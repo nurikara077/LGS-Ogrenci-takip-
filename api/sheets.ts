@@ -20,7 +20,7 @@ import {readResources} from './_lib/supabaseResourcesRepository.js';
 import {createResource, softDeleteResource} from './_lib/supabaseResourcesRepository.js';
 import {readResourceTopics} from './_lib/supabaseResourceTopicsRepository.js';
 import {createResourceTopic} from './_lib/supabaseResourceTopicsRepository.js';
-import {createTeacher, archiveTeacher, readTeacherProfiles} from './_lib/supabaseTeachersRepository.js';
+import {createTeacher, archiveTeacher, readTeacherDirectory, readTeacherProfiles} from './_lib/supabaseTeachersRepository.js';
 import {hashPbkdf2Password} from './_lib/authCrypto.js';
 import {diagnoseTeacherSchema} from './_lib/teacherSchemaDiagnostic.js';
 import {runAuthCredentialMigrationPreflight} from './_lib/authCredentialMigrationPreflight.js';
@@ -587,7 +587,13 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           .json({success: false, error: 'Teachers read failed.'});
       }
       try {
-        data.teacherProfiles = await readTeacherProfiles(supabaseActor);
+        const teacherDirectory = await readTeacherDirectory(supabaseActor);
+        const sheetUsers = Array.isArray(data.users) ? data.users : [];
+        data.users = [
+          ...sheetUsers.filter((user) => user.role !== 'TEACHER'),
+          ...teacherDirectory.users,
+        ];
+        data.teacherProfiles = teacherDirectory.teacherProfiles;
       } catch {
         console.error('SUPABASE_TEACHERS_READ_FAILED; using Google Sheets fallback.');
       }

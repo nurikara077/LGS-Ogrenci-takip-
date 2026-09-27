@@ -6,7 +6,7 @@ const {client, teacherQuery, userQuery} = vi.hoisted(() => ({
   userQuery: {select: vi.fn(), eq: vi.fn(), order: vi.fn(), range: vi.fn()},
 }));
 vi.mock('./supabase.js', () => ({getSupabaseServerClient: () => client}));
-import {readTeacherProfiles} from './supabaseTeachersRepository.js';
+import {readTeacherDirectory, readTeacherProfiles} from './supabaseTeachersRepository.js';
 
 beforeEach(() => {
   vi.resetAllMocks();
@@ -30,9 +30,9 @@ describe('Supabase teacher READ repository', () => {
     });
     userQuery.range.mockResolvedValue({
       data: [
-        {id: 'user-1', organization_id: 'org-server', role: 'TEACHER'},
-        {id: 'user-2', organization_id: 'other-org', role: 'TEACHER'},
-        {id: 'user-3', organization_id: 'org-server', role: 'ADMIN'},
+        {id: 'user-1', organization_id: 'org-server', role: 'TEACHER', email: 'teacher@example.test', display_name: 'Teacher One', phone: null, avatar_url: null, created_at: '2026-01-01T00:00:00.000Z', updated_at: null, is_active: true},
+        {id: 'user-2', organization_id: 'other-org', role: 'TEACHER', email: 'other@example.test', display_name: 'Other Teacher', phone: null, avatar_url: null, created_at: '2026-01-01T00:00:00.000Z', updated_at: null, is_active: true},
+        {id: 'user-3', organization_id: 'org-server', role: 'ADMIN', email: 'admin@example.test', display_name: 'Admin', phone: null, avatar_url: null, created_at: '2026-01-01T00:00:00.000Z', updated_at: null, is_active: true},
       ],
       error: null,
     });
@@ -50,6 +50,37 @@ describe('Supabase teacher READ repository', () => {
     expect(teacherQuery.eq).toHaveBeenCalledWith('organization_id', 'org-server');
     expect(userQuery.eq).toHaveBeenCalledWith('organization_id', 'org-server');
     expect(userQuery.eq).toHaveBeenCalledWith('role', 'TEACHER');
+  });
+
+  it('returns Supabase teacher users and profiles from the same tenant-scoped directory', async () => {
+    teacherQuery.range.mockResolvedValue({
+      data: [{id: 'teacher-1', organization_id: 'org-server', user_id: 'user-1', branch_subject_id: 'subject-1'}],
+      error: null,
+    });
+    userQuery.range.mockResolvedValue({
+      data: [{id: 'user-1', organization_id: 'org-server', role: 'TEACHER', email: 'teacher@example.test', display_name: 'Teacher One', phone: '555', avatar_url: null, created_at: '2026-01-01T00:00:00.000Z', updated_at: null, is_active: true}],
+      error: null,
+    });
+
+    await expect(readTeacherDirectory({organizationId: 'org-server'})).resolves.toEqual({
+      users: [{
+        id: 'user-1',
+        email: 'teacher@example.test',
+        fullName: 'Teacher One',
+        role: 'TEACHER',
+        phone: '555',
+        organizationId: 'org-server',
+        createdAt: '2026-01-01T00:00:00.000Z',
+        isActive: true,
+      }],
+      teacherProfiles: [{
+        id: 'teacher-1',
+        userId: 'user-1',
+        branchSubjectId: 'subject-1',
+        isIndependent: false,
+        organizationId: 'org-server',
+      }],
+    });
   });
 
   it('preserves successful empty results and supports a teacher ID filter', async () => {

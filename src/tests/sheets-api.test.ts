@@ -4,6 +4,7 @@ import realHandler from '../../api/sheets';
 const {
   requireSupabaseActor,
   requireSupabaseAdminActor,
+  readTeacherDirectory,
   readTeacherProfiles,
   createTeacher,
   archiveTeacher,
@@ -13,6 +14,7 @@ const {
 } = vi.hoisted(() => ({
   requireSupabaseActor: vi.fn(),
   requireSupabaseAdminActor: vi.fn(),
+  readTeacherDirectory: vi.fn(),
   readTeacherProfiles: vi.fn(),
   createTeacher: vi.fn(),
   archiveTeacher: vi.fn(),
@@ -27,7 +29,7 @@ vi.mock('../../api/_lib/supabaseActor.js', () => ({
   SupabaseActorAuthenticationError: class extends Error {},
 }));
 vi.mock('../../api/_lib/supabaseTeachersRepository.js', () => ({
-  readTeacherProfiles, createTeacher, archiveTeacher,
+  readTeacherDirectory, readTeacherProfiles, createTeacher, archiveTeacher,
 }));
 vi.mock('../../api/_lib/supabaseResourcesRepository.js', () => ({
   readResources: vi.fn(async () => []), createResource, softDeleteResource,
@@ -250,13 +252,27 @@ describe('/api/sheets', () => {
       isIndependent: false,
       organizationId: 'org-server',
     };
-    readTeacherProfiles.mockResolvedValueOnce([supabaseTeacher]);
+    readTeacherDirectory.mockResolvedValueOnce({
+      users: [{
+        id: 'teacher-user-supabase',
+        email: 'teacher@example.test',
+        fullName: 'Supabase Teacher',
+        role: 'TEACHER',
+        organizationId: 'org-server',
+        createdAt: '2026-01-01T00:00:00.000Z',
+        isActive: true,
+      }],
+      teacherProfiles: [supabaseTeacher],
+    });
     await handler({ method: 'POST', body: { action: 'snapshot' } }, result);
 
     expect(result.statusCode).toBe(200);
     expect(result.body).toMatchObject({data: {
       teacherProfiles: [supabaseTeacher],
-      users: [{id: 'test-admin', role: 'INSTITUTE_ADMIN', organizationId: 'kurum-1'}],
+      users: [
+        {id: 'test-admin', role: 'INSTITUTE_ADMIN', organizationId: 'kurum-1'},
+        {id: 'teacher-user-supabase', role: 'TEACHER', organizationId: 'org-server'},
+      ],
       studentProfiles: [],
       classes: [],
       subjects: [],
@@ -264,7 +280,7 @@ describe('/api/sheets', () => {
       resourceTopics: [],
     }});
     expect(requireSupabaseActor).toHaveBeenCalledWith('test-admin');
-    expect(readTeacherProfiles).toHaveBeenCalledWith({
+    expect(readTeacherDirectory).toHaveBeenCalledWith({
       id: 'test-admin',
       organizationId: 'org-server',
       role: 'ADMIN',
@@ -332,7 +348,7 @@ describe('/api/sheets', () => {
         },
       })),
     })));
-    readTeacherProfiles.mockRejectedValueOnce(new Error('read failed'));
+    readTeacherDirectory.mockRejectedValueOnce(new Error('read failed'));
 
     const result = response();
     await handler({method: 'POST', body: {action: 'snapshot'}}, result);
@@ -367,7 +383,7 @@ describe('/api/sheets', () => {
         },
       })),
     })));
-    readTeacherProfiles.mockResolvedValueOnce([]);
+    readTeacherDirectory.mockResolvedValueOnce({users: [], teacherProfiles: []});
 
     const result = response();
     await handler({method: 'POST', body: {action: 'snapshot'}}, result);
