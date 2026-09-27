@@ -34,10 +34,6 @@ type TeacherUserRow = {
   role: string;
   email: string;
   display_name: string;
-  phone: string | null;
-  avatar_url: string | null;
-  created_at: string;
-  updated_at: string | null;
   is_active: boolean;
 };
 
@@ -92,10 +88,6 @@ function isTeacherUserRow(value: unknown): value is TeacherUserRow {
     && typeof row.role === 'string'
     && typeof row.email === 'string'
     && typeof row.display_name === 'string'
-    && (typeof row.phone === 'string' || row.phone === null)
-    && (typeof row.avatar_url === 'string' || row.avatar_url === null)
-    && typeof row.created_at === 'string'
-    && (typeof row.updated_at === 'string' || row.updated_at === null)
     && typeof row.is_active === 'boolean';
 }
 
@@ -123,7 +115,7 @@ async function readTeacherUsers(organizationId: string): Promise<TeacherUserRow[
   for (let offset = 0; ; offset += PAGE_SIZE) {
     const {data, error} = await getSupabaseServerClient()
       .from('users')
-      .select('id,organization_id,role,email,display_name,phone,avatar_url,created_at,updated_at,is_active')
+      .select('id,organization_id,role,email,display_name,is_active')
       .eq('organization_id', organizationId)
       .eq('role', 'TEACHER')
       .order('id')
@@ -171,11 +163,8 @@ export async function readTeacherDirectory(
       email: user.email,
       fullName: user.display_name,
       role: 'TEACHER',
-      phone: user.phone ?? undefined,
-      avatarUrl: user.avatar_url ?? undefined,
       organizationId: user.organization_id,
-      createdAt: user.created_at,
-      updatedAt: user.updated_at ?? undefined,
+      createdAt: '',
       isActive: user.is_active,
     })),
     teacherProfiles,

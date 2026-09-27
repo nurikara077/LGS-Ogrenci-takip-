@@ -30,9 +30,9 @@ describe('Supabase teacher READ repository', () => {
     });
     userQuery.range.mockResolvedValue({
       data: [
-        {id: 'user-1', organization_id: 'org-server', role: 'TEACHER', email: 'teacher@example.test', display_name: 'Teacher One', phone: null, avatar_url: null, created_at: '2026-01-01T00:00:00.000Z', updated_at: null, is_active: true},
-        {id: 'user-2', organization_id: 'other-org', role: 'TEACHER', email: 'other@example.test', display_name: 'Other Teacher', phone: null, avatar_url: null, created_at: '2026-01-01T00:00:00.000Z', updated_at: null, is_active: true},
-        {id: 'user-3', organization_id: 'org-server', role: 'ADMIN', email: 'admin@example.test', display_name: 'Admin', phone: null, avatar_url: null, created_at: '2026-01-01T00:00:00.000Z', updated_at: null, is_active: true},
+        {id: 'user-1', organization_id: 'org-server', role: 'TEACHER', email: 'teacher@example.test', display_name: 'Teacher One', is_active: true},
+        {id: 'user-2', organization_id: 'other-org', role: 'TEACHER', email: 'other@example.test', display_name: 'Other Teacher', is_active: true},
+        {id: 'user-3', organization_id: 'org-server', role: 'ADMIN', email: 'admin@example.test', display_name: 'Admin', is_active: true},
       ],
       error: null,
     });
@@ -50,6 +50,7 @@ describe('Supabase teacher READ repository', () => {
     expect(teacherQuery.eq).toHaveBeenCalledWith('organization_id', 'org-server');
     expect(userQuery.eq).toHaveBeenCalledWith('organization_id', 'org-server');
     expect(userQuery.eq).toHaveBeenCalledWith('role', 'TEACHER');
+    expect(userQuery.select).toHaveBeenCalledWith('id,organization_id,role,email,display_name,is_active');
   });
 
   it('returns Supabase teacher users and profiles from the same tenant-scoped directory', async () => {
@@ -58,7 +59,7 @@ describe('Supabase teacher READ repository', () => {
       error: null,
     });
     userQuery.range.mockResolvedValue({
-      data: [{id: 'user-1', organization_id: 'org-server', role: 'TEACHER', email: 'teacher@example.test', display_name: 'Teacher One', phone: '555', avatar_url: null, created_at: '2026-01-01T00:00:00.000Z', updated_at: null, is_active: true}],
+      data: [{id: 'user-1', organization_id: 'org-server', role: 'TEACHER', email: 'teacher@example.test', display_name: 'Teacher One', is_active: true}],
       error: null,
     });
 
@@ -68,9 +69,8 @@ describe('Supabase teacher READ repository', () => {
         email: 'teacher@example.test',
         fullName: 'Teacher One',
         role: 'TEACHER',
-        phone: '555',
         organizationId: 'org-server',
-        createdAt: '2026-01-01T00:00:00.000Z',
+        createdAt: '',
         isActive: true,
       }],
       teacherProfiles: [{
