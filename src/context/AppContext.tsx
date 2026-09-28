@@ -4742,6 +4742,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         teacherResources,
         resourceTopics,
         studentResources,
+        classResourceAssignments,
         studentCompletedPages,
         weeklyPlans,
         dailyTasks,

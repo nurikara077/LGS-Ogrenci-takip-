@@ -60,6 +60,33 @@ const studentScopeKey = sessionScopeKey({
 });
 
 describe('Google Sheets giriş listesi kararlılığı', () => {
+  it('classResourceAssignments alanını AppContext tüketicisine aktarır', () => {
+    const storage = new Map<string, string>();
+    vi.stubGlobal('localStorage', {
+      getItem: (key: string) => storage.get(key) ?? null,
+      setItem: (key: string, value: string) => storage.set(key, value),
+      removeItem: (key: string) => storage.delete(key),
+      clear: () => storage.clear(),
+      key: (index: number) => Array.from(storage.keys())[index] ?? null,
+      get length() { return storage.size; },
+    });
+    let receivedAssignments: ReturnType<typeof useApp>['classResourceAssignments'] | undefined;
+    const CaptureContext = () => {
+      receivedAssignments = useApp().classResourceAssignments;
+      return null;
+    };
+
+    try {
+      renderToString(
+        React.createElement(AppProvider, null, React.createElement(CaptureContext))
+      );
+
+      expect(receivedAssignments).toEqual([]);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('kullanıcı sorgusu hata verirse mevcut users ve studentProfiles state değerlerini korur', () => {
     const result = resolveGoogleSheetsSyncResults(
       { status: 'fulfilled', value: [] },
