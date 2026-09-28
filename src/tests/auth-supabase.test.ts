@@ -1,0 +1,454 @@
+import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
+import {issueSession, sessionUserId} from '../../api/_lib/session';
+import {hashPbkdf2Password} from '../../api/_lib/authCrypto';
+import {SupabaseAuthRepositoryError} from '../../api/_lib/supabaseAuthRepository.js';
+
+const {
+  createAuthUserWithCredential,
+  findAuthCredentialByUserId,
+  findAuthUserByEmail,
+  findAuthUserById,
+  findMustChangePasswordByUserId,
+  listAuthUsersByOrganization,
+  updateAuthCredentialByUserId,
+} = vi.hoisted(() => ({
+  createAuthUserWithCredential: vi.fn(),
+  findAuthCredentialByUserId: vi.fn(),
+  findAuthUserByEmail: vi.fn(),
+  findAuthUserById: vi.fn(),
+  findMustChangePasswordByUserId: vi.fn(),
+  listAuthUsersByOrganization: vi.fn(),
+  updateAuthCredentialByUserId: vi.fn(),
+}));
+
+vi.mock('../../api/_lib/supabaseAuthRepository.js', () => ({
+  createAuthUserWithCredential,
+  findAuthCredentialByUserId,
+  findAuthUserByEmail,
+  findAuthUserById,
+  findMustChangePasswordByUserId,
+  listAuthUsersByOrganization,
+  SupabaseAuthRepositoryError: class SupabaseAuthRepositoryError extends Error {},
+  updateAuthCredentialByUserId,
+}));
+
+import authHandler from '../../api/auth';
+
+type ResponseMock = {
+  statusCode?: number;
+  body?: unknown;
+  cookie?: string;
+  status: (code: number) => ResponseMock;
+  json: (body: unknown) => ResponseMock;
+  setHeader: (name: string, value: string) => void;
+};
+
+function response(): ResponseMock {
+  const result: ResponseMock = {
+    status(code) { this.statusCode = code; return this; },
+    json(body) { this.body = body; return this; },
+    setHeader(_name, value) { this.cookie = value; },
+  };
+  return result;
+}
+
+function adminUser(overrides: Record<string, unknown> = {}) {
+  return {
+    id: 'admin-1',
+    organizationId: 'org-server',
+    email: 'admin@example.test',
+    displayName: 'Server Admin',
+    role: 'ADMIN',
+    isActive: true,
+    ...overrides,
+  };
+}
+
+function teacherUser(overrides: Record<string, unknown> = {}) {
+  return {
+    id: 'teacher-1',
+    organizationId: 'teacher-org',
+    email: 'teacher@example.test',
+    displayName: 'Server Teacher',
+    role: 'TEACHER',
+    isActive: true,
+    ...overrides,
+  };
+}
+
+function login(body: Record<string, unknown>, headers?: Record<string, string>) {
+  const result = response();
+  return authHandler({method: 'POST', body, headers}, result).then(() => result);
+}
+
+function sessionCookie(userId: string): string {
+  let cookie = '';
+  issueSession({setHeader: (_name, value) => { cookie = value.split(';')[0]; }}, {id: userId});
+  return cookie;
+}
+
+function authenticatedRequest(body: Record<string, unknown>, userId = 'admin-1') {
+  const result = response();
+  return authHandler({method: 'POST', body, headers: {cookie: sessionCookie(userId)}}, result).then(() => result);
+}
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  vi.stubEnv('AUTH_SESSION_SECRET', 'auth-test-secret');
+  vi.stubEnv('NODE_ENV', 'production');
+  vi.stubEnv('ADMIN_EMAIL', 'admin@example.test');
+  vi.stubEnv('ADMIN_PASSWORD_HASH', '');
+  vi.stubEnv('GOOGLE_SHEETS_API_TOKEN', 'should-not-be-used');
+  findAuthUserByEmail.mockImplementation(async (email: string) =>
+    email === 'admin@example.test' ? adminUser() : null);
+  findAuthUserById.mockResolvedValue(adminUser());
+  listAuthUsersByOrganization.mockResolvedValue([]);
+  createAuthUserWithCredential.mockResolvedValue({
+    id: 'student-1',
+    organizationId: 'org-server',
+    email: 'new.student@tarhankoleji.k12.tr',
+    displayName: 'New Student',
+    role: 'STUDENT',
+    isActive: true,
+  });
+  findAuthCredentialByUserId.mockResolvedValue({
+    userId: 'admin-1',
+    passwordHash: hashPbkdf2Password('correct-password'),
+    mustChangePassword: false,
+  });
+  findMustChangePasswordByUserId.mockResolvedValue(false);
+  updateAuthCredentialByUserId.mockImplementation(async (userId: string, updates: Record<string, unknown>) => ({
+    userId,
+    passwordHash: updates.passwordHash,
+    mustChangePassword: updates.mustChangePassword,
+  }));
+});
+
+afterEach(() => {
+  vi.unstubAllEnvs();
+  vi.unstubAllGlobals();
+});
+
+describe('/api/auth Supabase user writes', () => {
+  it('creates student users and credentials in Supabase without returning the password hash', async () => {
+    findAuthUserById.mockImplementation(async (userId: string) =>
+      userId === 'admin-1' ? adminUser() : null);
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+
+    const result = await authenticatedRequest({
+      action: 'create-user',
+      id: 'student-1',
+      fullName: 'New Student',
+      role: 'STUDENT',
+      organizationId: 'org-server',
+    });
+
+    expect(result.statusCode).toBe(200);
+    expect(listAuthUsersByOrganization).toHaveBeenCalledWith('org-server');
+    expect(createAuthUserWithCredential).toHaveBeenCalledOnce();
+    expect(createAuthUserWithCredential).toHaveBeenCalledWith(expect.objectContaining({
+      id: 'student-1',
+      organizationId: 'org-server',
+      email: 'new.student@tarhankoleji.k12.tr',
+      displayName: 'New Student',
+      role: 'STUDENT',
+    }), expect.stringMatching(/^pbkdf2\$120000\$/), true);
+    expect(result.body).toMatchObject({
+      success: true,
+      created: true,
+      user: {id: 'student-1', mustChangePassword: true},
+    });
+    expect(JSON.stringify(result.body)).not.toMatch(/password_?hash/i);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('rejects a client-supplied organization that differs from the authenticated actor tenant', async () => {
+    const result = await authenticatedRequest({
+      action: 'create-user',
+      fullName: 'Foreign Student',
+      role: 'STUDENT',
+      organizationId: 'foreign-org',
+    });
+
+    expect(result.statusCode).toBe(403);
+    expect(listAuthUsersByOrganization).not.toHaveBeenCalled();
+    expect(createAuthUserWithCredential).not.toHaveBeenCalled();
+  });
+
+  it('uses the repository rollback path when credential creation fails', async () => {
+    findAuthUserById.mockImplementation(async (userId: string) =>
+      userId === 'admin-1' ? adminUser() : null);
+    createAuthUserWithCredential.mockRejectedValue(new SupabaseAuthRepositoryError());
+
+    const result = await authenticatedRequest({
+      action: 'create-user',
+      id: 'student-failed',
+      fullName: 'Failed Student',
+      role: 'STUDENT',
+    });
+
+    expect(result.statusCode).toBe(503);
+    expect(result.body).toEqual({success: false, error: 'Kimlik doğrulama servisi kullanılamıyor.'});
+    expect(createAuthUserWithCredential).toHaveBeenCalledOnce();
+  });
+
+  it('uses a tenant-scoped list to suffix duplicate student email addresses', async () => {
+    findAuthUserById.mockImplementation(async (userId: string) =>
+      userId === 'admin-1' ? adminUser() : null);
+    listAuthUsersByOrganization.mockResolvedValue([{
+      id: 'existing-student',
+      organizationId: 'org-server',
+      email: 'new.student@tarhankoleji.k12.tr',
+      displayName: 'New Student',
+      role: 'STUDENT',
+      isActive: true,
+    }]);
+
+    await authenticatedRequest({
+      action: 'create-user',
+      id: 'student-2',
+      fullName: 'New Student',
+      role: 'STUDENT',
+    });
+
+    expect(listAuthUsersByOrganization).toHaveBeenCalledTimes(1);
+    expect(findAuthUserByEmail).toHaveBeenCalledWith('new.student2@tarhankoleji.k12.tr');
+    expect(createAuthUserWithCredential).toHaveBeenCalledWith(
+      expect.objectContaining({email: 'new.student2@tarhankoleji.k12.tr'}),
+      expect.any(String),
+      true,
+    );
+  });
+
+  it('changes only the authenticated user password and clears must_change_password', async () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+
+    const result = await authenticatedRequest({
+      action: 'change-password',
+      currentPassword: 'correct-password',
+      newPassword: 'new-correct-password',
+    });
+
+    expect(result.statusCode).toBe(200);
+    expect(findAuthUserById).toHaveBeenCalledWith('admin-1');
+    expect(findAuthCredentialByUserId).toHaveBeenCalledWith('admin-1');
+    expect(updateAuthCredentialByUserId).toHaveBeenCalledWith('admin-1', expect.objectContaining({
+      passwordHash: expect.stringMatching(/^pbkdf2\$120000\$/),
+      mustChangePassword: false,
+    }));
+    expect(result.body).toMatchObject({success: true, user: {id: 'admin-1', mustChangePassword: false}});
+    expect(JSON.stringify(result.body)).not.toMatch(/password_?hash/i);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('rejects a wrong current password without updating credentials', async () => {
+    const result = await authenticatedRequest({
+      action: 'change-password',
+      currentPassword: 'wrong-password',
+      newPassword: 'new-correct-password',
+    });
+
+    expect(result.statusCode).toBe(401);
+    expect(updateAuthCredentialByUserId).not.toHaveBeenCalled();
+  });
+
+  it('does not allow changing another user credential', async () => {
+    const result = await authenticatedRequest({
+      action: 'change-password',
+      id: 'another-user',
+      currentPassword: 'correct-password',
+      newPassword: 'new-correct-password',
+    });
+
+    expect(result.statusCode).toBe(403);
+    expect(findAuthUserById).not.toHaveBeenCalled();
+    expect(updateAuthCredentialByUserId).not.toHaveBeenCalled();
+  });
+});
+
+describe('/api/auth Supabase login and session restore', () => {
+  it('authenticates an active ADMIN, normalizes its frontend role, and issues a session for the database ID', async () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+    const result = await login({email: ' ADMIN@EXAMPLE.TEST ', password: 'correct-password'});
+    const payload = result.body as {success: boolean; user: Record<string, unknown>};
+
+    expect(result.statusCode).toBe(200);
+    expect(payload.user).toMatchObject({
+      id: 'admin-1',
+      email: 'admin@example.test',
+      role: 'INSTITUTE_ADMIN',
+      organizationId: 'org-server',
+      isActive: true,
+      mustChangePassword: false,
+    });
+    expect(result.cookie).toContain('ogrenci_takip_session=');
+    expect(sessionUserId({headers: {cookie: result.cookie?.split(';')[0]}})).toBe('admin-1');
+    expect(findAuthUserByEmail).toHaveBeenCalledWith('admin@example.test');
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('authenticates an active TEACHER and ignores client role, tenant, and user ID', async () => {
+    findAuthUserByEmail.mockResolvedValue(teacherUser());
+    findAuthCredentialByUserId.mockResolvedValue({
+      userId: 'teacher-1',
+      passwordHash: hashPbkdf2Password('teacher-password'),
+      mustChangePassword: true,
+    });
+    const result = await login({
+      email: 'TEACHER@EXAMPLE.TEST',
+      password: 'teacher-password',
+      id: 'client-forged-id',
+      userId: 'client-user-id',
+      role: 'ADMIN',
+      organizationId: 'forged-tenant',
+    });
+    const payload = result.body as {user: Record<string, unknown>};
+
+    expect(result.statusCode).toBe(200);
+    expect(payload.user).toMatchObject({
+      id: 'teacher-1',
+      role: 'TEACHER',
+      organizationId: 'teacher-org',
+      mustChangePassword: true,
+    });
+    expect(findAuthCredentialByUserId).toHaveBeenCalledWith('teacher-1');
+  });
+
+  it('maps the persisted INSTITUTE_ADMIN role to the same frontend ADMIN role', async () => {
+    findAuthUserByEmail.mockResolvedValue(adminUser({role: 'INSTITUTE_ADMIN'}));
+    const result = await login({email: 'admin@example.test', password: 'correct-password'});
+
+    expect(result.statusCode).toBe(200);
+    expect(result.body).toMatchObject({user: {role: 'INSTITUTE_ADMIN'}});
+  });
+
+  it.each([
+    ['wrong password', async () => {
+      findAuthCredentialByUserId.mockResolvedValue({
+        userId: 'admin-1', passwordHash: hashPbkdf2Password('different'), mustChangePassword: false,
+      });
+      return login({email: 'admin@example.test', password: 'wrong'});
+    }],
+    ['missing user', async () => {
+      findAuthUserByEmail.mockResolvedValue(null);
+      return login({email: 'missing@example.test', password: 'anything'});
+    }],
+    ['missing credential', async () => {
+      findAuthCredentialByUserId.mockResolvedValue(null);
+      return login({email: 'admin@example.test', password: 'correct-password'});
+    }],
+    ['inactive user', async () => {
+      findAuthUserByEmail.mockResolvedValue(adminUser({isActive: false}));
+      return login({email: 'admin@example.test', password: 'correct-password'});
+    }],
+    ['invalid role', async () => {
+      findAuthUserByEmail.mockResolvedValue(adminUser({role: 'COORDINATOR'}));
+      return login({email: 'admin@example.test', password: 'correct-password'});
+    }],
+    ['missing organization', async () => {
+      findAuthUserByEmail.mockResolvedValue(adminUser({organizationId: null}));
+      return login({email: 'admin@example.test', password: 'correct-password'});
+    }],
+  ])('rejects %s with the generic authentication response', async (_name, run) => {
+    const result = await run();
+    expect(result.statusCode).toBe(401);
+    expect(result.body).toEqual({success: false, error: 'Geçersiz e-posta adresi veya parola.'});
+  });
+
+  it('keeps configured ADMIN hash as an alternative only after an active Supabase ADMIN and credential are resolved', async () => {
+    vi.stubEnv('ADMIN_PASSWORD_HASH', hashPbkdf2Password('configured-password'));
+    findAuthCredentialByUserId.mockResolvedValue({
+      userId: 'admin-1', passwordHash: hashPbkdf2Password('other-password'), mustChangePassword: false,
+    });
+    const success = await login({email: 'admin@example.test', password: 'configured-password'});
+    expect(success.statusCode).toBe(200);
+
+    findAuthUserByEmail.mockResolvedValue(adminUser({isActive: false}));
+    const inactive = await login({email: 'admin@example.test', password: 'configured-password'});
+    expect(inactive.statusCode).toBe(401);
+  });
+
+  it('uses the same generic denial when the user is missing or the password is wrong', async () => {
+    const wrongPassword = await login({email: 'admin@example.test', password: 'wrong'});
+    findAuthUserByEmail.mockResolvedValue(null);
+    const missingUser = await login({email: 'not-found@example.test', password: 'wrong'});
+
+    expect(wrongPassword.body).toEqual(missingUser.body);
+  });
+
+  it('returns a controlled service error for Supabase read failures without falling back to Sheets', async () => {
+    findAuthUserByEmail.mockRejectedValue(new Error('private database details'));
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+
+    const result = await login({email: 'admin@example.test', password: 'correct-password'});
+
+    expect(result.statusCode).toBe(503);
+    expect(result.body).toEqual({success: false, error: 'Kimlik doğrulama servisi kullanılamıyor.'});
+    expect(JSON.stringify(result.body)).not.toContain('private database details');
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('restores an active user by session ID and returns no password hash', async () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+    let cookie = '';
+    issueSession({setHeader: (_name, value) => { cookie = value.split(';')[0]; }}, {id: 'admin-1'});
+    findMustChangePasswordByUserId.mockResolvedValue(true);
+    const result = await login({action: 'restore-session'}, {cookie});
+    const payload = result.body as {user: Record<string, unknown>};
+
+    expect(result.statusCode).toBe(200);
+    expect(findAuthUserById).toHaveBeenCalledWith('admin-1');
+    expect(findMustChangePasswordByUserId).toHaveBeenCalledWith('admin-1');
+    expect(payload.user).toMatchObject({id: 'admin-1', role: 'INSTITUTE_ADMIN', mustChangePassword: true});
+    expect(JSON.stringify(result.body)).not.toMatch(/password_?hash/i);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('rejects inactive restore sessions without reading credentials', async () => {
+    let cookie = '';
+    issueSession({setHeader: (_name, value) => { cookie = value.split(';')[0]; }}, {id: 'admin-1'});
+    findAuthUserById.mockResolvedValue(adminUser({isActive: false}));
+    const result = await login({action: 'restore-session'}, {cookie});
+
+    expect(result.statusCode).toBe(401);
+    expect(findMustChangePasswordByUserId).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['invalid role', adminUser({role: 'COORDINATOR'})],
+    ['missing organization', adminUser({organizationId: null})],
+  ])('rejects restore when the session user has %s', async (_label, user) => {
+    let cookie = '';
+    issueSession({setHeader: (_name, value) => { cookie = value.split(';')[0]; }}, {id: 'admin-1'});
+    findAuthUserById.mockResolvedValue(user);
+    const result = await login({action: 'restore-session'}, {cookie});
+
+    expect(result.statusCode).toBe(401);
+    expect(findMustChangePasswordByUserId).not.toHaveBeenCalled();
+  });
+
+  it('returns a controlled error for restore read failures and does not call Sheets', async () => {
+    let cookie = '';
+    issueSession({setHeader: (_name, value) => { cookie = value.split(';')[0]; }}, {id: 'admin-1'});
+    findAuthUserById.mockRejectedValue(new Error('private database details'));
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+    const result = await login({action: 'restore-session'}, {cookie});
+
+    expect(result.statusCode).toBe(503);
+    expect(result.body).toEqual({success: false, error: 'Oturum doğrulanamadı.'});
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('never includes camelCase or snake_case credential hashes in login payloads', async () => {
+    const result = await login({email: 'admin@example.test', password: 'correct-password'});
+
+    expect(JSON.stringify(result.body)).not.toMatch(/password_?hash/i);
+    expect(JSON.stringify(result.body)).not.toMatch(/passwordHash/i);
+  });
+});

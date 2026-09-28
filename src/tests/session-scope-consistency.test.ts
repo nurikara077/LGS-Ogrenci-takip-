@@ -6,13 +6,14 @@ import {readStoredGoogleSnapshot, storeGoogleSnapshot, readStoredScopedSnapshot,
 import type {LocalStorageDataStore} from '../repositories/local/LocalStorageDataStore';
 import auth from '../../api/auth';
 import {issueSession, sessionUserId} from '../../api/_lib/session';
+import * as supabaseAuthRepository from '../../api/_lib/supabaseAuthRepository';
 
 const alice: DataStoreScope = {userId: 'alice', role: 'STUDENT', organizationId: 'kurum-1'};
 const bob: DataStoreScope = {...alice, userId: 'bob'};
 const shared = {organizations: [], users: [], studentProfiles: [], teacherProfiles: [], teacherClassRelations: [], classes: [], subjects: [], resources: [], resourceTopics: [], studentResources: []};
 const scoped = {classResourceAssignments: [], teacherStudentRelations: [], teacherResources: [], studentCompletedPages: [], weeklyPlans: [], dailyTasks: [], studyRecords: [], notifications: [], auditLogs: []};
 const reply = (scope: DataStoreScope) => new Response(JSON.stringify({success: true, data: {...scoped, scope}}));
-afterEach(() => {vi.unstubAllGlobals(); vi.unstubAllEnvs();});
+afterEach(() => {vi.restoreAllMocks(); vi.unstubAllGlobals(); vi.unstubAllEnvs();});
 function storage() {
   const items = new Map<string,string>();
   vi.stubGlobal('localStorage', {getItem: (key: string) => items.get(key) ?? null, setItem: (key: string,value: string) => items.set(key,value), removeItem: (key: string) => items.delete(key), key: (index: number) => [...items.keys()][index], get length(){return items.size;}});
@@ -41,13 +42,21 @@ describe('verified session snapshot boundaries', () => {
   });
   it('session restore never reissues a cookie that could undo concurrent logout', async () => {
     vi.stubEnv('AUTH_SESSION_SECRET', 'session-test-secret');
-    vi.stubEnv('GOOGLE_SHEETS_API_TOKEN', 'test-token');
     let cookie = '';
     issueSession({setHeader: (_name, value) => {cookie = value;}}, {id: 'alice'});
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(JSON.stringify({success: true, data: {id: 'alice', role: 'STUDENT', organizationId: 'kurum-1', isActive: true}}), {headers: {'Content-Type': 'application/json'}})));
+    const findUser = vi.spyOn(supabaseAuthRepository, 'findAuthUserById').mockResolvedValue({
+      id: 'alice', email: 'alice@example.test', displayName: 'Alice',
+      role: 'STUDENT', organizationId: 'kurum-1', isActive: true,
+    });
+    const findPasswordFlag = vi.spyOn(supabaseAuthRepository, 'findMustChangePasswordByUserId').mockResolvedValue(false);
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
     const res = {setHeader: vi.fn(), status: vi.fn().mockReturnThis(), json: vi.fn().mockReturnThis()};
     await auth({method: 'POST', headers: {cookie}, body: {action: 'restore-session'}}, res);
     expect(res.status).toHaveBeenCalledWith(200);
+    expect(findUser).toHaveBeenCalledWith('alice');
+    expect(findPasswordFlag).toHaveBeenCalledWith('alice');
+    expect(fetchMock).not.toHaveBeenCalled();
     expect(res.setHeader.mock.calls.some(([name]) => name === 'Set-Cookie')).toBe(false);
   });
   it('hydrates a matching cache synchronously, never another user or tenant, and ignores legacy shared cache', () => {

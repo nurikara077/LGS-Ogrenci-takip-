@@ -11,6 +11,17 @@ const {listClassResourceAssignmentsMock, listAuthorizedTeacherClassRelationsMock
   listClassResourceAssignmentsMock: vi.fn(),
   listAuthorizedTeacherClassRelationsMock: vi.fn(),
 }));
+const {
+  createAuthUserWithCredentialMock,
+  findAuthUserByEmailMock,
+  findAuthUserByIdMock,
+  listAuthUsersByOrganizationMock,
+} = vi.hoisted(() => ({
+  createAuthUserWithCredentialMock: vi.fn(),
+  findAuthUserByEmailMock: vi.fn(),
+  findAuthUserByIdMock: vi.fn(),
+  listAuthUsersByOrganizationMock: vi.fn(),
+}));
 
 vi.mock('../../api/_lib/classResourceAssignments', () => ({
   listClassResourceAssignments: listClassResourceAssignmentsMock,
@@ -18,6 +29,20 @@ vi.mock('../../api/_lib/classResourceAssignments', () => ({
 vi.mock('../../api/_lib/teacherClassRelations', () => ({
   listAuthorizedTeacherClassRelations: listAuthorizedTeacherClassRelationsMock,
 }));
+vi.mock('../../api/_lib/supabaseAuthRepository.js', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../api/_lib/supabaseAuthRepository.js')>();
+  createAuthUserWithCredentialMock.mockImplementation(actual.createAuthUserWithCredential);
+  findAuthUserByEmailMock.mockImplementation(actual.findAuthUserByEmail);
+  findAuthUserByIdMock.mockImplementation(actual.findAuthUserById);
+  listAuthUsersByOrganizationMock.mockImplementation(actual.listAuthUsersByOrganization);
+  return {
+    ...actual,
+    createAuthUserWithCredential: createAuthUserWithCredentialMock,
+    findAuthUserByEmail: findAuthUserByEmailMock,
+    findAuthUserById: findAuthUserByIdMock,
+    listAuthUsersByOrganization: listAuthUsersByOrganizationMock,
+  };
+});
 
 type Row = Record<string, any>;
 const source = readFileSync('Code.gs', 'utf8');
@@ -132,19 +157,28 @@ function response() {
 function cookie(id: string) {
   const res = response(); issueSession(res, {id}); return res.headers['Set-Cookie'].split(';')[0];
 }
-// api/auth.ts create-user looks the actor up via a real Sheets 'get' request; mock it against
-// the same fixture users so the actor lookup reflects the requesting session id.
-function actorLookupFetch(f: ReturnType<typeof fixture>) {
-  return vi.fn(async (_url: string, options?: RequestInit) => {
-    const request = JSON.parse(String(options?.body));
-    if (request.action === 'get' && request.entity === 'Kullanicilar') {
-      const found = f.tables.Kullanicilar.find((row) => row.id === request.id);
-      return {ok: true, json: async () => ({success: true, data: found})};
-    }
-    return {ok: true, json: async () => ({success: true, data: null})};
+function mockSupabaseTeacherProvisioning() {
+  findAuthUserByIdMock.mockImplementation(async (id: string) => id === 'teacher-a' ? {
+    id: 'teacher-a',
+    organizationId: 'a',
+    email: 'teacher@example.test',
+    displayName: 'Teacher A',
+    role: 'TEACHER',
+    isActive: true,
+  } : null);
+  findAuthUserByEmailMock.mockResolvedValue(null);
+  listAuthUsersByOrganizationMock.mockResolvedValue([]);
+  createAuthUserWithCredentialMock.mockResolvedValue({
+    id: 'user-private-student',
+    organizationId: 'a',
+    email: 'ozel.ogrenci@tarhankoleji.k12.tr',
+    displayName: 'Özel Öğrenci',
+    role: 'STUDENT',
+    isActive: true,
   });
 }
 beforeEach(() => {
+  vi.clearAllMocks();
   listClassResourceAssignmentsMock.mockResolvedValue([]);
   listAuthorizedTeacherClassRelationsMock.mockResolvedValue([]);
   vi.stubEnv('AUTH_SESSION_SECRET', 'local-test-secret');
@@ -356,30 +390,40 @@ describe('trusted session boundary', () => {
     expect(res.statusCode).toBe(401); expect(fetch).not.toHaveBeenCalled();
   });
   it('allows a teacher to provision only their own PRIVATE_TUTOR student account', async () => {
-    const f = fixture();
-    vi.stubGlobal('fetch', actorLookupFetch(f));
+    mockSupabaseTeacherProvisioning();
+    const fetch = vi.fn();
+    vi.stubGlobal('fetch', fetch);
     const res = response();
     await authHandler({method: 'POST', headers: {cookie: cookie('teacher-a')}, body: {
       action: 'create-user', id: 'user-private-student', fullName: 'Özel Öğrenci', role: 'STUDENT',
     }}, res);
     expect(res.statusCode).toBe(200);
     expect(res.body.user).toMatchObject({id: 'user-private-student', role: 'STUDENT'});
+    expect(findAuthUserByIdMock).toHaveBeenCalledWith('teacher-a');
+    expect(createAuthUserWithCredentialMock).toHaveBeenCalledOnce();
+    expect(fetch).not.toHaveBeenCalled();
   });
   it('denies teacher account provisioning regardless of body role', async () => {
-    const f = fixture();
-    vi.stubGlobal('fetch', actorLookupFetch(f));
+    mockSupabaseTeacherProvisioning();
+    const fetch = vi.fn();
+    vi.stubGlobal('fetch', fetch);
     const res = response();
     await authHandler({method: 'POST', headers: {cookie: cookie('teacher-a')}, body: {action: 'create-user', fullName: 'X', role: 'TEACHER', organizationId: 'a'}}, res);
     expect(res.statusCode).toBe(403);
+    expect(createAuthUserWithCredentialMock).not.toHaveBeenCalled();
+    expect(fetch).not.toHaveBeenCalled();
   });
   it('denies a teacher from provisioning a student for a different organization', async () => {
-    const f = fixture();
-    vi.stubGlobal('fetch', actorLookupFetch(f));
+    mockSupabaseTeacherProvisioning();
+    const fetch = vi.fn();
+    vi.stubGlobal('fetch', fetch);
     const res = response();
     await authHandler({method: 'POST', headers: {cookie: cookie('teacher-a')}, body: {
       action: 'create-user', fullName: 'Yabancı Kurum', role: 'STUDENT', organizationId: 'b',
     }}, res);
     expect(res.statusCode).toBe(403);
+    expect(createAuthUserWithCredentialMock).not.toHaveBeenCalled();
+    expect(fetch).not.toHaveBeenCalled();
   });
   it('denies changing a different account password even with a valid session', async () => {
     const fetch = vi.fn(); vi.stubGlobal('fetch', fetch); const res = response();

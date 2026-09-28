@@ -1,5 +1,16 @@
 import {clearSession, issueSession, sessionUserId} from './_lib/session.js';
 import {pbkdf2Sync, randomBytes, timingSafeEqual} from 'node:crypto';
+import {
+  createAuthUserWithCredential,
+  findAuthCredentialByUserId,
+  findAuthUserByEmail,
+  findAuthUserById,
+  findMustChangePasswordByUserId,
+  listAuthUsersByOrganization,
+  SupabaseAuthRepositoryError,
+  updateAuthCredentialByUserId,
+} from './_lib/supabaseAuthRepository.js';
+import {normalizeSupabaseRole} from './_lib/supabaseRole.js';
 
 type VercelRequest = {method?: string; body?: unknown; headers?: Record<string, string | string[] | undefined>};
 type VercelResponse = {
@@ -67,7 +78,6 @@ const TURKISH_CHARACTER_MAP: Record<string, string> = {
 let localStoreUsers: Record<string, unknown>[] = [
   ...DEFAULT_DEMO_USERS.map((u) => ({
     ...u,
-    passwordHash: hashPbkdf2Password('12345'),
   })),
 ];
 
@@ -91,6 +101,23 @@ function hashPbkdf2Password(password: string): string {
   const salt = randomBytes(16);
   const derived = pbkdf2Sync(password, salt, PASSWORD_ITERATIONS, PASSWORD_BYTES, 'sha256');
   return `pbkdf2$${PASSWORD_ITERATIONS}$${salt.toString('hex')}$${derived.toString('hex')}`;
+}
+
+function verifyPbkdf2Password(password: string, storedHash: string): boolean {
+  if (!storedHash || typeof storedHash !== 'string') return false;
+  const parts = storedHash.split('$');
+  if (parts.length !== 4 || parts[0] !== 'pbkdf2') return false;
+
+  const iterations = Number.parseInt(parts[1], 10);
+  const saltHex = parts[2];
+  const expectedHex = parts[3];
+  if (!Number.isSafeInteger(iterations) || iterations <= 0 || !/^[0-9a-f]+$/i.test(saltHex) || !/^[0-9a-f]+$/i.test(expectedHex)) {
+    return false;
+  }
+
+  const actual = pbkdf2Sync(password, Buffer.from(saltHex, 'hex'), iterations, expectedHex.length / 2, 'sha256');
+  const expected = Buffer.from(expectedHex, 'hex');
+  return actual.length === expected.length && timingSafeEqual(actual, expected);
 }
 
 function safeUser(user: Record<string, unknown>): SafeUser {
@@ -328,23 +355,6 @@ function parseBody(req: VercelRequest): AuthBody | null {
   }
 }
 
-function verifyPbkdf2Password(password: string, storedHash: string): boolean {
-  if (!storedHash || typeof storedHash !== 'string') return false;
-  const parts = storedHash.split('$');
-  if (parts.length !== 4 || parts[0] !== 'pbkdf2') return false;
-
-  const iterations = Number.parseInt(parts[1], 10);
-  const saltHex = parts[2];
-  const expectedHex = parts[3];
-  if (!Number.isSafeInteger(iterations) || iterations <= 0 || !/^[0-9a-f]+$/i.test(saltHex) || !/^[0-9a-f]+$/i.test(expectedHex)) {
-    return false;
-  }
-
-  const actual = pbkdf2Sync(password, Buffer.from(saltHex, 'hex'), iterations, expectedHex.length / 2, 'sha256');
-  const expected = Buffer.from(expectedHex, 'hex');
-  return actual.length === expected.length && timingSafeEqual(actual, expected);
-}
-
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (req.method !== 'POST') {
     return res.status(405).json({success: false, error: 'Yalnızca POST istekleri desteklenir.'});
@@ -361,7 +371,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (!process.env.AUTH_SESSION_SECRET || !res.setHeader) {
     return res.status(503).json({success: false, error: 'Session configuration required.'});
   }
-  const action = body.action === 'create-user' || body.action === 'change-password' || body.action === 'restore-session' ? body.action : 'login';
+  const action = body.action === 'create-user'
+    || body.action === 'change-password'
+    || body.action === 'restore-session'
+    ? body.action
+    : 'login';
   const email = typeof body.email === 'string' ? normalizeEmail(body.email) : '';
   const password = typeof body.password === 'string' ? body.password : '';
   const configuredEmail = process.env.ADMIN_EMAIL?.trim().toLowerCase();
@@ -372,38 +386,31 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     const userId = sessionUserId(req);
     if (!userId) return res.status(401).json({success: false, error: 'Oturum süresi dolmuş.'});
     try {
-      const user = process.env.GOOGLE_SHEETS_API_TOKEN
-        ? extractRecord(await sheetsRequest({action: 'get', entity: 'Kullanicilar', id: userId}))
-        : localStoreUsers.find((candidate) => String(candidate.id ?? '') === userId);
-      if (user && !parseBoolean(user.isActive, true)) {
+      const user = await findAuthUserById(userId);
+      if (!user || user.isActive !== true) {
         return res.status(401).json({success: false, error: 'Oturum kullanıcısı artık aktif değil.'});
       }
-      if (!user) return res.status(401).json({success: false, error: 'Oturum kullanıcısı artık aktif değil.'});
+      const normalizedRole = normalizeSupabaseRole(user.role);
+      if (!user.organizationId?.trim() || !normalizedRole) {
+        return res.status(401).json({success: false, error: 'Oturum kullanıcısı artık aktif değil.'});
+      }
+      const mustChangePassword = await findMustChangePasswordByUserId(user.id);
+      if (mustChangePassword === null) {
+        return res.status(401).json({success: false, error: 'Oturum kullanıcısı artık aktif değil.'});
+      }
       // Restoring must not reissue an old cookie after a concurrent login/logout.
-      return res.status(200).json({success: true, user: safeUser(user)});
+      return res.status(200).json({success: true, user: safeUser({
+        id: user.id,
+        email: user.email,
+        fullName: user.displayName,
+        role: normalizedRole.userRole,
+        organizationId: user.organizationId,
+        isActive: user.isActive,
+        mustChangePassword,
+      })});
     } catch {
       return res.status(503).json({success: false, error: 'Oturum doğrulanamadı.'});
     }
-  }
-
-  if (action === 'login' && configuredHash && email === adminEmail && verifyPbkdf2Password(password, configuredHash)) {
-    return loginSuccess(res, {
-      id: 'admin-nuri-kara',
-      email: adminEmail,
-      fullName: 'Nuri Kara',
-      role: 'INSTITUTE_ADMIN',
-      createdAt: '2026-01-01T08:00:00Z',
-      isActive: true,
-      mustChangePassword: false,
-    });
-  }
-
-  if (action === 'login'
-    && email === adminEmail
-    && process.env.NODE_ENV !== 'development'
-    && !process.env.GOOGLE_SHEETS_API_TOKEN
-    && !configuredHash) {
-    return res.status(401).json({success: false, error: 'Geçersiz e-posta adresi veya parola.'});
   }
 
   // Safe development/offline fallback for Admin when ADMIN_PASSWORD_HASH is not configured in .env
@@ -423,42 +430,37 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
   try {
     if (action === 'login') {
-      if (process.env.GOOGLE_SHEETS_API_TOKEN) {
-        const requestedId = typeof body.id === 'string' ? body.id.trim() : '';
-        const activeUsers = findActiveUsersByEmail(await findSheetUsersByEmail(email, requestedId), email);
-        if (!requestedId && activeUsers.length > 1) {
-          logDuplicateActiveEmail(email, 'login', activeUsers.length);
-          return res.status(401).json({success: false, error: 'Geçersiz e-posta adresi veya parola.'});
-        }
-        const user = requestedId
-          ? activeUsers.find((candidate) => String(candidate.id ?? '') === requestedId)
-          : activeUsers[0];
-        if (!user || !password || typeof user.passwordHash !== 'string' || !verifyPbkdf2Password(password, user.passwordHash)) {
-          return res.status(401).json({success: false, error: 'Geçersiz e-posta adresi veya parola.'});
-        }
-        return loginSuccess(res, safeUser(user));
+      const user = await findAuthUserByEmail(email);
+      const normalizedRole = user ? normalizeSupabaseRole(user.role) : undefined;
+      if (
+        !user
+        || user.isActive !== true
+        || !user.organizationId?.trim()
+        || !normalizedRole
+      ) {
+        return res.status(401).json({success: false, error: 'Geçersiz e-posta adresi veya parola.'});
       }
-
-      // Offline / Local fallback for demo users when Google Sheets is not configured
-      const candidateUser = localStoreUsers.find((u) => normalizeEmail(String(u.email ?? '')) === email) ||
-        DEFAULT_DEMO_USERS.find((u) => normalizeEmail(u.email) === email);
-
-      if (candidateUser) {
-        if (candidateUser.isActive === false) {
-          return res.status(401).json({success: false, error: 'Bu kullanıcı hesabı aktif değil.'});
-        }
-        const userObj = candidateUser as Record<string, unknown>;
-        const storedHash = typeof userObj.passwordHash === 'string' ? userObj.passwordHash : undefined;
-        const isValidPassword = storedHash
-          ? verifyPbkdf2Password(password, storedHash)
-          : (password === '12345' || password === 'demo' || password.length >= 3);
-
-        if (!isValidPassword) {
-          return res.status(401).json({success: false, error: 'Geçersiz e-posta adresi veya parola.'});
-        }
-        return loginSuccess(res, safeUser(candidateUser));
+      const credential = await findAuthCredentialByUserId(user.id);
+      if (!credential || credential.userId !== user.id || !password) {
+        return res.status(401).json({success: false, error: 'Geçersiz e-posta adresi veya parola.'});
       }
-      return res.status(401).json({success: false, error: 'Geçersiz e-posta adresi veya parola.'});
+      const passwordMatches = verifyPbkdf2Password(password, credential.passwordHash);
+      const configuredAdminPasswordMatches = normalizedRole.actorRole === 'ADMIN'
+        && email === adminEmail
+        && Boolean(configuredHash)
+        && verifyPbkdf2Password(password, configuredHash!);
+      if (!passwordMatches && !configuredAdminPasswordMatches) {
+        return res.status(401).json({success: false, error: 'Geçersiz e-posta adresi veya parola.'});
+      }
+      return loginSuccess(res, safeUser({
+        id: user.id,
+        email: user.email ?? email,
+        fullName: user.displayName,
+        role: normalizedRole.userRole,
+        organizationId: user.organizationId,
+        isActive: user.isActive,
+        mustChangePassword: credential.mustChangePassword,
+      }));
     }
 
     if (action === 'create-user') {
@@ -468,40 +470,34 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
       const actorId = sessionUserId(req);
       if (!actorId) return res.status(401).json({success: false, error: 'Authenticated session required.'});
-      const actorUsers = process.env.GOOGLE_SHEETS_API_TOKEN
-        ? [extractRecord(await sheetsRequest({action: 'get', entity: 'Kullanicilar', id: actorId}))].filter(
-          (row): row is Record<string, unknown> => Boolean(row),
-        )
-        : localStoreUsers;
-      const actor = actorUsers.find((row) => String(row.id) === actorId && parseBoolean(row.isActive, true));
-      if (!actor || (actor.role !== 'INSTITUTE_ADMIN' && actor.role !== 'TEACHER')) {
+      const actor = await findAuthUserById(actorId);
+      const normalizedActorRole = actor ? normalizeSupabaseRole(actor.role) : undefined;
+      if (!actor || actor.isActive !== true || !normalizedActorRole
+        || (normalizedActorRole.actorRole !== 'ADMIN' && normalizedActorRole.actorRole !== 'TEACHER')) {
         return res.status(403).json({success: false, error: 'User creation is restricted to administrators.'});
       }
       // A teacher may only ever provision their own PRIVATE_TUTOR student account, never another teacher/admin account.
-      if (actor.role === 'TEACHER' && role !== 'STUDENT') {
+      if (normalizedActorRole.actorRole === 'TEACHER' && role !== 'STUDENT') {
         return res.status(403).json({success: false, error: 'Öğretmen yalnızca kendi özel öğrencisi için hesap oluşturabilir.'});
       }
-      const actorOrganizations = [actor.organizationId, actor.institutionId, actor.kurumId]
-        .filter((value) => value != null && String(value).trim() !== '')
-        .map(canonicalOrganizationId);
-      const actorOrganizationId = canonicalOrganizationId(actorOrganizations[0]);
+      if (!actor.organizationId?.trim()) {
+        return res.status(403).json({success: false, error: 'Organization access denied.'});
+      }
+      const actorOrganizationId = canonicalOrganizationId(actor.organizationId);
       const requestedOrganizations = [body.organizationId, body.institutionId, body.kurumId]
         .filter((value) => value != null && String(value).trim() !== '')
         .map(canonicalOrganizationId);
-      if (new Set(actorOrganizations).size > 1
-        || new Set(requestedOrganizations).size > 1
+      if (new Set(requestedOrganizations).size > 1
         || (requestedOrganizations.length > 0 && requestedOrganizations[0] !== actorOrganizationId)) {
         return res.status(403).json({success: false, error: 'Organization access denied.'});
       }
-      body.organizationId = actorOrganizationId;
-      if (role === 'STUDENT' && body.id && actorUsers.some((row) => String(row.id) === String(body.id))) {
-        return res.status(409).json({success: false, error: 'Bu kullanıcı kimliği zaten kullanılıyor.'});
-      }
-      const requestedOrganizationId = typeof body.organizationId === 'string' ? body.organizationId.trim() : '';
-      const canonicalEmail = `${createEmailBase(fullName) || 'kullanici'}@tarhankoleji.k12.tr`;
-      if (role === 'TEACHER' && requestedOrganizationId !== TEACHER_ORGANIZATION_ID) {
+      if (role === 'TEACHER' && actorOrganizationId !== TEACHER_ORGANIZATION_ID) {
         return res.status(400).json({success: false, error: 'Öğretmen yalnızca kurum-1 organizasyonunda oluşturulabilir.'});
       }
+      const requestedUserId = typeof body.id === 'string' && body.id.trim()
+        ? body.id.trim()
+        : `user-${Date.now()}`;
+      const canonicalEmail = `${createEmailBase(fullName) || 'kullanici'}@tarhankoleji.k12.tr`;
       const teacherCreationKey = `${TEACHER_ORGANIZATION_ID}:${canonicalEmail}`;
       if (role === 'TEACHER' && teacherCreationLocks.has(teacherCreationKey)) {
         return res.status(409).json({success: false, error: 'Bu e-posta ile aktif bir öğretmen zaten kayıtlı.'});
@@ -509,98 +505,68 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       if (role === 'TEACHER') teacherCreationLocks.add(teacherCreationKey);
 
       try {
-        if (process.env.GOOGLE_SHEETS_API_TOKEN) {
-          const requestedUserId = typeof body.id === 'string' && body.id ? body.id : `user-${Date.now()}`;
-          const duplicate = role === 'TEACHER'
-            ? await findTeacherDuplicate(canonicalEmail, requestedUserId)
-            : undefined;
-          if (duplicate?.duplicateEmail) {
-            const existingUser = duplicate.existingUser;
-            if (existingUser && String(existingUser.role ?? '') === 'TEACHER'
-              && String(existingUser.organizationId ?? '') === TEACHER_ORGANIZATION_ID
-              && parseBoolean(existingUser.isActive, true)) {
-              return res.status(200).json({
-                success: true,
-                user: safeUser(existingUser),
-                created: false,
-                recovery: true,
-              });
-            }
-            return res.status(409).json({success: false, error: 'Bu e-posta ile aktif bir öğretmen zaten kayıtlı.'});
+        const existingByEmail = role === 'TEACHER' ? await findAuthUserByEmail(canonicalEmail) : null;
+        if (existingByEmail) {
+          if (existingByEmail.role === 'TEACHER'
+            && existingByEmail.organizationId === actorOrganizationId
+            && existingByEmail.isActive) {
+            const existingCredential = await findAuthCredentialByUserId(existingByEmail.id);
+            return res.status(200).json({
+              success: true,
+              user: safeUser({
+                id: existingByEmail.id,
+                email: existingByEmail.email,
+                fullName: existingByEmail.displayName,
+                role: existingByEmail.role,
+                organizationId: existingByEmail.organizationId,
+                isActive: existingByEmail.isActive,
+                mustChangePassword: existingCredential?.mustChangePassword ?? false,
+              }),
+              created: false,
+              recovery: true,
+            });
           }
-          if (duplicate?.duplicateId) {
-            return res.status(409).json({success: false, error: 'Bu kullanıcı kimliği zaten kullanılıyor.'});
-          }
-          const users = role === 'TEACHER' ? [] : await getSheetUsers();
-          const passwordHash = hashPbkdf2Password('12345');
-          const user = {
-            id: requestedUserId,
-            email: role === 'TEACHER' ? canonicalEmail : uniqueEmail(fullName, users),
-            fullName,
-            role,
-            phone: typeof body.phone === 'string' ? body.phone : undefined,
-            organizationId: role === 'TEACHER' ? TEACHER_ORGANIZATION_ID : (requestedOrganizationId || TEACHER_ORGANIZATION_ID),
-            createdAt: new Date().toISOString(),
-            isActive: true,
-            passwordHash,
-            mustChangePassword: true,
-          };
-          let createdUserId = user.id;
-          let userCreatedByRequest = false;
-          try {
-            const created = await sheetsRequest({action: 'create', entity: 'Kullanicilar', data: user});
-            userCreatedByRequest = true;
-            const createdRow = extractRecord(created) || extractRows(created)[0] || user;
-            createdUserId = String(createdRow.id ?? user.id);
+          return res.status(409).json({success: false, error: 'Bu e-posta ile aktif bir öğretmen zaten kayıtlı.'});
+        }
 
-            const persistedUser = hasPersistedCredentials(createdRow, user.passwordHash, true)
-              ? createdRow
-              : await verifyPersistedCredentials(createdUserId, user.passwordHash, true);
-            if (!persistedUser) {
-              throw new Error('Kullanicilar tablosunda passwordHash ve mustChangePassword alanları kalıcı olarak saklanamadı.');
-            }
+        const existingById = await findAuthUserById(requestedUserId);
+        if (existingById) {
+          return res.status(409).json({success: false, error: 'Bu kullanıcı kimliği zaten kullanılıyor.'});
+        }
 
-            return res.status(200).json({success: true, user: safeUser(persistedUser), created: true});
-          } catch (error) {
-            if (userCreatedByRequest) {
-              try {
-                await sheetsRequest({action: 'delete', entity: 'Kullanicilar', id: createdUserId});
-              } catch {
-                // Preserve the original persistence error if rollback also fails.
-              }
-            }
-            throw error;
+        let email = canonicalEmail;
+        if (role === 'STUDENT') {
+          const tenantUsers = await listAuthUsersByOrganization(actorOrganizationId);
+          const knownUsers = tenantUsers.map((user) => ({email: user.email ?? ''}));
+          email = uniqueEmail(fullName, knownUsers);
+          while (await findAuthUserByEmail(email)) {
+            knownUsers.push({email});
+            email = uniqueEmail(fullName, knownUsers);
           }
         }
 
-        // Offline / In-memory creation
-        const existingActive = localStoreUsers.find(
-          (u) => parseBoolean(u.isActive, true)
-            && String(u.role ?? '') === role
-            && (role !== 'TEACHER' || String(u.organizationId ?? '') === TEACHER_ORGANIZATION_ID)
-            && normalizeEmail(String(u.email ?? '')) === canonicalEmail
-        );
-        if (existingActive) {
-          if (role === 'TEACHER') {
-            return res.status(200).json({success: true, user: safeUser(existingActive), created: false, recovery: true});
-          }
-          return res.status(200).json({success: true, user: safeUser(existingActive), created: false});
-        }
-
-        const user = {
-          id: typeof body.id === 'string' && body.id ? body.id : `user-${Date.now()}`,
-          email: role === 'TEACHER' ? canonicalEmail : uniqueEmail(fullName, localStoreUsers),
-          fullName,
+        const createdUser = await createAuthUserWithCredential({
+          id: requestedUserId,
+          organizationId: actorOrganizationId,
+          email,
+          displayName: fullName,
           role,
-          phone: typeof body.phone === 'string' ? body.phone : undefined,
-          organizationId: role === 'TEACHER' ? TEACHER_ORGANIZATION_ID : (requestedOrganizationId || TEACHER_ORGANIZATION_ID),
-          createdAt: new Date().toISOString(),
-          isActive: true,
-          passwordHash: hashPbkdf2Password('12345'),
-          mustChangePassword: true,
-        };
-        localStoreUsers.push(user);
-        return res.status(200).json({success: true, user: safeUser(user), created: true});
+        }, hashPbkdf2Password('12345'), true);
+        return res.status(200).json({
+          success: true,
+          user: safeUser({
+            id: createdUser.id,
+            email: createdUser.email,
+            fullName: createdUser.displayName,
+            role: createdUser.role,
+            phone: body.phone,
+            organizationId: createdUser.organizationId,
+            createdAt: new Date().toISOString(),
+            isActive: createdUser.isActive,
+            mustChangePassword: true,
+          }),
+          created: true,
+        });
       } finally {
         if (role === 'TEACHER') teacherCreationLocks.delete(teacherCreationKey);
       }
@@ -615,65 +581,47 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     const newPassword = typeof body.newPassword === 'string' ? body.newPassword : '';
     if (newPassword.length < 5) return res.status(400).json({success: false, error: 'Yeni şifre en az 5 karakter olmalıdır.'});
 
-    if (process.env.GOOGLE_SHEETS_API_TOKEN) {
-      const users = await getSheetUsers();
-      const requestedId = typeof body.id === 'string' ? body.id.trim() : '';
-      let user: Record<string, unknown> | undefined;
-      if (requestedId) {
-        user = users.find((candidate) => String(candidate.id ?? '') === requestedId);
-      } else {
-        const activeUsers = findActiveUsersByEmail(users, email);
-        if (activeUsers.length > 1) {
-          logDuplicateActiveEmail(email, 'change-password', activeUsers.length);
-          return res.status(409).json({success: false, error: 'Şifre değişikliği şu anda tamamlanamıyor.'});
-        }
-        user = activeUsers[0];
-      }
-      if (!user) {
-        return res.status(404).json({success: false, error: 'Kullanıcı bulunamadı.'});
-      }
-
-      const currentPassword = typeof body.currentPassword === 'string' && body.currentPassword
-        ? body.currentPassword
-        : (typeof body.password === 'string' && body.password ? body.password : (parseBoolean(user.mustChangePassword) ? '12345' : ''));
-
-      if (!parseBoolean(user.isActive, true) || typeof user.passwordHash !== 'string' || !currentPassword || !verifyPbkdf2Password(currentPassword, user.passwordHash)) {
-        return res.status(401).json({success: false, error: 'Mevcut şifre geçersiz.'});
-      }
-
-      const newPasswordHash = hashPbkdf2Password(newPassword);
-      await sheetsRequest({action: 'update', entity: 'Kullanicilar', id: String(user.id), data: {
-        passwordHash: newPasswordHash,
-        mustChangePassword: false,
-        updatedAt: new Date().toISOString(),
-      }});
-      const persistedUser = await verifyPersistedCredentials(String(user.id), newPasswordHash, false);
-      if (!persistedUser) {
-        throw new Error('Yeni şifre Google Sheets kullanıcı kaydına kalıcı olarak yazılamadı.');
-      }
-      return res.status(200).json({success: true, user: safeUser(persistedUser)});
-    }
-
-    // Offline / In-memory change-password
-    const localUser = localStoreUsers.find((candidate) => String(candidate.id ?? '') === passwordActorId);
-    if (!localUser) {
+    const user = await findAuthUserById(passwordActorId);
+    if (!user) {
       return res.status(404).json({success: false, error: 'Kullanıcı bulunamadı.'});
+    }
+    const credential = await findAuthCredentialByUserId(passwordActorId);
+    if (!credential || credential.userId !== user.id) {
+      return res.status(401).json({success: false, error: 'Mevcut şifre geçersiz.'});
     }
 
     const currentPassword = typeof body.currentPassword === 'string' && body.currentPassword
       ? body.currentPassword
-      : (typeof body.password === 'string' && body.password ? body.password : '');
+      : (typeof body.password === 'string' && body.password
+        ? body.password
+        : (credential.mustChangePassword ? '12345' : ''));
 
-    if (!parseBoolean(localUser.isActive, true) || typeof localUser.passwordHash !== 'string' || !currentPassword || !verifyPbkdf2Password(currentPassword, localUser.passwordHash)) {
+    if (user.isActive !== true || !currentPassword || !verifyPbkdf2Password(currentPassword, credential.passwordHash)) {
       return res.status(401).json({success: false, error: 'Mevcut şifre geçersiz.'});
     }
 
-    localUser.passwordHash = hashPbkdf2Password(newPassword);
-    localUser.mustChangePassword = false;
-    localUser.updatedAt = new Date().toISOString();
-
-    return res.status(200).json({success: true, user: safeUser(localUser)});
-  } catch (error: any) {
-    return res.status(503).json({success: false, error: error?.message || 'Kimlik doğrulama servisi kullanılamıyor.'});
+    const updatedCredential = await updateAuthCredentialByUserId(user.id, {
+      passwordHash: hashPbkdf2Password(newPassword),
+      mustChangePassword: false,
+    });
+    if (updatedCredential.userId !== user.id) throw new SupabaseAuthRepositoryError();
+    const normalizedRole = normalizeSupabaseRole(user.role);
+    return res.status(200).json({success: true, user: safeUser({
+      id: user.id,
+      email: user.email,
+      fullName: user.displayName,
+      role: normalizedRole?.userRole ?? user.role,
+      organizationId: user.organizationId,
+      isActive: user.isActive,
+      mustChangePassword: updatedCredential.mustChangePassword,
+    })});
+  } catch (error) {
+    if (action === 'login' || error instanceof SupabaseAuthRepositoryError) {
+      return res.status(503).json({success: false, error: 'Kimlik doğrulama servisi kullanılamıyor.'});
+    }
+    return res.status(503).json({
+      success: false,
+      error: error instanceof Error ? error.message : 'Kimlik doğrulama servisi kullanılamıyor.',
+    });
   }
 }
