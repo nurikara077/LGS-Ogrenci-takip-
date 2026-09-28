@@ -73,8 +73,13 @@ const row = (studentId: string, overrides: Record<string, unknown> = {}) => ({
 });
 
 function queueValidTargets(studentIds: string[]): void {
-  enqueue('student_profiles', 'await', {
-    data: studentIds.map((id, index) => ({id, user_id: `user-${index + 1}`})),
+  enqueue('students', 'await', {
+    data: studentIds.map((id, index) => ({
+      id,
+      organization_id: 'org-1',
+      user_id: `user-${index + 1}`,
+      is_active: true,
+    })),
     error: null,
   });
   enqueue('resources', 'maybeSingle', {
@@ -205,9 +210,15 @@ describe('Supabase student resource assignment batches', () => {
       is_active: true,
     }]);
     expect(insert?.args[0][0]).toHaveProperty('id');
+    expect(insert?.args[0]).toMatchObject([{student_id: 'student-1'}]);
     expect(insert?.args[0][0].id).toMatch(
       /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i,
     );
+    expect(calls).toContainEqual({
+      table: 'students',
+      method: 'select',
+      args: ['id,organization_id,user_id,is_active'],
+    });
     expect(calls).toContainEqual({
       table: 'resources',
       method: 'eq',
@@ -232,14 +243,29 @@ describe('Supabase student resource assignment batches', () => {
     expect(inserts).toHaveLength(1);
     expect(inserts[0]?.args[0]).toHaveLength(1);
     expect(calls).toContainEqual({
-      table: 'student_profiles',
+      table: 'students',
       method: 'in',
       args: ['id', ['student-1', 'student-2']],
     });
+    expect(calls).toContainEqual({
+      table: 'students',
+      method: 'eq',
+      args: ['organization_id', 'org-1'],
+    });
+    expect(calls).toContainEqual({
+      table: 'students',
+      method: 'select',
+      args: ['id,organization_id,user_id,is_active'],
+    });
+    expect(calls).toContainEqual({
+      table: 'users',
+      method: 'in',
+      args: ['id', ['user-1', 'user-2']],
+    });
   });
 
-  it('rejects a student profile that is missing or outside the ADMIN tenant', async () => {
-    enqueue('student_profiles', 'await', {data: [], error: null});
+  it('rejects a student missing from the organization-scoped students lookup', async () => {
+    enqueue('students', 'await', {data: [], error: null});
     enqueue('resources', 'maybeSingle', {
       data: {id: 'resource-1', organization_id: 'org-1', is_archived: false, is_deleted: false},
       error: null,
@@ -248,10 +274,65 @@ describe('Supabase student resource assignment batches', () => {
     await expect(createStudentResourceBatch('session-admin', input(['student-other'])))
       .rejects.toThrow("Student was not found in the ADMIN's organization.");
     expect(fromMock).not.toHaveBeenCalledWith('student_resource_assignments');
+    expect(calls).toContainEqual({
+      table: 'students',
+      method: 'eq',
+      args: ['organization_id', 'org-1'],
+    });
+  });
+
+  it('rejects an inactive student before checking its user or inserting', async () => {
+    enqueue('students', 'await', {
+      data: [{
+        id: 'student-1',
+        organization_id: 'org-1',
+        user_id: 'user-1',
+        is_active: false,
+      }],
+      error: null,
+    });
+    enqueue('resources', 'maybeSingle', {
+      data: {id: 'resource-1', organization_id: 'org-1', is_archived: false, is_deleted: false},
+      error: null,
+    });
+
+    await expect(createStudentResourceBatch('session-admin', input(['student-1'])))
+      .rejects.toThrow("Student was not found in the ADMIN's organization.");
+    expect(fromMock).not.toHaveBeenCalledWith('users');
+    expect(fromMock).not.toHaveBeenCalledWith('student_resource_assignments');
+  });
+
+  it('rejects a student row returned for another organization', async () => {
+    enqueue('students', 'await', {
+      data: [{
+        id: 'student-1',
+        organization_id: 'org-other',
+        user_id: 'user-1',
+        is_active: true,
+      }],
+      error: null,
+    });
+    enqueue('resources', 'maybeSingle', {
+      data: {id: 'resource-1', organization_id: 'org-1', is_archived: false, is_deleted: false},
+      error: null,
+    });
+
+    await expect(createStudentResourceBatch('session-admin', input(['student-1'])))
+      .rejects.toThrow("Student was not found in the ADMIN's organization.");
+    expect(fromMock).not.toHaveBeenCalledWith('users');
+    expect(fromMock).not.toHaveBeenCalledWith('student_resource_assignments');
   });
 
   it('rejects a linked student account from another tenant', async () => {
-    enqueue('student_profiles', 'await', {data: [{id: 'student-1', user_id: 'user-1'}], error: null});
+    enqueue('students', 'await', {
+      data: [{
+        id: 'student-1',
+        organization_id: 'org-1',
+        user_id: 'user-1',
+        is_active: true,
+      }],
+      error: null,
+    });
     enqueue('resources', 'maybeSingle', {
       data: {id: 'resource-1', organization_id: 'org-1', is_archived: false, is_deleted: false},
       error: null,
@@ -265,10 +346,23 @@ describe('Supabase student resource assignment batches', () => {
       method: 'eq',
       args: ['organization_id', 'org-1'],
     });
+    expect(calls).toContainEqual({
+      table: 'users',
+      method: 'in',
+      args: ['id', ['user-1']],
+    });
   });
 
   it('rejects a resource outside the ADMIN tenant or unavailable for assignment', async () => {
-    enqueue('student_profiles', 'await', {data: [{id: 'student-1', user_id: 'user-1'}], error: null});
+    enqueue('students', 'await', {
+      data: [{
+        id: 'student-1',
+        organization_id: 'org-1',
+        user_id: 'user-1',
+        is_active: true,
+      }],
+      error: null,
+    });
     enqueue('resources', 'maybeSingle', {data: null, error: null});
 
     await expect(createStudentResourceBatch('session-admin', input(['student-1'])))
@@ -324,7 +418,7 @@ describe('Supabase student resource assignment batches', () => {
       stages: ['student_profile_lookup'],
       expectedMessage: 'Student profile lookup failed.',
       setup: () => {
-        enqueue('student_profiles', 'await', {data: null, error: diagnosticDatabaseError});
+        enqueue('students', 'await', {data: null, error: diagnosticDatabaseError});
         enqueue('resources', 'maybeSingle', {
           data: {id: 'resource-1', organization_id: 'org-1', is_archived: false, is_deleted: false},
           error: null,
@@ -336,7 +430,10 @@ describe('Supabase student resource assignment batches', () => {
       stages: ['resource_lookup'],
       expectedMessage: 'Resource lookup failed.',
       setup: () => {
-        enqueue('student_profiles', 'await', {data: [{id: 'student-1', user_id: 'user-1'}], error: null});
+        enqueue('students', 'await', {
+          data: [{id: 'student-1', organization_id: 'org-1', user_id: 'user-1', is_active: true}],
+          error: null,
+        });
         enqueue('resources', 'maybeSingle', {data: null, error: diagnosticDatabaseError});
       },
     },
@@ -345,7 +442,10 @@ describe('Supabase student resource assignment batches', () => {
       stages: ['student_user_lookup'],
       expectedMessage: 'Student account lookup failed.',
       setup: () => {
-        enqueue('student_profiles', 'await', {data: [{id: 'student-1', user_id: 'user-1'}], error: null});
+        enqueue('students', 'await', {
+          data: [{id: 'student-1', organization_id: 'org-1', user_id: 'user-1', is_active: true}],
+          error: null,
+        });
         enqueue('resources', 'maybeSingle', {
           data: {id: 'resource-1', organization_id: 'org-1', is_archived: false, is_deleted: false},
           error: null,

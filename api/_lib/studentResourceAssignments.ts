@@ -48,6 +48,13 @@ type AssignmentRow = {
 
 type InsertRow = Omit<AssignmentRow, 'created_at' | 'updated_at'>;
 
+type StudentRecord = {
+  id: string;
+  organization_id: string;
+  user_id: string;
+  is_active: boolean;
+};
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
 }
@@ -211,8 +218,9 @@ export async function createStudentResourceBatch(
 
   const [profileResult, resourceResult] = await Promise.all([
     supabase
-      .from('student_profiles')
-      .select('id,user_id')
+      .from('students')
+      .select('id,organization_id,user_id,is_active')
+      .eq('organization_id', actor.organizationId)
       .in('id', studentIds),
     supabase
       .from('resources')
@@ -227,10 +235,17 @@ export async function createStudentResourceBatch(
     throw new Error('Student profile lookup failed.');
   }
   if (!Array.isArray(profileResult.data)) throw new Error('Supabase returned an invalid student profile list.');
-  const profileRows = profileResult.data.filter((row: unknown): row is {id: string; user_id: string} =>
-    isRecord(row) && typeof row.id === 'string' && typeof row.user_id === 'string');
-  const profileById = new Map(profileRows.map((row) => [row.id, row]));
-  if (studentIds.some((id) => !profileById.has(id))) {
+  const studentRows = profileResult.data.filter((row: unknown): row is StudentRecord =>
+    isRecord(row)
+      && typeof row.id === 'string'
+      && typeof row.organization_id === 'string'
+      && typeof row.user_id === 'string'
+      && typeof row.is_active === 'boolean');
+  const studentById = new Map(studentRows.map((row) => [row.id, row]));
+  if (studentIds.some((id) => {
+    const student = studentById.get(id);
+    return !student || student.organization_id !== actor.organizationId || student.is_active !== true;
+  })) {
     throw new Error("Student was not found in the ADMIN's organization.");
   }
 
@@ -248,7 +263,7 @@ export async function createStudentResourceBatch(
     throw new Error('Inactive or deleted resources cannot be assigned.');
   }
 
-  const userIds = Array.from(new Set(profileRows.map((row) => row.user_id)));
+  const userIds = Array.from(new Set(studentRows.map((row) => row.user_id)));
   const {data: users, error: userError} = await supabase
     .from('users')
     .select('id,organization_id,role')
@@ -266,7 +281,7 @@ export async function createStudentResourceBatch(
       && row.organization_id === actor.organizationId
       && row.role === 'STUDENT')
     .map((row: {id: string}) => row.id));
-  if (profileRows.some((row) => !tenantStudentUserIds.has(row.user_id))) {
+  if (studentRows.some((row) => !tenantStudentUserIds.has(row.user_id))) {
     throw new Error("Student was not found in the ADMIN's organization.");
   }
 
