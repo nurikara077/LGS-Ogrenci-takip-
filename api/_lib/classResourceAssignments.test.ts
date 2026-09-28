@@ -262,6 +262,67 @@ describe('Supabase class resource assignments service', () => {
     expect(insert?.args[0]).not.toHaveProperty('isAdmin');
   });
 
+  it('logs allowed resource lookup error details while preserving the generic exception', async () => {
+    enqueue('classes', 'maybeSingle', {
+      data: {id: 'class-1', organization_id: 'org-1', is_active: true},
+      error: null,
+    });
+    const allowedFields = {
+      code: '42703',
+      message: 'column resources.organization_id does not exist',
+      details: 'The requested column is unavailable.',
+      hint: 'Check the resource table schema.',
+      status: 400,
+    };
+    const sensitiveFields = {
+      token: 'secret-token',
+      cookie: 'secret-cookie',
+      session: 'secret-session',
+      requestBody: {password: 'secret-body-password'},
+      serviceRoleKey: 'secret-service-role-key',
+      password: 'secret-password',
+      classId: 'secret-class-id',
+      resourceId: 'secret-resource-id',
+      organizationId: actor.organizationId,
+      userId: actor.id,
+      teacherId: 'teacher-profile-1',
+      studentId: 'secret-student-id',
+    };
+    enqueue('resources', 'maybeSingle', {
+      data: null,
+      error: {...allowedFields, ...sensitiveFields},
+    });
+    const logSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      await expect(createClassResourceAssignment('secret-session', {
+        classId: 'class-1',
+        resourceId: 'resource-1',
+      })).rejects.toEqual(new Error('Resource lookup failed.'));
+      expect(logSpy.mock.calls[0]).toEqual([
+        'SUPABASE_CLASS_RESOURCE_ASSIGNMENT_FAILED',
+        {
+          event: 'SUPABASE_CLASS_RESOURCE_ASSIGNMENT_FAILED',
+          stage: 'resource_lookup',
+          ...allowedFields,
+        },
+      ]);
+      expect(logSpy.mock.calls[1]).toEqual([
+        'SUPABASE_CLASS_RESOURCE_ASSIGNMENT_FAILED',
+        {
+          event: 'SUPABASE_CLASS_RESOURCE_ASSIGNMENT_FAILED',
+          stage: 'resource_lookup',
+          message: 'Resource lookup failed.',
+        },
+      ]);
+      const logged = JSON.stringify(logSpy.mock.calls);
+      for (const value of Object.values(sensitiveFields)) {
+        expect(logged).not.toContain(typeof value === 'string' ? value : JSON.stringify(value));
+      }
+    } finally {
+      logSpy.mockRestore();
+    }
+  });
+
   it('rejects TEACHER create attempts using the shared ADMIN actor guard', async () => {
     requireSupabaseAdminActorMock.mockRejectedValue(new Error('ADMIN role required.'));
 

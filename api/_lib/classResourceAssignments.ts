@@ -202,7 +202,10 @@ export async function createClassResourceAssignment(
       .eq('id', resourceId)
       .eq('organization_id', actor.organizationId)
       .maybeSingle();
-    if (resourceResult.error) throw new Error('Resource lookup failed.');
+    if (resourceResult.error) {
+      logClassResourceAssignmentFailure('resource_lookup', resourceResult.error);
+      throw new Error('Resource lookup failed.');
+    }
     resourceRecord = tenantRecord(resourceResult.data, 'Resource');
     if (resourceRecord.id !== resourceId || resourceRecord.organization_id !== actor.organizationId) {
       throw new Error("Resource was not found in the ADMIN's organization.");
