@@ -107,6 +107,44 @@ const input = (studentIds: string[]) => ({
   },
 });
 
+const diagnosticDatabaseError = {
+  code: 'XX000',
+  message: 'Database operation failed.',
+  details: 'A safe diagnostic detail.',
+  hint: 'A safe diagnostic hint.',
+  status: 500,
+  studentId: 'sensitive-student-id',
+  resourceId: 'sensitive-resource-id',
+  organizationId: 'sensitive-organization-id',
+  payload: {password: 'sensitive-password'},
+};
+
+function expectSafeDiagnostic(stage: string) {
+  return [
+    'SUPABASE_STUDENT_RESOURCE_ASSIGNMENT_FAILED',
+    {
+      event: 'SUPABASE_STUDENT_RESOURCE_ASSIGNMENT_FAILED',
+      stage,
+      code: diagnosticDatabaseError.code,
+      message: diagnosticDatabaseError.message,
+      details: diagnosticDatabaseError.details,
+      hint: diagnosticDatabaseError.hint,
+      status: diagnosticDatabaseError.status,
+    },
+  ];
+}
+
+function expectUniqueViolationDiagnostic() {
+  return [
+    'SUPABASE_STUDENT_RESOURCE_ASSIGNMENT_FAILED',
+    {
+      event: 'SUPABASE_STUDENT_RESOURCE_ASSIGNMENT_FAILED',
+      stage: 'assignment_insert',
+      code: '23505',
+    },
+  ];
+}
+
 beforeEach(() => {
   vi.clearAllMocks();
   calls.length = 0;
@@ -278,5 +316,99 @@ describe('Supabase student resource assignment batches', () => {
     expect(inserts).toHaveLength(2);
     expect(inserts[0]?.args[0]).toHaveLength(2);
     expect(inserts[1]?.args[0]).toMatchObject([{student_id: 'student-2'}]);
+  });
+
+  it.each([
+    {
+      name: 'student_profile_lookup',
+      stages: ['student_profile_lookup'],
+      expectedMessage: 'Student profile lookup failed.',
+      setup: () => {
+        enqueue('student_profiles', 'await', {data: null, error: diagnosticDatabaseError});
+        enqueue('resources', 'maybeSingle', {
+          data: {id: 'resource-1', organization_id: 'org-1', is_archived: false, is_deleted: false},
+          error: null,
+        });
+      },
+    },
+    {
+      name: 'resource_lookup',
+      stages: ['resource_lookup'],
+      expectedMessage: 'Resource lookup failed.',
+      setup: () => {
+        enqueue('student_profiles', 'await', {data: [{id: 'student-1', user_id: 'user-1'}], error: null});
+        enqueue('resources', 'maybeSingle', {data: null, error: diagnosticDatabaseError});
+      },
+    },
+    {
+      name: 'student_user_lookup',
+      stages: ['student_user_lookup'],
+      expectedMessage: 'Student account lookup failed.',
+      setup: () => {
+        enqueue('student_profiles', 'await', {data: [{id: 'student-1', user_id: 'user-1'}], error: null});
+        enqueue('resources', 'maybeSingle', {
+          data: {id: 'resource-1', organization_id: 'org-1', is_archived: false, is_deleted: false},
+          error: null,
+        });
+        enqueue('users', 'await', {data: null, error: diagnosticDatabaseError});
+      },
+    },
+    {
+      name: 'assignment_lookup',
+      stages: ['assignment_lookup'],
+      expectedMessage: 'Student resource assignment lookup failed.',
+      setup: () => {
+        queueValidTargets(['student-1']);
+        enqueue('student_resource_assignments', 'await', {data: null, error: diagnosticDatabaseError});
+      },
+    },
+    {
+      name: 'assignment_insert',
+      stages: ['assignment_insert'],
+      expectedMessage: 'Student resource assignment create failed.',
+      setup: () => {
+        queueValidTargets(['student-1']);
+        queueActiveAssignments([]);
+        enqueue('student_resource_assignments', 'await', {data: null, error: diagnosticDatabaseError});
+      },
+    },
+    {
+      name: 'assignment_retry_lookup',
+      stages: ['assignment_insert', 'assignment_retry_lookup'],
+      expectedMessage: 'Student resource assignment lookup failed.',
+      setup: () => {
+        queueValidTargets(['student-1']);
+        queueActiveAssignments([]);
+        enqueue('student_resource_assignments', 'await', {data: null, error: {code: '23505'}});
+        enqueue('student_resource_assignments', 'await', {data: null, error: diagnosticDatabaseError});
+      },
+    },
+    {
+      name: 'assignment_retry_insert',
+      stages: ['assignment_insert', 'assignment_retry_insert'],
+      expectedMessage: 'Student resource assignment create failed.',
+      setup: () => {
+        queueValidTargets(['student-1']);
+        queueActiveAssignments([]);
+        enqueue('student_resource_assignments', 'await', {data: null, error: {code: '23505'}});
+        queueActiveAssignments([]);
+        enqueue('student_resource_assignments', 'await', {data: null, error: diagnosticDatabaseError});
+      },
+    },
+  ])('$name logs only allowlisted Supabase details and preserves the existing error', async ({
+    stages,
+    expectedMessage,
+    setup,
+  }) => {
+    setup();
+    const logSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+
+    await expect(createStudentResourceBatch('session-admin', input(['student-1'])))
+      .rejects.toThrow(expectedMessage);
+
+    const expectedLogs = stages.length > 1
+      ? [expectUniqueViolationDiagnostic(), ...stages.slice(1).map(expectSafeDiagnostic)]
+      : stages.map(expectSafeDiagnostic);
+    expect(logSpy.mock.calls).toEqual(expectedLogs);
   });
 });

@@ -4,6 +4,16 @@ import {getSupabaseServerClient} from './supabase.js';
 
 const ASSIGNMENT_COLUMNS =
   'id,organization_id,student_id,resource_id,teacher_id,assigned_by,is_active,assigned_start_page,assigned_end_page,target_date,daily_question_target,description,status,assigned_at,created_at,updated_at';
+const STUDENT_RESOURCE_ASSIGNMENT_FAILURE_EVENT = 'SUPABASE_STUDENT_RESOURCE_ASSIGNMENT_FAILED';
+
+type StudentResourceAssignmentFailureStage =
+  | 'student_profile_lookup'
+  | 'resource_lookup'
+  | 'student_user_lookup'
+  | 'assignment_lookup'
+  | 'assignment_insert'
+  | 'assignment_retry_lookup'
+  | 'assignment_retry_insert';
 
 export type CreateStudentResourceBatchInput = {
   resourceId: string;
@@ -122,10 +132,30 @@ function isUniqueViolation(error: unknown): boolean {
   return isRecord(error) && error.code === '23505';
 }
 
+function logStudentResourceAssignmentFailure(
+  stage: StudentResourceAssignmentFailureStage,
+  error: unknown,
+): void {
+  const diagnostic: Record<string, string | number> = {
+    event: STUDENT_RESOURCE_ASSIGNMENT_FAILURE_EVENT,
+    stage,
+  };
+  if (isRecord(error)) {
+    for (const key of ['code', 'message', 'details', 'hint', 'status']) {
+      const value = error[key];
+      if (typeof value === 'string' || typeof value === 'number') {
+        diagnostic[key] = value;
+      }
+    }
+  }
+  console.error(STUDENT_RESOURCE_ASSIGNMENT_FAILURE_EVENT, diagnostic);
+}
+
 async function readActiveAssignments(
   organizationId: string,
   resourceId: string,
   studentIds: string[],
+  stage: 'assignment_lookup' | 'assignment_retry_lookup' = 'assignment_lookup',
 ): Promise<StudentResource[]> {
   const {data, error} = await getSupabaseServerClient()
     .from('student_resource_assignments')
@@ -135,18 +165,27 @@ async function readActiveAssignments(
     .eq('is_active', true)
     .in('student_id', studentIds);
 
-  if (error) throw new Error('Student resource assignment lookup failed.');
+  if (error) {
+    logStudentResourceAssignmentFailure(stage, error);
+    throw new Error('Student resource assignment lookup failed.');
+  }
   if (!Array.isArray(data)) throw new Error('Supabase returned an invalid student resource assignment list.');
   return data.map(toStudentResource);
 }
 
-async function insertAssignments(rows: InsertRow[]): Promise<StudentResource[]> {
+async function insertAssignments(
+  rows: InsertRow[],
+  stage: 'assignment_insert' | 'assignment_retry_insert',
+): Promise<StudentResource[]> {
   const {data, error} = await getSupabaseServerClient()
     .from('student_resource_assignments')
     .insert(rows)
     .select(ASSIGNMENT_COLUMNS);
 
-  if (error) throw error;
+  if (error) {
+    logStudentResourceAssignmentFailure(stage, error);
+    throw error;
+  }
   if (!Array.isArray(data)) throw new Error('Supabase returned an invalid created student resource assignment list.');
   return data.map(toStudentResource);
 }
@@ -183,7 +222,10 @@ export async function createStudentResourceBatch(
       .maybeSingle(),
   ]);
 
-  if (profileResult.error) throw new Error('Student profile lookup failed.');
+  if (profileResult.error) {
+    logStudentResourceAssignmentFailure('student_profile_lookup', profileResult.error);
+    throw new Error('Student profile lookup failed.');
+  }
   if (!Array.isArray(profileResult.data)) throw new Error('Supabase returned an invalid student profile list.');
   const profileRows = profileResult.data.filter((row: unknown): row is {id: string; user_id: string} =>
     isRecord(row) && typeof row.id === 'string' && typeof row.user_id === 'string');
@@ -192,7 +234,10 @@ export async function createStudentResourceBatch(
     throw new Error("Student was not found in the ADMIN's organization.");
   }
 
-  if (resourceResult.error) throw new Error('Resource lookup failed.');
+  if (resourceResult.error) {
+    logStudentResourceAssignmentFailure('resource_lookup', resourceResult.error);
+    throw new Error('Resource lookup failed.');
+  }
   const resource = resourceResult.data;
   if (!isRecord(resource)
     || resource.id !== resourceId
@@ -210,7 +255,10 @@ export async function createStudentResourceBatch(
     .eq('organization_id', actor.organizationId)
     .eq('role', 'STUDENT')
     .in('id', userIds);
-  if (userError) throw new Error('Student account lookup failed.');
+  if (userError) {
+    logStudentResourceAssignmentFailure('student_user_lookup', userError);
+    throw new Error('Student account lookup failed.');
+  }
   if (!Array.isArray(users)) throw new Error('Supabase returned an invalid student account list.');
   const tenantStudentUserIds = new Set(users
     .filter((row: unknown) => isRecord(row)
@@ -247,19 +295,29 @@ export async function createStudentResourceBatch(
   let createdAssignments: StudentResource[] = [];
   if (pendingRows.length > 0) {
     try {
-      createdAssignments = await insertAssignments(pendingRows);
+      createdAssignments = await insertAssignments(pendingRows, 'assignment_insert');
     } catch (error) {
       if (!isUniqueViolation(error)) throw new Error('Student resource assignment create failed.');
 
-      const concurrentAssignments = await readActiveAssignments(actor.organizationId, resourceId, studentIds);
+      const concurrentAssignments = await readActiveAssignments(
+        actor.organizationId,
+        resourceId,
+        studentIds,
+        'assignment_retry_lookup',
+      );
       concurrentAssignments.forEach((assignment) => existingByStudentId.set(assignment.studentId, assignment));
       pendingRows = pendingRows.filter((row) => !existingByStudentId.has(row.student_id));
       if (pendingRows.length > 0) {
         try {
-          createdAssignments = await insertAssignments(pendingRows);
+          createdAssignments = await insertAssignments(pendingRows, 'assignment_retry_insert');
         } catch (retryError) {
           if (!isUniqueViolation(retryError)) throw new Error('Student resource assignment create failed.');
-          const latestAssignments = await readActiveAssignments(actor.organizationId, resourceId, studentIds);
+          const latestAssignments = await readActiveAssignments(
+            actor.organizationId,
+            resourceId,
+            studentIds,
+            'assignment_retry_lookup',
+          );
           latestAssignments.forEach((assignment) => existingByStudentId.set(assignment.studentId, assignment));
           if (pendingRows.some((row) => !existingByStudentId.has(row.student_id))) {
             throw new Error('Student resource assignment create failed.');
