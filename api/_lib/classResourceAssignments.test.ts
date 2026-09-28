@@ -333,6 +333,71 @@ describe('Supabase class resource assignments service', () => {
     }
   });
 
+  it('logs allowed assignment insert error details while preserving the generic exception', async () => {
+    enqueue('classes', 'maybeSingle', {
+      data: {id: 'class-1', organization_id: 'org-1', is_active: true},
+      error: null,
+    });
+    enqueue('resources', 'maybeSingle', {
+      data: {id: 'resource-1', organization_id: 'org-1', is_archived: false, is_deleted: false},
+      error: null,
+    });
+    const allowedFields = {
+      code: '23503',
+      message: 'insert or update violates foreign key constraint',
+      details: 'The referenced row is unavailable.',
+      hint: 'Check the referenced record.',
+      status: 409,
+    };
+    const sensitiveFields = {
+      token: 'secret-token',
+      cookie: 'secret-cookie',
+      session: 'secret-session',
+      requestBody: {password: 'secret-body-password'},
+      serviceRoleKey: 'secret-service-role-key',
+      password: 'secret-password',
+      classId: 'secret-class-id',
+      resourceId: 'secret-resource-id',
+      organizationId: actor.organizationId,
+      userId: actor.id,
+      teacherId: 'teacher-profile-1',
+      studentId: 'secret-student-id',
+    };
+    enqueue('class_resource_assignments', 'single', {
+      data: null,
+      error: {...allowedFields, ...sensitiveFields},
+    });
+    const logSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      await expect(createClassResourceAssignment('secret-session', {
+        classId: 'class-1',
+        resourceId: 'resource-1',
+      })).rejects.toEqual(new Error('Class resource assignment create failed.'));
+      expect(logSpy.mock.calls[0]).toEqual([
+        'SUPABASE_CLASS_RESOURCE_ASSIGNMENT_FAILED',
+        {
+          event: 'SUPABASE_CLASS_RESOURCE_ASSIGNMENT_FAILED',
+          stage: 'assignment_insert',
+          ...allowedFields,
+        },
+      ]);
+      expect(logSpy.mock.calls[1]).toEqual([
+        'SUPABASE_CLASS_RESOURCE_ASSIGNMENT_FAILED',
+        {
+          event: 'SUPABASE_CLASS_RESOURCE_ASSIGNMENT_FAILED',
+          stage: 'assignment_insert',
+          message: 'Class resource assignment create failed.',
+        },
+      ]);
+      const logged = JSON.stringify(logSpy.mock.calls);
+      for (const value of Object.values(sensitiveFields)) {
+        expect(logged).not.toContain(typeof value === 'string' ? value : JSON.stringify(value));
+      }
+    } finally {
+      logSpy.mockRestore();
+    }
+  });
+
   it.each([
     {is_archived: true, is_deleted: false},
     {is_archived: false, is_deleted: true},

@@ -232,7 +232,10 @@ export async function createClassResourceAssignment(
       .select(ASSIGNMENT_COLUMNS)
       .single();
 
-    if (error) throwDatabaseError(error, 'create');
+    if (error) {
+      logClassResourceAssignmentFailure('assignment_insert', error);
+      throwDatabaseError(error, 'create');
+    }
     return toClassResourceAssignment(data);
   } catch (error) {
     logClassResourceAssignmentFailure('assignment_insert', error);
