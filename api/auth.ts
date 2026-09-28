@@ -11,6 +11,8 @@ import {
   updateAuthCredentialByUserId,
 } from './_lib/supabaseAuthRepository.js';
 import {normalizeSupabaseRole} from './_lib/supabaseRole.js';
+import {createSupabaseStudent, StudentCreationRequestError} from './_lib/supabaseStudentsRepository.js';
+import {SupabaseActorAuthenticationError} from './_lib/supabaseActor.js';
 
 type VercelRequest = {method?: string; body?: unknown; headers?: Record<string, string | string[] | undefined>};
 type VercelResponse = {
@@ -31,6 +33,10 @@ type AuthBody = {
   organizationId?: unknown;
   institutionId?: unknown;
   kurumId?: unknown;
+  classId?: unknown;
+  studentNumber?: unknown;
+  notes?: unknown;
+  isIndependent?: unknown;
   id?: unknown;
 };
 
@@ -372,6 +378,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     return res.status(503).json({success: false, error: 'Session configuration required.'});
   }
   const action = body.action === 'create-user'
+    || body.action === 'create-student'
     || body.action === 'change-password'
     || body.action === 'restore-session'
     ? body.action
@@ -429,6 +436,37 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   }
 
   try {
+    if (action === 'create-student') {
+      const actorId = sessionUserId(req);
+      if (!actorId) return res.status(401).json({success: false, error: 'Authenticated session required.'});
+      try {
+        const created = await createSupabaseStudent(actorId, {
+          fullName: typeof body.fullName === 'string' ? body.fullName : '',
+          email: typeof body.email === 'string' ? body.email : undefined,
+          phone: typeof body.phone === 'string' ? body.phone : undefined,
+          classId: typeof body.classId === 'string' ? body.classId : undefined,
+          studentNumber: typeof body.studentNumber === 'string' ? body.studentNumber : undefined,
+          notes: typeof body.notes === 'string' ? body.notes : undefined,
+          isIndependent: body.isIndependent === true,
+        });
+        return res.status(200).json({
+          success: true,
+          user: created.user,
+          studentProfile: created.studentProfile,
+          relation: created.relation,
+          created: true,
+        });
+      } catch (error) {
+        if (error instanceof StudentCreationRequestError) {
+          return res.status(error.statusCode).json({success: false, error: error.message});
+        }
+        if (error instanceof SupabaseActorAuthenticationError) {
+          return res.status(401).json({success: false, error: 'Authenticated user is not valid.'});
+        }
+        throw error;
+      }
+    }
+
     if (action === 'login') {
       const user = await findAuthUserByEmail(email);
       const normalizedRole = user ? normalizeSupabaseRole(user.role) : undefined;

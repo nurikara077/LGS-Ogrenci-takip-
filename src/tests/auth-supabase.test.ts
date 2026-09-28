@@ -2,8 +2,10 @@ import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 import {issueSession, sessionUserId} from '../../api/_lib/session';
 import {hashPbkdf2Password} from '../../api/_lib/authCrypto';
 import {SupabaseAuthRepositoryError} from '../../api/_lib/supabaseAuthRepository.js';
+import {SupabaseActorAuthenticationError} from '../../api/_lib/supabaseActor.js';
 
 const {
+  createSupabaseStudent,
   createAuthUserWithCredential,
   findAuthCredentialByUserId,
   findAuthUserByEmail,
@@ -12,6 +14,7 @@ const {
   listAuthUsersByOrganization,
   updateAuthCredentialByUserId,
 } = vi.hoisted(() => ({
+  createSupabaseStudent: vi.fn(),
   createAuthUserWithCredential: vi.fn(),
   findAuthCredentialByUserId: vi.fn(),
   findAuthUserByEmail: vi.fn(),
@@ -30,6 +33,13 @@ vi.mock('../../api/_lib/supabaseAuthRepository.js', () => ({
   listAuthUsersByOrganization,
   SupabaseAuthRepositoryError: class SupabaseAuthRepositoryError extends Error {},
   updateAuthCredentialByUserId,
+}));
+
+vi.mock('../../api/_lib/supabaseStudentsRepository.js', () => ({
+  createSupabaseStudent,
+  StudentCreationRequestError: class StudentCreationRequestError extends Error {
+    statusCode = 400;
+  },
 }));
 
 import authHandler from '../../api/auth';
@@ -111,6 +121,25 @@ beforeEach(() => {
     role: 'STUDENT',
     isActive: true,
   });
+  createSupabaseStudent.mockResolvedValue({
+    user: {
+      id: 'user-student-1',
+      email: 'new.student@tarhankoleji.k12.tr',
+      fullName: 'New Student',
+      role: 'STUDENT',
+      organizationId: 'org-server',
+      createdAt: '2026-09-28T00:00:00.000Z',
+      isActive: true,
+      mustChangePassword: true,
+    },
+    studentProfile: {
+      id: 'sp-student-1',
+      userId: 'user-student-1',
+      organizationId: 'org-server',
+      classId: 'class-1',
+      studentNumber: '123',
+    },
+  });
   findAuthCredentialByUserId.mockResolvedValue({
     userId: 'admin-1',
     passwordHash: hashPbkdf2Password('correct-password'),
@@ -130,6 +159,61 @@ afterEach(() => {
 });
 
 describe('/api/auth Supabase user writes', () => {
+  it('routes create-student through the authenticated server flow and excludes credentials from the response', async () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+
+    const result = await authenticatedRequest({
+      action: 'create-student',
+      fullName: 'New Student',
+      email: 'new.student@tarhankoleji.k12.tr',
+      organizationId: 'forged-org',
+      teacherId: 'forged-teacher',
+      passwordHash: 'forged-hash',
+      isIndependent: false,
+      classId: 'class-1',
+    });
+
+    expect(result.statusCode).toBe(200);
+    expect(createSupabaseStudent).toHaveBeenCalledWith(
+      'admin-1',
+      expect.objectContaining({
+        fullName: 'New Student',
+        email: 'new.student@tarhankoleji.k12.tr',
+        classId: 'class-1',
+        isIndependent: false,
+      }),
+    );
+    expect(createSupabaseStudent.mock.calls[0]?.[1]).not.toHaveProperty('passwordHash');
+    expect(result.body).toMatchObject({
+      success: true,
+      user: {id: 'user-student-1', mustChangePassword: true},
+      studentProfile: {id: 'sp-student-1', userId: 'user-student-1'},
+    });
+    expect(JSON.stringify(result.body)).not.toMatch(/password_?hash|pbkdf2/i);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('returns 401 when the session actor cannot be authenticated before student creation writes', async () => {
+    createSupabaseStudent.mockRejectedValueOnce(
+      new SupabaseActorAuthenticationError('Authenticated user is inactive.'),
+    );
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+
+    const result = await authenticatedRequest({
+      action: 'create-student',
+      fullName: 'New Student',
+      classId: 'class-1',
+      isIndependent: false,
+    });
+
+    expect(result.statusCode).toBe(401);
+    expect(result.body).toEqual({success: false, error: 'Authenticated user is not valid.'});
+    expect(createSupabaseStudent).toHaveBeenCalledWith('admin-1', expect.any(Object));
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
   it('creates student users and credentials in Supabase without returning the password hash', async () => {
     findAuthUserById.mockImplementation(async (userId: string) =>
       userId === 'admin-1' ? adminUser() : null);

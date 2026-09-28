@@ -1,0 +1,292 @@
+import type {StudentProfile, TeacherStudentRelation, User} from '../../src/types.js';
+import {createUniqueUserEmail} from '../../src/utils/accountUtils.js';
+import {hashPbkdf2Password} from './authCrypto.js';
+import {
+  createAuthUserWithCredential,
+  findAuthUserByEmail,
+  listAuthUsersByOrganization,
+  SupabaseAuthRepositoryError,
+  type SupabaseAuthUser,
+} from './supabaseAuthRepository.js';
+import {requireSupabaseActor, type SupabaseActor} from './supabaseActor.js';
+import {getSupabaseServerClient} from './supabase.js';
+
+const MAX_AUTOMATIC_EMAIL_ATTEMPTS = 5;
+
+export type CreateSupabaseStudentInput = {
+  fullName: string;
+  email?: string;
+  phone?: string;
+  classId?: string;
+  studentNumber?: string;
+  notes?: string;
+  isIndependent: boolean;
+};
+
+export type CreatedSupabaseStudent = {
+  user: User;
+  studentProfile: StudentProfile;
+  relation?: TeacherStudentRelation;
+};
+
+export class StudentCreationRequestError extends Error {
+  constructor(
+    message: string,
+    readonly statusCode: 400 | 403 | 404 | 409,
+  ) {
+    super(message);
+    this.name = 'StudentCreationRequestError';
+  }
+}
+
+function requiredValue(value: string, label: string): string {
+  const normalized = value.trim();
+  if (!normalized) throw new StudentCreationRequestError(`${label} is required.`, 400);
+  return normalized;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+}
+
+async function verifyClass(organizationId: string, classId: string): Promise<string> {
+  const normalizedClassId = requiredValue(classId, 'classId');
+  const {data, error} = await getSupabaseServerClient()
+    .from('classes')
+    .select('id,organization_id,is_active')
+    .eq('id', normalizedClassId)
+    .eq('organization_id', organizationId)
+    .maybeSingle();
+  if (error) throw new SupabaseAuthRepositoryError();
+  if (!isRecord(data)
+    || data.id !== normalizedClassId
+    || data.organization_id !== organizationId
+    || data.is_active !== true) {
+    throw new StudentCreationRequestError('Class was not found in the active organization.', 404);
+  }
+  return normalizedClassId;
+}
+
+async function verifyTeacher(actor: SupabaseActor): Promise<string> {
+  const {data, error} = await getSupabaseServerClient()
+    .from('teachers')
+    .select('id,organization_id,user_id,is_active')
+    .eq('user_id', actor.id)
+    .eq('organization_id', actor.organizationId)
+    .eq('is_active', true)
+    .maybeSingle();
+  if (error) throw new SupabaseAuthRepositoryError();
+  if (!isRecord(data)
+    || typeof data.id !== 'string'
+    || data.organization_id !== actor.organizationId
+    || data.user_id !== actor.id
+    || data.is_active !== true) {
+    throw new StudentCreationRequestError('Active teacher profile was not found in the organization.', 403);
+  }
+  return data.id;
+}
+
+async function deleteOwnedRow(
+  table: string,
+  filters: Array<[string, string]>,
+): Promise<void> {
+  let query = getSupabaseServerClient().from(table).delete();
+  for (const [column, value] of filters) query = query.eq(column, value);
+  const {error} = await query;
+  if (error) throw new SupabaseAuthRepositoryError();
+}
+
+async function rollbackStudentCreation(
+  organizationId: string,
+  userId: string,
+  studentId: string,
+  teacherId?: string,
+): Promise<void> {
+  const failures: unknown[] = [];
+  if (teacherId) {
+    try {
+      await deleteOwnedRow('teacher_student_relations', [
+        ['id', `tsr-${studentId}`],
+        ['organization_id', organizationId],
+        ['teacher_id', teacherId],
+        ['student_id', studentId],
+      ]);
+    } catch (error) {
+      failures.push(error);
+    }
+  }
+  try {
+    await deleteOwnedRow('students', [
+      ['id', studentId],
+      ['organization_id', organizationId],
+      ['user_id', userId],
+    ]);
+  } catch (error) {
+    failures.push(error);
+  }
+  try {
+    await deleteOwnedRow('auth_credentials', [['user_id', userId]]);
+  } catch (error) {
+    failures.push(error);
+  }
+  try {
+    await deleteOwnedRow('users', [
+      ['id', userId],
+      ['organization_id', organizationId],
+    ]);
+  } catch (error) {
+    failures.push(error);
+  }
+  if (failures.length > 0) throw new SupabaseAuthRepositoryError();
+}
+
+export async function createSupabaseStudent(
+  sessionUserId: string,
+  input: CreateSupabaseStudentInput,
+): Promise<CreatedSupabaseStudent> {
+  const actor = await requireSupabaseActor(sessionUserId);
+  if (actor.role !== 'ADMIN' && actor.role !== 'TEACHER') {
+    throw new StudentCreationRequestError('Student creation is restricted to administrators and teachers.', 403);
+  }
+
+  const fullName = requiredValue(input.fullName, 'fullName');
+  const automaticEmail = !input.email?.trim();
+  const existingEmails = automaticEmail
+    ? (await listAuthUsersByOrganization(actor.organizationId)).map((user) => user.email ?? '')
+    : [];
+  let email = automaticEmail
+    ? createUniqueUserEmail(fullName, existingEmails)
+    : requiredValue(input.email!, 'email').toLowerCase();
+  const isIndependent = input.isIndependent === true;
+  if (actor.role === 'TEACHER' && (!isIndependent || input.classId)) {
+    throw new StudentCreationRequestError('Teachers may only create private students.', 403);
+  }
+  if (actor.role === 'ADMIN' && !isIndependent && !input.classId) {
+    throw new StudentCreationRequestError('classId is required for an institutional student.', 400);
+  }
+
+  const [teacherId, classId] = await Promise.all([
+    actor.role === 'TEACHER' ? verifyTeacher(actor) : Promise.resolve(undefined),
+    input.classId && !isIndependent ? verifyClass(actor.organizationId, input.classId) : Promise.resolve(undefined),
+  ]);
+
+  const supabase = getSupabaseServerClient();
+  const passwordHash = hashPbkdf2Password('12345');
+  let user: SupabaseAuthUser | undefined;
+  const maxAttempts = automaticEmail ? MAX_AUTOMATIC_EMAIL_ATTEMPTS : 1;
+  for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
+    if (await findAuthUserByEmail(email)) {
+      if (!automaticEmail) {
+        throw new StudentCreationRequestError('A user with this email already exists.', 409);
+      }
+      existingEmails.push(email);
+      email = createUniqueUserEmail(fullName, existingEmails);
+      continue;
+    }
+
+    const userId = `user-student-${crypto.randomUUID()}`;
+    try {
+      user = await createAuthUserWithCredential({
+        id: userId,
+        organizationId: actor.organizationId,
+        email,
+        displayName: fullName,
+        role: 'STUDENT',
+      }, passwordHash, true);
+      break;
+    } catch (error) {
+      if (!automaticEmail || attempt === maxAttempts - 1) throw error;
+      const conflictingUser = await findAuthUserByEmail(email);
+      if (!conflictingUser || conflictingUser.id === userId) throw error;
+      existingEmails.push(email);
+      email = createUniqueUserEmail(fullName, existingEmails);
+    }
+  }
+  if (!user) throw new SupabaseAuthRepositoryError();
+
+  const studentId = `sp-${crypto.randomUUID()}`;
+  const relationId = `tsr-${studentId}`;
+  const studentNumber = input.studentNumber?.trim() || null;
+  const {data: studentRow, error: studentError} = await supabase
+    .from('students')
+    .insert({
+      id: studentId,
+      organization_id: actor.organizationId,
+      user_id: user.id,
+      class_id: classId ?? null,
+      student_number: studentNumber,
+      phone: input.phone?.trim() || null,
+      is_active: true,
+    })
+    .select('id,organization_id,user_id,class_id,student_number,is_active')
+    .single();
+  if (studentError || !isRecord(studentRow)
+    || studentRow.id !== studentId
+    || studentRow.organization_id !== actor.organizationId
+    || studentRow.user_id !== user.id
+    || studentRow.class_id !== (classId ?? null)
+    || studentRow.student_number !== studentNumber
+    || studentRow.is_active !== true
+    || (studentRow.class_id !== null && typeof studentRow.class_id !== 'string')
+    || (studentRow.student_number !== null && typeof studentRow.student_number !== 'string')) {
+    await rollbackStudentCreation(actor.organizationId, user.id, studentId);
+    throw new SupabaseAuthRepositoryError();
+  }
+
+  let relation: TeacherStudentRelation | undefined;
+  if (teacherId) {
+    const {data: relationRow, error: relationError} = await supabase
+      .from('teacher_student_relations')
+      .insert({
+        id: relationId,
+        organization_id: actor.organizationId,
+        teacher_id: teacherId,
+        student_id: studentId,
+        relation_type: 'PRIVATE_TUTOR',
+        is_active: true,
+      })
+      .select('id,organization_id,teacher_id,student_id,relation_type,is_active')
+      .single();
+    if (relationError || !isRecord(relationRow)
+      || relationRow.id !== relationId
+      || relationRow.organization_id !== actor.organizationId
+      || relationRow.teacher_id !== teacherId
+      || relationRow.student_id !== studentId
+      || relationRow.relation_type !== 'PRIVATE_TUTOR'
+      || relationRow.is_active !== true) {
+      await rollbackStudentCreation(actor.organizationId, user.id, studentId, teacherId);
+      throw new SupabaseAuthRepositoryError();
+    }
+    relation = {
+      id: relationRow.id,
+      organizationId: actor.organizationId,
+      teacherId,
+      studentId,
+      relationType: 'PRIVATE_TUTOR',
+      isActive: true,
+    };
+  }
+
+  return {
+    user: {
+      id: user.id,
+      email: user.email ?? email,
+      fullName: user.displayName,
+      role: 'STUDENT',
+      phone: input.phone,
+      organizationId: actor.organizationId,
+      createdAt: new Date().toISOString(),
+      isActive: true,
+      mustChangePassword: true,
+    },
+    studentProfile: {
+      id: studentId,
+      userId: user.id,
+      classId: studentRow.class_id ?? undefined,
+      studentNumber: studentRow.student_number ?? undefined,
+      notes: input.notes,
+      organizationId: actor.organizationId,
+    },
+    relation,
+  };
+}

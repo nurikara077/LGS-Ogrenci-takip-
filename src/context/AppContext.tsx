@@ -1016,7 +1016,16 @@ export function upsertAuthenticatedUser(users: User[], authenticatedUser: User):
   ];
 }
 
-type ApiPayload = { success?: boolean; error?: string; user?: User; created?: boolean; recovery?: boolean; data?: unknown };
+type ApiPayload = {
+  success?: boolean;
+  error?: string;
+  user?: User;
+  studentProfile?: StudentProfile;
+  relation?: TeacherStudentRelation;
+  created?: boolean;
+  recovery?: boolean;
+  data?: unknown;
+};
 
 export async function readApiPayload(response: Response): Promise<ApiPayload> {
   const contentType = response.headers.get('content-type') || '';
@@ -1747,23 +1756,29 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     auditLogs,
   ]);
 
-  async function createRemoteUser(input: {
-    id: string;
+  async function createRemoteStudent(input: {
     fullName: string;
-    role: 'STUDENT' | 'TEACHER';
+    email?: string;
     phone?: string;
-    organizationId?: string;
-  }): Promise<{ user: User; created: boolean; recovery?: boolean }> {
+    classId?: string;
+    studentNumber?: string;
+    notes?: string;
+    isIndependent: boolean;
+  }): Promise<{user: User; studentProfile: StudentProfile; relation?: TeacherStudentRelation}> {
     const response = await fetch('/api/auth', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action: 'create-user', ...input }),
+      body: JSON.stringify({action: 'create-student', ...input}),
     });
     const payload = await readApiPayload(response);
-    if (!response.ok || payload.success !== true || !payload.user) {
-      throw new Error(payload.error || 'Kullanıcı hesabı oluşturulamadı.');
+    if (!response.ok || payload.success !== true || !payload.user || !payload.studentProfile) {
+      throw new Error(payload.error || 'Öğrenci Supabase kayıtları oluşturulamadı.');
     }
-    return { user: payload.user, created: payload.created === true, recovery: payload.recovery === true };
+    return {
+      user: payload.user,
+      studentProfile: payload.studentProfile,
+      relation: payload.relation,
+    };
   }
 
   async function callSupabaseWrite(action: string, data: Record<string, unknown>): Promise<Record<string, unknown>> {
@@ -1802,18 +1817,18 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       throw new Error('Kurum sınıfı öğrencisi için sınıf seçimi zorunludur.');
     }
     // Defense-in-depth: teachers may only ever create their own PRIVATE_TUTOR student.
-    // This mirrors (but does not replace) the authoritative backend enforcement in
-    // api/auth.ts and Code.gs — never rely on this check alone.
+    // The API independently enforces this against the authenticated Supabase actor.
     if (currentUser.role === 'TEACHER' && !data.isIndependent) {
       throw new Error('Öğretmen yalnızca bireysel özel öğrenci ekleyebilir; kurum sınıfına öğrenci ekleyemez.');
     }
-    const duplicateCheckEmail = normalizeEmail(
-      data.email || createUniqueUserEmail(trimmedFullName, [])
-    );
+    const duplicateCheckEmail = data.email ? normalizeEmail(data.email) : undefined;
 
     // Check if an ACTIVE student already exists (Rule 9)
     const existingActiveUser = users.find(
-      (u) => normalizeEmail(u.email) === duplicateCheckEmail && u.isActive && u.role === 'STUDENT'
+      (u) => duplicateCheckEmail !== undefined
+        && normalizeEmail(u.email) === duplicateCheckEmail
+        && u.isActive
+        && u.role === 'STUDENT'
     );
     if (existingActiveUser) {
       const existingProfile = studentProfiles.find((sp) => sp.userId === existingActiveUser.id);
@@ -1823,75 +1838,23 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       throw new Error('Öğrenci zaten kayıtlı.');
     }
 
-    const newUserId = `user-student-${Date.now()}`;
-    const requestedEmail = createUniqueUserEmail(trimmedFullName, users.map((user) => user.email));
-    const targetOrgId = resolveWriteOrganizationId(currentUser.organizationId);
-    const targetClassId = data.isIndependent ? undefined : data.classId;
-    let newUser: User = {
-      id: newUserId,
-      email: data.email ? normalizeEmail(data.email) : requestedEmail,
-      fullName: trimmedFullName,
-      role: 'STUDENT',
-      phone: data.phone,
-      organizationId: targetOrgId,
-      createdAt: new Date().toISOString(),
-      isActive: true,
-      mustChangePassword: true,
-    };
-
-    const newProfileId = `sp-${Date.now()}`;
-    const newProfile: StudentProfile = {
-      id: newProfileId,
-      userId: newUserId,
-      classId: targetClassId,
-      studentNumber: data.studentNumber || `${Math.floor(100 + Math.random() * 900)}`,
-      notes: data.notes,
-      organizationId: targetOrgId,
-    };
-
-    let remoteUserCreated = false;
     try {
-      if (IS_GOOGLE_SHEETS_PROVIDER) {
-        const remoteUserResult = await createRemoteUser({
-          id: newUserId,
-          fullName: trimmedFullName,
-          role: 'STUDENT',
-          phone: data.phone,
-          organizationId: targetOrgId,
-        });
-        newUser = remoteUserResult.user;
-        newProfile.userId = newUser.id;
-        remoteUserCreated = remoteUserResult.created;
-        const existingProfile = studentProfiles.find((sp) => sp.userId === newUser.id)
-          || await dataStore.studentProfiles.getByUserId(newUser.id);
-        if (existingProfile) {
-          remoteUserCreated = false;
-          throw new Error('Öğrenci zaten kayıtlı.');
-        }
-        await dataStore.studentProfiles.create(newProfile);
-        markGoogleSnapshotDirty();
-      }
-
-      const currentTeacherProfile = teacherProfiles.find((tp) => tp.userId === currentUser.id);
-      const newRelation: TeacherStudentRelation | undefined = currentTeacherProfile
-        ? {
-          id: `tsr-${Date.now()}`,
-          teacherId: currentTeacherProfile.id,
-          studentId: newProfileId,
-          organizationId: targetOrgId,
-          relationType: data.isIndependent ? 'PRIVATE_TUTOR' : 'INSTITUTIONAL',
-          isActive: true,
-        }
-        : undefined;
-
+      const created = await createRemoteStudent({
+        fullName: trimmedFullName,
+        email: data.email ? normalizeEmail(data.email) : undefined,
+        phone: data.phone,
+        classId: data.isIndependent ? undefined : data.classId,
+        studentNumber: data.studentNumber || `${Math.floor(100 + Math.random() * 900)}`,
+        notes: data.notes,
+        isIndependent: data.isIndependent,
+      });
+      const newUser = created.user;
+      const newProfile = {...created.studentProfile, notes: data.notes};
       setUsers((prev) => [...prev, newUser]);
       setStudentProfiles((prev) => [...prev, newProfile]);
-      if (newRelation) {
-        setTeacherStudentRelations((prev) => [...prev, newRelation]);
-        // Bootstrap V3: öğretmen-öğrenci ilişkisi Google Sheets'e yazılır.
-        persistScopedCreate('teacherStudentRelations', newRelation, () => {
-          setTeacherStudentRelations((prev) => prev.filter((relation) => relation.id !== newRelation.id));
-        });
+      const createdRelation = created.relation;
+      if (createdRelation) {
+        setTeacherStudentRelations((prev) => [...prev, createdRelation]);
       }
       setDataStoreError(undefined);
       setSyncStatus('ONLINE_SYNCED');
@@ -1901,14 +1864,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         initialPassword: '12345',
       };
     } catch (error: unknown) {
-      if (IS_GOOGLE_SHEETS_PROVIDER && remoteUserCreated) {
-        try {
-          await dataStore.users.delete(newUserId);
-        } catch {
-          // Keep the original write error; do not hide it with rollback failure.
-        }
-      }
-      const message = error instanceof Error ? error.message : 'Öğrenci Google Sheets kayıtlarına yazılamadı.';
+      const message = error instanceof Error ? error.message : 'Öğrenci Supabase kayıtlarına yazılamadı.';
       setDataStoreError(message);
       setSyncStatus('OFFLINE_FALLBACK');
       throw new Error(message);
