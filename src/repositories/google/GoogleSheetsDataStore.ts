@@ -807,16 +807,20 @@ class GoogleStudentResourceRepository extends GoogleSheetsRepository<StudentReso
     resourceId: string,
     studentIds: string[],
     data: Omit<StudentResource, 'id' | 'studentId' | 'resourceId'>,
-    actorUserId: string,
+    _actorUserId: string,
   ): Promise<StudentResourceBatchResult> {
     const response = await request({
       action: 'student-resource-batch-create',
-      entity: 'OgrenciKaynakAtamalari',
       data: {
         resourceId,
         studentIds,
-        assignment: toRemoteData(data),
-        actorUserId,
+        assignment: {
+          assignedStartPage: data.assignedStartPage,
+          assignedEndPage: data.assignedEndPage,
+          targetDate: data.targetDate,
+          dailyQuestionTarget: data.dailyQuestionTarget,
+          description: data.description,
+        },
       },
     });
     const result = extractOne(response) as unknown as StudentResourceBatchResult;

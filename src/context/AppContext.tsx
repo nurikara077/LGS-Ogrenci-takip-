@@ -2669,14 +2669,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
 
     assertAssignmentStudent(currentUser, studentProfiles.find((s) => s.id === studentId), users);
-    const localExistingAssignment = studentResources.find(
-      (assignment) => assignment.studentId === studentId
-        && assignment.resourceId === resourceId
-        && assignment.status === 'ACTIVE'
-    );
-    if (localExistingAssignment) return { assignment: localExistingAssignment, created: false };
-
-
     const sStart = startPage ?? (res?.startPage || 1);
     const sEnd = endPage ?? (res?.endPage || res?.totalPages || 100);
 
@@ -2699,7 +2691,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     );
     const persistedStudentResource = result.createdAssignments[0];
     if (!persistedStudentResource) {
-      const existing = localExistingAssignment || result.skippedAssignments[0];
+      const existing = result.skippedAssignments[0];
       if (!existing) throw new Error('Kaynak ataması zaten mevcut ancak okunamadı.');
       setStudentResources((previous) => [
         ...previous.filter((assignment) => assignment.id !== existing.id),

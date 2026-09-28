@@ -22,6 +22,7 @@ import {readResourceTopics} from './_lib/supabaseResourceTopicsRepository.js';
 import {readSubjects} from './_lib/supabaseSubjectsRepository.js';
 import {createResourceTopic, deleteResourceTopic, updateResourceTopic} from './_lib/supabaseResourceTopicsRepository.js';
 import {createTeacher, archiveTeacher, readTeacherDirectory, readTeacherProfiles} from './_lib/supabaseTeachersRepository.js';
+import {createStudentResourceBatch} from './_lib/studentResourceAssignments.js';
 import {hashPbkdf2Password} from './_lib/authCrypto.js';
 import {diagnoseTeacherSchema} from './_lib/teacherSchemaDiagnostic.js';
 import {runAuthCredentialMigrationPreflight} from './_lib/authCredentialMigrationPreflight.js';
@@ -64,6 +65,7 @@ const CLASS_RESOURCE_ASSIGNMENT_ACTIONS = new Set([
   'class-resource-assignment-create',
   'class-resource-assignment-deactivate',
 ]);
+const STUDENT_RESOURCE_ASSIGNMENT_ACTIONS = new Set(['student-resource-batch-create']);
 const TEACHER_CLASS_RELATION_ACTIONS = new Set([
   'teacher-class-relation-create',
   'teacher-class-relation-delete',
@@ -259,6 +261,73 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       return res.status(200).json({success: true, data: relation});
     } catch (error) {
       return teacherClassRelationErrorResponse(error, res);
+    }
+  }
+  if (typeof specialAction === 'string' && STUDENT_RESOURCE_ASSIGNMENT_ACTIONS.has(specialAction)) {
+    const actorId = sessionUserId(req);
+    if (!actorId) {
+      return res.status(401).json({success: false, error: 'Authenticated session required.'});
+    }
+    res.setHeader('Cache-Control', 'no-store');
+
+    const data = body.data && typeof body.data === 'object' && !Array.isArray(body.data)
+      ? body.data as Record<string, unknown>
+      : {};
+    if (
+      typeof data.resourceId !== 'string'
+      || !data.resourceId.trim()
+      || !Array.isArray(data.studentIds)
+      || !data.studentIds.every((id): id is string => typeof id === 'string' && Boolean(id.trim()))
+      || !data.assignment
+      || typeof data.assignment !== 'object'
+      || Array.isArray(data.assignment)
+    ) {
+      return res.status(400).json({success: false, error: 'resourceId, studentIds ve assignment zorunludur.'});
+    }
+
+    const assignment = data.assignment as Record<string, unknown>;
+    if (typeof assignment.assignedStartPage !== 'number' || typeof assignment.assignedEndPage !== 'number') {
+      return res.status(400).json({success: false, error: 'Atanan başlangıç ve bitiş sayfaları zorunludur.'});
+    }
+    if (
+      (assignment.targetDate !== undefined && assignment.targetDate !== null && typeof assignment.targetDate !== 'string')
+      || (assignment.dailyQuestionTarget !== undefined
+        && assignment.dailyQuestionTarget !== null
+        && typeof assignment.dailyQuestionTarget !== 'number')
+      || (assignment.description !== undefined && assignment.description !== null && typeof assignment.description !== 'string')
+    ) {
+      return res.status(400).json({success: false, error: 'Geçersiz kişisel atama bilgisi.'});
+    }
+    try {
+      const result = await createStudentResourceBatch(actorId, {
+        resourceId: data.resourceId,
+        studentIds: data.studentIds,
+        assignment: {
+          assignedStartPage: assignment.assignedStartPage,
+          assignedEndPage: assignment.assignedEndPage,
+          targetDate: typeof assignment.targetDate === 'string' ? assignment.targetDate : undefined,
+          dailyQuestionTarget: typeof assignment.dailyQuestionTarget === 'number'
+            ? assignment.dailyQuestionTarget
+            : undefined,
+          description: typeof assignment.description === 'string' ? assignment.description : undefined,
+        },
+      });
+      return res.status(200).json({success: true, data: result});
+    } catch (error) {
+      if (
+        error instanceof SupabaseActorAuthenticationError
+        || (error instanceof Error && error.message === 'ADMIN role required.')
+      ) {
+        return res.status(403).json({success: false, error: 'Bu işlem için ADMIN yetkisi gerekir.'});
+      }
+      const message = error instanceof Error ? error.message : '';
+      if (message.includes("was not found in the ADMIN's organization")) {
+        return res.status(404).json({success: false, error: 'Öğrenci veya kaynak kurumda bulunamadı.'});
+      }
+      if (message.includes('is required') || message.includes('must be') || message.includes('valid assigned')) {
+        return res.status(400).json({success: false, error: 'Geçersiz öğrenci kaynak atama bilgisi.'});
+      }
+      return res.status(502).json({success: false, error: 'Öğrenci kaynak atama işlemi tamamlanamadı.'});
     }
   }
   if (

@@ -157,6 +157,64 @@ describe('GoogleSheetsDataStore', () => {
     })).rejects.toThrow('Sheets write failed');
   });
 
+  it('öğrenci kaynak batch atamasını Supabase API actionına yönlendirir, Sheets entity write kullanmaz', async () => {
+    const result = {
+      createdStudentIds: ['sp-1'],
+      skippedStudentIds: [],
+      createdCount: 1,
+      skippedCount: 0,
+      createdAssignments: [{
+        id: 'assignment-1',
+        organizationId: 'org-server',
+        studentId: 'sp-1',
+        resourceId: 'resource-1',
+        assignedBy: 'admin-server',
+        teacherId: null,
+        isActive: true,
+        assignedStartPage: 1,
+        assignedEndPage: 10,
+        status: 'ACTIVE',
+        assignedAt: '2026-10-01T10:00:00.000Z',
+      }],
+      skippedAssignments: [],
+    };
+    const fetchMock = vi.fn(() => response({success: true, data: result}));
+    vi.stubGlobal('fetch', fetchMock);
+    const store = new GoogleSheetsDataStore(fallback);
+
+    await expect(store.studentResources.createBatch('resource-1', ['sp-1'], {
+      organizationId: 'forged-org',
+      assignedBy: 'forged-user',
+      isActive: false,
+      assignedStartPage: 1,
+      assignedEndPage: 10,
+      targetDate: '2026-12-31',
+      dailyQuestionTarget: 15,
+      description: 'Plan',
+      status: 'ACTIVE',
+      assignedAt: '2026-01-01T00:00:00.000Z',
+    }, 'forged-actor')).resolves.toEqual(result);
+
+    expect(fetchMock).toHaveBeenCalledOnce();
+    expect(fetchMock).toHaveBeenCalledWith('/api/sheets', expect.objectContaining({
+      method: 'POST',
+      body: JSON.stringify({
+        action: 'student-resource-batch-create',
+        data: {
+          resourceId: 'resource-1',
+          studentIds: ['sp-1'],
+          assignment: {
+            assignedStartPage: 1,
+            assignedEndPage: 10,
+            targetDate: '2026-12-31',
+            dailyQuestionTarget: 15,
+            description: 'Plan',
+          },
+        },
+      }),
+    }));
+  });
+
   it('eşzamanlı snapshot okumalarını tek network isteğinde birleştirir', async () => {
     let releaseSnapshot!: () => void;
     const snapshotBlocked = new Promise<void>((resolve) => { releaseSnapshot = resolve; });
