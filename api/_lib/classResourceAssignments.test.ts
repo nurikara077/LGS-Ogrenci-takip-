@@ -229,7 +229,7 @@ describe('Supabase class resource assignments service', () => {
       error: null,
     });
     enqueue('resources', 'maybeSingle', {
-      data: {id: 'resource-1', organization_id: 'org-1', status: 'ACTIVE', is_deleted: false},
+      data: {id: 'resource-1', organization_id: 'org-1', is_archived: false, is_deleted: false},
       error: null,
     });
     enqueue('class_resource_assignments', 'single', {
@@ -248,6 +248,16 @@ describe('Supabase class resource assignments service', () => {
 
     await createClassResourceAssignment('session-admin', input);
 
+    expect(calls).toContainEqual({
+      table: 'resources',
+      method: 'select',
+      args: ['id,organization_id,is_archived,is_deleted'],
+    });
+    expect(calls).toContainEqual({
+      table: 'resources',
+      method: 'eq',
+      args: ['organization_id', 'org-1'],
+    });
     const insert = calls.find((call) => call.method === 'insert');
     expect(insert?.args[0]).toMatchObject({
       organization_id: 'org-1',
@@ -269,7 +279,7 @@ describe('Supabase class resource assignments service', () => {
     });
     const allowedFields = {
       code: '42703',
-      message: 'column resources.organization_id does not exist',
+      message: 'column resources.status does not exist',
       details: 'The requested column is unavailable.',
       hint: 'Check the resource table schema.',
       status: 400,
@@ -321,6 +331,31 @@ describe('Supabase class resource assignments service', () => {
     } finally {
       logSpy.mockRestore();
     }
+  });
+
+  it.each([
+    {is_archived: true, is_deleted: false},
+    {is_archived: false, is_deleted: true},
+  ])('rejects archived or deleted resources ($is_archived, $is_deleted)', async (flags) => {
+    enqueue('classes', 'maybeSingle', {
+      data: {id: 'class-1', organization_id: 'org-1', is_active: true},
+      error: null,
+    });
+    enqueue('resources', 'maybeSingle', {
+      data: {id: 'resource-1', organization_id: 'org-1', ...flags},
+      error: null,
+    });
+
+    await expect(createClassResourceAssignment('session-admin', {
+      classId: 'class-1',
+      resourceId: 'resource-1',
+    })).rejects.toThrow('Inactive or deleted resources cannot be assigned.');
+    expect(calls.some((call) => call.method === 'insert')).toBe(false);
+    expect(calls).toContainEqual({
+      table: 'resources',
+      method: 'eq',
+      args: ['organization_id', 'org-1'],
+    });
   });
 
   it('rejects TEACHER create attempts using the shared ADMIN actor guard', async () => {
@@ -423,7 +458,7 @@ describe('Supabase class resource assignments service', () => {
       error: null,
     });
     enqueue('resources', 'maybeSingle', {
-      data: {id: 'resource-1', organization_id: 'org-1', status: 'ACTIVE', is_deleted: false},
+      data: {id: 'resource-1', organization_id: 'org-1', is_archived: false, is_deleted: false},
       error: null,
     });
     enqueue('class_resource_assignments', 'single', {

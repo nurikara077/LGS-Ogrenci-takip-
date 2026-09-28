@@ -198,7 +198,7 @@ export async function createClassResourceAssignment(
   try {
     const resourceResult = await supabase
       .from('resources')
-      .select('id,organization_id,status,is_deleted')
+      .select('id,organization_id,is_archived,is_deleted')
       .eq('id', resourceId)
       .eq('organization_id', actor.organizationId)
       .maybeSingle();
@@ -210,7 +210,7 @@ export async function createClassResourceAssignment(
     if (resourceRecord.id !== resourceId || resourceRecord.organization_id !== actor.organizationId) {
       throw new Error("Resource was not found in the ADMIN's organization.");
     }
-    if (resourceResult.data.status !== 'ACTIVE' || resourceResult.data.is_deleted !== false) {
+    if (resourceResult.data.is_archived !== false || resourceResult.data.is_deleted !== false) {
       throw new Error('Inactive or deleted resources cannot be assigned.');
     }
   } catch (error) {
