@@ -278,6 +278,31 @@ export async function updateAuthCredentialByUserId(
   }
 }
 
+export async function updateForcedChangeAuthCredentialByUserId(
+  userId: string,
+  passwordHash: string,
+): Promise<SupabaseAuthCredential | null> {
+  try {
+    const id = requiredValue(userId, 'userId');
+    const hash = requiredValue(passwordHash, 'passwordHash');
+    const {data, error} = await getSupabaseServerClient()
+      .from('auth_credentials')
+      .update({password_hash: hash, must_change_password: false})
+      .eq('user_id', id)
+      .eq('must_change_password', true)
+      .select('user_id,password_hash,must_change_password')
+      .maybeSingle();
+    if (error) throw new SupabaseAuthRepositoryError();
+    const credential = mapCredentialRow(data);
+    if (credential && (credential.userId !== id || credential.mustChangePassword)) {
+      throw new SupabaseAuthRepositoryError();
+    }
+    return credential;
+  } catch (error) {
+    throw repositoryError(error);
+  }
+}
+
 export async function createAuthUserWithCredential(
   input: CreateSupabaseAuthUserInput,
   passwordHash: string,

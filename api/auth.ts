@@ -1,5 +1,5 @@
 import {clearSession, issueSession, sessionUserId} from './_lib/session.js';
-import {pbkdf2Sync, randomBytes, timingSafeEqual} from 'node:crypto';
+import {hashPbkdf2Password, verifyPbkdf2Password} from './_lib/authCrypto.js';
 import {
   createAuthUserWithCredential,
   findAuthCredentialByUserId,
@@ -8,6 +8,7 @@ import {
   findMustChangePasswordByUserId,
   listAuthUsersByOrganization,
   SupabaseAuthRepositoryError,
+  updateForcedChangeAuthCredentialByUserId,
   updateAuthCredentialByUserId,
 } from './_lib/supabaseAuthRepository.js';
 import {normalizeSupabaseRole} from './_lib/supabaseRole.js';
@@ -53,8 +54,6 @@ type SafeUser = {
 };
 
 const DEFAULT_APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbyOm2HJzz8qXPW8XeM9zJDubo3qgzyw0vW0gSW-Y9WIktn99GkclK3Ko9eWXjfu_v18/exec';
-const PASSWORD_ITERATIONS = 120_000;
-const PASSWORD_BYTES = 32;
 const SHEETS_REQUEST_TIMEOUT_MS = 15_000;
 const TEACHER_ORGANIZATION_ID = 'kurum-1';
 const teacherCreationLocks = new Set<string>();
@@ -101,29 +100,6 @@ function parseBoolean(value: unknown, defaultValue = false): boolean {
 function canonicalOrganizationId(value: unknown): string {
   const normalized = typeof value === 'string' ? value.trim().toLowerCase() : '';
   return LEGACY_ORGANIZATION_ALIASES[normalized] || normalized || TEACHER_ORGANIZATION_ID;
-}
-
-function hashPbkdf2Password(password: string): string {
-  const salt = randomBytes(16);
-  const derived = pbkdf2Sync(password, salt, PASSWORD_ITERATIONS, PASSWORD_BYTES, 'sha256');
-  return `pbkdf2$${PASSWORD_ITERATIONS}$${salt.toString('hex')}$${derived.toString('hex')}`;
-}
-
-function verifyPbkdf2Password(password: string, storedHash: string): boolean {
-  if (!storedHash || typeof storedHash !== 'string') return false;
-  const parts = storedHash.split('$');
-  if (parts.length !== 4 || parts[0] !== 'pbkdf2') return false;
-
-  const iterations = Number.parseInt(parts[1], 10);
-  const saltHex = parts[2];
-  const expectedHex = parts[3];
-  if (!Number.isSafeInteger(iterations) || iterations <= 0 || !/^[0-9a-f]+$/i.test(saltHex) || !/^[0-9a-f]+$/i.test(expectedHex)) {
-    return false;
-  }
-
-  const actual = pbkdf2Sync(password, Buffer.from(saltHex, 'hex'), iterations, expectedHex.length / 2, 'sha256');
-  const expected = Buffer.from(expectedHex, 'hex');
-  return actual.length === expected.length && timingSafeEqual(actual, expected);
 }
 
 function safeUser(user: Record<string, unknown>): SafeUser {
@@ -623,6 +599,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     if (!user) {
       return res.status(404).json({success: false, error: 'Kullanıcı bulunamadı.'});
     }
+    if (typeof body.email === 'string' && normalizeEmail(body.email) !== normalizeEmail(user.email ?? '')) {
+      return res.status(403).json({success: false, error: 'Account access denied.'});
+    }
     const credential = await findAuthCredentialByUserId(passwordActorId);
     if (!credential || credential.userId !== user.id) {
       return res.status(401).json({success: false, error: 'Mevcut şifre geçersiz.'});
@@ -632,17 +611,33 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       ? body.currentPassword
       : (typeof body.password === 'string' && body.password
         ? body.password
-        : (credential.mustChangePassword ? '12345' : ''));
+        : '');
 
-    if (user.isActive !== true || !currentPassword || !verifyPbkdf2Password(currentPassword, credential.passwordHash)) {
+    if (
+      user.isActive !== true
+      || (!credential.mustChangePassword
+        && (!currentPassword || !verifyPbkdf2Password(currentPassword, credential.passwordHash)))
+    ) {
       return res.status(401).json({success: false, error: 'Mevcut şifre geçersiz.'});
     }
 
-    const updatedCredential = await updateAuthCredentialByUserId(user.id, {
-      passwordHash: hashPbkdf2Password(newPassword),
-      mustChangePassword: false,
-    });
-    if (updatedCredential.userId !== user.id) throw new SupabaseAuthRepositoryError();
+    const newPasswordHash = hashPbkdf2Password(newPassword);
+    const updatedCredential = credential.mustChangePassword
+      ? await updateForcedChangeAuthCredentialByUserId(user.id, newPasswordHash)
+      : await updateAuthCredentialByUserId(user.id, {
+        passwordHash: newPasswordHash,
+        mustChangePassword: false,
+      });
+    if (
+      !updatedCredential
+      || updatedCredential.userId !== user.id
+      || updatedCredential.mustChangePassword
+    ) {
+      if (credential.mustChangePassword && !updatedCredential) {
+        return res.status(409).json({success: false, error: 'Password change is no longer available.'});
+      }
+      throw new SupabaseAuthRepositoryError();
+    }
     const normalizedRole = normalizeSupabaseRole(user.role);
     return res.status(200).json({success: true, user: safeUser({
       id: user.id,
@@ -654,7 +649,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       mustChangePassword: updatedCredential.mustChangePassword,
     })});
   } catch (error) {
-    if (action === 'login' || error instanceof SupabaseAuthRepositoryError) {
+    if (action === 'login' || action === 'change-password' || error instanceof SupabaseAuthRepositoryError) {
       return res.status(503).json({success: false, error: 'Kimlik doğrulama servisi kullanılamıyor.'});
     }
     return res.status(503).json({
