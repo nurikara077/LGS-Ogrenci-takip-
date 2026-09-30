@@ -1,4 +1,5 @@
 import {clearSession, issueSession, sessionUserId} from './_lib/session.js';
+import {requireCompletedPasswordChange} from './_lib/firstLoginGuard.js';
 import {hashPbkdf2Password, verifyPbkdf2Password} from './_lib/authCrypto.js';
 import {
   createAuthUserWithCredential,
@@ -413,8 +414,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
   try {
     if (action === 'create-student') {
-      const actorId = sessionUserId(req);
-      if (!actorId) return res.status(401).json({success: false, error: 'Authenticated session required.'});
+      const actorId = await requireCompletedPasswordChange(req, res);
+      if (!actorId) return;
       try {
         const created = await createSupabaseStudent(actorId, {
           fullName: typeof body.fullName === 'string' ? body.fullName : '',
@@ -482,8 +483,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       const role = body.role === 'STUDENT' || body.role === 'TEACHER' ? body.role : '';
       if (!fullName || !role) return res.status(400).json({success: false, error: 'Kullanıcı adı ve rolü zorunludur.'});
 
-      const actorId = sessionUserId(req);
-      if (!actorId) return res.status(401).json({success: false, error: 'Authenticated session required.'});
+      const actorId = await requireCompletedPasswordChange(req, res);
+      if (!actorId) return;
       const actor = await findAuthUserById(actorId);
       const normalizedActorRole = actor ? normalizeSupabaseRole(actor.role) : undefined;
       if (!actor || actor.isActive !== true || !normalizedActorRole

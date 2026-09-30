@@ -21,6 +21,10 @@ const {
 }));
 
 vi.mock('../../api/_lib/session.js', () => ({sessionUserId: sessionUserIdMock}));
+vi.mock('../../api/_lib/supabaseAuthRepository.js', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../api/_lib/supabaseAuthRepository.js')>();
+  return {...actual, findMustChangePasswordByUserId: async () => false};
+});
 vi.mock('../../api/_lib/actorAssertion.js', () => ({createActorAssertion: createActorAssertionMock}));
 vi.mock('../../api/_lib/classResourceAssignments.js', () => ({
   listClassResourceAssignments: listClassResourceAssignmentsMock,

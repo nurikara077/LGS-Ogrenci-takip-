@@ -1,4 +1,3 @@
-import {sessionUserId} from './_lib/session.js';
 import type {ComparableTeacher, ComparableTeacherUser} from './_lib/compareTeachers.js';
 import {buildTeacherUserMigrationPreview, compareTeacherUserDependencies, compareTeachers} from './_lib/compareTeachers.js';
 import sheetsHandler from './sheets.js';
@@ -76,17 +75,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     res.setHeader('Allow', 'GET');
     return res.status(405).json({success: false, error: 'Yalnızca GET istekleri desteklenir.'});
   }
-  if (!sessionUserId(req)) {
-    return res.status(401).json({success: false, error: 'Authenticated session required.'});
-  }
-
-  const [teachersResponse, usersResponse] = await Promise.all([
-    readSheetsResponse(req, 'Ogretmenler'),
-    readSheetsResponse(req, 'Kullanicilar'),
-  ]);
+  const teachersResponse = await readSheetsResponse(req, 'Ogretmenler');
   if (teachersResponse.status >= 400) {
     return res.status(teachersResponse.status).json(teachersResponse.body);
   }
+  const usersResponse = await readSheetsResponse(req, 'Kullanicilar');
   if (usersResponse.status >= 400) {
     return res.status(usersResponse.status).json(usersResponse.body);
   }

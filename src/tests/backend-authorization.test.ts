@@ -15,11 +15,13 @@ const {
   createAuthUserWithCredentialMock,
   findAuthUserByEmailMock,
   findAuthUserByIdMock,
+  findMustChangePasswordByUserIdMock,
   listAuthUsersByOrganizationMock,
 } = vi.hoisted(() => ({
   createAuthUserWithCredentialMock: vi.fn(),
   findAuthUserByEmailMock: vi.fn(),
   findAuthUserByIdMock: vi.fn(),
+  findMustChangePasswordByUserIdMock: vi.fn(),
   listAuthUsersByOrganizationMock: vi.fn(),
 }));
 
@@ -34,12 +36,14 @@ vi.mock('../../api/_lib/supabaseAuthRepository.js', async (importOriginal) => {
   createAuthUserWithCredentialMock.mockImplementation(actual.createAuthUserWithCredential);
   findAuthUserByEmailMock.mockImplementation(actual.findAuthUserByEmail);
   findAuthUserByIdMock.mockImplementation(actual.findAuthUserById);
+  findMustChangePasswordByUserIdMock.mockResolvedValue(false);
   listAuthUsersByOrganizationMock.mockImplementation(actual.listAuthUsersByOrganization);
   return {
     ...actual,
     createAuthUserWithCredential: createAuthUserWithCredentialMock,
     findAuthUserByEmail: findAuthUserByEmailMock,
     findAuthUserById: findAuthUserByIdMock,
+    findMustChangePasswordByUserId: findMustChangePasswordByUserIdMock,
     listAuthUsersByOrganization: listAuthUsersByOrganizationMock,
   };
 });
@@ -179,6 +183,7 @@ function mockSupabaseTeacherProvisioning() {
 }
 beforeEach(() => {
   vi.clearAllMocks();
+  findMustChangePasswordByUserIdMock.mockResolvedValue(false);
   listClassResourceAssignmentsMock.mockResolvedValue([]);
   listAuthorizedTeacherClassRelationsMock.mockResolvedValue([]);
   vi.stubEnv('AUTH_SESSION_SECRET', 'local-test-secret');

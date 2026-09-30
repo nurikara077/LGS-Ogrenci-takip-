@@ -11,6 +11,10 @@ const {sessionUserIdMock, queryMock, runPreflightMock} = vi.hoisted(() => ({
 }));
 
 vi.mock('../../api/_lib/session.js', () => ({sessionUserId: sessionUserIdMock}));
+vi.mock('../../api/_lib/supabaseAuthRepository.js', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../api/_lib/supabaseAuthRepository.js')>();
+  return {...actual, findMustChangePasswordByUserId: async () => false};
+});
 vi.mock('../../api/_lib/supabase.js', () => ({
   getSupabaseServerClient: () => ({from: vi.fn(() => queryMock)}),
 }));

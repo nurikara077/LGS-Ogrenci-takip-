@@ -1,5 +1,9 @@
 import {issueSession} from '../../api/_lib/session';
 import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
+vi.mock('../../api/_lib/supabaseAuthRepository.js', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../api/_lib/supabaseAuthRepository.js')>();
+  return {...actual, findMustChangePasswordByUserId: async () => false};
+});
 import realHandler from '../../api/sheets';
 const {
   requireSupabaseActor,

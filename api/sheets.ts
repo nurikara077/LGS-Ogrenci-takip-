@@ -1,4 +1,4 @@
-import {sessionUserId} from './_lib/session.js';
+import {requireCompletedPasswordChange} from './_lib/firstLoginGuard.js';
 import {createActorAssertion} from './_lib/actorAssertion.js';
 import {
   createClassResourceAssignment,
@@ -178,12 +178,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   const specialAction = body && typeof body === 'object' && !Array.isArray(body)
     ? body.action
     : undefined;
+  const actorId = await requireCompletedPasswordChange(req, res);
+  if (!actorId) return;
   if (specialAction === 'authCredentialMigrationDiagnostic') {
     res.setHeader('Cache-Control', 'no-store');
-    const actorId = sessionUserId(req);
-    if (!actorId) {
-      return res.status(401).json({success: false, error: 'Authenticated session required.'});
-    }
     try {
       await requireSupabaseAdminActor(actorId);
       return res.status(200).json(await runAuthCredentialMigrationPreflight());
@@ -195,10 +193,6 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     }
   }
   if (specialAction === 'actorDiagnostic') {
-    const actorId = sessionUserId(req);
-    if (!actorId) {
-      return res.status(401).json({success: false, error: 'Authenticated session required.'});
-    }
     res.setHeader('Cache-Control', 'no-store');
     try {
       return res.status(200).json(await diagnoseSupabaseActor(actorId));
@@ -207,10 +201,6 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     }
   }
   if (specialAction === 'teacherSchemaDiagnostic') {
-    const actorId = sessionUserId(req);
-    if (!actorId) {
-      return res.status(401).json({success: false, error: 'Authenticated session required.'});
-    }
     res.setHeader('Cache-Control', 'no-store');
     try {
       return res.status(200).json({
@@ -225,10 +215,6 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     }
   }
   if (typeof specialAction === 'string' && TEACHER_CLASS_RELATION_ACTIONS.has(specialAction)) {
-    const actorId = sessionUserId(req);
-    if (!actorId) {
-      return res.status(401).json({success: false, error: 'Authenticated session required.'});
-    }
     res.setHeader('Cache-Control', 'no-store');
 
     const data = body.data && typeof body.data === 'object' && !Array.isArray(body.data)
@@ -264,10 +250,6 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     }
   }
   if (typeof specialAction === 'string' && STUDENT_RESOURCE_ASSIGNMENT_ACTIONS.has(specialAction)) {
-    const actorId = sessionUserId(req);
-    if (!actorId) {
-      return res.status(401).json({success: false, error: 'Authenticated session required.'});
-    }
     res.setHeader('Cache-Control', 'no-store');
 
     const data = body.data && typeof body.data === 'object' && !Array.isArray(body.data)
@@ -334,13 +316,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     typeof specialAction === 'string'
     && (CLASS_RESOURCE_ASSIGNMENT_ACTIONS.has(specialAction) || SUPABASE_WRITE_ACTIONS.has(specialAction))
   ) {
-    const actorId = sessionUserId(req);
-    if (!actorId) {
-      return res.status(401).json({success: false, error: 'Authenticated session required.'});
-    }
     if (typeof specialAction === 'string' && SUPABASE_WRITE_ACTIONS.has(specialAction)) {
-      const actorId = sessionUserId(req);
-      if (!actorId) return res.status(401).json({success: false, error: 'Authenticated session required.'});
       res.setHeader('Cache-Control', 'no-store');
       const data = body.data && typeof body.data === 'object' && !Array.isArray(body.data)
         ? body.data as Record<string, unknown> : {};
@@ -554,8 +530,6 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     return res.status(403).json({ success: false, error: 'Ana kurum yöneticisi hesabı silinemez.' });
   }
 
-  const actorId = sessionUserId(req);
-  if (!actorId) return res.status(401).json({success: false, error: 'Authenticated session required.'});
   const requestedScope = body.scope as {userId?: string} | undefined;
   if (requestedScope && requestedScope.userId !== actorId) return res.status(409).json({success: false, error: 'Session scope changed.'});
   res.setHeader('Cache-Control', 'no-store');

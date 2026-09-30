@@ -18,6 +18,10 @@ vi.mock('../../api/_lib/supabaseActor.js', () => ({
   SupabaseActorAuthenticationError: class extends Error {},
 }));
 vi.mock('../../api/_lib/session.js', () => ({sessionUserId}));
+vi.mock('../../api/_lib/supabaseAuthRepository.js', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../api/_lib/supabaseAuthRepository.js')>();
+  return {...actual, findMustChangePasswordByUserId: async () => false};
+});
 vi.mock('../../api/_lib/actorAssertion.js', () => ({createActorAssertion: () => 'assertion'}));
 vi.mock('../../api/_lib/classResourceAssignments.js', () => ({listClassResourceAssignments: async () => []}));
 vi.mock('../../api/_lib/teacherClassRelations.js', () => ({listAuthorizedTeacherClassRelations: async () => null}));

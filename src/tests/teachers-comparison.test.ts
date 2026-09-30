@@ -94,6 +94,9 @@ describe('teacher comparison', () => {
   });
 
   it('requires authentication before reading Sheets', async () => {
+    sheetsHandler.mockImplementation(async (_req, response) => {
+      response.status(401).json({success: false, error: 'Authenticated session required.'});
+    });
     const response = {
       status: vi.fn().mockReturnThis(),
       json: vi.fn().mockReturnThis(),
@@ -103,7 +106,42 @@ describe('teacher comparison', () => {
     await handler({method: 'GET'}, response);
 
     expect(response.status).toHaveBeenCalledWith(401);
-    expect(sheetsHandler).not.toHaveBeenCalled();
+    expect(sheetsHandler).toHaveBeenCalledTimes(1);
+    expect(readShadowUsers).not.toHaveBeenCalled();
+    expect(readShadowTeachers).not.toHaveBeenCalled();
+  });
+
+  it('stops after the first guarded Sheets request blocks a forced-password-change user', async () => {
+    sheetsHandler.mockImplementation(async (_req, response) => {
+      response.status(403).json({
+        success: false,
+        error: 'Password change required.',
+        code: 'PASSWORD_CHANGE_REQUIRED',
+      });
+    });
+    const response = {
+      status: vi.fn().mockReturnThis(),
+      json: vi.fn().mockReturnThis(),
+      setHeader: vi.fn(),
+    };
+    let cookie = '';
+    issueSession({setHeader: (_name, value) => {cookie = value.split(';')[0];}}, {id: 'first-login-user'});
+
+    await handler({method: 'GET', headers: {cookie}}, response);
+
+    expect(sheetsHandler).toHaveBeenCalledTimes(1);
+    expect(sheetsHandler).toHaveBeenCalledWith(expect.objectContaining({
+      method: 'POST',
+      body: {action: 'list', entity: 'Ogretmenler'},
+    }), expect.any(Object));
+    expect(readShadowUsers).not.toHaveBeenCalled();
+    expect(readShadowTeachers).not.toHaveBeenCalled();
+    expect(response.status).toHaveBeenCalledWith(403);
+    expect(response.json).toHaveBeenCalledWith({
+      success: false,
+      error: 'Password change required.',
+      code: 'PASSWORD_CHANGE_REQUIRED',
+    });
   });
 
   it('reports real field mismatches', () => {

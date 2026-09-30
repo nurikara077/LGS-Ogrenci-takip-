@@ -1,4 +1,4 @@
-import {sessionUserId} from './_lib/session.js';
+import {requireCompletedPasswordChange} from './_lib/firstLoginGuard.js';
 import {readShadowClasses} from './_lib/supabaseClassesRepository.js';
 
 type VercelRequest = {
@@ -17,9 +17,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     res.setHeader('Allow', 'GET');
     return res.status(405).json({success: false, error: 'Yalnızca GET istekleri desteklenir.'});
   }
-  if (!sessionUserId(req)) {
-    return res.status(401).json({success: false, error: 'Authenticated session required.'});
-  }
+  if (!await requireCompletedPasswordChange(req, res)) return;
   try {
     const data = await readShadowClasses();
     return res.status(200).json({success: true, scope: 'kurum-1', limit: 100, data});
