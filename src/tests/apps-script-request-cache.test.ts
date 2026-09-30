@@ -40,7 +40,7 @@ function createFixture() {
 }
 
 describe('Apps Script request-local sheet cache', () => {
-  it('tracked initial snapshot omits the Dersler sheet and retains other snapshot collections', () => {
+  it('tracked initial snapshot omits Dersler and Kaynaklar while retaining other snapshot collections', () => {
     const vm = createContext({});
     runInContext(readFileSync('Code.gs', 'utf8'), vm);
     const requestedEntities: string[] = [];
@@ -59,11 +59,11 @@ describe('Apps Script request-local sheet cache', () => {
       'Ogretmenler',
       'OgretmenSinifIliskileri',
       'Siniflar',
-      'Kaynaklar',
       'KaynakKonulari',
       'OgrenciKaynakAtamalari',
     ]);
     expect(requestedEntities).not.toContain('Dersler');
+    expect(requestedEntities).not.toContain('Kaynaklar');
     expect(Object.keys(snapshot)).toEqual([
       'organizations',
       'users',
@@ -71,11 +71,11 @@ describe('Apps Script request-local sheet cache', () => {
       'teacherProfiles',
       'teacherClassRelations',
       'classes',
-      'resources',
       'resourceTopics',
       'studentResources',
     ]);
     expect(snapshot.subjects).toBeUndefined();
+    expect(snapshot.resources).toBeUndefined();
   });
 
   it('reads one sheet once per request and keeps different sheets isolated', () => {

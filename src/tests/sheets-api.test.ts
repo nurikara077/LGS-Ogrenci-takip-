@@ -18,6 +18,7 @@ const {
   updateResource,
   updateResourceTopic,
   deleteResourceTopic,
+  readResources,
   readSubjects,
 } = vi.hoisted(() => ({
   requireSupabaseActor: vi.fn(),
@@ -32,6 +33,7 @@ const {
   updateResource: vi.fn(),
   updateResourceTopic: vi.fn(),
   deleteResourceTopic: vi.fn(),
+  readResources: vi.fn(async () => []),
   readSubjects: vi.fn(async () => [{
     id: 'subject-1', name: 'Matematik', code: 'MAT', colorHex: '#2563EB', isCustom: false,
   }]),
@@ -46,7 +48,7 @@ vi.mock('../../api/_lib/supabaseTeachersRepository.js', () => ({
   readTeacherDirectory, readTeacherProfiles, createTeacher, archiveTeacher,
 }));
 vi.mock('../../api/_lib/supabaseResourcesRepository.js', () => ({
-  readResources: vi.fn(async () => []), createResource, softDeleteResource, updateResource,
+  readResources, createResource, softDeleteResource, updateResource,
 }));
 vi.mock('../../api/_lib/supabaseResourceTopicsRepository.js', () => ({
   readResourceTopics: vi.fn(async () => []), createResourceTopic, updateResourceTopic, deleteResourceTopic,
@@ -291,7 +293,6 @@ describe('/api/sheets', () => {
           teacherProfiles: [],
           teacherClassRelations: [],
           classes: [],
-          resources: [],
           resourceTopics: [],
         }
       })),
@@ -318,6 +319,22 @@ describe('/api/sheets', () => {
       }],
       teacherProfiles: [supabaseTeacher],
     });
+    const supabaseResource = {
+      id: 'resource-supabase',
+      organizationId: 'org-server',
+      subjectId: 'subject-1',
+      title: 'Science workbook',
+      publisher: 'Publisher',
+      gradeLevel: 8,
+      totalPages: 286,
+      startPage: 5,
+      endPage: 286,
+      status: 'ACTIVE',
+      isArchived: false,
+      isDeleted: false,
+      createdAt: '2026-01-01',
+    };
+    readResources.mockResolvedValueOnce([supabaseResource]);
     await handler({ method: 'POST', body: { action: 'snapshot' } }, result);
 
     expect(result.statusCode).toBe(200);
@@ -330,10 +347,11 @@ describe('/api/sheets', () => {
       studentProfiles: [],
       classes: [],
       subjects: [{id: 'subject-1', name: 'Matematik', code: 'MAT', colorHex: '#2563EB', isCustom: false}],
-      resources: [],
+      resources: [supabaseResource],
       resourceTopics: [],
     }});
     expect(readSubjects).toHaveBeenCalledWith('test-admin');
+    expect(readResources).toHaveBeenCalledWith('test-admin');
     expect(requireSupabaseActor).toHaveBeenCalledWith('test-admin');
     expect(readTeacherDirectory).toHaveBeenCalledWith({
       id: 'test-admin',

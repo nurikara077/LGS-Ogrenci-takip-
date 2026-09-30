@@ -27,7 +27,6 @@ var SNAPSHOT_ENTITIES = {
   teacherProfiles: "Ogretmenler",
   teacherClassRelations: "OgretmenSinifIliskileri",
   classes: "Siniflar",
-  resources: "Kaynaklar",
   resourceTopics: "KaynakKonulari",
   studentResources: "OgrenciKaynakAtamalari"
 };
@@ -2504,11 +2503,6 @@ function buildInitialSnapshot() {
         SNAPSHOT_ENTITIES.classes
       ),
 
-    resources:
-      readSheetRecordsFast(
-        spreadsheet,
-        SNAPSHOT_ENTITIES.resources
-      ),
 
     resourceTopics:
       readSheetRecordsFast(
