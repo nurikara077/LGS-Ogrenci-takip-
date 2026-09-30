@@ -56,7 +56,14 @@ describe('GoogleSheetsDataStore', () => {
         subjects: [{ id: 'sub-1', name: 'Matematik', code: 'MAT' }],
         resources: [{ id: 'resource-1', dersId: 'sub-1', baslik: 'Test' }],
         resourceTopics: [{ id: 'topic-1', kaynakId: 'resource-1', baslik: 'Konu' }],
-        studentResources: [{ id: 'sr-1', studentId: 'sp-1', resourceId: 'resource-1', assignedByTeacherId: 'tp-1', assignedStartPage: 1, assignedEndPage: 10, status: 'ACTIVE', assignedAt: '2026-09-13T00:00:00.000Z' }],
+        studentResources: [{
+          id: 'sr-1', organization_id: 'org-1', student_id: 'sp-1', resource_id: 'resource-1',
+          teacher_id: 'tp-1', assigned_by: 'admin-1', is_active: true,
+          assigned_start_page: 1, assigned_end_page: 10, target_date: '2026-12-31',
+          daily_question_target: 20, description: 'Plan', status: 'ACTIVE',
+          assigned_at: '2026-09-13T00:00:00.000Z', created_at: '2026-09-13T00:00:00.000Z',
+          updated_at: '2026-09-14T00:00:00.000Z',
+        }],
       },
     }));
     vi.stubGlobal('fetch', fetchMock);
@@ -72,7 +79,14 @@ describe('GoogleSheetsDataStore', () => {
       subjects: [{ id: 'sub-1' }],
       resources: [{ id: 'resource-1', title: 'Test' }],
       resourceTopics: [{ id: 'topic-1', resourceId: 'resource-1' }],
-      studentResources: [{ id: 'sr-1', studentId: 'sp-1', resourceId: 'resource-1', assignedByTeacherId: 'tp-1' }],
+      studentResources: [{
+        id: 'sr-1', organizationId: 'org-1', studentId: 'sp-1', resourceId: 'resource-1',
+        teacherId: 'tp-1', assignedByTeacherId: 'tp-1', assignedBy: 'admin-1', isActive: true,
+        assignedStartPage: 1, assignedEndPage: 10, targetDate: '2026-12-31',
+        dailyQuestionTarget: 20, description: 'Plan', status: 'ACTIVE',
+        assignedAt: '2026-09-13T00:00:00.000Z',
+        createdAt: '2026-09-13T00:00:00.000Z', updatedAt: '2026-09-14T00:00:00.000Z',
+      }],
     });
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(fetchMock).toHaveBeenCalledWith('/api/sheets', expect.objectContaining({
@@ -80,17 +94,23 @@ describe('GoogleSheetsDataStore', () => {
     }));
   });
 
-  it('OgrenciKaynakAtamalari create, update ve delete işlemlerini remote entity ile yapar', async () => {
+  it('OgrenciKaynakAtamalari create, update ve delete işlemlerini Supabase API yoluna gönderir', async () => {
     const fetchMock = vi.fn()
-      .mockImplementationOnce(() => response({ success: true, data: [] }))
       .mockImplementationOnce(() => response({
         success: true, data: {
-          id: 'sr-1', studentId: 'sp-1', resourceId: 'resource-1', assignedByTeacherId: 'tp-1', assignedStartPage: 1, assignedEndPage: 10, status: 'ACTIVE', assignedAt: '2026-09-13T00:00:00.000Z',
-        }
+          createdAssignments: [{
+            id: 'sr-1', studentId: 'sp-1', resourceId: 'resource-1', teacherId: 'tp-1',
+            assignedStartPage: 1, assignedEndPage: 10, status: 'ACTIVE',
+            assignedAt: '2026-09-13T00:00:00.000Z',
+          }],
+          skippedAssignments: [],
+        },
       }))
       .mockImplementationOnce(() => response({
         success: true, data: {
-          id: 'sr-1', studentId: 'sp-1', resourceId: 'resource-1', assignedByTeacherId: 'tp-1', assignedStartPage: 2, assignedEndPage: 12, status: 'ACTIVE', assignedAt: '2026-09-13T00:00:00.000Z',
+          id: 'sr-1', studentId: 'sp-1', resourceId: 'resource-1', teacherId: 'tp-1',
+          assignedStartPage: 2, assignedEndPage: 12, status: 'ACTIVE',
+          assignedAt: '2026-09-13T00:00:00.000Z',
         }
       }))
       .mockImplementationOnce(() => response({ success: true, data: { success: true } }));
@@ -106,20 +126,31 @@ describe('GoogleSheetsDataStore', () => {
     await expect(store.studentResources.delete('sr-1')).resolves.toBe(true);
 
     expect(fetchMock).toHaveBeenNthCalledWith(1, '/api/sheets', expect.objectContaining({
-      body: JSON.stringify({ action: 'list', entity: 'OgrenciKaynakAtamalari' }),
+      body: JSON.stringify({
+        action: 'student-resource-batch-create',
+        data: {
+          resourceId: 'resource-1',
+          studentIds: ['sp-1'],
+          assignment: {
+            assignedStartPage: 1,
+            assignedEndPage: 10,
+            teacherId: 'tp-1',
+            targetDate: undefined,
+            dailyQuestionTarget: undefined,
+            description: undefined,
+          },
+        },
+      }),
     }));
     expect(fetchMock).toHaveBeenNthCalledWith(2, '/api/sheets', expect.objectContaining({
-      body: JSON.stringify({ action: 'create', entity: 'OgrenciKaynakAtamalari', data: assignment }),
-    }));
-    expect(fetchMock).toHaveBeenNthCalledWith(3, '/api/sheets', expect.objectContaining({
       body: JSON.stringify({ action: 'update', entity: 'OgrenciKaynakAtamalari', id: 'sr-1', data: { assignedStartPage: 2, assignedEndPage: 12 } }),
     }));
-    expect(fetchMock).toHaveBeenNthCalledWith(4, '/api/sheets', expect.objectContaining({
+    expect(fetchMock).toHaveBeenNthCalledWith(3, '/api/sheets', expect.objectContaining({
       body: JSON.stringify({ action: 'delete', entity: 'OgrenciKaynakAtamalari', id: 'sr-1' }),
     }));
   });
 
-  it('aktif aynı öğrenci-kaynak ataması varsa ikinci create isteğini göndermez', async () => {
+  it('aktif aynı öğrenci-kaynak atamasını batch sonucundan döndürür', async () => {
     const existing = {
       id: 'sr-existing',
       studentId: 'sp-1',
@@ -130,14 +161,34 @@ describe('GoogleSheetsDataStore', () => {
       status: 'ACTIVE' as const,
       assignedAt: '2026-09-13T00:00:00.000Z',
     };
-    const fetchMock = vi.fn(() => response({ success: true, data: [existing] }));
+    const fetchMock = vi.fn(() => response({
+      success: true,
+      data: {
+        createdAssignments: [],
+        skippedAssignments: [existing],
+      },
+    }));
     vi.stubGlobal('fetch', fetchMock);
     const store = new GoogleSheetsDataStore(fallback);
 
     await expect(store.studentResources.create({ ...existing, id: undefined })).resolves.toMatchObject({ id: 'sr-existing' });
-    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock).toHaveBeenCalledOnce();
     expect(fetchMock).toHaveBeenCalledWith('/api/sheets', expect.objectContaining({
-      body: JSON.stringify({ action: 'list', entity: 'OgrenciKaynakAtamalari' }),
+      body: JSON.stringify({
+        action: 'student-resource-batch-create',
+        data: {
+          resourceId: 'resource-1',
+          studentIds: ['sp-1'],
+          assignment: {
+            assignedStartPage: 1,
+            assignedEndPage: 10,
+            teacherId: 'tp-1',
+            targetDate: undefined,
+            dailyQuestionTarget: undefined,
+            description: undefined,
+          },
+        },
+      }),
     }));
   });
 

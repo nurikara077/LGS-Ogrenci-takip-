@@ -47,6 +47,8 @@ describe('Apps Script request-local sheet cache', () => {
     expect(scopedEntities?.[1] ?? '').not.toContain('OgretmenOgrenciIliskileri');
     expect(source).not.toContain('SCOPED_SNAPSHOT_ENTITIES.teacherStudentRelations');
     expect(source).toContain('taskAuthorization.teacherStudentRelations');
+    expect(source).toContain('taskAuthorization.studentResourceAssignments');
+    expect(source).not.toContain('rows("OgrenciKaynakAtamalari")');
     expect(source).toContain('body.taskAuthorization');
   });
   it('keeps teacher-class snapshot data empty in Apps Script and removes its sheet CRUD paths', () => {
@@ -107,7 +109,7 @@ describe('Apps Script request-local sheet cache', () => {
     ]);
   });
 
-  it('tracked initial snapshot omits Dersler and Kaynaklar while retaining other snapshot collections', () => {
+  it('initial snapshot omits Sheets assignment reads while retaining its empty property and other collections', () => {
     const vm = createContext({});
     runInContext(readFileSync('Code.gs', 'utf8'), vm);
     const requestedEntities: string[] = [];
@@ -126,11 +128,11 @@ describe('Apps Script request-local sheet cache', () => {
       'Ogretmenler',
       'Siniflar',
       'KaynakKonulari',
-      'OgrenciKaynakAtamalari',
     ]);
     expect(requestedEntities).not.toContain('Dersler');
-    expect(requestedEntities).not.toContain('OgretmenSinifIliskileri');
     expect(requestedEntities).not.toContain('Kaynaklar');
+    expect(requestedEntities).not.toContain('OgretmenSinifIliskileri');
+    expect(requestedEntities).not.toContain('OgrenciKaynakAtamalari');
     expect(Object.keys(snapshot)).toEqual([
       'organizations',
       'users',
@@ -142,8 +144,17 @@ describe('Apps Script request-local sheet cache', () => {
       'studentResources',
     ]);
     expect(snapshot.subjects).toBeUndefined();
-    expect(snapshot.teacherClassRelations).toEqual([]);
     expect(snapshot.resources).toBeUndefined();
+    expect(snapshot.teacherClassRelations).toEqual([]);
+    expect(snapshot.studentResources).toEqual([]);
+  });
+
+  it('blocks direct Apps Script student-resource assignment entity access', () => {
+    const source = readFileSync('Code.gs', 'utf8');
+
+    expect(source).toContain('if (body.entity === "OgrenciKaynakAtamalari")');
+    expect(source).toContain('Öğrenci kaynak atamaları Supabase üzerinden yönetilmelidir.');
+    expect(source).not.toContain('studentResources: "OgrenciKaynakAtamalari"');
   });
 
   it('reads one sheet once per request and keeps different sheets isolated', () => {

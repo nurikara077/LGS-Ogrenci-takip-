@@ -507,19 +507,16 @@ describe('Apps Script authorization', () => {
     }
     expect(f.writes).not.toHaveBeenCalled();
   });
-  it('keeps one locked batch append, deduplication and created/skipped assignments with a trusted actor', () => {
+  it('blocks Apps Script batch writes so student assignments remain Supabase-owned', () => {
     const f = fixture();
     const body = {action: 'student-resource-batch-create', entity: 'OgrenciKaynakAtamalari', data: {actorUserId: 'admin-a', resourceId: 'ra', studentIds: ['sa', 'sa'], assignment: {assignedByTeacherId: 'ta'}}};
     const first = f.request('admin-a', body);
-    expect(first.success).toBe(true); expect(first.data.createdCount).toBe(1);
-    expect(first.data.createdAssignments[0]).toMatchObject({studentId: 'sa', organizationId: 'a', assignedBy: 'admin-a'});
+    expect(first.success).toBe(false);
     const second = f.request('admin-a', body);
-    expect(second.data.createdCount).toBe(0); expect(second.data.skippedCount).toBe(1);
-    expect(second.data.skippedAssignments).toHaveLength(1);
-    expect(f.writes).toHaveBeenCalledTimes(1);
-    expect(f.locks.waitLock).toHaveBeenCalledTimes(4); expect(f.locks.releaseLock).toHaveBeenCalledTimes(4);
+    expect(second.success).toBe(false);
+    expect(f.writes).not.toHaveBeenCalled();
   });
-  it('ignores a client teacher reference for admin batch assignments', () => {
+  it('blocks Apps Script batch assignments even when the caller is an admin', () => {
     const f = fixture();
     const result = f.request('admin-a', {
       action: 'student-resource-batch-create',
@@ -531,9 +528,8 @@ describe('Apps Script authorization', () => {
       },
     });
 
-    expect(result.success).toBe(true);
-    expect(result.data.createdAssignments[0]).not.toHaveProperty('assignedByTeacherId');
-    expect(result.data.createdAssignments[0].organizationId).toBe('a');
+    expect(result.success).toBe(false);
+    expect(f.writes).not.toHaveBeenCalled();
   });
   it('archives a teacher and preserves private students and historical records', () => {
     const f = fixture();
@@ -822,7 +818,7 @@ describe('Apps Script authorization', () => {
       data: {actorUserId: 'admin-a', resourceId: 'ra', studentIds: ['sa']},
     };
     const adminAssertion = createActorAssertion('admin-a');
-    expect(f.request('admin-a', {...body, actorAssertion: adminAssertion}).success).toBe(true);
+    expect(f.request('admin-a', {...body, actorAssertion: adminAssertion}).success).toBe(false);
     expect(f.request('admin-a', {...body, actorAssertion: adminAssertion}).success).toBe(false);
   });
 });

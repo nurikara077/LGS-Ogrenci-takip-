@@ -3,20 +3,43 @@ import type {SupabaseActor} from './supabaseActor.js';
 
 const {
   requireSupabaseAdminActorMock,
+  requireSupabaseActorMock,
   getSupabaseServerClientMock,
   fromMock,
+  teacherClassRelationsForTeacherReadMock,
+  getAuthorizedTeacherStudentScopeMock,
 } = vi.hoisted(() => ({
   requireSupabaseAdminActorMock: vi.fn(),
+  requireSupabaseActorMock: vi.fn(),
   getSupabaseServerClientMock: vi.fn(),
   fromMock: vi.fn(),
+  teacherClassRelationsForTeacherReadMock: vi.fn(async () => []),
+  getAuthorizedTeacherStudentScopeMock: vi.fn(async () => ({relations: []})),
 }));
 
-vi.mock('./supabaseActor.js', () => ({requireSupabaseAdminActor: requireSupabaseAdminActorMock}));
+vi.mock('./supabaseActor.js', () => ({
+  requireSupabaseActor: requireSupabaseActorMock,
+  requireSupabaseAdminActor: requireSupabaseAdminActorMock,
+}));
 vi.mock('./supabase.js', () => ({getSupabaseServerClient: getSupabaseServerClientMock}));
+vi.mock('./teacherClassRelations.js', () => ({
+  teacherClassRelationsForTeacherRead: teacherClassRelationsForTeacherReadMock,
+}));
+vi.mock('./supabaseTeacherStudentRelations.js', () => ({
+  getAuthorizedTeacherStudentScope: getAuthorizedTeacherStudentScopeMock,
+}));
 
-import {createStudentResourceBatch} from './studentResourceAssignments.js';
+import {
+  createStudentResourceBatch,
+  deleteStudentResourceAssignment,
+  listAuthorizedStudentResourceAssignments,
+  previewStudentResourceAssignmentCleanup,
+  updateStudentResourceAssignment,
+} from './studentResourceAssignments.js';
 
 type QueryCall = {table: string; method: string; args: unknown[]};
+const ASSIGNMENT_COLUMNS_FOR_TEST =
+  'id,organization_id,student_id,resource_id,teacher_id,assigned_by,is_active,assigned_start_page,assigned_end_page,target_date,daily_question_target,description,status,assigned_at,created_at,updated_at';
 
 const calls: QueryCall[] = [];
 const queuedResults = new Map<string, unknown[]>();
@@ -40,7 +63,7 @@ function nextResult(table: string, method: string): unknown {
 
 function makeQuery(table: string) {
   const builder: Record<string, (...args: unknown[]) => unknown> = {};
-  for (const method of ['select', 'eq', 'in', 'insert']) {
+  for (const method of ['select', 'eq', 'in', 'insert', 'update', 'delete', 'order', 'range']) {
     builder[method] = (...args: unknown[]) => {
       calls.push({table, method, args});
       return builder;
@@ -155,6 +178,9 @@ beforeEach(() => {
   calls.length = 0;
   queuedResults.clear();
   requireSupabaseAdminActorMock.mockResolvedValue(actor);
+  requireSupabaseActorMock.mockResolvedValue(actor);
+  teacherClassRelationsForTeacherReadMock.mockResolvedValue([]);
+  getAuthorizedTeacherStudentScopeMock.mockResolvedValue({relations: []});
   fromMock.mockImplementation((table: string) => makeQuery(table));
   getSupabaseServerClientMock.mockReturnValue({from: fromMock});
 });
@@ -164,6 +190,142 @@ afterEach(() => {
 });
 
 describe('Supabase student resource assignment batches', () => {
+  it('reads the canonical tenant table and treats an empty result as canonical', async () => {
+    enqueue('student_resource_assignments', 'await', {data: [], error: null});
+
+    await expect(listAuthorizedStudentResourceAssignments('session-admin')).resolves.toEqual([]);
+    expect(calls).toContainEqual({
+      table: 'student_resource_assignments',
+      method: 'eq',
+      args: ['organization_id', 'org-1'],
+    });
+    expect(calls).toContainEqual({
+      table: 'student_resource_assignments',
+      method: 'select',
+      args: [ASSIGNMENT_COLUMNS_FOR_TEST],
+    });
+  });
+
+  it('limits student reads to the verified student profile', async () => {
+    const studentActor: SupabaseActor = {...actor, id: 'student-user', role: 'STUDENT'};
+    requireSupabaseActorMock.mockResolvedValueOnce(studentActor);
+    enqueue('students', 'maybeSingle', {
+      data: {id: 'student-1', organization_id: 'org-1', user_id: 'student-user'},
+      error: null,
+    });
+    enqueue('student_resource_assignments', 'await', {data: [row('student-1')], error: null});
+
+    await expect(listAuthorizedStudentResourceAssignments('student-session'))
+      .resolves.toMatchObject([{studentId: 'student-1', resourceId: 'resource-1'}]);
+    expect(calls).toContainEqual({
+      table: 'student_resource_assignments',
+      method: 'in',
+      args: ['student_id', ['student-1']],
+    });
+    expect(calls).not.toContainEqual({
+      table: 'student_resource_assignments',
+      method: 'in',
+      args: ['student_id', ['student-other']],
+    });
+  });
+
+  it('limits teacher reads to students in assigned classes or active private-tutor relations', async () => {
+    const teacherActor: SupabaseActor = {...actor, id: 'teacher-user', role: 'TEACHER'};
+    requireSupabaseActorMock.mockResolvedValueOnce(teacherActor);
+    teacherClassRelationsForTeacherReadMock.mockResolvedValueOnce([{
+      id: 'class-relation',
+      organizationId: 'org-1',
+      teacherId: 'teacher-profile',
+      classId: 'class-1',
+      subjectId: 'subject-1',
+      isActive: true,
+    }]);
+    getAuthorizedTeacherStudentScopeMock.mockResolvedValueOnce({relations: [{
+      id: 'private-relation',
+      organizationId: 'org-1',
+      teacherId: 'teacher-profile',
+      studentId: 'private-student',
+      relationType: 'PRIVATE_TUTOR',
+      isActive: true,
+    }]});
+    enqueue('students', 'await', {
+      data: [{id: 'class-student', organization_id: 'org-1', class_id: 'class-1'}],
+      error: null,
+    });
+    enqueue('students', 'await', {
+      data: [{id: 'private-student', organization_id: 'org-1'}],
+      error: null,
+    });
+    enqueue('student_resource_assignments', 'await', {
+      data: [row('class-student'), row('private-student')],
+      error: null,
+    });
+
+    await expect(listAuthorizedStudentResourceAssignments('teacher-session'))
+      .resolves.toMatchObject([
+        {studentId: 'class-student'},
+        {studentId: 'private-student'},
+      ]);
+    expect(calls).toContainEqual({
+      table: 'student_resource_assignments',
+      method: 'in',
+      args: ['student_id', ['class-student', 'private-student']],
+    });
+  });
+
+  it('updates only assignment fields within the actor organization', async () => {
+    enqueue('student_resource_assignments', 'maybeSingle', {data: row('student-1'), error: null});
+    enqueue('student_resource_assignments', 'maybeSingle', {
+      data: row('student-1', {assigned_start_page: 7}),
+      error: null,
+    });
+
+    await expect(updateStudentResourceAssignment('session-admin', 'assignment-student-1', {
+      assignedStartPage: 7,
+    })).resolves.toMatchObject({assignedStartPage: 7});
+    expect(calls).toContainEqual({
+      table: 'student_resource_assignments',
+      method: 'update',
+      args: [expect.objectContaining({assigned_start_page: 7, updated_at: expect.any(String)})],
+    });
+    expect(calls).toContainEqual({
+      table: 'student_resource_assignments',
+      method: 'eq',
+      args: ['organization_id', 'org-1'],
+    });
+  });
+
+  it('preserves hard-delete semantics and scopes deletes to the actor organization', async () => {
+    enqueue('student_resource_assignments', 'maybeSingle', {
+      data: {id: 'assignment-student-1'},
+      error: null,
+    });
+
+    await expect(deleteStudentResourceAssignment('session-admin', 'assignment-student-1')).resolves.toBeUndefined();
+    expect(calls).toContainEqual({
+      table: 'student_resource_assignments',
+      method: 'delete',
+      args: [],
+    });
+    expect(calls).toContainEqual({
+      table: 'student_resource_assignments',
+      method: 'eq',
+      args: ['organization_id', 'org-1'],
+    });
+  });
+
+  it('returns an empty cleanup preview without querying Sheets or fabricating records', async () => {
+    enqueue('student_resource_assignments', 'await', {data: [], error: null});
+
+    await expect(previewStudentResourceAssignmentCleanup('session-admin')).resolves.toMatchObject({
+      operation: 'STUDENT_RESOURCE_ASSIGNMENTS',
+      organizationId: 'org-1',
+      targetCount: 0,
+      protectedRecords: {studentResourceAssignments: 0},
+    });
+    expect(fromMock).toHaveBeenCalledWith('student_resource_assignments');
+  });
+
   it('creates a single ADMIN student assignment with verified tenant, actor and personal fields', async () => {
     queueValidTargets(['student-1']);
     queueActiveAssignments([]);

@@ -26,7 +26,6 @@ var SNAPSHOT_ENTITIES = {
   teacherProfiles: "Ogretmenler",
   classes: "Siniflar",
   resourceTopics: "KaynakKonulari",
-  studentResources: "OgrenciKaynakAtamalari"
 };
 
 var SNAPSHOT_SENSITIVE_KEYS = {
@@ -2440,11 +2439,7 @@ function buildInitialSnapshot() {
         SNAPSHOT_ENTITIES.resourceTopics
       ),
 
-    studentResources:
-      readSheetRecordsFast(
-        spreadsheet,
-        SNAPSHOT_ENTITIES.studentResources
-      )
+    studentResources: []
   };
 }
 
@@ -3907,7 +3902,9 @@ function createAuthorizationContext(userId, taskAuthorization) {
           && String(assignment.organizationId || "").trim()
           && canonicalOrganizationId(assignment.organizationId) === organizationId;
       });
-    const hasStudentAssignment = rows("OgrenciKaynakAtamalari").some(function(assignment) {
+    const suppliedStudentResourceAssignments = taskAuthorization && taskAuthorization.studentResourceAssignments;
+    const hasStudentAssignment = Array.isArray(suppliedStudentResourceAssignments)
+      && suppliedStudentResourceAssignments.some(function(assignment) {
       const status = String(assignment.status || assignment.durum || "ACTIVE").toUpperCase();
       return field(assignment, SCOPE_STUDENT_FIELDS) === studentId
         && field(assignment, ["resourceId", "kaynakId"]) === resourceId
@@ -4088,6 +4085,9 @@ function createAuthorizationContext(userId, taskAuthorization) {
 }
 
 function handleAuthorizedRequest(body, verifiedAssertion) {
+  if (body.entity === "OgrenciKaynakAtamalari") {
+    throw new Error("Öğrenci kaynak atamaları Supabase üzerinden yönetilmelidir.");
+  }
   if (body.entity === "OgretmenOgrenciIliskileri") {
     throw new Error("Öğretmen-öğrenci ilişkileri Supabase üzerinden yönetilmelidir.");
   if (body.entity === "OgretmenSinifIliskileri") {
@@ -4117,6 +4117,9 @@ function handleAuthorizedRequest(body, verifiedAssertion) {
     return sanitizeSnapshotValue(result);
   }
   if (action === "data-management-preview") {
+    if (String(data.operation || "") === "STUDENT_RESOURCE_ASSIGNMENTS") {
+      throw new Error("Öğrenci kaynak atamaları Supabase üzerinden yönetilmelidir.");
+    }
     assertDataManagementAdmin(auth, String(data.operation || ""));
     var previewEntity = String(data.operation || "") === "STUDENT_RESOURCE_ASSIGNMENTS"
       ? "OgrenciKaynakAtamalari"
@@ -4136,6 +4139,9 @@ function handleAuthorizedRequest(body, verifiedAssertion) {
     return sanitizeSnapshotValue(preview);
   }
   if (action === "data-management-execute") {
+    if (String(data.operation || "") === "STUDENT_RESOURCE_ASSIGNMENTS") {
+      throw new Error("Öğrenci kaynak atamaları Supabase üzerinden yönetilmelidir.");
+    }
     var executeEntity = String(data.operation || "") === "STUDENT_RESOURCE_ASSIGNMENTS"
       ? "OgrenciKaynakAtamalari"
       : String(data.operation || "") === "TEACHER_ARCHIVE" ? "Ogretmenler" : "OgretmenOgrenciIliskileri";

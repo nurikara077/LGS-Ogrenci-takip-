@@ -225,20 +225,39 @@ function mapResourceTopic(row: RemoteItem): ResourceTopic {
 }
 
 function mapStudentResource(row: RemoteItem): StudentResource {
+  const teacherId = row.teacherId ?? row.teacher_id ?? row.assignedByTeacherId ?? row.atananOgretmenId;
   return {
     id: String(row.id ?? row.ID ?? ''),
-    studentId: String(row.studentId ?? row.ogrenciId ?? ''),
-    resourceId: String(row.resourceId ?? row.kaynakId ?? ''),
-    assignedByTeacherId: String(row.assignedByTeacherId ?? row.atananOgretmenId ?? row.teacherId ?? ''),
-    assignedStartPage: Number(row.assignedStartPage ?? row.atananBaslangicSayfasi ?? 1),
-    assignedEndPage: Number(row.assignedEndPage ?? row.atananBitisSayfasi ?? 1),
-    targetDate: row.targetDate == null && row.hedefTarih == null ? undefined : String(row.targetDate ?? row.hedefTarih),
-    dailyQuestionTarget: row.dailyQuestionTarget == null && row.gunlukSoruHedefi == null
+    studentId: String(row.studentId ?? row.student_id ?? row.ogrenciId ?? ''),
+    resourceId: String(row.resourceId ?? row.resource_id ?? row.kaynakId ?? ''),
+    assignedByTeacherId: teacherId == null ? undefined : String(teacherId),
+    organizationId: row.organizationId == null && row.organization_id == null
       ? undefined
-      : Number(row.dailyQuestionTarget ?? row.gunlukSoruHedefi),
+      : String(row.organizationId ?? row.organization_id),
+    teacherId: teacherId == null ? null : String(teacherId),
+    assignedBy: row.assignedBy == null && row.assigned_by == null
+      ? null
+      : String(row.assignedBy ?? row.assigned_by),
+    isActive: row.isActive == null && row.is_active == null
+      ? undefined
+      : parseBoolean(row.isActive ?? row.is_active),
+    createdAt: row.createdAt == null && row.created_at == null
+      ? undefined
+      : String(row.createdAt ?? row.created_at),
+    updatedAt: row.updatedAt == null && row.updated_at == null
+      ? undefined
+      : String(row.updatedAt ?? row.updated_at),
+    assignedStartPage: Number(row.assignedStartPage ?? row.assigned_start_page ?? row.atananBaslangicSayfasi ?? 1),
+    assignedEndPage: Number(row.assignedEndPage ?? row.assigned_end_page ?? row.atananBitisSayfasi ?? 1),
+    targetDate: row.targetDate == null && row.target_date == null && row.hedefTarih == null
+      ? undefined
+      : String(row.targetDate ?? row.target_date ?? row.hedefTarih),
+    dailyQuestionTarget: row.dailyQuestionTarget == null && row.daily_question_target == null && row.gunlukSoruHedefi == null
+      ? undefined
+      : Number(row.dailyQuestionTarget ?? row.daily_question_target ?? row.gunlukSoruHedefi),
     description: row.description == null && row.aciklama == null ? undefined : String(row.description ?? row.aciklama),
     status: String(row.status ?? row.durum ?? 'ACTIVE') as StudentResource['status'],
-    assignedAt: String(row.assignedAt ?? row.atanmaTarihi ?? new Date(0).toISOString()),
+    assignedAt: String(row.assignedAt ?? row.assigned_at ?? row.atanmaTarihi ?? new Date(0).toISOString()),
   };
 }
 
@@ -782,13 +801,15 @@ class GoogleStudentResourceRepository extends GoogleSheetsRepository<StudentReso
     }
     this.pendingAssignmentKeys.add(key);
     try {
-      const existing = await this.getAllFresh((assignment) =>
-        assignment.studentId === item.studentId
-        && assignment.resourceId === item.resourceId
-        && assignment.status === 'ACTIVE'
+      const result = await this.createBatch(
+        item.resourceId,
+        [item.studentId],
+        item,
+        '',
       );
-      if (existing[0]) return existing[0];
-      return await super.create(item);
+      const assignment = result.createdAssignments[0] ?? result.skippedAssignments[0];
+      if (!assignment) throw new Error('Öğrenci kaynak ataması oluşturulamadı.');
+      return assignment;
     } finally {
       this.pendingAssignmentKeys.delete(key);
     }
@@ -816,6 +837,9 @@ class GoogleStudentResourceRepository extends GoogleSheetsRepository<StudentReso
         assignment: {
           assignedStartPage: data.assignedStartPage,
           assignedEndPage: data.assignedEndPage,
+          ...((data.teacherId ?? data.assignedByTeacherId)
+            ? {teacherId: data.teacherId ?? data.assignedByTeacherId}
+            : {}),
           targetDate: data.targetDate,
           dailyQuestionTarget: data.dailyQuestionTarget,
           description: data.description,

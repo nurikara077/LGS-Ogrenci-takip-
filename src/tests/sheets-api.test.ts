@@ -31,6 +31,10 @@ const {
   deleteTeacherClassRelation,
   listAuthorizedTeacherClassRelations,
   listClassResourceAssignments,
+  createStudentResourceBatch,
+  listAuthorizedStudentResourceAssignments,
+  updateStudentResourceAssignment,
+  deleteStudentResourceAssignment,
 } = vi.hoisted(() => ({
   requireSupabaseActor: vi.fn(),
   requireSupabaseAdminActor: vi.fn(),
@@ -59,6 +63,31 @@ const {
   deleteTeacherClassRelation: vi.fn(),
   listAuthorizedTeacherClassRelations: vi.fn(async () => []),
   listClassResourceAssignments: vi.fn(async () => []),
+  createStudentResourceBatch: vi.fn(),
+  listAuthorizedStudentResourceAssignments: vi.fn(async () => []),
+  updateStudentResourceAssignment: vi.fn(),
+  deleteStudentResourceAssignment: vi.fn(),
+}));
+vi.mock('../../api/_lib/studentResourceAssignments.js', () => ({
+  createStudentResourceBatch,
+  listAuthorizedStudentResourceAssignments,
+  updateStudentResourceAssignment,
+  deleteStudentResourceAssignment,
+  previewStudentResourceAssignmentCleanup: vi.fn(async () => ({
+    operation: 'STUDENT_RESOURCE_ASSIGNMENTS',
+    organizationId: 'org-server',
+    targetCount: 0,
+    protectedPrivateTutorCount: 0,
+    protectedRecords: {},
+    planToken: 'assignment-plan-token',
+  })),
+  executeStudentResourceAssignmentCleanup: vi.fn(async () => ({
+    operation: 'STUDENT_RESOURCE_ASSIGNMENTS',
+    organizationId: 'org-server',
+    targetCount: 0,
+    cleanedCount: 0,
+    residualCount: 0,
+  })),
 }));
 vi.mock('../../api/_lib/supabaseTeacherStudentRelations.js', () => ({
   createTeacherStudentRelation,
@@ -142,6 +171,7 @@ describe('/api/sheets', () => {
         success: true,
         data: {
           users: [{id: 'test-admin', role: 'ADMIN', organizationId: 'org-server'}],
+          studentResources: [],
         },
       })),
     }));
@@ -151,10 +181,117 @@ describe('/api/sheets', () => {
     await handler({method: 'POST', body: {action: 'snapshot'}}, result);
 
     expect(result.statusCode).toBe(200);
-    expect(result.body).toMatchObject({data: {teacherClassRelations: [relation]}});
+    expect(result.body).toMatchObject({data: {
+      teacherClassRelations: [relation],
+      studentResources: [],
+    }});
     expect(listAuthorizedTeacherClassRelations).toHaveBeenCalledOnce();
     expect(listAuthorizedTeacherClassRelations).toHaveBeenCalledWith('test-admin');
+    expect(listAuthorizedStudentResourceAssignments).toHaveBeenCalledWith('test-admin');
     expect(fetchMock).toHaveBeenCalledOnce();
+  });
+
+  it('injects canonical Supabase student-resource results into the existing snapshot', async () => {
+    vi.stubEnv('GOOGLE_SHEETS_API_TOKEN', 'test-token');
+    vi.stubEnv('GOOGLE_SHEETS_API_URL', 'https://example.test/apps-script');
+    const assignment = {
+      id: 'assignment-1',
+      organizationId: 'org-server',
+      studentId: 'student-1',
+      resourceId: 'resource-1',
+      teacherId: null,
+      assignedBy: 'test-admin',
+      isActive: true,
+      assignedStartPage: 2,
+      assignedEndPage: 12,
+      targetDate: '2026-12-31',
+      dailyQuestionTarget: 20,
+      description: 'Plan',
+      status: 'ACTIVE',
+      assignedAt: '2026-09-30T12:00:00.000Z',
+    };
+    listAuthorizedStudentResourceAssignments.mockResolvedValueOnce([assignment]);
+    readTeacherDirectory.mockResolvedValueOnce({users: [], teacherProfiles: []});
+    const fetchMock = vi.fn(() => Promise.resolve({
+      ok: true,
+      status: 200,
+      headers: {get: () => 'application/json'},
+      text: () => Promise.resolve(JSON.stringify({
+        success: true,
+        data: {
+          users: [{id: 'test-admin', role: 'ADMIN', organizationId: 'org-server'}],
+          studentResources: [],
+        },
+      })),
+    }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    const result = response();
+    await handler({method: 'POST', body: {action: 'snapshot'}}, result);
+
+    expect(result.statusCode).toBe(200);
+    expect(result.body).toMatchObject({data: {studentResources: [assignment]}});
+    expect(listAuthorizedStudentResourceAssignments).toHaveBeenCalledWith('test-admin');
+    expect(fetchMock).toHaveBeenCalledOnce();
+  });
+
+  it('passes server-authorized Supabase assignments to Apps Script task authorization', async () => {
+    vi.stubEnv('GOOGLE_SHEETS_API_TOKEN', 'test-token');
+    vi.stubEnv('GOOGLE_SHEETS_API_URL', 'https://example.test/apps-script');
+    listAuthorizedStudentResourceAssignments.mockResolvedValueOnce([]);
+    let forwarded: Record<string, unknown> | undefined;
+    const fetchMock = vi.fn((_url: string, request: {body: string}) => {
+      forwarded = JSON.parse(request.body) as Record<string, unknown>;
+      return Promise.resolve({
+        ok: true,
+        status: 200,
+        headers: {get: () => 'application/json'},
+        text: () => Promise.resolve(JSON.stringify({success: true, data: {id: 'task-1'}})),
+      });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const result = response();
+    await handler({
+      method: 'POST',
+      body: {action: 'create', entity: 'Gorevler', data: {id: 'task-1'}},
+    }, result);
+
+    expect(result.statusCode).toBe(200);
+    expect((forwarded?.taskAuthorization as Record<string, unknown>)?.studentResourceAssignments).toEqual([]);
+    expect(listAuthorizedStudentResourceAssignments).toHaveBeenCalledWith('test-admin');
+    expect(fetchMock).toHaveBeenCalledOnce();
+  });
+
+  it('routes student-resource update and hard delete to Supabase without Apps Script', async () => {
+    updateStudentResourceAssignment.mockResolvedValueOnce({id: 'assignment-1', assignedStartPage: 3});
+    deleteStudentResourceAssignment.mockResolvedValueOnce(undefined);
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+
+    const updateResult = response();
+    await handler({method: 'POST', body: {
+      action: 'update',
+      entity: 'OgrenciKaynakAtamalari',
+      id: 'assignment-1',
+      data: {assignedStartPage: 3},
+    }}, updateResult);
+    const deleteResult = response();
+    await handler({method: 'POST', body: {
+      action: 'delete',
+      entity: 'OgrenciKaynakAtamalari',
+      id: 'assignment-1',
+    }}, deleteResult);
+
+    expect(updateResult.statusCode).toBe(200);
+    expect(deleteResult.statusCode).toBe(200);
+    expect(updateStudentResourceAssignment).toHaveBeenCalledWith(
+      'test-admin',
+      'assignment-1',
+      {assignedStartPage: 3},
+    );
+    expect(deleteStudentResourceAssignment).toHaveBeenCalledWith('test-admin', 'assignment-1');
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it('routes teacher-class creation and deletion to Supabase without Apps Script writes', async () => {

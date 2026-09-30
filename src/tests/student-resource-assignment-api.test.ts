@@ -12,6 +12,11 @@ vi.mock('../../api/_lib/supabaseAuthRepository.js', async (importOriginal) => {
 });
 vi.mock('../../api/_lib/studentResourceAssignments.js', () => ({
   createStudentResourceBatch: createStudentResourceBatchMock,
+  listAuthorizedStudentResourceAssignments: vi.fn(async () => []),
+  updateStudentResourceAssignment: vi.fn(),
+  deleteStudentResourceAssignment: vi.fn(),
+  previewStudentResourceAssignmentCleanup: vi.fn(),
+  executeStudentResourceAssignmentCleanup: vi.fn(),
 }));
 
 import handler from '../../api/sheets.js';

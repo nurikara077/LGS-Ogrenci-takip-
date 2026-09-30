@@ -1,12 +1,24 @@
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 
-const {readResources, readResourceTopics, readSubjects, readTeacherProfiles, requireSupabaseActor, sessionUserId} = vi.hoisted(() => ({
+const {
+  readResources,
+  readResourceTopics,
+  readSubjects,
+  readTeacherProfiles,
+  requireSupabaseActor,
+  sessionUserId,
+  listAuthorizedStudentResourceAssignments,
+} = vi.hoisted(() => ({
   readResources: vi.fn(),
   readResourceTopics: vi.fn(),
   readSubjects: vi.fn(),
   readTeacherProfiles: vi.fn(),
   requireSupabaseActor: vi.fn(),
   sessionUserId: vi.fn(),
+  listAuthorizedStudentResourceAssignments: vi.fn(async () => []),
+}));
+vi.mock('../../api/_lib/studentResourceAssignments.js', () => ({
+  listAuthorizedStudentResourceAssignments,
 }));
 vi.mock('../../api/_lib/supabaseResourcesRepository.js', () => ({readResources}));
 vi.mock('../../api/_lib/supabaseResourceTopicsRepository.js', () => ({readResourceTopics}));
@@ -63,6 +75,7 @@ beforeEach(() => {
     {id: 'subject-turkce', name: 'Türkçe', code: 'TUR', colorHex: '#2563EB', isCustom: false},
   ]);
   readTeacherProfiles.mockResolvedValue([]);
+  listAuthorizedStudentResourceAssignments.mockResolvedValue([]);
   requireSupabaseActor.mockResolvedValue({
     id: 'session-user', organizationId: 'org-server', role: 'ADMIN', isActive: true,
   });
@@ -107,11 +120,12 @@ describe('resources read routing', () => {
         imageUrl: 'https://example.test/book.png',
       })],
       resourceTopics,
-      studentResources: data.studentResources,
+      studentResources: [],
     })}));
     expect(readResources).toHaveBeenCalledWith('session-user');
     expect(readResourceTopics).toHaveBeenCalledWith('session-user');
     expect(readSubjects).toHaveBeenCalledWith('session-user');
+    expect(listAuthorizedStudentResourceAssignments).toHaveBeenCalledWith('session-user');
     expect(res.json).toHaveBeenCalledWith(expect.objectContaining({data: expect.objectContaining({
       subjects: expect.arrayContaining([
         expect.objectContaining({id: 'subject-din'}),
