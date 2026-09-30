@@ -40,6 +40,44 @@ function createFixture() {
 }
 
 describe('Apps Script request-local sheet cache', () => {
+  it('tracked initial snapshot omits the Dersler sheet and retains other snapshot collections', () => {
+    const vm = createContext({});
+    runInContext(readFileSync('Code.gs', 'utf8'), vm);
+    const requestedEntities: string[] = [];
+    vm.getSpreadsheet = () => ({});
+    vm.readSheetRecordsFast = (_spreadsheet: unknown, entity: string) => {
+      requestedEntities.push(entity);
+      return [];
+    };
+
+    const snapshot = vm.buildInitialSnapshot() as Record<string, unknown>;
+
+    expect(requestedEntities).toEqual([
+      'Kullanicilar',
+      'Kurumlar',
+      'Ogrenciler',
+      'Ogretmenler',
+      'OgretmenSinifIliskileri',
+      'Siniflar',
+      'Kaynaklar',
+      'KaynakKonulari',
+      'OgrenciKaynakAtamalari',
+    ]);
+    expect(requestedEntities).not.toContain('Dersler');
+    expect(Object.keys(snapshot)).toEqual([
+      'organizations',
+      'users',
+      'studentProfiles',
+      'teacherProfiles',
+      'teacherClassRelations',
+      'classes',
+      'resources',
+      'resourceTopics',
+      'studentResources',
+    ]);
+    expect(snapshot.subjects).toBeUndefined();
+  });
+
   it('reads one sheet once per request and keeps different sheets isolated', () => {
     const {vm, physicalReads} = createFixture();
     vm.beginRequestLocalCache();

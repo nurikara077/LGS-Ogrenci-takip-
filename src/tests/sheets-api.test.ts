@@ -291,7 +291,6 @@ describe('/api/sheets', () => {
           teacherProfiles: [],
           teacherClassRelations: [],
           classes: [],
-          subjects: [{id: 'subject-1', name: 'Matematik', code: 'MAT', colorHex: '#2563EB', isCustom: false}],
           resources: [],
           resourceTopics: [],
         }
@@ -334,6 +333,7 @@ describe('/api/sheets', () => {
       resources: [],
       resourceTopics: [],
     }});
+    expect(readSubjects).toHaveBeenCalledWith('test-admin');
     expect(requireSupabaseActor).toHaveBeenCalledWith('test-admin');
     expect(readTeacherDirectory).toHaveBeenCalledWith({
       id: 'test-admin',
