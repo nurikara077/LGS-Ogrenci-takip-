@@ -27,6 +27,8 @@ const {
   listAuthorizedTeacherStudentRelations,
   previewTeacherStudentRelationCleanup,
   updateTeacherStudentRelation,
+  createTeacherClassRelation,
+  deleteTeacherClassRelation,
   listAuthorizedTeacherClassRelations,
   listClassResourceAssignments,
 } = vi.hoisted(() => ({
@@ -53,6 +55,8 @@ const {
   listAuthorizedTeacherStudentRelations: vi.fn(async () => []),
   previewTeacherStudentRelationCleanup: vi.fn(),
   updateTeacherStudentRelation: vi.fn(),
+  createTeacherClassRelation: vi.fn(),
+  deleteTeacherClassRelation: vi.fn(),
   listAuthorizedTeacherClassRelations: vi.fn(async () => []),
   listClassResourceAssignments: vi.fn(async () => []),
 }));
@@ -66,8 +70,8 @@ vi.mock('../../api/_lib/supabaseTeacherStudentRelations.js', () => ({
   updateTeacherStudentRelation,
 }));
 vi.mock('../../api/_lib/teacherClassRelations.js', () => ({
-  createTeacherClassRelation: vi.fn(),
-  deleteTeacherClassRelation: vi.fn(),
+  createTeacherClassRelation,
+  deleteTeacherClassRelation,
   listAuthorizedTeacherClassRelations,
 }));
 vi.mock('../../api/_lib/classResourceAssignments.js', () => ({
@@ -117,6 +121,130 @@ function response(): MockResponse {
 }
 
 describe('/api/sheets', () => {
+  it('injects Supabase teacher-class relations into the existing snapshot response', async () => {
+    vi.stubEnv('GOOGLE_SHEETS_API_TOKEN', 'test-token');
+    vi.stubEnv('GOOGLE_SHEETS_API_URL', 'https://example.test/apps-script');
+    const relation = {
+      id: 'relation-class-1',
+      teacherId: 'teacher-1',
+      classId: 'class-1',
+      subjectId: 'subject-1',
+      organizationId: 'org-server',
+      isActive: true,
+    };
+    listAuthorizedTeacherClassRelations.mockResolvedValueOnce([relation]);
+    readTeacherDirectory.mockResolvedValueOnce({users: [], teacherProfiles: []});
+    const fetchMock = vi.fn(() => Promise.resolve({
+      ok: true,
+      status: 200,
+      headers: {get: () => 'application/json'},
+      text: () => Promise.resolve(JSON.stringify({
+        success: true,
+        data: {
+          users: [{id: 'test-admin', role: 'ADMIN', organizationId: 'org-server'}],
+        },
+      })),
+    }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    const result = response();
+    await handler({method: 'POST', body: {action: 'snapshot'}}, result);
+
+    expect(result.statusCode).toBe(200);
+    expect(result.body).toMatchObject({data: {teacherClassRelations: [relation]}});
+    expect(listAuthorizedTeacherClassRelations).toHaveBeenCalledOnce();
+    expect(listAuthorizedTeacherClassRelations).toHaveBeenCalledWith('test-admin');
+    expect(fetchMock).toHaveBeenCalledOnce();
+  });
+
+  it('routes teacher-class creation and deletion to Supabase without Apps Script writes', async () => {
+    const relation = {
+      id: 'relation-class-1',
+      teacherId: 'teacher-1',
+      classId: 'class-1',
+      subjectId: 'subject-1',
+      organizationId: 'org-server',
+      isActive: true,
+    };
+    createTeacherClassRelation.mockResolvedValueOnce(relation);
+    deleteTeacherClassRelation.mockResolvedValueOnce(relation);
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+
+    const createResult = response();
+    await handler({method: 'POST', body: {
+      action: 'teacher-class-relation-create',
+      data: {teacherId: 'teacher-1', classId: 'class-1', subjectId: 'subject-1'},
+    }}, createResult);
+    const deleteResult = response();
+    await handler({method: 'POST', body: {
+      action: 'teacher-class-relation-delete',
+      data: {relationId: relation.id},
+    }}, deleteResult);
+
+    expect(createResult.statusCode).toBe(200);
+    expect(deleteResult.statusCode).toBe(200);
+    expect(createTeacherClassRelation).toHaveBeenCalledWith('test-admin', {
+      teacherId: 'teacher-1', classId: 'class-1', subjectId: 'subject-1',
+    });
+    expect(deleteTeacherClassRelation).toHaveBeenCalledWith('test-admin', relation.id);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('reads direct teacher-class relation lists from Supabase', async () => {
+    const relation = {
+      id: 'relation-class-1',
+      teacherId: 'teacher-1',
+      classId: 'class-1',
+      subjectId: 'subject-1',
+      organizationId: 'org-server',
+      isActive: true,
+    };
+    listAuthorizedTeacherClassRelations.mockResolvedValueOnce([relation]);
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+
+    const result = response();
+    await handler({method: 'POST', body: {
+      action: 'list',
+      entity: 'OgretmenSinifIliskileri',
+    }}, result);
+
+    expect(result.statusCode).toBe(200);
+    expect(result.body).toEqual({success: true, data: [relation]});
+    expect(listAuthorizedTeacherClassRelations).toHaveBeenCalledWith('test-admin');
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('supplies Supabase teacher-class scope to existing student-list authorization', async () => {
+    vi.stubEnv('GOOGLE_SHEETS_API_TOKEN', 'test-token');
+    const relation = {
+      id: 'relation-class-1',
+      teacherId: 'teacher-1',
+      classId: 'class-1',
+      subjectId: 'subject-1',
+      organizationId: 'org-server',
+      isActive: true,
+    };
+    listAuthorizedTeacherClassRelations.mockResolvedValueOnce([relation]);
+    const fetchMock = vi.fn(() => Promise.resolve({
+      ok: true,
+      status: 200,
+      headers: {get: () => 'application/json'},
+      text: () => Promise.resolve(JSON.stringify({success: true, data: []})),
+    }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    const result = response();
+    await handler({method: 'POST', body: {action: 'list', entity: 'Ogrenciler'}}, result);
+
+    expect(result.statusCode).toBe(200);
+    expect(fetchMock).toHaveBeenCalledOnce();
+    const forwarded = JSON.parse(String((fetchMock.mock.calls[0] as unknown[])[1]
+      && ((fetchMock.mock.calls[0] as unknown[])[1] as {body?: string}).body));
+    expect(forwarded.taskAuthorization.teacherClassRelations).toEqual([relation]);
+  });
+
   it('injects Supabase relations into the existing scopedSnapshot request', async () => {
     vi.stubEnv('GOOGLE_SHEETS_API_TOKEN', 'test-token');
     vi.stubEnv('GOOGLE_SHEETS_API_URL', 'https://example.test/apps-script');

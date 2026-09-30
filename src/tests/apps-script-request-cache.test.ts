@@ -49,6 +49,18 @@ describe('Apps Script request-local sheet cache', () => {
     expect(source).toContain('taskAuthorization.teacherStudentRelations');
     expect(source).toContain('body.taskAuthorization');
   });
+  it('keeps teacher-class snapshot data empty in Apps Script and removes its sheet CRUD paths', () => {
+    const source = readFileSync('Code.gs', 'utf8');
+    const snapshotEntities = source.match(/var SNAPSHOT_ENTITIES = \{([\s\S]*?)\n\};/);
+
+    expect(snapshotEntities?.[1] ?? '').not.toContain('OgretmenSinifIliskileri');
+    expect(source).toContain('teacherClassRelations: []');
+    expect(source).toContain('if (body.entity === "OgretmenSinifIliskileri")');
+    expect(source).not.toContain('createTeacherClassRelationRecord');
+    expect(source).not.toContain('listRecords("OgretmenSinifIliskileri")');
+    expect(source).not.toContain('getSheet("OgretmenSinifIliskileri")');
+  });
+
 
   it('uses the authorized current teacher profile when scoping Supabase relations', () => {
     const vm = createContext({});
@@ -112,12 +124,12 @@ describe('Apps Script request-local sheet cache', () => {
       'Kurumlar',
       'Ogrenciler',
       'Ogretmenler',
-      'OgretmenSinifIliskileri',
       'Siniflar',
       'KaynakKonulari',
       'OgrenciKaynakAtamalari',
     ]);
     expect(requestedEntities).not.toContain('Dersler');
+    expect(requestedEntities).not.toContain('OgretmenSinifIliskileri');
     expect(requestedEntities).not.toContain('Kaynaklar');
     expect(Object.keys(snapshot)).toEqual([
       'organizations',
@@ -130,6 +142,7 @@ describe('Apps Script request-local sheet cache', () => {
       'studentResources',
     ]);
     expect(snapshot.subjects).toBeUndefined();
+    expect(snapshot.teacherClassRelations).toEqual([]);
     expect(snapshot.resources).toBeUndefined();
   });
 

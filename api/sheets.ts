@@ -714,6 +714,30 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     }
   }
 
+  if (body.entity === 'OgretmenSinifIliskileri' && (body.action === 'list' || body.action === 'get')) {
+    if (body.action === 'get' && (typeof body.id !== 'string' || !body.id.trim())) {
+      return res.status(400).json({success: false, error: 'relationId is required.'});
+    }
+    try {
+      const relations = await listAuthorizedTeacherClassRelations(actorId) ?? [];
+      return res.status(200).json({
+        success: true,
+        data: body.action === 'get' ? relations.find((relation) => relation.id === body.id) ?? null : relations,
+      });
+    } catch (error) {
+      return res.status(error instanceof SupabaseActorAuthenticationError ? 403 : 502)
+        .json({success: false, error: 'Teacher class relations read failed.'});
+    }
+  }
+
+  if (body.entity === 'OgretmenSinifIliskileri'
+    && (body.action === 'create' || body.action === 'update' || body.action === 'delete')) {
+    return res.status(400).json({
+      success: false,
+      error: 'Öğretmen-sınıf ilişkileri için Supabase relation işlemi kullanılmalıdır.',
+    });
+  }
+
   const token = process.env.GOOGLE_SHEETS_API_TOKEN;
   if (!token) {
     return res.status(500).json({ success: false, error: 'GOOGLE_SHEETS_API_TOKEN Vercel ortamında tanımlı değil.' });
@@ -749,6 +773,33 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   try {
     let teacherStudentRelations: Awaited<ReturnType<typeof listAuthorizedTeacherStudentRelations>> | undefined;
     const studentScopedActions = new Set(['list', 'get', 'create', 'update', 'delete']);
+    const teacherClassScopeEntities = new Set([
+      'Ogrenciler',
+      'OgrenciKaynakAtamalari',
+      'TamamlananSayfalar',
+      'HaftalikPlanlar',
+      'Gorevler',
+      'CalismaKayitlari',
+    ]);
+    const needsTeacherClassRelations =
+      body.action === 'snapshot'
+      || body.action === 'scopedSnapshot'
+      || (typeof body.entity === 'string'
+        && teacherClassScopeEntities.has(body.entity)
+        && studentScopedActions.has(String(body.action)));
+    if (needsTeacherClassRelations) {
+      try {
+        authorizedTeacherClassRelations = await listAuthorizedTeacherClassRelations(actorId);
+      } catch (error) {
+        return res.status(error instanceof SupabaseActorAuthenticationError ? 403 : 502)
+          .json({success: false, error: 'Teacher class relations read failed.'});
+      }
+      taskAuthorization = {
+        teacherClassRelations: authorizedTeacherClassRelations ?? [],
+      };
+    }
+
+
     if (body.action === 'scopedSnapshot'
       || (body.entity === 'Gorevler' && studentScopedActions.has(String(body.action)))) {
       try {
@@ -757,13 +808,12 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           const teacherStudentScope = await getAuthorizedTeacherStudentScope(actor);
           teacherStudentRelations = teacherStudentScope.relations;
           taskAuthorization = {
+            ...taskAuthorization,
             teacherStudentRelations,
             teacherProfile: teacherStudentScope.teacherProfile,
           };
           if (body.action === 'scopedSnapshot') {
-            authorizedTeacherClassRelations = await listAuthorizedTeacherClassRelations(actorId);
             authorizedClassResourceAssignments = await listClassResourceAssignments(actorId);
-            taskAuthorization.teacherClassRelations = authorizedTeacherClassRelations;
             taskAuthorization.classResourceAssignments = authorizedClassResourceAssignments;
           }
         }
@@ -774,9 +824,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     }
     if (body.action === 'create' && body.entity === 'Gorevler') {
       // Replace all caller input with current server-authorized relation data.
-      const teacherRelations = await listAuthorizedTeacherClassRelations(actorId);
+      const teacherRelations = authorizedTeacherClassRelations;
       if (teacherRelations) {
         taskAuthorization = {
+          ...taskAuthorization,
           teacherClassRelations: teacherRelations,
           classResourceAssignments: await listClassResourceAssignments(actorId),
           teacherStudentRelations: teacherStudentRelations ?? [],
@@ -840,6 +891,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       }).data;
       const actor = data?.users?.find((user) => user.id === actorId);
       if (!data || !actor) return res.status(409).json({success: false, error: 'Session scope unavailable.'});
+      data.teacherClassRelations = authorizedTeacherClassRelations ?? [];
       const organization = String(actor.organizationId || actor.institutionId || actor.kurumId || 'kurum-1').trim().toLowerCase();
       data.scope = {userId: actorId, role: actor.role, organizationId: organization === 'org-1' ? 'kurum-1' : organization};
       let supabaseActor;

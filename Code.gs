@@ -6,7 +6,6 @@ const ALLOWED_ENTITIES = [
   "Siniflar",
   "Dersler",
   "OgretmenOgrenciIliskileri",
-  "OgretmenSinifIliskileri",
   "Kaynaklar",
   "KaynakKonulari",
   "OgretmenKaynakAtamalari",
@@ -25,7 +24,6 @@ var SNAPSHOT_ENTITIES = {
   users: "Kullanicilar",
   studentProfiles: "Ogrenciler",
   teacherProfiles: "Ogretmenler",
-  teacherClassRelations: "OgretmenSinifIliskileri",
   classes: "Siniflar",
   resourceTopics: "KaynakKonulari",
   studentResources: "OgrenciKaynakAtamalari"
@@ -440,9 +438,7 @@ function doPost(e) {
 
       case "create":
         {
-          const created = entity === "OgretmenSinifIliskileri"
-            ? createTeacherClassRelationRecord(body.data || {})
-            : createRecord(entity, body.data || {});
+          const created = createRecord(entity, body.data || {});
 
           invalidateScopedSnapshotCaches();
 
@@ -1181,70 +1177,6 @@ function createRecord(entity, data) {
     headers,
     row
   );
-}
-
-
-function createTeacherClassRelationRecord(data) {
-  const lock = LockService.getScriptLock();
-  lock.waitLock(15000);
-  try {
-    const relationSheet = getSheet("OgretmenSinifIliskileri");
-    const relationHeaders = getHeaders(relationSheet);
-    const teacherId = String(data.teacherId || data.ogretmenId || "");
-    const classId = String(data.classId || data.sinifId || "");
-    const subjectId = String(data.subjectId || data.dersId || "");
-    const organizationId = String(data.organizationId || data.kurumId || "kurum-1");
-
-    if (!teacherId || !classId || !subjectId) {
-      throw new Error("teacherId, classId ve subjectId zorunludur.");
-    }
-
-    const teacherRecords = listRecords("Ogretmenler");
-    const teacher = teacherRecords.find(function(record) {
-      return String(record.id || record.key || "") === teacherId;
-    });
-    if (!teacher) {
-      throw new Error("Öğretmen profili bulunamadı.");
-    }
-
-    const teacherBranchSubjectId = String(
-      teacher.branchSubjectId || teacher.bransDersId || ""
-    );
-    if (!teacherBranchSubjectId || teacherBranchSubjectId !== subjectId) {
-      throw new Error("Öğretmen yalnızca kendi profilindeki branşa atanabilir.");
-    }
-
-    const relationRecords = listRecords("OgretmenSinifIliskileri");
-    const duplicate = relationRecords.some(function(relation) {
-      return relation.isActive !== false
-        && String(relation.teacherId || relation.ogretmenId || "") === teacherId
-        && String(relation.classId || relation.sinifId || "") === classId
-        && String(relation.organizationId || relation.kurumId || "kurum-1") === organizationId;
-    });
-    if (duplicate) {
-      throw new Error("Bu öğretmen bu şubeye zaten atanmış.");
-    }
-
-    const record = Object.assign({}, data, {
-      teacherId: teacherId,
-      classId: classId,
-      subjectId: subjectId,
-      organizationId: organizationId,
-      isActive: data.isActive !== false,
-      createdAt: data.createdAt || new Date().toISOString()
-    });
-    if (relationHeaders.includes("id") && !record.id) {
-      record.id = Utilities.getUuid();
-    }
-    const row = relationHeaders.map(function(header) {
-      return prepareForSheet("OgretmenSinifIliskileri", header, record[header]);
-    });
-    relationSheet.appendRow(row);
-    invalidateRequestLocalCacheEntity("OgretmenSinifIliskileri");
-    return rowToObject("OgretmenSinifIliskileri", relationHeaders, row);
-  } finally {
-    lock.releaseLock();
-  }
 }
 
 
@@ -2493,11 +2425,7 @@ function buildInitialSnapshot() {
         SNAPSHOT_ENTITIES.teacherProfiles
       ),
 
-    teacherClassRelations:
-      readSheetRecordsFast(
-        spreadsheet,
-        SNAPSHOT_ENTITIES.teacherClassRelations
-      ),
+    teacherClassRelations: [],
 
     classes:
       readSheetRecordsFast(
@@ -3176,7 +3104,6 @@ function dataManagementOrganizationOf(row) {
 function assertTeacherArchiveSchema() {
   var requiredColumns = [
     ["Kullanicilar", ["isActive"]],
-    ["OgretmenSinifIliskileri", ["isActive"]],
     ["OgretmenKaynakAtamalari", ["isActive"]],
     ["Gorevler", ["isDeleted", "deletedAt"]]
   ];
@@ -3252,13 +3179,7 @@ function dataManagementPlan(operation, organizationId, teacherId, authContext, r
   });
   var privateTutorCount = 0;
   var activeTeacherRelationRows = [];
-  var teacherClassRows = listRecords("OgretmenSinifIliskileri").filter(function(row) {
-    return belongs("OgretmenSinifIliskileri", row)
-      && String(row.teacherId || row.ogretmenId || "") === selectedTeacher;
-  });
-  var activeTeacherClassRows = teacherClassRows.filter(function(row) {
-    return parseLookupBoolean(row.isActive, true);
-  });
+  var activeTeacherClassRows = [];
   var teacherResourceRows = listRecords("OgretmenKaynakAtamalari").filter(function(row) {
     return belongs("OgretmenKaynakAtamalari", row)
       && String(row.teacherId || row.ogretmenId || "") === selectedTeacher;
@@ -3350,7 +3271,7 @@ function dataManagementPlan(operation, organizationId, teacherId, authContext, r
     subjects: listRecords("Dersler").filter(function(row) { return !dataManagementOrganizationOf(row) || dataManagementOrganizationOf(row) === organization; }).length,
     resources: listRecords("Kaynaklar").filter(function(row) { return belongs("Kaynaklar", row); }).length,
     resourceTopics: listRecords("KaynakKonulari").filter(function(row) { return belongs("KaynakKonulari", row); }).length,
-    teacherClassRelations: listRecords("OgretmenSinifIliskileri").filter(function(row) { return belongs("OgretmenSinifIliskileri", row); }).length,
+    teacherClassRelations: 0,
     studentResourceAssignments: listRecords("OgrenciKaynakAtamalari").filter(function(row) { return belongs("OgrenciKaynakAtamalari", row); }).length
   };
   var archiveTargetIds = operation === "TEACHER_ARCHIVE" ? {
@@ -3525,7 +3446,6 @@ function prepareTeacherArchiveBatch(
   var allowedEntities = {
     Kullanicilar: true,
     OgretmenOgrenciIliskileri: true,
-    OgretmenSinifIliskileri: true,
     OgretmenKaynakAtamalari: true,
     Gorevler: true
   };
@@ -3754,7 +3674,6 @@ function executeDataManagement(auth, data) {
         return [
           measureTeacherArchivePhase("prepare Kullanicilar", function() { return prepareTeacherArchiveBatch("Kullanicilar", archiveIds.users, archivedAt, auth.organizationId, data.teacherId, archiveIds.users[0], auth); }, timing),
           measureTeacherArchivePhase("prepare OgretmenOgrenciIliskileri", function() { return prepareTeacherArchiveBatch("OgretmenOgrenciIliskileri", archiveIds.relations, archivedAt, auth.organizationId, data.teacherId, archiveIds.users[0], auth); }, timing),
-          measureTeacherArchivePhase("prepare OgretmenSinifIliskileri", function() { return prepareTeacherArchiveBatch("OgretmenSinifIliskileri", archiveIds.classRelations, archivedAt, auth.organizationId, data.teacherId, archiveIds.users[0], auth); }, timing),
           measureTeacherArchivePhase("prepare OgretmenKaynakAtamalari", function() { return prepareTeacherArchiveBatch("OgretmenKaynakAtamalari", archiveIds.resourceAssignments, archivedAt, auth.organizationId, data.teacherId, archiveIds.users[0], auth); }, timing),
           measureTeacherArchivePhase("prepare Gorevler", function() { return prepareTeacherArchiveBatch("Gorevler", archiveIds.tasks, archivedAt, auth.organizationId, data.teacherId, archiveIds.users[0], auth); }, timing)
         ];
@@ -4022,10 +3941,7 @@ function createAuthorizationContext(userId, taskAuthorization) {
           && row.isActive !== false
           && canonicalOrganizationId(row.organizationId) === organizationId;
       }).map(function(row) { return row.classId; })
-    : rows("OgretmenSinifIliskileri").filter(function(row) {
-        return inTenant("OgretmenSinifIliskileri", row) && parseLookupBoolean(row.isActive, true)
-          && teacherIds.indexOf(field(row, SCOPE_TEACHER_FIELDS)) !== -1;
-      }).map(function(row) { return field(row, ["classId", "sinifId"]); });
+    : [];
   const suppliedStudentRelations = taskAuthorization && taskAuthorization.teacherStudentRelations;
   const relatedStudentIds = Array.isArray(suppliedStudentRelations)
     ? suppliedStudentRelations.filter(function(row) {
@@ -4174,6 +4090,9 @@ function createAuthorizationContext(userId, taskAuthorization) {
 function handleAuthorizedRequest(body, verifiedAssertion) {
   if (body.entity === "OgretmenOgrenciIliskileri") {
     throw new Error("Öğretmen-öğrenci ilişkileri Supabase üzerinden yönetilmelidir.");
+  if (body.entity === "OgretmenSinifIliskileri") {
+    throw new Error("Öğretmen-sınıf ilişkileri Supabase üzerinden yönetilmelidir.");
+  }
   }
   const auth = createVerifiedAuthorizationContext(verifiedAssertion, body.taskAuthorization);
   const action = body.action;
@@ -4187,6 +4106,7 @@ function handleAuthorizedRequest(body, verifiedAssertion) {
       result[key] = auth.rows(mapping[key]).filter(function(row) {
         return auth.readable(mapping[key], row) && row.isDeleted !== true;
       });
+    result.teacherClassRelations = [];
     });
     if (action === "scopedSnapshot") {
       result.scope = {userId: actorId, role: auth.actor.role, organizationId: auth.organizationId};
@@ -4303,7 +4223,7 @@ function handleAuthorizedRequest(body, verifiedAssertion) {
       lock.releaseLock();
     }
   } else {
-    if (action === "create") result = entity === "OgretmenSinifIliskileri" ? createTeacherClassRelationRecord(row) : createRecord(entity, row);
+    if (action === "create") result = createRecord(entity, row);
     if (action === "update") result = updateRecord(entity, body.id, row);
     if (action === "delete") result = deleteRecord(entity, body.id);
   }

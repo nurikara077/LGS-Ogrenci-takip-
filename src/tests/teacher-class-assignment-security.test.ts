@@ -36,12 +36,12 @@ describe('teacher-class assignment security', () => {
     expect(acquireTeacherSaveLock(lock)).toBe(true);
   });
 
-  it('keeps Apps Script relation creation race-safe and profile-bound', () => {
+  it('prevents Apps Script relation reads and writes', () => {
     const code = readFileSync(resolve(process.cwd(), 'Code.gs'), 'utf8');
-    expect(code).toContain('createTeacherClassRelationRecord');
-    expect(code).toContain('LockService.getScriptLock()');
-    expect(code).toContain('teacherBranchSubjectId !== subjectId');
-    expect(code).toContain('Bu öğretmen bu şubeye zaten atanmış.');
+    expect(code).toContain('if (body.entity === "OgretmenSinifIliskileri")');
+    expect(code).not.toContain('createTeacherClassRelationRecord');
+    expect(code).not.toContain('listRecords("OgretmenSinifIliskileri")');
+    expect(code).not.toContain('getSheet("OgretmenSinifIliskileri")');
   });
 
   it('guards class relation creation and removal to active institute admins', () => {
