@@ -121,7 +121,7 @@ describe('task creation regression contract', () => {
     expect(authorization).toContain('relation.isActive !== true');
     expect(authorization).toContain('classRecord.isActive');
     expect(authorization).toContain('relation.subjectId !== teacherSubjectId');
-    expect(authorization).toContain('relation.relationType || relation.iliskiTuru || ""');
+    expect(authorization).toContain('relation.relationType === "PRIVATE_TUTOR"');
     expect(authorization).toContain('"PRIVATE_TUTOR"');
     expect(authorization).toContain('field(assignment, SCOPE_STUDENT_FIELDS) === studentId');
     expect(authorization).toContain('field(assignment, ["resourceId", "kaynakId"]) === resourceId');

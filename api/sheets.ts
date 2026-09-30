@@ -11,6 +11,15 @@ import {
   listAuthorizedTeacherClassRelations,
 } from './_lib/teacherClassRelations.js';
 import {
+  createTeacherStudentRelation,
+  deactivateTeacherStudentRelation,
+  executeTeacherStudentRelationCleanup,
+  getAuthorizedTeacherStudentScope,
+  listAuthorizedTeacherStudentRelations,
+  previewTeacherStudentRelationCleanup,
+  updateTeacherStudentRelation,
+} from './_lib/supabaseTeacherStudentRelations.js';
+import {
   diagnoseSupabaseActor,
   requireSupabaseActor,
   requireSupabaseAdminActor,
@@ -38,7 +47,7 @@ const DEFAULT_APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbyOm2HJ
 const SHEETS_REQUEST_TIMEOUT_MS = 15_000;
 const ALLOWED_ENTITIES = new Set([
   'Kurumlar', 'Kullanicilar', 'Ogrenciler', 'Ogretmenler', 'Siniflar', 'Dersler',
-  'OgretmenOgrenciIliskileri', 'OgretmenSinifIliskileri', 'Kaynaklar', 'KaynakKonulari',
+  'OgretmenSinifIliskileri', 'Kaynaklar', 'KaynakKonulari',
   'OgretmenKaynakAtamalari', 'OgrenciKaynakAtamalari', 'TamamlananSayfalar',
   'HaftalikPlanlar', 'Gorevler', 'CalismaKayitlari', 'Bildirimler', 'IslemKayitlari',
   'UygulamaAyarlari',
@@ -69,6 +78,13 @@ const STUDENT_RESOURCE_ASSIGNMENT_ACTIONS = new Set(['student-resource-batch-cre
 const TEACHER_CLASS_RELATION_ACTIONS = new Set([
   'teacher-class-relation-create',
   'teacher-class-relation-delete',
+]);
+const TEACHER_STUDENT_RELATION_ACTIONS = new Set([
+  'teacher-student-relation-list',
+  'teacher-student-relation-create',
+  'teacher-student-relation-update',
+  'teacher-student-relation-deactivate',
+  'teacher-student-relation-delete',
 ]);
 const SUPABASE_WRITE_ACTIONS = new Set([
   'supabase-teacher-create',
@@ -247,6 +263,71 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       return res.status(200).json({success: true, data: relation});
     } catch (error) {
       return teacherClassRelationErrorResponse(error, res);
+    }
+  }
+  if (typeof specialAction === 'string' && TEACHER_STUDENT_RELATION_ACTIONS.has(specialAction)) {
+    res.setHeader('Cache-Control', 'no-store');
+    const data = body.data && typeof body.data === 'object' && !Array.isArray(body.data)
+      ? body.data as Record<string, unknown>
+      : {};
+    try {
+      if (specialAction === 'teacher-student-relation-list') {
+        return res.status(200).json({
+          success: true,
+          data: await listAuthorizedTeacherStudentRelations(actorId),
+        });
+      }
+      if (specialAction === 'teacher-student-relation-create') {
+        if (typeof data.teacherId !== 'string' || typeof data.studentId !== 'string'
+          || (data.relationType !== 'PRIVATE_TUTOR' && data.relationType !== 'INSTITUTIONAL')) {
+          return res.status(400).json({success: false, error: 'teacherId, studentId ve geçerli relationType zorunludur.'});
+        }
+        const relation = await createTeacherStudentRelation(actorId, {
+          teacherId: data.teacherId,
+          studentId: data.studentId,
+          relationType: data.relationType,
+        });
+        return res.status(200).json({success: true, data: relation});
+      }
+      if (typeof data.relationId !== 'string' || !data.relationId.trim()) {
+        return res.status(400).json({success: false, error: 'relationId zorunludur.'});
+      }
+      if (specialAction === 'teacher-student-relation-deactivate'
+        || specialAction === 'teacher-student-relation-delete') {
+        return res.status(200).json({
+          success: true,
+          data: await deactivateTeacherStudentRelation(actorId, data.relationId),
+        });
+      }
+      const updates: {isActive?: boolean; relationType?: 'PRIVATE_TUTOR' | 'INSTITUTIONAL'} = {};
+      if (data.isActive !== undefined) {
+        if (typeof data.isActive !== 'boolean') {
+          return res.status(400).json({success: false, error: 'isActive boolean olmalıdır.'});
+        }
+        updates.isActive = data.isActive;
+      }
+      if (data.relationType !== undefined) {
+        if (data.relationType !== 'PRIVATE_TUTOR' && data.relationType !== 'INSTITUTIONAL') {
+          return res.status(400).json({success: false, error: 'relationType geçersiz.'});
+        }
+        updates.relationType = data.relationType;
+      }
+      return res.status(200).json({
+        success: true,
+        data: await updateTeacherStudentRelation(actorId, data.relationId, updates),
+      });
+    } catch (error) {
+      if (error instanceof SupabaseActorAuthenticationError) {
+        return res.status(403).json({success: false, error: 'Bu işlem için ADMIN yetkisi gerekir.'});
+      }
+      const message = error instanceof Error ? error.message : '';
+      if (message.includes('already exists')) {
+        return res.status(409).json({success: false, error: 'Bu öğretmen-öğrenci ilişkisi zaten mevcut.'});
+      }
+      if (message.includes('was not found')) {
+        return res.status(404).json({success: false, error: 'Öğretmen-öğrenci ilişkisi veya hedef kayıt bulunamadı.'});
+      }
+      return res.status(502).json({success: false, error: 'Supabase öğretmen-öğrenci ilişkisi işlemi tamamlanamadı.'});
     }
   }
   if (typeof specialAction === 'string' && STUDENT_RESOURCE_ASSIGNMENT_ACTIONS.has(specialAction)) {
@@ -522,6 +603,57 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     && String(managementData.confirmation || '') !== DATA_MANAGEMENT_CONFIRMATIONS[operation]) {
     return res.status(400).json({ success: false, error: 'Onay metni hatalı.' });
   }
+  if (operation.startsWith('INSTITUTIONAL_RELATION')) {
+    res.setHeader('Cache-Control', 'no-store');
+    if (managementData.studentIds !== undefined
+      && (!Array.isArray(managementData.studentIds)
+        || !managementData.studentIds.every((id): id is string => typeof id === 'string'))) {
+      return res.status(400).json({success: false, error: 'studentIds geçersiz.'});
+    }
+    const options = {
+      teacherId: typeof managementData.teacherId === 'string' ? managementData.teacherId : undefined,
+      relationId: typeof managementData.relationId === 'string' ? managementData.relationId : undefined,
+      studentIds: managementData.studentIds as string[] | undefined,
+    };
+    const relationOperation = operation as
+      | 'INSTITUTIONAL_RELATIONS_BY_TEACHER'
+      | 'INSTITUTIONAL_RELATIONS_ALL'
+      | 'INSTITUTIONAL_RELATION_BY_ID'
+      | 'INSTITUTIONAL_RELATIONS_BY_TEACHER_AND_STUDENTS';
+    try {
+      if (body.action === 'data-management-preview') {
+        return res.status(200).json({
+          success: true,
+          data: await previewTeacherStudentRelationCleanup(actorId, relationOperation, options),
+        });
+      }
+      return res.status(200).json({
+        success: true,
+        data: await executeTeacherStudentRelationCleanup(
+          actorId,
+          relationOperation,
+          String(managementData.confirmation || ''),
+          String(managementData.planToken || ''),
+          options,
+        ),
+      });
+    } catch (error) {
+      if (error instanceof SupabaseActorAuthenticationError) {
+        return res.status(403).json({success: false, error: 'Bu işlem için ADMIN yetkisi gerekir.'});
+      }
+      const message = error instanceof Error ? error.message : '';
+      if (message.includes('stale')) {
+        return res.status(409).json({success: false, error: 'Önizleme güncel değil; yeniden önizleme alın.'});
+      }
+      if (message.includes('not found')) {
+        return res.status(404).json({success: false, error: 'İlişki veya öğretmen bulunamadı.'});
+      }
+      if (message.includes('required') || message.includes('invalid')) {
+        return res.status(400).json({success: false, error: 'İlişki temizleme isteği geçersiz.'});
+      }
+      return res.status(502).json({success: false, error: 'Supabase ilişki temizleme işlemi tamamlanamadı.'});
+    }
+  }
   if (!body || typeof body !== 'object' || (!isSnapshotRequest && !isDataManagementRequest && (typeof body.entity !== 'string' || !ALLOWED_ENTITIES.has(body.entity as typeof ALLOWED_ENTITIES extends Set<infer T> ? T : never)))) {
     return res.status(400).json({ success: false, error: 'Geçersiz veya desteklenmeyen entity.' });
   }
@@ -597,13 +729,49 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   }
 
   let taskAuthorization: {
-    teacherClassRelations: Awaited<ReturnType<typeof listAuthorizedTeacherClassRelations>>;
-    classResourceAssignments: Awaited<ReturnType<typeof listClassResourceAssignments>>;
+    teacherClassRelations?: Awaited<ReturnType<typeof listAuthorizedTeacherClassRelations>>;
+    classResourceAssignments?: Awaited<ReturnType<typeof listClassResourceAssignments>>;
+    teacherStudentRelations?: Awaited<ReturnType<typeof listAuthorizedTeacherStudentRelations>>;
+    teacherProfile?: {
+      id: string;
+      organizationId: string;
+      userId: string;
+      branchSubjectId: string;
+    };
   } | undefined;
+  let authorizedTeacherClassRelations:
+    Awaited<ReturnType<typeof listAuthorizedTeacherClassRelations>> | undefined;
+  let authorizedClassResourceAssignments:
+    Awaited<ReturnType<typeof listClassResourceAssignments>> | undefined;
 
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), SHEETS_REQUEST_TIMEOUT_MS);
   try {
+    let teacherStudentRelations: Awaited<ReturnType<typeof listAuthorizedTeacherStudentRelations>> | undefined;
+    const studentScopedActions = new Set(['list', 'get', 'create', 'update', 'delete']);
+    if (body.action === 'scopedSnapshot'
+      || (body.entity === 'Gorevler' && studentScopedActions.has(String(body.action)))) {
+      try {
+        const actor = await requireSupabaseActor(actorId);
+        if (body.action === 'scopedSnapshot' || actor.role === 'TEACHER') {
+          const teacherStudentScope = await getAuthorizedTeacherStudentScope(actor);
+          teacherStudentRelations = teacherStudentScope.relations;
+          taskAuthorization = {
+            teacherStudentRelations,
+            teacherProfile: teacherStudentScope.teacherProfile,
+          };
+          if (body.action === 'scopedSnapshot') {
+            authorizedTeacherClassRelations = await listAuthorizedTeacherClassRelations(actorId);
+            authorizedClassResourceAssignments = await listClassResourceAssignments(actorId);
+            taskAuthorization.teacherClassRelations = authorizedTeacherClassRelations;
+            taskAuthorization.classResourceAssignments = authorizedClassResourceAssignments;
+          }
+        }
+      } catch (error) {
+        return res.status(error instanceof SupabaseActorAuthenticationError ? 403 : 502)
+          .json({success: false, error: 'Teacher-student relations read failed.'});
+      }
+    }
     if (body.action === 'create' && body.entity === 'Gorevler') {
       // Replace all caller input with current server-authorized relation data.
       const teacherRelations = await listAuthorizedTeacherClassRelations(actorId);
@@ -611,6 +779,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         taskAuthorization = {
           teacherClassRelations: teacherRelations,
           classResourceAssignments: await listClassResourceAssignments(actorId),
+          teacherStudentRelations: teacherStudentRelations ?? [],
+          teacherProfile: taskAuthorization?.teacherProfile,
         };
       }
     }
@@ -698,14 +868,15 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           return res.status(502).json({success: false, error: 'Apps Script rol bazlı özeti geçerli veri döndürmedi.'});
         }
       } else {
-        const teacherRelations = await listAuthorizedTeacherClassRelations(actorId);
-        if (teacherRelations) {
-          (data as Record<string, unknown>).teacherClassRelations = teacherRelations;
+        (data as Record<string, unknown>).teacherStudentRelations =
+          (teacherStudentRelations ?? []).filter((relation) => relation.isActive);
+        if (authorizedTeacherClassRelations) {
+          (data as Record<string, unknown>).teacherClassRelations = authorizedTeacherClassRelations;
         }
       }
       if (body.action === 'scopedSnapshot' && data && typeof data === 'object' && !Array.isArray(data)) {
         (data as Record<string, unknown>).classResourceAssignments =
-          await listClassResourceAssignments(actorId);
+          authorizedClassResourceAssignments ?? [];
       }
     }
     if (body.action === 'snapshot' && payload && typeof payload === 'object') {

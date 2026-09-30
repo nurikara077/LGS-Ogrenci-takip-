@@ -59,7 +59,7 @@ import type { DataManagementOperation, DataManagementPreview, DataManagementResu
 
 export const GOOGLE_SHEETS_ENTITIES = [
   'Kurumlar', 'Kullanicilar', 'Ogrenciler', 'Ogretmenler', 'Siniflar', 'Dersler',
-  'OgretmenOgrenciIliskileri', 'OgretmenSinifIliskileri', 'Kaynaklar', 'KaynakKonulari',
+  'OgretmenSinifIliskileri', 'Kaynaklar', 'KaynakKonulari',
   'OgretmenKaynakAtamalari', 'OgrenciKaynakAtamalari', 'TamamlananSayfalar',
   'HaftalikPlanlar', 'Gorevler', 'CalismaKayitlari', 'Bildirimler', 'IslemKayitlari',
   'UygulamaAyarlari',
@@ -84,8 +84,8 @@ export type GoogleInitialSnapshot = {
 };
 
 type ApiRequest = {
-  action: 'list' | 'get' | 'create' | 'update' | 'delete' | 'student-resource-batch-create' | 'resource-delete-preview' | 'resource-delete' | 'data-management-preview' | 'data-management-execute' | 'snapshot' | 'scopedSnapshot' | 'class-resource-assignment-list' | 'class-resource-assignment-create' | 'class-resource-assignment-deactivate' | 'teacher-class-relation-create' | 'teacher-class-relation-delete';
-  entity?: GoogleEntity;
+  action: 'list' | 'get' | 'create' | 'update' | 'delete' | 'student-resource-batch-create' | 'resource-delete-preview' | 'resource-delete' | 'data-management-preview' | 'data-management-execute' | 'snapshot' | 'scopedSnapshot' | 'class-resource-assignment-list' | 'class-resource-assignment-create' | 'class-resource-assignment-deactivate' | 'teacher-class-relation-create' | 'teacher-class-relation-delete' | 'teacher-student-relation-list' | 'teacher-student-relation-create' | 'teacher-student-relation-update' | 'teacher-student-relation-deactivate' | 'teacher-student-relation-delete';
+  entity?: GoogleEntity | 'OgretmenOgrenciIliskileri';
   id?: string;
   data?: RemoteItem;
   scope?: DataStoreScope;
@@ -96,7 +96,6 @@ type ApiRequest = {
  * single request instead of one `list` call per sheet.
  */
 export const GOOGLE_SCOPED_SNAPSHOT_ENTITIES = {
-  teacherStudentRelations: 'OgretmenOgrenciIliskileri',
   teacherResources: 'OgretmenKaynakAtamalari',
   studentCompletedPages: 'TamamlananSayfalar',
   weeklyPlans: 'HaftalikPlanlar',
@@ -835,11 +834,80 @@ class GoogleStudentResourceRepository extends GoogleSheetsRepository<StudentReso
  * UygulamaAyarlari). These previously fell back to LocalStorage, which is why
  * the app served demo seed rows instead of the Google Sheets records.
  */
-class GoogleTeacherStudentRelationRepository
-  extends GoogleSheetsRepository<TeacherStudentRelation>
-  implements ITeacherStudentRelationRepository {
-  constructor() {
-    super('OgretmenOgrenciIliskileri', mapTeacherStudentRelation, ['list', 'get', 'create', 'update']);
+class GoogleTeacherStudentRelationRepository implements ITeacherStudentRelationRepository {
+  private cachedRows?: {expiresAt: number; rows: TeacherStudentRelation[]};
+  private onMutationSuccess: () => void = () => undefined;
+
+  setMutationSuccessHandler(handler: () => void): void {
+    this.onMutationSuccess = handler;
+  }
+
+  private invalidateReadCache(): void {
+    this.cachedRows = undefined;
+  }
+
+  async getAll(filter?: (item: TeacherStudentRelation) => boolean): Promise<TeacherStudentRelation[]> {
+    let rows = this.cachedRows?.expiresAt && this.cachedRows.expiresAt > Date.now()
+      ? [...this.cachedRows.rows]
+      : undefined;
+    if (!rows) {
+      const response = await request({action: 'teacher-student-relation-list'});
+      if (!response || typeof response !== 'object'
+        || !Array.isArray((response as {data?: unknown}).data)
+        || !(response as {data: unknown[]}).data.every(isRemoteItem)) {
+        throw new Error('Supabase öğretmen-öğrenci ilişkisi listesi geçersiz.');
+      }
+      rows = (response as {data: RemoteItem[]}).data.map(mapTeacherStudentRelation);
+      this.cachedRows = {rows: [...rows], expiresAt: Date.now() + GOOGLE_SHEETS_READ_CACHE_TTL_MS};
+    }
+    return filter ? rows.filter(filter) : rows;
+  }
+
+  async getById(id: string): Promise<TeacherStudentRelation | null> {
+    return (await this.getAll((relation) => relation.id === id))[0] ?? null;
+  }
+
+  async create(item: Omit<TeacherStudentRelation, 'id'> & {id?: string}): Promise<TeacherStudentRelation> {
+    const response = await request({
+      action: 'teacher-student-relation-create',
+      data: {
+        teacherId: item.teacherId,
+        studentId: item.studentId,
+        relationType: item.relationType,
+      },
+    });
+    const row = extractOne(response);
+    if (!row) throw new Error('Supabase yeni öğretmen-öğrenci ilişkisi döndürmedi.');
+    this.invalidateReadCache();
+    this.onMutationSuccess();
+    return mapTeacherStudentRelation(row);
+  }
+
+  async update(id: string, updates: Partial<TeacherStudentRelation>): Promise<TeacherStudentRelation> {
+    const response = await request({
+      action: 'teacher-student-relation-update',
+      data: {
+        relationId: id,
+        ...(updates.isActive === undefined ? {} : {isActive: updates.isActive}),
+        ...(updates.relationType === undefined ? {} : {relationType: updates.relationType}),
+      },
+    });
+    const row = extractOne(response);
+    if (!row) throw new Error('Supabase güncellenen öğretmen-öğrenci ilişkisini döndürmedi.');
+    this.invalidateReadCache();
+    this.onMutationSuccess();
+    return mapTeacherStudentRelation(row);
+  }
+
+  async delete(id: string): Promise<boolean> {
+    const response = await request({
+      action: 'teacher-student-relation-delete',
+      data: {relationId: id},
+    });
+    if (!extractOne(response)) throw new Error('Supabase pasifleştirilen öğretmen-öğrenci ilişkisini döndürmedi.');
+    this.invalidateReadCache();
+    this.onMutationSuccess();
+    return true;
   }
 
   async getRelationsForTeacher(teacherId: string): Promise<TeacherStudentRelation[]> {
@@ -851,10 +919,9 @@ class GoogleTeacherStudentRelationRepository
   }
 
   async isTeacherLinkedToStudent(teacherId: string, studentId: string): Promise<boolean> {
-    const matches = await this.getAll((relation) =>
+    return (await this.getAll((relation) =>
       relation.teacherId === teacherId && relation.studentId === studentId && relation.isActive !== false
-    );
-    return matches.length > 0;
+    )).length > 0;
   }
 }
 

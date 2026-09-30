@@ -40,6 +40,61 @@ function createFixture() {
 }
 
 describe('Apps Script request-local sheet cache', () => {
+  it('does not include teacher-student relations in the Apps Script scoped snapshot source', () => {
+    const source = readFileSync('Code.gs', 'utf8');
+    const scopedEntities = source.match(/var SCOPED_SNAPSHOT_ENTITIES = \{([\s\S]*?)\n\};/);
+
+    expect(scopedEntities?.[1] ?? '').not.toContain('OgretmenOgrenciIliskileri');
+    expect(source).not.toContain('SCOPED_SNAPSHOT_ENTITIES.teacherStudentRelations');
+    expect(source).toContain('taskAuthorization.teacherStudentRelations');
+    expect(source).toContain('body.taskAuthorization');
+  });
+
+  it('uses the authorized current teacher profile when scoping Supabase relations', () => {
+    const vm = createContext({});
+    runInContext(readFileSync('Code.gs', 'utf8'), vm);
+    vm.getSpreadsheet = () => ({});
+    vm.validateScopeUser = () => ({});
+    vm.readSheetRecordsFast = (_spreadsheet: unknown, entity: string) => {
+      if (entity === 'Ogretmenler') {
+        return [{id: 'teacher-sheets-id', userId: 'teacher-user', organizationId: 'kurum-1'}];
+      }
+      if (entity === 'Ogrenciler') {
+        return [{id: 'student-current-id', userId: 'student-user', organizationId: 'kurum-1'}];
+      }
+      if (entity === 'TamamlananSayfalar') {
+        return [{id: 'page-1', studentId: 'student-current-id'}];
+      }
+      return [];
+    };
+
+    const relation = {
+      id: 'relation-1',
+      organizationId: 'kurum-1',
+      teacherId: 'teacher-current-id',
+      studentId: 'student-current-id',
+      relationType: 'PRIVATE_TUTOR',
+      isActive: true,
+    };
+    const snapshot = vm.buildScopedSnapshot(
+      {role: 'TEACHER', userId: 'teacher-user', organizationId: 'kurum-1'},
+      {
+        teacherProfile: {
+          id: 'teacher-current-id',
+          userId: 'teacher-user',
+          organizationId: 'kurum-1',
+          branchSubjectId: 'subject-1',
+        },
+        teacherStudentRelations: [relation],
+      },
+    ) as Record<string, unknown>;
+
+    expect(snapshot.teacherStudentRelations).toEqual([relation]);
+    expect(snapshot.studentCompletedPages).toEqual([
+      {id: 'page-1', studentId: 'student-current-id'},
+    ]);
+  });
+
   it('tracked initial snapshot omits Dersler and Kaynaklar while retaining other snapshot collections', () => {
     const vm = createContext({});
     runInContext(readFileSync('Code.gs', 'utf8'), vm);

@@ -20,6 +20,15 @@ const {
   deleteResourceTopic,
   readResources,
   readSubjects,
+  createTeacherStudentRelation,
+  deactivateTeacherStudentRelation,
+  executeTeacherStudentRelationCleanup,
+  getAuthorizedTeacherStudentScope,
+  listAuthorizedTeacherStudentRelations,
+  previewTeacherStudentRelationCleanup,
+  updateTeacherStudentRelation,
+  listAuthorizedTeacherClassRelations,
+  listClassResourceAssignments,
 } = vi.hoisted(() => ({
   requireSupabaseActor: vi.fn(),
   requireSupabaseAdminActor: vi.fn(),
@@ -37,6 +46,34 @@ const {
   readSubjects: vi.fn(async () => [{
     id: 'subject-1', name: 'Matematik', code: 'MAT', colorHex: '#2563EB', isCustom: false,
   }]),
+  createTeacherStudentRelation: vi.fn(),
+  deactivateTeacherStudentRelation: vi.fn(),
+  executeTeacherStudentRelationCleanup: vi.fn(),
+  getAuthorizedTeacherStudentScope: vi.fn(async () => ({relations: []})),
+  listAuthorizedTeacherStudentRelations: vi.fn(async () => []),
+  previewTeacherStudentRelationCleanup: vi.fn(),
+  updateTeacherStudentRelation: vi.fn(),
+  listAuthorizedTeacherClassRelations: vi.fn(async () => []),
+  listClassResourceAssignments: vi.fn(async () => []),
+}));
+vi.mock('../../api/_lib/supabaseTeacherStudentRelations.js', () => ({
+  createTeacherStudentRelation,
+  deactivateTeacherStudentRelation,
+  executeTeacherStudentRelationCleanup,
+  getAuthorizedTeacherStudentScope,
+  listAuthorizedTeacherStudentRelations,
+  previewTeacherStudentRelationCleanup,
+  updateTeacherStudentRelation,
+}));
+vi.mock('../../api/_lib/teacherClassRelations.js', () => ({
+  createTeacherClassRelation: vi.fn(),
+  deleteTeacherClassRelation: vi.fn(),
+  listAuthorizedTeacherClassRelations,
+}));
+vi.mock('../../api/_lib/classResourceAssignments.js', () => ({
+  createClassResourceAssignment: vi.fn(),
+  deactivateClassResourceAssignment: vi.fn(),
+  listClassResourceAssignments,
 }));
 vi.mock('../../api/_lib/supabaseActor.js', () => ({
   requireSupabaseActor,
@@ -80,6 +117,142 @@ function response(): MockResponse {
 }
 
 describe('/api/sheets', () => {
+  it('injects Supabase relations into the existing scopedSnapshot request', async () => {
+    vi.stubEnv('GOOGLE_SHEETS_API_TOKEN', 'test-token');
+    vi.stubEnv('GOOGLE_SHEETS_API_URL', 'https://example.test/apps-script');
+    requireSupabaseActor.mockResolvedValueOnce({
+      id: 'test-admin', organizationId: 'org-server', role: 'TEACHER', isActive: true,
+    });
+    const relation = {
+      id: 'relation-current',
+      organizationId: 'org-server',
+      teacherId: 'teacher-current',
+      studentId: 'student-current',
+      relationType: 'PRIVATE_TUTOR',
+      isActive: true,
+    };
+    getAuthorizedTeacherStudentScope.mockResolvedValueOnce({
+      relations: [relation],
+      teacherProfile: {
+        id: 'teacher-current',
+        organizationId: 'org-server',
+        userId: 'test-admin',
+        branchSubjectId: 'subject-current',
+      },
+    });
+    const fetchMock = vi.fn(() => Promise.resolve({
+      ok: true,
+      status: 200,
+      headers: {get: () => 'application/json'},
+      text: () => Promise.resolve(JSON.stringify({success: true, data: {teacherStudentRelations: []}})),
+    }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    const result = response();
+    await handler({
+      method: 'POST',
+      body: {action: 'scopedSnapshot', scope: {userId: 'test-admin'}},
+    }, result);
+
+    expect(result.statusCode).toBe(200);
+    expect(result.body).toMatchObject({data: {teacherStudentRelations: [relation]}});
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const forwarded = JSON.parse(String((fetchMock.mock.calls[0] as unknown[])[1]
+      && ((fetchMock.mock.calls[0] as unknown[])[1] as {body?: string}).body));
+    expect(forwarded.taskAuthorization).toMatchObject({
+      teacherStudentRelations: [relation],
+      teacherProfile: {
+        id: 'teacher-current',
+        organizationId: 'org-server',
+        userId: 'test-admin',
+        branchSubjectId: 'subject-current',
+      },
+    });
+  });
+
+  it('returns an empty relation list from Supabase in the existing scopedSnapshot response', async () => {
+    vi.stubEnv('GOOGLE_SHEETS_API_TOKEN', 'test-token');
+    getAuthorizedTeacherStudentScope.mockResolvedValueOnce({relations: []});
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve({
+      ok: true,
+      status: 200,
+      headers: {get: () => 'application/json'},
+      text: () => Promise.resolve(JSON.stringify({success: true, data: {}})),
+    })));
+
+    const result = response();
+    await handler({method: 'POST', body: {action: 'scopedSnapshot', scope: {userId: 'test-admin'}}}, result);
+
+    expect(result.statusCode).toBe(200);
+    expect(result.body).toMatchObject({data: {teacherStudentRelations: []}});
+  });
+
+  it('routes relation creation and deactivation to Supabase without forwarding to Apps Script', async () => {
+    const relation = {
+      id: 'relation-1',
+      organizationId: 'org-server',
+      teacherId: 'teacher-1',
+      studentId: 'student-1',
+      relationType: 'PRIVATE_TUTOR',
+      isActive: true,
+    };
+    requireSupabaseAdminActor.mockResolvedValue({
+      id: 'test-admin', organizationId: 'org-server', role: 'ADMIN', isActive: true,
+    });
+    createTeacherStudentRelation.mockResolvedValueOnce(relation);
+    deactivateTeacherStudentRelation.mockResolvedValueOnce({...relation, isActive: false});
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+
+    const createResult = response();
+    await handler({method: 'POST', body: {
+      action: 'teacher-student-relation-create',
+      data: {teacherId: 'teacher-1', studentId: 'student-1', relationType: 'PRIVATE_TUTOR'},
+    }}, createResult);
+    const deactivateResult = response();
+    await handler({method: 'POST', body: {
+      action: 'teacher-student-relation-deactivate',
+      data: {relationId: 'relation-1'},
+    }}, deactivateResult);
+
+    expect(createResult.statusCode).toBe(200);
+    expect(deactivateResult.statusCode).toBe(200);
+    expect(createTeacherStudentRelation).toHaveBeenCalledWith('test-admin', {
+      teacherId: 'teacher-1', studentId: 'student-1', relationType: 'PRIVATE_TUTOR',
+    });
+    expect(deactivateTeacherStudentRelation).toHaveBeenCalledWith('test-admin', 'relation-1');
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('routes institutional relation cleanup previews to Supabase', async () => {
+    const preview = {
+      operation: 'INSTITUTIONAL_RELATIONS_ALL',
+      organizationId: 'org-server',
+      targetCount: 0,
+      protectedPrivateTutorCount: 0,
+      protectedRecords: {},
+      planToken: 'preview-token',
+    };
+    previewTeacherStudentRelationCleanup.mockResolvedValueOnce(preview);
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+
+    const result = response();
+    await handler({method: 'POST', body: {
+      action: 'data-management-preview',
+      entity: 'OgretmenOgrenciIliskileri',
+      data: {operation: 'INSTITUTIONAL_RELATIONS_ALL'},
+    }}, result);
+
+    expect(result.statusCode).toBe(200);
+    expect(previewTeacherStudentRelationCleanup).toHaveBeenCalledWith(
+      'test-admin',
+      'INSTITUTIONAL_RELATIONS_ALL',
+      {teacherId: undefined, relationId: undefined, studentIds: undefined},
+    );
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
   it.each([
     'supabase-teacher-create',
     'supabase-teacher-archive',
