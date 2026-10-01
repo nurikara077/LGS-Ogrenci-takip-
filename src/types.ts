@@ -217,7 +217,7 @@ export interface TeacherResource {
   organizationId?: string;
   teacherId: string;
   resourceId: string;
-  assignedBy: string;
+  assignedBy: string | null;
   assignedAt: string;
   isActive: boolean;
   createdAt?: string;

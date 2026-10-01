@@ -46,7 +46,6 @@ var SNAPSHOT_SENSITIVE_KEYS = {
  * Sütun düzeni değişmez; filtreleme sayfa başlık adlarıyla yapılır.
  */
 var SCOPED_SNAPSHOT_ENTITIES = {
-  teacherResources: "OgretmenKaynakAtamalari",
   studentCompletedPages: "TamamlananSayfalar",
   weeklyPlans: "HaftalikPlanlar",
   dailyTasks: "Gorevler",
@@ -2619,11 +2618,6 @@ function buildScopedSnapshot(scope, suppliedTaskAuthorization) {
     }));
   }
 
-  var teacherResources = readSheetRecordsFast(
-    spreadsheet,
-    SCOPED_SNAPSHOT_ENTITIES.teacherResources
-  );
-
   var auditLogs = readSheetRecordsFast(
     spreadsheet,
     SCOPED_SNAPSHOT_ENTITIES.auditLogs
@@ -2641,7 +2635,7 @@ function buildScopedSnapshot(scope, suppliedTaskAuthorization) {
 
   if (resolved.isAdmin) {
     scopedRelations = relations;
-    scopedTeacherResources = teacherResources;
+    scopedTeacherResources = [];
     scopedAuditLogs = auditLogs;
     scopedNotifications = notifications;
   } else if (resolved.isTeacher) {
@@ -2651,14 +2645,7 @@ function buildScopedSnapshot(scope, suppliedTaskAuthorization) {
       teacherIds
     );
 
-    scopedTeacherResources = teacherResources.filter(function(row) {
-      return (
-        teacherIds.indexOf(
-          readScopeField(row, SCOPE_TEACHER_FIELDS)
-        ) !== -1 ||
-        readScopeField(row, SCOPE_ASSIGNER_FIELDS) === resolved.userId
-      );
-    });
+    scopedTeacherResources = [];
 
     scopedAuditLogs = filterRowsForScope(
       auditLogs,

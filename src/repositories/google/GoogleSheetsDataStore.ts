@@ -331,21 +331,22 @@ function mapTeacherStudentRelation(row: RemoteItem): TeacherStudentRelation {
 
 function mapTeacherResource(row: RemoteItem): TeacherResource {
   const organizationId = normalizeOrganizationId(
-    row.organizationId == null && row.institutionId == null && row.kurumId == null
+    row.organizationId == null && row.organization_id == null && row.institutionId == null && row.kurumId == null
       ? undefined
-      : String(row.organizationId ?? row.institutionId ?? row.kurumId),
+      : String(row.organizationId ?? row.organization_id ?? row.institutionId ?? row.kurumId),
   );
+  const assignedBy = row.assignedBy ?? row.assigned_by ?? row.atananId;
   return {
     id: String(row.id ?? row.ID ?? ''),
     institutionId: organizationId ?? 'kurum-1',
     organizationId,
-    teacherId: String(row.teacherId ?? row.ogretmenId ?? ''),
-    resourceId: String(row.resourceId ?? row.kaynakId ?? ''),
-    assignedBy: String(row.assignedBy ?? row.atananId ?? ''),
-    assignedAt: String(row.assignedAt ?? row.atanmaTarihi ?? new Date(0).toISOString()),
-    isActive: row.isActive == null ? true : parseBoolean(row.isActive),
-    createdAt: optionalText(row.createdAt),
-    updatedAt: optionalText(row.updatedAt),
+    teacherId: String(row.teacherId ?? row.teacher_id ?? row.ogretmenId ?? ''),
+    resourceId: String(row.resourceId ?? row.resource_id ?? row.kaynakId ?? ''),
+    assignedBy: assignedBy == null ? null : String(assignedBy),
+    assignedAt: String(row.assignedAt ?? row.assigned_at ?? row.atanmaTarihi ?? new Date(0).toISOString()),
+    isActive: row.isActive == null && row.is_active == null ? true : parseBoolean(row.isActive ?? row.is_active),
+    createdAt: optionalText(row.createdAt ?? row.created_at),
+    updatedAt: optionalText(row.updatedAt ?? row.updated_at),
   };
 }
 

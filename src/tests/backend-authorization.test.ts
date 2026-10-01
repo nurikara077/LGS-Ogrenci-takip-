@@ -7,9 +7,18 @@ import authHandler from '../../api/auth';
 import {issueSession, sessionUserId} from '../../api/_lib/session';
 import {createActorAssertion} from '../../api/_lib/actorAssertion';
 
-const {listClassResourceAssignmentsMock, listAuthorizedTeacherClassRelationsMock} = vi.hoisted(() => ({
+const {
+  listClassResourceAssignmentsMock,
+  listAuthorizedTeacherClassRelationsMock,
+  listTeacherResourceAssignmentsMock,
+  requireSupabaseActorMock,
+  getAuthorizedTeacherStudentScopeMock,
+} = vi.hoisted(() => ({
   listClassResourceAssignmentsMock: vi.fn(),
   listAuthorizedTeacherClassRelationsMock: vi.fn(),
+  listTeacherResourceAssignmentsMock: vi.fn(),
+  requireSupabaseActorMock: vi.fn(),
+  getAuthorizedTeacherStudentScopeMock: vi.fn(),
 }));
 const {
   createAuthUserWithCredentialMock,
@@ -31,6 +40,17 @@ vi.mock('../../api/_lib/classResourceAssignments', () => ({
 vi.mock('../../api/_lib/teacherClassRelations', () => ({
   listAuthorizedTeacherClassRelations: listAuthorizedTeacherClassRelationsMock,
 }));
+vi.mock('../../api/_lib/supabaseTeacherResourceAssignments.js', () => ({
+  listTeacherResourceAssignments: listTeacherResourceAssignmentsMock,
+}));
+vi.mock('../../api/_lib/supabaseActor.js', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../api/_lib/supabaseActor.js')>();
+  return {...actual, requireSupabaseActor: requireSupabaseActorMock};
+});
+vi.mock('../../api/_lib/supabaseTeacherStudentRelations.js', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../api/_lib/supabaseTeacherStudentRelations.js')>();
+  return {...actual, getAuthorizedTeacherStudentScope: getAuthorizedTeacherStudentScopeMock};
+});
 vi.mock('../../api/_lib/supabaseAuthRepository.js', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../api/_lib/supabaseAuthRepository.js')>();
   createAuthUserWithCredentialMock.mockImplementation(actual.createAuthUserWithCredential);
@@ -186,6 +206,17 @@ beforeEach(() => {
   findMustChangePasswordByUserIdMock.mockResolvedValue(false);
   listClassResourceAssignmentsMock.mockResolvedValue([]);
   listAuthorizedTeacherClassRelationsMock.mockResolvedValue([]);
+  listTeacherResourceAssignmentsMock.mockResolvedValue([]);
+  requireSupabaseActorMock.mockImplementation(async (userId: string) => ({
+    id: userId,
+    role: userId === 'teacher-a' ? 'TEACHER' : 'ADMIN',
+    organizationId: 'a',
+  }));
+  getAuthorizedTeacherStudentScopeMock.mockImplementation(async (actor: {id: string}) => ({
+    relations: actor.id === 'teacher-a'
+      ? [{id: 'rel-a', teacherId: 'ta', studentId: 'sa', organizationId: 'a', relationType: 'INSTITUTIONAL', isActive: true}]
+      : [],
+  }));
   vi.stubEnv('AUTH_SESSION_SECRET', 'local-test-secret');
   vi.stubEnv('GOOGLE_SHEETS_API_TOKEN', 'service-secret');
   vi.stubEnv('ACTOR_ASSERTION_SECRET', 'assertion-secret');

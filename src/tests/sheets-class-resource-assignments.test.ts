@@ -3,6 +3,10 @@ import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 const {
   sessionUserIdMock,
   createActorAssertionMock,
+  requireSupabaseActorMock,
+  getAuthorizedTeacherStudentScopeMock,
+  listTeacherResourceAssignmentsMock,
+  listAuthorizedStudentResourceAssignmentsMock,
   listClassResourceAssignmentsMock,
   createClassResourceAssignmentMock,
   deactivateClassResourceAssignmentMock,
@@ -12,6 +16,10 @@ const {
 } = vi.hoisted(() => ({
   sessionUserIdMock: vi.fn(),
   createActorAssertionMock: vi.fn(),
+  requireSupabaseActorMock: vi.fn(),
+  getAuthorizedTeacherStudentScopeMock: vi.fn(),
+  listTeacherResourceAssignmentsMock: vi.fn(),
+  listAuthorizedStudentResourceAssignmentsMock: vi.fn(),
   listClassResourceAssignmentsMock: vi.fn(),
   createClassResourceAssignmentMock: vi.fn(),
   deactivateClassResourceAssignmentMock: vi.fn(),
@@ -26,10 +34,23 @@ vi.mock('../../api/_lib/supabaseAuthRepository.js', async (importOriginal) => {
   return {...actual, findMustChangePasswordByUserId: async () => false};
 });
 vi.mock('../../api/_lib/actorAssertion.js', () => ({createActorAssertion: createActorAssertionMock}));
+vi.mock('../../api/_lib/supabaseActor.js', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../api/_lib/supabaseActor.js')>();
+  return {...actual, requireSupabaseActor: requireSupabaseActorMock};
+});
+vi.mock('../../api/_lib/supabaseTeacherStudentRelations.js', () => ({
+  getAuthorizedTeacherStudentScope: getAuthorizedTeacherStudentScopeMock,
+}));
 vi.mock('../../api/_lib/classResourceAssignments.js', () => ({
   listClassResourceAssignments: listClassResourceAssignmentsMock,
   createClassResourceAssignment: createClassResourceAssignmentMock,
   deactivateClassResourceAssignment: deactivateClassResourceAssignmentMock,
+}));
+vi.mock('../../api/_lib/supabaseTeacherResourceAssignments.js', () => ({
+  listTeacherResourceAssignments: listTeacherResourceAssignmentsMock,
+}));
+vi.mock('../../api/_lib/studentResourceAssignments.js', () => ({
+  listAuthorizedStudentResourceAssignments: listAuthorizedStudentResourceAssignmentsMock,
 }));
 vi.mock('../../api/_lib/teacherClassRelations.js', () => ({
   listAuthorizedTeacherClassRelations: listAuthorizedTeacherClassRelationsMock,
@@ -77,6 +98,14 @@ beforeEach(() => {
   vi.stubEnv('GOOGLE_SHEETS_API_URL', 'https://example.invalid/apps-script');
   sessionUserIdMock.mockReturnValue('session-admin');
   createActorAssertionMock.mockReturnValue('signed-assertion');
+  requireSupabaseActorMock.mockImplementation(async (userId: string) => ({
+    id: userId,
+    role: userId === 'session-teacher' ? 'TEACHER' : 'ADMIN',
+    organizationId: 'org-1',
+  }));
+  getAuthorizedTeacherStudentScopeMock.mockResolvedValue({relations: []});
+  listTeacherResourceAssignmentsMock.mockResolvedValue([]);
+  listAuthorizedStudentResourceAssignmentsMock.mockResolvedValue([]);
   listClassResourceAssignmentsMock.mockResolvedValue([assignment]);
   createClassResourceAssignmentMock.mockResolvedValue(assignment);
   deactivateClassResourceAssignmentMock.mockResolvedValue({...assignment, isActive: false});
@@ -294,7 +323,7 @@ describe('POST /api/sheets class resource assignment actions', () => {
     vi.stubGlobal('fetch', fetchMock);
     const res = response();
 
-    await handler(post({action: 'list', entity: 'Kaynaklar'}), res);
+    await handler(post({action: 'list', entity: 'Kurumlar'}), res);
 
     expect(fetchMock).toHaveBeenCalledOnce();
     expect(listClassResourceAssignmentsMock).not.toHaveBeenCalled();
@@ -339,6 +368,8 @@ describe('POST /api/sheets class resource assignment actions', () => {
     expect(forwarded.taskAuthorization).toEqual({
       teacherClassRelations: [currentRelation],
       classResourceAssignments: [currentAssignment],
+      teacherStudentRelations: [],
+      studentResourceAssignments: [],
     });
     expect(forwarded.taskAuthorization.teacherClassRelations).not.toContainEqual(
       expect.objectContaining({id: 'stale-sheet-relation'}),
@@ -373,6 +404,8 @@ describe('POST /api/sheets class resource assignment actions', () => {
     expect(forwarded.taskAuthorization).toEqual({
       teacherClassRelations: [],
       classResourceAssignments: [],
+      teacherStudentRelations: [],
+      studentResourceAssignments: [],
     });
     expect(res.statusCode).toBe(200);
   });

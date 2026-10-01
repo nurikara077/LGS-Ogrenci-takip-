@@ -45,7 +45,9 @@ describe('Apps Script request-local sheet cache', () => {
     const scopedEntities = source.match(/var SCOPED_SNAPSHOT_ENTITIES = \{([\s\S]*?)\n\};/);
 
     expect(scopedEntities?.[1] ?? '').not.toContain('OgretmenOgrenciIliskileri');
+    expect(scopedEntities?.[1] ?? '').not.toContain('OgretmenKaynakAtamalari');
     expect(source).not.toContain('SCOPED_SNAPSHOT_ENTITIES.teacherStudentRelations');
+    expect(source).not.toContain('SCOPED_SNAPSHOT_ENTITIES.teacherResources');
     expect(source).toContain('taskAuthorization.teacherStudentRelations');
     expect(source).toContain('taskAuthorization.studentResourceAssignments');
     expect(source).not.toContain('rows("OgrenciKaynakAtamalari")');
@@ -107,6 +109,7 @@ describe('Apps Script request-local sheet cache', () => {
     expect(snapshot.studentCompletedPages).toEqual([
       {id: 'page-1', studentId: 'student-current-id'},
     ]);
+    expect(snapshot.teacherResources).toEqual([]);
   });
 
   it('initial snapshot omits Sheets assignment reads while retaining its empty property and other collections', () => {

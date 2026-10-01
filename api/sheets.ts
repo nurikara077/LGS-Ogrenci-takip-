@@ -32,6 +32,12 @@ import {readSubjects} from './_lib/supabaseSubjectsRepository.js';
 import {createResourceTopic, deleteResourceTopic, updateResourceTopic} from './_lib/supabaseResourceTopicsRepository.js';
 import {createTeacher, archiveTeacher, readTeacherDirectory, readTeacherProfiles} from './_lib/supabaseTeachersRepository.js';
 import {
+  assignTeacherResource,
+  deactivateTeacherResourceAssignment,
+  getTeacherResourceAssignment,
+  listTeacherResourceAssignments,
+} from './_lib/supabaseTeacherResourceAssignments.js';
+import {
   createStudentResourceBatch,
   deleteStudentResourceAssignment,
   executeStudentResourceAssignmentCleanup,
@@ -398,6 +404,89 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         return res.status(400).json({success: false, error: 'Geçersiz öğrenci kaynak atama bilgisi.'});
       }
       return res.status(502).json({success: false, error: 'Öğrenci kaynak atama işlemi tamamlanamadı.'});
+    }
+  }
+  if (
+    body.entity === 'OgretmenKaynakAtamalari'
+    && ['list', 'get', 'create', 'update', 'delete'].includes(String(body.action))
+  ) {
+    res.setHeader('Cache-Control', 'no-store');
+    try {
+      if (body.action === 'list') {
+        return res.status(200).json({
+          success: true,
+          data: await listTeacherResourceAssignments(actorId),
+        });
+      }
+      if (body.action === 'get') {
+        if (typeof body.id !== 'string' || !body.id.trim()) {
+          return res.status(400).json({success: false, error: 'assignmentId is required.'});
+        }
+        return res.status(200).json({
+          success: true,
+          data: await getTeacherResourceAssignment(actorId, body.id),
+        });
+      }
+      if (body.action === 'create') {
+        const data = body.data && typeof body.data === 'object' && !Array.isArray(body.data)
+          ? body.data as Record<string, unknown>
+          : {};
+        if (
+          typeof data.teacherId !== 'string'
+          || !data.teacherId.trim()
+          || typeof data.resourceId !== 'string'
+          || !data.resourceId.trim()
+        ) {
+          return res.status(400).json({success: false, error: 'teacherId and resourceId are required.'});
+        }
+        return res.status(200).json({
+          success: true,
+          data: await assignTeacherResource(actorId, {
+            teacherId: data.teacherId,
+            resourceId: data.resourceId,
+          }),
+        });
+      }
+      if (body.action === 'update') {
+        const data = body.data && typeof body.data === 'object' && !Array.isArray(body.data)
+          ? body.data as Record<string, unknown>
+          : {};
+        if (typeof body.id !== 'string' || !body.id.trim()) {
+          return res.status(400).json({success: false, error: 'assignmentId is required.'});
+        }
+        if (
+          data.isActive !== false
+          || Object.keys(data).some((key) => key !== 'isActive' && key !== 'updatedAt')
+          || (data.updatedAt !== undefined && typeof data.updatedAt !== 'string')
+        ) {
+          return res.status(400).json({success: false, error: 'Only assignment deactivation is supported.'});
+        }
+        return res.status(200).json({
+          success: true,
+          data: await deactivateTeacherResourceAssignment(actorId, body.id),
+        });
+      }
+      return res.status(405).json({
+        success: false,
+        error: 'Physical deletion of teacher resource assignments is not supported.',
+      });
+    } catch (error) {
+      if (error instanceof SupabaseActorAuthenticationError) {
+        return res.status(403).json({success: false, error: 'Bu işlem için yetkili aktif bir hesap gerekir.'});
+      }
+      const message = error instanceof Error ? error.message : '';
+      if (message.includes('was not found')) {
+        return res.status(404).json({success: false, error: 'Öğretmen kaynak ataması veya hedef kayıt bulunamadı.'});
+      }
+      if (
+        message.includes('is required')
+        || message.includes('cannot receive')
+        || message.includes('cannot be assigned')
+        || message.includes('only be assigned')
+      ) {
+        return res.status(400).json({success: false, error: 'Geçersiz öğretmen kaynak atama bilgisi.'});
+      }
+      return res.status(502).json({success: false, error: 'Supabase öğretmen kaynak ataması işlemi tamamlanamadı.'});
     }
   }
   if (
@@ -937,6 +1026,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     Awaited<ReturnType<typeof listAuthorizedTeacherClassRelations>> | undefined;
   let authorizedClassResourceAssignments:
     Awaited<ReturnType<typeof listClassResourceAssignments>> | undefined;
+  let authorizedTeacherResourceAssignments:
+    Awaited<ReturnType<typeof listTeacherResourceAssignments>> | undefined;
   let authorizedStudentResourceAssignments:
     Awaited<ReturnType<typeof listAuthorizedStudentResourceAssignments>> | undefined;
 
@@ -995,6 +1086,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           if (body.action === 'scopedSnapshot') {
             authorizedClassResourceAssignments = await listClassResourceAssignments(actorId);
             taskAuthorization.classResourceAssignments = authorizedClassResourceAssignments;
+            authorizedTeacherResourceAssignments = await listTeacherResourceAssignments(actorId);
           }
         }
       } catch (error) {
@@ -1063,14 +1155,12 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       });
     }
     if (body.action === 'snapshot' && payload && typeof payload === 'object') {
-      const data = (payload as {
-        data?: {
-          users?: Array<Record<string, unknown>>;
-          scope?: unknown;
-          teacherProfiles?: unknown;
-        };
-      }).data;
-      const actor = data?.users?.find((user) => user.id === actorId);
+      const data = (payload as {data?: Record<string, unknown>}).data;
+      const sheetUsers = Array.isArray(data?.users)
+        ? data.users.filter((user): user is Record<string, unknown> =>
+            Boolean(user) && typeof user === 'object' && !Array.isArray(user))
+        : [];
+      const actor = sheetUsers.find((user) => user.id === actorId);
       if (!data || !actor) return res.status(409).json({success: false, error: 'Session scope unavailable.'});
       data.teacherClassRelations = authorizedTeacherClassRelations ?? [];
       const organization = String(actor.organizationId || actor.institutionId || actor.kurumId || 'kurum-1').trim().toLowerCase();
@@ -1084,7 +1174,6 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       }
       try {
         const teacherDirectory = await readTeacherDirectory(supabaseActor);
-        const sheetUsers = Array.isArray(data.users) ? data.users : [];
         data.users = [
           ...sheetUsers.filter((user) => user.role !== 'TEACHER'),
           ...teacherDirectory.users,
@@ -1110,6 +1199,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       if (body.action === 'scopedSnapshot' && data && typeof data === 'object' && !Array.isArray(data)) {
         (data as Record<string, unknown>).classResourceAssignments =
           authorizedClassResourceAssignments ?? [];
+        (data as Record<string, unknown>).teacherResources =
+          authorizedTeacherResourceAssignments ?? [];
       }
     }
     if (body.action === 'snapshot' && payload && typeof payload === 'object') {

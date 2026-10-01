@@ -174,7 +174,7 @@ interface AppContextType {
     teacherId?: string,
     options?: { relationId?: string; studentIds?: string[] },
   ) => Promise<DataManagementResult>;
-  assignResourceToTeacher: (resourceId: string, teacherId: string, assignedBy?: string) => TeacherResource;
+  assignResourceToTeacher: (resourceId: string, teacherId: string, assignedBy?: string) => Promise<TeacherResource>;
   unassignResourceFromTeacher: (resourceId: string, teacherId: string) => void;
   canTeacherAccessResource: (teacherUserIdOrId: string, resourceId: string) => boolean;
   getTeacherAssignedResources: (teacherUserIdOrId: string) => Resource[];
@@ -2201,13 +2201,81 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   // FAZ 4: Institutional Resource & Teacher Authorization
-  const assignResourceToTeacher = (
+  const assignResourceToTeacher = async (
     resourceId: string,
     teacherId: string,
     assignedBy?: string
-  ): TeacherResource => {
+  ): Promise<TeacherResource> => {
     assertResourceAssignmentAdmin(currentUser);
-    throw new Error('Manuel öğretmen kaynak ataması artık desteklenmiyor.');
+    const assignerUser = assignedBy ? users.find((user) => user.id === assignedBy) : currentUser;
+    if (assignerUser && assignerUser.role !== 'INSTITUTE_ADMIN') {
+      throw new Error('Yalnızca kurum yöneticisi öğretmenlere kaynak atayabilir.');
+    }
+
+    const resource = resources.find((item) => item.id === resourceId);
+    if (!resource) throw new Error('Kaynak bulunamadı.');
+    if (resource.isArchived || resource.isDeleted || resource.status === 'ARCHIVED') {
+      throw new Error('Arşivlenmiş bir kaynak öğretmene atanamaz.');
+    }
+
+    const teacher = teacherProfiles.find((item) => item.id === teacherId || item.userId === teacherId);
+    if (!teacher) throw new Error('Öğretmen profili bulunamadı.');
+    const teacherUser = users.find((user) => user.id === teacher.userId);
+    const targetOrganizationId = normalizeOrganizationId(teacher.organizationId ?? teacherUser?.organizationId)
+      ?? normalizeOrganizationId(currentUser.organizationId)
+      ?? CANONICAL_ORGANIZATION_ID;
+    if (
+      !isResourceVisibleForOrganization(resource, targetOrganizationId)
+      || !organizationIdsMatch(targetOrganizationId, currentUser.organizationId)
+    ) {
+      throw new Error('Farklı bir kuruma ait kaynak atanamaz.');
+    }
+    if (teacher.branchSubjectId && resource.subjectId && teacher.branchSubjectId !== resource.subjectId) {
+      throw new Error('Bir kaynak yalnızca kendi branşındaki öğretmenlere atanabilir.');
+    }
+
+    const existing = teacherResources.find((assignment) =>
+      assignment.teacherId === teacher.id && assignment.resourceId === resourceId
+    );
+    const now = new Date().toISOString();
+    const assignment: TeacherResource = existing
+      ? {...existing, isActive: true, assignedBy: currentUser.id, assignedAt: now, updatedAt: now}
+      : {
+          id: `tr-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+          institutionId: targetOrganizationId,
+          organizationId: targetOrganizationId,
+          teacherId: teacher.id,
+          resourceId,
+          assignedBy: currentUser.id,
+          assignedAt: now,
+          isActive: true,
+          createdAt: now,
+          updatedAt: now,
+        };
+    setTeacherResources((previous) => existing
+      ? previous.map((item) => item.id === existing.id ? assignment : item)
+      : [...previous, assignment]);
+
+    const persisted = await persistScopedCreateAndReturn('teacherResources', assignment, () => {
+      setTeacherResources((previous) => existing
+        ? previous.map((item) => item.id === existing.id ? existing : item)
+        : previous.filter((item) => item.id !== assignment.id));
+    });
+    setTeacherResources((previous) => existing
+      ? previous.map((item) => item.id === existing.id ? persisted : item)
+      : previous.map((item) => item.id === assignment.id ? persisted : item));
+
+    addAuditLog({
+      actorId: currentUser.id,
+      actorName: currentUser.fullName,
+      actorRole: currentUser.role,
+      action: 'RESOURCE_ASSIGNED_TO_TEACHER',
+      targetType: 'TEACHER_RESOURCE',
+      targetId: resourceId,
+      newValue: {teacherId: teacher.id, resourceId, assignedBy: currentUser.id},
+      note: `"${resource.title}" kaynağı ${teacherUser?.fullName || 'öğretmene'} atandı.`,
+    });
+    return persisted;
   };
 
   const unassignResourceFromTeacher = (resourceId: string, teacherId: string) => {
@@ -2231,7 +2299,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       )
     );
 
-    // Bootstrap V3: pasifleştirme Google Sheets'e yazılır.
+    // Bootstrap V3: pasifleştirme mevcut kapsamlı yazma yolundan Supabase'e gider.
     affectedAssignments
       .filter((assignment) => assignment.isActive !== false)
       .forEach((assignment) => {

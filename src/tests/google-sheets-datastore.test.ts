@@ -43,6 +43,48 @@ describe('GoogleSheetsDataStore', () => {
     }));
   });
 
+  it('scoped snapshotta Supabase teacher-resource alanlarını ve nullable assigned_by değerini map eder', async () => {
+    const scope = {
+      role: 'INSTITUTE_ADMIN' as const,
+      userId: 'admin-1',
+      organizationId: 'org-1',
+    };
+    const fetchMock = vi.fn((_url: string, _options?: RequestInit) => response({
+      success: true,
+      data: {
+        scope,
+        teacherResources: [{
+          id: 'tr-1',
+          organization_id: 'org-1',
+          teacher_id: 'teacher-1',
+          resource_id: 'resource-1',
+          assigned_by: null,
+          is_active: false,
+          assigned_at: '2026-10-01T08:00:00.000Z',
+          created_at: '2026-10-01T08:00:00.000Z',
+          updated_at: '2026-10-01T08:00:00.000Z',
+        }],
+      },
+    }));
+    vi.stubGlobal('fetch', fetchMock);
+    const store = new GoogleSheetsDataStore(fallback);
+
+    await expect(store.getScopedSnapshot(scope)).resolves.toMatchObject({
+      teacherResources: [{
+        id: 'tr-1',
+        organizationId: 'kurum-1',
+        institutionId: 'kurum-1',
+        teacherId: 'teacher-1',
+        resourceId: 'resource-1',
+        assignedBy: null,
+        isActive: false,
+      }],
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(JSON.parse(String(fetchMock.mock.calls[0]?.[1] && (fetchMock.mock.calls[0]?.[1] as RequestInit).body)))
+      .toEqual({action: 'scopedSnapshot', scope});
+  });
+
   it('tek snapshot isteğiyle dokuz Google koleksiyonunu map eder', async () => {
     const fetchMock = vi.fn(() => response({
       success: true,

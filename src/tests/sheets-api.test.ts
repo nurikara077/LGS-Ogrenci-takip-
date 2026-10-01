@@ -31,6 +31,10 @@ const {
   deleteTeacherClassRelation,
   listAuthorizedTeacherClassRelations,
   listClassResourceAssignments,
+  assignTeacherResource,
+  deactivateTeacherResourceAssignment,
+  getTeacherResourceAssignment,
+  listTeacherResourceAssignments,
   createStudentResourceBatch,
   listAuthorizedStudentResourceAssignments,
   updateStudentResourceAssignment,
@@ -63,6 +67,10 @@ const {
   deleteTeacherClassRelation: vi.fn(),
   listAuthorizedTeacherClassRelations: vi.fn(async () => []),
   listClassResourceAssignments: vi.fn(async () => []),
+  assignTeacherResource: vi.fn(),
+  deactivateTeacherResourceAssignment: vi.fn(),
+  getTeacherResourceAssignment: vi.fn(),
+  listTeacherResourceAssignments: vi.fn(async () => []),
   createStudentResourceBatch: vi.fn(),
   listAuthorizedStudentResourceAssignments: vi.fn(async () => []),
   updateStudentResourceAssignment: vi.fn(),
@@ -108,6 +116,12 @@ vi.mock('../../api/_lib/classResourceAssignments.js', () => ({
   deactivateClassResourceAssignment: vi.fn(),
   listClassResourceAssignments,
 }));
+vi.mock('../../api/_lib/supabaseTeacherResourceAssignments.js', () => ({
+  assignTeacherResource,
+  deactivateTeacherResourceAssignment,
+  getTeacherResourceAssignment,
+  listTeacherResourceAssignments,
+}));
 vi.mock('../../api/_lib/supabaseActor.js', () => ({
   requireSupabaseActor,
   requireSupabaseAdminActor,
@@ -150,6 +164,80 @@ function response(): MockResponse {
 }
 
 describe('/api/sheets', () => {
+  it('serves teacher-resource list and item reads from Supabase', async () => {
+    const assignment = {
+      id: 'tr-1',
+      organizationId: 'org-server',
+      teacherId: 'teacher-1',
+      resourceId: 'resource-1',
+      assignedBy: null,
+      isActive: false,
+    };
+    listTeacherResourceAssignments.mockResolvedValueOnce([assignment] as never);
+    const listResult = response();
+    await handler({method: 'POST', body: {action: 'list', entity: 'OgretmenKaynakAtamalari'}}, listResult);
+    expect(listResult.statusCode).toBe(200);
+    expect(listResult.body).toEqual({success: true, data: [assignment]});
+
+    getTeacherResourceAssignment.mockResolvedValueOnce(assignment as never);
+    const getResult = response();
+    await handler({method: 'POST', body: {action: 'get', entity: 'OgretmenKaynakAtamalari', id: 'tr-1'}}, getResult);
+    expect(getResult.statusCode).toBe(200);
+    expect(getResult.body).toEqual({success: true, data: assignment});
+    expect(listTeacherResourceAssignments).toHaveBeenCalledWith('test-admin');
+    expect(getTeacherResourceAssignment).toHaveBeenCalledWith('test-admin', 'tr-1');
+  });
+
+  it('validates teacher-resource writes and rejects physical deletion', async () => {
+    assignTeacherResource.mockResolvedValueOnce({
+      id: 'tr-new', teacherId: 'teacher-1', resourceId: 'resource-1', assignedBy: 'test-admin',
+    } as never);
+    const createResult = response();
+    await handler({
+      method: 'POST',
+      body: {
+        action: 'create',
+        entity: 'OgretmenKaynakAtamalari',
+        data: {teacherId: 'teacher-1', resourceId: 'resource-1', organizationId: 'forged-org', assignedBy: 'forged-user'},
+      },
+    }, createResult);
+    expect(createResult.statusCode).toBe(200);
+    expect(assignTeacherResource).toHaveBeenCalledWith('test-admin', {
+      teacherId: 'teacher-1',
+      resourceId: 'resource-1',
+    });
+
+    const invalidCreate = response();
+    await handler({
+      method: 'POST',
+      body: {action: 'create', entity: 'OgretmenKaynakAtamalari', data: {teacherId: 'teacher-1'}},
+    }, invalidCreate);
+    expect(invalidCreate.statusCode).toBe(400);
+
+    deactivateTeacherResourceAssignment.mockResolvedValueOnce({id: 'tr-new', isActive: false} as never);
+    const updateResult = response();
+    await handler({
+      method: 'POST',
+      body: {action: 'update', entity: 'OgretmenKaynakAtamalari', id: 'tr-new', data: {isActive: false}},
+    }, updateResult);
+    expect(updateResult.statusCode).toBe(200);
+    expect(deactivateTeacherResourceAssignment).toHaveBeenCalledWith('test-admin', 'tr-new');
+
+    const invalidUpdate = response();
+    await handler({
+      method: 'POST',
+      body: {action: 'update', entity: 'OgretmenKaynakAtamalari', id: 'tr-new', data: {isActive: true}},
+    }, invalidUpdate);
+    expect(invalidUpdate.statusCode).toBe(400);
+
+    const deleteResult = response();
+    await handler({
+      method: 'POST',
+      body: {action: 'delete', entity: 'OgretmenKaynakAtamalari', id: 'tr-new'},
+    }, deleteResult);
+    expect(deleteResult.statusCode).toBe(405);
+  });
+
   it('injects Supabase teacher-class relations into the existing snapshot response', async () => {
     vi.stubEnv('GOOGLE_SHEETS_API_TOKEN', 'test-token');
     vi.stubEnv('GOOGLE_SHEETS_API_URL', 'https://example.test/apps-script');
@@ -404,7 +492,18 @@ describe('/api/sheets', () => {
         userId: 'test-admin',
         branchSubjectId: 'subject-current',
       },
-    });
+    } as never);
+    listTeacherResourceAssignments.mockResolvedValueOnce([{
+      id: 'tr-current',
+      organizationId: 'org-server',
+      teacherId: 'teacher-current',
+      resourceId: 'resource-current',
+      assignedBy: null,
+      isActive: true,
+      assignedAt: '2026-10-01T08:00:00.000Z',
+      createdAt: '2026-10-01T08:00:00.000Z',
+      updatedAt: '2026-10-01T08:00:00.000Z',
+    }] as never);
     const fetchMock = vi.fn(() => Promise.resolve({
       ok: true,
       status: 200,
@@ -420,7 +519,12 @@ describe('/api/sheets', () => {
     }, result);
 
     expect(result.statusCode).toBe(200);
-    expect(result.body).toMatchObject({data: {teacherStudentRelations: [relation]}});
+    expect(result.body).toMatchObject({
+      data: {
+        teacherStudentRelations: [relation],
+        teacherResources: [{id: 'tr-current', assignedBy: null}],
+      },
+    });
     expect(fetchMock).toHaveBeenCalledTimes(1);
     const forwarded = JSON.parse(String((fetchMock.mock.calls[0] as unknown[])[1]
       && ((fetchMock.mock.calls[0] as unknown[])[1] as {body?: string}).body));
