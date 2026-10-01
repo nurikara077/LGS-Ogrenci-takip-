@@ -309,15 +309,11 @@ export const WeeklyPlanner: React.FC<WeeklyPlannerProps> = ({ initialStudentId }
         currentP = pEnd + 1;
 
         await addDailyTask({
-          ...(weeklyPlans.find((plan) =>
-            plan.studentId === selectedStudentId
-            && plan.weekStartDate === DEFAULT_SIMULATION_WEEK_START
-          )?.id ? {
-            weeklyPlanId: weeklyPlans.find((plan) =>
-              plan.studentId === selectedStudentId
-              && plan.weekStartDate === DEFAULT_SIMULATION_WEEK_START
-            )?.id
-          } : {}),
+          // weeklyPlanId intentionally omitted: WeeklyPlan rows are not
+          // persisted in the Supabase `weekly_plans` table today, so forwarding
+          // a locally-computed/stale plan id here previously risked an FK
+          // violation in the Supabase task repository (final cutover decision:
+          // STOP_PERSISTING_PLAN_AND_USE_NULL).
           studentId: selectedStudentId,
           teacherId: currentTeacherProfile?.id || 'tp-ahmet',
           subjectId: subId,

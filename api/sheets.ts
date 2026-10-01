@@ -68,6 +68,15 @@ import {
   listSupabaseCompletedPages,
   recomputeSupabaseCompletedPages,
 } from './_lib/supabaseCompletedPagesRepository.js';
+import {
+  createSupabaseNotification,
+  listSupabaseNotifications,
+  markAllSupabaseNotificationsRead,
+  markSupabaseNotificationRead,
+  SupabaseNotificationError,
+} from './_lib/supabaseNotificationsRepository.js';
+import {createSupabaseClass, ClassCreationError} from './_lib/supabaseClassesRepository.js';
+import {updateSupabaseStudentProfile, StudentCreationRequestError} from './_lib/supabaseStudentsRepository.js';
 
 type VercelRequest = { method?: string; body?: unknown; headers?: Record<string, string | string[] | undefined> };
 type VercelResponse = {
@@ -128,6 +137,8 @@ const SUPABASE_WRITE_ACTIONS = new Set([
   'supabase-resource-topic-create',
   'supabase-resource-topic-update',
   'supabase-resource-topic-delete',
+  'supabase-class-create',
+  'supabase-student-profile-update',
 ]);
 
 function errorMessage(error: unknown): string {
@@ -338,6 +349,50 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       return res.status(502).json({success: false, error: 'Supabase completed pages read failed.'});
     }
   }
+  if (typeof specialAction === 'string' && specialAction.startsWith('notification-')) {
+    res.setHeader('Cache-Control', 'no-store');
+    const data = body.data && typeof body.data === 'object' && !Array.isArray(body.data)
+      ? body.data as Record<string, unknown>
+      : {};
+    try {
+      if (specialAction === 'notification-list') {
+        return res.status(200).json({success: true, data: await listSupabaseNotifications(actorId)});
+      }
+      if (specialAction === 'notification-create') {
+        if (typeof data.userId !== 'string' || typeof data.title !== 'string' || typeof data.type !== 'string') {
+          return res.status(400).json({success: false, error: 'userId, title ve type zorunludur.'});
+        }
+        const notification = await createSupabaseNotification(actorId, {
+          userId: data.userId,
+          title: data.title,
+          message: typeof data.message === 'string' ? data.message : undefined,
+          type: data.type,
+        });
+        return res.status(200).json({success: true, data: notification});
+      }
+      if (specialAction === 'notification-mark-read') {
+        if (typeof data.notificationId !== 'string' || !data.notificationId.trim()) {
+          return res.status(400).json({success: false, error: 'notificationId zorunludur.'});
+        }
+        const notification = await markSupabaseNotificationRead(actorId, data.notificationId);
+        return res.status(200).json({success: true, data: notification});
+      }
+      if (specialAction === 'notification-mark-all-read') {
+        const updatedCount = await markAllSupabaseNotificationsRead(actorId);
+        return res.status(200).json({success: true, data: {updatedCount}});
+      }
+      return res.status(400).json({success: false, error: 'Unsupported notification action.'});
+    } catch (error) {
+      if (error instanceof SupabaseActorAuthenticationError) {
+        return res.status(403).json({success: false, error: 'An active authenticated account is required.'});
+      }
+      if (error instanceof SupabaseNotificationError) {
+        return res.status(error.status).json({success: false, error: error.message});
+      }
+      console.error('SUPABASE_NOTIFICATION_REQUEST_FAILED');
+      return res.status(502).json({success: false, error: 'Supabase notification operation failed.'});
+    }
+  }
   if (body.entity === 'Gorevler') {
     return res.status(410).json({
       success: false,
@@ -354,6 +409,24 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     return res.status(410).json({
       success: false,
       error: 'Google Sheets completed page access is retired; use the Supabase completed page API.',
+    });
+  }
+  if (body.entity === 'Bildirimler') {
+    return res.status(410).json({
+      success: false,
+      error: 'Google Sheets notification access is retired; use the Supabase notification API.',
+    });
+  }
+  if (body.entity === 'IslemKayitlari') {
+    return res.status(410).json({
+      success: false,
+      error: 'Audit log Sheets access has been retired; this feature is no longer served at runtime.',
+    });
+  }
+  if (body.entity === 'UygulamaAyarlari') {
+    return res.status(410).json({
+      success: false,
+      error: 'App settings Sheets access has been retired; no runtime caller remains for this path.',
     });
   }
   if (specialAction === 'authCredentialMigrationDiagnostic') {
@@ -771,6 +844,27 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           await deleteResourceTopic(actorId, data.topicId);
           return res.status(200).json({success: true, data: {topicId: data.topicId, deleted: true}});
         }
+        if (specialAction === 'supabase-class-create') {
+          if (typeof data.name !== 'string' || typeof data.gradeLevel !== 'number') {
+            return res.status(400).json({success: false, error: 'name ve gradeLevel zorunludur.'});
+          }
+          const createdClass = await createSupabaseClass(actorId, {
+            name: data.name,
+            gradeLevel: data.gradeLevel,
+            academicYear: typeof data.academicYear === 'string' ? data.academicYear : undefined,
+          });
+          return res.status(200).json({success: true, data: {class: createdClass}});
+        }
+        if (specialAction === 'supabase-student-profile-update') {
+          if (typeof data.studentId !== 'string' || !data.studentId.trim()) {
+            return res.status(400).json({success: false, error: 'studentId zorunludur.'});
+          }
+          const studentProfile = await updateSupabaseStudentProfile(actorId, data.studentId, {
+            classId: data.classId === null ? null : typeof data.classId === 'string' ? data.classId : undefined,
+            studentNumber: typeof data.studentNumber === 'string' ? data.studentNumber : undefined,
+          });
+          return res.status(200).json({success: true, data: {studentProfile}});
+        }
         if (typeof data.resourceId !== 'string' || !data.resourceId.trim()) {
           return res.status(400).json({success: false, error: 'resourceId zorunludur.'});
         }
@@ -782,6 +876,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           || (error instanceof Error && error.message === 'ADMIN role required.')
         ) {
           return res.status(403).json({success: false, error: 'Bu işlem için ADMIN yetkisi gerekir.'});
+        }
+        if (error instanceof ClassCreationError || error instanceof StudentCreationRequestError) {
+          return res.status(error.statusCode).json({success: false, error: error.message});
         }
         return res.status(502).json({success: false, error: 'Supabase write işlemi tamamlanamadı.'});
       }
@@ -1267,7 +1364,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     const scopedCompletedPagesPromise = body.action === 'scopedSnapshot'
       ? listSupabaseCompletedPages(actorId)
       : Promise.resolve(undefined);
-    const [upstream, scopedTasks, scopedStudyRecords, scopedCompletedPages] = await Promise.all([
+    const scopedNotificationsPromise = body.action === 'scopedSnapshot'
+      ? listSupabaseNotifications(actorId).catch(() => [])
+      : Promise.resolve(undefined);
+    const [upstream, scopedTasks, scopedStudyRecords, scopedCompletedPages, scopedNotifications] = await Promise.all([
       fetch(process.env.GOOGLE_SHEETS_API_URL || DEFAULT_APPS_SCRIPT_URL, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -1287,6 +1387,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       scopedTasksPromise,
       scopedStudyRecordsPromise,
       scopedCompletedPagesPromise,
+      scopedNotificationsPromise,
     ]);
     const contentType = upstream.headers?.get('content-type') || '';
     const text = await upstream.text();
@@ -1369,6 +1470,12 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         (data as Record<string, unknown>).studyRecords = scopedStudyRecords ?? [];
         (data as Record<string, unknown>).studentCompletedPages = scopedCompletedPages ?? [];
         (data as Record<string, unknown>).completedPagesSource = 'SUPABASE';
+        // Notifications are now Supabase-sourced only; audit logs and app settings
+        // are retired runtime features (REMOVE_RUNTIME_FEATURE / REMOVE_DEAD_PATH
+        // decisions) so any Sheets-origin values returned upstream are discarded.
+        (data as Record<string, unknown>).notifications = scopedNotifications ?? [];
+        (data as Record<string, unknown>).auditLogs = [];
+        (data as Record<string, unknown>).appSettings = [];
       }
     }
     if (body.action === 'snapshot' && payload && typeof payload === 'object') {

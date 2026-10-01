@@ -8,7 +8,7 @@ import {
   SupabaseAuthRepositoryError,
   type SupabaseAuthUser,
 } from './supabaseAuthRepository.js';
-import {requireSupabaseActor, type SupabaseActor} from './supabaseActor.js';
+import {requireSupabaseActor, requireSupabaseAdminActor, type SupabaseActor} from './supabaseActor.js';
 import {getSupabaseServerClient} from './supabase.js';
 
 const MAX_AUTOMATIC_EMAIL_ATTEMPTS = 5;
@@ -288,5 +288,73 @@ export async function createSupabaseStudent(
       organizationId: actor.organizationId,
     },
     relation,
+  };
+}
+
+export type UpdateSupabaseStudentProfileInput = {
+  classId?: string | null;
+  studentNumber?: string;
+};
+
+// Only fields with a proven Supabase `students` column are persisted here
+// (class_id, student_number). `notes`/`parentPhone` have no backing column in
+// production today and are intentionally left unpersisted, matching student
+// creation's existing behavior, to avoid inventing schema that was not confirmed.
+export async function updateSupabaseStudentProfile(
+  sessionUserId: string,
+  studentId: string,
+  updates: UpdateSupabaseStudentProfileInput,
+): Promise<StudentProfile> {
+  const actor = await requireSupabaseAdminActor(sessionUserId);
+  const normalizedStudentId = requiredValue(studentId, 'studentId');
+
+  const {data: existing, error: lookupError} = await getSupabaseServerClient()
+    .from('students')
+    .select('id,organization_id,user_id,class_id,student_number,is_active')
+    .eq('id', normalizedStudentId)
+    .eq('organization_id', actor.organizationId)
+    .maybeSingle();
+  if (lookupError) throw new SupabaseAuthRepositoryError();
+  if (!isRecord(existing)
+    || existing.id !== normalizedStudentId
+    || existing.organization_id !== actor.organizationId
+    || existing.is_active !== true) {
+    throw new StudentCreationRequestError('Student was not found in the active organization.', 404);
+  }
+
+  const patch: Record<string, unknown> = {};
+  if (updates.classId !== undefined) {
+    patch.class_id = updates.classId === null
+      ? null
+      : await verifyClass(actor.organizationId, updates.classId);
+  }
+  if (updates.studentNumber !== undefined) {
+    const normalized = updates.studentNumber.trim();
+    patch.student_number = normalized || null;
+  }
+  if (Object.keys(patch).length === 0) {
+    throw new StudentCreationRequestError('No updatable field was provided.', 400);
+  }
+
+  const {data, error} = await getSupabaseServerClient()
+    .from('students')
+    .update(patch)
+    .eq('id', normalizedStudentId)
+    .eq('organization_id', actor.organizationId)
+    .select('id,organization_id,user_id,class_id,student_number,is_active')
+    .single();
+  if (error || !isRecord(data)
+    || data.id !== normalizedStudentId
+    || data.organization_id !== actor.organizationId
+    || data.user_id !== existing.user_id) {
+    throw new SupabaseAuthRepositoryError();
+  }
+
+  return {
+    id: data.id,
+    userId: data.user_id,
+    classId: data.class_id ?? undefined,
+    studentNumber: data.student_number ?? undefined,
+    organizationId: actor.organizationId,
   };
 }

@@ -268,6 +268,8 @@ interface AppContextType {
     studentNotes?: string
   ) => Promise<{ success: boolean; error?: string }>;
   addAuditLog: (log: Omit<AuditLog, 'id' | 'timestamp'>) => void;
+  markNotificationAsRead: (notificationId: string) => Promise<void>;
+  markAllNotificationsAsRead: () => Promise<void>;
 
   addClass: (classData: {
     name: string;
@@ -3472,21 +3474,32 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
     if (studentUser) {
       const sub = subjects.find((s) => s.id === taskData.subjectId);
-      const newNotif: Notification = {
+      const title = `Yeni Görev: ${sub?.name || 'Ödev'}`;
+      const message = `${formatDateInputTR(taskData.taskDate || '')} tarihi için ${taskData.targetQuestionCount || 0} soru hedefi eklendi.`;
+      const optimisticNotif: Notification = {
         id: `notif-${Date.now()}`,
         userId: studentUser.id,
-        title: `Yeni Görev: ${sub?.name || 'Ödev'}`,
-        message: `${formatDateInputTR(taskData.taskDate || '')} tarihi için ${taskData.targetQuestionCount || 0} soru hedefi eklendi.`,
+        title,
+        message,
         type: 'NEW_TASK',
         isRead: false,
         createdAt: new Date().toISOString(),
         relatedTaskId: persistedTask.id,
       };
-      setNotifications((prev) => [newNotif, ...prev]);
-      // Bootstrap V3: bildirim Bildirimler sekmesine yazılır.
-      persistScopedCreate('notifications', newNotif, () => {
-        setNotifications((prev) => prev.filter((notification) => notification.id !== newNotif.id));
-      });
+      setNotifications((prev) => [optimisticNotif, ...prev]);
+      try {
+        const result = await callSupabaseWrite('notification-create', {
+          userId: studentUser.id,
+          title,
+          message,
+          type: 'NEW_TASK',
+        });
+        const persistedNotif = result as unknown as Notification;
+        setNotifications((prev) => prev.map((n) => n.id === optimisticNotif.id ? persistedNotif : n));
+      } catch (error) {
+        setNotifications((prev) => prev.filter((n) => n.id !== optimisticNotif.id));
+        reportDataStoreFailure(error, 'Öğrenci bildirimi oluşturulamadı.');
+      }
     }
 
     return persistedTask;
@@ -3867,22 +3880,33 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         return sp && sp.userId === u.id;
       });
 
-      const notif: Notification = {
+      const title = 'Ödev Tamamlandı';
+      const message = `${studentUser?.fullName || 'Öğrenci'}, ${recordData.actualQuestionCount} soru ve ${recordData.actualDurationMinutes} dk çalışma kaydetti.`;
+      const optimisticNotif: Notification = {
         id: `notif-${Date.now()}`,
         userId: teacherProfile.userId,
-        title: 'Ödev Tamamlandı',
-        message: `${studentUser?.fullName || 'Öğrenci'}, ${recordData.actualQuestionCount} soru ve ${recordData.actualDurationMinutes} dk çalışma kaydetti.`,
+        title,
+        message,
         type: 'STUDY_RECORD_ENTERED',
         isRead: false,
         createdAt: new Date().toISOString(),
         relatedTaskId: task.id,
         relatedStudentId: task.studentId,
       };
-      setNotifications((prev) => [notif, ...prev]);
-      // Bootstrap V3: öğretmen bildirimi Bildirimler sekmesine yazılır.
-      persistScopedCreate('notifications', notif, () => {
-        setNotifications((prev) => prev.filter((notification) => notification.id !== notif.id));
-      });
+      setNotifications((prev) => [optimisticNotif, ...prev]);
+      try {
+        const result = await callSupabaseWrite('notification-create', {
+          userId: teacherProfile.userId,
+          title,
+          message,
+          type: 'STUDY_RECORD_ENTERED',
+        });
+        const persistedNotif = result as unknown as Notification;
+        setNotifications((prev) => prev.map((n) => n.id === optimisticNotif.id ? persistedNotif : n));
+      } catch (error) {
+        setNotifications((prev) => prev.filter((n) => n.id !== optimisticNotif.id));
+        reportDataStoreFailure(error, 'Öğretmen bildirimi oluşturulamadı.');
+      }
     }
 
     return persistedRecord;
@@ -4094,19 +4118,20 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const updateStudentProfile = async (studentId: string, updates: Partial<StudentProfile>): Promise<void> => {
-    if (IS_GOOGLE_SHEETS_PROVIDER) {
-      try {
-        const persistedProfile = await dataStore.studentProfiles.update(studentId, updates);
-        setStudentProfiles((prev) => prev.map((student) => student.id === studentId ? persistedProfile : student));
-        markGoogleSnapshotDirty();
-      } catch (error: unknown) {
-        setDataStoreError(error instanceof Error ? error.message : 'Öğrenci Google Sheets kaydı güncellenemedi.');
-        setSyncStatus('OFFLINE_FALLBACK');
-        throw error;
-      }
-      return;
+    try {
+      const result = await callSupabaseWrite('supabase-student-profile-update', {
+        studentId,
+        classId: updates.classId === undefined ? undefined : (updates.classId ?? null),
+        studentNumber: updates.studentNumber,
+      });
+      const persistedProfile = result.studentProfile as StudentProfile;
+      setStudentProfiles((prev) => prev.map((student) => student.id === studentId
+        ? {...student, ...updates, ...persistedProfile}
+        : student));
+    } catch (error: unknown) {
+      setDataStoreError(error instanceof Error ? error.message : 'Öğrenci kaydı güncellenemedi.');
+      throw error;
     }
-    setStudentProfiles((prev) => prev.map((student) => student.id === studentId ? { ...student, ...updates } : student));
   };
 
   const addClass = async (classData: {
@@ -4115,25 +4140,17 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     academicYear: string;
     organizationId?: string;
   }): Promise<Class> => {
-    const newClass: Class = {
-      id: `class-${Date.now()}`,
-      organizationId: resolveWriteOrganizationId(classData.organizationId),
-      name: classData.name,
-      gradeLevel: classData.gradeLevel,
-      academicYear: classData.academicYear,
-    };
-    if (!IS_GOOGLE_SHEETS_PROVIDER) {
-      setClasses((prev) => [...prev, newClass]);
-      return newClass;
-    }
-
     try {
-      const persistedClass = await dataStore.classes.create(newClass);
+      const result = await callSupabaseWrite('supabase-class-create', {
+        name: classData.name,
+        gradeLevel: classData.gradeLevel,
+        academicYear: classData.academicYear,
+      });
+      const persistedClass = result.class as Class;
       setClasses((prev) => [...prev, persistedClass]);
-      markGoogleSnapshotDirty();
       return persistedClass;
     } catch (error) {
-      reportDataStoreFailure(error, 'Google Sheets sınıf kaydı oluşturulamadı.');
+      reportDataStoreFailure(error, 'Sınıf kaydı oluşturulamadı.');
       throw error;
     }
   };
@@ -4390,17 +4407,35 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return false;
   };
 
-  const addAuditLog = (log: Omit<AuditLog, 'id' | 'timestamp'>) => {
-    const newLog: AuditLog = {
-      ...log,
-      id: `audit-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
-      timestamp: new Date().toISOString(),
-    };
-    setAuditLogs((prev) => [newLog, ...prev]);
-    // Bootstrap V3: IslemKayitlari yalnızca eklenir (append-only denetim izi).
-    persistScopedCreate('auditLogs', newLog, () => {
-      setAuditLogs((prev) => prev.filter((log) => log.id !== newLog.id));
-    });
+  // Audit log is a retired runtime feature: no production caller reads auditLogs
+  // for UI, authorization, or business logic (final cutover audit confirmed zero
+  // dependents). This remains a no-op so the ~12 existing call sites keep
+  // compiling and their primary business effect is unaffected, without writing
+  // to Google Sheets or growing unused local state.
+  const addAuditLog = (_log: Omit<AuditLog, 'id' | 'timestamp'>) => {
+    // Intentionally no-op.
+  };
+
+  const markNotificationAsRead = async (notificationId: string): Promise<void> => {
+    const previous = notifications;
+    setNotifications((prev) => prev.map((n) => n.id === notificationId ? {...n, isRead: true} : n));
+    try {
+      await callSupabaseWrite('notification-mark-read', {notificationId});
+    } catch (error) {
+      setNotifications(previous);
+      reportDataStoreFailure(error, 'Bildirim okundu olarak işaretlenemedi.');
+    }
+  };
+
+  const markAllNotificationsAsRead = async (): Promise<void> => {
+    const previous = notifications;
+    setNotifications((prev) => prev.map((n) => n.userId === currentUser.id ? {...n, isRead: true} : n));
+    try {
+      await callSupabaseWrite('notification-mark-all-read', {});
+    } catch (error) {
+      setNotifications(previous);
+      reportDataStoreFailure(error, 'Bildirimler okundu olarak işaretlenemedi.');
+    }
   };
 
   const verifyDailyTask = (taskId: string, teacherId: string): { success: boolean; error?: string } => {
@@ -4843,6 +4878,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         rejectDailyTask,
         completeLateDailyTask,
         addAuditLog,
+        markNotificationAsRead,
+        markAllNotificationsAsRead,
         addClass,
         addSubject,
         assignTeacherToClass,
