@@ -377,11 +377,11 @@ export interface DailyTask {
 
 export interface StudyRecord {
   id: string;
-  dailyTaskId: string;
+  dailyTaskId?: string;
   studentId: string;
-  subjectId: string;
+  subjectId?: string;
   resourceId?: string;
-  recordDate: string; // YYYY-MM-DD
+  recordDate: string; // YYYY-MM-DD, the study calendar date
   actualQuestionCount: number;
   actualDurationMinutes: number;
   completedStartPage?: number;

@@ -6,6 +6,15 @@ import {
   Clock
 } from 'lucide-react';
 
+function formatStudyRecordDate(dateOnly: string): string {
+  const [year, month, day] = dateOnly.split('-').map(Number);
+  return new Date(year, month - 1, day).toLocaleDateString('tr-TR', {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+  });
+}
+
 export const StudentPerformanceView: React.FC = () => {
   const { 
     currentUser, 
@@ -157,7 +166,7 @@ export const StudentPerformanceView: React.FC = () => {
                     </div>
 
                     <div className="text-xs text-slate-500 mt-1 flex items-center gap-3">
-                      <span>{new Date(rec.recordDate).toLocaleDateString('tr-TR', { weekday: 'long', day: 'numeric', month: 'long' })}</span>
+                      <span>{formatStudyRecordDate(rec.recordDate)}</span>
                       {rec.completedStartPage && (
                         <span>• Sayfa {rec.completedStartPage}-{rec.completedEndPage}</span>
                       )}

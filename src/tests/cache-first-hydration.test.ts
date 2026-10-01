@@ -1,5 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
+  legacyCompletedPagesForResource,
+  persistBeforeCompletedPagesSync,
   readStoredGoogleSnapshot,
   readStoredLoginBootstrap,
   readStoredScopedSnapshot,
@@ -18,6 +20,7 @@ import {
   TeacherClassRelation,
   TeacherResource,
   TeacherStudentRelation,
+  StudyRecord,
   User,
   WeeklyPlan,
 } from '../types';
@@ -169,6 +172,86 @@ describe('Cache-first hydration (Öğretmenler & Kaynaklar)', () => {
 });
 
 describe('Arka plan senkronizasyonu ve izolasyon', () => {
+  it('CompletedPages sync sırasında pre-cutover sayfalarını koruyup yalnız Supabase sayfalarını yeniden türetir', () => {
+    const pages = [
+      {id: 'legacy-unlinked', studentResourceId: 'assignment-1', pageNumber: 1},
+      {id: 'legacy-linked', studentResourceId: 'assignment-1', pageNumber: 2, studyRecordId: 'rec-old'},
+      {id: 'supabase-linked', studentResourceId: 'assignment-1', pageNumber: 3, studyRecordId: 'supabase-study-old'},
+      {id: 'other-assignment', studentResourceId: 'assignment-2', pageNumber: 4},
+    ] as never;
+
+    expect(legacyCompletedPagesForResource(pages, 'assignment-1').map((page) => page.id))
+      .toEqual(['legacy-unlinked', 'legacy-linked']);
+  });
+
+  it('v1 Sheets cache kayıtlarını düşürürken diğer scoped cache koleksiyonlarını korur', () => {
+    const storage = createStorageStub();
+    const legacyPage = {id: 'legacy-page'};
+    const legacyRecord = {id: 'legacy-sheets-record'};
+    storage.set(`${GOOGLE_SNAPSHOT_KEY.replace('_googleSnapshot_v1', '_scopedSnapshot_v1')}:${teacherScopeKey}`, JSON.stringify({
+      version: 1,
+      savedAt: new Date().toISOString(),
+      scopeKey: teacherScopeKey,
+      classResourceAssignments: [classResourceAssignment],
+      teacherClassRelations: [teacherClassRelation],
+      teacherStudentRelations: [],
+      teacherResources: [],
+      studentCompletedPages: [legacyPage],
+      weeklyPlans: [],
+      dailyTasks: [],
+      studyRecords: [legacyRecord],
+      notifications: [],
+      auditLogs: [],
+    }));
+
+    const restored = readStoredScopedSnapshot(teacherScopeKey);
+    expect(restored?.studentCompletedPages).toEqual([legacyPage]);
+    expect(restored?.classResourceAssignments).toEqual([classResourceAssignment]);
+    expect(restored?.teacherClassRelations).toEqual([teacherClassRelation]);
+    expect(restored?.studyRecords).toEqual([]);
+  });
+
+  it('v2 cache içindeki Supabase çalışma kayıtlarını korur', () => {
+    createStorageStub();
+    const record = {id: 'supabase-record'} as StudyRecord;
+    storeScopedSnapshot({
+      classResourceAssignments: [],
+      teacherClassRelations: [],
+      teacherStudentRelations: [],
+      teacherResources: [],
+      studentCompletedPages: [],
+      weeklyPlans: [],
+      dailyTasks: [],
+      studyRecords: [record],
+      notifications: [],
+      auditLogs: [],
+    }, teacherScopeKey);
+
+    expect(readStoredScopedSnapshot(teacherScopeKey)?.studyRecords).toEqual([record]);
+  });
+
+  it('TamamlananSayfalar senkronizasyonunu yalnız Supabase persistence tamamlandıktan sonra çalıştırır', async () => {
+    const order: string[] = [];
+    await expect(persistBeforeCompletedPagesSync(
+      async () => {
+        order.push('persist');
+        return {id: 'record-1'};
+      },
+      (record) => order.push(`sync:${record.id}`),
+    )).resolves.toEqual({id: 'record-1'});
+    expect(order).toEqual(['persist', 'sync:record-1']);
+
+    const rejectedOrder: string[] = [];
+    await expect(persistBeforeCompletedPagesSync(
+      async () => {
+        rejectedOrder.push('persist');
+        throw new Error('Supabase write failed');
+      },
+      () => rejectedOrder.push('sync'),
+    )).rejects.toThrow('Supabase write failed');
+    expect(rejectedOrder).toEqual(['persist']);
+  });
+
   it('arka planda gelen güncel snapshot ile cache ve türeyen listeler sessizce güncellenir', () => {
     createStorageStub();
 
@@ -410,7 +493,7 @@ describe('Role-scoped cache storage (per-scope anahtarlar, LRU, quota)', () => {
     }))).toBeUndefined();
   });
 
-  it('scopedCollectionsFromSnapshot: cache yoksa boş; TamamlananSayfalar çalışma kayıtlarıyla bağlanır', () => {
+  it('scopedCollectionsFromSnapshot: cache yoksa boş; legacy sayfaları korur ve silinen yeni kaydı filtreler', () => {
     expect(scopedCollectionsFromSnapshot(undefined)).toEqual({
       classResourceAssignments: [],
       teacherStudentRelations: [],
@@ -428,16 +511,16 @@ describe('Role-scoped cache storage (per-scope anahtarlar, LRU, quota)', () => {
       classResourceAssignments: [],
       teacherStudentRelations: [],
       teacherResources: [],
-      // studyRecordId'si soft-delete edilmiş kayda bağlı sayfa sayılmaz.
       studentCompletedPages: [
-        { id: 'page-1', studyRecordId: 'rec-1' },
-        { id: 'page-2', studyRecordId: 'rec-2' },
+        { id: 'legacy-page', studyRecordId: 'rec-legacy' },
+        { id: 'page-1', studyRecordId: 'supabase-study-1' },
+        { id: 'page-2', studyRecordId: 'supabase-study-2' },
       ] as unknown as ScopedBootstrapPayload['studentCompletedPages'],
       weeklyPlans: [],
       dailyTasks: [],
       studyRecords: [
-        { id: 'rec-1', isDeleted: true },
-        { id: 'rec-2', isDeleted: false },
+        { id: 'supabase-study-1', isDeleted: true },
+        { id: 'supabase-study-2', isDeleted: false },
       ] as unknown as ScopedBootstrapPayload['studyRecords'],
       notifications: [],
       auditLogs: [],
@@ -445,7 +528,7 @@ describe('Role-scoped cache storage (per-scope anahtarlar, LRU, quota)', () => {
 
     const snapshot = readStoredScopedSnapshot('TEACHER:resolved');
     const collections = scopedCollectionsFromSnapshot(snapshot);
-    expect(collections.studentCompletedPages.map((page) => page.id)).toEqual(['page-2']);
+    expect(collections.studentCompletedPages.map((page) => page.id)).toEqual(['legacy-page', 'page-2']);
   });
   it('doğrulanmış snapshot sonrası login menüsü için kurum kapsamlı bootstrap cache oluşturur', () => {
     createStorageStub();

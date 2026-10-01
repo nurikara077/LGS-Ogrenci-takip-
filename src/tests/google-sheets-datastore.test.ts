@@ -43,6 +43,48 @@ describe('GoogleSheetsDataStore', () => {
     }));
   });
 
+  it('StudyRecord CRUD işlemlerini dedicated Supabase actionlarına yönlendirir', async () => {
+    const record = {
+      id: 'record-1',
+      studentId: 'student-1',
+      dailyTaskId: undefined,
+      resourceId: undefined,
+      recordDate: '2026-10-01',
+      actualQuestionCount: 15,
+      actualDurationMinutes: 25,
+      completedStartPage: 10,
+      completedEndPage: 14,
+      studentNotes: 'Not',
+      isDeleted: false,
+      createdAt: '2026-10-02T09:00:00.000Z',
+    };
+    const requests: Record<string, unknown>[] = [];
+    const fetchMock = vi.fn((_url: string, options?: RequestInit) => {
+      requests.push(JSON.parse(String(options?.body)) as Record<string, unknown>);
+      const action = (requests.at(-1)?.action);
+      return response({success: true, data: action === 'study-record-list' ? [record] : record});
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    const store = new GoogleSheetsDataStore(fallback);
+
+    await expect(store.studyRecords.getAll()).resolves.toMatchObject([{id: 'record-1', recordDate: '2026-10-01'}]);
+    await expect(store.studyRecords.getById('record-1')).resolves.toMatchObject({id: 'record-1'});
+    await expect(store.studyRecords.create(record)).resolves.toMatchObject({id: 'record-1'});
+    await expect(store.studyRecords.update('record-1', {actualQuestionCount: 20})).resolves.toMatchObject({
+      actualQuestionCount: 15,
+    });
+    await expect(store.studyRecords.delete('record-1')).resolves.toBe(true);
+
+    expect(requests.map((request) => request.action)).toEqual([
+      'study-record-list',
+      'study-record-get',
+      'study-record-create',
+      'study-record-update',
+      'study-record-delete',
+    ]);
+    expect(requests.every((request) => !('entity' in request))).toBe(true);
+  });
+
   it('scoped snapshotta Supabase teacher-resource alanlarını ve nullable assigned_by değerini map eder', async () => {
     const scope = {
       role: 'INSTITUTE_ADMIN' as const,

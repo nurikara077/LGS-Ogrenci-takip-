@@ -31,7 +31,8 @@ import {
   DataManagementResult,
 } from '../types';
 import { MigrationService, MigrationSummary, BackupData } from '../services/migrationService';
-import { DEFAULT_SIMULATION_DATE, formatDateInputTR } from '../utils/dateUtils';
+import { DEFAULT_SIMULATION_DATE, formatDateInputTR, getLocalToday } from '../utils/dateUtils';
+import { createSupabaseStudyRecordId, isSupabaseStudyRecordId } from '../utils/studyRecordIds';
 import { getDataStore, DataStoreScope, IDataStore, IRepository, ScopedBootstrapData } from '../repositories';
 import type { GoogleInitialSnapshot } from '../repositories/google/GoogleSheetsDataStore';
 import { createUniqueUserEmail, normalizeEmail } from '../utils/accountUtils';
@@ -247,12 +248,12 @@ interface AppContextType {
     completedStartPage?: number;
     completedEndPage?: number;
     studentNotes?: string;
-  }) => StudyRecord;
+  }) => Promise<StudyRecord>;
   updateStudyRecord: (
     recordId: string,
     updates: Partial<StudyRecord>
-  ) => StudyRecord;
-  deleteStudyRecord: (recordId: string) => void;
+  ) => Promise<StudyRecord>;
+  deleteStudyRecord: (recordId: string) => Promise<void>;
 
   // Task Verification & Late Completion (FAZ 4)
   verifyDailyTask: (taskId: string, teacherId: string) => { success: boolean; error?: string };
@@ -265,7 +266,7 @@ interface AppContextType {
     completedStartPage?: number,
     completedEndPage?: number,
     studentNotes?: string
-  ) => { success: boolean; error?: string };
+  ) => Promise<{ success: boolean; error?: string }>;
   addAuditLog: (log: Omit<AuditLog, 'id' | 'timestamp'>) => void;
 
   addClass: (classData: {
@@ -386,7 +387,8 @@ type LoginBootstrapSnapshot = {
  * requested from Google Sheets in the background.
  */
 const SCOPED_SNAPSHOT_STORAGE_KEY = `${STORAGE_KEY}_scopedSnapshot_v2`;
-const SCOPED_SNAPSHOT_VERSION = 1;
+const LEGACY_SCOPED_SNAPSHOT_STORAGE_KEY = `${STORAGE_KEY}_scopedSnapshot_v1`;
+const SCOPED_SNAPSHOT_VERSION = 2;
 /**
  * Each scope (ROLE:userId) owns its own cache entry so switching between two
  * accounts no longer destroys the previous account's warm cache. The LRU cap
@@ -421,7 +423,7 @@ export type GoogleSheetsSnapshot = {
  * Google mode, because Google Sheets is their source of truth.
  */
 export type ScopedBootstrapSnapshot = {
-  version: 1;
+  version: 1 | 2;
   savedAt: string;
   scopeKey: string;
   stale?: boolean;
@@ -478,7 +480,7 @@ export function buildBootstrapScopeKey(scope?: DataStoreScope): string {
  */
 function parseScopedSnapshot(raw: string): ScopedBootstrapSnapshot | undefined {
   try {
-    const parsed = JSON.parse(raw) as Partial<ScopedBootstrapSnapshot>;
+    const parsed = JSON.parse(raw) as Partial<ScopedBootstrapSnapshot> & {version?: number};
     const collections = [
       parsed.teacherStudentRelations,
       parsed.teacherResources,
@@ -490,7 +492,7 @@ function parseScopedSnapshot(raw: string): ScopedBootstrapSnapshot | undefined {
       parsed.auditLogs,
     ];
     if (
-      parsed.version !== SCOPED_SNAPSHOT_VERSION ||
+      (parsed.version !== 1 && parsed.version !== SCOPED_SNAPSHOT_VERSION) ||
       typeof parsed.savedAt !== 'string' ||
       typeof parsed.scopeKey !== 'string' ||
       (parsed.classResourceAssignments !== undefined && !Array.isArray(parsed.classResourceAssignments)) ||
@@ -511,7 +513,7 @@ function parseScopedSnapshot(raw: string): ScopedBootstrapSnapshot | undefined {
       studentCompletedPages: parsed.studentCompletedPages as StudentCompletedPage[],
       weeklyPlans: parsed.weeklyPlans as WeeklyPlan[],
       dailyTasks: parsed.dailyTasks as DailyTask[],
-      studyRecords: parsed.studyRecords as StudyRecord[],
+      studyRecords: parsed.version === 1 ? [] : parsed.studyRecords as StudyRecord[],
       notifications: parsed.notifications as Notification[],
       auditLogs: parsed.auditLogs as AuditLog[],
     };
@@ -532,13 +534,17 @@ export function readStoredScopedSnapshot(scopeKey?: string): ScopedBootstrapSnap
   try {
     if (typeof scopeKey === 'string') {
       if (!scopeKey) return undefined;
-      const raw = localStorage.getItem(scopedSnapshotStorageKey(scopeKey)) ?? localStorage.getItem(SCOPED_SNAPSHOT_STORAGE_KEY);
+      const raw = localStorage.getItem(scopedSnapshotStorageKey(scopeKey))
+        ?? localStorage.getItem(`${LEGACY_SCOPED_SNAPSHOT_STORAGE_KEY}:${scopeKey}`)
+        ?? localStorage.getItem(SCOPED_SNAPSHOT_STORAGE_KEY)
+        ?? localStorage.getItem(LEGACY_SCOPED_SNAPSHOT_STORAGE_KEY);
       if (!raw) return undefined;
       const parsed = parseScopedSnapshot(raw);
       if (!parsed || parsed.scopeKey !== scopeKey) return undefined;
       return parsed;
     }
-    const raw = localStorage.getItem(SCOPED_SNAPSHOT_STORAGE_KEY);
+    const raw = localStorage.getItem(SCOPED_SNAPSHOT_STORAGE_KEY)
+      ?? localStorage.getItem(LEGACY_SCOPED_SNAPSHOT_STORAGE_KEY);
     return raw ? parseScopedSnapshot(raw) : undefined;
   } catch {
     return undefined;
@@ -637,7 +643,28 @@ export function resolveCompletedPagesWithStudyRecords(
   const activeRecordIds = new Set(
     studyRecords.filter((record) => !record.isDeleted).map((record) => record.id)
   );
-  return pages.filter((page) => !page.studyRecordId || activeRecordIds.has(page.studyRecordId));
+  return pages.filter((page) =>
+    !page.studyRecordId
+    || !isSupabaseStudyRecordId(page.studyRecordId)
+    || activeRecordIds.has(page.studyRecordId));
+}
+
+export function legacyCompletedPagesForResource(
+  pages: StudentCompletedPage[],
+  studentResourceId: string,
+): StudentCompletedPage[] {
+  return pages.filter((page) =>
+    page.studentResourceId === studentResourceId
+    && (!page.studyRecordId || !isSupabaseStudyRecordId(page.studyRecordId)));
+}
+
+export async function persistBeforeCompletedPagesSync<T>(
+  persist: () => Promise<T>,
+  sync: (persisted: T) => void,
+): Promise<T> {
+  const persisted = await persist();
+  sync(persisted);
+  return persisted;
 }
 
 /**
@@ -1297,6 +1324,35 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     } catch (error) {
       revert();
       reportDataStoreFailure(error, 'Google Sheets kaydı oluşturulamadı.');
+      throw error;
+    }
+  };
+
+  const persistScopedUpdateAndReturn = async <T extends object>(
+    collection: ScopedWriteCollection,
+    id: string,
+    updates: Partial<T>,
+    current: T,
+    revert: () => void,
+  ): Promise<T> => {
+    if (!canWriteScopedCollections) {
+      if (IS_GOOGLE_SHEETS_PROVIDER) {
+        revert();
+        const error = new Error('Google Sheets kapsamı henüz hazır değil. Kayıt uzak veri kaynağına yazılmadı.');
+        reportDataStoreFailure(error, 'Google Sheets kapsamı hazır değil.');
+        throw error;
+      }
+      return current;
+    }
+
+    try {
+      const repository = dataStore[collection] as unknown as IRepository<T>;
+      const persisted = await repository.update(id, updates);
+      markGoogleSnapshotDirty();
+      return persisted;
+    } catch (error) {
+      revert();
+      reportDataStoreFailure(error, 'Çalışma kaydı güncellenemedi.');
       throw error;
     }
   };
@@ -2581,6 +2637,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     // Active records for this student & resource
     const activeRecords = allRecords.filter(
       (r) =>
+        !r.isDeleted &&
         r.studentId === studentId &&
         r.resourceId === resourceId &&
         r.completedStartPage !== undefined &&
@@ -2588,12 +2645,21 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     );
 
     const uniquePagesSet = new Set<number>();
+    const legacyPageNumbers = new Set<number>();
+    const pageRecordIds = new Map<number, string>();
+    const previousCompletedPages = studentCompletedPages;
+    legacyCompletedPagesForResource(previousCompletedPages, sr.id)
+      .forEach((page) => {
+        uniquePagesSet.add(page.pageNumber);
+        legacyPageNumbers.add(page.pageNumber);
+      });
     activeRecords.forEach((r) => {
       const s = Math.min(r.completedStartPage!, r.completedEndPage!);
       const e = Math.max(r.completedStartPage!, r.completedEndPage!);
       for (let p = s; p <= e; p++) {
         if (p >= sr.assignedStartPage && p <= sr.assignedEndPage) {
           uniquePagesSet.add(p);
+          if (!legacyPageNumbers.has(p)) pageRecordIds.set(p, pageRecordIds.get(p) ?? r.id);
         }
       }
     });
@@ -2606,14 +2672,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         p.pageNumber <= sr.assignedEndPage
       ) {
         // If it was created by an active record, it's already counted. If it's a seed record, keep it.
-        const recordIsDeleted = !allRecords.some((r) => r.id === p.studyRecordId);
-        if (!recordIsDeleted || !p.studyRecordId) {
+        const recordIsDeleted = p.studyRecordId && isSupabaseStudyRecordId(p.studyRecordId)
+          && !allRecords.some((r) => r.id === p.studyRecordId && !r.isDeleted);
+        if (!recordIsDeleted) {
           uniquePagesSet.add(p.pageNumber);
         }
       }
     });
 
-    const previousCompletedPages = studentCompletedPages;
     const pagesForOtherAssignments = previousCompletedPages.filter((p) => p.studentResourceId !== sr.id);
     const nextPagesList: StudentCompletedPage[] = Array.from(uniquePagesSet)
       .sort((a, b) => a - b)
@@ -2622,6 +2688,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         studentResourceId: sr.id,
         studentId,
         pageNumber: pNum,
+        studyRecordId: pageRecordIds.get(pNum),
         completedAt: new Date().toISOString(),
       }));
 
@@ -3719,14 +3786,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   // Student Study Log saving with EXACT unique page progress calculation & range validation
-  const saveStudyRecord = (recordData: {
+  const saveStudyRecord = async (recordData: {
     dailyTaskId: string;
     actualQuestionCount: number;
     actualDurationMinutes: number;
     completedStartPage?: number;
     completedEndPage?: number;
     studentNotes?: string;
-  }): StudyRecord => {
+  }): Promise<StudyRecord> => {
     const task = dailyTasks.find((t) => t.id === recordData.dailyTaskId);
     if (!task) throw new Error('Görev bulunamadı');
 
@@ -3772,14 +3839,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       throw new Error('Bu çalışma kaydı zaten kaydedildi (mükerrer kayıt engellendi).');
     }
 
-    const newRecordId = `rec-${Date.now()}`;
+    const newRecordId = createSupabaseStudyRecordId();
     const newRecord: StudyRecord = {
       id: newRecordId,
       dailyTaskId: recordData.dailyTaskId,
       studentId: task.studentId,
       subjectId: task.subjectId,
       resourceId: task.resourceId,
-      recordDate: task.taskDate,
+      recordDate: getLocalToday(),
       actualQuestionCount: recordData.actualQuestionCount,
       actualDurationMinutes: recordData.actualDurationMinutes,
       completedStartPage: recordData.completedStartPage,
@@ -3804,31 +3871,29 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       completionDate: isTargetMet ? DEFAULT_SIMULATION_DATE : task.completionDate,
     };
 
+    const persistedRecord = await persistBeforeCompletedPagesSync(
+      () => persistScopedCreateAndReturn('studyRecords', newRecord, () => undefined),
+      (record) => {
+        const updatedRecords = [...studyRecords, record];
+        setStudyRecords(updatedRecords);
+        if (task.resourceId) {
+          syncCompletedPagesForStudent(studentResources, updatedRecords, task.studentId, task.resourceId);
+        }
+      },
+    );
+
     setDailyTasks((prev) =>
       prev.map((t) => (t.id === recordData.dailyTaskId ? { ...t, ...taskProgressPatch } : t))
     );
 
-    // Bootstrap V3: görev ilerlemesi Gorevler sekmesine yazılır.
+    // Task progress and completed pages follow the successful study record write.
     persistScopedUpdate('dailyTasks', recordData.dailyTaskId, taskProgressPatch, () => {
       setDailyTasks((prev) => prev.map((t) => (t.id === task.id ? task : t)));
     });
 
-    const updatedRecords = [...studyRecords, newRecord];
-    setStudyRecords(updatedRecords);
-
-    // Bootstrap V3: çalışma kaydı CalismaKayitlari sekmesine yazılır.
-    persistScopedCreate('studyRecords', newRecord, () => {
-      setStudyRecords((prev) => prev.filter((record) => record.id !== newRecord.id));
-    });
-
-    // Sync pages for unique calculation (Requirement 4, 6, 11)
-    if (task.resourceId) {
-      syncCompletedPagesForStudent(studentResources, updatedRecords, task.studentId, task.resourceId);
-    }
-
     // Broadcast reactive event to all views and tabs (Requirement 8 - TEST 13)
     MigrationService.broadcastEvent('TASK_REALIZATION_CREATED', {
-      record: newRecord,
+      record: persistedRecord,
       taskId: task.id,
       studentId: task.studentId,
     });
@@ -3859,11 +3924,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       });
     }
 
-    return newRecord;
+    return persistedRecord;
   };
 
   // Study record update (Requirement 11)
-  const updateStudyRecord = (recordId: string, updates: Partial<StudyRecord>): StudyRecord => {
+  const updateStudyRecord = async (recordId: string, updates: Partial<StudyRecord>): Promise<StudyRecord> => {
     const existing = studyRecords.find((r) => r.id === recordId);
     if (!existing) throw new Error('Çalışma kaydı bulunamadı');
 
@@ -3896,24 +3961,28 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       }
     }
 
-    const updatedRecords = studyRecords.map((r) => (r.id === recordId ? updatedRecord : r));
+    const persistedRecord = await persistScopedUpdateAndReturn(
+      'studyRecords',
+      recordId,
+      updates,
+      updatedRecord,
+      () => undefined,
+    );
+    const updatedRecords = studyRecords.map((r) => (r.id === recordId ? persistedRecord : r));
     setStudyRecords(updatedRecords);
 
-    // Bootstrap V3: güncellenen çalışma kaydı CalismaKayitlari sekmesine yazılır.
-    persistScopedUpdate('studyRecords', recordId, {...updates, dailyTaskId: existing.dailyTaskId}, () => {
-      setStudyRecords((prev) => prev.map((r) => (r.id === recordId ? existing : r)));
-    });
-
-    if (updatedRecord.resourceId) {
+    if (persistedRecord.resourceId) {
       syncCompletedPagesForStudent(
         studentResources,
         updatedRecords,
-        updatedRecord.studentId,
-        updatedRecord.resourceId
+        persistedRecord.studentId,
+        persistedRecord.resourceId
       );
     }
 
-    const task = dailyTasks.find((t) => t.id === existing.dailyTaskId);
+    const task = persistedRecord.dailyTaskId
+      ? dailyTasks.find((t) => t.id === persistedRecord.dailyTaskId)
+      : undefined;
     if (task) {
       const recordsForTask = updatedRecords.filter((r) => r.dailyTaskId === task.id);
       const totalQ = recordsForTask.reduce((s, r) => s + (r.actualQuestionCount || 0), 0);
@@ -3928,11 +3997,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       });
     }
 
-    return updatedRecord;
+    return persistedRecord;
   };
 
   // Study record deletion with auto-recalculation (Requirement 11)
-  const deleteStudyRecord = (recordId: string) => {
+  const deleteStudyRecord = async (recordId: string): Promise<void> => {
     const recordToDelete = studyRecords.find((r) => r.id === recordId);
     if (!recordToDelete) return;
 
@@ -3946,18 +4015,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const resourceId = recordToDelete.resourceId;
 
     const remainingRecords = studyRecords.filter((r) => r.id !== recordId);
+    await persistScopedDelete('studyRecords', recordId, () => undefined, taskId);
     setStudyRecords(remainingRecords);
 
-    // Bootstrap V3: CalismaKayitlari soft-delete destekler.
-    void persistScopedDelete('studyRecords', recordId, () => {
-      setStudyRecords((prev) => (prev.some((r) => r.id === recordId) ? prev : [...prev, recordToDelete]));
-    }, recordToDelete.dailyTaskId).catch(() => {
-      // Failure already reverted state and reported via reportDataStoreFailure above.
-    });
-
     // If task has no other study records, mark incomplete
-    const otherRecords = remainingRecords.filter((r) => r.dailyTaskId === taskId);
-    if (otherRecords.length === 0) {
+    const otherRecords = taskId ? remainingRecords.filter((r) => r.dailyTaskId === taskId) : [];
+    if (taskId && otherRecords.length === 0) {
       setDailyTasks((prev) => prev.map((t) => (t.id === taskId ? { ...t, isCompleted: false } : t)));
       // Bootstrap V3: görev durumu Gorevler sekmesine yazılır.
       persistScopedUpdate('dailyTasks', taskId, { isCompleted: false }, () => {
@@ -4501,7 +4564,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return { success: true };
   };
 
-  const completeLateDailyTask = (
+  const completeLateDailyTask = async (
     taskId: string,
     studentId: string,
     actualQuestions: number,
@@ -4509,7 +4572,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     completedStartPage?: number,
     completedEndPage?: number,
     studentNotes?: string
-  ): { success: boolean; error?: string } => {
+  ): Promise<{ success: boolean; error?: string }> => {
     const task = dailyTasks.find((t) => t.id === taskId);
     if (!task) return { success: false, error: 'Görev bulunamadı.' };
 
@@ -4521,7 +4584,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       return { success: false, error: 'Öğretmen tarafından doğrulanan görev öğrenci tarafında kilitlidir.' };
     }
 
-    saveStudyRecord({
+    await saveStudyRecord({
       dailyTaskId: taskId,
       actualQuestionCount: actualQuestions,
       actualDurationMinutes: actualMinutes,

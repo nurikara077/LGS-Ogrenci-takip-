@@ -68,7 +68,7 @@ export const StudyRecordModal: React.FC<StudyRecordModalProps> = ({ isOpen, onCl
     ? Math.round((actualMinutes / task.targetDurationMinutes) * 100)
     : 100;
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMessage('');
 
@@ -102,7 +102,7 @@ export const StudyRecordModal: React.FC<StudyRecordModalProps> = ({ isOpen, onCl
       const studentNotes = notes.trim() || undefined;
 
       if (isOverdueTask) {
-        const result = completeLateDailyTask(
+        const result = await completeLateDailyTask(
           task.id,
           currentStudent.id,
           actualQuestionCount,
@@ -115,7 +115,7 @@ export const StudyRecordModal: React.FC<StudyRecordModalProps> = ({ isOpen, onCl
           throw new Error(result.error || 'Gecikmiş görev tamamlanamadı.');
         }
       } else {
-        saveStudyRecord({
+        await saveStudyRecord({
           dailyTaskId: task.id,
           actualQuestionCount,
           actualDurationMinutes,
@@ -351,4 +351,3 @@ export const StudyRecordModal: React.FC<StudyRecordModalProps> = ({ isOpen, onCl
     </div>
   );
 };
-

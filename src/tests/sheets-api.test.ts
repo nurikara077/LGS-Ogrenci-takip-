@@ -44,6 +44,11 @@ const {
   listSupabaseDailyTasks,
   softDeleteSupabaseDailyTask,
   updateSupabaseDailyTask,
+  createSupabaseStudyRecord,
+  getSupabaseStudyRecord,
+  listSupabaseStudyRecords,
+  softDeleteSupabaseStudyRecord,
+  updateSupabaseStudyRecord,
 } = vi.hoisted(() => ({
   requireSupabaseActor: vi.fn(),
   requireSupabaseAdminActor: vi.fn(),
@@ -85,6 +90,11 @@ const {
   listSupabaseDailyTasks: vi.fn(),
   softDeleteSupabaseDailyTask: vi.fn(),
   updateSupabaseDailyTask: vi.fn(),
+  createSupabaseStudyRecord: vi.fn(),
+  getSupabaseStudyRecord: vi.fn(),
+  listSupabaseStudyRecords: vi.fn(),
+  softDeleteSupabaseStudyRecord: vi.fn(),
+  updateSupabaseStudyRecord: vi.fn(),
 }));
 vi.mock('../../api/_lib/supabaseDailyTasksRepository.js', () => ({
   createSupabaseDailyTask,
@@ -93,6 +103,16 @@ vi.mock('../../api/_lib/supabaseDailyTasksRepository.js', () => ({
   softDeleteSupabaseDailyTask,
   updateSupabaseDailyTask,
   SupabaseDailyTaskError: class SupabaseDailyTaskError extends Error {
+    constructor(message: string, readonly status: number) { super(message); }
+  },
+}));
+vi.mock('../../api/_lib/supabaseStudyRecordsRepository.js', () => ({
+  createSupabaseStudyRecord,
+  getSupabaseStudyRecord,
+  listSupabaseStudyRecords,
+  softDeleteSupabaseStudyRecord,
+  updateSupabaseStudyRecord,
+  SupabaseStudyRecordError: class SupabaseStudyRecordError extends Error {
     constructor(message: string, readonly status: number) { super(message); }
   },
 }));
@@ -561,6 +581,62 @@ describe('/api/sheets', () => {
 
     expect(result.statusCode).toBe(200);
     expect(result.body).toMatchObject({data: {teacherStudentRelations: []}});
+  });
+
+  it('replaces legacy Sheets study records with Supabase records in the same scopedSnapshot response', async () => {
+    vi.stubEnv('GOOGLE_SHEETS_API_TOKEN', 'test-token');
+    const supabaseRecords = [{id: 'supabase-record', recordDate: '2026-10-01'}];
+    listSupabaseStudyRecords.mockResolvedValueOnce(supabaseRecords as never);
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve({
+      ok: true,
+      status: 200,
+      headers: {get: () => 'application/json'},
+      text: () => Promise.resolve(JSON.stringify({
+        success: true,
+        data: {studyRecords: [{id: 'legacy-sheets-record'}]},
+      })),
+    })));
+
+    const result = response();
+    await handler({method: 'POST', body: {action: 'scopedSnapshot', scope: {userId: 'test-admin'}}}, result);
+
+    expect(result.body).toMatchObject({data: {studyRecords: supabaseRecords}});
+    expect(listSupabaseStudyRecords).toHaveBeenCalledWith('test-admin');
+  });
+
+  it('routes StudyRecord CRUD actions to Supabase and rejects generic Sheets CRUD', async () => {
+    const record = {id: 'record-1', recordDate: '2026-10-01'};
+    listSupabaseStudyRecords.mockResolvedValueOnce([record] as never);
+    const listResult = response();
+    await handler({method: 'POST', body: {action: 'study-record-list'}}, listResult);
+    expect(listResult.body).toEqual({success: true, data: [record]});
+
+    getSupabaseStudyRecord.mockResolvedValueOnce(record as never);
+    const getResult = response();
+    await handler({method: 'POST', body: {action: 'study-record-get', id: 'record-1'}}, getResult);
+    expect(getSupabaseStudyRecord).toHaveBeenCalledWith('test-admin', 'record-1');
+
+    createSupabaseStudyRecord.mockResolvedValueOnce(record as never);
+    const createResult = response();
+    await handler({method: 'POST', body: {action: 'study-record-create', data: {id: 'record-1'}}}, createResult);
+    expect(createSupabaseStudyRecord).toHaveBeenCalledWith('test-admin', {id: 'record-1'});
+
+    updateSupabaseStudyRecord.mockResolvedValueOnce(record as never);
+    const updateResult = response();
+    await handler({
+      method: 'POST',
+      body: {action: 'study-record-update', id: 'record-1', data: {actualQuestionCount: 10}},
+    }, updateResult);
+    expect(updateSupabaseStudyRecord).toHaveBeenCalledWith('test-admin', 'record-1', {actualQuestionCount: 10});
+
+    softDeleteSupabaseStudyRecord.mockResolvedValueOnce(undefined);
+    const deleteResult = response();
+    await handler({method: 'POST', body: {action: 'study-record-delete', id: 'record-1'}}, deleteResult);
+    expect(softDeleteSupabaseStudyRecord).toHaveBeenCalledWith('test-admin', 'record-1');
+
+    const legacyResult = response();
+    await handler({method: 'POST', body: {action: 'create', entity: 'CalismaKayitlari', data: record}}, legacyResult);
+    expect(legacyResult.statusCode).toBe(410);
   });
 
   it('routes relation creation and deactivation to Supabase without forwarding to Apps Script', async () => {
@@ -1153,46 +1229,15 @@ describe('/api/sheets', () => {
     expect(fetchMock).toHaveBeenCalledOnce();
   });
 
-  it('study record yazarken yalnızca actor tarafından okunabilen Supabase task authorization aktarır', async () => {
-    vi.stubEnv('GOOGLE_SHEETS_API_TOKEN', 'test-token');
-    vi.stubEnv('GOOGLE_SHEETS_API_URL', 'https://example.test/apps-script');
-    const task = {
-      id: 'task-1',
-      studentId: 'student-1',
-      teacherId: 'teacher-1',
-      subjectId: 'subject-1',
-      taskDate: '2026-10-01',
-      taskType: 'QUESTION_TARGET',
-      isCompleted: false,
-      createdAt: '2026-09-30T10:00:00.000Z',
-    };
-    getSupabaseDailyTask.mockResolvedValueOnce(task);
-    let forwarded: Record<string, unknown> = {};
-    vi.stubGlobal('fetch', vi.fn(async (_url, options) => {
-      forwarded = JSON.parse(String(options?.body));
-      return {
-        ok: true,
-        status: 200,
-        headers: {get: () => 'application/json'},
-        text: async () => JSON.stringify({success: true, data: {id: 'record-1'}}),
-      };
-    }));
+  it('rejects generic CalismaKayitlari CRUD instead of forwarding a Sheets write', async () => {
     const result = response();
-
     await handler({
       method: 'POST',
-      body: {
-        action: 'create',
-        entity: 'CalismaKayitlari',
-        data: {id: 'record-1', dailyTaskId: 'task-1'},
-      },
+      body: {action: 'create', entity: 'CalismaKayitlari', data: {id: 'record-1'}},
     }, result);
 
-    expect(result.statusCode).toBe(200);
-    expect(getSupabaseDailyTask).toHaveBeenCalledWith('test-admin', 'task-1');
-    expect(forwarded.taskAuthorization).toMatchObject({
-      supabaseTasks: [{id: 'task-1', organizationId: 'org-server'}],
-    });
+    expect(result.statusCode).toBe(410);
+    expect(getSupabaseDailyTask).not.toHaveBeenCalled();
   });
 
   it('Apps Script isteği iptal edilirse 504 timeout hatası üretir', async () => {
@@ -1225,6 +1270,11 @@ beforeEach(() => {
   listSupabaseDailyTasks.mockReset();
   softDeleteSupabaseDailyTask.mockReset();
   updateSupabaseDailyTask.mockReset();
+  createSupabaseStudyRecord.mockReset();
+  getSupabaseStudyRecord.mockReset();
+  listSupabaseStudyRecords.mockReset();
+  softDeleteSupabaseStudyRecord.mockReset();
+  updateSupabaseStudyRecord.mockReset();
   vi.stubEnv('AUTH_SESSION_SECRET', 'unit-test-session-secret');
   vi.stubEnv('ACTOR_ASSERTION_SECRET', 'unit-test-assertion-secret');
   vi.stubEnv('ACTOR_ASSERTION_AUDIENCE', 'lgs-ogrenci-takip-sheets');

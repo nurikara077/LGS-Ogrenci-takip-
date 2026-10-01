@@ -56,6 +56,14 @@ import {
   SupabaseDailyTaskError,
   updateSupabaseDailyTask,
 } from './_lib/supabaseDailyTasksRepository.js';
+import {
+  createSupabaseStudyRecord,
+  getSupabaseStudyRecord,
+  listSupabaseStudyRecords,
+  softDeleteSupabaseStudyRecord,
+  SupabaseStudyRecordError,
+  updateSupabaseStudyRecord,
+} from './_lib/supabaseStudyRecordsRepository.js';
 
 type VercelRequest = { method?: string; body?: unknown; headers?: Record<string, string | string[] | undefined> };
 type VercelResponse = {
@@ -260,10 +268,59 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       return res.status(502).json({success: false, error: 'Supabase task operation failed.'});
     }
   }
+  if (typeof specialAction === 'string' && specialAction.startsWith('study-record-')) {
+    res.setHeader('Cache-Control', 'no-store');
+    try {
+      if (specialAction === 'study-record-list') {
+        return res.status(200).json({success: true, data: await listSupabaseStudyRecords(actorId)});
+      }
+      if (specialAction === 'study-record-get') {
+        if (typeof body.id !== 'string' || !body.id.trim()) {
+          return res.status(400).json({success: false, error: 'Study record id is required.'});
+        }
+        return res.status(200).json({success: true, data: await getSupabaseStudyRecord(actorId, body.id)});
+      }
+      if (specialAction === 'study-record-create') {
+        return res.status(200).json({success: true, data: await createSupabaseStudyRecord(actorId, body.data)});
+      }
+      if (specialAction === 'study-record-update') {
+        if (typeof body.id !== 'string' || !body.id.trim()) {
+          return res.status(400).json({success: false, error: 'Study record id is required.'});
+        }
+        return res.status(200).json({
+          success: true,
+          data: await updateSupabaseStudyRecord(actorId, body.id, body.data),
+        });
+      }
+      if (specialAction === 'study-record-delete') {
+        if (typeof body.id !== 'string' || !body.id.trim()) {
+          return res.status(400).json({success: false, error: 'Study record id is required.'});
+        }
+        await softDeleteSupabaseStudyRecord(actorId, body.id);
+        return res.status(200).json({success: true, data: {id: body.id, deleted: true}});
+      }
+      return res.status(400).json({success: false, error: 'Unsupported study record action.'});
+    } catch (error) {
+      if (error instanceof SupabaseActorAuthenticationError) {
+        return res.status(403).json({success: false, error: 'An active authenticated account is required.'});
+      }
+      if (error instanceof SupabaseStudyRecordError) {
+        return res.status(error.status).json({success: false, error: error.message});
+      }
+      console.error('SUPABASE_STUDY_RECORD_REQUEST_FAILED');
+      return res.status(502).json({success: false, error: 'Supabase study record operation failed.'});
+    }
+  }
   if (body.entity === 'Gorevler') {
     return res.status(410).json({
       success: false,
       error: 'Google Sheets task access is retired; use the Supabase task API.',
+    });
+  }
+  if (body.entity === 'CalismaKayitlari') {
+    return res.status(410).json({
+      success: false,
+      error: 'Google Sheets study record access is retired; use the Supabase study record API.',
     });
   }
   if (specialAction === 'authCredentialMigrationDiagnostic') {
@@ -1100,7 +1157,6 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       'TamamlananSayfalar',
       'HaftalikPlanlar',
       'Gorevler',
-      'CalismaKayitlari',
     ]);
     const needsTeacherClassRelations =
       body.action === 'snapshot'
@@ -1166,40 +1222,13 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         };
       }
     }
-    if (body.entity === 'CalismaKayitlari'
-      && (body.action === 'create' || body.action === 'update' || body.action === 'delete')) {
-      const recordData = body.data && typeof body.data === 'object' && !Array.isArray(body.data)
-        ? body.data as Record<string, unknown>
-        : {};
-      const taskId = body.action === 'delete' ? body.taskId : recordData.dailyTaskId;
-      if (typeof taskId !== 'string' || !taskId.trim()) {
-        return res.status(400).json({success: false, error: 'Study record task id is required.'});
-      }
-      try {
-        const [actor, task] = await Promise.all([
-          requireSupabaseActor(actorId),
-          getSupabaseDailyTask(actorId, taskId),
-        ]);
-        if (!task) return res.status(404).json({success: false, error: 'Study record task was not found.'});
-        taskAuthorization = {
-          ...taskAuthorization,
-          supabaseTasks: [{...task, organizationId: actor.organizationId}],
-        };
-      } catch (error) {
-        if (error instanceof SupabaseActorAuthenticationError) {
-          return res.status(403).json({success: false, error: 'An active authenticated account is required.'});
-        }
-        if (error instanceof SupabaseDailyTaskError) {
-          return res.status(error.status).json({success: false, error: error.message});
-        }
-        console.error('STUDY_RECORD_TASK_AUTHORIZATION_FAILED');
-        return res.status(502).json({success: false, error: 'Study record task authorization failed.'});
-      }
-    }
     const scopedTasksPromise = body.action === 'scopedSnapshot'
       ? listSupabaseDailyTasks(actorId)
       : Promise.resolve(undefined);
-    const [upstream, scopedTasks] = await Promise.all([
+    const scopedStudyRecordsPromise = body.action === 'scopedSnapshot'
+      ? listSupabaseStudyRecords(actorId)
+      : Promise.resolve(undefined);
+    const [upstream, scopedTasks, scopedStudyRecords] = await Promise.all([
       fetch(process.env.GOOGLE_SHEETS_API_URL || DEFAULT_APPS_SCRIPT_URL, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -1217,6 +1246,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       signal: controller.signal,
       }),
       scopedTasksPromise,
+      scopedStudyRecordsPromise,
     ]);
     const contentType = upstream.headers?.get('content-type') || '';
     const text = await upstream.text();
@@ -1296,6 +1326,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         (data as Record<string, unknown>).teacherResources =
           authorizedTeacherResourceAssignments ?? [];
         (data as Record<string, unknown>).dailyTasks = scopedTasks ?? [];
+        (data as Record<string, unknown>).studyRecords = scopedStudyRecords ?? [];
       }
     }
     if (body.action === 'snapshot' && payload && typeof payload === 'object') {

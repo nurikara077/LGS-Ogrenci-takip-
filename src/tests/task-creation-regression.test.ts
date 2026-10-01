@@ -7,6 +7,7 @@ const taskModal = readFileSync(resolve(process.cwd(), 'src/components/teacher/Ta
 const appContext = readFileSync(resolve(process.cwd(), 'src/context/AppContext.tsx'), 'utf8');
 const teacherTasksView = readFileSync(resolve(process.cwd(), 'src/components/teacher/TeacherTasksView.tsx'), 'utf8');
 const codeGs = readFileSync(resolve(process.cwd(), 'Code.gs'), 'utf8');
+const studyRecordRepository = readFileSync(resolve(process.cwd(), 'api/_lib/supabaseStudyRecordsRepository.ts'), 'utf8');
 
 describe('task creation regression contract', () => {
   it('uses local calendar date without UTC conversion', () => {
@@ -145,8 +146,21 @@ describe('task creation regression contract', () => {
     expect(codeGs).toContain('dailyTasks: [],');
     expect(codeGs).toContain('Array.isArray(taskAuthorization.supabaseTasks)');
     expect(codeGs).toContain('return records.concat(supabaseTasks);');
-    expect(appContext).toContain('{...updates, dailyTaskId: existing.dailyTaskId}');
-    expect(appContext).toContain('recordToDelete.dailyTaskId).catch');
+    expect(appContext).toContain("persistScopedCreateAndReturn('studyRecords'");
+    expect(appContext).toMatch(/persistScopedUpdateAndReturn\(\s*'studyRecords'/);
+    expect(appContext).toContain("await persistScopedDelete('studyRecords', recordId");
+    expect(studyRecordRepository).toContain(".from('study_records')");
+  });
+
+  it('persists study records before syncing CompletedPages and uses the local study date', () => {
+    const saveStart = appContext.indexOf('const saveStudyRecord = async');
+    const updateStart = appContext.indexOf('const updateStudyRecord =', saveStart);
+    const saveStudyRecord = appContext.slice(saveStart, updateStart);
+
+    expect(saveStudyRecord).toContain('recordDate: getLocalToday()');
+    expect(saveStudyRecord).toContain('await persistBeforeCompletedPagesSync(');
+    expect(saveStudyRecord).toContain("persistScopedCreateAndReturn('studyRecords'");
+    expect(saveStudyRecord).not.toContain('recordDate: task.taskDate');
   });
 
   it('requires explicit student selection and uses only teacher-scoped students', () => {

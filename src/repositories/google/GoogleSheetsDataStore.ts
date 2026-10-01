@@ -84,7 +84,7 @@ export type GoogleInitialSnapshot = {
 };
 
 type ApiRequest = {
-  action: 'list' | 'get' | 'create' | 'update' | 'delete' | 'student-resource-batch-create' | 'resource-delete-preview' | 'resource-delete' | 'data-management-preview' | 'data-management-execute' | 'snapshot' | 'scopedSnapshot' | 'class-resource-assignment-list' | 'class-resource-assignment-create' | 'class-resource-assignment-deactivate' | 'teacher-class-relation-create' | 'teacher-class-relation-delete' | 'teacher-student-relation-list' | 'teacher-student-relation-create' | 'teacher-student-relation-update' | 'teacher-student-relation-deactivate' | 'teacher-student-relation-delete' | 'task-list' | 'task-get' | 'task-create' | 'task-update' | 'task-delete';
+  action: 'list' | 'get' | 'create' | 'update' | 'delete' | 'student-resource-batch-create' | 'resource-delete-preview' | 'resource-delete' | 'data-management-preview' | 'data-management-execute' | 'snapshot' | 'scopedSnapshot' | 'class-resource-assignment-list' | 'class-resource-assignment-create' | 'class-resource-assignment-deactivate' | 'teacher-class-relation-create' | 'teacher-class-relation-delete' | 'teacher-student-relation-list' | 'teacher-student-relation-create' | 'teacher-student-relation-update' | 'teacher-student-relation-deactivate' | 'teacher-student-relation-delete' | 'task-list' | 'task-get' | 'task-create' | 'task-update' | 'task-delete' | 'study-record-list' | 'study-record-get' | 'study-record-create' | 'study-record-update' | 'study-record-delete';
   entity?: GoogleEntity | 'OgretmenOgrenciIliskileri';
   id?: string;
   taskId?: string;
@@ -419,16 +419,16 @@ function mapDailyTask(row: RemoteItem): DailyTask {
 function mapStudyRecord(row: RemoteItem): StudyRecord {
   return {
     id: String(row.id ?? row.ID ?? ''),
-    dailyTaskId: String(row.dailyTaskId ?? row.gorevId ?? ''),
+    dailyTaskId: optionalText(row.dailyTaskId ?? row.taskId ?? row.gorevId),
     studentId: String(row.studentId ?? row.ogrenciId ?? ''),
-    subjectId: String(row.subjectId ?? row.dersId ?? ''),
+    subjectId: optionalText(row.subjectId ?? row.dersId),
     resourceId: optionalText(row.resourceId),
-    recordDate: String(row.recordDate ?? row.calismaTarihi ?? ''),
+    recordDate: String(row.recordDate ?? row.studiedOn ?? row.calismaTarihi ?? ''),
     actualQuestionCount: Number(row.actualQuestionCount ?? row.cozulenSoru ?? 0),
-    actualDurationMinutes: Number(row.actualDurationMinutes ?? row.calismaSuresi ?? 0),
-    completedStartPage: optionalNumber(row.completedStartPage),
-    completedEndPage: optionalNumber(row.completedEndPage),
-    studentNotes: optionalText(row.studentNotes),
+    actualDurationMinutes: Number(row.actualDurationMinutes ?? row.durationMinutes ?? row.calismaSuresi ?? 0),
+    completedStartPage: optionalNumber(row.completedStartPage ?? row.startPage),
+    completedEndPage: optionalNumber(row.completedEndPage ?? row.endPage),
+    studentNotes: optionalText(row.studentNotes ?? row.notes),
     isDeleted: row.isDeleted == null ? undefined : parseBoolean(row.isDeleted),
     deletedAt: optionalText(row.deletedAt),
     createdAt: String(row.createdAt ?? row.olusturulmaTarihi ?? new Date(0).toISOString()),
@@ -1154,7 +1154,37 @@ class GoogleStudyRecordRepository
   extends GoogleSheetsRepository<StudyRecord>
   implements IStudyRecordRepository {
   constructor() {
-    super('CalismaKayitlari', mapStudyRecord, ['list', 'get', 'create', 'update', 'delete']);
+    super('CalismaKayitlari', mapStudyRecord, []);
+  }
+
+  override async getAll(filter?: (item: StudyRecord) => boolean): Promise<StudyRecord[]> {
+    const records = extractRows(await request({action: 'study-record-list'})).map(mapStudyRecord);
+    return filter ? records.filter(filter) : records;
+  }
+
+  override async getById(id: string): Promise<StudyRecord | null> {
+    const row = extractOne(await request({action: 'study-record-get', id}));
+    return row ? mapStudyRecord(row) : null;
+  }
+
+  override async create(item: Omit<StudyRecord, 'id'> & {id?: string}): Promise<StudyRecord> {
+    const row = extractOne(await request({action: 'study-record-create', data: toRemoteData(item)}));
+    if (!row) throw new Error('Supabase returned no created study record.');
+    this.invalidateReadCache();
+    this.onMutationSuccess();
+    return mapStudyRecord(row);
+  }
+
+  override async update(id: string, updates: Partial<StudyRecord>): Promise<StudyRecord> {
+    const row = extractOne(await request({
+      action: 'study-record-update',
+      id,
+      data: toRemoteData(updates),
+    }));
+    if (!row) throw new Error('Supabase returned no updated study record.');
+    this.invalidateReadCache();
+    this.onMutationSuccess();
+    return mapStudyRecord(row);
   }
 
   async getByDailyTaskId(dailyTaskId: string): Promise<StudyRecord | null> {
@@ -1166,13 +1196,7 @@ class GoogleStudyRecordRepository
   }
 
   override async delete(id: string): Promise<boolean> {
-    const record = await this.getById(id);
-    if (!record) return false;
-    return this.deleteForTask(id, record.dailyTaskId);
-  }
-
-  async deleteForTask(id: string, dailyTaskId: string): Promise<boolean> {
-    await request({action: 'delete', entity: 'CalismaKayitlari', id, taskId: dailyTaskId});
+    await request({action: 'study-record-delete', id});
     this.invalidateReadCache();
     this.onMutationSuccess();
     return true;
