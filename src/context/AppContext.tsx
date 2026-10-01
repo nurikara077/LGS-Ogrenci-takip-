@@ -1324,7 +1324,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     })();
   };
 
-  const persistScopedDelete = async (collection: ScopedWriteCollection, id: string, revert: () => void): Promise<void> => {
+  const persistScopedDelete = async (
+    collection: ScopedWriteCollection,
+    id: string,
+    revert: () => void,
+    taskId?: string,
+  ): Promise<void> => {
     if (!canWriteScopedCollections) {
       if (IS_GOOGLE_SHEETS_PROVIDER) {
         revert();
@@ -1336,7 +1341,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
     try {
       const repository = dataStore[collection] as unknown as IRepository<object>;
-      await repository.delete(id);
+      const taskAwareRepository = repository as IRepository<object> & {
+        deleteForTask?: (recordId: string, dailyTaskId: string) => Promise<boolean>;
+      };
+      if (collection === 'studyRecords' && taskId && taskAwareRepository.deleteForTask) {
+        await taskAwareRepository.deleteForTask(id, taskId);
+      } else {
+        await repository.delete(id);
+      }
       markGoogleSnapshotDirty();
     } catch (error) {
       revert();
@@ -3888,7 +3900,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setStudyRecords(updatedRecords);
 
     // Bootstrap V3: güncellenen çalışma kaydı CalismaKayitlari sekmesine yazılır.
-    persistScopedUpdate('studyRecords', recordId, updates, () => {
+    persistScopedUpdate('studyRecords', recordId, {...updates, dailyTaskId: existing.dailyTaskId}, () => {
       setStudyRecords((prev) => prev.map((r) => (r.id === recordId ? existing : r)));
     });
 
@@ -3939,7 +3951,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     // Bootstrap V3: CalismaKayitlari soft-delete destekler.
     void persistScopedDelete('studyRecords', recordId, () => {
       setStudyRecords((prev) => (prev.some((r) => r.id === recordId) ? prev : [...prev, recordToDelete]));
-    }).catch(() => {
+    }, recordToDelete.dailyTaskId).catch(() => {
       // Failure already reverted state and reported via reportDataStoreFailure above.
     });
 

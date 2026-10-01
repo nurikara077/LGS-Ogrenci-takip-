@@ -2707,16 +2707,8 @@ function buildScopedSnapshot(scope, suppliedTaskAuthorization) {
       studentIds
     ),
 
-    dailyTasks: filterRowsForScope(
-      readSheetRecordsFast(
-        spreadsheet,
-        SCOPED_SNAPSHOT_ENTITIES.dailyTasks
-      ),
-      SCOPE_STUDENT_FIELDS,
-      studentIds
-    ).filter(function(task) {
-      return task.isDeleted !== true;
-    }),
+    // Task rows are replaced by the Supabase-scoped task repository in the API.
+    dailyTasks: [],
 
     studyRecords: filterRowsForScope(
       readSheetRecordsFast(
@@ -3728,7 +3720,13 @@ function executeDataManagement(auth, data) {
  */
 function createAuthorizationContext(userId, taskAuthorization) {
   function rows(entity) {
-    return listRecords(entity);
+    const records = listRecords(entity);
+    const supabaseTasks = entity === "Gorevler"
+      && taskAuthorization
+      && Array.isArray(taskAuthorization.supabaseTasks)
+      ? taskAuthorization.supabaseTasks
+      : [];
+    return records.concat(supabaseTasks);
   }
   function id(row) { return String(row.id || row.key || row.ID || ""); }
   function find(entity, value) {

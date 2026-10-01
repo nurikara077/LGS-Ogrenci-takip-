@@ -821,6 +821,110 @@ describe('GoogleSheetsDataStore', () => {
     }));
   });
 
+  it('daily task create, update ve delete için yalnız Supabase task API aksiyonlarını kullanır', async () => {
+    const task = {
+      id: 'task-1',
+      studentId: 'student-1',
+      teacherId: 'teacher-1',
+      subjectId: 'subject-1',
+      taskDate: '2026-10-01',
+      taskType: 'QUESTION_TARGET' as const,
+      targetQuestionCount: 20,
+      description: 'Yeni görev',
+      status: 'PLANNED' as const,
+      isCompleted: false,
+      verificationStatus: 'PENDING' as const,
+      isDeleted: false,
+      createdAt: '2026-09-30T10:00:00.000Z',
+    };
+    const fetchMock = vi.fn((_url: string, _options?: RequestInit) => response({success: true, data: task}))
+      .mockImplementationOnce(() => response({success: true, data: task}))
+      .mockImplementationOnce(() => response({success: true, data: {...task, description: 'Revize görev'}}))
+      .mockImplementationOnce(() => response({success: true, data: {
+        ...task, verificationStatus: 'VERIFIED', verifiedBy: 'teacher-user',
+      }}))
+      .mockImplementationOnce(() => response({success: true, data: {
+        ...task, verificationStatus: 'REJECTED', verificationNote: 'Tekrar kontrol et.',
+      }}))
+      .mockImplementationOnce(() => response({success: true, data: {id: 'task-1', deleted: true}}));
+    vi.stubGlobal('fetch', fetchMock);
+    const store = new GoogleSheetsDataStore(fallback);
+
+    await expect(store.dailyTasks.create(task)).resolves.toMatchObject({id: 'task-1', taskDate: '2026-10-01'});
+    await expect(store.dailyTasks.update('task-1', {
+      description: 'Revize görev',
+      revisionCount: 1,
+      revisionHistory: [],
+      dayOfWeek: 'Perşembe',
+    })).resolves.toMatchObject({id: 'task-1', description: 'Revize görev'});
+    await expect(store.dailyTasks.verifyTask('task-1', 'teacher-user'))
+      .resolves.toMatchObject({verificationStatus: 'VERIFIED'});
+    await expect(store.dailyTasks.rejectTask('task-1', 'teacher-user', 'Tekrar kontrol et.'))
+      .resolves.toMatchObject({verificationStatus: 'REJECTED'});
+    await expect(store.dailyTasks.delete('task-1')).resolves.toBe(true);
+
+    expect(fetchMock).toHaveBeenNthCalledWith(1, '/api/sheets', expect.objectContaining({
+      body: JSON.stringify({
+        action: 'task-create',
+        data: {
+          id: 'task-1',
+          studentId: 'student-1',
+          teacherId: 'teacher-1',
+          subjectId: 'subject-1',
+          taskDate: '2026-10-01',
+          taskType: 'QUESTION_TARGET',
+          targetQuestionCount: 20,
+          description: 'Yeni görev',
+          status: 'PLANNED',
+          isCompleted: false,
+          verificationStatus: 'PENDING',
+        },
+      }),
+    }));
+    expect(fetchMock).toHaveBeenNthCalledWith(2, '/api/sheets', expect.objectContaining({
+      body: JSON.stringify({action: 'task-update', id: 'task-1', data: {description: 'Revize görev'}}),
+    }));
+    expect(fetchMock).toHaveBeenNthCalledWith(3, '/api/sheets', expect.objectContaining({
+      body: expect.stringContaining('"action":"task-update"'),
+    }));
+    expect(JSON.parse(String((fetchMock.mock.calls[2]?.[1] as RequestInit).body)))
+      .toMatchObject({data: {verificationStatus: 'VERIFIED', verifiedBy: 'teacher-user'}});
+    expect(JSON.parse(String((fetchMock.mock.calls[3]?.[1] as RequestInit).body)))
+      .toMatchObject({data: {verificationStatus: 'REJECTED', verificationNote: 'Tekrar kontrol et.'}});
+    expect(fetchMock).toHaveBeenNthCalledWith(5, '/api/sheets', expect.objectContaining({
+      body: JSON.stringify({action: 'task-delete', id: 'task-1'}),
+    }));
+  });
+
+  it('task scoped snapshotı aynı API yanıtından alır ve eski Sheets görevlerini göstermez', async () => {
+    const scope = {role: 'STUDENT' as const, userId: 'student-user', organizationId: 'org-1'};
+    const task = {
+      id: 'task-1',
+      studentId: 'student-1',
+      teacherId: 'teacher-1',
+      subjectId: 'subject-1',
+      taskDate: '2026-10-01',
+      taskType: 'QUESTION_TARGET',
+      status: 'PLANNED',
+      verificationStatus: 'PENDING',
+      isCompleted: false,
+      isDeleted: false,
+      createdAt: '2026-09-30T10:00:00.000Z',
+    };
+    const fetchMock = vi.fn(() => response({
+      success: true,
+      data: {scope, dailyTasks: [task]},
+    }));
+    vi.stubGlobal('fetch', fetchMock);
+    const store = new GoogleSheetsDataStore(fallback);
+
+    await expect(store.getScopedSnapshot(scope)).resolves.toMatchObject({dailyTasks: [{id: 'task-1'}]});
+    expect(fetchMock).toHaveBeenCalledOnce();
+    expect(fetchMock).toHaveBeenCalledWith('/api/sheets', expect.objectContaining({
+      body: JSON.stringify({action: 'scopedSnapshot', scope}),
+    }));
+  });
+
   it('ana yönetici kullanıcısının Google Sheets silinmesini engeller', async () => {
     const fetchMock = vi.fn();
     vi.stubGlobal('fetch', fetchMock);

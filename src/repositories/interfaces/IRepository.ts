@@ -138,6 +138,7 @@ export interface IDailyTaskRepository extends IRepository<DailyTask> {
 export interface IStudyRecordRepository extends IRepository<StudyRecord> {
   getByDailyTaskId(dailyTaskId: string): Promise<StudyRecord | null>;
   getByStudentId(studentId: string): Promise<StudyRecord[]>;
+  deleteForTask?(id: string, dailyTaskId: string): Promise<boolean>;
 }
 
 export interface INotificationRepository extends IRepository<Notification> {

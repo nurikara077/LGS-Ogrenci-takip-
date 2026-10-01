@@ -140,6 +140,15 @@ describe('task creation regression contract', () => {
       .toContain('weeklyPlanId');
   });
 
+  it('uses Supabase task rows for snapshots and authorization references without writing them to Sheets', () => {
+    expect(codeGs).toContain('// Task rows are replaced by the Supabase-scoped task repository in the API.');
+    expect(codeGs).toContain('dailyTasks: [],');
+    expect(codeGs).toContain('Array.isArray(taskAuthorization.supabaseTasks)');
+    expect(codeGs).toContain('return records.concat(supabaseTasks);');
+    expect(appContext).toContain('{...updates, dailyTaskId: existing.dailyTaskId}');
+    expect(appContext).toContain('recordToDelete.dailyTaskId).catch');
+  });
+
   it('requires explicit student selection and uses only teacher-scoped students', () => {
     const teacherTasksView = readFileSync(
       resolve(process.cwd(), 'src/components/teacher/TeacherTasksView.tsx'),
@@ -272,7 +281,8 @@ describe('task creation regression contract', () => {
   it('awaits the real delete outcome and shows deleting/disabled state on the Sil button', () => {
     expect(appContext).toContain('const deleteDailyTask = (taskId: string): Promise<void> =>');
     expect(appContext).toContain("return persistScopedDelete('dailyTasks', taskId,");
-    expect(appContext).toContain('const persistScopedDelete = async (collection: ScopedWriteCollection, id: string, revert: () => void): Promise<void> =>');
+    expect(appContext).toContain('const persistScopedDelete = async (');
+    expect(appContext).toContain('taskId?: string,');
     expect(teacherTasksView).toContain('const handleDelete = async (task: DailyTask) => {');
     expect(teacherTasksView).toContain('await deleteDailyTask(task.id);');
     expect(teacherTasksView).toContain('deletingTaskIds');

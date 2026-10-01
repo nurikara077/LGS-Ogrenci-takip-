@@ -84,9 +84,10 @@ export type GoogleInitialSnapshot = {
 };
 
 type ApiRequest = {
-  action: 'list' | 'get' | 'create' | 'update' | 'delete' | 'student-resource-batch-create' | 'resource-delete-preview' | 'resource-delete' | 'data-management-preview' | 'data-management-execute' | 'snapshot' | 'scopedSnapshot' | 'class-resource-assignment-list' | 'class-resource-assignment-create' | 'class-resource-assignment-deactivate' | 'teacher-class-relation-create' | 'teacher-class-relation-delete' | 'teacher-student-relation-list' | 'teacher-student-relation-create' | 'teacher-student-relation-update' | 'teacher-student-relation-deactivate' | 'teacher-student-relation-delete';
+  action: 'list' | 'get' | 'create' | 'update' | 'delete' | 'student-resource-batch-create' | 'resource-delete-preview' | 'resource-delete' | 'data-management-preview' | 'data-management-execute' | 'snapshot' | 'scopedSnapshot' | 'class-resource-assignment-list' | 'class-resource-assignment-create' | 'class-resource-assignment-deactivate' | 'teacher-class-relation-create' | 'teacher-class-relation-delete' | 'teacher-student-relation-list' | 'teacher-student-relation-create' | 'teacher-student-relation-update' | 'teacher-student-relation-deactivate' | 'teacher-student-relation-delete' | 'task-list' | 'task-get' | 'task-create' | 'task-update' | 'task-delete';
   entity?: GoogleEntity | 'OgretmenOgrenciIliskileri';
   id?: string;
+  taskId?: string;
   data?: RemoteItem;
   scope?: DataStoreScope;
 };
@@ -373,18 +374,25 @@ function mapWeeklyPlan(row: RemoteItem): WeeklyPlan {
 }
 
 function mapDailyTask(row: RemoteItem): DailyTask {
+  const taskDate = String(row.taskDate ?? row.gorevTarihi ?? '');
+  const weekdayNames: DailyTask['dayOfWeek'][] = [
+    'Pazar', 'Pazartesi', 'Salı', 'Çarşamba', 'Perşembe', 'Cuma', 'Cumartesi',
+  ];
+  const taskDateValue = new Date(`${taskDate}T00:00:00.000Z`);
   return {
     id: String(row.id ?? row.ID ?? ''),
-    weeklyPlanId: String(row.weeklyPlanId ?? row.haftalikPlanId ?? ''),
+    weeklyPlanId: optionalText(row.weeklyPlanId ?? row.haftalikPlanId),
     studentId: String(row.studentId ?? row.ogrenciId ?? ''),
-    teacherId: String(row.teacherId ?? row.ogretmenId ?? ''),
+    teacherId: optionalText(row.teacherId ?? row.ogretmenId),
     subjectId: String(row.subjectId ?? row.dersId ?? ''),
     resourceId: optionalText(row.resourceId),
     resourceTopicId: optionalText(row.resourceTopicId),
-    taskDate: String(row.taskDate ?? row.gorevTarihi ?? ''),
-    startDate: optionalText(row.startDate),
+    taskDate,
+    startDate: taskDate,
     dueDate: optionalText(row.dueDate),
-    dayOfWeek: String(row.dayOfWeek ?? row.gun ?? 'Pazartesi') as DailyTask['dayOfWeek'],
+    dayOfWeek: Number.isNaN(taskDateValue.getTime())
+      ? undefined
+      : weekdayNames[taskDateValue.getUTCDay()],
     taskType: String(row.taskType ?? row.gorevTuru ?? 'QUESTION_TARGET') as DailyTask['taskType'],
     targetQuestionCount: optionalNumber(row.targetQuestionCount),
     targetDurationMinutes: optionalNumber(row.targetDurationMinutes),
@@ -1038,11 +1046,77 @@ class GoogleWeeklyPlanRepository
   }
 }
 
+const DAILY_TASK_WRITE_FIELDS = [
+  'id',
+  'studentId',
+  'teacherId',
+  'subjectId',
+  'weeklyPlanId',
+  'resourceId',
+  'resourceTopicId',
+  'taskDate',
+  'dueDate',
+  'taskType',
+  'targetQuestionCount',
+  'targetDurationMinutes',
+  'startPage',
+  'endPage',
+  'description',
+  'status',
+  'isCompleted',
+  'completionDate',
+  'verificationStatus',
+  'verificationNote',
+  'originalTaskDate',
+  'verifiedBy',
+  'verifiedAt',
+] as const;
+
+function dailyTaskWriteData(item: Partial<DailyTask>): RemoteItem {
+  return Object.fromEntries(
+    DAILY_TASK_WRITE_FIELDS
+      .filter((field) => Object.hasOwn(item, field))
+      .map((field) => [field, item[field]]),
+  ) as RemoteItem;
+}
+
 class GoogleDailyTaskRepository
   extends GoogleSheetsRepository<DailyTask>
   implements IDailyTaskRepository {
   constructor() {
-    super('Gorevler', mapDailyTask, ['list', 'get', 'create', 'update', 'delete']);
+    super('Gorevler', mapDailyTask, []);
+  }
+
+  override async getAll(filter?: (item: DailyTask) => boolean): Promise<DailyTask[]> {
+    const rows = extractRows(await request({action: 'task-list'})).map(mapDailyTask);
+    this.invalidateReadCache();
+    return filter ? rows.filter(filter) : rows;
+  }
+
+  override async getById(id: string): Promise<DailyTask | null> {
+    const row = extractOne(await request({action: 'task-get', id}));
+    this.invalidateReadCache();
+    return row ? mapDailyTask(row) : null;
+  }
+
+  override async create(item: Omit<DailyTask, 'id'> & {id?: string}): Promise<DailyTask> {
+    const row = extractOne(await request({action: 'task-create', data: dailyTaskWriteData(item)}));
+    if (!row) throw new Error('Supabase task create returned no row.');
+    this.onMutationSuccess();
+    return mapDailyTask(row);
+  }
+
+  override async update(id: string, updates: Partial<DailyTask>): Promise<DailyTask> {
+    const row = extractOne(await request({action: 'task-update', id, data: dailyTaskWriteData(updates)}));
+    if (!row) throw new Error('Supabase task update returned no row.');
+    this.onMutationSuccess();
+    return mapDailyTask(row);
+  }
+
+  override async delete(id: string): Promise<boolean> {
+    await request({action: 'task-delete', id});
+    this.onMutationSuccess();
+    return true;
   }
 
   async getByStudentId(studentId: string): Promise<DailyTask[]> {
@@ -1089,6 +1163,19 @@ class GoogleStudyRecordRepository
 
   async getByStudentId(studentId: string): Promise<StudyRecord[]> {
     return this.getAll((record) => record.studentId === studentId && !record.isDeleted);
+  }
+
+  override async delete(id: string): Promise<boolean> {
+    const record = await this.getById(id);
+    if (!record) return false;
+    return this.deleteForTask(id, record.dailyTaskId);
+  }
+
+  async deleteForTask(id: string, dailyTaskId: string): Promise<boolean> {
+    await request({action: 'delete', entity: 'CalismaKayitlari', id, taskId: dailyTaskId});
+    this.invalidateReadCache();
+    this.onMutationSuccess();
+    return true;
   }
 }
 

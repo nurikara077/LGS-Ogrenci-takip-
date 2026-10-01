@@ -13,12 +13,14 @@ const {
   listTeacherResourceAssignmentsMock,
   requireSupabaseActorMock,
   getAuthorizedTeacherStudentScopeMock,
+  listSupabaseDailyTasksMock,
 } = vi.hoisted(() => ({
   listClassResourceAssignmentsMock: vi.fn(),
   listAuthorizedTeacherClassRelationsMock: vi.fn(),
   listTeacherResourceAssignmentsMock: vi.fn(),
   requireSupabaseActorMock: vi.fn(),
   getAuthorizedTeacherStudentScopeMock: vi.fn(),
+  listSupabaseDailyTasksMock: vi.fn(),
 }));
 const {
   createAuthUserWithCredentialMock,
@@ -50,6 +52,10 @@ vi.mock('../../api/_lib/supabaseActor.js', async (importOriginal) => {
 vi.mock('../../api/_lib/supabaseTeacherStudentRelations.js', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../api/_lib/supabaseTeacherStudentRelations.js')>();
   return {...actual, getAuthorizedTeacherStudentScope: getAuthorizedTeacherStudentScopeMock};
+});
+vi.mock('../../api/_lib/supabaseDailyTasksRepository.js', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../api/_lib/supabaseDailyTasksRepository.js')>();
+  return {...actual, listSupabaseDailyTasks: listSupabaseDailyTasksMock};
 });
 vi.mock('../../api/_lib/supabaseAuthRepository.js', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../api/_lib/supabaseAuthRepository.js')>();
@@ -217,6 +223,16 @@ beforeEach(() => {
       ? [{id: 'rel-a', teacherId: 'ta', studentId: 'sa', organizationId: 'a', relationType: 'INSTITUTIONAL', isActive: true}]
       : [],
   }));
+  listSupabaseDailyTasksMock.mockResolvedValue([{
+    id: 'task-a',
+    studentId: 'sa',
+    teacherId: 'ta',
+    subjectId: 'fen',
+    taskDate: '2026-09-01',
+    taskType: 'QUESTION_TARGET',
+    isCompleted: false,
+    createdAt: '2026-09-01T00:00:00.000Z',
+  }]);
   vi.stubEnv('AUTH_SESSION_SECRET', 'local-test-secret');
   vi.stubEnv('GOOGLE_SHEETS_API_TOKEN', 'service-secret');
   vi.stubEnv('ACTOR_ASSERTION_SECRET', 'assertion-secret');

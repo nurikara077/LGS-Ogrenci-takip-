@@ -39,6 +39,11 @@ const {
   listAuthorizedStudentResourceAssignments,
   updateStudentResourceAssignment,
   deleteStudentResourceAssignment,
+  createSupabaseDailyTask,
+  getSupabaseDailyTask,
+  listSupabaseDailyTasks,
+  softDeleteSupabaseDailyTask,
+  updateSupabaseDailyTask,
 } = vi.hoisted(() => ({
   requireSupabaseActor: vi.fn(),
   requireSupabaseAdminActor: vi.fn(),
@@ -75,6 +80,21 @@ const {
   listAuthorizedStudentResourceAssignments: vi.fn(async () => []),
   updateStudentResourceAssignment: vi.fn(),
   deleteStudentResourceAssignment: vi.fn(),
+  createSupabaseDailyTask: vi.fn(),
+  getSupabaseDailyTask: vi.fn(),
+  listSupabaseDailyTasks: vi.fn(),
+  softDeleteSupabaseDailyTask: vi.fn(),
+  updateSupabaseDailyTask: vi.fn(),
+}));
+vi.mock('../../api/_lib/supabaseDailyTasksRepository.js', () => ({
+  createSupabaseDailyTask,
+  getSupabaseDailyTask,
+  listSupabaseDailyTasks,
+  softDeleteSupabaseDailyTask,
+  updateSupabaseDailyTask,
+  SupabaseDailyTaskError: class SupabaseDailyTaskError extends Error {
+    constructor(message: string, readonly status: number) { super(message); }
+  },
 }));
 vi.mock('../../api/_lib/studentResourceAssignments.js', () => ({
   createStudentResourceBatch,
@@ -323,20 +343,9 @@ describe('/api/sheets', () => {
     expect(fetchMock).toHaveBeenCalledOnce();
   });
 
-  it('passes server-authorized Supabase assignments to Apps Script task authorization', async () => {
+  it('rejects the retired generic Sheets task create action', async () => {
     vi.stubEnv('GOOGLE_SHEETS_API_TOKEN', 'test-token');
-    vi.stubEnv('GOOGLE_SHEETS_API_URL', 'https://example.test/apps-script');
-    listAuthorizedStudentResourceAssignments.mockResolvedValueOnce([]);
-    let forwarded: Record<string, unknown> | undefined;
-    const fetchMock = vi.fn((_url: string, request: {body: string}) => {
-      forwarded = JSON.parse(request.body) as Record<string, unknown>;
-      return Promise.resolve({
-        ok: true,
-        status: 200,
-        headers: {get: () => 'application/json'},
-        text: () => Promise.resolve(JSON.stringify({success: true, data: {id: 'task-1'}})),
-      });
-    });
+    const fetchMock = vi.fn();
     vi.stubGlobal('fetch', fetchMock);
 
     const result = response();
@@ -345,10 +354,8 @@ describe('/api/sheets', () => {
       body: {action: 'create', entity: 'Gorevler', data: {id: 'task-1'}},
     }, result);
 
-    expect(result.statusCode).toBe(200);
-    expect((forwarded?.taskAuthorization as Record<string, unknown>)?.studentResourceAssignments).toEqual([]);
-    expect(listAuthorizedStudentResourceAssignments).toHaveBeenCalledWith('test-admin');
-    expect(fetchMock).toHaveBeenCalledOnce();
+    expect(result.statusCode).toBe(410);
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it('routes student-resource update and hard delete to Supabase without Apps Script', async () => {
@@ -1082,6 +1089,112 @@ describe('/api/sheets', () => {
     });
   });
 
+  it('task-list Supabase repository sonucunu Apps Script çağrısı olmadan döndürür', async () => {
+    const tasks = [{id: 'task-1', studentId: 'student-1'}];
+    listSupabaseDailyTasks.mockResolvedValueOnce(tasks);
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+    const result = response();
+
+    await handler({method: 'POST', body: {action: 'task-list'}}, result);
+
+    expect(result.statusCode).toBe(200);
+    expect(result.body).toEqual({success: true, data: tasks});
+    expect(listSupabaseDailyTasks).toHaveBeenCalledWith('test-admin');
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('retired generic Gorevler CRUD cannot reach the Google Sheets service', async () => {
+    vi.stubEnv('GOOGLE_SHEETS_API_TOKEN', 'test-token');
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+    const result = response();
+
+    await handler({
+      method: 'POST',
+      body: {action: 'create', entity: 'Gorevler', data: {id: 'task-1'}},
+    }, result);
+
+    expect(result.statusCode).toBe(410);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('replaces legacy Sheets tasks with Supabase rows in the existing scoped snapshot response', async () => {
+    vi.stubEnv('GOOGLE_SHEETS_API_TOKEN', 'test-token');
+    vi.stubEnv('GOOGLE_SHEETS_API_URL', 'https://example.test/apps-script');
+    const supabaseTasks = [{id: 'new-task', studentId: 'student-1'}];
+    listSupabaseDailyTasks.mockResolvedValueOnce(supabaseTasks as never);
+    const fetchMock = vi.fn(async () => ({
+      ok: true,
+      status: 200,
+      headers: {get: () => 'application/json'},
+      text: async () => JSON.stringify({
+        success: true,
+        data: {
+          scope: {userId: 'test-admin', role: 'ADMIN', organizationId: 'org-server'},
+          dailyTasks: [{id: 'old-sheets-task', studentId: 'student-1'}],
+        },
+      }),
+    }));
+    vi.stubGlobal('fetch', fetchMock);
+    const result = response();
+
+    await handler({
+      method: 'POST',
+      body: {
+        action: 'scopedSnapshot',
+        scope: {userId: 'test-admin', role: 'ADMIN', organizationId: 'org-server'},
+      },
+    }, result);
+
+    expect(result.statusCode).toBe(200);
+    expect(result.body).toMatchObject({data: {dailyTasks: supabaseTasks}});
+    expect(listSupabaseDailyTasks).toHaveBeenCalledWith('test-admin');
+    expect(fetchMock).toHaveBeenCalledOnce();
+  });
+
+  it('study record yazarken yalnızca actor tarafından okunabilen Supabase task authorization aktarır', async () => {
+    vi.stubEnv('GOOGLE_SHEETS_API_TOKEN', 'test-token');
+    vi.stubEnv('GOOGLE_SHEETS_API_URL', 'https://example.test/apps-script');
+    const task = {
+      id: 'task-1',
+      studentId: 'student-1',
+      teacherId: 'teacher-1',
+      subjectId: 'subject-1',
+      taskDate: '2026-10-01',
+      taskType: 'QUESTION_TARGET',
+      isCompleted: false,
+      createdAt: '2026-09-30T10:00:00.000Z',
+    };
+    getSupabaseDailyTask.mockResolvedValueOnce(task);
+    let forwarded: Record<string, unknown> = {};
+    vi.stubGlobal('fetch', vi.fn(async (_url, options) => {
+      forwarded = JSON.parse(String(options?.body));
+      return {
+        ok: true,
+        status: 200,
+        headers: {get: () => 'application/json'},
+        text: async () => JSON.stringify({success: true, data: {id: 'record-1'}}),
+      };
+    }));
+    const result = response();
+
+    await handler({
+      method: 'POST',
+      body: {
+        action: 'create',
+        entity: 'CalismaKayitlari',
+        data: {id: 'record-1', dailyTaskId: 'task-1'},
+      },
+    }, result);
+
+    expect(result.statusCode).toBe(200);
+    expect(getSupabaseDailyTask).toHaveBeenCalledWith('test-admin', 'task-1');
+    expect(forwarded.taskAuthorization).toMatchObject({
+      supabaseTasks: [{id: 'task-1', organizationId: 'org-server'}],
+    });
+  });
+
   it('Apps Script isteği iptal edilirse 504 timeout hatası üretir', async () => {
     vi.stubEnv('GOOGLE_SHEETS_API_TOKEN', 'test-token');
     const abortError = new Error('aborted');
@@ -1107,6 +1220,11 @@ beforeEach(() => {
   softDeleteResource.mockReset();
   createResourceTopic.mockReset();
   readTeacherProfiles.mockReset();
+  createSupabaseDailyTask.mockReset();
+  getSupabaseDailyTask.mockReset();
+  listSupabaseDailyTasks.mockReset();
+  softDeleteSupabaseDailyTask.mockReset();
+  updateSupabaseDailyTask.mockReset();
   vi.stubEnv('AUTH_SESSION_SECRET', 'unit-test-session-secret');
   vi.stubEnv('ACTOR_ASSERTION_SECRET', 'unit-test-assertion-secret');
   vi.stubEnv('ACTOR_ASSERTION_AUDIENCE', 'lgs-ogrenci-takip-sheets');
@@ -1117,6 +1235,7 @@ beforeEach(() => {
     isActive: true,
   });
   readTeacherProfiles.mockResolvedValue([]);
+  listSupabaseDailyTasks.mockResolvedValue([]);
   issueSession({setHeader: (_name, value) => { testCookie = value.split(';')[0]; }}, {id: 'test-admin'});
 });
 afterEach(() => { vi.unstubAllEnvs(); vi.unstubAllGlobals(); });
