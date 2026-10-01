@@ -30,6 +30,8 @@ export interface Class {
   gradeLevel: number; // 8, 12, etc.
   academicYear: string;
   isActive?: boolean;
+  createdAt?: string;
+  updatedAt?: string;
 }
 
 export interface TeacherProfile {

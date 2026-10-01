@@ -1,5 +1,5 @@
 import type {Class} from '../../src/types.js';
-import {requireSupabaseAdminActor} from './supabaseActor.js';
+import {requireSupabaseActor, requireSupabaseAdminActor} from './supabaseActor.js';
 import {getSupabaseServerClient} from './supabase.js';
 
 export class ClassCreationError extends Error {
@@ -21,6 +21,40 @@ export type CreateSupabaseClassInput = {
 
 function canonicalClassName(value: string): string {
   return value.trim().replace(/\s+/g, ' ').toLocaleLowerCase('tr-TR');
+}
+
+function mapSupabaseClass(row: unknown): Class {
+  if (!isRecord(row)
+    || typeof row.id !== 'string'
+    || typeof row.organization_id !== 'string'
+    || typeof row.name !== 'string'
+    || typeof row.grade_level !== 'number'
+    || typeof row.is_active !== 'boolean') {
+    throw new Error('Supabase classes row is invalid.');
+  }
+
+  return {
+    id: row.id,
+    organizationId: row.organization_id,
+    name: row.name,
+    gradeLevel: row.grade_level,
+    academicYear: typeof row.academic_year === 'string' ? row.academic_year : '',
+    isActive: row.is_active,
+    ...(typeof row.created_at === 'string' ? {createdAt: row.created_at} : {}),
+    ...(typeof row.updated_at === 'string' ? {updatedAt: row.updated_at} : {}),
+  };
+}
+
+export async function listSupabaseClasses(sessionUserId: string): Promise<Class[]> {
+  const actor = await requireSupabaseActor(sessionUserId);
+  const {data, error} = await getSupabaseServerClient()
+    .from('classes')
+    .select('id,organization_id,name,grade_level,academic_year,is_active,created_at,updated_at')
+    .eq('organization_id', actor.organizationId)
+    .order('id');
+
+  if (error || !Array.isArray(data)) throw new Error('Supabase classes read failed.');
+  return data.map(mapSupabaseClass);
 }
 
 export async function createSupabaseClass(
@@ -87,17 +121,11 @@ export async function createSupabaseClass(
 export async function readShadowClasses(): Promise<Class[]> {
   const {data, error} = await getSupabaseServerClient()
     .from('classes')
-    .select('id,organization_id,name,grade_level,academic_year,is_active')
+    .select('id,organization_id,name,grade_level,academic_year,is_active,created_at,updated_at')
     .eq('organization_id', 'kurum-1')
     .order('id')
     .limit(100);
 
   if (error) throw new Error('Classes read failed.');
-  return (data ?? []).map((row) => ({
-    id: row.id,
-    organizationId: row.organization_id,
-    name: row.name,
-    gradeLevel: row.grade_level ?? 0,
-    academicYear: row.academic_year ?? '',
-  }));
+  return (data ?? []).map(mapSupabaseClass);
 }

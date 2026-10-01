@@ -94,6 +94,27 @@ describe('Final Supabase cutover: authorization and scope contracts', () => {
     expect(src).toContain("eq('academic_year', academicYear)");
   });
 
+  it('uses Supabase classes for snapshots and preserves class writes in the cache-first path', () => {
+    const repository = read('api/_lib/supabaseClassesRepository.ts');
+    const readStart = repository.indexOf('export async function listSupabaseClasses');
+    const readEnd = repository.indexOf('export async function createSupabaseClass', readStart);
+    const classesRead = repository.slice(readStart, readEnd);
+    expect(classesRead).toContain('await requireSupabaseActor(sessionUserId)');
+    expect(classesRead).toContain("eq('organization_id', actor.organizationId)");
+    expect(classesRead).toContain('academic_year');
+
+    const sheetsApi = readFileSync(resolve(process.cwd(), 'api/sheets.ts'), 'utf8');
+    expect(sheetsApi).toContain('const snapshotClassesPromise');
+    expect(sheetsApi).toContain('listSupabaseClasses(actorId)');
+    expect(sheetsApi).toContain('(data as Record<string, unknown>).classes = snapshotClasses ?? [];');
+
+    const appContext = read('src/context/AppContext.tsx');
+    const addClassStart = appContext.indexOf('const addClass');
+    const addClassEnd = appContext.indexOf('const addSubject', addClassStart);
+    const addClass = appContext.slice(addClassStart, addClassEnd);
+    expect(addClass).toContain('markGoogleSnapshotDirty();');
+  });
+
   it('never forwards a Sheets-origin weeklyPlanId when creating tasks from the weekly planner', () => {
     const src = read('src/components/teacher/WeeklyPlanner.tsx');
     expect(src).not.toMatch(/weeklyPlanId:\s*weeklyPlans\.find/);

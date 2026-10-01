@@ -75,7 +75,7 @@ import {
   markSupabaseNotificationRead,
   SupabaseNotificationError,
 } from './_lib/supabaseNotificationsRepository.js';
-import {createSupabaseClass, ClassCreationError} from './_lib/supabaseClassesRepository.js';
+import {createSupabaseClass, ClassCreationError, listSupabaseClasses} from './_lib/supabaseClassesRepository.js';
 import {updateSupabaseStudentProfile, StudentCreationRequestError} from './_lib/supabaseStudentsRepository.js';
 
 type VercelRequest = { method?: string; body?: unknown; headers?: Record<string, string | string[] | undefined> };
@@ -1371,7 +1371,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         .then((notifications) => ({notifications}))
         .catch(() => ({notifications: undefined, failed: true}))
       : Promise.resolve(undefined);
-    const [upstream, scopedTasks, scopedStudyRecords, scopedCompletedPages, scopedNotificationResult] = await Promise.all([
+    const snapshotClassesPromise = body.action === 'snapshot'
+      ? listSupabaseClasses(actorId)
+      : Promise.resolve(undefined);
+    const [upstream, scopedTasks, scopedStudyRecords, scopedCompletedPages, scopedNotificationResult, snapshotClasses] = await Promise.all([
       fetch(process.env.GOOGLE_SHEETS_API_URL || DEFAULT_APPS_SCRIPT_URL, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -1392,6 +1395,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       scopedStudyRecordsPromise,
       scopedCompletedPagesPromise,
       scopedNotificationsPromise,
+      snapshotClassesPromise,
     ]);
     if (scopedNotificationResult && 'failed' in scopedNotificationResult && scopedNotificationResult.failed) {
       console.error('SCOPED_SNAPSHOT_READ_FAILED');
@@ -1493,6 +1497,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         (data as Record<string, unknown>).resources = await readResources(actorId);
         (data as Record<string, unknown>).resourceTopics = await readResourceTopics(actorId);
         (data as Record<string, unknown>).studentResources = authorizedStudentResourceAssignments ?? [];
+        (data as Record<string, unknown>).classes = snapshotClasses ?? [];
       }
     }
     const safePayload = omitPasswordHash(payload);

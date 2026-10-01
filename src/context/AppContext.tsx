@@ -4155,6 +4155,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       });
       const persistedClass = result.class as Class;
       setClasses((prev) => [...prev, persistedClass]);
+      markGoogleSnapshotDirty();
       return persistedClass;
     } catch (error) {
       reportDataStoreFailure(error, 'Sınıf kaydı oluşturulamadı.');

@@ -14,6 +14,7 @@ import {
 import type { ScopedBootstrapPayload } from '../context/AppContext';
 import {
   ClassResourceAssignment,
+  Class,
   Resource,
   TeacherProfile,
   TeacherClassRelation,
@@ -145,6 +146,50 @@ describe('Cache-first hydration (Öğretmenler & Kaynaklar)', () => {
     const restored = readStoredGoogleSnapshot(teacherScopeKey);
 
     expect(restored?.resources).toEqual([resource]);
+  });
+
+  it('retains a successfully created class in the shared cache when the next snapshot fails', () => {
+    createStorageStub();
+    const existingClass: Class = {
+      id: 'class-8a',
+      organizationId: 'kurum-1',
+      name: '8-A',
+      gradeLevel: 8,
+      academicYear: '2026-2027',
+      isActive: true,
+    };
+    const createdClass: Class = {
+      id: 'class-smoke-test',
+      organizationId: 'kurum-1',
+      name: 'ZZ-SMOKE-TEST-8',
+      gradeLevel: 8,
+      academicYear: '2026-2027',
+      isActive: true,
+    };
+
+    storeGoogleSnapshot(snapshotPayload({classes: [existingClass]}), teacherScopeKey);
+
+    // Mirrors the successful addClass state transition followed by the existing
+    // dirty-snapshot persistence effect.
+    const classesAfterCreate = [...readStoredGoogleSnapshot(teacherScopeKey)!.classes, createdClass];
+    storeGoogleSnapshot(snapshotPayload({classes: classesAfterCreate}), teacherScopeKey);
+
+    const reloadedCache = readStoredGoogleSnapshot(teacherScopeKey);
+    expect(reloadedCache?.classes).toEqual([existingClass, createdClass]);
+
+    const failedSnapshot = resolveGoogleSheetsSyncResults(
+      {status: 'rejected', reason: new Error('snapshot request failed with HTTP 504')},
+      {status: 'rejected', reason: new Error('snapshot request failed with HTTP 504')},
+      {status: 'rejected', reason: new Error('snapshot request failed with HTTP 504')},
+      {...teacherUser, id: 'admin-nuri-kara', role: 'INSTITUTE_ADMIN'},
+      {status: 'rejected', reason: new Error('snapshot request failed with HTTP 504')},
+    );
+    expect(failedSnapshot.classes).toBeUndefined();
+
+    // AppContext only replaces classes when a refresh yields classes; a failed
+    // refresh therefore retains the cache-first reload state.
+    const classesAfterFailedRefresh = failedSnapshot.classes ?? reloadedCache!.classes;
+    expect(classesAfterFailedRefresh).toContainEqual(createdClass);
   });
 
   it('bozuk veya eksik cache hydration için kullanılmaz, seed gösterilmez', () => {

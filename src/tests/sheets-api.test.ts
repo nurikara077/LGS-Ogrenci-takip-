@@ -52,6 +52,8 @@ const {
   listSupabaseCompletedPages,
   recomputeSupabaseCompletedPages,
   listSupabaseNotifications,
+  listSupabaseClasses,
+  createSupabaseClass,
 } = vi.hoisted(() => ({
   requireSupabaseActor: vi.fn(),
   requireSupabaseAdminActor: vi.fn(),
@@ -101,6 +103,8 @@ const {
   listSupabaseCompletedPages: vi.fn(),
   recomputeSupabaseCompletedPages: vi.fn(),
   listSupabaseNotifications: vi.fn(),
+  listSupabaseClasses: vi.fn(),
+  createSupabaseClass: vi.fn(),
 }));
 vi.mock('../../api/_lib/supabaseDailyTasksRepository.js', () => ({
   createSupabaseDailyTask,
@@ -132,6 +136,13 @@ vi.mock('../../api/_lib/supabaseNotificationsRepository.js', () => ({
   markAllSupabaseNotificationsRead: vi.fn(),
   markSupabaseNotificationRead: vi.fn(),
   SupabaseNotificationError: class extends Error {},
+}));
+vi.mock('../../api/_lib/supabaseClassesRepository.js', () => ({
+  listSupabaseClasses,
+  createSupabaseClass,
+  ClassCreationError: class extends Error {
+    constructor(message: string, readonly statusCode: number = 400) { super(message); }
+  },
 }));
 vi.mock('../../api/_lib/studentResourceAssignments.js', () => ({
   createStudentResourceBatch,
@@ -334,6 +345,95 @@ describe('/api/sheets', () => {
     expect(listAuthorizedTeacherClassRelations).toHaveBeenCalledWith('test-admin');
     expect(listAuthorizedStudentResourceAssignments).toHaveBeenCalledWith('test-admin');
     expect(fetchMock).toHaveBeenCalledOnce();
+  });
+
+  it('replaces legacy Sheets classes with organization-scoped Supabase classes in snapshots', async () => {
+    vi.stubEnv('GOOGLE_SHEETS_API_TOKEN', 'test-token');
+    const supabaseClasses = [{
+      id: 'class-8a',
+      organizationId: 'org-server',
+      name: '8-A',
+      gradeLevel: 8,
+      academicYear: '2026-2027',
+      isActive: true,
+      createdAt: '2026-01-01T00:00:00.000Z',
+      updatedAt: '2026-01-02T00:00:00.000Z',
+    }, {
+      id: 'class-smoke',
+      organizationId: 'org-server',
+      name: 'ZZ-SMOKE-TEST-8',
+      gradeLevel: 8,
+      academicYear: '2026-2027',
+      isActive: true,
+      createdAt: '2026-10-01T00:00:00.000Z',
+      updatedAt: '2026-10-01T00:00:00.000Z',
+    }];
+    listSupabaseClasses.mockResolvedValueOnce(supabaseClasses as never);
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve({
+      ok: true,
+      status: 200,
+      headers: {get: () => 'application/json'},
+      text: () => Promise.resolve(JSON.stringify({
+        success: true,
+        data: {
+          users: [{id: 'test-admin', role: 'ADMIN', organizationId: 'org-server'}],
+          classes: [{id: 'legacy-class', name: 'Sheets only'}],
+        },
+      })),
+    })));
+
+    const result = response();
+    await handler({method: 'POST', body: {action: 'snapshot'}}, result);
+
+    expect(result.statusCode).toBe(200);
+    expect(result.body).toMatchObject({data: {classes: supabaseClasses}});
+    expect(listSupabaseClasses).toHaveBeenCalledWith('test-admin');
+  });
+
+  it('keeps a successful empty Supabase class result instead of falling back to Sheets', async () => {
+    vi.stubEnv('GOOGLE_SHEETS_API_TOKEN', 'test-token');
+    listSupabaseClasses.mockResolvedValueOnce([]);
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve({
+      ok: true,
+      status: 200,
+      headers: {get: () => 'application/json'},
+      text: () => Promise.resolve(JSON.stringify({
+        success: true,
+        data: {
+          users: [{id: 'test-admin', role: 'ADMIN', organizationId: 'org-server'}],
+          classes: [{id: 'legacy-class', name: 'Sheets only'}],
+        },
+      })),
+    })));
+
+    const result = response();
+    await handler({method: 'POST', body: {action: 'snapshot'}}, result);
+
+    expect(result.statusCode).toBe(200);
+    expect(result.body).toMatchObject({data: {classes: []}});
+  });
+
+  it('returns a controlled error when the Supabase class read fails instead of returning Sheets classes', async () => {
+    vi.stubEnv('GOOGLE_SHEETS_API_TOKEN', 'test-token');
+    listSupabaseClasses.mockRejectedValueOnce(new Error('Supabase classes read failed.'));
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve({
+      ok: true,
+      status: 200,
+      headers: {get: () => 'application/json'},
+      text: () => Promise.resolve(JSON.stringify({
+        success: true,
+        data: {
+          users: [{id: 'test-admin', role: 'ADMIN', organizationId: 'org-server'}],
+          classes: [{id: 'legacy-class', name: 'Sheets only'}],
+        },
+      })),
+    })));
+
+    const result = response();
+    await handler({method: 'POST', body: {action: 'snapshot'}}, result);
+
+    expect(result.statusCode).toBe(502);
+    expect(result.body).toEqual({success: false, error: 'Supabase classes read failed.'});
   });
 
   it('injects canonical Supabase student-resource results into the existing snapshot', async () => {
@@ -1177,7 +1277,7 @@ describe('/api/sheets', () => {
           users: [{id: 'test-admin', role: 'INSTITUTE_ADMIN', organizationId: 'kurum-1'}],
           teacherProfiles: [googleTeacher],
           studentProfiles: [{id: 'student-profile-1'}],
-          classes: [{id: 'class-1'}],
+          classes: [],
           subjects: [{id: 'subject-1'}],
           resources: [],
           resourceTopics: [],
@@ -1193,7 +1293,7 @@ describe('/api/sheets', () => {
     expect(result.body).toMatchObject({data: {
       teacherProfiles: [googleTeacher],
       studentProfiles: [{id: 'student-profile-1'}],
-      classes: [{id: 'class-1'}],
+      classes: [],
       subjects: [{id: 'subject-1'}],
       resources: [],
       resourceTopics: [],
@@ -1414,6 +1514,8 @@ beforeEach(() => {
   softDeleteSupabaseStudyRecord.mockReset();
   updateSupabaseStudyRecord.mockReset();
   listSupabaseNotifications.mockReset();
+  listSupabaseClasses.mockReset();
+  createSupabaseClass.mockReset();
   vi.stubEnv('AUTH_SESSION_SECRET', 'unit-test-session-secret');
   vi.stubEnv('ACTOR_ASSERTION_SECRET', 'unit-test-assertion-secret');
   vi.stubEnv('ACTOR_ASSERTION_AUDIENCE', 'lgs-ogrenci-takip-sheets');
@@ -1426,6 +1528,7 @@ beforeEach(() => {
   readTeacherProfiles.mockResolvedValue([]);
   listSupabaseDailyTasks.mockResolvedValue([]);
   listSupabaseNotifications.mockResolvedValue([]);
+  listSupabaseClasses.mockResolvedValue([]);
   issueSession({setHeader: (_name, value) => { testCookie = value.split(';')[0]; }}, {id: 'test-admin'});
 });
 afterEach(() => { vi.unstubAllEnvs(); vi.unstubAllGlobals(); });
