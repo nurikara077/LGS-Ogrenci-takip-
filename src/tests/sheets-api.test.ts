@@ -49,6 +49,8 @@ const {
   listSupabaseStudyRecords,
   softDeleteSupabaseStudyRecord,
   updateSupabaseStudyRecord,
+  listSupabaseCompletedPages,
+  recomputeSupabaseCompletedPages,
 } = vi.hoisted(() => ({
   requireSupabaseActor: vi.fn(),
   requireSupabaseAdminActor: vi.fn(),
@@ -95,6 +97,8 @@ const {
   listSupabaseStudyRecords: vi.fn(),
   softDeleteSupabaseStudyRecord: vi.fn(),
   updateSupabaseStudyRecord: vi.fn(),
+  listSupabaseCompletedPages: vi.fn(),
+  recomputeSupabaseCompletedPages: vi.fn(),
 }));
 vi.mock('../../api/_lib/supabaseDailyTasksRepository.js', () => ({
   createSupabaseDailyTask,
@@ -115,6 +119,10 @@ vi.mock('../../api/_lib/supabaseStudyRecordsRepository.js', () => ({
   SupabaseStudyRecordError: class SupabaseStudyRecordError extends Error {
     constructor(message: string, readonly status: number) { super(message); }
   },
+}));
+vi.mock('../../api/_lib/supabaseCompletedPagesRepository.js', () => ({
+  listSupabaseCompletedPages,
+  recomputeSupabaseCompletedPages,
 }));
 vi.mock('../../api/_lib/studentResourceAssignments.js', () => ({
   createStudentResourceBatch,
@@ -604,14 +612,51 @@ describe('/api/sheets', () => {
     expect(listSupabaseStudyRecords).toHaveBeenCalledWith('test-admin');
   });
 
+  it('replaces legacy Sheets completed pages with Supabase pages in the same scopedSnapshot response', async () => {
+    vi.stubEnv('GOOGLE_SHEETS_API_TOKEN', 'test-token');
+    const supabasePages = [{
+      id: 'scp-assignment-1-10',
+      studentResourceId: 'assignment-1',
+      studentId: 'student-1',
+      pageNumber: 10,
+      completedAt: '2026-10-01T18:00:00.000Z',
+    }];
+    listSupabaseCompletedPages.mockResolvedValueOnce(supabasePages as never);
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve({
+      ok: true,
+      status: 200,
+      headers: {get: () => 'application/json'},
+      text: () => Promise.resolve(JSON.stringify({
+        success: true,
+        data: {studentCompletedPages: [{id: 'legacy-sheet-page'}]},
+      })),
+    })));
+
+    const result = response();
+    await handler({method: 'POST', body: {action: 'scopedSnapshot', scope: {userId: 'test-admin'}}}, result);
+
+    expect(result.body).toMatchObject({
+      data: {
+        studentCompletedPages: supabasePages,
+        completedPagesSource: 'SUPABASE',
+      },
+    });
+    expect(listSupabaseCompletedPages).toHaveBeenCalledWith('test-admin');
+  });
+
   it('routes StudyRecord CRUD actions to Supabase and rejects generic Sheets CRUD', async () => {
-    const record = {id: 'record-1', recordDate: '2026-10-01'};
+    const record = {
+      id: 'record-1',
+      studentId: 'student-1',
+      resourceId: 'resource-1',
+      recordDate: '2026-10-01',
+    };
     listSupabaseStudyRecords.mockResolvedValueOnce([record] as never);
     const listResult = response();
     await handler({method: 'POST', body: {action: 'study-record-list'}}, listResult);
     expect(listResult.body).toEqual({success: true, data: [record]});
 
-    getSupabaseStudyRecord.mockResolvedValueOnce(record as never);
+    getSupabaseStudyRecord.mockResolvedValue(record as never);
     const getResult = response();
     await handler({method: 'POST', body: {action: 'study-record-get', id: 'record-1'}}, getResult);
     expect(getSupabaseStudyRecord).toHaveBeenCalledWith('test-admin', 'record-1');
@@ -620,6 +665,7 @@ describe('/api/sheets', () => {
     const createResult = response();
     await handler({method: 'POST', body: {action: 'study-record-create', data: {id: 'record-1'}}}, createResult);
     expect(createSupabaseStudyRecord).toHaveBeenCalledWith('test-admin', {id: 'record-1'});
+    expect(recomputeSupabaseCompletedPages).toHaveBeenCalledWith('test-admin', 'student-1', 'resource-1');
 
     updateSupabaseStudyRecord.mockResolvedValueOnce(record as never);
     const updateResult = response();
@@ -633,10 +679,73 @@ describe('/api/sheets', () => {
     const deleteResult = response();
     await handler({method: 'POST', body: {action: 'study-record-delete', id: 'record-1'}}, deleteResult);
     expect(softDeleteSupabaseStudyRecord).toHaveBeenCalledWith('test-admin', 'record-1');
+    expect(recomputeSupabaseCompletedPages).toHaveBeenCalledTimes(3);
+    expect(recomputeSupabaseCompletedPages).toHaveBeenNthCalledWith(2, 'test-admin', 'student-1', 'resource-1');
+    expect(recomputeSupabaseCompletedPages).toHaveBeenNthCalledWith(3, 'test-admin', 'student-1', 'resource-1');
 
     const legacyResult = response();
     await handler({method: 'POST', body: {action: 'create', entity: 'CalismaKayitlari', data: record}}, legacyResult);
     expect(legacyResult.statusCode).toBe(410);
+  });
+
+  it('does not sync Completed Pages after a failed StudyRecord source write', async () => {
+    createSupabaseStudyRecord.mockRejectedValueOnce(new Error('study write failed'));
+    const result = response();
+    await handler({
+      method: 'POST',
+      body: {action: 'study-record-create', data: {id: 'record-failed'}},
+    }, result);
+
+    expect(result.statusCode).toBe(502);
+    expect(recomputeSupabaseCompletedPages).not.toHaveBeenCalled();
+  });
+
+  it('rejects generic TamamlananSayfalar operations rather than forwarding them to Sheets', async () => {
+    const result = response();
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+    await handler({
+      method: 'POST',
+      body: {action: 'create', entity: 'TamamlananSayfalar', data: {id: 'page-1'}},
+    }, result);
+
+    expect(result.statusCode).toBe(410);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('recomputes existing study progress when a new assignment is created', async () => {
+    createStudentResourceBatch.mockResolvedValueOnce({
+      createdAssignments: [{
+        id: 'assignment-1',
+        organizationId: 'org-server',
+        studentId: 'student-1',
+        resourceId: 'resource-1',
+      }],
+      skippedAssignments: [],
+      createdCount: 1,
+      skippedCount: 0,
+      createdStudentIds: ['student-1'],
+      skippedStudentIds: [],
+    } as never);
+    const result = response();
+    await handler({
+      method: 'POST',
+      body: {
+        action: 'student-resource-batch-create',
+        data: {
+          resourceId: 'resource-1',
+          studentIds: ['student-1'],
+          assignment: {assignedStartPage: 1, assignedEndPage: 15},
+        },
+      },
+    }, result);
+
+    expect(result.statusCode).toBe(200);
+    expect(recomputeSupabaseCompletedPages).toHaveBeenCalledWith(
+      'test-admin',
+      'student-1',
+      'resource-1',
+    );
   });
 
   it('routes relation creation and deactivation to Supabase without forwarding to Apps Script', async () => {

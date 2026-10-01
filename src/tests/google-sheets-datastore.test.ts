@@ -95,6 +95,17 @@ describe('GoogleSheetsDataStore', () => {
       success: true,
       data: {
         scope,
+        completedPagesSource: 'SUPABASE',
+        studentCompletedPages: [{
+          id: 'scp-assignment-1-10',
+          organization_id: 'org-1',
+          student_id: 'student-1',
+          resource_id: 'resource-1',
+          assignment_id: 'assignment-1',
+          task_id: null,
+          page_number: 10,
+          completed_at: '2026-10-01T18:00:00.000Z',
+        }],
         teacherResources: [{
           id: 'tr-1',
           organization_id: 'org-1',
@@ -112,6 +123,14 @@ describe('GoogleSheetsDataStore', () => {
     const store = new GoogleSheetsDataStore(fallback);
 
     await expect(store.getScopedSnapshot(scope)).resolves.toMatchObject({
+      completedPagesSource: 'SUPABASE',
+      studentCompletedPages: [{
+        id: 'scp-assignment-1-10',
+        studentResourceId: 'assignment-1',
+        studentId: 'student-1',
+        pageNumber: 10,
+        completedAt: '2026-10-01T18:00:00.000Z',
+      }],
       teacherResources: [{
         id: 'tr-1',
         organizationId: 'kurum-1',
@@ -122,9 +141,44 @@ describe('GoogleSheetsDataStore', () => {
         isActive: false,
       }],
     });
+
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(JSON.parse(String(fetchMock.mock.calls[0]?.[1] && (fetchMock.mock.calls[0]?.[1] as RequestInit).body)))
       .toEqual({action: 'scopedSnapshot', scope});
+  });
+
+  it('reads standalone Completed Pages through Supabase and rejects direct page writes', async () => {
+    const fetchMock = vi.fn(() => response({
+      success: true,
+      data: [{
+        id: 'scp-assignment-1-10',
+        assignment_id: 'assignment-1',
+        student_id: 'student-1',
+        resource_id: 'resource-1',
+        page_number: 10,
+        task_id: null,
+        completed_at: '2026-10-01T18:00:00.000Z',
+      }],
+    }));
+    vi.stubGlobal('fetch', fetchMock);
+    const store = new GoogleSheetsDataStore(fallback);
+
+    await expect(store.studentCompletedPages.getAll()).resolves.toMatchObject([{
+      studentResourceId: 'assignment-1',
+      studentId: 'student-1',
+      pageNumber: 10,
+      completedAt: '2026-10-01T18:00:00.000Z',
+    }]);
+    await expect(store.studentCompletedPages.create({
+      studentResourceId: 'assignment-1',
+      studentId: 'student-1',
+      pageNumber: 11,
+      completedAt: '2026-10-01T18:00:00.000Z',
+    })).rejects.toThrow('create işlemi henüz desteklenmiyor');
+    expect(fetchMock).toHaveBeenCalledOnce();
+    expect(fetchMock).toHaveBeenCalledWith('/api/sheets', expect.objectContaining({
+      body: JSON.stringify({action: 'completed-page-list'}),
+    }));
   });
 
   it('tek snapshot isteğiyle dokuz Google koleksiyonunu map eder', async () => {

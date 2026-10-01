@@ -1,6 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
-  legacyCompletedPagesForResource,
   persistBeforeCompletedPagesSync,
   readStoredGoogleSnapshot,
   readStoredLoginBootstrap,
@@ -172,19 +171,22 @@ describe('Cache-first hydration (Öğretmenler & Kaynaklar)', () => {
 });
 
 describe('Arka plan senkronizasyonu ve izolasyon', () => {
-  it('CompletedPages sync sırasında pre-cutover sayfalarını koruyup yalnız Supabase sayfalarını yeniden türetir', () => {
-    const pages = [
-      {id: 'legacy-unlinked', studentResourceId: 'assignment-1', pageNumber: 1},
-      {id: 'legacy-linked', studentResourceId: 'assignment-1', pageNumber: 2, studyRecordId: 'rec-old'},
-      {id: 'supabase-linked', studentResourceId: 'assignment-1', pageNumber: 3, studyRecordId: 'supabase-study-old'},
-      {id: 'other-assignment', studentResourceId: 'assignment-2', pageNumber: 4},
-    ] as never;
+  it('ignores cached Completed Pages without a Supabase source marker', () => {
+    const snapshot = {
+      studentCompletedPages: [{id: 'legacy-sheet-page'}],
+      teacherStudentRelations: [],
+      teacherResources: [],
+      weeklyPlans: [],
+      dailyTasks: [],
+      studyRecords: [],
+      notifications: [],
+      auditLogs: [],
+    } as never;
 
-    expect(legacyCompletedPagesForResource(pages, 'assignment-1').map((page) => page.id))
-      .toEqual(['legacy-unlinked', 'legacy-linked']);
+    expect(scopedCollectionsFromSnapshot(snapshot).studentCompletedPages).toEqual([]);
   });
 
-  it('v1 Sheets cache kayıtlarını düşürürken diğer scoped cache koleksiyonlarını korur', () => {
+  it('drops old Sheets completed-page cache data but retains newly marked Supabase rows', () => {
     const storage = createStorageStub();
     const legacyPage = {id: 'legacy-page'};
     const legacyRecord = {id: 'legacy-sheets-record'};
@@ -205,7 +207,7 @@ describe('Arka plan senkronizasyonu ve izolasyon', () => {
     }));
 
     const restored = readStoredScopedSnapshot(teacherScopeKey);
-    expect(restored?.studentCompletedPages).toEqual([legacyPage]);
+    expect(restored?.studentCompletedPages).toEqual([]);
     expect(restored?.classResourceAssignments).toEqual([classResourceAssignment]);
     expect(restored?.teacherClassRelations).toEqual([teacherClassRelation]);
     expect(restored?.studyRecords).toEqual([]);
@@ -528,7 +530,24 @@ describe('Role-scoped cache storage (per-scope anahtarlar, LRU, quota)', () => {
 
     const snapshot = readStoredScopedSnapshot('TEACHER:resolved');
     const collections = scopedCollectionsFromSnapshot(snapshot);
-    expect(collections.studentCompletedPages.map((page) => page.id)).toEqual(['legacy-page', 'page-2']);
+    expect(collections.studentCompletedPages.map((page) => page.id)).toEqual([]);
+
+    storeScopedSnapshot({
+      completedPagesSource: 'SUPABASE',
+      classResourceAssignments: [],
+      teacherStudentRelations: [],
+      teacherResources: [],
+      studentCompletedPages: [
+        {id: 'page-1', studentResourceId: 'assignment-1', studentId: 'student-1', pageNumber: 1, completedAt: '2026-10-01T18:00:00.000Z'},
+      ],
+      weeklyPlans: [],
+      dailyTasks: [],
+      studyRecords: [],
+      notifications: [],
+      auditLogs: [],
+    }, 'TEACHER:resolved');
+    expect(scopedCollectionsFromSnapshot(readStoredScopedSnapshot('TEACHER:resolved'))
+      .studentCompletedPages.map((page) => page.id)).toEqual(['page-1']);
   });
   it('doğrulanmış snapshot sonrası login menüsü için kurum kapsamlı bootstrap cache oluşturur', () => {
     createStorageStub();

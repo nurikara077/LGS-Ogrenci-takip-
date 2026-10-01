@@ -64,6 +64,10 @@ import {
   SupabaseStudyRecordError,
   updateSupabaseStudyRecord,
 } from './_lib/supabaseStudyRecordsRepository.js';
+import {
+  listSupabaseCompletedPages,
+  recomputeSupabaseCompletedPages,
+} from './_lib/supabaseCompletedPagesRepository.js';
 
 type VercelRequest = { method?: string; body?: unknown; headers?: Record<string, string | string[] | undefined> };
 type VercelResponse = {
@@ -129,7 +133,6 @@ const SUPABASE_WRITE_ACTIONS = new Set([
 function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : 'Google Sheets servisine bağlanılamadı.';
 }
-
 function upstreamErrorMessage(payload: unknown): string | undefined {
   if (!payload || typeof payload !== 'object') return undefined;
   const record = payload as Record<string, unknown>;
@@ -281,22 +284,31 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         return res.status(200).json({success: true, data: await getSupabaseStudyRecord(actorId, body.id)});
       }
       if (specialAction === 'study-record-create') {
-        return res.status(200).json({success: true, data: await createSupabaseStudyRecord(actorId, body.data)});
+        const record = await createSupabaseStudyRecord(actorId, body.data);
+        if (record.resourceId) {
+          await recomputeSupabaseCompletedPages(actorId, record.studentId, record.resourceId);
+        }
+        return res.status(200).json({success: true, data: record});
       }
       if (specialAction === 'study-record-update') {
         if (typeof body.id !== 'string' || !body.id.trim()) {
           return res.status(400).json({success: false, error: 'Study record id is required.'});
         }
-        return res.status(200).json({
-          success: true,
-          data: await updateSupabaseStudyRecord(actorId, body.id, body.data),
-        });
+        const record = await updateSupabaseStudyRecord(actorId, body.id, body.data);
+        if (record.resourceId) {
+          await recomputeSupabaseCompletedPages(actorId, record.studentId, record.resourceId);
+        }
+        return res.status(200).json({success: true, data: record});
       }
       if (specialAction === 'study-record-delete') {
         if (typeof body.id !== 'string' || !body.id.trim()) {
           return res.status(400).json({success: false, error: 'Study record id is required.'});
         }
+        const record = await getSupabaseStudyRecord(actorId, body.id);
         await softDeleteSupabaseStudyRecord(actorId, body.id);
+        if (record.resourceId) {
+          await recomputeSupabaseCompletedPages(actorId, record.studentId, record.resourceId);
+        }
         return res.status(200).json({success: true, data: {id: body.id, deleted: true}});
       }
       return res.status(400).json({success: false, error: 'Unsupported study record action.'});
@@ -311,6 +323,21 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       return res.status(502).json({success: false, error: 'Supabase study record operation failed.'});
     }
   }
+  if (specialAction === 'completed-page-list') {
+    res.setHeader('Cache-Control', 'no-store');
+    try {
+      return res.status(200).json({
+        success: true,
+        data: await listSupabaseCompletedPages(actorId),
+      });
+    } catch (error) {
+      if (error instanceof SupabaseActorAuthenticationError) {
+        return res.status(403).json({success: false, error: 'An active authenticated account is required.'});
+      }
+      console.error('SUPABASE_COMPLETED_PAGE_READ_FAILED');
+      return res.status(502).json({success: false, error: 'Supabase completed pages read failed.'});
+    }
+  }
   if (body.entity === 'Gorevler') {
     return res.status(410).json({
       success: false,
@@ -321,6 +348,12 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     return res.status(410).json({
       success: false,
       error: 'Google Sheets study record access is retired; use the Supabase study record API.',
+    });
+  }
+  if (body.entity === 'TamamlananSayfalar') {
+    return res.status(410).json({
+      success: false,
+      error: 'Google Sheets completed page access is retired; use the Supabase completed page API.',
     });
   }
   if (specialAction === 'authCredentialMigrationDiagnostic') {
@@ -502,6 +535,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           description: typeof assignment.description === 'string' ? assignment.description : undefined,
         },
       });
+      await Promise.all(result.createdAssignments.map((assignment) =>
+        recomputeSupabaseCompletedPages(actorId, assignment.studentId, assignment.resourceId)));
       return res.status(200).json({success: true, data: result});
     } catch (error) {
       if (
@@ -1025,6 +1060,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         });
         const created = result.createdAssignments[0] ?? result.skippedAssignments[0];
         if (!created) throw new Error('Student resource assignment create failed.');
+        if (result.createdAssignments.length > 0) {
+          await recomputeSupabaseCompletedPages(actorId, created.studentId, created.resourceId);
+        }
         return res.status(200).json({success: true, data: created});
       }
       if (body.action === 'update') {
@@ -1081,10 +1119,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           }
           updates.status = data.status;
         }
-        return res.status(200).json({
-          success: true,
-          data: await updateStudentResourceAssignment(actorId, body.id, updates),
-        });
+        const assignment = await updateStudentResourceAssignment(actorId, body.id, updates);
+        await recomputeSupabaseCompletedPages(actorId, assignment.studentId, assignment.resourceId);
+        return res.status(200).json({success: true, data: assignment});
       }
       if (body.action === 'delete') {
         if (typeof body.id !== 'string' || !body.id.trim()) {
@@ -1154,7 +1191,6 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     const teacherClassScopeEntities = new Set([
       'Ogrenciler',
       'OgrenciKaynakAtamalari',
-      'TamamlananSayfalar',
       'HaftalikPlanlar',
       'Gorevler',
     ]);
@@ -1228,7 +1264,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     const scopedStudyRecordsPromise = body.action === 'scopedSnapshot'
       ? listSupabaseStudyRecords(actorId)
       : Promise.resolve(undefined);
-    const [upstream, scopedTasks, scopedStudyRecords] = await Promise.all([
+    const scopedCompletedPagesPromise = body.action === 'scopedSnapshot'
+      ? listSupabaseCompletedPages(actorId)
+      : Promise.resolve(undefined);
+    const [upstream, scopedTasks, scopedStudyRecords, scopedCompletedPages] = await Promise.all([
       fetch(process.env.GOOGLE_SHEETS_API_URL || DEFAULT_APPS_SCRIPT_URL, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -1247,6 +1286,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       }),
       scopedTasksPromise,
       scopedStudyRecordsPromise,
+      scopedCompletedPagesPromise,
     ]);
     const contentType = upstream.headers?.get('content-type') || '';
     const text = await upstream.text();
@@ -1327,6 +1367,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           authorizedTeacherResourceAssignments ?? [];
         (data as Record<string, unknown>).dailyTasks = scopedTasks ?? [];
         (data as Record<string, unknown>).studyRecords = scopedStudyRecords ?? [];
+        (data as Record<string, unknown>).studentCompletedPages = scopedCompletedPages ?? [];
+        (data as Record<string, unknown>).completedPagesSource = 'SUPABASE';
       }
     }
     if (body.action === 'snapshot' && payload && typeof payload === 'object') {

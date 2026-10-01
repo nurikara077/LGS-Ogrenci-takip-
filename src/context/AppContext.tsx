@@ -32,7 +32,7 @@ import {
 } from '../types';
 import { MigrationService, MigrationSummary, BackupData } from '../services/migrationService';
 import { DEFAULT_SIMULATION_DATE, formatDateInputTR, getLocalToday } from '../utils/dateUtils';
-import { createSupabaseStudyRecordId, isSupabaseStudyRecordId } from '../utils/studyRecordIds';
+import { createSupabaseStudyRecordId } from '../utils/studyRecordIds';
 import { getDataStore, DataStoreScope, IDataStore, IRepository, ScopedBootstrapData } from '../repositories';
 import type { GoogleInitialSnapshot } from '../repositories/google/GoogleSheetsDataStore';
 import { createUniqueUserEmail, normalizeEmail } from '../utils/accountUtils';
@@ -427,6 +427,7 @@ export type ScopedBootstrapSnapshot = {
   savedAt: string;
   scopeKey: string;
   stale?: boolean;
+  completedPagesSource?: 'SUPABASE';
   classResourceAssignments: ClassResourceAssignment[];
   teacherClassRelations?: TeacherClassRelation[];
   teacherStudentRelations: TeacherStudentRelation[];
@@ -510,7 +511,10 @@ function parseScopedSnapshot(raw: string): ScopedBootstrapSnapshot | undefined {
       teacherClassRelations: parsed.teacherClassRelations as TeacherClassRelation[] | undefined,
       teacherStudentRelations: parsed.teacherStudentRelations as TeacherStudentRelation[],
       teacherResources: parsed.teacherResources as TeacherResource[],
-      studentCompletedPages: parsed.studentCompletedPages as StudentCompletedPage[],
+      studentCompletedPages: parsed.completedPagesSource === 'SUPABASE'
+        ? parsed.studentCompletedPages as StudentCompletedPage[]
+        : [],
+      ...(parsed.completedPagesSource === 'SUPABASE' ? {completedPagesSource: 'SUPABASE' as const} : {}),
       weeklyPlans: parsed.weeklyPlans as WeeklyPlan[],
       dailyTasks: parsed.dailyTasks as DailyTask[],
       studyRecords: parsed.version === 1 ? [] : parsed.studyRecords as StudyRecord[],
@@ -631,33 +635,6 @@ export function clearStoredScopedSnapshot(): void {
   }
 }
 
-/**
- * TamamlananSayfalar has no isDeleted column (column layout is frozen), so the
- * sheet is append-only: a page only counts while its study record still exists.
- * Study records are soft deleted, which keeps progress recalculation exact.
- */
-export function resolveCompletedPagesWithStudyRecords(
-  pages: StudentCompletedPage[],
-  studyRecords: StudyRecord[],
-): StudentCompletedPage[] {
-  const activeRecordIds = new Set(
-    studyRecords.filter((record) => !record.isDeleted).map((record) => record.id)
-  );
-  return pages.filter((page) =>
-    !page.studyRecordId
-    || !isSupabaseStudyRecordId(page.studyRecordId)
-    || activeRecordIds.has(page.studyRecordId));
-}
-
-export function legacyCompletedPagesForResource(
-  pages: StudentCompletedPage[],
-  studentResourceId: string,
-): StudentCompletedPage[] {
-  return pages.filter((page) =>
-    page.studentResourceId === studentResourceId
-    && (!page.studyRecordId || !isSupabaseStudyRecordId(page.studyRecordId)));
-}
-
 export async function persistBeforeCompletedPagesSync<T>(
   persist: () => Promise<T>,
   sync: (persisted: T) => void,
@@ -694,10 +671,10 @@ export function scopedCollectionsFromSnapshot(
     classResourceAssignments: snapshot.classResourceAssignments ?? [],
     teacherStudentRelations: snapshot.teacherStudentRelations,
     teacherResources: snapshot.teacherResources,
-    studentCompletedPages: resolveCompletedPagesWithStudyRecords(
-      snapshot.studentCompletedPages,
-      snapshot.studyRecords,
-    ),
+    studentCompletedPages: snapshot.completedPagesSource === 'SUPABASE'
+      ? snapshot.studentCompletedPages
+      : [],
+    ...(snapshot.completedPagesSource === 'SUPABASE' ? {completedPagesSource: 'SUPABASE' as const} : {}),
     weeklyPlans: snapshot.weeklyPlans,
     dailyTasks: snapshot.dailyTasks,
     studyRecords: snapshot.studyRecords,
@@ -1749,7 +1726,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
     void loadScopedSnapshot(bootstrapScope).then((snapshot) => {
       if (cancelled || scopedBootstrapScopeRef.current !== requestedScopeKey) return;
-      const scopedPages = resolveCompletedPagesWithStudyRecords(snapshot.studentCompletedPages, snapshot.studyRecords);
+      const scopedPages = snapshot.studentCompletedPages;
       setClassResourceAssignments(snapshot.classResourceAssignments ?? []);
       if (snapshot.teacherClassRelations !== undefined) {
         setTeacherClassRelations(snapshot.teacherClassRelations);
@@ -1763,6 +1740,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       setAuditLogs(snapshot.auditLogs);
       setStudentCompletedPages(scopedPages);
       storeScopedSnapshot({
+        completedPagesSource: snapshot.completedPagesSource,
         classResourceAssignments: snapshot.classResourceAssignments ?? [],
         ...(snapshot.teacherClassRelations !== undefined
           ? {teacherClassRelations: snapshot.teacherClassRelations}
@@ -2645,42 +2623,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     );
 
     const uniquePagesSet = new Set<number>();
-    const legacyPageNumbers = new Set<number>();
-    const pageRecordIds = new Map<number, string>();
-    const previousCompletedPages = studentCompletedPages;
-    legacyCompletedPagesForResource(previousCompletedPages, sr.id)
-      .forEach((page) => {
-        uniquePagesSet.add(page.pageNumber);
-        legacyPageNumbers.add(page.pageNumber);
-      });
     activeRecords.forEach((r) => {
       const s = Math.min(r.completedStartPage!, r.completedEndPage!);
       const e = Math.max(r.completedStartPage!, r.completedEndPage!);
       for (let p = s; p <= e; p++) {
         if (p >= sr.assignedStartPage && p <= sr.assignedEndPage) {
           uniquePagesSet.add(p);
-          if (!legacyPageNumbers.has(p)) pageRecordIds.set(p, pageRecordIds.get(p) ?? r.id);
         }
       }
     });
 
-    // Also include any initial seeded completed pages that match this assignment
-    initialStudentCompletedPages.forEach((p) => {
-      if (
-        p.studentResourceId === sr.id &&
-        p.pageNumber >= sr.assignedStartPage &&
-        p.pageNumber <= sr.assignedEndPage
-      ) {
-        // If it was created by an active record, it's already counted. If it's a seed record, keep it.
-        const recordIsDeleted = p.studyRecordId && isSupabaseStudyRecordId(p.studyRecordId)
-          && !allRecords.some((r) => r.id === p.studyRecordId && !r.isDeleted);
-        if (!recordIsDeleted) {
-          uniquePagesSet.add(p.pageNumber);
-        }
-      }
-    });
-
-    const pagesForOtherAssignments = previousCompletedPages.filter((p) => p.studentResourceId !== sr.id);
     const nextPagesList: StudentCompletedPage[] = Array.from(uniquePagesSet)
       .sort((a, b) => a - b)
       .map((pNum) => ({
@@ -2688,24 +2640,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         studentResourceId: sr.id,
         studentId,
         pageNumber: pNum,
-        studyRecordId: pageRecordIds.get(pNum),
         completedAt: new Date().toISOString(),
       }));
 
-    // Keep pages for all other student resources
-    setStudentCompletedPages([...pagesForOtherAssignments, ...nextPagesList]);
-
-    // Bootstrap V3: TamamlananSayfalar sekmesinde isDeleted sütunu yoktur, bu
-    // yüzden sayfa satırları yalnızca eklenir. Kaldırılan sayfalar ilerlemeden
-    // düşer çünkü artık bağlı çalışma kaydı bulunmaz.
-    const knownPageIds = new Set(previousCompletedPages.map((page) => page.id));
-    nextPagesList
-      .filter((page) => !knownPageIds.has(page.id))
-      .forEach((page) => {
-        persistScopedCreate('studentCompletedPages', page, () => {
-          setStudentCompletedPages((prev) => prev.filter((item) => item.id !== page.id));
-        });
-      });
+    setStudentCompletedPages((previous) => [
+      ...previous.filter((page) => page.studentResourceId !== sr.id),
+      ...nextPagesList,
+    ]);
   };
 
   const assignResourceToClass = async (resourceId: string, classId: string): Promise<ClassResourceAssignment> => {
@@ -2887,6 +2828,21 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           ...returnedAssignments,
         ];
       });
+      const returnedKeys = new Set(
+        returnedAssignments.map((assignment) => `${assignment.studentId}|${assignment.resourceId}`)
+      );
+      const assignmentsForSync = [
+        ...studentResources.filter((assignment) =>
+          !returnedKeys.has(`${assignment.studentId}|${assignment.resourceId}`)),
+        ...returnedAssignments,
+      ];
+      returnedAssignments.forEach((assignment) =>
+        syncCompletedPagesForStudent(
+          assignmentsForSync,
+          studyRecords,
+          assignment.studentId,
+          assignment.resourceId,
+        ));
     }
     return {
       assigned,
@@ -2903,7 +2859,15 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     if (Object.keys(updates).some((key) => !allowed.includes(key))) throw new Error('Atama kimliği ve hedefi değiştirilemez.');
     const persistedStudentResource = await dataStore.studentResources.update(studentResourceId, updates);
     markGoogleSnapshotDirty();
-    setStudentResources((prev) => prev.map((sr) => (sr.id === studentResourceId ? persistedStudentResource : sr)));
+    const updatedResources = studentResources.map((sr) =>
+      sr.id === studentResourceId ? persistedStudentResource : sr);
+    setStudentResources(updatedResources);
+    syncCompletedPagesForStudent(
+      updatedResources,
+      studyRecords,
+      persistedStudentResource.studentId,
+      persistedStudentResource.resourceId,
+    );
   };
 
   const removeStudentResource = async (studentResourceId: string): Promise<void> => {
@@ -2914,9 +2878,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     await dataStore.studentResources.delete(studentResourceId);
     markGoogleSnapshotDirty();
     setStudentResources((prev) => prev.filter((sr) => sr.id !== studentResourceId));
-    // Bootstrap V3: TamamlananSayfalar sütun düzeni sabit olduğu için (isDeleted
-    // yok) bu satırlar uzaktan silinmez; kaynak ataması kaldırıldığı için
-    // ilerleme hesabında artık kullanılmazlar.
     setStudentCompletedPages((prev) => prev.filter((p) => p.studentResourceId !== studentResourceId));
   };
 

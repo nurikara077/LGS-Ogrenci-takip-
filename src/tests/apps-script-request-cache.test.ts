@@ -65,21 +65,29 @@ describe('Apps Script request-local sheet cache', () => {
     expect(source).not.toContain('getSheet("OgretmenSinifIliskileri")');
   });
 
+  it('removes Completed Pages from Sheets snapshots and blocks direct sheet entity access', () => {
+    const source = readFileSync('Code.gs', 'utf8');
+    const scopedEntities = source.match(/var SCOPED_SNAPSHOT_ENTITIES = \{([\s\S]*?)\n\};/);
+
+    expect(scopedEntities?.[1] ?? '').not.toContain('TamamlananSayfalar');
+    expect(source).not.toContain('SCOPED_SNAPSHOT_ENTITIES.studentCompletedPages');
+    expect(source).toContain('if (entity === "TamamlananSayfalar")');
+  });
+
 
   it('uses the authorized current teacher profile when scoping Supabase relations', () => {
     const vm = createContext({});
     runInContext(readFileSync('Code.gs', 'utf8'), vm);
+    const requestedEntities: string[] = [];
     vm.getSpreadsheet = () => ({});
     vm.validateScopeUser = () => ({});
     vm.readSheetRecordsFast = (_spreadsheet: unknown, entity: string) => {
+      requestedEntities.push(entity);
       if (entity === 'Ogretmenler') {
         return [{id: 'teacher-sheets-id', userId: 'teacher-user', organizationId: 'kurum-1'}];
       }
       if (entity === 'Ogrenciler') {
         return [{id: 'student-current-id', userId: 'student-user', organizationId: 'kurum-1'}];
-      }
-      if (entity === 'TamamlananSayfalar') {
-        return [{id: 'page-1', studentId: 'student-current-id'}];
       }
       return [];
     };
@@ -106,10 +114,9 @@ describe('Apps Script request-local sheet cache', () => {
     ) as Record<string, unknown>;
 
     expect(snapshot.teacherStudentRelations).toEqual([relation]);
-    expect(snapshot.studentCompletedPages).toEqual([
-      {id: 'page-1', studentId: 'student-current-id'},
-    ]);
+    expect(snapshot.studentCompletedPages).toBeUndefined();
     expect(snapshot.teacherResources).toEqual([]);
+    expect(requestedEntities).not.toContain('TamamlananSayfalar');
   });
 
   it('initial snapshot omits Sheets assignment reads while retaining its empty property and other collections', () => {

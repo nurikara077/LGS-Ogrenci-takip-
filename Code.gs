@@ -46,7 +46,6 @@ var SNAPSHOT_SENSITIVE_KEYS = {
  * Sütun düzeni değişmez; filtreleme sayfa başlık adlarıyla yapılır.
  */
 var SCOPED_SNAPSHOT_ENTITIES = {
-  studentCompletedPages: "TamamlananSayfalar",
   weeklyPlans: "HaftalikPlanlar",
   dailyTasks: "Gorevler",
   studyRecords: "CalismaKayitlari",
@@ -2689,15 +2688,6 @@ function buildScopedSnapshot(scope, suppliedTaskAuthorization) {
 
     teacherResources: scopedTeacherResources,
 
-    studentCompletedPages: filterRowsForScope(
-      readSheetRecordsFast(
-        spreadsheet,
-        SCOPED_SNAPSHOT_ENTITIES.studentCompletedPages
-      ),
-      SCOPE_STUDENT_FIELDS,
-      studentIds
-    ),
-
     weeklyPlans: filterRowsForScope(
       readSheetRecordsFast(
         spreadsheet,
@@ -4132,6 +4122,9 @@ function handleAuthorizedRequest(body, verifiedAssertion) {
       : String(data.operation || "") === "TEACHER_ARCHIVE" ? "Ogretmenler" : "OgretmenOgrenciIliskileri";
     if (entity !== executeEntity) throw new Error("Veri yönetimi entity eşleşmiyor.");
     return sanitizeSnapshotValue(executeDataManagement(auth, data));
+  }
+  if (entity === "TamamlananSayfalar") {
+    throw new Error("Tamamlanan sayfalar Supabase çalışma kayıtlarından türetilir.");
   }
   validateEntity(entity);
   validateProtectedAdminOperation(action, entity, body.id, data);

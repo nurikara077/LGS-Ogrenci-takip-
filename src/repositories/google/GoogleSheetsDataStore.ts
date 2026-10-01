@@ -84,7 +84,7 @@ export type GoogleInitialSnapshot = {
 };
 
 type ApiRequest = {
-  action: 'list' | 'get' | 'create' | 'update' | 'delete' | 'student-resource-batch-create' | 'resource-delete-preview' | 'resource-delete' | 'data-management-preview' | 'data-management-execute' | 'snapshot' | 'scopedSnapshot' | 'class-resource-assignment-list' | 'class-resource-assignment-create' | 'class-resource-assignment-deactivate' | 'teacher-class-relation-create' | 'teacher-class-relation-delete' | 'teacher-student-relation-list' | 'teacher-student-relation-create' | 'teacher-student-relation-update' | 'teacher-student-relation-deactivate' | 'teacher-student-relation-delete' | 'task-list' | 'task-get' | 'task-create' | 'task-update' | 'task-delete' | 'study-record-list' | 'study-record-get' | 'study-record-create' | 'study-record-update' | 'study-record-delete';
+  action: 'list' | 'get' | 'create' | 'update' | 'delete' | 'student-resource-batch-create' | 'resource-delete-preview' | 'resource-delete' | 'data-management-preview' | 'data-management-execute' | 'snapshot' | 'scopedSnapshot' | 'class-resource-assignment-list' | 'class-resource-assignment-create' | 'class-resource-assignment-deactivate' | 'teacher-class-relation-create' | 'teacher-class-relation-delete' | 'teacher-student-relation-list' | 'teacher-student-relation-create' | 'teacher-student-relation-update' | 'teacher-student-relation-deactivate' | 'teacher-student-relation-delete' | 'task-list' | 'task-get' | 'task-create' | 'task-update' | 'task-delete' | 'study-record-list' | 'study-record-get' | 'study-record-create' | 'study-record-update' | 'study-record-delete' | 'completed-page-list';
   entity?: GoogleEntity | 'OgretmenOgrenciIliskileri';
   id?: string;
   taskId?: string;
@@ -98,7 +98,6 @@ type ApiRequest = {
  */
 export const GOOGLE_SCOPED_SNAPSHOT_ENTITIES = {
   teacherResources: 'OgretmenKaynakAtamalari',
-  studentCompletedPages: 'TamamlananSayfalar',
   weeklyPlans: 'HaftalikPlanlar',
   dailyTasks: 'Gorevler',
   studyRecords: 'CalismaKayitlari',
@@ -354,11 +353,10 @@ function mapTeacherResource(row: RemoteItem): TeacherResource {
 function mapCompletedPage(row: RemoteItem): StudentCompletedPage {
   return {
     id: String(row.id ?? row.ID ?? ''),
-    studentResourceId: String(row.studentResourceId ?? row.ogrenciKaynakId ?? ''),
-    studentId: String(row.studentId ?? row.ogrenciId ?? ''),
-    pageNumber: Number(row.pageNumber ?? row.sayfaNumarasi ?? 0),
-    completedAt: String(row.completedAt ?? row.tamamlanmaTarihi ?? new Date(0).toISOString()),
-    studyRecordId: optionalText(row.studyRecordId),
+    studentResourceId: String(row.assignment_id ?? row.studentResourceId ?? row.ogrenciKaynakId ?? ''),
+    studentId: String(row.student_id ?? row.studentId ?? row.ogrenciId ?? ''),
+    pageNumber: Number(row.page_number ?? row.pageNumber ?? row.sayfaNumarasi ?? 0),
+    completedAt: String(row.completed_at ?? row.completedAt ?? row.tamamlanmaTarihi ?? new Date(0).toISOString()),
   };
 }
 
@@ -981,10 +979,16 @@ class GoogleStudentCompletedPageRepository
   extends GoogleSheetsRepository<StudentCompletedPage>
   implements IStudentCompletedPageRepository {
   constructor() {
-    // TamamlananSayfalar has no isDeleted column, so Apps Script refuses
-    // physical deletes: the sheet is append-only and page validity is derived
-    // from the linked study record.
-    super('TamamlananSayfalar', mapCompletedPage, ['list', 'get', 'create']);
+    super('TamamlananSayfalar', mapCompletedPage, []);
+  }
+
+  override async getAll(filter?: (page: StudentCompletedPage) => boolean): Promise<StudentCompletedPage[]> {
+    const pages = extractRows(await request({action: 'completed-page-list'})).map(mapCompletedPage);
+    return filter ? pages.filter(filter) : pages;
+  }
+
+  override async getById(id: string): Promise<StudentCompletedPage | null> {
+    return (await this.getAll()).find((page) => page.id === id) ?? null;
   }
 
   async getByStudentResourceId(studentResourceId: string): Promise<StudentCompletedPage[]> {
@@ -1005,28 +1009,12 @@ class GoogleStudentCompletedPageRepository
   }
 
   async addUniquePages(
-    studentResourceId: string,
-    studentId: string,
-    pages: number[],
-    studyRecordId?: string,
+    _studentResourceId: string,
+    _studentId: string,
+    _pages: number[],
+    _studyRecordId?: string,
   ): Promise<StudentCompletedPage[]> {
-    const existingPages = await this.getAllFresh((page) => page.studentResourceId === studentResourceId);
-    const existingNumbers = new Set(existingPages.map((page) => page.pageNumber));
-    const created: StudentCompletedPage[] = [];
-    for (const pageNumber of pages) {
-      if (existingNumbers.has(pageNumber)) continue;
-      const createdPage = await super.create({
-        id: `scp-${studentResourceId}-${pageNumber}`,
-        studentResourceId,
-        studentId,
-        pageNumber,
-        studyRecordId,
-        completedAt: new Date().toISOString(),
-      });
-      existingNumbers.add(pageNumber);
-      created.push(createdPage);
-    }
-    return created;
+    throw new Error('Completed pages are derived from Supabase study records and cannot be added directly.');
   }
 }
 
@@ -1785,6 +1773,7 @@ function extractScopedSnapshot(response: unknown): GoogleScopedSnapshot {
     teacherClassRelations.push(mapTeacherClassRelation(row));
   }
   return {
+    ...(data.completedPagesSource === 'SUPABASE' ? {completedPagesSource: 'SUPABASE' as const} : {}),
     teacherStudentRelations: rows('teacherStudentRelations').map(mapTeacherStudentRelation),
     classResourceAssignments,
     ...(rawTeacherClassRelations !== undefined ? {teacherClassRelations} : {}),
@@ -1801,6 +1790,7 @@ function extractScopedSnapshot(response: unknown): GoogleScopedSnapshot {
 
 function cloneScopedSnapshot(snapshot: GoogleScopedSnapshot): GoogleScopedSnapshot {
   return {
+    ...(snapshot.completedPagesSource === 'SUPABASE' ? {completedPagesSource: 'SUPABASE' as const} : {}),
     classResourceAssignments: [...(snapshot.classResourceAssignments ?? [])],
     ...(snapshot.teacherClassRelations !== undefined
       ? {teacherClassRelations: [...snapshot.teacherClassRelations]}

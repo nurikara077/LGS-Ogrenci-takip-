@@ -15,6 +15,7 @@ const {
   getAuthorizedTeacherStudentScopeMock,
   listSupabaseDailyTasksMock,
   listSupabaseStudyRecordsMock,
+  listSupabaseCompletedPagesMock,
 } = vi.hoisted(() => ({
   listClassResourceAssignmentsMock: vi.fn(),
   listAuthorizedTeacherClassRelationsMock: vi.fn(),
@@ -23,6 +24,7 @@ const {
   getAuthorizedTeacherStudentScopeMock: vi.fn(),
   listSupabaseDailyTasksMock: vi.fn(),
   listSupabaseStudyRecordsMock: vi.fn(),
+  listSupabaseCompletedPagesMock: vi.fn(),
 }));
 const {
   createAuthUserWithCredentialMock,
@@ -62,6 +64,10 @@ vi.mock('../../api/_lib/supabaseDailyTasksRepository.js', async (importOriginal)
 vi.mock('../../api/_lib/supabaseStudyRecordsRepository.js', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../api/_lib/supabaseStudyRecordsRepository.js')>();
   return {...actual, listSupabaseStudyRecords: listSupabaseStudyRecordsMock};
+});
+vi.mock('../../api/_lib/supabaseCompletedPagesRepository.js', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../api/_lib/supabaseCompletedPagesRepository.js')>();
+  return {...actual, listSupabaseCompletedPages: listSupabaseCompletedPagesMock};
 });
 vi.mock('../../api/_lib/supabaseAuthRepository.js', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../api/_lib/supabaseAuthRepository.js')>();
@@ -240,6 +246,7 @@ beforeEach(() => {
     createdAt: '2026-09-01T00:00:00.000Z',
   }]);
   listSupabaseStudyRecordsMock.mockResolvedValue([]);
+  listSupabaseCompletedPagesMock.mockResolvedValue([]);
   vi.stubEnv('AUTH_SESSION_SECRET', 'local-test-secret');
   vi.stubEnv('GOOGLE_SHEETS_API_TOKEN', 'service-secret');
   vi.stubEnv('ACTOR_ASSERTION_SECRET', 'assertion-secret');

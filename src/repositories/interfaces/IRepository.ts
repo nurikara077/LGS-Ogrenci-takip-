@@ -173,9 +173,8 @@ export interface IAppSettingsRepository extends IRepository<AppSettingItem, stri
 /**
  * Role-Scoped Bootstrap V3 Contracts
  *
- * Bootstrap V3 loads the heavy, role-owned collections (tasks, plans, records,
- * notifications, relations, assignments, completed pages, audit logs) through a
- * single role-scoped request instead of exposing every row to every browser.
+ * Bootstrap V3 loads role-owned collections through one role-scoped request.
+ * Supabase owns tasks, study records, and completed-page projections.
  */
 export type DataStoreScope = {
   role: 'INSTITUTE_ADMIN' | 'TEACHER' | 'STUDENT';
@@ -184,6 +183,7 @@ export type DataStoreScope = {
 };
 
 export type ScopedBootstrapData = {
+  completedPagesSource?: 'SUPABASE';
   // Absent in older providers and persisted snapshots.
   classResourceAssignments?: ClassResourceAssignment[];
   teacherClassRelations?: TeacherClassRelation[];
