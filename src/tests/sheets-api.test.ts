@@ -51,6 +51,7 @@ const {
   updateSupabaseStudyRecord,
   listSupabaseCompletedPages,
   recomputeSupabaseCompletedPages,
+  listSupabaseNotifications,
 } = vi.hoisted(() => ({
   requireSupabaseActor: vi.fn(),
   requireSupabaseAdminActor: vi.fn(),
@@ -99,6 +100,7 @@ const {
   updateSupabaseStudyRecord: vi.fn(),
   listSupabaseCompletedPages: vi.fn(),
   recomputeSupabaseCompletedPages: vi.fn(),
+  listSupabaseNotifications: vi.fn(),
 }));
 vi.mock('../../api/_lib/supabaseDailyTasksRepository.js', () => ({
   createSupabaseDailyTask,
@@ -123,6 +125,13 @@ vi.mock('../../api/_lib/supabaseStudyRecordsRepository.js', () => ({
 vi.mock('../../api/_lib/supabaseCompletedPagesRepository.js', () => ({
   listSupabaseCompletedPages,
   recomputeSupabaseCompletedPages,
+}));
+vi.mock('../../api/_lib/supabaseNotificationsRepository.js', () => ({
+  listSupabaseNotifications,
+  createSupabaseNotification: vi.fn(),
+  markAllSupabaseNotificationsRead: vi.fn(),
+  markSupabaseNotificationRead: vi.fn(),
+  SupabaseNotificationError: class extends Error {},
 }));
 vi.mock('../../api/_lib/studentResourceAssignments.js', () => ({
   createStudentResourceBatch,
@@ -589,6 +598,26 @@ describe('/api/sheets', () => {
 
     expect(result.statusCode).toBe(200);
     expect(result.body).toMatchObject({data: {teacherStudentRelations: []}});
+  });
+
+  it('fails the scoped snapshot instead of replacing cached notifications with an empty list', async () => {
+    vi.stubEnv('GOOGLE_SHEETS_API_TOKEN', 'test-token');
+    listSupabaseNotifications.mockRejectedValueOnce(new Error('notification database unavailable'));
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve({
+      ok: true,
+      status: 200,
+      headers: {get: () => 'application/json'},
+      text: () => Promise.resolve(JSON.stringify({
+        success: true,
+        data: {notifications: [{id: 'cached-notification'}]},
+      })),
+    })));
+
+    const result = response();
+    await handler({method: 'POST', body: {action: 'scopedSnapshot', scope: {userId: 'test-admin'}}}, result);
+
+    expect(result.statusCode).toBe(502);
+    expect(result.body).toEqual({success: false, error: 'Rol bazlı özet verisi okunamadı.'});
   });
 
   it('replaces legacy Sheets study records with Supabase records in the same scopedSnapshot response', async () => {
@@ -1384,6 +1413,7 @@ beforeEach(() => {
   listSupabaseStudyRecords.mockReset();
   softDeleteSupabaseStudyRecord.mockReset();
   updateSupabaseStudyRecord.mockReset();
+  listSupabaseNotifications.mockReset();
   vi.stubEnv('AUTH_SESSION_SECRET', 'unit-test-session-secret');
   vi.stubEnv('ACTOR_ASSERTION_SECRET', 'unit-test-assertion-secret');
   vi.stubEnv('ACTOR_ASSERTION_AUDIENCE', 'lgs-ogrenci-takip-sheets');
@@ -1395,6 +1425,7 @@ beforeEach(() => {
   });
   readTeacherProfiles.mockResolvedValue([]);
   listSupabaseDailyTasks.mockResolvedValue([]);
+  listSupabaseNotifications.mockResolvedValue([]);
   issueSession({setHeader: (_name, value) => { testCookie = value.split(';')[0]; }}, {id: 'test-admin'});
 });
 afterEach(() => { vi.unstubAllEnvs(); vi.unstubAllGlobals(); });

@@ -5,7 +5,7 @@ import {resolve} from 'node:path';
 const read = (relativePath: string) => readFileSync(resolve(process.cwd(), relativePath), 'utf8');
 
 describe('Final Supabase cutover: authorization and scope contracts', () => {
-  it('gates class creation behind requireSupabaseAdminActor and server-derives organization_id', () => {
+  it('persists the DB-backed academic year and gates class creation behind the admin actor', () => {
     const src = read('api/_lib/supabaseClassesRepository.ts');
     const start = src.indexOf('export async function createSupabaseClass');
     const end = src.indexOf('export async function readShadowClasses', start);
@@ -14,9 +14,12 @@ describe('Final Supabase cutover: authorization and scope contracts', () => {
     expect(fn).toContain('await requireSupabaseAdminActor(sessionUserId)');
     expect(fn).toContain('organization_id: actor.organizationId');
     expect(fn).not.toMatch(/organization_id:\s*input\./);
+    expect(fn).toContain('academic_year: academicYear');
+    expect(fn).toContain("eq('academic_year', academicYear)");
+    expect(fn).toContain('academicYear: data.academic_year');
   });
 
-  it('gates student profile updates behind requireSupabaseAdminActor and scopes lookup by organization', () => {
+  it('rejects unsupported student profile fields instead of treating local state as persistence', () => {
     const src = read('api/_lib/supabaseStudentsRepository.ts');
     const start = src.indexOf('export async function updateSupabaseStudentProfile');
     expect(start).toBeGreaterThan(-1);
@@ -24,6 +27,13 @@ describe('Final Supabase cutover: authorization and scope contracts', () => {
 
     expect(fn).toContain('await requireSupabaseAdminActor(sessionUserId)');
     expect(fn).toMatch(/organization_id/);
+
+    const appContext = read('src/context/AppContext.tsx');
+    const updateStart = appContext.indexOf('const updateStudentProfile');
+    const updateEnd = appContext.indexOf('const addClass', updateStart);
+    const update = appContext.slice(updateStart, updateEnd);
+    expect(update).toContain('Desteklenmeyen öğrenci profil alanları');
+    expect(update).not.toContain('{...student, ...updates, ...persistedProfile}');
   });
 
   it('scopes every notification repository function to the authenticated actor', () => {
@@ -65,14 +75,23 @@ describe('Final Supabase cutover: authorization and scope contracts', () => {
     expect(notificationBlockStart).toBeGreaterThan(-1);
   });
 
-  it('retires Sheets-origin notifications, audit logs and app settings from the scoped snapshot', () => {
+  it('propagates notification read failures without overwriting cached notifications with an empty list', () => {
     const src = read('api/sheets.ts');
     const scopedStart = src.indexOf("body.action === 'scopedSnapshot' && payload");
     const scopedBlock = src.slice(scopedStart, scopedStart + 4000);
 
     expect(scopedBlock).toContain("(data as Record<string, unknown>).notifications = scopedNotifications ?? [];");
-    expect(scopedBlock).toContain("(data as Record<string, unknown>).auditLogs = [];");
     expect(scopedBlock).toContain("(data as Record<string, unknown>).appSettings = [];");
+    expect(src).not.toContain('listSupabaseNotifications(actorId).catch(() => [])');
+    expect(src).toContain('SCOPED_SNAPSHOT_READ_FAILED');
+  });
+
+  it('prevents duplicate classes within the same organization and academic year', () => {
+    const src = read('api/_lib/supabaseClassesRepository.ts');
+    expect(src).toContain('canonicalClassName');
+    expect(src).toContain('A class with this name already exists for the academic year.');
+    expect(src).toContain("eq('organization_id', actor.organizationId)");
+    expect(src).toContain("eq('academic_year', academicYear)");
   });
 
   it('never forwards a Sheets-origin weeklyPlanId when creating tasks from the weekly planner', () => {
@@ -80,16 +99,21 @@ describe('Final Supabase cutover: authorization and scope contracts', () => {
     expect(src).not.toMatch(/weeklyPlanId:\s*weeklyPlans\.find/);
   });
 
-  it('keeps addAuditLog a pure no-op with no Sheets write and no component still rendering audit logs', () => {
+  it('preserves the teacher-visible audit feature through the established compatibility path', () => {
     const appContext = read('src/context/AppContext.tsx');
     const start = appContext.indexOf('const addAuditLog');
     const end = appContext.indexOf('\n  };', start);
     const fn = appContext.slice(start, end);
-    expect(fn).not.toContain("persistScopedCreate('auditLogs'");
+    expect(fn).toContain("persistScopedCreate('auditLogs'");
+    expect(fn).toContain('setAuditLogs((prev) => [newLog, ...prev])');
 
     const studentDetail = read('src/components/teacher/StudentDetail.tsx');
-    expect(studentDetail).not.toContain('AuditLogModal');
-    expect(studentDetail).not.toContain("activeTab === 'audit'");
+    expect(studentDetail).toContain('AuditLogModal');
+    expect(studentDetail).toContain("activeTab === 'audit'");
+
+    const sheetsApi = read('api/sheets.ts');
+    expect(sheetsApi).not.toContain("body.entity === 'IslemKayitlari'");
+    expect(sheetsApi).not.toContain("(data as Record<string, unknown>).auditLogs = [];");
   });
 
   it('exposes markNotificationAsRead and markAllNotificationsAsRead so NotificationsModal no longer references an undefined destructure', () => {

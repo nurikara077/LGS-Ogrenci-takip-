@@ -417,12 +417,6 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       error: 'Google Sheets notification access is retired; use the Supabase notification API.',
     });
   }
-  if (body.entity === 'IslemKayitlari') {
-    return res.status(410).json({
-      success: false,
-      error: 'Audit log Sheets access has been retired; this feature is no longer served at runtime.',
-    });
-  }
   if (body.entity === 'UygulamaAyarlari') {
     return res.status(410).json({
       success: false,
@@ -851,13 +845,21 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           const createdClass = await createSupabaseClass(actorId, {
             name: data.name,
             gradeLevel: data.gradeLevel,
-            academicYear: typeof data.academicYear === 'string' ? data.academicYear : undefined,
+            academicYear: typeof data.academicYear === 'string' ? data.academicYear : '',
           });
           return res.status(200).json({success: true, data: {class: createdClass}});
         }
         if (specialAction === 'supabase-student-profile-update') {
           if (typeof data.studentId !== 'string' || !data.studentId.trim()) {
             return res.status(400).json({success: false, error: 'studentId zorunludur.'});
+          }
+          const unsupportedFields = Object.keys(data).filter((key) =>
+            key !== 'studentId' && key !== 'classId' && key !== 'studentNumber');
+          if (unsupportedFields.length > 0) {
+            return res.status(400).json({
+              success: false,
+              error: `Desteklenmeyen öğrenci profil alanları: ${unsupportedFields.join(', ')}.`,
+            });
           }
           const studentProfile = await updateSupabaseStudentProfile(actorId, data.studentId, {
             classId: data.classId === null ? null : typeof data.classId === 'string' ? data.classId : undefined,
@@ -1365,9 +1367,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       ? listSupabaseCompletedPages(actorId)
       : Promise.resolve(undefined);
     const scopedNotificationsPromise = body.action === 'scopedSnapshot'
-      ? listSupabaseNotifications(actorId).catch(() => [])
+      ? listSupabaseNotifications(actorId)
+        .then((notifications) => ({notifications}))
+        .catch(() => ({notifications: undefined, failed: true}))
       : Promise.resolve(undefined);
-    const [upstream, scopedTasks, scopedStudyRecords, scopedCompletedPages, scopedNotifications] = await Promise.all([
+    const [upstream, scopedTasks, scopedStudyRecords, scopedCompletedPages, scopedNotificationResult] = await Promise.all([
       fetch(process.env.GOOGLE_SHEETS_API_URL || DEFAULT_APPS_SCRIPT_URL, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -1389,6 +1393,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       scopedCompletedPagesPromise,
       scopedNotificationsPromise,
     ]);
+    if (scopedNotificationResult && 'failed' in scopedNotificationResult && scopedNotificationResult.failed) {
+      console.error('SCOPED_SNAPSHOT_READ_FAILED');
+      return res.status(502).json({success: false, error: 'Rol bazlı özet verisi okunamadı.'});
+    }
+    const scopedNotifications = scopedNotificationResult?.notifications;
     const contentType = upstream.headers?.get('content-type') || '';
     const text = await upstream.text();
     if (contentType && !contentType.toLowerCase().includes('json')) {
@@ -1470,11 +1479,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         (data as Record<string, unknown>).studyRecords = scopedStudyRecords ?? [];
         (data as Record<string, unknown>).studentCompletedPages = scopedCompletedPages ?? [];
         (data as Record<string, unknown>).completedPagesSource = 'SUPABASE';
-        // Notifications are now Supabase-sourced only; audit logs and app settings
-        // are retired runtime features (REMOVE_RUNTIME_FEATURE / REMOVE_DEAD_PATH
-        // decisions) so any Sheets-origin values returned upstream are discarded.
+        // Notifications are Supabase-sourced. Audit logs retain their existing
+        // compatibility path until a separately verified audit migration exists.
         (data as Record<string, unknown>).notifications = scopedNotifications ?? [];
-        (data as Record<string, unknown>).auditLogs = [];
         (data as Record<string, unknown>).appSettings = [];
       }
     }

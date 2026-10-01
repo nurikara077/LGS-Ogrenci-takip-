@@ -4118,6 +4118,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const updateStudentProfile = async (studentId: string, updates: Partial<StudentProfile>): Promise<void> => {
+    const unsupportedFields = Object.keys(updates).filter((key) =>
+      key !== 'classId' && key !== 'studentNumber');
+    if (unsupportedFields.length > 0) {
+      const error = new Error(`Desteklenmeyen öğrenci profil alanları: ${unsupportedFields.join(', ')}.`);
+      setDataStoreError(error.message);
+      throw error;
+    }
     try {
       const result = await callSupabaseWrite('supabase-student-profile-update', {
         studentId,
@@ -4126,7 +4133,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       });
       const persistedProfile = result.studentProfile as StudentProfile;
       setStudentProfiles((prev) => prev.map((student) => student.id === studentId
-        ? {...student, ...updates, ...persistedProfile}
+        ? {...student, ...persistedProfile}
         : student));
     } catch (error: unknown) {
       setDataStoreError(error instanceof Error ? error.message : 'Öğrenci kaydı güncellenemedi.');
@@ -4407,13 +4414,18 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return false;
   };
 
-  // Audit log is a retired runtime feature: no production caller reads auditLogs
-  // for UI, authorization, or business logic (final cutover audit confirmed zero
-  // dependents). This remains a no-op so the ~12 existing call sites keep
-  // compiling and their primary business effect is unaffected, without writing
-  // to Google Sheets or growing unused local state.
-  const addAuditLog = (_log: Omit<AuditLog, 'id' | 'timestamp'>) => {
-    // Intentionally no-op.
+  const addAuditLog = (log: Omit<AuditLog, 'id' | 'timestamp'>) => {
+    const newLog: AuditLog = {
+      ...log,
+      id: `audit-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+      timestamp: new Date().toISOString(),
+    };
+    setAuditLogs((prev) => [newLog, ...prev]);
+    // Keep the established append-only compatibility path until an audit table
+    // and a Supabase migration are independently verified.
+    persistScopedCreate('auditLogs', newLog, () => {
+      setAuditLogs((prev) => prev.filter((existingLog) => existingLog.id !== newLog.id));
+    });
   };
 
   const markNotificationAsRead = async (notificationId: string): Promise<void> => {

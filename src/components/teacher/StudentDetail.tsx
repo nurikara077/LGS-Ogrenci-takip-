@@ -16,10 +16,12 @@ import {
   Edit2,
   Trash2,
   Target,
-  X
+  X,
+  History
 } from 'lucide-react';
 import { StudentResource, Resource, ResourceTopic } from '../../types';
 import { PageMatrixModal } from '../common/PageMatrixModal';
+import { AuditLogModal } from '../common/AuditLogModal';
 import { DEFAULT_SIMULATION_DATE } from '../../utils/dateUtils';
 
 interface StudentDetailProps {
@@ -54,11 +56,12 @@ export const StudentDetail: React.FC<StudentDetailProps> = ({
     verifyDailyTask,
     rejectDailyTask,
     currentUser,
+    auditLogs,
     canTeacherAccessTask,
     canTeacherAccessResource
   } = useApp();
 
-  const [activeTab, setActiveTab] = useState<'tasks' | 'subjects' | 'resources' | 'reports'>('tasks');
+  const [activeTab, setActiveTab] = useState<'tasks' | 'subjects' | 'resources' | 'reports' | 'audit'>('tasks');
 
   // Matrix cell detail modal state
   const [selectedMatrixPage, setSelectedMatrixPage] = useState<{
@@ -66,6 +69,8 @@ export const StudentDetail: React.FC<StudentDetailProps> = ({
     resource: Resource;
     topic?: ResourceTopic;
   } | null>(null);
+
+  const [isAuditModalOpen, setIsAuditModalOpen] = useState(false);
 
   // Rejection note modal state
   const [rejectModalTaskId, setRejectModalTaskId] = useState<string | null>(null);
@@ -315,6 +320,19 @@ export const StudentDetail: React.FC<StudentDetailProps> = ({
         >
           <BarChart2 className="w-4 h-4" />
           Ders & Branş Dağılımı (Çoklu Öğretmen)
+        </button>
+        <button
+          onClick={() => setActiveTab('audit')}
+          className={`pb-3 text-sm font-semibold border-b-2 transition-all flex items-center gap-1.5 ${activeTab === 'audit'
+              ? 'border-blue-600 text-blue-600'
+              : 'border-transparent text-slate-500 hover:text-slate-800'
+            }`}
+        >
+          <History className="w-4 h-4" />
+          İşlem Geçmişi & Denetim İzleri (Audit)
+          <span className="ml-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-700">
+            {auditLogs.filter((log) => myTasks.some((task) => task.id === log.targetId)).length}
+          </span>
         </button>
       </div>
 
@@ -783,6 +801,105 @@ export const StudentDetail: React.FC<StudentDetailProps> = ({
         </div>
       )}
 
+      {/* TAB 4: Denetim ve İşlem Geçmişi (Audit Logs) */}
+      {activeTab === 'audit' && (
+        <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h3 className="font-bold text-slate-900 text-base flex items-center gap-2">
+                <History className="w-5 h-5 text-blue-600" />
+                {studentUser.fullName} İçin İşlem ve Değişiklik Geçmişi
+              </h3>
+              <p className="text-xs text-slate-500 mt-0.5">
+                Bu öğrencinin görevleri üzerinde yapılan doğrulama, yapılmadı işaretleme, telafi ve kopyalama kayıtları
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setIsAuditModalOpen(true)}
+              className="px-4 py-2 bg-blue-50 text-blue-700 hover:bg-blue-100 rounded-xl text-xs font-bold transition-colors border border-blue-200"
+            >
+              Tüm Sistem Kayıtlarını Aç
+            </button>
+          </div>
+
+          <div className="space-y-3 pt-2">
+            {auditLogs.filter((log) => myTasks.some((task) => task.id === log.targetId)).length === 0 ? (
+              <div className="p-12 text-center bg-slate-50 rounded-2xl border border-slate-200 space-y-2">
+                <History className="w-10 h-10 text-slate-300 mx-auto" />
+                <h4 className="text-sm font-bold text-slate-700">Henüz Denetim Kaydı Yok</h4>
+                <p className="text-xs text-slate-500">
+                  Öğretmen bir görevi doğruladığında veya "Yapılmadı" olarak işaretlediğinde burada detaylı kayıt listelenecektir.
+                </p>
+              </div>
+            ) : (
+              auditLogs
+                .filter((log) => myTasks.some((task) => task.id === log.targetId))
+                .map((log) => {
+                  const task = myTasks.find((candidate) => candidate.id === log.targetId);
+                  return (
+                    <div
+                      key={log.id}
+                      className="p-4 rounded-xl border border-slate-200 bg-slate-50/70 space-y-2 text-xs"
+                    >
+                      <div className="flex items-center justify-between flex-wrap gap-2">
+                        <div className="flex items-center gap-2">
+                          <span
+                            className={`px-2.5 py-0.5 rounded-full font-bold text-[11px] ${log.action === 'VERIFY_TASK'
+                                ? 'bg-emerald-100 text-emerald-800'
+                                : log.action === 'REJECT_TASK'
+                                  ? 'bg-rose-100 text-rose-800'
+                                  : log.action === 'COMPLETE_LATE_TASK'
+                                    ? 'bg-amber-100 text-amber-900'
+                                    : 'bg-blue-100 text-blue-800'
+                              }`}
+                          >
+                            {log.action === 'VERIFY_TASK'
+                              ? '✓ Doğrulama (VERIFY_TASK)'
+                              : log.action === 'REJECT_TASK'
+                                ? '✕ Yapılmadı (REJECT_TASK)'
+                                : log.action === 'COMPLETE_LATE_TASK'
+                                  ? '⏰ Geç Bitirme (COMPLETE_LATE_TASK)'
+                                  : log.action}
+                          </span>
+                          {task && (
+                            <span className="text-[11px] font-semibold text-slate-600">
+                              {task.dayOfWeek} ({task.taskDate}) Görevi
+                            </span>
+                          )}
+                        </div>
+                        <span className="text-[11px] text-slate-400 font-medium">
+                          {new Date(log.timestamp).toLocaleString('tr-TR')}
+                        </span>
+                      </div>
+
+                      <div className="flex items-center gap-3 text-slate-600">
+                        <span>
+                          İşlemi Yapan: <strong>{log.actorName || log.actorId}</strong>
+                        </span>
+                        <span>•</span>
+                        <span>
+                          Önceki Durum: <span className="line-through text-slate-400">{log.previousValue}</span>
+                        </span>
+                        <span>➔</span>
+                        <span>
+                          Yeni Durum: <strong className="text-slate-900">{log.newValue}</strong>
+                        </span>
+                      </div>
+
+                      {log.note && (
+                        <div className="bg-white p-2.5 rounded-lg border border-slate-200 text-slate-700 italic">
+                          "{log.note}"
+                        </div>
+                      )}
+                    </div>
+                  );
+                })
+            )}
+          </div>
+        </div>
+      )}
+
       {/* Edit Assigned Resource Scope Modal */}
       {editingSr && (
         <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
@@ -973,6 +1090,14 @@ export const StudentDetail: React.FC<StudentDetailProps> = ({
           studentName={studentUser.fullName}
           topic={selectedMatrixPage.topic}
           isTeacherOrAdmin={currentUser.role === 'TEACHER' || currentUser.role === 'INSTITUTE_ADMIN'}
+        />
+      )}
+
+      {isAuditModalOpen && (
+        <AuditLogModal
+          isOpen={true}
+          onClose={() => setIsAuditModalOpen(false)}
+          title={`${studentUser.fullName} - Tüm Denetim Kayıtları`}
         />
       )}
     </div>
