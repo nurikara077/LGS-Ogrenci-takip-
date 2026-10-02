@@ -136,6 +136,32 @@ export async function listAuthUsersByOrganization(organizationId: string): Promi
   }
 }
 
+export async function listMustChangePasswordByUserIds(userIds: readonly string[]): Promise<Map<string, boolean>> {
+  if (userIds.length === 0) return new Map();
+  try {
+    const requestedIds = new Set(userIds.map((userId) => requiredValue(userId, 'userId')));
+    const {data, error} = await getSupabaseServerClient()
+      .from('auth_credentials')
+      .select('user_id,must_change_password')
+      .in('user_id', Array.from(requestedIds));
+    if (error || !Array.isArray(data)) throw new SupabaseAuthRepositoryError();
+    const result = new Map<string, boolean>();
+    for (const value of data) {
+      if (!value || typeof value !== 'object' || Array.isArray(value)) {
+        throw new SupabaseAuthRepositoryError();
+      }
+      const row = value as {user_id?: unknown; must_change_password?: unknown};
+      if (typeof row.user_id !== 'string' || typeof row.must_change_password !== 'boolean') {
+        throw new SupabaseAuthRepositoryError();
+      }
+      if (requestedIds.has(row.user_id)) result.set(row.user_id, row.must_change_password);
+    }
+    return result;
+  } catch (error) {
+    throw repositoryError(error);
+  }
+}
+
 export async function findAuthUserByEmail(email: string): Promise<SupabaseAuthUser | null> {
   try {
     const {data, error} = await getSupabaseServerClient()

@@ -2,11 +2,15 @@ import {beforeEach, describe, expect, it, vi} from 'vitest';
 
 const {client, teacherQuery, userQuery} = vi.hoisted(() => ({
   client: {from: vi.fn()},
-  teacherQuery: {select: vi.fn(), eq: vi.fn(), order: vi.fn(), range: vi.fn()},
+  teacherQuery: {select: vi.fn(), eq: vi.fn(), order: vi.fn(), range: vi.fn(), then: vi.fn()},
   userQuery: {select: vi.fn(), eq: vi.fn(), order: vi.fn(), range: vi.fn()},
 }));
 vi.mock('./supabase.js', () => ({getSupabaseServerClient: () => client}));
-import {readTeacherDirectory, readTeacherProfiles} from './supabaseTeachersRepository.js';
+import {
+  readActiveQuickMenuTeacherUserIds,
+  readTeacherDirectory,
+  readTeacherProfiles,
+} from './supabaseTeachersRepository.js';
 
 beforeEach(() => {
   vi.resetAllMocks();
@@ -90,6 +94,22 @@ describe('Supabase teacher READ repository', () => {
     await expect(readTeacherProfiles({organizationId: 'org-server'}, 'missing')).resolves.toEqual([]);
 
     expect(teacherQuery.eq).toHaveBeenCalledWith('id', 'missing');
+  });
+
+  it('lists only active teacher profile IDs using a strict organization filter', async () => {
+    teacherQuery.then.mockImplementation((resolve: (value: unknown) => unknown) => Promise.resolve({
+      data: [
+        {id: 'teacher-1', organization_id: 'org-server', user_id: 'user-1', is_active: true},
+        {id: 'teacher-foreign', organization_id: 'other-org', user_id: 'foreign-user', is_active: true},
+        {id: 'teacher-inactive', organization_id: 'org-server', user_id: 'inactive-user', is_active: false},
+      ],
+      error: null,
+    }).then(resolve));
+
+    await expect(readActiveQuickMenuTeacherUserIds('org-server')).resolves.toEqual(new Set(['user-1']));
+    expect(teacherQuery.select).toHaveBeenCalledWith('id,organization_id,user_id,is_active');
+    expect(teacherQuery.eq).toHaveBeenCalledWith('organization_id', 'org-server');
+    expect(teacherQuery.eq).toHaveBeenCalledWith('is_active', true);
   });
 
   it('rejects technical and malformed reads instead of treating them as empty', async () => {

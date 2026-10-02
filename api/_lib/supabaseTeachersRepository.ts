@@ -21,6 +21,32 @@ export async function readShadowTeachers(): Promise<ComparableTeacher[]> {
   }));
 }
 
+export async function readActiveQuickMenuTeacherUserIds(organizationId: string): Promise<Set<string>> {
+  const tenantId = requiredValue(organizationId, 'organizationId');
+  const {data, error} = await getSupabaseServerClient()
+    .from('teachers')
+    .select('id,organization_id,user_id,is_active')
+    .eq('organization_id', tenantId)
+    .eq('is_active', true)
+    .order('id');
+  if (error) throw new Error('Quick Menu teachers read failed.');
+  if (!Array.isArray(data)) throw new Error('Supabase returned an invalid Quick Menu teacher list.');
+  const userIds = new Set<string>();
+  for (const value of data) {
+    if (!value || typeof value !== 'object' || Array.isArray(value)) {
+      throw new Error('Supabase returned an invalid Quick Menu teacher.');
+    }
+    const row = value as Record<string, unknown>;
+    if (row.organization_id !== tenantId) continue;
+    if (row.is_active === false) continue;
+    if (row.is_active !== true || typeof row.id !== 'string' || typeof row.user_id !== 'string') {
+      throw new Error('Supabase returned an invalid Quick Menu teacher.');
+    }
+    userIds.add(row.user_id);
+  }
+  return userIds;
+}
+
 type TeacherRow = {
   id: string;
   organization_id: string;

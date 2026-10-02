@@ -39,10 +39,86 @@ export class StudentCreationRequestError extends Error {
   }
 }
 
+export type QuickMenuStudentDirectory = {
+  studentProfiles: Array<{id: string; userId: string; classId: string; studentNumber?: string}>;
+  classes: Array<{id: string; name: string}>;
+};
+
 function requiredValue(value: string, label: string): string {
   const normalized = value.trim();
   if (!normalized) throw new StudentCreationRequestError(`${label} is required.`, 400);
   return normalized;
+}
+
+export async function readQuickMenuStudentDirectory(
+  organizationId: string,
+  activeUserIds: ReadonlySet<string>,
+): Promise<QuickMenuStudentDirectory> {
+  const tenantId = requiredValue(organizationId, 'organizationId');
+  const supabase = getSupabaseServerClient();
+  const {data: studentRows, error: studentsError} = await supabase
+    .from('students')
+    .select('id,organization_id,user_id,class_id,student_number,is_active')
+    .eq('organization_id', tenantId)
+    .eq('is_active', true)
+    .order('id');
+  if (studentsError || !Array.isArray(studentRows)) {
+    throw new SupabaseAuthRepositoryError();
+  }
+  const {data: classRows, error: classesError} = await supabase
+    .from('classes')
+    .select('id,organization_id,name')
+    .eq('organization_id', tenantId)
+    .order('id');
+  if (classesError || !Array.isArray(classRows)) {
+    throw new SupabaseAuthRepositoryError();
+  }
+  const classes = classRows.flatMap((value) => {
+    if (!isRecord(value) || value.organization_id !== tenantId
+      || typeof value.id !== 'string' || typeof value.name !== 'string') return [];
+    return [{id: value.id, name: value.name}];
+  });
+  const classNames = new Map(classes.map((studentClass) => [studentClass.id, studentClass.name]));
+  const eligibleProfiles = studentRows.flatMap((value) => {
+    if (!isRecord(value) || value.organization_id !== tenantId || value.is_active !== true
+      || typeof value.id !== 'string' || typeof value.user_id !== 'string'
+      || !activeUserIds.has(value.user_id) || typeof value.class_id !== 'string'
+      || !classNames.has(value.class_id)
+      || (value.student_number != null && typeof value.student_number !== 'string')) return [];
+    return [{
+      id: value.id,
+      userId: value.user_id,
+      classId: value.class_id,
+      ...(typeof value.student_number === 'string' ? {studentNumber: value.student_number} : {}),
+    }];
+  });
+  if (eligibleProfiles.length === 0) return {studentProfiles: [], classes: []};
+
+  const {data: privateRelations, error: relationsError} = await supabase
+    .from('teacher_student_relations')
+    .select('organization_id,student_id,relation_type,is_active')
+    .eq('organization_id', tenantId)
+    .eq('relation_type', 'PRIVATE_TUTOR')
+    .eq('is_active', true);
+  if (relationsError || !Array.isArray(privateRelations)) {
+    throw new SupabaseAuthRepositoryError();
+  }
+  const privateStudentIds = new Set<string>();
+  for (const value of privateRelations) {
+    if (!isRecord(value)) {
+      throw new SupabaseAuthRepositoryError();
+    }
+    if (value.organization_id !== tenantId) continue;
+    if (value.is_active !== true || value.relation_type !== 'PRIVATE_TUTOR'
+      || typeof value.student_id !== 'string') throw new SupabaseAuthRepositoryError();
+    privateStudentIds.add(value.student_id);
+  }
+  const studentProfiles = eligibleProfiles.filter((profile) => !privateStudentIds.has(profile.id));
+  const includedClassIds = new Set(studentProfiles.map((profile) => profile.classId));
+  return {
+    studentProfiles,
+    classes: classes.filter((studentClass) => includedClassIds.has(studentClass.id)),
+  };
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

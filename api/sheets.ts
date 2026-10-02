@@ -162,7 +162,12 @@ function upstreamErrorMessage(payload: unknown): string | undefined {
 function omitPasswordHash(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(omitPasswordHash);
   if (!value || typeof value !== 'object') return value;
-  const sensitiveKeys = new Set(['passwordHash', 'password_hash', 'password', 'accessToken', 'refreshToken', 'apiToken', 'token', 'secret']);
+  const sensitiveKeys = new Set([
+    'password', 'passwordHash', 'password_hash', 'passwordSalt', 'password_salt',
+    'auth_credentials', 'authCredentials', 'credential', 'credentials',
+    'accessToken', 'refreshToken', 'apiToken', 'token', 'tokens',
+    'secret', 'sessionSecret', 'resetSecret', 'resetToken',
+  ]);
   const safeRecord = Object.fromEntries(
     Object.entries(value as Record<string, unknown>)
       .filter(([key]) => !sensitiveKeys.has(key))

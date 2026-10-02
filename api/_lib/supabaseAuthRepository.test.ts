@@ -7,6 +7,7 @@ const {client, query, results} = vi.hoisted(() => {
   const query = {
     select: vi.fn(),
     eq: vi.fn(),
+    in: vi.fn(),
     order: vi.fn(),
     insert: vi.fn(),
     update: vi.fn(),
@@ -34,6 +35,7 @@ import {
   findAuthUserById,
   findMustChangePasswordByUserId,
   listAuthUsersByOrganization,
+  listMustChangePasswordByUserIds,
   SupabaseAuthRepositoryError,
   updateAuthCredentialByUserId,
   updateAuthUserById,
@@ -54,6 +56,7 @@ beforeEach(() => {
   client.from.mockReturnValue(query);
   query.select.mockReturnValue(query);
   query.eq.mockReturnValue(query);
+  query.in.mockReturnValue(query);
   query.order.mockReturnValue(query);
   query.insert.mockReturnValue(query);
   query.update.mockReturnValue(query);
@@ -115,6 +118,22 @@ describe('Supabase auth repository', () => {
     expect(query.select).toHaveBeenCalledWith('id,organization_id,email,display_name,role,is_active');
     expect(query.eq).toHaveBeenCalledWith('organization_id', 'org-1');
     expect(query.order).toHaveBeenCalledWith('id');
+  });
+
+  it('reads only first-login status for the requested IDs without selecting credentials', async () => {
+    results.push({data: [
+      {user_id: 'user-1', must_change_password: true},
+      {user_id: 'user-2', must_change_password: false},
+      {user_id: 'foreign-user', must_change_password: true},
+    ], error: null});
+
+    await expect(listMustChangePasswordByUserIds(['user-1', 'user-2'])).resolves.toEqual(new Map([
+      ['user-1', true],
+      ['user-2', false],
+    ]));
+    expect(client.from).toHaveBeenCalledWith('auth_credentials');
+    expect(query.select).toHaveBeenCalledWith('user_id,must_change_password');
+    expect(query.in).toHaveBeenCalledWith('user_id', ['user-1', 'user-2']);
   });
 
   it('creates a user with only known columns and the supplied tenant ID', async () => {

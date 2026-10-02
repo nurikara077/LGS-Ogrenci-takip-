@@ -256,6 +256,22 @@ describe('Google Sheets giriş listesi kararlılığı', () => {
     expect(serialized).not.toContain('secret-hash');
   });
 
+  it('login-bootstrap sanitizer removes password salt and credential/token objects', () => {
+    const unsafeUser = {
+      ...activeStudent,
+      passwordSalt: 'salt-secret',
+      password_salt: 'salt-secret-snake',
+      auth_credentials: {password_hash: 'hash-secret'},
+      credentials: {token: 'token-secret'},
+      resetSecret: 'reset-secret',
+    } as User;
+
+    const serialized = JSON.stringify(sanitizeUsersForStorage([unsafeUser]));
+
+    expect(serialized).not.toMatch(/passwordSalt|password_salt|auth_credentials|credentials|resetSecret/);
+    expect(serialized).not.toMatch(/salt-secret|hash-secret|token-secret|reset-secret/);
+  });
+
   it('yenilemede oturumu parola özeti saklamadan geri yükler', () => {
     const storage = new Map<string, string>();
     vi.stubGlobal('localStorage', {

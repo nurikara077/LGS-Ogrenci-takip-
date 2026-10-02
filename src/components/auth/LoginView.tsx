@@ -1,6 +1,11 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useApp } from '../../context/AppContext';
 import { getQuickMenuStudents } from '../../utils/quickMenu';
+import {
+  mergePreAuthQuickMenuDirectory,
+  readStoredPreAuthQuickMenuDirectory,
+  refreshPreAuthQuickMenuDirectory,
+} from '../../utils/preAuthQuickMenu';
 import { 
   GraduationCap, 
   LogIn, 
@@ -35,6 +40,7 @@ const TEST_ACCOUNTS = [
 
 export const LoginView: React.FC<LoginViewProps> = ({ onLoginSuccess }) => {
   const { login, users, studentProfiles, classes, teacherStudentRelations } = useApp();
+  const [preAuthDirectory, setPreAuthDirectory] = useState(readStoredPreAuthQuickMenuDirectory);
   const [email, setEmail] = useState('nuri.kara@tarhankoleji.k12.tr');
   const [password, setPassword] = useState('12345');
   const [errorMessage, setErrorMessage] = useState('');
@@ -42,14 +48,35 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLoginSuccess }) => {
   const [activeTabFilter, setActiveTabFilter] = useState<'ALL' | 'ADMIN' | 'TEACHERS' | 'STUDENTS'>('STUDENTS');
   const [quickSearch, setQuickSearch] = useState('');
 
+  useEffect(() => {
+    let isMounted = true;
+    void refreshPreAuthQuickMenuDirectory()
+      .then((directory) => {
+        if (isMounted) setPreAuthDirectory(directory);
+      })
+      .catch((error: unknown) => {
+        if (isMounted) console.error('Quick Menu directory refresh failed.', error);
+      });
+    return () => {
+      isMounted = false;
+    };
+  }, []);
+
+  const quickMenuData = mergePreAuthQuickMenuDirectory(users, studentProfiles, classes, preAuthDirectory);
+
   // Active accounts for Hızlı Menü
-  const activeAdmins = users.filter((u) => u.role === 'INSTITUTE_ADMIN' && u.isActive !== false);
-  const activeTeachers = users.filter((u) => u.role === 'TEACHER' && u.isActive !== false);
-  const activeStudents = getQuickMenuStudents(users, studentProfiles, classes, teacherStudentRelations);
+  const activeAdmins = quickMenuData.users.filter((u) => u.role === 'INSTITUTE_ADMIN' && u.isActive !== false);
+  const activeTeachers = quickMenuData.users.filter((u) => u.role === 'TEACHER' && u.isActive !== false);
+  const activeStudents = getQuickMenuStudents(
+    quickMenuData.users,
+    quickMenuData.studentProfiles,
+    quickMenuData.classes,
+    teacherStudentRelations,
+  );
 
   const getStudentInfo = (userId: string) => {
-    const profile = studentProfiles.find((sp) => sp.userId === userId);
-    const cls = profile ? classes.find((c) => c.id === profile.classId) : undefined;
+    const profile = quickMenuData.studentProfiles.find((sp) => sp.userId === userId);
+    const cls = profile ? quickMenuData.classes.find((c) => c.id === profile.classId) : undefined;
     return {
       studentNumber: profile?.studentNumber || '',
       className: cls?.name || 'Bireysel Özel Ders',
@@ -107,7 +134,7 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLoginSuccess }) => {
     }
   };
 
-  const handleQuickLogin = async (account: (typeof users)[number]) => {
+  const handleQuickLogin = async (account: (typeof quickMenuData.users)[number]) => {
     setEmail(account.email);
     setErrorMessage('');
     if (account.role !== 'INSTITUTE_ADMIN' && !canUseInitialPasswordQuickLogin(account)) {

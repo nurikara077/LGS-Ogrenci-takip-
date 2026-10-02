@@ -2,8 +2,8 @@ import {Class, StudentProfile, TeacherStudentRelation, User} from '../types';
 
 export function getQuickMenuStudents(
   users: User[],
-  studentProfiles: StudentProfile[],
-  classes: Class[],
+  studentProfiles: Array<Pick<StudentProfile, 'id' | 'userId' | 'classId'>>,
+  classes: Array<Pick<Class, 'id'>>,
   teacherStudentRelations: TeacherStudentRelation[] = [],
 ): User[] {
   const privateStudentProfileIds = new Set(

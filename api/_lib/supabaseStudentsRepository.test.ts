@@ -35,7 +35,11 @@ const {client, query, results, calls} = vi.hoisted(() => {
 
 vi.mock('./supabase.js', () => ({getSupabaseServerClient: () => client}));
 
-import {createSupabaseStudent, StudentCreationRequestError} from './supabaseStudentsRepository.js';
+import {
+  createSupabaseStudent,
+  readQuickMenuStudentDirectory,
+  StudentCreationRequestError,
+} from './supabaseStudentsRepository.js';
 
 const adminActor = {
   id: 'admin-1',
@@ -116,6 +120,36 @@ afterEach(() => {
 });
 
 describe('Supabase student creation repository', () => {
+  it('reads only active class students in the requested organization and excludes private-tutor profiles', async () => {
+    results.push(
+      {data: [
+        {id: 'profile-1', organization_id: 'org-1', user_id: 'user-1', class_id: 'class-1', student_number: '8', is_active: true},
+        {id: 'profile-private', organization_id: 'org-1', user_id: 'user-2', class_id: 'class-1', student_number: '9', is_active: true},
+        {id: 'profile-independent', organization_id: 'org-1', user_id: 'user-3', class_id: null, student_number: null, is_active: true},
+        {id: 'profile-inactive', organization_id: 'org-1', user_id: 'user-4', class_id: 'class-1', student_number: null, is_active: false},
+        {id: 'profile-foreign', organization_id: 'org-2', user_id: 'user-5', class_id: 'class-foreign', student_number: null, is_active: true},
+      ], error: null},
+      {data: [
+        {id: 'class-1', organization_id: 'org-1', name: '8-A'},
+        {id: 'class-foreign', organization_id: 'org-2', name: 'Foreign class'},
+      ], error: null},
+      {data: [
+        {organization_id: 'org-1', student_id: 'profile-private', relation_type: 'PRIVATE_TUTOR', is_active: true},
+        {organization_id: 'org-2', student_id: 'profile-1', relation_type: 'PRIVATE_TUTOR', is_active: true},
+      ], error: null},
+    );
+
+    await expect(readQuickMenuStudentDirectory('org-1', new Set(['user-1', 'user-2', 'user-3', 'user-4', 'user-5'])))
+      .resolves.toEqual({
+        studentProfiles: [{id: 'profile-1', userId: 'user-1', classId: 'class-1', studentNumber: '8'}],
+        classes: [{id: 'class-1', name: '8-A'}],
+      });
+    expect(calls.filter((call) => call.method === 'eq' && call.args[0] === 'organization_id'))
+      .toHaveLength(3);
+    expect(calls.filter((call) => call.method === 'eq' && call.args[0] === 'organization_id')
+      .every((call) => call.args[1] === 'org-1')).toBe(true);
+  });
+
   it('does not begin student writes when the session actor is missing', async () => {
     await expect(createSupabaseStudent('missing-user', authInput()))
       .rejects.toBeInstanceOf(SupabaseActorAuthenticationError);

@@ -768,8 +768,24 @@ export function sanitizeUsersForStorage(users: User[]): User[] {
     const {
       password: _password,
       passwordHash: _passwordHash,
+      password_hash: _passwordHashSnake,
+      passwordSalt: _passwordSalt,
+      password_salt: _passwordSaltSnake,
+      auth_credentials: _authCredentials,
+      authCredentials: _authCredentialsCamel,
+      credential: _credential,
+      credentials: _credentials,
+      token: _token,
+      tokens: _tokens,
+      accessToken: _accessToken,
+      refreshToken: _refreshToken,
+      apiToken: _apiToken,
+      secret: _secret,
+      sessionSecret: _sessionSecret,
+      resetSecret: _resetSecret,
+      resetToken: _resetToken,
       ...safeUser
-    } = user as User & { password?: unknown; passwordHash?: unknown };
+    } = user as User & Record<string, unknown>;
     return safeUser;
   });
 }
