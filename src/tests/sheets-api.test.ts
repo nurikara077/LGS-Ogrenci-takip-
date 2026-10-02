@@ -820,6 +820,98 @@ describe('/api/sheets', () => {
     expect(listSupabaseStudyRecords).toHaveBeenCalledWith('test-admin');
   });
 
+  it('returns an empty Supabase study-record result without using legacy snapshot rows', async () => {
+    vi.stubEnv('GOOGLE_SHEETS_API_TOKEN', 'test-token');
+    listSupabaseStudyRecords.mockResolvedValueOnce([] as never);
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve({
+      ok: true,
+      status: 200,
+      headers: {get: () => 'application/json'},
+      text: () => Promise.resolve(JSON.stringify({
+        success: true,
+        data: {studyRecords: [{id: 'legacy-sheets-record'}]},
+      })),
+    })));
+
+    const result = response();
+    await handler({method: 'POST', body: {action: 'scopedSnapshot', scope: {userId: 'test-admin'}}}, result);
+
+    expect(result.statusCode).toBe(200);
+    expect(result.body).toMatchObject({data: {studyRecords: []}});
+    expect(listSupabaseStudyRecords).toHaveBeenCalledWith('test-admin');
+  });
+
+  it('fails the scoped snapshot on a study-record Supabase read error without falling back to Sheets', async () => {
+    vi.stubEnv('GOOGLE_SHEETS_API_TOKEN', 'test-token');
+    listSupabaseStudyRecords.mockRejectedValueOnce(new Error('study record database unavailable'));
+    const fetchMock = vi.fn(() => Promise.resolve({
+      ok: true,
+      status: 200,
+      headers: {get: () => 'application/json'},
+      text: () => Promise.resolve(JSON.stringify({
+        success: true,
+        data: {studyRecords: [{id: 'legacy-sheets-record'}]},
+      })),
+    }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    const result = response();
+    await handler({method: 'POST', body: {action: 'scopedSnapshot', scope: {userId: 'test-admin'}}}, result);
+
+    expect(result.statusCode).toBe(502);
+    expect(result.body).not.toMatchObject({data: {studyRecords: [{id: 'legacy-sheets-record'}]}});
+    expect(fetchMock).toHaveBeenCalledOnce();
+    expect(listSupabaseStudyRecords).toHaveBeenCalledWith('test-admin');
+  });
+
+  it('returns Supabase notifications and an empty settings default in the scoped snapshot', async () => {
+    vi.stubEnv('GOOGLE_SHEETS_API_TOKEN', 'test-token');
+    const notifications = [{id: 'supabase-notification'}];
+    listSupabaseNotifications.mockResolvedValueOnce(notifications as never);
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve({
+      ok: true,
+      status: 200,
+      headers: {get: () => 'application/json'},
+      text: () => Promise.resolve(JSON.stringify({
+        success: true,
+        data: {
+          notifications: [{id: 'legacy-sheets-notification'}],
+          appSettings: [{key: 'legacy-setting'}],
+        },
+      })),
+    })));
+
+    const result = response();
+    await handler({method: 'POST', body: {action: 'scopedSnapshot', scope: {userId: 'test-admin'}}}, result);
+
+    expect(result.statusCode).toBe(200);
+    expect(result.body).toMatchObject({
+      data: {notifications, appSettings: []},
+    });
+    expect(listSupabaseNotifications).toHaveBeenCalledWith('test-admin');
+  });
+
+  it('returns empty notifications from Supabase without using legacy snapshot rows', async () => {
+    vi.stubEnv('GOOGLE_SHEETS_API_TOKEN', 'test-token');
+    listSupabaseNotifications.mockResolvedValueOnce([] as never);
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve({
+      ok: true,
+      status: 200,
+      headers: {get: () => 'application/json'},
+      text: () => Promise.resolve(JSON.stringify({
+        success: true,
+        data: {notifications: [{id: 'legacy-sheets-notification'}]},
+      })),
+    })));
+
+    const result = response();
+    await handler({method: 'POST', body: {action: 'scopedSnapshot', scope: {userId: 'test-admin'}}}, result);
+
+    expect(result.statusCode).toBe(200);
+    expect(result.body).toMatchObject({data: {notifications: []}});
+    expect(listSupabaseNotifications).toHaveBeenCalledWith('test-admin');
+  });
+
   it('replaces legacy Sheets completed pages with Supabase pages in the same scopedSnapshot response', async () => {
     vi.stubEnv('GOOGLE_SHEETS_API_TOKEN', 'test-token');
     const supabasePages = [{

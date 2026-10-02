@@ -119,6 +119,40 @@ describe('Apps Script request-local sheet cache', () => {
     expect(requestedEntities).not.toContain('TamamlananSayfalar');
   });
 
+  it('does not read Supabase-owned scoped collections or unused settings from Sheets', () => {
+    const vm = createContext({});
+    runInContext(readFileSync('Code.gs', 'utf8'), vm);
+    const requestedEntities: string[] = [];
+    vm.getSpreadsheet = () => ({});
+    vm.validateScopeUser = () => ({});
+    vm.readSheetRecordsFast = (_spreadsheet: unknown, entity: string) => {
+      requestedEntities.push(entity);
+      if (entity === 'Ogrenciler') return [{id: 'student-1', userId: 'student-user'}];
+      if (entity === 'Ogretmenler') return [{id: 'teacher-1', userId: 'teacher-user'}];
+      return [];
+    };
+
+    const snapshot = vm.buildScopedSnapshot(
+      {role: 'INSTITUTE_ADMIN', userId: 'admin-user', organizationId: 'kurum-1'},
+      {teacherStudentRelations: []},
+    ) as Record<string, unknown>;
+
+    expect(snapshot).toMatchObject({
+      studyRecords: [],
+      notifications: [],
+      appSettings: [],
+    });
+    expect(requestedEntities).toEqual([
+      'Ogrenciler',
+      'Ogretmenler',
+      'IslemKayitlari',
+      'HaftalikPlanlar',
+    ]);
+    expect(requestedEntities).not.toContain('CalismaKayitlari');
+    expect(requestedEntities).not.toContain('Bildirimler');
+    expect(requestedEntities).not.toContain('UygulamaAyarlari');
+  });
+
   it('initial snapshot omits Sheets assignment reads while retaining its empty property and other collections', () => {
     const vm = createContext({});
     runInContext(readFileSync('Code.gs', 'utf8'), vm);

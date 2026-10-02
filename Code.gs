@@ -48,10 +48,7 @@ var SNAPSHOT_SENSITIVE_KEYS = {
 var SCOPED_SNAPSHOT_ENTITIES = {
   weeklyPlans: "HaftalikPlanlar",
   dailyTasks: "Gorevler",
-  studyRecords: "CalismaKayitlari",
-  notifications: "Bildirimler",
   auditLogs: "IslemKayitlari",
-  appSettings: "UygulamaAyarlari"
 };
 
 var SCOPE_STUDENT_FIELDS = ["studentId", "ogrenciId"];
@@ -2622,21 +2619,14 @@ function buildScopedSnapshot(scope, suppliedTaskAuthorization) {
     SCOPED_SNAPSHOT_ENTITIES.auditLogs
   );
 
-  var notifications = readSheetRecordsFast(
-    spreadsheet,
-    SCOPED_SNAPSHOT_ENTITIES.notifications
-  );
-
   var scopedRelations;
   var scopedTeacherResources;
   var scopedAuditLogs;
-  var scopedNotifications;
 
   if (resolved.isAdmin) {
     scopedRelations = relations;
     scopedTeacherResources = [];
     scopedAuditLogs = auditLogs;
-    scopedNotifications = notifications;
   } else if (resolved.isTeacher) {
     scopedRelations = filterRowsForScope(
       relations,
@@ -2651,27 +2641,15 @@ function buildScopedSnapshot(scope, suppliedTaskAuthorization) {
       SCOPE_ACTOR_FIELDS,
       [resolved.userId]
     );
-
-    scopedNotifications = filterRowsForScope(
-      notifications,
-      SCOPE_USER_FIELDS,
-      [resolved.userId]
-    );
   } else {
     scopedRelations = filterRowsForScope(
       relations,
       SCOPE_STUDENT_FIELDS,
       studentIds
     );
-
     scopedTeacherResources = [];
     scopedAuditLogs = [];
-
-    scopedNotifications = filterRowsForScope(
-      notifications,
-      SCOPE_USER_FIELDS,
-      [resolved.userId]
-    );
+    scopedAuditLogs = [];
   }
 
   return {
@@ -2700,25 +2678,13 @@ function buildScopedSnapshot(scope, suppliedTaskAuthorization) {
     // Task rows are replaced by the Supabase-scoped task repository in the API.
     dailyTasks: [],
 
-    studyRecords: filterRowsForScope(
-      readSheetRecordsFast(
-        spreadsheet,
-        SCOPED_SNAPSHOT_ENTITIES.studyRecords
-      ),
-      SCOPE_STUDENT_FIELDS,
-      studentIds
-    ).filter(function(record) {
-      return record.isDeleted !== true;
-    }),
+    studyRecords: [],
 
-    notifications: scopedNotifications,
+    notifications: [],
 
     auditLogs: scopedAuditLogs,
 
-    appSettings: readSheetRecordsFast(
-      spreadsheet,
-      SCOPED_SNAPSHOT_ENTITIES.appSettings
-    )
+    appSettings: []
   };
 }
 
