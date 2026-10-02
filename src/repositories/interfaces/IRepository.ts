@@ -74,6 +74,7 @@ export interface ITeacherStudentRelationRepository extends IRepository<TeacherSt
 }
 
 export interface ITeacherClassRelationRepository extends IRepository<TeacherClassRelation> {
+  getAllFresh(): Promise<TeacherClassRelation[]>;
   getByTeacherId(teacherId: string): Promise<TeacherClassRelation[]>;
   getByClassId(classId: string): Promise<TeacherClassRelation[]>;
 }

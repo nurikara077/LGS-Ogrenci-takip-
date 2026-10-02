@@ -33,7 +33,7 @@ import {
 import { MigrationService, MigrationSummary, BackupData } from '../services/migrationService';
 import { DEFAULT_SIMULATION_DATE, formatDateInputTR, getLocalToday } from '../utils/dateUtils';
 import { createSupabaseStudyRecordId } from '../utils/studyRecordIds';
-import { getDataStore, DataStoreScope, IDataStore, IRepository, ScopedBootstrapData } from '../repositories';
+import { getDataStore, googleSheetsDataStore, DataStoreScope, IDataStore, IRepository, ScopedBootstrapData } from '../repositories';
 import type { GoogleInitialSnapshot } from '../repositories/google/GoogleSheetsDataStore';
 import { createUniqueUserEmail, normalizeEmail } from '../utils/accountUtils';
 import { CANONICAL_ORGANIZATION_ID, isResourceVisibleForOrganization, normalizeOrganizationId, organizationIdsMatch, resolveWriteOrganizationId } from '../utils/organizationUtils';
@@ -1196,6 +1196,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return Array.from(profileMap.values());
   });
   const [teacherClassRelations, setTeacherClassRelations] = useState<TeacherClassRelation[]>(() => loadLocalArray('tcr', initialTeacherClassRelations));
+  const teacherClassRelationsMutationRevision = useRef(0);
   const [teacherStudentRelations, setTeacherStudentRelations] = useState<TeacherStudentRelation[]>(() => loadLocalArray('tsr', initialTeacherStudentRelations));
   const [classResourceAssignments, setClassResourceAssignments] = useState<ClassResourceAssignment[]>([]);
   const [resources, setResources] = useState<Resource[]>(() => loadLocalArray('resources', initialResources));
@@ -1407,6 +1408,25 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       throw error;
     }
   };
+
+  useEffect(() => {
+    if (IS_GOOGLE_SHEETS_PROVIDER
+      || !verifiedUser
+      || (verifiedUser.role !== 'INSTITUTE_ADMIN' && verifiedUser.role !== 'TEACHER')) return;
+    let disposed = false;
+    const revisionAtRequest = teacherClassRelationsMutationRevision.current;
+    void googleSheetsDataStore.teacherClassRelations.getAllFresh()
+      .then((relations) => {
+        if (disposed || revisionAtRequest !== teacherClassRelationsMutationRevision.current) return;
+        setTeacherClassRelations(relations);
+      })
+      .catch((error: unknown) => {
+        if (!disposed) reportDataStoreFailure(error, 'Supabase öğretmen-sınıf ilişkileri okunamadı.');
+      });
+    return () => {
+      disposed = true;
+    };
+  }, [verifiedUser]);
 
   useEffect(() => {
     if (!verifiedUser) return;
@@ -4219,9 +4239,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       isActive: true,
       createdAt: new Date().toISOString(),
     };
-    const persistedRelation = IS_GOOGLE_SHEETS_PROVIDER
-      ? await dataStore.teacherClassRelations.create(newRel)
-      : newRel;
+    const persistedRelation = await googleSheetsDataStore.teacherClassRelations.create(newRel);
+    teacherClassRelationsMutationRevision.current++;
     if (IS_GOOGLE_SHEETS_PROVIDER) markGoogleSnapshotDirty();
     setTeacherClassRelations((prev) => [...prev.filter((relation) => relation.id !== persistedRelation.id), persistedRelation]);
     return persistedRelation;
@@ -4298,7 +4317,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const relation = teacherClassRelations.find((item) => item.id === relationId);
     if (!relation) throw new Error('Öğretmen sınıf ataması bulunamadı.');
 
-    await dataStore.teacherClassRelations.delete(relationId);
+    await googleSheetsDataStore.teacherClassRelations.delete(relationId);
+    teacherClassRelationsMutationRevision.current++;
     if (IS_GOOGLE_SHEETS_PROVIDER) markGoogleSnapshotDirty();
 
     setTeacherClassRelations((prev) => prev.filter((item) => item.id !== relationId));

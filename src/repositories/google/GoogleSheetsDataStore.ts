@@ -488,6 +488,7 @@ function toRemoteData(item: object): RemoteItem {
 class GoogleSheetsRepository<T extends object> implements IRepository<T> {
   private cachedRows?: { expiresAt: number; rows: T[] };
   private inFlightRows?: Promise<T[]>;
+  private readCacheRevision = 0;
   protected onMutationSuccess: () => void = () => undefined;
 
   constructor(
@@ -518,17 +519,20 @@ class GoogleSheetsRepository<T extends object> implements IRepository<T> {
     if (!forceRefresh && this.cachedRows && this.cachedRows.expiresAt > Date.now()) {
       return [...this.cachedRows.rows];
     }
-    if (this.inFlightRows) return this.inFlightRows.then((rows) => [...rows]);
+    if (this.inFlightRows && !forceRefresh) return this.inFlightRows.then((rows) => [...rows]);
 
+    const readCacheRevision = this.readCacheRevision;
     const requestPromise = request({ action: 'list', entity: this.entity })
       .then((response) => extractRows(response).map(this.map));
     this.inFlightRows = requestPromise;
     try {
       const rows = await requestPromise;
-      this.cachedRows = {
-        rows: [...rows],
-        expiresAt: Date.now() + GOOGLE_SHEETS_READ_CACHE_TTL_MS,
-      };
+      if (this.inFlightRows === requestPromise && readCacheRevision === this.readCacheRevision) {
+        this.cachedRows = {
+          rows: [...rows],
+          expiresAt: Date.now() + GOOGLE_SHEETS_READ_CACHE_TTL_MS,
+        };
+      }
       return [...rows];
     } finally {
       if (this.inFlightRows === requestPromise) this.inFlightRows = undefined;
@@ -536,7 +540,9 @@ class GoogleSheetsRepository<T extends object> implements IRepository<T> {
   }
 
   protected invalidateReadCache(): void {
+    this.readCacheRevision++;
     this.cachedRows = undefined;
+    this.inFlightRows = undefined;
   }
 
   setMutationSuccessHandler(handler: () => void): void {
@@ -666,6 +672,10 @@ class GoogleTeacherClassRelationRepository extends GoogleSheetsRepository<Teache
 
   constructor() {
     super('OgretmenSinifIliskileri', mapTeacherClassRelation, ['list', 'get', 'create', 'delete']);
+  }
+
+  async getAllFresh(): Promise<TeacherClassRelation[]> {
+    return super.getAllFresh();
   }
 
   private key(item: Pick<TeacherClassRelation, 'teacherId' | 'classId' | 'organizationId'>): string {

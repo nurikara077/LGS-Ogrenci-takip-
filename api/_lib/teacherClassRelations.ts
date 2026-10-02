@@ -42,18 +42,20 @@ function toRelation(data: unknown, organizationId: string): TeacherClassRelation
 
 async function activeRelationsForTeacher(actor: SupabaseActor): Promise<TeacherClassRelation[]> {
   const supabase = getSupabaseServerClient();
-  const {data: profile, error: profileError} = await supabase
-    .from('teacher_profiles')
+  const {data: teacher, error: teacherError} = await supabase
+    .from('teachers')
     .select('id')
     .eq('user_id', actor.id)
+    .eq('organization_id', actor.organizationId)
+    .eq('is_active', true)
     .maybeSingle();
-  if (profileError) throw new Error('Teacher profile lookup failed.');
-  if (!isRecord(profile) || typeof profile.id !== 'string') return [];
+  if (teacherError) throw new Error('Teacher lookup failed.');
+  if (!isRecord(teacher) || typeof teacher.id !== 'string') return [];
 
   const {data: relations, error: relationError} = await supabase
     .from('teacher_class_relations')
     .select('id,teacher_id,class_id,subject_id,created_at')
-    .eq('teacher_id', profile.id);
+    .eq('teacher_id', teacher.id);
   if (relationError) throw new Error('Teacher class relation lookup failed.');
   if (!Array.isArray(relations)) throw new Error('Supabase returned an invalid teacher class relation list.');
   if (relations.length === 0) return [];
@@ -62,7 +64,7 @@ async function activeRelationsForTeacher(actor: SupabaseActor): Promise<TeacherC
     isRecord(row)
     && typeof row.id === 'string'
     && typeof row.teacher_id === 'string'
-    && row.teacher_id === profile.id
+    && row.teacher_id === teacher.id
     && typeof row.class_id === 'string'
     && typeof row.subject_id === 'string'
     && typeof row.created_at === 'string'
@@ -120,15 +122,16 @@ async function allRelationsForAdmin(actor: SupabaseActor): Promise<TeacherClassR
   if (teacherIds.length === 0) return [];
 
   const {data: profiles, error: profileError} = await supabase
-    .from('teacher_profiles')
+    .from('teachers')
     .select('id,user_id')
+    .eq('organization_id', actor.organizationId)
     .in('id', teacherIds);
-  if (profileError) return [];
-  if (!Array.isArray(profiles)) throw new Error('Supabase returned an invalid ADMIN teacher profile list.');
+  if (profileError) throw new Error('ADMIN teacher lookup failed.');
+  if (!Array.isArray(profiles)) throw new Error('Supabase returned an invalid ADMIN teacher list.');
   const userIds = profiles
     .filter((row: unknown) => isRecord(row) && typeof row.id === 'string' && typeof row.user_id === 'string')
     .map((row: {id: string; user_id: string}) => ({profileId: row.id, userId: row.user_id}));
-  if (userIds.length === 0) return [];
+  if (userIds.length === 0) throw new Error('ADMIN relation teachers were not found.');
 
   const {data: users, error: userError} = await supabase
     .from('users')
@@ -175,16 +178,19 @@ export async function createTeacherClassRelation(
   const supabase = getSupabaseServerClient();
 
   const {data: profile, error: profileError} = await supabase
-    .from('teacher_profiles')
-    .select('id,user_id,branch_subject_id')
+    .from('teachers')
+    .select('id,user_id,organization_id,branch_subject_id,is_active')
     .eq('id', teacherId)
+    .eq('organization_id', actor.organizationId)
     .maybeSingle();
-  if (profileError) throw new Error('Teacher profile lookup failed.');
+  if (profileError) throw new Error('Teacher lookup failed.');
   if (!isRecord(profile)
     || typeof profile.id !== 'string'
     || typeof profile.user_id !== 'string'
+    || profile.organization_id !== actor.organizationId
+    || profile.is_active !== true
     || typeof profile.branch_subject_id !== 'string') {
-    throw new Error('Teacher profile was not found in the ADMIN organization.');
+    throw new Error('Active teacher was not found in the ADMIN organization.');
   }
 
   const {data: teacherUser, error: teacherUserError} = await supabase
@@ -260,14 +266,16 @@ export async function deleteTeacherClassRelation(
   const existingRelation = toRelation(relation, actor.organizationId);
 
   const {data: teacherProfile, error: profileError} = await supabase
-    .from('teacher_profiles')
-    .select('id,user_id')
+    .from('teachers')
+    .select('id,user_id,organization_id')
     .eq('id', existingRelation.teacherId)
+    .eq('organization_id', actor.organizationId)
     .maybeSingle();
-  if (profileError) throw new Error('Teacher profile lookup failed.');
+  if (profileError) throw new Error('Teacher lookup failed.');
   if (!isRecord(teacherProfile)
     || typeof teacherProfile.id !== 'string'
-    || typeof teacherProfile.user_id !== 'string') {
+    || typeof teacherProfile.user_id !== 'string'
+    || teacherProfile.organization_id !== actor.organizationId) {
     throw new Error('Teacher class relation was not found in the ADMIN organization.');
   }
 

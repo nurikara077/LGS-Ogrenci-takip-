@@ -96,7 +96,10 @@ afterEach(() => {
 
 describe('Supabase teacher class relations', () => {
   it('reads only existing relations for the verified teacher and active classes in their organization', async () => {
-    enqueue('teacher_profiles', 'maybeSingle', {data: {id: 'teacher-profile-1'}, error: null});
+    enqueue('teachers', 'maybeSingle', {
+      data: {id: 'teacher-profile-1', organization_id: 'org-1', is_active: true},
+      error: null,
+    });
     enqueue('teacher_class_relations', 'await', {
       data: [
         relationRow(),
@@ -145,7 +148,10 @@ describe('Supabase teacher class relations', () => {
   });
 
   it('returns no classes after the teacher relation has been physically deleted', async () => {
-    enqueue('teacher_profiles', 'maybeSingle', {data: {id: 'teacher-profile-1'}, error: null});
+    enqueue('teachers', 'maybeSingle', {
+      data: {id: 'teacher-profile-1', organization_id: 'org-1', is_active: true},
+      error: null,
+    });
     enqueue('teacher_class_relations', 'await', {data: [], error: null});
 
     await expect(listAuthorizedTeacherClassRelations('teacher-session')).resolves.toEqual([]);
@@ -154,8 +160,14 @@ describe('Supabase teacher class relations', () => {
   });
 
   it('creates relations for ADMIN only after validating teacher, branch, active class, and tenant', async () => {
-    enqueue('teacher_profiles', 'maybeSingle', {
-      data: {id: 'teacher-profile-1', user_id: 'teacher-user-1', branch_subject_id: 'subject-1'},
+    enqueue('teachers', 'maybeSingle', {
+      data: {
+        id: 'teacher-profile-1',
+        user_id: 'teacher-user-1',
+        organization_id: 'org-1',
+        branch_subject_id: 'subject-1',
+        is_active: true,
+      },
       error: null,
     });
     enqueue('users', 'maybeSingle', {
@@ -196,8 +208,8 @@ describe('Supabase teacher class relations', () => {
 
   it('physically deletes a tenant-validated relation for ADMIN', async () => {
     enqueue('teacher_class_relations', 'maybeSingle', {data: relationRow(), error: null});
-    enqueue('teacher_profiles', 'maybeSingle', {
-      data: {id: 'teacher-profile-1', user_id: 'teacher-user-1'},
+    enqueue('teachers', 'maybeSingle', {
+      data: {id: 'teacher-profile-1', user_id: 'teacher-user-1', organization_id: 'org-1', is_active: true},
       error: null,
     });
     enqueue('users', 'maybeSingle', {
@@ -232,8 +244,8 @@ describe('Supabase teacher class relations', () => {
 
   it('does not delete a relation whose class belongs to another organization', async () => {
     enqueue('teacher_class_relations', 'maybeSingle', {data: relationRow(), error: null});
-    enqueue('teacher_profiles', 'maybeSingle', {
-      data: {id: 'teacher-profile-1', user_id: 'teacher-user-1'},
+    enqueue('teachers', 'maybeSingle', {
+      data: {id: 'teacher-profile-1', user_id: 'teacher-user-1', organization_id: 'org-1', is_active: true},
       error: null,
     });
     enqueue('users', 'maybeSingle', {
@@ -265,8 +277,8 @@ describe('Supabase teacher class relations', () => {
       data: [relationRow(), relationRow({id: 'tcr-foreign', class_id: 'foreign-class'})],
       error: null,
     });
-    enqueue('teacher_profiles', 'await', {
-      data: [{id: 'teacher-profile-1', user_id: 'teacher-user-1'}],
+    enqueue('teachers', 'await', {
+      data: [{id: 'teacher-profile-1', user_id: 'teacher-user-1', organization_id: 'org-1', is_active: true}],
       error: null,
     });
     enqueue('users', 'await', {
@@ -294,7 +306,62 @@ describe('Supabase teacher class relations', () => {
     });
   });
 
-  it('does not require ADMIN to have teacher profiles for organization-scoped reads', async () => {
+  it('returns a created relation when the ADMIN lists relations again', async () => {
+    requireSupabaseActorMock.mockResolvedValue(adminActor);
+    enqueue('teachers', 'maybeSingle', {
+      data: {
+        id: 'teacher-1',
+        user_id: 'teacher-user-1',
+        organization_id: 'org-1',
+        branch_subject_id: 'subject-1',
+        is_active: true,
+      },
+      error: null,
+    });
+    enqueue('users', 'maybeSingle', {
+      data: {id: 'teacher-user-1', organization_id: 'org-1', role: 'TEACHER', is_active: true},
+      error: null,
+    });
+    enqueue('classes', 'maybeSingle', {
+      data: {id: 'class-1', organization_id: 'org-1', is_active: true},
+      error: null,
+    });
+    enqueue('teacher_class_relations', 'single', {
+      data: relationRow({teacher_id: 'teacher-1'}),
+      error: null,
+    });
+    enqueue('classes', 'await', {
+      data: [{id: 'class-1'}],
+      error: null,
+    });
+    enqueue('teacher_class_relations', 'await', {
+      data: [relationRow({teacher_id: 'teacher-1'})],
+      error: null,
+    });
+    enqueue('teachers', 'await', {
+      data: [{
+        id: 'teacher-1',
+        user_id: 'teacher-user-1',
+        organization_id: 'org-1',
+        is_active: true,
+      }],
+      error: null,
+    });
+    enqueue('users', 'await', {
+      data: [{id: 'teacher-user-1'}],
+      error: null,
+    });
+
+    await expect(createTeacherClassRelation('admin-session', {
+      teacherId: 'teacher-1',
+      classId: 'class-1',
+      subjectId: 'subject-1',
+    })).resolves.toMatchObject({id: 'tcr-1', teacherId: 'teacher-1'});
+    await expect(listAuthorizedTeacherClassRelations('admin-session'))
+      .resolves.toMatchObject([{id: 'tcr-1', teacherId: 'teacher-1', classId: 'class-1'}]);
+  });
+
+  it('does not turn ADMIN teacher lookup failures into a successful empty relation list', async () => {
     requireSupabaseActorMock.mockResolvedValue(adminActor);
     enqueue('classes', 'await', {
       data: [{id: 'class-1'}],
@@ -304,12 +371,13 @@ describe('Supabase teacher class relations', () => {
       data: [relationRow()],
       error: null,
     });
-    enqueue('teacher_profiles', 'await', {
+    enqueue('teachers', 'await', {
       data: null,
-      error: {code: '42P01', message: 'teacher_profiles unavailable'},
+      error: {code: '42P01', message: 'teachers unavailable'},
     });
 
-    await expect(listAuthorizedTeacherClassRelations('admin-session')).resolves.toEqual([]);
+    await expect(listAuthorizedTeacherClassRelations('admin-session'))
+      .rejects.toThrow('ADMIN teacher lookup failed.');
     expect(calls).toContainEqual({
       table: 'classes',
       method: 'eq',

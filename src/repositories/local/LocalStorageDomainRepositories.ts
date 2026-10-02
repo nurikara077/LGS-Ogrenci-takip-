@@ -191,6 +191,10 @@ export class LocalStorageTeacherClassRelationRepository
   extends LocalStorageBaseRepository<TeacherClassRelation>
   implements ITeacherClassRelationRepository
 {
+  public async getAllFresh(): Promise<TeacherClassRelation[]> {
+    return this.getAll();
+  }
+
   public async getByTeacherId(teacherId: string): Promise<TeacherClassRelation[]> {
     const items = await this.getAll();
     return items.filter((r) => r.teacherId === teacherId);

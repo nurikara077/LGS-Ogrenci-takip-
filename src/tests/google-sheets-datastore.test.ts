@@ -917,6 +917,32 @@ describe('GoogleSheetsDataStore', () => {
     }));
   });
 
+  it('force-revalidates teacher class relations without allowing an older in-flight response to replace them', async () => {
+    let releaseStaleResponse!: () => void;
+    const staleResponse = new Promise<void>((resolve) => {
+      releaseStaleResponse = resolve;
+    });
+    const staleRelation = {id: 'tcr-old', teacherId: 'teacher-1', classId: 'class-1', subjectId: 'subject-1'};
+    const currentRelation = {id: 'tcr-current', teacherId: 'teacher-1', classId: 'class-1', subjectId: 'subject-1'};
+    const fetchMock = vi.fn(async () => {
+      if (fetchMock.mock.calls.length === 1) {
+        await staleResponse;
+        return response({success: true, data: [staleRelation]});
+      }
+      return response({success: true, data: [currentRelation]});
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    const store = new GoogleSheetsDataStore(fallback);
+
+    const staleRead = store.teacherClassRelations.getAll();
+    const freshRead = store.teacherClassRelations.getAllFresh();
+    await expect(freshRead).resolves.toMatchObject([{id: 'tcr-current'}]);
+    releaseStaleResponse();
+    await expect(staleRead).resolves.toMatchObject([{id: 'tcr-old'}]);
+    await expect(store.teacherClassRelations.getAll()).resolves.toMatchObject([{id: 'tcr-current'}]);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
   it('daily task create, update ve delete için yalnız Supabase task API aksiyonlarını kullanır', async () => {
     const task = {
       id: 'task-1',
