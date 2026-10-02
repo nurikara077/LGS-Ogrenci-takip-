@@ -16,6 +16,43 @@ function response(body: unknown, ok = true) {
 describe('GoogleSheetsDataStore', () => {
   const fallback = {} as LocalStorageDataStore;
 
+  it.each([
+    ['initial', 'create'], ['initial', 'delete'], ['scoped', 'create'], ['scoped', 'delete'],
+  ])('does not restore stale %s snapshot cache after teacher-class %s', async (kind, operation) => {
+    const scope = {role: 'INSTITUTE_ADMIN' as const, userId: 'admin-1', organizationId: 'kurum-1'};
+    const relation = {id: 'tcr-1', teacherId: 'teacher-1', classId: 'class-1', subjectId: 'subject-1',
+      organizationId: 'kurum-1', isActive: true, createdAt: '2026-10-02T10:00:00Z'};
+    let current = operation === 'create' ? [] : [relation];
+    let release!: () => void;
+    const blocked = new Promise<void>(resolve => {release = resolve;});
+    let reads = 0;
+    vi.stubGlobal('fetch', vi.fn(async (_url: string, options: RequestInit) => {
+      const body = JSON.parse(String(options.body));
+      if (body.action === 'teacher-class-relation-create' || body.action === 'teacher-class-relation-delete') {
+        current = operation === 'create' ? [relation] : [];
+        return response({success: true, data: relation});
+      }
+      const rows = [...current];
+      if (++reads === 1) await blocked;
+      return response({success: true, data: {
+        scope, organizations: [], users: [], studentProfiles: [], teacherProfiles: [],
+        classes: [], subjects: [], resources: [], resourceTopics: [], teacherClassRelations: rows,
+      }});
+    }));
+    const store = new GoogleSheetsDataStore(fallback);
+    const load = () => kind === 'initial' ? store.getInitialSnapshot(scope) : store.getScopedSnapshot(scope);
+    const stale = load();
+    if (operation === 'create') await store.teacherClassRelations.create(relation);
+    else await store.teacherClassRelations.delete(relation.id);
+    // A post-mutation read must not reuse the pre-mutation in-flight request.
+    const fresh = await load();
+    expect(fresh.teacherClassRelations).toEqual(current);
+    release();
+    await stale;
+    expect((await load()).teacherClassRelations).toEqual(current);
+    expect(reads).toBe(2);
+  });
+
   beforeEach(() => {
     vi.restoreAllMocks();
   });

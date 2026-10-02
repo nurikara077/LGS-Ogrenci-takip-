@@ -1,3 +1,4 @@
+import {resolveTeacherClassSnapshot} from '../utils/teacherClassSnapshot';
 import { assertResourceAssignmentAdmin, assignmentMetadata, assertAssignmentStudent, createClassAssignment } from '../utils/resourceAssignmentPolicy';
 import type { ClassResourceAssignment } from '../types';
 import {sessionScopeKey, SessionGeneration, SESSION_CHANGE_KEY, listenSessionChanges} from '../utils/sessionScope';
@@ -1474,6 +1475,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       // Snapshot of the collections as they were hydrated before the request, so
       // the handler below can detect rows written while it is in flight.
       const collectionsAtRequest = cached || sharedCollectionsRef.current;
+      const teacherClassRevisionAtRequest = teacherClassRelationsMutationRevision.current;
       Promise.allSettled([
         loadWithRetry(() => snapshotStore.getInitialSnapshot(scope)),
       ]).then(([snapshotResult]) => {
@@ -1503,6 +1505,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           teacherClassRelationsResult,
           resourcesResult,
           resourceTopicsResult,
+        );
+        syncResult.teacherClassRelations = resolveTeacherClassSnapshot(
+          teacherClassRevisionAtRequest, teacherClassRelationsMutationRevision.current,
+          syncResult.teacherClassRelations, sharedCollectionsRef.current.teacherClassRelations,
         );
         // Cache-first hydration: persist the snapshot after EVERY successful
         // sync so teacherProfiles, resources and the other shared collections
@@ -1762,8 +1768,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     applyScopedCollections(requestedScopeKey);
     setScopedBootstrapState('LOADING');
 
+    const teacherClassRevisionAtRequest = teacherClassRelationsMutationRevision.current;
     void loadScopedSnapshot(bootstrapScope).then((snapshot) => {
       if (cancelled || scopedBootstrapScopeRef.current !== requestedScopeKey) return;
+      snapshot = {...snapshot, teacherClassRelations: resolveTeacherClassSnapshot(
+        teacherClassRevisionAtRequest, teacherClassRelationsMutationRevision.current,
+        snapshot.teacherClassRelations, sharedCollectionsRef.current.teacherClassRelations,
+      )};
       const scopedPages = snapshot.studentCompletedPages;
       setClassResourceAssignments(snapshot.classResourceAssignments ?? []);
       if (snapshot.teacherClassRelations !== undefined) {
@@ -4241,6 +4252,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     };
     const persistedRelation = await googleSheetsDataStore.teacherClassRelations.create(newRel);
     teacherClassRelationsMutationRevision.current++;
+    sharedCollectionsRef.current.teacherClassRelations = [
+      ...sharedCollectionsRef.current.teacherClassRelations.filter((relation) => relation.id !== persistedRelation.id),
+      persistedRelation,
+    ];
     if (IS_GOOGLE_SHEETS_PROVIDER) markGoogleSnapshotDirty();
     setTeacherClassRelations((prev) => [...prev.filter((relation) => relation.id !== persistedRelation.id), persistedRelation]);
     return persistedRelation;
@@ -4319,6 +4334,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
     await googleSheetsDataStore.teacherClassRelations.delete(relationId);
     teacherClassRelationsMutationRevision.current++;
+    sharedCollectionsRef.current.teacherClassRelations =
+      sharedCollectionsRef.current.teacherClassRelations.filter((item) => item.id !== relationId);
     if (IS_GOOGLE_SHEETS_PROVIDER) markGoogleSnapshotDirty();
 
     setTeacherClassRelations((prev) => prev.filter((item) => item.id !== relationId));

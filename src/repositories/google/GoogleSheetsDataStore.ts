@@ -1601,6 +1601,7 @@ export class GoogleSheetsDataStore implements IDataStore, IScopedSnapshotProvide
   private initialSnapshotCache?: { scopeKey: string; expiresAt: number; snapshot: GoogleInitialSnapshot };
   private initialSnapshotInFlight?: { scopeKey: string; promise: Promise<GoogleInitialSnapshot> };
   private sessionRevision = 0;
+  private teacherClassMutationRevision = 0;
   resetSessionCaches(): void {
     this.sessionRevision++;
     this.invalidateSnapshotCaches();
@@ -1657,6 +1658,12 @@ export class GoogleSheetsDataStore implements IDataStore, IScopedSnapshotProvide
       (repository as unknown as GoogleSheetsRepository<object>).setMutationSuccessHandler(() => this.invalidateSnapshotCaches());
     });
     this.appSettings.setMutationSuccessHandler(() => this.invalidateSnapshotCaches());
+    (this.teacherClassRelations as GoogleTeacherClassRelationRepository).setMutationSuccessHandler(() => {
+      this.teacherClassMutationRevision++;
+      this.invalidateSnapshotCaches();
+      this.initialSnapshotInFlight = undefined;
+      this.scopedSnapshotInFlight = undefined;
+    });
   }
 
   async getScopedSnapshot(scope: DataStoreScope): Promise<GoogleScopedSnapshot> {
@@ -1669,6 +1676,7 @@ export class GoogleSheetsDataStore implements IDataStore, IScopedSnapshotProvide
     }
 
     const revision = this.sessionRevision;
+    const teacherClassRevision = this.teacherClassMutationRevision;
     const snapshotRequest = request({ action: 'scopedSnapshot', scope }).then((response) => {
       if (revision !== this.sessionRevision) throw new Error('Session changed.');
       assertSnapshotScope(response, scope);
@@ -1678,7 +1686,7 @@ export class GoogleSheetsDataStore implements IDataStore, IScopedSnapshotProvide
     try {
       const snapshot = await snapshotRequest;
       if (revision !== this.sessionRevision) throw new Error('Session changed.');
-      this.scopedSnapshotCache = {
+      if (teacherClassRevision === this.teacherClassMutationRevision) this.scopedSnapshotCache = {
         scopeKey,
         snapshot: cloneScopedSnapshot(snapshot),
         expiresAt: Date.now() + GOOGLE_SHEETS_READ_CACHE_TTL_MS,
@@ -1702,6 +1710,7 @@ export class GoogleSheetsDataStore implements IDataStore, IScopedSnapshotProvide
       return this.initialSnapshotInFlight.promise.then(cloneInitialSnapshot);
     }
     const revision = this.sessionRevision;
+    const teacherClassRevision = this.teacherClassMutationRevision;
     const promise = request({ action: 'snapshot', scope }).then((response) => {
       if (revision !== this.sessionRevision) throw new Error('Session changed.');
       if (scope) assertSnapshotScope(response, scope);
@@ -1710,7 +1719,9 @@ export class GoogleSheetsDataStore implements IDataStore, IScopedSnapshotProvide
     this.initialSnapshotInFlight = {scopeKey, promise};
     try {
       const snapshot = await promise;
-      this.initialSnapshotCache = {scopeKey, snapshot: cloneInitialSnapshot(snapshot), expiresAt: Date.now() + GOOGLE_SHEETS_READ_CACHE_TTL_MS};
+      if (teacherClassRevision === this.teacherClassMutationRevision) {
+        this.initialSnapshotCache = {scopeKey, snapshot: cloneInitialSnapshot(snapshot), expiresAt: Date.now() + GOOGLE_SHEETS_READ_CACHE_TTL_MS};
+      }
       return cloneInitialSnapshot(snapshot);
     } finally {
       if (this.initialSnapshotInFlight?.promise === promise) this.initialSnapshotInFlight = undefined;

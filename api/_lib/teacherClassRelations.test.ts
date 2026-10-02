@@ -73,6 +73,8 @@ function makeQuery(table: string) {
 
 const relationRow = (overrides: Record<string, unknown> = {}) => ({
   id: 'tcr-1',
+  organization_id: 'org-1',
+  is_active: true,
   teacher_id: 'teacher-profile-1',
   class_id: 'class-1',
   subject_id: 'subject-1',
@@ -82,6 +84,7 @@ const relationRow = (overrides: Record<string, unknown> = {}) => ({
 
 beforeEach(() => {
   vi.clearAllMocks();
+  vi.spyOn(crypto, 'randomUUID').mockReturnValue('tcr-1' as ReturnType<typeof crypto.randomUUID>);
   calls.length = 0;
   queuedResults.clear();
   requireSupabaseActorMock.mockResolvedValue(teacherActor);
@@ -91,7 +94,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  vi.clearAllMocks();
+  vi.restoreAllMocks();
 });
 
 describe('Supabase teacher class relations', () => {
@@ -174,11 +177,13 @@ describe('Supabase teacher class relations', () => {
       data: {id: 'teacher-user-1', organization_id: 'org-1', role: 'TEACHER', is_active: true},
       error: null,
     });
+    enqueue('subjects', 'maybeSingle', {data: {id: 'subject-1', organization_id: 'org-1', is_active: true}, error: null});
     enqueue('classes', 'maybeSingle', {
       data: {id: 'class-1', organization_id: 'org-1', is_active: true},
       error: null,
     });
     enqueue('teacher_class_relations', 'single', {data: relationRow(), error: null});
+    enqueue('teacher_class_relations', 'maybeSingle', {data: relationRow(), error: null});
 
     await expect(createTeacherClassRelation('admin-session', {
       teacherId: 'teacher-profile-1',
@@ -192,7 +197,7 @@ describe('Supabase teacher class relations', () => {
       class_id: 'class-1',
       subject_id: 'subject-1',
     });
-    expect(calls.find((call) => call.method === 'insert')?.args[0]).not.toHaveProperty('organization_id');
+    expect(calls.find((call) => call.method === 'insert')?.args[0]).toHaveProperty('organization_id', 'org-1');
   });
 
   it('rejects TEACHER relation creation before querying Supabase', async () => {
@@ -216,6 +221,7 @@ describe('Supabase teacher class relations', () => {
       data: {id: 'teacher-user-1', organization_id: 'org-1', role: 'TEACHER'},
       error: null,
     });
+    enqueue('subjects', 'maybeSingle', {data: {id: 'subject-1', organization_id: 'org-1', is_active: true}, error: null});
     enqueue('classes', 'maybeSingle', {
       data: {id: 'class-1', organization_id: 'org-1'},
       error: null,
@@ -252,6 +258,7 @@ describe('Supabase teacher class relations', () => {
       data: {id: 'teacher-user-1', organization_id: 'org-1', role: 'TEACHER'},
       error: null,
     });
+    enqueue('subjects', 'maybeSingle', {data: {id: 'subject-1', organization_id: 'org-1', is_active: true}, error: null});
     enqueue('classes', 'maybeSingle', {data: null, error: null});
 
     await expect(deleteTeacherClassRelation('admin-session', 'tcr-1'))
@@ -322,10 +329,12 @@ describe('Supabase teacher class relations', () => {
       data: {id: 'teacher-user-1', organization_id: 'org-1', role: 'TEACHER', is_active: true},
       error: null,
     });
+    enqueue('subjects', 'maybeSingle', {data: {id: 'subject-1', organization_id: 'org-1', is_active: true}, error: null});
     enqueue('classes', 'maybeSingle', {
       data: {id: 'class-1', organization_id: 'org-1', is_active: true},
       error: null,
     });
+    enqueue('teacher_class_relations', 'maybeSingle', {data: relationRow({teacher_id: 'teacher-1'}), error: null});
     enqueue('teacher_class_relations', 'single', {
       data: relationRow({teacher_id: 'teacher-1'}),
       error: null,
