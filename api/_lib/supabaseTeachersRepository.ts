@@ -52,6 +52,7 @@ type TeacherRow = {
   organization_id: string;
   user_id: string;
   branch_subject_id: string | null;
+  is_active: boolean;
 };
 
 type TeacherUserRow = {
@@ -76,6 +77,10 @@ function requiredValue(value: string, label: string): string {
   return normalized;
 }
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+}
+
 function databaseError(operation: string): never {
   throw new Error(`Teacher ${operation} failed.`);
 }
@@ -83,18 +88,19 @@ function databaseError(operation: string): never {
 async function teacherProfileForAdmin(
   actor: SupabaseActor,
   teacherId: string,
-): Promise<{id: string; user_id: string}> {
+): Promise<{id: string; user_id: string; is_active: boolean}> {
   const {data, error} = await getSupabaseServerClient()
     .from('teachers')
-    .select('id,user_id,organization_id')
+    .select('id,user_id,organization_id,is_active')
     .eq('id', teacherId)
     .eq('organization_id', actor.organizationId)
     .maybeSingle();
   if (error) throw new Error('Teacher lookup failed.');
-  if (!data || data.id !== teacherId || data.organization_id !== actor.organizationId) {
+  if (!data || data.id !== teacherId || data.organization_id !== actor.organizationId
+    || typeof data.user_id !== 'string' || typeof data.is_active !== 'boolean') {
     throw new Error("Teacher was not found in the ADMIN's organization.");
   }
-  return {id: data.id, user_id: data.user_id};
+  return {id: data.id, user_id: data.user_id, is_active: data.is_active};
 }
 
 function isTeacherRow(value: unknown): value is TeacherRow {
@@ -103,7 +109,8 @@ function isTeacherRow(value: unknown): value is TeacherRow {
   return typeof row.id === 'string'
     && typeof row.organization_id === 'string'
     && typeof row.user_id === 'string'
-    && (typeof row.branch_subject_id === 'string' || row.branch_subject_id === null);
+    && (typeof row.branch_subject_id === 'string' || row.branch_subject_id === null)
+    && typeof row.is_active === 'boolean';
 }
 
 function isTeacherUserRow(value: unknown): value is TeacherUserRow {
@@ -122,7 +129,7 @@ async function readTeacherRows(organizationId: string, teacherId?: string): Prom
   for (let offset = 0; ; offset += PAGE_SIZE) {
     let query = getSupabaseServerClient()
       .from('teachers')
-      .select('id,organization_id,user_id,branch_subject_id')
+      .select('id,organization_id,user_id,branch_subject_id,is_active')
       .eq('organization_id', organizationId)
       .order('id');
     if (teacherId !== undefined) query = query.eq('id', teacherId);
@@ -168,11 +175,17 @@ export async function readTeacherDirectory(
     readTeacherRows(actor.organizationId, teacherId),
     readTeacherUsers(actor.organizationId),
   ]);
-  const teacherUsers = userRows.filter((user) => user.role === 'TEACHER');
-  const usersById = new Map(teacherUsers.map((user) => [user.id, user]));
+  // users and teacherProfiles describe one active directory: a user appears only
+  // when it is an active TEACHER account of the tenant that has an active teacher
+  // profile, and a profile appears only when its account is in that same set.
+  const activeTeacherUsers = userRows.filter((user) =>
+    user.role === 'TEACHER'
+    && user.is_active
+    && user.organization_id === actor.organizationId);
+  const usersById = new Map(activeTeacherUsers.map((user) => [user.id, user]));
   const teacherProfiles = teacherRows
-    .filter((teacher) =>
-      teacher.organization_id === actor.organizationId
+    .filter((teacher) => teacher.is_active
+      && teacher.organization_id === actor.organizationId
       && usersById.has(teacher.user_id)
     )
     .map((teacher) => ({
@@ -182,17 +195,20 @@ export async function readTeacherDirectory(
       isIndependent: false,
       organizationId: teacher.organization_id,
     }));
+  const directoryUserIds = new Set(teacherProfiles.map((profile) => profile.userId));
 
   return {
-    users: teacherUsers.map((user) => ({
-      id: user.id,
-      email: user.email,
-      fullName: user.display_name,
-      role: 'TEACHER',
-      organizationId: user.organization_id,
-      createdAt: '',
-      isActive: user.is_active,
-    })),
+    users: activeTeacherUsers
+      .filter((user) => directoryUserIds.has(user.id))
+      .map((user) => ({
+        id: user.id,
+        email: user.email,
+        fullName: user.display_name,
+        role: 'TEACHER',
+        organizationId: user.organization_id,
+        createdAt: '',
+        isActive: true,
+      })),
     teacherProfiles,
   };
 }
@@ -304,6 +320,50 @@ export async function createTeacher(
   };
 }
 
+// Archiving must never touch teacher_student_relations or
+// teacher_resource_assignments: student and resource assignments are preserved.
+type TeacherRelationTable = 'teacher_class_relations';
+
+async function deactivateTeacherRelations(
+  table: TeacherRelationTable,
+  organizationId: string,
+  teacherId: string,
+): Promise<string[]> {
+  const {data, error} = await getSupabaseServerClient()
+    .from(table)
+    .update({is_active: false, updated_at: new Date().toISOString()})
+    .eq('organization_id', organizationId)
+    .eq('teacher_id', teacherId)
+    .eq('is_active', true)
+    .select('id');
+  if (error) throw new Error('Teacher assignment archive failed.');
+  if (!Array.isArray(data)
+    || !data.every((row: unknown) => isRecord(row) && typeof row.id === 'string')) {
+    throw new Error('Teacher assignment archive could not be verified.');
+  }
+  return data.map((row: {id: string}) => row.id);
+}
+
+async function restoreTeacherRelations(
+  changes: {table: TeacherRelationTable; ids: string[]}[],
+  organizationId: string,
+  teacherId: string,
+): Promise<void> {
+  for (const change of [...changes].reverse()) {
+    if (change.ids.length === 0) continue;
+    const {data, error} = await getSupabaseServerClient()
+      .from(change.table)
+      .update({is_active: true, updated_at: new Date().toISOString()})
+      .eq('organization_id', organizationId)
+      .eq('teacher_id', teacherId)
+      .in('id', change.ids)
+      .select('id');
+    if (error || !Array.isArray(data) || data.length !== change.ids.length) {
+      throw new Error('Teacher assignment rollback failed.');
+    }
+  }
+}
+
 export async function archiveTeacher(
   sessionUserId: string,
   teacherId: string,
@@ -312,25 +372,260 @@ export async function archiveTeacher(
   const normalizedTeacherId = requiredValue(teacherId, 'teacherId');
   const profile = await teacherProfileForAdmin(actor, normalizedTeacherId);
   const supabase = getSupabaseServerClient();
+  const {data: account, error: accountError} = await supabase
+    .from('users')
+    .select('id,organization_id,role,is_active')
+    .eq('id', profile.user_id)
+    .eq('organization_id', actor.organizationId)
+    .maybeSingle();
+  if (accountError) throw new Error('Teacher account lookup failed.');
+  if (!isRecord(account)
+    || account.id !== profile.user_id
+    || account.organization_id !== actor.organizationId
+    || account.role !== 'TEACHER'
+    || typeof account.is_active !== 'boolean') {
+    throw new Error("Teacher account was not found in the ADMIN's organization.");
+  }
+  if (!profile.is_active || account.is_active !== true) {
+    throw new Error('Only active teachers can be archived.');
+  }
+
+  const relationChanges: {table: TeacherRelationTable; ids: string[]}[] = [];
+  try {
+    for (const table of ['teacher_class_relations'] as const) {
+      relationChanges.push({
+        table,
+        ids: await deactivateTeacherRelations(table, actor.organizationId, profile.id),
+      });
+    }
+  } catch (error) {
+    await restoreTeacherRelations(relationChanges, actor.organizationId, profile.id);
+    throw error;
+  }
 
   const teacherUpdate = await supabase
     .from('teachers')
     .update({is_active: false})
     .eq('id', profile.id)
-    .eq('organization_id', actor.organizationId);
-  if (teacherUpdate.error) databaseError('archive');
+    .eq('organization_id', actor.organizationId)
+    .select('id,is_active')
+    .maybeSingle();
+  if (teacherUpdate.error) {
+    const rollback = await supabase
+      .from('teachers')
+      .update({is_active: true})
+      .eq('id', profile.id)
+      .eq('organization_id', actor.organizationId);
+    let relationRollbackError: unknown;
+    try {
+      await restoreTeacherRelations(relationChanges, actor.organizationId, profile.id);
+    } catch (error) {
+      relationRollbackError = error;
+    }
+    if (rollback.error && relationRollbackError) {
+      throw new Error('Teacher archive and profile/assignment rollback both failed.');
+    }
+    if (rollback.error) throw new Error('Teacher archive profile rollback failed.');
+    if (relationRollbackError) throw new Error('Teacher archive assignment rollback failed.');
+    databaseError('archive');
+  }
+  if (!isRecord(teacherUpdate.data)
+    || teacherUpdate.data.id !== profile.id
+    || teacherUpdate.data.is_active !== false) {
+    const profileRollback = await supabase
+      .from('teachers')
+      .update({is_active: true})
+      .eq('id', profile.id)
+      .eq('organization_id', actor.organizationId);
+    if (profileRollback.error) {
+      try {
+        await restoreTeacherRelations(relationChanges, actor.organizationId, profile.id);
+      } catch {
+        throw new Error('Teacher archive verification and rollback both failed.');
+      }
+      throw new Error('Teacher archive profile rollback failed.');
+    }
+    await restoreTeacherRelations(relationChanges, actor.organizationId, profile.id);
+    throw new Error('Teacher archive could not be verified.');
+  }
 
   const userUpdate = await supabase
     .from('users')
     .update({is_active: false})
     .eq('id', profile.user_id)
-    .eq('organization_id', actor.organizationId);
-  if (userUpdate.error) {
-    await supabase
-      .from('teachers')
-      .update({is_active: true})
-      .eq('id', profile.id)
-      .eq('organization_id', actor.organizationId);
+    .eq('organization_id', actor.organizationId)
+    .eq('role', 'TEACHER')
+    .select('id,organization_id,role,is_active')
+    .maybeSingle();
+  if (userUpdate.error || !isRecord(userUpdate.data)
+    || userUpdate.data.id !== profile.user_id
+    || userUpdate.data.organization_id !== actor.organizationId
+    || userUpdate.data.role !== 'TEACHER'
+    || userUpdate.data.is_active !== false) {
+    const [teacherRollback, accountRollback] = await Promise.all([
+      supabase
+        .from('teachers')
+        .update({is_active: true})
+        .eq('id', profile.id)
+        .eq('organization_id', actor.organizationId),
+      supabase
+        .from('users')
+        .update({is_active: true})
+        .eq('id', profile.user_id)
+        .eq('organization_id', actor.organizationId),
+    ]);
+    let relationRollbackError: unknown;
+    try {
+      await restoreTeacherRelations(relationChanges, actor.organizationId, profile.id);
+    } catch (error) {
+      relationRollbackError = error;
+    }
+    if (teacherRollback.error && accountRollback.error && relationRollbackError) {
+      throw new Error('Teacher archive and profile/assignment rollback both failed.');
+    }
+    if (teacherRollback.error || accountRollback.error) throw new Error('Teacher archive profile/account rollback failed.');
+    if (relationRollbackError) throw new Error('Teacher archive assignment rollback failed.');
     databaseError('archive');
   }
+}
+
+export type ArchivedTeacher = {
+  id: string;
+  userId: string;
+  branchSubjectId: string;
+  fullName: string;
+  email: string;
+};
+
+/**
+ * Task 1C: restores a previously archived teacher inside the ADMIN actor's own
+ * organization. The organization is always taken from the trusted session actor,
+ * never from the client, and no teacher_class_relations are reactivated so class
+ * assignments must be created again deliberately.
+ */
+export async function reactivateTeacher(
+  sessionUserId: string,
+  teacherId: string,
+): Promise<{teacher: TeacherProfile; user: TeacherUserRow}> {
+  const actor = await requireSupabaseAdminActor(sessionUserId);
+  const normalizedTeacherId = requiredValue(teacherId, 'teacherId');
+  const profile = await teacherProfileForAdmin(actor, normalizedTeacherId);
+  const supabase = getSupabaseServerClient();
+
+  const {data: account, error: accountError} = await supabase
+    .from('users')
+    .select('id,organization_id,role,is_active')
+    .eq('id', profile.user_id)
+    .eq('organization_id', actor.organizationId)
+    .maybeSingle();
+  if (accountError) throw new Error('Teacher account lookup failed.');
+  if (!isRecord(account)
+    || account.id !== profile.user_id
+    || account.organization_id !== actor.organizationId
+    || account.role !== 'TEACHER'
+    || typeof account.is_active !== 'boolean') {
+    throw new Error("Teacher account was not found in the ADMIN's organization.");
+  }
+  if (profile.is_active || account.is_active) {
+    throw new Error('Only archived teachers can be reactivated.');
+  }
+
+  const userUpdate = await supabase
+    .from('users')
+    .update({is_active: true})
+    .eq('id', profile.user_id)
+    .eq('organization_id', actor.organizationId)
+    .eq('role', 'TEACHER')
+    .select('id,organization_id,role,email,display_name,is_active')
+    .maybeSingle();
+  if (userUpdate.error) {
+    const rollback = await supabase
+      .from('users')
+      .update({is_active: false})
+      .eq('id', profile.user_id)
+      .eq('organization_id', actor.organizationId);
+    if (rollback.error) throw new Error('Teacher reactivation and account rollback both failed.');
+    databaseError('reactivate');
+  }
+  if (!isTeacherUserRow(userUpdate.data)
+    || userUpdate.data.id !== profile.user_id
+    || userUpdate.data.organization_id !== actor.organizationId
+    || userUpdate.data.role !== 'TEACHER'
+    || userUpdate.data.is_active !== true) {
+    const rollback = await supabase
+      .from('users')
+      .update({is_active: false})
+      .eq('id', profile.user_id)
+      .eq('organization_id', actor.organizationId);
+    if (rollback.error) throw new Error('Teacher reactivation and account rollback both failed.');
+    throw new Error('Active teacher account could not be restored.');
+  }
+
+  const teacherUpdate = await supabase
+    .from('teachers')
+    .update({is_active: true})
+    .eq('id', profile.id)
+    .eq('organization_id', actor.organizationId)
+    .select('id,organization_id,user_id,branch_subject_id,is_active')
+    .maybeSingle();
+  if (teacherUpdate.error || !isTeacherRow(teacherUpdate.data)
+    || teacherUpdate.data.id !== profile.id
+    || teacherUpdate.data.user_id !== profile.user_id
+    || teacherUpdate.data.organization_id !== actor.organizationId
+    || teacherUpdate.data.is_active !== true) {
+    const [teacherRollback, accountRollback] = await Promise.all([
+      supabase
+        .from('teachers')
+        .update({is_active: false})
+        .eq('id', profile.id)
+        .eq('organization_id', actor.organizationId),
+      supabase
+        .from('users')
+        .update({is_active: false})
+        .eq('id', profile.user_id)
+        .eq('organization_id', actor.organizationId),
+    ]);
+    if (teacherRollback.error && accountRollback.error) {
+      throw new Error('Teacher reactivation and profile/account rollback both failed.');
+    }
+    if (teacherRollback.error) throw new Error('Teacher reactivation profile rollback failed.');
+    if (accountRollback.error) throw new Error('Teacher reactivation account rollback failed.');
+    databaseError('reactivate');
+  }
+
+  return {
+    teacher: {
+      id: teacherUpdate.data.id,
+      userId: teacherUpdate.data.user_id,
+      branchSubjectId: teacherUpdate.data.branch_subject_id ?? '',
+      isIndependent: false,
+      organizationId: teacherUpdate.data.organization_id,
+    },
+    user: userUpdate.data,
+  };
+}
+
+export async function listArchivedTeachers(sessionUserId: string): Promise<ArchivedTeacher[]> {
+  const actor = await requireSupabaseAdminActor(sessionUserId);
+  const [teacherRows, userRows] = await Promise.all([
+    readTeacherRows(actor.organizationId),
+    readTeacherUsers(actor.organizationId),
+  ]);
+  const archivedUsers = new Map(
+    userRows.filter((user) => user.is_active === false).map((user) => [user.id, user]),
+  );
+  return teacherRows
+    .filter((teacher) => !teacher.is_active
+      && teacher.organization_id === actor.organizationId
+      && archivedUsers.has(teacher.user_id))
+    .map((teacher) => {
+      const user = archivedUsers.get(teacher.user_id) as TeacherUserRow;
+      return {
+        id: teacher.id,
+        userId: teacher.user_id,
+        branchSubjectId: teacher.branch_subject_id ?? '',
+        fullName: user.display_name,
+        email: user.email,
+      };
+    });
 }

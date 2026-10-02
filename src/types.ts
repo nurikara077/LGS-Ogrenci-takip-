@@ -81,6 +81,14 @@ export interface TeacherClassRelation {
   updatedAt?: string;
 }
 
+export interface ArchivedTeacherSummary {
+  id: string;
+  userId: string;
+  branchSubjectId: string;
+  fullName: string;
+  email: string;
+}
+
 export interface Subject {
   id: string;
   name: string; // e.g. "Matematik", "Türkçe", "Fen Bilimleri"

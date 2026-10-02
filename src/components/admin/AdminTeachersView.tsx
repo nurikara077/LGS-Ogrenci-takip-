@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useApp } from '../../context/AppContext';
 import { 
   Users, 
@@ -16,7 +16,8 @@ import {
   CheckCheck,
   KeyRound,
   Check,
-  Loader2
+  Loader2,
+  RotateCcw,
 } from 'lucide-react';
 import { emailLocalPart } from '../../utils/accountUtils';
 import { organizationIdsMatch } from '../../utils/organizationUtils';
@@ -54,6 +55,7 @@ export const AdminTeachersView: React.FC<AdminTeachersViewProps> = ({ onSelectTe
   const { 
     currentUser, 
     teacherProfiles, 
+    archivedTeachers,
     users, 
     organizations,
     subjects, 
@@ -63,6 +65,8 @@ export const AdminTeachersView: React.FC<AdminTeachersViewProps> = ({ onSelectTe
     teacherStudentRelations,
     addTeacher,
     archiveTeacher,
+    refreshArchivedTeachers,
+    reactivateTeacher,
     assignTeacherToClass,
     assignTeacherToStudent,
     unassignTeacherFromStudent,
@@ -81,6 +85,11 @@ export const AdminTeachersView: React.FC<AdminTeachersViewProps> = ({ onSelectTe
   const [assignStudentId, setAssignStudentId] = useState('');
   const isAssigningRef = useRef(false);
   const [openingAssignments, setOpeningAssignments] = useState<Record<string, 'class' | 'student'>>({});
+  const [teacherListMode, setTeacherListMode] = useState<'active' | 'archived'>('active');
+  const [reactivatingTeacherId, setReactivatingTeacherId] = useState<string | null>(null);
+  const [archivedTeacherError, setArchivedTeacherError] = useState('');
+  const [archivedTeacherOwnerId, setArchivedTeacherOwnerId] = useState<string | null>(null);
+  const archivedTeacherOwnerKey = `${currentUser.id}:${currentUser.organizationId ?? ''}:${currentUser.role}`;
 
   // Form State
   const [firstName, setFirstName] = useState('');
@@ -100,6 +109,24 @@ export const AdminTeachersView: React.FC<AdminTeachersViewProps> = ({ onSelectTe
   } | null>(null);
   const [copiedField, setCopiedField] = useState<string | null>(null);
   const saveButton = teacherSaveButtonState(isSavingTeacher);
+
+  useEffect(() => {
+    let active = true;
+    setArchivedTeacherOwnerId(null);
+    setTeacherListMode('active');
+    setArchivedTeacherError('');
+    if (currentUser.role !== 'INSTITUTE_ADMIN') return () => { active = false; };
+    void refreshArchivedTeachers().then(() => {
+      if (active) setArchivedTeacherOwnerId(archivedTeacherOwnerKey);
+    }).catch((error: unknown) => {
+      if (active) {
+        setArchivedTeacherError(error instanceof Error
+          ? error.message
+          : 'Arşivlenen öğretmenler okunamadı.');
+      }
+    });
+    return () => { active = false; };
+  }, [currentUser.id, currentUser.organizationId, currentUser.role]);
 
   const copyToClipboard = (text: string, field: string) => {
     navigator.clipboard.writeText(text);
@@ -171,6 +198,32 @@ export const AdminTeachersView: React.FC<AdminTeachersViewProps> = ({ onSelectTe
 
     return true;
   });
+
+  const visibleArchivedTeachers = archivedTeacherOwnerId === archivedTeacherOwnerKey ? archivedTeachers : [];
+  const filteredArchivedTeachers = visibleArchivedTeachers.filter((teacher) =>
+    `${teacher.fullName} ${teacher.email} ${subjects.find((subject) => subject.id === teacher.branchSubjectId)?.name ?? ''}`
+      .toLocaleLowerCase('tr')
+      .includes(searchQuery.toLocaleLowerCase('tr'))
+    && (selectedBranchFilter === 'ALL'
+      || subjects.find((subject) => subject.id === teacher.branchSubjectId)?.name === selectedBranchFilter)
+  );
+
+  const handleReactivateTeacher = async (teacherId: string) => {
+    setArchivedTeacherError('');
+    setReactivatingTeacherId(teacherId);
+    try {
+      await reactivateTeacher(teacherId);
+      setTeacherListMode('active');
+      setSuccessToast('Öğretmen yeniden aktifleştirildi. Sınıf atamaları yeniden yapılmalıdır.');
+      setTimeout(() => setSuccessToast(''), 5000);
+    } catch (error: unknown) {
+      setArchivedTeacherError(error instanceof Error
+        ? error.message
+        : 'Öğretmen yeniden aktifleştirilemedi.');
+    } finally {
+      setReactivatingTeacherId(null);
+    }
+  };
 
   const handleAddSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -364,6 +417,37 @@ export const AdminTeachersView: React.FC<AdminTeachersViewProps> = ({ onSelectTe
         </div>
       </div>
 
+      {currentUser.role === 'INSTITUTE_ADMIN' && (
+        <div className="flex gap-2" role="tablist" aria-label="Öğretmen listesi">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={teacherListMode === 'active'}
+            onClick={() => setTeacherListMode('active')}
+            className={`px-4 py-2 rounded-xl text-sm font-semibold border ${
+              teacherListMode === 'active'
+                ? 'bg-purple-600 text-white border-purple-600'
+                : 'bg-white text-slate-600 border-slate-200'
+            }`}
+          >
+            Aktif Öğretmenler
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={teacherListMode === 'archived'}
+            onClick={() => setTeacherListMode('archived')}
+            className={`px-4 py-2 rounded-xl text-sm font-semibold border ${
+              teacherListMode === 'archived'
+                ? 'bg-purple-600 text-white border-purple-600'
+                : 'bg-white text-slate-600 border-slate-200'
+            }`}
+          >
+            Arşivlenen Öğretmenler ({visibleArchivedTeachers.length})
+          </button>
+        </div>
+      )}
+
       {/* Search & Filter Bar */}
       <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs flex flex-col sm:flex-row items-center justify-between gap-3">
         <div className="relative w-full sm:w-80">
@@ -392,7 +476,14 @@ export const AdminTeachersView: React.FC<AdminTeachersViewProps> = ({ onSelectTe
         </div>
       </div>
 
+      {archivedTeacherError && teacherListMode === 'archived' && (
+        <div role="alert" className="p-3 bg-rose-50 border border-rose-200 rounded-xl text-sm text-rose-700">
+          {archivedTeacherError}
+        </div>
+      )}
+
       {/* Teachers Table / Grid */}
+      {teacherListMode === 'active' || currentUser.role !== 'INSTITUTE_ADMIN' ? (
       <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
         {filteredTeachers.length === 0 ? (
           <div className="py-8 text-center text-slate-500 text-xs">
@@ -611,6 +702,40 @@ export const AdminTeachersView: React.FC<AdminTeachersViewProps> = ({ onSelectTe
           </>
         )}
       </div>
+      ) : (
+        <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+          {filteredArchivedTeachers.length === 0 ? (
+            <div className="py-8 text-center text-slate-500 text-xs">
+              Arşivlenen öğretmen bulunamadı.
+            </div>
+          ) : (
+            <ul className="divide-y divide-slate-100">
+              {filteredArchivedTeachers.map((teacher) => (
+                <li key={teacher.id} className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4">
+                  <div className="min-w-0">
+                    <div className="font-semibold text-slate-900">{teacher.fullName}</div>
+                    <div className="text-xs text-slate-500">{teacher.email}</div>
+                    <div className="mt-1 text-xs text-purple-700">
+                      {subjects.find((subject) => subject.id === teacher.branchSubjectId)?.name ?? 'Branş belirtilmemiş'}
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={reactivatingTeacherId === teacher.id}
+                    onClick={() => void handleReactivateTeacher(teacher.id)}
+                    className="inline-flex items-center justify-center gap-2 px-3 py-2 rounded-lg text-xs font-semibold text-emerald-700 hover:bg-emerald-50 border border-emerald-200 disabled:opacity-60"
+                  >
+                    {reactivatingTeacherId === teacher.id
+                      ? <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      : <RotateCcw className="w-3.5 h-3.5" />}
+                    Yeniden Aktifleştir
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
 
       {/* Modal: Yeni Öğretmen Ekle */}
       {showAddModal && (

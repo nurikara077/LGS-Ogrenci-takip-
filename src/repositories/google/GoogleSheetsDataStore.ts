@@ -663,8 +663,8 @@ class GoogleTeacherRepository extends GoogleSheetsRepository<TeacherProfile> imp
   }
 }
 
-export function teacherClassRelationKey(item: Pick<TeacherClassRelation, 'teacherId' | 'classId' | 'organizationId'>): string {
-  return [item.teacherId, item.classId, item.organizationId || 'kurum-1'].join('|');
+export function teacherClassRelationKey(item: Pick<TeacherClassRelation, 'teacherId' | 'classId' | 'subjectId' | 'organizationId'>): string {
+  return [item.organizationId || 'kurum-1', item.teacherId, item.classId, item.subjectId].join('|');
 }
 
 class GoogleTeacherClassRelationRepository extends GoogleSheetsRepository<TeacherClassRelation> implements ITeacherClassRelationRepository {
@@ -678,7 +678,7 @@ class GoogleTeacherClassRelationRepository extends GoogleSheetsRepository<Teache
     return super.getAllFresh();
   }
 
-  private key(item: Pick<TeacherClassRelation, 'teacherId' | 'classId' | 'organizationId'>): string {
+  private key(item: Pick<TeacherClassRelation, 'teacherId' | 'classId' | 'subjectId' | 'organizationId'>): string {
     return teacherClassRelationKey(item);
   }
 

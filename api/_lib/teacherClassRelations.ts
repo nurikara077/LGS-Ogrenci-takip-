@@ -214,6 +214,7 @@ export async function createTeacherClassRelation(
     .maybeSingle();
   if (teacherUserError) throw new Error('Teacher account lookup failed.');
   if (!isRecord(teacherUser)
+    || teacherUser.id !== profile.user_id
     || teacherUser.role !== 'TEACHER'
     || teacherUser.is_active !== true
     || teacherUser.organization_id !== actor.organizationId) {
@@ -250,6 +251,85 @@ export async function createTeacherClassRelation(
   }
   if (classRecord.is_active !== true) throw new Error('Inactive classes cannot receive teacher assignments.');
 
+  // Server-side duplicate guard is independent of client state. An existing
+  // stale or forged client list can never create a second active relation for the
+  // same organization + teacher + class + subject. An existing ACTIVE relation is
+  // rejected; an existing INACTIVE relation is safely reactivated instead of
+  // inserting a duplicate row, then verified with the Task 1 read-back.
+  const {data: existingRows, error: existingError} = await supabase
+    .from('teacher_class_relations')
+    .select(RELATION_COLUMNS)
+    .eq('organization_id', actor.organizationId)
+    .eq('teacher_id', profile.id)
+    .eq('class_id', classId)
+    .eq('subject_id', subjectId);
+  if (existingError) throw new Error('Teacher class relation lookup failed.');
+  if (!Array.isArray(existingRows)) throw new Error('Supabase returned an invalid teacher class relation list.');
+  const existingRelations = existingRows.filter((row) =>
+    isRecord(row)
+    && typeof row.id === 'string'
+    && row.organization_id === actor.organizationId
+    && row.teacher_id === profile.id
+    && row.class_id === classId
+    && row.subject_id === subjectId
+    && typeof row.is_active === 'boolean'
+    && typeof row.created_at === 'string');
+  if (existingRelations.length !== existingRows.length) {
+    throw new Error('Supabase returned an invalid teacher class relation list.');
+  }
+  if (existingRelations.some((row) => row.is_active === true)) {
+    throw new Error('Teacher is already assigned to this class for this subject.');
+  }
+  // The oldest inactive row is reused so concurrent requests agree on the same row.
+  const reusableRelation = existingRelations
+    .filter((row) => row.is_active === false)
+    .sort((a, b) => a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id))[0];
+  if (reusableRelation) {
+    const reusableId = reusableRelation.id;
+    const {data: reactivated, error: reactivateError} = await supabase
+      .from('teacher_class_relations')
+      .update({is_active: true, updated_at: new Date().toISOString()})
+      .eq('id', reusableId)
+      .eq('organization_id', actor.organizationId)
+      .eq('teacher_id', profile.id)
+      .eq('class_id', classId)
+      .eq('subject_id', subjectId)
+      .eq('is_active', false)
+      .select(RELATION_COLUMNS)
+      .maybeSingle();
+    if (reactivateError) {
+      // A concurrent request already activated a relation for this combination.
+      if (isRecord(reactivateError) && reactivateError.code === '23505') {
+        throw new Error('Teacher is already assigned to this class for this subject.');
+      }
+      throw new Error('Teacher class relation create failed.');
+    }
+    if (!isRecord(reactivated)
+      || reactivated.id !== reusableId
+      || reactivated.organization_id !== actor.organizationId
+      || reactivated.teacher_id !== profile.id
+      || reactivated.class_id !== classId
+      || reactivated.subject_id !== subjectId
+      || reactivated.is_active !== true) {
+      throw new Error('Teacher is already assigned to this class for this subject.');
+    }
+    const {data: reactivateReadBack, error: reactivateReadBackError} = await supabase
+      .from('teacher_class_relations')
+      .select(RELATION_COLUMNS)
+      .eq('id', reusableId)
+      .eq('organization_id', actor.organizationId)
+      .maybeSingle();
+    if (reactivateReadBackError || !isRecord(reactivateReadBack)
+      || reactivateReadBack.id !== reusableId
+      || reactivateReadBack.organization_id !== actor.organizationId
+      || reactivateReadBack.teacher_id !== teacherId
+      || reactivateReadBack.class_id !== classId
+      || reactivateReadBack.subject_id !== subjectId
+      || reactivateReadBack.is_active !== true) {
+      throw new Error('Teacher class relation read-back verification failed.');
+    }
+    return toRelation(reactivateReadBack);
+  }
   const relationId = crypto.randomUUID();
   const {error} = await supabase
     .from('teacher_class_relations')
@@ -265,6 +345,30 @@ export async function createTeacherClassRelation(
     .single();
   if (error) {
     if (isRecord(error) && error.code === '23505') {
+      // A concurrent request won the active-assignment unique index: return that
+      // exact relation, but only after re-reading it inside the same tenant key.
+      const {data: winners, error: winnerError} = await supabase
+        .from('teacher_class_relations')
+        .select(RELATION_COLUMNS)
+        .eq('organization_id', actor.organizationId)
+        .eq('teacher_id', profile.id)
+        .eq('class_id', classId)
+        .eq('subject_id', subjectId)
+        .eq('is_active', true);
+      if (winnerError) throw new Error('Teacher class relation lookup failed.');
+      if (Array.isArray(winners) && winners.length === 1) {
+        const winner = winners[0];
+        if (isRecord(winner)
+          && typeof winner.id === 'string'
+          && winner.id !== relationId
+          && winner.organization_id === actor.organizationId
+          && winner.teacher_id === profile.id
+          && winner.class_id === classId
+          && winner.subject_id === subjectId
+          && winner.is_active === true) {
+          return toRelation(winner);
+        }
+      }
       throw new Error('Teacher is already assigned to this class and subject.');
     }
     throw new Error('Teacher class relation create failed.');

@@ -5,13 +5,12 @@ import { acquireTeacherSaveLock } from '../components/admin/AdminTeachersView';
 import { teacherClassRelationKey } from '../repositories/google/GoogleSheetsDataStore';
 
 describe('teacher-class assignment security', () => {
-  it('uses teacher, class, and organization as the duplicate identity', () => {
-    const base = { teacherId: 'tp-turkce', classId: 'class-8a', organizationId: 'kurum-1' };
-    const turkishRelation = { ...base, subjectId: 'subject-turkce' };
+  it('uses organization, teacher, class, and subject as the duplicate identity', () => {
+    const base = { teacherId: 'tp-turkce', classId: 'class-8a', organizationId: 'kurum-1', subjectId: 'subject-turkce' };
     const mathRelation = { ...base, subjectId: 'subject-matematik' };
 
-    expect(teacherClassRelationKey(base)).toBe('tp-turkce|class-8a|kurum-1');
-    expect(teacherClassRelationKey(turkishRelation)).toBe(teacherClassRelationKey(mathRelation));
+    expect(teacherClassRelationKey(base)).toBe('kurum-1|tp-turkce|class-8a|subject-turkce');
+    expect(teacherClassRelationKey(base)).not.toBe(teacherClassRelationKey(mathRelation));
     expect(teacherClassRelationKey({ ...base, classId: 'class-8b' })).not.toBe(
       teacherClassRelationKey(base),
     );

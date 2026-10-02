@@ -9,12 +9,14 @@ const {actorMock, client, queries} = vi.hoisted(() => {
       insert: vi.fn(),
       update: vi.fn(),
       delete: vi.fn(),
+      in: vi.fn(),
       maybeSingle: vi.fn(),
       single: vi.fn(),
-      then: (resolve: (value: unknown) => unknown) => Promise.resolve({error: null}).then(resolve),
+      then: (resolve: (value: unknown) => unknown) => Promise.resolve({data: [], error: null}).then(resolve),
     };
     query.select.mockReturnValue(query);
     query.eq.mockReturnValue(query);
+    query.in.mockReturnValue(query);
     query.insert.mockReturnValue(query);
     query.update.mockReturnValue(query);
     query.delete.mockReturnValue(query);
@@ -34,7 +36,7 @@ vi.mock('./supabaseActor.js', () => ({
   requireSupabaseAdminActor: actorMock,
 }));
 
-import {archiveTeacher, createTeacher} from './supabaseTeachersRepository.js';
+import {archiveTeacher, createTeacher, reactivateTeacher} from './supabaseTeachersRepository.js';
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -124,14 +126,72 @@ describe('Supabase teacher WRITE repository', () => {
     client.from('teachers');
     client.from('users');
     query('teachers').maybeSingle.mockResolvedValue({
-      data: {id: 'teacher-1', user_id: 'user-1', organization_id: 'org-1'},
+      data: {id: 'teacher-1', user_id: 'user-1', organization_id: 'org-1', is_active: true},
+      error: null,
+    });
+    query('users').maybeSingle
+      .mockResolvedValueOnce({data: {id: 'user-1', organization_id: 'org-1', role: 'TEACHER', is_active: true}, error: null})
+      .mockResolvedValueOnce({data: {id: 'user-1', organization_id: 'org-1', role: 'TEACHER', is_active: false}, error: null});
+    query('teachers').maybeSingle.mockResolvedValueOnce({
+      data: {id: 'teacher-1', user_id: 'user-1', organization_id: 'org-1', is_active: true},
+      error: null,
+    }).mockResolvedValueOnce({
+      data: {id: 'teacher-1', is_active: false},
       error: null,
     });
     await expect(archiveTeacher('session-admin', 'teacher-1')).resolves.toBeUndefined();
     expect(query('teachers').update).toHaveBeenCalledWith({is_active: false});
     expect(query('users').update).toHaveBeenCalledWith({is_active: false});
+    expect(query('teacher_class_relations').update).toHaveBeenCalledWith(expect.objectContaining({is_active: false}));
+    expect(queries.has('teacher_student_relations')).toBe(false);
+    expect(queries.has('teacher_resource_assignments')).toBe(false);
 
     actorMock.mockRejectedValueOnce(new Error('ADMIN role required.'));
     await expect(archiveTeacher('session-teacher', 'teacher-1')).rejects.toThrow('ADMIN');
+  });
+
+  it('never writes student relations or resource assignments through archive then reactivate', async () => {
+    client.from('teachers');
+    client.from('users');
+    query('teachers').maybeSingle
+      .mockResolvedValueOnce({
+        data: {id: 'teacher-1', user_id: 'user-1', organization_id: 'org-1', is_active: true}, error: null,
+      })
+      .mockResolvedValueOnce({data: {id: 'teacher-1', is_active: false}, error: null})
+      .mockResolvedValueOnce({
+        data: {id: 'teacher-1', user_id: 'user-1', organization_id: 'org-1', is_active: false}, error: null,
+      })
+      .mockResolvedValueOnce({
+        data: {
+          id: 'teacher-1', user_id: 'user-1', organization_id: 'org-1',
+          branch_subject_id: 'subject-1', is_active: true,
+        },
+        error: null,
+      });
+    query('users').maybeSingle
+      .mockResolvedValueOnce({data: {id: 'user-1', organization_id: 'org-1', role: 'TEACHER', is_active: true}, error: null})
+      .mockResolvedValueOnce({data: {id: 'user-1', organization_id: 'org-1', role: 'TEACHER', is_active: false}, error: null})
+      .mockResolvedValueOnce({data: {id: 'user-1', organization_id: 'org-1', role: 'TEACHER', is_active: false}, error: null})
+      .mockResolvedValueOnce({
+        data: {
+          id: 'user-1', organization_id: 'org-1', role: 'TEACHER',
+          email: 'teacher@example.test', display_name: 'Teacher One', is_active: true,
+        },
+        error: null,
+      });
+
+    await expect(archiveTeacher('session-admin', 'teacher-1')).resolves.toBeUndefined();
+    await expect(reactivateTeacher('session-admin', 'teacher-1')).resolves.toMatchObject({
+      teacher: {id: 'teacher-1'},
+      user: {id: 'user-1', is_active: true},
+    });
+
+    expect(client.from).not.toHaveBeenCalledWith('teacher_student_relations');
+    expect(client.from).not.toHaveBeenCalledWith('teacher_resource_assignments');
+    expect(queries.has('teacher_student_relations')).toBe(false);
+    expect(queries.has('teacher_resource_assignments')).toBe(false);
+    // Teacher-class design is unchanged: deactivated once on archive, never reopened on reactivation.
+    expect(query('teacher_class_relations').update).toHaveBeenCalledTimes(1);
+    expect(query('teacher_class_relations').update).toHaveBeenCalledWith(expect.objectContaining({is_active: false}));
   });
 });

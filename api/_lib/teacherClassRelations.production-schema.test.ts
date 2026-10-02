@@ -17,6 +17,8 @@ let readBackOverride: Row | null | undefined;
 let readBackError: boolean;
 let insertError: string | undefined;
 let hasInserted: boolean;
+// Simulates UNIQUE (organization_id, teacher_id, class_id, subject_id) WHERE is_active IS TRUE.
+let activeUniqueIndex: boolean;
 
 function relation(overrides: Row = {}): Row {
   return {id: 'existing-1', organization_id: 'org-1', teacher_id: 'teacher-1', class_id: 'class-1', subject_id: 'subject-1', is_active: true,
@@ -25,6 +27,12 @@ function relation(overrides: Row = {}): Row {
 
 // In-memory fixture applies the captured live NOT NULL/default/PK/FK metadata.
 // It never creates a Supabase client or performs network requests.
+function hasDuplicateActiveRelation(): boolean {
+  const keys = tables.teacher_class_relations.filter(row => row.is_active === true)
+    .map(row => [row.organization_id, row.teacher_id, row.class_id, row.subject_id].join('|'));
+  return new Set(keys).size !== keys.length;
+}
+
 function query(table: string) {
   const filters: [string, unknown][] = [];
   let operation = 'read';
@@ -47,10 +55,22 @@ function query(table: string) {
       }
       if (tables[table].some(existing => existing.id === row.id)) return {data: null, error: {code: '23505'}};
       tables[table].push(row);
+      if (activeUniqueIndex && table === 'teacher_class_relations' && hasDuplicateActiveRelation()) {
+        tables[table].pop();
+        return {data: null, error: {code: '23505'}};
+      }
       hasInserted = true;
       return {data: single ? row : [row], error: null};
     }
     let rows = tables[table].filter(matches);
+    if (operation === 'update') {
+      const before = rows.map(row => ({...row}));
+      rows.forEach(row => Object.assign(row, payload));
+      if (activeUniqueIndex && table === 'teacher_class_relations' && hasDuplicateActiveRelation()) {
+        rows.forEach((row, index) => Object.assign(row, before[index]));
+        return {data: null, error: {code: '23505'}};
+      }
+    }
     if (operation === 'delete') tables[table] = tables[table].filter(row => !matches(row));
     if (table === 'teacher_class_relations' && operation === 'read' && hasInserted && single) {
       if (readBackError) return {data: null, error: {code: 'READ_FAILED'}};
@@ -65,6 +85,7 @@ function query(table: string) {
     eq(column: string, value: unknown) {filters.push([column, value]); return builder;},
     in(column: string, values: unknown[]) {filters.push([column, values]); return builder;},
     insert(row: Row) {operation = 'insert'; payload = row; return builder;},
+    update(row: Row) {operation = 'update'; payload = row; return builder;},
     delete() {operation = 'delete'; return builder;},
     single: () => execute(true), maybeSingle: () => execute(true),
     then: (resolve: (value: Result) => unknown, reject: (reason: unknown) => unknown) => execute(false).then(resolve, reject),
@@ -73,7 +94,7 @@ function query(table: string) {
 }
 
 beforeEach(() => {
-  operations = []; readBackOverride = undefined; readBackError = false; insertError = undefined; hasInserted = false;
+  operations = []; readBackOverride = undefined; readBackError = false; insertError = undefined; hasInserted = false; activeUniqueIndex = false;
   tables = {
     organizations: [{id: 'org-1'}, {id: 'org-2'}],
     users: [{id: 'user-1', organization_id: 'org-1', role: 'TEACHER', is_active: true}],
@@ -101,7 +122,9 @@ describe('teacher-class production schema regression', () => {
     expect(created).toMatchObject({organizationId: actor.organizationId, isActive: true});
     const subjectRead = operations.find(call => call.table === 'subjects');
     expect(subjectRead?.filters).toEqual(expect.arrayContaining([['id', input.subjectId], ['organization_id', actor.organizationId], ['is_active', true]]));
-    const readBack = operations.find(call => call.table === 'teacher_class_relations' && call.operation === 'read')!;
+    const readBack = operations.find(call => call.table === 'teacher_class_relations'
+      && call.operation === 'read'
+      && call.filters.some(([column, value]) => column === 'id' && value === created.id))!;
     expect(readBack.filters).toContainEqual(['id', created.id]);
     expect(readBack.filters).toContainEqual(['organization_id', actor.organizationId]);
     for (const field of ['id', 'organization_id', 'teacher_id', 'class_id', 'subject_id', 'is_active']) expect(readBack.select?.split(',')).toContain(field);
@@ -136,9 +159,61 @@ describe('teacher-class production schema regression', () => {
   it('does not read back or report success after an INSERT constraint error', async () => {
     insertError = '23503';
     await expect(createTeacherClassRelation('session', input)).rejects.toThrow('Teacher class relation create failed.');
-    expect(operations.some(call => call.table === 'teacher_class_relations' && call.operation === 'read')).toBe(false);
+    const insertedId = operations.find(call => call.operation === 'insert')?.payload?.id;
+    expect(operations.some(call => call.table === 'teacher_class_relations'
+      && call.operation === 'read'
+      && call.filters.some(([column, value]) => column === 'id' && value === insertedId))).toBe(false);
   });
 
+  describe('concurrent creates and the active-assignment unique index', () => {
+    const activeRows = () => tables.teacher_class_relations.filter(row => row.is_active === true);
+    const settle = () => Promise.allSettled([createTeacherClassRelation('s1', input), createTeacherClassRelation('s2', input)]);
+
+    it('with the partial unique index, concurrent creates converge on one active row and both callers get that same relation', async () => {
+      activeUniqueIndex = true;
+      const results = await settle();
+      const fulfilled = results.filter((result): result is PromiseFulfilledResult<Awaited<ReturnType<typeof createTeacherClassRelation>>> => result.status === 'fulfilled');
+      expect(fulfilled).toHaveLength(2);
+      expect(fulfilled[0].value.id).toBe(fulfilled[1].value.id);
+      expect(activeRows()).toHaveLength(1);
+      expect(activeRows()[0].id).toBe(fulfilled[0].value.id);
+      expect(tables.teacher_class_relations).toHaveLength(1);
+    });
+
+    it('concurrent creates over one inactive history row reactivate it once without inserting a duplicate', async () => {
+      activeUniqueIndex = true;
+      tables.teacher_class_relations = [relation({is_active: false})];
+      const results = await settle();
+      expect(results.filter(result => result.status === 'fulfilled')).toHaveLength(1);
+      expect(operations.some(call => call.operation === 'insert')).toBe(false);
+      expect(activeRows().map(row => row.id)).toEqual(['existing-1']);
+    });
+
+    it('a unique-conflict on reactivation of a second inactive row is reported as a duplicate, never as success', async () => {
+      activeUniqueIndex = true;
+      tables.teacher_class_relations = [
+        relation({id: 'history-old', is_active: false, created_at: '2026-10-01T10:00:00Z'}),
+        relation({id: 'history-new', is_active: false, created_at: '2026-10-02T10:00:00Z'}),
+      ];
+      await expect(createTeacherClassRelation('s1', input)).resolves.toMatchObject({id: 'history-old', isActive: true});
+      tables.teacher_class_relations.find(row => row.id === 'history-old')!.is_active = false;
+      tables.teacher_class_relations.find(row => row.id === 'history-new')!.is_active = true;
+      await expect(createTeacherClassRelation('s2', input)).rejects.toThrow(/^Teacher is already assigned/);
+      expect(activeRows().map(row => row.id)).toEqual(['history-new']);
+    });
+
+    it('keeps inactive history rows and other teachers, classes and organizations unaffected by the index', async () => {
+      activeUniqueIndex = true;
+      tables.teacher_class_relations = [
+        relation({id: 'history', is_active: false}),
+        relation({id: 'other-class', class_id: 'class-2'}),
+        relation({id: 'other-org', organization_id: 'org-2'}),
+      ];
+      await expect(createTeacherClassRelation('s1', {...input, classId: 'class-2'})).rejects.toThrow(/^Teacher is already assigned/);
+      await expect(createTeacherClassRelation('s2', input)).resolves.toMatchObject({id: 'history', isActive: true});
+      expect(tables.teacher_class_relations.map(row => row.id).sort()).toEqual(['history', 'other-class', 'other-org']);
+    });
+  });
   it('ADMIN mapping uses actual DB inactive flag and excludes foreign-organization relations', async () => {
     tables.teacher_class_relations = [relation({is_active: false}), relation({id: 'foreign', organization_id: 'org-2'})];
     await expect(listAuthorizedTeacherClassRelations('session')).resolves.toMatchObject([{id: 'existing-1', organizationId: 'org-1', isActive: false}]);

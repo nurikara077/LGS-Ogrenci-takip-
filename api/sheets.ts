@@ -30,7 +30,7 @@ import {createResource, softDeleteResource, updateResource} from './_lib/supabas
 import {readResourceTopics} from './_lib/supabaseResourceTopicsRepository.js';
 import {readSubjects} from './_lib/supabaseSubjectsRepository.js';
 import {createResourceTopic, deleteResourceTopic, updateResourceTopic} from './_lib/supabaseResourceTopicsRepository.js';
-import {createTeacher, archiveTeacher, readTeacherDirectory, readTeacherProfiles} from './_lib/supabaseTeachersRepository.js';
+import {createTeacher, archiveTeacher, reactivateTeacher, listArchivedTeachers, readTeacherDirectory, readTeacherProfiles} from './_lib/supabaseTeachersRepository.js';
 import {
   assignTeacherResource,
   deactivateTeacherResourceAssignment,
@@ -132,6 +132,7 @@ const TEACHER_STUDENT_RELATION_ACTIONS = new Set([
 const SUPABASE_WRITE_ACTIONS = new Set([
   'supabase-teacher-create',
   'supabase-teacher-archive',
+  'supabase-teacher-reactivate',
   'supabase-resource-create',
   'supabase-resource-delete',
   'supabase-resource-update',
@@ -141,6 +142,7 @@ const SUPABASE_WRITE_ACTIONS = new Set([
   'supabase-class-create',
   'supabase-student-profile-update',
 ]);
+const SUPABASE_TEACHER_READ_ACTIONS = new Set(['supabase-teacher-archived-list']);
 
 function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : 'Google Sheets servisine bağlanılamadı.';
@@ -245,6 +247,21 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     : undefined;
   const actorId = await requireCompletedPasswordChange(req, res);
   if (!actorId) return;
+  if (typeof specialAction === 'string' && SUPABASE_TEACHER_READ_ACTIONS.has(specialAction)) {
+    res.setHeader('Cache-Control', 'no-store');
+    try {
+      return res.status(200).json({
+        success: true,
+        data: await listArchivedTeachers(actorId),
+      });
+    } catch (error) {
+      if (error instanceof SupabaseActorAuthenticationError) {
+        return res.status(403).json({success: false, error: 'Bu işlem için aktif bir ADMIN hesabı gerekir.'});
+      }
+      console.error('SUPABASE_ARCHIVED_TEACHERS_READ_FAILED', error);
+      return res.status(502).json({success: false, error: 'Arşivlenen öğretmenler okunamadı.'});
+    }
+  }
   if (typeof specialAction === 'string' && specialAction.startsWith('task-')) {
     res.setHeader('Cache-Control', 'no-store');
     try {
@@ -721,6 +738,13 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         ? body.data as Record<string, unknown> : {};
       try {
         const adminActor = await requireSupabaseAdminActor(actorId);
+        if (specialAction === 'supabase-teacher-reactivate') {
+          if (typeof data.teacherId !== 'string' || !data.teacherId.trim()) {
+            return res.status(400).json({success: false, error: 'teacherId zorunludur.'});
+          }
+          const restored = await reactivateTeacher(actorId, data.teacherId);
+          return res.status(200).json({success: true, data: restored});
+        }
         if (specialAction === 'supabase-teacher-create') {
           if (
             typeof data.email !== 'string'

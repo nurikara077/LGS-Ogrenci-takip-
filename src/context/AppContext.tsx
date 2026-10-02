@@ -1,4 +1,5 @@
 import {resolveTeacherClassSnapshot} from '../utils/teacherClassSnapshot';
+import {resolveTeacherDirectorySnapshot} from '../utils/teacherDirectorySnapshot';
 import { assertResourceAssignmentAdmin, assignmentMetadata, assertAssignmentStudent, createClassAssignment } from '../utils/resourceAssignmentPolicy';
 import type { ClassResourceAssignment } from '../types';
 import {sessionScopeKey, SessionGeneration, SESSION_CHANGE_KEY, listenSessionChanges} from '../utils/sessionScope';
@@ -6,6 +7,7 @@ import React, { createContext, useContext, useEffect, useMemo, useRef, useState 
 import {
   User,
   Organization,
+  ArchivedTeacherSummary,
   Class,
   Subject,
   TeacherProfile,
@@ -112,6 +114,7 @@ interface AppContextType {
   classes: Class[];
   subjects: Subject[];
   teacherProfiles: TeacherProfile[];
+  archivedTeachers: ArchivedTeacherSummary[];
   studentProfiles: StudentProfile[];
   teacherClassRelations: TeacherClassRelation[];
   teacherStudentRelations: TeacherStudentRelation[];
@@ -145,6 +148,8 @@ interface AppContextType {
     status: 'ACTIVE' | 'INACTIVE';
   }) => Promise<TeacherProfile>;
   archiveTeacher: (teacherId: string) => Promise<void>;
+  refreshArchivedTeachers: () => Promise<void>;
+  reactivateTeacher: (teacherId: string) => Promise<void>;
   updateStudentProfile: (studentId: string, updates: Partial<StudentProfile>) => Promise<void>;
   assignTeacherToStudent: (teacherId: string, studentId: string) => Promise<TeacherStudentRelation>;
   unassignTeacherFromStudent: (relationId: string) => Promise<void>;
@@ -1183,6 +1188,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   });
   const [subjects, setSubjects] = useState<Subject[]>(() => resolveSubjectsForUi(loadLocalArray('subjects', initialSubjects)));
   const [teacherProfiles, setTeacherProfiles] = useState<TeacherProfile[]>(() => loadLocalArray('teacherProfiles', initialTeacherProfiles));
+  const [archivedTeachers, setArchivedTeachers] = useState<ArchivedTeacherSummary[]>([]);
+  const archivedTeacherRequestRevision = useRef(0);
+  const teacherDirectoryMutationRevision = useRef(0);
   const [studentProfiles, setStudentProfiles] = useState<StudentProfile[]>(() => {
     const loginBootstrap = readStoredLoginBootstrap();
     if (loginBootstrap) return loginBootstrap.studentProfiles;
@@ -1218,10 +1226,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
    * the snapshot handler below can tell apart rows this session wrote while the
    * request was in flight from rows that were only cached.
    */
-  const sharedCollectionsRef = useRef({ users, teacherProfiles, resources });
+  const sharedCollectionsRef = useRef({ users, teacherProfiles, teacherClassRelations, resources });
   useEffect(() => {
-    sharedCollectionsRef.current = { users, teacherProfiles, resources };
-  }, [users, teacherProfiles, resources]);
+    sharedCollectionsRef.current = { users, teacherProfiles, teacherClassRelations, resources };
+  }, [users, teacherProfiles, teacherClassRelations, resources]);
   // Role-Scoped Bootstrap V3
   const [scopedBootstrapState, setScopedBootstrapState] = useState<'IDLE' | 'LOADING' | 'READY' | 'FAILED'>('IDLE');
   const scopedBootstrapScopeRef = useRef('');
@@ -1476,6 +1484,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       // the handler below can detect rows written while it is in flight.
       const collectionsAtRequest = cached || sharedCollectionsRef.current;
       const teacherClassRevisionAtRequest = teacherClassRelationsMutationRevision.current;
+      const teacherDirectoryRevisionAtRequest = teacherDirectoryMutationRevision.current;
       Promise.allSettled([
         loadWithRetry(() => snapshotStore.getInitialSnapshot(scope)),
       ]).then(([snapshotResult]) => {
@@ -1509,6 +1518,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         syncResult.teacherClassRelations = resolveTeacherClassSnapshot(
           teacherClassRevisionAtRequest, teacherClassRelationsMutationRevision.current,
           syncResult.teacherClassRelations, sharedCollectionsRef.current.teacherClassRelations,
+        );
+        const teacherDirectorySnapshot = resolveTeacherDirectorySnapshot(
+          teacherDirectoryRevisionAtRequest,
+          teacherDirectoryMutationRevision.current,
+          syncResult.users,
+          sharedCollectionsRef.current.users,
+          syncResult.teacherProfiles,
+          sharedCollectionsRef.current.teacherProfiles,
         );
         // Cache-first hydration: persist the snapshot after EVERY successful
         // sync so teacherProfiles, resources and the other shared collections
@@ -1552,12 +1569,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             resourceTopics: syncResult.resourceTopics!,
           });
         }
-        const remoteUsers = syncResult.users && localWritesDuringRequest.users.length > 0
-          ? mergeRemoteCollectionById<User>(localWritesDuringRequest.users, syncResult.users) ?? syncResult.users
-          : syncResult.users;
-        const remoteTeacherProfiles = syncResult.teacherProfiles && localWritesDuringRequest.teacherProfiles.length > 0
-          ? mergeRemoteCollectionById<TeacherProfile>(localWritesDuringRequest.teacherProfiles, syncResult.teacherProfiles) ?? syncResult.teacherProfiles
-          : syncResult.teacherProfiles;
+        const remoteUsers = teacherDirectorySnapshot.users && localWritesDuringRequest.users.length > 0
+          ? mergeRemoteCollectionById<User>(localWritesDuringRequest.users, teacherDirectorySnapshot.users) ?? teacherDirectorySnapshot.users
+          : teacherDirectorySnapshot.users;
+        const remoteTeacherProfiles = teacherDirectorySnapshot.teacherProfiles && localWritesDuringRequest.teacherProfiles.length > 0
+          ? mergeRemoteCollectionById<TeacherProfile>(localWritesDuringRequest.teacherProfiles, teacherDirectorySnapshot.teacherProfiles) ?? teacherDirectorySnapshot.teacherProfiles
+          : teacherDirectorySnapshot.teacherProfiles;
         const remoteResources = syncResult.resources && localWritesDuringRequest.resources.length > 0
           ? mergeRemoteCollectionById<Resource>(localWritesDuringRequest.resources, syncResult.resources) ?? syncResult.resources
           : syncResult.resources;
@@ -1734,6 +1751,15 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   ]);
 
   const currentUser = users.find((u) => u.id === currentUserId) || users[0];
+  const archivedTeacherScopeKey = `${currentUser.id}:${currentUser.organizationId ?? ''}:${currentUser.role}`;
+  const archivedTeacherScopeRef = useRef(archivedTeacherScopeKey);
+  if (archivedTeacherScopeRef.current !== archivedTeacherScopeKey) {
+    archivedTeacherScopeRef.current = archivedTeacherScopeKey;
+    archivedTeacherRequestRevision.current++;
+  }
+  useEffect(() => {
+    setArchivedTeachers([]);
+  }, [archivedTeacherScopeKey]);
 
   // Role-Scoped Bootstrap V3 scope descriptor for the signed-in session.
   const bootstrapScope = useMemo(
@@ -2086,9 +2112,41 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       throw new Error('Öğretmen arşivlenemedi.');
     }
 
-    setUsers((prev) => prev.map((user) =>
-      user.id === profile.userId ? { ...user, isActive: false } : user
-    ));
+    teacherDirectoryMutationRevision.current++;
+    archivedTeacherRequestRevision.current++;
+    sharedCollectionsRef.current.users = sharedCollectionsRef.current.users.map((user) =>
+      user.id === profile.userId ? {...user, isActive: false} : user
+    );
+    setUsers((prev) => {
+      const next = prev.map((user) =>
+        user.id === profile.userId ? {...user, isActive: false} : user
+      );
+      sharedCollectionsRef.current.users = next;
+      return next;
+    });
+    teacherClassRelationsMutationRevision.current++;
+    sharedCollectionsRef.current.teacherClassRelations =
+      sharedCollectionsRef.current.teacherClassRelations.filter((relation) => relation.teacherId !== teacherId);
+    setTeacherClassRelations((previous) => {
+      const next = previous.filter((relation) => relation.teacherId !== teacherId);
+      sharedCollectionsRef.current.teacherClassRelations = next;
+      return next;
+    });
+    const archivedUser = users.find((user) => user.id === profile.userId);
+    if (archivedUser) {
+      const archivedSummary: ArchivedTeacherSummary = {
+        id: profile.id,
+        userId: profile.userId,
+        branchSubjectId: profile.branchSubjectId,
+        fullName: archivedUser.fullName,
+        email: archivedUser.email,
+      };
+      setArchivedTeachers((previous) => [
+        ...previous.filter((teacher) => teacher.id !== teacherId),
+        archivedSummary,
+      ]);
+    }
+    markGoogleSnapshotDirty();
     addAuditLog({
       actorId: currentUser.id,
       actorName: currentUser.fullName,
@@ -2100,6 +2158,118 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       newValue: { isActive: false },
       note: `"${users.find((user) => user.id === profile.userId)?.fullName || 'Öğretmen'}" hesabı arşivlendi.`,
     });
+  };
+
+  const refreshArchivedTeachers = async (): Promise<void> => {
+    if (currentUser.role !== 'INSTITUTE_ADMIN') {
+      throw new Error('Arşivlenen öğretmenleri yalnızca kurum yöneticisi görüntüleyebilir.');
+    }
+    const requestRevision = ++archivedTeacherRequestRevision.current;
+    const requestScope = archivedTeacherScopeKey;
+    const response = await fetch('/api/sheets', {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({action: 'supabase-teacher-archived-list'}),
+    });
+    const payload = await readApiPayload(response);
+    if (!response.ok || payload.success !== true || !Array.isArray(payload.data)) {
+      throw new Error(payload.error || 'Arşivlenen öğretmenler okunamadı.');
+    }
+    const summaries: ArchivedTeacherSummary[] = [];
+    for (const value of payload.data) {
+      if (!value || typeof value !== 'object' || Array.isArray(value)) {
+        throw new Error('Arşivlenen öğretmen yanıtı geçersiz.');
+      }
+      const row = value as Record<string, unknown>;
+      if (typeof row.id !== 'string'
+        || typeof row.userId !== 'string'
+        || typeof row.branchSubjectId !== 'string'
+        || typeof row.fullName !== 'string'
+        || typeof row.email !== 'string') {
+        throw new Error('Arşivlenen öğretmen yanıtı geçersiz.');
+      }
+      summaries.push({
+        id: row.id,
+        userId: row.userId,
+        branchSubjectId: row.branchSubjectId,
+        fullName: row.fullName,
+        email: row.email,
+      });
+    }
+    if (requestRevision === archivedTeacherRequestRevision.current
+      && requestScope === archivedTeacherScopeRef.current) {
+      setArchivedTeachers(summaries);
+    }
+  };
+
+  const reactivateTeacher = async (teacherId: string): Promise<void> => {
+    if (currentUser.role !== 'INSTITUTE_ADMIN' || currentUser.isActive === false) {
+      throw new Error('Yalnızca aktif kurum yöneticisi öğretmeni yeniden aktifleştirebilir.');
+    }
+    const result = await callSupabaseWrite('supabase-teacher-reactivate', {teacherId});
+    const teacherValue = result.teacher;
+    const userValue = result.user;
+    if (!teacherValue || typeof teacherValue !== 'object' || Array.isArray(teacherValue)
+      || !userValue || typeof userValue !== 'object' || Array.isArray(userValue)) {
+      throw new Error('Öğretmeni yeniden aktifleştirme yanıtı geçersiz.');
+    }
+    const teacherRow = teacherValue as Record<string, unknown>;
+    const userRow = userValue as Record<string, unknown>;
+    const organizationId = resolveWriteOrganizationId(currentUser.organizationId);
+    if (typeof teacherRow.id !== 'string'
+      || typeof teacherRow.userId !== 'string'
+      || typeof teacherRow.branchSubjectId !== 'string'
+      || typeof teacherRow.organizationId !== 'string'
+      || !organizationIdsMatch(teacherRow.organizationId, organizationId)
+      || typeof userRow.id !== 'string'
+      || userRow.id !== teacherRow.userId
+      || typeof userRow.organization_id !== 'string'
+      || !organizationIdsMatch(userRow.organization_id, organizationId)
+      || userRow.role !== 'TEACHER'
+      || userRow.is_active !== true
+      || typeof userRow.email !== 'string'
+      || typeof userRow.display_name !== 'string') {
+      throw new Error('Öğretmeni yeniden aktifleştirme yanıtı geçersiz.');
+    }
+    const profile: TeacherProfile = {
+      id: teacherRow.id,
+      userId: teacherRow.userId,
+      branchSubjectId: teacherRow.branchSubjectId,
+      isIndependent: false,
+      organizationId,
+    };
+    const previousUser = users.find((user) => user.id === userRow.id);
+    const user: User = {
+      id: userRow.id,
+      email: userRow.email,
+      fullName: userRow.display_name,
+      role: 'TEACHER',
+      organizationId,
+      createdAt: previousUser?.createdAt ?? '',
+      isActive: true,
+      mustChangePassword: previousUser?.mustChangePassword,
+    };
+
+    teacherDirectoryMutationRevision.current++;
+    archivedTeacherRequestRevision.current++;
+    sharedCollectionsRef.current.users = upsertAuthenticatedUser(sharedCollectionsRef.current.users, user);
+    sharedCollectionsRef.current.teacherProfiles = [
+      ...sharedCollectionsRef.current.teacherProfiles.filter((item) => item.id !== profile.id),
+      profile,
+    ];
+    setUsers((previous) => {
+      const next = upsertAuthenticatedUser(previous, user);
+      sharedCollectionsRef.current.users = next;
+      return next;
+    });
+    setTeacherProfiles((previous) => {
+      const next = [...previous.filter((item) => item.id !== profile.id), profile];
+      sharedCollectionsRef.current.teacherProfiles = next;
+      return next;
+    });
+    setArchivedTeachers((previous) => previous.filter((teacher) => teacher.id !== teacherId));
+    markGoogleSnapshotDirty();
   };
 
   const updateResource = async (resourceId: string, updates: Partial<Resource>): Promise<void> => {
@@ -2197,7 +2367,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       throw new Error('Veri yönetimi Google Sheets sağlayıcısında kullanılabilir.');
     }
     if (operation === 'TEACHER_ARCHIVE') {
-      const response = await callSupabaseWrite('supabase-teacher-archive', {teacherId});
+      await archiveTeacher(teacherId ?? '');
       return {
         operation,
         organizationId: resolveWriteOrganizationId(currentUser.organizationId),
@@ -2210,7 +2380,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           studentResourceAssignments: 0,
         },
         planToken,
-        cleanedCount: response.archived === true ? 1 : 0,
+        cleanedCount: 1,
         residualCount: 0,
       };
     }
@@ -4238,6 +4408,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       relation.isActive !== false
       && relation.teacherId === teacherId
       && relation.classId === classId
+      && relation.subjectId === subjectId
       && (resolveWriteOrganizationId(relation.organizationId) === organizationId)
     );
     if (duplicate) throw new Error('Bu öğretmen bu şubeye zaten atanmış.');
@@ -4888,6 +5059,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         classes,
         subjects,
         teacherProfiles,
+        archivedTeachers,
         studentProfiles,
         teacherClassRelations,
         teacherStudentRelations,
@@ -4905,6 +5077,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         addStudent,
         addTeacher,
         archiveTeacher,
+        refreshArchivedTeachers,
+        reactivateTeacher,
         updateStudentProfile,
         addResource,
         updateResource,
