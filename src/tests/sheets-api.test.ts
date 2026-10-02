@@ -53,6 +53,7 @@ const {
   recomputeSupabaseCompletedPages,
   listSupabaseNotifications,
   listSupabaseClasses,
+  listSupabaseOrganizations,
   createSupabaseClass,
 } = vi.hoisted(() => ({
   requireSupabaseActor: vi.fn(),
@@ -104,6 +105,7 @@ const {
   recomputeSupabaseCompletedPages: vi.fn(),
   listSupabaseNotifications: vi.fn(),
   listSupabaseClasses: vi.fn(),
+  listSupabaseOrganizations: vi.fn(),
   createSupabaseClass: vi.fn(),
 }));
 vi.mock('../../api/_lib/supabaseDailyTasksRepository.js', () => ({
@@ -143,6 +145,9 @@ vi.mock('../../api/_lib/supabaseClassesRepository.js', () => ({
   ClassCreationError: class extends Error {
     constructor(message: string, readonly statusCode: number = 400) { super(message); }
   },
+}));
+vi.mock('../../api/_lib/supabaseOrganizationsRepository.js', () => ({
+  listSupabaseOrganizations,
 }));
 vi.mock('../../api/_lib/studentResourceAssignments.js', () => ({
   createStudentResourceBatch,
@@ -434,6 +439,80 @@ describe('/api/sheets', () => {
 
     expect(result.statusCode).toBe(502);
     expect(result.body).toEqual({success: false, error: 'Supabase classes read failed.'});
+  });
+
+  it('replaces legacy Sheets organizations with the actor-scoped Supabase result in snapshots', async () => {
+    vi.stubEnv('GOOGLE_SHEETS_API_TOKEN', 'test-token');
+    const orgs = [{id: 'kurum-1', name: 'Tarhan Koleji', code: 'TARHAN', createdAt: '2025-01-01T00:00:00.000Z'}];
+    listSupabaseOrganizations.mockResolvedValueOnce(orgs as never);
+    listSupabaseClasses.mockResolvedValueOnce([]);
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve({
+      ok: true,
+      status: 200,
+      headers: {get: () => 'application/json'},
+      text: () => Promise.resolve(JSON.stringify({
+        success: true,
+        data: {
+          users: [{id: 'test-admin', role: 'ADMIN', organizationId: 'org-server'}],
+          organizations: [{id: 'legacy-org', name: 'Sheets only', code: 'LEGACY', createdAt: '2024-01-01T00:00:00.000Z'}],
+        },
+      })),
+    })));
+
+    const result = response();
+    await handler({method: 'POST', body: {action: 'snapshot'}}, result);
+
+    expect(result.statusCode).toBe(200);
+    expect(result.body).toMatchObject({data: {organizations: orgs}});
+    expect(listSupabaseOrganizations).toHaveBeenCalledWith('test-admin');
+  });
+
+  it('keeps a successful empty Supabase organization result instead of falling back to Sheets', async () => {
+    vi.stubEnv('GOOGLE_SHEETS_API_TOKEN', 'test-token');
+    listSupabaseOrganizations.mockResolvedValueOnce([]);
+    listSupabaseClasses.mockResolvedValueOnce([]);
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve({
+      ok: true,
+      status: 200,
+      headers: {get: () => 'application/json'},
+      text: () => Promise.resolve(JSON.stringify({
+        success: true,
+        data: {
+          users: [{id: 'test-admin', role: 'ADMIN', organizationId: 'org-server'}],
+          organizations: [{id: 'legacy-org', name: 'Sheets only', code: 'LEGACY', createdAt: '2024-01-01T00:00:00.000Z'}],
+        },
+      })),
+    })));
+
+    const result = response();
+    await handler({method: 'POST', body: {action: 'snapshot'}}, result);
+
+    expect(result.statusCode).toBe(200);
+    expect(result.body).toMatchObject({data: {organizations: []}});
+  });
+
+  it('returns a controlled error when the Supabase organization read fails instead of returning Sheets organizations', async () => {
+    vi.stubEnv('GOOGLE_SHEETS_API_TOKEN', 'test-token');
+    listSupabaseOrganizations.mockRejectedValueOnce(new Error('Supabase organizations read failed.'));
+    listSupabaseClasses.mockResolvedValueOnce([]);
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve({
+      ok: true,
+      status: 200,
+      headers: {get: () => 'application/json'},
+      text: () => Promise.resolve(JSON.stringify({
+        success: true,
+        data: {
+          users: [{id: 'test-admin', role: 'ADMIN', organizationId: 'org-server'}],
+          organizations: [{id: 'legacy-org', name: 'Sheets only', code: 'LEGACY', createdAt: '2024-01-01T00:00:00.000Z'}],
+        },
+      })),
+    })));
+
+    const result = response();
+    await handler({method: 'POST', body: {action: 'snapshot'}}, result);
+
+    expect(result.statusCode).toBe(502);
+    expect(result.body).toEqual({success: false, error: 'Supabase organizations read failed.'});
   });
 
   it('injects canonical Supabase student-resource results into the existing snapshot', async () => {

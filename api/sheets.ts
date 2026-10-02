@@ -76,6 +76,7 @@ import {
   SupabaseNotificationError,
 } from './_lib/supabaseNotificationsRepository.js';
 import {createSupabaseClass, ClassCreationError, listSupabaseClasses} from './_lib/supabaseClassesRepository.js';
+import {listSupabaseOrganizations} from './_lib/supabaseOrganizationsRepository.js';
 import {updateSupabaseStudentProfile, StudentCreationRequestError} from './_lib/supabaseStudentsRepository.js';
 
 type VercelRequest = { method?: string; body?: unknown; headers?: Record<string, string | string[] | undefined> };
@@ -1374,7 +1375,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     const snapshotClassesPromise = body.action === 'snapshot'
       ? listSupabaseClasses(actorId)
       : Promise.resolve(undefined);
-    const [upstream, scopedTasks, scopedStudyRecords, scopedCompletedPages, scopedNotificationResult, snapshotClasses] = await Promise.all([
+    const snapshotOrganizationsPromise = body.action === 'snapshot'
+      ? listSupabaseOrganizations(actorId)
+      : Promise.resolve(undefined);
+    const [upstream, scopedTasks, scopedStudyRecords, scopedCompletedPages, scopedNotificationResult, snapshotClasses, snapshotOrganizations] = await Promise.all([
       fetch(process.env.GOOGLE_SHEETS_API_URL || DEFAULT_APPS_SCRIPT_URL, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -1396,6 +1400,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       scopedCompletedPagesPromise,
       scopedNotificationsPromise,
       snapshotClassesPromise,
+      snapshotOrganizationsPromise,
     ]);
     if (scopedNotificationResult && 'failed' in scopedNotificationResult && scopedNotificationResult.failed) {
       console.error('SCOPED_SNAPSHOT_READ_FAILED');
@@ -1492,12 +1497,13 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     if (body.action === 'snapshot' && payload && typeof payload === 'object') {
       const data = (payload as {data?: unknown}).data;
       if (data && typeof data === 'object' && !Array.isArray(data)) {
-        // Replace only the catalog; all related entities keep their existing paths.
+        // Replace only the migrated catalogs; all related entities keep their existing paths.
         (data as Record<string, unknown>).subjects = await readSubjects(actorId);
         (data as Record<string, unknown>).resources = await readResources(actorId);
         (data as Record<string, unknown>).resourceTopics = await readResourceTopics(actorId);
         (data as Record<string, unknown>).studentResources = authorizedStudentResourceAssignments ?? [];
         (data as Record<string, unknown>).classes = snapshotClasses ?? [];
+        (data as Record<string, unknown>).organizations = snapshotOrganizations ?? [];
       }
     }
     const safePayload = omitPasswordHash(payload);
