@@ -58,6 +58,9 @@ const {
   getSupabaseWeeklyPlan,
   listSupabaseWeeklyPlans,
   updateSupabaseWeeklyPlan,
+  appendSupabaseAuditLog,
+  getSupabaseAuditLog,
+  listSupabaseAuditLogs,
   listSupabaseClasses,
   listSupabaseOrganizations,
   createSupabaseClass,
@@ -118,6 +121,9 @@ const {
   getSupabaseWeeklyPlan: vi.fn(),
   listSupabaseWeeklyPlans: vi.fn(),
   updateSupabaseWeeklyPlan: vi.fn(),
+  appendSupabaseAuditLog: vi.fn(),
+  getSupabaseAuditLog: vi.fn(),
+  listSupabaseAuditLogs: vi.fn(),
   listSupabaseClasses: vi.fn(),
   listSupabaseOrganizations: vi.fn(),
   createSupabaseClass: vi.fn(),
@@ -173,6 +179,15 @@ vi.mock('../../api/_lib/supabaseWeeklyPlansRepository.js', () => ({
   },
 }));
 import {SupabaseWeeklyPlanError as WeeklyPlanApiError} from '../../api/_lib/supabaseWeeklyPlansRepository.js';
+vi.mock('../../api/_lib/supabaseAuditLogsRepository.js', () => ({
+  appendSupabaseAuditLog,
+  getSupabaseAuditLog,
+  listSupabaseAuditLogs,
+  SupabaseAuditLogError: class SupabaseAuditLogError extends Error {
+    constructor(message: string, readonly status: number) { super(message); }
+  },
+}));
+import {SupabaseAuditLogError as AuditLogApiError} from '../../api/_lib/supabaseAuditLogsRepository.js';
 vi.mock('../../api/_lib/supabaseClassesRepository.js', () => ({
   listSupabaseClasses,
   createSupabaseClass,
@@ -730,11 +745,13 @@ describe('/api/sheets', () => {
   describe('scopedSnapshot is Supabase-only (zero Apps Script dependency)', () => {
     const scopedData = (supabaseOverrides: {
       tasks?: unknown[]; studyRecords?: unknown[]; completedPages?: unknown[]; notifications?: unknown[];
+      auditLogs?: unknown[];
     } = {}) => {
       listSupabaseDailyTasks.mockResolvedValueOnce((supabaseOverrides.tasks ?? []) as never);
       listSupabaseStudyRecords.mockResolvedValueOnce((supabaseOverrides.studyRecords ?? []) as never);
       listSupabaseCompletedPages.mockResolvedValueOnce((supabaseOverrides.completedPages ?? []) as never);
       listSupabaseNotifications.mockResolvedValueOnce((supabaseOverrides.notifications ?? []) as never);
+      listSupabaseAuditLogs.mockResolvedValueOnce((supabaseOverrides.auditLogs ?? []) as never);
     };
 
     it('never calls fetch even when Apps Script would otherwise be fully configured and fetch would throw if invoked', async () => {
@@ -743,7 +760,7 @@ describe('/api/sheets', () => {
       vi.stubEnv('ACTOR_ASSERTION_SECRET', 'unit-test-assertion-secret');
       const fetchMock = vi.fn(() => { throw new Error('APPS_SCRIPT_MUST_NOT_BE_CALLED'); });
       vi.stubGlobal('fetch', fetchMock);
-      scopedData({tasks: [{id: 'task-1'}]});
+      scopedData({tasks: [{id: 'task-1'}], auditLogs: [{id: 'audit-1'}]});
       listSupabaseWeeklyPlans.mockResolvedValueOnce([{id: 'plan-1'}]);
 
       const result = response();
@@ -753,9 +770,10 @@ describe('/api/sheets', () => {
       expect(fetchMock).not.toHaveBeenCalled();
       expect(result.body).toMatchObject({
         success: true,
-        data: {dailyTasks: [{id: 'task-1'}], weeklyPlans: [{id: 'plan-1'}], auditLogs: []},
+        data: {dailyTasks: [{id: 'task-1'}], weeklyPlans: [{id: 'plan-1'}], auditLogs: [{id: 'audit-1'}]},
       });
       expect(listSupabaseWeeklyPlans).toHaveBeenCalledWith('test-admin');
+      expect(listSupabaseAuditLogs).toHaveBeenCalledWith('test-admin');
     });
 
     it('returns Supabase-only data with no GOOGLE_SHEETS_API_TOKEN configured', async () => {
@@ -861,6 +879,21 @@ describe('/api/sheets', () => {
       vi.stubGlobal('fetch', fetchMock);
       scopedData();
       listSupabaseWeeklyPlans.mockRejectedValueOnce(new Error('Weekly plans read failed.'));
+
+      const result = response();
+      await handler({method: 'POST', body: {action: 'scopedSnapshot', scope: {userId: 'test-admin'}}}, result);
+
+      expect(result.statusCode).toBe(502);
+      expect(result.body).toEqual({success: false, error: 'Rol bazlı özet verisi okunamadı.'});
+      expect(fetchMock).not.toHaveBeenCalled();
+    });
+
+    it('returns an explicit error when the audit log read fails instead of falling back to Sheets', async () => {
+      const fetchMock = vi.fn(() => { throw new Error('APPS_SCRIPT_MUST_NOT_BE_CALLED'); });
+      vi.stubGlobal('fetch', fetchMock);
+      scopedData();
+      listSupabaseAuditLogs.mockReset();
+      listSupabaseAuditLogs.mockRejectedValueOnce(new Error('Audit logs read failed.'));
 
       const result = response();
       await handler({method: 'POST', body: {action: 'scopedSnapshot', scope: {userId: 'test-admin'}}}, result);
@@ -1044,6 +1077,130 @@ describe('/api/sheets', () => {
       expect(result.body).toMatchObject({data: {notifications: []}});
       expect(listSupabaseNotifications).toHaveBeenCalledWith('test-admin');
     });
+  });
+
+  describe('IslemKayitlari uses Supabase before the legacy Apps Script path', () => {
+    const auditLog = {
+      id: '11111111-1111-4111-8111-111111111111',
+      actorId: 'test-admin',
+      actorName: 'Test Admin',
+      actorRole: 'ADMIN',
+      action: 'RESOURCE_CREATED',
+      targetType: 'RESOURCE',
+      targetId: 'resource-1',
+      timestamp: '2026-10-03T17:00:00.000Z',
+    };
+
+    it('lists and gets audit logs without a Sheets token or fetch', async () => {
+      const fetchMock = vi.fn(() => { throw new Error('APPS_SCRIPT_MUST_NOT_BE_CALLED'); });
+      vi.stubGlobal('fetch', fetchMock);
+      listSupabaseAuditLogs.mockResolvedValueOnce([auditLog]);
+      getSupabaseAuditLog.mockResolvedValueOnce(auditLog);
+
+      const listResult = response();
+      await handler({method: 'POST', body: {action: 'list', entity: 'IslemKayitlari'}}, listResult);
+      const getResult = response();
+      await handler({
+        method: 'POST',
+        body: {action: 'get', entity: 'IslemKayitlari', id: auditLog.id},
+      }, getResult);
+
+      expect(listResult.body).toEqual({success: true, data: [auditLog]});
+      expect(getResult.body).toEqual({success: true, data: auditLog});
+      expect(listSupabaseAuditLogs).toHaveBeenCalledWith('test-admin');
+      expect(getSupabaseAuditLog).toHaveBeenCalledWith('test-admin', auditLog.id);
+      expect(fetchMock).not.toHaveBeenCalled();
+    });
+
+    it('appends through Supabase and forwards only to the audit repository without fetch', async () => {
+      const fetchMock = vi.fn(() => { throw new Error('APPS_SCRIPT_MUST_NOT_BE_CALLED'); });
+      vi.stubGlobal('fetch', fetchMock);
+      appendSupabaseAuditLog.mockResolvedValueOnce(auditLog);
+      const event = {
+        id: 'forged-id',
+        actorId: 'forged-user',
+        actorName: 'Forged Name',
+        actorRole: 'STUDENT',
+        timestamp: '1999-01-01T00:00:00.000Z',
+        action: 'RESOURCE_CREATED',
+        targetType: 'RESOURCE',
+        targetId: 'resource-1',
+      };
+
+      const result = response();
+      await handler({
+        method: 'POST',
+        body: {action: 'create', entity: 'IslemKayitlari', data: event},
+      }, result);
+
+      expect(result.body).toEqual({success: true, data: auditLog});
+      expect(appendSupabaseAuditLog).toHaveBeenCalledWith('test-admin', event);
+      expect(fetchMock).not.toHaveBeenCalled();
+    });
+
+    it('rejects STUDENT append authorization errors without a Sheets fallback', async () => {
+      const fetchMock = vi.fn(() => { throw new Error('APPS_SCRIPT_MUST_NOT_BE_CALLED'); });
+      vi.stubGlobal('fetch', fetchMock);
+      appendSupabaseAuditLog.mockRejectedValueOnce(
+        new AuditLogApiError('Students may not create audit logs.', 403),
+      );
+
+      const result = response();
+      await handler({
+        method: 'POST',
+        body: {
+          action: 'create',
+          entity: 'IslemKayitlari',
+          data: {action: 'TASK_COMPLETED', targetType: 'DAILY_TASK', targetId: 'task-1'},
+        },
+      }, result);
+
+      expect(result.statusCode).toBe(403);
+      expect(result.body).toEqual({success: false, error: 'Students may not create audit logs.'});
+      expect(fetchMock).not.toHaveBeenCalled();
+    });
+
+    it.each(['update', 'delete'])('rejects append-only %s requests before legacy setup', async (action) => {
+      const fetchMock = vi.fn(() => { throw new Error('APPS_SCRIPT_MUST_NOT_BE_CALLED'); });
+      vi.stubGlobal('fetch', fetchMock);
+      const result = response();
+
+      await handler({
+        method: 'POST',
+        body: {action, entity: 'IslemKayitlari', id: auditLog.id, data: {note: 'forged'}},
+      }, result);
+
+      expect(result.statusCode).toBe(405);
+      expect(result.body).toEqual({success: false, error: 'Audit logs are append-only.'});
+      expect(fetchMock).not.toHaveBeenCalled();
+      expect(appendSupabaseAuditLog).not.toHaveBeenCalled();
+    });
+
+    it.each(['list', 'create'] as const)(
+      'returns an explicit Supabase error for %s without attempting a Sheets fallback',
+      async (action) => {
+        const fetchMock = vi.fn(() => { throw new Error('APPS_SCRIPT_MUST_NOT_BE_CALLED'); });
+        vi.stubGlobal('fetch', fetchMock);
+        if (action === 'list') listSupabaseAuditLogs.mockRejectedValueOnce(new Error('database unavailable'));
+        if (action === 'create') appendSupabaseAuditLog.mockRejectedValueOnce(new Error('database unavailable'));
+        const result = response();
+
+        await handler({
+          method: 'POST',
+          body: {
+            action,
+            entity: 'IslemKayitlari',
+            ...(action === 'create'
+              ? {data: {action: 'RESOURCE_CREATED', targetType: 'RESOURCE', targetId: 'resource-1'}}
+              : {}),
+          },
+        }, result);
+
+        expect(result.statusCode).toBe(502);
+        expect(result.body).toEqual({success: false, error: 'Supabase audit log operation failed.'});
+        expect(fetchMock).not.toHaveBeenCalled();
+      },
+    );
   });
 
   describe('HaftalikPlanlar uses Supabase before the legacy Apps Script path', () => {
@@ -1949,6 +2106,9 @@ beforeEach(() => {
   getSupabaseWeeklyPlan.mockReset();
   listSupabaseWeeklyPlans.mockReset();
   updateSupabaseWeeklyPlan.mockReset();
+  appendSupabaseAuditLog.mockReset();
+  getSupabaseAuditLog.mockReset();
+  listSupabaseAuditLogs.mockReset();
   listSupabaseClasses.mockReset();
   listSupabaseOrganizations.mockReset();
   updateSupabaseStudentProfile.mockReset();
@@ -1980,6 +2140,7 @@ beforeEach(() => {
   });
   listSupabaseNotifications.mockResolvedValue([]);
   listSupabaseWeeklyPlans.mockResolvedValue([]);
+  listSupabaseAuditLogs.mockResolvedValue([]);
   listSupabaseClasses.mockResolvedValue([]);
   listSupabaseOrganizations.mockResolvedValue([]);
   listAuthorizedTeacherClassRelations.mockResolvedValue([]);

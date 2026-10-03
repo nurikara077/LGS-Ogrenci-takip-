@@ -1290,7 +1290,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setAuditLogs(collections.auditLogs);
   }, []);
 
-  const persistScopedCreate = (collection: ScopedWriteCollection, item: object, revert: () => void) => {
+  const persistScopedCreate = (
+    collection: ScopedWriteCollection,
+    item: object,
+    revert: () => void,
+    onPersisted?: (persisted: object) => void,
+  ) => {
     if (!canWriteScopedCollections) {
       if (IS_GOOGLE_SHEETS_PROVIDER) {
         revert();
@@ -1304,7 +1309,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     void (async () => {
       try {
         const repository = dataStore[collection] as unknown as IRepository<object>;
-        await repository.create(item as never);
+        const persisted = await repository.create(item as never);
+        onPersisted?.(persisted);
         markGoogleSnapshotDirty();
       } catch (error) {
         revert();
@@ -4674,10 +4680,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       timestamp: new Date().toISOString(),
     };
     setAuditLogs((prev) => [newLog, ...prev]);
-    // Keep the established append-only compatibility path until an audit table
-    // and a Supabase migration are independently verified.
     persistScopedCreate('auditLogs', newLog, () => {
       setAuditLogs((prev) => prev.filter((existingLog) => existingLog.id !== newLog.id));
+    }, (persisted) => {
+      setAuditLogs((prev) => prev.map((existingLog) =>
+        existingLog.id === newLog.id ? persisted as AuditLog : existingLog));
     });
   };
 
@@ -4873,28 +4880,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     // Bootstrap V3: geç tamamlanan görev Gorevler sekmesine yazılır.
     persistScopedUpdate('dailyTasks', taskId, lateCompletionPatch, () => {
       setDailyTasks((prev) => prev.map((t) => (t.id === taskId ? task : t)));
-    });
-
-    const studentUser = users.find((u) => {
-      const sp = studentProfiles.find((s) => s.id === studentId);
-      return sp && sp.userId === u.id;
-    });
-
-    addAuditLog({
-      actorId: studentId,
-      actorName: studentUser?.fullName || 'Öğrenci',
-      actorRole: 'STUDENT',
-      action: isLate ? 'TASK_LATE_COMPLETED' : 'TASK_COMPLETED',
-      targetType: 'DAILY_TASK',
-      targetId: taskId,
-      previousValue: { status: task.status, isCompleted: task.isCompleted },
-      newValue: {
-        status: isLate ? 'LATE_COMPLETED' : 'COMPLETED',
-        originalTaskDate: task.originalTaskDate || task.taskDate,
-        completionDate: todayStr,
-        verificationStatus: 'PENDING',
-      },
-      note: isLate ? 'Geçmiş görev sonradan tamamlandı.' : 'Görev tamamlandı.',
     });
 
     return { success: true };

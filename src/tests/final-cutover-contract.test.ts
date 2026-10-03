@@ -118,7 +118,8 @@ describe('Final Supabase cutover: authorization and scope contracts', () => {
     expect(scopedCode).not.toMatch(/\bawait fetch\b/);
     expect(scopedBlock).toContain('listSupabaseWeeklyPlans(actorId)');
     expect(scopedBlock).toContain('weeklyPlans: scopedWeeklyPlans ?? []');
-    expect(scopedBlock).toContain('auditLogs: []');
+    expect(scopedBlock).toContain('listSupabaseAuditLogs(actorId)');
+    expect(scopedBlock).toContain('auditLogs: scopedAuditLogs ?? []');
     expect(scopedBlock).toContain('listSupabaseDailyTasks(actorId)');
     expect(scopedBlock).toContain('listSupabaseStudyRecords(actorId)');
     expect(scopedBlock).toContain('listSupabaseCompletedPages(actorId)');
@@ -180,21 +181,49 @@ describe('Final Supabase cutover: authorization and scope contracts', () => {
     expect(src).not.toMatch(/weeklyPlanId:\s*weeklyPlans\.find/);
   });
 
-  it('preserves the teacher-visible audit feature through the established compatibility path', () => {
+  it('routes audit reads and appends through Supabase before Apps Script setup', () => {
     const appContext = read('src/context/AppContext.tsx');
     const start = appContext.indexOf('const addAuditLog');
     const end = appContext.indexOf('\n  };', start);
     const fn = appContext.slice(start, end);
     expect(fn).toContain("persistScopedCreate('auditLogs'");
     expect(fn).toContain('setAuditLogs((prev) => [newLog, ...prev])');
+    expect(fn).toContain('persisted as AuditLog');
 
     const studentDetail = read('src/components/teacher/StudentDetail.tsx');
     expect(studentDetail).toContain('AuditLogModal');
     expect(studentDetail).toContain("activeTab === 'audit'");
 
     const sheetsApi = read('api/sheets.ts');
-    expect(sheetsApi).not.toContain("body.entity === 'IslemKayitlari'");
+    const auditStart = sheetsApi.indexOf("if (body.entity === 'IslemKayitlari')");
+    const weeklyStart = sheetsApi.indexOf("if (body.entity === 'HaftalikPlanlar')", auditStart);
+    const tokenStart = sheetsApi.indexOf('const token = process.env.GOOGLE_SHEETS_API_TOKEN');
+    expect(auditStart).toBeGreaterThan(-1);
+    expect(weeklyStart).toBeGreaterThan(auditStart);
+    expect(tokenStart).toBeGreaterThan(weeklyStart);
+    const auditBlock = sheetsApi.slice(auditStart, weeklyStart);
+    expect(auditBlock).toContain('listSupabaseAuditLogs(actorId)');
+    expect(auditBlock).toContain('getSupabaseAuditLog(actorId, body.id)');
+    expect(auditBlock).toContain('appendSupabaseAuditLog(actorId, body.data)');
+    expect(auditBlock).toContain('Audit logs are append-only.');
+    expect(auditBlock).not.toContain('GOOGLE_SHEETS_API_TOKEN');
+    expect(auditBlock).not.toContain('createActorAssertion');
+    expect(auditBlock).not.toContain('fetch(');
     expect(sheetsApi).not.toContain("(data as Record<string, unknown>).auditLogs = [];");
+
+    const repository = read('api/_lib/supabaseAuditLogsRepository.ts');
+    expect(repository).not.toContain('export async function updateSupabaseAuditLog');
+    expect(repository).not.toContain('export async function deleteSupabaseAuditLog');
+    expect(repository).toContain("eq('organization_id', actor.organizationId)");
+    expect(repository).toContain("query = query.eq('user_id', actor.id)");
+
+    const studentCompletionStart = appContext.indexOf('const completeLateDailyTask');
+    const studentCompletionEnd = appContext.indexOf(
+      '// Progress calculator for a student',
+      studentCompletionStart,
+    );
+    const studentCompletion = appContext.slice(studentCompletionStart, studentCompletionEnd);
+    expect(studentCompletion).not.toContain('addAuditLog(');
   });
 
   it('exposes markNotificationAsRead and markAllNotificationsAsRead so NotificationsModal no longer references an undefined destructure', () => {
