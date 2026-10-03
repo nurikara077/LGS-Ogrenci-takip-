@@ -12,6 +12,7 @@ const {
   readTeacherProfiles,
   createTeacher,
   archiveTeacher,
+  updateTeacher,
   createResource,
   archiveResource,
   softDeleteResource,
@@ -74,6 +75,7 @@ const {
   readTeacherProfiles: vi.fn(),
   createTeacher: vi.fn(),
   archiveTeacher: vi.fn(),
+  updateTeacher: vi.fn(),
   createResource: vi.fn(),
   archiveResource: vi.fn(),
   softDeleteResource: vi.fn(),
@@ -253,7 +255,7 @@ vi.mock('../../api/_lib/supabaseActor.js', () => ({
   SupabaseActorAuthenticationError: class extends Error {},
 }));
 vi.mock('../../api/_lib/supabaseTeachersRepository.js', () => ({
-  readTeacherDirectory, readTeacherProfiles, createTeacher, archiveTeacher,
+  readTeacherDirectory, readTeacherProfiles, createTeacher, archiveTeacher, updateTeacher,
 }));
 vi.mock('../../api/_lib/supabaseResourcesRepository.js', () => ({
   readResources, createResource, archiveResource, softDeleteResource, updateResource,
@@ -1481,6 +1483,7 @@ describe('/api/sheets', () => {
   it.each([
     'supabase-teacher-create',
     'supabase-teacher-archive',
+    'supabase-teacher-update',
     'supabase-resource-create',
     'supabase-resource-archive',
     'supabase-resource-delete',
@@ -1557,6 +1560,29 @@ describe('/api/sheets', () => {
     expect(deleteResult.statusCode).toBe(502);
     expect(deleteResult.body).toEqual({success: false, error: 'Supabase write işlemi tamamlanamadı.'});
     expect(JSON.stringify(deleteResult.body)).not.toContain('private database detail');
+  });
+
+  it('routes the canonical teacher update action to Supabase without Apps Script', async () => {
+    requireSupabaseAdminActor.mockResolvedValueOnce({
+      id: 'test-admin', organizationId: 'org-server', role: 'ADMIN', isActive: true,
+    });
+    const persisted = {
+      id: 'teacher-1', userId: 'user-1', organizationId: 'org-server', branchSubjectId: 'subject-2',
+    };
+    updateTeacher.mockResolvedValueOnce(persisted);
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+
+    const result = response();
+    await handler({method: 'POST', body: {
+      action: 'supabase-teacher-update',
+      data: {teacherId: 'teacher-1', branchSubjectId: 'subject-2', organizationId: 'forged-org'},
+    }}, result);
+
+    expect(result.statusCode).toBe(200);
+    expect(result.body).toEqual({success: true, data: {teacher: persisted}});
+    expect(updateTeacher).toHaveBeenCalledWith('test-admin', 'teacher-1', {branchSubjectId: 'subject-2'});
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it('archives a resource through Supabase without token, actor assertion, or Apps Script fallback', async () => {
@@ -2049,29 +2075,114 @@ describe('/api/sheets', () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it('Ogretmenler create/update/delete isteklerini mevcut Apps Script yolunda tutar', async () => {
-    vi.stubEnv('GOOGLE_SHEETS_API_TOKEN', 'test-token');
-    vi.stubEnv('GOOGLE_SHEETS_API_URL', 'https://example.test/apps-script');
-    const fetchMock = vi.fn(() => Promise.resolve({
-      ok: true,
-      status: 200,
-      text: () => Promise.resolve(JSON.stringify({success: true, data: {id: 'teacher-1'}})),
-    }));
+  it('Ogretmenler create/update/delete isteklerini Supabase repositorylerine yönlendirir', async () => {
+    vi.stubEnv('GOOGLE_SHEETS_API_TOKEN', '');
+    vi.stubEnv('ACTOR_ASSERTION_SECRET', '');
+    requireSupabaseAdminActor.mockResolvedValueOnce({
+      id: 'test-admin', organizationId: 'org-server', role: 'ADMIN', isActive: true,
+    }).mockResolvedValueOnce({
+      id: 'test-admin', organizationId: 'org-server', role: 'ADMIN', isActive: true,
+    }).mockResolvedValueOnce({
+      id: 'test-admin', organizationId: 'org-server', role: 'ADMIN', isActive: true,
+    });
+    const fetchMock = vi.fn();
     vi.stubGlobal('fetch', fetchMock);
 
-    for (const action of ['create', 'update', 'delete']) {
+    const teacher = {id: 'teacher-1', userId: 'user-1', organizationId: 'org-server', branchSubjectId: 'subject-1'};
+    createTeacher.mockResolvedValueOnce(teacher);
+    updateTeacher.mockResolvedValueOnce({...teacher, branchSubjectId: 'subject-2'});
+    archiveTeacher.mockResolvedValueOnce(undefined);
+
+    const createResult = response();
+    await handler({method: 'POST', body: {
+      action: 'create',
+      entity: 'Ogretmenler',
+      data: {
+        email: 'teacher@example.test',
+        fullName: 'Teacher One',
+        initialPassword: '12345',
+        branchSubjectId: 'subject-1',
+        organizationId: 'forged-org',
+      },
+    }}, createResult);
+    expect(createResult.statusCode).toBe(200);
+    expect(createTeacher).toHaveBeenCalledWith('test-admin', expect.objectContaining({
+      email: 'teacher@example.test',
+      fullName: 'Teacher One',
+      branchSubjectId: 'subject-1',
+      passwordHash: expect.stringMatching(/^pbkdf2\$/),
+    }));
+    expect(JSON.stringify(createTeacher.mock.calls[0])).not.toContain('forged-org');
+
+    const updateResult = response();
+    await handler({method: 'POST', body: {
+      action: 'update',
+      entity: 'Ogretmenler',
+      id: 'teacher-1',
+      data: {branchSubjectId: 'subject-2', organizationId: 'forged-org'},
+    }}, updateResult);
+    expect(updateResult.statusCode).toBe(200);
+    expect(updateTeacher).toHaveBeenCalledWith('test-admin', 'teacher-1', {branchSubjectId: 'subject-2'});
+
+    const deleteResult = response();
+    await handler({method: 'POST', body: {
+      action: 'delete',
+      entity: 'Ogretmenler',
+      id: 'teacher-1',
+      data: {organizationId: 'forged-org'},
+    }}, deleteResult);
+    expect(deleteResult.statusCode).toBe(200);
+    expect(archiveTeacher).toHaveBeenCalledWith('test-admin', 'teacher-1');
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it.each(['create', 'update', 'delete'])(
+    'Ogretmenler %s rejects unauthorized actors before repository writes',
+    async (action) => {
+      requireSupabaseAdminActor.mockRejectedValueOnce(new Error('ADMIN role required.'));
+      const fetchMock = vi.fn();
+      vi.stubGlobal('fetch', fetchMock);
       const result = response();
       await handler({
         method: 'POST',
-        body: {action, entity: 'Ogretmenler', id: 'teacher-1', data: {id: 'teacher-1'}},
+        body: {
+          action,
+          entity: 'Ogretmenler',
+          id: 'teacher-1',
+          data: {email: 'teacher@example.test', fullName: 'Teacher', initialPassword: '12345', branchSubjectId: null},
+        },
       }, result);
+      expect(result.statusCode).toBe(403);
+      expect(createTeacher).not.toHaveBeenCalled();
+      expect(updateTeacher).not.toHaveBeenCalled();
+      expect(archiveTeacher).not.toHaveBeenCalled();
+      expect(fetchMock).not.toHaveBeenCalled();
+    },
+  );
 
-      expect(result.statusCode).toBe(200);
-    }
+  it('Ogretmenler Supabase write failure does not fall back to Apps Script', async () => {
+    vi.stubEnv('GOOGLE_SHEETS_API_TOKEN', 'test-token');
+    vi.stubEnv('GOOGLE_SHEETS_API_URL', 'https://example.test/apps-script');
+    requireSupabaseAdminActor.mockResolvedValueOnce({
+      id: 'test-admin', organizationId: 'org-server', role: 'ADMIN', isActive: true,
+    });
+    updateTeacher.mockRejectedValueOnce(new Error('private database detail'));
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
 
-    expect(fetchMock).toHaveBeenCalledTimes(3);
-    expect(requireSupabaseActor).not.toHaveBeenCalled();
-    expect(readTeacherProfiles).not.toHaveBeenCalled();
+    const result = response();
+    await handler({method: 'POST', body: {
+      action: 'update',
+      entity: 'Ogretmenler',
+      id: 'teacher-1',
+      data: {branchSubjectId: 'subject-2'},
+    }}, result);
+
+    expect(result.statusCode).toBe(502);
+    expect(result.body).toEqual({success: false, error: 'Supabase öğretmen işlemi tamamlanamadı.'});
+    expect(updateTeacher).toHaveBeenCalledWith('test-admin', 'teacher-1', {branchSubjectId: 'subject-2'});
+    expect(JSON.stringify(result.body)).not.toContain('private database detail');
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it('normal list action için entity validation devam eder', async () => {
@@ -2234,6 +2345,7 @@ beforeEach(() => {
   requireSupabaseAdminActor.mockReset();
   createTeacher.mockReset();
   archiveTeacher.mockReset();
+  updateTeacher.mockReset();
   createResource.mockReset();
   archiveResource.mockReset();
   softDeleteResource.mockReset();

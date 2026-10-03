@@ -71,6 +71,10 @@ export type CreateSupabaseTeacherInput = {
   branchSubjectId?: string;
 };
 
+export type UpdateSupabaseTeacherInput = {
+  branchSubjectId: string | null;
+};
+
 function requiredValue(value: string, label: string): string {
   const normalized = value.trim();
   if (!normalized) throw new Error(`${label} is required.`);
@@ -317,6 +321,55 @@ export async function createTeacher(
     branchSubjectId: teacherResult.data.branch_subject_id ?? '',
     isIndependent: false,
     organizationId: teacherResult.data.organization_id,
+  };
+}
+
+export async function updateTeacher(
+  sessionUserId: string,
+  teacherId: string,
+  input: UpdateSupabaseTeacherInput,
+): Promise<TeacherProfile> {
+  const actor = await requireSupabaseAdminActor(sessionUserId);
+  const normalizedTeacherId = requiredValue(teacherId, 'teacherId');
+  const profile = await teacherProfileForAdmin(actor, normalizedTeacherId);
+  if (!profile.is_active) throw new Error('Only active teachers can be updated.');
+
+  const branchSubjectId = input.branchSubjectId?.trim() || null;
+  const supabase = getSupabaseServerClient();
+  if (branchSubjectId) {
+    const {data: subject, error: subjectError} = await supabase
+      .from('subjects')
+      .select('id,organization_id,is_active')
+      .eq('id', branchSubjectId)
+      .eq('organization_id', actor.organizationId)
+      .maybeSingle();
+    if (subjectError) throw new Error('Subject lookup failed.');
+    if (!subject || subject.organization_id !== actor.organizationId || subject.is_active !== true) {
+      throw new Error('Subject was not found in the ADMIN organization.');
+    }
+  }
+
+  const {data, error} = await supabase
+    .from('teachers')
+    .update({branch_subject_id: branchSubjectId})
+    .eq('id', profile.id)
+    .eq('organization_id', actor.organizationId)
+    .eq('is_active', true)
+    .select('id,organization_id,user_id,branch_subject_id,is_active')
+    .maybeSingle();
+  if (error || !isTeacherRow(data)
+    || data.id !== profile.id
+    || data.user_id !== profile.user_id
+    || data.organization_id !== actor.organizationId
+    || data.is_active !== true) {
+    throw new Error('Teacher update failed.');
+  }
+  return {
+    id: data.id,
+    userId: data.user_id,
+    branchSubjectId: data.branch_subject_id ?? '',
+    isIndependent: false,
+    organizationId: data.organization_id,
   };
 }
 

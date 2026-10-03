@@ -36,7 +36,7 @@ vi.mock('./supabaseActor.js', () => ({
   requireSupabaseAdminActor: actorMock,
 }));
 
-import {archiveTeacher, createTeacher, reactivateTeacher} from './supabaseTeachersRepository.js';
+import {archiveTeacher, createTeacher, reactivateTeacher, updateTeacher} from './supabaseTeachersRepository.js';
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -120,6 +120,75 @@ describe('Supabase teacher WRITE repository', () => {
       email: 'new@example.test', fullName: 'Teacher', passwordHash: 'hash',
     })).rejects.toThrow('profile creation failed');
     expect(query('users').delete).toHaveBeenCalled();
+  });
+
+  it('updates only the active teacher branch inside the ADMIN tenant', async () => {
+    client.from('teachers');
+    client.from('subjects');
+    query('teachers').maybeSingle
+      .mockResolvedValueOnce({
+        data: {id: 'teacher-1', user_id: 'user-1', organization_id: 'org-1', is_active: true},
+        error: null,
+      })
+      .mockResolvedValueOnce({
+        data: {
+          id: 'teacher-1', user_id: 'user-1', organization_id: 'org-1',
+          branch_subject_id: 'subject-2', is_active: true,
+        },
+        error: null,
+      });
+    query('subjects').maybeSingle.mockResolvedValue({
+      data: {id: 'subject-2', organization_id: 'org-1', is_active: true},
+      error: null,
+    });
+
+    await expect(updateTeacher('session-admin', 'teacher-1', {
+      branchSubjectId: 'subject-2',
+    })).resolves.toMatchObject({
+      id: 'teacher-1',
+      userId: 'user-1',
+      branchSubjectId: 'subject-2',
+      organizationId: 'org-1',
+    });
+
+    expect(actorMock).toHaveBeenCalledWith('session-admin');
+    expect(query('subjects').eq).toHaveBeenCalledWith('organization_id', 'org-1');
+    expect(query('teachers').update).toHaveBeenCalledWith({branch_subject_id: 'subject-2'});
+    expect(query('teachers').eq.mock.calls.filter(
+      ([column, value]) => column === 'organization_id' && value === 'org-1',
+    )).toHaveLength(2);
+    expect(client.from).not.toHaveBeenCalledWith('auth_credentials');
+    expect(client.from).not.toHaveBeenCalledWith('teacher_class_relations');
+    expect(client.from).not.toHaveBeenCalledWith('teacher_student_relations');
+    expect(client.from).not.toHaveBeenCalledWith('teacher_resource_assignments');
+  });
+
+  it('rejects cross-tenant and unauthorized teacher updates without writing', async () => {
+    client.from('teachers');
+    query('teachers').maybeSingle.mockResolvedValueOnce({data: null, error: null});
+    await expect(updateTeacher('session-admin', 'foreign-teacher', {
+      branchSubjectId: null,
+    })).rejects.toThrow("Teacher was not found in the ADMIN's organization.");
+    expect(query('teachers').update).not.toHaveBeenCalled();
+
+    actorMock.mockRejectedValueOnce(new Error('ADMIN role required.'));
+    await expect(updateTeacher('session-teacher', 'teacher-1', {
+      branchSubjectId: null,
+    })).rejects.toThrow('ADMIN role required.');
+  });
+
+  it('rejects cross-tenant teacher archives before modifying profiles or relations', async () => {
+    client.from('teachers');
+    query('teachers').maybeSingle.mockResolvedValueOnce({data: null, error: null});
+
+    await expect(archiveTeacher('session-admin', 'foreign-teacher')).rejects.toThrow(
+      "Teacher was not found in the ADMIN's organization.",
+    );
+
+    expect(query('teachers').eq).toHaveBeenCalledWith('organization_id', 'org-1');
+    expect(query('teachers').update).not.toHaveBeenCalled();
+    expect(client.from).not.toHaveBeenCalledWith('teacher_class_relations');
+    expect(client.from).not.toHaveBeenCalledWith('users');
   });
 
   it('archives both teacher and user and rejects non-admin actors', async () => {

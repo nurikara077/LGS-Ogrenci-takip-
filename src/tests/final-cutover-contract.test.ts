@@ -71,6 +71,7 @@ describe('Final Supabase cutover: authorization and scope contracts', () => {
     expect(writeActionsBlock).toContain("'supabase-class-create'");
     expect(writeActionsBlock).toContain("'supabase-student-profile-update'");
     expect(writeActionsBlock).toContain("'supabase-resource-archive'");
+    expect(writeActionsBlock).toContain("'supabase-teacher-update'");
 
     // Notifications are created/read by any authenticated role (teacher <-> student),
     // so they must NOT be folded into the ADMIN-only SUPABASE_WRITE_ACTIONS block.
@@ -129,6 +130,36 @@ describe('Final Supabase cutover: authorization and scope contracts', () => {
     expect(teacherReadBlock).not.toContain('createActorAssertion');
     expect(teacherReadBlock).not.toContain('fetch(');
     expect(teacherReadBlock).not.toContain('GOOGLE_SHEETS_API_TOKEN');
+  });
+
+  it('routes all teacher writes through Supabase before the legacy Apps Script block', () => {
+    const api = read('api/sheets.ts');
+    const teacherReadStart = api.indexOf("if (body.entity === 'Ogretmenler'");
+    const teacherWriteStart = api.indexOf("if (body.entity === 'Ogretmenler'", teacherReadStart + 1);
+    const nextBranchStart = api.indexOf(
+      "if (body.entity === 'OgretmenSinifIliskileri'",
+      teacherWriteStart,
+    );
+    const teacherWriteBlock = api.slice(teacherWriteStart, nextBranchStart);
+    const tokenStart = api.indexOf('const token = process.env.GOOGLE_SHEETS_API_TOKEN');
+
+    expect(teacherWriteStart).toBeGreaterThan(-1);
+    expect(nextBranchStart).toBeGreaterThan(teacherWriteStart);
+    expect(tokenStart).toBeGreaterThan(nextBranchStart);
+    expect(teacherWriteBlock).toContain('await requireSupabaseAdminActor(actorId)');
+    expect(teacherWriteBlock).toContain('await createTeacher(actorId');
+    expect(teacherWriteBlock).toContain('await updateTeacher(actorId');
+    expect(teacherWriteBlock).toContain('await archiveTeacher(actorId');
+    expect(teacherWriteBlock).not.toContain('createActorAssertion');
+    expect(teacherWriteBlock).not.toContain('fetch(');
+    expect(teacherWriteBlock).not.toContain('GOOGLE_SHEETS_API_TOKEN');
+    expect(teacherWriteBlock).not.toContain('fallback');
+
+    const appContext = read('src/context/AppContext.tsx');
+    expect(appContext).toContain("callSupabaseWrite('supabase-teacher-create'");
+    expect(appContext).toContain("callSupabaseWrite('supabase-teacher-archive'");
+    expect(appContext).not.toContain('dataStore.teacherProfiles.create');
+    expect(appContext).not.toContain('dataStore.teacherProfiles.delete');
   });
 
   it('propagates notification read failures without overwriting cached notifications with an empty list', () => {

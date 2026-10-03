@@ -30,7 +30,15 @@ import {archiveResource, createResource, softDeleteResource, updateResource} fro
 import {readResourceTopics} from './_lib/supabaseResourceTopicsRepository.js';
 import {readSubjects} from './_lib/supabaseSubjectsRepository.js';
 import {createResourceTopic, deleteResourceTopic, updateResourceTopic} from './_lib/supabaseResourceTopicsRepository.js';
-import {createTeacher, archiveTeacher, reactivateTeacher, listArchivedTeachers, readTeacherDirectory, readTeacherProfiles} from './_lib/supabaseTeachersRepository.js';
+import {
+  archiveTeacher,
+  createTeacher,
+  listArchivedTeachers,
+  reactivateTeacher,
+  readTeacherDirectory,
+  readTeacherProfiles,
+  updateTeacher,
+} from './_lib/supabaseTeachersRepository.js';
 import {
   assignTeacherResource,
   deactivateTeacherResourceAssignment,
@@ -149,6 +157,7 @@ const SUPABASE_WRITE_ACTIONS = new Set([
   'supabase-teacher-create',
   'supabase-teacher-archive',
   'supabase-teacher-reactivate',
+  'supabase-teacher-update',
   'supabase-resource-create',
   'supabase-resource-archive',
   'supabase-resource-delete',
@@ -1005,6 +1014,20 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           await archiveTeacher(actorId, data.teacherId);
           return res.status(200).json({success: true, data: {teacherId: data.teacherId, archived: true}});
         }
+        if (specialAction === 'supabase-teacher-update') {
+          if (typeof data.teacherId !== 'string' || !data.teacherId.trim()) {
+            return res.status(400).json({success: false, error: 'teacherId zorunludur.'});
+          }
+          const branchSubjectId = data.branchSubjectId;
+          if (branchSubjectId !== null && typeof branchSubjectId !== 'string') {
+            return res.status(400).json({success: false, error: 'branchSubjectId geçersiz.'});
+          }
+          const normalizedBranchSubjectId = branchSubjectId === null ? null : String(branchSubjectId);
+          const teacher = await updateTeacher(actorId, data.teacherId, {
+            branchSubjectId: normalizedBranchSubjectId,
+          });
+          return res.status(200).json({success: true, data: {teacher}});
+        }
         if (specialAction === 'supabase-resource-create') {
           if (
             typeof data.subjectId !== 'string'
@@ -1369,6 +1392,80 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     } catch (error) {
       return res.status(error instanceof SupabaseActorAuthenticationError ? 403 : 502)
         .json({success: false, error: 'Teachers read failed.'});
+    }
+  }
+
+  if (body.entity === 'Ogretmenler'
+    && (body.action === 'create' || body.action === 'update' || body.action === 'delete')) {
+    const data = body.data && typeof body.data === 'object' && !Array.isArray(body.data)
+      ? body.data as Record<string, unknown>
+      : {};
+    try {
+      const adminActor = await requireSupabaseAdminActor(actorId);
+      if (body.action === 'create') {
+        if (
+          typeof data.email !== 'string'
+          || typeof data.fullName !== 'string'
+          || typeof data.initialPassword !== 'string'
+        ) {
+          return res.status(400).json({
+            success: false,
+            error: 'email, fullName ve initialPassword zorunludur.',
+          });
+        }
+        const teacher = await createTeacher(actorId, {
+          email: data.email,
+          fullName: data.fullName,
+          passwordHash: hashPbkdf2Password(data.initialPassword),
+          branchSubjectId: typeof data.branchSubjectId === 'string' ? data.branchSubjectId : undefined,
+        });
+        return res.status(200).json({
+          success: true,
+          data: {
+            teacher,
+            user: {
+              id: teacher.userId,
+              email: data.email,
+              fullName: data.fullName,
+              role: 'TEACHER',
+              organizationId: adminActor.organizationId,
+              isActive: true,
+              mustChangePassword: true,
+            },
+          },
+        });
+      }
+      if (typeof body.id !== 'string' || !body.id.trim()) {
+        return res.status(400).json({success: false, error: 'teacherId zorunludur.'});
+      }
+      if (body.action === 'update') {
+        const branchSubjectId = data.branchSubjectId;
+        if (branchSubjectId !== null && typeof branchSubjectId !== 'string') {
+          return res.status(400).json({success: false, error: 'branchSubjectId geçersiz.'});
+        }
+        const normalizedBranchSubjectId = branchSubjectId === null ? null : String(branchSubjectId);
+        const teacher = await updateTeacher(actorId, body.id, {
+          branchSubjectId: normalizedBranchSubjectId,
+        });
+        return res.status(200).json({success: true, data: teacher});
+      }
+      await archiveTeacher(actorId, body.id);
+      return res.status(200).json({success: true, data: {teacherId: body.id, archived: true}});
+    } catch (error) {
+      if (
+        error instanceof SupabaseActorAuthenticationError
+        || (error instanceof Error && error.message === 'ADMIN role required.')
+      ) {
+        return res.status(403).json({success: false, error: 'Bu işlem için ADMIN yetkisi gerekir.'});
+      }
+      const message = error instanceof Error ? error.message : '';
+      if (message.includes("was not found in the ADMIN's organization")) {
+        return res.status(404).json({success: false, error: 'Öğretmen bulunamadı.'});
+      }
+      if (message.includes('required') || message.includes('Only active') || message.includes('Subject was not found')) {
+        return res.status(400).json({success: false, error: 'Geçersiz öğretmen bilgisi.'});
+      }
+      return res.status(502).json({success: false, error: 'Supabase öğretmen işlemi tamamlanamadı.'});
     }
   }
 
