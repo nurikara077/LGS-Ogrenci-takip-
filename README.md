@@ -21,10 +21,20 @@ View your app in AI Studio: https://ai.studio/apps/e0acac7c-672b-4a70-a161-10da2
 
 ## Data Provider
 
-The default provider is `LocalStorageDataStore`. To use the Google Sheets integration, set
-`VITE_DATA_STORE_PROVIDER=GOOGLE_SHEETS` and define `GOOGLE_SHEETS_API_TOKEN` and
-`GOOGLE_SHEETS_API_URL` in Vercel. The token is injected only by the `/api/sheets` serverless
-function and is never included in the browser bundle.
+The default provider is `LocalStorageDataStore`. For the remote Supabase-backed
+application, retain `VITE_DATA_STORE_PROVIDER=GOOGLE_SHEETS`: this is a legacy
+provider name, not a Google transport. `/api/sheets` serves migrated Supabase
+operations; unhandled legacy operations now return HTTP 410 without forwarding.
+Normal application runtime does not require `GOOGLE_SHEETS_API_TOKEN`,
+`GOOGLE_SHEETS_API_URL`, or Apps Script actor assertions.
+
+Credential migration preflight remains available outside production to authenticated
+administrators and still requires its separate Sheets configuration. Production
+requests to that diagnostic return HTTP 410. Legacy comparison endpoints and the
+default Sheets-backed resource importer no longer work through the retired proxy;
+retain them only as historical/tooling code pending an explicit tooling migration.
+Do not unset the provider selector or remove deployed environment variables as part
+of this code cutover.
 
 ## Admin Authentication
 

@@ -137,13 +137,10 @@ describe('server-side first-login API guard', () => {
       headers: {cookie},
       body: {entity: 'Kurumlar', action: 'list', role: 'ADMIN', id: 'spoofed-user'},
     }, allowed);
-    expect(allowed.statusCode).toBe(200);
-    expect(fetchMock).toHaveBeenCalledTimes(1);
-    expect(fetchMock).toHaveBeenCalledWith(
-      expect.any(String),
-      expect.objectContaining({
-        body: expect.stringContaining(`"authenticatedUserId":"${userId}"`),
-      }),
-    );
+    expect(allowed.statusCode).toBe(410);
+    expect(allowed.body).toEqual({
+      success: false, error: 'Eski veri erişim işlemi artık desteklenmiyor.',
+    });
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 });

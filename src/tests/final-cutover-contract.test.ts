@@ -5,6 +5,22 @@ import {resolve} from 'node:path';
 const read = (relativePath: string) => readFileSync(resolve(process.cwd(), relativePath), 'utf8');
 
 describe('Final Supabase cutover: authorization and scope contracts', () => {
+  it('has no generic Apps Script transport or runtime Sheets configuration', () => {
+    const api = read('api/sheets.ts');
+    const executable = api.replace(/\/\/[^\n]*/g, '');
+    expect(executable).not.toMatch(/fetch\(|createActorAssertion|GOOGLE_SHEETS_API_TOKEN|GOOGLE_SHEETS_API_URL/);
+    expect(api).not.toContain('script.google.com');
+    expect(api).toContain("error: 'Eski veri erişim işlemi artık desteklenmiyor.'");
+    const diagnostic = api.slice(
+      api.indexOf("if (specialAction === 'authCredentialMigrationDiagnostic')"),
+      api.indexOf("if (specialAction === 'actorDiagnostic')"),
+    );
+    expect(diagnostic.indexOf("process.env.NODE_ENV === 'production'")).toBeLessThan(
+      diagnostic.indexOf('await runAuthCredentialMigrationPreflight()'),
+    );
+    expect(diagnostic).toContain('return res.status(410)');
+  });
+
   it('retires direct teacher archive execution before legacy setup while retaining the normal Supabase flow', () => {
     const api = read('api/sheets.ts');
     const start = api.indexOf("if (body.action === 'data-management-execute' && operation === 'TEACHER_ARCHIVE')");
@@ -13,7 +29,7 @@ describe('Final Supabase cutover: authorization and scope contracts', () => {
     expect(end).toBeGreaterThan(start);
     expect(api.slice(start, end)).toContain('return res.status(410)');
     expect(api.slice(start, end)).not.toMatch(/archiveTeacher\(|fetch\(|createActorAssertion/);
-    expect(api.indexOf('const token = process.env.GOOGLE_SHEETS_API_TOKEN')).toBeGreaterThan(end);
+    expect(api.indexOf("error: 'Eski veri erişim işlemi artık desteklenmiyor.'")).toBeGreaterThan(end);
 
     const app = read('src/context/AppContext.tsx');
     const execute = app.indexOf("if (operation === 'TEACHER_ARCHIVE')");
@@ -48,7 +64,7 @@ describe('Final Supabase cutover: authorization and scope contracts', () => {
     const block = api.slice(start, end);
     expect(start).toBeGreaterThan(-1);
     expect(end).toBeGreaterThan(start);
-    expect(api.indexOf('const token = process.env.GOOGLE_SHEETS_API_TOKEN')).toBeGreaterThan(end);
+    expect(api.indexOf("error: 'Eski veri erişim işlemi artık desteklenmiyor.'")).toBeGreaterThan(end);
     expect(block).toContain('await previewTeacherArchive(actorId, managementData.teacherId)');
     expect(block).toContain('return res.status(502)');
     expect(block).not.toMatch(/fetch\(|createActorAssertion|GOOGLE_SHEETS_API_TOKEN/);
@@ -142,7 +158,7 @@ describe('Final Supabase cutover: authorization and scope contracts', () => {
     const archiveStart = api.indexOf("if (specialAction === 'supabase-resource-archive')");
     const nextBranchStart = api.indexOf("if (specialAction === 'supabase-resource-topic-create')", archiveStart);
     const archiveBlock = api.slice(archiveStart, nextBranchStart);
-    const tokenStart = api.indexOf('const token = process.env.GOOGLE_SHEETS_API_TOKEN');
+    const tokenStart = api.indexOf("error: 'Eski veri erişim işlemi artık desteklenmiyor.'");
 
     expect(archiveStart).toBeGreaterThan(-1);
     expect(nextBranchStart).toBeGreaterThan(archiveStart);
@@ -175,7 +191,7 @@ describe('Final Supabase cutover: authorization and scope contracts', () => {
       teacherReadStart,
     );
     const teacherReadBlock = api.slice(teacherReadStart, nextBranchStart);
-    const tokenStart = api.indexOf('const token = process.env.GOOGLE_SHEETS_API_TOKEN');
+    const tokenStart = api.indexOf("error: 'Eski veri erişim işlemi artık desteklenmiyor.'");
 
     expect(teacherReadStart).toBeGreaterThan(-1);
     expect(nextBranchStart).toBeGreaterThan(teacherReadStart);
@@ -198,7 +214,7 @@ describe('Final Supabase cutover: authorization and scope contracts', () => {
       teacherWriteStart,
     );
     const teacherWriteBlock = api.slice(teacherWriteStart, nextBranchStart);
-    const tokenStart = api.indexOf('const token = process.env.GOOGLE_SHEETS_API_TOKEN');
+    const tokenStart = api.indexOf("error: 'Eski veri erişim işlemi artık desteklenmiyor.'");
 
     expect(teacherWriteStart).toBeGreaterThan(-1);
     expect(nextBranchStart).toBeGreaterThan(teacherWriteStart);
@@ -271,7 +287,7 @@ describe('Final Supabase cutover: authorization and scope contracts', () => {
     const src = read('api/sheets.ts');
     const weeklyStart = src.indexOf("if (body.entity === 'HaftalikPlanlar')");
     const snapshotStart = src.indexOf("if (specialAction === 'snapshot')", weeklyStart);
-    const tokenStart = src.indexOf("const token = process.env.GOOGLE_SHEETS_API_TOKEN");
+    const tokenStart = src.indexOf("error: 'Eski veri erişim işlemi artık desteklenmiyor.'");
     expect(weeklyStart).toBeGreaterThan(-1);
     expect(snapshotStart).toBeGreaterThan(weeklyStart);
     expect(tokenStart).toBeGreaterThan(snapshotStart);
@@ -338,7 +354,7 @@ describe('Final Supabase cutover: authorization and scope contracts', () => {
     const sheetsApi = read('api/sheets.ts');
     const auditStart = sheetsApi.indexOf("if (body.entity === 'IslemKayitlari')");
     const weeklyStart = sheetsApi.indexOf("if (body.entity === 'HaftalikPlanlar')", auditStart);
-    const tokenStart = sheetsApi.indexOf('const token = process.env.GOOGLE_SHEETS_API_TOKEN');
+    const tokenStart = sheetsApi.indexOf("error: 'Eski veri erişim işlemi artık desteklenmiyor.'");
     expect(auditStart).toBeGreaterThan(-1);
     expect(weeklyStart).toBeGreaterThan(auditStart);
     expect(tokenStart).toBeGreaterThan(weeklyStart);

@@ -313,7 +313,7 @@ describe('POST /api/sheets class resource assignment actions', () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it('keeps a normal Sheets action on the Apps Script proxy path', async () => {
+  it('retires generic organization reads without affecting class assignment routing', async () => {
     const fetchMock = vi.fn().mockResolvedValue({
       ok: true,
       status: 200,
@@ -325,9 +325,9 @@ describe('POST /api/sheets class resource assignment actions', () => {
 
     await handler(post({action: 'list', entity: 'Kurumlar'}), res);
 
-    expect(fetchMock).toHaveBeenCalledOnce();
+    expect(fetchMock).not.toHaveBeenCalled();
     expect(listClassResourceAssignmentsMock).not.toHaveBeenCalled();
-    expect(res.statusCode).toBe(200);
+    expect(res.statusCode).toBe(410);
   });
 
   it('replaces client task authorization with current Supabase class relations and assignments', async () => {

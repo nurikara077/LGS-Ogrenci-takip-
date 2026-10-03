@@ -170,14 +170,14 @@ describe('resources read routing', () => {
     expect(res.json).toHaveBeenCalledWith({success: false, error: 'Resource topics read failed.'});
   });
 
-  it('keeps resource writes on the existing Sheets path', async () => {
+  it('retires generic resource writes without contacting Sheets', async () => {
     vi.stubEnv('GOOGLE_SHEETS_API_TOKEN', 'test');
     vi.mocked(fetch).mockResolvedValue(new Response(JSON.stringify({success: true, data: {id: 'resource'}}),
       {headers: {'Content-Type': 'application/json'}}));
     const res = response();
     await handler({method: 'POST', body: {action: 'update', entity: 'Kaynaklar', id: 'resource', data: {title: 'Book'}}}, res);
-    expect(res.status).toHaveBeenCalledWith(200);
-    expect(fetch).toHaveBeenCalledOnce();
+    expect(res.status).toHaveBeenCalledWith(410);
+    expect(fetch).not.toHaveBeenCalled();
     expect(readResources).not.toHaveBeenCalled();
   });
 

@@ -1,5 +1,4 @@
 import {requireCompletedPasswordChange} from './_lib/firstLoginGuard.js';
-import {createActorAssertion} from './_lib/actorAssertion.js';
 import {
   createClassResourceAssignment,
   deactivateClassResourceAssignment,
@@ -111,8 +110,6 @@ type VercelResponse = {
   setHeader: (name: string, value: string) => void;
 };
 
-const DEFAULT_APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbyOm2HJzz8qXPW8XeM9zJDubo3qgzyw0vW0gSW-Y9WIktn99GkclK3Ko9eWXjfu_v18/exec';
-const SHEETS_REQUEST_TIMEOUT_MS = 15_000;
 const ALLOWED_ENTITIES = new Set([
   'Kurumlar', 'Kullanicilar', 'Ogrenciler', 'Ogretmenler', 'Siniflar', 'Dersler',
   'OgretmenSinifIliskileri', 'Kaynaklar', 'KaynakKonulari',
@@ -170,41 +167,6 @@ const SUPABASE_WRITE_ACTIONS = new Set([
   'supabase-student-profile-update',
 ]);
 const SUPABASE_TEACHER_READ_ACTIONS = new Set(['supabase-teacher-archived-list']);
-
-function errorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : 'Google Sheets servisine bağlanılamadı.';
-}
-function upstreamErrorMessage(payload: unknown): string | undefined {
-  if (!payload || typeof payload !== 'object') return undefined;
-  const record = payload as Record<string, unknown>;
-  for (const key of ['error', 'message', 'details']) {
-    const value = record[key];
-    if (typeof value === 'string' && value.trim()) return value.trim();
-    if (value && typeof value === 'object') {
-      const nested = upstreamErrorMessage(value);
-      if (nested) return nested;
-    }
-  }
-  return undefined;
-}
-
-function omitPasswordHash(value: unknown): unknown {
-  if (Array.isArray(value)) return value.map(omitPasswordHash);
-  if (!value || typeof value !== 'object') return value;
-  const sensitiveKeys = new Set([
-    'password', 'passwordHash', 'password_hash', 'passwordSalt', 'password_salt',
-    'auth_credentials', 'authCredentials', 'credential', 'credentials',
-    'accessToken', 'refreshToken', 'apiToken', 'token', 'tokens',
-    'secret', 'sessionSecret', 'resetSecret', 'resetToken',
-  ]);
-  const safeRecord = Object.fromEntries(
-    Object.entries(value as Record<string, unknown>)
-      .filter(([key]) => !sensitiveKeys.has(key))
-  );
-  return Object.fromEntries(
-    Object.entries(safeRecord).map(([key, nestedValue]) => [key, omitPasswordHash(nestedValue)])
-  );
-}
 
 function classResourceAssignmentErrorResponse(error: unknown, res: VercelResponse) {
   if (error instanceof SupabaseActorAuthenticationError) {
@@ -681,6 +643,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   }
   if (specialAction === 'authCredentialMigrationDiagnostic') {
     res.setHeader('Cache-Control', 'no-store');
+    if (process.env.NODE_ENV === 'production') {
+      return res.status(410).json({success: false, error: 'Credential preflight production ortamında desteklenmiyor.'});
+    }
     try {
       await requireSupabaseAdminActor(actorId);
       return res.status(200).json(await runAuthCredentialMigrationPreflight());
@@ -1658,159 +1623,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     }
   }
 
-  const token = process.env.GOOGLE_SHEETS_API_TOKEN;
-  if (!token) {
-    return res.status(500).json({ success: false, error: 'GOOGLE_SHEETS_API_TOKEN Vercel ortamında tanımlı değil.' });
-  }
-  let actorAssertion: string;
-  try {
-    actorAssertion = createActorAssertion(actorId);
-  } catch (error) {
-    return res.status(503).json({
-      success: false,
-      error: error instanceof Error ? error.message : 'Actor assertion yapılandırması eksik.',
-    });
-  }
-
-  let taskAuthorization: {
-    teacherClassRelations?: Awaited<ReturnType<typeof listAuthorizedTeacherClassRelations>>;
-    classResourceAssignments?: Awaited<ReturnType<typeof listClassResourceAssignments>>;
-    teacherStudentRelations?: Awaited<ReturnType<typeof listAuthorizedTeacherStudentRelations>>;
-    studentResourceAssignments?: Awaited<ReturnType<typeof listAuthorizedStudentResourceAssignments>>;
-    supabaseTasks?: Array<Record<string, unknown>>;
-    teacherProfile?: {
-      id: string;
-      organizationId: string;
-      userId: string;
-      branchSubjectId: string;
-    };
-  } | undefined;
-  let authorizedTeacherClassRelations:
-    Awaited<ReturnType<typeof listAuthorizedTeacherClassRelations>> | undefined;
-  let authorizedStudentResourceAssignments:
-    Awaited<ReturnType<typeof listAuthorizedStudentResourceAssignments>> | undefined;
-
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), SHEETS_REQUEST_TIMEOUT_MS);
-  try {
-    let teacherStudentRelations: Awaited<ReturnType<typeof listAuthorizedTeacherStudentRelations>> | undefined;
-    const studentScopedActions = new Set(['list', 'get', 'create', 'update', 'delete']);
-    const teacherClassScopeEntities = new Set([
-      'Ogrenciler',
-      'OgrenciKaynakAtamalari',
-      'HaftalikPlanlar',
-      'Gorevler',
-    ]);
-    const needsTeacherClassRelations =
-      typeof body.entity === 'string'
-      && teacherClassScopeEntities.has(body.entity)
-      && studentScopedActions.has(String(body.action));
-    if (needsTeacherClassRelations) {
-      try {
-        authorizedTeacherClassRelations = await listAuthorizedTeacherClassRelations(actorId);
-      } catch (error) {
-        return res.status(error instanceof SupabaseActorAuthenticationError ? 403 : 502)
-          .json({success: false, error: 'Teacher class relations read failed.'});
-      }
-      taskAuthorization = {
-        teacherClassRelations: authorizedTeacherClassRelations ?? [],
-      };
-    }
-
-    if (body.action === 'create' && body.entity === 'Gorevler') {
-      try {
-        authorizedStudentResourceAssignments = await listAuthorizedStudentResourceAssignments(actorId);
-      } catch (error) {
-        return res.status(error instanceof SupabaseActorAuthenticationError ? 403 : 502)
-          .json({success: false, error: 'Student resource assignments read failed.'});
-      }
-    }
-
-    if (body.entity === 'Gorevler' && studentScopedActions.has(String(body.action))) {
-      try {
-        const actor = await requireSupabaseActor(actorId);
-        if (actor.role === 'TEACHER') {
-          const teacherStudentScope = await getAuthorizedTeacherStudentScope(actor);
-          teacherStudentRelations = teacherStudentScope.relations;
-          taskAuthorization = {
-            ...taskAuthorization,
-            teacherStudentRelations,
-            teacherProfile: teacherStudentScope.teacherProfile,
-          };
-        }
-      } catch (error) {
-        return res.status(error instanceof SupabaseActorAuthenticationError ? 403 : 502)
-          .json({success: false, error: 'Teacher-student relations read failed.'});
-      }
-    }
-    if (body.action === 'create' && body.entity === 'Gorevler') {
-      // Replace all caller input with current server-authorized relation data.
-      const teacherRelations = authorizedTeacherClassRelations;
-      if (teacherRelations) {
-        taskAuthorization = {
-          ...taskAuthorization,
-          teacherClassRelations: teacherRelations,
-          classResourceAssignments: await listClassResourceAssignments(actorId),
-          teacherStudentRelations: teacherStudentRelations ?? [],
-          studentResourceAssignments: authorizedStudentResourceAssignments ?? [],
-          teacherProfile: taskAuthorization?.teacherProfile,
-        };
-      }
-    }
-    const upstream = await fetch(process.env.GOOGLE_SHEETS_API_URL || DEFAULT_APPS_SCRIPT_URL, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        action: body.action,
-        entity: body.entity,
-        id: body.id,
-        data: body.data,
-        scope: body.scope,
-        taskAuthorization,
-        authenticatedUserId: actorId,
-        actorAssertion,
-        token,
-      }),
-      signal: controller.signal,
-    });
-    const contentType = upstream.headers?.get('content-type') || '';
-    const text = await upstream.text();
-    if (contentType && !contentType.toLowerCase().includes('json')) {
-      return res.status(502).json({
-        success: false,
-        error: `Apps Script JSON yerine ${contentType} döndürdü (HTTP ${upstream.status}).`,
-        upstreamStatus: upstream.status,
-      });
-    }
-    if (!text.trim()) {
-      return res.status(502).json({
-        success: false,
-        error: `Apps Script boş yanıt döndürdü (HTTP ${upstream.status}).`,
-        upstreamStatus: upstream.status,
-      });
-    }
-    let payload: unknown;
-    try {
-      payload = JSON.parse(text);
-    } catch {
-      return res.status(502).json({ success: false, error: 'Apps Script geçerli JSON döndürmedi.' });
-    }
-    const upstreamFailed = !upstream.ok || (payload && typeof payload === 'object' && 'success' in payload && payload.success === false);
-    if (upstreamFailed) {
-      return res.status(upstream.ok ? 502 : upstream.status).json({
-        success: false,
-        error: upstreamErrorMessage(payload) || `Google Sheets isteği başarısız oldu (HTTP ${upstream.status}).`,
-        upstreamStatus: upstream.status,
-      });
-    }
-    const safePayload = omitPasswordHash(payload);
-    return res.status(200).json(safePayload);
-  } catch (error) {
-    if (error instanceof Error && error.name === 'AbortError') {
-      return res.status(504).json({ success: false, error: 'Google Sheets isteği zaman aşımına uğradı.' });
-    }
-    return res.status(502).json({ success: false, error: errorMessage(error) });
-  } finally {
-    clearTimeout(timeout);
-  }
+  return res.status(410).json({
+    success: false,
+    error: 'Eski veri erişim işlemi artık desteklenmiyor.',
+  });
 }

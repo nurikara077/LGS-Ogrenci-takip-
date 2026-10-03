@@ -721,7 +721,7 @@ describe('/api/sheets', () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it('supplies Supabase teacher-class scope to existing student-list authorization', async () => {
+  it('retires generic student listing without reading relations or forwarding a legacy scope', async () => {
     vi.stubEnv('GOOGLE_SHEETS_API_TOKEN', 'test-token');
     const relation = {
       id: 'relation-class-1',
@@ -743,11 +743,9 @@ describe('/api/sheets', () => {
     const result = response();
     await handler({method: 'POST', body: {action: 'list', entity: 'Ogrenciler'}}, result);
 
-    expect(result.statusCode).toBe(200);
-    expect(fetchMock).toHaveBeenCalledOnce();
-    const forwarded = JSON.parse(String((fetchMock.mock.calls[0] as unknown[])[1]
-      && ((fetchMock.mock.calls[0] as unknown[])[1] as {body?: string}).body));
-    expect(forwarded.taskAuthorization.teacherClassRelations).toEqual([relation]);
+    expect(result.statusCode).toBe(410);
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(listAuthorizedTeacherClassRelations).not.toHaveBeenCalled();
   });
 
   describe('scopedSnapshot is Supabase-only (zero Apps Script dependency)', () => {
@@ -1702,7 +1700,7 @@ describe('/api/sheets', () => {
     expect(deleteResourceTopic).toHaveBeenCalledWith('test-admin', 'topic-1');
   });
 
-  it('Apps Script hata mesajını HTTP status ile birlikte secret sızdırmadan iletir', async () => {
+  it('rejects legacy user creation instead of forwarding upstream errors or secrets', async () => {
     vi.stubEnv('GOOGLE_SHEETS_API_TOKEN', 'test-token');
     vi.stubEnv('GOOGLE_SHEETS_API_URL', 'https://example.test/apps-script');
     vi.stubGlobal('fetch', vi.fn(() => Promise.resolve({
@@ -1717,16 +1715,16 @@ describe('/api/sheets', () => {
       body: { action: 'create', entity: 'Kullanicilar', data: { id: 'u-1' } },
     }, result);
 
-    expect(result.statusCode).toBe(400);
+    expect(result.statusCode).toBe(410);
     expect(result.body).toEqual({
       success: false,
-      error: 'Kullanicilar sekmesi bulunamadı.',
-      upstreamStatus: 400,
+      error: 'Eski veri erişim işlemi artık desteklenmiyor.',
     });
+    expect(fetch).not.toHaveBeenCalled();
     expect(JSON.stringify(result.body)).not.toContain('test-token');
   });
 
-  it('Kullanicilar list ve get yanıtlarından camelCase ve snake_case password hash alanlarını çıkarır', async () => {
+  it('rejects legacy user reads instead of returning upstream credential fields', async () => {
     vi.stubEnv('GOOGLE_SHEETS_API_TOKEN', 'test-token');
     vi.stubGlobal('fetch', vi.fn(() => Promise.resolve({
       ok: true,
@@ -1750,10 +1748,11 @@ describe('/api/sheets', () => {
         }
       }, result);
 
-      expect(result.statusCode).toBe(200);
+      expect(result.statusCode).toBe(410);
       expect(JSON.stringify(result.body)).not.toContain('passwordHash');
       expect(JSON.stringify(result.body)).not.toContain('password_hash');
-      expect(result.body).toMatchObject({ success: true, data: [{ mustChangePassword: true }] });
+      expect(result.body).toEqual({success: false, error: 'Eski veri erişim işlemi artık desteklenmiyor.'});
+      expect(fetch).not.toHaveBeenCalled();
     }
   });
 
@@ -2201,7 +2200,7 @@ describe('/api/sheets', () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it('Apps Script HTML döndürürse 502 JSON hata üretir', async () => {
+  it('does not contact a legacy upstream even when it would return HTML', async () => {
     vi.stubEnv('GOOGLE_SHEETS_API_TOKEN', 'test-token');
     vi.stubGlobal('fetch', vi.fn(() => Promise.resolve({
       ok: true,
@@ -2213,12 +2212,12 @@ describe('/api/sheets', () => {
     const result = response();
     await handler({ method: 'POST', body: { action: 'list', entity: 'Kullanicilar' } }, result);
 
-    expect(result.statusCode).toBe(502);
+    expect(result.statusCode).toBe(410);
     expect(result.body).toEqual({
       success: false,
-      error: 'Apps Script JSON yerine text/html; charset=utf-8 döndürdü (HTTP 200).',
-      upstreamStatus: 200,
+      error: 'Eski veri erişim işlemi artık desteklenmiyor.',
     });
+    expect(fetch).not.toHaveBeenCalled();
   });
 
   it('task-list Supabase repository sonucunu Apps Script çağrısı olmadan döndürür', async () => {
@@ -2328,7 +2327,7 @@ describe('/api/sheets', () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it('Apps Script isteği iptal edilirse 504 timeout hatası üretir', async () => {
+  it('rejects legacy reads without starting a request that could time out', async () => {
     vi.stubEnv('GOOGLE_SHEETS_API_TOKEN', 'test-token');
     const abortError = new Error('aborted');
     abortError.name = 'AbortError';
@@ -2337,8 +2336,63 @@ describe('/api/sheets', () => {
     const result = response();
     await handler({ method: 'POST', body: { action: 'list', entity: 'Kullanicilar' } }, result);
 
-    expect(result.statusCode).toBe(504);
-    expect(result.body).toEqual({ success: false, error: 'Google Sheets isteği zaman aşımına uğradı.' });
+    expect(result.statusCode).toBe(410);
+    expect(result.body).toEqual({ success: false, error: 'Eski veri erişim işlemi artık desteklenmiyor.' });
+    expect(fetch).not.toHaveBeenCalled();
+  });
+});
+
+describe('Retired generic Sheets forwarding', () => {
+  const retiredRequests = [
+    ...['resource-delete-preview', 'resource-delete'].map((action) => ({action, entity: 'Kaynaklar', id: 'resource-1'})),
+    ...['Kaynaklar', 'KaynakKonulari'].flatMap((entity) =>
+      ['create', 'update', 'delete'].map((action) => ({action, entity, id: 'resource-1'}))),
+    ...['Kurumlar', 'Kullanicilar', 'Ogrenciler', 'Siniflar', 'Dersler'].flatMap((entity) =>
+      ['list', 'get', 'create', 'update', 'delete'].map((action) => ({action, entity, id: 'legacy-1'}))),
+  ];
+
+  it.each(retiredRequests)('fails closed for $action / $entity with no legacy configuration or mutation', async (body) => {
+    vi.stubEnv('GOOGLE_SHEETS_API_TOKEN', '');
+    vi.stubEnv('ACTOR_ASSERTION_SECRET', '');
+    const assertion = vi.spyOn(actorAssertion, 'createActorAssertion');
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+    try {
+      const result = response();
+      await handler({method: 'POST', body}, result);
+      expect(result.statusCode).toBe(410);
+      expect(result.body).toEqual({success: false, error: 'Eski veri erişim işlemi artık desteklenmiyor.'});
+      expect(assertion).not.toHaveBeenCalled();
+      expect(fetchMock).not.toHaveBeenCalled();
+      for (const mutation of [createResource, updateResource, archiveResource, softDeleteResource,
+        createResourceTopic, updateResourceTopic, deleteResourceTopic, createTeacher, archiveTeacher,
+        createSupabaseClass, updateSupabaseStudentProfile]) {
+        expect(mutation).not.toHaveBeenCalled();
+      }
+    } finally {
+      assertion.mockRestore();
+    }
+  });
+
+  it('cannot restore generic forwarding by providing working legacy configuration', async () => {
+    vi.stubEnv('GOOGLE_SHEETS_API_TOKEN', 'test-token');
+    vi.stubEnv('ACTOR_ASSERTION_SECRET', 'test-assertion-secret');
+    const assertion = vi.spyOn(actorAssertion, 'createActorAssertion');
+    const fetchMock = vi.fn(async () => ({
+      ok: true, status: 200, text: async () => JSON.stringify({success: true, data: []}),
+    }));
+    vi.stubGlobal('fetch', fetchMock);
+    try {
+      for (const body of retiredRequests) {
+        const result = response();
+        await handler({method: 'POST', body}, result);
+        expect(result.statusCode).toBe(410);
+      }
+      expect(assertion).not.toHaveBeenCalled();
+      expect(fetchMock).not.toHaveBeenCalled();
+    } finally {
+      assertion.mockRestore();
+    }
   });
 });
 

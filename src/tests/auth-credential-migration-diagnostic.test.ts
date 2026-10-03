@@ -44,9 +44,25 @@ function responseHarness() {
   return response;
 }
 
-afterEach(() => vi.clearAllMocks());
+afterEach(() => {
+  vi.clearAllMocks();
+  vi.unstubAllEnvs();
+});
 
 describe('auth credential migration diagnostic /api/sheets action', () => {
+  it('does not run Sheets preflight from a production request', async () => {
+    vi.stubEnv('NODE_ENV', 'production');
+    sessionUserIdMock.mockReturnValue('verified-admin-id');
+    const response = responseHarness();
+    await handler({
+      method: 'POST', body: {action: 'authCredentialMigrationDiagnostic'},
+      headers: {cookie: 'session-cookie'},
+    }, response);
+    expect(response.code).toBe(410);
+    expect(runPreflightMock).not.toHaveBeenCalled();
+    expect(queryMock.select).not.toHaveBeenCalled();
+  });
+
   it('verifies the session user from Supabase and returns only aggregate results', async () => {
     sessionUserIdMock.mockReturnValue('verified-admin-id');
     queryMock.select.mockReturnValue(queryMock);
