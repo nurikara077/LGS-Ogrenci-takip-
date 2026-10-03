@@ -2342,6 +2342,97 @@ describe('/api/sheets', () => {
   });
 });
 
+describe('Retired direct teacher archive execution', () => {
+  const request = {
+    method: 'POST',
+    body: {
+      action: 'data-management-execute',
+      entity: 'Ogretmenler',
+      data: {
+        operation: 'TEACHER_ARCHIVE', teacherId: 'foreign-teacher',
+        organization_id: 'foreign-org', confirmation: 'ÖĞRETMENİ ARŞİVLE', planToken: 'legacy-plan',
+      },
+    },
+  };
+
+  it.each(['', 'test-token'])('rejects execution without touching legacy infrastructure (token=%s)', async (token) => {
+    vi.stubEnv('GOOGLE_SHEETS_API_TOKEN', token);
+    vi.stubEnv('ACTOR_ASSERTION_SECRET', '');
+    const assertion = vi.spyOn(actorAssertion, 'createActorAssertion');
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+    try {
+      const result = response();
+      await handler(request, result);
+      expect(result.statusCode).toBe(410);
+      expect(result.body).toEqual({
+        success: false, error: 'Eski öğretmen arşiv yürütme işlemi artık desteklenmiyor.',
+      });
+      expect(assertion).not.toHaveBeenCalled();
+      expect(fetchMock).not.toHaveBeenCalled();
+      expect(archiveTeacher).not.toHaveBeenCalled();
+      expect(previewTeacherArchive).not.toHaveBeenCalled();
+      expect(executeTeacherStudentRelationCleanup).not.toHaveBeenCalled();
+      expect(archiveResource).not.toHaveBeenCalled();
+    } finally {
+      assertion.mockRestore();
+    }
+  });
+
+  it('requires authentication before returning the retired-route response', async () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+    const result = response();
+    await unauthenticatedHandler(request, result);
+    expect(result.statusCode).toBe(401);
+    expect(archiveTeacher).not.toHaveBeenCalled();
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('preserves normal Supabase teacher archive without legacy infrastructure', async () => {
+    vi.stubEnv('GOOGLE_SHEETS_API_TOKEN', '');
+    vi.stubEnv('ACTOR_ASSERTION_SECRET', '');
+    archiveTeacher.mockResolvedValueOnce(undefined);
+    const assertion = vi.spyOn(actorAssertion, 'createActorAssertion');
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+    try {
+      const result = response();
+      await handler({
+        method: 'POST',
+        body: {action: 'supabase-teacher-archive', data: {teacherId: 'teacher-1'}},
+      }, result);
+      expect(result.statusCode).toBe(200);
+      expect(archiveTeacher).toHaveBeenCalledExactlyOnceWith('test-admin', 'teacher-1');
+      expect(assertion).not.toHaveBeenCalled();
+      expect(fetchMock).not.toHaveBeenCalled();
+    } finally {
+      assertion.mockRestore();
+    }
+  });
+
+  it('keeps RESOURCE_ARCHIVE invalid before legacy infrastructure', async () => {
+    vi.stubEnv('GOOGLE_SHEETS_API_TOKEN', '');
+    const assertion = vi.spyOn(actorAssertion, 'createActorAssertion');
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+    try {
+      const result = response();
+      await handler({
+        method: 'POST',
+        body: {...request.body, entity: 'Kaynaklar', data: {operation: 'RESOURCE_ARCHIVE'}},
+      }, result);
+      expect(result.statusCode).toBe(400);
+      expect(result.body).toEqual({success: false, error: 'Geçersiz veri yönetimi işlemi.'});
+      expect(assertion).not.toHaveBeenCalled();
+      expect(fetchMock).not.toHaveBeenCalled();
+      expect(archiveResource).not.toHaveBeenCalled();
+    } finally {
+      assertion.mockRestore();
+    }
+  });
+});
+
 describe('Supabase teacher archive preview routing', () => {
   const request = {
     method: 'POST',

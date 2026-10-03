@@ -5,6 +5,26 @@ import {resolve} from 'node:path';
 const read = (relativePath: string) => readFileSync(resolve(process.cwd(), relativePath), 'utf8');
 
 describe('Final Supabase cutover: authorization and scope contracts', () => {
+  it('retires direct teacher archive execution before legacy setup while retaining the normal Supabase flow', () => {
+    const api = read('api/sheets.ts');
+    const start = api.indexOf("if (body.action === 'data-management-execute' && operation === 'TEACHER_ARCHIVE')");
+    const end = api.indexOf('if (isDataManagementRequest && !DATA_MANAGEMENT_OPERATIONS.has(operation))', start);
+    expect(start).toBeGreaterThan(api.indexOf('await requireCompletedPasswordChange(req, res)'));
+    expect(end).toBeGreaterThan(start);
+    expect(api.slice(start, end)).toContain('return res.status(410)');
+    expect(api.slice(start, end)).not.toMatch(/archiveTeacher\(|fetch\(|createActorAssertion/);
+    expect(api.indexOf('const token = process.env.GOOGLE_SHEETS_API_TOKEN')).toBeGreaterThan(end);
+
+    const app = read('src/context/AppContext.tsx');
+    const execute = app.indexOf("if (operation === 'TEACHER_ARCHIVE')");
+    const legacy = app.indexOf('const result = await dataStore.dataManagementExecute', execute);
+    expect(execute).toBeGreaterThan(-1);
+    expect(legacy).toBeGreaterThan(execute);
+    expect(app.slice(execute, legacy)).toContain("await archiveTeacher(teacherId ?? '')");
+    expect(app.slice(execute, legacy)).toContain('return {');
+    expect(app).toContain("await callSupabaseWrite('supabase-teacher-archive', { teacherId })");
+  });
+
   it('uses the authoritative task table for teacher preview and all task persistence paths', () => {
     const tasks = read('api/_lib/supabaseDailyTasksRepository.ts');
     const studyRecords = read('api/_lib/supabaseStudyRecordsRepository.ts');

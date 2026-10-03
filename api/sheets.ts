@@ -1238,6 +1238,12 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   const managementData = body?.data && typeof body.data === 'object' && !Array.isArray(body.data)
     ? body.data as Record<string, unknown>
     : {};
+  if (body.action === 'data-management-execute' && operation === 'TEACHER_ARCHIVE') {
+    return res.status(410).json({
+      success: false,
+      error: 'Eski öğretmen arşiv yürütme işlemi artık desteklenmiyor.',
+    });
+  }
   if (isDataManagementRequest && !DATA_MANAGEMENT_OPERATIONS.has(operation)) {
     return res.status(400).json({ success: false, error: 'Geçersiz veri yönetimi işlemi.' });
   }
