@@ -5,6 +5,27 @@ import {resolve} from 'node:path';
 const read = (relativePath: string) => readFileSync(resolve(process.cwd(), relativePath), 'utf8');
 
 describe('Final Supabase cutover: authorization and scope contracts', () => {
+  it('returns teacher archive preview through Supabase before legacy proxy setup', () => {
+    const api = read('api/sheets.ts');
+    const start = api.indexOf("if (body.action === 'data-management-preview' && operation === 'TEACHER_ARCHIVE')");
+    const end = api.indexOf("if (isDataManagementRequest && operation === 'STUDENT_RESOURCE_ASSIGNMENTS')", start);
+    const block = api.slice(start, end);
+    expect(start).toBeGreaterThan(-1);
+    expect(end).toBeGreaterThan(start);
+    expect(api.indexOf('const token = process.env.GOOGLE_SHEETS_API_TOKEN')).toBeGreaterThan(end);
+    expect(block).toContain('await previewTeacherArchive(actorId, managementData.teacherId)');
+    expect(block).toContain('return res.status(502)');
+    expect(block).not.toMatch(/fetch\(|createActorAssertion|GOOGLE_SHEETS_API_TOKEN/);
+
+    const repository = read('api/_lib/supabaseTeachersRepository.ts');
+    const preview = repository.slice(
+      repository.indexOf('export async function previewTeacherArchive'),
+      repository.indexOf('export async function archiveTeacher'),
+    );
+    expect(preview).toContain('await requireSupabaseAdminActor(sessionUserId)');
+    expect(preview).not.toMatch(/\.(update|insert|delete|upsert)\(/);
+    expect(preview).not.toContain("'completed_pages'");
+  });
   it('persists the DB-backed academic year and gates class creation behind the admin actor', () => {
     const src = read('api/_lib/supabaseClassesRepository.ts');
     const start = src.indexOf('export async function createSupabaseClass');

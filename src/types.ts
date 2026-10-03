@@ -153,7 +153,8 @@ export interface DataManagementPreview {
   studentIds?: string[];
   targetCount: number;
   protectedPrivateTutorCount: number;
-  protectedRecords: {
+  // Teacher archive uses teacherArchiveEffects instead of organization-wide counts.
+  protectedRecords?: {
     users: number;
     teachers: number;
     students: number;
@@ -166,6 +167,20 @@ export interface DataManagementPreview {
     studentResourceAssignments: number;
   };
   planToken: string;
+  teacherArchiveEffects?: {
+    deactivated: {
+      users: number;
+      teachers: number;
+      activeTeacherClassRelations: number;
+    };
+    preserved: {
+      activeInstitutionalRelations: number;
+      activePrivateTutorRelations: number;
+      activeTeacherResourceAssignments: number;
+      tasks: number;
+    };
+    completedPagesAttribution: 'UNAVAILABLE';
+  };
   dependencyCounts?: {
     user: number;
     teacherProfile: number;

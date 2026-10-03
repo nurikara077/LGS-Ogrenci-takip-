@@ -5,6 +5,8 @@ vi.mock('../../api/_lib/supabaseAuthRepository.js', async (importOriginal) => {
   return {...actual, findMustChangePasswordByUserId: async () => false};
 });
 import realHandler from '../../api/sheets';
+import * as actorAssertion from '../../api/_lib/actorAssertion';
+import {SupabaseActorAuthenticationError} from '../../api/_lib/supabaseActor.js';
 const {
   requireSupabaseActor,
   requireSupabaseAdminActor,
@@ -13,6 +15,7 @@ const {
   createTeacher,
   archiveTeacher,
   updateTeacher,
+  previewTeacherArchive,
   createResource,
   archiveResource,
   softDeleteResource,
@@ -76,6 +79,7 @@ const {
   createTeacher: vi.fn(),
   archiveTeacher: vi.fn(),
   updateTeacher: vi.fn(),
+  previewTeacherArchive: vi.fn(),
   createResource: vi.fn(),
   archiveResource: vi.fn(),
   softDeleteResource: vi.fn(),
@@ -255,7 +259,7 @@ vi.mock('../../api/_lib/supabaseActor.js', () => ({
   SupabaseActorAuthenticationError: class extends Error {},
 }));
 vi.mock('../../api/_lib/supabaseTeachersRepository.js', () => ({
-  readTeacherDirectory, readTeacherProfiles, createTeacher, archiveTeacher, updateTeacher,
+  readTeacherDirectory, readTeacherProfiles, createTeacher, archiveTeacher, updateTeacher, previewTeacherArchive,
 }));
 vi.mock('../../api/_lib/supabaseResourcesRepository.js', () => ({
   readResources, createResource, archiveResource, softDeleteResource, updateResource,
@@ -2338,6 +2342,104 @@ describe('/api/sheets', () => {
   });
 });
 
+describe('Supabase teacher archive preview routing', () => {
+  const request = {
+    method: 'POST',
+    body: {
+      action: 'data-management-preview',
+      entity: 'Ogretmenler',
+      data: {operation: 'TEACHER_ARCHIVE', teacherId: 'teacher-1', organization_id: 'foreign-org'},
+    },
+  };
+
+  it('returns canonical Supabase preview without a Sheets token, assertion, fetch or write', async () => {
+    vi.stubEnv('GOOGLE_SHEETS_API_TOKEN', '');
+    vi.stubEnv('ACTOR_ASSERTION_SECRET', '');
+    const assertion = vi.spyOn(actorAssertion, 'createActorAssertion');
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+    const preview = {
+      operation: 'TEACHER_ARCHIVE', organizationId: 'org-server', teacherId: 'teacher-1',
+      targetCount: 4, protectedPrivateTutorCount: 2, planToken: '',
+      teacherArchiveEffects: {
+        deactivated: {users: 1, teachers: 1, activeTeacherClassRelations: 2},
+        preserved: {activeInstitutionalRelations: 3, activePrivateTutorRelations: 2, activeTeacherResourceAssignments: 4, tasks: 5},
+        completedPagesAttribution: 'UNAVAILABLE',
+      },
+    };
+    previewTeacherArchive.mockResolvedValueOnce(preview);
+    const result = response();
+    try {
+      await handler(request, result);
+      expect(result.statusCode).toBe(200);
+      expect(result.body).toEqual({success: true, data: preview});
+      expect(previewTeacherArchive).toHaveBeenCalledExactlyOnceWith('test-admin', 'teacher-1');
+      expect(assertion).not.toHaveBeenCalled();
+      expect(fetchMock).not.toHaveBeenCalled();
+      expect(archiveTeacher).not.toHaveBeenCalled();
+      expect(updateTeacher).not.toHaveBeenCalled();
+      expect(createTeacher).not.toHaveBeenCalled();
+    } finally {
+      assertion.mockRestore();
+    }
+  });
+
+  it.each(['TEACHER', 'STUDENT'])('returns 403 for a %s management preview without legacy fallback', async () => {
+    previewTeacherArchive.mockRejectedValueOnce(new SupabaseActorAuthenticationError('ADMIN role required.'));
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+    const result = response();
+    await handler(request, result);
+    expect(result.statusCode).toBe(403);
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(archiveTeacher).not.toHaveBeenCalled();
+  });
+
+  it('returns 404 for a cross-tenant teacher without legacy fallback', async () => {
+    previewTeacherArchive.mockRejectedValueOnce(new Error("Teacher was not found in the ADMIN's organization."));
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+    const result = response();
+    await handler(request, result);
+    expect(result.statusCode).toBe(404);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('returns explicit failure even when a legacy endpoint/token is available', async () => {
+    vi.stubEnv('GOOGLE_SHEETS_API_TOKEN', 'test-token');
+    vi.stubEnv('GOOGLE_SHEETS_API_URL', 'https://example.test/apps-script');
+    previewTeacherArchive.mockRejectedValueOnce(new Error('private database detail'));
+    const assertion = vi.spyOn(actorAssertion, 'createActorAssertion');
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+    const result = response();
+    try {
+      await handler(request, result);
+      expect(result.statusCode).toBe(502);
+      expect(result.body).toEqual({success: false, error: 'Supabase öğretmen arşiv önizlemesi alınamadı.'});
+      expect(assertion).not.toHaveBeenCalled();
+      expect(fetchMock).not.toHaveBeenCalled();
+    } finally {
+      assertion.mockRestore();
+    }
+  });
+
+  it('rejects missing teacher IDs and mismatched entities before preview or legacy reads', async () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+    for (const body of [
+      {...request.body, data: {operation: 'TEACHER_ARCHIVE'}},
+      {...request.body, entity: 'Kullanicilar'},
+    ]) {
+      const result = response();
+      await handler({method: 'POST', body}, result);
+      expect(result.statusCode).toBe(400);
+    }
+    expect(previewTeacherArchive).not.toHaveBeenCalled();
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+});
+
 let testCookie = '';
 beforeEach(() => {
   vi.clearAllMocks();
@@ -2346,6 +2448,7 @@ beforeEach(() => {
   createTeacher.mockReset();
   archiveTeacher.mockReset();
   updateTeacher.mockReset();
+  previewTeacherArchive.mockReset();
   createResource.mockReset();
   archiveResource.mockReset();
   softDeleteResource.mockReset();

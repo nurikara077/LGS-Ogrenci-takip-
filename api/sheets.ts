@@ -34,6 +34,7 @@ import {
   archiveTeacher,
   createTeacher,
   listArchivedTeachers,
+  previewTeacherArchive,
   reactivateTeacher,
   readTeacherDirectory,
   readTeacherProfiles,
@@ -1251,6 +1252,31 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (body?.action === 'data-management-execute'
     && String(managementData.confirmation || '') !== DATA_MANAGEMENT_CONFIRMATIONS[operation]) {
     return res.status(400).json({ success: false, error: 'Onay metni hatalı.' });
+  }
+  if (body.action === 'data-management-preview' && operation === 'TEACHER_ARCHIVE') {
+    res.setHeader('Cache-Control', 'no-store');
+    if (typeof managementData.teacherId !== 'string' || !managementData.teacherId.trim()) {
+      return res.status(400).json({success: false, error: 'teacherId zorunludur.'});
+    }
+    try {
+      return res.status(200).json({
+        success: true,
+        data: await previewTeacherArchive(actorId, managementData.teacherId),
+      });
+    } catch (error) {
+      if (error instanceof SupabaseActorAuthenticationError) {
+        return res.status(403).json({success: false, error: 'Bu işlem için ADMIN yetkisi gerekir.'});
+      }
+      const message = error instanceof Error ? error.message : '';
+      if (message.includes("was not found in the ADMIN's organization")) {
+        return res.status(404).json({success: false, error: 'Öğretmen bulunamadı.'});
+      }
+      if (message.includes('Only active teachers')) {
+        return res.status(400).json({success: false, error: 'Yalnızca aktif öğretmenler arşivlenebilir.'});
+      }
+      console.error('SUPABASE_TEACHER_ARCHIVE_PREVIEW_FAILED');
+      return res.status(502).json({success: false, error: 'Supabase öğretmen arşiv önizlemesi alınamadı.'});
+    }
   }
   if (isDataManagementRequest && operation === 'STUDENT_RESOURCE_ASSIGNMENTS') {
     res.setHeader('Cache-Control', 'no-store');

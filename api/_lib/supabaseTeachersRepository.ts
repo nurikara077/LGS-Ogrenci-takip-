@@ -1,4 +1,4 @@
-import type {TeacherProfile, User} from '../../src/types.js';
+import type {DataManagementPreview, TeacherProfile, User} from '../../src/types.js';
 import {requireSupabaseAdminActor, type SupabaseActor} from './supabaseActor.js';
 import {getSupabaseServerClient} from './supabase.js';
 import type {ComparableTeacher} from './compareTeachers.js';
@@ -415,6 +415,74 @@ async function restoreTeacherRelations(
       throw new Error('Teacher assignment rollback failed.');
     }
   }
+}
+
+export async function previewTeacherArchive(
+  sessionUserId: string,
+  teacherId: string,
+): Promise<DataManagementPreview> {
+  const actor = await requireSupabaseAdminActor(sessionUserId);
+  const profile = await teacherProfileForAdmin(actor, requiredValue(teacherId, 'teacherId'));
+  const supabase = getSupabaseServerClient();
+  const {data: account, error: accountError} = await supabase
+    .from('users')
+    .select('id,organization_id,role,is_active')
+    .eq('id', profile.user_id)
+    .eq('organization_id', actor.organizationId)
+    .maybeSingle();
+  if (accountError) throw new Error('Teacher account lookup failed.');
+  if (!isRecord(account)
+    || account.id !== profile.user_id
+    || account.organization_id !== actor.organizationId
+    || account.role !== 'TEACHER'
+    || typeof account.is_active !== 'boolean') {
+    throw new Error("Teacher account was not found in the ADMIN's organization.");
+  }
+  if (!profile.is_active || account.is_active !== true) {
+    throw new Error('Only active teachers can be archived.');
+  }
+
+  const countForTeacher = (
+    table: 'teacher_class_relations' | 'teacher_student_relations' | 'teacher_resource_assignments' | 'daily_tasks',
+  ) => supabase.from(table)
+    .select('id', {count: 'exact', head: true})
+    .eq('organization_id', actor.organizationId)
+    .eq('teacher_id', profile.id);
+  const counts = await Promise.all([
+    countForTeacher('teacher_class_relations').eq('is_active', true),
+    countForTeacher('teacher_student_relations').eq('is_active', true).eq('relation_type', 'INSTITUTIONAL'),
+    countForTeacher('teacher_student_relations').eq('is_active', true).eq('relation_type', 'PRIVATE_TUTOR'),
+    countForTeacher('teacher_resource_assignments').eq('is_active', true),
+    countForTeacher('daily_tasks'),
+  ]);
+  const [classRelations, institutionalRelations, privateTutorRelations, resourceAssignments, tasks] =
+    counts.map(({count, error}) => {
+      if (error || typeof count !== 'number' || !Number.isSafeInteger(count) || count < 0) {
+        throw new Error('Teacher archive preview dependency count failed.');
+      }
+      return count;
+    });
+
+  return {
+    operation: 'TEACHER_ARCHIVE',
+    organizationId: actor.organizationId,
+    teacherId: profile.id,
+    targetCount: 2 + classRelations,
+    protectedPrivateTutorCount: privateTutorRelations,
+    // Archive execution does not consume a preview token; this is an advisory read.
+    planToken: '',
+    teacherArchiveEffects: {
+      deactivated: {users: 1, teachers: 1, activeTeacherClassRelations: classRelations},
+      preserved: {
+        activeInstitutionalRelations: institutionalRelations,
+        activePrivateTutorRelations: privateTutorRelations,
+        activeTeacherResourceAssignments: resourceAssignments,
+        tasks,
+      },
+      completedPagesAttribution: 'UNAVAILABLE',
+    },
+    blocked: false,
+  };
 }
 
 export async function archiveTeacher(
