@@ -2326,18 +2326,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const res = resources.find((r) => r.id === resourceId);
     if (!res) throw new Error('Kaynak bulunamadı.');
 
-    const nowStr = new Date().toISOString();
-    const updatedRes: Resource = {
-      ...res,
-      isArchived: true,
-      status: 'ARCHIVED',
-      updatedAt: nowStr,
-    };
-
-    const persistedResource = IS_GOOGLE_SHEETS_PROVIDER
-      ? await dataStore.resources.archive(resourceId)
-      : updatedRes;
-    if (IS_GOOGLE_SHEETS_PROVIDER) markGoogleSnapshotDirty();
+    const result = await callSupabaseWrite('supabase-resource-archive', {resourceId});
+    const persistedResource = result.resource as Resource;
     setResources((prev) => prev.map((resource) => (resource.id === resourceId ? persistedResource : resource)));
 
     addAuditLog({

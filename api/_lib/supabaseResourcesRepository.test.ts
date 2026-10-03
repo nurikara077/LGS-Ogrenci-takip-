@@ -9,7 +9,7 @@ const {client, query, actor, adminActor} = vi.hoisted(() => {
 });
 vi.mock('./supabase.js', () => ({getSupabaseServerClient: () => client}));
 vi.mock('./supabaseActor.js', () => ({requireSupabaseActor: actor, requireSupabaseAdminActor: adminActor}));
-import {readResources, softDeleteResource} from './supabaseResourcesRepository.js';
+import {archiveResource, readResources, softDeleteResource} from './supabaseResourcesRepository.js';
 
 beforeEach(() => {
   vi.resetAllMocks();
@@ -128,5 +128,101 @@ describe('resources READ repository', () => {
     expect(query.eq).toHaveBeenCalledWith('id', 'resource-1');
     expect(query.eq).toHaveBeenCalledWith('organization_id', 'org-server');
     expect(query.delete).not.toHaveBeenCalled();
+  });
+
+  it('archives in the ADMIN tenant and returns the canonical database resource', async () => {
+    const active = {
+      id: 'resource-1', organization_id: 'org-server', subject_id: 'subject-1',
+      name: 'Book', publisher: 'Publisher', total_pages: 200, image_url: null,
+      is_archived: false, is_deleted: false,
+      created_at: '2026-01-01', updated_at: '2026-01-02',
+    };
+    const archived = {...active, is_archived: true, updated_at: '2026-01-03'};
+    query.maybeSingle
+      .mockResolvedValueOnce({data: active, error: null})
+      .mockResolvedValueOnce({data: archived, error: null});
+
+    await expect(archiveResource('admin-session', 'resource-1')).resolves.toEqual(expect.objectContaining({
+      id: 'resource-1',
+      organizationId: 'org-server',
+      isArchived: true,
+      isDeleted: false,
+      status: 'ARCHIVED',
+      updatedAt: '2026-01-03',
+    }));
+
+    expect(adminActor).toHaveBeenCalledWith('admin-session');
+    expect(query.eq).toHaveBeenCalledWith('id', 'resource-1');
+    expect(query.eq).toHaveBeenCalledWith('organization_id', 'org-server');
+    expect(query.eq.mock.calls.filter(
+      ([column, value]) => column === 'organization_id' && value === 'org-server',
+    )).toHaveLength(2);
+    expect(query.eq).toHaveBeenCalledWith('is_deleted', false);
+    expect(query.update).toHaveBeenCalledWith({is_archived: true});
+    expect(query.delete).not.toHaveBeenCalled();
+  });
+
+  it('rejects absent, foreign, and deleted resources without issuing an archive update', async () => {
+    query.maybeSingle.mockResolvedValueOnce({data: null, error: null});
+    await expect(archiveResource('admin-session', 'missing')).rejects.toThrow(
+      "Resource was not found in the ADMIN's organization.",
+    );
+    expect(query.eq.mock.calls.filter(
+      ([column, value]) => column === 'organization_id' && value === 'org-server',
+    )).toHaveLength(1);
+    expect(query.update).not.toHaveBeenCalled();
+
+    query.maybeSingle.mockResolvedValueOnce({data: {
+      id: 'deleted-resource', organization_id: 'org-server', subject_id: null,
+      name: 'Deleted', publisher: null, total_pages: null, image_url: null,
+      is_archived: true, is_deleted: true,
+      created_at: '2026-01-01', updated_at: '2026-01-02',
+    }, error: null});
+    await expect(archiveResource('admin-session', 'deleted-resource')).rejects.toThrow(
+      'Deleted resources cannot be archived.',
+    );
+    expect(query.eq.mock.calls.filter(
+      ([column, value]) => column === 'organization_id' && value === 'org-server',
+    )).toHaveLength(2);
+    expect(query.update).not.toHaveBeenCalled();
+  });
+
+  it('returns an already archived canonical row without writing it again', async () => {
+    query.maybeSingle.mockResolvedValueOnce({data: {
+      id: 'resource-1', organization_id: 'org-server', subject_id: 'subject-1',
+      name: 'Archived book', publisher: null, total_pages: 120, image_url: null,
+      is_archived: true, is_deleted: false,
+      created_at: '2026-01-01', updated_at: '2026-01-03',
+    }, error: null});
+
+    await expect(archiveResource('admin-session', 'resource-1')).resolves.toEqual(expect.objectContaining({
+      id: 'resource-1',
+      isArchived: true,
+      status: 'ARCHIVED',
+      updatedAt: '2026-01-03',
+    }));
+    expect(query.update).not.toHaveBeenCalled();
+  });
+
+  it('fails closed when archive authorization, lookup, or update fails', async () => {
+    adminActor.mockRejectedValueOnce(new Error('ADMIN role required.'));
+    await expect(archiveResource('teacher-session', 'resource-1')).rejects.toThrow('ADMIN role required.');
+    expect(client.from).not.toHaveBeenCalled();
+
+    adminActor.mockResolvedValue({organizationId: 'org-server'});
+    query.maybeSingle.mockResolvedValueOnce({data: null, error: {message: 'private detail'}});
+    await expect(archiveResource('admin-session', 'resource-1')).rejects.toThrow(
+      'Resource archive lookup failed.',
+    );
+
+    query.maybeSingle
+      .mockResolvedValueOnce({data: {
+        id: 'resource-1', organization_id: 'org-server', subject_id: null,
+        name: 'Book', publisher: null, total_pages: null, image_url: null,
+        is_archived: false, is_deleted: false,
+        created_at: '2026-01-01', updated_at: '2026-01-02',
+      }, error: null})
+      .mockResolvedValueOnce({data: null, error: {message: 'private detail'}});
+    await expect(archiveResource('admin-session', 'resource-1')).rejects.toThrow('Resource archive failed.');
   });
 });

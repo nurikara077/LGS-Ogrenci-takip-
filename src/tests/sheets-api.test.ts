@@ -13,6 +13,7 @@ const {
   createTeacher,
   archiveTeacher,
   createResource,
+  archiveResource,
   softDeleteResource,
   createResourceTopic,
   updateResource,
@@ -74,6 +75,7 @@ const {
   createTeacher: vi.fn(),
   archiveTeacher: vi.fn(),
   createResource: vi.fn(),
+  archiveResource: vi.fn(),
   softDeleteResource: vi.fn(),
   createResourceTopic: vi.fn(),
   updateResource: vi.fn(),
@@ -254,7 +256,7 @@ vi.mock('../../api/_lib/supabaseTeachersRepository.js', () => ({
   readTeacherDirectory, readTeacherProfiles, createTeacher, archiveTeacher,
 }));
 vi.mock('../../api/_lib/supabaseResourcesRepository.js', () => ({
-  readResources, createResource, softDeleteResource, updateResource,
+  readResources, createResource, archiveResource, softDeleteResource, updateResource,
 }));
 vi.mock('../../api/_lib/supabaseResourceTopicsRepository.js', () => ({
   readResourceTopics, createResourceTopic, updateResourceTopic, deleteResourceTopic,
@@ -1480,6 +1482,7 @@ describe('/api/sheets', () => {
     'supabase-teacher-create',
     'supabase-teacher-archive',
     'supabase-resource-create',
+    'supabase-resource-archive',
     'supabase-resource-delete',
   ])('%s unauthenticated isteği reddeder', async (action) => {
     const result = response();
@@ -1509,14 +1512,17 @@ describe('/api/sheets', () => {
     expect(JSON.stringify(result.body)).not.toContain('passwordHash');
   });
 
-  it('non-ADMIN repository authorization is returned as forbidden', async () => {
+  it.each([
+    ['supabase-resource-delete', softDeleteResource],
+    ['supabase-resource-archive', archiveResource],
+  ])('non-ADMIN %s authorization is returned as forbidden', async (action, repository) => {
     requireSupabaseAdminActor.mockRejectedValue(new Error('ADMIN role required.'));
     const result = response();
     await handler({method: 'POST', body: {
-      action: 'supabase-resource-delete', data: {resourceId: 'resource-1'},
+      action, data: {resourceId: 'resource-1'},
     }}, result);
     expect(result.statusCode).toBe(403);
-    expect(softDeleteResource).not.toHaveBeenCalled();
+    expect(repository).not.toHaveBeenCalled();
   });
 
   it('teacher archive and resource actions call repositories and hide repository errors', async () => {
@@ -1551,6 +1557,65 @@ describe('/api/sheets', () => {
     expect(deleteResult.statusCode).toBe(502);
     expect(deleteResult.body).toEqual({success: false, error: 'Supabase write işlemi tamamlanamadı.'});
     expect(JSON.stringify(deleteResult.body)).not.toContain('private database detail');
+  });
+
+  it('archives a resource through Supabase without token, actor assertion, or Apps Script fallback', async () => {
+    vi.stubEnv('GOOGLE_SHEETS_API_TOKEN', '');
+    vi.stubEnv('ACTOR_ASSERTION_SECRET', '');
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+    const persisted = {
+      id: 'resource-1', organizationId: 'org-server', subjectId: 'subject-1',
+      title: 'Book', publisher: 'Publisher', totalPages: 100, startPage: 1, endPage: 100,
+      status: 'ARCHIVED', isArchived: true, isDeleted: false,
+      createdAt: '2026-01-01', updatedAt: '2026-01-02',
+    };
+    archiveResource.mockResolvedValue(persisted);
+
+    const result = response();
+    await handler({method: 'POST', body: {
+      action: 'supabase-resource-archive',
+      data: {resourceId: 'resource-1', organizationId: 'forged-org', role: 'ADMIN'},
+    }}, result);
+
+    expect(result.statusCode).toBe(200);
+    expect(result.body).toEqual({success: true, data: {resource: persisted}});
+    expect(archiveResource).toHaveBeenCalledWith('test-admin', 'resource-1');
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('returns archive errors without falling back to Apps Script', async () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+    archiveResource.mockRejectedValueOnce(new Error('private database detail'));
+
+    const result = response();
+    await handler({method: 'POST', body: {
+      action: 'supabase-resource-archive', data: {resourceId: 'resource-1'},
+    }}, result);
+
+    expect(result.statusCode).toBe(502);
+    expect(result.body).toEqual({success: false, error: 'Supabase write işlemi tamamlanamadı.'});
+    expect(JSON.stringify(result.body)).not.toContain('private database detail');
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    [new Error("Resource was not found in the ADMIN's organization."), 404, 'Kaynak bulunamadı.'],
+    [new Error('Deleted resources cannot be archived.'), 409, 'Silinmiş kaynak arşivlenemez.'],
+  ])('handles missing and deleted archive targets safely', async (error, status, message) => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+    archiveResource.mockRejectedValueOnce(error);
+
+    const result = response();
+    await handler({method: 'POST', body: {
+      action: 'supabase-resource-archive', data: {resourceId: 'resource-1'},
+    }}, result);
+
+    expect(result.statusCode).toBe(status);
+    expect(result.body).toEqual({success: false, error: message});
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it('ana yönetici kullanıcısının delete isteğini Apps Script’e göndermeden reddeder', async () => {
@@ -2087,6 +2152,7 @@ beforeEach(() => {
   createTeacher.mockReset();
   archiveTeacher.mockReset();
   createResource.mockReset();
+  archiveResource.mockReset();
   softDeleteResource.mockReset();
   createResourceTopic.mockReset();
   readTeacherProfiles.mockReset();

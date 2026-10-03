@@ -70,12 +70,41 @@ describe('Final Supabase cutover: authorization and scope contracts', () => {
     const writeActionsBlock = src.slice(writeActionsStart, writeActionsStart + 1500);
     expect(writeActionsBlock).toContain("'supabase-class-create'");
     expect(writeActionsBlock).toContain("'supabase-student-profile-update'");
+    expect(writeActionsBlock).toContain("'supabase-resource-archive'");
 
     // Notifications are created/read by any authenticated role (teacher <-> student),
     // so they must NOT be folded into the ADMIN-only SUPABASE_WRITE_ACTIONS block.
     expect(writeActionsBlock).not.toContain("'notification-create'");
     const notificationBlockStart = src.indexOf("specialAction.startsWith('notification-')");
     expect(notificationBlockStart).toBeGreaterThan(-1);
+  });
+
+  it('runs resource archive as a Supabase-only early return and applies the canonical server result', () => {
+    const api = read('api/sheets.ts');
+    const archiveStart = api.indexOf("if (specialAction === 'supabase-resource-archive')");
+    const nextBranchStart = api.indexOf("if (specialAction === 'supabase-resource-topic-create')", archiveStart);
+    const archiveBlock = api.slice(archiveStart, nextBranchStart);
+    const tokenStart = api.indexOf('const token = process.env.GOOGLE_SHEETS_API_TOKEN');
+
+    expect(archiveStart).toBeGreaterThan(-1);
+    expect(nextBranchStart).toBeGreaterThan(archiveStart);
+    expect(tokenStart).toBeGreaterThan(nextBranchStart);
+    expect(archiveBlock).toContain('await archiveResource(actorId, data.resourceId)');
+    expect(archiveBlock).toContain('return res.status(200)');
+    expect(archiveBlock).not.toContain('createActorAssertion');
+    expect(archiveBlock).not.toContain('fetch(');
+    expect(archiveBlock).not.toContain('GOOGLE_SHEETS_API_TOKEN');
+
+    const appContext = read('src/context/AppContext.tsx');
+    const contextStart = appContext.indexOf('const archiveResource = async');
+    const contextEnd = appContext.indexOf('const dataManagementPreview', contextStart);
+    const contextBlock = appContext.slice(contextStart, contextEnd);
+    expect(contextBlock).toContain("callSupabaseWrite('supabase-resource-archive', {resourceId})");
+    expect(contextBlock).toContain('result.resource as Resource');
+    expect(contextBlock).toContain('setResources(');
+    expect(contextBlock).toContain("action: 'RESOURCE_ARCHIVED'");
+    expect(contextBlock).not.toContain('dataStore.resources.archive');
+    expect(contextBlock).not.toContain('markGoogleSnapshotDirty');
   });
 
   it('propagates notification read failures without overwriting cached notifications with an empty list', () => {

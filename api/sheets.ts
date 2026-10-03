@@ -26,7 +26,7 @@ import {
   SupabaseActorAuthenticationError,
 } from './_lib/supabaseActor.js';
 import {readResources} from './_lib/supabaseResourcesRepository.js';
-import {createResource, softDeleteResource, updateResource} from './_lib/supabaseResourcesRepository.js';
+import {archiveResource, createResource, softDeleteResource, updateResource} from './_lib/supabaseResourcesRepository.js';
 import {readResourceTopics} from './_lib/supabaseResourceTopicsRepository.js';
 import {readSubjects} from './_lib/supabaseSubjectsRepository.js';
 import {createResourceTopic, deleteResourceTopic, updateResourceTopic} from './_lib/supabaseResourceTopicsRepository.js';
@@ -150,6 +150,7 @@ const SUPABASE_WRITE_ACTIONS = new Set([
   'supabase-teacher-archive',
   'supabase-teacher-reactivate',
   'supabase-resource-create',
+  'supabase-resource-archive',
   'supabase-resource-delete',
   'supabase-resource-update',
   'supabase-resource-topic-create',
@@ -1058,6 +1059,13 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           });
           return res.status(200).json({success: true, data: {resource}});
         }
+        if (specialAction === 'supabase-resource-archive') {
+          if (typeof data.resourceId !== 'string' || !data.resourceId.trim()) {
+            return res.status(400).json({success: false, error: 'resourceId zorunludur.'});
+          }
+          const resource = await archiveResource(actorId, data.resourceId);
+          return res.status(200).json({success: true, data: {resource}});
+        }
         if (specialAction === 'supabase-resource-topic-create') {
           if (typeof data.resourceId !== 'string' || typeof data.title !== 'string'
             || typeof data.startPage !== 'number' || typeof data.endPage !== 'number') {
@@ -1148,6 +1156,13 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         }
         if (error instanceof ClassCreationError || error instanceof StudentCreationRequestError) {
           return res.status(error.statusCode).json({success: false, error: error.message});
+        }
+        const message = error instanceof Error ? error.message : '';
+        if (message.includes('Resource was not found')) {
+          return res.status(404).json({success: false, error: 'Kaynak bulunamadı.'});
+        }
+        if (message === 'Deleted resources cannot be archived.') {
+          return res.status(409).json({success: false, error: 'Silinmiş kaynak arşivlenemez.'});
         }
         return res.status(502).json({success: false, error: 'Supabase write işlemi tamamlanamadı.'});
       }

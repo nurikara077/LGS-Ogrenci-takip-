@@ -187,6 +187,40 @@ export async function softDeleteResource(
   if (result.error) throw new Error('Resource deletion failed.');
 }
 
+export async function archiveResource(
+  sessionUserId: string,
+  resourceId: string,
+): Promise<Resource> {
+  const actor = await requireSupabaseAdminActor(sessionUserId);
+  const id = requiredValue(resourceId, 'resourceId');
+  const supabase = getSupabaseServerClient();
+  const existing = await supabase
+    .from('resources')
+    .select('id,organization_id,subject_id,name,publisher,total_pages,image_url,is_archived,is_deleted,created_at,updated_at')
+    .eq('id', id)
+    .eq('organization_id', actor.organizationId)
+    .maybeSingle();
+  if (existing.error) throw new Error('Resource archive lookup failed.');
+  if (!existing.data || existing.data.organization_id !== actor.organizationId) {
+    throw new Error("Resource was not found in the ADMIN's organization.");
+  }
+  if (existing.data.is_deleted === true) {
+    throw new Error('Deleted resources cannot be archived.');
+  }
+  if (existing.data.is_archived === true) return mapResource(existing.data as ResourceRow);
+
+  const result = await supabase
+    .from('resources')
+    .update({is_archived: true})
+    .eq('id', id)
+    .eq('organization_id', actor.organizationId)
+    .eq('is_deleted', false)
+    .select('id,organization_id,subject_id,name,publisher,total_pages,image_url,is_archived,is_deleted,created_at,updated_at')
+    .maybeSingle();
+  if (result.error || !result.data) throw new Error('Resource archive failed.');
+  return mapResource(result.data as ResourceRow);
+}
+
 export async function updateResource(
   sessionUserId: string,
   resourceId: string,
