@@ -135,6 +135,7 @@ interface AppContextType {
     fullName: string;
     email?: string;
     phone?: string;
+    parentPhone?: string;
     classId?: string;
     studentNumber?: string;
     notes?: string;
@@ -150,7 +151,13 @@ interface AppContextType {
   archiveTeacher: (teacherId: string) => Promise<void>;
   refreshArchivedTeachers: () => Promise<void>;
   reactivateTeacher: (teacherId: string) => Promise<void>;
-  updateStudentProfile: (studentId: string, updates: Partial<StudentProfile>) => Promise<void>;
+  updateStudentProfile: (studentId: string, updates: {
+    classId?: string | null;
+    studentNumber?: string;
+    phone?: string | null;
+    parentPhone?: string | null;
+    notes?: string | null;
+  }) => Promise<void>;
   assignTeacherToStudent: (teacherId: string, studentId: string) => Promise<TeacherStudentRelation>;
   unassignTeacherFromStudent: (relationId: string) => Promise<void>;
 
@@ -1881,6 +1888,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     fullName: string;
     email?: string;
     phone?: string;
+    parentPhone?: string;
     classId?: string;
     studentNumber?: string;
     notes?: string;
@@ -1928,6 +1936,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     fullName: string;
     email?: string;
     phone?: string;
+    parentPhone?: string;
     classId?: string;
     studentNumber?: string;
     notes?: string;
@@ -1964,6 +1973,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         fullName: trimmedFullName,
         email: data.email ? normalizeEmail(data.email) : undefined,
         phone: data.phone,
+        parentPhone: data.parentPhone,
         classId: data.isIndependent ? undefined : data.classId,
         studentNumber: data.studentNumber || `${Math.floor(100 + Math.random() * 900)}`,
         notes: data.notes,
@@ -4334,9 +4344,19 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     })();
   };
 
-  const updateStudentProfile = async (studentId: string, updates: Partial<StudentProfile>): Promise<void> => {
+  const updateStudentProfile = async (studentId: string, updates: {
+    classId?: string | null;
+    studentNumber?: string;
+    phone?: string | null;
+    parentPhone?: string | null;
+    notes?: string | null;
+  }): Promise<void> => {
     const unsupportedFields = Object.keys(updates).filter((key) =>
-      key !== 'classId' && key !== 'studentNumber');
+      key !== 'classId'
+      && key !== 'studentNumber'
+      && key !== 'phone'
+      && key !== 'parentPhone'
+      && key !== 'notes');
     if (unsupportedFields.length > 0) {
       const error = new Error(`Desteklenmeyen öğrenci profil alanları: ${unsupportedFields.join(', ')}.`);
       setDataStoreError(error.message);
@@ -4347,11 +4367,19 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         studentId,
         classId: updates.classId === undefined ? undefined : (updates.classId ?? null),
         studentNumber: updates.studentNumber,
+        phone: updates.phone,
+        parentPhone: updates.parentPhone,
+        notes: updates.notes,
       });
       const persistedProfile = result.studentProfile as StudentProfile;
       setStudentProfiles((prev) => prev.map((student) => student.id === studentId
         ? {...student, ...persistedProfile}
         : student));
+      if (Object.prototype.hasOwnProperty.call(result, 'phone')) {
+        setUsers((prev) => prev.map((user) => user.id === persistedProfile.userId
+          ? {...user, phone: typeof result.phone === 'string' ? result.phone : undefined}
+          : user));
+      }
     } catch (error: unknown) {
       setDataStoreError(error instanceof Error ? error.message : 'Öğrenci kaydı güncellenemedi.');
       throw error;

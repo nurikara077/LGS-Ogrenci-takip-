@@ -78,6 +78,8 @@ import {
 import {createSupabaseClass, ClassCreationError, listSupabaseClasses} from './_lib/supabaseClassesRepository.js';
 import {listSupabaseOrganizations} from './_lib/supabaseOrganizationsRepository.js';
 import {updateSupabaseStudentProfile, StudentCreationRequestError} from './_lib/supabaseStudentsRepository.js';
+import {readSnapshotDirectory} from './_lib/supabaseDirectoryRepository.js';
+import {normalizeSupabaseRole} from './_lib/supabaseRole.js';
 
 type VercelRequest = { method?: string; body?: unknown; headers?: Record<string, string | string[] | undefined> };
 type VercelResponse = {
@@ -230,6 +232,49 @@ function teacherClassRelationErrorResponse(error: unknown, res: VercelResponse) 
   return res.status(500).json({success: false, error: 'Öğretmen-sınıf ilişkisi işlemi tamamlanamadı.'});
 }
 
+async function readSupabaseInitialSnapshot(actorId: string) {
+  const actor = await requireSupabaseActor(actorId);
+  const [
+    teacherDirectory,
+    directory,
+    teacherClassRelations,
+    studentResources,
+    classes,
+    organizations,
+    subjects,
+    resources,
+    resourceTopics,
+  ] = await Promise.all([
+    readTeacherDirectory(actor),
+    readSnapshotDirectory(actor),
+    listAuthorizedTeacherClassRelations(actorId),
+    listAuthorizedStudentResourceAssignments(actorId),
+    listSupabaseClasses(actorId),
+    listSupabaseOrganizations(actorId),
+    readSubjects(actorId),
+    readResources(actorId),
+    readResourceTopics(actorId),
+  ]);
+  const organization = actor.organizationId.trim().toLowerCase();
+  return {
+    scope: {
+      userId: actorId,
+      role: normalizeSupabaseRole(actor.role)?.userRole,
+      organizationId: organization === 'org-1' ? 'kurum-1' : organization,
+    },
+    organizations,
+    users: [...directory.users, ...teacherDirectory.users],
+    studentProfiles: directory.studentProfiles,
+    teacherProfiles: teacherDirectory.teacherProfiles,
+    teacherClassRelations: teacherClassRelations ?? [],
+    classes,
+    subjects,
+    resources,
+    resourceTopics,
+    studentResources,
+  };
+}
+
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (req.method !== 'POST') {
     res.setHeader('Allow', 'POST');
@@ -247,6 +292,14 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     : undefined;
   const actorId = await requireCompletedPasswordChange(req, res);
   if (!actorId) return;
+  if (specialAction === 'snapshot') {
+    try {
+      return res.status(200).json({success: true, data: await readSupabaseInitialSnapshot(actorId)});
+    } catch (error) {
+      return res.status(error instanceof SupabaseActorAuthenticationError ? 403 : 502)
+        .json({success: false, error: 'Supabase başlangıç verisi okunamadı.'});
+    }
+  }
   if (typeof specialAction === 'string' && SUPABASE_TEACHER_READ_ACTIONS.has(specialAction)) {
     res.setHeader('Cache-Control', 'no-store');
     try {
@@ -884,18 +937,33 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             return res.status(400).json({success: false, error: 'studentId zorunludur.'});
           }
           const unsupportedFields = Object.keys(data).filter((key) =>
-            key !== 'studentId' && key !== 'classId' && key !== 'studentNumber');
+            key !== 'studentId'
+            && key !== 'classId'
+            && key !== 'studentNumber'
+            && key !== 'phone'
+            && key !== 'parentPhone'
+            && key !== 'notes');
           if (unsupportedFields.length > 0) {
             return res.status(400).json({
               success: false,
               error: `Desteklenmeyen öğrenci profil alanları: ${unsupportedFields.join(', ')}.`,
             });
           }
-          const studentProfile = await updateSupabaseStudentProfile(actorId, data.studentId, {
+          for (const key of ['phone', 'parentPhone', 'notes'] as const) {
+            if (data[key] !== undefined && data[key] !== null && typeof data[key] !== 'string') {
+              return res.status(400).json({success: false, error: `${key} geçersiz.`});
+            }
+          }
+          const updated = await updateSupabaseStudentProfile(actorId, data.studentId, {
             classId: data.classId === null ? null : typeof data.classId === 'string' ? data.classId : undefined,
             studentNumber: typeof data.studentNumber === 'string' ? data.studentNumber : undefined,
+            phone: data.phone === null ? null : typeof data.phone === 'string' ? data.phone : undefined,
+            parentPhone: data.parentPhone === null
+              ? null
+              : typeof data.parentPhone === 'string' ? data.parentPhone : undefined,
+            notes: data.notes === null ? null : typeof data.notes === 'string' ? data.notes : undefined,
           });
-          return res.status(200).json({success: true, data: {studentProfile}});
+          return res.status(200).json({success: true, data: updated});
         }
         if (typeof data.resourceId !== 'string' || !data.resourceId.trim()) {
           return res.status(400).json({success: false, error: 'resourceId zorunludur.'});
@@ -1324,8 +1392,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       'Gorevler',
     ]);
     const needsTeacherClassRelations =
-      body.action === 'snapshot'
-      || body.action === 'scopedSnapshot'
+      body.action === 'scopedSnapshot'
       || (typeof body.entity === 'string'
         && teacherClassScopeEntities.has(body.entity)
         && studentScopedActions.has(String(body.action)));
@@ -1341,7 +1408,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       };
     }
 
-    if (body.action === 'snapshot' || (body.action === 'create' && body.entity === 'Gorevler')) {
+    if (body.action === 'create' && body.entity === 'Gorevler') {
       try {
         authorizedStudentResourceAssignments = await listAuthorizedStudentResourceAssignments(actorId);
       } catch (error) {
@@ -1401,13 +1468,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         .then((notifications) => ({notifications}))
         .catch(() => ({notifications: undefined, failed: true}))
       : Promise.resolve(undefined);
-    const snapshotClassesPromise = body.action === 'snapshot'
-      ? listSupabaseClasses(actorId)
-      : Promise.resolve(undefined);
-    const snapshotOrganizationsPromise = body.action === 'snapshot'
-      ? listSupabaseOrganizations(actorId)
-      : Promise.resolve(undefined);
-    const [upstream, scopedTasks, scopedStudyRecords, scopedCompletedPages, scopedNotificationResult, snapshotClasses, snapshotOrganizations] = await Promise.all([
+    const [upstream, scopedTasks, scopedStudyRecords, scopedCompletedPages, scopedNotificationResult] = await Promise.all([
       fetch(process.env.GOOGLE_SHEETS_API_URL || DEFAULT_APPS_SCRIPT_URL, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -1428,8 +1489,6 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       scopedStudyRecordsPromise,
       scopedCompletedPagesPromise,
       scopedNotificationsPromise,
-      snapshotClassesPromise,
-      snapshotOrganizationsPromise,
     ]);
     if (scopedNotificationResult && 'failed' in scopedNotificationResult && scopedNotificationResult.failed) {
       console.error('SCOPED_SNAPSHOT_READ_FAILED');
@@ -1466,35 +1525,6 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         upstreamStatus: upstream.status,
       });
     }
-    if (body.action === 'snapshot' && payload && typeof payload === 'object') {
-      const data = (payload as {data?: Record<string, unknown>}).data;
-      const sheetUsers = Array.isArray(data?.users)
-        ? data.users.filter((user): user is Record<string, unknown> =>
-            Boolean(user) && typeof user === 'object' && !Array.isArray(user))
-        : [];
-      const actor = sheetUsers.find((user) => user.id === actorId);
-      if (!data || !actor) return res.status(409).json({success: false, error: 'Session scope unavailable.'});
-      data.teacherClassRelations = authorizedTeacherClassRelations ?? [];
-      const organization = String(actor.organizationId || actor.institutionId || actor.kurumId || 'kurum-1').trim().toLowerCase();
-      data.scope = {userId: actorId, role: actor.role, organizationId: organization === 'org-1' ? 'kurum-1' : organization};
-      let supabaseActor;
-      try {
-        supabaseActor = await requireSupabaseActor(actorId);
-      } catch (error) {
-        return res.status(error instanceof SupabaseActorAuthenticationError ? 403 : 502)
-          .json({success: false, error: 'Teachers read failed.'});
-      }
-      try {
-        const teacherDirectory = await readTeacherDirectory(supabaseActor);
-        data.users = [
-          ...sheetUsers.filter((user) => user.role !== 'TEACHER'),
-          ...teacherDirectory.users,
-        ];
-        data.teacherProfiles = teacherDirectory.teacherProfiles;
-      } catch {
-        console.error('SUPABASE_TEACHERS_READ_FAILED; using Google Sheets fallback.');
-      }
-    }
     if (body.action === 'scopedSnapshot' && payload && typeof payload === 'object') {
       const data = (payload as {data?: unknown}).data;
       if (!data || typeof data !== 'object' || Array.isArray(data)) {
@@ -1521,18 +1551,6 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         // compatibility path until a separately verified audit migration exists.
         (data as Record<string, unknown>).notifications = scopedNotifications ?? [];
         (data as Record<string, unknown>).appSettings = [];
-      }
-    }
-    if (body.action === 'snapshot' && payload && typeof payload === 'object') {
-      const data = (payload as {data?: unknown}).data;
-      if (data && typeof data === 'object' && !Array.isArray(data)) {
-        // Replace only the migrated catalogs; all related entities keep their existing paths.
-        (data as Record<string, unknown>).subjects = await readSubjects(actorId);
-        (data as Record<string, unknown>).resources = await readResources(actorId);
-        (data as Record<string, unknown>).resourceTopics = await readResourceTopics(actorId);
-        (data as Record<string, unknown>).studentResources = authorizedStudentResourceAssignments ?? [];
-        (data as Record<string, unknown>).classes = snapshotClasses ?? [];
-        (data as Record<string, unknown>).organizations = snapshotOrganizations ?? [];
       }
     }
     const safePayload = omitPasswordHash(payload);

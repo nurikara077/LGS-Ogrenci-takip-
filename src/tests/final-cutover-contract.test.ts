@@ -33,6 +33,9 @@ describe('Final Supabase cutover: authorization and scope contracts', () => {
     const updateEnd = appContext.indexOf('const addClass', updateStart);
     const update = appContext.slice(updateStart, updateEnd);
     expect(update).toContain('Desteklenmeyen öğrenci profil alanları');
+    expect(update).toContain("key !== 'phone'");
+    expect(update).toContain("key !== 'parentPhone'");
+    expect(update).toContain("key !== 'notes'");
     expect(update).not.toContain('{...student, ...updates, ...persistedProfile}');
   });
 
@@ -104,9 +107,10 @@ describe('Final Supabase cutover: authorization and scope contracts', () => {
     expect(classesRead).toContain('academic_year');
 
     const sheetsApi = readFileSync(resolve(process.cwd(), 'api/sheets.ts'), 'utf8');
-    expect(sheetsApi).toContain('const snapshotClassesPromise');
+    expect(sheetsApi).toContain('async function readSupabaseInitialSnapshot');
     expect(sheetsApi).toContain('listSupabaseClasses(actorId)');
-    expect(sheetsApi).toContain('(data as Record<string, unknown>).classes = snapshotClasses ?? [];');
+    expect(sheetsApi).toContain("if (specialAction === 'snapshot')");
+    expect(sheetsApi).toContain('classes,');
 
     const appContext = read('src/context/AppContext.tsx');
     const addClassStart = appContext.indexOf('const addClass');

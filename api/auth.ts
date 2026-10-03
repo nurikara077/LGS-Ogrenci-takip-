@@ -38,6 +38,7 @@ type AuthBody = {
   fullName?: unknown;
   role?: unknown;
   phone?: unknown;
+  parentPhone?: unknown;
   organizationId?: unknown;
   institutionId?: unknown;
   kurumId?: unknown;
@@ -472,6 +473,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           fullName: typeof body.fullName === 'string' ? body.fullName : '',
           email: typeof body.email === 'string' ? body.email : undefined,
           phone: typeof body.phone === 'string' ? body.phone : undefined,
+          parentPhone: typeof body.parentPhone === 'string' ? body.parentPhone : undefined,
           classId: typeof body.classId === 'string' ? body.classId : undefined,
           studentNumber: typeof body.studentNumber === 'string' ? body.studentNumber : undefined,
           notes: typeof body.notes === 'string' ? body.notes : undefined,

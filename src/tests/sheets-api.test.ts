@@ -19,6 +19,7 @@ const {
   updateResourceTopic,
   deleteResourceTopic,
   readResources,
+  readResourceTopics,
   readSubjects,
   createTeacherStudentRelation,
   deactivateTeacherStudentRelation,
@@ -55,6 +56,8 @@ const {
   listSupabaseClasses,
   listSupabaseOrganizations,
   createSupabaseClass,
+  readSnapshotDirectory,
+  updateSupabaseStudentProfile,
 } = vi.hoisted(() => ({
   requireSupabaseActor: vi.fn(),
   requireSupabaseAdminActor: vi.fn(),
@@ -69,6 +72,7 @@ const {
   updateResourceTopic: vi.fn(),
   deleteResourceTopic: vi.fn(),
   readResources: vi.fn(async () => []),
+  readResourceTopics: vi.fn(async () => []),
   readSubjects: vi.fn(async () => [{
     id: 'subject-1', name: 'Matematik', code: 'MAT', colorHex: '#2563EB', isCustom: false,
   }]),
@@ -107,6 +111,15 @@ const {
   listSupabaseClasses: vi.fn(),
   listSupabaseOrganizations: vi.fn(),
   createSupabaseClass: vi.fn(),
+  readSnapshotDirectory: vi.fn(),
+  updateSupabaseStudentProfile: vi.fn(),
+}));
+vi.mock('../../api/_lib/supabaseDirectoryRepository.js', () => ({readSnapshotDirectory}));
+vi.mock('../../api/_lib/supabaseStudentsRepository.js', () => ({
+  updateSupabaseStudentProfile,
+  StudentCreationRequestError: class extends Error {
+    constructor(message: string, readonly statusCode: number = 400) { super(message); }
+  },
 }));
 vi.mock('../../api/_lib/supabaseDailyTasksRepository.js', () => ({
   createSupabaseDailyTask,
@@ -208,7 +221,7 @@ vi.mock('../../api/_lib/supabaseResourcesRepository.js', () => ({
   readResources, createResource, softDeleteResource, updateResource,
 }));
 vi.mock('../../api/_lib/supabaseResourceTopicsRepository.js', () => ({
-  readResourceTopics: vi.fn(async () => []), createResourceTopic, updateResourceTopic, deleteResourceTopic,
+  readResourceTopics, createResourceTopic, updateResourceTopic, deleteResourceTopic,
 }));
 vi.mock('../../api/_lib/supabaseSubjectsRepository.js', () => ({readSubjects}));
 const handler: typeof realHandler = (req, res) => realHandler({...req, headers: {cookie: testCookie}}, res);
@@ -349,7 +362,7 @@ describe('/api/sheets', () => {
     expect(listAuthorizedTeacherClassRelations).toHaveBeenCalledOnce();
     expect(listAuthorizedTeacherClassRelations).toHaveBeenCalledWith('test-admin');
     expect(listAuthorizedStudentResourceAssignments).toHaveBeenCalledWith('test-admin');
-    expect(fetchMock).toHaveBeenCalledOnce();
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it('replaces legacy Sheets classes with organization-scoped Supabase classes in snapshots', async () => {
@@ -438,7 +451,7 @@ describe('/api/sheets', () => {
     await handler({method: 'POST', body: {action: 'snapshot'}}, result);
 
     expect(result.statusCode).toBe(502);
-    expect(result.body).toEqual({success: false, error: 'Supabase classes read failed.'});
+    expect(result.body).toEqual({success: false, error: 'Supabase başlangıç verisi okunamadı.'});
   });
 
   it('replaces legacy Sheets organizations with the actor-scoped Supabase result in snapshots', async () => {
@@ -512,7 +525,7 @@ describe('/api/sheets', () => {
     await handler({method: 'POST', body: {action: 'snapshot'}}, result);
 
     expect(result.statusCode).toBe(502);
-    expect(result.body).toEqual({success: false, error: 'Supabase organizations read failed.'});
+    expect(result.body).toEqual({success: false, error: 'Supabase başlangıç verisi okunamadı.'});
   });
 
   it('injects canonical Supabase student-resource results into the existing snapshot', async () => {
@@ -556,7 +569,7 @@ describe('/api/sheets', () => {
     expect(result.statusCode).toBe(200);
     expect(result.body).toMatchObject({data: {studentResources: [assignment]}});
     expect(listAuthorizedStudentResourceAssignments).toHaveBeenCalledWith('test-admin');
-    expect(fetchMock).toHaveBeenCalledOnce();
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it('rejects the retired generic Sheets task create action', async () => {
@@ -1373,9 +1386,10 @@ describe('/api/sheets', () => {
 
     expect(result.statusCode).toBe(200);
     expect(result.body).toMatchObject({data: {
+      scope: {userId: 'test-admin', role: 'INSTITUTE_ADMIN', organizationId: 'org-server'},
       teacherProfiles: [supabaseTeacher],
       users: [
-        {id: 'test-admin', role: 'INSTITUTE_ADMIN', organizationId: 'kurum-1'},
+        {id: 'test-admin', role: 'INSTITUTE_ADMIN', organizationId: 'org-server'},
         {id: 'teacher-user-supabase', role: 'TEACHER', organizationId: 'org-server'},
       ],
       studentProfiles: [],
@@ -1384,6 +1398,12 @@ describe('/api/sheets', () => {
       resources: [supabaseResource],
       resourceTopics: [],
     }});
+    expect(readSnapshotDirectory).toHaveBeenCalledWith({
+      id: 'test-admin',
+      organizationId: 'org-server',
+      role: 'ADMIN',
+      isActive: true,
+    });
     expect(readSubjects).toHaveBeenCalledWith('test-admin');
     expect(readResources).toHaveBeenCalledWith('test-admin');
     expect(requireSupabaseActor).toHaveBeenCalledWith('test-admin');
@@ -1393,18 +1413,7 @@ describe('/api/sheets', () => {
       role: 'ADMIN',
       isActive: true,
     });
-    const forwarded = JSON.parse(String((fetchMock.mock.calls[0] as unknown[])[1] && ((fetchMock.mock.calls[0] as unknown[])[1] as {body?: string}).body));
-    expect(forwarded).toMatchObject({
-      action: 'snapshot',
-      authenticatedUserId: 'test-admin',
-      token: 'test-token',
-    });
-    expect(forwarded.actorAssertion).toEqual(expect.any(String));
-    const assertionPayload = JSON.parse(Buffer.from(forwarded.actorAssertion.split('.')[0], 'base64url').toString('utf8'));
-    expect(assertionPayload).toMatchObject({
-      sub: 'test-admin',
-      aud: 'lgs-ogrenci-takip-sheets',
-    });
+    expect(fetchMock).not.toHaveBeenCalled();
     const serialized = JSON.stringify(result.body);
     expect(serialized).toContain('fullName');
     expect(serialized).not.toContain('passwordHash');
@@ -1417,28 +1426,60 @@ describe('/api/sheets', () => {
     expect(serialized).not.toContain('secret');
   });
 
-  it('snapshot actor fixture içinde yoksa session scope unavailable döndürür', async () => {
+  it('snapshot ignores Sheets users and students and does not require the actor to exist in Kullanicilar', async () => {
     vi.stubEnv('GOOGLE_SHEETS_API_TOKEN', 'test-token');
     vi.stubGlobal('fetch', vi.fn(() => Promise.resolve({
       ok: true,
       status: 200,
       text: () => Promise.resolve(JSON.stringify({
         success: true,
-        data: { users: [{ id: 'another-user', role: 'INSTITUTE_ADMIN', organizationId: 'kurum-1' }] },
+        data: {
+          users: [{ id: 'sheets-only-user', role: 'INSTITUTE_ADMIN', organizationId: 'kurum-1' }],
+          studentProfiles: [{ id: 'sheets-only-student', userId: 'sheets-only-user' }],
+          teacherProfiles: [{ id: 'sheets-only-teacher', userId: 'sheets-only-user' }],
+        },
       })),
     })));
 
     const result = response();
     await handler({ method: 'POST', body: { action: 'snapshot' } }, result);
 
-    expect(result.statusCode).toBe(409);
-    expect(result.body).toEqual({ success: false, error: 'Session scope unavailable.' });
+    expect(result.statusCode).toBe(200);
+    const serialized = JSON.stringify(result.body);
+    expect(serialized).not.toContain('sheets-only');
+    expect(result.body).toMatchObject({data: {
+      users: [{id: 'test-admin'}],
+      studentProfiles: [],
+      teacherProfiles: [],
+    }});
   });
 
-  it('snapshot öğretmen Supabase READ hatasında mevcut Google öğretmenlerini korur', async () => {
+  it('snapshot fails when the Supabase actor cannot be verified even if Sheets knows the user', async () => {
+    vi.stubEnv('GOOGLE_SHEETS_API_TOKEN', 'test-token');
+    requireSupabaseActor.mockRejectedValueOnce(new Error('inactive'));
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve({
+      ok: true,
+      status: 200,
+      text: () => Promise.resolve(JSON.stringify({
+        success: true,
+        data: { users: [{ id: 'test-admin', role: 'INSTITUTE_ADMIN', organizationId: 'kurum-1' }] },
+      })),
+    })));
+
+    const result = response();
+    await handler({ method: 'POST', body: { action: 'snapshot' } }, result);
+
+    expect(result.statusCode).toBe(502);
+    expect(result.body).toEqual({success: false, error: 'Supabase başlangıç verisi okunamadı.'});
+    expect(readSnapshotDirectory).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['teacher directory', () => readTeacherDirectory.mockRejectedValueOnce(new Error('read failed'))],
+    ['user/student directory', () => readSnapshotDirectory.mockRejectedValueOnce(new Error('read failed'))],
+  ])('snapshot fails explicitly on a %s read error instead of returning Sheets collections', async (_label, fail) => {
     vi.stubEnv('GOOGLE_SHEETS_API_TOKEN', 'test-token');
     vi.stubEnv('GOOGLE_SHEETS_API_URL', 'https://example.test/apps-script');
-    const googleTeacher = {id: 'teacher-profile-google', userId: 'teacher-user-google'};
     vi.stubGlobal('fetch', vi.fn(() => Promise.resolve({
       ok: true,
       status: 200,
@@ -1446,8 +1487,8 @@ describe('/api/sheets', () => {
         success: true,
         data: {
           users: [{id: 'test-admin', role: 'INSTITUTE_ADMIN', organizationId: 'kurum-1'}],
-          teacherProfiles: [googleTeacher],
-          studentProfiles: [{id: 'student-profile-1'}],
+          teacherProfiles: [{id: 'teacher-profile-google', userId: 'teacher-user-google'}],
+          studentProfiles: [{id: 'student-profile-google'}],
           classes: [],
           subjects: [{id: 'subject-1'}],
           resources: [],
@@ -1455,20 +1496,14 @@ describe('/api/sheets', () => {
         },
       })),
     })));
-    readTeacherDirectory.mockRejectedValueOnce(new Error('read failed'));
+    fail();
 
     const result = response();
     await handler({method: 'POST', body: {action: 'snapshot'}}, result);
 
-    expect(result.statusCode).toBe(200);
-    expect(result.body).toMatchObject({data: {
-      teacherProfiles: [googleTeacher],
-      studentProfiles: [{id: 'student-profile-1'}],
-      classes: [],
-      subjects: [{id: 'subject-1'}],
-      resources: [],
-      resourceTopics: [],
-    }});
+    expect(result.statusCode).toBe(502);
+    expect(result.body).toEqual({success: false, error: 'Supabase başlangıç verisi okunamadı.'});
+    expect(JSON.stringify(result.body)).not.toContain('google');
   });
 
   it('successful empty Supabase teacher READ replaces stale Google teachers with an empty list', async () => {
@@ -1649,6 +1684,49 @@ describe('/api/sheets', () => {
     expect(getSupabaseDailyTask).not.toHaveBeenCalled();
   });
 
+  it('updates all Supabase student profile parity fields without forwarding to Apps Script', async () => {
+    requireSupabaseAdminActor.mockResolvedValueOnce({
+      id: 'test-admin', organizationId: 'org-server', role: 'ADMIN', isActive: true,
+    });
+    updateSupabaseStudentProfile.mockResolvedValueOnce({
+      studentProfile: {
+        id: 'student-1',
+        userId: 'student-user-1',
+        parentPhone: '555-2222',
+        notes: 'Updated note',
+        organizationId: 'org-server',
+      },
+      phone: '555-1111',
+    });
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+    const result = response();
+
+    await handler({
+      method: 'POST',
+      body: {
+        action: 'supabase-student-profile-update',
+        data: {
+          studentId: 'student-1',
+          phone: '555-1111',
+          parentPhone: '555-2222',
+          notes: 'Updated note',
+        },
+      },
+    }, result);
+
+    expect(result.statusCode).toBe(200);
+    expect(updateSupabaseStudentProfile).toHaveBeenCalledWith('test-admin', 'student-1', {
+      classId: undefined,
+      studentNumber: undefined,
+      phone: '555-1111',
+      parentPhone: '555-2222',
+      notes: 'Updated note',
+    });
+    expect(result.body).toMatchObject({success: true, data: {phone: '555-1111'}});
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
   it('Apps Script isteği iptal edilirse 504 timeout hatası üretir', async () => {
     vi.stubEnv('GOOGLE_SHEETS_API_TOKEN', 'test-token');
     const abortError = new Error('aborted');
@@ -1686,6 +1764,13 @@ beforeEach(() => {
   updateSupabaseStudyRecord.mockReset();
   listSupabaseNotifications.mockReset();
   listSupabaseClasses.mockReset();
+  listSupabaseOrganizations.mockReset();
+  updateSupabaseStudentProfile.mockReset();
+  listAuthorizedTeacherClassRelations.mockReset();
+  listAuthorizedStudentResourceAssignments.mockReset();
+  readResources.mockReset();
+  readResourceTopics.mockReset();
+  readSubjects.mockReset();
   createSupabaseClass.mockReset();
   vi.stubEnv('AUTH_SESSION_SECRET', 'unit-test-session-secret');
   vi.stubEnv('ACTOR_ASSERTION_SECRET', 'unit-test-assertion-secret');
@@ -1697,9 +1782,26 @@ beforeEach(() => {
     isActive: true,
   });
   readTeacherProfiles.mockResolvedValue([]);
-  listSupabaseDailyTasks.mockResolvedValue([]);
+  readTeacherDirectory.mockReset();
+  readTeacherDirectory.mockResolvedValue({users: [], teacherProfiles: []});
+  readSnapshotDirectory.mockReset();
+  readSnapshotDirectory.mockResolvedValue({
+    users: [{
+      id: 'test-admin', email: 'admin@example.test', fullName: 'Test Admin', role: 'INSTITUTE_ADMIN',
+      organizationId: 'org-server', createdAt: '', isActive: true,
+    }],
+    studentProfiles: [],
+  });
   listSupabaseNotifications.mockResolvedValue([]);
   listSupabaseClasses.mockResolvedValue([]);
+  listSupabaseOrganizations.mockResolvedValue([]);
+  listAuthorizedTeacherClassRelations.mockResolvedValue([]);
+  listAuthorizedStudentResourceAssignments.mockResolvedValue([]);
+  readResources.mockResolvedValue([]);
+  readResourceTopics.mockResolvedValue([]);
+  readSubjects.mockResolvedValue([{
+    id: 'subject-1', name: 'Matematik', code: 'MAT', colorHex: '#2563EB', isCustom: false,
+  }]);
   issueSession({setHeader: (_name, value) => { testCookie = value.split(';')[0]; }}, {id: 'test-admin'});
 });
 afterEach(() => { vi.unstubAllEnvs(); vi.unstubAllGlobals(); });

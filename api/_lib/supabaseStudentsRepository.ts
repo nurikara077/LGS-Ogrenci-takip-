@@ -17,6 +17,7 @@ export type CreateSupabaseStudentInput = {
   fullName: string;
   email?: string;
   phone?: string;
+  parentPhone?: string;
   classId?: string;
   studentNumber?: string;
   notes?: string;
@@ -292,9 +293,11 @@ export async function createSupabaseStudent(
       class_id: classId ?? null,
       student_number: studentNumber,
       phone: input.phone?.trim() || null,
+      parent_phone: input.parentPhone?.trim() || null,
+      notes: input.notes?.trim() || null,
       is_active: true,
     })
-    .select('id,organization_id,user_id,class_id,student_number,is_active')
+    .select('id,organization_id,user_id,class_id,student_number,parent_phone,notes,is_active')
     .single();
   if (studentError || !isRecord(studentRow)
     || studentRow.id !== studentId
@@ -302,6 +305,8 @@ export async function createSupabaseStudent(
     || studentRow.user_id !== user.id
     || studentRow.class_id !== (classId ?? null)
     || studentRow.student_number !== studentNumber
+    || studentRow.parent_phone !== (input.parentPhone?.trim() || null)
+    || studentRow.notes !== (input.notes?.trim() || null)
     || studentRow.is_active !== true
     || (studentRow.class_id !== null && typeof studentRow.class_id !== 'string')
     || (studentRow.student_number !== null && typeof studentRow.student_number !== 'string')) {
@@ -360,7 +365,8 @@ export async function createSupabaseStudent(
       userId: user.id,
       classId: studentRow.class_id ?? undefined,
       studentNumber: studentRow.student_number ?? undefined,
-      notes: input.notes,
+      parentPhone: studentRow.parent_phone ?? undefined,
+      notes: studentRow.notes ?? undefined,
       organizationId: actor.organizationId,
     },
     relation,
@@ -370,23 +376,22 @@ export async function createSupabaseStudent(
 export type UpdateSupabaseStudentProfileInput = {
   classId?: string | null;
   studentNumber?: string;
+  phone?: string | null;
+  parentPhone?: string | null;
+  notes?: string | null;
 };
 
-// Only fields with a proven Supabase `students` column are persisted here
-// (class_id, student_number). `notes`/`parentPhone` have no backing column in
-// production today and are intentionally left unpersisted, matching student
-// creation's existing behavior, to avoid inventing schema that was not confirmed.
 export async function updateSupabaseStudentProfile(
   sessionUserId: string,
   studentId: string,
   updates: UpdateSupabaseStudentProfileInput,
-): Promise<StudentProfile> {
+): Promise<{studentProfile: StudentProfile; phone: string | null}> {
   const actor = await requireSupabaseAdminActor(sessionUserId);
   const normalizedStudentId = requiredValue(studentId, 'studentId');
 
   const {data: existing, error: lookupError} = await getSupabaseServerClient()
     .from('students')
-    .select('id,organization_id,user_id,class_id,student_number,is_active')
+    .select('id,organization_id,user_id,class_id,student_number,phone,parent_phone,notes,is_active')
     .eq('id', normalizedStudentId)
     .eq('organization_id', actor.organizationId)
     .maybeSingle();
@@ -408,6 +413,9 @@ export async function updateSupabaseStudentProfile(
     const normalized = updates.studentNumber.trim();
     patch.student_number = normalized || null;
   }
+  if (updates.phone !== undefined) patch.phone = updates.phone?.trim() || null;
+  if (updates.parentPhone !== undefined) patch.parent_phone = updates.parentPhone?.trim() || null;
+  if (updates.notes !== undefined) patch.notes = updates.notes?.trim() || null;
   if (Object.keys(patch).length === 0) {
     throw new StudentCreationRequestError('No updatable field was provided.', 400);
   }
@@ -417,7 +425,7 @@ export async function updateSupabaseStudentProfile(
     .update(patch)
     .eq('id', normalizedStudentId)
     .eq('organization_id', actor.organizationId)
-    .select('id,organization_id,user_id,class_id,student_number,is_active')
+    .select('id,organization_id,user_id,class_id,student_number,phone,parent_phone,notes,is_active')
     .single();
   if (error || !isRecord(data)
     || data.id !== normalizedStudentId
@@ -427,10 +435,15 @@ export async function updateSupabaseStudentProfile(
   }
 
   return {
-    id: data.id,
-    userId: data.user_id,
-    classId: data.class_id ?? undefined,
-    studentNumber: data.student_number ?? undefined,
-    organizationId: actor.organizationId,
+    studentProfile: {
+      id: data.id,
+      userId: data.user_id,
+      classId: data.class_id ?? undefined,
+      studentNumber: data.student_number ?? undefined,
+      parentPhone: data.parent_phone ?? undefined,
+      notes: data.notes ?? undefined,
+      organizationId: actor.organizationId,
+    },
+    phone: data.phone ?? null,
   };
 }

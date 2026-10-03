@@ -185,6 +185,9 @@ describe('/api/auth Supabase user writes', () => {
       passwordHash: 'forged-hash',
       isIndependent: false,
       classId: 'class-1',
+      phone: '555-1111',
+      parentPhone: '555-2222',
+      notes: 'Student note',
     });
 
     expect(result.statusCode).toBe(200);
@@ -194,6 +197,9 @@ describe('/api/auth Supabase user writes', () => {
         fullName: 'New Student',
         email: 'new.student@tarhankoleji.k12.tr',
         classId: 'class-1',
+        phone: '555-1111',
+        parentPhone: '555-2222',
+        notes: 'Student note',
         isIndependent: false,
       }),
     );

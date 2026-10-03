@@ -14,6 +14,7 @@ const {client, query, results, calls} = vi.hoisted(() => {
     eq: vi.fn((...args: unknown[]) => { record('eq', args); return query; }),
     order: vi.fn((...args: unknown[]) => { record('order', args); return query; }),
     insert: vi.fn((...args: unknown[]) => { record('insert', args); return query; }),
+    update: vi.fn((...args: unknown[]) => { record('update', args); return query; }),
     delete: vi.fn((...args: unknown[]) => { record('delete', args); return query; }),
     maybeSingle: vi.fn(async () => nextResult()),
     single: vi.fn(async () => nextResult()),
@@ -39,6 +40,7 @@ import {
   createSupabaseStudent,
   readQuickMenuStudentDirectory,
   StudentCreationRequestError,
+  updateSupabaseStudentProfile,
 } from './supabaseStudentsRepository.js';
 
 const adminActor = {
@@ -76,6 +78,9 @@ const studentRow = {
   user_id: userId,
   class_id: 'class-1',
   student_number: '123',
+  phone: '555-0100',
+  parent_phone: '555-0200',
+  notes: 'Student note',
   is_active: true,
 };
 const relationRow = {
@@ -101,7 +106,8 @@ function authInput(overrides: Record<string, unknown> = {}) {
     isIndependent: false,
     classId: 'class-1',
     studentNumber: '123',
-    notes: 'not stored in Supabase',
+    parentPhone: '555-0200',
+    notes: 'Student note',
     ...overrides,
   };
 }
@@ -185,6 +191,8 @@ describe('Supabase student creation repository', () => {
       class_id: 'class-1',
       student_number: '123',
       phone: '555-0100',
+      parent_phone: '555-0200',
+      notes: 'Student note',
       is_active: true,
     });
     expect(calls.find((call) => call.table === 'auth_credentials' && call.method === 'insert')?.args[0])
@@ -213,7 +221,121 @@ describe('Supabase student creation repository', () => {
         class_id: 'class-1',
         student_number: '123',
         phone: null,
+        parent_phone: '555-0200',
+        notes: 'Student note',
         is_active: true,
+      });
+  });
+
+  describe('Supabase student profile updates', () => {
+      const existing = {...studentRow};
+
+      async function updateStudent(
+        updates: Parameters<typeof updateSupabaseStudentProfile>[2],
+        persisted: Record<string, unknown>,
+      ) {
+        results.push(
+          {data: adminActor, error: null},
+          {data: existing, error: null},
+          {data: {...existing, ...persisted}, error: null},
+        );
+        return updateSupabaseStudentProfile('admin-1', studentId, updates);
+      }
+
+      it.each([
+        ['phone', {phone: ' 555-1111 '}, {phone: '555-1111'}, {phone: '555-1111'}],
+        ['parentPhone', {parentPhone: ' 555-2222 '}, {parent_phone: '555-2222'}, {parent_phone: '555-2222'}],
+        ['notes', {notes: ' Updated note '}, {notes: 'Updated note'}, {notes: 'Updated note'}],
+      ] as const)('updates only %s', async (_label, updates, expectedPatch, persisted) => {
+        const result = await updateStudent(updates, persisted);
+
+        expect(calls.find((call) => call.table === 'students' && call.method === 'update')?.args[0])
+          .toEqual(expectedPatch);
+        const persistedFields = persisted as Record<string, string>;
+        expect(result.studentProfile).toMatchObject({
+          parentPhone: persistedFields.parent_phone ?? existing.parent_phone,
+          notes: persistedFields.notes ?? existing.notes,
+        });
+        expect(result.phone).toBe(persistedFields.phone ?? existing.phone);
+      });
+
+      it('updates phone, parentPhone and notes together without touching omitted class fields', async () => {
+        const result = await updateStudent({
+          phone: '555-1111',
+          parentPhone: '555-2222',
+          notes: 'Updated note',
+        }, {
+          phone: '555-1111',
+          parent_phone: '555-2222',
+          notes: 'Updated note',
+        });
+
+        expect(calls.find((call) => call.table === 'students' && call.method === 'update')?.args[0]).toEqual({
+          phone: '555-1111',
+          parent_phone: '555-2222',
+          notes: 'Updated note',
+        });
+        expect(result).toEqual({
+          studentProfile: {
+            id: studentId,
+            userId,
+            classId: 'class-1',
+            studentNumber: '123',
+            parentPhone: '555-2222',
+            notes: 'Updated note',
+            organizationId: 'org-1',
+          },
+          phone: '555-1111',
+        });
+      });
+
+      it('preserves classId/studentNumber updates and clears explicitly empty profile values', async () => {
+        results.push(
+          {data: adminActor, error: null},
+          {data: existing, error: null},
+          {data: classRow, error: null},
+          {data: {
+            ...existing,
+            class_id: 'class-1',
+            student_number: null,
+            phone: null,
+            parent_phone: null,
+            notes: null,
+          }, error: null},
+        );
+
+        await updateSupabaseStudentProfile('admin-1', studentId, {
+          classId: 'class-1',
+          studentNumber: ' ',
+          phone: '',
+          parentPhone: '',
+          notes: '',
+        });
+
+        expect(calls.find((call) => call.table === 'students' && call.method === 'update')?.args[0]).toEqual({
+          class_id: 'class-1',
+          student_number: null,
+          phone: null,
+          parent_phone: null,
+          notes: null,
+        });
+      });
+
+      it('does not overwrite omitted student fields', async () => {
+        await updateStudent({notes: 'Only note changes'}, {notes: 'Only note changes'});
+
+        expect(calls.find((call) => call.table === 'students' && call.method === 'update')?.args[0])
+          .toEqual({notes: 'Only note changes'});
+      });
+
+      it('keeps ADMIN tenant authorization on lookup and update', async () => {
+        await updateStudent({phone: '555-1111'}, {phone: '555-1111'});
+
+        expect(calls.filter((call) => call.table === 'students' && call.method === 'eq'
+          && call.args[0] === 'organization_id')).toEqual([
+          {table: 'students', method: 'eq', args: ['organization_id', 'org-1']},
+          {table: 'students', method: 'eq', args: ['organization_id', 'org-1']},
+        ]);
       });
   });
 
