@@ -300,6 +300,82 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         .json({success: false, error: 'Supabase başlangıç verisi okunamadı.'});
     }
   }
+  if (specialAction === 'scopedSnapshot') {
+    // scopedSnapshot is fully Supabase-only: this branch returns before any
+    // Google Sheets / Apps Script token, actor-assertion, or fetch setup
+    // code runs. It must never read GOOGLE_SHEETS_API_TOKEN /
+    // GOOGLE_SHEETS_API_URL, call createActorAssertion, call fetch(), or
+    // parse/merge an Apps Script response. weeklyPlans/auditLogs are not yet
+    // migrated to Supabase (tracked for Phase 2B) and are returned as empty
+    // arrays here rather than sourced from Apps Script.
+    const requestedScope = body.scope as {userId?: string} | undefined;
+    if (requestedScope && requestedScope.userId !== actorId) {
+      return res.status(409).json({success: false, error: 'Session scope changed.'});
+    }
+    let authorizedTeacherClassRelations: Awaited<ReturnType<typeof listAuthorizedTeacherClassRelations>>;
+    try {
+      authorizedTeacherClassRelations = await listAuthorizedTeacherClassRelations(actorId);
+    } catch (error) {
+      return res.status(error instanceof SupabaseActorAuthenticationError ? 403 : 502)
+        .json({success: false, error: 'Teacher class relations read failed.'});
+    }
+
+    let teacherStudentRelations: Awaited<ReturnType<typeof listAuthorizedTeacherStudentRelations>>;
+    let authorizedClassResourceAssignments: Awaited<ReturnType<typeof listClassResourceAssignments>>;
+    let authorizedTeacherResourceAssignments: Awaited<ReturnType<typeof listTeacherResourceAssignments>>;
+    try {
+      const actor = await requireSupabaseActor(actorId);
+      const teacherStudentScope = await getAuthorizedTeacherStudentScope(actor);
+      teacherStudentRelations = teacherStudentScope.relations;
+      authorizedClassResourceAssignments = await listClassResourceAssignments(actorId);
+      authorizedTeacherResourceAssignments = await listTeacherResourceAssignments(actorId);
+    } catch (error) {
+      return res.status(error instanceof SupabaseActorAuthenticationError ? 403 : 502)
+        .json({success: false, error: 'Teacher-student relations read failed.'});
+    }
+
+    let scopedTasks: Awaited<ReturnType<typeof listSupabaseDailyTasks>>;
+    let scopedStudyRecords: Awaited<ReturnType<typeof listSupabaseStudyRecords>>;
+    let scopedCompletedPages: Awaited<ReturnType<typeof listSupabaseCompletedPages>>;
+    let scopedNotificationResult: {notifications?: Awaited<ReturnType<typeof listSupabaseNotifications>>; failed?: boolean};
+    try {
+      [scopedTasks, scopedStudyRecords, scopedCompletedPages, scopedNotificationResult] = await Promise.all([
+        listSupabaseDailyTasks(actorId),
+        listSupabaseStudyRecords(actorId),
+        listSupabaseCompletedPages(actorId),
+        listSupabaseNotifications(actorId)
+          .then((notifications) => ({notifications}))
+          .catch(() => ({notifications: undefined, failed: true})),
+      ]);
+    } catch (error) {
+      return res.status(error instanceof SupabaseActorAuthenticationError ? 403 : 502)
+        .json({success: false, error: 'Rol bazlı özet verisi okunamadı.'});
+    }
+    if (scopedNotificationResult.failed) {
+      console.error('SCOPED_SNAPSHOT_READ_FAILED');
+      return res.status(502).json({success: false, error: 'Rol bazlı özet verisi okunamadı.'});
+    }
+
+    return res.status(200).json({
+      success: true,
+      data: {
+        teacherStudentRelations: (teacherStudentRelations ?? []).filter((relation) => relation.isActive),
+        teacherClassRelations: authorizedTeacherClassRelations ?? [],
+        classResourceAssignments: authorizedClassResourceAssignments ?? [],
+        teacherResources: authorizedTeacherResourceAssignments ?? [],
+        dailyTasks: scopedTasks ?? [],
+        studyRecords: scopedStudyRecords ?? [],
+        studentCompletedPages: scopedCompletedPages ?? [],
+        completedPagesSource: 'SUPABASE',
+        notifications: scopedNotificationResult.notifications ?? [],
+        appSettings: [],
+        // Not yet migrated to Supabase; Apps Script is never contacted to
+        // obtain these (see Phase 2B).
+        weeklyPlans: [],
+        auditLogs: [],
+      },
+    });
+  }
   if (typeof specialAction === 'string' && SUPABASE_TEACHER_READ_ACTIONS.has(specialAction)) {
     res.setHeader('Cache-Control', 'no-store');
     try {
@@ -1373,10 +1449,6 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   } | undefined;
   let authorizedTeacherClassRelations:
     Awaited<ReturnType<typeof listAuthorizedTeacherClassRelations>> | undefined;
-  let authorizedClassResourceAssignments:
-    Awaited<ReturnType<typeof listClassResourceAssignments>> | undefined;
-  let authorizedTeacherResourceAssignments:
-    Awaited<ReturnType<typeof listTeacherResourceAssignments>> | undefined;
   let authorizedStudentResourceAssignments:
     Awaited<ReturnType<typeof listAuthorizedStudentResourceAssignments>> | undefined;
 
@@ -1392,10 +1464,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       'Gorevler',
     ]);
     const needsTeacherClassRelations =
-      body.action === 'scopedSnapshot'
-      || (typeof body.entity === 'string'
-        && teacherClassScopeEntities.has(body.entity)
-        && studentScopedActions.has(String(body.action)));
+      typeof body.entity === 'string'
+      && teacherClassScopeEntities.has(body.entity)
+      && studentScopedActions.has(String(body.action));
     if (needsTeacherClassRelations) {
       try {
         authorizedTeacherClassRelations = await listAuthorizedTeacherClassRelations(actorId);
@@ -1417,11 +1488,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       }
     }
 
-    if (body.action === 'scopedSnapshot'
-      || (body.entity === 'Gorevler' && studentScopedActions.has(String(body.action)))) {
+    if (body.entity === 'Gorevler' && studentScopedActions.has(String(body.action))) {
       try {
         const actor = await requireSupabaseActor(actorId);
-        if (body.action === 'scopedSnapshot' || actor.role === 'TEACHER') {
+        if (actor.role === 'TEACHER') {
           const teacherStudentScope = await getAuthorizedTeacherStudentScope(actor);
           teacherStudentRelations = teacherStudentScope.relations;
           taskAuthorization = {
@@ -1429,11 +1499,6 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             teacherStudentRelations,
             teacherProfile: teacherStudentScope.teacherProfile,
           };
-          if (body.action === 'scopedSnapshot') {
-            authorizedClassResourceAssignments = await listClassResourceAssignments(actorId);
-            taskAuthorization.classResourceAssignments = authorizedClassResourceAssignments;
-            authorizedTeacherResourceAssignments = await listTeacherResourceAssignments(actorId);
-          }
         }
       } catch (error) {
         return res.status(error instanceof SupabaseActorAuthenticationError ? 403 : 502)
@@ -1454,22 +1519,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         };
       }
     }
-    const scopedTasksPromise = body.action === 'scopedSnapshot'
-      ? listSupabaseDailyTasks(actorId)
-      : Promise.resolve(undefined);
-    const scopedStudyRecordsPromise = body.action === 'scopedSnapshot'
-      ? listSupabaseStudyRecords(actorId)
-      : Promise.resolve(undefined);
-    const scopedCompletedPagesPromise = body.action === 'scopedSnapshot'
-      ? listSupabaseCompletedPages(actorId)
-      : Promise.resolve(undefined);
-    const scopedNotificationsPromise = body.action === 'scopedSnapshot'
-      ? listSupabaseNotifications(actorId)
-        .then((notifications) => ({notifications}))
-        .catch(() => ({notifications: undefined, failed: true}))
-      : Promise.resolve(undefined);
-    const [upstream, scopedTasks, scopedStudyRecords, scopedCompletedPages, scopedNotificationResult] = await Promise.all([
-      fetch(process.env.GOOGLE_SHEETS_API_URL || DEFAULT_APPS_SCRIPT_URL, {
+    const upstream = await fetch(process.env.GOOGLE_SHEETS_API_URL || DEFAULT_APPS_SCRIPT_URL, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -1484,17 +1534,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         token,
       }),
       signal: controller.signal,
-      }),
-      scopedTasksPromise,
-      scopedStudyRecordsPromise,
-      scopedCompletedPagesPromise,
-      scopedNotificationsPromise,
-    ]);
-    if (scopedNotificationResult && 'failed' in scopedNotificationResult && scopedNotificationResult.failed) {
-      console.error('SCOPED_SNAPSHOT_READ_FAILED');
-      return res.status(502).json({success: false, error: 'Rol bazlı özet verisi okunamadı.'});
-    }
-    const scopedNotifications = scopedNotificationResult?.notifications;
+    });
     const contentType = upstream.headers?.get('content-type') || '';
     const text = await upstream.text();
     if (contentType && !contentType.toLowerCase().includes('json')) {
@@ -1524,34 +1564,6 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         error: upstreamErrorMessage(payload) || `Google Sheets isteği başarısız oldu (HTTP ${upstream.status}).`,
         upstreamStatus: upstream.status,
       });
-    }
-    if (body.action === 'scopedSnapshot' && payload && typeof payload === 'object') {
-      const data = (payload as {data?: unknown}).data;
-      if (!data || typeof data !== 'object' || Array.isArray(data)) {
-        if (body.action === 'scopedSnapshot') {
-          return res.status(502).json({success: false, error: 'Apps Script rol bazlı özeti geçerli veri döndürmedi.'});
-        }
-      } else {
-        (data as Record<string, unknown>).teacherStudentRelations =
-          (teacherStudentRelations ?? []).filter((relation) => relation.isActive);
-        if (authorizedTeacherClassRelations) {
-          (data as Record<string, unknown>).teacherClassRelations = authorizedTeacherClassRelations;
-        }
-      }
-      if (body.action === 'scopedSnapshot' && data && typeof data === 'object' && !Array.isArray(data)) {
-        (data as Record<string, unknown>).classResourceAssignments =
-          authorizedClassResourceAssignments ?? [];
-        (data as Record<string, unknown>).teacherResources =
-          authorizedTeacherResourceAssignments ?? [];
-        (data as Record<string, unknown>).dailyTasks = scopedTasks ?? [];
-        (data as Record<string, unknown>).studyRecords = scopedStudyRecords ?? [];
-        (data as Record<string, unknown>).studentCompletedPages = scopedCompletedPages ?? [];
-        (data as Record<string, unknown>).completedPagesSource = 'SUPABASE';
-        // Notifications are Supabase-sourced. Audit logs retain their existing
-        // compatibility path until a separately verified audit migration exists.
-        (data as Record<string, unknown>).notifications = scopedNotifications ?? [];
-        (data as Record<string, unknown>).appSettings = [];
-      }
     }
     const safePayload = omitPasswordHash(payload);
     return res.status(200).json(safePayload);

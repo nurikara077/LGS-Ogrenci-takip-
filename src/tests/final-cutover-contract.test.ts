@@ -80,13 +80,48 @@ describe('Final Supabase cutover: authorization and scope contracts', () => {
 
   it('propagates notification read failures without overwriting cached notifications with an empty list', () => {
     const src = read('api/sheets.ts');
-    const scopedStart = src.indexOf("body.action === 'scopedSnapshot' && payload");
+    const scopedStart = src.indexOf("if (specialAction === 'scopedSnapshot')");
+    expect(scopedStart).toBeGreaterThan(-1);
     const scopedBlock = src.slice(scopedStart, scopedStart + 4000);
 
-    expect(scopedBlock).toContain("(data as Record<string, unknown>).notifications = scopedNotifications ?? [];");
-    expect(scopedBlock).toContain("(data as Record<string, unknown>).appSettings = [];");
+    expect(scopedBlock).toContain('.catch(() => ({notifications: undefined, failed: true}))');
+    expect(scopedBlock).toContain('if (scopedNotificationResult.failed)');
+    expect(scopedBlock).toContain("return res.status(502).json({success: false, error: 'Rol bazlı özet verisi okunamadı.'});");
     expect(src).not.toContain('listSupabaseNotifications(actorId).catch(() => [])');
     expect(src).toContain('SCOPED_SNAPSHOT_READ_FAILED');
+  });
+
+  it('runs scopedSnapshot as a fully Supabase-only early return with zero Apps Script dependency', () => {
+    const src = read('api/sheets.ts');
+    const scopedStart = src.indexOf("if (specialAction === 'scopedSnapshot')");
+    expect(scopedStart).toBeGreaterThan(-1);
+    // The scopedSnapshot branch must return before falling through to the
+    // shared legacy block that configures Apps Script fetch/token/assertion.
+    const nextBranchStart = src.indexOf(
+      "if (typeof specialAction === 'string' && SUPABASE_TEACHER_READ_ACTIONS.has(specialAction))",
+      scopedStart,
+    );
+    expect(nextBranchStart).toBeGreaterThan(scopedStart);
+    const scopedBlock = src.slice(scopedStart, nextBranchStart);
+    // Strip `//` comments first: this is a text-contract test for executable
+    // code, not for explanatory prose that may legitimately name the things
+    // it says must not be used.
+    const scopedCode = scopedBlock
+      .split(/\r?\n/)
+      .map((line) => line.replace(/\/\/.*$/, ''))
+      .join('\n');
+
+    expect(scopedCode).not.toContain('GOOGLE_SHEETS_API_TOKEN');
+    expect(scopedCode).not.toContain('GOOGLE_SHEETS_API_URL');
+    expect(scopedCode).not.toContain('createActorAssertion');
+    expect(scopedCode).not.toContain('fetch(');
+    expect(scopedCode).not.toMatch(/\bawait fetch\b/);
+    expect(scopedBlock).toContain('weeklyPlans: []');
+    expect(scopedBlock).toContain('auditLogs: []');
+    expect(scopedBlock).toContain('listSupabaseDailyTasks(actorId)');
+    expect(scopedBlock).toContain('listSupabaseStudyRecords(actorId)');
+    expect(scopedBlock).toContain('listSupabaseCompletedPages(actorId)');
+    expect(scopedBlock).toContain('listSupabaseNotifications(actorId)');
   });
 
   it('prevents duplicate classes within the same organization and academic year', () => {

@@ -1,4 +1,4 @@
-import {issueSession} from '../../api/_lib/session';
+﻿import {issueSession} from '../../api/_lib/session';
 import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
 vi.mock('../../api/_lib/supabaseAuthRepository.js', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../api/_lib/supabaseAuthRepository.js')>();
@@ -706,255 +706,306 @@ describe('/api/sheets', () => {
     expect(forwarded.taskAuthorization.teacherClassRelations).toEqual([relation]);
   });
 
-  it('injects Supabase relations into the existing scopedSnapshot request', async () => {
-    vi.stubEnv('GOOGLE_SHEETS_API_TOKEN', 'test-token');
-    vi.stubEnv('GOOGLE_SHEETS_API_URL', 'https://example.test/apps-script');
-    requireSupabaseActor.mockResolvedValueOnce({
-      id: 'test-admin', organizationId: 'org-server', role: 'TEACHER', isActive: true,
-    });
-    const relation = {
-      id: 'relation-current',
-      organizationId: 'org-server',
-      teacherId: 'teacher-current',
-      studentId: 'student-current',
-      relationType: 'PRIVATE_TUTOR',
-      isActive: true,
+  describe('scopedSnapshot is Supabase-only (zero Apps Script dependency)', () => {
+    const scopedData = (supabaseOverrides: {
+      tasks?: unknown[]; studyRecords?: unknown[]; completedPages?: unknown[]; notifications?: unknown[];
+    } = {}) => {
+      listSupabaseDailyTasks.mockResolvedValueOnce((supabaseOverrides.tasks ?? []) as never);
+      listSupabaseStudyRecords.mockResolvedValueOnce((supabaseOverrides.studyRecords ?? []) as never);
+      listSupabaseCompletedPages.mockResolvedValueOnce((supabaseOverrides.completedPages ?? []) as never);
+      listSupabaseNotifications.mockResolvedValueOnce((supabaseOverrides.notifications ?? []) as never);
     };
-    getAuthorizedTeacherStudentScope.mockResolvedValueOnce({
-      relations: [relation],
-      teacherProfile: {
-        id: 'teacher-current',
-        organizationId: 'org-server',
-        userId: 'test-admin',
-        branchSubjectId: 'subject-current',
-      },
-    } as never);
-    listTeacherResourceAssignments.mockResolvedValueOnce([{
-      id: 'tr-current',
-      organizationId: 'org-server',
-      teacherId: 'teacher-current',
-      resourceId: 'resource-current',
-      assignedBy: null,
-      isActive: true,
-      assignedAt: '2026-10-01T08:00:00.000Z',
-      createdAt: '2026-10-01T08:00:00.000Z',
-      updatedAt: '2026-10-01T08:00:00.000Z',
-    }] as never);
-    const fetchMock = vi.fn(() => Promise.resolve({
-      ok: true,
-      status: 200,
-      headers: {get: () => 'application/json'},
-      text: () => Promise.resolve(JSON.stringify({success: true, data: {teacherStudentRelations: []}})),
-    }));
-    vi.stubGlobal('fetch', fetchMock);
 
-    const result = response();
-    await handler({
-      method: 'POST',
-      body: {action: 'scopedSnapshot', scope: {userId: 'test-admin'}},
-    }, result);
+    it('never calls fetch even when Apps Script would otherwise be fully configured and fetch would throw if invoked', async () => {
+      vi.stubEnv('GOOGLE_SHEETS_API_TOKEN', 'test-token');
+      vi.stubEnv('GOOGLE_SHEETS_API_URL', 'https://example.test/apps-script');
+      vi.stubEnv('ACTOR_ASSERTION_SECRET', 'unit-test-assertion-secret');
+      const fetchMock = vi.fn(() => { throw new Error('APPS_SCRIPT_MUST_NOT_BE_CALLED'); });
+      vi.stubGlobal('fetch', fetchMock);
+      scopedData({tasks: [{id: 'task-1'}]});
 
-    expect(result.statusCode).toBe(200);
-    expect(result.body).toMatchObject({
-      data: {
-        teacherStudentRelations: [relation],
-        teacherResources: [{id: 'tr-current', assignedBy: null}],
-      },
+      const result = response();
+      await handler({method: 'POST', body: {action: 'scopedSnapshot', scope: {userId: 'test-admin'}}}, result);
+
+      expect(result.statusCode).toBe(200);
+      expect(fetchMock).not.toHaveBeenCalled();
+      expect(result.body).toMatchObject({
+        success: true,
+        data: {dailyTasks: [{id: 'task-1'}], weeklyPlans: [], auditLogs: []},
+      });
     });
-    expect(fetchMock).toHaveBeenCalledTimes(1);
-    const forwarded = JSON.parse(String((fetchMock.mock.calls[0] as unknown[])[1]
-      && ((fetchMock.mock.calls[0] as unknown[])[1] as {body?: string}).body));
-    expect(forwarded.taskAuthorization).toMatchObject({
-      teacherStudentRelations: [relation],
-      teacherProfile: {
-        id: 'teacher-current',
-        organizationId: 'org-server',
-        userId: 'test-admin',
-        branchSubjectId: 'subject-current',
-      },
-    });
-  });
 
-  it('returns an empty relation list from Supabase in the existing scopedSnapshot response', async () => {
-    vi.stubEnv('GOOGLE_SHEETS_API_TOKEN', 'test-token');
-    getAuthorizedTeacherStudentScope.mockResolvedValueOnce({relations: []});
-    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve({
-      ok: true,
-      status: 200,
-      headers: {get: () => 'application/json'},
-      text: () => Promise.resolve(JSON.stringify({success: true, data: {}})),
-    })));
+    it('returns Supabase-only data with no GOOGLE_SHEETS_API_TOKEN configured', async () => {
+      const fetchMock = vi.fn(() => { throw new Error('APPS_SCRIPT_MUST_NOT_BE_CALLED'); });
+      vi.stubGlobal('fetch', fetchMock);
+      scopedData({tasks: [{id: 'task-1'}]});
 
-    const result = response();
-    await handler({method: 'POST', body: {action: 'scopedSnapshot', scope: {userId: 'test-admin'}}}, result);
+      const result = response();
+      await handler({method: 'POST', body: {action: 'scopedSnapshot', scope: {userId: 'test-admin'}}}, result);
 
-    expect(result.statusCode).toBe(200);
-    expect(result.body).toMatchObject({data: {teacherStudentRelations: []}});
-  });
-
-  it('fails the scoped snapshot instead of replacing cached notifications with an empty list', async () => {
-    vi.stubEnv('GOOGLE_SHEETS_API_TOKEN', 'test-token');
-    listSupabaseNotifications.mockRejectedValueOnce(new Error('notification database unavailable'));
-    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve({
-      ok: true,
-      status: 200,
-      headers: {get: () => 'application/json'},
-      text: () => Promise.resolve(JSON.stringify({
-        success: true,
-        data: {notifications: [{id: 'cached-notification'}]},
-      })),
-    })));
-
-    const result = response();
-    await handler({method: 'POST', body: {action: 'scopedSnapshot', scope: {userId: 'test-admin'}}}, result);
-
-    expect(result.statusCode).toBe(502);
-    expect(result.body).toEqual({success: false, error: 'Rol bazlı özet verisi okunamadı.'});
-  });
-
-  it('replaces legacy Sheets study records with Supabase records in the same scopedSnapshot response', async () => {
-    vi.stubEnv('GOOGLE_SHEETS_API_TOKEN', 'test-token');
-    const supabaseRecords = [{id: 'supabase-record', recordDate: '2026-10-01'}];
-    listSupabaseStudyRecords.mockResolvedValueOnce(supabaseRecords as never);
-    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve({
-      ok: true,
-      status: 200,
-      headers: {get: () => 'application/json'},
-      text: () => Promise.resolve(JSON.stringify({
-        success: true,
-        data: {studyRecords: [{id: 'legacy-sheets-record'}]},
-      })),
-    })));
-
-    const result = response();
-    await handler({method: 'POST', body: {action: 'scopedSnapshot', scope: {userId: 'test-admin'}}}, result);
-
-    expect(result.body).toMatchObject({data: {studyRecords: supabaseRecords}});
-    expect(listSupabaseStudyRecords).toHaveBeenCalledWith('test-admin');
-  });
-
-  it('returns an empty Supabase study-record result without using legacy snapshot rows', async () => {
-    vi.stubEnv('GOOGLE_SHEETS_API_TOKEN', 'test-token');
-    listSupabaseStudyRecords.mockResolvedValueOnce([] as never);
-    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve({
-      ok: true,
-      status: 200,
-      headers: {get: () => 'application/json'},
-      text: () => Promise.resolve(JSON.stringify({
-        success: true,
-        data: {studyRecords: [{id: 'legacy-sheets-record'}]},
-      })),
-    })));
-
-    const result = response();
-    await handler({method: 'POST', body: {action: 'scopedSnapshot', scope: {userId: 'test-admin'}}}, result);
-
-    expect(result.statusCode).toBe(200);
-    expect(result.body).toMatchObject({data: {studyRecords: []}});
-    expect(listSupabaseStudyRecords).toHaveBeenCalledWith('test-admin');
-  });
-
-  it('fails the scoped snapshot on a study-record Supabase read error without falling back to Sheets', async () => {
-    vi.stubEnv('GOOGLE_SHEETS_API_TOKEN', 'test-token');
-    listSupabaseStudyRecords.mockRejectedValueOnce(new Error('study record database unavailable'));
-    const fetchMock = vi.fn(() => Promise.resolve({
-      ok: true,
-      status: 200,
-      headers: {get: () => 'application/json'},
-      text: () => Promise.resolve(JSON.stringify({
-        success: true,
-        data: {studyRecords: [{id: 'legacy-sheets-record'}]},
-      })),
-    }));
-    vi.stubGlobal('fetch', fetchMock);
-
-    const result = response();
-    await handler({method: 'POST', body: {action: 'scopedSnapshot', scope: {userId: 'test-admin'}}}, result);
-
-    expect(result.statusCode).toBe(502);
-    expect(result.body).not.toMatchObject({data: {studyRecords: [{id: 'legacy-sheets-record'}]}});
-    expect(fetchMock).toHaveBeenCalledOnce();
-    expect(listSupabaseStudyRecords).toHaveBeenCalledWith('test-admin');
-  });
-
-  it('returns Supabase notifications and an empty settings default in the scoped snapshot', async () => {
-    vi.stubEnv('GOOGLE_SHEETS_API_TOKEN', 'test-token');
-    const notifications = [{id: 'supabase-notification'}];
-    listSupabaseNotifications.mockResolvedValueOnce(notifications as never);
-    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve({
-      ok: true,
-      status: 200,
-      headers: {get: () => 'application/json'},
-      text: () => Promise.resolve(JSON.stringify({
+      expect(result.statusCode).toBe(200);
+      expect(fetchMock).not.toHaveBeenCalled();
+      expect(result.body).toMatchObject({
         success: true,
         data: {
-          notifications: [{id: 'legacy-sheets-notification'}],
-          appSettings: [{key: 'legacy-setting'}],
+          dailyTasks: [{id: 'task-1'}],
+          studyRecords: [],
+          studentCompletedPages: [],
+          notifications: [],
+          completedPagesSource: 'SUPABASE',
+          weeklyPlans: [],
+          auditLogs: [],
         },
-      })),
-    })));
-
-    const result = response();
-    await handler({method: 'POST', body: {action: 'scopedSnapshot', scope: {userId: 'test-admin'}}}, result);
-
-    expect(result.statusCode).toBe(200);
-    expect(result.body).toMatchObject({
-      data: {notifications, appSettings: []},
+      });
     });
-    expect(listSupabaseNotifications).toHaveBeenCalledWith('test-admin');
-  });
 
-  it('returns empty notifications from Supabase without using legacy snapshot rows', async () => {
-    vi.stubEnv('GOOGLE_SHEETS_API_TOKEN', 'test-token');
-    listSupabaseNotifications.mockResolvedValueOnce([] as never);
-    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve({
-      ok: true,
-      status: 200,
-      headers: {get: () => 'application/json'},
-      text: () => Promise.resolve(JSON.stringify({
+    it('returns Supabase-only data with no GOOGLE_SHEETS_API_URL configured', async () => {
+      vi.stubEnv('GOOGLE_SHEETS_API_TOKEN', 'test-token');
+      const fetchMock = vi.fn(() => { throw new Error('APPS_SCRIPT_MUST_NOT_BE_CALLED'); });
+      vi.stubGlobal('fetch', fetchMock);
+      scopedData({completedPages: [{id: 'page-1'}]});
+
+      const result = response();
+      await handler({method: 'POST', body: {action: 'scopedSnapshot', scope: {userId: 'test-admin'}}}, result);
+
+      expect(result.statusCode).toBe(200);
+      expect(fetchMock).not.toHaveBeenCalled();
+      expect(result.body).toMatchObject({
         success: true,
-        data: {notifications: [{id: 'legacy-sheets-notification'}]},
-      })),
-    })));
-
-    const result = response();
-    await handler({method: 'POST', body: {action: 'scopedSnapshot', scope: {userId: 'test-admin'}}}, result);
-
-    expect(result.statusCode).toBe(200);
-    expect(result.body).toMatchObject({data: {notifications: []}});
-    expect(listSupabaseNotifications).toHaveBeenCalledWith('test-admin');
-  });
-
-  it('replaces legacy Sheets completed pages with Supabase pages in the same scopedSnapshot response', async () => {
-    vi.stubEnv('GOOGLE_SHEETS_API_TOKEN', 'test-token');
-    const supabasePages = [{
-      id: 'scp-assignment-1-10',
-      studentResourceId: 'assignment-1',
-      studentId: 'student-1',
-      pageNumber: 10,
-      completedAt: '2026-10-01T18:00:00.000Z',
-    }];
-    listSupabaseCompletedPages.mockResolvedValueOnce(supabasePages as never);
-    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve({
-      ok: true,
-      status: 200,
-      headers: {get: () => 'application/json'},
-      text: () => Promise.resolve(JSON.stringify({
-        success: true,
-        data: {studentCompletedPages: [{id: 'legacy-sheet-page'}]},
-      })),
-    })));
-
-    const result = response();
-    await handler({method: 'POST', body: {action: 'scopedSnapshot', scope: {userId: 'test-admin'}}}, result);
-
-    expect(result.body).toMatchObject({
-      data: {
-        studentCompletedPages: supabasePages,
-        completedPagesSource: 'SUPABASE',
-      },
+        data: {studentCompletedPages: [{id: 'page-1'}], completedPagesSource: 'SUPABASE'},
+      });
     });
-    expect(listSupabaseCompletedPages).toHaveBeenCalledWith('test-admin');
+
+    it('returns Supabase-only data even when ACTOR_ASSERTION_SECRET is unset (createActorAssertion would throw if called)', async () => {
+      vi.stubEnv('GOOGLE_SHEETS_API_TOKEN', 'test-token');
+      vi.stubEnv('GOOGLE_SHEETS_API_URL', 'https://example.test/apps-script');
+      vi.stubEnv('ACTOR_ASSERTION_SECRET', '');
+      const fetchMock = vi.fn(() => { throw new Error('APPS_SCRIPT_MUST_NOT_BE_CALLED'); });
+      vi.stubGlobal('fetch', fetchMock);
+      scopedData({studyRecords: [{id: 'record-1'}]});
+
+      const result = response();
+      await handler({method: 'POST', body: {action: 'scopedSnapshot', scope: {userId: 'test-admin'}}}, result);
+
+      expect(result.statusCode).toBe(200);
+      expect(fetchMock).not.toHaveBeenCalled();
+      expect(result.body).toMatchObject({data: {studyRecords: [{id: 'record-1'}]}});
+    });
+
+    it.each([
+      ['ADMIN', 'INSTITUTE_ADMIN'],
+      ['TEACHER', 'TEACHER'],
+      ['STUDENT', 'STUDENT'],
+    ])('works Supabase-only for a %s actor with zero Apps Script dependency', async (_label, role) => {
+      requireSupabaseActor.mockResolvedValue({
+        id: 'test-admin', organizationId: 'org-server', role, isActive: true,
+      });
+      const fetchMock = vi.fn();
+      vi.stubGlobal('fetch', fetchMock);
+      scopedData({notifications: [{id: 'own-notification'}]});
+
+      const result = response();
+      await handler({method: 'POST', body: {action: 'scopedSnapshot', scope: {userId: 'test-admin'}}}, result);
+
+      expect(result.statusCode).toBe(200);
+      expect(fetchMock).not.toHaveBeenCalled();
+      expect(result.body).toMatchObject({data: {notifications: [{id: 'own-notification'}]}});
+      expect(listSupabaseDailyTasks).toHaveBeenCalledWith('test-admin');
+      expect(listSupabaseStudyRecords).toHaveBeenCalledWith('test-admin');
+      expect(listSupabaseCompletedPages).toHaveBeenCalledWith('test-admin');
+      expect(listSupabaseNotifications).toHaveBeenCalledWith('test-admin');
+    });
+
+    it('does not fall back to Sheets data when every Supabase collection is empty', async () => {
+      const fetchMock = vi.fn();
+      vi.stubGlobal('fetch', fetchMock);
+      scopedData();
+
+      const result = response();
+      await handler({method: 'POST', body: {action: 'scopedSnapshot', scope: {userId: 'test-admin'}}}, result);
+
+      expect(result.statusCode).toBe(200);
+      expect(fetchMock).not.toHaveBeenCalled();
+      expect(result.body).toMatchObject({
+        data: {
+          dailyTasks: [], studyRecords: [], studentCompletedPages: [], notifications: [],
+        },
+      });
+    });
+
+    it('injects Supabase teacher relations and resource assignments into the response, with Apps Script never contacted', async () => {
+      requireSupabaseActor.mockResolvedValueOnce({
+        id: 'test-admin', organizationId: 'org-server', role: 'TEACHER', isActive: true,
+      });
+      const relation = {
+        id: 'relation-current',
+        organizationId: 'org-server',
+        teacherId: 'teacher-current',
+        studentId: 'student-current',
+        relationType: 'PRIVATE_TUTOR',
+        isActive: true,
+      };
+      getAuthorizedTeacherStudentScope.mockResolvedValueOnce({
+        relations: [relation],
+        teacherProfile: {
+          id: 'teacher-current',
+          organizationId: 'org-server',
+          userId: 'test-admin',
+          branchSubjectId: 'subject-current',
+        },
+      } as never);
+      listTeacherResourceAssignments.mockResolvedValueOnce([{
+        id: 'tr-current',
+        organizationId: 'org-server',
+        teacherId: 'teacher-current',
+        resourceId: 'resource-current',
+        assignedBy: null,
+        isActive: true,
+        assignedAt: '2026-10-01T08:00:00.000Z',
+        createdAt: '2026-10-01T08:00:00.000Z',
+        updatedAt: '2026-10-01T08:00:00.000Z',
+      }] as never);
+      const fetchMock = vi.fn();
+      vi.stubGlobal('fetch', fetchMock);
+      scopedData();
+
+      const result = response();
+      await handler({
+        method: 'POST',
+        body: {action: 'scopedSnapshot', scope: {userId: 'test-admin'}},
+      }, result);
+
+      expect(result.statusCode).toBe(200);
+      expect(fetchMock).not.toHaveBeenCalled();
+      expect(result.body).toMatchObject({
+        data: {
+          teacherStudentRelations: [relation],
+          teacherResources: [{id: 'tr-current', assignedBy: null}],
+        },
+      });
+    });
+
+    it('returns an empty relation list from Supabase with Apps Script never contacted', async () => {
+      getAuthorizedTeacherStudentScope.mockResolvedValueOnce({relations: []});
+      const fetchMock = vi.fn();
+      vi.stubGlobal('fetch', fetchMock);
+      scopedData();
+
+      const result = response();
+      await handler({method: 'POST', body: {action: 'scopedSnapshot', scope: {userId: 'test-admin'}}}, result);
+
+      expect(result.statusCode).toBe(200);
+      expect(fetchMock).not.toHaveBeenCalled();
+      expect(result.body).toMatchObject({data: {teacherStudentRelations: []}});
+    });
+
+    it('still fails with 502 (no silent empty-list degrade) on a genuine Supabase notification read error, with Apps Script never contacted', async () => {
+      listSupabaseNotifications.mockRejectedValueOnce(new Error('notification database unavailable'));
+      const fetchMock = vi.fn();
+      vi.stubGlobal('fetch', fetchMock);
+
+      const result = response();
+      await handler({method: 'POST', body: {action: 'scopedSnapshot', scope: {userId: 'test-admin'}}}, result);
+
+      expect(result.statusCode).toBe(502);
+      expect(fetchMock).not.toHaveBeenCalled();
+      expect(result.body).toEqual({success: false, error: 'Rol bazlı özet verisi okunamadı.'});
+    });
+
+    it('still fails with 502 (no silent degrade) on a genuine Supabase study-record read error, with Apps Script never contacted', async () => {
+      listSupabaseStudyRecords.mockRejectedValueOnce(new Error('study record database unavailable'));
+      const fetchMock = vi.fn();
+      vi.stubGlobal('fetch', fetchMock);
+
+      const result = response();
+      await handler({method: 'POST', body: {action: 'scopedSnapshot', scope: {userId: 'test-admin'}}}, result);
+
+      expect(result.statusCode).toBe(502);
+      expect(fetchMock).not.toHaveBeenCalled();
+    });
+
+    it('sources study records from Supabase only, with Apps Script never contacted', async () => {
+      const supabaseRecords = [{id: 'supabase-record', recordDate: '2026-10-01'}];
+      listSupabaseStudyRecords.mockResolvedValueOnce(supabaseRecords as never);
+      const fetchMock = vi.fn();
+      vi.stubGlobal('fetch', fetchMock);
+
+      const result = response();
+      await handler({method: 'POST', body: {action: 'scopedSnapshot', scope: {userId: 'test-admin'}}}, result);
+
+      expect(result.statusCode).toBe(200);
+      expect(fetchMock).not.toHaveBeenCalled();
+      expect(result.body).toMatchObject({data: {studyRecords: supabaseRecords}});
+      expect(listSupabaseStudyRecords).toHaveBeenCalledWith('test-admin');
+    });
+
+    it('returns an empty Supabase study-record result, with Apps Script never contacted', async () => {
+      listSupabaseStudyRecords.mockResolvedValueOnce([] as never);
+      const fetchMock = vi.fn();
+      vi.stubGlobal('fetch', fetchMock);
+
+      const result = response();
+      await handler({method: 'POST', body: {action: 'scopedSnapshot', scope: {userId: 'test-admin'}}}, result);
+
+      expect(result.statusCode).toBe(200);
+      expect(fetchMock).not.toHaveBeenCalled();
+      expect(result.body).toMatchObject({data: {studyRecords: []}});
+    });
+
+    it('sources completed pages from Supabase only, with Apps Script never contacted', async () => {
+      const supabasePages = [{
+        id: 'scp-assignment-1-10',
+        studentResourceId: 'assignment-1',
+        studentId: 'student-1',
+        pageNumber: 10,
+        completedAt: '2026-10-01T18:00:00.000Z',
+      }];
+      listSupabaseCompletedPages.mockResolvedValueOnce(supabasePages as never);
+      const fetchMock = vi.fn();
+      vi.stubGlobal('fetch', fetchMock);
+
+      const result = response();
+      await handler({method: 'POST', body: {action: 'scopedSnapshot', scope: {userId: 'test-admin'}}}, result);
+
+      expect(result.statusCode).toBe(200);
+      expect(fetchMock).not.toHaveBeenCalled();
+      expect(result.body).toMatchObject({
+        data: {
+          studentCompletedPages: supabasePages,
+          completedPagesSource: 'SUPABASE',
+        },
+      });
+      expect(listSupabaseCompletedPages).toHaveBeenCalledWith('test-admin');
+    });
+
+    it('sources notifications from Supabase only, with Apps Script never contacted', async () => {
+      const notifications = [{id: 'own-notification'}];
+      listSupabaseNotifications.mockResolvedValueOnce(notifications as never);
+      const fetchMock = vi.fn();
+      vi.stubGlobal('fetch', fetchMock);
+
+      const result = response();
+      await handler({method: 'POST', body: {action: 'scopedSnapshot', scope: {userId: 'test-admin'}}}, result);
+
+      expect(result.statusCode).toBe(200);
+      expect(fetchMock).not.toHaveBeenCalled();
+      expect(result.body).toMatchObject({data: {notifications, appSettings: []}});
+      expect(listSupabaseNotifications).toHaveBeenCalledWith('test-admin');
+    });
+
+    it('returns empty notifications from Supabase, with Apps Script never contacted', async () => {
+      listSupabaseNotifications.mockResolvedValueOnce([] as never);
+      const fetchMock = vi.fn();
+      vi.stubGlobal('fetch', fetchMock);
+
+      const result = response();
+      await handler({method: 'POST', body: {action: 'scopedSnapshot', scope: {userId: 'test-admin'}}}, result);
+
+      expect(result.statusCode).toBe(200);
+      expect(fetchMock).not.toHaveBeenCalled();
+      expect(result.body).toMatchObject({data: {notifications: []}});
+      expect(listSupabaseNotifications).toHaveBeenCalledWith('test-admin');
+    });
   });
 
   it('routes StudyRecord CRUD actions to Supabase and rejects generic Sheets CRUD', async () => {
@@ -1639,23 +1690,12 @@ describe('/api/sheets', () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it('replaces legacy Sheets tasks with Supabase rows in the existing scoped snapshot response', async () => {
+  it('sources tasks from Supabase in the scoped snapshot response, with Apps Script never contacted', async () => {
     vi.stubEnv('GOOGLE_SHEETS_API_TOKEN', 'test-token');
     vi.stubEnv('GOOGLE_SHEETS_API_URL', 'https://example.test/apps-script');
     const supabaseTasks = [{id: 'new-task', studentId: 'student-1'}];
     listSupabaseDailyTasks.mockResolvedValueOnce(supabaseTasks as never);
-    const fetchMock = vi.fn(async () => ({
-      ok: true,
-      status: 200,
-      headers: {get: () => 'application/json'},
-      text: async () => JSON.stringify({
-        success: true,
-        data: {
-          scope: {userId: 'test-admin', role: 'ADMIN', organizationId: 'org-server'},
-          dailyTasks: [{id: 'old-sheets-task', studentId: 'student-1'}],
-        },
-      }),
-    }));
+    const fetchMock = vi.fn();
     vi.stubGlobal('fetch', fetchMock);
     const result = response();
 
@@ -1670,7 +1710,7 @@ describe('/api/sheets', () => {
     expect(result.statusCode).toBe(200);
     expect(result.body).toMatchObject({data: {dailyTasks: supabaseTasks}});
     expect(listSupabaseDailyTasks).toHaveBeenCalledWith('test-admin');
-    expect(fetchMock).toHaveBeenCalledOnce();
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it('rejects generic CalismaKayitlari CRUD instead of forwarding a Sheets write', async () => {
