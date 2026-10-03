@@ -107,6 +107,30 @@ describe('Final Supabase cutover: authorization and scope contracts', () => {
     expect(contextBlock).not.toContain('markGoogleSnapshotDirty');
   });
 
+  it('runs teacher list/get as a Supabase-only early return without a Sheets fallback', () => {
+    const api = read('api/sheets.ts');
+    const teacherReadStart = api.indexOf(
+      "if (body.entity === 'Ogretmenler' && (body.action === 'list' || body.action === 'get'))",
+    );
+    const nextBranchStart = api.indexOf(
+      "if (body.entity === 'OgretmenSinifIliskileri' && (body.action === 'list' || body.action === 'get'))",
+      teacherReadStart,
+    );
+    const teacherReadBlock = api.slice(teacherReadStart, nextBranchStart);
+    const tokenStart = api.indexOf('const token = process.env.GOOGLE_SHEETS_API_TOKEN');
+
+    expect(teacherReadStart).toBeGreaterThan(-1);
+    expect(nextBranchStart).toBeGreaterThan(teacherReadStart);
+    expect(tokenStart).toBeGreaterThan(nextBranchStart);
+    expect(teacherReadBlock).toContain('await requireSupabaseActor(actorId)');
+    expect(teacherReadBlock).toContain('await readTeacherProfiles(actor');
+    expect(teacherReadBlock).toContain("error: 'Teachers read failed.'");
+    expect(teacherReadBlock).not.toContain('fallback');
+    expect(teacherReadBlock).not.toContain('createActorAssertion');
+    expect(teacherReadBlock).not.toContain('fetch(');
+    expect(teacherReadBlock).not.toContain('GOOGLE_SHEETS_API_TOKEN');
+  });
+
   it('propagates notification read failures without overwriting cached notifications with an empty list', () => {
     const src = read('api/sheets.ts');
     const scopedStart = src.indexOf("if (specialAction === 'scopedSnapshot')");

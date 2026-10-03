@@ -1366,8 +1366,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         success: true,
         data: body.action === 'get' ? teachers[0] ?? null : teachers,
       });
-    } catch {
-      console.error('SUPABASE_TEACHERS_READ_FAILED; using Google Sheets fallback.');
+    } catch (error) {
+      return res.status(error instanceof SupabaseActorAuthenticationError ? 403 : 502)
+        .json({success: false, error: 'Teachers read failed.'});
     }
   }
 

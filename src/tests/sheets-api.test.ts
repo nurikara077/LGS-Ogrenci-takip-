@@ -1949,13 +1949,18 @@ describe('/api/sheets', () => {
   });
 
   it('Ogretmenler list Supabase READ sonucunu döndürür', async () => {
+    vi.stubEnv('GOOGLE_SHEETS_API_TOKEN', '');
+    vi.stubEnv('ACTOR_ASSERTION_SECRET', '');
     const teacher = {id: 'teacher-profile-1', userId: 'teacher-user-1', organizationId: 'org-server'};
     readTeacherProfiles.mockResolvedValueOnce([teacher]);
     const fetchMock = vi.fn();
     vi.stubGlobal('fetch', fetchMock);
 
     const result = response();
-    await handler({method: 'POST', body: {action: 'list', entity: 'Ogretmenler'}}, result);
+    await handler({
+      method: 'POST',
+      body: {action: 'list', entity: 'Ogretmenler', organizationId: 'forged-org'},
+    }, result);
 
     expect(result.statusCode).toBe(200);
     expect(result.body).toEqual({success: true, data: [teacher]});
@@ -1963,6 +1968,84 @@ describe('/api/sheets', () => {
       {id: 'test-admin', organizationId: 'org-server', role: 'ADMIN', isActive: true},
       undefined,
     );
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('Ogretmenler get returns the tenant-scoped Supabase teacher without Apps Script', async () => {
+    vi.stubEnv('GOOGLE_SHEETS_API_TOKEN', '');
+    vi.stubEnv('ACTOR_ASSERTION_SECRET', '');
+    const teacher = {id: 'teacher-profile-1', userId: 'teacher-user-1', organizationId: 'org-server'};
+    readTeacherProfiles.mockResolvedValueOnce([teacher]);
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+
+    const result = response();
+    await handler({
+      method: 'POST',
+      body: {action: 'get', entity: 'Ogretmenler', id: 'teacher-profile-1'},
+    }, result);
+
+    expect(result.statusCode).toBe(200);
+    expect(result.body).toEqual({success: true, data: teacher});
+    expect(readTeacherProfiles).toHaveBeenCalledWith(
+      {id: 'test-admin', organizationId: 'org-server', role: 'ADMIN', isActive: true},
+      'teacher-profile-1',
+    );
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['admin-user', 'ADMIN'],
+    ['teacher-user', 'TEACHER'],
+    ['student-user', 'STUDENT'],
+  ])('Ogretmenler list preserves %s tenant scope from the server actor', async (sessionUserId, role) => {
+    issueSession({setHeader: (_name, value) => { testCookie = value.split(';')[0]; }}, {id: sessionUserId});
+    requireSupabaseActor.mockResolvedValueOnce({
+      id: sessionUserId,
+      organizationId: 'org-server',
+      role,
+      isActive: true,
+    });
+    readTeacherProfiles.mockResolvedValueOnce([]);
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+
+    const result = response();
+    await handler({
+      method: 'POST',
+      body: {action: 'list', entity: 'Ogretmenler', organizationId: 'other-org'},
+    }, result);
+
+    expect(result.statusCode).toBe(200);
+    expect(readTeacherProfiles).toHaveBeenCalledWith({
+      id: sessionUserId,
+      organizationId: 'org-server',
+      role,
+      isActive: true,
+    }, undefined);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('Ogretmenler read failure returns an explicit error without Sheets fallback', async () => {
+    vi.stubEnv('GOOGLE_SHEETS_API_TOKEN', 'test-token');
+    vi.stubEnv('GOOGLE_SHEETS_API_URL', 'https://example.test/apps-script');
+    readTeacherProfiles.mockRejectedValueOnce(new Error('private database detail'));
+    const fetchMock = vi.fn(() => Promise.resolve({
+      ok: true,
+      status: 200,
+      text: () => Promise.resolve(JSON.stringify({
+        success: true,
+        data: [{id: 'stale-google-teacher'}],
+      })),
+    }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    const result = response();
+    await handler({method: 'POST', body: {action: 'list', entity: 'Ogretmenler'}}, result);
+
+    expect(result.statusCode).toBe(502);
+    expect(result.body).toEqual({success: false, error: 'Teachers read failed.'});
+    expect(JSON.stringify(result.body)).not.toContain('private database detail');
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
