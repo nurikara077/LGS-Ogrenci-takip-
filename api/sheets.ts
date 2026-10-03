@@ -75,6 +75,14 @@ import {
   markSupabaseNotificationRead,
   SupabaseNotificationError,
 } from './_lib/supabaseNotificationsRepository.js';
+import {
+  createSupabaseWeeklyPlan,
+  deleteSupabaseWeeklyPlan,
+  getSupabaseWeeklyPlan,
+  listSupabaseWeeklyPlans,
+  SupabaseWeeklyPlanError,
+  updateSupabaseWeeklyPlan,
+} from './_lib/supabaseWeeklyPlansRepository.js';
 import {createSupabaseClass, ClassCreationError, listSupabaseClasses} from './_lib/supabaseClassesRepository.js';
 import {listSupabaseOrganizations} from './_lib/supabaseOrganizationsRepository.js';
 import {updateSupabaseStudentProfile, StudentCreationRequestError} from './_lib/supabaseStudentsRepository.js';
@@ -292,6 +300,51 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     : undefined;
   const actorId = await requireCompletedPasswordChange(req, res);
   if (!actorId) return;
+  if (body.entity === 'HaftalikPlanlar') {
+    res.setHeader('Cache-Control', 'no-store');
+    try {
+      if (specialAction === 'list') {
+        return res.status(200).json({success: true, data: await listSupabaseWeeklyPlans(actorId)});
+      }
+      if (specialAction === 'get') {
+        if (typeof body.id !== 'string' || !body.id.trim()) {
+          return res.status(400).json({success: false, error: 'Weekly plan id is required.'});
+        }
+        return res.status(200).json({success: true, data: await getSupabaseWeeklyPlan(actorId, body.id)});
+      }
+      if (specialAction === 'create') {
+        return res.status(200).json({success: true, data: await createSupabaseWeeklyPlan(actorId, body.data)});
+      }
+      if (specialAction === 'update') {
+        if (typeof body.id !== 'string' || !body.id.trim()) {
+          return res.status(400).json({success: false, error: 'Weekly plan id is required.'});
+        }
+        return res.status(200).json({
+          success: true,
+          data: await updateSupabaseWeeklyPlan(actorId, body.id, body.data),
+        });
+      }
+      if (specialAction === 'delete') {
+        if (typeof body.id !== 'string' || !body.id.trim()) {
+          return res.status(400).json({success: false, error: 'Weekly plan id is required.'});
+        }
+        return res.status(200).json({
+          success: true,
+          data: await deleteSupabaseWeeklyPlan(actorId, body.id),
+        });
+      }
+      return res.status(400).json({success: false, error: 'Unsupported weekly plan action.'});
+    } catch (error) {
+      if (error instanceof SupabaseActorAuthenticationError) {
+        return res.status(403).json({success: false, error: 'An active authenticated account is required.'});
+      }
+      if (error instanceof SupabaseWeeklyPlanError) {
+        return res.status(error.status).json({success: false, error: error.message});
+      }
+      console.error('SUPABASE_WEEKLY_PLAN_REQUEST_FAILED');
+      return res.status(502).json({success: false, error: 'Supabase weekly plan operation failed.'});
+    }
+  }
   if (specialAction === 'snapshot') {
     try {
       return res.status(200).json({success: true, data: await readSupabaseInitialSnapshot(actorId)});
@@ -305,9 +358,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     // Google Sheets / Apps Script token, actor-assertion, or fetch setup
     // code runs. It must never read GOOGLE_SHEETS_API_TOKEN /
     // GOOGLE_SHEETS_API_URL, call createActorAssertion, call fetch(), or
-    // parse/merge an Apps Script response. weeklyPlans/auditLogs are not yet
-    // migrated to Supabase (tracked for Phase 2B) and are returned as empty
-    // arrays here rather than sourced from Apps Script.
+    // parse/merge an Apps Script response. auditLogs are not yet migrated to
+    // Supabase and remain empty here rather than sourced from Apps Script.
     const requestedScope = body.scope as {userId?: string} | undefined;
     if (requestedScope && requestedScope.userId !== actorId) {
       return res.status(409).json({success: false, error: 'Session scope changed.'});
@@ -334,12 +386,14 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         .json({success: false, error: 'Teacher-student relations read failed.'});
     }
 
+    let scopedWeeklyPlans: Awaited<ReturnType<typeof listSupabaseWeeklyPlans>>;
     let scopedTasks: Awaited<ReturnType<typeof listSupabaseDailyTasks>>;
     let scopedStudyRecords: Awaited<ReturnType<typeof listSupabaseStudyRecords>>;
     let scopedCompletedPages: Awaited<ReturnType<typeof listSupabaseCompletedPages>>;
     let scopedNotificationResult: {notifications?: Awaited<ReturnType<typeof listSupabaseNotifications>>; failed?: boolean};
     try {
-      [scopedTasks, scopedStudyRecords, scopedCompletedPages, scopedNotificationResult] = await Promise.all([
+      [scopedWeeklyPlans, scopedTasks, scopedStudyRecords, scopedCompletedPages, scopedNotificationResult] = await Promise.all([
+        listSupabaseWeeklyPlans(actorId),
         listSupabaseDailyTasks(actorId),
         listSupabaseStudyRecords(actorId),
         listSupabaseCompletedPages(actorId),
@@ -369,9 +423,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         completedPagesSource: 'SUPABASE',
         notifications: scopedNotificationResult.notifications ?? [],
         appSettings: [],
-        // Not yet migrated to Supabase; Apps Script is never contacted to
-        // obtain these (see Phase 2B).
-        weeklyPlans: [],
+        weeklyPlans: scopedWeeklyPlans ?? [],
         auditLogs: [],
       },
     });

@@ -53,6 +53,11 @@ const {
   listSupabaseCompletedPages,
   recomputeSupabaseCompletedPages,
   listSupabaseNotifications,
+  createSupabaseWeeklyPlan,
+  deleteSupabaseWeeklyPlan,
+  getSupabaseWeeklyPlan,
+  listSupabaseWeeklyPlans,
+  updateSupabaseWeeklyPlan,
   listSupabaseClasses,
   listSupabaseOrganizations,
   createSupabaseClass,
@@ -108,6 +113,11 @@ const {
   listSupabaseCompletedPages: vi.fn(),
   recomputeSupabaseCompletedPages: vi.fn(),
   listSupabaseNotifications: vi.fn(),
+  createSupabaseWeeklyPlan: vi.fn(),
+  deleteSupabaseWeeklyPlan: vi.fn(),
+  getSupabaseWeeklyPlan: vi.fn(),
+  listSupabaseWeeklyPlans: vi.fn(),
+  updateSupabaseWeeklyPlan: vi.fn(),
   listSupabaseClasses: vi.fn(),
   listSupabaseOrganizations: vi.fn(),
   createSupabaseClass: vi.fn(),
@@ -152,6 +162,17 @@ vi.mock('../../api/_lib/supabaseNotificationsRepository.js', () => ({
   markSupabaseNotificationRead: vi.fn(),
   SupabaseNotificationError: class extends Error {},
 }));
+vi.mock('../../api/_lib/supabaseWeeklyPlansRepository.js', () => ({
+  createSupabaseWeeklyPlan,
+  deleteSupabaseWeeklyPlan,
+  getSupabaseWeeklyPlan,
+  listSupabaseWeeklyPlans,
+  updateSupabaseWeeklyPlan,
+  SupabaseWeeklyPlanError: class SupabaseWeeklyPlanError extends Error {
+    constructor(message: string, readonly status: number) { super(message); }
+  },
+}));
+import {SupabaseWeeklyPlanError as WeeklyPlanApiError} from '../../api/_lib/supabaseWeeklyPlansRepository.js';
 vi.mock('../../api/_lib/supabaseClassesRepository.js', () => ({
   listSupabaseClasses,
   createSupabaseClass,
@@ -723,6 +744,7 @@ describe('/api/sheets', () => {
       const fetchMock = vi.fn(() => { throw new Error('APPS_SCRIPT_MUST_NOT_BE_CALLED'); });
       vi.stubGlobal('fetch', fetchMock);
       scopedData({tasks: [{id: 'task-1'}]});
+      listSupabaseWeeklyPlans.mockResolvedValueOnce([{id: 'plan-1'}]);
 
       const result = response();
       await handler({method: 'POST', body: {action: 'scopedSnapshot', scope: {userId: 'test-admin'}}}, result);
@@ -731,8 +753,9 @@ describe('/api/sheets', () => {
       expect(fetchMock).not.toHaveBeenCalled();
       expect(result.body).toMatchObject({
         success: true,
-        data: {dailyTasks: [{id: 'task-1'}], weeklyPlans: [], auditLogs: []},
+        data: {dailyTasks: [{id: 'task-1'}], weeklyPlans: [{id: 'plan-1'}], auditLogs: []},
       });
+      expect(listSupabaseWeeklyPlans).toHaveBeenCalledWith('test-admin');
     });
 
     it('returns Supabase-only data with no GOOGLE_SHEETS_API_TOKEN configured', async () => {
@@ -828,15 +851,30 @@ describe('/api/sheets', () => {
       expect(fetchMock).not.toHaveBeenCalled();
       expect(result.body).toMatchObject({
         data: {
-          dailyTasks: [], studyRecords: [], studentCompletedPages: [], notifications: [],
+          weeklyPlans: [], dailyTasks: [], studyRecords: [], studentCompletedPages: [], notifications: [],
         },
       });
+    });
+
+    it('returns an explicit error when the weekly plan read fails instead of falling back to Sheets', async () => {
+      const fetchMock = vi.fn(() => { throw new Error('APPS_SCRIPT_MUST_NOT_BE_CALLED'); });
+      vi.stubGlobal('fetch', fetchMock);
+      scopedData();
+      listSupabaseWeeklyPlans.mockRejectedValueOnce(new Error('Weekly plans read failed.'));
+
+      const result = response();
+      await handler({method: 'POST', body: {action: 'scopedSnapshot', scope: {userId: 'test-admin'}}}, result);
+
+      expect(result.statusCode).toBe(502);
+      expect(result.body).toEqual({success: false, error: 'Rol bazlı özet verisi okunamadı.'});
+      expect(fetchMock).not.toHaveBeenCalled();
     });
 
     it('injects Supabase teacher relations and resource assignments into the response, with Apps Script never contacted', async () => {
       requireSupabaseActor.mockResolvedValueOnce({
         id: 'test-admin', organizationId: 'org-server', role: 'TEACHER', isActive: true,
       });
+
       const relation = {
         id: 'relation-current',
         organizationId: 'org-server',
@@ -1006,6 +1044,109 @@ describe('/api/sheets', () => {
       expect(result.body).toMatchObject({data: {notifications: []}});
       expect(listSupabaseNotifications).toHaveBeenCalledWith('test-admin');
     });
+  });
+
+  describe('HaftalikPlanlar uses Supabase before the legacy Apps Script path', () => {
+    const plan = {
+      id: 'plan-1',
+      studentId: 'student-1',
+      weekStartDate: '2026-10-05',
+      weekEndDate: '2026-10-11',
+      title: 'Haftalık plan',
+      createdAt: '2026-10-03T10:00:00.000Z',
+    };
+
+    it('lists and gets weekly plans without a Sheets token or fetch', async () => {
+      const fetchMock = vi.fn(() => { throw new Error('APPS_SCRIPT_MUST_NOT_BE_CALLED'); });
+      vi.stubGlobal('fetch', fetchMock);
+      listSupabaseWeeklyPlans.mockResolvedValueOnce([plan]);
+      getSupabaseWeeklyPlan.mockResolvedValueOnce(plan);
+
+      const listResult = response();
+      await handler({method: 'POST', body: {action: 'list', entity: 'HaftalikPlanlar'}}, listResult);
+      const getResult = response();
+      await handler({
+        method: 'POST',
+        body: {action: 'get', entity: 'HaftalikPlanlar', id: 'plan-1'},
+      }, getResult);
+
+      expect(listResult.statusCode).toBe(200);
+      expect(listResult.body).toEqual({success: true, data: [plan]});
+      expect(getResult.statusCode).toBe(200);
+      expect(getResult.body).toEqual({success: true, data: plan});
+      expect(fetchMock).not.toHaveBeenCalled();
+    });
+
+    it('creates, updates, and deletes weekly plans through Supabase without fetch', async () => {
+      const fetchMock = vi.fn(() => { throw new Error('APPS_SCRIPT_MUST_NOT_BE_CALLED'); });
+      vi.stubGlobal('fetch', fetchMock);
+      createSupabaseWeeklyPlan.mockResolvedValueOnce(plan);
+      updateSupabaseWeeklyPlan.mockResolvedValueOnce({...plan, title: 'Güncel'});
+      deleteSupabaseWeeklyPlan.mockResolvedValueOnce({...plan, title: 'Güncel'});
+
+      const createResult = response();
+      await handler({
+        method: 'POST',
+        body: {action: 'create', entity: 'HaftalikPlanlar', data: {studentId: 'student-1'}},
+      }, createResult);
+      const updateResult = response();
+      await handler({
+        method: 'POST',
+        body: {action: 'update', entity: 'HaftalikPlanlar', id: 'plan-1', data: {title: 'Güncel'}},
+      }, updateResult);
+      const deleteResult = response();
+      await handler({
+        method: 'POST',
+        body: {action: 'delete', entity: 'HaftalikPlanlar', id: 'plan-1'},
+      }, deleteResult);
+
+      expect(createResult.body).toEqual({success: true, data: plan});
+      expect(updateResult.body).toEqual({success: true, data: {...plan, title: 'Güncel'}});
+      expect(deleteResult.body).toEqual({success: true, data: {...plan, title: 'Güncel'}});
+      expect(createSupabaseWeeklyPlan).toHaveBeenCalledWith('test-admin', {studentId: 'student-1'});
+      expect(updateSupabaseWeeklyPlan).toHaveBeenCalledWith('test-admin', 'plan-1', {title: 'Güncel'});
+      expect(deleteSupabaseWeeklyPlan).toHaveBeenCalledWith('test-admin', 'plan-1');
+      expect(fetchMock).not.toHaveBeenCalled();
+    });
+
+    it('returns an explicit Supabase error without attempting a Sheets fallback', async () => {
+      const fetchMock = vi.fn(() => { throw new Error('APPS_SCRIPT_MUST_NOT_BE_CALLED'); });
+      vi.stubGlobal('fetch', fetchMock);
+      listSupabaseWeeklyPlans.mockRejectedValueOnce(new Error('database unavailable'));
+
+      const result = response();
+      await handler({method: 'POST', body: {action: 'list', entity: 'HaftalikPlanlar'}}, result);
+
+      expect(result.statusCode).toBe(502);
+      expect(result.body).toEqual({success: false, error: 'Supabase weekly plan operation failed.'});
+      expect(fetchMock).not.toHaveBeenCalled();
+    });
+
+    it.each(['create', 'update', 'delete'] as const)(
+      'returns weekly plan authorization errors for %s without a Sheets fallback',
+      async (action) => {
+        const fetchMock = vi.fn(() => { throw new Error('APPS_SCRIPT_MUST_NOT_BE_CALLED'); });
+        vi.stubGlobal('fetch', fetchMock);
+        const authorizationError = new WeeklyPlanApiError('Only teachers may modify weekly plans.', 403);
+        if (action === 'create') createSupabaseWeeklyPlan.mockRejectedValueOnce(authorizationError);
+        if (action === 'update') updateSupabaseWeeklyPlan.mockRejectedValueOnce(authorizationError);
+        if (action === 'delete') deleteSupabaseWeeklyPlan.mockRejectedValueOnce(authorizationError);
+
+        const result = response();
+        await handler({
+          method: 'POST',
+          body: {
+            action,
+            entity: 'HaftalikPlanlar',
+            ...(action === 'create' ? {data: {studentId: 'student-1'}} : {id: 'plan-1', data: {title: 'X'}}),
+          },
+        }, result);
+
+        expect(result.statusCode).toBe(403);
+        expect(result.body).toEqual({success: false, error: 'Only teachers may modify weekly plans.'});
+        expect(fetchMock).not.toHaveBeenCalled();
+      },
+    );
   });
 
   it('routes StudyRecord CRUD actions to Supabase and rejects generic Sheets CRUD', async () => {
@@ -1803,6 +1944,11 @@ beforeEach(() => {
   softDeleteSupabaseStudyRecord.mockReset();
   updateSupabaseStudyRecord.mockReset();
   listSupabaseNotifications.mockReset();
+  createSupabaseWeeklyPlan.mockReset();
+  deleteSupabaseWeeklyPlan.mockReset();
+  getSupabaseWeeklyPlan.mockReset();
+  listSupabaseWeeklyPlans.mockReset();
+  updateSupabaseWeeklyPlan.mockReset();
   listSupabaseClasses.mockReset();
   listSupabaseOrganizations.mockReset();
   updateSupabaseStudentProfile.mockReset();
@@ -1833,6 +1979,7 @@ beforeEach(() => {
     studentProfiles: [],
   });
   listSupabaseNotifications.mockResolvedValue([]);
+  listSupabaseWeeklyPlans.mockResolvedValue([]);
   listSupabaseClasses.mockResolvedValue([]);
   listSupabaseOrganizations.mockResolvedValue([]);
   listAuthorizedTeacherClassRelations.mockResolvedValue([]);

@@ -116,12 +116,33 @@ describe('Final Supabase cutover: authorization and scope contracts', () => {
     expect(scopedCode).not.toContain('createActorAssertion');
     expect(scopedCode).not.toContain('fetch(');
     expect(scopedCode).not.toMatch(/\bawait fetch\b/);
-    expect(scopedBlock).toContain('weeklyPlans: []');
+    expect(scopedBlock).toContain('listSupabaseWeeklyPlans(actorId)');
+    expect(scopedBlock).toContain('weeklyPlans: scopedWeeklyPlans ?? []');
     expect(scopedBlock).toContain('auditLogs: []');
     expect(scopedBlock).toContain('listSupabaseDailyTasks(actorId)');
     expect(scopedBlock).toContain('listSupabaseStudyRecords(actorId)');
     expect(scopedBlock).toContain('listSupabaseCompletedPages(actorId)');
     expect(scopedBlock).toContain('listSupabaseNotifications(actorId)');
+  });
+
+  it('routes every HaftalikPlanlar operation through Supabase before Apps Script setup', () => {
+    const src = read('api/sheets.ts');
+    const weeklyStart = src.indexOf("if (body.entity === 'HaftalikPlanlar')");
+    const snapshotStart = src.indexOf("if (specialAction === 'snapshot')", weeklyStart);
+    const tokenStart = src.indexOf("const token = process.env.GOOGLE_SHEETS_API_TOKEN");
+    expect(weeklyStart).toBeGreaterThan(-1);
+    expect(snapshotStart).toBeGreaterThan(weeklyStart);
+    expect(tokenStart).toBeGreaterThan(snapshotStart);
+
+    const weeklyBlock = src.slice(weeklyStart, snapshotStart);
+    expect(weeklyBlock).toContain('listSupabaseWeeklyPlans(actorId)');
+    expect(weeklyBlock).toContain('getSupabaseWeeklyPlan(actorId, body.id)');
+    expect(weeklyBlock).toContain('createSupabaseWeeklyPlan(actorId, body.data)');
+    expect(weeklyBlock).toContain('updateSupabaseWeeklyPlan(actorId, body.id, body.data)');
+    expect(weeklyBlock).toContain('deleteSupabaseWeeklyPlan(actorId, body.id)');
+    expect(weeklyBlock).not.toContain('GOOGLE_SHEETS_API_TOKEN');
+    expect(weeklyBlock).not.toContain('createActorAssertion');
+    expect(weeklyBlock).not.toContain('fetch(');
   });
 
   it('prevents duplicate classes within the same organization and academic year', () => {
