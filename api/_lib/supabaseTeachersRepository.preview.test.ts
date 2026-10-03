@@ -55,7 +55,7 @@ beforeEach(() => {
     {id: 'teacher-1', user_id: 'teacher-user', organization_id: 'org-1', is_active: true},
     {id: 'foreign-teacher', user_id: 'foreign-user', organization_id: 'org-2', is_active: true},
   ];
-  for (const table of ['teacher_class_relations', 'teacher_student_relations', 'teacher_resource_assignments', 'daily_tasks']) {
+  for (const table of ['teacher_class_relations', 'teacher_student_relations', 'teacher_resource_assignments', 'tasks']) {
     tables[table] = [
       {id: 'active', organization_id: 'org-1', teacher_id: 'teacher-1', is_active: true, relation_type: 'INSTITUTIONAL'},
       {id: 'inactive', organization_id: 'org-1', teacher_id: 'teacher-1', is_active: false, relation_type: 'PRIVATE_TUTOR'},
@@ -95,7 +95,22 @@ describe('Supabase teacher archive preview', () => {
       expect(request.filters).toContainEqual(['organization_id', 'org-1']);
       expect(request.filters).toContainEqual(['teacher_id', 'teacher-1']);
     }
-    expect(counts.find((request) => request.table === 'daily_tasks')?.filters).toHaveLength(2);
+    expect(counts.find((request) => request.table === 'tasks')?.filters).toHaveLength(2);
+    expect(client.from).not.toHaveBeenCalledWith('daily_tasks');
+  });
+
+  it('counts preserved tasks from the authoritative table without including another teacher or tenant', async () => {
+    expect(tables.tasks).toHaveLength(4);
+    const preview = await previewTeacherArchive('admin', 'teacher-1');
+    expect(preview.teacherArchiveEffects?.preserved.tasks).toBe(2);
+    const taskCounts = requests.filter((request) => request.table === 'tasks' && request.count);
+    expect(taskCounts).toEqual([{
+      table: 'tasks',
+      count: true,
+      filters: [['organization_id', 'org-1'], ['teacher_id', 'teacher-1']],
+    }]);
+    expect(client.from).not.toHaveBeenCalledWith('daily_tasks');
+    expect(mutations).not.toHaveBeenCalled();
   });
 
   it.each(['teacher-user', 'student-user'])('blocks %s using the real server actor authorization', async (actorId) => {
@@ -120,7 +135,7 @@ describe('Supabase teacher archive preview', () => {
     expect(requests.some((request) => request.count)).toBe(false);
   });
 
-  it.each(['teacher_class_relations', 'teacher_student_relations', 'teacher_resource_assignments', 'daily_tasks'])(
+  it.each(['teacher_class_relations', 'teacher_student_relations', 'teacher_resource_assignments', 'tasks'])(
     'fails explicitly when %s cannot be read', async (table) => {
       failures.set(table, {error: {message: 'database unavailable'}});
       await expect(previewTeacherArchive('admin', 'teacher-1')).rejects.toThrow('dependency count failed');
@@ -129,7 +144,7 @@ describe('Supabase teacher archive preview', () => {
   );
 
   it('does not turn an unavailable count into an empty successful preview', async () => {
-    failures.set('daily_tasks', {error: null, count: null});
+    failures.set('tasks', {error: null, count: null});
     await expect(previewTeacherArchive('admin', 'teacher-1')).rejects.toThrow('dependency count failed');
   });
 });

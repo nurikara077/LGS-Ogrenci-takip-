@@ -5,6 +5,22 @@ import {resolve} from 'node:path';
 const read = (relativePath: string) => readFileSync(resolve(process.cwd(), relativePath), 'utf8');
 
 describe('Final Supabase cutover: authorization and scope contracts', () => {
+  it('uses the authoritative task table for teacher preview and all task persistence paths', () => {
+    const tasks = read('api/_lib/supabaseDailyTasksRepository.ts');
+    const studyRecords = read('api/_lib/supabaseStudyRecordsRepository.ts');
+    const teachers = read('api/_lib/supabaseTeachersRepository.ts');
+    const preview = teachers.slice(
+      teachers.indexOf('export async function previewTeacherArchive'),
+      teachers.indexOf('export async function archiveTeacher'),
+    );
+    const taskTables = [...tasks.matchAll(/\.from\('(tasks|daily_tasks)'\)/g)].map((match) => match[1]);
+    expect(taskTables).toEqual(['tasks', 'tasks', 'tasks', 'tasks', 'tasks']);
+    expect(studyRecords).toContain(".from('tasks')");
+    expect(studyRecords).not.toContain(".from('daily_tasks')");
+    expect(preview).toContain(`countForTeacher('${taskTables[0]}')`);
+    expect(preview).not.toContain("'daily_tasks'");
+  });
+
   it('returns teacher archive preview through Supabase before legacy proxy setup', () => {
     const api = read('api/sheets.ts');
     const start = api.indexOf("if (body.action === 'data-management-preview' && operation === 'TEACHER_ARCHIVE')");

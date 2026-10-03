@@ -443,7 +443,7 @@ export async function previewTeacherArchive(
   }
 
   const countForTeacher = (
-    table: 'teacher_class_relations' | 'teacher_student_relations' | 'teacher_resource_assignments' | 'daily_tasks',
+    table: 'teacher_class_relations' | 'teacher_student_relations' | 'teacher_resource_assignments' | 'tasks',
   ) => supabase.from(table)
     .select('id', {count: 'exact', head: true})
     .eq('organization_id', actor.organizationId)
@@ -453,7 +453,7 @@ export async function previewTeacherArchive(
     countForTeacher('teacher_student_relations').eq('is_active', true).eq('relation_type', 'INSTITUTIONAL'),
     countForTeacher('teacher_student_relations').eq('is_active', true).eq('relation_type', 'PRIVATE_TUTOR'),
     countForTeacher('teacher_resource_assignments').eq('is_active', true),
-    countForTeacher('daily_tasks'),
+    countForTeacher('tasks'),
   ]);
   const [classRelations, institutionalRelations, privateTutorRelations, resourceAssignments, tasks] =
     counts.map(({count, error}) => {
