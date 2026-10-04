@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { useApp } from '../../context/AppContext';
 import { X } from 'lucide-react';
-import { DailyTask, TaskType } from '../../types';
+import { DailyTask } from '../../types';
 import { TurkishDatePicker } from '../common/TurkishDatePicker';
 import { getLocalToday } from '../../utils/dateUtils';
 import { acquireSubmitLock } from '../../utils/submitLock';
@@ -100,8 +100,6 @@ export const TaskModal: React.FC<TaskModalProps> = ({
   const [subjectId, setSubjectId] = useState(defaultSubjectId);
   const [resourceId, setResourceId] = useState<string>(() => allowedTeacherResources[0]?.id || '');
   const [resourceTopicId, setResourceTopicId] = useState<string>('');
-  const [taskType, setTaskType] = useState<TaskType>('QUESTION_TARGET');
-  const [targetQuestionCount, setTargetQuestionCount] = useState<number>(12);
   const [targetDurationMinutes, setTargetDurationMinutes] = useState<number>(45);
   const [startPage, setStartPage] = useState<number>(60);
   const [endPage, setEndPage] = useState<number>(64);
@@ -157,13 +155,16 @@ export const TaskModal: React.FC<TaskModalProps> = ({
       setSubjectId(editTask.subjectId);
       setResourceId(editTask.resourceId || '');
       setResourceTopicId(editTask.resourceTopicId || '');
-      setTaskType(editTask.taskType);
-      setTargetQuestionCount(editTask.targetQuestionCount || 0);
       setTargetDurationMinutes(editTask.targetDurationMinutes || 0);
       setStartPage(editTask.startPage || 1);
       setEndPage(editTask.endPage || 1);
       setDescription(editTask.description || '');
     } else {
+      setResourceTopicId('');
+      setDescription('');
+      setErrorMessage('');
+      setSuccessMessage('');
+      setTargetDurationMinutes(45);
       const today = getLocalToday();
       setTaskDate(today);
       setDueDate(today);
@@ -211,6 +212,10 @@ export const TaskModal: React.FC<TaskModalProps> = ({
   if (!isOpen) return null;
 
   const filteredTopics = resourceTopics.filter((t) => t.resourceId === resourceId);
+  const selectedTopic = filteredTopics.find((topic) => topic.id === resourceTopicId);
+  const taskStartPage = selectedTopic?.startPage ?? startPage;
+  const taskEndPage = selectedTopic?.endPage ?? endPage;
+  const legacyTopiclessEdit = Boolean(editTask && !editTask.resourceTopicId && resourceId === editTask.resourceId);
   const accessibleStudents = currentUser.role === 'TEACHER'
     ? getTeacherStudents(currentUser.id)
     : studentProfiles;
@@ -275,7 +280,7 @@ export const TaskModal: React.FC<TaskModalProps> = ({
 
   const handleTopicChange = (tId: string) => {
     setResourceTopicId(tId);
-    const selectedTopic = resourceTopics.find((t) => t.id === tId);
+    const selectedTopic = filteredTopics.find((t) => t.id === tId);
     if (selectedTopic) {
       setStartPage(selectedTopic.startPage);
       setEndPage(selectedTopic.endPage);
@@ -287,7 +292,11 @@ export const TaskModal: React.FC<TaskModalProps> = ({
     setErrorMessage('');
     setSuccessMessage('');
 
-    if (startPage > endPage) {
+    if (resourceId && !selectedTopic && !legacyTopiclessEdit) {
+      setErrorMessage('Lütfen ödev verilecek konuyu seçin. Sayfalar konuya göre otomatik belirlenir.');
+      return;
+    }
+    if (resourceId && (!Number.isInteger(taskStartPage) || !Number.isInteger(taskEndPage) || taskStartPage < 1 || taskStartPage > taskEndPage)) {
       setErrorMessage('Bitiş sayfası başlangıç sayfasından küçük olamaz.');
       return;
     }
@@ -303,8 +312,8 @@ export const TaskModal: React.FC<TaskModalProps> = ({
       return;
     }
 
-    if (targetQuestionCount <= 0 && targetDurationMinutes <= 0) {
-      setErrorMessage('Lütfen en az bir hedef soru sayısı veya çalışma süresi belirleyin.');
+    if (!Number.isFinite(targetDurationMinutes) || targetDurationMinutes <= 0) {
+      setErrorMessage('Lütfen çalışma süresini dakika olarak belirleyin.');
       return;
     }
 
@@ -339,11 +348,11 @@ export const TaskModal: React.FC<TaskModalProps> = ({
           taskDate,
           startDate: taskDate,
           dueDate: dueDate || taskDate,
-          taskType,
-          targetQuestionCount: Number(targetQuestionCount),
+          taskType: resourceId ? (selectedTopic ? 'TOPIC_TARGET' : editTask.taskType) : 'FREE_TASK',
+          targetQuestionCount: 0,
           targetDurationMinutes: Number(targetDurationMinutes),
-          startPage: Number(startPage),
-          endPage: Number(endPage),
+          startPage: resourceId ? taskStartPage : undefined,
+          endPage: resourceId ? taskEndPage : undefined,
           description: description.trim() || undefined,
         });
         onClose();
@@ -365,8 +374,8 @@ export const TaskModal: React.FC<TaskModalProps> = ({
               }
               const existingStart = Math.min(existing.startPage, existing.endPage);
               const existingEnd = Math.max(existing.startPage, existing.endPage);
-              const newStart = Math.min(Number(startPage), Number(endPage));
-              const newEnd = Math.max(Number(startPage), Number(endPage));
+              const newStart = Math.min(taskStartPage, taskEndPage);
+              const newEnd = Math.max(taskStartPage, taskEndPage);
               return newStart <= existingEnd && newEnd >= existingStart;
             })
             : undefined;
@@ -396,11 +405,11 @@ export const TaskModal: React.FC<TaskModalProps> = ({
               taskDate,
               startDate: taskDate,
               dueDate: dueDate || taskDate,
-              taskType,
-              targetQuestionCount: Number(targetQuestionCount),
+              taskType: resourceId ? 'TOPIC_TARGET' : 'FREE_TASK',
+              targetQuestionCount: 0,
               targetDurationMinutes: Number(targetDurationMinutes),
-              startPage: Number(startPage),
-              endPage: Number(endPage),
+              startPage: resourceId ? taskStartPage : undefined,
+              endPage: resourceId ? taskEndPage : undefined,
               description: description.trim() || undefined,
             });
             successes.push(studentId);
@@ -464,10 +473,10 @@ export const TaskModal: React.FC<TaskModalProps> = ({
         <div className="p-5 border-b border-slate-100 flex items-center justify-between">
           <div>
             <h3 className="font-bold text-slate-900 text-base">
-              {editTask ? 'Görevi Düzenle' : 'Yeni Görev Ekle'}
+              {editTask ? 'Ödevi Düzenle' : 'Yeni Ödev Ver'}
             </h3>
             <p className="text-xs text-slate-500 mt-0.5">
-              Öğrenci: <span className="font-semibold text-slate-700">{studentUser?.fullName || 'Seçilmedi'}</span>
+              Öğrenci: <span className="font-semibold text-slate-700">{!editTask && selectedStudentIds.length > 1 ? `${selectedStudentIds.length} öğrenci seçildi` : studentUser?.fullName || 'Seçilmedi'}</span>
               {student && (
                 <span className="font-semibold text-slate-700">
                   {' '}• Sınıf: {studentClass?.name || 'Sınıfsız / Özel Öğrenci'}
@@ -615,7 +624,7 @@ export const TaskModal: React.FC<TaskModalProps> = ({
           </div>
 
           {/* Subject & Resource */}
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="block text-xs font-semibold text-slate-700 mb-1">Ders</label>
               <select
@@ -623,7 +632,7 @@ export const TaskModal: React.FC<TaskModalProps> = ({
                 onChange={(e) => {
                   setSubjectId(e.target.value);
                   const newRes = allowedTeacherResources.find((r) => r.subjectId === e.target.value);
-                  setResourceId(newRes?.id || '');
+                  handleResourceChange(newRes?.id || '');
                 }}
                 className="w-full px-3 py-2 border border-slate-200 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none"
               >
@@ -667,125 +676,58 @@ export const TaskModal: React.FC<TaskModalProps> = ({
             </div>
           </div>
 
-          {/* Topic & Page Range */}
+          {/* The selected topic determines the saved page range. */}
           {resourceId && (
-            <div className="p-3.5 bg-slate-50 rounded-xl border border-slate-200 space-y-3">
-              {/* Student Scope Info */}
+            <div className="p-4 bg-slate-50 rounded-2xl border border-slate-200 space-y-3">
+              <h4 className="text-sm font-semibold text-slate-900">Ödev Konusu</h4>
+              <label htmlFor="homework-topic" className="block text-xs font-semibold text-slate-700">Konu</label>
+              <select
+                id="homework-topic"
+                value={resourceTopicId}
+                onChange={(event) => handleTopicChange(event.target.value)}
+                disabled={isSubmitting || filteredTopics.length === 0}
+                required={!legacyTopiclessEdit}
+                className="w-full px-3 py-2.5 bg-white border border-slate-200 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none disabled:opacity-60"
+              >
+                <option value="">Konu seçin...</option>
+                {filteredTopics.map((topic) => (
+                  <option key={topic.id} value={topic.id}>{topic.title}</option>
+                ))}
+              </select>
+              {selectedTopic ? (
+                <div className="p-3 bg-blue-50 border border-blue-100 rounded-xl text-blue-900">
+                  <p className="text-sm font-semibold">Sayfa {taskStartPage}–{taskEndPage} · {taskEndPage - taskStartPage + 1} sayfa</p>
+                  <p className="text-xs mt-1">Seçilen konunun tüm sayfaları ödeve otomatik eklenir.</p>
+                </div>
+              ) : legacyTopiclessEdit ? (
+                <p className="text-xs text-slate-500">Mevcut ödev: Sayfa {taskStartPage}–{taskEndPage}. Konu seçerseniz kapsam otomatik güncellenir.</p>
+              ) : (
+                <p className="text-xs text-slate-500">{filteredTopics.length === 0 ? 'Bu kitapta tanımlı konu bulunmuyor. Konu eklenmesi için kurum yöneticisine başvurun.' : 'Konuyu seçin; sayfalar otomatik belirlensin.'}</p>
+              )}
               {(() => {
                 const assigned = getStudentResource(primaryStudentId, resourceId);
-                if (assigned) {
-                  const isOutOfScope = Number(startPage) < assigned.assignedStartPage || Number(endPage) > assigned.assignedEndPage;
-                  return (
-                    <div className={`p-2.5 rounded-lg border text-xs space-y-1.5 ${isOutOfScope ? 'bg-amber-50 border-amber-200 text-amber-900' : 'bg-indigo-50/70 border-indigo-200 text-indigo-900'}`}>
-                      <div className="flex items-center justify-between">
-                        <span className="font-semibold">
-                          Öğrenci Kapsamı: Sayfa {assigned.assignedStartPage} - {assigned.assignedEndPage}
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setStartPage(assigned.assignedStartPage);
-                            setEndPage(Math.min(assigned.assignedStartPage + 4, assigned.assignedEndPage));
-                          }}
-                          className="font-bold underline text-indigo-700 hover:text-indigo-900 text-[11px] cursor-pointer"
-                        >
-                          Kapsama Eşitle
-                        </button>
-                      </div>
-                      {isOutOfScope && (
-                        <p className="pt-1 font-medium text-amber-900 text-[11px] border-t border-amber-200/60">
-                          Görev sayfaları atanmış kapsamın dışında. Kaynak kapsamını yalnızca ADMIN değiştirebilir.
-                        </p>
-                      )}
-                    </div>
-                  );
-                } else {
-                  return (
-                    <div className="p-2.5 bg-blue-50/70 border border-blue-200 rounded-lg text-blue-900 text-xs">
-                      ℹ️ Bu kaynak öğrenciye henüz atanmamış. Ödev kaydı kaynak ataması oluşturmaz; kaynak atamasını ADMIN yapmalıdır.
-                    </div>
-                  );
-                }
+                return assigned && selectedTopic && (taskStartPage < assigned.assignedStartPage || taskEndPage > assigned.assignedEndPage)
+                  ? <p className="text-xs text-amber-800">Bu konu öğrencinin atanmış kitap kapsamının dışında. Kapsamı güncellemek için kurum yöneticisine başvurun.</p>
+                  : null;
               })()}
-
-              {filteredTopics.length > 0 && (
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">Konu Seçimi (Opsiyonel)</label>
-                  <select
-                    value={resourceTopicId}
-                    onChange={(e) => handleTopicChange(e.target.value)}
-                    className="w-full px-3 py-1.5 bg-white border border-slate-200 rounded-lg text-xs"
-                  >
-                    <option value="">Konu Seçin...</option>
-                    {filteredTopics.map((t) => (
-                      <option key={t.id} value={t.id}>
-                        {t.title} (Sayfa {t.startPage}-{t.endPage})
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              )}
-
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">Sayfa Aralığı</label>
-                <div className="flex items-center gap-2">
-                  <div className="flex-1">
-                    <span className="text-[10px] text-slate-400">Başlangıç</span>
-                    <input
-                      type="number"
-                      value={startPage}
-                      onChange={(e) => setStartPage(Number(e.target.value))}
-                      className="w-full px-3 py-1.5 bg-white border border-slate-200 rounded-lg text-sm text-center"
-                    />
-                  </div>
-                  <span className="text-slate-400 font-bold mt-4">-</span>
-                  <div className="flex-1">
-                    <span className="text-[10px] text-slate-400">Bitiş</span>
-                    <input
-                      type="number"
-                      value={endPage}
-                      onChange={(e) => setEndPage(Number(e.target.value))}
-                      className="w-full px-3 py-1.5 bg-white border border-slate-200 rounded-lg text-sm text-center"
-                    />
-                  </div>
-                </div>
-              </div>
             </div>
           )}
 
-          {/* Targets: Soru & Süre */}
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
-                Günlük Soru Hedefi
-              </label>
-              <div className="relative">
-                <input
-                  type="number"
-                  min={0}
-                  value={targetQuestionCount}
-                  onChange={(e) => setTargetQuestionCount(Number(e.target.value))}
-                  className="w-full px-3.5 py-2 border border-slate-200 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none"
-                />
-                <span className="text-xs text-slate-400 absolute right-3 top-1/2 -translate-y-1/2">Soru</span>
-              </div>
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
-                Hedef Çalışma Süresi
-              </label>
-              <div className="relative">
-                <input
-                  type="number"
-                  min={0}
-                  step={5}
-                  value={targetDurationMinutes}
-                  onChange={(e) => setTargetDurationMinutes(Number(e.target.value))}
-                  className="w-full px-3.5 py-2 border border-slate-200 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none"
-                />
-                <span className="text-xs text-slate-400 absolute right-3 top-1/2 -translate-y-1/2">Dakika</span>
-              </div>
+          <div>
+            <label htmlFor="homework-duration" className="block text-xs font-semibold text-slate-700 mb-1">Çalışma Süresi</label>
+            <div className="relative">
+              <input
+                id="homework-duration"
+                type="number"
+                min={1}
+                step={1}
+                required
+                disabled={isSubmitting}
+                value={targetDurationMinutes}
+                onChange={(event) => setTargetDurationMinutes(Number(event.target.value))}
+                className="w-full px-3.5 py-2.5 pr-20 border border-slate-200 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none"
+              />
+              <span className="text-xs text-slate-400 absolute right-3 top-1/2 -translate-y-1/2">Dakika</span>
             </div>
           </div>
 
@@ -816,7 +758,7 @@ export const TaskModal: React.FC<TaskModalProps> = ({
               disabled={isSubmitting}
               className="px-5 py-2 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-xl shadow-xs"
             >
-              {isSubmitting ? 'Kaydediliyor...' : (editTask ? 'Değişiklikleri Kaydet' : 'Görevi Ekle')}
+              {isSubmitting ? 'Kaydediliyor...' : (editTask ? 'Değişiklikleri Kaydet' : 'Ödevi Ver')}
             </button>
           </div>
         </form>
