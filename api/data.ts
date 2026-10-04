@@ -372,11 +372,13 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         .json({success: false, error: 'Teacher class relations read failed.'});
     }
 
+    let scopedSnapshotActor: Awaited<ReturnType<typeof requireSupabaseActor>>;
     let teacherStudentRelations: Awaited<ReturnType<typeof listAuthorizedTeacherStudentRelations>>;
     let authorizedClassResourceAssignments: Awaited<ReturnType<typeof listClassResourceAssignments>>;
     let authorizedTeacherResourceAssignments: Awaited<ReturnType<typeof listTeacherResourceAssignments>>;
     try {
-      const actor = await requireSupabaseActor(actorId);
+      scopedSnapshotActor = await requireSupabaseActor(actorId);
+      const actor = scopedSnapshotActor;
       const teacherStudentScope = await getAuthorizedTeacherStudentScope(actor);
       teacherStudentRelations = teacherStudentScope.relations;
       authorizedClassResourceAssignments = await listClassResourceAssignments(actorId);
@@ -410,6 +412,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     return res.status(200).json({
       success: true,
       data: {
+        scope: {
+          userId: actorId,
+          role: normalizeSupabaseRole(scopedSnapshotActor.role)?.userRole,
+          organizationId: scopedSnapshotActor.organizationId.trim().toLowerCase() === 'org-1' ? 'kurum-1' : scopedSnapshotActor.organizationId.trim().toLowerCase(),
+        },
         teacherStudentRelations: (teacherStudentRelations ?? []).filter((relation) => relation.isActive),
         teacherClassRelations: authorizedTeacherClassRelations ?? [],
         classResourceAssignments: authorizedClassResourceAssignments ?? [],
