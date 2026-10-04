@@ -105,6 +105,7 @@ import {
 interface AppContextType {
   isAuthenticated: boolean;
   isRestoringSession: boolean;
+  hasSessionPreview: boolean;
   currentUser: User;
   login: (email: string, password?: string, userId?: string) => Promise<{ success: boolean; message?: string; mustChangePassword?: boolean }>;
   changePassword: (newPassword: string) => Promise<{ success: boolean; message?: string }>;
@@ -1121,6 +1122,12 @@ export function readLocalBootstrapScopeKey(): string {
 
 function loadLocalArray<T>(suffix: string, seed: T[]): T[] {
   if (IS_SUPABASE_PROVIDER) {
+    const scopeKey = readLocalBootstrapScopeKey();
+    const shared = scopeKey ? readStoredSupabaseSnapshot(scopeKey) : undefined;
+    const scoped = scopeKey ? readStoredScopedSnapshot(scopeKey) : undefined;
+    const key = (SCOPED_COLLECTION_SUFFIX_KEYS as Record<string, string>)[suffix] || ({tcr:'teacherClassRelations', tsr:'teacherStudentRelations', topics:'resourceTopics', completedPages:'studentCompletedPages'} as Record<string,string>)[suffix] || suffix;
+    const cached = (scoped as unknown as Record<string, unknown>)?.[key] ?? (shared as unknown as Record<string, unknown>)?.[key];
+    if (Array.isArray(cached)) return cached as T[];
     return suffix in SCOPED_COLLECTION_SUFFIX_KEYS ? [] : [...seed];
   }
   const saved = localStorage.getItem(`${STORAGE_KEY}_${suffix}`);
@@ -1218,7 +1225,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const teacherClassRelationsMutationRevision = useRef(0);
   const classResourceMutationRevision = useRef(0);
   const [teacherStudentRelations, setTeacherStudentRelations] = useState<TeacherStudentRelation[]>(() => loadLocalArray('tsr', initialTeacherStudentRelations));
-  const [classResourceAssignments, setClassResourceAssignments] = useState<ClassResourceAssignment[]>([]);
+  const [classResourceAssignments, setClassResourceAssignments] = useState<ClassResourceAssignment[]>(() => loadLocalArray('classResourceAssignments', []));
   const [resources, setResources] = useState<Resource[]>(() => loadLocalArray('resources', initialResources));
   const [teacherResources, setTeacherResources] = useState<TeacherResource[]>(() => loadLocalArray('teacherResources', initialTeacherResources));
   const [resourceTopics, setResourceTopics] = useState<ResourceTopic[]>(() => loadLocalArray('topics', initialResourceTopics));
@@ -1661,7 +1668,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   useEffect(() => {
     let disposed = false;
     const restore = async () => {
-      resetSessionView();
       setIsRestoringSession(true);
       const generation = sessionGeneration.current.next();
       try {
@@ -1670,9 +1676,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         const payload = await readApiPayload(response);
         if (disposed || !sessionGeneration.current.current(generation)) return;
         if (response.ok && payload.success && payload.user && payload.user.isActive !== false) acceptSession(payload.user);
-        else if (response.status === 401) clearStoredSession();
+        else if (response.status === 401) { resetSessionView(); clearStoredSession(); }
         else throw new Error('Oturum do\u011frulanamad\u0131.');
       } catch {
+        if (!disposed && sessionGeneration.current.current(generation)) resetSessionView();
         if (!disposed && sessionGeneration.current.current(generation)) setDataStoreError('Oturum do?rulanamad?. L\u00fctfen tekrar giri\u015f yap\u0131n.');
       } finally {
         if (!disposed && sessionGeneration.current.current(generation)) setIsRestoringSession(false);
@@ -5066,6 +5073,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       value={{
         isAuthenticated,
         isRestoringSession,
+        hasSessionPreview: !!readLocalBootstrapScopeKey() && !!readStoredSupabaseSnapshot(readLocalBootstrapScopeKey()),
         currentUser,
         login,
         changePassword,

@@ -74,10 +74,21 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({ initialSelectedStu
 
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedSubjectFilter, setSelectedSubjectFilter] = useState('ALL');
-  const [selectedResource, setSelectedResource] = useState<string | null>(null);
+  const [selectedResource, setSelectedResource] = useState<string | null>(() => {
+    try { return sessionStorage.getItem('lgs-resource:' + currentUser.id); } catch { return null; }
+  });
 
   // Active Tab in Right Column (Topics vs Teachers vs Assigned Students)
-  const [detailTab, setDetailTab] = useState<'topics' | 'assignments'>('topics');
+  const [detailTab, setDetailTab] = useState<'topics' | 'assignments'>(() => {
+    try { return sessionStorage.getItem('lgs-resource-tab:' + currentUser.id) === 'assignments' ? 'assignments' : 'topics'; } catch { return 'topics'; }
+  });
+
+  useEffect(() => {
+    try {
+      if (selectedResource) sessionStorage.setItem('lgs-resource:' + currentUser.id, selectedResource);
+      sessionStorage.setItem('lgs-resource-tab:' + currentUser.id, detailTab);
+    } catch {}
+  }, [currentUser.id, selectedResource, detailTab]);
 
   // Add Resource Modal
   const [showAddModal, setShowAddModal] = useState(false);
