@@ -278,7 +278,7 @@ export const TaskModal: React.FC<TaskModalProps> = ({
     const selectedTopic = resourceTopics.find((t) => t.id === tId);
     if (selectedTopic) {
       setStartPage(selectedTopic.startPage);
-      setEndPage(Math.min(selectedTopic.startPage + 4, selectedTopic.endPage));
+      setEndPage(selectedTopic.endPage);
     }
   };
 
