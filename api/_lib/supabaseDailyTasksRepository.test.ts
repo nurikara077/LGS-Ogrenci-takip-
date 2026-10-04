@@ -447,7 +447,7 @@ describe('Supabase daily tasks repository', () => {
       verifiedBy: 'forged-user',
       verifiedAt: '1999-01-01T00:00:00.000Z',
     })).resolves.toMatchObject({verificationStatus: 'VERIFIED', verifiedBy: 'admin-user'});
-    expect(db.tasks[0]).toMatchObject({verified_by: 'admin-user', verification_status: 'VERIFIED'});
+    expect(db.tasks[0]).toMatchObject({verified_by: 'admin-user', verification_status: 'VERIFIED', is_completed: true, status: 'COMPLETED'});
 
     await expect(updateSupabaseDailyTask('admin-user', 'task-1', {
       verificationStatus: 'REJECTED',

@@ -172,7 +172,7 @@ function mapTask(value: unknown, organizationId: string): DailyTask {
     startPage: typeof value.start_page === 'number' ? value.start_page : undefined,
     endPage: typeof value.end_page === 'number' ? value.end_page : undefined,
     description: typeof value.title === 'string' ? value.title : undefined,
-    status: value.status as TaskStatus,
+    status: (value.verification_status === 'VERIFIED' && value.status !== 'LATE_COMPLETED' ? 'COMPLETED' : value.status) as TaskStatus,
     verificationStatus: value.verification_status as VerificationStatus,
     verifiedBy: typeof value.verified_by === 'string' ? value.verified_by : undefined,
     verifiedAt: typeof value.teacher_verified_at === 'string' ? value.teacher_verified_at : undefined,
@@ -181,7 +181,7 @@ function mapTask(value: unknown, organizationId: string): DailyTask {
     completionDate: typeof value.student_completed_at === 'string'
       ? value.student_completed_at.slice(0, 10)
       : undefined,
-    isCompleted: value.is_completed,
+    isCompleted: value.is_completed || value.verification_status === 'VERIFIED',
     isDeleted: value.is_deleted,
     createdAt: value.created_at,
   };
@@ -652,6 +652,10 @@ function mapTaskUpdates(input: TaskRecord, actor: SupabaseActor, current: TaskRe
   } else if (Object.hasOwn(patch, 'verification_status')) {
     patch.verified_by = actor.id;
     patch.teacher_verified_at = new Date().toISOString();
+    if (patch.verification_status === 'VERIFIED') {
+      patch.is_completed = true;
+      patch.status = current.status === 'LATE_COMPLETED' ? 'LATE_COMPLETED' : 'COMPLETED';
+    }
   }
 
   if (actor.role !== 'STUDENT'

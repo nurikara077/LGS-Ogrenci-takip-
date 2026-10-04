@@ -4743,6 +4743,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
     const verifiedPatch = {
       verificationStatus: 'VERIFIED' as VerificationStatus,
+      isCompleted: true,
+      status: task.status === 'LATE_COMPLETED' ? 'LATE_COMPLETED' as TaskStatus : 'COMPLETED' as TaskStatus,
       verifiedBy: teacherId,
       verifiedAt: verifiedTimestamp,
       verificationNote: undefined,
