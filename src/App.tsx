@@ -23,7 +23,7 @@ import { LoginView } from './components/auth/LoginView';
 import { ForcePasswordChangeView } from './components/auth/ForcePasswordChangeView';
 
 function MainAppContent() {
-  const { currentUser, isAuthenticated } = useApp();
+  const { currentUser, isAuthenticated, isRestoringSession } = useApp();
 
   // Navigation tab state
   const [activeTab, setActiveTab] = useState<string>('teacher-dashboard');
@@ -47,6 +47,14 @@ function MainAppContent() {
     setSelectedStudentId(null);
     setSelectedClassId(null);
   }, [currentUser?.id, currentUser?.role]);
+
+  if (isRestoringSession) {
+    return (
+      <div className="tarhan-app-shell min-h-screen flex items-center justify-center font-sans" role="status" aria-live="polite">
+        <p className="text-slate-600">Oturumunuz yükleniyor...</p>
+      </div>
+    );
+  }
 
   // If user is not authenticated, display LoginView
   if (!isAuthenticated) {

@@ -104,6 +104,7 @@ import {
 
 interface AppContextType {
   isAuthenticated: boolean;
+  isRestoringSession: boolean;
   currentUser: User;
   login: (email: string, password?: string, userId?: string) => Promise<{ success: boolean; message?: string; mustChangePassword?: boolean }>;
   changePassword: (newPassword: string) => Promise<{ success: boolean; message?: string }>;
@@ -1171,6 +1172,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   });
 
   const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const [isRestoringSession, setIsRestoringSession] = useState(true);
   const [verifiedUser, setVerifiedUser] = useState<User>();
   const sessionGeneration = useRef(new SessionGeneration());
   const verifiedScopeKey = buildBootstrapScopeKey(buildBootstrapScope(verifiedUser));
@@ -1633,6 +1635,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   // after a reload, so disabled accounts and changed roles take effect before
   // the user can continue working.
   const resetSessionView = () => {
+    setIsRestoringSession(false);
     sessionGeneration.current.next();
     (dataStore as IDataStore & {resetSessionCaches?: () => void}).resetSessionCaches?.();
     setVerifiedUser(undefined); setIsAuthenticated(false); setSupabaseSnapshotRevision(0);
@@ -1648,6 +1651,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setResources([]); setResourceTopics([]); setStudentResources([]);
   };
   const acceptSession = (user: User) => {
+    setIsRestoringSession(false);
     setUsers((previous) => upsertAuthenticatedUser(previous, user));
     setCurrentUserId(user.id); setIsAuthenticated(true); setVerifiedUser(user);
     localStorage.setItem(`${STORAGE_KEY}_isAuthenticated`, 'true');
@@ -1658,6 +1662,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     let disposed = false;
     const restore = async () => {
       resetSessionView();
+      setIsRestoringSession(true);
       const generation = sessionGeneration.current.next();
       try {
         const response = await fetch('/api/auth', {method: 'POST', credentials: 'same-origin',
@@ -1669,6 +1674,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         else throw new Error('Oturum do\u011frulanamad\u0131.');
       } catch {
         if (!disposed && sessionGeneration.current.current(generation)) setDataStoreError('Oturum do?rulanamad?. L\u00fctfen tekrar giri\u015f yap\u0131n.');
+      } finally {
+        if (!disposed && sessionGeneration.current.current(generation)) setIsRestoringSession(false);
       }
     };
     void restore();
@@ -5058,6 +5065,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     <AppContext.Provider
       value={{
         isAuthenticated,
+        isRestoringSession,
         currentUser,
         login,
         changePassword,
