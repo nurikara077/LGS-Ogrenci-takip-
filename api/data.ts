@@ -400,6 +400,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       console.error('SCOPED_SNAPSHOT_READ_FAILED', {failedCollections});
       const schemaErrors = results.flatMap((result, index) => {
         if (result.status !== 'rejected') return [];
+        if (collections[index][0] === 'weeklyPlans' && result.reason?.message?.startsWith('Weekly plan columns: ')) return [{collection:'weeklyPlans', code:'COLUMN_MAPPING', message:result.reason.message.slice(0,500)}];
         const cause = result.reason?.cause;
         return cause && ['42703','42P01','PGRST204','PGRST205'].includes(cause.code) ? [{collection:collections[index][0], code:cause.code, message:String(cause.message).slice(0,300)}] : [];
       });
