@@ -253,6 +253,15 @@ describe('Supabase weekly plans repository', () => {
     await expect(listSupabaseWeeklyPlans('student-user')).resolves.toMatchObject([{id: 'plan-1'}]);
   });
 
+  it('reads the domain projection without depending on unused teacher and week-number columns', async () => {
+    setActor('STUDENT', 'student-user');
+    db.students = [studentRow()];
+    const row = weeklyPlanRow();
+    delete row.created_by_teacher_id;
+    delete row.week_number;
+    db.weekly_plans = [row];
+    await expect(listSupabaseWeeklyPlans('student-user')).resolves.toMatchObject([{id: 'plan-1', studentId: 'student-1'}]);
+  });
   it('keeps empty Supabase results empty and surfaces read failures', async () => {
     db.students = [];
     await expect(listSupabaseWeeklyPlans('admin-user')).resolves.toEqual([]);

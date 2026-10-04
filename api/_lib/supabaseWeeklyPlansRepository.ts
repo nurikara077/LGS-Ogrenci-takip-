@@ -81,7 +81,6 @@ function mapWeeklyPlan(value: unknown): WeeklyPlan {
   if (!isRecord(value)
     || typeof value.id !== 'string'
     || typeof value.student_id !== 'string'
-    || typeof value.created_by_teacher_id !== 'string'
     || typeof value.start_date !== 'string'
     || typeof value.end_date !== 'string'
     || typeof value.title !== 'string'
