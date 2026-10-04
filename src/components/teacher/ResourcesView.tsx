@@ -431,7 +431,7 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({ initialSelectedStu
     setAssignDescription('');
     setSelectedStudentIds(initialSelectedStudentId ? [initialSelectedStudentId] : []);
     setSelectedClassFilter(studentProfiles.find((sp) => sp.id === initialSelectedStudentId)?.classId || 'ALL');
-    setAssignmentTarget('student');
+    setAssignmentTarget(initialSelectedStudentId && !studentProfiles.find((sp) => sp.id === initialSelectedStudentId)?.classId ? 'private' : 'student');
     setShowAssignModal(true);
   };
 
@@ -589,10 +589,8 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({ initialSelectedStu
   );
   const eligibleStudents = studentProfiles.filter((sp) => {
     const user = users.find((item) => item.id === sp.userId);
-    if (!user || !organizationIdsMatch(sp.organizationId ?? user.organizationId, currentUser.organizationId)) return false;
-    if (assignmentTarget === 'private') return teacherStudentRelations.some((relation) =>
-      relation.studentId === sp.id && relation.relationType === 'PRIVATE_TUTOR' && relation.isActive
-    );
+    if (!user || user.isActive === false || !organizationIdsMatch(sp.organizationId ?? user.organizationId, currentUser.organizationId)) return false;
+    if (assignmentTarget === 'private') return !sp.classId;
     return sp.classId === selectedClassFilter;
   });
 
