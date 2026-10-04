@@ -4,8 +4,7 @@ vi.mock('../../api/_lib/supabaseAuthRepository.js', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../api/_lib/supabaseAuthRepository.js')>();
   return {...actual, findMustChangePasswordByUserId: async () => false};
 });
-import realHandler from '../../api/sheets';
-import * as actorAssertion from '../../api/_lib/actorAssertion';
+import realHandler from '../../api/data';
 import {SupabaseActorAuthenticationError} from '../../api/_lib/supabaseActor.js';
 const {
   requireSupabaseActor,
@@ -293,7 +292,7 @@ function response(): MockResponse {
   return result;
 }
 
-describe('/api/sheets', () => {
+describe('/api/data', () => {
   it('serves teacher-resource list and item reads from Supabase', async () => {
     const assignment = {
       id: 'tr-1',
@@ -631,7 +630,7 @@ describe('/api/sheets', () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it('routes student-resource update and hard delete to Supabase without Apps Script', async () => {
+  it('routes student-resource update and hard delete to Supabase without retired transport', async () => {
     updateStudentResourceAssignment.mockResolvedValueOnce({id: 'assignment-1', assignedStartPage: 3});
     deleteStudentResourceAssignment.mockResolvedValueOnce(undefined);
     const fetchMock = vi.fn();
@@ -662,7 +661,7 @@ describe('/api/sheets', () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it('routes teacher-class creation and deletion to Supabase without Apps Script writes', async () => {
+  it('routes teacher-class creation and deletion to Supabase without retired transport writes', async () => {
     const relation = {
       id: 'relation-class-1',
       teacherId: 'teacher-1',
@@ -748,7 +747,7 @@ describe('/api/sheets', () => {
     expect(listAuthorizedTeacherClassRelations).not.toHaveBeenCalled();
   });
 
-  describe('scopedSnapshot is Supabase-only (zero Apps Script dependency)', () => {
+  describe('scopedSnapshot is Supabase-only (zero retired transport dependency)', () => {
     const scopedData = (supabaseOverrides: {
       tasks?: unknown[]; studyRecords?: unknown[]; completedPages?: unknown[]; notifications?: unknown[];
       auditLogs?: unknown[];
@@ -760,7 +759,7 @@ describe('/api/sheets', () => {
       listSupabaseAuditLogs.mockResolvedValueOnce((supabaseOverrides.auditLogs ?? []) as never);
     };
 
-    it('never calls fetch even when Apps Script would otherwise be fully configured and fetch would throw if invoked', async () => {
+    it('never calls fetch even when retired transport would otherwise be fully configured and fetch would throw if invoked', async () => {
       vi.stubEnv('GOOGLE_SHEETS_API_TOKEN', 'test-token');
       vi.stubEnv('GOOGLE_SHEETS_API_URL', 'https://example.test/apps-script');
       vi.stubEnv('ACTOR_ASSERTION_SECRET', 'unit-test-assertion-secret');
@@ -843,7 +842,7 @@ describe('/api/sheets', () => {
       ['ADMIN', 'INSTITUTE_ADMIN'],
       ['TEACHER', 'TEACHER'],
       ['STUDENT', 'STUDENT'],
-    ])('works Supabase-only for a %s actor with zero Apps Script dependency', async (_label, role) => {
+    ])('works Supabase-only for a %s actor with zero retired transport dependency', async (_label, role) => {
       requireSupabaseActor.mockResolvedValue({
         id: 'test-admin', organizationId: 'org-server', role, isActive: true,
       });
@@ -909,7 +908,7 @@ describe('/api/sheets', () => {
       expect(fetchMock).not.toHaveBeenCalled();
     });
 
-    it('injects Supabase teacher relations and resource assignments into the response, with Apps Script never contacted', async () => {
+    it('injects Supabase teacher relations and resource assignments into the response, with retired transport never contacted', async () => {
       requireSupabaseActor.mockResolvedValueOnce({
         id: 'test-admin', organizationId: 'org-server', role: 'TEACHER', isActive: true,
       });
@@ -962,7 +961,7 @@ describe('/api/sheets', () => {
       });
     });
 
-    it('returns an empty relation list from Supabase with Apps Script never contacted', async () => {
+    it('returns an empty relation list from Supabase with retired transport never contacted', async () => {
       getAuthorizedTeacherStudentScope.mockResolvedValueOnce({relations: []});
       const fetchMock = vi.fn();
       vi.stubGlobal('fetch', fetchMock);
@@ -976,7 +975,7 @@ describe('/api/sheets', () => {
       expect(result.body).toMatchObject({data: {teacherStudentRelations: []}});
     });
 
-    it('still fails with 502 (no silent empty-list degrade) on a genuine Supabase notification read error, with Apps Script never contacted', async () => {
+    it('still fails with 502 (no silent empty-list degrade) on a genuine Supabase notification read error, with retired transport never contacted', async () => {
       listSupabaseNotifications.mockRejectedValueOnce(new Error('notification database unavailable'));
       const fetchMock = vi.fn();
       vi.stubGlobal('fetch', fetchMock);
@@ -989,7 +988,7 @@ describe('/api/sheets', () => {
       expect(result.body).toEqual({success: false, error: 'Rol bazlı özet verisi okunamadı.'});
     });
 
-    it('still fails with 502 (no silent degrade) on a genuine Supabase study-record read error, with Apps Script never contacted', async () => {
+    it('still fails with 502 (no silent degrade) on a genuine Supabase study-record read error, with retired transport never contacted', async () => {
       listSupabaseStudyRecords.mockRejectedValueOnce(new Error('study record database unavailable'));
       const fetchMock = vi.fn();
       vi.stubGlobal('fetch', fetchMock);
@@ -1001,7 +1000,7 @@ describe('/api/sheets', () => {
       expect(fetchMock).not.toHaveBeenCalled();
     });
 
-    it('sources study records from Supabase only, with Apps Script never contacted', async () => {
+    it('sources study records from Supabase only, with retired transport never contacted', async () => {
       const supabaseRecords = [{id: 'supabase-record', recordDate: '2026-10-01'}];
       listSupabaseStudyRecords.mockResolvedValueOnce(supabaseRecords as never);
       const fetchMock = vi.fn();
@@ -1016,7 +1015,7 @@ describe('/api/sheets', () => {
       expect(listSupabaseStudyRecords).toHaveBeenCalledWith('test-admin');
     });
 
-    it('returns an empty Supabase study-record result, with Apps Script never contacted', async () => {
+    it('returns an empty Supabase study-record result, with retired transport never contacted', async () => {
       listSupabaseStudyRecords.mockResolvedValueOnce([] as never);
       const fetchMock = vi.fn();
       vi.stubGlobal('fetch', fetchMock);
@@ -1029,7 +1028,7 @@ describe('/api/sheets', () => {
       expect(result.body).toMatchObject({data: {studyRecords: []}});
     });
 
-    it('sources completed pages from Supabase only, with Apps Script never contacted', async () => {
+    it('sources completed pages from Supabase only, with retired transport never contacted', async () => {
       const supabasePages = [{
         id: 'scp-assignment-1-10',
         studentResourceId: 'assignment-1',
@@ -1055,7 +1054,7 @@ describe('/api/sheets', () => {
       expect(listSupabaseCompletedPages).toHaveBeenCalledWith('test-admin');
     });
 
-    it('sources notifications from Supabase only, with Apps Script never contacted', async () => {
+    it('sources notifications from Supabase only, with retired transport never contacted', async () => {
       const notifications = [{id: 'own-notification'}];
       listSupabaseNotifications.mockResolvedValueOnce(notifications as never);
       const fetchMock = vi.fn();
@@ -1070,7 +1069,7 @@ describe('/api/sheets', () => {
       expect(listSupabaseNotifications).toHaveBeenCalledWith('test-admin');
     });
 
-    it('returns empty notifications from Supabase, with Apps Script never contacted', async () => {
+    it('returns empty notifications from Supabase, with retired transport never contacted', async () => {
       listSupabaseNotifications.mockResolvedValueOnce([] as never);
       const fetchMock = vi.fn();
       vi.stubGlobal('fetch', fetchMock);
@@ -1085,7 +1084,7 @@ describe('/api/sheets', () => {
     });
   });
 
-  describe('IslemKayitlari uses Supabase before the legacy Apps Script path', () => {
+  describe('IslemKayitlari uses Supabase before the legacy retired transport path', () => {
     const auditLog = {
       id: '11111111-1111-4111-8111-111111111111',
       actorId: 'test-admin',
@@ -1209,7 +1208,7 @@ describe('/api/sheets', () => {
     );
   });
 
-  describe('HaftalikPlanlar uses Supabase before the legacy Apps Script path', () => {
+  describe('HaftalikPlanlar uses Supabase before the legacy retired transport path', () => {
     const plan = {
       id: 'plan-1',
       studentId: 'student-1',
@@ -1416,7 +1415,7 @@ describe('/api/sheets', () => {
     );
   });
 
-  it('routes relation creation and deactivation to Supabase without forwarding to Apps Script', async () => {
+  it('routes relation creation and deactivation to Supabase without forwarding to retired transport', async () => {
     const relation = {
       id: 'relation-1',
       organizationId: 'org-server',
@@ -1564,7 +1563,7 @@ describe('/api/sheets', () => {
     expect(JSON.stringify(deleteResult.body)).not.toContain('private database detail');
   });
 
-  it('routes the canonical teacher update action to Supabase without Apps Script', async () => {
+  it('routes the canonical teacher update action to Supabase without retired transport', async () => {
     requireSupabaseAdminActor.mockResolvedValueOnce({
       id: 'test-admin', organizationId: 'org-server', role: 'ADMIN', isActive: true,
     });
@@ -1587,7 +1586,7 @@ describe('/api/sheets', () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it('archives a resource through Supabase without token, actor assertion, or Apps Script fallback', async () => {
+  it('archives a resource through Supabase without token, actor assertion, or retired transport fallback', async () => {
     vi.stubEnv('GOOGLE_SHEETS_API_TOKEN', '');
     vi.stubEnv('ACTOR_ASSERTION_SECRET', '');
     const fetchMock = vi.fn();
@@ -1612,7 +1611,7 @@ describe('/api/sheets', () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it('returns archive errors without falling back to Apps Script', async () => {
+  it('returns archive errors without falling back to retired transport', async () => {
     const fetchMock = vi.fn();
     vi.stubGlobal('fetch', fetchMock);
     archiveResource.mockRejectedValueOnce(new Error('private database detail'));
@@ -1646,7 +1645,7 @@ describe('/api/sheets', () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it('ana yönetici kullanıcısının delete isteğini Apps Script’e göndermeden reddeder', async () => {
+  it('ana yönetici kullanıcısının delete isteğini retired transport’e göndermeden reddeder', async () => {
     const fetchMock = vi.fn();
     vi.stubGlobal('fetch', fetchMock);
     const result = response();
@@ -2000,7 +1999,7 @@ describe('/api/sheets', () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it('Ogretmenler get returns the tenant-scoped Supabase teacher without Apps Script', async () => {
+  it('Ogretmenler get returns the tenant-scoped Supabase teacher without retired transport', async () => {
     vi.stubEnv('GOOGLE_SHEETS_API_TOKEN', '');
     vi.stubEnv('ACTOR_ASSERTION_SECRET', '');
     const teacher = {id: 'teacher-profile-1', userId: 'teacher-user-1', organizationId: 'org-server'};
@@ -2163,7 +2162,7 @@ describe('/api/sheets', () => {
     },
   );
 
-  it('Ogretmenler Supabase write failure does not fall back to Apps Script', async () => {
+  it('Ogretmenler Supabase write failure does not fall back to retired transport', async () => {
     vi.stubEnv('GOOGLE_SHEETS_API_TOKEN', 'test-token');
     vi.stubEnv('GOOGLE_SHEETS_API_URL', 'https://example.test/apps-script');
     requireSupabaseAdminActor.mockResolvedValueOnce({
@@ -2220,7 +2219,7 @@ describe('/api/sheets', () => {
     expect(fetch).not.toHaveBeenCalled();
   });
 
-  it('task-list Supabase repository sonucunu Apps Script çağrısı olmadan döndürür', async () => {
+  it('task-list Supabase repository sonucunu retired transport çağrısı olmadan döndürür', async () => {
     const tasks = [{id: 'task-1', studentId: 'student-1'}];
     listSupabaseDailyTasks.mockResolvedValueOnce(tasks);
     const fetchMock = vi.fn();
@@ -2235,7 +2234,7 @@ describe('/api/sheets', () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it('retired generic Gorevler CRUD cannot reach the Google Sheets service', async () => {
+  it('retired generic Gorevler CRUD cannot reach the Supabase service', async () => {
     vi.stubEnv('GOOGLE_SHEETS_API_TOKEN', 'test-token');
     const fetchMock = vi.fn();
     vi.stubGlobal('fetch', fetchMock);
@@ -2250,7 +2249,7 @@ describe('/api/sheets', () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it('sources tasks from Supabase in the scoped snapshot response, with Apps Script never contacted', async () => {
+  it('sources tasks from Supabase in the scoped snapshot response, with retired transport never contacted', async () => {
     vi.stubEnv('GOOGLE_SHEETS_API_TOKEN', 'test-token');
     vi.stubEnv('GOOGLE_SHEETS_API_URL', 'https://example.test/apps-script');
     const supabaseTasks = [{id: 'new-task', studentId: 'student-1'}];
@@ -2284,7 +2283,7 @@ describe('/api/sheets', () => {
     expect(getSupabaseDailyTask).not.toHaveBeenCalled();
   });
 
-  it('updates all Supabase student profile parity fields without forwarding to Apps Script', async () => {
+  it('updates all Supabase student profile parity fields without forwarding to retired transport', async () => {
     requireSupabaseAdminActor.mockResolvedValueOnce({
       id: 'test-admin', organizationId: 'org-server', role: 'ADMIN', isActive: true,
     });
@@ -2354,7 +2353,6 @@ describe('Retired generic Sheets forwarding', () => {
   it.each(retiredRequests)('fails closed for $action / $entity with no legacy configuration or mutation', async (body) => {
     vi.stubEnv('GOOGLE_SHEETS_API_TOKEN', '');
     vi.stubEnv('ACTOR_ASSERTION_SECRET', '');
-    const assertion = vi.spyOn(actorAssertion, 'createActorAssertion');
     const fetchMock = vi.fn();
     vi.stubGlobal('fetch', fetchMock);
     try {
@@ -2362,7 +2360,6 @@ describe('Retired generic Sheets forwarding', () => {
       await handler({method: 'POST', body}, result);
       expect(result.statusCode).toBe(410);
       expect(result.body).toEqual({success: false, error: 'Eski veri erişim işlemi artık desteklenmiyor.'});
-      expect(assertion).not.toHaveBeenCalled();
       expect(fetchMock).not.toHaveBeenCalled();
       for (const mutation of [createResource, updateResource, archiveResource, softDeleteResource,
         createResourceTopic, updateResourceTopic, deleteResourceTopic, createTeacher, archiveTeacher,
@@ -2370,14 +2367,13 @@ describe('Retired generic Sheets forwarding', () => {
         expect(mutation).not.toHaveBeenCalled();
       }
     } finally {
-      assertion.mockRestore();
+      vi.unstubAllGlobals();
     }
   });
 
   it('cannot restore generic forwarding by providing working legacy configuration', async () => {
     vi.stubEnv('GOOGLE_SHEETS_API_TOKEN', 'test-token');
     vi.stubEnv('ACTOR_ASSERTION_SECRET', 'test-assertion-secret');
-    const assertion = vi.spyOn(actorAssertion, 'createActorAssertion');
     const fetchMock = vi.fn(async () => ({
       ok: true, status: 200, text: async () => JSON.stringify({success: true, data: []}),
     }));
@@ -2388,10 +2384,9 @@ describe('Retired generic Sheets forwarding', () => {
         await handler({method: 'POST', body}, result);
         expect(result.statusCode).toBe(410);
       }
-      expect(assertion).not.toHaveBeenCalled();
       expect(fetchMock).not.toHaveBeenCalled();
     } finally {
-      assertion.mockRestore();
+      vi.unstubAllGlobals();
     }
   });
 });
@@ -2412,7 +2407,6 @@ describe('Retired direct teacher archive execution', () => {
   it.each(['', 'test-token'])('rejects execution without touching legacy infrastructure (token=%s)', async (token) => {
     vi.stubEnv('GOOGLE_SHEETS_API_TOKEN', token);
     vi.stubEnv('ACTOR_ASSERTION_SECRET', '');
-    const assertion = vi.spyOn(actorAssertion, 'createActorAssertion');
     const fetchMock = vi.fn();
     vi.stubGlobal('fetch', fetchMock);
     try {
@@ -2422,14 +2416,13 @@ describe('Retired direct teacher archive execution', () => {
       expect(result.body).toEqual({
         success: false, error: 'Eski öğretmen arşiv yürütme işlemi artık desteklenmiyor.',
       });
-      expect(assertion).not.toHaveBeenCalled();
       expect(fetchMock).not.toHaveBeenCalled();
       expect(archiveTeacher).not.toHaveBeenCalled();
       expect(previewTeacherArchive).not.toHaveBeenCalled();
       expect(executeTeacherStudentRelationCleanup).not.toHaveBeenCalled();
       expect(archiveResource).not.toHaveBeenCalled();
     } finally {
-      assertion.mockRestore();
+      vi.unstubAllGlobals();
     }
   });
 
@@ -2447,7 +2440,6 @@ describe('Retired direct teacher archive execution', () => {
     vi.stubEnv('GOOGLE_SHEETS_API_TOKEN', '');
     vi.stubEnv('ACTOR_ASSERTION_SECRET', '');
     archiveTeacher.mockResolvedValueOnce(undefined);
-    const assertion = vi.spyOn(actorAssertion, 'createActorAssertion');
     const fetchMock = vi.fn();
     vi.stubGlobal('fetch', fetchMock);
     try {
@@ -2458,16 +2450,14 @@ describe('Retired direct teacher archive execution', () => {
       }, result);
       expect(result.statusCode).toBe(200);
       expect(archiveTeacher).toHaveBeenCalledExactlyOnceWith('test-admin', 'teacher-1');
-      expect(assertion).not.toHaveBeenCalled();
       expect(fetchMock).not.toHaveBeenCalled();
     } finally {
-      assertion.mockRestore();
+      vi.unstubAllGlobals();
     }
   });
 
   it('keeps RESOURCE_ARCHIVE invalid before legacy infrastructure', async () => {
     vi.stubEnv('GOOGLE_SHEETS_API_TOKEN', '');
-    const assertion = vi.spyOn(actorAssertion, 'createActorAssertion');
     const fetchMock = vi.fn();
     vi.stubGlobal('fetch', fetchMock);
     try {
@@ -2478,11 +2468,10 @@ describe('Retired direct teacher archive execution', () => {
       }, result);
       expect(result.statusCode).toBe(400);
       expect(result.body).toEqual({success: false, error: 'Geçersiz veri yönetimi işlemi.'});
-      expect(assertion).not.toHaveBeenCalled();
       expect(fetchMock).not.toHaveBeenCalled();
       expect(archiveResource).not.toHaveBeenCalled();
     } finally {
-      assertion.mockRestore();
+      vi.unstubAllGlobals();
     }
   });
 });
@@ -2500,7 +2489,6 @@ describe('Supabase teacher archive preview routing', () => {
   it('returns canonical Supabase preview without a Sheets token, assertion, fetch or write', async () => {
     vi.stubEnv('GOOGLE_SHEETS_API_TOKEN', '');
     vi.stubEnv('ACTOR_ASSERTION_SECRET', '');
-    const assertion = vi.spyOn(actorAssertion, 'createActorAssertion');
     const fetchMock = vi.fn();
     vi.stubGlobal('fetch', fetchMock);
     const preview = {
@@ -2519,13 +2507,12 @@ describe('Supabase teacher archive preview routing', () => {
       expect(result.statusCode).toBe(200);
       expect(result.body).toEqual({success: true, data: preview});
       expect(previewTeacherArchive).toHaveBeenCalledExactlyOnceWith('test-admin', 'teacher-1');
-      expect(assertion).not.toHaveBeenCalled();
       expect(fetchMock).not.toHaveBeenCalled();
       expect(archiveTeacher).not.toHaveBeenCalled();
       expect(updateTeacher).not.toHaveBeenCalled();
       expect(createTeacher).not.toHaveBeenCalled();
     } finally {
-      assertion.mockRestore();
+      vi.unstubAllGlobals();
     }
   });
 
@@ -2554,7 +2541,6 @@ describe('Supabase teacher archive preview routing', () => {
     vi.stubEnv('GOOGLE_SHEETS_API_TOKEN', 'test-token');
     vi.stubEnv('GOOGLE_SHEETS_API_URL', 'https://example.test/apps-script');
     previewTeacherArchive.mockRejectedValueOnce(new Error('private database detail'));
-    const assertion = vi.spyOn(actorAssertion, 'createActorAssertion');
     const fetchMock = vi.fn();
     vi.stubGlobal('fetch', fetchMock);
     const result = response();
@@ -2562,10 +2548,9 @@ describe('Supabase teacher archive preview routing', () => {
       await handler(request, result);
       expect(result.statusCode).toBe(502);
       expect(result.body).toEqual({success: false, error: 'Supabase öğretmen arşiv önizlemesi alınamadı.'});
-      expect(assertion).not.toHaveBeenCalled();
       expect(fetchMock).not.toHaveBeenCalled();
     } finally {
-      assertion.mockRestore();
+      vi.unstubAllGlobals();
     }
   });
 

@@ -1,6 +1,6 @@
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 import authHandler from '../../api/auth';
-import sheetsHandler from '../../api/sheets';
+import dataHandler from '../../api/data';
 import {hashPbkdf2Password} from '../../api/_lib/authCrypto';
 import {issueSession} from '../../api/_lib/session';
 
@@ -104,7 +104,7 @@ describe('server-side first-login API guard', () => {
     const cookie = sessionCookie(userId);
 
     const blocked = response();
-    await sheetsHandler({
+    await dataHandler({
       method: 'POST',
       headers: {cookie},
       body: {entity: 'Kurumlar', action: 'list', role: 'ADMIN', id: 'spoofed-user'},
@@ -132,7 +132,7 @@ describe('server-side first-login API guard', () => {
     );
 
     const allowed = response();
-    await sheetsHandler({
+    await dataHandler({
       method: 'POST',
       headers: {cookie},
       body: {entity: 'Kurumlar', action: 'list', role: 'ADMIN', id: 'spoofed-user'},

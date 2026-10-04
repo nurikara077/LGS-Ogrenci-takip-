@@ -3,9 +3,9 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 const context = readFileSync(resolve(process.cwd(), 'src/context/AppContext.tsx'), 'utf8');
-const repository = readFileSync(resolve(process.cwd(), 'src/repositories/google/GoogleSheetsDataStore.ts'), 'utf8');
+const repository = readFileSync(resolve(process.cwd(), 'src/repositories/supabase/SupabaseDataStore.ts'), 'utf8');
 const assignmentPolicy = readFileSync(resolve(process.cwd(), 'src/utils/resourceAssignmentPolicy.ts'), 'utf8');
-const api = readFileSync(resolve(process.cwd(), 'api/sheets.ts'), 'utf8');
+const api = readFileSync(resolve(process.cwd(), 'api/data.ts'), 'utf8');
 const supabaseRepository = readFileSync(resolve(process.cwd(), 'api/_lib/studentResourceAssignments.ts'), 'utf8');
 
 describe('student resource batch assignment contract', () => {
@@ -52,7 +52,7 @@ describe('student resource batch assignment contract', () => {
     expect(supabaseRepository).toContain("status: 'ACTIVE'");
   });
 
-  it('routes creation away from the Apps Script entity writer', () => {
+  it('routes creation away from the retired transport entity writer', () => {
     expect(repository).toContain("action: 'student-resource-batch-create'");
     expect(repository).not.toContain("entity: 'OgrenciKaynakAtamalari'");
     expect(api).toContain("STUDENT_RESOURCE_ASSIGNMENT_ACTIONS.has(specialAction)");

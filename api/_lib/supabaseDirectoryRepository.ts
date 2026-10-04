@@ -245,7 +245,7 @@ function toUser(row: UserRow, role: User['role'], phone?: string | null): User {
 }
 
 /**
- * Supabase-only replacement for the legacy Sheets `Kullanicilar`/`Ogrenciler`
+ * Supabase directory for users and student profiles.
  * snapshot collections. Everything is scoped to the actor's organization and
  * role; a read failure throws instead of falling back to any other source.
  */

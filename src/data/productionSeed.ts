@@ -93,7 +93,7 @@ export const initialClasses: Class[] = [
 ];
 
 // These keep teacher creation and class assignment usable until a remote
-// Google Sheets Dersler list is available.
+// Supabase Dersler list is available.
 export const initialSubjects: Subject[] = [
   {id: 'subject-matematik', name: 'Matematik', code: 'MAT', colorHex: '#7C3AED'},
   {id: 'subject-turkce', name: 'Türkçe', code: 'TUR', colorHex: '#2563EB'},

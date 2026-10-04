@@ -1,7 +1,7 @@
 import {getSupabaseServerClient} from './supabase.js';
-import type {ComparableTeacherUser} from './compareTeachers.js';
+import type {SupabaseTeacherUserSummary} from './teacherDirectoryTypes.js';
 
-export async function readShadowUsers(): Promise<ComparableTeacherUser[]> {
+export async function readShadowUsers(): Promise<SupabaseTeacherUserSummary[]> {
   const {data, error} = await getSupabaseServerClient()
     .from('users')
     .select('id,organization_id,email,display_name,role,is_active')

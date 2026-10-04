@@ -3,7 +3,7 @@ import path from 'path';
 import { createServer as createViteServer } from 'vite';
 import authHandler from './api/auth';
 import dbHealthHandler from './api/db-health';
-import sheetsHandler from './api/sheets';
+import dataHandler from './api/data';
 
 async function startServer() {
   const app = express();
@@ -41,14 +41,14 @@ async function startServer() {
     }
   });
 
-  // Google Sheets Proxy API Route
-  app.all('/api/sheets', async (req, res) => {
+  // Supabase data API route
+  app.all('/api/data', async (req, res) => {
     try {
-      await sheetsHandler(req, res);
+      await dataHandler(req, res);
     } catch (err) {
-      console.error('API /api/sheets unhandled error:', err);
+      console.error('API /api/data unhandled error:', err);
       if (!res.headersSent) {
-        res.status(500).json({ success: false, error: 'Google Sheets proxy sunucu hatası.' });
+        res.status(500).json({ success: false, error: 'Veri sunucusu hatası.' });
       }
     }
   });

@@ -1,11 +1,11 @@
 import type {DataManagementPreview, TeacherProfile, User} from '../../src/types.js';
 import {requireSupabaseAdminActor, type SupabaseActor} from './supabaseActor.js';
 import {getSupabaseServerClient} from './supabase.js';
-import type {ComparableTeacher} from './compareTeachers.js';
+import type {SupabaseTeacherSummary} from './teacherDirectoryTypes.js';
 
 const PAGE_SIZE = 500;
 
-export async function readShadowTeachers(): Promise<ComparableTeacher[]> {
+export async function readShadowTeachers(): Promise<SupabaseTeacherSummary[]> {
   const {data, error} = await getSupabaseServerClient()
     .from('teachers')
     .select('id,organization_id,user_id,branch_subject_id,is_active')

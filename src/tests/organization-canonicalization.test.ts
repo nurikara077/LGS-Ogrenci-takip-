@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { upsertAuthenticatedUser, resolveGoogleSheetsSyncResults } from '../context/AppContext';
+import { upsertAuthenticatedUser, resolveSupabaseSyncResults } from '../context/AppContext';
 import { isUserInOrganization } from '../components/admin/AdminTeachersView';
-import { GoogleSheetsDataStore } from '../repositories/google/GoogleSheetsDataStore';
+import { SupabaseDataStore } from '../repositories/supabase/SupabaseDataStore';
 import { LocalStorageDataStore } from '../repositories/local/LocalStorageDataStore';
 import {
   CANONICAL_ORGANIZATION_ID,
@@ -16,7 +16,7 @@ import { Resource, StudentProfile, TeacherStudentRelation, User } from '../types
 /**
  * FAZ 5 regression suite — canonical kurum kimliği (`kurum-1`).
  *
- * Google Sheets, Tarhan Koleji için üç farklı organizationId taşıyor:
+ * Supabase, Tarhan Koleji için üç farklı organizationId taşıyor:
  * `kurum-1` (canonical), legacy `org-1` ve tamamen boş satırlar. Bu üç değer
  * TEK kurum gibi değerlendirilmezse, elle eklenen legacy Matematik kaynağı
  * remote snapshot geldikten sonra yönetici ekranından kayboluyordu.
@@ -131,7 +131,7 @@ describe('Kurum kimliği normalizasyonu (kurum-1 / org-1 / boş)', () => {
   });
 });
 
-describe('Google Sheets Kaynaklar map normalizasyonu', () => {
+describe('Supabase Kaynaklar map normalizasyonu', () => {
   /** Kaynaklar sekmesindeki gerçek satırlar: Fen kurum-1, Matematik elle eklenmiş org-1. */
   const kaynaklarRows = [
     {
@@ -168,7 +168,7 @@ describe('Google Sheets Kaynaklar map normalizasyonu', () => {
 
   it('legacy org-1 kaynak kurum-1 olarak map edilir, yabancı kurum kimliği korunur', async () => {
     stubSnapshot();
-    const store = new GoogleSheetsDataStore({} as LocalStorageDataStore);
+    const store = new SupabaseDataStore({} as LocalStorageDataStore);
 
     const snapshot = await store.getInitialSnapshot();
 
@@ -186,7 +186,7 @@ describe('Google Sheets Kaynaklar map normalizasyonu', () => {
 
   it('regresyon: legacy org-1 Matematik kaynağı kurum-1 yöneticisinden kaybolmaz', async () => {
     stubSnapshot();
-    const store = new GoogleSheetsDataStore({} as LocalStorageDataStore);
+    const store = new SupabaseDataStore({} as LocalStorageDataStore);
     const snapshot = await store.getInitialSnapshot();
 
     // Yönetici oturumu kanonik, legacy ya da boş organizationId taşıyabilir;
@@ -201,7 +201,7 @@ describe('Google Sheets Kaynaklar map normalizasyonu', () => {
     expect(foreign.map((resource) => resource.id)).toEqual(['res-izmir']);
   });
 
-  it('yeni kurum kaynağı Google Sheets’e kurum-1 olarak yazılır', async () => {
+  it('yeni kurum kaynağı Supabase’e kurum-1 olarak yazılır', async () => {
     const fetchMock = vi.fn((_url: string, _options?: { body?: string }) => response({
       success: true,
       data: {
@@ -210,7 +210,7 @@ describe('Google Sheets Kaynaklar map normalizasyonu', () => {
       },
     }));
     vi.stubGlobal('fetch', fetchMock);
-    const store = new GoogleSheetsDataStore({} as LocalStorageDataStore);
+    const store = new SupabaseDataStore({} as LocalStorageDataStore);
 
     // Eski `currentUser.organizationId || 'org-1'` davranışının yerini alan
     // yazma sınırı: boş organizationId kurum-1'e çözümlenir.
@@ -280,7 +280,7 @@ describe('Boot revalidation: geç dönen snapshot local state’i ezmez', () => 
     const atRequest = [cachedResource];
     const currentState = [cachedResource, newResource];
     const localWrites = collectLocalWritesSince(atRequest, currentState);
-    // Apps Script 60 sn snapshot cache’i yeni kaydı henüz bilmiyor.
+    // retired transport 60 sn snapshot cache’i yeni kaydı henüz bilmiyor.
     const lateRemoteSnapshot = [cachedResource];
 
     const merged = mergeRemoteCollectionById<Resource>(localWrites, lateRemoteSnapshot)!;
@@ -367,13 +367,13 @@ describe('Kabul kriteri: revalidation sonrası kaynak görünürlüğü', () => 
       },
     }));
     vi.stubGlobal('fetch', fetchMock);
-    const store = new GoogleSheetsDataStore({} as LocalStorageDataStore);
+    const store = new SupabaseDataStore({} as LocalStorageDataStore);
     const snapshot = await store.getInitialSnapshot();
 
-    // `resolveGoogleSheetsSyncResults` korumalı yöneticiyi her zaman kurum-1
+    // `resolveSupabaseSyncResults` korumalı yöneticiyi her zaman kurum-1
     // seed’iyle döndürür: remote snapshot geldiğinde oturumun kurum kimliği
     // kanonik hale gelir ve legacy org-1 satırı eşleşmeyi kaybetmemelidir.
-    const syncResult = resolveGoogleSheetsSyncResults(
+    const syncResult = resolveSupabaseSyncResults(
       { status: 'fulfilled', value: snapshot.organizations },
       { status: 'fulfilled', value: snapshot.users },
       { status: 'fulfilled', value: snapshot.studentProfiles },
@@ -398,7 +398,7 @@ describe('Kabul kriteri: revalidation sonrası kaynak görünürlüğü', () => 
       'Fen Bilimleri Soru Bankası',
     ]);
 
-    // Legacy Matematik satırı Google Sheets’te kurum-1 sahibi olarak kalır.
+    // Legacy Matematik satırı Supabase’te kurum-1 sahibi olarak kalır.
     expect(syncResult.resources![0]).toMatchObject({
       id: 'res-matematik',
       organizationId: CANONICAL_ORGANIZATION_ID,

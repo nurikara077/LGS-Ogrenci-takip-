@@ -12,7 +12,7 @@ vi.mock('../../api/_lib/supabaseSubjectsRepository.js', () => ({readSubjects: as
 vi.mock('../../api/_lib/supabaseClassesRepository.js', () => ({listSupabaseClasses: async () => []}));
 vi.mock('../../api/_lib/supabaseOrganizationsRepository.js', () => ({listSupabaseOrganizations: async () => []}));
 vi.mock('../../api/_lib/studentResourceAssignments.js', () => ({listAuthorizedStudentResourceAssignments: async () => []}));
-import realHandler from '../../api/sheets';
+import realHandler from '../../api/data';
 
 type MockResponse = {
   statusCode?: number;
@@ -42,7 +42,7 @@ function install(next: DirectoryTables): void {
 }
 
 function disableAppsScript(): void {
-  fetchMock = vi.fn(() => Promise.reject(new Error('Apps Script unavailable')));
+  fetchMock = vi.fn(() => Promise.reject(new Error('retired transport unavailable')));
   vi.stubGlobal('fetch', fetchMock);
 }
 
@@ -68,7 +68,7 @@ beforeEach(() => {
 });
 afterEach(() => { vi.unstubAllEnvs(); vi.unstubAllGlobals(); });
 
-describe('snapshot is independent of Google Sheets for users, teachers and students', () => {
+describe('snapshot is independent of Supabase for users, teachers and students', () => {
   it('a Supabase-only teacher sees the class students although Sheets has no teacher, student or user rows', async () => {
     vi.stubEnv('GOOGLE_SHEETS_API_TOKEN', '');
     vi.stubEnv('GOOGLE_SHEETS_API_URL', '');
@@ -96,7 +96,7 @@ describe('snapshot is independent of Google Sheets for users, teachers and stude
     expect(classStudents.filter((profile: {classId: string}) => profile.classId === 'class-8a')).toHaveLength(18);
   });
 
-  it('never contacts Apps Script for any snapshot role', async () => {
+  it('never contacts retired transport for any snapshot role', async () => {
     for (const actorId of ['teacher-user-1', 'admin-1', 'su-8b-01']) {
       const result = await snapshotFor(actorId);
       expect(result.statusCode).toBe(200);

@@ -36,8 +36,8 @@ import {
 import { MigrationService, MigrationSummary, BackupData } from '../services/migrationService';
 import { DEFAULT_SIMULATION_DATE, formatDateInputTR, getLocalToday } from '../utils/dateUtils';
 import { createSupabaseStudyRecordId } from '../utils/studyRecordIds';
-import { getDataStore, googleSheetsDataStore, DataStoreScope, IDataStore, IRepository, ScopedBootstrapData } from '../repositories';
-import type { GoogleInitialSnapshot } from '../repositories/google/GoogleSheetsDataStore';
+import { getDataStore, supabaseDataStore, DataStoreScope, IDataStore, IRepository, ScopedBootstrapData } from '../repositories';
+import type { SupabaseInitialSnapshot } from '../repositories/supabase/SupabaseDataStore';
 import { createUniqueUserEmail, normalizeEmail } from '../utils/accountUtils';
 import { CANONICAL_ORGANIZATION_ID, isResourceVisibleForOrganization, normalizeOrganizationId, organizationIdsMatch, resolveWriteOrganizationId } from '../utils/organizationUtils';
 import { collectLocalWritesSince, mergeRemoteCollectionById } from '../utils/collectionUtils';
@@ -373,13 +373,13 @@ interface AppContextType {
 const AppContext = createContext<AppContextType | undefined>(undefined);
 
 const STORAGE_KEY = 'ogrenci_takip_state_v3';
-const IS_GOOGLE_SHEETS_PROVIDER = (import.meta as ImportMeta & { env?: Record<string, string | undefined> }).env?.VITE_DATA_STORE_PROVIDER === 'GOOGLE_SHEETS';
+const IS_SUPABASE_PROVIDER = (import.meta as ImportMeta & { env?: Record<string, string | undefined> }).env?.VITE_DATA_STORE_PROVIDER !== 'LOCAL_STORAGE';
 const publishSessionChange = () => localStorage.setItem(SESSION_CHANGE_KEY, `${Date.now()}:${Math.random()}`);
 const SESSION_USER_STORAGE_KEY = `${STORAGE_KEY}_sessionUser`;
-const GOOGLE_SNAPSHOT_STORAGE_KEY = `${STORAGE_KEY}_googleSnapshot_v1`;
-const GOOGLE_SNAPSHOT_VERSION = 1;
-export const GOOGLE_SNAPSHOT_MAX_AGE_MS = 24 * 60 * 60 * 1000;
-const LOGIN_BOOTSTRAP_STORAGE_KEY = `${STORAGE_KEY}_loginBootstrap_v1`;
+const SUPABASE_SNAPSHOT_STORAGE_KEY = `${STORAGE_KEY}_supabaseSnapshot_v1`;
+const SUPABASE_SNAPSHOT_VERSION = 1;
+export const SUPABASE_SNAPSHOT_MAX_AGE_MS = 24 * 60 * 60 * 1000;
+const LOGIN_BOOTSTRAP_STORAGE_KEY = `${STORAGE_KEY}_supabaseLoginBootstrap_v1`;
 const LOGIN_BOOTSTRAP_VERSION = 1;
 
 type LoginBootstrapSnapshot = {
@@ -399,10 +399,10 @@ type LoginBootstrapSnapshot = {
 /**
  * Role-Scoped Bootstrap V3 cache. The last good role-scoped payload is kept in
  * the browser so a reload paints instantly, while the fresh scoped snapshot is
- * requested from Google Sheets in the background.
+ * requested from Supabase in the background.
  */
-const SCOPED_SNAPSHOT_STORAGE_KEY = `${STORAGE_KEY}_scopedSnapshot_v2`;
-const LEGACY_SCOPED_SNAPSHOT_STORAGE_KEY = `${STORAGE_KEY}_scopedSnapshot_v1`;
+const SCOPED_SNAPSHOT_STORAGE_KEY = `${STORAGE_KEY}_supabaseScopedSnapshot_v2`;
+const LEGACY_SCOPED_SNAPSHOT_STORAGE_KEY = `${STORAGE_KEY}_supabaseScopedSnapshot_v1`;
 const SCOPED_SNAPSHOT_VERSION = 2;
 /**
  * Each scope (ROLE:userId) owns its own cache entry so switching between two
@@ -416,7 +416,7 @@ export function scopedSnapshotStorageKey(scopeKey: string): string {
   return `${SCOPED_SNAPSHOT_STORAGE_KEY}:${scopeKey}`;
 }
 
-export type GoogleSheetsSnapshot = {
+export type SupabaseSnapshot = {
   version: 1;
   savedAt: string;
   stale?: boolean;
@@ -435,7 +435,7 @@ export type GoogleSheetsSnapshot = {
 /**
  * Role-scoped Bootstrap V3 payload: the collections that belong to exactly one
  * role. Unlike the shared snapshot these are never seeded with demo rows in
- * Google mode, because Google Sheets is their source of truth.
+ * Supabase mode, because Supabase is their source of truth.
  */
 export type ScopedBootstrapSnapshot = {
   version: 1 | 2;
@@ -521,7 +521,7 @@ function parseScopedSnapshot(raw: string): ScopedBootstrapSnapshot | undefined {
       version: SCOPED_SNAPSHOT_VERSION,
       savedAt: parsed.savedAt,
       scopeKey: parsed.scopeKey,
-      stale: isGoogleSnapshotStale({ savedAt: parsed.savedAt }),
+      stale: isSupabaseSnapshotStale({ savedAt: parsed.savedAt }),
       classResourceAssignments: parsed.classResourceAssignments ?? [],
       teacherClassRelations: parsed.teacherClassRelations as TeacherClassRelation[] | undefined,
       teacherStudentRelations: parsed.teacherStudentRelations as TeacherStudentRelation[],
@@ -698,12 +698,12 @@ export function scopedCollectionsFromSnapshot(
   };
 }
 
-export function isGoogleSnapshotStale(snapshot: Pick<GoogleSheetsSnapshot, 'savedAt'>, now = Date.now()): boolean {
+export function isSupabaseSnapshotStale(snapshot: Pick<SupabaseSnapshot, 'savedAt'>, now = Date.now()): boolean {
   const savedAt = Date.parse(snapshot.savedAt);
-  return !Number.isFinite(savedAt) || now - savedAt > GOOGLE_SNAPSHOT_MAX_AGE_MS;
+  return !Number.isFinite(savedAt) || now - savedAt > SUPABASE_SNAPSHOT_MAX_AGE_MS;
 }
 
-export function resolveGoogleSheetsSyncResults(
+export function resolveSupabaseSyncResults(
   organizationsResult: PromiseSettledResult<Organization[]>,
   usersResult: PromiseSettledResult<User[]>,
   studentsResult: PromiseSettledResult<StudentProfile[]>,
@@ -803,12 +803,12 @@ export function sanitizeUsersForStorage(users: User[]): User[] {
   });
 }
 
-export function readStoredGoogleSnapshot(scopeKey = ''): GoogleSheetsSnapshot | undefined {
+export function readStoredSupabaseSnapshot(scopeKey = ''): SupabaseSnapshot | undefined {
   try {
     if (!scopeKey) return undefined;
-    const raw = localStorage.getItem(`${GOOGLE_SNAPSHOT_STORAGE_KEY}:${scopeKey}`);
+    const raw = localStorage.getItem(`${SUPABASE_SNAPSHOT_STORAGE_KEY}:${scopeKey}`);
     if (!raw) return undefined;
-    const parsed = JSON.parse(raw) as Partial<GoogleSheetsSnapshot>;
+    const parsed = JSON.parse(raw) as Partial<SupabaseSnapshot>;
     const collections = [
       parsed.organizations,
       parsed.users,
@@ -820,13 +820,13 @@ export function readStoredGoogleSnapshot(scopeKey = ''): GoogleSheetsSnapshot | 
       parsed.resources,
       parsed.resourceTopics,
     ];
-    if (parsed.version !== GOOGLE_SNAPSHOT_VERSION || typeof parsed.savedAt !== 'string' || collections.some((collection) => !Array.isArray(collection))) {
+    if (parsed.version !== SUPABASE_SNAPSHOT_VERSION || typeof parsed.savedAt !== 'string' || collections.some((collection) => !Array.isArray(collection))) {
       return undefined;
     }
     return {
-      version: GOOGLE_SNAPSHOT_VERSION,
+      version: SUPABASE_SNAPSHOT_VERSION,
       savedAt: parsed.savedAt,
-      stale: isGoogleSnapshotStale({ savedAt: parsed.savedAt }),
+      stale: isSupabaseSnapshotStale({ savedAt: parsed.savedAt }),
       organizations: parsed.organizations!,
       users: sanitizeUsersForStorage(parsed.users!),
       studentProfiles: parsed.studentProfiles!,
@@ -843,13 +843,13 @@ export function readStoredGoogleSnapshot(scopeKey = ''): GoogleSheetsSnapshot | 
   }
 }
 
-export function storeGoogleSnapshot(snapshot: Omit<GoogleSheetsSnapshot, 'version' | 'savedAt'>, scopeKey = ''): void {
+export function storeSupabaseSnapshot(snapshot: Omit<SupabaseSnapshot, 'version' | 'savedAt'>, scopeKey = ''): void {
   if (!scopeKey) return;
-  const storageKey = `${GOOGLE_SNAPSHOT_STORAGE_KEY}:${scopeKey}`;
-  const payload: GoogleSheetsSnapshot = {
+  const storageKey = `${SUPABASE_SNAPSHOT_STORAGE_KEY}:${scopeKey}`;
+  const payload: SupabaseSnapshot = {
     ...snapshot,
     users: sanitizeUsersForStorage(snapshot.users),
-    version: GOOGLE_SNAPSHOT_VERSION,
+    version: SUPABASE_SNAPSHOT_VERSION,
     savedAt: new Date().toISOString(),
   };
   const temporaryKey = `${storageKey}_pending`;
@@ -906,7 +906,7 @@ export function readStoredLoginBootstrap(organizationId = CANONICAL_ORGANIZATION
 }
 
 export function storeLoginBootstrap(
-  snapshot: Pick<GoogleSheetsSnapshot, 'organizations' | 'users' | 'studentProfiles' | 'teacherProfiles' | 'classes' | 'subjects' | 'resources' | 'resourceTopics'>,
+  snapshot: Pick<SupabaseSnapshot, 'organizations' | 'users' | 'studentProfiles' | 'teacherProfiles' | 'classes' | 'subjects' | 'resources' | 'resourceTopics'>,
 ): void {
   const organizationIds = new Set(
     snapshot.organizations
@@ -997,7 +997,7 @@ export function resolveStudentResourcesFromSnapshot(
 /**
  * Authentication is verified by /api/auth at login time.  Keep only the
  * password-free user snapshot needed to restore that browser session after a
- * reload; Google Sheets remains the source of truth and refreshes it on boot.
+ * reload; Supabase remains the source of truth and refreshes it on boot.
  */
 export function readStoredSessionUser(): User | undefined {
   try {
@@ -1033,7 +1033,7 @@ export function clearStoredSession(): void {
  * Applies an authenticated user (from `/api/auth` login or session restore) to
  * the local user list.
  *
- * The legacy Google Sheets `Kullanicilar` row of the protected admin has no
+ * The legacy Supabase `Kullanicilar` row of the protected admin has no
  * organizationId cell, so the server response can carry `""` (or the old
  * `org-1` alias). Replacing the seed admin with that payload used to wipe the
  * canonical `kurum-1`, which made the whole session fall back to the legacy
@@ -1118,7 +1118,7 @@ export function readLocalBootstrapScopeKey(): string {
 }
 
 function loadLocalArray<T>(suffix: string, seed: T[]): T[] {
-  if (IS_GOOGLE_SHEETS_PROVIDER) {
+  if (IS_SUPABASE_PROVIDER) {
     return suffix in SCOPED_COLLECTION_SUFFIX_KEYS ? [] : [...seed];
   }
   const saved = localStorage.getItem(`${STORAGE_KEY}_${suffix}`);
@@ -1225,7 +1225,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [studyRecords, setStudyRecords] = useState<StudyRecord[]>(() => loadLocalArray('studyRecords', initialStudyRecords));
   const [notifications, setNotifications] = useState<Notification[]>(() => loadLocalArray('notifications', initialNotifications));
   const [auditLogs, setAuditLogs] = useState<AuditLog[]>(() => loadLocalArray('auditLogs', initialAuditLogs));
-  const [googleSnapshotRevision, setGoogleSnapshotRevision] = useState(0);
+  const [supabaseSnapshotRevision, setSupabaseSnapshotRevision] = useState(0);
 
   /**
    * Live view of the shared (non role-scoped) collections for the boot
@@ -1245,8 +1245,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [syncStatus, setSyncStatus] = useState<'ONLINE_SYNCED' | 'SYNCING' | 'OFFLINE_FALLBACK'>('ONLINE_SYNCED');
   const [dataStoreError, setDataStoreError] = useState<string>();
 
-  const markGoogleSnapshotDirty = () => {
-    if (IS_GOOGLE_SHEETS_PROVIDER) setGoogleSnapshotRevision((revision) => revision + 1);
+  const markSupabaseSnapshotDirty = () => {
+    if (IS_SUPABASE_PROVIDER) setSupabaseSnapshotRevision((revision) => revision + 1);
   };
 
   const reportDataStoreFailure = (error: unknown, fallbackMessage: string) => {
@@ -1257,11 +1257,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   /**
    * Write-through helpers for the role-scoped collections. Local state remains
-   * the optimistic UI source of truth; every change is mirrored to Google Sheets
-   * and rolled back when the remote write fails. Outside Google Sheets mode, and
+   * the optimistic UI source of truth; every change is mirrored to Supabase
+   * and rolled back when the remote write fails. Outside Supabase mode, and
    * until the role-scoped bootstrap has loaded real rows, these are no-ops.
    */
-  const canWriteScopedCollections = IS_GOOGLE_SHEETS_PROVIDER && scopedBootstrapState === 'READY';
+  const canWriteScopedCollections = IS_SUPABASE_PROVIDER && scopedBootstrapState === 'READY';
 
   /**
    * Cache-first hydrate (stale-while-revalidate): paints the last known good
@@ -1297,11 +1297,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     onPersisted?: (persisted: object) => void,
   ) => {
     if (!canWriteScopedCollections) {
-      if (IS_GOOGLE_SHEETS_PROVIDER) {
+      if (IS_SUPABASE_PROVIDER) {
         revert();
         reportDataStoreFailure(
-          new Error('Google Sheets kapsamı henüz hazır değil. Kayıt uzak veri kaynağına yazılmadı.'),
-          'Google Sheets kapsamı hazır değil.',
+          new Error('Supabase kapsamı henüz hazır değil. Kayıt uzak veri kaynağına yazılmadı.'),
+          'Supabase kapsamı hazır değil.',
         );
       }
       return;
@@ -1311,10 +1311,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         const repository = dataStore[collection] as unknown as IRepository<object>;
         const persisted = await repository.create(item as never);
         onPersisted?.(persisted);
-        markGoogleSnapshotDirty();
+        markSupabaseSnapshotDirty();
       } catch (error) {
         revert();
-        reportDataStoreFailure(error, 'Google Sheets kaydı oluşturulamadı.');
+        reportDataStoreFailure(error, 'Supabase kaydı oluşturulamadı.');
       }
     })();
   };
@@ -1325,10 +1325,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     revert: () => void,
   ): Promise<T> => {
     if (!canWriteScopedCollections) {
-      if (IS_GOOGLE_SHEETS_PROVIDER) {
+      if (IS_SUPABASE_PROVIDER) {
         revert();
-        const error = new Error('Google Sheets kapsamı henüz hazır değil. Kayıt uzak veri kaynağına yazılmadı.');
-        reportDataStoreFailure(error, 'Google Sheets kapsamı hazır değil.');
+        const error = new Error('Supabase kapsamı henüz hazır değil. Kayıt uzak veri kaynağına yazılmadı.');
+        reportDataStoreFailure(error, 'Supabase kapsamı hazır değil.');
         throw error;
       }
       return item;
@@ -1337,11 +1337,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     try {
       const repository = dataStore[collection] as unknown as IRepository<T>;
       const persisted = await repository.create(item);
-      markGoogleSnapshotDirty();
+      markSupabaseSnapshotDirty();
       return persisted;
     } catch (error) {
       revert();
-      reportDataStoreFailure(error, 'Google Sheets kaydı oluşturulamadı.');
+      reportDataStoreFailure(error, 'Supabase kaydı oluşturulamadı.');
       throw error;
     }
   };
@@ -1354,10 +1354,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     revert: () => void,
   ): Promise<T> => {
     if (!canWriteScopedCollections) {
-      if (IS_GOOGLE_SHEETS_PROVIDER) {
+      if (IS_SUPABASE_PROVIDER) {
         revert();
-        const error = new Error('Google Sheets kapsamı henüz hazır değil. Kayıt uzak veri kaynağına yazılmadı.');
-        reportDataStoreFailure(error, 'Google Sheets kapsamı hazır değil.');
+        const error = new Error('Supabase kapsamı henüz hazır değil. Kayıt uzak veri kaynağına yazılmadı.');
+        reportDataStoreFailure(error, 'Supabase kapsamı hazır değil.');
         throw error;
       }
       return current;
@@ -1366,7 +1366,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     try {
       const repository = dataStore[collection] as unknown as IRepository<T>;
       const persisted = await repository.update(id, updates);
-      markGoogleSnapshotDirty();
+      markSupabaseSnapshotDirty();
       return persisted;
     } catch (error) {
       revert();
@@ -1377,11 +1377,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const persistScopedUpdate = (collection: ScopedWriteCollection, id: string, updates: object, revert: () => void) => {
     if (!canWriteScopedCollections) {
-      if (IS_GOOGLE_SHEETS_PROVIDER) {
+      if (IS_SUPABASE_PROVIDER) {
         revert();
         reportDataStoreFailure(
-          new Error('Google Sheets kapsamı henüz hazır değil. Kayıt uzak veri kaynağına yazılmadı.'),
-          'Google Sheets kapsamı hazır değil.',
+          new Error('Supabase kapsamı henüz hazır değil. Kayıt uzak veri kaynağına yazılmadı.'),
+          'Supabase kapsamı hazır değil.',
         );
       }
       return;
@@ -1390,10 +1390,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       try {
         const repository = dataStore[collection] as unknown as IRepository<object>;
         await repository.update(id, updates as never);
-        markGoogleSnapshotDirty();
+        markSupabaseSnapshotDirty();
       } catch (error) {
         revert();
-        reportDataStoreFailure(error, 'Google Sheets kaydı güncellenemedi.');
+        reportDataStoreFailure(error, 'Supabase kaydı güncellenemedi.');
       }
     })();
   };
@@ -1405,10 +1405,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     taskId?: string,
   ): Promise<void> => {
     if (!canWriteScopedCollections) {
-      if (IS_GOOGLE_SHEETS_PROVIDER) {
+      if (IS_SUPABASE_PROVIDER) {
         revert();
-        const error = new Error('Google Sheets kapsamı henüz hazır değil. Kayıt uzak veri kaynağına yazılmadı.');
-        reportDataStoreFailure(error, 'Google Sheets kapsamı hazır değil.');
+        const error = new Error('Supabase kapsamı henüz hazır değil. Kayıt uzak veri kaynağına yazılmadı.');
+        reportDataStoreFailure(error, 'Supabase kapsamı hazır değil.');
         throw error;
       }
       return;
@@ -1423,21 +1423,21 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       } else {
         await repository.delete(id);
       }
-      markGoogleSnapshotDirty();
+      markSupabaseSnapshotDirty();
     } catch (error) {
       revert();
-      reportDataStoreFailure(error, 'Google Sheets kaydı silinemedi.');
+      reportDataStoreFailure(error, 'Supabase kaydı silinemedi.');
       throw error;
     }
   };
 
   useEffect(() => {
-    if (IS_GOOGLE_SHEETS_PROVIDER
+    if (IS_SUPABASE_PROVIDER
       || !verifiedUser
       || (verifiedUser.role !== 'INSTITUTE_ADMIN' && verifiedUser.role !== 'TEACHER')) return;
     let disposed = false;
     const revisionAtRequest = teacherClassRelationsMutationRevision.current;
-    void googleSheetsDataStore.teacherClassRelations.getAllFresh()
+    void supabaseDataStore.teacherClassRelations.getAllFresh()
       .then((relations) => {
         if (disposed || revisionAtRequest !== teacherClassRelationsMutationRevision.current) return;
         setTeacherClassRelations(relations);
@@ -1452,11 +1452,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   useEffect(() => {
     if (!verifiedUser) return;
-    if (dataStore === getDataStore() && (import.meta as ImportMeta & { env?: Record<string, string | undefined> }).env?.VITE_DATA_STORE_PROVIDER === 'GOOGLE_SHEETS') {
+    if (dataStore === getDataStore() && (import.meta as ImportMeta & { env?: Record<string, string | undefined> }).env?.VITE_DATA_STORE_PROVIDER !== 'LOCAL_STORAGE') {
       const requestGeneration = sessionGeneration.current.next();
       const scope = buildBootstrapScope(verifiedUser)!;
       const scopeKey = buildBootstrapScopeKey(scope);
-      const cached = readStoredGoogleSnapshot(scopeKey);
+      const cached = readStoredSupabaseSnapshot(scopeKey);
       if (cached) {
         setOrganizations(cached.organizations); setUsers(upsertAuthenticatedUser(cached.users, verifiedUser));
         setStudentProfiles(cached.studentProfiles); setTeacherProfiles(cached.teacherProfiles);
@@ -1491,7 +1491,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       };
 
       const snapshotStore = dataStore as IDataStore & {
-        getInitialSnapshot: (scope: DataStoreScope) => Promise<GoogleInitialSnapshot>;
+        getInitialSnapshot: (scope: DataStoreScope) => Promise<SupabaseInitialSnapshot>;
       };
       // Snapshot of the collections as they were hydrated before the request, so
       // the handler below can detect rows written while it is in flight.
@@ -1516,7 +1516,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         const resourcesResult: PromiseSettledResult<Resource[]> = rejectedSnapshot || { status: 'fulfilled', value: fulfilledSnapshot!.resources };
         const resourceTopicsResult: PromiseSettledResult<ResourceTopic[]> = rejectedSnapshot || { status: 'fulfilled', value: fulfilledSnapshot!.resourceTopics };
         const seedAdmin = initialUsers.find((user) => user.id === PROTECTED_ADMIN_USER_ID)!;
-        const syncResult = resolveGoogleSheetsSyncResults(
+        const syncResult = resolveSupabaseSyncResults(
           organizationsResult,
           usersResult,
           studentsResult,
@@ -1546,12 +1546,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         // The previous studentResources guard skipped the whole cache write
         // whenever the remote snapshot omitted that optional collection,
         // leaving the browser without a cache and delaying teachers/resources
-        // until the slow Apps Script snapshot answered.
+        // until the slow retired transport snapshot answered.
         //
         // The cache always keeps the AUTHORITATIVE remote payload; rows written
         // by this session while the request was in flight are only merged into
         // the in-memory state below (and re-cached by the mutation effect), so a
-        // row that was deleted from Google Sheets can never be resurrected by
+        // row that was deleted from Supabase can never be resurrected by
         // the local cache.
         const localWritesDuringRequest = {
           users: collectLocalWritesSince<User>(collectionsAtRequest.users, sharedCollectionsRef.current.users),
@@ -1559,7 +1559,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           resources: collectLocalWritesSince<Resource>(collectionsAtRequest.resources, sharedCollectionsRef.current.resources),
         };
         if (snapshotResult.status === 'fulfilled') {
-          storeGoogleSnapshot({
+          storeSupabaseSnapshot({
             organizations: syncResult.organizations!,
             users: syncResult.users!,
             studentProfiles: syncResult.studentProfiles!,
@@ -1595,7 +1595,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         if (remoteUsers) {
           const refreshedCurrentUser = remoteUsers.find((user) => user.id === currentUserId);
           if (isAuthenticated && !refreshedCurrentUser) {
-            // A Google Sheets read can temporarily lag just after a user is
+            // A Supabase read can temporarily lag just after a user is
             // created. Preserve the password-free session snapshot until
             // the next successful remote refresh, rather than bouncing the
             // user back to the login screen.
@@ -1620,7 +1620,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         }
         const syncError = syncResult.error;
         setDataStoreError(syncError
-          ? (syncError instanceof Error ? syncError.message : 'Google Sheets verilerinin bir bölümü alınamadı.')
+          ? (syncError instanceof Error ? syncError.message : 'Supabase verilerinin bir bölümü alınamadı.')
           : undefined);
         setSyncStatus(syncError ? 'OFFLINE_FALLBACK' : 'ONLINE_SYNCED');
       });
@@ -1633,7 +1633,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const resetSessionView = () => {
     sessionGeneration.current.next();
     (dataStore as IDataStore & {resetSessionCaches?: () => void}).resetSessionCaches?.();
-    setVerifiedUser(undefined); setIsAuthenticated(false); setGoogleSnapshotRevision(0);
+    setVerifiedUser(undefined); setIsAuthenticated(false); setSupabaseSnapshotRevision(0);
     scopedBootstrapScopeRef.current = ''; setSharedHydratedScope('');
     setScopedBootstrapState('IDLE'); applyScopedCollections('');
     const loginBootstrap = readStoredLoginBootstrap();
@@ -1733,9 +1733,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   ]);
 
   useEffect(() => {
-    if (!IS_GOOGLE_SHEETS_PROVIDER || googleSnapshotRevision === 0 || !verifiedScopeKey || sharedHydratedScope !== verifiedScopeKey) return;
-    if (!readStoredGoogleSnapshot(verifiedScopeKey)) return;
-    storeGoogleSnapshot({
+    if (!IS_SUPABASE_PROVIDER || supabaseSnapshotRevision === 0 || !verifiedScopeKey || sharedHydratedScope !== verifiedScopeKey) return;
+    if (!readStoredSupabaseSnapshot(verifiedScopeKey)) return;
+    storeSupabaseSnapshot({
       organizations,
       users,
       studentProfiles,
@@ -1748,7 +1748,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       studentResources,
     }, verifiedScopeKey);
   }, [
-    googleSnapshotRevision,
+    supabaseSnapshotRevision,
     verifiedScopeKey,
     sharedHydratedScope,
     organizations,
@@ -1787,7 +1787,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
    * cached per scope key for instant hydration on the next reload.
    */
   useEffect(() => {
-    if (!IS_GOOGLE_SHEETS_PROVIDER || !bootstrapScope || !bootstrapScopeKey) return;
+    if (!IS_SUPABASE_PROVIDER || !bootstrapScope || !bootstrapScopeKey) return;
     if (scopedBootstrapScopeRef.current === bootstrapScopeKey) return;
 
     const loadScopedSnapshot: ((scope: DataStoreScope) => Promise<ScopedBootstrapData>) | undefined =
@@ -1852,7 +1852,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       setScopedBootstrapState('FAILED');
       setDataStoreError(error instanceof Error
         ? error.message
-        : 'Rol bazlı Google Sheets özeti alınamadı. Code.gs scopedSnapshot eylemi yayınlanmış olmalıdır.');
+        : 'Rol bazlı Supabase özeti alınamadı.');
       setSyncStatus('OFFLINE_FALLBACK');
     });
     return () => { cancelled = true; };
@@ -1860,7 +1860,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   // Keep the role-scoped cache warm so the next reload hydrates instantly.
   useEffect(() => {
-    if (!IS_GOOGLE_SHEETS_PROVIDER || googleSnapshotRevision === 0) return;
+    if (!IS_SUPABASE_PROVIDER || supabaseSnapshotRevision === 0) return;
     if (!bootstrapScopeKey || hydratedScopedKey !== bootstrapScopeKey || !readStoredScopedSnapshot(bootstrapScopeKey)) return;
     storeScopedSnapshot({
       classResourceAssignments,
@@ -1875,7 +1875,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       auditLogs,
     }, bootstrapScopeKey);
   }, [
-    googleSnapshotRevision,
+    supabaseSnapshotRevision,
     bootstrapScopeKey,
     bootstrapScope?.role,
     hydratedScopedKey,
@@ -1917,7 +1917,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   }
 
   async function callSupabaseWrite(action: string, data: Record<string, unknown>): Promise<Record<string, unknown>> {
-    const response = await fetch('/api/sheets', {
+    const response = await fetch('/api/data', {
       method: 'POST',
       credentials: 'same-origin',
       headers: {'Content-Type': 'application/json'},
@@ -2162,7 +2162,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         archivedSummary,
       ]);
     }
-    markGoogleSnapshotDirty();
+    markSupabaseSnapshotDirty();
     addAuditLog({
       actorId: currentUser.id,
       actorName: currentUser.fullName,
@@ -2182,7 +2182,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
     const requestRevision = ++archivedTeacherRequestRevision.current;
     const requestScope = archivedTeacherScopeKey;
-    const response = await fetch('/api/sheets', {
+    const response = await fetch('/api/data', {
       method: 'POST',
       credentials: 'same-origin',
       headers: {'Content-Type': 'application/json'},
@@ -2285,7 +2285,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       return next;
     });
     setArchivedTeachers((previous) => previous.filter((teacher) => teacher.id !== teacherId));
-    markGoogleSnapshotDirty();
+    markSupabaseSnapshotDirty();
   };
 
   const updateResource = async (resourceId: string, updates: Partial<Resource>): Promise<void> => {
@@ -2354,7 +2354,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       throw new Error('Veri yönetimi işlemleri yalnızca kurum yöneticisine açıktır.');
     }
     if (!dataStore.dataManagementPreview) {
-      throw new Error('Veri yönetimi Google Sheets sağlayıcısında kullanılabilir.');
+      throw new Error('Veri yönetimi Supabase sağlayıcısında kullanılabilir.');
     }
     return dataStore.dataManagementPreview(operation, { teacherId, ...options });
   };
@@ -2370,7 +2370,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       throw new Error('Veri yönetimi işlemleri yalnızca kurum yöneticisine açıktır.');
     }
     if (!dataStore.dataManagementExecute) {
-      throw new Error('Veri yönetimi Google Sheets sağlayıcısında kullanılabilir.');
+      throw new Error('Veri yönetimi Supabase sağlayıcısında kullanılabilir.');
     }
     if (operation === 'TEACHER_ARCHIVE') {
       await archiveTeacher(teacherId ?? '');
@@ -2394,7 +2394,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       teacherId,
       ...options,
     });
-    markGoogleSnapshotDirty();
+    markSupabaseSnapshotDirty();
     return result;
   };
 
@@ -2453,7 +2453,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       setResources((prev) => prev.filter((item) => item.id !== resourceId));
       setResourceTopics((prev) => prev.filter((topic) => topic.resourceId !== resourceId));
     }
-    if (IS_GOOGLE_SHEETS_PROVIDER) markGoogleSnapshotDirty();
+    if (IS_SUPABASE_PROVIDER) markSupabaseSnapshotDirty();
 
     addAuditLog({
       actorId: currentUser.id,
@@ -2887,7 +2887,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       return existing[0];
     }
     const persisted = await dataStore.classResourceAssignments.create(assignment);
-    markGoogleSnapshotDirty();
+    markSupabaseSnapshotDirty();
     setClassResourceAssignments((previous) => [
       ...previous.filter((item) => item.id !== persisted.id),
       persisted,
@@ -2914,7 +2914,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       throw new Error('Başka kuruma ait sınıf kaynak ataması kaldırılamaz.');
     }
     await dataStore.classResourceAssignments.update(assignmentId, { isActive: false });
-    markGoogleSnapshotDirty();
+    markSupabaseSnapshotDirty();
     setClassResourceAssignments((previous) => previous.filter((item) => item.id !== assignmentId));
   };
 
@@ -2968,7 +2968,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       ]);
       return { assignment: existing, created: false };
     }
-    markGoogleSnapshotDirty();
+    markSupabaseSnapshotDirty();
     setStudentResources((prev) => {
       const filtered = prev.filter((item) => !(item.studentId === studentId && item.resourceId === resourceId));
       return [...filtered, persistedStudentResource];
@@ -3043,7 +3043,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const assigned = result.createdAssignments;
     const returnedAssignments = [...result.skippedAssignments, ...assigned];
     if (returnedAssignments.length > 0) {
-      if (assigned.length > 0) markGoogleSnapshotDirty();
+      if (assigned.length > 0) markSupabaseSnapshotDirty();
       setStudentResources((previous) => {
         const returnedKeys = new Set(
           returnedAssignments.map((assignment) => `${assignment.studentId}|${assignment.resourceId}`)
@@ -3083,7 +3083,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const allowed = ['assignedStartPage', 'assignedEndPage', 'targetDate', 'dailyQuestionTarget', 'description', 'status'];
     if (Object.keys(updates).some((key) => !allowed.includes(key))) throw new Error('Atama kimliği ve hedefi değiştirilemez.');
     const persistedStudentResource = await dataStore.studentResources.update(studentResourceId, updates);
-    markGoogleSnapshotDirty();
+    markSupabaseSnapshotDirty();
     const updatedResources = studentResources.map((sr) =>
       sr.id === studentResourceId ? persistedStudentResource : sr);
     setStudentResources(updatedResources);
@@ -3101,7 +3101,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     if (!assignment) throw new Error('Kaynak ataması bulunamadı.');
     assertAssignmentStudent(currentUser, studentProfiles.find((s) => s.id === assignment.studentId), users);
     await dataStore.studentResources.delete(studentResourceId);
-    markGoogleSnapshotDirty();
+    markSupabaseSnapshotDirty();
     setStudentResources((prev) => prev.filter((sr) => sr.id !== studentResourceId));
     setStudentCompletedPages((prev) => prev.filter((p) => p.studentResourceId !== studentResourceId));
   };
@@ -4396,7 +4396,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       });
       const persistedClass = result.class as Class;
       setClasses((prev) => [...prev, persistedClass]);
-      markGoogleSnapshotDirty();
+      markSupabaseSnapshotDirty();
       return persistedClass;
     } catch (error) {
       reportDataStoreFailure(error, 'Sınıf kaydı oluşturulamadı.');
@@ -4445,13 +4445,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       isActive: true,
       createdAt: new Date().toISOString(),
     };
-    const persistedRelation = await googleSheetsDataStore.teacherClassRelations.create(newRel);
+    const persistedRelation = await supabaseDataStore.teacherClassRelations.create(newRel);
     teacherClassRelationsMutationRevision.current++;
     sharedCollectionsRef.current.teacherClassRelations = [
       ...sharedCollectionsRef.current.teacherClassRelations.filter((relation) => relation.id !== persistedRelation.id),
       persistedRelation,
     ];
-    if (IS_GOOGLE_SHEETS_PROVIDER) markGoogleSnapshotDirty();
+    if (IS_SUPABASE_PROVIDER) markSupabaseSnapshotDirty();
     setTeacherClassRelations((prev) => [...prev.filter((relation) => relation.id !== persistedRelation.id), persistedRelation]);
     return persistedRelation;
   };
@@ -4490,14 +4490,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       relationType: 'PRIVATE_TUTOR',
       isActive: true,
     };
-    const persisted = IS_GOOGLE_SHEETS_PROVIDER
+    const persisted = IS_SUPABASE_PROVIDER
       ? await dataStore.teacherStudentRelations.create(relation)
       : relation;
     setTeacherStudentRelations((previous) => [
       ...previous.filter((item) => item.id !== persisted.id),
       persisted,
     ]);
-    if (IS_GOOGLE_SHEETS_PROVIDER) markGoogleSnapshotDirty();
+    if (IS_SUPABASE_PROVIDER) markSupabaseSnapshotDirty();
     return persisted;
   };
 
@@ -4513,9 +4513,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       throw new Error('Atama farklı kuruma ait.');
     }
     const updated = {...relation, isActive: false};
-    if (IS_GOOGLE_SHEETS_PROVIDER) {
+    if (IS_SUPABASE_PROVIDER) {
       await dataStore.teacherStudentRelations.update(relationId, {isActive: false});
-      markGoogleSnapshotDirty();
+      markSupabaseSnapshotDirty();
     }
     setTeacherStudentRelations((previous) => previous.map((item) => item.id === relationId ? updated : item));
   };
@@ -4527,11 +4527,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const relation = teacherClassRelations.find((item) => item.id === relationId);
     if (!relation) throw new Error('Öğretmen sınıf ataması bulunamadı.');
 
-    await googleSheetsDataStore.teacherClassRelations.delete(relationId);
+    await supabaseDataStore.teacherClassRelations.delete(relationId);
     teacherClassRelationsMutationRevision.current++;
     sharedCollectionsRef.current.teacherClassRelations =
       sharedCollectionsRef.current.teacherClassRelations.filter((item) => item.id !== relationId);
-    if (IS_GOOGLE_SHEETS_PROVIDER) markGoogleSnapshotDirty();
+    if (IS_SUPABASE_PROVIDER) markSupabaseSnapshotDirty();
 
     setTeacherClassRelations((prev) => prev.filter((item) => item.id !== relationId));
   };

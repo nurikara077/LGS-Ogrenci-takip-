@@ -4,17 +4,17 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   AppProvider,
   readApiPayload,
-  readStoredGoogleSnapshot,
+  readStoredSupabaseSnapshot,
   readStoredSessionUser,
   reconcileTeacherProfiles,
-  resolveGoogleSheetsSyncResults,
+  resolveSupabaseSyncResults,
   sanitizeUsersForStorage,
   storeSessionUser,
-  storeGoogleSnapshot,
+  storeSupabaseSnapshot,
   upsertAuthenticatedUser,
   useApp,
-  GOOGLE_SNAPSHOT_MAX_AGE_MS,
-  isGoogleSnapshotStale,
+  SUPABASE_SNAPSHOT_MAX_AGE_MS,
+  isSupabaseSnapshotStale,
   resolveStudentResourcesFromSnapshot,
   resolveSubjectsForUi,
 } from '../context/AppContext';
@@ -59,7 +59,7 @@ const studentScopeKey = sessionScopeKey({
   organizationId: activeStudent.organizationId,
 });
 
-describe('Google Sheets giriş listesi kararlılığı', () => {
+describe('Supabase giriş listesi kararlılığı', () => {
   it('classResourceAssignments alanını AppContext tüketicisine aktarır', () => {
     const storage = new Map<string, string>();
     vi.stubGlobal('localStorage', {
@@ -88,7 +88,7 @@ describe('Google Sheets giriş listesi kararlılığı', () => {
   });
 
   it('kullanıcı sorgusu hata verirse mevcut users ve studentProfiles state değerlerini korur', () => {
-    const result = resolveGoogleSheetsSyncResults(
+    const result = resolveSupabaseSyncResults(
       { status: 'fulfilled', value: [] },
       { status: 'rejected', reason: new Error('Kullanıcı sorgusu başarısız') },
       { status: 'fulfilled', value: [] },
@@ -101,7 +101,7 @@ describe('Google Sheets giriş listesi kararlılığı', () => {
   });
 
   it('organizasyon veya profil sorgusu hata verse de başarılı aktif kullanıcı listesini korur', () => {
-    const result = resolveGoogleSheetsSyncResults(
+    const result = resolveSupabaseSyncResults(
       { status: 'rejected', reason: new Error('Organizasyon sorgusu başarısız') },
       { status: 'fulfilled', value: [activeStudent, inactiveStudent] },
       { status: 'rejected', reason: new Error('Profil sorgusu başarısız') },
@@ -114,7 +114,7 @@ describe('Google Sheets giriş listesi kararlılığı', () => {
   });
 
   it('pasif kullanıcıları çıkarır, admini korur ve profilleri aktif userId ile sınırlar', () => {
-    const result = resolveGoogleSheetsSyncResults(
+    const result = resolveSupabaseSyncResults(
       { status: 'fulfilled', value: [] },
       { status: 'fulfilled', value: [activeStudent, inactiveStudent] },
       {
@@ -130,7 +130,7 @@ describe('Google Sheets giriş listesi kararlılığı', () => {
     expect(result.studentProfiles?.map((profile) => profile.id)).toEqual(['sp-active']);
   });
 
-  it('ilk senkronizasyonda Google Sheets sınıf ve ders listelerini kullanır', () => {
+  it('ilk senkronizasyonda Supabase sınıf ve ders listelerini kullanır', () => {
     const remoteClasses = [{
       id: 'class-8b',
       organizationId: 'kurum-1',
@@ -145,7 +145,7 @@ describe('Google Sheets giriş listesi kararlılığı', () => {
       colorHex: '#059669',
     }];
 
-    const result = resolveGoogleSheetsSyncResults(
+    const result = resolveSupabaseSyncResults(
       { status: 'fulfilled', value: [] },
       { status: 'fulfilled', value: [] },
       { status: 'fulfilled', value: [] },
@@ -159,7 +159,7 @@ describe('Google Sheets giriş listesi kararlılığı', () => {
     expect(result.error).toBeUndefined();
   });
 
-  it('geçerli boş Google Sheets Dersler listesine seed eklemez', () => {
+  it('geçerli boş Supabase Dersler listesine seed eklemez', () => {
     expect(resolveSubjectsForUi([])).toEqual([]);
   });
 
@@ -181,7 +181,7 @@ describe('Google Sheets giriş listesi kararlılığı', () => {
       organizationId: 'org-1',
     }];
 
-    const result = resolveGoogleSheetsSyncResults(
+    const result = resolveSupabaseSyncResults(
       { status: 'fulfilled', value: [] },
       { status: 'fulfilled', value: [duplicateWithoutProfile, profileUser] },
       { status: 'fulfilled', value: [] },
@@ -291,7 +291,7 @@ describe('Google Sheets giriş listesi kararlılığı', () => {
     }
   });
 
-  it('Google Sheets snapshotını parola özeti olmadan saklar ve geri yükler', () => {
+  it('Veri snapshotını parola özeti olmadan saklar ve geri yükler', () => {
     const storage = new Map<string, string>();
     vi.stubGlobal('localStorage', {
       getItem: (key: string) => storage.get(key) ?? null,
@@ -300,7 +300,7 @@ describe('Google Sheets giriş listesi kararlılığı', () => {
     });
 
     try {
-      storeGoogleSnapshot({
+      storeSupabaseSnapshot({
         organizations: [],
         users: [{ ...activeStudent, passwordHash: 'never-store-this' } as User],
         studentProfiles: [],
@@ -322,7 +322,7 @@ describe('Google Sheets giriş listesi kararlılığı', () => {
         }],
       }, studentScopeKey);
 
-      const restored = readStoredGoogleSnapshot(studentScopeKey);
+      const restored = readStoredSupabaseSnapshot(studentScopeKey);
       expect(restored?.users).toEqual([activeStudent]);
       expect(restored?.studentResources?.[0]).toMatchObject({ id: 'sr-1', studentId: 'sp-1' });
       expect(JSON.stringify([...storage.values()])).not.toContain('passwordHash');
@@ -334,13 +334,13 @@ describe('Google Sheets giriş listesi kararlılığı', () => {
 
   it('fresh snapshotı stale saymaz, maksimum yaş aşılınca stale kabul eder', () => {
     const now = Date.parse('2026-09-14T12:00:00.000Z');
-    expect(isGoogleSnapshotStale({ savedAt: new Date(now - GOOGLE_SNAPSHOT_MAX_AGE_MS + 1).toISOString() }, now)).toBe(false);
-    expect(isGoogleSnapshotStale({ savedAt: new Date(now - GOOGLE_SNAPSHOT_MAX_AGE_MS - 1).toISOString() }, now)).toBe(true);
+    expect(isSupabaseSnapshotStale({ savedAt: new Date(now - SUPABASE_SNAPSHOT_MAX_AGE_MS + 1).toISOString() }, now)).toBe(false);
+    expect(isSupabaseSnapshotStale({ savedAt: new Date(now - SUPABASE_SNAPSHOT_MAX_AGE_MS - 1).toISOString() }, now)).toBe(true);
   });
 
   it('stale snapshotı çöpe atmadan okunabilir bırakır', () => {
     const storage = new Map<string, string>([
-      [`ogrenci_takip_state_v3_googleSnapshot_v1:${studentScopeKey}`, JSON.stringify({
+      [`ogrenci_takip_state_v3_supabaseSnapshot_v1:${studentScopeKey}`, JSON.stringify({
         version: 1,
         savedAt: '2020-01-01T00:00:00.000Z',
         organizations: [], users: [], studentProfiles: [], teacherProfiles: [],
@@ -355,9 +355,9 @@ describe('Google Sheets giriş listesi kararlılığı', () => {
     });
 
     try {
-      const snapshot = readStoredGoogleSnapshot(studentScopeKey);
+      const snapshot = readStoredSupabaseSnapshot(studentScopeKey);
       expect(snapshot?.studentResources).toHaveLength(1);
-      expect(isGoogleSnapshotStale(snapshot!)).toBe(true);
+      expect(isSupabaseSnapshotStale(snapshot!)).toBe(true);
     } finally {
       vi.unstubAllGlobals();
     }
@@ -369,9 +369,9 @@ describe('Google Sheets giriş listesi kararlılığı', () => {
     expect(resolveStudentResourcesFromSnapshot([], current)).toEqual([]);
   });
 
-  it('eksik Google Sheets snapshotını geçersiz kabul eder', () => {
+  it('eksik Veri snapshotını geçersiz kabul eder', () => {
     const storage = new Map<string, string>([
-      ['ogrenci_takip_state_v3_googleSnapshot_v1', JSON.stringify({ version: 1, savedAt: '2026-09-13T00:00:00.000Z', users: [] })],
+      ['ogrenci_takip_state_v3_supabaseSnapshot_v1', JSON.stringify({ version: 1, savedAt: '2026-09-13T00:00:00.000Z', users: [] })],
     ]);
     vi.stubGlobal('localStorage', {
       getItem: (key: string) => storage.get(key) ?? null,
@@ -380,7 +380,7 @@ describe('Google Sheets giriş listesi kararlılığı', () => {
     });
 
     try {
-      expect(readStoredGoogleSnapshot(studentScopeKey)).toBeUndefined();
+      expect(readStoredSupabaseSnapshot(studentScopeKey)).toBeUndefined();
     } finally {
       vi.unstubAllGlobals();
     }

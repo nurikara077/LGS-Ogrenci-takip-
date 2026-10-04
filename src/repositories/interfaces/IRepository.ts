@@ -1,7 +1,7 @@
 /**
  * Repository Pattern Interfaces for Ogrenci Takip Platformu
  * 
- * Provides unified data access contracts for both LocalStorage and Google Sheets,
+ * Provides unified data access contracts for both LocalStorage and Supabase,
  * completely decoupling React Components and Business Logic from underlying persistence.
  */
 
@@ -229,7 +229,7 @@ export interface IDataStore {
   appSettings: IAppSettingsRepository;
 
   /**
-   * Role-scoped Bootstrap V3 loader. Google Sheets provider implements this so
+   * Role-scoped Bootstrap V3 loader. Supabase provider implements this so
    * the browser only receives the rows that belong to the signed-in role.
    */
   getScopedSnapshot?(scope: DataStoreScope): Promise<ScopedBootstrapData>;

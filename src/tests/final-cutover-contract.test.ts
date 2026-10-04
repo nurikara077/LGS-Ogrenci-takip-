@@ -5,8 +5,8 @@ import {resolve} from 'node:path';
 const read = (relativePath: string) => readFileSync(resolve(process.cwd(), relativePath), 'utf8');
 
 describe('Final Supabase cutover: authorization and scope contracts', () => {
-  it('has no generic Apps Script transport or runtime Sheets configuration', () => {
-    const api = read('api/sheets.ts');
+  it('has no generic retired transport transport or runtime Sheets configuration', () => {
+    const api = read('api/data.ts');
     const executable = api.replace(/\/\/[^\n]*/g, '');
     expect(executable).not.toMatch(/fetch\(|createActorAssertion|GOOGLE_SHEETS_API_TOKEN|GOOGLE_SHEETS_API_URL/);
     expect(api).not.toContain('script.google.com');
@@ -15,14 +15,13 @@ describe('Final Supabase cutover: authorization and scope contracts', () => {
       api.indexOf("if (specialAction === 'authCredentialMigrationDiagnostic')"),
       api.indexOf("if (specialAction === 'actorDiagnostic')"),
     );
-    expect(diagnostic.indexOf("process.env.NODE_ENV === 'production'")).toBeLessThan(
-      diagnostic.indexOf('await runAuthCredentialMigrationPreflight()'),
-    );
+    expect(diagnostic).not.toContain('process.env.NODE_ENV');
+    expect(diagnostic).not.toContain('runAuthCredentialMigrationPreflight');
     expect(diagnostic).toContain('return res.status(410)');
   });
 
   it('retires direct teacher archive execution before legacy setup while retaining the normal Supabase flow', () => {
-    const api = read('api/sheets.ts');
+    const api = read('api/data.ts');
     const start = api.indexOf("if (body.action === 'data-management-execute' && operation === 'TEACHER_ARCHIVE')");
     const end = api.indexOf('if (isDataManagementRequest && !DATA_MANAGEMENT_OPERATIONS.has(operation))', start);
     expect(start).toBeGreaterThan(api.indexOf('await requireCompletedPasswordChange(req, res)'));
@@ -58,7 +57,7 @@ describe('Final Supabase cutover: authorization and scope contracts', () => {
   });
 
   it('returns teacher archive preview through Supabase before legacy proxy setup', () => {
-    const api = read('api/sheets.ts');
+    const api = read('api/data.ts');
     const start = api.indexOf("if (body.action === 'data-management-preview' && operation === 'TEACHER_ARCHIVE')");
     const end = api.indexOf("if (isDataManagementRequest && operation === 'STUDENT_RESOURCE_ASSIGNMENTS')", start);
     const block = api.slice(start, end);
@@ -134,8 +133,8 @@ describe('Final Supabase cutover: authorization and scope contracts', () => {
     expect(src).toMatch(/eq\('organization_id',\s*actor\.organizationId\)/);
   });
 
-  it('routes new mutations through the correct authorization tier in api/sheets.ts', () => {
-    const src = read('api/sheets.ts');
+  it('routes new mutations through the correct authorization tier in api/data.ts', () => {
+    const src = read('api/data.ts');
 
     expect(src).toContain("'supabase-class-create'");
     expect(src).toContain("'supabase-student-profile-update'");
@@ -154,7 +153,7 @@ describe('Final Supabase cutover: authorization and scope contracts', () => {
   });
 
   it('runs resource archive as a Supabase-only early return and applies the canonical server result', () => {
-    const api = read('api/sheets.ts');
+    const api = read('api/data.ts');
     const archiveStart = api.indexOf("if (specialAction === 'supabase-resource-archive')");
     const nextBranchStart = api.indexOf("if (specialAction === 'supabase-resource-topic-create')", archiveStart);
     const archiveBlock = api.slice(archiveStart, nextBranchStart);
@@ -178,11 +177,11 @@ describe('Final Supabase cutover: authorization and scope contracts', () => {
     expect(contextBlock).toContain('setResources(');
     expect(contextBlock).toContain("action: 'RESOURCE_ARCHIVED'");
     expect(contextBlock).not.toContain('dataStore.resources.archive');
-    expect(contextBlock).not.toContain('markGoogleSnapshotDirty');
+    expect(contextBlock).not.toContain('markSupabaseSnapshotDirty');
   });
 
   it('runs teacher list/get as a Supabase-only early return without a Sheets fallback', () => {
-    const api = read('api/sheets.ts');
+    const api = read('api/data.ts');
     const teacherReadStart = api.indexOf(
       "if (body.entity === 'Ogretmenler' && (body.action === 'list' || body.action === 'get'))",
     );
@@ -205,8 +204,8 @@ describe('Final Supabase cutover: authorization and scope contracts', () => {
     expect(teacherReadBlock).not.toContain('GOOGLE_SHEETS_API_TOKEN');
   });
 
-  it('routes all teacher writes through Supabase before the legacy Apps Script block', () => {
-    const api = read('api/sheets.ts');
+  it('routes all teacher writes through Supabase before the legacy retired transport block', () => {
+    const api = read('api/data.ts');
     const teacherReadStart = api.indexOf("if (body.entity === 'Ogretmenler'");
     const teacherWriteStart = api.indexOf("if (body.entity === 'Ogretmenler'", teacherReadStart + 1);
     const nextBranchStart = api.indexOf(
@@ -236,7 +235,7 @@ describe('Final Supabase cutover: authorization and scope contracts', () => {
   });
 
   it('propagates notification read failures without overwriting cached notifications with an empty list', () => {
-    const src = read('api/sheets.ts');
+    const src = read('api/data.ts');
     const scopedStart = src.indexOf("if (specialAction === 'scopedSnapshot')");
     expect(scopedStart).toBeGreaterThan(-1);
     const scopedBlock = src.slice(scopedStart, scopedStart + 4000);
@@ -248,12 +247,12 @@ describe('Final Supabase cutover: authorization and scope contracts', () => {
     expect(src).toContain('SCOPED_SNAPSHOT_READ_FAILED');
   });
 
-  it('runs scopedSnapshot as a fully Supabase-only early return with zero Apps Script dependency', () => {
-    const src = read('api/sheets.ts');
+  it('runs scopedSnapshot as a fully Supabase-only early return with zero retired transport dependency', () => {
+    const src = read('api/data.ts');
     const scopedStart = src.indexOf("if (specialAction === 'scopedSnapshot')");
     expect(scopedStart).toBeGreaterThan(-1);
     // The scopedSnapshot branch must return before falling through to the
-    // shared legacy block that configures Apps Script fetch/token/assertion.
+    // shared legacy block that configures retired transport fetch/token/assertion.
     const nextBranchStart = src.indexOf(
       "if (typeof specialAction === 'string' && SUPABASE_TEACHER_READ_ACTIONS.has(specialAction))",
       scopedStart,
@@ -283,8 +282,8 @@ describe('Final Supabase cutover: authorization and scope contracts', () => {
     expect(scopedBlock).toContain('listSupabaseNotifications(actorId)');
   });
 
-  it('routes every HaftalikPlanlar operation through Supabase before Apps Script setup', () => {
-    const src = read('api/sheets.ts');
+  it('routes every HaftalikPlanlar operation through Supabase before retired transport setup', () => {
+    const src = read('api/data.ts');
     const weeklyStart = src.indexOf("if (body.entity === 'HaftalikPlanlar')");
     const snapshotStart = src.indexOf("if (specialAction === 'snapshot')", weeklyStart);
     const tokenStart = src.indexOf("error: 'Eski veri erişim işlemi artık desteklenmiyor.'");
@@ -320,7 +319,7 @@ describe('Final Supabase cutover: authorization and scope contracts', () => {
     expect(classesRead).toContain("eq('organization_id', actor.organizationId)");
     expect(classesRead).toContain('academic_year');
 
-    const sheetsApi = readFileSync(resolve(process.cwd(), 'api/sheets.ts'), 'utf8');
+    const sheetsApi = readFileSync(resolve(process.cwd(), 'api/data.ts'), 'utf8');
     expect(sheetsApi).toContain('async function readSupabaseInitialSnapshot');
     expect(sheetsApi).toContain('listSupabaseClasses(actorId)');
     expect(sheetsApi).toContain("if (specialAction === 'snapshot')");
@@ -330,7 +329,7 @@ describe('Final Supabase cutover: authorization and scope contracts', () => {
     const addClassStart = appContext.indexOf('const addClass');
     const addClassEnd = appContext.indexOf('const addSubject', addClassStart);
     const addClass = appContext.slice(addClassStart, addClassEnd);
-    expect(addClass).toContain('markGoogleSnapshotDirty();');
+    expect(addClass).toContain('markSupabaseSnapshotDirty();');
   });
 
   it('never forwards a Sheets-origin weeklyPlanId when creating tasks from the weekly planner', () => {
@@ -338,7 +337,7 @@ describe('Final Supabase cutover: authorization and scope contracts', () => {
     expect(src).not.toMatch(/weeklyPlanId:\s*weeklyPlans\.find/);
   });
 
-  it('routes audit reads and appends through Supabase before Apps Script setup', () => {
+  it('routes audit reads and appends through Supabase before retired transport setup', () => {
     const appContext = read('src/context/AppContext.tsx');
     const start = appContext.indexOf('const addAuditLog');
     const end = appContext.indexOf('\n  };', start);
@@ -351,7 +350,7 @@ describe('Final Supabase cutover: authorization and scope contracts', () => {
     expect(studentDetail).toContain('AuditLogModal');
     expect(studentDetail).toContain("activeTab === 'audit'");
 
-    const sheetsApi = read('api/sheets.ts');
+    const sheetsApi = read('api/data.ts');
     const auditStart = sheetsApi.indexOf("if (body.entity === 'IslemKayitlari')");
     const weeklyStart = sheetsApi.indexOf("if (body.entity === 'HaftalikPlanlar')", auditStart);
     const tokenStart = sheetsApi.indexOf("error: 'Eski veri erişim işlemi artık desteklenmiyor.'");

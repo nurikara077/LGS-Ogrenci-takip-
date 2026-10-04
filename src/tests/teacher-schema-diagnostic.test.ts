@@ -42,7 +42,7 @@ vi.mock('../../api/_lib/supabaseActor.js', async (importOriginal) => {
   return {...actual, requireSupabaseAdminActor: requireAdmin};
 });
 vi.mock('../../api/_lib/supabase.js', () => ({getSupabaseServerClient: () => client}));
-import handler from '../../api/sheets.js';
+import handler from '../../api/data.js';
 import {SupabaseActorAuthenticationError} from '../../api/_lib/supabaseActor.js';
 
 function response() {
@@ -171,7 +171,7 @@ beforeEach(() => {
 });
 afterEach(() => vi.unstubAllEnvs());
 
-describe('/api/sheets teacher schema diagnostic action', () => {
+describe('/api/data teacher schema diagnostic action', () => {
   it('rejects requests without an authenticated session', async () => {
     sessionUserId.mockReturnValue(undefined);
     const res = response();
@@ -180,7 +180,7 @@ describe('/api/sheets teacher schema diagnostic action', () => {
     expect(client.from).not.toHaveBeenCalled();
   });
 
-  describe('/api/sheets actor diagnostic action', () => {
+  describe('/api/data actor diagnostic action', () => {
     it('requires a valid signed session before querying Supabase', async () => {
       sessionUserId.mockReturnValue(undefined);
       const res = response();

@@ -8,22 +8,23 @@ export * from './interfaces/IRepository';
 export * from './local/LocalStorageBaseRepository';
 export * from './local/LocalStorageDomainRepositories';
 export * from './local/LocalStorageDataStore';
-export * from './google/GoogleSheetsDataStore';
+export * from './supabase/SupabaseDataStore';
 
 import { IDataStore } from './interfaces/IRepository';
-import { GoogleSheetsDataStore } from './google/GoogleSheetsDataStore';
+import { SupabaseDataStore } from './supabase/SupabaseDataStore';
 import { localDataStore } from './local/LocalStorageDataStore';
 
 /**
  * Returns the currently active IDataStore implementation.
- * Defaults to LocalStorageDataStore. In future phases, this can dynamically return
- * GoogleSheetsDataStore based on AppSettings or environment configuration.
+ * Supabase is the default provider; LOCAL_STORAGE is an explicit offline mode.
  */
 export function getDataStore(): IDataStore {
   const provider = (import.meta as ImportMeta & {env?: Record<string, string | undefined>}).env?.VITE_DATA_STORE_PROVIDER;
-  return provider === 'GOOGLE_SHEETS'
-    ? googleSheetsDataStore
-    : localDataStore;
+  return selectDataStore(provider);
 }
 
-export const googleSheetsDataStore = new GoogleSheetsDataStore(localDataStore);
+export function selectDataStore(provider?: string): IDataStore {
+  return provider === 'LOCAL_STORAGE' ? localDataStore : supabaseDataStore;
+}
+
+export const supabaseDataStore = new SupabaseDataStore(localDataStore);

@@ -57,7 +57,7 @@ import { PROTECTED_ADMIN_USER_IDS } from '../../data/productionSeed';
 import { normalizeOrganizationId } from '../../utils/organizationUtils';
 import type { DataManagementOperation, DataManagementPreview, DataManagementResult } from '../../types';
 
-export const GOOGLE_SHEETS_ENTITIES = [
+export const SUPABASE_ENTITIES = [
   'Kurumlar', 'Kullanicilar', 'Ogrenciler', 'Ogretmenler', 'Siniflar', 'Dersler',
   'OgretmenSinifIliskileri', 'Kaynaklar', 'KaynakKonulari',
   'OgretmenKaynakAtamalari', 'OgrenciKaynakAtamalari', 'TamamlananSayfalar',
@@ -66,11 +66,11 @@ export const GOOGLE_SHEETS_ENTITIES = [
 ] as const;
 
 const REQUEST_TIMEOUT_MS = 30_000;
-export const GOOGLE_SHEETS_READ_CACHE_TTL_MS = 30_000;
-type GoogleEntity = typeof GOOGLE_SHEETS_ENTITIES[number];
+export const SUPABASE_READ_CACHE_TTL_MS = 30_000;
+type SupabaseEntity = typeof SUPABASE_ENTITIES[number];
 type RemoteItem = Record<string, unknown>;
 
-export type GoogleInitialSnapshot = {
+export type SupabaseInitialSnapshot = {
   organizations: Organization[];
   users: User[];
   studentProfiles: StudentProfile[];
@@ -85,7 +85,7 @@ export type GoogleInitialSnapshot = {
 
 type ApiRequest = {
   action: 'list' | 'get' | 'create' | 'update' | 'delete' | 'student-resource-batch-create' | 'resource-delete-preview' | 'resource-delete' | 'data-management-preview' | 'data-management-execute' | 'snapshot' | 'scopedSnapshot' | 'class-resource-assignment-list' | 'class-resource-assignment-create' | 'class-resource-assignment-deactivate' | 'teacher-class-relation-create' | 'teacher-class-relation-delete' | 'teacher-student-relation-list' | 'teacher-student-relation-create' | 'teacher-student-relation-update' | 'teacher-student-relation-deactivate' | 'teacher-student-relation-delete' | 'task-list' | 'task-get' | 'task-create' | 'task-update' | 'task-delete' | 'study-record-list' | 'study-record-get' | 'study-record-create' | 'study-record-update' | 'study-record-delete' | 'completed-page-list';
-  entity?: GoogleEntity | 'OgretmenOgrenciIliskileri';
+  entity?: SupabaseEntity | 'OgretmenOgrenciIliskileri';
   id?: string;
   taskId?: string;
   data?: RemoteItem;
@@ -96,7 +96,7 @@ type ApiRequest = {
  * Role-scoped Bootstrap V3: the heavy, role-owned collections loaded with a
  * single request instead of one `list` call per sheet.
  */
-export const GOOGLE_SCOPED_SNAPSHOT_ENTITIES = {
+export const SUPABASE_SCOPED_SNAPSHOT_ENTITIES = {
   teacherResources: 'OgretmenKaynakAtamalari',
   weeklyPlans: 'HaftalikPlanlar',
   dailyTasks: 'Gorevler',
@@ -106,7 +106,7 @@ export const GOOGLE_SCOPED_SNAPSHOT_ENTITIES = {
   appSettings: 'UygulamaAyarlari',
 } as const;
 
-export type GoogleScopedSnapshot = ScopedBootstrapData;
+export type SupabaseScopedSnapshot = ScopedBootstrapData;
 
 export function buildScopedSnapshotKey(scope: DataStoreScope): string {
   return sessionScopeKey(scope);
@@ -485,14 +485,14 @@ function toRemoteData(item: object): RemoteItem {
   return { ...item } as RemoteItem;
 }
 
-class GoogleSheetsRepository<T extends object> implements IRepository<T> {
+class SupabaseRepository<T extends object> implements IRepository<T> {
   private cachedRows?: { expiresAt: number; rows: T[] };
   private inFlightRows?: Promise<T[]>;
   private readCacheRevision = 0;
   protected onMutationSuccess: () => void = () => undefined;
 
   constructor(
-    private readonly entity: GoogleEntity,
+    private readonly entity: SupabaseEntity,
     private readonly map: (row: RemoteItem) => T,
     private readonly allowedActions: ApiRequest['action'][] = ['list', 'get', 'create', 'update', 'delete'],
   ) { }
@@ -530,7 +530,7 @@ class GoogleSheetsRepository<T extends object> implements IRepository<T> {
       if (this.inFlightRows === requestPromise && readCacheRevision === this.readCacheRevision) {
         this.cachedRows = {
           rows: [...rows],
-          expiresAt: Date.now() + GOOGLE_SHEETS_READ_CACHE_TTL_MS,
+          expiresAt: Date.now() + SUPABASE_READ_CACHE_TTL_MS,
         };
       }
       return [...rows];
@@ -560,7 +560,7 @@ class GoogleSheetsRepository<T extends object> implements IRepository<T> {
     this.ensureSupported('create');
     const response = await request({ action: 'create', entity: this.entity, data: toRemoteData(item) });
     const row = extractOne(response);
-    if (!row) throw new Error('Google Sheets yeni kayıt döndürmedi.');
+    if (!row) throw new Error('Supabase yeni kayıt döndürmedi.');
     this.invalidateReadCache();
     this.onMutationSuccess();
     return this.map(row);
@@ -570,7 +570,7 @@ class GoogleSheetsRepository<T extends object> implements IRepository<T> {
     this.ensureSupported('update');
     const response = await request({ action: 'update', entity: this.entity, id, data: toRemoteData(updates) });
     const row = extractOne(response);
-    if (!row) throw new Error('Google Sheets güncellenen kaydı döndürmedi.');
+    if (!row) throw new Error('Supabase güncellenen kaydı döndürmedi.');
     this.invalidateReadCache();
     this.onMutationSuccess();
     return this.map(row);
@@ -588,7 +588,7 @@ class GoogleSheetsRepository<T extends object> implements IRepository<T> {
   }
 }
 
-class GoogleOrganizationRepository extends GoogleSheetsRepository<Organization> implements IOrganizationRepository {
+class SupabaseOrganizationRepository extends SupabaseRepository<Organization> implements IOrganizationRepository {
   constructor() {
     super('Kurumlar', mapOrganization, ['list']);
   }
@@ -599,7 +599,7 @@ class GoogleOrganizationRepository extends GoogleSheetsRepository<Organization> 
   }
 }
 
-class GoogleUserRepository extends GoogleSheetsRepository<User> implements IUserRepository {
+class SupabaseUserRepository extends SupabaseRepository<User> implements IUserRepository {
   constructor() {
     super('Kullanicilar', mapUser, ['list', 'get', 'create', 'update', 'delete']);
   }
@@ -619,7 +619,7 @@ class GoogleUserRepository extends GoogleSheetsRepository<User> implements IUser
   }
 }
 
-class GoogleStudentRepository extends GoogleSheetsRepository<StudentProfile> implements IStudentProfileRepository {
+class SupabaseStudentRepository extends SupabaseRepository<StudentProfile> implements IStudentProfileRepository {
   constructor() {
     super('Ogrenciler', mapStudent, ['list', 'get', 'create', 'update']);
   }
@@ -633,7 +633,7 @@ class GoogleStudentRepository extends GoogleSheetsRepository<StudentProfile> imp
   }
 }
 
-class GoogleTeacherRepository extends GoogleSheetsRepository<TeacherProfile> implements ITeacherProfileRepository {
+class SupabaseTeacherRepository extends SupabaseRepository<TeacherProfile> implements ITeacherProfileRepository {
   private readonly pendingUserIds = new Set<string>();
 
   constructor() {
@@ -667,7 +667,7 @@ export function teacherClassRelationKey(item: Pick<TeacherClassRelation, 'teache
   return [item.organizationId || 'kurum-1', item.teacherId, item.classId, item.subjectId].join('|');
 }
 
-class GoogleTeacherClassRelationRepository extends GoogleSheetsRepository<TeacherClassRelation> implements ITeacherClassRelationRepository {
+class SupabaseTeacherClassRelationRepository extends SupabaseRepository<TeacherClassRelation> implements ITeacherClassRelationRepository {
   private readonly pendingKeys = new Set<string>();
 
   constructor() {
@@ -726,7 +726,7 @@ class GoogleTeacherClassRelationRepository extends GoogleSheetsRepository<Teache
   }
 }
 
-class GoogleClassRepository extends GoogleSheetsRepository<Class> implements IClassRepository {
+class SupabaseClassRepository extends SupabaseRepository<Class> implements IClassRepository {
   constructor() {
     super('Siniflar', mapClass, ['list', 'get', 'create']);
   }
@@ -736,7 +736,7 @@ class GoogleClassRepository extends GoogleSheetsRepository<Class> implements ICl
   }
 }
 
-class GoogleSubjectRepository extends GoogleSheetsRepository<Subject> implements ISubjectRepository {
+class SupabaseSubjectRepository extends SupabaseRepository<Subject> implements ISubjectRepository {
   constructor() {
     super('Dersler', mapSubject, ['list', 'get']);
   }
@@ -747,7 +747,7 @@ class GoogleSubjectRepository extends GoogleSheetsRepository<Subject> implements
   }
 }
 
-class GoogleResourceRepository extends GoogleSheetsRepository<Resource> implements IResourceRepository {
+class SupabaseResourceRepository extends SupabaseRepository<Resource> implements IResourceRepository {
   constructor() {
     super('Kaynaklar', mapResource, ['list', 'get', 'create', 'update']);
   }
@@ -793,7 +793,7 @@ class GoogleResourceRepository extends GoogleSheetsRepository<Resource> implemen
   }
 }
 
-class GoogleResourceTopicRepository extends GoogleSheetsRepository<ResourceTopic> implements IResourceTopicRepository {
+class SupabaseResourceTopicRepository extends SupabaseRepository<ResourceTopic> implements IResourceTopicRepository {
   constructor() {
     super('KaynakKonulari', mapResourceTopic, ['list', 'get', 'create', 'update', 'delete']);
   }
@@ -804,7 +804,7 @@ class GoogleResourceTopicRepository extends GoogleSheetsRepository<ResourceTopic
   }
 }
 
-class GoogleStudentResourceRepository extends GoogleSheetsRepository<StudentResource> implements IStudentResourceRepository {
+class SupabaseStudentResourceRepository extends SupabaseRepository<StudentResource> implements IStudentResourceRepository {
   private readonly pendingAssignmentKeys = new Set<string>();
 
   constructor() {
@@ -873,9 +873,9 @@ class GoogleStudentResourceRepository extends GoogleSheetsRepository<StudentReso
 /**
  * Role-scoped Bootstrap V3 repositories (OgretmenOgrenciIliskileri →
  * UygulamaAyarlari). These previously fell back to LocalStorage, which is why
- * the app served demo seed rows instead of the Google Sheets records.
+ * the app served demo seed rows instead of the Supabase records.
  */
-class GoogleTeacherStudentRelationRepository implements ITeacherStudentRelationRepository {
+class SupabaseTeacherStudentRelationRepository implements ITeacherStudentRelationRepository {
   private cachedRows?: {expiresAt: number; rows: TeacherStudentRelation[]};
   private onMutationSuccess: () => void = () => undefined;
 
@@ -899,7 +899,7 @@ class GoogleTeacherStudentRelationRepository implements ITeacherStudentRelationR
         throw new Error('Supabase öğretmen-öğrenci ilişkisi listesi geçersiz.');
       }
       rows = (response as {data: RemoteItem[]}).data.map(mapTeacherStudentRelation);
-      this.cachedRows = {rows: [...rows], expiresAt: Date.now() + GOOGLE_SHEETS_READ_CACHE_TTL_MS};
+      this.cachedRows = {rows: [...rows], expiresAt: Date.now() + SUPABASE_READ_CACHE_TTL_MS};
     }
     return filter ? rows.filter(filter) : rows;
   }
@@ -966,8 +966,8 @@ class GoogleTeacherStudentRelationRepository implements ITeacherStudentRelationR
   }
 }
 
-class GoogleTeacherResourceRepository
-  extends GoogleSheetsRepository<TeacherResource>
+class SupabaseTeacherResourceRepository
+  extends SupabaseRepository<TeacherResource>
   implements ITeacherResourceRepository {
   constructor() {
     super('OgretmenKaynakAtamalari', mapTeacherResource, ['list', 'get', 'create', 'update']);
@@ -985,8 +985,8 @@ class GoogleTeacherResourceRepository
   }
 }
 
-class GoogleStudentCompletedPageRepository
-  extends GoogleSheetsRepository<StudentCompletedPage>
+class SupabaseStudentCompletedPageRepository
+  extends SupabaseRepository<StudentCompletedPage>
   implements IStudentCompletedPageRepository {
   constructor() {
     super('TamamlananSayfalar', mapCompletedPage, []);
@@ -1028,8 +1028,8 @@ class GoogleStudentCompletedPageRepository
   }
 }
 
-class GoogleWeeklyPlanRepository
-  extends GoogleSheetsRepository<WeeklyPlan>
+class SupabaseWeeklyPlanRepository
+  extends SupabaseRepository<WeeklyPlan>
   implements IWeeklyPlanRepository {
   constructor() {
     super('HaftalikPlanlar', mapWeeklyPlan, ['list', 'get', 'create', 'update']);
@@ -1078,8 +1078,8 @@ function dailyTaskWriteData(item: Partial<DailyTask>): RemoteItem {
   ) as RemoteItem;
 }
 
-class GoogleDailyTaskRepository
-  extends GoogleSheetsRepository<DailyTask>
+class SupabaseDailyTaskRepository
+  extends SupabaseRepository<DailyTask>
   implements IDailyTaskRepository {
   constructor() {
     super('Gorevler', mapDailyTask, []);
@@ -1148,8 +1148,8 @@ class GoogleDailyTaskRepository
   }
 }
 
-class GoogleStudyRecordRepository
-  extends GoogleSheetsRepository<StudyRecord>
+class SupabaseStudyRecordRepository
+  extends SupabaseRepository<StudyRecord>
   implements IStudyRecordRepository {
   constructor() {
     super('CalismaKayitlari', mapStudyRecord, []);
@@ -1201,8 +1201,8 @@ class GoogleStudyRecordRepository
   }
 }
 
-class GoogleNotificationRepository
-  extends GoogleSheetsRepository<Notification>
+class SupabaseNotificationRepository
+  extends SupabaseRepository<Notification>
   implements INotificationRepository {
   constructor() {
     super('Bildirimler', mapNotification, ['list', 'get', 'create', 'update']);
@@ -1228,8 +1228,8 @@ class GoogleNotificationRepository
   }
 }
 
-class GoogleAuditLogRepository
-  extends GoogleSheetsRepository<AuditLog>
+class SupabaseAuditLogRepository
+  extends SupabaseRepository<AuditLog>
   implements IAuditLogRepository {
   constructor() {
     // IslemKayitlari is an immutable audit trail: only appends are allowed.
@@ -1255,7 +1255,7 @@ class GoogleAuditLogRepository
  * UygulamaAyarlari is keyed by `key` instead of `id`, so it talks to the Apps
  * Script API directly instead of reusing the id-based base repository.
  */
-class GoogleAppSettingsRepository implements IAppSettingsRepository {
+class SupabaseAppSettingsRepository implements IAppSettingsRepository {
   private cachedItems?: { expiresAt: number; items: AppSettingItem[] };
   private inFlightItems?: Promise<AppSettingItem[]>;
   private onMutationSuccess: () => void = () => undefined;
@@ -1276,7 +1276,7 @@ class GoogleAppSettingsRepository implements IAppSettingsRepository {
     this.inFlightItems = requestPromise;
     try {
       const items = await requestPromise;
-      this.cachedItems = { items: [...items], expiresAt: Date.now() + GOOGLE_SHEETS_READ_CACHE_TTL_MS };
+      this.cachedItems = { items: [...items], expiresAt: Date.now() + SUPABASE_READ_CACHE_TTL_MS };
       return [...items];
     } finally {
       if (this.inFlightItems === requestPromise) this.inFlightItems = undefined;
@@ -1298,7 +1298,7 @@ class GoogleAppSettingsRepository implements IAppSettingsRepository {
         updatedAt: item.updatedAt,
       }),
     }));
-    if (!row) throw new Error('Google Sheets yeni ayar kaydı döndürmedi.');
+    if (!row) throw new Error('Supabase yeni ayar kaydı döndürmedi.');
     this.cachedItems = undefined;
     this.onMutationSuccess();
     return mapAppSetting(row);
@@ -1311,7 +1311,7 @@ class GoogleAppSettingsRepository implements IAppSettingsRepository {
       id: key,
       data: toRemoteData({ ...updates, key }),
     }));
-    if (!row) throw new Error('Google Sheets güncellenen ayar kaydını döndürmedi.');
+    if (!row) throw new Error('Supabase güncellenen ayar kaydını döndürmedi.');
     this.cachedItems = undefined;
     this.onMutationSuccess();
     return mapAppSetting(row);
@@ -1346,7 +1346,7 @@ export function extractRows(response: unknown): RemoteItem[] {
   if (Array.isArray(response)) return response.filter(isRemoteItem);
   if (!response || typeof response !== 'object') return [];
 
-  // Apps Script deployments may wrap list results as data, rows, values or
+  // retired transport deployments may wrap list results as data, rows, values or
   // result. Accept the supported wrappers instead of silently treating a
   // successful response as an empty collection.
   const record = response as Record<string, unknown>;
@@ -1372,17 +1372,17 @@ function extractOne(response: unknown): RemoteItem | null {
   return response && typeof response === 'object' && !Array.isArray(response) ? response as RemoteItem : null;
 }
 
-function extractInitialSnapshot(response: unknown): GoogleInitialSnapshot {
+function extractInitialSnapshot(response: unknown): SupabaseInitialSnapshot {
   const container = response && typeof response === 'object' && !Array.isArray(response)
     ? (response as { data?: unknown }).data
     : undefined;
   if (!container || typeof container !== 'object' || Array.isArray(container)) {
-    throw new Error('Google Sheets snapshot geçerli veri döndürmedi.');
+    throw new Error('Veri snapshot geçerli veri döndürmedi.');
   }
   const data = container as Record<string, unknown>;
   const collection = (key: string): RemoteItem[] => {
     const rows = data[key];
-    if (!Array.isArray(rows)) throw new Error(`Google Sheets snapshot ${key} listesini döndürmedi.`);
+    if (!Array.isArray(rows)) throw new Error(`Veri snapshot ${key} listesini döndürmedi.`);
     return rows.filter(isRemoteItem);
   };
   return {
@@ -1405,7 +1405,7 @@ async function request(payload: ApiRequest): Promise<unknown> {
   const controller = new AbortController();
   const timeout = globalThis.setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
   try {
-    const response = await fetch('/api/sheets', {
+    const response = await fetch('/api/data', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),
@@ -1416,21 +1416,21 @@ async function request(payload: ApiRequest): Promise<unknown> {
     try {
       parsed = JSON.parse(text);
     } catch {
-      throw new Error('Google Sheets servisi geçerli JSON döndürmedi.');
+      throw new Error('Veri servisi geçerli JSON döndürmedi.');
     }
     if (!response.ok || !parsed || typeof parsed !== 'object' || (parsed as { success?: unknown }).success === false) {
       const message = parsed && typeof parsed === 'object' && typeof (parsed as { error?: unknown }).error === 'string'
         ? (parsed as { error: string }).error
-        : 'Google Sheets isteği başarısız oldu.';
+        : 'Veri isteği başarısız oldu.';
       throw new Error(message);
     }
     return parsed;
   } catch (error) {
     if (error instanceof DOMException && error.name === 'AbortError') {
-      throw new Error('Google Sheets isteği zaman aşımına uğradı.');
+      throw new Error('Veri isteği zaman aşımına uğradı.');
     }
     if (error instanceof TypeError) {
-      throw new Error('Google Sheets servisine ulaşılamadı.');
+      throw new Error('Veri servisine ulaşılamadı.');
     }
     throw error;
   } finally {
@@ -1452,7 +1452,7 @@ function isClassResourceAssignment(value: unknown): value is ClassResourceAssign
     && typeof assignment.updatedAt === 'string';
 }
 
-class GoogleClassResourceAssignmentRepository implements IClassResourceAssignmentRepository {
+class SupabaseClassResourceAssignmentRepository implements IClassResourceAssignmentRepository {
   private cachedRows?: {expiresAt: number; rows: ClassResourceAssignment[]};
   private inFlightRows?: Promise<ClassResourceAssignment[]>;
   private onMutationSuccess: () => void = () => undefined;
@@ -1484,7 +1484,7 @@ class GoogleClassResourceAssignmentRepository implements IClassResourceAssignmen
       const rows = await requestPromise;
       this.cachedRows = {
         rows: [...rows],
-        expiresAt: Date.now() + GOOGLE_SHEETS_READ_CACHE_TTL_MS,
+        expiresAt: Date.now() + SUPABASE_READ_CACHE_TTL_MS,
       };
       return filter ? rows.filter(filter) : [...rows];
     } finally {
@@ -1542,7 +1542,7 @@ class GoogleClassResourceAssignmentRepository implements IClassResourceAssignmen
   }
 }
 
-export class GoogleSheetsDataStore implements IDataStore, IScopedSnapshotProvider {
+export class SupabaseDataStore implements IDataStore, IScopedSnapshotProvider {
   public classResourceAssignments: IClassResourceAssignmentRepository;
   public organizations: IOrganizationRepository;
   public users: IUserRepository;
@@ -1598,8 +1598,8 @@ export class GoogleSheetsDataStore implements IDataStore, IScopedSnapshotProvide
     return extractOne(response) as unknown as DataManagementResult;
   }
   private readonly fallback: LocalStorageDataStore;
-  private initialSnapshotCache?: { scopeKey: string; expiresAt: number; snapshot: GoogleInitialSnapshot };
-  private initialSnapshotInFlight?: { scopeKey: string; promise: Promise<GoogleInitialSnapshot> };
+  private initialSnapshotCache?: { scopeKey: string; expiresAt: number; snapshot: SupabaseInitialSnapshot };
+  private initialSnapshotInFlight?: { scopeKey: string; promise: Promise<SupabaseInitialSnapshot> };
   private sessionRevision = 0;
   private teacherClassMutationRevision = 0;
   resetSessionCaches(): void {
@@ -1608,31 +1608,31 @@ export class GoogleSheetsDataStore implements IDataStore, IScopedSnapshotProvide
     this.initialSnapshotInFlight = undefined;
     this.scopedSnapshotInFlight = undefined;
   }
-  private scopedSnapshotCache?: { scopeKey: string; expiresAt: number; snapshot: GoogleScopedSnapshot };
-  private scopedSnapshotInFlight?: { scopeKey: string; promise: Promise<GoogleScopedSnapshot> };
+  private scopedSnapshotCache?: { scopeKey: string; expiresAt: number; snapshot: SupabaseScopedSnapshot };
+  private scopedSnapshotInFlight?: { scopeKey: string; promise: Promise<SupabaseScopedSnapshot> };
 
   constructor(fallback: LocalStorageDataStore) {
     this.fallback = fallback;
-    this.classResourceAssignments = new GoogleClassResourceAssignmentRepository();
-    this.organizations = new GoogleOrganizationRepository();
-    this.users = new GoogleUserRepository();
-    this.studentProfiles = new GoogleStudentRepository();
-    this.teacherProfiles = new GoogleTeacherRepository();
-    this.teacherClassRelations = new GoogleTeacherClassRelationRepository();
-    this.classes = new GoogleClassRepository();
-    this.subjects = new GoogleSubjectRepository();
-    this.resources = new GoogleResourceRepository();
-    this.resourceTopics = new GoogleResourceTopicRepository();
-    this.studentResources = new GoogleStudentResourceRepository();
-    this.teacherStudentRelations = new GoogleTeacherStudentRelationRepository();
-    this.teacherResources = new GoogleTeacherResourceRepository();
-    this.studentCompletedPages = new GoogleStudentCompletedPageRepository();
-    this.weeklyPlans = new GoogleWeeklyPlanRepository();
-    this.dailyTasks = new GoogleDailyTaskRepository();
-    this.studyRecords = new GoogleStudyRecordRepository();
-    this.notifications = new GoogleNotificationRepository();
-    this.auditLogs = new GoogleAuditLogRepository();
-    this.appSettings = new GoogleAppSettingsRepository();
+    this.classResourceAssignments = new SupabaseClassResourceAssignmentRepository();
+    this.organizations = new SupabaseOrganizationRepository();
+    this.users = new SupabaseUserRepository();
+    this.studentProfiles = new SupabaseStudentRepository();
+    this.teacherProfiles = new SupabaseTeacherRepository();
+    this.teacherClassRelations = new SupabaseTeacherClassRelationRepository();
+    this.classes = new SupabaseClassRepository();
+    this.subjects = new SupabaseSubjectRepository();
+    this.resources = new SupabaseResourceRepository();
+    this.resourceTopics = new SupabaseResourceTopicRepository();
+    this.studentResources = new SupabaseStudentResourceRepository();
+    this.teacherStudentRelations = new SupabaseTeacherStudentRelationRepository();
+    this.teacherResources = new SupabaseTeacherResourceRepository();
+    this.studentCompletedPages = new SupabaseStudentCompletedPageRepository();
+    this.weeklyPlans = new SupabaseWeeklyPlanRepository();
+    this.dailyTasks = new SupabaseDailyTaskRepository();
+    this.studyRecords = new SupabaseStudyRecordRepository();
+    this.notifications = new SupabaseNotificationRepository();
+    this.auditLogs = new SupabaseAuditLogRepository();
+    this.appSettings = new SupabaseAppSettingsRepository();
     const repositories = [
       this.organizations,
       this.users,
@@ -1655,10 +1655,10 @@ export class GoogleSheetsDataStore implements IDataStore, IScopedSnapshotProvide
       this.auditLogs,
     ];
     repositories.forEach((repository) => {
-      (repository as unknown as GoogleSheetsRepository<object>).setMutationSuccessHandler(() => this.invalidateSnapshotCaches());
+      (repository as unknown as SupabaseRepository<object>).setMutationSuccessHandler(() => this.invalidateSnapshotCaches());
     });
     this.appSettings.setMutationSuccessHandler(() => this.invalidateSnapshotCaches());
-    (this.teacherClassRelations as GoogleTeacherClassRelationRepository).setMutationSuccessHandler(() => {
+    (this.teacherClassRelations as SupabaseTeacherClassRelationRepository).setMutationSuccessHandler(() => {
       this.teacherClassMutationRevision++;
       this.invalidateSnapshotCaches();
       this.initialSnapshotInFlight = undefined;
@@ -1666,7 +1666,7 @@ export class GoogleSheetsDataStore implements IDataStore, IScopedSnapshotProvide
     });
   }
 
-  async getScopedSnapshot(scope: DataStoreScope): Promise<GoogleScopedSnapshot> {
+  async getScopedSnapshot(scope: DataStoreScope): Promise<SupabaseScopedSnapshot> {
     const scopeKey = buildScopedSnapshotKey(scope);
     if (this.scopedSnapshotCache && this.scopedSnapshotCache.scopeKey === scopeKey && this.scopedSnapshotCache.expiresAt > Date.now()) {
       return cloneScopedSnapshot(this.scopedSnapshotCache.snapshot);
@@ -1689,7 +1689,7 @@ export class GoogleSheetsDataStore implements IDataStore, IScopedSnapshotProvide
       if (teacherClassRevision === this.teacherClassMutationRevision) this.scopedSnapshotCache = {
         scopeKey,
         snapshot: cloneScopedSnapshot(snapshot),
-        expiresAt: Date.now() + GOOGLE_SHEETS_READ_CACHE_TTL_MS,
+        expiresAt: Date.now() + SUPABASE_READ_CACHE_TTL_MS,
       };
       return cloneScopedSnapshot(snapshot);
     } finally {
@@ -1701,7 +1701,7 @@ export class GoogleSheetsDataStore implements IDataStore, IScopedSnapshotProvide
     this.initialSnapshotCache = undefined;
     this.scopedSnapshotCache = undefined;
   }
-  async getInitialSnapshot(scope?: DataStoreScope): Promise<GoogleInitialSnapshot> {
+  async getInitialSnapshot(scope?: DataStoreScope): Promise<SupabaseInitialSnapshot> {
     const scopeKey = sessionScopeKey(scope);
     if (this.initialSnapshotCache?.scopeKey === scopeKey && this.initialSnapshotCache.expiresAt > Date.now()) {
       return cloneInitialSnapshot(this.initialSnapshotCache.snapshot);
@@ -1720,7 +1720,7 @@ export class GoogleSheetsDataStore implements IDataStore, IScopedSnapshotProvide
     try {
       const snapshot = await promise;
       if (teacherClassRevision === this.teacherClassMutationRevision) {
-        this.initialSnapshotCache = {scopeKey, snapshot: cloneInitialSnapshot(snapshot), expiresAt: Date.now() + GOOGLE_SHEETS_READ_CACHE_TTL_MS};
+        this.initialSnapshotCache = {scopeKey, snapshot: cloneInitialSnapshot(snapshot), expiresAt: Date.now() + SUPABASE_READ_CACHE_TTL_MS};
       }
       return cloneInitialSnapshot(snapshot);
     } finally {
@@ -1735,7 +1735,7 @@ export class GoogleSheetsDataStore implements IDataStore, IScopedSnapshotProvide
   async resetToInitial(): Promise<boolean> { return this.fallback.resetToInitial(); }
 }
 
-function cloneInitialSnapshot(snapshot: GoogleInitialSnapshot): GoogleInitialSnapshot {
+function cloneInitialSnapshot(snapshot: SupabaseInitialSnapshot): SupabaseInitialSnapshot {
   return {
     organizations: [...snapshot.organizations],
     users: [...snapshot.users],
@@ -1756,12 +1756,12 @@ function cloneInitialSnapshot(snapshot: GoogleInitialSnapshot): GoogleInitialSna
  * collection, while a missing container is rejected so the caller can keep the
  * last known good cache instead of wiping role data.
  */
-function extractScopedSnapshot(response: unknown): GoogleScopedSnapshot {
+function extractScopedSnapshot(response: unknown): SupabaseScopedSnapshot {
   const container = response && typeof response === 'object' && !Array.isArray(response)
     ? (response as { data?: unknown }).data
     : undefined;
   if (!container || typeof container !== 'object' || Array.isArray(container)) {
-    throw new Error('Google Sheets rol bazlı özeti geçerli veri döndürmedi.');
+    throw new Error('Supabase rol bazlı özeti geçerli veri döndürmedi.');
   }
   const data = container as Record<string, unknown>;
   const rows = (key: string): RemoteItem[] => Array.isArray(data[key])
@@ -1769,16 +1769,16 @@ function extractScopedSnapshot(response: unknown): GoogleScopedSnapshot {
     : [];
   const rawClassResourceAssignments = data.classResourceAssignments;
   if (rawClassResourceAssignments !== undefined && !Array.isArray(rawClassResourceAssignments)) {
-    throw new Error('Google Sheets scoped snapshot returned an invalid class resource assignment list.');
+    throw new Error('Supabase scoped snapshot returned an invalid class resource assignment list.');
   }
   const rawTeacherClassRelations = data.teacherClassRelations;
   if (rawTeacherClassRelations !== undefined && !Array.isArray(rawTeacherClassRelations)) {
-    throw new Error('Google Sheets scoped snapshot returned an invalid teacher class relation list.');
+    throw new Error('Supabase scoped snapshot returned an invalid teacher class relation list.');
   }
   const classResourceAssignments: ClassResourceAssignment[] = [];
   for (const row of (rawClassResourceAssignments ?? []) as unknown[]) {
     if (!isClassResourceAssignment(row)) {
-      throw new Error('Google Sheets scoped snapshot returned an invalid class resource assignment.');
+      throw new Error('Supabase scoped snapshot returned an invalid class resource assignment.');
     }
     classResourceAssignments.push(row);
   }
@@ -1789,7 +1789,7 @@ function extractScopedSnapshot(response: unknown): GoogleScopedSnapshot {
       || typeof row.teacherId !== 'string'
       || typeof row.classId !== 'string'
       || typeof row.subjectId !== 'string') {
-      throw new Error('Google Sheets scoped snapshot returned an invalid teacher class relation.');
+      throw new Error('Supabase scoped snapshot returned an invalid teacher class relation.');
     }
     teacherClassRelations.push(mapTeacherClassRelation(row));
   }
@@ -1809,7 +1809,7 @@ function extractScopedSnapshot(response: unknown): GoogleScopedSnapshot {
   };
 }
 
-function cloneScopedSnapshot(snapshot: GoogleScopedSnapshot): GoogleScopedSnapshot {
+function cloneScopedSnapshot(snapshot: SupabaseScopedSnapshot): SupabaseScopedSnapshot {
   return {
     ...(snapshot.completedPagesSource === 'SUPABASE' ? {completedPagesSource: 'SUPABASE' as const} : {}),
     classResourceAssignments: [...(snapshot.classResourceAssignments ?? [])],

@@ -19,7 +19,7 @@ vi.mock('../../api/_lib/studentResourceAssignments.js', () => ({
   executeStudentResourceAssignmentCleanup: vi.fn(),
 }));
 
-import handler from '../../api/sheets.js';
+import handler from '../../api/data.js';
 
 type MockResponse = {
   statusCode?: number;
@@ -56,7 +56,7 @@ afterEach(() => {
 });
 
 describe('student resource batch API action', () => {
-  it('routes the UI batch request to Supabase and returns the created rows without Apps Script', async () => {
+  it('routes the UI batch request to Supabase and returns the created rows without retired transport', async () => {
     const batchResult = {
       createdStudentIds: ['student-1'],
       skippedStudentIds: [],

@@ -61,8 +61,6 @@ type SafeUser = {
   mustChangePassword: boolean;
 };
 
-const DEFAULT_APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbyOm2HJzz8qXPW8XeM9zJDubo3qgzyw0vW0gSW-Y9WIktn99GkclK3Ko9eWXjfu_v18/exec';
-const SHEETS_REQUEST_TIMEOUT_MS = 15_000;
 const TEACHER_ORGANIZATION_ID = 'kurum-1';
 const teacherCreationLocks = new Set<string>();
 const LEGACY_ORGANIZATION_ALIASES: Record<string, string> = {
@@ -127,191 +125,6 @@ function safeUser(user: Record<string, unknown>): SafeUser {
 function loginSuccess(res: VercelResponse, user: SafeUser) {
   issueSession(res, user);
   return res.status(200).json({success: true, user});
-}
-
-function extractRows(payload: unknown): Record<string, unknown>[] {
-  if (Array.isArray(payload)) return payload as Record<string, unknown>[];
-  if (payload && typeof payload === 'object' && Array.isArray((payload as {data?: unknown}).data)) {
-    return (payload as {data: Record<string, unknown>[]}).data;
-  }
-  return [];
-}
-
-function extractRecord(payload: unknown): Record<string, unknown> | undefined {
-  if (payload && typeof payload === 'object') {
-    const data = (payload as {data?: unknown}).data;
-    if (data && typeof data === 'object' && !Array.isArray(data)) {
-      return data as Record<string, unknown>;
-    }
-  }
-  return extractRows(payload)[0];
-}
-
-function hasPersistedCredentials(
-  user: Record<string, unknown>,
-  passwordHash: string,
-  mustChangePassword: boolean,
-): boolean {
-  return user.passwordHash === passwordHash
-    && parseBoolean(user.mustChangePassword) === mustChangePassword;
-}
-
-function findActiveUsersByEmail(users: Record<string, unknown>[], email: string): Record<string, unknown>[] {
-  return users.filter(
-    (candidate) => normalizeEmail(String(candidate.email ?? '')) === email
-      && parseBoolean(candidate.isActive, true)
-  );
-}
-
-function logDuplicateActiveEmail(email: string, action: 'login' | 'change-password', count: number): void {
-  console.error('DUPLICATE_ACTIVE_EMAIL', {action, email, count});
-}
-
-function sanitizeSheetsError(message: string): string {
-  let sanitized = message.trim();
-  const configuredSecrets = [
-    process.env.GOOGLE_SHEETS_API_TOKEN,
-    process.env.ACTOR_ASSERTION_SECRET,
-  ].filter((value): value is string => Boolean(value));
-
-  for (const secret of configuredSecrets) {
-    sanitized = sanitized.split(secret).join('[REDACTED]');
-  }
-
-  return sanitized.replace(
-    /\b(passwordHash|password|cookie|session|actorAssertion|token|secret)\b\s*[:=]\s*["']?[^,\s}"']+/gi,
-    '$1=[REDACTED]',
-  );
-}
-
-async function sheetsRequest(payload: Record<string, unknown>): Promise<unknown> {
-  const token = process.env.GOOGLE_SHEETS_API_TOKEN;
-  if (!token) throw new Error('Google Sheets kimlik doğrulaması server ortamında yapılandırılmamış.');
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), SHEETS_REQUEST_TIMEOUT_MS);
-  try {
-    const response = await fetch(process.env.GOOGLE_SHEETS_API_URL || DEFAULT_APPS_SCRIPT_URL, {
-      method: 'POST',
-      headers: {'Content-Type': 'application/json'},
-      body: JSON.stringify({...payload, authService: true, token}),
-      signal: controller.signal,
-    });
-    const contentType = response.headers?.get('content-type') || '';
-    const text = typeof response.text === 'function'
-      ? await response.text()
-      : JSON.stringify(await response.json());
-    if (contentType && !contentType.toLowerCase().includes('json')) {
-      throw new Error(`Google Sheets servisi JSON yerine ${contentType} döndürdü (HTTP ${response.status}).`);
-    }
-    if (!text.trim()) {
-      throw new Error(`Google Sheets servisi boş yanıt döndürdü (HTTP ${response.status}).`);
-    }
-    let parsed: unknown;
-    try {
-      parsed = JSON.parse(text);
-    } catch {
-      throw new Error(`Google Sheets servisi JSON yerine geçersiz bir yanıt döndürdü (HTTP ${response.status}, ${contentType || 'Content-Type yok'}).`);
-    }
-    if (!parsed || typeof parsed !== 'object') {
-      throw new Error(`Google Sheets servisi geçersiz JSON veri yapısı döndürdü (HTTP ${response.status}).`);
-    }
-    if (!response.ok || (parsed && typeof parsed === 'object' && 'success' in parsed && parsed.success === false)) {
-      const upstreamError = 'error' in parsed && typeof parsed.error === 'string'
-        ? sanitizeSheetsError(parsed.error)
-        : '';
-      const message = upstreamError || `Google Sheets kimlik doğrulama isteği başarısız oldu (HTTP ${response.status}).`;
-      console.error('GOOGLE_SHEETS_AUTH_SERVICE_ERROR', {
-        status: response.status,
-        error: message,
-      });
-      throw new Error(message);
-    }
-    return parsed;
-  } catch (error) {
-    if (error instanceof Error && error.name === 'AbortError') {
-      throw new Error('Google Sheets kimlik doğrulama isteği zaman aşımına uğradı.');
-    }
-    throw error;
-  } finally {
-    clearTimeout(timeout);
-  }
-}
-
-async function findSheetUsersByEmail(email: string, requestedId?: string): Promise<Record<string, unknown>[]> {
-  const payload = await sheetsRequest({
-    action: 'find-user-by-email',
-    entity: 'Kullanicilar',
-    email,
-    id: requestedId || undefined,
-    isActive: true,
-  });
-  const data = payload && typeof payload === 'object'
-    ? (payload as {data?: unknown}).data
-    : undefined;
-  if (Array.isArray(data)) return data.filter(
-    (row): row is Record<string, unknown> => Boolean(row) && typeof row === 'object' && !Array.isArray(row),
-  );
-  if (!data || typeof data !== 'object') return [];
-  const matches = (data as {matches?: unknown}).matches;
-  return Array.isArray(matches) ? matches.filter(
-    (row): row is Record<string, unknown> => Boolean(row) && typeof row === 'object' && !Array.isArray(row),
-  ) : [];
-}
-
-async function getSheetUsers(): Promise<Record<string, unknown>[]> {
-  return extractRows(await sheetsRequest({action: 'list', entity: 'Kullanicilar'}));
-}
-
-async function findTeacherDuplicate(email: string, requestedId: string): Promise<{
-  duplicateEmail: boolean;
-  duplicateId: boolean;
-  existingUser?: Record<string, unknown>;
-}> {
-  const payload = await sheetsRequest({
-    action: 'find-user-by-email',
-    entity: 'Kullanicilar',
-    email,
-    role: 'TEACHER',
-    organizationId: TEACHER_ORGANIZATION_ID,
-    isActive: true,
-    id: requestedId || undefined,
-  });
-  const data = payload && typeof payload === 'object'
-    ? (payload as {data?: unknown}).data
-    : undefined;
-  const result = data && typeof data === 'object'
-    ? data as {duplicateEmail?: unknown; duplicateId?: unknown; existingUser?: unknown}
-    : {};
-  return {
-    duplicateEmail: result.duplicateEmail === true,
-    duplicateId: result.duplicateId === true,
-    existingUser: result.existingUser && typeof result.existingUser === 'object'
-      ? result.existingUser as Record<string, unknown>
-      : undefined,
-  };
-}
-
-async function wait(milliseconds: number): Promise<void> {
-  await new Promise((resolve) => setTimeout(resolve, milliseconds));
-}
-
-async function verifyPersistedCredentials(
-  userId: string,
-  passwordHash: string,
-  mustChangePassword: boolean,
-  attempts = 3,
-): Promise<Record<string, unknown> | undefined> {
-  for (let attempt = 0; attempt < attempts; attempt += 1) {
-    let user: Record<string, unknown> | undefined;
-    try {
-      user = extractRecord(await sheetsRequest({action: 'get', entity: 'Kullanicilar', id: userId}));
-    } catch (error) {
-      if (attempt === attempts - 1) throw error;
-    }
-    if (user && hasPersistedCredentials(user, passwordHash, mustChangePassword)) return user;
-    if (attempt < attempts - 1) await wait(150);
-  }
-  return undefined;
 }
 
 function createEmailBase(fullName: string): string {
@@ -450,7 +263,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   }
 
   // Safe development/offline fallback for Admin when ADMIN_PASSWORD_HASH is not configured in .env
-  if (action === 'login' && process.env.NODE_ENV !== 'production' && !process.env.GOOGLE_SHEETS_API_TOKEN && !configuredHash && email === adminEmail) {
+  if (action === 'login' && process.env.NODE_ENV !== 'production' && !configuredHash && email === adminEmail) {
     if (!password || password === '12345' || password === 'admin' || password.length >= 3) {
       return loginSuccess(res, {
         id: 'admin-nuri-kara',

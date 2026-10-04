@@ -1,8 +1,8 @@
 import {afterEach, describe, expect, it, vi} from 'vitest';
 import {SessionGeneration, sessionScopeKey, listenSessionChanges, SESSION_CHANGE_KEY} from '../utils/sessionScope';
-import {GoogleSheetsDataStore} from '../repositories/google/GoogleSheetsDataStore';
+import {SupabaseDataStore} from '../repositories/supabase/SupabaseDataStore';
 import type {DataStoreScope} from '../repositories/interfaces/IRepository';
-import {readStoredGoogleSnapshot, storeGoogleSnapshot, readStoredScopedSnapshot, storeScopedSnapshot} from '../context/AppContext';
+import {readStoredSupabaseSnapshot, storeSupabaseSnapshot, readStoredScopedSnapshot, storeScopedSnapshot} from '../context/AppContext';
 import type {LocalStorageDataStore} from '../repositories/local/LocalStorageDataStore';
 import auth from '../../api/auth';
 import {issueSession, sessionUserId} from '../../api/_lib/session';
@@ -29,7 +29,7 @@ describe('verified session snapshot boundaries', () => {
       Object.defineProperty(event, 'key', {value: key});
       target.dispatchEvent(event);
     };
-    change('ogrenci_takip_state_v3_googleSnapshot_v1');
+    change('ogrenci_takip_state_v3_supabaseSnapshot_v1');
     expect(restore).not.toHaveBeenCalled();
     change(SESSION_CHANGE_KEY); change(null);
     expect(restore).toHaveBeenCalledTimes(2);
@@ -38,7 +38,7 @@ describe('verified session snapshot boundaries', () => {
   });
   it('rejects a shared snapshot for a different verified session', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(JSON.stringify({data: {...shared, scope: bob}}))));
-    await expect(new GoogleSheetsDataStore({} as LocalStorageDataStore).getInitialSnapshot(alice)).rejects.toThrow('kapsam');
+    await expect(new SupabaseDataStore({} as LocalStorageDataStore).getInitialSnapshot(alice)).rejects.toThrow('kapsam');
   });
   it('session restore never reissues a cookie that could undo concurrent logout', async () => {
     vi.stubEnv('AUTH_SESSION_SECRET', 'session-test-secret');
@@ -61,33 +61,33 @@ describe('verified session snapshot boundaries', () => {
   });
   it('hydrates a matching cache synchronously, never another user or tenant, and ignores legacy shared cache', () => {
     const items = storage();
-    items.set('ogrenci_takip_state_v3_googleSnapshot_v1', JSON.stringify({...shared, version: 1, savedAt: new Date().toISOString()}));
-    expect(readStoredGoogleSnapshot()).toBeUndefined();
-    storeGoogleSnapshot(shared, sessionScopeKey(alice));
+    items.set('ogrenci_takip_state_v3_supabaseSnapshot_v1', JSON.stringify({...shared, version: 1, savedAt: new Date().toISOString()}));
+    expect(readStoredSupabaseSnapshot()).toBeUndefined();
+    storeSupabaseSnapshot(shared, sessionScopeKey(alice));
     storeScopedSnapshot(scoped, sessionScopeKey(alice));
-    expect(readStoredGoogleSnapshot(sessionScopeKey(alice))?.studentProfiles).toEqual([]);
+    expect(readStoredSupabaseSnapshot(sessionScopeKey(alice))?.studentProfiles).toEqual([]);
     expect(readStoredScopedSnapshot(sessionScopeKey(alice))?.dailyTasks).toEqual([]);
-    expect(readStoredGoogleSnapshot(sessionScopeKey(bob))).toBeUndefined();
+    expect(readStoredSupabaseSnapshot(sessionScopeKey(bob))).toBeUndefined();
     expect(readStoredScopedSnapshot(sessionScopeKey(bob))).toBeUndefined();
     expect(readStoredScopedSnapshot(sessionScopeKey({...alice, organizationId: 'kurum-2'}))).toBeUndefined();
   });
   it.each([bob, {...alice, organizationId: 'kurum-2'}, {...alice, role: 'TEACHER' as const}])('rejects wrong server scope without caching it', async wrong => {
     const fetcher = vi.fn().mockResolvedValueOnce(reply(wrong)).mockResolvedValueOnce(reply(alice));
     vi.stubGlobal('fetch', fetcher);
-    const store = new GoogleSheetsDataStore({} as LocalStorageDataStore);
+    const store = new SupabaseDataStore({} as LocalStorageDataStore);
     await expect(store.getScopedSnapshot(alice)).rejects.toThrow('kapsam');
     await expect(store.getScopedSnapshot(alice)).resolves.toMatchObject({dailyTasks: []});
     expect(fetcher).toHaveBeenCalledTimes(2);
   });
   it('rejects a missing scope', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(JSON.stringify({data: scoped}))));
-    await expect(new GoogleSheetsDataStore({} as LocalStorageDataStore).getScopedSnapshot(alice)).rejects.toThrow('kapsam');
+    await expect(new SupabaseDataStore({} as LocalStorageDataStore).getScopedSnapshot(alice)).rejects.toThrow('kapsam');
   });
   it('does not cache a response completing after session change, including A to B to A', async () => {
     let finish!: (response: Response) => void;
     const fetcher = vi.fn().mockImplementationOnce(() => new Promise<Response>(resolve => {finish = resolve;})).mockResolvedValueOnce(reply(alice));
     vi.stubGlobal('fetch', fetcher);
-    const store = new GoogleSheetsDataStore({} as LocalStorageDataStore);
+    const store = new SupabaseDataStore({} as LocalStorageDataStore);
     const old = store.getScopedSnapshot(alice);
     store.resetSessionCaches(); store.resetSessionCaches();
     finish(reply(alice));

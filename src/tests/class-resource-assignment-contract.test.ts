@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import type { ClassResourceAssignment, TeacherClassRelation, User } from '../types';
 import type { DataStoreScope } from '../repositories/interfaces/IRepository';
-import { GoogleSheetsDataStore } from '../repositories/google/GoogleSheetsDataStore';
+import { SupabaseDataStore } from '../repositories/supabase/SupabaseDataStore';
 import { LocalStorageDataStore } from '../repositories/local/LocalStorageDataStore';
 import { assertResourceAssignmentAdmin } from '../utils/resourceAssignmentPolicy';
 
@@ -74,7 +74,7 @@ describe('class resource assignment provider contract', () => {
     expect(removeMethod).toContain('isActive: false');
     expect(removeMethod).toContain('update(assignmentId, { isActive: false })');
     expect(removeMethod).not.toContain('updatedAt');
-    expect(removeMethod).toContain('markGoogleSnapshotDirty()');
+    expect(removeMethod).toContain('markSupabaseSnapshotDirty()');
     expect(resourcesView).toContain('isInstituteAdmin && (');
     expect(resourcesView).toContain('onClick={() => void handleRemoveClassAssignment(assignment)}');
     expect(resourcesView).toContain('await removeClassResourceAssignment(assignment.id)');
@@ -113,7 +113,7 @@ describe('class resource assignment provider contract', () => {
       text: async () => JSON.stringify({success: true, data: [assignment]}),
     }));
     vi.stubGlobal('fetch', fetchMock);
-    const store = new GoogleSheetsDataStore({} as LocalStorageDataStore);
+    const store = new SupabaseDataStore({} as LocalStorageDataStore);
     await expect(store.classResourceAssignments.getAll()).resolves.toEqual([assignment]);
     await expect(store.classResourceAssignments.getAll((item) => item.id === assignment.id)).resolves.toEqual([assignment]);
     await expect(store.classResourceAssignments.getById(assignment.id)).resolves.toEqual(assignment);
@@ -130,7 +130,7 @@ describe('class resource assignment provider contract', () => {
       text: async () => JSON.stringify({success: true, data: created}),
     }));
     vi.stubGlobal('fetch', fetchMock);
-    const store = new GoogleSheetsDataStore({} as LocalStorageDataStore);
+    const store = new SupabaseDataStore({} as LocalStorageDataStore);
 
     await expect(store.classResourceAssignments.create(assignment)).resolves.toEqual(created);
 
@@ -152,7 +152,7 @@ describe('class resource assignment provider contract', () => {
       text: async () => JSON.stringify({success: true, data: deactivated}),
     }));
     vi.stubGlobal('fetch', fetchMock);
-    const store = new GoogleSheetsDataStore({} as LocalStorageDataStore);
+    const store = new SupabaseDataStore({} as LocalStorageDataStore);
 
     await expect(store.classResourceAssignments.update(assignment.id, {isActive: false}))
       .resolves.toEqual(deactivated);
@@ -172,14 +172,14 @@ describe('class resource assignment provider contract', () => {
   it('rejects physical deletion without contacting the API', async () => {
     const fetchMock = vi.fn();
     vi.stubGlobal('fetch', fetchMock);
-    const store = new GoogleSheetsDataStore({} as LocalStorageDataStore);
+    const store = new SupabaseDataStore({} as LocalStorageDataStore);
 
     await expect(store.classResourceAssignments.delete(assignment.id))
       .rejects.toThrow('Physical deletion');
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it('surfaces API errors and leaves other Google Sheets repositories on their existing path', async () => {
+  it('surfaces API errors and leaves other Supabase repositories on their existing path', async () => {
     const fetchMock = vi.fn()
       .mockResolvedValueOnce({
         ok: false,
@@ -190,7 +190,7 @@ describe('class resource assignment provider contract', () => {
         text: async () => JSON.stringify({success: true, data: []}),
       });
     vi.stubGlobal('fetch', fetchMock);
-    const store = new GoogleSheetsDataStore({} as LocalStorageDataStore);
+    const store = new SupabaseDataStore({} as LocalStorageDataStore);
 
     await expect(store.classResourceAssignments.getAll()).rejects.toThrow('Permission denied.');
     await expect(store.resources.getAll()).resolves.toEqual([]);
@@ -217,7 +217,7 @@ describe('class resource assignment provider contract', () => {
       }),
     }));
     vi.stubGlobal('fetch', fetchMock);
-    const store = new GoogleSheetsDataStore({} as LocalStorageDataStore);
+    const store = new SupabaseDataStore({} as LocalStorageDataStore);
     const snapshot = await store.getScopedSnapshot(scope);
     expect(snapshot.classResourceAssignments).toEqual([assignment]);
     expect(snapshot.teacherClassRelations).toEqual([teacherClassRelation]);
@@ -232,10 +232,10 @@ describe('class resource assignment provider contract', () => {
       ok: true,
       text: async () => JSON.stringify({ success: true, data: { scope, classResourceAssignments: [null] } }),
     })));
-    const store = new GoogleSheetsDataStore({} as LocalStorageDataStore);
+    const store = new SupabaseDataStore({} as LocalStorageDataStore);
 
     await expect(store.getScopedSnapshot(scope)).rejects.toThrow(
-      'Google Sheets scoped snapshot returned an invalid class resource assignment.',
+      'Supabase scoped snapshot returned an invalid class resource assignment.',
     );
   });
 });

@@ -1,7 +1,7 @@
 /**
  * Canonical organization identity (FAZ 5 data integrity fix).
  *
- * Production Google Sheets rows were written by different code generations with
+ * Production Supabase rows were written by different code generations with
  * three different values for the same institution (Tarhan Koleji):
  *
  *   - `kurum-1`  → the canonical production id (api/auth, addTeacher, addStudent)

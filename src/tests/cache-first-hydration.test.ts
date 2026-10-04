@@ -1,13 +1,13 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   persistBeforeCompletedPagesSync,
-  readStoredGoogleSnapshot,
+  readStoredSupabaseSnapshot,
   readStoredLoginBootstrap,
   readStoredScopedSnapshot,
-  resolveGoogleSheetsSyncResults,
+  resolveSupabaseSyncResults,
   scopedCollectionsFromSnapshot,
   scopedSnapshotStorageKey,
-  storeGoogleSnapshot,
+  storeSupabaseSnapshot,
   storeLoginBootstrap,
   storeScopedSnapshot,
 } from '../context/AppContext';
@@ -28,12 +28,12 @@ import { sessionScopeKey } from '../utils/sessionScope';
 
 /**
  * Cache-first hydration tests: teacherProfiles and resources must hydrate
- * instantly from the persisted Google Sheets snapshot exactly like
+ * instantly from the persisted Veri snapshot exactly like
  * studentProfiles already do, while role-scoped caches must never leak
  * across users or roles.
  */
 
-const GOOGLE_SNAPSHOT_KEY = 'ogrenci_takip_state_v3_googleSnapshot_v1';
+const GOOGLE_SNAPSHOT_KEY = 'ogrenci_takip_state_v3_supabaseSnapshot_v1';
 const classResourceAssignment: ClassResourceAssignment = {
   id: 'cra-1',
   organizationId: 'kurum-1',
@@ -131,8 +131,8 @@ describe('Cache-first hydration (Öğretmenler & Kaynaklar)', () => {
   it('cache mevcutken öğretmenler anında hydrate edilir', () => {
     createStorageStub();
 
-    storeGoogleSnapshot(snapshotPayload(), teacherScopeKey);
-    const restored = readStoredGoogleSnapshot(teacherScopeKey);
+    storeSupabaseSnapshot(snapshotPayload(), teacherScopeKey);
+    const restored = readStoredSupabaseSnapshot(teacherScopeKey);
 
     expect(restored?.teacherProfiles).toEqual([teacherProfile]);
     // Parola özeti asla cache'e yazılmaz.
@@ -142,8 +142,8 @@ describe('Cache-first hydration (Öğretmenler & Kaynaklar)', () => {
   it('cache mevcutken kaynaklar anında hydrate edilir', () => {
     createStorageStub();
 
-    storeGoogleSnapshot(snapshotPayload(), teacherScopeKey);
-    const restored = readStoredGoogleSnapshot(teacherScopeKey);
+    storeSupabaseSnapshot(snapshotPayload(), teacherScopeKey);
+    const restored = readStoredSupabaseSnapshot(teacherScopeKey);
 
     expect(restored?.resources).toEqual([resource]);
   });
@@ -167,17 +167,17 @@ describe('Cache-first hydration (Öğretmenler & Kaynaklar)', () => {
       isActive: true,
     };
 
-    storeGoogleSnapshot(snapshotPayload({classes: [existingClass]}), teacherScopeKey);
+    storeSupabaseSnapshot(snapshotPayload({classes: [existingClass]}), teacherScopeKey);
 
     // Mirrors the successful addClass state transition followed by the existing
     // dirty-snapshot persistence effect.
-    const classesAfterCreate = [...readStoredGoogleSnapshot(teacherScopeKey)!.classes, createdClass];
-    storeGoogleSnapshot(snapshotPayload({classes: classesAfterCreate}), teacherScopeKey);
+    const classesAfterCreate = [...readStoredSupabaseSnapshot(teacherScopeKey)!.classes, createdClass];
+    storeSupabaseSnapshot(snapshotPayload({classes: classesAfterCreate}), teacherScopeKey);
 
-    const reloadedCache = readStoredGoogleSnapshot(teacherScopeKey);
+    const reloadedCache = readStoredSupabaseSnapshot(teacherScopeKey);
     expect(reloadedCache?.classes).toEqual([existingClass, createdClass]);
 
-    const failedSnapshot = resolveGoogleSheetsSyncResults(
+    const failedSnapshot = resolveSupabaseSyncResults(
       {status: 'rejected', reason: new Error('snapshot request failed with HTTP 504')},
       {status: 'rejected', reason: new Error('snapshot request failed with HTTP 504')},
       {status: 'rejected', reason: new Error('snapshot request failed with HTTP 504')},
@@ -196,7 +196,7 @@ describe('Cache-first hydration (Öğretmenler & Kaynaklar)', () => {
     const storage = createStorageStub();
 
     storage.set(GOOGLE_SNAPSHOT_KEY, 'not-json');
-    expect(readStoredGoogleSnapshot()).toBeUndefined();
+    expect(readStoredSupabaseSnapshot()).toBeUndefined();
 
     // teacherProfiles dizisi eksik: kısmi cache reddedilir.
     storage.set(GOOGLE_SNAPSHOT_KEY, JSON.stringify({
@@ -211,7 +211,7 @@ describe('Cache-first hydration (Öğretmenler & Kaynaklar)', () => {
       resources: [resource],
       resourceTopics: [],
     }));
-    expect(readStoredGoogleSnapshot()).toBeUndefined();
+    expect(readStoredSupabaseSnapshot()).toBeUndefined();
   });
 });
 
@@ -235,7 +235,7 @@ describe('Arka plan senkronizasyonu ve izolasyon', () => {
     const storage = createStorageStub();
     const legacyPage = {id: 'legacy-page'};
     const legacyRecord = {id: 'legacy-sheets-record'};
-    storage.set(`${GOOGLE_SNAPSHOT_KEY.replace('_googleSnapshot_v1', '_scopedSnapshot_v1')}:${teacherScopeKey}`, JSON.stringify({
+    storage.set(`${GOOGLE_SNAPSHOT_KEY.replace('_supabaseSnapshot_v1', '_supabaseScopedSnapshot_v1')}:${teacherScopeKey}`, JSON.stringify({
       version: 1,
       savedAt: new Date().toISOString(),
       scopeKey: teacherScopeKey,
@@ -303,8 +303,8 @@ describe('Arka plan senkronizasyonu ve izolasyon', () => {
     createStorageStub();
 
     const staleResource: Resource = { ...resource, title: 'Eski Başlık' };
-    storeGoogleSnapshot(snapshotPayload({ resources: [staleResource] }), teacherScopeKey);
-    expect(readStoredGoogleSnapshot(teacherScopeKey)?.resources[0].title).toBe('Eski Başlık');
+    storeSupabaseSnapshot(snapshotPayload({ resources: [staleResource] }), teacherScopeKey);
+    expect(readStoredSupabaseSnapshot(teacherScopeKey)?.resources[0].title).toBe('Eski Başlık');
 
     // Arka plan senkronizasyonu yeni snapshot'ı getirdi: cache güncellenir.
     const freshTeacher: TeacherProfile = {
@@ -314,18 +314,18 @@ describe('Arka plan senkronizasyonu ve izolasyon', () => {
       branch: 'Fen Bilimleri',
     };
     const freshResource: Resource = { ...resource, title: 'Yeni Başlık' };
-    storeGoogleSnapshot(snapshotPayload({
+    storeSupabaseSnapshot(snapshotPayload({
       teacherProfiles: [teacherProfile, freshTeacher],
       resources: [freshResource],
     }), teacherScopeKey);
 
-    const refreshed = readStoredGoogleSnapshot(teacherScopeKey);
+    const refreshed = readStoredSupabaseSnapshot(teacherScopeKey);
     expect(refreshed?.resources[0].title).toBe('Yeni Başlık');
     expect(refreshed?.teacherProfiles).toHaveLength(2);
 
     // Uygulamanın liste türetme mantığı (AdminTeachersView gibi) güncel
     // veriden yeni listeyi üretir: profile + aktif kullanıcı eşleşmesi.
-    const syncResult = resolveGoogleSheetsSyncResults(
+    const syncResult = resolveSupabaseSyncResults(
       { status: 'fulfilled', value: [] },
       { status: 'fulfilled', value: [
         teacherUser,
@@ -399,7 +399,7 @@ describe('Arka plan senkronizasyonu ve izolasyon', () => {
     const inactiveStudent = { ...activeStudent, id: 'user-student-2', isActive: false };
     const seedAdmin = { ...activeStudent, id: 'admin-nuri-kara', role: 'INSTITUTE_ADMIN' as const };
 
-    const result = resolveGoogleSheetsSyncResults(
+    const result = resolveSupabaseSyncResults(
       { status: 'fulfilled', value: [] },
       { status: 'fulfilled', value: [activeStudent, inactiveStudent] },
       { status: 'fulfilled', value: [
@@ -518,7 +518,7 @@ describe('Role-scoped cache storage (per-scope anahtarlar, LRU, quota)', () => {
       role: 'TEACHER',
       organizationId: teacherUser.organizationId,
     });
-    storage.set('ogrenci_takip_state_v3_scopedSnapshot_v2', JSON.stringify({
+    storage.set('ogrenci_takip_state_v3_supabaseScopedSnapshot_v2', JSON.stringify({
       version: 1,
       savedAt: '2026-09-16T10:00:00.000Z',
       scopeKey: legacyScopeKey,

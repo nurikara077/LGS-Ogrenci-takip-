@@ -30,7 +30,7 @@ interface AdminTeachersViewProps {
 
 export function isUserInOrganization(user: User, currentUser: User, organizations: Organization[]): boolean {
   void organizations;
-  // Legacy Google Sheets rows carry `org-1` or no organizationId at all for the
+  // Legacy Supabase rows carry `org-1` or no organizationId at all for the
   // same Tarhan Koleji kurumu (the protected admin's own Kullanicilar row is
   // blank), so the canonical comparator is used instead of a strict `kurum-1`
   // equality that hid every teacher of the institution. A foreign tenant still

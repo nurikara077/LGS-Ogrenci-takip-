@@ -1,9 +1,7 @@
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 
 const {
-  sessionUserIdMock,
-  createActorAssertionMock,
-  requireSupabaseActorMock,
+  sessionUserIdMock,  requireSupabaseActorMock,
   getAuthorizedTeacherStudentScopeMock,
   listTeacherResourceAssignmentsMock,
   listAuthorizedStudentResourceAssignmentsMock,
@@ -14,9 +12,7 @@ const {
   createTeacherClassRelationMock,
   deleteTeacherClassRelationMock,
 } = vi.hoisted(() => ({
-  sessionUserIdMock: vi.fn(),
-  createActorAssertionMock: vi.fn(),
-  requireSupabaseActorMock: vi.fn(),
+  sessionUserIdMock: vi.fn(),  requireSupabaseActorMock: vi.fn(),
   getAuthorizedTeacherStudentScopeMock: vi.fn(),
   listTeacherResourceAssignmentsMock: vi.fn(),
   listAuthorizedStudentResourceAssignmentsMock: vi.fn(),
@@ -33,7 +29,6 @@ vi.mock('../../api/_lib/supabaseAuthRepository.js', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../api/_lib/supabaseAuthRepository.js')>();
   return {...actual, findMustChangePasswordByUserId: async () => false};
 });
-vi.mock('../../api/_lib/actorAssertion.js', () => ({createActorAssertion: createActorAssertionMock}));
 vi.mock('../../api/_lib/supabaseActor.js', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../api/_lib/supabaseActor.js')>();
   return {...actual, requireSupabaseActor: requireSupabaseActorMock};
@@ -58,7 +53,7 @@ vi.mock('../../api/_lib/teacherClassRelations.js', () => ({
   deleteTeacherClassRelation: deleteTeacherClassRelationMock,
 }));
 
-import handler from '../../api/sheets.js';
+import handler from '../../api/data.js';
 import {SupabaseActorAuthenticationError} from '../../api/_lib/supabaseActor.js';
 
 type MockResponse = {
@@ -96,9 +91,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   vi.stubEnv('GOOGLE_SHEETS_API_TOKEN', 'test-only-token');
   vi.stubEnv('GOOGLE_SHEETS_API_URL', 'https://example.invalid/apps-script');
-  sessionUserIdMock.mockReturnValue('session-admin');
-  createActorAssertionMock.mockReturnValue('signed-assertion');
-  requireSupabaseActorMock.mockImplementation(async (userId: string) => ({
+  sessionUserIdMock.mockReturnValue('session-admin');  requireSupabaseActorMock.mockImplementation(async (userId: string) => ({
     id: userId,
     role: userId === 'session-teacher' ? 'TEACHER' : 'ADMIN',
     organizationId: 'org-1',
@@ -133,8 +126,8 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe('POST /api/sheets class resource assignment actions', () => {
-  it('passes the verified session user ID to LIST and bypasses Apps Script', async () => {
+describe('POST /api/data class resource assignment actions', () => {
+  it('passes the verified session user ID to LIST and bypasses retired transport', async () => {
     const fetchMock = vi.fn();
     vi.stubGlobal('fetch', fetchMock);
     const res = response();
@@ -293,7 +286,7 @@ describe('POST /api/sheets class resource assignment actions', () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it('passes only assignmentId to DEACTIVATE and bypasses Apps Script', async () => {
+  it('passes only assignmentId to DEACTIVATE and bypasses retired transport', async () => {
     const fetchMock = vi.fn();
     vi.stubGlobal('fetch', fetchMock);
     const res = response();

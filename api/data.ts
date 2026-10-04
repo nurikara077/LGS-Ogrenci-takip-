@@ -55,7 +55,6 @@ import {
 } from './_lib/studentResourceAssignments.js';
 import {hashPbkdf2Password} from './_lib/authCrypto.js';
 import {diagnoseTeacherSchema} from './_lib/teacherSchemaDiagnostic.js';
-import {runAuthCredentialMigrationPreflight} from './_lib/authCredentialMigrationPreflight.js';
 import {
   createSupabaseDailyTask,
   getSupabaseDailyTask,
@@ -360,11 +359,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     }
   }
   if (specialAction === 'scopedSnapshot') {
-    // scopedSnapshot is fully Supabase-only: this branch returns before any
-    // Google Sheets / Apps Script token, actor-assertion, or fetch setup
-    // code runs. It must never read GOOGLE_SHEETS_API_TOKEN /
-    // GOOGLE_SHEETS_API_URL, call createActorAssertion, call fetch(), or
-    // parse or merge an Apps Script response.
+    // The snapshot reads exclusively from authorized Supabase repositories.
     const requestedScope = body.scope as {userId?: string} | undefined;
     if (requestedScope && requestedScope.userId !== actorId) {
       return res.status(409).json({success: false, error: 'Session scope changed.'});
@@ -614,47 +609,36 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (body.entity === 'Gorevler') {
     return res.status(410).json({
       success: false,
-      error: 'Google Sheets task access is retired; use the Supabase task API.',
+      error: 'Supabase task access is retired; use the Supabase task API.',
     });
   }
   if (body.entity === 'CalismaKayitlari') {
     return res.status(410).json({
       success: false,
-      error: 'Google Sheets study record access is retired; use the Supabase study record API.',
+      error: 'Supabase study record access is retired; use the Supabase study record API.',
     });
   }
   if (body.entity === 'TamamlananSayfalar') {
     return res.status(410).json({
       success: false,
-      error: 'Google Sheets completed page access is retired; use the Supabase completed page API.',
+      error: 'Supabase completed page access is retired; use the Supabase completed page API.',
     });
   }
   if (body.entity === 'Bildirimler') {
     return res.status(410).json({
       success: false,
-      error: 'Google Sheets notification access is retired; use the Supabase notification API.',
+      error: 'Supabase notification access is retired; use the Supabase notification API.',
     });
   }
   if (body.entity === 'UygulamaAyarlari') {
     return res.status(410).json({
       success: false,
-      error: 'App settings Sheets access has been retired; no runtime caller remains for this path.',
+      error: 'Legacy app settings access has been retired; no runtime caller remains for this path.',
     });
   }
   if (specialAction === 'authCredentialMigrationDiagnostic') {
     res.setHeader('Cache-Control', 'no-store');
-    if (process.env.NODE_ENV === 'production') {
-      return res.status(410).json({success: false, error: 'Credential preflight production ortamında desteklenmiyor.'});
-    }
-    try {
-      await requireSupabaseAdminActor(actorId);
-      return res.status(200).json(await runAuthCredentialMigrationPreflight());
-    } catch (error) {
-      if (error instanceof SupabaseActorAuthenticationError) {
-        return res.status(403).json({success: false, error: 'Bu tanılama için ADMIN yetkisi gerekir.'});
-      }
-      return res.status(503).json({success: false, error: 'Credential preflight çalıştırılamadı.'});
-    }
+    return res.status(410).json({success: false, error: 'Credential migration diagnostic has been retired.'});
   }
   if (specialAction === 'actorDiagnostic') {
     res.setHeader('Cache-Control', 'no-store');

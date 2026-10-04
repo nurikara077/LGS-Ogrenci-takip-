@@ -34,10 +34,9 @@ vi.mock('../../api/_lib/supabaseAuthRepository.js', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../api/_lib/supabaseAuthRepository.js')>();
   return {...actual, findMustChangePasswordByUserId: async () => false};
 });
-vi.mock('../../api/_lib/actorAssertion.js', () => ({createActorAssertion: () => 'assertion'}));
 vi.mock('../../api/_lib/classResourceAssignments.js', () => ({listClassResourceAssignments: async () => []}));
 vi.mock('../../api/_lib/teacherClassRelations.js', () => ({listAuthorizedTeacherClassRelations: async () => null}));
-import handler from '../../api/sheets.js';
+import handler from '../../api/data.js';
 
 function response() {
   return {status: vi.fn().mockReturnThis(), json: vi.fn().mockReturnThis(), setHeader: vi.fn()};

@@ -6,7 +6,6 @@ import { formatDateInputTR, getLocalToday } from '../utils/dateUtils';
 const taskModal = readFileSync(resolve(process.cwd(), 'src/components/teacher/TaskModal.tsx'), 'utf8');
 const appContext = readFileSync(resolve(process.cwd(), 'src/context/AppContext.tsx'), 'utf8');
 const teacherTasksView = readFileSync(resolve(process.cwd(), 'src/components/teacher/TeacherTasksView.tsx'), 'utf8');
-const codeGs = readFileSync(resolve(process.cwd(), 'Code.gs'), 'utf8');
 const studyRecordRepository = readFileSync(resolve(process.cwd(), 'api/_lib/supabaseStudyRecordsRepository.ts'), 'utf8');
 
 describe('task creation regression contract', () => {
@@ -106,50 +105,12 @@ describe('task creation regression contract', () => {
     expect(taskModal).not.toContain('canTeacherAccessResource(');
   });
 
-  it('enforces server-side task resource grants against the exact student and current supervised classes', () => {
-    const authorizationStart = codeGs.indexOf('function authorizeTeacherTaskCreate(row) {');
-    const authorizationEnd = codeGs.indexOf('\n  function readable(', authorizationStart);
-    const authorization = codeGs.slice(authorizationStart, authorizationEnd);
-    const taskWriteStart = codeGs.indexOf('const isTeacherTaskCreate =');
-    const taskWriteEnd = codeGs.indexOf('if (entity === "OgretmenKaynakAtamalari"', taskWriteStart);
-    const taskWrite = codeGs.slice(taskWriteStart, taskWriteEnd);
-
-    expect(authorizationStart).toBeGreaterThanOrEqual(0);
-    expect(codeGs).toContain('createVerifiedAuthorizationContext(verifiedAssertion, body.taskAuthorization)');
-    expect(authorization).toContain('if (!Array.isArray(suppliedRelations) || !Array.isArray(suppliedAssignments))');
-    expect(authorization).toContain('taskAuthorization.teacherClassRelations');
-    expect(authorization).toContain('taskAuthorization.classResourceAssignments');
-    expect(authorization).toContain('relation.isActive !== true');
-    expect(authorization).toContain('classRecord.isActive');
-    expect(authorization).toContain('relation.subjectId !== teacherSubjectId');
-    expect(authorization).toContain('relation.relationType === "PRIVATE_TUTOR"');
-    expect(authorization).toContain('"PRIVATE_TUTOR"');
-    expect(authorization).toContain('field(assignment, SCOPE_STUDENT_FIELDS) === studentId');
-    expect(authorization).toContain('field(assignment, ["resourceId", "kaynakId"]) === resourceId');
-    expect(authorization).toContain('assignment.isActive === true');
-    expect(authorization).toContain('status === "ACTIVE"');
-    expect(authorization).toContain('inTenant("Kaynaklar", resource)');
-    expect(authorization).not.toContain('OgretmenKaynakAtamalari');
-    expect(taskWrite).toContain('if (isTeacherTaskCreate) authorizeTeacherTaskCreate(row)');
-  });
-
   it('omits fake weekly plan ids while preserving persisted plan ids', () => {
     expect(taskModal).not.toContain('wp-${selectedStudentId}-week1');
     expect(taskModal).toContain('await addDailyTask({');
     expect(appContext).toContain('weeklyPlans');
     expect(readFileSync(resolve(process.cwd(), 'src/components/teacher/WeeklyPlanner.tsx'), 'utf8'))
       .toContain('weeklyPlanId');
-  });
-
-  it('uses Supabase task rows for snapshots and authorization references without writing them to Sheets', () => {
-    expect(codeGs).toContain('// Task rows are replaced by the Supabase-scoped task repository in the API.');
-    expect(codeGs).toContain('dailyTasks: [],');
-    expect(codeGs).toContain('Array.isArray(taskAuthorization.supabaseTasks)');
-    expect(codeGs).toContain('return records.concat(supabaseTasks);');
-    expect(appContext).toContain("persistScopedCreateAndReturn('studyRecords'");
-    expect(appContext).toMatch(/persistScopedUpdateAndReturn\(\s*'studyRecords'/);
-    expect(appContext).toContain("await persistScopedDelete('studyRecords', recordId");
-    expect(studyRecordRepository).toContain(".from('study_records')");
   });
 
   it('persists study records before syncing CompletedPages and uses the local study date', () => {
@@ -177,9 +138,9 @@ describe('task creation regression contract', () => {
 
   it('filters inactive class relations and persists class relation removal', () => {
     expect(appContext).toContain('tcr.isActive !== false');
-    expect(appContext).toContain('await dataStore.teacherClassRelations.delete(relationId)');
+    expect(appContext).toContain('await supabaseDataStore.teacherClassRelations.delete(relationId)');
     expect(appContext).toContain('setTeacherClassRelations((prev) => prev.filter');
-    expect(appContext).toContain('markGoogleSnapshotDirty()');
+    expect(appContext).toContain('markSupabaseSnapshotDirty()');
   });
 
   it('keeps new task selection scoped to active teacher classes and students', () => {
@@ -238,47 +199,6 @@ describe('task creation regression contract', () => {
     expect(teacherTasksView).toContain('studyRecords.some');
   });
 
-  it('blocks overlapping assignments in memory and on the backend', () => {
-    expect(taskModal).toContain('existing.isDeleted === true');
-    expect(taskModal).toContain('newStart <= existingEnd && newEnd >= existingStart');
-    expect(taskModal).toContain('eligibleStudentIds');
-    expect(taskModal).toContain('Daha önce Sayfa');
-    expect(appContext).toContain('excludeTaskId');
-    expect(appContext).toContain('newStart <= existingEnd && newEnd >= existingStart');
-    expect(codeGs).toContain('LockService.getScriptLock()');
-    expect(codeGs).toContain('çakışan sayfa aralığıyla');
-    expect(codeGs).toContain('Tamamlanmış veya doğrulanmış görev silinemez.');
-    expect(codeGs).toContain('Çalışma kaydı bulunan görev silinemez.');
-  });
-
-  it('uses the authorized scope closures for Gorevler create/delete instead of bare rows()/field() calls', () => {
-    const handlerStart = codeGs.indexOf('function handleAuthorizedRequest(body, verifiedAssertion) {');
-    expect(handlerStart).toBeGreaterThan(-1);
-    const gorevlerDeleteIndex = codeGs.indexOf('entity === "Gorevler" && action === "delete"', handlerStart);
-    const gorevlerCreateIndex = codeGs.indexOf('entity === "Gorevler" && action === "create"', handlerStart);
-    expect(gorevlerDeleteIndex).toBeGreaterThan(handlerStart);
-    expect(gorevlerCreateIndex).toBeGreaterThan(gorevlerDeleteIndex);
-
-    // Slice out just the Gorevler create/delete block to make sure the
-    // previously reported "rows is not defined" / "field is not defined"
-    // ReferenceError cannot reoccur there.
-    const blockEnd = codeGs.indexOf('\nfunction ', gorevlerCreateIndex);
-    const gorevlerBlock = codeGs.slice(gorevlerDeleteIndex, blockEnd > -1 ? blockEnd : undefined);
-
-    expect(gorevlerBlock).toContain('auth.rows("CalismaKayitlari")');
-    expect(gorevlerBlock).toContain('auth.field(record, ["dailyTaskId"])');
-    expect(gorevlerBlock).toContain('auth.rows("Gorevler")');
-    expect(gorevlerBlock).toContain('auth.field(row, SCOPE_STUDENT_FIELDS)');
-    expect(gorevlerBlock).toContain('auth.field(row, ["resourceId", "kaynakId"])');
-    expect(gorevlerBlock).toContain('auth.field(existing, SCOPE_STUDENT_FIELDS)');
-    expect(gorevlerBlock).toContain('auth.field(existing, ["resourceId", "kaynakId"])');
-
-    // No bare (non "auth."-prefixed) rows(/field( calls should remain in this block.
-    const bareCallPattern = /[^.\w]rows\(|[^.\w]field\(/g;
-    const bareMatches = gorevlerBlock.match(bareCallPattern) || [];
-    expect(bareMatches).toEqual([]);
-  });
-
   it('makes task creation results visible without requiring the user to scroll manually', () => {
     expect(taskModal).toContain('const resultRef = useRef<HTMLDivElement>(null);');
     expect(taskModal).toContain('resultRef.current?.scrollIntoView({ behavior: \'smooth\', block: \'start\' });');
@@ -305,8 +225,8 @@ describe('task creation regression contract', () => {
   });
 
   it('surfaces the real backend delete error to the user after rollback', () => {
-    expect(appContext).toContain('reportDataStoreFailure(error, \'Google Sheets kaydı silinemedi.\');');
-    expect(appContext).toMatch(/catch \(error\) \{\s*revert\(\);\s*reportDataStoreFailure\(error, 'Google Sheets kaydı silinemedi\.'\);\s*throw error;/);
+    expect(appContext).toContain('reportDataStoreFailure(error, \'Supabase kaydı silinemedi.\');');
+    expect(appContext).toMatch(/catch \(error\) \{\s*revert\(\);\s*reportDataStoreFailure\(error, 'Supabase kaydı silinemedi\.'\);\s*throw error;/);
     expect(teacherTasksView).toContain("window.alert(error instanceof Error ? error.message : 'Ödev silinemedi.')");
   });
 });

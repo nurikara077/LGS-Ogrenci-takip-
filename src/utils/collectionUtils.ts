@@ -1,16 +1,16 @@
 /**
- * Stale-snapshot guard used by the Google Sheets boot revalidation.
+ * Stale-snapshot guard used by the Supabase boot revalidation.
  *
  * The boot `getInitialSnapshot` round trip can resolve long after the user
- * started working (Apps Script cold start, 60s server snapshot cache). Without
+ * started working (retired transport cold start, 60s server snapshot cache). Without
  * the merge below, the late snapshot REPLACED local state and wiped rows that
- * had already been written to Google Sheets successfully (new resources,
+ * had already been written to Supabase successfully (new resources,
  * teachers, students) — they then disappeared from the UI and, via the
  * localStorage snapshot cache, from the next reload too.
  *
  * Rules:
  *   - rows present in both local and remote keep the LOCAL row (local state
- *     always holds Sheets-verified persisted payloads, the snapshot may be up
+ *     always holds Supabase-verified persisted payloads, the snapshot may be up
  *     to 60s stale);
  *   - remote-only rows are appended (normal revalidation);
  *   - local-only rows are preserved (a late stale snapshot can no longer delete
@@ -33,12 +33,12 @@ export function mergeRemoteCollectionById<T extends { id: string }>(
 
 /**
  * Rows the local session created or changed WHILE the boot snapshot request was
- * in flight: exactly the rows a late (`Apps Script` cold start / 60s server
+ * in flight: exactly the rows a late (`retired transport` cold start / 60s server
  * snapshot cache) response can no longer know about.
  *
  * Only these rows are allowed to override the remote payload. A row that merely
  * lived in the local cache before the request started is NOT returned, so a row
- * that was deleted from Google Sheets (for example a legacy row that an admin
+ * that was deleted from Supabase (for example a legacy row that an admin
  * cleans up later) is dropped by the next revalidation instead of being
  * resurrected forever.
  */

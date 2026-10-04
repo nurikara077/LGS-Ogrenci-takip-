@@ -4,7 +4,7 @@ import type {
   ISubjectRepository,
 } from '../repositories/interfaces/IRepository';
 import type { Resource, ResourceTopic, Subject } from '../types';
-import { googleSheetsDataStore } from '../repositories';
+import { supabaseDataStore } from '../repositories';
 
 type ResourceRepository = Pick<IResourceRepository, 'getAll' | 'create'>;
 type ResourceTopicRepository = Pick<IResourceTopicRepository, 'getAll' | 'create'>;
@@ -174,9 +174,9 @@ export async function importFen8Resources(
   validateSpecs();
 
   const dryRun = options.dryRun !== false;
-  const resources = options.resources ?? googleSheetsDataStore.resources;
-  const resourceTopics = options.resourceTopics ?? googleSheetsDataStore.resourceTopics;
-  const subjects = options.subjects ?? googleSheetsDataStore.subjects;
+  const resources = options.resources ?? supabaseDataStore.resources;
+  const resourceTopics = options.resourceTopics ?? supabaseDataStore.resourceTopics;
+  const subjects = options.subjects ?? supabaseDataStore.subjects;
   const now = options.now ?? new Date().toISOString();
   const subject = selectFenSubject(await subjects.getAll());
   const existingResources = await resources.getAll();

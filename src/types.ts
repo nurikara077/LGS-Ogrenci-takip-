@@ -274,9 +274,9 @@ export interface StudentResource {
   id: string;
   studentId: string;
   resourceId: string;
-  // Legacy Sheets attribution; retained while assignment providers migrate.
+  // Optional attribution for older assignment records.
   assignedByTeacherId?: string;
-  // Production assignment metadata is optional for existing Sheets/cache rows.
+  // Production assignment metadata is optional for existing assignment/cache rows.
   organizationId?: string;
   teacherId?: string | null;
   assignedBy?: string | null;

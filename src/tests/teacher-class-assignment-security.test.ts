@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { acquireTeacherSaveLock } from '../components/admin/AdminTeachersView';
-import { teacherClassRelationKey } from '../repositories/google/GoogleSheetsDataStore';
+import { teacherClassRelationKey } from '../repositories/supabase/SupabaseDataStore';
 
 describe('teacher-class assignment security', () => {
   it('uses organization, teacher, class, and subject as the duplicate identity', () => {
@@ -35,14 +35,6 @@ describe('teacher-class assignment security', () => {
     expect(acquireTeacherSaveLock(lock)).toBe(true);
   });
 
-  it('prevents Apps Script relation reads and writes', () => {
-    const code = readFileSync(resolve(process.cwd(), 'Code.gs'), 'utf8');
-    expect(code).toContain('if (body.entity === "OgretmenSinifIliskileri")');
-    expect(code).not.toContain('createTeacherClassRelationRecord');
-    expect(code).not.toContain('listRecords("OgretmenSinifIliskileri")');
-    expect(code).not.toContain('getSheet("OgretmenSinifIliskileri")');
-  });
-
   it('guards class relation creation and removal to active institute admins', () => {
     const appContext = readFileSync(resolve(process.cwd(), 'src/context/AppContext.tsx'), 'utf8');
     const createStart = appContext.indexOf('const assignTeacherToClass = async');
@@ -64,12 +56,12 @@ describe('teacher-class assignment security', () => {
     const removeEnd = appContext.indexOf('// RBAC and Teacher Scope', removeStart);
 
     expect(appContext.slice(createStart, createEnd))
-      .toContain('googleSheetsDataStore.teacherClassRelations.create(newRel)');
+      .toContain('supabaseDataStore.teacherClassRelations.create(newRel)');
     expect(appContext.slice(createStart, createEnd))
       .not.toContain('? await dataStore.teacherClassRelations.create(newRel)');
     expect(appContext.slice(removeStart, removeEnd))
-      .toContain('googleSheetsDataStore.teacherClassRelations.delete(relationId)');
+      .toContain('supabaseDataStore.teacherClassRelations.delete(relationId)');
     expect(appContext)
-      .toContain('googleSheetsDataStore.teacherClassRelations.getAllFresh()');
+      .toContain('supabaseDataStore.teacherClassRelations.getAllFresh()');
   });
 });

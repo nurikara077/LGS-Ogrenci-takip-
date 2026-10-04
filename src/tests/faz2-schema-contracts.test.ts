@@ -1,77 +1,8 @@
 import { describe, it, expect } from 'vitest';
-import { SHEETS_SCHEMA, MIGRATION_DEPENDENCY_SEQUENCE } from '../schema/sheetsSchema';
 import { calculateBookProgress } from '../utils/bookProgress';
 import { hashPassword, verifyPassword, timingSafeEqual } from '../utils/cryptoUtils';
 
-describe('FAZ 2: Google Sheets Schema, Contracts & Security Tests', () => {
-  describe('1. Google Sheets Schema & Dependency Integrity', () => {
-    const requiredSheets = [
-      'Organization',
-      'Users',
-      'TeacherProfiles',
-      'StudentProfiles',
-      'TeacherStudentRelations',
-      'TeacherClassRelations',
-      'Classes',
-      'Subjects',
-      'Resources',
-      'ResourceTopics',
-      'TeacherResources',
-      'StudentResources',
-      'StudentCompletedPages',
-      'WeeklyPlans',
-      'DailyTasks',
-      'StudyRecords',
-      'Notifications',
-      'AuditLogs',
-      'AppSettings',
-    ];
-
-    it('Tüm 19 zorunlu sayfa şemada eksiksiz tanımlanmalıdır', () => {
-      const definedSheets = Object.keys(SHEETS_SCHEMA);
-      expect(definedSheets.length).toBe(19);
-      requiredSheets.forEach((sheet) => {
-        expect(definedSheets).toContain(sheet);
-        expect(SHEETS_SCHEMA[sheet].primaryKey).toBeDefined();
-        expect(SHEETS_SCHEMA[sheet].columns.length).toBeGreaterThan(0);
-      });
-    });
-
-    it('Migration topological dependency sırası 19 sayfayı eksiksiz ve doğru sırada içermelidir', () => {
-      expect(MIGRATION_DEPENDENCY_SEQUENCE.length).toBe(19);
-      // Organization first
-      expect(MIGRATION_DEPENDENCY_SEQUENCE[0]).toBe('Organization');
-      // Users before profiles
-      expect(MIGRATION_DEPENDENCY_SEQUENCE.indexOf('Users')).toBeLessThan(
-        MIGRATION_DEPENDENCY_SEQUENCE.indexOf('TeacherProfiles')
-      );
-      expect(MIGRATION_DEPENDENCY_SEQUENCE.indexOf('Users')).toBeLessThan(
-        MIGRATION_DEPENDENCY_SEQUENCE.indexOf('StudentProfiles')
-      );
-      // Profiles before relations
-      expect(MIGRATION_DEPENDENCY_SEQUENCE.indexOf('TeacherProfiles')).toBeLessThan(
-        MIGRATION_DEPENDENCY_SEQUENCE.indexOf('TeacherStudentRelations')
-      );
-      expect(MIGRATION_DEPENDENCY_SEQUENCE.indexOf('StudentProfiles')).toBeLessThan(
-        MIGRATION_DEPENDENCY_SEQUENCE.indexOf('TeacherStudentRelations')
-      );
-      // Resources before topics & student resources
-      expect(MIGRATION_DEPENDENCY_SEQUENCE.indexOf('Resources')).toBeLessThan(
-        MIGRATION_DEPENDENCY_SEQUENCE.indexOf('ResourceTopics')
-      );
-      expect(MIGRATION_DEPENDENCY_SEQUENCE.indexOf('Resources')).toBeLessThan(
-        MIGRATION_DEPENDENCY_SEQUENCE.indexOf('StudentResources')
-      );
-      // Tasks before StudyRecords
-      expect(MIGRATION_DEPENDENCY_SEQUENCE.indexOf('DailyTasks')).toBeLessThan(
-        MIGRATION_DEPENDENCY_SEQUENCE.indexOf('StudyRecords')
-      );
-      // StudyRecords before StudentCompletedPages
-      expect(MIGRATION_DEPENDENCY_SEQUENCE.indexOf('StudyRecords')).toBeLessThan(
-        MIGRATION_DEPENDENCY_SEQUENCE.indexOf('StudentCompletedPages')
-      );
-    });
-  });
+describe('Progress and password security contracts', () => {
 
   describe('2. Book Progress Calculation Engine (totalPages Rule)', () => {
     it('240 sayfalık kitabın 1-40 sayfaları atanıp 20 sayfa tamamlandığında ilerleme %50 DEĞİL, %8.3 olmalıdır', () => {

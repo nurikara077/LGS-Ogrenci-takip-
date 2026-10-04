@@ -165,7 +165,7 @@ export class LocalStorageDataStore implements IDataStore {
         {
           key: 'data_store_provider',
           value: 'LOCAL_STORAGE',
-          description: 'Aktif Veri Kaynağı (LOCAL_STORAGE / GOOGLE_SHEETS)',
+          description: 'Aktif Veri Kaynağı (LOCAL_STORAGE / SUPABASE)',
           updatedAt: '2026-01-01T00:00:00Z',
         },
       ]

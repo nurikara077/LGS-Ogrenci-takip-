@@ -1,9 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   extractRows,
-  GOOGLE_SHEETS_READ_CACHE_TTL_MS,
-  GoogleSheetsDataStore,
-} from '../repositories/google/GoogleSheetsDataStore';
+  SUPABASE_READ_CACHE_TTL_MS,
+  SupabaseDataStore,
+} from '../repositories/supabase/SupabaseDataStore';
 import { LocalStorageDataStore } from '../repositories/local/LocalStorageDataStore';
 
 function response(body: unknown, ok = true) {
@@ -13,7 +13,7 @@ function response(body: unknown, ok = true) {
   });
 }
 
-describe('GoogleSheetsDataStore', () => {
+describe('SupabaseDataStore', () => {
   const fallback = {} as LocalStorageDataStore;
 
   it.each([
@@ -39,7 +39,7 @@ describe('GoogleSheetsDataStore', () => {
         classes: [], subjects: [], resources: [], resourceTopics: [], teacherClassRelations: rows,
       }});
     }));
-    const store = new GoogleSheetsDataStore(fallback);
+    const store = new SupabaseDataStore(fallback);
     const load = () => kind === 'initial' ? store.getInitialSnapshot(scope) : store.getScopedSnapshot(scope);
     const stale = load();
     if (operation === 'create') await store.teacherClassRelations.create(relation);
@@ -57,7 +57,7 @@ describe('GoogleSheetsDataStore', () => {
     vi.restoreAllMocks();
   });
 
-  it('Apps Script iç içe liste yanıtlarını da satır dizisine dönüştürür', () => {
+  it('retired transport iç içe liste yanıtlarını da satır dizisine dönüştürür', () => {
     expect(extractRows({ success: true, result: { rows: [{ id: 'student-1' }] } }))
       .toEqual([{ id: 'student-1' }]);
   });
@@ -65,7 +65,7 @@ describe('GoogleSheetsDataStore', () => {
   it('Kurumlar listesini mevcut Organization modeline dönüştürür', async () => {
     const fetchMock = vi.fn(() => response({ success: true, data: [{ id: 'org-1', ad: 'Tarhan Koleji', kod: 'TARHAN' }] }));
     vi.stubGlobal('fetch', fetchMock);
-    const store = new GoogleSheetsDataStore(fallback);
+    const store = new SupabaseDataStore(fallback);
 
     await expect(store.organizations.getAll()).resolves.toEqual([{
       id: 'org-1',
@@ -74,7 +74,7 @@ describe('GoogleSheetsDataStore', () => {
       logoUrl: undefined,
       createdAt: '1970-01-01T00:00:00.000Z',
     }]);
-    expect(fetchMock).toHaveBeenCalledWith('/api/sheets', expect.objectContaining({
+    expect(fetchMock).toHaveBeenCalledWith('/api/data', expect.objectContaining({
       method: 'POST',
       body: JSON.stringify({ action: 'list', entity: 'Kurumlar' }),
     }));
@@ -102,7 +102,7 @@ describe('GoogleSheetsDataStore', () => {
       return response({success: true, data: action === 'study-record-list' ? [record] : record});
     });
     vi.stubGlobal('fetch', fetchMock);
-    const store = new GoogleSheetsDataStore(fallback);
+    const store = new SupabaseDataStore(fallback);
 
     await expect(store.studyRecords.getAll()).resolves.toMatchObject([{id: 'record-1', recordDate: '2026-10-01'}]);
     await expect(store.studyRecords.getById('record-1')).resolves.toMatchObject({id: 'record-1'});
@@ -157,7 +157,7 @@ describe('GoogleSheetsDataStore', () => {
       },
     }));
     vi.stubGlobal('fetch', fetchMock);
-    const store = new GoogleSheetsDataStore(fallback);
+    const store = new SupabaseDataStore(fallback);
 
     await expect(store.getScopedSnapshot(scope)).resolves.toMatchObject({
       completedPagesSource: 'SUPABASE',
@@ -198,7 +198,7 @@ describe('GoogleSheetsDataStore', () => {
       }],
     }));
     vi.stubGlobal('fetch', fetchMock);
-    const store = new GoogleSheetsDataStore(fallback);
+    const store = new SupabaseDataStore(fallback);
 
     await expect(store.studentCompletedPages.getAll()).resolves.toMatchObject([{
       studentResourceId: 'assignment-1',
@@ -213,7 +213,7 @@ describe('GoogleSheetsDataStore', () => {
       completedAt: '2026-10-01T18:00:00.000Z',
     })).rejects.toThrow('create işlemi henüz desteklenmiyor');
     expect(fetchMock).toHaveBeenCalledOnce();
-    expect(fetchMock).toHaveBeenCalledWith('/api/sheets', expect.objectContaining({
+    expect(fetchMock).toHaveBeenCalledWith('/api/data', expect.objectContaining({
       body: JSON.stringify({action: 'completed-page-list'}),
     }));
   });
@@ -242,7 +242,7 @@ describe('GoogleSheetsDataStore', () => {
       },
     }));
     vi.stubGlobal('fetch', fetchMock);
-    const store = new GoogleSheetsDataStore(fallback);
+    const store = new SupabaseDataStore(fallback);
 
     await expect(store.getInitialSnapshot()).resolves.toMatchObject({
       organizations: [{ id: 'org-1' }],
@@ -264,7 +264,7 @@ describe('GoogleSheetsDataStore', () => {
       }],
     });
     expect(fetchMock).toHaveBeenCalledTimes(1);
-    expect(fetchMock).toHaveBeenCalledWith('/api/sheets', expect.objectContaining({
+    expect(fetchMock).toHaveBeenCalledWith('/api/data', expect.objectContaining({
       body: JSON.stringify({ action: 'snapshot' }),
     }));
   });
@@ -290,7 +290,7 @@ describe('GoogleSheetsDataStore', () => {
       }))
       .mockImplementationOnce(() => response({ success: true, data: { success: true } }));
     vi.stubGlobal('fetch', fetchMock);
-    const store = new GoogleSheetsDataStore(fallback);
+    const store = new SupabaseDataStore(fallback);
     const assignment = {
       id: 'sr-1', studentId: 'sp-1', resourceId: 'resource-1', assignedByTeacherId: 'tp-1',
       assignedStartPage: 1, assignedEndPage: 10, status: 'ACTIVE' as const, assignedAt: '2026-09-13T00:00:00.000Z',
@@ -300,7 +300,7 @@ describe('GoogleSheetsDataStore', () => {
     await expect(store.studentResources.update('sr-1', { assignedStartPage: 2, assignedEndPage: 12 })).resolves.toMatchObject({ assignedStartPage: 2, assignedEndPage: 12 });
     await expect(store.studentResources.delete('sr-1')).resolves.toBe(true);
 
-    expect(fetchMock).toHaveBeenNthCalledWith(1, '/api/sheets', expect.objectContaining({
+    expect(fetchMock).toHaveBeenNthCalledWith(1, '/api/data', expect.objectContaining({
       body: JSON.stringify({
         action: 'student-resource-batch-create',
         data: {
@@ -317,10 +317,10 @@ describe('GoogleSheetsDataStore', () => {
         },
       }),
     }));
-    expect(fetchMock).toHaveBeenNthCalledWith(2, '/api/sheets', expect.objectContaining({
+    expect(fetchMock).toHaveBeenNthCalledWith(2, '/api/data', expect.objectContaining({
       body: JSON.stringify({ action: 'update', entity: 'OgrenciKaynakAtamalari', id: 'sr-1', data: { assignedStartPage: 2, assignedEndPage: 12 } }),
     }));
-    expect(fetchMock).toHaveBeenNthCalledWith(3, '/api/sheets', expect.objectContaining({
+    expect(fetchMock).toHaveBeenNthCalledWith(3, '/api/data', expect.objectContaining({
       body: JSON.stringify({ action: 'delete', entity: 'OgrenciKaynakAtamalari', id: 'sr-1' }),
     }));
   });
@@ -344,11 +344,11 @@ describe('GoogleSheetsDataStore', () => {
       },
     }));
     vi.stubGlobal('fetch', fetchMock);
-    const store = new GoogleSheetsDataStore(fallback);
+    const store = new SupabaseDataStore(fallback);
 
     await expect(store.studentResources.create({ ...existing, id: undefined })).resolves.toMatchObject({ id: 'sr-existing' });
     expect(fetchMock).toHaveBeenCalledOnce();
-    expect(fetchMock).toHaveBeenCalledWith('/api/sheets', expect.objectContaining({
+    expect(fetchMock).toHaveBeenCalledWith('/api/data', expect.objectContaining({
       body: JSON.stringify({
         action: 'student-resource-batch-create',
         data: {
@@ -369,7 +369,7 @@ describe('GoogleSheetsDataStore', () => {
 
   it('OgrenciKaynakAtamalari create başarısızsa başarılı kayıt sonucu üretmez', async () => {
     vi.stubGlobal('fetch', vi.fn(() => response({ success: false, error: 'Sheets write failed' }, false)));
-    const store = new GoogleSheetsDataStore(fallback);
+    const store = new SupabaseDataStore(fallback);
 
     await expect(store.studentResources.create({
       id: 'sr-failed',
@@ -406,7 +406,7 @@ describe('GoogleSheetsDataStore', () => {
     };
     const fetchMock = vi.fn(() => response({success: true, data: result}));
     vi.stubGlobal('fetch', fetchMock);
-    const store = new GoogleSheetsDataStore(fallback);
+    const store = new SupabaseDataStore(fallback);
 
     await expect(store.studentResources.createBatch('resource-1', ['sp-1'], {
       organizationId: 'forged-org',
@@ -422,7 +422,7 @@ describe('GoogleSheetsDataStore', () => {
     }, 'forged-actor')).resolves.toEqual(result);
 
     expect(fetchMock).toHaveBeenCalledOnce();
-    expect(fetchMock).toHaveBeenCalledWith('/api/sheets', expect.objectContaining({
+    expect(fetchMock).toHaveBeenCalledWith('/api/data', expect.objectContaining({
       method: 'POST',
       body: JSON.stringify({
         action: 'student-resource-batch-create',
@@ -453,7 +453,7 @@ describe('GoogleSheetsDataStore', () => {
       return response({ success: true, data: snapshot });
     });
     vi.stubGlobal('fetch', fetchMock);
-    const store = new GoogleSheetsDataStore(fallback);
+    const store = new SupabaseDataStore(fallback);
 
     const first = store.getInitialSnapshot();
     const second = store.getInitialSnapshot();
@@ -477,7 +477,7 @@ describe('GoogleSheetsDataStore', () => {
       .mockImplementationOnce(() => response({ success: true, data: { id: 'user-2', email: 'two@example.com', fullName: 'Two', role: 'STUDENT' } }))
       .mockImplementationOnce(() => response({ success: true, data: secondSnapshot }));
     vi.stubGlobal('fetch', fetchMock);
-    const store = new GoogleSheetsDataStore(fallback);
+    const store = new SupabaseDataStore(fallback);
 
     await store.getInitialSnapshot();
     await store.users.create({ id: 'user-2', email: 'two@example.com', fullName: 'Two', role: 'STUDENT', createdAt: '2026-09-13T00:00:00.000Z', isActive: true });
@@ -495,7 +495,7 @@ describe('GoogleSheetsDataStore', () => {
       },
     }));
     vi.stubGlobal('fetch', fetchMock);
-    const store = new GoogleSheetsDataStore(fallback);
+    const store = new SupabaseDataStore(fallback);
 
     await expect(store.getInitialSnapshot()).resolves.toMatchObject({ studentResources: undefined });
   });
@@ -508,7 +508,7 @@ describe('GoogleSheetsDataStore', () => {
       return response({ success: true, data: [{ id: 'org-1', ad: 'Tarhan Koleji', kod: 'TARHAN' }] });
     });
     vi.stubGlobal('fetch', fetchMock);
-    const store = new GoogleSheetsDataStore(fallback);
+    const store = new SupabaseDataStore(fallback);
 
     const first = store.organizations.getAll();
     const second = store.organizations.getAll();
@@ -522,7 +522,7 @@ describe('GoogleSheetsDataStore', () => {
   it('başarılı getAll sonrası TTL içinde memory cache kullanır', async () => {
     const fetchMock = vi.fn(() => response({ success: true, data: [{ id: 'org-1', ad: 'Tarhan Koleji', kod: 'TARHAN' }] }));
     vi.stubGlobal('fetch', fetchMock);
-    const store = new GoogleSheetsDataStore(fallback);
+    const store = new SupabaseDataStore(fallback);
 
     await store.organizations.getAll();
     await store.organizations.getAll();
@@ -535,10 +535,10 @@ describe('GoogleSheetsDataStore', () => {
     try {
       const fetchMock = vi.fn(() => response({ success: true, data: [{ id: 'org-1', ad: 'Tarhan Koleji', kod: 'TARHAN' }] }));
       vi.stubGlobal('fetch', fetchMock);
-      const store = new GoogleSheetsDataStore(fallback);
+      const store = new SupabaseDataStore(fallback);
 
       await store.organizations.getAll();
-      vi.advanceTimersByTime(GOOGLE_SHEETS_READ_CACHE_TTL_MS);
+      vi.advanceTimersByTime(SUPABASE_READ_CACHE_TTL_MS);
       await store.organizations.getAll();
 
       expect(fetchMock).toHaveBeenCalledTimes(2);
@@ -553,7 +553,7 @@ describe('GoogleSheetsDataStore', () => {
       .mockImplementationOnce(() => response({ success: true, data: { id: 'user-2', email: 'two@example.com', fullName: 'Two', role: 'STUDENT' } }))
       .mockImplementationOnce(() => response({ success: true, data: [{ id: 'user-1', email: 'one@example.com' }, { id: 'user-2', email: 'two@example.com', fullName: 'Two', role: 'STUDENT' }] }));
     vi.stubGlobal('fetch', fetchMock);
-    const store = new GoogleSheetsDataStore(fallback);
+    const store = new SupabaseDataStore(fallback);
 
     await store.users.getAll();
     await store.users.create({ email: 'two@example.com', fullName: 'Two', role: 'STUDENT', createdAt: '2026-09-13T00:00:00.000Z', isActive: true });
@@ -568,7 +568,7 @@ describe('GoogleSheetsDataStore', () => {
       .mockImplementationOnce(() => response({ success: true, data: { id: 'sp-1', userId: 'u-1', notes: 'Güncel' } }))
       .mockImplementationOnce(() => response({ success: true, data: [{ id: 'sp-1', userId: 'u-1', notes: 'Güncel' }] }));
     vi.stubGlobal('fetch', fetchMock);
-    const store = new GoogleSheetsDataStore(fallback);
+    const store = new SupabaseDataStore(fallback);
 
     await store.studentProfiles.getAll();
     await store.studentProfiles.update('sp-1', { notes: 'Güncel' });
@@ -583,7 +583,7 @@ describe('GoogleSheetsDataStore', () => {
       .mockImplementationOnce(() => response({ success: true, data: { success: true } }))
       .mockImplementationOnce(() => response({ success: true, data: [] }));
     vi.stubGlobal('fetch', fetchMock);
-    const store = new GoogleSheetsDataStore(fallback);
+    const store = new SupabaseDataStore(fallback);
 
     await store.teacherProfiles.getAll();
     await store.teacherProfiles.delete('tp-1');
@@ -597,7 +597,7 @@ describe('GoogleSheetsDataStore', () => {
       .mockImplementationOnce(() => response({ success: true, data: [{ id: 'class-1', kurumId: 'org-1', sinifAdi: '8-A', sinifSeviyesi: 8, akademikYil: '2026-2027' }] }))
       .mockImplementationOnce(() => response({ success: true, data: [{ id: 'subject-1', name: 'Matematik', code: 'MAT' }] }));
     vi.stubGlobal('fetch', fetchMock);
-    const store = new GoogleSheetsDataStore(fallback);
+    const store = new SupabaseDataStore(fallback);
 
     await store.classes.getAll();
     await store.subjects.getAll();
@@ -612,9 +612,9 @@ describe('GoogleSheetsDataStore', () => {
       .mockImplementationOnce(() => Promise.reject(new TypeError('network failure')))
       .mockImplementationOnce(() => response({ success: true, data: [{ id: 'org-1', ad: 'Tarhan Koleji', kod: 'TARHAN' }] }));
     vi.stubGlobal('fetch', fetchMock);
-    const store = new GoogleSheetsDataStore(fallback);
+    const store = new SupabaseDataStore(fallback);
 
-    await expect(store.organizations.getAll()).rejects.toThrow('Google Sheets servisine ulaşılamadı');
+    await expect(store.organizations.getAll()).rejects.toThrow('Veri servisine ulaşılamadı');
     await expect(store.organizations.getAll()).resolves.toHaveLength(1);
 
     expect(fetchMock).toHaveBeenCalledTimes(2);
@@ -641,7 +641,7 @@ describe('GoogleSheetsDataStore', () => {
         }]
       }));
     vi.stubGlobal('fetch', fetchMock);
-    const store = new GoogleSheetsDataStore(fallback);
+    const store = new SupabaseDataStore(fallback);
 
     await expect(store.classes.getAll()).resolves.toEqual([{
       id: 'class-8b',
@@ -658,10 +658,10 @@ describe('GoogleSheetsDataStore', () => {
       isCustom: false,
     }]);
 
-    expect(fetchMock).toHaveBeenNthCalledWith(1, '/api/sheets', expect.objectContaining({
+    expect(fetchMock).toHaveBeenNthCalledWith(1, '/api/data', expect.objectContaining({
       body: JSON.stringify({ action: 'list', entity: 'Siniflar' }),
     }));
-    expect(fetchMock).toHaveBeenNthCalledWith(2, '/api/sheets', expect.objectContaining({
+    expect(fetchMock).toHaveBeenNthCalledWith(2, '/api/data', expect.objectContaining({
       body: JSON.stringify({ action: 'list', entity: 'Dersler' }),
     }));
   });
@@ -669,7 +669,7 @@ describe('GoogleSheetsDataStore', () => {
   it('Siniflar yazma, Dersler ise salt okunur olarak desteklenir', async () => {
     const fetchMock = vi.fn();
     vi.stubGlobal('fetch', fetchMock);
-    const store = new GoogleSheetsDataStore(fallback);
+    const store = new SupabaseDataStore(fallback);
 
     fetchMock.mockResolvedValueOnce(response({
       success: true,
@@ -688,7 +688,7 @@ describe('GoogleSheetsDataStore', () => {
       gradeLevel: 8,
       academicYear: '2026-2027',
     })).resolves.toMatchObject({ id: 'class-new', name: '8-C' });
-    expect(fetchMock).toHaveBeenCalledWith('/api/sheets', expect.objectContaining({
+    expect(fetchMock).toHaveBeenCalledWith('/api/data', expect.objectContaining({
       body: JSON.stringify({
         action: 'create',
         entity: 'Siniflar',
@@ -709,18 +709,18 @@ describe('GoogleSheetsDataStore', () => {
   it('Ogrenciler update işlemini id ve data ile gönderir', async () => {
     const fetchMock = vi.fn(() => response({ success: true, data: { id: 'sp-1', userId: 'u-1', notes: 'Güncel' } }));
     vi.stubGlobal('fetch', fetchMock);
-    const store = new GoogleSheetsDataStore(fallback);
+    const store = new SupabaseDataStore(fallback);
 
     await expect(store.studentProfiles.update('sp-1', { notes: 'Güncel' })).resolves.toMatchObject({
       id: 'sp-1',
       notes: 'Güncel',
     });
-    expect(fetchMock).toHaveBeenCalledWith('/api/sheets', expect.objectContaining({
+    expect(fetchMock).toHaveBeenCalledWith('/api/data', expect.objectContaining({
       body: JSON.stringify({ action: 'update', entity: 'Ogrenciler', id: 'sp-1', data: { notes: 'Güncel' } }),
     }));
   });
 
-  it('yeni kullanıcı ve öğrenci kayıtlarını ilgili Google Sheets sekmelerine gönderir', async () => {
+  it('yeni kullanıcı ve öğrenci kayıtlarını ilgili Supabase sekmelerine gönderir', async () => {
     const fetchMock = vi.fn()
       .mockImplementationOnce(() => response({
         success: true, data: {
@@ -742,7 +742,7 @@ describe('GoogleSheetsDataStore', () => {
         }
       }));
     vi.stubGlobal('fetch', fetchMock);
-    const store = new GoogleSheetsDataStore(fallback);
+    const store = new SupabaseDataStore(fallback);
 
     await store.users.create({
       id: 'user-student-1',
@@ -760,7 +760,7 @@ describe('GoogleSheetsDataStore', () => {
       organizationId: 'org-1',
     });
 
-    expect(fetchMock).toHaveBeenNthCalledWith(1, '/api/sheets', expect.objectContaining({
+    expect(fetchMock).toHaveBeenNthCalledWith(1, '/api/data', expect.objectContaining({
       body: JSON.stringify({
         action: 'create',
         entity: 'Kullanicilar',
@@ -775,7 +775,7 @@ describe('GoogleSheetsDataStore', () => {
         },
       }),
     }));
-    expect(fetchMock).toHaveBeenNthCalledWith(2, '/api/sheets', expect.objectContaining({
+    expect(fetchMock).toHaveBeenNthCalledWith(2, '/api/data', expect.objectContaining({
       body: JSON.stringify({
         action: 'create',
         entity: 'Ogrenciler',
@@ -803,7 +803,7 @@ describe('GoogleSheetsDataStore', () => {
       .mockImplementationOnce(() => response({ success: true, data: persistedProfile }))
       .mockImplementationOnce(() => response({ success: true, data: [persistedProfile] }));
     vi.stubGlobal('fetch', fetchMock);
-    const store = new GoogleSheetsDataStore(fallback);
+    const store = new SupabaseDataStore(fallback);
 
     await expect(store.teacherProfiles.create({
       id: 'tp-1',
@@ -816,10 +816,10 @@ describe('GoogleSheetsDataStore', () => {
     await expect(store.teacherProfiles.getByUserId('user-teacher-1'))
       .resolves.toEqual(persistedProfile);
 
-    expect(fetchMock).toHaveBeenNthCalledWith(1, '/api/sheets', expect.objectContaining({
+    expect(fetchMock).toHaveBeenNthCalledWith(1, '/api/data', expect.objectContaining({
       body: JSON.stringify({ action: 'list', entity: 'Ogretmenler' }),
     }));
-    expect(fetchMock).toHaveBeenNthCalledWith(2, '/api/sheets', expect.objectContaining({
+    expect(fetchMock).toHaveBeenNthCalledWith(2, '/api/data', expect.objectContaining({
       body: JSON.stringify({
         action: 'create',
         entity: 'Ogretmenler',
@@ -833,7 +833,7 @@ describe('GoogleSheetsDataStore', () => {
         },
       }),
     }));
-    expect(fetchMock).toHaveBeenNthCalledWith(3, '/api/sheets', expect.objectContaining({
+    expect(fetchMock).toHaveBeenNthCalledWith(3, '/api/data', expect.objectContaining({
       body: JSON.stringify({ action: 'list', entity: 'Ogretmenler' }),
     }));
   });
@@ -846,14 +846,14 @@ describe('GoogleSheetsDataStore', () => {
       }]
     }));
     vi.stubGlobal('fetch', fetchMock);
-    const store = new GoogleSheetsDataStore(fallback);
+    const store = new SupabaseDataStore(fallback);
 
     await expect(store.teacherProfiles.create({
       userId: 'user-teacher-1', branchSubjectId: 'sub-fen', branch: 'Fen', isIndependent: false, organizationId: 'kurum-1',
     })).rejects.toThrow('öğretmen profili zaten kayıtlı');
 
     expect(fetchMock).toHaveBeenCalledTimes(1);
-    expect(fetchMock).toHaveBeenCalledWith('/api/sheets', expect.objectContaining({
+    expect(fetchMock).toHaveBeenCalledWith('/api/data', expect.objectContaining({
       body: JSON.stringify({ action: 'list', entity: 'Ogretmenler' }),
     }));
   });
@@ -875,7 +875,7 @@ describe('GoogleSheetsDataStore', () => {
       });
     });
     vi.stubGlobal('fetch', fetchMock);
-    const store = new GoogleSheetsDataStore(fallback);
+    const store = new SupabaseDataStore(fallback);
     const profile = {
       userId: 'user-concurrent', branchSubjectId: 'sub-mat', branch: 'Matematik',
       isIndependent: false, organizationId: 'kurum-1',
@@ -905,7 +905,7 @@ describe('GoogleSheetsDataStore', () => {
       },
     }));
     vi.stubGlobal('fetch', fetchMock);
-    const store = new GoogleSheetsDataStore(fallback);
+    const store = new SupabaseDataStore(fallback);
 
     await expect(store.teacherClassRelations.create({
       id: 'tcr-1',
@@ -918,7 +918,7 @@ describe('GoogleSheetsDataStore', () => {
     })).resolves.toMatchObject({ id: 'tcr-1', teacherId: 'tp-1', classId: 'class-8a', subjectId: 'subject-fen' });
 
     expect(fetchMock).toHaveBeenCalledOnce();
-    expect(fetchMock).toHaveBeenCalledWith('/api/sheets', expect.objectContaining({
+    expect(fetchMock).toHaveBeenCalledWith('/api/data', expect.objectContaining({
       body: JSON.stringify({
         action: 'teacher-class-relation-create',
         data: {
@@ -942,11 +942,11 @@ describe('GoogleSheetsDataStore', () => {
       },
     }));
     vi.stubGlobal('fetch', fetchMock);
-    const store = new GoogleSheetsDataStore(fallback);
+    const store = new SupabaseDataStore(fallback);
 
     await expect(store.teacherClassRelations.delete('tcr-1')).resolves.toBe(true);
     expect(fetchMock).toHaveBeenCalledOnce();
-    expect(fetchMock).toHaveBeenCalledWith('/api/sheets', expect.objectContaining({
+    expect(fetchMock).toHaveBeenCalledWith('/api/data', expect.objectContaining({
       body: JSON.stringify({
         action: 'teacher-class-relation-delete',
         data: {relationId: 'tcr-1'},
@@ -969,7 +969,7 @@ describe('GoogleSheetsDataStore', () => {
       return response({success: true, data: [currentRelation]});
     });
     vi.stubGlobal('fetch', fetchMock);
-    const store = new GoogleSheetsDataStore(fallback);
+    const store = new SupabaseDataStore(fallback);
 
     const staleRead = store.teacherClassRelations.getAll();
     const freshRead = store.teacherClassRelations.getAllFresh();
@@ -1007,7 +1007,7 @@ describe('GoogleSheetsDataStore', () => {
       }}))
       .mockImplementationOnce(() => response({success: true, data: {id: 'task-1', deleted: true}}));
     vi.stubGlobal('fetch', fetchMock);
-    const store = new GoogleSheetsDataStore(fallback);
+    const store = new SupabaseDataStore(fallback);
 
     await expect(store.dailyTasks.create(task)).resolves.toMatchObject({id: 'task-1', taskDate: '2026-10-01'});
     await expect(store.dailyTasks.update('task-1', {
@@ -1022,7 +1022,7 @@ describe('GoogleSheetsDataStore', () => {
       .resolves.toMatchObject({verificationStatus: 'REJECTED'});
     await expect(store.dailyTasks.delete('task-1')).resolves.toBe(true);
 
-    expect(fetchMock).toHaveBeenNthCalledWith(1, '/api/sheets', expect.objectContaining({
+    expect(fetchMock).toHaveBeenNthCalledWith(1, '/api/data', expect.objectContaining({
       body: JSON.stringify({
         action: 'task-create',
         data: {
@@ -1040,17 +1040,17 @@ describe('GoogleSheetsDataStore', () => {
         },
       }),
     }));
-    expect(fetchMock).toHaveBeenNthCalledWith(2, '/api/sheets', expect.objectContaining({
+    expect(fetchMock).toHaveBeenNthCalledWith(2, '/api/data', expect.objectContaining({
       body: JSON.stringify({action: 'task-update', id: 'task-1', data: {description: 'Revize görev'}}),
     }));
-    expect(fetchMock).toHaveBeenNthCalledWith(3, '/api/sheets', expect.objectContaining({
+    expect(fetchMock).toHaveBeenNthCalledWith(3, '/api/data', expect.objectContaining({
       body: expect.stringContaining('"action":"task-update"'),
     }));
     expect(JSON.parse(String((fetchMock.mock.calls[2]?.[1] as RequestInit).body)))
       .toMatchObject({data: {verificationStatus: 'VERIFIED', verifiedBy: 'teacher-user'}});
     expect(JSON.parse(String((fetchMock.mock.calls[3]?.[1] as RequestInit).body)))
       .toMatchObject({data: {verificationStatus: 'REJECTED', verificationNote: 'Tekrar kontrol et.'}});
-    expect(fetchMock).toHaveBeenNthCalledWith(5, '/api/sheets', expect.objectContaining({
+    expect(fetchMock).toHaveBeenNthCalledWith(5, '/api/data', expect.objectContaining({
       body: JSON.stringify({action: 'task-delete', id: 'task-1'}),
     }));
   });
@@ -1075,19 +1075,19 @@ describe('GoogleSheetsDataStore', () => {
       data: {scope, dailyTasks: [task]},
     }));
     vi.stubGlobal('fetch', fetchMock);
-    const store = new GoogleSheetsDataStore(fallback);
+    const store = new SupabaseDataStore(fallback);
 
     await expect(store.getScopedSnapshot(scope)).resolves.toMatchObject({dailyTasks: [{id: 'task-1'}]});
     expect(fetchMock).toHaveBeenCalledOnce();
-    expect(fetchMock).toHaveBeenCalledWith('/api/sheets', expect.objectContaining({
+    expect(fetchMock).toHaveBeenCalledWith('/api/data', expect.objectContaining({
       body: JSON.stringify({action: 'scopedSnapshot', scope}),
     }));
   });
 
-  it('ana yönetici kullanıcısının Google Sheets silinmesini engeller', async () => {
+  it('ana yönetici kullanıcısının Supabase silinmesini engeller', async () => {
     const fetchMock = vi.fn();
     vi.stubGlobal('fetch', fetchMock);
-    const store = new GoogleSheetsDataStore(fallback);
+    const store = new SupabaseDataStore(fallback);
 
     await expect(store.users.delete('admin-nuri-kara')).rejects.toThrow('silinemez');
     expect(fetchMock).not.toHaveBeenCalled();
@@ -1095,7 +1095,7 @@ describe('GoogleSheetsDataStore', () => {
 
   it('geçersiz JSON ve API hatasını anlaşılır Error olarak döndürür', async () => {
     vi.stubGlobal('fetch', vi.fn(() => Promise.resolve({ ok: true, text: () => Promise.resolve('not-json') })));
-    const store = new GoogleSheetsDataStore(fallback);
+    const store = new SupabaseDataStore(fallback);
     await expect(store.organizations.getAll()).rejects.toThrow('geçerli JSON');
 
     vi.stubGlobal('fetch', vi.fn(() => response({ success: false, error: 'Yetkisiz token' }, false)));
