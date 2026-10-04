@@ -496,7 +496,7 @@ export async function createStudentResourceBatch(
   const [profileResult, resourceResult, teacherResult] = await Promise.all([
     supabase
       .from('students')
-      .select('id,organization_id,user_id,is_active')
+      .select('id,organization_id,user_id,is_active,class_id')
       .eq('organization_id', actor.organizationId)
       .in('id', studentIds),
     supabase
@@ -581,11 +581,25 @@ export async function createStudentResourceBatch(
     throw new Error("Student was not found in the ADMIN's organization.");
   }
 
+  const classByStudentId = new Map(profileResult.data.map((row: unknown) => {
+    const record = row as Record<string, unknown>;
+    return [record.id as string, typeof record.class_id === 'string' ? record.class_id : ''] as const;
+  }));
+  const classIds = Array.from(new Set(Array.from(classByStudentId.values()).filter(Boolean)));
+  const classAssignedStudentIds = new Set<string>();
+  if (classIds.length) {
+    const {data: classGrants, error: classError} = await supabase.from('class_resource_assignments')
+      .select('class_id').eq('organization_id', actor.organizationId).eq('resource_id', resourceId)
+      .eq('is_active', true).in('class_id', classIds);
+    if (classError || !Array.isArray(classGrants)) throw new Error('Sınıf kaynak atamaları kontrol edilemedi.');
+    const assignedClassIds = new Set(classGrants.map((grant: {class_id: string}) => grant.class_id));
+    studentIds.forEach((id) => { if (assignedClassIds.has(classByStudentId.get(id) || '')) classAssignedStudentIds.add(id); });
+  }
   const existing = await readActiveAssignments(actor.organizationId, resourceId, studentIds);
   const existingByStudentId = new Map(existing.map((assignment) => [assignment.studentId, assignment]));
   const assignedAt = new Date().toISOString();
   let pendingRows: InsertRow[] = studentIds
-    .filter((studentId) => !existingByStudentId.has(studentId))
+    .filter((studentId) => !existingByStudentId.has(studentId) && !classAssignedStudentIds.has(studentId))
     .map((studentId) => ({
       id: crypto.randomUUID(),
       organization_id: actor.organizationId,
@@ -644,9 +658,9 @@ export async function createStudentResourceBatch(
     .map((studentId) => existingByStudentId.get(studentId)!);
   return {
     createdStudentIds: createdAssignments.map((assignment) => assignment.studentId),
-    skippedStudentIds: skippedAssignments.map((assignment) => assignment.studentId),
+    skippedStudentIds: Array.from(new Set([...skippedAssignments.map((assignment) => assignment.studentId), ...classAssignedStudentIds])),
     createdCount: createdAssignments.length,
-    skippedCount: skippedAssignments.length,
+    skippedCount: new Set([...skippedAssignments.map((assignment) => assignment.studentId), ...classAssignedStudentIds]).size,
     createdAssignments,
     skippedAssignments,
   };

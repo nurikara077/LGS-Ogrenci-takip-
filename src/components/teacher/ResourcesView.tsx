@@ -478,19 +478,12 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({ initialSelectedStu
 
     setIsAssigning(true);
     try {
-      const existingAssignment = studentResources.find((assignment) =>
-        assignment.studentId === selectedStudentIds[0] && assignment.resourceId === activeRes.id && assignment.status === 'ACTIVE');
-      if (existingAssignment) {
-        await updateStudentResource(existingAssignment.id, {
-          assignedStartPage: Number(assignStartPage),
-          assignedEndPage: Number(assignEndPage),
-          targetDate: assignTargetDate || undefined,
-          dailyQuestionTarget: assignDailyTarget ? Number(assignDailyTarget) : undefined,
-          description: assignDescription.trim() || undefined,
-        });
-        setShowAssignModal(false);
-        setDetailTab('assignments');
-        setToastMessage('Öğrencinin kitap ataması güncellendi.');
+      const student = studentProfiles.find((item) => item.id === selectedStudentIds[0]);
+      const alreadyAssigned = studentResources.some((assignment) =>
+        assignment.studentId === selectedStudentIds[0] && assignment.resourceId === activeRes.id && assignment.status !== 'PAUSED')
+        || classResourceAssignments.some((assignment) => assignment.isActive && assignment.resourceId === activeRes.id && assignment.classId === student?.classId);
+      if (alreadyAssigned) {
+        setErrorMessage('Bu öğrenciye kitap zaten atanmış. Yeniden atama yapılamaz. Kapsamı değiştirmek için mevcut atamayı düzenleyin.');
         return;
       }
       const result = await assignResourceToMultipleStudents(activeRes.id, selectedStudentIds, {

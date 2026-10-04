@@ -95,12 +95,13 @@ const row = (studentId: string, overrides: Record<string, unknown> = {}) => ({
   ...overrides,
 });
 
-function queueValidTargets(studentIds: string[]): void {
+function queueValidTargets(studentIds: string[], classIds: string[] = []): void {
   enqueue('students', 'await', {
     data: studentIds.map((id, index) => ({
       id,
       organization_id: 'org-1',
       user_id: `user-${index + 1}`,
+      class_id: classIds[index] || null,
       is_active: true,
     })),
     error: null,
@@ -379,7 +380,7 @@ describe('Supabase student resource assignment batches', () => {
     expect(calls).toContainEqual({
       table: 'students',
       method: 'select',
-      args: ['id,organization_id,user_id,is_active'],
+      args: ['id,organization_id,user_id,is_active,class_id'],
     });
     expect(calls).toContainEqual({
       table: 'resources',
@@ -417,7 +418,7 @@ describe('Supabase student resource assignment batches', () => {
     expect(calls).toContainEqual({
       table: 'students',
       method: 'select',
-      args: ['id,organization_id,user_id,is_active'],
+      args: ['id,organization_id,user_id,is_active,class_id'],
     });
     expect(calls).toContainEqual({
       table: 'users',
@@ -672,5 +673,32 @@ describe('Supabase student resource assignment batches', () => {
       ? [expectUniqueViolationDiagnostic(), ...stages.slice(1).map(expectSafeDiagnostic)]
       : stages.map(expectSafeDiagnostic);
     expect(logSpy.mock.calls).toEqual(expectedLogs);
+  });
+});
+
+
+describe('class and individual book deduplication', () => {
+  it('skips a student whose class already has the book without creating an individual row', async () => {
+    queueValidTargets(['student-1'], ['class-a']);
+    enqueue('class_resource_assignments', 'await', {data:[{class_id:'class-a'}], error:null});
+    queueActiveAssignments([]);
+    const result = await createStudentResourceBatch('session-admin', input(['student-1']));
+    expect(result).toMatchObject({createdCount:0, skippedCount:1, skippedStudentIds:['student-1'], createdAssignments:[]});
+    expect(calls.some(call => call.table === 'student_resource_assignments' && call.method === 'insert')).toBe(false);
+    expect(calls).toContainEqual({table:'class_resource_assignments', method:'eq', args:['organization_id','org-1']});
+    expect(calls).toContainEqual({table:'class_resource_assignments', method:'eq', args:['resource_id','resource-1']});
+    expect(calls).toContainEqual({table:'class_resource_assignments', method:'eq', args:['is_active',true]});
+  });
+  it('creates only the missing grant in a mixed batch with individual and class duplicates', async () => {
+    queueValidTargets(['student-1','student-2','student-3'], ['class-a','class-b','class-c']);
+    enqueue('class_resource_assignments', 'await', {data:[{class_id:'class-b'}], error:null});
+    queueActiveAssignments([row('student-1')]);
+    enqueue('student_resource_assignments', 'await', {data:[row('student-3')], error:null});
+    const result = await createStudentResourceBatch('session-admin', input(['student-1','student-2','student-3']));
+    expect(result.createdStudentIds).toEqual(['student-3']);
+    expect(result.skippedStudentIds.sort()).toEqual(['student-1','student-2']);
+    const insert = calls.find(call => call.table === 'student_resource_assignments' && call.method === 'insert');
+    expect(insert?.args[0]).toHaveLength(1);
+    expect(insert?.args[0]).toMatchObject([{student_id:'student-3'}]);
   });
 });

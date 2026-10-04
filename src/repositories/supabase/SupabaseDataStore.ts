@@ -825,6 +825,7 @@ class SupabaseStudentResourceRepository extends SupabaseRepository<StudentResour
         '',
       );
       const assignment = result.createdAssignments[0] ?? result.skippedAssignments[0];
+      if (!assignment && result.skippedStudentIds.includes(item.studentId)) throw new Error('Bu öğrenciye kitap sınıfı üzerinden zaten atanmış. Yeniden atama yapılamaz.');
       if (!assignment) throw new Error('Öğrenci kaynak ataması oluşturulamadı.');
       return assignment;
     } finally {

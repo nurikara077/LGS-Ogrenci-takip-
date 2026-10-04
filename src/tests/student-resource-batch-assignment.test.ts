@@ -29,7 +29,7 @@ describe('student resource batch assignment contract', () => {
 
   it('validates tenant-owned students and resources and persists assignments in Supabase', () => {
     expect(supabaseRepository).toContain(".from('students')");
-    expect(supabaseRepository).toContain(".select('id,organization_id,user_id,is_active')");
+    expect(supabaseRepository).toContain(".select('id,organization_id,user_id,is_active,class_id')");
     expect(supabaseRepository).toContain(".in('id', studentIds)");
     expect(supabaseRepository).toContain(".from('users')");
     expect(supabaseRepository).toContain(".eq('organization_id', actor.organizationId)");
