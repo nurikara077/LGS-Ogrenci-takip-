@@ -386,39 +386,21 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         .json({success: false, error: 'Teacher-student relations read failed.'});
     }
 
-    let scopedWeeklyPlans: Awaited<ReturnType<typeof listSupabaseWeeklyPlans>>;
-    let scopedAuditLogs: Awaited<ReturnType<typeof listSupabaseAuditLogs>>;
-    let scopedTasks: Awaited<ReturnType<typeof listSupabaseDailyTasks>>;
-    let scopedStudyRecords: Awaited<ReturnType<typeof listSupabaseStudyRecords>>;
-    let scopedCompletedPages: Awaited<ReturnType<typeof listSupabaseCompletedPages>>;
-    let scopedNotificationResult: {notifications?: Awaited<ReturnType<typeof listSupabaseNotifications>>; failed?: boolean};
-    try {
-      [
-        scopedWeeklyPlans,
-        scopedAuditLogs,
-        scopedTasks,
-        scopedStudyRecords,
-        scopedCompletedPages,
-        scopedNotificationResult,
-      ] = await Promise.all([
-        listSupabaseWeeklyPlans(actorId),
-        listSupabaseAuditLogs(actorId),
-        listSupabaseDailyTasks(actorId),
-        listSupabaseStudyRecords(actorId),
-        listSupabaseCompletedPages(actorId),
-        listSupabaseNotifications(actorId)
-          .then((notifications) => ({notifications}))
-          .catch(() => ({notifications: undefined, failed: true})),
-      ]);
-    } catch (error) {
-      return res.status(error instanceof SupabaseActorAuthenticationError ? 403 : 502)
-        .json({success: false, error: 'Rol bazlı özet verisi okunamadı.'});
+    const collections = [
+      ['weeklyPlans', () => listSupabaseWeeklyPlans(actorId)],
+      ['auditLogs', () => listSupabaseAuditLogs(actorId)],
+      ['dailyTasks', () => listSupabaseDailyTasks(actorId)],
+      ['studyRecords', () => listSupabaseStudyRecords(actorId)],
+      ['studentCompletedPages', () => listSupabaseCompletedPages(actorId)],
+      ['notifications', () => listSupabaseNotifications(actorId)],
+    ] as const;
+    const results = await Promise.allSettled(collections.map(([, read]) => read()));
+    const failedCollections = results.flatMap((result, index) => result.status === 'rejected' ? [collections[index][0]] : []);
+    if (failedCollections.length) {
+      console.error('SCOPED_SNAPSHOT_READ_FAILED', {failedCollections});
+      return res.status(502).json({success:false, error:`Rol bazlı özet verisi okunamadı: ${failedCollections.join(', ')}.`, failedCollections});
     }
-    if (scopedNotificationResult.failed) {
-      console.error('SCOPED_SNAPSHOT_READ_FAILED');
-      return res.status(502).json({success: false, error: 'Rol bazlı özet verisi okunamadı.'});
-    }
-
+    const [scopedWeeklyPlans, scopedAuditLogs, scopedTasks, scopedStudyRecords, scopedCompletedPages, scopedNotifications] = results.map((result) => result.status === 'fulfilled' ? result.value : []);
     return res.status(200).json({
       success: true,
       data: {
@@ -430,7 +412,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         studyRecords: scopedStudyRecords ?? [],
         studentCompletedPages: scopedCompletedPages ?? [],
         completedPagesSource: 'SUPABASE',
-        notifications: scopedNotificationResult.notifications ?? [],
+        notifications: scopedNotifications ?? [],
         appSettings: [],
         weeklyPlans: scopedWeeklyPlans ?? [],
         auditLogs: scopedAuditLogs ?? [],
