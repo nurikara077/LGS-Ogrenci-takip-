@@ -137,7 +137,6 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({ initialSelectedStu
   const [assignTargetDate, setAssignTargetDate] = useState('');
   const [assignDailyTarget, setAssignDailyTarget] = useState<number | ''>('');
   const [assignDescription, setAssignDescription] = useState('');
-  const [selectedPresetTopicId, setSelectedPresetTopicId] = useState<string>('');
   const [isAssigning, setIsAssigning] = useState(false);
 
 
@@ -411,49 +410,18 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({ initialSelectedStu
   };
 
   // Open Assign Modal with optional preset topic
-  const handleOpenAssignModal = (presetTopic?: ResourceTopic) => {
+  const handleOpenAssignModal = () => {
     if (!activeRes) return;
     setErrorMessage('');
-    if (presetTopic) {
-      setSelectedPresetTopicId(presetTopic.id);
-      setAssignStartPage(presetTopic.startPage);
-      setAssignEndPage(presetTopic.endPage);
-    } else {
-      setSelectedPresetTopicId('');
-      setAssignStartPage(activeRes.startPage);
-      setAssignEndPage(activeRes.endPage);
-    }
+    setAssignStartPage(activeRes.startPage);
+    setAssignEndPage(activeRes.endPage);
     setAssignTargetDate('');
     setAssignDailyTarget('');
     setAssignDescription('');
-    const initialStudentAlreadyAssigned = initialSelectedStudentId
-      ? studentResources.some((assignment) =>
-        assignment.studentId === initialSelectedStudentId
-        && assignment.resourceId === activeRes.id
-        && assignment.status === 'ACTIVE'
-      )
-      : false;
-    setSelectedStudentIds(initialSelectedStudentId && !initialStudentAlreadyAssigned ? [initialSelectedStudentId] : []);
+    setSelectedStudentIds(initialSelectedStudentId ? [initialSelectedStudentId] : []);
     setSelectedClassFilter(studentProfiles.find((sp) => sp.id === initialSelectedStudentId)?.classId || 'ALL');
     setAssignmentTarget('student');
     setShowAssignModal(true);
-  };
-
-  // Handle Preset Topic Selection inside Assign Modal
-  const handleSelectPresetTopic = (topicId: string) => {
-    setSelectedPresetTopicId(topicId);
-    if (!topicId) {
-      if (activeRes) {
-        setAssignStartPage(activeRes.startPage);
-        setAssignEndPage(activeRes.endPage);
-      }
-      return;
-    }
-    const found = activeTopics.find((t) => t.id === topicId);
-    if (found) {
-      setAssignStartPage(found.startPage);
-      setAssignEndPage(found.endPage);
-    }
   };
 
   const handleAssignSubmit = async (e: React.FormEvent) => {
@@ -499,6 +467,21 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({ initialSelectedStu
 
     setIsAssigning(true);
     try {
+      const existingAssignment = studentResources.find((assignment) =>
+        assignment.studentId === selectedStudentIds[0] && assignment.resourceId === activeRes.id && assignment.status === 'ACTIVE');
+      if (existingAssignment) {
+        await updateStudentResource(existingAssignment.id, {
+          assignedStartPage: Number(assignStartPage),
+          assignedEndPage: Number(assignEndPage),
+          targetDate: assignTargetDate || undefined,
+          dailyQuestionTarget: assignDailyTarget ? Number(assignDailyTarget) : undefined,
+          description: assignDescription.trim() || undefined,
+        });
+        setShowAssignModal(false);
+        setDetailTab('assignments');
+        setToastMessage('Öğrencinin kitap ataması güncellendi.');
+        return;
+      }
       const result = await assignResourceToMultipleStudents(activeRes.id, selectedStudentIds, {
         startPage: Number(assignStartPage),
         endPage: Number(assignEndPage),
@@ -910,13 +893,7 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({ initialSelectedStu
                               </div>
                             </div>
                             <div className="flex items-center gap-2 flex-wrap">
-                              {isInstituteAdmin && (<button
-                                onClick={() => handleOpenAssignModal(topic)}
-                                className="px-2 py-1.5 bg-blue-50 hover:bg-blue-100 text-blue-700 rounded-lg text-[11px] font-semibold flex items-center gap-1"
-                                title="Bu konuyu öğrencilere ata"
-                              >
-                                <Users className="w-3 h-3" /> Bu Konuyu Ata
-                              </button>)}
+
                               {isInstituteAdmin && (
                                 <>
                                   <button
@@ -967,13 +944,7 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({ initialSelectedStu
                               </td>
                               <td className="py-3 px-4 text-right">
                                 <div className="inline-flex items-center gap-2">
-                                  {isInstituteAdmin && (<button
-                                    onClick={() => handleOpenAssignModal(topic)}
-                                    className="px-2 py-1 bg-blue-50 hover:bg-blue-100 text-blue-700 rounded-lg text-[11px] font-semibold flex items-center gap-1"
-                                    title="Bu konuyu öğrencilere ata"
-                                  >
-                                    <Users className="w-3 h-3" /> Bu Konuyu Ata
-                                  </button>)}
+
                                   {isInstituteAdmin && (
                                     <>
                                       <button
@@ -1760,26 +1731,11 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({ initialSelectedStu
                   <label className="text-xs font-bold text-slate-900">
                     Öğrenciye Atanacak Sayfa Kapsamı
                   </label>
-                  {activeTopics.length > 0 && (
-                    <span className="text-[11px] text-slate-500">Konudan Hızlı Doldur:</span>
-                  )}
+                  <button type="button" disabled={isAssigning}
+                    onClick={() => { setAssignStartPage(activeRes.startPage); setAssignEndPage(activeRes.endPage); }}
+                    className="text-xs font-bold text-blue-700">Kitabın Tamamını Ata</button>
                 </div>
-
-                {activeTopics.length > 0 && (
-                  <select
-                    value={selectedPresetTopicId}
-                    disabled={isAssigning}
-                    onChange={(e) => handleSelectPresetTopic(e.target.value)}
-                    className="w-full px-3 py-1.5 bg-white border border-slate-200 rounded-lg text-xs"
-                  >
-                    <option value="">Özel Sayfa Aralığı Gir</option>
-                    {activeTopics.map((t) => (
-                      <option key={t.id} value={t.id}>
-                        {t.title} (Sayfa {t.startPage} - {t.endPage})
-                      </option>
-                    ))}
-                  </select>
-                )}
+                <p className="text-xs text-slate-600">Kitabın tamamı: Sayfa {activeRes.startPage} – {activeRes.endPage}</p>
 
                 <div className="grid grid-cols-2 gap-3">
                   <div>
