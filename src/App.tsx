@@ -16,6 +16,7 @@ import { StudentPerformanceView } from './components/student/StudentPerformanceV
 import { InstituteDashboard } from './components/admin/InstituteDashboard';
 import { AdminTeachersView } from './components/admin/AdminTeachersView';
 import { AdminClassesView } from './components/admin/AdminClassesView';
+import { AdminTasksView } from './components/admin/AdminTasksView';
 import { ClassDetailView } from './components/admin/ClassDetailView';
 import { DataManagementView } from './components/admin/DataManagementView';
 import { NotificationsModal } from './components/common/NotificationsModal';
@@ -80,6 +81,7 @@ function MainAppContent() {
   };
 
   const handleOpenPlannerForStudent = (sId: string) => {
+    if (currentUser.role !== 'TEACHER') return;
     setSelectedStudentId(sId);
     setActiveTab('teacher-planner');
   };
@@ -146,7 +148,7 @@ function MainAppContent() {
           />
         )}
 
-        {activeTab === 'teacher-planner' && (
+        {activeTab === 'teacher-planner' && currentUser.role === 'TEACHER' && (
           <WeeklyPlanner initialStudentId={selectedStudentId || undefined} />
         )}
 
@@ -207,7 +209,7 @@ function MainAppContent() {
         )}
 
         {activeTab === 'admin-tasks' && (
-          <TeacherTasksView onSelectStudent={handleSelectStudent} />
+          <AdminTasksView />
         )}
 
         {activeTab === 'admin-reports' && (

@@ -173,13 +173,13 @@ export const StudentDetail: React.FC<StudentDetailProps> = ({
               <BookOpen className="w-4 h-4" />
               Kaynak Ata
             </button>
-            <button
+            {currentUser.role === 'TEACHER' && <button
               onClick={() => onOpenPlanner(student.id)}
               className="inline-flex items-center gap-1.5 px-4 py-2.5 bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold rounded-xl shadow-xs transition-colors"
             >
               <Calendar className="w-4 h-4" />
               Haftalık Programını Aç
-            </button>
+            </button>}
           </div>
         </div>
       </div>

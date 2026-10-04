@@ -1,0 +1,71 @@
+import React, {useMemo, useState} from 'react';
+import {useApp} from '../../context/AppContext';
+import {organizationIdsMatch} from '../../utils/organizationUtils';
+import {getLocalToday} from '../../utils/dateUtils';
+
+export const AdminTasksView: React.FC = () => {
+  const {currentUser, dailyTasks, studentProfiles, teacherProfiles, users, resources, classes, getTaskRealization} = useApp();
+  const [teacherFilter, setTeacherFilter] = useState('ALL');
+  const [approvalFilter, setApprovalFilter] = useState('ALL');
+  const [search, setSearch] = useState('');
+  const today = getLocalToday();
+  const tasks = useMemo(() => dailyTasks.filter(task => {
+    const student = studentProfiles.find(item => item.id === task.studentId);
+    return !task.isDeleted && organizationIdsMatch(task.organizationId ?? student?.organizationId, currentUser.organizationId);
+  }), [dailyTasks, studentProfiles, currentUser.organizationId]);
+  const teacherName = (id: string) => {
+    const profile = teacherProfiles.find(item => item.id === id);
+    return users.find(item => item.id === (profile?.userId ?? id))?.fullName || 'Öğretmen kaydı bulunamadı';
+  };
+  const teacherIds = Array.from(new Set(tasks.map(task => task.teacherId))).sort((a,b) => teacherName(a).localeCompare(teacherName(b), 'tr'));
+  const rows = tasks.filter(task => {
+    if (teacherFilter !== 'ALL' && task.teacherId !== teacherFilter) return false;
+    const approval = getTaskRealization(task.id).verificationStatus;
+    if (approvalFilter !== 'ALL' && approval !== approvalFilter) return false;
+    const student = studentProfiles.find(item => item.id === task.studentId);
+    const name = users.find(item => item.id === student?.userId)?.fullName || '';
+    const resource = resources.find(item => item.id === task.resourceId);
+    return [name, teacherName(task.teacherId), resource?.title, task.description].join(' ').toLocaleLowerCase('tr').includes(search.toLocaleLowerCase('tr'));
+  }).sort((a,b) => (b.startDate || b.taskDate).localeCompare(a.startDate || a.taskDate));
+  if (currentUser.role !== 'INSTITUTE_ADMIN') return null;
+  return <div className="space-y-6">
+    <section className="rounded-2xl border border-slate-200 bg-white p-6">
+      <h1 className="text-2xl font-bold text-slate-900">Tüm Öğretmenlerin Ödevleri</h1>
+      <p className="mt-2 text-sm text-slate-600">Öğretmenlerin verdiği ödevleri ve onay durumlarını toplu olarak izleyin.</p>
+    </section>
+    <section className="rounded-2xl border border-slate-200 bg-white p-4 flex flex-col lg:flex-row gap-3">
+      <input aria-label="Ödevlerde ara" placeholder="Öğrenci, öğretmen, kitap veya ödev ara..." value={search} onChange={e=>setSearch(e.target.value)} className="flex-1 rounded-xl border border-slate-200 px-3 py-2 text-sm" />
+      <select aria-label="Öğretmen filtresi" value={teacherFilter} onChange={e=>setTeacherFilter(e.target.value)} className="rounded-xl border border-slate-200 px-3 py-2 text-sm">
+        <option value="ALL">Tüm Öğretmenler</option>
+        {teacherIds.map(id=><option key={id} value={id}>{teacherName(id)}</option>)}
+      </select>
+      <select aria-label="Onay durumu filtresi" value={approvalFilter} onChange={e=>setApprovalFilter(e.target.value)} className="rounded-xl border border-slate-200 px-3 py-2 text-sm">
+        <option value="ALL">Tüm Onay Durumları</option><option value="VERIFIED">Onaylandı</option><option value="PENDING">Onaylanmadı</option><option value="REJECTED">Yapılmadı olarak işaretlendi</option>
+      </select>
+    </section>
+    <section className="rounded-2xl border border-slate-200 bg-white overflow-hidden">
+      <p className="p-4 text-sm text-slate-600">{rows.length} ödev gösteriliyor / Toplam {tasks.length} ödev</p>
+      {rows.length === 0 ? <p className="p-8 text-center text-slate-500">Seçilen filtrelere uygun ödev bulunamadı.</p> : <div className="overflow-x-auto"><table className="w-full text-left text-sm">
+        <thead className="bg-slate-50 text-xs text-slate-600"><tr>{['Öğretmen','Öğrenci / Sınıf','Kaynak / Ödev','Veriliş','Son Tarih','Gerçekleşme','Onay Durumu'].map(label=><th key={label} className="px-4 py-3">{label}</th>)}</tr></thead>
+        <tbody className="divide-y divide-slate-100">{rows.map(task=>{
+          const student = studentProfiles.find(item=>item.id===task.studentId);
+          const name = users.find(item=>item.id===student?.userId)?.fullName || 'Öğrenci kaydı bulunamadı';
+          const resource = resources.find(item=>item.id===task.resourceId);
+          const calc = getTaskRealization(task.id);
+          const approved = calc.verificationStatus === 'VERIFIED';
+          const rejected = calc.verificationStatus === 'REJECTED';
+          const due = task.dueDate || task.taskDate;
+          return <tr key={task.id}>
+            <td className="px-4 py-4 font-semibold">{teacherName(task.teacherId)}</td>
+            <td className="px-4 py-4">{name}<p className="text-xs text-slate-500">{classes.find(item=>item.id===student?.classId)?.name || 'Bireysel Özel Ders'}</p></td>
+            <td className="px-4 py-4">{resource?.title || 'Kaynak kaydı bulunamadı'}<p className="text-xs text-slate-500">{task.description}</p><p className="text-xs">Sayfa {task.startPage} – {task.endPage}</p></td>
+            <td className="px-4 py-4 whitespace-nowrap">{task.startDate || task.taskDate}</td>
+            <td className="px-4 py-4 whitespace-nowrap">{due}{due < today && !approved && !task.isCompleted && <p className="text-xs text-rose-600">Gecikmiş</p>}</td>
+            <td className="px-4 py-4 whitespace-nowrap">{calc.actualQuestions} / {task.targetQuestionCount || 0} soru<p className="text-xs text-slate-500">{calc.actualMinutes} dakika</p></td>
+            <td className="px-4 py-4"><span className={`rounded-full px-3 py-1 text-xs font-semibold whitespace-nowrap ${approved ? 'bg-emerald-50 text-emerald-700' : rejected ? 'bg-rose-50 text-rose-700' : 'bg-amber-50 text-amber-700'}`}>{approved ? 'Onaylandı' : rejected ? 'Yapılmadı' : 'Onaylanmadı'}</span></td>
+          </tr>;
+        })}</tbody>
+      </table></div>}
+    </section>
+  </div>;
+};
