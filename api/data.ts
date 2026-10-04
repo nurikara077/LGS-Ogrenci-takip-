@@ -398,7 +398,12 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     const failedCollections = results.flatMap((result, index) => result.status === 'rejected' ? [collections[index][0]] : []);
     if (failedCollections.length) {
       console.error('SCOPED_SNAPSHOT_READ_FAILED', {failedCollections});
-      return res.status(502).json({success:false, error:`Rol bazlı özet verisi okunamadı: ${failedCollections.join(', ')}.`, failedCollections});
+      const schemaErrors = results.flatMap((result, index) => {
+        if (result.status !== 'rejected') return [];
+        const cause = result.reason?.cause;
+        return cause && ['42703','42P01','PGRST204','PGRST205'].includes(cause.code) ? [{collection:collections[index][0], code:cause.code, message:String(cause.message).slice(0,300)}] : [];
+      });
+      return res.status(502).json({success:false, schemaErrors, error:`Rol bazlı özet verisi okunamadı: ${failedCollections.join(', ')}.`, failedCollections});
     }
     const [scopedWeeklyPlans, scopedAuditLogs, scopedTasks, scopedStudyRecords, scopedCompletedPages, scopedNotifications] = results.map((result) => result.status === 'fulfilled' ? result.value : []);
     return res.status(200).json({

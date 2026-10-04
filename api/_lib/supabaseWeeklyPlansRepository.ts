@@ -7,7 +7,7 @@ import {teacherClassRelationsForTeacherRead} from './teacherClassRelations.js';
 const PAGE_SIZE = 500;
 const STUDENT_COLUMNS = 'id,organization_id,user_id,class_id,is_active';
 const WEEKLY_PLAN_COLUMNS =
-  'id,student_id,created_by_teacher_id,start_date,end_date,week_number,title,created_at';
+  'id,student_id,start_date,end_date,title,created_at';
 
 type Row = Record<string, unknown>;
 
@@ -217,7 +217,7 @@ async function listPlansForStudentIds(
         .range(offset, offset + PAGE_SIZE - 1);
       if (error) {
         logWeeklyPlanDiagnostic('WEEKLY_PLANS_QUERY', actor, error);
-        throw new Error('Weekly plans read failed.');
+        throw withCause('Weekly plans read failed.', error);
       }
       if (!Array.isArray(data)) {
         const error = new SupabaseWeeklyPlanError('Supabase returned an invalid weekly plan list.');
