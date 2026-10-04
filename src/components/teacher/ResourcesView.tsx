@@ -51,6 +51,7 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({ initialSelectedStu
     teacherProfiles,
     teacherClassRelations,
     classResourceAssignments,
+    classResourceAssignmentsStatus,
     addResource,
     updateResource,
     getResourceDeletionPreview,
@@ -61,7 +62,6 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({ initialSelectedStu
     deleteResourceTopic,
     assignResourceToMultipleStudents,
     assignResourceToClass,
-    getClassResourceAssignments,
     removeClassResourceAssignment,
     teacherStudentRelations,
     updateStudentResource,
@@ -140,7 +140,6 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({ initialSelectedStu
   const [selectedPresetTopicId, setSelectedPresetTopicId] = useState<string>('');
   const [isAssigning, setIsAssigning] = useState(false);
 
-  const [isLoadingClassAssignments, setIsLoadingClassAssignments] = useState(false);
 
   // Edit Student Resource Scope Modal
   const [editingStudentResource, setEditingStudentResource] = useState<StudentResource | null>(null);
@@ -477,7 +476,6 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({ initialSelectedStu
         await assignResourceToClass(activeRes.id, selectedClassFilter);
         setShowAssignModal(false);
         setDetailTab('assignments');
-        void loadClassAssignments();
         setToastMessage('Kaynak sınıfa atandı.');
       } catch (error: any) {
         setErrorMessage(error.message || 'Sınıf ataması kaydedilemedi.');
@@ -575,18 +573,6 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({ initialSelectedStu
       await removeStudentResource(srId);
       setToastMessage('Kaynak ataması kaldırıldı.');
       setTimeout(() => setToastMessage(''), 3000);
-    }
-  };
-
-  const loadClassAssignments = async () => {
-    if (!isInstituteAdmin || !activeRes) return;
-    setIsLoadingClassAssignments(true);
-    try {
-      await getClassResourceAssignments(activeRes.id);
-    } catch (error) {
-      setErrorMessage(error instanceof Error ? error.message : 'Sınıf kaynak atamaları alınamadı.');
-    } finally {
-      setIsLoadingClassAssignments(false);
     }
   };
 
@@ -858,7 +844,6 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({ initialSelectedStu
                 <button
                   onClick={() => {
                     setDetailTab('assignments');
-                    void loadClassAssignments();
                   }}
                   className={`pb-2 text-xs font-bold flex items-center gap-2 border-b-2 transition-colors ${detailTab === 'assignments'
                     ? 'border-blue-600 text-blue-600'
@@ -1025,7 +1010,9 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({ initialSelectedStu
                   {isInstituteAdmin && (
                     <section className="rounded-xl border border-slate-200 p-4 space-y-2">
                       <h3 className="font-bold text-slate-800 text-sm">Sınıf Kaynak Atamaları</h3>
-                      {isLoadingClassAssignments ? (
+                      {classAssignments.length === 0 && classResourceAssignmentsStatus === 'FAILED' ? (
+                        <p className="text-xs text-rose-600">Sınıf atamaları yüklenemedi. Lütfen sayfayı yenileyin.</p>
+                      ) : classAssignments.length === 0 && classResourceAssignmentsStatus !== 'READY' ? (
                         <p className="text-xs text-slate-500">Atamalar yükleniyor...</p>
                       ) : classAssignments.length === 0 ? (
                         <p className="text-xs text-slate-500">Bu kaynak için etkin sınıf ataması yok.</p>

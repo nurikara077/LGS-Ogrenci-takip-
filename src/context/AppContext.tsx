@@ -123,6 +123,7 @@ interface AppContextType {
   resourceTopics: ResourceTopic[];
   studentResources: StudentResource[];
   classResourceAssignments: ClassResourceAssignment[];
+  classResourceAssignmentsStatus?: 'IDLE' | 'LOADING' | 'READY' | 'FAILED';
   studentCompletedPages: StudentCompletedPage[];
   weeklyPlans: WeeklyPlan[];
   dailyTasks: DailyTask[];
@@ -5076,6 +5077,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         resourceTopics,
         studentResources,
         classResourceAssignments,
+        classResourceAssignmentsStatus: IS_SUPABASE_PROVIDER ? scopedBootstrapState : 'READY',
         studentCompletedPages,
         weeklyPlans,
         dailyTasks,
