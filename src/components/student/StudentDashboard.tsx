@@ -1,3 +1,4 @@
+import { getLocalToday, formatFullTurkishDate } from '../../utils/dateUtils';
 import React, { useState } from 'react';
 import { useApp } from '../../context/AppContext';
 import { 
@@ -41,7 +42,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({ onNavigateTa
   const [isRecordModalOpen, setIsRecordModalOpen] = useState(false);
 
   // Today is Pazartesi in current simulation week: 2026-08-31
-  const todayDateStr = '2026-08-31';
+  const todayDateStr = getLocalToday();
 
   // Today's tasks (active on today)
   const todaysTasks = dailyTasks.filter(
@@ -173,7 +174,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({ onNavigateTa
         <div className="p-5 border-b border-slate-100 flex items-center justify-between">
           <div>
             <h2 className="font-bold text-slate-900 text-base">Bugünün Görev Listesi</h2>
-            <p className="text-xs text-slate-500 mt-0.5">31 Ağustos Pazartesi</p>
+            <p className="text-xs text-slate-500 mt-0.5">{formatFullTurkishDate(todayDateStr)}</p>
           </div>
 
           <button

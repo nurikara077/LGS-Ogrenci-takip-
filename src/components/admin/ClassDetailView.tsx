@@ -1,6 +1,6 @@
 import React, { useRef, useState } from 'react';
 import { useApp } from '../../context/AppContext';
-import { CANONICAL_ORGANIZATION_ID } from '../../utils/organizationUtils';
+import { CANONICAL_ORGANIZATION_ID, organizationIdsMatch, isResourceVisibleForOrganization } from '../../utils/organizationUtils';
 import { acquireSubmitLock } from '../../utils/submitLock';
 import { 
   ArrowLeft, 
@@ -24,6 +24,7 @@ interface ClassDetailViewProps {
 
 export const ClassDetailView: React.FC<ClassDetailViewProps> = ({ classId: initialClassId, onBack, onSelectStudent }) => {
   const { 
+    resources, classResourceAssignments, assignResourceToClass, removeClassResourceAssignment, currentUser,
     classes, 
     studentProfiles, 
     teacherProfiles, 
@@ -48,6 +49,27 @@ export const ClassDetailView: React.FC<ClassDetailViewProps> = ({ classId: initi
   const isAssigningRef = useRef(false);
   const isRemovingTeacherRef = useRef(false);
   const [toastMessage, setToastMessage] = useState('');
+
+  const [resourceId, setResourceId] = useState('');
+  const [resourceBusy, setResourceBusy] = useState(false);
+  const resourceLock = useRef(false);
+  const classAssignments = classResourceAssignments.filter((assignment) => assignment.isActive && assignment.classId === selectedClassId && organizationIdsMatch(assignment.organizationId, currentUser.organizationId));
+  const availableResources = resources.filter((resource) => isResourceVisibleForOrganization(resource, currentUser.organizationId) && !resource.isArchived && !resource.isDeleted && resource.status !== 'ARCHIVED' && !classAssignments.some((assignment) => assignment.resourceId === resource.id));
+  const handleClassResource = async (assignmentId?: string) => {
+    if (!acquireSubmitLock(resourceLock)) return;
+    setResourceBusy(true);
+    try {
+      if (assignmentId) await removeClassResourceAssignment(assignmentId);
+      else {
+        if (!resourceId) return;
+        await assignResourceToClass(resourceId, selectedClassId);
+        setResourceId('');
+      }
+      setToastMessage(assignmentId ? 'Kaynak yalnız bu sınıftan kaldırıldı.' : 'Kaynak yalnız bu sınıfa atandı.');
+    } catch (error) {
+      setToastMessage(error instanceof Error ? error.message : 'Kaynak ataması kaydedilemedi.');
+    } finally { resourceLock.current = false; setResourceBusy(false); }
+  };
 
   const currentClass = classes.find((c) => c.id === selectedClassId) || classes[0];
 
@@ -306,6 +328,22 @@ export const ClassDetailView: React.FC<ClassDetailViewProps> = ({ classId: initi
         </div>
       </div>
 
+      <section className="bg-white rounded-2xl border border-slate-200 p-5 space-y-4">
+        <h2 className="font-bold">{currentClass.name} Sınıfına Atanan Kaynaklar</h2>
+        <p className="text-sm text-slate-500">Atamayı kaldırmak yalnız bu sınıfı etkiler. Kitap kütüphanede ve diğer sınıflarda korunur.</p>
+        <div className="flex gap-3">
+          <select aria-label="Sınıfa atanacak kaynak" value={resourceId} onChange={(event) => setResourceId(event.target.value)} disabled={resourceBusy} className="border rounded-xl p-2 flex-1">
+            <option value="">Kaynak seçin</option>
+            {availableResources.map((resource) => <option key={resource.id} value={resource.id}>{resource.title}</option>)}
+          </select>
+          <button disabled={resourceBusy || !resourceId} onClick={() => void handleClassResource()} className="bg-blue-600 text-white rounded-xl px-4 disabled:opacity-50">Bu Sınıfa Ata</button>
+        </div>
+        {classAssignments.length === 0 && <p>Bu sınıfa atanmış kaynak yok.</p>}
+        {classAssignments.map((assignment) => <div key={assignment.id} className="flex items-center justify-between border rounded-xl p-3">
+          <span>{resources.find((resource) => resource.id === assignment.resourceId)?.title || 'Kaynak'}</span>
+          <button disabled={resourceBusy} onClick={() => void handleClassResource(assignment.id)} className="text-rose-600">Yalnız Bu Sınıftan Kaldır</button>
+        </div>)}
+      </section>
       {/* Add Class Modal */}
       {showAddClassModal && (
         <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">

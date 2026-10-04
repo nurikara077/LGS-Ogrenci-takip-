@@ -139,7 +139,7 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({ initialSelectedStu
   const [assignDescription, setAssignDescription] = useState('');
   const [selectedPresetTopicId, setSelectedPresetTopicId] = useState<string>('');
   const [isAssigning, setIsAssigning] = useState(false);
-  const [classAssignments, setClassAssignments] = useState<ClassResourceAssignment[]>([]);
+
   const [isLoadingClassAssignments, setIsLoadingClassAssignments] = useState(false);
 
   // Edit Student Resource Scope Modal
@@ -188,7 +188,8 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({ initialSelectedStu
     .filter((t) => t.resourceId === activeRes?.id)
     .sort((a, b) => a.orderIndex - b.orderIndex);
   const assignedList = studentResources.filter((sr) => sr.resourceId === activeRes?.id);
-  const activeClassAssignments = [...classResourceAssignments, ...classAssignments];
+  const activeClassAssignments = classResourceAssignments;
+  const classAssignments = classResourceAssignments.filter((assignment) => assignment.isActive && assignment.resourceId === activeRes?.id);
 
   const filteredResources = visibleResources.filter((r) => {
     const matchesSearch = r.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -581,7 +582,7 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({ initialSelectedStu
     if (!isInstituteAdmin || !activeRes) return;
     setIsLoadingClassAssignments(true);
     try {
-      setClassAssignments(await getClassResourceAssignments(activeRes.id));
+      await getClassResourceAssignments(activeRes.id);
     } catch (error) {
       setErrorMessage(error instanceof Error ? error.message : 'Sınıf kaynak atamaları alınamadı.');
     } finally {
@@ -595,7 +596,7 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({ initialSelectedStu
     if (!window.confirm(`${className} sınıfındaki kaynak atamasını kaldırmak istiyor musunuz?`)) return;
     try {
       await removeClassResourceAssignment(assignment.id);
-      setClassAssignments((previous) => previous.filter((item) => item.id !== assignment.id));
+
       setToastMessage('Sınıf kaynak ataması kaldırıldı.');
     } catch (error) {
       setErrorMessage(error instanceof Error ? error.message : 'Sınıf kaynak ataması kaldırılamadı.');
@@ -1013,97 +1014,6 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({ initialSelectedStu
                         </tbody>
                       </table>
                       </div>
-                    </div>
-                  )}
-                </div>
-              )}
-
-              {/* TAB 2: Teachers Authorization (Institute Admin only) */}
-              {detailTab === 'teachers' && isInstituteAdmin && (
-                <div className="space-y-4">
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <h3 className="font-bold text-slate-800 text-sm">Branş Öğretmeni Yetkilendirme</h3>
-                      <p className="text-xs text-slate-500 mt-0.5">
-                        Bu kaynağı kullanmaya yetkili öğretmenleri belirleyin. Birden fazla aynı branş öğretmenine atanabilir.
-                      </p>
-                    </div>
-                  </div>
-
-                  {eligibleTeachers.length === 0 ? (
-                    <div className="p-8 text-center bg-slate-50 rounded-xl border border-dashed border-slate-200">
-                      <GraduationCap className="w-8 h-8 text-slate-300 mx-auto mb-2" />
-                      <p className="text-xs text-slate-500 font-medium">Bu branşta kayıtlı öğretmen bulunamadı.</p>
-                    </div>
-                  ) : (
-                    <div className="border border-slate-200 rounded-xl overflow-hidden shadow-2xs">
-                      <table className="w-full text-left text-xs">
-                        <thead>
-                          <tr className="bg-slate-50 border-b border-slate-200 text-slate-500 font-semibold uppercase tracking-wider">
-                            <th className="py-2.5 px-4">Öğretmen</th>
-                            <th className="py-2.5 px-4">Branş</th>
-                            <th className="py-2.5 px-4">Yetki Durumu</th>
-                            <th className="py-2.5 px-4">Atanma Tarihi</th>
-                            <th className="py-2.5 px-4 text-right">İşlem</th>
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y divide-slate-100">
-                          {eligibleTeachers.map((teacher) => {
-                            const teacherUser = users.find((u) => u.id === teacher.userId);
-                            const assignment = activeTeacherAssignments.find(
-                              (tr) => tr.teacherId === teacher.id
-                            );
-                            const isAssigned = !!assignment;
-
-                            return (
-                              <tr key={teacher.id} className="hover:bg-slate-50/70 transition-colors">
-                                <td className="py-3 px-4 font-semibold text-slate-800 flex items-center gap-2.5">
-                                  <img
-                                    src={teacherUser?.avatarUrl || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150'}
-                                    alt={teacherUser?.fullName}
-                                    className="w-7 h-7 rounded-full object-cover border border-slate-200"
-                                  />
-                                  <div>
-                                    <span className="block font-bold text-slate-900">{teacherUser?.fullName}</span>
-                                    <span className="text-[10px] text-slate-400">{teacherUser?.email}</span>
-                                  </div>
-                                </td>
-                                <td className="py-3 px-4">
-                                  <span className="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-slate-100 text-slate-700">
-                                    {teacher.branch}
-                                  </span>
-                                </td>
-                                <td className="py-3 px-4">
-                                  {isAssigned ? (
-                                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                                      <CheckCircle2 className="w-3 h-3" />
-                                      Yetkili
-                                    </span>
-                                  ) : (
-                                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-slate-100 text-slate-600 border border-slate-200">
-                                      Yetkisiz
-                                    </span>
-                                  )}
-                                </td>
-                                <td className="py-3 px-4 text-slate-500 text-[11px]">
-                                  {assignment ? assignment.assignedAt : '—'}
-                                </td>
-                                <td className="py-3 px-4 text-right">
-                                  <button
-                                    onClick={() => handleToggleTeacherAssignment(teacher.id, isAssigned)}
-                                    className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${isAssigned
-                                      ? 'border border-rose-200 text-rose-600 hover:bg-rose-50'
-                                      : 'bg-blue-600 text-white hover:bg-blue-700 shadow-2xs'
-                                      }`}
-                                  >
-                                    {isAssigned ? 'Yetkiyi Kaldır' : 'Kitabı Ata'}
-                                  </button>
-                                </td>
-                              </tr>
-                            );
-                          })}
-                        </tbody>
-                      </table>
                     </div>
                   )}
                 </div>

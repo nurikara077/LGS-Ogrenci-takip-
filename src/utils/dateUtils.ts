@@ -116,7 +116,7 @@ export interface DayDateInfo {
 /**
  * Generates all 7 days for the week starting on mondayStr.
  */
-export function getWeekDates(mondayStr: string, todayStr: string = DEFAULT_SIMULATION_DATE): DayDateInfo[] {
+export function getWeekDates(mondayStr: string, todayStr: string = getLocalToday()): DayDateInfo[] {
   const [y, m, d] = mondayStr.split('-').map(Number);
   const baseDate = new Date(y, m - 1, d);
 
@@ -174,4 +174,9 @@ export function formatFullTurkishDate(dateStr: string): string {
   const dayName = TURKISH_DAYS_FULL[date.getDay()];
   const monthName = TURKISH_MONTHS[date.getMonth()];
   return `${date.getDate()} ${monthName} ${date.getFullYear()} ${dayName}`;
+}
+
+export function tasksForWeek<T extends {studentId: string; taskDate: string; isDeleted?: boolean}>(tasks: T[], studentId: string, monday: string): T[] {
+  const end = shiftDate(monday, 6);
+  return tasks.filter((task) => task.studentId === studentId && !task.isDeleted && task.taskDate >= monday && task.taskDate <= end);
 }

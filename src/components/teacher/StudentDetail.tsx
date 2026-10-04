@@ -22,7 +22,7 @@ import {
 import { StudentResource, Resource, ResourceTopic } from '../../types';
 import { PageMatrixModal } from '../common/PageMatrixModal';
 import { AuditLogModal } from '../common/AuditLogModal';
-import { DEFAULT_SIMULATION_DATE } from '../../utils/dateUtils';
+import { getLocalToday } from '../../utils/dateUtils';
 
 interface StudentDetailProps {
   studentId: string;
@@ -681,7 +681,7 @@ export const StudentDetail: React.FC<StudentDetailProps> = ({
                         const isVerified = matchingPageTasks.some((t) => t.verificationStatus === 'VERIFIED');
                         const isRejected = matchingPageTasks.some((t) => t.verificationStatus === 'REJECTED');
                         const isLateCompleted = matchingPageTasks.some((t) => t.status === 'LATE_COMPLETED');
-                        const isOverdue = matchingPageTasks.some((t) => !t.isCompleted && t.taskDate < DEFAULT_SIMULATION_DATE);
+                        const isOverdue = matchingPageTasks.some((t) => !t.isCompleted && t.taskDate < getLocalToday());
                         const isStudentDone = matchingPageRecords.length > 0 || matchingPageTasks.some((t) => t.isCompleted);
 
                         let cellClass = 'bg-white text-slate-600 border border-slate-200 hover:border-blue-400';

@@ -34,7 +34,7 @@ import {
   DataManagementResult,
 } from '../types';
 import { MigrationService, MigrationSummary, BackupData } from '../services/migrationService';
-import { DEFAULT_SIMULATION_DATE, formatDateInputTR, getLocalToday } from '../utils/dateUtils';
+import { formatDateInputTR, getLocalToday } from '../utils/dateUtils';
 import { createSupabaseStudyRecordId } from '../utils/studyRecordIds';
 import { getDataStore, supabaseDataStore, DataStoreScope, IDataStore, IRepository, ScopedBootstrapData } from '../repositories';
 import type { SupabaseInitialSnapshot } from '../repositories/supabase/SupabaseDataStore';
@@ -1213,6 +1213,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   });
   const [teacherClassRelations, setTeacherClassRelations] = useState<TeacherClassRelation[]>(() => loadLocalArray('tcr', initialTeacherClassRelations));
   const teacherClassRelationsMutationRevision = useRef(0);
+  const classResourceMutationRevision = useRef(0);
   const [teacherStudentRelations, setTeacherStudentRelations] = useState<TeacherStudentRelation[]>(() => loadLocalArray('tsr', initialTeacherStudentRelations));
   const [classResourceAssignments, setClassResourceAssignments] = useState<ClassResourceAssignment[]>([]);
   const [resources, setResources] = useState<Resource[]>(() => loadLocalArray('resources', initialResources));
@@ -1807,6 +1808,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     applyScopedCollections(requestedScopeKey);
     setScopedBootstrapState('LOADING');
 
+    const classResourceRevisionAtRequest = classResourceMutationRevision.current;
     const teacherClassRevisionAtRequest = teacherClassRelationsMutationRevision.current;
     void loadScopedSnapshot(bootstrapScope).then((snapshot) => {
       if (cancelled || scopedBootstrapScopeRef.current !== requestedScopeKey) return;
@@ -1815,7 +1817,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         snapshot.teacherClassRelations, sharedCollectionsRef.current.teacherClassRelations,
       )};
       const scopedPages = snapshot.studentCompletedPages;
-      setClassResourceAssignments(snapshot.classResourceAssignments ?? []);
+      if (classResourceRevisionAtRequest === classResourceMutationRevision.current) setClassResourceAssignments(snapshot.classResourceAssignments ?? []);
       if (snapshot.teacherClassRelations !== undefined) {
         setTeacherClassRelations(snapshot.teacherClassRelations);
       }
@@ -1931,6 +1933,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   }
 
   const switchUser = (userId: string) => {
+    if (IS_SUPABASE_PROVIDER && userId !== verifiedUser?.id) throw new Error('Hesap değişimi için şifreyle giriş yapın.');
     const target = users.find((u) => u.id === userId);
     if (target) {
       setCurrentUserId(userId);
@@ -2732,7 +2735,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return asOfDate > due;
   };
 
-  const getTeacherDashboardMetrics = (teacherUserIdOrId: string, asOfDate: string = '2026-08-31') => {
+  const getTeacherDashboardMetrics = (teacherUserIdOrId: string, asOfDate: string = getLocalToday()) => {
     const user = users.find((u) => u.id === teacherUserIdOrId);
     const tp = teacherProfiles.find((t) => t.id === teacherUserIdOrId || t.userId === teacherUserIdOrId);
     const effectiveUser = user || (tp ? users.find((u) => u.id === tp.userId) : undefined);
@@ -2887,6 +2890,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       return existing[0];
     }
     const persisted = await dataStore.classResourceAssignments.create(assignment);
+    classResourceMutationRevision.current++;
     markSupabaseSnapshotDirty();
     setClassResourceAssignments((previous) => [
       ...previous.filter((item) => item.id !== persisted.id),
@@ -2914,6 +2918,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       throw new Error('Başka kuruma ait sınıf kaynak ataması kaldırılamaz.');
     }
     await dataStore.classResourceAssignments.update(assignmentId, { isActive: false });
+    classResourceMutationRevision.current++;
     markSupabaseSnapshotDirty();
     setClassResourceAssignments((previous) => previous.filter((item) => item.id !== assignmentId));
   };
@@ -3452,7 +3457,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         : 0;
 
     // Simulation current date: 2026-09-03
-    const todayStr = DEFAULT_SIMULATION_DATE;
+    const todayStr = getLocalToday();
 
     let status: TaskStatus = 'PLANNED';
     let statusLabel = 'Planlandı';
@@ -4065,7 +4070,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       isCompleted: isTargetMet,
       status: nextStatus,
       verificationStatus: isTargetMet ? 'PENDING' : task.verificationStatus || 'PENDING',
-      completionDate: isTargetMet ? DEFAULT_SIMULATION_DATE : task.completionDate,
+      completionDate: isTargetMet ? getLocalToday() : task.completionDate,
     };
 
     const persistedRecord = await persistBeforeCompletedPagesSync(
@@ -4851,7 +4856,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       studentNotes,
     });
 
-    const todayStr = DEFAULT_SIMULATION_DATE;
+    const todayStr = getLocalToday();
     const dueDate = task.dueDate || task.taskDate;
     const isLate = dueDate < todayStr;
 
@@ -4999,7 +5004,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     ).length;
 
     // Overdue check: taskDate in past and !isCompleted
-    const todayStr = DEFAULT_SIMULATION_DATE;
+    const todayStr = getLocalToday();
     const overdueTasksCount = tasks.filter((t) => !t.isCompleted && t.taskDate < todayStr).length;
 
     return {

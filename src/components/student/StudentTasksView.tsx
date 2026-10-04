@@ -1,3 +1,4 @@
+import { getLocalToday, formatFullTurkishDate } from '../../utils/dateUtils';
 import React, { useState, useMemo, useEffect } from 'react';
 import { useApp } from '../../context/AppContext';
 import { DailyTask } from '../../types';
@@ -32,7 +33,7 @@ export const StudentTasksView: React.FC<StudentTasksViewProps> = ({ initialFilte
 
   const currentStudent = studentProfiles.find((sp) => sp.userId === currentUser.id);
   const studentId = currentStudent?.id || 'sp-mehmet';
-  const todayStr = '2026-08-31';
+  const todayStr = getLocalToday();
 
   // Filters: 'ALL' | 'TODAY' | 'OVERDUE' | 'COMPLETED'
   const [activeFilter, setActiveFilter] = useState<'ALL' | 'TODAY' | 'OVERDUE' | 'COMPLETED'>('ALL');
@@ -136,7 +137,7 @@ export const StudentTasksView: React.FC<StudentTasksViewProps> = ({ initialFilte
 
         <div className="text-xs text-slate-500 bg-slate-50 px-3.5 py-2 rounded-xl border border-slate-200 flex items-center gap-2">
           <Calendar className="w-4 h-4 text-slate-400" />
-          <span>Bugün: <strong className="text-slate-800">31 Ağustos 2026</strong></span>
+          <span>Bugün: <strong className="text-slate-800">{formatFullTurkishDate(todayStr)}</strong></span>
         </div>
       </div>
 

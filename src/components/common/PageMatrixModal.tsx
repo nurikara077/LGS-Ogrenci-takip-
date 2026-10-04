@@ -6,7 +6,7 @@ import {
   Calendar 
 } from 'lucide-react';
 import { DailyTask, Resource, ResourceTopic, StudyRecord } from '../../types';
-import { DEFAULT_SIMULATION_DATE, formatDateTR } from '../../utils/dateUtils';
+import { getLocalToday, formatDateTR } from '../../utils/dateUtils';
 
 interface PageMatrixModalProps {
   isOpen: boolean;
@@ -77,7 +77,7 @@ export const PageMatrixModal: React.FC<PageMatrixModalProps> = ({
   const hasVerifiedTask = matchingTasks.some((t) => t.verificationStatus === 'VERIFIED');
   const hasRejectedTask = matchingTasks.some((t) => t.verificationStatus === 'REJECTED');
   const hasLateCompletedTask = matchingTasks.some((t) => t.status === 'LATE_COMPLETED');
-  const hasOverdueTask = matchingTasks.some((t) => !t.isCompleted && t.taskDate < DEFAULT_SIMULATION_DATE);
+  const hasOverdueTask = matchingTasks.some((t) => !t.isCompleted && t.taskDate < getLocalToday());
   const hasCompletedStudy = matchingRecords.length > 0 || matchingTasks.some((t) => t.isCompleted);
 
   if (hasVerifiedTask) {

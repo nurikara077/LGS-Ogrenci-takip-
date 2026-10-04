@@ -18,10 +18,14 @@ interface QuickSwitchModalProps {
 }
 
 export const QuickSwitchModal: React.FC<QuickSwitchModalProps> = ({ isOpen, onClose }) => {
-  const { users, currentUser, switchUser, studentProfiles, classes } = useApp();
+  const { users, currentUser, login, studentProfiles, classes } = useApp();
   const [searchTerm, setSearchTerm] = useState('');
   const [activeTab, setActiveTab] = useState<'STUDENTS' | 'ADMIN' | 'ALL'>('STUDENTS');
 
+  const [targetUserId, setTargetUserId] = useState('');
+  const [password, setPassword] = useState('');
+  const [loginError, setLoginError] = useState('');
+  const [isLoggingIn, setIsLoggingIn] = useState(false);
   if (!isOpen) return null;
 
   const activeAdmins = users.filter((u) => u.role === 'INSTITUTE_ADMIN' && u.isActive !== false);
@@ -65,8 +69,8 @@ export const QuickSwitchModal: React.FC<QuickSwitchModalProps> = ({ isOpen, onCl
   });
 
   const handleSelect = (userId: string) => {
-    switchUser(userId);
-    onClose();
+    if (userId === currentUser.id) { onClose(); return; }
+    setTargetUserId(userId); setPassword(''); setLoginError('');
   };
 
   return (
@@ -81,7 +85,7 @@ export const QuickSwitchModal: React.FC<QuickSwitchModalProps> = ({ isOpen, onCl
             <div>
               <h2 className="text-base font-bold text-slate-900">Hızlı Menü • Kullanıcı Değiştir</h2>
               <p className="text-xs text-slate-500">
-                Öğrenciler ve yönetici arasında tek tıkla geçiş yapın
+                Hesap seçip şifresiyle güvenli giriş yapın
               </p>
             </div>
           </div>
@@ -202,6 +206,22 @@ export const QuickSwitchModal: React.FC<QuickSwitchModalProps> = ({ isOpen, onCl
           )}
         </div>
 
+        {targetUserId && <form className="p-4 border-t space-y-3" onSubmit={async (event) => {
+          event.preventDefault(); if (isLoggingIn) return;
+          const target = users.find((user) => user.id === targetUserId); if (!target) return;
+          setIsLoggingIn(true); setLoginError('');
+          try {
+            const result = await login(target.email, password, target.id);
+            if (result.success) { setPassword(''); setTargetUserId(''); onClose(); }
+            else setLoginError(result.message || 'Giriş yapılamadı.');
+          } catch { setLoginError('Giriş yapılamadı.'); }
+          finally { setIsLoggingIn(false); }
+        }}>
+          <p>{users.find((user) => user.id === targetUserId)?.fullName} hesabına giriş</p>
+          <input aria-label="Seçilen hesabın şifresi" type="password" autoComplete="current-password" required value={password} onChange={(event) => setPassword(event.target.value)} className="border rounded-xl p-2 w-full" />
+          {loginError && <p role="alert">{loginError}</p>}
+          <button disabled={isLoggingIn} className="bg-blue-600 text-white rounded-xl px-4 py-2">{isLoggingIn ? 'Giriş yapılıyor...' : 'Seçilen Hesaba Giriş Yap'}</button>
+        </form>}
         {/* Footer info */}
         <div className="p-3 bg-slate-50 border-t border-slate-100 text-center text-[11px] text-slate-500 flex items-center justify-center gap-1.5">
           <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />

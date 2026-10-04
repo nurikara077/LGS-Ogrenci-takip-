@@ -1,3 +1,4 @@
+import { getLocalToday, getMondayOfWeek, getWeekDates, offsetWeekMonday, tasksForWeek } from '../../utils/dateUtils';
 import React, { useState } from 'react';
 import { useApp } from '../../context/AppContext';
 import { Calendar, CheckCircle2 } from 'lucide-react';
@@ -13,41 +14,18 @@ export const StudentWeeklyProgram: React.FC = () => {
   const studentId = currentStudent?.id || 'sp-mehmet';
 
   const [selectedWeek, setSelectedWeek] = useState<'PREV' | 'CURRENT' | 'NEXT'>('CURRENT');
-  const [activeDay, setActiveDay] = useState<typeof DAYS[number]>('Pazartesi');
+  const [activeDay, setActiveDay] = useState<typeof DAYS[number]>(() => getWeekDates(getMondayOfWeek(getLocalToday())).find((day) => day.isToday)!.dayOfWeek);
   const [selectedTaskForRecord, setSelectedTaskForRecord] = useState<DailyTask | null>(null);
 
-  const studentTasks = dailyTasks.filter((t) => t.studentId === studentId);
-  const dayTasks = studentTasks.filter((t) => t.dayOfWeek === activeDay);
-
-  const datesMap: Record<string, string> = selectedWeek === 'CURRENT' ? {
-    Pazartesi: '31 Ağustos',
-    Salı: '1 Eylül',
-    Çarşamba: '2 Eylül',
-    Perşembe: '3 Eylül',
-    Cuma: '4 Eylül',
-    Cumartesi: '5 Eylül',
-    Pazar: '6 Eylül',
-  } : selectedWeek === 'PREV' ? {
-    Pazartesi: '24 Ağustos',
-    Salı: '25 Ağustos',
-    Çarşamba: '26 Ağustos',
-    Perşembe: '27 Ağustos',
-    Cuma: '28 Ağustos',
-    Cumartesi: '29 Ağustos',
-    Pazar: '30 Ağustos',
-  } : {
-    Pazartesi: '7 Eylül',
-    Salı: '8 Eylül',
-    Çarşamba: '9 Eylül',
-    Perşembe: '10 Eylül',
-    Cuma: '11 Eylül',
-    Cumartesi: '12 Eylül',
-    Pazar: '13 Eylül',
-  };
-
+  const today = getLocalToday();
+  const monday = offsetWeekMonday(getMondayOfWeek(today), selectedWeek === 'PREV' ? -1 : selectedWeek === 'NEXT' ? 1 : 0);
+  const days = getWeekDates(monday, today);
+  const datesMap = Object.fromEntries(days.map((day) => [day.dayOfWeek, day.formattedShort]));
+  const studentTasks = tasksForWeek<DailyTask>(dailyTasks, studentId, monday);
+  const dayTasks = studentTasks.filter((task) => task.taskDate === days.find((day) => day.dayOfWeek === activeDay)?.dateStr);
   const handleJumpToToday = () => {
     setSelectedWeek('CURRENT');
-    setActiveDay('Pazartesi');
+    setActiveDay(getWeekDates(getMondayOfWeek(getLocalToday())).find((day) => day.isToday)!.dayOfWeek);
   };
 
   return (

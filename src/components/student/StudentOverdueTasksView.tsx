@@ -11,7 +11,7 @@ import {
   ChevronRight
 } from 'lucide-react';
 import { StudyRecordModal } from './StudyRecordModal';
-import { DEFAULT_SIMULATION_DATE } from '../../utils/dateUtils';
+import { getLocalToday } from '../../utils/dateUtils';
 
 interface StudentOverdueTasksViewProps {
   onNavigateTab?: (tab: string) => void;
@@ -30,7 +30,7 @@ export const StudentOverdueTasksView: React.FC<StudentOverdueTasksViewProps> = (
 
   const currentStudent = studentProfiles.find((sp) => sp.userId === currentUser.id);
   const studentId = currentStudent?.id || 'sp-mehmet';
-  const todayStr = DEFAULT_SIMULATION_DATE;
+  const todayStr = getLocalToday();
 
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedSubjectFilter, setSelectedSubjectFilter] = useState('ALL');

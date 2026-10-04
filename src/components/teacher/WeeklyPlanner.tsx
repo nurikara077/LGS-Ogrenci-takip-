@@ -17,8 +17,8 @@ import {
 import { TaskModal } from './TaskModal';
 import { DailyTask } from '../../types';
 import {
-  DEFAULT_SIMULATION_DATE,
-  DEFAULT_SIMULATION_WEEK_START,
+  getLocalToday,
+  getMondayOfWeek,
   getWeekDates,
   formatDateTR,
   formatDateRange,
@@ -73,7 +73,7 @@ export const WeeklyPlanner: React.FC<WeeklyPlannerProps> = ({ initialStudentId }
   });
 
   // Week navigation state (defaults to simulation week 2026-08-31)
-  const [currentWeekStart, setCurrentWeekStart] = useState<string>(DEFAULT_SIMULATION_WEEK_START);
+  const [currentWeekStart, setCurrentWeekStart] = useState<string>(getMondayOfWeek(getLocalToday()));
   const [showPastTasksBanner, setShowPastTasksBanner] = useState<boolean>(true);
 
   // Rejection note modal state
@@ -92,7 +92,7 @@ export const WeeklyPlanner: React.FC<WeeklyPlannerProps> = ({ initialStudentId }
   // Modal states
   const [isTaskModalOpen, setIsTaskModalOpen] = useState(false);
   const [selectedDay, setSelectedDay] = useState<typeof DAYS_OF_WEEK[number]>('Pazartesi');
-  const [selectedDate, setSelectedDate] = useState('2026-08-31');
+  const [selectedDate, setSelectedDate] = useState(getLocalToday());
   const [editingTask, setEditingTask] = useState<DailyTask | null>(null);
 
   // Smart Distribution Wizard Modal state
@@ -171,7 +171,7 @@ export const WeeklyPlanner: React.FC<WeeklyPlannerProps> = ({ initialStudentId }
   const [copyError, setCopyError] = useState('');
 
   const handleOpenCopyModal = (task: DailyTask) => {
-    const nextAvailableDay = DAYS_OF_WEEK.find((day) => weekDatesMap[day] >= DEFAULT_SIMULATION_DATE);
+    const nextAvailableDay = DAYS_OF_WEEK.find((day) => weekDatesMap[day] >= getLocalToday());
     if (!nextAvailableDay) {
       setToastMessage('Bu haftada planlanabilecek gün kalmadı. Sonraki haftaya geçerek ödevi kopyalayın.');
       setTimeout(() => setToastMessage(''), 4000);
@@ -187,7 +187,7 @@ export const WeeklyPlanner: React.FC<WeeklyPlannerProps> = ({ initialStudentId }
   const handleConfirmCopy = () => {
     if (!copyModalTask) return;
     setCopyError('');
-    if (copyTargetDate < DEFAULT_SIMULATION_DATE) {
+    if (copyTargetDate < getLocalToday()) {
       setCopyError('Yeni ödev yalnızca bugüne veya gelecek bir tarihe kopyalanabilir.');
       return;
     }
@@ -212,8 +212,8 @@ export const WeeklyPlanner: React.FC<WeeklyPlannerProps> = ({ initialStudentId }
     return map;
   }, [weekDays]);
 
-  const isCurrentWeek = currentWeekStart === DEFAULT_SIMULATION_WEEK_START;
-  const isPastWeek = currentWeekStart < DEFAULT_SIMULATION_WEEK_START;
+  const isCurrentWeek = currentWeekStart === getMondayOfWeek(getLocalToday());
+  const isPastWeek = currentWeekStart < getMondayOfWeek(getLocalToday());
   const currentWeekEnd = shiftDate(currentWeekStart, 6);
   const weekRangeFormatted = formatDateRange(currentWeekStart, currentWeekEnd);
 
@@ -231,7 +231,7 @@ export const WeeklyPlanner: React.FC<WeeklyPlannerProps> = ({ initialStudentId }
   const pastIncompleteTasks = dailyTasks.filter(
     (t) => t.studentId === selectedStudentId &&
       !t.isCompleted &&
-      t.taskDate < DEFAULT_SIMULATION_DATE &&
+      t.taskDate < getLocalToday() &&
       (currentUser.role !== 'TEACHER' || canTeacherAccessTask(currentUser.id, t.id))
   );
 
@@ -262,7 +262,7 @@ export const WeeklyPlanner: React.FC<WeeklyPlannerProps> = ({ initialStudentId }
     }
 
     const daysList = (['Pazartesi', 'Salı', 'Çarşamba', 'Perşembe', 'Cuma'] as const)
-      .filter((day) => weekDatesMap[day] >= DEFAULT_SIMULATION_DATE);
+      .filter((day) => weekDatesMap[day] >= getLocalToday());
     if (daysList.length === 0) {
       setWizardError('Bu haftada planlanabilecek gün kalmadı. Sonraki haftaya geçerek ödev dağıtın.');
       return;
@@ -445,7 +445,7 @@ export const WeeklyPlanner: React.FC<WeeklyPlannerProps> = ({ initialStudentId }
           {!isCurrentWeek && (
             <button
               type="button"
-              onClick={() => setCurrentWeekStart(DEFAULT_SIMULATION_WEEK_START)}
+              onClick={() => setCurrentWeekStart(getMondayOfWeek(getLocalToday()))}
               className="px-3 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold shadow-2xs transition-colors"
             >
               Bugüne Dön
@@ -529,7 +529,7 @@ export const WeeklyPlanner: React.FC<WeeklyPlannerProps> = ({ initialStudentId }
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-7 gap-3.5 items-start">
         {DAYS_OF_WEEK.map((day) => {
           const dayDate = weekDatesMap[day];
-          const isPastDay = dayDate < DEFAULT_SIMULATION_DATE;
+          const isPastDay = dayDate < getLocalToday();
           const tasksForDay = studentTasks.filter((t) => t.dayOfWeek === day);
 
           const totalQuestionsPlanned = tasksForDay.reduce((s, t) => s + (t.targetQuestionCount || 0), 0);
@@ -545,7 +545,7 @@ export const WeeklyPlanner: React.FC<WeeklyPlannerProps> = ({ initialStudentId }
                 <div className="flex items-center justify-between">
                   <span className="font-bold text-slate-900 text-sm">{day}</span>
                   <span className="text-[10px] text-slate-400 font-medium">
-                    {dayDate.split('-')[2]} Eyl
+                    {getWeekDates(currentWeekStart).find((day) => day.dateStr === dayDate)?.formattedShort}
                   </span>
                 </div>
 
@@ -763,7 +763,7 @@ export const WeeklyPlanner: React.FC<WeeklyPlannerProps> = ({ initialStudentId }
                               )}
 
                               {/* Late completion button if task is past and not completed */}
-                              {!task.isCompleted && task.taskDate < DEFAULT_SIMULATION_DATE && (
+                              {!task.isCompleted && task.taskDate < getLocalToday() && (
                                 <span className="py-1 px-1.5 bg-amber-50 text-amber-800 border border-amber-200 rounded text-[10px] font-semibold" title="Öğrenci hesabından gecikmeli tamamlama bekleniyor">
                                   Öğrenci Bekliyor
                                 </span>
@@ -1051,7 +1051,7 @@ export const WeeklyPlanner: React.FC<WeeklyPlannerProps> = ({ initialStudentId }
                   }}
                   className="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs font-semibold text-slate-800 focus:ring-2 focus:ring-indigo-500 focus:outline-none"
                 >
-                  {DAYS_OF_WEEK.filter((d) => weekDatesMap[d] >= DEFAULT_SIMULATION_DATE).map((d) => (
+                  {DAYS_OF_WEEK.filter((d) => weekDatesMap[d] >= getLocalToday()).map((d) => (
                     <option key={d} value={d}>
                       {d} ({weekDatesMap[d]})
                     </option>
@@ -1067,7 +1067,7 @@ export const WeeklyPlanner: React.FC<WeeklyPlannerProps> = ({ initialStudentId }
                 <input
                   type="date"
                   value={copyTargetDate}
-                  min={DEFAULT_SIMULATION_DATE}
+                  min={getLocalToday()}
                   onChange={(e) => setCopyTargetDate(e.target.value)}
                   className="w-full px-3 py-2 border border-slate-200 rounded-xl text-xs font-semibold focus:ring-2 focus:ring-indigo-500 focus:outline-none"
                 />

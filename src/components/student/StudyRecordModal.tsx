@@ -7,7 +7,7 @@ import {
   Sparkles
 } from 'lucide-react';
 import { DailyTask } from '../../types';
-import { DEFAULT_SIMULATION_DATE } from '../../utils/dateUtils';
+import { getLocalToday } from '../../utils/dateUtils';
 
 interface StudyRecordModalProps {
   isOpen: boolean;
@@ -57,7 +57,7 @@ export const StudyRecordModal: React.FC<StudyRecordModalProps> = ({ isOpen, onCl
   const subject = subjects.find((s) => s.id === task.subjectId);
   const resource = resources.find((r) => r.id === task.resourceId);
   const currentStudent = studentProfiles.find((profile) => profile.userId === currentUser.id);
-  const isOverdueTask = isTaskOverdue(task, DEFAULT_SIMULATION_DATE);
+  const isOverdueTask = isTaskOverdue(task, getLocalToday());
 
   // Success rate preview calculations
   const questionSuccessPercent = (task.targetQuestionCount && task.targetQuestionCount > 0)

@@ -3,7 +3,7 @@ import { useApp } from '../../context/AppContext';
 import { BookOpen, Sparkles, BookMarked, Layers, Calendar, Target } from 'lucide-react';
 import { PageMatrixModal } from '../common/PageMatrixModal';
 import { ResourceTopic } from '../../types';
-import { DEFAULT_SIMULATION_DATE } from '../../utils/dateUtils';
+import { getLocalToday } from '../../utils/dateUtils';
 
 export const StudentResourcesView: React.FC = () => {
   const { 
@@ -220,7 +220,7 @@ export const StudentResourcesView: React.FC = () => {
                   const isVerified = matchingTasks.some((t) => t.verificationStatus === 'VERIFIED');
                   const isRejected = matchingTasks.some((t) => t.verificationStatus === 'REJECTED');
                   const isLateCompleted = matchingTasks.some((t) => t.status === 'LATE_COMPLETED');
-                  const isOverdue = matchingTasks.some((t) => !t.isCompleted && t.taskDate < DEFAULT_SIMULATION_DATE);
+                  const isOverdue = matchingTasks.some((t) => !t.isCompleted && t.taskDate < getLocalToday());
                   const isStudentDone = matchingRecords.length > 0 || matchingTasks.some((t) => t.isCompleted);
 
                   let cellClass = 'bg-white text-slate-600 border border-slate-200 hover:border-blue-400';

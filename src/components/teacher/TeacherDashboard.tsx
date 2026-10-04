@@ -1,3 +1,4 @@
+import { getLocalToday } from '../../utils/dateUtils';
 import React from 'react';
 import { useApp } from '../../context/AppContext';
 import { BookOpen, CalendarDays, CheckCircle2, ClipboardCheck, Users } from 'lucide-react';
@@ -25,7 +26,7 @@ export const TeacherDashboard: React.FC<TeacherDashboardProps> = ({ onNavigateTa
   const subject = subjects.find((item) => item.id === teacherProfile?.branchSubjectId);
   const myStudents = getTeacherStudents(currentUser.id);
   const myResources = getTeacherAssignedResources(currentUser.id);
-  const metrics = getTeacherDashboardMetrics(currentUser.id, '2026-08-31');
+  const metrics = getTeacherDashboardMetrics(currentUser.id, getLocalToday());
   const pendingTasks = metrics.myTasks.filter((task) => getTaskRealization(task.id).verificationStatus === 'PENDING' && task.isCompleted);
 
   const actions = [

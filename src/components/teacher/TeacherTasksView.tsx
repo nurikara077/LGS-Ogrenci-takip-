@@ -1,3 +1,4 @@
+import { getLocalToday } from '../../utils/dateUtils';
 import React, { useState, useMemo } from 'react';
 import { useApp } from '../../context/AppContext';
 import { DailyTask } from '../../types';
@@ -56,7 +57,7 @@ export const TeacherTasksView: React.FC<TeacherTasksViewProps> = ({ onSelectStud
   const [targetStudentId, setTargetStudentId] = useState<string>('');
 
   // Today reference date (matching mock platform timeline)
-  const todayStr = '2026-08-31';
+  const todayStr = getLocalToday();
 
   // Allowed students for this teacher
   const myStudents = getTeacherStudents(currentUser.id);

@@ -14,7 +14,7 @@ import {
   LogOut,
   AlertTriangle,
 } from 'lucide-react';
-import { DEFAULT_SIMULATION_DATE } from '../utils/dateUtils';
+import { getLocalToday } from '../utils/dateUtils';
 import { QuickSwitchModal } from './common/QuickSwitchModal';
 
 interface NavbarProps {
@@ -40,7 +40,7 @@ export const Navbar: React.FC<NavbarProps> = ({ activeTab, setActiveTab, onOpenN
 
   const currentStudent = studentProfiles.find((sp) => sp.userId === currentUser.id);
   const overdueCount = currentUser.role === 'STUDENT' && currentStudent
-    ? dailyTasks.filter((t) => t.studentId === currentStudent.id && !t.isDeleted && isTaskOverdue(t, DEFAULT_SIMULATION_DATE)).length
+    ? dailyTasks.filter((t) => t.studentId === currentStudent.id && !t.isDeleted && isTaskOverdue(t, getLocalToday())).length
     : 0;
 
   const roleLabelMap: Record<string, string> = {
