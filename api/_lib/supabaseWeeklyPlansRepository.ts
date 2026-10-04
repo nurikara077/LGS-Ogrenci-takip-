@@ -11,6 +11,45 @@ const WEEKLY_PLAN_COLUMNS =
 
 type Row = Record<string, unknown>;
 
+type DiagnosticStage = 'STUDENT_SCOPE_QUERY' | 'WEEKLY_PLANS_QUERY' | 'WEEKLY_PLAN_MAPPING';
+
+function safeDiagnosticText(value: unknown): string | undefined {
+  if (typeof value !== 'string') return undefined;
+  return value
+    .replace(/\bBearer\s+\S+/gi, 'Bearer [redacted]')
+    .replace(/\beyJ[a-zA-Z0-9_-]+\.[a-zA-Z0-9_-]+\.[a-zA-Z0-9_-]+\b/g, '[redacted-token]')
+    .replace(/\b[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}\b/g, '[redacted-email]')
+    .replace(/\b[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\b/gi, '[redacted-id]')
+    .replace(/\b(password|token|authorization|cookie|session)(\s*[:=]\s*)[^\s,;]+/gi, '$1$2[redacted]')
+    .replace(/\)=\([^)]*\)/g, ')=[redacted]')
+    .slice(0, 500);
+}
+
+function logWeeklyPlanDiagnostic(
+  stage: DiagnosticStage,
+  actor: SupabaseActor,
+  error: unknown,
+): void {
+  const errorRecord = isRecord(error) ? error : {};
+  const cause = isRecord(errorRecord.cause) ? errorRecord.cause : errorRecord;
+  console.error('WEEKLY_PLAN_DIAGNOSTIC', {
+    stage,
+    actorRole: actor.role,
+    organizationIdPresent: Boolean(actor.organizationId),
+    ...(safeDiagnosticText(cause.code) ? {code: safeDiagnosticText(cause.code)} : {}),
+    ...(safeDiagnosticText(cause.message) ? {message: safeDiagnosticText(cause.message)} : {}),
+    ...(safeDiagnosticText(cause.details) ? {details: safeDiagnosticText(cause.details)} : {}),
+    ...(safeDiagnosticText(cause.hint) ? {hint: safeDiagnosticText(cause.hint)} : {}),
+    ...(safeDiagnosticText(errorRecord.name) ? {errorName: safeDiagnosticText(errorRecord.name)} : {}),
+  });
+}
+
+function withCause(message: string, cause: unknown): Error {
+  const error = new Error(message) as Error & {cause?: unknown};
+  error.cause = cause;
+  return error;
+}
+
 export class SupabaseWeeklyPlanError extends Error {
   constructor(message: string, readonly status: 400 | 403 | 404 = 400) {
     super(message);
@@ -71,7 +110,7 @@ async function listTenantStudents(actor: SupabaseActor, activeOnly: boolean): Pr
       .range(offset, offset + PAGE_SIZE - 1);
     if (activeOnly) query = query.eq('is_active', true);
     const {data, error} = await query;
-    if (error) throw new Error('Weekly plan student scope lookup failed.');
+    if (error) throw withCause('Weekly plan student scope lookup failed.', error);
     if (!Array.isArray(data)) {
       throw new SupabaseWeeklyPlanError('Supabase returned an invalid student scope.');
     }
@@ -110,7 +149,7 @@ async function authorizedStudentScope(actor: SupabaseActor): Promise<{
       .eq('organization_id', actor.organizationId)
       .eq('is_active', true)
       .maybeSingle();
-    if (error) throw new Error('Weekly plan student profile lookup failed.');
+    if (error) throw withCause('Weekly plan student profile lookup failed.', error);
     if (!isRecord(data)
       || typeof data.id !== 'string'
       || data.organization_id !== actor.organizationId
@@ -158,7 +197,10 @@ async function authorizedStudentScope(actor: SupabaseActor): Promise<{
   return {studentIds, teacherProfile};
 }
 
-async function listPlansForStudentIds(studentIds: Set<string>): Promise<WeeklyPlan[]> {
+async function listPlansForStudentIds(
+  studentIds: Set<string>,
+  actor: SupabaseActor,
+): Promise<WeeklyPlan[]> {
   if (studentIds.size === 0) return [];
   const supabase = getSupabaseServerClient();
   const ids = Array.from(studentIds);
@@ -173,11 +215,23 @@ async function listPlansForStudentIds(studentIds: Set<string>): Promise<WeeklyPl
         .order('start_date', {ascending: false})
         .order('id')
         .range(offset, offset + PAGE_SIZE - 1);
-      if (error) throw new Error('Weekly plans read failed.');
-      if (!Array.isArray(data)) {
-        throw new SupabaseWeeklyPlanError('Supabase returned an invalid weekly plan list.');
+      if (error) {
+        logWeeklyPlanDiagnostic('WEEKLY_PLANS_QUERY', actor, error);
+        throw new Error('Weekly plans read failed.');
       }
-      plans.push(...data.map(mapWeeklyPlan));
+      if (!Array.isArray(data)) {
+        const error = new SupabaseWeeklyPlanError('Supabase returned an invalid weekly plan list.');
+        logWeeklyPlanDiagnostic('WEEKLY_PLANS_QUERY', actor, error);
+        throw error;
+      }
+      plans.push(...data.map((row) => {
+        try {
+          return mapWeeklyPlan(row);
+        } catch (error) {
+          logWeeklyPlanDiagnostic('WEEKLY_PLAN_MAPPING', actor, error);
+          throw error;
+        }
+      }));
       if (data.length < PAGE_SIZE) break;
     }
   }
@@ -215,7 +269,14 @@ async function teacherWriteScope(actor: SupabaseActor) {
 
 export async function listSupabaseWeeklyPlans(sessionUserId: string): Promise<WeeklyPlan[]> {
   const actor = await requireSupabaseActor(sessionUserId);
-  return listPlansForStudentIds((await authorizedStudentScope(actor)).studentIds);
+  let studentIds: Set<string>;
+  try {
+    studentIds = (await authorizedStudentScope(actor)).studentIds;
+  } catch (error) {
+    logWeeklyPlanDiagnostic('STUDENT_SCOPE_QUERY', actor, error);
+    throw error;
+  }
+  return listPlansForStudentIds(studentIds, actor);
 }
 
 export async function getSupabaseWeeklyPlan(
