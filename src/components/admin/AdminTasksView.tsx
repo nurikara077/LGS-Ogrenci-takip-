@@ -17,7 +17,7 @@ export const AdminTasksView: React.FC = () => {
     const profile = teacherProfiles.find(item => item.id === id);
     return users.find(item => item.id === (profile?.userId ?? id))?.fullName || 'Öğretmen kaydı bulunamadı';
   };
-  const teacherIds = Array.from(new Set(tasks.map(task => task.teacherId))).sort((a,b) => teacherName(a).localeCompare(teacherName(b), 'tr'));
+  const teacherIds = Array.from(new Set<string>(tasks.map(task => task.teacherId))).sort((a,b) => teacherName(a).localeCompare(teacherName(b), 'tr'));
   const rows = tasks.filter(task => {
     if (teacherFilter !== 'ALL' && task.teacherId !== teacherFilter) return false;
     const approval = getTaskRealization(task.id).verificationStatus;
