@@ -29,6 +29,7 @@ export const TaskModal: React.FC<TaskModalProps> = ({
   const {
     subjects,
     resources,
+    resourceTopics,
     studentProfiles,
     dailyTasks,
     users,
@@ -98,6 +99,7 @@ export const TaskModal: React.FC<TaskModalProps> = ({
   const [dueDate, setDueDate] = useState(getLocalToday);
   const [subjectId, setSubjectId] = useState(defaultSubjectId);
   const [resourceId, setResourceId] = useState<string>(() => allowedTeacherResources[0]?.id || '');
+  const [resourceTopicId, setResourceTopicId] = useState<string>('');
   const [taskType, setTaskType] = useState<TaskType>('QUESTION_TARGET');
   const [targetQuestionCount, setTargetQuestionCount] = useState<number>(12);
   const [targetDurationMinutes, setTargetDurationMinutes] = useState<number>(45);
@@ -154,6 +156,7 @@ export const TaskModal: React.FC<TaskModalProps> = ({
       setDueDate(editTask.dueDate || editTask.taskDate);
       setSubjectId(editTask.subjectId);
       setResourceId(editTask.resourceId || '');
+      setResourceTopicId(editTask.resourceTopicId || '');
       setTaskType(editTask.taskType);
       setTargetQuestionCount(editTask.targetQuestionCount || 0);
       setTargetDurationMinutes(editTask.targetDurationMinutes || 0);
@@ -207,6 +210,7 @@ export const TaskModal: React.FC<TaskModalProps> = ({
 
   if (!isOpen) return null;
 
+  const filteredTopics = resourceTopics.filter((t) => t.resourceId === resourceId);
   const accessibleStudents = currentUser.role === 'TEACHER'
     ? getTeacherStudents(currentUser.id)
     : studentProfiles;
@@ -253,6 +257,7 @@ export const TaskModal: React.FC<TaskModalProps> = ({
 
   const handleResourceChange = (newResId: string) => {
     setResourceId(newResId);
+    setResourceTopicId('');
     if (!newResId) return;
 
     const assigned = getStudentResource(primaryStudentId, newResId);
@@ -268,6 +273,14 @@ export const TaskModal: React.FC<TaskModalProps> = ({
     }
   };
 
+  const handleTopicChange = (tId: string) => {
+    setResourceTopicId(tId);
+    const selectedTopic = resourceTopics.find((t) => t.id === tId);
+    if (selectedTopic) {
+      setStartPage(selectedTopic.startPage);
+      setEndPage(Math.min(selectedTopic.startPage + 4, selectedTopic.endPage));
+    }
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -322,7 +335,7 @@ export const TaskModal: React.FC<TaskModalProps> = ({
         updateDailyTask(editTask.id, {
           subjectId,
           resourceId: resourceId || undefined,
-          resourceTopicId: undefined,
+          resourceTopicId: resourceTopicId || undefined,
           taskDate,
           startDate: taskDate,
           dueDate: dueDate || taskDate,
@@ -379,7 +392,7 @@ export const TaskModal: React.FC<TaskModalProps> = ({
               teacherId: currentTeacherProfile?.id || 'tp-ahmet',
               subjectId,
               resourceId: resourceId || undefined,
-              resourceTopicId: undefined,
+              resourceTopicId: resourceTopicId || undefined,
               taskDate,
               startDate: taskDate,
               dueDate: dueDate || taskDate,
@@ -694,6 +707,24 @@ export const TaskModal: React.FC<TaskModalProps> = ({
                   );
                 }
               })()}
+
+              {filteredTopics.length > 0 && (
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">Konu Seçimi (Opsiyonel)</label>
+                  <select
+                    value={resourceTopicId}
+                    onChange={(e) => handleTopicChange(e.target.value)}
+                    className="w-full px-3 py-1.5 bg-white border border-slate-200 rounded-lg text-xs"
+                  >
+                    <option value="">Konu Seçin...</option>
+                    {filteredTopics.map((t) => (
+                      <option key={t.id} value={t.id}>
+                        {t.title} (Sayfa {t.startPage}-{t.endPage})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
 
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1">Sayfa Aralığı</label>
