@@ -116,8 +116,15 @@ export const TeacherTasksView: React.FC<TeacherTasksViewProps> = ({ onSelectStud
 
   // Filtered tasks
   const filteredTasks = useMemo(() => {
-    return myTasks.filter((task) => {
+    const verificationPriority = new Map<string, number>();
+    const filtered = myTasks.filter((task) => {
       const calc = getTaskRealization(task.id);
+      verificationPriority.set(
+        task.id,
+        calc.verificationStatus === 'VERIFIED' ? 2 :
+          calc.verificationStatus === 'PENDING' &&
+          (task.isCompleted || calc.actualQuestions > 0 || calc.actualMinutes > 0) ? 0 : 1,
+      );
       const start = task.startDate || task.taskDate;
       const due = task.dueDate || task.taskDate;
 
@@ -164,6 +171,7 @@ export const TeacherTasksView: React.FC<TeacherTasksViewProps> = ({ onSelectStud
 
       return true;
     });
+    return filtered.sort((a, b) => verificationPriority.get(a.id)! - verificationPriority.get(b.id)!);
   }, [myTasks, activeFilter, approvalFilter, selectedStudentFilter, searchQuery, getTaskRealization, studentProfiles, users, resources, todayStr]);
 
   const handleOpenNewTask = () => {
