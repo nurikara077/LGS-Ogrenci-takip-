@@ -4184,7 +4184,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       });
 
       const title = 'Ödev Tamamlandı';
-      const message = `${studentUser?.fullName || 'Öğrenci'}, ${recordData.actualQuestionCount} soru ve ${recordData.actualDurationMinutes} dk çalışma kaydetti.`;
+      const message = recordData.completedStartPage && recordData.completedEndPage
+        ? `${studentUser?.fullName || 'Öğrenci'}, Sayfa ${recordData.completedStartPage}–${recordData.completedEndPage} çalışmasını tamamladı.`
+        : `${studentUser?.fullName || 'Öğrenci'}, çalışmasını tamamladı.`;
       const optimisticNotif: Notification = {
         id: `notif-${Date.now()}`,
         userId: teacherProfile.userId,

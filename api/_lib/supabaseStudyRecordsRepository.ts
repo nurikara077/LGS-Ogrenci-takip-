@@ -1,3 +1,4 @@
+import {taskAllowsStudyPages} from './studyTaskPageScope.js';
 import type {StudyRecord} from '../../src/types.js';
 import {createSupabaseStudyRecordId, isSupabaseStudyRecordId} from '../../src/utils/studyRecordIds.js';
 import {listAuthorizedStudentResourceAssignments} from './studentResourceAssignments.js';
@@ -227,7 +228,7 @@ async function findRecord(actor: SupabaseActor, id: string): Promise<Row> {
 async function authorizeTask(actor: SupabaseActor, taskId: string, studentId: string): Promise<Row> {
   const {data, error} = await getSupabaseServerClient()
     .from('tasks')
-    .select('id,organization_id,student_id,teacher_id,resource_id,subject_id,verification_status,is_deleted')
+    .select('id,organization_id,student_id,teacher_id,resource_id,subject_id,start_page,end_page,verification_status,is_deleted')
     .eq('id', taskId)
     .eq('organization_id', actor.organizationId)
     .eq('is_deleted', false)
@@ -254,6 +255,8 @@ async function validateResource(
   resourceId: string,
   studentId: string,
   task?: Row,
+  startPage?: number | null,
+  endPage?: number | null,
 ): Promise<void> {
   const {data, error} = await getSupabaseServerClient()
     .from('resources')
@@ -271,8 +274,8 @@ async function validateResource(
     const assignments = await listAuthorizedStudentResourceAssignments(actor.id);
     if (!assignments.some((assignment) => assignment.organizationId === actor.organizationId
       && assignment.studentId === studentId && assignment.resourceId === resourceId
-      && assignment.isActive)) {
-      throw new SupabaseStudyRecordError('Resource is not assigned to this student.', 403);
+      && assignment.isActive) && !taskAllowsStudyPages(task, resourceId, studentId, startPage, endPage)) {
+      throw new SupabaseStudyRecordError('Bu kitap size atanmamış veya seçilen sayfalar ödev kapsamının dışında. Öğretmeninizle iletişime geçin.', 403);
     }
   }
 }
@@ -403,7 +406,7 @@ export async function createSupabaseStudyRecord(
   const task = taskId ? await authorizeTask(actor, taskId, studentId) : undefined;
   let resourceId = optionalText(input.resourceId, 'resourceId');
   if (!resourceId && task && typeof task.resource_id === 'string') resourceId = task.resource_id;
-  if (resourceId) await validateResource(actor, resourceId, studentId, task);
+
 
   const recordDate = dateOnly(input.recordDate, 'recordDate');
   const actualQuestionCount = optionalInteger(input.actualQuestionCount, 'actualQuestionCount', 0);
@@ -414,6 +417,7 @@ export async function createSupabaseStudyRecord(
   const startPage = optionalInteger(input.completedStartPage, 'completedStartPage', 1);
   const endPage = optionalInteger(input.completedEndPage, 'completedEndPage', 1);
   validatePageRange(startPage, endPage);
+  if (resourceId) await validateResource(actor, resourceId, studentId, task, startPage, endPage);
   const requestedId = optionalText(input.id, 'id');
   const id = requestedId && isSupabaseStudyRecordId(requestedId)
     ? requestedId
@@ -450,6 +454,7 @@ export async function updateSupabaseStudyRecord(
   if (actor.role === 'TEACHER') throw new SupabaseStudyRecordError('Teachers cannot update student study records.', 403);
   const id = requiredText(recordId, 'id');
   const current = await findRecord(actor, id);
+  let authorizedTask: Row | undefined;
   if (actor.role === 'STUDENT') {
     const ownIds = await actorStudentIds(actor);
     if (!ownIds?.has(String(current.student_id))) {
@@ -457,6 +462,7 @@ export async function updateSupabaseStudyRecord(
     }
     if (typeof current.task_id === 'string') {
       const task = await authorizeTask(actor, current.task_id, String(current.student_id));
+      authorizedTask = task;
       if (task.verification_status === 'VERIFIED') {
         throw new SupabaseStudyRecordError('Verified tasks lock their study records.', 403);
       }
@@ -467,7 +473,7 @@ export async function updateSupabaseStudyRecord(
   const endPage = Object.hasOwn(patch, 'end_page') ? patch.end_page as number | null : current.end_page as number | null;
   validatePageRange(startPage ?? null, endPage ?? null);
   const resourceId = typeof current.resource_id === 'string' ? current.resource_id : null;
-  if (resourceId) await validateResource(actor, resourceId, String(current.student_id));
+  if (resourceId) await validateResource(actor, resourceId, String(current.student_id), authorizedTask, startPage, endPage);
   const {data, error} = await getSupabaseServerClient()
     .from('study_records')
     .update(patch)
@@ -489,6 +495,7 @@ export async function softDeleteSupabaseStudyRecord(
   if (actor.role === 'TEACHER') throw new SupabaseStudyRecordError('Teachers cannot delete student study records.', 403);
   const id = requiredText(recordId, 'id');
   const current = await findRecord(actor, id);
+  let authorizedTask: Row | undefined;
   if (actor.role === 'STUDENT') {
     const ownIds = await actorStudentIds(actor);
     if (!ownIds?.has(String(current.student_id))) {
