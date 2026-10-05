@@ -171,11 +171,13 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     res.setHeader?.('Cache-Control', 'no-store');
     try {
       const organizationId = TEACHER_ORGANIZATION_ID;
-      const organizationUsers = (await listAuthUsersByOrganization(organizationId))
-        .filter((user) => user.organizationId === organizationId
+      const [tenantUsers, teacherUserIds] = await Promise.all([
+        listAuthUsersByOrganization(organizationId),
+        readActiveQuickMenuTeacherUserIds(organizationId),
+      ]);
+      const organizationUsers = tenantUsers.filter((user) => user.organizationId === organizationId
           && user.isActive === true
           && Boolean(user.email?.trim()));
-      const teacherUserIds = await readActiveQuickMenuTeacherUserIds(organizationId);
       const teachers = organizationUsers.filter((user) =>
         user.role === 'TEACHER' && teacherUserIds.has(user.id),
       );

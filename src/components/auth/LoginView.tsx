@@ -47,15 +47,22 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLoginSuccess }) => {
   const [isLoading, setIsLoading] = useState(false);
   const [activeTabFilter, setActiveTabFilter] = useState<'ALL' | 'ADMIN' | 'TEACHERS' | 'STUDENTS'>('STUDENTS');
   const [quickSearch, setQuickSearch] = useState('');
+  const [directoryStatus, setDirectoryStatus] = useState<'LOADING' | 'READY' | 'FAILED'>('LOADING');
 
   useEffect(() => {
     let isMounted = true;
     void refreshPreAuthQuickMenuDirectory()
       .then((directory) => {
-        if (isMounted) setPreAuthDirectory(directory);
+        if (isMounted) {
+          setPreAuthDirectory(directory);
+          setDirectoryStatus('READY');
+        }
       })
       .catch((error: unknown) => {
-        if (isMounted) console.error('Quick Menu directory refresh failed.', error);
+        if (isMounted) {
+          console.error('Quick Menu directory refresh failed.', error);
+          setDirectoryStatus('FAILED');
+        }
       });
     return () => {
       isMounted = false;
@@ -313,10 +320,17 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLoginSuccess }) => {
             İlk giriş şifresini kullanan hesaplara tek tıkla erişebilir; şifresi değişen hesaplarda güncel şifreyi girebilirsiniz.
           </p>
 
+          {directoryStatus !== 'READY' && (
+            <p role="status" className="text-xs text-slate-500">
+              {directoryStatus === 'LOADING'
+                ? 'Kullanıcı listesi yükleniyor...'
+                : 'Kullanıcı listesi güncellenemedi. E-posta ve şifrenizle giriş yapabilirsiniz.'}
+            </p>
+          )}
           <div className="space-y-2 max-h-[460px] overflow-y-auto pr-1">
             {filteredQuickAccounts.length === 0 ? (
               <div className="text-center py-8 text-xs text-slate-400">
-                Arama kriterine uygun kullanıcı bulunamadı.
+                {directoryStatus === 'LOADING' ? 'Lütfen bekleyiniz...' : directoryStatus === 'FAILED' ? 'Liste şu anda alınamıyor.' : 'Arama kriterine uygun kullanıcı bulunamadı.'}
               </div>
             ) : (
               filteredQuickAccounts.map((acc) => {

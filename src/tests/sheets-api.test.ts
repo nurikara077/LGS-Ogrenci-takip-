@@ -748,6 +748,43 @@ describe('/api/data', () => {
   });
 
   describe('scopedSnapshot is Supabase-only (zero retired transport dependency)', () => {
+    it('rejects unauthorized actors before starting parallel collection reads', async () => {
+      requireSupabaseActor.mockRejectedValueOnce(new SupabaseActorAuthenticationError('Inactive account'));
+      const result = response();
+      await handler({method: 'POST', body: {action: 'scopedSnapshot', scope: {userId: 'test-admin'}}}, result);
+      expect(result.statusCode).toBe(403);
+      expect(listSupabaseDailyTasks).not.toHaveBeenCalled();
+      expect(listAuthorizedTeacherClassRelations).not.toHaveBeenCalled();
+    });
+
+    it('does not publish partial data when a parallel relationship read fails', async () => {
+      listClassResourceAssignments.mockRejectedValueOnce(new Error('Database unavailable'));
+      const result = response();
+      await handler({method: 'POST', body: {action: 'scopedSnapshot', scope: {userId: 'test-admin'}}}, result);
+      expect(result.statusCode).toBe(502);
+      expect(result.body).toMatchObject({success: false});
+      expect(result.body).not.toHaveProperty('data');
+    });
+
+    it('starts homework and resource reads while class relations are still loading', async () => {
+      let releaseClasses!: (value: never[]) => void;
+      listAuthorizedTeacherClassRelations.mockImplementationOnce(() => new Promise(resolve => { releaseClasses = resolve; }));
+      const result = response();
+      const pending = handler({method: 'POST', body: {action: 'scopedSnapshot', scope: {userId: 'test-admin'}}}, result);
+      try {
+        await vi.waitFor(() => {
+          expect(listSupabaseDailyTasks).toHaveBeenCalledWith('test-admin');
+          expect(listSupabaseStudyRecords).toHaveBeenCalledWith('test-admin');
+          expect(listClassResourceAssignments).toHaveBeenCalledWith('test-admin');
+          expect(listTeacherResourceAssignments).toHaveBeenCalledWith('test-admin');
+        });
+      } finally {
+        releaseClasses([]);
+        await pending;
+      }
+      expect(result.statusCode).toBe(200);
+    });
+
     const scopedData = (supabaseOverrides: {
       tasks?: unknown[]; studyRecords?: unknown[]; completedPages?: unknown[]; notifications?: unknown[];
       auditLogs?: unknown[];

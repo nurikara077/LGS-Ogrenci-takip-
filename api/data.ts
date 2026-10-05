@@ -378,30 +378,22 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     if (requestedScope && requestedScope.userId !== actorId) {
       return res.status(409).json({success: false, error: 'Session scope changed.'});
     }
-    let authorizedTeacherClassRelations: Awaited<ReturnType<typeof listAuthorizedTeacherClassRelations>>;
-    try {
-      authorizedTeacherClassRelations = await listAuthorizedTeacherClassRelations(actorId);
-    } catch (error) {
-      return res.status(error instanceof SupabaseActorAuthenticationError ? 403 : 502)
-        .json({success: false, error: 'Teacher class relations read failed.'});
-    }
-
     let scopedSnapshotActor: Awaited<ReturnType<typeof requireSupabaseActor>>;
-    let teacherStudentRelations: Awaited<ReturnType<typeof listAuthorizedTeacherStudentRelations>>;
-    let authorizedClassResourceAssignments: Awaited<ReturnType<typeof listClassResourceAssignments>>;
-    let authorizedTeacherResourceAssignments: Awaited<ReturnType<typeof listTeacherResourceAssignments>>;
     try {
       scopedSnapshotActor = await requireSupabaseActor(actorId);
-      const actor = scopedSnapshotActor;
-      const teacherStudentScope = await getAuthorizedTeacherStudentScope(actor);
-      teacherStudentRelations = teacherStudentScope.relations;
-      authorizedClassResourceAssignments = await listClassResourceAssignments(actorId);
-      authorizedTeacherResourceAssignments = await listTeacherResourceAssignments(actorId);
     } catch (error) {
       return res.status(error instanceof SupabaseActorAuthenticationError ? 403 : 502)
         .json({success: false, error: 'Teacher-student relations read failed.'});
     }
 
+    // Independent authorized reads must not wait for unrelated collections.
+    // Settle every read so failures never become silent empty lists.
+    const relationReads = Promise.allSettled([
+      listAuthorizedTeacherClassRelations(actorId),
+      getAuthorizedTeacherStudentScope(scopedSnapshotActor),
+      listClassResourceAssignments(actorId),
+      listTeacherResourceAssignments(actorId),
+    ]);
     const collections = [
       ['weeklyPlans', () => listSupabaseWeeklyPlans(actorId)],
       ['auditLogs', () => listSupabaseAuditLogs(actorId)],
@@ -410,7 +402,21 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       ['studentCompletedPages', () => listSupabaseCompletedPages(actorId)],
       ['notifications', () => listSupabaseNotifications(actorId)],
     ] as const;
-    const results = await Promise.allSettled(collections.map(([, read]) => read()));
+    const [relationResults, results] = await Promise.all([
+      relationReads,
+      Promise.allSettled(collections.map(([, read]) => read())),
+    ]);
+    const relationFailureIndex = relationResults.findIndex((result) => result.status === 'rejected');
+    if (relationFailureIndex !== -1) {
+      const failure = relationResults[relationFailureIndex] as PromiseRejectedResult;
+      return res.status(failure.reason instanceof SupabaseActorAuthenticationError ? 403 : 502)
+        .json({success: false, error: relationFailureIndex === 0
+          ? 'Teacher class relations read failed.' : 'Teacher-student relations read failed.'});
+    }
+    const authorizedTeacherClassRelations = (relationResults[0] as PromiseFulfilledResult<Awaited<ReturnType<typeof listAuthorizedTeacherClassRelations>>>).value;
+    const teacherStudentRelations = (relationResults[1] as PromiseFulfilledResult<Awaited<ReturnType<typeof getAuthorizedTeacherStudentScope>>>).value.relations;
+    const authorizedClassResourceAssignments = (relationResults[2] as PromiseFulfilledResult<Awaited<ReturnType<typeof listClassResourceAssignments>>>).value;
+    const authorizedTeacherResourceAssignments = (relationResults[3] as PromiseFulfilledResult<Awaited<ReturnType<typeof listTeacherResourceAssignments>>>).value;
     const failedCollections = results.flatMap((result, index) => result.status === 'rejected' ? [collections[index][0]] : []);
     if (failedCollections.length) {
       console.error('SCOPED_SNAPSHOT_READ_FAILED', {failedCollections});

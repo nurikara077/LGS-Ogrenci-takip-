@@ -92,6 +92,20 @@ beforeEach(() => {
 });
 
 describe('pre-auth Quick Menu auth action', () => {
+  it('starts teacher lookup without waiting for the account directory', async () => {
+    let releaseUsers!: (users: typeof directoryUsers) => void;
+    listAuthUsersByOrganization.mockImplementationOnce(() => new Promise(resolve => { releaseUsers = resolve; }));
+    const res = createResponse();
+    const pending = handler({method: 'POST', body: {action: 'quick-menu-directory'}}, res);
+    try {
+      await vi.waitFor(() => expect(readActiveQuickMenuTeacherUserIds).toHaveBeenCalledWith('kurum-1'));
+    } finally {
+      releaseUsers(directoryUsers);
+      await pending;
+    }
+    expect(res.statusCode).toBe(200);
+  });
+
   it('returns only active, eligible tenant accounts using an explicit safe DTO', async () => {
     const res = createResponse();
     await handler({

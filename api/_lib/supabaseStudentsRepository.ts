@@ -57,21 +57,20 @@ export async function readQuickMenuStudentDirectory(
 ): Promise<QuickMenuStudentDirectory> {
   const tenantId = requiredValue(organizationId, 'organizationId');
   const supabase = getSupabaseServerClient();
-  const {data: studentRows, error: studentsError} = await supabase
-    .from('students')
-    .select('id,organization_id,user_id,class_id,student_number,is_active')
-    .eq('organization_id', tenantId)
-    .eq('is_active', true)
-    .order('id');
-  if (studentsError || !Array.isArray(studentRows)) {
-    throw new SupabaseAuthRepositoryError();
-  }
-  const {data: classRows, error: classesError} = await supabase
-    .from('classes')
-    .select('id,organization_id,name')
-    .eq('organization_id', tenantId)
-    .order('id');
-  if (classesError || !Array.isArray(classRows)) {
+  const [studentResult, classResult] = await Promise.all([
+    supabase.from('students')
+      .select('id,organization_id,user_id,class_id,student_number,is_active')
+      .eq('organization_id', tenantId)
+      .eq('is_active', true)
+      .order('id'),
+    supabase.from('classes')
+      .select('id,organization_id,name')
+      .eq('organization_id', tenantId)
+      .order('id'),
+  ]);
+  const {data: studentRows, error: studentsError} = studentResult;
+  const {data: classRows, error: classesError} = classResult;
+  if (studentsError || !Array.isArray(studentRows) || classesError || !Array.isArray(classRows)) {
     throw new SupabaseAuthRepositoryError();
   }
   const classes = classRows.flatMap((value) => {

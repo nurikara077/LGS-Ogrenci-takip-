@@ -1,10 +1,18 @@
 import {StrictMode} from 'react';
 import {createRoot} from 'react-dom/client';
-import App from './App.tsx';
 import './index.css';
 
-createRoot(document.getElementById('root')!).render(
-  <StrictMode>
-    <App />
-  </StrictMode>,
-);
+// Keep the HTML opening screen visible until the application bundle is ready.
+void import('./App.tsx').then(({default: App}) => {
+  createRoot(document.getElementById('root')!).render(
+    <StrictMode>
+      <App />
+    </StrictMode>,
+  );
+}).catch((error: unknown) => {
+  console.error('Platform startup failed', error);
+  const message = document.getElementById('startup-message');
+  const retry = document.getElementById('startup-retry');
+  if (message) message.textContent = 'Platform yüklenemedi. İnternet bağlantınızı kontrol edip yeniden deneyiniz.';
+  if (retry) retry.hidden = false;
+});

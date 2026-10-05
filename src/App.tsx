@@ -28,7 +28,7 @@ function readSavedNavigation(userId: string): {tab?: string; studentId?: string;
 }
 
 function MainAppContent() {
-  const { currentUser, isAuthenticated, isRestoringSession, hasSessionPreview } = useApp();
+  const { currentUser, isAuthenticated, isRestoringSession, hasSessionPreview, syncStatus, classResourceAssignmentsStatus } = useApp();
 
   // Navigation tab state
   const [activeTab, setActiveTab] = useState<string>(() => readSavedNavigation(currentUser.id).tab || (currentUser.role === 'STUDENT' ? 'student-dashboard' : currentUser.role === 'INSTITUTE_ADMIN' ? 'admin-dashboard' : 'teacher-dashboard'));
@@ -115,6 +115,11 @@ function MainAppContent() {
         onNavigateToOverdueTasks={handleNavigateToOverdueTasks}
       />
 
+      {!isRestoringSession && (syncStatus === 'SYNCING' || classResourceAssignmentsStatus === 'LOADING' || classResourceAssignmentsStatus === 'IDLE') && (
+        <div role="status" className="border-b border-slate-200 bg-slate-50 px-4 py-3 text-center text-sm text-slate-600">
+          Veriler yükleniyor, lütfen bekleyiniz...
+        </div>
+      )}
       {/* Main Content Area */}
       <main className="tarhan-main flex-1">
         {/* TEACHER VIEWS */}
