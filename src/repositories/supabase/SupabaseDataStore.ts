@@ -1475,10 +1475,10 @@ class SupabaseClassResourceAssignmentRepository implements IClassResourceAssignm
     const requestPromise = request({action: 'class-resource-assignment-list'})
       .then((response) => {
         const rows = extractRows(response);
-        if (rows.some((row) => !isClassResourceAssignment(row))) {
-          throw new Error('Class resource assignment API returned an invalid record.');
-        }
-        return rows as ClassResourceAssignment[];
+        return rows.map((row) => {
+          if (!isClassResourceAssignment(row)) throw new Error('Class resource assignment API returned an invalid record.');
+          return row;
+        });
       });
     this.inFlightRows = requestPromise;
     try {

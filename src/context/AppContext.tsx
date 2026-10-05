@@ -312,6 +312,8 @@ interface AppContextType {
       endPage?: number;
       targetQuestionCount?: number;
       targetDurationMinutes?: number;
+      taskType?: DailyTask['taskType'];
+      description?: string;
       taskDate?: string;
     }
   ) => { isValid: boolean; error?: string };
@@ -1251,6 +1253,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   // Role-Scoped Bootstrap V3
   const [scopedBootstrapState, setScopedBootstrapState] = useState<'IDLE' | 'LOADING' | 'READY' | 'FAILED'>('IDLE');
   const scopedBootstrapScopeRef = useRef('');
+  const scopedWritesInFlight = useRef(0);
 
   // Production Sync & Connection Status (FAZ 4)
   const [syncStatus, setSyncStatus] = useState<'ONLINE_SYNCED' | 'SYNCING' | 'OFFLINE_FALLBACK'>('ONLINE_SYNCED');
@@ -1345,6 +1348,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       return item;
     }
 
+    scopedWritesInFlight.current++;
     try {
       const repository = dataStore[collection] as unknown as IRepository<T>;
       const persisted = await repository.create(item);
@@ -1354,7 +1358,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       revert();
       reportDataStoreFailure(error, 'Supabase kaydı oluşturulamadı.');
       throw error;
-    }
+    } finally { scopedWritesInFlight.current--; }
   };
 
   const persistScopedUpdateAndReturn = async <T extends object>(
@@ -1374,6 +1378,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       return current;
     }
 
+    scopedWritesInFlight.current++;
     try {
       const repository = dataStore[collection] as unknown as IRepository<T>;
       const persisted = await repository.update(id, updates);
@@ -1383,10 +1388,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       revert();
       reportDataStoreFailure(error, 'Çalışma kaydı güncellenemedi.');
       throw error;
-    }
+    } finally { scopedWritesInFlight.current--; }
   };
 
-  const persistScopedUpdate = (collection: ScopedWriteCollection, id: string, updates: object, revert: () => void) => {
+  const persistScopedUpdate = (collection: ScopedWriteCollection, id: string, updates: object, revert: () => void, onPersisted?: () => void) => {
     if (!canWriteScopedCollections) {
       if (IS_SUPABASE_PROVIDER) {
         revert();
@@ -1397,15 +1402,17 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       }
       return;
     }
+    scopedWritesInFlight.current++;
     void (async () => {
       try {
         const repository = dataStore[collection] as unknown as IRepository<object>;
         await repository.update(id, updates as never);
         markSupabaseSnapshotDirty();
+        onPersisted?.();
       } catch (error) {
         revert();
         reportDataStoreFailure(error, 'Supabase kaydı güncellenemedi.');
-      }
+      } finally { scopedWritesInFlight.current--; }
     })();
   };
 
@@ -1424,6 +1431,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       }
       return;
     }
+    scopedWritesInFlight.current++;
     try {
       const repository = dataStore[collection] as unknown as IRepository<object>;
       const taskAwareRepository = repository as IRepository<object> & {
@@ -1439,7 +1447,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       revert();
       reportDataStoreFailure(error, 'Supabase kaydı silinemedi.');
       throw error;
-    }
+    } finally { scopedWritesInFlight.current--; }
   };
 
   useEffect(() => {
@@ -1875,6 +1883,44 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return () => { cancelled = true; };
   }, [applyScopedCollections, bootstrapScope, bootstrapScopeKey, dataStore]);
 
+  // Refresh remote homework without replacing the visible page or crossing account scopes.
+  const homeworkRefreshState = useRef({ dailyTasks, studyRecords, notifications, studentCompletedPages, changedAt: Date.now() });
+  if (homeworkRefreshState.current.dailyTasks !== dailyTasks || homeworkRefreshState.current.studyRecords !== studyRecords
+    || homeworkRefreshState.current.notifications !== notifications || homeworkRefreshState.current.studentCompletedPages !== studentCompletedPages) {
+    homeworkRefreshState.current = { dailyTasks, studyRecords, notifications, studentCompletedPages, changedAt: Date.now() };
+  }
+  useEffect(() => {
+    if (!IS_SUPABASE_PROVIDER || !bootstrapScope || scopedBootstrapState !== 'READY' || !dataStore.getScopedSnapshot) return;
+    let cancelled = false;
+    let pending = false;
+    const refresh = async () => {
+      if (pending || scopedWritesInFlight.current > 0 || document.visibilityState === 'hidden' || Date.now() - homeworkRefreshState.current.changedAt < 10000) return;
+      const before = homeworkRefreshState.current;
+      pending = true;
+      try {
+        const snapshot = await dataStore.getScopedSnapshot!(bootstrapScope);
+        if (cancelled || scopedBootstrapScopeRef.current !== bootstrapScopeKey || scopedWritesInFlight.current > 0 || before !== homeworkRefreshState.current) return;
+        setDailyTasks(snapshot.dailyTasks);
+        setStudyRecords(snapshot.studyRecords);
+        setNotifications(snapshot.notifications);
+        setStudentCompletedPages(snapshot.studentCompletedPages);
+        markSupabaseSnapshotDirty();
+      } catch {
+        // Preserve the last usable page; the next focus or interval retries.
+      } finally { pending = false; }
+    };
+    const onFocus = () => { void refresh(); };
+    const timer = window.setInterval(onFocus, 30000);
+    window.addEventListener('focus', onFocus);
+    document.addEventListener('visibilitychange', onFocus);
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+      window.removeEventListener('focus', onFocus);
+      document.removeEventListener('visibilitychange', onFocus);
+    };
+  }, [bootstrapScope, bootstrapScopeKey, dataStore, scopedBootstrapState]);
+
   // Keep the role-scoped cache warm so the next reload hydrates instantly.
   useEffect(() => {
     if (!IS_SUPABASE_PROVIDER || supabaseSnapshotRevision === 0) return;
@@ -2114,6 +2160,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const result = await callSupabaseWrite('supabase-resource-create', buildResourceCreatePayload(data));
     const persistedResource = result.resource as Resource;
     const persistedTopics = (result.topics || []) as ResourceTopic[];
+    markSupabaseSnapshotDirty();
 
     setResources((prev) => [...prev.filter((resource) => resource.id !== persistedResource.id), persistedResource]);
     if (persistedTopics.length > 0) {
@@ -2457,8 +2504,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const deleteResource = async (resourceId: string): Promise<ResourceDeletionResult> => {
     const preview = await getResourceDeletionPreview(resourceId);
     let result: ResourceDeletionResult;
-    await callSupabaseWrite('supabase-resource-delete', {resourceId});
-    result = { ...preview, deleted: false, archived: true };
+    if (preview.action === 'ARCHIVE') {
+      await callSupabaseWrite('supabase-resource-archive', {resourceId});
+      result = {...preview, deleted: false, archived: true};
+    } else {
+      await callSupabaseWrite('supabase-resource-delete', {resourceId});
+      result = {...preview, deleted: true, archived: false};
+    }
 
     if (result.archived) {
       const resource = resources.find((item) => item.id === resourceId);
@@ -3175,6 +3227,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       endPage?: number;
       targetQuestionCount?: number;
       targetDurationMinutes?: number;
+      taskType?: DailyTask['taskType'];
+      description?: string;
       taskDate?: string;
       autoExpandScope?: boolean;
       excludeTaskId?: string;
@@ -3233,10 +3287,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     if (
       (taskData.targetQuestionCount || 0) <= 0 &&
       (taskData.targetDurationMinutes || 0) <= 0
+      && !(taskData.resourceId && Number(taskData.startPage) > 0 && Number(taskData.endPage) >= Number(taskData.startPage))
+      && !(taskData.taskType === 'FREE_TASK' && taskData.description?.trim())
     ) {
       return {
         isValid: false,
-        error: 'Lütfen en az bir soru hedefi veya süre hedefi belirleyin.',
+        error: 'Lütfen bir konu seçin veya serbest görev için yönerge yazın.',
       };
     }
 
@@ -3718,7 +3774,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     if (studentUser) {
       const sub = subjects.find((s) => s.id === taskData.subjectId);
       const title = `Yeni Görev: ${sub?.name || 'Ödev'}`;
-      const message = `${formatDateInputTR(taskData.taskDate || '')} tarihi için ${taskData.targetQuestionCount || 0} soru hedefi eklendi.`;
+      const message = taskData.resourceId && taskData.startPage && taskData.endPage
+        ? `${formatDateInputTR(taskData.taskDate || '')}: ${resources.find((book) => book.id === taskData.resourceId)?.title || 'Kitap'} • Sayfa ${taskData.startPage}–${taskData.endPage}.`
+        : `${formatDateInputTR(taskData.taskDate || '')}: ${taskData.description || 'Yeni ödeviniz var.'}`;
       const optimisticNotif: Notification = {
         id: `notif-${Date.now()}`,
         userId: studentUser.id,
@@ -3893,6 +3951,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       endPage: original.endPage,
       targetQuestionCount: original.targetQuestionCount,
       targetDurationMinutes: original.targetDurationMinutes,
+      taskType: original.taskType,
+      description: original.description,
       taskDate: targetDate,
     });
 
@@ -4762,6 +4822,17 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       verificationNote: '',
     }, () => {
       setDailyTasks((prev) => prev.map((t) => (t.id === taskId ? task : t)));
+    }, () => {
+      const studentUserId = studentProfiles.find((student) => student.id === task.studentId)?.userId;
+      if (!studentUserId || prevVerification === 'VERIFIED') return;
+      void callSupabaseWrite('notification-create', {
+        userId: studentUserId,
+        title: 'Ödevin Onaylandı',
+        message: `${teacher.fullName}, ${resources.find((book) => book.id === task.resourceId)?.title || 'ödevini'} onayladı.${task.startPage && task.endPage ? ` Sayfa ${task.startPage}–${task.endPage}.` : ''}`,
+        type: 'TASK_COMPLETED',
+      }).then((result) => {
+        setNotifications((prev) => [result as unknown as Notification, ...prev]);
+      }).catch((error) => reportDataStoreFailure(error, 'Ödev onaylandı; öğrenci bildirimi gönderilemedi.'));
     });
 
     addAuditLog({

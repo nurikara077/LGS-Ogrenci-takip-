@@ -168,7 +168,7 @@ export const StudyRecordModal: React.FC<StudyRecordModalProps> = ({ isOpen, onCl
             <div>
               <span className="text-slate-500">Öğretmenin Belirlediği Hedef:</span>
               <div className="font-bold text-slate-800 text-sm mt-0.5">
-                {task.targetQuestionCount || 0} Soru • {task.targetDurationMinutes || 0} Dakika
+                {task.targetQuestionCount ? `${task.targetQuestionCount} Soru` : ''}{task.targetQuestionCount && task.targetDurationMinutes ? ' • ' : ''}{task.targetDurationMinutes ? `${task.targetDurationMinutes} Dakika` : ''}{!task.targetQuestionCount && !task.targetDurationMinutes ? 'Konunun tüm sayfalarını tamamla' : ''}
               </div>
             </div>
             {task.startPage && task.endPage && (
@@ -184,7 +184,7 @@ export const StudyRecordModal: React.FC<StudyRecordModalProps> = ({ isOpen, onCl
           {/* Soru Sayısı Ayarlayıcı (Interactive Stepper) */}
           <div>
             <label className="block text-xs font-semibold text-slate-700 mb-2">
-              Kaç Soru Çözdün? <span className="text-slate-400 font-normal">(Hedef: {task.targetQuestionCount})</span>
+              Kaç Soru Çözdün? <span className="text-slate-400 font-normal">{task.targetQuestionCount ? `(Hedef: ${task.targetQuestionCount})` : ''}</span>
             </label>
             <div className="flex items-center gap-2">
               <button

@@ -1,3 +1,4 @@
+import { activeStudentBooks } from '../../utils/activeStudentBooks';
 import React, { useState } from 'react';
 import { useApp } from '../../context/AppContext';
 import { BookOpen, Sparkles, BookMarked, Layers, Calendar, Target } from 'lucide-react';
@@ -21,26 +22,7 @@ export const StudentResourcesView: React.FC = () => {
   const currentStudent = studentProfiles.find((sp) => sp.userId === currentUser.id);
   const studentId = currentStudent?.id || '';
 
-  const myAssignedBooks = currentStudent
-    ? studentResources
-      .filter((sr) =>
-        sr.studentId === currentStudent.id
-        && sr.status === 'ACTIVE'
-      )
-      .reduce<typeof studentResources>((uniqueAssignments, assignment) => {
-        if (
-          uniqueAssignments.some((existing) => existing.resourceId === assignment.resourceId)
-          || !resources.some((resource) =>
-            resource.id === assignment.resourceId
-            && !resource.isArchived
-            && resource.status !== 'ARCHIVED'
-          )
-        ) {
-          return uniqueAssignments;
-        }
-        return [...uniqueAssignments, assignment];
-      }, [])
-    : [];
+  const myAssignedBooks = activeStudentBooks(studentResources, resources, studentId);
   const assignedResources = myAssignedBooks
     .map((assignment) => resources.find((resource) => resource.id === assignment.resourceId))
     .filter((resource): resource is NonNullable<typeof resource> => Boolean(resource));

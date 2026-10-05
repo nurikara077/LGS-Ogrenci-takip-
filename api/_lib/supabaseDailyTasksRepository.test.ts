@@ -344,6 +344,32 @@ describe('Supabase daily tasks repository', () => {
     })).rejects.toThrow('subject scope');
   });
 
+  it('creates page-based homework without a question or duration target', async () => {
+    actor('ADMIN', 'admin-user');
+    db.students = [{id: 'student-1', organization_id: 'org-1', user_id: 'student-account', class_id: null, is_active: true}];
+    db.users = [{id: 'student-account', organization_id: 'org-1', role: 'STUDENT', is_active: true}, {id: 'teacher-account', organization_id: 'org-1', role: 'TEACHER', is_active: true}];
+    db.teachers = [{id: 'teacher-1', organization_id: 'org-1', user_id: 'teacher-account', branch_subject_id: 'subject-1', is_active: true}];
+    db.subjects = [{id: 'subject-1', organization_id: 'org-1', is_active: true}];
+    db.resources = [{id: 'book-1', organization_id: 'org-1', subject_id: 'subject-1', is_deleted: false, is_archived: false}];
+    const input = {studentId: 'student-1', teacherId: 'teacher-1', subjectId: 'subject-1', resourceId: 'book-1', taskDate: '2026-10-04', taskType: 'PAGE_TARGET', startPage: 18, endPage: 23, targetQuestionCount: 0, targetDurationMinutes: 0};
+    await expect(createSupabaseDailyTask('admin-user', input)).resolves.toMatchObject({startPage: 18, endPage: 23, targetQuestionCount: 0, targetDurationMinutes: 0});
+    await expect(createSupabaseDailyTask('admin-user', {...input, startPage: 23, endPage: 18})).rejects.toThrow('valid page range');
+    await expect(createSupabaseDailyTask('admin-user', {...input, resourceId: null, startPage: null, endPage: null, taskType: 'QUESTION_TARGET'})).rejects.toThrow('target is required');
+    await expect(createSupabaseDailyTask('admin-user', {...input, resourceId: null, startPage: null, endPage: null, taskType: 'FREE_TASK', description: 'Defterindeki etkinliği tamamla.'})).resolves.toMatchObject({description: 'Defterindeki etkinliği tamamla.'});
+  });
+
+  it('allows removing numerical targets from a page-based task but rejects an empty task', async () => {
+    actor('ADMIN', 'admin-user');
+    db.tasks = [taskRow({resource_id: 'book-1', task_type: 'TOPIC_TARGET', start_page: 18, end_page: 23})];
+    await expect(updateSupabaseDailyTask('admin-user', 'task-1', {
+      targetQuestionCount: 0, targetDurationMinutes: 0,
+    })).resolves.toMatchObject({targetQuestionCount: 0, targetDurationMinutes: 0, startPage: 18, endPage: 23});
+    db.tasks = [taskRow()];
+    await expect(updateSupabaseDailyTask('admin-user', 'task-1', {
+      targetQuestionCount: 0, targetDurationMinutes: 0,
+    })).rejects.toThrow('target is required');
+  });
+
   it('denies task updates by a teacher who does not own the task', async () => {
     actor('TEACHER', 'teacher-user');
     db.tasks = [taskRow({teacher_id: 'teacher-other'})];

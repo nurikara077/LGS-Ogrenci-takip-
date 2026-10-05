@@ -408,7 +408,7 @@ export const TeacherTasksView: React.FC<TeacherTasksViewProps> = ({ onSelectStud
                         Son Tarih: {dueDate}
                       </span>
                       <span className="font-semibold text-slate-800">
-                        {calc.actualQuestions} / {task.targetQuestionCount || 0} soru
+                        {calc.actualQuestions}{task.targetQuestionCount ? ` / ${task.targetQuestionCount}` : ''} soru
                       </span>
                     </div>
 
@@ -562,9 +562,9 @@ export const TeacherTasksView: React.FC<TeacherTasksViewProps> = ({ onSelectStud
                       {/* Gerçekleşme */}
                       <td className="px-5 py-4">
                         <div className="text-xs font-semibold text-slate-800">
-                          {calc.actualQuestions} / {task.targetQuestionCount || 0} soru
+                          {calc.actualQuestions}{task.targetQuestionCount ? ` / ${task.targetQuestionCount}` : ''} soru
                         </div>
-                        <div className="w-24 bg-slate-100 h-1.5 rounded-full mt-1.5 overflow-hidden">
+                        {Boolean(task.targetQuestionCount) && <div className="w-24 bg-slate-100 h-1.5 rounded-full mt-1.5 overflow-hidden">
                           <div
                             className={`h-full rounded-full ${
                               calc.actualQuestions >= (task.targetQuestionCount || 1)
@@ -578,7 +578,7 @@ export const TeacherTasksView: React.FC<TeacherTasksViewProps> = ({ onSelectStud
                               )}%`,
                             }}
                           />
-                        </div>
+                        </div>}
                         <div className="text-[11px] text-slate-500 mt-0.5">{calc.actualMinutes} dk çalışma</div>
                       </td>
 

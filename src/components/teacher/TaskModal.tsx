@@ -100,7 +100,6 @@ export const TaskModal: React.FC<TaskModalProps> = ({
   const [subjectId, setSubjectId] = useState(defaultSubjectId);
   const [resourceId, setResourceId] = useState<string>(() => allowedTeacherResources[0]?.id || '');
   const [resourceTopicId, setResourceTopicId] = useState<string>('');
-  const [targetDurationMinutes, setTargetDurationMinutes] = useState<number>(45);
   const [startPage, setStartPage] = useState<number>(60);
   const [endPage, setEndPage] = useState<number>(64);
   const [description, setDescription] = useState('');
@@ -155,7 +154,6 @@ export const TaskModal: React.FC<TaskModalProps> = ({
       setSubjectId(editTask.subjectId);
       setResourceId(editTask.resourceId || '');
       setResourceTopicId(editTask.resourceTopicId || '');
-      setTargetDurationMinutes(editTask.targetDurationMinutes || 0);
       setStartPage(editTask.startPage || 1);
       setEndPage(editTask.endPage || 1);
       setDescription(editTask.description || '');
@@ -164,7 +162,6 @@ export const TaskModal: React.FC<TaskModalProps> = ({
       setDescription('');
       setErrorMessage('');
       setSuccessMessage('');
-      setTargetDurationMinutes(45);
       const today = getLocalToday();
       setTaskDate(today);
       setDueDate(today);
@@ -249,8 +246,9 @@ export const TaskModal: React.FC<TaskModalProps> = ({
         )
     )
     : undefined;
+  const isPrivateAssignment = selectedClassId === 'INDEPENDENT' || (taskStudentIds.length > 0 && taskStudentIds.every((id) => !studentProfiles.find((student) => student.id === id)?.classId));
   const filteredResources = allowedTeacherResources.filter((resource) =>
-    resource.subjectId === subjectId
+    (!isPrivateAssignment || resource.subjectId === subjectId)
     && (
       currentUser.role !== 'TEACHER'
       || !teacherLibraryAccess
@@ -262,6 +260,8 @@ export const TaskModal: React.FC<TaskModalProps> = ({
 
   const handleResourceChange = (newResId: string) => {
     setResourceId(newResId);
+    const book = resources.find((resource) => resource.id === newResId);
+    if (book) setSubjectId(book.subjectId);
     setResourceTopicId('');
     if (!newResId) return;
 
@@ -312,8 +312,8 @@ export const TaskModal: React.FC<TaskModalProps> = ({
       return;
     }
 
-    if (!Number.isFinite(targetDurationMinutes) || targetDurationMinutes <= 0) {
-      setErrorMessage('Lütfen çalışma süresini dakika olarak belirleyin.');
+    if (!resourceId && !description.trim()) {
+      setErrorMessage('Serbest görev için bir yönerge yazın.');
       return;
     }
 
@@ -342,7 +342,7 @@ export const TaskModal: React.FC<TaskModalProps> = ({
     try {
       if (editTask) {
         updateDailyTask(editTask.id, {
-          subjectId,
+          subjectId: selectedRes?.subjectId || subjectId,
           resourceId: resourceId || undefined,
           resourceTopicId: resourceTopicId || undefined,
           taskDate,
@@ -350,7 +350,7 @@ export const TaskModal: React.FC<TaskModalProps> = ({
           dueDate: dueDate || taskDate,
           taskType: resourceId ? (selectedTopic ? 'TOPIC_TARGET' : editTask.taskType) : 'FREE_TASK',
           targetQuestionCount: 0,
-          targetDurationMinutes: Number(targetDurationMinutes),
+          targetDurationMinutes: 0,
           startPage: resourceId ? taskStartPage : undefined,
           endPage: resourceId ? taskEndPage : undefined,
           description: description.trim() || undefined,
@@ -399,7 +399,7 @@ export const TaskModal: React.FC<TaskModalProps> = ({
             await addDailyTask({
               studentId,
               teacherId: currentTeacherProfile?.id || 'tp-ahmet',
-              subjectId,
+              subjectId: selectedRes?.subjectId || subjectId,
               resourceId: resourceId || undefined,
               resourceTopicId: resourceTopicId || undefined,
               taskDate,
@@ -407,7 +407,7 @@ export const TaskModal: React.FC<TaskModalProps> = ({
               dueDate: dueDate || taskDate,
               taskType: resourceId ? 'TOPIC_TARGET' : 'FREE_TASK',
               targetQuestionCount: 0,
-              targetDurationMinutes: Number(targetDurationMinutes),
+              targetDurationMinutes: 0,
               startPage: resourceId ? taskStartPage : undefined,
               endPage: resourceId ? taskEndPage : undefined,
               description: description.trim() || undefined,
@@ -624,8 +624,8 @@ export const TaskModal: React.FC<TaskModalProps> = ({
           </div>
 
           {/* Subject & Resource */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div>
+          <div className={isPrivateAssignment ? "grid grid-cols-1 sm:grid-cols-2 gap-3" : "grid grid-cols-1 gap-3"}>
+            {isPrivateAssignment && <div>
               <label className="block text-xs font-semibold text-slate-700 mb-1">Ders</label>
               <select
                 value={subjectId}
@@ -642,7 +642,7 @@ export const TaskModal: React.FC<TaskModalProps> = ({
                   </option>
                 ))}
               </select>
-            </div>
+            </div>}
 
             <div>
               <label className="block text-xs font-semibold text-slate-700 mb-1">Kaynak Kitap</label>
@@ -713,23 +713,6 @@ export const TaskModal: React.FC<TaskModalProps> = ({
             </div>
           )}
 
-          <div>
-            <label htmlFor="homework-duration" className="block text-xs font-semibold text-slate-700 mb-1">Çalışma Süresi</label>
-            <div className="relative">
-              <input
-                id="homework-duration"
-                type="number"
-                min={1}
-                step={1}
-                required
-                disabled={isSubmitting}
-                value={targetDurationMinutes}
-                onChange={(event) => setTargetDurationMinutes(Number(event.target.value))}
-                className="w-full px-3.5 py-2.5 pr-20 border border-slate-200 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none"
-              />
-              <span className="text-xs text-slate-400 absolute right-3 top-1/2 -translate-y-1/2">Dakika</span>
-            </div>
-          </div>
 
           {/* Description */}
           <div>

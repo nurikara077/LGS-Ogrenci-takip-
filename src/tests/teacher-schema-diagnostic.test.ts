@@ -5,8 +5,8 @@ const {client, sessionUserId, requireAdmin, calls, actorRow, teacherLinks, userL
   sessionUserId: vi.fn(),
   requireAdmin: vi.fn(),
   calls: [] as Array<{table: string; method: string; args: unknown[]}>,
-  teacherLinks: {current: Array<{user_id: string | null; organization_id: string}>},
-  userLinks: {current: Array<{id: string; organization_id: string; role: string}>},
+  teacherLinks: {current: [] as Array<{user_id: string | null; organization_id: string}>},
+  userLinks: {current: [] as Array<{id: string; organization_id: string; role: string}>},
   actorRow: {current: [
     {
       id: 'supabase-user-1',
@@ -190,6 +190,7 @@ describe('/api/data teacher schema diagnostic action', () => {
     });
 
     it('uses only the session ID, returns authorization fields only, and performs reads only', async () => {
+      actorRow.current[0] = {...actorRow.current[0], id: 'admin-user', role: 'ADMIN'};
       const res = response();
       await handler({
         method: 'POST',
@@ -202,18 +203,10 @@ describe('/api/data teacher schema diagnostic action', () => {
       }, res);
 
       expect(res.status).toHaveBeenCalledWith(200);
-      expect(res.json).toHaveBeenCalledWith({
-        columns: ['email', 'externalId', 'id', 'is_active', 'legacy_id', 'organization_id', 'password_hash', 'role', 'user_id'],
-        idColumnPresent: true,
-        alternateIdColumns: ['externalId', 'legacy_id', 'user_id'],
-        sessionIdMatched: true,
-        matchedColumns: ['externalId', 'legacy_id', 'user_id'],
-        matchingRowCount: 2,
-      });
+      expect(res.json).toHaveBeenCalledWith({found: true, role: 'ADMIN', active: true, organizationPresent: true, rejectionReason: 'NONE'});
       expect(client.from).toHaveBeenCalledWith('users');
-      expect(calls).toContainEqual({table: 'users', method: 'eq', args: ['externalId', 'admin-user']});
-      expect(calls).toContainEqual({table: 'users', method: 'eq', args: ['legacy_id', 'admin-user']});
-      expect(calls).toContainEqual({table: 'users', method: 'eq', args: ['user_id', 'admin-user']});
+      expect(calls).toContainEqual({table: 'users', method: 'eq', args: ['id', 'admin-user']});
+      expect(calls.some((call) => call.method === 'eq' && ['externalId', 'legacy_id', 'user_id'].includes(String(call.args[0])))).toBe(false);
       expect(JSON.stringify(res.json.mock.calls[0])).not.toContain('private-org-id');
       expect(JSON.stringify(res.json.mock.calls[0])).not.toContain('admin-user');
       expect(JSON.stringify(res.json.mock.calls[0])).not.toContain('private@example.test');
@@ -226,28 +219,15 @@ describe('/api/data teacher schema diagnostic action', () => {
       const res = response();
       await handler({method: 'POST', body: {action: 'actorDiagnostic'}}, res);
       expect(res.status).toHaveBeenCalledWith(200);
-      expect(res.json).toHaveBeenCalledWith(expect.objectContaining({
-        idColumnPresent: true,
-        alternateIdColumns: ['externalId', 'legacy_id', 'user_id'],
-        sessionIdMatched: false,
-        matchedColumns: [],
-        matchingRowCount: 0,
-      }));
+      expect(res.json).toHaveBeenCalledWith(expect.objectContaining({found: false, rejectionReason: 'NOT_FOUND'}));
     });
 
-    it('reports when users has no id column but an alternate identity field matches', async () => {
+    it('rejects an alternate identity match without an authoritative id', async () => {
       actorRow.current = [{legacyId: 'admin-user', email: 'private@example.test'}];
       const res = response();
       await handler({method: 'POST', body: {action: 'actorDiagnostic'}}, res);
       expect(res.status).toHaveBeenCalledWith(200);
-      expect(res.json).toHaveBeenCalledWith({
-        columns: ['email', 'legacyId'],
-        idColumnPresent: false,
-        alternateIdColumns: ['legacyId'],
-        sessionIdMatched: true,
-        matchedColumns: ['legacyId'],
-        matchingRowCount: 1,
-      });
+      expect(res.json).toHaveBeenCalledWith({found: false, role: null, active: null, organizationPresent: false, rejectionReason: 'NOT_FOUND'});
     });
   });
 

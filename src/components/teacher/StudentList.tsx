@@ -1,3 +1,4 @@
+import { activeStudentBooks } from '../../utils/activeStudentBooks';
 import React, { useRef, useState } from 'react';
 import { useApp } from '../../context/AppContext';
 import { 
@@ -31,6 +32,7 @@ export const StudentList: React.FC<StudentListProps> = ({ onSelectStudent, onOpe
     dailyTasks, 
     studyRecords, 
     studentResources,
+    resources,
     addStudent,
     getTeacherStudents,
     getTeacherClasses
@@ -243,7 +245,7 @@ export const StudentList: React.FC<StudentListProps> = ({ onSelectStudent, onOpe
                 const actualQ = myRecords.reduce((s, r) => s + r.actualQuestionCount, 0);
                 const successRate = plannedQ > 0 ? Math.round((actualQ / plannedQ) * 100) : 0;
 
-                const assignedResCount = studentResources.filter((sr) => sr.studentId === student.id).length;
+                const assignedResCount = activeStudentBooks(studentResources, resources, student.id).length;
 
                 return (
                   <div
@@ -350,7 +352,7 @@ export const StudentList: React.FC<StudentListProps> = ({ onSelectStudent, onOpe
                   const actualQ = myRecords.reduce((s, r) => s + r.actualQuestionCount, 0);
                   const successRate = plannedQ > 0 ? Math.round((actualQ / plannedQ) * 100) : 0;
 
-                  const assignedResCount = studentResources.filter((sr) => sr.studentId === student.id).length;
+                  const assignedResCount = activeStudentBooks(studentResources, resources, student.id).length;
 
                   return (
                     <tr

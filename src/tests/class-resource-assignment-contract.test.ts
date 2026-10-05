@@ -108,7 +108,7 @@ describe('class resource assignment provider contract', () => {
   });
 
   it('routes class assignment listing to the Supabase action and returns backend records', async () => {
-    const fetchMock = vi.fn(async () => ({
+    const fetchMock = vi.fn(async (_input: RequestInfo | URL, _init?: RequestInit) => ({
       ok: true,
       text: async () => JSON.stringify({success: true, data: [assignment]}),
     }));
@@ -118,14 +118,14 @@ describe('class resource assignment provider contract', () => {
     await expect(store.classResourceAssignments.getAll((item) => item.id === assignment.id)).resolves.toEqual([assignment]);
     await expect(store.classResourceAssignments.getById(assignment.id)).resolves.toEqual(assignment);
     expect(fetchMock).toHaveBeenCalledTimes(1);
-    expect(JSON.parse(fetchMock.mock.calls[0][0] ? fetchMock.mock.calls[0][1].body : '{}')).toEqual({
+    expect(JSON.parse(fetchMock.mock.calls[0][0] ? fetchMock.mock.calls[0][1]?.body as string : '{}')).toEqual({
       action: 'class-resource-assignment-list',
     });
   });
 
   it('creates using only target IDs and returns the backend-generated assignment', async () => {
     const created = {...assignment, id: 'cra-created', assignedBy: 'admin-1'};
-    const fetchMock = vi.fn(async () => ({
+    const fetchMock = vi.fn(async (_input: RequestInfo | URL, _init?: RequestInit) => ({
       ok: true,
       text: async () => JSON.stringify({success: true, data: created}),
     }));
@@ -134,7 +134,7 @@ describe('class resource assignment provider contract', () => {
 
     await expect(store.classResourceAssignments.create(assignment)).resolves.toEqual(created);
 
-    const body = JSON.parse(fetchMock.mock.calls[0][1].body);
+    const body = JSON.parse(fetchMock.mock.calls[0][1]?.body as string);
     expect(body).toEqual({action: 'class-resource-assignment-create', data: {
       classId: assignment.classId,
       resourceId: assignment.resourceId,
@@ -147,7 +147,7 @@ describe('class resource assignment provider contract', () => {
 
   it('maps only isActive=false updates to backend deactivation', async () => {
     const deactivated = {...assignment, isActive: false};
-    const fetchMock = vi.fn(async () => ({
+    const fetchMock = vi.fn(async (_input: RequestInfo | URL, _init?: RequestInit) => ({
       ok: true,
       text: async () => JSON.stringify({success: true, data: deactivated}),
     }));
@@ -156,7 +156,7 @@ describe('class resource assignment provider contract', () => {
 
     await expect(store.classResourceAssignments.update(assignment.id, {isActive: false}))
       .resolves.toEqual(deactivated);
-    expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({
+    expect(JSON.parse(fetchMock.mock.calls[0][1]?.body as string)).toEqual({
       action: 'class-resource-assignment-deactivate',
       data: {assignmentId: assignment.id},
     });
@@ -194,7 +194,7 @@ describe('class resource assignment provider contract', () => {
 
     await expect(store.classResourceAssignments.getAll()).rejects.toThrow('Permission denied.');
     await expect(store.resources.getAll()).resolves.toEqual([]);
-    expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({
+    expect(JSON.parse(fetchMock.mock.calls[0][1]?.body as string)).toEqual({
       action: 'class-resource-assignment-list',
     });
     expect(JSON.parse(fetchMock.mock.calls[1][1].body)).toEqual({
@@ -205,7 +205,7 @@ describe('class resource assignment provider contract', () => {
 
   it('parses and caches class assignments in one scoped snapshot request', async () => {
     const scope: DataStoreScope = { role: 'TEACHER', userId: 'teacher-test', organizationId: 'org-test' };
-    const fetchMock = vi.fn(async () => ({
+    const fetchMock = vi.fn(async (_input: RequestInfo | URL, _init?: RequestInit) => ({
       ok: true,
       text: async () => JSON.stringify({
         success: true,
@@ -228,7 +228,7 @@ describe('class resource assignment provider contract', () => {
 
   it('rejects malformed class assignment entries in a scoped snapshot', async () => {
     const scope: DataStoreScope = { role: 'TEACHER', userId: 'teacher-test', organizationId: 'org-test' };
-    vi.stubGlobal('fetch', vi.fn(async () => ({
+    vi.stubGlobal('fetch', vi.fn(async (_input: RequestInfo | URL, _init?: RequestInit) => ({
       ok: true,
       text: async () => JSON.stringify({ success: true, data: { scope, classResourceAssignments: [null] } }),
     })));

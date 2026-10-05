@@ -1,3 +1,4 @@
+import { activeStudentBooks } from '../../utils/activeStudentBooks';
 import { getLocalToday, formatFullTurkishDate } from '../../utils/dateUtils';
 import React, { useState } from 'react';
 import { useApp } from '../../context/AppContext';
@@ -71,7 +72,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({ onNavigateTa
   };
 
   // Student assigned books
-  const myAssignedBooks = studentResources.filter((sr) => sr.studentId === studentId);
+  const myAssignedBooks = activeStudentBooks(studentResources, resources, studentId);
 
   return (
     <div className="space-y-6">
@@ -248,12 +249,12 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({ onNavigateTa
 
                     {/* Targets summary chips */}
                     <div className="flex flex-wrap items-center gap-2 pt-1 text-xs">
-                      <span className="bg-slate-100 text-slate-700 px-2.5 py-1 rounded-lg font-semibold">
+                      {Boolean(task.targetQuestionCount) && <span className="bg-slate-100 text-slate-700 px-2.5 py-1 rounded-lg font-semibold">
                         Hedef: {task.targetQuestionCount} Soru
-                      </span>
-                      <span className="bg-slate-100 text-slate-700 px-2.5 py-1 rounded-lg font-semibold">
+                      </span>}
+                      {Boolean(task.targetDurationMinutes) && <span className="bg-slate-100 text-slate-700 px-2.5 py-1 rounded-lg font-semibold">
                         Süre: {task.targetDurationMinutes} dk
-                      </span>
+                      </span>}
                     </div>
 
                     {/* Actual record summary if completed / recorded */}
@@ -261,7 +262,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({ onNavigateTa
                       <div className="mt-2 p-2.5 rounded-xl bg-emerald-100/60 border border-emerald-200 text-xs text-emerald-900 flex flex-wrap items-center justify-between gap-2">
                         <div className="flex flex-wrap items-center gap-2">
                           <div>
-                            <span className="font-bold">Çalışman Kaydedildi:</span> {record.actualQuestionCount}/{task.targetQuestionCount || 0} Soru •{' '}
+                            <span className="font-bold">Çalışman Kaydedildi:</span> {record.actualQuestionCount}{task.targetQuestionCount ? `/${task.targetQuestionCount}` : ''} Soru •{' '}
                             {record.actualDurationMinutes} Dakika
                             {record.completedStartPage && (
                               <span className="ml-1 text-emerald-800">
@@ -347,7 +348,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({ onNavigateTa
             return (
               <div key={sr.id} className="p-4 rounded-xl border border-slate-200 bg-slate-50/50 space-y-2.5">
                 <div className="flex items-center justify-between">
-                  <span className="font-bold text-slate-900 text-xs line-clamp-1">{res?.title}</span>
+                  <span className="font-bold text-slate-900 text-xs line-clamp-1">{res?.title || 'Kaynak bilgisi bulunamadı'}</span>
                   <span className="text-xs font-bold text-emerald-700">%{progress.percentage}</span>
                 </div>
 

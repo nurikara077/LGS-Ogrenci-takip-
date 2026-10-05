@@ -203,14 +203,14 @@ export const StudentOverdueTasksView: React.FC<StudentOverdueTasksViewProps> = (
                     <div>
                       <span className="text-slate-500 block">Hedef:</span>
                       <span className="font-bold text-slate-800">
-                        {targetQuestions > 0 ? `${targetQuestions} soru` : '-'}
+                        {targetQuestions > 0 ? `${targetQuestions} soru` : task.startPage && task.endPage ? `Sayfa ${task.startPage}–${task.endPage}` : 'Yönergeyi tamamla'}
                         {targetDuration > 0 ? ` (${targetDuration} dk)` : ''}
                       </span>
                     </div>
                     <div>
                       <span className="text-slate-500 block">Gerçekleşme:</span>
                       <span className="font-bold text-slate-800">
-                        {calc.actualQuestions} / {targetQuestions || 0} soru
+                        {calc.actualQuestions}{targetQuestions ? ` / ${targetQuestions}` : ''} soru
                       </span>
                     </div>
                   </div>

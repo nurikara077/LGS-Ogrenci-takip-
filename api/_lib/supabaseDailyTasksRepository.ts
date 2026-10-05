@@ -505,13 +505,16 @@ export async function createSupabaseDailyTask(
   const type = taskType(input.taskType);
   const targetQuestionCount = optionalInteger(input.targetQuestionCount, 'targetQuestionCount');
   const targetDurationMinutes = optionalInteger(input.targetDurationMinutes, 'targetDurationMinutes');
-  if ((targetQuestionCount ?? 0) <= 0 && (targetDurationMinutes ?? 0) <= 0) {
-    throw new SupabaseDailyTaskError('A positive question or duration target is required.', 400);
-  }
   const startPage = optionalInteger(input.startPage, 'startPage');
   const endPage = optionalInteger(input.endPage, 'endPage');
   if ((startPage === null) !== (endPage === null) || (startPage !== null && endPage! < startPage)) {
     throw new SupabaseDailyTaskError('startPage and endPage must form a valid page range.', 400);
+  }
+
+  const hasPageTarget = Boolean(resourceId && startPage !== null && startPage > 0 && endPage !== null && endPage >= startPage);
+  const hasFreeInstruction = type === 'FREE_TASK' && typeof input.description === 'string' && input.description.trim().length > 0;
+  if ((targetQuestionCount ?? 0) <= 0 && (targetDurationMinutes ?? 0) <= 0 && !hasPageTarget && !hasFreeInstruction) {
+    throw new SupabaseDailyTaskError('A page target, instruction, or positive question or duration target is required.', 400);
   }
 
   const {data, error} = await getSupabaseServerClient()
@@ -658,11 +661,17 @@ function mapTaskUpdates(input: TaskRecord, actor: SupabaseActor, current: TaskRe
     }
   }
 
-  if (actor.role !== 'STUDENT'
-    && (patch.target_question_count !== undefined || patch.target_duration_minutes !== undefined)
-    && (Number(patch.target_question_count ?? current.target_question_count ?? 0) <= 0
-      && Number(patch.target_duration_minutes ?? current.target_duration_minutes ?? 0) <= 0)) {
-    throw new SupabaseDailyTaskError('A positive question or duration target is required.', 400);
+  const effective = {...current, ...patch};
+  const targetChanged = ['target_question_count', 'target_duration_minutes', 'resource_id', 'start_page', 'end_page', 'task_type', 'title']
+    .some((field) => Object.hasOwn(patch, field));
+  const hasPageTarget = Boolean(effective.resource_id && Number(effective.start_page) > 0
+    && Number(effective.end_page) >= Number(effective.start_page));
+  const hasFreeInstruction = effective.task_type === 'FREE_TASK' && String(effective.title ?? '').trim().length > 0;
+  if (actor.role !== 'STUDENT' && targetChanged
+    && Number(effective.target_question_count ?? 0) <= 0
+    && Number(effective.target_duration_minutes ?? 0) <= 0
+    && !hasPageTarget && !hasFreeInstruction) {
+    throw new SupabaseDailyTaskError('A page target, instruction, or positive question or duration target is required.', 400);
   }
 
   if (Object.keys(patch).length === 0) {

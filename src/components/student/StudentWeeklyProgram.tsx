@@ -167,19 +167,19 @@ export const StudentWeeklyProgram: React.FC = () => {
                     )}
 
                     <div className="flex items-center gap-2 pt-1 text-xs">
-                      <span className="bg-slate-100 text-slate-700 px-2 py-0.5 rounded font-semibold">
+                      {Boolean(task.targetQuestionCount) && <span className="bg-slate-100 text-slate-700 px-2 py-0.5 rounded font-semibold">
                         Hedef: {task.targetQuestionCount} Soru
-                      </span>
-                      <span className="bg-slate-100 text-slate-700 px-2 py-0.5 rounded font-semibold">
+                      </span>}
+                      {Boolean(task.targetDurationMinutes) && <span className="bg-slate-100 text-slate-700 px-2 py-0.5 rounded font-semibold">
                         Süre: {task.targetDurationMinutes} dk
-                      </span>
+                      </span>}
                     </div>
 
                     {record && (
                       <div className="mt-2 text-xs text-emerald-800 bg-emerald-50 p-2.5 rounded-xl border border-emerald-100 flex flex-wrap items-center justify-between gap-2">
                         <div className="flex flex-wrap items-center gap-2">
                           <div>
-                            <span className="font-bold">Gerçekleşen:</span> {record.actualQuestionCount}/{task.targetQuestionCount || 0} Soru • {record.actualDurationMinutes} dk
+                            <span className="font-bold">Gerçekleşen:</span> {record.actualQuestionCount}{task.targetQuestionCount ? `/${task.targetQuestionCount}` : ''} Soru • {record.actualDurationMinutes} dk
                           </div>
                           <span className="font-extrabold text-emerald-900 bg-emerald-200/80 px-2 py-0.5 rounded">
                             {realization.questionDisplayText}

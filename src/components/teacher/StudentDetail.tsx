@@ -1,3 +1,4 @@
+import { activeStudentBooks } from '../../utils/activeStudentBooks';
 import React, { useState } from 'react';
 import { useApp } from '../../context/AppContext';
 import {
@@ -111,7 +112,7 @@ export const StudentDetail: React.FC<StudentDetailProps> = ({
   const myRecords = studyRecords.filter((r) => r.studentId === student.id);
 
   // Assigned resources (Teacher sees only authorized resources)
-  const myStudentResources = studentResources.filter(
+  const myStudentResources = activeStudentBooks(studentResources, resources, student.id).filter(
     (sr) => sr.studentId === student.id &&
       (currentUser.role !== 'TEACHER' || canTeacherAccessResource(currentUser.id, sr.resourceId))
   );
