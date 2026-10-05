@@ -113,7 +113,7 @@ export const StudentTasksView: React.FC<StudentTasksViewProps> = ({ initialFilte
       }
 
       return true;
-    });
+    }).sort((a, b) => Number(a.verificationStatus === 'VERIFIED') - Number(b.verificationStatus === 'VERIFIED'));
   }, [myTasks, activeFilter, selectedSubjectFilter, searchQuery, resources, getTaskRealization, isTaskActiveOnDate, isTaskOverdue, todayStr]);
 
   const handleOpenRecordModal = (task: DailyTask) => {
@@ -327,13 +327,20 @@ export const StudentTasksView: React.FC<StudentTasksViewProps> = ({ initialFilte
                     </div>
                   </div>
 
-                  <button
-                    onClick={() => handleOpenRecordModal(task)}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold rounded-xl shadow-xs transition-colors shrink-0"
-                  >
-                    <PlusCircle className="w-3.5 h-3.5" />
-                    <span>Çalışmayı Kaydet</span>
-                  </button>
+                  {calc.verificationStatus === 'VERIFIED' ? (
+                    <span className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-emerald-50 text-emerald-700 text-xs font-semibold rounded-xl border border-emerald-200 shrink-0">
+                      <Check className="w-3.5 h-3.5" />
+                      <span>Doğrulandı</span>
+                    </span>
+                  ) : (
+                    <button
+                      onClick={() => handleOpenRecordModal(task)}
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold rounded-xl shadow-xs transition-colors shrink-0"
+                    >
+                      <PlusCircle className="w-3.5 h-3.5" />
+                      <span>Çalışmayı Kaydet</span>
+                    </button>
+                  )}
                 </div>
               </div>
             );

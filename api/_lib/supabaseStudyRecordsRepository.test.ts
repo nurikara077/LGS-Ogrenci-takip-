@@ -259,6 +259,38 @@ describe('Supabase study records repository', () => {
     await expect(getSupabaseStudyRecord('student-user', 'record-other')).rejects.toThrow('not found');
   });
 
+  it('rejects student study-record creation for a verified task', async () => {
+    actor('STUDENT', 'student-user');
+    db.students = [{
+      id: 'student-1',
+      organization_id: 'org-1',
+      user_id: 'student-user',
+      class_id: null,
+      is_active: true,
+    }];
+    db.tasks = [{
+      id: 'task-verified',
+      organization_id: 'org-1',
+      student_id: 'student-1',
+      teacher_id: 'teacher-1',
+      resource_id: null,
+      subject_id: 'subject-1',
+      start_page: null,
+      end_page: null,
+      verification_status: 'VERIFIED',
+      is_deleted: false,
+    }];
+    db.study_records = [];
+
+    await expect(createSupabaseStudyRecord('student-user', {
+      dailyTaskId: 'task-verified',
+      recordDate: '2026-10-05',
+      actualQuestionCount: 10,
+    })).rejects.toThrow('Verified tasks cannot receive student study records.');
+
+    expect(db.study_records).toHaveLength(0);
+  });
+
   it('limits teacher reads to authorized students and teacher-owned linked tasks', async () => {
     actor('TEACHER', 'teacher-user');
     prepareTeacherScope();
