@@ -48,6 +48,7 @@ export const TeacherTasksView: React.FC<TeacherTasksViewProps> = ({ onSelectStud
   const [activeFilter, setActiveFilter] = useState<
     'ALL' | 'IN_PROGRESS' | 'DUE_TODAY' | 'UPCOMING' | 'OVERDUE' | 'PENDING_VERIFICATION' | 'REJECTED'
   >('ALL');
+  const [approvalFilter, setApprovalFilter] = useState('ALL');
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedStudentFilter, setSelectedStudentFilter] = useState<string>('ALL');
 
@@ -120,6 +121,8 @@ export const TeacherTasksView: React.FC<TeacherTasksViewProps> = ({ onSelectStud
       const start = task.startDate || task.taskDate;
       const due = task.dueDate || task.taskDate;
 
+      if (approvalFilter !== 'ALL' && calc.verificationStatus !== approvalFilter) return false;
+
       // Filter by status tab
       if (activeFilter === 'IN_PROGRESS') {
         if (task.isCompleted || calc.verificationStatus === 'VERIFIED') return false;
@@ -161,7 +164,7 @@ export const TeacherTasksView: React.FC<TeacherTasksViewProps> = ({ onSelectStud
 
       return true;
     });
-  }, [myTasks, activeFilter, selectedStudentFilter, searchQuery, getTaskRealization, studentProfiles, users, resources, todayStr]);
+  }, [myTasks, activeFilter, approvalFilter, selectedStudentFilter, searchQuery, getTaskRealization, studentProfiles, users, resources, todayStr]);
 
   const handleOpenNewTask = () => {
     setEditingTask(null);
@@ -286,6 +289,7 @@ export const TeacherTasksView: React.FC<TeacherTasksViewProps> = ({ onSelectStud
         <div className="flex items-center gap-2 w-full sm:w-auto">
           <Filter className="w-4 h-4 text-slate-400 shrink-0" />
           <select
+            aria-label="Öğrenci filtresi"
             value={selectedStudentFilter}
             onChange={(e) => setSelectedStudentFilter(e.target.value)}
             className="w-full sm:w-48 px-3 py-2 border border-slate-200 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none"
@@ -301,6 +305,12 @@ export const TeacherTasksView: React.FC<TeacherTasksViewProps> = ({ onSelectStud
             })}
           </select>
         </div>
+        <select aria-label="Onay durumu filtresi" value={approvalFilter} onChange={e => setApprovalFilter(e.target.value)} className="w-full sm:w-auto px-3 py-2 border border-slate-200 rounded-xl text-sm">
+          <option value="ALL">Tüm Onay Durumları</option>
+          <option value="VERIFIED">Onaylandı</option>
+          <option value="PENDING">Onaylanmadı</option>
+          <option value="REJECTED">Yapılmadı</option>
+        </select>
       </div>
 
       {/* Tasks Table */}

@@ -25,7 +25,7 @@ describe('admin homework overview',()=>{
     expect(html).toContain('First homework');expect(html).toContain('Second homework');
     expect(html).toContain('Teacher One');expect(html).toContain('Teacher Two');
     expect(html).toContain('Onaylandı');expect(html).toContain('Onaylanmadı');
-    expect(html).toContain('Öğretmen filtresi');expect(html).toContain('Onay durumu filtresi');
+    expect(html).toContain('Öğrenci filtresi');expect(html).toContain('Tüm Öğrenciler');expect(html).not.toContain('0 / 0 soru');expect(html).toContain('Öğretmen filtresi');expect(html).toContain('Onay durumu filtresi');
     expect(html).not.toContain('Foreign homework');expect(html).not.toContain('Deleted homework');
     expect(html).not.toContain('<button');expect(html).not.toContain('Yeni Ödev Ver');
   });

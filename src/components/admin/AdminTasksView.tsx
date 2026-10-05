@@ -6,6 +6,7 @@ import {getLocalToday} from '../../utils/dateUtils';
 export const AdminTasksView: React.FC = () => {
   const {currentUser, dailyTasks, studentProfiles, teacherProfiles, users, resources, classes, getTaskRealization} = useApp();
   const [teacherFilter, setTeacherFilter] = useState('ALL');
+  const [studentFilter, setStudentFilter] = useState('ALL');
   const [approvalFilter, setApprovalFilter] = useState('ALL');
   const [search, setSearch] = useState('');
   const today = getLocalToday();
@@ -17,9 +18,15 @@ export const AdminTasksView: React.FC = () => {
     const profile = teacherProfiles.find(item => item.id === id);
     return users.find(item => item.id === (profile?.userId ?? id))?.fullName || 'Öğretmen kaydı bulunamadı';
   };
+  const studentName = (id: string) => {
+    const profile = studentProfiles.find(item => item.id === id);
+    return users.find(item => item.id === profile?.userId)?.fullName || 'Öğrenci kaydı bulunamadı';
+  };
+  const studentIds = Array.from(new Set<string>(tasks.map(task => task.studentId))).sort((a,b) => studentName(a).localeCompare(studentName(b), 'tr'));
   const teacherIds = Array.from(new Set<string>(tasks.map(task => task.teacherId))).sort((a,b) => teacherName(a).localeCompare(teacherName(b), 'tr'));
   const rows = tasks.filter(task => {
     if (teacherFilter !== 'ALL' && task.teacherId !== teacherFilter) return false;
+    if (studentFilter !== 'ALL' && task.studentId !== studentFilter) return false;
     const approval = getTaskRealization(task.id).verificationStatus;
     if (approvalFilter !== 'ALL' && approval !== approvalFilter) return false;
     const student = studentProfiles.find(item => item.id === task.studentId);
@@ -33,11 +40,15 @@ export const AdminTasksView: React.FC = () => {
       <h1 className="text-2xl font-bold text-slate-900">Tüm Öğretmenlerin Ödevleri</h1>
       <p className="mt-2 text-sm text-slate-600">Öğretmenlerin verdiği ödevleri ve onay durumlarını toplu olarak izleyin.</p>
     </section>
-    <section className="rounded-2xl border border-slate-200 bg-white p-4 flex flex-col lg:flex-row gap-3">
+    <section className="rounded-2xl border border-slate-200 bg-white p-4 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3">
       <input aria-label="Ödevlerde ara" placeholder="Öğrenci, öğretmen, kitap veya ödev ara..." value={search} onChange={e=>setSearch(e.target.value)} className="flex-1 rounded-xl border border-slate-200 px-3 py-2 text-sm" />
       <select aria-label="Öğretmen filtresi" value={teacherFilter} onChange={e=>setTeacherFilter(e.target.value)} className="rounded-xl border border-slate-200 px-3 py-2 text-sm">
         <option value="ALL">Tüm Öğretmenler</option>
         {teacherIds.map(id=><option key={id} value={id}>{teacherName(id)}</option>)}
+      </select>
+      <select aria-label="Öğrenci filtresi" value={studentFilter} onChange={e=>setStudentFilter(e.target.value)} className="min-w-0 rounded-xl border border-slate-200 px-3 py-2 text-sm">
+        <option value="ALL">Tüm Öğrenciler</option>
+        {studentIds.map(id=><option key={id} value={id}>{studentName(id)}</option>)}
       </select>
       <select aria-label="Onay durumu filtresi" value={approvalFilter} onChange={e=>setApprovalFilter(e.target.value)} className="rounded-xl border border-slate-200 px-3 py-2 text-sm">
         <option value="ALL">Tüm Onay Durumları</option><option value="VERIFIED">Onaylandı</option><option value="PENDING">Onaylanmadı</option><option value="REJECTED">Yapılmadı olarak işaretlendi</option>
@@ -61,7 +72,7 @@ export const AdminTasksView: React.FC = () => {
             <td className="px-4 py-4">{resource?.title || 'Kaynak kaydı bulunamadı'}<p className="text-xs text-slate-500">{task.description}</p><p className="text-xs">Sayfa {task.startPage} – {task.endPage}</p></td>
             <td className="px-4 py-4 whitespace-nowrap">{task.startDate || task.taskDate}</td>
             <td className="px-4 py-4 whitespace-nowrap">{due}{due < today && !approved && !task.isCompleted && <p className="text-xs text-rose-600">Gecikmiş</p>}</td>
-            <td className="px-4 py-4 whitespace-nowrap">{calc.actualQuestions} / {task.targetQuestionCount || 0} soru<p className="text-xs text-slate-500">{calc.actualMinutes} dakika</p></td>
+            <td className="px-4 py-4 whitespace-nowrap">{calc.actualQuestions}{task.targetQuestionCount > 0 ? ` / ${task.targetQuestionCount}` : ''} soru<p className="text-xs text-slate-500">{calc.actualMinutes} dakika</p></td>
             <td className="px-4 py-4"><span className={`rounded-full px-3 py-1 text-xs font-semibold whitespace-nowrap ${approved ? 'bg-emerald-50 text-emerald-700' : rejected ? 'bg-rose-50 text-rose-700' : 'bg-amber-50 text-amber-700'}`}>{approved ? 'Onaylandı' : rejected ? 'Yapılmadı' : 'Onaylanmadı'}</span></td>
           </tr>;
         })}</tbody>
