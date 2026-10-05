@@ -274,3 +274,16 @@ export async function updateResource(
   if (result.error || !result.data) throw new Error('Resource update failed.');
   return mapResource(result.data as ResourceRow);
 }
+
+// Admin-only state inspection includes soft-deleted books without exposing them
+// in the active catalog or changing any book or assignment.
+export async function readResourceStates(sessionUserId: string, resourceIds: string[]): Promise<Resource[]> {
+  const actor = await requireSupabaseAdminActor(sessionUserId);
+  const ids = [...new Set(resourceIds.map((id) => requiredValue(id, 'resourceId')))];
+  if (!ids.length || ids.length > 50) throw new Error('Between 1 and 50 resourceIds are required.');
+  const {data, error} = await getSupabaseServerClient().from('resources')
+    .select('id,organization_id,subject_id,name,publisher,total_pages,image_url,is_archived,is_deleted,created_at,updated_at')
+    .eq('organization_id', actor.organizationId).in('id', ids).range(0, 49);
+  if (error || !Array.isArray(data)) throw new Error('Resource state read failed.');
+  return data.map((row) => mapResource(row as ResourceRow));
+}

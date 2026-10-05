@@ -3,13 +3,13 @@ import {beforeEach, describe, expect, it, vi} from 'vitest';
 const {client, query, actor, adminActor} = vi.hoisted(() => {
   const query = {
     select: vi.fn(), eq: vi.fn(), order: vi.fn(), range: vi.fn(),
-    update: vi.fn(), maybeSingle: vi.fn(), delete: vi.fn(),
+    in: vi.fn(), update: vi.fn(), maybeSingle: vi.fn(), delete: vi.fn(),
   };
   return {client: {from: vi.fn()}, query, actor: vi.fn(), adminActor: vi.fn()};
 });
 vi.mock('./supabase.js', () => ({getSupabaseServerClient: () => client}));
 vi.mock('./supabaseActor.js', () => ({requireSupabaseActor: actor, requireSupabaseAdminActor: adminActor}));
-import {archiveResource, readResources, softDeleteResource} from './supabaseResourcesRepository.js';
+import {archiveResource, readResources, readResourceStates, softDeleteResource} from './supabaseResourcesRepository.js';
 
 beforeEach(() => {
   vi.resetAllMocks();
@@ -20,6 +20,7 @@ beforeEach(() => {
   query.eq.mockReturnValue(query);
   query.order.mockReturnValue(query);
   query.update.mockReturnValue(query);
+  query.in.mockReturnValue(query);
 });
 
 describe('resources READ repository', () => {
@@ -119,6 +120,7 @@ describe('resources READ repository', () => {
       error: null,
     });
     query.update.mockReturnValue(query);
+  query.in.mockReturnValue(query);
 
     await expect(softDeleteResource('admin-session', 'resource-1')).resolves.toBeUndefined();
 
@@ -224,5 +226,23 @@ describe('resources READ repository', () => {
       }, error: null})
       .mockResolvedValueOnce({data: null, error: {message: 'private detail'}});
     await expect(archiveResource('admin-session', 'resource-1')).rejects.toThrow('Resource archive failed.');
+  });
+});
+
+describe('resource state inspection', () => {
+  it('lets an admin inspect soft-deleted references in their own tenant without mutation', async () => {
+    query.range.mockResolvedValue({data: [{id: 'old-book', organization_id: 'org-server', subject_id: 'subject-1', name: 'Old book', publisher: null, total_pages: 20, image_url: null, is_archived: true, is_deleted: true, created_at: '', updated_at: ''}], error: null});
+    await expect(readResourceStates('admin-session', ['old-book'])).resolves.toMatchObject([{id: 'old-book', isDeleted: true}]);
+    expect(adminActor).toHaveBeenCalledWith('admin-session');
+    expect(query.eq).toHaveBeenCalledWith('organization_id', 'org-server');
+    expect(query.eq).not.toHaveBeenCalledWith('is_deleted', false);
+    expect(query.update).not.toHaveBeenCalled();
+  });
+  it('rejects unauthorized and oversized inspection requests', async () => {
+    adminActor.mockRejectedValueOnce(new Error('ADMIN role required'));
+    await expect(readResourceStates('teacher-session', ['book'])).rejects.toThrow('ADMIN');
+    expect(client.from).not.toHaveBeenCalled();
+    await expect(readResourceStates('admin-session', Array.from({length: 51}, (_, index) => String(index)))).rejects.toThrow('50');
+    expect(client.from).not.toHaveBeenCalled();
   });
 });

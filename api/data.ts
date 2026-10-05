@@ -24,7 +24,7 @@ import {
   requireSupabaseAdminActor,
   SupabaseActorAuthenticationError,
 } from './_lib/supabaseActor.js';
-import {readResources} from './_lib/supabaseResourcesRepository.js';
+import {readResources, readResourceStates} from './_lib/supabaseResourcesRepository.js';
 import {archiveResource, createResource, softDeleteResource, updateResource} from './_lib/supabaseResourcesRepository.js';
 import {readResourceTopics} from './_lib/supabaseResourceTopicsRepository.js';
 import {readSubjects} from './_lib/supabaseSubjectsRepository.js';
@@ -278,6 +278,20 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     : undefined;
   const actorId = await requireCompletedPasswordChange(req, res);
   if (!actorId) return;
+  res.setHeader('Cache-Control', 'no-store');
+  if (specialAction === 'resource-state-read') {
+    const data = body.data as {resourceIds?: unknown} | undefined;
+    if (!Array.isArray(data?.resourceIds) || data.resourceIds.length < 1 || data.resourceIds.length > 50
+      || data.resourceIds.some((id) => typeof id !== 'string' || !id.trim())) {
+      return res.status(400).json({success: false, error: '1–50 kaynak kimliği gerekir.'});
+    }
+    try {
+      return res.status(200).json({success: true, data: await readResourceStates(actorId, data.resourceIds as string[])});
+    } catch (error) {
+      return res.status(error instanceof SupabaseActorAuthenticationError ? 403 : 502)
+        .json({success: false, error: 'Kaynak durumu okunamadı.'});
+    }
+  }
   if (body.entity === 'IslemKayitlari') {
     res.setHeader('Cache-Control', 'no-store');
     try {
