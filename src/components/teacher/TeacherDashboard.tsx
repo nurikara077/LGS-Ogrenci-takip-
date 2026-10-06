@@ -64,14 +64,7 @@ export const TeacherDashboard: React.FC<TeacherDashboardProps> = ({ onNavigateTa
           <h1 className="mt-1 text-2xl font-bold text-slate-900">Hoş geldiniz, {currentUser.fullName.split(' ')[0]}</h1>
           <p className="mt-2 text-sm text-slate-600">Atandığınız kaynaklardan öğrencilerinize ileri tarihli ödev planı oluşturun.</p>
         </div>
-        <button
-          type="button"
-          onClick={() => onNavigateTab('teacher-planner')}
-          className="tarhan-button tarhan-button-primary"
-        >
-          <CalendarDays className="w-4 h-4" />
-          Ödev planla
-        </button>
+
       </section>
 
       <section className="grid grid-cols-1 sm:grid-cols-3 gap-4">

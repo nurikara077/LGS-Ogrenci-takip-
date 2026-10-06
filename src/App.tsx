@@ -1,10 +1,10 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { AppProvider, useApp } from './context/AppContext';
 import { Navbar } from './components/Navbar';
 import { TeacherDashboard } from './components/teacher/TeacherDashboard';
 import { StudentList } from './components/teacher/StudentList';
 import { StudentDetail } from './components/teacher/StudentDetail';
-import { WeeklyPlanner } from './components/teacher/WeeklyPlanner';
+import { TaskModal } from './components/teacher/TaskModal';
 import { ResourcesView } from './components/teacher/ResourcesView';
 import { TeacherReports } from './components/teacher/TeacherReports';
 import { TeacherTasksView } from './components/teacher/TeacherTasksView';
@@ -32,6 +32,8 @@ function MainAppContent() {
   // Navigation tab state
   const [activeTab, setActiveTab] = useState<string>(() => (readSavedNavigation(currentUser.id).tab === 'student-dashboard' ? 'student-tasks' : readSavedNavigation(currentUser.id).tab) || (currentUser.role === 'STUDENT' ? 'student-tasks' : currentUser.role === 'INSTITUTE_ADMIN' ? 'admin-dashboard' : 'teacher-dashboard'));
 
+  const [plannerReturnTab, setPlannerReturnTab] = useState('teacher-dashboard');
+
   // Drill-down states
   const [selectedStudentId, setSelectedStudentId] = useState<string | null>(() => readSavedNavigation(currentUser.id).studentId || null);
   const [selectedClassId, setSelectedClassId] = useState<string | null>(() => readSavedNavigation(currentUser.id).classId || null);
@@ -49,6 +51,29 @@ function MainAppContent() {
     if (!isAuthenticated || isRestoringSession) return;
     try { sessionStorage.setItem('lgs-navigation:' + currentUser.id, JSON.stringify({tab: activeTab, studentId: selectedStudentId, classId: selectedClassId})); } catch {}
   }, [isAuthenticated, isRestoringSession, currentUser.id, activeTab, selectedStudentId, selectedClassId]);
+
+  const historyPop = useRef(false);
+  useEffect(() => {
+    const handlePop = (event: PopStateEvent) => {
+      if (event.state?.lgsUser !== currentUser.id) return;
+      historyPop.current = true;
+      setActiveTab(event.state.tab);
+      setSelectedStudentId(event.state.studentId || null);
+      setSelectedClassId(event.state.classId || null);
+    };
+    window.addEventListener('popstate', handlePop);
+    return () => window.removeEventListener('popstate', handlePop);
+  }, [currentUser.id]);
+  useEffect(() => {
+    if (!isAuthenticated || isRestoringSession) return;
+    const state = {lgsUser:currentUser.id,tab:activeTab,studentId:selectedStudentId,classId:selectedClassId};
+    if (historyPop.current) {historyPop.current=false;return;}
+    if (window.history.state?.lgsUser !== currentUser.id) window.history.replaceState(state,'');
+    else if (window.history.state.tab !== activeTab
+      || (activeTab === 'student-detail' && window.history.state.studentId !== selectedStudentId)
+      || (activeTab === 'admin-class-detail' && window.history.state.classId !== selectedClassId)) window.history.pushState({...state,lgsPrevious:window.history.state.tab},'');
+    else window.history.replaceState({...state,lgsPrevious:window.history.state.lgsPrevious},'');
+  }, [isAuthenticated,isRestoringSession,currentUser.id,activeTab,selectedStudentId,selectedClassId]);
 
   if (isRestoringSession && !hasSessionPreview) {
     return <div className="tarhan-app-shell min-h-screen flex flex-col items-center justify-center gap-4" role="status">
@@ -72,6 +97,11 @@ function MainAppContent() {
     return <ForcePasswordChangeView />;
   }
 
+  const navigateBack = (fallback: string) => {
+    if (window.history.state?.lgsUser === currentUser.id && window.history.state?.lgsPrevious) window.history.back();
+    else setActiveTab(fallback);
+  };
+
   const handleSelectStudent = (sId: string) => {
     setSelectedStudentId(sId);
     setActiveTab('student-detail');
@@ -79,6 +109,7 @@ function MainAppContent() {
 
   const handleOpenPlannerForStudent = (sId: string) => {
     if (currentUser.role !== 'TEACHER') return;
+    setPlannerReturnTab(activeTab);
     setSelectedStudentId(sId);
     setActiveTab('teacher-planner');
   };
@@ -91,6 +122,12 @@ function MainAppContent() {
   const handleNavigateToOverdueTasks = () => {
     setActiveTab('student-overdue');
   };
+
+  if (activeTab === 'teacher-planner' && currentUser.role === 'TEACHER') {
+    return <TaskModal isOpen fullScreen selectedStudentId={selectedStudentId || ''}
+      onStudentChange={setSelectedStudentId}
+      onClose={() => navigateBack(plannerReturnTab)}/>;
+  }
 
   return (
     <div className="tarhan-app-shell tarhan-panel min-h-screen flex flex-col font-sans antialiased selection:bg-blue-100 selection:text-blue-900" inert={isRestoringSession} aria-busy={isRestoringSession}>
@@ -121,7 +158,7 @@ function MainAppContent() {
         {activeTab === 'teacher-dashboard' && (
           <TeacherDashboard
             onSelectStudent={handleSelectStudent}
-            onNavigateTab={setActiveTab}
+            onNavigateTab={(tab) => { if (tab === 'teacher-planner') {setPlannerReturnTab(activeTab); setSelectedStudentId(null);} setActiveTab(tab); }}
           />
         )}
 
@@ -139,7 +176,7 @@ function MainAppContent() {
         {activeTab === 'student-detail' && selectedStudentId && (
           <StudentDetail
             studentId={selectedStudentId}
-            onBack={() => setActiveTab('teacher-students')}
+            onBack={() => navigateBack('teacher-students')}
             onOpenPlanner={handleOpenPlannerForStudent}
             onOpenAssignResource={(sId) => {
               setSelectedStudentId(sId);
@@ -148,9 +185,6 @@ function MainAppContent() {
           />
         )}
 
-        {activeTab === 'teacher-planner' && currentUser.role === 'TEACHER' && (
-          <WeeklyPlanner initialStudentId={selectedStudentId || undefined} />
-        )}
 
         {activeTab === 'teacher-resources' && (
           <ResourcesView initialSelectedStudentId={selectedStudentId || undefined} />
@@ -221,7 +255,7 @@ function MainAppContent() {
         {activeTab === 'admin-class-detail' && selectedClassId && (
           <ClassDetailView
             classId={selectedClassId}
-            onBack={() => setActiveTab('admin-dashboard')}
+            onBack={() => navigateBack('admin-dashboard')}
             onSelectStudent={handleSelectStudent}
           />
         )}

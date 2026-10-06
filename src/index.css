@@ -118,3 +118,37 @@
 @media (prefers-reduced-motion: reduce) {
   .tarhan-panel *, .tarhan-panel *::before, .tarhan-panel *::after { transition-duration: .01ms !important; animation-duration: .01ms !important; }
 }
+
+/* Shared phone layout for student, teacher and administration screens. */
+@media (max-width: 639px) {
+  .tarhan-app-shell { min-height: 100dvh; }
+  .tarhan-main { padding: 16px 12px 24px; }
+  .tarhan-nav-container { padding-inline: 12px; }
+  .tarhan-nav-grid { gap: 8px; padding-block: 10px; }
+  .tarhan-brand { min-width: 0; flex: 1; }
+  .tarhan-brand > div { min-width: 0; }
+  .tarhan-brand-name { white-space: normal; font-size: 12px; line-height: 1.3; }
+  .tarhan-brand-subtitle { font-size: 9px; }
+  .tarhan-nav-actions { gap: 2px; flex-shrink: 0; }
+  .tarhan-action, .tarhan-mobile-tabs button { min-height: 44px; min-width: 44px; }
+  .tarhan-mobile-tabs { scrollbar-width: thin; scroll-snap-type: x proximity; }
+  .tarhan-mobile-tabs button { scroll-snap-align: start; font-size: 12px; }
+  .tarhan-app-shell button { touch-action: manipulation; }
+  .tarhan-app-shell :is(input:not([type="checkbox"]):not([type="radio"]), select, textarea) { font-size: 16px; max-width: 100%; }
+  .tarhan-app-shell :is(input:not([type="checkbox"]):not([type="radio"]), select) { min-height: 44px; }
+  .tarhan-app-shell input:is([type="checkbox"],[type="radio"]) { min-width: 20px; min-height: 20px; }
+  .tarhan-page-header { padding: 16px; gap: 12px; }
+  .tarhan-main h1 { font-size: 21px; line-height: 1.3; }
+  .tarhan-main h2 { overflow-wrap: anywhere; }
+  .tarhan-main :is(.p-6,.p-8) { padding: 16px; }
+  .tarhan-main .space-y-6 > :not([hidden]) ~ :not([hidden]) { margin-top: 16px; }
+  .tarhan-main :is(.grid,.flex) > * { min-width: 0; }
+  .tarhan-app-shell .fixed.inset-0 { padding: 8px; }
+  .tarhan-app-shell .fixed.inset-0 > .max-w-lg,
+  .tarhan-app-shell .fixed.inset-0 > .max-w-md { max-height: calc(100dvh - 16px); }
+  .tarhan-app-shell .fixed.inset-0 > .h-full { height: calc(100dvh - 16px); }
+  .tarhan-app-shell form { overscroll-behavior: contain; padding-bottom: max(16px, env(safe-area-inset-bottom)); }
+  .tarhan-app-shell form button[type="submit"] { min-height: 48px; }
+  .tarhan-main button.w-9.h-9 { width: 44px; height: 44px; }
+  .tarhan-footer-inner { padding-inline: 12px; padding-bottom: max(12px, env(safe-area-inset-bottom)); }
+}

@@ -234,13 +234,7 @@ export const TeacherTasksView: React.FC<TeacherTasksViewProps> = ({ onSelectStud
           </p>
         </div>
 
-        <button
-          onClick={handleOpenNewTask}
-          className="inline-flex items-center gap-2 px-4 py-2.5 bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold rounded-xl shadow-xs transition-colors"
-        >
-          <Plus className="w-4 h-4" />
-          Yeni Ödev Ver
-        </button>
+
       </div>
 
       {/* Filter Tabs */}
@@ -327,7 +321,7 @@ export const TeacherTasksView: React.FC<TeacherTasksViewProps> = ({ onSelectStud
           <div className="px-6 py-12 text-center text-slate-500">
             <BookOpen className="w-10 h-10 text-slate-300 mx-auto mb-3" />
             <p className="font-semibold text-slate-700">Seçilen kriterlere uygun ödev bulunamadı.</p>
-            <p className="text-xs text-slate-500 mt-1">Farklı bir filtre seçebilir veya "Yeni Ödev Ver" butonunu kullanabilirsiniz.</p>
+            <p className="text-xs text-slate-500 mt-1">Farklı bir filtre seçerek ödevlerinizi kontrol edebilirsiniz.</p>
           </div>
         ) : (
           <>

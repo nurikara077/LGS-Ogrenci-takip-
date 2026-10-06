@@ -10,6 +10,7 @@ import { canTeacherAssignResourceToStudent, createTeacherLibraryAccess } from '.
 
 interface TaskModalProps {
   isOpen: boolean;
+  fullScreen?: boolean;
   onClose: () => void;
   selectedStudentId: string;
   onStudentChange?: (studentId: string) => void;
@@ -21,6 +22,7 @@ interface TaskModalProps {
 
 export const TaskModal: React.FC<TaskModalProps> = ({
   isOpen,
+  fullScreen = false,
   onClose,
   selectedStudentId,
   onStudentChange,
@@ -467,8 +469,8 @@ export const TaskModal: React.FC<TaskModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
-      <div className="bg-white w-full max-w-lg rounded-2xl shadow-xl border border-slate-200 overflow-hidden animate-in fade-in zoom-in-95 max-h-[95vh] flex flex-col">
+    <div className={fullScreen ? "fixed inset-0 z-50 bg-white flex" : "fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4"}>
+      <div className={fullScreen ? "tarhan-app-shell bg-white w-full h-[100dvh] flex flex-col overflow-hidden" : "bg-white w-full max-w-lg rounded-2xl shadow-xl border border-slate-200 overflow-hidden animate-in fade-in zoom-in-95 max-h-[95vh] flex flex-col"}>
         {/* Modal Header */}
         <div className="p-5 border-b border-slate-100 flex items-center justify-between">
           <div>
@@ -485,7 +487,7 @@ export const TaskModal: React.FC<TaskModalProps> = ({
             </p>
           </div>
           <button onClick={onClose} className="p-1.5 text-slate-400 hover:text-slate-600 rounded-lg">
-            <X className="w-5 h-5" />
+            {fullScreen ? <span className="font-semibold text-slate-800">← Geri</span> : <X className="w-5 h-5" />}
           </button>
         </div>
 

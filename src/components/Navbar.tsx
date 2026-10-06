@@ -395,6 +395,10 @@ export const Navbar: React.FC<NavbarProps> = ({ activeTab, setActiveTab, onOpenN
               >
                 Haftalık Programım
               </button>
+              <button onClick={onNavigateToOverdueTasks}
+                className={`px-3 py-1.5 rounded-lg text-xs font-medium shrink-0 ${activeTab === 'student-overdue' ? 'is-active' : ''}`}>
+                Geciken Ödevler {overdueCount > 0 ? `(${overdueCount})` : ''}
+              </button>
               <button
                 onClick={() => setActiveTab('student-resources')}
                 className={`px-3 py-1.5 rounded-lg text-xs font-medium shrink-0 ${

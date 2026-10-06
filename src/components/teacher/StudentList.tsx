@@ -32,11 +32,19 @@ export const StudentList: React.FC<StudentListProps> = ({ onSelectStudent, onOpe
     dailyTasks, 
     studyRecords, 
     studentResources,
+    classResourceAssignments,
     resources,
     addStudent,
     getTeacherStudents,
     getTeacherClasses
   } = useApp();
+
+  const assignedBookCount = (studentId: string, classId?: string) => {
+    const ids = new Set([...activeStudentBooks(studentResources, resources, studentId).map(row => row.resourceId),
+      ...classResourceAssignments.filter(row => row.isActive && classId && row.classId === classId).map(row => row.resourceId),
+      ...dailyTasks.filter(row => row.studentId === studentId && !row.isDeleted).map(row => row.resourceId)]);
+    return resources.filter(book => ids.has(book.id) && !book.isDeleted && !book.isArchived && book.status !== 'ARCHIVED').length;
+  };
 
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedClassFilter, setSelectedClassFilter] = useState('ALL');
@@ -245,7 +253,7 @@ export const StudentList: React.FC<StudentListProps> = ({ onSelectStudent, onOpe
                 const actualQ = myRecords.reduce((s, r) => s + r.actualQuestionCount, 0);
                 const successRate = plannedQ > 0 ? Math.round((actualQ / plannedQ) * 100) : 0;
 
-                const assignedResCount = activeStudentBooks(studentResources, resources, student.id).length;
+                const assignedResCount = assignedBookCount(student.id, student.classId);
 
                 return (
                   <div
@@ -279,9 +287,6 @@ export const StudentList: React.FC<StudentListProps> = ({ onSelectStudent, onOpe
                       <div className="flex items-center gap-1.5 text-slate-600">
                         <BookOpen className="w-3.5 h-3.5 text-slate-400 shrink-0" />
                         {assignedResCount} Kitap
-                      </div>
-                      <div className="text-slate-700 font-semibold">
-                        {actualQ} / {plannedQ} Soru
                       </div>
                     </div>
 
@@ -334,7 +339,6 @@ export const StudentList: React.FC<StudentListProps> = ({ onSelectStudent, onOpe
                   <th className="py-3.5 px-6">Öğrenci</th>
                   <th className="py-3.5 px-4">Sınıf / Tür</th>
                   <th className="py-3.5 px-4">Atanan Kaynak</th>
-                  <th className="py-3.5 px-4">Haftalık Soru (Plan / Gerçek)</th>
                   <th className="py-3.5 px-4">Başarı Oranı</th>
                   <th className="py-3.5 px-6 text-right">İşlemler</th>
                 </tr>
@@ -352,7 +356,7 @@ export const StudentList: React.FC<StudentListProps> = ({ onSelectStudent, onOpe
                   const actualQ = myRecords.reduce((s, r) => s + r.actualQuestionCount, 0);
                   const successRate = plannedQ > 0 ? Math.round((actualQ / plannedQ) * 100) : 0;
 
-                  const assignedResCount = activeStudentBooks(studentResources, resources, student.id).length;
+                  const assignedResCount = assignedBookCount(student.id, student.classId);
 
                   return (
                     <tr
@@ -394,12 +398,7 @@ export const StudentList: React.FC<StudentListProps> = ({ onSelectStudent, onOpe
                         </span>
                       </td>
 
-                      <td className="py-4 px-4">
-                        <div className="text-xs font-semibold text-slate-800">
-                          {actualQ} / {plannedQ} Soru
-                        </div>
-                        <div className="text-[11px] text-slate-400">Bu haftalık hedef</div>
-                      </td>
+
 
                       <td className="py-4 px-4">
                         <div className="flex items-center gap-2">

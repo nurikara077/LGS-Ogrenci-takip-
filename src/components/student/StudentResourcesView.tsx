@@ -82,12 +82,12 @@ export const StudentResourcesView: React.FC = () => {
 
       </div>
       <div className="grid grid-cols-1 lg:grid-cols-[280px_minmax(0,1fr)] gap-6 items-start">
-        <aside className="bg-white rounded-2xl border border-slate-200 p-3 space-y-2">
+        <aside className="bg-white rounded-2xl border border-slate-200 p-3 flex gap-2 overflow-x-auto lg:block lg:space-y-2">
           {assignedResources.map(book => {
             const bookProgress = resourceProgress(book.id);
             return <button key={book.id} onClick={() => {setSelectedResourceId(book.id); setSelectedMatrixPage(null);}}
               aria-pressed={activeResource?.id === book.id}
-              className={`w-full text-left rounded-xl p-3 border ${activeResource?.id === book.id ? 'bg-emerald-50 border-emerald-400' : 'border-slate-100 hover:bg-slate-50'}`}>
+              className={`w-56 shrink-0 lg:w-full text-left rounded-xl p-3 border ${activeResource?.id === book.id ? 'bg-emerald-50 border-emerald-400' : 'border-slate-100 hover:bg-slate-50'}`}>
               <span className="block text-sm font-bold text-slate-900">{book.title}</span>
               <span className="block mt-2 text-xs text-slate-500">{bookProgress.completedCount} / {bookProgress.totalCount} sayfa · %{bookProgress.percentage}</span>
               <div className="mt-2 h-1.5 bg-slate-100 rounded-full overflow-hidden"><div className="h-full bg-emerald-500" style={{width:`${bookProgress.percentage}%`}} /></div>
