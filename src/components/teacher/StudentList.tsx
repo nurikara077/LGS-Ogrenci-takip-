@@ -166,7 +166,7 @@ export const StudentList: React.FC<StudentListProps> = ({ onSelectStudent, onOpe
             </p>
           </div>
 
-          <button
+          {!isTeacher && <button
             onClick={() => {
               // Teachers can only add individual/private students (institution-class students remain admin-only)
               if (isTeacher) setIsIndependent(true);
@@ -176,7 +176,7 @@ export const StudentList: React.FC<StudentListProps> = ({ onSelectStudent, onOpe
           >
             <Plus className="w-4 h-4" />
             Yeni Öğrenci Ekle
-          </button>
+          </button>}
         </div>
 
         {/* Search & Filters */}

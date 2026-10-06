@@ -133,17 +133,6 @@ export const Navbar: React.FC<NavbarProps> = ({ activeTab, setActiveTab, onOpenN
             {currentUser.role === 'STUDENT' && (
               <>
                 <button
-                  onClick={() => setActiveTab('student-dashboard')}
-                  className={`tarhan-nav-link px-3 py-2 rounded-lg text-sm font-medium transition-colors flex items-center gap-1.5 ${
-                    activeTab === 'student-dashboard'
-                      ? 'is-active'
-                      : ''
-                  }`}
-                >
-                  <Sparkles className="w-4 h-4" />
-                  Bugün
-                </button>
-                <button
                   onClick={() => setActiveTab('student-tasks')}
                   className={`tarhan-nav-link px-3 py-2 rounded-lg text-sm font-medium transition-colors flex items-center gap-1.5 ${
                     activeTab === 'student-tasks'
@@ -168,7 +157,7 @@ export const Navbar: React.FC<NavbarProps> = ({ activeTab, setActiveTab, onOpenN
                 <button
                   onClick={onNavigateToOverdueTasks}
                   className={`tarhan-nav-link px-3 py-2 rounded-lg text-sm font-medium transition-colors flex items-center gap-1.5 ${
-                    activeTab === 'student-tasks'
+                    activeTab === 'student-overdue'
                       ? 'is-active'
                       : ''
                   }`}
@@ -292,7 +281,7 @@ export const Navbar: React.FC<NavbarProps> = ({ activeTab, setActiveTab, onOpenN
           {/* Right Action Bar */}
           <div className="tarhan-nav-actions">
             {/* Quick Menu Button */}
-            <button
+            {currentUser.role === 'INSTITUTE_ADMIN' && <button
               onClick={() => setIsQuickMenuOpen(true)}
               className="tarhan-quick-menu"
               title="Hızlı Menü - Öğrenci Seçimi"
@@ -300,7 +289,7 @@ export const Navbar: React.FC<NavbarProps> = ({ activeTab, setActiveTab, onOpenN
             >
               <Sparkles className="w-4 h-4" />
               <span className="hidden sm:inline">Hızlı Menü</span>
-            </button>
+            </button>}
 
             {/* Notification Bell */}
             <button
@@ -385,14 +374,6 @@ export const Navbar: React.FC<NavbarProps> = ({ activeTab, setActiveTab, onOpenN
 
           {currentUser.role === 'STUDENT' && (
             <>
-              <button
-                onClick={() => setActiveTab('student-dashboard')}
-                className={`px-3 py-1.5 rounded-lg text-xs font-medium shrink-0 ${
-                  activeTab === 'student-dashboard' ? 'is-active' : ''
-                }`}
-              >
-                Bugün
-              </button>
               <button
                 onClick={() => setActiveTab('student-tasks')}
                 className={`px-3 py-1.5 rounded-lg text-xs font-medium shrink-0 flex items-center gap-1 ${
@@ -496,10 +477,10 @@ export const Navbar: React.FC<NavbarProps> = ({ activeTab, setActiveTab, onOpenN
         </div>
       </div>
 
-      <QuickSwitchModal
+      {currentUser.role === 'INSTITUTE_ADMIN' && <QuickSwitchModal
         isOpen={isQuickMenuOpen}
         onClose={() => setIsQuickMenuOpen(false)}
-      />
+      />}
     </header>
   );
 };

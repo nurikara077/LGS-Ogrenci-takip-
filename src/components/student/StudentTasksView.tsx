@@ -37,13 +37,11 @@ export const StudentTasksView: React.FC<StudentTasksViewProps> = ({ initialFilte
   const todayStr = getLocalToday();
 
   // Filters: 'ALL' | 'TODAY' | 'OVERDUE' | 'COMPLETED' | 'PENDING_APPROVAL'
-  const [activeFilter, setActiveFilter] = useState<'ALL' | 'TODAY' | 'OVERDUE' | 'COMPLETED' | 'PENDING_APPROVAL'>('ALL');
+  const [activeFilter, setActiveFilter] = useState<'ALL' | 'TODAY' | 'OVERDUE' | 'COMPLETED' | 'PENDING_APPROVAL'>(initialFilter || 'ALL');
 
   // Apply a requested initial filter (e.g. from the overdue-tasks badge navigation)
   useEffect(() => {
-    if (initialFilter) {
-      setActiveFilter(initialFilter);
-    }
+    setActiveFilter(initialFilter || 'ALL');
   }, [initialFilter]);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedSubjectFilter, setSelectedSubjectFilter] = useState('ALL');
@@ -150,7 +148,7 @@ export const StudentTasksView: React.FC<StudentTasksViewProps> = ({ initialFilte
       </div>
 
       {/* Filter Tabs */}
-      <div className="bg-white p-2 rounded-2xl border border-slate-200 shadow-xs flex flex-wrap gap-1.5">
+      {initialFilter !== 'OVERDUE' && <div className="bg-white p-2 rounded-2xl border border-slate-200 shadow-xs flex flex-wrap gap-1.5">
         {[
           { id: 'ALL', label: 'Tümü', count: counts.all },
           { id: 'TODAY', label: 'Bugün', count: counts.today },
@@ -181,7 +179,7 @@ export const StudentTasksView: React.FC<StudentTasksViewProps> = ({ initialFilte
             </span>
           </button>
         ))}
-      </div>
+      </div>}
 
       {/* Search & Subject Bar */}
       <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs flex flex-col sm:flex-row gap-3 items-center justify-between">
@@ -312,18 +310,6 @@ export const StudentTasksView: React.FC<StudentTasksViewProps> = ({ initialFilte
                       <Calendar className="w-3.5 h-3.5 text-slate-400" />
                       {startDate} - <strong className={isOverdue ? 'text-rose-600' : 'text-slate-900'}>{dueDate}</strong>
                     </span>
-
-                    {task.targetQuestionCount ? (
-                      <span className="flex items-center gap-1 font-medium">
-                        🎯 Hedef: <strong>{task.targetQuestionCount} soru</strong>
-                      </span>
-                    ) : null}
-
-                    {task.targetDurationMinutes ? (
-                      <span className="flex items-center gap-1 font-medium">
-                        ⏱️ Süre: <strong>{task.targetDurationMinutes} dk</strong>
-                      </span>
-                    ) : null}
 
                     {task.startPage && task.endPage ? (
                       <span className="flex items-center gap-1 font-medium">

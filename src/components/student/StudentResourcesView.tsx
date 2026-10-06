@@ -4,6 +4,7 @@ import { useApp } from '../../context/AppContext';
 import { BookOpen, Sparkles, BookMarked, Layers, Calendar, Target } from 'lucide-react';
 import { PageMatrixModal } from '../common/PageMatrixModal';
 import { ResourceTopic } from '../../types';
+import {studentPageStatus} from '../../utils/studentPageStatus';
 import { getLocalToday } from '../../utils/dateUtils';
 
 export const StudentResourcesView: React.FC = () => {
@@ -23,9 +24,9 @@ export const StudentResourcesView: React.FC = () => {
   const studentId = currentStudent?.id || '';
 
   const myAssignedBooks = activeStudentBooks(studentResources, resources, studentId);
-  const assignedResources = myAssignedBooks
-    .map((assignment) => resources.find((resource) => resource.id === assignment.resourceId))
-    .filter((resource): resource is NonNullable<typeof resource> => Boolean(resource));
+  const visibleIds = new Set([...myAssignedBooks.map(book => book.resourceId),
+    ...dailyTasks.filter(task => task.studentId === studentId && !task.isDeleted).map(task => task.resourceId)]);
+  const assignedResources = resources.filter(book => visibleIds.has(book.id) && !book.isDeleted && !book.isArchived && book.status !== 'ARCHIVED');
   const [selectedResourceId, setSelectedResourceId] = useState<string>(
     assignedResources[0]?.id || ''
   );
@@ -35,31 +36,38 @@ export const StudentResourcesView: React.FC = () => {
     topic?: ResourceTopic;
   } | null>(null);
 
-  const activeResource = assignedResources.find((resource) => resource.id === selectedResourceId);
+  const activeResource = assignedResources.find((resource) => resource.id === selectedResourceId) || assignedResources[0];
   const activeAssignment = myAssignedBooks.find((sr) => sr.resourceId === activeResource?.id);
   const activeSubject = subjects.find((s) => s.id === activeResource?.subjectId);
   const activeTopics = resourceTopics.filter((t) => t.resourceId === activeResource?.id);
 
-  const progress = activeResource
-    ? getResourceProgress(studentId, activeResource.id)
-    : { totalCount: 0, completedCount: 0, percentage: 0, completedPages: [] };
-
-  // Generate page numbers in scope (assigned range if assigned, else total resource range)
-  const pages: number[] = [];
-  if (activeAssignment) {
-    for (let p = activeAssignment.assignedStartPage; p <= activeAssignment.assignedEndPage; p++) {
-      pages.push(p);
+  const resourceRange = (resourceId: string) => {
+    const book = resources.find(item => item.id === resourceId);
+    const firstUnit = resourceTopics.filter(topic => topic.resourceId === resourceId && topic.startPage > 0)
+      .sort((a,b) => a.orderIndex - b.orderIndex || a.startPage - b.startPage)[0];
+    const assignment = myAssignedBooks.find(item => item.resourceId === resourceId);
+    const bookStart = firstUnit?.startPage || book?.startPage || 1;
+    return {first:Math.max(bookStart, assignment?.assignedStartPage || bookStart),
+      last:assignment?.assignedEndPage || book?.endPage || book?.totalPages || bookStart};
+  };
+  const resourceProgress = (resourceId: string) => {
+    const stored = getResourceProgress(studentId, resourceId);
+    const {first,last} = resourceRange(resourceId);
+    const completed = new Set<number>(stored.completedPages.filter(page => page >= first && page <= last));
+    for (const record of studyRecords.filter(row => row.studentId === studentId && row.resourceId === resourceId && !row.isDeleted)) {
+      for (let page = Math.max(first, record.completedStartPage || 0); page <= Math.min(last, record.completedEndPage || 0); page++) completed.add(page);
     }
-  } else if (activeResource) {
-    const sPage = activeResource.startPage || 1;
-    const ePage = activeResource.endPage || activeResource.totalPages || 100;
-    for (let p = sPage; p <= ePage; p++) {
-      pages.push(p);
-    }
-  }
+    const totalCount = Math.max(0, last - first + 1);
+    return {...stored, totalCount, completedCount:completed.size, remainingCount:totalCount-completed.size,
+      percentage:totalCount ? Number((completed.size / totalCount * 100).toFixed(1)) : 0};
+  };
+  const progress = activeResource ? resourceProgress(activeResource.id)
+    : {totalCount:0,completedCount:0,remainingCount:0,percentage:0};
+  const activeRange = activeResource ? resourceRange(activeResource.id) : {first:1,last:0};
+  const pages = Array.from({length:Math.max(0,activeRange.last-activeRange.first+1)},(_,index)=>activeRange.first+index);
 
   return (
-    <div className="max-w-4xl mx-auto space-y-6">
+    <div className="max-w-7xl mx-auto space-y-6">
       {/* Header */}
       <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
@@ -72,23 +80,21 @@ export const StudentResourcesView: React.FC = () => {
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
-          <span className="text-xs font-semibold text-slate-500">Kitap Seç:</span>
-          <select
-            value={selectedResourceId}
-            onChange={(e) => setSelectedResourceId(e.target.value)}
-            className="px-3 py-1.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-800 focus:ring-2 focus:ring-emerald-500 max-w-[240px]"
-          >
-            {assignedResources.map((res) => (
-              <option key={res.id} value={res.id}>
-                {res.title}
-              </option>
-            ))}
-          </select>
-        </div>
       </div>
-
-      {activeResource && activeAssignment ? (
+      <div className="grid grid-cols-1 lg:grid-cols-[280px_minmax(0,1fr)] gap-6 items-start">
+        <aside className="bg-white rounded-2xl border border-slate-200 p-3 space-y-2">
+          {assignedResources.map(book => {
+            const bookProgress = resourceProgress(book.id);
+            return <button key={book.id} onClick={() => {setSelectedResourceId(book.id); setSelectedMatrixPage(null);}}
+              aria-pressed={activeResource?.id === book.id}
+              className={`w-full text-left rounded-xl p-3 border ${activeResource?.id === book.id ? 'bg-emerald-50 border-emerald-400' : 'border-slate-100 hover:bg-slate-50'}`}>
+              <span className="block text-sm font-bold text-slate-900">{book.title}</span>
+              <span className="block mt-2 text-xs text-slate-500">{bookProgress.completedCount} / {bookProgress.totalCount} sayfa · %{bookProgress.percentage}</span>
+              <div className="mt-2 h-1.5 bg-slate-100 rounded-full overflow-hidden"><div className="h-full bg-emerald-500" style={{width:`${bookProgress.percentage}%`}} /></div>
+            </button>;
+          })}
+        </aside>
+      {activeResource ? (
         <div className="bg-white rounded-2xl border border-slate-200 shadow-xs p-6 space-y-6">
           {/* Book Banner */}
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-100">
@@ -104,31 +110,31 @@ export const StudentResourcesView: React.FC = () => {
               </div>
               <h2 className="text-lg font-bold text-slate-900 mt-1">{activeResource.title}</h2>
               <div className="text-xs text-slate-500 mt-0.5 flex items-center gap-2 flex-wrap">
-                <span>Atanan Aralık: <strong>Sayfa {activeAssignment.assignedStartPage} - {activeAssignment.assignedEndPage}</strong> ({progress.totalCount} Sayfa)</span>
+                <span>Atanan Aralık: <strong>Sayfa {activeRange.first} - {activeRange.last}</strong> ({progress.totalCount} Sayfa)</span>
                 <span>•</span>
                 <span className="text-emerald-700 font-semibold">{progress.completedCount} Çözüldü</span>
                 <span>•</span>
                 <span className="text-slate-500 font-medium">{progress.remainingCount} Kalan</span>
-                {activeAssignment.targetDate && (
+                {activeAssignment?.targetDate && (
                   <>
                     <span>•</span>
                     <span className="text-amber-700 font-medium flex items-center gap-1">
-                      <Calendar className="w-3.5 h-3.5" /> Hedef: {new Date(activeAssignment.targetDate).toLocaleDateString('tr-TR')}
+                      <Calendar className="w-3.5 h-3.5" /> Hedef: {new Date(activeAssignment?.targetDate).toLocaleDateString('tr-TR')}
                     </span>
                   </>
                 )}
-                {activeAssignment.dailyQuestionTarget && (
+                {activeAssignment?.dailyQuestionTarget && (
                   <>
                     <span>•</span>
                     <span className="text-indigo-700 font-medium flex items-center gap-1">
-                      <Target className="w-3.5 h-3.5" /> Günlük {activeAssignment.dailyQuestionTarget} Soru
+                      <Target className="w-3.5 h-3.5" /> Günlük {activeAssignment?.dailyQuestionTarget} Soru
                     </span>
                   </>
                 )}
               </div>
-              {activeAssignment.description && (
+              {activeAssignment?.description && (
                 <p className="text-xs text-slate-600 mt-2 bg-slate-50 p-2.5 rounded-xl border border-slate-100 italic">
-                  Öğretmen Notu: "{activeAssignment.description}"
+                  Öğretmen Notu: "{activeAssignment?.description}"
                 </p>
               )}
             </div>
@@ -179,51 +185,7 @@ export const StudentResourcesView: React.FC = () => {
             <div className="p-4 bg-slate-50 rounded-2xl border border-slate-200/80">
               <div className="flex flex-wrap gap-2">
                 {pages.map((pNum) => {
-                  const matchingTasks = dailyTasks.filter(
-                    (t) =>
-                      t.studentId === studentId &&
-                      t.resourceId === activeResource?.id &&
-                      t.startPage !== undefined &&
-                      t.endPage !== undefined &&
-                      pNum >= t.startPage &&
-                      pNum <= t.endPage
-                  );
-
-                  const matchingRecords = studyRecords.filter(
-                    (sr) =>
-                      sr.studentId === studentId &&
-                      sr.resourceId === activeResource?.id &&
-                      sr.completedStartPage !== undefined &&
-                      sr.completedEndPage !== undefined &&
-                      pNum >= sr.completedStartPage &&
-                      pNum <= sr.completedEndPage
-                  );
-
-                  const isVerified = matchingTasks.some((t) => t.verificationStatus === 'VERIFIED');
-                  const isRejected = matchingTasks.some((t) => t.verificationStatus === 'REJECTED');
-                  const isLateCompleted = matchingTasks.some((t) => t.status === 'LATE_COMPLETED');
-                  const isOverdue = matchingTasks.some((t) => !t.isCompleted && t.taskDate < getLocalToday());
-                  const isStudentDone = matchingRecords.length > 0 || matchingTasks.some((t) => t.isCompleted);
-
-                  let cellClass = 'bg-white text-slate-600 border border-slate-200 hover:border-blue-400';
-                  let statusText = 'Henüz Çözülmedi';
-
-                  if (isVerified) {
-                    cellClass = 'bg-emerald-500 text-white shadow-2xs hover:bg-emerald-600';
-                    statusText = 'Öğretmen Doğruladı (Yeşil)';
-                  } else if (isRejected) {
-                    cellClass = 'bg-rose-500 text-white shadow-2xs hover:bg-rose-600';
-                    statusText = 'Yapılmadı / Reddedildi (Kırmızı)';
-                  } else if (isLateCompleted) {
-                    cellClass = 'bg-indigo-500 text-white shadow-2xs hover:bg-indigo-600';
-                    statusText = 'Gecikmeli Tamamlandı (Mavi)';
-                  } else if (isStudentDone) {
-                    cellClass = 'bg-amber-400 text-amber-950 border border-amber-500 shadow-2xs hover:bg-amber-500';
-                    statusText = 'Öğrenci Beyanı / Onay Bekliyor (Sarı)';
-                  } else if (isOverdue) {
-                    cellClass = 'bg-rose-100 text-rose-800 border border-rose-300 hover:bg-rose-200';
-                    statusText = 'Gecikmiş Ödev (Kırmızı)';
-                  }
+                  const {cellClass, statusText} = studentPageStatus(dailyTasks, studyRecords, studentId, activeResource.id, pNum, getLocalToday());
 
                   const matchingTopic = activeTopics.find(
                     (tp) => pNum >= tp.startPage && pNum <= tp.endPage
@@ -289,6 +251,8 @@ export const StudentResourcesView: React.FC = () => {
           <p className="text-slate-600 font-semibold text-sm">Henüz atanmış kaynak bulunmamaktadır.</p>
         </div>
       )}
+
+      </div>
 
       {/* Page Inspection Modal */}
       {selectedMatrixPage && activeResource && (

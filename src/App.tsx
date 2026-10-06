@@ -8,7 +8,6 @@ import { WeeklyPlanner } from './components/teacher/WeeklyPlanner';
 import { ResourcesView } from './components/teacher/ResourcesView';
 import { TeacherReports } from './components/teacher/TeacherReports';
 import { TeacherTasksView } from './components/teacher/TeacherTasksView';
-import { StudentDashboard } from './components/student/StudentDashboard';
 import { StudentTasksView } from './components/student/StudentTasksView';
 import { StudentWeeklyProgram } from './components/student/StudentWeeklyProgram';
 import { StudentResourcesView } from './components/student/StudentResourcesView';
@@ -31,19 +30,17 @@ function MainAppContent() {
   const { currentUser, isAuthenticated, isRestoringSession, hasSessionPreview, syncStatus, classResourceAssignmentsStatus } = useApp();
 
   // Navigation tab state
-  const [activeTab, setActiveTab] = useState<string>(() => readSavedNavigation(currentUser.id).tab || (currentUser.role === 'STUDENT' ? 'student-dashboard' : currentUser.role === 'INSTITUTE_ADMIN' ? 'admin-dashboard' : 'teacher-dashboard'));
+  const [activeTab, setActiveTab] = useState<string>(() => (readSavedNavigation(currentUser.id).tab === 'student-dashboard' ? 'student-tasks' : readSavedNavigation(currentUser.id).tab) || (currentUser.role === 'STUDENT' ? 'student-tasks' : currentUser.role === 'INSTITUTE_ADMIN' ? 'admin-dashboard' : 'teacher-dashboard'));
 
   // Drill-down states
   const [selectedStudentId, setSelectedStudentId] = useState<string | null>(() => readSavedNavigation(currentUser.id).studentId || null);
   const [selectedClassId, setSelectedClassId] = useState<string | null>(() => readSavedNavigation(currentUser.id).classId || null);
   const [isNotificationsOpen, setIsNotificationsOpen] = useState<boolean>(false);
-  // Requested initial filter for student-tasks (e.g. arriving from the overdue-tasks badge)
-  const [studentTasksInitialFilter, setStudentTasksInitialFilter] = useState<'OVERDUE' | null>(null);
 
   useEffect(() => {
     const saved = readSavedNavigation(currentUser.id);
-    const defaultTab = currentUser.role === 'STUDENT' ? 'student-dashboard' : currentUser.role === 'INSTITUTE_ADMIN' ? 'admin-dashboard' : 'teacher-dashboard';
-    setActiveTab(saved.tab || defaultTab);
+    const defaultTab = currentUser.role === 'STUDENT' ? 'student-tasks' : currentUser.role === 'INSTITUTE_ADMIN' ? 'admin-dashboard' : 'teacher-dashboard';
+    setActiveTab(saved.tab === 'student-dashboard' ? 'student-tasks' : saved.tab || defaultTab);
     setSelectedStudentId(saved.studentId || null);
     setSelectedClassId(saved.classId || null);
   }, [currentUser?.id, currentUser?.role]);
@@ -92,8 +89,7 @@ function MainAppContent() {
   };
 
   const handleNavigateToOverdueTasks = () => {
-    setStudentTasksInitialFilter('OVERDUE');
-    setActiveTab('student-tasks');
+    setActiveTab('student-overdue');
   };
 
   return (
@@ -109,7 +105,6 @@ function MainAppContent() {
           setActiveTab(tab);
           if (tab !== 'student-detail') setSelectedStudentId(null);
           if (tab !== 'admin-class-detail') setSelectedClassId(null);
-          if (tab !== 'student-tasks') setStudentTasksInitialFilter(null);
         }}
         onOpenNotifications={() => setIsNotificationsOpen(true)}
         onNavigateToOverdueTasks={handleNavigateToOverdueTasks}
@@ -166,12 +161,12 @@ function MainAppContent() {
         )}
 
         {/* STUDENT VIEWS */}
-        {activeTab === 'student-dashboard' && (
-          <StudentDashboard onNavigateTab={setActiveTab} />
+        {activeTab === 'student-tasks' && (
+          <StudentTasksView />
         )}
 
-        {activeTab === 'student-tasks' && (
-          <StudentTasksView initialFilter={studentTasksInitialFilter || undefined} />
+        {activeTab === 'student-overdue' && (
+          <StudentTasksView key="overdue" initialFilter="OVERDUE" />
         )}
 
         {activeTab === 'student-weekly' && (
