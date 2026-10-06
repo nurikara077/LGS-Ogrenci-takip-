@@ -1124,6 +1124,11 @@ export function readLocalBootstrapScopeKey(): string {
   return buildBootstrapScopeKey(buildBootstrapScope(sessionUser));
 }
 
+export function readSessionBootstrap(): SupabaseSnapshot | LoginBootstrapSnapshot | undefined {
+  const scope = readLocalBootstrapScopeKey();
+  return (scope ? readStoredSupabaseSnapshot(scope) : undefined) ?? readStoredLoginBootstrap();
+}
+
 function loadLocalArray<T>(suffix: string, seed: T[]): T[] {
   if (IS_SUPABASE_PROVIDER) {
     const scopeKey = readLocalBootstrapScopeKey();
@@ -1147,7 +1152,7 @@ function loadLocalArray<T>(suffix: string, seed: T[]): T[] {
 export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const dataStore = getDataStore();
   const [users, setUsers] = useState<User[]>(() => {
-    const loginBootstrap = readStoredLoginBootstrap();
+    const loginBootstrap = readSessionBootstrap();
     if (loginBootstrap) return loginBootstrap.users;
     const loaded = loadLocalArray('users', initialUsers);
     const userMap = new Map<string, User>();
@@ -1195,7 +1200,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const [organizations, setOrganizations] = useState<Organization[]>(() => loadLocalArray('organizations', initialOrganizations));
   const [classes, setClasses] = useState<Class[]>(() => {
-    const loginBootstrap = readStoredLoginBootstrap();
+    const loginBootstrap = readSessionBootstrap();
     if (loginBootstrap) return loginBootstrap.classes;
     const loaded = loadLocalArray('classes', initialClasses);
     const classMap = new Map<string, Class>();
@@ -1213,7 +1218,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const archivedTeacherRequestRevision = useRef(0);
   const teacherDirectoryMutationRevision = useRef(0);
   const [studentProfiles, setStudentProfiles] = useState<StudentProfile[]>(() => {
-    const loginBootstrap = readStoredLoginBootstrap();
+    const loginBootstrap = readSessionBootstrap();
     if (loginBootstrap) return loginBootstrap.studentProfiles;
     const loaded = loadLocalArray('studentProfiles', initialStudentProfiles);
     const profileMap = new Map<string, StudentProfile>();
@@ -1668,6 +1673,17 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setResources([]); setResourceTopics([]); setStudentResources([]);
   };
   const acceptSession = (user: User) => {
+    const scopeKey = buildBootstrapScopeKey(buildBootstrapScope(user));
+    const cached = readStoredSupabaseSnapshot(scopeKey);
+    if (cached) {
+      setOrganizations(cached.organizations);
+      setUsers(upsertAuthenticatedUser(cached.users, user));
+      setStudentProfiles(cached.studentProfiles); setTeacherProfiles(cached.teacherProfiles);
+      setClasses(cached.classes); setTeacherClassRelations(cached.teacherClassRelations);
+      setSubjects(resolveSubjectsForUi(cached.subjects)); setResources(cached.resources);
+      setResourceTopics(cached.resourceTopics); setStudentResources(cached.studentResources || []);
+    }
+    applyScopedCollections(scopeKey);
     setIsRestoringSession(false);
     setUsers((previous) => upsertAuthenticatedUser(previous, user));
     setCurrentUserId(user.id); setIsAuthenticated(true); setVerifiedUser(user);
@@ -1928,6 +1944,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     if (!IS_SUPABASE_PROVIDER || supabaseSnapshotRevision === 0) return;
     if (!bootstrapScopeKey || hydratedScopedKey !== bootstrapScopeKey || !readStoredScopedSnapshot(bootstrapScopeKey)) return;
     storeScopedSnapshot({
+      completedPagesSource: readStoredScopedSnapshot(bootstrapScopeKey)?.completedPagesSource,
       classResourceAssignments,
       ...(bootstrapScope?.role === 'TEACHER' ? {teacherClassRelations} : {}),
       teacherStudentRelations,
@@ -3763,7 +3780,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     });
     setDailyTasks((prev) => prev.map((task) => task.id === newTask.id ? persistedTask : task));
 
-    // Send notification to student
+    // Deliver the notification independently after the task is persisted.
+    void (async () => {
     const studentUser = users.find((u) => {
       const sp = studentProfiles.find((s) => s.id === taskData.studentId);
       return sp && sp.userId === u.id;
@@ -3800,6 +3818,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         reportDataStoreFailure(error, 'Öğrenci bildirimi oluşturulamadı.');
       }
     }
+
+    })();
 
     return persistedTask;
   };
@@ -4175,7 +4195,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       studentId: task.studentId,
     });
 
-    // Notify the teacher
+    // The saved record is ready; notifications must not keep the form waiting.
+    void (async () => {
     const teacherProfile = teacherProfiles.find((tp) => tp.id === task.teacherId);
     if (teacherProfile) {
       const studentUser = users.find((u) => {
@@ -4213,6 +4234,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         reportDataStoreFailure(error, 'Öğretmen bildirimi oluşturulamadı.');
       }
     }
+
+    })();
 
     return persistedRecord;
   };

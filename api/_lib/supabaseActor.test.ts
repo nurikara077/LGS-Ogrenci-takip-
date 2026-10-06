@@ -18,7 +18,7 @@ vi.mock('./supabase.js', () => ({
   getSupabaseServerClient: getSupabaseServerClientMock,
 }));
 
-import {requireSupabaseActor, requireSupabaseAdminActor} from './supabaseActor';
+import {requireSupabaseActor, requireSupabaseAdminActor, withSupabaseActorRequest} from './supabaseActor';
 
 afterEach(() => {
   vi.clearAllMocks();
@@ -89,5 +89,25 @@ describe('Supabase server actor authorization', () => {
     expect(fromMock).toHaveBeenCalledWith('users');
     expect(selectMock).toHaveBeenCalledWith('id,organization_id,role,is_active');
     expect(eqMock).toHaveBeenCalledWith('id', 'teacher-1');
+  });
+});
+
+describe('request scoped actor checks', () => {
+  it('shares concurrent and repeated lookups but rechecks permissions in the next request', async () => {
+    maybeSingleMock.mockResolvedValue({data: {id:'admin-1',organization_id:'org-1',role:'ADMIN',is_active:true},error:null});
+    await withSupabaseActorRequest(async () => {
+      await Promise.all([requireSupabaseActor('admin-1'),requireSupabaseAdminActor('admin-1')]);
+      await requireSupabaseActor('admin-1');
+    });
+    expect(maybeSingleMock).toHaveBeenCalledTimes(1);
+    maybeSingleMock.mockResolvedValue({data: {id:'admin-1',organization_id:'org-1',role:'ADMIN',is_active:false},error:null});
+    await expect(withSupabaseActorRequest(()=>requireSupabaseActor('admin-1'))).rejects.toThrow('inactive');
+    expect(maybeSingleMock).toHaveBeenCalledTimes(2);
+  });
+  it('keeps simultaneous requests and different actor IDs isolated', async () => {
+    maybeSingleMock.mockResolvedValue({data: {id:'admin-1',organization_id:'org-1',role:'ADMIN',is_active:true},error:null});
+    await Promise.all([withSupabaseActorRequest(()=>requireSupabaseActor('admin-1')),withSupabaseActorRequest(()=>requireSupabaseActor('admin-1'))]);
+    expect(maybeSingleMock).toHaveBeenCalledTimes(2);
+    await expect(withSupabaseActorRequest(()=>requireSupabaseActor('other'))).rejects.toThrow('not found');
   });
 });

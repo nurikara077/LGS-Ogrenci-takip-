@@ -1,3 +1,4 @@
+import {AsyncLocalStorage} from 'node:async_hooks';
 import {getSupabaseServerClient} from './supabase.js';
 
 export type SupabaseActorRole = 'ADMIN' | 'TEACHER' | 'STUDENT';
@@ -93,7 +94,22 @@ export async function diagnoseSupabaseActor(sessionUserId: string): Promise<Supa
   return {found: true, role, active, organizationPresent, rejectionReason};
 }
 
-export async function requireSupabaseActor(sessionUserId: string): Promise<SupabaseActor> {
+// Cache only inside one HTTP request; every new request rechecks current permissions.
+const actorRequestScope = new AsyncLocalStorage<Map<string, Promise<SupabaseActor>>>();
+export function withSupabaseActorRequest<T>(operation: () => T): T {
+  return actorRequestScope.run(new Map(), operation);
+}
+export function requireSupabaseActor(sessionUserId: string): Promise<SupabaseActor> {
+  const scope = actorRequestScope.getStore();
+  const id = sessionUserId.trim();
+  if (!scope) return loadSupabaseActor(id);
+  const existing = scope.get(id);
+  if (existing) return existing;
+  const pending = loadSupabaseActor(id);
+  scope.set(id, pending);
+  return pending;
+}
+async function loadSupabaseActor(sessionUserId: string): Promise<SupabaseActor> {
   const userId = sessionUserId.trim();
   if (!userId) {
     throw new SupabaseActorAuthenticationError('Authenticated session required.');

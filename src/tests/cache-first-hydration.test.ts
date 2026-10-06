@@ -1,3 +1,4 @@
+import {readSessionBootstrap, storeSessionUser} from '../context/AppContext';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   persistBeforeCompletedPagesSync,
@@ -674,4 +675,18 @@ describe('Role-scoped cache storage (per-scope anahtarlar, LRU, quota)', () => {
     expect(readStoredLoginBootstrap()?.resources).toHaveLength(1);
   });
 
+});
+
+describe('initial screen snapshot selection', () => {
+  it('uses the returning account full snapshot instead of the smaller login catalog', () => {
+    createStorageStub();
+    storeSessionUser(teacherUser);
+    localStorage.setItem('ogrenci_takip_state_v3_currentUserId',teacherUser.id);
+    const scope=sessionScopeKey({role:'TEACHER',userId:teacherUser.id,organizationId:teacherUser.organizationId});
+    storeLoginBootstrap(snapshotPayload({resources:[]}));
+    storeSupabaseSnapshot(snapshotPayload(),scope);
+    expect(readSessionBootstrap()?.resources).toEqual([resource]);
+    localStorage.setItem('ogrenci_takip_state_v3_currentUserId','another-account');
+    expect(readSessionBootstrap()?.resources).toEqual([]);
+  });
 });

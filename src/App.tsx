@@ -115,7 +115,7 @@ function MainAppContent() {
         onNavigateToOverdueTasks={handleNavigateToOverdueTasks}
       />
 
-      {!isRestoringSession && (syncStatus === 'SYNCING' || classResourceAssignmentsStatus === 'LOADING' || classResourceAssignmentsStatus === 'IDLE') && (
+      {!isRestoringSession && !hasSessionPreview && (syncStatus === 'SYNCING' || classResourceAssignmentsStatus === 'LOADING' || classResourceAssignmentsStatus === 'IDLE') && (
         <div role="status" className="border-b border-slate-200 bg-slate-50 px-4 py-3 text-center text-sm text-slate-600">
           Veriler yükleniyor, lütfen bekleyiniz...
         </div>

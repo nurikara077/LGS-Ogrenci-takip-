@@ -1,3 +1,4 @@
+import {withSupabaseActorRequest} from './_lib/supabaseActor.js';
 import {requireCompletedPasswordChange} from './_lib/firstLoginGuard.js';
 import {
   createClassResourceAssignment,
@@ -261,7 +262,10 @@ async function readSupabaseInitialSnapshot(actorId: string) {
   };
 }
 
-export default async function handler(req: VercelRequest, res: VercelResponse) {
+export default function handler(req: VercelRequest, res: VercelResponse) {
+  return withSupabaseActorRequest(() => handleDataRequest(req, res));
+}
+async function handleDataRequest(req: VercelRequest, res: VercelResponse) {
   if (req.method !== 'POST') {
     res.setHeader('Allow', 'POST');
     return res.status(405).json({ success: false, error: 'Yalnızca POST istekleri desteklenir.' });
