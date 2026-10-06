@@ -51,11 +51,11 @@ describe('teacher homework ordering', () => {
 
     const html = renderToStaticMarkup(<TeacherTasksView />);
     const positions = [
-      'Pending first',
-      'Pending second',
       'Submitted task',
       'Unstarted task',
+      'Pending first',
       'Rejected task',
+      'Pending second',
       'Verified first',
       'Verified second',
     ].map((description) => html.indexOf(description));

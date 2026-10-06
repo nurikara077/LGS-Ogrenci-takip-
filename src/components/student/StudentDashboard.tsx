@@ -1,3 +1,4 @@
+import { distributeHomework, hasHomeworkPages } from '../../utils/homeworkSchedule';
 import { activeStudentBooks } from '../../utils/activeStudentBooks';
 import { getLocalToday, formatFullTurkishDate } from '../../utils/dateUtils';
 import React, { useState } from 'react';
@@ -47,7 +48,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({ onNavigateTa
 
   // Today's tasks (active on today)
   const todaysTasks = dailyTasks.filter(
-    (t) => t.studentId === studentId && !t.isDeleted && isTaskActiveOnDate(t, todayDateStr)
+    (t) => t.studentId === studentId && !t.isDeleted && (hasHomeworkPages(t) ? distributeHomework(t).some(day => day.date === todayDateStr) : isTaskActiveOnDate(t, todayDateStr))
   );
 
   // Today's study records
@@ -64,7 +65,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({ onNavigateTa
   const totalPlannedMinutesToday = todaysTasks.reduce((s, t) => s + (t.targetDurationMinutes || 0), 0);
   const totalActualMinutesToday = todaysRecords.reduce((s, r) => s + r.actualDurationMinutes, 0);
 
-  const completedCount = todaysTasks.filter((t) => t.isCompleted).length;
+  const completedCount = todaysTasks.filter((t) => t.verificationStatus === 'VERIFIED').length;
 
   const handleOpenRecordModal = (task: DailyTask) => {
     setSelectedTaskForRecord(task);
@@ -199,6 +200,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({ onNavigateTa
               const resource = resources.find((r) => r.id === task.resourceId);
               const record = todaysRecords.find((r) => r.dailyTaskId === task.id);
               const realization = getTaskRealization(task.id);
+              const allocation = distributeHomework(task).find(day => day.date === todayDateStr);
 
               return (
                 <div
@@ -237,7 +239,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({ onNavigateTa
                     {task.startPage && task.endPage && (
                       <div className="text-xs text-slate-600 flex items-center gap-1.5 font-medium">
                         <BookOpen className="w-3.5 h-3.5 text-slate-400" />
-                        <span>Sayfa {task.startPage} - {task.endPage} arasını çöz</span>
+                        <span>Sayfa {allocation?.startPage ?? task.startPage} - {allocation?.endPage ?? task.endPage} arasını çöz</span>
                       </div>
                     )}
 
@@ -297,11 +299,11 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({ onNavigateTa
                       <div className="space-y-2">
                         <div className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-emerald-100 text-emerald-800 rounded-xl text-xs font-bold">
                           <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-                          Tamamlandı
+                          {task.verificationStatus === 'VERIFIED' ? 'Tamamlandı' : 'Öğretmen Onayı Bekliyor'}
                         </div>
                         <div>
                           <button
-                            onClick={() => handleOpenRecordModal(task)}
+                            onClick={() => onNavigateTab('student-tasks')}
                             className="text-[11px] text-slate-500 hover:text-slate-800 underline"
                           >
                             Kaydı Düzenle
@@ -310,11 +312,11 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({ onNavigateTa
                       </div>
                     ) : (
                       <button
-                        onClick={() => handleOpenRecordModal(task)}
+                        onClick={() => onNavigateTab('student-tasks')}
                         className="tarhan-button tarhan-button-primary w-full sm:w-auto"
                       >
                         <CheckCircle2 className="w-4 h-4" />
-                        Çalışmayı Kaydet
+                        Ödevlerime Git
                       </button>
                     )}
                   </div>

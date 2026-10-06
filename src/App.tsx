@@ -175,7 +175,7 @@ function MainAppContent() {
         )}
 
         {activeTab === 'student-weekly' && (
-          <StudentWeeklyProgram />
+          <StudentWeeklyProgram onOpenHomework={() => setActiveTab('student-tasks')} />
         )}
 
         {activeTab === 'student-resources' && (

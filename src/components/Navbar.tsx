@@ -163,7 +163,7 @@ export const Navbar: React.FC<NavbarProps> = ({ activeTab, setActiveTab, onOpenN
                   }`}
                 >
                   <Calendar className="w-4 h-4" />
-                  Haftalık Program
+                  Haftalık Programım
                 </button>
                 <button
                   onClick={onNavigateToOverdueTasks}
@@ -412,7 +412,7 @@ export const Navbar: React.FC<NavbarProps> = ({ activeTab, setActiveTab, onOpenN
                   activeTab === 'student-weekly' ? 'is-active' : ''
                 }`}
               >
-                Haftalık Program
+                Haftalık Programım
               </button>
               <button
                 onClick={() => setActiveTab('student-resources')}

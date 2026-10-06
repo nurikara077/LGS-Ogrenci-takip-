@@ -1,3 +1,4 @@
+import {isHomeworkCompleted} from '../utils/homeworkSchedule';
 import {resolveTeacherClassSnapshot} from '../utils/teacherClassSnapshot';
 import {resolveTeacherDirectorySnapshot} from '../utils/teacherDirectorySnapshot';
 import { assertResourceAssignmentAdmin, assignmentMetadata, assertAssignmentStudent, createClassAssignment } from '../utils/resourceAssignmentPolicy';
@@ -264,6 +265,7 @@ interface AppContextType {
     completedStartPage?: number;
     completedEndPage?: number;
     studentNotes?: string;
+    completeTask?: boolean;
   }) => Promise<StudyRecord>;
   updateStudyRecord: (
     recordId: string,
@@ -2835,7 +2837,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     // Pending verification: student completed or study records entered, but not verified yet
     const pendingVerification = myTasks.filter((t) => {
       const calc = getTaskRealization(t.id);
-      return calc.verificationStatus === 'PENDING' && (t.isCompleted || calc.actualQuestions > 0 || calc.actualMinutes > 0);
+      return calc.verificationStatus === 'PENDING' && t.isCompleted;
     });
 
     // Overdue tasks: past due date and not completed
@@ -3451,7 +3453,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       };
     }
 
-    const records = studyRecords.filter((r) => r.dailyTaskId === task.id);
+    const records = studyRecords.filter((r) => r.dailyTaskId === task.id && !r.isDeleted);
     const actualQuestions = records.reduce((s, r) => s + (r.actualQuestionCount || 0), 0);
     const actualMinutes = records.reduce((s, r) => s + (r.actualDurationMinutes || 0), 0);
 
@@ -3539,11 +3541,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       dotColor: 'bg-slate-400',
     };
 
-    const isFullyCompleted =
-      task.isCompleted ||
-      (targetQuestions > 0 &&
-        actualQuestions >= targetQuestions &&
-        (plannedPagesCount === 0 || solvedPagesCount >= plannedPagesCount));
+    const isFullyCompleted = task.isCompleted || task.verificationStatus === 'VERIFIED';
 
     const isLateCompletion =
       isFullyCompleted &&
@@ -4070,6 +4068,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     completedStartPage?: number;
     completedEndPage?: number;
     studentNotes?: string;
+    completeTask?: boolean;
   }): Promise<StudyRecord> => {
     const task = dailyTasks.find((t) => t.id === recordData.dailyTaskId);
     if (!task) throw new Error('Görev bulunamadı');
@@ -4110,6 +4109,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         r.dailyTaskId === recordData.dailyTaskId &&
         r.actualQuestionCount === recordData.actualQuestionCount &&
         r.actualDurationMinutes === recordData.actualDurationMinutes &&
+        r.completedStartPage === recordData.completedStartPage &&
+        r.completedEndPage === recordData.completedEndPage &&
         Math.abs(new Date(r.createdAt).getTime() - Date.now()) < 3000
     );
     if (isDuplicate) {
@@ -4133,8 +4134,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     };
 
     // Completed student work moves to the teacher's verification queue.
-    const targetQ = task.targetQuestionCount || 0;
-    const isTargetMet = targetQ > 0 ? recordData.actualQuestionCount >= targetQ : true;
+    const isTargetMet = isHomeworkCompleted(task, [...studyRecords, newRecord], recordData.completeTask === true);
     const nextStatus: TaskStatus = isTargetMet
       ? 'COMPLETED'
       : task.status === 'PLANNED'
@@ -4183,7 +4183,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         return sp && sp.userId === u.id;
       });
 
-      const title = 'Ödev Tamamlandı';
+      const title = isTargetMet ? 'Ödev Onayınızı Bekliyor' : 'Günlük Çalışma Kaydedildi';
       const message = recordData.completedStartPage && recordData.completedEndPage
         ? `${studentUser?.fullName || 'Öğrenci'}, Sayfa ${recordData.completedStartPage}–${recordData.completedEndPage} çalışmasını tamamladı.`
         : `${studentUser?.fullName || 'Öğrenci'}, çalışmasını tamamladı.`;
@@ -5083,14 +5083,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const timeExtraBadgeText = isTimeOverTarget ? `+${extraMinutes} dk ekstra çalışma` : undefined;
 
     const totalTasksCount = tasks.length;
-    const completedTasksCount = tasks.filter((t) => t.isCompleted).length;
+    const completedTasksCount = tasks.filter((t) => t.verificationStatus === 'VERIFIED').length;
     const taskSuccessRate = totalTasksCount > 0 ? Math.round((completedTasksCount / totalTasksCount) * 100) : 0;
 
     // Verification breakdowns (FAZ 4)
     const verifiedTasksCount = tasks.filter((t) => t.verificationStatus === 'VERIFIED').length;
     const rejectedTasksCount = tasks.filter((t) => t.verificationStatus === 'REJECTED').length;
     const pendingVerificationTasksCount = tasks.filter(
-      (t) => (t.isCompleted || studyRecords.some((r) => r.dailyTaskId === t.id)) && (!t.verificationStatus || t.verificationStatus === 'PENDING')
+      (t) => t.isCompleted && (!t.verificationStatus || t.verificationStatus === 'PENDING')
     ).length;
 
     // Overdue check: taskDate in past and !isCompleted

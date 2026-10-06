@@ -1,3 +1,4 @@
+import {distributeHomework, hasHomeworkPages} from '../../utils/homeworkSchedule';
 import { getLocalToday, formatFullTurkishDate } from '../../utils/dateUtils';
 import React, { useState, useMemo, useEffect } from 'react';
 import { useApp } from '../../context/AppContext';
@@ -16,7 +17,7 @@ import { StudyRecordModal } from './StudyRecordModal';
 
 interface StudentTasksViewProps {
   // Optional filter to pre-select on mount (e.g. navigating here from an overdue-tasks badge/notification)
-  initialFilter?: 'ALL' | 'TODAY' | 'OVERDUE' | 'COMPLETED';
+  initialFilter?: 'ALL' | 'TODAY' | 'OVERDUE' | 'COMPLETED' | 'PENDING_APPROVAL';
 }
 
 export const StudentTasksView: React.FC<StudentTasksViewProps> = ({ initialFilter }) => {
@@ -35,8 +36,8 @@ export const StudentTasksView: React.FC<StudentTasksViewProps> = ({ initialFilte
   const studentId = currentStudent?.id || 'sp-mehmet';
   const todayStr = getLocalToday();
 
-  // Filters: 'ALL' | 'TODAY' | 'OVERDUE' | 'COMPLETED'
-  const [activeFilter, setActiveFilter] = useState<'ALL' | 'TODAY' | 'OVERDUE' | 'COMPLETED'>('ALL');
+  // Filters: 'ALL' | 'TODAY' | 'OVERDUE' | 'COMPLETED' | 'PENDING_APPROVAL'
+  const [activeFilter, setActiveFilter] = useState<'ALL' | 'TODAY' | 'OVERDUE' | 'COMPLETED' | 'PENDING_APPROVAL'>('ALL');
 
   // Apply a requested initial filter (e.g. from the overdue-tasks badge navigation)
   useEffect(() => {
@@ -56,25 +57,29 @@ export const StudentTasksView: React.FC<StudentTasksViewProps> = ({ initialFilte
     return dailyTasks.filter((t) => t.studentId === studentId && !t.isDeleted);
   }, [dailyTasks, studentId]);
 
+  const isScheduledOnDate = (task: DailyTask, date: string) => (task.dueDate || task.taskDate) === date;
+
   // Counts for filter pills
   const counts = useMemo(() => {
     let today = 0;
     let overdue = 0;
     let completed = 0;
+    let awaitingApproval = 0;
 
     myTasks.forEach((task) => {
       const calc = getTaskRealization(task.id);
-      const isComp = task.isCompleted || calc.verificationStatus === 'VERIFIED';
+      const isComp = calc.verificationStatus === 'VERIFIED';
       
+      if (isScheduledOnDate(task, todayStr)) today++;
       if (isComp) {
         completed++;
+      } else if (task.isCompleted && calc.verificationStatus !== 'REJECTED') {
+        awaitingApproval++;
       } else {
         if (isTaskOverdue(task, todayStr)) {
           overdue++;
         }
-        if (isTaskActiveOnDate(task, todayStr)) {
-          today++;
-        }
+
       }
     });
 
@@ -83,6 +88,7 @@ export const StudentTasksView: React.FC<StudentTasksViewProps> = ({ initialFilte
       today,
       overdue,
       completed,
+      awaitingApproval,
     };
   }, [myTasks, getTaskRealization, isTaskActiveOnDate, isTaskOverdue, todayStr]);
 
@@ -90,12 +96,14 @@ export const StudentTasksView: React.FC<StudentTasksViewProps> = ({ initialFilte
   const filteredTasks = useMemo(() => {
     return myTasks.filter((task) => {
       const calc = getTaskRealization(task.id);
-      const isComp = task.isCompleted || calc.verificationStatus === 'VERIFIED';
+      const isComp = calc.verificationStatus === 'VERIFIED';
 
       if (activeFilter === 'TODAY') {
-        if (!isTaskActiveOnDate(task, todayStr)) return false;
+        if (!isScheduledOnDate(task, todayStr)) return false;
       } else if (activeFilter === 'OVERDUE') {
         if (isComp || !isTaskOverdue(task, todayStr)) return false;
+      } else if (activeFilter === 'PENDING_APPROVAL') {
+        if (!task.isCompleted || calc.verificationStatus !== 'PENDING') return false;
       } else if (activeFilter === 'COMPLETED') {
         if (!isComp) return false;
       }
@@ -131,7 +139,7 @@ export const StudentTasksView: React.FC<StudentTasksViewProps> = ({ initialFilte
             <h1 className="text-2xl font-bold text-slate-900 tracking-tight">Ödevlerim</h1>
           </div>
           <p className="text-sm text-slate-600 mt-1">
-            Öğretmenlerinizin size atadığı tüm çalışma görevlerini inceleyin ve çalışma kayıtlarınızı girin.
+            Ödevini erken veya gecikmiş olsa da yaptım diye bildir. Öğretmenin onayladığında tamamlanmış sayılır.
           </p>
         </div>
 
@@ -147,6 +155,7 @@ export const StudentTasksView: React.FC<StudentTasksViewProps> = ({ initialFilte
           { id: 'ALL', label: 'Tümü', count: counts.all },
           { id: 'TODAY', label: 'Bugün', count: counts.today },
           { id: 'OVERDUE', label: 'Gecikmiş', count: counts.overdue, alert: counts.overdue > 0 },
+          { id: 'PENDING_APPROVAL', label: 'Onay Bekleyen', count: counts.awaitingApproval },
           { id: 'COMPLETED', label: 'Tamamlanan', count: counts.completed },
         ].map((tab) => (
           <button
@@ -217,13 +226,18 @@ export const StudentTasksView: React.FC<StudentTasksViewProps> = ({ initialFilte
             const res = resources.find((r) => r.id === task.resourceId);
             const sub = subjects.find((s) => s.id === task.subjectId);
             const calc = getTaskRealization(task.id);
+            const schedule = distributeHomework(task);
             const startDate = task.startDate || task.taskDate;
             const dueDate = task.dueDate || task.taskDate;
             const isOverdue = isTaskOverdue(task, todayStr);
             const isCompleted = task.isCompleted || calc.verificationStatus === 'VERIFIED';
-            const progressPercent = task.targetQuestionCount && task.targetQuestionCount > 0
-              ? Math.min(100, Math.round((calc.actualQuestions / task.targetQuestionCount) * 100))
-              : (calc.actualMinutes > 0 ? 100 : 0);
+            const pageTotal = hasHomeworkPages(task) ? Math.abs(task.endPage! - task.startPage!) + 1 : 0;
+            const completedPages = Math.min(pageTotal, calc.solvedPagesCount || 0);
+            const progressPercent = pageTotal
+              ? Math.round(completedPages / pageTotal * 100)
+              : task.targetQuestionCount && task.targetQuestionCount > 0
+                ? Math.min(100, Math.round((calc.actualQuestions / task.targetQuestionCount) * 100))
+                : (isCompleted ? 100 : 0);
 
             return (
               <div
@@ -254,7 +268,7 @@ export const StudentTasksView: React.FC<StudentTasksViewProps> = ({ initialFilte
                     {calc.verificationStatus === 'VERIFIED' ? (
                       <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800 border border-emerald-300">
                         <Check className="w-3 h-3" />
-                        Doğrulandı
+                        Tamamlandı
                       </span>
                     ) : calc.verificationStatus === 'REJECTED' ? (
                       <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-rose-100 text-rose-800 border border-rose-300">
@@ -266,8 +280,8 @@ export const StudentTasksView: React.FC<StudentTasksViewProps> = ({ initialFilte
                         Gecikmiş
                       </span>
                     ) : isCompleted ? (
-                      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-blue-100 text-blue-800 border border-blue-200">
-                        Tamamlandı
+                      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-100 text-amber-800 border border-amber-300">
+                        Öğretmen Onayı Bekliyor
                       </span>
                     ) : (
                       <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-slate-100 text-slate-700 border border-slate-200">
@@ -281,6 +295,17 @@ export const StudentTasksView: React.FC<StudentTasksViewProps> = ({ initialFilte
                     {task.description || (task.startPage ? `Sayfa ${task.startPage} - ${task.endPage}` : 'Ödev')}
                   </div>
 
+                  {hasHomeworkPages(task) && (
+                    <details className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs">
+                      <summary className="cursor-pointer font-semibold text-slate-700">Günlük sayfa planı ({schedule.length} gün)</summary>
+                      {schedule.length ? (
+                        <ul className="mt-2 space-y-1">
+                          {schedule.map(day => <li key={day.date}>{formatFullTurkishDate(day.date)}: Sayfa {day.startPage} - {day.endPage} ({day.pageCount} sayfa)</li>)}
+                        </ul>
+                      ) : <p className="mt-2">Kontrol gününden önce çalışma günü bulunmuyor. Öğretmeninizden tarihleri güncellemesini isteyiniz.</p>}
+                      <p className="mt-2 text-slate-500">{task.dueDate ? `Kontrol günü: ${dueDate}. Bu güne çalışma dağıtılmaz.` : 'Kontrol tarihi belirtilmemiş.'}</p>
+                    </details>
+                  )}
                   {/* Date Range & Target Info */}
                   <div className="flex flex-wrap items-center gap-4 text-xs text-slate-500 pt-1">
                     <span className="flex items-center gap-1 font-medium text-slate-700">
@@ -312,7 +337,7 @@ export const StudentTasksView: React.FC<StudentTasksViewProps> = ({ initialFilte
                 <div className="flex sm:flex-col items-center sm:items-end justify-between gap-3 shrink-0 pt-3 sm:pt-0 border-t sm:border-t-0 border-slate-100">
                   <div className="text-left sm:text-right">
                     <div className="text-xs font-bold text-slate-800">
-                      {calc.actualQuestions} / {task.targetQuestionCount || 0} soru
+                      {pageTotal ? `${completedPages} / ${pageTotal} sayfa` : `${calc.actualQuestions} / ${task.targetQuestionCount || 0} soru`}
                     </div>
                     <div className="w-24 bg-slate-200 h-1.5 rounded-full mt-1 overflow-hidden">
                       <div
@@ -327,10 +352,10 @@ export const StudentTasksView: React.FC<StudentTasksViewProps> = ({ initialFilte
                     </div>
                   </div>
 
-                  {calc.verificationStatus === 'VERIFIED' ? (
+                  {isCompleted ? (
                     <span className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-emerald-50 text-emerald-700 text-xs font-semibold rounded-xl border border-emerald-200 shrink-0">
                       <Check className="w-3.5 h-3.5" />
-                      <span>Doğrulandı</span>
+                      <span>{calc.verificationStatus === 'VERIFIED' ? 'Tamamlandı' : 'Öğretmen Onayı Bekliyor'}</span>
                     </span>
                   ) : (
                     <button
@@ -338,7 +363,7 @@ export const StudentTasksView: React.FC<StudentTasksViewProps> = ({ initialFilte
                       className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold rounded-xl shadow-xs transition-colors shrink-0"
                     >
                       <PlusCircle className="w-3.5 h-3.5" />
-                      <span>Çalışmayı Kaydet</span>
+                      <span>Ödevi Yaptım</span>
                     </button>
                   )}
                 </div>

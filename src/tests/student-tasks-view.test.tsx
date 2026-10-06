@@ -36,7 +36,7 @@ describe('student homework list', () => {
 
     expect(firstPosition).toBeLessThan(lastPosition);
     expect(lastPosition).toBeLessThan(verifiedPosition);
-    expect(html.match(/Çalışmayı Kaydet/g)).toHaveLength(2);
-    expect(html).toContain('>Doğrulandı</span>');
+    expect(html.match(/Ödevi Yaptım/g)).toHaveLength(2);
+    expect(html).toContain('>Tamamlandı</span>');
   });
 });

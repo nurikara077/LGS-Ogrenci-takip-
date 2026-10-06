@@ -1,4 +1,5 @@
-import { getLocalToday, getMondayOfWeek, getWeekDates, offsetWeekMonday, tasksForWeek } from '../../utils/dateUtils';
+import {distributeHomework, hasHomeworkPages, type HomeworkAllocation} from '../../utils/homeworkSchedule';
+import { getLocalToday, getMondayOfWeek, getWeekDates, offsetWeekMonday } from '../../utils/dateUtils';
 import React, { useState } from 'react';
 import { useApp } from '../../context/AppContext';
 import { Calendar, CheckCircle2 } from 'lucide-react';
@@ -7,7 +8,7 @@ import { DailyTask } from '../../types';
 
 const DAYS = ['Pazartesi', 'Salı', 'Çarşamba', 'Perşembe', 'Cuma', 'Cumartesi', 'Pazar'] as const;
 
-export const StudentWeeklyProgram: React.FC = () => {
+export const StudentWeeklyProgram: React.FC<{onOpenHomework?: () => void}> = ({onOpenHomework}) => {
   const { currentUser, studentProfiles, dailyTasks, studyRecords, subjects, resources, getTaskRealization } = useApp();
 
   const currentStudent = studentProfiles.find((sp) => sp.userId === currentUser.id);
@@ -15,14 +16,29 @@ export const StudentWeeklyProgram: React.FC = () => {
 
   const [selectedWeek, setSelectedWeek] = useState<'PREV' | 'CURRENT' | 'NEXT'>('CURRENT');
   const [activeDay, setActiveDay] = useState<typeof DAYS[number]>(() => getWeekDates(getMondayOfWeek(getLocalToday())).find((day) => day.isToday)!.dayOfWeek);
-  const [selectedTaskForRecord, setSelectedTaskForRecord] = useState<DailyTask | null>(null);
+  const [selectedTaskForRecord, setSelectedTaskForRecord] = useState<{task: DailyTask; allocation?: HomeworkAllocation} | null>(null);
 
   const today = getLocalToday();
   const monday = offsetWeekMonday(getMondayOfWeek(today), selectedWeek === 'PREV' ? -1 : selectedWeek === 'NEXT' ? 1 : 0);
   const days = getWeekDates(monday, today);
   const datesMap = Object.fromEntries(days.map((day) => [day.dayOfWeek, day.formattedShort]));
-  const studentTasks = tasksForWeek<DailyTask>(dailyTasks, studentId, monday);
-  const dayTasks = studentTasks.filter((task) => task.taskDate === days.find((day) => day.dayOfWeek === activeDay)?.dateStr);
+  const studentTasks = dailyTasks.filter(task => task.studentId === studentId && !task.isDeleted)
+    .flatMap(task => {
+      const schedule = distributeHomework(task);
+      const entries: {task: DailyTask; allocation?: HomeworkAllocation; date: string}[] = hasHomeworkPages(task)
+        ? schedule.map(allocation => ({task, allocation, date: allocation.date}))
+        : [{task, date: task.taskDate}];
+      return entries.filter(entry => entry.date >= days[0].dateStr && entry.date <= days[6].dateStr);
+    });
+  const isEntryComplete = ({task, allocation}: typeof studentTasks[number]) => {
+    const realization = getTaskRealization(task.id);
+    if (task.isCompleted || realization.verificationStatus === 'VERIFIED') return true;
+    if (!allocation) return task.isCompleted;
+    const solved = new Set(realization.solvedPages || []);
+    for (let page = allocation.startPage; page <= allocation.endPage; page++) if (!solved.has(page)) return false;
+    return true;
+  };
+  const dayTasks = studentTasks.filter(entry => entry.date === days.find(day => day.dayOfWeek === activeDay)?.dateStr);
   const handleJumpToToday = () => {
     setSelectedWeek('CURRENT');
     setActiveDay(getWeekDates(getMondayOfWeek(getLocalToday())).find((day) => day.isToday)!.dayOfWeek);
@@ -35,10 +51,10 @@ export const StudentWeeklyProgram: React.FC = () => {
         <div>
           <div className="flex items-center gap-2">
             <Calendar className="w-5 h-5 text-emerald-600" />
-            <h1 className="text-xl font-bold text-slate-900 tracking-tight">Haftalık Ders ve Ödev Programım</h1>
+            <h1 className="text-xl font-bold text-slate-900 tracking-tight">Haftalık Programım</h1>
           </div>
           <p className="text-xs text-slate-500 mt-0.5">
-            Haftanın günlerine göre düzenlenmiş çalışma programınızı takip edin.
+            Günlük hedeflerin tamamını kaydettiğinde ödevin otomatik öğretmen onayına gönderilir. Ödevlerim ekranından da doğrudan bildirebilirsin.
           </p>
         </div>
 
@@ -80,8 +96,9 @@ export const StudentWeeklyProgram: React.FC = () => {
       {/* Days Horizontal Pill Bar */}
       <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none">
         {DAYS.map((day) => {
-          const count = studentTasks.filter((t) => t.dayOfWeek === day).length;
-          const completedCount = studentTasks.filter((t) => t.dayOfWeek === day && t.isCompleted).length;
+          const dayEntries = studentTasks.filter(entry => entry.date === days.find(date => date.dayOfWeek === day)?.dateStr);
+          const count = dayEntries.length;
+          const completedCount = dayEntries.filter(isEntryComplete).length;
           const isActive = activeDay === day;
 
           return (
@@ -121,10 +138,12 @@ export const StudentWeeklyProgram: React.FC = () => {
               Bu gün için atanmış herhangi bir ödev görevi bulunmamaktadır. Dinlenebilir veya serbest soru çözebilirsin.
             </div>
           ) : (
-            dayTasks.map((task) => {
+            dayTasks.map((entry) => {
+              const {task, allocation} = entry;
+              const entryComplete = isEntryComplete(entry);
               const sub = subjects.find((s) => s.id === task.subjectId);
               const res = resources.find((r) => r.id === task.resourceId);
-              const record = studyRecords.find((r) => r.dailyTaskId === task.id);
+              const record = studyRecords.find(r => r.dailyTaskId === task.id && !r.isDeleted && (!allocation || (r.completedStartPage !== undefined && r.completedEndPage !== undefined && r.completedStartPage <= allocation.endPage && r.completedEndPage >= allocation.startPage)));
               const realization = getTaskRealization(task.id);
 
               return (
@@ -154,15 +173,16 @@ export const StudentWeeklyProgram: React.FC = () => {
                         className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold border ${realization.statusColor.badgeBg} ${realization.statusColor.badgeText} ${realization.statusColor.badgeBorder}`}
                       >
                         <span className={`w-1.5 h-1.5 rounded-full ${realization.statusColor.dotColor}`} />
-                        {realization.statusLabel}
+                        {realization.verificationStatus === 'VERIFIED' ? 'Tamamlandı' : task.isCompleted ? 'Öğretmen Onayı Bekliyor' : entryComplete ? 'Günlük Hedef Yapıldı' : 'Yapılacak'}
                       </span>
                     </div>
 
                     <h3 className="font-bold text-slate-900 text-sm">{res?.title || 'Ödev Görevi'}</h3>
 
-                    {task.startPage && task.endPage && (
+                    {hasHomeworkPages(task) && (
                       <div className="text-xs text-slate-500">
-                        Sayfa: {task.startPage} - {task.endPage}
+                        Bugünün hedefi: Sayfa {allocation?.startPage ?? task.startPage} - {allocation?.endPage ?? task.endPage}
+                        {allocation && <span> ({allocation.pageCount} sayfa)</span>}
                       </div>
                     )}
 
@@ -203,26 +223,26 @@ export const StudentWeeklyProgram: React.FC = () => {
                   </div>
 
                   <div className="shrink-0 flex items-center gap-2">
-                    {task.isCompleted ? (
+                    {realization.verificationStatus === 'VERIFIED' ? (
+                      <span className="text-xs font-bold text-emerald-700">Tamamlandı</span>
+                    ) : entryComplete ? (
                       <div className="flex items-center gap-2">
                         <span className="inline-flex items-center gap-1 text-xs font-bold text-emerald-700 bg-emerald-100 px-3 py-1.5 rounded-xl">
                           <CheckCircle2 className="w-3.5 h-3.5" />
-                          Tamamlandı
+                          {task.isCompleted ? 'Öğretmen Onayı Bekliyor' : 'Günlük Hedef Yapıldı'}
                         </span>
-                        <button
-                          onClick={() => setSelectedTaskForRecord(task)}
-                          className="text-xs text-slate-500 hover:text-slate-800 font-semibold underline"
-                        >
-                          Düzenle
-                        </button>
+
                       </div>
                     ) : (
+                      <div className="flex flex-col items-end gap-2">
                       <button
-                        onClick={() => setSelectedTaskForRecord(task)}
+                        onClick={() => allocation ? setSelectedTaskForRecord({task, allocation}) : onOpenHomework?.()}
                         className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl shadow-xs transition-colors"
                       >
-                        Kaydet
+                        {allocation ? 'Günlük Çalışmayı Kaydet' : 'Ödev Bildirimi'}
                       </button>
+                      {onOpenHomework && <button onClick={onOpenHomework} className="text-xs font-semibold text-slate-600 underline">Ödevlerim ve Onay Bildirimi</button>}
+                      </div>
                     )}
                   </div>
                 </div>
@@ -236,7 +256,8 @@ export const StudentWeeklyProgram: React.FC = () => {
       <StudyRecordModal
         isOpen={Boolean(selectedTaskForRecord)}
         onClose={() => setSelectedTaskForRecord(null)}
-        task={selectedTaskForRecord}
+        task={selectedTaskForRecord?.task ?? null}
+        plannedPages={selectedTaskForRecord?.allocation}
       />
     </div>
   );

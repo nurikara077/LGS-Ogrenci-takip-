@@ -86,7 +86,7 @@ export const TeacherTasksView: React.FC<TeacherTasksViewProps> = ({ onSelectStud
 
       if (calc.verificationStatus === 'REJECTED') {
         rejected++;
-      } else if (calc.verificationStatus === 'PENDING' && (task.isCompleted || calc.actualQuestions > 0 || calc.actualMinutes > 0)) {
+      } else if (calc.verificationStatus === 'PENDING' && task.isCompleted) {
         pendingVerification++;
       }
 
@@ -123,7 +123,7 @@ export const TeacherTasksView: React.FC<TeacherTasksViewProps> = ({ onSelectStud
         task.id,
         calc.verificationStatus === 'VERIFIED' ? 2 :
           calc.verificationStatus === 'PENDING' &&
-          (task.isCompleted || calc.actualQuestions > 0 || calc.actualMinutes > 0) ? 0 : 1,
+          task.isCompleted ? 0 : 1,
       );
       const start = task.startDate || task.taskDate;
       const due = task.dueDate || task.taskDate;
@@ -142,7 +142,7 @@ export const TeacherTasksView: React.FC<TeacherTasksViewProps> = ({ onSelectStud
         if (task.isCompleted || calc.verificationStatus === 'VERIFIED') return false;
         if (due >= todayStr) return false;
       } else if (activeFilter === 'PENDING_VERIFICATION') {
-        if (calc.verificationStatus !== 'PENDING' || (!task.isCompleted && calc.actualQuestions === 0 && calc.actualMinutes === 0)) {
+        if (calc.verificationStatus !== 'PENDING' || !task.isCompleted) {
           return false;
         }
       } else if (activeFilter === 'REJECTED') {
@@ -387,7 +387,7 @@ export const TeacherTasksView: React.FC<TeacherTasksViewProps> = ({ onSelectStud
                             <AlertTriangle className="w-3 h-3" />
                             Gecikmiş
                           </span>
-                        ) : task.isCompleted || calc.actualQuestions > 0 ? (
+                        ) : task.isCompleted ? (
                           <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-100 text-amber-800 border border-amber-300">
                             <Clock className="w-3 h-3" />
                             Bekliyor
@@ -617,7 +617,7 @@ export const TeacherTasksView: React.FC<TeacherTasksViewProps> = ({ onSelectStud
                             <AlertTriangle className="w-3 h-3" />
                             Gecikmiş
                           </span>
-                        ) : task.isCompleted || calc.actualQuestions > 0 ? (
+                        ) : task.isCompleted ? (
                           <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-100 text-amber-800 border border-amber-300">
                             <Clock className="w-3 h-3" />
                             Kontrol Bekliyor

@@ -1,0 +1,86 @@
+import type {DailyTask, StudyRecord} from '../types';
+import {shiftDate} from './dateUtils';
+
+export interface HomeworkAllocation {
+  date: string;
+  startPage: number;
+  endPage: number;
+  pageCount: number;
+}
+
+export function hasHomeworkPages(task: Pick<DailyTask, 'startPage' | 'endPage'>): boolean {
+  return Number.isSafeInteger(task.startPage) && Number.isSafeInteger(task.endPage)
+    && task.startPage! > 0 && task.endPage! > 0;
+}
+
+function calendarDay(date: string): number | undefined {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return undefined;
+  const value = Date.parse(date + 'T00:00:00Z');
+  return Number.isFinite(value) && new Date(value).toISOString().slice(0, 10) === date ? value / 86400000 : undefined;
+}
+
+/** Assignment day is included; an explicit control date is excluded. */
+export function distributeHomework(task: DailyTask): HomeworkAllocation[] {
+  if (task.isDeleted || !hasHomeworkPages(task)) return [];
+  const start = task.startDate || task.taskDate;
+  const firstDay = calendarDay(start);
+  const controlDay = task.dueDate ? calendarDay(task.dueDate) : undefined;
+  if (firstDay === undefined || (task.dueDate && controlDay === undefined)) return [];
+  const days = task.dueDate ? controlDay! - firstDay : 1;
+  if (days <= 0) return [];
+  const firstPage = Math.min(task.startPage!, task.endPage!);
+  const lastPage = Math.max(task.startPage!, task.endPage!);
+  const totalPages = lastPage - firstPage + 1;
+  const dailyPages = Math.max(3, Math.ceil(totalPages / days));
+  const allocations: HomeworkAllocation[] = [];
+  for (let page = firstPage, day = 0; page <= lastPage; page += dailyPages, day++) {
+    const endPage = Math.min(page + dailyPages - 1, lastPage);
+    allocations.push({date: shiftDate(start, day), startPage: page, endPage, pageCount: endPage - page + 1});
+  }
+  return allocations;
+}
+
+/** Count covered pages once, even when records overlap or are deleted. */
+export function completedHomeworkPages(task: DailyTask, records: StudyRecord[]): number {
+  if (!hasHomeworkPages(task)) return 0;
+  const first = Math.min(task.startPage!, task.endPage!);
+  const last = Math.max(task.startPage!, task.endPage!);
+  const ranges = records.filter(record => record.dailyTaskId === task.id && !record.isDeleted
+    && Number.isSafeInteger(record.completedStartPage) && Number.isSafeInteger(record.completedEndPage))
+    .map(record => [Math.max(first, record.completedStartPage!), Math.min(last, record.completedEndPage!)])
+    .filter(([start, end]) => start <= end).sort((a, b) => a[0] - b[0]);
+  let count = 0;
+  let coveredThrough = first - 1;
+  for (const [start, end] of ranges) {
+    if (end > coveredThrough) count += end - Math.max(start, coveredThrough + 1) + 1;
+    coveredThrough = Math.max(coveredThrough, end);
+  }
+  return count;
+}
+
+export function isHomeworkCompleted(task: DailyTask, records: StudyRecord[], explicitlyCompleted = false): boolean {
+  if (explicitlyCompleted) return true;
+  if (hasHomeworkPages(task)) {
+    return completedHomeworkPages(task, records) === Math.abs(task.endPage! - task.startPage!) + 1;
+  }
+  const questions = records.filter(record => record.dailyTaskId === task.id && !record.isDeleted)
+    .reduce((sum, record) => sum + record.actualQuestionCount, 0);
+  return !task.targetQuestionCount || questions >= task.targetQuestionCount;
+}
+
+/** Persisted dates and page ranges let future reports measure daily plan adherence.
+ * A whole-homework submission does not stand in for separate daily portions. */
+export function homeworkDailyAdherence(task: DailyTask, records: StudyRecord[]) {
+  const allocations = distributeHomework(task);
+  const days = allocations.map(day => {
+    const dailyRecords = records.filter(record => record.dailyTaskId === task.id && !record.isDeleted
+      && record.completedStartPage != null && record.completedEndPage != null
+      && record.completedStartPage >= day.startPage && record.completedEndPage <= day.endPage);
+    const portion = {...task, startPage: day.startPage, endPage: day.endPage};
+    const completed = completedHomeworkPages(portion, dailyRecords) === day.pageCount;
+    const onTime = completedHomeworkPages(portion, dailyRecords.filter(record => record.recordDate === day.date)) === day.pageCount;
+    return {...day, completed, onTime};
+  });
+  return {days, plannedDays: days.length, completedDays: days.filter(day => day.completed).length,
+    onTimeDays: days.filter(day => day.onTime).length};
+}

@@ -9,9 +9,10 @@ interface StudyRecordModalProps {
   onClose: () => void;
   task: DailyTask | null;
   onSuccess?: () => void;
+  plannedPages?: {startPage: number; endPage: number};
 }
 
-export const StudyRecordModal: React.FC<StudyRecordModalProps> = ({ isOpen, onClose, task, onSuccess }) => {
+export const StudyRecordModal: React.FC<StudyRecordModalProps> = ({ isOpen, onClose, task, onSuccess, plannedPages }) => {
   const {
     currentUser,
     studentProfiles,
@@ -41,12 +42,12 @@ export const StudyRecordModal: React.FC<StudyRecordModalProps> = ({ isOpen, onCl
     if (task) {
       setActualQuestions(0);
       setActualMinutes(0);
-      setStartPage(task.startPage || 0);
-      setEndPage(task.endPage || 0);
+      setStartPage(plannedPages?.startPage ?? task.startPage ?? 0);
+      setEndPage(plannedPages?.endPage ?? task.endPage ?? 0);
       setNotes('');
       setErrorMessage('');
     }
-  }, [task, assignedSr]);
+  }, [task, assignedSr, plannedPages?.startPage, plannedPages?.endPage]);
 
   if (!isOpen || !task) return null;
 
@@ -91,7 +92,7 @@ export const StudyRecordModal: React.FC<StudyRecordModalProps> = ({ isOpen, onCl
       const completedEndPage = endPage ? Number(endPage) : undefined;
       const studentNotes = notes.trim() || undefined;
 
-      if (isOverdueTask) {
+      if (isOverdueTask && !plannedPages) {
         const result = await completeLateDailyTask(
           task.id,
           currentStudent.id,
@@ -112,6 +113,7 @@ export const StudyRecordModal: React.FC<StudyRecordModalProps> = ({ isOpen, onCl
           completedStartPage,
           completedEndPage,
           studentNotes,
+          completeTask: !plannedPages,
         });
       }
 
@@ -128,7 +130,7 @@ export const StudyRecordModal: React.FC<StudyRecordModalProps> = ({ isOpen, onCl
         {/* Header */}
         <div className="p-5 border-b border-slate-100 flex items-center justify-between">
           <div>
-            <h3 className="font-bold text-slate-900 text-base mt-0.5">Çalışma Kaydı Gir</h3>
+            <h3 className="font-bold text-slate-900 text-base mt-0.5">Ödev Bildirimi</h3>
             <p className="text-xs text-slate-500">
               {resource?.title || 'Ödev Görevi'} • {task.dayOfWeek}
             </p>
@@ -149,8 +151,8 @@ export const StudyRecordModal: React.FC<StudyRecordModalProps> = ({ isOpen, onCl
           <div className="p-4 bg-blue-50 rounded-xl border border-blue-100">
             <p className="text-xs font-semibold text-blue-700">Ödev Konusu</p>
             <p className="mt-1 font-bold text-slate-900">{topic?.title || task.description || 'Öğretmeninizin verdiği çalışma'}</p>
-            {task.startPage && task.endPage && <p className="mt-2 text-sm text-blue-800">Sayfa {task.startPage}–{task.endPage} · {task.endPage - task.startPage + 1} sayfa</p>}
-            <p className="mt-2 text-xs text-slate-600">Tamamladığında konunun tüm sayfaları çalışma kaydına otomatik eklenir.</p>
+            {startPage > 0 && endPage >= startPage && <p className="mt-2 text-sm text-blue-800">Sayfa {startPage}–{endPage} · {endPage - startPage + 1} sayfa</p>}
+            <p className="mt-2 text-xs text-slate-600">{plannedPages ? 'Bu günlük hedef kaydedilir. Tüm sayfa hedeflerin tamamlandığında ödevin otomatik öğretmen onayına gönderilir.' : 'Yaptım dediğinde ödev öğretmen onayına gönderilir. Öğretmenin onayladığında tamamlanmış sayılır.'}</p>
           </div>
           {locked && <p className="text-sm text-emerald-700">Bu ödev öğretmeniniz tarafından onaylandı.</p>}
 
@@ -183,7 +185,7 @@ export const StudyRecordModal: React.FC<StudyRecordModalProps> = ({ isOpen, onCl
               type="submit"
               className="px-5 py-2 text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-700 rounded-xl shadow-xs transition-colors"
             >
-              {saving ? 'Kaydediliyor...' : 'Konuyu Tamamladım'}
+              {saving ? 'Kaydediliyor...' : plannedPages ? 'Günlük Hedefi Tamamladım' : 'Ödevi Yaptım'}
             </button>
           </div>
         </form>
