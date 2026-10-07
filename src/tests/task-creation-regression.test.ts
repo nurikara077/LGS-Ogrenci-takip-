@@ -162,10 +162,22 @@ describe('task creation regression contract', () => {
     expect(taskModal).toContain('for (const studentId of taskStudentIds)');
     expect(taskModal).toContain('await addDailyTask({');
     expect(taskModal).toContain('successes.push(studentId)');
-    expect(taskModal).toContain('failedStudents');
+    expect(taskModal).toContain('backgroundTaskSaves');
+    expect(taskModal).toContain("status: failures.length > 0 ? 'failed' : 'completed'");
     expect(taskModal).toContain('await runLimited(eligibleStudentIds, 4');
     expect(taskModal).not.toContain('addBatchDailyTasks(');
     expect(taskModal).not.toContain('studentIds: selectedStudentIds');
+  });
+
+  it('queues saves in the background and prepares the form for another task', () => {
+    expect(taskModal).toContain('backgroundSaveQueueRef.current = backgroundSaveQueueRef.current.then');
+    expect(taskModal).toContain('await new Promise<void>((resolve) => window.setTimeout(resolve, 650))');
+    expect(taskModal).toContain('setSelectedStudentIds([]);');
+    expect(taskModal).toContain('setResourceTopicId(\'\');');
+    expect(taskModal).toContain('setDescription(\'\');');
+    expect(taskModal).toContain('Yeni ödev için form hazır.');
+    expect(taskModal).not.toContain('failedStudents');
+    expect(taskModal).not.toContain('window.setTimeout(() => {\n      onClose();');
   });
 
   it('keeps edit mode single-student and preserves the DailyTask model', () => {
@@ -211,9 +223,10 @@ describe('task creation regression contract', () => {
 
   it('shows an explicit success message using the real created-student count', () => {
     expect(taskModal).toContain("const [successMessage, setSuccessMessage] = useState('');");
-    expect(taskModal).toContain('öğrenci için ödev başarıyla oluşturuldu.');
+    expect(taskModal).toContain('öğrenci için ödev başarıyla kaydedildi.');
+    expect(taskModal).toContain('başarısız.');
     expect(taskModal).toContain('alreadyAssigned.length > 0');
-    expect(taskModal).not.toMatch(/setFailedStudents\(failures\);[\s\S]{0,400}onClose\(\);\s*\n\s*}\s*\n\s*} catch/);
+    expect(taskModal).not.toContain('onClose();\n        isSubmittingRef.current = false;');
   });
 
   it('awaits the real delete outcome and shows deleting/disabled state on the Sil button', () => {

@@ -21,6 +21,15 @@ interface TaskModalProps {
   editTask?: DailyTask | null;
 }
 
+interface BackgroundTaskSave {
+  id: number;
+  completed: number;
+  total: number;
+  status: 'queued' | 'running' | 'completed' | 'failed';
+  summary?: string;
+  failures: {id: string; name: string; error: string}[];
+}
+
 export const TaskModal: React.FC<TaskModalProps> = ({
   isOpen,
   fullScreen = false,
@@ -112,11 +121,12 @@ export const TaskModal: React.FC<TaskModalProps> = ({
   const [selectedStudentIds, setSelectedStudentIds] = useState<string[]>(
     selectedStudentId ? [selectedStudentId] : []
   );
-  const [submitProgress, setSubmitProgress] = useState({ completed: 0, total: 0 });
-  const [failedStudents, setFailedStudents] = useState<{ id: string; name: string; error: string }[]>([]);
+  const [backgroundTaskSaves, setBackgroundTaskSaves] = useState<BackgroundTaskSave[]>([]);
   const [successMessage, setSuccessMessage] = useState('');
   const isSubmittingRef = useRef(false);
   const resultRef = useRef<HTMLDivElement>(null);
+  const backgroundSaveQueueRef = useRef<Promise<void>>(Promise.resolve());
+  const nextBackgroundSaveIdRef = useRef(0);
 
   const getStudentResource = (studentId: string, targetResourceId: string) =>
     studentResources.find((assignment) =>
@@ -138,16 +148,6 @@ export const TaskModal: React.FC<TaskModalProps> = ({
       resultRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
   }, [errorMessage, successMessage]);
-
-  // Auto-close the modal shortly after a full success so the user has time
-  // to read the confirmation message.
-  useEffect(() => {
-    if (!successMessage) return;
-    const timeoutId = window.setTimeout(() => {
-      onClose();
-    }, 1400);
-    return () => window.clearTimeout(timeoutId);
-  }, [successMessage, onClose]);
 
   // Auto-fill when editing or opening
   useEffect(() => {
@@ -171,8 +171,6 @@ export const TaskModal: React.FC<TaskModalProps> = ({
       setSelectedStudentIds(selectedStudentId ? [selectedStudentId] : []);
       const initialStudent = studentProfiles.find((student) => student.id === selectedStudentId);
       setSelectedClassId(initialStudent?.classId || (selectedStudentId && !initialStudent?.classId ? 'INDEPENDENT' : ''));
-      setFailedStudents([]);
-      setSubmitProgress({ completed: 0, total: 0 });
       const studentAccessibleResources = selectedStudentId && teacherLibraryAccess
         ? allowedTeacherResources.filter((resource) =>
           canTeacherAssignResourceToStudent(teacherLibraryAccess, resource.id, selectedStudentId)
@@ -339,12 +337,10 @@ export const TaskModal: React.FC<TaskModalProps> = ({
 
     if (!acquireSubmitLock(isSubmittingRef)) return;
     setIsSubmitting(true);
-    setFailedStudents([]);
-    setSubmitProgress({ completed: 0, total: taskStudentIds.length });
 
     try {
       if (editTask) {
-        updateDailyTask(editTask.id, {
+        await updateDailyTask(editTask.id, {
           subjectId: selectedRes?.subjectId || subjectId,
           resourceId: resourceId || undefined,
           resourceTopicId: resourceTopicId || undefined,
@@ -360,9 +356,7 @@ export const TaskModal: React.FC<TaskModalProps> = ({
         });
         onClose();
       } else {
-        const successes: string[] = [];
         const alreadyAssigned: string[] = [];
-        const failures: { id: string; name: string; error: string }[] = [];
         const eligibleStudentIds: string[] = [];
         for (const studentId of taskStudentIds) {
           const existingTask = resourceId
@@ -385,65 +379,92 @@ export const TaskModal: React.FC<TaskModalProps> = ({
             : undefined;
           if (existingTask) {
             alreadyAssigned.push(studentId);
-            setSubmitProgress((previous) => ({ ...previous, completed: previous.completed + 1 }));
           } else {
             eligibleStudentIds.push(studentId);
           }
         }
-        await runLimited(eligibleStudentIds, 4, async (studentId) => {
+
+        const backgroundSaveId = ++nextBackgroundSaveIdRef.current;
+        const backgroundSave: BackgroundTaskSave = {
+          id: backgroundSaveId,
+          completed: alreadyAssigned.length,
+          total: taskStudentIds.length,
+          status: 'queued',
+          failures: [],
+        };
+        setBackgroundTaskSaves((previous) => [...previous, backgroundSave]);
+        backgroundSaveQueueRef.current = backgroundSaveQueueRef.current.then(async () => {
+          const successes: string[] = [];
+          const failures: BackgroundTaskSave['failures'] = [];
+          setBackgroundTaskSaves((previous) => previous.map((save) =>
+            save.id === backgroundSaveId ? {...save, status: 'running'} : save
+          ));
           try {
-            await addDailyTask({
-              studentId,
-              teacherId: currentTeacherProfile?.id || 'tp-ahmet',
-              subjectId: selectedRes?.subjectId || subjectId,
-              resourceId: resourceId || undefined,
-              resourceTopicId: resourceTopicId || undefined,
-              taskDate,
-              startDate: taskDate,
-              dueDate: dueDate || taskDate,
-              taskType: resourceId ? 'TOPIC_TARGET' : 'FREE_TASK',
-              targetQuestionCount: 0,
-              targetDurationMinutes: 0,
-              startPage: resourceId ? taskStartPage : undefined,
-              endPage: resourceId ? taskEndPage : undefined,
-              description: description.trim() || undefined,
+            await runLimited(eligibleStudentIds, 4, async (studentId) => {
+              try {
+                await addDailyTask({
+                  studentId,
+                  teacherId: currentTeacherProfile?.id || 'tp-ahmet',
+                  subjectId: selectedRes?.subjectId || subjectId,
+                  resourceId: resourceId || undefined,
+                  resourceTopicId: resourceTopicId || undefined,
+                  taskDate,
+                  startDate: taskDate,
+                  dueDate: dueDate || taskDate,
+                  taskType: resourceId ? 'TOPIC_TARGET' : 'FREE_TASK',
+                  targetQuestionCount: 0,
+                  targetDurationMinutes: 0,
+                  startPage: resourceId ? taskStartPage : undefined,
+                  endPage: resourceId ? taskEndPage : undefined,
+                  description: description.trim() || undefined,
+                });
+                successes.push(studentId);
+              } catch (error) {
+                const studentOption = studentProfiles.find((student) => student.id === studentId);
+                const user = users.find((item) => item.id === studentOption?.userId);
+                failures.push({
+                  id: studentId,
+                  name: user?.fullName || studentId,
+                  error: error instanceof Error ? error.message : 'Bilinmeyen hata',
+                });
+              } finally {
+                setBackgroundTaskSaves((previous) => previous.map((save) =>
+                  save.id === backgroundSaveId ? {...save, completed: save.completed + 1} : save
+                ));
+              }
             });
-            successes.push(studentId);
+            const summary = failures.length > 0
+              ? `${successes.length} kayıt başarılı, ${alreadyAssigned.length} zaten atanmış, ${failures.length} başarısız.`
+              : alreadyAssigned.length > 0
+                ? `${successes.length} kayıt başarılı, ${alreadyAssigned.length} öğrenciye bu sayfalar zaten atanmıştı.`
+                : `${successes.length} öğrenci için ödev başarıyla kaydedildi.`;
+            setBackgroundTaskSaves((previous) => previous.map((save) =>
+              save.id === backgroundSaveId
+                ? {...save, status: failures.length > 0 ? 'failed' : 'completed', summary, failures}
+                : save
+            ));
           } catch (error) {
-            const studentOption = studentProfiles.find((student) => student.id === studentId);
-            const user = users.find((item) => item.id === studentOption?.userId);
-            failures.push({
-              id: studentId,
-              name: user?.fullName || studentId,
-              error: error instanceof Error ? error.message : 'Bilinmeyen hata',
-            });
-          } finally {
-            setSubmitProgress((previous) => ({ ...previous, completed: previous.completed + 1 }));
+            console.error('BACKGROUND_TASK_SAVE_FAILED', error);
+            setBackgroundTaskSaves((previous) => previous.map((save) =>
+              save.id === backgroundSaveId
+                ? {
+                  ...save,
+                  status: 'failed',
+                  summary: error instanceof Error ? error.message : 'Ödev kayıt işlemi tamamlanamadı.',
+                }
+                : save
+            ));
           }
         });
 
-        if (failures.length > 0) {
-          setSelectedStudentIds(failures.map((failure) => failure.id));
-          setFailedStudents(failures);
-          setErrorMessage(
-            `${successes.length} öğrenciye yeni ödev verildi. ${alreadyAssigned.length} öğrencide bu sayfalar zaten atanmıştı. ${failures.length} öğrencinin kaydı tamamlanamadı; yalnız bu öğrenciler yeniden denemek için seçili bırakıldı:\n\n` +
-            failures.map((failure) => `${failure.name} — ${failure.error}`).join('\n')
-          );
-          isSubmittingRef.current = false;
-          setIsSubmitting(false);
-          return;
-        }
-
-        setSelectedStudentIds([]);
-        setSuccessMessage(
-          alreadyAssigned.length > 0
-            ? successes.length > 0
-              ? `İşlem tamamlandı. ${successes.length} öğrenciye yeni ödev verildi; ${alreadyAssigned.length} öğrencide bu sayfalar zaten atanmıştı. Tekrar ödev oluşturulmadı.`
-              : `Seçilen ${alreadyAssigned.length} öğrencide bu sayfalar zaten atanmış. Ödevler mevcut; tekrar ödev oluşturulmadı.`
-            : `${successes.length} öğrenci için ödev başarıyla oluşturuldu.`
-        );
+        setSuccessMessage('Ödev kaydediliyor; yeni ödev formu kısa süre içinde hazır olacak.');
+        await new Promise<void>((resolve) => window.setTimeout(resolve, 650));
         isSubmittingRef.current = false;
         setIsSubmitting(false);
+        setSelectedStudentIds([]);
+        setResourceTopicId('');
+        setDescription('');
+        setSuccessMessage('Yeni ödev için form hazır. Önceki kayıtların durumu aşağıda gösteriliyor.');
       }
     } catch (err: any) {
       isSubmittingRef.current = false;
@@ -532,7 +553,6 @@ export const TaskModal: React.FC<TaskModalProps> = ({
                 onChange={(event) => {
                   setSelectedClassId(event.target.value);
                   setSelectedStudentIds([]);
-                  setFailedStudents([]);
                 }}
                 disabled={isSubmitting}
                 className="w-full px-3 py-2 border border-slate-200 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none"
@@ -590,17 +610,38 @@ export const TaskModal: React.FC<TaskModalProps> = ({
             )}
           </div>}
 
-          {isSubmitting && submitProgress.total > 0 && (
-            <div className="text-xs font-semibold text-blue-700">
-              Görevler kaydediliyor... ({submitProgress.completed}/{submitProgress.total})
-            </div>
-          )}
-          {failedStudents.length > 0 && (
-            <div className="p-3 bg-amber-50 border border-amber-200 text-amber-900 text-xs rounded-xl">
-              <p className="font-semibold mb-1">Başarısız öğrenciler:</p>
-              <ul className="list-disc pl-4 space-y-0.5">
-                {failedStudents.map((failure) => <li key={failure.id}>{failure.name}: {failure.error}</li>)}
-              </ul>
+          {backgroundTaskSaves.length > 0 && (
+            <div className="space-y-2" aria-live="polite">
+              {backgroundTaskSaves.map((save) => (
+                <div
+                  key={save.id}
+                  className={`p-3 border text-xs rounded-xl ${
+                    save.status === 'failed'
+                      ? 'bg-amber-50 border-amber-200 text-amber-900'
+                      : save.status === 'completed'
+                        ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                        : 'bg-blue-50 border-blue-200 text-blue-800'
+                  }`}
+                >
+                  <p className="font-semibold">
+                    {save.status === 'queued'
+                      ? 'Ödev kaydı sırada'
+                      : save.status === 'running'
+                        ? `Ödev arka planda kaydediliyor (${save.completed}/${save.total})`
+                        : save.status === 'failed'
+                          ? 'Ödev kaydında hata var'
+                          : 'Ödev kaydı tamamlandı'}
+                    {save.summary ? ` — ${save.summary}` : ''}
+                  </p>
+                  {save.failures.length > 0 && (
+                    <ul className="list-disc pl-4 mt-1 space-y-0.5">
+                      {save.failures.map((failure) => (
+                        <li key={failure.id}>{failure.name}: {failure.error}</li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              ))}
             </div>
           )}
 
@@ -657,7 +698,7 @@ export const TaskModal: React.FC<TaskModalProps> = ({
                   );
                   return (
                     <option key={r.id} value={r.id}>
-                    {isAssigned ? '✓ ' : ''}{r.title}{r.publisher ? ` (${r.publisher})` : ''} {r.isArchived ? '⚠️ (Arşivlenmiş Kaynak)' : ''}
+                      {isAssigned ? '✓ ' : ''}{r.title}{r.publisher ? ` (${r.publisher})` : ''} {r.isArchived ? '⚠️ (Arşivlenmiş Kaynak)' : ''}
                     </option>
                   );
                 })}
@@ -740,7 +781,7 @@ export const TaskModal: React.FC<TaskModalProps> = ({
               disabled={isSubmitting}
               className="px-5 py-2 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-xl shadow-xs"
             >
-              {isSubmitting ? `Kaydediliyor… (${submitProgress.completed}/${submitProgress.total})` : (editTask ? 'Değişiklikleri Kaydet' : 'Ödevi Ver')}
+              {isSubmitting ? 'Kaydediliyor…' : (editTask ? 'Değişiklikleri Kaydet' : 'Ödevi Ver')}
             </button>
           </div>
         </form>
