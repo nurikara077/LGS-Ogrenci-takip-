@@ -10,6 +10,7 @@ import {
   ChevronRight, 
   ArrowUpRight,
   Plus,
+  BookOpen,
   Database
 } from 'lucide-react';
 import { DatabaseStatusModal } from '../common/DatabaseStatusModal';
@@ -45,22 +46,22 @@ export const InstituteDashboard: React.FC<InstituteDashboardProps> = ({ onSelect
   const overallRate = totalTasks > 0 ? Math.round((completedTasks / totalTasks) * 100) : 0;
 
   return (
-    <div className="space-y-6">
+    <div className="admin-overview space-y-6">
       {/* Top Banner */}
-      <div className="tarhan-page-header">
+      <div className="tarhan-page-header admin-overview-hero">
         <div>
           <div className="flex flex-wrap items-center gap-2">
             <span className="tarhan-eyebrow">
-              Kurum Yöneticisi Paneli
+              AKADEMİK YÖNETİM
             </span>
             <span className="text-xs text-slate-400">•</span>
             <span className="text-xs text-slate-500 font-medium">{currentOrg?.name}</span>
           </div>
           <h1 className="text-2xl font-bold text-slate-900 tracking-tight mt-1">
-            Kurum Akademik Takip ve İzleme Merkezi
+            Genel Bakış
           </h1>
           <p className="text-xs text-slate-500 mt-0.5">
-            Tüm sınıfların, branş öğretmenlerinin ve öğrencilerin haftalık performans ve ödev grafikleri
+            Öğrenciler, öğretmenler ve sınıflar için okulunuzun akademik takibini tek yerden yönetin.
           </p>
         </div>
 
@@ -68,10 +69,10 @@ export const InstituteDashboard: React.FC<InstituteDashboardProps> = ({ onSelect
           <button
             onClick={() => setIsDbModalOpen(true)}
             className="tarhan-button tarhan-button-secondary"
-            title="PostgreSQL / Supabase Durumu, Migration ve Multi-Tenant Yönetimi"
+            title="Sistem durumunu görüntüle"
           >
             <Database className="w-4 h-4" />
-            <span>Sistem & DB Yönetimi</span>
+            <span>Sistem Durumu</span>
           </button>
           <button
             onClick={() => onNavigateTab('admin-classes')}
@@ -84,7 +85,7 @@ export const InstituteDashboard: React.FC<InstituteDashboardProps> = ({ onSelect
       </div>
 
       {/* KPI Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="admin-overview-metrics grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs space-y-2">
           <div className="flex items-center justify-between text-xs font-semibold text-slate-500 uppercase">
             <span>Toplam Öğrenci</span>
@@ -96,7 +97,7 @@ export const InstituteDashboard: React.FC<InstituteDashboardProps> = ({ onSelect
             <span className="text-3xl font-bold text-slate-900">{institutionStudents.length}</span>
             <span className="text-xs text-slate-500 font-medium">kayıtlı öğrenci</span>
           </div>
-          <div className="text-xs text-slate-400">2 aktif şube</div>
+          <div className="text-xs text-slate-400">{institutionClasses.length} sınıfta akademik takip</div>
         </div>
 
         <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs space-y-2">
@@ -110,7 +111,7 @@ export const InstituteDashboard: React.FC<InstituteDashboardProps> = ({ onSelect
             <span className="text-3xl font-bold text-slate-900">{institutionTeachers.length}</span>
             <span className="text-xs text-slate-500 font-medium">branş öğretmeni</span>
           </div>
-          <div className="text-xs text-slate-400">Matematik, Türkçe, Fen</div>
+          <div className="text-xs text-slate-400">Öğretmen ve branş yönetimi</div>
         </div>
 
         <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs space-y-2">
@@ -140,16 +141,31 @@ export const InstituteDashboard: React.FC<InstituteDashboardProps> = ({ onSelect
             <span className="text-3xl font-bold text-slate-900">{institutionClasses.length}</span>
             <span className="text-xs text-slate-500 font-medium">şube</span>
           </div>
-          <div className="text-xs text-purple-700 font-medium">8-A ve 8-B</div>
+          <div className="text-xs text-purple-700 font-medium">Sınıf bazında öğrenci takibi</div>
         </div>
       </div>
+
+      <section className="admin-overview-shortcuts" aria-label="Yönetim kısa yolları">
+        <div className="admin-overview-section-heading"><h2>Yönetim Kısa Yolları</h2><p>Günlük işlemlerinize doğrudan ulaşın.</p></div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+          {[
+            {tab:'admin-students',title:'Öğrenciler',description:'Öğrenci kayıtları ve özel ders',Icon:Users},
+            {tab:'admin-teachers',title:'Öğretmenler',description:'Öğretmen kadrosu ve atamalar',Icon:GraduationCap},
+            {tab:'admin-resources',title:'Kaynaklar',description:'Kitaplar ve kaynak atamaları',Icon:BookOpen},
+            {tab:'admin-tasks',title:'Ödev Takibi',description:'Öğretmen ödevleri ve onaylar',Icon:CheckCircle2},
+          ].map(({tab,title,description,Icon})=><button key={tab} onClick={()=>onNavigateTab(tab)} className="admin-overview-shortcut">
+            <span className="admin-overview-shortcut-icon"><Icon size={19}/></span>
+            <span><strong>{title}</strong><small>{description}</small></span><ChevronRight size={16} className="ml-auto shrink-0"/>
+          </button>)}
+        </div>
+      </section>
 
       {/* Sınıflar Karşılaştırma Tablosu */}
       <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
         <div className="p-5 border-b border-slate-100 flex items-center justify-between">
           <div>
-            <h2 className="font-bold text-slate-900 text-base">Şube & Sınıf Başarı Karşılaştırması</h2>
-            <p className="text-xs text-slate-500 mt-0.5">Sınıfların ödev tamamlama ve performans metrikleri</p>
+            <h2 className="font-bold text-slate-900 text-base">Sınıfların Genel Durumu</h2>
+            <p className="text-xs text-slate-500 mt-0.5">Öğrenci sayıları ve ödev tamamlama oranlarını karşılaştırın.</p>
           </div>
         </div>
 
@@ -177,7 +193,7 @@ export const InstituteDashboard: React.FC<InstituteDashboardProps> = ({ onSelect
                 <div className="text-xs text-slate-600">
                   <span className="font-semibold text-slate-700">{sInClass.length} Öğrenci</span>
                   <span className="mx-1.5 text-slate-300">•</span>
-                  <span>Matematik, Türkçe, Fen Bilimleri</span>
+                  <span>{classTasks.length} ödev</span>
                 </div>
                 <div className="flex items-center gap-2">
                   <span className="text-xs font-bold text-slate-800 shrink-0">%{rate}</span>
@@ -202,7 +218,7 @@ export const InstituteDashboard: React.FC<InstituteDashboardProps> = ({ onSelect
               <tr className="bg-slate-50 border-b border-slate-200 text-xs text-slate-500 font-semibold uppercase">
                 <th className="py-3.5 px-6">Sınıf</th>
                 <th className="py-3.5 px-4">Öğrenci Sayısı</th>
-                <th className="py-3.5 px-4">Görev Verilen Dersler</th>
+                <th className="py-3.5 px-4">Ödev Sayısı</th>
                 <th className="py-3.5 px-4">Tamamlanma Oranı</th>
                 <th className="py-3.5 px-6 text-right">İşlem</th>
               </tr>
@@ -230,7 +246,7 @@ export const InstituteDashboard: React.FC<InstituteDashboardProps> = ({ onSelect
                       </div>
                     </td>
                     <td className="py-4 px-4 font-semibold text-slate-700">{sInClass.length} Öğrenci</td>
-                    <td className="py-4 px-4 text-xs text-slate-600">Matematik, Türkçe, Fen Bilimleri</td>
+                    <td className="py-4 px-4 text-xs text-slate-600">{classTasks.length} ödev</td>
                     <td className="py-4 px-4">
                       <div className="flex items-center gap-2">
                         <span className="text-xs font-bold text-slate-800">%{rate}</span>
