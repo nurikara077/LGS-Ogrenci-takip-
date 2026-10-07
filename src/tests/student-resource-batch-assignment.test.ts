@@ -65,8 +65,9 @@ describe('student resource batch assignment contract', () => {
       resolve(process.cwd(), 'src/components/student/StudentResourcesView.tsx'),
       'utf8'
     );
-    expect(studentView).toContain("sr.studentId === currentStudent.id");
-    expect(studentView).toContain("sr.status === 'ACTIVE'");
+    expect(studentView).toContain('activeStudentBooks(studentResources, resources, studentId)');
+    expect(studentView).toContain('task.studentId === studentId && !task.isDeleted');
+    expect(studentView).toContain('const assignedResources = resources.filter(book => visibleIds.has(book.id)');
     expect(studentView).toContain('assignedResources');
     expect(studentView).not.toContain('institutionResources[0]');
     expect(studentView).not.toContain('institutionResources.map');

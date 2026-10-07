@@ -240,9 +240,11 @@ describe('Final Supabase cutover: authorization and scope contracts', () => {
     expect(scopedStart).toBeGreaterThan(-1);
     const scopedBlock = src.slice(scopedStart, scopedStart + 4000);
 
-    expect(scopedBlock).toContain('.catch(() => ({notifications: undefined, failed: true}))');
-    expect(scopedBlock).toContain('if (scopedNotificationResult.failed)');
-    expect(scopedBlock).toContain("return res.status(502).json({success: false, error: 'Rol bazlı özet verisi okunamadı.'});");
+    expect(scopedBlock).toContain('Promise.allSettled(collections.map(([, read]) => read()))');
+    expect(scopedBlock).toContain("['notifications', () => listSupabaseNotifications(actorId)]");
+    expect(scopedBlock).toContain('if (failedCollections.length)');
+    expect(scopedBlock).toContain('failedCollections');
+    expect(scopedBlock).toContain('return res.status(502).json({success:false, schemaErrors, error:');
     expect(src).not.toContain('listSupabaseNotifications(actorId).catch(() => [])');
     expect(src).toContain('SCOPED_SNAPSHOT_READ_FAILED');
   });

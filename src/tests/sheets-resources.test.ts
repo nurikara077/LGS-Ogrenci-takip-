@@ -23,9 +23,22 @@ vi.mock('../../api/_lib/studentResourceAssignments.js', () => ({
 vi.mock('../../api/_lib/supabaseResourcesRepository.js', () => ({readResources}));
 vi.mock('../../api/_lib/supabaseResourceTopicsRepository.js', () => ({readResourceTopics}));
 vi.mock('../../api/_lib/supabaseSubjectsRepository.js', () => ({readSubjects}));
-vi.mock('../../api/_lib/supabaseTeachersRepository.js', () => ({readTeacherProfiles}));
+vi.mock('../../api/_lib/supabaseTeachersRepository.js', () => ({
+  readTeacherProfiles,
+  readTeacherDirectory: async () => ({users: [], teacherProfiles: []}),
+}));
+vi.mock('../../api/_lib/supabaseDirectoryRepository.js', () => ({
+  readSnapshotDirectory: async () => ({users: [], studentProfiles: []}),
+}));
+vi.mock('../../api/_lib/supabaseClassesRepository.js', () => ({
+  listSupabaseClasses: async () => [],
+}));
+vi.mock('../../api/_lib/supabaseOrganizationsRepository.js', () => ({
+  listSupabaseOrganizations: async () => [],
+}));
 vi.mock('../../api/_lib/supabaseActor.js', () => ({
   requireSupabaseActor,
+  withSupabaseActorRequest: <T>(operation: () => T): T => operation(),
   diagnoseSupabaseActor: vi.fn(),
   SupabaseActorAuthenticationError: class extends Error {},
 }));
@@ -35,7 +48,10 @@ vi.mock('../../api/_lib/supabaseAuthRepository.js', async (importOriginal) => {
   return {...actual, findMustChangePasswordByUserId: async () => false};
 });
 vi.mock('../../api/_lib/classResourceAssignments.js', () => ({listClassResourceAssignments: async () => []}));
-vi.mock('../../api/_lib/teacherClassRelations.js', () => ({listAuthorizedTeacherClassRelations: async () => null}));
+vi.mock('../../api/_lib/teacherClassRelations.js', () => ({
+  listAuthorizedTeacherClassRelations: async () => null,
+  teacherClassRelationsForTeacherRead: async () => [],
+}));
 import handler from '../../api/data.js';
 
 function response() {
@@ -154,7 +170,7 @@ describe('resources read routing', () => {
     const res = response();
     await handler({method: 'POST', body: {action: 'snapshot'}}, res);
     expect(res.status).toHaveBeenCalledWith(502);
-    expect(res.json).toHaveBeenCalledWith({success: false, error: 'Resources read failed.'});
+    expect(res.json).toHaveBeenCalledWith({success: false, error: 'Supabase başlangıç verisi okunamadı.'});
   });
 
   it('rejects the snapshot instead of exposing stale Sheets topics when Supabase fails', async () => {
@@ -166,7 +182,7 @@ describe('resources read routing', () => {
     const res = response();
     await handler({method: 'POST', body: {action: 'snapshot'}}, res);
     expect(res.status).toHaveBeenCalledWith(502);
-    expect(res.json).toHaveBeenCalledWith({success: false, error: 'Resource topics read failed.'});
+    expect(res.json).toHaveBeenCalledWith({success: false, error: 'Supabase başlangıç verisi okunamadı.'});
   });
 
   it('retires generic resource writes without contacting Sheets', async () => {

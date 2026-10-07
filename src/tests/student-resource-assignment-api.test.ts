@@ -18,6 +18,10 @@ vi.mock('../../api/_lib/studentResourceAssignments.js', () => ({
   previewStudentResourceAssignmentCleanup: vi.fn(),
   executeStudentResourceAssignmentCleanup: vi.fn(),
 }));
+vi.mock('../../api/_lib/supabaseCompletedPagesRepository.js', () => ({
+  recomputeSupabaseCompletedPages: vi.fn(async () => undefined),
+  listSupabaseCompletedPages: vi.fn(async () => []),
+}));
 
 import handler from '../../api/data.js';
 

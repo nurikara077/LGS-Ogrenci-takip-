@@ -51,6 +51,26 @@ vi.mock('../../api/_lib/teacherClassRelations.js', () => ({
   listAuthorizedTeacherClassRelations: listAuthorizedTeacherClassRelationsMock,
   createTeacherClassRelation: createTeacherClassRelationMock,
   deleteTeacherClassRelation: deleteTeacherClassRelationMock,
+  teacherClassRelationsForTeacherRead: vi.fn(async () => []),
+}));
+vi.mock('../../api/_lib/supabaseWeeklyPlansRepository.js', () => ({
+  listSupabaseWeeklyPlans: vi.fn(async () => []),
+}));
+vi.mock('../../api/_lib/supabaseAuditLogsRepository.js', () => ({
+  listSupabaseAuditLogs: vi.fn(async () => []),
+}));
+vi.mock('../../api/_lib/supabaseDailyTasksRepository.js', () => ({
+  listSupabaseDailyTasks: vi.fn(async () => []),
+}));
+vi.mock('../../api/_lib/supabaseStudyRecordsRepository.js', () => ({
+  listSupabaseStudyRecords: vi.fn(async () => []),
+}));
+vi.mock('../../api/_lib/supabaseCompletedPagesRepository.js', () => ({
+  listSupabaseCompletedPages: vi.fn(async () => []),
+  recomputeSupabaseCompletedPages: vi.fn(async () => undefined),
+}));
+vi.mock('../../api/_lib/supabaseNotificationsRepository.js', () => ({
+  listSupabaseNotifications: vi.fn(async () => []),
 }));
 
 import handler from '../../api/data.js';
@@ -165,7 +185,7 @@ describe('POST /api/data class resource assignment actions', () => {
     expect(listClassResourceAssignmentsMock).toHaveBeenCalledWith('session-teacher');
     expect(listAuthorizedTeacherClassRelationsMock).toHaveBeenCalledWith('session-teacher');
     expect((res.body as {data: Record<string, unknown>}).data.classResourceAssignments).toEqual([assignment]);
-    expect(fetchMock).toHaveBeenCalledOnce();
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it('replaces teacher class relations in the scoped snapshot with Supabase rows', async () => {
@@ -223,13 +243,14 @@ describe('POST /api/data class resource assignment actions', () => {
 
     expect(res.statusCode).toBe(200);
     expect(listAuthorizedTeacherClassRelationsMock).toHaveBeenCalledWith('session-admin');
-    expect((res.body as {data: {
-      classes: Array<{organizationId: string}>;
-      users: Array<{organizationId: string}>;
-    }}).data.classes).toEqual([{id: 'class-1', organizationId: 'org-1'}]);
-    expect((res.body as {data: {
-      users: Array<{organizationId: string}>;
-    }}).data.users).toEqual([{id: 'admin-1', organizationId: 'org-1', role: 'INSTITUTE_ADMIN'}]);
+    const scopedData = (res.body as {data: Record<string, unknown>}).data;
+    expect(scopedData.scope).toEqual({
+      userId: 'session-admin',
+      role: 'INSTITUTE_ADMIN',
+      organizationId: 'kurum-1',
+    });
+    expect(scopedData.teacherClassRelations).toEqual([]);
+    expect(scopedData.teacherResources).toEqual([]);
   });
 
   it('routes teacher class relation creation and deletion through the verified session', async () => {
@@ -323,19 +344,7 @@ describe('POST /api/data class resource assignment actions', () => {
     expect(res.statusCode).toBe(410);
   });
 
-  it('replaces client task authorization with current Supabase class relations and assignments', async () => {
-    const currentRelation = {
-      id: 'tcr-current',
-      teacherId: 'teacher-profile-1',
-      classId: 'class-1',
-      subjectId: 'subject-1',
-      organizationId: 'org-1',
-      isActive: true,
-    };
-    const currentAssignment = {...assignment, organizationId: 'org-1', isActive: true};
-    listAuthorizedTeacherClassRelationsMock.mockResolvedValue([currentRelation]);
-    listClassResourceAssignmentsMock.mockResolvedValue([currentAssignment]);
-    sessionUserIdMock.mockReturnValue('session-teacher');
+  it('rejects retired generic task writes regardless of client-supplied authorization', async () => {
     const fetchMock = vi.fn().mockResolvedValue({
       ok: true,
       status: 200,
@@ -355,22 +364,13 @@ describe('POST /api/data class resource assignment actions', () => {
       },
     }), res);
 
-    const forwarded = JSON.parse(fetchMock.mock.calls[0][1].body as string);
-    expect(listAuthorizedTeacherClassRelationsMock).toHaveBeenCalledWith('session-teacher');
-    expect(listClassResourceAssignmentsMock).toHaveBeenCalledWith('session-teacher');
-    expect(forwarded.taskAuthorization).toEqual({
-      teacherClassRelations: [currentRelation],
-      classResourceAssignments: [currentAssignment],
-      teacherStudentRelations: [],
-      studentResourceAssignments: [],
-    });
-    expect(forwarded.taskAuthorization.teacherClassRelations).not.toContainEqual(
-      expect.objectContaining({id: 'stale-sheet-relation'}),
-    );
-    expect(res.statusCode).toBe(200);
+    expect(res.statusCode).toBe(410);
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(listAuthorizedTeacherClassRelationsMock).not.toHaveBeenCalled();
+    expect(listClassResourceAssignmentsMock).not.toHaveBeenCalled();
   });
 
-  it('forwards no class grant after Supabase revoke despite stale Sheet-side relations', async () => {
+  it('does not use stale client grants to restore retired task writes after a revoke', async () => {
     listAuthorizedTeacherClassRelationsMock.mockResolvedValue([]);
     listClassResourceAssignmentsMock.mockResolvedValue([]);
     sessionUserIdMock.mockReturnValue('session-teacher');
@@ -393,14 +393,10 @@ describe('POST /api/data class resource assignment actions', () => {
       },
     }), res);
 
-    const forwarded = JSON.parse(fetchMock.mock.calls[0][1].body as string);
-    expect(forwarded.taskAuthorization).toEqual({
-      teacherClassRelations: [],
-      classResourceAssignments: [],
-      teacherStudentRelations: [],
-      studentResourceAssignments: [],
-    });
-    expect(res.statusCode).toBe(200);
+    expect(res.statusCode).toBe(410);
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(listAuthorizedTeacherClassRelationsMock).not.toHaveBeenCalled();
+    expect(listClassResourceAssignmentsMock).not.toHaveBeenCalled();
   });
 
   it('rejects a missing session without calling the Supabase helper', async () => {

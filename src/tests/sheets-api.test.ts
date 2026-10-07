@@ -239,6 +239,7 @@ vi.mock('../../api/_lib/teacherClassRelations.js', () => ({
   createTeacherClassRelation,
   deleteTeacherClassRelation,
   listAuthorizedTeacherClassRelations,
+  teacherClassRelationsForTeacherRead: vi.fn(async () => []),
 }));
 vi.mock('../../api/_lib/classResourceAssignments.js', () => ({
   createClassResourceAssignment: vi.fn(),
@@ -254,6 +255,7 @@ vi.mock('../../api/_lib/supabaseTeacherResourceAssignments.js', () => ({
 vi.mock('../../api/_lib/supabaseActor.js', () => ({
   requireSupabaseActor,
   requireSupabaseAdminActor,
+  withSupabaseActorRequest: <T>(operation: () => T): T => operation(),
   diagnoseSupabaseActor: vi.fn(),
   SupabaseActorAuthenticationError: class extends Error {},
 }));
@@ -926,7 +928,12 @@ describe('/api/data', () => {
       await handler({method: 'POST', body: {action: 'scopedSnapshot', scope: {userId: 'test-admin'}}}, result);
 
       expect(result.statusCode).toBe(502);
-      expect(result.body).toEqual({success: false, error: 'Rol bazlı özet verisi okunamadı.'});
+      expect(result.body).toEqual({
+        success: false,
+        error: 'Rol bazlı özet verisi okunamadı: weeklyPlans.',
+        failedCollections: ['weeklyPlans'],
+        schemaErrors: [],
+      });
       expect(fetchMock).not.toHaveBeenCalled();
     });
 
@@ -941,7 +948,12 @@ describe('/api/data', () => {
       await handler({method: 'POST', body: {action: 'scopedSnapshot', scope: {userId: 'test-admin'}}}, result);
 
       expect(result.statusCode).toBe(502);
-      expect(result.body).toEqual({success: false, error: 'Rol bazlı özet verisi okunamadı.'});
+      expect(result.body).toEqual({
+        success: false,
+        error: 'Rol bazlı özet verisi okunamadı: auditLogs.',
+        failedCollections: ['auditLogs'],
+        schemaErrors: [],
+      });
       expect(fetchMock).not.toHaveBeenCalled();
     });
 
@@ -1022,7 +1034,12 @@ describe('/api/data', () => {
 
       expect(result.statusCode).toBe(502);
       expect(fetchMock).not.toHaveBeenCalled();
-      expect(result.body).toEqual({success: false, error: 'Rol bazlı özet verisi okunamadı.'});
+      expect(result.body).toEqual({
+        success: false,
+        error: 'Rol bazlı özet verisi okunamadı: notifications.',
+        failedCollections: ['notifications'],
+        schemaErrors: [],
+      });
     });
 
     it('still fails with 502 (no silent degrade) on a genuine Supabase study-record read error, with retired transport never contacted', async () => {
@@ -2675,6 +2692,10 @@ beforeEach(() => {
   listSupabaseClasses.mockResolvedValue([]);
   listSupabaseOrganizations.mockResolvedValue([]);
   listAuthorizedTeacherClassRelations.mockResolvedValue([]);
+  getAuthorizedTeacherStudentScope.mockResolvedValue({relations: []});
+  listSupabaseDailyTasks.mockResolvedValue([]);
+  listSupabaseStudyRecords.mockResolvedValue([]);
+  listSupabaseCompletedPages.mockResolvedValue([]);
   listAuthorizedStudentResourceAssignments.mockResolvedValue([]);
   readResources.mockResolvedValue([]);
   readResourceTopics.mockResolvedValue([]);
