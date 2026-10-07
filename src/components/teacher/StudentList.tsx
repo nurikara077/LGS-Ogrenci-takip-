@@ -32,6 +32,7 @@ export const StudentList: React.FC<StudentListProps> = ({ onSelectStudent, onOpe
     dailyTasks, 
     studyRecords, 
     studentResources,
+    getResourceProgress,
     classResourceAssignments,
     resources,
     addStudent,
@@ -39,11 +40,11 @@ export const StudentList: React.FC<StudentListProps> = ({ onSelectStudent, onOpe
     getTeacherClasses
   } = useApp();
 
-  const assignedBookCount = (studentId: string, classId?: string) => {
+  const assignedBooks = (studentId: string, classId?: string) => {
     const ids = new Set([...activeStudentBooks(studentResources, resources, studentId).map(row => row.resourceId),
       ...classResourceAssignments.filter(row => row.isActive && classId && row.classId === classId).map(row => row.resourceId),
       ...dailyTasks.filter(row => row.studentId === studentId && !row.isDeleted).map(row => row.resourceId)]);
-    return resources.filter(book => ids.has(book.id) && !book.isDeleted && !book.isArchived && book.status !== 'ARCHIVED').length;
+    return resources.filter(book => ids.has(book.id) && !book.isDeleted && !book.isArchived && book.status !== 'ARCHIVED');
   };
 
   const [searchQuery, setSearchQuery] = useState('');
@@ -253,7 +254,8 @@ export const StudentList: React.FC<StudentListProps> = ({ onSelectStudent, onOpe
                 const actualQ = myRecords.reduce((s, r) => s + r.actualQuestionCount, 0);
                 const successRate = plannedQ > 0 ? Math.round((actualQ / plannedQ) * 100) : 0;
 
-                const assignedResCount = assignedBookCount(student.id, student.classId);
+                const studentBooks = assignedBooks(student.id, student.classId);
+                const assignedResCount = studentBooks.length;
 
                 return (
                   <div
@@ -283,11 +285,21 @@ export const StudentList: React.FC<StudentListProps> = ({ onSelectStudent, onOpe
                       )}
                     </div>
 
-                    <div className="grid grid-cols-2 gap-2 text-xs">
+                    <div className="grid grid-cols-2 gap-2 text-xs max-h-32 overflow-y-auto">
                       <div className="flex items-center gap-1.5 text-slate-600">
                         <BookOpen className="w-3.5 h-3.5 text-slate-400 shrink-0" />
                         {assignedResCount} Kitap
                       </div>
+                      {studentBooks.map((book) => {
+                        const progress = getResourceProgress(student.id, book.id);
+                        return (
+                          <div key={book.id} className="col-span-2 flex items-center gap-2 min-w-0 text-[11px] text-slate-600">
+                            <span className="truncate flex-1" title={`${book.title} - ${book.publisher}`}>{book.title}</span>
+                            <span className="shrink-0 font-semibold text-slate-700">{progress.totalCount > 0 ? `${progress.completedCount}/${progress.totalCount} syf (%${progress.percentage})` : 'İlerleme verisi yok'}</span>
+                          </div>
+                        );
+                      })}
+
                     </div>
 
                     <div className="flex items-center gap-2">
@@ -338,7 +350,7 @@ export const StudentList: React.FC<StudentListProps> = ({ onSelectStudent, onOpe
                 <tr className="bg-slate-50/70 border-b border-slate-200 text-slate-500 text-xs font-semibold uppercase tracking-wider">
                   <th className="py-3.5 px-6">Öğrenci</th>
                   <th className="py-3.5 px-4">Sınıf / Tür</th>
-                  <th className="py-3.5 px-4">Atanan Kaynak</th>
+                  <th className="py-3.5 px-4">Kaynak İlerlemesi</th>
                   <th className="py-3.5 px-4">Başarı Oranı</th>
                   <th className="py-3.5 px-6 text-right">İşlemler</th>
                 </tr>
@@ -356,7 +368,8 @@ export const StudentList: React.FC<StudentListProps> = ({ onSelectStudent, onOpe
                   const actualQ = myRecords.reduce((s, r) => s + r.actualQuestionCount, 0);
                   const successRate = plannedQ > 0 ? Math.round((actualQ / plannedQ) * 100) : 0;
 
-                  const assignedResCount = assignedBookCount(student.id, student.classId);
+                  const studentBooks = assignedBooks(student.id, student.classId);
+                  const assignedResCount = studentBooks.length;
 
                   return (
                     <tr
@@ -391,11 +404,24 @@ export const StudentList: React.FC<StudentListProps> = ({ onSelectStudent, onOpe
                         )}
                       </td>
 
-                      <td className="py-4 px-4 text-xs font-medium text-slate-700">
-                        <span className="inline-flex items-center gap-1.5">
-                          <BookOpen className="w-3.5 h-3.5 text-slate-400" />
-                          {assignedResCount} Kitap
-                        </span>
+                      <td className="py-3 px-4 text-xs font-medium text-slate-700">
+                        <div className="space-y-1.5 min-w-44 max-h-28 overflow-y-auto pr-1">
+                          <div className="inline-flex items-center gap-1.5 text-slate-500">
+                            <BookOpen className="w-3.5 h-3.5" /> {assignedResCount} Kitap
+                          </div>
+                          {studentBooks.length === 0 ? (
+                            <div className="text-slate-400">Henüz kaynak yok</div>
+                          ) : studentBooks.map((book) => {
+                            const progress = getResourceProgress(student.id, book.id);
+                            return (
+                              <div key={book.id} className="flex items-center gap-2 max-w-xs">
+                                <span className="truncate flex-1" title={`${book.title} - ${book.publisher}`}>{book.title}</span>
+                                <span className="shrink-0 font-semibold">{progress.totalCount > 0 ? `${progress.completedCount}/${progress.totalCount} syf · %${progress.percentage}` : 'İlerleme verisi yok'}</span>
+                              </div>
+                            );
+                          })}
+
+                        </div>
                       </td>
 
 

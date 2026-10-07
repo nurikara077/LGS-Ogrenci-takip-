@@ -125,6 +125,8 @@ async function readOrganizationUsers(organizationId: string): Promise<UserRow[]>
     .from('users')
     .select('id,organization_id,email,display_name,role,is_active')
     .eq('organization_id', organizationId)
+    .eq('is_active', true)
+    .in('role', ['ADMIN', 'INSTITUTE_ADMIN', 'STUDENT'])
     .order('id')
     .range(from, to), isUserRow);
   return rows.filter((row) => row.organization_id === organizationId);

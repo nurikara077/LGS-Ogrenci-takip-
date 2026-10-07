@@ -159,6 +159,14 @@ describe('Supabase snapshot directory — query safety', () => {
     }
   });
 
+  it('filters inactive and teacher accounts in the database user-directory query', async () => {
+    await readSnapshotDirectory(TEACHER_ACTOR as SupabaseActor);
+    const userQuery = queries.find((query) => query.table === 'users');
+
+    expect(userQuery?.filters).toContainEqual(['is_active', 'eq', true]);
+    expect(userQuery?.filters).toContainEqual(['role', 'in', ['ADMIN', 'INSTITUTE_ADMIN', 'STUDENT']]);
+  });
+
   it('maps the Supabase student phone to the visible student user', async () => {
     const student = tables.students.rows.find((row) => row.id === 'sp-8b-01')!;
     student.phone = '555-0100';

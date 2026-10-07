@@ -12,7 +12,7 @@ export function canUseInitialPasswordQuickLogin(user: {mustChangePassword?: bool
 
 export const LoginView: React.FC<LoginViewProps> = ({ onLoginSuccess }) => {
   const { login } = useApp();
-  const [email, setEmail] = useState('nuri.kara@tarhankoleji.k12.tr');
+  const [email, setEmail] = useState('');
   const [password, setPassword] = useState('12345');
   const [errorMessage, setErrorMessage] = useState('');
   const [isLoading, setIsLoading] = useState(false);
