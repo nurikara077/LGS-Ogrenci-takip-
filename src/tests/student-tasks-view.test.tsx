@@ -10,6 +10,8 @@ import {StudentTasksView} from '../components/student/StudentTasksView';
 describe('student homework list', () => {
   it('keeps the existing task order except for moving verified tasks to the end and locking their action', () => {
     const tasks = [
+      {id: 'waiting', studentId: 'student', subjectId: 'subject', taskDate: '2026-10-01', description: 'Waiting homework', isCompleted: true, createdAt: ''},
+      {id: 'rejected', studentId: 'student', subjectId: 'subject', taskDate: '2026-10-01', description: 'Rejected homework', isCompleted: true, verificationStatus: 'REJECTED', createdAt: ''},
       {id: 'first', studentId: 'student', subjectId: 'subject', taskDate: '2026-10-01', description: 'First homework', isCompleted: false, createdAt: ''},
       {id: 'verified', studentId: 'student', subjectId: 'subject', taskDate: '2026-10-02', description: 'Verified homework', isCompleted: true, verificationStatus: 'VERIFIED', createdAt: ''},
       {id: 'last', studentId: 'student', subjectId: 'subject', taskDate: '2026-10-03', description: 'Last homework', isCompleted: false, createdAt: ''},
@@ -21,7 +23,7 @@ describe('student homework list', () => {
       resources: [],
       subjects: [{id: 'subject', name: 'Matematik', colorHex: '#10B981'}],
       getTaskRealization: (id: string) => ({
-        verificationStatus: id === 'verified' ? 'VERIFIED' : 'PENDING',
+        verificationStatus: id === 'verified' ? 'VERIFIED' : id === 'rejected' ? 'REJECTED' : 'PENDING',
         actualQuestions: 0,
         actualMinutes: 0,
       }),
@@ -34,9 +36,12 @@ describe('student homework list', () => {
     const lastPosition = html.indexOf('Last homework');
     const verifiedPosition = html.indexOf('Verified homework');
 
+    expect(html.indexOf('Rejected homework')).toBeLessThan(firstPosition);
+    expect(lastPosition).toBeLessThan(html.indexOf('Waiting homework'));
+    expect(html.indexOf('Waiting homework')).toBeLessThan(verifiedPosition);
     expect(firstPosition).toBeLessThan(lastPosition);
     expect(lastPosition).toBeLessThan(verifiedPosition);
-    expect(html.match(/Ödevi Yaptım/g)).toHaveLength(2);
+    expect(html.match(/Ödevi Yaptım/g)).toHaveLength(3);
     expect(html).toContain('>Tamamlandı</span>');
   });
 });

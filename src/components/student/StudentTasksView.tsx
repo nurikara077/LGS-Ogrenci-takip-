@@ -119,7 +119,15 @@ export const StudentTasksView: React.FC<StudentTasksViewProps> = ({ initialFilte
       }
 
       return true;
-    }).sort((a, b) => Number(a.verificationStatus === 'VERIFIED') - Number(b.verificationStatus === 'VERIFIED'));
+    }).sort((a, b) => {
+      const priority = (task: DailyTask) => {
+        const status = getTaskRealization(task.id).verificationStatus;
+        if (status === 'VERIFIED') return 2;
+        if (status === 'REJECTED' || !task.isCompleted) return 0;
+        return 1;
+      };
+      return priority(a) - priority(b);
+    });
   }, [myTasks, activeFilter, selectedSubjectFilter, searchQuery, resources, getTaskRealization, isTaskActiveOnDate, isTaskOverdue, todayStr]);
 
   const handleOpenRecordModal = (task: DailyTask) => {
@@ -228,7 +236,7 @@ export const StudentTasksView: React.FC<StudentTasksViewProps> = ({ initialFilte
             const startDate = task.startDate || task.taskDate;
             const dueDate = task.dueDate || task.taskDate;
             const isOverdue = isTaskOverdue(task, todayStr);
-            const isCompleted = task.isCompleted || calc.verificationStatus === 'VERIFIED';
+            const isCompleted = calc.verificationStatus === 'VERIFIED' || (task.isCompleted && calc.verificationStatus !== 'REJECTED');
             const pageTotal = hasHomeworkPages(task) ? Math.abs(task.endPage! - task.startPage!) + 1 : 0;
             const completedPages = Math.min(pageTotal, calc.solvedPagesCount || 0);
             const progressPercent = pageTotal
