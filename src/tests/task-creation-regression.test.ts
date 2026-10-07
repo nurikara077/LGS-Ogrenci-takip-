@@ -154,12 +154,12 @@ describe('task creation regression contract', () => {
     expect(taskModal).toContain('Tüm sınıfı seç');
   });
 
-  it('creates one task per selected student serially and reports partial failures', () => {
+  it('creates one task per selected student with bounded concurrency and reports partial failures', () => {
     expect(taskModal).toContain('for (const studentId of taskStudentIds)');
     expect(taskModal).toContain('await addDailyTask({');
     expect(taskModal).toContain('successes.push(studentId)');
     expect(taskModal).toContain('failedStudents');
-    expect(taskModal).toContain('öğrenci için görev oluşturuldu');
+    expect(taskModal).toContain('await runLimited(eligibleStudentIds, 4');
     expect(taskModal).not.toContain('addBatchDailyTasks(');
     expect(taskModal).not.toContain('studentIds: selectedStudentIds');
   });
@@ -207,8 +207,8 @@ describe('task creation regression contract', () => {
 
   it('shows an explicit success message using the real created-student count', () => {
     expect(taskModal).toContain("const [successMessage, setSuccessMessage] = useState('');");
-    expect(taskModal).toContain('öğrenci için görev başarıyla oluşturuldu.');
-    expect(taskModal).toContain('successes.length === 1');
+    expect(taskModal).toContain('öğrenci için ödev başarıyla oluşturuldu.');
+    expect(taskModal).toContain('alreadyAssigned.length > 0');
     expect(taskModal).not.toMatch(/setFailedStudents\(failures\);[\s\S]{0,400}onClose\(\);\s*\n\s*}\s*\n\s*} catch/);
   });
 

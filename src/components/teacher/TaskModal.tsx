@@ -4,6 +4,7 @@ import { X } from 'lucide-react';
 import { DailyTask } from '../../types';
 import { TurkishDatePicker } from '../common/TurkishDatePicker';
 import { getLocalToday } from '../../utils/dateUtils';
+import {runLimited} from '../../utils/runLimited';
 import { acquireSubmitLock } from '../../utils/submitLock';
 import { organizationIdsMatch } from '../../utils/organizationUtils';
 import { canTeacherAssignResourceToStudent, createTeacherLibraryAccess } from '../../utils/teacherLibraryVisibility';
@@ -360,6 +361,7 @@ export const TaskModal: React.FC<TaskModalProps> = ({
         onClose();
       } else {
         const successes: string[] = [];
+        const alreadyAssigned: string[] = [];
         const failures: { id: string; name: string; error: string }[] = [];
         const eligibleStudentIds: string[] = [];
         for (const studentId of taskStudentIds) {
@@ -382,21 +384,13 @@ export const TaskModal: React.FC<TaskModalProps> = ({
             })
             : undefined;
           if (existingTask) {
-            const studentOption = studentProfiles.find((student) => student.id === studentId);
-            const user = users.find((item) => item.id === studentOption?.userId);
-            const existingStart = Math.min(existingTask.startPage!, existingTask.endPage!);
-            const existingEnd = Math.max(existingTask.startPage!, existingTask.endPage!);
-            failures.push({
-              id: studentId,
-              name: user?.fullName || studentId,
-              error: `Daha önce Sayfa ${existingStart}-${existingEnd} verildi.`,
-            });
+            alreadyAssigned.push(studentId);
             setSubmitProgress((previous) => ({ ...previous, completed: previous.completed + 1 }));
           } else {
             eligibleStudentIds.push(studentId);
           }
         }
-        for (const studentId of eligibleStudentIds) {
+        await runLimited(eligibleStudentIds, 4, async (studentId) => {
           try {
             await addDailyTask({
               studentId,
@@ -426,13 +420,13 @@ export const TaskModal: React.FC<TaskModalProps> = ({
           } finally {
             setSubmitProgress((previous) => ({ ...previous, completed: previous.completed + 1 }));
           }
-        }
+        });
 
         if (failures.length > 0) {
           setSelectedStudentIds(failures.map((failure) => failure.id));
           setFailedStudents(failures);
           setErrorMessage(
-            `${successes.length} öğrenci için görev oluşturuldu. ${failures.length} öğrenci için görev oluşturulamadı:\n\n` +
+            `${successes.length} öğrenciye yeni ödev verildi. ${alreadyAssigned.length} öğrencide bu sayfalar zaten atanmıştı. ${failures.length} öğrencinin kaydı tamamlanamadı; yalnız bu öğrenciler yeniden denemek için seçili bırakıldı:\n\n` +
             failures.map((failure) => `${failure.name} — ${failure.error}`).join('\n')
           );
           isSubmittingRef.current = false;
@@ -440,10 +434,13 @@ export const TaskModal: React.FC<TaskModalProps> = ({
           return;
         }
 
+        setSelectedStudentIds([]);
         setSuccessMessage(
-          successes.length === 1
-            ? '1 öğrenci için görev başarıyla oluşturuldu.'
-            : `${successes.length} öğrenci için görev başarıyla oluşturuldu.`
+          alreadyAssigned.length > 0
+            ? successes.length > 0
+              ? `İşlem tamamlandı. ${successes.length} öğrenciye yeni ödev verildi; ${alreadyAssigned.length} öğrencide bu sayfalar zaten atanmıştı. Tekrar ödev oluşturulmadı.`
+              : `Seçilen ${alreadyAssigned.length} öğrencide bu sayfalar zaten atanmış. Ödevler mevcut; tekrar ödev oluşturulmadı.`
+            : `${successes.length} öğrenci için ödev başarıyla oluşturuldu.`
         );
         isSubmittingRef.current = false;
         setIsSubmitting(false);
@@ -743,7 +740,7 @@ export const TaskModal: React.FC<TaskModalProps> = ({
               disabled={isSubmitting}
               className="px-5 py-2 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-xl shadow-xs"
             >
-              {isSubmitting ? 'Kaydediliyor...' : (editTask ? 'Değişiklikleri Kaydet' : 'Ödevi Ver')}
+              {isSubmitting ? `Kaydediliyor… (${submitProgress.completed}/${submitProgress.total})` : (editTask ? 'Değişiklikleri Kaydet' : 'Ödevi Ver')}
             </button>
           </div>
         </form>
