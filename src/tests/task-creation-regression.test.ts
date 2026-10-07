@@ -29,6 +29,10 @@ describe('task creation regression contract', () => {
     expect(taskModal).not.toContain('dayOfWeek,');
   });
 
+  it('shows the publisher in the task resource selector when available', () => {
+    expect(taskModal).toContain('{r.title}{r.publisher ? ` (${r.publisher})` : \'\'}');
+  });
+
   it('awaits remote task creation and replaces the optimistic task with persisted data', () => {
     expect(taskModal).toContain('await addDailyTask({');
     expect(taskModal).toContain('acquireSubmitLock(isSubmittingRef)');

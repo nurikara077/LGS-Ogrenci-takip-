@@ -657,7 +657,7 @@ export const TaskModal: React.FC<TaskModalProps> = ({
                   );
                   return (
                     <option key={r.id} value={r.id}>
-                      {isAssigned ? '✓ ' : ''}{r.title} {r.isArchived ? '⚠️ (Arşivlenmiş Kaynak)' : ''}
+                    {isAssigned ? '✓ ' : ''}{r.title}{r.publisher ? ` (${r.publisher})` : ''} {r.isArchived ? '⚠️ (Arşivlenmiş Kaynak)' : ''}
                     </option>
                   );
                 })}
