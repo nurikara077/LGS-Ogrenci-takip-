@@ -1,4 +1,5 @@
 import { activeStudentBooks } from '../../utils/activeStudentBooks';
+import { getResourceDisplayName } from '../../utils/resourceName';
 import React, { useRef, useState } from 'react';
 import { useApp } from '../../context/AppContext';
 import { 
@@ -294,7 +295,7 @@ export const StudentList: React.FC<StudentListProps> = ({ onSelectStudent, onOpe
                         const progress = getResourceProgress(student.id, book.id);
                         return (
                           <div key={book.id} className="col-span-2 flex items-center gap-2 min-w-0 text-[11px] text-slate-600">
-                            <span className="truncate flex-1" title={`${book.title} - ${book.publisher}`}>{book.title}</span>
+                            <span className="truncate flex-1" title={getResourceDisplayName(book)}>{getResourceDisplayName(book)}</span>
                             <span className="shrink-0 font-semibold text-slate-700">{progress.totalCount > 0 ? `${progress.completedCount}/${progress.totalCount} syf (%${progress.percentage})` : 'İlerleme verisi yok'}</span>
                           </div>
                         );
@@ -415,7 +416,7 @@ export const StudentList: React.FC<StudentListProps> = ({ onSelectStudent, onOpe
                             const progress = getResourceProgress(student.id, book.id);
                             return (
                               <div key={book.id} className="flex items-center gap-2 max-w-xs">
-                                <span className="truncate flex-1" title={`${book.title} - ${book.publisher}`}>{book.title}</span>
+                                <span className="truncate flex-1" title={getResourceDisplayName(book)}>{getResourceDisplayName(book)}</span>
                                 <span className="shrink-0 font-semibold">{progress.totalCount > 0 ? `${progress.completedCount}/${progress.totalCount} syf · %${progress.percentage}` : 'İlerleme verisi yok'}</span>
                               </div>
                             );

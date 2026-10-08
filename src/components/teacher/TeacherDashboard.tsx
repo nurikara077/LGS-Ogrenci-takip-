@@ -1,4 +1,5 @@
 import { getLocalToday } from '../../utils/dateUtils';
+import { getResourceDisplayName } from '../../utils/resourceName';
 import React from 'react';
 import { useApp } from '../../context/AppContext';
 import { BookOpen, CalendarDays, CheckCircle2, ClipboardCheck, Users } from 'lucide-react';
@@ -123,7 +124,7 @@ export const TeacherDashboard: React.FC<TeacherDashboardProps> = ({ onNavigateTa
                 >
                   <span className="min-w-0">
                     <span className="block text-sm font-semibold text-slate-900 truncate">{studentUser?.fullName || 'Öğrenci'}</span>
-                    <span className="block mt-0.5 text-xs text-slate-500 truncate">{resource?.title || task.description || 'Çalışma görevi'}</span>
+                    <span className="block mt-0.5 text-xs text-slate-500 truncate">{resource ? getResourceDisplayName(resource) : task.description || 'Çalışma görevi'}</span>
                   </span>
                   <ClipboardCheck className="w-4 h-4 text-amber-600 shrink-0" />
                 </button>

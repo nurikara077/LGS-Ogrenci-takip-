@@ -24,6 +24,7 @@ import { StudentResource, Resource, ResourceTopic } from '../../types';
 import { PageMatrixModal } from '../common/PageMatrixModal';
 import { AuditLogModal } from '../common/AuditLogModal';
 import { getLocalToday } from '../../utils/dateUtils';
+import { getResourceDisplayName } from '../../utils/resourceName';
 
 interface StudentDetailProps {
   studentId: string;
@@ -394,7 +395,9 @@ export const StudentDetail: React.FC<StudentDetailProps> = ({
                   </div>
 
                   <div className="mt-3">
-                    <h4 className="font-semibold text-slate-800 text-sm">{resource?.title || 'Ödev Görevi'}</h4>
+                    <h4 className="font-semibold text-slate-800 text-sm">
+                      {resource ? getResourceDisplayName(resource) : 'Ödev Görevi'}
+                    </h4>
                     {task.startPage && task.endPage && (
                       <div className="text-xs text-slate-500 mt-0.5">
                         Sayfa: <span className="font-semibold text-slate-700">{task.startPage} - {task.endPage}</span>
@@ -546,10 +549,9 @@ export const StudentDetail: React.FC<StudentDetailProps> = ({
                           className="w-2.5 h-2.5 rounded-full"
                           style={{ backgroundColor: subject?.colorHex || '#2563EB' }}
                         />
-                        <h4 className="font-bold text-slate-900 text-base">{res?.title}</h4>
-                        <span className="text-xs font-semibold px-2 py-0.5 rounded bg-slate-100 text-slate-600">
-                          {res?.publisher}
-                        </span>
+                        <h4 className="font-bold text-slate-900 text-base">
+                          {res ? getResourceDisplayName(res) : ''}
+                        </h4>
                       </div>
                       <p className="text-xs text-slate-500 mt-1 flex items-center gap-2 flex-wrap">
                         <span>Atanan Kapsam: <strong>Sayfa {sr.assignedStartPage} - {sr.assignedEndPage}</strong> ({progress.totalCount} sayfa)</span>

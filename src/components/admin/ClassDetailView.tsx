@@ -2,6 +2,7 @@ import React, { useRef, useState } from 'react';
 import { useApp } from '../../context/AppContext';
 import { CANONICAL_ORGANIZATION_ID, organizationIdsMatch, isResourceVisibleForOrganization } from '../../utils/organizationUtils';
 import { acquireSubmitLock } from '../../utils/submitLock';
+import { getResourceDisplayName } from '../../utils/resourceName';
 import { 
   ArrowLeft, 
   Users, 
@@ -334,13 +335,13 @@ export const ClassDetailView: React.FC<ClassDetailViewProps> = ({ classId: initi
         <div className="flex gap-3">
           <select aria-label="Sınıfa atanacak kaynak" value={resourceId} onChange={(event) => setResourceId(event.target.value)} disabled={resourceBusy} className="border rounded-xl p-2 flex-1">
             <option value="">Kaynak seçin</option>
-            {availableResources.map((resource) => <option key={resource.id} value={resource.id}>{resource.title}</option>)}
+            {availableResources.map((resource) => <option key={resource.id} value={resource.id}>{getResourceDisplayName(resource)}</option>)}
           </select>
           <button disabled={resourceBusy || !resourceId} onClick={() => void handleClassResource()} className="bg-blue-600 text-white rounded-xl px-4 disabled:opacity-50">Bu Sınıfa Ata</button>
         </div>
         {classAssignments.length === 0 && <p>Bu sınıfa atanmış kaynak yok.</p>}
         {classAssignments.map((assignment) => <div key={assignment.id} className="flex items-center justify-between border rounded-xl p-3">
-          <span>{resources.find((resource) => resource.id === assignment.resourceId)?.title || 'Kaynak'}</span>
+          <span>{getResourceDisplayName(resources.find((item) => item.id === assignment.resourceId)) || 'Kaynak'}</span>
           <button disabled={resourceBusy} onClick={() => void handleClassResource(assignment.id)} className="text-rose-600">Yalnız Bu Sınıftan Kaldır</button>
         </div>)}
       </section>

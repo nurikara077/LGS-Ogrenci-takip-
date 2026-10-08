@@ -14,6 +14,7 @@ import {
   Search
 } from 'lucide-react';
 import { StudyRecordModal } from './StudyRecordModal';
+import { getResourceDisplayName } from '../../utils/resourceName';
 
 interface StudentTasksViewProps {
   // Optional filter to pre-select on mount (e.g. navigating here from an overdue-tasks badge/notification)
@@ -113,7 +114,7 @@ export const StudentTasksView: React.FC<StudentTasksViewProps> = ({ initialFilte
       if (searchQuery.trim()) {
         const q = searchQuery.toLowerCase();
         const res = resources.find((r) => r.id === task.resourceId);
-        const title = res?.title?.toLowerCase() || '';
+        const title = getResourceDisplayName(res).toLowerCase();
         const desc = task.description?.toLowerCase() || '';
         if (!title.includes(q) && !desc.includes(q)) return false;
       }
@@ -267,7 +268,7 @@ export const StudentTasksView: React.FC<StudentTasksViewProps> = ({ initialFilte
                     </span>
 
                     <span className="font-bold text-slate-900 text-sm truncate">
-                      {res?.title || 'Serbest Çalışma'}
+                      {res ? getResourceDisplayName(res) : 'Serbest Çalışma'}
                     </span>
 
                     {/* Status Badge */}

@@ -1,4 +1,5 @@
 import { getLocalToday } from '../../utils/dateUtils';
+import { getResourceDisplayName } from '../../utils/resourceName';
 import React, { useState, useMemo } from 'react';
 import { useApp } from '../../context/AppContext';
 import { DailyTask } from '../../types';
@@ -161,7 +162,7 @@ export const TeacherTasksView: React.FC<TeacherTasksViewProps> = ({ onSelectStud
         const studentUser = users.find((u) => u.id === studentProfile?.userId);
         const res = resources.find((r) => r.id === task.resourceId);
         const studentName = studentUser?.fullName?.toLowerCase() || '';
-        const bookTitle = res?.title?.toLowerCase() || '';
+        const bookTitle = getResourceDisplayName(res).toLowerCase();
         const desc = task.description?.toLowerCase() || '';
 
         if (!studentName.includes(q) && !bookTitle.includes(q) && !desc.includes(q)) {

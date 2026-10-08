@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { StudyRecordModal } from './StudyRecordModal';
 import { getLocalToday } from '../../utils/dateUtils';
+import { getResourceDisplayName } from '../../utils/resourceName';
 
 interface StudentOverdueTasksViewProps {
   onNavigateTab?: (tab: string) => void;
@@ -54,7 +55,7 @@ export const StudentOverdueTasksView: React.FC<StudentOverdueTasksViewProps> = (
     if (searchQuery.trim()) {
       const q = searchQuery.toLowerCase();
       const res = resources.find((r) => r.id === task.resourceId);
-      const title = res?.title?.toLowerCase() || '';
+      const title = getResourceDisplayName(res).toLowerCase();
       const desc = task.description?.toLowerCase() || '';
       const sub = subjects.find((s) => s.id === task.subjectId)?.name.toLowerCase() || '';
       if (!title.includes(q) && !desc.includes(q) && !sub.includes(q)) {
@@ -183,7 +184,7 @@ export const StudentOverdueTasksView: React.FC<StudentOverdueTasksViewProps> = (
                         </span>
                       </div>
                       <h3 className="font-bold text-slate-900 text-base mt-1.5">
-                        {resource?.title || 'Ödev Görevi'}
+                        {resource ? getResourceDisplayName(resource) : 'Ödev Görevi'}
                       </h3>
                       {task.startPage !== undefined && task.endPage !== undefined && (
                         <p className="text-xs text-slate-500 font-medium mt-0.5">

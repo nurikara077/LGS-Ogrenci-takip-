@@ -8,6 +8,7 @@ import {runLimited} from '../../utils/runLimited';
 import { acquireSubmitLock } from '../../utils/submitLock';
 import { organizationIdsMatch } from '../../utils/organizationUtils';
 import { canTeacherAssignResourceToStudent, createTeacherLibraryAccess } from '../../utils/teacherLibraryVisibility';
+import { getResourceDisplayName } from '../../utils/resourceName';
 
 interface TaskModalProps {
   isOpen: boolean;
@@ -698,7 +699,7 @@ export const TaskModal: React.FC<TaskModalProps> = ({
                   );
                   return (
                     <option key={r.id} value={r.id}>
-                      {isAssigned ? '✓ ' : ''}{r.title}{r.publisher ? ` (${r.publisher})` : ''} {r.isArchived ? '⚠️ (Arşivlenmiş Kaynak)' : ''}
+                      {isAssigned ? '✓ ' : ''}{getResourceDisplayName(r)} {r.isArchived ? '⚠️ (Arşivlenmiş Kaynak)' : ''}
                     </option>
                   );
                 })}

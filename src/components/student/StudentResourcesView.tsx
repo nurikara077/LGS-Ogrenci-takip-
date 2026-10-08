@@ -6,6 +6,7 @@ import { PageMatrixModal } from '../common/PageMatrixModal';
 import { ResourceTopic } from '../../types';
 import {studentPageStatus} from '../../utils/studentPageStatus';
 import { getLocalToday } from '../../utils/dateUtils';
+import { getResourceDisplayName } from '../../utils/resourceName';
 
 export const StudentResourcesView: React.FC = () => {
   const { 
@@ -89,7 +90,7 @@ export const StudentResourcesView: React.FC = () => {
             return <button key={book.id} onClick={() => {setSelectedResourceId(book.id); setSelectedMatrixPage(null);}}
               aria-pressed={activeResource?.id === book.id}
               className={`w-56 shrink-0 lg:w-full text-left rounded-xl p-3 border ${activeResource?.id === book.id ? 'bg-emerald-50 border-emerald-400' : 'border-slate-100 hover:bg-slate-50'}`}>
-              <span className="block text-sm font-bold text-slate-900">{book.title}</span>
+              <span className="block text-sm font-bold text-slate-900">{getResourceDisplayName(book)}</span>
               <span className="block mt-2 text-xs text-slate-500">{bookProgress.completedCount} / {bookProgress.totalCount} sayfa · %{bookProgress.percentage}</span>
               <div className="mt-2 h-1.5 bg-slate-100 rounded-full overflow-hidden"><div className="h-full bg-emerald-500" style={{width:`${bookProgress.percentage}%`}} /></div>
             </button>;
@@ -107,9 +108,8 @@ export const StudentResourcesView: React.FC = () => {
                 />
                 <span className="text-xs font-bold text-slate-700">{activeSubject?.name}</span>
                 <span className="text-xs text-slate-400">•</span>
-                <span className="text-xs text-slate-500">{activeResource.publisher}</span>
               </div>
-              <h2 className="text-lg font-bold text-slate-900 mt-1">{activeResource.title}</h2>
+              <h2 className="text-lg font-bold text-slate-900 mt-1">{getResourceDisplayName(activeResource)}</h2>
               <div className="text-xs text-slate-500 mt-0.5 flex items-center gap-2 flex-wrap">
                 <span>Atanan Aralık: <strong>Sayfa {activeRange.first} - {activeRange.last}</strong> ({progress.totalCount} Sayfa)</span>
                 <span>•</span>

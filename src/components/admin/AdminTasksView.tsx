@@ -2,6 +2,7 @@ import React, {useMemo, useState} from 'react';
 import {useApp} from '../../context/AppContext';
 import {organizationIdsMatch} from '../../utils/organizationUtils';
 import {getLocalToday} from '../../utils/dateUtils';
+import {getResourceDisplayName} from '../../utils/resourceName';
 
 export const AdminTasksView: React.FC = () => {
   const {currentUser, dailyTasks, studentProfiles, teacherProfiles, users, resources, classes, getTaskRealization} = useApp();
@@ -32,7 +33,7 @@ export const AdminTasksView: React.FC = () => {
     const student = studentProfiles.find(item => item.id === task.studentId);
     const name = users.find(item => item.id === student?.userId)?.fullName || '';
     const resource = resources.find(item => item.id === task.resourceId);
-    return [name, teacherName(task.teacherId), resource?.title, task.description].join(' ').toLocaleLowerCase('tr').includes(search.toLocaleLowerCase('tr'));
+    return [name, teacherName(task.teacherId), resource ? getResourceDisplayName(resource) : '', task.description].join(' ').toLocaleLowerCase('tr').includes(search.toLocaleLowerCase('tr'));
   }).sort((a,b) => (b.startDate || b.taskDate).localeCompare(a.startDate || a.taskDate));
   if (currentUser.role !== 'INSTITUTE_ADMIN') return null;
   return <div className="space-y-6">
@@ -69,7 +70,7 @@ export const AdminTasksView: React.FC = () => {
           return <tr key={task.id}>
             <td className="px-4 py-4 font-semibold">{teacherName(task.teacherId)}</td>
             <td className="px-4 py-4">{name}<p className="text-xs text-slate-500">{classes.find(item=>item.id===student?.classId)?.name || 'Bireysel Özel Ders'}</p></td>
-            <td className="px-4 py-4">{resource?.title || 'Kaynak kaydı bulunamadı'}<p className="text-xs text-slate-500">{task.description}</p><p className="text-xs">Sayfa {task.startPage} – {task.endPage}</p></td>
+            <td className="px-4 py-4">{resource ? getResourceDisplayName(resource) : 'Kaynak kaydı bulunamadı'}<p className="text-xs text-slate-500">{task.description}</p><p className="text-xs">Sayfa {task.startPage} – {task.endPage}</p></td>
             <td className="px-4 py-4 whitespace-nowrap">{task.startDate || task.taskDate}</td>
             <td className="px-4 py-4 whitespace-nowrap">{due}{due < today && !approved && !task.isCompleted && <p className="text-xs text-rose-600">Gecikmiş</p>}</td>
             <td className="px-4 py-4 whitespace-nowrap">{calc.actualQuestions}{task.targetQuestionCount > 0 ? ` / ${task.targetQuestionCount}` : ''} soru<p className="text-xs text-slate-500">{calc.actualMinutes} dakika</p></td>

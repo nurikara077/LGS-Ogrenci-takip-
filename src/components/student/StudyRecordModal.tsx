@@ -3,6 +3,7 @@ import { useApp } from '../../context/AppContext';
 import { X } from 'lucide-react';
 import { DailyTask } from '../../types';
 import { getLocalToday } from '../../utils/dateUtils';
+import { getResourceDisplayName } from '../../utils/resourceName';
 
 interface StudyRecordModalProps {
   isOpen: boolean;
@@ -132,7 +133,7 @@ export const StudyRecordModal: React.FC<StudyRecordModalProps> = ({ isOpen, onCl
           <div>
             <h3 className="font-bold text-slate-900 text-base mt-0.5">Ödev Bildirimi</h3>
             <p className="text-xs text-slate-500">
-              {resource?.title || 'Ödev Görevi'} • {task.dayOfWeek}
+              {resource ? getResourceDisplayName(resource) : 'Ödev Görevi'} • {task.dayOfWeek}
             </p>
           </div>
           <button onClick={onClose} className="p-1.5 text-slate-400 hover:text-slate-600 rounded-lg">

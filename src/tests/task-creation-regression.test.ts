@@ -30,7 +30,7 @@ describe('task creation regression contract', () => {
   });
 
   it('shows the publisher in the task resource selector when available', () => {
-    expect(taskModal).toContain('{r.title}{r.publisher ? ` (${r.publisher})` : \'\'}');
+    expect(taskModal).toContain('getResourceDisplayName(r)');
   });
 
   it('awaits remote task creation and replaces the optimistic task with persisted data', () => {

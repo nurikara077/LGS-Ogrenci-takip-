@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import { StudyRecordModal } from './StudyRecordModal';
 import { DailyTask } from '../../types';
+import { getResourceDisplayName } from '../../utils/resourceName';
 
 interface StudentDashboardProps {
   onNavigateTab: (tab: string) => void;
@@ -357,7 +358,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({ onNavigateTa
             return (
               <div key={res.id} className="p-4 rounded-xl border border-slate-200 bg-slate-50/50 space-y-2.5">
                 <div className="flex items-center justify-between">
-                  <span className="font-bold text-slate-900 text-xs line-clamp-1">{res.title}</span>
+                  <span className="font-bold text-slate-900 text-xs line-clamp-1">{getResourceDisplayName(res)}</span>
                   <span className="text-xs font-bold text-emerald-700">%{progress.percentage}</span>
                 </div>
 
