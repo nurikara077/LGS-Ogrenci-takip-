@@ -1,6 +1,6 @@
 import {describe, expect, it} from 'vitest';
 import type {ClassResourceAssignment, Resource, StudentResource} from '../types';
-import {activeStudentBooks, assignedStudentBookIds} from '../utils/activeStudentBooks';
+import {activeStudentBooks, assignedStudentBookIds, studentAssignedBooks} from '../utils/activeStudentBooks';
 const book = (id: string, patch: Partial<Resource> = {}) => ({id, title: id, status: 'ACTIVE', ...patch} as Resource);
 const assignment = (id: string, resourceId: string, patch: Partial<StudentResource> = {}) => ({id, resourceId, studentId: 'student-1', status: 'ACTIVE', isActive: true, ...patch} as StudentResource);
 describe('active student book lists', () => {
@@ -30,5 +30,19 @@ describe('active student book lists', () => {
 
     expect([...assignedStudentBookIds(rows, classAssignments, resources, 'student-1', 'class-1')])
       .toEqual(['individual', 'class-book']);
+  });
+  it('keeps completed and paused assigned books visible in the student library', () => {
+    const rows = [
+      assignment('active', 'active'),
+      assignment('completed', 'completed', {status: 'COMPLETED'}),
+      assignment('paused', 'paused', {status: 'PAUSED'}),
+      assignment('inactive', 'inactive', {isActive: false}),
+    ];
+    const resources = ['active', 'completed', 'paused', 'inactive'].map((id) => book(id));
+
+    expect(studentAssignedBooks(rows, resources, 'student-1').map((row) => row.resourceId))
+      .toEqual(['active', 'completed', 'paused']);
+    expect([...assignedStudentBookIds(rows, [], resources, 'student-1')])
+      .toEqual(['active', 'completed', 'paused']);
   });
 });

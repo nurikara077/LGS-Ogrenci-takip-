@@ -1,4 +1,4 @@
-import { activeStudentBooks, assignedStudentBookIds } from '../../utils/activeStudentBooks';
+import { assignedStudentBookIds, studentAssignedBooks } from '../../utils/activeStudentBooks';
 import React, { useState } from 'react';
 import { useApp } from '../../context/AppContext';
 import { BookOpen, Sparkles, BookMarked, Layers, Calendar, Target } from 'lucide-react';
@@ -24,7 +24,7 @@ export const StudentResourcesView: React.FC = () => {
   const currentStudent = studentProfiles.find((sp) => sp.userId === currentUser.id);
   const studentId = currentStudent?.id || '';
 
-  const myAssignedBooks = activeStudentBooks(studentResources, resources, studentId);
+  const myAssignedBooks = studentAssignedBooks(studentResources, resources, studentId);
   const visibleIds = new Set([...assignedStudentBookIds(studentResources, classResourceAssignments, resources, studentId, currentStudent?.classId),
     ...dailyTasks.filter(task => task.studentId === studentId && !task.isDeleted).map(task => task.resourceId)]);
   const assignedResources = resources.filter(book => visibleIds.has(book.id) && !book.isDeleted && !book.isArchived && book.status !== 'ARCHIVED');
