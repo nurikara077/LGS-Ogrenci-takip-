@@ -1,4 +1,4 @@
-import type {Resource, StudentResource} from '../types';
+import type {ClassResourceAssignment, Resource, StudentResource} from '../types';
 
 // Historical assignments stay in storage; active book lists share one policy.
 export function activeStudentBooks(assignments: StudentResource[], resources: Resource[], studentId: string): StudentResource[] {
@@ -10,4 +10,23 @@ export function activeStudentBooks(assignments: StudentResource[], resources: Re
     seen.add(assignment.resourceId);
     return true;
   });
+}
+
+export function assignedStudentBookIds(
+  assignments: StudentResource[],
+  classAssignments: ClassResourceAssignment[],
+  resources: Resource[],
+  studentId: string,
+  classId?: string,
+): Set<string> {
+  const assigned = new Set(activeStudentBooks(assignments, resources, studentId).map((assignment) => assignment.resourceId));
+  if (classId) {
+    for (const assignment of classAssignments) {
+      if (assignment.isActive && assignment.classId === classId) assigned.add(assignment.resourceId);
+    }
+  }
+  const available = new Set(resources
+    .filter((book) => !book.isDeleted && !book.isArchived && book.status !== 'ARCHIVED')
+    .map((book) => book.id));
+  return new Set([...assigned].filter((resourceId) => available.has(resourceId)));
 }

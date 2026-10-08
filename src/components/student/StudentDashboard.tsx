@@ -1,5 +1,5 @@
 import { distributeHomework, hasHomeworkPages } from '../../utils/homeworkSchedule';
-import { activeStudentBooks } from '../../utils/activeStudentBooks';
+import { assignedStudentBookIds } from '../../utils/activeStudentBooks';
 import { getLocalToday, formatFullTurkishDate } from '../../utils/dateUtils';
 import React, { useState } from 'react';
 import { useApp } from '../../context/AppContext';
@@ -31,6 +31,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({ onNavigateTa
     subjects, 
     resources,
     studentResources,
+    classResourceAssignments,
     getResourceProgress,
     getTaskRealization,
     isTaskActiveOnDate
@@ -73,7 +74,14 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({ onNavigateTa
   };
 
   // Student assigned books
-  const myAssignedBooks = activeStudentBooks(studentResources, resources, studentId);
+  const myAssignedBookIds = assignedStudentBookIds(
+    studentResources,
+    classResourceAssignments,
+    resources,
+    studentId,
+    currentStudent?.classId,
+  );
+  const myAssignedBooks = resources.filter((resource) => myAssignedBookIds.has(resource.id));
 
   return (
     <div className="space-y-6">
@@ -343,14 +351,13 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({ onNavigateTa
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          {myAssignedBooks.map((sr) => {
-            const res = resources.find((r) => r.id === sr.resourceId);
-            const progress = getResourceProgress(studentId, sr.resourceId);
+          {myAssignedBooks.map((res) => {
+            const progress = getResourceProgress(studentId, res.id);
 
             return (
-              <div key={sr.id} className="p-4 rounded-xl border border-slate-200 bg-slate-50/50 space-y-2.5">
+              <div key={res.id} className="p-4 rounded-xl border border-slate-200 bg-slate-50/50 space-y-2.5">
                 <div className="flex items-center justify-between">
-                  <span className="font-bold text-slate-900 text-xs line-clamp-1">{res?.title || 'Kaynak bilgisi bulunamadı'}</span>
+                  <span className="font-bold text-slate-900 text-xs line-clamp-1">{res.title}</span>
                   <span className="text-xs font-bold text-emerald-700">%{progress.percentage}</span>
                 </div>
 

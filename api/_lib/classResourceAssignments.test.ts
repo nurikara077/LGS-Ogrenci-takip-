@@ -48,6 +48,12 @@ const teacherActor: SupabaseActor = {
   role: 'TEACHER',
   isActive: true,
 };
+const studentActor: SupabaseActor = {
+  id: 'student-user-1',
+  organizationId: 'org-1',
+  role: 'STUDENT',
+  isActive: true,
+};
 
 function enqueue(table: string, method: string, result: unknown): void {
   const key = `${table}:${method}`;
@@ -212,6 +218,66 @@ describe('Supabase class resource assignments service', () => {
       method: 'in',
       args: ['class_id', ['class-active']],
     });
+  });
+
+  it('lists only the active class assignments belonging to the authenticated student', async () => {
+    requireSupabaseActorMock.mockResolvedValue(studentActor);
+    enqueue('students', 'maybeSingle', {
+      data: {
+        id: 'student-profile-1',
+        organization_id: 'org-1',
+        user_id: 'student-user-1',
+        class_id: 'class-student',
+        is_active: true,
+      },
+      error: null,
+    });
+    enqueue('class_resource_assignments', 'await', {
+      data: [assignmentRow({class_id: 'class-student'})],
+      error: null,
+    });
+
+    await expect(listClassResourceAssignments('student-session')).resolves.toMatchObject([
+      {classId: 'class-student', organizationId: 'org-1'},
+    ]);
+    expect(calls).toContainEqual({
+      table: 'students',
+      method: 'eq',
+      args: ['user_id', 'student-user-1'],
+    });
+    expect(calls).toContainEqual({
+      table: 'class_resource_assignments',
+      method: 'eq',
+      args: ['organization_id', 'org-1'],
+    });
+    expect(calls).toContainEqual({
+      table: 'class_resource_assignments',
+      method: 'eq',
+      args: ['class_id', 'class-student'],
+    });
+    expect(calls).toContainEqual({
+      table: 'class_resource_assignments',
+      method: 'eq',
+      args: ['is_active', true],
+    });
+  });
+
+  it('does not list class assignments for a student without an active class profile', async () => {
+    requireSupabaseActorMock.mockResolvedValue(studentActor);
+    enqueue('students', 'maybeSingle', {
+      data: {
+        id: 'student-profile-1',
+        organization_id: 'org-1',
+        user_id: 'student-user-1',
+        class_id: null,
+        is_active: true,
+      },
+      error: null,
+    });
+
+    await expect(listClassResourceAssignments('student-session')).resolves.toEqual([]);
+    expect(fromMock).toHaveBeenCalledTimes(1);
+    expect(calls.some((call) => call.table === 'class_resource_assignments')).toBe(false);
   });
 
   it('does not query class assignments when the teacher has no active classes', async () => {

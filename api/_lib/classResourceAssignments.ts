@@ -93,7 +93,7 @@ function throwDatabaseError(error: unknown, operation: string): never {
 }
 
 function logClassResourceAssignmentFailure(
-  stage: 'actor_lookup' | 'class_lookup' | 'resource_lookup' | 'assignment_insert' | 'assignment_list',
+  stage: 'actor_lookup' | 'student_lookup' | 'class_lookup' | 'resource_lookup' | 'assignment_insert' | 'assignment_list',
   error: unknown,
 ): void {
   const diagnostic: Record<string, unknown> = {
@@ -116,7 +116,49 @@ export async function listClassResourceAssignments(
 ): Promise<ClassResourceAssignment[]> {
   const actor = await requireSupabaseActor(sessionUserId);
   if (actor.role === 'STUDENT') {
-    return [];
+    const supabase = getSupabaseServerClient();
+    const {data: student, error: studentError} = await supabase
+      .from('students')
+      .select('id,organization_id,user_id,class_id,is_active')
+      .eq('user_id', actor.id)
+      .eq('organization_id', actor.organizationId)
+      .eq('is_active', true)
+      .maybeSingle();
+    if (studentError) {
+      logClassResourceAssignmentFailure('student_lookup', studentError);
+      throwDatabaseError(studentError, 'list');
+    }
+    if (
+      !student
+      || typeof student !== 'object'
+      || !('id' in student)
+      || !('organization_id' in student)
+      || !('user_id' in student)
+      || !('class_id' in student)
+      || !('is_active' in student)
+      || student.organization_id !== actor.organizationId
+      || student.user_id !== actor.id
+      || student.is_active !== true
+      || typeof student.class_id !== 'string'
+      || !student.class_id
+    ) {
+      return [];
+    }
+
+    const {data, error} = await supabase
+      .from('class_resource_assignments')
+      .select(ASSIGNMENT_COLUMNS)
+      .eq('organization_id', actor.organizationId)
+      .eq('class_id', student.class_id)
+      .eq('is_active', true);
+    if (error) {
+      logClassResourceAssignmentFailure('assignment_list', error);
+      throwDatabaseError(error, 'list');
+    }
+    if (!Array.isArray(data)) {
+      throw new Error('Supabase returned an invalid class resource assignment list.');
+    }
+    return data.map(toClassResourceAssignment);
   }
 
   const supabase = getSupabaseServerClient();
