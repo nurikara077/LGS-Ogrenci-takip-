@@ -1,12 +1,13 @@
 import { assignedStudentBookIds, studentAssignedBooks } from '../../utils/activeStudentBooks';
 import React, { useState } from 'react';
 import { useApp } from '../../context/AppContext';
-import { BookOpen, Sparkles, BookMarked, Layers, Calendar, Target } from 'lucide-react';
+import { BookOpen, Sparkles, BookMarked, Layers, Calendar, Target, Search } from 'lucide-react';
 import { PageMatrixModal } from '../common/PageMatrixModal';
 import { ResourceTopic } from '../../types';
 import {studentPageStatus} from '../../utils/studentPageStatus';
 import { getLocalToday } from '../../utils/dateUtils';
 import { getResourceDisplayName } from '../../utils/resourceName';
+import { filterStudentResources } from '../../utils/studentResourceFilters';
 
 export const StudentResourcesView: React.FC = () => {
   const { 
@@ -29,6 +30,8 @@ export const StudentResourcesView: React.FC = () => {
   const visibleIds = new Set([...assignedStudentBookIds(studentResources, classResourceAssignments, resources, studentId, currentStudent?.classId),
     ...dailyTasks.filter(task => task.studentId === studentId && !task.isDeleted).map(task => task.resourceId)]);
   const assignedResources = resources.filter(book => visibleIds.has(book.id) && !book.isDeleted && !book.isArchived && book.status !== 'ARCHIVED');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [selectedSubjectFilter, setSelectedSubjectFilter] = useState('ALL');
   const [selectedResourceId, setSelectedResourceId] = useState<string>(
     assignedResources[0]?.id || ''
   );
@@ -38,7 +41,14 @@ export const StudentResourcesView: React.FC = () => {
     topic?: ResourceTopic;
   } | null>(null);
 
-  const activeResource = assignedResources.find((resource) => resource.id === selectedResourceId) || assignedResources[0];
+  const filteredResources = filterStudentResources(assignedResources, selectedSubjectFilter, searchQuery);
+  const subjectFilters = subjects
+    .map((subject) => ({
+      ...subject,
+      count: assignedResources.filter((resource) => resource.subjectId === subject.id).length,
+    }))
+    .filter((subject) => subject.count > 0);
+  const activeResource = filteredResources.find((resource) => resource.id === selectedResourceId) || filteredResources[0];
   const activeAssignment = myAssignedBooks.find((sr) => sr.resourceId === activeResource?.id);
   const activeSubject = subjects.find((s) => s.id === activeResource?.subjectId);
   const activeTopics = resourceTopics.filter((t) => t.resourceId === activeResource?.id);
@@ -83,9 +93,55 @@ export const StudentResourcesView: React.FC = () => {
         </div>
 
       </div>
+      <section className="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs space-y-3">
+        <div className="relative">
+          <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+          <input
+            type="search"
+            aria-label="Kitap veya yayınevi ara"
+            placeholder="Kitap veya yayınevi ara..."
+            value={searchQuery}
+            onChange={(event) => setSearchQuery(event.target.value)}
+            className="w-full pl-10 pr-4 py-3 bg-slate-50 border border-slate-200 rounded-2xl text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none"
+          />
+        </div>
+        <div className="flex gap-2 overflow-x-auto pb-0.5" aria-label="Derse göre filtrele">
+          <button
+            type="button"
+            onClick={() => setSelectedSubjectFilter('ALL')}
+            aria-pressed={selectedSubjectFilter === 'ALL'}
+            className={`shrink-0 px-4 py-2 rounded-xl text-sm font-semibold transition-colors ${
+              selectedSubjectFilter === 'ALL'
+                ? 'bg-slate-900 text-white'
+                : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+            }`}
+          >
+            Tüm Dersler ({assignedResources.length})
+          </button>
+          {subjectFilters.map((subject) => (
+            <button
+              key={subject.id}
+              type="button"
+              onClick={() => setSelectedSubjectFilter(subject.id)}
+              aria-pressed={selectedSubjectFilter === subject.id}
+              className={`shrink-0 px-4 py-2 rounded-xl text-sm font-semibold transition-colors ${
+                selectedSubjectFilter === subject.id
+                  ? 'bg-slate-900 text-white'
+                  : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+              }`}
+            >
+              {subject.name} ({subject.count})
+            </button>
+          ))}
+        </div>
+      </section>
       <div className="grid grid-cols-1 lg:grid-cols-[280px_minmax(0,1fr)] gap-6 items-start">
         <aside className="bg-white rounded-2xl border border-slate-200 p-3 flex gap-2 overflow-x-auto lg:block lg:space-y-2">
-          {assignedResources.map(book => {
+          {filteredResources.length === 0 ? (
+            <p className="w-full p-4 text-center text-sm text-slate-500">
+              Aramanıza uygun kaynak bulunamadı.
+            </p>
+          ) : filteredResources.map(book => {
             const bookProgress = resourceProgress(book.id);
             return <button key={book.id} onClick={() => {setSelectedResourceId(book.id); setSelectedMatrixPage(null);}}
               aria-pressed={activeResource?.id === book.id}
@@ -249,7 +305,11 @@ export const StudentResourcesView: React.FC = () => {
       ) : (
         <div className="p-12 text-center bg-white rounded-2xl border border-slate-200">
           <BookOpen className="w-12 h-12 text-slate-300 mx-auto mb-2" />
-          <p className="text-slate-600 font-semibold text-sm">Henüz atanmış kaynak bulunmamaktadır.</p>
+          <p className="text-slate-600 font-semibold text-sm">
+            {assignedResources.length === 0
+              ? 'Henüz atanmış kaynak bulunmamaktadır.'
+              : 'Seçili filtrede kaynak bulunamadı.'}
+          </p>
         </div>
       )}
 
