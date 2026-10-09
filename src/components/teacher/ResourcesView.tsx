@@ -96,6 +96,7 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({ initialSelectedStu
     updateStudentResource,
     removeStudentResource,
     getResourceProgress,
+    getTeacherVisibleTasks,
     currentUser
   } = useApp();
 
@@ -220,6 +221,9 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({ initialSelectedStu
 
   // Active Resource for detail
   const activeRes = visibleResources.find((r) => r.id === (selectedResource || visibleResources[0]?.id));
+  const resourceHomeworkTasks = currentUser.role === 'TEACHER'
+    ? getTeacherVisibleTasks(currentUser.id)
+    : dailyTasks;
   const activeTopics = resourceTopics
     .filter((t) => t.resourceId === activeRes?.id)
     .sort((a, b) => a.orderIndex - b.orderIndex);
@@ -228,7 +232,7 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({ initialSelectedStu
   const classAssignments = classResourceAssignments.filter((assignment) => assignment.isActive && assignment.resourceId === activeRes?.id);
 
   const activeResourceHomeworkCoverage = activeRes
-    ? getResourceHomeworkCoverage(activeRes, dailyTasks, resourceTopics)
+    ? getResourceHomeworkCoverage(activeRes, resourceHomeworkTasks, resourceTopics)
     : {assignedPageCount: 0, totalBookPages: 0, percentage: 0};
 
   const historySocialSubjects = subjects.filter((subject) => { const name = subject.name.toLocaleLowerCase('tr-TR'); return (name.includes('sosyal') && name.includes('bilgi')) || name.includes('inkılap') || name.includes('inklap'); });
@@ -740,7 +744,7 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({ initialSelectedStu
                   return { name: assignedUser?.fullName || 'Öğrenci', className: assignedClass?.name || 'Özel öğrenci' };
                 });
                 const topicsCount = resourceTopics.filter((t) => t.resourceId === res.id).length;
-                const resourceHomeworkCoverage = getResourceHomeworkCoverage(res, dailyTasks, resourceTopics);
+                const resourceHomeworkCoverage = getResourceHomeworkCoverage(res, resourceHomeworkTasks, resourceTopics);
 
                 return (
                   <div
