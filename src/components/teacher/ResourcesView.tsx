@@ -200,11 +200,18 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({ initialSelectedStu
   const activeClassAssignments = classResourceAssignments;
   const classAssignments = classResourceAssignments.filter((assignment) => assignment.isActive && assignment.resourceId === activeRes?.id);
 
+  const historySocialSubjects = subjects.filter((subject) => { const name = subject.name.toLocaleLowerCase('tr-TR'); return (name.includes('sosyal') && name.includes('bilgi')) || name.includes('inkılap') || name.includes('inklap'); });
+  const subjectFilterOptions = [
+    ...(historySocialSubjects.length ? [{ id: 'HISTORY_SOCIAL', name: 'İnkılap Tarihi / Sosyal Bilgiler', colorHex: historySocialSubjects[0].colorHex, subjectIds: historySocialSubjects.map((subject) => subject.id) }] : []),
+    ...subjects.filter((subject) => !historySocialSubjects.some((historySubject) => historySubject.id === subject.id)).map((subject) => ({ ...subject, subjectIds: [subject.id] })),
+  ];
+  const selectedSubjectOption = subjectFilterOptions.find((option) => option.id === selectedSubjectFilter);
+
   const filteredResources = visibleResources.filter((r) => {
     const matchesSearch = r.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
       r.publisher.toLowerCase().includes(searchQuery.toLowerCase());
     if (!matchesSearch) return false;
-    if (selectedSubjectFilter !== 'ALL' && r.subjectId !== selectedSubjectFilter) return false;
+    if (selectedSubjectFilter !== 'ALL' && !selectedSubjectOption?.subjectIds.includes(r.subjectId)) return false;
     return true;
   });
 
@@ -664,8 +671,8 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({ initialSelectedStu
               >
                 Tümü ({visibleResources.length})
               </button>
-              {subjects.map((sub) => {
-                const count = visibleResources.filter((r) => r.subjectId === sub.id).length;
+              {subjectFilterOptions.map((sub) => {
+                const count = visibleResources.filter((r) => sub.subjectIds.includes(r.subjectId)).length;
                 if (!isInstituteAdmin && count === 0) return null;
                 return (
                   <button
