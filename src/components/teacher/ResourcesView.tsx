@@ -654,7 +654,7 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({ initialSelectedStu
             </div>
 
             {/* Subject Filters */}
-            <div className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none">
+            <div className="flex flex-wrap items-center gap-1.5">
               <button
                 onClick={() => setSelectedSubjectFilter('ALL')}
                 className={`px-3 py-1 rounded-lg text-xs font-semibold shrink-0 transition-colors ${selectedSubjectFilter === 'ALL'
