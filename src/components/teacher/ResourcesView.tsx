@@ -144,8 +144,6 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({ initialSelectedStu
     initialSelectedStudentId ? [initialSelectedStudentId] : []
   );
   const [selectedClassFilter, setSelectedClassFilter] = useState<string>('ALL');
-  const [assignStartPage, setAssignStartPage] = useState(1);
-  const [assignEndPage, setAssignEndPage] = useState(100);
   const [assignTargetDate, setAssignTargetDate] = useState('');
   const [assignDailyTarget, setAssignDailyTarget] = useState<number | ''>('');
   const [assignDescription, setAssignDescription] = useState('');
@@ -455,8 +453,6 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({ initialSelectedStu
   const handleOpenAssignModal = () => {
     if (!activeRes) return;
     setErrorMessage('');
-    setAssignStartPage(activeRes.startPage);
-    setAssignEndPage(activeRes.endPage);
     setAssignTargetDate('');
     setAssignDailyTarget('');
     setAssignDescription('');
@@ -497,16 +493,6 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({ initialSelectedStu
       return;
     }
 
-    if (assignStartPage < activeRes.startPage || assignEndPage > activeRes.endPage) {
-      setErrorMessage(`Atanan aralık kitabın genel sınırları (${activeRes.startPage} - ${activeRes.endPage}) dahilinde olmalıdır.`);
-      return;
-    }
-
-    if (assignStartPage > assignEndPage) {
-      setErrorMessage('Başlangıç sayfası bitiş sayfasından büyük olamaz.');
-      return;
-    }
-
     setIsAssigning(true);
     try {
       const student = studentProfiles.find((item) => item.id === selectedStudentIds[0]);
@@ -518,8 +504,8 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({ initialSelectedStu
         return;
       }
       const result = await assignResourceToMultipleStudents(activeRes.id, selectedStudentIds, {
-        startPage: Number(assignStartPage),
-        endPage: Number(assignEndPage),
+        startPage: activeRes.startPage,
+        endPage: activeRes.endPage,
         targetDate: assignTargetDate || undefined,
         dailyQuestionTarget: assignDailyTarget ? Number(assignDailyTarget) : undefined,
         description: assignDescription.trim() || undefined,
@@ -1815,11 +1801,9 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({ initialSelectedStu
                   <label className="text-xs font-bold text-slate-900">
                     Öğrenciye Atanacak Sayfa Kapsamı
                   </label>
-                  <button type="button" disabled={isAssigning}
-                    onClick={() => { setAssignStartPage(activeRes.startPage); setAssignEndPage(activeRes.endPage); }}
-                    className="text-xs font-bold text-blue-700">Kitabın Tamamını Ata</button>
+
                 </div>
-                <p className="text-xs text-slate-600">Kitabın tamamı: Sayfa {activeRes.startPage} – {activeRes.endPage}</p>
+                <p className="text-xs text-slate-600">Kaynağın veritabanındaki sayfa kapsamı: {activeRes.startPage} – {activeRes.endPage}</p>
 
                 <div className="grid grid-cols-2 gap-3">
                   <div>
@@ -1828,9 +1812,9 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({ initialSelectedStu
                       type="number"
                       min={activeRes.startPage}
                       max={activeRes.endPage}
-                      value={assignStartPage}
+                      value={activeRes.startPage}
+                      readOnly
                       disabled={isAssigning}
-                      onChange={(e) => setAssignStartPage(Number(e.target.value))}
                       className="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-sm font-bold text-slate-800"
                     />
                   </div>
@@ -1840,15 +1824,15 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({ initialSelectedStu
                       type="number"
                       min={activeRes.startPage}
                       max={activeRes.endPage}
-                      value={assignEndPage}
+                      value={activeRes.endPage}
+                      readOnly
                       disabled={isAssigning}
-                      onChange={(e) => setAssignEndPage(Number(e.target.value))}
                       className="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-sm font-bold text-slate-800"
                     />
                   </div>
                 </div>
                 <p className="text-[11px] text-slate-500">
-                  * Seçilen öğrencilerin ilerlemesi yalnızca bu {Math.max(1, assignEndPage - assignStartPage + 1)} sayfa üzerinden hesaplanacaktır.
+                  * Seçilen öğrencilerin ilerlemesi yalnızca bu {Math.max(1, activeRes.endPage - activeRes.startPage + 1)} sayfa üzerinden hesaplanacaktır.
                 </p>
               </div>
 
