@@ -705,7 +705,18 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({ initialSelectedStu
               filteredResources.map((res) => {
                 const sub = subjects.find((s) => s.id === res.subjectId);
                 const isSelected = activeRes?.id === res.id;
-                const atananCount = studentResources.filter((sr) => sr.resourceId === res.id).length;
+                const resourceStudentAssignments = studentResources.filter((sr) => sr.resourceId === res.id);
+                const atananCount = resourceStudentAssignments.length;
+                const resourceClassAssignments = classResourceAssignments.filter((assignment) => assignment.isActive && assignment.resourceId === res.id);
+                const assignedClassNames = Array.from(new Set(resourceClassAssignments.map((assignment) =>
+                  classes.find((item) => item.id === assignment.classId)?.name || assignment.classId
+                )));
+                const individualStudentTargets = resourceStudentAssignments.map((assignment) => {
+                  const profile = studentProfiles.find((student) => student.id === assignment.studentId);
+                  const assignedUser = users.find((user) => user.id === profile?.userId);
+                  const assignedClass = classes.find((item) => item.id === profile?.classId);
+                  return { name: assignedUser?.fullName || 'Öğrenci', className: assignedClass?.name || 'Özel öğrenci' };
+                });
                 const topicsCount = resourceTopics.filter((t) => t.resourceId === res.id).length;
 
                 return (
@@ -735,7 +746,22 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({ initialSelectedStu
                       </span>
                     </div>
 
-                    <div className="mt-3 pt-2.5 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
+                    <div className="mt-3 pt-2.5 border-t border-slate-100 space-y-1 text-[11px] text-slate-600">
+                      {assignedClassNames.length > 0 && (
+                        <div><span className="font-semibold text-slate-700">Sınıflar:</span> {assignedClassNames.join(', ')}</div>
+                      )}
+                      {individualStudentTargets.length > 0 && (
+                        <div>
+                          <span className="font-semibold text-slate-700">Bireysel:</span>{' '}
+                          {individualStudentTargets.map((target) => `${target.name} (${target.className})`).join(', ')}
+                        </div>
+                      )}
+                      {assignedClassNames.length === 0 && individualStudentTargets.length === 0 && (
+                        <div className="text-slate-400">Henüz sınıfa veya öğrenciye atanmamış</div>
+                      )}
+                    </div>
+
+                    <div className="mt-2 flex items-center justify-between text-xs text-slate-500">
                       <div className="flex items-center gap-3">
                         <span className="flex items-center gap-1">
                           <Layers className="w-3.5 h-3.5 text-slate-400" />
@@ -743,7 +769,7 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({ initialSelectedStu
                         </span>
                         <span className="flex items-center gap-1 font-medium text-slate-700">
                           <Users className="w-3.5 h-3.5 text-blue-500" />
-                          {atananCount} Öğrenci
+                          {resourceClassAssignments.length} Sınıf · {atananCount} Öğrenci
                         </span>
                       </div>
                       <span className="text-blue-600 font-semibold flex items-center gap-0.5">
@@ -843,7 +869,7 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({ initialSelectedStu
                     }`}
                 >
                   <Users className="w-4 h-4" />
-                  Atanan Öğrenciler & İlerleme ({assignedList.length})
+                  Atamalar & Öğrenci İlerlemesi ({classAssignments.length + assignedList.length})
                 </button>
               </div>
 
@@ -987,8 +1013,7 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({ initialSelectedStu
               {/* TAB 2: Assigned Students & Progress Overview */}
               {detailTab === 'assignments' && (
                 <div className="space-y-4">
-                  {isInstituteAdmin && (
-                    <section className="rounded-xl border border-slate-200 p-4 space-y-2">
+                  <section className="rounded-xl border border-slate-200 p-4 space-y-2">
                       <h3 className="font-bold text-slate-800 text-sm">Sınıf Kaynak Atamaları</h3>
                       {classAssignments.length === 0 && classResourceAssignmentsStatus === 'FAILED' ? (
                         <p className="text-xs text-rose-600">Sınıf atamaları yüklenemedi. Lütfen sayfayı yenileyin.</p>
@@ -1001,19 +1026,20 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({ initialSelectedStu
                           <span className="font-medium text-slate-700">
                             {classes.find((item) => item.id === assignment.classId)?.name || assignment.classId}
                           </span>
-                          <button
-                            type="button"
-                            onClick={() => void handleRemoveClassAssignment(assignment)}
-                            className="inline-flex items-center gap-1 rounded-lg border border-rose-200 px-2 py-1 text-rose-600 hover:bg-rose-50"
-                            title="Sınıf kaynak atamasını kaldır"
-                          >
-                            <Trash2 className="h-3.5 w-3.5" />
-                            Kaldır
-                          </button>
+                          {isInstituteAdmin && (
+                            <button
+                              type="button"
+                              onClick={() => void handleRemoveClassAssignment(assignment)}
+                              className="inline-flex items-center gap-1 rounded-lg border border-rose-200 px-2 py-1 text-rose-600 hover:bg-rose-50"
+                              title="Sınıf kaynak atamasını kaldır"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                              Kaldır
+                            </button>
+                          )}
                         </div>
                       ))}
                     </section>
-                  )}
                   <div className="flex items-center justify-between">
                     <div>
                       <h3 className="font-bold text-slate-800 text-sm">Öğrenci Bazlı Kaynak İlerlemesi</h3>
