@@ -249,7 +249,7 @@ export async function updateResource(
   const supabase = getSupabaseServerClient();
   const existing = await supabase
     .from('resources')
-    .select('id,organization_id,is_deleted')
+    .select('id,organization_id,is_deleted,total_pages,start_page,end_page')
     .eq('id', id)
     .eq('organization_id', actor.organizationId)
     .maybeSingle();
