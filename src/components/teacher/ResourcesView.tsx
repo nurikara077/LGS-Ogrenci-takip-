@@ -638,7 +638,7 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({ initialSelectedStu
           </p>
         </div>
 
-        {isInstituteAdmin ? (
+        {isInstituteAdmin && (
           <button
             onClick={() => setShowAddModal(true)}
             className="inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold rounded-xl shadow-xs transition-colors shrink-0"
@@ -646,11 +646,6 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({ initialSelectedStu
             <Plus className="w-4 h-4" />
             Yeni Kaynak Kitap Ekle
           </button>
-        ) : (
-          <div className="flex items-center gap-2 bg-blue-50 text-blue-800 text-xs font-semibold px-3.5 py-2 rounded-xl border border-blue-200 shrink-0">
-            <BookOpen className="w-4 h-4 text-blue-600" />
-            <span>Branşınıza Yetkilendirilmiş Kaynaklar</span>
-          </div>
         )}
       </div>
 
