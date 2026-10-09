@@ -28,6 +28,8 @@ export const StudentResourcesView: React.FC = () => {
   const visibleIds = new Set([...assignedStudentBookIds(studentResources, classResourceAssignments, resources, studentId, currentStudent?.classId),
     ...dailyTasks.filter(task => task.studentId === studentId && !task.isDeleted).map(task => task.resourceId)]);
   const assignedResources = resources.filter(book => visibleIds.has(book.id) && !book.isDeleted && !book.isArchived && book.status !== 'ARCHIVED');
+  const [selectedSubjectFilter, setSelectedSubjectFilter] = useState('ALL');
+  const filteredAssignedResources = assignedResources.filter(book => selectedSubjectFilter === 'ALL' || book.subjectId === selectedSubjectFilter);
   const [selectedResourceId, setSelectedResourceId] = useState<string>(
     assignedResources[0]?.id || ''
   );
@@ -37,7 +39,7 @@ export const StudentResourcesView: React.FC = () => {
     topic?: ResourceTopic;
   } | null>(null);
 
-  const activeResource = assignedResources.find((resource) => resource.id === selectedResourceId) || assignedResources[0];
+  const activeResource = filteredAssignedResources.find((resource) => resource.id === selectedResourceId) || filteredAssignedResources[0];
   const activeAssignment = myAssignedBooks.find((sr) => sr.resourceId === activeResource?.id);
   const activeSubject = subjects.find((s) => s.id === activeResource?.subjectId);
   const activeTopics = resourceTopics.filter((t) => t.resourceId === activeResource?.id);
@@ -82,9 +84,26 @@ export const StudentResourcesView: React.FC = () => {
         </div>
 
       </div>
+      <div className="bg-white rounded-2xl border border-slate-200 p-3">
+        <div className="flex flex-wrap gap-2" aria-label="Derse göre kaynakları filtrele">
+          <button type="button" onClick={() => {setSelectedSubjectFilter('ALL'); if (!assignedResources.some(book => book.id === selectedResourceId)) setSelectedResourceId(assignedResources[0]?.id || '');}} aria-pressed={selectedSubjectFilter === 'ALL'}
+            className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${selectedSubjectFilter === 'ALL' ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}`}>
+            Tümü ({assignedResources.length})
+          </button>
+          {subjects.map(subject => {
+            const count = assignedResources.filter(book => book.subjectId === subject.id).length;
+            return <button type="button" key={subject.id} onClick={() => {setSelectedSubjectFilter(subject.id); const firstBook = assignedResources.find(book => book.subjectId === subject.id); if (firstBook) setSelectedResourceId(firstBook.id);}}
+              aria-pressed={selectedSubjectFilter === subject.id}
+              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors inline-flex items-center gap-1.5 ${selectedSubjectFilter === subject.id ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}`}>
+              <span className="w-2 h-2 rounded-full" style={{backgroundColor:subject.colorHex || '#2563EB'}} />
+              {subject.name} ({count})
+            </button>;
+          })}
+        </div>
+      </div>
       <div className="grid grid-cols-1 lg:grid-cols-[280px_minmax(0,1fr)] gap-6 items-start">
         <aside className="bg-white rounded-2xl border border-slate-200 p-3 flex gap-2 overflow-x-auto lg:block lg:space-y-2">
-          {assignedResources.map(book => {
+          {filteredAssignedResources.length === 0 ? <p className="text-sm text-slate-500">Bu derste atanmış kaynak bulunmuyor.</p> : filteredAssignedResources.map(book => {
             const bookProgress = resourceProgress(book.id);
             return <button key={book.id} onClick={() => {setSelectedResourceId(book.id); setSelectedMatrixPage(null);}}
               aria-pressed={activeResource?.id === book.id}
