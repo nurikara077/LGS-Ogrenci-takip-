@@ -644,6 +644,38 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({ initialSelectedStu
         )}
       </div>
 
+      <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs">
+        <div className="flex flex-wrap items-center gap-2" aria-label="Derse göre kaynakları filtrele">
+          <button
+            onClick={() => setSelectedSubjectFilter('ALL')}
+            aria-pressed={selectedSubjectFilter === 'ALL'}
+            className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${selectedSubjectFilter === 'ALL'
+              ? 'bg-blue-600 text-white'
+              : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+              }`}
+          >
+            Tümü ({visibleResources.length})
+          </button>
+          {subjectFilterOptions.map((sub) => {
+            const count = visibleResources.filter((resource) => sub.subjectIds.includes(resource.subjectId)).length;
+            return (
+              <button
+                key={sub.id}
+                onClick={() => setSelectedSubjectFilter(sub.id)}
+                aria-pressed={selectedSubjectFilter === sub.id}
+                className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors flex items-center gap-1.5 ${selectedSubjectFilter === sub.id
+                  ? 'bg-blue-600 text-white'
+                  : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                  }`}
+              >
+                <span className="w-2 h-2 rounded-full" style={{ backgroundColor: sub.colorHex || '#2563EB' }} />
+                {sub.name} ({count})
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
       {/* Main 2-Column Layout */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         {/* Left Column: Resource List & Filters */}
@@ -660,37 +692,6 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({ initialSelectedStu
               />
             </div>
 
-            {/* Subject Filters */}
-            <div className="flex flex-wrap items-center gap-1.5">
-              <button
-                onClick={() => setSelectedSubjectFilter('ALL')}
-                className={`px-3 py-1 rounded-lg text-xs font-semibold shrink-0 transition-colors ${selectedSubjectFilter === 'ALL'
-                  ? 'bg-blue-600 text-white'
-                  : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-                  }`}
-              >
-                Tümü ({visibleResources.length})
-              </button>
-              {subjectFilterOptions.map((sub) => {
-                const count = visibleResources.filter((r) => sub.subjectIds.includes(r.subjectId)).length;
-                return (
-                  <button
-                    key={sub.id}
-                    onClick={() => setSelectedSubjectFilter(sub.id)}
-                    className={`px-3 py-1 rounded-lg text-xs font-semibold shrink-0 transition-colors flex items-center gap-1.5 ${selectedSubjectFilter === sub.id
-                      ? 'bg-blue-600 text-white'
-                      : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-                      }`}
-                  >
-                    <span
-                      className="w-2 h-2 rounded-full"
-                      style={{ backgroundColor: sub.colorHex || '#2563EB' }}
-                    />
-                    {sub.name} ({count})
-                  </button>
-                );
-              })}
-            </div>
           </div>
 
           {/* Resource Cards */}
