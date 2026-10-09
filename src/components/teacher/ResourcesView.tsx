@@ -706,8 +706,16 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({ initialSelectedStu
                 const sub = subjects.find((s) => s.id === res.subjectId);
                 const isSelected = activeRes?.id === res.id;
                 const resourceStudentAssignments = studentResources.filter((sr) => sr.resourceId === res.id);
-                const atananCount = resourceStudentAssignments.length;
                 const resourceClassAssignments = classResourceAssignments.filter((assignment) => assignment.isActive && assignment.resourceId === res.id);
+                const recipientStudentIds = new Set(resourceStudentAssignments.map((assignment) => assignment.studentId));
+                resourceClassAssignments.forEach((assignment) => {
+                  studentProfiles.forEach((profile) => {
+                    if (profile.classId !== assignment.classId) return;
+                    const studentUser = users.find((user) => user.id === profile.userId);
+                    if (studentUser?.role === 'STUDENT' && studentUser.isActive !== false) recipientStudentIds.add(profile.id);
+                  });
+                });
+                const atananCount = recipientStudentIds.size;
                 const assignedClassNames = Array.from(new Set(resourceClassAssignments.map((assignment) =>
                   classes.find((item) => item.id === assignment.classId)?.name || assignment.classId
                 )));
