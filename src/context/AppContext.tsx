@@ -3019,8 +3019,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const assignResourceToStudentInternal = async (
     resourceId: string,
     studentId: string,
-    startPage?: number,
-    endPage?: number,
+    _startPage?: number,
+    _endPage?: number,
     targetDate?: string,
     dailyQuestionTarget?: number,
     description?: string
