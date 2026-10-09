@@ -673,7 +673,6 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({ initialSelectedStu
               </button>
               {subjectFilterOptions.map((sub) => {
                 const count = visibleResources.filter((r) => sub.subjectIds.includes(r.subjectId)).length;
-                if (!isInstituteAdmin && count === 0) return null;
                 return (
                   <button
                     key={sub.id}
