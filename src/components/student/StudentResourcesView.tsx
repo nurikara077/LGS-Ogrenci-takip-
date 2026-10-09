@@ -59,6 +59,54 @@ export const StudentResourcesView: React.FC = () => {
     return {first:Math.max(bookStart, assignment?.assignedStartPage || bookStart),
       last:assignment?.assignedEndPage || book?.endPage || book?.totalPages || bookStart};
   };
+  const resourceHomeworkProgress = (resourceId: string) => {
+    const book = resources.find(item => item.id === resourceId);
+    if (!book) return {assignedCount:0, completedCount:0, totalBookPages:0, assignedPercentage:0, completedPercentage:0};
+
+    const firstBookPage = Math.max(1, Math.floor(book.startPage || 1));
+    const lastBookPage = Math.max(firstBookPage, Math.floor(book.endPage || book.totalPages || firstBookPage));
+    const assignedPages = new Set<number>();
+    const completedPages = new Set<number>();
+    const addRange = (target: Set<number>, startPage?: number, endPage?: number) => {
+      if (!Number.isFinite(startPage) || !Number.isFinite(endPage)) return;
+      const first = Math.max(firstBookPage, Math.floor(Math.min(startPage!, endPage!)));
+      const last = Math.min(lastBookPage, Math.floor(Math.max(startPage!, endPage!)));
+      for (let page = first; page <= last; page++) target.add(page);
+    };
+
+    // A direct book assignment is an explicit page scope.
+    const directAssignment = myAssignedBooks.find(item => item.resourceId === resourceId);
+    if (directAssignment) addRange(assignedPages, directAssignment.assignedStartPage, directAssignment.assignedEndPage);
+
+    // Page-based daily tasks are the homework actually assigned. A page is counted once,
+    // even when several tasks overlap or assign it again.
+    for (const task of dailyTasks) {
+      if (task.isDeleted || task.studentId !== studentId) continue;
+      const topicResourceId = resourceTopics.find(topic => topic.id === task.resourceTopicId)?.resourceId;
+      if ((task.resourceId || topicResourceId) !== resourceId) continue;
+      addRange(assignedPages, task.startPage, task.endPage);
+    }
+
+    // Count only work recorded on pages that were assigned for this resource.
+    for (const page of getResourceProgress(studentId, resourceId).completedPages) completedPages.add(page);
+    for (const record of studyRecords) {
+      if (record.isDeleted || record.studentId !== studentId || record.resourceId !== resourceId) continue;
+      if (record.dailyTaskId && dailyTasks.some(task => task.id === record.dailyTaskId && task.isDeleted)) continue;
+      addRange(completedPages, record.completedStartPage, record.completedEndPage);
+    }
+
+    const completedAssignedCount = Array.from(completedPages).filter(page => assignedPages.has(page)).length;
+    const assignedCount = assignedPages.size;
+    const totalBookPages = Math.max(0, book.totalPages || (lastBookPage - firstBookPage + 1));
+    return {
+      assignedCount,
+      completedCount: completedAssignedCount,
+      totalBookPages,
+      assignedPercentage: totalBookPages ? Math.min(100, Math.round(assignedCount / totalBookPages * 100)) : 0,
+      completedPercentage: assignedCount ? Math.min(100, Math.round(completedAssignedCount / assignedCount * 100)) : 0,
+    };
+  };
+
   const resourceProgress = (resourceId: string) => {
     const stored = getResourceProgress(studentId, resourceId);
     const {first,last} = resourceRange(resourceId);
@@ -110,14 +158,8 @@ export const StudentResourcesView: React.FC = () => {
       <div className="grid grid-cols-1 lg:grid-cols-[280px_minmax(0,1fr)] gap-6 items-start">
         <aside className="bg-white rounded-2xl border border-slate-200 p-3 flex gap-2 overflow-x-auto lg:block lg:space-y-2">
           {filteredAssignedResources.length === 0 ? <p className="text-sm text-slate-500">Bu derste atanmış kaynak bulunmuyor.</p> : filteredAssignedResources.map(book => {
-            const bookProgress = resourceProgress(book.id);
-            const bookPageCount = Math.max(0, book.totalPages || book.endPage || 0);
-            const assignedPercentage = bookPageCount
-              ? Math.min(100, Math.round(bookProgress.totalCount / bookPageCount * 100))
-              : 0;
-            const completedPercentage = bookProgress.totalCount
-              ? Math.min(100, Math.round(bookProgress.completedCount / bookProgress.totalCount * 100))
-              : 0;
+            const homeworkProgress = resourceHomeworkProgress(book.id);
+            const {assignedPercentage, completedPercentage, assignedCount, completedCount, totalBookPages} = homeworkProgress;
             return <button key={book.id} onClick={() => {setSelectedResourceId(book.id); setSelectedMatrixPage(null);}}
               aria-pressed={activeResource?.id === book.id}
               className={`w-56 shrink-0 lg:w-full text-left rounded-xl p-3 border ${activeResource?.id === book.id ? 'bg-emerald-50 border-emerald-400' : 'border-slate-100 hover:bg-slate-50'}`}>
@@ -131,7 +173,7 @@ export const StudentResourcesView: React.FC = () => {
                   <div className="mt-1.5 h-2 bg-slate-100 rounded-full overflow-hidden" role="progressbar" aria-label="Ödev verilen" aria-valuemin={0} aria-valuemax={100} aria-valuenow={assignedPercentage}>
                     <div className="h-full bg-rose-500 rounded-full" style={{width:`${assignedPercentage}%`}} />
                   </div>
-                  <div className="mt-1 text-[10px] text-slate-500">{bookProgress.totalCount} / {bookPageCount} sayfa</div>
+                  <div className="mt-1 text-[10px] text-slate-500">{assignedCount > 0 ? `${assignedCount} / ${totalBookPages} sayfa` : "Henüz sayfa ödevi yok"}</div>
                 </div>
                 <div>
                   <div className="flex items-center justify-between gap-1 text-[11px]">
@@ -141,7 +183,7 @@ export const StudentResourcesView: React.FC = () => {
                   <div className="mt-1.5 h-2 bg-slate-100 rounded-full overflow-hidden" role="progressbar" aria-label="Yapılan" aria-valuemin={0} aria-valuemax={100} aria-valuenow={completedPercentage}>
                     <div className="h-full bg-emerald-500 rounded-full" style={{width:`${completedPercentage}%`}} />
                   </div>
-                  <div className="mt-1 text-[10px] text-slate-500">{bookProgress.completedCount} / {bookProgress.totalCount} sayfa</div>
+                  <div className="mt-1 text-[10px] text-slate-500">{completedCount} / {assignedCount} sayfa</div>
                 </div>
               </div>
             </button>;
