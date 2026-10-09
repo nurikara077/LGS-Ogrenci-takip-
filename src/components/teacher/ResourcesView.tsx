@@ -52,6 +52,7 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({ initialSelectedStu
     teacherClassRelations,
     classResourceAssignments,
     classResourceAssignmentsStatus,
+    dailyTasks,
     addResource,
     updateResource,
     getResourceDeletionPreview,
@@ -199,6 +200,29 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({ initialSelectedStu
   const assignedList = studentResources.filter((sr) => sr.resourceId === activeRes?.id);
   const activeClassAssignments = classResourceAssignments;
   const classAssignments = classResourceAssignments.filter((assignment) => assignment.isActive && assignment.resourceId === activeRes?.id);
+
+  const activeResourceHomeworkCoverage = (() => {
+    if (!activeRes) return {assignedPageCount:0, totalBookPages:0, percentage:0};
+    const firstBookPage = Math.max(1, Math.floor(activeRes.startPage || 1));
+    const lastBookPage = Math.max(firstBookPage, Math.floor(activeRes.endPage || activeRes.totalPages || firstBookPage));
+    const assignedPages = new Set<number>();
+    for (const task of dailyTasks) {
+      if (task.isDeleted) continue;
+      const taskTopic = resourceTopics.find(topic => topic.id === task.resourceTopicId);
+      if ((task.resourceId || taskTopic?.resourceId) !== activeRes.id) continue;
+      if (!Number.isFinite(task.startPage) || !Number.isFinite(task.endPage)) continue;
+      const first = Math.max(firstBookPage, Math.floor(Math.min(task.startPage!, task.endPage!)));
+      const last = Math.min(lastBookPage, Math.floor(Math.max(task.startPage!, task.endPage!)));
+      for (let page = first; page <= last; page++) assignedPages.add(page);
+    }
+    const totalBookPages = Math.max(0, activeRes.totalPages || (lastBookPage - firstBookPage + 1));
+    const assignedPageCount = assignedPages.size;
+    return {
+      assignedPageCount,
+      totalBookPages,
+      percentage: totalBookPages ? Math.min(100, Math.round(assignedPageCount / totalBookPages * 100)) : 0,
+    };
+  })();
 
   const historySocialSubjects = subjects.filter((subject) => { const name = subject.name.toLocaleLowerCase('tr-TR'); return (name.includes('sosyal') && name.includes('bilgi')) || name.includes('inkılap') || name.includes('inklap'); });
   const subjectFilterOptions = [
@@ -851,6 +875,23 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({ initialSelectedStu
                     <span>Öğrenciye Ata</span>
                   </button>)}
                 </div>
+              </div>
+
+              <div className="rounded-xl border border-emerald-100 bg-emerald-50/40 p-3">
+                <div className="flex items-center justify-between gap-3 text-xs">
+                  <span className="font-semibold text-slate-700">Öğretmenin verdiği ödev</span>
+                  <span className="font-bold text-emerald-700">
+                    %{activeResourceHomeworkCoverage.percentage} · {activeResourceHomeworkCoverage.assignedPageCount} / {activeResourceHomeworkCoverage.totalBookPages} sayfa
+                  </span>
+                </div>
+                <div className="mt-2 h-2.5 bg-white rounded-full overflow-hidden" role="progressbar" aria-label="Öğretmenin verdiği ödev sayfaları"
+                  aria-valuemin={0} aria-valuemax={100} aria-valuenow={activeResourceHomeworkCoverage.percentage}>
+                  <div className="h-full bg-emerald-500 rounded-full transition-all"
+                    style={{width: activeResourceHomeworkCoverage.percentage + '%'}} />
+                </div>
+                {activeResourceHomeworkCoverage.assignedPageCount === 0 && (
+                  <p className="mt-1 text-[11px] text-slate-500">Bu kaynaktan henüz sayfa aralıklı ödev verilmemiş.</p>
+                )}
               </div>
 
               {/* Navigation Tabs (Topics vs Teachers vs Assigned Students) */}
