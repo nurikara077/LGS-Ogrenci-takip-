@@ -1515,17 +1515,13 @@ async function handleDataRequest(req: VercelRequest, res: VercelResponse) {
       if (body.action === 'create') {
         const assignment = data;
         if (typeof assignment.studentId !== 'string' || !assignment.studentId.trim()
-          || typeof assignment.resourceId !== 'string' || !assignment.resourceId.trim()
-          || typeof assignment.assignedStartPage !== 'number'
-          || typeof assignment.assignedEndPage !== 'number') {
-          return res.status(400).json({success: false, error: 'studentId, resourceId ve geçerli sayfa aralığı zorunludur.'});
+          || typeof assignment.resourceId !== 'string' || !assignment.resourceId.trim()) {
+          return res.status(400).json({success: false, error: 'studentId ve resourceId zorunludur.'});
         }
         const result = await createStudentResourceBatch(actorId, {
           resourceId: assignment.resourceId,
           studentIds: [assignment.studentId],
           assignment: {
-            assignedStartPage: assignment.assignedStartPage,
-            assignedEndPage: assignment.assignedEndPage,
             ...((typeof assignment.teacherId === 'string' && assignment.teacherId.trim())
               ? {teacherId: assignment.teacherId}
               : typeof assignment.assignedByTeacherId === 'string' && assignment.assignedByTeacherId.trim()
