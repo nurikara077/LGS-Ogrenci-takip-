@@ -111,12 +111,39 @@ export const StudentResourcesView: React.FC = () => {
         <aside className="bg-white rounded-2xl border border-slate-200 p-3 flex gap-2 overflow-x-auto lg:block lg:space-y-2">
           {filteredAssignedResources.length === 0 ? <p className="text-sm text-slate-500">Bu derste atanmış kaynak bulunmuyor.</p> : filteredAssignedResources.map(book => {
             const bookProgress = resourceProgress(book.id);
+            const bookPageCount = Math.max(0, book.totalPages || book.endPage || 0);
+            const assignedPercentage = bookPageCount
+              ? Math.min(100, Math.round(bookProgress.totalCount / bookPageCount * 100))
+              : 0;
+            const completedPercentage = bookProgress.totalCount
+              ? Math.min(100, Math.round(bookProgress.completedCount / bookProgress.totalCount * 100))
+              : 0;
             return <button key={book.id} onClick={() => {setSelectedResourceId(book.id); setSelectedMatrixPage(null);}}
               aria-pressed={activeResource?.id === book.id}
               className={`w-56 shrink-0 lg:w-full text-left rounded-xl p-3 border ${activeResource?.id === book.id ? 'bg-emerald-50 border-emerald-400' : 'border-slate-100 hover:bg-slate-50'}`}>
               <span className="block text-sm font-bold text-slate-900">{book.title}</span>
-              <span className="block mt-2 text-xs text-slate-500">{bookProgress.completedCount} / {bookProgress.totalCount} sayfa · %{bookProgress.percentage}</span>
-              <div className="mt-2 h-1.5 bg-slate-100 rounded-full overflow-hidden"><div className="h-full bg-emerald-500" style={{width:`${bookProgress.percentage}%`}} /></div>
+              <div className="mt-3 grid grid-cols-2 gap-3">
+                <div>
+                  <div className="flex items-center justify-between gap-1 text-[11px]">
+                    <span className="font-semibold text-slate-600">Ödev verilen</span>
+                    <span className="font-bold text-rose-600">%{assignedPercentage}</span>
+                  </div>
+                  <div className="mt-1.5 h-2 bg-slate-100 rounded-full overflow-hidden" role="progressbar" aria-label="Ödev verilen" aria-valuemin={0} aria-valuemax={100} aria-valuenow={assignedPercentage}>
+                    <div className="h-full bg-rose-500 rounded-full" style={{width:`${assignedPercentage}%`}} />
+                  </div>
+                  <div className="mt-1 text-[10px] text-slate-500">{bookProgress.totalCount} / {bookPageCount} sayfa</div>
+                </div>
+                <div>
+                  <div className="flex items-center justify-between gap-1 text-[11px]">
+                    <span className="font-semibold text-slate-600">Yapılan</span>
+                    <span className="font-bold text-emerald-700">%{completedPercentage}</span>
+                  </div>
+                  <div className="mt-1.5 h-2 bg-slate-100 rounded-full overflow-hidden" role="progressbar" aria-label="Yapılan" aria-valuemin={0} aria-valuemax={100} aria-valuenow={completedPercentage}>
+                    <div className="h-full bg-emerald-500 rounded-full" style={{width:`${completedPercentage}%`}} />
+                  </div>
+                  <div className="mt-1 text-[10px] text-slate-500">{bookProgress.completedCount} / {bookProgress.totalCount} sayfa</div>
+                </div>
+              </div>
             </button>;
           })}
         </aside>
