@@ -1049,7 +1049,7 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({ initialSelectedStu
               {detailTab === 'assignments' && (
                 <div className="space-y-4">
                   <section className="rounded-xl border border-slate-200 p-4 space-y-2">
-                      <h3 className="font-bold text-slate-800 text-sm">Sınıf Kaynak Atamaları</h3>
+                      <h3 className="font-bold text-slate-800 text-sm">Sınıf ve Bireysel Kaynak Atamaları</h3>
                       {classAssignments.length === 0 && classResourceAssignmentsStatus === 'FAILED' ? (
                         <p className="text-xs text-rose-600">Sınıf atamaları yüklenemedi. Lütfen sayfayı yenileyin.</p>
                       ) : classAssignments.length === 0 && classResourceAssignmentsStatus !== 'READY' ? (
@@ -1074,6 +1074,28 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({ initialSelectedStu
                           )}
                         </div>
                       ))}
+                      {assignedList.length > 0 && (
+                        <div className="mt-3 space-y-2 border-t border-slate-100 pt-3">
+                          <h4 className="text-xs font-semibold text-slate-700">Tekil Öğrenci Atamaları</h4>
+                          {assignedList.map((assignment) => {
+                            const student = studentProfiles.find((item) => item.id === assignment.studentId);
+                            const studentName = users.find((item) => item.id === student?.userId)?.fullName || 'Öğrenci';
+                            const studentClass = classes.find((item) => item.id === student?.classId);
+                            const targetLabel = studentClass
+                              ? `Tek öğrenci: ${studentName} (${studentClass.name})`
+                              : `Özel öğrenci: ${studentName}`;
+
+                            return (
+                              <div key={`individual-${assignment.id}`} className="flex items-center justify-between gap-3 text-xs">
+                                <span className="font-medium text-slate-700">{targetLabel}</span>
+                                <span className="shrink-0 text-slate-500">
+                                  Sayfa {assignment.assignedStartPage}–{assignment.assignedEndPage}
+                                </span>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      )}
                     </section>
                   <div className="flex items-center justify-between">
                     <div>
