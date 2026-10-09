@@ -61,12 +61,16 @@ export const StudentResourcesView: React.FC = () => {
   };
   const resourceHomeworkProgress = (resourceId: string) => {
     const book = resources.find(item => item.id === resourceId);
-    if (!book) return {assignedCount:0, completedCount:0, totalBookPages:0, assignedPercentage:0, completedPercentage:0};
+    if (!book) return {
+      assignedCount:0, completedCount:0, verifiedCount:0, pendingCount:0,
+      totalBookPages:0, assignedPercentage:0, completedPercentage:0,
+      verifiedPercentage:0, pendingPercentage:0,
+    };
 
     const firstBookPage = Math.max(1, Math.floor(book.startPage || 1));
     const lastBookPage = Math.max(firstBookPage, Math.floor(book.endPage || book.totalPages || firstBookPage));
     const assignedPages = new Set<number>();
-    const completedPages = new Set<number>();
+    const submittedPages = new Set<number>();
     const addRange = (target: Set<number>, startPage?: number, endPage?: number) => {
       if (!Number.isFinite(startPage) || !Number.isFinite(endPage)) return;
       const first = Math.max(firstBookPage, Math.floor(Math.min(startPage!, endPage!)));
@@ -74,36 +78,60 @@ export const StudentResourcesView: React.FC = () => {
       for (let page = first; page <= last; page++) target.add(page);
     };
 
-    // A direct book assignment is an explicit page scope.
+    // An individual book assignment has an explicit page scope.
     const directAssignment = myAssignedBooks.find(item => item.resourceId === resourceId);
     if (directAssignment) addRange(assignedPages, directAssignment.assignedStartPage, directAssignment.assignedEndPage);
 
-    // Page-based daily tasks are the homework actually assigned. A page is counted once,
-    // even when several tasks overlap or assign it again.
-    for (const task of dailyTasks) {
-      if (task.isDeleted || task.studentId !== studentId) continue;
+    // Count actual page homework as a unique page union; overlapping tasks do not inflate the total.
+    const homeworkTasks = dailyTasks.filter(task => {
+      if (task.isDeleted || task.studentId !== studentId) return false;
       const topicResourceId = resourceTopics.find(topic => topic.id === task.resourceTopicId)?.resourceId;
-      if ((task.resourceId || topicResourceId) !== resourceId) continue;
-      addRange(assignedPages, task.startPage, task.endPage);
-    }
+      return (task.resourceId || topicResourceId) === resourceId
+        && Number.isFinite(task.startPage) && Number.isFinite(task.endPage);
+    });
+    const rangedTasks = homeworkTasks.map(task => ({
+      task,
+      first: Math.max(firstBookPage, Math.floor(Math.min(task.startPage!, task.endPage!))),
+      last: Math.min(lastBookPage, Math.floor(Math.max(task.startPage!, task.endPage!))),
+    })).filter(item => item.first <= item.last);
+    rangedTasks.forEach(item => addRange(assignedPages, item.first, item.last));
 
-    // Count only work recorded on pages that were assigned for this resource.
-    for (const page of getResourceProgress(studentId, resourceId).completedPages) completedPages.add(page);
+    // Saved completion records remain pending until their task is approved.
+    for (const page of getResourceProgress(studentId, resourceId).completedPages) submittedPages.add(page);
     for (const record of studyRecords) {
       if (record.isDeleted || record.studentId !== studentId || record.resourceId !== resourceId) continue;
       if (record.dailyTaskId && dailyTasks.some(task => task.id === record.dailyTaskId && task.isDeleted)) continue;
-      addRange(completedPages, record.completedStartPage, record.completedEndPage);
+      addRange(submittedPages, record.completedStartPage, record.completedEndPage);
     }
 
-    const completedAssignedCount = Array.from(completedPages).filter(page => assignedPages.has(page)).length;
+    let verifiedCount = 0;
+    let pendingCount = 0;
+    for (const page of assignedPages) {
+      const pageTasks = rangedTasks.filter(item => page >= item.first && page <= item.last).map(item => item.task);
+      if (pageTasks.some(task => task.verificationStatus === 'VERIFIED')) {
+        verifiedCount++;
+        continue;
+      }
+      if (pageTasks.some(task => task.verificationStatus === 'REJECTED')) continue;
+      const awaitingApproval = pageTasks.some(task => task.isCompleted) || submittedPages.has(page);
+      if (awaitingApproval) pendingCount++;
+    }
+
     const assignedCount = assignedPages.size;
+    const completedCount = verifiedCount + pendingCount;
     const totalBookPages = Math.max(0, book.totalPages || (lastBookPage - firstBookPage + 1));
+    const verifiedPercentage = assignedCount ? Math.min(100, Math.round(verifiedCount / assignedCount * 100)) : 0;
+    const pendingPercentage = assignedCount ? Math.min(100 - verifiedPercentage, Math.round(pendingCount / assignedCount * 100)) : 0;
     return {
       assignedCount,
-      completedCount: completedAssignedCount,
+      completedCount,
+      verifiedCount,
+      pendingCount,
       totalBookPages,
       assignedPercentage: totalBookPages ? Math.min(100, Math.round(assignedCount / totalBookPages * 100)) : 0,
-      completedPercentage: assignedCount ? Math.min(100, Math.round(completedAssignedCount / assignedCount * 100)) : 0,
+      completedPercentage: assignedCount ? Math.min(100, Math.round(completedCount / assignedCount * 100)) : 0,
+      verifiedPercentage,
+      pendingPercentage,
     };
   };
 
@@ -159,7 +187,9 @@ export const StudentResourcesView: React.FC = () => {
         <aside className="bg-white rounded-2xl border border-slate-200 p-3 flex gap-2 overflow-x-auto lg:block lg:space-y-2">
           {filteredAssignedResources.length === 0 ? <p className="text-sm text-slate-500">Bu derste atanmış kaynak bulunmuyor.</p> : filteredAssignedResources.map(book => {
             const homeworkProgress = resourceHomeworkProgress(book.id);
-            const {assignedPercentage, completedPercentage, assignedCount, completedCount, totalBookPages} = homeworkProgress;
+            const {assignedPercentage, completedPercentage, assignedCount, completedCount, totalBookPages, verifiedCount, pendingCount, verifiedPercentage, pendingPercentage} = homeworkProgress;
+            const completionLabel = pendingCount > 0 ? 'Onay bekliyor' : verifiedCount > 0 ? 'Yapıldı' : 'Yapılan';
+            const completionLabelColor = pendingCount > 0 ? 'text-amber-600' : verifiedCount > 0 ? 'text-emerald-700' : 'text-slate-600';
             return <button key={book.id} onClick={() => {setSelectedResourceId(book.id); setSelectedMatrixPage(null);}}
               aria-pressed={activeResource?.id === book.id}
               className={`w-56 shrink-0 lg:w-full text-left rounded-xl p-3 border ${activeResource?.id === book.id ? 'bg-emerald-50 border-emerald-400' : 'border-slate-100 hover:bg-slate-50'}`}>
@@ -177,13 +207,14 @@ export const StudentResourcesView: React.FC = () => {
                 </div>
                 <div>
                   <div className="flex items-center justify-between gap-1 text-[11px]">
-                    <span className="font-semibold text-slate-600">Yapılan</span>
-                    <span className="font-bold text-emerald-700">%{completedPercentage}</span>
+                    <span className={'font-semibold ' + completionLabelColor}>{completionLabel}</span>
+                    <span className={'font-bold ' + completionLabelColor}>%{completedPercentage}</span>
                   </div>
-                  <div className="mt-1.5 h-2 bg-slate-100 rounded-full overflow-hidden" role="progressbar" aria-label="Yapılan" aria-valuemin={0} aria-valuemax={100} aria-valuenow={completedPercentage}>
-                    <div className="h-full bg-emerald-500 rounded-full" style={{width:`${completedPercentage}%`}} />
+                  <div className="mt-1.5 h-2 bg-slate-100 rounded-full overflow-hidden flex" role="progressbar" aria-label={completionLabel} aria-valuemin={0} aria-valuemax={100} aria-valuenow={completedPercentage}>
+                    <div className="h-full bg-emerald-500" style={{width: verifiedPercentage + '%'}} />
+                    <div className="h-full bg-amber-500" style={{width: pendingPercentage + '%'}} />
                   </div>
-                  <div className="mt-1 text-[10px] text-slate-500">{completedCount} / {assignedCount} sayfa</div>
+                  <div className="mt-1 text-[10px] text-slate-500">{completedCount} / {assignedCount} sayfa{pendingCount > 0 ? ' · ' + pendingCount + ' onay bekliyor' : ''}</div>
                 </div>
               </div>
             </button>;
