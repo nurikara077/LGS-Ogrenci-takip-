@@ -29,7 +29,13 @@ export const StudentResourcesView: React.FC = () => {
     ...dailyTasks.filter(task => task.studentId === studentId && !task.isDeleted).map(task => task.resourceId)]);
   const assignedResources = resources.filter(book => visibleIds.has(book.id) && !book.isDeleted && !book.isArchived && book.status !== 'ARCHIVED');
   const [selectedSubjectFilter, setSelectedSubjectFilter] = useState('ALL');
-  const filteredAssignedResources = assignedResources.filter(book => selectedSubjectFilter === 'ALL' || book.subjectId === selectedSubjectFilter);
+  const historySocialSubjects = subjects.filter(subject => { const name = subject.name.toLocaleLowerCase('tr-TR'); return (name.includes('sosyal') && name.includes('bilgi')) || name.includes('inkılap') || name.includes('inklap'); });
+  const subjectFilterOptions = [
+    ...(historySocialSubjects.length ? [{ id: 'HISTORY_SOCIAL', name: 'İnkılap Tarihi / Sosyal Bilgiler', colorHex: historySocialSubjects[0].colorHex, subjectIds: historySocialSubjects.map(subject => subject.id) }] : []),
+    ...subjects.filter(subject => !historySocialSubjects.some(historySubject => historySubject.id === subject.id)).map(subject => ({...subject, subjectIds: [subject.id]})),
+  ];
+  const selectedSubjectOption = subjectFilterOptions.find(option => option.id === selectedSubjectFilter);
+  const filteredAssignedResources = assignedResources.filter(book => selectedSubjectFilter === 'ALL' || selectedSubjectOption?.subjectIds.includes(book.subjectId));
   const [selectedResourceId, setSelectedResourceId] = useState<string>(
     assignedResources[0]?.id || ''
   );
@@ -90,9 +96,9 @@ export const StudentResourcesView: React.FC = () => {
             className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${selectedSubjectFilter === 'ALL' ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}`}>
             Tümü ({assignedResources.length})
           </button>
-          {subjects.map(subject => {
-            const count = assignedResources.filter(book => book.subjectId === subject.id).length;
-            return <button type="button" key={subject.id} onClick={() => {setSelectedSubjectFilter(subject.id); const firstBook = assignedResources.find(book => book.subjectId === subject.id); if (firstBook) setSelectedResourceId(firstBook.id);}}
+          {subjectFilterOptions.map(subject => {
+            const count = assignedResources.filter(book => subject.subjectIds.includes(book.subjectId)).length;
+            return <button type="button" key={subject.id} onClick={() => {setSelectedSubjectFilter(subject.id); const firstBook = assignedResources.find(book => subject.subjectIds.includes(book.subjectId)); if (firstBook) setSelectedResourceId(firstBook.id);}}
               aria-pressed={selectedSubjectFilter === subject.id}
               className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors inline-flex items-center gap-1.5 ${selectedSubjectFilter === subject.id ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}`}>
               <span className="w-2 h-2 rounded-full" style={{backgroundColor:subject.colorHex || '#2563EB'}} />
