@@ -800,9 +800,6 @@ async function handleDataRequest(req: VercelRequest, res: VercelResponse) {
     }
 
     const assignment = data.assignment as Record<string, unknown>;
-    if (typeof assignment.assignedStartPage !== 'number' || typeof assignment.assignedEndPage !== 'number') {
-      return res.status(400).json({success: false, error: 'Atanan başlangıç ve bitiş sayfaları zorunludur.'});
-    }
     if (
       (assignment.targetDate !== undefined && assignment.targetDate !== null && typeof assignment.targetDate !== 'string')
       || (assignment.dailyQuestionTarget !== undefined
@@ -817,8 +814,6 @@ async function handleDataRequest(req: VercelRequest, res: VercelResponse) {
         resourceId: data.resourceId,
         studentIds: data.studentIds,
         assignment: {
-          assignedStartPage: assignment.assignedStartPage,
-          assignedEndPage: assignment.assignedEndPage,
           targetDate: typeof assignment.targetDate === 'string' ? assignment.targetDate : undefined,
           dailyQuestionTarget: typeof assignment.dailyQuestionTarget === 'number'
             ? assignment.dailyQuestionTarget
