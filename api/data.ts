@@ -1003,14 +1003,18 @@ async function handleDataRequest(req: VercelRequest, res: VercelResponse) {
             || typeof data.title !== 'string'
             || typeof data.publisher !== 'string'
             || typeof data.totalPages !== 'number'
+            || typeof data.startPage !== 'number'
+            || typeof data.endPage !== 'number'
           ) {
-            return res.status(400).json({success: false, error: 'subjectId, title, publisher ve totalPages zorunludur.'});
+            return res.status(400).json({success: false, error: 'subjectId, title, publisher, totalPages, startPage ve endPage zorunludur.'});
           }
           const resource = await createResource(actorId, {
             subjectId: data.subjectId,
             title: data.title,
             publisher: data.publisher,
             totalPages: data.totalPages,
+            startPage: data.startPage,
+            endPage: data.endPage,
             imageUrl: typeof data.imageUrl === 'string' ? data.imageUrl : undefined,
           });
           const topics = Array.isArray(data.topics) ? data.topics : [];
@@ -1047,6 +1051,8 @@ async function handleDataRequest(req: VercelRequest, res: VercelResponse) {
             title: typeof data.title === 'string' ? data.title : undefined,
             publisher: typeof data.publisher === 'string' ? data.publisher : undefined,
             totalPages: typeof data.totalPages === 'number' ? data.totalPages : undefined,
+            startPage: typeof data.startPage === 'number' ? data.startPage : undefined,
+            endPage: typeof data.endPage === 'number' ? data.endPage : undefined,
             imageUrl: typeof data.imageUrl === 'string' ? data.imageUrl : undefined,
           });
           return res.status(200).json({success: true, data: {resource}});
