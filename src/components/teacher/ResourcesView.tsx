@@ -58,7 +58,7 @@ function getResourceHomeworkCoverage(
     for (let page = first; page <= last; page++) assignedPages.add(page);
   }
 
-  const totalBookPages = Math.max(0, resource.totalPages || (lastBookPage - firstBookPage + 1));
+  const totalBookPages = Math.max(0, lastBookPage - firstBookPage + 1);
   const assignedPageCount = assignedPages.size;
   return {
     assignedPageCount,
