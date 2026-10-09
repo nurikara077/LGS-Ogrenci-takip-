@@ -32,8 +32,6 @@ export type CreateStudentResourceBatchInput = {
   resourceId: string;
   studentIds: string[];
   assignment: {
-    assignedStartPage: number;
-    assignedEndPage: number;
     teacherId?: string | null;
     targetDate?: string;
     dailyQuestionTarget?: number;
@@ -480,12 +478,7 @@ export async function createStudentResourceBatch(
   const studentIds = Array.from(new Set(input.studentIds.map((id) => requiredId(id, 'studentId'))));
   if (studentIds.length === 0) throw new Error('At least one studentId is required.');
 
-  const startPage = optionalInteger(input.assignment.assignedStartPage, 'assignedStartPage', 1);
-  const endPage = optionalInteger(input.assignment.assignedEndPage, 'assignedEndPage', 1);
-  if (startPage === null || endPage === null || endPage < startPage) {
-    throw new Error('A valid assigned page range is required.');
-  }
-  const targetDate = optionalDate(input.assignment.targetDate);
+   const targetDate = optionalDate(input.assignment.targetDate);
   const dailyQuestionTarget = optionalInteger(input.assignment.dailyQuestionTarget, 'dailyQuestionTarget', 0);
   const description = optionalText(input.assignment.description, 'description');
   const teacherId = input.assignment.teacherId == null
@@ -501,7 +494,7 @@ export async function createStudentResourceBatch(
       .in('id', studentIds),
     supabase
       .from('resources')
-      .select('id,organization_id,is_archived,is_deleted')
+      .select('id,organization_id,start_page,end_page,total_pages,is_archived,is_deleted')
       .eq('id', resourceId)
       .eq('organization_id', actor.organizationId)
       .maybeSingle(),
@@ -546,6 +539,11 @@ export async function createStudentResourceBatch(
   }
   if (resource.is_archived !== false || resource.is_deleted !== false) {
     throw new Error('Inactive or deleted resources cannot be assigned.');
+  }
+  const startPage = optionalInteger(resource.start_page, 'resource.start_page', 1);
+  const endPage = optionalInteger(resource.end_page, 'resource.end_page', 1);
+  if (startPage === null || endPage === null || endPage < startPage) {
+    throw new Error('The resource has no valid database page range.');
   }
   if (teacherId) {
     if (teacherResult.error) {
