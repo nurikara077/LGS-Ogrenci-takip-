@@ -246,7 +246,9 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({ initialSelectedStu
     const matchesSearch = r.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
       r.publisher.toLowerCase().includes(searchQuery.toLowerCase());
     if (!matchesSearch) return false;
-    if (selectedSubjectFilter !== 'ALL' && !selectedSubjectOption?.subjectIds.includes(r.subjectId)) return false;
+    if (currentUser.role !== 'TEACHER'
+      && selectedSubjectFilter !== 'ALL'
+      && !selectedSubjectOption?.subjectIds.includes(r.subjectId)) return false;
     return true;
   });
 
@@ -662,6 +664,7 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({ initialSelectedStu
         )}
       </div>
 
+      {currentUser.role !== 'TEACHER' && (
       <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs">
         <div className="flex flex-wrap items-center gap-2" aria-label="Derse göre kaynakları filtrele">
           <button
@@ -693,6 +696,7 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({ initialSelectedStu
           })}
         </div>
       </div>
+      )}
 
       {/* Main 2-Column Layout */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
