@@ -184,7 +184,7 @@ export const StudentResourcesView: React.FC = () => {
         </div>
       </div>
       <div className="grid grid-cols-1 lg:grid-cols-[280px_minmax(0,1fr)] gap-6 items-start">
-        <aside className="bg-white rounded-2xl border border-slate-200 p-3 flex gap-2 overflow-x-auto lg:block lg:space-y-2">
+        <aside className="bg-white rounded-2xl border border-slate-200 p-3 flex gap-2 overflow-x-auto lg:block lg:space-y-2 lg:h-[calc(100vh-360px)] lg:overflow-y-auto lg:overflow-x-hidden">
           {filteredAssignedResources.length === 0 ? <p className="text-sm text-slate-500">Bu derste atanmış kaynak bulunmuyor.</p> : filteredAssignedResources.map(book => {
             const homeworkProgress = resourceHomeworkProgress(book.id);
             const {assignedPercentage, completedPercentage, assignedCount, completedCount, totalBookPages, verifiedCount, pendingCount, verifiedPercentage, pendingPercentage} = homeworkProgress;
