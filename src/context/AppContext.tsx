@@ -977,6 +977,8 @@ export function buildResourceCreatePayload(data: {
   title: string;
   publisher: string;
   totalPages: number;
+  startPage: number;
+  endPage: number;
   topics?: {title: string; startPage: number; endPage: number}[];
 }): Record<string, unknown> {
   return {
@@ -984,6 +986,8 @@ export function buildResourceCreatePayload(data: {
     title: data.title,
     publisher: data.publisher,
     totalPages: data.totalPages,
+    startPage: data.startPage,
+    endPage: data.endPage,
     imageUrl: undefined,
     topics: (data.topics || []).map((topic, index) => ({
       title: topic.title,
@@ -2385,6 +2389,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       title: updates.title ?? res.title,
       publisher: updates.publisher ?? res.publisher,
       totalPages: updates.totalPages ?? res.totalPages,
+      startPage: updates.startPage ?? res.startPage,
+      endPage: updates.endPage ?? res.endPage,
       imageUrl: updates.imageUrl ?? res.imageUrl,
     });
     const persistedResource = result.resource as Resource;
@@ -3029,8 +3035,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
 
     assertAssignmentStudent(currentUser, studentProfiles.find((s) => s.id === studentId), users);
-    const sStart = startPage ?? (res?.startPage || 1);
-    const sEnd = endPage ?? (res?.endPage || res?.totalPages || 100);
+    const sStart = res.startPage;
+    const sEnd = res.endPage;
 
     const assignmentData = {
       ...metadata,
@@ -3112,8 +3118,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
     const uniqueStudentIds = Array.from(new Set(studentIds));
     uniqueStudentIds.forEach((id) => assertAssignmentStudent(currentUser, studentProfiles.find((s) => s.id === id), users));
-    const sStart = options.startPage ?? (res.startPage || 1);
-    const sEnd = options.endPage ?? (res.endPage || res.totalPages || 100);
+    const sStart = res.startPage;
+    const sEnd = res.endPage;
     const assignmentData = {
       ...metadata,
       assignedStartPage: Math.min(sStart, sEnd),
