@@ -7,6 +7,7 @@ import { ResourceTopic } from '../../types';
 import {studentPageStatus} from '../../utils/studentPageStatus';
 import {studentMatrixSummary} from '../../utils/studentMatrixSummary';
 import { getLocalToday } from '../../utils/dateUtils';
+import {resolveResourcePageRange} from '../../utils/resourcePageRange';
 
 export const StudentResourcesView: React.FC = () => {
   const { 
@@ -58,12 +59,12 @@ export const StudentResourcesView: React.FC = () => {
 
   const resourceRange = (resourceId: string) => {
     const book = resources.find(item => item.id === resourceId);
-    const firstUnit = resourceTopics.filter(topic => topic.resourceId === resourceId && topic.startPage > 0)
-      .sort((a,b) => a.orderIndex - b.orderIndex || a.startPage - b.startPage)[0];
     const assignment = myAssignedBooks.find(item => item.resourceId === resourceId);
-    const bookStart = firstUnit?.startPage || book?.startPage || 1;
-    return {first:Math.max(bookStart, assignment?.assignedStartPage || bookStart),
-      last:assignment?.assignedEndPage || book?.endPage || book?.totalPages || bookStart};
+    if (assignment && assignment.assignedStartPage >= 1 && assignment.assignedEndPage >= assignment.assignedStartPage) {
+      return {first: assignment.assignedStartPage, last: assignment.assignedEndPage};
+    }
+    const range = book ? resolveResourcePageRange(book, resourceTopics.filter(topic => topic.resourceId === resourceId)) : null;
+    return range ? {first: range.startPage, last: range.endPage} : {first: 1, last: 0};
   };
   const resourceHomeworkProgress = (resourceId: string) => {
     const book = resources.find(item => item.id === resourceId);
@@ -182,7 +183,7 @@ export const StudentResourcesView: React.FC = () => {
               </div>
               <h2 className="text-lg font-bold text-slate-900 mt-1">{activeResource.title}</h2>
               <div className="text-xs text-slate-500 mt-0.5 flex items-center gap-2 flex-wrap">
-                <span>Atanan Aralık: <strong>Sayfa {activeRange.first} - {activeRange.last}</strong> ({progress.totalCount} Sayfa)</span>
+                <span>Atanan Aralık: <strong>{activeRange.last >= activeRange.first ? `Sayfa ${activeRange.first} - ${activeRange.last}` : 'Sayfa aralığı tanımlı değil'}</strong> ({progress.totalCount} Sayfa)</span>
                 <span>•</span>
                 <span className="text-emerald-700 font-semibold">{progress.completedCount} Çözüldü</span>
                 <span>•</span>

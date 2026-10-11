@@ -2948,7 +2948,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       const s = Math.min(r.completedStartPage!, r.completedEndPage!);
       const e = Math.max(r.completedStartPage!, r.completedEndPage!);
       for (let p = s; p <= e; p++) {
-        if (p >= sr.assignedStartPage && p <= sr.assignedEndPage) {
+        if (sr.assignedStartPage < 1 || sr.assignedEndPage < sr.assignedStartPage
+          || (p >= sr.assignedStartPage && p <= sr.assignedEndPage)) {
           uniquePagesSet.add(p);
         }
       }
@@ -3037,17 +3038,21 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
     assertAssignmentStudent(currentUser, studentProfiles.find((s) => s.id === studentId), users);
     const range = resolveResourcePageRange(res, resourceTopics.filter(topic => topic.resourceId === resourceId));
-    if (!range) throw new Error('Kaynak için geçerli sayfa aralığı tanımlı değil.');
-    const sStart = startPage ?? range.startPage;
-    const sEnd = endPage ?? range.endPage;
-    if (!Number.isInteger(sStart) || !Number.isInteger(sEnd) || sStart < range.startPage || sEnd > range.endPage || sEnd < sStart) {
-      throw new Error(`Atama sayfa aralığı ${range.startPage}-${range.endPage} dışında olamaz.`);
+    const sStart = startPage ?? range?.startPage;
+    const sEnd = endPage ?? range?.endPage;
+    if ((sStart === undefined) !== (sEnd === undefined)
+      || (sStart !== undefined && sEnd !== undefined
+        && (!Number.isInteger(sStart) || !Number.isInteger(sEnd) || sStart < 1 || sEnd < sStart
+          || (range && (sStart < range.startPage || sEnd > range.endPage))))) {
+      throw new Error(range
+        ? `Atama sayfa aralığı ${range.startPage}-${range.endPage} dışında olamaz.`
+        : 'Başlangıç ve bitiş sayfalarını birlikte girin.');
     }
 
     const assignmentData = {
       ...metadata,
-      assignedStartPage: Math.min(sStart, sEnd),
-      assignedEndPage: Math.max(sStart, sEnd),
+      assignedStartPage: sStart === undefined ? 0 : Math.min(sStart, sEnd!),
+      assignedEndPage: sEnd === undefined ? 0 : Math.max(sStart!, sEnd),
       targetDate,
       dailyQuestionTarget,
       description,
@@ -3106,8 +3111,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     resourceId: string,
     studentIds: string[],
     options: {
-      startPage: number;
-      endPage: number;
+      startPage?: number;
+      endPage?: number;
       targetDate?: string;
       dailyQuestionTarget?: number;
       description?: string;
@@ -3125,16 +3130,20 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const uniqueStudentIds = Array.from(new Set(studentIds));
     uniqueStudentIds.forEach((id) => assertAssignmentStudent(currentUser, studentProfiles.find((s) => s.id === id), users));
     const range = resolveResourcePageRange(res, resourceTopics.filter(topic => topic.resourceId === resourceId));
-    if (!range) throw new Error('Kaynak için geçerli sayfa aralığı tanımlı değil.');
-    const sStart = options.startPage;
-    const sEnd = options.endPage;
-    if (!Number.isInteger(sStart) || !Number.isInteger(sEnd) || sStart < range.startPage || sEnd > range.endPage || sEnd < sStart) {
-      throw new Error(`Atama sayfa aralığı ${range.startPage}-${range.endPage} dışında olamaz.`);
+    const sStart = options.startPage ?? range?.startPage;
+    const sEnd = options.endPage ?? range?.endPage;
+    if ((sStart === undefined) !== (sEnd === undefined)
+      || (sStart !== undefined && sEnd !== undefined
+        && (!Number.isInteger(sStart) || !Number.isInteger(sEnd) || sStart < 1 || sEnd < sStart
+          || (range && (sStart < range.startPage || sEnd > range.endPage))))) {
+      throw new Error(range
+        ? `Atama sayfa aralığı ${range.startPage}-${range.endPage} dışında olamaz.`
+        : 'Başlangıç ve bitiş sayfalarını birlikte girin.');
     }
     const assignmentData = {
       ...metadata,
-      assignedStartPage: Math.min(sStart, sEnd),
-      assignedEndPage: Math.max(sStart, sEnd),
+      assignedStartPage: sStart === undefined ? 0 : Math.min(sStart, sEnd!),
+      assignedEndPage: sEnd === undefined ? 0 : Math.max(sStart!, sEnd),
       targetDate: options.targetDate,
       dailyQuestionTarget: options.dailyQuestionTarget,
       description: options.description,
@@ -3401,9 +3410,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           };
         }
 
-        const scopeStartPage = studentRes?.assignedStartPage ?? res.startPage ?? 1;
-        const scopeEndPage = studentRes?.assignedEndPage ?? res.endPage ?? res.totalPages ?? 100;
-        if (!taskData.autoExpandScope && (
+        const hasAssignedPageScope = Boolean(studentRes
+          && studentRes.assignedStartPage >= 1
+          && studentRes.assignedEndPage >= studentRes.assignedStartPage);
+        const resourcePageRange = resolveResourcePageRange(res, resourceTopics.filter((topic) => topic.resourceId === res.id));
+        const scopeStartPage = hasAssignedPageScope ? studentRes!.assignedStartPage : resourcePageRange?.startPage;
+        const scopeEndPage = hasAssignedPageScope ? studentRes!.assignedEndPage : resourcePageRange?.endPage;
+        if (!taskData.autoExpandScope && scopeStartPage !== undefined && scopeEndPage !== undefined && (
           taskData.startPage < scopeStartPage || taskData.endPage > scopeEndPage
         )) {
           return {
@@ -4132,7 +4145,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       );
 
       if (studentResource) {
-        if (pStart < studentResource.assignedStartPage || pEnd > studentResource.assignedEndPage) {
+        if (studentResource.assignedStartPage >= 1 && studentResource.assignedEndPage >= studentResource.assignedStartPage
+          && (pStart < studentResource.assignedStartPage || pEnd > studentResource.assignedEndPage)) {
           throw new Error(
             `Girdiğiniz sayfa aralığı (${pStart}-${pEnd}), size atanan kaynak kapsamının (${studentResource.assignedStartPage}-${studentResource.assignedEndPage}) dışındadır!`
           );
@@ -4283,7 +4297,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       );
 
       if (studentResource) {
-        if (pStart < studentResource.assignedStartPage || pEnd > studentResource.assignedEndPage) {
+        if (studentResource.assignedStartPage >= 1 && studentResource.assignedEndPage >= studentResource.assignedStartPage
+          && (pStart < studentResource.assignedStartPage || pEnd > studentResource.assignedEndPage)) {
           throw new Error(
             `Girdiğiniz sayfa aralığı (${pStart}-${pEnd}), size atanan kaynak kapsamının (${studentResource.assignedStartPage}-${studentResource.assignedEndPage}) dışındadır!`
           );
@@ -5028,13 +5043,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       };
     }
 
-    const totalPagesAssigned = Math.max(1, sr.assignedEndPage - sr.assignedStartPage + 1);
+    const hasPageScope = sr.assignedStartPage >= 1 && sr.assignedEndPage >= sr.assignedStartPage;
+    const totalPagesAssigned = hasPageScope ? sr.assignedEndPage - sr.assignedStartPage + 1 : 0;
 
     // Filter completed pages for this student resource within the assigned range
     const pagesForResource = studentCompletedPages.filter(
       (p) =>
         p.studentResourceId === sr.id &&
-        p.pageNumber >= sr.assignedStartPage &&
+        hasPageScope && p.pageNumber >= sr.assignedStartPage &&
         p.pageNumber <= sr.assignedEndPage
     );
 

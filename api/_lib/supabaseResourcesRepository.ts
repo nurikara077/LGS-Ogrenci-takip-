@@ -80,8 +80,8 @@ type ResourceRow = {
 
 function mapResource(row: ResourceRow): Resource {
   const totalPages = row.total_pages ?? 0;
-  const startPage = row.start_page ?? 1;
-  const endPage = row.end_page ?? totalPages;
+  const startPage = row.start_page ?? 0;
+  const endPage = row.end_page ?? 0;
   const isArchived = row.is_archived;
   return {
     id: row.id,

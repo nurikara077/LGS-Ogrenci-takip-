@@ -15,14 +15,7 @@ describe('resolveResourcePageRange', () => {
     ])).toEqual({startPage: 7, endPage: 32, source: 'topics'});
   });
 
-  it('uses totalPages as a page count only when explicit range and topics are unavailable', () => {
-    expect(resolveResourcePageRange({startPage: 5, endPage: 0, totalPages: 20}, []))
-      .toEqual({startPage: 5, endPage: 24, source: 'totalPages'});
-    expect(resolveResourcePageRange({startPage: 0, endPage: 0, totalPages: 20}, []))
-      .toEqual({startPage: 1, endPage: 20, source: 'totalPages'});
-  });
-
-  it('returns null rather than inventing a range when no reliable page data exists', () => {
-    expect(resolveResourcePageRange({startPage: 1, endPage: 0, totalPages: 0}, [])).toBeNull();
+  it('returns null when only a page count exists rather than inventing page numbers', () => {
+    expect(resolveResourcePageRange({startPage: 1, endPage: 0, totalPages: 20}, [])).toBeNull();
   });
 });

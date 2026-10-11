@@ -413,6 +413,25 @@ describe('Supabase student resource assignment batches', () => {
       .toMatchObject([{assigned_start_page: 7, assigned_end_page: 32}]);
   });
 
+  it('assigns a resource without page numbers when neither its range nor topics have pages', async () => {
+    queueValidTargets(['student-1'], [], {start_page: 0, end_page: 0, total_pages: 20});
+    enqueue('resource_topics', 'await', {data: [], error: null});
+    queueActiveAssignments([]);
+    enqueue('student_resource_assignments', 'await', {
+      data: [row('student-1', {assigned_start_page: 0, assigned_end_page: 0})],
+      error: null,
+    });
+    const request = input(['student-1']);
+    request.assignment.assignedStartPage = 0;
+    request.assignment.assignedEndPage = 0;
+
+    const result = await createStudentResourceBatch('session-admin', request);
+
+    expect(result.createdAssignments[0]).toMatchObject({assignedStartPage: 0, assignedEndPage: 0});
+    expect(calls.find((call) => call.table === 'student_resource_assignments' && call.method === 'insert')?.args[0])
+      .toMatchObject([{assigned_start_page: 0, assigned_end_page: 0}]);
+  });
+
   it('creates one bulk insert for multiple students and skips an existing active duplicate', async () => {
     queueValidTargets(['student-1', 'student-2']);
     queueActiveAssignments([row('student-1', {assigned_end_page: 12})]);

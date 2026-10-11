@@ -3,15 +3,15 @@ import type {Resource, ResourceTopic} from '../types.js';
 export type ResolvedResourcePageRange = {
   startPage: number;
   endPage: number;
-  source: 'resource' | 'topics' | 'totalPages';
+  source: 'resource' | 'topics';
 };
 
 /**
  * Canonical range rule for a resource:
  * 1. Use its explicit database range when valid.
  * 2. Otherwise use the full span of valid topic ranges.
- * 3. Otherwise treat totalPages as a count starting at a valid startPage (or 1).
- * Return null when there is no reliable page information; callers must block assignment.
+ * Return null when no actual page numbers are available. totalPages is a count,
+ * so it must not be used to invent a page interval.
  */
 export function resolveResourcePageRange(
   resource: Pick<Resource, 'startPage' | 'endPage' | 'totalPages'>,
@@ -31,11 +31,6 @@ export function resolveResourcePageRange(
       endPage: Math.max(...validTopics.map(topic => topic.endPage)),
       source: 'topics',
     };
-  }
-
-  if (Number.isInteger(resource.totalPages) && resource.totalPages > 0) {
-    const countStart = Number.isInteger(startPage) && startPage >= 1 ? startPage : 1;
-    return {startPage: countStart, endPage: countStart + resource.totalPages - 1, source: 'totalPages'};
   }
 
   return null;

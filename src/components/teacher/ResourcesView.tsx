@@ -513,10 +513,6 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({ initialSelectedStu
       return;
     }
 
-    if (!activeResourcePageRange) {
-      setErrorMessage('Bu kaynak için geçerli sayfa aralığı yok. Önce kitap sayfalarını veya konu aralıklarını düzeltin.');
-      return;
-    }
     setIsAssigning(true);
     try {
       const student = studentProfiles.find((item) => item.id === selectedStudentIds[0]);
@@ -528,8 +524,10 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({ initialSelectedStu
         return;
       }
       const result = await assignResourceToMultipleStudents(activeRes.id, selectedStudentIds, {
-        startPage: activeResourcePageRange.startPage,
-        endPage: activeResourcePageRange.endPage,
+        ...(activeResourcePageRange ? {
+          startPage: activeResourcePageRange.startPage,
+          endPage: activeResourcePageRange.endPage,
+        } : {}),
         targetDate: assignTargetDate || undefined,
         dailyQuestionTarget: assignDailyTarget ? Number(assignDailyTarget) : undefined,
         description: assignDescription.trim() || undefined,
@@ -1136,7 +1134,9 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({ initialSelectedStu
                               <div key={`individual-${assignment.id}`} className="flex items-center justify-between gap-3 text-xs">
                                 <span className="font-medium text-slate-700">{targetLabel}</span>
                                 <span className="shrink-0 text-slate-500">
-                                  Sayfa {assignment.assignedStartPage}–{assignment.assignedEndPage}
+                                  {assignment.assignedStartPage >= 1 && assignment.assignedEndPage >= assignment.assignedStartPage
+                                    ? `Sayfa ${assignment.assignedStartPage}–${assignment.assignedEndPage}`
+                                    : 'Sayfa aralığı yok'}
                                 </span>
                               </div>
                             );
@@ -1183,7 +1183,7 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({ initialSelectedStu
 
                         // Generate page matrix array
                         const matrixPages: number[] = [];
-                        for (let p = sr.assignedStartPage; p <= sr.assignedEndPage; p++) {
+                        for (let p = sr.assignedStartPage; sr.assignedStartPage >= 1 && p <= sr.assignedEndPage; p++) {
                           matrixPages.push(p);
                         }
 
@@ -1876,8 +1876,7 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({ initialSelectedStu
                 <p className="text-[11px] text-slate-500">
                   {activeResourcePageRange?.source === 'resource' && 'Kaynak kaydındaki geçerli başlangıç ve bitiş sayfası kullanılıyor.'}
                   {activeResourcePageRange?.source === 'topics' && 'Kaynak aralığı geçersiz; tanımlı konuların en küçük ve en büyük sayfaları kullanılıyor.'}
-                  {activeResourcePageRange?.source === 'totalPages' && 'Geçerli konu aralığı yok; başlangıç sayfası ve toplam sayfa adedinden hesaplandı.'}
-                  {!activeResourcePageRange && 'Kaynakta geçerli aralık, konu veya toplam sayfa adedi yok. Atama için önce kaynağı düzeltin.'}
+                  {!activeResourcePageRange && 'No page numbers are stored for this resource. The scope will stay blank, but you can still assign it.'}
                 </p>
 
                 <div className="grid grid-cols-2 gap-3">
@@ -1970,7 +1969,6 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({ initialSelectedStu
                   type="submit"
                   disabled={
                     isAssigning
-                    || (assignmentTarget !== 'class' && !activeResourcePageRange)
                     || (assignmentTarget === 'class' && (
                       !selectedClass
                       || selectedClassAlreadyAssigned

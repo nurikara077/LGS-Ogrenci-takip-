@@ -802,8 +802,9 @@ async function handleDataRequest(req: VercelRequest, res: VercelResponse) {
     const assignment = data.assignment as Record<string, unknown>;
     if (
       ((assignment.assignedStartPage !== undefined || assignment.assignedEndPage !== undefined)
-        && (typeof assignment.assignedStartPage !== 'number' || !Number.isInteger(assignment.assignedStartPage)
-          || typeof assignment.assignedEndPage !== 'number' || !Number.isInteger(assignment.assignedEndPage)))
+        && !((assignment.assignedStartPage === null && assignment.assignedEndPage === null)
+          || (typeof assignment.assignedStartPage === 'number' && Number.isInteger(assignment.assignedStartPage)
+            && typeof assignment.assignedEndPage === 'number' && Number.isInteger(assignment.assignedEndPage))))
       ||
       (assignment.targetDate !== undefined && assignment.targetDate !== null && typeof assignment.targetDate !== 'string')
       || (assignment.dailyQuestionTarget !== undefined

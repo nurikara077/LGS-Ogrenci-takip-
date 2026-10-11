@@ -67,7 +67,8 @@ export const StudyRecordModal: React.FC<StudyRecordModalProps> = ({ isOpen, onCl
       setErrorMessage('Ödevin sayfa kapsamı bulunamadı. Öğretmeninizden ödevi güncellemesini isteyin.'); return;
     }
 
-    if (assignedSr && startPage && endPage) {
+    if (assignedSr && assignedSr.assignedStartPage >= 1
+      && assignedSr.assignedEndPage >= assignedSr.assignedStartPage && startPage && endPage) {
       if (startPage < assignedSr.assignedStartPage || endPage > assignedSr.assignedEndPage) {
         setErrorMessage(
           `Girdiğiniz sayfa aralığı (${startPage} - ${endPage}), size atanan aralık olan Sayfa ${assignedSr.assignedStartPage} - ${assignedSr.assignedEndPage} dışındadır.`
