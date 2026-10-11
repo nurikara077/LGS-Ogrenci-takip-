@@ -1,6 +1,8 @@
-import type {DailyTask, StudyRecord} from '../types';
-export function studentPageStatus(tasks: DailyTask[], records: StudyRecord[], studentId: string, resourceId: string, page: number, today: string) {
-  const matching = tasks.filter(t => !t.isDeleted && t.studentId === studentId && t.resourceId === resourceId && t.startPage != null && t.endPage != null && page >= t.startPage && page <= t.endPage);
+import type {DailyTask, ResourceTopic, StudyRecord} from '../types';
+export function studentPageStatus(tasks: DailyTask[], records: StudyRecord[], studentId: string, resourceId: string, page: number, today: string, topics: ResourceTopic[] = []) {
+  const matching = tasks.filter(t => !t.isDeleted && t.studentId === studentId
+    && (t.resourceId || topics.find(topic => topic.id === t.resourceTopicId)?.resourceId) === resourceId
+    && t.startPage != null && t.endPage != null && page >= Math.min(t.startPage, t.endPage) && page <= Math.max(t.startPage, t.endPage));
   const verified = matching.filter(t => t.verificationStatus === 'VERIFIED');
   const late = verified.some(t => t.status === 'LATE_COMPLETED' || Boolean(t.completionDate && t.completionDate > (t.dueDate || t.taskDate)));
   let color = 'WHITE';
@@ -15,5 +17,5 @@ export function studentPageStatus(tasks: DailyTask[], records: StudyRecord[], st
     RED:['bg-rose-500 text-white','Yapılmadı / Gecikmiş (Kırmızı)'],
     YELLOW:['bg-amber-400 text-amber-950 border border-amber-500','Öğrenci Beyanı / Onay Bekliyor (Sarı)'],
   };
-  return {color,cellClass:styles[color][0],statusText:styles[color][1]};
+  return {color,cellClass:styles[color][0],statusText:styles[color][1],homeworkAssigned:matching.length > 0};
 }
