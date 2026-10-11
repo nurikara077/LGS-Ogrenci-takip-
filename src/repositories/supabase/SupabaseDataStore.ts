@@ -853,6 +853,8 @@ class SupabaseStudentResourceRepository extends SupabaseRepository<StudentResour
         resourceId,
         studentIds,
         assignment: {
+          ...(data.assignedStartPage !== undefined ? {assignedStartPage: data.assignedStartPage} : {}),
+          ...(data.assignedEndPage !== undefined ? {assignedEndPage: data.assignedEndPage} : {}),
           ...((data.teacherId ?? data.assignedByTeacherId)
             ? {teacherId: data.teacherId ?? data.assignedByTeacherId}
             : {}),

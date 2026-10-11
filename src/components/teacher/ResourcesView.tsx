@@ -27,6 +27,7 @@ import {
 import { ClassResourceAssignment, DailyTask, Resource, ResourceDeletionPreview, ResourceTopic, StudentResource } from '../../types';
 import { isResourceVisibleForOrganization, organizationIdsMatch } from '../../utils/organizationUtils';
 import { getTeacherLibraryResources } from '../../utils/teacherLibraryVisibility';
+import {resolveResourcePageRange} from '../../utils/resourcePageRange';
 
 interface ResourcesViewProps {
   initialSelectedStudentId?: string;
@@ -44,8 +45,9 @@ function getResourceHomeworkCoverage(
   dailyTasks: DailyTask[],
   resourceTopics: ResourceTopic[],
 ): {assignedPageCount: number; totalBookPages: number; percentage: number} {
-  const firstBookPage = Math.max(1, Math.floor(resource.startPage || 1));
-  const lastBookPage = Math.max(firstBookPage, Math.floor(resource.endPage || resource.totalPages || firstBookPage));
+  const range = resolveResourcePageRange(resource, resourceTopics.filter(topic => topic.resourceId === resource.id));
+  if (!range) return {assignedPageCount: 0, totalBookPages: 0, percentage: 0};
+  const {startPage: firstBookPage, endPage: lastBookPage} = range;
   const assignedPages = new Set<number>();
 
   for (const task of dailyTasks) {
@@ -227,6 +229,9 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({ initialSelectedStu
   const activeTopics = resourceTopics
     .filter((t) => t.resourceId === activeRes?.id)
     .sort((a, b) => a.orderIndex - b.orderIndex);
+  const activeResourcePageRange = activeRes
+    ? resolveResourcePageRange(activeRes, activeTopics)
+    : null;
   const assignedList = studentResources.filter((sr) => sr.resourceId === activeRes?.id);
   const activeClassAssignments = classResourceAssignments;
   const classAssignments = classResourceAssignments.filter((assignment) => assignment.isActive && assignment.resourceId === activeRes?.id);
@@ -508,6 +513,10 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({ initialSelectedStu
       return;
     }
 
+    if (!activeResourcePageRange) {
+      setErrorMessage('Bu kaynak için geçerli sayfa aralığı yok. Önce kitap sayfalarını veya konu aralıklarını düzeltin.');
+      return;
+    }
     setIsAssigning(true);
     try {
       const student = studentProfiles.find((item) => item.id === selectedStudentIds[0]);
@@ -519,8 +528,8 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({ initialSelectedStu
         return;
       }
       const result = await assignResourceToMultipleStudents(activeRes.id, selectedStudentIds, {
-        startPage: activeRes.startPage,
-        endPage: activeRes.endPage,
+        startPage: activeResourcePageRange.startPage,
+        endPage: activeResourcePageRange.endPage,
         targetDate: assignTargetDate || undefined,
         dailyQuestionTarget: assignDailyTarget ? Number(assignDailyTarget) : undefined,
         description: assignDescription.trim() || undefined,
@@ -1861,16 +1870,22 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({ initialSelectedStu
                   </label>
 
                 </div>
-                <p className="text-xs text-slate-600">Kaynağın veritabanındaki sayfa kapsamı: {activeRes.startPage} – {activeRes.endPage}</p>
+                <p className="text-xs text-slate-600">Kaynağın sayfa aralığı: {activeResourcePageRange ? `${activeResourcePageRange.startPage} – ${activeResourcePageRange.endPage}` : 'Geçerli aralık tanımlı değil'}</p>
+                <p className="text-[11px] text-slate-500">
+                  {activeResourcePageRange?.source === 'resource' && 'Kaynak kaydındaki geçerli başlangıç ve bitiş sayfası kullanılıyor.'}
+                  {activeResourcePageRange?.source === 'topics' && 'Kaynak aralığı geçersiz; tanımlı konuların en küçük ve en büyük sayfaları kullanılıyor.'}
+                  {activeResourcePageRange?.source === 'totalPages' && 'Geçerli konu aralığı yok; başlangıç sayfası ve toplam sayfa adedinden hesaplandı.'}
+                  {!activeResourcePageRange && 'Kaynakta geçerli aralık, konu veya toplam sayfa adedi yok. Atama için önce kaynağı düzeltin.'}
+                </p>
 
                 <div className="grid grid-cols-2 gap-3">
                   <div>
                     <span className="text-[10px] font-semibold text-slate-500">Başlangıç Sayfası</span>
                     <input
                       type="number"
-                      min={activeRes.startPage}
-                      max={activeRes.endPage}
-                      value={activeRes.startPage}
+                      min={activeResourcePageRange?.startPage ?? 1}
+                      max={activeResourcePageRange?.endPage ?? 1}
+                      value={activeResourcePageRange?.startPage ?? ''}
                       readOnly
                       disabled={isAssigning}
                       className="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-sm font-bold text-slate-800"
@@ -1880,9 +1895,9 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({ initialSelectedStu
                     <span className="text-[10px] font-semibold text-slate-500">Bitiş Sayfası</span>
                     <input
                       type="number"
-                      min={activeRes.startPage}
-                      max={activeRes.endPage}
-                      value={activeRes.endPage}
+                      min={activeResourcePageRange?.startPage ?? 1}
+                      max={activeResourcePageRange?.endPage ?? 1}
+                      value={activeResourcePageRange?.endPage ?? ''}
                       readOnly
                       disabled={isAssigning}
                       className="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-sm font-bold text-slate-800"
@@ -1890,7 +1905,7 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({ initialSelectedStu
                   </div>
                 </div>
                 <p className="text-[11px] text-slate-500">
-                  * Seçilen öğrencilerin ilerlemesi yalnızca bu {Math.max(1, activeRes.endPage - activeRes.startPage + 1)} sayfa üzerinden hesaplanacaktır.
+                  * Seçilen öğrencilerin ilerlemesi yalnızca bu {(activeResourcePageRange ? activeResourcePageRange.endPage - activeResourcePageRange.startPage + 1 : 0)} sayfa üzerinden hesaplanacaktır.
                 </p>
               </div>
 
@@ -1953,6 +1968,7 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({ initialSelectedStu
                   type="submit"
                   disabled={
                     isAssigning
+                    || (assignmentTarget !== 'class' && !activeResourcePageRange)
                     || (assignmentTarget === 'class' && (
                       !selectedClass
                       || selectedClassAlreadyAssigned

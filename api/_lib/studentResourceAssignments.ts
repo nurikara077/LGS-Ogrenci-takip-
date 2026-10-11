@@ -7,6 +7,7 @@ import type {
 } from '../../src/types.js';
 import {requireSupabaseActor, requireSupabaseAdminActor, type SupabaseActor} from './supabaseActor.js';
 import {getSupabaseServerClient} from './supabase.js';
+import {resolveResourcePageRange} from '../../src/utils/resourcePageRange.js';
 import {teacherClassRelationsForTeacherRead} from './teacherClassRelations.js';
 import {getAuthorizedTeacherStudentScope} from './supabaseTeacherStudentRelations.js';
 
@@ -32,6 +33,8 @@ export type CreateStudentResourceBatchInput = {
   resourceId: string;
   studentIds: string[];
   assignment: {
+    assignedStartPage?: number;
+    assignedEndPage?: number;
     teacherId?: string | null;
     targetDate?: string;
     dailyQuestionTarget?: number;
@@ -479,6 +482,9 @@ export async function createStudentResourceBatch(
   if (studentIds.length === 0) throw new Error('At least one studentId is required.');
 
    const targetDate = optionalDate(input.assignment.targetDate);
+  if ((input.assignment.assignedStartPage === undefined) !== (input.assignment.assignedEndPage === undefined)) {
+    throw new Error('Both assigned page bounds are required.');
+  }
   const dailyQuestionTarget = optionalInteger(input.assignment.dailyQuestionTarget, 'dailyQuestionTarget', 0);
   const description = optionalText(input.assignment.description, 'description');
   const teacherId = input.assignment.teacherId == null
@@ -540,11 +546,32 @@ export async function createStudentResourceBatch(
   if (resource.is_archived !== false || resource.is_deleted !== false) {
     throw new Error('Inactive or deleted resources cannot be assigned.');
   }
-  const startPage = optionalInteger(resource.start_page, 'resource.start_page', 1);
-  const endPage = optionalInteger(resource.end_page, 'resource.end_page', 1);
-  if (startPage === null || endPage === null || endPage < startPage) {
-    throw new Error('The resource has no valid database page range.');
+  const startPage = typeof resource.start_page === 'number' ? resource.start_page : 0;
+  const endPage = typeof resource.end_page === 'number' ? resource.end_page : 0;
+  const totalPages = typeof resource.total_pages === 'number' ? resource.total_pages : 0;
+  let pageRange = resolveResourcePageRange({startPage, endPage, totalPages: 0});
+  let topics: {startPage: number; endPage: number}[] = [];
+  if (!pageRange) {
+    const {data: topicRows, error: topicError} = await supabase
+      .from('resource_topics')
+      .select('start_page,end_page')
+      .eq('organization_id', actor.organizationId)
+      .eq('resource_id', resourceId);
+    if (topicError) throw new Error('Resource topic page range lookup failed.');
+    topics = (topicRows ?? [])
+      .filter((topic: {start_page?: unknown; end_page?: unknown}) => typeof topic.start_page === 'number' && typeof topic.end_page === 'number')
+      .map((topic: {start_page: number; end_page: number}) => ({startPage: topic.start_page, endPage: topic.end_page}));
+    pageRange = resolveResourcePageRange({startPage, endPage, totalPages}, topics);
   }
+  if (!pageRange) throw new Error('Resource has no valid assigned page range.');
+  const requestedStart = input.assignment.assignedStartPage ?? pageRange.startPage;
+  const requestedEnd = input.assignment.assignedEndPage ?? pageRange.endPage;
+  if (!Number.isInteger(requestedStart) || !Number.isInteger(requestedEnd)
+    || requestedStart < pageRange.startPage || requestedEnd > pageRange.endPage || requestedEnd < requestedStart) {
+    throw new Error('Invalid assigned page range.');
+  }
+  const assignedStartPage = requestedStart;
+  const assignedEndPage = requestedEnd;
   if (teacherId) {
     if (teacherResult.error) {
       logStudentResourceAssignmentFailure('teacher_lookup', teacherResult.error);
@@ -606,8 +633,8 @@ export async function createStudentResourceBatch(
       teacher_id: teacherId,
       assigned_by: actor.id,
       is_active: true,
-      assigned_start_page: startPage,
-      assigned_end_page: endPage,
+      assigned_start_page: assignedStartPage,
+      assigned_end_page: assignedEndPage,
       target_date: targetDate,
       daily_question_target: dailyQuestionTarget,
       description,

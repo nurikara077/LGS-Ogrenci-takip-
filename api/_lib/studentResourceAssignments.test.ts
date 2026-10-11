@@ -95,7 +95,11 @@ const row = (studentId: string, overrides: Record<string, unknown> = {}) => ({
   ...overrides,
 });
 
-function queueValidTargets(studentIds: string[], classIds: string[] = []): void {
+function queueValidTargets(
+  studentIds: string[],
+  classIds: string[] = [],
+  resourceOverrides: Record<string, unknown> = {},
+): void {
   enqueue('students', 'await', {
     data: studentIds.map((id, index) => ({
       id,
@@ -107,7 +111,7 @@ function queueValidTargets(studentIds: string[], classIds: string[] = []): void 
     error: null,
   });
   enqueue('resources', 'maybeSingle', {
-    data: {id: 'resource-1', organization_id: 'org-1', is_archived: false, is_deleted: false},
+    data: {id: 'resource-1', organization_id: 'org-1', start_page: 5, end_page: 25, total_pages: 21, is_archived: false, is_deleted: false, ...resourceOverrides},
     error: null,
   });
   enqueue('users', 'await', {
@@ -389,6 +393,26 @@ describe('Supabase student resource assignment batches', () => {
     });
   });
 
+  it('uses topic bounds when the database resource range is invalid', async () => {
+    queueValidTargets(['student-1'], [], {start_page: 1, end_page: 0, total_pages: 0});
+    enqueue('resource_topics', 'await', {
+      data: [{start_page: 7, end_page: 12}, {start_page: 13, end_page: 16}, {start_page: 25, end_page: 32}],
+      error: null,
+    });
+    queueActiveAssignments([]);
+    enqueue('student_resource_assignments', 'await', {data: [row('student-1', {assigned_start_page: 7, assigned_end_page: 32})], error: null});
+    const request = input(['student-1']);
+    request.assignment.assignedStartPage = 7;
+    request.assignment.assignedEndPage = 32;
+
+    const result = await createStudentResourceBatch('session-admin', request);
+
+    expect(result.createdAssignments[0]).toMatchObject({assignedStartPage: 7, assignedEndPage: 32});
+    expect(calls).toContainEqual({table: 'resource_topics', method: 'eq', args: ['resource_id', 'resource-1']});
+    expect(calls.find((call) => call.table === 'student_resource_assignments' && call.method === 'insert')?.args[0])
+      .toMatchObject([{assigned_start_page: 7, assigned_end_page: 32}]);
+  });
+
   it('creates one bulk insert for multiple students and skips an existing active duplicate', async () => {
     queueValidTargets(['student-1', 'student-2']);
     queueActiveAssignments([row('student-1', {assigned_end_page: 12})]);
@@ -430,7 +454,7 @@ describe('Supabase student resource assignment batches', () => {
   it('rejects a student missing from the organization-scoped students lookup', async () => {
     enqueue('students', 'await', {data: [], error: null});
     enqueue('resources', 'maybeSingle', {
-      data: {id: 'resource-1', organization_id: 'org-1', is_archived: false, is_deleted: false},
+      data: {id: 'resource-1', organization_id: 'org-1', is_archived: false, is_deleted: false, start_page: 5, end_page: 25, total_pages: 21},
       error: null,
     });
 
@@ -455,7 +479,7 @@ describe('Supabase student resource assignment batches', () => {
       error: null,
     });
     enqueue('resources', 'maybeSingle', {
-      data: {id: 'resource-1', organization_id: 'org-1', is_archived: false, is_deleted: false},
+      data: {id: 'resource-1', organization_id: 'org-1', is_archived: false, is_deleted: false, start_page: 5, end_page: 25, total_pages: 21},
       error: null,
     });
 
@@ -476,7 +500,7 @@ describe('Supabase student resource assignment batches', () => {
       error: null,
     });
     enqueue('resources', 'maybeSingle', {
-      data: {id: 'resource-1', organization_id: 'org-1', is_archived: false, is_deleted: false},
+      data: {id: 'resource-1', organization_id: 'org-1', is_archived: false, is_deleted: false, start_page: 5, end_page: 25, total_pages: 21},
       error: null,
     });
 
@@ -497,7 +521,7 @@ describe('Supabase student resource assignment batches', () => {
       error: null,
     });
     enqueue('resources', 'maybeSingle', {
-      data: {id: 'resource-1', organization_id: 'org-1', is_archived: false, is_deleted: false},
+      data: {id: 'resource-1', organization_id: 'org-1', is_archived: false, is_deleted: false, start_page: 5, end_page: 25, total_pages: 21},
       error: null,
     });
     enqueue('users', 'await', {data: [], error: null});
@@ -583,7 +607,7 @@ describe('Supabase student resource assignment batches', () => {
       setup: () => {
         enqueue('students', 'await', {data: null, error: diagnosticDatabaseError});
         enqueue('resources', 'maybeSingle', {
-          data: {id: 'resource-1', organization_id: 'org-1', is_archived: false, is_deleted: false},
+          data: {id: 'resource-1', organization_id: 'org-1', is_archived: false, is_deleted: false, start_page: 5, end_page: 25, total_pages: 21},
           error: null,
         });
       },
@@ -610,7 +634,7 @@ describe('Supabase student resource assignment batches', () => {
           error: null,
         });
         enqueue('resources', 'maybeSingle', {
-          data: {id: 'resource-1', organization_id: 'org-1', is_archived: false, is_deleted: false},
+          data: {id: 'resource-1', organization_id: 'org-1', is_archived: false, is_deleted: false, start_page: 5, end_page: 25, total_pages: 21},
           error: null,
         });
         enqueue('users', 'await', {data: null, error: diagnosticDatabaseError});

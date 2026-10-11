@@ -2,6 +2,7 @@ import {isHomeworkCompleted} from '../utils/homeworkSchedule';
 import {resolveTeacherClassSnapshot} from '../utils/teacherClassSnapshot';
 import {resolveTeacherDirectorySnapshot} from '../utils/teacherDirectorySnapshot';
 import { assertResourceAssignmentAdmin, assignmentMetadata, assertAssignmentStudent, createClassAssignment } from '../utils/resourceAssignmentPolicy';
+import {resolveResourcePageRange} from '../utils/resourcePageRange';
 import type { ClassResourceAssignment } from '../types';
 import {sessionScopeKey, SessionGeneration, SESSION_CHANGE_KEY, listenSessionChanges} from '../utils/sessionScope';
 import React, { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
@@ -3019,8 +3020,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const assignResourceToStudentInternal = async (
     resourceId: string,
     studentId: string,
-    _startPage?: number,
-    _endPage?: number,
+    startPage?: number,
+    endPage?: number,
     targetDate?: string,
     dailyQuestionTarget?: number,
     description?: string
@@ -3035,8 +3036,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
 
     assertAssignmentStudent(currentUser, studentProfiles.find((s) => s.id === studentId), users);
-    const sStart = res.startPage;
-    const sEnd = res.endPage;
+    const range = resolveResourcePageRange(res, resourceTopics.filter(topic => topic.resourceId === resourceId));
+    if (!range) throw new Error('Kaynak için geçerli sayfa aralığı tanımlı değil.');
+    const sStart = startPage ?? range.startPage;
+    const sEnd = endPage ?? range.endPage;
+    if (!Number.isInteger(sStart) || !Number.isInteger(sEnd) || sStart < range.startPage || sEnd > range.endPage || sEnd < sStart) {
+      throw new Error(`Atama sayfa aralığı ${range.startPage}-${range.endPage} dışında olamaz.`);
+    }
 
     const assignmentData = {
       ...metadata,
@@ -3118,8 +3124,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
     const uniqueStudentIds = Array.from(new Set(studentIds));
     uniqueStudentIds.forEach((id) => assertAssignmentStudent(currentUser, studentProfiles.find((s) => s.id === id), users));
-    const sStart = res.startPage;
-    const sEnd = res.endPage;
+    const range = resolveResourcePageRange(res, resourceTopics.filter(topic => topic.resourceId === resourceId));
+    if (!range) throw new Error('Kaynak için geçerli sayfa aralığı tanımlı değil.');
+    const sStart = options.startPage;
+    const sEnd = options.endPage;
+    if (!Number.isInteger(sStart) || !Number.isInteger(sEnd) || sStart < range.startPage || sEnd > range.endPage || sEnd < sStart) {
+      throw new Error(`Atama sayfa aralığı ${range.startPage}-${range.endPage} dışında olamaz.`);
+    }
     const assignmentData = {
       ...metadata,
       assignedStartPage: Math.min(sStart, sEnd),
