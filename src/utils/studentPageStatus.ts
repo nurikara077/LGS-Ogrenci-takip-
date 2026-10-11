@@ -15,5 +15,5 @@ export function studentPageStatus(tasks: DailyTask[], records: StudyRecord[], st
     RED:['bg-rose-500 text-white','Yapılmadı / Gecikmiş (Kırmızı)'],
     YELLOW:['bg-amber-400 text-amber-950 border border-amber-500','Öğrenci Beyanı / Onay Bekliyor (Sarı)'],
   };
-  return {color,cellClass:styles[color][0],statusText:styles[color][1]};
+  return {color,cellClass:styles[color][0],statusText:styles[color][1],homeworkAssigned:matching.length > 0};
 }

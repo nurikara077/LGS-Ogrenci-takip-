@@ -8,6 +8,7 @@ import {studentPageStatus} from '../../utils/studentPageStatus';
 import { getLocalToday } from '../../utils/dateUtils';
 import { getResourceDisplayName } from '../../utils/resourceName';
 import { filterStudentResources } from '../../utils/studentResourceFilters';
+import {studentMatrixSummary} from '../../utils/studentMatrixSummary';
 
 export const StudentResourcesView: React.FC = () => {
   const { 
@@ -62,6 +63,10 @@ export const StudentResourcesView: React.FC = () => {
     return {first:Math.max(bookStart, assignment?.assignedStartPage || bookStart),
       last:assignment?.assignedEndPage || book?.endPage || book?.totalPages || bookStart};
   };
+  const homeworkCoverage = (resourceId: string) => {
+    const {first, last} = resourceRange(resourceId);
+    return studentMatrixSummary(dailyTasks, studyRecords, studentId, resourceId, first, last, getLocalToday());
+  };
   const resourceProgress = (resourceId: string) => {
     const stored = getResourceProgress(studentId, resourceId);
     const {first,last} = resourceRange(resourceId);
@@ -75,6 +80,9 @@ export const StudentResourcesView: React.FC = () => {
   };
   const progress = activeResource ? resourceProgress(activeResource.id)
     : {totalCount:0,completedCount:0,remainingCount:0,percentage:0};
+  const activeHomeworkCoverage = activeResource
+    ? homeworkCoverage(activeResource.id)
+    : {assignedPages: 0, completedPages: 0, totalPages: 0, assignedPercentage: 0, completedPercentage: 0};
   const activeRange = activeResource ? resourceRange(activeResource.id) : {first:1,last:0};
   const pages = Array.from({length:Math.max(0,activeRange.last-activeRange.first+1)},(_,index)=>activeRange.first+index);
 
@@ -143,11 +151,13 @@ export const StudentResourcesView: React.FC = () => {
             </p>
           ) : filteredResources.map(book => {
             const bookProgress = resourceProgress(book.id);
+            const bookHomework = homeworkCoverage(book.id);
             return <button key={book.id} onClick={() => {setSelectedResourceId(book.id); setSelectedMatrixPage(null);}}
               aria-pressed={activeResource?.id === book.id}
               className={`w-56 shrink-0 lg:w-full text-left rounded-xl p-3 border ${activeResource?.id === book.id ? 'bg-emerald-50 border-emerald-400' : 'border-slate-100 hover:bg-slate-50'}`}>
               <span className="block text-sm font-bold text-slate-900">{getResourceDisplayName(book)}</span>
-              <span className="block mt-2 text-xs text-slate-500">{bookProgress.completedCount} / {bookProgress.totalCount} sayfa · %{bookProgress.percentage}</span>
+              <span className="block mt-2 text-xs font-semibold text-indigo-700">Ödev verilen %{bookHomework.assignedPercentage} · {bookHomework.assignedPages}/{bookHomework.totalPages} sayfa</span>
+              <span className="block mt-2 text-xs text-slate-500">Yapılan %{bookHomework.completedPercentage} · {bookHomework.completedPages}/{bookHomework.totalPages} sayfa</span>
               <div className="mt-2 h-1.5 bg-slate-100 rounded-full overflow-hidden"><div className="h-full bg-emerald-500" style={{width:`${bookProgress.percentage}%`}} /></div>
             </button>;
           })}
@@ -167,11 +177,13 @@ export const StudentResourcesView: React.FC = () => {
               </div>
               <h2 className="text-lg font-bold text-slate-900 mt-1">{getResourceDisplayName(activeResource)}</h2>
               <div className="text-xs text-slate-500 mt-0.5 flex items-center gap-2 flex-wrap">
-                <span>Atanan Aralık: <strong>Sayfa {activeRange.first} - {activeRange.last}</strong> ({progress.totalCount} Sayfa)</span>
+                <span>{activeAssignment ? 'Öğrenciye atanmış kaynak kapsamı' : 'Kitap kapsamı'}: <strong>Sayfa {activeRange.first} - {activeRange.last}</strong> ({progress.totalCount} Sayfa)</span>
                 <span>•</span>
                 <span className="text-emerald-700 font-semibold">{progress.completedCount} Çözüldü</span>
                 <span>•</span>
                 <span className="text-slate-500 font-medium">{progress.remainingCount} Kalan</span>
+                <span className="text-indigo-700 font-semibold" role="status">• Ödev verilen: %{activeHomeworkCoverage.assignedPercentage} ({activeHomeworkCoverage.assignedPages}/{activeHomeworkCoverage.totalPages} sayfa)</span>
+                <span className="text-slate-600 font-semibold" role="status">• Yapılan: %{activeHomeworkCoverage.completedPercentage} ({activeHomeworkCoverage.completedPages}/{activeHomeworkCoverage.totalPages} sayfa)</span>
                 {activeAssignment?.targetDate && (
                   <>
                     <span>•</span>
