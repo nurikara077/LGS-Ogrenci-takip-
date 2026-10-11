@@ -5,6 +5,7 @@ import { BookOpen, Sparkles, BookMarked, Layers, Calendar, Target } from 'lucide
 import { PageMatrixModal } from '../common/PageMatrixModal';
 import { ResourceTopic } from '../../types';
 import {studentPageStatus} from '../../utils/studentPageStatus';
+import {studentMatrixSummary} from '../../utils/studentMatrixSummary';
 import { getLocalToday } from '../../utils/dateUtils';
 
 export const StudentResourcesView: React.FC = () => {
@@ -66,73 +67,11 @@ export const StudentResourcesView: React.FC = () => {
       totalBookPages:0, assignedPercentage:0, completedPercentage:0,
       verifiedPercentage:0, pendingPercentage:0,
     };
-
-    const firstBookPage = Math.max(1, Math.floor(book.startPage || 1));
-    const lastBookPage = Math.max(firstBookPage, Math.floor(book.endPage || book.totalPages || firstBookPage));
-    const assignedPages = new Set<number>();
-    const submittedPages = new Set<number>();
-    const addRange = (target: Set<number>, startPage?: number, endPage?: number) => {
-      if (!Number.isFinite(startPage) || !Number.isFinite(endPage)) return;
-      const first = Math.max(firstBookPage, Math.floor(Math.min(startPage!, endPage!)));
-      const last = Math.min(lastBookPage, Math.floor(Math.max(startPage!, endPage!)));
-      for (let page = first; page <= last; page++) target.add(page);
-    };
-
-    // An individual book assignment has an explicit page scope.
-    const directAssignment = myAssignedBooks.find(item => item.resourceId === resourceId);
-    if (directAssignment) addRange(assignedPages, directAssignment.assignedStartPage, directAssignment.assignedEndPage);
-
-    // Count actual page homework as a unique page union; overlapping tasks do not inflate the total.
-    const homeworkTasks = dailyTasks.filter(task => {
-      if (task.isDeleted || task.studentId !== studentId) return false;
-      const topicResourceId = resourceTopics.find(topic => topic.id === task.resourceTopicId)?.resourceId;
-      return (task.resourceId || topicResourceId) === resourceId
-        && Number.isFinite(task.startPage) && Number.isFinite(task.endPage);
-    });
-    const rangedTasks = homeworkTasks.map(task => ({
-      task,
-      first: Math.max(firstBookPage, Math.floor(Math.min(task.startPage!, task.endPage!))),
-      last: Math.min(lastBookPage, Math.floor(Math.max(task.startPage!, task.endPage!))),
-    })).filter(item => item.first <= item.last);
-    rangedTasks.forEach(item => addRange(assignedPages, item.first, item.last));
-
-    // Saved completion records remain pending until their task is approved.
-    for (const page of getResourceProgress(studentId, resourceId).completedPages) submittedPages.add(page);
-    for (const record of studyRecords) {
-      if (record.isDeleted || record.studentId !== studentId || record.resourceId !== resourceId) continue;
-      if (record.dailyTaskId && dailyTasks.some(task => task.id === record.dailyTaskId && task.isDeleted)) continue;
-      addRange(submittedPages, record.completedStartPage, record.completedEndPage);
-    }
-
-    let verifiedCount = 0;
-    let pendingCount = 0;
-    for (const page of assignedPages) {
-      const pageTasks = rangedTasks.filter(item => page >= item.first && page <= item.last).map(item => item.task);
-      if (pageTasks.some(task => task.verificationStatus === 'VERIFIED')) {
-        verifiedCount++;
-        continue;
-      }
-      if (pageTasks.some(task => task.verificationStatus === 'REJECTED')) continue;
-      const awaitingApproval = pageTasks.some(task => task.isCompleted) || submittedPages.has(page);
-      if (awaitingApproval) pendingCount++;
-    }
-
-    const assignedCount = assignedPages.size;
-    const completedCount = verifiedCount + pendingCount;
-    const totalBookPages = Math.max(0, book.totalPages || (lastBookPage - firstBookPage + 1));
-    const verifiedPercentage = assignedCount ? Math.min(100, Math.round(verifiedCount / assignedCount * 100)) : 0;
-    const pendingPercentage = assignedCount ? Math.min(100 - verifiedPercentage, Math.round(pendingCount / assignedCount * 100)) : 0;
-    return {
-      assignedCount,
-      completedCount,
-      verifiedCount,
-      pendingCount,
-      totalBookPages,
-      assignedPercentage: totalBookPages ? Math.min(100, Math.round(assignedCount / totalBookPages * 100)) : 0,
-      completedPercentage: assignedCount ? Math.min(100, Math.round(completedCount / assignedCount * 100)) : 0,
-      verifiedPercentage,
-      pendingPercentage,
-    };
+    const {first, last} = resourceRange(resourceId);
+    return studentMatrixSummary(
+      dailyTasks, studyRecords, studentId, resourceId, first, last, getLocalToday(),
+      resourceTopics.filter(topic => topic.resourceId === resourceId),
+    );
   };
 
   const resourceProgress = (resourceId: string) => {
@@ -311,7 +250,7 @@ export const StudentResourcesView: React.FC = () => {
             <div className="p-4 bg-slate-50 rounded-2xl border border-slate-200/80">
               <div className="flex flex-wrap gap-2">
                 {pages.map((pNum) => {
-                  const {cellClass, statusText} = studentPageStatus(dailyTasks, studyRecords, studentId, activeResource.id, pNum, getLocalToday());
+                  const {cellClass, statusText} = studentPageStatus(dailyTasks, studyRecords, studentId, activeResource.id, pNum, getLocalToday(), activeTopics);
 
                   const matchingTopic = activeTopics.find(
                     (tp) => pNum >= tp.startPage && pNum <= tp.endPage
