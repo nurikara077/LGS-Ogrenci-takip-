@@ -801,6 +801,11 @@ async function handleDataRequest(req: VercelRequest, res: VercelResponse) {
 
     const assignment = data.assignment as Record<string, unknown>;
     if (
+      ((assignment.assignedStartPage !== undefined || assignment.assignedEndPage !== undefined)
+        && !((assignment.assignedStartPage === null && assignment.assignedEndPage === null)
+          || (typeof assignment.assignedStartPage === 'number' && Number.isInteger(assignment.assignedStartPage)
+            && typeof assignment.assignedEndPage === 'number' && Number.isInteger(assignment.assignedEndPage))))
+      ||
       (assignment.targetDate !== undefined && assignment.targetDate !== null && typeof assignment.targetDate !== 'string')
       || (assignment.dailyQuestionTarget !== undefined
         && assignment.dailyQuestionTarget !== null
@@ -814,6 +819,8 @@ async function handleDataRequest(req: VercelRequest, res: VercelResponse) {
         resourceId: data.resourceId,
         studentIds: data.studentIds,
         assignment: {
+          assignedStartPage: typeof assignment.assignedStartPage === 'number' ? assignment.assignedStartPage : undefined,
+          assignedEndPage: typeof assignment.assignedEndPage === 'number' ? assignment.assignedEndPage : undefined,
           targetDate: typeof assignment.targetDate === 'string' ? assignment.targetDate : undefined,
           dailyQuestionTarget: typeof assignment.dailyQuestionTarget === 'number'
             ? assignment.dailyQuestionTarget
@@ -1522,6 +1529,8 @@ async function handleDataRequest(req: VercelRequest, res: VercelResponse) {
           resourceId: assignment.resourceId,
           studentIds: [assignment.studentId],
           assignment: {
+            assignedStartPage: typeof assignment.assignedStartPage === 'number' ? assignment.assignedStartPage : undefined,
+            assignedEndPage: typeof assignment.assignedEndPage === 'number' ? assignment.assignedEndPage : undefined,
             ...((typeof assignment.teacherId === 'string' && assignment.teacherId.trim())
               ? {teacherId: assignment.teacherId}
               : typeof assignment.assignedByTeacherId === 'string' && assignment.assignedByTeacherId.trim()

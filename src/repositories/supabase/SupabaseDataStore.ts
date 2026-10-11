@@ -199,8 +199,8 @@ function mapResource(row: RemoteItem): Resource {
     publisher: String(row.publisher ?? row.yayinci ?? ''),
     gradeLevel: Number(row.gradeLevel ?? row.sinifSeviyesi ?? 8),
     totalPages: Number(row.totalPages ?? row.toplamSayfa ?? 0),
-    startPage: Number(row.startPage ?? row.baslangicSayfasi ?? 1),
-    endPage: Number(row.endPage ?? row.bitisSayfasi ?? row.totalPages ?? 0),
+    startPage: Number(row.startPage ?? row.baslangicSayfasi ?? 0),
+    endPage: Number(row.endPage ?? row.bitisSayfasi ?? 0),
     description: row.description == null && row.aciklama == null
       ? undefined
       : String(row.description ?? row.aciklama),
@@ -218,14 +218,18 @@ function mapResourceTopic(row: RemoteItem): ResourceTopic {
     id: String(row.id ?? row.ID ?? ''),
     resourceId: String(row.resourceId ?? row.kaynakId ?? ''),
     title: String(row.title ?? row.baslik ?? row.ad ?? ''),
-    startPage: Number(row.startPage ?? row.baslangicSayfasi ?? 1),
-    endPage: Number(row.endPage ?? row.bitisSayfasi ?? 1),
+    startPage: Number(row.startPage ?? row.baslangicSayfasi ?? 0),
+    endPage: Number(row.endPage ?? row.bitisSayfasi ?? 0),
     orderIndex: Number(row.orderIndex ?? row.sira ?? 0),
   };
 }
 
 function mapStudentResource(row: RemoteItem): StudentResource {
   const teacherId = row.teacherId ?? row.teacher_id ?? row.assignedByTeacherId ?? row.atananOgretmenId;
+  const assignedStartPage = row.assignedStartPage !== undefined ? row.assignedStartPage
+    : row.assigned_start_page !== undefined ? row.assigned_start_page : row.atananBaslangicSayfasi;
+  const assignedEndPage = row.assignedEndPage !== undefined ? row.assignedEndPage
+    : row.assigned_end_page !== undefined ? row.assigned_end_page : row.atananBitisSayfasi;
   return {
     id: String(row.id ?? row.ID ?? ''),
     studentId: String(row.studentId ?? row.student_id ?? row.ogrenciId ?? ''),
@@ -247,8 +251,8 @@ function mapStudentResource(row: RemoteItem): StudentResource {
     updatedAt: row.updatedAt == null && row.updated_at == null
       ? undefined
       : String(row.updatedAt ?? row.updated_at),
-    assignedStartPage: Number(row.assignedStartPage ?? row.assigned_start_page ?? row.atananBaslangicSayfasi ?? 1),
-    assignedEndPage: Number(row.assignedEndPage ?? row.assigned_end_page ?? row.atananBitisSayfasi ?? 1),
+    assignedStartPage: assignedStartPage == null ? 0 : Number(assignedStartPage),
+    assignedEndPage: assignedEndPage == null ? 0 : Number(assignedEndPage),
     targetDate: row.targetDate == null && row.target_date == null && row.hedefTarih == null
       ? undefined
       : String(row.targetDate ?? row.target_date ?? row.hedefTarih),
@@ -853,6 +857,8 @@ class SupabaseStudentResourceRepository extends SupabaseRepository<StudentResour
         resourceId,
         studentIds,
         assignment: {
+          ...(data.assignedStartPage > 0 ? {assignedStartPage: data.assignedStartPage} : {}),
+          ...(data.assignedEndPage > 0 ? {assignedEndPage: data.assignedEndPage} : {}),
           ...((data.teacherId ?? data.assignedByTeacherId)
             ? {teacherId: data.teacherId ?? data.assignedByTeacherId}
             : {}),

@@ -48,8 +48,8 @@ describe('resources READ repository', () => {
       publisher: 'Publisher',
       gradeLevel: 8,
       totalPages: 200,
-      startPage: 1,
-      endPage: 200,
+      startPage: 0,
+      endPage: 0,
       imageUrl: 'https://example.test/book.png',
       status: 'ACTIVE',
       isArchived: false,
@@ -60,7 +60,7 @@ describe('resources READ repository', () => {
     expect(actor).toHaveBeenCalledWith('session-user');
     expect(client.from).toHaveBeenCalledWith('resources');
     expect(query.select).toHaveBeenCalledWith(
-      'id,organization_id,subject_id,name,publisher,total_pages,image_url,is_archived,is_deleted,created_at,updated_at',
+      'id,organization_id,subject_id,name,publisher,total_pages,start_page,end_page,image_url,is_archived,is_deleted,created_at,updated_at',
     );
     expect(query.eq).toHaveBeenCalledWith('organization_id', 'org-server');
     expect(query.eq).toHaveBeenCalledWith('is_deleted', false);

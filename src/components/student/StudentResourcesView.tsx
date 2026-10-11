@@ -1,12 +1,13 @@
 import { assignedStudentBookIds, studentAssignedBooks } from '../../utils/activeStudentBooks';
 import React, { useState } from 'react';
 import { useApp } from '../../context/AppContext';
-import { BookOpen, Sparkles, BookMarked, Layers, Calendar, Target } from 'lucide-react';
+import { BookOpen, Sparkles, BookMarked, Layers, Calendar, Target, Search } from 'lucide-react';
 import { PageMatrixModal } from '../common/PageMatrixModal';
 import { ResourceTopic } from '../../types';
 import {studentPageStatus} from '../../utils/studentPageStatus';
 import {studentMatrixSummary} from '../../utils/studentMatrixSummary';
 import { getLocalToday } from '../../utils/dateUtils';
+import {resolveResourcePageRange} from '../../utils/resourcePageRange';
 
 export const StudentResourcesView: React.FC = () => {
   const { 
@@ -30,13 +31,18 @@ export const StudentResourcesView: React.FC = () => {
     ...dailyTasks.filter(task => task.studentId === studentId && !task.isDeleted).map(task => task.resourceId)]);
   const assignedResources = resources.filter(book => visibleIds.has(book.id) && !book.isDeleted && !book.isArchived && book.status !== 'ARCHIVED');
   const [selectedSubjectFilter, setSelectedSubjectFilter] = useState('ALL');
+  const [resourceSearch, setResourceSearch] = useState('');
   const historySocialSubjects = subjects.filter(subject => { const name = subject.name.toLocaleLowerCase('tr-TR'); return (name.includes('sosyal') && name.includes('bilgi')) || name.includes('inkılap') || name.includes('inklap'); });
   const subjectFilterOptions = [
     ...(historySocialSubjects.length ? [{ id: 'HISTORY_SOCIAL', name: 'İnkılap Tarihi / Sosyal Bilgiler', colorHex: historySocialSubjects[0].colorHex, subjectIds: historySocialSubjects.map(subject => subject.id) }] : []),
     ...subjects.filter(subject => !historySocialSubjects.some(historySubject => historySubject.id === subject.id)).map(subject => ({...subject, subjectIds: [subject.id]})),
   ];
   const selectedSubjectOption = subjectFilterOptions.find(option => option.id === selectedSubjectFilter);
-  const filteredAssignedResources = assignedResources.filter(book => selectedSubjectFilter === 'ALL' || selectedSubjectOption?.subjectIds.includes(book.subjectId));
+  const filteredAssignedResources = assignedResources.filter(book => {
+    const matchesSubject = selectedSubjectFilter === 'ALL' || selectedSubjectOption?.subjectIds.includes(book.subjectId);
+    const searchText = `${book.title} ${book.publisher || ''}`.toLocaleLowerCase('tr-TR');
+    return matchesSubject && searchText.includes(resourceSearch.trim().toLocaleLowerCase('tr-TR'));
+  });
   const [selectedResourceId, setSelectedResourceId] = useState<string>(
     assignedResources[0]?.id || ''
   );
@@ -53,12 +59,12 @@ export const StudentResourcesView: React.FC = () => {
 
   const resourceRange = (resourceId: string) => {
     const book = resources.find(item => item.id === resourceId);
-    const firstUnit = resourceTopics.filter(topic => topic.resourceId === resourceId && topic.startPage > 0)
-      .sort((a,b) => a.orderIndex - b.orderIndex || a.startPage - b.startPage)[0];
     const assignment = myAssignedBooks.find(item => item.resourceId === resourceId);
-    const bookStart = firstUnit?.startPage || book?.startPage || 1;
-    return {first:Math.max(bookStart, assignment?.assignedStartPage || bookStart),
-      last:assignment?.assignedEndPage || book?.endPage || book?.totalPages || bookStart};
+    if (assignment && assignment.assignedStartPage >= 1 && assignment.assignedEndPage >= assignment.assignedStartPage) {
+      return {first: assignment.assignedStartPage, last: assignment.assignedEndPage};
+    }
+    const range = book ? resolveResourcePageRange(book, resourceTopics.filter(topic => topic.resourceId === resourceId)) : null;
+    return range ? {first: range.startPage, last: range.endPage} : {first: 1, last: 0};
   };
   const resourceHomeworkProgress = (resourceId: string) => {
     const book = resources.find(item => item.id === resourceId);
@@ -122,42 +128,44 @@ export const StudentResourcesView: React.FC = () => {
           })}
         </div>
       </div>
-      <div className="grid grid-cols-1 lg:grid-cols-[280px_minmax(0,1fr)] gap-6 items-start">
-        <aside className="bg-white rounded-2xl border border-slate-200 p-3 flex gap-2 overflow-x-auto lg:block lg:space-y-2 lg:h-[calc(100vh-360px)] lg:overflow-y-auto lg:overflow-x-hidden">
-          {filteredAssignedResources.length === 0 ? <p className="text-sm text-slate-500">Bu derste atanmış kaynak bulunmuyor.</p> : filteredAssignedResources.map(book => {
+      <div className="grid grid-cols-1 lg:grid-cols-[minmax(270px,340px)_minmax(0,1fr)] gap-6 items-start">
+        <aside className="bg-white rounded-2xl border border-slate-200 p-3 lg:sticky lg:top-4">
+          <div className="flex items-center justify-between gap-2 px-1 pb-3">
+            <h2 className="text-sm font-bold text-slate-800">Kaynaklar</h2>
+            <span className="text-xs text-slate-500">{filteredAssignedResources.length} kitap</span>
+          </div>
+          <label className="relative block mb-3">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" aria-hidden="true" />
+            <input value={resourceSearch} onChange={event => setResourceSearch(event.target.value)} placeholder="Kitap ara..." aria-label="Kaynak kitaplarda ara"
+              className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2 pl-9 pr-3 text-sm outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-100" />
+          </label>
+          <div className="space-y-2 lg:max-h-[calc(100vh-300px)] lg:min-h-48 lg:overflow-y-auto lg:pr-1">
+          {filteredAssignedResources.length === 0 ? <p className="rounded-xl bg-slate-50 p-4 text-sm text-slate-500">{assignedResources.length ? 'Aramanla eşleşen kaynak bulunamadı.' : 'Henüz sana atanmış kaynak yok.'}</p> : filteredAssignedResources.map(book => {
             const homeworkProgress = resourceHomeworkProgress(book.id);
-            const {assignedPercentage, completedPercentage, assignedCount, completedCount, totalBookPages, verifiedCount, pendingCount, verifiedPercentage, pendingPercentage} = homeworkProgress;
-            const completionLabel = pendingCount > 0 ? 'Onay bekliyor' : verifiedCount > 0 ? 'Yapıldı' : 'Yapılan';
-            const completionLabelColor = pendingCount > 0 ? 'text-amber-600' : verifiedCount > 0 ? 'text-emerald-700' : 'text-slate-600';
+            const {completedPercentage, assignedCount, completedCount, verifiedPercentage, pendingPercentage, pendingCount} = homeworkProgress;
             return <button key={book.id} onClick={() => {setSelectedResourceId(book.id); setSelectedMatrixPage(null);}}
               aria-pressed={activeResource?.id === book.id}
-              className={`w-56 shrink-0 lg:w-full text-left rounded-xl p-3 border ${activeResource?.id === book.id ? 'bg-emerald-50 border-emerald-400' : 'border-slate-100 hover:bg-slate-50'}`}>
-              <span className="block text-sm font-bold text-slate-900">{book.title}</span>
-              <div className="mt-3 grid grid-cols-2 gap-3">
-                <div>
-                  <div className="flex items-center justify-between gap-1 text-[11px]">
-                    <span className="font-semibold text-slate-600">Ödev verilen</span>
-                    <span className="font-bold text-rose-600">%{assignedPercentage}</span>
-                  </div>
-                  <div className="mt-1.5 h-2 bg-slate-100 rounded-full overflow-hidden" role="progressbar" aria-label="Ödev verilen" aria-valuemin={0} aria-valuemax={100} aria-valuenow={assignedPercentage}>
-                    <div className="h-full bg-rose-500 rounded-full" style={{width:`${assignedPercentage}%`}} />
-                  </div>
-                  <div className="mt-1 text-[10px] text-slate-500">{assignedCount > 0 ? `${assignedCount} / ${totalBookPages} sayfa` : "Henüz sayfa ödevi yok"}</div>
-                </div>
-                <div>
-                  <div className="flex items-center justify-between gap-1 text-[11px]">
-                    <span className={'font-semibold ' + completionLabelColor}>{completionLabel}</span>
-                    <span className={'font-bold ' + completionLabelColor}>%{completedPercentage}</span>
-                  </div>
-                  <div className="mt-1.5 h-2 bg-slate-100 rounded-full overflow-hidden flex" role="progressbar" aria-label={completionLabel} aria-valuemin={0} aria-valuemax={100} aria-valuenow={completedPercentage}>
-                    <div className="h-full bg-emerald-500" style={{width: verifiedPercentage + '%'}} />
-                    <div className="h-full bg-amber-500" style={{width: pendingPercentage + '%'}} />
-                  </div>
-                  <div className="mt-1 text-[10px] text-slate-500">{completedCount} / {assignedCount} sayfa{pendingCount > 0 ? ' · ' + pendingCount + ' onay bekliyor' : ''}</div>
-                </div>
+              className={`w-full text-left rounded-xl p-3 border transition-colors ${activeResource?.id === book.id ? 'bg-emerald-50 border-emerald-400 ring-1 ring-emerald-200' : 'border-slate-200 hover:border-slate-300 hover:bg-slate-50'}`}>
+              <span className="block text-sm font-bold leading-5 text-slate-900">{book.title}</span>
+              <div className="mt-2 flex items-center justify-between gap-2">
+                <span className="text-[11px] text-slate-500">{subjects.find(subject => subject.id === book.subjectId)?.name || book.publisher || 'Kaynak'}</span>
+                <span className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold ${assignedCount ? 'bg-rose-50 text-rose-700' : 'bg-slate-100 text-slate-600'}`}>
+                  {assignedCount ? `${assignedCount} sayfa ödev` : 'Ödev yok'}
+                </span>
               </div>
+              {assignedCount > 0 ? <div className="mt-3">
+                <div className="flex justify-between gap-2 text-[11px] font-medium text-slate-600">
+                  <span>Tamamlanan{pendingCount > 0 ? ` (${pendingCount} onay bekliyor)` : ''}</span>
+                  <span className="shrink-0">{completedCount} / {assignedCount} sayfa · %{completedPercentage}</span>
+                </div>
+                <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-slate-100 flex" role="progressbar" aria-label="Ödev sayfalarının ilerlemesi" aria-valuemin={0} aria-valuemax={100} aria-valuenow={completedPercentage}>
+                  <div className="h-full bg-emerald-500" style={{width: `${verifiedPercentage}%`}} />
+                  <div className="h-full bg-amber-400" style={{width: `${pendingPercentage}%`}} />
+                </div>
+              </div> : <p className="mt-2 text-xs text-slate-500">Sayfa ödevi henüz atanmadı.</p>}
             </button>;
           })}
+          </div>
         </aside>
       {activeResource ? (
         <div className="bg-white rounded-2xl border border-slate-200 shadow-xs p-6 space-y-6">
@@ -175,7 +183,7 @@ export const StudentResourcesView: React.FC = () => {
               </div>
               <h2 className="text-lg font-bold text-slate-900 mt-1">{activeResource.title}</h2>
               <div className="text-xs text-slate-500 mt-0.5 flex items-center gap-2 flex-wrap">
-                <span>Atanan Aralık: <strong>Sayfa {activeRange.first} - {activeRange.last}</strong> ({progress.totalCount} Sayfa)</span>
+                <span>Atanan Aralık: <strong>{activeRange.last >= activeRange.first ? `Sayfa ${activeRange.first} - ${activeRange.last}` : 'Sayfa aralığı tanımlı değil'}</strong> ({progress.totalCount} Sayfa)</span>
                 <span>•</span>
                 <span className="text-emerald-700 font-semibold">{progress.completedCount} Çözüldü</span>
                 <span>•</span>

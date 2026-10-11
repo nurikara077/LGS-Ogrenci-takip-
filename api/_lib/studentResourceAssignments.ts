@@ -7,6 +7,7 @@ import type {
 } from '../../src/types.js';
 import {requireSupabaseActor, requireSupabaseAdminActor, type SupabaseActor} from './supabaseActor.js';
 import {getSupabaseServerClient} from './supabase.js';
+import {resolveResourcePageRange} from '../../src/utils/resourcePageRange.js';
 import {teacherClassRelationsForTeacherRead} from './teacherClassRelations.js';
 import {getAuthorizedTeacherStudentScope} from './supabaseTeacherStudentRelations.js';
 
@@ -32,6 +33,8 @@ export type CreateStudentResourceBatchInput = {
   resourceId: string;
   studentIds: string[];
   assignment: {
+    assignedStartPage?: number;
+    assignedEndPage?: number;
     teacherId?: string | null;
     targetDate?: string;
     dailyQuestionTarget?: number;
@@ -47,8 +50,8 @@ type AssignmentRow = {
   teacher_id: string | null;
   assigned_by: string | null;
   is_active: boolean;
-  assigned_start_page: number;
-  assigned_end_page: number;
+  assigned_start_page: number | null;
+  assigned_end_page: number | null;
   target_date: string | null;
   daily_question_target: number | null;
   description: string | null;
@@ -71,6 +74,12 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
 }
 
+function hasValidStoredPageBounds(startPage: unknown, endPage: unknown): boolean {
+  return (startPage === null && endPage === null)
+    || (typeof startPage === 'number' && typeof endPage === 'number'
+      && ((startPage === 0 && endPage === 0) || (startPage >= 1 && endPage >= startPage)));
+}
+
 function isAssignmentRow(value: unknown): value is AssignmentRow {
   return isRecord(value)
     && typeof value.id === 'string'
@@ -80,8 +89,10 @@ function isAssignmentRow(value: unknown): value is AssignmentRow {
     && (value.teacher_id === null || typeof value.teacher_id === 'string')
     && (value.assigned_by === null || typeof value.assigned_by === 'string')
     && typeof value.is_active === 'boolean'
-    && typeof value.assigned_start_page === 'number'
-    && typeof value.assigned_end_page === 'number'
+    && (value.assigned_start_page === null || typeof value.assigned_start_page === 'number')
+    && (value.assigned_end_page === null || typeof value.assigned_end_page === 'number')
+    && ((value.assigned_start_page === null) === (value.assigned_end_page === null))
+    && hasValidStoredPageBounds(value.assigned_start_page, value.assigned_end_page)
     && (value.target_date === null || typeof value.target_date === 'string')
     && (value.daily_question_target === null || typeof value.daily_question_target === 'number')
     && (value.description === null || typeof value.description === 'string')
@@ -135,8 +146,8 @@ function toStudentResource(value: unknown): StudentResource {
     teacherId: value.teacher_id,
     assignedBy: value.assigned_by,
     isActive: value.is_active,
-    assignedStartPage: value.assigned_start_page,
-    assignedEndPage: value.assigned_end_page,
+    assignedStartPage: value.assigned_start_page ?? 0,
+    assignedEndPage: value.assigned_end_page ?? 0,
     targetDate: value.target_date ?? undefined,
     dailyQuestionTarget: value.daily_question_target ?? undefined,
     description: value.description ?? undefined,
@@ -479,6 +490,9 @@ export async function createStudentResourceBatch(
   if (studentIds.length === 0) throw new Error('At least one studentId is required.');
 
    const targetDate = optionalDate(input.assignment.targetDate);
+  if ((input.assignment.assignedStartPage == null) !== (input.assignment.assignedEndPage == null)) {
+    throw new Error('Both assigned page bounds are required.');
+  }
   const dailyQuestionTarget = optionalInteger(input.assignment.dailyQuestionTarget, 'dailyQuestionTarget', 0);
   const description = optionalText(input.assignment.description, 'description');
   const teacherId = input.assignment.teacherId == null
@@ -540,10 +554,41 @@ export async function createStudentResourceBatch(
   if (resource.is_archived !== false || resource.is_deleted !== false) {
     throw new Error('Inactive or deleted resources cannot be assigned.');
   }
-  const startPage = optionalInteger(resource.start_page, 'resource.start_page', 1);
-  const endPage = optionalInteger(resource.end_page, 'resource.end_page', 1);
-  if (startPage === null || endPage === null || endPage < startPage) {
-    throw new Error('The resource has no valid database page range.');
+  const startPage = typeof resource.start_page === 'number' ? resource.start_page : 0;
+  const endPage = typeof resource.end_page === 'number' ? resource.end_page : 0;
+  const totalPages = typeof resource.total_pages === 'number' ? resource.total_pages : 0;
+  let pageRange = resolveResourcePageRange({startPage, endPage, totalPages: 0});
+  let topics: {startPage: number; endPage: number}[] = [];
+  if (!pageRange) {
+    const {data: topicRows, error: topicError} = await supabase
+      .from('resource_topics')
+      .select('start_page,end_page')
+      .eq('organization_id', actor.organizationId)
+      .eq('resource_id', resourceId);
+    if (topicError) throw new Error('Resource topic page range lookup failed.');
+    topics = (topicRows ?? [])
+      .filter((topic: {start_page?: unknown; end_page?: unknown}) => typeof topic.start_page === 'number' && typeof topic.end_page === 'number')
+      .map((topic: {start_page: number; end_page: number}) => ({startPage: topic.start_page, endPage: topic.end_page}));
+    pageRange = resolveResourcePageRange({startPage, endPage, totalPages}, topics);
+  }
+  let assignedStartPage: number | null = null;
+  let assignedEndPage: number | null = null;
+  if (pageRange) {
+    const requestedStart = input.assignment.assignedStartPage && input.assignment.assignedStartPage > 0
+      ? input.assignment.assignedStartPage
+      : pageRange.startPage;
+    const requestedEnd = input.assignment.assignedEndPage && input.assignment.assignedEndPage > 0
+      ? input.assignment.assignedEndPage
+      : pageRange.endPage;
+    if (!Number.isInteger(requestedStart) || !Number.isInteger(requestedEnd)
+      || requestedStart < pageRange.startPage || requestedEnd > pageRange.endPage || requestedEnd < requestedStart) {
+      throw new Error('Invalid assigned page range.');
+    }
+    assignedStartPage = requestedStart;
+    assignedEndPage = requestedEnd;
+  } else if ((input.assignment.assignedStartPage != null || input.assignment.assignedEndPage != null)
+    && !(input.assignment.assignedStartPage === 0 && input.assignment.assignedEndPage === 0)) {
+    throw new Error('Resource has no valid page numbers for a scoped assignment.');
   }
   if (teacherId) {
     if (teacherResult.error) {
@@ -606,8 +651,8 @@ export async function createStudentResourceBatch(
       teacher_id: teacherId,
       assigned_by: actor.id,
       is_active: true,
-      assigned_start_page: startPage,
-      assigned_end_page: endPage,
+      assigned_start_page: assignedStartPage ?? 0,
+      assigned_end_page: assignedEndPage ?? 0,
       target_date: targetDate,
       daily_question_target: dailyQuestionTarget,
       description,

@@ -236,6 +236,17 @@ describe('Supabase completed pages repository', () => {
     expect(tables.completed_pages).toEqual(firstRows);
   });
 
+  it('materializes recorded pages for an assignment without a page scope', async () => {
+    tables.students = [{id: 'student-1', organization_id: 'org-1', user_id: 'student-user', is_active: true}];
+    tables.resources = [{id: 'resource-1', organization_id: 'org-1'}];
+    tables.student_resource_assignments = [assignment({assigned_start_page: 0, assigned_end_page: 0})];
+    tables.study_records = [studyRecord('record-1', 4, 8)];
+
+    await recomputeSupabaseCompletedPages('admin-1', 'student-1', 'resource-1');
+
+    expect(tables.completed_pages?.map((row) => row.page_number)).toEqual([4, 5, 6, 7, 8]);
+  });
+
   it('unions overlapping active records and removes only pages no longer supported', async () => {
     tables.students = [{id: 'student-1', organization_id: 'org-1', user_id: 'student-user', is_active: true}];
     tables.resources = [{id: 'resource-1', organization_id: 'org-1'}];

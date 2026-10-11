@@ -139,15 +139,21 @@ export async function recomputeSupabaseCompletedPages(
     throw new Error('Completed page recompute requires one active student-resource assignment.');
   }
   const assignment = assignments[0];
+  const assignedStartPage = assignment.assigned_start_page;
+  const assignedEndPage = assignment.assigned_end_page;
+  let assignedPageScope: {startPage: number; endPage: number} | null = null;
+  if (typeof assignedStartPage === 'number' && typeof assignedEndPage === 'number'
+    && assignedStartPage >= 1 && assignedEndPage >= assignedStartPage) {
+    assignedPageScope = {startPage: assignedStartPage, endPage: assignedEndPage};
+  } else if (!((assignedStartPage === null && assignedEndPage === null)
+    || (assignedStartPage === 0 && assignedEndPage === 0))) {
+    throw new Error('Supabase returned an invalid completed page assignment.');
+  }
   if (assignment.organization_id !== actor.organizationId
     || assignment.student_id !== studentId
     || assignment.resource_id !== resourceId
     || assignment.is_active !== true
-    || typeof assignment.id !== 'string'
-    || typeof assignment.assigned_start_page !== 'number'
-    || typeof assignment.assigned_end_page !== 'number'
-    || assignment.assigned_start_page < 1
-    || assignment.assigned_end_page < assignment.assigned_start_page) {
+    || typeof assignment.id !== 'string') {
     throw new Error('Supabase returned an invalid completed page assignment.');
   }
   const {data: resource, error: resourceError} = await supabase
@@ -185,8 +191,12 @@ export async function recomputeSupabaseCompletedPages(
     if (typeof record.start_page !== 'number' || typeof record.end_page !== 'number'
       || !Number.isInteger(record.start_page) || !Number.isInteger(record.end_page)
       || record.start_page < 1 || record.end_page < record.start_page) continue;
-    const startPage = Math.max(record.start_page, assignment.assigned_start_page);
-    const endPage = Math.min(record.end_page, assignment.assigned_end_page);
+    const startPage = assignedPageScope
+      ? Math.max(record.start_page, assignedPageScope.startPage)
+      : record.start_page;
+    const endPage = assignedPageScope
+      ? Math.min(record.end_page, assignedPageScope.endPage)
+      : record.end_page;
     for (let pageNumber = startPage; pageNumber <= endPage; pageNumber += 1) {
       desiredPages.add(pageNumber);
     }

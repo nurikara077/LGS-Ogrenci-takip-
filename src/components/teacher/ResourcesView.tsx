@@ -27,6 +27,7 @@ import {
 import { ClassResourceAssignment, DailyTask, Resource, ResourceDeletionPreview, ResourceTopic, StudentResource } from '../../types';
 import { isResourceVisibleForOrganization, organizationIdsMatch } from '../../utils/organizationUtils';
 import { getTeacherLibraryResources } from '../../utils/teacherLibraryVisibility';
+import {resolveResourcePageRange} from '../../utils/resourcePageRange';
 
 interface ResourcesViewProps {
   initialSelectedStudentId?: string;
@@ -44,8 +45,9 @@ function getResourceHomeworkCoverage(
   dailyTasks: DailyTask[],
   resourceTopics: ResourceTopic[],
 ): {assignedPageCount: number; totalBookPages: number; percentage: number} {
-  const firstBookPage = Math.max(1, Math.floor(resource.startPage || 1));
-  const lastBookPage = Math.max(firstBookPage, Math.floor(resource.endPage || resource.totalPages || firstBookPage));
+  const range = resolveResourcePageRange(resource, resourceTopics.filter(topic => topic.resourceId === resource.id));
+  if (!range) return {assignedPageCount: 0, totalBookPages: 0, percentage: 0};
+  const {startPage: firstBookPage, endPage: lastBookPage} = range;
   const assignedPages = new Set<number>();
 
   for (const task of dailyTasks) {
@@ -227,6 +229,9 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({ initialSelectedStu
   const activeTopics = resourceTopics
     .filter((t) => t.resourceId === activeRes?.id)
     .sort((a, b) => a.orderIndex - b.orderIndex);
+  const activeResourcePageRange = activeRes
+    ? resolveResourcePageRange(activeRes, activeTopics)
+    : null;
   const assignedList = studentResources.filter((sr) => sr.resourceId === activeRes?.id);
   const activeClassAssignments = classResourceAssignments;
   const classAssignments = classResourceAssignments.filter((assignment) => assignment.isActive && assignment.resourceId === activeRes?.id);
@@ -519,8 +524,10 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({ initialSelectedStu
         return;
       }
       const result = await assignResourceToMultipleStudents(activeRes.id, selectedStudentIds, {
-        startPage: activeRes.startPage,
-        endPage: activeRes.endPage,
+        ...(activeResourcePageRange ? {
+          startPage: activeResourcePageRange.startPage,
+          endPage: activeResourcePageRange.endPage,
+        } : {}),
         targetDate: assignTargetDate || undefined,
         dailyQuestionTarget: assignDailyTarget ? Number(assignDailyTarget) : undefined,
         description: assignDescription.trim() || undefined,
@@ -710,14 +717,19 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({ initialSelectedStu
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Kitap veya yayıncı ara..."
+                aria-label="Kaynak kitaplarda ara"
                 className="w-full pl-9 pr-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-blue-500"
               />
             </div>
 
           </div>
 
+          <div className="flex items-center justify-between px-1 text-xs">
+            <h2 className="font-bold text-slate-800">Kaynaklar</h2>
+            <span className="text-slate-500">{filteredResources.length} / {visibleResources.length} kitap</span>
+          </div>
           {/* Resource Cards */}
-          <div className="space-y-2.5 max-h-[calc(100vh-280px)] overflow-y-auto pr-1">
+          <div className="space-y-2.5 max-h-[calc(100vh-260px)] min-h-48 overflow-y-auto pr-1">
             {filteredResources.length === 0 ? (
               <div className="p-8 text-center bg-white rounded-2xl border border-slate-200">
                 <BookOpen className="w-8 h-8 text-slate-300 mx-auto mb-2" />
@@ -752,9 +764,18 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({ initialSelectedStu
 
                 return (
                   <div
+                    role="button"
+                    tabIndex={0}
                     key={res.id}
                     onClick={() => setSelectedResource(res.id)}
-                    className={`p-4 rounded-2xl border transition-all cursor-pointer ${isSelected
+                    aria-pressed={isSelected}
+                    onKeyDown={(event) => {
+                      if (event.key === 'Enter' || event.key === ' ') {
+                        event.preventDefault();
+                        setSelectedResource(res.id);
+                      }
+                    }}
+                    className={`w-full text-left p-4 rounded-2xl border transition-all cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 ${isSelected
                       ? 'bg-blue-50/70 border-blue-500 shadow-xs ring-1 ring-blue-500/20'
                       : 'bg-white border-slate-200 hover:border-slate-300'
                       }`}
@@ -771,29 +792,17 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({ initialSelectedStu
                         <div className="text-xs text-slate-500 mt-1">
                           {res.publisher} • {res.gradeLevel}. Sınıf {sub?.name}
                         </div>
-                        {currentUser.role === 'TEACHER' && (
-                          <div className="mt-2.5 space-y-1.5">
-                            <div className="flex items-center justify-between gap-2 text-[10px]">
-                              <span className="font-semibold text-slate-700">Öğretmenin verdiği ödev</span>
-                              <span className="font-bold text-emerald-700">
-                                %{resourceHomeworkCoverage.percentage} · {resourceHomeworkCoverage.assignedPageCount} / {resourceHomeworkCoverage.totalBookPages} sayfa
-                              </span>
-                            </div>
-                            <div
-                              className="h-1.5 rounded-full bg-emerald-50 overflow-hidden"
-                              role="progressbar"
-                              aria-label={res.title + ' öğretmen ödevi sayfa kapsamı'}
-                              aria-valuemin={0}
-                              aria-valuemax={100}
-                              aria-valuenow={resourceHomeworkCoverage.percentage}
-                            >
-                              <div
-                                className="h-full rounded-full bg-emerald-500 transition-all"
-                                style={{width: resourceHomeworkCoverage.percentage + '%'}}
-                              />
-                            </div>
+                        <div className="mt-2.5 space-y-1.5">
+                          <div className="flex items-center justify-between gap-2 text-[10px]">
+                            <span className="font-semibold text-slate-700">Sayfa ödevi</span>
+                            <span className={`font-bold ${resourceHomeworkCoverage.assignedPageCount ? 'text-emerald-700' : 'text-slate-500'}`}>
+                              {resourceHomeworkCoverage.assignedPageCount ? `${resourceHomeworkCoverage.assignedPageCount} / ${resourceHomeworkCoverage.totalBookPages} sayfa · %${resourceHomeworkCoverage.percentage}` : 'Henüz ödev yok'}
+                            </span>
                           </div>
-                        )}
+                          {resourceHomeworkCoverage.assignedPageCount > 0 ? <div className="h-1.5 rounded-full bg-emerald-50 overflow-hidden" role="progressbar" aria-label={res.title + ' sayfa ödevi kapsamı'} aria-valuemin={0} aria-valuemax={100} aria-valuenow={resourceHomeworkCoverage.percentage}>
+                            <div className="h-full rounded-full bg-emerald-500 transition-all" style={{width: resourceHomeworkCoverage.percentage + '%'}} />
+                          </div> : <p className="text-[10px] text-slate-500">Bu kaynak için henüz sayfa aralıklı ödev verilmemiş.</p>}
+                        </div>
                       </div>
                       <span className="text-[11px] font-semibold px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 shrink-0">
                         {res.totalPages} Sayfa
@@ -1125,7 +1134,9 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({ initialSelectedStu
                               <div key={`individual-${assignment.id}`} className="flex items-center justify-between gap-3 text-xs">
                                 <span className="font-medium text-slate-700">{targetLabel}</span>
                                 <span className="shrink-0 text-slate-500">
-                                  Sayfa {assignment.assignedStartPage}–{assignment.assignedEndPage}
+                                  {assignment.assignedStartPage >= 1 && assignment.assignedEndPage >= assignment.assignedStartPage
+                                    ? `Sayfa ${assignment.assignedStartPage}–${assignment.assignedEndPage}`
+                                    : 'Sayfa aralığı yok'}
                                 </span>
                               </div>
                             );
@@ -1172,7 +1183,7 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({ initialSelectedStu
 
                         // Generate page matrix array
                         const matrixPages: number[] = [];
-                        for (let p = sr.assignedStartPage; p <= sr.assignedEndPage; p++) {
+                        for (let p = sr.assignedStartPage; sr.assignedStartPage >= 1 && p <= sr.assignedEndPage; p++) {
                           matrixPages.push(p);
                         }
 
@@ -1861,16 +1872,21 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({ initialSelectedStu
                   </label>
 
                 </div>
-                <p className="text-xs text-slate-600">Kaynağın veritabanındaki sayfa kapsamı: {activeRes.startPage} – {activeRes.endPage}</p>
+                <p className="text-xs text-slate-600">Kaynağın sayfa aralığı: {activeResourcePageRange ? `${activeResourcePageRange.startPage} – ${activeResourcePageRange.endPage}` : 'Geçerli aralık tanımlı değil'}</p>
+                <p className="text-[11px] text-slate-500">
+                  {activeResourcePageRange?.source === 'resource' && 'Kaynak kaydındaki geçerli başlangıç ve bitiş sayfası kullanılıyor.'}
+                  {activeResourcePageRange?.source === 'topics' && 'Kaynak aralığı geçersiz; tanımlı konuların en küçük ve en büyük sayfaları kullanılıyor.'}
+                  {!activeResourcePageRange && 'No page numbers are stored for this resource. The scope will stay blank, but you can still assign it.'}
+                </p>
 
                 <div className="grid grid-cols-2 gap-3">
                   <div>
                     <span className="text-[10px] font-semibold text-slate-500">Başlangıç Sayfası</span>
                     <input
                       type="number"
-                      min={activeRes.startPage}
-                      max={activeRes.endPage}
-                      value={activeRes.startPage}
+                      min={activeResourcePageRange?.startPage ?? 1}
+                      max={activeResourcePageRange?.endPage ?? 1}
+                      value={activeResourcePageRange?.startPage ?? ''}
                       readOnly
                       disabled={isAssigning}
                       className="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-sm font-bold text-slate-800"
@@ -1880,9 +1896,9 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({ initialSelectedStu
                     <span className="text-[10px] font-semibold text-slate-500">Bitiş Sayfası</span>
                     <input
                       type="number"
-                      min={activeRes.startPage}
-                      max={activeRes.endPage}
-                      value={activeRes.endPage}
+                      min={activeResourcePageRange?.startPage ?? 1}
+                      max={activeResourcePageRange?.endPage ?? 1}
+                      value={activeResourcePageRange?.endPage ?? ''}
                       readOnly
                       disabled={isAssigning}
                       className="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-sm font-bold text-slate-800"
@@ -1890,7 +1906,7 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({ initialSelectedStu
                   </div>
                 </div>
                 <p className="text-[11px] text-slate-500">
-                  * Seçilen öğrencilerin ilerlemesi yalnızca bu {Math.max(1, activeRes.endPage - activeRes.startPage + 1)} sayfa üzerinden hesaplanacaktır.
+                  * Seçilen öğrencilerin ilerlemesi yalnızca bu {(activeResourcePageRange ? activeResourcePageRange.endPage - activeResourcePageRange.startPage + 1 : 0)} sayfa üzerinden hesaplanacaktır.
                 </p>
               </div>
 
