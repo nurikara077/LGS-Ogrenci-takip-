@@ -24,10 +24,11 @@ import {
   Info,
   GraduationCap
 } from 'lucide-react';
-import { ClassResourceAssignment, DailyTask, Resource, ResourceDeletionPreview, ResourceTopic, StudentResource } from '../../types';
+import { ClassResourceAssignment, Resource, ResourceDeletionPreview, ResourceTopic, StudentResource } from '../../types';
 import { isResourceVisibleForOrganization, organizationIdsMatch } from '../../utils/organizationUtils';
 import { getTeacherLibraryResources } from '../../utils/teacherLibraryVisibility';
 import {resolveResourcePageRange} from '../../utils/resourcePageRange';
+import {formatPageRanges, getResourceHomeworkCoverage} from '../../utils/resourceHomeworkCoverage';
 
 interface ResourcesViewProps {
   initialSelectedStudentId?: string;
@@ -38,35 +39,6 @@ export function selectResourceSubjectId(subjects: {id: string; name: string}[], 
     return selectedSubjectId;
   }
   return subjects.find((subject) => subject.name === 'Matematik')?.id ?? subjects[0]?.id ?? '';
-}
-
-function getResourceHomeworkCoverage(
-  resource: Resource,
-  dailyTasks: DailyTask[],
-  resourceTopics: ResourceTopic[],
-): {assignedPageCount: number; totalBookPages: number; percentage: number} {
-  const range = resolveResourcePageRange(resource, resourceTopics.filter(topic => topic.resourceId === resource.id));
-  if (!range) return {assignedPageCount: 0, totalBookPages: 0, percentage: 0};
-  const {startPage: firstBookPage, endPage: lastBookPage} = range;
-  const assignedPages = new Set<number>();
-
-  for (const task of dailyTasks) {
-    if (task.isDeleted) continue;
-    const taskTopic = resourceTopics.find((topic) => topic.id === task.resourceTopicId);
-    if ((task.resourceId || taskTopic?.resourceId) !== resource.id) continue;
-    if (!Number.isFinite(task.startPage) || !Number.isFinite(task.endPage)) continue;
-    const first = Math.max(firstBookPage, Math.floor(Math.min(task.startPage!, task.endPage!)));
-    const last = Math.min(lastBookPage, Math.floor(Math.max(task.startPage!, task.endPage!)));
-    for (let page = first; page <= last; page++) assignedPages.add(page);
-  }
-
-  const totalBookPages = Math.max(0, lastBookPage - firstBookPage + 1);
-  const assignedPageCount = assignedPages.size;
-  return {
-    assignedPageCount,
-    totalBookPages,
-    percentage: totalBookPages ? Math.min(100, Math.round(assignedPageCount / totalBookPages * 100)) : 0,
-  };
 }
 
 export const ResourcesView: React.FC<ResourcesViewProps> = ({ initialSelectedStudentId }) => {
@@ -794,11 +766,16 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({ initialSelectedStu
                         </div>
                         <div className="mt-2.5 space-y-1.5">
                           <div className="flex items-center justify-between gap-2 text-[10px]">
-                            <span className="font-semibold text-slate-700">Sayfa ödevi</span>
+                            <span className="font-semibold text-slate-700">Birleşik sayfa ödevi</span>
                             <span className={`font-bold ${resourceHomeworkCoverage.assignedPageCount ? 'text-emerald-700' : 'text-slate-500'}`}>
                               {resourceHomeworkCoverage.assignedPageCount ? `${resourceHomeworkCoverage.assignedPageCount} / ${resourceHomeworkCoverage.totalBookPages} sayfa · %${resourceHomeworkCoverage.percentage}` : 'Henüz ödev yok'}
                             </span>
                           </div>
+                          {resourceHomeworkCoverage.assignedStudentCount > 0 && (
+                            <p className="text-[10px] text-slate-500">
+                              {resourceHomeworkCoverage.assignedStudentCount} öğrenciye verildi; kişi bazlı aralıklar Atamalar sekmesinde.
+                            </p>
+                          )}
                           {resourceHomeworkCoverage.assignedPageCount > 0 ? <div className="h-1.5 rounded-full bg-emerald-50 overflow-hidden" role="progressbar" aria-label={res.title + ' sayfa ödevi kapsamı'} aria-valuemin={0} aria-valuemax={100} aria-valuenow={resourceHomeworkCoverage.percentage}>
                             <div className="h-full rounded-full bg-emerald-500 transition-all" style={{width: resourceHomeworkCoverage.percentage + '%'}} />
                           </div> : <p className="text-[10px] text-slate-500">Bu kaynak için henüz sayfa aralıklı ödev verilmemiş.</p>}
@@ -910,12 +887,16 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({ initialSelectedStu
 
               <div className="rounded-xl border border-emerald-100 bg-emerald-50/40 p-3">
                 <div className="flex items-center justify-between gap-3 text-xs">
-                  <span className="font-semibold text-slate-700">Öğretmenin verdiği ödev</span>
+                  <span className="font-semibold text-slate-700">Öğrencilere verilen birleşik sayfalar</span>
                   <span className="font-bold text-emerald-700">
                     %{activeResourceHomeworkCoverage.percentage} · {activeResourceHomeworkCoverage.assignedPageCount} / {activeResourceHomeworkCoverage.totalBookPages} sayfa
                   </span>
                 </div>
-                <div className="mt-2 h-2.5 bg-white rounded-full overflow-hidden" role="progressbar" aria-label="Öğretmenin verdiği ödev sayfaları"
+                <p className="mt-1 text-[11px] text-slate-500">
+                  Bu sayı tüm öğrencilerin ödev sayfalarının birleşimidir; herkesin aynı sayfaları aldığı anlamına gelmez.
+                  Öğrenci ve sınıf bazındaki aralıkları Atamalar sekmesinde görebilirsiniz.
+                </p>
+                <div className="mt-2 h-2.5 bg-white rounded-full overflow-hidden" role="progressbar" aria-label="Tüm öğrencilerde birleşik ödev sayfa kapsamı"
                   aria-valuemin={0} aria-valuemax={100} aria-valuenow={activeResourceHomeworkCoverage.percentage}>
                   <div className="h-full bg-emerald-500 rounded-full transition-all"
                     style={{width: activeResourceHomeworkCoverage.percentage + '%'}} />
@@ -1101,24 +1082,74 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({ initialSelectedStu
                         <p className="text-xs text-slate-500">Atamalar yükleniyor...</p>
                       ) : classAssignments.length === 0 ? (
                         <p className="text-xs text-slate-500">Bu kaynak için etkin sınıf ataması yok.</p>
-                      ) : classAssignments.map((assignment) => (
-                        <div key={assignment.id} className="flex items-center justify-between gap-3 text-xs">
-                          <span className="font-medium text-slate-700">
-                            {classes.find((item) => item.id === assignment.classId)?.name || assignment.classId}
-                          </span>
-                          {isInstituteAdmin && (
-                            <button
-                              type="button"
-                              onClick={() => void handleRemoveClassAssignment(assignment)}
-                              className="inline-flex items-center gap-1 rounded-lg border border-rose-200 px-2 py-1 text-rose-600 hover:bg-rose-50"
-                              title="Sınıf kaynak atamasını kaldır"
-                            >
-                              <Trash2 className="h-3.5 w-3.5" />
-                              Kaldır
-                            </button>
-                          )}
-                        </div>
-                      ))}
+                      ) : classAssignments.map((assignment) => {
+                        const classStudents = studentProfiles.filter((profile) => {
+                          if (profile.classId !== assignment.classId) return false;
+                          const user = users.find((candidate) => candidate.id === profile.userId);
+                          return user?.role === 'STUDENT' && user.isActive !== false;
+                        });
+                        const classCoverage = getResourceHomeworkCoverage(
+                          activeRes,
+                          resourceHomeworkTasks,
+                          resourceTopics,
+                          classStudents.map((profile) => profile.id),
+                        );
+
+                        return (
+                          <details key={assignment.id} className="rounded-lg border border-slate-100 bg-slate-50/70">
+                            <summary className="flex cursor-pointer list-none items-center justify-between gap-3 p-3 text-xs">
+                              <span className="font-medium text-slate-700">
+                                {classes.find((item) => item.id === assignment.classId)?.name || assignment.classId}
+                                <span className="ml-2 text-slate-500">
+                                  {classCoverage.assignedStudentCount}/{classStudents.length} öğrencide sayfa ödevi
+                                </span>
+                              </span>
+                              {isInstituteAdmin && (
+                                <button
+                                  type="button"
+                                  onClick={(event) => {
+                                    event.preventDefault();
+                                    void handleRemoveClassAssignment(assignment);
+                                  }}
+                                  className="inline-flex items-center gap-1 rounded-lg border border-rose-200 px-2 py-1 text-rose-600 hover:bg-rose-50"
+                                  title="Sınıf kaynak atamasını kaldır"
+                                >
+                                  <Trash2 className="h-3.5 w-3.5" />
+                                  Kaldır
+                                </button>
+                              )}
+                            </summary>
+                            <p className="border-t border-slate-100 px-3 py-2 text-xs text-slate-600">
+                              Sınıf genelinde: {formatPageRanges(classCoverage.assignedPages)}
+                              {classCoverage.assignedPageCount > 0 && ` · ${classCoverage.assignedPageCount} farklı sayfa`}
+                            </p>
+                            {classStudents.length > 0 ? (
+                              <div className="divide-y divide-slate-100 border-t border-slate-100 px-3">
+                                {classStudents.map((profile) => {
+                                  const coverage = getResourceHomeworkCoverage(
+                                    activeRes,
+                                    resourceHomeworkTasks,
+                                    resourceTopics,
+                                    profile.id,
+                                  );
+                                  const name = users.find((user) => user.id === profile.userId)?.fullName || 'Öğrenci';
+                                  return (
+                                    <div key={profile.id} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 py-2 text-xs">
+                                      <span className="font-medium text-slate-700">{name}</span>
+                                      <span className="text-slate-500">
+                                        {formatPageRanges(coverage.assignedPages)}
+                                        {coverage.assignedPageCount > 0 && ` · ${coverage.assignedPageCount} farklı sayfa`}
+                                      </span>
+                                    </div>
+                                  );
+                                })}
+                              </div>
+                            ) : (
+                              <p className="border-t border-slate-100 p-3 text-xs text-slate-500">Bu sınıfta etkin öğrenci bulunamadı.</p>
+                            )}
+                          </details>
+                        );
+                      })}
                       {assignedList.length > 0 && (
                         <div className="mt-3 space-y-2 border-t border-slate-100 pt-3">
                           <h4 className="text-xs font-semibold text-slate-700">Tekil Öğrenci Atamaları</h4>
@@ -1134,9 +1165,12 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({ initialSelectedStu
                               <div key={`individual-${assignment.id}`} className="flex items-center justify-between gap-3 text-xs">
                                 <span className="font-medium text-slate-700">{targetLabel}</span>
                                 <span className="shrink-0 text-slate-500">
-                                  {assignment.assignedStartPage >= 1 && assignment.assignedEndPage >= assignment.assignedStartPage
-                                    ? `Sayfa ${assignment.assignedStartPage}–${assignment.assignedEndPage}`
-                                    : 'Sayfa aralığı yok'}
+                                  {formatPageRanges(getResourceHomeworkCoverage(
+                                    activeRes,
+                                    resourceHomeworkTasks,
+                                    resourceTopics,
+                                    assignment.studentId,
+                                  ).assignedPages)}
                                 </span>
                               </div>
                             );
@@ -1208,7 +1242,10 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({ initialSelectedStu
                                     </span>
                                   </div>
                                   <div className="text-xs text-slate-500 mt-0.5 flex items-center gap-2 flex-wrap">
-                                    <span>Atanan Aralık: <strong>Sayfa {sr.assignedStartPage} - {sr.assignedEndPage}</strong></span>
+                                    <span>Kaynak kapsamı: <strong>{sr.assignedStartPage >= 1
+                                      && sr.assignedEndPage >= sr.assignedStartPage
+                                      ? `Sayfa ${sr.assignedStartPage} - ${sr.assignedEndPage}`
+                                      : 'Sayfa aralığı yok'}</strong></span>
                                     <span>•</span>
                                     <span>Toplam: {progress.totalCount} Sayfa</span>
                                     {sr.targetDate && (
@@ -1228,6 +1265,14 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({ initialSelectedStu
                                       </>
                                     )}
                                   </div>
+                                  <p className="mt-1 text-xs text-indigo-700">
+                                    Verilen sayfa ödevi: <strong>{formatPageRanges(getResourceHomeworkCoverage(
+                                      activeRes,
+                                      resourceHomeworkTasks,
+                                      resourceTopics,
+                                      sr.studentId,
+                                    ).assignedPages)}</strong>
+                                  </p>
                                 </div>
                               </div>
 
