@@ -941,14 +941,14 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({ initialSelectedStu
 
               <div className="rounded-xl border border-emerald-100 bg-emerald-50/40 p-3">
                 <div className="flex items-center justify-between gap-3 text-xs">
-                  <span className="font-semibold text-slate-700">Öğrencilere verilen birleşik sayfalar</span>
+                  <span className="font-semibold text-slate-700">Tüm öğrencilere verilen farklı sayfalar</span>
                   <span className="font-bold text-emerald-700">
                     %{activeResourceHomeworkCoverage.percentage} · {activeResourceHomeworkCoverage.assignedPageCount} / {activeResourceHomeworkCoverage.totalBookPages} sayfa
                   </span>
                 </div>
                 <p className="mt-1 text-[11px] text-slate-500">
-                  Bu sayı tüm öğrencilerin ödev sayfalarının birleşimidir; herkesin aynı sayfaları aldığı anlamına gelmez.
-                  Öğrenci ve sınıf bazındaki aralıkları Atamalar sekmesinde görebilirsiniz.
+                  Bu, öğrencilerin aldığı farklı sayfa sayısıdır; öğrenci başına verilen toplamı göstermez.
+                  Sınıf ve öğrenci bazındaki ödev toplamları aşağıdaki grafiklerde her sekmede görünür.
                 </p>
                 <div className="mt-2 h-2.5 bg-white rounded-full overflow-hidden" role="progressbar" aria-label="Tüm öğrencilerde birleşik ödev sayfa kapsamı"
                   aria-valuemin={0} aria-valuemax={100} aria-valuenow={activeResourceHomeworkCoverage.percentage}>
@@ -987,6 +987,60 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({ initialSelectedStu
                   Atamalar & Öğrenci İlerlemesi ({classAssignments.length + assignedList.length})
                 </button>
               </div>
+
+              <section className="grid grid-cols-1 gap-4 xl:grid-cols-2" aria-label="Kaynak için verilen sayfa ödevleri">
+                <div className="min-w-0 rounded-xl border border-slate-200 p-4">
+                  <h3 className="text-sm font-bold text-slate-800">Sınıf Bazında Verilen Ödev</h3>
+                  <p className="mt-1 text-xs text-slate-500">
+                    Sınıf toplamı öğrenci başına verilen sayfaları toplar; aynı sayfa farklı öğrencilere verildiyse her öğrenci için sayılır.
+                  </p>
+                  {homeworkChartData.classData.length > 0 ? (
+                    <div className="mt-3 overflow-x-auto" role="img" aria-label="Sınıf bazında verilen sayfa ödevi sütun grafiği">
+                      <div style={{width: `${Math.max(320, homeworkChartData.classData.length * 100)}px`, height: '270px'}}>
+                        <ResponsiveContainer width="100%" height="100%">
+                          <BarChart data={homeworkChartData.classData} margin={{top: 22, right: 16, left: 0, bottom: 8}}>
+                            <CartesianGrid strokeDasharray="3 3" vertical={false} />
+                            <XAxis dataKey="name" interval={0} tick={{fontSize: 11}} />
+                            <YAxis allowDecimals={false} width={42} tick={{fontSize: 11}} />
+                            <Tooltip formatter={(value) => [`${value} öğrenci-sayfa`, 'Verilen ödev']} />
+                            <Bar dataKey="assignedPageCount" name="Verilen ödev" fill="#2563eb" radius={[5, 5, 0, 0]}>
+                              <LabelList dataKey="assignedPageCount" position="top" fontSize={11} />
+                            </Bar>
+                          </BarChart>
+                        </ResponsiveContainer>
+                      </div>
+                    </div>
+                  ) : (
+                    <p className="mt-3 rounded-lg bg-slate-50 p-3 text-xs text-slate-500">Bu kaynak için henüz sınıf veya sınıftaki öğrencilere sayfa ödevi verilmemiş.</p>
+                  )}
+                </div>
+
+                <div className="min-w-0 rounded-xl border border-slate-200 p-4">
+                  <h3 className="text-sm font-bold text-slate-800">Öğrenci Bazında Verilen Ödev</h3>
+                  <p className="mt-1 text-xs text-slate-500">
+                    Her sütun öğrencinin aldığı farklı sayfa sayısını gösterir; özel öğrenciler de bireysel hedef olarak listelenir.
+                  </p>
+                  {homeworkChartData.studentData.length > 0 ? (
+                    <div className="mt-3 overflow-x-auto" role="img" aria-label="Öğrenci bazında verilen sayfa ödevi sütun grafiği">
+                      <div style={{width: `${Math.max(360, homeworkChartData.studentData.length * 76)}px`, height: '300px'}}>
+                        <ResponsiveContainer width="100%" height="100%">
+                          <BarChart data={homeworkChartData.studentData} margin={{top: 22, right: 16, left: 0, bottom: 78}}>
+                            <CartesianGrid strokeDasharray="3 3" vertical={false} />
+                            <XAxis dataKey="name" interval={0} angle={-35} textAnchor="end" height={90} tick={{fontSize: 10}} />
+                            <YAxis allowDecimals={false} width={42} tick={{fontSize: 11}} />
+                            <Tooltip formatter={(value) => [`${value} sayfa`, 'Verilen ödev']} />
+                            <Bar dataKey="assignedPageCount" name="Verilen ödev" fill="#0f9f6e" radius={[5, 5, 0, 0]}>
+                              <LabelList dataKey="assignedPageCount" position="top" fontSize={10} />
+                            </Bar>
+                          </BarChart>
+                        </ResponsiveContainer>
+                      </div>
+                    </div>
+                  ) : (
+                    <p className="mt-3 rounded-lg bg-slate-50 p-3 text-xs text-slate-500">Bu kaynak için henüz öğrenciye sayfa ödevi verilmemiş.</p>
+                  )}
+                </div>
+              </section>
 
               {/* TAB 1: Topics & Page Intervals Table */}
               {detailTab === 'topics' && (
@@ -1128,60 +1182,6 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({ initialSelectedStu
               {/* TAB 2: Assigned Students & Progress Overview */}
               {detailTab === 'assignments' && (
                 <div className="space-y-4">
-                  <section className="grid grid-cols-1 gap-4 xl:grid-cols-2" aria-label="Kaynak için verilen sayfa ödevleri">
-                    <div className="min-w-0 rounded-xl border border-slate-200 p-4">
-                      <h3 className="text-sm font-bold text-slate-800">Sınıfa Verilen Ödev</h3>
-                      <p className="mt-1 text-xs text-slate-500">
-                        Sınıf toplamı öğrenci başına verilen sayfaları toplar; aynı sayfa farklı öğrencilere verildiyse her öğrenci için sayılır.
-                      </p>
-                      {homeworkChartData.classData.length > 0 ? (
-                        <div className="mt-3 overflow-x-auto" role="img" aria-label="Sınıf bazında verilen sayfa ödevi sütun grafiği">
-                          <div style={{width: `${Math.max(320, homeworkChartData.classData.length * 100)}px`, height: '270px'}}>
-                            <ResponsiveContainer width="100%" height="100%">
-                              <BarChart data={homeworkChartData.classData} margin={{top: 22, right: 16, left: 0, bottom: 8}}>
-                                <CartesianGrid strokeDasharray="3 3" vertical={false} />
-                                <XAxis dataKey="name" interval={0} tick={{fontSize: 11}} />
-                                <YAxis allowDecimals={false} width={42} tick={{fontSize: 11}} />
-                                <Tooltip formatter={(value) => [`${value} öğrenci-sayfa`, 'Verilen ödev']} />
-                                <Bar dataKey="assignedPageCount" name="Verilen ödev" fill="#2563eb" radius={[5, 5, 0, 0]}>
-                                  <LabelList dataKey="assignedPageCount" position="top" fontSize={11} />
-                                </Bar>
-                              </BarChart>
-                            </ResponsiveContainer>
-                          </div>
-                        </div>
-                      ) : (
-                        <p className="mt-3 rounded-lg bg-slate-50 p-3 text-xs text-slate-500">Bu kaynak için henüz sınıf ödevi bulunmuyor.</p>
-                      )}
-                    </div>
-
-                    <div className="min-w-0 rounded-xl border border-slate-200 p-4">
-                      <h3 className="text-sm font-bold text-slate-800">Öğrenciye Verilen Ödev</h3>
-                      <p className="mt-1 text-xs text-slate-500">
-                        Her öğrencinin sütunu, öğrenci sayfa matrisindeki gibi verilen farklı sayfa sayısını gösterir; özel öğrenciler de bireysel hedef olarak yer alır. Tamamlanma bu grafiğe dahil değildir.
-                      </p>
-                      {homeworkChartData.studentData.length > 0 ? (
-                        <div className="mt-3 overflow-x-auto" role="img" aria-label="Öğrenci bazında verilen sayfa ödevi sütun grafiği">
-                          <div style={{width: `${Math.max(360, homeworkChartData.studentData.length * 76)}px`, height: '300px'}}>
-                            <ResponsiveContainer width="100%" height="100%">
-                              <BarChart data={homeworkChartData.studentData} margin={{top: 22, right: 16, left: 0, bottom: 78}}>
-                                <CartesianGrid strokeDasharray="3 3" vertical={false} />
-                                <XAxis dataKey="name" interval={0} angle={-35} textAnchor="end" height={90} tick={{fontSize: 10}} />
-                                <YAxis allowDecimals={false} width={42} tick={{fontSize: 11}} />
-                                <Tooltip formatter={(value) => [`${value} sayfa`, 'Verilen ödev']} />
-                                <Bar dataKey="assignedPageCount" name="Verilen ödev" fill="#0f9f6e" radius={[5, 5, 0, 0]}>
-                                  <LabelList dataKey="assignedPageCount" position="top" fontSize={10} />
-                                </Bar>
-                              </BarChart>
-                            </ResponsiveContainer>
-                          </div>
-                        </div>
-                      ) : (
-                        <p className="mt-3 rounded-lg bg-slate-50 p-3 text-xs text-slate-500">Bu kaynak için henüz öğrenci hedefi bulunmuyor.</p>
-                      )}
-                    </div>
-                  </section>
-
                   <section className="rounded-xl border border-slate-200 p-4 space-y-2">
                       <h3 className="font-bold text-slate-800 text-sm">Sınıf ve Bireysel Kaynak Atamaları</h3>
                       {classAssignments.length === 0 && classResourceAssignmentsStatus === 'FAILED' ? (
