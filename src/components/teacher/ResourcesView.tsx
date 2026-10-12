@@ -24,11 +24,12 @@ import {
   Info,
   GraduationCap
 } from 'lucide-react';
+import {Bar, BarChart, CartesianGrid, LabelList, ResponsiveContainer, Tooltip, XAxis, YAxis} from 'recharts';
 import { ClassResourceAssignment, Resource, ResourceDeletionPreview, ResourceTopic, StudentResource } from '../../types';
 import { isResourceVisibleForOrganization, organizationIdsMatch } from '../../utils/organizationUtils';
 import { getTeacherLibraryResources } from '../../utils/teacherLibraryVisibility';
 import {resolveResourcePageRange} from '../../utils/resourcePageRange';
-import {formatPageRanges, getResourceHomeworkCoverage} from '../../utils/resourceHomeworkCoverage';
+import {formatPageRanges, getResourceHomeworkChartData, getResourceHomeworkCoverage} from '../../utils/resourceHomeworkCoverage';
 
 interface ResourcesViewProps {
   initialSelectedStudentId?: string;
@@ -205,12 +206,52 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({ initialSelectedStu
     ? resolveResourcePageRange(activeRes, activeTopics)
     : null;
   const assignedList = studentResources.filter((sr) => sr.resourceId === activeRes?.id);
+  const visibleStudentResourceAssignments = assignedList.filter((assignment) => assignment.isActive !== false);
+  const studentResourcePageRanges = new Map<string, {startPage: number; endPage: number}>(visibleStudentResourceAssignments
+    .filter((assignment) => Number.isInteger(assignment.assignedStartPage)
+      && assignment.assignedStartPage >= 1
+      && Number.isInteger(assignment.assignedEndPage)
+      && assignment.assignedEndPage >= assignment.assignedStartPage)
+    .map((assignment) => [assignment.studentId, {
+      startPage: assignment.assignedStartPage,
+      endPage: assignment.assignedEndPage,
+    }]));
   const activeClassAssignments = classResourceAssignments;
   const classAssignments = classResourceAssignments.filter((assignment) => assignment.isActive && assignment.resourceId === activeRes?.id);
 
   const activeResourceHomeworkCoverage = activeRes
     ? getResourceHomeworkCoverage(activeRes, resourceHomeworkTasks, resourceTopics)
     : {assignedPageCount: 0, totalBookPages: 0, percentage: 0};
+  const homeworkChartData = activeRes
+    ? getResourceHomeworkChartData(
+      activeRes,
+      resourceHomeworkTasks,
+      resourceTopics,
+      studentProfiles
+        .filter((profile) => {
+          const user = users.find((candidate) => candidate.id === profile.userId);
+          return user?.role === 'STUDENT' && user.isActive !== false;
+        })
+        .map((profile) => {
+          const assignment = visibleStudentResourceAssignments.find((item) => item.studentId === profile.id);
+          return {
+            id: profile.id,
+            name: [
+              users.find((candidate) => candidate.id === profile.userId)?.fullName || 'Öğrenci',
+              profile.classId ? classes.find((item) => item.id === profile.classId)?.name : undefined,
+            ].filter(Boolean).join(' · '),
+            classId: profile.classId,
+            assignedStartPage: assignment?.assignedStartPage,
+            assignedEndPage: assignment?.assignedEndPage,
+          };
+        }),
+      classAssignments.map((assignment) => ({
+        id: assignment.classId,
+        name: classes.find((item) => item.id === assignment.classId)?.name || assignment.classId,
+      })),
+      visibleStudentResourceAssignments.map((assignment) => assignment.studentId),
+    )
+    : {classData: [], studentData: []};
 
   const historySocialSubjects = subjects.filter((subject) => { const name = subject.name.toLocaleLowerCase('tr-TR'); return (name.includes('sosyal') && name.includes('bilgi')) || name.includes('inkılap') || name.includes('inklap'); });
   const subjectFilterOptions = [
@@ -1074,6 +1115,60 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({ initialSelectedStu
               {/* TAB 2: Assigned Students & Progress Overview */}
               {detailTab === 'assignments' && (
                 <div className="space-y-4">
+                  <section className="grid grid-cols-1 gap-4 xl:grid-cols-2" aria-label="Kaynak için verilen sayfa ödevleri">
+                    <div className="min-w-0 rounded-xl border border-slate-200 p-4">
+                      <h3 className="text-sm font-bold text-slate-800">Sınıfa Verilen Ödev</h3>
+                      <p className="mt-1 text-xs text-slate-500">
+                        Sınıf toplamı öğrenci başına verilen sayfaları toplar; aynı sayfa farklı öğrencilere verildiyse her öğrenci için sayılır.
+                      </p>
+                      {homeworkChartData.classData.length > 0 ? (
+                        <div className="mt-3 overflow-x-auto" role="img" aria-label="Sınıf bazında verilen sayfa ödevi sütun grafiği">
+                          <div style={{width: `${Math.max(320, homeworkChartData.classData.length * 100)}px`, height: '270px'}}>
+                            <ResponsiveContainer width="100%" height="100%">
+                              <BarChart data={homeworkChartData.classData} margin={{top: 22, right: 16, left: 0, bottom: 8}}>
+                                <CartesianGrid strokeDasharray="3 3" vertical={false} />
+                                <XAxis dataKey="name" interval={0} tick={{fontSize: 11}} />
+                                <YAxis allowDecimals={false} width={42} tick={{fontSize: 11}} />
+                                <Tooltip formatter={(value) => [`${value} öğrenci-sayfa`, 'Verilen ödev']} />
+                                <Bar dataKey="assignedPageCount" name="Verilen ödev" fill="#2563eb" radius={[5, 5, 0, 0]}>
+                                  <LabelList dataKey="assignedPageCount" position="top" fontSize={11} />
+                                </Bar>
+                              </BarChart>
+                            </ResponsiveContainer>
+                          </div>
+                        </div>
+                      ) : (
+                        <p className="mt-3 rounded-lg bg-slate-50 p-3 text-xs text-slate-500">Bu kaynak için henüz sınıf ödevi bulunmuyor.</p>
+                      )}
+                    </div>
+
+                    <div className="min-w-0 rounded-xl border border-slate-200 p-4">
+                      <h3 className="text-sm font-bold text-slate-800">Öğrenciye Verilen Ödev</h3>
+                      <p className="mt-1 text-xs text-slate-500">
+                        Her öğrencinin sütunu, öğrenci sayfa matrisindeki gibi verilen farklı sayfa sayısını gösterir; tamamlanma bu grafiğe dahil değildir.
+                      </p>
+                      {homeworkChartData.studentData.length > 0 ? (
+                        <div className="mt-3 overflow-x-auto" role="img" aria-label="Öğrenci bazında verilen sayfa ödevi sütun grafiği">
+                          <div style={{width: `${Math.max(360, homeworkChartData.studentData.length * 76)}px`, height: '300px'}}>
+                            <ResponsiveContainer width="100%" height="100%">
+                              <BarChart data={homeworkChartData.studentData} margin={{top: 22, right: 16, left: 0, bottom: 78}}>
+                                <CartesianGrid strokeDasharray="3 3" vertical={false} />
+                                <XAxis dataKey="name" interval={0} angle={-35} textAnchor="end" height={90} tick={{fontSize: 10}} />
+                                <YAxis allowDecimals={false} width={42} tick={{fontSize: 11}} />
+                                <Tooltip formatter={(value) => [`${value} sayfa`, 'Verilen ödev']} />
+                                <Bar dataKey="assignedPageCount" name="Verilen ödev" fill="#0f9f6e" radius={[5, 5, 0, 0]}>
+                                  <LabelList dataKey="assignedPageCount" position="top" fontSize={10} />
+                                </Bar>
+                              </BarChart>
+                            </ResponsiveContainer>
+                          </div>
+                        </div>
+                      ) : (
+                        <p className="mt-3 rounded-lg bg-slate-50 p-3 text-xs text-slate-500">Bu kaynak için henüz öğrenci hedefi bulunmuyor.</p>
+                      )}
+                    </div>
+                  </section>
+
                   <section className="rounded-xl border border-slate-200 p-4 space-y-2">
                       <h3 className="font-bold text-slate-800 text-sm">Sınıf ve Bireysel Kaynak Atamaları</h3>
                       {classAssignments.length === 0 && classResourceAssignmentsStatus === 'FAILED' ? (
@@ -1093,6 +1188,7 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({ initialSelectedStu
                           resourceHomeworkTasks,
                           resourceTopics,
                           classStudents.map((profile) => profile.id),
+                          studentResourcePageRanges,
                         );
 
                         return (
@@ -1131,6 +1227,7 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({ initialSelectedStu
                                     resourceHomeworkTasks,
                                     resourceTopics,
                                     profile.id,
+                                    studentResourcePageRanges,
                                   );
                                   const name = users.find((user) => user.id === profile.userId)?.fullName || 'Öğrenci';
                                   return (
@@ -1170,6 +1267,7 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({ initialSelectedStu
                                     resourceHomeworkTasks,
                                     resourceTopics,
                                     assignment.studentId,
+                                    studentResourcePageRanges,
                                   ).assignedPages)}
                                 </span>
                               </div>
@@ -1271,6 +1369,7 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({ initialSelectedStu
                                       resourceHomeworkTasks,
                                       resourceTopics,
                                       sr.studentId,
+                                      studentResourcePageRanges,
                                     ).assignedPages)}</strong>
                                   </p>
                                 </div>

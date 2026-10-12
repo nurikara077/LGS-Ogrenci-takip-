@@ -1,6 +1,6 @@
 import {describe, expect, it} from 'vitest';
 import type {DailyTask, Resource, ResourceTopic} from '../types.js';
-import {formatPageRanges, getResourceHomeworkCoverage} from '../utils/resourceHomeworkCoverage.js';
+import {formatPageRanges, getResourceHomeworkChartData, getResourceHomeworkCoverage} from '../utils/resourceHomeworkCoverage.js';
 
 const resource: Resource = {
   id: 'book-1',
@@ -51,6 +51,68 @@ describe('getResourceHomeworkCoverage', () => {
       assignedPageCount: 8,
       assignedStudentCount: 2,
     });
+  });
+
+  it('uses the student-specific assigned range just like the student resource matrix', () => {
+    const pageRanges = new Map([['student-1', {startPage: 4, endPage: 6}]]);
+    const noResourcePageRange = {...resource, startPage: 1, endPage: 0};
+
+    expect(getResourceHomeworkCoverage(
+      noResourcePageRange,
+      [task('student-1', 1, 10)],
+      [],
+      'student-1',
+      pageRanges,
+    )).toMatchObject({
+      assignedPages: [4, 5, 6],
+      assignedPageCount: 3,
+      totalBookPages: 3,
+      percentage: 100,
+    });
+  });
+
+  it('applies each student resource range to chart bars', () => {
+    const chartData = getResourceHomeworkChartData(
+      resource,
+      [task('student-1', 1, 10)],
+      [],
+      [{id: 'student-1', name: 'Ada', classId: 'class-a', assignedStartPage: 4, assignedEndPage: 6}],
+      [{id: 'class-a', name: '8-A'}],
+      [],
+    );
+
+    expect(chartData.studentData[0].assignedPageCount).toBe(3);
+    expect(chartData.classData[0].assignedPageCount).toBe(3);
+  });
+
+  it('builds class workload and student bars from assigned pages only', () => {
+    const tasks = [
+      task('student-1', 1, 5, {isCompleted: true, verificationStatus: 'VERIFIED'}),
+      task('student-2', 4, 6),
+      task('student-3', 10, 12),
+      task('student-5', 15, 16),
+    ];
+    const chartData = getResourceHomeworkChartData(
+      resource,
+      tasks,
+      [],
+      [
+        {id: 'student-1', name: 'Ada', classId: 'class-a'},
+        {id: 'student-2', name: 'Can', classId: 'class-a'},
+        {id: 'student-3', name: 'Ece', classId: 'class-b'},
+        {id: 'student-4', name: 'Mert', classId: 'class-b'},
+        {id: 'student-5', name: 'Zeynep', classId: 'class-c'},
+      ],
+      [{id: 'class-a', name: '8-A'}, {id: 'class-b', name: '8-B'}],
+      ['student-5'],
+    );
+
+    expect(chartData.studentData.map(({name, assignedPageCount}) => [name, assignedPageCount]))
+      .toEqual([['Ada', 5], ['Can', 3], ['Ece', 3], ['Mert', 0], ['Zeynep', 2]]);
+    expect(chartData.classData).toEqual([
+      {id: 'class-a', name: '8-A', assignedPageCount: 8, distinctPageCount: 6, assignedStudentCount: 2},
+      {id: 'class-b', name: '8-B', assignedPageCount: 3, distinctPageCount: 3, assignedStudentCount: 1},
+    ]);
   });
 
   it('deduplicates overlapping tasks, resolves topic assignments, and ignores deleted tasks', () => {

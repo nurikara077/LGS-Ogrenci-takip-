@@ -1,8 +1,18 @@
 import type {DailyTask, ResourceTopic, StudyRecord} from '../types';
-export function studentPageStatus(tasks: DailyTask[], records: StudyRecord[], studentId: string, resourceId: string, page: number, today: string, topics: ResourceTopic[] = []) {
-  const matching = tasks.filter(t => !t.isDeleted && t.studentId === studentId
+export function matchingStudentResourceTasks(
+  tasks: DailyTask[],
+  studentId: string,
+  resourceId: string,
+  topics: ResourceTopic[] = [],
+): DailyTask[] {
+  return tasks.filter(t => !t.isDeleted && t.studentId === studentId
     && (t.resourceId || topics.find(topic => topic.id === t.resourceTopicId)?.resourceId) === resourceId
-    && t.startPage != null && t.endPage != null && page >= Math.min(t.startPage, t.endPage) && page <= Math.max(t.startPage, t.endPage));
+    && t.startPage != null && t.endPage != null);
+}
+
+export function studentPageStatus(tasks: DailyTask[], records: StudyRecord[], studentId: string, resourceId: string, page: number, today: string, topics: ResourceTopic[] = []) {
+  const matching = matchingStudentResourceTasks(tasks, studentId, resourceId, topics)
+    .filter(t => page >= Math.min(t.startPage!, t.endPage!) && page <= Math.max(t.startPage!, t.endPage!));
   const verified = matching.filter(t => t.verificationStatus === 'VERIFIED');
   const late = verified.some(t => t.status === 'LATE_COMPLETED' || Boolean(t.completionDate && t.completionDate > (t.dueDate || t.taskDate)));
   let color = 'WHITE';
