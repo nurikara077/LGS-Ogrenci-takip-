@@ -231,12 +231,20 @@ export const TaskModal: React.FC<TaskModalProps> = ({
     && organizationIdsMatch(classItem.organizationId, currentUser.organizationId)
   );
   const visibleStudents = accessibleStudents.filter((studentOption) => {
+    const user = users.find((candidate) => candidate.id === studentOption.userId);
+    if (user?.role !== 'STUDENT' || user.isActive === false) return false;
     if (selectedClassId === 'INDEPENDENT') return !studentOption.classId;
     if (!selectedClassId) return false;
     return studentOption.classId === selectedClassId;
   });
-  const primaryStudentId = editTask ? selectedStudentId : (selectedStudentIds[0] || '');
-  const taskStudentIds = editTask ? [selectedStudentId] : selectedStudentIds;
+  const taskStudentIds = editTask
+    ? [selectedStudentId]
+    : selectedClassId === 'INDEPENDENT'
+      ? selectedStudentIds.slice(0, 1)
+      : selectedClassId
+        ? visibleStudents.map((studentOption) => studentOption.id)
+        : [];
+  const primaryStudentId = editTask ? selectedStudentId : (taskStudentIds[0] || '');
   const resourceIdsAvailableForTargets = teacherLibraryAccess && taskStudentIds.length > 0
     ? new Set(
       [...(teacherLibraryAccess.resourceIdsByStudent.get(taskStudentIds[0]) ?? [])]
@@ -247,7 +255,8 @@ export const TaskModal: React.FC<TaskModalProps> = ({
         )
     )
     : undefined;
-  const isPrivateAssignment = selectedClassId === 'INDEPENDENT' || (taskStudentIds.length > 0 && taskStudentIds.every((id) => !studentProfiles.find((student) => student.id === id)?.classId));
+  const isPrivateAssignment = selectedClassId === 'INDEPENDENT'
+    || (taskStudentIds.length > 0 && taskStudentIds.every((id) => !studentProfiles.find((student) => student.id === id)?.classId));
   const filteredResources = allowedTeacherResources.filter((resource) =>
     (!isPrivateAssignment || resource.subjectId === subjectId)
     && (
@@ -319,7 +328,7 @@ export const TaskModal: React.FC<TaskModalProps> = ({
     }
 
     if (taskStudentIds.length === 0 || taskStudentIds.some((studentId) => !accessibleStudents.some((student) => student.id === studentId))) {
-      setErrorMessage('Lütfen görev vermek istediğiniz öğrenciyi seçin.');
+      setErrorMessage('Lütfen sınıfı veya ödev verilecek özel öğrenciyi seçin.');
       return;
     }
 
@@ -476,16 +485,6 @@ export const TaskModal: React.FC<TaskModalProps> = ({
   const student = studentProfiles.find((s) => s.id === primaryStudentId);
   const studentUser = users.find((u) => u.id === student?.userId);
   const studentClass = classes.find((classItem) => classItem.id === student?.classId);
-  const toggleAllVisibleStudents = () => {
-    const visibleIds = visibleStudents.map((studentOption) => studentOption.id);
-    const allSelected = visibleIds.length > 0 && visibleIds.every((id) => selectedStudentIds.includes(id));
-    setSelectedStudentIds((previous) =>
-      allSelected
-        ? previous.filter((id) => !visibleIds.includes(id))
-        : Array.from(new Set([...previous, ...visibleIds]))
-    );
-  };
-
   return (
     <div className={fullScreen ? "fixed inset-0 z-50 bg-white flex" : "fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4"}>
       <div className={fullScreen ? "tarhan-app-shell bg-white w-full h-[100dvh] flex flex-col overflow-hidden" : "bg-white w-full max-w-lg rounded-2xl shadow-xl border border-slate-200 overflow-hidden animate-in fade-in zoom-in-95 max-h-[95vh] flex flex-col"}>
@@ -496,7 +495,13 @@ export const TaskModal: React.FC<TaskModalProps> = ({
               {editTask ? 'Ödevi Düzenle' : 'Yeni Ödev Ver'}
             </h3>
             <p className="text-xs text-slate-500 mt-0.5">
-              Öğrenci: <span className="font-semibold text-slate-700">{!editTask && selectedStudentIds.length > 1 ? `${selectedStudentIds.length} öğrenci seçildi` : studentUser?.fullName || 'Seçilmedi'}</span>
+              Hedef: <span className="font-semibold text-slate-700">
+                {!editTask && selectedClassId && selectedClassId !== 'INDEPENDENT'
+                  ? `${classes.find((classItem) => classItem.id === selectedClassId)?.name || 'Sınıf'} (${taskStudentIds.length} öğrenci)`
+                  : !editTask && selectedClassId === 'INDEPENDENT'
+                    ? studentUser?.fullName || 'Özel öğrenci seçilmedi'
+                    : studentUser?.fullName || 'Seçilmedi'}
+              </span>
               {student && (
                 <span className="font-semibold text-slate-700">
                   {' '}• Sınıf: {studentClass?.name || 'Sınıfsız / Özel Öğrenci'}
@@ -547,7 +552,7 @@ export const TaskModal: React.FC<TaskModalProps> = ({
             </select>
           </div> : <div className="space-y-3">
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">Sınıf</label>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">Ödev Hedefi</label>
               <select
                 value={selectedClassId}
                 onChange={(event) => {
@@ -564,48 +569,41 @@ export const TaskModal: React.FC<TaskModalProps> = ({
                 <option value="INDEPENDENT">Özel Öğrenciler</option>
               </select>
             </div>
-            {selectedClassId && (
+            {selectedClassId && selectedClassId !== 'INDEPENDENT' && (
               <div className="p-3 bg-slate-50 rounded-xl border border-slate-200">
                 <div className="flex items-center justify-between mb-2">
                   <span className="text-xs font-bold text-slate-800">
-                    {selectedStudentIds.length} öğrenci seçildi
+                    Ödev sınıftaki tüm öğrencilere verilecek ({visibleStudents.length})
                   </span>
-                  <button
-                    type="button"
-                    onClick={toggleAllVisibleStudents}
-                    disabled={isSubmitting || visibleStudents.length === 0}
-                    className="text-xs font-semibold text-blue-600 hover:underline disabled:opacity-50"
-                  >
-                    {visibleStudents.length > 0 && visibleStudents.every((studentOption) => selectedStudentIds.includes(studentOption.id))
-                      ? 'Tümünü Kaldır'
-                      : 'Tüm sınıfı seç'}
-                  </button>
                 </div>
                 <div className="space-y-1.5 max-h-40 overflow-y-auto">
                   {visibleStudents.map((studentOption) => {
                     const user = users.find((item) => item.id === studentOption.userId);
-                    const checked = selectedStudentIds.includes(studentOption.id);
-                    return (
-                      <label key={studentOption.id} className="flex items-center gap-2 p-2 bg-white rounded-lg border border-slate-200 text-xs cursor-pointer">
-                        <input
-                          type="checkbox"
-                          checked={checked}
-                          disabled={isSubmitting}
-                          onChange={() => setSelectedStudentIds((previous) =>
-                            checked
-                              ? previous.filter((id) => id !== studentOption.id)
-                              : [...previous, studentOption.id]
-                          )}
-                          className="w-4 h-4 text-blue-600 rounded border-slate-300"
-                        />
-                        <span>{user?.fullName || studentOption.id}</span>
-                      </label>
-                    );
+                    return <div key={studentOption.id} className="p-2 bg-white rounded-lg border border-slate-200 text-xs">
+                      {user?.fullName || studentOption.id}
+                    </div>;
                   })}
                   {visibleStudents.length === 0 && (
                     <p className="text-xs text-slate-500">Bu kapsamda yetkili öğrenci bulunmuyor.</p>
                   )}
                 </div>
+              </div>
+            )}
+            {selectedClassId === 'INDEPENDENT' && (
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">Özel Öğrenci</label>
+                <select
+                  value={selectedStudentIds[0] || ''}
+                  onChange={(event) => setSelectedStudentIds(event.target.value ? [event.target.value] : [])}
+                  disabled={isSubmitting}
+                  className="w-full px-3 py-2 border border-slate-200 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none"
+                >
+                  <option value="">Özel öğrenci seçin...</option>
+                  {visibleStudents.map((studentOption) => {
+                    const user = users.find((item) => item.id === studentOption.userId);
+                    return <option key={studentOption.id} value={studentOption.id}>{user?.fullName || studentOption.id}</option>;
+                  })}
+                </select>
               </div>
             )}
           </div>}
