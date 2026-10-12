@@ -220,7 +220,7 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({ initialSelectedStu
   const classAssignments = classResourceAssignments.filter((assignment) => assignment.isActive && assignment.resourceId === activeRes?.id);
 
   const activeResourceHomeworkCoverage = activeRes
-    ? getResourceHomeworkCoverage(activeRes, resourceHomeworkTasks, resourceTopics)
+    ? getResourceHomeworkCoverage(activeRes, resourceHomeworkTasks, resourceTopics, undefined, studentResourcePageRanges)
     : {assignedPageCount: 0, totalBookPages: 0, percentage: 0};
   const homeworkChartData = activeRes
     ? getResourceHomeworkChartData(
@@ -241,6 +241,7 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({ initialSelectedStu
               profile.classId ? classes.find((item) => item.id === profile.classId)?.name : undefined,
             ].filter(Boolean).join(' · '),
             classId: profile.classId,
+            className: profile.classId ? classes.find((item) => item.id === profile.classId)?.name : undefined,
             assignedStartPage: assignment?.assignedStartPage,
             assignedEndPage: assignment?.assignedEndPage,
           };
@@ -773,7 +774,19 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({ initialSelectedStu
                   return { name: assignedUser?.fullName || 'Öğrenci', className: assignedClass?.name || 'Özel öğrenci' };
                 });
                 const topicsCount = resourceTopics.filter((t) => t.resourceId === res.id).length;
-                const resourceHomeworkCoverage = getResourceHomeworkCoverage(res, resourceHomeworkTasks, resourceTopics);
+                const resourcePageRanges = new Map<string, {startPage: number; endPage: number}>(resourceStudentAssignments
+                  .filter((assignment) => assignment.isActive !== false
+                    && Number.isInteger(assignment.assignedStartPage)
+                    && assignment.assignedStartPage >= 1
+                    && Number.isInteger(assignment.assignedEndPage)
+                    && assignment.assignedEndPage >= assignment.assignedStartPage)
+                  .map((assignment) => [assignment.studentId, {
+                    startPage: assignment.assignedStartPage,
+                    endPage: assignment.assignedEndPage,
+                  }]));
+                const resourceHomeworkCoverage = getResourceHomeworkCoverage(
+                  res, resourceHomeworkTasks, resourceTopics, undefined, resourcePageRanges,
+                );
 
                 return (
                   <div
@@ -1145,7 +1158,7 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({ initialSelectedStu
                     <div className="min-w-0 rounded-xl border border-slate-200 p-4">
                       <h3 className="text-sm font-bold text-slate-800">Öğrenciye Verilen Ödev</h3>
                       <p className="mt-1 text-xs text-slate-500">
-                        Her öğrencinin sütunu, öğrenci sayfa matrisindeki gibi verilen farklı sayfa sayısını gösterir; tamamlanma bu grafiğe dahil değildir.
+                        Her öğrencinin sütunu, öğrenci sayfa matrisindeki gibi verilen farklı sayfa sayısını gösterir; özel öğrenciler de bireysel hedef olarak yer alır. Tamamlanma bu grafiğe dahil değildir.
                       </p>
                       {homeworkChartData.studentData.length > 0 ? (
                         <div className="mt-3 overflow-x-auto" role="img" aria-label="Öğrenci bazında verilen sayfa ödevi sütun grafiği">

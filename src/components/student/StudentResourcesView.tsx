@@ -8,6 +8,7 @@ import {studentPageStatus} from '../../utils/studentPageStatus';
 import {studentMatrixSummary} from '../../utils/studentMatrixSummary';
 import { getLocalToday } from '../../utils/dateUtils';
 import {resolveResourcePageRange} from '../../utils/resourcePageRange';
+import {Bar, BarChart, CartesianGrid, LabelList, ResponsiveContainer, Tooltip, XAxis, YAxis} from 'recharts';
 
 export const StudentResourcesView: React.FC = () => {
   const { 
@@ -79,6 +80,15 @@ export const StudentResourcesView: React.FC = () => {
       resourceTopics.filter(topic => topic.resourceId === resourceId),
     );
   };
+  const resourceHomeworkChartData = filteredAssignedResources.map(book => {
+    const summary = resourceHomeworkProgress(book.id);
+    return {
+      id: book.id,
+      name: book.title,
+      assignedCount: summary.assignedCount,
+      completedCount: summary.completedCount,
+    };
+  });
 
   const resourceProgress = (resourceId: string) => {
     const stored = getResourceProgress(studentId, resourceId);
@@ -128,6 +138,40 @@ export const StudentResourcesView: React.FC = () => {
           })}
         </div>
       </div>
+      {resourceHomeworkChartData.length > 0 && (
+        <section className="rounded-2xl border border-slate-200 bg-white p-4" aria-label="Kaynaklara göre verilen ve tamamlanan ödevler">
+          <h2 className="text-sm font-bold text-slate-800">Kaynaklara Göre Sayfa Ödevi</h2>
+          <p className="mt-1 text-xs text-slate-500">
+            Her sayfa aynı kaynakta bir kez sayılır. Tamamlanan sayıya öğretmen onayı bekleyen öğrenci beyanları da dahildir; kaynağı seçerek matriste ayrıntıyı görebilirsin.
+          </p>
+          <div className="mt-3 overflow-x-auto" role="img" aria-label="Kaynak bazında verilen ve tamamlanan sayfa ödevi sütun grafiği">
+            <div style={{width: `${Math.max(420, resourceHomeworkChartData.length * 100)}px`, height: '280px'}}>
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={resourceHomeworkChartData} margin={{top: 22, right: 16, left: 0, bottom: 70}}>
+                  <CartesianGrid strokeDasharray="3 3" vertical={false} />
+                  <XAxis dataKey="name" interval={0} angle={-30} textAnchor="end" height={80} tick={{fontSize: 10}} />
+                  <YAxis allowDecimals={false} width={42} tick={{fontSize: 11}} />
+                  <Tooltip formatter={(value, name) => [`${value} sayfa`, name === 'Tamamlanan' ? 'Tamamlanan' : 'Verilen ödev']} />
+                  <Bar dataKey="assignedCount" name="Verilen ödev" fill="#2563eb" radius={[5, 5, 0, 0]}
+                    onClick={(_, index) => {
+                      const selected = resourceHomeworkChartData[index];
+                      if (selected) setSelectedResourceId(selected.id);
+                    }}>
+                    <LabelList dataKey="assignedCount" position="top" fontSize={10} />
+                  </Bar>
+                  <Bar dataKey="completedCount" name="Tamamlanan" fill="#10b981" radius={[5, 5, 0, 0]}
+                    onClick={(_, index) => {
+                      const selected = resourceHomeworkChartData[index];
+                      if (selected) setSelectedResourceId(selected.id);
+                    }}>
+                    <LabelList dataKey="completedCount" position="top" fontSize={10} />
+                  </Bar>
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          </div>
+        </section>
+      )}
       <div className="grid grid-cols-1 lg:grid-cols-[minmax(270px,340px)_minmax(0,1fr)] gap-6 items-start">
         <aside className="bg-white rounded-2xl border border-slate-200 p-3 lg:sticky lg:top-4">
           <div className="flex items-center justify-between gap-2 px-1 pb-3">

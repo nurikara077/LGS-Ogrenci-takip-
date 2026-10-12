@@ -1,6 +1,7 @@
 import {describe, expect, it} from 'vitest';
 import type {DailyTask, Resource, ResourceTopic} from '../types.js';
 import {formatPageRanges, getResourceHomeworkChartData, getResourceHomeworkCoverage} from '../utils/resourceHomeworkCoverage.js';
+import {studentMatrixSummary} from '../utils/studentMatrixSummary.js';
 
 const resource: Resource = {
   id: 'book-1',
@@ -97,11 +98,11 @@ describe('getResourceHomeworkCoverage', () => {
       tasks,
       [],
       [
-        {id: 'student-1', name: 'Ada', classId: 'class-a'},
-        {id: 'student-2', name: 'Can', classId: 'class-a'},
-        {id: 'student-3', name: 'Ece', classId: 'class-b'},
-        {id: 'student-4', name: 'Mert', classId: 'class-b'},
-        {id: 'student-5', name: 'Zeynep', classId: 'class-c'},
+        {id: 'student-1', name: 'Ada', classId: 'class-a', className: '8-A'},
+        {id: 'student-2', name: 'Can', classId: 'class-a', className: '8-A'},
+        {id: 'student-3', name: 'Ece', classId: 'class-b', className: '8-B'},
+        {id: 'student-4', name: 'Mert', classId: 'class-b', className: '8-B'},
+        {id: 'student-5', name: 'Zeynep', classId: 'class-c', className: '8-C'},
       ],
       [{id: 'class-a', name: '8-A'}, {id: 'class-b', name: '8-B'}],
       ['student-5'],
@@ -112,7 +113,39 @@ describe('getResourceHomeworkCoverage', () => {
     expect(chartData.classData).toEqual([
       {id: 'class-a', name: '8-A', assignedPageCount: 8, distinctPageCount: 6, assignedStudentCount: 2},
       {id: 'class-b', name: '8-B', assignedPageCount: 3, distinctPageCount: 3, assignedStudentCount: 1},
+      {id: 'class-c', name: '8-C', assignedPageCount: 2, distinctPageCount: 2, assignedStudentCount: 1},
     ]);
+  });
+
+  it('uses the same page count as the student matrix after clipping to the assigned resource range', () => {
+    const tasks = [
+      task('student-1', 1, 6),
+      task('student-1', 5, 8),
+      task('student-1', 10, 12),
+    ];
+    const pageRanges = new Map([['student-1', {startPage: 4, endPage: 10}]]);
+    const teacherCoverage = getResourceHomeworkCoverage(resource, tasks, [], 'student-1', pageRanges);
+    const studentSummary = studentMatrixSummary(tasks, [], 'student-1', resource.id, 4, 10, '2026-10-12');
+
+    expect(teacherCoverage.assignedPages).toEqual([4, 5, 6, 7, 8, 10]);
+    expect(teacherCoverage.assignedPageCount).toBe(studentSummary.assignedCount);
+    expect(studentSummary.assignedCount).toBe(6);
+  });
+
+  it('includes a privately targeted student as an individual chart target', () => {
+    const chartData = getResourceHomeworkChartData(
+      resource,
+      [task('special-student', 3, 7)],
+      [],
+      [{id: 'special-student', name: 'Yusuf · Özel öğrenci'}],
+      [],
+      ['special-student'],
+    );
+
+    expect(chartData.studentData).toEqual([
+      {id: 'special-student', name: 'Yusuf · Özel öğrenci', assignedPageCount: 5},
+    ]);
+    expect(chartData.classData).toEqual([]);
   });
 
   it('deduplicates overlapping tasks, resolves topic assignments, and ignores deleted tasks', () => {

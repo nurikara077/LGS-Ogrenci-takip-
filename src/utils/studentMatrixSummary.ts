@@ -1,5 +1,5 @@
 import type {DailyTask, ResourceTopic, StudyRecord} from '../types';
-import {studentPageStatus} from './studentPageStatus';
+import {assignedStudentResourcePages, studentPageStatus} from './studentPageStatus';
 
 /** Counts homework and completion from the same per-page states as the student matrix. */
 export function studentMatrixSummary(
@@ -12,9 +12,9 @@ export function studentMatrixSummary(
   let assignedCount = 0;
   let verifiedCount = 0;
   let pendingCount = 0;
-  for (let page = first; page <= last; page++) {
+  const assignedPages = assignedStudentResourcePages(tasks, studentId, resourceId, first, last, topics);
+  for (const page of assignedPages) {
     const status = studentPageStatus(tasks, records, studentId, resourceId, page, today, topics);
-    if (!status.homeworkAssigned) continue;
     assignedCount++;
     if (status.color === 'GREEN' || status.color === 'BLUE') verifiedCount++;
     else if (status.color === 'YELLOW') pendingCount++;
