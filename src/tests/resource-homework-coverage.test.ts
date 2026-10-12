@@ -83,7 +83,12 @@ describe('getResourceHomeworkCoverage', () => {
     );
 
     expect(chartData.studentData[0].assignedPageCount).toBe(3);
-    expect(chartData.classData[0].assignedPageCount).toBe(3);
+    expect(chartData.classData[0]).toMatchObject({
+      assignedPageCount: 3,
+      studentCount: 1,
+      percentage: 15,
+      totalBookPages: 20,
+    });
   });
 
   it('builds class workload and student bars from assigned pages only', () => {
@@ -111,9 +116,9 @@ describe('getResourceHomeworkCoverage', () => {
     expect(chartData.studentData.map(({name, assignedPageCount}) => [name, assignedPageCount]))
       .toEqual([['Ada', 5], ['Can', 3], ['Ece', 3], ['Mert', 0], ['Zeynep', 2]]);
     expect(chartData.classData).toEqual([
-      {id: 'class-a', name: '8-A', assignedPageCount: 8, distinctPageCount: 6, assignedStudentCount: 2},
-      {id: 'class-b', name: '8-B', assignedPageCount: 3, distinctPageCount: 3, assignedStudentCount: 1},
-      {id: 'class-c', name: '8-C', assignedPageCount: 2, distinctPageCount: 2, assignedStudentCount: 1},
+      {id: 'class-a', name: '8-A', assignedPageCount: 8, distinctPageCount: 6, assignedStudentCount: 2, studentCount: 2, percentage: 20, totalBookPages: 20},
+      {id: 'class-b', name: '8-B', assignedPageCount: 3, distinctPageCount: 3, assignedStudentCount: 1, studentCount: 2, percentage: 8, totalBookPages: 20},
+      {id: 'class-c', name: '8-C', assignedPageCount: 2, distinctPageCount: 2, assignedStudentCount: 1, studentCount: 1, percentage: 10, totalBookPages: 20},
     ]);
   });
 
@@ -143,9 +148,41 @@ describe('getResourceHomeworkCoverage', () => {
     );
 
     expect(chartData.studentData).toEqual([
-      {id: 'special-student', name: 'Yusuf · Özel öğrenci', assignedPageCount: 5},
+      {
+        id: 'special-student',
+        name: 'Yusuf · Özel öğrenci',
+        assignedPageCount: 5,
+        percentage: 25,
+        totalBookPages: 20,
+      },
     ]);
     expect(chartData.classData).toEqual([]);
+  });
+
+  it('measures class percentage as the mean student workload and private percentage against the source', () => {
+    const chartData = getResourceHomeworkChartData(
+      resource,
+      [task('class-student-1', 1, 10), task('private-student', 1, 10)],
+      [],
+      [
+        {id: 'class-student-1', name: 'Ada', classId: 'class-a'},
+        {id: 'class-student-2', name: 'Can', classId: 'class-a'},
+        {id: 'class-student-3', name: 'Ece', classId: 'class-a'},
+        {id: 'class-student-4', name: 'Mert', classId: 'class-a'},
+        {id: 'private-student', name: 'Yusuf · Özel öğrenci'},
+      ],
+      [{id: 'class-a', name: '8-A'}],
+      ['private-student'],
+    );
+
+    expect(chartData.classData[0]).toMatchObject({
+      assignedPageCount: 10,
+      studentCount: 4,
+      percentage: 13,
+      totalBookPages: 20,
+    });
+    expect(chartData.studentData.find((student) => student.id === 'private-student'))
+      .toMatchObject({assignedPageCount: 10, percentage: 50, totalBookPages: 20});
   });
 
   it('deduplicates overlapping tasks, resolves topic assignments, and ignores deleted tasks', () => {

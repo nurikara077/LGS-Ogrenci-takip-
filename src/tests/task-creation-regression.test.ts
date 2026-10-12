@@ -100,7 +100,9 @@ describe('task creation regression contract', () => {
     expect(validation).toContain('canTeacherAssignResourceToStudent(access, taskData.resourceId, taskData.studentId)');
     expect(validation).not.toContain('canTeacherAccessResource(teacherUserId, taskData.resourceId)');
     expect(validation).toContain('if (!studentRes && !isTeacher)');
-    expect(validation).toContain('const scopeStartPage = studentRes?.assignedStartPage ?? res.startPage ?? 1;');
+    expect(validation).toContain('const hasAssignedPageScope = Boolean(studentRes');
+    expect(validation).toContain('const scopeStartPage = hasAssignedPageScope ? studentRes!.assignedStartPage : resourcePageRange?.startPage;');
+    expect(validation).toContain('taskData.startPage < scopeStartPage || taskData.endPage > scopeEndPage');
 
     expect(taskModal).toContain('createTeacherLibraryAccess({');
     expect(taskModal).toContain('taskStudentIds.slice(1).every((studentId)');
@@ -135,7 +137,7 @@ describe('task creation regression contract', () => {
     );
     expect(teacherTasksView).toContain("setTargetStudentId(selectedStudentFilter === 'ALL' ?");
     expect(teacherTasksView).toContain('onStudentChange={setTargetStudentId}');
-    expect(taskModal).toContain('Lütfen görev vermek istediğiniz öğrenciyi seçin.');
+    expect(taskModal).toContain('Lütfen sınıfı veya ödev verilecek özel öğrenciyi seçin.');
     expect(taskModal).toContain('getTeacherStudents(currentUser.id)');
     expect(taskModal).toContain('Öğrenci seçin...');
   });
@@ -154,8 +156,11 @@ describe('task creation regression contract', () => {
     expect(taskModal).toContain('organizationIdsMatch(classItem.organizationId, currentUser.organizationId)');
     expect(taskModal).toContain('<option value="INDEPENDENT">Özel Öğrenciler</option>');
     expect(taskModal).toContain('if (selectedClassId === \'INDEPENDENT\') return !studentOption.classId;');
-    expect(taskModal).toContain('setSelectedStudentIds((previous)');
-    expect(taskModal).toContain('Tüm sınıfı seç');
+    expect(taskModal).toContain('visibleStudents.map((studentOption) => studentOption.id)');
+    expect(taskModal).toContain('Ödev sınıftaki tüm öğrencilere verilecek');
+    expect(taskModal).toContain('value={selectedStudentIds[0] || \'\'}');
+    expect(taskModal).not.toContain('Tüm sınıfı seç');
+    expect(taskModal).not.toContain('type="checkbox"');
   });
 
   it('creates one task per selected student with bounded concurrency and reports partial failures', () => {
@@ -182,7 +187,9 @@ describe('task creation regression contract', () => {
 
   it('keeps edit mode single-student and preserves the DailyTask model', () => {
     expect(taskModal).toContain('{editTask ? <div>');
-    expect(taskModal).toContain('const taskStudentIds = editTask ? [selectedStudentId] : selectedStudentIds;');
+    expect(taskModal).toContain('const taskStudentIds = editTask');
+    expect(taskModal).toContain('? [selectedStudentId]');
+    expect(taskModal).toContain('? selectedStudentIds.slice(0, 1)');
     expect(taskModal).toContain('updateDailyTask(editTask.id');
     expect(readFileSync(resolve(process.cwd(), 'src/types.ts'), 'utf8'))
       .toContain('studentId: string;');
