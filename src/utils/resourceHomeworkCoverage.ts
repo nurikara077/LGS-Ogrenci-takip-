@@ -1,6 +1,6 @@
 import type {DailyTask, Resource, ResourceTopic} from '../types.js';
 import {resolveResourcePageRange} from './resourcePageRange.js';
-import {matchingStudentResourceTasks} from './studentPageStatus.js';
+import {assignedStudentResourcePages} from './studentPageStatus.js';
 
 export type ResourceHomeworkCoverage = {
   assignedPages: number[];
@@ -14,6 +14,7 @@ export type ResourceHomeworkChartStudent = {
   id: string;
   name: string;
   classId?: string;
+  className?: string;
   assignedStartPage?: number;
   assignedEndPage?: number;
 };
@@ -66,7 +67,13 @@ export function getResourceHomeworkChartData(
       assignedPageCount: getResourceHomeworkCoverage(resource, tasks, topics, student.id, pageRanges).assignedPageCount,
     }));
 
-  const classIds = new Set(assignedClasses.map((assignedClass) => assignedClass.id));
+  const classById = new Map(assignedClasses.map((assignedClass) => [assignedClass.id, assignedClass.name]));
+  const classIds = new Set([
+    ...assignedClasses.map((assignedClass) => assignedClass.id),
+    ...studentData
+      .filter((student) => student.assignedPageCount > 0 && student.classId)
+      .map((student) => student.classId!),
+  ]);
   const classData = [...classIds].map((classId) => {
     const classStudents = studentData.filter((student) => student.classId === classId);
     const coverage = getResourceHomeworkCoverage(
@@ -78,7 +85,7 @@ export function getResourceHomeworkChartData(
     );
     return {
       id: classId,
-      name: assignedClasses.find((assignedClass) => assignedClass.id === classId)?.name || classId,
+      name: classById.get(classId) || classStudents.find((student) => student.className)?.className || classId,
       assignedPageCount: classStudents.reduce((total, student) => total + student.assignedPageCount, 0),
       distinctPageCount: coverage.assignedPageCount,
       assignedStudentCount: coverage.assignedStudentCount,
@@ -115,15 +122,11 @@ export function getResourceHomeworkCoverage(
     let studentHasHomework = false;
     const studentRange = studentPageRanges?.get(candidateId) || resourceRange;
     if (!studentRange) continue;
-    const matchingTasks = matchingStudentResourceTasks(tasks, candidateId, resource.id, resourceTopics);
-    for (const task of matchingTasks) {
-      const firstPage = Math.max(studentRange.startPage, Math.ceil(Math.min(task.startPage!, task.endPage!)));
-      const lastPage = Math.min(studentRange.endPage, Math.floor(Math.max(task.startPage!, task.endPage!)));
-      for (let page = firstPage; page <= lastPage; page += 1) {
-        assignedPages.add(page);
-        studentHasHomework = true;
-      }
-    }
+    const studentPages = assignedStudentResourcePages(
+      tasks, candidateId, resource.id, studentRange.startPage, studentRange.endPage, resourceTopics,
+    );
+    studentPages.forEach((page) => assignedPages.add(page));
+    studentHasHomework = studentPages.length > 0;
     if (studentHasHomework) assignedStudentCount += 1;
   }
 
