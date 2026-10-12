@@ -1,5 +1,6 @@
 import type {DailyTask, Resource, ResourceTopic} from '../types.js';
 import {resolveResourcePageRange} from './resourcePageRange.js';
+import {matchingStudentResourceTasks} from './studentPageStatus.js';
 
 export type ResourceHomeworkCoverage = {
   assignedPages: number[];
@@ -9,46 +10,132 @@ export type ResourceHomeworkCoverage = {
   percentage: number;
 };
 
+export type ResourceHomeworkChartStudent = {
+  id: string;
+  name: string;
+  classId?: string;
+  assignedStartPage?: number;
+  assignedEndPage?: number;
+};
+
+export type ResourceHomeworkClassChartRow = {
+  id: string;
+  name: string;
+  assignedPageCount: number;
+  distinctPageCount: number;
+  assignedStudentCount: number;
+};
+
+export function getResourceHomeworkChartData(
+  resource: Resource,
+  tasks: DailyTask[],
+  topics: ResourceTopic[],
+  students: ResourceHomeworkChartStudent[],
+  assignedClasses: {id: string; name: string}[],
+  individualStudentIds: string[],
+): {classData: ResourceHomeworkClassChartRow[]; studentData: (ResourceHomeworkChartStudent & {assignedPageCount: number})[]} {
+  const studentById = new Map(students.map((student) => [student.id, student]));
+  const pageRanges = new Map(students
+    .filter((student) => Number.isInteger(student.assignedStartPage)
+      && student.assignedStartPage! >= 1
+      && Number.isInteger(student.assignedEndPage)
+      && student.assignedEndPage! >= student.assignedStartPage!)
+    .map((student) => [student.id, {
+      startPage: student.assignedStartPage!,
+      endPage: student.assignedEndPage!,
+    }]));
+  const classStudentIds = new Set(students
+    .filter((student) => assignedClasses.some((assignedClass) => assignedClass.id === student.classId))
+    .map((student) => student.id));
+  const resourceTopicIds = new Set(topics
+    .filter((topic) => topic.resourceId === resource.id)
+    .map((topic) => topic.id));
+  const homeworkStudentIds = new Set(tasks
+    .filter((task) => !task.isDeleted
+      && (task.resourceId === resource.id
+        || (!task.resourceId && resourceTopicIds.has(task.resourceTopicId || '')))
+      && task.startPage != null
+      && task.endPage != null)
+    .map((task) => task.studentId));
+  const targetStudentIds = new Set([...classStudentIds, ...individualStudentIds, ...homeworkStudentIds]);
+  const studentData = [...targetStudentIds]
+    .map((id) => studentById.get(id))
+    .filter((student): student is ResourceHomeworkChartStudent => Boolean(student))
+    .map((student) => ({
+      ...student,
+      assignedPageCount: getResourceHomeworkCoverage(resource, tasks, topics, student.id, pageRanges).assignedPageCount,
+    }));
+
+  const classIds = new Set(assignedClasses.map((assignedClass) => assignedClass.id));
+  const classData = [...classIds].map((classId) => {
+    const classStudents = studentData.filter((student) => student.classId === classId);
+    const coverage = getResourceHomeworkCoverage(
+      resource,
+      tasks,
+      topics,
+      classStudents.map((student) => student.id),
+      pageRanges,
+    );
+    return {
+      id: classId,
+      name: assignedClasses.find((assignedClass) => assignedClass.id === classId)?.name || classId,
+      assignedPageCount: classStudents.reduce((total, student) => total + student.assignedPageCount, 0),
+      distinctPageCount: coverage.assignedPageCount,
+      assignedStudentCount: coverage.assignedStudentCount,
+    };
+  });
+
+  return {classData, studentData};
+}
+
 export function getResourceHomeworkCoverage(
   resource: Resource,
   tasks: DailyTask[],
   topics: ResourceTopic[],
   studentId?: string | string[],
+  studentPageRanges?: Map<string, {startPage: number; endPage: number}>,
 ): ResourceHomeworkCoverage {
-  const range = resolveResourcePageRange(
+  const resourceRange = resolveResourcePageRange(
     resource,
     topics.filter((topic) => topic.resourceId === resource.id),
   );
-  if (!range) {
-    return {assignedPages: [], assignedPageCount: 0, assignedStudentCount: 0, totalBookPages: 0, percentage: 0};
-  }
 
-  const assignedPages = new Set<number>();
-  const assignedStudents = new Set<string>();
   const topicsById = new Map(topics.map((topic) => [topic.id, topic]));
   const studentIds = Array.isArray(studentId) ? new Set(studentId) : undefined;
+  const candidateStudentIds = typeof studentId === 'string'
+    ? [studentId]
+    : studentIds
+      ? [...studentIds]
+      : [...new Set(tasks.map((task) => task.studentId))];
+  const assignedPages = new Set<number>();
+  let assignedStudentCount = 0;
+  const resourceTopics = [...topicsById.values()];
 
-  for (const task of tasks) {
-    if (task.isDeleted
-      || (typeof studentId === 'string' && task.studentId !== studentId)
-      || (studentIds !== undefined && !studentIds.has(task.studentId))) continue;
-    const taskTopic = task.resourceTopicId ? topicsById.get(task.resourceTopicId) : undefined;
-    if ((task.resourceId || taskTopic?.resourceId) !== resource.id) continue;
-    if (!Number.isInteger(task.startPage) || !Number.isInteger(task.endPage)) continue;
-
-    const firstPage = Math.max(range.startPage, Math.min(task.startPage!, task.endPage!));
-    const lastPage = Math.min(range.endPage, Math.max(task.startPage!, task.endPage!));
-    if (lastPage < firstPage) continue;
-    assignedStudents.add(task.studentId);
-    for (let page = firstPage; page <= lastPage; page += 1) assignedPages.add(page);
+  for (const candidateId of candidateStudentIds) {
+    let studentHasHomework = false;
+    const studentRange = studentPageRanges?.get(candidateId) || resourceRange;
+    if (!studentRange) continue;
+    const matchingTasks = matchingStudentResourceTasks(tasks, candidateId, resource.id, resourceTopics);
+    for (const task of matchingTasks) {
+      const firstPage = Math.max(studentRange.startPage, Math.ceil(Math.min(task.startPage!, task.endPage!)));
+      const lastPage = Math.min(studentRange.endPage, Math.floor(Math.max(task.startPage!, task.endPage!)));
+      for (let page = firstPage; page <= lastPage; page += 1) {
+        assignedPages.add(page);
+        studentHasHomework = true;
+      }
+    }
+    if (studentHasHomework) assignedStudentCount += 1;
   }
 
   const pages = Array.from(assignedPages).sort((a, b) => a - b);
-  const totalBookPages = range.endPage - range.startPage + 1;
+  const totalRange = typeof studentId === 'string'
+    ? studentPageRanges?.get(studentId) || resourceRange
+    : resourceRange;
+  const totalBookPages = totalRange ? totalRange.endPage - totalRange.startPage + 1 : 0;
   return {
     assignedPages: pages,
     assignedPageCount: pages.length,
-    assignedStudentCount: assignedStudents.size,
+    assignedStudentCount,
     totalBookPages,
     percentage: totalBookPages ? Math.min(100, Math.round(pages.length / totalBookPages * 100)) : 0,
   };
