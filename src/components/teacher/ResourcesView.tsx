@@ -728,8 +728,8 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({ initialSelectedStu
       {/* Main 2-Column Layout */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         {/* Left Column: Resource List & Filters */}
-        <div className="lg:col-span-4 space-y-4">
-          <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs space-y-3">
+        <div className="tarhan-resource-sidebar lg:col-span-4 space-y-4">
+          <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs space-y-3 shrink-0">
             <div className="relative">
               <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
               <input
@@ -744,12 +744,12 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({ initialSelectedStu
 
           </div>
 
-          <div className="flex items-center justify-between px-1 text-xs">
+          <div className="flex items-center justify-between px-1 text-xs shrink-0">
             <h2 className="font-bold text-slate-800">Kaynaklar</h2>
             <span className="text-slate-500">{filteredResources.length} / {visibleResources.length} kitap</span>
           </div>
           {/* Resource Cards */}
-          <div className="space-y-2.5">
+          <div className="space-y-2.5 lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:pr-1">
             {filteredResources.length === 0 ? (
               <div className="p-8 text-center bg-white rounded-2xl border border-slate-200">
                 <BookOpen className="w-8 h-8 text-slate-300 mx-auto mb-2" />
