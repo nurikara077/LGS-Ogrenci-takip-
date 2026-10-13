@@ -669,7 +669,7 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({ initialSelectedStu
       )}
 
       {/* Header Banner */}
-      <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="tarhan-resource-header bg-white p-6 rounded-2xl border border-slate-200 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <div className="flex items-center gap-2">
             <BookOpen className="w-6 h-6 text-blue-600" />
