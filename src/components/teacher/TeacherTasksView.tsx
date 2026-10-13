@@ -1,6 +1,7 @@
 import { getLocalToday } from '../../utils/dateUtils';
 import React, { useState, useMemo } from 'react';
 import { useApp } from '../../context/AppContext';
+import {getResourceDisplayName} from '../../utils/resourceDisplay';
 import { DailyTask } from '../../types';
 import { 
   CheckCircle2, 
@@ -341,9 +342,7 @@ export const TeacherTasksView: React.FC<TeacherTasksViewProps> = ({ onSelectStud
                   (task.status === undefined || task.status === 'PLANNED') &&
                   !studyRecords.some((record) => record.dailyTaskId === task.id && record.isDeleted !== true);
                 const resourceDisplayName = res
-                  ? [res.publisher, res.gradeLevel ? `${res.gradeLevel}. Sınıf` : '', res.title]
-                    .filter(Boolean)
-                    .join(' ')
+                  ? getResourceDisplayName(res)
                   : '';
 
                 return (
@@ -497,9 +496,7 @@ export const TeacherTasksView: React.FC<TeacherTasksViewProps> = ({ onSelectStud
                     (task.status === undefined || task.status === 'PLANNED') &&
                     !studyRecords.some((record) => record.dailyTaskId === task.id && record.isDeleted !== true);
                   const resourceDisplayName = res
-                    ? [res.publisher, res.gradeLevel ? `${res.gradeLevel}. Sınıf` : '', res.title]
-                      .filter(Boolean)
-                      .join(' ')
+                  ? getResourceDisplayName(res)
                     : '';
 
                   return (

@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { useApp } from '../../context/AppContext';
+import {getResourceDisplayName} from '../../utils/resourceDisplay';
 import {
   Calendar,
   ChevronLeft,
@@ -325,7 +326,7 @@ export const WeeklyPlanner: React.FC<WeeklyPlannerProps> = ({ initialStudentId }
           targetDurationMinutes: wizardDailyMinutes,
           startPage: pStart,
           endPage: pEnd,
-          description: `${res?.title || 'Kaynak'} otomatik dağıtılan ödev (Sayfa ${pStart}-${pEnd}).`,
+          description: `${res ? getResourceDisplayName(res) : 'Kaynak'} otomatik dağıtılan ödev (Sayfa ${pStart}-${pEnd}).`,
           autoExpandScope: true,
         });
       }
@@ -500,7 +501,7 @@ export const WeeklyPlanner: React.FC<WeeklyPlannerProps> = ({ initialStudentId }
                     </span>
                   </div>
                   <div className="font-semibold text-slate-800 text-xs line-clamp-1">
-                    {res?.title || 'Ödev'}
+                    {res ? getResourceDisplayName(res) : 'Ödev'}
                   </div>
                   <div className="text-[11px] text-slate-500">
                     Hedef: {pt.targetQuestionCount || 0} Soru • {pt.targetDurationMinutes || 0} dk
@@ -645,7 +646,7 @@ export const WeeklyPlanner: React.FC<WeeklyPlannerProps> = ({ initialStudentId }
 
                         {/* Title & Resource */}
                         <div className="font-bold text-slate-900 text-xs line-clamp-1">
-                          {resource?.title || 'Ödev Görevi'}
+                          {resource ? getResourceDisplayName(resource) : 'Ödev Görevi'}
                         </div>
 
                         {/* Page Range if any */}
@@ -867,7 +868,7 @@ export const WeeklyPlanner: React.FC<WeeklyPlannerProps> = ({ initialStudentId }
                     );
                     return (
                       <option key={r.id} value={r.id}>
-                        {isAssigned ? '✓ ' : ''}{r.title} ({r.publisher})
+                        {isAssigned ? '✓ ' : ''}{getResourceDisplayName(r)}
                       </option>
                     );
                   })}
@@ -1027,7 +1028,10 @@ export const WeeklyPlanner: React.FC<WeeklyPlannerProps> = ({ initialStudentId }
                 <span className="text-[10px] font-bold uppercase text-slate-400">Kaynak Görev:</span>
                 <div className="font-bold text-slate-900">
                   {subjects.find((s) => s.id === copyModalTask.subjectId)?.name} •{' '}
-                  {resources.find((r) => r.id === copyModalTask.resourceId)?.title || 'Ödev'}
+                  {(() => {
+                    const resource = resources.find((item) => item.id === copyModalTask.resourceId);
+                    return resource ? getResourceDisplayName(resource) : 'Ödev';
+                  })()}
                 </div>
                 <div className="text-slate-600">
                   {copyModalTask.targetQuestionCount || 0} Soru • {copyModalTask.targetDurationMinutes || 0} dk

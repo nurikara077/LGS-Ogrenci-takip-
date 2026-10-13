@@ -2,6 +2,7 @@ import {distributeHomework, hasHomeworkPages} from '../../utils/homeworkSchedule
 import { getLocalToday, formatFullTurkishDate } from '../../utils/dateUtils';
 import React, { useState, useMemo, useEffect } from 'react';
 import { useApp } from '../../context/AppContext';
+import {getResourceDisplayName} from '../../utils/resourceDisplay';
 import { DailyTask } from '../../types';
 import { 
   CheckCircle2, 
@@ -267,7 +268,7 @@ export const StudentTasksView: React.FC<StudentTasksViewProps> = ({ initialFilte
                     </span>
 
                     <span className="font-bold text-slate-900 text-sm truncate">
-                      {res?.title || 'Serbest Çalışma'}
+                      {res ? getResourceDisplayName(res) : 'Serbest Çalışma'}
                     </span>
 
                     {/* Status Badge */}

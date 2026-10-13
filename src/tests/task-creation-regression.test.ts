@@ -30,7 +30,7 @@ describe('task creation regression contract', () => {
   });
 
   it('shows the publisher in the task resource selector when available', () => {
-    expect(taskModal).toContain('{r.title}{r.publisher ? ` (${r.publisher})` : \'\'}');
+    expect(taskModal).toContain('{getResourceDisplayName(r)}');
   });
 
   it('awaits remote task creation and replaces the optimistic task with persisted data', () => {
@@ -166,10 +166,11 @@ describe('task creation regression contract', () => {
   it('creates one task per selected student with bounded concurrency and reports partial failures', () => {
     expect(taskModal).toContain('for (const studentId of taskStudentIds)');
     expect(taskModal).toContain('await addDailyTask({');
-    expect(taskModal).toContain('successes.push(studentId)');
+    expect(taskModal).toContain('successes.push(assignment.studentId)');
     expect(taskModal).toContain('backgroundTaskSaves');
     expect(taskModal).toContain("status: failures.length > 0 ? 'failed' : 'completed'");
-    expect(taskModal).toContain('await runLimited(eligibleStudentIds, 4');
+    expect(taskModal).toContain('await runLimited(eligibleAssignments, 4');
+    expect(taskModal).toContain('secondResourceTopicId');
     expect(taskModal).not.toContain('addBatchDailyTasks(');
     expect(taskModal).not.toContain('studentIds: selectedStudentIds');
   });
@@ -196,8 +197,9 @@ describe('task creation regression contract', () => {
   });
 
   it('renders complete resource, page, and student class information', () => {
-    expect(teacherTasksView).toContain('res.publisher');
-    expect(teacherTasksView).toContain('res.gradeLevel');
+    expect(teacherTasksView).toContain('getResourceDisplayName(res)');
+    expect(readFileSync(resolve(process.cwd(), 'src/utils/resourceDisplay.ts'), 'utf8'))
+      .toContain('getResourcePublisherLabel(resource)');
     expect(teacherTasksView).toContain('Math.min(task.startPage, task.endPage)');
     expect(teacherTasksView).toContain('Math.max(task.startPage, task.endPage)');
     expect(teacherTasksView).toContain("studentClass?.name || 'Özel Öğrenci'");
@@ -228,9 +230,9 @@ describe('task creation regression contract', () => {
     expect(taskModal).toContain('<div ref={resultRef}>');
   });
 
-  it('shows an explicit success message using the real created-student count', () => {
+  it('shows an explicit success message using the real created-assignment count', () => {
     expect(taskModal).toContain("const [successMessage, setSuccessMessage] = useState('');");
-    expect(taskModal).toContain('öğrenci için ödev başarıyla kaydedildi.');
+    expect(taskModal).toContain('ödev kaydı başarıyla kaydedildi.');
     expect(taskModal).toContain('başarısız.');
     expect(taskModal).toContain('alreadyAssigned.length > 0');
     expect(taskModal).not.toContain('onClose();\n        isSubmittingRef.current = false;');

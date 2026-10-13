@@ -1,6 +1,7 @@
 import { activeStudentBooks } from '../../utils/activeStudentBooks';
 import React, { useState } from 'react';
 import { useApp } from '../../context/AppContext';
+import {getResourceDisplayName, getResourceDisplayTitle, getResourcePublisherLabel} from '../../utils/resourceDisplay';
 import {
   ArrowLeft,
   Calendar,
@@ -24,6 +25,8 @@ import { StudentResource, Resource, ResourceTopic } from '../../types';
 import { PageMatrixModal } from '../common/PageMatrixModal';
 import { AuditLogModal } from '../common/AuditLogModal';
 import { getLocalToday } from '../../utils/dateUtils';
+import {studentMatrixSummary} from '../../utils/studentMatrixSummary';
+import {resolveResourcePageRange} from '../../utils/resourcePageRange';
 
 interface StudentDetailProps {
   studentId: string;
@@ -62,7 +65,7 @@ export const StudentDetail: React.FC<StudentDetailProps> = ({
     canTeacherAccessResource
   } = useApp();
 
-  const [activeTab, setActiveTab] = useState<'tasks' | 'subjects' | 'resources' | 'reports' | 'audit'>('tasks');
+  const [activeTab, setActiveTab] = useState<'tasks' | 'subjects' | 'resources' | 'reports' | 'audit'>('resources');
 
   // Matrix cell detail modal state
   const [selectedMatrixPage, setSelectedMatrixPage] = useState<{
@@ -106,16 +109,44 @@ export const StudentDetail: React.FC<StudentDetailProps> = ({
 
   // Student tasks & records (Teacher sees only authorized tasks)
   const myTasks = dailyTasks.filter(
-    (t) => t.studentId === student.id &&
+    (t) => t.studentId === student.id && !t.isDeleted &&
       (currentUser.role !== 'TEACHER' || canTeacherAccessTask(currentUser.id, t.id))
   );
-  const myRecords = studyRecords.filter((r) => r.studentId === student.id);
+  const myRecords = studyRecords.filter((r) => r.studentId === student.id && !r.isDeleted);
 
   // Assigned resources (Teacher sees only authorized resources)
   const myStudentResources = activeStudentBooks(studentResources, resources, student.id).filter(
     (sr) => sr.studentId === student.id &&
       (currentUser.role !== 'TEACHER' || canTeacherAccessResource(currentUser.id, sr.resourceId))
   );
+
+  const homeworkResourceIds = new Set(myTasks
+    .filter((task) => task.startPage != null && task.endPage != null)
+    .map((task) => task.resourceId || resourceTopics.find((topic) => topic.id === task.resourceTopicId)?.resourceId)
+    .filter((resourceId): resourceId is string => Boolean(resourceId)));
+  const homeworkResourceSummaries = resources
+    .filter((resource) => homeworkResourceIds.has(resource.id)
+      && !resource.isDeleted && !resource.isArchived && resource.status !== 'ARCHIVED'
+      && (currentUser.role !== 'TEACHER' || canTeacherAccessResource(currentUser.id, resource.id)))
+    .map((resource) => {
+      const assignedResource = myStudentResources.find((row) => row.resourceId === resource.id);
+      const resourceTopicsForBook = resourceTopics.filter((topic) => topic.resourceId === resource.id);
+      const resolvedRange = resolveResourcePageRange(resource, resourceTopicsForBook);
+      const hasAssignedScope = Boolean(assignedResource && assignedResource.assignedStartPage >= 1
+        && assignedResource.assignedEndPage >= assignedResource.assignedStartPage);
+      const startPage = hasAssignedScope
+        ? assignedResource!.assignedStartPage
+        : resolvedRange?.startPage ?? resource.startPage;
+      const endPage = hasAssignedScope
+        ? assignedResource!.assignedEndPage
+        : resolvedRange?.endPage ?? resource.endPage;
+      const summary = studentMatrixSummary(
+        myTasks, myRecords, student.id, resource.id, startPage, endPage,
+        getLocalToday(), resourceTopicsForBook,
+      );
+      return {resource, summary};
+    })
+    .filter(({summary}) => summary.assignedCount > 0);
 
   // Multi-teacher check
   const currentTeacherProfile = teacherProfiles.find((tp) => tp.userId === currentUser.id);
@@ -310,7 +341,7 @@ export const StudentDetail: React.FC<StudentDetailProps> = ({
             }`}
         >
           <BookOpen className="w-4 h-4" />
-          Kaynak İlerlemesi & Sayfa Matrisi
+          Kaynak Ödevleri & Sayfa Matrisi
         </button>
         <button
           onClick={() => setActiveTab('subjects')}
@@ -394,7 +425,7 @@ export const StudentDetail: React.FC<StudentDetailProps> = ({
                   </div>
 
                   <div className="mt-3">
-                    <h4 className="font-semibold text-slate-800 text-sm">{resource?.title || 'Ödev Görevi'}</h4>
+                    <h4 className="font-semibold text-slate-800 text-sm">{resource ? getResourceDisplayName(resource) : 'Ödev Görevi'}</h4>
                     {task.startPage && task.endPage && (
                       <div className="text-xs text-slate-500 mt-0.5">
                         Sayfa: <span className="font-semibold text-slate-700">{task.startPage} - {task.endPage}</span>
@@ -511,22 +542,63 @@ export const StudentDetail: React.FC<StudentDetailProps> = ({
         </div>
       )}
 
-      {/* TAB 2: Kaynak İlerlemesi & Sayfa Matrisi */}
+      {/* TAB 2: Kaynak Ödevleri */}
       {activeTab === 'resources' && (
         <div className="space-y-6">
-          {myStudentResources.length === 0 ? (
+          <section className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs space-y-4">
+            <div>
+              <h3 className="font-bold text-slate-900">Kaynağa Göre Verilen Ödev</h3>
+              <p className="text-xs text-slate-500 mt-1">Turuncu çubuk verilen sayfaları, yeşil tamamlanan ve kırmızı yapılmayan sayfaları gösterir.</p>
+            </div>
+            {homeworkResourceSummaries.length === 0 ? (
+              <p className="rounded-xl bg-slate-50 p-4 text-sm text-slate-500">Bu öğrenciye henüz sayfa aralıklı kaynak ödevi verilmemiş.</p>
+            ) : homeworkResourceSummaries.map(({resource, summary}) => {
+              const completedPercentage = summary.assignedCount
+                ? Math.round(summary.completedCount / summary.assignedCount * 100)
+                : 0;
+              const remainingCount = summary.assignedCount - summary.completedCount;
+              return (
+                <div key={resource.id} className="rounded-xl border border-slate-200 p-4 space-y-3">
+                  <div>
+                    <h4 className="font-bold text-slate-900">{getResourcePublisherLabel(resource)}</h4>
+                    <p className="text-sm text-slate-600">{getResourceDisplayTitle(resource)}</p>
+                  </div>
+                  <div className="space-y-1.5">
+                    <div className="flex justify-between gap-3 text-xs">
+                      <span className="font-medium text-slate-600">Verilen ödev</span>
+                      <span className="font-semibold text-orange-700">{summary.assignedCount} / {summary.totalBookPages} sayfa</span>
+                    </div>
+                    <div className="h-3 w-full overflow-hidden rounded-full bg-slate-100" role="progressbar" aria-label={`${getResourceDisplayName(resource)} verilen ödev sayfaları`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={summary.assignedPercentage}>
+                      <div className="h-full rounded-full bg-orange-500 transition-all" style={{width: `${summary.assignedPercentage}%`}} />
+                    </div>
+                  </div>
+                  <div className="space-y-1.5">
+                    <div className="flex justify-between gap-3 text-xs">
+                      <span className="font-medium text-emerald-700">Yapılan: {summary.completedCount} sayfa</span>
+                      <span className="font-medium text-rose-700">Yapılmayan: {remainingCount} sayfa</span>
+                    </div>
+                    <div className="flex h-3 w-full overflow-hidden rounded-full bg-rose-500" role="progressbar" aria-label={`${getResourceDisplayName(resource)} ödev tamamlama durumu`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={completedPercentage}>
+                      <div className="h-full bg-emerald-500 transition-all" style={{width: `${completedPercentage}%`}} />
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </section>
+
+          {myStudentResources.length === 0 && homeworkResourceSummaries.length === 0 && (
             <div className="p-8 text-center bg-white rounded-2xl border border-slate-200">
               <BookOpen className="w-10 h-10 text-slate-300 mx-auto mb-2" />
               <p className="text-sm font-semibold text-slate-700">Henüz Kaynak Atanmadı</p>
-              <button
-                onClick={() => onOpenAssignResource(student.id)}
-                className="mt-3 px-4 py-2 bg-blue-600 text-white rounded-xl text-xs font-semibold"
-              >
-                Kaynak Ata
-              </button>
+              <button onClick={() => onOpenAssignResource(student.id)} className="mt-3 px-4 py-2 bg-blue-600 text-white rounded-xl text-xs font-semibold">Kaynak Ata</button>
             </div>
-          ) : (
-            myStudentResources.map((sr) => {
+          )}
+
+          {myStudentResources.length > 0 && (
+            <details className="bg-white rounded-2xl border border-slate-200 shadow-xs">
+              <summary className="cursor-pointer px-5 py-4 font-semibold text-sm text-slate-800">Kaynak sayfa matrislerini ve kişisel atamaları göster</summary>
+              <div className="p-5 pt-0 space-y-6">
+            {myStudentResources.map((sr) => {
               const res = resources.find((r) => r.id === sr.resourceId);
               const subject = subjects.find((s) => s.id === res?.subjectId);
               const progress = getResourceProgress(student.id, sr.resourceId);
@@ -546,10 +618,10 @@ export const StudentDetail: React.FC<StudentDetailProps> = ({
                           className="w-2.5 h-2.5 rounded-full"
                           style={{ backgroundColor: subject?.colorHex || '#2563EB' }}
                         />
-                        <h4 className="font-bold text-slate-900 text-base">{res?.title}</h4>
-                        <span className="text-xs font-semibold px-2 py-0.5 rounded bg-slate-100 text-slate-600">
-                          {res?.publisher}
-                        </span>
+                        <div>
+                          <h4 className="font-bold text-slate-900 text-base">{res ? getResourcePublisherLabel(res) : 'Kaynak'}</h4>
+                          {res && <p className="text-xs text-slate-600 mt-0.5">{getResourceDisplayTitle(res)}</p>}
+                        </div>
                       </div>
                       <p className="text-xs text-slate-500 mt-1 flex items-center gap-2 flex-wrap">
                         <span>Atanan Kapsam: <strong>Sayfa {sr.assignedStartPage} - {sr.assignedEndPage}</strong> ({progress.totalCount} sayfa)</span>
@@ -738,7 +810,9 @@ export const StudentDetail: React.FC<StudentDetailProps> = ({
                   </div>
                 </div>
               );
-            })
+            })}
+              </div>
+            </details>
           )}
         </div>
       )}
@@ -909,7 +983,10 @@ export const StudentDetail: React.FC<StudentDetailProps> = ({
               <div>
                 <h3 className="font-bold text-slate-900 text-base">Atanan Kapsamı Güncelle</h3>
                 <p className="text-xs text-slate-500 mt-0.5">
-                  {resources.find((r) => r.id === editingSr.resourceId)?.title}
+                  {(() => {
+                    const resource = resources.find((item) => item.id === editingSr.resourceId);
+                    return resource ? getResourceDisplayName(resource) : '';
+                  })()}
                 </p>
               </div>
               <button onClick={() => setEditingSr(null)} className="p-1.5 text-slate-400 hover:text-slate-600">

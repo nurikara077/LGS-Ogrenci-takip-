@@ -24,12 +24,12 @@ import {
   Info,
   GraduationCap
 } from 'lucide-react';
-import {Bar, BarChart, CartesianGrid, LabelList, ResponsiveContainer, Tooltip, XAxis, YAxis} from 'recharts';
 import { ClassResourceAssignment, Resource, ResourceDeletionPreview, ResourceTopic, StudentResource } from '../../types';
 import { isResourceVisibleForOrganization, organizationIdsMatch } from '../../utils/organizationUtils';
 import { getTeacherLibraryResources } from '../../utils/teacherLibraryVisibility';
 import {resolveResourcePageRange} from '../../utils/resourcePageRange';
 import {formatPageRanges, getResourceHomeworkChartData, getResourceHomeworkCoverage} from '../../utils/resourceHomeworkCoverage';
+import {getResourceDisplayName, getResourceDisplayTitle, getResourcePublisherLabel} from '../../utils/resourceDisplay';
 
 interface ResourcesViewProps {
   initialSelectedStudentId?: string;
@@ -260,10 +260,6 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({ initialSelectedStu
       resourceStudentAssignments.map((assignment) => assignment.studentId),
     );
   };
-  const homeworkChartData = activeRes
-    ? getHomeworkChartDataForResource(activeRes)
-    : {classData: [], studentData: []};
-
   const historySocialSubjects = subjects.filter((subject) => { const name = subject.name.toLocaleLowerCase('tr-TR'); return (name.includes('sosyal') && name.includes('bilgi')) || name.includes('inkılap') || name.includes('inklap'); });
   const subjectFilterOptions = [
     ...(historySocialSubjects.length ? [{ id: 'HISTORY_SOCIAL', name: 'İnkılap Tarihi / Sosyal Bilgiler', colorHex: historySocialSubjects[0].colorHex, subjectIds: historySocialSubjects.map((subject) => subject.id) }] : []),
@@ -565,7 +561,7 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({ initialSelectedStu
       setShowAssignModal(false);
       setDetailTab('assignments');
       const skippedMessage = result.skipped > 0 ? ` ${result.skipped} öğrencide kaynak zaten atanmıştı.` : '';
-      setToastMessage(`"${activeRes.title}" kaynağı ${result.assigned.length} öğrenciye atandı.${skippedMessage}`);
+      setToastMessage(`"${getResourceDisplayName(activeRes)}" kaynağı ${result.assigned.length} öğrenciye atandı.${skippedMessage}`);
       setTimeout(() => setToastMessage(''), 4000);
     } catch (err: any) {
       setErrorMessage(err.message || 'Atama yapılırken bir hata oluştu.');
@@ -777,7 +773,10 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({ initialSelectedStu
                 const assignedClassNames = Array.from(new Set(resourceClassAssignments.map((assignment) =>
                   classes.find((item) => item.id === assignment.classId)?.name || assignment.classId
                 )));
-                const individualStudentTargets = resourceStudentAssignments.map((assignment) => {
+                const individualStudentTargets = resourceStudentAssignments.filter((assignment) => {
+                  const profile = studentProfiles.find((student) => student.id === assignment.studentId);
+                  return !profile?.classId;
+                }).map((assignment) => {
                   const profile = studentProfiles.find((student) => student.id === assignment.studentId);
                   const assignedUser = users.find((user) => user.id === profile?.userId);
                   const assignedClass = classes.find((item) => item.id === profile?.classId);
@@ -794,10 +793,25 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({ initialSelectedStu
                     startPage: assignment.assignedStartPage,
                     endPage: assignment.assignedEndPage,
                   }]));
-                const resourceHomeworkCoverage = getResourceHomeworkCoverage(
+                const rawResourceHomeworkCoverage = getResourceHomeworkCoverage(
                   res, resourceHomeworkTasks, resourceTopics, undefined, resourcePageRanges,
                 );
                 const resourceHomeworkChartData = getHomeworkChartDataForResource(res);
+                const trackedHomeworkPages = new Set([
+                  ...resourceHomeworkChartData.classData.flatMap((target) => target.assignedPages),
+                  ...resourceHomeworkChartData.studentData
+                    .filter((target) => !target.classId)
+                    .flatMap((target) => getResourceHomeworkCoverage(
+                      res, resourceHomeworkTasks, resourceTopics, target.id, resourcePageRanges,
+                    ).assignedPages),
+                ]);
+                const resourceHomeworkCoverage = {
+                  assignedPageCount: trackedHomeworkPages.size,
+                  totalBookPages: rawResourceHomeworkCoverage.totalBookPages,
+                  percentage: rawResourceHomeworkCoverage.totalBookPages
+                    ? Math.min(100, Math.round(trackedHomeworkPages.size / rawResourceHomeworkCoverage.totalBookPages * 100))
+                    : 0,
+                };
 
                 return (
                   <div
@@ -824,10 +838,10 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({ initialSelectedStu
                             className="w-2.5 h-2.5 rounded-full shrink-0"
                             style={{ backgroundColor: sub?.colorHex || '#2563EB' }}
                           />
-                          <h4 className="font-bold text-slate-900 text-sm truncate">{res.title}</h4>
+                          <h4 className="font-bold text-slate-900 text-sm truncate">{getResourcePublisherLabel(res)}</h4>
                         </div>
                         <div className="text-xs text-slate-500 mt-1">
-                          {res.publisher} • {res.gradeLevel}. Sınıf {sub?.name}
+                          {getResourceDisplayTitle(res)}{sub?.name ? ` • ${sub.name}` : ''}
                         </div>
                         <div className="mt-2.5 space-y-1.5">
                           <div className="flex items-center justify-between gap-2 text-[10px]">
@@ -839,25 +853,19 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({ initialSelectedStu
                           {resourceHomeworkChartData.classData.length > 0 && (
                             <p className="text-[10px] text-slate-600">
                               {resourceHomeworkChartData.classData.map((target) =>
-                                `${target.name}: %${target.percentage} (öğrenci başına ort. ${target.studentCount
-                                  ? (target.assignedPageCount / target.studentCount).toFixed(1)
-                                  : '0'}/${target.totalBookPages} sayfa)`
+                                `${target.name}: %${target.percentage} (${target.distinctPageCount}/${target.totalBookPages} sayfa)`
                               ).join(' · ')}
                             </p>
                           )}
-                          {resourceHomeworkChartData.studentData.some((target) =>
-                            !target.classId || resourceStudentAssignments.some((assignment) => assignment.studentId === target.id)
-                          ) && (
+                          {resourceHomeworkChartData.studentData.some((target) => !target.classId) && (
                             <p className="text-[10px] text-slate-600">
                               {resourceHomeworkChartData.studentData
-                                .filter((target) =>
-                                  !target.classId || resourceStudentAssignments.some((assignment) => assignment.studentId === target.id)
-                                )
+                                .filter((target) => !target.classId)
                                 .map((target) => `${target.name}: %${target.percentage} (${target.assignedPageCount}/${target.totalBookPages} sayfa)`)
                                 .join(' · ')}
                             </p>
                           )}
-                          {resourceHomeworkCoverage.assignedPageCount > 0 ? <div className="h-1.5 rounded-full bg-emerald-50 overflow-hidden" role="progressbar" aria-label={res.title + ' sayfa ödevi kapsamı'} aria-valuemin={0} aria-valuemax={100} aria-valuenow={resourceHomeworkCoverage.percentage}>
+                          {resourceHomeworkCoverage.assignedPageCount > 0 ? <div className="h-1.5 rounded-full bg-emerald-50 overflow-hidden" role="progressbar" aria-label={getResourceDisplayName(res) + ' sayfa ödevi kapsamı'} aria-valuemin={0} aria-valuemax={100} aria-valuenow={resourceHomeworkCoverage.percentage}>
                             <div className="h-full rounded-full bg-emerald-500 transition-all" style={{width: resourceHomeworkCoverage.percentage + '%'}} />
                           </div> : <p className="text-[10px] text-slate-500">Bu kaynak için henüz sayfa aralıklı ödev verilmemiş.</p>}
                         </div>
@@ -873,20 +881,16 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({ initialSelectedStu
                           <span className="font-semibold text-slate-700">Sınıf bazında kaynak ödevi:</span>{' '}
                           {resourceHomeworkChartData.classData.length
                             ? resourceHomeworkChartData.classData.map((target) =>
-                              `${target.name} %${target.percentage} (öğrenci başına ortalama ${target.studentCount
-                                ? (target.assignedPageCount / target.studentCount).toFixed(1)
-                                : '0'} / ${target.totalBookPages} sayfa)`
+                              `${target.name} %${target.percentage} (${target.distinctPageCount} / ${target.totalBookPages} sayfa)`
                             ).join(' · ')
                             : assignedClassNames.join(', ')}
                         </div>
                       )}
-                      {(individualStudentTargets.length > 0 || resourceHomeworkChartData.studentData.some((target) =>
-                        !target.classId || resourceStudentAssignments.some((assignment) => assignment.studentId === target.id)
-                      )) && (
+                      {(individualStudentTargets.length > 0 || resourceHomeworkChartData.studentData.some((target) => !target.classId)) && (
                         <div>
-                          <span className="font-semibold text-slate-700">Bireysel:</span>{' '}
+                          <span className="font-semibold text-slate-700">Özel öğrenci ödevi:</span>{' '}
                           {resourceHomeworkChartData.studentData
-                            .filter((target) => !target.classId || resourceStudentAssignments.some((assignment) => assignment.studentId === target.id))
+                            .filter((target) => !target.classId)
                             .map((target) => `${target.name} %${target.percentage} (${target.assignedPageCount}/${target.totalBookPages} sayfa)`)
                             .join(' · ') || individualStudentTargets.map((target) => `${target.name} (${target.className})`).join(', ')}
                         </div>
@@ -925,21 +929,9 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({ initialSelectedStu
               {/* Resource Title & Action Bar */}
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-slate-100">
                 <div>
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <span
-                      className="px-2.5 py-0.5 rounded-md text-xs font-bold text-white"
-                      style={{ backgroundColor: subjects.find((s) => s.id === activeRes.subjectId)?.colorHex || '#2563EB' }}
-                    >
-                      {subjects.find((s) => s.id === activeRes.subjectId)?.name}
-                    </span>
-                    <span className="px-2 py-0.5 rounded text-xs font-semibold bg-slate-100 text-slate-700">
-                      {activeRes.gradeLevel}. Sınıf
-                    </span>
-                    <h2 className="text-lg font-bold text-slate-900">{activeRes.title}</h2>
-                  </div>
+                  <h2 className="text-lg font-bold text-slate-900">{getResourcePublisherLabel(activeRes)}</h2>
+                  <p className="text-sm text-slate-600 mt-1">{getResourceDisplayTitle(activeRes)}</p>
                   <p className="text-xs text-slate-500 mt-1.5 flex items-center gap-2">
-                    <span>Yayıncı: <strong className="text-slate-700">{activeRes.publisher}</strong></span>
-                    <span>•</span>
                     <span>Sayfa Kapsamı: <strong className="text-slate-700">{activeRes.startPage} - {activeRes.endPage}</strong> ({activeRes.totalPages} Sayfa)</span>
                   </p>
                   {activeRes.description && (
@@ -1028,78 +1020,6 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({ initialSelectedStu
                   Atamalar & Öğrenci İlerlemesi ({classAssignments.length + assignedList.length})
                 </button>
               </div>
-
-              <section className="grid grid-cols-1 gap-4 xl:grid-cols-2" aria-label="Kaynak için verilen sayfa ödevleri">
-                <div className="min-w-0 rounded-xl border border-slate-200 p-4">
-                  <h3 className="text-sm font-bold text-slate-800">Sınıf Bazında Verilen Ödev</h3>
-                  <p className="mt-1 text-xs text-slate-500">Yüzde, sınıftaki öğrenci başına ortalama verilen sayfanın kaynak sayfa aralığına oranıdır.</p>
-                  {homeworkChartData.classData.length > 0 ? (
-                    <>
-                    <div className="mt-3 overflow-x-auto" role="img" aria-label="Sınıf bazında verilen sayfa ödevi sütun grafiği">
-                      <div style={{width: `${Math.max(320, homeworkChartData.classData.length * 100)}px`, height: '270px'}}>
-                        <ResponsiveContainer width="100%" height="100%">
-                          <BarChart data={homeworkChartData.classData} margin={{top: 22, right: 16, left: 0, bottom: 8}}>
-                            <CartesianGrid strokeDasharray="3 3" vertical={false} />
-                            <XAxis dataKey="name" interval={0} tick={{fontSize: 11}} />
-                            <YAxis allowDecimals={false} width={42} tick={{fontSize: 11}} />
-                            <Tooltip formatter={(value) => [`${value} öğrenci-sayfa`, 'Verilen ödev']} />
-                            <Bar dataKey="assignedPageCount" name="Verilen ödev" fill="#2563eb" radius={[5, 5, 0, 0]}>
-                              <LabelList dataKey="assignedPageCount" position="top" fontSize={11} />
-                            </Bar>
-                          </BarChart>
-                        </ResponsiveContainer>
-                      </div>
-                    </div>
-                    <div className="mt-2 flex flex-wrap gap-2 text-[11px]">
-                      {homeworkChartData.classData.map((target) => (
-                        <span key={target.id} className="rounded-md bg-blue-50 px-2 py-1 text-blue-800">
-                          {target.name}: %{target.percentage} · {target.studentCount
-                            ? (target.assignedPageCount / target.studentCount).toFixed(1)
-                            : 0}/{target.totalBookPages} sayfa/öğrenci
-                        </span>
-                      ))}
-                    </div>
-                    </>
-                  ) : (
-                    <p className="mt-3 rounded-lg bg-slate-50 p-3 text-xs text-slate-500">Bu kaynak için henüz sınıf veya sınıftaki öğrencilere sayfa ödevi verilmemiş.</p>
-                  )}
-                </div>
-
-                <div className="min-w-0 rounded-xl border border-slate-200 p-4">
-                  <h3 className="text-sm font-bold text-slate-800">Öğrenci Bazında Verilen Ödev</h3>
-                  <p className="mt-1 text-xs text-slate-500">
-                    Yüzde, öğrenciye verilen farklı sayfaların kaynak sayfa aralığına oranıdır; özel öğrenciler de bireysel hedef olarak listelenir.
-                  </p>
-                  {homeworkChartData.studentData.length > 0 ? (
-                    <>
-                    <div className="mt-3 overflow-x-auto" role="img" aria-label="Öğrenci bazında verilen sayfa ödevi sütun grafiği">
-                      <div style={{width: `${Math.max(360, homeworkChartData.studentData.length * 76)}px`, height: '300px'}}>
-                        <ResponsiveContainer width="100%" height="100%">
-                          <BarChart data={homeworkChartData.studentData} margin={{top: 22, right: 16, left: 0, bottom: 78}}>
-                            <CartesianGrid strokeDasharray="3 3" vertical={false} />
-                            <XAxis dataKey="name" interval={0} angle={-35} textAnchor="end" height={90} tick={{fontSize: 10}} />
-                            <YAxis allowDecimals={false} width={42} tick={{fontSize: 11}} />
-                            <Tooltip formatter={(value) => [`${value} sayfa`, 'Verilen ödev']} />
-                            <Bar dataKey="assignedPageCount" name="Verilen ödev" fill="#0f9f6e" radius={[5, 5, 0, 0]}>
-                              <LabelList dataKey="assignedPageCount" position="top" fontSize={10} />
-                            </Bar>
-                          </BarChart>
-                        </ResponsiveContainer>
-                      </div>
-                    </div>
-                    <div className="mt-2 flex flex-wrap gap-2 text-[11px]">
-                      {homeworkChartData.studentData.map((target) => (
-                        <span key={target.id} className="rounded-md bg-emerald-50 px-2 py-1 text-emerald-800">
-                          {target.name}: %{target.percentage} · {target.assignedPageCount}/{target.totalBookPages} sayfa
-                        </span>
-                      ))}
-                    </div>
-                    </>
-                  ) : (
-                    <p className="mt-3 rounded-lg bg-slate-50 p-3 text-xs text-slate-500">Bu kaynak için henüz öğrenciye sayfa ödevi verilmemiş.</p>
-                  )}
-                </div>
-              </section>
 
               {/* TAB 1: Topics & Page Intervals Table */}
               {detailTab === 'topics' && (
@@ -1776,7 +1696,7 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({ initialSelectedStu
             <div className="p-5 border-b border-slate-100 flex items-center justify-between">
               <div>
                 <h3 className="font-bold text-slate-900 text-base">Kaynak Kitap Bilgilerini Düzenle</h3>
-                <p className="text-xs text-slate-500 mt-0.5">{editingResource.title}</p>
+                <p className="text-xs text-slate-500 mt-0.5">{getResourceDisplayName(editingResource)}</p>
               </div>
               <button onClick={() => setEditingResource(null)} className="p-1.5 text-slate-400 hover:text-slate-600">
                 <X className="w-5 h-5" />
@@ -1903,7 +1823,10 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({ initialSelectedStu
             <div className="text-center">
               <h3 className="text-base font-bold text-slate-900">Bu kaynağı silmek istediğinize emin misiniz?</h3>
               <p className="text-sm font-semibold text-slate-800 mt-2">
-                {resources.find((resource) => resource.id === deletingResourceId)?.title}
+                {(() => {
+                  const resource = resources.find((item) => item.id === deletingResourceId);
+                  return resource ? getResourceDisplayName(resource) : '';
+                })()}
               </p>
               {isLoadingDeletionPreview ? (
                 <p className="text-xs text-slate-500 mt-2">Kaynak ilişkileri kontrol ediliyor...</p>
@@ -1957,7 +1880,7 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({ initialSelectedStu
                 <h3 className="font-bold text-slate-900 text-base">
                   {editingTopic ? 'Konuyu Düzenle' : 'Yeni Konu / Ünite Ekle'}
                 </h3>
-                <p className="text-xs text-slate-500 mt-0.5">{activeRes.title}</p>
+                <p className="text-xs text-slate-500 mt-0.5">{getResourceDisplayName(activeRes)}</p>
               </div>
               <button onClick={() => setShowTopicModal(false)} className="p-1.5 text-slate-400 hover:text-slate-600">
                 <X className="w-5 h-5" />
@@ -2041,7 +1964,7 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({ initialSelectedStu
             <div className="p-5 border-b border-slate-100 flex items-center justify-between">
               <div>
                 <h3 className="font-bold text-slate-900 text-base">Kaynağı Öğrenciye Ata</h3>
-                <p className="text-xs text-slate-500 mt-0.5">{activeRes.title} ({activeRes.publisher})</p>
+                <p className="text-xs text-slate-500 mt-0.5">{getResourceDisplayName(activeRes)}</p>
               </div>
               <button disabled={isAssigning} onClick={() => setShowAssignModal(false)} className="p-1.5 text-slate-400 hover:text-slate-600 disabled:opacity-50 disabled:cursor-not-allowed">
                 <X className="w-5 h-5" />

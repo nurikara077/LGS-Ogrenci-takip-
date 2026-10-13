@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { useApp } from '../../context/AppContext';
+import {getResourceDisplayName} from '../../utils/resourceDisplay';
 import { X } from 'lucide-react';
 import { DailyTask } from '../../types';
 import { TurkishDatePicker } from '../common/TurkishDatePicker';
@@ -112,6 +113,7 @@ export const TaskModal: React.FC<TaskModalProps> = ({
   const [subjectId, setSubjectId] = useState(defaultSubjectId);
   const [resourceId, setResourceId] = useState<string>(() => allowedTeacherResources[0]?.id || '');
   const [resourceTopicId, setResourceTopicId] = useState<string>('');
+  const [secondResourceTopicId, setSecondResourceTopicId] = useState<string>('');
   const [startPage, setStartPage] = useState<number>(60);
   const [endPage, setEndPage] = useState<number>(64);
   const [description, setDescription] = useState('');
@@ -157,11 +159,13 @@ export const TaskModal: React.FC<TaskModalProps> = ({
       setSubjectId(editTask.subjectId);
       setResourceId(editTask.resourceId || '');
       setResourceTopicId(editTask.resourceTopicId || '');
+      setSecondResourceTopicId('');
       setStartPage(editTask.startPage || 1);
       setEndPage(editTask.endPage || 1);
       setDescription(editTask.description || '');
     } else {
       setResourceTopicId('');
+      setSecondResourceTopicId('');
       setDescription('');
       setErrorMessage('');
       setSuccessMessage('');
@@ -211,8 +215,12 @@ export const TaskModal: React.FC<TaskModalProps> = ({
 
   const filteredTopics = resourceTopics.filter((t) => t.resourceId === resourceId);
   const selectedTopic = filteredTopics.find((topic) => topic.id === resourceTopicId);
+  const secondSelectedTopic = filteredTopics.find((topic) => topic.id === secondResourceTopicId);
   const taskStartPage = selectedTopic?.startPage ?? startPage;
   const taskEndPage = selectedTopic?.endPage ?? endPage;
+  const selectedTopicAssignments = [selectedTopic, secondSelectedTopic]
+    .filter((topic): topic is NonNullable<typeof topic> => Boolean(topic))
+    .map((topic) => ({topic, startPage: topic.startPage, endPage: topic.endPage}));
   const legacyTopiclessEdit = Boolean(editTask && !editTask.resourceTopicId && resourceId === editTask.resourceId);
   const accessibleStudents = currentUser.role === 'TEACHER'
     ? getTeacherStudents(currentUser.id)
@@ -273,6 +281,7 @@ export const TaskModal: React.FC<TaskModalProps> = ({
     const book = resources.find((resource) => resource.id === newResId);
     if (book) setSubjectId(book.subjectId);
     setResourceTopicId('');
+    setSecondResourceTopicId('');
     if (!newResId) return;
 
     const assigned = getStudentResource(primaryStudentId, newResId);
@@ -290,6 +299,7 @@ export const TaskModal: React.FC<TaskModalProps> = ({
 
   const handleTopicChange = (tId: string) => {
     setResourceTopicId(tId);
+    if (tId && tId === secondResourceTopicId) setSecondResourceTopicId('');
     const selectedTopic = filteredTopics.find((t) => t.id === tId);
     if (selectedTopic) {
       setStartPage(selectedTopic.startPage);
@@ -306,7 +316,16 @@ export const TaskModal: React.FC<TaskModalProps> = ({
       setErrorMessage('Lütfen ödev verilecek konuyu seçin. Sayfalar konuya göre otomatik belirlenir.');
       return;
     }
-    if (resourceId && (!Number.isInteger(taskStartPage) || !Number.isInteger(taskEndPage) || taskStartPage < 1 || taskStartPage > taskEndPage)) {
+    if (resourceId && secondResourceTopicId && !secondSelectedTopic) {
+      setErrorMessage('İkinci ödev için geçerli bir konu seçin.');
+      return;
+    }
+    if (resourceId && selectedTopicAssignments.some(({startPage: assignmentStart, endPage: assignmentEnd}) =>
+      !Number.isInteger(assignmentStart)
+      || !Number.isInteger(assignmentEnd)
+      || assignmentStart < 1
+      || assignmentStart > assignmentEnd
+    )) {
       setErrorMessage('Bitiş sayfası başlangıç sayfasından küçük olamaz.');
       return;
     }
@@ -365,31 +384,41 @@ export const TaskModal: React.FC<TaskModalProps> = ({
         });
         onClose();
       } else {
-        const alreadyAssigned: string[] = [];
-        const eligibleStudentIds: string[] = [];
+        const assignmentsToCreate = resourceId
+          ? selectedTopicAssignments
+          : [{topic: undefined, startPage: undefined, endPage: undefined}];
+        const alreadyAssigned: {studentId: string; topicTitle?: string}[] = [];
+        const eligibleAssignments: {
+          studentId: string;
+          topic: typeof selectedTopic;
+          startPage?: number;
+          endPage?: number;
+        }[] = [];
         for (const studentId of taskStudentIds) {
-          const existingTask = resourceId
-            ? dailyTasks.find((existing) => {
-              if (
-                existing.isDeleted === true ||
-                existing.studentId !== studentId ||
-                existing.resourceId !== resourceId ||
-                existing.startPage === undefined ||
-                existing.endPage === undefined
-              ) {
-                return false;
-              }
-              const existingStart = Math.min(existing.startPage, existing.endPage);
-              const existingEnd = Math.max(existing.startPage, existing.endPage);
-              const newStart = Math.min(taskStartPage, taskEndPage);
-              const newEnd = Math.max(taskStartPage, taskEndPage);
-              return newStart <= existingEnd && newEnd >= existingStart;
-            })
-            : undefined;
-          if (existingTask) {
-            alreadyAssigned.push(studentId);
-          } else {
-            eligibleStudentIds.push(studentId);
+          for (const assignment of assignmentsToCreate) {
+            const existingTask = resourceId
+              ? dailyTasks.find((existing) => {
+                if (
+                  existing.isDeleted === true ||
+                  existing.studentId !== studentId ||
+                  existing.resourceId !== resourceId ||
+                  existing.startPage === undefined ||
+                  existing.endPage === undefined
+                ) {
+                  return false;
+                }
+                const existingStart = Math.min(existing.startPage, existing.endPage);
+                const existingEnd = Math.max(existing.startPage, existing.endPage);
+                const newStart = Math.min(assignment.startPage!, assignment.endPage!);
+                const newEnd = Math.max(assignment.startPage!, assignment.endPage!);
+                return newStart <= existingEnd && newEnd >= existingStart;
+              })
+              : undefined;
+            if (existingTask) {
+              alreadyAssigned.push({studentId, topicTitle: assignment.topic?.title});
+            } else {
+              eligibleAssignments.push({studentId, ...assignment});
+            }
           }
         }
 
@@ -397,7 +426,7 @@ export const TaskModal: React.FC<TaskModalProps> = ({
         const backgroundSave: BackgroundTaskSave = {
           id: backgroundSaveId,
           completed: alreadyAssigned.length,
-          total: taskStudentIds.length,
+          total: alreadyAssigned.length + eligibleAssignments.length,
           status: 'queued',
           failures: [],
         };
@@ -409,31 +438,31 @@ export const TaskModal: React.FC<TaskModalProps> = ({
             save.id === backgroundSaveId ? {...save, status: 'running'} : save
           ));
           try {
-            await runLimited(eligibleStudentIds, 4, async (studentId) => {
+            await runLimited(eligibleAssignments, 4, async (assignment) => {
               try {
                 await addDailyTask({
-                  studentId,
+                  studentId: assignment.studentId,
                   teacherId: currentTeacherProfile?.id || 'tp-ahmet',
                   subjectId: selectedRes?.subjectId || subjectId,
                   resourceId: resourceId || undefined,
-                  resourceTopicId: resourceTopicId || undefined,
+                  resourceTopicId: assignment.topic?.id,
                   taskDate,
                   startDate: taskDate,
                   dueDate: dueDate || taskDate,
                   taskType: resourceId ? 'TOPIC_TARGET' : 'FREE_TASK',
                   targetQuestionCount: 0,
                   targetDurationMinutes: 0,
-                  startPage: resourceId ? taskStartPage : undefined,
-                  endPage: resourceId ? taskEndPage : undefined,
+                  startPage: assignment.startPage,
+                  endPage: assignment.endPage,
                   description: description.trim() || undefined,
                 });
-                successes.push(studentId);
+                successes.push(assignment.studentId);
               } catch (error) {
-                const studentOption = studentProfiles.find((student) => student.id === studentId);
+                const studentOption = studentProfiles.find((student) => student.id === assignment.studentId);
                 const user = users.find((item) => item.id === studentOption?.userId);
                 failures.push({
-                  id: studentId,
-                  name: user?.fullName || studentId,
+                  id: `${assignment.studentId}-${assignment.topic?.id || 'free-task'}`,
+                  name: [user?.fullName || assignment.studentId, assignment.topic?.title].filter(Boolean).join(' · '),
                   error: error instanceof Error ? error.message : 'Bilinmeyen hata',
                 });
               } finally {
@@ -443,10 +472,10 @@ export const TaskModal: React.FC<TaskModalProps> = ({
               }
             });
             const summary = failures.length > 0
-              ? `${successes.length} kayıt başarılı, ${alreadyAssigned.length} zaten atanmış, ${failures.length} başarısız.`
+              ? `${successes.length} ödev kaydı başarılı, ${alreadyAssigned.length} zaten atanmış, ${failures.length} başarısız.`
               : alreadyAssigned.length > 0
-                ? `${successes.length} kayıt başarılı, ${alreadyAssigned.length} öğrenciye bu sayfalar zaten atanmıştı.`
-                : `${successes.length} öğrenci için ödev başarıyla kaydedildi.`;
+                ? `${successes.length} ödev kaydı başarılı, ${alreadyAssigned.length} seçilen ödev zaten atanmıştı.`
+                : `${successes.length} ödev kaydı başarıyla kaydedildi.`;
             setBackgroundTaskSaves((previous) => previous.map((save) =>
               save.id === backgroundSaveId
                 ? {...save, status: failures.length > 0 ? 'failed' : 'completed', summary, failures}
@@ -696,7 +725,7 @@ export const TaskModal: React.FC<TaskModalProps> = ({
                   );
                   return (
                     <option key={r.id} value={r.id}>
-                      {isAssigned ? '✓ ' : ''}{r.title}{r.publisher ? ` (${r.publisher})` : ''} {r.isArchived ? '⚠️ (Arşivlenmiş Kaynak)' : ''}
+                      {isAssigned ? '✓ ' : ''}{getResourceDisplayName(r)} {r.isArchived ? '⚠️ (Arşivlenmiş Kaynak)' : ''}
                     </option>
                   );
                 })}
@@ -741,6 +770,35 @@ export const TaskModal: React.FC<TaskModalProps> = ({
                 <p className="text-xs text-slate-500">Mevcut ödev: Sayfa {taskStartPage}–{taskEndPage}. Konu seçerseniz kapsam otomatik güncellenir.</p>
               ) : (
                 <p className="text-xs text-slate-500">{filteredTopics.length === 0 ? 'Bu kitapta tanımlı konu bulunmuyor. Konu eklenmesi için kurum yöneticisine başvurun.' : 'Konuyu seçin; sayfalar otomatik belirlensin.'}</p>
+              )}
+              {!editTask && (
+                <div className="pt-2 border-t border-slate-200">
+                  <label htmlFor="homework-second-topic" className="block text-xs font-semibold text-slate-700 mb-1">
+                    İkinci ödev konusu (isteğe bağlı)
+                  </label>
+                  <select
+                    id="homework-second-topic"
+                    value={secondResourceTopicId}
+                    onChange={(event) => setSecondResourceTopicId(event.target.value)}
+                    disabled={isSubmitting || !resourceTopicId}
+                    className="w-full px-3 py-2.5 bg-white border border-slate-200 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none disabled:opacity-60"
+                  >
+                    <option value="">İkinci konu seçin...</option>
+                    {filteredTopics
+                      .filter((topic) => topic.id !== resourceTopicId)
+                      .map((topic) => (
+                        <option key={topic.id} value={topic.id}>{topic.title}</option>
+                      ))}
+                  </select>
+                  {secondSelectedTopic && (
+                    <p className="text-xs text-slate-600 mt-2">
+                      İkinci ödev: Sayfa {secondSelectedTopic.startPage}–{secondSelectedTopic.endPage}
+                    </p>
+                  )}
+                  <p className="text-[11px] text-slate-500 mt-1">
+                    Seçerseniz iki konu, ayrı ödevler olarak kaydedilir.
+                  </p>
+                </div>
               )}
               {(() => {
                 const assigned = getStudentResource(primaryStudentId, resourceId);

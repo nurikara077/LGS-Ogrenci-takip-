@@ -18,11 +18,12 @@ describe('admin homework overview',()=>{
       teacherProfiles:[{id:'t1',userId:'u1'},{id:'t2',userId:'u2'}],
       studentProfiles:[{id:'s1',userId:'us',organizationId:'kurum-1'}],
       users:[{id:'u1',fullName:'Teacher One'},{id:'u2',fullName:'Teacher Two'},{id:'us',fullName:'Student'}],
-      resources:[{id:'r',title:'Book'}],classes:[],
+      resources:[{id:'r',title:'Book',publisher:'Test Yayınları',gradeLevel:8}],classes:[],
       getTaskRealization:(id:string)=>({verificationStatus:id==='a'?'VERIFIED':'PENDING',actualQuestions:0,actualMinutes:0}),
     };
     const html=renderToString(<AdminTasksView/>);
     expect(html).toContain('First homework');expect(html).toContain('Second homework');
+    expect(html).toContain('TEST YAYINLARI — 8. Sınıf Book');
     expect(html).toContain('Teacher One');expect(html).toContain('Teacher Two');
     expect(html).toContain('Onaylandı');expect(html).toContain('Onaylanmadı');
     expect(html).toContain('Öğrenci filtresi');expect(html).toContain('Tüm Öğrenciler');expect(html).not.toContain('0 / 0 soru');expect(html).toContain('Öğretmen filtresi');expect(html).toContain('Onay durumu filtresi');
