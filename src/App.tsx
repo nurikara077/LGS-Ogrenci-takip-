@@ -9,6 +9,7 @@ import { ResourcesView } from './components/teacher/ResourcesView';
 import { TeacherReports } from './components/teacher/TeacherReports';
 import { TeacherTasksView } from './components/teacher/TeacherTasksView';
 import { StudentTasksView } from './components/student/StudentTasksView';
+import { StudentDashboard } from './components/student/StudentDashboard';
 import { StudentWeeklyProgram } from './components/student/StudentWeeklyProgram';
 import { StudentResourcesView } from './components/student/StudentResourcesView';
 import { StudentPerformanceView } from './components/student/StudentPerformanceView';
@@ -30,7 +31,7 @@ function MainAppContent() {
   const { currentUser, isAuthenticated, isRestoringSession, hasSessionPreview, syncStatus, classResourceAssignmentsStatus } = useApp();
 
   // Navigation tab state
-  const [activeTab, setActiveTab] = useState<string>(() => (readSavedNavigation(currentUser.id).tab === 'student-dashboard' ? 'student-tasks' : readSavedNavigation(currentUser.id).tab) || (currentUser.role === 'STUDENT' ? 'student-tasks' : currentUser.role === 'INSTITUTE_ADMIN' ? 'admin-dashboard' : 'teacher-dashboard'));
+  const [activeTab, setActiveTab] = useState<string>(() => readSavedNavigation(currentUser.id).tab || (currentUser.role === 'STUDENT' ? 'student-dashboard' : currentUser.role === 'INSTITUTE_ADMIN' ? 'admin-dashboard' : 'teacher-dashboard'));
 
   const [plannerReturnTab, setPlannerReturnTab] = useState('teacher-dashboard');
 
@@ -41,8 +42,8 @@ function MainAppContent() {
 
   useEffect(() => {
     const saved = readSavedNavigation(currentUser.id);
-    const defaultTab = currentUser.role === 'STUDENT' ? 'student-tasks' : currentUser.role === 'INSTITUTE_ADMIN' ? 'admin-dashboard' : 'teacher-dashboard';
-    setActiveTab(saved.tab === 'student-dashboard' ? 'student-tasks' : saved.tab || defaultTab);
+    const defaultTab = currentUser.role === 'STUDENT' ? 'student-dashboard' : currentUser.role === 'INSTITUTE_ADMIN' ? 'admin-dashboard' : 'teacher-dashboard';
+    setActiveTab(saved.tab || defaultTab);
     setSelectedStudentId(saved.studentId || null);
     setSelectedClassId(saved.classId || null);
   }, [currentUser?.id, currentUser?.role]);
@@ -79,7 +80,7 @@ function MainAppContent() {
     return <div className="tarhan-app-shell min-h-screen flex flex-col items-center justify-center gap-4" role="status">
       <img src="/images/tarhan-logo.png" alt="Özel Tarhan Koleji" className="h-24 w-24 object-contain" />
       <h1 className="text-xl font-bold text-slate-900">Başakşehir Tarhan Koleji</h1>
-      <p className="text-sm text-slate-500">Öğrenci Takip Platformu</p>
+      <p className="text-sm text-slate-500">Tarhan360 · Öğrenci Portalı</p>
     </div>;
   }
 
@@ -195,6 +196,10 @@ function MainAppContent() {
         )}
 
         {/* STUDENT VIEWS */}
+        {activeTab === 'student-dashboard' && (
+          <StudentDashboard onNavigateTab={setActiveTab} />
+        )}
+
         {activeTab === 'student-tasks' && (
           <StudentTasksView />
         )}
@@ -272,7 +277,7 @@ function MainAppContent() {
         <div className="tarhan-footer-inner text-center text-xs text-slate-500 flex flex-col sm:flex-row items-center justify-between gap-2">
           <span>Başakşehir Tarhan Koleji © 2026</span>
           <span className="text-slate-400">
-            Öğrenci Takip Platformu
+            Tarhan360 · Öğrenci Portalı
           </span>
         </div>
       </footer>
