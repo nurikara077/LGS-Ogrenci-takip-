@@ -15,6 +15,7 @@
   --card-radius: 16px;
   --card-shadow: 0 2px 8px rgb(16 42 67 / 3%);
   --tarhan-nav-sticky-offset: 6rem;
+  --tarhan-resource-header-height: 6.5rem;
 }
 
 .tarhan-app-shell { background: var(--tarhan-surface); color: var(--tarhan-text); }
@@ -74,7 +75,8 @@
 .tarhan-button-accent { background: var(--tarhan-red); color: white; }
 .tarhan-button-accent:hover { background: #941d27; }
 .tarhan-student-welcome { padding: 4px 0 12px; }
-.tarhan-resource-sidebar { position: sticky; top: calc(var(--tarhan-nav-sticky-offset) + .25rem); align-self: start; display: flex; flex-direction: column; max-height: calc(100dvh - var(--tarhan-nav-sticky-offset) - 1rem); }
+.tarhan-resource-sidebar { position: sticky; top: calc(var(--tarhan-nav-sticky-offset) + var(--tarhan-resource-header-height) + .5rem); align-self: start; display: flex; flex-direction: column; max-height: calc(100dvh - var(--tarhan-nav-sticky-offset) - var(--tarhan-resource-header-height) - 1rem); }
+.tarhan-resource-header { position: sticky; top: calc(var(--tarhan-nav-sticky-offset) + .25rem); z-index: 30; }
 
 .tarhan-nav { background: var(--surface); border-top: 3px solid var(--tarhan-navy); border-bottom: 1px solid var(--border); box-shadow: 0 3px 12px rgb(16 42 67 / 3%); }
 .tarhan-nav-container { max-width: 1760px; margin-inline: auto; padding-inline: 32px; }
@@ -102,6 +104,7 @@
   .tarhan-nav-actions { grid-column: 2; grid-row: 1; }
 }
 @media (max-width: 1023px) {
+  :root { --tarhan-nav-sticky-offset: 9rem; --tarhan-resource-header-height: 8rem; }
   .tarhan-resource-sidebar { position: static; max-height: none; }
   .tarhan-nav-container { padding-inline: 16px; }
   .tarhan-nav-grid { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; padding-block: 14px; min-height: 0; }
