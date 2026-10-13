@@ -7,6 +7,7 @@ import {
 } from 'lucide-react';
 import { DailyTask, Resource, ResourceTopic, StudyRecord } from '../../types';
 import { getLocalToday, formatDateTR } from '../../utils/dateUtils';
+import {getResourceDisplayName, getResourceDisplayTitle, getResourcePublisherLabel} from '../../utils/resourceDisplay';
 
 interface PageMatrixModalProps {
   isOpen: boolean;
@@ -141,7 +142,7 @@ export const PageMatrixModal: React.FC<PageMatrixModalProps> = ({
                 Sayfa {pageNum} İnceleme & Detay
               </h3>
               <p className="text-xs text-slate-500 line-clamp-1">
-                {resource.title} {studentName ? `• ${studentName}` : ''}
+                {getResourcePublisherLabel(resource)} — {getResourceDisplayTitle(resource)} {studentName ? `• ${studentName}` : ''}
               </p>
             </div>
           </div>
@@ -169,7 +170,7 @@ export const PageMatrixModal: React.FC<PageMatrixModalProps> = ({
           <div className="p-3 bg-slate-50 rounded-xl border border-slate-200/80 space-y-1.5 text-xs">
             <div className="flex items-center justify-between text-slate-600">
               <span className="font-medium">Kaynak:</span>
-              <span className="font-bold text-slate-900">{resource.title} ({resource.publisher})</span>
+              <span className="font-bold text-slate-900">{getResourceDisplayName(resource)}</span>
             </div>
             {topic && (
               <div className="flex items-center justify-between text-slate-600">

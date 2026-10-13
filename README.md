@@ -43,3 +43,10 @@ in Vercel), never with a `VITE_` prefix. Generate the PBKDF2 hash outside the
 repository and do not store the plaintext password in source
 code, README, or `.env.example`. The frontend authenticates through `/api/auth`;
 it does not verify or persist the password itself.
+
+## GitHub Copilot
+
+Open this repository in VS Code and install the recommended extensions when
+prompted. Sign in to GitHub and ensure your account has access to GitHub
+Copilot. Repository-specific guidance is in
+[`.github/copilot-instructions.md`](.github/copilot-instructions.md).

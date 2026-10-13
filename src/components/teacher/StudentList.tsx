@@ -1,4 +1,3 @@
-import { activeStudentBooks } from '../../utils/activeStudentBooks';
 import React, { useRef, useState } from 'react';
 import { useApp } from '../../context/AppContext';
 import { 
@@ -8,7 +7,6 @@ import {
   Plus, 
   ChevronRight, 
   Calendar, 
-  BookOpen, 
   Phone, 
   Check, 
   X,
@@ -29,23 +27,10 @@ export const StudentList: React.FC<StudentListProps> = ({ onSelectStudent, onOpe
     studentProfiles, 
     users, 
     classes, 
-    dailyTasks, 
-    studyRecords, 
-    studentResources,
-    getResourceProgress,
-    classResourceAssignments,
-    resources,
     addStudent,
     getTeacherStudents,
     getTeacherClasses
   } = useApp();
-
-  const assignedBooks = (studentId: string, classId?: string) => {
-    const ids = new Set([...activeStudentBooks(studentResources, resources, studentId).map(row => row.resourceId),
-      ...classResourceAssignments.filter(row => row.isActive && classId && row.classId === classId).map(row => row.resourceId),
-      ...dailyTasks.filter(row => row.studentId === studentId && !row.isDeleted).map(row => row.resourceId)]);
-    return resources.filter(book => ids.has(book.id) && !book.isDeleted && !book.isArchived && book.status !== 'ARCHIVED');
-  };
 
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedClassFilter, setSelectedClassFilter] = useState('ALL');
@@ -247,21 +232,10 @@ export const StudentList: React.FC<StudentListProps> = ({ onSelectStudent, onOpe
                 const user = users.find((u) => u.id === student.userId);
                 const studentClass = classes.find((c) => c.id === student.classId);
 
-                const myTasks = dailyTasks.filter((t) => t.studentId === student.id);
-                const myRecords = studyRecords.filter((r) => r.studentId === student.id);
-
-                const plannedQ = myTasks.reduce((s, t) => s + (t.targetQuestionCount || 0), 0);
-                const actualQ = myRecords.reduce((s, r) => s + r.actualQuestionCount, 0);
-                const successRate = plannedQ > 0 ? Math.round((actualQ / plannedQ) * 100) : 0;
-
-                const studentBooks = assignedBooks(student.id, student.classId);
-                const assignedResCount = studentBooks.length;
-
                 return (
                   <div
                     key={student.id}
-                    className="p-4 space-y-3 active:bg-slate-50 cursor-pointer"
-                    onClick={() => onSelectStudent(student.id)}
+                    className="p-4 space-y-3"
                   >
                     <div className="flex items-center gap-3">
                       <img
@@ -270,7 +244,7 @@ export const StudentList: React.FC<StudentListProps> = ({ onSelectStudent, onOpe
                         className="w-10 h-10 rounded-full object-cover border border-slate-200 shrink-0"
                       />
                       <div className="min-w-0 flex-1">
-                        <div className="font-semibold text-slate-900 text-sm truncate">{user?.fullName}</div>
+                        <button type="button" onClick={() => onSelectStudent(student.id)} className="font-semibold text-slate-900 text-sm truncate hover:text-blue-700 text-left">{user?.fullName}</button>
                         <div className="text-xs text-slate-500">No: {student.studentNumber || '—'}</div>
                       </div>
                       {studentClass ? (
@@ -283,41 +257,6 @@ export const StudentList: React.FC<StudentListProps> = ({ onSelectStudent, onOpe
                           Özel Ders
                         </span>
                       )}
-                    </div>
-
-                    <div className="grid grid-cols-2 gap-2 text-xs max-h-32 overflow-y-auto">
-                      <div className="flex items-center gap-1.5 text-slate-600">
-                        <BookOpen className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                        {assignedResCount} Kitap
-                      </div>
-                      {studentBooks.map((book) => {
-                        const progress = getResourceProgress(student.id, book.id);
-                        return (
-                          <div key={book.id} className="col-span-2 flex items-center gap-2 min-w-0 text-[11px] text-slate-600">
-                            <span className="truncate flex-1" title={`${book.title} - ${book.publisher}`}>{book.title}</span>
-                            <span className="shrink-0 font-semibold text-slate-700">{progress.totalCount > 0 ? `${progress.completedCount}/${progress.totalCount} syf (%${progress.percentage})` : 'İlerleme verisi yok'}</span>
-                          </div>
-                        );
-                      })}
-
-                    </div>
-
-                    <div className="flex items-center gap-2">
-                      <span
-                        className={`text-xs font-bold shrink-0 ${
-                          successRate >= 80 ? 'text-emerald-600' : successRate >= 50 ? 'text-amber-600' : 'text-slate-500'
-                        }`}
-                      >
-                        %{successRate}
-                      </span>
-                      <div className="flex-1 bg-slate-100 h-1.5 rounded-full overflow-hidden">
-                        <div
-                          className={`h-full rounded-full ${
-                            successRate >= 80 ? 'bg-emerald-500' : successRate >= 50 ? 'bg-amber-500' : 'bg-slate-300'
-                          }`}
-                          style={{ width: `${Math.min(100, successRate)}%` }}
-                        />
-                      </div>
                     </div>
 
                     <div className="flex flex-col gap-2" onClick={(e) => e.stopPropagation()}>
@@ -350,8 +289,6 @@ export const StudentList: React.FC<StudentListProps> = ({ onSelectStudent, onOpe
                 <tr className="bg-slate-50/70 border-b border-slate-200 text-slate-500 text-xs font-semibold uppercase tracking-wider">
                   <th className="py-3.5 px-6">Öğrenci</th>
                   <th className="py-3.5 px-4">Sınıf / Tür</th>
-                  <th className="py-3.5 px-4">Kaynak İlerlemesi</th>
-                  <th className="py-3.5 px-4">Başarı Oranı</th>
                   <th className="py-3.5 px-6 text-right">İşlemler</th>
                 </tr>
               </thead>
@@ -360,22 +297,10 @@ export const StudentList: React.FC<StudentListProps> = ({ onSelectStudent, onOpe
                   const user = users.find((u) => u.id === student.userId);
                   const studentClass = classes.find((c) => c.id === student.classId);
 
-                  // Calculate stats
-                  const myTasks = dailyTasks.filter((t) => t.studentId === student.id);
-                  const myRecords = studyRecords.filter((r) => r.studentId === student.id);
-
-                  const plannedQ = myTasks.reduce((s, t) => s + (t.targetQuestionCount || 0), 0);
-                  const actualQ = myRecords.reduce((s, r) => s + r.actualQuestionCount, 0);
-                  const successRate = plannedQ > 0 ? Math.round((actualQ / plannedQ) * 100) : 0;
-
-                  const studentBooks = assignedBooks(student.id, student.classId);
-                  const assignedResCount = studentBooks.length;
-
                   return (
                     <tr
                       key={student.id}
-                      className="hover:bg-slate-50/60 transition-colors group cursor-pointer"
-                      onClick={() => onSelectStudent(student.id)}
+                      className="hover:bg-slate-50/60 transition-colors group"
                     >
                       <td className="py-4 px-6">
                         <div className="flex items-center gap-3">
@@ -385,7 +310,7 @@ export const StudentList: React.FC<StudentListProps> = ({ onSelectStudent, onOpe
                             className="w-10 h-10 rounded-full object-cover border border-slate-200"
                           />
                           <div>
-                            <div className="font-semibold text-slate-900 text-sm">{user?.fullName}</div>
+                            <button type="button" onClick={() => onSelectStudent(student.id)} className="font-semibold text-slate-900 text-sm hover:text-blue-700 text-left">{user?.fullName}</button>
                             <div className="text-xs text-slate-500">No: {student.studentNumber || '—'}</div>
                           </div>
                         </div>
@@ -402,48 +327,6 @@ export const StudentList: React.FC<StudentListProps> = ({ onSelectStudent, onOpe
                             Bireysel Özel Ders
                           </span>
                         )}
-                      </td>
-
-                      <td className="py-3 px-4 text-xs font-medium text-slate-700">
-                        <div className="space-y-1.5 min-w-44 max-h-28 overflow-y-auto pr-1">
-                          <div className="inline-flex items-center gap-1.5 text-slate-500">
-                            <BookOpen className="w-3.5 h-3.5" /> {assignedResCount} Kitap
-                          </div>
-                          {studentBooks.length === 0 ? (
-                            <div className="text-slate-400">Henüz kaynak yok</div>
-                          ) : studentBooks.map((book) => {
-                            const progress = getResourceProgress(student.id, book.id);
-                            return (
-                              <div key={book.id} className="flex items-center gap-2 max-w-xs">
-                                <span className="truncate flex-1" title={`${book.title} - ${book.publisher}`}>{book.title}</span>
-                                <span className="shrink-0 font-semibold">{progress.totalCount > 0 ? `${progress.completedCount}/${progress.totalCount} syf · %${progress.percentage}` : 'İlerleme verisi yok'}</span>
-                              </div>
-                            );
-                          })}
-
-                        </div>
-                      </td>
-
-
-
-                      <td className="py-4 px-4">
-                        <div className="flex items-center gap-2">
-                          <span
-                            className={`text-xs font-bold ${
-                              successRate >= 80 ? 'text-emerald-600' : successRate >= 50 ? 'text-amber-600' : 'text-slate-500'
-                            }`}
-                          >
-                            %{successRate}
-                          </span>
-                          <div className="w-16 bg-slate-100 h-1.5 rounded-full overflow-hidden">
-                            <div
-                              className={`h-full rounded-full ${
-                                successRate >= 80 ? 'bg-emerald-500' : successRate >= 50 ? 'bg-amber-500' : 'bg-slate-300'
-                              }`}
-                              style={{ width: `${Math.min(100, successRate)}%` }}
-                            />
-                          </div>
-                        </div>
                       </td>
 
                       <td className="py-4 px-6 text-right space-x-2" onClick={(e) => e.stopPropagation()}>

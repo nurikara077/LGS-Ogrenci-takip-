@@ -29,6 +29,7 @@ import { isResourceVisibleForOrganization, organizationIdsMatch } from '../../ut
 import { getTeacherLibraryResources } from '../../utils/teacherLibraryVisibility';
 import {resolveResourcePageRange} from '../../utils/resourcePageRange';
 import {formatPageRanges, getResourceHomeworkChartData, getResourceHomeworkCoverage} from '../../utils/resourceHomeworkCoverage';
+import {getResourceDisplayName, getResourceDisplayTitle, getResourcePublisherLabel} from '../../utils/resourceDisplay';
 
 interface ResourcesViewProps {
   initialSelectedStudentId?: string;
@@ -560,7 +561,7 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({ initialSelectedStu
       setShowAssignModal(false);
       setDetailTab('assignments');
       const skippedMessage = result.skipped > 0 ? ` ${result.skipped} öğrencide kaynak zaten atanmıştı.` : '';
-      setToastMessage(`"${activeRes.title}" kaynağı ${result.assigned.length} öğrenciye atandı.${skippedMessage}`);
+      setToastMessage(`"${getResourceDisplayName(activeRes)}" kaynağı ${result.assigned.length} öğrenciye atandı.${skippedMessage}`);
       setTimeout(() => setToastMessage(''), 4000);
     } catch (err: any) {
       setErrorMessage(err.message || 'Atama yapılırken bir hata oluştu.');
@@ -837,10 +838,10 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({ initialSelectedStu
                             className="w-2.5 h-2.5 rounded-full shrink-0"
                             style={{ backgroundColor: sub?.colorHex || '#2563EB' }}
                           />
-                          <h4 className="font-bold text-slate-900 text-sm truncate">{res.title}</h4>
+                          <h4 className="font-bold text-slate-900 text-sm truncate">{getResourcePublisherLabel(res)}</h4>
                         </div>
                         <div className="text-xs text-slate-500 mt-1">
-                          {res.publisher} • {res.gradeLevel}. Sınıf {sub?.name}
+                          {getResourceDisplayTitle(res)}{sub?.name ? ` • ${sub.name}` : ''}
                         </div>
                         <div className="mt-2.5 space-y-1.5">
                           <div className="flex items-center justify-between gap-2 text-[10px]">
@@ -864,7 +865,7 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({ initialSelectedStu
                                 .join(' · ')}
                             </p>
                           )}
-                          {resourceHomeworkCoverage.assignedPageCount > 0 ? <div className="h-1.5 rounded-full bg-emerald-50 overflow-hidden" role="progressbar" aria-label={res.title + ' sayfa ödevi kapsamı'} aria-valuemin={0} aria-valuemax={100} aria-valuenow={resourceHomeworkCoverage.percentage}>
+                          {resourceHomeworkCoverage.assignedPageCount > 0 ? <div className="h-1.5 rounded-full bg-emerald-50 overflow-hidden" role="progressbar" aria-label={getResourceDisplayName(res) + ' sayfa ödevi kapsamı'} aria-valuemin={0} aria-valuemax={100} aria-valuenow={resourceHomeworkCoverage.percentage}>
                             <div className="h-full rounded-full bg-emerald-500 transition-all" style={{width: resourceHomeworkCoverage.percentage + '%'}} />
                           </div> : <p className="text-[10px] text-slate-500">Bu kaynak için henüz sayfa aralıklı ödev verilmemiş.</p>}
                         </div>
@@ -928,21 +929,9 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({ initialSelectedStu
               {/* Resource Title & Action Bar */}
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-slate-100">
                 <div>
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <span
-                      className="px-2.5 py-0.5 rounded-md text-xs font-bold text-white"
-                      style={{ backgroundColor: subjects.find((s) => s.id === activeRes.subjectId)?.colorHex || '#2563EB' }}
-                    >
-                      {subjects.find((s) => s.id === activeRes.subjectId)?.name}
-                    </span>
-                    <span className="px-2 py-0.5 rounded text-xs font-semibold bg-slate-100 text-slate-700">
-                      {activeRes.gradeLevel}. Sınıf
-                    </span>
-                    <h2 className="text-lg font-bold text-slate-900">{activeRes.title}</h2>
-                  </div>
+                  <h2 className="text-lg font-bold text-slate-900">{getResourcePublisherLabel(activeRes)}</h2>
+                  <p className="text-sm text-slate-600 mt-1">{getResourceDisplayTitle(activeRes)}</p>
                   <p className="text-xs text-slate-500 mt-1.5 flex items-center gap-2">
-                    <span>Yayıncı: <strong className="text-slate-700">{activeRes.publisher}</strong></span>
-                    <span>•</span>
                     <span>Sayfa Kapsamı: <strong className="text-slate-700">{activeRes.startPage} - {activeRes.endPage}</strong> ({activeRes.totalPages} Sayfa)</span>
                   </p>
                   {activeRes.description && (
@@ -1707,7 +1696,7 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({ initialSelectedStu
             <div className="p-5 border-b border-slate-100 flex items-center justify-between">
               <div>
                 <h3 className="font-bold text-slate-900 text-base">Kaynak Kitap Bilgilerini Düzenle</h3>
-                <p className="text-xs text-slate-500 mt-0.5">{editingResource.title}</p>
+                <p className="text-xs text-slate-500 mt-0.5">{getResourceDisplayName(editingResource)}</p>
               </div>
               <button onClick={() => setEditingResource(null)} className="p-1.5 text-slate-400 hover:text-slate-600">
                 <X className="w-5 h-5" />
@@ -1834,7 +1823,10 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({ initialSelectedStu
             <div className="text-center">
               <h3 className="text-base font-bold text-slate-900">Bu kaynağı silmek istediğinize emin misiniz?</h3>
               <p className="text-sm font-semibold text-slate-800 mt-2">
-                {resources.find((resource) => resource.id === deletingResourceId)?.title}
+                {(() => {
+                  const resource = resources.find((item) => item.id === deletingResourceId);
+                  return resource ? getResourceDisplayName(resource) : '';
+                })()}
               </p>
               {isLoadingDeletionPreview ? (
                 <p className="text-xs text-slate-500 mt-2">Kaynak ilişkileri kontrol ediliyor...</p>
@@ -1888,7 +1880,7 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({ initialSelectedStu
                 <h3 className="font-bold text-slate-900 text-base">
                   {editingTopic ? 'Konuyu Düzenle' : 'Yeni Konu / Ünite Ekle'}
                 </h3>
-                <p className="text-xs text-slate-500 mt-0.5">{activeRes.title}</p>
+                <p className="text-xs text-slate-500 mt-0.5">{getResourceDisplayName(activeRes)}</p>
               </div>
               <button onClick={() => setShowTopicModal(false)} className="p-1.5 text-slate-400 hover:text-slate-600">
                 <X className="w-5 h-5" />
@@ -1972,7 +1964,7 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({ initialSelectedStu
             <div className="p-5 border-b border-slate-100 flex items-center justify-between">
               <div>
                 <h3 className="font-bold text-slate-900 text-base">Kaynağı Öğrenciye Ata</h3>
-                <p className="text-xs text-slate-500 mt-0.5">{activeRes.title} ({activeRes.publisher})</p>
+                <p className="text-xs text-slate-500 mt-0.5">{getResourceDisplayName(activeRes)}</p>
               </div>
               <button disabled={isAssigning} onClick={() => setShowAssignModal(false)} className="p-1.5 text-slate-400 hover:text-slate-600 disabled:opacity-50 disabled:cursor-not-allowed">
                 <X className="w-5 h-5" />

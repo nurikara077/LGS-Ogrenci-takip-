@@ -2,6 +2,7 @@ import {distributeHomework, hasHomeworkPages, type HomeworkAllocation} from '../
 import { getLocalToday, getMondayOfWeek, getWeekDates, offsetWeekMonday } from '../../utils/dateUtils';
 import React, { useState } from 'react';
 import { useApp } from '../../context/AppContext';
+import {getResourceDisplayTitle, getResourcePublisherLabel} from '../../utils/resourceDisplay';
 import { Calendar, CheckCircle2 } from 'lucide-react';
 import { StudyRecordModal } from './StudyRecordModal';
 import { DailyTask } from '../../types';
@@ -167,7 +168,7 @@ export const StudentWeeklyProgram: React.FC<{onOpenHomework?: () => void}> = ({o
                       />
                       <span className="text-xs font-bold text-slate-800">{sub?.name}</span>
                       <span className="text-xs text-slate-400">•</span>
-                      <span className="text-xs text-slate-600">{res?.publisher || 'Ödev'}</span>
+                      <span className="text-xs text-slate-600">{res ? getResourcePublisherLabel(res) : 'Ödev'}</span>
                       {/* Status Badge */}
                       <span
                         className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold border ${realization.statusColor.badgeBg} ${realization.statusColor.badgeText} ${realization.statusColor.badgeBorder}`}
@@ -177,7 +178,7 @@ export const StudentWeeklyProgram: React.FC<{onOpenHomework?: () => void}> = ({o
                       </span>
                     </div>
 
-                    <h3 className="font-bold text-slate-900 text-sm">{res?.title || 'Ödev Görevi'}</h3>
+                    <h3 className="font-bold text-slate-900 text-sm">{res ? getResourceDisplayTitle(res) : 'Ödev Görevi'}</h3>
 
                     {hasHomeworkPages(task) && (
                       <div className="text-xs text-slate-500">

@@ -3,6 +3,7 @@ import { assignedStudentBookIds } from '../../utils/activeStudentBooks';
 import { getLocalToday, formatFullTurkishDate } from '../../utils/dateUtils';
 import React, { useState } from 'react';
 import { useApp } from '../../context/AppContext';
+import {getResourceDisplayTitle, getResourcePublisherLabel} from '../../utils/resourceDisplay';
 import { 
   CheckCircle2, 
   Calendar, 
@@ -231,7 +232,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({ onNavigateTa
                       />
                       <span className="text-xs font-bold text-slate-800">{subject?.name}</span>
                       <span className="text-xs text-slate-400">•</span>
-                      <span className="text-xs text-slate-600 font-medium">{resource?.publisher || 'Ödev'}</span>
+                      <span className="text-xs text-slate-600 font-medium">{resource ? getResourcePublisherLabel(resource) : 'Ödev'}</span>
                       
                       {/* Status Badge */}
                       <span
@@ -242,7 +243,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({ onNavigateTa
                       </span>
                     </div>
 
-                    <h3 className="font-bold text-slate-900 text-base">{resource?.title || 'Ödev Görevi'}</h3>
+                    <h3 className="font-bold text-slate-900 text-base">{resource ? getResourceDisplayTitle(resource) : 'Ödev Görevi'}</h3>
 
                     {task.startPage && task.endPage && (
                       <div className="text-xs text-slate-600 flex items-center gap-1.5 font-medium">
@@ -357,9 +358,10 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({ onNavigateTa
             return (
               <div key={res.id} className="p-4 rounded-xl border border-slate-200 bg-slate-50/50 space-y-2.5">
                 <div className="flex items-center justify-between">
-                  <span className="font-bold text-slate-900 text-xs line-clamp-1">{res.title}</span>
+                  <span className="font-bold text-slate-900 text-xs line-clamp-1">{getResourcePublisherLabel(res)}</span>
                   <span className="text-xs font-bold text-emerald-700">%{progress.percentage}</span>
                 </div>
+                <p className="text-xs text-slate-600 line-clamp-1">{getResourceDisplayTitle(res)}</p>
 
                 <div className="w-full bg-slate-200 h-2 rounded-full overflow-hidden">
                   <div

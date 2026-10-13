@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { useApp } from '../../context/AppContext';
+import {getResourceDisplayName} from '../../utils/resourceDisplay';
 import { DailyTask } from '../../types';
 import { 
   AlertTriangle, 
@@ -183,7 +184,7 @@ export const StudentOverdueTasksView: React.FC<StudentOverdueTasksViewProps> = (
                         </span>
                       </div>
                       <h3 className="font-bold text-slate-900 text-base mt-1.5">
-                        {resource?.title || 'Ödev Görevi'}
+                        {resource ? getResourceDisplayName(resource) : 'Ödev Görevi'}
                       </h3>
                       {task.startPage !== undefined && task.endPage !== undefined && (
                         <p className="text-xs text-slate-500 font-medium mt-0.5">

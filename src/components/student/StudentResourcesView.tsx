@@ -8,6 +8,7 @@ import {studentPageStatus} from '../../utils/studentPageStatus';
 import {studentMatrixSummary} from '../../utils/studentMatrixSummary';
 import { getLocalToday } from '../../utils/dateUtils';
 import {resolveResourcePageRange} from '../../utils/resourcePageRange';
+import {getResourceDisplayName, getResourceDisplayTitle, getResourcePublisherLabel} from '../../utils/resourceDisplay';
 import {Bar, BarChart, CartesianGrid, LabelList, ResponsiveContainer, Tooltip, XAxis, YAxis} from 'recharts';
 
 export const StudentResourcesView: React.FC = () => {
@@ -84,7 +85,7 @@ export const StudentResourcesView: React.FC = () => {
     const summary = resourceHomeworkProgress(book.id);
     return {
       id: book.id,
-      name: book.title,
+      name: getResourceDisplayName(book),
       assignedCount: summary.assignedCount,
       completedCount: summary.completedCount,
     };
@@ -190,9 +191,10 @@ export const StudentResourcesView: React.FC = () => {
             return <button key={book.id} onClick={() => {setSelectedResourceId(book.id); setSelectedMatrixPage(null);}}
               aria-pressed={activeResource?.id === book.id}
               className={`w-full text-left rounded-xl p-3 border transition-colors ${activeResource?.id === book.id ? 'bg-emerald-50 border-emerald-400 ring-1 ring-emerald-200' : 'border-slate-200 hover:border-slate-300 hover:bg-slate-50'}`}>
-              <span className="block text-sm font-bold leading-5 text-slate-900">{book.title}</span>
+              <span className="block text-xs font-bold leading-5 text-slate-900">{getResourcePublisherLabel(book)}</span>
+              <span className="block text-sm leading-5 text-slate-700">{getResourceDisplayTitle(book)}</span>
               <div className="mt-2 flex items-center justify-between gap-2">
-                <span className="text-[11px] text-slate-500">{subjects.find(subject => subject.id === book.subjectId)?.name || book.publisher || 'Kaynak'}</span>
+                <span className="text-[11px] text-slate-500">{subjects.find(subject => subject.id === book.subjectId)?.name || 'Kaynak'}</span>
                 <span className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold ${assignedCount ? 'bg-rose-50 text-rose-700' : 'bg-slate-100 text-slate-600'}`}>
                   {assignedCount ? `${assignedCount} sayfa ödev` : 'Ödev yok'}
                 </span>
@@ -216,16 +218,8 @@ export const StudentResourcesView: React.FC = () => {
           {/* Book Banner */}
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-100">
             <div>
-              <div className="flex items-center gap-2">
-                <span
-                  className="w-2.5 h-2.5 rounded-full"
-                  style={{ backgroundColor: activeSubject?.colorHex || '#10B981' }}
-                />
-                <span className="text-xs font-bold text-slate-700">{activeSubject?.name}</span>
-                <span className="text-xs text-slate-400">•</span>
-                <span className="text-xs text-slate-500">{activeResource.publisher}</span>
-              </div>
-              <h2 className="text-lg font-bold text-slate-900 mt-1">{activeResource.title}</h2>
+              <h2 className="text-lg font-bold text-slate-900">{getResourcePublisherLabel(activeResource)}</h2>
+              <p className="text-sm text-slate-600 mt-1">{getResourceDisplayTitle(activeResource)}</p>
               <div className="text-xs text-slate-500 mt-0.5 flex items-center gap-2 flex-wrap">
                 <span>Atanan Aralık: <strong>{activeRange.last >= activeRange.first ? `Sayfa ${activeRange.first} - ${activeRange.last}` : 'Sayfa aralığı tanımlı değil'}</strong> ({progress.totalCount} Sayfa)</span>
                 <span>•</span>
