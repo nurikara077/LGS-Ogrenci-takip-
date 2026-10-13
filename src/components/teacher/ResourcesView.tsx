@@ -749,7 +749,7 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({ initialSelectedStu
             <span className="text-slate-500">{filteredResources.length} / {visibleResources.length} kitap</span>
           </div>
           {/* Resource Cards */}
-          <div className="space-y-2.5 max-h-[calc(100vh-260px)] min-h-48 overflow-y-auto pr-1">
+          <div className="space-y-2.5">
             {filteredResources.length === 0 ? (
               <div className="p-8 text-center bg-white rounded-2xl border border-slate-200">
                 <BookOpen className="w-8 h-8 text-slate-300 mx-auto mb-2" />
