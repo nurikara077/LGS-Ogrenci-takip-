@@ -47,7 +47,7 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLoginSuccess }) => {
               />
               <div className="min-w-0">
                 <h1 className="text-lg sm:text-xl font-extrabold text-slate-950 tracking-tight leading-tight">BAŞAKŞEHİR TARHAN KOLEJİ</h1>
-                <p className="text-xs text-slate-500">Öğrenci Takip Platformu</p>
+                <p className="text-xs text-slate-500">Tarhan360 · Öğrenci Portalı</p>
               </div>
             </div>
             <div>

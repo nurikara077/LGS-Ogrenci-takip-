@@ -11,9 +11,11 @@ import {
   ArrowUpRight,
   Plus,
   BookOpen,
-  Database
+  Database,
+  BarChart3,
 } from 'lucide-react';
 import { DatabaseStatusModal } from '../common/DatabaseStatusModal';
+import { HomeTileGrid } from '../common/HomeTileGrid';
 
 interface InstituteDashboardProps {
   onSelectClass: (classId: string) => void;
@@ -46,7 +48,20 @@ export const InstituteDashboard: React.FC<InstituteDashboardProps> = ({ onSelect
   const overallRate = totalTasks > 0 ? Math.round((completedTasks / totalTasks) * 100) : 0;
 
   return (
-    <div className="admin-overview space-y-6">
+    <div className="admin-overview tarhan-home-page-only space-y-6">
+      <HomeTileGrid
+        subtitle={`${currentOrg?.name || 'Akademik Yönetim'} · Hoş geldiniz, ${currentUser.fullName.split(' ')[0]}`}
+        onNavigate={onNavigateTab}
+        items={[
+          {tab:'admin-classes',title:'Sınıflar',detail:`${institutionClasses.length} sınıf`,description:'Şubeleri ve sınıf bilgilerini yönetin.',Icon:Building2},
+          {tab:'admin-students',title:'Öğrenciler',detail:`${institutionStudents.length} öğrenci`,description:'Öğrenci kayıtlarına ve profillerine ulaşın.',Icon:Users},
+          {tab:'admin-teachers',title:'Öğretmenler',detail:`${institutionTeachers.length} öğretmen`,description:'Branş ve öğretmen atamalarını yönetin.',Icon:GraduationCap},
+          {tab:'admin-resources',title:'Kaynaklar',description:'Kitap ve kaynak atamalarını yönetin.',Icon:BookOpen},
+          {tab:'admin-tasks',title:'Ödev Takibi',description:'Ödevleri ve onayları inceleyin.',Icon:CheckCircle2},
+          {tab:'admin-reports',title:'Raporlar',description:'Akademik ilerlemeyi görüntüleyin.',Icon:BarChart3},
+          {tab:'admin-data-management',title:'Veri Yönetimi',description:'Kurum verilerini düzenleyin.',Icon:Database},
+        ]}
+      />
       {/* Top Banner */}
       <div className="tarhan-page-header admin-overview-hero">
         <div>
@@ -144,21 +159,6 @@ export const InstituteDashboard: React.FC<InstituteDashboardProps> = ({ onSelect
           <div className="text-xs text-purple-700 font-medium">Sınıf bazında öğrenci takibi</div>
         </div>
       </div>
-
-      <section className="admin-overview-shortcuts" aria-label="Yönetim kısa yolları">
-        <div className="admin-overview-section-heading"><h2>Yönetim Kısa Yolları</h2><p>Günlük işlemlerinize doğrudan ulaşın.</p></div>
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-          {[
-            {tab:'admin-students',title:'Öğrenciler',description:'Öğrenci kayıtları ve özel ders',Icon:Users},
-            {tab:'admin-teachers',title:'Öğretmenler',description:'Öğretmen kadrosu ve atamalar',Icon:GraduationCap},
-            {tab:'admin-resources',title:'Kaynaklar',description:'Kitaplar ve kaynak atamaları',Icon:BookOpen},
-            {tab:'admin-tasks',title:'Ödev Takibi',description:'Öğretmen ödevleri ve onaylar',Icon:CheckCircle2},
-          ].map(({tab,title,description,Icon})=><button key={tab} onClick={()=>onNavigateTab(tab)} className="admin-overview-shortcut">
-            <span className="admin-overview-shortcut-icon"><Icon size={19}/></span>
-            <span><strong>{title}</strong><small>{description}</small></span><ChevronRight size={16} className="ml-auto shrink-0"/>
-          </button>)}
-        </div>
-      </section>
 
       {/* Sınıflar Karşılaştırma Tablosu */}
       <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">

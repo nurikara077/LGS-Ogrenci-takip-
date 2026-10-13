@@ -3,6 +3,7 @@ import React from 'react';
 import { useApp } from '../../context/AppContext';
 import {getResourceDisplayName} from '../../utils/resourceDisplay';
 import { BookOpen, CalendarDays, CheckCircle2, ClipboardCheck, Users } from 'lucide-react';
+import { HomeTileGrid } from '../common/HomeTileGrid';
 
 interface TeacherDashboardProps {
   onSelectStudent: (studentId: string) => void;
@@ -34,60 +35,47 @@ export const TeacherDashboard: React.FC<TeacherDashboardProps> = ({ onNavigateTa
     {
       title: 'Öğrencilerim',
       detail: `${myStudents.length} öğrenci`,
-      description: 'Sadece sorumlu olduğunuz öğrenciler.',
+      description: 'Sorumlu olduğunuz öğrenciler.',
       tab: 'teacher-students',
       icon: Users,
-      color: 'bg-blue-50 text-blue-700',
     },
     {
       title: 'Kaynaklarım',
       detail: `${myResources.length} kaynak`,
-      description: `${subject?.name || 'Branş'} için size atanan kitaplar.`,
+      description: `${subject?.name || 'Branş'} kitapları.`,
       tab: 'teacher-resources',
       icon: BookOpen,
-      color: 'bg-violet-50 text-violet-700',
+    },
+    {
+      title: 'Ödevlerim',
+      detail: `${metrics.myTasks.length} ödev`,
+      description: 'Verilen ödevleri ve kayıtları inceleyin.',
+      tab: 'teacher-tasks',
+      icon: CheckCircle2,
+    },
+    {
+      title: 'Raporlar',
+      detail: 'Öğrenci ilerlemesi',
+      description: 'Öğrencilerinizin gelişimini görün.',
+      tab: 'teacher-reports',
+      icon: ClipboardCheck,
     },
     {
       title: 'Ödev Planla',
       detail: 'Haftalık plan',
-      description: 'Ödevleri gelecek günlere dağıtın.',
+      description: 'Gelecek günler için ödev oluşturun.',
       tab: 'teacher-planner',
       icon: CalendarDays,
-      color: 'bg-blue-50 text-blue-700',
     },
   ];
 
   return (
-    <div className="space-y-6">
-      <section className="tarhan-page-header">
-        <div>
-          <p className="tarhan-eyebrow">{subject?.name || 'Branş'} Öğretmeni</p>
-          <h1 className="mt-1 text-2xl font-bold text-slate-900">Hoş geldiniz, {currentUser.fullName.split(' ')[0]}</h1>
-          <p className="mt-2 text-sm text-slate-600">Atandığınız kaynaklardan öğrencilerinize ileri tarihli ödev planı oluşturun.</p>
-        </div>
-
-      </section>
-
-      <section className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        {actions.map((action) => {
-          const Icon = action.icon;
-          return (
-            <button
-              key={action.tab}
-              type="button"
-              onClick={() => onNavigateTab(action.tab)}
-              className="bg-white border border-slate-200 rounded-2xl p-5 text-left hover:border-blue-300 hover:shadow-sm transition-all"
-            >
-              <span className={`w-10 h-10 rounded-xl flex items-center justify-center ${action.color}`}>
-                <Icon className="w-5 h-5" />
-              </span>
-              <h2 className="mt-4 font-bold text-slate-900">{action.title}</h2>
-              <p className="mt-1 text-lg font-bold text-slate-800">{action.detail}</p>
-              <p className="mt-1 text-xs text-slate-500">{action.description}</p>
-            </button>
-          );
-        })}
-      </section>
+    <div className="tarhan-home-page-only space-y-6">
+      <HomeTileGrid
+        subtitle={`${subject?.name || 'Branş'} öğretmeni · Hoş geldiniz, ${currentUser.fullName.split(' ')[0]}`}
+        items={actions.map(({icon: Icon, ...action}) => ({...action, Icon}))}
+        onNavigate={onNavigateTab}
+      />
 
       <section className="bg-white border border-slate-200 rounded-2xl overflow-hidden">
         <div className="p-5 flex items-center justify-between gap-4 border-b border-slate-100">

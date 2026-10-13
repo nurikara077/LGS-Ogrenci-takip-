@@ -13,6 +13,7 @@ import {
   Layers,
   LogOut,
   AlertTriangle,
+  House,
 } from 'lucide-react';
 import { getLocalToday } from '../utils/dateUtils';
 import { QuickSwitchModal } from './common/QuickSwitchModal';
@@ -35,6 +36,12 @@ export const Navbar: React.FC<NavbarProps> = ({ activeTab, setActiveTab, onOpenN
   } = useApp();
 
   const [isQuickMenuOpen, setIsQuickMenuOpen] = useState(false);
+  const homeTab = currentUser.role === 'TEACHER'
+    ? 'teacher-dashboard'
+    : currentUser.role === 'STUDENT'
+      ? 'student-dashboard'
+      : 'admin-dashboard';
+  const isHomeTab = activeTab === homeTab;
 
   const unreadNotifs = notifications.filter((n) => n.userId === currentUser.id && !n.isRead).length;
 
@@ -62,14 +69,14 @@ export const Navbar: React.FC<NavbarProps> = ({ activeTab, setActiveTab, onOpenN
             />
             <div className="min-w-0">
               <div className="flex items-center gap-2">
-                <span className="tarhan-brand-name">Başakşehir Tarhan Koleji</span>
+                <span className="tarhan-brand-name">Tarhan360</span>
               </div>
-              <p className="tarhan-brand-subtitle">Öğrenci Takip Platformu</p>
+              <p className="tarhan-brand-subtitle">Başakşehir Tarhan Koleji · Öğrenci Portalı</p>
             </div>
           </div>
 
           {/* Navigation Links based on Role */}
-          <nav className="tarhan-desktop-links" aria-label="Ana gezinme">
+          <nav className={`tarhan-desktop-links ${isHomeTab ? 'is-home' : ''}`} aria-label="Ana gezinme">
             {currentUser.role === 'TEACHER' && (
               <>
                 <button
@@ -280,6 +287,16 @@ export const Navbar: React.FC<NavbarProps> = ({ activeTab, setActiveTab, onOpenN
 
           {/* Right Action Bar */}
           <div className="tarhan-nav-actions">
+            {!isHomeTab && <button
+              type="button"
+              onClick={() => setActiveTab(homeTab)}
+              className="tarhan-home-return"
+              aria-label="Tarhan360 ana sayfaya dön"
+              title="Ana Sayfa"
+            >
+              <House className="w-4 h-4" />
+              <span>Ana Sayfa</span>
+            </button>}
             {/* Quick Menu Button */}
             {currentUser.role === 'INSTITUTE_ADMIN' && <button
               onClick={() => setIsQuickMenuOpen(true)}
@@ -326,7 +343,7 @@ export const Navbar: React.FC<NavbarProps> = ({ activeTab, setActiveTab, onOpenN
         </div>
 
         {/* Mobile Navigation Tabs */}
-        <div className="tarhan-mobile-tabs">
+        <div className={`tarhan-mobile-tabs ${isHomeTab ? 'is-home' : ''}`}>
           {currentUser.role === 'TEACHER' && (
             <>
               <button

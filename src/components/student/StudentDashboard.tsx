@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import { StudyRecordModal } from './StudyRecordModal';
 import { DailyTask } from '../../types';
+import { HomeTileGrid } from '../common/HomeTileGrid';
 
 interface StudentDashboardProps {
   onNavigateTab: (tab: string) => void;
@@ -85,7 +86,18 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({ onNavigateTa
   const myAssignedBooks = resources.filter((resource) => myAssignedBookIds.has(resource.id));
 
   return (
-    <div className="space-y-6">
+    <div className="tarhan-home-page-only space-y-6">
+      <HomeTileGrid
+        subtitle={`Hoş geldin, ${currentUser.fullName.split(' ')[0]} · Öğrenci Portalı`}
+        onNavigate={onNavigateTab}
+        items={[
+          {tab:'student-tasks',title:'Ödevlerim',detail:`${todaysTasks.length} bugünkü görev`,description:'Günlük çalışmalarını görüntüle.',Icon:CheckCircle2},
+          {tab:'student-weekly',title:'Haftalık Program',description:'Haftalık çalışma planına bak.',Icon:Calendar},
+          {tab:'student-overdue',title:'Geciken Ödevler',description:'Tamamlaman gereken çalışmaları gör.',Icon:AlertCircle},
+          {tab:'student-resources',title:'Kitaplarım',detail:`${myAssignedBooks.length} kaynak`,description:'Kaynaklarını ve sayfa ilerlemeni gör.',Icon:BookOpen},
+          {tab:'student-performance',title:'Performansım',description:'Çalışma ve başarı durumunu incele.',Icon:TrendingUp},
+        ]}
+      />
       {/* Top Greeting & Daily Motivational Banner */}
       <div className="tarhan-student-welcome relative overflow-hidden">
         <div className="relative z-10">
