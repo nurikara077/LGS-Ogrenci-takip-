@@ -1,0 +1,22 @@
+import { describe, expect, it } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+
+const navbar = readFileSync(resolve(process.cwd(), 'src/components/Navbar.tsx'), 'utf8');
+const resourceView = readFileSync(resolve(process.cwd(), 'src/components/teacher/ResourcesView.tsx'), 'utf8');
+const studentResourceView = readFileSync(resolve(process.cwd(), 'src/components/student/StudentResourcesView.tsx'), 'utf8');
+const styles = readFileSync(resolve(process.cwd(), 'src/index.css'), 'utf8');
+
+describe('resource header sticky behavior', () => {
+  it('uses the measured navigation height as the shared sticky offset', () => {
+    expect(navbar).toMatch(/style\.setProperty\([\s\S]*?'--tarhan-nav-height'/);
+    expect(navbar).toContain('new ResizeObserver(updateNavHeight)');
+    expect(navbar).toContain('ref={navRef}');
+    expect(styles).toContain('top: calc(var(--tarhan-nav-height, var(--tarhan-nav-sticky-offset)) + .25rem)');
+  });
+
+  it('keeps the resource header sticky in teacher, admin, and student resource views', () => {
+    expect(resourceView).toContain('className="tarhan-resource-header');
+    expect(studentResourceView).toContain('className="tarhan-resource-header');
+  });
+});

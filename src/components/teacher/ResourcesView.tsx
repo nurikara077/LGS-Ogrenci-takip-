@@ -77,20 +77,6 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({ initialSelectedStu
 
   const isInstituteAdmin = currentUser.role === 'INSTITUTE_ADMIN';
 
-  const [navStickyOffset, setNavStickyOffset] = useState<number | null>(null);
-  useEffect(() => {
-    const nav = document.querySelector<HTMLElement>('.tarhan-nav');
-    if (!nav || typeof ResizeObserver === 'undefined') return;
-
-    const updateOffset = () => {
-      setNavStickyOffset(Math.ceil(nav.getBoundingClientRect().height) + 4);
-    };
-    updateOffset();
-    const observer = new ResizeObserver(updateOffset);
-    observer.observe(nav);
-    return () => observer.disconnect();
-  }, []);
-
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedSubjectFilter, setSelectedSubjectFilter] = useState('ALL');
   const [selectedResource, setSelectedResource] = useState<string | null>(() => {
@@ -683,10 +669,7 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({ initialSelectedStu
       )}
 
       {/* Header Banner */}
-      <div
-        className="tarhan-resource-header bg-white p-6 rounded-2xl border border-slate-200 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4"
-        style={navStickyOffset === null ? undefined : {top: navStickyOffset}}
-      >
+      <div className="tarhan-resource-header bg-white p-6 rounded-2xl border border-slate-200 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <div className="flex items-center gap-2">
             <BookOpen className="w-6 h-6 text-blue-600" />
