@@ -37,9 +37,11 @@ describe('resource header sticky behavior', () => {
       .toBeLessThan(filterSection.indexOf('Yeni Kaynak Kitap Ekle'));
   });
 
-  it('lets the administrator resource page scroll as one page without a gap above the filters', () => {
+  it('removes top spacing from every module at desktop, tablet, and phone sizes', () => {
     expect(app).toContain('<main className="tarhan-main flex-1">');
-    expect(styles).toContain('.tarhan-main:has(.tarhan-resource-page) { padding-top: 0; }');
+    expect(styles).toContain('.tarhan-main { padding-block: 0 48px; min-width: 0; }');
+    expect(styles).toContain('.tarhan-main { padding: 0 16px 32px; }');
+    expect(styles).toContain('.tarhan-main { padding: 0 12px 24px; }');
     expect(styles).toContain('.tarhan-resource-page .tarhan-resource-sidebar, .tarhan-resource-page .tarhan-student-resource-sidebar { position: static; max-height: none; }');
     expect(resourceView).toContain('className="tarhan-resource-list space-y-2.5');
     expect(studentResourceView).toContain('className="tarhan-student-resource-list space-y-2');
