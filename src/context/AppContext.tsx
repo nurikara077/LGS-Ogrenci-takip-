@@ -3274,6 +3274,35 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return allowed.some((s) => s.id === subjectId);
   };
 
+  const canTeacherAssignPrivateStudentResource = (
+    teacherUserId: string,
+    studentId: string,
+    subjectId: string,
+    resourceId?: string,
+  ): boolean => {
+    if (!resourceId) return false;
+    const teacher = users.find((user) => user.id === teacherUserId);
+    const teacherProfile = teacherProfiles.find((profile) => profile.userId === teacherUserId);
+    const student = studentProfiles.find((profile) => profile.id === studentId);
+    const resource = resources.find((item) => item.id === resourceId);
+    if (!teacher || teacher.role !== 'TEACHER' || !teacherProfile || !student || student.classId
+      || !resource || resource.subjectId !== subjectId) return false;
+
+    const access = createTeacherLibraryAccess({
+      teacher,
+      teacherProfile,
+      resources,
+      classes,
+      teacherClassRelations,
+      classResourceAssignments,
+      studentProfiles,
+      users,
+      studentResources,
+      teacherStudentRelations,
+    });
+    return canTeacherAssignResourceToStudent(access, resourceId, studentId);
+  };
+
   const validateTaskCreation = (
     teacherUserId: string,
     taskData: {
@@ -3309,7 +3338,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
 
     // 2. Branş / Ders Yetkisi (RBAC)
-    if (!canTeacherAssignSubject(teacherUserId, taskData.subjectId)) {
+    if (!canTeacherAssignSubject(teacherUserId, taskData.subjectId)
+      && !canTeacherAssignPrivateStudentResource(
+        teacherUserId,
+        taskData.studentId,
+        taskData.subjectId,
+        taskData.resourceId,
+      )) {
       const subject = subjects.find((s) => s.id === taskData.subjectId);
       const tp = teacherProfiles.find((t) => t.userId === teacherUserId);
       return {
