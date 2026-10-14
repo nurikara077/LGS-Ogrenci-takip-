@@ -18,7 +18,9 @@ describe('resource header sticky behavior', () => {
 
   it('keeps the resource header sticky in teacher, admin, and student resource views', () => {
     expect(resourceView).toContain('className="tarhan-resource-header');
-    expect(studentResourceView).toContain('className="tarhan-resource-header');
+    expect(resourceView).toContain('className="tarhan-resource-page space-y-6"');
+    expect(studentResourceView).toContain('className="tarhan-resource-sticky-bar space-y-3"');
+    expect(studentResourceView).toContain('className="tarhan-resource-page max-w-7xl mx-auto space-y-6"');
   });
 
   it('moves the administrator add-book action into the sticky subject filter row', () => {
@@ -36,10 +38,11 @@ describe('resource header sticky behavior', () => {
   });
 
   it('lets the administrator resource page scroll as one page without a gap above the filters', () => {
-    expect(app).toContain("activeTab === 'admin-resources' ? 'tarhan-main--admin-resources' : ''");
-    expect(styles).toContain('.tarhan-main.tarhan-main--admin-resources { padding-top: 0; }');
-    expect(styles).toContain('.tarhan-main--admin-resources .tarhan-resource-sidebar { position: static; max-height: none; }');
+    expect(app).toContain("['teacher-resources', 'student-resources', 'admin-resources'].includes(activeTab) ? 'tarhan-main--resource-page' : ''");
+    expect(styles).toContain('.tarhan-main.tarhan-main--resource-page { padding-top: 0; }');
+    expect(styles).toContain('.tarhan-resource-page .tarhan-resource-sidebar, .tarhan-resource-page .tarhan-student-resource-sidebar { position: static; max-height: none; }');
     expect(resourceView).toContain('className="tarhan-resource-list space-y-2.5');
-    expect(styles).toContain('.tarhan-main--admin-resources .tarhan-resource-list { min-height: auto; flex: initial; overflow: visible; padding-right: 0; }');
+    expect(studentResourceView).toContain('className="tarhan-student-resource-list space-y-2');
+    expect(styles).toContain('.tarhan-resource-page .tarhan-resource-list, .tarhan-resource-page .tarhan-student-resource-list { min-height: auto; max-height: none; flex: initial; overflow: visible; padding-right: 0; }');
   });
 });
