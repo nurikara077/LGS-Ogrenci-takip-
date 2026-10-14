@@ -38,8 +38,8 @@ describe('resource header sticky behavior', () => {
   });
 
   it('lets the administrator resource page scroll as one page without a gap above the filters', () => {
-    expect(app).toContain("['teacher-resources', 'student-resources', 'admin-resources'].includes(activeTab) ? 'tarhan-main--resource-page' : ''");
-    expect(styles).toContain('.tarhan-main.tarhan-main--resource-page { padding-top: 0; }');
+    expect(app).toContain('<main className="tarhan-main flex-1">');
+    expect(styles).toContain('.tarhan-main:has(.tarhan-resource-page) { padding-top: 0; }');
     expect(styles).toContain('.tarhan-resource-page .tarhan-resource-sidebar, .tarhan-resource-page .tarhan-student-resource-sidebar { position: static; max-height: none; }');
     expect(resourceView).toContain('className="tarhan-resource-list space-y-2.5');
     expect(studentResourceView).toContain('className="tarhan-student-resource-list space-y-2');
