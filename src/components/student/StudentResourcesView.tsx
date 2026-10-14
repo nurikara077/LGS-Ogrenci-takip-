@@ -109,20 +109,7 @@ export const StudentResourcesView: React.FC = () => {
 
   return (
     <div className="tarhan-resource-page max-w-7xl mx-auto space-y-6">
-      <div className="tarhan-resource-sticky-bar space-y-3">
-        {/* Header */}
-        <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div>
-            <div className="flex items-center gap-2">
-              <BookOpen className="w-5 h-5 text-emerald-600" />
-              <h1 className="text-xl font-bold text-slate-900 tracking-tight">Kaynak Kitaplarım</h1>
-            </div>
-            <p className="text-xs text-slate-500 mt-0.5">
-              Öğretmeninin sana atadığı fasikül ve soru bankalarının sayfa çözülme matrisi
-            </p>
-          </div>
-        </div>
-
+      <div className="tarhan-resource-sticky-bar">
         <div className="bg-white rounded-2xl border border-slate-200 p-3">
           <div className="flex flex-wrap gap-2" aria-label="Derse göre kaynakları filtrele">
             <button type="button" onClick={() => {setSelectedSubjectFilter('ALL'); if (!assignedResources.some(book => book.id === selectedResourceId)) setSelectedResourceId(assignedResources[0]?.id || '');}} aria-pressed={selectedSubjectFilter === 'ALL'}

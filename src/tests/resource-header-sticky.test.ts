@@ -17,20 +17,28 @@ describe('resource header sticky behavior', () => {
   });
 
   it('keeps the resource header sticky in teacher, admin, and student resource views', () => {
-    expect(resourceView).toContain('className="tarhan-resource-header');
+    expect(resourceView).not.toContain('Kaynak Kitap Kütüphanesi');
     expect(resourceView).toContain('className="tarhan-resource-page space-y-6"');
-    expect(studentResourceView).toContain('className="tarhan-resource-sticky-bar space-y-3"');
+    expect(studentResourceView).not.toContain('Kaynak Kitaplarım');
+    expect(studentResourceView).toContain('className="tarhan-resource-sticky-bar"');
     expect(studentResourceView).toContain('className="tarhan-resource-page max-w-7xl mx-auto space-y-6"');
+  });
+
+  it('puts the home destination in the navigation for all roles', () => {
+    expect(navbar.match(/aria-label="Ana Sayfa"/g)).toHaveLength(2);
+    expect(navbar).toContain('onClick={() => setActiveTab(homeTab)}');
+    expect(navbar).not.toContain('Genel Bakış');
+    expect(navbar).not.toContain('tarhan-home-return');
+    expect(styles).not.toContain('.tarhan-desktop-links.is-home');
+    expect(styles).not.toContain('.tarhan-mobile-tabs.is-home');
   });
 
   it('moves the administrator add-book action into the sticky subject filter row', () => {
     const filterSectionStart = resourceView.indexOf("{currentUser.role !== 'TEACHER' && (");
     const filterSectionEnd = resourceView.indexOf('{/* Main 2-Column Layout */}', filterSectionStart);
     const filterSection = resourceView.slice(filterSectionStart, filterSectionEnd);
-    const titleSectionStart = resourceView.indexOf("{currentUser.role === 'TEACHER' && (");
-    const titleSection = resourceView.slice(titleSectionStart, filterSectionStart);
 
-    expect(titleSection).toContain('Kaynak Kitap Kütüphanesi');
+    expect(resourceView).not.toContain('Kaynak Kitap Kütüphanesi');
     expect(filterSection).toContain('className="tarhan-resource-header');
     expect(filterSection).toContain('aria-label="Derse göre kaynakları filtrele"');
     expect(filterSection.indexOf('Derse göre kaynakları filtrele'))

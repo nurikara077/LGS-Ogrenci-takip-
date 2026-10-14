@@ -8,7 +8,6 @@ import {
   Calendar, 
   Users, 
   BarChart3, 
-  Building2, 
   Sparkles,
   Layers,
   LogOut,
@@ -86,7 +85,7 @@ export const Navbar: React.FC<NavbarProps> = ({ activeTab, setActiveTab, onOpenN
   };
 
   return (
-    <header className="tarhan-nav sticky top-0 z-40">
+    <header ref={navRef} className="tarhan-nav sticky top-0 z-40">
       <div className="tarhan-nav-container">
         <div className="tarhan-nav-grid">
           {/* Logo & App Brand */}
@@ -106,19 +105,16 @@ export const Navbar: React.FC<NavbarProps> = ({ activeTab, setActiveTab, onOpenN
 
           {/* Navigation Links based on Role */}
           <nav className={`tarhan-desktop-links ${isHomeTab ? 'is-home' : ''}`} aria-label="Ana gezinme">
+            <button
+              onClick={() => setActiveTab(homeTab)}
+              className={`tarhan-nav-link px-3 py-2 rounded-lg text-sm font-medium transition-colors flex items-center gap-1.5 ${isHomeTab ? 'is-active' : ''}`}
+              aria-label="Ana Sayfa"
+            >
+              <House className="w-4 h-4" />
+              Ana Sayfa
+            </button>
             {currentUser.role === 'TEACHER' && (
               <>
-                <button
-                  onClick={() => setActiveTab('teacher-dashboard')}
-                  className={`tarhan-nav-link px-3 py-2 rounded-lg text-sm font-medium transition-colors flex items-center gap-1.5 ${
-                    activeTab === 'teacher-dashboard'
-                      ? 'is-active'
-                      : ''
-                  }`}
-                >
-                  <BarChart3 className="w-4 h-4" />
-                  Genel Bakış
-                </button>
                 <button
                   onClick={() => setActiveTab('teacher-students')}
                   className={`tarhan-nav-link px-3 py-2 rounded-lg text-sm font-medium transition-colors flex items-center gap-1.5 ${
@@ -234,17 +230,6 @@ export const Navbar: React.FC<NavbarProps> = ({ activeTab, setActiveTab, onOpenN
             {currentUser.role === 'INSTITUTE_ADMIN' && (
               <>
                 <button
-                  onClick={() => setActiveTab('admin-dashboard')}
-                  className={`tarhan-nav-link px-3 py-2 rounded-lg text-sm font-medium transition-colors flex items-center gap-1.5 ${
-                    activeTab === 'admin-dashboard'
-                      ? 'is-active'
-                      : ''
-                  }`}
-                >
-                  <Building2 className="w-4 h-4" />
-                  Genel Bakış
-                </button>
-                <button
                   onClick={() => setActiveTab('admin-classes')}
                   className={`tarhan-nav-link px-3 py-2 rounded-lg text-sm font-medium transition-colors flex items-center gap-1.5 ${
                     activeTab === 'admin-classes'
@@ -316,16 +301,6 @@ export const Navbar: React.FC<NavbarProps> = ({ activeTab, setActiveTab, onOpenN
 
           {/* Right Action Bar */}
           <div className="tarhan-nav-actions">
-            {!isHomeTab && <button
-              type="button"
-              onClick={() => setActiveTab(homeTab)}
-              className="tarhan-home-return"
-              aria-label="Tarhan360 ana sayfaya dön"
-              title="Ana Sayfa"
-            >
-              <House className="w-4 h-4" />
-              <span>Ana Sayfa</span>
-            </button>}
             {/* Quick Menu Button */}
             {currentUser.role === 'INSTITUTE_ADMIN' && <button
               onClick={() => setIsQuickMenuOpen(true)}
@@ -373,16 +348,15 @@ export const Navbar: React.FC<NavbarProps> = ({ activeTab, setActiveTab, onOpenN
 
         {/* Mobile Navigation Tabs */}
         <div className={`tarhan-mobile-tabs ${isHomeTab ? 'is-home' : ''}`}>
+          <button
+            onClick={() => setActiveTab(homeTab)}
+            className={`px-3 py-1.5 rounded-lg text-xs font-medium shrink-0 ${isHomeTab ? 'is-active' : ''}`}
+            aria-label="Ana Sayfa"
+          >
+            Ana Sayfa
+          </button>
           {currentUser.role === 'TEACHER' && (
             <>
-              <button
-                onClick={() => setActiveTab('teacher-dashboard')}
-                className={`px-3 py-1.5 rounded-lg text-xs font-medium shrink-0 ${
-                  activeTab === 'teacher-dashboard' ? 'is-active' : ''
-                }`}
-              >
-                Genel Bakış
-              </button>
               <button
                 onClick={() => setActiveTab('teacher-students')}
                 className={`px-3 py-1.5 rounded-lg text-xs font-medium shrink-0 ${
@@ -466,14 +440,6 @@ export const Navbar: React.FC<NavbarProps> = ({ activeTab, setActiveTab, onOpenN
 
           {currentUser.role === 'INSTITUTE_ADMIN' && (
             <>
-              <button
-                onClick={() => setActiveTab('admin-dashboard')}
-                className={`px-3 py-1.5 rounded-lg text-xs font-medium shrink-0 ${
-                  activeTab === 'admin-dashboard' ? 'is-active' : ''
-                }`}
-              >
-                Genel Bakış
-              </button>
               <button
                 onClick={() => setActiveTab('admin-classes')}
                 className={`px-3 py-1.5 rounded-lg text-xs font-medium shrink-0 ${

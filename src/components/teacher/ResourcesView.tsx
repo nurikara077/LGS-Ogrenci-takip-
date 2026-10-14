@@ -668,18 +668,6 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({ initialSelectedStu
         </div>
       )}
 
-      {currentUser.role === 'TEACHER' && (
-        <div className="tarhan-resource-header bg-white p-6 rounded-2xl border border-slate-200 shadow-xs">
-          <div className="flex items-center gap-2">
-            <BookOpen className="w-6 h-6 text-blue-600" />
-            <h1 className="text-xl font-bold text-slate-900 tracking-tight">Kaynak Kitap Kütüphanesi</h1>
-          </div>
-          <p className="text-xs text-slate-500 mt-1">
-            Fasikül, soru bankası, konu ve sayfa aralıkları yönetimi ve öğrenci bazlı bağımsız kapsam atamaları
-          </p>
-        </div>
-      )}
-
       {currentUser.role !== 'TEACHER' && (
         <div className="tarhan-resource-header bg-white p-4 rounded-2xl border border-slate-200 shadow-xs">
           <div className="flex flex-wrap items-center justify-between gap-3">
