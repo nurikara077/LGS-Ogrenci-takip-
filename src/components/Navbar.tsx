@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useApp } from '../context/AppContext';
 import { 
   GraduationCap, 
@@ -35,7 +35,36 @@ export const Navbar: React.FC<NavbarProps> = ({ activeTab, setActiveTab, onOpenN
     isTaskOverdue,
   } = useApp();
 
+  const navRef = useRef<HTMLElement>(null);
   const [isQuickMenuOpen, setIsQuickMenuOpen] = useState(false);
+  useEffect(() => {
+    const nav = navRef.current;
+    if (!nav) return;
+
+    const updateNavHeight = () => {
+      document.documentElement.style.setProperty(
+        '--tarhan-nav-height',
+        `${Math.ceil(nav.getBoundingClientRect().height)}px`,
+      );
+    };
+    updateNavHeight();
+
+    if (typeof ResizeObserver !== 'undefined') {
+      const observer = new ResizeObserver(updateNavHeight);
+      observer.observe(nav);
+      return () => {
+        observer.disconnect();
+        document.documentElement.style.removeProperty('--tarhan-nav-height');
+      };
+    }
+
+    window.addEventListener('resize', updateNavHeight);
+    return () => {
+      window.removeEventListener('resize', updateNavHeight);
+      document.documentElement.style.removeProperty('--tarhan-nav-height');
+    };
+  }, []);
+
   const homeTab = currentUser.role === 'TEACHER'
     ? 'teacher-dashboard'
     : currentUser.role === 'STUDENT'

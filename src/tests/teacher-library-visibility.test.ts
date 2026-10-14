@@ -227,6 +227,28 @@ describe('teacher library resource visibility', () => {
       .toEqual([resource.id]);
   });
 
+  it('shows any-branch resources assigned to the teacher’s related classless student without granting task access', () => {
+    const scienceResource: Resource = {...resource, id: 'science-resource', subjectId: 'subject-science'};
+    const access = createTeacherLibraryAccess(visibilityData({
+      resources: [resource, scienceResource],
+      studentResources: [studentAssignment(privateStudent.id, {resourceId: scienceResource.id})],
+    }));
+
+    expect(access.resources.map((item) => item.id)).toEqual([scienceResource.id]);
+    expect(canTeacherAssignResourceToStudent(access, scienceResource.id, privateStudent.id)).toBe(false);
+  });
+
+  it('does not extend cross-branch resource visibility to class students', () => {
+    const scienceResource: Resource = {...resource, id: 'science-resource', subjectId: 'subject-science'};
+    const access = createTeacherLibraryAccess(visibilityData({
+      resources: [resource, scienceResource],
+      studentResources: [studentAssignment(classStudent.id, {resourceId: scienceResource.id})],
+    }));
+
+    expect(access.resources).toEqual([]);
+    expect(canTeacherAssignResourceToStudent(access, scienceResource.id, classStudent.id)).toBe(false);
+  });
+
   it('does not grant access through another teacher’s class', () => {
     expect(visibleResourceIds(visibilityData({
       teacherClassRelations: [{...classRelation, teacherId: 'other-teacher-profile'}],

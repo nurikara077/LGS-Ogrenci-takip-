@@ -2716,9 +2716,21 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       const teacherProfile = tp || teacherProfiles.find((t) => t.userId === effectiveUser.id);
       if (!teacherProfile) return false;
 
-      // Branş İzolasyonu: Öğretmen asla başka branşın kaynağına erişemez
-      if (teacherProfile.branchSubjectId && res.subjectId && teacherProfile.branchSubjectId !== res.subjectId) {
-        return false;
+      // Branş dışı görünürlük yalnızca öğretmenin özel öğrencisine atanmış kaynaklarla sınırlıdır.
+      if (teacherProfile.branchSubjectId !== res.subjectId) {
+        const privateStudentAccess = createTeacherLibraryAccess({
+          teacher: effectiveUser,
+          teacherProfile,
+          resources,
+          classes,
+          teacherClassRelations,
+          classResourceAssignments,
+          studentProfiles,
+          users,
+          studentResources,
+          teacherStudentRelations,
+        });
+        return privateStudentAccess.resources.some((resource) => resource.id === res.id);
       }
 
       // Teacher-resource assignments are legacy metadata, not an additional

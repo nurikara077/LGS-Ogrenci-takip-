@@ -116,21 +116,24 @@ export function createTeacherLibraryAccess(data: TeacherLibraryVisibilityData): 
     }
   }
 
-  const resourceById = new Map(
+  const activeResourceById = new Map(
     resources
       .filter((resource) =>
-        resource.subjectId === teacherProfile.branchSubjectId
-        && resource.isArchived !== true
+        resource.isArchived !== true
         && resource.status !== 'ARCHIVED'
         && resource.isDeleted !== true
         && isResourceVisibleForOrganization(resource, organizationId)
       )
       .map((resource) => [resource.id, resource])
   );
+  const branchResourceById = new Map(
+    Array.from(activeResourceById)
+      .filter(([, resource]) => resource.subjectId === teacherProfile.branchSubjectId)
+  );
   const accessibleResourceIds = new Set<string>();
   const resourceIdsByStudent = new Map<string, Set<string>>();
   const grantStudentResource = (studentId: string, resourceId: string) => {
-    if (!resourceById.has(resourceId)) return;
+    if (!branchResourceById.has(resourceId)) return;
     accessibleResourceIds.add(resourceId);
     const studentResourceIds = resourceIdsByStudent.get(studentId) ?? new Set<string>();
     studentResourceIds.add(resourceId);
@@ -142,7 +145,7 @@ export function createTeacherLibraryAccess(data: TeacherLibraryVisibilityData): 
       !assignment.isActive
       || !teacherClassIds.has(assignment.classId)
       || !organizationIdsMatch(assignment.organizationId, organizationId)
-      || !resourceById.has(assignment.resourceId)
+      || !branchResourceById.has(assignment.resourceId)
     ) continue;
 
     accessibleResourceIds.add(assignment.resourceId);
@@ -159,7 +162,15 @@ export function createTeacherLibraryAccess(data: TeacherLibraryVisibilityData): 
         && !organizationIdsMatch(assignment.organizationId, organizationId))
       || !eligibleStudentIds.has(assignment.studentId)
     ) continue;
-    grantStudentResource(assignment.studentId, assignment.resourceId);
+    if (branchResourceById.has(assignment.resourceId)) {
+      grantStudentResource(assignment.studentId, assignment.resourceId);
+      continue;
+    }
+
+    const student = studentsById.get(assignment.studentId);
+    if (student && !student.classId && activeResourceById.has(assignment.resourceId)) {
+      accessibleResourceIds.add(assignment.resourceId);
+    }
   }
 
   return {
