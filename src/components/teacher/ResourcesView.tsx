@@ -668,9 +668,8 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({ initialSelectedStu
         </div>
       )}
 
-      {/* Header Banner */}
-      <div className="tarhan-resource-header bg-white p-6 rounded-2xl border border-slate-200 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
+      {currentUser.role === 'TEACHER' && (
+        <div className="tarhan-resource-header bg-white p-6 rounded-2xl border border-slate-200 shadow-xs">
           <div className="flex items-center gap-2">
             <BookOpen className="w-6 h-6 text-blue-600" />
             <h1 className="text-xl font-bold text-slate-900 tracking-tight">Kaynak Kitap Kütüphanesi</h1>
@@ -679,50 +678,51 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({ initialSelectedStu
             Fasikül, soru bankası, konu ve sayfa aralıkları yönetimi ve öğrenci bazlı bağımsız kapsam atamaları
           </p>
         </div>
-
-        {isInstituteAdmin ? (
-          <button
-            onClick={() => setShowAddModal(true)}
-            className="inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold rounded-xl shadow-xs transition-colors shrink-0"
-          >
-            <Plus className="w-4 h-4" />
-            Yeni Kaynak Kitap Ekle
-          </button>
-        ) : null}
-      </div>
+      )}
 
       {currentUser.role !== 'TEACHER' && (
-      <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs">
-        <div className="flex flex-wrap items-center gap-2" aria-label="Derse göre kaynakları filtrele">
-          <button
-            onClick={() => setSelectedSubjectFilter('ALL')}
-            aria-pressed={selectedSubjectFilter === 'ALL'}
-            className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${selectedSubjectFilter === 'ALL'
-              ? 'bg-blue-600 text-white'
-              : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-              }`}
-          >
-            Tümü ({visibleResources.length})
-          </button>
-          {subjectFilterOptions.map((sub) => {
-            const count = visibleResources.filter((resource) => sub.subjectIds.includes(resource.subjectId)).length;
-            return (
+        <div className="tarhan-resource-header bg-white p-4 rounded-2xl border border-slate-200 shadow-xs">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-2 flex-1" aria-label="Derse göre kaynakları filtrele">
               <button
-                key={sub.id}
-                onClick={() => setSelectedSubjectFilter(sub.id)}
-                aria-pressed={selectedSubjectFilter === sub.id}
-                className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors flex items-center gap-1.5 ${selectedSubjectFilter === sub.id
+                onClick={() => setSelectedSubjectFilter('ALL')}
+                aria-pressed={selectedSubjectFilter === 'ALL'}
+                className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${selectedSubjectFilter === 'ALL'
                   ? 'bg-blue-600 text-white'
                   : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
                   }`}
               >
-                <span className="w-2 h-2 rounded-full" style={{ backgroundColor: sub.colorHex || '#2563EB' }} />
-                {sub.name} ({count})
+                Tümü ({visibleResources.length})
               </button>
-            );
-          })}
+              {subjectFilterOptions.map((sub) => {
+                const count = visibleResources.filter((resource) => sub.subjectIds.includes(resource.subjectId)).length;
+                return (
+                  <button
+                    key={sub.id}
+                    onClick={() => setSelectedSubjectFilter(sub.id)}
+                    aria-pressed={selectedSubjectFilter === sub.id}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors flex items-center gap-1.5 ${selectedSubjectFilter === sub.id
+                      ? 'bg-blue-600 text-white'
+                      : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                      }`}
+                  >
+                    <span className="w-2 h-2 rounded-full" style={{ backgroundColor: sub.colorHex || '#2563EB' }} />
+                    {sub.name} ({count})
+                  </button>
+                );
+              })}
+            </div>
+            {isInstituteAdmin ? (
+              <button
+                onClick={() => setShowAddModal(true)}
+                className="inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold rounded-xl shadow-xs transition-colors shrink-0"
+              >
+                <Plus className="w-4 h-4" />
+                Yeni Kaynak Kitap Ekle
+              </button>
+            ) : null}
+          </div>
         </div>
-      </div>
       )}
 
       {/* Main 2-Column Layout */}
