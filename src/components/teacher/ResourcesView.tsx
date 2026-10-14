@@ -680,7 +680,7 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({ initialSelectedStu
           </p>
         </div>
 
-        {isInstituteAdmin && (
+        {isInstituteAdmin ? (
           <button
             onClick={() => setShowAddModal(true)}
             className="inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold rounded-xl shadow-xs transition-colors shrink-0"
@@ -688,7 +688,7 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({ initialSelectedStu
             <Plus className="w-4 h-4" />
             Yeni Kaynak Kitap Ekle
           </button>
-        )}
+        ) : null}
       </div>
 
       {currentUser.role !== 'TEACHER' && (
@@ -942,7 +942,7 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({ initialSelectedStu
                 </div>
 
                 <div className="flex items-center gap-2 shrink-0">
-                  {isInstituteAdmin && (
+                  {isInstituteAdmin ? (
                     <>
                       <button
                         onClick={() => handleOpenEditResource(activeRes)}
@@ -961,14 +961,16 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({ initialSelectedStu
                         <span>Sil</span>
                       </button>
                     </>
-                  )}
-                  {isInstituteAdmin && (<button
-                    onClick={() => handleOpenAssignModal()}
-                    className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold rounded-xl shadow-xs transition-colors"
-                  >
-                    <Users className="w-3.5 h-3.5" />
-                    <span>Öğrenciye Ata</span>
-                  </button>)}
+                  ) : null}
+                  {isInstituteAdmin ? (
+                    <button
+                      onClick={() => handleOpenAssignModal()}
+                      className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold rounded-xl shadow-xs transition-colors"
+                    >
+                      <Users className="w-3.5 h-3.5" />
+                      <span>Öğrenciye Ata</span>
+                    </button>
+                  ) : null}
                 </div>
               </div>
 
