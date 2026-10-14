@@ -282,7 +282,7 @@ async function validateTaskReferences(
   await validateSubject(actor, input.subjectId);
 
   if (actor.role === 'TEACHER') {
-    if (teacher.userId !== actor.id || teacher.branchSubjectId !== input.subjectId) {
+    if (teacher.userId !== actor.id) {
       throw new SupabaseDailyTaskError('Teacher may only assign tasks within their subject scope.', 403);
     }
     const [teacherScope, classRelations] = await Promise.all([
@@ -291,19 +291,23 @@ async function validateTaskReferences(
         : getAuthorizedTeacherStudentScope(actor),
       teacherClassRelationsForTeacherRead(actor),
     ]);
-    const hasPrivateStudentAccess = teacherScope.relations.some((relation) =>
+    const hasPrivateStudentAccess = !student.classId && teacherScope.relations.some((relation) =>
       relation.isActive
       && relation.organizationId === actor.organizationId
       && relation.teacherId === teacher.id
       && relation.studentId === student.id
       && relation.relationType === 'PRIVATE_TUTOR');
+    const hasTeacherSubjectAccess = teacher.branchSubjectId === input.subjectId;
     const hasClassSubjectAccess = Boolean(student.classId) && classRelations.some((relation) =>
       relation.organizationId === actor.organizationId
       && relation.isActive !== false
       && relation.teacherId === teacher.id
       && relation.classId === student.classId
-      && relation.subjectId === input.subjectId);
-    if (!hasPrivateStudentAccess && !hasClassSubjectAccess) {
+      && relation.subjectId === input.subjectId
+      && hasTeacherSubjectAccess);
+    const hasPrivateStudentSubjectAccess = hasPrivateStudentAccess && hasTeacherSubjectAccess;
+    const hasPrivateStudentBookAccess = hasPrivateStudentAccess && Boolean(input.resourceId);
+    if (!hasPrivateStudentSubjectAccess && !hasPrivateStudentBookAccess && !hasClassSubjectAccess) {
       throw new SupabaseDailyTaskError('Student is outside the teacher subject scope.', 403);
     }
   }
