@@ -67,6 +67,8 @@ describe('Supabase resource WRITE repository', () => {
       title: 'Book',
       publisher: 'Publisher',
       totalPages: 120,
+      startPage: 1,
+      endPage: 120,
       organizationId: 'forged-org',
     } as never)).resolves.toMatchObject({id: 'resource-1', organizationId: 'org-1'});
     expect(query('resources').insert).toHaveBeenCalledWith(expect.objectContaining({
@@ -83,11 +85,11 @@ describe('Supabase resource WRITE repository', () => {
     client.from('subjects');
     query('subjects').maybeSingle.mockResolvedValue({data: null, error: null});
     await expect(createResource('session-admin', {
-      subjectId: 'other-subject', title: 'Book', publisher: 'Publisher', totalPages: 10,
+      subjectId: 'other-subject', title: 'Book', publisher: 'Publisher', totalPages: 10, startPage: 1, endPage: 10,
     })).rejects.toThrow('Subject was not found');
     actorMock.mockRejectedValueOnce(new Error('ADMIN role required.'));
     await expect(createResource('session-teacher', {
-      subjectId: 'subject-1', title: 'Book', publisher: 'Publisher', totalPages: 10,
+      subjectId: 'subject-1', title: 'Book', publisher: 'Publisher', totalPages: 10, startPage: 1, endPage: 10,
     })).rejects.toThrow('ADMIN');
   });
 

@@ -42,7 +42,7 @@ export const TeacherDashboard: React.FC<TeacherDashboardProps> = ({ onNavigateTa
     {
       title: 'Kaynaklarım',
       detail: `${myResources.length} kaynak`,
-      description: `${subject?.name || 'Branş'} kitapları.`,
+      description: 'Sorumlu olduğunuz öğrencilere atanan kitaplar.',
       tab: 'teacher-resources',
       icon: BookOpen,
     },
