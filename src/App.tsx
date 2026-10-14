@@ -154,7 +154,7 @@ function MainAppContent() {
         </div>
       )}
       {/* Main Content Area */}
-      <main className={`tarhan-main flex-1 ${['teacher-resources', 'student-resources', 'admin-resources'].includes(activeTab) ? 'tarhan-main--resource-page' : ''}`}>
+      <main className="tarhan-main flex-1">
         {/* TEACHER VIEWS */}
         {activeTab === 'teacher-dashboard' && (
           <TeacherDashboard
