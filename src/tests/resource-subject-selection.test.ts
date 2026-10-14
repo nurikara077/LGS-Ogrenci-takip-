@@ -20,6 +20,8 @@ describe('resource subject selection', () => {
       title: 'Book',
       publisher: 'Publisher',
       totalPages: 120,
+      startPage: 1,
+      endPage: 120,
     }).subjectId).toBe(subject.id);
   });
 

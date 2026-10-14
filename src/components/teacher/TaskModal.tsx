@@ -65,14 +65,14 @@ export const TaskModal: React.FC<TaskModalProps> = ({
     .filter((tcr) => tcr.teacherId === currentTeacherProfile?.id)
     .map((tcr) => tcr.subjectId);
 
-  const allowedSubjects = currentUser.role === 'TEACHER' && currentTeacherProfile
+  const teacherAllowedSubjects = currentUser.role === 'TEACHER' && currentTeacherProfile
     ? subjects.filter((s) =>
       teacherSubjectIds.includes(s.id) ||
       (currentTeacherProfile.branch && s.name.toLowerCase().includes(currentTeacherProfile.branch.toLowerCase()))
     )
     : subjects;
 
-  const defaultSubjectId = allowedSubjects[0]?.id || 'sub-mat';
+  const defaultSubjectId = teacherAllowedSubjects[0]?.id || 'sub-mat';
 
   const teacherLibraryAccess = useMemo(() =>
     currentUser.role === 'TEACHER'
@@ -265,14 +265,17 @@ export const TaskModal: React.FC<TaskModalProps> = ({
     : undefined;
   const isPrivateAssignment = selectedClassId === 'INDEPENDENT'
     || (taskStudentIds.length > 0 && taskStudentIds.every((id) => !studentProfiles.find((student) => student.id === id)?.classId));
-  const filteredResources = allowedTeacherResources.filter((resource) =>
+  const resourcesAvailableForTargets = allowedTeacherResources.filter((resource) =>
+    currentUser.role !== 'TEACHER'
+    || !teacherLibraryAccess
+    || taskStudentIds.length === 0
+    || resourceIdsAvailableForTargets?.has(resource.id)
+  );
+  const allowedSubjects = isPrivateAssignment
+    ? subjects.filter((subject) => resourcesAvailableForTargets.some((resource) => resource.subjectId === subject.id))
+    : teacherAllowedSubjects;
+  const filteredResources = resourcesAvailableForTargets.filter((resource) =>
     (!isPrivateAssignment || resource.subjectId === subjectId)
-    && (
-      currentUser.role !== 'TEACHER'
-      || !teacherLibraryAccess
-      || taskStudentIds.length === 0
-      || resourceIdsAvailableForTargets?.has(resource.id)
-    )
   );
   const selectedStudent = studentProfiles.find((studentOption) => studentOption.id === primaryStudentId);
 
@@ -296,6 +299,40 @@ export const TaskModal: React.FC<TaskModalProps> = ({
       }
     }
   };
+
+  useEffect(() => {
+    if (!isPrivateAssignment) return;
+
+    const selectedResource = resourcesAvailableForTargets.find((resource) => resource.id === resourceId);
+    if (
+      allowedSubjects.some((subject) => subject.id === subjectId)
+      && selectedResource
+      && selectedResource.subjectId === subjectId
+    ) return;
+
+    const nextResource = resourcesAvailableForTargets.find((resource) => resource.subjectId === subjectId)
+      || resourcesAvailableForTargets[0];
+    if (!nextResource) {
+      setResourceId('');
+      setSubjectId('');
+      return;
+    }
+
+    setSubjectId(nextResource.subjectId);
+    setResourceId(nextResource.id);
+    const assigned = getStudentResource(primaryStudentId, nextResource.id);
+    setStartPage(assigned?.assignedStartPage ?? nextResource.startPage ?? 1);
+    setEndPage(assigned
+      ? Math.min(assigned.assignedStartPage + 4, assigned.assignedEndPage)
+      : Math.min((nextResource.startPage || 1) + 4, nextResource.endPage || nextResource.totalPages || 100));
+  }, [
+    isPrivateAssignment,
+    allowedSubjects,
+    resourcesAvailableForTargets,
+    primaryStudentId,
+    resourceId,
+    subjectId,
+  ]);
 
   const handleTopicChange = (tId: string) => {
     setResourceTopicId(tId);
@@ -698,7 +735,7 @@ export const TaskModal: React.FC<TaskModalProps> = ({
                 value={subjectId}
                 onChange={(e) => {
                   setSubjectId(e.target.value);
-                  const newRes = allowedTeacherResources.find((r) => r.subjectId === e.target.value);
+                  const newRes = resourcesAvailableForTargets.find((r) => r.subjectId === e.target.value);
                   handleResourceChange(newRes?.id || '');
                 }}
                 className="w-full px-3 py-2 border border-slate-200 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none"

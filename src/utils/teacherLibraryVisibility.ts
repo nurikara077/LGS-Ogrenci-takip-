@@ -133,7 +133,7 @@ export function createTeacherLibraryAccess(data: TeacherLibraryVisibilityData): 
   const accessibleResourceIds = new Set<string>();
   const resourceIdsByStudent = new Map<string, Set<string>>();
   const grantStudentResource = (studentId: string, resourceId: string) => {
-    if (!branchResourceById.has(resourceId)) return;
+    if (!activeResourceById.has(resourceId)) return;
     accessibleResourceIds.add(resourceId);
     const studentResourceIds = resourceIdsByStudent.get(studentId) ?? new Set<string>();
     studentResourceIds.add(resourceId);
@@ -169,7 +169,7 @@ export function createTeacherLibraryAccess(data: TeacherLibraryVisibilityData): 
 
     const student = studentsById.get(assignment.studentId);
     if (student && !student.classId && activeResourceById.has(assignment.resourceId)) {
-      accessibleResourceIds.add(assignment.resourceId);
+      grantStudentResource(assignment.studentId, assignment.resourceId);
     }
   }
 

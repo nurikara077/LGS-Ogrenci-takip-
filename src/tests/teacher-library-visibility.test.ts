@@ -227,7 +227,7 @@ describe('teacher library resource visibility', () => {
       .toEqual([resource.id]);
   });
 
-  it('shows any-branch resources assigned to the teacher’s related classless student without granting task access', () => {
+  it('grants the related teacher task access to any-branch resources assigned to a classless student', () => {
     const scienceResource: Resource = {...resource, id: 'science-resource', subjectId: 'subject-science'};
     const access = createTeacherLibraryAccess(visibilityData({
       resources: [resource, scienceResource],
@@ -235,7 +235,18 @@ describe('teacher library resource visibility', () => {
     }));
 
     expect(access.resources.map((item) => item.id)).toEqual([scienceResource.id]);
-    expect(canTeacherAssignResourceToStudent(access, scienceResource.id, privateStudent.id)).toBe(false);
+    expect(canTeacherAssignResourceToStudent(access, scienceResource.id, privateStudent.id)).toBe(true);
+    expect(canTeacherAssignResourceToStudent(access, scienceResource.id, otherPrivateStudent.id)).toBe(false);
+  });
+
+  it('offers the assigned private student’s resource subjects in the task form', () => {
+    const taskModal = readFileSync(
+      resolve(process.cwd(), 'src/components/teacher/TaskModal.tsx'),
+      'utf8',
+    );
+
+    expect(taskModal).toContain('subjects.filter((subject) => resourcesAvailableForTargets.some((resource) => resource.subjectId === subject.id))');
+    expect(taskModal).toContain('resourcesAvailableForTargets.find((r) => r.subjectId === e.target.value)');
   });
 
   it('does not extend cross-branch resource visibility to class students', () => {
