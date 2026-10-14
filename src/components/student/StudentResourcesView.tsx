@@ -108,35 +108,37 @@ export const StudentResourcesView: React.FC = () => {
   const pages = Array.from({length:Math.max(0,activeRange.last-activeRange.first+1)},(_,index)=>activeRange.first+index);
 
   return (
-    <div className="max-w-7xl mx-auto space-y-6">
-      {/* Header */}
-      <div className="tarhan-resource-header bg-white p-6 rounded-2xl border border-slate-200 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <div className="flex items-center gap-2">
-            <BookOpen className="w-5 h-5 text-emerald-600" />
-            <h1 className="text-xl font-bold text-slate-900 tracking-tight">Kaynak Kitaplarım</h1>
+    <div className="tarhan-resource-page max-w-7xl mx-auto space-y-6">
+      <div className="tarhan-resource-sticky-bar space-y-3">
+        {/* Header */}
+        <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <div className="flex items-center gap-2">
+              <BookOpen className="w-5 h-5 text-emerald-600" />
+              <h1 className="text-xl font-bold text-slate-900 tracking-tight">Kaynak Kitaplarım</h1>
+            </div>
+            <p className="text-xs text-slate-500 mt-0.5">
+              Öğretmeninin sana atadığı fasikül ve soru bankalarının sayfa çözülme matrisi
+            </p>
           </div>
-          <p className="text-xs text-slate-500 mt-0.5">
-            Öğretmeninin sana atadığı fasikül ve soru bankalarının sayfa çözülme matrisi
-          </p>
         </div>
 
-      </div>
-      <div className="bg-white rounded-2xl border border-slate-200 p-3">
-        <div className="flex flex-wrap gap-2" aria-label="Derse göre kaynakları filtrele">
-          <button type="button" onClick={() => {setSelectedSubjectFilter('ALL'); if (!assignedResources.some(book => book.id === selectedResourceId)) setSelectedResourceId(assignedResources[0]?.id || '');}} aria-pressed={selectedSubjectFilter === 'ALL'}
-            className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${selectedSubjectFilter === 'ALL' ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}`}>
-            Tümü ({assignedResources.length})
-          </button>
-          {subjectFilterOptions.map(subject => {
-            const count = assignedResources.filter(book => subject.subjectIds.includes(book.subjectId)).length;
-            return <button type="button" key={subject.id} onClick={() => {setSelectedSubjectFilter(subject.id); const firstBook = assignedResources.find(book => subject.subjectIds.includes(book.subjectId)); if (firstBook) setSelectedResourceId(firstBook.id);}}
-              aria-pressed={selectedSubjectFilter === subject.id}
-              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors inline-flex items-center gap-1.5 ${selectedSubjectFilter === subject.id ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}`}>
-              <span className="w-2 h-2 rounded-full" style={{backgroundColor:subject.colorHex || '#2563EB'}} />
-              {subject.name} ({count})
-            </button>;
-          })}
+        <div className="bg-white rounded-2xl border border-slate-200 p-3">
+          <div className="flex flex-wrap gap-2" aria-label="Derse göre kaynakları filtrele">
+            <button type="button" onClick={() => {setSelectedSubjectFilter('ALL'); if (!assignedResources.some(book => book.id === selectedResourceId)) setSelectedResourceId(assignedResources[0]?.id || '');}} aria-pressed={selectedSubjectFilter === 'ALL'}
+              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${selectedSubjectFilter === 'ALL' ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}`}>
+              Tümü ({assignedResources.length})
+            </button>
+            {subjectFilterOptions.map(subject => {
+              const count = assignedResources.filter(book => subject.subjectIds.includes(book.subjectId)).length;
+              return <button type="button" key={subject.id} onClick={() => {setSelectedSubjectFilter(subject.id); const firstBook = assignedResources.find(book => subject.subjectIds.includes(book.subjectId)); if (firstBook) setSelectedResourceId(firstBook.id);}}
+                aria-pressed={selectedSubjectFilter === subject.id}
+                className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors inline-flex items-center gap-1.5 ${selectedSubjectFilter === subject.id ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}`}>
+                <span className="w-2 h-2 rounded-full" style={{backgroundColor:subject.colorHex || '#2563EB'}} />
+                {subject.name} ({count})
+              </button>;
+            })}
+          </div>
         </div>
       </div>
       {resourceHomeworkChartData.length > 0 && (
@@ -174,7 +176,7 @@ export const StudentResourcesView: React.FC = () => {
         </section>
       )}
       <div className="grid grid-cols-1 lg:grid-cols-[minmax(270px,340px)_minmax(0,1fr)] gap-6 items-start">
-        <aside className="bg-white rounded-2xl border border-slate-200 p-3 lg:sticky lg:top-4">
+        <aside className="tarhan-student-resource-sidebar bg-white rounded-2xl border border-slate-200 p-3 lg:sticky lg:top-4">
           <div className="flex items-center justify-between gap-2 px-1 pb-3">
             <h2 className="text-sm font-bold text-slate-800">Kaynaklar</h2>
             <span className="text-xs text-slate-500">{filteredAssignedResources.length} kitap</span>
@@ -184,7 +186,7 @@ export const StudentResourcesView: React.FC = () => {
             <input value={resourceSearch} onChange={event => setResourceSearch(event.target.value)} placeholder="Kitap ara..." aria-label="Kaynak kitaplarda ara"
               className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2 pl-9 pr-3 text-sm outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-100" />
           </label>
-          <div className="space-y-2 lg:max-h-[calc(100vh-300px)] lg:min-h-48 lg:overflow-y-auto lg:pr-1">
+          <div className="tarhan-student-resource-list space-y-2 lg:max-h-[calc(100vh-300px)] lg:min-h-48 lg:overflow-y-auto lg:pr-1">
           {filteredAssignedResources.length === 0 ? <p className="rounded-xl bg-slate-50 p-4 text-sm text-slate-500">{assignedResources.length ? 'Aramanla eşleşen kaynak bulunamadı.' : 'Henüz sana atanmış kaynak yok.'}</p> : filteredAssignedResources.map(book => {
             const homeworkProgress = resourceHomeworkProgress(book.id);
             const {completedPercentage, assignedCount, completedCount, verifiedPercentage, pendingPercentage, pendingCount} = homeworkProgress;

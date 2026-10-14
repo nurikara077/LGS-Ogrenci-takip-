@@ -76,10 +76,11 @@
 .tarhan-button-accent:hover { background: #941d27; }
 .tarhan-student-welcome { padding: 4px 0 12px; }
 .tarhan-resource-sidebar { position: sticky; top: calc(var(--tarhan-nav-sticky-offset) + var(--tarhan-resource-header-height) + .5rem); align-self: start; display: flex; flex-direction: column; max-height: calc(100dvh - var(--tarhan-nav-sticky-offset) - var(--tarhan-resource-header-height) - 1rem); }
-.tarhan-resource-header { position: sticky; top: var(--tarhan-nav-height, var(--tarhan-nav-sticky-offset)); z-index: 30; }
-.tarhan-main.tarhan-main--admin-resources { padding-top: 0; }
-.tarhan-main--admin-resources .tarhan-resource-sidebar { position: static; max-height: none; }
-.tarhan-main--admin-resources .tarhan-resource-list { min-height: auto; flex: initial; overflow: visible; padding-right: 0; }
+.tarhan-resource-header, .tarhan-resource-sticky-bar { position: sticky; top: var(--tarhan-nav-height, var(--tarhan-nav-sticky-offset)); z-index: 30; }
+.tarhan-resource-sticky-bar { background: var(--tarhan-surface); padding-bottom: .75rem; }
+.tarhan-main.tarhan-main--resource-page { padding-top: 0; }
+.tarhan-resource-page .tarhan-resource-sidebar, .tarhan-resource-page .tarhan-student-resource-sidebar { position: static; max-height: none; }
+.tarhan-resource-page .tarhan-resource-list, .tarhan-resource-page .tarhan-student-resource-list { min-height: auto; max-height: none; flex: initial; overflow: visible; padding-right: 0; }
 .tarhan-home-wordmark { text-align: center; padding: 24px 0 34px; }
 .tarhan-home-page-only > :not(.tarhan-home-hub) { display: none; }
 .tarhan-home-wordmark h1 { margin-top: 10px; color: var(--tarhan-navy); font-size: clamp(3.25rem, 10vw, 5.5rem); font-weight: 700; line-height: 1; letter-spacing: -.075em; }
