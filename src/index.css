@@ -52,7 +52,7 @@
   line-height: 1.5;
 }
 .tarhan-main, .tarhan-footer-inner { width: 100%; max-width: 1480px; margin-inline: auto; padding-inline: 32px; }
-.tarhan-main { padding-block: 36px 48px; min-width: 0; }
+.tarhan-main { padding-block: 0 48px; min-width: 0; }
 .tarhan-panel h1 { color: var(--text-primary); font-size: clamp(1.4rem, 2vw, 1.8rem); font-weight: 650; line-height: 1.3; letter-spacing: -.025em; }
 .tarhan-panel h2 { font-weight: 650; letter-spacing: -.015em; }
 .tarhan-panel :is(button, input, select, textarea):focus-visible { outline: 3px solid #89a7c4; outline-offset: 3px; }
@@ -78,7 +78,6 @@
 .tarhan-resource-sidebar { position: sticky; top: calc(var(--tarhan-nav-sticky-offset) + var(--tarhan-resource-header-height) + .5rem); align-self: start; display: flex; flex-direction: column; max-height: calc(100dvh - var(--tarhan-nav-sticky-offset) - var(--tarhan-resource-header-height) - 1rem); }
 .tarhan-resource-header, .tarhan-resource-sticky-bar { position: sticky; top: var(--tarhan-nav-height, var(--tarhan-nav-sticky-offset)); z-index: 30; }
 .tarhan-resource-sticky-bar { background: var(--tarhan-surface); padding-bottom: .75rem; }
-.tarhan-main:has(.tarhan-resource-page) { padding-top: 0; }
 .tarhan-resource-page .tarhan-resource-sidebar, .tarhan-resource-page .tarhan-student-resource-sidebar { position: static; max-height: none; }
 .tarhan-resource-page .tarhan-resource-list, .tarhan-resource-page .tarhan-student-resource-list { min-height: auto; max-height: none; flex: initial; overflow: visible; padding-right: 0; }
 .tarhan-home-wordmark { text-align: center; padding: 24px 0 34px; }
@@ -144,7 +143,7 @@
   .tarhan-mobile-tabs.is-home, .tarhan-desktop-links.is-home { display: none; }
   .tarhan-mobile-tabs button { padding: 9px 12px; color: var(--text-secondary); white-space: nowrap; }
   .tarhan-mobile-tabs button.is-active { color: var(--tarhan-navy); background: #edf2f7; box-shadow: inset 0 -2px var(--tarhan-red); }
-  .tarhan-main { padding: 24px 16px 32px; }
+  .tarhan-main { padding: 0 16px 32px; }
   .tarhan-footer-inner { padding-inline: 16px; }
   .tarhan-page-header { gap: 18px; }
   .tarhan-page-header > :first-child { flex-basis: 100%; }
@@ -156,7 +155,7 @@
 /* Shared phone layout for student, teacher and administration screens. */
 @media (max-width: 639px) {
   .tarhan-app-shell { min-height: 100dvh; }
-  .tarhan-main { padding: 16px 12px 24px; }
+  .tarhan-main { padding: 0 12px 24px; }
   .tarhan-nav-container { padding-inline: 12px; }
   .tarhan-nav-grid { gap: 8px; padding-block: 10px; }
   .tarhan-brand { min-width: 0; flex: 1; }
