@@ -557,20 +557,7 @@ export async function createStudentResourceBatch(
   const startPage = typeof resource.start_page === 'number' ? resource.start_page : 0;
   const endPage = typeof resource.end_page === 'number' ? resource.end_page : 0;
   const totalPages = typeof resource.total_pages === 'number' ? resource.total_pages : 0;
-  let pageRange = resolveResourcePageRange({startPage, endPage, totalPages: 0});
-  let topics: {startPage: number; endPage: number}[] = [];
-  if (!pageRange) {
-    const {data: topicRows, error: topicError} = await supabase
-      .from('resource_topics')
-      .select('start_page,end_page')
-      .eq('organization_id', actor.organizationId)
-      .eq('resource_id', resourceId);
-    if (topicError) throw new Error('Resource topic page range lookup failed.');
-    topics = (topicRows ?? [])
-      .filter((topic: {start_page?: unknown; end_page?: unknown}) => typeof topic.start_page === 'number' && typeof topic.end_page === 'number')
-      .map((topic: {start_page: number; end_page: number}) => ({startPage: topic.start_page, endPage: topic.end_page}));
-    pageRange = resolveResourcePageRange({startPage, endPage, totalPages}, topics);
-  }
+  const pageRange = resolveResourcePageRange({startPage, endPage, totalPages});
   let assignedStartPage: number | null = null;
   let assignedEndPage: number | null = null;
   if (pageRange) {
