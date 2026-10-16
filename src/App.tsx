@@ -150,10 +150,6 @@ function MainAppContent() {
     setActiveTab('admin-class-detail');
   };
 
-  const handleNavigateToOverdueTasks = () => {
-    setActiveTab('student-overdue');
-  };
-
   if (activeTab === 'teacher-planner' && currentUser.role === 'TEACHER') {
     return <TaskModal isOpen fullScreen selectedStudentId={selectedStudentId || ''}
       onStudentChange={setSelectedStudentId}
@@ -175,7 +171,6 @@ function MainAppContent() {
           if (tab !== 'admin-class-detail') setSelectedClassId(null);
         }}
         onOpenNotifications={() => setIsNotificationsOpen(true)}
-        onNavigateToOverdueTasks={handleNavigateToOverdueTasks}
       />
 
       {!isRestoringSession && !hasSessionPreview && (syncStatus === 'SYNCING' || classResourceAssignmentsStatus === 'LOADING' || classResourceAssignmentsStatus === 'IDLE') && (

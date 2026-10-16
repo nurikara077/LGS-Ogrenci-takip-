@@ -68,9 +68,15 @@ describe('resource header sticky behavior', () => {
     expect(styles).toMatch(/\.tarhan-resource-layout \.tarhan-resource-detail \{\s*height: 100%;/);
   });
 
-  it('puts the home destination in the navigation for all roles', () => {
+  it('shows only a home return link outside the dashboard and hides module tabs for every role', () => {
     expect(navbar.match(/aria-label="Ana Sayfa"/g)).toHaveLength(2);
     expect(navbar).toContain('onClick={() => setActiveTab(homeTab)}');
+    expect(navbar.match(/\{!isHomeTab && \(/g)).toHaveLength(2);
+    expect(navbar).not.toContain('Öğrencilerim');
+    expect(navbar).not.toContain('Ödevlerim');
+    expect(navbar).not.toContain('Kaynaklarım');
+    expect(navbar).not.toContain('Haftalık Programım');
+    expect(navbar).not.toContain('Veri Yönetimi');
     expect(navbar).not.toContain('Genel Bakış');
     expect(navbar).not.toContain('tarhan-home-return');
     expect(styles).not.toContain('.tarhan-desktop-links.is-home');
