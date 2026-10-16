@@ -80,47 +80,69 @@
 .tarhan-resource-page .tarhan-resource-sidebar, .tarhan-resource-page .tarhan-student-resource-sidebar { position: static; max-height: none; }
 .tarhan-resource-page .tarhan-resource-list, .tarhan-resource-page .tarhan-student-resource-list { min-height: auto; max-height: none; flex: initial; overflow: visible; padding-right: 0; }
 @media (min-width: 1024px) {
-  .tarhan-resource-page .tarhan-resource-layout {
-    --tarhan-resource-header-height: 0rem;
-    height: calc(100dvh - var(--tarhan-nav-height, var(--tarhan-nav-sticky-offset)) - var(--tarhan-resource-header-height) - 1rem);
-    min-height: 16rem;
+  .tarhan-resource-shell {
+    height: 100dvh;
+    min-height: 0;
+    overflow: hidden;
+  }
+  .tarhan-resource-shell > .tarhan-nav { flex: 0 0 auto; }
+  .tarhan-resource-shell > [role="status"] { flex: 0 0 auto; }
+  .tarhan-resource-shell > .tarhan-main {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-height: 0;
+    overflow: hidden;
+    padding-block: 0;
+  }
+  .tarhan-resource-shell .tarhan-resource-page {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-height: 0;
+    row-gap: 1.5rem;
+  }
+  .tarhan-resource-shell .tarhan-resource-page > :not([hidden]) ~ :not([hidden]) { margin-block-start: 0; }
+  .tarhan-resource-shell .tarhan-resource-layout,
+  .tarhan-resource-shell .tarhan-student-resource-layout {
+    flex: 1 1 auto;
+    height: auto;
+    min-height: 0;
     align-items: stretch;
   }
-  .tarhan-resource-page .tarhan-resource-layout.has-toolbar { --tarhan-resource-header-height: 5rem; }
-  .tarhan-resource-page .tarhan-resource-layout .tarhan-resource-sidebar {
+  .tarhan-resource-shell .tarhan-resource-layout .tarhan-resource-sidebar {
     display: flex;
     flex-direction: column;
     height: 100%;
     min-height: 0;
     overflow: hidden;
   }
-  .tarhan-resource-page .tarhan-resource-layout .tarhan-resource-list {
+  .tarhan-resource-shell .tarhan-resource-layout .tarhan-resource-list {
     min-height: 0;
     flex: 1 1 auto;
     overflow-y: auto;
     overscroll-behavior: contain;
     padding-right: .25rem;
   }
-  .tarhan-resource-page .tarhan-resource-layout .tarhan-resource-detail {
+  .tarhan-resource-shell .tarhan-resource-layout .tarhan-resource-detail {
     height: 100%;
     min-height: 0;
     overflow-y: auto;
     overscroll-behavior: contain;
   }
-  .tarhan-resource-page .tarhan-student-resource-layout { --tarhan-resource-header-height: 0rem; }
-  .tarhan-resource-page .tarhan-student-resource-sidebar,
-  .tarhan-resource-page .tarhan-student-resource-detail {
-    height: calc(100dvh - var(--tarhan-nav-height, var(--tarhan-nav-sticky-offset)) - var(--tarhan-resource-header-height) - 1rem);
+  .tarhan-resource-shell .tarhan-student-resource-sidebar,
+  .tarhan-resource-shell .tarhan-student-resource-detail {
+    height: 100%;
     min-height: 12rem;
     overscroll-behavior: contain;
   }
-  .tarhan-resource-page .tarhan-student-resource-sidebar {
+  .tarhan-resource-shell .tarhan-student-resource-sidebar {
     display: flex;
     flex-direction: column;
     overflow: hidden;
   }
-  .tarhan-resource-page .tarhan-student-resource-detail { overflow-y: auto; }
-  .tarhan-resource-page .tarhan-student-resource-list {
+  .tarhan-resource-shell .tarhan-student-resource-detail { overflow-y: auto; }
+  .tarhan-resource-shell .tarhan-student-resource-list {
     min-height: 0;
     flex: 1 1 auto;
     overflow-y: auto;
