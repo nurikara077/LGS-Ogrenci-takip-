@@ -32,11 +32,12 @@ describe('resource header sticky behavior', () => {
     expect(studentResourceView).toContain('className="tarhan-student-resource-layout');
     expect(studentResourceView).toContain('aria-label="Derse göre kaynakları filtrele"');
     expect(studentResourceView).toContain('className="tarhan-student-resource-list');
-    expect(styles).toMatch(/\.tarhan-resource-page \.tarhan-student-resource-sidebar,\s*\.tarhan-resource-page \.tarhan-student-resource-detail/);
-    expect(styles).toMatch(/height: calc\(100dvh - var\(--tarhan-nav-height, var\(--tarhan-nav-sticky-offset\)\) - var\(--tarhan-resource-header-height\) - 1rem\);/);
-    expect(styles).toMatch(/\.tarhan-resource-page \.tarhan-student-resource-sidebar \{\s*display: flex;\s*flex-direction: column;\s*overflow: hidden;/);
-    expect(styles).toContain('.tarhan-resource-page .tarhan-student-resource-detail { overflow-y: auto; }');
-    expect(styles).toMatch(/\.tarhan-resource-page \.tarhan-student-resource-list \{\s*min-height: 0;\s*flex: 1 1 auto;\s*overflow-y: auto;/);
+    expect(styles).toMatch(/\.tarhan-resource-shell \.tarhan-student-resource-sidebar,\s*\.tarhan-resource-shell \.tarhan-student-resource-detail/);
+    expect(styles).toContain('.tarhan-resource-shell .tarhan-student-resource-sidebar,');
+    expect(styles).toContain('height: 100%;');
+    expect(styles).toMatch(/\.tarhan-resource-shell \.tarhan-student-resource-sidebar \{\s*display: flex;\s*flex-direction: column;\s*overflow: hidden;/);
+    expect(styles).toContain('.tarhan-resource-shell .tarhan-student-resource-detail { overflow-y: auto; }');
+    expect(styles).toMatch(/\.tarhan-resource-shell \.tarhan-student-resource-list \{\s*min-height: 0;\s*flex: 1 1 auto;\s*overflow-y: auto;/);
   });
 
   it('places the resource heading and subject groups above the list in every role view', () => {
@@ -61,11 +62,13 @@ describe('resource header sticky behavior', () => {
     expect(studentTitleIndex).toBeLessThan(studentGroupsIndex);
     expect(studentGroupsIndex).toBeLessThan(studentListIndex);
     expect(resourceView).toContain('className="tarhan-resource-detail');
-    expect(styles).toMatch(/\.tarhan-resource-page \.tarhan-resource-layout \{\s*--tarhan-resource-header-height: 0rem;\s*height: calc/);
-    expect(styles).toContain('.tarhan-resource-page .tarhan-resource-layout.has-toolbar { --tarhan-resource-header-height: 5rem; }');
-    expect(styles).toContain('.tarhan-resource-page .tarhan-student-resource-layout { --tarhan-resource-header-height: 0rem; }');
-    expect(styles).toMatch(/\.tarhan-resource-layout \.tarhan-resource-sidebar \{\s*display: flex;\s*flex-direction: column;\s*height: 100%;/);
-    expect(styles).toMatch(/\.tarhan-resource-layout \.tarhan-resource-detail \{\s*height: 100%;/);
+    expect(app).toContain("['teacher-resources', 'student-resources', 'admin-resources'].includes(activeTab)");
+    expect(app).toContain("' tarhan-resource-shell'");
+    expect(styles).toMatch(/\.tarhan-resource-shell \{\s*height: 100dvh;\s*min-height: 0;\s*overflow: hidden;/);
+    expect(styles).toMatch(/\.tarhan-resource-shell > \.tarhan-main \{\s*display: flex;\s*flex: 1 1 auto;\s*flex-direction: column;\s*min-height: 0;\s*overflow: hidden;/);
+    expect(styles).toMatch(/\.tarhan-resource-shell \.tarhan-resource-layout,\s*\.tarhan-resource-shell \.tarhan-student-resource-layout \{\s*flex: 1 1 auto;\s*height: auto;\s*min-height: 0;/);
+    expect(styles).toMatch(/\.tarhan-resource-shell \.tarhan-resource-layout \.tarhan-resource-sidebar \{\s*display: flex;\s*flex-direction: column;\s*height: 100%;/);
+    expect(styles).toMatch(/\.tarhan-resource-shell \.tarhan-resource-layout \.tarhan-resource-detail \{\s*height: 100%;/);
   });
 
   it('shows only a home return link outside the dashboard and hides module tabs for every role', () => {
@@ -90,7 +93,7 @@ describe('resource header sticky behavior', () => {
   });
 
   it('removes top spacing from every module at desktop, tablet, and phone sizes', () => {
-    expect(app).toContain('<main className="tarhan-main flex-1">');
+    expect(app).toContain('className="tarhan-main flex-1"');
     expect(styles).toContain('.tarhan-main { padding-block: 0 48px; min-width: 0; }');
     expect(styles).toContain('.tarhan-main { padding: 0 16px 32px; }');
     expect(styles).toContain('.tarhan-main { padding: 0 12px 24px; }');

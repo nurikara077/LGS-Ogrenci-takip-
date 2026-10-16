@@ -49,6 +49,7 @@ function MainAppContent() {
 
   // Navigation tab state
   const [activeTab, setActiveTab] = useState<string>(() => readSavedNavigation(currentUser.id).tab || getDefaultTab(currentUser.role));
+  const isResourceTab = ['teacher-resources', 'student-resources', 'admin-resources'].includes(activeTab);
 
   const [plannerReturnTab, setPlannerReturnTab] = useState('teacher-dashboard');
 
@@ -157,7 +158,7 @@ function MainAppContent() {
   }
 
   return (
-    <div className="tarhan-app-shell tarhan-panel min-h-screen flex flex-col font-sans antialiased selection:bg-blue-100 selection:text-blue-900" inert={isRestoringSession} aria-busy={isRestoringSession}>
+    <div className={`tarhan-app-shell tarhan-panel min-h-screen flex flex-col font-sans antialiased selection:bg-blue-100 selection:text-blue-900${isResourceTab ? ' tarhan-resource-shell' : ''}`} inert={isRestoringSession} aria-busy={isRestoringSession}>
       {isRestoringSession && <div role="status" className="fixed bottom-5 right-5 z-[100] flex items-center gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-lg">
         <img src="/images/tarhan-logo.png" alt="Özel Tarhan Koleji" className="h-9 w-9 object-contain" />
         <span className="text-sm font-semibold text-slate-700">Sayfa yenileniyor...</span>
