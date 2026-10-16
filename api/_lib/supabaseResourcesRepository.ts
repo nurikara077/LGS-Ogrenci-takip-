@@ -187,7 +187,7 @@ export async function softDeleteResource(
   const supabase = getSupabaseServerClient();
   const existing = await supabase
     .from('resources')
-    .select('id,organization_id,is_deleted,total_pages,start_page,end_page')
+    .select('id,organization_id,is_deleted')
     .eq('id', id)
     .eq('organization_id', actor.organizationId)
     .maybeSingle();

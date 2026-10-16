@@ -76,7 +76,9 @@ describe('class resource assignment provider contract', () => {
     expect(removeMethod).not.toContain('updatedAt');
     expect(removeMethod).toContain('markSupabaseSnapshotDirty()');
     expect(resourcesView).toContain('isInstituteAdmin && (');
-    expect(resourcesView).toContain('onClick={() => void handleRemoveClassAssignment(assignment)}');
+    expect(resourcesView).toContain('onClick={(event) => {');
+    expect(resourcesView).toContain('event.preventDefault();');
+    expect(resourcesView).toContain('void handleRemoveClassAssignment(assignment);');
     expect(resourcesView).toContain('await removeClassResourceAssignment(assignment.id)');
     expect(resourcesView).not.toContain('removeStudentResource(assignment.id)');
 
