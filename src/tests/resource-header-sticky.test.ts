@@ -22,13 +22,15 @@ describe('resource header sticky behavior', () => {
     expect(studentResourceView).not.toContain('Kaynak Kitaplarım');
     expect(studentResourceView).toContain('className="tarhan-resource-sticky-bar"');
     expect(studentResourceView).toContain('className="tarhan-resource-page max-w-7xl mx-auto space-y-6"');
-    expect(studentResourceView.indexOf('aria-label="Kaynak kitaplarda ara"'))
-      .toBeLessThan(studentResourceView.indexOf('className="tarhan-student-resource-layout'));
+    expect(resourceView).not.toContain('aria-label="Kaynak kitaplarda ara"');
+    expect(studentResourceView).not.toContain('aria-label="Kaynak kitaplarda ara"');
+    expect(studentResourceView).not.toContain('Kitap ara...');
     expect(studentResourceView).toContain('className="tarhan-student-resource-detail');
   });
 
-  it('keeps resource search fixed while the student book list and details scroll independently on desktop', () => {
+  it('keeps student subject filters fixed while the book list and details scroll independently on desktop', () => {
     expect(studentResourceView).toContain('<div className="tarhan-resource-sticky-bar">');
+    expect(studentResourceView).toContain('aria-label="Derse göre kaynakları filtrele"');
     expect(studentResourceView).toContain('className="tarhan-student-resource-list');
     expect(styles).toMatch(/\.tarhan-resource-page \.tarhan-student-resource-sidebar,\s*\.tarhan-resource-page \.tarhan-student-resource-detail/);
     expect(styles).toMatch(/height: calc\(100dvh - var\(--tarhan-nav-height, var\(--tarhan-nav-sticky-offset\)\) - var\(--tarhan-resource-header-height\) - 1rem\);/);
@@ -37,17 +39,15 @@ describe('resource header sticky behavior', () => {
     expect(styles).toMatch(/\.tarhan-resource-page \.tarhan-student-resource-list \{\s*min-height: 0;\s*flex: 1 1 auto;\s*overflow-y: auto;/);
   });
 
-  it('places search directly above the resource heading and subject groups in the left panel', () => {
+  it('places subject groups directly below the resource heading in the left panel', () => {
     const sidebarStart = resourceView.indexOf('className="tarhan-resource-sidebar');
-    const searchIndex = resourceView.indexOf('aria-label="Kaynak kitaplarda ara"', sidebarStart);
     const titleIndex = resourceView.indexOf('>Kaynaklar</h2>', sidebarStart);
     const groupsIndex = resourceView.indexOf('aria-label="Derse göre kaynakları filtrele"', sidebarStart);
     const listIndex = resourceView.indexOf('className="tarhan-resource-list', sidebarStart);
     const layoutStart = resourceView.indexOf('className={`tarhan-resource-layout');
 
     expect(sidebarStart).toBeGreaterThan(-1);
-    expect(searchIndex).toBeGreaterThan(sidebarStart);
-    expect(searchIndex).toBeLessThan(titleIndex);
+    expect(resourceView).not.toContain('aria-label="Kaynak kitaplarda ara"');
     expect(titleIndex).toBeLessThan(groupsIndex);
     expect(groupsIndex).toBeLessThan(listIndex);
     expect(resourceView).toContain('visibleResources.length > 1');
