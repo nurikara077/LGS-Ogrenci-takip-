@@ -108,7 +108,7 @@
     overflow-y: auto;
     overscroll-behavior: contain;
   }
-  .tarhan-resource-page .tarhan-student-resource-layout { --tarhan-resource-header-height: 12rem; }
+  .tarhan-resource-page .tarhan-student-resource-layout { --tarhan-resource-header-height: 8rem; }
   .tarhan-resource-page .tarhan-student-resource-sidebar,
   .tarhan-resource-page .tarhan-student-resource-detail {
     height: calc(100dvh - var(--tarhan-nav-height, var(--tarhan-nav-sticky-offset)) - var(--tarhan-resource-header-height) - 1rem);

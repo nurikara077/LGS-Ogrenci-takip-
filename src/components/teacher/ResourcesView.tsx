@@ -3,7 +3,6 @@ import { useApp } from '../../context/AppContext';
 import {
   BookOpen,
   Plus,
-  Search,
   Users,
   Layers,
   Check,
@@ -77,7 +76,6 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({ initialSelectedStu
 
   const isInstituteAdmin = currentUser.role === 'INSTITUTE_ADMIN';
 
-  const [searchQuery, setSearchQuery] = useState('');
   const [selectedSubjectFilter, setSelectedSubjectFilter] = useState('ALL');
   const [selectedResource, setSelectedResource] = useState<string | null>(() => {
     try { return sessionStorage.getItem('lgs-resource:' + currentUser.id); } catch { return null; }
@@ -273,12 +271,7 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({ initialSelectedStu
     }))
     .filter((option) => option.count > 0);
 
-  const searchMatchedResources = visibleResources.filter((r) => {
-    const matchesSearch = r.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      r.publisher.toLowerCase().includes(searchQuery.toLowerCase());
-    return matchesSearch;
-  });
-  const filteredResources = searchMatchedResources.filter((resource) =>
+  const filteredResources = visibleResources.filter((resource) =>
     selectedSubjectFilter === 'ALL' || selectedSubjectOption?.subjectIds.includes(resource.subjectId)
   );
 
@@ -689,17 +682,6 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({ initialSelectedStu
       <div className={`tarhan-resource-layout grid grid-cols-1 lg:grid-cols-12 gap-6${isInstituteAdmin ? ' has-toolbar' : ''}`}>
         {/* Left Column: Resource List & Filters */}
         <div className="tarhan-resource-sidebar lg:col-span-4 space-y-4">
-          <label className="relative block shrink-0">
-            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" aria-hidden="true" />
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Kitap veya yayıncı ara..."
-              aria-label="Kaynak kitaplarda ara"
-              className="w-full pl-9 pr-3 py-2 bg-white border border-slate-200 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-blue-500"
-            />
-          </label>
           <div className="flex items-center justify-between px-1 text-xs shrink-0">
             <h2 className="font-bold text-slate-800">Kaynaklar</h2>
             <span className="text-slate-500">{filteredResources.length} / {visibleResources.length} kitap</span>
@@ -723,7 +705,7 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({ initialSelectedStu
                   key={group.id}
                   onClick={() => {
                     setSelectedSubjectFilter(group.id);
-                    const firstMatchingResource = searchMatchedResources.find((resource) =>
+                    const firstMatchingResource = visibleResources.find((resource) =>
                       group.subjectIds.includes(resource.subjectId)
                     );
                     if (firstMatchingResource) setSelectedResource(firstMatchingResource.id);
