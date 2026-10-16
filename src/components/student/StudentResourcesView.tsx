@@ -95,13 +95,13 @@ export const StudentResourcesView: React.FC = () => {
 
   return (
     <div className="tarhan-resource-page max-w-7xl mx-auto space-y-6">
-      <div className="tarhan-resource-sticky-bar">
-        <div className="bg-white rounded-2xl border border-slate-200 p-3">
+      <div className="tarhan-student-resource-layout grid grid-cols-1 lg:grid-cols-[minmax(270px,340px)_minmax(0,1fr)] gap-6 items-start">
+        <aside className="tarhan-student-resource-sidebar bg-white rounded-2xl border border-slate-200 p-3">
           <div className="flex items-center justify-between gap-2 px-1 pb-3">
             <h2 className="text-sm font-bold text-slate-800">Kaynaklar</h2>
             <span className="text-xs text-slate-500">{filteredAssignedResources.length} kitap</span>
           </div>
-          {assignedResources.length > 1 && <div className="flex flex-wrap gap-2" aria-label="Derse göre kaynakları filtrele">
+          {assignedResources.length > 1 && <div className="flex flex-wrap gap-2 mb-3" aria-label="Derse göre kaynakları filtrele">
             <button type="button" onClick={() => {setSelectedSubjectFilter('ALL'); if (!assignedResources.some(book => book.id === selectedResourceId)) setSelectedResourceId(assignedResources[0]?.id || '');}} aria-pressed={selectedSubjectFilter === 'ALL'}
               className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${selectedSubjectFilter === 'ALL' ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}`}>
               Tümü ({assignedResources.length})
@@ -116,10 +116,6 @@ export const StudentResourcesView: React.FC = () => {
               </button>;
             })}
           </div>}
-        </div>
-      </div>
-      <div className="tarhan-student-resource-layout grid grid-cols-1 lg:grid-cols-[minmax(270px,340px)_minmax(0,1fr)] gap-6 items-start">
-        <aside className="tarhan-student-resource-sidebar bg-white rounded-2xl border border-slate-200 p-3">
           <div className="tarhan-student-resource-list space-y-2 lg:max-h-[calc(100vh-300px)] lg:min-h-48 lg:overflow-y-auto lg:pr-1">
           {filteredAssignedResources.length === 0 ? <p className="rounded-xl bg-slate-50 p-4 text-sm text-slate-500">{assignedResources.length ? 'Seçili derste atanmış kaynak bulunamadı.' : 'Henüz sana atanmış kaynak yok.'}</p> : filteredAssignedResources.map(book => {
             const homeworkProgress = resourceHomeworkProgress(book.id);
