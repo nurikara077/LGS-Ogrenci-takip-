@@ -288,6 +288,7 @@ interface AppContextType {
   ) => Promise<{ success: boolean; error?: string }>;
   addAuditLog: (log: Omit<AuditLog, 'id' | 'timestamp'>) => void;
   markNotificationAsRead: (notificationId: string) => Promise<void>;
+  markNotificationsAsRead: (notificationIds: string[]) => Promise<void>;
   markAllNotificationsAsRead: () => Promise<void>;
 
   addClass: (classData: {
@@ -4863,13 +4864,20 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const markNotificationAsRead = async (notificationId: string): Promise<void> => {
-    const previous = notifications;
+    const wasRead = notifications.find((notification) => notification.id === notificationId)?.isRead ?? false;
     setNotifications((prev) => prev.map((n) => n.id === notificationId ? {...n, isRead: true} : n));
     try {
       await callSupabaseWrite('notification-mark-read', {notificationId});
     } catch (error) {
-      setNotifications(previous);
+      setNotifications((prev) => prev.map((notification) =>
+        notification.id === notificationId ? {...notification, isRead: wasRead} : notification));
       reportDataStoreFailure(error, 'Bildirim okundu olarak işaretlenemedi.');
+    }
+  };
+
+  const markNotificationsAsRead = async (notificationIds: string[]): Promise<void> => {
+    for (const notificationId of new Set(notificationIds)) {
+      await markNotificationAsRead(notificationId);
     }
   };
 
@@ -5323,6 +5331,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         completeLateDailyTask,
         addAuditLog,
         markNotificationAsRead,
+        markNotificationsAsRead,
         markAllNotificationsAsRead,
         addClass,
         addSubject,

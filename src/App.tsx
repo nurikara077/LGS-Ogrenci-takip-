@@ -304,11 +304,8 @@ function MainAppContent() {
 
       {/* Footer */}
       <footer className="border-t border-slate-200 bg-white py-4 mt-auto">
-        <div className="tarhan-footer-inner text-center text-xs text-slate-500 flex flex-col sm:flex-row items-center justify-between gap-2">
+        <div className="tarhan-footer-inner text-center text-xs text-slate-500 flex items-center justify-center gap-2">
           <span>Başakşehir Tarhan Koleji © 2026</span>
-          <span className="text-slate-400">
-            Tarhan360 · {portalLabel}
-          </span>
         </div>
       </footer>
     </div>

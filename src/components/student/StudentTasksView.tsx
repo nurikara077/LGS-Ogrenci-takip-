@@ -239,6 +239,12 @@ export const StudentTasksView: React.FC<StudentTasksViewProps> = ({ initialFilte
             const isOverdue = isTaskOverdue(task, todayStr);
             const isCompleted = calc.verificationStatus === 'VERIFIED' || (task.isCompleted && calc.verificationStatus !== 'REJECTED');
             const pageTotal = hasHomeworkPages(task) ? Math.abs(task.endPage! - task.startPage!) + 1 : 0;
+            const normalizedDescription = (task.description || '')
+              .replace(/\s+/g, '')
+              .replace(/[–—]/g, '-')
+              .toLocaleLowerCase('tr-TR');
+            const pageRangeInDescription = hasHomeworkPages(task)
+              && normalizedDescription.includes(`${task.startPage}-${task.endPage}`);
             const completedPages = Math.min(pageTotal, calc.solvedPagesCount || 0);
             const progressPercent = pageTotal
               ? Math.round(completedPages / pageTotal * 100)
@@ -298,11 +304,13 @@ export const StudentTasksView: React.FC<StudentTasksViewProps> = ({ initialFilte
                   </div>
 
                   {/* Task Description / Pages */}
-                  <div className="text-sm font-medium text-slate-800">
-                    {task.description || (task.startPage ? `Sayfa ${task.startPage} - ${task.endPage}` : 'Ödev')}
-                  </div>
+                  {(task.description || hasHomeworkPages(task)) && (
+                    <div className="text-sm font-medium text-slate-800">
+                      {task.description || `Sayfa ${task.startPage} - ${task.endPage}`}
+                    </div>
+                  )}
 
-                  {hasHomeworkPages(task) && (
+                  {hasHomeworkPages(task) && schedule.length !== 1 && (
                     <details className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs">
                       <summary className="cursor-pointer font-semibold text-slate-700">Günlük sayfa planı ({schedule.length} gün)</summary>
                       {schedule.length ? (
@@ -320,9 +328,9 @@ export const StudentTasksView: React.FC<StudentTasksViewProps> = ({ initialFilte
                       {startDate} - <strong className={isOverdue ? 'text-rose-600' : 'text-slate-900'}>{dueDate}</strong>
                     </span>
 
-                    {task.startPage && task.endPage ? (
+                    {hasHomeworkPages(task) && !pageRangeInDescription ? (
                       <span className="flex items-center gap-1 font-medium">
-                        📖 Sayfa: <strong>{task.startPage} - {task.endPage}</strong>
+                        Sayfa: <strong>{task.startPage} - {task.endPage}</strong>
                       </span>
                     ) : null}
                   </div>

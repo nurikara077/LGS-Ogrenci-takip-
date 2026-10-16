@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useApp } from '../../context/AppContext';
-import { LogIn, ShieldCheck, Lock, Mail, AlertCircle } from 'lucide-react';
+import { LogIn, Lock, Mail, AlertCircle } from 'lucide-react';
 
 interface LoginViewProps {
   onLoginSuccess?: () => void;
@@ -13,7 +13,7 @@ export function canUseInitialPasswordQuickLogin(user: {mustChangePassword?: bool
 export const LoginView: React.FC<LoginViewProps> = ({ onLoginSuccess }) => {
   const { login } = useApp();
   const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('12345');
+  const [password, setPassword] = useState('');
   const [errorMessage, setErrorMessage] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const handleSubmit = async (e: React.FormEvent) => {
@@ -47,7 +47,7 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLoginSuccess }) => {
               />
               <div className="min-w-0">
                 <h1 className="text-lg sm:text-xl font-extrabold text-slate-950 tracking-tight leading-tight">BAŞAKŞEHİR TARHAN KOLEJİ</h1>
-                <p className="text-xs text-slate-500">Tarhan360 · Öğrenci Portalı</p>
+                <p className="text-xs text-slate-500">Tarhan360 · Akademik takip platformu</p>
               </div>
             </div>
             <div>
@@ -84,7 +84,6 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLoginSuccess }) => {
             <div className="space-y-1.5">
               <div className="flex items-center justify-between">
                 <label className="text-xs font-semibold text-slate-700">Şifre</label>
-                <span className="text-[11px] text-slate-400">Varsayılan: 12345</span>
               </div>
               <div className="relative">
                 <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
@@ -102,23 +101,13 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLoginSuccess }) => {
             <button
               type="submit"
               disabled={isLoading}
-              className="w-full py-3 px-4 bg-blue-700 hover:bg-blue-800 active:bg-blue-900 text-white text-xs font-semibold rounded-xl shadow-lg shadow-blue-700/20 transition-colors flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer"
+              className="tarhan-button tarhan-button-primary w-full py-3 px-4 text-xs shadow-lg shadow-slate-900/10 transition-colors flex items-center justify-center disabled:opacity-50"
             >
               <LogIn className="w-4 h-4" />
               {isLoading ? 'Giriş Yapılıyor...' : 'Oturum Aç'}
             </button>
           </form>
 
-          {/* Security & Scope info */}
-          <div className="p-4 bg-slate-50 rounded-xl border border-slate-100 text-[11px] text-slate-600 space-y-1.5">
-            <div className="flex items-center gap-1.5 font-semibold text-slate-800">
-              <ShieldCheck className="w-3.5 h-3.5 text-blue-600" />
-              <span>Güvenli PBKDF2 Şifreleme</span>
-            </div>
-            <p className="text-slate-500 leading-relaxed">
-              Tüm kullanıcı parolaları 120.000 iterasyonlu PBKDF2-SHA256 ve benzersiz tuzlama (salt) ile korunmaktadır.
-            </p>
-          </div>
         </div>
 
       </div>
