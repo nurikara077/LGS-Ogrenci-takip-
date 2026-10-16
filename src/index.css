@@ -81,6 +81,32 @@
 .tarhan-resource-page .tarhan-resource-sidebar, .tarhan-resource-page .tarhan-student-resource-sidebar { position: static; max-height: none; }
 .tarhan-resource-page .tarhan-resource-list, .tarhan-resource-page .tarhan-student-resource-list { min-height: auto; max-height: none; flex: initial; overflow: visible; padding-right: 0; }
 @media (min-width: 1024px) {
+  .tarhan-resource-page .tarhan-resource-layout {
+    --tarhan-resource-header-height: 9rem;
+    height: calc(100dvh - var(--tarhan-nav-height, var(--tarhan-nav-sticky-offset)) - var(--tarhan-resource-header-height) - 1rem);
+    min-height: 16rem;
+    align-items: stretch;
+  }
+  .tarhan-resource-page .tarhan-resource-layout .tarhan-resource-sidebar {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    min-height: 0;
+    overflow: hidden;
+  }
+  .tarhan-resource-page .tarhan-resource-layout .tarhan-resource-list {
+    min-height: 0;
+    flex: 1 1 auto;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding-right: .25rem;
+  }
+  .tarhan-resource-page .tarhan-resource-layout .tarhan-resource-detail {
+    height: 100%;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
   .tarhan-resource-page .tarhan-student-resource-layout { --tarhan-resource-header-height: 12rem; }
   .tarhan-resource-page .tarhan-student-resource-sidebar,
   .tarhan-resource-page .tarhan-student-resource-detail {

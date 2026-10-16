@@ -37,6 +37,20 @@ describe('resource header sticky behavior', () => {
     expect(styles).toMatch(/\.tarhan-resource-page \.tarhan-student-resource-list \{\s*min-height: 0;\s*flex: 1 1 auto;\s*overflow-y: auto;/);
   });
 
+  it('pins teacher and administrator resource search above independently scrolling results and details', () => {
+    const searchIndex = resourceView.indexOf('aria-label="Kaynak kitaplarda ara"');
+    const layoutIndex = resourceView.indexOf('className="tarhan-resource-layout');
+
+    expect(resourceView).toContain('className="tarhan-resource-header');
+    expect(resourceView).toContain("{currentUser.role !== 'TEACHER' && (");
+    expect(searchIndex).toBeGreaterThan(-1);
+    expect(searchIndex).toBeLessThan(layoutIndex);
+    expect(resourceView).toContain('className="tarhan-resource-detail');
+    expect(styles).toMatch(/\.tarhan-resource-page \.tarhan-resource-layout \{\s*--tarhan-resource-header-height: 9rem;\s*height: calc/);
+    expect(styles).toMatch(/\.tarhan-resource-layout \.tarhan-resource-sidebar \{\s*display: flex;\s*flex-direction: column;\s*height: 100%;/);
+    expect(styles).toMatch(/\.tarhan-resource-layout \.tarhan-resource-detail \{\s*height: 100%;/);
+  });
+
   it('puts the home destination in the navigation for all roles', () => {
     expect(navbar.match(/aria-label="Ana Sayfa"/g)).toHaveLength(2);
     expect(navbar).toContain('onClick={() => setActiveTab(homeTab)}');
@@ -47,7 +61,7 @@ describe('resource header sticky behavior', () => {
   });
 
   it('moves the administrator add-book action into the sticky subject filter row', () => {
-    const filterSectionStart = resourceView.indexOf("{currentUser.role !== 'TEACHER' && (");
+    const filterSectionStart = resourceView.indexOf('className="tarhan-resource-header');
     const filterSectionEnd = resourceView.indexOf('{/* Main 2-Column Layout */}', filterSectionStart);
     const filterSection = resourceView.slice(filterSectionStart, filterSectionEnd);
 

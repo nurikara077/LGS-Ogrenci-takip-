@@ -668,8 +668,8 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({ initialSelectedStu
         </div>
       )}
 
-      {currentUser.role !== 'TEACHER' && (
-        <div className="tarhan-resource-header bg-white p-4 rounded-2xl border border-slate-200 shadow-xs">
+      <div className="tarhan-resource-header bg-white p-4 rounded-2xl border border-slate-200 shadow-xs">
+        {currentUser.role !== 'TEACHER' && (
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex flex-wrap items-center gap-2 flex-1" aria-label="Derse göre kaynakları filtrele">
               <button
@@ -710,28 +710,24 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({ initialSelectedStu
               </button>
             ) : null}
           </div>
+        )}
+        <div className="relative mt-3">
+          <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" aria-hidden="true" />
+          <input
+            type="text"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Kitap veya yayıncı ara..."
+            aria-label="Kaynak kitaplarda ara"
+            className="w-full pl-9 pr-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-blue-500"
+          />
         </div>
-      )}
+      </div>
 
       {/* Main 2-Column Layout */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+      <div className="tarhan-resource-layout grid grid-cols-1 lg:grid-cols-12 gap-6">
         {/* Left Column: Resource List & Filters */}
         <div className="tarhan-resource-sidebar lg:col-span-4 space-y-4">
-          <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs space-y-3 shrink-0">
-            <div className="relative">
-              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-              <input
-                type="text"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Kitap veya yayıncı ara..."
-                aria-label="Kaynak kitaplarda ara"
-                className="w-full pl-9 pr-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-blue-500"
-              />
-            </div>
-
-          </div>
-
           <div className="flex items-center justify-between px-1 text-xs shrink-0">
             <h2 className="font-bold text-slate-800">Kaynaklar</h2>
             <span className="text-slate-500">{filteredResources.length} / {visibleResources.length} kitap</span>
@@ -908,7 +904,7 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({ initialSelectedStu
         </div>
 
         {/* Right Column: Selected Resource Details, Topics & Student Assignments */}
-        <div className="lg:col-span-8">
+        <div className="tarhan-resource-detail lg:col-span-8">
           {activeRes ? (
             <div className="bg-white rounded-2xl border border-slate-200 shadow-xs p-6 space-y-6">
               {/* Resource Title & Action Bar */}
