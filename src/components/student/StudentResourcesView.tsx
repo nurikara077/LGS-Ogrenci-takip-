@@ -100,6 +100,15 @@ export const StudentResourcesView: React.FC = () => {
     <div className="tarhan-resource-page max-w-7xl mx-auto space-y-6">
       <div className="tarhan-resource-sticky-bar">
         <div className="bg-white rounded-2xl border border-slate-200 p-3">
+          <div className="flex items-center justify-between gap-2 px-1 pb-3">
+            <h2 className="text-sm font-bold text-slate-800">Kaynaklar</h2>
+            <span className="text-xs text-slate-500">{filteredAssignedResources.length} kitap</span>
+          </div>
+          <label className="relative block mb-3">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" aria-hidden="true" />
+            <input value={resourceSearch} onChange={event => setResourceSearch(event.target.value)} placeholder="Kitap ara..." aria-label="Kaynak kitaplarda ara"
+              className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2 pl-9 pr-3 text-sm outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-100" />
+          </label>
           <div className="flex flex-wrap gap-2" aria-label="Derse göre kaynakları filtrele">
             <button type="button" onClick={() => {setSelectedSubjectFilter('ALL'); if (!assignedResources.some(book => book.id === selectedResourceId)) setSelectedResourceId(assignedResources[0]?.id || '');}} aria-pressed={selectedSubjectFilter === 'ALL'}
               className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${selectedSubjectFilter === 'ALL' ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}`}>
@@ -117,17 +126,8 @@ export const StudentResourcesView: React.FC = () => {
           </div>
         </div>
       </div>
-      <div className="grid grid-cols-1 lg:grid-cols-[minmax(270px,340px)_minmax(0,1fr)] gap-6 items-start">
-        <aside className="tarhan-student-resource-sidebar bg-white rounded-2xl border border-slate-200 p-3 lg:sticky lg:top-4">
-          <div className="flex items-center justify-between gap-2 px-1 pb-3">
-            <h2 className="text-sm font-bold text-slate-800">Kaynaklar</h2>
-            <span className="text-xs text-slate-500">{filteredAssignedResources.length} kitap</span>
-          </div>
-          <label className="relative block mb-3">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" aria-hidden="true" />
-            <input value={resourceSearch} onChange={event => setResourceSearch(event.target.value)} placeholder="Kitap ara..." aria-label="Kaynak kitaplarda ara"
-              className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2 pl-9 pr-3 text-sm outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-100" />
-          </label>
+      <div className="tarhan-student-resource-layout grid grid-cols-1 lg:grid-cols-[minmax(270px,340px)_minmax(0,1fr)] gap-6 items-start">
+        <aside className="tarhan-student-resource-sidebar bg-white rounded-2xl border border-slate-200 p-3">
           <div className="tarhan-student-resource-list space-y-2 lg:max-h-[calc(100vh-300px)] lg:min-h-48 lg:overflow-y-auto lg:pr-1">
           {filteredAssignedResources.length === 0 ? <p className="rounded-xl bg-slate-50 p-4 text-sm text-slate-500">{assignedResources.length ? 'Aramanla eşleşen kaynak bulunamadı.' : 'Henüz sana atanmış kaynak yok.'}</p> : filteredAssignedResources.map(book => {
             const homeworkProgress = resourceHomeworkProgress(book.id);
@@ -158,7 +158,7 @@ export const StudentResourcesView: React.FC = () => {
           </div>
         </aside>
       {activeResource ? (
-        <div className="bg-white rounded-2xl border border-slate-200 shadow-xs p-6 space-y-6">
+        <div className="tarhan-student-resource-detail bg-white rounded-2xl border border-slate-200 shadow-xs p-6 space-y-6">
           {/* Book Banner */}
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-100">
             <div>
