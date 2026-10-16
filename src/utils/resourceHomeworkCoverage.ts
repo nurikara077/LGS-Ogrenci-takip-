@@ -29,7 +29,6 @@ export type ResourceHomeworkClassChartRow = {
   id: string;
   name: string;
   assignedPageCount: number;
-  assignedPages: number[];
   distinctPageCount: number;
   assignedStudentCount: number;
   studentCount: number;
@@ -101,18 +100,17 @@ export function getResourceHomeworkChartData(
       resource, tasks, topics, student.id, pageRanges,
     ).assignedPages);
     const assignedPages = classStudentPages.length > 0
-      ? classStudentPages[0].filter((page) => classStudentPages.every((pages) => pages.includes(page)))
+      ? Array.from(new Set(classStudentPages.flat())).sort((a, b) => a - b)
       : [];
     const assignedPageCount = classStudents.reduce((total, student) => total + student.assignedPageCount, 0);
     return {
       id: classId,
       name: classById.get(classId) || classStudents.find((student) => student.className)?.className || classId,
       assignedPageCount,
-      assignedPages,
       distinctPageCount: assignedPages.length,
       assignedStudentCount: classStudentPages.filter((pages) => pages.length > 0).length,
       studentCount: classRoster.length,
-      percentage: totalBookPages ? Math.min(100, Math.round(assignedPages.length / totalBookPages * 100)) : 0,
+      percentage: totalBookPages && classStudents.length ? Math.min(100, Math.round((assignedPageCount / classStudents.length) / totalBookPages * 100)) : 0,
       totalBookPages,
     };
   });

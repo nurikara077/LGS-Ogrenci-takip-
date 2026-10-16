@@ -76,8 +76,8 @@ describe('student resource batch assignment contract', () => {
   });
 
   it('does not create topics or tasks as part of assignment', () => {
-    expect(supabaseRepository).not.toContain(".from('resource_topics')");
-    expect(supabaseRepository).not.toContain(".from('daily_tasks')");
+    expect(supabaseRepository).toMatch(/\.from\('resource_topics'\)\s*\.select\('start_page,end_page'\)/);
+    expect(supabaseRepository).not.toMatch(/\.from\('(resource_topics|daily_tasks)'\)\s*\.\s*(insert|update|upsert|delete)\s*\(/);
     expect(context).toContain('resourceId,');
     expect(context).toContain('assignedStartPage');
     expect(context).toContain('assignedEndPage');

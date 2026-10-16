@@ -786,12 +786,9 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({ initialSelectedStu
                 );
                 const resourceHomeworkChartData = getHomeworkChartDataForResource(res);
                 const trackedHomeworkPages = new Set([
-                  ...resourceHomeworkChartData.classData.flatMap((target) => target.assignedPages),
-                  ...resourceHomeworkChartData.studentData
-                    .filter((target) => !target.classId)
-                    .flatMap((target) => getResourceHomeworkCoverage(
-                      res, resourceHomeworkTasks, resourceTopics, target.id, resourcePageRanges,
-                    ).assignedPages),
+                  ...resourceHomeworkChartData.studentData.flatMap((target) => getResourceHomeworkCoverage(
+                    res, resourceHomeworkTasks, resourceTopics, target.id, resourcePageRanges,
+                  ).assignedPages),
                 ]);
                 const resourceHomeworkCoverage = {
                   assignedPageCount: trackedHomeworkPages.size,
@@ -1009,6 +1006,15 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({ initialSelectedStu
                   <Users className="w-4 h-4" />
                   Atamalar & Öğrenci İlerlemesi ({classAssignments.length + assignedList.length})
                 </button>
+              </div>
+
+              <div aria-label="Kaynak için verilen sayfa ödevleri" className="mt-2 grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                  <h4 className="font-semibold text-slate-700 text-xs">Sınıf Bazında Verilen Ödev</h4>
+                </div>
+                <div>
+                  <h4 className="font-semibold text-slate-700 text-xs">Öğrenci Bazında Verilen Ödev</h4>
+                </div>
               </div>
 
               {/* TAB 1: Topics & Page Intervals Table */}
