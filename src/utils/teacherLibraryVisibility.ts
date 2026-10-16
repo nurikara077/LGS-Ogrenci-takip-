@@ -26,6 +26,7 @@ export interface TeacherLibraryVisibilityData {
 
 export interface TeacherLibraryAccess {
   resources: Resource[];
+  classIds: Set<string>;
   resourceIdsByStudent: Map<string, Set<string>>;
 }
 
@@ -50,12 +51,12 @@ export function createTeacherLibraryAccess(data: TeacherLibraryVisibilityData): 
     || teacherProfile.userId !== teacher.id
     || !teacherProfile.branchSubjectId
   ) {
-    return {resources: [], resourceIdsByStudent: new Map()};
+    return {resources: [], classIds: new Set(), resourceIdsByStudent: new Map()};
   }
 
   const organizationId = teacher.organizationId;
   if (!organizationIdsMatch(teacherProfile.organizationId ?? organizationId, organizationId)) {
-    return {resources: [], resourceIdsByStudent: new Map()};
+    return {resources: [], classIds: new Set(), resourceIdsByStudent: new Map()};
   }
 
   const classesById = new Map(classes.map((classItem) => [classItem.id, classItem]));
@@ -64,6 +65,7 @@ export function createTeacherLibraryAccess(data: TeacherLibraryVisibilityData): 
     if (
       relation.teacherId !== teacherProfile.id
       || relation.isActive === false
+      || relation.subjectId !== teacherProfile.branchSubjectId
       || !organizationIdsMatch(relation.organizationId, organizationId)
     ) continue;
 
@@ -139,7 +141,6 @@ export function createTeacherLibraryAccess(data: TeacherLibraryVisibilityData): 
     studentResourceIds.add(resourceId);
     resourceIdsByStudent.set(studentId, studentResourceIds);
   };
-
   for (const assignment of classResourceAssignments) {
     if (
       !assignment.isActive
@@ -175,6 +176,7 @@ export function createTeacherLibraryAccess(data: TeacherLibraryVisibilityData): 
 
   return {
     resources: resources.filter((resource) => accessibleResourceIds.has(resource.id)),
+    classIds: teacherClassIds,
     resourceIdsByStudent,
   };
 }

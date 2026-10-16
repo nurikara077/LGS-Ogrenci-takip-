@@ -16,34 +16,45 @@ export const TeacherReports: React.FC<TeacherReportsProps> = ({ onSelectStudent 
     dailyTasks, 
     studyRecords, 
     subjects, 
-    resources, 
-    classes,
-    getStudentSummary 
+    getStudentSummary,
+    currentUser,
+    getTeacherStudents,
+    getTeacherVisibleTasks,
   } = useApp();
 
   const [timeRange, setTimeRange] = useState<'daily' | 'weekly' | 'monthly'>('weekly');
   const [selectedClass, setSelectedClass] = useState<string>('ALL');
+  const visibleStudents = currentUser.role === 'TEACHER'
+    ? getTeacherStudents(currentUser.id)
+    : studentProfiles;
+  const visibleStudentIds = new Set(visibleStudents.map((student) => student.id));
+  const visibleTasks = currentUser.role === 'TEACHER'
+    ? getTeacherVisibleTasks(currentUser.id)
+    : dailyTasks;
+  const visibleStudyRecords = currentUser.role === 'TEACHER'
+    ? studyRecords.filter((record) => visibleStudentIds.has(record.studentId))
+    : studyRecords;
 
   // Overall calculations
-  const totalPlannedQuestions = dailyTasks.reduce((s, t) => s + (t.targetQuestionCount || 0), 0);
-  const totalActualQuestions = studyRecords.reduce((s, r) => s + r.actualQuestionCount, 0);
+  const totalPlannedQuestions = visibleTasks.reduce((s, t) => s + (t.targetQuestionCount || 0), 0);
+  const totalActualQuestions = visibleStudyRecords.reduce((s, r) => s + r.actualQuestionCount, 0);
   const overallQuestionRate = totalPlannedQuestions > 0 
     ? Math.round((totalActualQuestions / totalPlannedQuestions) * 100) 
     : 0;
 
-  const totalPlannedMinutes = dailyTasks.reduce((s, t) => s + (t.targetDurationMinutes || 0), 0);
-  const totalActualMinutes = studyRecords.reduce((s, r) => s + r.actualDurationMinutes, 0);
+  const totalPlannedMinutes = visibleTasks.reduce((s, t) => s + (t.targetDurationMinutes || 0), 0);
+  const totalActualMinutes = visibleStudyRecords.reduce((s, r) => s + r.actualDurationMinutes, 0);
   const overallTimeRate = totalPlannedMinutes > 0 
     ? Math.round((totalActualMinutes / totalPlannedMinutes) * 100) 
     : 0;
 
-  const completedTasksCount = dailyTasks.filter((t) => t.isCompleted).length;
-  const overallTaskRate = dailyTasks.length > 0 
-    ? Math.round((completedTasksCount / dailyTasks.length) * 100) 
+  const completedTasksCount = visibleTasks.filter((t) => t.isCompleted).length;
+  const overallTaskRate = visibleTasks.length > 0
+    ? Math.round((completedTasksCount / visibleTasks.length) * 100)
     : 0;
 
   // Overdue incomplete tasks
-  const overdueTasks = dailyTasks.filter((t) => !t.isCompleted && t.taskDate <= '2026-09-01');
+  const overdueTasks = visibleTasks.filter((t) => !t.isCompleted && t.taskDate <= '2026-09-01');
   const questionDataMessage = totalPlannedQuestions === 0
     ? 'Henüz hedef tanımlanmamış'
     : totalActualQuestions === 0
@@ -166,7 +177,7 @@ export const TeacherReports: React.FC<TeacherReportsProps> = ({ onSelectStudent 
               <span className="text-xs text-slate-400 ml-1">tamamlanan</span>
             </div>
             <div className="text-right">
-              <span className="text-sm font-semibold text-slate-500">Toplam: {dailyTasks.length}</span>
+              <span className="text-sm font-semibold text-slate-500">Toplam: {visibleTasks.length}</span>
             </div>
           </div>
           <div className="w-full bg-slate-100 h-2 rounded-full overflow-hidden">
@@ -190,7 +201,7 @@ export const TeacherReports: React.FC<TeacherReportsProps> = ({ onSelectStudent 
           </div>
 
           <div className="divide-y divide-slate-100">
-            {studentProfiles.map((student) => {
+            {visibleStudents.map((student) => {
               const user = users.find((u) => u.id === student.userId);
               const summary = getStudentSummary(student.id);
 
@@ -261,7 +272,7 @@ export const TeacherReports: React.FC<TeacherReportsProps> = ({ onSelectStudent 
               </div>
             ) : (
               overdueTasks.map((t) => {
-                const student = studentProfiles.find((s) => s.id === t.studentId);
+                const student = visibleStudents.find((s) => s.id === t.studentId);
                 const user = users.find((u) => u.id === student?.userId);
                 const sub = subjects.find((s) => s.id === t.subjectId);
 

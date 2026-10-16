@@ -35,7 +35,7 @@ describe('teacher homework ordering', () => {
       resources: [],
       subjects: [],
       teacherProfiles: [{id: 'teacher', userId: 'teacher-user'}],
-      getTeacherAssignedResources: () => [],
+      getTeacherVisibleTasks: () => tasks,
       getTaskRealization: (id: string) => ({
         verificationStatus: statuses[id],
         actualQuestions: id === 'pending-first' ? 10 : 0,

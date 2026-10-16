@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import { TaskModal } from './TaskModal';
 import { DailyTask } from '../../types';
+import {canTeacherAssignResourceToStudent, createTeacherLibraryAccess} from '../../utils/teacherLibraryVisibility';
 import {
   getLocalToday,
   getMondayOfWeek,
@@ -41,6 +42,9 @@ export const WeeklyPlanner: React.FC<WeeklyPlannerProps> = ({ initialStudentId }
     subjects,
     resources,
     teacherProfiles,
+    teacherClassRelations,
+    classResourceAssignments,
+    teacherStudentRelations,
     currentUser,
     deleteDailyTask,
     addDailyTask,
@@ -53,9 +57,23 @@ export const WeeklyPlanner: React.FC<WeeklyPlannerProps> = ({ initialStudentId }
     verifyDailyTask,
     rejectDailyTask,
     canTeacherAccessTask,
-    canTeacherAccessResource,
     weeklyPlans
   } = useApp();
+  const currentTeacherProfile = teacherProfiles.find((profile) => profile.userId === currentUser.id);
+  const teacherLibraryAccess = currentUser.role === 'TEACHER'
+    ? createTeacherLibraryAccess({
+      teacher: currentUser,
+      teacherProfile: currentTeacherProfile,
+      resources,
+      classes,
+      teacherClassRelations,
+      classResourceAssignments,
+      studentProfiles,
+      users,
+      studentResources,
+      teacherStudentRelations,
+    })
+    : undefined;
 
   const accessibleStudents = currentUser.role === 'TEACHER'
     ? getTeacherStudents(currentUser.id)
@@ -63,7 +81,7 @@ export const WeeklyPlanner: React.FC<WeeklyPlannerProps> = ({ initialStudentId }
 
   // Only show resources authorized for this teacher
   const allowedWizardResources = currentUser.role === 'TEACHER'
-    ? resources.filter((r) => canTeacherAccessResource(currentUser.id, r.id))
+    ? teacherLibraryAccess?.resources ?? []
     : resources.filter((r) => !r.isArchived && r.status !== 'ARCHIVED');
 
   const [selectedStudentId, setSelectedStudentId] = useState<string>(() => {
@@ -72,6 +90,18 @@ export const WeeklyPlanner: React.FC<WeeklyPlannerProps> = ({ initialStudentId }
     }
     return accessibleStudents[0]?.id || '';
   });
+  const wizardResourcesForSelectedStudent = currentUser.role === 'TEACHER'
+    ? allowedWizardResources.filter((resource) =>
+      Boolean(teacherLibraryAccess
+        && canTeacherAssignResourceToStudent(teacherLibraryAccess, resource.id, selectedStudentId))
+    )
+    : allowedWizardResources;
+  const getActiveStudentResource = (resourceId: string) => studentResources.find((assignment) =>
+    assignment.studentId === selectedStudentId
+    && assignment.resourceId === resourceId
+    && assignment.status === 'ACTIVE'
+    && assignment.isActive !== false
+  );
 
   // Week navigation state (defaults to simulation week 2026-08-31)
   const [currentWeekStart, setCurrentWeekStart] = useState<string>(getMondayOfWeek(getLocalToday()));
@@ -110,15 +140,21 @@ export const WeeklyPlanner: React.FC<WeeklyPlannerProps> = ({ initialStudentId }
   // Handle opening wizard with auto-detected student scope
   const handleOpenWizard = () => {
     setWizardError('');
+    if (currentUser.role === 'TEACHER' && wizardResourcesForSelectedStudent.length === 0) {
+      setWizardError('Bu öğrenciye atanmış etkin kaynak bulunamadı.');
+      return;
+    }
     const studentAssigned = studentResources.filter(
       (sr) => sr.studentId === selectedStudentId &&
         sr.status === 'ACTIVE' &&
-        (currentUser.role !== 'TEACHER' || canTeacherAccessResource(currentUser.id, sr.resourceId))
+        sr.isActive !== false
+        && (currentUser.role !== 'TEACHER' || Boolean(teacherLibraryAccess
+          && canTeacherAssignResourceToStudent(teacherLibraryAccess, sr.resourceId, selectedStudentId)))
     );
 
-    let targetResId = allowedWizardResources.some((r) => r.id === wizardResource)
+    let targetResId = wizardResourcesForSelectedStudent.some((r) => r.id === wizardResource)
       ? wizardResource
-      : (allowedWizardResources[0]?.id || '');
+      : (wizardResourcesForSelectedStudent[0]?.id || '');
     let targetStart = 60;
     let targetEnd = 91;
 
@@ -133,7 +169,7 @@ export const WeeklyPlanner: React.FC<WeeklyPlannerProps> = ({ initialStudentId }
         targetEnd = studentAssigned[0].assignedEndPage;
       }
     } else {
-      const res = allowedWizardResources.find((r) => r.id === targetResId);
+      const res = wizardResourcesForSelectedStudent.find((r) => r.id === targetResId);
       if (res) {
         targetStart = res.startPage || 1;
         targetEnd = res.endPage || res.totalPages || 100;
@@ -149,9 +185,7 @@ export const WeeklyPlanner: React.FC<WeeklyPlannerProps> = ({ initialStudentId }
   const handleWizardResourceChange = (resId: string) => {
     setWizardResource(resId);
     setWizardError('');
-    const assigned = studentResources.find(
-      (sr) => sr.studentId === selectedStudentId && sr.resourceId === resId
-    );
+    const assigned = getActiveStudentResource(resId);
     if (assigned) {
       setWizardStartPage(assigned.assignedStartPage);
       setWizardEndPage(assigned.assignedEndPage);
@@ -200,8 +234,6 @@ export const WeeklyPlanner: React.FC<WeeklyPlannerProps> = ({ initialStudentId }
       setCopyError(err.message || 'Görev kopyalanırken bir hata oluştu.');
     }
   };
-
-  const currentTeacherProfile = teacherProfiles.find((tp) => tp.userId === currentUser.id);
 
   // Dynamic week days based on currentWeekStart
   const weekDays = React.useMemo(() => getWeekDates(currentWeekStart), [currentWeekStart]);
@@ -271,9 +303,7 @@ export const WeeklyPlanner: React.FC<WeeklyPlannerProps> = ({ initialStudentId }
 
     try {
       const res = resources.find((r) => r.id === wizardResource);
-      const studentRes = studentResources.find(
-        (sr) => sr.studentId === selectedStudentId && sr.resourceId === wizardResource
-      );
+      const studentRes = getActiveStudentResource(wizardResource);
 
       // If resource is not assigned to student yet, assign it
       if (!studentRes) {
@@ -840,9 +870,7 @@ export const WeeklyPlanner: React.FC<WeeklyPlannerProps> = ({ initialStudentId }
                 <div className="flex items-center justify-between mb-1">
                   <label className="font-semibold text-slate-700">Kaynak Kitap</label>
                   {(() => {
-                    const assigned = studentResources.find(
-                      (sr) => sr.studentId === selectedStudentId && sr.resourceId === wizardResource
-                    );
+                    const assigned = getActiveStudentResource(wizardResource);
                     if (assigned) {
                       return (
                         <span className="text-[11px] font-semibold text-indigo-600 bg-indigo-50 px-2 py-0.5 rounded-md border border-indigo-100">
@@ -862,9 +890,12 @@ export const WeeklyPlanner: React.FC<WeeklyPlannerProps> = ({ initialStudentId }
                   onChange={(e) => handleWizardResourceChange(e.target.value)}
                   className="w-full px-3 py-2 border border-slate-200 rounded-xl text-xs font-semibold text-slate-800"
                 >
-                  {allowedWizardResources.map((r) => {
+                  {wizardResourcesForSelectedStudent.map((r) => {
                     const isAssigned = studentResources.some(
-                      (sr) => sr.studentId === selectedStudentId && sr.resourceId === r.id && sr.status === 'ACTIVE'
+                      (sr) => sr.studentId === selectedStudentId
+                        && sr.resourceId === r.id
+                        && sr.status === 'ACTIVE'
+                        && sr.isActive !== false
                     );
                     return (
                       <option key={r.id} value={r.id}>
@@ -877,9 +908,7 @@ export const WeeklyPlanner: React.FC<WeeklyPlannerProps> = ({ initialStudentId }
 
               {/* Scope helper / Auto-expand options */}
               {(() => {
-                const assigned = studentResources.find(
-                  (sr) => sr.studentId === selectedStudentId && sr.resourceId === wizardResource
-                );
+                const assigned = getActiveStudentResource(wizardResource);
                 if (assigned) {
                   const isOutOfScope = wizardStartPage < assigned.assignedStartPage || wizardEndPage > assigned.assignedEndPage;
                   return (

@@ -2711,33 +2711,22 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
 
     if (effectiveUser.role === 'TEACHER') {
-      if (res.isArchived || res.status === 'ARCHIVED') {
-        return false;
-      }
       const teacherProfile = tp || teacherProfiles.find((t) => t.userId === effectiveUser.id);
       if (!teacherProfile) return false;
 
-      // Branş dışı görünürlük yalnızca öğretmenin özel öğrencisine atanmış kaynaklarla sınırlıdır.
-      if (teacherProfile.branchSubjectId !== res.subjectId) {
-        const privateStudentAccess = createTeacherLibraryAccess({
-          teacher: effectiveUser,
-          teacherProfile,
-          resources,
-          classes,
-          teacherClassRelations,
-          classResourceAssignments,
-          studentProfiles,
-          users,
-          studentResources,
-          teacherStudentRelations,
-        });
-        return privateStudentAccess.resources.some((resource) => resource.id === res.id);
-      }
-
-      // Teacher-resource assignments are legacy metadata, not an additional
-      // authorization requirement. Branch and organization isolation remain
-      // enforced above.
-      return teacherProfile.branchSubjectId === res.subjectId;
+      const teacherLibraryAccess = createTeacherLibraryAccess({
+        teacher: effectiveUser,
+        teacherProfile,
+        resources,
+        classes,
+        teacherClassRelations,
+        classResourceAssignments,
+        studentProfiles,
+        users,
+        studentResources,
+        teacherStudentRelations,
+      });
+      return teacherLibraryAccess.resources.some((resource) => resource.id === res.id);
     }
 
     return false;
@@ -2790,7 +2779,20 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       }
 
       if (task.resourceId) {
-        if (!canTeacherAccessResource(effectiveUser.id, task.resourceId)) {
+        const teacherProfile = tp || teacherProfiles.find((profile) => profile.userId === effectiveUser.id);
+        const teacherLibraryAccess = createTeacherLibraryAccess({
+          teacher: effectiveUser,
+          teacherProfile,
+          resources,
+          classes,
+          teacherClassRelations,
+          classResourceAssignments,
+          studentProfiles,
+          users,
+          studentResources,
+          teacherStudentRelations,
+        });
+        if (!canTeacherAssignResourceToStudent(teacherLibraryAccess, task.resourceId, task.studentId)) {
           return false;
         }
       }
@@ -2859,7 +2861,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
     // My tasks strictly isolated to this teacher
     const myTasks = dailyTasks.filter(
-      (t) => t.teacherId === teacherProfile.id && !t.isDeleted
+      (task) => task.teacherId === teacherProfile.id
+        && !task.isDeleted
+        && canTeacherAccessTask(effectiveUser.id, task.id)
     );
 
     const myStudents = getTeacherStudents(effectiveUser.id);
@@ -3250,19 +3254,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const tp = teacherProfiles.find((t) => t.userId === teacherUserId);
     if (!tp) return [];
 
-    const taughtSubjectIds = teacherClassRelations
-      .filter((tcr) => tcr.teacherId === tp.id)
-      .map((tcr) => tcr.subjectId);
-
-    if (tp.branchSubjectId && !taughtSubjectIds.includes(tp.branchSubjectId)) {
-      taughtSubjectIds.push(tp.branchSubjectId);
-    }
-
-    return subjects.filter(
-      (s) =>
-        taughtSubjectIds.includes(s.id) ||
-        (tp.branch && s.name.toLowerCase().includes(tp.branch.toLowerCase()))
-    );
+    return subjects.filter((subject) => subject.id === tp.branchSubjectId);
   };
 
   const canTeacherAssignSubject = (teacherUserId: string, subjectId: string): boolean => {
@@ -4738,9 +4730,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       .filter((tcr) =>
         tcr.teacherId === tp.id
         && tcr.isActive !== false
+        && tcr.subjectId === tp.branchSubjectId
         && organizationIdsMatch(tcr.organizationId, organizationId)
         && classes.some((classItem) =>
           classItem.id === tcr.classId
+          && classItem.isActive !== false
           && organizationIdsMatch(classItem.organizationId, organizationId)
         )
       )
@@ -4790,11 +4784,21 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const tp = teacherProfiles.find((t) => t.userId === teacherUserId);
     if (!tp) return [];
 
+    const organizationId = resolveWriteOrganizationId(user.organizationId ?? tp.organizationId);
     const taughtClassIds = teacherClassRelations
-      .filter((tcr) => tcr.teacherId === tp.id)
+      .filter((tcr) =>
+        tcr.teacherId === tp.id
+        && tcr.isActive !== false
+        && tcr.subjectId === tp.branchSubjectId
+        && organizationIdsMatch(tcr.organizationId, organizationId)
+      )
       .map((tcr) => tcr.classId);
 
-    return classes.filter((c) => taughtClassIds.includes(c.id));
+    return classes.filter((classItem) =>
+      taughtClassIds.includes(classItem.id)
+      && classItem.isActive !== false
+      && organizationIdsMatch(classItem.organizationId, organizationId)
+    );
   };
 
   const canTeacherAccessStudent = (teacherUserId: string, studentId: string): boolean => {

@@ -34,6 +34,7 @@ describe('single-resource deletion contract', () => {
     expect(view).toContain('title="Kaynağı Düzenle"');
     expect(view).toContain('title="Kaynağı Sil"');
     expect(view).toContain("currentUser.role === 'TEACHER'");
-    expect(view).toContain('getTeacherLibraryResources');
+    expect(view).toContain('createTeacherLibraryAccess');
+    expect(view).toContain('teacherLibraryAccess?.resources');
   });
 });

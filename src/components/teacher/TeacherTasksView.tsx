@@ -27,13 +27,11 @@ interface TeacherTasksViewProps {
 export const TeacherTasksView: React.FC<TeacherTasksViewProps> = ({ onSelectStudent }) => {
   const { 
     currentUser, 
-    dailyTasks, 
     studentProfiles, 
     users, 
     resources, 
     subjects,
-    teacherProfiles,
-    getTeacherAssignedResources,
+    getTeacherVisibleTasks,
     getTaskRealization,
     verifyDailyTask,
     rejectDailyTask,
@@ -42,8 +40,6 @@ export const TeacherTasksView: React.FC<TeacherTasksViewProps> = ({ onSelectStud
     studyRecords,
     classes
   } = useApp();
-
-  const currentTeacherProfile = teacherProfiles.find((tp) => tp.userId === currentUser.id);
 
   // Filters state
   const [activeFilter, setActiveFilter] = useState<
@@ -65,11 +61,7 @@ export const TeacherTasksView: React.FC<TeacherTasksViewProps> = ({ onSelectStud
   const myStudents = getTeacherStudents(currentUser.id);
 
   // Strictly isolated tasks: only tasks created by this teacher
-  const myTasks = useMemo(() => {
-    return dailyTasks.filter(
-      (t) => t.teacherId === (currentTeacherProfile?.id || 'tp-ahmet') && !t.isDeleted
-    );
-  }, [dailyTasks, currentTeacherProfile]);
+  const myTasks = getTeacherVisibleTasks(currentUser.id).filter((task) => !task.isDeleted);
 
   // Tab counts
   const counts = useMemo(() => {
