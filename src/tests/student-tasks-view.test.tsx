@@ -44,4 +44,38 @@ describe('student homework list', () => {
     expect(html.match(/Ödevi Yaptım/g)).toHaveLength(3);
     expect(html).toContain('>Tamamlandı</span>');
   });
+
+  it('shows a homework page range only once when the description already contains it', () => {
+    state.value = {
+      currentUser: {id: 'student-user', role: 'STUDENT'},
+      studentProfiles: [{id: 'student', userId: 'student-user'}],
+      dailyTasks: [{
+        id: 'pages',
+        studentId: 'student',
+        subjectId: 'subject',
+        taskDate: '2026-10-16',
+        startDate: '2026-10-16',
+        dueDate: '2026-10-17',
+        startPage: 10,
+        endPage: 15,
+        description: 'Sayfa 10 - 15',
+        isCompleted: false,
+        createdAt: '',
+      }],
+      resources: [],
+      subjects: [{id: 'subject', name: 'Matematik', colorHex: '#10B981'}],
+      getTaskRealization: () => ({
+        verificationStatus: 'PENDING',
+        actualQuestions: 0,
+        actualMinutes: 0,
+      }),
+      isTaskActiveOnDate: () => true,
+      isTaskOverdue: () => false,
+    };
+
+    const html = renderToStaticMarkup(<StudentTasksView />);
+
+    expect(html.match(/Sayfa 10 - 15/g)).toHaveLength(1);
+    expect(html).not.toContain('📖 Sayfa:');
+  });
 });

@@ -18,7 +18,6 @@ interface HomeTileGridProps {
 export const HomeTileGrid: React.FC<HomeTileGridProps> = ({subtitle, items, onNavigate}) => (
   <section className="tarhan-home-hub" aria-label="Tarhan360 ana menüsü">
     <div className="tarhan-home-wordmark">
-      <span className="tarhan-eyebrow">BAŞAKŞEHİR TARHAN KOLEJİ</span>
       <h1>Tarhan360</h1>
       <p>{subtitle}</p>
     </div>

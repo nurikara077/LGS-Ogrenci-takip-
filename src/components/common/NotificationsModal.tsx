@@ -1,6 +1,7 @@
 import React from 'react';
 import { useApp } from '../../context/AppContext';
 import { X, Bell } from 'lucide-react';
+import {groupNotificationsForDisplay} from '../../utils/notificationDisplay';
 
 interface NotificationsModalProps {
   isOpen: boolean;
@@ -8,11 +9,12 @@ interface NotificationsModalProps {
 }
 
 export const NotificationsModal: React.FC<NotificationsModalProps> = ({ isOpen, onClose }) => {
-  const { notifications, currentUser, markNotificationAsRead } = useApp();
+  const { notifications, currentUser, markNotificationsAsRead } = useApp();
 
   if (!isOpen) return null;
 
   const myNotifications = notifications.filter((n) => n.userId === currentUser.id);
+  const notificationGroups = groupNotificationsForDisplay(myNotifications);
 
   return (
     <div className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4">
@@ -24,7 +26,7 @@ export const NotificationsModal: React.FC<NotificationsModalProps> = ({ isOpen, 
             </div>
             <div>
               <h3 className="font-bold text-slate-900 text-sm">Bildirimler</h3>
-              <p className="text-[11px] text-slate-500">{myNotifications.length} bildirim</p>
+              <p className="text-[11px] text-slate-500">{notificationGroups.length} bildirim</p>
             </div>
           </div>
           <button onClick={onClose} className="p-1 text-slate-400 hover:text-slate-600 rounded-lg">
@@ -33,22 +35,29 @@ export const NotificationsModal: React.FC<NotificationsModalProps> = ({ isOpen, 
         </div>
 
         <div className="divide-y divide-slate-100 overflow-y-auto flex-1">
-          {myNotifications.length === 0 ? (
+          {notificationGroups.length === 0 ? (
             <div className="p-8 text-center text-xs text-slate-400">
               Henüz yeni bir bildiriminiz bulunmuyor.
             </div>
           ) : (
-            myNotifications.map((notif) => (
+            notificationGroups.map(({items, latest: notif}) => (
               <div
                 key={notif.id}
-                onClick={() => markNotificationAsRead(notif.id)}
+                onClick={() => void markNotificationsAsRead(items
+                  .filter((item) => !item.isRead)
+                  .map((item) => item.id))}
                 className={`p-4 transition-colors cursor-pointer text-xs ${
-                  notif.isRead ? 'bg-white hover:bg-slate-50 opacity-75' : 'bg-blue-50/50 hover:bg-blue-50'
+                  items.every((item) => item.isRead) ? 'bg-white hover:bg-slate-50 opacity-75' : 'bg-blue-50/50 hover:bg-blue-50'
                 }`}
               >
                 <div className="flex items-start justify-between gap-2">
                   <span className="font-bold text-slate-900">{notif.title}</span>
-                  {!notif.isRead && (
+                  {items.length > 1 && (
+                    <span className="shrink-0 rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-600">
+                      {items.length} tekrar
+                    </span>
+                  )}
+                  {items.some((item) => !item.isRead) && (
                     <span className="w-2 h-2 rounded-full bg-blue-600 shrink-0 mt-1" />
                   )}
                 </div>

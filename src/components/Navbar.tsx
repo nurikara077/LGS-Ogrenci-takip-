@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import { getLocalToday } from '../utils/dateUtils';
 import { QuickSwitchModal } from './common/QuickSwitchModal';
+import {groupNotificationsForDisplay} from '../utils/notificationDisplay';
 
 interface NavbarProps {
   activeTab: string;
@@ -72,7 +73,9 @@ export const Navbar: React.FC<NavbarProps> = ({ activeTab, setActiveTab, onOpenN
       : 'admin-dashboard';
   const isHomeTab = activeTab === homeTab;
 
-  const unreadNotifs = notifications.filter((n) => n.userId === currentUser.id && !n.isRead).length;
+  const unreadNotifs = groupNotificationsForDisplay(
+    notifications.filter((notification) => notification.userId === currentUser.id),
+  ).filter((group) => group.items.some((notification) => !notification.isRead)).length;
 
   const currentStudent = studentProfiles.find((sp) => sp.userId === currentUser.id);
   const overdueCount = currentUser.role === 'STUDENT' && currentStudent
