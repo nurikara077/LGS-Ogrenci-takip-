@@ -1,6 +1,7 @@
 import {describe, expect, it} from 'vitest';
 import type {DailyTask, Resource, ResourceTopic} from '../types.js';
 import {
+  buildResourceHomeworkMatrix,
   formatPageRanges,
   getResourceHomeworkChartData,
   getResourceHomeworkCoverage,
@@ -36,6 +37,24 @@ const task = (studentId: string, startPage: number, endPage: number, overrides: 
 });
 
 describe('getResourceHomeworkCoverage', () => {
+  it('builds one compact matrix cell per page for normal-sized books', () => {
+    expect(buildResourceHomeworkMatrix(9, 12, [9, 11])).toEqual([
+      {startPage: 9, endPage: 9, assignedPageCount: 1},
+      {startPage: 10, endPage: 10, assignedPageCount: 0},
+      {startPage: 11, endPage: 11, assignedPageCount: 1},
+      {startPage: 12, endPage: 12, assignedPageCount: 0},
+    ]);
+  });
+
+  it('groups very long books without losing assigned-page counts', () => {
+    const cells = buildResourceHomeworkMatrix(1, 1000, [1, 2, 500, 999, 1000], 100);
+
+    expect(cells).toHaveLength(100);
+    expect(cells.reduce((total, cell) => total + cell.assignedPageCount, 0)).toBe(5);
+    expect(cells[0]).toEqual({startPage: 1, endPage: 10, assignedPageCount: 2});
+    expect(cells.at(-1)).toEqual({startPage: 991, endPage: 1000, assignedPageCount: 2});
+  });
+
   it('keeps homework page coverage separate for each student', () => {
     const tasks = [task('student-1', 1, 5), task('student-2', 10, 15)];
 

@@ -61,10 +61,10 @@ describe('resource header sticky behavior', () => {
     expect(resourceView).toContain('value={selectedSubjectFilter}');
     expect(resourceView).toContain('<option value="ALL">Tümü ({visibleResources.length})</option>');
     expect(resourceView).not.toContain("onClick={() => setSelectedSubjectFilter('ALL')}");
-    expect(resourceView).toContain('getResourceCardHomeworkSummaries(res)');
-    expect(resourceView).toContain("summary.type === 'CLASS'");
-    expect(resourceView).toContain('{summary.assignedPageCount} sayfa · %{summary.percentage}');
-    expect(resourceView).toContain('role="progressbar"');
+    expect(resourceView).toContain('getResourceCardHomeworkMatrix(res)');
+    expect(resourceView).toContain('Ödev verilen sayfalar');
+    expect(resourceView).toContain("gridTemplateColumns: 'repeat(44, minmax(0, 1fr))'");
+    expect(resourceView).toContain('Mavi hücreler ödev verilen sayfaları gösterir.');
     expect(resourceView.slice(0, layoutStart)).not.toContain('aria-label="Derse göre kaynakları filtrele"');
     expect(studentSidebarStart).toBeGreaterThan(-1);
     expect(studentTitleIndex).toBeLessThan(studentGroupsIndex);
