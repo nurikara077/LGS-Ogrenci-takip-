@@ -22,6 +22,19 @@ describe('resource header sticky behavior', () => {
     expect(studentResourceView).not.toContain('Kaynak Kitaplarım');
     expect(studentResourceView).toContain('className="tarhan-resource-sticky-bar"');
     expect(studentResourceView).toContain('className="tarhan-resource-page max-w-7xl mx-auto space-y-6"');
+    expect(studentResourceView.indexOf('aria-label="Kaynak kitaplarda ara"'))
+      .toBeLessThan(studentResourceView.indexOf('className="tarhan-student-resource-layout'));
+    expect(studentResourceView).toContain('className="tarhan-student-resource-detail');
+  });
+
+  it('keeps resource search fixed while the student book list and details scroll independently on desktop', () => {
+    expect(studentResourceView).toContain('<div className="tarhan-resource-sticky-bar">');
+    expect(studentResourceView).toContain('className="tarhan-student-resource-list');
+    expect(styles).toMatch(/\.tarhan-resource-page \.tarhan-student-resource-sidebar,\s*\.tarhan-resource-page \.tarhan-student-resource-detail/);
+    expect(styles).toMatch(/height: calc\(100dvh - var\(--tarhan-nav-height, var\(--tarhan-nav-sticky-offset\)\) - var\(--tarhan-resource-header-height\) - 1rem\);/);
+    expect(styles).toMatch(/\.tarhan-resource-page \.tarhan-student-resource-sidebar \{\s*display: flex;\s*flex-direction: column;\s*overflow: hidden;/);
+    expect(styles).toContain('.tarhan-resource-page .tarhan-student-resource-detail { overflow-y: auto; }');
+    expect(styles).toMatch(/\.tarhan-resource-page \.tarhan-student-resource-list \{\s*min-height: 0;\s*flex: 1 1 auto;\s*overflow-y: auto;/);
   });
 
   it('puts the home destination in the navigation for all roles', () => {
