@@ -37,16 +37,25 @@ describe('resource header sticky behavior', () => {
     expect(styles).toMatch(/\.tarhan-resource-page \.tarhan-student-resource-list \{\s*min-height: 0;\s*flex: 1 1 auto;\s*overflow-y: auto;/);
   });
 
-  it('pins teacher and administrator resource search above independently scrolling results and details', () => {
-    const searchIndex = resourceView.indexOf('aria-label="Kaynak kitaplarda ara"');
-    const layoutIndex = resourceView.indexOf('className="tarhan-resource-layout');
+  it('places search directly above the resource heading and subject groups in the left panel', () => {
+    const sidebarStart = resourceView.indexOf('className="tarhan-resource-sidebar');
+    const searchIndex = resourceView.indexOf('aria-label="Kaynak kitaplarda ara"', sidebarStart);
+    const titleIndex = resourceView.indexOf('>Kaynaklar</h2>', sidebarStart);
+    const groupsIndex = resourceView.indexOf('aria-label="Derse göre kaynakları filtrele"', sidebarStart);
+    const listIndex = resourceView.indexOf('className="tarhan-resource-list', sidebarStart);
+    const layoutStart = resourceView.indexOf('className={`tarhan-resource-layout');
 
-    expect(resourceView).toContain('className="tarhan-resource-header');
-    expect(resourceView).toContain("{currentUser.role !== 'TEACHER' && (");
-    expect(searchIndex).toBeGreaterThan(-1);
-    expect(searchIndex).toBeLessThan(layoutIndex);
+    expect(sidebarStart).toBeGreaterThan(-1);
+    expect(searchIndex).toBeGreaterThan(sidebarStart);
+    expect(searchIndex).toBeLessThan(titleIndex);
+    expect(titleIndex).toBeLessThan(groupsIndex);
+    expect(groupsIndex).toBeLessThan(listIndex);
+    expect(resourceView).toContain('visibleResources.length > 1');
+    expect(resourceView).toContain('{group.name} ({group.count})');
+    expect(resourceView.slice(0, layoutStart)).not.toContain('aria-label="Derse göre kaynakları filtrele"');
     expect(resourceView).toContain('className="tarhan-resource-detail');
-    expect(styles).toMatch(/\.tarhan-resource-page \.tarhan-resource-layout \{\s*--tarhan-resource-header-height: 9rem;\s*height: calc/);
+    expect(styles).toMatch(/\.tarhan-resource-page \.tarhan-resource-layout \{\s*--tarhan-resource-header-height: 0rem;\s*height: calc/);
+    expect(styles).toContain('.tarhan-resource-page .tarhan-resource-layout.has-toolbar { --tarhan-resource-header-height: 5rem; }');
     expect(styles).toMatch(/\.tarhan-resource-layout \.tarhan-resource-sidebar \{\s*display: flex;\s*flex-direction: column;\s*height: 100%;/);
     expect(styles).toMatch(/\.tarhan-resource-layout \.tarhan-resource-detail \{\s*height: 100%;/);
   });
@@ -60,16 +69,10 @@ describe('resource header sticky behavior', () => {
     expect(styles).not.toContain('.tarhan-mobile-tabs.is-home');
   });
 
-  it('moves the administrator add-book action into the sticky subject filter row', () => {
-    const filterSectionStart = resourceView.indexOf('className="tarhan-resource-header');
-    const filterSectionEnd = resourceView.indexOf('{/* Main 2-Column Layout */}', filterSectionStart);
-    const filterSection = resourceView.slice(filterSectionStart, filterSectionEnd);
-
+  it('keeps the administrator add-book action in a compact sticky header', () => {
     expect(resourceView).not.toContain('Kaynak Kitap Kütüphanesi');
-    expect(filterSection).toContain('className="tarhan-resource-header');
-    expect(filterSection).toContain('aria-label="Derse göre kaynakları filtrele"');
-    expect(filterSection.indexOf('Derse göre kaynakları filtrele'))
-      .toBeLessThan(filterSection.indexOf('Yeni Kaynak Kitap Ekle'));
+    expect(resourceView).toContain('className="tarhan-resource-header flex justify-end');
+    expect(resourceView).toContain('Yeni Kaynak Kitap Ekle');
   });
 
   it('removes top spacing from every module at desktop, tablet, and phone sizes', () => {

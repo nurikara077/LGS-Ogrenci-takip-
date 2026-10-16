@@ -266,16 +266,21 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({ initialSelectedStu
     ...subjects.filter((subject) => !historySocialSubjects.some((historySubject) => historySubject.id === subject.id)).map((subject) => ({ ...subject, subjectIds: [subject.id] })),
   ];
   const selectedSubjectOption = subjectFilterOptions.find((option) => option.id === selectedSubjectFilter);
+  const resourceSubjectGroups = subjectFilterOptions
+    .map((option) => ({
+      ...option,
+      count: visibleResources.filter((resource) => option.subjectIds.includes(resource.subjectId)).length,
+    }))
+    .filter((option) => option.count > 0);
 
-  const filteredResources = visibleResources.filter((r) => {
+  const searchMatchedResources = visibleResources.filter((r) => {
     const matchesSearch = r.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
       r.publisher.toLowerCase().includes(searchQuery.toLowerCase());
-    if (!matchesSearch) return false;
-    if (currentUser.role !== 'TEACHER'
-      && selectedSubjectFilter !== 'ALL'
-      && !selectedSubjectOption?.subjectIds.includes(r.subjectId)) return false;
-    return true;
+    return matchesSearch;
   });
+  const filteredResources = searchMatchedResources.filter((resource) =>
+    selectedSubjectFilter === 'ALL' || selectedSubjectOption?.subjectIds.includes(resource.subjectId)
+  );
 
   // Handle Add Topic Row in Resource Creation Modal
   const handleAddTopicRow = () => {
@@ -668,70 +673,73 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({ initialSelectedStu
         </div>
       )}
 
-      <div className="tarhan-resource-header bg-white p-4 rounded-2xl border border-slate-200 shadow-xs">
-        {currentUser.role !== 'TEACHER' && (
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex flex-wrap items-center gap-2 flex-1" aria-label="Derse göre kaynakları filtrele">
+      {isInstituteAdmin && (
+        <div className="tarhan-resource-header flex justify-end bg-white p-3 rounded-2xl border border-slate-200 shadow-xs">
+          <button
+            onClick={() => setShowAddModal(true)}
+            className="inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold rounded-xl shadow-xs transition-colors shrink-0"
+          >
+            <Plus className="w-4 h-4" />
+            Yeni Kaynak Kitap Ekle
+          </button>
+        </div>
+      )}
+
+      {/* Main 2-Column Layout */}
+      <div className={`tarhan-resource-layout grid grid-cols-1 lg:grid-cols-12 gap-6${isInstituteAdmin ? ' has-toolbar' : ''}`}>
+        {/* Left Column: Resource List & Filters */}
+        <div className="tarhan-resource-sidebar lg:col-span-4 space-y-4">
+          <label className="relative block shrink-0">
+            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" aria-hidden="true" />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Kitap veya yayıncı ara..."
+              aria-label="Kaynak kitaplarda ara"
+              className="w-full pl-9 pr-3 py-2 bg-white border border-slate-200 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-blue-500"
+            />
+          </label>
+          <div className="flex items-center justify-between px-1 text-xs shrink-0">
+            <h2 className="font-bold text-slate-800">Kaynaklar</h2>
+            <span className="text-slate-500">{filteredResources.length} / {visibleResources.length} kitap</span>
+          </div>
+          {visibleResources.length > 1 && (
+            <div className="flex flex-wrap gap-2 shrink-0" aria-label="Derse göre kaynakları filtrele">
               <button
+                type="button"
                 onClick={() => setSelectedSubjectFilter('ALL')}
                 aria-pressed={selectedSubjectFilter === 'ALL'}
-                className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${selectedSubjectFilter === 'ALL'
-                  ? 'bg-blue-600 text-white'
+                className={`px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-colors ${selectedSubjectFilter === 'ALL'
+                  ? 'bg-slate-900 text-white'
                   : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
                   }`}
               >
                 Tümü ({visibleResources.length})
               </button>
-              {subjectFilterOptions.map((sub) => {
-                const count = visibleResources.filter((resource) => sub.subjectIds.includes(resource.subjectId)).length;
-                return (
-                  <button
-                    key={sub.id}
-                    onClick={() => setSelectedSubjectFilter(sub.id)}
-                    aria-pressed={selectedSubjectFilter === sub.id}
-                    className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors flex items-center gap-1.5 ${selectedSubjectFilter === sub.id
-                      ? 'bg-blue-600 text-white'
-                      : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-                      }`}
-                  >
-                    <span className="w-2 h-2 rounded-full" style={{ backgroundColor: sub.colorHex || '#2563EB' }} />
-                    {sub.name} ({count})
-                  </button>
-                );
-              })}
+              {resourceSubjectGroups.map((group) => (
+                <button
+                  type="button"
+                  key={group.id}
+                  onClick={() => {
+                    setSelectedSubjectFilter(group.id);
+                    const firstMatchingResource = searchMatchedResources.find((resource) =>
+                      group.subjectIds.includes(resource.subjectId)
+                    );
+                    if (firstMatchingResource) setSelectedResource(firstMatchingResource.id);
+                  }}
+                  aria-pressed={selectedSubjectFilter === group.id}
+                  className={`px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-colors inline-flex items-center gap-1.5 ${selectedSubjectFilter === group.id
+                    ? 'bg-slate-900 text-white'
+                    : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                    }`}
+                >
+                  <span className="w-2 h-2 rounded-full" style={{ backgroundColor: group.colorHex || '#2563EB' }} />
+                  {group.name} ({group.count})
+                </button>
+              ))}
             </div>
-            {isInstituteAdmin ? (
-              <button
-                onClick={() => setShowAddModal(true)}
-                className="inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold rounded-xl shadow-xs transition-colors shrink-0"
-              >
-                <Plus className="w-4 h-4" />
-                Yeni Kaynak Kitap Ekle
-              </button>
-            ) : null}
-          </div>
-        )}
-        <div className="relative mt-3">
-          <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" aria-hidden="true" />
-          <input
-            type="text"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Kitap veya yayıncı ara..."
-            aria-label="Kaynak kitaplarda ara"
-            className="w-full pl-9 pr-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-blue-500"
-          />
-        </div>
-      </div>
-
-      {/* Main 2-Column Layout */}
-      <div className="tarhan-resource-layout grid grid-cols-1 lg:grid-cols-12 gap-6">
-        {/* Left Column: Resource List & Filters */}
-        <div className="tarhan-resource-sidebar lg:col-span-4 space-y-4">
-          <div className="flex items-center justify-between px-1 text-xs shrink-0">
-            <h2 className="font-bold text-slate-800">Kaynaklar</h2>
-            <span className="text-slate-500">{filteredResources.length} / {visibleResources.length} kitap</span>
-          </div>
+          )}
           {/* Resource Cards */}
           <div className="tarhan-resource-list space-y-2.5 lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:pr-1">
             {filteredResources.length === 0 ? (
