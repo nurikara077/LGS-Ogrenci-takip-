@@ -98,9 +98,11 @@ export const TeacherReports: React.FC<TeacherReportsProps> = ({ onSelectStudent 
         <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs space-y-3">
           <div className="flex items-center justify-between text-xs font-semibold text-slate-500 uppercase">
             <span>Soru Başarısı</span>
-            <span className="text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded font-bold">
-              {questionDataMessage || `%${overallQuestionRate}`}
-            </span>
+            {!questionDataMessage && (
+              <span className="text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded font-bold">
+                %{overallQuestionRate}
+              </span>
+            )}
           </div>
           <div className="flex items-baseline justify-between">
             <div>
@@ -217,30 +219,26 @@ export const TeacherReports: React.FC<TeacherReportsProps> = ({ onSelectStudent 
                   </div>
 
                   <div className="flex items-center gap-4">
-                    <div className="text-right">
-                      <div className="text-xs font-bold text-slate-800 flex items-center justify-end gap-1">
-                        <span>
-                          {summary.plannedQuestions === 0
-                            ? 'Henüz hedef tanımlanmamış'
-                            : summary.actualQuestions === 0
-                              ? 'Henüz çalışma kaydı yok'
-                              : `${summary.questionDisplayText} Soru`}
-                        </span>
-                        {summary.isQuestionOverTarget && (
-                          <span className="text-[10px] text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded border border-emerald-200 font-bold">
-                            {summary.questionExtraBadgeText}
-                          </span>
-                        )}
+                    {summary.plannedQuestions > 0 && summary.actualQuestions > 0 && (
+                      <div className="text-right">
+                        <div className="text-xs font-bold text-slate-800 flex items-center justify-end gap-1">
+                          <span>{summary.questionDisplayText} Soru</span>
+                          {summary.isQuestionOverTarget && (
+                            <span className="text-[10px] text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded border border-emerald-200 font-bold">
+                              {summary.questionExtraBadgeText}
+                            </span>
+                          )}
+                        </div>
+                        <div className="w-24 bg-slate-100 h-1.5 rounded-full mt-1.5 overflow-hidden">
+                          <div
+                            className={`h-full rounded-full ${
+                              summary.questionSuccessRate >= 80 ? 'bg-emerald-500' : 'bg-amber-500'
+                            }`}
+                            style={{ width: `${summary.displayQuestionSuccessRate}%` }}
+                          />
+                        </div>
                       </div>
-                      <div className="w-24 bg-slate-100 h-1.5 rounded-full mt-1.5 overflow-hidden">
-                        <div
-                          className={`h-full rounded-full ${
-                            summary.questionSuccessRate >= 80 ? 'bg-emerald-500' : 'bg-amber-500'
-                          }`}
-                          style={{ width: `${summary.displayQuestionSuccessRate}%` }}
-                        />
-                      </div>
-                    </div>
+                    )}
                     <ArrowUpRight className="w-4 h-4 text-slate-400" />
                   </div>
                 </div>
