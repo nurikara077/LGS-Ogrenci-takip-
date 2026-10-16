@@ -36,6 +36,15 @@ export type ResourceHomeworkClassChartRow = {
   totalBookPages: number;
 };
 
+export type ResourceHomeworkTargetSummary = {
+  id: string;
+  type: 'CLASS' | 'STUDENT';
+  name: string;
+  assignedPageCount: number;
+  totalBookPages: number;
+  percentage: number;
+};
+
 export function getResourceHomeworkChartData(
   resource: Resource,
   tasks: DailyTask[],
@@ -116,6 +125,49 @@ export function getResourceHomeworkChartData(
   });
 
   return {classData, studentData};
+}
+
+export function getResourceHomeworkTargetSummaries(
+  resource: Resource,
+  tasks: DailyTask[],
+  topics: ResourceTopic[],
+  students: ResourceHomeworkChartStudent[],
+  assignedClasses: {id: string; name: string}[],
+  individualStudentIds: string[],
+): ResourceHomeworkTargetSummary[] {
+  const {classData, studentData} = getResourceHomeworkChartData(
+    resource,
+    tasks,
+    topics,
+    students,
+    assignedClasses,
+    individualStudentIds,
+  );
+  const individualStudentIdSet = new Set(individualStudentIds);
+  const classSummaries = classData
+    .filter((item) => item.distinctPageCount > 0)
+    .map((item): ResourceHomeworkTargetSummary => ({
+      id: item.id,
+      type: 'CLASS',
+      name: item.name,
+      assignedPageCount: item.distinctPageCount,
+      totalBookPages: item.totalBookPages,
+      percentage: item.totalBookPages
+        ? Math.min(100, Math.round(item.distinctPageCount / item.totalBookPages * 100))
+        : 0,
+    }));
+  const studentSummaries = studentData
+    .filter((item) => individualStudentIdSet.has(item.id) && item.assignedPageCount > 0)
+    .map((item): ResourceHomeworkTargetSummary => ({
+      id: item.id,
+      type: 'STUDENT',
+      name: item.name,
+      assignedPageCount: item.assignedPageCount,
+      totalBookPages: item.totalBookPages,
+      percentage: item.percentage,
+    }));
+
+  return [...classSummaries, ...studentSummaries];
 }
 
 export function getResourceHomeworkCoverage(

@@ -27,7 +27,11 @@ import { ClassResourceAssignment, Resource, ResourceDeletionPreview, ResourceTop
 import { isResourceVisibleForOrganization, organizationIdsMatch } from '../../utils/organizationUtils';
 import { canTeacherAssignResourceToStudent, createTeacherLibraryAccess } from '../../utils/teacherLibraryVisibility';
 import {resolveResourcePageRange} from '../../utils/resourcePageRange';
-import {formatPageRanges, getResourceHomeworkCoverage} from '../../utils/resourceHomeworkCoverage';
+import {
+  formatPageRanges,
+  getResourceHomeworkCoverage,
+  getResourceHomeworkTargetSummaries,
+} from '../../utils/resourceHomeworkCoverage';
 import {getResourceDisplayName, getResourceDisplayTitle, getResourcePublisherLabel} from '../../utils/resourceDisplay';
 
 interface ResourcesViewProps {
@@ -284,6 +288,54 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({ initialSelectedStu
   const filteredResources = visibleResources.filter((resource) =>
     selectedSubjectFilter === 'ALL' || selectedSubjectOption?.subjectIds.includes(resource.subjectId)
   );
+
+  const getResourceCardHomeworkSummaries = (resource: Resource) => {
+    const assignments = getVisibleResourceAssignments(resource.id);
+    const assignedClasses = Array.from(new Map<string, {id: string; name: string}>(assignments.classAssignments.map((assignment) => [
+      assignment.classId,
+      {
+        id: assignment.classId,
+        name: classes.find((item) => item.id === assignment.classId)?.name || assignment.classId,
+      },
+    ])).values());
+    const assignedClassIds = new Set(assignedClasses.map((item) => item.id));
+    const individualAssignments = assignments.studentAssignments.filter((assignment) => {
+      if (assignment.status === 'PAUSED' || assignment.isActive === false) return false;
+      return !studentProfiles.find((profile) => profile.id === assignment.studentId)?.classId;
+    });
+    const individualStudentIds = Array.from(new Set<string>(
+      individualAssignments.map((assignment) => assignment.studentId)
+    ));
+    const targetStudentIds = new Set<string>([
+      ...studentProfiles
+        .filter((profile) => Boolean(profile.classId && assignedClassIds.has(profile.classId)))
+        .map((profile) => profile.id),
+      ...individualStudentIds,
+    ]);
+    const students = studentProfiles
+      .filter((profile) => targetStudentIds.has(profile.id))
+      .map((profile) => {
+        const user = users.find((candidate) => candidate.id === profile.userId);
+        const assignment = assignments.studentAssignments.find((item) => item.studentId === profile.id);
+        return {
+          id: profile.id,
+          name: user?.fullName || 'Adı belirtilmeyen öğrenci',
+          classId: profile.classId,
+          className: classes.find((item) => item.id === profile.classId)?.name,
+          assignedStartPage: assignment?.assignedStartPage,
+          assignedEndPage: assignment?.assignedEndPage,
+        };
+      });
+
+    return getResourceHomeworkTargetSummaries(
+      resource,
+      resourceHomeworkTasks,
+      resourceTopics,
+      students,
+      assignedClasses,
+      individualStudentIds,
+    );
+  };
 
   // Handle Add Topic Row in Resource Creation Modal
   const handleAddTopicRow = () => {
@@ -697,39 +749,31 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({ initialSelectedStu
             <span className="text-slate-500">{filteredResources.length} / {visibleResources.length} kitap</span>
           </div>
           {visibleResources.length > 1 && (
-            <div className="flex flex-wrap gap-2 shrink-0" aria-label="Derse göre kaynakları filtrele">
-              <button
-                type="button"
-                onClick={() => setSelectedSubjectFilter('ALL')}
-                aria-pressed={selectedSubjectFilter === 'ALL'}
-                className={`px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-colors ${selectedSubjectFilter === 'ALL'
-                  ? 'bg-slate-900 text-white'
-                  : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-                  }`}
+            <div className="relative shrink-0">
+              <select
+                value={selectedSubjectFilter}
+                onChange={(event) => {
+                  const nextSubjectFilter = event.target.value;
+                  setSelectedSubjectFilter(nextSubjectFilter);
+                  if (nextSubjectFilter === 'ALL') return;
+
+                  const selectedGroup = resourceSubjectGroups.find((group) => group.id === nextSubjectFilter);
+                  const firstMatchingResource = visibleResources.find((resource) =>
+                    selectedGroup?.subjectIds.includes(resource.subjectId)
+                  );
+                  if (firstMatchingResource) setSelectedResource(firstMatchingResource.id);
+                }}
+                aria-label="Derse göre kaynakları filtrele"
+                className="w-full appearance-none rounded-xl border border-slate-200 bg-slate-50 py-2.5 pl-3 pr-9 text-sm font-semibold text-slate-700 outline-none transition-colors hover:border-slate-300 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20"
               >
-                Tümü ({visibleResources.length})
-              </button>
-              {resourceSubjectGroups.map((group) => (
-                <button
-                  type="button"
-                  key={group.id}
-                  onClick={() => {
-                    setSelectedSubjectFilter(group.id);
-                    const firstMatchingResource = visibleResources.find((resource) =>
-                      group.subjectIds.includes(resource.subjectId)
-                    );
-                    if (firstMatchingResource) setSelectedResource(firstMatchingResource.id);
-                  }}
-                  aria-pressed={selectedSubjectFilter === group.id}
-                  className={`px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-colors inline-flex items-center gap-1.5 ${selectedSubjectFilter === group.id
-                    ? 'bg-slate-900 text-white'
-                    : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-                    }`}
-                >
-                  <span className="w-2 h-2 rounded-full" style={{ backgroundColor: group.colorHex || '#2563EB' }} />
-                  {group.name} ({group.count})
-                </button>
-              ))}
+                <option value="ALL">Tümü ({visibleResources.length})</option>
+                {resourceSubjectGroups.map((group) => (
+                  <option key={group.id} value={group.id}>
+                    {group.name} ({group.count})
+                  </option>
+                ))}
+              </select>
+              <ChevronDown aria-hidden="true" className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" />
             </div>
           )}
           {/* Resource Cards */}
@@ -744,6 +788,7 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({ initialSelectedStu
                 const sub = subjects.find((s) => s.id === res.subjectId);
                 const isSelected = activeRes?.id === res.id;
                 const topicsCount = resourceTopics.filter((t) => t.resourceId === res.id).length;
+                const homeworkSummaries = getResourceCardHomeworkSummaries(res);
 
                 return (
                   <div
@@ -779,6 +824,39 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({ initialSelectedStu
                       <span className="text-[11px] font-semibold px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 shrink-0">
                         {res.totalPages} Sayfa
                       </span>
+                    </div>
+
+                    <div
+                      className="mt-3 space-y-2 border-t border-slate-100 pt-3"
+                      aria-label={`${getResourceDisplayName(res)} ödev dağılımı`}
+                    >
+                      {homeworkSummaries.length > 0 ? homeworkSummaries.map((summary) => (
+                        <div key={`${summary.type}-${summary.id}`}>
+                          <div className="mb-1 flex items-center justify-between gap-2 text-[11px]">
+                            <span className="min-w-0 truncate font-semibold text-slate-700">
+                              {summary.type === 'CLASS' ? `${summary.name} Sınıfı` : `${summary.name} · Özel öğrenci`}
+                            </span>
+                            <span className="shrink-0 font-bold text-slate-600">
+                              {summary.assignedPageCount} sayfa · %{summary.percentage}
+                            </span>
+                          </div>
+                          <div
+                            className="h-1.5 overflow-hidden rounded-full bg-slate-100"
+                            role="progressbar"
+                            aria-label={`${summary.name} için verilen ödevin kitap kapsamı`}
+                            aria-valuemin={0}
+                            aria-valuemax={100}
+                            aria-valuenow={summary.percentage}
+                          >
+                            <div
+                              className={`h-full rounded-full ${summary.type === 'CLASS' ? 'bg-blue-500' : 'bg-violet-500'}`}
+                              style={{width: `${summary.percentage}%`}}
+                            />
+                          </div>
+                        </div>
+                      )) : (
+                        <p className="text-[11px] text-slate-400">Henüz sayfa ödevi verilmemiş.</p>
+                      )}
                     </div>
 
                     <div className="mt-2 flex items-center justify-between text-xs text-slate-500">

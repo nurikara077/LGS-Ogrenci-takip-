@@ -1,6 +1,11 @@
 import {describe, expect, it} from 'vitest';
 import type {DailyTask, Resource, ResourceTopic} from '../types.js';
-import {formatPageRanges, getResourceHomeworkChartData, getResourceHomeworkCoverage} from '../utils/resourceHomeworkCoverage.js';
+import {
+  formatPageRanges,
+  getResourceHomeworkChartData,
+  getResourceHomeworkCoverage,
+  getResourceHomeworkTargetSummaries,
+} from '../utils/resourceHomeworkCoverage.js';
 import {studentMatrixSummary} from '../utils/studentMatrixSummary.js';
 
 const resource: Resource = {
@@ -52,6 +57,60 @@ describe('getResourceHomeworkCoverage', () => {
       assignedPageCount: 8,
       assignedStudentCount: 2,
     });
+  });
+
+  it('summarizes card homework by class union and individual private student', () => {
+    const summaries = getResourceHomeworkTargetSummaries(
+      resource,
+      [
+        task('student-1', 1, 5),
+        task('student-2', 4, 8),
+        task('private-student', 10, 12),
+      ],
+      [],
+      [
+        {id: 'student-1', name: 'Ada', classId: 'class-a', className: '8-A'},
+        {id: 'student-2', name: 'Can', classId: 'class-a', className: '8-A'},
+        {id: 'private-student', name: 'Yusuf'},
+      ],
+      [{id: 'class-a', name: '8-A'}],
+      ['private-student'],
+    );
+
+    expect(summaries).toEqual([
+      {
+        id: 'class-a',
+        type: 'CLASS',
+        name: '8-A',
+        assignedPageCount: 8,
+        totalBookPages: 20,
+        percentage: 40,
+      },
+      {
+        id: 'private-student',
+        type: 'STUDENT',
+        name: 'Yusuf',
+        assignedPageCount: 3,
+        totalBookPages: 20,
+        percentage: 15,
+      },
+    ]);
+  });
+
+  it('omits empty targets and does not list class students as individual targets', () => {
+    expect(getResourceHomeworkTargetSummaries(
+      resource,
+      [task('student-1', 1, 5)],
+      [],
+      [
+        {id: 'student-1', name: 'Ada', classId: 'class-a'},
+        {id: 'private-student', name: 'Yusuf'},
+      ],
+      [{id: 'class-a', name: '8-A'}],
+      ['private-student'],
+    )).toEqual([
+      expect.objectContaining({id: 'class-a', type: 'CLASS', assignedPageCount: 5}),
+    ]);
   });
 
   it('uses the student-specific assigned range just like the student resource matrix', () => {
