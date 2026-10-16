@@ -20,7 +20,7 @@ describe('resource header sticky behavior', () => {
     expect(resourceView).not.toContain('Kaynak Kitap Kütüphanesi');
     expect(resourceView).toContain('className="tarhan-resource-page space-y-6"');
     expect(studentResourceView).not.toContain('Kaynak Kitaplarım');
-    expect(studentResourceView).toContain('className="tarhan-resource-sticky-bar"');
+    expect(studentResourceView).not.toContain('tarhan-resource-sticky-bar');
     expect(studentResourceView).toContain('className="tarhan-resource-page max-w-7xl mx-auto space-y-6"');
     expect(resourceView).not.toContain('aria-label="Kaynak kitaplarda ara"');
     expect(studentResourceView).not.toContain('aria-label="Kaynak kitaplarda ara"');
@@ -28,8 +28,8 @@ describe('resource header sticky behavior', () => {
     expect(studentResourceView).toContain('className="tarhan-student-resource-detail');
   });
 
-  it('keeps student subject filters fixed while the book list and details scroll independently on desktop', () => {
-    expect(studentResourceView).toContain('<div className="tarhan-resource-sticky-bar">');
+  it('keeps student subject filters in the left panel while the book list and details scroll independently on desktop', () => {
+    expect(studentResourceView).toContain('className="tarhan-student-resource-layout');
     expect(studentResourceView).toContain('aria-label="Derse göre kaynakları filtrele"');
     expect(studentResourceView).toContain('className="tarhan-student-resource-list');
     expect(styles).toMatch(/\.tarhan-resource-page \.tarhan-student-resource-sidebar,\s*\.tarhan-resource-page \.tarhan-student-resource-detail/);
@@ -39,12 +39,16 @@ describe('resource header sticky behavior', () => {
     expect(styles).toMatch(/\.tarhan-resource-page \.tarhan-student-resource-list \{\s*min-height: 0;\s*flex: 1 1 auto;\s*overflow-y: auto;/);
   });
 
-  it('places subject groups directly below the resource heading in the left panel', () => {
+  it('places the resource heading and subject groups above the list in every role view', () => {
     const sidebarStart = resourceView.indexOf('className="tarhan-resource-sidebar');
     const titleIndex = resourceView.indexOf('>Kaynaklar</h2>', sidebarStart);
     const groupsIndex = resourceView.indexOf('aria-label="Derse göre kaynakları filtrele"', sidebarStart);
     const listIndex = resourceView.indexOf('className="tarhan-resource-list', sidebarStart);
     const layoutStart = resourceView.indexOf('className={`tarhan-resource-layout');
+    const studentSidebarStart = studentResourceView.indexOf('className="tarhan-student-resource-sidebar');
+    const studentTitleIndex = studentResourceView.indexOf('>Kaynaklar</h2>', studentSidebarStart);
+    const studentGroupsIndex = studentResourceView.indexOf('aria-label="Derse göre kaynakları filtrele"', studentSidebarStart);
+    const studentListIndex = studentResourceView.indexOf('className="tarhan-student-resource-list', studentSidebarStart);
 
     expect(sidebarStart).toBeGreaterThan(-1);
     expect(resourceView).not.toContain('aria-label="Kaynak kitaplarda ara"');
@@ -53,9 +57,13 @@ describe('resource header sticky behavior', () => {
     expect(resourceView).toContain('visibleResources.length > 1');
     expect(resourceView).toContain('{group.name} ({group.count})');
     expect(resourceView.slice(0, layoutStart)).not.toContain('aria-label="Derse göre kaynakları filtrele"');
+    expect(studentSidebarStart).toBeGreaterThan(-1);
+    expect(studentTitleIndex).toBeLessThan(studentGroupsIndex);
+    expect(studentGroupsIndex).toBeLessThan(studentListIndex);
     expect(resourceView).toContain('className="tarhan-resource-detail');
     expect(styles).toMatch(/\.tarhan-resource-page \.tarhan-resource-layout \{\s*--tarhan-resource-header-height: 0rem;\s*height: calc/);
     expect(styles).toContain('.tarhan-resource-page .tarhan-resource-layout.has-toolbar { --tarhan-resource-header-height: 5rem; }');
+    expect(styles).toContain('.tarhan-resource-page .tarhan-student-resource-layout { --tarhan-resource-header-height: 0rem; }');
     expect(styles).toMatch(/\.tarhan-resource-layout \.tarhan-resource-sidebar \{\s*display: flex;\s*flex-direction: column;\s*height: 100%;/);
     expect(styles).toMatch(/\.tarhan-resource-layout \.tarhan-resource-detail \{\s*height: 100%;/);
   });
