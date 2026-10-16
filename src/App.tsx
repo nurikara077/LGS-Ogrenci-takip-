@@ -27,11 +27,28 @@ function readSavedNavigation(userId: string): {tab?: string; studentId?: string;
   try { return JSON.parse(sessionStorage.getItem('lgs-navigation:' + userId) || '{}'); } catch { return {}; }
 }
 
+function getDefaultTab(role: string): string {
+  return role === 'STUDENT'
+    ? 'student-dashboard'
+    : role === 'INSTITUTE_ADMIN'
+      ? 'admin-dashboard'
+      : 'teacher-dashboard';
+}
+
+function getPortalLabel(role: string): string {
+  return role === 'STUDENT'
+    ? 'Öğrenci Portalı'
+    : role === 'INSTITUTE_ADMIN'
+      ? 'Yönetim Portalı'
+      : 'Öğretmen Portalı';
+}
+
 function MainAppContent() {
   const { currentUser, isAuthenticated, isRestoringSession, hasSessionPreview, syncStatus, classResourceAssignmentsStatus } = useApp();
+  const portalLabel = getPortalLabel(currentUser.role);
 
   // Navigation tab state
-  const [activeTab, setActiveTab] = useState<string>(() => readSavedNavigation(currentUser.id).tab || (currentUser.role === 'STUDENT' ? 'student-dashboard' : currentUser.role === 'INSTITUTE_ADMIN' ? 'admin-dashboard' : 'teacher-dashboard'));
+  const [activeTab, setActiveTab] = useState<string>(() => readSavedNavigation(currentUser.id).tab || getDefaultTab(currentUser.role));
 
   const [plannerReturnTab, setPlannerReturnTab] = useState('teacher-dashboard');
 
@@ -39,10 +56,23 @@ function MainAppContent() {
   const [selectedStudentId, setSelectedStudentId] = useState<string | null>(() => readSavedNavigation(currentUser.id).studentId || null);
   const [selectedClassId, setSelectedClassId] = useState<string | null>(() => readSavedNavigation(currentUser.id).classId || null);
   const [isNotificationsOpen, setIsNotificationsOpen] = useState<boolean>(false);
+  const previousIdentityRef = useRef(`${currentUser.id}:${currentUser.role}`);
 
   useEffect(() => {
+    const identity = `${currentUser.id}:${currentUser.role}`;
+    const identityChanged = previousIdentityRef.current !== identity;
+    previousIdentityRef.current = identity;
+    const defaultTab = getDefaultTab(currentUser.role);
+
+    if (identityChanged) {
+      setActiveTab(defaultTab);
+      setSelectedStudentId(null);
+      setSelectedClassId(null);
+      window.scrollTo({ top: 0, left: 0 });
+      return;
+    }
+
     const saved = readSavedNavigation(currentUser.id);
-    const defaultTab = currentUser.role === 'STUDENT' ? 'student-dashboard' : currentUser.role === 'INSTITUTE_ADMIN' ? 'admin-dashboard' : 'teacher-dashboard';
     setActiveTab(saved.tab || defaultTab);
     setSelectedStudentId(saved.studentId || null);
     setSelectedClassId(saved.classId || null);
@@ -80,7 +110,7 @@ function MainAppContent() {
     return <div className="tarhan-app-shell min-h-screen flex flex-col items-center justify-center gap-4" role="status">
       <img src="/images/tarhan-logo.png" alt="Özel Tarhan Koleji" className="h-24 w-24 object-contain" />
       <h1 className="text-xl font-bold text-slate-900">Başakşehir Tarhan Koleji</h1>
-      <p className="text-sm text-slate-500">Tarhan360 · Öğrenci Portalı</p>
+      <p className="text-sm text-slate-500">Tarhan360 · {portalLabel}</p>
     </div>;
   }
 
@@ -277,7 +307,7 @@ function MainAppContent() {
         <div className="tarhan-footer-inner text-center text-xs text-slate-500 flex flex-col sm:flex-row items-center justify-between gap-2">
           <span>Başakşehir Tarhan Koleji © 2026</span>
           <span className="text-slate-400">
-            Tarhan360 · Öğrenci Portalı
+            Tarhan360 · {portalLabel}
           </span>
         </div>
       </footer>

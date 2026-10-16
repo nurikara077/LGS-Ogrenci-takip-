@@ -92,9 +92,9 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({ onNavigateTa
         onNavigate={onNavigateTab}
         items={[
           {tab:'student-tasks',title:'Ödevlerim',detail:`${todaysTasks.length} bugünkü görev`,description:'Günlük çalışmalarını görüntüle.',Icon:CheckCircle2},
-          {tab:'student-weekly',title:'Haftalık Program',description:'Haftalık çalışma planına bak.',Icon:Calendar},
+          {tab:'student-weekly',title:'Haftalık Programım',description:'Haftalık çalışma planına bak.',Icon:Calendar},
           {tab:'student-overdue',title:'Geciken Ödevler',description:'Tamamlaman gereken çalışmaları gör.',Icon:AlertCircle},
-          {tab:'student-resources',title:'Kitaplarım',detail:`${myAssignedBooks.length} kaynak`,description:'Kaynaklarını ve sayfa ilerlemeni gör.',Icon:BookOpen},
+          {tab:'student-resources',title:'Kaynaklarım',detail:`${myAssignedBooks.length} kaynak`,description:'Kaynaklarını ve sayfa ilerlemeni gör.',Icon:BookOpen},
           {tab:'student-performance',title:'Performansım',description:'Çalışma ve başarı durumunu incele.',Icon:TrendingUp},
         ]}
       />

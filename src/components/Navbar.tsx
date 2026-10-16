@@ -10,6 +10,7 @@ import {
   BarChart3, 
   Sparkles,
   Layers,
+  Database,
   LogOut,
   AlertTriangle,
   House,
@@ -83,6 +84,11 @@ export const Navbar: React.FC<NavbarProps> = ({ activeTab, setActiveTab, onOpenN
     STUDENT: 'Öğrenci',
     INSTITUTE_ADMIN: 'Kurum Yöneticisi',
   };
+  const portalLabelMap: Record<string, string> = {
+    TEACHER: 'Öğretmen Portalı',
+    STUDENT: 'Öğrenci Portalı',
+    INSTITUTE_ADMIN: 'Yönetim Portalı',
+  };
 
   return (
     <header ref={navRef} className="tarhan-nav sticky top-0 z-40">
@@ -99,7 +105,7 @@ export const Navbar: React.FC<NavbarProps> = ({ activeTab, setActiveTab, onOpenN
               <div className="flex items-center gap-2">
                 <span className="tarhan-brand-name">Tarhan360</span>
               </div>
-              <p className="tarhan-brand-subtitle">Başakşehir Tarhan Koleji · Öğrenci Portalı</p>
+              <p className="tarhan-brand-subtitle">Başakşehir Tarhan Koleji · {portalLabelMap[currentUser.role]}</p>
             </div>
           </div>
 
@@ -222,7 +228,7 @@ export const Navbar: React.FC<NavbarProps> = ({ activeTab, setActiveTab, onOpenN
                   }`}
                 >
                   <BarChart3 className="w-4 h-4" />
-                  Performans
+                  Performansım
                 </button>
               </>
             )}
@@ -282,7 +288,7 @@ export const Navbar: React.FC<NavbarProps> = ({ activeTab, setActiveTab, onOpenN
                   }`}
                 >
                   <CheckCircle2 className="w-4 h-4" />
-                  Ödevler
+                  Ödev Takibi
                 </button>
                 <button
                   onClick={() => setActiveTab('admin-reports')}
@@ -294,6 +300,17 @@ export const Navbar: React.FC<NavbarProps> = ({ activeTab, setActiveTab, onOpenN
                 >
                   <Layers className="w-4 h-4" />
                   Raporlar
+                </button>
+                <button
+                  onClick={() => setActiveTab('admin-data-management')}
+                  className={`tarhan-nav-link px-3 py-2 rounded-lg text-sm font-medium transition-colors flex items-center gap-1.5 ${
+                    activeTab === 'admin-data-management'
+                      ? 'is-active'
+                      : ''
+                  }`}
+                >
+                  <Database className="w-4 h-4" />
+                  Veri Yönetimi
                 </button>
               </>
             )}
@@ -433,7 +450,7 @@ export const Navbar: React.FC<NavbarProps> = ({ activeTab, setActiveTab, onOpenN
                   activeTab === 'student-performance' ? 'is-active' : ''
                 }`}
               >
-                Performans
+                Performansım
               </button>
             </>
           )}
@@ -478,7 +495,7 @@ export const Navbar: React.FC<NavbarProps> = ({ activeTab, setActiveTab, onOpenN
                   activeTab === 'admin-tasks' ? 'is-active' : ''
                 }`}
               >
-                Ödevler
+                Ödev Takibi
               </button>
               <button
                 onClick={() => setActiveTab('admin-reports')}
@@ -487,6 +504,14 @@ export const Navbar: React.FC<NavbarProps> = ({ activeTab, setActiveTab, onOpenN
                 }`}
               >
                 Raporlar
+              </button>
+              <button
+                onClick={() => setActiveTab('admin-data-management')}
+                className={`px-3 py-1.5 rounded-lg text-xs font-medium shrink-0 ${
+                  activeTab === 'admin-data-management' ? 'is-active' : ''
+                }`}
+              >
+                Veri Yönetimi
               </button>
             </>
           )}
