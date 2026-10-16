@@ -45,42 +45,6 @@ export type ResourceHomeworkTargetSummary = {
   percentage: number;
 };
 
-export type ResourceHomeworkMatrixCell = {
-  startPage: number;
-  endPage: number;
-  assignedPageCount: number;
-};
-
-export function buildResourceHomeworkMatrix(
-  rangeStart: number,
-  rangeEnd: number,
-  assignedPages: number[],
-  maxCells = 352,
-): ResourceHomeworkMatrixCell[] {
-  if (!Number.isInteger(rangeStart) || !Number.isInteger(rangeEnd) || rangeStart < 1 || rangeEnd < rangeStart) {
-    return [];
-  }
-
-  const safeMaxCells = Math.max(1, Math.floor(maxCells));
-  const totalPages = rangeEnd - rangeStart + 1;
-  const pagesPerCell = Math.max(1, Math.ceil(totalPages / safeMaxCells));
-  const assignedPageSet = new Set(assignedPages.filter((page) =>
-    Number.isInteger(page) && page >= rangeStart && page <= rangeEnd
-  ));
-  const cells: ResourceHomeworkMatrixCell[] = [];
-
-  for (let startPage = rangeStart; startPage <= rangeEnd; startPage += pagesPerCell) {
-    const endPage = Math.min(rangeEnd, startPage + pagesPerCell - 1);
-    let assignedPageCount = 0;
-    for (let page = startPage; page <= endPage; page += 1) {
-      if (assignedPageSet.has(page)) assignedPageCount += 1;
-    }
-    cells.push({startPage, endPage, assignedPageCount});
-  }
-
-  return cells;
-}
-
 export function getResourceHomeworkChartData(
   resource: Resource,
   tasks: DailyTask[],

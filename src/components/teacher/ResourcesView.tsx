@@ -28,9 +28,9 @@ import { isResourceVisibleForOrganization, organizationIdsMatch } from '../../ut
 import { canTeacherAssignResourceToStudent, createTeacherLibraryAccess } from '../../utils/teacherLibraryVisibility';
 import {resolveResourcePageRange} from '../../utils/resourcePageRange';
 import {
-  buildResourceHomeworkMatrix,
   formatPageRanges,
   getResourceHomeworkCoverage,
+  getResourceHomeworkTargetSummaries,
 } from '../../utils/resourceHomeworkCoverage';
 import {getResourceDisplayName, getResourceDisplayTitle, getResourcePublisherLabel} from '../../utils/resourceDisplay';
 
@@ -289,24 +289,52 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({ initialSelectedStu
     selectedSubjectFilter === 'ALL' || selectedSubjectOption?.subjectIds.includes(resource.subjectId)
   );
 
-  const getResourceCardHomeworkMatrix = (resource: Resource) => {
-    const resourceTopicsForCard = resourceTopics.filter((topic) => topic.resourceId === resource.id);
-    const resourceRange = resolveResourcePageRange(resource, resourceTopicsForCard);
-    const coverage = getResourceHomeworkCoverage(
+  const getResourceCardHomeworkSummaries = (resource: Resource) => {
+    const assignments = getVisibleResourceAssignments(resource.id);
+    const assignedClasses = Array.from(new Map<string, {id: string; name: string}>(assignments.classAssignments.map((assignment) => [
+      assignment.classId,
+      {
+        id: assignment.classId,
+        name: classes.find((item) => item.id === assignment.classId)?.name || assignment.classId,
+      },
+    ])).values());
+    const assignedClassIds = new Set(assignedClasses.map((item) => item.id));
+    const individualAssignments = assignments.studentAssignments.filter((assignment) => {
+      if (assignment.status === 'PAUSED' || assignment.isActive === false) return false;
+      return !studentProfiles.find((profile) => profile.id === assignment.studentId)?.classId;
+    });
+    const individualStudentIds = Array.from(new Set<string>(
+      individualAssignments.map((assignment) => assignment.studentId)
+    ));
+    const targetStudentIds = new Set<string>([
+      ...studentProfiles
+        .filter((profile) => Boolean(profile.classId && assignedClassIds.has(profile.classId)))
+        .map((profile) => profile.id),
+      ...individualStudentIds,
+    ]);
+    const students = studentProfiles
+      .filter((profile) => targetStudentIds.has(profile.id))
+      .map((profile) => {
+        const user = users.find((candidate) => candidate.id === profile.userId);
+        const assignment = assignments.studentAssignments.find((item) => item.studentId === profile.id);
+        return {
+          id: profile.id,
+          name: user?.fullName || 'Adı belirtilmeyen öğrenci',
+          classId: profile.classId,
+          className: classes.find((item) => item.id === profile.classId)?.name,
+          assignedStartPage: assignment?.assignedStartPage,
+          assignedEndPage: assignment?.assignedEndPage,
+        };
+      });
+
+    return getResourceHomeworkTargetSummaries(
       resource,
       resourceHomeworkTasks,
-      resourceTopicsForCard,
+      resourceTopics,
+      students,
+      assignedClasses,
+      individualStudentIds,
     );
-    return {
-      coverage,
-      cells: resourceRange
-        ? buildResourceHomeworkMatrix(
-          resourceRange.startPage,
-          resourceRange.endPage,
-          coverage.assignedPages,
-        )
-        : [],
-    };
   };
 
   // Handle Add Topic Row in Resource Creation Modal
@@ -760,7 +788,7 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({ initialSelectedStu
                 const sub = subjects.find((s) => s.id === res.subjectId);
                 const isSelected = activeRes?.id === res.id;
                 const topicsCount = resourceTopics.filter((t) => t.resourceId === res.id).length;
-                const homeworkMatrix = getResourceCardHomeworkMatrix(res);
+                const homeworkSummaries = getResourceCardHomeworkSummaries(res);
 
                 return (
                   <div
@@ -799,57 +827,38 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({ initialSelectedStu
                     </div>
 
                     <div
-                      className="mt-3 border-t border-slate-100 pt-3"
-                      aria-label={`${getResourceDisplayName(res)} ödev sayfaları`}
+                      className="mt-3 space-y-2.5 border-t border-slate-100 pt-3"
+                      aria-label={`${getResourceDisplayName(res)} sınıf ve bireysel ödev kapsamı`}
                     >
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="text-[11px] font-bold text-slate-700">Ödev verilen sayfalar</span>
-                        {homeworkMatrix.coverage.assignedPageCount > 0 && (
-                          <span className="text-[10px] font-semibold text-blue-600">
-                            {homeworkMatrix.coverage.assignedPageCount} farklı sayfa
-                          </span>
-                        )}
-                      </div>
-                      <p className={`mt-1 text-[11px] leading-4 ${homeworkMatrix.coverage.assignedPageCount > 0 ? 'text-slate-600' : 'text-slate-400'}`}>
-                        {formatPageRanges(homeworkMatrix.coverage.assignedPages)}
-                      </p>
-                      {homeworkMatrix.cells.length > 0 && (
-                        <>
+                      {homeworkSummaries.length > 0 ? homeworkSummaries.map((summary) => (
+                        <div key={`${summary.type}-${summary.id}`}>
+                          <div className="mb-1 flex items-center justify-between gap-2 text-[11px]">
+                            <span className="min-w-0 truncate font-semibold text-slate-700">
+                              {summary.type === 'CLASS' ? `${summary.name} Sınıfı` : summary.name}
+                              {summary.type === 'STUDENT' && (
+                                <span className="ml-1 font-medium text-violet-600">· Bireysel</span>
+                              )}
+                            </span>
+                            <span className="shrink-0 font-bold text-slate-600">
+                              {summary.assignedPageCount} / {summary.totalBookPages} sayfa · %{summary.percentage}
+                            </span>
+                          </div>
                           <div
-                            className="mt-2 grid gap-0.5"
-                            style={{gridTemplateColumns: 'repeat(44, minmax(0, 1fr))'}}
-                            role="img"
-                            aria-label={`${formatPageRanges(homeworkMatrix.coverage.assignedPages)}. Mavi hücreler ödev verilen sayfaları gösterir.`}
+                            className="h-1.5 overflow-hidden rounded-full bg-slate-100"
+                            role="progressbar"
+                            aria-label={`${summary.name} için verilen ödevin güncel kaynak kapsamı`}
+                            aria-valuemin={0}
+                            aria-valuemax={100}
+                            aria-valuenow={summary.percentage}
                           >
-                            {homeworkMatrix.cells.map((cell) => {
-                              const pageCount = cell.endPage - cell.startPage + 1;
-                              const pageLabel = cell.startPage === cell.endPage
-                                ? `Sayfa ${cell.startPage}`
-                                : `Sayfa ${cell.startPage}–${cell.endPage}`;
-                              return (
-                                <span
-                                  aria-hidden="true"
-                                  key={`${cell.startPage}-${cell.endPage}`}
-                                  title={`${pageLabel}: ${cell.assignedPageCount > 0 ? `${cell.assignedPageCount} sayfa ödevli` : 'ödev yok'}`}
-                                  className={`h-1.5 rounded-[2px] ${cell.assignedPageCount === 0
-                                    ? 'bg-slate-100'
-                                    : cell.assignedPageCount === pageCount
-                                      ? 'bg-blue-500'
-                                      : 'bg-blue-300'
-                                    }`}
-                                />
-                              );
-                            })}
+                            <div
+                              className={`h-full rounded-full transition-[width] ${summary.type === 'CLASS' ? 'bg-blue-500' : 'bg-violet-500'}`}
+                              style={{width: `${summary.percentage}%`}}
+                            />
                           </div>
-                          <div className="mt-1.5 flex items-center gap-3 text-[9px] text-slate-400">
-                            <span className="inline-flex items-center gap-1">
-                              <span className="h-1.5 w-3 rounded-[2px] bg-blue-500" /> Ödevli
-                            </span>
-                            <span className="inline-flex items-center gap-1">
-                              <span className="h-1.5 w-3 rounded-[2px] bg-slate-100" /> Henüz verilmedi
-                            </span>
-                          </div>
-                        </>
+                        </div>
+                      )) : (
+                        <p className="text-[11px] text-slate-400">Henüz sayfa ödevi verilmemiş.</p>
                       )}
                     </div>
 
