@@ -27,6 +27,7 @@ import { AuditLogModal } from '../common/AuditLogModal';
 import { getLocalToday } from '../../utils/dateUtils';
 import {studentMatrixSummary} from '../../utils/studentMatrixSummary';
 import {resolveResourcePageRange} from '../../utils/resourcePageRange';
+import {canTeacherAssignResourceToStudent, createTeacherLibraryAccess} from '../../utils/teacherLibraryVisibility';
 
 interface StudentDetailProps {
   studentId: string;
@@ -52,6 +53,9 @@ export const StudentDetail: React.FC<StudentDetailProps> = ({
     subjects,
     studentResources,
     teacherProfiles,
+    teacherClassRelations,
+    classResourceAssignments,
+    teacherStudentRelations,
     getResourceProgress,
     getStudentSummary,
     getTaskRealization,
@@ -62,7 +66,6 @@ export const StudentDetail: React.FC<StudentDetailProps> = ({
     currentUser,
     auditLogs,
     canTeacherAccessTask,
-    canTeacherAccessResource
   } = useApp();
 
   const [activeTab, setActiveTab] = useState<'tasks' | 'subjects' | 'resources' | 'reports' | 'audit'>('resources');
@@ -104,6 +107,26 @@ export const StudentDetail: React.FC<StudentDetailProps> = ({
     );
   }
 
+  const currentTeacherProfile = teacherProfiles.find((profile) => profile.userId === currentUser.id);
+  const teacherLibraryAccess = currentUser.role === 'TEACHER'
+    ? createTeacherLibraryAccess({
+      teacher: currentUser,
+      teacherProfile: currentTeacherProfile,
+      resources,
+      classes,
+      teacherClassRelations,
+      classResourceAssignments,
+      studentProfiles,
+      users,
+      studentResources,
+      teacherStudentRelations,
+    })
+    : undefined;
+  const canTeacherAccessStudentResource = (resourceId: string) =>
+    currentUser.role !== 'TEACHER'
+    || Boolean(teacherLibraryAccess
+      && canTeacherAssignResourceToStudent(teacherLibraryAccess, resourceId, student.id));
+
   // Summary calculations
   const summary = getStudentSummary(student.id);
 
@@ -117,7 +140,7 @@ export const StudentDetail: React.FC<StudentDetailProps> = ({
   // Assigned resources (Teacher sees only authorized resources)
   const myStudentResources = activeStudentBooks(studentResources, resources, student.id).filter(
     (sr) => sr.studentId === student.id &&
-      (currentUser.role !== 'TEACHER' || canTeacherAccessResource(currentUser.id, sr.resourceId))
+      canTeacherAccessStudentResource(sr.resourceId)
   );
 
   const homeworkResourceIds = new Set(myTasks
@@ -127,7 +150,7 @@ export const StudentDetail: React.FC<StudentDetailProps> = ({
   const homeworkResourceSummaries = resources
     .filter((resource) => homeworkResourceIds.has(resource.id)
       && !resource.isDeleted && !resource.isArchived && resource.status !== 'ARCHIVED'
-      && (currentUser.role !== 'TEACHER' || canTeacherAccessResource(currentUser.id, resource.id)))
+      && canTeacherAccessStudentResource(resource.id))
     .map((resource) => {
       const assignedResource = myStudentResources.find((row) => row.resourceId === resource.id);
       const resourceTopicsForBook = resourceTopics.filter((topic) => topic.resourceId === resource.id);
@@ -149,8 +172,6 @@ export const StudentDetail: React.FC<StudentDetailProps> = ({
     .filter(({summary}) => summary.assignedCount > 0);
 
   // Multi-teacher check
-  const currentTeacherProfile = teacherProfiles.find((tp) => tp.userId === currentUser.id);
-
   return (
     <div className="space-y-6">
       {/* Top Navigation & Profile Bar */}
@@ -730,7 +751,7 @@ export const StudentDetail: React.FC<StudentDetailProps> = ({
                     <div className="flex flex-wrap gap-1.5 p-3.5 rounded-xl bg-slate-50 border border-slate-200/80 max-h-56 overflow-y-auto">
                       {pages.map((pageNum) => {
                         // Find matching tasks for this page
-                        const matchingPageTasks = dailyTasks.filter(
+                        const matchingPageTasks = myTasks.filter(
                           (t) =>
                             t.studentId === student.id &&
                             t.resourceId === sr.resourceId &&

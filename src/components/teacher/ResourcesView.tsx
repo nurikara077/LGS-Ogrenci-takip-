@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useApp } from '../../context/AppContext';
 import {
   BookOpen,
@@ -25,7 +25,7 @@ import {
 } from 'lucide-react';
 import { ClassResourceAssignment, Resource, ResourceDeletionPreview, ResourceTopic, StudentResource } from '../../types';
 import { isResourceVisibleForOrganization, organizationIdsMatch } from '../../utils/organizationUtils';
-import { getTeacherLibraryResources } from '../../utils/teacherLibraryVisibility';
+import { canTeacherAssignResourceToStudent, createTeacherLibraryAccess } from '../../utils/teacherLibraryVisibility';
 import {resolveResourcePageRange} from '../../utils/resourcePageRange';
 import {formatPageRanges, getResourceHomeworkChartData, getResourceHomeworkCoverage} from '../../utils/resourceHomeworkCoverage';
 import {getResourceDisplayName, getResourceDisplayTitle, getResourcePublisherLabel} from '../../utils/resourceDisplay';
@@ -75,6 +75,34 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({ initialSelectedStu
   } = useApp();
 
   const isInstituteAdmin = currentUser.role === 'INSTITUTE_ADMIN';
+  const currentTeacherProfile = teacherProfiles.find((profile) => profile.userId === currentUser.id);
+  const teacherLibraryAccess = useMemo(() =>
+    currentUser.role === 'TEACHER'
+      ? createTeacherLibraryAccess({
+        teacher: currentUser,
+        teacherProfile: currentTeacherProfile,
+        resources,
+        classes,
+        teacherClassRelations,
+        classResourceAssignments,
+        studentProfiles,
+        users,
+        studentResources,
+        teacherStudentRelations,
+      })
+      : undefined,
+  [
+    currentUser,
+    currentTeacherProfile,
+    resources,
+    classes,
+    teacherClassRelations,
+    classResourceAssignments,
+    studentProfiles,
+    users,
+    studentResources,
+    teacherStudentRelations,
+  ]);
 
   const [selectedSubjectFilter, setSelectedSubjectFilter] = useState('ALL');
   const [selectedResource, setSelectedResource] = useState<string | null>(() => {
@@ -178,19 +206,36 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({ initialSelectedStu
         && r.status !== 'ARCHIVED'
     )
     : currentUser.role === 'TEACHER'
-      ? getTeacherLibraryResources({
-        teacher: currentUser,
-        teacherProfile: teacherProfiles.find((profile) => profile.userId === currentUser.id),
-        resources,
-        classes,
-        teacherClassRelations,
-        classResourceAssignments,
-        studentProfiles,
-        users,
-        studentResources,
-        teacherStudentRelations,
-      })
+      ? teacherLibraryAccess?.resources ?? []
       : resources.filter((resource) => canTeacherAccessResource(currentUser.id, resource.id));
+
+  const getVisibleResourceAssignments = (resourceId: string) => {
+    const resource = resources.find((item) => item.id === resourceId);
+    const teacherCanSeeClassAssignments = currentUser.role !== 'TEACHER'
+      || Boolean(
+        resource
+        && resource.subjectId === currentTeacherProfile?.branchSubjectId
+      );
+    return {
+      studentAssignments: studentResources.filter((assignment) =>
+        assignment.resourceId === resourceId
+        && (currentUser.role !== 'TEACHER' || (
+          assignment.status === 'ACTIVE'
+          && assignment.isActive !== false
+          && Boolean(teacherLibraryAccess
+            && canTeacherAssignResourceToStudent(teacherLibraryAccess, resourceId, assignment.studentId))
+        ))
+      ),
+      classAssignments: classResourceAssignments.filter((assignment) =>
+        assignment.isActive
+        && assignment.resourceId === resourceId
+        && (currentUser.role !== 'TEACHER' || (
+          teacherCanSeeClassAssignments
+          && Boolean(teacherLibraryAccess?.classIds.has(assignment.classId))
+        ))
+      ),
+    };
+  };
 
   // Active Resource for detail
   const activeRes = visibleResources.find((r) => r.id === (selectedResource || visibleResources[0]?.id));
@@ -203,7 +248,10 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({ initialSelectedStu
   const activeResourcePageRange = activeRes
     ? resolveResourcePageRange(activeRes, activeTopics)
     : null;
-  const assignedList = studentResources.filter((sr) => sr.resourceId === activeRes?.id);
+  const activeResourceAssignments = activeRes
+    ? getVisibleResourceAssignments(activeRes.id)
+    : {studentAssignments: [], classAssignments: []};
+  const assignedList = activeResourceAssignments.studentAssignments;
   const visibleStudentResourceAssignments = assignedList.filter((assignment) => assignment.isActive !== false);
   const studentResourcePageRanges = new Map<string, {startPage: number; endPage: number}>(visibleStudentResourceAssignments
     .filter((assignment) => Number.isInteger(assignment.assignedStartPage)
@@ -215,17 +263,18 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({ initialSelectedStu
       endPage: assignment.assignedEndPage,
     }]));
   const activeClassAssignments = classResourceAssignments;
-  const classAssignments = classResourceAssignments.filter((assignment) => assignment.isActive && assignment.resourceId === activeRes?.id);
+  const classAssignments = activeResourceAssignments.classAssignments;
 
   const activeResourceHomeworkCoverage = activeRes
     ? getResourceHomeworkCoverage(activeRes, resourceHomeworkTasks, resourceTopics, undefined, studentResourcePageRanges)
     : {assignedPageCount: 0, totalBookPages: 0, percentage: 0};
   const getHomeworkChartDataForResource = (resource: Resource) => {
-    const resourceStudentAssignments = studentResources.filter((assignment) =>
-      assignment.resourceId === resource.id && assignment.isActive !== false
-    );
-    const resourceClassAssignments = classResourceAssignments.filter((assignment) =>
-      assignment.isActive && assignment.resourceId === resource.id
+    const {studentAssignments: resourceStudentAssignments, classAssignments: resourceClassAssignments} =
+      getVisibleResourceAssignments(resource.id);
+    const resourceStudentIds = new Set(
+      Array.from(teacherLibraryAccess?.resourceIdsByStudent ?? [])
+        .filter(([, resourceIds]) => resourceIds.has(resource.id))
+        .map(([studentId]) => studentId)
     );
     return getResourceHomeworkChartData(
       resource,
@@ -234,7 +283,9 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({ initialSelectedStu
       studentProfiles
         .filter((profile) => {
           const user = users.find((candidate) => candidate.id === profile.userId);
-          return user?.role === 'STUDENT' && user.isActive !== false;
+          return user?.role === 'STUDENT'
+            && user.isActive !== false
+            && (currentUser.role !== 'TEACHER' || resourceStudentIds.has(profile.id));
         })
         .map((profile) => {
           const assignment = resourceStudentAssignments.find((item) => item.studentId === profile.id);
@@ -733,12 +784,15 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({ initialSelectedStu
               filteredResources.map((res) => {
                 const sub = subjects.find((s) => s.id === res.subjectId);
                 const isSelected = activeRes?.id === res.id;
-                const resourceStudentAssignments = studentResources.filter((sr) => sr.resourceId === res.id);
-                const resourceClassAssignments = classResourceAssignments.filter((assignment) => assignment.isActive && assignment.resourceId === res.id);
+                const {studentAssignments: resourceStudentAssignments, classAssignments: resourceClassAssignments} =
+                  getVisibleResourceAssignments(res.id);
                 const recipientStudentIds = new Set(resourceStudentAssignments.map((assignment) => assignment.studentId));
                 resourceClassAssignments.forEach((assignment) => {
                   studentProfiles.forEach((profile) => {
                     if (profile.classId !== assignment.classId) return;
+                    if (currentUser.role === 'TEACHER'
+                      && (!teacherLibraryAccess
+                        || !canTeacherAssignResourceToStudent(teacherLibraryAccess, res.id, profile.id))) return;
                     const studentUser = users.find((user) => user.id === profile.userId);
                     if (studentUser?.role === 'STUDENT' && studentUser.isActive !== false) recipientStudentIds.add(profile.id);
                   });
@@ -1154,6 +1208,9 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({ initialSelectedStu
                       ) : classAssignments.map((assignment) => {
                         const classStudents = studentProfiles.filter((profile) => {
                           if (profile.classId !== assignment.classId) return false;
+                          if (currentUser.role === 'TEACHER'
+                            && (!teacherLibraryAccess
+                              || !canTeacherAssignResourceToStudent(teacherLibraryAccess, activeRes?.id ?? '', profile.id))) return false;
                           const user = users.find((candidate) => candidate.id === profile.userId);
                           return user?.role === 'STUDENT' && user.isActive !== false;
                         });

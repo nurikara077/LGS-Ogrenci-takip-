@@ -60,16 +60,8 @@ export const TaskModal: React.FC<TaskModalProps> = ({
 
   const currentTeacherProfile = teacherProfiles.find((tp) => tp.userId === currentUser.id);
 
-  // Compute allowed subjects for this teacher
-  const teacherSubjectIds = teacherClassRelations
-    .filter((tcr) => tcr.teacherId === currentTeacherProfile?.id)
-    .map((tcr) => tcr.subjectId);
-
   const teacherAllowedSubjects = currentUser.role === 'TEACHER' && currentTeacherProfile
-    ? subjects.filter((s) =>
-      teacherSubjectIds.includes(s.id) ||
-      (currentTeacherProfile.branch && s.name.toLowerCase().includes(currentTeacherProfile.branch.toLowerCase()))
-    )
+    ? subjects.filter((subject) => subject.id === currentTeacherProfile.branchSubjectId)
     : subjects;
 
   const defaultSubjectId = teacherAllowedSubjects[0]?.id || 'sub-mat';
@@ -225,15 +217,7 @@ export const TaskModal: React.FC<TaskModalProps> = ({
   const accessibleStudents = currentUser.role === 'TEACHER'
     ? getTeacherStudents(currentUser.id)
     : studentProfiles;
-  const teacherClassIds = new Set(
-    teacherClassRelations
-      .filter((relation) =>
-        relation.teacherId === currentTeacherProfile?.id
-        && relation.isActive !== false
-        && organizationIdsMatch(relation.organizationId, currentUser.organizationId)
-      )
-      .map((relation) => relation.classId)
-  );
+  const teacherClassIds = teacherLibraryAccess?.classIds ?? new Set<string>();
   const accessibleClasses = classes.filter((classItem) =>
     (currentUser.role !== 'TEACHER' || teacherClassIds.has(classItem.id))
     && organizationIdsMatch(classItem.organizationId, currentUser.organizationId)
@@ -268,8 +252,9 @@ export const TaskModal: React.FC<TaskModalProps> = ({
   const resourcesAvailableForTargets = allowedTeacherResources.filter((resource) =>
     currentUser.role !== 'TEACHER'
     || !teacherLibraryAccess
-    || taskStudentIds.length === 0
-    || resourceIdsAvailableForTargets?.has(resource.id)
+    || (taskStudentIds.length === 0
+      ? resource.subjectId === currentTeacherProfile?.branchSubjectId
+      : resourceIdsAvailableForTargets?.has(resource.id))
   );
   const allowedSubjects = isPrivateAssignment
     ? subjects.filter((subject) => resourcesAvailableForTargets.some((resource) => resource.subjectId === subject.id))

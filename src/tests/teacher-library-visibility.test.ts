@@ -260,10 +260,61 @@ describe('teacher library resource visibility', () => {
     expect(canTeacherAssignResourceToStudent(access, scienceResource.id, classStudent.id)).toBe(false);
   });
 
+  it('hides other-branch 8-A and 8-H books and limits private-student access to that student', () => {
+    const religionResource: Resource = {...resource, id: 'religion-resource', subjectId: 'subject-religion'};
+    const class8H: Class = {...activeClass, id: 'class-8h', name: '8-H'};
+    const class8HRelation: TeacherClassRelation = {
+      ...classRelation,
+      id: 'tcr-8h',
+      classId: class8H.id,
+      subjectId: 'subject-science',
+    };
+    const class8HAssignment: ClassResourceAssignment = {
+      ...classAssignment,
+      id: 'cra-8h',
+      classId: class8H.id,
+      resourceId: religionResource.id,
+    };
+    const data = visibilityData({
+      teacherProfile: {...teacherProfile, branchSubjectId: 'subject-science'},
+      classes: [activeClass, class8H],
+      teacherClassRelations: [
+        {...classRelation, subjectId: 'subject-science'},
+        class8HRelation,
+      ],
+      resources: [religionResource],
+      classResourceAssignments: [
+        {...classAssignment, resourceId: religionResource.id},
+        class8HAssignment,
+      ],
+    });
+
+    expect(visibleResourceIds(data)).toEqual([]);
+    const privateStudentData = {
+      ...data,
+      studentResources: [studentAssignment(privateStudent.id, {resourceId: religionResource.id})],
+    };
+    const access = createTeacherLibraryAccess(privateStudentData);
+    expect(access.resources.map((item) => item.id)).toEqual([religionResource.id]);
+    expect(access.classIds).toEqual(new Set([activeClass.id, class8H.id]));
+    expect(canTeacherAssignResourceToStudent(access, religionResource.id, privateStudent.id)).toBe(true);
+    expect(canTeacherAssignResourceToStudent(access, religionResource.id, classStudent.id)).toBe(false);
+  });
+
   it('does not grant access through another teacher’s class', () => {
     expect(visibleResourceIds(visibilityData({
       teacherClassRelations: [{...classRelation, teacherId: 'other-teacher-profile'}],
       classResourceAssignments: [classAssignment],
+    }))).toEqual([]);
+  });
+
+  it('does not trust a class relation whose subject conflicts with the teacher branch', () => {
+    const scienceResource: Resource = {...resource, subjectId: 'subject-science'};
+    expect(visibleResourceIds(visibilityData({
+      teacherProfile: {...teacherProfile, branchSubjectId: 'subject-science'},
+      teacherClassRelations: [{...classRelation, subjectId: 'subject-math'}],
+      resources: [scienceResource],
+      classResourceAssignments: [{...classAssignment, resourceId: scienceResource.id}],
     }))).toEqual([]);
   });
 
@@ -351,8 +402,42 @@ describe('teacher library resource visibility', () => {
       resolve(process.cwd(), 'src/components/teacher/ResourcesView.tsx'),
       'utf8',
     );
-    expect(resourcesView).toContain('getTeacherLibraryResources({');
+    const appContext = readFileSync(resolve(process.cwd(), 'src/context/AppContext.tsx'), 'utf8');
+    expect(resourcesView).toContain('createTeacherLibraryAccess({');
+    expect(resourcesView).toContain('canTeacherAssignResourceToStudent(teacherLibraryAccess, resourceId, assignment.studentId)');
+    expect(resourcesView).toContain('resource.subjectId === currentTeacherProfile?.branchSubjectId');
+    expect(appContext).toContain('return teacherLibraryAccess.resources.some((resource) => resource.id === res.id);');
     expect(resourcesView).not.toContain('teacherResources');
     expect(visibleResourceIds(visibilityData())).toEqual([]);
+  });
+
+  it('uses the target student’s resource scope in student, planner, task, and task-list views', () => {
+    const studentDetail = readFileSync(
+      resolve(process.cwd(), 'src/components/teacher/StudentDetail.tsx'),
+      'utf8',
+    );
+    const weeklyPlanner = readFileSync(
+      resolve(process.cwd(), 'src/components/teacher/WeeklyPlanner.tsx'),
+      'utf8',
+    );
+    const taskModal = readFileSync(
+      resolve(process.cwd(), 'src/components/teacher/TaskModal.tsx'),
+      'utf8',
+    );
+    const taskList = readFileSync(
+      resolve(process.cwd(), 'src/components/teacher/TeacherTasksView.tsx'),
+      'utf8',
+    );
+    const reports = readFileSync(
+      resolve(process.cwd(), 'src/components/teacher/TeacherReports.tsx'),
+      'utf8',
+    );
+
+    expect(studentDetail).toContain('canTeacherAssignResourceToStudent(teacherLibraryAccess, resourceId, student.id)');
+    expect(weeklyPlanner).toContain('canTeacherAssignResourceToStudent(teacherLibraryAccess, resource.id, selectedStudentId)');
+    expect(taskModal).toContain('resourceIdsAvailableForTargets');
+    expect(taskList).toContain('getTeacherVisibleTasks(currentUser.id)');
+    expect(reports).toContain('getTeacherVisibleTasks(currentUser.id)');
+    expect(reports).toContain('getTeacherStudents(currentUser.id)');
   });
 });

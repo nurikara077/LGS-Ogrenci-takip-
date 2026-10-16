@@ -151,8 +151,8 @@ describe('task creation regression contract', () => {
 
   it('keeps new task selection scoped to active teacher classes and students', () => {
     expect(taskModal).toContain('getTeacherStudents(currentUser.id)');
-    expect(taskModal).toContain('relation.isActive !== false');
-    expect(taskModal).toContain('organizationIdsMatch(relation.organizationId, currentUser.organizationId)');
+    expect(taskModal).toContain('teacherLibraryAccess?.classIds');
+    expect(appContext).toContain('tcr.subjectId === tp.branchSubjectId');
     expect(taskModal).toContain('organizationIdsMatch(classItem.organizationId, currentUser.organizationId)');
     expect(taskModal).toContain('<option value="INDEPENDENT">Özel Öğrenciler</option>');
     expect(taskModal).toContain('if (selectedClassId === \'INDEPENDENT\') return !studentOption.classId;');
