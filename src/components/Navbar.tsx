@@ -83,19 +83,6 @@ export const Navbar: React.FC<NavbarProps> = ({ activeTab, setActiveTab, onOpenN
             </div>
           </div>
 
-          {!isHomeTab && (
-            <nav className="tarhan-desktop-links" aria-label="Sayfa gezinme">
-              <button
-                onClick={() => setActiveTab(homeTab)}
-                className="tarhan-nav-link px-3 py-2 rounded-lg text-sm font-medium transition-colors flex items-center gap-1.5"
-                aria-label="Ana Sayfa"
-              >
-                <House className="w-4 h-4" />
-                Ana Sayfa
-              </button>
-            </nav>
-          )}
-
           <div className="tarhan-nav-actions">
             {currentUser.role === 'INSTITUTE_ADMIN' && (
               <button
@@ -106,6 +93,18 @@ export const Navbar: React.FC<NavbarProps> = ({ activeTab, setActiveTab, onOpenN
               >
                 <Sparkles className="w-4 h-4" />
                 <span className="hidden sm:inline">Hızlı Menü</span>
+              </button>
+            )}
+
+            {!isHomeTab && (
+              <button
+                onClick={() => setActiveTab(homeTab)}
+                className="tarhan-nav-link px-3 py-2 rounded-lg text-sm font-medium transition-colors flex items-center gap-1.5"
+                aria-label="Ana Sayfa"
+                title="Ana Sayfa"
+              >
+                <House className="w-4 h-4" />
+                <span className="hidden sm:inline">Ana Sayfa</span>
               </button>
             )}
 
@@ -140,18 +139,6 @@ export const Navbar: React.FC<NavbarProps> = ({ activeTab, setActiveTab, onOpenN
             </div>
           </div>
         </div>
-
-        {!isHomeTab && (
-          <nav className="tarhan-mobile-tabs" aria-label="Sayfa gezinme">
-            <button
-              onClick={() => setActiveTab(homeTab)}
-              className="px-3 py-1.5 rounded-lg text-xs font-medium shrink-0"
-              aria-label="Ana Sayfa"
-            >
-              Ana Sayfa
-            </button>
-          </nav>
-        )}
       </div>
 
       {currentUser.role === 'INSTITUTE_ADMIN' && (
