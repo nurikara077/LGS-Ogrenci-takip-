@@ -185,6 +185,7 @@ function MainAppContent() {
           if (tab !== 'student-detail') setSelectedStudentId(null);
           if (tab !== 'admin-class-detail') setSelectedClassId(null);
         }}
+        onBack={() => navigateBack(getDefaultTab(currentUser.role))}
         onOpenNotifications={() => setIsNotificationsOpen(true)}
       />
 

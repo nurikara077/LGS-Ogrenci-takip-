@@ -1,7 +1,7 @@
 import { assignedStudentBookIds, studentAssignedBooks } from '../../utils/activeStudentBooks';
 import React, { useEffect, useRef, useState } from 'react';
 import { useApp } from '../../context/AppContext';
-import { ArrowLeft, BookOpen, Sparkles, BookMarked, Layers, Calendar, Target, ChevronDown } from 'lucide-react';
+import { BookOpen, Sparkles, BookMarked, Layers, Calendar, Target, ChevronDown } from 'lucide-react';
 import { PageMatrixModal } from '../common/PageMatrixModal';
 import { ResourceTopic } from '../../types';
 import {studentPageStatus} from '../../utils/studentPageStatus';
@@ -97,14 +97,6 @@ export const StudentResourcesView: React.FC = () => {
         detailHeadingRef.current?.focus({preventScroll: true});
       });
     }
-  };
-  const closeMobileResourceDetail = () => {
-    if (window.history.state?.studentResourceView === 'detail') {
-      window.history.back();
-      return;
-    }
-    setIsMobileDetailOpen(false);
-    restoreMobileResourceList();
   };
   useEffect(() => {
     const handleHistoryNavigation = (event: PopStateEvent) => {
@@ -254,18 +246,7 @@ export const StudentResourcesView: React.FC = () => {
           {/* Book Banner */}
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-100">
             <div className="min-w-0 flex-1">
-              <div className="sticky top-[var(--tarhan-nav-sticky-offset)] z-30 -mx-4 -mt-4 flex items-start justify-between gap-3 border-b border-slate-200 bg-white/95 px-4 py-3 shadow-xs backdrop-blur-sm sm:-mx-6 sm:-mt-6 sm:px-6 lg:static lg:m-0 lg:border-0 lg:bg-transparent lg:p-0 lg:shadow-none lg:backdrop-blur-none">
-                <h2 ref={detailHeadingRef} tabIndex={-1} className="min-w-0 text-lg font-bold text-slate-900 outline-none">{getResourcePublisherLabel(activeResource)}</h2>
-                <button
-                  type="button"
-                  onClick={closeMobileResourceDetail}
-                  className="-mr-2 -mt-1 inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-xl px-2.5 text-sm font-semibold text-slate-700 transition-colors hover:bg-slate-100 lg:hidden"
-                  aria-label="Kaynak listesine dön"
-                >
-                  <ArrowLeft className="h-4.5 w-4.5" aria-hidden="true" />
-                  <span>Kaynaklara dön</span>
-                </button>
-              </div>
+              <h2 ref={detailHeadingRef} tabIndex={-1} className="min-w-0 text-lg font-bold text-slate-900 outline-none">{getResourcePublisherLabel(activeResource)}</h2>
               <p className="text-sm text-slate-600 mt-1">{getResourceDisplayTitle(activeResource)}</p>
               <div className="text-xs text-slate-500 mt-0.5 flex items-center gap-2 flex-wrap">
                 <span>Atanan Aralık: <strong>{activeRange.last >= activeRange.first ? `Sayfa ${activeRange.first} - ${activeRange.last}` : 'Sayfa aralığı tanımlı değil'}</strong> ({progress.totalCount} Sayfa)</span>
