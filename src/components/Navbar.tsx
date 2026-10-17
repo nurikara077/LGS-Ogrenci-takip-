@@ -1,16 +1,15 @@
 import React from 'react';
-import { ArrowLeft, Bell, House, LogOut } from 'lucide-react';
+import { ArrowLeft, Bell, LogOut } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { groupNotificationsForDisplay } from '../utils/notificationDisplay';
 
 interface NavbarProps {
   activeTab: string;
-  setActiveTab: (tab: string) => void;
   onBack: () => void;
   onOpenNotifications: () => void;
 }
 
-export const Navbar: React.FC<NavbarProps> = ({ activeTab, setActiveTab, onBack, onOpenNotifications }) => {
+export const Navbar: React.FC<NavbarProps> = ({ activeTab, onBack, onOpenNotifications }) => {
   const { currentUser, logout, notifications } = useApp();
   const homeTab = currentUser.role === 'TEACHER'
     ? 'teacher-dashboard'
@@ -63,18 +62,6 @@ export const Navbar: React.FC<NavbarProps> = ({ activeTab, setActiveTab, onBack,
               >
                 <ArrowLeft className="w-4 h-4" aria-hidden="true" />
                 <span>Geri</span>
-              </button>
-            )}
-
-            {!isHomeTab && (
-              <button
-                onClick={() => setActiveTab(homeTab)}
-                className="tarhan-nav-link px-3 py-2 rounded-lg text-sm font-medium transition-colors flex items-center gap-1.5"
-                aria-label="Ana Sayfa"
-                title="Ana Sayfa"
-              >
-                <House className="w-4 h-4" />
-                <span className="hidden sm:inline">Ana Sayfa</span>
               </button>
             )}
 

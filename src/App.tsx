@@ -180,11 +180,6 @@ function MainAppContent() {
       {/* Top Navigation */}
       <Navbar
         activeTab={activeTab}
-        setActiveTab={(tab) => {
-          setActiveTab(tab);
-          if (tab !== 'student-detail') setSelectedStudentId(null);
-          if (tab !== 'admin-class-detail') setSelectedClassId(null);
-        }}
         onBack={() => navigateBack(getDefaultTab(currentUser.role))}
         onOpenNotifications={() => setIsNotificationsOpen(true)}
       />
