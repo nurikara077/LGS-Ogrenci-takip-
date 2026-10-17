@@ -14,7 +14,8 @@ describe('student resource mobile list-detail navigation', () => {
     expect(studentResources).toContain("isMobileDetailOpen ? 'hidden lg:flex' : 'flex'");
     expect(studentResources).toContain("isMobileDetailOpen ? 'block' : 'hidden lg:block'");
     expect(studentResources).toContain('Kaynaklara dön');
-    expect(studentResources).not.toContain('top-[var(--tarhan-nav-sticky-offset)]');
+    expect(studentResources).toContain('sticky top-[var(--tarhan-nav-sticky-offset)]');
+    expect(studentResources).toContain('lg:static');
   });
 
   it('supports browser back while preserving the resource list state', () => {

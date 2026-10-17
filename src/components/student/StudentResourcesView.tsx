@@ -254,12 +254,12 @@ export const StudentResourcesView: React.FC = () => {
           {/* Book Banner */}
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-100">
             <div className="min-w-0 flex-1">
-              <div className="flex items-start justify-between gap-3">
+              <div className="sticky top-[var(--tarhan-nav-sticky-offset)] z-30 -mx-4 -mt-4 flex items-start justify-between gap-3 border-b border-slate-200 bg-white/95 px-4 py-3 shadow-xs backdrop-blur-sm sm:-mx-6 sm:-mt-6 sm:px-6 lg:static lg:m-0 lg:border-0 lg:bg-transparent lg:p-0 lg:shadow-none lg:backdrop-blur-none">
                 <h2 ref={detailHeadingRef} tabIndex={-1} className="min-w-0 text-lg font-bold text-slate-900 outline-none">{getResourcePublisherLabel(activeResource)}</h2>
                 <button
                   type="button"
                   onClick={closeMobileResourceDetail}
-                  className="-mr-1 -mt-1 inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-xl px-2.5 text-sm font-semibold text-slate-700 transition-colors hover:bg-slate-100 lg:hidden"
+                  className="-mr-2 -mt-1 inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-xl px-2.5 text-sm font-semibold text-slate-700 transition-colors hover:bg-slate-100 lg:hidden"
                   aria-label="Kaynak listesine dön"
                 >
                   <ArrowLeft className="h-4.5 w-4.5" aria-hidden="true" />
