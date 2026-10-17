@@ -251,24 +251,21 @@ export const StudentResourcesView: React.FC = () => {
         </aside>
       {activeResource ? (
         <div ref={resourceDetailRef} data-module-scroll-region className={`tarhan-student-resource-detail bg-white rounded-2xl border border-slate-200 shadow-xs p-4 sm:p-6 space-y-6 ${isMobileDetailOpen ? 'block' : 'hidden lg:block'}`}>
-          <div className="sticky top-[var(--tarhan-nav-sticky-offset)] z-30 -mx-4 -mt-4 flex items-center gap-2 border-b border-slate-200 bg-white/95 px-2 py-2 shadow-xs backdrop-blur-sm sm:-mx-6 sm:-mt-6 sm:px-4 lg:hidden">
-            <button
-              type="button"
-              onClick={closeMobileResourceDetail}
-              className="inline-flex min-h-11 shrink-0 items-center gap-2 rounded-xl px-2.5 text-sm font-semibold text-slate-700 transition-colors hover:bg-slate-100"
-              aria-label="Kaynak listesine dön"
-            >
-              <ArrowLeft className="h-5 w-5" aria-hidden="true" />
-              <span>Kaynaklara dön</span>
-            </button>
-            <span className="min-w-0 truncate border-l border-slate-200 pl-3 text-xs font-semibold text-slate-500">
-              {getResourcePublisherLabel(activeResource)}
-            </span>
-          </div>
           {/* Book Banner */}
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-100">
-            <div>
-              <h2 ref={detailHeadingRef} tabIndex={-1} className="text-lg font-bold text-slate-900 outline-none">{getResourcePublisherLabel(activeResource)}</h2>
+            <div className="min-w-0 flex-1">
+              <div className="flex items-start justify-between gap-3">
+                <h2 ref={detailHeadingRef} tabIndex={-1} className="min-w-0 text-lg font-bold text-slate-900 outline-none">{getResourcePublisherLabel(activeResource)}</h2>
+                <button
+                  type="button"
+                  onClick={closeMobileResourceDetail}
+                  className="-mr-1 -mt-1 inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-xl px-2.5 text-sm font-semibold text-slate-700 transition-colors hover:bg-slate-100 lg:hidden"
+                  aria-label="Kaynak listesine dön"
+                >
+                  <ArrowLeft className="h-4.5 w-4.5" aria-hidden="true" />
+                  <span>Kaynaklara dön</span>
+                </button>
+              </div>
               <p className="text-sm text-slate-600 mt-1">{getResourceDisplayTitle(activeResource)}</p>
               <div className="text-xs text-slate-500 mt-0.5 flex items-center gap-2 flex-wrap">
                 <span>Atanan Aralık: <strong>{activeRange.last >= activeRange.first ? `Sayfa ${activeRange.first} - ${activeRange.last}` : 'Sayfa aralığı tanımlı değil'}</strong> ({progress.totalCount} Sayfa)</span>
