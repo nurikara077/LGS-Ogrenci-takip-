@@ -9,14 +9,18 @@ const studentResourceView = readFileSync(resolve(process.cwd(), 'src/components/
 const styles = readFileSync(resolve(process.cwd(), 'src/index.css'), 'utf8');
 
 describe('resource header sticky behavior', () => {
-  it('uses the measured navigation height as the shared sticky offset', () => {
-    expect(navbar).toMatch(/style\.setProperty\([\s\S]*?'--tarhan-nav-height'/);
-    expect(navbar).toContain('new ResizeObserver(updateNavHeight)');
-    expect(navbar).toContain('ref={navRef}');
-    expect(styles).toContain('top: var(--tarhan-nav-height, var(--tarhan-nav-sticky-offset))');
+  it('does not measure the navigation height for page content positioning', () => {
+    expect(navbar).not.toContain('--tarhan-nav-height');
+    expect(navbar).not.toContain('ResizeObserver');
+    expect(navbar).not.toContain('navRef');
   });
 
-  it('keeps the resource header sticky in teacher, admin, and student resource views', () => {
+  it('keeps the resource action toolbar in normal flow without a duplicate sticky offset', () => {
+    expect(styles).not.toContain('.tarhan-resource-header { position: sticky');
+    expect(resourceView).toContain('className="tarhan-resource-header flex justify-end"');
+  });
+
+  it('keeps teacher, administrator, and student resource views compact', () => {
     expect(resourceView).not.toContain('Kaynak Kitap Kütüphanesi');
     expect(resourceView).toContain('className="tarhan-resource-page space-y-6"');
     expect(studentResourceView).not.toContain('Kaynak Kitaplarım');
@@ -99,9 +103,17 @@ describe('resource header sticky behavior', () => {
     expect(styles).not.toContain('.tarhan-mobile-tabs.is-home');
   });
 
-  it('keeps the administrator add-book action in a compact sticky header', () => {
+  it('removes the administrator quick menu from the navigation', () => {
+    expect(navbar).not.toContain('QuickSwitchModal');
+    expect(navbar).not.toContain('isQuickMenuOpen');
+    expect(navbar).not.toContain('Hızlı Menü');
+    expect(styles).not.toContain('.tarhan-quick-menu');
+  });
+
+  it('keeps the administrator add-book action in a compact toolbar', () => {
     expect(resourceView).not.toContain('Kaynak Kitap Kütüphanesi');
-    expect(resourceView).toContain('className="tarhan-resource-header flex justify-end');
+    expect(resourceView).toContain('className="tarhan-resource-header flex justify-end"');
+    expect(resourceView).not.toContain('tarhan-resource-header flex justify-end bg-white');
     expect(resourceView).toContain('Yeni Kaynak Kitap Ekle');
   });
 

@@ -1,8 +1,7 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { Bell, House, LogOut, Sparkles } from 'lucide-react';
+import React from 'react';
+import { Bell, House, LogOut } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { groupNotificationsForDisplay } from '../utils/notificationDisplay';
-import { QuickSwitchModal } from './common/QuickSwitchModal';
 
 interface NavbarProps {
   activeTab: string;
@@ -12,37 +11,6 @@ interface NavbarProps {
 
 export const Navbar: React.FC<NavbarProps> = ({ activeTab, setActiveTab, onOpenNotifications }) => {
   const { currentUser, logout, notifications } = useApp();
-  const navRef = useRef<HTMLElement>(null);
-  const [isQuickMenuOpen, setIsQuickMenuOpen] = useState(false);
-
-  useEffect(() => {
-    const nav = navRef.current;
-    if (!nav) return;
-
-    const updateNavHeight = () => {
-      document.documentElement.style.setProperty(
-        '--tarhan-nav-height',
-        `${Math.ceil(nav.getBoundingClientRect().height)}px`,
-      );
-    };
-    updateNavHeight();
-
-    if (typeof ResizeObserver !== 'undefined') {
-      const observer = new ResizeObserver(updateNavHeight);
-      observer.observe(nav);
-      return () => {
-        observer.disconnect();
-        document.documentElement.style.removeProperty('--tarhan-nav-height');
-      };
-    }
-
-    window.addEventListener('resize', updateNavHeight);
-    return () => {
-      window.removeEventListener('resize', updateNavHeight);
-      document.documentElement.style.removeProperty('--tarhan-nav-height');
-    };
-  }, []);
-
   const homeTab = currentUser.role === 'TEACHER'
     ? 'teacher-dashboard'
     : currentUser.role === 'STUDENT'
@@ -66,7 +34,7 @@ export const Navbar: React.FC<NavbarProps> = ({ activeTab, setActiveTab, onOpenN
   };
 
   return (
-    <header ref={navRef} className="tarhan-nav sticky top-0 z-40">
+    <header className="tarhan-nav sticky top-0 z-40">
       <div className="tarhan-nav-container">
         <div className="tarhan-nav-grid">
           <div className="tarhan-brand">
@@ -84,18 +52,6 @@ export const Navbar: React.FC<NavbarProps> = ({ activeTab, setActiveTab, onOpenN
           </div>
 
           <div className="tarhan-nav-actions">
-            {currentUser.role === 'INSTITUTE_ADMIN' && (
-              <button
-                onClick={() => setIsQuickMenuOpen(true)}
-                className="tarhan-quick-menu"
-                title="Hızlı Menü - Öğrenci Seçimi"
-                aria-label="Hızlı Menü"
-              >
-                <Sparkles className="w-4 h-4" />
-                <span className="hidden sm:inline">Hızlı Menü</span>
-              </button>
-            )}
-
             {!isHomeTab && (
               <button
                 onClick={() => setActiveTab(homeTab)}
@@ -141,12 +97,6 @@ export const Navbar: React.FC<NavbarProps> = ({ activeTab, setActiveTab, onOpenN
         </div>
       </div>
 
-      {currentUser.role === 'INSTITUTE_ADMIN' && (
-        <QuickSwitchModal
-          isOpen={isQuickMenuOpen}
-          onClose={() => setIsQuickMenuOpen(false)}
-        />
-      )}
     </header>
   );
 };

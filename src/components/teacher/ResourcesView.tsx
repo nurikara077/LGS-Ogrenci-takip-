@@ -737,7 +737,7 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({ initialSelectedStu
       )}
 
       {isInstituteAdmin && (
-        <div className="tarhan-resource-header flex justify-end bg-white p-3 rounded-2xl border border-slate-200 shadow-xs">
+        <div className="tarhan-resource-header flex justify-end">
           <button
             onClick={() => setShowAddModal(true)}
             className="inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold rounded-xl shadow-xs transition-colors shrink-0"
