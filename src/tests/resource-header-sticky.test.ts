@@ -107,7 +107,7 @@ describe('resource header sticky behavior', () => {
 
   it('removes top spacing from every module at desktop, tablet, and phone sizes', () => {
     expect(app).toContain('className="tarhan-main flex-1"');
-    expect(styles).toContain('.tarhan-main { padding-block: 0 48px; min-width: 0; }');
+    expect(styles).toContain('.tarhan-main { padding-block: 0 48px; min-width: 0; overflow-x: clip; }');
     expect(styles).toContain('.tarhan-main { padding: 0 16px 32px; }');
     expect(styles).toContain('.tarhan-main { padding: 0 12px 24px; }');
     expect(styles).toContain('.tarhan-resource-page .tarhan-resource-sidebar, .tarhan-resource-page .tarhan-student-resource-sidebar { position: static; max-height: none; }');

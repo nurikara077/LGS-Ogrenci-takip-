@@ -1,5 +1,9 @@
 ﻿@import "tailwindcss";
 
+html { scrollbar-gutter: stable; }
+body { min-width: 0; overflow-x: hidden; }
+#root { min-height: 100dvh; min-width: 0; }
+
 :root {
   --tarhan-navy: #102a43;
   --tarhan-navy-deep: #0b1f33;
@@ -18,7 +22,7 @@
   --tarhan-resource-header-height: 6.5rem;
 }
 
-.tarhan-app-shell { background: var(--tarhan-surface); color: var(--tarhan-text); }
+.tarhan-app-shell { width: 100%; min-width: 0; min-height: 100dvh; background: var(--tarhan-surface); color: var(--tarhan-text); }
 /* Reuse existing utility classes within authenticated panels only.
    Success, warning, error and blue status indicators retain their palettes. */
 .tarhan-panel {
@@ -52,7 +56,8 @@
   line-height: 1.5;
 }
 .tarhan-main, .tarhan-footer-inner { width: 100%; max-width: 1480px; margin-inline: auto; padding-inline: 32px; }
-.tarhan-main { padding-block: 0 48px; min-width: 0; }
+.tarhan-main { padding-block: 0 48px; min-width: 0; overflow-x: clip; }
+.tarhan-main > * { width: 100%; min-width: 0; }
 .tarhan-panel h1 { color: var(--text-primary); font-size: clamp(1.4rem, 2vw, 1.8rem); font-weight: 650; line-height: 1.3; letter-spacing: -.025em; }
 .tarhan-panel h2 { font-weight: 650; letter-spacing: -.015em; }
 .tarhan-panel :is(button, input, select, textarea):focus-visible { outline: 3px solid #89a7c4; outline-offset: 3px; }
@@ -87,6 +92,7 @@
   }
   .tarhan-resource-shell > .tarhan-nav { flex: 0 0 auto; }
   .tarhan-resource-shell > [role="status"] { flex: 0 0 auto; }
+  .tarhan-resource-shell > footer { flex: 0 0 auto; }
   .tarhan-resource-shell > .tarhan-main {
     display: flex;
     flex: 1 1 auto;
@@ -122,6 +128,7 @@
     flex: 1 1 auto;
     overflow-y: auto;
     overscroll-behavior: contain;
+    scrollbar-gutter: stable;
     padding-right: .25rem;
   }
   .tarhan-resource-shell .tarhan-resource-layout .tarhan-resource-detail {
@@ -129,12 +136,14 @@
     min-height: 0;
     overflow-y: auto;
     overscroll-behavior: contain;
+    scrollbar-gutter: stable;
   }
   .tarhan-resource-shell .tarhan-student-resource-sidebar,
   .tarhan-resource-shell .tarhan-student-resource-detail {
     height: 100%;
     min-height: 12rem;
     overscroll-behavior: contain;
+    scrollbar-gutter: stable;
   }
   .tarhan-resource-shell .tarhan-student-resource-sidebar {
     display: flex;
@@ -146,6 +155,8 @@
     min-height: 0;
     flex: 1 1 auto;
     overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-gutter: stable;
     padding-right: .25rem;
   }
 }

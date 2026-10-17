@@ -109,6 +109,8 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({ initialSelectedStu
   ]);
 
   const [selectedSubjectFilter, setSelectedSubjectFilter] = useState('ALL');
+  const resourceListRef = useRef<HTMLDivElement>(null);
+  const resourceDetailRef = useRef<HTMLDivElement>(null);
   const [selectedResource, setSelectedResource] = useState<string | null>(() => {
     try { return sessionStorage.getItem('lgs-resource:' + currentUser.id); } catch { return null; }
   });
@@ -243,6 +245,12 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({ initialSelectedStu
 
   // Active Resource for detail
   const activeRes = visibleResources.find((r) => r.id === (selectedResource || visibleResources[0]?.id));
+  useEffect(() => {
+    if (resourceDetailRef.current) resourceDetailRef.current.scrollTop = 0;
+  }, [activeRes?.id]);
+  useEffect(() => {
+    if (resourceListRef.current) resourceListRef.current.scrollTop = 0;
+  }, [selectedSubjectFilter]);
   const resourceHomeworkTasks = currentUser.role === 'TEACHER'
     ? getTeacherVisibleTasks(currentUser.id)
     : dailyTasks;
@@ -777,7 +785,7 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({ initialSelectedStu
             </div>
           )}
           {/* Resource Cards */}
-          <div className="tarhan-resource-list space-y-2.5 lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:pr-1">
+          <div className="tarhan-resource-list space-y-2.5 lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:pr-1" ref={resourceListRef} data-module-scroll-region>
             {filteredResources.length === 0 ? (
               <div className="p-8 text-center bg-white rounded-2xl border border-slate-200">
                 <BookOpen className="w-8 h-8 text-slate-300 mx-auto mb-2" />
@@ -881,7 +889,7 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({ initialSelectedStu
         </div>
 
         {/* Right Column: Selected Resource Details, Topics & Student Assignments */}
-        <div className="tarhan-resource-detail lg:col-span-8">
+        <div ref={resourceDetailRef} data-module-scroll-region className="tarhan-resource-detail lg:col-span-8">
           {activeRes ? (
             <div className="bg-white rounded-2xl border border-slate-200 shadow-xs p-6 space-y-6">
               {/* Resource Title & Action Bar */}

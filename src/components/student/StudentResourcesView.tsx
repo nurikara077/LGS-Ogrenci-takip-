@@ -1,5 +1,5 @@
 import { assignedStudentBookIds, studentAssignedBooks } from '../../utils/activeStudentBooks';
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useApp } from '../../context/AppContext';
 import { BookOpen, Sparkles, BookMarked, Layers, Calendar, Target } from 'lucide-react';
 import { PageMatrixModal } from '../common/PageMatrixModal';
@@ -32,6 +32,8 @@ export const StudentResourcesView: React.FC = () => {
     ...dailyTasks.filter(task => task.studentId === studentId && !task.isDeleted).map(task => task.resourceId)]);
   const assignedResources = resources.filter(book => visibleIds.has(book.id) && !book.isDeleted && !book.isArchived && book.status !== 'ARCHIVED');
   const [selectedSubjectFilter, setSelectedSubjectFilter] = useState('ALL');
+  const resourceListRef = useRef<HTMLDivElement>(null);
+  const resourceDetailRef = useRef<HTMLDivElement>(null);
   const historySocialSubjects = subjects.filter(subject => { const name = subject.name.toLocaleLowerCase('tr-TR'); return (name.includes('sosyal') && name.includes('bilgi')) || name.includes('inkılap') || name.includes('inklap'); });
   const subjectFilterOptions = [
     ...(historySocialSubjects.length ? [{ id: 'HISTORY_SOCIAL', name: 'İnkılap Tarihi / Sosyal Bilgiler', colorHex: historySocialSubjects[0].colorHex, subjectIds: historySocialSubjects.map(subject => subject.id) }] : []),
@@ -51,6 +53,12 @@ export const StudentResourcesView: React.FC = () => {
   } | null>(null);
 
   const activeResource = filteredAssignedResources.find((resource) => resource.id === selectedResourceId) || filteredAssignedResources[0];
+  useEffect(() => {
+    if (resourceDetailRef.current) resourceDetailRef.current.scrollTop = 0;
+  }, [activeResource?.id]);
+  useEffect(() => {
+    if (resourceListRef.current) resourceListRef.current.scrollTop = 0;
+  }, [selectedSubjectFilter]);
   const activeAssignment = myAssignedBooks.find((sr) => sr.resourceId === activeResource?.id);
   const activeSubject = subjects.find((s) => s.id === activeResource?.subjectId);
   const activeTopics = resourceTopics.filter((t) => t.resourceId === activeResource?.id);
@@ -116,7 +124,7 @@ export const StudentResourcesView: React.FC = () => {
               </button>;
             })}
           </div>}
-          <div className="tarhan-student-resource-list space-y-2 lg:max-h-[calc(100vh-300px)] lg:min-h-48 lg:overflow-y-auto lg:pr-1">
+          <div className="tarhan-student-resource-list space-y-2 lg:max-h-[calc(100vh-300px)] lg:min-h-48 lg:overflow-y-auto lg:pr-1" ref={resourceListRef} data-module-scroll-region>
           {filteredAssignedResources.length === 0 ? <p className="rounded-xl bg-slate-50 p-4 text-sm text-slate-500">{assignedResources.length ? 'Seçili derste atanmış kaynak bulunamadı.' : 'Henüz sana atanmış kaynak yok.'}</p> : filteredAssignedResources.map(book => {
             const homeworkProgress = resourceHomeworkProgress(book.id);
             const {completedPercentage, assignedCount, completedCount, verifiedPercentage, pendingPercentage, pendingCount} = homeworkProgress;
@@ -146,7 +154,7 @@ export const StudentResourcesView: React.FC = () => {
           </div>
         </aside>
       {activeResource ? (
-        <div className="tarhan-student-resource-detail bg-white rounded-2xl border border-slate-200 shadow-xs p-6 space-y-6">
+        <div ref={resourceDetailRef} data-module-scroll-region className="tarhan-student-resource-detail bg-white rounded-2xl border border-slate-200 shadow-xs p-6 space-y-6">
           {/* Book Banner */}
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-100">
             <div>

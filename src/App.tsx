@@ -57,6 +57,7 @@ function MainAppContent() {
   const [selectedStudentId, setSelectedStudentId] = useState<string | null>(() => readSavedNavigation(currentUser.id).studentId || null);
   const [selectedClassId, setSelectedClassId] = useState<string | null>(() => readSavedNavigation(currentUser.id).classId || null);
   const [isNotificationsOpen, setIsNotificationsOpen] = useState<boolean>(false);
+  const mainRef = useRef<HTMLElement>(null);
   const previousIdentityRef = useRef(`${currentUser.id}:${currentUser.role}`);
 
   useEffect(() => {
@@ -106,6 +107,17 @@ function MainAppContent() {
       || (activeTab === 'admin-class-detail' && window.history.state.classId !== selectedClassId)) window.history.pushState({...state,lgsPrevious:window.history.state.tab},'');
     else window.history.replaceState({...state,lgsPrevious:window.history.state.lgsPrevious},'');
   }, [isAuthenticated,isRestoringSession,currentUser.id,activeTab,selectedStudentId,selectedClassId]);
+
+  useEffect(() => {
+    if (!isAuthenticated || isRestoringSession) return;
+    const frame = window.requestAnimationFrame(() => {
+      window.scrollTo({top: 0, left: 0, behavior: 'auto'});
+      if (mainRef.current) mainRef.current.scrollTop = 0;
+      mainRef.current?.querySelectorAll<HTMLElement>('[data-module-scroll-region]')
+        .forEach((region) => { region.scrollTop = 0; });
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [isAuthenticated, isRestoringSession, activeTab, selectedStudentId, selectedClassId]);
 
   if (isRestoringSession && !hasSessionPreview) {
     return <div className="tarhan-app-shell min-h-screen flex flex-col items-center justify-center gap-4" role="status">
@@ -180,7 +192,7 @@ function MainAppContent() {
         </div>
       )}
       {/* Main Content Area */}
-      <main className="tarhan-main flex-1">
+      <main ref={mainRef} className="tarhan-main flex-1" data-active-tab={activeTab}>
         {/* TEACHER VIEWS */}
         {activeTab === 'teacher-dashboard' && (
           <TeacherDashboard
