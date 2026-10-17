@@ -167,8 +167,12 @@ describe('task creation regression contract', () => {
 
   it('marks previously assigned topics with their page ranges and prevents exact repeats', () => {
     expect(taskModal).toContain('findPreviousHomeworkAssignment(');
-    expect(taskModal).toContain('Sayfa ${topic.startPage}–${topic.endPage} · ${pageCount} sayfa');
+    expect(taskModal).toContain('Sayfa ${topic.startPage}–${topic.endPage} · ${status.pageCount} sayfa · ${status.label}');
     expect(taskModal).toContain('Daha önce verildi');
+    expect(taskModal).toContain('⚠ Daha önce verildi');
+    expect(taskModal).toContain('✓ İlk kez verilecek');
+    expect(taskModal).toContain('text-amber-700');
+    expect(taskModal).toContain('text-emerald-700');
     expect(taskModal).toContain('disabled={!editTask && isFullyAssigned}');
     expect(appContext).toContain('findPreviousHomeworkAssignment(');
   });

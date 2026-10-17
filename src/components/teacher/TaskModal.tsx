@@ -274,16 +274,22 @@ export const TaskModal: React.FC<TaskModalProps> = ({
       editTask?.id,
     ))
   ).length;
-  const getTopicAssignmentLabel = (topic: {title: string; startPage: number; endPage: number}) => {
+  const getTopicAssignmentStatus = (topic: {startPage: number; endPage: number}) => {
     const pageCount = topic.endPage - topic.startPage + 1;
     const assignedCount = getTopicAssignedCount(topic);
     const isFullyAssigned = taskStudentIds.length > 0 && assignedCount === taskStudentIds.length;
-    const assignmentStatus = !assignedCount
-      ? ''
-      : isFullyAssigned
-        ? ' · Daha önce verildi'
-        : ` · Önceden verildi (${assignedCount}/${taskStudentIds.length} öğrenci)`;
-    return `${topic.title} — Sayfa ${topic.startPage}–${topic.endPage} · ${pageCount} sayfa${assignmentStatus}`;
+    return {
+      pageCount,
+      assignedCount,
+      isFullyAssigned,
+      label: assignedCount
+        ? `⚠ Daha önce verildi (${assignedCount}/${taskStudentIds.length} öğrenci)`
+        : '✓ İlk kez verilecek',
+    };
+  };
+  const getTopicAssignmentLabel = (topic: {title: string; startPage: number; endPage: number}) => {
+    const status = getTopicAssignmentStatus(topic);
+    return `${topic.title} — Sayfa ${topic.startPage}–${topic.endPage} · ${status.pageCount} sayfa · ${status.label}`;
   };
 
   const handleResourceChange = (newResId: string) => {
@@ -812,8 +818,7 @@ export const TaskModal: React.FC<TaskModalProps> = ({
               >
                 <option value="">Konu seçin...</option>
                 {filteredTopics.map((topic) => {
-                  const assignedCount = getTopicAssignedCount(topic);
-                  const isFullyAssigned = taskStudentIds.length > 0 && assignedCount === taskStudentIds.length;
+                  const {isFullyAssigned} = getTopicAssignmentStatus(topic);
                   return (
                     <option key={topic.id} value={topic.id} disabled={!editTask && isFullyAssigned}>
                       {getTopicAssignmentLabel(topic)}
@@ -821,9 +826,22 @@ export const TaskModal: React.FC<TaskModalProps> = ({
                   );
                 })}
               </select>
+              <p className="text-[11px] text-slate-500" aria-label="İşaret açıklaması">
+                <span className="font-semibold text-amber-700">⚠ Daha önce verilen</span>
+                {' · '}
+                <span className="font-semibold text-emerald-700">✓ İlk kez verilecek</span>
+              </p>
               {selectedTopic ? (
                 <div className="p-3 bg-blue-50 border border-blue-100 rounded-xl text-blue-900">
                   <p className="text-sm font-semibold">Sayfa {taskStartPage}–{taskEndPage} · {taskEndPage - taskStartPage + 1} sayfa</p>
+                  {(() => {
+                    const {assignedCount, label} = getTopicAssignmentStatus(selectedTopic);
+                    return (
+                      <p className={`mt-1 text-xs font-semibold ${assignedCount ? 'text-amber-700' : 'text-emerald-700'}`}>
+                        {label}
+                      </p>
+                    );
+                  })()}
                   <p className="text-xs mt-1">Seçilen konunun tüm sayfaları ödeve otomatik eklenir.</p>
                 </div>
               ) : legacyTopiclessEdit ? (
@@ -847,8 +865,7 @@ export const TaskModal: React.FC<TaskModalProps> = ({
                     {filteredTopics
                       .filter((topic) => topic.id !== resourceTopicId)
                       .map((topic) => {
-                        const assignedCount = getTopicAssignedCount(topic);
-                        const isFullyAssigned = taskStudentIds.length > 0 && assignedCount === taskStudentIds.length;
+                        const {isFullyAssigned} = getTopicAssignmentStatus(topic);
                         return (
                           <option key={topic.id} value={topic.id} disabled={isFullyAssigned}>
                             {getTopicAssignmentLabel(topic)}
