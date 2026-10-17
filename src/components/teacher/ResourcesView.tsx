@@ -736,25 +736,25 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({ initialSelectedStu
         </div>
       )}
 
-      {isInstituteAdmin && (
-        <div className="tarhan-resource-header flex justify-end">
-          <button
-            onClick={() => setShowAddModal(true)}
-            className="inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold rounded-xl shadow-xs transition-colors shrink-0"
-          >
-            <Plus className="w-4 h-4" />
-            Yeni Kaynak Kitap Ekle
-          </button>
-        </div>
-      )}
-
       {/* Main 2-Column Layout */}
-      <div className={`tarhan-resource-layout grid grid-cols-1 lg:grid-cols-12 gap-6${isInstituteAdmin ? ' has-toolbar' : ''}`}>
+      <div className="tarhan-resource-layout grid grid-cols-1 lg:grid-cols-12 gap-6">
         {/* Left Column: Resource List & Filters */}
         <div className="tarhan-resource-sidebar lg:col-span-4 space-y-4">
-          <div className="flex items-center justify-between px-1 text-xs shrink-0">
-            <h2 className="font-bold text-slate-800">Kaynaklar</h2>
-            <span className="text-slate-500">{filteredResources.length} / {visibleResources.length} kitap</span>
+          <div className="flex items-center justify-between gap-3 px-1 text-xs shrink-0">
+            <div className="flex min-w-0 items-center gap-2">
+              <h2 className="font-bold text-slate-800">Kaynaklar</h2>
+              <span className="whitespace-nowrap text-slate-500">{filteredResources.length} / {visibleResources.length} kitap</span>
+            </div>
+            {isInstituteAdmin && (
+              <button
+                onClick={() => setShowAddModal(true)}
+                className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-lg bg-blue-600 px-3 py-2 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-blue-700"
+              >
+                <Plus className="h-3.5 w-3.5" />
+                <span className="hidden sm:inline">Yeni Kaynak Kitap Ekle</span>
+                <span className="sm:hidden">Yeni Kaynak</span>
+              </button>
+            )}
           </div>
           {visibleResources.length > 1 && (
             <div className="relative shrink-0">

@@ -15,9 +15,9 @@ describe('resource header sticky behavior', () => {
     expect(navbar).not.toContain('navRef');
   });
 
-  it('keeps the resource action toolbar in normal flow without a duplicate sticky offset', () => {
-    expect(styles).not.toContain('.tarhan-resource-header { position: sticky');
-    expect(resourceView).toContain('className="tarhan-resource-header flex justify-end"');
+  it('does not reserve a separate row for the administrator resource action', () => {
+    expect(resourceView).not.toContain('tarhan-resource-header');
+    expect(resourceView).not.toContain('has-toolbar');
   });
 
   it('keeps teacher, administrator, and student resource views compact', () => {
@@ -49,7 +49,7 @@ describe('resource header sticky behavior', () => {
     const titleIndex = resourceView.indexOf('>Kaynaklar</h2>', sidebarStart);
     const groupsIndex = resourceView.indexOf('aria-label="Derse göre kaynakları filtrele"', sidebarStart);
     const listIndex = resourceView.indexOf('className="tarhan-resource-list', sidebarStart);
-    const layoutStart = resourceView.indexOf('className={`tarhan-resource-layout');
+    const layoutStart = resourceView.indexOf('className="tarhan-resource-layout');
     const studentSidebarStart = studentResourceView.indexOf('className="tarhan-student-resource-sidebar');
     const studentTitleIndex = studentResourceView.indexOf('>Kaynaklar</h2>', studentSidebarStart);
     const studentGroupsIndex = studentResourceView.indexOf('aria-label="Derse göre kaynakları filtrele"', studentSidebarStart);
@@ -110,10 +110,16 @@ describe('resource header sticky behavior', () => {
     expect(styles).not.toContain('.tarhan-quick-menu');
   });
 
-  it('keeps the administrator add-book action in a compact toolbar', () => {
+  it('keeps the administrator add-book action in the resource heading row', () => {
     expect(resourceView).not.toContain('Kaynak Kitap Kütüphanesi');
-    expect(resourceView).toContain('className="tarhan-resource-header flex justify-end"');
-    expect(resourceView).not.toContain('tarhan-resource-header flex justify-end bg-white');
+    const sidebarStart = resourceView.indexOf('className="tarhan-resource-sidebar');
+    const headingIndex = resourceView.indexOf('>Kaynaklar</h2>', sidebarStart);
+    const addButtonIndex = resourceView.indexOf('Yeni Kaynak Kitap Ekle', sidebarStart);
+    const listIndex = resourceView.indexOf('className="tarhan-resource-list', sidebarStart);
+
+    expect(headingIndex).toBeGreaterThan(sidebarStart);
+    expect(addButtonIndex).toBeGreaterThan(headingIndex);
+    expect(addButtonIndex).toBeLessThan(listIndex);
     expect(resourceView).toContain('Yeni Kaynak Kitap Ekle');
   });
 
