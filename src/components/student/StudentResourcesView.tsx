@@ -1,7 +1,7 @@
 import { assignedStudentBookIds, studentAssignedBooks } from '../../utils/activeStudentBooks';
 import React, { useEffect, useRef, useState } from 'react';
 import { useApp } from '../../context/AppContext';
-import { BookOpen, Sparkles, BookMarked, Layers, Calendar, Target } from 'lucide-react';
+import { BookOpen, Sparkles, BookMarked, Layers, Calendar, Target, ChevronDown } from 'lucide-react';
 import { PageMatrixModal } from '../common/PageMatrixModal';
 import { ResourceTopic } from '../../types';
 import {studentPageStatus} from '../../utils/studentPageStatus';
@@ -109,21 +109,37 @@ export const StudentResourcesView: React.FC = () => {
             <h2 className="text-sm font-bold text-slate-800">Kaynaklar</h2>
             <span className="text-xs text-slate-500">{filteredAssignedResources.length} kitap</span>
           </div>
-          {assignedResources.length > 1 && <div className="flex flex-wrap gap-2 mb-3" aria-label="Derse göre kaynakları filtrele">
-            <button type="button" onClick={() => {setSelectedSubjectFilter('ALL'); if (!assignedResources.some(book => book.id === selectedResourceId)) setSelectedResourceId(assignedResources[0]?.id || '');}} aria-pressed={selectedSubjectFilter === 'ALL'}
-              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${selectedSubjectFilter === 'ALL' ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}`}>
-              Tümü ({assignedResources.length})
-            </button>
-            {subjectFilterOptions.map(subject => {
-              const count = assignedResources.filter(book => subject.subjectIds.includes(book.subjectId)).length;
-              return <button type="button" key={subject.id} onClick={() => {setSelectedSubjectFilter(subject.id); const firstBook = assignedResources.find(book => subject.subjectIds.includes(book.subjectId)); if (firstBook) setSelectedResourceId(firstBook.id);}}
-                aria-pressed={selectedSubjectFilter === subject.id}
-                className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors inline-flex items-center gap-1.5 ${selectedSubjectFilter === subject.id ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}`}>
-                <span className="w-2 h-2 rounded-full" style={{backgroundColor:subject.colorHex || '#2563EB'}} />
-                {subject.name} ({count})
-              </button>;
-            })}
-          </div>}
+          {assignedResources.length > 1 && (
+            <div className="relative mb-3 shrink-0">
+              <select
+                value={selectedSubjectFilter}
+                onChange={(event) => {
+                  const nextSubjectFilter = event.target.value;
+                  setSelectedSubjectFilter(nextSubjectFilter);
+                  if (nextSubjectFilter === 'ALL') return;
+
+                  const selectedSubject = subjectFilterOptions.find((subject) => subject.id === nextSubjectFilter);
+                  const firstMatchingResource = assignedResources.find((book) =>
+                    selectedSubject?.subjectIds.includes(book.subjectId)
+                  );
+                  if (firstMatchingResource) setSelectedResourceId(firstMatchingResource.id);
+                }}
+                aria-label="Derse göre kaynakları filtrele"
+                className="w-full appearance-none rounded-xl border border-slate-200 bg-slate-50 py-2.5 pl-3 pr-9 text-sm font-semibold text-slate-700 outline-none transition-colors hover:border-slate-300 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20"
+              >
+                <option value="ALL">Tümü ({assignedResources.length})</option>
+                {subjectFilterOptions.map((subject) => {
+                  const count = assignedResources.filter((book) => subject.subjectIds.includes(book.subjectId)).length;
+                  return (
+                    <option key={subject.id} value={subject.id}>
+                      {subject.name} ({count})
+                    </option>
+                  );
+                })}
+              </select>
+              <ChevronDown aria-hidden="true" className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" />
+            </div>
+          )}
           <div className="tarhan-student-resource-list space-y-2 lg:max-h-[calc(100vh-300px)] lg:min-h-48 lg:overflow-y-auto lg:pr-1" ref={resourceListRef} data-module-scroll-region>
           {filteredAssignedResources.length === 0 ? <p className="rounded-xl bg-slate-50 p-4 text-sm text-slate-500">{assignedResources.length ? 'Seçili derste atanmış kaynak bulunamadı.' : 'Henüz sana atanmış kaynak yok.'}</p> : filteredAssignedResources.map(book => {
             const homeworkProgress = resourceHomeworkProgress(book.id);
