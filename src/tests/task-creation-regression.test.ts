@@ -157,10 +157,20 @@ describe('task creation regression contract', () => {
     expect(taskModal).toContain('<option value="INDEPENDENT">Özel Öğrenciler</option>');
     expect(taskModal).toContain('if (selectedClassId === \'INDEPENDENT\') return !studentOption.classId;');
     expect(taskModal).toContain('visibleStudents.map((studentOption) => studentOption.id)');
-    expect(taskModal).toContain('Ödev sınıftaki tüm öğrencilere verilecek');
+    expect(taskModal).toContain('Ödev sınıftaki tüm uygun öğrencilere verilecek');
     expect(taskModal).toContain('value={selectedStudentIds[0] || \'\'}');
     expect(taskModal).not.toContain('Tüm sınıfı seç');
     expect(taskModal).not.toContain('type="checkbox"');
+    expect(taskModal).toContain('sınıftan tek öğrenci seçilemez');
+    expect(taskModal).toContain('yalnızca sınıfa bağlı olmayan tekil öğrenciler içindir');
+  });
+
+  it('marks previously assigned topics with their page ranges and prevents exact repeats', () => {
+    expect(taskModal).toContain('findPreviousHomeworkAssignment(');
+    expect(taskModal).toContain('Sayfa ${topic.startPage}–${topic.endPage} · ${pageCount} sayfa');
+    expect(taskModal).toContain('Daha önce verildi');
+    expect(taskModal).toContain('disabled={!editTask && isFullyAssigned}');
+    expect(appContext).toContain('findPreviousHomeworkAssignment(');
   });
 
   it('creates one task per selected student with bounded concurrency and reports partial failures', () => {

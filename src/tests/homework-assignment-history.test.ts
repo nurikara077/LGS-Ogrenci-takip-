@@ -1,0 +1,27 @@
+import { describe, expect, it } from 'vitest';
+import { findPreviousHomeworkAssignment } from '../utils/homeworkAssignmentHistory';
+
+describe('homework assignment history', () => {
+  const task = {
+    id: 'task-1',
+    studentId: 'student-1',
+    resourceId: 'resource-1',
+    startPage: 12,
+    endPage: 18,
+  };
+
+  it('finds a previous assignment only for the same student, resource, and page range', () => {
+    expect(findPreviousHomeworkAssignment([task], 'student-1', 'resource-1', 12, 18)).toEqual(task);
+    expect(findPreviousHomeworkAssignment([task], 'student-1', 'resource-1', 18, 12)).toEqual(task);
+    expect(findPreviousHomeworkAssignment([task], 'student-2', 'resource-1', 12, 18)).toBeUndefined();
+    expect(findPreviousHomeworkAssignment([task], 'student-1', 'resource-2', 12, 18)).toBeUndefined();
+    expect(findPreviousHomeworkAssignment([task], 'student-1', 'resource-1', 13, 18)).toBeUndefined();
+  });
+
+  it('ignores deleted tasks and the task being edited', () => {
+    expect(findPreviousHomeworkAssignment([{...task, isDeleted: true}], 'student-1', 'resource-1', 12, 18))
+      .toBeUndefined();
+    expect(findPreviousHomeworkAssignment([task], 'student-1', 'resource-1', 12, 18, task.id))
+      .toBeUndefined();
+  });
+});
