@@ -266,8 +266,8 @@ export const TaskModal: React.FC<TaskModalProps> = ({
     (!isPrivateAssignment || resource.subjectId === subjectId)
   );
   const selectedStudent = studentProfiles.find((studentOption) => studentOption.id === primaryStudentId);
-  const getTopicAssignmentWarning = (topic: {startPage: number; endPage: number}) => {
-    const previousStudentCount = taskStudentIds.filter((studentId) =>
+  const hasPreviousTopicAssignment = (topic: {startPage: number; endPage: number}) =>
+    taskStudentIds.some((studentId) =>
       Boolean(findOverlappingHomeworkAssignment(
         dailyTasks,
         studentId,
@@ -276,13 +276,9 @@ export const TaskModal: React.FC<TaskModalProps> = ({
         topic.endPage,
         editTask?.id,
       ))
-    ).length;
-    if (previousStudentCount === 0 || taskStudentIds.length === 0) return '';
-    if (isPrivateAssignment) return 'Bu öğrenciye bu konu için daha önce ödev verildi.';
-    return `Bu konu için daha önce ödev verildi (${previousStudentCount}/${taskStudentIds.length} öğrenci).`;
-  };
-  const selectedTopicWarning = selectedTopic ? getTopicAssignmentWarning(selectedTopic) : '';
-  const secondTopicWarning = secondSelectedTopic ? getTopicAssignmentWarning(secondSelectedTopic) : '';
+    );
+  const selectedTopicHasHistory = Boolean(selectedTopic && hasPreviousTopicAssignment(selectedTopic));
+  const secondTopicHasHistory = Boolean(secondSelectedTopic && hasPreviousTopicAssignment(secondSelectedTopic));
 
   const handleResourceChange = (newResId: string) => {
     setResourceId(newResId);
@@ -806,22 +802,24 @@ export const TaskModal: React.FC<TaskModalProps> = ({
                 onChange={(event) => handleTopicChange(event.target.value)}
                 disabled={isSubmitting || filteredTopics.length === 0}
                 required={!legacyTopiclessEdit}
-                className="w-full px-3 py-2.5 bg-white border border-slate-200 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none disabled:opacity-60"
+                className={`w-full px-3 py-2.5 bg-white border border-slate-200 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none disabled:opacity-60 ${selectedTopicHasHistory ? 'text-slate-400' : ''}`}
               >
                 <option value="">Konu seçin...</option>
                 {filteredTopics.map((topic) => {
+                  const hasPreviousAssignment = hasPreviousTopicAssignment(topic);
                   return (
-                    <option key={topic.id} value={topic.id}>
+                    <option
+                      key={topic.id}
+                      value={topic.id}
+                      style={hasPreviousAssignment
+                        ? {color: '#94a3b8', backgroundColor: '#f1f5f9'}
+                        : undefined}
+                    >
                       {topic.title}
                     </option>
                   );
                 })}
               </select>
-              {selectedTopic && taskStudentIds.length > 0 && selectedTopicWarning && (
-                <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-800" role="alert">
-                  ⚠ {selectedTopicWarning}
-                </p>
-              )}
               {selectedTopic ? (
                 <div className="p-3 bg-blue-50 border border-blue-100 rounded-xl text-blue-900">
                   <p className="text-sm font-semibold">Sayfa {taskStartPage}–{taskEndPage} · {taskEndPage - taskStartPage + 1} sayfa</p>
@@ -842,24 +840,26 @@ export const TaskModal: React.FC<TaskModalProps> = ({
                     value={secondResourceTopicId}
                     onChange={(event) => setSecondResourceTopicId(event.target.value)}
                     disabled={isSubmitting || !resourceTopicId}
-                    className="w-full px-3 py-2.5 bg-white border border-slate-200 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none disabled:opacity-60"
+                    className={`w-full px-3 py-2.5 bg-white border border-slate-200 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none disabled:opacity-60 ${secondTopicHasHistory ? 'text-slate-400' : ''}`}
                   >
                     <option value="">İkinci konu seçin...</option>
                     {filteredTopics
                       .filter((topic) => topic.id !== resourceTopicId)
                       .map((topic) => {
+                        const hasPreviousAssignment = hasPreviousTopicAssignment(topic);
                         return (
-                          <option key={topic.id} value={topic.id}>
+                          <option
+                            key={topic.id}
+                            value={topic.id}
+                            style={hasPreviousAssignment
+                              ? {color: '#94a3b8', backgroundColor: '#f1f5f9'}
+                              : undefined}
+                          >
                             {topic.title}
                           </option>
                         );
                       })}
                   </select>
-                  {secondSelectedTopic && secondTopicWarning && (
-                    <p className="mt-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-800" role="alert">
-                      ⚠ {secondTopicWarning}
-                    </p>
-                  )}
                   <p className="text-[11px] text-slate-500 mt-1">
                     Seçerseniz iki konu, ayrı ödevler olarak kaydedilir.
                   </p>
