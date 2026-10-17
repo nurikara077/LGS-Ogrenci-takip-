@@ -167,16 +167,13 @@ describe('task creation regression contract', () => {
 
   it('marks previously assigned topics with their page ranges and prevents exact repeats', () => {
     expect(taskModal).toContain('findPreviousHomeworkAssignment(');
-    expect(taskModal).toContain('Sayfa ${topic.startPage}–${topic.endPage} · ${status.pageCount} sayfa · ${status.label}');
-    expect(taskModal).toContain('Daha önce verildi');
-    expect(taskModal).toContain('⚠ Daha önce verildi');
-    expect(taskModal).toContain('✓ İlk kez verilecek');
+    expect(taskModal).toContain('findOverlappingHomeworkAssignment(');
     expect(taskModal).toContain('listPreviouslyAssignedStudentIds(');
-    expect(taskModal).toContain('Hedef seçilince geçmiş kontrol edilir');
-    expect(taskModal).toContain('Daha önce ${previousStudentCount} öğrenciye verildi (hedef seçilmedi)');
-    expect(taskModal).toContain('role="status"');
+    expect(taskModal).toContain("color: '#b45309', backgroundColor: '#fff7ed', fontWeight: 600");
+    expect(taskModal).toContain('{topic.title}');
+    expect(taskModal).not.toContain('getTopicAssignmentLabel(topic)');
+    expect(taskModal).toContain('Turuncu konu:');
     expect(taskModal).toContain('text-amber-700');
-    expect(taskModal).toContain('text-emerald-700');
     expect(taskModal).toContain('disabled={!editTask && isFullyAssigned}');
     expect(appContext).toContain('findPreviousHomeworkAssignment(');
   });

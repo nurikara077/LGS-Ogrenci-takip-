@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
+  findOverlappingHomeworkAssignment,
   findPreviousHomeworkAssignment,
   listPreviouslyAssignedStudentIds,
 } from '../utils/homeworkAssignmentHistory';
+import { initialDailyTasks } from '../data/mockData';
 
 describe('homework assignment history', () => {
   const task = {
@@ -19,6 +21,11 @@ describe('homework assignment history', () => {
     expect(findPreviousHomeworkAssignment([task], 'student-2', 'resource-1', 12, 18)).toBeUndefined();
     expect(findPreviousHomeworkAssignment([task], 'student-1', 'resource-2', 12, 18)).toBeUndefined();
     expect(findPreviousHomeworkAssignment([task], 'student-1', 'resource-1', 13, 18)).toBeUndefined();
+  });
+
+  it('detects prior page overlap without requiring the old task to match the full topic range', () => {
+    expect(findOverlappingHomeworkAssignment([task], 'student-1', 'resource-1', 9, 42)).toEqual(task);
+    expect(findOverlappingHomeworkAssignment([task], 'student-1', 'resource-1', 19, 42)).toBeUndefined();
   });
 
   it('ignores deleted tasks and the task being edited', () => {
@@ -39,5 +46,17 @@ describe('homework assignment history', () => {
 
     expect(listPreviouslyAssignedStudentIds(tasks, 'resource-1', 12, 18))
       .toEqual(['student-1', 'student-2']);
+    expect(listPreviouslyAssignedStudentIds(tasks, 'resource-1', 9, 42))
+      .toEqual(['student-1', 'student-2', 'student-3']);
+  });
+
+  it('marks a full topic when earlier assignments cover only pages inside that topic', () => {
+    expect(findOverlappingHomeworkAssignment(
+      initialDailyTasks,
+      'sp-mehmet',
+      'res-fen-sb',
+      9,
+      42,
+    )).toBeDefined();
   });
 });
