@@ -90,6 +90,7 @@ function MainAppContent() {
   useEffect(() => {
     const handlePop = (event: PopStateEvent) => {
       if (event.state?.lgsUser !== currentUser.id) return;
+      if (event.state?.studentResourceNavigation === true && event.state.tab === activeTab) return;
       historyPop.current = true;
       setActiveTab(event.state.tab);
       setSelectedStudentId(event.state.studentId || null);
@@ -97,7 +98,7 @@ function MainAppContent() {
     };
     window.addEventListener('popstate', handlePop);
     return () => window.removeEventListener('popstate', handlePop);
-  }, [currentUser.id]);
+  }, [activeTab, currentUser.id]);
   useEffect(() => {
     if (!isAuthenticated || isRestoringSession) return;
     const state = {lgsUser:currentUser.id,tab:activeTab,studentId:selectedStudentId,classId:selectedClassId};
