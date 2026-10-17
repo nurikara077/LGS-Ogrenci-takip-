@@ -171,6 +171,10 @@ describe('task creation regression contract', () => {
     expect(taskModal).toContain('Daha önce verildi');
     expect(taskModal).toContain('⚠ Daha önce verildi');
     expect(taskModal).toContain('✓ İlk kez verilecek');
+    expect(taskModal).toContain('listPreviouslyAssignedStudentIds(');
+    expect(taskModal).toContain('Hedef seçilince geçmiş kontrol edilir');
+    expect(taskModal).toContain('Daha önce ${previousStudentCount} öğrenciye verildi (hedef seçilmedi)');
+    expect(taskModal).toContain('role="status"');
     expect(taskModal).toContain('text-amber-700');
     expect(taskModal).toContain('text-emerald-700');
     expect(taskModal).toContain('disabled={!editTask && isFullyAssigned}');

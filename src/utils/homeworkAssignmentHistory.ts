@@ -32,3 +32,23 @@ export function findPreviousHomeworkAssignment(
       && Math.max(task.startPage, task.endPage) === requestedEnd;
   });
 }
+
+export function listPreviouslyAssignedStudentIds(
+  tasks: readonly HomeworkAssignmentHistoryEntry[],
+  resourceId: string,
+  startPage: number,
+  endPage: number,
+  excludeTaskId?: string,
+): string[] {
+  return [...new Set(tasks
+    .filter((task) => task.resourceId === resourceId)
+    .filter((task) => findPreviousHomeworkAssignment(
+      tasks,
+      task.studentId,
+      resourceId,
+      startPage,
+      endPage,
+      excludeTaskId,
+    ))
+    .map((task) => task.studentId))];
+}

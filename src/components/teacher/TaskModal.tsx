@@ -9,7 +9,7 @@ import {runLimited} from '../../utils/runLimited';
 import { acquireSubmitLock } from '../../utils/submitLock';
 import { organizationIdsMatch } from '../../utils/organizationUtils';
 import { canTeacherAssignResourceToStudent, createTeacherLibraryAccess } from '../../utils/teacherLibraryVisibility';
-import { findPreviousHomeworkAssignment } from '../../utils/homeworkAssignmentHistory';
+import { findPreviousHomeworkAssignment, listPreviouslyAssignedStudentIds } from '../../utils/homeworkAssignmentHistory';
 
 interface TaskModalProps {
   isOpen: boolean;
@@ -277,14 +277,30 @@ export const TaskModal: React.FC<TaskModalProps> = ({
   const getTopicAssignmentStatus = (topic: {startPage: number; endPage: number}) => {
     const pageCount = topic.endPage - topic.startPage + 1;
     const assignedCount = getTopicAssignedCount(topic);
+    const hasSelectedTarget = taskStudentIds.length > 0;
+    const previousStudentCount = hasSelectedTarget
+      ? assignedCount
+      : listPreviouslyAssignedStudentIds(
+        dailyTasks,
+        resourceId,
+        topic.startPage,
+        topic.endPage,
+        editTask?.id,
+      ).length;
     const isFullyAssigned = taskStudentIds.length > 0 && assignedCount === taskStudentIds.length;
     return {
       pageCount,
       assignedCount,
+      hasSelectedTarget,
+      hasPreviousAssignment: previousStudentCount > 0,
       isFullyAssigned,
-      label: assignedCount
-        ? `⚠ Daha önce verildi (${assignedCount}/${taskStudentIds.length} öğrenci)`
-        : '✓ İlk kez verilecek',
+      label: hasSelectedTarget
+        ? assignedCount
+          ? `⚠ Daha önce verildi (${assignedCount}/${taskStudentIds.length} öğrenci)`
+          : '✓ İlk kez verilecek'
+        : previousStudentCount
+          ? `⚠ Daha önce ${previousStudentCount} öğrenciye verildi (hedef seçilmedi)`
+          : 'Hedef seçilince geçmiş kontrol edilir',
     };
   };
   const getTopicAssignmentLabel = (topic: {title: string; startPage: number; endPage: number}) => {
@@ -826,6 +842,23 @@ export const TaskModal: React.FC<TaskModalProps> = ({
                   );
                 })}
               </select>
+              {selectedTopic && (() => {
+                const {label, hasPreviousAssignment, hasSelectedTarget} = getTopicAssignmentStatus(selectedTopic);
+                return (
+                  <p
+                    className={`text-xs font-semibold ${
+                      hasPreviousAssignment
+                        ? 'text-amber-700'
+                        : hasSelectedTarget
+                          ? 'text-emerald-700'
+                          : 'text-slate-500'
+                    }`}
+                    role="status"
+                  >
+                    {label}
+                  </p>
+                );
+              })()}
               <p className="text-[11px] text-slate-500" aria-label="İşaret açıklaması">
                 <span className="font-semibold text-amber-700">⚠ Daha önce verilen</span>
                 {' · '}
@@ -834,14 +867,6 @@ export const TaskModal: React.FC<TaskModalProps> = ({
               {selectedTopic ? (
                 <div className="p-3 bg-blue-50 border border-blue-100 rounded-xl text-blue-900">
                   <p className="text-sm font-semibold">Sayfa {taskStartPage}–{taskEndPage} · {taskEndPage - taskStartPage + 1} sayfa</p>
-                  {(() => {
-                    const {assignedCount, label} = getTopicAssignmentStatus(selectedTopic);
-                    return (
-                      <p className={`mt-1 text-xs font-semibold ${assignedCount ? 'text-amber-700' : 'text-emerald-700'}`}>
-                        {label}
-                      </p>
-                    );
-                  })()}
                   <p className="text-xs mt-1">Seçilen konunun tüm sayfaları ödeve otomatik eklenir.</p>
                 </div>
               ) : legacyTopiclessEdit ? (

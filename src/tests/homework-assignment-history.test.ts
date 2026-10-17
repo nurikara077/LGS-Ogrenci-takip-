@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { findPreviousHomeworkAssignment } from '../utils/homeworkAssignmentHistory';
+import {
+  findPreviousHomeworkAssignment,
+  listPreviouslyAssignedStudentIds,
+} from '../utils/homeworkAssignmentHistory';
 
 describe('homework assignment history', () => {
   const task = {
@@ -23,5 +26,18 @@ describe('homework assignment history', () => {
       .toBeUndefined();
     expect(findPreviousHomeworkAssignment([task], 'student-1', 'resource-1', 12, 18, task.id))
       .toBeUndefined();
+  });
+
+  it('lists prior recipients for a page range when no target has been selected yet', () => {
+    const tasks = [
+      task,
+      {...task, id: 'task-2'},
+      {...task, id: 'task-3', studentId: 'student-2'},
+      {...task, id: 'task-4', studentId: 'student-3', startPage: 20, endPage: 24},
+      {...task, id: 'task-5', studentId: 'student-4', isDeleted: true},
+    ];
+
+    expect(listPreviouslyAssignedStudentIds(tasks, 'resource-1', 12, 18))
+      .toEqual(['student-1', 'student-2']);
   });
 });
