@@ -184,7 +184,7 @@ export const StudentResourcesView: React.FC = () => {
   return (
     <div className="tarhan-resource-page max-w-7xl mx-auto space-y-6">
       <div className="tarhan-student-resource-layout grid grid-cols-1 lg:grid-cols-[minmax(270px,340px)_minmax(0,1fr)] gap-6 items-start">
-        <aside className={`tarhan-student-resource-sidebar bg-white rounded-2xl border border-slate-200 p-3 ${isMobileDetailOpen ? 'hidden lg:flex' : 'flex'}`}>
+        <aside className={`tarhan-student-resource-sidebar min-w-0 flex-col bg-white rounded-2xl border border-slate-200 p-3 ${isMobileDetailOpen ? 'hidden lg:flex' : 'flex'}`}>
           <div className="flex items-center justify-between gap-2 px-1 pb-3">
             <h2 className="text-sm font-bold text-slate-800">Kaynaklar</h2>
             <span className="text-xs text-slate-500">{filteredAssignedResources.length} kitap</span>

@@ -10,6 +10,7 @@ const studentResources = readFileSync(
 
 describe('student resource mobile list-detail navigation', () => {
   it('shows one pane at a time below the desktop breakpoint', () => {
+    expect(studentResources).toContain('tarhan-student-resource-sidebar min-w-0 flex-col');
     expect(studentResources).toContain("isMobileDetailOpen ? 'hidden lg:flex' : 'flex'");
     expect(studentResources).toContain("isMobileDetailOpen ? 'block' : 'hidden lg:block'");
     expect(studentResources).toContain('Kaynaklara dön');
