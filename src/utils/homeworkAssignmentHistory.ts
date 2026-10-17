@@ -61,35 +61,3 @@ export function findOverlappingHomeworkAssignment(
     return requestedStart <= existingEnd && requestedEnd >= existingStart;
   });
 }
-
-export function listPreviouslyAssignedStudentIds(
-  tasks: readonly HomeworkAssignmentHistoryEntry[],
-  resourceId: string,
-  startPage: number,
-  endPage: number,
-  excludeTaskId?: string,
-): string[] {
-  const requestedStart = Math.min(startPage, endPage);
-  const requestedEnd = Math.max(startPage, endPage);
-  const studentIds = new Set<string>();
-
-  for (const task of tasks) {
-    if (
-      task.isDeleted === true
-      || task.id === excludeTaskId
-      || task.resourceId !== resourceId
-      || task.startPage === undefined
-      || task.endPage === undefined
-    ) {
-      continue;
-    }
-
-    const existingStart = Math.min(task.startPage, task.endPage);
-    const existingEnd = Math.max(task.startPage, task.endPage);
-    if (requestedStart <= existingEnd && requestedEnd >= existingStart) {
-      studentIds.add(task.studentId);
-    }
-  }
-
-  return [...studentIds];
-}

@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import {
   findOverlappingHomeworkAssignment,
   findPreviousHomeworkAssignment,
-  listPreviouslyAssignedStudentIds,
 } from '../utils/homeworkAssignmentHistory';
 import { initialDailyTasks } from '../data/mockData';
 
@@ -33,21 +32,6 @@ describe('homework assignment history', () => {
       .toBeUndefined();
     expect(findPreviousHomeworkAssignment([task], 'student-1', 'resource-1', 12, 18, task.id))
       .toBeUndefined();
-  });
-
-  it('lists prior recipients for a page range when no target has been selected yet', () => {
-    const tasks = [
-      task,
-      {...task, id: 'task-2'},
-      {...task, id: 'task-3', studentId: 'student-2'},
-      {...task, id: 'task-4', studentId: 'student-3', startPage: 20, endPage: 24},
-      {...task, id: 'task-5', studentId: 'student-4', isDeleted: true},
-    ];
-
-    expect(listPreviouslyAssignedStudentIds(tasks, 'resource-1', 12, 18))
-      .toEqual(['student-1', 'student-2']);
-    expect(listPreviouslyAssignedStudentIds(tasks, 'resource-1', 9, 42))
-      .toEqual(['student-1', 'student-2', 'student-3']);
   });
 
   it('marks a full topic when earlier assignments cover only pages inside that topic', () => {

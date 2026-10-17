@@ -165,16 +165,15 @@ describe('task creation regression contract', () => {
     expect(taskModal).toContain('yalnızca sınıfa bağlı olmayan tekil öğrenciler içindir');
   });
 
-  it('marks previously assigned topics with their page ranges and prevents exact repeats', () => {
-    expect(taskModal).toContain('findPreviousHomeworkAssignment(');
+  it('shows the prior homework warning only after the target and topic are selected', () => {
     expect(taskModal).toContain('findOverlappingHomeworkAssignment(');
-    expect(taskModal).toContain('listPreviouslyAssignedStudentIds(');
-    expect(taskModal).toContain("color: '#b45309', backgroundColor: '#fff7ed', fontWeight: 600");
+    expect(taskModal).toContain('Bu öğrenciye bu konu için daha önce ödev verildi.');
+    expect(taskModal).toContain('Bu konu için daha önce ödev verildi (${previousStudentCount}/${taskStudentIds.length} öğrenci).');
+    expect(taskModal).toContain('{selectedTopic && taskStudentIds.length > 0 && selectedTopicWarning && (');
+    expect(taskModal).toContain('role="alert"');
     expect(taskModal).toContain('{topic.title}');
-    expect(taskModal).not.toContain('getTopicAssignmentLabel(topic)');
-    expect(taskModal).toContain('Turuncu konu:');
-    expect(taskModal).toContain('text-amber-700');
-    expect(taskModal).toContain('disabled={!editTask && isFullyAssigned}');
+    expect(taskModal).not.toContain('color: \'#b45309\'');
+    expect(taskModal).not.toContain('Hedef seçilmedi');
     expect(appContext).toContain('findPreviousHomeworkAssignment(');
   });
 
