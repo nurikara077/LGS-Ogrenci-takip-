@@ -1,13 +1,13 @@
 import React, { useState } from 'react';
 import { useApp } from '../../context/AppContext';
-import { 
-  Building2, 
-  Users, 
-  GraduationCap, 
-  CheckCircle2, 
-  TrendingUp, 
-  AlertTriangle, 
-  ChevronRight, 
+import {
+  Building2,
+  Users,
+  GraduationCap,
+  CheckCircle2,
+  TrendingUp,
+  AlertTriangle,
+  ChevronRight,
   ArrowUpRight,
   Plus,
   BookOpen,
@@ -15,7 +15,8 @@ import {
   BarChart3,
 } from 'lucide-react';
 import { DatabaseStatusModal } from '../common/DatabaseStatusModal';
-import { HomeTileGrid } from '../common/HomeTileGrid';
+import { HomeTileGrid, type HomeTileItem } from '../common/HomeTileGrid';
+import { formatFullTurkishDate, getLocalToday } from '../../utils/dateUtils';
 
 interface InstituteDashboardProps {
   onSelectClass: (classId: string) => void;
@@ -46,21 +47,86 @@ export const InstituteDashboard: React.FC<InstituteDashboardProps> = ({ onSelect
   const totalTasks = dailyTasks.length;
   const completedTasks = dailyTasks.filter((t) => t.isCompleted).length;
   const overallRate = totalTasks > 0 ? Math.round((completedTasks / totalTasks) * 100) : 0;
+  const today = getLocalToday();
+  const firstName = currentUser.fullName.split(' ')[0] || currentUser.fullName;
+
+  const actions: HomeTileItem[] = [
+    {
+      tab: 'admin-tasks',
+      title: 'Ödev Takibi',
+      detail: `${completedTasks}/${totalTasks} ödev tamamlandı`,
+      description: 'Ödevleri, kayıtları ve onayları inceleyin.',
+      Icon: CheckCircle2,
+      featured: true,
+      badge: {label: `%${overallRate}`, tone: 'navy'},
+      progress: overallRate,
+      cta: 'Ödevleri incele',
+    },
+    {
+      tab: 'admin-classes',
+      title: 'Sınıflar',
+      detail: `${institutionClasses.length} sınıf`,
+      description: 'Şubeleri ve sınıf bilgilerini yönetin.',
+      Icon: Building2,
+      tone: 'navy',
+      badge: {label: `${institutionClasses.length}`, tone: 'navy'},
+    },
+    {
+      tab: 'admin-students',
+      title: 'Öğrenciler',
+      detail: `${institutionStudents.length} öğrenci`,
+      description: 'Öğrenci kayıtlarına ve profillerine ulaşın.',
+      Icon: Users,
+      tone: 'navy',
+      badge: {label: `${institutionStudents.length}`, tone: 'navy'},
+    },
+    {
+      tab: 'admin-teachers',
+      title: 'Öğretmenler',
+      detail: `${institutionTeachers.length} öğretmen`,
+      description: 'Branş ve öğretmen atamalarını yönetin.',
+      Icon: GraduationCap,
+      tone: 'purple',
+      badge: {label: `${institutionTeachers.length}`, tone: 'purple'},
+    },
+    {
+      tab: 'admin-resources',
+      title: 'Kaynaklar',
+      description: 'Kitap ve kaynak atamalarını yönetin.',
+      Icon: BookOpen,
+      tone: 'green',
+    },
+    {
+      tab: 'admin-reports',
+      title: 'Raporlar',
+      description: 'Akademik ilerlemeyi görüntüleyin.',
+      Icon: BarChart3,
+      tone: 'amber',
+    },
+    {
+      tab: 'admin-data-management',
+      title: 'Veri Yönetimi',
+      description: 'Kurum verilerini düzenleyin.',
+      Icon: Database,
+      tone: 'navy',
+    },
+  ];
 
   return (
-    <div className="admin-overview tarhan-home-page-only space-y-6">
+    <div className="admin-overview space-y-6">
       <HomeTileGrid
-        subtitle={`${currentOrg?.name || 'Akademik Yönetim'} · Hoş geldiniz, ${currentUser.fullName.split(' ')[0]}`}
+        eyebrow="Yönetim Portalı"
+        title={`Merhaba, ${firstName} 👋`}
+        subtitle={`${currentOrg?.name || 'Akademik Yönetim'} · ${formatFullTurkishDate(today)}`}
+        aside={
+          <>
+            <span className="tarhan-home-chip"><strong>{institutionStudents.length}</strong> öğrenci</span>
+            <span className="tarhan-home-chip"><strong>{institutionTeachers.length}</strong> öğretmen</span>
+            <span className="tarhan-home-chip"><strong>{institutionClasses.length}</strong> sınıf</span>
+          </>
+        }
         onNavigate={onNavigateTab}
-        items={[
-          {tab:'admin-classes',title:'Sınıflar',detail:`${institutionClasses.length} sınıf`,description:'Şubeleri ve sınıf bilgilerini yönetin.',Icon:Building2},
-          {tab:'admin-students',title:'Öğrenciler',detail:`${institutionStudents.length} öğrenci`,description:'Öğrenci kayıtlarına ve profillerine ulaşın.',Icon:Users},
-          {tab:'admin-teachers',title:'Öğretmenler',detail:`${institutionTeachers.length} öğretmen`,description:'Branş ve öğretmen atamalarını yönetin.',Icon:GraduationCap},
-          {tab:'admin-resources',title:'Kaynaklar',description:'Kitap ve kaynak atamalarını yönetin.',Icon:BookOpen},
-          {tab:'admin-tasks',title:'Ödev Takibi',description:'Ödevleri ve onayları inceleyin.',Icon:CheckCircle2},
-          {tab:'admin-reports',title:'Raporlar',description:'Akademik ilerlemeyi görüntüleyin.',Icon:BarChart3},
-          {tab:'admin-data-management',title:'Veri Yönetimi',description:'Kurum verilerini düzenleyin.',Icon:Database},
-        ]}
+        items={actions}
       />
       {/* Top Banner */}
       <div className="tarhan-page-header admin-overview-hero">
@@ -72,9 +138,9 @@ export const InstituteDashboard: React.FC<InstituteDashboardProps> = ({ onSelect
             <span className="text-xs text-slate-400">•</span>
             <span className="text-xs text-slate-500 font-medium">{currentOrg?.name}</span>
           </div>
-          <h1 className="text-2xl font-bold text-slate-900 tracking-tight mt-1">
+          <h2 className="text-2xl font-bold text-slate-900 tracking-tight mt-1">
             Genel Bakış
-          </h1>
+          </h2>
           <p className="text-xs text-slate-500 mt-0.5">
             Öğrenciler, öğretmenler ve sınıflar için okulunuzun akademik takibini tek yerden yönetin.
           </p>

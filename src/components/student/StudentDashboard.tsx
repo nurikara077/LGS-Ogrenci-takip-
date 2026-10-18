@@ -4,14 +4,10 @@ import { getLocalToday, formatFullTurkishDate } from '../../utils/dateUtils';
 import React, { useState } from 'react';
 import { useApp } from '../../context/AppContext';
 import {getResourceDisplayTitle, getResourcePublisherLabel} from '../../utils/resourceDisplay';
-import { 
-  CheckCircle2, 
-  Calendar, 
-  Clock, 
-  BookOpen, 
-  Sparkles, 
-  Flame, 
-  ArrowRight, 
+import {
+  CheckCircle2,
+  Calendar,
+  BookOpen,
   ChevronRight,
   TrendingUp,
   AlertCircle
@@ -36,7 +32,8 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({ onNavigateTa
     classResourceAssignments,
     getResourceProgress,
     getTaskRealization,
-    isTaskActiveOnDate
+    isTaskActiveOnDate,
+    isTaskOverdue
   } = useApp();
 
   const currentStudent = studentProfiles.find((sp) => sp.userId === currentUser.id);
@@ -68,7 +65,21 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({ onNavigateTa
   const totalPlannedMinutesToday = todaysTasks.reduce((s, t) => s + (t.targetDurationMinutes || 0), 0);
   const totalActualMinutesToday = todaysRecords.reduce((s, r) => s + r.actualDurationMinutes, 0);
 
-  const completedCount = todaysTasks.filter((t) => t.verificationStatus === 'VERIFIED').length;
+  const completedTodayCount = todaysTasks.filter((task) => task.isCompleted).length;
+  const todayCompletionRate = todaysTasks.length > 0
+    ? Math.round((completedTodayCount / todaysTasks.length) * 100)
+    : 0;
+
+  const overdueCount = dailyTasks.filter(
+    (task) => task.studentId === studentId && !task.isDeleted && isTaskOverdue(task, todayDateStr),
+  ).length;
+
+  const studentTasks = dailyTasks.filter((task) => task.studentId === studentId && !task.isDeleted);
+  const completedOverallCount = studentTasks.filter((task) => task.isCompleted).length;
+  const overallCompletionRate = studentTasks.length > 0
+    ? Math.round((completedOverallCount / studentTasks.length) * 100)
+    : 0;
+  const firstName = currentUser.fullName.split(' ')[0] || currentUser.fullName;
 
   const handleOpenRecordModal = (task: DailyTask) => {
     setSelectedTaskForRecord(task);
@@ -86,49 +97,51 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({ onNavigateTa
   const myAssignedBooks = resources.filter((resource) => myAssignedBookIds.has(resource.id));
 
   return (
-    <div className="tarhan-home-page-only space-y-6">
+    <div className="space-y-6">
       <HomeTileGrid
-        subtitle={`Hoş geldin, ${currentUser.fullName.split(' ')[0]} · Öğrenci Portalı`}
+        eyebrow="Öğrenci Portalı"
+        title={`Merhaba, ${firstName} 👋`}
+        subtitle={formatFullTurkishDate(todayDateStr)}
+        aside={
+          <>
+            <span className="tarhan-home-chip"><strong>{todaysTasks.length}</strong> bugünkü görev</span>
+            {todaysTasks.length > 0 && (
+              <span className="tarhan-home-chip">
+                <strong>{completedTodayCount}/{todaysTasks.length}</strong> tamamlandı
+              </span>
+            )}
+            {overdueCount > 0 && (
+              <span className="tarhan-home-chip is-warning">
+                <strong>{overdueCount}</strong> geciken ödev
+              </span>
+            )}
+          </>
+        }
         onNavigate={onNavigateTab}
         items={[
-          {tab:'student-tasks',title:'Ödevlerim',detail:`${todaysTasks.length} bugünkü görev`,description:'Günlük çalışmalarını görüntüle.',Icon:CheckCircle2},
-          {tab:'student-weekly',title:'Haftalık Programım',description:'Haftalık çalışma planına bak.',Icon:Calendar},
-          {tab:'student-overdue',title:'Geciken Ödevler',description:'Tamamlaman gereken çalışmaları gör.',Icon:AlertCircle},
-          {tab:'student-resources',title:'Kaynaklarım',detail:`${myAssignedBooks.length} kaynak`,description:'Kaynaklarını ve sayfa ilerlemeni gör.',Icon:BookOpen},
-          {tab:'student-performance',title:'Performansım',description:'Çalışma ve başarı durumunu incele.',Icon:TrendingUp},
+          {
+            tab: 'student-tasks',
+            title: 'Ödevlerim',
+            detail: todaysTasks.length > 0
+              ? `${completedTodayCount}/${todaysTasks.length} görev tamamlandı`
+              : 'Bugün için tanımlanmış görev yok',
+            description: 'Bugünün görevlerini gör ve çalışma kaydını gir.',
+            Icon: CheckCircle2,
+            featured: true,
+            badge: {label: todaysTasks.length > 0 ? 'Bugün' : 'Boş', tone: 'navy'},
+            progress: todayCompletionRate,
+            cta: todaysTasks.length > 0 ? 'Görevlerime git' : 'Haftalık programımı gör',
+          },
+          {tab:'student-weekly',title:'Haftalık Programım',description:'Bu haftanın çalışma planını gör.',Icon:Calendar,badge:{label:'Bu hafta',tone:'navy'}},
+          {tab:'student-overdue',title:'Geciken Ödevler',detail:overdueCount > 0 ? `${overdueCount} ödev tamamlanmayı bekliyor` : 'Takip edilecek geciken ödev yok',description:'Geciken çalışmalarını tamamla.',Icon:AlertCircle,tone:overdueCount > 0 ? 'red' : 'green',badge:{label:overdueCount > 0 ? `${overdueCount} geciken` : 'Temiz',tone:overdueCount > 0 ? 'red' : 'green'}},
+          {tab:'student-resources',title:'Kaynaklarım',detail:`${myAssignedBooks.length} atanmış kitap`,description:'Sayfa ilerlemeni takip et.',Icon:BookOpen,tone:'green',badge:{label:`${myAssignedBooks.length} kitap`,tone:'green'}},
+          {tab:'student-performance',title:'Performansım',detail:`${completedOverallCount}/${studentTasks.length} görev tamamlandı`,description:'Çalışma ve başarı durumunu incele.',Icon:TrendingUp,tone:'purple',badge:{label:`%${overallCompletionRate}`,tone:'purple'}},
         ]}
       />
-      {/* Top Greeting & Daily Motivational Banner */}
-      <div className="tarhan-student-welcome relative overflow-hidden">
-        <div className="relative z-10">
-          <div className="tarhan-eyebrow flex items-center gap-2">
-            <Sparkles className="w-4 h-4" />
-            Bugün Ne Yapacağım?
-          </div>
-          <h1 className="text-2xl sm:text-3xl font-bold mt-1">
-            Merhaba, {currentUser.fullName.split(' ')[0]}! 📚
-          </h1>
-          <p className="text-slate-600 text-sm mt-2 max-w-xl">
-            Bugün için planlanan <span className="font-semibold text-slate-900">{todaysTasks.length} çalışma görevin</span> var.{' '}
-            {completedCount === todaysTasks.length && todaysTasks.length > 0
-              ? 'Tebrikler! Bugünkü tüm görevlerini tamamladın! 🎉'
-              : 'Hadi, ilk görevini tamamlayıp kaydını gir!'}
-          </p>
 
-          {/* Quick Streak & Daily Badges */}
-          <div className="mt-5 flex flex-wrap items-center gap-3">
-            <div className="flex items-center gap-1.5 bg-white border border-slate-200 px-3 py-1.5 rounded-full text-xs font-semibold">
-              <Flame className="w-4 h-4 text-slate-500" />
-              <span>4 Günlük Seri</span>
-            </div>
-            <div className="flex items-center gap-1.5 bg-white border border-slate-200 px-3 py-1.5 rounded-full text-xs font-semibold">
-              <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-              <span>
-                {completedCount}/{todaysTasks.length} Görev Tamamlandı
-              </span>
-            </div>
-          </div>
-        </div>
+      <div className="tarhan-home-section-heading">
+        <h2>Bugünkü özet</h2>
+        <p>{formatFullTurkishDate(todayDateStr)} · {todaysTasks.length} görev</p>
       </div>
 
       {/* Today's Dual Progress Meters */}

@@ -1,9 +1,9 @@
-import { getLocalToday } from '../../utils/dateUtils';
+import { getLocalToday, formatFullTurkishDate } from '../../utils/dateUtils';
 import React from 'react';
 import { useApp } from '../../context/AppContext';
 import {getResourceDisplayName} from '../../utils/resourceDisplay';
 import { BookOpen, CalendarDays, CheckCircle2, ClipboardCheck, Users } from 'lucide-react';
-import { HomeTileGrid } from '../common/HomeTileGrid';
+import { HomeTileGrid, type HomeTileItem } from '../common/HomeTileGrid';
 
 interface TeacherDashboardProps {
   onSelectStudent: (studentId: string) => void;
@@ -31,49 +31,75 @@ export const TeacherDashboard: React.FC<TeacherDashboardProps> = ({ onNavigateTa
   const metrics = getTeacherDashboardMetrics(currentUser.id, getLocalToday());
   const pendingTasks = metrics.myTasks.filter((task) => getTaskRealization(task.id).verificationStatus === 'PENDING' && task.isCompleted);
 
-  const actions = [
+  const today = getLocalToday();
+  const actions: HomeTileItem[] = [
+    {
+      title: 'Ödev Planla',
+      detail: pendingTasks.length > 0
+        ? `${pendingTasks.length} kayıt onay bekliyor`
+        : 'Yeni haftalık plan oluştur',
+      description: 'Gelecek günler için ödev oluşturun.',
+      tab: 'teacher-planner',
+      Icon: CalendarDays,
+      featured: true,
+      badge: {label: 'Hızlı işlem', tone: 'navy'},
+      cta: 'Plan oluştur',
+    },
     {
       title: 'Öğrencilerim',
       detail: `${myStudents.length} öğrenci`,
       description: 'Sorumlu olduğunuz öğrenciler.',
       tab: 'teacher-students',
-      icon: Users,
-    },
-    {
-      title: 'Kaynaklarım',
-      detail: `${myResources.length} kaynak`,
-      description: 'Sorumlu olduğunuz öğrencilere atanan kitaplar.',
-      tab: 'teacher-resources',
-      icon: BookOpen,
+      Icon: Users,
+      tone: 'navy',
+      badge: {label: `${myStudents.length}`, tone: 'navy'},
     },
     {
       title: 'Ödevlerim',
       detail: `${metrics.myTasks.length} ödev`,
       description: 'Verilen ödevleri ve kayıtları inceleyin.',
       tab: 'teacher-tasks',
-      icon: CheckCircle2,
+      Icon: CheckCircle2,
+      tone: pendingTasks.length > 0 ? 'amber' : 'green',
+      badge: pendingTasks.length > 0
+        ? {label: `${pendingTasks.length} onay`, tone: 'amber'}
+        : {label: 'Güncel', tone: 'green'},
+    },
+    {
+      title: 'Kaynaklarım',
+      detail: `${myResources.length} kaynak`,
+      description: 'Öğrencilere atanan kitaplar.',
+      tab: 'teacher-resources',
+      Icon: BookOpen,
+      tone: 'green',
+      badge: {label: `${myResources.length}`, tone: 'green'},
     },
     {
       title: 'Raporlar',
       detail: 'Öğrenci ilerlemesi',
       description: 'Öğrencilerinizin gelişimini görün.',
       tab: 'teacher-reports',
-      icon: ClipboardCheck,
-    },
-    {
-      title: 'Ödev Planla',
-      detail: 'Haftalık plan',
-      description: 'Gelecek günler için ödev oluşturun.',
-      tab: 'teacher-planner',
-      icon: CalendarDays,
+      Icon: ClipboardCheck,
+      tone: 'purple',
     },
   ];
 
   return (
-    <div className="tarhan-home-page-only space-y-6">
+    <div className="space-y-6">
       <HomeTileGrid
-        subtitle={`${subject?.name || 'Branş'} öğretmeni · Hoş geldiniz, ${currentUser.fullName.split(' ')[0]}`}
-        items={actions.map(({icon: Icon, ...action}) => ({...action, Icon}))}
+        eyebrow="Öğretmen Portalı"
+        title={`Merhaba, ${currentUser.fullName.split(' ')[0]} 👋`}
+        subtitle={`${formatFullTurkishDate(today)}${subject?.name ? ` · ${subject.name} öğretmeni` : ''}`}
+        aside={
+          <>
+            <span className="tarhan-home-chip"><strong>{myStudents.length}</strong> öğrenci</span>
+            <span className={`tarhan-home-chip${pendingTasks.length > 0 ? ' is-warning' : ''}`}>
+              <strong>{pendingTasks.length}</strong> onay bekleyen
+            </span>
+            <span className="tarhan-home-chip"><strong>{metrics.overdueTasksCount}</strong> geciken ödev</span>
+          </>
+        }
+        items={actions}
         onNavigate={onNavigateTab}
       />
 
