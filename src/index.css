@@ -211,7 +211,7 @@ body { min-width: 0; overflow-x: hidden; }
 .tarhan-home-section-heading p { color: var(--text-secondary); font-size: 12px; }
 
 .tarhan-nav { background: var(--surface); border-top: 3px solid var(--tarhan-navy); border-bottom: 1px solid var(--border); box-shadow: 0 3px 12px rgb(16 42 67 / 3%); }
-.tarhan-nav-container { max-width: 1760px; margin-inline: auto; padding-inline: 32px; }
+.tarhan-nav-container { max-width: 1480px; margin-inline: auto; padding-inline: 32px; }
 .tarhan-nav-grid { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 24px; min-height: 88px; }
 .tarhan-brand { display: flex; align-items: center; gap: 12px; }
 .tarhan-brand-name { display: block; font-size: 16px; font-weight: 650; letter-spacing: -.025em; white-space: nowrap; color: var(--tarhan-navy); }
@@ -252,7 +252,6 @@ body { min-width: 0; overflow-x: hidden; }
   .tarhan-brand-subtitle { font-size: 10px; }
   .tarhan-brand { gap: 8px; }
   .tarhan-desktop-links { display: none; }
-  .tarhan-profile { display: none; }
   .tarhan-nav-actions { gap: 6px; margin-left: auto; }
   .tarhan-mobile-tabs { display: flex; gap: 6px; overflow-x: auto; padding-block: 10px; border-top: 1px solid var(--border); }
   .tarhan-mobile-tabs button { padding: 9px 12px; color: var(--text-secondary); white-space: nowrap; }
@@ -271,13 +270,14 @@ body { min-width: 0; overflow-x: hidden; }
   .tarhan-app-shell { min-height: 100dvh; }
   .tarhan-main { padding: 0 12px 24px; }
   .tarhan-nav-container { padding-inline: 12px; }
-  .tarhan-nav-grid { gap: 8px; padding-block: 10px; }
+  .tarhan-nav-grid { flex-wrap: nowrap; align-items: center; gap: 8px; padding-block: 10px; }
   .tarhan-brand { min-width: 0; flex: 1; }
   .tarhan-brand > div { min-width: 0; }
   .tarhan-brand-name { white-space: normal; font-size: 12px; line-height: 1.3; }
-  .tarhan-brand-subtitle { font-size: 9px; }
+  .tarhan-brand-subtitle { font-size: 9px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .tarhan-nav-actions { gap: 2px; flex-shrink: 0; }
-  .tarhan-nav-actions { order: 2; margin-left: 0; width: 100%; justify-content: flex-start; padding-bottom: 2px; }
+  .tarhan-nav-actions { order: 0; margin-left: auto; width: auto; justify-content: flex-end; padding-bottom: 0; }
+  .tarhan-profile { display: none; }
   .tarhan-home-hero { padding: 14px 0 18px; }
   .tarhan-home-hero h1 { font-size: 1.5rem; }
   .tarhan-home-subtitle { font-size: 12px; }
@@ -285,10 +285,11 @@ body { min-width: 0; overflow-x: hidden; }
   .tarhan-home-chip strong { font-size: 12px; }
   .tarhan-home-tile { min-height: 132px; padding: 14px; border-radius: 18px; }
   .tarhan-home-tile.is-featured { grid-template-columns: 1fr; grid-template-areas: "top" "copy"; }
-  .tarhan-home-tile-featured-aside { display: none; }
+  .tarhan-home-tile.is-featured .tarhan-home-tile-featured-aside { display: none; }
   .tarhan-home-tile-copy strong { font-size: 15px; }
   .tarhan-home-tile-copy small { display: none; }
   .tarhan-home-tile-cta { font-size: 11px; }
+  .tarhan-home-tiles--4 .tarhan-home-tile:not(.is-featured):last-child { grid-column: 1 / -1; }
   .tarhan-action, .tarhan-mobile-tabs button { min-height: 44px; min-width: 44px; }
   .tarhan-mobile-tabs { scrollbar-width: thin; scroll-snap-type: x proximity; border-top: 0; border-bottom: 1px solid var(--border); }
   .tarhan-mobile-tabs button { scroll-snap-align: start; font-size: 12px; }
