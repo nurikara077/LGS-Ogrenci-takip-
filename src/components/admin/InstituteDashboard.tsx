@@ -116,7 +116,7 @@ export const InstituteDashboard: React.FC<InstituteDashboardProps> = ({ onSelect
     <div className="admin-overview space-y-6">
       <HomeTileGrid
         eyebrow="Yönetim Portalı"
-        title={`Merhaba, ${firstName} 👋`}
+        title={`Merhaba, ${firstName}`}
         subtitle={`${currentOrg?.name || 'Akademik Yönetim'} · ${formatFullTurkishDate(today)}`}
         aside={
           <>

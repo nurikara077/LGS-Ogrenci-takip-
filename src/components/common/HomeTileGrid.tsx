@@ -88,6 +88,12 @@ export const HomeTileGrid: React.FC<HomeTileGridProps> = ({
               )}
               {featured && cta && <span className="tarhan-home-tile-cta">{cta} →</span>}
             </span>
+            {featured && progressValue !== undefined && (
+              <span className="tarhan-home-tile-featured-aside" aria-hidden="true">
+                <span className="tarhan-home-tile-featured-value">%{progressValue}</span>
+                <span className="tarhan-home-tile-featured-label">tamamlandı</span>
+              </span>
+            )}
           </button>
         );
       })}

@@ -88,7 +88,7 @@ export const TeacherDashboard: React.FC<TeacherDashboardProps> = ({ onNavigateTa
     <div className="space-y-6">
       <HomeTileGrid
         eyebrow="Öğretmen Portalı"
-        title={`Merhaba, ${currentUser.fullName.split(' ')[0]} 👋`}
+        title={`Merhaba, ${currentUser.fullName.split(' ')[0]}`}
         subtitle={`${formatFullTurkishDate(today)}${subject?.name ? ` · ${subject.name} öğretmeni` : ''}`}
         aside={
           <>

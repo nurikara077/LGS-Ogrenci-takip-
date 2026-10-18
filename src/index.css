@@ -190,8 +190,13 @@ body { min-width: 0; overflow-x: hidden; }
 .tarhan-home-tile.tone-green .tarhan-home-tile-icon { background: #e8f6ee; color: #1d7a4d; }
 .tarhan-home-tile.tone-amber .tarhan-home-tile-icon { background: #fdf5e6; color: #96620c; }
 .tarhan-home-tile.tone-purple .tarhan-home-tile-icon { background: #f1eefb; color: #5b4bb7; }
-.tarhan-home-tile.is-featured { grid-column: span 2; background: linear-gradient(135deg, #102a43 0%, #1b4166 100%); border-color: transparent; color: #fff; box-shadow: 0 12px 28px rgb(16 42 67 / 18%); }
+.tarhan-home-tile.is-featured { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "top top" "copy aside"; align-items: end; grid-column: span 2; background: linear-gradient(135deg, #102a43 0%, #1b4166 100%); border-color: transparent; color: #fff; box-shadow: 0 12px 28px rgb(16 42 67 / 18%); }
 .tarhan-home-tile.is-featured:hover { border-color: transparent; box-shadow: 0 16px 34px rgb(16 42 67 / 24%); }
+.tarhan-home-tile.is-featured .tarhan-home-tile-top { grid-area: top; }
+.tarhan-home-tile.is-featured .tarhan-home-tile-copy { grid-area: copy; }
+.tarhan-home-tile.is-featured .tarhan-home-tile-featured-aside { grid-area: aside; display: flex; flex-direction: column; align-items: flex-end; justify-content: flex-end; gap: 2px; padding-left: 28px; }
+.tarhan-home-tile-featured-value { color: rgb(255 255 255 / 92%); font-size: clamp(2.25rem, 3.4vw, 3.25rem); font-weight: 700; line-height: 1; letter-spacing: -.04em; }
+.tarhan-home-tile-featured-label { color: rgb(255 255 255 / 55%); font-size: 10px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; }
 .tarhan-home-tile.is-featured .tarhan-home-tile-icon { background: rgb(255 255 255 / 14%); color: #fff; }
 .tarhan-home-tile.is-featured .tarhan-home-tile-arrow { color: rgb(255 255 255 / 70%); }
 .tarhan-home-tile.is-featured .tarhan-home-tile-detail,
@@ -278,6 +283,8 @@ body { min-width: 0; overflow-x: hidden; }
   .tarhan-home-chip { padding: 6px 10px; font-size: 11px; }
   .tarhan-home-chip strong { font-size: 12px; }
   .tarhan-home-tile { min-height: 132px; padding: 14px; border-radius: 18px; }
+  .tarhan-home-tile.is-featured { grid-template-columns: 1fr; grid-template-areas: "top" "copy"; }
+  .tarhan-home-tile-featured-aside { display: none; }
   .tarhan-home-tile-copy strong { font-size: 15px; }
   .tarhan-home-tile-copy small { display: none; }
   .tarhan-home-tile-cta { font-size: 11px; }

@@ -100,7 +100,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({ onNavigateTa
     <div className="space-y-6">
       <HomeTileGrid
         eyebrow="Öğrenci Portalı"
-        title={`Merhaba, ${firstName} 👋`}
+        title={`Merhaba, ${firstName}`}
         subtitle={formatFullTurkishDate(todayDateStr)}
         aside={
           <>
