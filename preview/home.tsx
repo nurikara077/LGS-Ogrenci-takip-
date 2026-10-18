@@ -46,8 +46,9 @@ function App() {
   return (
     <div className="tarhan-app-shell tarhan-panel min-h-screen flex flex-col font-sans antialiased selection:bg-blue-100 selection:text-blue-900">
       <PreviewNavbar />
-      <main className="tarhan-main flex-1 space-y-6">
-        <HomeTileGrid
+      <main className="tarhan-main flex-1 space-y-6" data-active-tab="student-dashboard">
+        <div className="tarhan-home-screen space-y-6">
+          <HomeTileGrid
           eyebrow="Öğrenci Portalı"
           title="Merhaba, Eren"
           subtitle="18 Ekim 2026 Cumartesi"
@@ -75,6 +76,7 @@ function App() {
             {tab:'student-performance',title:'Performansım',detail:'18/25 görev tamamlandı',Icon:TrendingUp,tone:'purple',badge:{label:'%72',tone:'purple'}},
           ]}
         />
+        </div>
       </main>
       <footer className="border-t border-slate-200 bg-white py-4 mt-auto">
         <div className="tarhan-footer-inner text-center text-xs text-slate-500 flex items-center justify-center gap-2">

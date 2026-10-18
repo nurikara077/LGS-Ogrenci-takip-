@@ -60,7 +60,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({ onNavigateTa
   const myAssignedBooks = resources.filter((resource) => myAssignedBookIds.has(resource.id));
 
   return (
-    <div className="space-y-6">
+    <div className="tarhan-home-screen space-y-6">
       <HomeTileGrid
         eyebrow="Öğrenci Portalı"
         title={`Merhaba, ${firstName}`}
