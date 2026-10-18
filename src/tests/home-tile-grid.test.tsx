@@ -1,7 +1,7 @@
 import React from 'react';
 import {renderToStaticMarkup} from 'react-dom/server';
 import {describe, expect, it} from 'vitest';
-import {BookOpen, CheckCircle2} from 'lucide-react';
+import {BookOpen, Calendar, CheckCircle2, TrendingUp} from 'lucide-react';
 import {HomeTileGrid} from '../components/common/HomeTileGrid';
 
 describe('home tile grid', () => {
@@ -59,5 +59,22 @@ describe('home tile grid', () => {
     expect(html).toContain('<h1>Tarhan360</h1>');
     expect(html).not.toContain('is-featured');
     expect(html).not.toContain('tarhan-home-hero-aside');
+  });
+
+  it('spans the featured tile across the full row when there are four items', () => {
+    const html = renderToStaticMarkup(
+      <HomeTileGrid
+        subtitle="Öğrenci Portalı"
+        onNavigate={() => {}}
+        items={[
+          {tab: 'tasks', title: 'Ödevlerim', Icon: CheckCircle2, featured: true, progress: 50},
+          {tab: 'weekly', title: 'Haftalık Programım', Icon: Calendar},
+          {tab: 'resources', title: 'Kaynaklarım', Icon: BookOpen},
+          {tab: 'performance', title: 'Performansım', Icon: TrendingUp},
+        ]}
+      />,
+    );
+
+    expect(html).toContain('tarhan-home-tiles tarhan-home-tiles--4');
   });
 });

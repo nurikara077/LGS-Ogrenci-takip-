@@ -197,6 +197,7 @@ body { min-width: 0; overflow-x: hidden; }
 .tarhan-home-tile.is-featured .tarhan-home-tile-featured-aside { grid-area: aside; display: flex; flex-direction: column; align-items: flex-end; justify-content: flex-end; gap: 2px; padding-left: 28px; }
 .tarhan-home-tile-featured-value { color: rgb(255 255 255 / 92%); font-size: clamp(2.25rem, 3.4vw, 3.25rem); font-weight: 700; line-height: 1; letter-spacing: -.04em; }
 .tarhan-home-tile-featured-label { color: rgb(255 255 255 / 55%); font-size: 10px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; }
+.tarhan-home-tiles--4 .tarhan-home-tile.is-featured { grid-column: 1 / -1; }
 .tarhan-home-tile.is-featured .tarhan-home-tile-icon { background: rgb(255 255 255 / 14%); color: #fff; }
 .tarhan-home-tile.is-featured .tarhan-home-tile-arrow { color: rgb(255 255 255 / 70%); }
 .tarhan-home-tile.is-featured .tarhan-home-tile-detail,

@@ -53,7 +53,7 @@ export const HomeTileGrid: React.FC<HomeTileGridProps> = ({
       </div>
       {aside && <div className="tarhan-home-hero-aside">{aside}</div>}
     </header>
-    <div className="tarhan-home-tiles">
+    <div className={`tarhan-home-tiles${items.length === 4 ? ' tarhan-home-tiles--4' : ''}`}>
       {items.map(({tab, title: tileTitle, detail, description, Icon, badge, tone, featured, progress, cta}) => {
         const progressValue = typeof progress === 'number'
           ? Math.max(0, Math.min(100, Math.round(progress)))
