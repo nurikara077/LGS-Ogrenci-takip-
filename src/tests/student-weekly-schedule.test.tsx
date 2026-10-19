@@ -32,6 +32,14 @@ describe('student homework schedule screens',()=>{
     expect(html).toContain('Toplam 0 Görev');
     expect(html).not.toContain('Bugünün hedefi');
   });
+  it('does not show tasks from a fallback student when the profile is missing',()=>{
+    setup();
+    state.value.studentProfiles=[];
+    state.value.dailyTasks=[{...(state.value.dailyTasks as Array<Record<string,unknown>>)[0],studentId:'sp-mehmet'}];
+    const html=renderToStaticMarkup(<StudentWeeklyProgram/>);
+    expect(html).toContain('Toplam 0 Görev');
+    expect(html).not.toContain('Bugünün hedefi');
+  });
   it('shows the full daily plan and control date in the homework list',()=>{
     setup();
     const html=renderToStaticMarkup(<StudentTasksView/>);

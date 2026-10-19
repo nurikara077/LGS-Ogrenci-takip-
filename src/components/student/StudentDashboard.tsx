@@ -105,7 +105,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({onNavigateTab
         <button
           type="button"
           className="student-stat-card"
-          onClick={() => onNavigateTab('student-tasks')}
+          onClick={() => onNavigateTab('student-completed')}
         >
           <span className="student-stat-icon student-stat-icon-green"><Check aria-hidden="true" /></span>
           <span className="student-stat-copy">

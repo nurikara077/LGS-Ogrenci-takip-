@@ -166,8 +166,17 @@ describe('student dashboard', () => {
       .toBe('student-dashboard');
     expect(resolveStudentNavigationTab('STUDENT', 'student-weekly', 'student-dashboard'))
       .toBe('student-weekly');
+    expect(resolveStudentNavigationTab('STUDENT', 'student-completed', 'student-dashboard'))
+      .toBe('student-completed');
     expect(resolveStudentNavigationTab('TEACHER', 'teacher-dashboard', 'teacher-dashboard'))
       .toBe('teacher-dashboard');
+  });
+
+  it('routes today tasks and completed tasks to separate student views', () => {
+    const appSource = readFileSync(resolve(process.cwd(), 'src/App.tsx'), 'utf8');
+
+    expect(appSource).toMatch(/activeTab === 'student-tasks'[\s\S]*?<StudentTodayTasksView \/>/);
+    expect(appSource).toMatch(/activeTab === 'student-completed'[\s\S]*?<StudentTasksView key="completed" initialFilter="COMPLETED" \/>/);
   });
 
   it('renders live task metrics and the distinct PR #43 page summary for the signed-in student', () => {
@@ -213,7 +222,7 @@ describe('student dashboard', () => {
 
     expect(destinations).toEqual([
       'student-tasks',
-      'student-tasks',
+      'student-completed',
       'student-overdue',
       'student-tasks',
       'student-weekly',

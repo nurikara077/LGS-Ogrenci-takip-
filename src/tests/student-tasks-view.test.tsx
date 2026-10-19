@@ -8,6 +8,35 @@ vi.mock('../context/AppContext', () => ({useApp: () => state.value}));
 import {StudentTasksView} from '../components/student/StudentTasksView';
 
 describe('student homework list', () => {
+  it('does not show another student tasks when the signed-in profile is missing', () => {
+    state.value = {
+      currentUser: {id: 'student-user', role: 'STUDENT'},
+      studentProfiles: [],
+      dailyTasks: [{
+        id: 'other-student-task',
+        studentId: 'sp-mehmet',
+        subjectId: 'subject',
+        taskDate: '2026-10-01',
+        description: 'Other student homework',
+        isCompleted: false,
+        createdAt: '',
+      }],
+      resources: [],
+      subjects: [{id: 'subject', name: 'Matematik', colorHex: '#10B981'}],
+      getTaskRealization: () => ({
+        verificationStatus: 'PENDING',
+        actualQuestions: 0,
+        actualMinutes: 0,
+      }),
+      isTaskActiveOnDate: () => true,
+      isTaskOverdue: () => false,
+    };
+
+    const html = renderToStaticMarkup(<StudentTasksView initialFilter="COMPLETED" />);
+
+    expect(html).not.toContain('Other student homework');
+  });
+
   it('keeps the existing task order except for moving verified tasks to the end and locking their action', () => {
     const tasks = [
       {id: 'waiting', studentId: 'student', subjectId: 'subject', taskDate: '2026-10-01', description: 'Waiting homework', isCompleted: true, createdAt: ''},

@@ -1,4 +1,4 @@
-import {distributeHomework, hasHomeworkPages, type HomeworkAllocation} from '../../utils/homeworkSchedule';
+import {hasHomeworkPages, homeworkScheduleEntries, type HomeworkAllocation} from '../../utils/homeworkSchedule';
 import { getLocalToday, getMondayOfWeek, getWeekDates, offsetWeekMonday } from '../../utils/dateUtils';
 import React, { useState } from 'react';
 import { useApp } from '../../context/AppContext';
@@ -13,7 +13,7 @@ export const StudentWeeklyProgram: React.FC<{onOpenHomework?: () => void}> = ({o
   const { currentUser, studentProfiles, dailyTasks, studyRecords, subjects, resources, getTaskRealization } = useApp();
 
   const currentStudent = studentProfiles.find((sp) => sp.userId === currentUser.id);
-  const studentId = currentStudent?.id || 'sp-mehmet';
+  const studentId = currentStudent?.id;
 
   const [selectedWeek, setSelectedWeek] = useState<'PREV' | 'CURRENT' | 'NEXT'>('CURRENT');
   const [activeDay, setActiveDay] = useState<typeof DAYS[number]>(() => getWeekDates(getMondayOfWeek(getLocalToday())).find((day) => day.isToday)!.dayOfWeek);
@@ -23,14 +23,13 @@ export const StudentWeeklyProgram: React.FC<{onOpenHomework?: () => void}> = ({o
   const monday = offsetWeekMonday(getMondayOfWeek(today), selectedWeek === 'PREV' ? -1 : selectedWeek === 'NEXT' ? 1 : 0);
   const days = getWeekDates(monday, today);
   const datesMap = Object.fromEntries(days.map((day) => [day.dayOfWeek, day.formattedShort]));
-  const studentTasks = dailyTasks.filter(task => task.studentId === studentId && !task.isDeleted)
-    .flatMap(task => {
-      const schedule = distributeHomework(task);
-      const entries: {task: DailyTask; allocation?: HomeworkAllocation; date: string}[] = hasHomeworkPages(task)
-        ? schedule.map(allocation => ({task, allocation, date: allocation.date}))
-        : [{task, date: task.taskDate}];
-      return entries.filter(entry => entry.date >= days[0].dateStr && entry.date <= days[6].dateStr);
-    });
+  const studentTasks = studentId
+    ? homeworkScheduleEntries(
+      dailyTasks.filter((task) => task.studentId === studentId),
+      days[0].dateStr,
+      days[6].dateStr,
+    )
+    : [];
   const isEntryComplete = ({task, allocation}: typeof studentTasks[number]) => {
     const realization = getTaskRealization(task.id);
     if (task.isCompleted || realization.verificationStatus === 'VERIFIED') return true;

@@ -34,7 +34,7 @@ export const StudentTasksView: React.FC<StudentTasksViewProps> = ({ initialFilte
   } = useApp();
 
   const currentStudent = studentProfiles.find((sp) => sp.userId === currentUser.id);
-  const studentId = currentStudent?.id || 'sp-mehmet';
+  const studentId = currentStudent?.id;
   const todayStr = getLocalToday();
 
   // Filters: 'ALL' | 'TODAY' | 'OVERDUE' | 'COMPLETED' | 'PENDING_APPROVAL'
@@ -53,7 +53,7 @@ export const StudentTasksView: React.FC<StudentTasksViewProps> = ({ initialFilte
 
   // Student's tasks
   const myTasks = useMemo(() => {
-    return dailyTasks.filter((t) => t.studentId === studentId && !t.isDeleted);
+    return studentId ? dailyTasks.filter((t) => t.studentId === studentId && !t.isDeleted) : [];
   }, [dailyTasks, studentId]);
 
   const isScheduledOnDate = (task: DailyTask, date: string) => (task.dueDate || task.taskDate) === date;
