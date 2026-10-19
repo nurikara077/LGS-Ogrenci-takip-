@@ -1,0 +1,60 @@
+import React from 'react';
+import {readFileSync} from 'node:fs';
+import {resolve} from 'node:path';
+import {renderToStaticMarkup} from 'react-dom/server';
+import {describe, expect, it, vi} from 'vitest';
+
+const state = vi.hoisted(() => ({value: {} as Record<string, unknown>}));
+
+vi.mock('../context/AppContext', () => ({
+  AppProvider: ({children}: {children: React.ReactNode}) => children,
+  useApp: () => state.value,
+}));
+vi.mock('../components/Navbar', () => ({Navbar: () => null}));
+vi.mock('../components/common/NotificationsModal', () => ({NotificationsModal: () => null}));
+
+import App from '../App';
+
+describe('student dashboard application routing', () => {
+  it('routes the tasks tab to the today-only weekly-program view', () => {
+    const appSource = readFileSync(resolve(process.cwd(), 'src/App.tsx'), 'utf8');
+
+    expect(appSource).toMatch(/activeTab === 'student-tasks'[\s\S]*?<StudentTodayTasksView \/>/);
+    expect(appSource).toMatch(/activeTab === 'student-overdue'[\s\S]*?<StudentTasksView key="overdue" initialFilter="OVERDUE" \/>/);
+    expect(appSource).toMatch(/activeTab === 'student-completed'[\s\S]*?<StudentTasksView key="completed" initialFilter="COMPLETED" \/>/);
+  });
+
+  it('renders the new dashboard route and desktop layout from App', () => {
+    state.value = {
+      currentUser: {id: 'student-user', fullName: 'Deniz Öğrenci', role: 'STUDENT'},
+      isAuthenticated: true,
+      isRestoringSession: false,
+      hasSessionPreview: false,
+      syncStatus: 'ONLINE_SYNCED',
+      classResourceAssignmentsStatus: 'LOADED',
+      dailyTasks: [],
+      studentProfiles: [],
+      studyRecords: [],
+      resources: [],
+      studentResources: [],
+      classResourceAssignments: [],
+      isTaskActiveOnDate: () => false,
+      isTaskOverdue: () => false,
+    };
+
+    const markup = renderToStaticMarkup(<App />);
+    const styles = readFileSync(resolve(process.cwd(), 'src/index.css'), 'utf8');
+
+    expect(markup).toContain('data-active-tab="student-dashboard"');
+    expect(markup).toContain('class="student-dashboard"');
+    expect(markup).toContain('Günlük görev özeti');
+    expect(markup).toContain('Ödevlerim');
+    expect(markup).toContain('Haftalık Programım');
+    expect(markup).toContain('Kaynaklarım');
+    expect(markup).toContain('Performansım');
+    expect(markup).not.toContain('tarhan-home-hub');
+    expect(markup).not.toContain('tarhan-dashboard-shell');
+    expect(styles).toMatch(/\.student-dashboard-stats\s*\{\s*display:\s*grid;\s*grid-template-columns:\s*repeat\(3,\s*minmax\(0,\s*1fr\)\)/);
+    expect(styles).not.toMatch(/\.student-dashboard\s*\{[^}]*display:\s*none/);
+  });
+});
