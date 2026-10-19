@@ -23,12 +23,16 @@ export async function readShadowTeachers(): Promise<SupabaseTeacherSummary[]> {
 
 export async function readActiveQuickMenuTeacherUserIds(organizationId: string): Promise<Set<string>> {
   const tenantId = requiredValue(organizationId, 'organizationId');
-  const {data, error} = await getSupabaseServerClient()
+  const readActiveTeachers = () => getSupabaseServerClient()
     .from('teachers')
     .select('id,organization_id,user_id,is_active')
     .eq('organization_id', tenantId)
     .eq('is_active', true)
     .order('id');
+  let {data, error} = await readActiveTeachers();
+  if (error?.code === 'PGRST303') {
+    ({data, error} = await readActiveTeachers());
+  }
   if (error) throw new Error('Quick Menu teachers read failed.');
   if (!Array.isArray(data)) throw new Error('Supabase returned an invalid Quick Menu teacher list.');
   const userIds = new Set<string>();

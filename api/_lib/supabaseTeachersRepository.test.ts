@@ -169,6 +169,32 @@ describe('Supabase teacher READ repository', () => {
     expect(teacherQuery.eq).toHaveBeenCalledWith('is_active', true);
   });
 
+  it('retries one transient PostgREST JWT claims failure for the Quick Menu read', async () => {
+    teacherQuery.then
+      .mockImplementationOnce((resolve: (value: unknown) => unknown) => Promise.resolve({
+        data: null,
+        error: {code: 'PGRST303', message: 'private database detail'},
+      }).then(resolve))
+      .mockImplementationOnce((resolve: (value: unknown) => unknown) => Promise.resolve({
+        data: [{id: 'teacher-1', organization_id: 'org-server', user_id: 'user-1', is_active: true}],
+        error: null,
+      }).then(resolve));
+
+    await expect(readActiveQuickMenuTeacherUserIds('org-server')).resolves.toEqual(new Set(['user-1']));
+    expect(client.from).toHaveBeenCalledTimes(2);
+  });
+
+  it('does not retry unrelated Quick Menu read failures', async () => {
+    teacherQuery.then.mockImplementation((resolve: (value: unknown) => unknown) => Promise.resolve({
+      data: null,
+      error: {code: '42501', message: 'private database detail'},
+    }).then(resolve));
+
+    await expect(readActiveQuickMenuTeacherUserIds('org-server'))
+      .rejects.toThrow('Quick Menu teachers read failed.');
+    expect(client.from).toHaveBeenCalledTimes(1);
+  });
+
   it('rejects technical and malformed reads instead of treating them as empty', async () => {
     teacherQuery.range.mockResolvedValue({data: null, error: {message: 'private database detail'}});
     userQuery.range.mockResolvedValue({data: [], error: null});
