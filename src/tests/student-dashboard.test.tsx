@@ -4,6 +4,7 @@ import {resolve} from 'node:path';
 import {renderToStaticMarkup} from 'react-dom/server';
 import {afterEach, describe, expect, it, vi} from 'vitest';
 import type {DailyTask} from '../types';
+import {resolveStudentNavigationTab} from '../utils/studentNavigation';
 
 const state = vi.hoisted(() => ({value: {} as Record<string, unknown>}));
 vi.mock('../context/AppContext', () => ({useApp: () => state.value}));
@@ -158,6 +159,17 @@ function collectButtons(node: React.ReactNode): React.ReactElement<React.ButtonH
 }
 
 describe('student dashboard', () => {
+  it('restores students to a student view instead of a stale teacher or admin tab', () => {
+    expect(resolveStudentNavigationTab('STUDENT', 'teacher-dashboard', 'student-dashboard'))
+      .toBe('student-dashboard');
+    expect(resolveStudentNavigationTab('STUDENT', 'admin-dashboard', 'student-dashboard'))
+      .toBe('student-dashboard');
+    expect(resolveStudentNavigationTab('STUDENT', 'student-weekly', 'student-dashboard'))
+      .toBe('student-weekly');
+    expect(resolveStudentNavigationTab('TEACHER', 'teacher-dashboard', 'teacher-dashboard'))
+      .toBe('teacher-dashboard');
+  });
+
   it('renders live task metrics and the distinct PR #43 page summary for the signed-in student', () => {
     setupDashboard();
     const html = renderToStaticMarkup(<StudentDashboard onNavigateTab={() => undefined} />);
