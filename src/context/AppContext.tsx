@@ -3,6 +3,7 @@ import {resolveTeacherClassSnapshot} from '../utils/teacherClassSnapshot';
 import {resolveTeacherDirectorySnapshot} from '../utils/teacherDirectorySnapshot';
 import { assertResourceAssignmentAdmin, assignmentMetadata, assertAssignmentStudent, createClassAssignment } from '../utils/resourceAssignmentPolicy';
 import {resolveResourcePageRange} from '../utils/resourcePageRange';
+import {findPreviousHomeworkAssignment} from '../utils/homeworkAssignmentHistory';
 import type { ClassResourceAssignment } from '../types';
 import {sessionScopeKey, SessionGeneration, SESSION_CHANGE_KEY, listenSessionChanges} from '../utils/sessionScope';
 import React, { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
@@ -3470,29 +3471,20 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       }
 
       if (taskData.startPage !== undefined && taskData.endPage !== undefined) {
-        const newStart = Math.min(taskData.startPage, taskData.endPage);
-        const newEnd = Math.max(taskData.startPage, taskData.endPage);
-        const overlappingTask = dailyTasks.find((existingTask) => {
-          if (
-            existingTask.isDeleted === true ||
-            existingTask.id === taskData.excludeTaskId ||
-            existingTask.studentId !== taskData.studentId ||
-            existingTask.resourceId !== taskData.resourceId ||
-            existingTask.startPage === undefined ||
-            existingTask.endPage === undefined
-          ) {
-            return false;
-          }
-          const existingStart = Math.min(existingTask.startPage, existingTask.endPage);
-          const existingEnd = Math.max(existingTask.startPage, existingTask.endPage);
-          return newStart <= existingEnd && newEnd >= existingStart;
-        });
-        if (overlappingTask) {
-          const existingStart = Math.min(overlappingTask.startPage!, overlappingTask.endPage!);
-          const existingEnd = Math.max(overlappingTask.startPage!, overlappingTask.endPage!);
+        const previousTask = findPreviousHomeworkAssignment(
+          dailyTasks,
+          taskData.studentId,
+          taskData.resourceId,
+          taskData.startPage,
+          taskData.endPage,
+          taskData.excludeTaskId,
+        );
+        if (previousTask) {
+          const existingStart = Math.min(previousTask.startPage!, previousTask.endPage!);
+          const existingEnd = Math.max(previousTask.startPage!, previousTask.endPage!);
           return {
             isValid: false,
-            error: `Bu öğrenciye bu kaynaktan Sayfa ${existingStart}-${existingEnd} aralığıyla çakışan bir görev daha önce verilmiş.`,
+            error: `Bu öğrenciye bu kaynaktan Sayfa ${existingStart}-${existingEnd} daha önce ödev olarak verilmiş.`,
           };
         }
       }

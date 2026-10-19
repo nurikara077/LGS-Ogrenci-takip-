@@ -1,7 +1,7 @@
 import { assignedStudentBookIds, studentAssignedBooks } from '../../utils/activeStudentBooks';
 import React, { useEffect, useRef, useState } from 'react';
 import { useApp } from '../../context/AppContext';
-import { BookOpen, Sparkles, BookMarked, Layers, Calendar, Target } from 'lucide-react';
+import { BookOpen, Sparkles, BookMarked, Layers, Calendar, Target, ChevronDown } from 'lucide-react';
 import { PageMatrixModal } from '../common/PageMatrixModal';
 import { ResourceTopic } from '../../types';
 import {studentPageStatus} from '../../utils/studentPageStatus';
@@ -34,6 +34,13 @@ export const StudentResourcesView: React.FC = () => {
   const [selectedSubjectFilter, setSelectedSubjectFilter] = useState('ALL');
   const resourceListRef = useRef<HTMLDivElement>(null);
   const resourceDetailRef = useRef<HTMLDivElement>(null);
+  const selectedResourceButtonRef = useRef<HTMLButtonElement>(null);
+  const detailHeadingRef = useRef<HTMLHeadingElement>(null);
+  const mobileListWindowScrollRef = useRef(0);
+  const mobileListPanelScrollRef = useRef(0);
+  const [isMobileDetailOpen, setIsMobileDetailOpen] = useState(
+    () => typeof window !== 'undefined' && window.history.state?.studentResourceView === 'detail'
+  );
   const historySocialSubjects = subjects.filter(subject => { const name = subject.name.toLocaleLowerCase('tr-TR'); return (name.includes('sosyal') && name.includes('bilgi')) || name.includes('inkılap') || name.includes('inklap'); });
   const subjectFilterOptions = [
     ...(historySocialSubjects.length ? [{ id: 'HISTORY_SOCIAL', name: 'İnkılap Tarihi / Sosyal Bilgiler', colorHex: historySocialSubjects[0].colorHex, subjectIds: historySocialSubjects.map(subject => subject.id) }] : []),
@@ -43,9 +50,10 @@ export const StudentResourcesView: React.FC = () => {
   const filteredAssignedResources = assignedResources.filter(book => {
     return selectedSubjectFilter === 'ALL' || selectedSubjectOption?.subjectIds.includes(book.subjectId);
   });
-  const [selectedResourceId, setSelectedResourceId] = useState<string>(
-    assignedResources[0]?.id || ''
-  );
+  const [selectedResourceId, setSelectedResourceId] = useState<string>(() => {
+    const historyResourceId = typeof window !== 'undefined' ? window.history.state?.studentResourceId : undefined;
+    return typeof historyResourceId === 'string' ? historyResourceId : assignedResources[0]?.id || '';
+  });
 
   const [selectedMatrixPage, setSelectedMatrixPage] = useState<{
     pageNum: number;
@@ -53,6 +61,70 @@ export const StudentResourcesView: React.FC = () => {
   } | null>(null);
 
   const activeResource = filteredAssignedResources.find((resource) => resource.id === selectedResourceId) || filteredAssignedResources[0];
+  const restoreMobileResourceList = () => {
+    window.requestAnimationFrame(() => {
+      window.scrollTo({top: mobileListWindowScrollRef.current, left: 0, behavior: 'auto'});
+      if (resourceListRef.current) resourceListRef.current.scrollTop = mobileListPanelScrollRef.current;
+      selectedResourceButtonRef.current?.focus({preventScroll: true});
+    });
+  };
+  const openMobileResourceDetail = (resourceId: string) => {
+    setSelectedResourceId(resourceId);
+    setSelectedMatrixPage(null);
+    setIsMobileDetailOpen(true);
+
+    if (window.matchMedia('(max-width: 1023px)').matches) {
+      mobileListWindowScrollRef.current = window.scrollY;
+      mobileListPanelScrollRef.current = resourceListRef.current?.scrollTop || 0;
+      if (window.history.state?.studentResourceView !== 'detail') {
+        const listHistoryState = {
+          ...window.history.state,
+          studentResourceNavigation: true,
+          studentResourceView: 'list',
+          studentResourceSubjectFilter: selectedSubjectFilter,
+          studentResourceListScrollY: mobileListWindowScrollRef.current,
+          studentResourceListPanelScrollTop: mobileListPanelScrollRef.current,
+        };
+        window.history.replaceState(listHistoryState, '');
+        window.history.pushState({
+          ...listHistoryState,
+          studentResourceView: 'detail',
+          studentResourceId: resourceId,
+        }, '');
+      }
+      window.requestAnimationFrame(() => {
+        window.scrollTo({top: 0, left: 0, behavior: 'auto'});
+        detailHeadingRef.current?.focus({preventScroll: true});
+      });
+    }
+  };
+  useEffect(() => {
+    const handleHistoryNavigation = (event: PopStateEvent) => {
+      if (event.state?.studentResourceNavigation !== true) return;
+      const shouldShowDetail = event.state?.studentResourceView === 'detail';
+      setIsMobileDetailOpen(shouldShowDetail);
+      if (typeof event.state?.studentResourceListScrollY === 'number') {
+        mobileListWindowScrollRef.current = event.state.studentResourceListScrollY;
+      }
+      if (typeof event.state?.studentResourceListPanelScrollTop === 'number') {
+        mobileListPanelScrollRef.current = event.state.studentResourceListPanelScrollTop;
+      }
+      if (shouldShowDetail) {
+        if (typeof event.state?.studentResourceId === 'string') setSelectedResourceId(event.state.studentResourceId);
+        if (typeof event.state?.studentResourceSubjectFilter === 'string') {
+          setSelectedSubjectFilter(event.state.studentResourceSubjectFilter);
+        }
+        window.requestAnimationFrame(() => {
+          window.scrollTo({top: 0, left: 0, behavior: 'auto'});
+          detailHeadingRef.current?.focus({preventScroll: true});
+        });
+      } else {
+        restoreMobileResourceList();
+      }
+    };
+    window.addEventListener('popstate', handleHistoryNavigation);
+    return () => window.removeEventListener('popstate', handleHistoryNavigation);
+  }, []);
   useEffect(() => {
     if (resourceDetailRef.current) resourceDetailRef.current.scrollTop = 0;
   }, [activeResource?.id]);
@@ -104,31 +176,47 @@ export const StudentResourcesView: React.FC = () => {
   return (
     <div className="tarhan-resource-page max-w-7xl mx-auto space-y-6">
       <div className="tarhan-student-resource-layout grid grid-cols-1 lg:grid-cols-[minmax(270px,340px)_minmax(0,1fr)] gap-6 items-start">
-        <aside className="tarhan-student-resource-sidebar bg-white rounded-2xl border border-slate-200 p-3">
+        <aside className={`tarhan-student-resource-sidebar min-w-0 flex-col bg-white rounded-2xl border border-slate-200 p-3 ${isMobileDetailOpen ? 'hidden lg:flex' : 'flex'}`}>
           <div className="flex items-center justify-between gap-2 px-1 pb-3">
             <h2 className="text-sm font-bold text-slate-800">Kaynaklar</h2>
             <span className="text-xs text-slate-500">{filteredAssignedResources.length} kitap</span>
           </div>
-          {assignedResources.length > 1 && <div className="flex flex-wrap gap-2 mb-3" aria-label="Derse göre kaynakları filtrele">
-            <button type="button" onClick={() => {setSelectedSubjectFilter('ALL'); if (!assignedResources.some(book => book.id === selectedResourceId)) setSelectedResourceId(assignedResources[0]?.id || '');}} aria-pressed={selectedSubjectFilter === 'ALL'}
-              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${selectedSubjectFilter === 'ALL' ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}`}>
-              Tümü ({assignedResources.length})
-            </button>
-            {subjectFilterOptions.map(subject => {
-              const count = assignedResources.filter(book => subject.subjectIds.includes(book.subjectId)).length;
-              return <button type="button" key={subject.id} onClick={() => {setSelectedSubjectFilter(subject.id); const firstBook = assignedResources.find(book => subject.subjectIds.includes(book.subjectId)); if (firstBook) setSelectedResourceId(firstBook.id);}}
-                aria-pressed={selectedSubjectFilter === subject.id}
-                className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors inline-flex items-center gap-1.5 ${selectedSubjectFilter === subject.id ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}`}>
-                <span className="w-2 h-2 rounded-full" style={{backgroundColor:subject.colorHex || '#2563EB'}} />
-                {subject.name} ({count})
-              </button>;
-            })}
-          </div>}
+          {assignedResources.length > 1 && (
+            <div className="relative mb-3 shrink-0">
+              <select
+                value={selectedSubjectFilter}
+                onChange={(event) => {
+                  const nextSubjectFilter = event.target.value;
+                  setSelectedSubjectFilter(nextSubjectFilter);
+                  if (nextSubjectFilter === 'ALL') return;
+
+                  const selectedSubject = subjectFilterOptions.find((subject) => subject.id === nextSubjectFilter);
+                  const firstMatchingResource = assignedResources.find((book) =>
+                    selectedSubject?.subjectIds.includes(book.subjectId)
+                  );
+                  if (firstMatchingResource) setSelectedResourceId(firstMatchingResource.id);
+                }}
+                aria-label="Derse göre kaynakları filtrele"
+                className="w-full appearance-none rounded-xl border border-slate-200 bg-slate-50 py-2.5 pl-3 pr-9 text-sm font-semibold text-slate-700 outline-none transition-colors hover:border-slate-300 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20"
+              >
+                <option value="ALL">Tümü ({assignedResources.length})</option>
+                {subjectFilterOptions.map((subject) => {
+                  const count = assignedResources.filter((book) => subject.subjectIds.includes(book.subjectId)).length;
+                  return (
+                    <option key={subject.id} value={subject.id}>
+                      {subject.name} ({count})
+                    </option>
+                  );
+                })}
+              </select>
+              <ChevronDown aria-hidden="true" className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" />
+            </div>
+          )}
           <div className="tarhan-student-resource-list space-y-2 lg:max-h-[calc(100vh-300px)] lg:min-h-48 lg:overflow-y-auto lg:pr-1" ref={resourceListRef} data-module-scroll-region>
           {filteredAssignedResources.length === 0 ? <p className="rounded-xl bg-slate-50 p-4 text-sm text-slate-500">{assignedResources.length ? 'Seçili derste atanmış kaynak bulunamadı.' : 'Henüz sana atanmış kaynak yok.'}</p> : filteredAssignedResources.map(book => {
             const homeworkProgress = resourceHomeworkProgress(book.id);
             const {completedPercentage, assignedCount, completedCount, verifiedPercentage, pendingPercentage, pendingCount} = homeworkProgress;
-            return <button key={book.id} onClick={() => {setSelectedResourceId(book.id); setSelectedMatrixPage(null);}}
+            return <button key={book.id} ref={activeResource?.id === book.id ? selectedResourceButtonRef : undefined} onClick={() => openMobileResourceDetail(book.id)}
               aria-pressed={activeResource?.id === book.id}
               className={`w-full text-left rounded-xl p-3 border transition-colors ${activeResource?.id === book.id ? 'bg-emerald-50 border-emerald-400 ring-1 ring-emerald-200' : 'border-slate-200 hover:border-slate-300 hover:bg-slate-50'}`}>
               <span className="block text-xs font-bold leading-5 text-slate-900">{getResourcePublisherLabel(book)}</span>
@@ -154,11 +242,11 @@ export const StudentResourcesView: React.FC = () => {
           </div>
         </aside>
       {activeResource ? (
-        <div ref={resourceDetailRef} data-module-scroll-region className="tarhan-student-resource-detail bg-white rounded-2xl border border-slate-200 shadow-xs p-6 space-y-6">
+        <div ref={resourceDetailRef} data-module-scroll-region className={`tarhan-student-resource-detail bg-white rounded-2xl border border-slate-200 shadow-xs p-4 sm:p-6 space-y-6 ${isMobileDetailOpen ? 'block' : 'hidden lg:block'}`}>
           {/* Book Banner */}
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-100">
-            <div>
-              <h2 className="text-lg font-bold text-slate-900">{getResourcePublisherLabel(activeResource)}</h2>
+            <div className="min-w-0 flex-1">
+              <h2 ref={detailHeadingRef} tabIndex={-1} className="min-w-0 text-lg font-bold text-slate-900 outline-none">{getResourcePublisherLabel(activeResource)}</h2>
               <p className="text-sm text-slate-600 mt-1">{getResourceDisplayTitle(activeResource)}</p>
               <div className="text-xs text-slate-500 mt-0.5 flex items-center gap-2 flex-wrap">
                 <span>Atanan Aralık: <strong>{activeRange.last >= activeRange.first ? `Sayfa ${activeRange.first} - ${activeRange.last}` : 'Sayfa aralığı tanımlı değil'}</strong> ({progress.totalCount} Sayfa)</span>
@@ -297,7 +385,7 @@ export const StudentResourcesView: React.FC = () => {
           )}
         </div>
       ) : (
-        <div className="p-12 text-center bg-white rounded-2xl border border-slate-200">
+        <div className="hidden p-12 text-center bg-white rounded-2xl border border-slate-200 lg:block">
           <BookOpen className="w-12 h-12 text-slate-300 mx-auto mb-2" />
           <p className="text-slate-600 font-semibold text-sm">Henüz atanmış kaynak bulunmamaktadır.</p>
         </div>

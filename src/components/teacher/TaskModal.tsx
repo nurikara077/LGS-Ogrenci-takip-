@@ -9,6 +9,9 @@ import {runLimited} from '../../utils/runLimited';
 import { acquireSubmitLock } from '../../utils/submitLock';
 import { organizationIdsMatch } from '../../utils/organizationUtils';
 import { canTeacherAssignResourceToStudent, createTeacherLibraryAccess } from '../../utils/teacherLibraryVisibility';
+import {
+  findOverlappingHomeworkAssignment,
+} from '../../utils/homeworkAssignmentHistory';
 
 interface TaskModalProps {
   isOpen: boolean;
@@ -263,6 +266,19 @@ export const TaskModal: React.FC<TaskModalProps> = ({
     (!isPrivateAssignment || resource.subjectId === subjectId)
   );
   const selectedStudent = studentProfiles.find((studentOption) => studentOption.id === primaryStudentId);
+  const hasPreviousTopicAssignment = (topic: {startPage: number; endPage: number}) =>
+    taskStudentIds.some((studentId) =>
+      Boolean(findOverlappingHomeworkAssignment(
+        dailyTasks,
+        studentId,
+        resourceId,
+        topic.startPage,
+        topic.endPage,
+        editTask?.id,
+      ))
+    );
+  const selectedTopicHasHistory = Boolean(selectedTopic && hasPreviousTopicAssignment(selectedTopic));
+  const secondTopicHasHistory = Boolean(secondSelectedTopic && hasPreviousTopicAssignment(secondSelectedTopic));
 
   const handleResourceChange = (newResId: string) => {
     setResourceId(newResId);
@@ -372,6 +388,18 @@ export const TaskModal: React.FC<TaskModalProps> = ({
       setErrorMessage('Lütfen sınıfı veya ödev verilecek özel öğrenciyi seçin.');
       return;
     }
+    if (!editTask && selectedClassId === 'INDEPENDENT' && taskStudentIds.some((studentId) =>
+      Boolean(studentProfiles.find((student) => student.id === studentId)?.classId)
+    )) {
+      setErrorMessage('Tekil ödev yalnızca sınıfa bağlı olmayan özel öğrenciye verilebilir. Sınıf öğrencisine tek başına ödev verilemez.');
+      return;
+    }
+    if (!editTask && selectedClassId && selectedClassId !== 'INDEPENDENT' && taskStudentIds.some((studentId) =>
+      studentProfiles.find((student) => student.id === studentId)?.classId !== selectedClassId
+    )) {
+      setErrorMessage('Sınıf ödevi yalnızca seçilen sınıfın öğrencilerine verilebilir.');
+      return;
+    }
 
     if (
       resourceId
@@ -419,22 +447,14 @@ export const TaskModal: React.FC<TaskModalProps> = ({
         for (const studentId of taskStudentIds) {
           for (const assignment of assignmentsToCreate) {
             const existingTask = resourceId
-              ? dailyTasks.find((existing) => {
-                if (
-                  existing.isDeleted === true ||
-                  existing.studentId !== studentId ||
-                  existing.resourceId !== resourceId ||
-                  existing.startPage === undefined ||
-                  existing.endPage === undefined
-                ) {
-                  return false;
-                }
-                const existingStart = Math.min(existing.startPage, existing.endPage);
-                const existingEnd = Math.max(existing.startPage, existing.endPage);
-                const newStart = Math.min(assignment.startPage!, assignment.endPage!);
-                const newEnd = Math.max(assignment.startPage!, assignment.endPage!);
-                return newStart <= existingEnd && newEnd >= existingStart;
-              })
+              ? findOverlappingHomeworkAssignment(
+                dailyTasks,
+                studentId,
+                resourceId,
+                assignment.startPage!,
+                assignment.endPage!,
+                editTask?.id,
+              )
               : undefined;
             if (existingTask) {
               alreadyAssigned.push({studentId, topicTitle: assignment.topic?.title});
@@ -604,11 +624,17 @@ export const TaskModal: React.FC<TaskModalProps> = ({
           </div> : <div className="space-y-3">
             <div>
               <label className="block text-xs font-semibold text-slate-700 mb-1">Ödev Hedefi</label>
+              <p className="text-[11px] text-slate-500 mb-2">
+                Sınıf seçilince ödev sınıfın tüm uygun öğrencilerine verilir; sınıftan tek öğrenci seçilemez.
+                “Özel Öğrenciler” seçeneği yalnızca sınıfa bağlı olmayan tekil öğrenciler içindir.
+              </p>
               <select
                 value={selectedClassId}
                 onChange={(event) => {
                   setSelectedClassId(event.target.value);
                   setSelectedStudentIds([]);
+                  setResourceTopicId('');
+                  setSecondResourceTopicId('');
                 }}
                 disabled={isSubmitting}
                 className="w-full px-3 py-2 border border-slate-200 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none"
@@ -624,7 +650,7 @@ export const TaskModal: React.FC<TaskModalProps> = ({
               <div className="p-3 bg-slate-50 rounded-xl border border-slate-200">
                 <div className="flex items-center justify-between mb-2">
                   <span className="text-xs font-bold text-slate-800">
-                    Ödev sınıftaki tüm öğrencilere verilecek ({visibleStudents.length})
+                    Ödev sınıftaki tüm uygun öğrencilere verilecek ({visibleStudents.length})
                   </span>
                 </div>
                 <div className="space-y-1.5 max-h-40 overflow-y-auto">
@@ -776,12 +802,23 @@ export const TaskModal: React.FC<TaskModalProps> = ({
                 onChange={(event) => handleTopicChange(event.target.value)}
                 disabled={isSubmitting || filteredTopics.length === 0}
                 required={!legacyTopiclessEdit}
-                className="w-full px-3 py-2.5 bg-white border border-slate-200 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none disabled:opacity-60"
+                className={`w-full px-3 py-2.5 bg-white border border-slate-200 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none disabled:opacity-60 ${selectedTopicHasHistory ? 'text-slate-400' : ''}`}
               >
                 <option value="">Konu seçin...</option>
-                {filteredTopics.map((topic) => (
-                  <option key={topic.id} value={topic.id}>{topic.title}</option>
-                ))}
+                {filteredTopics.map((topic) => {
+                  const hasPreviousAssignment = hasPreviousTopicAssignment(topic);
+                  return (
+                    <option
+                      key={topic.id}
+                      value={topic.id}
+                      style={hasPreviousAssignment
+                        ? {color: '#94a3b8', backgroundColor: '#f1f5f9'}
+                        : undefined}
+                    >
+                      {topic.title}
+                    </option>
+                  );
+                })}
               </select>
               {selectedTopic ? (
                 <div className="p-3 bg-blue-50 border border-blue-100 rounded-xl text-blue-900">
@@ -803,20 +840,26 @@ export const TaskModal: React.FC<TaskModalProps> = ({
                     value={secondResourceTopicId}
                     onChange={(event) => setSecondResourceTopicId(event.target.value)}
                     disabled={isSubmitting || !resourceTopicId}
-                    className="w-full px-3 py-2.5 bg-white border border-slate-200 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none disabled:opacity-60"
+                    className={`w-full px-3 py-2.5 bg-white border border-slate-200 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none disabled:opacity-60 ${secondTopicHasHistory ? 'text-slate-400' : ''}`}
                   >
                     <option value="">İkinci konu seçin...</option>
                     {filteredTopics
                       .filter((topic) => topic.id !== resourceTopicId)
-                      .map((topic) => (
-                        <option key={topic.id} value={topic.id}>{topic.title}</option>
-                      ))}
+                      .map((topic) => {
+                        const hasPreviousAssignment = hasPreviousTopicAssignment(topic);
+                        return (
+                          <option
+                            key={topic.id}
+                            value={topic.id}
+                            style={hasPreviousAssignment
+                              ? {color: '#94a3b8', backgroundColor: '#f1f5f9'}
+                              : undefined}
+                          >
+                            {topic.title}
+                          </option>
+                        );
+                      })}
                   </select>
-                  {secondSelectedTopic && (
-                    <p className="text-xs text-slate-600 mt-2">
-                      İkinci ödev: Sayfa {secondSelectedTopic.startPage}–{secondSelectedTopic.endPage}
-                    </p>
-                  )}
                   <p className="text-[11px] text-slate-500 mt-1">
                     Seçerseniz iki konu, ayrı ödevler olarak kaydedilir.
                   </p>

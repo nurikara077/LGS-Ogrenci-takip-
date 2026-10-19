@@ -50,6 +50,7 @@ function MainAppContent() {
   // Navigation tab state
   const [activeTab, setActiveTab] = useState<string>(() => readSavedNavigation(currentUser.id).tab || getDefaultTab(currentUser.role));
   const isResourceTab = ['teacher-resources', 'student-resources', 'admin-resources'].includes(activeTab);
+  const isTeacherDashboard = currentUser.role === 'TEACHER' && activeTab === 'teacher-dashboard';
 
   const [plannerReturnTab, setPlannerReturnTab] = useState('teacher-dashboard');
 
@@ -89,6 +90,7 @@ function MainAppContent() {
   useEffect(() => {
     const handlePop = (event: PopStateEvent) => {
       if (event.state?.lgsUser !== currentUser.id) return;
+      if (event.state?.studentResourceNavigation === true && event.state.tab === activeTab) return;
       historyPop.current = true;
       setActiveTab(event.state.tab);
       setSelectedStudentId(event.state.studentId || null);
@@ -96,7 +98,7 @@ function MainAppContent() {
     };
     window.addEventListener('popstate', handlePop);
     return () => window.removeEventListener('popstate', handlePop);
-  }, [currentUser.id]);
+  }, [activeTab, currentUser.id]);
   useEffect(() => {
     if (!isAuthenticated || isRestoringSession) return;
     const state = {lgsUser:currentUser.id,tab:activeTab,studentId:selectedStudentId,classId:selectedClassId};
@@ -170,7 +172,7 @@ function MainAppContent() {
   }
 
   return (
-    <div className={`tarhan-app-shell tarhan-panel min-h-screen flex flex-col font-sans antialiased selection:bg-blue-100 selection:text-blue-900${isResourceTab ? ' tarhan-resource-shell' : ''}`} inert={isRestoringSession} aria-busy={isRestoringSession}>
+    <div className={`tarhan-app-shell tarhan-panel min-h-screen flex flex-col font-sans antialiased selection:bg-blue-100 selection:text-blue-900${isResourceTab ? ' tarhan-resource-shell' : ''}${isTeacherDashboard ? ' tarhan-dashboard-shell' : ''}`} inert={isRestoringSession} aria-busy={isRestoringSession}>
       {isRestoringSession && <div role="status" className="fixed bottom-5 right-5 z-[100] flex items-center gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-lg">
         <img src="/images/tarhan-logo.png" alt="Özel Tarhan Koleji" className="h-9 w-9 object-contain" />
         <span className="text-sm font-semibold text-slate-700">Sayfa yenileniyor...</span>
@@ -178,11 +180,7 @@ function MainAppContent() {
       {/* Top Navigation */}
       <Navbar
         activeTab={activeTab}
-        setActiveTab={(tab) => {
-          setActiveTab(tab);
-          if (tab !== 'student-detail') setSelectedStudentId(null);
-          if (tab !== 'admin-class-detail') setSelectedClassId(null);
-        }}
+        onBack={() => navigateBack(getDefaultTab(currentUser.role))}
         onOpenNotifications={() => setIsNotificationsOpen(true)}
       />
 

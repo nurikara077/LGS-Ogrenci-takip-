@@ -6,6 +6,12 @@ export interface HomeTileItem {
   title: string;
   detail?: string;
   description?: string;
+  stats?: Array<{
+    label: string;
+    value: number;
+    tone: 'success' | 'danger' | 'warning';
+  }>;
+  statsLabel?: string;
   Icon: LucideIcon;
 }
 
@@ -22,7 +28,7 @@ export const HomeTileGrid: React.FC<HomeTileGridProps> = ({subtitle, items, onNa
       <p>{subtitle}</p>
     </div>
     <div className="tarhan-home-tiles">
-      {items.map(({tab, title, detail, description, Icon}) => (
+      {items.map(({tab, title, detail, description, stats, statsLabel, Icon}) => (
         <button key={tab} type="button" className="tarhan-home-tile" onClick={() => onNavigate(tab)}>
           <span className="tarhan-home-tile-top">
             <span className="tarhan-home-tile-icon"><Icon aria-hidden="true" /></span>
@@ -31,6 +37,20 @@ export const HomeTileGrid: React.FC<HomeTileGridProps> = ({subtitle, items, onNa
           <span className="tarhan-home-tile-copy">
             <strong>{title}</strong>
             {detail && <span className="tarhan-home-tile-detail">{detail}</span>}
+            {stats && stats.length > 0 && (
+              <span className="tarhan-home-tile-stats" role="group" aria-label={statsLabel}>
+                {stats.map((stat) => (
+                  <span
+                    key={stat.label}
+                    className={`tarhan-home-tile-stat tarhan-home-tile-stat-${stat.tone}`}
+                    aria-label={`${stat.label}: ${stat.value} sayfa`}
+                  >
+                    <b aria-hidden="true">{stat.value}</b>
+                    <span aria-hidden="true">{stat.label}</span>
+                  </span>
+                ))}
+              </span>
+            )}
             {description && <small>{description}</small>}
           </span>
         </button>

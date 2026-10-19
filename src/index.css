@@ -161,6 +161,26 @@ body { min-width: 0; overflow-x: hidden; }
 }
 .tarhan-home-wordmark { text-align: center; padding: 16px 0 24px; }
 .tarhan-home-page-only > :not(.tarhan-home-hub) { display: none; }
+.tarhan-dashboard-shell { height: 100dvh; min-height: 0; overflow: hidden; }
+.tarhan-dashboard-shell > .tarhan-nav,
+.tarhan-dashboard-shell > [role="status"],
+.tarhan-dashboard-shell > footer { flex: 0 0 auto; }
+.tarhan-dashboard-shell > .tarhan-main {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+  padding-block: 0 12px;
+}
+.tarhan-dashboard-shell .tarhan-home-page-only { display: flex; flex: 1 1 auto; flex-direction: column; min-height: 0; }
+.tarhan-dashboard-shell .tarhan-home-page-only > :not(.tarhan-home-hub) { display: none; }
+.tarhan-dashboard-shell .tarhan-home-hub { display: flex; flex: 1 1 auto; flex-direction: column; min-height: 0; }
+.tarhan-dashboard-shell .tarhan-home-wordmark { flex: 0 0 auto; padding: 8px 0 16px; }
+.tarhan-dashboard-shell .tarhan-home-wordmark h1 { font-size: clamp(2.25rem, 7vh, 4rem); }
+.tarhan-dashboard-shell .tarhan-home-tiles { flex: 1 1 auto; min-height: 0; grid-template-rows: repeat(2, minmax(0, 1fr)); }
+.tarhan-dashboard-shell .tarhan-home-tile { min-height: 0; }
+.tarhan-dashboard-shell > footer { padding-block: 8px; }
 .tarhan-home-wordmark h1 { margin-top: 8px; color: var(--tarhan-navy); font-size: clamp(2.75rem, 8vw, 4rem); font-weight: 700; line-height: 1; letter-spacing: -.065em; }
 .tarhan-home-wordmark p { margin-top: 10px; color: var(--text-secondary); font-size: 14px; }
 .tarhan-home-tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
@@ -173,6 +193,12 @@ body { min-width: 0; overflow-x: hidden; }
 .tarhan-home-tile-copy { display: grid; gap: 4px; min-width: 0; }
 .tarhan-home-tile-copy strong { font-size: 16px; line-height: 1.25; }
 .tarhan-home-tile-detail { color: var(--text-secondary); font-size: 13px; }
+.tarhan-home-tile-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; margin-top: 2px; }
+.tarhan-home-tile-stat { display: flex; min-width: 0; flex-direction: column; align-items: center; gap: 1px; padding: 5px 2px; border: 1px solid; border-radius: 9px; font-size: 10px; font-weight: 650; line-height: 1.1; }
+.tarhan-home-tile-stat b { font-size: 13px; line-height: 1; }
+.tarhan-home-tile-stat-success { border-color: #a7f3d0; background: #ecfdf5; color: #047857; }
+.tarhan-home-tile-stat-danger { border-color: #fecdd3; background: #fff1f2; color: #be123c; }
+.tarhan-home-tile-stat-warning { border-color: #fde68a; background: #fffbeb; color: #a16207; }
 .tarhan-home-tile-copy small { color: var(--text-secondary); font-size: 11px; line-height: 1.4; }
 
 .tarhan-nav { background: var(--surface); border-top: 3px solid var(--tarhan-navy); border-bottom: 1px solid var(--border); box-shadow: 0 3px 12px rgb(16 42 67 / 3%); }
@@ -221,6 +247,21 @@ body { min-width: 0; overflow-x: hidden; }
   .tarhan-footer-inner { padding-inline: 16px; }
   .tarhan-page-header { gap: 18px; }
   .tarhan-page-header > :first-child { flex-basis: 100%; }
+}
+@media (max-width: 1023px) {
+  .tarhan-dashboard-shell .tarhan-home-tiles { grid-template-rows: repeat(3, minmax(0, 1fr)); }
+  .tarhan-dashboard-shell .tarhan-home-tile { padding: 14px; }
+}
+@media (max-height: 640px) {
+  .tarhan-dashboard-shell .tarhan-home-wordmark { padding-block: 4px 8px; }
+  .tarhan-dashboard-shell .tarhan-home-wordmark h1 { font-size: clamp(2rem, 6vh, 3rem); }
+  .tarhan-dashboard-shell .tarhan-home-wordmark p { margin-top: 4px; }
+  .tarhan-dashboard-shell .tarhan-home-tiles { gap: 8px; }
+  .tarhan-dashboard-shell .tarhan-home-tile { gap: 8px; padding: 10px; }
+  .tarhan-dashboard-shell .tarhan-home-tile-icon { width: 34px; height: 34px; border-radius: 11px; }
+  .tarhan-dashboard-shell .tarhan-home-tile-icon svg { width: 18px; height: 18px; }
+  .tarhan-dashboard-shell .tarhan-home-tile-copy { gap: 2px; }
+  .tarhan-dashboard-shell .tarhan-home-tile-copy small { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {
   .tarhan-panel *, .tarhan-panel *::before, .tarhan-panel *::after { transition-duration: .01ms !important; animation-duration: .01ms !important; }

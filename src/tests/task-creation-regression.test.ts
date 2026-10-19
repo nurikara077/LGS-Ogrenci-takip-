@@ -157,10 +157,23 @@ describe('task creation regression contract', () => {
     expect(taskModal).toContain('<option value="INDEPENDENT">Özel Öğrenciler</option>');
     expect(taskModal).toContain('if (selectedClassId === \'INDEPENDENT\') return !studentOption.classId;');
     expect(taskModal).toContain('visibleStudents.map((studentOption) => studentOption.id)');
-    expect(taskModal).toContain('Ödev sınıftaki tüm öğrencilere verilecek');
+    expect(taskModal).toContain('Ödev sınıftaki tüm uygun öğrencilere verilecek');
     expect(taskModal).toContain('value={selectedStudentIds[0] || \'\'}');
     expect(taskModal).not.toContain('Tüm sınıfı seç');
     expect(taskModal).not.toContain('type="checkbox"');
+    expect(taskModal).toContain('sınıftan tek öğrenci seçilemez');
+    expect(taskModal).toContain('yalnızca sınıfa bağlı olmayan tekil öğrenciler içindir');
+  });
+
+  it('shows previously assigned topics dimmed without extra status labels', () => {
+    expect(taskModal).toContain('findOverlappingHomeworkAssignment(');
+    expect(taskModal).toContain('const hasPreviousTopicAssignment =');
+    expect(taskModal).toContain("color: '#94a3b8', backgroundColor: '#f1f5f9'");
+    expect(taskModal).toContain('{topic.title}');
+    expect(taskModal).not.toContain('Daha önce verildi');
+    expect(taskModal).not.toContain('İlk kez verilecek');
+    expect(taskModal).not.toContain('Bu konu için daha önce ödev verildi');
+    expect(appContext).toContain('findPreviousHomeworkAssignment(');
   });
 
   it('creates one task per selected student with bounded concurrency and reports partial failures', () => {
