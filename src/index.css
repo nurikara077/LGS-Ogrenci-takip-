@@ -193,6 +193,12 @@ body { min-width: 0; overflow-x: hidden; }
 .tarhan-home-tile-copy { display: grid; gap: 4px; min-width: 0; }
 .tarhan-home-tile-copy strong { font-size: 16px; line-height: 1.25; }
 .tarhan-home-tile-detail { color: var(--text-secondary); font-size: 13px; }
+.tarhan-home-tile-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; margin-top: 2px; }
+.tarhan-home-tile-stat { display: flex; min-width: 0; flex-direction: column; align-items: center; gap: 1px; padding: 5px 2px; border: 1px solid; border-radius: 9px; font-size: 10px; font-weight: 650; line-height: 1.1; }
+.tarhan-home-tile-stat b { font-size: 13px; line-height: 1; }
+.tarhan-home-tile-stat-success { border-color: #a7f3d0; background: #ecfdf5; color: #047857; }
+.tarhan-home-tile-stat-danger { border-color: #fecdd3; background: #fff1f2; color: #be123c; }
+.tarhan-home-tile-stat-warning { border-color: #fde68a; background: #fffbeb; color: #a16207; }
 .tarhan-home-tile-copy small { color: var(--text-secondary); font-size: 11px; line-height: 1.4; }
 
 .tarhan-nav { background: var(--surface); border-top: 3px solid var(--tarhan-navy); border-bottom: 1px solid var(--border); box-shadow: 0 3px 12px rgb(16 42 67 / 3%); }

@@ -1,7 +1,7 @@
 import { distributeHomework, hasHomeworkPages } from '../../utils/homeworkSchedule';
 import { assignedStudentBookIds } from '../../utils/activeStudentBooks';
 import { getLocalToday, formatFullTurkishDate } from '../../utils/dateUtils';
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { useApp } from '../../context/AppContext';
 import {getResourceDisplayTitle, getResourcePublisherLabel} from '../../utils/resourceDisplay';
 import { 
@@ -19,6 +19,7 @@ import {
 import { StudyRecordModal } from './StudyRecordModal';
 import { DailyTask } from '../../types';
 import { HomeTileGrid } from '../common/HomeTileGrid';
+import {summarizeStudentHomeworkPages} from '../../utils/studentHomeworkPageSummary';
 
 interface StudentDashboardProps {
   onNavigateTab: (tab: string) => void;
@@ -40,7 +41,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({ onNavigateTa
   } = useApp();
 
   const currentStudent = studentProfiles.find((sp) => sp.userId === currentUser.id);
-  const studentId = currentStudent?.id || 'sp-mehmet';
+  const studentId = currentStudent?.id;
 
   // Modal state
   const [selectedTaskForRecord, setSelectedTaskForRecord] = useState<DailyTask | null>(null);
@@ -51,12 +52,19 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({ onNavigateTa
 
   // Today's tasks (active on today)
   const todaysTasks = dailyTasks.filter(
-    (t) => t.studentId === studentId && !t.isDeleted && (hasHomeworkPages(t) ? distributeHomework(t).some(day => day.date === todayDateStr) : isTaskActiveOnDate(t, todayDateStr))
+    (t) => Boolean(studentId) && t.studentId === studentId && !t.isDeleted && (hasHomeworkPages(t) ? distributeHomework(t).some(day => day.date === todayDateStr) : isTaskActiveOnDate(t, todayDateStr))
   );
 
   // Today's study records
   const todaysRecords = studyRecords.filter(
-    (r) => r.studentId === studentId && r.recordDate === todayDateStr
+    (r) => Boolean(studentId) && r.studentId === studentId && r.recordDate === todayDateStr
+  );
+
+  const homeworkPageSummary = useMemo(
+    () => studentId
+      ? summarizeStudentHomeworkPages(dailyTasks, studyRecords, studentId, todayDateStr)
+      : null,
+    [dailyTasks, studyRecords, studentId, todayDateStr],
   );
 
   const totalPlannedQuestionsToday = todaysTasks.reduce((s, t) => s + (t.targetQuestionCount || 0), 0);
@@ -80,7 +88,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({ onNavigateTa
     studentResources,
     classResourceAssignments,
     resources,
-    studentId,
+    studentId || '',
     currentStudent?.classId,
   );
   const myAssignedBooks = resources.filter((resource) => myAssignedBookIds.has(resource.id));
@@ -91,7 +99,17 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({ onNavigateTa
         subtitle={`Hoş geldin, ${currentUser.fullName.split(' ')[0]} · Öğrenci Portalı`}
         onNavigate={onNavigateTab}
         items={[
-          {tab:'student-tasks',title:'Ödevlerim',detail:`${todaysTasks.length} bugünkü görev`,description:'Günlük çalışmalarını görüntüle.',Icon:CheckCircle2},
+          homeworkPageSummary?.hasPageData
+            ? {
+                tab:'student-tasks', title:'Ödevlerim', description:'Bugüne kadar verilen ödev sayfaları.', Icon:CheckCircle2,
+                statsLabel:'Ödev sayfalarının tamamlanma durumu',
+                stats:[
+                  {label:'Tamam', value:homeworkPageSummary.completed, tone:'success' as const},
+                  {label:'Geciken', value:homeworkPageSummary.overdue, tone:'danger' as const},
+                  {label:'Devam', value:homeworkPageSummary.ongoing, tone:'warning' as const},
+                ],
+              }
+            : {tab:'student-tasks',title:'Ödevlerim',detail:'Sayfa verisi yok',description:'Günlük çalışmalarını görüntüle.',Icon:CheckCircle2},
           {tab:'student-weekly',title:'Haftalık Programım',description:'Haftalık çalışma planına bak.',Icon:Calendar},
           {tab:'student-overdue',title:'Geciken Ödevler',description:'Tamamlaman gereken çalışmaları gör.',Icon:AlertCircle},
           {tab:'student-resources',title:'Kaynaklarım',detail:`${myAssignedBooks.length} kaynak`,description:'Kaynaklarını ve sayfa ilerlemeni gör.',Icon:BookOpen},
