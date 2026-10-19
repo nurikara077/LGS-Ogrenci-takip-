@@ -22,6 +22,7 @@ import { DataManagementView } from './components/admin/DataManagementView';
 import { NotificationsModal } from './components/common/NotificationsModal';
 import { LoginView } from './components/auth/LoginView';
 import { ForcePasswordChangeView } from './components/auth/ForcePasswordChangeView';
+import { resolveStudentNavigationTab } from './utils/studentNavigation';
 
 function readSavedNavigation(userId: string): {tab?: string; studentId?: string; classId?: string} {
   try { return JSON.parse(sessionStorage.getItem('lgs-navigation:' + userId) || '{}'); } catch { return {}; }
@@ -48,7 +49,13 @@ function MainAppContent() {
   const portalLabel = getPortalLabel(currentUser.role);
 
   // Navigation tab state
-  const [activeTab, setActiveTab] = useState<string>(() => readSavedNavigation(currentUser.id).tab || getDefaultTab(currentUser.role));
+  const [activeTab, setActiveTab] = useState<string>(() => (
+    resolveStudentNavigationTab(
+      currentUser.role,
+      readSavedNavigation(currentUser.id).tab,
+      getDefaultTab(currentUser.role),
+    )
+  ));
   const isResourceTab = ['teacher-resources', 'student-resources', 'admin-resources'].includes(activeTab);
   const isTeacherDashboard = currentUser.role === 'TEACHER' && activeTab === 'teacher-dashboard';
 
@@ -76,7 +83,7 @@ function MainAppContent() {
     }
 
     const saved = readSavedNavigation(currentUser.id);
-    setActiveTab(saved.tab || defaultTab);
+    setActiveTab(resolveStudentNavigationTab(currentUser.role, saved.tab, defaultTab));
     setSelectedStudentId(saved.studentId || null);
     setSelectedClassId(saved.classId || null);
   }, [currentUser?.id, currentUser?.role]);
@@ -92,7 +99,11 @@ function MainAppContent() {
       if (event.state?.lgsUser !== currentUser.id) return;
       if (event.state?.studentResourceNavigation === true && event.state.tab === activeTab) return;
       historyPop.current = true;
-      setActiveTab(event.state.tab);
+      setActiveTab(resolveStudentNavigationTab(
+        currentUser.role,
+        event.state.tab,
+        getDefaultTab(currentUser.role),
+      ));
       setSelectedStudentId(event.state.studentId || null);
       setSelectedClassId(event.state.classId || null);
     };
