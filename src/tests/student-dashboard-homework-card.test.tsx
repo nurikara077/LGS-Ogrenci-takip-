@@ -17,6 +17,9 @@ function baseState() {
     getResourceProgress: () => ({percentage:0, completedCount:0, totalCount:0}),
     getTaskRealization: () => ({status:'PLANNED', statusColor:{badgeBg:'',badgeText:'',badgeBorder:'',dotColor:''},statusLabel:'Planlandı'}),
     isTaskActiveOnDate: () => false,
+    isTaskOverdue: (task: {isCompleted?: boolean; dueDate?: string; taskDate: string}, today: string) => (
+      !task.isCompleted && (task.dueDate || task.taskDate) < today
+    ),
   };
 }
 
