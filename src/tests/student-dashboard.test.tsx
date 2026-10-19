@@ -1,0 +1,222 @@
+import React from 'react';
+import {readFileSync} from 'node:fs';
+import {resolve} from 'node:path';
+import {renderToStaticMarkup} from 'react-dom/server';
+import {afterEach, describe, expect, it, vi} from 'vitest';
+import type {DailyTask} from '../types';
+
+const state = vi.hoisted(() => ({value: {} as Record<string, unknown>}));
+vi.mock('../context/AppContext', () => ({useApp: () => state.value}));
+
+import {StudentDashboard} from '../components/student/StudentDashboard';
+
+afterEach(() => vi.useRealTimers());
+
+function dashboardTasks(): DailyTask[] {
+  return [
+    {
+      id: 'completed-pages',
+      studentId: 'student-1',
+      teacherId: 'teacher-1',
+      subjectId: 'math',
+      resourceId: 'book-1',
+      taskDate: '2026-10-10',
+      dueDate: '2026-10-18',
+      taskType: 'PAGE_TARGET',
+      startPage: 1,
+      endPage: 2,
+      isCompleted: true,
+      createdAt: '2026-10-10T00:00:00Z',
+    },
+    {
+      id: 'overdue-pages',
+      studentId: 'student-1',
+      teacherId: 'teacher-1',
+      subjectId: 'math',
+      resourceId: 'book-1',
+      taskDate: '2026-10-10',
+      dueDate: '2026-10-18',
+      taskType: 'PAGE_TARGET',
+      startPage: 3,
+      endPage: 4,
+      isCompleted: false,
+      createdAt: '2026-10-10T00:00:00Z',
+    },
+    {
+      id: 'ongoing-pages',
+      studentId: 'student-1',
+      teacherId: 'teacher-1',
+      subjectId: 'math',
+      resourceId: 'book-1',
+      taskDate: '2026-10-18',
+      dueDate: '2026-10-22',
+      taskType: 'PAGE_TARGET',
+      startPage: 5,
+      endPage: 6,
+      isCompleted: false,
+      createdAt: '2026-10-18T00:00:00Z',
+    },
+    {
+      id: 'completed-today',
+      studentId: 'student-1',
+      teacherId: 'teacher-1',
+      subjectId: 'math',
+      taskDate: '2026-10-19',
+      dueDate: '2026-10-19',
+      taskType: 'QUESTION_TARGET',
+      isCompleted: true,
+      createdAt: '2026-10-19T00:00:00Z',
+    },
+    {
+      id: 'open-today',
+      studentId: 'student-1',
+      teacherId: 'teacher-1',
+      subjectId: 'math',
+      taskDate: '2026-10-19',
+      dueDate: '2026-10-19',
+      taskType: 'QUESTION_TARGET',
+      isCompleted: false,
+      createdAt: '2026-10-19T00:00:00Z',
+    },
+    {
+      id: 'another-students-pages',
+      studentId: 'student-2',
+      teacherId: 'teacher-1',
+      subjectId: 'math',
+      resourceId: 'book-1',
+      taskDate: '2026-10-10',
+      dueDate: '2026-10-18',
+      taskType: 'PAGE_TARGET',
+      startPage: 7,
+      endPage: 99,
+      isCompleted: false,
+      createdAt: '2026-10-10T00:00:00Z',
+    },
+  ];
+}
+
+function setupDashboard(studentProfiles = [{id: 'student-1', userId: 'user-1', classId: 'class-1'}]) {
+  vi.useFakeTimers();
+  vi.setSystemTime(new Date('2026-10-19T12:00:00'));
+  state.value = {
+    currentUser: {id: 'user-1', fullName: 'Deniz Öğrenci', role: 'STUDENT'},
+    studentProfiles,
+    dailyTasks: dashboardTasks(),
+    studyRecords: [{
+      id: 'record-1',
+      dailyTaskId: 'overdue-pages',
+      studentId: 'student-1',
+      resourceId: 'book-1',
+      recordDate: '2026-10-19',
+      actualQuestionCount: 0,
+      actualDurationMinutes: 15,
+      completedStartPage: 3,
+      completedEndPage: 3,
+      createdAt: '2026-10-19T08:00:00Z',
+    }],
+    resources: [{
+      id: 'book-1',
+      subjectId: 'math',
+      title: 'Matematik çalışma kitabı',
+      publisher: 'Tarhan',
+      gradeLevel: 8,
+      totalPages: 100,
+      startPage: 1,
+      endPage: 100,
+      createdAt: '2026-10-01T00:00:00Z',
+      isDeleted: false,
+      isArchived: false,
+    }],
+    studentResources: [{
+      id: 'assignment-1',
+      studentId: 'student-1',
+      resourceId: 'book-1',
+      assignedStartPage: 1,
+      assignedEndPage: 6,
+      status: 'ACTIVE',
+      assignedAt: '2026-10-01T00:00:00Z',
+    }],
+    classResourceAssignments: [],
+    isTaskActiveOnDate: (task: DailyTask, date: string) => (
+      (task.startDate || task.taskDate) <= date && (task.dueDate || task.taskDate) >= date
+    ),
+    isTaskOverdue: (task: DailyTask, date: string) => (
+      !task.isCompleted && (task.dueDate || task.taskDate) < date
+    ),
+  };
+}
+
+function collectButtons(node: React.ReactNode): React.ReactElement<React.ButtonHTMLAttributes<HTMLButtonElement>>[] {
+  if (Array.isArray(node)) return node.flatMap(collectButtons);
+  if (!React.isValidElement(node)) return [];
+
+  const element = node as React.ReactElement<{
+    children?: React.ReactNode;
+  } & React.ButtonHTMLAttributes<HTMLButtonElement>>;
+  const nested = collectButtons(element.props.children);
+  return element.type === 'button' ? [element, ...nested] : nested;
+}
+
+describe('student dashboard', () => {
+  it('renders live task metrics and the distinct PR #43 page summary for the signed-in student', () => {
+    setupDashboard();
+    const html = renderToStaticMarkup(<StudentDashboard onNavigateTab={() => undefined} />);
+
+    expect(html).toContain('Merhaba, Deniz');
+    expect(html).toContain('19 Ekim 2026 Pazartesi');
+    expect(html).toMatch(/Bugünkü görevler<\/span><strong>2<\/strong>/);
+    expect(html).toMatch(/Tamamlanan görevler<\/span><strong>1<\/strong>/);
+    expect(html).toMatch(/Geciken ödevler<\/span><strong>1<\/strong>/);
+    expect(html).toContain('aria-label="Ödev sayfalarının tamamlanma durumu"');
+    expect(html).toContain('aria-label="Tamam: 3 sayfa"');
+    expect(html).toContain('aria-label="Geciken: 1 sayfa"');
+    expect(html).toContain('aria-label="Devam: 2 sayfa"');
+    expect(html).toContain('Haftalık Programım');
+    expect(html).toContain('Bu hafta <b>2</b> görev planlandı');
+    expect(html).toContain('Kaynaklarım');
+    expect(html).toContain('<b>1</b> atanmış kaynak');
+    expect(html).toContain('Performansım');
+  });
+
+  it('does not fabricate page or assignment counts when the student profile is missing', () => {
+    setupDashboard([]);
+    const html = renderToStaticMarkup(<StudentDashboard onNavigateTab={() => undefined} />);
+
+    expect(html).toContain('Sayfa verisi yok');
+    expect(html).toContain('Bugünkü görevler</span><strong>0</strong>');
+    expect(html).toContain('Tamamlanan görevler</span><strong>0</strong>');
+    expect(html).toContain('Geciken ödevler</span><strong>0</strong>');
+    expect(html).not.toContain('aria-label="Ödev sayfalarının tamamlanma durumu"');
+    expect(html).toContain('<b>0</b> atanmış kaynak');
+  });
+
+  it('routes every dashboard button to the matching student view', () => {
+    setupDashboard();
+    const destinations: string[] = [];
+    const tree = StudentDashboard({onNavigateTab: (tab) => destinations.push(tab)});
+
+    for (const button of collectButtons(tree)) {
+      button.props.onClick?.({} as React.MouseEvent<HTMLButtonElement>);
+    }
+
+    expect(destinations).toEqual([
+      'student-tasks',
+      'student-tasks',
+      'student-overdue',
+      'student-tasks',
+      'student-weekly',
+      'student-resources',
+      'student-performance',
+    ]);
+  });
+
+  it('keeps the progress bar and dashboard cards responsive on mobile', () => {
+    const styles = readFileSync(resolve(process.cwd(), 'src/index.css'), 'utf8');
+
+    expect(styles).toContain('.student-page-progress-completed { background: #4cce9b; }');
+    expect(styles).toContain('.student-page-progress-overdue { background: #ff8d78; }');
+    expect(styles).toContain('.student-page-progress-ongoing { background: #82b8eb; }');
+    expect(styles).toMatch(/@media \(max-width: 639px\) \{\s+\.student-dashboard-links \{ grid-template-columns: 1fr;/);
+    expect(styles).toMatch(/@media \(max-width: 479px\) \{[\s\S]*?\.student-dashboard-stats \{ grid-template-columns: 1fr; \}/);
+  });
+});
