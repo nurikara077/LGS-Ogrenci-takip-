@@ -29,7 +29,9 @@ describe('resource header sticky behavior', () => {
     expect(resourceView).not.toContain('aria-label="Kaynak kitaplarda ara"');
     expect(studentResourceView).not.toContain('aria-label="Kaynak kitaplarda ara"');
     expect(studentResourceView).not.toContain('Kitap ara...');
-    expect(studentResourceView).toContain('className="tarhan-student-resource-detail');
+    expect(studentResourceView).toMatch(
+      /className=\{`[^`]*tarhan-student-resource-detail[^`]*\$\{isMobileDetailOpen \? 'block' : 'hidden lg:block'\}`\}/,
+    );
   });
 
   it('keeps student subject filters in the left panel while the book list and details scroll independently on desktop', () => {
@@ -50,10 +52,13 @@ describe('resource header sticky behavior', () => {
     const groupsIndex = resourceView.indexOf('aria-label="Derse göre kaynakları filtrele"', sidebarStart);
     const listIndex = resourceView.indexOf('className="tarhan-resource-list', sidebarStart);
     const layoutStart = resourceView.indexOf('className="tarhan-resource-layout');
-    const studentSidebarStart = studentResourceView.indexOf('className="tarhan-student-resource-sidebar');
+    const studentSidebarStart = studentResourceView.indexOf('className={`tarhan-student-resource-sidebar');
     const studentTitleIndex = studentResourceView.indexOf('>Kaynaklar</h2>', studentSidebarStart);
     const studentGroupsIndex = studentResourceView.indexOf('aria-label="Derse göre kaynakları filtrele"', studentSidebarStart);
     const studentListIndex = studentResourceView.indexOf('className="tarhan-student-resource-list', studentSidebarStart);
+    const studentSidebarClass = studentResourceView.match(
+      /className=\{`([^`]*tarhan-student-resource-sidebar[^`]*)`\}/,
+    )?.[1] || '';
 
     expect(sidebarStart).toBeGreaterThan(-1);
     expect(resourceView).not.toContain('aria-label="Kaynak kitaplarda ara"');
@@ -72,6 +77,7 @@ describe('resource header sticky behavior', () => {
     expect(resourceView).not.toContain('getResourceCardHomeworkMatrix');
     expect(resourceView.slice(0, layoutStart)).not.toContain('aria-label="Derse göre kaynakları filtrele"');
     expect(studentSidebarStart).toBeGreaterThan(-1);
+    expect(studentSidebarClass).toContain("isMobileDetailOpen ? 'hidden lg:flex' : 'flex'");
     expect(studentTitleIndex).toBeLessThan(studentGroupsIndex);
     expect(studentGroupsIndex).toBeLessThan(studentListIndex);
     expect(resourceView).toContain('className="tarhan-resource-detail');

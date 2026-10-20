@@ -1602,7 +1602,10 @@ describe('/api/data', () => {
     const createResult = response();
     await handler({method: 'POST', body: {
       action: 'supabase-resource-create',
-      data: {subjectId: 'subject-1', title: 'Book', publisher: 'Publisher', totalPages: 100, organizationId: 'forged-org'},
+      data: {
+        subjectId: 'subject-1', title: 'Book', publisher: 'Publisher',
+        totalPages: 100, startPage: 1, endPage: 100, organizationId: 'forged-org',
+      },
     }}, createResult);
     expect(createResult.statusCode).toBe(200);
     expect(createResource).toHaveBeenCalledWith('test-admin', expect.objectContaining({subjectId: 'subject-1'}));

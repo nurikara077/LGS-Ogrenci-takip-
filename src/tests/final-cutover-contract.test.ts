@@ -384,12 +384,13 @@ describe('Final Supabase cutover: authorization and scope contracts', () => {
     expect(studentCompletion).not.toContain('addAuditLog(');
   });
 
-  it('exposes markNotificationAsRead and markAllNotificationsAsRead so NotificationsModal no longer references an undefined destructure', () => {
+  it('exposes notification read methods used by NotificationsModal', () => {
     const appContext = read('src/context/AppContext.tsx');
     expect(appContext).toContain('markNotificationAsRead');
     expect(appContext).toContain('markAllNotificationsAsRead');
 
     const modal = read('src/components/common/NotificationsModal.tsx');
-    expect(modal).toContain('markNotificationAsRead');
+    expect(modal).toContain('markNotificationsAsRead');
+    expect(modal).toContain('void markNotificationsAsRead(');
   });
 });
