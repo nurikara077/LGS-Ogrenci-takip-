@@ -1,4 +1,4 @@
-import {hasHomeworkPages, homeworkScheduleEntries, type HomeworkAllocation} from '../../utils/homeworkSchedule';
+import {hasHomeworkPages, studentHomeworkScheduleEntries, type HomeworkAllocation} from '../../utils/homeworkSchedule';
 import { getLocalToday, getMondayOfWeek, getWeekDates, offsetWeekMonday } from '../../utils/dateUtils';
 import React, { useState } from 'react';
 import { useApp } from '../../context/AppContext';
@@ -23,13 +23,12 @@ export const StudentWeeklyProgram: React.FC<{onOpenHomework?: () => void}> = ({o
   const monday = offsetWeekMonday(getMondayOfWeek(today), selectedWeek === 'PREV' ? -1 : selectedWeek === 'NEXT' ? 1 : 0);
   const days = getWeekDates(monday, today);
   const datesMap = Object.fromEntries(days.map((day) => [day.dayOfWeek, day.formattedShort]));
-  const studentTasks = studentId
-    ? homeworkScheduleEntries(
-      dailyTasks.filter((task) => task.studentId === studentId),
-      days[0].dateStr,
-      days[6].dateStr,
-    )
-    : [];
+  const studentTasks = studentHomeworkScheduleEntries(
+    dailyTasks,
+    studentId,
+    days[0].dateStr,
+    days[6].dateStr,
+  );
   const isEntryComplete = ({task, allocation}: typeof studentTasks[number]) => {
     const realization = getTaskRealization(task.id);
     if (task.isCompleted || realization.verificationStatus === 'VERIFIED') return true;

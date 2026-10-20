@@ -60,6 +60,20 @@ export function homeworkScheduleEntries(
   });
 }
 
+export function studentHomeworkScheduleEntries(
+  tasks: DailyTask[],
+  studentId: string | undefined,
+  startDate: string,
+  endDate: string,
+): HomeworkScheduleEntry[] {
+  if (!studentId) return [];
+  return homeworkScheduleEntries(
+    tasks.filter((task) => task.studentId === studentId),
+    startDate,
+    endDate,
+  );
+}
+
 /** Count covered pages once, even when records overlap or are deleted. */
 export function completedHomeworkPages(task: DailyTask, records: StudyRecord[]): number {
   if (!hasHomeworkPages(task)) return 0;

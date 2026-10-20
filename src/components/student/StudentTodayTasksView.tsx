@@ -3,7 +3,7 @@ import {BookOpen, Calendar, Check, CheckCircle2, PlusCircle} from 'lucide-react'
 import {useApp} from '../../context/AppContext';
 import {formatFullTurkishDate, getLocalToday} from '../../utils/dateUtils';
 import {
-  homeworkScheduleEntries,
+  studentHomeworkScheduleEntries,
   type HomeworkAllocation,
   type HomeworkScheduleEntry,
 } from '../../utils/homeworkSchedule';
@@ -27,12 +27,7 @@ export const StudentTodayTasksView: React.FC = () => {
   const [selectedEntry, setSelectedEntry] = useState<SelectedEntry>(null);
 
   const todayEntries = useMemo(() => {
-    if (!studentId) return [];
-    return homeworkScheduleEntries(
-      dailyTasks.filter((task) => task.studentId === studentId),
-      today,
-      today,
-    );
+    return studentHomeworkScheduleEntries(dailyTasks, studentId, today, today);
   }, [dailyTasks, studentId, today]);
 
   const allocationProgress = (taskId: string, allocation?: HomeworkAllocation) => {

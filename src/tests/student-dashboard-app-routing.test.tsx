@@ -35,6 +35,15 @@ describe('student dashboard application routing', () => {
     expect(appSource).toMatch(/activeTab === 'student-completed'[\s\S]*?<StudentTasksView key="completed" initialFilter="COMPLETED" \/>/);
   });
 
+  it('keeps the dashboard homework card on the all-tasks route and the daily card on the today route', () => {
+    const dashboardSource = readFileSync(resolve(process.cwd(), 'src/components/student/StudentDashboard.tsx'), 'utf8');
+    const appSource = readFileSync(resolve(process.cwd(), 'src/App.tsx'), 'utf8');
+
+    expect(dashboardSource).toMatch(/student-homework-card[\s\S]*?onClick=\{\(\) => onNavigateTab\('student-all-tasks'\)\}/);
+    expect(appSource).toMatch(/activeTab === 'student-tasks'[\s\S]*?<StudentTodayTasksView \/>/);
+    expect(appSource).toMatch(/activeTab === 'student-all-tasks'[\s\S]*?<StudentTasksView key="all" initialFilter="ALL" \/>/);
+  });
+
   it('renders the new dashboard route and desktop layout from App', () => {
     state.value = {
       currentUser: {id: 'student-user', fullName: 'Deniz Öğrenci', role: 'STUDENT'},

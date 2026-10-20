@@ -1,4 +1,4 @@
-import {distributeHomework, hasHomeworkPages, homeworkScheduleEntries} from '../../utils/homeworkSchedule';
+import {distributeHomework, hasHomeworkPages, studentHomeworkScheduleEntries} from '../../utils/homeworkSchedule';
 import { getLocalToday, formatFullTurkishDate } from '../../utils/dateUtils';
 import React, { useState, useMemo, useEffect } from 'react';
 import { useApp } from '../../context/AppContext';
@@ -57,8 +57,8 @@ export const StudentTasksView: React.FC<StudentTasksViewProps> = ({ initialFilte
   }, [dailyTasks, studentId]);
 
   const todayEntries = useMemo(
-    () => homeworkScheduleEntries(myTasks, todayStr, todayStr),
-    [myTasks, todayStr],
+    () => studentHomeworkScheduleEntries(dailyTasks, studentId, todayStr, todayStr),
+    [dailyTasks, studentId, todayStr],
   );
   const todayEntryByTaskId = useMemo(
     () => new Map(todayEntries.map((entry) => [entry.task.id, entry])),

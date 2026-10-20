@@ -3,7 +3,7 @@ import {ArrowUpRight, BookOpen, CalendarDays, Check, Clock3, TrendingUp} from 'l
 import {useApp} from '../../context/AppContext';
 import {assignedStudentBookIds} from '../../utils/activeStudentBooks';
 import {formatFullTurkishDate, getLocalToday, getMondayOfWeek, shiftDate} from '../../utils/dateUtils';
-import {homeworkScheduleEntries} from '../../utils/homeworkSchedule';
+import {studentHomeworkScheduleEntries} from '../../utils/homeworkSchedule';
 import {summarizeStudentHomeworkPages} from '../../utils/studentHomeworkPageSummary';
 
 interface StudentDashboardProps {
@@ -32,15 +32,13 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({onNavigateTab
   const studentTasks = studentId
     ? dailyTasks.filter((task) => task.studentId === studentId && !task.isDeleted)
     : [];
-  const todayTasks = homeworkScheduleEntries(studentTasks, today, today);
+  const todayTasks = studentHomeworkScheduleEntries(dailyTasks, studentId, today, today);
   const overdueTasks = studentTasks.filter((task) => isTaskOverdue(task, today));
   const completedTasks = studentTasks.filter(
     (task) => getTaskRealization(task.id).verificationStatus === 'VERIFIED',
   ).length;
-  const thisWeekTasks = studentTasks.filter((task) => {
-    const assignedDate = task.startDate || task.taskDate;
-    return assignedDate >= weekStart && assignedDate <= weekEnd;
-  });
+  const thisWeekEntries = studentHomeworkScheduleEntries(dailyTasks, studentId, weekStart, weekEnd);
+  const thisWeekTaskCount = new Set(thisWeekEntries.map((entry) => entry.task.id)).size;
   const todayRecordCount = studentId
     ? studyRecords.filter((record) => record.studentId === studentId && record.recordDate === today).length
     : 0;
@@ -172,7 +170,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({onNavigateTab
             <span className="student-link-icon student-link-icon-blue"><CalendarDays aria-hidden="true" /></span>
             <span className="student-link-copy">
               <strong>Haftalık Programım</strong>
-              <span>Başlangıç tarihi bu hafta olan <b>{thisWeekTasks.length}</b> görev</span>
+              <span>Bu haftanın programında <b>{thisWeekTaskCount}</b> ödev</span>
             </span>
             <ArrowUpRight aria-hidden="true" className="student-link-arrow" />
           </button>
