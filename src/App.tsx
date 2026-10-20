@@ -8,6 +8,7 @@ import { TaskModal } from './components/teacher/TaskModal';
 import { ResourcesView } from './components/teacher/ResourcesView';
 import { TeacherReports } from './components/teacher/TeacherReports';
 import { TeacherTasksView } from './components/teacher/TeacherTasksView';
+import { StudentTodayTasksView } from './components/student/StudentTodayTasksView';
 import { StudentTasksView } from './components/student/StudentTasksView';
 import { StudentDashboard } from './components/student/StudentDashboard';
 import { StudentWeeklyProgram } from './components/student/StudentWeeklyProgram';
@@ -248,11 +249,19 @@ function MainAppContent() {
         )}
 
         {activeTab === 'student-tasks' && (
-          <StudentTasksView />
+          <StudentTodayTasksView />
+        )}
+
+        {activeTab === 'student-all-tasks' && (
+          <StudentTasksView key="all" initialFilter="ALL" />
         )}
 
         {activeTab === 'student-overdue' && (
           <StudentTasksView key="overdue" initialFilter="OVERDUE" />
+        )}
+
+        {activeTab === 'student-completed' && (
+          <StudentTasksView key="completed" initialFilter="COMPLETED" />
         )}
 
         {activeTab === 'student-weekly' && (

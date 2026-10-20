@@ -8,6 +8,12 @@ export interface HomeworkAllocation {
   pageCount: number;
 }
 
+export interface HomeworkScheduleEntry {
+  task: DailyTask;
+  allocation?: HomeworkAllocation;
+  date: string;
+}
+
 export function hasHomeworkPages(task: Pick<DailyTask, 'startPage' | 'endPage'>): boolean {
   return Number.isSafeInteger(task.startPage) && Number.isSafeInteger(task.endPage)
     && task.startPage! > 0 && task.endPage! > 0;
@@ -38,6 +44,34 @@ export function distributeHomework(task: DailyTask): HomeworkAllocation[] {
     allocations.push({date: shiftDate(start, day), startPage: page, endPage, pageCount: endPage - page + 1});
   }
   return allocations;
+}
+
+export function homeworkScheduleEntries(
+  tasks: DailyTask[],
+  startDate: string,
+  endDate: string,
+): HomeworkScheduleEntry[] {
+  return tasks.filter((task) => !task.isDeleted).flatMap((task) => {
+    const schedule = distributeHomework(task);
+    const entries: HomeworkScheduleEntry[] = hasHomeworkPages(task)
+      ? schedule.map((allocation) => ({task, allocation, date: allocation.date}))
+      : [{task, date: task.taskDate}];
+    return entries.filter((entry) => entry.date >= startDate && entry.date <= endDate);
+  });
+}
+
+export function studentHomeworkScheduleEntries(
+  tasks: DailyTask[],
+  studentId: string | undefined,
+  startDate: string,
+  endDate: string,
+): HomeworkScheduleEntry[] {
+  if (!studentId) return [];
+  return homeworkScheduleEntries(
+    tasks.filter((task) => task.studentId === studentId),
+    startDate,
+    endDate,
+  );
 }
 
 /** Count covered pages once, even when records overlap or are deleted. */

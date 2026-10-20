@@ -1,4 +1,4 @@
-import {distributeHomework, hasHomeworkPages} from '../../utils/homeworkSchedule';
+import {distributeHomework, hasHomeworkPages, studentHomeworkScheduleEntries} from '../../utils/homeworkSchedule';
 import { getLocalToday, formatFullTurkishDate } from '../../utils/dateUtils';
 import React, { useState, useMemo, useEffect } from 'react';
 import { useApp } from '../../context/AppContext';
@@ -34,7 +34,7 @@ export const StudentTasksView: React.FC<StudentTasksViewProps> = ({ initialFilte
   } = useApp();
 
   const currentStudent = studentProfiles.find((sp) => sp.userId === currentUser.id);
-  const studentId = currentStudent?.id || 'sp-mehmet';
+  const studentId = currentStudent?.id;
   const todayStr = getLocalToday();
 
   // Filters: 'ALL' | 'TODAY' | 'OVERDUE' | 'COMPLETED' | 'PENDING_APPROVAL'
@@ -53,14 +53,20 @@ export const StudentTasksView: React.FC<StudentTasksViewProps> = ({ initialFilte
 
   // Student's tasks
   const myTasks = useMemo(() => {
-    return dailyTasks.filter((t) => t.studentId === studentId && !t.isDeleted);
+    return studentId ? dailyTasks.filter((t) => t.studentId === studentId && !t.isDeleted) : [];
   }, [dailyTasks, studentId]);
 
-  const isScheduledOnDate = (task: DailyTask, date: string) => (task.dueDate || task.taskDate) === date;
+  const todayEntries = useMemo(
+    () => studentHomeworkScheduleEntries(dailyTasks, studentId, todayStr, todayStr),
+    [dailyTasks, studentId, todayStr],
+  );
+  const todayEntryByTaskId = useMemo(
+    () => new Map(todayEntries.map((entry) => [entry.task.id, entry])),
+    [todayEntries],
+  );
 
   // Counts for filter pills
   const counts = useMemo(() => {
-    let today = 0;
     let overdue = 0;
     let completed = 0;
     let awaitingApproval = 0;
@@ -69,7 +75,6 @@ export const StudentTasksView: React.FC<StudentTasksViewProps> = ({ initialFilte
       const calc = getTaskRealization(task.id);
       const isComp = calc.verificationStatus === 'VERIFIED';
       
-      if (isScheduledOnDate(task, todayStr)) today++;
       if (isComp) {
         completed++;
       } else if (task.isCompleted && calc.verificationStatus !== 'REJECTED') {
@@ -84,12 +89,12 @@ export const StudentTasksView: React.FC<StudentTasksViewProps> = ({ initialFilte
 
     return {
       all: myTasks.length,
-      today,
+      today: todayEntries.length,
       overdue,
       completed,
       awaitingApproval,
     };
-  }, [myTasks, getTaskRealization, isTaskActiveOnDate, isTaskOverdue, todayStr]);
+  }, [myTasks, todayEntries, getTaskRealization, isTaskOverdue, todayStr]);
 
   // Filtered tasks
   const filteredTasks = useMemo(() => {
@@ -98,7 +103,7 @@ export const StudentTasksView: React.FC<StudentTasksViewProps> = ({ initialFilte
       const isComp = calc.verificationStatus === 'VERIFIED';
 
       if (activeFilter === 'TODAY') {
-        if (!isScheduledOnDate(task, todayStr)) return false;
+        if (!todayEntryByTaskId.has(task.id)) return false;
       } else if (activeFilter === 'OVERDUE') {
         if (isComp || !isTaskOverdue(task, todayStr)) return false;
       } else if (activeFilter === 'PENDING_APPROVAL') {
@@ -129,7 +134,7 @@ export const StudentTasksView: React.FC<StudentTasksViewProps> = ({ initialFilte
       };
       return priority(a) - priority(b);
     });
-  }, [myTasks, activeFilter, selectedSubjectFilter, searchQuery, resources, getTaskRealization, isTaskActiveOnDate, isTaskOverdue, todayStr]);
+  }, [myTasks, activeFilter, selectedSubjectFilter, searchQuery, resources, getTaskRealization, isTaskActiveOnDate, isTaskOverdue, todayEntryByTaskId, todayStr]);
 
   const handleOpenRecordModal = (task: DailyTask) => {
     setSelectedTaskForRecord(task);
@@ -168,7 +173,7 @@ export const StudentTasksView: React.FC<StudentTasksViewProps> = ({ initialFilte
           <button
             key={tab.id}
             onClick={() => setActiveFilter(tab.id as any)}
-            className={`px-4 py-2 rounded-xl text-xs font-semibold transition-colors flex items-center gap-2 ${
+            className={`min-h-[44px] px-4 py-2 rounded-xl text-xs font-semibold transition-colors flex items-center gap-2 ${
               activeFilter === tab.id
                 ? 'bg-emerald-600 text-white shadow-xs'
                 : 'text-slate-600 hover:bg-slate-100'
@@ -234,18 +239,31 @@ export const StudentTasksView: React.FC<StudentTasksViewProps> = ({ initialFilte
             const sub = subjects.find((s) => s.id === task.subjectId);
             const calc = getTaskRealization(task.id);
             const schedule = distributeHomework(task);
+            const todayAllocation = activeFilter === 'TODAY'
+              ? todayEntryByTaskId.get(task.id)?.allocation
+              : undefined;
             const startDate = task.startDate || task.taskDate;
             const dueDate = task.dueDate || task.taskDate;
             const isOverdue = isTaskOverdue(task, todayStr);
             const isCompleted = calc.verificationStatus === 'VERIFIED' || (task.isCompleted && calc.verificationStatus !== 'REJECTED');
-            const pageTotal = hasHomeworkPages(task) ? Math.abs(task.endPage! - task.startPage!) + 1 : 0;
+            const pageTotal = todayAllocation?.pageCount
+              ?? (hasHomeworkPages(task) ? Math.abs(task.endPage! - task.startPage!) + 1 : 0);
+            const solvedPages = new Set(calc.solvedPages || []);
+            const description = task.description
+              || (todayAllocation ? '' : hasHomeworkPages(task) ? `Sayfa ${task.startPage} - ${task.endPage}` : '');
             const normalizedDescription = (task.description || '')
               .replace(/\s+/g, '')
               .replace(/[–—]/g, '-')
               .toLocaleLowerCase('tr-TR');
             const pageRangeInDescription = hasHomeworkPages(task)
               && normalizedDescription.includes(`${task.startPage}-${task.endPage}`);
-            const completedPages = Math.min(pageTotal, calc.solvedPagesCount || 0);
+            const completedPages = todayAllocation
+              ? isCompleted
+                ? pageTotal
+                : Array.from(solvedPages).filter(
+                    (page) => page >= todayAllocation.startPage && page <= todayAllocation.endPage,
+                  ).length
+              : Math.min(pageTotal, calc.solvedPagesCount || 0);
             const progressPercent = pageTotal
               ? Math.round(completedPages / pageTotal * 100)
               : task.targetQuestionCount && task.targetQuestionCount > 0
@@ -304,9 +322,15 @@ export const StudentTasksView: React.FC<StudentTasksViewProps> = ({ initialFilte
                   </div>
 
                   {/* Task Description / Pages */}
-                  {(task.description || hasHomeworkPages(task)) && (
+                  {description && (
                     <div className="text-sm font-medium text-slate-800">
-                      {task.description || `Sayfa ${task.startPage} - ${task.endPage}`}
+                      {description}
+                    </div>
+                  )}
+
+                  {todayAllocation && (
+                    <div className="text-sm font-medium text-slate-800">
+                      Bugünün hedefi: Sayfa {todayAllocation.startPage} - {todayAllocation.endPage}
                     </div>
                   )}
 
@@ -328,7 +352,7 @@ export const StudentTasksView: React.FC<StudentTasksViewProps> = ({ initialFilte
                       {startDate} - <strong className={isOverdue ? 'text-rose-600' : 'text-slate-900'}>{dueDate}</strong>
                     </span>
 
-                    {hasHomeworkPages(task) && !pageRangeInDescription ? (
+                    {hasHomeworkPages(task) && !todayAllocation && !pageRangeInDescription ? (
                       <span className="flex items-center gap-1 font-medium">
                         Sayfa: <strong>{task.startPage} - {task.endPage}</strong>
                       </span>

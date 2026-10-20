@@ -3,19 +3,11 @@ import {ArrowUpRight, BookOpen, CalendarDays, Check, Clock3, TrendingUp} from 'l
 import {useApp} from '../../context/AppContext';
 import {assignedStudentBookIds} from '../../utils/activeStudentBooks';
 import {formatFullTurkishDate, getLocalToday, getMondayOfWeek, shiftDate} from '../../utils/dateUtils';
-import {distributeHomework, hasHomeworkPages} from '../../utils/homeworkSchedule';
+import {studentHomeworkScheduleEntries} from '../../utils/homeworkSchedule';
 import {summarizeStudentHomeworkPages} from '../../utils/studentHomeworkPageSummary';
-import type {DailyTask} from '../../types';
 
 interface StudentDashboardProps {
   onNavigateTab: (tab: string) => void;
-}
-
-function isTaskCompleted(task: DailyTask): boolean {
-  return task.isCompleted
-    || task.verificationStatus === 'VERIFIED'
-    || task.status === 'COMPLETED'
-    || task.status === 'LATE_COMPLETED';
 }
 
 export const StudentDashboard: React.FC<StudentDashboardProps> = ({onNavigateTab}) => {
@@ -27,7 +19,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({onNavigateTab
     resources,
     studentResources,
     classResourceAssignments,
-    isTaskActiveOnDate,
+    getTaskRealization,
     isTaskOverdue,
   } = useApp();
 
@@ -40,18 +32,13 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({onNavigateTab
   const studentTasks = studentId
     ? dailyTasks.filter((task) => task.studentId === studentId && !task.isDeleted)
     : [];
-  const todayTasks = studentTasks.filter((task) => (
-    hasHomeworkPages(task)
-      ? distributeHomework(task).some((day) => day.date === today)
-      : isTaskActiveOnDate(task, today)
-  ));
+  const todayTasks = studentHomeworkScheduleEntries(dailyTasks, studentId, today, today);
   const overdueTasks = studentTasks.filter((task) => isTaskOverdue(task, today));
-  const completedToday = todayTasks.filter(isTaskCompleted).length;
-  const completedTasks = studentTasks.filter(isTaskCompleted).length;
-  const thisWeekTasks = studentTasks.filter((task) => {
-    const assignedDate = task.startDate || task.taskDate;
-    return assignedDate >= weekStart && assignedDate <= weekEnd;
-  });
+  const completedTasks = studentTasks.filter(
+    (task) => getTaskRealization(task.id).verificationStatus === 'VERIFIED',
+  ).length;
+  const thisWeekEntries = studentHomeworkScheduleEntries(dailyTasks, studentId, weekStart, weekEnd);
+  const thisWeekTaskCount = new Set(thisWeekEntries.map((entry) => entry.task.id)).size;
   const todayRecordCount = studentId
     ? studyRecords.filter((record) => record.studentId === studentId && record.recordDate === today).length
     : 0;
@@ -105,12 +92,12 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({onNavigateTab
         <button
           type="button"
           className="student-stat-card"
-          onClick={() => onNavigateTab('student-tasks')}
+          onClick={() => onNavigateTab('student-completed')}
         >
           <span className="student-stat-icon student-stat-icon-green"><Check aria-hidden="true" /></span>
           <span className="student-stat-copy">
             <span>Tamamlanan görevler</span>
-            <strong>{completedToday}</strong>
+            <strong>{completedTasks}</strong>
           </span>
           <ArrowUpRight className="student-stat-arrow" aria-hidden="true" />
         </button>
@@ -131,7 +118,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({onNavigateTab
       <button
         type="button"
         className="student-homework-card"
-        onClick={() => onNavigateTab('student-tasks')}
+        onClick={() => onNavigateTab('student-all-tasks')}
         aria-label={pageCardLabel}
       >
         <span className="student-homework-top">
@@ -183,7 +170,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({onNavigateTab
             <span className="student-link-icon student-link-icon-blue"><CalendarDays aria-hidden="true" /></span>
             <span className="student-link-copy">
               <strong>Haftalık Programım</strong>
-              <span>Bu hafta <b>{thisWeekTasks.length}</b> görev planlandı</span>
+              <span>Bu haftanın programında <b>{thisWeekTaskCount}</b> ödev</span>
             </span>
             <ArrowUpRight aria-hidden="true" className="student-link-arrow" />
           </button>
