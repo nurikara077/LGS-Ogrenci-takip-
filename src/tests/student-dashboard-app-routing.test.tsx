@@ -22,6 +22,12 @@ describe('student dashboard application routing', () => {
     expect(appSource).toMatch(/activeTab === 'student-tasks'[\s\S]*?<StudentTodayTasksView \/>/);
   });
 
+  it('routes the all-tasks tab to the unfiltered student task list', () => {
+    const appSource = readFileSync(resolve(process.cwd(), 'src/App.tsx'), 'utf8');
+
+    expect(appSource).toMatch(/activeTab === 'student-all-tasks'[\s\S]*?<StudentTasksView key="all" initialFilter="ALL" \/>/);
+  });
+
   it('routes overdue and completed tabs to their matching task filters', () => {
     const appSource = readFileSync(resolve(process.cwd(), 'src/App.tsx'), 'utf8');
 

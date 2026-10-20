@@ -169,6 +169,8 @@ describe('student dashboard', () => {
       .toBe('student-dashboard');
     expect(resolveStudentNavigationTab('STUDENT', 'student-weekly', 'student-dashboard'))
       .toBe('student-weekly');
+    expect(resolveStudentNavigationTab('STUDENT', 'student-all-tasks', 'student-dashboard'))
+      .toBe('student-all-tasks');
     expect(resolveStudentNavigationTab('STUDENT', 'student-completed', 'student-dashboard'))
       .toBe('student-completed');
     expect(resolveStudentNavigationTab('TEACHER', 'teacher-dashboard', 'teacher-dashboard'))
@@ -179,6 +181,7 @@ describe('student dashboard', () => {
     const appSource = readFileSync(resolve(process.cwd(), 'src/App.tsx'), 'utf8');
 
     expect(appSource).toMatch(/activeTab === 'student-tasks'[\s\S]*?<StudentTodayTasksView \/>/);
+    expect(appSource).toMatch(/activeTab === 'student-all-tasks'[\s\S]*?<StudentTasksView key="all" initialFilter="ALL" \/>/);
     expect(appSource).toMatch(/activeTab === 'student-completed'[\s\S]*?<StudentTasksView key="completed" initialFilter="COMPLETED" \/>/);
   });
 
@@ -196,7 +199,7 @@ describe('student dashboard', () => {
     expect(html).toContain('aria-label="Geciken: 1 sayfa"');
     expect(html).toContain('aria-label="Devam: 2 sayfa"');
     expect(html).toContain('Haftalık Programım');
-    expect(html).toContain('Bu hafta <b>2</b> görev planlandı');
+    expect(html).toContain('Başlangıç tarihi bu hafta olan <b>2</b> görev');
     expect(html).toContain('Kaynaklarım');
     expect(html).toContain('<b>1</b> atanmış kaynak');
     expect(html).toContain('Performansım');
@@ -227,7 +230,7 @@ describe('student dashboard', () => {
       'student-tasks',
       'student-completed',
       'student-overdue',
-      'student-tasks',
+      'student-all-tasks',
       'student-weekly',
       'student-resources',
       'student-performance',

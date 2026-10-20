@@ -252,6 +252,10 @@ function MainAppContent() {
           <StudentTodayTasksView />
         )}
 
+        {activeTab === 'student-all-tasks' && (
+          <StudentTasksView key="all" initialFilter="ALL" />
+        )}
+
         {activeTab === 'student-overdue' && (
           <StudentTasksView key="overdue" initialFilter="OVERDUE" />
         )}

@@ -120,7 +120,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({onNavigateTab
       <button
         type="button"
         className="student-homework-card"
-        onClick={() => onNavigateTab('student-tasks')}
+        onClick={() => onNavigateTab('student-all-tasks')}
         aria-label={pageCardLabel}
       >
         <span className="student-homework-top">
@@ -172,7 +172,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({onNavigateTab
             <span className="student-link-icon student-link-icon-blue"><CalendarDays aria-hidden="true" /></span>
             <span className="student-link-copy">
               <strong>Haftalık Programım</strong>
-              <span>Bu hafta <b>{thisWeekTasks.length}</b> görev planlandı</span>
+              <span>Başlangıç tarihi bu hafta olan <b>{thisWeekTasks.length}</b> görev</span>
             </span>
             <ArrowUpRight aria-hidden="true" className="student-link-arrow" />
           </button>

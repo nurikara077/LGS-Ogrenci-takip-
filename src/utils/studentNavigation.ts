@@ -1,6 +1,7 @@
 const STUDENT_TABS = new Set([
   'student-dashboard',
   'student-tasks',
+  'student-all-tasks',
   'student-completed',
   'student-overdue',
   'student-weekly',

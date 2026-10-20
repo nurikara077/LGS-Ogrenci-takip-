@@ -8,6 +8,28 @@ vi.mock('../context/AppContext', () => ({useApp: () => state.value}));
 import {StudentTasksView} from '../components/student/StudentTasksView';
 
 describe('student homework list', () => {
+  it('keeps the task filters wrapped and gives each filter a 44px touch target', () => {
+    state.value = {
+      currentUser: {id: 'student-user', role: 'STUDENT'},
+      studentProfiles: [{id: 'student', userId: 'student-user'}],
+      dailyTasks: [],
+      resources: [],
+      subjects: [],
+      getTaskRealization: () => ({
+        verificationStatus: 'PENDING',
+        actualQuestions: 0,
+        actualMinutes: 0,
+      }),
+      isTaskActiveOnDate: () => true,
+      isTaskOverdue: () => false,
+    };
+
+    const html = renderToStaticMarkup(<StudentTasksView />);
+
+    expect(html.match(/min-h-\[44px\]/g)).toHaveLength(5);
+    expect(html).toContain('flex-wrap gap-1.5');
+  });
+
   it('does not show another student tasks when the signed-in profile is missing', () => {
     state.value = {
       currentUser: {id: 'student-user', role: 'STUDENT'},
