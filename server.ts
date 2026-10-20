@@ -2,6 +2,7 @@ import express from 'express';
 import path from 'path';
 import 'dotenv/config';
 import { createServer as createViteServer } from 'vite';
+import healthHandler from './api/health';
 import authHandler from './api/auth';
 import dbHealthHandler from './api/db-health';
 import dataHandler from './api/data';
@@ -14,8 +15,8 @@ async function startServer() {
   app.use(express.json());
 
   // Health check
-  app.get('/api/health', (_req, res) => {
-    res.json({ status: 'ok' });
+  app.all('/api/health', (req, res) => {
+    healthHandler(req, res);
   });
 
   // Read-only Supabase connectivity check.
