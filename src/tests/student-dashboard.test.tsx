@@ -103,6 +103,9 @@ function setupDashboard(studentProfiles = [{id: 'student-1', userId: 'user-1', c
     currentUser: {id: 'user-1', fullName: 'Deniz Öğrenci', role: 'STUDENT'},
     studentProfiles,
     dailyTasks: dashboardTasks(),
+    getTaskRealization: (taskId: string) => ({
+      verificationStatus: taskId === 'completed-today' ? 'VERIFIED' : 'PENDING',
+    }),
     studyRecords: [{
       id: 'record-1',
       dailyTaskId: 'overdue-pages',
@@ -229,6 +232,38 @@ describe('student dashboard', () => {
       'student-resources',
       'student-performance',
     ]);
+  });
+
+  it('counts today entries and verified completions using the destination views\' filters', () => {
+    setupDashboard();
+    (state.value.dailyTasks as DailyTask[]).push(
+      {
+        id: 'active-but-not-scheduled-today',
+        studentId: 'student-1',
+        teacherId: 'teacher-1',
+        subjectId: 'math',
+        taskType: 'QUESTION_TARGET',
+        taskDate: '2026-10-18',
+        dueDate: '2026-10-22',
+        isCompleted: false,
+        createdAt: '2026-10-18T00:00:00Z',
+      },
+      {
+        id: 'awaiting-approval-today',
+        studentId: 'student-1',
+        teacherId: 'teacher-1',
+        subjectId: 'math',
+        taskType: 'QUESTION_TARGET',
+        taskDate: '2026-10-19',
+        dueDate: '2026-10-19',
+        isCompleted: true,
+        createdAt: '2026-10-19T00:00:00Z',
+      },
+    );
+    const html = renderToStaticMarkup(<StudentDashboard onNavigateTab={() => undefined} />);
+
+    expect(html).toMatch(/Bugünkü görevler<\/span><strong>3<\/strong>/);
+    expect(html).toMatch(/Tamamlanan görevler<\/span><strong>1<\/strong>/);
   });
 
   it('keeps the progress bar and dashboard cards responsive on mobile', () => {
