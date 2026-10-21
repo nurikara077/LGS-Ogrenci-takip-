@@ -144,6 +144,15 @@ export const StudentWeeklyProgram: React.FC<{onOpenHomework?: () => void}> = ({o
               const res = resources.find((r) => r.id === task.resourceId);
               const record = studyRecords.find(r => r.dailyTaskId === task.id && !r.isDeleted && (!allocation || (r.completedStartPage !== undefined && r.completedEndPage !== undefined && r.completedStartPage <= allocation.endPage && r.completedEndPage >= allocation.startPage)));
               const realization = getTaskRealization(task.id);
+              const pagePercent = allocation
+                ? allocation.pageCount > 0
+                  ? Math.min(100, Math.max(0, Number((
+                    new Set((realization.solvedPages || []).filter(page =>
+                      page >= allocation.startPage && page <= allocation.endPage,
+                    )).size / allocation.pageCount * 100
+                  ).toFixed(1))))
+                  : 0
+                : realization.pagePercent;
 
               return (
                 <div
@@ -192,7 +201,7 @@ export const StudentWeeklyProgram: React.FC<{onOpenHomework?: () => void}> = ({o
                             <span className="font-bold">Gerçekleşen:</span> {record.actualQuestionCount}{task.targetQuestionCount ? `/${task.targetQuestionCount}` : ''} Soru • {record.actualDurationMinutes} dk
                           </div>
                           <span className="font-extrabold text-emerald-900 bg-emerald-200/80 px-2 py-0.5 rounded">
-                            {realization.questionDisplayText}
+                            Sayfa ilerlemesi %{pagePercent.toString().replace('.', ',')}
                           </span>
                           {realization.isQuestionOverTarget && (
                             <span className="font-bold text-emerald-900 bg-emerald-300/90 px-2 py-0.5 rounded border border-emerald-400">
