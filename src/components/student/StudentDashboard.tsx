@@ -79,13 +79,15 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({onNavigateTab
       <section className="student-dashboard-stats" aria-label="Günlük görev özeti">
         <button
           type="button"
-          className="student-stat-card"
+          className="student-stat-card student-stat-card-primary"
           onClick={() => onNavigateTab('student-tasks')}
+          aria-label={`Bugünkü görevleri aç. ${todayTasks.length} görev.`}
         >
           <span className="student-stat-icon student-stat-icon-blue"><CalendarDays aria-hidden="true" /></span>
           <span className="student-stat-copy">
             <span>Bugünkü görevler</span>
             <strong>{todayTasks.length}</strong>
+            <span className="student-stat-action">Çalışmaya başla</span>
           </span>
           <ArrowUpRight className="student-stat-arrow" aria-hidden="true" />
         </button>

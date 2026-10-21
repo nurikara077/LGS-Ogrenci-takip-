@@ -195,6 +195,9 @@ describe('student dashboard', () => {
     expect(html).toContain('Merhaba, Deniz');
     expect(html).toContain('19 Ekim 2026 Pazartesi');
     expect(html).toMatch(/Bugünkü görevler<\/span><strong>2<\/strong>/);
+    expect(html).toContain('Bugünkü görevleri aç. 2 görev.');
+    expect(html).toContain('Çalışmaya başla');
+    expect(html).toContain('student-stat-card-primary');
     expect(html).toMatch(/Tamamlanan görevler<\/span><strong>1<\/strong>/);
     expect(html).toMatch(/Geciken ödevler<\/span><strong>1<\/strong>/);
     expect(html).toContain('aria-label="Ödev sayfalarının tamamlanma durumu"');
@@ -284,6 +287,22 @@ describe('student dashboard', () => {
     expect(destinations).toEqual(['student-all-tasks']);
   });
 
+  it('routes the start-working action, completed tasks, and all homework to their intended views', () => {
+    setupDashboard();
+    const destinations: string[] = [];
+    const tree = StudentDashboard({onNavigateTab: (tab) => destinations.push(tab)});
+    const buttons = collectButtons(tree);
+    const startWorking = buttons[0];
+    const completedTasks = buttons[1];
+    const allHomework = buttons[3];
+
+    startWorking?.props.onClick?.({} as React.MouseEvent<HTMLButtonElement>);
+    completedTasks?.props.onClick?.({} as React.MouseEvent<HTMLButtonElement>);
+    allHomework?.props.onClick?.({} as React.MouseEvent<HTMLButtonElement>);
+
+    expect(destinations).toEqual(['student-tasks', 'student-completed', 'student-all-tasks']);
+  });
+
   it('counts today entries and verified completions using the destination views\' filters', () => {
     setupDashboard();
     (state.value.dailyTasks as DailyTask[]).push(
@@ -353,7 +372,11 @@ describe('student dashboard', () => {
     expect(styles).toContain('.student-page-progress-completed { background: #4cce9b; }');
     expect(styles).toContain('.student-page-progress-overdue { background: #ff8d78; }');
     expect(styles).toContain('.student-page-progress-ongoing { background: #82b8eb; }');
+    expect(styles).toContain('.student-stat-card-primary { border-color: #c8dced; background: #f2f8fd; }');
     expect(styles).toMatch(/@media \(max-width: 639px\) \{\s+\.student-dashboard-links \{ grid-template-columns: 1fr;/);
+    expect(styles).toMatch(/@media \(max-width: 767px\) \{[\s\S]*?\.student-dashboard-stats \{ grid-template-columns: repeat\(2, minmax\(0, 1fr\)\);/);
+    expect(styles).toContain('.student-dashboard-stats .student-stat-card:nth-child(3) { grid-column: 1 / -1; }');
+    expect(styles).toMatch(/@media \(max-width: 767px\) \{[\s\S]*?\.student-stat-copy > span \{ font-size: 12px; \}/);
     expect(styles).toMatch(/@media \(max-width: 479px\) \{[\s\S]*?\.student-dashboard-stats \{ grid-template-columns: 1fr; \}/);
   });
 });
