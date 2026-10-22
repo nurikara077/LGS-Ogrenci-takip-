@@ -49,7 +49,7 @@ type ActorRole = 'ADMIN' | 'TEACHER' | 'STUDENT';
 class MockQuery {
   private operation: 'select' | 'insert' | 'update' = 'select';
   private payload: Record<string, unknown> = {};
-  private filters: Array<[string, unknown]> = [];
+  private filters: Array<[string, unknown, 'eq' | 'in']> = [];
   private start = 0;
   private end = Number.MAX_SAFE_INTEGER;
 
@@ -70,7 +70,12 @@ class MockQuery {
   }
 
   eq(column: string, value: unknown) {
-    this.filters.push([column, value]);
+    this.filters.push([column, value, 'eq']);
+    return this;
+  }
+
+  in(column: string, values: unknown[]) {
+    this.filters.push([column, values, 'in']);
     return this;
   }
 
@@ -95,7 +100,10 @@ class MockQuery {
       rows.push(inserted);
       return {data: inserted, error: null};
     }
-    const matches = rows.filter((row) => this.filters.every(([column, value]) => row[column] === value));
+    const matches = rows.filter((row) => this.filters.every(([column, value, operator]) =>
+      operator === 'in'
+        ? Array.isArray(value) && value.includes(row[column])
+        : row[column] === value));
     if (this.operation === 'update') {
       matches.forEach((row) => Object.assign(row, this.payload));
       return {data: matches, error: null};
@@ -176,6 +184,37 @@ function prepareTeacherScope() {
   });
 }
 
+function prepareTeacherIdentity() {
+  db.teachers = [{
+    id: 'teacher-1',
+    organization_id: 'org-1',
+    user_id: 'teacher-user',
+    branch_subject_id: 'subject-1',
+    is_active: true,
+  }];
+  db.users = [
+    ...(db.users ?? []),
+    {id: 'teacher-user', organization_id: 'org-1', role: 'TEACHER', is_active: true},
+  ];
+}
+
+function prepareActiveStudent(studentId = 'student-1', classId: string | null = null) {
+  db.students = [
+    ...(db.students ?? []),
+    {
+      id: studentId,
+      organization_id: 'org-1',
+      user_id: `${studentId}-account`,
+      class_id: classId,
+      is_active: true,
+    },
+  ];
+  db.users = [
+    ...(db.users ?? []),
+    {id: `${studentId}-account`, organization_id: 'org-1', role: 'STUDENT', is_active: true},
+  ];
+}
+
 function createClient() {
   return {
     from: vi.fn((table: string) => new MockQuery(table)),
@@ -187,6 +226,7 @@ describe('Supabase daily tasks repository', () => {
     vi.clearAllMocks();
     for (const key of Object.keys(db)) delete db[key];
     getSupabaseServerClientMock.mockReturnValue(createClient());
+    teacherClassRelationsMock.mockResolvedValue([]);
     actor('ADMIN');
     prepareTeacherScope();
   });
@@ -215,13 +255,192 @@ describe('Supabase daily tasks repository', () => {
     actor('TEACHER', 'teacher-user');
     db.tasks = [taskRow(), taskRow({id: 'task-other', teacher_id: 'teacher-other'})];
     prepareTeacherScope();
+    prepareActiveStudent();
 
     await expect(listSupabaseDailyTasks('teacher-user')).resolves.toMatchObject([{id: 'task-1'}]);
+  });
+
+  it('allows a teacher to list and read tasks for a currently authorized student', async () => {
+    actor('TEACHER', 'teacher-user');
+    prepareTeacherScope();
+    prepareActiveStudent();
+    db.tasks = [taskRow()];
+
+    await expect(listSupabaseDailyTasks('teacher-user')).resolves.toMatchObject([{id: 'task-1'}]);
+    await expect(getSupabaseDailyTask('teacher-user', 'task-1')).resolves.toMatchObject({id: 'task-1'});
+  });
+
+  it('denies task list and ID-based access after the teacher-student relation is removed', async () => {
+    actor('TEACHER', 'teacher-user');
+    prepareTeacherScope();
+    teacherScopeMock.mockResolvedValueOnce({
+      teacherProfile: {id: 'teacher-1', userId: 'teacher-user'},
+      relations: [],
+    }).mockResolvedValue({
+      teacherProfile: {id: 'teacher-1', userId: 'teacher-user'},
+      relations: [],
+    });
+    prepareActiveStudent();
+    prepareTeacherIdentity();
+    db.tasks = [taskRow()];
+
+    await expect(listSupabaseDailyTasks('teacher-user')).resolves.toEqual([]);
+    await expect(getSupabaseDailyTask('teacher-user', 'task-1')).rejects.toThrow('not found');
+  });
+
+  it('denies class students after the class relation is removed unless another current relation grants access', async () => {
+    actor('TEACHER', 'teacher-user');
+    prepareTeacherScope();
+    teacherScopeMock.mockResolvedValue({
+      teacherProfile: {id: 'teacher-1', userId: 'teacher-user'},
+      relations: [],
+    });
+    teacherClassRelationsMock.mockResolvedValue([]);
+    prepareActiveStudent('class-student', 'class-1');
+    prepareTeacherIdentity();
+    db.tasks = [taskRow({id: 'class-task', student_id: 'class-student'})];
+
+    await expect(listSupabaseDailyTasks('teacher-user')).resolves.toEqual([]);
+    await expect(getSupabaseDailyTask('teacher-user', 'class-task')).rejects.toThrow('not found');
+
+    teacherClassRelationsMock.mockResolvedValue([{
+      id: 'class-relation',
+      teacherId: 'teacher-1',
+      classId: 'class-1',
+      subjectId: 'subject-1',
+      organizationId: 'org-1',
+      isActive: true,
+      createdAt: '2026-10-01T00:00:00.000Z',
+    }]);
+    await expect(listSupabaseDailyTasks('teacher-user')).resolves.toMatchObject([{id: 'class-task'}]);
+
+    teacherScopeMock.mockResolvedValue({
+      teacherProfile: {id: 'teacher-1', userId: 'teacher-user'},
+      relations: [{
+        id: 'private-relation',
+        teacherId: 'teacher-1',
+        studentId: 'class-student',
+        organizationId: 'org-1',
+        relationType: 'INSTITUTIONAL',
+        isActive: true,
+      }],
+    });
+    await expect(listSupabaseDailyTasks('teacher-user')).resolves.toMatchObject([{id: 'class-task'}]);
+  });
+
+  it('denies ID-based update and deletion after authorization is removed', async () => {
+    actor('TEACHER', 'teacher-user');
+    teacherScopeMock.mockResolvedValue({
+      teacherProfile: {id: 'teacher-1', userId: 'teacher-user'},
+      relations: [],
+    });
+    prepareTeacherIdentity();
+    prepareActiveStudent();
+    db.tasks = [taskRow()];
+
+    await expect(updateSupabaseDailyTask('teacher-user', 'task-1', {description: 'Güncellendi'}))
+      .rejects.toThrow('not found');
+    await expect(softDeleteSupabaseDailyTask('teacher-user', 'task-1')).rejects.toThrow('not found');
+    expect(db.tasks[0]).toMatchObject({title: 'Çalışma', is_deleted: false});
+  });
+
+  it('keeps access when another current relation for the same student remains', async () => {
+    actor('TEACHER', 'teacher-user');
+    teacherScopeMock.mockResolvedValue({
+      teacherProfile: {id: 'teacher-1', userId: 'teacher-user'},
+      relations: [
+        {
+          id: 'removed-relation',
+          teacherId: 'teacher-1',
+          studentId: 'student-1',
+          organizationId: 'org-1',
+          relationType: 'PRIVATE_TUTOR',
+          isActive: false,
+        },
+        {
+          id: 'remaining-relation',
+          teacherId: 'teacher-1',
+          studentId: 'student-1',
+          organizationId: 'org-1',
+          relationType: 'INSTITUTIONAL',
+          isActive: true,
+        },
+      ],
+    });
+    prepareActiveStudent();
+    db.tasks = [taskRow()];
+
+    await expect(getSupabaseDailyTask('teacher-user', 'task-1')).resolves.toMatchObject({id: 'task-1'});
+  });
+
+  it('denies access when the only teacher-student relation is inactive', async () => {
+    actor('TEACHER', 'teacher-user');
+    teacherScopeMock.mockResolvedValue({
+      teacherProfile: {id: 'teacher-1', userId: 'teacher-user'},
+      relations: [{
+        id: 'inactive-relation',
+        teacherId: 'teacher-1',
+        studentId: 'student-1',
+        organizationId: 'org-1',
+        relationType: 'PRIVATE_TUTOR',
+        isActive: false,
+      }],
+    });
+    db.tasks = [taskRow()];
+
+    await expect(listSupabaseDailyTasks('teacher-user')).resolves.toEqual([]);
+  });
+
+  it('denies teacher access to tasks in another organization', async () => {
+    actor('TEACHER', 'teacher-user', 'org-2');
+    teacherScopeMock.mockResolvedValue({
+      teacherProfile: {id: 'teacher-1', userId: 'teacher-user', organizationId: 'org-2'},
+      relations: [{
+        id: 'relation-1',
+        teacherId: 'teacher-1',
+        studentId: 'student-1',
+        organizationId: 'org-2',
+        relationType: 'PRIVATE_TUTOR',
+        isActive: true,
+      }],
+    });
+    db.tasks = [taskRow()];
+
+    await expect(getSupabaseDailyTask('teacher-user', 'task-1')).rejects.toThrow('not found');
+  });
+
+  it('denies teacher creation when no current student authorization remains', async () => {
+    actor('TEACHER', 'teacher-user');
+    teacherScopeMock.mockResolvedValue({
+      teacherProfile: {id: 'teacher-1', userId: 'teacher-user'},
+      relations: [],
+    });
+    prepareActiveStudent();
+    prepareTeacherIdentity();
+    db.subjects = [{id: 'subject-1', organization_id: 'org-1', is_active: true}];
+
+    await expect(createSupabaseDailyTask('teacher-user', {
+      studentId: 'student-1',
+      subjectId: 'subject-1',
+      taskDate: '2026-10-01',
+      taskType: 'QUESTION_TARGET',
+      targetQuestionCount: 20,
+    })).rejects.toThrow('scope');
+    expect(db.tasks ?? []).toHaveLength(0);
+  });
+
+  it('fails closed when teacher authorization data cannot be loaded', async () => {
+    actor('TEACHER', 'teacher-user');
+    teacherScopeMock.mockRejectedValue(new Error('relation lookup failed'));
+    db.tasks = [taskRow()];
+
+    await expect(listSupabaseDailyTasks('teacher-user')).rejects.toThrow('relation lookup failed');
   });
 
   it('denies a teacher direct reads of another teacher task', async () => {
     actor('TEACHER', 'teacher-user');
     prepareTeacherScope();
+    prepareActiveStudent();
     db.tasks = [taskRow({teacher_id: 'teacher-other'})];
 
     await expect(getSupabaseDailyTask('teacher-user', 'task-1')).rejects.toThrow('not found');

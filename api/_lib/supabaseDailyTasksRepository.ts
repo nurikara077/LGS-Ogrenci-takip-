@@ -395,14 +395,20 @@ async function findTask(actor: SupabaseActor, taskId: string): Promise<TaskRecor
   return data;
 }
 
-async function authorizeTeacherTask(actor: SupabaseActor, task: TaskRecord): Promise<void> {
+async function authorizeTeacherTask(
+  actor: SupabaseActor,
+  task: TaskRecord,
+  scope: TaskActorScope,
+): Promise<void> {
   if (actor.role !== 'TEACHER') return;
-  if (typeof task.teacher_id !== 'string') {
-    throw new SupabaseDailyTaskError('Task is not assigned to an active teacher.', 403);
+  if (typeof task.teacher_id !== 'string' || task.teacher_id !== scope.teacherId) {
+    throw new SupabaseDailyTaskError('Task is not assigned to this teacher.', 403);
   }
   const teacher = await activeTeacher(actor, task.teacher_id);
-  if (teacher.userId !== actor.id) {
-    throw new SupabaseDailyTaskError('Task is not assigned to this teacher.', 403);
+  if (teacher.userId !== actor.id
+    || typeof task.student_id !== 'string'
+    || !scope.authorizedStudentIds?.has(task.student_id)) {
+    throw new SupabaseDailyTaskError('Task was not found in the active user scope.', 404);
   }
 }
 
@@ -412,7 +418,105 @@ function ensureActorCanRead(actor: SupabaseActor, row: TaskRecord, studentId?: s
   return typeof row.teacher_id === 'string' && row.teacher_id === teacherId;
 }
 
-async function actorTaskScope(actor: SupabaseActor): Promise<{studentId?: string; teacherId?: string}> {
+type TaskActorScope = {
+  studentId?: string;
+  teacherId?: string;
+  authorizedStudentIds?: Set<string>;
+};
+
+function relationStudentId(value: unknown, teacherId: string, organizationId: string): string | undefined {
+  if (!isRecord(value)
+    || value.teacherId !== teacherId
+    || value.organizationId !== organizationId
+    || typeof value.isActive !== 'boolean'
+    || (value.relationType !== 'PRIVATE_TUTOR' && value.relationType !== 'INSTITUTIONAL')
+    || typeof value.studentId !== 'string'
+    || !value.studentId) {
+    throw new Error('Supabase returned an invalid teacher-student scope.');
+  }
+  return value.isActive ? value.studentId : undefined;
+}
+
+function relationClassId(value: unknown, teacherId: string, organizationId: string): string | undefined {
+  if (!isRecord(value)
+    || value.teacherId !== teacherId
+    || value.organizationId !== organizationId
+    || typeof value.isActive !== 'boolean'
+    || typeof value.classId !== 'string'
+    || !value.classId) {
+    throw new Error('Supabase returned an invalid teacher-class scope.');
+  }
+  return value.isActive ? value.classId : undefined;
+}
+
+async function activeStudentsForTeacherScope(
+  actor: SupabaseActor,
+  teacherId: string,
+  relations: unknown,
+): Promise<Set<string>> {
+  if (!Array.isArray(relations)) {
+    throw new Error('Supabase returned an invalid teacher-student scope.');
+  }
+  const relatedStudentIds = new Set(relations
+    .map((relation) => relationStudentId(relation, teacherId, actor.organizationId))
+    .filter((studentId): studentId is string => typeof studentId === 'string'));
+  const classRelations = await teacherClassRelationsForTeacherRead(actor);
+  if (!Array.isArray(classRelations)) {
+    throw new Error('Supabase returned an invalid teacher-class scope.');
+  }
+  const relatedClassIds = new Set(classRelations
+    .map((relation) => relationClassId(relation, teacherId, actor.organizationId))
+    .filter((classId): classId is string => typeof classId === 'string'));
+  const supabase = getSupabaseServerClient();
+  const candidates = new Set<string>();
+
+  if (relatedStudentIds.size > 0) {
+    const {data, error} = await supabase
+      .from('students')
+      .select('id,organization_id,is_active')
+      .eq('organization_id', actor.organizationId)
+      .eq('is_active', true)
+      .in('id', Array.from(relatedStudentIds));
+    if (error) throw new Error('Teacher task student scope lookup failed.');
+    if (!Array.isArray(data)) throw new Error('Supabase returned an invalid teacher task student scope.');
+    for (const student of data) {
+      if (!isRecord(student) || typeof student.id !== 'string'
+        || student.organization_id !== actor.organizationId || student.is_active !== true
+        || !relatedStudentIds.has(student.id)) {
+        throw new Error('Supabase returned an invalid active teacher task student.');
+      }
+      candidates.add(student.id);
+    }
+  }
+
+  if (relatedClassIds.size > 0) {
+    const {data, error} = await supabase
+      .from('students')
+      .select('id,organization_id,class_id,is_active')
+      .eq('organization_id', actor.organizationId)
+      .eq('is_active', true)
+      .in('class_id', Array.from(relatedClassIds));
+    if (error) throw new Error('Teacher task class student scope lookup failed.');
+    if (!Array.isArray(data)) throw new Error('Supabase returned an invalid teacher task class student scope.');
+    for (const student of data) {
+      if (!isRecord(student) || typeof student.id !== 'string'
+        || student.organization_id !== actor.organizationId || student.is_active !== true
+        || typeof student.class_id !== 'string' || !relatedClassIds.has(student.class_id)) {
+        throw new Error('Supabase returned an invalid active teacher class student.');
+      }
+      candidates.add(student.id);
+    }
+  }
+
+  const activeStudentIds = new Set<string>();
+  for (const studentId of candidates) {
+    await activeStudent(actor, studentId);
+    activeStudentIds.add(studentId);
+  }
+  return activeStudentIds;
+}
+
+async function actorTaskScope(actor: SupabaseActor): Promise<TaskActorScope> {
   const supabase = getSupabaseServerClient();
   if (actor.role === 'STUDENT') {
     const {data, error} = await supabase
@@ -431,8 +535,19 @@ async function actorTaskScope(actor: SupabaseActor): Promise<{studentId?: string
   }
   if (actor.role === 'TEACHER') {
     const scope = await getAuthorizedTeacherStudentScope(actor);
-    if (!scope.teacherProfile) throw new SupabaseDailyTaskError('Teacher profile was not found.', 403);
-    return {teacherId: scope.teacherProfile.id};
+    if (!scope.teacherProfile || scope.teacherProfile.userId !== actor.id
+      || !scope.teacherProfile.id || (scope.teacherProfile.organizationId
+        && scope.teacherProfile.organizationId !== actor.organizationId)) {
+      throw new SupabaseDailyTaskError('Teacher profile was not found.', 403);
+    }
+    return {
+      teacherId: scope.teacherProfile.id,
+      authorizedStudentIds: await activeStudentsForTeacherScope(
+        actor,
+        scope.teacherProfile.id,
+        scope.relations,
+      ),
+    };
   }
   return {};
 }
@@ -440,6 +555,7 @@ async function actorTaskScope(actor: SupabaseActor): Promise<{studentId?: string
 export async function listSupabaseDailyTasks(sessionUserId: string): Promise<DailyTask[]> {
   const actor = await requireSupabaseActor(sessionUserId);
   const scope = await actorTaskScope(actor);
+  if (actor.role === 'TEACHER' && scope.authorizedStudentIds?.size === 0) return [];
   const tasks: DailyTask[] = [];
   const supabase = getSupabaseServerClient();
   for (let offset = 0; ; offset += PAGE_SIZE) {
@@ -453,6 +569,9 @@ export async function listSupabaseDailyTasks(sessionUserId: string): Promise<Dai
       .range(offset, offset + PAGE_SIZE - 1);
     if (scope.studentId) query = query.eq('student_id', scope.studentId);
     if (scope.teacherId) query = query.eq('teacher_id', scope.teacherId);
+    if (scope.authorizedStudentIds) {
+      query = query.in('student_id', Array.from(scope.authorizedStudentIds));
+    }
     const {data, error} = await query;
     if (error) throw new Error('Tasks read failed.');
     if (!Array.isArray(data)) throw new Error('Supabase returned an invalid task list.');
@@ -469,7 +588,10 @@ export async function getSupabaseDailyTask(
   const actor = await requireSupabaseActor(sessionUserId);
   const scope = await actorTaskScope(actor);
   const row = await findTask(actor, requiredText(taskId, 'id'));
-  if (!ensureActorCanRead(actor, row, scope.studentId, scope.teacherId)) {
+  if (!ensureActorCanRead(actor, row, scope.studentId, scope.teacherId)
+    || (actor.role === 'TEACHER'
+      && (!scope.authorizedStudentIds?.has(String(row.student_id))
+        || row.teacher_id !== scope.teacherId))) {
     throw new SupabaseDailyTaskError('Task was not found in the active user scope.', 404);
   }
   return mapTask(row, actor.organizationId);
@@ -490,6 +612,23 @@ export async function createSupabaseDailyTask(
     ? scope?.teacherProfile?.id
     : requiredText(input.teacherId, 'teacherId');
   if (!teacherId) throw new SupabaseDailyTaskError('Active teacher profile is required.', 403);
+  if (actor.role === 'TEACHER') {
+    if (!scope?.teacherProfile || scope.teacherProfile.userId !== actor.id
+      || scope.teacherProfile.id !== teacherId
+      || !scope.teacherProfile.id
+      || (scope.teacherProfile.organizationId
+        && scope.teacherProfile.organizationId !== actor.organizationId)) {
+      throw new SupabaseDailyTaskError('Teacher profile was not found.', 403);
+    }
+    const authorizedStudentIds = await activeStudentsForTeacherScope(
+      actor,
+      teacherId,
+      scope.relations,
+    );
+    if (!authorizedStudentIds.has(studentId)) {
+      throw new SupabaseDailyTaskError('Student is outside the teacher scope.', 403);
+    }
+  }
 
   const resourceId = optionalText(input.resourceId, 'resourceId');
   const resourceTopicId = optionalText(input.resourceTopicId, 'resourceTopicId');
@@ -701,8 +840,8 @@ export async function updateSupabaseDailyTask(
     if (current.verification_status === 'VERIFIED') {
       throw new SupabaseDailyTaskError('Verified tasks are locked for students.', 403);
     }
-  } else {
-    await authorizeTeacherTask(actor, current);
+  } else if (actor.role === 'TEACHER') {
+    await authorizeTeacherTask(actor, current, await actorTaskScope(actor));
   }
 
   const patch = mapTaskUpdates(input, actor, current);
@@ -744,7 +883,9 @@ export async function softDeleteSupabaseDailyTask(sessionUserId: string, taskId:
   if (actor.role === 'STUDENT') throw new SupabaseDailyTaskError('Students cannot delete tasks.', 403);
   const id = requiredText(taskId, 'id');
   const current = await findTask(actor, id);
-  await authorizeTeacherTask(actor, current);
+  if (actor.role === 'TEACHER') {
+    await authorizeTeacherTask(actor, current, await actorTaskScope(actor));
+  }
   if (current.is_completed !== false || current.status !== 'PLANNED'
     || current.verification_status === 'VERIFIED') {
     throw new SupabaseDailyTaskError('Only incomplete planned tasks can be deleted.', 403);
