@@ -25,7 +25,7 @@ function calendarDay(date: string): number | undefined {
   return Number.isFinite(value) && new Date(value).toISOString().slice(0, 10) === date ? value / 86400000 : undefined;
 }
 
-/** Assignment day is included; an explicit control date is excluded. */
+/** Assignment day is included; an explicit later control date is excluded. */
 export function distributeHomework(task: DailyTask): HomeworkAllocation[] {
   if (task.isDeleted || !hasHomeworkPages(task)) return [];
   const start = task.startDate || task.taskDate;
@@ -33,11 +33,12 @@ export function distributeHomework(task: DailyTask): HomeworkAllocation[] {
   const controlDay = task.dueDate ? calendarDay(task.dueDate) : undefined;
   if (firstDay === undefined || (task.dueDate && controlDay === undefined)) return [];
   const days = task.dueDate ? controlDay! - firstDay : 1;
-  if (days <= 0) return [];
+  if (days < 0) return [];
+  const scheduleDays = days === 0 ? 1 : days;
   const firstPage = Math.min(task.startPage!, task.endPage!);
   const lastPage = Math.max(task.startPage!, task.endPage!);
   const totalPages = lastPage - firstPage + 1;
-  const dailyPages = Math.max(3, Math.ceil(totalPages / days));
+  const dailyPages = Math.max(3, Math.ceil(totalPages / scheduleDays));
   const allocations: HomeworkAllocation[] = [];
   for (let page = firstPage, day = 0; page <= lastPage; page += dailyPages, day++) {
     const endPage = Math.min(page + dailyPages - 1, lastPage);

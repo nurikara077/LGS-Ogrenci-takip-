@@ -13,9 +13,10 @@ describe('teacher dashboard viewport layout', () => {
     expect(styles).toMatch(/\.tarhan-dashboard-shell > \.tarhan-main \{[\s\S]*?min-height: 0;[\s\S]*?overflow: hidden;/);
   });
 
-  it('fits the home cards into the available height on desktop and mobile', () => {
-    expect(styles).toContain('.tarhan-dashboard-shell .tarhan-home-tiles { flex: 1 1 auto; min-height: 0; grid-template-rows: repeat(2, minmax(0, 1fr)); }');
-    expect(styles).toContain('.tarhan-dashboard-shell .tarhan-home-tiles { grid-template-rows: repeat(3, minmax(0, 1fr)); }');
+  it('keeps the teacher home tiles and pending review section in a scrollable responsive layout', () => {
+    expect(styles).toContain('.tarhan-dashboard-shell .tarhan-teacher-home { display: flex; flex: 1 1 auto; flex-direction: column; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding-bottom: 16px; }');
+    expect(styles).toContain('.tarhan-dashboard-shell .tarhan-teacher-home > section { flex: 0 0 auto; }');
+    expect(styles).toContain('.tarhan-dashboard-shell .tarhan-teacher-home .tarhan-home-tiles { flex: 0 0 auto; min-height: auto; grid-template-rows: none; }');
     expect(styles).toContain('@media (max-height: 640px)');
     expect(styles).toContain('.tarhan-dashboard-shell .tarhan-home-tile-copy small { display: none; }');
   });

@@ -22,9 +22,12 @@ import { TaskModal } from './TaskModal';
 
 interface TeacherTasksViewProps {
   onSelectStudent?: (studentId: string) => void;
+  initialFilter?: TeacherTasksFilter;
 }
 
-export const TeacherTasksView: React.FC<TeacherTasksViewProps> = ({ onSelectStudent }) => {
+type TeacherTasksFilter = 'ALL' | 'IN_PROGRESS' | 'DUE_TODAY' | 'UPCOMING' | 'OVERDUE' | 'PENDING_VERIFICATION' | 'REJECTED';
+
+export const TeacherTasksView: React.FC<TeacherTasksViewProps> = ({ onSelectStudent, initialFilter = 'ALL' }) => {
   const { 
     currentUser, 
     studentProfiles, 
@@ -42,9 +45,7 @@ export const TeacherTasksView: React.FC<TeacherTasksViewProps> = ({ onSelectStud
   } = useApp();
 
   // Filters state
-  const [activeFilter, setActiveFilter] = useState<
-    'ALL' | 'IN_PROGRESS' | 'DUE_TODAY' | 'UPCOMING' | 'OVERDUE' | 'PENDING_VERIFICATION' | 'REJECTED'
-  >('ALL');
+  const [activeFilter, setActiveFilter] = useState<TeacherTasksFilter>(initialFilter);
   const [approvalFilter, setApprovalFilter] = useState('ALL');
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedStudentFilter, setSelectedStudentFilter] = useState<string>('ALL');

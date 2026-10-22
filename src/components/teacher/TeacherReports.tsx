@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { useApp } from '../../context/AppContext';
+import { getLocalToday, getMondayOfWeek, shiftDate } from '../../utils/dateUtils';
 import { 
   AlertTriangle, 
   ArrowUpRight
@@ -16,24 +17,46 @@ export const TeacherReports: React.FC<TeacherReportsProps> = ({ onSelectStudent 
     dailyTasks, 
     studyRecords, 
     subjects, 
-    getStudentSummary,
+    classes,
     currentUser,
     getTeacherStudents,
+    getTeacherClasses,
     getTeacherVisibleTasks,
   } = useApp();
 
   const [timeRange, setTimeRange] = useState<'daily' | 'weekly' | 'monthly'>('weekly');
   const [selectedClass, setSelectedClass] = useState<string>('ALL');
-  const visibleStudents = currentUser.role === 'TEACHER'
+  const scopedStudents = currentUser.role === 'TEACHER'
     ? getTeacherStudents(currentUser.id)
     : studentProfiles;
+  const availableClasses = currentUser.role === 'TEACHER'
+    ? getTeacherClasses(currentUser.id)
+    : classes;
+  const visibleStudents = selectedClass === 'ALL'
+    ? scopedStudents
+    : scopedStudents.filter((student) => student.classId === selectedClass);
   const visibleStudentIds = new Set(visibleStudents.map((student) => student.id));
-  const visibleTasks = currentUser.role === 'TEACHER'
+  const scopedTasks = currentUser.role === 'TEACHER'
     ? getTeacherVisibleTasks(currentUser.id)
     : dailyTasks;
-  const visibleStudyRecords = currentUser.role === 'TEACHER'
-    ? studyRecords.filter((record) => visibleStudentIds.has(record.studentId))
-    : studyRecords;
+  const today = getLocalToday();
+  const rangeStart = timeRange === 'daily'
+    ? today
+    : timeRange === 'weekly'
+      ? getMondayOfWeek(today)
+      : `${today.slice(0, 7)}-01`;
+  const rangeEnd = timeRange === 'daily'
+    ? today
+    : timeRange === 'weekly'
+      ? shiftDate(rangeStart, 6)
+      : shiftDate(shiftDate(rangeStart, 31).slice(0, 7) + '-01', -1);
+  const isWithinRange = (date: string) => date >= rangeStart && date <= rangeEnd;
+  const visibleTasks = scopedTasks.filter((task) =>
+    visibleStudentIds.has(task.studentId) && isWithinRange(task.taskDate)
+  );
+  const visibleStudyRecords = studyRecords.filter((record) =>
+    visibleStudentIds.has(record.studentId) && isWithinRange(record.recordDate)
+  );
 
   // Overall calculations
   const totalPlannedQuestions = visibleTasks.reduce((s, t) => s + (t.targetQuestionCount || 0), 0);
@@ -53,8 +76,12 @@ export const TeacherReports: React.FC<TeacherReportsProps> = ({ onSelectStudent 
     ? Math.round((completedTasksCount / visibleTasks.length) * 100)
     : 0;
 
-  // Overdue incomplete tasks
-  const overdueTasks = visibleTasks.filter((t) => !t.isCompleted && t.taskDate <= '2026-09-01');
+  const overdueTasks = scopedTasks.filter((task) =>
+    visibleStudentIds.has(task.studentId)
+    && !task.isCompleted
+    && task.verificationStatus !== 'VERIFIED'
+    && (task.dueDate || task.taskDate) < today
+  );
   const questionDataMessage = totalPlannedQuestions === 0
     ? 'Henüz hedef tanımlanmamış'
     : totalActualQuestions === 0
@@ -100,6 +127,18 @@ export const TeacherReports: React.FC<TeacherReportsProps> = ({ onSelectStudent 
               Bu Ay
             </button>
           </div>
+          <label className="sr-only" htmlFor="teacher-report-class-filter">Sınıf filtresi</label>
+          <select
+            id="teacher-report-class-filter"
+            value={selectedClass}
+            onChange={(event) => setSelectedClass(event.target.value)}
+            className="px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-700"
+          >
+            <option value="ALL">Tüm Sınıflar</option>
+            {availableClasses.map((classItem) => (
+              <option key={classItem.id} value={classItem.id}>{classItem.name}</option>
+            ))}
+          </select>
         </div>
       </div>
 
@@ -203,7 +242,24 @@ export const TeacherReports: React.FC<TeacherReportsProps> = ({ onSelectStudent 
           <div className="divide-y divide-slate-100">
             {visibleStudents.map((student) => {
               const user = users.find((u) => u.id === student.userId);
-              const summary = getStudentSummary(student.id);
+              const studentTasks = visibleTasks.filter((task) => task.studentId === student.id);
+              const studentRecords = visibleStudyRecords.filter((record) => record.studentId === student.id);
+              const plannedQuestions = studentTasks.reduce((sum, task) => sum + (task.targetQuestionCount || 0), 0);
+              const actualQuestions = studentRecords.reduce((sum, record) => sum + record.actualQuestionCount, 0);
+              const actualMinutes = studentRecords.reduce((sum, record) => sum + record.actualDurationMinutes, 0);
+              const questionSuccessRate = plannedQuestions > 0
+                ? Math.round((actualQuestions / plannedQuestions) * 100)
+                : 0;
+              const displayQuestionSuccessRate = Math.min(100, questionSuccessRate);
+              const isQuestionOverTarget = plannedQuestions > 0 && actualQuestions > plannedQuestions;
+              const questionDisplayText = isQuestionOverTarget
+                ? '%100 Tamamlandı'
+                : plannedQuestions > 0 && actualQuestions === plannedQuestions
+                  ? '%100'
+                  : `%${questionSuccessRate}`;
+              const questionExtraBadgeText = isQuestionOverTarget
+                ? `+${actualQuestions - plannedQuestions} ekstra soru`
+                : undefined;
 
               return (
                 <div
@@ -220,32 +276,32 @@ export const TeacherReports: React.FC<TeacherReportsProps> = ({ onSelectStudent 
                     <div>
                       <div className="font-semibold text-slate-900 text-sm">{user?.fullName}</div>
                       <div className="text-xs text-slate-500">
-                        {summary.plannedQuestions === 0
+                        {plannedQuestions === 0
                           ? 'Henüz hedef tanımlanmamış'
-                          : summary.actualQuestions === 0
+                          : actualQuestions === 0
                             ? 'Henüz çalışma kaydı yok'
-                            : `${summary.actualQuestions} / ${summary.plannedQuestions} Soru • ${summary.actualMinutes} dk`}
+                            : `${actualQuestions} / ${plannedQuestions} Soru • ${actualMinutes} dk`}
                       </div>
                     </div>
                   </div>
 
                   <div className="flex items-center gap-4">
-                    {summary.plannedQuestions > 0 && summary.actualQuestions > 0 && (
+                    {plannedQuestions > 0 && actualQuestions > 0 && (
                       <div className="text-right">
                         <div className="text-xs font-bold text-slate-800 flex items-center justify-end gap-1">
-                          <span>{summary.questionDisplayText} Soru</span>
-                          {summary.isQuestionOverTarget && (
+                          <span>{questionDisplayText} Soru</span>
+                          {isQuestionOverTarget && (
                             <span className="text-[10px] text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded border border-emerald-200 font-bold">
-                              {summary.questionExtraBadgeText}
+                              {questionExtraBadgeText}
                             </span>
                           )}
                         </div>
                         <div className="w-24 bg-slate-100 h-1.5 rounded-full mt-1.5 overflow-hidden">
                           <div
                             className={`h-full rounded-full ${
-                              summary.questionSuccessRate >= 80 ? 'bg-emerald-500' : 'bg-amber-500'
+                              questionSuccessRate >= 80 ? 'bg-emerald-500' : 'bg-amber-500'
                             }`}
-                            style={{ width: `${summary.displayQuestionSuccessRate}%` }}
+                            style={{ width: `${displayQuestionSuccessRate}%` }}
                           />
                         </div>
                       </div>

@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useApp } from '../../context/AppContext';
-import { LogIn, Lock, Mail, AlertCircle } from 'lucide-react';
+import { LogIn, Lock, Mail, AlertCircle, Eye, EyeOff } from 'lucide-react';
 
 interface LoginViewProps {
   onLoginSuccess?: () => void;
@@ -10,15 +10,29 @@ export function canUseInitialPasswordQuickLogin(user: {mustChangePassword?: bool
   return user.mustChangePassword === true;
 }
 
+export function getLoginValidationMessage(email: string, password: string): string | undefined {
+  const normalizedEmail = email.trim();
+  if (!normalizedEmail) return 'Lütfen e-posta adresinizi girin.';
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) return 'Geçerli bir e-posta adresi girin.';
+  if (!password) return 'Lütfen şifrenizi girin.';
+  return undefined;
+}
+
 export const LoginView: React.FC<LoginViewProps> = ({ onLoginSuccess }) => {
-  const { login } = useApp();
+  const { login, loginNotice } = useApp();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [errorMessage, setErrorMessage] = useState('');
   const [isLoading, setIsLoading] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMessage('');
+    const validationMessage = getLoginValidationMessage(email, password);
+    if (validationMessage) {
+      setErrorMessage(validationMessage);
+      return;
+    }
     setIsLoading(true);
     try {
       const res = await login(email.trim(), password);
@@ -27,6 +41,8 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLoginSuccess }) => {
       } else if (onLoginSuccess) {
         onLoginSuccess();
       }
+    } catch {
+      setErrorMessage('Giriş sırasında bir hata oluştu. Lütfen tekrar deneyin.');
     } finally {
       setIsLoading(false);
     }
@@ -59,42 +75,57 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLoginSuccess }) => {
           </div>
 
           {errorMessage && (
-            <div className="p-3.5 bg-rose-50 border border-rose-200 rounded-xl flex items-start gap-2.5 text-xs text-rose-800">
+            <div role="alert" className="p-3.5 bg-rose-50 border border-rose-200 rounded-xl flex items-start gap-2.5 text-xs text-rose-800">
               <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
-              <span>{errorMessage}</span>
+              <span className="min-w-0 break-words">{errorMessage}</span>
+            </div>
+          )}
+          {loginNotice && (
+            <div role="status" className="min-w-0 break-words p-3.5 bg-amber-50 border border-amber-200 rounded-xl text-xs text-amber-900">
+              Oturumunuz sona erdi. Lütfen tekrar giriş yapın.
             </div>
           )}
 
-          <form onSubmit={handleSubmit} className="space-y-4">
+          <form onSubmit={handleSubmit} noValidate className="space-y-4">
             <div className="space-y-1.5">
-              <label className="text-xs font-semibold text-slate-700 block">E-Posta Adresi</label>
+              <label htmlFor="login-email" className="text-xs font-semibold text-slate-700 block">E-Posta Adresi</label>
               <div className="relative">
                 <Mail className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
                 <input
+                  id="login-email"
                   type="email"
-                  required
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="ornek@tarhankoleji.k12.tr"
-                  className="w-full pl-10 pr-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600 transition-colors"
+                  autoComplete="username"
+                  className="w-full min-w-0 pl-10 pr-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600 transition-colors"
                 />
               </div>
             </div>
 
             <div className="space-y-1.5">
               <div className="flex items-center justify-between">
-                <label className="text-xs font-semibold text-slate-700">Şifre</label>
+                <label htmlFor="login-password" className="text-xs font-semibold text-slate-700">Şifre</label>
               </div>
               <div className="relative">
                 <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
                 <input
-                  type="password"
-                  required
+                  id="login-password"
+                  type={showPassword ? 'text' : 'password'}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="••••••••"
-                  className="w-full pl-10 pr-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600 transition-colors"
+                  autoComplete="current-password"
+                  className="w-full min-w-0 pl-10 pr-10 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600 transition-colors"
                 />
+                <button
+                  type="button"
+                  aria-label={showPassword ? 'Şifreyi gizle' : 'Şifreyi göster'}
+                  onClick={() => setShowPassword((visible) => !visible)}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500 rounded"
+                >
+                  {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                </button>
               </div>
             </div>
 

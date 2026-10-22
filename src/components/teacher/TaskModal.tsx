@@ -40,6 +40,8 @@ export const TaskModal: React.FC<TaskModalProps> = ({
   onClose,
   selectedStudentId,
   onStudentChange,
+  defaultDayOfWeek,
+  defaultDate,
   editTask = null,
 }) => {
   const {
@@ -103,8 +105,8 @@ export const TaskModal: React.FC<TaskModalProps> = ({
     : resources.filter((r) => !r.isArchived && r.status !== 'ARCHIVED');
 
   // Form states
-  const [taskDate, setTaskDate] = useState(getLocalToday);
-  const [dueDate, setDueDate] = useState(getLocalToday);
+  const [taskDate, setTaskDate] = useState(defaultDate || getLocalToday);
+  const [dueDate, setDueDate] = useState(defaultDate || getLocalToday);
   const [subjectId, setSubjectId] = useState(defaultSubjectId);
   const [resourceId, setResourceId] = useState<string>(() => allowedTeacherResources[0]?.id || '');
   const [resourceTopicId, setResourceTopicId] = useState<string>('');
@@ -164,9 +166,9 @@ export const TaskModal: React.FC<TaskModalProps> = ({
       setDescription('');
       setErrorMessage('');
       setSuccessMessage('');
-      const today = getLocalToday();
-      setTaskDate(today);
-      setDueDate(today);
+      const initialDate = defaultDate || getLocalToday();
+      setTaskDate(initialDate);
+      setDueDate(initialDate);
       setSelectedStudentIds(selectedStudentId ? [selectedStudentId] : []);
       const initialStudent = studentProfiles.find((student) => student.id === selectedStudentId);
       setSelectedClassId(initialStudent?.classId || (selectedStudentId && !initialStudent?.classId ? 'INDEPENDENT' : ''));
@@ -204,7 +206,7 @@ export const TaskModal: React.FC<TaskModalProps> = ({
         setResourceId('');
       }
     }
-  }, [editTask, isOpen]);
+  }, [editTask, isOpen, defaultDate]);
 
   if (!isOpen) return null;
 
@@ -723,7 +725,7 @@ export const TaskModal: React.FC<TaskModalProps> = ({
           {/* Day & Date Selection: Start Date & Due Date */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <TurkishDatePicker
-              label="Başlangıç Tarihi"
+              label={defaultDayOfWeek ? `Başlangıç Tarihi · ${defaultDayOfWeek}` : 'Başlangıç Tarihi'}
               value={taskDate}
               onChange={(value) => {
                 setTaskDate(value);

@@ -1,13 +1,13 @@
-import { getLocalToday } from '../../utils/dateUtils';
+import { getLocalToday, formatFullTurkishDate } from '../../utils/dateUtils';
 import React from 'react';
 import { useApp } from '../../context/AppContext';
 import {getResourceDisplayName} from '../../utils/resourceDisplay';
-import { BookOpen, CalendarDays, CheckCircle2, ClipboardCheck, Users } from 'lucide-react';
-import { HomeTileGrid } from '../common/HomeTileGrid';
+import { BookOpen, CalendarDays, CheckCircle2, ClipboardCheck, Plus, Users } from 'lucide-react';
+import { HomeTileGrid, type HomeTileItem } from '../common/HomeTileGrid';
 
 interface TeacherDashboardProps {
   onSelectStudent: (studentId: string) => void;
-  onNavigateTab: (tab: string) => void;
+  onNavigateTab: (tab: string, taskFilter?: 'PENDING_VERIFICATION') => void;
 }
 
 export const TeacherDashboard: React.FC<TeacherDashboardProps> = ({ onNavigateTab }) => {
@@ -31,61 +31,95 @@ export const TeacherDashboard: React.FC<TeacherDashboardProps> = ({ onNavigateTa
   const metrics = getTeacherDashboardMetrics(currentUser.id, getLocalToday());
   const pendingTasks = metrics.myTasks.filter((task) => getTaskRealization(task.id).verificationStatus === 'PENDING' && task.isCompleted);
 
-  const actions = [
+  const today = getLocalToday();
+  const actions: HomeTileItem[] = [
+    {
+      title: 'Ödev Planla',
+      detail: pendingTasks.length > 0
+        ? `${pendingTasks.length} kayıt onay bekliyor`
+        : 'Yeni haftalık plan oluştur',
+      description: 'Gelecek günler için ödev oluşturun.',
+      tab: 'teacher-planner',
+      Icon: CalendarDays,
+      featured: true,
+      badge: {label: 'Hızlı işlem', tone: 'navy'},
+      cta: 'Plan oluştur',
+    },
     {
       title: 'Öğrencilerim',
       detail: `${myStudents.length} öğrenci`,
       description: 'Sorumlu olduğunuz öğrenciler.',
       tab: 'teacher-students',
-      icon: Users,
-    },
-    {
-      title: 'Kaynaklarım',
-      detail: `${myResources.length} kaynak`,
-      description: 'Sorumlu olduğunuz öğrencilere atanan kitaplar.',
-      tab: 'teacher-resources',
-      icon: BookOpen,
+      Icon: Users,
+      tone: 'navy',
+      badge: {label: `${myStudents.length}`, tone: 'navy'},
     },
     {
       title: 'Ödevlerim',
       detail: `${metrics.myTasks.length} ödev`,
       description: 'Verilen ödevleri ve kayıtları inceleyin.',
       tab: 'teacher-tasks',
-      icon: CheckCircle2,
+      Icon: CheckCircle2,
+      tone: pendingTasks.length > 0 ? 'amber' : 'green',
+      badge: pendingTasks.length > 0
+        ? {label: `${pendingTasks.length} onay`, tone: 'amber'}
+        : {label: 'Güncel', tone: 'green'},
+    },
+    {
+      title: 'Kaynaklarım',
+      detail: `${myResources.length} kaynak`,
+      description: 'Öğrencilere atanan kitaplar.',
+      tab: 'teacher-resources',
+      Icon: BookOpen,
+      tone: 'green',
+      badge: {label: `${myResources.length}`, tone: 'green'},
     },
     {
       title: 'Raporlar',
       detail: 'Öğrenci ilerlemesi',
       description: 'Öğrencilerinizin gelişimini görün.',
       tab: 'teacher-reports',
-      icon: ClipboardCheck,
+      Icon: ClipboardCheck,
+      tone: 'purple',
     },
     {
-      title: 'Ödev Planla',
-      detail: 'Haftalık plan',
-      description: 'Gelecek günler için ödev oluşturun.',
-      tab: 'teacher-planner',
-      icon: CalendarDays,
+      title: 'Ödev Oluştur',
+      detail: 'Tek öğrenci veya sınıf',
+      description: 'Tekli ya da tarih aralıklı görev atayın.',
+      tab: 'teacher-task-create',
+      Icon: Plus,
+      tone: 'red',
     },
   ];
 
   return (
-    <div className="tarhan-home-page-only space-y-6">
+    <div className="tarhan-teacher-home space-y-6">
       <HomeTileGrid
-        subtitle={`${subject?.name || 'Branş'} öğretmeni · Hoş geldiniz, ${currentUser.fullName.split(' ')[0]}`}
-        items={actions.map(({icon: Icon, ...action}) => ({...action, Icon}))}
+        eyebrow="Öğretmen Portalı"
+        title={`Merhaba, ${currentUser.fullName.split(' ')[0]}`}
+        subtitle={`${formatFullTurkishDate(today)}${subject?.name ? ` · ${subject.name} öğretmeni` : ''}`}
+        aside={
+          <>
+            <span className="tarhan-home-chip"><strong>{myStudents.length}</strong> öğrenci</span>
+            <span className={`tarhan-home-chip${pendingTasks.length > 0 ? ' is-warning' : ''}`}>
+              <strong>{pendingTasks.length}</strong> onay bekleyen
+            </span>
+            <span className="tarhan-home-chip"><strong>{metrics.overdueTasksCount}</strong> geciken ödev</span>
+          </>
+        }
+        items={actions}
         onNavigate={onNavigateTab}
       />
 
       <section className="bg-white border border-slate-200 rounded-2xl overflow-hidden">
-        <div className="p-5 flex items-center justify-between gap-4 border-b border-slate-100">
-          <div>
+        <div className="p-5 flex flex-wrap items-center justify-between gap-4 border-b border-slate-100">
+          <div className="min-w-0">
             <h2 className="font-bold text-slate-900">Kontrol bekleyen kayıtlar</h2>
             <p className="mt-0.5 text-xs text-slate-500">Öğrenci kaydı girdikten sonra buradan inceleme ekranına geçin.</p>
           </div>
           <button
             type="button"
-            onClick={() => onNavigateTab('teacher-tasks')}
+            onClick={() => onNavigateTab('teacher-tasks', 'PENDING_VERIFICATION')}
             className="shrink-0 text-xs font-semibold text-blue-700 hover:text-blue-800"
           >
             Kontrole git ({pendingTasks.length})
