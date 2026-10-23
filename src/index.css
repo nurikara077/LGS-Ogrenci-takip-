@@ -414,29 +414,30 @@ body { min-width: 0; overflow-x: hidden; }
 .admin-overview table td { padding-block:20px; }
 @media (max-width:639px) { .admin-overview .admin-overview-hero { padding:24px 20px; gap:20px; border-radius:16px; } .admin-overview-hero > .flex { width:100%; } .admin-overview-hero .tarhan-button { flex:1; padding-inline:10px; } .admin-overview-metrics > div { padding:20px; } }
 
-.tarhan-teacher-home .tarhan-home-hero { display:flex; align-items:flex-end; justify-content:space-between; gap:24px; padding:20px 0 24px; }
+.tarhan-teacher-home { width:100%; max-width:1180px; margin:0 auto; padding:34px 0 48px; }
+.tarhan-teacher-home .tarhan-home-hero { display:flex; align-items:flex-end; justify-content:space-between; gap:24px; padding:4px 0 20px; }
 .tarhan-teacher-home .tarhan-home-hero-copy { min-width:0; }
-.tarhan-teacher-home .tarhan-home-eyebrow { color:var(--tarhan-red); font-size:11px; font-weight:700; letter-spacing:.12em; text-transform:uppercase; }
-.tarhan-teacher-home .tarhan-home-hero h1 { margin-top:6px; color:var(--tarhan-navy); font-size:clamp(1.6rem,2.6vw,2.15rem); font-weight:700; line-height:1.15; letter-spacing:-.03em; }
-.tarhan-teacher-home .tarhan-home-subtitle { margin-top:6px; color:var(--text-secondary); font-size:14px; }
+.tarhan-teacher-home .tarhan-home-eyebrow { color:#8291a3; font-size:10px; font-weight:750; letter-spacing:.14em; text-transform:uppercase; }
+.tarhan-teacher-home .tarhan-home-hero h1 { margin-top:5px; color:#152f4d; font-size:clamp(26px,3vw,34px); font-weight:720; line-height:1.15; letter-spacing:-.045em; }
+.tarhan-teacher-home .tarhan-home-subtitle { margin-top:5px; color:#718096; font-size:13px; }
 .tarhan-teacher-home .tarhan-home-hero-aside { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:8px; }
 .tarhan-teacher-home .tarhan-home-chip { display:inline-flex; align-items:baseline; gap:5px; padding:7px 12px; border:1px solid var(--border); border-radius:999px; background:var(--surface); color:var(--text-secondary); font-size:12px; font-weight:600; white-space:nowrap; box-shadow:var(--card-shadow); }
 .tarhan-teacher-home .tarhan-home-chip strong { color:var(--tarhan-navy); font-size:13px; font-weight:700; }
 .tarhan-teacher-home .tarhan-home-chip.is-warning { background:var(--tarhan-red-soft); border-color:#f3c9cd; color:#a11f2a; }
 .tarhan-teacher-home .tarhan-home-chip.is-warning strong { color:#a11f2a; }
-.tarhan-teacher-home .tarhan-home-tiles { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
-.tarhan-teacher-home .tarhan-home-tile { position:relative; display:flex; min-height:148px; flex-direction:column; justify-content:space-between; gap:14px; padding:18px; border:1px solid var(--border); border-radius:20px; background:white; color:var(--text-primary); text-align:left; box-shadow:var(--card-shadow); transition:border-color .15s,transform .15s,box-shadow .15s; }
+.tarhan-teacher-home .tarhan-home-tiles { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px; }
+.tarhan-teacher-home .tarhan-home-tile { position:relative; display:flex; min-height:136px; flex-direction:column; justify-content:space-between; gap:12px; padding:18px; border:1px solid #e1e7ee; border-radius:16px; background:white; color:#172b4d; text-align:left; box-shadow:0 3px 12px rgb(16 42 67 / 3%); transition:border-color .15s,transform .15s,box-shadow .15s; }
 .tarhan-teacher-home .tarhan-home-tile:hover { transform:translateY(-2px); border-color:#a8bfd5; box-shadow:0 8px 22px rgb(16 42 67 / 8%); }
 .tarhan-teacher-home .tarhan-home-tile:focus-visible { outline:3px solid #89a7c4; outline-offset:3px; }
 .tarhan-teacher-home .tarhan-home-tile-top { display:flex; align-items:flex-start; justify-content:space-between; }
-.tarhan-teacher-home .tarhan-home-tile-icon { display:inline-flex; width:42px; height:42px; align-items:center; justify-content:center; border-radius:14px; background:#edf4fb; color:var(--tarhan-navy); }
+.tarhan-teacher-home .tarhan-home-tile-icon { display:inline-flex; width:44px; height:44px; align-items:center; justify-content:center; border-radius:14px; background:#eaf2fa; color:#315b82; }
 .tarhan-teacher-home .tarhan-home-tile-icon svg { width:21px; height:21px; }
 .tarhan-teacher-home .tarhan-home-tile-arrow { width:18px; height:18px; margin-top:11px; color:#8b95a7; }
 .tarhan-teacher-home .tarhan-home-tile-copy { display:grid; gap:5px; min-width:0; }
 .tarhan-teacher-home .tarhan-home-tile-heading { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
-.tarhan-teacher-home .tarhan-home-tile-copy strong { font-size:16px; line-height:1.25; }
-.tarhan-teacher-home .tarhan-home-tile-detail { color:var(--text-secondary); font-size:13px; }
-.tarhan-teacher-home .tarhan-home-tile-copy small { color:var(--text-secondary); font-size:12px; line-height:1.4; }
+.tarhan-teacher-home .tarhan-home-tile-copy strong { color:#253d57; font-size:15px; line-height:1.3; }
+.tarhan-teacher-home .tarhan-home-tile-detail { color:#6f7f91; font-size:12px; }
+.tarhan-teacher-home .tarhan-home-tile-copy small { color:#778597; font-size:11px; line-height:1.4; }
 .tarhan-teacher-home .tarhan-home-tile-badge { display:inline-flex; align-items:center; padding:2px 8px; border:1px solid var(--border); border-radius:999px; background:var(--surface-muted); color:var(--text-secondary); font-size:11px; font-weight:650; white-space:nowrap; }
 .tarhan-teacher-home .tarhan-home-tile-badge.tone-red { background:var(--tarhan-red-soft); border-color:#f3c9cd; color:#a11f2a; }
 .tarhan-teacher-home .tarhan-home-tile-badge.tone-green { background:#e8f6ee; border-color:#c4e6d4; color:#1d7a4d; }
@@ -446,7 +447,7 @@ body { min-width: 0; overflow-x: hidden; }
 .tarhan-teacher-home .tarhan-home-tile.tone-green .tarhan-home-tile-icon { background:#e8f6ee; color:#1d7a4d; }
 .tarhan-teacher-home .tarhan-home-tile.tone-amber .tarhan-home-tile-icon { background:#fdf5e6; color:#96620c; }
 .tarhan-teacher-home .tarhan-home-tile.tone-purple .tarhan-home-tile-icon { background:#f1eefb; color:#5b4bb7; }
-.tarhan-teacher-home .tarhan-home-tile.is-featured { display:grid; grid-template-columns:minmax(0,1fr) auto; grid-template-areas:"top top" "copy aside"; align-items:end; grid-column:span 2; background:linear-gradient(135deg,#102a43 0%,#1b4166 100%); border-color:transparent; color:#fff; box-shadow:0 12px 28px rgb(16 42 67 / 18%); }
+.tarhan-teacher-home .tarhan-home-tile.is-featured { display:grid; grid-template-columns:minmax(0,1fr) auto; grid-template-areas:"top top" "copy aside"; align-items:end; grid-column:span 2; background:linear-gradient(118deg,#102a43 0%,#173c5d 100%); border:1px solid #254560; border-radius:18px; color:#fff; box-shadow:0 10px 24px rgb(16 42 67 / 13%); }
 .tarhan-teacher-home .tarhan-home-tile.is-featured:hover { border-color:transparent; box-shadow:0 16px 34px rgb(16 42 67 / 24%); }
 .tarhan-teacher-home .tarhan-home-tile.is-featured .tarhan-home-tile-top { grid-area:top; }
 .tarhan-teacher-home .tarhan-home-tile.is-featured .tarhan-home-tile-copy { grid-area:copy; }
@@ -455,32 +456,35 @@ body { min-width: 0; overflow-x: hidden; }
 .tarhan-teacher-home .tarhan-home-tile-featured-label { color:rgb(255 255 255 / 55%); font-size:10px; font-weight:700; letter-spacing:.12em; text-transform:uppercase; }
 .tarhan-teacher-home .tarhan-home-tile.is-featured .tarhan-home-tile-icon { background:rgb(255 255 255 / 14%); color:#fff; }
 .tarhan-teacher-home .tarhan-home-tile.is-featured .tarhan-home-tile-arrow { color:rgb(255 255 255 / 70%); }
+.tarhan-teacher-home .tarhan-home-tile.is-featured .tarhan-home-tile-copy strong { color:#fff; }
 .tarhan-teacher-home .tarhan-home-tile.is-featured .tarhan-home-tile-detail,
 .tarhan-teacher-home .tarhan-home-tile.is-featured .tarhan-home-tile-copy small { color:rgb(255 255 255 / 74%); }
 .tarhan-teacher-home .tarhan-home-tile.is-featured .tarhan-home-tile-badge { background:rgb(255 255 255 / 16%); border-color:rgb(255 255 255 / 22%); color:#fff; }
 .tarhan-teacher-home .tarhan-home-tile-progress { display:block; height:6px; margin-top:4px; border-radius:999px; background:rgb(255 255 255 / 18%); overflow:hidden; }
 .tarhan-teacher-home .tarhan-home-tile-progress > span { display:block; height:100%; border-radius:inherit; background:#7dd3a0; transition:width .4s ease; }
 .tarhan-teacher-home .tarhan-home-tile-cta { margin-top:2px; color:#bfe0ff; font-size:12px; font-weight:650; }
-.tarhan-teacher-home .tarhan-home-tile.is-featured { min-height:176px; grid-template-columns:minmax(0,1fr); grid-template-areas:"top" "copy"; align-items:start; }
+.tarhan-teacher-home .tarhan-home-tile.is-featured { min-height:152px; grid-template-columns:minmax(0,1fr); grid-template-areas:"top" "copy"; align-items:start; }
+.tarhan-teacher-home > section { border-radius:16px; border-color:#e1e7ee; box-shadow:0 3px 12px rgb(16 42 67 / 3%); }
+.tarhan-teacher-home > section > div:first-child button { display:inline-flex; min-height:44px; align-items:center; padding:8px 12px; border-radius:10px; }
 @media (max-width:767px) {
-  .tarhan-teacher-home .tarhan-home-hero { flex-direction:column; align-items:flex-start; gap:14px; padding:14px 0 18px; }
+  .tarhan-teacher-home { padding:24px 0 36px; }
+  .tarhan-teacher-home .tarhan-home-hero { flex-direction:column; align-items:flex-start; gap:14px; padding:0 0 18px; }
   .tarhan-teacher-home .tarhan-home-hero-aside { justify-content:flex-start; }
 }
 @media (min-width:768px) {
-  .tarhan-teacher-home .tarhan-home-tiles { grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px; }
-  .tarhan-teacher-home .tarhan-home-tile { min-height:160px; padding:20px; }
+  .tarhan-teacher-home .tarhan-home-tile { min-height:136px; padding:18px; }
   .tarhan-teacher-home .tarhan-home-tile.is-featured { grid-column:span 2; }
 }
 @media (max-width:639px) {
-  .tarhan-teacher-home .tarhan-home-hero { padding:14px 0 18px; }
+  .tarhan-teacher-home .tarhan-home-hero { padding:0 0 18px; }
   .tarhan-teacher-home .tarhan-home-hero h1 { font-size:1.5rem; }
   .tarhan-teacher-home .tarhan-home-subtitle { font-size:12px; }
   .tarhan-teacher-home .tarhan-home-chip { padding:6px 10px; font-size:11px; }
   .tarhan-teacher-home .tarhan-home-chip strong { font-size:12px; }
   .tarhan-teacher-home .tarhan-home-tiles { grid-template-columns:1fr; }
   .tarhan-teacher-home .tarhan-home-tile.is-featured { grid-column:1 / -1; }
-  .tarhan-teacher-home .tarhan-home-tile { min-height:132px; padding:14px; border-radius:18px; }
-  .tarhan-teacher-home .tarhan-home-tile.is-featured { grid-template-columns:1fr; grid-template-areas:"top" "copy"; min-height:148px; }
+  .tarhan-teacher-home .tarhan-home-tile { min-height:122px; padding:14px; border-radius:16px; }
+  .tarhan-teacher-home .tarhan-home-tile.is-featured { grid-template-columns:1fr; grid-template-areas:"top" "copy"; min-height:140px; border-radius:18px; }
   .tarhan-teacher-home .tarhan-home-tile.is-featured .tarhan-home-tile-featured-aside { display:none; }
   .tarhan-teacher-home .tarhan-home-tile-copy strong { font-size:15px; }
   .tarhan-teacher-home .tarhan-home-tile-copy small { display:none; }
