@@ -19,9 +19,6 @@ interface TaskModalProps {
   onClose: () => void;
   selectedStudentId: string;
   onStudentChange?: (studentId: string) => void;
-  /** Retained for callers that open the modal from the weekly planner. */
-  defaultDayOfWeek?: 'Pazartesi' | 'Salı' | 'Çarşamba' | 'Perşembe' | 'Cuma' | 'Cumartesi' | 'Pazar';
-  defaultDate?: string;
   editTask?: DailyTask | null;
 }
 
@@ -40,8 +37,6 @@ export const TaskModal: React.FC<TaskModalProps> = ({
   onClose,
   selectedStudentId,
   onStudentChange,
-  defaultDayOfWeek,
-  defaultDate,
   editTask = null,
 }) => {
   const {
@@ -105,8 +100,8 @@ export const TaskModal: React.FC<TaskModalProps> = ({
     : resources.filter((r) => !r.isArchived && r.status !== 'ARCHIVED');
 
   // Form states
-  const [taskDate, setTaskDate] = useState(defaultDate || getLocalToday);
-  const [dueDate, setDueDate] = useState(defaultDate || getLocalToday);
+  const [taskDate, setTaskDate] = useState(getLocalToday);
+  const [dueDate, setDueDate] = useState(getLocalToday);
   const [subjectId, setSubjectId] = useState(defaultSubjectId);
   const [resourceId, setResourceId] = useState<string>(() => allowedTeacherResources[0]?.id || '');
   const [resourceTopicId, setResourceTopicId] = useState<string>('');
@@ -166,7 +161,7 @@ export const TaskModal: React.FC<TaskModalProps> = ({
       setDescription('');
       setErrorMessage('');
       setSuccessMessage('');
-      const initialDate = defaultDate || getLocalToday();
+      const initialDate = getLocalToday();
       setTaskDate(initialDate);
       setDueDate(initialDate);
       setSelectedStudentIds(selectedStudentId ? [selectedStudentId] : []);
@@ -206,9 +201,7 @@ export const TaskModal: React.FC<TaskModalProps> = ({
         setResourceId('');
       }
     }
-  }, [editTask, isOpen, defaultDate]);
-
-  if (!isOpen) return null;
+  }, [editTask, isOpen]);
 
   const filteredTopics = resourceTopics.filter((t) => t.resourceId === resourceId);
   const selectedTopic = filteredTopics.find((topic) => topic.id === resourceTopicId);
@@ -336,6 +329,8 @@ export const TaskModal: React.FC<TaskModalProps> = ({
     resourceId,
     subjectId,
   ]);
+
+  if (!isOpen) return null;
 
   const handleTopicChange = (tId: string) => {
     setResourceTopicId(tId);
@@ -725,7 +720,7 @@ export const TaskModal: React.FC<TaskModalProps> = ({
           {/* Day & Date Selection: Start Date & Due Date */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <TurkishDatePicker
-              label={defaultDayOfWeek ? `Başlangıç Tarihi · ${defaultDayOfWeek}` : 'Başlangıç Tarihi'}
+              label="Başlangıç Tarihi"
               value={taskDate}
               onChange={(value) => {
                 setTaskDate(value);

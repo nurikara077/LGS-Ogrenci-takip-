@@ -65,7 +65,7 @@ function makeTask(
   };
 }
 
-function syntheticStorage(): Record<string, unknown[]> {
+function syntheticStorage(pendingTaskCount = 1): Record<string, unknown[]> {
   const alternateDay = weekday(today) === 'Pazar' ? shiftDate(today, -1) : shiftDate(today, 1);
   const olderDate = shiftDate(today, -10);
   return {
@@ -110,12 +110,20 @@ function syntheticStorage(): Record<string, unknown[]> {
         endPage: 12,
         dueDate: shiftDate(today, 1),
       }),
-      makeTask('task-pending-synthetic', 'student-profile-synthetic', today, 'T08 SENTETIK KONTROL BEKLIYOR', {
-        targetQuestionCount: 5,
-        isCompleted: true,
-        status: 'COMPLETED',
-        verificationStatus: 'PENDING',
-      }),
+      ...Array.from({length: pendingTaskCount}, (_, index) =>
+        makeTask(
+          `task-pending-${index + 1}-synthetic`,
+          'student-profile-synthetic',
+          today,
+          `T08 SENTETIK KONTROL BEKLIYOR ${index + 1}`,
+          {
+            targetQuestionCount: 5,
+            isCompleted: true,
+            status: 'COMPLETED',
+            verificationStatus: 'PENDING',
+          },
+        ),
+      ),
       makeTask('task-overdue-synthetic', 'student-profile-synthetic', olderDate, 'T08 SENTETIK GECIKMIS GOREV', {
         targetQuestionCount: 10,
         dueDate: olderDate,
@@ -147,9 +155,14 @@ function syntheticStorage(): Record<string, unknown[]> {
   };
 }
 
-async function prepareSyntheticSession(page: Page, role: User['role']): Promise<void> {
+async function prepareSyntheticSession(
+  page: Page,
+  role: User['role'],
+  pendingTaskCount = 1,
+): Promise<string[]> {
   const user = syntheticUser(role);
-  const storage = syntheticStorage();
+  const storage = syntheticStorage(pendingTaskCount);
+  const blockedExternalOrigins: string[] = [];
   await page.addInitScript(({prefix, entries}) => {
     localStorage.clear();
     sessionStorage.clear();
@@ -184,6 +197,7 @@ async function prepareSyntheticSession(page: Page, role: User['role']): Promise<
   await page.route('**/*', async (route) => {
     const requestUrl = new URL(route.request().url());
     if (requestUrl.origin !== 'http://127.0.0.1:4174') {
+      blockedExternalOrigins.push(requestUrl.origin);
       await route.abort();
       return;
     }
@@ -206,6 +220,7 @@ async function prepareSyntheticSession(page: Page, role: User['role']): Promise<
   });
   await page.goto('/', {waitUntil: 'domcontentloaded'});
   await expect(page.locator(`main[data-active-tab="${role === 'TEACHER' ? 'teacher-dashboard' : 'student-dashboard'}"]`)).toBeVisible({timeout: 15_000});
+  return blockedExternalOrigins;
 }
 
 async function expectNoHorizontalOverflow(page: Page, width: number): Promise<void> {
@@ -217,31 +232,60 @@ async function expectNoHorizontalOverflow(page: Page, width: number): Promise<vo
 }
 
 for (const viewport of VIEWPORTS) {
-  test(`T08 öğretmen arayüzü – ${viewport.name} ${viewport.width}x${viewport.height}`, async ({page}) => {
+  test(`T08 öğretmen arayüzü – ${viewport.name} ${viewport.width}x${viewport.height}`, async ({page}, testInfo) => {
     await page.setViewportSize({width: viewport.width, height: viewport.height});
+    const pageErrors: string[] = [];
+    page.on('pageerror', (error) => pageErrors.push(error.message));
     await prepareSyntheticSession(page, 'TEACHER');
     await expectNoHorizontalOverflow(page, viewport.width);
 
     const dashboard = page.locator('main[data-active-tab="teacher-dashboard"]');
     await expect(dashboard.getByRole('heading', {name: 'Merhaba, T08'})).toBeVisible();
     await expect(dashboard.getByText('Öğretmen Portalı')).toBeVisible();
-    await expect(dashboard.locator('.tarhan-home-chip')).toHaveCount(3);
-    await expect(dashboard.getByText('onay bekleyen')).toBeVisible();
-    await expect(dashboard.getByText('geciken ödev')).toBeVisible();
-    await expect(dashboard.locator('.tarhan-home-tile')).toHaveCount(6);
-    await expect(dashboard.getByRole('button', {name: /Ödev Planla/})).toHaveClass(/is-featured/);
-    await expect(dashboard.getByRole('button', {name: /Ödevlerim/})).toHaveClass(/tone-amber/);
-    await expect(dashboard.getByRole('button', {name: /Ödev Oluştur/})).toHaveClass(/tone-red/);
-    await expect(dashboard.getByRole('button', {name: /Ödev Oluştur/})).toBeVisible();
+    await expect(dashboard.locator('.tarhan-home-chip')).toHaveCount(0);
+    await expect(dashboard.locator('.tarhan-home-tile')).toHaveCount(5);
+    const assignTile = dashboard.getByRole('button', {name: /Ödev Ver/});
+    await expect(assignTile).toHaveCount(1);
+    await expect(assignTile).toHaveClass(/is-featured/);
+    await expect(assignTile).toContainText('Sınıfa veya öğrenciye yeni ödev oluştur.');
+    await expect(dashboard.getByRole('button', {name: /Ödev Oluştur/})).toHaveCount(0);
+    const studentsTile = dashboard.getByRole('button', {name: /Öğrencilerim/});
+    const tasksTile = dashboard.getByRole('button', {name: /Ödevlerim/});
+    await expect(studentsTile).toContainText(/\d+ öğrenci/);
+    await expect(tasksTile).toContainText(/\d+ onay bekleyen/);
+    await expect(tasksTile).toContainText(/\d+ geciken/);
+    await expect(page.getByRole('button', {name: 'Haftalık Plan'})).toBeVisible();
     const gridColumns = await dashboard.locator('.tarhan-home-tiles').evaluate((element) =>
       getComputedStyle(element).gridTemplateColumns.split(' ').length,
     );
-    expect(gridColumns).toBe(viewport.width <= 639 ? 1 : viewport.width >= 768 ? 3 : 2);
-    await dashboard.getByRole('button', {name: /Ödev Oluştur/}).click();
+    expect(gridColumns).toBe(viewport.width <= 639 ? 1 : 2);
+    const tileMetrics = await dashboard.locator('.tarhan-home-tile').evaluateAll((tiles) =>
+      tiles.map((tile) => {
+        const box = tile.getBoundingClientRect();
+        return {height: box.height, width: box.width, scrollHeight: tile.scrollHeight, clientHeight: tile.clientHeight};
+      }),
+    );
+    expect(tileMetrics.every(({height, width, scrollHeight, clientHeight}) =>
+      height >= 44 && width > 0 && scrollHeight <= clientHeight + 1,
+    )).toBe(true);
+    await page.screenshot({path: testInfo.outputPath(`teacher-dashboard-${viewport.width}x${viewport.height}.png`)});
+
+    for (let index = 0; index < 20; index += 1) {
+      if (await assignTile.evaluate((element) => element === document.activeElement)) break;
+      await page.keyboard.press('Tab');
+    }
+    await expect(assignTile).toBeFocused();
+    expect(await assignTile.evaluate((element) => element.matches(':focus-visible'))).toBe(true);
+    await page.keyboard.press('Enter');
     await expect(page.getByRole('heading', {name: 'Yeni Ödev Ver'})).toBeVisible();
     await page.getByRole('button', {name: 'Geri'}).click();
     await expect(page.locator('main[data-active-tab="teacher-dashboard"]')).toBeVisible();
     await expectNoHorizontalOverflow(page, viewport.width);
+    await page.getByRole('button', {name: 'Haftalık Plan'}).click();
+    const plannerNav = page.locator('main[data-active-tab="teacher-planner"]');
+    await expect(plannerNav.getByRole('heading', {name: 'Haftalık Çalışma Programlayıcı'})).toBeVisible();
+    await page.getByRole('button', {name: 'Geri'}).click();
+    await expect(page.locator('main[data-active-tab="teacher-dashboard"]')).toBeVisible();
 
     await page.getByRole('button', {name: 'Raporlar'}).click();
     const main = page.locator('main[data-active-tab="teacher-reports"]');
@@ -257,6 +301,14 @@ for (const viewport of VIEWPORTS) {
     await expect(main.getByText('Hedef: 30')).toBeVisible();
     await page.getByRole('button', {name: 'Bu Hafta', exact: true}).click();
     await expect(main.getByText('Hedef: 50')).toBeVisible();
+    await page.getByRole('button', {name: 'Bu Ay', exact: true}).click();
+    const monthClassBTotal = 30 + (today.slice(0, 7) === shiftDate(today, 1).slice(0, 7) ? 20 : 0);
+    await expect(main.getByText(`Hedef: ${monthClassBTotal}`)).toBeVisible();
+    await page.getByLabel('Sınıf filtresi').selectOption('class-a-synthetic');
+    const monthClassATotal = 17 + (today.slice(0, 7) === shiftDate(today, -10).slice(0, 7) ? 18 : 0);
+    await expect(main.getByText('Efe Sentetik').first()).toBeVisible();
+    await expect(main.getByText('Duru Sentetik')).toHaveCount(0);
+    await expect(main.getByText(`Hedef: ${monthClassATotal}`)).toBeVisible();
     await expectNoHorizontalOverflow(page, viewport.width);
 
     await page.getByRole('button', {name: 'Geri'}).click();
@@ -272,11 +324,11 @@ for (const viewport of VIEWPORTS) {
     const pendingReviewLink = page.getByRole('button', {name: /Kontrole git/});
     await pendingReviewLink.scrollIntoViewIfNeeded();
     await pendingReviewLink.click();
-    await expect(page.locator('main[data-active-tab="teacher-tasks"]').getByText('T08 SENTETIK KONTROL BEKLIYOR').filter({visible: true})).toBeVisible();
+    await expect(page.locator('main[data-active-tab="teacher-tasks"]').getByText('T08 SENTETIK KONTROL BEKLIYOR 1').filter({visible: true})).toBeVisible();
     await expectNoHorizontalOverflow(page, viewport.width);
 
     await page.getByRole('button', {name: 'Geri'}).click();
-    await page.getByRole('button', {name: /Ödev Planla/}).click();
+    await page.getByRole('button', {name: 'Haftalık Plan'}).click();
     const planner = page.locator('main[data-active-tab="teacher-planner"]');
     await expect(planner.getByRole('heading', {name: 'Haftalık Çalışma Programlayıcı'})).toBeVisible();
     await expect(planner.getByText('Sayfa: 10 - 12')).toBeVisible();
@@ -285,6 +337,7 @@ for (const viewport of VIEWPORTS) {
       await expect(planner.getByText(day, {exact: true}).first()).toBeVisible();
     }
     await expectNoHorizontalOverflow(page, viewport.width);
+    expect(pageErrors).toEqual([]);
   });
 
   test(`T08 öğrenci arayüzü – ${viewport.name} ${viewport.width}x${viewport.height}`, async ({page}) => {
@@ -313,7 +366,7 @@ for (const viewport of VIEWPORTS) {
     await expect(weekly.getByRole('heading', {name: 'Haftalık Programım'})).toBeVisible();
     await weekly.getByRole('button', {name: /Pazartesi.*Görev/}).click();
     await expect(weekly.getByRole('heading', {name: /Pazartesi .* Görevleri/})).toBeVisible();
-    await weekly.getByRole('button', {name: new RegExp(`${weekday(today)}.*Görev`)}).click();
+    await weekly.getByRole('button', {name: new RegExp(`${weekday(today)} \\d+/\\d+ Görev`)}).click();
     await expect(weekly.getByText(/Bugünün hedefi: Sayfa 10 - 12/)).toBeVisible();
     await expect(weekly.getByText('T08 BASKA OGRENCI GIZLI GOREVI')).toHaveCount(0);
     await page.getByRole('button', {name: 'Sonraki Hafta'}).click();
@@ -322,3 +375,124 @@ for (const viewport of VIEWPORTS) {
     await expectNoHorizontalOverflow(page, viewport.width);
   });
 }
+
+test('T26 sentetik öğretmen akışları – standart ödev kaydı haftalık planda görünür', async ({page}) => {
+  await page.setViewportSize({width: 1440, height: 900});
+  const pageErrors: string[] = [];
+  const hookOrderConsoleErrors: string[] = [];
+  page.on('pageerror', (error) => pageErrors.push(error.message));
+  page.on('console', (message) => {
+    if (message.type() === 'error' && /Rendered (more|fewer) hooks|change in the order of Hooks/i.test(message.text())) {
+      hookOrderConsoleErrors.push(message.text());
+    }
+  });
+  const blockedExternalOrigins = await prepareSyntheticSession(page, 'TEACHER');
+  const tasksKey = `${STORAGE_PREFIX}_dailyTasks`;
+  const initialCount = await page.evaluate((key) =>
+    (JSON.parse(localStorage.getItem(key) || '[]') as unknown[]).length, tasksKey);
+
+  await page.getByRole('button', {name: /Ödev Ver/}).click();
+  const createForm = page.locator('form');
+  await createForm.locator('select').first().selectOption('class-a-synthetic');
+  await createForm.getByRole('button', {name: 'Ödevi Ver'}).click();
+  await expect(createForm.getByText('Serbest görev için bir yönerge yazın.')).toBeVisible();
+
+  const tomorrow = shiftDate(today, 1);
+  const startDateButton = createForm.getByRole('button', {name: 'Başlangıç Tarihi'});
+  await startDateButton.click();
+  await createForm.getByRole('button', {name: String(Number(tomorrow.slice(-2))), exact: true}).click();
+  const dueDateButton = createForm.getByRole('button', {name: 'Bitiş Tarihi (Son Gün)'});
+  await dueDateButton.click();
+  if (Number(tomorrow.slice(-2)) === 1) {
+    await createForm.getByRole('button', {name: 'Önceki ay'}).click();
+  }
+  const earlierDueDay = createForm.getByRole('button', {name: String(Number(today.slice(-2))), exact: true});
+  await expect(earlierDueDay).toBeDisabled();
+  await createForm.getByRole('button', {name: String(Number(tomorrow.slice(-2))), exact: true}).click();
+
+  const createdDescription = 'T26 sentetik geçerli ödev';
+  await createForm.locator('textarea').fill(createdDescription);
+  await createForm.getByRole('button', {name: 'Ödevi Ver'}).click();
+  await expect(createForm.getByText(/1 ödev kaydı başarıyla kaydedildi\./)).toBeVisible({timeout: 10_000});
+  await expect.poll(async () => page.evaluate(({key, description}) => {
+    const tasks = JSON.parse(localStorage.getItem(key) || '[]') as Array<Record<string, unknown>>;
+    return tasks.filter((task) => task.description === description).length;
+  }, {key: tasksKey, description: createdDescription})).toBe(1);
+  const createdTask = await page.evaluate(({key, description}) => {
+    const tasks = JSON.parse(localStorage.getItem(key) || '[]') as Array<Record<string, unknown>>;
+    return tasks.find((task) => task.description === description);
+  }, {key: tasksKey, description: createdDescription});
+  expect(createdTask).toMatchObject({
+    taskDate: tomorrow,
+    startDate: tomorrow,
+    dueDate: tomorrow,
+    taskType: 'FREE_TASK',
+    studentId: 'student-profile-synthetic',
+  });
+
+  const assignedStudent = await page.evaluate((key) => {
+    const students = JSON.parse(localStorage.getItem(key) || '[]') as Array<Record<string, unknown>>;
+    return students.find((student) => student.id === 'student-profile-synthetic');
+  }, `${STORAGE_PREFIX}_studentProfiles`);
+  expect(assignedStudent).toMatchObject({classId: 'class-a-synthetic'});
+
+  await page.getByRole('button', {name: 'Geri'}).click();
+  const dashboard = page.locator('main[data-active-tab="teacher-dashboard"]');
+  await expect(dashboard).toBeVisible();
+  await page.getByRole('button', {name: 'Haftalık Plan'}).click();
+  const planner = page.locator('main[data-active-tab="teacher-planner"]');
+  await expect(planner.getByRole('heading', {name: 'Haftalık Çalışma Programlayıcı'})).toBeVisible();
+  await planner.locator('select').selectOption(String(createdTask?.studentId));
+  if (weekday(today) === 'Pazar') {
+    await planner.getByRole('button', {name: 'Sonraki Hafta'}).click();
+  }
+
+  const createdTaskTitle = planner.getByText(createdDescription, {exact: true});
+  await expect(createdTaskTitle).toBeVisible();
+  const dayColumn = createdTaskTitle.locator('xpath=ancestor::div[contains(@class,"min-h-")][1]');
+  await expect(dayColumn.getByText(weekday(tomorrow), {exact: true})).toBeVisible();
+  await expect(planner.locator('select').first()).toHaveValue('student-profile-synthetic');
+  await expect(planner.getByRole('button', {name: /Görev Ekle|Akıllı Dağıtıcı|Ödev Oluştur/})).toHaveCount(0);
+  await expect(planner.getByRole('heading', {name: 'Yeni Ödev Ver'})).toHaveCount(0);
+  await expect(planner.getByTitle('Düzenle')).toHaveCount(0);
+  await expect(planner.getByTitle('Sil')).toHaveCount(0);
+  const plannerTaskCount = await page.evaluate((key) =>
+    (JSON.parse(localStorage.getItem(key) || '[]') as unknown[]).length, tasksKey);
+  expect(plannerTaskCount).toBe(initialCount + 1);
+  expect(blockedExternalOrigins).toEqual([]);
+  expect(pageErrors).toEqual([]);
+  expect(hookOrderConsoleErrors).toEqual([]);
+});
+
+test('T26 sentetik öğretmen akışları – boş, tekli ve çoklu kontrol kayıtları', async ({page}) => {
+  for (const pendingCount of [0, 1, 3]) {
+    const scenarioPage = await page.context().newPage();
+    const blockedExternalOrigins = await prepareSyntheticSession(scenarioPage, 'TEACHER', pendingCount);
+    const dashboard = scenarioPage.locator('main[data-active-tab="teacher-dashboard"]');
+    const reviewButton = dashboard.getByRole('button', {name: 'Kontrole git', exact: true});
+    await expect(reviewButton).toBeVisible();
+    const taskTile = dashboard.getByRole('button', {name: /Ödevlerim/});
+
+    if (pendingCount === 0) {
+      await expect(taskTile).toContainText('Güncel');
+      await expect(dashboard.getByText('Şu an bekleyen kayıt yok')).toBeVisible();
+    } else {
+      await expect(taskTile).toContainText(`${pendingCount} onay bekleyen`);
+      for (let index = 1; index <= pendingCount; index += 1) {
+        await expect(dashboard.getByText(`T08 SENTETIK KONTROL BEKLIYOR ${index}`)).toBeVisible();
+      }
+    }
+
+    await reviewButton.click();
+    const pendingTasks = scenarioPage.locator('main[data-active-tab="teacher-tasks"]');
+    if (pendingCount === 0) {
+      await expect(pendingTasks.getByText('Seçilen kriterlere uygun ödev bulunamadı.')).toBeVisible();
+    } else {
+      for (let index = 1; index <= pendingCount; index += 1) {
+        await expect(pendingTasks.getByText(`T08 SENTETIK KONTROL BEKLIYOR ${index}`).filter({visible: true})).toBeVisible();
+      }
+    }
+    expect(blockedExternalOrigins).toEqual([]);
+    await scenarioPage.close();
+  }
+});

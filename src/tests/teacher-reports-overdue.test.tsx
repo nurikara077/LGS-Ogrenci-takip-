@@ -31,8 +31,9 @@ const students = [
 ];
 const tasks = [
   {id: 'overdue', studentId: 'student-a', subjectId: 'subject', taskDate: outsideReportRange, dueDate: yesterday, description: 'Expired task', isCompleted: false},
-  {id: 'due-today', studentId: 'student-a', subjectId: 'subject', taskDate: today, dueDate: today, description: 'Today task', isCompleted: false},
-  {id: 'due-tomorrow', studentId: 'student-a', subjectId: 'subject', taskDate: today, dueDate: tomorrow, description: 'Future task', isCompleted: false},
+  {id: 'due-today', studentId: 'student-a', subjectId: 'subject', taskDate: outsideReportRange, dueDate: today, description: 'Today task', isCompleted: false},
+  {id: 'due-tomorrow', studentId: 'student-a', subjectId: 'subject', taskDate: outsideReportRange, dueDate: tomorrow, description: 'Future task', isCompleted: false},
+  {id: 'missing-due-today', studentId: 'student-a', subjectId: 'subject', taskDate: today, description: 'Missing due date today', isCompleted: false},
   {id: 'completed', studentId: 'student-a', subjectId: 'subject', taskDate: outsideReportRange, dueDate: yesterday, description: 'Completed task', isCompleted: true},
   {id: 'verified', studentId: 'student-a', subjectId: 'subject', taskDate: outsideReportRange, dueDate: yesterday, description: 'Verified task', isCompleted: false, verificationStatus: 'VERIFIED'},
   {id: 'fallback-date', studentId: 'student-a', subjectId: 'subject', taskDate: yesterday, description: 'Fallback date task', isCompleted: false},
@@ -75,6 +76,7 @@ describe('teacher report overdue tasks', () => {
     expect(panel).toContain('Fallback date task');
     expect(panel).not.toContain('Today task');
     expect(panel).not.toContain('Future task');
+    expect(panel).not.toContain('Missing due date today');
     expect(panel).not.toContain('Completed task');
     expect(panel).not.toContain('Verified task');
   });

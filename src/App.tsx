@@ -195,6 +195,11 @@ function MainAppContent() {
       <Navbar
         activeTab={activeTab}
         onBack={() => navigateBack(getDefaultTab(currentUser.role))}
+        onOpenTeacherPlanner={() => {
+          setPlannerReturnTab(activeTab);
+          setSelectedStudentId(null);
+          setActiveTab('teacher-planner');
+        }}
         onOpenNotifications={() => setIsNotificationsOpen(true)}
       />
 

@@ -6,10 +6,11 @@ import { groupNotificationsForDisplay } from '../utils/notificationDisplay';
 interface NavbarProps {
   activeTab: string;
   onBack: () => void;
+  onOpenTeacherPlanner: () => void;
   onOpenNotifications: () => void;
 }
 
-export const Navbar: React.FC<NavbarProps> = ({ activeTab, onBack, onOpenNotifications }) => {
+export const Navbar: React.FC<NavbarProps> = ({ activeTab, onBack, onOpenTeacherPlanner, onOpenNotifications }) => {
   const { currentUser, logout, notifications } = useApp();
   const homeTab = currentUser.role === 'TEACHER'
     ? 'teacher-dashboard'
@@ -52,6 +53,16 @@ export const Navbar: React.FC<NavbarProps> = ({ activeTab, onBack, onOpenNotific
           </div>
 
           <div className="tarhan-nav-actions">
+            {currentUser.role === 'TEACHER' && activeTab !== 'teacher-planner' && (
+              <button
+                type="button"
+                onClick={onOpenTeacherPlanner}
+                className="tarhan-nav-link tarhan-nav-planner-link rounded-lg text-sm font-medium transition-colors"
+                aria-label="Haftalık Plan"
+              >
+                Haftalık Plan
+              </button>
+            )}
             {!isHomeTab && (
               <button
                 type="button"

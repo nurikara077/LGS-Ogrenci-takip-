@@ -38,14 +38,41 @@ function setDashboardState(pendingTasks: Array<Record<string, unknown>>) {
     resources: [],
     getTeacherStudents: () => [{id: 'student-authorized'}],
     getTeacherAssignedResources: () => [],
-    getTeacherDashboardMetrics: () => ({myTasks: authorizedTasks}),
+    getTeacherDashboardMetrics: () => ({myTasks: authorizedTasks, overdueTasksCount: 2}),
     getTaskRealization: (taskId: string) => ({
-      verificationStatus: taskId === 'pending-task' ? 'PENDING' : 'VERIFIED',
+      verificationStatus: taskId.startsWith('pending-') ? 'PENDING' : 'VERIFIED',
     }),
   };
 }
 
 describe('teacher dashboard pending review section', () => {
+  it('keeps one standard assignment action and shows dashboard counts only in their functional tiles', () => {
+    setDashboardState([
+      {id: 'pending-task', studentId: 'student-authorized', isCompleted: true, description: 'Bekleyen kayıt açıklaması'},
+    ]);
+    const html = renderDashboard();
+
+    expect(html.match(/class="tarhan-home-tile(?: |")/g)).toHaveLength(5);
+    expect(html).toContain('Ödev Ver');
+    expect(html).toContain('Sınıfa veya öğrenciye yeni ödev oluştur.');
+    expect(html).toContain('1 onay bekleyen');
+    expect(html).toContain('2 geciken');
+    expect(html).toContain('1 öğrenci');
+    expect(html).not.toContain('tarhan-home-chip');
+    expect(html).not.toContain('Hızlı işlem');
+    expect(html).not.toContain('Plan oluştur');
+    expect(html).not.toContain('kayıt onay bekliyor');
+    expect(dashboardSource).toContain("tab: 'teacher-task-create'");
+    expect(dashboardSource).not.toContain("title: 'Ödev Oluştur'");
+  });
+
+  it('keeps a compact teacher navigation route to the weekly planner', () => {
+    const navbarSource = readFileSync(resolve(process.cwd(), 'src/components/Navbar.tsx'), 'utf8');
+    expect(navbarSource).toContain('onOpenTeacherPlanner');
+    expect(navbarSource).toContain('aria-label="Haftalık Plan"');
+    expect(appSource).toContain("setActiveTab('teacher-planner')");
+  });
+
   it('keeps the pending section visible below the home tiles without the page-only hiding class', () => {
     setDashboardState([]);
     expect(dashboardSource).toContain('className="tarhan-teacher-home space-y-6"');
@@ -65,7 +92,9 @@ describe('teacher dashboard pending review section', () => {
     ]);
     const html = renderDashboard();
 
-    expect(html).toContain('Kontrole git (1)');
+    expect(html).toContain('Kontrole git');
+    expect(html).toContain('1 onay bekleyen');
+    expect(html).not.toMatch(/Kontrole git \(\d+\)/);
     expect(html).toContain('Yetkili Öğrenci');
     expect(html).toContain('Bekleyen kayıt açıklaması');
     expect(html).not.toContain('Başka Öğrenci');
@@ -78,8 +107,23 @@ describe('teacher dashboard pending review section', () => {
     setDashboardState([]);
     const html = renderDashboard();
 
-    expect(html).toContain('Kontrole git (0)');
+    expect(html).toContain('Kontrole git');
     expect(html).toContain('Şu an bekleyen kayıt yok');
+  });
+
+  it('counts and lists multiple authorized tasks awaiting verification', () => {
+    setDashboardState([
+      {id: 'pending-first', studentId: 'student-authorized', isCompleted: true, description: 'İlk bekleyen kayıt'},
+      {id: 'pending-second', studentId: 'student-authorized', isCompleted: true, description: 'İkinci bekleyen kayıt'},
+      {id: 'pending-other-student', studentId: 'student-other', isCompleted: true, description: 'Yetkisiz bekleyen kayıt'},
+    ]);
+    const html = renderDashboard();
+
+    expect(html).toContain('Kontrole git');
+    expect(html).toContain('2 onay bekleyen');
+    expect(html).toContain('İlk bekleyen kayıt');
+    expect(html).toContain('İkinci bekleyen kayıt');
+    expect(html).not.toContain('Yetkisiz bekleyen kayıt');
   });
 
   it('opens the tasks page with pending verification selected from the review action', () => {

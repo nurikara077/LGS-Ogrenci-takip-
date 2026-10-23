@@ -2,7 +2,7 @@ import { getLocalToday, formatFullTurkishDate } from '../../utils/dateUtils';
 import React from 'react';
 import { useApp } from '../../context/AppContext';
 import {getResourceDisplayName} from '../../utils/resourceDisplay';
-import { BookOpen, CalendarDays, CheckCircle2, ClipboardCheck, Plus, Users } from 'lucide-react';
+import { BookOpen, CheckCircle2, ClipboardCheck, Plus, Users } from 'lucide-react';
 import { HomeTileGrid, type HomeTileItem } from '../common/HomeTileGrid';
 
 interface TeacherDashboardProps {
@@ -34,16 +34,11 @@ export const TeacherDashboard: React.FC<TeacherDashboardProps> = ({ onNavigateTa
   const today = getLocalToday();
   const actions: HomeTileItem[] = [
     {
-      title: 'Ödev Planla',
-      detail: pendingTasks.length > 0
-        ? `${pendingTasks.length} kayıt onay bekliyor`
-        : 'Yeni haftalık plan oluştur',
-      description: 'Gelecek günler için ödev oluşturun.',
-      tab: 'teacher-planner',
-      Icon: CalendarDays,
+      title: 'Ödev Ver',
+      description: 'Sınıfa veya öğrenciye yeni ödev oluştur.',
+      tab: 'teacher-task-create',
+      Icon: Plus,
       featured: true,
-      badge: {label: 'Hızlı işlem', tone: 'navy'},
-      cta: 'Plan oluştur',
     },
     {
       title: 'Öğrencilerim',
@@ -52,17 +47,16 @@ export const TeacherDashboard: React.FC<TeacherDashboardProps> = ({ onNavigateTa
       tab: 'teacher-students',
       Icon: Users,
       tone: 'navy',
-      badge: {label: `${myStudents.length}`, tone: 'navy'},
     },
     {
       title: 'Ödevlerim',
-      detail: `${metrics.myTasks.length} ödev`,
+      detail: `${metrics.myTasks.length} ödev · ${metrics.overdueTasksCount} geciken`,
       description: 'Verilen ödevleri ve kayıtları inceleyin.',
       tab: 'teacher-tasks',
       Icon: CheckCircle2,
       tone: pendingTasks.length > 0 ? 'amber' : 'green',
       badge: pendingTasks.length > 0
-        ? {label: `${pendingTasks.length} onay`, tone: 'amber'}
+        ? {label: `${pendingTasks.length} onay bekleyen`, tone: 'amber'}
         : {label: 'Güncel', tone: 'green'},
     },
     {
@@ -82,14 +76,6 @@ export const TeacherDashboard: React.FC<TeacherDashboardProps> = ({ onNavigateTa
       Icon: ClipboardCheck,
       tone: 'purple',
     },
-    {
-      title: 'Ödev Oluştur',
-      detail: 'Tek öğrenci veya sınıf',
-      description: 'Tekli ya da tarih aralıklı görev atayın.',
-      tab: 'teacher-task-create',
-      Icon: Plus,
-      tone: 'red',
-    },
   ];
 
   return (
@@ -98,15 +84,6 @@ export const TeacherDashboard: React.FC<TeacherDashboardProps> = ({ onNavigateTa
         eyebrow="Öğretmen Portalı"
         title={`Merhaba, ${currentUser.fullName.split(' ')[0]}`}
         subtitle={`${formatFullTurkishDate(today)}${subject?.name ? ` · ${subject.name} öğretmeni` : ''}`}
-        aside={
-          <>
-            <span className="tarhan-home-chip"><strong>{myStudents.length}</strong> öğrenci</span>
-            <span className={`tarhan-home-chip${pendingTasks.length > 0 ? ' is-warning' : ''}`}>
-              <strong>{pendingTasks.length}</strong> onay bekleyen
-            </span>
-            <span className="tarhan-home-chip"><strong>{metrics.overdueTasksCount}</strong> geciken ödev</span>
-          </>
-        }
         items={actions}
         onNavigate={onNavigateTab}
       />
@@ -122,7 +99,7 @@ export const TeacherDashboard: React.FC<TeacherDashboardProps> = ({ onNavigateTa
             onClick={() => onNavigateTab('teacher-tasks', 'PENDING_VERIFICATION')}
             className="shrink-0 text-xs font-semibold text-blue-700 hover:text-blue-800"
           >
-            Kontrole git ({pendingTasks.length})
+            Kontrole git
           </button>
         </div>
 
