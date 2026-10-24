@@ -231,8 +231,60 @@ async function expectNoHorizontalOverflow(page: Page, width: number): Promise<vo
   expect(scrollWidth, `page width ${scrollWidth}px exceeds viewport ${width}px`).toBeLessThanOrEqual(width + 1);
 }
 
+async function readDashboardVisualMetrics(page: Page) {
+  return page.locator('.student-dashboard').evaluate((dashboard) => {
+    const getCards = (selector: string) => Array.from(dashboard.querySelectorAll<HTMLElement>(selector)).map((card) => {
+      const style = getComputedStyle(card);
+      const rect = card.getBoundingClientRect();
+      const icon = card.querySelector<HTMLElement>('.student-stat-icon, .student-homework-icon, .student-link-icon');
+      const iconRect = icon?.getBoundingClientRect();
+      return {
+        x: rect.x,
+        y: rect.y,
+        width: rect.width,
+        height: rect.height,
+        padding: style.padding,
+        borderRadius: style.borderRadius,
+        boxShadow: style.boxShadow,
+        iconWidth: iconRect?.width ?? null,
+        iconHeight: iconRect?.height ?? null,
+      };
+    });
+    const style = getComputedStyle(dashboard);
+    const heading = dashboard.querySelector<HTMLElement>('.student-dashboard-heading');
+    const headingStyle = heading ? getComputedStyle(heading) : null;
+    const title = heading?.querySelector<HTMLElement>('h1');
+    const stats = dashboard.querySelector<HTMLElement>('.student-dashboard-stats');
+    const homework = dashboard.querySelector<HTMLElement>('.student-homework-card');
+    const menuSection = dashboard.querySelector<HTMLElement>('.student-dashboard-section');
+    const menuTitle = menuSection?.querySelector<HTMLElement>('h2');
+    const box = (element: HTMLElement | null | undefined) => {
+      if (!element) return null;
+      const rect = element.getBoundingClientRect();
+      return {x: rect.x, y: rect.y, width: rect.width, height: rect.height};
+    };
+    return {
+      root: {x: dashboard.getBoundingClientRect().x, width: dashboard.getBoundingClientRect().width, padding: style.padding},
+      heading: {
+        box: box(heading),
+        marginBottom: headingStyle?.marginBottom,
+        titleFontSize: title ? getComputedStyle(title).fontSize : null,
+      },
+      stats: {box: box(stats), cards: getCards('.student-stat-card')},
+      homework: {
+        ...box(homework),
+        padding: homework ? getComputedStyle(homework).padding : null,
+        borderRadius: homework ? getComputedStyle(homework).borderRadius : null,
+        boxShadow: homework ? getComputedStyle(homework).boxShadow : null,
+      },
+      menu: {box: box(menuSection), titleMarginBottom: menuTitle ? getComputedStyle(menuTitle).marginBottom : null, cards: getCards('.student-dashboard-link-card')},
+    };
+  });
+}
+
 for (const viewport of VIEWPORTS) {
   test(`T08 öğretmen arayüzü – ${viewport.name} ${viewport.width}x${viewport.height}`, async ({page}, testInfo) => {
+    test.setTimeout(60_000);
     await page.setViewportSize({width: viewport.width, height: viewport.height});
     const pageErrors: string[] = [];
     page.on('pageerror', (error) => pageErrors.push(error.message));
@@ -241,25 +293,46 @@ for (const viewport of VIEWPORTS) {
 
     const dashboard = page.locator('main[data-active-tab="teacher-dashboard"]');
     await expect(dashboard.getByRole('heading', {name: 'Merhaba, T08'})).toBeVisible();
-    await expect(dashboard.getByText('Öğretmen Portalı')).toBeVisible();
+    await expect(dashboard.getByText('ÖĞRETMEN PORTALI')).toBeVisible();
     await expect(dashboard.locator('.tarhan-home-chip')).toHaveCount(0);
-    await expect(dashboard.locator('.tarhan-home-tile')).toHaveCount(5);
-    const assignTile = dashboard.getByRole('button', {name: /Ödev Ver/});
+    await expect(dashboard.locator('.tarhan-home-tile')).toHaveCount(0);
+    const summary = dashboard.getByRole('region', {name: 'Öğretmen özeti'});
+    await expect(summary.locator('.student-stat-card')).toHaveCount(3);
+    await expect(summary.getByText('Öğrencilerim')).toBeVisible();
+    await expect(summary.getByText('Aktif ödevler')).toBeVisible();
+    await expect(summary.getByText('Geciken ödevler')).toBeVisible();
+    await expect(summary.getByText('Kontrol bekleyenler')).toHaveCount(0);
+    const teacherMenu = dashboard.getByRole('region', {name: 'Öğretmen menüsü'});
+    await expect(teacherMenu.getByRole('heading', {name: 'Öğretmen menüsü'})).toBeVisible();
+    await expect(teacherMenu.locator('.student-dashboard-link-card')).toHaveCount(6);
+    for (const title of ['Haftalık Plan', 'Öğrencilerim', 'Ödevlerim', 'Kaynaklarım', 'Raporlar', 'Kontrole git']) {
+      await expect(teacherMenu.getByRole('button', {name: new RegExp(`^${title}`)})).toHaveCount(1);
+    }
+    await expect(teacherMenu.getByRole('button', {name: /^Ödev Ver/})).toHaveCount(0);
+    const homeworkCard = dashboard.getByRole('button', {name: /^Ödev Ver\./});
+    await expect(homeworkCard).toContainText('Ödev Ver');
+    await expect(homeworkCard).toContainText('Sınıfa veya öğrenciye yeni ödev oluştur.');
+    await expect(homeworkCard).not.toContainText('Kontrol bekleyen');
+    await expect(homeworkCard).not.toContainText('Ödevlerime git');
+    const assignTile = homeworkCard;
     await expect(assignTile).toHaveCount(1);
-    await expect(assignTile).toHaveClass(/is-featured/);
     await expect(assignTile).toContainText('Sınıfa veya öğrenciye yeni ödev oluştur.');
     await expect(dashboard.getByRole('button', {name: /Ödev Oluştur/})).toHaveCount(0);
-    const studentsTile = dashboard.getByRole('button', {name: /Öğrencilerim/});
-    const tasksTile = dashboard.getByRole('button', {name: /Ödevlerim/});
+    const studentsTile = teacherMenu.getByRole('button', {name: /^Öğrencilerim/});
+    const tasksTile = teacherMenu.getByRole('button', {name: /^Ödevlerim/});
+    const activeSummary = summary.getByRole('button', {name: /^Aktif ödevler/});
+    const overdueSummary = summary.getByRole('button', {name: /^Geciken ödevler/});
     await expect(studentsTile).toContainText(/\d+ öğrenci/);
-    await expect(tasksTile).toContainText(/\d+ onay bekleyen/);
-    await expect(tasksTile).toContainText(/\d+ geciken/);
-    await expect(page.getByRole('button', {name: 'Haftalık Plan'})).toBeVisible();
-    const gridColumns = await dashboard.locator('.tarhan-home-tiles').evaluate((element) =>
+    await expect(tasksTile).toContainText(/\d+ ödev/);
+    await expect(activeSummary).toContainText(/\d+/);
+    await expect(overdueSummary).toContainText(/\d+/);
+    await expect(teacherMenu.getByRole('button', {name: /^Kontrole git/})).toContainText(/\d+ bekleyen kayıt/);
+    await expect(summary.getByText('Kontrol bekleyenler')).toHaveCount(0);
+    const gridColumns = await teacherMenu.locator('.student-dashboard-links').evaluate((element) =>
       getComputedStyle(element).gridTemplateColumns.split(' ').length,
     );
-    expect(gridColumns).toBe(viewport.width <= 639 ? 1 : 2);
-    const tileMetrics = await dashboard.locator('.tarhan-home-tile').evaluateAll((tiles) =>
+    expect(gridColumns).toBe(viewport.width <= 639 ? 1 : viewport.width <= 1023 ? 2 : 3);
+    const tileMetrics = await teacherMenu.locator('.student-dashboard-link-card').evaluateAll((tiles) =>
       tiles.map((tile) => {
         const box = tile.getBoundingClientRect();
         return {height: box.height, width: box.width, scrollHeight: tile.scrollHeight, clientHeight: tile.clientHeight};
@@ -268,7 +341,82 @@ for (const viewport of VIEWPORTS) {
     expect(tileMetrics.every(({height, width, scrollHeight, clientHeight}) =>
       height >= 44 && width > 0 && scrollHeight <= clientHeight + 1,
     )).toBe(true);
+    const summaryTargetHeights = await summary.locator('.student-stat-card').evaluateAll((cards) =>
+      cards.map((card) => card.getBoundingClientRect().height),
+    );
+    expect(summaryTargetHeights.every((height) => height >= 44)).toBe(true);
+    expect(await homeworkCard.evaluate((card) => card.getBoundingClientRect().height)).toBeGreaterThanOrEqual(44);
+    const dashboardCards = await dashboard.locator(
+      '.tarhan-teacher-dashboard-stats .student-stat-card, .tarhan-teacher-homework-card, .tarhan-teacher-dashboard-links .student-dashboard-link-card',
+    ).evaluateAll((cards) => cards.map((card) => {
+      const {left, right, top, bottom} = card.getBoundingClientRect();
+      return {left, right, top, bottom};
+    }));
+    for (let index = 0; index < dashboardCards.length; index += 1) {
+      for (let next = index + 1; next < dashboardCards.length; next += 1) {
+        const first = dashboardCards[index];
+        const second = dashboardCards[next];
+        const overlaps = first.left < second.right - 1 && first.right > second.left + 1
+          && first.top < second.bottom - 1 && first.bottom > second.top + 1;
+        expect(overlaps, `dashboard cards ${index} and ${next} overlap`).toBe(false);
+      }
+    }
     await page.screenshot({path: testInfo.outputPath(`teacher-dashboard-${viewport.width}x${viewport.height}.png`)});
+
+    const browser = page.context().browser();
+    if (!browser) throw new Error('Dashboard comparison requires a browser context.');
+    const studentContext = await browser.newContext({viewport: {width: viewport.width, height: viewport.height}});
+    try {
+      const studentPage = await studentContext.newPage();
+      await prepareSyntheticSession(studentPage, 'STUDENT');
+      const studentVisual = await readDashboardVisualMetrics(studentPage);
+      await studentPage.screenshot({path: testInfo.outputPath(`student-dashboard-${viewport.width}x${viewport.height}.png`)});
+      await studentPage.locator('.student-dashboard-links .student-dashboard-link-card').last().scrollIntoViewIfNeeded();
+      await studentPage.screenshot({path: testInfo.outputPath(`student-dashboard-menu-${viewport.width}x${viewport.height}.png`)});
+
+      const teacherVisual = await readDashboardVisualMetrics(page);
+      console.log(`[dashboard-visual-comparison] ${viewport.width}x${viewport.height} ${JSON.stringify({
+        teacher: {
+          root: teacherVisual.root,
+          heading: teacherVisual.heading,
+          summaryCardHeights: teacherVisual.stats.cards.map(({height}) => height),
+          homework: teacherVisual.homework,
+          menuCardSizes: teacherVisual.menu.cards.map(({width, height}) => ({width, height})),
+        },
+        student: {
+          root: studentVisual.root,
+          heading: studentVisual.heading,
+          summaryCardHeights: studentVisual.stats.cards.map(({height}) => height),
+          homework: studentVisual.homework,
+          menuCardSizes: studentVisual.menu.cards.map(({width, height}) => ({width, height})),
+        },
+      })}`);
+      expect(teacherVisual.root).toEqual(studentVisual.root);
+      expect(teacherVisual.heading.marginBottom).toBe(studentVisual.heading.marginBottom);
+      expect(teacherVisual.heading.titleFontSize).toBe(studentVisual.heading.titleFontSize);
+      expect(teacherVisual.stats.cards.map(({height, padding, borderRadius, boxShadow, iconWidth, iconHeight}) =>
+        ({height, padding, borderRadius, boxShadow, iconWidth, iconHeight}),
+      )).toEqual(studentVisual.stats.cards.map(({height, padding, borderRadius, boxShadow, iconWidth, iconHeight}) =>
+        ({height, padding, borderRadius, boxShadow, iconWidth, iconHeight}),
+      ));
+      expect(teacherVisual.homework).toMatchObject({
+        width: studentVisual.homework?.width,
+        padding: studentVisual.homework?.padding,
+        borderRadius: studentVisual.homework?.borderRadius,
+        boxShadow: studentVisual.homework?.boxShadow,
+      });
+      expect(teacherVisual.homework?.height).toBe(studentVisual.homework?.height);
+      expect(teacherVisual.menu.titleMarginBottom).toBe(studentVisual.menu.titleMarginBottom);
+      expect(teacherVisual.menu.cards[0]).toMatchObject({
+        padding: studentVisual.menu.cards[0].padding,
+        borderRadius: studentVisual.menu.cards[0].borderRadius,
+        boxShadow: studentVisual.menu.cards[0].boxShadow,
+        iconWidth: studentVisual.menu.cards[0].iconWidth,
+        iconHeight: studentVisual.menu.cards[0].iconHeight,
+      });
+    } finally {
+      await studentContext.close();
+    }
 
     for (let index = 0; index < 20; index += 1) {
       if (await assignTile.evaluate((element) => element === document.activeElement)) break;
@@ -280,14 +428,28 @@ for (const viewport of VIEWPORTS) {
     await expect(page.getByRole('heading', {name: 'Yeni Ödev Ver'})).toBeVisible();
     await page.getByRole('button', {name: 'Geri'}).click();
     await expect(page.locator('main[data-active-tab="teacher-dashboard"]')).toBeVisible();
+    await overdueSummary.click();
+    const overdueFilteredTasks = page.locator('main[data-active-tab="teacher-tasks"]');
+    await expect(overdueFilteredTasks.getByText('T08 SENTETIK GECIKMIS GOREV').filter({visible: true})).toBeVisible();
+    await expect(overdueFilteredTasks.getByText('T08 SENTETIK BUGUN GOREVI')).toHaveCount(0);
+    await page.getByRole('button', {name: 'Geri'}).click();
+    await expect(page.locator('main[data-active-tab="teacher-dashboard"]')).toBeVisible();
     await expectNoHorizontalOverflow(page, viewport.width);
-    await page.getByRole('button', {name: 'Haftalık Plan'}).click();
+    await teacherMenu.getByRole('button', {name: /^Öğrencilerim/}).click();
+    await expect(page.locator('main[data-active-tab="teacher-students"]')).toBeVisible();
+    await page.getByRole('button', {name: 'Geri'}).click();
+    await expect(page.locator('main[data-active-tab="teacher-dashboard"]')).toBeVisible();
+    await teacherMenu.getByRole('button', {name: /^Kaynaklarım/}).click();
+    await expect(page.locator('main[data-active-tab="teacher-resources"]')).toBeVisible();
+    await page.getByRole('button', {name: 'Geri'}).click();
+    await expect(page.locator('main[data-active-tab="teacher-dashboard"]')).toBeVisible();
+    await teacherMenu.getByRole('button', {name: /^Haftalık Plan/}).click();
     const plannerNav = page.locator('main[data-active-tab="teacher-planner"]');
     await expect(plannerNav.getByRole('heading', {name: 'Haftalık Çalışma Programlayıcı'})).toBeVisible();
     await page.getByRole('button', {name: 'Geri'}).click();
     await expect(page.locator('main[data-active-tab="teacher-dashboard"]')).toBeVisible();
 
-    await page.getByRole('button', {name: 'Raporlar'}).click();
+    await teacherMenu.getByRole('button', {name: /^Raporlar/}).click();
     const main = page.locator('main[data-active-tab="teacher-reports"]');
     await expect(main.getByRole('heading', {name: 'Öğretmen Analiz & Raporlar'})).toBeVisible();
     await expect(main.getByText('Efe Sentetik').first()).toBeVisible();
@@ -313,7 +475,7 @@ for (const viewport of VIEWPORTS) {
 
     await page.getByRole('button', {name: 'Geri'}).click();
     await expect(page.locator('main[data-active-tab="teacher-dashboard"]')).toBeVisible();
-    await page.getByRole('button', {name: 'Ödevlerim'}).click();
+    await teacherMenu.getByRole('button', {name: /^Ödevlerim/}).click();
     await page.getByRole('button', {name: /Gecikenler/}).click();
     const tasks = page.locator('main[data-active-tab="teacher-tasks"]');
     await expect(tasks.getByText('T08 SENTETIK GECIKMIS GOREV').filter({visible: true})).toBeVisible();
@@ -321,14 +483,16 @@ for (const viewport of VIEWPORTS) {
     await expectNoHorizontalOverflow(page, viewport.width);
 
     await page.getByRole('button', {name: 'Geri'}).click();
-    const pendingReviewLink = page.getByRole('button', {name: /Kontrole git/});
+    const pendingReviewLink = teacherMenu.getByRole('button', {name: /^Kontrole git/});
     await pendingReviewLink.scrollIntoViewIfNeeded();
+    await expect(pendingReviewLink).toBeInViewport();
+    await page.screenshot({path: testInfo.outputPath(`teacher-dashboard-menu-${viewport.width}x${viewport.height}.png`)});
     await pendingReviewLink.click();
     await expect(page.locator('main[data-active-tab="teacher-tasks"]').getByText('T08 SENTETIK KONTROL BEKLIYOR 1').filter({visible: true})).toBeVisible();
     await expectNoHorizontalOverflow(page, viewport.width);
 
     await page.getByRole('button', {name: 'Geri'}).click();
-    await page.getByRole('button', {name: 'Haftalık Plan'}).click();
+    await teacherMenu.getByRole('button', {name: /^Haftalık Plan/}).click();
     const planner = page.locator('main[data-active-tab="teacher-planner"]');
     await expect(planner.getByRole('heading', {name: 'Haftalık Çalışma Programlayıcı'})).toBeVisible();
     await expect(planner.getByText('Sayfa: 10 - 12')).toBeVisible();
@@ -340,12 +504,16 @@ for (const viewport of VIEWPORTS) {
     expect(pageErrors).toEqual([]);
   });
 
-  test(`T08 öğrenci arayüzü – ${viewport.name} ${viewport.width}x${viewport.height}`, async ({page}) => {
+  test(`T08 öğrenci arayüzü – ${viewport.name} ${viewport.width}x${viewport.height}`, async ({page}, testInfo) => {
     await page.setViewportSize({width: viewport.width, height: viewport.height});
     await prepareSyntheticSession(page, 'STUDENT');
     await expectNoHorizontalOverflow(page, viewport.width);
 
     await expect(page.getByRole('heading', {name: 'Merhaba, Efe'})).toBeVisible();
+    await page.screenshot({path: testInfo.outputPath(`student-dashboard-start-${viewport.width}x${viewport.height}.png`)});
+    await page.locator('.student-dashboard-links .student-dashboard-link-card').last().scrollIntoViewIfNeeded();
+    await page.screenshot({path: testInfo.outputPath(`student-dashboard-menu-${viewport.width}x${viewport.height}.png`)});
+    await page.evaluate(() => window.scrollTo(0, 0));
     await page.getByRole('button', {name: /Bugünkü görevleri aç/}).click();
     const todayTasks = page.locator('main[data-active-tab="student-tasks"]');
     await expect(todayTasks.getByRole('heading', {name: 'Bugünkü Görevlerim'})).toBeVisible();
@@ -377,6 +545,7 @@ for (const viewport of VIEWPORTS) {
 }
 
 test('T26 sentetik öğretmen akışları – standart ödev kaydı haftalık planda görünür', async ({page}) => {
+  test.setTimeout(60_000);
   await page.setViewportSize({width: 1440, height: 900});
   const pageErrors: string[] = [];
   const hookOrderConsoleErrors: string[] = [];
@@ -439,7 +608,7 @@ test('T26 sentetik öğretmen akışları – standart ödev kaydı haftalık pl
   await page.getByRole('button', {name: 'Geri'}).click();
   const dashboard = page.locator('main[data-active-tab="teacher-dashboard"]');
   await expect(dashboard).toBeVisible();
-  await page.getByRole('button', {name: 'Haftalık Plan'}).click();
+  await dashboard.locator('.student-dashboard-links').getByRole('button', {name: /^Haftalık Plan/}).click();
   const planner = page.locator('main[data-active-tab="teacher-planner"]');
   await expect(planner.getByRole('heading', {name: 'Haftalık Çalışma Programlayıcı'})).toBeVisible();
   await planner.locator('select').selectOption(String(createdTask?.studentId));
@@ -469,19 +638,13 @@ test('T26 sentetik öğretmen akışları – boş, tekli ve çoklu kontrol kay�
     const scenarioPage = await page.context().newPage();
     const blockedExternalOrigins = await prepareSyntheticSession(scenarioPage, 'TEACHER', pendingCount);
     const dashboard = scenarioPage.locator('main[data-active-tab="teacher-dashboard"]');
-    const reviewButton = dashboard.getByRole('button', {name: 'Kontrole git', exact: true});
+    const teacherMenu = dashboard.locator('.student-dashboard-links');
+    const reviewButton = teacherMenu.getByRole('button', {name: /^Kontrole git/});
     await expect(reviewButton).toBeVisible();
-    const taskTile = dashboard.getByRole('button', {name: /Ödevlerim/});
-
-    if (pendingCount === 0) {
-      await expect(taskTile).toContainText('Güncel');
-      await expect(dashboard.getByText('Şu an bekleyen kayıt yok')).toBeVisible();
-    } else {
-      await expect(taskTile).toContainText(`${pendingCount} onay bekleyen`);
-      for (let index = 1; index <= pendingCount; index += 1) {
-        await expect(dashboard.getByText(`T08 SENTETIK KONTROL BEKLIYOR ${index}`)).toBeVisible();
-      }
-    }
+    const summary = dashboard.getByRole('region', {name: 'Öğretmen özeti'});
+    await expect(summary.getByText('Kontrol bekleyenler')).toHaveCount(0);
+    await expect(reviewButton).toContainText(`${pendingCount} bekleyen kayıt`);
+    await expect(dashboard.getByText(/T08 SENTETIK KONTROL BEKLIYOR/)).toHaveCount(0);
 
     await reviewButton.click();
     const pendingTasks = scenarioPage.locator('main[data-active-tab="teacher-tasks"]');

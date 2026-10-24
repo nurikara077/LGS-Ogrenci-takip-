@@ -13,14 +13,15 @@ const taskList = read('src/components/teacher/TeacherTasksView.tsx');
 const store = read('src/repositories/supabase/SupabaseDataStore.ts');
 
 describe('T04 weekly planning and task creation contracts', () => {
-  it('keeps the planner navigable and routes the single dashboard action to standard task creation', () => {
+  it('keeps the planner navigable and routes the featured dashboard action to standard task creation', () => {
     expect(app).toContain("import { WeeklyPlanner } from './components/teacher/WeeklyPlanner';");
     expect(app).toContain("activeTab === 'teacher-planner'");
     expect(app).toContain('<WeeklyPlanner initialStudentId={selectedStudentId || undefined} />');
     expect(app).toContain("activeTab === 'teacher-task-create'");
     expect(app).toContain('<TaskModal isOpen fullScreen');
-    expect(dashboard).toContain("title: 'Ödev Ver'");
-    expect(dashboard).toContain("tab: 'teacher-task-create'");
+    expect(dashboard).toContain("onNavigateTab('teacher-task-create')");
+    expect(dashboard).toContain('student-homework-title">Ödev Ver');
+    expect(dashboard).not.toContain("title: 'Ödev Ver'");
     expect(dashboard).not.toContain("title: 'Ödev Planla'");
     expect(dashboard).not.toContain("title: 'Ödev Oluştur'");
     expect(navbar).toContain('aria-label="Haftalık Plan"');
@@ -35,7 +36,8 @@ describe('T04 weekly planning and task creation contracts', () => {
     expect(planner).not.toContain('deleteDailyTask(');
     expect(app).toContain("activeTab === 'teacher-task-create'");
     expect(app).toContain('<TaskModal isOpen fullScreen');
-    expect(dashboard).toContain("title: 'Ödev Ver'");
+    expect(dashboard).toContain("onNavigateTab('teacher-task-create')");
+    expect(dashboard).not.toContain("title: 'Ödev Ver'");
     expect(dashboard).not.toContain("title: 'Ödev Oluştur'");
   });
 

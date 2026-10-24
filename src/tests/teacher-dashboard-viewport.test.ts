@@ -13,11 +13,20 @@ describe('teacher dashboard viewport layout', () => {
     expect(styles).toMatch(/\.tarhan-dashboard-shell > \.tarhan-main \{[\s\S]*?min-height: 0;[\s\S]*?overflow: hidden;/);
   });
 
-  it('keeps the teacher home tiles and pending review section in a scrollable responsive layout', () => {
-    expect(styles).toContain('.tarhan-dashboard-shell .tarhan-teacher-home { display: flex; flex: 1 1 auto; flex-direction: column; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding-bottom: 16px; }');
-    expect(styles).toContain('.tarhan-dashboard-shell .tarhan-teacher-home > section { flex: 0 0 auto; }');
-    expect(styles).toContain('.tarhan-dashboard-shell .tarhan-teacher-home .tarhan-home-tiles { flex: 0 0 auto; min-height: auto; grid-template-rows: none; }');
-    expect(styles).toContain('@media (max-height: 640px)');
-    expect(styles).toContain('.tarhan-dashboard-shell .tarhan-home-tile-copy small { display: none; }');
+  it('keeps the teacher dashboard scrollable and reuses responsive student card styles', () => {
+    expect(styles).toContain('.tarhan-dashboard-shell .student-dashboard.tarhan-teacher-dashboard { flex:1 1 auto; min-height:0; overflow-y:auto; overscroll-behavior:contain; }');
+    expect(styles).toContain('.student-dashboard { width: 100%; max-width: 1180px; margin: 0 auto; padding: 34px 0 48px; }');
+    expect(styles).toContain('.student-dashboard-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin-bottom: 18px; }');
+    expect(styles).toContain('.student-stat-card { display: flex; min-width: 0; align-items: center; gap: 14px; padding: 18px 20px;');
+    expect(styles).toContain('.student-homework-card { display: block; width: 100%; margin-bottom: 30px; padding: 24px 26px 22px;');
+    expect(styles).toContain('.student-dashboard-link-card { display: flex; min-width: 0; min-height: 114px;');
+    expect(styles).not.toMatch(/\.student-dashboard\.tarhan-teacher-dashboard\s*\{[^}]*max-width:/);
+    expect(styles).toContain('.student-dashboard.tarhan-teacher-dashboard .tarhan-teacher-homework-card { min-height:198.5px; }');
+    expect(styles).toContain('.student-dashboard.tarhan-teacher-dashboard .tarhan-teacher-homework-card { min-height:192.5px; }');
+    expect(styles).toContain('@media (min-width:640px) and (max-width:1023px)');
+    expect(styles).toContain('.student-dashboard.tarhan-teacher-dashboard .student-dashboard-links { grid-template-columns:repeat(2,minmax(0,1fr)); }');
+    expect(styles).toContain('@media (max-width: 639px)');
+    expect(styles).toContain('.student-dashboard-links { grid-template-columns: 1fr; gap: 10px; }');
+    expect(styles).toContain('.student-dashboard-link-card { min-height: 82px; }');
   });
 });
