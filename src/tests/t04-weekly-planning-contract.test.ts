@@ -59,6 +59,9 @@ describe('T04 weekly planning and task creation contracts', () => {
     expect(modal).toContain('getTeacherStudents(currentUser.id)');
     expect(modal).toContain('canTeacherAssignResourceToStudent(teacherLibraryAccess, resourceId, studentId)');
     expect(taskList).toContain('getTeacherVisibleTasks(currentUser.id)');
-    expect(studentList).toContain('onOpenPlannerForStudent(student.id)');
+    expect(studentList).not.toContain('Ödev Planla');
+    expect(studentList).toContain('onClick={() => onSelectStudent(student.id)}');
+    expect(studentList).toContain('onSelectStudent: (studentId: string) => void');
+    expect(studentList).not.toContain('onOpenPlannerForStudent');
   });
 });

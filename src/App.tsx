@@ -235,7 +235,6 @@ function MainAppContent() {
         {activeTab === 'teacher-students' && (
           <StudentList
             onSelectStudent={handleSelectStudent}
-            onOpenPlannerForStudent={handleOpenPlannerForStudent}
           />
         )}
 
@@ -312,7 +311,6 @@ function MainAppContent() {
         {activeTab === 'admin-students' && (
           <StudentList
             onSelectStudent={handleSelectStudent}
-            onOpenPlannerForStudent={handleOpenPlannerForStudent}
           />
         )}
 
