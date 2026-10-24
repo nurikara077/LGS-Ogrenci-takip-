@@ -300,14 +300,18 @@ for (const viewport of VIEWPORTS) {
     await expect(summary.locator('.student-stat-card')).toHaveCount(3);
     await expect(summary.getByText('Öğrencilerim')).toBeVisible();
     await expect(summary.getByText('Aktif ödevler')).toBeVisible();
+    await expect(summary.getByText(/Toplam \d+ ödev/)).toBeVisible();
     await expect(summary.getByText('Geciken ödevler')).toBeVisible();
+    await expect(summary.getByText('Gecikenleri incele')).toBeVisible();
     await expect(summary.getByText('Kontrol bekleyenler')).toHaveCount(0);
     const teacherMenu = dashboard.getByRole('region', {name: 'Öğretmen menüsü'});
     await expect(teacherMenu.getByRole('heading', {name: 'Öğretmen menüsü'})).toBeVisible();
-    await expect(teacherMenu.locator('.student-dashboard-link-card')).toHaveCount(6);
-    for (const title of ['Haftalık Plan', 'Öğrencilerim', 'Ödevlerim', 'Kaynaklarım', 'Raporlar', 'Kontrole git']) {
+    await expect(teacherMenu.locator('.student-dashboard-link-card')).toHaveCount(4);
+    for (const title of ['Haftalık Plan', 'Kaynaklarım', 'Raporlar', 'Kontrole git']) {
       await expect(teacherMenu.getByRole('button', {name: new RegExp(`^${title}`)})).toHaveCount(1);
     }
+    await expect(teacherMenu.getByRole('button', {name: /^Öğrencilerim/})).toHaveCount(0);
+    await expect(teacherMenu.getByRole('button', {name: /^Ödevlerim/})).toHaveCount(0);
     await expect(teacherMenu.getByRole('button', {name: /^Ödev Ver/})).toHaveCount(0);
     const homeworkCard = dashboard.getByRole('button', {name: /^Ödev Ver\./});
     await expect(homeworkCard).toContainText('Ödev Ver');
@@ -318,20 +322,20 @@ for (const viewport of VIEWPORTS) {
     await expect(assignTile).toHaveCount(1);
     await expect(assignTile).toContainText('Sınıfa veya öğrenciye yeni ödev oluştur.');
     await expect(dashboard.getByRole('button', {name: /Ödev Oluştur/})).toHaveCount(0);
-    const studentsTile = teacherMenu.getByRole('button', {name: /^Öğrencilerim/});
-    const tasksTile = teacherMenu.getByRole('button', {name: /^Ödevlerim/});
+    const studentsSummary = summary.getByRole('button', {name: /^Öğrencilerim/});
     const activeSummary = summary.getByRole('button', {name: /^Aktif ödevler/});
     const overdueSummary = summary.getByRole('button', {name: /^Geciken ödevler/});
-    await expect(studentsTile).toContainText(/\d+ öğrenci/);
-    await expect(tasksTile).toContainText(/\d+ ödev/);
+    await expect(studentsSummary).toContainText('Öğrencileri aç');
     await expect(activeSummary).toContainText(/\d+/);
+    await expect(activeSummary).toContainText(/Toplam \d+ ödev/);
     await expect(overdueSummary).toContainText(/\d+/);
+    await expect(overdueSummary).toContainText('Gecikenleri incele');
     await expect(teacherMenu.getByRole('button', {name: /^Kontrole git/})).toContainText(/\d+ bekleyen kayıt/);
     await expect(summary.getByText('Kontrol bekleyenler')).toHaveCount(0);
     const gridColumns = await teacherMenu.locator('.student-dashboard-links').evaluate((element) =>
       getComputedStyle(element).gridTemplateColumns.split(' ').length,
     );
-    expect(gridColumns).toBe(viewport.width <= 639 ? 1 : viewport.width <= 1023 ? 2 : 3);
+    expect(gridColumns).toBe(viewport.width <= 639 ? 1 : viewport.width <= 1199 ? 2 : 4);
     const tileMetrics = await teacherMenu.locator('.student-dashboard-link-card').evaluateAll((tiles) =>
       tiles.map((tile) => {
         const box = tile.getBoundingClientRect();
@@ -394,10 +398,10 @@ for (const viewport of VIEWPORTS) {
       expect(teacherVisual.root).toEqual(studentVisual.root);
       expect(teacherVisual.heading.marginBottom).toBe(studentVisual.heading.marginBottom);
       expect(teacherVisual.heading.titleFontSize).toBe(studentVisual.heading.titleFontSize);
-      expect(teacherVisual.stats.cards.map(({height, padding, borderRadius, boxShadow, iconWidth, iconHeight}) =>
-        ({height, padding, borderRadius, boxShadow, iconWidth, iconHeight}),
-      )).toEqual(studentVisual.stats.cards.map(({height, padding, borderRadius, boxShadow, iconWidth, iconHeight}) =>
-        ({height, padding, borderRadius, boxShadow, iconWidth, iconHeight}),
+      expect(teacherVisual.stats.cards.map(({padding, borderRadius, boxShadow, iconWidth, iconHeight}) =>
+        ({padding, borderRadius, boxShadow, iconWidth, iconHeight}),
+      )).toEqual(studentVisual.stats.cards.map(({padding, borderRadius, boxShadow, iconWidth, iconHeight}) =>
+        ({padding, borderRadius, boxShadow, iconWidth, iconHeight}),
       ));
       expect(teacherVisual.homework).toMatchObject({
         width: studentVisual.homework?.width,
@@ -428,6 +432,17 @@ for (const viewport of VIEWPORTS) {
     await expect(page.getByRole('heading', {name: 'Yeni Ödev Ver'})).toBeVisible();
     await page.getByRole('button', {name: 'Geri'}).click();
     await expect(page.locator('main[data-active-tab="teacher-dashboard"]')).toBeVisible();
+    await studentsSummary.click();
+    await expect(page.locator('main[data-active-tab="teacher-students"]')).toBeVisible();
+    await page.getByRole('button', {name: 'Geri'}).click();
+    await expect(page.locator('main[data-active-tab="teacher-dashboard"]')).toBeVisible();
+    await activeSummary.click();
+    const activeFilteredTasks = page.locator('main[data-active-tab="teacher-tasks"]');
+    await expect(activeFilteredTasks.getByRole('button', {name: /Devam Eden/})).toBeVisible();
+    await expect(activeFilteredTasks.getByText('T08 SENTETIK BUGUN GOREVI').filter({visible: true})).toBeVisible();
+    await expect(activeFilteredTasks.getByText('T08 SENTETIK GECIKMIS GOREV')).toHaveCount(0);
+    await page.getByRole('button', {name: 'Geri'}).click();
+    await expect(page.locator('main[data-active-tab="teacher-dashboard"]')).toBeVisible();
     await overdueSummary.click();
     const overdueFilteredTasks = page.locator('main[data-active-tab="teacher-tasks"]');
     await expect(overdueFilteredTasks.getByText('T08 SENTETIK GECIKMIS GOREV').filter({visible: true})).toBeVisible();
@@ -435,10 +450,6 @@ for (const viewport of VIEWPORTS) {
     await page.getByRole('button', {name: 'Geri'}).click();
     await expect(page.locator('main[data-active-tab="teacher-dashboard"]')).toBeVisible();
     await expectNoHorizontalOverflow(page, viewport.width);
-    await teacherMenu.getByRole('button', {name: /^Öğrencilerim/}).click();
-    await expect(page.locator('main[data-active-tab="teacher-students"]')).toBeVisible();
-    await page.getByRole('button', {name: 'Geri'}).click();
-    await expect(page.locator('main[data-active-tab="teacher-dashboard"]')).toBeVisible();
     await teacherMenu.getByRole('button', {name: /^Kaynaklarım/}).click();
     await expect(page.locator('main[data-active-tab="teacher-resources"]')).toBeVisible();
     await page.getByRole('button', {name: 'Geri'}).click();
@@ -475,7 +486,11 @@ for (const viewport of VIEWPORTS) {
 
     await page.getByRole('button', {name: 'Geri'}).click();
     await expect(page.locator('main[data-active-tab="teacher-dashboard"]')).toBeVisible();
-    await teacherMenu.getByRole('button', {name: /^Ödevlerim/}).click();
+    await activeSummary.click();
+    await expect(page.locator('main[data-active-tab="teacher-tasks"]')).toBeVisible();
+    await page.getByRole('button', {name: 'Geri'}).click();
+    await expect(page.locator('main[data-active-tab="teacher-dashboard"]')).toBeVisible();
+    await overdueSummary.click();
     await page.getByRole('button', {name: /Gecikenler/}).click();
     const tasks = page.locator('main[data-active-tab="teacher-tasks"]');
     await expect(tasks.getByText('T08 SENTETIK GECIKMIS GOREV').filter({visible: true})).toBeVisible();

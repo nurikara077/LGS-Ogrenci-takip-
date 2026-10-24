@@ -62,7 +62,7 @@ function MainAppContent() {
   const isTeacherDashboard = currentUser.role === 'TEACHER' && activeTab === 'teacher-dashboard';
 
   const [plannerReturnTab, setPlannerReturnTab] = useState('teacher-dashboard');
-  const [teacherTasksInitialFilter, setTeacherTasksInitialFilter] = useState<'ALL' | 'OVERDUE' | 'PENDING_VERIFICATION'>('ALL');
+  const [teacherTasksInitialFilter, setTeacherTasksInitialFilter] = useState<'ALL' | 'IN_PROGRESS' | 'OVERDUE' | 'PENDING_VERIFICATION'>('ALL');
 
   // Drill-down states
   const [selectedStudentId, setSelectedStudentId] = useState<string | null>(() => readSavedNavigation(currentUser.id).studentId || null);

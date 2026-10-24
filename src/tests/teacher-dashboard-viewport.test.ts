@@ -23,8 +23,10 @@ describe('teacher dashboard viewport layout', () => {
     expect(styles).not.toMatch(/\.student-dashboard\.tarhan-teacher-dashboard\s*\{[^}]*max-width:/);
     expect(styles).toContain('.student-dashboard.tarhan-teacher-dashboard .tarhan-teacher-homework-card { min-height:198.5px; }');
     expect(styles).toContain('.student-dashboard.tarhan-teacher-dashboard .tarhan-teacher-homework-card { min-height:192.5px; }');
-    expect(styles).toContain('@media (min-width:640px) and (max-width:1023px)');
+    expect(styles).toContain('@media (min-width:640px) and (max-width:1199px)');
     expect(styles).toContain('.student-dashboard.tarhan-teacher-dashboard .student-dashboard-links { grid-template-columns:repeat(2,minmax(0,1fr)); }');
+    expect(styles).toContain('@media (min-width:1200px)');
+    expect(styles).toContain('.student-dashboard.tarhan-teacher-dashboard .student-dashboard-links { grid-template-columns:repeat(4,minmax(0,1fr)); }');
     expect(styles).toContain('@media (max-width: 639px)');
     expect(styles).toContain('.student-dashboard-links { grid-template-columns: 1fr; gap: 10px; }');
     expect(styles).toContain('.student-dashboard-link-card { min-height: 82px; }');

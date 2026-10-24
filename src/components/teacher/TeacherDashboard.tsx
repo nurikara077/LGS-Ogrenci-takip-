@@ -4,7 +4,7 @@ import {useApp} from '../../context/AppContext';
 import {formatFullTurkishDate, getLocalToday} from '../../utils/dateUtils';
 
 interface TeacherDashboardProps {
-  onNavigateTab: (tab: string, taskFilter?: 'OVERDUE' | 'PENDING_VERIFICATION') => void;
+  onNavigateTab: (tab: string, taskFilter?: 'IN_PROGRESS' | 'OVERDUE' | 'PENDING_VERIFICATION') => void;
 }
 
 export const TeacherDashboard: React.FC<TeacherDashboardProps> = ({onNavigateTab}) => {
@@ -31,20 +31,6 @@ export const TeacherDashboard: React.FC<TeacherDashboardProps> = ({onNavigateTab
       tab: 'teacher-planner',
       Icon: CalendarDays,
       tone: 'student-link-icon-blue',
-    },
-    {
-      title: 'Öğrencilerim',
-      detail: `${myStudents.length} öğrenci`,
-      tab: 'teacher-students',
-      Icon: Users,
-      tone: 'student-link-icon-blue',
-    },
-    {
-      title: 'Ödevlerim',
-      detail: `${metrics.myTasks.length} ödev · ${metrics.overdueTasksCount} geciken`,
-      tab: 'teacher-tasks',
-      Icon: Check,
-      tone: 'student-link-icon-gold',
     },
     {
       title: 'Kaynaklarım',
@@ -102,12 +88,13 @@ export const TeacherDashboard: React.FC<TeacherDashboardProps> = ({onNavigateTab
         <button
           type="button"
           className="student-stat-card"
-          onClick={() => onNavigateTab('teacher-tasks')}
+          onClick={() => onNavigateTab('teacher-tasks', 'IN_PROGRESS')}
         >
           <span className="student-stat-icon student-stat-icon-green"><Check aria-hidden="true" /></span>
           <span className="student-stat-copy">
             <span>Aktif ödevler</span>
             <strong>{metrics.activeTasksCount}</strong>
+            <span>Toplam {metrics.myTasks.length} ödev</span>
           </span>
           <ArrowUpRight className="student-stat-arrow" aria-hidden="true" />
         </button>
@@ -120,6 +107,7 @@ export const TeacherDashboard: React.FC<TeacherDashboardProps> = ({onNavigateTab
           <span className="student-stat-copy">
             <span>Geciken ödevler</span>
             <strong>{metrics.overdueTasksCount}</strong>
+            <span className="student-stat-action">Gecikenleri incele</span>
           </span>
           <ArrowUpRight className="student-stat-arrow" aria-hidden="true" />
         </button>

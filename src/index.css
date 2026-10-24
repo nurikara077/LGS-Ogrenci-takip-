@@ -395,8 +395,11 @@ body { min-width: 0; overflow-x: hidden; }
 
 .tarhan-dashboard-shell .student-dashboard.tarhan-teacher-dashboard { flex:1 1 auto; min-height:0; overflow-y:auto; overscroll-behavior:contain; }
 .student-dashboard.tarhan-teacher-dashboard .tarhan-teacher-homework-card { min-height:198.5px; }
-@media (min-width:640px) and (max-width:1023px) {
+@media (min-width:640px) and (max-width:1199px) {
   .student-dashboard.tarhan-teacher-dashboard .student-dashboard-links { grid-template-columns:repeat(2,minmax(0,1fr)); }
+}
+@media (min-width:1200px) {
+  .student-dashboard.tarhan-teacher-dashboard .student-dashboard-links { grid-template-columns:repeat(4,minmax(0,1fr)); }
 }
 @media (max-width:479px) {
   .student-dashboard.tarhan-teacher-dashboard .tarhan-teacher-homework-card { min-height:192.5px; }
