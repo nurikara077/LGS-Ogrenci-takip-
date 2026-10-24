@@ -1,10 +1,10 @@
 import React from 'react';
-import {ArrowUpRight, BookOpen, CalendarDays, Check, Clock3, TrendingUp} from 'lucide-react';
+import {AlertCircle, ArrowUpRight, BookOpen, CalendarDays, CheckCircle2, TrendingUp} from 'lucide-react';
 import {useApp} from '../../context/AppContext';
 import {assignedStudentBookIds} from '../../utils/activeStudentBooks';
 import {formatFullTurkishDate, getLocalToday, getMondayOfWeek, shiftDate} from '../../utils/dateUtils';
 import {studentHomeworkScheduleEntries} from '../../utils/homeworkSchedule';
-import {summarizeStudentHomeworkPages} from '../../utils/studentHomeworkPageSummary';
+import {summarizeStudentHomeworkProgress} from '../../utils/studentHomeworkProgress';
 
 interface StudentDashboardProps {
   onNavigateTab: (tab: string) => void;
@@ -52,16 +52,14 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({onNavigateTab
   );
   const assignedBooks = resources.filter((resource) => assignedBookIds.has(resource.id));
 
-  const pageSummary = studentId
-    ? summarizeStudentHomeworkPages(dailyTasks, studyRecords, studentId, today)
-    : null;
-  const firstName = currentUser.fullName.trim().split(/\s+/)[0] || currentUser.fullName;
-  const pageWidth = (count: number) => (
-    pageSummary && pageSummary.total > 0 ? `${(count / pageSummary.total) * 100}%` : '0%'
+  const homeworkProgress = summarizeStudentHomeworkProgress(
+    dailyTasks,
+    studentId,
+    today,
+    (task) => getTaskRealization(task.id).verificationStatus === 'VERIFIED',
   );
-  const pageCardLabel = pageSummary?.hasPageData
-    ? `Ödevlerim. Tamamlanan ${pageSummary.completed}, geciken ${pageSummary.overdue}, devam eden ${pageSummary.ongoing} sayfa.`
-    : 'Ödevlerim. Henüz sayfa verisi yok.';
+  const firstName = currentUser.fullName.trim().split(/\s+/)[0] || currentUser.fullName;
+  const pageCardLabel = `Ödevlerim. Bugünkü görevler ${todayTasks.length}, tamamlanan görevler ${completedTasks}, geciken ödevler ${overdueTasks.length}. Bugüne kadar verilen ${homeworkProgress.total} ödevin ${homeworkProgress.completed} tanesi tamamlandı, ${homeworkProgress.incomplete} tanesi tamamlanmadı.`;
 
   return (
     <section className="student-dashboard">
@@ -76,47 +74,6 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({onNavigateTab
         </span>
       </header>
 
-      <section className="student-dashboard-stats" aria-label="Günlük görev özeti">
-        <button
-          type="button"
-          className="student-stat-card student-stat-card-primary"
-          onClick={() => onNavigateTab('student-tasks')}
-          aria-label={`Bugünkü görevleri aç. ${todayTasks.length} görev.`}
-        >
-          <span className="student-stat-icon student-stat-icon-blue"><CalendarDays aria-hidden="true" /></span>
-          <span className="student-stat-copy">
-            <span>Bugünkü görevler</span>
-            <strong>{todayTasks.length}</strong>
-            <span className="student-stat-action">Çalışmaya başla</span>
-          </span>
-          <ArrowUpRight className="student-stat-arrow" aria-hidden="true" />
-        </button>
-        <button
-          type="button"
-          className="student-stat-card"
-          onClick={() => onNavigateTab('student-completed')}
-        >
-          <span className="student-stat-icon student-stat-icon-green"><Check aria-hidden="true" /></span>
-          <span className="student-stat-copy">
-            <span>Tamamlanan görevler</span>
-            <strong>{completedTasks}</strong>
-          </span>
-          <ArrowUpRight className="student-stat-arrow" aria-hidden="true" />
-        </button>
-        <button
-          type="button"
-          className="student-stat-card"
-          onClick={() => onNavigateTab('student-overdue')}
-        >
-          <span className="student-stat-icon student-stat-icon-red"><Clock3 aria-hidden="true" /></span>
-          <span className="student-stat-copy">
-            <span>Geciken ödevler</span>
-            <strong>{overdueTasks.length}</strong>
-          </span>
-          <ArrowUpRight className="student-stat-arrow" aria-hidden="true" />
-        </button>
-      </section>
-
       <button
         type="button"
         className="student-homework-card"
@@ -130,35 +87,71 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({onNavigateTab
         <span className="student-homework-title">Ödevlerim</span>
         <span className="student-homework-caption">Atanan ödev sayfalarındaki ilerlemen</span>
 
-        {pageSummary?.hasPageData ? (
-          <>
-            <span
-              className="student-page-progress"
-              role="img"
-              aria-label={`${pageSummary.total} sayfanın ilerleme durumu`}
-            >
-              <span className="student-page-progress-completed" style={{width: pageWidth(pageSummary.completed)}} />
-              <span className="student-page-progress-overdue" style={{width: pageWidth(pageSummary.overdue)}} />
-              <span className="student-page-progress-ongoing" style={{width: pageWidth(pageSummary.ongoing)}} />
-            </span>
-            <span className="student-page-legend" role="group" aria-label="Ödev sayfalarının tamamlanma durumu">
-              <span role="img" aria-label={`Tamam: ${pageSummary.completed} sayfa`}>
-                <i className="student-page-dot is-completed" aria-hidden="true" />
-                Tamamlanan <strong>{pageSummary.completed}</strong>
+        <span className="student-homework-content">
+          <span className="student-task-summary" role="group" aria-label="Görev özeti">
+            <span className="student-homework-group-title">Görev özeti</span>
+            <span className="student-homework-metrics">
+              <span className="student-homework-metric-card">
+                <span className="student-homework-metric-icon"><CalendarDays aria-hidden="true" /></span>
+                <span className="student-homework-metric-copy">
+                  <span>Bugünkü görevler</span><strong>{todayTasks.length}</strong>
+                </span>
               </span>
-              <span role="img" aria-label={`Geciken: ${pageSummary.overdue} sayfa`}>
-                <i className="student-page-dot is-overdue" aria-hidden="true" />
-                Geciken <strong>{pageSummary.overdue}</strong>
+              <span className="student-homework-metric-card">
+                <span className="student-homework-metric-icon is-completed"><CheckCircle2 aria-hidden="true" /></span>
+                <span className="student-homework-metric-copy">
+                  <span>Tamamlanan görevler</span><strong>{completedTasks}</strong>
+                </span>
               </span>
-              <span role="img" aria-label={`Devam: ${pageSummary.ongoing} sayfa`}>
-                <i className="student-page-dot is-ongoing" aria-hidden="true" />
-                Devam eden <strong>{pageSummary.ongoing}</strong>
+              <span className="student-homework-metric-card">
+                <span className="student-homework-metric-icon is-overdue"><AlertCircle aria-hidden="true" /></span>
+                <span className="student-homework-metric-copy">
+                  <span>Geciken ödevler</span><strong>{overdueTasks.length}</strong>
+                </span>
               </span>
             </span>
-          </>
-        ) : (
-          <span className="student-homework-empty">Sayfa verisi yok</span>
-        )}
+          </span>
+
+          <span className="student-homework-progress" role="group" aria-label="Ödev tamamlama durumu">
+            <span className="student-homework-progress-heading">
+              <span className="student-homework-group-title">Ödev tamamlama durumu</span>
+              {homeworkProgress.total > 0 && (
+                <span className="student-homework-progress-total">Bugüne kadar verilen {homeworkProgress.total} ödev</span>
+              )}
+            </span>
+            {homeworkProgress.total > 0 ? (
+              <>
+                <span
+                  className="student-homework-progress-bar"
+                  role="progressbar"
+                  aria-label="Bugüne kadar verilen ödevlerin tamamlanma oranı"
+                  aria-valuemin={0}
+                  aria-valuemax={homeworkProgress.total}
+                  aria-valuenow={homeworkProgress.completed}
+                >
+                  <span
+                    className="student-homework-progress-completed"
+                    style={{width: `${homeworkProgress.completedPercent}%`}}
+                  />
+                  <span
+                    className="student-homework-progress-incomplete"
+                    style={{width: `${homeworkProgress.incompletePercent}%`}}
+                  />
+                </span>
+                <span className="student-homework-progress-legend">
+                  <span className="is-completed">
+                    Tamamlanan <strong>{homeworkProgress.completed}</strong> · %{homeworkProgress.completedPercent}
+                  </span>
+                  <span className="is-incomplete">
+                    Tamamlanmayan <strong>{homeworkProgress.incomplete}</strong> · %{homeworkProgress.incompletePercent}
+                  </span>
+                </span>
+              </>
+            ) : (
+              <span className="student-homework-empty">Henüz ödev yok</span>
+            )}
+          </span>
+        </span>
       </button>
 
       <section className="student-dashboard-section" aria-labelledby="student-dashboard-links-title">
