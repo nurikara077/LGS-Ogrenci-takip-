@@ -67,14 +67,17 @@ describe('student dashboard application routing', () => {
 
     expect(markup).toContain('data-active-tab="student-dashboard"');
     expect(markup).toContain('class="student-dashboard"');
-    expect(markup).toContain('Günlük görev özeti');
+    expect(markup).toContain('Görev özeti');
+    expect(markup).toContain('Ödev tamamlama durumu');
+    expect(markup).not.toContain('student-dashboard-stats');
     expect(markup).toContain('Ödevlerim');
     expect(markup).toContain('Haftalık Programım');
     expect(markup).toContain('Kaynaklarım');
     expect(markup).toContain('Performansım');
     expect(markup).not.toContain('tarhan-home-hub');
     expect(markup).not.toContain('tarhan-dashboard-shell');
-    expect(styles).toMatch(/\.student-dashboard-stats\s*\{\s*display:\s*grid;\s*grid-template-columns:\s*repeat\(3,\s*minmax\(0,\s*1fr\)\)/);
+    expect(styles).toContain('.student-dashboard:not(.tarhan-teacher-dashboard) .student-homework-progress-bar { display: flex; width: 100%; height: 12px;');
+    expect(styles).toContain('.student-dashboard:not(.tarhan-teacher-dashboard) .student-homework-metric-card { display: flex; min-width: 0; min-height: 92px;');
     expect(styles).not.toMatch(/\.student-dashboard\s*\{[^}]*display:\s*none/);
   });
 });
