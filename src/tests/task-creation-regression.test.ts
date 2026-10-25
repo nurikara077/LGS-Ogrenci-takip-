@@ -6,6 +6,7 @@ import { formatDateInputTR, getLocalToday } from '../utils/dateUtils';
 const taskModal = readFileSync(resolve(process.cwd(), 'src/components/teacher/TaskModal.tsx'), 'utf8');
 const appContext = readFileSync(resolve(process.cwd(), 'src/context/AppContext.tsx'), 'utf8');
 const teacherTasksView = readFileSync(resolve(process.cwd(), 'src/components/teacher/TeacherTasksView.tsx'), 'utf8');
+const weeklyPlanner = readFileSync(resolve(process.cwd(), 'src/components/teacher/WeeklyPlanner.tsx'), 'utf8');
 const studyRecordRepository = readFileSync(resolve(process.cwd(), 'api/_lib/supabaseStudyRecordsRepository.ts'), 'utf8');
 
 describe('task creation regression contract', () => {
@@ -27,6 +28,9 @@ describe('task creation regression contract', () => {
     expect(taskModal).not.toContain('Haftanın Günü');
     expect(taskModal).not.toContain('value={dayOfWeek}');
     expect(taskModal).not.toContain('dayOfWeek,');
+    expect(weeklyPlanner).toContain('const tasksForDay = studentTasks.filter((t) => t.taskDate === dayDate);');
+    expect(weeklyPlanner).not.toContain('studentTasks.filter((t) => t.dayOfWeek === day)');
+    expect(weeklyPlanner).toContain("task.description || 'Ödev Görevi'");
   });
 
   it('shows the publisher in the task resource selector when available', () => {
