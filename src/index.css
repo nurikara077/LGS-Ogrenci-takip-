@@ -1,4 +1,4 @@
-﻿@import "tailwindcss";
+@import "tailwindcss";
 
 html { scrollbar-gutter: stable; }
 body { min-width: 0; overflow-x: hidden; }
@@ -302,6 +302,77 @@ body { min-width: 0; overflow-x: hidden; }
 .tarhan-home-tile-stat-danger { border-color: #fecdd3; background: #fff1f2; color: #be123c; }
 .tarhan-home-tile-stat-warning { border-color: #fde68a; background: #fffbeb; color: #a16207; }
 .tarhan-home-tile-copy small { color: var(--text-secondary); font-size: 11px; line-height: 1.4; }
+
+.tarhan-dashboard-shell { height: 100dvh; min-height: 0; overflow: hidden; }
+.tarhan-dashboard-shell > .tarhan-main {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+  padding-block: 0 12px;
+}
+.tarhan-dashboard-shell > footer { padding-block: 8px; }
+.tarhan-dashboard-shell .student-dashboard.tarhan-teacher-dashboard { flex:1 1 auto; min-height:0; overflow-y:auto; overscroll-behavior:contain; }
+.student-dashboard.tarhan-teacher-dashboard .tarhan-teacher-homework-card { min-height:0; }
+.student-dashboard.tarhan-teacher-dashboard .tarhan-teacher-homework-card .student-homework-title { margin-top:8px; }
+.student-dashboard.tarhan-teacher-dashboard .tarhan-teacher-homework-card .student-homework-caption { margin-top:3px; }
+.tarhan-teacher-create-button { display:inline-flex; min-width:176px; min-height:64px; align-items:center; justify-content:center; gap:12px; padding:9px 16px; border:1px solid #f59e0b; border-radius:14px; background:linear-gradient(135deg,#f59e0b,#ea7600); color:#fff; text-align:left; box-shadow:0 5px 14px rgb(234 118 0 / 20%); transition:filter .15s, transform .15s, box-shadow .15s; }
+.tarhan-teacher-create-button:hover { transform:translateY(-1px); filter:brightness(1.06); box-shadow:0 8px 18px rgb(234 118 0 / 28%); }
+.tarhan-teacher-create-button > svg:first-child { width:25px; height:25px; flex:0 0 25px; }
+.tarhan-teacher-create-button > svg:last-child { width:16px; height:16px; flex:0 0 16px; margin-left:auto; }
+.tarhan-teacher-create-button > span { display:grid; gap:3px; }
+.tarhan-teacher-create-button strong { font-size:15px; line-height:1.2; }
+.tarhan-teacher-create-button small { color:#fff7e9; font-size:11px; }
+.tarhan-teacher-create-button:focus-visible,
+.tarhan-teacher-task-metric:focus-visible,
+.tarhan-teacher-all-tasks-row button:focus-visible { outline:3px solid #fbbf24; outline-offset:3px; }
+.tarhan-teacher-summary-label { display:block; margin-top:14px; color:#e3edf6; font-size:13px; font-weight:700; }
+.tarhan-teacher-task-metrics { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:14px; margin-top:10px; }
+.tarhan-teacher-task-metric { display:flex; min-width:0; min-height:96px; align-items:center; gap:14px; padding:14px 18px; border:1px solid rgb(255 255 255 / 13%); border-radius:16px; color:#fff; text-align:left; transition:transform .15s, border-color .15s, filter .15s, box-shadow .15s; }
+.tarhan-teacher-task-metric:hover { transform:translateY(-2px); filter:brightness(1.08); box-shadow:0 7px 18px rgb(5 16 28 / 20%); }
+.tarhan-teacher-task-metric.is-students { border-color:rgb(147 197 253 / 20%); background:linear-gradient(115deg,rgb(55 122 172 / 30%),rgb(255 255 255 / 9%)); }
+.tarhan-teacher-task-metric.is-active { border-color:rgb(105 184 238 / 18%); background:linear-gradient(115deg,rgb(91 160 208 / 23%),rgb(255 255 255 / 9%)); }
+.tarhan-teacher-task-metric.is-pending { border-color:rgb(245 158 11 / 18%); background:linear-gradient(115deg,rgb(180 135 63 / 25%),rgb(255 255 255 / 10%)); }
+.tarhan-teacher-task-metric.is-pending.has-pending { border-color:rgb(251 191 36 / 55%); background:linear-gradient(115deg,rgb(180 135 63 / 38%),rgb(245 158 11 / 18%)); box-shadow:inset 0 0 0 1px rgb(251 191 36 / 10%); }
+.tarhan-teacher-task-metric.is-overdue { border-color:rgb(248 113 113 / 18%); background:linear-gradient(115deg,rgb(166 83 92 / 28%),rgb(255 255 255 / 9%)); }
+.tarhan-teacher-task-metric-icon { display:flex; width:48px; height:48px; flex:0 0 48px; align-items:center; justify-content:center; border-radius:15px; background:rgb(117 196 241 / 19%); color:#9cdcff; }
+.tarhan-teacher-task-metric-icon svg { width:26px; height:26px; }
+.is-students .tarhan-teacher-task-metric-icon { background:rgb(147 197 253 / 18%); color:#bfdbfe; }
+.is-pending .tarhan-teacher-task-metric-icon { background:rgb(251 191 36 / 18%); color:#ffd98a; }
+.is-overdue .tarhan-teacher-task-metric-icon { background:rgb(248 113 113 / 18%); color:#ffaaaa; }
+.tarhan-teacher-task-metric-copy { display:grid; min-width:0; gap:3px; }
+.tarhan-teacher-task-metric-copy > span { color:#e4edf6; font-size:12px; line-height:1.25; }
+.tarhan-teacher-task-metric-copy strong { color:#fff; font-size:27px; font-weight:750; line-height:1; font-variant-numeric:tabular-nums; }
+.is-pending.has-pending .tarhan-teacher-task-metric-copy strong { color:#ffe0a3; }
+.is-overdue .tarhan-teacher-task-metric-copy strong { color:#ffc2c2; }
+.tarhan-teacher-task-metric-copy small { color:#d2e0ed; font-size:11px; line-height:1.3; }
+.tarhan-teacher-task-metric-arrow { width:19px; height:19px; flex:0 0 19px; margin-left:auto; color:#d7e7f3; }
+.tarhan-teacher-all-tasks-row { display:flex; justify-content:flex-end; margin-top:8px; }
+.tarhan-teacher-all-tasks-row button { display:inline-flex; min-height:44px; align-items:center; gap:8px; padding:8px 4px 8px 12px; border-radius:8px; color:#9cdcff; font-size:13px; font-weight:700; }
+.tarhan-teacher-all-tasks-row button:hover { color:#fff; text-decoration:underline; }
+.student-dashboard.tarhan-teacher-dashboard .student-dashboard-links { grid-template-columns:repeat(3,minmax(0,1fr)); }
+@media (min-width:640px) and (max-width:1199px) {
+  .tarhan-teacher-task-metrics { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .student-dashboard.tarhan-teacher-dashboard .student-dashboard-links { grid-template-columns:repeat(2,minmax(0,1fr)); }
+}
+@media (max-width:639px) {
+  .tarhan-teacher-task-metrics { grid-template-columns:minmax(0,1fr); gap:8px; }
+  .student-dashboard.tarhan-teacher-dashboard .student-dashboard-links { grid-template-columns:minmax(0,1fr); }
+}
+@media (max-width:479px) {
+  .tarhan-teacher-create-button { min-width:142px; min-height:56px; gap:8px; padding:8px 10px; }
+  .tarhan-teacher-create-button > svg:first-child { width:21px; height:21px; flex-basis:21px; }
+  .tarhan-teacher-create-button strong { font-size:13px; }
+  .tarhan-teacher-create-button small { font-size:10px; }
+  .tarhan-teacher-task-metric { min-height:74px; gap:12px; padding:10px 12px; }
+  .tarhan-teacher-task-metric-icon { width:40px; height:40px; flex-basis:40px; border-radius:13px; }
+  .tarhan-teacher-task-metric-icon svg { width:22px; height:22px; }
+  .tarhan-teacher-task-metric-copy { grid-template-columns:minmax(0,1fr) auto; align-items:center; column-gap:8px; }
+  .tarhan-teacher-task-metric-copy > span { grid-column:1; }
+  .tarhan-teacher-task-metric-copy strong { grid-column:1; font-size:23px; }
+  .tarhan-teacher-task-metric-copy small { grid-column:2; grid-row:1 / span 2; }
+}
 
 .tarhan-nav { background: var(--surface); border-top: 3px solid var(--tarhan-navy); border-bottom: 1px solid var(--border); box-shadow: 0 3px 12px rgb(16 42 67 / 3%); }
 .tarhan-nav-container { max-width: 1760px; margin-inline: auto; padding-inline: 32px; }

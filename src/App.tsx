@@ -8,6 +8,7 @@ import { TaskModal } from './components/teacher/TaskModal';
 import { ResourcesView } from './components/teacher/ResourcesView';
 import { TeacherReports } from './components/teacher/TeacherReports';
 import { TeacherTasksView } from './components/teacher/TeacherTasksView';
+import { WeeklyPlanner } from './components/teacher/WeeklyPlanner';
 import { StudentTodayTasksView } from './components/student/StudentTodayTasksView';
 import { StudentTasksView } from './components/student/StudentTasksView';
 import { StudentDashboard } from './components/student/StudentDashboard';
@@ -61,6 +62,7 @@ function MainAppContent() {
   const isTeacherDashboard = currentUser.role === 'TEACHER' && activeTab === 'teacher-dashboard';
 
   const [plannerReturnTab, setPlannerReturnTab] = useState('teacher-dashboard');
+  const [teacherTasksInitialFilter, setTeacherTasksInitialFilter] = useState<'ALL' | 'IN_PROGRESS' | 'OVERDUE' | 'PENDING_VERIFICATION'>('ALL');
 
   // Drill-down states
   const [selectedStudentId, setSelectedStudentId] = useState<string | null>(() => readSavedNavigation(currentUser.id).studentId || null);
@@ -169,7 +171,7 @@ function MainAppContent() {
     if (currentUser.role !== 'TEACHER') return;
     setPlannerReturnTab(activeTab);
     setSelectedStudentId(sId);
-    setActiveTab('teacher-planner');
+    setActiveTab('teacher-task-create');
   };
 
   const handleSelectClass = (cId: string) => {
@@ -177,7 +179,7 @@ function MainAppContent() {
     setActiveTab('admin-class-detail');
   };
 
-  if (activeTab === 'teacher-planner' && currentUser.role === 'TEACHER') {
+  if (activeTab === 'teacher-task-create' && currentUser.role === 'TEACHER') {
     return <TaskModal isOpen fullScreen selectedStudentId={selectedStudentId || ''}
       onStudentChange={setSelectedStudentId}
       onClose={() => navigateBack(plannerReturnTab)}/>;
@@ -193,6 +195,11 @@ function MainAppContent() {
       <Navbar
         activeTab={activeTab}
         onBack={() => navigateBack(getDefaultTab(currentUser.role))}
+        onOpenTeacherPlanner={currentUser.role === 'TEACHER' ? () => {
+          setPlannerReturnTab(activeTab);
+          setSelectedStudentId(null);
+          setActiveTab('teacher-planner');
+        } : undefined}
         onOpenNotifications={() => setIsNotificationsOpen(true)}
       />
 
@@ -206,19 +213,28 @@ function MainAppContent() {
         {/* TEACHER VIEWS */}
         {activeTab === 'teacher-dashboard' && (
           <TeacherDashboard
-            onSelectStudent={handleSelectStudent}
-            onNavigateTab={(tab) => { if (tab === 'teacher-planner') {setPlannerReturnTab(activeTab); setSelectedStudentId(null);} setActiveTab(tab); }}
+            onNavigateTab={(tab, taskFilter) => {
+              if (tab === 'teacher-planner' || tab === 'teacher-task-create') {
+                setPlannerReturnTab(activeTab);
+                setSelectedStudentId(null);
+              }
+              if (tab === 'teacher-tasks') setTeacherTasksInitialFilter(taskFilter ?? 'ALL');
+              setActiveTab(tab);
+            }}
           />
         )}
 
         {activeTab === 'teacher-tasks' && (
-          <TeacherTasksView onSelectStudent={handleSelectStudent} />
+          <TeacherTasksView onSelectStudent={handleSelectStudent} initialFilter={teacherTasksInitialFilter} />
+        )}
+
+        {activeTab === 'teacher-planner' && currentUser.role === 'TEACHER' && (
+          <WeeklyPlanner initialStudentId={selectedStudentId || undefined} />
         )}
 
         {activeTab === 'teacher-students' && (
           <StudentList
             onSelectStudent={handleSelectStudent}
-            onOpenPlannerForStudent={handleOpenPlannerForStudent}
           />
         )}
 
@@ -295,7 +311,6 @@ function MainAppContent() {
         {activeTab === 'admin-students' && (
           <StudentList
             onSelectStudent={handleSelectStudent}
-            onOpenPlannerForStudent={handleOpenPlannerForStudent}
           />
         )}
 

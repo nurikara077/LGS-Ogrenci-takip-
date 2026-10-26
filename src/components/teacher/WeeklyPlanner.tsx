@@ -531,7 +531,7 @@ export const WeeklyPlanner: React.FC<WeeklyPlannerProps> = ({ initialStudentId }
                     </span>
                   </div>
                   <div className="font-semibold text-slate-800 text-xs line-clamp-1">
-                    {res ? getResourceDisplayName(res) : 'Ödev'}
+                    {res ? getResourceDisplayName(res) : pt.description || 'Ödev'}
                   </div>
                   <div className="text-[11px] text-slate-500">
                     Hedef: {pt.targetQuestionCount || 0} Soru • {pt.targetDurationMinutes || 0} dk
@@ -561,7 +561,7 @@ export const WeeklyPlanner: React.FC<WeeklyPlannerProps> = ({ initialStudentId }
         {DAYS_OF_WEEK.map((day) => {
           const dayDate = weekDatesMap[day];
           const isPastDay = dayDate < getLocalToday();
-          const tasksForDay = studentTasks.filter((t) => t.dayOfWeek === day);
+          const tasksForDay = studentTasks.filter((t) => t.taskDate === dayDate);
 
           const totalQuestionsPlanned = tasksForDay.reduce((s, t) => s + (t.targetQuestionCount || 0), 0);
           const totalMinutesPlanned = tasksForDay.reduce((s, t) => s + (t.targetDurationMinutes || 0), 0);
@@ -676,7 +676,7 @@ export const WeeklyPlanner: React.FC<WeeklyPlannerProps> = ({ initialStudentId }
 
                         {/* Title & Resource */}
                         <div className="font-bold text-slate-900 text-xs line-clamp-1">
-                          {resource ? getResourceDisplayName(resource) : 'Ödev Görevi'}
+                          {resource ? getResourceDisplayName(resource) : task.description || 'Ödev Görevi'}
                         </div>
 
                         {/* Page Range if any */}

@@ -1,126 +1,168 @@
-import { getLocalToday } from '../../utils/dateUtils';
 import React from 'react';
-import { useApp } from '../../context/AppContext';
-import {getResourceDisplayName} from '../../utils/resourceDisplay';
-import { BookOpen, CalendarDays, CheckCircle2, ClipboardCheck, Users } from 'lucide-react';
-import { HomeTileGrid } from '../common/HomeTileGrid';
+import {ArrowRight, ArrowUpRight, BookOpen, CalendarDays, CircleAlert, ClipboardCheck, ClipboardList, Clock3, Library, Plus, Users} from 'lucide-react';
+import {useApp} from '../../context/AppContext';
+import {formatFullTurkishDate, getLocalToday} from '../../utils/dateUtils';
 
 interface TeacherDashboardProps {
-  onSelectStudent: (studentId: string) => void;
-  onNavigateTab: (tab: string) => void;
+  onNavigateTab: (tab: string, taskFilter?: 'IN_PROGRESS' | 'OVERDUE' | 'PENDING_VERIFICATION') => void;
 }
 
-export const TeacherDashboard: React.FC<TeacherDashboardProps> = ({ onNavigateTab }) => {
+export const TeacherDashboard: React.FC<TeacherDashboardProps> = ({onNavigateTab}) => {
   const {
     currentUser,
     teacherProfiles,
     subjects,
-    studentProfiles,
-    users,
-    resources,
     getTeacherStudents,
     getTeacherAssignedResources,
     getTeacherDashboardMetrics,
-    getTaskRealization,
   } = useApp();
 
   const teacherProfile = teacherProfiles.find((profile) => profile.userId === currentUser.id);
   const subject = subjects.find((item) => item.id === teacherProfile?.branchSubjectId);
   const myStudents = getTeacherStudents(currentUser.id);
   const myResources = getTeacherAssignedResources(currentUser.id);
-  const metrics = getTeacherDashboardMetrics(currentUser.id, getLocalToday());
-  const pendingTasks = metrics.myTasks.filter((task) => getTaskRealization(task.id).verificationStatus === 'PENDING' && task.isCompleted);
+  const today = getLocalToday();
+  const metrics = getTeacherDashboardMetrics(currentUser.id, today);
 
-  const actions = [
+  const menuItems = [
     {
-      title: 'Öğrencilerim',
-      detail: `${myStudents.length} öğrenci`,
-      description: 'Sorumlu olduğunuz öğrenciler.',
-      tab: 'teacher-students',
-      icon: Users,
+      title: 'Haftalık Plan',
+      detail: 'Haftalık ödev dağılımını görüntüleyin.',
+      tab: 'teacher-planner',
+      taskFilter: undefined,
+      Icon: CalendarDays,
+      tone: 'student-link-icon-blue',
     },
     {
       title: 'Kaynaklarım',
       detail: `${myResources.length} kaynak`,
-      description: 'Sorumlu olduğunuz öğrencilere atanan kitaplar.',
       tab: 'teacher-resources',
-      icon: BookOpen,
-    },
-    {
-      title: 'Ödevlerim',
-      detail: `${metrics.myTasks.length} ödev`,
-      description: 'Verilen ödevleri ve kayıtları inceleyin.',
-      tab: 'teacher-tasks',
-      icon: CheckCircle2,
+      taskFilter: undefined,
+      Icon: Library,
+      tone: 'student-link-icon-gold',
     },
     {
       title: 'Raporlar',
       detail: 'Öğrenci ilerlemesi',
-      description: 'Öğrencilerinizin gelişimini görün.',
       tab: 'teacher-reports',
-      icon: ClipboardCheck,
-    },
-    {
-      title: 'Ödev Planla',
-      detail: 'Haftalık plan',
-      description: 'Gelecek günler için ödev oluşturun.',
-      tab: 'teacher-planner',
-      icon: CalendarDays,
+      taskFilter: undefined,
+      Icon: ClipboardCheck,
+      tone: 'student-link-icon-purple',
     },
   ];
 
   return (
-    <div className="tarhan-home-page-only space-y-6">
-      <HomeTileGrid
-        subtitle={`${subject?.name || 'Branş'} öğretmeni · Hoş geldiniz, ${currentUser.fullName.split(' ')[0]}`}
-        items={actions.map(({icon: Icon, ...action}) => ({...action, Icon}))}
-        onNavigate={onNavigateTab}
-      />
+    <section className="student-dashboard tarhan-teacher-dashboard">
+      <header className="student-dashboard-heading">
+        <div>
+          <p className="student-dashboard-kicker">ÖĞRETMEN PORTALI</p>
+          <h1>Merhaba, {currentUser.fullName.trim().split(/\s+/)[0] || currentUser.fullName}</h1>
+          <p className="student-dashboard-date">
+            {formatFullTurkishDate(today)}{subject?.name ? ` · ${subject.name} öğretmeni` : ''}
+          </p>
+        </div>
+        <span className="student-dashboard-greeting-mark" aria-hidden="true">
+          <BookOpen />
+        </span>
+      </header>
 
-      <section className="bg-white border border-slate-200 rounded-2xl overflow-hidden">
-        <div className="p-5 flex items-center justify-between gap-4 border-b border-slate-100">
-          <div>
-            <h2 className="font-bold text-slate-900">Kontrol bekleyen kayıtlar</h2>
-            <p className="mt-0.5 text-xs text-slate-500">Öğrenci kaydı girdikten sonra buradan inceleme ekranına geçin.</p>
-          </div>
+      <section className="student-homework-card tarhan-teacher-homework-card" aria-label="Ödevlerim özeti">
+        <span className="student-homework-top">
+          <span className="student-homework-icon"><BookOpen aria-hidden="true" /></span>
           <button
             type="button"
-            onClick={() => onNavigateTab('teacher-tasks')}
-            className="shrink-0 text-xs font-semibold text-blue-700 hover:text-blue-800"
+            className="tarhan-teacher-create-button"
+            onClick={() => onNavigateTab('teacher-task-create')}
           >
-            Kontrole git ({pendingTasks.length})
+            <Plus aria-hidden="true" />
+            <span><strong>Ödev Ver</strong><small>Yeni ödev oluştur</small></span>
+            <ArrowUpRight aria-hidden="true" />
           </button>
-        </div>
-
-        {pendingTasks.length === 0 ? (
-          <div className="p-8 text-center">
-            <CheckCircle2 className="w-8 h-8 mx-auto text-emerald-500" />
-            <p className="mt-2 text-sm font-semibold text-slate-800">Şu an bekleyen kayıt yok</p>
-          </div>
-        ) : (
-          <div className="divide-y divide-slate-100">
-            {pendingTasks.slice(0, 5).map((task) => {
-              const studentProfile = studentProfiles.find((student) => student.id === task.studentId);
-              const studentUser = users.find((user) => user.id === studentProfile?.userId);
-              const resource = resources.find((item) => item.id === task.resourceId);
-              return (
-                <button
-                  key={task.id}
-                  type="button"
-                  onClick={() => onNavigateTab('teacher-tasks')}
-                  className="w-full px-5 py-4 flex items-center justify-between text-left hover:bg-slate-50 transition-colors"
-                >
-                  <span className="min-w-0">
-                    <span className="block text-sm font-semibold text-slate-900 truncate">{studentUser?.fullName || 'Öğrenci'}</span>
-                    <span className="block mt-0.5 text-xs text-slate-500 truncate">{resource ? getResourceDisplayName(resource) : task.description || 'Çalışma görevi'}</span>
-                  </span>
-                  <ClipboardCheck className="w-4 h-4 text-amber-600 shrink-0" />
-                </button>
-              );
-            })}
-          </div>
-        )}
+        </span>
+        <span className="student-homework-title">Ödevlerim</span>
+        <span className="student-homework-caption">Verdiğiniz ödevleri görüntüleyin ve yönetin.</span>
+        <span className="tarhan-teacher-summary-label">Ödev özeti</span>
+        <span className="tarhan-teacher-task-metrics">
+          <button
+            type="button"
+            className="tarhan-teacher-task-metric is-students"
+            onClick={() => onNavigateTab('teacher-students')}
+          >
+            <span className="tarhan-teacher-task-metric-icon"><Users aria-hidden="true" /></span>
+            <span className="tarhan-teacher-task-metric-copy">
+              <span>Öğrencilerim</span>
+              <strong>{myStudents.length}</strong>
+              <small>Öğrencileri aç</small>
+            </span>
+            <ArrowRight aria-hidden="true" className="tarhan-teacher-task-metric-arrow" />
+          </button>
+          <button
+            type="button"
+            className="tarhan-teacher-task-metric is-active"
+            onClick={() => onNavigateTab('teacher-tasks', 'IN_PROGRESS')}
+          >
+            <span className="tarhan-teacher-task-metric-icon"><ClipboardList aria-hidden="true" /></span>
+            <span className="tarhan-teacher-task-metric-copy">
+              <span>Aktif ödevler</span>
+              <strong>{metrics.activeTasksCount}</strong>
+              <small>Aktif ödevleri görüntüle</small>
+            </span>
+            <ArrowRight aria-hidden="true" className="tarhan-teacher-task-metric-arrow" />
+          </button>
+          <button
+            type="button"
+            className={`tarhan-teacher-task-metric is-pending${metrics.pendingVerificationCount > 0 ? ' has-pending' : ''}`}
+            onClick={() => onNavigateTab('teacher-tasks', 'PENDING_VERIFICATION')}
+          >
+            <span className="tarhan-teacher-task-metric-icon"><Clock3 aria-hidden="true" /></span>
+            <span className="tarhan-teacher-task-metric-copy">
+              <span>Kontrol bekleyen</span>
+              <strong>{metrics.pendingVerificationCount}</strong>
+              <small>Kontrole git</small>
+            </span>
+            <ArrowRight aria-hidden="true" className="tarhan-teacher-task-metric-arrow" />
+          </button>
+          <button
+            type="button"
+            className="tarhan-teacher-task-metric is-overdue"
+            onClick={() => onNavigateTab('teacher-tasks', 'OVERDUE')}
+          >
+            <span className="tarhan-teacher-task-metric-icon"><CircleAlert aria-hidden="true" /></span>
+            <span className="tarhan-teacher-task-metric-copy">
+              <span>Geciken ödevler</span>
+              <strong>{metrics.overdueTasksCount}</strong>
+              <small>Geciken ödevleri gör</small>
+            </span>
+            <ArrowRight aria-hidden="true" className="tarhan-teacher-task-metric-arrow" />
+          </button>
+        </span>
+        <span className="tarhan-teacher-all-tasks-row">
+          <button type="button" onClick={() => onNavigateTab('teacher-tasks')}>
+            Tüm ödevlerim <ArrowRight aria-hidden="true" />
+          </button>
+        </span>
       </section>
-    </div>
+
+      <section className="student-dashboard-section" aria-labelledby="teacher-dashboard-links-title">
+        <h2 id="teacher-dashboard-links-title">Öğretmen menüsü</h2>
+        <div className="student-dashboard-links tarhan-teacher-dashboard-links">
+          {menuItems.map(({title, detail, tab, taskFilter, Icon, tone}) => (
+            <button
+              key={title}
+              type="button"
+              className="student-dashboard-link-card"
+              onClick={() => onNavigateTab(tab, taskFilter)}
+            >
+              <span className={`student-link-icon ${tone}`}><Icon aria-hidden="true" /></span>
+              <span className="student-link-copy">
+                <strong>{title}</strong>
+                <span>{detail}</span>
+              </span>
+              <ArrowUpRight aria-hidden="true" className="student-link-arrow" />
+            </button>
+          ))}
+        </div>
+      </section>
+    </section>
   );
 };

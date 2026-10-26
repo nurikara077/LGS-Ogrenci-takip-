@@ -6,7 +6,6 @@ import {
   Filter, 
   Plus, 
   ChevronRight, 
-  Calendar, 
   Phone, 
   Check, 
   X,
@@ -18,10 +17,9 @@ import {
 
 interface StudentListProps {
   onSelectStudent: (studentId: string) => void;
-  onOpenPlannerForStudent: (studentId: string) => void;
 }
 
-export const StudentList: React.FC<StudentListProps> = ({ onSelectStudent, onOpenPlannerForStudent }) => {
+export const StudentList: React.FC<StudentListProps> = ({ onSelectStudent }) => {
   const { 
     currentUser,
     studentProfiles, 
@@ -260,15 +258,6 @@ export const StudentList: React.FC<StudentListProps> = ({ onSelectStudent, onOpe
                     </div>
 
                     <div className="flex flex-col gap-2" onClick={(e) => e.stopPropagation()}>
-                      {currentUser.role === 'TEACHER' && (
-                        <button
-                          onClick={() => onOpenPlannerForStudent(student.id)}
-                          className="w-full px-3 py-2 bg-slate-100 hover:bg-blue-50 hover:text-blue-700 text-slate-700 text-xs font-semibold rounded-lg transition-colors inline-flex items-center justify-center gap-1"
-                        >
-                          <Calendar className="w-3.5 h-3.5" />
-                          Ödev Planla
-                        </button>
-                      )}
                       <button
                         onClick={() => onSelectStudent(student.id)}
                         className="w-full px-3 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold rounded-lg transition-colors inline-flex items-center justify-center gap-1"
@@ -329,16 +318,7 @@ export const StudentList: React.FC<StudentListProps> = ({ onSelectStudent, onOpe
                         )}
                       </td>
 
-                      <td className="py-4 px-6 text-right space-x-2" onClick={(e) => e.stopPropagation()}>
-                        {currentUser.role === 'TEACHER' && (
-                          <button
-                            onClick={() => onOpenPlannerForStudent(student.id)}
-                            className="px-3 py-1.5 bg-slate-100 hover:bg-blue-50 hover:text-blue-700 text-slate-700 text-xs font-semibold rounded-lg transition-colors inline-flex items-center gap-1"
-                          >
-                            <Calendar className="w-3.5 h-3.5" />
-                            Ödev Planla
-                          </button>
-                        )}
+                      <td className="py-4 px-6 text-right" onClick={(e) => e.stopPropagation()}>
                         <button
                           onClick={() => onSelectStudent(student.id)}
                           className="px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold rounded-lg transition-colors inline-flex items-center gap-1"

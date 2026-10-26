@@ -4,6 +4,8 @@ import {
   AlertTriangle, 
   ArrowUpRight
 } from 'lucide-react';
+import { getLocalToday } from '../../utils/dateUtils';
+import {filterTeacherReportData, getTeacherReportStudentSummary} from '../../utils/teacherReportFilters';
 
 interface TeacherReportsProps {
   onSelectStudent: (studentId: string) => void;
@@ -16,10 +18,10 @@ export const TeacherReports: React.FC<TeacherReportsProps> = ({ onSelectStudent 
     dailyTasks, 
     studyRecords, 
     subjects, 
-    getStudentSummary,
     currentUser,
     getTeacherStudents,
     getTeacherVisibleTasks,
+    getTeacherClasses,
   } = useApp();
 
   const [timeRange, setTimeRange] = useState<'daily' | 'weekly' | 'monthly'>('weekly');
@@ -34,27 +36,34 @@ export const TeacherReports: React.FC<TeacherReportsProps> = ({ onSelectStudent 
   const visibleStudyRecords = currentUser.role === 'TEACHER'
     ? studyRecords.filter((record) => visibleStudentIds.has(record.studentId))
     : studyRecords;
+  const teacherClasses = currentUser.role === 'TEACHER' ? getTeacherClasses(currentUser.id) : [];
+  const today = getLocalToday();
+  const {filteredStudents, filteredTasks, filteredStudyRecords, overdueTasks} = filterTeacherReportData({
+    students: visibleStudents,
+    tasks: visibleTasks,
+    studyRecords: visibleStudyRecords,
+    selectedClass,
+    timeRange,
+    today,
+  });
 
-  // Overall calculations
-  const totalPlannedQuestions = visibleTasks.reduce((s, t) => s + (t.targetQuestionCount || 0), 0);
-  const totalActualQuestions = visibleStudyRecords.reduce((s, r) => s + r.actualQuestionCount, 0);
-  const overallQuestionRate = totalPlannedQuestions > 0 
-    ? Math.round((totalActualQuestions / totalPlannedQuestions) * 100) 
+  const totalPlannedQuestions = filteredTasks.reduce((s, t) => s + (t.targetQuestionCount || 0), 0);
+  const totalActualQuestions = filteredStudyRecords.reduce((s, r) => s + r.actualQuestionCount, 0);
+  const overallQuestionRate = totalPlannedQuestions > 0
+    ? Math.round((totalActualQuestions / totalPlannedQuestions) * 100)
     : 0;
 
-  const totalPlannedMinutes = visibleTasks.reduce((s, t) => s + (t.targetDurationMinutes || 0), 0);
-  const totalActualMinutes = visibleStudyRecords.reduce((s, r) => s + r.actualDurationMinutes, 0);
-  const overallTimeRate = totalPlannedMinutes > 0 
-    ? Math.round((totalActualMinutes / totalPlannedMinutes) * 100) 
+  const totalPlannedMinutes = filteredTasks.reduce((s, t) => s + (t.targetDurationMinutes || 0), 0);
+  const totalActualMinutes = filteredStudyRecords.reduce((s, r) => s + r.actualDurationMinutes, 0);
+  const overallTimeRate = totalPlannedMinutes > 0
+    ? Math.round((totalActualMinutes / totalPlannedMinutes) * 100)
     : 0;
 
-  const completedTasksCount = visibleTasks.filter((t) => t.isCompleted).length;
-  const overallTaskRate = visibleTasks.length > 0
-    ? Math.round((completedTasksCount / visibleTasks.length) * 100)
+  const completedTasksCount = filteredTasks.filter((t) => t.isCompleted).length;
+  const overallTaskRate = filteredTasks.length > 0
+    ? Math.round((completedTasksCount / filteredTasks.length) * 100)
     : 0;
 
-  // Overdue incomplete tasks
-  const overdueTasks = visibleTasks.filter((t) => !t.isCompleted && t.taskDate <= '2026-09-01');
   const questionDataMessage = totalPlannedQuestions === 0
     ? 'Henüz hedef tanımlanmamış'
     : totalActualQuestions === 0
@@ -72,8 +81,25 @@ export const TeacherReports: React.FC<TeacherReportsProps> = ({ onSelectStudent 
           </p>
         </div>
 
-        {/* Time Filter Pills */}
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 flex-wrap justify-end">
+          {teacherClasses.length > 0 && (
+            <label className="flex items-center gap-2 text-xs font-medium text-slate-600">
+              <span className="sr-only">Sınıf filtresi</span>
+              <select
+                aria-label="Sınıf filtresi"
+                value={selectedClass}
+                onChange={(event) => setSelectedClass(event.target.value)}
+                className="rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-2 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500"
+              >
+                <option value="ALL">Tüm sınıflar</option>
+                {teacherClasses.map((classItem) => (
+                  <option key={classItem.id} value={classItem.id}>{classItem.name}</option>
+                ))}
+              </select>
+            </label>
+          )}
+
+          {/* Time Filter Pills */}
           <div className="bg-slate-100 p-1 rounded-xl flex items-center gap-1 text-xs font-semibold">
             <button
               onClick={() => setTimeRange('daily')}
@@ -177,7 +203,7 @@ export const TeacherReports: React.FC<TeacherReportsProps> = ({ onSelectStudent 
               <span className="text-xs text-slate-400 ml-1">tamamlanan</span>
             </div>
             <div className="text-right">
-              <span className="text-sm font-semibold text-slate-500">Toplam: {visibleTasks.length}</span>
+              <span className="text-sm font-semibold text-slate-500">Toplam: {filteredTasks.length}</span>
             </div>
           </div>
           <div className="w-full bg-slate-100 h-2 rounded-full overflow-hidden">
@@ -201,9 +227,9 @@ export const TeacherReports: React.FC<TeacherReportsProps> = ({ onSelectStudent 
           </div>
 
           <div className="divide-y divide-slate-100">
-            {visibleStudents.map((student) => {
+            {filteredStudents.map((student) => {
               const user = users.find((u) => u.id === student.userId);
-              const summary = getStudentSummary(student.id);
+              const summary = getTeacherReportStudentSummary(student.id, filteredTasks, filteredStudyRecords);
 
               return (
                 <div
