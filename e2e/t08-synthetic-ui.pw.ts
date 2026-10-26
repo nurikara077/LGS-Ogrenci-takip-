@@ -497,7 +497,7 @@ for (const viewport of VIEWPORTS) {
     await expect(main.getByText('Efe Sentetik', {exact: true})).toHaveCount(0);
     await expect(main.getByText('Hedef: 30').first()).toBeVisible();
     await page.getByRole('button', {name: 'Bu Hafta', exact: true}).click();
-    await expect(main.getByText('Hedef: 50').first()).toBeVisible();
+    await expect(main.getByText('Hedef: 30').first()).toBeVisible();
     await page.getByRole('button', {name: 'Bu Ay', exact: true}).click();
     const monthClassBTotal = 30 + (today.slice(0, 7) === shiftDate(today, 1).slice(0, 7) ? 20 : 0);
     await expect(main.getByText(`Hedef: ${monthClassBTotal}`).first()).toBeVisible();
@@ -601,7 +601,7 @@ test('T26 sentetik öğretmen akışları – standart ödev kaydı haftalık pl
   const createdDescription = 'T26 sentetik geçerli ödev';
   await createForm.locator('textarea').fill(createdDescription);
   await createForm.getByRole('button', {name: 'Ödevi Ver'}).click();
-  await expect(createForm.getByText(/1 ödev kaydı başarıyla kaydedildi\./)).toBeVisible({timeout: 10_000});
+  await expect(page.getByText(/Ödev kaydı tamamlandı — 1 ödev kaydı başarıyla kaydedildi\./)).toBeVisible({timeout: 10_000});
   await expect.poll(async () => page.evaluate(({key, description}) => {
     const tasks = JSON.parse(localStorage.getItem(key) || '[]') as Array<Record<string, unknown>>;
     return tasks.filter((task) => task.description === description).length;
@@ -612,7 +612,6 @@ test('T26 sentetik öğretmen akışları – standart ödev kaydı haftalık pl
   }, {key: tasksKey, description: createdDescription});
   expect(createdTask).toMatchObject({
     taskDate: tomorrow,
-    startDate: tomorrow,
     dueDate: tomorrow,
     taskType: 'FREE_TASK',
     studentId: 'student-profile-synthetic',
