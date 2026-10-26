@@ -1,10 +1,11 @@
-import React, { useMemo, useState } from 'react';
+import React, { useState } from 'react';
 import { useApp } from '../../context/AppContext';
 import { 
   AlertTriangle, 
   ArrowUpRight
 } from 'lucide-react';
 import { getLocalToday } from '../../utils/dateUtils';
+import {filterTeacherReportData, getTeacherReportStudentSummary} from '../../utils/teacherReportFilters';
 
 interface TeacherReportsProps {
   onSelectStudent: (studentId: string) => void;
@@ -17,7 +18,6 @@ export const TeacherReports: React.FC<TeacherReportsProps> = ({ onSelectStudent 
     dailyTasks, 
     studyRecords, 
     subjects, 
-    getStudentSummary,
     currentUser,
     getTeacherStudents,
     getTeacherVisibleTasks,
@@ -38,35 +38,14 @@ export const TeacherReports: React.FC<TeacherReportsProps> = ({ onSelectStudent 
     : studyRecords;
   const teacherClasses = currentUser.role === 'TEACHER' ? getTeacherClasses(currentUser.id) : [];
   const today = getLocalToday();
-
-  const matchesRange = (value: string) => {
-    if (timeRange === 'daily') return value === today;
-
-    const current = new Date(`${today}T12:00:00Z`);
-    const target = new Date(`${value}T12:00:00Z`);
-    const diffDays = Math.floor((current.getTime() - target.getTime()) / 86400000);
-
-    if (timeRange === 'weekly') {
-      return diffDays >= 0 && diffDays <= 6;
-    }
-
-    return (
-      target.getFullYear() === current.getFullYear()
-      && target.getMonth() === current.getMonth()
-    );
-  };
-
-  const filteredStudents = selectedClass === 'ALL'
-    ? visibleStudents
-    : visibleStudents.filter((student) => student.classId === selectedClass);
-  const filteredStudentIds = new Set(filteredStudents.map((student) => student.id));
-  const filteredTasks = (selectedClass === 'ALL' ? visibleTasks : visibleTasks.filter((task) => filteredStudentIds.has(task.studentId)))
-    .filter((task) => matchesRange(task.taskDate || task.startDate || task.dueDate || today));
-  const filteredStudyRecords = (selectedClass === 'ALL' ? visibleStudyRecords : visibleStudyRecords.filter((record) => filteredStudentIds.has(record.studentId)))
-    .filter((record) => {
-      const recordDate = record.recordDate || record.completedAt?.slice(0, 10) || today;
-      return matchesRange(recordDate);
-    });
+  const {filteredStudents, filteredTasks, filteredStudyRecords, overdueTasks} = filterTeacherReportData({
+    students: visibleStudents,
+    tasks: visibleTasks,
+    studyRecords: visibleStudyRecords,
+    selectedClass,
+    timeRange,
+    today,
+  });
 
   const totalPlannedQuestions = filteredTasks.reduce((s, t) => s + (t.targetQuestionCount || 0), 0);
   const totalActualQuestions = filteredStudyRecords.reduce((s, r) => s + r.actualQuestionCount, 0);
@@ -85,7 +64,6 @@ export const TeacherReports: React.FC<TeacherReportsProps> = ({ onSelectStudent 
     ? Math.round((completedTasksCount / filteredTasks.length) * 100)
     : 0;
 
-  const overdueTasks = filteredTasks.filter((t) => !t.isCompleted && (t.taskDate || t.dueDate || today) <= today);
   const questionDataMessage = totalPlannedQuestions === 0
     ? 'Henüz hedef tanımlanmamış'
     : totalActualQuestions === 0
@@ -225,7 +203,7 @@ export const TeacherReports: React.FC<TeacherReportsProps> = ({ onSelectStudent 
               <span className="text-xs text-slate-400 ml-1">tamamlanan</span>
             </div>
             <div className="text-right">
-              <span className="text-sm font-semibold text-slate-500">Toplam: {visibleTasks.length}</span>
+              <span className="text-sm font-semibold text-slate-500">Toplam: {filteredTasks.length}</span>
             </div>
           </div>
           <div className="w-full bg-slate-100 h-2 rounded-full overflow-hidden">
@@ -251,7 +229,7 @@ export const TeacherReports: React.FC<TeacherReportsProps> = ({ onSelectStudent 
           <div className="divide-y divide-slate-100">
             {filteredStudents.map((student) => {
               const user = users.find((u) => u.id === student.userId);
-              const summary = getStudentSummary(student.id);
+              const summary = getTeacherReportStudentSummary(student.id, filteredTasks, filteredStudyRecords);
 
               return (
                 <div

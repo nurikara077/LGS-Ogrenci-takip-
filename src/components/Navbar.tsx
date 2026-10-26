@@ -66,7 +66,7 @@ export const Navbar: React.FC<NavbarProps> = ({ activeTab, onBack, onOpenNotific
               </button>
             )}
 
-            {onOpenTeacherPlanner && (
+            {currentUser.role === 'TEACHER' && onOpenTeacherPlanner && (
               <button
                 type="button"
                 onClick={onOpenTeacherPlanner}
