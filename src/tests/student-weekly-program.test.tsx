@@ -76,4 +76,39 @@ describe('student weekly program page progress', () => {
     expect(html).not.toContain('Sayfa ilerlemesi %11,1');
     expect(html).toContain('Gerçekleşen:</span> 0 Soru • 0 dk');
   });
+
+  it('shows same-day page homework in the weekly program and excludes another student', () => {
+    const today = getLocalToday();
+    state.value = {
+      currentUser: {id: 'student-user', fullName: 'Test Öğrenci', role: 'STUDENT'},
+      studentProfiles: [{id: 'student-1', userId: 'student-user'}],
+      dailyTasks: [
+        {
+          id: 'same-day-task', studentId: 'student-1', teacherId: 'teacher-1', subjectId: 'math',
+          taskDate: today, startDate: today, dueDate: today, taskType: 'PAGE_TARGET',
+          startPage: 31, endPage: 32, description: 'Aynı gün sayfa ödevi', isCompleted: false, createdAt: '',
+        },
+        {
+          id: 'other-student-task', studentId: 'student-2', teacherId: 'teacher-1', subjectId: 'math',
+          taskDate: today, startDate: today, dueDate: today, taskType: 'PAGE_TARGET',
+          startPage: 41, endPage: 42, description: 'Başka öğrenci ödevi', isCompleted: false, createdAt: '',
+        },
+      ],
+      studyRecords: [],
+      subjects: [],
+      resources: [],
+      getTaskRealization: () => ({
+        pagePercent: 0,
+        questionDisplayText: '%0',
+        solvedPages: [],
+        verificationStatus: 'PENDING',
+        status: 'PLANNED',
+        statusColor: {badgeBg: '', badgeText: '', badgeBorder: '', dotColor: ''},
+      }),
+    };
+    const html = renderToStaticMarkup(<StudentWeeklyProgram />);
+
+    expect(html).toContain('Sayfa 31 - 32');
+    expect(html).not.toContain('Sayfa 41 - 42');
+  });
 });

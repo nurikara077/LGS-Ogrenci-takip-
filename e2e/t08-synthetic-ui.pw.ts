@@ -497,7 +497,7 @@ for (const viewport of VIEWPORTS) {
     await expect(main.getByText('Efe Sentetik', {exact: true})).toHaveCount(0);
     await expect(main.getByText('Hedef: 30').first()).toBeVisible();
     await page.getByRole('button', {name: 'Bu Hafta', exact: true}).click();
-    await expect(main.getByText('Hedef: 30').first()).toBeVisible();
+    await expect(main.getByText('Hedef: 50').first()).toBeVisible();
     await page.getByRole('button', {name: 'Bu Ay', exact: true}).click();
     const monthClassBTotal = 30 + (today.slice(0, 7) === shiftDate(today, 1).slice(0, 7) ? 20 : 0);
     await expect(main.getByText(`Hedef: ${monthClassBTotal}`).first()).toBeVisible();
@@ -639,11 +639,11 @@ test('T26 sentetik öğretmen akışları – standart ödev kaydı haftalık pl
   const dayColumn = createdTaskTitle.locator('xpath=ancestor::div[contains(@class,"min-h-")][1]');
   await expect(dayColumn.getByText(weekday(tomorrow), {exact: true})).toBeVisible();
   await expect(planner.locator('select').first()).toHaveValue('student-profile-synthetic');
-  await expect(planner.getByRole('button', {name: 'Akıllı Dağıtıcı'})).toBeVisible();
-  await expect(planner.getByRole('button', {name: 'Görev Ekle'}).first()).toBeVisible();
+  await expect(planner.getByRole('button', {name: 'Akıllı Dağıtıcı'})).toHaveCount(0);
+  await expect(planner.getByRole('button', {name: 'Görev Ekle'})).toHaveCount(0);
   await expect(planner.getByRole('heading', {name: 'Yeni Ödev Ver'})).toHaveCount(0);
-  await expect(planner.getByTitle('Düzenle').first()).toBeVisible();
-  await expect(planner.getByTitle('Sil').first()).toBeVisible();
+  await expect(planner.getByTitle('Düzenle')).toHaveCount(0);
+  await expect(planner.getByTitle('Sil')).toHaveCount(0);
   const plannerTaskCount = await page.evaluate((key) =>
     (JSON.parse(localStorage.getItem(key) || '[]') as unknown[]).length, tasksKey);
   expect(plannerTaskCount).toBe(initialCount + 1);

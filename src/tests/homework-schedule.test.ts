@@ -39,7 +39,9 @@ describe('homework daily page distribution', () => {
     expect(schedule.reduce((sum,day)=>sum+day.pageCount,0)).toBe(11);
   });
   it('does not schedule on an explicit same-day or earlier control date', () => {
-    expect(distributeHomework(task({dueDate:'2026-10-05'}))).toEqual([]);
+    expect(distributeHomework(task({dueDate:'2026-10-05'}))).toEqual([
+      {date:'2026-10-05',startPage:10,endPage:30,pageCount:21},
+    ]);
     expect(distributeHomework(task({dueDate:'2026-10-04'}))).toEqual([]);
   });
   it('retains undated single-day homework and handles less than three pages', () => {

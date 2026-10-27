@@ -27,15 +27,15 @@ describe('teacher report class and date filters', () => {
       timeRange: 'daily' as const,
       expectedTasks: ['a-today'],
       expectedRecords: ['a-today-record'],
-      expectedOverdue: ['a-today', 'a-old'],
+      expectedOverdue: ['a-old'],
     },
     {
       name: 'weekly class filter',
       selectedClass: 'class-a',
       timeRange: 'weekly' as const,
-      expectedTasks: ['a-today', 'a-week'],
-      expectedRecords: ['a-today-record', 'a-week-record'],
-      expectedOverdue: ['a-today', 'a-old'],
+      expectedTasks: ['a-today'],
+      expectedRecords: ['a-today-record'],
+      expectedOverdue: ['a-old'],
     },
     {
       name: 'monthly different class filter',
@@ -43,7 +43,7 @@ describe('teacher report class and date filters', () => {
       timeRange: 'monthly' as const,
       expectedTasks: ['b-today'],
       expectedRecords: ['b-today-record'],
-      expectedOverdue: ['b-today'],
+      expectedOverdue: [],
     },
     {
       name: 'monthly all-classes filter',
@@ -51,7 +51,7 @@ describe('teacher report class and date filters', () => {
       timeRange: 'monthly' as const,
       expectedTasks: ['a-today', 'a-week', 'a-old', 'b-today'],
       expectedRecords: ['a-today-record', 'a-week-record', 'a-old-record', 'b-today-record'],
-      expectedOverdue: ['a-today', 'a-old', 'b-today'],
+      expectedOverdue: ['a-old'],
     },
   ])('$name applies the same scope to task and study data', ({
     selectedClass,
@@ -89,9 +89,9 @@ describe('teacher report class and date filters', () => {
     const summary = getTeacherReportStudentSummary('student-a', filteredTasks, filteredStudyRecords);
 
     expect(summary).toMatchObject({
-      plannedQuestions: 30,
-      actualQuestions: 15,
-      actualMinutes: 45,
+      plannedQuestions: 10,
+      actualQuestions: 5,
+      actualMinutes: 15,
       questionSuccessRate: 50,
     });
   });

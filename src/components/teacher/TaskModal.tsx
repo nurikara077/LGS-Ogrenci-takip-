@@ -19,9 +19,6 @@ interface TaskModalProps {
   onClose: () => void;
   selectedStudentId: string;
   onStudentChange?: (studentId: string) => void;
-  /** Retained for callers that open the modal from the weekly planner. */
-  defaultDayOfWeek?: 'Pazartesi' | 'Salı' | 'Çarşamba' | 'Perşembe' | 'Cuma' | 'Cumartesi' | 'Pazar';
-  defaultDate?: string;
   editTask?: DailyTask | null;
 }
 
@@ -164,9 +161,9 @@ export const TaskModal: React.FC<TaskModalProps> = ({
       setDescription('');
       setErrorMessage('');
       setSuccessMessage('');
-      const today = getLocalToday();
-      setTaskDate(today);
-      setDueDate(today);
+      const initialDate = getLocalToday();
+      setTaskDate(initialDate);
+      setDueDate(initialDate);
       setSelectedStudentIds(selectedStudentId ? [selectedStudentId] : []);
       const initialStudent = studentProfiles.find((student) => student.id === selectedStudentId);
       setSelectedClassId(initialStudent?.classId || (selectedStudentId && !initialStudent?.classId ? 'INDEPENDENT' : ''));
@@ -205,8 +202,6 @@ export const TaskModal: React.FC<TaskModalProps> = ({
       }
     }
   }, [editTask, isOpen]);
-
-  if (!isOpen) return null;
 
   const filteredTopics = resourceTopics.filter((t) => t.resourceId === resourceId);
   const selectedTopic = filteredTopics.find((topic) => topic.id === resourceTopicId);
@@ -334,6 +329,8 @@ export const TaskModal: React.FC<TaskModalProps> = ({
     resourceId,
     subjectId,
   ]);
+
+  if (!isOpen) return null;
 
   const handleTopicChange = (tId: string) => {
     setResourceTopicId(tId);

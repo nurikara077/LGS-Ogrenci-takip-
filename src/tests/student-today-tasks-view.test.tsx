@@ -9,7 +9,10 @@ import {StudentTodayTasksView} from '../components/student/StudentTodayTasksView
 
 afterEach(() => vi.useRealTimers());
 
-function setup(studentProfiles = [{id: 'student', userId: 'student-user'}]) {
+function setup(
+  studentProfiles = [{id: 'student', userId: 'student-user'}],
+  additionalTasks: Array<Record<string, unknown>> = [],
+) {
   vi.useFakeTimers();
   vi.setSystemTime(new Date('2026-10-06T12:00:00'));
   state.value = {
@@ -33,6 +36,7 @@ function setup(studentProfiles = [{id: 'student', userId: 'student-user'}]) {
         id: 'fallback-student', studentId: 'sp-mehmet', subjectId: 'science', taskDate: '2026-10-06',
         description: 'Başka öğrencinin görevi', isCompleted: false,
       },
+      ...additionalTasks,
     ],
     resources: [{
       id: 'book', subjectId: 'science', title: 'Fen Kitabı', publisher: 'Tarhan',
@@ -86,5 +90,24 @@ describe('student today tasks view', () => {
 
     expect(html).toContain('Günlük Hedef Yapıldı');
     expect(html).toContain('3/3 sayfa');
+  });
+
+  it('shows same-day page homework for the signed-in student only', () => {
+    setup(undefined, [
+      {
+        id: 'same-day-pages', studentId: 'student', subjectId: 'science', resourceId: 'book',
+        taskDate: '2026-10-06', startDate: '2026-10-06', dueDate: '2026-10-06',
+        startPage: 31, endPage: 32, description: 'Aynı gün sayfa ödevi', isCompleted: false,
+      },
+      {
+        id: 'other-same-day-pages', studentId: 'sp-mehmet', subjectId: 'science', resourceId: 'book',
+        taskDate: '2026-10-06', startDate: '2026-10-06', dueDate: '2026-10-06',
+        startPage: 40, endPage: 41, description: 'Başka öğrencinin aynı gün ödevi', isCompleted: false,
+      },
+    ]);
+    const html = renderToStaticMarkup(<StudentTodayTasksView />);
+
+    expect(html).toContain('Bugünün hedefi: Sayfa 31 - 32');
+    expect(html).not.toContain('Bugünün hedefi: Sayfa 40 - 41');
   });
 });

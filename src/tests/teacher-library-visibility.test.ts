@@ -434,7 +434,7 @@ describe('teacher library resource visibility', () => {
     );
 
     expect(studentDetail).toContain('canTeacherAssignResourceToStudent(teacherLibraryAccess, resourceId, student.id)');
-    expect(weeklyPlanner).toContain('canTeacherAssignResourceToStudent(teacherLibraryAccess, resource.id, selectedStudentId)');
+    expect(weeklyPlanner).toContain('canTeacherAccessTask(currentUser.id, t.id)');
     expect(taskModal).toContain('resourceIdsAvailableForTargets');
     expect(taskList).toContain('getTeacherVisibleTasks(currentUser.id)');
     expect(reports).toContain('getTeacherVisibleTasks(currentUser.id)');

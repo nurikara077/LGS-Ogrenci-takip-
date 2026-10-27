@@ -108,6 +108,7 @@ import {
 interface AppContextType {
   isAuthenticated: boolean;
   isRestoringSession: boolean;
+  loginNotice: string | null;
   hasSessionPreview: boolean;
   currentUser: User;
   login: (email: string, password?: string, userId?: string) => Promise<{ success: boolean; message?: string; mustChangePassword?: boolean }>;
@@ -1195,6 +1196,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   });
 
   const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const [loginNotice, setLoginNotice] = useState<string | null>(null);
   const [isRestoringSession, setIsRestoringSession] = useState(true);
   const [verifiedUser, setVerifiedUser] = useState<User>();
   const sessionGeneration = useRef(new SessionGeneration());
@@ -1703,13 +1705,20 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const restore = async () => {
       setIsRestoringSession(true);
       const generation = sessionGeneration.current.next();
+      const hadStoredSession = localStorage.getItem(`${STORAGE_KEY}_isAuthenticated`) === 'true'
+        && !!localStorage.getItem(`${STORAGE_KEY}_currentUserId`);
       try {
         const response = await fetch('/api/auth', {method: 'POST', credentials: 'same-origin',
           headers: {'Content-Type': 'application/json'}, body: JSON.stringify({action: 'restore-session'})});
         const payload = await readApiPayload(response);
         if (disposed || !sessionGeneration.current.current(generation)) return;
         if (response.ok && payload.success && payload.user && payload.user.isActive !== false) acceptSession(payload.user);
-        else if (response.status === 401) { resetSessionView(); clearStoredSession(); }
+        else if (response.status === 401) {
+          const expiredSession = hadStoredSession && payload.error === 'Oturum süresi dolmuş.';
+          resetSessionView();
+          clearStoredSession();
+          setLoginNotice(expiredSession ? 'Oturumunuz sona erdi. Lütfen tekrar giriş yapın.' : null);
+        }
         else throw new Error('Oturum do\u011frulanamad\u0131.');
       } catch {
         if (!disposed && sessionGeneration.current.current(generation)) resetSessionView();
@@ -4412,6 +4421,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const login = async (email: string, password?: string, userId?: string) => {
+    setLoginNotice(null);
     if (!password) {
       return { success: false, message: 'Parola zorunludur.' };
     }
@@ -4496,6 +4506,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const logout = () => {
+    setLoginNotice(null);
     resetSessionView(); clearStoredSession();
     logoutPending.current = (async () => {
       try {
@@ -5255,6 +5266,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       value={{
         isAuthenticated,
         isRestoringSession,
+        loginNotice,
         hasSessionPreview: !!readLocalBootstrapScopeKey() && !!readStoredSupabaseSnapshot(readLocalBootstrapScopeKey()),
         currentUser,
         login,

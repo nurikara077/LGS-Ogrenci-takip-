@@ -31,7 +31,7 @@ export const TeacherReports: React.FC<TeacherReportsProps> = ({ onSelectStudent 
     : studentProfiles;
   const visibleStudentIds = new Set(visibleStudents.map((student) => student.id));
   const visibleTasks = currentUser.role === 'TEACHER'
-    ? getTeacherVisibleTasks(currentUser.id)
+    ? getTeacherVisibleTasks(currentUser.id).filter((task) => visibleStudentIds.has(task.studentId))
     : dailyTasks;
   const visibleStudyRecords = currentUser.role === 'TEACHER'
     ? studyRecords.filter((record) => visibleStudentIds.has(record.studentId))
@@ -86,6 +86,7 @@ export const TeacherReports: React.FC<TeacherReportsProps> = ({ onSelectStudent 
             <label className="flex items-center gap-2 text-xs font-medium text-slate-600">
               <span className="sr-only">Sınıf filtresi</span>
               <select
+                id="teacher-report-class-filter"
                 aria-label="Sınıf filtresi"
                 value={selectedClass}
                 onChange={(event) => setSelectedClass(event.target.value)}

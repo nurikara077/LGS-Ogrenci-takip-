@@ -5,7 +5,7 @@ export type TeacherReportTimeRange = 'daily' | 'weekly' | 'monthly';
 type ReportStudent = Pick<StudentProfile, 'id' | 'classId'>
   & Partial<Pick<StudentProfile, 'userId'>>;
 type ReportTask = Pick<DailyTask, 'id' | 'studentId' | 'taskDate' | 'startDate' | 'dueDate' | 'isCompleted'>
-  & Partial<Pick<DailyTask, 'targetQuestionCount' | 'targetDurationMinutes' | 'subjectId' | 'dayOfWeek' | 'description'>>;
+  & Partial<Pick<DailyTask, 'targetQuestionCount' | 'targetDurationMinutes' | 'subjectId' | 'dayOfWeek' | 'description' | 'verificationStatus'>>;
 type ReportStudyRecord = Pick<StudyRecord, 'studentId' | 'recordDate'>
   & Partial<Pick<StudyRecord, 'id' | 'actualQuestionCount' | 'actualDurationMinutes'>>
   & {completedAt?: string};
@@ -26,16 +26,18 @@ interface FilterTeacherReportDataOptions<
 function matchesTimeRange(value: string, timeRange: TeacherReportTimeRange, today: string): boolean {
   if (timeRange === 'daily') return value === today;
 
-  const current = new Date(`${today}T12:00:00Z`);
-  const target = new Date(`${value}T12:00:00Z`);
-  const diffDays = Math.floor((current.getTime() - target.getTime()) / 86400000);
-
   if (timeRange === 'weekly') {
-    return diffDays >= 0 && diffDays <= 6;
+    const current = new Date(`${today}T12:00:00Z`);
+    const dayOfWeek = current.getUTCDay();
+    const daysSinceMonday = (dayOfWeek + 6) % 7;
+    current.setUTCDate(current.getUTCDate() - daysSinceMonday);
+    const weekStart = current.toISOString().slice(0, 10);
+    current.setUTCDate(current.getUTCDate() + 6);
+    const weekEnd = current.toISOString().slice(0, 10);
+    return value >= weekStart && value <= weekEnd;
   }
 
-  return target.getFullYear() === current.getFullYear()
-    && target.getMonth() === current.getMonth();
+  return value.slice(0, 7) === today.slice(0, 7);
 }
 
 export function filterTeacherReportData<
@@ -67,7 +69,9 @@ export function filterTeacherReportData<
     matchesTimeRange(record.recordDate || record.completedAt?.slice(0, 10) || today, timeRange, today)
   ));
   const overdueTasks = classTasks.filter((task) => (
-    !task.isCompleted && (task.taskDate || task.dueDate || today) <= today
+    !task.isCompleted
+    && task.verificationStatus !== 'VERIFIED'
+    && (task.dueDate || task.taskDate || today) < today
   ));
 
   return {filteredStudents, filteredTasks, filteredStudyRecords, overdueTasks};

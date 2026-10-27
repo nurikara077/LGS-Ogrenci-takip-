@@ -115,12 +115,13 @@ describe('task creation regression contract', () => {
     expect(taskModal).not.toContain('canTeacherAccessResource(');
   });
 
-  it('omits fake weekly plan ids while preserving persisted plan ids', () => {
+  it('keeps task creation in the standard flow and weekly planning read-only', () => {
+    const weeklyPlanner = readFileSync(resolve(process.cwd(), 'src/components/teacher/WeeklyPlanner.tsx'), 'utf8');
     expect(taskModal).not.toContain('wp-${selectedStudentId}-week1');
     expect(taskModal).toContain('await addDailyTask({');
-    expect(appContext).toContain('weeklyPlans');
-    expect(readFileSync(resolve(process.cwd(), 'src/components/teacher/WeeklyPlanner.tsx'), 'utf8'))
-      .toContain('weeklyPlanId');
+    expect(weeklyPlanner).not.toContain('addDailyTask(');
+    expect(weeklyPlanner).not.toContain('copyDailyTask(');
+    expect(weeklyPlanner).not.toContain('weeklyPlanId');
   });
 
   it('persists study records before syncing CompletedPages and uses the local study date', () => {
