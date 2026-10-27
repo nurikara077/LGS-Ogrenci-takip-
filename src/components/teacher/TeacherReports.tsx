@@ -1,10 +1,11 @@
 import React, { useState } from 'react';
 import { useApp } from '../../context/AppContext';
-import { getLocalToday, getMondayOfWeek, shiftDate } from '../../utils/dateUtils';
 import { 
   AlertTriangle, 
   ArrowUpRight
 } from 'lucide-react';
+import { getLocalToday } from '../../utils/dateUtils';
+import {filterTeacherReportData, getTeacherReportStudentSummary} from '../../utils/teacherReportFilters';
 
 interface TeacherReportsProps {
   onSelectStudent: (studentId: string) => void;
@@ -17,71 +18,52 @@ export const TeacherReports: React.FC<TeacherReportsProps> = ({ onSelectStudent 
     dailyTasks, 
     studyRecords, 
     subjects, 
-    classes,
     currentUser,
     getTeacherStudents,
-    getTeacherClasses,
     getTeacherVisibleTasks,
+    getTeacherClasses,
   } = useApp();
 
   const [timeRange, setTimeRange] = useState<'daily' | 'weekly' | 'monthly'>('weekly');
   const [selectedClass, setSelectedClass] = useState<string>('ALL');
-  const scopedStudents = currentUser.role === 'TEACHER'
+  const visibleStudents = currentUser.role === 'TEACHER'
     ? getTeacherStudents(currentUser.id)
     : studentProfiles;
-  const availableClasses = currentUser.role === 'TEACHER'
-    ? getTeacherClasses(currentUser.id)
-    : classes;
-  const visibleStudents = selectedClass === 'ALL'
-    ? scopedStudents
-    : scopedStudents.filter((student) => student.classId === selectedClass);
   const visibleStudentIds = new Set(visibleStudents.map((student) => student.id));
-  const scopedTasks = currentUser.role === 'TEACHER'
-    ? getTeacherVisibleTasks(currentUser.id)
+  const visibleTasks = currentUser.role === 'TEACHER'
+    ? getTeacherVisibleTasks(currentUser.id).filter((task) => visibleStudentIds.has(task.studentId))
     : dailyTasks;
+  const visibleStudyRecords = currentUser.role === 'TEACHER'
+    ? studyRecords.filter((record) => visibleStudentIds.has(record.studentId))
+    : studyRecords;
+  const teacherClasses = currentUser.role === 'TEACHER' ? getTeacherClasses(currentUser.id) : [];
   const today = getLocalToday();
-  const rangeStart = timeRange === 'daily'
-    ? today
-    : timeRange === 'weekly'
-      ? getMondayOfWeek(today)
-      : `${today.slice(0, 7)}-01`;
-  const rangeEnd = timeRange === 'daily'
-    ? today
-    : timeRange === 'weekly'
-      ? shiftDate(rangeStart, 6)
-      : shiftDate(shiftDate(rangeStart, 31).slice(0, 7) + '-01', -1);
-  const isWithinRange = (date: string) => date >= rangeStart && date <= rangeEnd;
-  const visibleTasks = scopedTasks.filter((task) =>
-    visibleStudentIds.has(task.studentId) && isWithinRange(task.taskDate)
-  );
-  const visibleStudyRecords = studyRecords.filter((record) =>
-    visibleStudentIds.has(record.studentId) && isWithinRange(record.recordDate)
-  );
+  const {filteredStudents, filteredTasks, filteredStudyRecords, overdueTasks} = filterTeacherReportData({
+    students: visibleStudents,
+    tasks: visibleTasks,
+    studyRecords: visibleStudyRecords,
+    selectedClass,
+    timeRange,
+    today,
+  });
 
-  // Overall calculations
-  const totalPlannedQuestions = visibleTasks.reduce((s, t) => s + (t.targetQuestionCount || 0), 0);
-  const totalActualQuestions = visibleStudyRecords.reduce((s, r) => s + r.actualQuestionCount, 0);
-  const overallQuestionRate = totalPlannedQuestions > 0 
-    ? Math.round((totalActualQuestions / totalPlannedQuestions) * 100) 
+  const totalPlannedQuestions = filteredTasks.reduce((s, t) => s + (t.targetQuestionCount || 0), 0);
+  const totalActualQuestions = filteredStudyRecords.reduce((s, r) => s + r.actualQuestionCount, 0);
+  const overallQuestionRate = totalPlannedQuestions > 0
+    ? Math.round((totalActualQuestions / totalPlannedQuestions) * 100)
     : 0;
 
-  const totalPlannedMinutes = visibleTasks.reduce((s, t) => s + (t.targetDurationMinutes || 0), 0);
-  const totalActualMinutes = visibleStudyRecords.reduce((s, r) => s + r.actualDurationMinutes, 0);
-  const overallTimeRate = totalPlannedMinutes > 0 
-    ? Math.round((totalActualMinutes / totalPlannedMinutes) * 100) 
+  const totalPlannedMinutes = filteredTasks.reduce((s, t) => s + (t.targetDurationMinutes || 0), 0);
+  const totalActualMinutes = filteredStudyRecords.reduce((s, r) => s + r.actualDurationMinutes, 0);
+  const overallTimeRate = totalPlannedMinutes > 0
+    ? Math.round((totalActualMinutes / totalPlannedMinutes) * 100)
     : 0;
 
-  const completedTasksCount = visibleTasks.filter((t) => t.isCompleted).length;
-  const overallTaskRate = visibleTasks.length > 0
-    ? Math.round((completedTasksCount / visibleTasks.length) * 100)
+  const completedTasksCount = filteredTasks.filter((t) => t.isCompleted).length;
+  const overallTaskRate = filteredTasks.length > 0
+    ? Math.round((completedTasksCount / filteredTasks.length) * 100)
     : 0;
 
-  const overdueTasks = scopedTasks.filter((task) =>
-    visibleStudentIds.has(task.studentId)
-    && !task.isCompleted
-    && task.verificationStatus !== 'VERIFIED'
-    && (task.dueDate || task.taskDate) < today
-  );
   const questionDataMessage = totalPlannedQuestions === 0
     ? 'Henüz hedef tanımlanmamış'
     : totalActualQuestions === 0
@@ -99,8 +81,26 @@ export const TeacherReports: React.FC<TeacherReportsProps> = ({ onSelectStudent 
           </p>
         </div>
 
-        {/* Time Filter Pills */}
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 flex-wrap justify-end">
+          {teacherClasses.length > 0 && (
+            <label className="flex items-center gap-2 text-xs font-medium text-slate-600">
+              <span className="sr-only">Sınıf filtresi</span>
+              <select
+                id="teacher-report-class-filter"
+                aria-label="Sınıf filtresi"
+                value={selectedClass}
+                onChange={(event) => setSelectedClass(event.target.value)}
+                className="rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-2 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500"
+              >
+                <option value="ALL">Tüm sınıflar</option>
+                {teacherClasses.map((classItem) => (
+                  <option key={classItem.id} value={classItem.id}>{classItem.name}</option>
+                ))}
+              </select>
+            </label>
+          )}
+
+          {/* Time Filter Pills */}
           <div className="bg-slate-100 p-1 rounded-xl flex items-center gap-1 text-xs font-semibold">
             <button
               onClick={() => setTimeRange('daily')}
@@ -127,18 +127,6 @@ export const TeacherReports: React.FC<TeacherReportsProps> = ({ onSelectStudent 
               Bu Ay
             </button>
           </div>
-          <label className="sr-only" htmlFor="teacher-report-class-filter">Sınıf filtresi</label>
-          <select
-            id="teacher-report-class-filter"
-            value={selectedClass}
-            onChange={(event) => setSelectedClass(event.target.value)}
-            className="px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-700"
-          >
-            <option value="ALL">Tüm Sınıflar</option>
-            {availableClasses.map((classItem) => (
-              <option key={classItem.id} value={classItem.id}>{classItem.name}</option>
-            ))}
-          </select>
         </div>
       </div>
 
@@ -216,7 +204,7 @@ export const TeacherReports: React.FC<TeacherReportsProps> = ({ onSelectStudent 
               <span className="text-xs text-slate-400 ml-1">tamamlanan</span>
             </div>
             <div className="text-right">
-              <span className="text-sm font-semibold text-slate-500">Toplam: {visibleTasks.length}</span>
+              <span className="text-sm font-semibold text-slate-500">Toplam: {filteredTasks.length}</span>
             </div>
           </div>
           <div className="w-full bg-slate-100 h-2 rounded-full overflow-hidden">
@@ -240,26 +228,9 @@ export const TeacherReports: React.FC<TeacherReportsProps> = ({ onSelectStudent 
           </div>
 
           <div className="divide-y divide-slate-100">
-            {visibleStudents.map((student) => {
+            {filteredStudents.map((student) => {
               const user = users.find((u) => u.id === student.userId);
-              const studentTasks = visibleTasks.filter((task) => task.studentId === student.id);
-              const studentRecords = visibleStudyRecords.filter((record) => record.studentId === student.id);
-              const plannedQuestions = studentTasks.reduce((sum, task) => sum + (task.targetQuestionCount || 0), 0);
-              const actualQuestions = studentRecords.reduce((sum, record) => sum + record.actualQuestionCount, 0);
-              const actualMinutes = studentRecords.reduce((sum, record) => sum + record.actualDurationMinutes, 0);
-              const questionSuccessRate = plannedQuestions > 0
-                ? Math.round((actualQuestions / plannedQuestions) * 100)
-                : 0;
-              const displayQuestionSuccessRate = Math.min(100, questionSuccessRate);
-              const isQuestionOverTarget = plannedQuestions > 0 && actualQuestions > plannedQuestions;
-              const questionDisplayText = isQuestionOverTarget
-                ? '%100 Tamamlandı'
-                : plannedQuestions > 0 && actualQuestions === plannedQuestions
-                  ? '%100'
-                  : `%${questionSuccessRate}`;
-              const questionExtraBadgeText = isQuestionOverTarget
-                ? `+${actualQuestions - plannedQuestions} ekstra soru`
-                : undefined;
+              const summary = getTeacherReportStudentSummary(student.id, filteredTasks, filteredStudyRecords);
 
               return (
                 <div
@@ -276,32 +247,32 @@ export const TeacherReports: React.FC<TeacherReportsProps> = ({ onSelectStudent 
                     <div>
                       <div className="font-semibold text-slate-900 text-sm">{user?.fullName}</div>
                       <div className="text-xs text-slate-500">
-                        {plannedQuestions === 0
+                        {summary.plannedQuestions === 0
                           ? 'Henüz hedef tanımlanmamış'
-                          : actualQuestions === 0
+                          : summary.actualQuestions === 0
                             ? 'Henüz çalışma kaydı yok'
-                            : `${actualQuestions} / ${plannedQuestions} Soru • ${actualMinutes} dk`}
+                            : `${summary.actualQuestions} / ${summary.plannedQuestions} Soru • ${summary.actualMinutes} dk`}
                       </div>
                     </div>
                   </div>
 
                   <div className="flex items-center gap-4">
-                    {plannedQuestions > 0 && actualQuestions > 0 && (
+                    {summary.plannedQuestions > 0 && summary.actualQuestions > 0 && (
                       <div className="text-right">
                         <div className="text-xs font-bold text-slate-800 flex items-center justify-end gap-1">
-                          <span>{questionDisplayText} Soru</span>
-                          {isQuestionOverTarget && (
+                          <span>{summary.questionDisplayText} Soru</span>
+                          {summary.isQuestionOverTarget && (
                             <span className="text-[10px] text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded border border-emerald-200 font-bold">
-                              {questionExtraBadgeText}
+                              {summary.questionExtraBadgeText}
                             </span>
                           )}
                         </div>
                         <div className="w-24 bg-slate-100 h-1.5 rounded-full mt-1.5 overflow-hidden">
                           <div
                             className={`h-full rounded-full ${
-                              questionSuccessRate >= 80 ? 'bg-emerald-500' : 'bg-amber-500'
+                              summary.questionSuccessRate >= 80 ? 'bg-emerald-500' : 'bg-amber-500'
                             }`}
-                            style={{ width: `${displayQuestionSuccessRate}%` }}
+                            style={{ width: `${summary.displayQuestionSuccessRate}%` }}
                           />
                         </div>
                       </div>

@@ -20,7 +20,8 @@ describe('T04 weekly planning and task creation contracts', () => {
     expect(app).toContain("activeTab === 'teacher-task-create'");
     expect(app).toContain('<TaskModal isOpen fullScreen');
     expect(dashboard).toContain("onNavigateTab('teacher-task-create')");
-    expect(dashboard).toContain('student-homework-title">Ödev Ver');
+    expect(dashboard).toContain('student-homework-title">Ödevlerim');
+    expect(dashboard).toContain('<strong>Ödev Ver</strong>');
     expect(dashboard).not.toContain("title: 'Ödev Ver'");
     expect(dashboard).not.toContain("title: 'Ödev Planla'");
     expect(dashboard).not.toContain("title: 'Ödev Oluştur'");

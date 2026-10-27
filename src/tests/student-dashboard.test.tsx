@@ -188,22 +188,26 @@ describe('student dashboard', () => {
     expect(appSource).toMatch(/activeTab === 'student-completed'[\s\S]*?<StudentTasksView key="completed" initialFilter="COMPLETED" \/>/);
   });
 
-  it('renders live task metrics and the distinct PR #43 page summary for the signed-in student', () => {
+  it('renders task counts and verified homework completion in the homework card', () => {
     setupDashboard();
     const html = renderToStaticMarkup(<StudentDashboard onNavigateTab={() => undefined} />);
 
     expect(html).toContain('Merhaba, Deniz');
     expect(html).toContain('19 Ekim 2026 Pazartesi');
+    expect(html).toContain('aria-label="Görev özeti"');
     expect(html).toMatch(/Bugünkü görevler<\/span><strong>2<\/strong>/);
-    expect(html).toContain('Bugünkü görevleri aç. 2 görev.');
-    expect(html).toContain('Çalışmaya başla');
-    expect(html).toContain('student-stat-card-primary');
     expect(html).toMatch(/Tamamlanan görevler<\/span><strong>1<\/strong>/);
     expect(html).toMatch(/Geciken ödevler<\/span><strong>1<\/strong>/);
-    expect(html).toContain('aria-label="Ödev sayfalarının tamamlanma durumu"');
-    expect(html).toContain('aria-label="Tamam: 3 sayfa"');
-    expect(html).toContain('aria-label="Geciken: 1 sayfa"');
-    expect(html).toContain('aria-label="Devam: 2 sayfa"');
+    expect(html).toContain('aria-label="Ödev tamamlama durumu"');
+    expect(html).toContain('aria-valuemax="5"');
+    expect(html).toContain('aria-valuenow="1"');
+    expect(html).toContain('Bugüne kadar verilen 5 ödev');
+    expect(html).toContain('Tamamlanan <strong>1</strong> · %20');
+    expect(html).toContain('Tamamlanmayan <strong>4</strong> · %80');
+    expect(html).toContain('width:20%');
+    expect(html).toContain('width:80%');
+    expect(html).not.toContain('Sayfa ilerlemesi');
+    expect(html).not.toContain('student-dashboard-stats');
     expect(html).toContain('Haftalık Programım');
     expect(html).toContain('Bu haftanın programında <b>2</b> ödev');
     expect(html).toContain('Kaynaklarım');
@@ -211,15 +215,15 @@ describe('student dashboard', () => {
     expect(html).toContain('Performansım');
   });
 
-  it('does not fabricate page or assignment counts when the student profile is missing', () => {
+  it('does not fabricate task counts or progress when the student profile is missing', () => {
     setupDashboard([]);
     const html = renderToStaticMarkup(<StudentDashboard onNavigateTab={() => undefined} />);
 
-    expect(html).toContain('Sayfa verisi yok');
-    expect(html).toContain('Bugünkü görevler</span><strong>0</strong>');
-    expect(html).toContain('Tamamlanan görevler</span><strong>0</strong>');
-    expect(html).toContain('Geciken ödevler</span><strong>0</strong>');
-    expect(html).not.toContain('aria-label="Ödev sayfalarının tamamlanma durumu"');
+    expect(html).toContain('Henüz ödev yok');
+    expect(html).toMatch(/Bugünkü görevler<\/span><strong>0<\/strong>/);
+    expect(html).toMatch(/Tamamlanan görevler<\/span><strong>0<\/strong>/);
+    expect(html).toMatch(/Geciken ödevler<\/span><strong>0<\/strong>/);
+    expect(html).not.toContain('role="progressbar"');
     expect(html).toContain('<b>0</b> atanmış kaynak');
   });
 
@@ -233,9 +237,6 @@ describe('student dashboard', () => {
     }
 
     expect(destinations).toEqual([
-      'student-tasks',
-      'student-completed',
-      'student-overdue',
       'student-all-tasks',
       'student-weekly',
       'student-resources',
@@ -276,7 +277,7 @@ describe('student dashboard', () => {
     expect(html).toContain('Bu haftanın programında <b>3</b> ödev');
   });
 
-  it('routes the Ödevlerim card to all tasks without changing today or completed destinations', () => {
+  it('routes the Ödevlerim card to all tasks', () => {
     setupDashboard();
     const destinations: string[] = [];
     const tree = StudentDashboard({onNavigateTab: (tab) => destinations.push(tab)});
@@ -287,20 +288,16 @@ describe('student dashboard', () => {
     expect(destinations).toEqual(['student-all-tasks']);
   });
 
-  it('routes the start-working action, completed tasks, and all homework to their intended views', () => {
+  it('keeps task counts informational while the homework card opens all tasks', () => {
     setupDashboard();
     const destinations: string[] = [];
     const tree = StudentDashboard({onNavigateTab: (tab) => destinations.push(tab)});
     const buttons = collectButtons(tree);
-    const startWorking = buttons[0];
-    const completedTasks = buttons[1];
-    const allHomework = buttons[3];
+    const allHomework = buttons[0];
 
-    startWorking?.props.onClick?.({} as React.MouseEvent<HTMLButtonElement>);
-    completedTasks?.props.onClick?.({} as React.MouseEvent<HTMLButtonElement>);
     allHomework?.props.onClick?.({} as React.MouseEvent<HTMLButtonElement>);
 
-    expect(destinations).toEqual(['student-tasks', 'student-completed', 'student-all-tasks']);
+    expect(destinations).toEqual(['student-all-tasks']);
   });
 
   it('counts today entries and verified completions using the destination views\' filters', () => {
@@ -366,17 +363,14 @@ describe('student dashboard', () => {
     expect(taskList).toContain('Bugünün hedefi: Sayfa 10 - 12');
   });
 
-  it('keeps the progress bar and dashboard cards responsive on mobile', () => {
+  it('keeps homework completion styling responsive and separate from teacher styles', () => {
     const styles = readFileSync(resolve(process.cwd(), 'src/index.css'), 'utf8');
 
-    expect(styles).toContain('.student-page-progress-completed { background: #4cce9b; }');
-    expect(styles).toContain('.student-page-progress-overdue { background: #ff8d78; }');
-    expect(styles).toContain('.student-page-progress-ongoing { background: #82b8eb; }');
+    expect(styles).toContain('.student-dashboard:not(.tarhan-teacher-dashboard) .student-homework-progress-completed { background: #22c55e; }');
+    expect(styles).toContain('.student-dashboard:not(.tarhan-teacher-dashboard) .student-homework-progress-incomplete { background: #ef4444; }');
     expect(styles).toContain('.student-stat-card-primary { border-color: #c8dced; background: #f2f8fd; }');
     expect(styles).toMatch(/@media \(max-width: 639px\) \{\s+\.student-dashboard-links \{ grid-template-columns: 1fr;/);
-    expect(styles).toMatch(/@media \(max-width: 767px\) \{[\s\S]*?\.student-dashboard-stats \{ grid-template-columns: repeat\(2, minmax\(0, 1fr\)\);/);
-    expect(styles).toContain('.student-dashboard-stats .student-stat-card:nth-child(3) { grid-column: 1 / -1; }');
-    expect(styles).toMatch(/@media \(max-width: 767px\) \{[\s\S]*?\.student-stat-copy > span \{ font-size: 12px; \}/);
-    expect(styles).toMatch(/@media \(max-width: 479px\) \{[\s\S]*?\.student-dashboard-stats \{ grid-template-columns: 1fr; \}/);
+    expect(styles).toContain('.student-dashboard:not(.tarhan-teacher-dashboard) .student-homework-content { display: grid; grid-template-columns: minmax(0, 1fr);');
+    expect(styles).not.toContain('.student-dashboard:not(.tarhan-teacher-dashboard) .student-dashboard-stats');
   });
 });

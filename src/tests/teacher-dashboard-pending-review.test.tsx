@@ -14,6 +14,7 @@ const dashboardSource = readFileSync(resolve(process.cwd(), 'src/components/teac
 const appSource = readFileSync(resolve(process.cwd(), 'src/App.tsx'), 'utf8');
 const tasksSource = readFileSync(resolve(process.cwd(), 'src/components/teacher/TeacherTasksView.tsx'), 'utf8');
 const navbarSource = readFileSync(resolve(process.cwd(), 'src/components/Navbar.tsx'), 'utf8');
+const contextSource = readFileSync(resolve(process.cwd(), 'src/context/AppContext.tsx'), 'utf8');
 const styles = readFileSync(resolve(process.cwd(), 'src/index.css'), 'utf8');
 
 function renderDashboard() {
@@ -46,40 +47,41 @@ function setDashboardState(
 }
 
 describe('teacher dashboard summary and pending review navigation', () => {
-  it('renders the three actionable summaries, assignment action, and four teacher navigation actions', () => {
+  it('renders the student access and three actionable task summaries, assignment action, and three teacher menu actions', () => {
     setDashboardState([
       {id: 'pending-task', studentId: 'student-authorized', isCompleted: true, verificationStatus: 'PENDING', description: 'Bekleyen kayıt açıklaması'},
     ]);
     const html = renderDashboard();
 
-    expect(html.match(/class="student-stat-card(?: student-stat-card-primary)?"/g)).toHaveLength(3);
-    expect(html.match(/class="student-dashboard-link-card"/g)).toHaveLength(4);
-    expect(html).toContain('Öğrencileri aç');
+    expect(html.match(/class="tarhan-teacher-task-metric [^"]+"/g)).toHaveLength(4);
+    expect(html.match(/class="student-dashboard-link-card"/g)).toHaveLength(3);
     expect(html).toContain('Aktif ödevler');
-    expect(html).toContain('Toplam 1 ödev');
+    expect(html).toContain('Kontrol bekleyen');
     expect(html).toContain('Geciken ödevler');
-    expect(html).toContain('Gecikenleri incele');
+    expect(html).toContain('Tüm ödevlerim');
     expect(html).toContain('Öğretmen menüsü');
     expect(html).toContain('Ödev Ver');
     expect(html).toContain('Haftalık Plan');
-    expect(html).not.toContain('>Öğrencilerim</strong>');
-    expect(html).not.toContain('>Ödevlerim</strong>');
+    expect(html).toContain('Öğrencilerim');
+    expect(html).toContain('Öğrencileri aç');
     expect(html).toContain('Kaynaklarım');
     expect(html).toContain('Raporlar');
-    expect(html).toContain('Kontrole git');
-    expect(html).toContain('Sınıfa veya öğrenciye yeni ödev oluştur.');
+    expect(html).toContain('Verdiğiniz ödevleri görüntüleyin ve yönetin.');
     expect(html).not.toContain('Bekleyen kayıt açıklaması');
-    expect(html).not.toContain('Hızlı işlem');
-    expect(html).not.toContain('Plan oluştur');
-    expect(html).not.toContain('Kontrol bekleyenler');
-    expect(html).not.toContain('Ödevlerime git');
     expect(html).not.toContain('student-page-progress');
     expect(html).toContain('>3</strong>');
+    expect(html).toContain('>1</strong>');
+    expect(html).toContain('>2</strong>');
     expect(dashboardSource).toContain("onNavigateTab('teacher-task-create')");
+    expect(dashboardSource).toContain("onNavigateTab('teacher-students')");
+    expect(dashboardSource).toContain('myStudents.length');
     expect(dashboardSource).toContain('metrics.activeTasksCount');
-    expect(dashboardSource).toContain('metrics.myTasks.length');
+    expect(dashboardSource).toContain('metrics.pendingVerificationCount');
+    expect(dashboardSource).toContain('metrics.overdueTasksCount');
     expect(dashboardSource).toContain("onNavigateTab('teacher-tasks', 'IN_PROGRESS')");
+    expect(dashboardSource).toContain("onNavigateTab('teacher-tasks', 'PENDING_VERIFICATION')");
     expect(dashboardSource).toContain("onNavigateTab('teacher-tasks', 'OVERDUE')");
+    expect(dashboardSource).toContain("onNavigateTab('teacher-tasks')");
   });
 
   it('keeps a compact teacher navigation route to the weekly planner', () => {
@@ -89,7 +91,7 @@ describe('teacher dashboard summary and pending review navigation', () => {
     expect(dashboardSource).toContain("tab: 'teacher-planner'");
   });
 
-  it('routes the review action to the pending filter where completed pending records remain visible', () => {
+  it('routes each dashboard task metric to its corresponding task filter', () => {
     setDashboardState([
       {id: 'pending-task', studentId: 'student-authorized', isCompleted: true, verificationStatus: 'PENDING'},
       {id: 'other-student-task', studentId: 'student-other', isCompleted: true, verificationStatus: 'PENDING'},
@@ -98,12 +100,13 @@ describe('teacher dashboard summary and pending review navigation', () => {
     ]);
     const html = renderDashboard();
 
-    expect(html).toContain('1 bekleyen kayıt');
-    expect(html.match(/bekleyen kayıt/g)).toHaveLength(1);
+    expect(html.match(/class="tarhan-teacher-task-metric [^"]+"/g)).toHaveLength(4);
+    expect(html).toContain('>1</strong>');
     expect(html).not.toContain('pending-task');
-    expect(dashboardSource).toContain("taskFilter: 'PENDING_VERIFICATION' as const");
-    expect(appSource).toContain("useState<'ALL' | 'IN_PROGRESS' | 'OVERDUE' | 'PENDING_VERIFICATION'>('ALL')");
+    expect(dashboardSource).toContain("onNavigateTab('teacher-tasks', 'IN_PROGRESS')");
+    expect(dashboardSource).toContain("onNavigateTab('teacher-tasks', 'PENDING_VERIFICATION')");
     expect(dashboardSource).toContain("onNavigateTab('teacher-tasks', 'OVERDUE')");
+    expect(appSource).toContain("useState<'ALL' | 'IN_PROGRESS' | 'OVERDUE' | 'PENDING_VERIFICATION'>('ALL')");
     expect(dashboardSource).toContain('onNavigateTab(tab, taskFilter)');
     expect(appSource).toContain('teacherTasksInitialFilter');
     expect(appSource).toContain("setTeacherTasksInitialFilter(taskFilter ?? 'ALL')");
@@ -112,21 +115,26 @@ describe('teacher dashboard summary and pending review navigation', () => {
     expect(tasksSource).toContain("initialFilter = 'ALL'");
     expect(tasksSource).toContain("useState<TeacherTasksFilter>(initialFilter)");
     expect(tasksSource).toContain("calc.verificationStatus !== 'PENDING' || !task.isCompleted");
+    expect(dashboardSource).toContain('getTeacherDashboardMetrics(currentUser.id, today)');
+    expect(contextSource).toContain('const myTasks = dailyTasks.filter(');
+    expect(contextSource).toContain('&& canTeacherAccessTask(effectiveUser.id, task.id)');
   });
 
-  it('keeps normal task navigation on the all-tasks filter', () => {
-    expect(dashboardSource).toContain("tab: 'teacher-tasks'");
+  it('opens the complete teacher task list without applying a filter', () => {
+    expect(dashboardSource).toContain("onNavigateTab('teacher-tasks')");
     expect(appSource).toContain("setTeacherTasksInitialFilter(taskFilter ?? 'ALL')");
   });
 
-  it('renders zero metrics without hiding summary labels or secondary actions', () => {
+  it('renders zero metrics without hiding labels or navigation actions', () => {
     setDashboardState([], {activeTasksCount: 0, overdueTasksCount: 0});
     const html = renderDashboard();
 
-    expect(html).toContain('Toplam 0 ödev');
-    expect(html).toContain('Gecikenleri incele');
-    expect(html).toContain('0 bekleyen kayıt');
-    expect(html.match(/<strong>0<\/strong>/g)).toHaveLength(2);
+    expect(html).toContain('Aktif ödevler');
+    expect(html).toContain('Kontrol bekleyen');
+    expect(html).toContain('Geciken ödevler');
+    expect(html).toContain('Tüm ödevlerim');
+    expect(html.match(/<strong>0<\/strong>/g)).toHaveLength(3);
+    expect(html).not.toContain('has-pending');
   });
 
   it('reuses student dashboard cards and keeps teacher layout responsive and scrollable', () => {
@@ -134,12 +142,18 @@ describe('teacher dashboard summary and pending review navigation', () => {
     expect(styles).not.toMatch(/\.student-dashboard\.tarhan-teacher-dashboard\s*\{[^}]*max-width:/);
     expect(styles).toContain('@media (min-width:640px) and (max-width:1199px)');
     expect(styles).toContain('.student-dashboard.tarhan-teacher-dashboard .student-dashboard-links { grid-template-columns:repeat(2,minmax(0,1fr)); }');
-    expect(styles).toContain('@media (min-width:1200px)');
-    expect(styles).toContain('.student-dashboard.tarhan-teacher-dashboard .student-dashboard-links { grid-template-columns:repeat(4,minmax(0,1fr)); }');
-    expect(styles).toContain('.student-dashboard.tarhan-teacher-dashboard .student-dashboard-links { grid-template-columns:repeat(4,minmax(0,1fr)); }');
+    expect(styles).toContain('.student-dashboard.tarhan-teacher-dashboard .student-dashboard-links { grid-template-columns:repeat(3,minmax(0,1fr)); }');
     expect(styles).toContain('@media (max-width: 639px)');
     expect(styles).toContain('.student-dashboard-links { grid-template-columns: 1fr; gap: 10px; }');
     expect(styles).toContain('.tarhan-dashboard-shell .student-dashboard.tarhan-teacher-dashboard { flex:1 1 auto; min-height:0; overflow-y:auto;');
     expect(styles).toContain('.student-dashboard-link-card { min-height: 82px; }');
+    expect(styles).toContain('.tarhan-teacher-task-metrics { display:grid; grid-template-columns:repeat(4,minmax(0,1fr));');
+    expect(styles).toContain('.tarhan-teacher-task-metric.is-students');
+    expect(styles).toContain('.tarhan-teacher-task-metric.is-pending.has-pending');
+    expect(styles).toContain('.tarhan-teacher-task-metrics { grid-template-columns:repeat(2,minmax(0,1fr)); }');
+    expect(styles).toContain('.tarhan-teacher-create-button:focus-visible');
+    expect(styles).toContain('.tarhan-teacher-task-metric:focus-visible');
+    expect(styles).toContain('.tarhan-teacher-all-tasks-row button:focus-visible');
+    expect(styles).toContain('.tarhan-teacher-task-metrics { grid-template-columns:minmax(0,1fr);');
   });
 });

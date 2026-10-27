@@ -6,11 +6,11 @@ import { groupNotificationsForDisplay } from '../utils/notificationDisplay';
 interface NavbarProps {
   activeTab: string;
   onBack: () => void;
-  onOpenTeacherPlanner: () => void;
   onOpenNotifications: () => void;
+  onOpenTeacherPlanner?: () => void;
 }
 
-export const Navbar: React.FC<NavbarProps> = ({ activeTab, onBack, onOpenTeacherPlanner, onOpenNotifications }) => {
+export const Navbar: React.FC<NavbarProps> = ({ activeTab, onBack, onOpenNotifications, onOpenTeacherPlanner }) => {
   const { currentUser, logout, notifications } = useApp();
   const homeTab = currentUser.role === 'TEACHER'
     ? 'teacher-dashboard'
@@ -53,16 +53,6 @@ export const Navbar: React.FC<NavbarProps> = ({ activeTab, onBack, onOpenTeacher
           </div>
 
           <div className="tarhan-nav-actions">
-            {currentUser.role === 'TEACHER' && activeTab !== 'teacher-planner' && (
-              <button
-                type="button"
-                onClick={onOpenTeacherPlanner}
-                className="tarhan-nav-link tarhan-nav-planner-link rounded-lg text-sm font-medium transition-colors"
-                aria-label="Haftalık Plan"
-              >
-                Haftalık Plan
-              </button>
-            )}
             {!isHomeTab && (
               <button
                 type="button"
@@ -73,6 +63,18 @@ export const Navbar: React.FC<NavbarProps> = ({ activeTab, onBack, onOpenTeacher
               >
                 <ArrowLeft className="w-4 h-4" aria-hidden="true" />
                 <span>Geri</span>
+              </button>
+            )}
+
+            {currentUser.role === 'TEACHER' && onOpenTeacherPlanner && (
+              <button
+                type="button"
+                onClick={onOpenTeacherPlanner}
+                className="tarhan-nav-link px-3 py-2 rounded-lg text-sm font-medium transition-colors flex items-center gap-1.5"
+                aria-label="Haftalık Plan"
+                title="Haftalık Plan"
+              >
+                <span>Haftalık Plan</span>
               </button>
             )}
 

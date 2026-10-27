@@ -94,7 +94,15 @@ describe('teacher report filters', () => {
 
   it('includes the first day of the month and excludes the previous month', () => {
     const html = renderReport('monthly');
-    expectKpis(html, 110, 20, 4);
+    const monthlyTasks = tasks.filter((task) => task.taskDate.slice(0, 7) === today.slice(0, 7));
+    const monthlyTaskIds = new Set(monthlyTasks.map((task) => task.id));
+    const monthlyRecords = records.filter((record) => monthlyTaskIds.has(record.id.replace('record-', '')));
+    expectKpis(
+      html,
+      monthlyTasks.reduce((sum, task) => sum + task.targetQuestionCount, 0),
+      monthlyRecords.reduce((sum, record) => sum + record.actualQuestionCount, 0),
+      monthlyTasks.length,
+    );
   });
 
   it('filters the student list, tasks, records, and KPIs to the selected class', () => {

@@ -8,3 +8,6 @@ test-results/
 *.log
 .env*
 !.env.example
+.playwright-tmp/
+.vitest-tmp/
+test-results*/

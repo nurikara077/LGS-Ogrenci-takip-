@@ -5,10 +5,10 @@ import { TeacherDashboard } from './components/teacher/TeacherDashboard';
 import { StudentList } from './components/teacher/StudentList';
 import { StudentDetail } from './components/teacher/StudentDetail';
 import { TaskModal } from './components/teacher/TaskModal';
-import { WeeklyPlanner } from './components/teacher/WeeklyPlanner';
 import { ResourcesView } from './components/teacher/ResourcesView';
 import { TeacherReports } from './components/teacher/TeacherReports';
 import { TeacherTasksView } from './components/teacher/TeacherTasksView';
+import { WeeklyPlanner } from './components/teacher/WeeklyPlanner';
 import { StudentTodayTasksView } from './components/student/StudentTodayTasksView';
 import { StudentTasksView } from './components/student/StudentTasksView';
 import { StudentDashboard } from './components/student/StudentDashboard';
@@ -195,11 +195,11 @@ function MainAppContent() {
       <Navbar
         activeTab={activeTab}
         onBack={() => navigateBack(getDefaultTab(currentUser.role))}
-        onOpenTeacherPlanner={() => {
+        onOpenTeacherPlanner={currentUser.role === 'TEACHER' ? () => {
           setPlannerReturnTab(activeTab);
           setSelectedStudentId(null);
           setActiveTab('teacher-planner');
-        }}
+        } : undefined}
         onOpenNotifications={() => setIsNotificationsOpen(true)}
       />
 
