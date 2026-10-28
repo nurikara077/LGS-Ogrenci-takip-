@@ -2,7 +2,7 @@ import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { useApp } from '../../context/AppContext';
 import {getResourceDisplayName} from '../../utils/resourceDisplay';
 import { X } from 'lucide-react';
-import { DailyTask } from '../../types';
+import { DailyTask, TaskPageAssignmentLock } from '../../types';
 import { TurkishDatePicker } from '../common/TurkishDatePicker';
 import { getLocalToday } from '../../utils/dateUtils';
 import {runLimited} from '../../utils/runLimited';
@@ -12,6 +12,7 @@ import { canTeacherAssignResourceToStudent, createTeacherLibraryAccess } from '.
 import {
   findOverlappingHomeworkAssignment,
 } from '../../utils/homeworkAssignmentHistory';
+import {createClassTaskIdempotencyKey} from '../../utils/classTaskIdempotency';
 
 interface TaskModalProps {
   isOpen: boolean;
@@ -50,6 +51,8 @@ export const TaskModal: React.FC<TaskModalProps> = ({
     teacherClassRelations,
     currentUser,
     addDailyTask,
+    createClassDailyTasks,
+    getTaskPageLocks,
     updateDailyTask,
     studentResources,
     getTeacherStudents,
@@ -116,11 +119,17 @@ export const TaskModal: React.FC<TaskModalProps> = ({
     selectedStudentId ? [selectedStudentId] : []
   );
   const [backgroundTaskSaves, setBackgroundTaskSaves] = useState<BackgroundTaskSave[]>([]);
+  const [taskPageLocks, setTaskPageLocks] = useState<TaskPageAssignmentLock[]>([]);
+  const [taskPageLocksStatus, setTaskPageLocksStatus] = useState<'idle' | 'loading' | 'loaded' | 'error'>('idle');
+  const [taskPageLocksResultScopeKey, setTaskPageLocksResultScopeKey] = useState('');
   const [successMessage, setSuccessMessage] = useState('');
   const isSubmittingRef = useRef(false);
   const resultRef = useRef<HTMLDivElement>(null);
   const backgroundSaveQueueRef = useRef<Promise<void>>(Promise.resolve());
   const nextBackgroundSaveIdRef = useRef(0);
+  const taskPageLocksRequestRef = useRef(0);
+  const getTaskPageLocksRef = useRef(getTaskPageLocks);
+  getTaskPageLocksRef.current = getTaskPageLocks;
 
   const getStudentResource = (studentId: string, targetResourceId: string) =>
     studentResources.find((assignment) =>
@@ -234,6 +243,43 @@ export const TaskModal: React.FC<TaskModalProps> = ({
       : selectedClassId
         ? visibleStudents.map((studentOption) => studentOption.id)
         : [];
+  const taskStudentIdsKey = JSON.stringify(taskStudentIds);
+  const pageLockClassId = !editTask && selectedClassId && selectedClassId !== 'INDEPENDENT'
+    ? selectedClassId
+    : undefined;
+  const hasPageLockTarget = Boolean(pageLockClassId || taskStudentIds.length > 0);
+  const pageLockScopeKey = `${pageLockClassId ?? ''}:${resourceId}:${taskStudentIdsKey}`;
+  useEffect(() => {
+    const requestId = ++taskPageLocksRequestRef.current;
+    if (!isOpen || !resourceId || !hasPageLockTarget) {
+      setTaskPageLocks([]);
+      setTaskPageLocksStatus('idle');
+      setTaskPageLocksResultScopeKey('');
+      return;
+    }
+
+    setTaskPageLocks([]);
+    setTaskPageLocksStatus('loading');
+    setTaskPageLocksResultScopeKey('');
+    getTaskPageLocksRef.current(taskStudentIds, resourceId, pageLockClassId).then((locks) => {
+      if (taskPageLocksRequestRef.current !== requestId) return;
+      setTaskPageLocks(locks);
+      setTaskPageLocksStatus('loaded');
+      setTaskPageLocksResultScopeKey(pageLockScopeKey);
+    }).catch((error: unknown) => {
+      if (taskPageLocksRequestRef.current !== requestId) return;
+      console.error('TASK_PAGE_LOCKS_LOAD_FAILED', error);
+      setTaskPageLocks([]);
+      setTaskPageLocksStatus('error');
+      setTaskPageLocksResultScopeKey(pageLockScopeKey);
+    });
+    return () => {
+      if (taskPageLocksRequestRef.current === requestId) {
+        taskPageLocksRequestRef.current += 1;
+      }
+    };
+  }, [isOpen, resourceId, taskStudentIdsKey, pageLockScopeKey, hasPageLockTarget, pageLockClassId]);
+
   const primaryStudentId = editTask ? selectedStudentId : (taskStudentIds[0] || '');
   const resourceIdsAvailableForTargets = teacherLibraryAccess && taskStudentIds.length > 0
     ? new Set(
@@ -261,19 +307,38 @@ export const TaskModal: React.FC<TaskModalProps> = ({
     (!isPrivateAssignment || resource.subjectId === subjectId)
   );
   const selectedStudent = studentProfiles.find((studentOption) => studentOption.id === primaryStudentId);
+  const getOverlappingPageLocks = (startPageValue: number, endPageValue: number) => taskPageLocks.filter((lock) =>
+    lock.taskId !== editTask?.id
+    && (pageLockClassId !== undefined || taskStudentIds.includes(lock.studentId))
+    && lock.resourceId === resourceId
+    && startPageValue <= lock.endPage
+    && endPageValue >= lock.startPage
+  );
+  const pageLocksReady = !resourceId
+    || !hasPageLockTarget
+    || (taskPageLocksStatus === 'loaded' && taskPageLocksResultScopeKey === pageLockScopeKey);
+  const currentPageLocksFailed = Boolean(resourceId
+    && hasPageLockTarget
+    && taskPageLocksStatus === 'error'
+    && taskPageLocksResultScopeKey === pageLockScopeKey);
   const hasPreviousTopicAssignment = (topic: {startPage: number; endPage: number}) =>
-    taskStudentIds.some((studentId) =>
-      Boolean(findOverlappingHomeworkAssignment(
-        dailyTasks,
-        studentId,
-        resourceId,
-        topic.startPage,
-        topic.endPage,
-        editTask?.id,
-      ))
-    );
+    getOverlappingPageLocks(topic.startPage, topic.endPage).length > 0;
+  const overlapsOtherSelectedTopic = (
+    topic: {id: string; startPage: number; endPage: number},
+    otherTopic: {id: string; startPage: number; endPage: number} | undefined,
+  ) => Boolean(otherTopic
+    && otherTopic.id !== topic.id
+    && topic.startPage <= otherTopic.endPage
+    && topic.endPage >= otherTopic.startPage);
   const selectedTopicHasHistory = Boolean(selectedTopic && hasPreviousTopicAssignment(selectedTopic));
   const secondTopicHasHistory = Boolean(secondSelectedTopic && hasPreviousTopicAssignment(secondSelectedTopic));
+  const selectedTopicLockedStudents = selectedTopic
+    ? new Set(getOverlappingPageLocks(selectedTopic.startPage, selectedTopic.endPage).map((lock) => lock.studentId))
+    : new Set<string>();
+  const secondTopicLockedStudents = secondSelectedTopic
+    ? new Set(getOverlappingPageLocks(secondSelectedTopic.startPage, secondSelectedTopic.endPage).map((lock) => lock.studentId))
+    : new Set<string>();
+  const classPageLockStudentCount = new Set(taskPageLocks.map((lock) => lock.studentId)).size;
 
   const handleResourceChange = (newResId: string) => {
     setResourceId(newResId);
@@ -297,7 +362,7 @@ export const TaskModal: React.FC<TaskModalProps> = ({
   };
 
   useEffect(() => {
-    if (!isPrivateAssignment) return;
+    if (!isOpen || !isPrivateAssignment) return;
 
     const selectedResource = resourcesAvailableForTargets.find((resource) => resource.id === resourceId);
     if (
@@ -322,6 +387,7 @@ export const TaskModal: React.FC<TaskModalProps> = ({
       ? Math.min(assigned.assignedStartPage + 4, assigned.assignedEndPage)
       : Math.min((nextResource.startPage || 1) + 4, nextResource.endPage || nextResource.totalPages || 100));
   }, [
+    isOpen,
     isPrivateAssignment,
     allowedSubjects,
     resourcesAvailableForTargets,
@@ -381,8 +447,22 @@ export const TaskModal: React.FC<TaskModalProps> = ({
       return;
     }
 
-    if (taskStudentIds.length === 0 || taskStudentIds.some((studentId) => !accessibleStudents.some((student) => student.id === studentId))) {
+    const isClassTarget = Boolean(selectedClassId && selectedClassId !== 'INDEPENDENT');
+    if (!editTask && !selectedClassId) {
+      setErrorMessage('Lütfen bir sınıf veya özel öğrenci hedefi seçin.');
+      return;
+    }
+    if (
+      (isClassTarget
+        ? !accessibleClasses.some((classItem) => classItem.id === selectedClassId)
+        : taskStudentIds.length === 0)
+      || taskStudentIds.some((studentId) => !accessibleStudents.some((student) => student.id === studentId))
+    ) {
       setErrorMessage('Lütfen sınıfı veya ödev verilecek özel öğrenciyi seçin.');
+      return;
+    }
+    if (!editTask && selectedClassId === 'INDEPENDENT' && taskStudentIds.length !== 1) {
+      setErrorMessage('Özel ödev yalnızca tek bir öğrenciye verilebilir.');
       return;
     }
     if (!editTask && selectedClassId === 'INDEPENDENT' && taskStudentIds.some((studentId) =>
@@ -396,6 +476,36 @@ export const TaskModal: React.FC<TaskModalProps> = ({
     )) {
       setErrorMessage('Sınıf ödevi yalnızca seçilen sınıfın öğrencilerine verilebilir.');
       return;
+    }
+
+    if (resourceId && hasPageLockTarget) {
+      if (!pageLocksReady) {
+        setErrorMessage(currentPageLocksFailed
+          ? 'Ödev geçmişi yüklenemedi. Tekrar ödev verilmesini önlemek için kayıt engellendi; kaynağı veya hedefi yeniden seçerek tekrar deneyin.'
+          : 'Ödev geçmişi doğrulanıyor. Güvenliğiniz için geçmiş yüklenmeden kayıt yapılamaz.');
+        return;
+      }
+      const rangesToAssign = legacyTopiclessEdit
+        ? [{startPage: taskStartPage, endPage: taskEndPage}]
+        : selectedTopicAssignments;
+      const lockedStudentIds = new Set(rangesToAssign.flatMap((range) =>
+        getOverlappingPageLocks(range.startPage, range.endPage).map((lock) => lock.studentId)
+      ));
+      if (lockedStudentIds.size > 0) {
+        const isClassAssignment = Boolean(selectedClassId && selectedClassId !== 'INDEPENDENT');
+        setErrorMessage(isClassAssignment
+          ? `${lockedStudentIds.size} / ${taskStudentIds.length} aktif öğrencide seçilen sayfalar daha önce atanmış. Sınıfın yalnızca bir kısmına ödev verilemeyeceği için tüm atama engellendi.`
+          : 'Bu öğrenciye seçilen sayfalar daha önce atanmış. Farklı bir konu seçin.');
+        return;
+      }
+      if (selectedTopicAssignments.some((assignment, index) =>
+        selectedTopicAssignments.slice(index + 1).some((other) =>
+          assignment.startPage <= other.endPage && assignment.endPage >= other.startPage
+        )
+      )) {
+        setErrorMessage('Seçilen ödev konularının sayfaları birbiriyle çakışıyor. Çakışmayan konular seçin.');
+        return;
+      }
     }
 
     if (
@@ -434,114 +544,160 @@ export const TaskModal: React.FC<TaskModalProps> = ({
         const assignmentsToCreate = resourceId
           ? selectedTopicAssignments
           : [{topic: undefined, startPage: undefined, endPage: undefined}];
-        const alreadyAssigned: {studentId: string; topicTitle?: string}[] = [];
-        const eligibleAssignments: {
-          studentId: string;
-          topic: typeof selectedTopic;
-          startPage?: number;
-          endPage?: number;
-        }[] = [];
-        for (const studentId of taskStudentIds) {
-          for (const assignment of assignmentsToCreate) {
-            const existingTask = resourceId
-              ? findOverlappingHomeworkAssignment(
-                dailyTasks,
-                studentId,
-                resourceId,
-                assignment.startPage!,
-                assignment.endPage!,
-                editTask?.id,
-              )
-              : undefined;
-            if (existingTask) {
-              alreadyAssigned.push({studentId, topicTitle: assignment.topic?.title});
-            } else {
-              eligibleAssignments.push({studentId, ...assignment});
+        if (selectedClassId !== 'INDEPENDENT') {
+          const assignments = assignmentsToCreate.map((assignment) => ({
+            teacherId: currentTeacherProfile?.id || 'tp-ahmet',
+            subjectId: selectedRes?.subjectId || subjectId,
+            resourceId: resourceId || undefined,
+            resourceTopicId: assignment.topic?.id,
+            taskDate,
+            dueDate: dueDate || taskDate,
+            taskType: resourceId ? 'TOPIC_TARGET' as const : 'FREE_TASK' as const,
+            targetQuestionCount: 0,
+            targetDurationMinutes: 0,
+            startPage: assignment.startPage,
+            endPage: assignment.endPage,
+            description: description.trim() || undefined,
+          }));
+          const idempotencyKey = await createClassTaskIdempotencyKey(
+            currentUser.id,
+            selectedClassId,
+            assignments,
+          );
+          const result = await createClassDailyTasks({
+            classId: selectedClassId,
+            idempotencyKey,
+            assignments,
+          });
+          const summary = result.replayed
+            ? `Ödev ataması doğrulandı: ${result.studentCount}/${result.studentCount} öğrenci, ${result.createdCount} kayıt. Yeni kayıt oluşturulmadı.`
+            : `${result.studentCount}/${result.studentCount} öğrenciye ${result.createdCount} ödev kaydı başarıyla atandı.`;
+          const backgroundSaveId = ++nextBackgroundSaveIdRef.current;
+          setBackgroundTaskSaves((previous) => [...previous, {
+            id: backgroundSaveId,
+            completed: result.createdCount,
+            total: result.createdCount,
+            status: 'completed',
+            summary,
+            failures: [],
+          }]);
+          setSuccessMessage(summary);
+          setSelectedStudentIds([]);
+          setResourceTopicId('');
+          setSecondResourceTopicId('');
+          setDescription('');
+          isSubmittingRef.current = false;
+          setIsSubmitting(false);
+        } else {
+          const alreadyAssigned: {studentId: string; topicTitle?: string}[] = [];
+          const eligibleAssignments: {
+            studentId: string;
+            topic: typeof selectedTopic;
+            startPage?: number;
+            endPage?: number;
+          }[] = [];
+          for (const studentId of taskStudentIds) {
+            for (const assignment of assignmentsToCreate) {
+              const existingTask = resourceId
+                ? findOverlappingHomeworkAssignment(
+                  dailyTasks,
+                  studentId,
+                  resourceId,
+                  assignment.startPage!,
+                  assignment.endPage!,
+                  editTask?.id,
+                )
+                : undefined;
+              if (existingTask) {
+                alreadyAssigned.push({studentId, topicTitle: assignment.topic?.title});
+              } else {
+                eligibleAssignments.push({studentId, ...assignment});
+              }
             }
           }
-        }
 
-        const backgroundSaveId = ++nextBackgroundSaveIdRef.current;
-        const backgroundSave: BackgroundTaskSave = {
-          id: backgroundSaveId,
-          completed: alreadyAssigned.length,
-          total: alreadyAssigned.length + eligibleAssignments.length,
-          status: 'queued',
-          failures: [],
-        };
-        setBackgroundTaskSaves((previous) => [...previous, backgroundSave]);
-        backgroundSaveQueueRef.current = backgroundSaveQueueRef.current.then(async () => {
-          const successes: string[] = [];
-          const failures: BackgroundTaskSave['failures'] = [];
-          setBackgroundTaskSaves((previous) => previous.map((save) =>
-            save.id === backgroundSaveId ? {...save, status: 'running'} : save
-          ));
-          try {
-            await runLimited(eligibleAssignments, 4, async (assignment) => {
-              try {
-                await addDailyTask({
-                  studentId: assignment.studentId,
-                  teacherId: currentTeacherProfile?.id || 'tp-ahmet',
-                  subjectId: selectedRes?.subjectId || subjectId,
-                  resourceId: resourceId || undefined,
-                  resourceTopicId: assignment.topic?.id,
-                  taskDate,
-                  startDate: taskDate,
-                  dueDate: dueDate || taskDate,
-                  taskType: resourceId ? 'TOPIC_TARGET' : 'FREE_TASK',
-                  targetQuestionCount: 0,
-                  targetDurationMinutes: 0,
-                  startPage: assignment.startPage,
-                  endPage: assignment.endPage,
-                  description: description.trim() || undefined,
-                });
-                successes.push(assignment.studentId);
-              } catch (error) {
-                const studentOption = studentProfiles.find((student) => student.id === assignment.studentId);
-                const user = users.find((item) => item.id === studentOption?.userId);
-                failures.push({
-                  id: `${assignment.studentId}-${assignment.topic?.id || 'free-task'}`,
-                  name: [user?.fullName || assignment.studentId, assignment.topic?.title].filter(Boolean).join(' · '),
-                  error: error instanceof Error ? error.message : 'Bilinmeyen hata',
-                });
-              } finally {
-                setBackgroundTaskSaves((previous) => previous.map((save) =>
-                  save.id === backgroundSaveId ? {...save, completed: save.completed + 1} : save
-                ));
-              }
-            });
-            const summary = failures.length > 0
-              ? `${successes.length} ödev kaydı başarılı, ${alreadyAssigned.length} zaten atanmış, ${failures.length} başarısız.`
-              : alreadyAssigned.length > 0
-                ? `${successes.length} ödev kaydı başarılı, ${alreadyAssigned.length} seçilen ödev zaten atanmıştı.`
-                : `${successes.length} ödev kaydı başarıyla kaydedildi.`;
+          const backgroundSaveId = ++nextBackgroundSaveIdRef.current;
+          const backgroundSave: BackgroundTaskSave = {
+            id: backgroundSaveId,
+            completed: alreadyAssigned.length,
+            total: alreadyAssigned.length + eligibleAssignments.length,
+            status: 'queued',
+            failures: [],
+          };
+          setBackgroundTaskSaves((previous) => [...previous, backgroundSave]);
+          backgroundSaveQueueRef.current = backgroundSaveQueueRef.current.then(async () => {
+            const successes: string[] = [];
+            const failures: BackgroundTaskSave['failures'] = [];
             setBackgroundTaskSaves((previous) => previous.map((save) =>
-              save.id === backgroundSaveId
-                ? {...save, status: failures.length > 0 ? 'failed' : 'completed', summary, failures}
-                : save
+              save.id === backgroundSaveId ? {...save, status: 'running'} : save
             ));
-          } catch (error) {
-            console.error('BACKGROUND_TASK_SAVE_FAILED', error);
-            setBackgroundTaskSaves((previous) => previous.map((save) =>
-              save.id === backgroundSaveId
-                ? {
-                  ...save,
-                  status: 'failed',
-                  summary: error instanceof Error ? error.message : 'Ödev kayıt işlemi tamamlanamadı.',
+            try {
+              await runLimited(eligibleAssignments, 4, async (assignment) => {
+                try {
+                  await addDailyTask({
+                    studentId: assignment.studentId,
+                    teacherId: currentTeacherProfile?.id || 'tp-ahmet',
+                    subjectId: selectedRes?.subjectId || subjectId,
+                    resourceId: resourceId || undefined,
+                    resourceTopicId: assignment.topic?.id,
+                    taskDate,
+                    startDate: taskDate,
+                    dueDate: dueDate || taskDate,
+                    taskType: resourceId ? 'TOPIC_TARGET' : 'FREE_TASK',
+                    targetQuestionCount: 0,
+                    targetDurationMinutes: 0,
+                    startPage: assignment.startPage,
+                    endPage: assignment.endPage,
+                    description: description.trim() || undefined,
+                  });
+                  successes.push(assignment.studentId);
+                } catch (error) {
+                  const studentOption = studentProfiles.find((student) => student.id === assignment.studentId);
+                  const user = users.find((item) => item.id === studentOption?.userId);
+                  failures.push({
+                    id: `${assignment.studentId}-${assignment.topic?.id || 'free-task'}`,
+                    name: [user?.fullName || assignment.studentId, assignment.topic?.title].filter(Boolean).join(' · '),
+                    error: error instanceof Error ? error.message : 'Bilinmeyen hata',
+                  });
+                } finally {
+                  setBackgroundTaskSaves((previous) => previous.map((save) =>
+                    save.id === backgroundSaveId ? {...save, completed: save.completed + 1} : save
+                  ));
                 }
-                : save
-            ));
-          }
-        });
+              });
+              const summary = failures.length > 0
+                ? `${successes.length} ödev kaydı başarılı, ${alreadyAssigned.length} zaten atanmış, ${failures.length} başarısız.`
+                : alreadyAssigned.length > 0
+                  ? `${successes.length} ödev kaydı başarılı, ${alreadyAssigned.length} seçilen ödev zaten atanmıştı.`
+                  : `${successes.length} ödev kaydı başarıyla kaydedildi.`;
+              setBackgroundTaskSaves((previous) => previous.map((save) =>
+                save.id === backgroundSaveId
+                  ? {...save, status: failures.length > 0 ? 'failed' : 'completed', summary, failures}
+                  : save
+              ));
+            } catch (error) {
+              console.error('BACKGROUND_TASK_SAVE_FAILED', error);
+              setBackgroundTaskSaves((previous) => previous.map((save) =>
+                save.id === backgroundSaveId
+                  ? {
+                    ...save,
+                    status: 'failed',
+                    summary: error instanceof Error ? error.message : 'Ödev kayıt işlemi tamamlanamadı.',
+                  }
+                  : save
+              ));
+            }
+          });
 
-        setSuccessMessage('Ödev kaydediliyor; yeni ödev formu kısa süre içinde hazır olacak.');
-        await new Promise<void>((resolve) => window.setTimeout(resolve, 650));
-        isSubmittingRef.current = false;
-        setIsSubmitting(false);
-        setSelectedStudentIds([]);
-        setResourceTopicId('');
-        setDescription('');
-        setSuccessMessage('Yeni ödev için form hazır. Önceki kayıtların durumu aşağıda gösteriliyor.');
+          setSuccessMessage('Ödev kaydediliyor; yeni ödev formu kısa süre içinde hazır olacak.');
+          await new Promise<void>((resolve) => window.setTimeout(resolve, 650));
+          isSubmittingRef.current = false;
+          setIsSubmitting(false);
+          setSelectedStudentIds([]);
+          setResourceTopicId('');
+          setDescription('');
+          setSuccessMessage('Yeni ödev için form hazır. Önceki kayıtların durumu aşağıda gösteriliyor.');
+        }
       }
     } catch (err: any) {
       isSubmittingRef.current = false;
@@ -797,18 +953,21 @@ export const TaskModal: React.FC<TaskModalProps> = ({
                 id="homework-topic"
                 value={resourceTopicId}
                 onChange={(event) => handleTopicChange(event.target.value)}
-                disabled={isSubmitting || filteredTopics.length === 0}
+                disabled={isSubmitting || filteredTopics.length === 0 || !pageLocksReady}
                 required={!legacyTopiclessEdit}
                 className={`w-full px-3 py-2.5 bg-white border border-slate-200 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none disabled:opacity-60 ${selectedTopicHasHistory ? 'text-slate-400' : ''}`}
               >
                 <option value="">Konu seçin...</option>
                 {filteredTopics.map((topic) => {
                   const hasPreviousAssignment = hasPreviousTopicAssignment(topic);
+                  const overlapsSecondTopic = overlapsOtherSelectedTopic(topic, secondSelectedTopic);
+                  const isTopicLocked = hasPreviousAssignment || overlapsSecondTopic;
                   return (
                     <option
                       key={topic.id}
                       value={topic.id}
-                      style={hasPreviousAssignment
+                      disabled={isTopicLocked}
+                      style={isTopicLocked
                         ? {color: '#94a3b8', backgroundColor: '#f1f5f9'}
                         : undefined}
                     >
@@ -817,10 +976,41 @@ export const TaskModal: React.FC<TaskModalProps> = ({
                   );
                 })}
               </select>
+              {resourceId && hasPageLockTarget && taskPageLocksStatus === 'loading' && (
+                <p role="status" className="text-xs text-slate-500">
+                  Seçilen hedeflerin ödev geçmişi kontrol ediliyor; konu seçimi bu sırada kapalı.
+                </p>
+              )}
+              {pageLockClassId
+                && taskPageLocksStatus === 'loaded'
+                && taskPageLocksResultScopeKey === pageLockScopeKey
+                && classPageLockStudentCount > 0 && (
+                  <p role="status" className="p-2.5 bg-amber-50 border border-amber-200 rounded-lg text-xs text-amber-900">
+                    Bu kaynakta {classPageLockStudentCount}/{taskStudentIds.length} aktif öğrencinin önceki sayfa atamaları var.
+                    Çakışan konular tüm sınıf için kilitlidir; kısmi dağıtım yapılmaz.
+                  </p>
+                )}
+              {currentPageLocksFailed && (
+                <p role="alert" className="p-2.5 bg-rose-50 border border-rose-200 rounded-lg text-xs text-rose-800">
+                  Ödev geçmişi doğrulanamadı. Yanlışlıkla tekrar atama yapılmaması için konu seçimi ve kayıt kapatıldı.
+                </p>
+              )}
               {selectedTopic ? (
-                <div className="p-3 bg-blue-50 border border-blue-100 rounded-xl text-blue-900">
+                <div className={`p-3 border rounded-xl ${
+                  selectedTopicHasHistory
+                    ? 'bg-slate-100 border-slate-300 text-slate-600'
+                    : 'bg-blue-50 border-blue-100 text-blue-900'
+                }`}>
                   <p className="text-sm font-semibold">Sayfa {taskStartPage}–{taskEndPage} · {taskEndPage - taskStartPage + 1} sayfa</p>
-                  <p className="text-xs mt-1">Seçilen konunun tüm sayfaları ödeve otomatik eklenir.</p>
+                  {selectedTopicHasHistory ? (
+                    <p role="alert" className="text-xs mt-1">
+                      {selectedClassId && selectedClassId !== 'INDEPENDENT'
+                        ? `${selectedTopicLockedStudents.size} / ${taskStudentIds.length} aktif öğrencide bu sayfalar daha önce atanmış. Kısmi sınıf ataması yapılmayacak; tüm işlem engellendi.`
+                        : 'Bu öğrenciye bu sayfalar daha önce atanmış; yeniden seçilemez.'}
+                    </p>
+                  ) : (
+                    <p className="text-xs mt-1">Seçilen konunun tüm sayfaları ödeve otomatik eklenir.</p>
+                  )}
                 </div>
               ) : legacyTopiclessEdit ? (
                 <p className="text-xs text-slate-500">Mevcut ödev: Sayfa {taskStartPage}–{taskEndPage}. Konu seçerseniz kapsam otomatik güncellenir.</p>
@@ -836,7 +1026,7 @@ export const TaskModal: React.FC<TaskModalProps> = ({
                     id="homework-second-topic"
                     value={secondResourceTopicId}
                     onChange={(event) => setSecondResourceTopicId(event.target.value)}
-                    disabled={isSubmitting || !resourceTopicId}
+                    disabled={isSubmitting || !resourceTopicId || !pageLocksReady}
                     className={`w-full px-3 py-2.5 bg-white border border-slate-200 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none disabled:opacity-60 ${secondTopicHasHistory ? 'text-slate-400' : ''}`}
                   >
                     <option value="">İkinci konu seçin...</option>
@@ -844,11 +1034,14 @@ export const TaskModal: React.FC<TaskModalProps> = ({
                       .filter((topic) => topic.id !== resourceTopicId)
                       .map((topic) => {
                         const hasPreviousAssignment = hasPreviousTopicAssignment(topic);
+                        const overlapsFirstTopic = overlapsOtherSelectedTopic(topic, selectedTopic);
+                        const isTopicLocked = hasPreviousAssignment || overlapsFirstTopic;
                         return (
                           <option
                             key={topic.id}
                             value={topic.id}
-                            style={hasPreviousAssignment
+                            disabled={isTopicLocked}
+                            style={isTopicLocked
                               ? {color: '#94a3b8', backgroundColor: '#f1f5f9'}
                               : undefined}
                           >
@@ -896,7 +1089,7 @@ export const TaskModal: React.FC<TaskModalProps> = ({
             </button>
             <button
               type="submit"
-              disabled={isSubmitting}
+              disabled={isSubmitting || (Boolean(resourceId && hasPageLockTarget) && !pageLocksReady)}
               className="px-5 py-2 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-xl shadow-xs"
             >
               {isSubmitting ? 'Kaydediliyor…' : (editTask ? 'Değişiklikleri Kaydet' : 'Ödevi Ver')}

@@ -57,9 +57,11 @@ import {
 import {hashPbkdf2Password} from './_lib/authCrypto.js';
 import {diagnoseTeacherSchema} from './_lib/teacherSchemaDiagnostic.js';
 import {
+  createSupabaseClassDailyTasks,
   createSupabaseDailyTask,
   getSupabaseDailyTask,
   listSupabaseDailyTasks,
+  listSupabaseTaskPageLocks,
   softDeleteSupabaseDailyTask,
   SupabaseDailyTaskError,
   updateSupabaseDailyTask,
@@ -477,6 +479,16 @@ async function handleDataRequest(req: VercelRequest, res: VercelResponse) {
       if (specialAction === 'task-list') {
         return res.status(200).json({success: true, data: await listSupabaseDailyTasks(actorId)});
       }
+      if (specialAction === 'task-page-lock-list') {
+        return res.status(200).json({
+          success: true,
+          data: await listSupabaseTaskPageLocks(actorId, {
+            studentIds: body.studentIds,
+            classId: body.classId,
+            resourceId: body.resourceId,
+          }),
+        });
+      }
       if (specialAction === 'task-get') {
         if (typeof body.id !== 'string' || !body.id.trim()) {
           return res.status(400).json({success: false, error: 'Task id is required.'});
@@ -485,6 +497,17 @@ async function handleDataRequest(req: VercelRequest, res: VercelResponse) {
       }
       if (specialAction === 'task-create') {
         return res.status(200).json({success: true, data: await createSupabaseDailyTask(actorId, body.data)});
+      }
+      if (specialAction === 'task-create-class-batch') {
+        const result = await createSupabaseClassDailyTasks(actorId, {
+          ...(body.data && typeof body.data === 'object' && !Array.isArray(body.data)
+            ? body.data as Record<string, unknown>
+            : {}),
+          classId: body.classId,
+          teacherId: body.teacherId,
+          idempotencyKey: body.idempotencyKey,
+        });
+        return res.status(200).json({success: true, data: result});
       }
       if (specialAction === 'task-update') {
         if (typeof body.id !== 'string' || !body.id.trim()) {

@@ -1,4 +1,10 @@
-import type {DailyTask, TaskStatus, TaskType, VerificationStatus} from '../../src/types.js';
+import type {
+  DailyTask,
+  TaskPageAssignmentLock,
+  TaskStatus,
+  TaskType,
+  VerificationStatus,
+} from '../../src/types.js';
 import {listClassResourceAssignments} from './classResourceAssignments.js';
 import {requireSupabaseActor, type SupabaseActor} from './supabaseActor.js';
 import {getSupabaseServerClient} from './supabase.js';
@@ -63,7 +69,7 @@ type TaskRecord = Record<string, unknown>;
 export class SupabaseDailyTaskError extends Error {
   constructor(
     message: string,
-    readonly status: 400 | 403 | 404 | 502,
+    readonly status: 400 | 403 | 404 | 409 | 502,
   ) {
     super(message);
     this.name = 'SupabaseDailyTaskError';
@@ -379,6 +385,268 @@ async function validateTaskReferences(
   }
 }
 
+export async function listSupabaseTaskPageLocks(
+  sessionUserId: string,
+  input: unknown,
+): Promise<TaskPageAssignmentLock[]> {
+  const actor = await requireSupabaseActor(sessionUserId);
+  if (!isRecord(input)) {
+    throw new SupabaseDailyTaskError('Ödev geçmişi hedefi geçersiz.', 400);
+  }
+  const resourceId = requiredText(input.resourceId, 'resourceId');
+  const supabase = getSupabaseServerClient();
+  const {data: resource, error: resourceError} = await supabase
+    .from('resources')
+    .select('id,organization_id,subject_id,is_archived,is_deleted')
+    .eq('id', resourceId)
+    .eq('organization_id', actor.organizationId)
+    .maybeSingle();
+  if (resourceError) throw new Error('Task page-lock resource lookup failed.');
+  if (!isRecord(resource) || resource.id !== resourceId
+    || resource.organization_id !== actor.organizationId
+    || typeof resource.subject_id !== 'string'
+    || resource.is_archived !== false
+    || resource.is_deleted !== false) {
+    throw new SupabaseDailyTaskError('Kaynak etkin kurumda bulunamadı.', 404);
+  }
+
+  let studentIds: string[];
+  let classId: string | undefined;
+  let studentRows: Record<string, unknown>[] = [];
+
+  if (typeof input.classId === 'string' && input.classId.trim()) {
+    classId = input.classId.trim();
+    const {data: classRow, error: classError} = await supabase
+      .from('classes')
+      .select('id,organization_id,is_active')
+      .eq('id', classId)
+      .eq('organization_id', actor.organizationId)
+      .eq('is_active', true)
+      .maybeSingle();
+    if (classError) throw new Error('Task page-lock class lookup failed.');
+    if (!isRecord(classRow) || classRow.id !== classId
+      || classRow.organization_id !== actor.organizationId || classRow.is_active !== true) {
+      throw new SupabaseDailyTaskError('Sınıf ödev geçmişi kapsamı bulunamadı.', 404);
+    }
+
+    const {data: roster, error: rosterError} = await supabase
+      .from('students')
+      .select('id,organization_id,user_id,is_active,users!inner(role,is_active,organization_id)')
+      .eq('organization_id', actor.organizationId)
+      .eq('class_id', classId)
+      .eq('is_active', true)
+      .eq('users.organization_id', actor.organizationId)
+      .eq('users.role', 'STUDENT')
+      .eq('users.is_active', true);
+    if (rosterError) throw new Error('Task page-lock class roster lookup failed.');
+    if (!Array.isArray(roster) || roster.some((student) =>
+      !isRecord(student)
+      || typeof student.id !== 'string'
+      || student.organization_id !== actor.organizationId
+      || student.is_active !== true
+      || !isRecord(student.users)
+      || student.users.organization_id !== actor.organizationId
+      || student.users.role !== 'STUDENT'
+      || student.users.is_active !== true
+    )) {
+      throw new Error('Supabase returned an invalid active class roster for task page locks.');
+    }
+    studentIds = roster.map((student) => {
+      if (!isRecord(student) || typeof student.id !== 'string') {
+        throw new Error('Supabase returned an invalid task page-lock roster row.');
+      }
+      return student.id;
+    });
+
+    if (actor.role === 'TEACHER') {
+      const [scope, teacherScope, classRelations] = await Promise.all([
+        actorTaskScope(actor),
+        getAuthorizedTeacherStudentScope(actor),
+        teacherClassRelationsForTeacherRead(actor),
+      ]);
+      const teacherId = scope.teacherId;
+      const hasClassAccess = typeof teacherId === 'string'
+        && classRelations.some((relation) =>
+          relation.teacherId === teacherId
+          && relation.classId === classId
+          && relation.organizationId === actor.organizationId
+          && relation.isActive !== false
+        );
+      if (!hasClassAccess || studentIds.some((studentId) => !scope.authorizedStudentIds?.has(studentId))) {
+        throw new SupabaseDailyTaskError('Sınıfın tamamı için ödev geçmişini görüntüleme yetkiniz yok.', 403);
+      }
+
+      if (!scope.teacherId || !teacherScope.teacherProfile
+        || teacherScope.teacherProfile.branchSubjectId !== resource.subject_id
+        || !classRelations.some((relation) =>
+          relation.teacherId === scope.teacherId
+          && relation.classId === classId
+          && relation.subjectId === resource.subject_id
+          && relation.organizationId === actor.organizationId
+          && relation.isActive !== false
+        )) {
+        throw new SupabaseDailyTaskError('Bu ders için sınıf ödev geçmişini görüntüleme yetkiniz yok.', 403);
+      }
+
+      const [classAssignments, studentAssignments] = await Promise.all([
+        listClassResourceAssignments(actor.id),
+        listAuthorizedStudentResourceAssignments(actor.id),
+      ]);
+      const resourceAssignedToClass = classAssignments.some((assignment) =>
+        assignment.isActive
+        && assignment.organizationId === actor.organizationId
+        && assignment.classId === classId
+        && assignment.resourceId === resourceId);
+      const resourceAssignedToEveryStudent = studentIds.every((studentId) =>
+        studentAssignments.some((assignment) =>
+          assignment.isActive
+          && assignment.organizationId === actor.organizationId
+          && assignment.studentId === studentId
+          && assignment.resourceId === resourceId));
+      if (!resourceAssignedToClass && !resourceAssignedToEveryStudent) {
+        throw new SupabaseDailyTaskError('Kaynak bu sınıfın tamamı için atanmış değil.', 403);
+      }
+    } else if (actor.role === 'STUDENT') {
+      throw new SupabaseDailyTaskError('Öğrenciler sınıf ödev geçmişini görüntüleyemez.', 403);
+    }
+  } else {
+    if (!Array.isArray(input.studentIds)
+      || input.studentIds.length < 1 || input.studentIds.length > 100) {
+      throw new SupabaseDailyTaskError('Bir ile 100 arasında öğrenci seçilmelidir.', 400);
+    }
+    studentIds = input.studentIds.map((studentId) => requiredText(studentId, 'studentId'));
+    if (new Set(studentIds).size !== studentIds.length) {
+      throw new SupabaseDailyTaskError('Öğrenci listesinde tekrar eden kimlikler var.', 400);
+    }
+    const scope = await actorTaskScope(actor);
+    if (actor.role === 'STUDENT' && studentIds.some((studentId) => studentId !== scope.studentId)) {
+      throw new SupabaseDailyTaskError('Yalnızca kendi ödev geçmişiniz görüntülenebilir.', 403);
+    }
+    if (actor.role === 'TEACHER'
+      && studentIds.some((studentId) => !scope.authorizedStudentIds?.has(studentId))) {
+      throw new SupabaseDailyTaskError('Öğrenci ödev geçmişi öğretmen yetki alanı dışında.', 403);
+    }
+
+    const {data: students, error: studentsError} = await supabase
+      .from('students')
+      .select('id,organization_id,is_active,class_id')
+      .eq('organization_id', actor.organizationId)
+      .eq('is_active', true)
+      .in('id', studentIds);
+    if (studentsError) throw new Error('Task page-lock student lookup failed.');
+    if (!Array.isArray(students)
+      || students.length !== studentIds.length
+      || students.some((student) => !isRecord(student)
+        || student.organization_id !== actor.organizationId
+        || student.is_active !== true
+        || typeof student.id !== 'string'
+        || !studentIds.includes(student.id)
+        || (student.class_id !== null && typeof student.class_id !== 'string'))) {
+      throw new SupabaseDailyTaskError('Bir veya daha fazla aktif öğrenci bulunamadı.', 404);
+    }
+    studentRows = students.map((student) => {
+      if (!isRecord(student)) throw new Error('Supabase returned an invalid task page-lock student row.');
+      return student;
+    });
+  }
+
+  if (actor.role === 'TEACHER' && !classId) {
+    const [scope, teacherScope, classRelations] = await Promise.all([
+      actorTaskScope(actor),
+      getAuthorizedTeacherStudentScope(actor),
+      teacherClassRelationsForTeacherRead(actor),
+    ]);
+    if (!scope.teacherId || !teacherScope.teacherProfile
+      || teacherScope.teacherProfile.branchSubjectId !== resource.subject_id
+      || studentIds.some((studentId) => !scope.authorizedStudentIds?.has(studentId))) {
+      throw new SupabaseDailyTaskError('Öğrenci veya ders ödev geçmişi yetki alanınız dışında.', 403);
+    }
+
+    const [classAssignments, studentAssignments] = await Promise.all([
+      listClassResourceAssignments(actor.id),
+      listAuthorizedStudentResourceAssignments(actor.id),
+    ]);
+    const studentsById = new Map(studentRows.map((student) => {
+      if (!isRecord(student) || typeof student.id !== 'string') {
+        throw new Error('Supabase returned an invalid task page-lock student row.');
+      }
+      return [student.id, student] as const;
+    }));
+    const studentResourceAllowed = (studentId: string) => {
+      const student = studentsById.get(studentId);
+      if (!student) return false;
+      const studentClassId = typeof student.class_id === 'string' ? student.class_id : undefined;
+      const hasSubjectAccess = studentClassId
+        ? classRelations.some((relation) =>
+          relation.teacherId === scope.teacherId
+          && relation.classId === studentClassId
+          && relation.subjectId === resource.subject_id
+          && relation.organizationId === actor.organizationId
+          && relation.isActive !== false)
+        : teacherScope.relations.some((relation) =>
+          relation.teacherId === scope.teacherId
+          && relation.studentId === studentId
+          && relation.organizationId === actor.organizationId
+          && relation.relationType === 'PRIVATE_TUTOR'
+          && relation.isActive);
+      const hasResourceAccess = studentAssignments.some((assignment) =>
+        assignment.isActive
+        && assignment.organizationId === actor.organizationId
+        && assignment.studentId === studentId
+        && assignment.resourceId === resourceId)
+        || (studentClassId !== undefined && classAssignments.some((assignment) =>
+          assignment.isActive
+          && assignment.organizationId === actor.organizationId
+          && assignment.classId === studentClassId
+          && assignment.resourceId === resourceId));
+      return hasSubjectAccess && hasResourceAccess;
+    };
+
+    if (studentIds.some((studentId) => !studentResourceAllowed(studentId))) {
+      throw new SupabaseDailyTaskError('Öğrenci, ders veya kaynak ödev geçmişi yetki alanınız dışında.', 403);
+    }
+  }
+
+  const {data, error} = await supabase
+    .from('tasks')
+    .select('id,organization_id,student_id,resource_id,start_page,end_page,task_date,is_completed,is_deleted')
+    .eq('organization_id', actor.organizationId)
+    .eq('resource_id', resourceId)
+    .eq('is_deleted', false)
+    .in('student_id', studentIds);
+  if (error) throw new Error('Task page-lock lookup failed.');
+  if (!Array.isArray(data)) throw new Error('Supabase returned an invalid task page-lock result.');
+
+  return data.flatMap((row): TaskPageAssignmentLock[] => {
+    if (!isRecord(row)
+      || row.organization_id !== actor.organizationId
+      || typeof row.id !== 'string'
+      || typeof row.student_id !== 'string'
+      || !studentIds.includes(row.student_id)
+      || row.resource_id !== resourceId
+      || typeof row.task_date !== 'string'
+      || typeof row.is_completed !== 'boolean'
+      || row.is_deleted !== false) {
+      throw new Error('Supabase returned an invalid task page-lock row.');
+    }
+    if (row.start_page === null && row.end_page === null) return [];
+    if (typeof row.start_page !== 'number' || !Number.isInteger(row.start_page)
+      || typeof row.end_page !== 'number' || !Number.isInteger(row.end_page)
+      || row.start_page > row.end_page) {
+      throw new Error('Supabase returned an invalid task page range.');
+    }
+    return [{
+      taskId: row.id,
+      studentId: row.student_id,
+      resourceId,
+      startPage: row.start_page,
+      endPage: row.end_page,
+      taskDate: row.task_date,
+      isCompleted: row.is_completed,
+    }];
+  });
+}
+
 async function findTask(actor: SupabaseActor, taskId: string): Promise<TaskRecord> {
   const {data, error} = await getSupabaseServerClient()
     .from('tasks')
@@ -689,8 +957,187 @@ export async function createSupabaseDailyTask(
     })
     .select(TASK_COLUMNS)
     .single();
+  if (error?.message?.includes('TASK_ASSIGNMENT_DUPLICATE')) {
+    throw new SupabaseDailyTaskError(
+      'Bu öğrenciye bu kaynaktan aynı veya çakışan sayfalar daha önce atanmış.',
+      409,
+    );
+  }
   if (error) throw new Error('Task creation failed.');
   return mapTask(data, actor.organizationId);
+}
+
+export async function createSupabaseClassDailyTasks(
+  sessionUserId: string,
+  input: unknown,
+): Promise<{
+  tasks: DailyTask[];
+  studentCount: number;
+  createdCount: number;
+  replayed: boolean;
+}> {
+  const actor = await requireSupabaseActor(sessionUserId);
+  if (actor.role === 'STUDENT') {
+    throw new SupabaseDailyTaskError('Students cannot create tasks.', 403);
+  }
+  if (!isRecord(input) || !Array.isArray(input.assignments)
+    || input.assignments.length < 1 || input.assignments.length > 2) {
+    throw new SupabaseDailyTaskError('One or two class task assignments are required.', 400);
+  }
+
+  const classId = requiredText(input.classId, 'classId');
+  const idempotencyKey = requiredText(input.idempotencyKey, 'idempotencyKey');
+  if (idempotencyKey.length > 128) {
+    throw new SupabaseDailyTaskError('idempotencyKey is invalid.', 400);
+  }
+  const assignments = input.assignments.map((value) => {
+    if (!isRecord(value)) throw new SupabaseDailyTaskError('Task assignment is invalid.', 400);
+    const subjectId = requiredText(value.subjectId, 'subjectId');
+    const resourceId = optionalText(value.resourceId, 'resourceId');
+    const resourceTopicId = optionalText(value.resourceTopicId, 'resourceTopicId');
+    const taskDate = validDate(value.taskDate, 'taskDate')!;
+    const dueDate = validDate(value.dueDate, 'dueDate', true);
+    const type = taskType(value.taskType);
+    const targetQuestionCount = optionalInteger(value.targetQuestionCount, 'targetQuestionCount');
+    const targetDurationMinutes = optionalInteger(value.targetDurationMinutes, 'targetDurationMinutes');
+    const startPage = optionalInteger(value.startPage, 'startPage');
+    const endPage = optionalInteger(value.endPage, 'endPage');
+    if ((startPage === null) !== (endPage === null) || (startPage !== null && endPage! < startPage)) {
+      throw new SupabaseDailyTaskError('startPage and endPage must form a valid page range.', 400);
+    }
+    const description = optionalText(value.description, 'description');
+    const hasPageTarget = Boolean(resourceId && startPage !== null && startPage > 0 && endPage !== null && endPage >= startPage);
+    const hasFreeInstruction = type === 'FREE_TASK' && Boolean(description);
+    if ((targetQuestionCount ?? 0) <= 0 && (targetDurationMinutes ?? 0) <= 0 && !hasPageTarget && !hasFreeInstruction) {
+      throw new SupabaseDailyTaskError('A page target, instruction, or positive question or duration target is required.', 400);
+    }
+    if (dueDate && dueDate < taskDate) {
+      throw new SupabaseDailyTaskError('dueDate must not be earlier than taskDate.', 400);
+    }
+    return {
+      subjectId,
+      resourceId,
+      resourceTopicId,
+      taskDate,
+      dueDate,
+      taskType: type,
+      targetQuestionCount,
+      targetDurationMinutes,
+      startPage,
+      endPage,
+      description,
+    };
+  });
+
+  const subjectIds = new Set(assignments.map((assignment) => assignment.subjectId));
+  const resourceIds = new Set(assignments.map((assignment) => assignment.resourceId));
+  const taskDates = new Set(assignments.map((assignment) => assignment.taskDate));
+  const dueDates = new Set(assignments.map((assignment) => assignment.dueDate));
+  if (subjectIds.size !== 1 || resourceIds.size !== 1 || taskDates.size !== 1 || dueDates.size !== 1) {
+    throw new SupabaseDailyTaskError('Class assignments must share a subject, resource, and date range.', 400);
+  }
+
+  const supabase = getSupabaseServerClient();
+  const resourceId = assignments[0].resourceId;
+  const {data: classRow, error: classError} = await supabase
+    .from('classes')
+    .select('id,organization_id,is_active')
+    .eq('id', classId)
+    .eq('organization_id', actor.organizationId)
+    .eq('is_active', true)
+    .maybeSingle();
+  if (classError) throw new Error('Class task assignment class lookup failed.');
+  if (!isRecord(classRow) || classRow.id !== classId
+    || classRow.organization_id !== actor.organizationId || classRow.is_active !== true) {
+    throw new SupabaseDailyTaskError('Class was not found in the active organization.', 404);
+  }
+
+  let teacherId: string;
+  if (actor.role === 'TEACHER') {
+    const [scope, classRelations] = await Promise.all([
+      getAuthorizedTeacherStudentScope(actor),
+      teacherClassRelationsForTeacherRead(actor),
+    ]);
+    const teacher = scope.teacherProfile;
+    if (!teacher || teacher.userId !== actor.id || !teacher.id
+      || (teacher.organizationId && teacher.organizationId !== actor.organizationId)) {
+      throw new SupabaseDailyTaskError('Active teacher profile is required.', 403);
+    }
+    teacherId = teacher.id;
+    const hasClassSubjectAccess = classRelations.some((relation) =>
+      relation.isActive !== false
+      && relation.organizationId === actor.organizationId
+      && relation.teacherId === teacherId
+      && relation.classId === classId
+      && relation.subjectId === assignments[0].subjectId
+    );
+    if (!hasClassSubjectAccess || teacher.branchSubjectId !== assignments[0].subjectId) {
+      throw new SupabaseDailyTaskError('Teacher is not authorized to assign this subject to the class.', 403);
+    }
+  } else {
+    teacherId = requiredText(input.teacherId, 'teacherId');
+    await activeTeacher(actor, teacherId);
+  }
+
+  await validateSubject(actor, assignments[0].subjectId);
+  if (resourceId) {
+    const {data: resourceAssignment, error: resourceAssignmentError} = await supabase
+      .from('teacher_resource_assignments')
+      .select('id')
+      .eq('organization_id', actor.organizationId)
+      .eq('teacher_id', teacherId)
+      .eq('resource_id', resourceId)
+      .eq('is_active', true)
+      .maybeSingle();
+    if (resourceAssignmentError) {
+      throw new Error('Teacher resource authorization lookup failed.');
+    }
+    if (!isRecord(resourceAssignment) || typeof resourceAssignment.id !== 'string') {
+      throw new SupabaseDailyTaskError('Teacher is not authorized to use this resource.', 403);
+    }
+  }
+  const {data, error} = await supabase.rpc('create_class_tasks_atomic', {
+    p_actor_id: actor.id,
+    p_organization_id: actor.organizationId,
+    p_class_id: classId,
+    p_teacher_id: teacherId,
+    p_subject_id: assignments[0].subjectId,
+    p_idempotency_key: idempotencyKey,
+    p_assignments: assignments,
+  });
+  if (error) {
+    const message = typeof error.message === 'string' ? error.message : '';
+    const assignmentErrors: Record<string, {message: string; status: 400 | 403 | 404 | 409}> = {
+      TASK_ASSIGNMENT_UNAUTHORIZED: {message: 'Teacher is not authorized to assign tasks to this class.', status: 403},
+      TASK_ASSIGNMENT_UNAUTHORIZED_RESOURCE: {message: 'Teacher is not authorized to use this resource.', status: 403},
+      TASK_ASSIGNMENT_CLASS_NOT_FOUND: {message: 'Class was not found in the active organization.', status: 404},
+      TASK_ASSIGNMENT_NO_ACTIVE_STUDENTS: {message: 'The class has no active students to receive this task.', status: 409},
+      TASK_ASSIGNMENT_DUPLICATE: {message: 'En az bir öğrenciye bu kaynaktan aynı veya çakışan sayfalar atanmış; yeni ödev oluşturulmadı.', status: 409},
+      TASK_ASSIGNMENT_IDEMPOTENCY_CONFLICT: {message: 'This idempotency key was already used for a different task request.', status: 409},
+      TASK_ASSIGNMENT_RESOURCE_INVALID: {message: 'The selected resource is not available for the entire class.', status: 400},
+      TASK_ASSIGNMENT_TOPIC_INVALID: {message: 'The selected topic does not belong to the resource.', status: 400},
+      TASK_ASSIGNMENT_SUBJECT_INVALID: {message: 'The selected subject is not active in the organization.', status: 400},
+    };
+    const knownError = Object.entries(assignmentErrors).find(([code]) => message.includes(code))?.[1];
+    if (knownError) throw new SupabaseDailyTaskError(knownError.message, knownError.status);
+    console.error('SUPABASE_CLASS_TASK_BATCH_FAILED', {
+      code: typeof error.code === 'string' ? error.code : undefined,
+      message: message.slice(0, 200),
+    });
+    throw new SupabaseDailyTaskError('Atomic class task assignment failed.', 502);
+  }
+  if (!isRecord(data) || !Array.isArray(data.tasks)
+    || typeof data.studentCount !== 'number' || !Number.isInteger(data.studentCount)
+    || typeof data.createdCount !== 'number' || !Number.isInteger(data.createdCount)
+    || typeof data.replayed !== 'boolean') {
+    throw new Error('Supabase returned an invalid atomic class task assignment result.');
+  }
+  const tasks = data.tasks.map((task) => mapTask(task, actor.organizationId));
+  if (tasks.length !== data.createdCount || data.studentCount < 1
+    || data.createdCount !== data.studentCount * assignments.length) {
+    throw new Error('Atomic class task assignment result count did not match its task rows.');
+  }
+  return {tasks, studentCount: data.studentCount, createdCount: data.createdCount, replayed: data.replayed};
 }
 
 const UPDATE_FIELDS: Record<string, string> = {

@@ -1055,6 +1055,43 @@ describe('SupabaseDataStore', () => {
     }));
   });
 
+  it('gelecekteki konu seçimi için öğrenci ve kaynak kapsamlı sayfa kilidi ister', async () => {
+    const locks = [{
+      taskId: 'task-1',
+      studentId: 'student-1',
+      resourceId: 'book-1',
+      startPage: 18,
+      endPage: 23,
+      taskDate: '2026-10-01',
+      isCompleted: true,
+    }];
+    const fetchMock = vi.fn(() => response({success: true, data: locks}));
+    vi.stubGlobal('fetch', fetchMock);
+    const store = new SupabaseDataStore(fallback);
+
+    await expect(store.dailyTasks.getAssignedPageLocks?.(['student-1'], 'book-1'))
+      .resolves.toEqual(locks);
+    expect(fetchMock).toHaveBeenCalledWith('/api/data', expect.objectContaining({
+      body: JSON.stringify({
+        action: 'task-page-lock-list',
+        studentIds: ['student-1'],
+        resourceId: 'book-1',
+      }),
+    }));
+  });
+
+  it('fails page-lock loading explicitly instead of returning an empty history', async () => {
+    const fetchMock = vi.fn(() => response({
+      success: false,
+      error: 'Ödev geçmişi yüklenemedi.',
+    }, false));
+    vi.stubGlobal('fetch', fetchMock);
+    const store = new SupabaseDataStore(fallback);
+
+    await expect(store.dailyTasks.getAssignedPageLocks?.(['student-1'], 'book-1'))
+      .rejects.toThrow('Ödev geçmişi yüklenemedi.');
+  });
+
   it('task scoped snapshotı aynı API yanıtından alır ve eski Sheets görevlerini göstermez', async () => {
     const scope = {role: 'STUDENT' as const, userId: 'student-user', organizationId: 'org-1'};
     const task = {
@@ -1094,7 +1131,12 @@ describe('SupabaseDataStore', () => {
   });
 
   it('geçersiz JSON ve API hatasını anlaşılır Error olarak döndürür', async () => {
-    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve({ ok: true, text: () => Promise.resolve('not-json') })));
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve({
+      ok: true,
+      status: 200,
+      headers: new Headers({'content-type': 'text/html'}),
+      text: () => Promise.resolve('not-json'),
+    })));
     const store = new SupabaseDataStore(fallback);
     await expect(store.organizations.getAll()).rejects.toThrow('geçerli JSON');
 
