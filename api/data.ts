@@ -168,6 +168,10 @@ const SUPABASE_WRITE_ACTIONS = new Set([
 ]);
 const SUPABASE_TEACHER_READ_ACTIONS = new Set(['supabase-teacher-archived-list']);
 
+function isTaskCreationMaintenanceEnabled(): boolean {
+  return process.env.TASK_CREATION_MAINTENANCE?.trim().toLowerCase() === 'true';
+}
+
 function classResourceAssignmentErrorResponse(error: unknown, res: VercelResponse) {
   if (error instanceof SupabaseActorAuthenticationError) {
     return res.status(403).json({success: false, error: 'Bu işlem için yetkili aktif bir hesap gerekir.'});
@@ -484,6 +488,13 @@ async function handleDataRequest(req: VercelRequest, res: VercelResponse) {
         return res.status(200).json({success: true, data: await getSupabaseDailyTask(actorId, body.id)});
       }
       if (specialAction === 'task-create') {
+        if (isTaskCreationMaintenanceEnabled()) {
+          return res.status(503).json({
+            success: false,
+            error: 'Yeni ödev oluşturma işlemleri geçici bakım nedeniyle kapalı.',
+            code: 'TASK_CREATION_MAINTENANCE',
+          });
+        }
         return res.status(200).json({success: true, data: await createSupabaseDailyTask(actorId, body.data)});
       }
       if (specialAction === 'task-update') {
