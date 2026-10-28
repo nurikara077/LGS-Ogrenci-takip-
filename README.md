@@ -35,6 +35,23 @@ Configure `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` and
 this cleanup. After deployment, verify login and the student, teacher and
 administrator workflows before removing obsolete hosting configuration.
 
+### Temporary task-creation maintenance
+
+Set the server-side Vercel environment variable `TASK_CREATION_MAINTENANCE` to
+`true` to make `/api/data` return HTTP 503 with
+`TASK_CREATION_MAINTENANCE` for both `task-create` and
+`task-create-class-batch`. The API checks the flag after authentication and
+before either task-writing repository is called. Task reads and updates,
+student study-record submissions, teacher verification and reports are not
+blocked by this flag.
+
+An unset or `false` value preserves normal task creation. Vercel environment
+variable changes do not alter an already-created deployment: deploy a new
+Production build with the value set to `true` before the database migration.
+After the migration and its checks succeed, set the value to `false` and create
+another Production deployment to resume task creation. Verify the active
+deployment and the flag behavior at each step; do not rely on a UI-only switch.
+
 ## Admin Authentication
 
 The protected admin identity is Nuri Kara. Configure `ADMIN_EMAIL` and
