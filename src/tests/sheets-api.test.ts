@@ -2318,6 +2318,8 @@ describe('/api/data', () => {
   );
 
   it.each([
+    ['', 'task-create'],
+    ['', 'task-create-class-batch'],
     ['false', 'task-create'],
     ['false', 'task-create-class-batch'],
     [undefined, 'task-create'],
@@ -2344,7 +2346,7 @@ describe('/api/data', () => {
     else expect(createSupabaseClassDailyTasks).toHaveBeenCalledTimes(1);
   });
 
-  it('bakım sırasında task-update ve study-record-create işlemlerini açık tutar', async () => {
+  it('bakım sırasında task-update ve study-record işlemlerini açık tutar', async () => {
     vi.stubEnv('TASK_CREATION_MAINTENANCE', 'true');
     updateSupabaseDailyTask.mockResolvedValueOnce({id: 'task-1'} as never);
     createSupabaseStudyRecord.mockResolvedValueOnce({id: 'record-1'} as never);

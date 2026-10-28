@@ -46,8 +46,8 @@ student study-record submissions, teacher verification and reports are not
 blocked by this flag.
 
 An unset or `false` value preserves normal task creation. Vercel environment
-variable changes do not alter an already-created deployment: deploy a new
-Production build with the value set to `true` before the database migration.
+variable changes do not alter an already-created deployment: deploy this
+maintenance code with the value set to `true` before the database migration.
 After the migration and its checks succeed, set the value to `false` and create
 another Production deployment to resume task creation. Verify the active
 deployment and the flag behavior at each step; do not rely on a UI-only switch.
