@@ -2277,6 +2277,7 @@ describe('/api/data', () => {
   });
 
   it('task-list Supabase repository sonucunu retired transport çağrısı olmadan döndürür', async () => {
+    vi.stubEnv('TASK_CREATION_MAINTENANCE', 'true');
     const tasks = [{id: 'task-1', studentId: 'student-1'}];
     listSupabaseDailyTasks.mockResolvedValueOnce(tasks);
     const fetchMock = vi.fn();
@@ -2289,6 +2290,84 @@ describe('/api/data', () => {
     expect(result.body).toEqual({success: true, data: tasks});
     expect(listSupabaseDailyTasks).toHaveBeenCalledWith('test-admin');
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('task-create bakım bayrağı true iken repository yazımı yapmadan 503 döndürür', async () => {
+    vi.stubEnv('TASK_CREATION_MAINTENANCE', 'true');
+    const result = response();
+
+    await handler({method: 'POST', body: {action: 'task-create', data: {id: 'task-1'}}}, result);
+
+    expect(result.statusCode).toBe(503);
+    expect(result.body).toEqual({
+      success: false,
+      error: 'Yeni ödev oluşturma işlemleri geçici bakım nedeniyle kapalı.',
+      code: 'TASK_CREATION_MAINTENANCE',
+    });
+    expect(createSupabaseDailyTask).not.toHaveBeenCalled();
+  });
+
+  it.each(['false', ''])(
+    'task-create bakım bayrağı %s iken mevcut repository davranışını korur',
+    async (maintenance) => {
+      vi.stubEnv('TASK_CREATION_MAINTENANCE', maintenance);
+      createSupabaseDailyTask.mockResolvedValueOnce({id: 'task-1'} as never);
+      const result = response();
+
+      await handler({method: 'POST', body: {action: 'task-create', data: {id: 'task-1'}}}, result);
+
+      expect(result.statusCode).toBe(200);
+      expect(createSupabaseDailyTask).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  it('task-create bakım bayrağı tanımsızken mevcut repository davranışını korur', async () => {
+    const previousValue = process.env.TASK_CREATION_MAINTENANCE;
+    delete process.env.TASK_CREATION_MAINTENANCE;
+    createSupabaseDailyTask.mockResolvedValueOnce({id: 'task-1'} as never);
+    const result = response();
+
+    try {
+      await handler({method: 'POST', body: {action: 'task-create', data: {id: 'task-1'}}}, result);
+    } finally {
+      if (previousValue === undefined) delete process.env.TASK_CREATION_MAINTENANCE;
+      else process.env.TASK_CREATION_MAINTENANCE = previousValue;
+    }
+
+    expect(result.statusCode).toBe(200);
+    expect(createSupabaseDailyTask).toHaveBeenCalledTimes(1);
+  });
+
+  it('bakım sırasında task-update ve study-record işlemlerini açık tutar', async () => {
+    vi.stubEnv('TASK_CREATION_MAINTENANCE', 'true');
+    updateSupabaseDailyTask.mockResolvedValueOnce({id: 'task-1'} as never);
+    createSupabaseStudyRecord.mockResolvedValueOnce({id: 'record-1'} as never);
+
+    const taskUpdate = response();
+    await handler({
+      method: 'POST',
+      body: {action: 'task-update', id: 'task-1', data: {isCompleted: true}},
+    }, taskUpdate);
+    const studyRecordCreate = response();
+    await handler({
+      method: 'POST',
+      body: {action: 'study-record-create', data: {dailyTaskId: 'task-1'}},
+    }, studyRecordCreate);
+
+    expect(taskUpdate.statusCode).toBe(200);
+    expect(updateSupabaseDailyTask).toHaveBeenCalledTimes(1);
+    expect(studyRecordCreate.statusCode).toBe(200);
+    expect(createSupabaseStudyRecord).toHaveBeenCalledTimes(1);
+  });
+
+  it('unauthenticated task-create isteğini bakım yanıtından önce reddeder', async () => {
+    vi.stubEnv('TASK_CREATION_MAINTENANCE', 'true');
+    const result = response();
+
+    await unauthenticatedHandler({method: 'POST', body: {action: 'task-create', data: {}}}, result);
+
+    expect(result.statusCode).toBe(401);
+    expect(createSupabaseDailyTask).not.toHaveBeenCalled();
   });
 
   it('retired generic Gorevler CRUD cannot reach the Supabase service', async () => {
