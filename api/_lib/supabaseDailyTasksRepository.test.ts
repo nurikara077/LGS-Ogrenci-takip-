@@ -987,6 +987,12 @@ describe('Supabase daily tasks repository', () => {
       user_id: 'student-user',
       is_active: true,
     }];
+    db.users = [{
+      id: 'student-user',
+      organization_id: 'org-1',
+      role: 'STUDENT',
+      is_active: true,
+    }];
     db.tasks = [taskRow()];
 
     await expect(updateSupabaseDailyTask('student-user', 'task-1', {
@@ -1040,6 +1046,52 @@ describe('Supabase daily tasks repository', () => {
       original_task_date: '2026-10-01',
       status: 'COMPLETED',
       verification_status: 'PENDING',
+    });
+  });
+
+  it('lists a student-completed task for its teacher and removes it from pending after approval', async () => {
+    actor('STUDENT', 'student-user');
+    db.students = [{
+      id: 'student-1',
+      organization_id: 'org-1',
+      user_id: 'student-user',
+      is_active: true,
+    }];
+    db.users = [{
+      id: 'student-user',
+      organization_id: 'org-1',
+      role: 'STUDENT',
+      is_active: true,
+    }];
+    db.tasks = [taskRow()];
+
+    await updateSupabaseDailyTask('student-user', 'task-1', {
+      isCompleted: true,
+      completionDate: '2026-10-02',
+    });
+    expect(db.tasks[0]).toMatchObject({
+      status: 'COMPLETED',
+      is_completed: true,
+      verification_status: 'PENDING',
+    });
+
+    actor('TEACHER', 'teacher-user');
+    prepareTeacherScope();
+    prepareTeacherIdentity();
+    const pendingTasks = await listSupabaseDailyTasks('teacher-user');
+    expect(pendingTasks.filter((task) =>
+      task.isCompleted && task.verificationStatus === 'PENDING')).toHaveLength(1);
+
+    await updateSupabaseDailyTask('teacher-user', 'task-1', {
+      verificationStatus: 'VERIFIED',
+    });
+    const tasksAfterApproval = await listSupabaseDailyTasks('teacher-user');
+    expect(tasksAfterApproval.filter((task) =>
+      task.isCompleted && task.verificationStatus === 'PENDING')).toHaveLength(0);
+    expect(tasksAfterApproval[0]).toMatchObject({
+      isCompleted: true,
+      verificationStatus: 'VERIFIED',
+      status: 'COMPLETED',
     });
   });
 

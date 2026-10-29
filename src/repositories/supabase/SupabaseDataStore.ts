@@ -1689,7 +1689,12 @@ export class SupabaseDataStore implements IDataStore, IScopedSnapshotProvider {
     this.scopedSnapshotInFlight = undefined;
   }
   private scopedSnapshotCache?: { scopeKey: string; expiresAt: number; snapshot: SupabaseScopedSnapshot };
-  private scopedSnapshotInFlight?: { scopeKey: string; promise: Promise<SupabaseScopedSnapshot> };
+  private scopedSnapshotInFlight?: {
+    scopeKey: string;
+    revision: number;
+    promise: Promise<SupabaseScopedSnapshot>;
+  };
+  private scopedSnapshotRevision = 0;
 
   constructor(fallback: LocalStorageDataStore) {
     this.fallback = fallback;
@@ -1746,12 +1751,19 @@ export class SupabaseDataStore implements IDataStore, IScopedSnapshotProvider {
     });
   }
 
-  async getScopedSnapshot(scope: DataStoreScope): Promise<SupabaseScopedSnapshot> {
+  async getScopedSnapshot(
+    scope: DataStoreScope,
+    options: {forceRefresh?: boolean} = {},
+  ): Promise<SupabaseScopedSnapshot> {
     const scopeKey = buildScopedSnapshotKey(scope);
-    if (this.scopedSnapshotCache && this.scopedSnapshotCache.scopeKey === scopeKey && this.scopedSnapshotCache.expiresAt > Date.now()) {
+    const snapshotRevision = this.scopedSnapshotRevision;
+    if (!options.forceRefresh && this.scopedSnapshotCache
+      && this.scopedSnapshotCache.scopeKey === scopeKey
+      && this.scopedSnapshotCache.expiresAt > Date.now()) {
       return cloneScopedSnapshot(this.scopedSnapshotCache.snapshot);
     }
-    if (this.scopedSnapshotInFlight && this.scopedSnapshotInFlight.scopeKey === scopeKey) {
+    if (this.scopedSnapshotInFlight?.scopeKey === scopeKey
+      && this.scopedSnapshotInFlight.revision === snapshotRevision) {
       return this.scopedSnapshotInFlight.promise.then(cloneScopedSnapshot);
     }
 
@@ -1762,10 +1774,13 @@ export class SupabaseDataStore implements IDataStore, IScopedSnapshotProvider {
       assertSnapshotScope(response, scope);
       return extractScopedSnapshot(response);
     });
-    this.scopedSnapshotInFlight = { scopeKey, promise: snapshotRequest };
+    this.scopedSnapshotInFlight = {scopeKey, revision: snapshotRevision, promise: snapshotRequest};
     try {
       const snapshot = await snapshotRequest;
       if (revision !== this.sessionRevision) throw new Error('Session changed.');
+      if (snapshotRevision !== this.scopedSnapshotRevision) {
+        return this.getScopedSnapshot(scope);
+      }
       if (teacherClassRevision === this.teacherClassMutationRevision) this.scopedSnapshotCache = {
         scopeKey,
         snapshot: cloneScopedSnapshot(snapshot),
@@ -1780,6 +1795,7 @@ export class SupabaseDataStore implements IDataStore, IScopedSnapshotProvider {
   private invalidateSnapshotCaches(): void {
     this.initialSnapshotCache = undefined;
     this.scopedSnapshotCache = undefined;
+    this.scopedSnapshotRevision++;
   }
   async getInitialSnapshot(scope?: DataStoreScope): Promise<SupabaseInitialSnapshot> {
     const scopeKey = sessionScopeKey(scope);

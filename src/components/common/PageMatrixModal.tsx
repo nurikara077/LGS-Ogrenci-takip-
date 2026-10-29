@@ -40,6 +40,27 @@ export const PageMatrixModal: React.FC<PageMatrixModalProps> = ({
 
   const [rejectNote, setRejectNote] = useState('');
   const [isRejecting, setIsRejecting] = useState(false);
+  const handleVerifyTask = async (taskId: string) => {
+    try {
+      const result = await verifyDailyTask(taskId, currentUser.id);
+      if (!result.success) window.alert(result.error || 'Ödev doğrulanamadı.');
+    } catch (error) {
+      window.alert(error instanceof Error ? error.message : 'Ödev doğrulanamadı.');
+    }
+  };
+  const handleRejectTask = async (taskId: string) => {
+    try {
+      const result = await rejectDailyTask(taskId, currentUser.id, rejectNote);
+      if (!result.success) {
+        window.alert(result.error || 'Ödev reddedilemedi.');
+        return;
+      }
+      setIsRejecting(false);
+      setRejectNote('');
+    } catch (error) {
+      window.alert(error instanceof Error ? error.message : 'Ödev reddedilemedi.');
+    }
+  };
 
   if (!isOpen) return null;
 
@@ -222,9 +243,7 @@ export const PageMatrixModal: React.FC<PageMatrixModalProps> = ({
                       {t.verificationStatus !== 'VERIFIED' && (
                         <button
                           type="button"
-                          onClick={() => {
-                            verifyDailyTask(t.id, currentUser.id);
-                          }}
+                          onClick={() => void handleVerifyTask(t.id)}
                           className="flex-1 py-1 px-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-bold transition-colors text-center"
                         >
                           ✓ Bu Görevi Doğrula
@@ -261,11 +280,7 @@ export const PageMatrixModal: React.FC<PageMatrixModalProps> = ({
                         </button>
                         <button
                           type="button"
-                          onClick={() => {
-                            rejectDailyTask(t.id, currentUser.id, rejectNote);
-                            setIsRejecting(false);
-                            setRejectNote('');
-                          }}
+                          onClick={() => void handleRejectTask(t.id)}
                           className="px-3 py-1 bg-rose-600 text-white text-xs font-bold rounded-lg"
                         >
                           Yapılmadı Olarak Onayla
