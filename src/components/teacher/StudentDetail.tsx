@@ -82,6 +82,27 @@ export const StudentDetail: React.FC<StudentDetailProps> = ({
   // Rejection note modal state
   const [rejectModalTaskId, setRejectModalTaskId] = useState<string | null>(null);
   const [rejectNote, setRejectNote] = useState<string>('');
+  const handleVerifyTask = async (taskId: string) => {
+    try {
+      const result = await verifyDailyTask(taskId, currentUser.id);
+      if (!result.success) window.alert(result.error || 'Ödev doğrulanamadı.');
+    } catch (error) {
+      window.alert(error instanceof Error ? error.message : 'Ödev doğrulanamadı.');
+    }
+  };
+  const handleRejectTask = async (taskId: string, note?: string) => {
+    try {
+      const result = await rejectDailyTask(taskId, currentUser.id, note);
+      if (!result.success) {
+        window.alert(result.error || 'Ödev reddedilemedi.');
+        return false;
+      }
+      return true;
+    } catch (error) {
+      window.alert(error instanceof Error ? error.message : 'Ödev reddedilemedi.');
+      return false;
+    }
+  };
 
   // Edit scope modal state
   const [editingSr, setEditingSr] = useState<StudentResource | null>(null);
@@ -516,7 +537,7 @@ export const StudentDetail: React.FC<StudentDetailProps> = ({
                         {task.verificationStatus !== 'VERIFIED' ? (
                           <button
                             type="button"
-                            onClick={() => verifyDailyTask(task.id, currentUser.id)}
+                            onClick={() => void handleVerifyTask(task.id)}
                             className="inline-flex items-center gap-1 px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-semibold shadow-2xs transition-colors"
                             title="Öğrencinin çalışmasını doğrula ve onayla"
                           >
@@ -546,7 +567,7 @@ export const StudentDetail: React.FC<StudentDetailProps> = ({
                         ) : (
                           <button
                             type="button"
-                            onClick={() => verifyDailyTask(task.id, currentUser.id)}
+                            onClick={() => void handleVerifyTask(task.id)}
                             className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-300 rounded-xl text-xs font-semibold transition-colors"
                             title="Tekrar doğrula"
                           >
@@ -1166,8 +1187,9 @@ export const StudentDetail: React.FC<StudentDetailProps> = ({
               <button
                 type="button"
                 onClick={() => {
-                  rejectDailyTask(rejectModalTaskId, currentUser.id, rejectNote);
-                  setRejectModalTaskId(null);
+                  void handleRejectTask(rejectModalTaskId, rejectNote).then((success) => {
+                    if (success) setRejectModalTaskId(null);
+                  });
                 }}
                 className="px-4 py-2 text-xs font-bold text-white bg-rose-600 hover:bg-rose-700 rounded-xl shadow-xs transition-colors"
               >

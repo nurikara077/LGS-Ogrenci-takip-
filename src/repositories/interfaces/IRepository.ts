@@ -234,7 +234,10 @@ export type ScopedBootstrapData = {
 };
 
 export interface IScopedSnapshotProvider {
-  getScopedSnapshot(scope: DataStoreScope): Promise<ScopedBootstrapData>;
+  getScopedSnapshot(
+    scope: DataStoreScope,
+    options?: {forceRefresh?: boolean},
+  ): Promise<ScopedBootstrapData>;
 }
 
 /**
@@ -266,7 +269,10 @@ export interface IDataStore {
    * Role-scoped Bootstrap V3 loader. Supabase provider implements this so
    * the browser only receives the rows that belong to the signed-in role.
    */
-  getScopedSnapshot?(scope: DataStoreScope): Promise<ScopedBootstrapData>;
+  getScopedSnapshot?(
+    scope: DataStoreScope,
+    options?: {forceRefresh?: boolean},
+  ): Promise<ScopedBootstrapData>;
 
   /**
    * Status and sync mechanisms

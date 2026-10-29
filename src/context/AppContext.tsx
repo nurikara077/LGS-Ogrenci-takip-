@@ -289,8 +289,8 @@ interface AppContextType {
   deleteStudyRecord: (recordId: string) => Promise<void>;
 
   // Task Verification & Late Completion (FAZ 4)
-  verifyDailyTask: (taskId: string, teacherId: string) => { success: boolean; error?: string };
-  rejectDailyTask: (taskId: string, teacherId: string, note?: string) => { success: boolean; error?: string };
+  verifyDailyTask: (taskId: string, teacherId: string) => Promise<{ success: boolean; error?: string }>;
+  rejectDailyTask: (taskId: string, teacherId: string, note?: string) => Promise<{ success: boolean; error?: string }>;
   completeLateDailyTask: (
     taskId: string,
     studentId: string,
@@ -1931,33 +1931,33 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   }, [applyScopedCollections, bootstrapScope, bootstrapScopeKey, dataStore]);
 
   // Refresh remote homework without replacing the visible page or crossing account scopes.
-  const homeworkRefreshState = useRef({ dailyTasks, studyRecords, notifications, studentCompletedPages, changedAt: Date.now() });
+  const homeworkRefreshState = useRef({dailyTasks, studyRecords, notifications, studentCompletedPages});
   if (homeworkRefreshState.current.dailyTasks !== dailyTasks || homeworkRefreshState.current.studyRecords !== studyRecords
     || homeworkRefreshState.current.notifications !== notifications || homeworkRefreshState.current.studentCompletedPages !== studentCompletedPages) {
-    homeworkRefreshState.current = { dailyTasks, studyRecords, notifications, studentCompletedPages, changedAt: Date.now() };
+    homeworkRefreshState.current = {dailyTasks, studyRecords, notifications, studentCompletedPages};
   }
   useEffect(() => {
     if (!IS_SUPABASE_PROVIDER || !bootstrapScope || scopedBootstrapState !== 'READY' || !dataStore.getScopedSnapshot) return;
     let cancelled = false;
     let pending = false;
     const refresh = async () => {
-      if (pending || scopedWritesInFlight.current > 0 || document.visibilityState === 'hidden' || Date.now() - homeworkRefreshState.current.changedAt < 10000) return;
+      if (pending || scopedWritesInFlight.current > 0 || document.visibilityState === 'hidden') return;
       const before = homeworkRefreshState.current;
       pending = true;
       try {
-        const snapshot = await dataStore.getScopedSnapshot!(bootstrapScope);
+        const snapshot = await dataStore.getScopedSnapshot!(bootstrapScope, {forceRefresh: true});
         if (cancelled || scopedBootstrapScopeRef.current !== bootstrapScopeKey || scopedWritesInFlight.current > 0 || before !== homeworkRefreshState.current) return;
         setDailyTasks(snapshot.dailyTasks);
         setStudyRecords(snapshot.studyRecords);
         setNotifications(snapshot.notifications);
         setStudentCompletedPages(snapshot.studentCompletedPages);
         markSupabaseSnapshotDirty();
-      } catch {
-        // Preserve the last usable page; the next focus or interval retries.
+      } catch (error) {
+        reportDataStoreFailure(error, 'Ödev durumu yenilenemedi.');
       } finally { pending = false; }
     };
     const onFocus = () => { void refresh(); };
-    const timer = window.setInterval(onFocus, 30000);
+    const timer = window.setInterval(onFocus, 15000);
     window.addEventListener('focus', onFocus);
     document.addEventListener('visibilitychange', onFocus);
     return () => {
@@ -4380,14 +4380,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       },
     );
 
-    setDailyTasks((prev) =>
-      prev.map((t) => (t.id === recordData.dailyTaskId ? { ...t, ...taskProgressPatch } : t))
+    const persistedTask = await persistScopedUpdateAndReturn<DailyTask>(
+      'dailyTasks',
+      recordData.dailyTaskId,
+      taskProgressPatch,
+      {...task, ...taskProgressPatch},
+      () => undefined,
     );
-
-    // Task progress and completed pages follow the successful study record write.
-    persistScopedUpdate('dailyTasks', recordData.dailyTaskId, taskProgressPatch, () => {
-      setDailyTasks((prev) => prev.map((t) => (t.id === task.id ? task : t)));
-    });
+    setDailyTasks((prev) => prev.map((t) => (t.id === task.id ? persistedTask : t)));
 
     // Broadcast reactive event to all views and tabs (Requirement 8 - TEST 13)
     MigrationService.broadcastEvent('TASK_REALIZATION_CREATED', {
@@ -5028,7 +5028,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
   };
 
-  const verifyDailyTask = (taskId: string, teacherId: string): { success: boolean; error?: string } => {
+  const verifyDailyTask = async (
+    taskId: string,
+    teacherId: string,
+  ): Promise<{success: boolean; error?: string}> => {
     const task = dailyTasks.find((t) => t.id === taskId);
     if (!task) return { success: false, error: 'Görev bulunamadı.' };
 
@@ -5058,30 +5061,27 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       verificationNote: undefined,
     };
 
-    setDailyTasks((prev) =>
-      prev.map((t) => (t.id === taskId ? { ...t, ...verifiedPatch } : t))
-    );
-
-    // Bootstrap V3: doğrulama Gorevler sekmesine yazılır ve eski not temizlenir.
-    persistScopedUpdate('dailyTasks', taskId, {
-      verificationStatus: 'VERIFIED' as VerificationStatus,
-      verifiedBy: teacherId,
-      verifiedAt: verifiedTimestamp,
-      verificationNote: '',
-    }, () => {
-      setDailyTasks((prev) => prev.map((t) => (t.id === taskId ? task : t)));
-    }, () => {
-      const studentUserId = studentProfiles.find((student) => student.id === task.studentId)?.userId;
-      if (!studentUserId || prevVerification === 'VERIFIED') return;
-      void callSupabaseWrite('notification-create', {
-        userId: studentUserId,
-        title: 'Ödevin Onaylandı',
-        message: `${teacher.fullName}, ${resources.find((book) => book.id === task.resourceId)?.title || 'ödevini'} onayladı.${task.startPage && task.endPage ? ` Sayfa ${task.startPage}–${task.endPage}.` : ''}`,
-        type: 'TASK_COMPLETED',
-      }).then((result) => {
-        setNotifications((prev) => [result as unknown as Notification, ...prev]);
-      }).catch((error) => reportDataStoreFailure(error, 'Ödev onaylandı; öğrenci bildirimi gönderilemedi.'));
-    });
+    let persistedTask: DailyTask;
+    try {
+      persistedTask = await persistScopedUpdateAndReturn<DailyTask>(
+        'dailyTasks',
+        taskId,
+        {
+          verificationStatus: 'VERIFIED',
+          verifiedBy: teacherId,
+          verifiedAt: verifiedTimestamp,
+          verificationNote: '',
+        },
+        {...task, ...verifiedPatch},
+        () => undefined,
+      );
+    } catch (error) {
+      return {
+        success: false,
+        error: error instanceof Error ? error.message : 'Ödev doğrulanamadı.',
+      };
+    }
+    setDailyTasks((prev) => prev.map((t) => (t.id === taskId ? persistedTask : t)));
 
     addAuditLog({
       actorId: teacherId,
@@ -5091,15 +5091,36 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       targetType: 'DAILY_TASK',
       targetId: taskId,
       previousValue: { verificationStatus: prevVerification },
-      newValue: { verificationStatus: 'VERIFIED', verifiedBy: teacherId, verifiedAt: verifiedTimestamp },
+      newValue: {
+        verificationStatus: 'VERIFIED',
+        verifiedBy: persistedTask.verifiedBy || teacherId,
+        verifiedAt: persistedTask.verifiedAt || verifiedTimestamp,
+      },
       note: 'Öğretmen görevi doğruladı.',
     });
 
-    MigrationService.broadcastEvent('TASK_UPDATED', { taskId, action: 'VERIFIED' });
-    return { success: true };
+    MigrationService.broadcastEvent('TASK_UPDATED', {taskId, action: 'VERIFIED'});
+
+    const studentUserId = studentProfiles.find((student) => student.id === task.studentId)?.userId;
+    if (studentUserId && prevVerification !== 'VERIFIED') {
+      void callSupabaseWrite('notification-create', {
+        userId: studentUserId,
+        title: 'Ödevin Onaylandı',
+        message: `${teacher.fullName}, ${resources.find((book) => book.id === task.resourceId)?.title || 'ödevini'} onayladı.${task.startPage && task.endPage ? ` Sayfa ${task.startPage}–${task.endPage}.` : ''}`,
+        type: 'TASK_COMPLETED',
+      }).then((result) => {
+        setNotifications((prev) => [result as unknown as Notification, ...prev]);
+      }).catch((error) => reportDataStoreFailure(error, 'Ödev onaylandı; öğrenci bildirimi gönderilemedi.'));
+    }
+
+    return {success: true};
   };
 
-  const rejectDailyTask = (taskId: string, teacherId: string, note?: string): { success: boolean; error?: string } => {
+  const rejectDailyTask = async (
+    taskId: string,
+    teacherId: string,
+    note?: string,
+  ): Promise<{success: boolean; error?: string}> => {
     const task = dailyTasks.find((t) => t.id === taskId);
     if (!task) return { success: false, error: 'Görev bulunamadı.' };
 
@@ -5127,20 +5148,27 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       verificationNote: note || 'Öğretmen tarafından yapılmadı olarak işaretlendi.',
     };
 
-    // Student's studyRecords are NEVER deleted!
-    setDailyTasks((prev) =>
-      prev.map((t) => (t.id === taskId ? { ...t, ...rejectedPatch } : t))
-    );
-
-    // Bootstrap V3: ret durumu Gorevler sekmesine yazılır (çalışma kayıtları korunur).
-    persistScopedUpdate('dailyTasks', taskId, {
-      verificationStatus: 'REJECTED' as VerificationStatus,
-      verifiedBy: teacherId,
-      verifiedAt: rejectedTimestamp,
-      verificationNote: rejectedPatch.verificationNote,
-    }, () => {
-      setDailyTasks((prev) => prev.map((t) => (t.id === taskId ? task : t)));
-    });
+    let persistedTask: DailyTask;
+    try {
+      persistedTask = await persistScopedUpdateAndReturn<DailyTask>(
+        'dailyTasks',
+        taskId,
+        {
+          verificationStatus: 'REJECTED',
+          verifiedBy: teacherId,
+          verifiedAt: rejectedTimestamp,
+          verificationNote: rejectedPatch.verificationNote,
+        },
+        {...task, ...rejectedPatch},
+        () => undefined,
+      );
+    } catch (error) {
+      return {
+        success: false,
+        error: error instanceof Error ? error.message : 'Ödev reddedilemedi.',
+      };
+    }
+    setDailyTasks((prev) => prev.map((t) => (t.id === taskId ? persistedTask : t)));
 
     addAuditLog({
       actorId: teacherId,
@@ -5152,9 +5180,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       previousValue: { verificationStatus: prevVerification },
       newValue: {
         verificationStatus: 'REJECTED',
-        verifiedBy: teacherId,
-        verifiedAt: rejectedTimestamp,
-        verificationNote: note || '',
+        verifiedBy: persistedTask.verifiedBy || teacherId,
+        verifiedAt: persistedTask.verifiedAt || rejectedTimestamp,
+        verificationNote: rejectedPatch.verificationNote,
       },
       note: note || 'Öğretmen görevi yapılmadı olarak işaretledi.',
     });
@@ -5204,14 +5232,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       verificationStatus: 'PENDING' as VerificationStatus,
     };
 
-    setDailyTasks((prev) =>
-      prev.map((t) => (t.id === taskId ? { ...t, ...lateCompletionPatch } : t))
+    const persistedTask = await persistScopedUpdateAndReturn<DailyTask>(
+      'dailyTasks',
+      taskId,
+      lateCompletionPatch,
+      {...task, ...lateCompletionPatch},
+      () => undefined,
     );
-
-    // Bootstrap V3: geç tamamlanan görev Gorevler sekmesine yazılır.
-    persistScopedUpdate('dailyTasks', taskId, lateCompletionPatch, () => {
-      setDailyTasks((prev) => prev.map((t) => (t.id === taskId ? task : t)));
-    });
+    setDailyTasks((prev) => prev.map((t) => (t.id === taskId ? persistedTask : t)));
 
     return { success: true };
   };

@@ -182,12 +182,22 @@ export const TeacherTasksView: React.FC<TeacherTasksViewProps> = ({ onSelectStud
     setIsTaskModalOpen(true);
   };
 
-  const handleVerify = (taskId: string) => {
-    verifyDailyTask(taskId, currentUser.id);
+  const handleVerify = async (taskId: string) => {
+    try {
+      const result = await verifyDailyTask(taskId, currentUser.id);
+      if (!result.success) window.alert(result.error || 'Ödev doğrulanamadı.');
+    } catch (error) {
+      window.alert(error instanceof Error ? error.message : 'Ödev doğrulanamadı.');
+    }
   };
 
-  const handleReject = (taskId: string) => {
-    rejectDailyTask(taskId, currentUser.id, 'Ödev eksik veya yapılmadı.');
+  const handleReject = async (taskId: string) => {
+    try {
+      const result = await rejectDailyTask(taskId, currentUser.id, 'Ödev eksik veya yapılmadı.');
+      if (!result.success) window.alert(result.error || 'Ödev reddedilemedi.');
+    } catch (error) {
+      window.alert(error instanceof Error ? error.message : 'Ödev reddedilemedi.');
+    }
   };
 
   const [deletingTaskIds, setDeletingTaskIds] = useState<Set<string>>(new Set());
@@ -419,7 +429,7 @@ export const TeacherTasksView: React.FC<TeacherTasksViewProps> = ({ onSelectStud
                     <div className="grid grid-cols-2 gap-2">
                       {calc.verificationStatus !== 'VERIFIED' && (
                         <button
-                          onClick={() => handleVerify(task.id)}
+                          onClick={() => void handleVerify(task.id)}
                           className="px-2 py-2 text-emerald-700 hover:bg-emerald-50 rounded-lg border border-emerald-200 transition-colors flex items-center justify-center gap-1 text-xs font-medium"
                         >
                           <Check className="w-3.5 h-3.5" />
@@ -428,7 +438,7 @@ export const TeacherTasksView: React.FC<TeacherTasksViewProps> = ({ onSelectStud
                       )}
                       {calc.verificationStatus !== 'REJECTED' && (
                         <button
-                          onClick={() => handleReject(task.id)}
+                          onClick={() => void handleReject(task.id)}
                           className="px-2 py-2 text-rose-700 hover:bg-rose-50 rounded-lg border border-rose-200 transition-colors flex items-center justify-center gap-1 text-xs font-medium"
                         >
                           <XCircle className="w-3.5 h-3.5" />
@@ -618,7 +628,7 @@ export const TeacherTasksView: React.FC<TeacherTasksViewProps> = ({ onSelectStud
                         <div className="flex items-center justify-end gap-1.5">
                           {calc.verificationStatus !== 'VERIFIED' && (
                             <button
-                              onClick={() => handleVerify(task.id)}
+                              onClick={() => void handleVerify(task.id)}
                               title="Çalışmayı Doğrula"
                               className="p-1.5 text-emerald-700 hover:bg-emerald-50 rounded-lg border border-emerald-200 transition-colors flex items-center gap-1 text-xs font-medium"
                             >
@@ -629,7 +639,7 @@ export const TeacherTasksView: React.FC<TeacherTasksViewProps> = ({ onSelectStud
 
                           {calc.verificationStatus !== 'REJECTED' && (
                             <button
-                              onClick={() => handleReject(task.id)}
+                              onClick={() => void handleReject(task.id)}
                               title="Yapılmadı Olarak İşaretle"
                               className="p-1.5 text-rose-700 hover:bg-rose-50 rounded-lg border border-rose-200 transition-colors flex items-center gap-1 text-xs font-medium"
                             >

@@ -1121,6 +1121,87 @@ describe('SupabaseDataStore', () => {
     }));
   });
 
+  it('forces a fresh scoped snapshot for teacher homework review', async () => {
+    const scope = {role: 'TEACHER' as const, userId: 'teacher-user', organizationId: 'org-1'};
+    const pendingTask = {
+      id: 'task-1',
+      studentId: 'student-1',
+      teacherId: 'teacher-1',
+      subjectId: 'subject-1',
+      taskDate: '2026-10-01',
+      taskType: 'QUESTION_TARGET',
+      status: 'COMPLETED',
+      verificationStatus: 'PENDING',
+      isCompleted: true,
+      isDeleted: false,
+      createdAt: '2026-09-30T10:00:00.000Z',
+    };
+    const fetchMock = vi.fn()
+      .mockImplementationOnce(() => response({
+        success: true,
+        data: {scope, dailyTasks: []},
+      }))
+      .mockImplementationOnce(() => response({
+        success: true,
+        data: {scope, dailyTasks: [pendingTask]},
+      }));
+    vi.stubGlobal('fetch', fetchMock);
+    const store = new SupabaseDataStore(fallback);
+
+    await expect(store.getScopedSnapshot(scope)).resolves.toMatchObject({dailyTasks: []});
+    await expect(store.getScopedSnapshot(scope, {forceRefresh: true}))
+      .resolves.toMatchObject({dailyTasks: [{id: 'task-1', isCompleted: true, verificationStatus: 'PENDING'}]});
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it('retries an in-flight scoped snapshot invalidated by a task write', async () => {
+    const scope = {role: 'TEACHER' as const, userId: 'teacher-user', organizationId: 'org-1'};
+    const plannedTask = {
+      id: 'task-1',
+      studentId: 'student-1',
+      teacherId: 'teacher-1',
+      subjectId: 'subject-1',
+      taskDate: '2026-10-01',
+      taskType: 'QUESTION_TARGET',
+      status: 'PLANNED',
+      verificationStatus: 'PENDING',
+      isCompleted: false,
+      isDeleted: false,
+      createdAt: '2026-09-30T10:00:00.000Z',
+    };
+    const completedTask = {...plannedTask, status: 'COMPLETED', isCompleted: true};
+    let releaseOldSnapshot!: () => void;
+    let markOldSnapshotStarted!: () => void;
+    const oldSnapshotBlocked = new Promise<void>((resolve) => {releaseOldSnapshot = resolve;});
+    const oldSnapshotStarted = new Promise<void>((resolve) => {markOldSnapshotStarted = resolve;});
+    let snapshotReads = 0;
+    const fetchMock = vi.fn(async (_url: string, options: RequestInit) => {
+      const body = JSON.parse(String(options.body));
+      if (body.action === 'task-update') {
+        return response({success: true, data: completedTask});
+      }
+      const isOldSnapshot = ++snapshotReads === 1;
+      const dailyTasks = isOldSnapshot ? [plannedTask] : [completedTask];
+      if (isOldSnapshot) {
+        markOldSnapshotStarted();
+        await oldSnapshotBlocked;
+      }
+      return response({success: true, data: {scope, dailyTasks}});
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    const store = new SupabaseDataStore(fallback);
+
+    const snapshotPromise = store.getScopedSnapshot(scope);
+    await oldSnapshotStarted;
+    await store.dailyTasks.update('task-1', {status: 'COMPLETED', isCompleted: true});
+    releaseOldSnapshot();
+
+    await expect(snapshotPromise).resolves.toMatchObject({
+      dailyTasks: [{id: 'task-1', status: 'COMPLETED', isCompleted: true}],
+    });
+    expect(snapshotReads).toBe(2);
+  });
+
   it('ana yönetici kullanıcısının Supabase silinmesini engeller', async () => {
     const fetchMock = vi.fn();
     vi.stubGlobal('fetch', fetchMock);
