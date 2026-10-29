@@ -11,6 +11,7 @@ import {
   ResourceDeletionResult,
   ResourceTopic,
   StudentCompletedPage,
+  TaskPageAssignmentLock,
   StudentResource,
   StudentResourceBatchResult,
   StudentProfile,
@@ -26,6 +27,8 @@ import {
 } from '../../types';
 import {
   AppSettingItem,
+  ClassDailyTaskAssignmentInput,
+  ClassDailyTaskAssignmentResult,
   DataStoreScope,
   IAppSettingsRepository,
   IAuditLogRepository,
@@ -84,10 +87,15 @@ export type SupabaseInitialSnapshot = {
 };
 
 type ApiRequest = {
-  action: 'list' | 'get' | 'create' | 'update' | 'delete' | 'student-resource-batch-create' | 'resource-delete-preview' | 'resource-delete' | 'data-management-preview' | 'data-management-execute' | 'snapshot' | 'scopedSnapshot' | 'class-resource-assignment-list' | 'class-resource-assignment-create' | 'class-resource-assignment-deactivate' | 'teacher-class-relation-create' | 'teacher-class-relation-delete' | 'teacher-student-relation-list' | 'teacher-student-relation-create' | 'teacher-student-relation-update' | 'teacher-student-relation-deactivate' | 'teacher-student-relation-delete' | 'task-list' | 'task-get' | 'task-create' | 'task-update' | 'task-delete' | 'study-record-list' | 'study-record-get' | 'study-record-create' | 'study-record-update' | 'study-record-delete' | 'completed-page-list';
+  action: 'list' | 'get' | 'create' | 'update' | 'delete' | 'student-resource-batch-create' | 'resource-delete-preview' | 'resource-delete' | 'data-management-preview' | 'data-management-execute' | 'snapshot' | 'scopedSnapshot' | 'class-resource-assignment-list' | 'class-resource-assignment-create' | 'class-resource-assignment-deactivate' | 'teacher-class-relation-create' | 'teacher-class-relation-delete' | 'teacher-student-relation-list' | 'teacher-student-relation-create' | 'teacher-student-relation-update' | 'teacher-student-relation-deactivate' | 'teacher-student-relation-delete' | 'task-list' | 'task-get' | 'task-create' | 'task-create-class-batch' | 'task-page-lock-list' | 'task-update' | 'task-delete' | 'study-record-list' | 'study-record-get' | 'study-record-create' | 'study-record-update' | 'study-record-delete' | 'completed-page-list';
   entity?: SupabaseEntity | 'OgretmenOgrenciIliskileri';
   id?: string;
   taskId?: string;
+  classId?: string;
+  teacherId?: string;
+  idempotencyKey?: string;
+  studentIds?: string[];
+  resourceId?: string;
   data?: RemoteItem;
   scope?: DataStoreScope;
 };
@@ -1109,6 +1117,71 @@ class SupabaseDailyTaskRepository
     return mapDailyTask(row);
   }
 
+  async createForClass(input: ClassDailyTaskAssignmentInput): Promise<ClassDailyTaskAssignmentResult> {
+    const response = await request({
+      action: 'task-create-class-batch',
+      classId: input.classId,
+      teacherId: input.assignments[0]?.teacherId,
+      idempotencyKey: input.idempotencyKey,
+      data: {
+        assignments: input.assignments.map((assignment) => dailyTaskWriteData(assignment)),
+      },
+    });
+    const result = extractOne(response);
+    if (!result || !Array.isArray(result.tasks)
+      || typeof result.studentCount !== 'number' || !Number.isInteger(result.studentCount)
+      || typeof result.createdCount !== 'number' || !Number.isInteger(result.createdCount)
+      || typeof result.replayed !== 'boolean') {
+      throw new Error('Toplu ödev yanıtı geçerli sonuç bilgisi içermiyor.');
+    }
+    const tasks = result.tasks.filter(isRemoteItem).map(mapDailyTask);
+    if (tasks.length !== result.createdCount || result.studentCount < 1) {
+      throw new Error('Toplu ödev yanıtındaki başarı sayısı kayıtlarla eşleşmiyor.');
+    }
+    this.onMutationSuccess();
+    return {
+      tasks,
+      studentCount: result.studentCount,
+      createdCount: result.createdCount,
+      replayed: result.replayed,
+    };
+  }
+
+  async getAssignedPageLocks(
+    studentIds: string[],
+    resourceId: string,
+    classId?: string,
+  ): Promise<TaskPageAssignmentLock[]> {
+    const response = await request({
+      action: 'task-page-lock-list',
+      studentIds,
+      resourceId,
+      classId,
+    });
+    return extractRows(response).map((row) => {
+      if (typeof row.taskId !== 'string'
+        || typeof row.studentId !== 'string'
+        || row.resourceId !== resourceId
+        || typeof row.startPage !== 'number'
+        || !Number.isInteger(row.startPage)
+        || typeof row.endPage !== 'number'
+        || !Number.isInteger(row.endPage)
+        || typeof row.taskDate !== 'string'
+        || typeof row.isCompleted !== 'boolean') {
+        throw new Error('Atanmış sayfa kilidi yanıtı geçersiz.');
+      }
+      return {
+        taskId: row.taskId,
+        studentId: row.studentId,
+        resourceId,
+        startPage: row.startPage,
+        endPage: row.endPage,
+        taskDate: row.taskDate,
+        isCompleted: row.isCompleted,
+      };
+    });
+  }
+
   override async update(id: string, updates: Partial<DailyTask>): Promise<DailyTask> {
     const row = extractOne(await request({action: 'task-update', id, data: dailyTaskWriteData(updates)}));
     if (!row) throw new Error('Supabase task update returned no row.');
@@ -1422,7 +1495,8 @@ async function request(payload: ApiRequest): Promise<unknown> {
     try {
       parsed = JSON.parse(text);
     } catch {
-      throw new Error('Veri servisi geçerli JSON döndürmedi.');
+      const contentType = response.headers.get('content-type') || 'content-type belirtilmedi';
+      throw new Error(`Veri servisi geçerli JSON döndürmedi (HTTP ${response.status}; ${contentType}).`);
     }
     if (!response.ok || !parsed || typeof parsed !== 'object' || (parsed as { success?: unknown }).success === false) {
       const message = parsed && typeof parsed === 'object' && typeof (parsed as { error?: unknown }).error === 'string'

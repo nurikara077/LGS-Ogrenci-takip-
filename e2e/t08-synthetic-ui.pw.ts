@@ -3,11 +3,30 @@ import type {DailyTask, User} from '../src/types';
 
 const STORAGE_PREFIX = 'ogrenci_takip_state_v3';
 const APP_ORIGIN = process.env.PLAYWRIGHT_BASE_URL || 'http://127.0.0.1:4194';
+const API_PAGE_LOCK_MOCK_ENABLED = process.env.VITE_DATA_STORE_PROVIDER !== 'LOCAL_STORAGE';
 const VIEWPORTS = [
   {name: 'masaustu', width: 1440, height: 900},
   {name: 'tablet', width: 768, height: 1024},
   {name: 'mobil', width: 390, height: 844},
 ] as const;
+
+type SyntheticPageLock = {
+  taskId: string;
+  studentId: string;
+  resourceId: string;
+  startPage: number;
+  endPage: number;
+  taskDate: string;
+  isCompleted: boolean;
+};
+
+type SyntheticPageLockRequest = {
+  studentIds?: string[];
+  resourceId?: string;
+  classId?: string;
+  data?: SyntheticPageLock[];
+  error?: string;
+};
 
 const today = new Intl.DateTimeFormat('en-CA', {
   timeZone: 'Europe/Istanbul',
@@ -66,10 +85,10 @@ function makeTask(
   };
 }
 
-function syntheticStorage(pendingTaskCount = 1): Record<string, unknown[]> {
+function syntheticStorage(pendingTaskCount = 1, includePageLockData = false): Record<string, unknown[]> {
   const alternateDay = weekday(today) === 'Pazar' ? shiftDate(today, -1) : shiftDate(today, 1);
   const olderDate = shiftDate(today, -10);
-  return {
+  const storage: Record<string, unknown[]> = {
     organizations: [{id: 'org-t08-synthetic', name: 'T08 Sentetik Kurum', code: 'T08', createdAt: today}],
     users: [
       syntheticUser('TEACHER'),
@@ -158,15 +177,89 @@ function syntheticStorage(pendingTaskCount = 1): Record<string, unknown[]> {
     notifications: [],
     auditLogs: [],
   };
+  if (includePageLockData) {
+    storage.users.push(
+      {
+        ...syntheticUser('STUDENT'),
+        id: 'user-student-c-synthetic',
+        email: 'selin@t08.test',
+        fullName: 'Selin Sentetik',
+      },
+      {
+        ...syntheticUser('STUDENT'),
+        id: 'user-independent-synthetic',
+        email: 'ozel@t08.test',
+        fullName: 'Özel Sentetik',
+      },
+      {
+        ...syntheticUser('STUDENT'),
+        id: 'user-independent-free-synthetic',
+        email: 'ozel-bos@t08.test',
+        fullName: 'Özel Boş Sentetik',
+      },
+    );
+    storage.studentProfiles.push(
+      {id: 'student-profile-c-synthetic', userId: 'user-student-c-synthetic', classId: 'class-a-synthetic', organizationId: 'org-t08-synthetic'},
+      {id: 'student-profile-independent-synthetic', userId: 'user-independent-synthetic', classId: null, organizationId: 'org-t08-synthetic'},
+      {id: 'student-profile-independent-free-synthetic', userId: 'user-independent-free-synthetic', classId: null, organizationId: 'org-t08-synthetic'},
+    );
+    storage.tsr.push(
+      {id: 'teacher-student-c-synthetic', teacherId: 'teacher-profile-synthetic', studentId: 'student-profile-c-synthetic', organizationId: 'org-t08-synthetic', relationType: 'INSTITUTIONAL', isActive: true},
+      {id: 'teacher-student-independent-synthetic', teacherId: 'teacher-profile-synthetic', studentId: 'student-profile-independent-synthetic', organizationId: 'org-t08-synthetic', relationType: 'PRIVATE_TUTOR', isActive: true},
+      {id: 'teacher-student-independent-free-synthetic', teacherId: 'teacher-profile-synthetic', studentId: 'student-profile-independent-free-synthetic', organizationId: 'org-t08-synthetic', relationType: 'PRIVATE_TUTOR', isActive: true},
+    );
+    storage.resources.push(
+      {id: 'book-page-lock-synthetic', organizationId: 'org-t08-synthetic', subjectId: 'subject-math-synthetic', title: 'T08 Kilitli Kitap', publisher: 'Sentetik', gradeLevel: 8, totalPages: 40, startPage: 1, endPage: 40, isArchived: false, status: 'ACTIVE', isDeleted: false, createdAt: today},
+      {id: 'book-page-lock-alternate-synthetic', organizationId: 'org-t08-synthetic', subjectId: 'subject-math-synthetic', title: 'T08 Alternatif Kitap', publisher: 'Sentetik', gradeLevel: 8, totalPages: 20, startPage: 1, endPage: 20, isArchived: false, status: 'ACTIVE', isDeleted: false, createdAt: today},
+    );
+    storage.topics.push(
+      {id: 'topic-page-lock-a-synthetic', resourceId: 'book-page-lock-synthetic', title: 'Kilitli sayfalar 1-10', startPage: 1, endPage: 10, orderIndex: 1},
+      {id: 'topic-page-lock-class-synthetic', resourceId: 'book-page-lock-synthetic', title: 'Sınıfta kilitli sayfalar 11-20', startPage: 11, endPage: 20, orderIndex: 2},
+      {id: 'topic-page-lock-free-synthetic', resourceId: 'book-page-lock-synthetic', title: 'Serbest sayfalar 21-30', startPage: 21, endPage: 30, orderIndex: 3},
+      {id: 'topic-page-lock-alternate-synthetic', resourceId: 'book-page-lock-alternate-synthetic', title: 'Alternatif kitap sayfaları 1-10', startPage: 1, endPage: 10, orderIndex: 1},
+    );
+    storage.classResourceAssignments.push(
+      {id: 'class-book-a-synthetic', organizationId: 'org-t08-synthetic', classId: 'class-a-synthetic', resourceId: 'book-page-lock-synthetic', assignedBy: null, isActive: true, assignedAt: today, createdAt: today, updatedAt: today},
+      {id: 'class-book-b-synthetic', organizationId: 'org-t08-synthetic', classId: 'class-b-synthetic', resourceId: 'book-page-lock-synthetic', assignedBy: null, isActive: true, assignedAt: today, createdAt: today, updatedAt: today},
+      {id: 'class-book-a-alternate-synthetic', organizationId: 'org-t08-synthetic', classId: 'class-a-synthetic', resourceId: 'book-page-lock-alternate-synthetic', assignedBy: null, isActive: true, assignedAt: today, createdAt: today, updatedAt: today},
+      {id: 'class-book-b-alternate-synthetic', organizationId: 'org-t08-synthetic', classId: 'class-b-synthetic', resourceId: 'book-page-lock-alternate-synthetic', assignedBy: null, isActive: true, assignedAt: today, createdAt: today, updatedAt: today},
+    );
+    storage.studentResources.push(
+      {id: 'private-book-synthetic', organizationId: 'org-t08-synthetic', studentId: 'student-profile-independent-synthetic', resourceId: 'book-page-lock-synthetic', assignedStartPage: 1, assignedEndPage: 40, status: 'ACTIVE', isActive: true, assignedAt: today},
+      {id: 'private-book-free-synthetic', organizationId: 'org-t08-synthetic', studentId: 'student-profile-independent-free-synthetic', resourceId: 'book-page-lock-synthetic', assignedStartPage: 1, assignedEndPage: 40, status: 'ACTIVE', isActive: true, assignedAt: today},
+      {id: 'private-book-alternate-synthetic', organizationId: 'org-t08-synthetic', studentId: 'student-profile-independent-synthetic', resourceId: 'book-page-lock-alternate-synthetic', assignedStartPage: 1, assignedEndPage: 20, status: 'ACTIVE', isActive: true, assignedAt: today},
+      {id: 'private-book-free-alternate-synthetic', organizationId: 'org-t08-synthetic', studentId: 'student-profile-independent-free-synthetic', resourceId: 'book-page-lock-alternate-synthetic', assignedStartPage: 1, assignedEndPage: 20, status: 'ACTIVE', isActive: true, assignedAt: today},
+    );
+    storage.dailyTasks.push(
+      makeTask('task-page-lock-class-peer-synthetic', 'student-profile-c-synthetic', olderDate, 'T08 sentetik sınıf arkadaşı önceden atanmış sayfalar', {
+        resourceId: 'book-page-lock-synthetic',
+        taskType: 'TOPIC_TARGET',
+        startPage: 11,
+        endPage: 20,
+      }),
+      makeTask('task-page-lock-independent-synthetic', 'student-profile-independent-synthetic', olderDate, 'T08 sentetik özel öğrenci önceden atanmış sayfalar', {
+        resourceId: 'book-page-lock-synthetic',
+        taskType: 'TOPIC_TARGET',
+        startPage: 1,
+        endPage: 10,
+      }),
+    );
+  }
+  return storage;
 }
 
 async function prepareSyntheticSession(
   page: Page,
   role: User['role'],
   pendingTaskCount = 1,
+  options: {
+    includePageLockData?: boolean;
+    failPageLockRequest?: boolean;
+    onDataAction?: (action: string | undefined, details?: SyntheticPageLockRequest) => void;
+  } = {},
 ): Promise<string[]> {
   const user = syntheticUser(role);
-  const storage = syntheticStorage(pendingTaskCount);
+  const storage = syntheticStorage(pendingTaskCount, options.includePageLockData);
   const blockedExternalOrigins: string[] = [];
   await page.addInitScript(({prefix, entries}) => {
     localStorage.clear();
@@ -180,6 +273,21 @@ async function prepareSyntheticSession(
       ['STUDENT', 'user-student-synthetic'],
     ]) {
       const scopeKey = JSON.stringify(['org-t08-synthetic', role, userId]);
+      const sharedSnapshot = {
+        version: 1,
+        savedAt,
+        organizations: entries.organizations,
+        users: entries.users,
+        studentProfiles: entries.studentProfiles,
+        teacherProfiles: entries.teacherProfiles,
+        teacherClassRelations: entries.tcr,
+        classes: entries.classes,
+        subjects: entries.subjects,
+        resources: entries.resources,
+        resourceTopics: entries.topics,
+        studentResources: entries.studentResources,
+      };
+      localStorage.setItem(`${prefix}_supabaseSnapshot_v1:${scopeKey}`, JSON.stringify(sharedSnapshot));
       const snapshot = {
         version: 2,
         savedAt,
@@ -217,7 +325,97 @@ async function prepareSyntheticSession(
     await route.fulfill({json: {success: true, user}});
   });
   await page.route('**/api/data', async (route) => {
-    const body = route.request().postDataJSON() as {entity?: string; action?: string} | null;
+    const body = route.request().postDataJSON() as {
+      entity?: string;
+      action?: string;
+      scope?: {userId?: string; role?: string; organizationId?: string};
+      studentIds?: string[];
+      resourceId?: string;
+      classId?: string;
+    } | null;
+    if (body?.action === 'task-page-lock-list') {
+      const requestDetails: SyntheticPageLockRequest = {
+        studentIds: body.studentIds,
+        resourceId: body.resourceId,
+        classId: body.classId,
+      };
+      if (options.failPageLockRequest) {
+        options.onDataAction?.(body.action, {
+          ...requestDetails,
+          error: 'Synthetic page-lock service unavailable.',
+        });
+        await route.fulfill({status: 503, json: {success: false, error: 'Synthetic page-lock service unavailable.'}});
+        return;
+      }
+
+      const locks = storage.dailyTasks.flatMap((task): SyntheticPageLock[] => {
+        if (!task || typeof task !== 'object') return [];
+        const row = task as Partial<DailyTask>;
+        if (row.id === undefined
+          || row.studentId === undefined
+          || row.resourceId !== body.resourceId
+          || typeof row.startPage !== 'number'
+          || typeof row.endPage !== 'number'
+          || row.taskDate === undefined
+          || row.isCompleted === undefined
+          || !body.studentIds?.includes(row.studentId)) {
+          return [];
+        }
+        return [{
+          taskId: row.id,
+          studentId: row.studentId,
+          resourceId: body.resourceId ?? '',
+          startPage: row.startPage,
+          endPage: row.endPage,
+          taskDate: row.taskDate,
+          isCompleted: row.isCompleted,
+        }];
+      });
+      options.onDataAction?.(body.action, {...requestDetails, data: locks});
+      await route.fulfill({json: {success: true, data: locks}});
+      return;
+    }
+
+    options.onDataAction?.(body?.action);
+    if (body?.action === 'snapshot') {
+      await route.fulfill({json: {success: true, data: {
+        organizations: storage.organizations,
+        users: storage.users,
+        studentProfiles: storage.studentProfiles,
+        teacherProfiles: storage.teacherProfiles,
+        teacherClassRelations: storage.tcr,
+        classes: storage.classes,
+        subjects: storage.subjects,
+        resources: storage.resources,
+        resourceTopics: storage.topics,
+        studentResources: storage.studentResources,
+      }}});
+      return;
+    }
+    if (body?.action === 'scopedSnapshot') {
+      const scope = body.scope;
+      if (!scope || scope.userId !== user.id || scope.role !== user.role
+        || scope.organizationId !== user.organizationId) {
+        await route.fulfill({status: 409, json: {success: false, error: 'Session scope changed.'}});
+        return;
+      }
+      await route.fulfill({json: {success: true, data: {
+        scope,
+        teacherStudentRelations: storage.tsr,
+        teacherClassRelations: storage.tcr,
+        classResourceAssignments: storage.classResourceAssignments,
+        teacherResources: storage.teacherResources,
+        studentCompletedPages: storage.completedPages,
+        completedPagesSource: 'SUPABASE',
+        weeklyPlans: storage.weeklyPlans,
+        dailyTasks: storage.dailyTasks,
+        studyRecords: storage.studyRecords,
+        notifications: storage.notifications,
+        auditLogs: storage.auditLogs,
+        appSettings: [],
+      }}});
+      return;
+    }
     const data = body?.entity === 'OgretmenSinifIliskileri' && body.action === 'list'
       ? storage.tcr
       : [];
@@ -601,7 +799,11 @@ test('T26 sentetik öğretmen akışları – standart ödev kaydı haftalık pl
   const createdDescription = 'T26 sentetik geçerli ödev';
   await createForm.locator('textarea').fill(createdDescription);
   await createForm.getByRole('button', {name: 'Ödevi Ver'}).click();
-  await expect(page.getByText(/Ödev kaydı tamamlandı — 1 ödev kaydı başarıyla kaydedildi\./)).toBeVisible({timeout: 10_000});
+  const successMessage = createForm.locator('.bg-emerald-50').first();
+  await expect(successMessage).toHaveText('✓ 1/1 öğrenciye 1 ödev kaydı başarıyla atandı.', {timeout: 10_000});
+  await expect(createForm.getByText(/Ödev ataması doğrulandı|Yeni kayıt oluşturulmadı|idempotent tekrar/i)).toHaveCount(0);
+  await expect.poll(async () => page.evaluate((key) =>
+    (JSON.parse(localStorage.getItem(key) || '[]') as unknown[]).length, tasksKey)).toBe(initialCount + 1);
   await expect.poll(async () => page.evaluate(({key, description}) => {
     const tasks = JSON.parse(localStorage.getItem(key) || '[]') as Array<Record<string, unknown>>;
     return tasks.filter((task) => task.description === description).length;
@@ -611,6 +813,7 @@ test('T26 sentetik öğretmen akışları – standart ödev kaydı haftalık pl
     return tasks.find((task) => task.description === description);
   }, {key: tasksKey, description: createdDescription});
   expect(createdTask).toMatchObject({
+    description: createdDescription,
     taskDate: tomorrow,
     dueDate: tomorrow,
     taskType: 'FREE_TASK',
@@ -677,4 +880,159 @@ test('T26 sentetik öğretmen akışları – boş, tekli ve çoklu kontrol kay�
     expect(blockedExternalOrigins).toEqual([]);
     await scenarioPage.close();
   }
+});
+
+for (const viewport of VIEWPORTS) {
+  test(`T14 sentetik sayfa kilitleri – ${viewport.name}`, async ({page}) => {
+    await page.setViewportSize({width: viewport.width, height: viewport.height});
+    const pageLockRequests: SyntheticPageLockRequest[] = [];
+    await prepareSyntheticSession(page, 'TEACHER', 1, {
+      includePageLockData: true,
+      onDataAction: (action, details) => {
+        if (action === 'task-page-lock-list' && details) pageLockRequests.push(details);
+      },
+    });
+    const tasksBefore = await page.evaluate((prefix) => {
+      const tasks = JSON.parse(localStorage.getItem(`${prefix}_dailyTasks`) || '[]') as Array<Record<string, unknown>>;
+      return tasks;
+    }, STORAGE_PREFIX);
+
+    await page.getByRole('button', {name: /Ödev Ver/}).click();
+    const form = page.locator('form');
+    const targetSelect = form.locator('select').first();
+    const resourceSelect = form.locator('select').filter({hasText: 'T08 Kilitli Kitap'});
+    const topicSelect = form.locator('#homework-topic');
+
+    await targetSelect.selectOption('class-a-synthetic');
+    await resourceSelect.selectOption('book-page-lock-synthetic');
+    const ownPriorTopic = topicSelect.locator('option[value="topic-page-lock-a-synthetic"]');
+    const peerPriorTopic = topicSelect.locator('option[value="topic-page-lock-class-synthetic"]');
+    if (API_PAGE_LOCK_MOCK_ENABLED) {
+      await expect.poll(() => pageLockRequests.find((request) =>
+        request.classId === 'class-a-synthetic'
+        && request.resourceId === 'book-page-lock-synthetic'
+      )).toMatchObject({
+        studentIds: ['student-profile-synthetic', 'student-profile-c-synthetic'],
+        data: [{
+          taskId: 'task-page-lock-class-peer-synthetic',
+          studentId: 'student-profile-c-synthetic',
+          resourceId: 'book-page-lock-synthetic',
+          startPage: 11,
+          endPage: 20,
+          taskDate: shiftDate(today, -10),
+          isCompleted: false,
+        }],
+      });
+    }
+    await expect(ownPriorTopic).toBeEnabled();
+    await expect(peerPriorTopic).toBeDisabled();
+    await expect(form.getByText('Bu kaynakta 1/2 aktif öğrencinin önceki sayfa atamaları var.')).toBeVisible();
+
+    await targetSelect.selectOption('class-b-synthetic');
+    if (API_PAGE_LOCK_MOCK_ENABLED) {
+      await expect.poll(() => pageLockRequests.find((request) =>
+        request.classId === 'class-b-synthetic'
+        && request.resourceId === 'book-page-lock-synthetic'
+      )).toMatchObject({
+        studentIds: ['student-profile-b-synthetic'],
+        data: [],
+      });
+    }
+    await expect(topicSelect.locator('option[value="topic-page-lock-a-synthetic"]')).toBeEnabled();
+    await expect(topicSelect.locator('option[value="topic-page-lock-class-synthetic"]')).toBeEnabled();
+    const alternateBookSelect = form.locator('select').filter({hasText: 'T08 Alternatif Kitap'});
+    await alternateBookSelect.selectOption('book-page-lock-alternate-synthetic');
+    if (API_PAGE_LOCK_MOCK_ENABLED) {
+      await expect.poll(() => pageLockRequests.find((request) =>
+        request.classId === 'class-b-synthetic'
+        && request.resourceId === 'book-page-lock-alternate-synthetic'
+      )).toMatchObject({data: []});
+    }
+    await expect(topicSelect.locator('option[value="topic-page-lock-alternate-synthetic"]')).toBeEnabled();
+    await resourceSelect.selectOption('book-page-lock-synthetic');
+    await expect(topicSelect.locator('option[value="topic-page-lock-a-synthetic"]')).toBeEnabled();
+
+    await targetSelect.selectOption('class-a-synthetic');
+    await expect(peerPriorTopic).toBeDisabled();
+    await targetSelect.selectOption('INDEPENDENT');
+    const privateStudentSelect = form.locator('select').filter({hasText: 'Özel Sentetik'});
+    await privateStudentSelect.selectOption('student-profile-independent-synthetic');
+    await resourceSelect.selectOption('book-page-lock-synthetic');
+    if (API_PAGE_LOCK_MOCK_ENABLED) {
+      await expect.poll(() => pageLockRequests.find((request) =>
+        request.classId === undefined
+        && request.resourceId === 'book-page-lock-synthetic'
+        && request.studentIds?.[0] === 'student-profile-independent-synthetic'
+      )).toMatchObject({
+        studentIds: ['student-profile-independent-synthetic'],
+        data: [{
+          taskId: 'task-page-lock-independent-synthetic',
+          studentId: 'student-profile-independent-synthetic',
+          resourceId: 'book-page-lock-synthetic',
+          startPage: 1,
+          endPage: 10,
+          taskDate: shiftDate(today, -10),
+          isCompleted: false,
+        }],
+      });
+    }
+    await expect(ownPriorTopic).toBeDisabled();
+    await expect(ownPriorTopic).toHaveAttribute('style', /color:\s*rgb\(148,\s*163,\s*184\)/);
+    await privateStudentSelect.selectOption('student-profile-independent-free-synthetic');
+    if (API_PAGE_LOCK_MOCK_ENABLED) {
+      await expect.poll(() => pageLockRequests.find((request) =>
+        request.classId === undefined
+        && request.resourceId === 'book-page-lock-synthetic'
+        && request.studentIds?.[0] === 'student-profile-independent-free-synthetic'
+      )).toMatchObject({
+        studentIds: ['student-profile-independent-free-synthetic'],
+        data: [],
+      });
+    }
+    await expect(ownPriorTopic).toBeEnabled();
+
+    const tasksAfter = await page.evaluate((prefix) => {
+      const tasks = JSON.parse(localStorage.getItem(`${prefix}_dailyTasks`) || '[]') as Array<Record<string, unknown>>;
+      return tasks;
+    }, STORAGE_PREFIX);
+    expect(tasksAfter).toEqual(tasksBefore);
+  });
+}
+
+test('T14 sentetik sayfa kilitleri – geçmiş alınamazsa kayıt fail-closed olur', async ({page}) => {
+  test.skip(process.env.VITE_DATA_STORE_PROVIDER !== 'SUPABASE', 'Requires the isolated Supabase-provider E2E build.');
+  await page.setViewportSize({width: 1440, height: 900});
+  const dataActions: string[] = [];
+  const pageLockRequests: SyntheticPageLockRequest[] = [];
+  await prepareSyntheticSession(page, 'TEACHER', 1, {
+    includePageLockData: true,
+    failPageLockRequest: true,
+    onDataAction: (action, details) => {
+      if (action) dataActions.push(action);
+      if (action === 'task-page-lock-list' && details) pageLockRequests.push(details);
+    },
+  });
+
+  const tasksKey = `${STORAGE_PREFIX}_dailyTasks`;
+  const tasksBefore = await page.evaluate((key) =>
+    JSON.parse(localStorage.getItem(key) || '[]') as unknown[], tasksKey);
+  await page.getByRole('button', {name: /Ödev Ver/}).click();
+  const form = page.locator('form');
+  await form.locator('select').first().selectOption('class-a-synthetic');
+  await form.locator('select').filter({hasText: 'T08 Kilitli Kitap'}).selectOption('book-page-lock-synthetic');
+  await expect.poll(() => dataActions).toContain('task-page-lock-list');
+  if (API_PAGE_LOCK_MOCK_ENABLED) {
+    await expect.poll(() => pageLockRequests[0]).toMatchObject({
+      studentIds: ['student-profile-synthetic', 'student-profile-c-synthetic'],
+      resourceId: 'book-page-lock-synthetic',
+      classId: 'class-a-synthetic',
+      error: 'Synthetic page-lock service unavailable.',
+    });
+  }
+  await expect(form.getByRole('alert').filter({hasText: 'Ödev geçmişi doğrulanamadı'})).toBeVisible();
+  await expect(form.locator('#homework-topic')).toBeDisabled();
+  await expect(form.getByRole('button', {name: 'Ödevi Ver'})).toBeDisabled();
+  const tasksAfter = await page.evaluate((key) =>
+    JSON.parse(localStorage.getItem(key) || '[]') as unknown[], tasksKey);
+  expect(tasksAfter).toEqual(tasksBefore);
 });

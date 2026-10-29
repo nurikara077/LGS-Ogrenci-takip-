@@ -49,7 +49,7 @@ describe('Final Supabase cutover: authorization and scope contracts', () => {
       teachers.indexOf('export async function archiveTeacher'),
     );
     const taskTables = [...tasks.matchAll(/\.from\('(tasks|daily_tasks)'\)/g)].map((match) => match[1]);
-    expect(taskTables).toEqual(['tasks', 'tasks', 'tasks', 'tasks', 'tasks']);
+    expect(taskTables).toEqual(['tasks', 'tasks', 'tasks', 'tasks', 'tasks', 'tasks']);
     expect(studyRecords).toContain(".from('tasks')");
     expect(studyRecords).not.toContain(".from('daily_tasks')");
     expect(preview).toContain(`countForTeacher('${taskTables[0]}')`);

@@ -23,6 +23,7 @@ import {
   StudentResource,
   StudentResourceBatchResult,
   StudentCompletedPage,
+  TaskPageAssignmentLock,
   WeeklyPlan,
   DailyTask,
   StudyRecord,
@@ -128,10 +129,43 @@ export interface IWeeklyPlanRepository extends IRepository<WeeklyPlan> {
   getByStudentAndDate(studentId: string, dateIso: string): Promise<WeeklyPlan | null>;
 }
 
+export type ClassDailyTaskAssignmentInput = {
+  classId: string;
+  idempotencyKey: string;
+  assignments: Array<Pick<
+    DailyTask,
+    | 'teacherId'
+    | 'subjectId'
+    | 'resourceId'
+    | 'resourceTopicId'
+    | 'taskDate'
+    | 'dueDate'
+    | 'taskType'
+    | 'targetQuestionCount'
+    | 'targetDurationMinutes'
+    | 'startPage'
+    | 'endPage'
+    | 'description'
+  >>;
+};
+
+export type ClassDailyTaskAssignmentResult = {
+  tasks: DailyTask[];
+  studentCount: number;
+  createdCount: number;
+  replayed: boolean;
+};
+
 export interface IDailyTaskRepository extends IRepository<DailyTask> {
   getByStudentId(studentId: string): Promise<DailyTask[]>;
   getByTeacherId(teacherId: string): Promise<DailyTask[]>;
   getByWeeklyPlanId(weeklyPlanId: string): Promise<DailyTask[]>;
+  createForClass?(input: ClassDailyTaskAssignmentInput): Promise<ClassDailyTaskAssignmentResult>;
+  getAssignedPageLocks?(
+    studentIds: string[],
+    resourceId: string,
+    classId?: string,
+  ): Promise<TaskPageAssignmentLock[]>;
   verifyTask(taskId: string, verifiedByUserId: string, note?: string): Promise<DailyTask>;
   rejectTask(taskId: string, rejectedByUserId: string, note?: string): Promise<DailyTask>;
 }

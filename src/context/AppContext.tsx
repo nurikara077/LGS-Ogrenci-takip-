@@ -24,6 +24,7 @@ import {
   ResourceTopic,
   StudentResource,
   StudentCompletedPage,
+  TaskPageAssignmentLock,
   WeeklyPlan,
   DailyTask,
   StudyRecord,
@@ -39,7 +40,16 @@ import {
 import { MigrationService, MigrationSummary, BackupData } from '../services/migrationService';
 import { formatDateInputTR, getLocalToday } from '../utils/dateUtils';
 import { createSupabaseStudyRecordId } from '../utils/studyRecordIds';
-import { getDataStore, supabaseDataStore, DataStoreScope, IDataStore, IRepository, ScopedBootstrapData } from '../repositories';
+import {
+  getDataStore,
+  supabaseDataStore,
+  ClassDailyTaskAssignmentInput,
+  ClassDailyTaskAssignmentResult,
+  DataStoreScope,
+  IDataStore,
+  IRepository,
+  ScopedBootstrapData,
+} from '../repositories';
 import type { SupabaseInitialSnapshot } from '../repositories/supabase/SupabaseDataStore';
 import { createUniqueUserEmail, normalizeEmail } from '../utils/accountUtils';
 import { CANONICAL_ORGANIZATION_ID, isResourceVisibleForOrganization, normalizeOrganizationId, organizationIdsMatch, resolveWriteOrganizationId } from '../utils/organizationUtils';
@@ -248,6 +258,8 @@ interface AppContextType {
   removeStudentResource: (studentResourceId: string) => Promise<void>;
 
   addDailyTask: (taskData: Omit<DailyTask, 'id' | 'createdAt' | 'isCompleted'> & { autoExpandScope?: boolean }) => Promise<DailyTask>;
+  createClassDailyTasks: (input: ClassDailyTaskAssignmentInput) => Promise<ClassDailyTaskAssignmentResult>;
+  getTaskPageLocks: (studentIds: string[], resourceId: string, classId?: string) => Promise<TaskPageAssignmentLock[]>;
   updateDailyTask: (taskId: string, updates: Partial<DailyTask> & { autoExpandScope?: boolean; revisionNote?: string }) => void;
   deleteDailyTask: (taskId: string) => Promise<void>;
   copyDailyTask: (
@@ -1159,6 +1171,7 @@ function loadLocalArray<T>(suffix: string, seed: T[]): T[] {
 
 export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const dataStore = getDataStore();
+  const localClassAssignmentCacheRef = useRef(new Map<string, ClassDailyTaskAssignmentResult>());
   const [users, setUsers] = useState<User[]>(() => {
     const loginBootstrap = readSessionBootstrap();
     if (loginBootstrap) return loginBootstrap.users;
@@ -3824,6 +3837,45 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     };
   };
 
+  const notifyTaskAssigned = (persistedTask: DailyTask): void => {
+    const studentProfile = studentProfiles.find((student) => student.id === persistedTask.studentId);
+    const studentUser = users.find((user) => user.id === studentProfile?.userId);
+    if (!studentUser) return;
+
+    const subject = subjects.find((item) => item.id === persistedTask.subjectId);
+    const title = `Yeni Görev: ${subject?.name || 'Ödev'}`;
+    const message = persistedTask.resourceId && persistedTask.startPage && persistedTask.endPage
+      ? `${formatDateInputTR(persistedTask.taskDate || '')}: ${resources.find((book) => book.id === persistedTask.resourceId)?.title || 'Kitap'} • Sayfa ${persistedTask.startPage}–${persistedTask.endPage}.`
+      : `${formatDateInputTR(persistedTask.taskDate || '')}: ${persistedTask.description || 'Yeni ödeviniz var.'}`;
+    const optimisticNotification: Notification = {
+      id: `notif-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+      userId: studentUser.id,
+      title,
+      message,
+      type: 'NEW_TASK',
+      isRead: false,
+      createdAt: new Date().toISOString(),
+      relatedTaskId: persistedTask.id,
+    };
+    setNotifications((previous) => [optimisticNotification, ...previous]);
+    void callSupabaseWrite('notification-create', {
+      userId: studentUser.id,
+      title,
+      message,
+      type: 'NEW_TASK',
+    }).then((result) => {
+      const savedNotification = result as unknown as Notification;
+      setNotifications((previous) => previous.map((notification) =>
+        notification.id === optimisticNotification.id ? savedNotification : notification
+      ));
+    }).catch((error) => {
+      setNotifications((previous) => previous.filter((notification) =>
+        notification.id !== optimisticNotification.id
+      ));
+      reportDataStoreFailure(error, 'Öğrenci bildirimi oluşturulamadı.');
+    });
+  };
+
   const addDailyTask = async (
     taskData: Omit<DailyTask, 'id' | 'createdAt' | 'isCompleted'> & { autoExpandScope?: boolean }
   ): Promise<DailyTask> => {
@@ -3851,48 +3903,125 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     });
     setDailyTasks((prev) => prev.map((task) => task.id === newTask.id ? persistedTask : task));
 
-    // Deliver the notification independently after the task is persisted.
-    void (async () => {
-    const studentUser = users.find((u) => {
-      const sp = studentProfiles.find((s) => s.id === taskData.studentId);
-      return sp && sp.userId === u.id;
-    });
-
-    if (studentUser) {
-      const sub = subjects.find((s) => s.id === taskData.subjectId);
-      const title = `Yeni Görev: ${sub?.name || 'Ödev'}`;
-      const message = taskData.resourceId && taskData.startPage && taskData.endPage
-        ? `${formatDateInputTR(taskData.taskDate || '')}: ${resources.find((book) => book.id === taskData.resourceId)?.title || 'Kitap'} • Sayfa ${taskData.startPage}–${taskData.endPage}.`
-        : `${formatDateInputTR(taskData.taskDate || '')}: ${taskData.description || 'Yeni ödeviniz var.'}`;
-      const optimisticNotif: Notification = {
-        id: `notif-${Date.now()}`,
-        userId: studentUser.id,
-        title,
-        message,
-        type: 'NEW_TASK',
-        isRead: false,
-        createdAt: new Date().toISOString(),
-        relatedTaskId: persistedTask.id,
-      };
-      setNotifications((prev) => [optimisticNotif, ...prev]);
-      try {
-        const result = await callSupabaseWrite('notification-create', {
-          userId: studentUser.id,
-          title,
-          message,
-          type: 'NEW_TASK',
-        });
-        const persistedNotif = result as unknown as Notification;
-        setNotifications((prev) => prev.map((n) => n.id === optimisticNotif.id ? persistedNotif : n));
-      } catch (error) {
-        setNotifications((prev) => prev.filter((n) => n.id !== optimisticNotif.id));
-        reportDataStoreFailure(error, 'Öğrenci bildirimi oluşturulamadı.');
-      }
-    }
-
-    })();
+    notifyTaskAssigned(persistedTask);
 
     return persistedTask;
+  };
+
+  const createClassDailyTasks = async (
+    input: ClassDailyTaskAssignmentInput,
+  ): Promise<ClassDailyTaskAssignmentResult> => {
+    if (currentUser.role === 'STUDENT') {
+      throw new Error('Öğrencilerin görev oluşturma yetkisi bulunmamaktadır.');
+    }
+    if (!input.classId.trim() || !input.idempotencyKey.trim() || input.assignments.length < 1) {
+      throw new Error('Sınıf ve geçerli ödev bilgileri gereklidir.');
+    }
+
+    if (IS_SUPABASE_PROVIDER) {
+      if (!canWriteScopedCollections) {
+        throw new Error('Supabase kapsamı henüz hazır değil; sınıf ödevleri kaydedilmedi.');
+      }
+      if (!dataStore.dailyTasks.createForClass) {
+        throw new Error('Veri sağlayıcısı atomik sınıf ödev atamasını desteklemiyor.');
+      }
+      const result = await dataStore.dailyTasks.createForClass(input);
+      setDailyTasks((previous) => {
+        const byId = new Map(previous.map((task) => [task.id, task]));
+        result.tasks.forEach((task) => byId.set(task.id, task));
+        return Array.from(byId.values());
+      });
+      markSupabaseSnapshotDirty();
+      if (!result.replayed) result.tasks.forEach(notifyTaskAssigned);
+      return result;
+    }
+
+    const activeClassStudents = studentProfiles.filter((student) => {
+      if (student.classId !== input.classId) return false;
+      const user = users.find((candidate) => candidate.id === student.userId);
+      return user?.role === 'STUDENT' && user.isActive;
+    });
+    if (activeClassStudents.length === 0) {
+      throw new Error('Seçilen sınıfta aktif öğrenci bulunamadı.');
+    }
+    if (currentUser.role === 'TEACHER'
+      && activeClassStudents.some((student) => !canTeacherAccessStudent(currentUser.id, student.id))) {
+      throw new Error('Sınıfın tüm öğrencilerine ödev atama yetkiniz bulunmuyor.');
+    }
+
+    const cached = localClassAssignmentCacheRef.current.get(input.idempotencyKey);
+    if (cached) return {...cached, replayed: true};
+
+    const createdAt = new Date().toISOString();
+    const taskDrafts = input.assignments.flatMap((assignment) => activeClassStudents.map((student) => ({
+      ...assignment,
+      studentId: student.id,
+      id: `task-${crypto.randomUUID()}`,
+      isCompleted: false,
+      createdAt,
+    })));
+    for (const task of taskDrafts) {
+      const validation = validateTaskCreation(currentUser.id, task);
+      if (!validation.isValid) throw new Error(validation.error || 'Sınıf ödevi doğrulanamadı.');
+    }
+    if (!dataStore.dailyTasks.batchCreate) {
+      throw new Error('Yerel veri sağlayıcısı toplu ödev kaydını desteklemiyor.');
+    }
+    const tasks = await dataStore.dailyTasks.batchCreate(taskDrafts);
+    const result: ClassDailyTaskAssignmentResult = {
+      tasks,
+      studentCount: activeClassStudents.length,
+      createdCount: tasks.length,
+      replayed: false,
+    };
+    localClassAssignmentCacheRef.current.set(input.idempotencyKey, result);
+    setDailyTasks((previous) => [...previous, ...tasks]);
+    tasks.forEach(notifyTaskAssigned);
+    return result;
+  };
+
+  const getTaskPageLocks = async (
+    studentIds: string[],
+    resourceId: string,
+    classId?: string,
+  ): Promise<TaskPageAssignmentLock[]> => {
+    if (!resourceId || (studentIds.length === 0 && !classId)) return [];
+    if (IS_SUPABASE_PROVIDER) {
+      if (!canWriteScopedCollections) {
+        throw new Error('Ödev geçmişi doğrulanamadı; sayfa seçimi güvenlik için kapatıldı.');
+      }
+      if (!dataStore.dailyTasks.getAssignedPageLocks) {
+        throw new Error('Veri sağlayıcısı atanmış sayfa geçmişini desteklemiyor.');
+      }
+      return dataStore.dailyTasks.getAssignedPageLocks(studentIds, resourceId, classId);
+    }
+
+    const targetStudentIds = classId
+      ? studentProfiles.filter((student) => {
+        const user = users.find((candidate) => candidate.id === student.userId);
+        return student.classId === classId && user?.role === 'STUDENT' && user.isActive;
+      }).map((student) => student.id)
+      : studentIds;
+    if (targetStudentIds.length === 0) return [];
+    const studentIdSet = new Set(targetStudentIds);
+    return dailyTasks.flatMap((task): TaskPageAssignmentLock[] => {
+      if (task.isDeleted === true
+        || !studentIdSet.has(task.studentId)
+        || task.resourceId !== resourceId
+        || typeof task.startPage !== 'number'
+        || typeof task.endPage !== 'number') {
+        return [];
+      }
+      return [{
+        taskId: task.id,
+        studentId: task.studentId,
+        resourceId,
+        startPage: task.startPage,
+        endPage: task.endPage,
+        taskDate: task.taskDate,
+        isCompleted: task.isCompleted,
+      }];
+    });
   };
 
   const updateDailyTask = (
@@ -5327,6 +5456,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         updateStudentResource,
         removeStudentResource,
         addDailyTask,
+        createClassDailyTasks,
+        getTaskPageLocks,
         updateDailyTask,
         deleteDailyTask,
         copyDailyTask,

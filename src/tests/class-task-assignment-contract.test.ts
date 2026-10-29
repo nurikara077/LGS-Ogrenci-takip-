@@ -1,0 +1,93 @@
+import {readFileSync} from 'node:fs';
+import {resolve} from 'node:path';
+import {describe, expect, it} from 'vitest';
+
+const taskModal = readFileSync(resolve(process.cwd(), 'src/components/teacher/TaskModal.tsx'), 'utf8');
+const migration = readFileSync(
+  resolve(process.cwd(), 'supabase/migrations/202610250001_atomic_class_task_assignment.sql'),
+  'utf8',
+);
+
+describe('atomic class task assignment contract', () => {
+  it('sends a class assignment in one request without client-selected student ids', () => {
+    const classBranchStart = taskModal.indexOf("if (selectedClassId !== 'INDEPENDENT')");
+    const individualBranchStart = taskModal.indexOf('} else {', classBranchStart);
+    const classBranch = taskModal.slice(classBranchStart, individualBranchStart);
+
+    expect(classBranch).toContain('await createClassDailyTasks({');
+    expect(classBranch).toContain('classId: selectedClassId');
+    expect(classBranch).toContain('idempotencyKey');
+    expect(classBranch).toContain('${result.studentCount}/${result.studentCount}');
+    expect(classBranch).not.toContain('addDailyTask(');
+    expect(classBranch).not.toContain('runLimited(');
+    expect(taskModal.slice(individualBranchStart)).toContain('await addDailyTask({');
+    expect(taskModal).toContain('taskStudentIds.length !== 1');
+  });
+
+  it('loads page history per target and fails closed when history is unavailable', () => {
+    expect(taskModal).toContain('getTaskPageLocksRef.current(taskStudentIds, resourceId, pageLockClassId)');
+    expect(taskModal).toContain('taskPageLocksResultScopeKey === pageLockScopeKey');
+    expect(taskModal).toContain("setTaskPageLocksStatus('error')");
+    expect(taskModal).toContain('currentPageLocksFailed');
+    expect(taskModal).toContain('disabled={isSubmitting || filteredTopics.length === 0 || !pageLocksReady}');
+    expect(taskModal).toContain('disabled={isSubmitting || (Boolean(resourceId && hasPageLockTarget) && !pageLocksReady)}');
+    expect(taskModal).toContain('classPageLockStudentCount}/{taskStudentIds.length} aktif öğrencinin');
+    expect(taskModal).toContain('Çakışan konular tüm sınıf için kilitlidir; kısmi dağıtım yapılmaz.');
+  });
+
+  it('derives the complete active roster on the server and writes through one atomic insert', () => {
+    expect(migration).toContain('students.class_id::text = p_class_id');
+    expect(migration).toContain('students.is_active = true');
+    expect(migration).toContain('users.is_active = true');
+    expect(migration).toContain("users.role = 'STUDENT'");
+    expect((migration.match(/INSERT INTO public\.tasks/g) ?? []).length).toBe(1);
+    expect(migration).toContain('TASK_ASSIGNMENT_INCOMPLETE_RESULT');
+  });
+
+  it('checks teacher-class authorization, serializes repeats, and restricts the RPC to the server role', () => {
+    const resourceAuthorization = migration.indexOf('TASK_ASSIGNMENT_UNAUTHORIZED_RESOURCE');
+    const idempotentReplay = migration.indexOf("IF FOUND THEN", resourceAuthorization);
+
+    expect(migration).toContain('public.teacher_class_relations');
+    expect(migration).toContain('teacher_class_relations.class_id::text = p_class_id');
+    expect(migration).toContain('public.teacher_resource_assignments');
+    expect(migration).toContain('teacher_resource_assignments.teacher_id::text = p_teacher_id');
+    expect(migration).toContain('teacher_resource_assignments.resource_id::text = v_resource_id');
+    expect(migration).toContain("TASK_ASSIGNMENT_UNAUTHORIZED_RESOURCE");
+    expect(resourceAuthorization).toBeGreaterThan(-1);
+    expect(idempotentReplay).toBeGreaterThan(resourceAuthorization);
+    expect(migration).toContain('FOR SHARE OF teacher_resource_assignments, teachers, resources');
+    expect(migration).toContain('pg_advisory_xact_lock');
+    expect(migration).toContain("p_organization_id || ':' || p_class_id, 1");
+    expect(migration).toContain('class_task_assignment_requests');
+    expect(migration).toContain('TASK_ASSIGNMENT_IDEMPOTENCY_CONFLICT');
+    expect(migration).toContain('FROM PUBLIC, anon, authenticated');
+    expect(migration).toContain('TO service_role');
+  });
+
+  it('rejects overlapping existing class tasks before inserting any batch rows', () => {
+    const rpcStart = migration.indexOf('CREATE OR REPLACE FUNCTION public.create_class_tasks_atomic');
+    const duplicateCheck = migration.lastIndexOf(
+      "RAISE EXCEPTION USING MESSAGE = 'TASK_ASSIGNMENT_DUPLICATE'",
+    );
+    const duplicateQueryStart = migration.lastIndexOf('IF EXISTS (', duplicateCheck);
+    const insert = migration.indexOf('INSERT INTO public.tasks');
+
+    expect(duplicateCheck).toBeGreaterThan(-1);
+    expect(duplicateQueryStart).toBeGreaterThan(-1);
+    expect(insert).toBeGreaterThan(duplicateCheck);
+    expect(migration.slice(duplicateQueryStart, duplicateCheck)).toContain('JOIN public.tasks');
+  });
+
+  it('guards all task writes with a shared student-resource lock and rejects overlaps inside one request', () => {
+    expect(migration).toContain('CREATE TRIGGER tasks_guard_page_assignment_overlap');
+    expect(migration).toContain('EXECUTE FUNCTION public.guard_task_page_assignment_overlap()');
+    expect(migration).toContain('NEW.organization_id::text,');
+    expect(migration).toContain('NEW.student_id::text,');
+    expect(migration).toContain('NEW.resource_id::text');
+    expect(migration).toContain('pg_catalog.jsonb_build_array(p_organization_id, v_student_id, v_resource_id)');
+    expect(migration).toContain('CREATE INDEX IF NOT EXISTS tasks_active_page_assignment_lookup_idx');
+    expect(migration).toContain('first_assignment.position < second_assignment.position');
+    expect(migration).toContain('first_assignment.value->>\'resourceId\' = second_assignment.value->>\'resourceId\'');
+  });
+});

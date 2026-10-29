@@ -400,6 +400,16 @@ export interface DailyTask {
   createdAt: string;
 }
 
+export interface TaskPageAssignmentLock {
+  taskId: string;
+  studentId: string;
+  resourceId: string;
+  startPage: number;
+  endPage: number;
+  taskDate: string;
+  isCompleted: boolean;
+}
+
 export interface StudyRecord {
   id: string;
   dailyTaskId?: string;

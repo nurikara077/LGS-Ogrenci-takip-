@@ -57,9 +57,11 @@ import {
 import {hashPbkdf2Password} from './_lib/authCrypto.js';
 import {diagnoseTeacherSchema} from './_lib/teacherSchemaDiagnostic.js';
 import {
+  createSupabaseClassDailyTasks,
   createSupabaseDailyTask,
   getSupabaseDailyTask,
   listSupabaseDailyTasks,
+  listSupabaseTaskPageLocks,
   softDeleteSupabaseDailyTask,
   SupabaseDailyTaskError,
   updateSupabaseDailyTask,
@@ -477,9 +479,29 @@ async function handleDataRequest(req: VercelRequest, res: VercelResponse) {
   }
   if (typeof specialAction === 'string' && specialAction.startsWith('task-')) {
     res.setHeader('Cache-Control', 'no-store');
+    if (
+      isTaskCreationMaintenanceEnabled()
+      && (specialAction === 'task-create' || specialAction === 'task-create-class-batch')
+    ) {
+      return res.status(503).json({
+        success: false,
+        error: 'Yeni ödev oluşturma işlemleri geçici bakım nedeniyle kapalı.',
+        code: 'TASK_CREATION_MAINTENANCE',
+      });
+    }
     try {
       if (specialAction === 'task-list') {
         return res.status(200).json({success: true, data: await listSupabaseDailyTasks(actorId)});
+      }
+      if (specialAction === 'task-page-lock-list') {
+        return res.status(200).json({
+          success: true,
+          data: await listSupabaseTaskPageLocks(actorId, {
+            studentIds: body.studentIds,
+            classId: body.classId,
+            resourceId: body.resourceId,
+          }),
+        });
       }
       if (specialAction === 'task-get') {
         if (typeof body.id !== 'string' || !body.id.trim()) {
@@ -488,14 +510,18 @@ async function handleDataRequest(req: VercelRequest, res: VercelResponse) {
         return res.status(200).json({success: true, data: await getSupabaseDailyTask(actorId, body.id)});
       }
       if (specialAction === 'task-create') {
-        if (isTaskCreationMaintenanceEnabled()) {
-          return res.status(503).json({
-            success: false,
-            error: 'Yeni ödev oluşturma işlemleri geçici bakım nedeniyle kapalı.',
-            code: 'TASK_CREATION_MAINTENANCE',
-          });
-        }
         return res.status(200).json({success: true, data: await createSupabaseDailyTask(actorId, body.data)});
+      }
+      if (specialAction === 'task-create-class-batch') {
+        const result = await createSupabaseClassDailyTasks(actorId, {
+          ...(body.data && typeof body.data === 'object' && !Array.isArray(body.data)
+            ? body.data as Record<string, unknown>
+            : {}),
+          classId: body.classId,
+          teacherId: body.teacherId,
+          idempotencyKey: body.idempotencyKey,
+        });
+        return res.status(200).json({success: true, data: result});
       }
       if (specialAction === 'task-update') {
         if (typeof body.id !== 'string' || !body.id.trim()) {
