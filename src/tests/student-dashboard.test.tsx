@@ -196,22 +196,21 @@ describe('student dashboard', () => {
     expect(html).toContain('19 Ekim 2026 Pazartesi');
     expect(html).toContain('aria-label="Görev özeti"');
     expect(html).toMatch(/Bugünkü görevler<\/span><strong>2<\/strong>/);
-    expect(html).toMatch(/Tamamlanan görevler<\/span><strong>1<\/strong>/);
+    expect(html).toMatch(/Bu hafta tamamlanan<\/span><strong>1<\/strong>/);
     expect(html).toMatch(/Geciken ödevler<\/span><strong>1<\/strong>/);
     expect(html).toContain('aria-label="Ödev tamamlama durumu"');
-    expect(html).toContain('aria-valuemax="5"');
+    expect(html).toContain('aria-valuemax="2"');
     expect(html).toContain('aria-valuenow="1"');
-    expect(html).toContain('Bugüne kadar verilen 5 ödev');
-    expect(html).toContain('Tamamlanan <strong>1</strong> · %20');
-    expect(html).toContain('Tamamlanmayan <strong>4</strong> · %80');
-    expect(html).toContain('width:20%');
-    expect(html).toContain('width:80%');
+    expect(html).toContain('1 / 2 tamamlandı');
+    expect(html).toContain('Tamamlanan <strong>1</strong> · %50');
+    expect(html).toContain('Tamamlanmayan <strong>1</strong> · %50');
+    expect(html).toContain('width:50%');
     expect(html).not.toContain('Sayfa ilerlemesi');
     expect(html).not.toContain('student-dashboard-stats');
     expect(html).toContain('Haftalık Programım');
-    expect(html).toContain('Bu haftanın programında <b>2</b> ödev');
+    expect(html).toContain('Bu haftanın çalışma planını görüntüle');
     expect(html).toContain('Kaynaklarım');
-    expect(html).toContain('<b>1</b> atanmış kaynak');
+    expect(html).toContain('Atanmış içerik ve çalışma dosyaları');
     expect(html).toContain('Performansım');
   });
 
@@ -221,10 +220,10 @@ describe('student dashboard', () => {
 
     expect(html).toContain('Henüz ödev yok');
     expect(html).toMatch(/Bugünkü görevler<\/span><strong>0<\/strong>/);
-    expect(html).toMatch(/Tamamlanan görevler<\/span><strong>0<\/strong>/);
+    expect(html).toMatch(/Bu hafta tamamlanan<\/span><strong>0<\/strong>/);
     expect(html).toMatch(/Geciken ödevler<\/span><strong>0<\/strong>/);
     expect(html).not.toContain('role="progressbar"');
-    expect(html).toContain('<b>0</b> atanmış kaynak');
+    expect(html).toContain('0 kaynak');
   });
 
   it('routes every dashboard button to the matching student view', () => {
@@ -274,7 +273,8 @@ describe('student dashboard', () => {
     });
     const html = renderToStaticMarkup(<StudentDashboard onNavigateTab={() => undefined} />);
 
-    expect(html).toContain('Bu haftanın programında <b>3</b> ödev');
+    expect(html).toContain('3 ödev');
+    expect(html).toContain('Bu haftanın çalışma planını görüntüle');
   });
 
   it('routes the Ödevlerim card to all tasks', () => {
@@ -329,7 +329,7 @@ describe('student dashboard', () => {
     const html = renderToStaticMarkup(<StudentDashboard onNavigateTab={() => undefined} />);
 
     expect(html).toMatch(/Bugünkü görevler<\/span><strong>3<\/strong>/);
-    expect(html).toMatch(/Tamamlanan görevler<\/span><strong>1<\/strong>/);
+    expect(html).toMatch(/Bu hafta tamamlanan<\/span><strong>1<\/strong>/);
   });
 
   it('keeps the dashboard, today view, and Today filter on the same student schedule entries', () => {

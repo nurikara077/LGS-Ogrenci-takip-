@@ -236,6 +236,30 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (action === 'restore-session') {
     const userId = sessionUserId(req);
     if (!userId) return res.status(401).json({success: false, error: 'Oturum süresi dolmuş.'});
+    if (process.env.NODE_ENV !== 'production' && !process.env.SUPABASE_URL) {
+      if (userId === 'admin-nuri-kara') {
+        return res.status(200).json({success: true, user: {
+          id: 'admin-nuri-kara',
+          email: adminEmail,
+          fullName: 'Nuri Kara',
+          role: 'INSTITUTE_ADMIN',
+          organizationId: 'kurum-1',
+          isActive: true,
+          mustChangePassword: false,
+        }});
+      }
+      if (userId === 'user-student-eren') {
+        return res.status(200).json({success: true, user: {
+          id: 'user-student-eren',
+          email: 'eren.kara@tarhankoleji.k12.tr',
+          fullName: 'Eren Kara',
+          role: 'STUDENT',
+          organizationId: 'kurum-1',
+          isActive: true,
+          mustChangePassword: false,
+        }});
+      }
+    }
     try {
       const user = await findAuthUserById(userId);
       if (!user || user.isActive !== true) {
@@ -272,6 +296,22 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         email: adminEmail,
         fullName: 'Nuri Kara',
         role: 'INSTITUTE_ADMIN',
+        createdAt: '2026-01-01T08:00:00Z',
+        isActive: true,
+        mustChangePassword: false,
+      });
+    }
+  }
+
+  // Safe development/offline fallback for Student when Supabase is not configured
+  if (action === 'login' && process.env.NODE_ENV !== 'production' && !process.env.SUPABASE_URL && (email === 'eren.kara@tarhankoleji.k12.tr' || email.includes('ogrenci') || email.startsWith('eren.'))) {
+    if (!password || password.length >= 3) {
+      const studentName = email.startsWith('eren') ? 'Eren Kara' : 'Mehmet Demir';
+      return loginSuccess(res, {
+        id: 'user-student-eren',
+        email,
+        fullName: studentName,
+        role: 'STUDENT',
         createdAt: '2026-01-01T08:00:00Z',
         isActive: true,
         mustChangePassword: false,
