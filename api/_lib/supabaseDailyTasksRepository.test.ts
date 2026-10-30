@@ -1301,6 +1301,66 @@ describe('Supabase daily tasks repository', () => {
     }));
   });
 
+  it('allows a teacher to use a resource assigned to the authorized class', async () => {
+    actor('TEACHER', 'teacher-user');
+    db.classes = [{id: 'class-1', organization_id: 'org-1', is_active: true}];
+    db.subjects = [{id: 'subject-1', organization_id: 'org-1', is_active: true}];
+    teacherScopeMock.mockResolvedValue({
+      teacherProfile: {
+        id: 'teacher-1',
+        userId: 'teacher-user',
+        organizationId: 'org-1',
+        branchSubjectId: 'subject-1',
+      },
+      relations: [],
+    });
+    teacherClassRelationsMock.mockResolvedValue([{
+      id: 'class-relation',
+      teacherId: 'teacher-1',
+      classId: 'class-1',
+      subjectId: 'subject-1',
+      organizationId: 'org-1',
+      isActive: true,
+    }]);
+    listClassResourceAssignmentsMock.mockResolvedValue([{
+      id: 'class-resource-1',
+      organizationId: 'org-1',
+      classId: 'class-1',
+      resourceId: 'resource-1',
+      isActive: true,
+    }]);
+    rpcMock.mockResolvedValue({
+      data: {
+        tasks: [taskRow({resource_id: 'resource-1'})],
+        studentCount: 1,
+        createdCount: 1,
+        replayed: false,
+      },
+      error: null,
+    });
+
+    await expect(createSupabaseClassDailyTasks('teacher-user', {
+      classId: 'class-1',
+      teacherId: 'untrusted-client-teacher-id',
+      idempotencyKey: 'c'.repeat(64),
+      assignments: [{
+        subjectId: 'subject-1',
+        resourceId: 'resource-1',
+        taskDate: '2026-10-25',
+        taskType: 'TOPIC_TARGET',
+        startPage: 1,
+        endPage: 3,
+      }],
+    })).resolves.toMatchObject({studentCount: 1, createdCount: 1, replayed: false});
+
+    expect(db.teacher_resource_assignments ?? []).toEqual([]);
+    expect(rpcMock).toHaveBeenCalledWith('create_class_tasks_atomic', expect.objectContaining({
+      p_actor_id: 'teacher-user',
+      p_teacher_id: 'teacher-1',
+      p_class_id: 'class-1',
+    }));
+  });
+
   it('rejects an unauthorized class before calling the atomic RPC', async () => {
     actor('TEACHER', 'teacher-user');
     db.classes = [{id: 'class-1', organization_id: 'org-1', is_active: true}];

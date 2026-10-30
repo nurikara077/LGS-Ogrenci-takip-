@@ -52,6 +52,14 @@ After the migration and its checks succeed, set the value to `false` and create
 another Production deployment to resume task creation. Verify the active
 deployment and the flag behavior at each step; do not rely on a UI-only switch.
 
+### Class task resource authorization
+
+The `202610310001_class_resource_batch_authorization.sql` migration updates the
+atomic class-task RPC so a teacher with an active class-and-subject relation can
+use a resource actively assigned to that class. Direct teacher-resource
+assignments remain valid. The RPC continues to validate the teacher, class,
+subject, resource, and request idempotency before writing tasks.
+
 ## Admin Authentication
 
 The protected admin identity is Nuri Kara. Configure `ADMIN_EMAIL` and

@@ -7,6 +7,10 @@ const migration = readFileSync(
   resolve(process.cwd(), 'supabase/migrations/202610250001_atomic_class_task_assignment.sql'),
   'utf8',
 );
+const resourceAuthorizationMigration = readFileSync(
+  resolve(process.cwd(), 'supabase/migrations/202610310001_class_resource_batch_authorization.sql'),
+  'utf8',
+);
 
 describe('atomic class task assignment contract', () => {
   it('sends a class assignment in one request without client-selected student ids', () => {
@@ -77,6 +81,16 @@ describe('atomic class task assignment contract', () => {
     expect(migration).toContain('TASK_ASSIGNMENT_IDEMPOTENCY_CONFLICT');
     expect(migration).toContain('FROM PUBLIC, anon, authenticated');
     expect(migration).toContain('TO service_role');
+  });
+
+  it('extends the atomic RPC authorization to active resources assigned to that teacher class', () => {
+    expect(resourceAuthorizationMigration).toContain('pg_get_functiondef');
+    expect(resourceAuthorizationMigration).toContain('teacher_class_relations.class_id::text = p_class_id');
+    expect(resourceAuthorizationMigration).toContain('class_resource_assignments.class_id::text = p_class_id');
+    expect(resourceAuthorizationMigration).toContain('class_resource_assignments.resource_id::text = v_resource_id');
+    expect(resourceAuthorizationMigration).toContain('class_resource_assignments.is_active = true');
+    expect(resourceAuthorizationMigration).toContain('TASK_ASSIGNMENT_UNAUTHORIZED_RESOURCE');
+    expect(resourceAuthorizationMigration).toContain('EXECUTE pg_catalog.replace(v_definition, v_old, v_new)');
   });
 
   it('rejects overlapping existing class tasks before inserting any batch rows', () => {
