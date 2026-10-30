@@ -114,7 +114,7 @@ describe('teacher dashboard summary and pending review navigation', () => {
     expect(appSource).toContain('initialFilter={teacherTasksInitialFilter}');
     expect(tasksSource).toContain("initialFilter = 'ALL'");
     expect(tasksSource).toContain("useState<TeacherTasksFilter>(initialFilter)");
-    expect(tasksSource).toContain("calc.verificationStatus !== 'PENDING' || !task.isCompleted");
+    expect(tasksSource).toContain("if (displayStatus !== 'PENDING') return false;");
     expect(dashboardSource).toContain('getTeacherDashboardMetrics(currentUser.id, today)');
     expect(contextSource).toContain('const myTasks = dailyTasks.filter(');
     expect(contextSource).toContain('&& canTeacherAccessTask(effectiveUser.id, task.id)');

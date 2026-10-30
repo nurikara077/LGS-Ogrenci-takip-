@@ -261,6 +261,30 @@ describe('Supabase audit logs repository', () => {
     expect(getSupabaseServerClientMock).not.toHaveBeenCalled();
   });
 
+  it('accepts a TEACHER task approval undo audit event', async () => {
+    setActor('TEACHER', 'teacher-user');
+    db.users = [userRow({
+      id: 'teacher-user',
+      display_name: 'Teacher User',
+      role: 'TEACHER',
+    })];
+
+    await expect(appendSupabaseAuditLog('teacher-user', {
+      action: 'TASK_APPROVAL_REVOKED',
+      targetType: 'DAILY_TASK',
+      targetId: 'task-1',
+      previousValue: {verificationStatus: 'VERIFIED'},
+      newValue: {verificationStatus: 'PENDING'},
+    })).resolves.toMatchObject({
+      action: 'TASK_APPROVAL_REVOKED',
+      targetType: 'DAILY_TASK',
+      targetId: 'task-1',
+      previousValue: {verificationStatus: 'VERIFIED'},
+      newValue: {verificationStatus: 'PENDING'},
+      actorId: 'teacher-user',
+    });
+  });
+
   it.each([
     [{targetType: 'RESOURCE', targetId: 'resource-1'}, 'action is required.'],
     [{action: 'RESOURCE_CREATED', targetId: 'resource-1'}, 'targetType is required.'],

@@ -7,7 +7,6 @@ import {
   Calendar,
   CheckCircle,
   BookOpen,
-  AlertCircle,
   ChevronRight,
   Lock,
   BarChart2,
@@ -28,6 +27,7 @@ import { getLocalToday } from '../../utils/dateUtils';
 import {studentMatrixSummary} from '../../utils/studentMatrixSummary';
 import {resolveResourcePageRange} from '../../utils/resourcePageRange';
 import {canTeacherAssignResourceToStudent, createTeacherLibraryAccess} from '../../utils/teacherLibraryVisibility';
+import {TaskApprovalSwitch} from '../common/TaskApprovalSwitch';
 
 interface StudentDetailProps {
   studentId: string;
@@ -61,8 +61,7 @@ export const StudentDetail: React.FC<StudentDetailProps> = ({
     getTaskRealization,
     updateStudentResource,
     removeStudentResource,
-    verifyDailyTask,
-    rejectDailyTask,
+    setDailyTaskApproval,
     currentUser,
     auditLogs,
     canTeacherAccessTask,
@@ -78,31 +77,6 @@ export const StudentDetail: React.FC<StudentDetailProps> = ({
   } | null>(null);
 
   const [isAuditModalOpen, setIsAuditModalOpen] = useState(false);
-
-  // Rejection note modal state
-  const [rejectModalTaskId, setRejectModalTaskId] = useState<string | null>(null);
-  const [rejectNote, setRejectNote] = useState<string>('');
-  const handleVerifyTask = async (taskId: string) => {
-    try {
-      const result = await verifyDailyTask(taskId, currentUser.id);
-      if (!result.success) window.alert(result.error || 'Ödev doğrulanamadı.');
-    } catch (error) {
-      window.alert(error instanceof Error ? error.message : 'Ödev doğrulanamadı.');
-    }
-  };
-  const handleRejectTask = async (taskId: string, note?: string) => {
-    try {
-      const result = await rejectDailyTask(taskId, currentUser.id, note);
-      if (!result.success) {
-        window.alert(result.error || 'Ödev reddedilemedi.');
-        return false;
-      }
-      return true;
-    } catch (error) {
-      window.alert(error instanceof Error ? error.message : 'Ödev reddedilemedi.');
-      return false;
-    }
-  };
 
   // Edit scope modal state
   const [editingSr, setEditingSr] = useState<StudentResource | null>(null);
@@ -351,7 +325,7 @@ export const StudentDetail: React.FC<StudentDetailProps> = ({
               {summary.verifiedTasksCount} <span className="text-sm font-normal text-slate-500">/ {summary.completedTasksCount}</span>
             </span>
             <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
-              Doğrulandı
+              Onaylandı
             </span>
           </div>
           <div className="mt-2 flex items-center gap-2 text-[11px] text-slate-500">
@@ -534,46 +508,12 @@ export const StudentDetail: React.FC<StudentDetailProps> = ({
                     {/* Teacher Actions (Only for Teachers / Admins) */}
                     {(currentUser.role === 'TEACHER' || currentUser.role === 'INSTITUTE_ADMIN') && (
                       <div className="flex items-center gap-2 shrink-0">
-                        {task.verificationStatus !== 'VERIFIED' ? (
-                          <button
-                            type="button"
-                            onClick={() => void handleVerifyTask(task.id)}
-                            className="inline-flex items-center gap-1 px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-semibold shadow-2xs transition-colors"
-                            title="Öğrencinin çalışmasını doğrula ve onayla"
-                          >
-                            <CheckCircle className="w-3.5 h-3.5" />
-                            Doğrula
-                          </button>
-                        ) : (
-                          <span className="inline-flex items-center gap-1 px-2.5 py-1 bg-emerald-50 text-emerald-700 border border-emerald-300 rounded-xl text-xs font-semibold">
-                            <CheckCircle className="w-3.5 h-3.5" />
-                            Doğrulandı
-                          </span>
-                        )}
-
-                        {task.verificationStatus !== 'REJECTED' ? (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setRejectModalTaskId(task.id);
-                              setRejectNote('');
-                            }}
-                            className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded-xl text-xs font-semibold transition-colors"
-                            title="Ödev yapılmadı veya geçersiz olarak işaretle"
-                          >
-                            <X className="w-3.5 h-3.5" />
-                            Yapılmadı
-                          </button>
-                        ) : (
-                          <button
-                            type="button"
-                            onClick={() => void handleVerifyTask(task.id)}
-                            className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-300 rounded-xl text-xs font-semibold transition-colors"
-                            title="Tekrar doğrula"
-                          >
-                            Yeniden Doğrula
-                          </button>
-                        )}
+                        <TaskApprovalSwitch
+                          taskLabel={task.description || resource?.title || task.id}
+                          isCompleted={task.isCompleted}
+                          isApproved={task.verificationStatus === 'VERIFIED'}
+                          onChange={(approved) => setDailyTaskApproval(task.id, currentUser.id, approved)}
+                        />
                       </div>
                     )}
                   </div>
@@ -752,10 +692,10 @@ export const StudentDetail: React.FC<StudentDetailProps> = ({
                       {/* 6-Color Legend */}
                       <div className="flex items-center gap-2.5 text-[10px] text-slate-600 font-medium flex-wrap">
                         <span className="flex items-center gap-1">
-                          <span className="w-2.5 h-2.5 rounded bg-emerald-500" /> Doğrulandı (Yeşil)
+                          <span className="w-2.5 h-2.5 rounded bg-emerald-500" /> Onaylandı (Yeşil)
                         </span>
                         <span className="flex items-center gap-1">
-                          <span className="w-2.5 h-2.5 rounded bg-amber-400 border border-amber-500" /> Öğrenci Beyanı (Sarı)
+                          <span className="w-2.5 h-2.5 rounded bg-amber-400 border border-amber-500" /> Kontrol Bekliyor (Sarı)
                         </span>
                         <span className="flex items-center gap-1">
                           <span className="w-2.5 h-2.5 rounded bg-rose-500" /> Yapılmadı/Gecikmiş (Kırmızı)
@@ -794,9 +734,11 @@ export const StudentDetail: React.FC<StudentDetailProps> = ({
                         );
 
                         const isVerified = matchingPageTasks.some((t) => t.verificationStatus === 'VERIFIED');
-                        const isRejected = matchingPageTasks.some((t) => t.verificationStatus === 'REJECTED');
+                        const isRejected = matchingPageTasks.some((t) =>
+                          t.verificationStatus === 'REJECTED' && !t.isCompleted);
                         const isLateCompleted = matchingPageTasks.some((t) => t.status === 'LATE_COMPLETED');
-                        const isOverdue = matchingPageTasks.some((t) => !t.isCompleted && t.taskDate < getLocalToday());
+                        const isOverdue = matchingPageTasks.some((t) =>
+                          !t.isCompleted && (t.dueDate || t.taskDate) < getLocalToday());
                         const isStudentDone = matchingPageRecords.length > 0 || matchingPageTasks.some((t) => t.isCompleted);
 
                         let cellClass = 'bg-white text-slate-600 border border-slate-200 hover:border-blue-400';
@@ -804,19 +746,19 @@ export const StudentDetail: React.FC<StudentDetailProps> = ({
 
                         if (isVerified) {
                           cellClass = 'bg-emerald-500 text-white shadow-2xs hover:bg-emerald-600';
-                          statusText = 'Öğretmen Doğruladı (Yeşil)';
+                          statusText = 'Onaylandı (Yeşil)';
                         } else if (isRejected) {
                           cellClass = 'bg-rose-500 text-white shadow-2xs hover:bg-rose-600';
                           statusText = 'Yapılmadı / Reddedildi (Kırmızı)';
+                        } else if (isStudentDone) {
+                          cellClass = 'bg-amber-400 text-amber-950 border border-amber-500 shadow-2xs hover:bg-amber-500';
+                          statusText = 'Kontrol Bekliyor (Sarı)';
                         } else if (isLateCompleted) {
                           cellClass = 'bg-indigo-500 text-white shadow-2xs hover:bg-indigo-600';
                           statusText = 'Gecikmeli Tamamlandı (Mavi)';
-                        } else if (isStudentDone) {
-                          cellClass = 'bg-amber-400 text-amber-950 border border-amber-500 shadow-2xs hover:bg-amber-500';
-                          statusText = 'Öğrenci Beyanı / Onay Bekliyor (Sarı)';
                         } else if (isOverdue) {
                           cellClass = 'bg-rose-100 text-rose-800 border border-rose-300 hover:bg-rose-200';
-                          statusText = 'Gecikmiş Ödev (Kırmızı)';
+                          statusText = 'Yapılmadı (Kırmızı)';
                         }
 
                         // Matching topic
@@ -1141,61 +1083,6 @@ export const StudentDetail: React.FC<StudentDetailProps> = ({
                 </button>
               </div>
             </form>
-          </div>
-        </div>
-      )}
-
-      {/* FAZ 4: Rejection Note Modal */}
-      {rejectModalTaskId && (
-        <div className="fixed inset-0 bg-slate-900/40 backdrop-blur-xs flex items-center justify-center z-50 p-4">
-          <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl border border-slate-200 space-y-4">
-            <div className="flex items-center justify-between">
-              <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
-                <AlertCircle className="w-5 h-5 text-rose-600" />
-                Görevi "Yapılmadı" Olarak İşaretle
-              </h3>
-              <button
-                type="button"
-                onClick={() => setRejectModalTaskId(null)}
-                className="text-slate-400 hover:text-slate-600 p-1"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-            <p className="text-xs text-slate-600 leading-relaxed">
-              Öğrencinin beyan ettiği çalışma kaydı sistemde saklanmaya devam eder, ancak görev durumu "Öğretmen Kontrolü: Yapılmadı" olarak işaretlenir ve onaylanmamış sayılır.
-            </p>
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
-                Açıklama / Sebep Notu (İsteğe bağlı)
-              </label>
-              <textarea
-                value={rejectNote}
-                onChange={(e) => setRejectNote(e.target.value)}
-                placeholder="Örn: Ödev kontrolünde soruların çözülmediği görüldü..."
-                className="w-full text-xs p-3 border border-slate-300 rounded-xl focus:ring-2 focus:ring-rose-500 focus:border-rose-500 outline-hidden resize-none h-24"
-              />
-            </div>
-            <div className="flex items-center justify-end gap-2 pt-2">
-              <button
-                type="button"
-                onClick={() => setRejectModalTaskId(null)}
-                className="px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 rounded-xl transition-colors"
-              >
-                Vazgeç
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  void handleRejectTask(rejectModalTaskId, rejectNote).then((success) => {
-                    if (success) setRejectModalTaskId(null);
-                  });
-                }}
-                className="px-4 py-2 text-xs font-bold text-white bg-rose-600 hover:bg-rose-700 rounded-xl shadow-xs transition-colors"
-              >
-                Yapılmadı Olarak İşaretle
-              </button>
-            </div>
           </div>
         </div>
       )}

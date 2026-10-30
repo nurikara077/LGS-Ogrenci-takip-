@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { useApp } from '../../context/AppContext';
 import { 
   X, 
@@ -8,6 +8,8 @@ import {
 import { DailyTask, Resource, ResourceTopic, StudyRecord } from '../../types';
 import { getLocalToday, formatDateTR } from '../../utils/dateUtils';
 import {getResourceDisplayName, getResourceDisplayTitle, getResourcePublisherLabel} from '../../utils/resourceDisplay';
+import {TaskApprovalSwitch} from './TaskApprovalSwitch';
+import {getTeacherTaskDisplayStatus} from '../../utils/teacherTaskStatus';
 
 interface PageMatrixModalProps {
   isOpen: boolean;
@@ -34,33 +36,8 @@ export const PageMatrixModal: React.FC<PageMatrixModalProps> = ({
     dailyTasks, 
     studyRecords, 
     currentUser, 
-    verifyDailyTask, 
-    rejectDailyTask 
+    setDailyTaskApproval,
   } = useApp();
-
-  const [rejectNote, setRejectNote] = useState('');
-  const [isRejecting, setIsRejecting] = useState(false);
-  const handleVerifyTask = async (taskId: string) => {
-    try {
-      const result = await verifyDailyTask(taskId, currentUser.id);
-      if (!result.success) window.alert(result.error || 'Ödev doğrulanamadı.');
-    } catch (error) {
-      window.alert(error instanceof Error ? error.message : 'Ödev doğrulanamadı.');
-    }
-  };
-  const handleRejectTask = async (taskId: string) => {
-    try {
-      const result = await rejectDailyTask(taskId, currentUser.id, rejectNote);
-      if (!result.success) {
-        window.alert(result.error || 'Ödev reddedilemedi.');
-        return;
-      }
-      setIsRejecting(false);
-      setRejectNote('');
-    } catch (error) {
-      window.alert(error instanceof Error ? error.message : 'Ödev reddedilemedi.');
-    }
-  };
 
   if (!isOpen) return null;
 
@@ -97,9 +74,11 @@ export const PageMatrixModal: React.FC<PageMatrixModalProps> = ({
   };
 
   const hasVerifiedTask = matchingTasks.some((t) => t.verificationStatus === 'VERIFIED');
-  const hasRejectedTask = matchingTasks.some((t) => t.verificationStatus === 'REJECTED');
+  const hasRejectedTask = matchingTasks.some((t) =>
+    t.verificationStatus === 'REJECTED' && !t.isCompleted);
   const hasLateCompletedTask = matchingTasks.some((t) => t.status === 'LATE_COMPLETED');
-  const hasOverdueTask = matchingTasks.some((t) => !t.isCompleted && t.taskDate < getLocalToday());
+  const hasOverdueTask = matchingTasks.some((t) =>
+    !t.isCompleted && (t.dueDate || t.taskDate) < getLocalToday());
   const hasCompletedStudy = matchingRecords.length > 0 || matchingTasks.some((t) => t.isCompleted);
 
   if (hasVerifiedTask) {
@@ -120,6 +99,15 @@ export const PageMatrixModal: React.FC<PageMatrixModalProps> = ({
       dotClass: 'bg-rose-500',
       colorHex: '#ef4444',
     };
+  } else if (hasCompletedStudy) {
+    pageStatus = {
+      code: 'PENDING',
+      title: 'Sarı/Turuncu: Kontrol Bekliyor',
+      desc: 'Öğrenci bu sayfayı çözdüğünü beyan etmiş, öğretmen doğrulaması henüz yapılmamıştır.',
+      badgeClass: 'bg-amber-100 text-amber-900 border-amber-300',
+      dotClass: 'bg-amber-500',
+      colorHex: '#f59e0b',
+    };
   } else if (hasLateCompletedTask) {
     pageStatus = {
       code: 'LATE_COMPLETED',
@@ -129,19 +117,10 @@ export const PageMatrixModal: React.FC<PageMatrixModalProps> = ({
       dotClass: 'bg-indigo-500',
       colorHex: '#6366f1',
     };
-  } else if (hasCompletedStudy) {
-    pageStatus = {
-      code: 'PENDING',
-      title: 'Sarı/Turuncu: Öğrenci Beyanı (Onay Bekliyor)',
-      desc: 'Öğrenci bu sayfayı çözdüğünü beyan etmiş, öğretmen doğrulaması henüz yapılmamıştır.',
-      badgeClass: 'bg-amber-100 text-amber-900 border-amber-300',
-      dotClass: 'bg-amber-500',
-      colorHex: '#f59e0b',
-    };
   } else if (hasOverdueTask) {
     pageStatus = {
       code: 'OVERDUE',
-      title: 'Kırmızı: Gecikmiş Ödev',
+      title: 'Kırmızı: Yapılmadı',
       desc: 'Görevin teslim tarihi geçmiş ancak öğrenci henüz teslim etmemiştir.',
       badgeClass: 'bg-rose-100 text-rose-800 border-rose-300',
       dotClass: 'bg-rose-500',
@@ -228,64 +207,32 @@ export const PageMatrixModal: React.FC<PageMatrixModalProps> = ({
 
                   <div className="flex items-center justify-between text-[11px] text-slate-600">
                     <span>Hedef: {t.targetQuestionCount || 0} Soru • {t.targetDurationMinutes || 0} dk</span>
-                    <span className="font-semibold">
-                      {t.verificationStatus === 'VERIFIED'
-                        ? '✓ Öğretmen Doğruladı'
-                        : t.verificationStatus === 'REJECTED'
-                        ? '✕ Yapılmadı'
-                        : 'Onay Bekliyor'}
+                    <span className={`font-semibold ${
+                      getTeacherTaskDisplayStatus(t, getLocalToday()) === 'APPROVED'
+                        ? 'text-emerald-700'
+                        : getTeacherTaskDisplayStatus(t, getLocalToday()) === 'NOT_DONE'
+                          ? 'text-rose-700'
+                          : 'text-amber-700'
+                    }`}>
+                      {getTeacherTaskDisplayStatus(t, getLocalToday()) === 'APPROVED'
+                        ? 'Onaylandı'
+                        : getTeacherTaskDisplayStatus(t, getLocalToday()) === 'NOT_DONE'
+                          ? 'Yapılmadı'
+                          : getTeacherTaskDisplayStatus(t, getLocalToday()) === 'PENDING'
+                            ? 'Kontrol Bekliyor'
+                            : 'Planlandı'}
                     </span>
                   </div>
 
                   {/* Teacher actions on this task */}
                   {isTeacherOrAdmin && (
-                    <div className="pt-2 border-t border-slate-100 flex items-center gap-2">
-                      {t.verificationStatus !== 'VERIFIED' && (
-                        <button
-                          type="button"
-                          onClick={() => void handleVerifyTask(t.id)}
-                          className="flex-1 py-1 px-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-bold transition-colors text-center"
-                        >
-                          ✓ Bu Görevi Doğrula
-                        </button>
-                      )}
-                      {t.verificationStatus !== 'REJECTED' && (
-                        <button
-                          type="button"
-                          onClick={() => setIsRejecting(true)}
-                          className="py-1 px-2.5 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded-lg text-xs font-bold transition-colors"
-                        >
-                          ✕ Yapılmadı İşaretle
-                        </button>
-                      )}
-                    </div>
-                  )}
-
-                  {/* Rejection input area if toggled */}
-                  {isRejecting && (
-                    <div className="pt-2 space-y-2">
-                      <textarea
-                        value={rejectNote}
-                        onChange={(e) => setRejectNote(e.target.value)}
-                        placeholder="Örn: Bu sayfa eksik çözülmüş veya teslim edilmemiş..."
-                        className="w-full text-xs p-2 border border-rose-300 rounded-lg focus:ring-2 focus:ring-rose-500 outline-hidden resize-none h-16"
+                    <div className="pt-2 border-t border-slate-100">
+                      <TaskApprovalSwitch
+                        taskLabel={t.description || resource.title || t.id}
+                        isCompleted={t.isCompleted}
+                        isApproved={t.verificationStatus === 'VERIFIED'}
+                        onChange={(approved) => setDailyTaskApproval(t.id, currentUser.id, approved)}
                       />
-                      <div className="flex items-center justify-end gap-2">
-                        <button
-                          type="button"
-                          onClick={() => setIsRejecting(false)}
-                          className="px-2.5 py-1 text-xs text-slate-500"
-                        >
-                          İptal
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => void handleRejectTask(t.id)}
-                          className="px-3 py-1 bg-rose-600 text-white text-xs font-bold rounded-lg"
-                        >
-                          Yapılmadı Olarak Onayla
-                        </button>
-                      </div>
                     </div>
                   )}
                 </div>

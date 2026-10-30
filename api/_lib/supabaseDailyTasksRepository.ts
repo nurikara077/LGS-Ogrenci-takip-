@@ -1175,6 +1175,11 @@ function mapTaskUpdates(input: TaskRecord, actor: SupabaseActor, current: TaskRe
     && key !== 'verifiedBy' && key !== 'verifiedAt' && !NON_PERSISTED_UPDATE_FIELDS.has(key))) {
     throw new SupabaseDailyTaskError('Task identity and organization fields cannot be changed.', 400);
   }
+  if (actor.role !== 'STUDENT' && Object.hasOwn(input, 'verificationStatus')
+    && Object.keys(input).some((key) => key !== 'verificationStatus'
+      && key !== 'verifiedBy' && key !== 'verifiedAt')) {
+    throw new SupabaseDailyTaskError('Task approval updates may only change verificationStatus.', 400);
+  }
   if (actor.role === 'STUDENT'
     && Object.keys(input).some((key) => !STUDENT_UPDATE_FIELDS.has(key))) {
     throw new SupabaseDailyTaskError('Students may only update task completion fields.', 403);
@@ -1243,12 +1248,23 @@ function mapTaskUpdates(input: TaskRecord, actor: SupabaseActor, current: TaskRe
       throw new SupabaseDailyTaskError('Students may only update their task progress.', 403);
     }
   } else if (Object.hasOwn(patch, 'verification_status')) {
-    patch.verified_by = actor.id;
-    patch.teacher_verified_at = new Date().toISOString();
-    if (patch.verification_status === 'VERIFIED') {
-      patch.is_completed = true;
-      patch.status = current.status === 'LATE_COMPLETED' ? 'LATE_COMPLETED' : 'COMPLETED';
+    if (patch.verification_status !== 'VERIFIED' && patch.verification_status !== 'PENDING') {
+      throw new SupabaseDailyTaskError('Teachers may only approve or undo task approval.', 400);
     }
+    if (current.is_completed !== true) {
+      throw new SupabaseDailyTaskError('Only student-completed tasks can be approved.', 409);
+    }
+    if (patch.verification_status === current.verification_status) {
+      throw new SupabaseDailyTaskError('The task already has this approval status.', 409);
+    }
+    if (patch.verification_status === 'PENDING' && current.verification_status !== 'VERIFIED') {
+      throw new SupabaseDailyTaskError('Only an approved task can have its approval undone.', 409);
+    }
+    patch.verified_by = patch.verification_status === 'VERIFIED' ? actor.id : null;
+    patch.teacher_verified_at = patch.verification_status === 'VERIFIED'
+      ? new Date().toISOString()
+      : null;
+    patch.verification_note = null;
   }
 
   const effective = {...current, ...patch};
@@ -1312,16 +1328,26 @@ export async function updateSupabaseDailyTask(
       await validateTaskReferences(actor, merged);
     }
   }
-  const {data, error} = await getSupabaseServerClient()
+  const isApprovalUpdate = Object.hasOwn(patch, 'verification_status');
+  let updateQuery = getSupabaseServerClient()
     .from('tasks')
     .update(patch)
     .eq('id', id)
     .eq('organization_id', actor.organizationId)
-    .eq('is_deleted', false)
-    .select(TASK_COLUMNS)
-    .maybeSingle();
+    .eq('is_deleted', false);
+  if (isApprovalUpdate) {
+    updateQuery = updateQuery
+      .eq('is_completed', true)
+      .eq('verification_status', current.verification_status);
+  }
+  const {data, error} = await updateQuery.select(TASK_COLUMNS).maybeSingle();
   if (error) throw new Error('Task update failed.');
-  if (!data) throw new SupabaseDailyTaskError('Task was not found in the active organization.', 404);
+  if (!data) {
+    if (isApprovalUpdate) {
+      throw new SupabaseDailyTaskError('Task approval changed before this update; refresh and try again.', 409);
+    }
+    throw new SupabaseDailyTaskError('Task was not found in the active organization.', 404);
+  }
   return mapTask(data, actor.organizationId);
 }
 
