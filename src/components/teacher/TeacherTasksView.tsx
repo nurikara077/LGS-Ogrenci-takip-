@@ -7,7 +7,6 @@ import {
   CheckCircle2, 
   Clock, 
   AlertTriangle, 
-  XCircle, 
   Edit3, 
   Check, 
   Search, 
@@ -19,6 +18,8 @@ import {
   Trash2
 } from 'lucide-react';
 import { TaskModal } from './TaskModal';
+import {TaskApprovalSwitch} from '../common/TaskApprovalSwitch';
+import {getTeacherTaskDisplayStatus} from '../../utils/teacherTaskStatus';
 
 interface TeacherTasksViewProps {
   onSelectStudent?: (studentId: string) => void;
@@ -36,8 +37,7 @@ export const TeacherTasksView: React.FC<TeacherTasksViewProps> = ({ onSelectStud
     subjects,
     getTeacherVisibleTasks,
     getTaskRealization,
-    verifyDailyTask,
-    rejectDailyTask,
+    setDailyTaskApproval,
     getTeacherStudents,
     deleteDailyTask,
     studyRecords,
@@ -78,13 +78,16 @@ export const TeacherTasksView: React.FC<TeacherTasksViewProps> = ({ onSelectStud
       const start = task.startDate || task.taskDate;
       const due = task.dueDate || task.taskDate;
 
-      if (calc.verificationStatus === 'REJECTED') {
+      const displayStatus = getTeacherTaskDisplayStatus(task, todayStr);
+      if (displayStatus === 'NOT_DONE') {
         rejected++;
-      } else if (calc.verificationStatus === 'PENDING' && task.isCompleted) {
+      } else if (displayStatus === 'PENDING') {
         pendingVerification++;
       }
 
-      if (!task.isCompleted && calc.verificationStatus !== 'VERIFIED') {
+      if (displayStatus === 'NOT_DONE') {
+        overdue++;
+      } else if (!task.isCompleted && calc.verificationStatus !== 'VERIFIED') {
         if (due < todayStr) {
           overdue++;
         } else if (due === todayStr) {
@@ -113,16 +116,15 @@ export const TeacherTasksView: React.FC<TeacherTasksViewProps> = ({ onSelectStud
     const verificationPriority = new Map<string, number>();
     const filtered = myTasks.filter((task) => {
       const calc = getTaskRealization(task.id);
+      const displayStatus = getTeacherTaskDisplayStatus(task, todayStr);
       verificationPriority.set(
         task.id,
-        calc.verificationStatus === 'VERIFIED' ? 2 :
-          calc.verificationStatus === 'PENDING' &&
-          task.isCompleted ? 0 : 1,
+        displayStatus === 'APPROVED' ? 2 : displayStatus === 'PENDING' ? 0 : 1,
       );
       const start = task.startDate || task.taskDate;
       const due = task.dueDate || task.taskDate;
 
-      if (approvalFilter !== 'ALL' && calc.verificationStatus !== approvalFilter) return false;
+      if (approvalFilter !== 'ALL' && displayStatus !== approvalFilter) return false;
 
       // Filter by status tab
       if (activeFilter === 'IN_PROGRESS') {
@@ -133,14 +135,11 @@ export const TeacherTasksView: React.FC<TeacherTasksViewProps> = ({ onSelectStud
       } else if (activeFilter === 'UPCOMING') {
         if (start <= todayStr || due < todayStr) return false;
       } else if (activeFilter === 'OVERDUE') {
-        if (task.isCompleted || calc.verificationStatus === 'VERIFIED') return false;
-        if (due >= todayStr) return false;
+        if (displayStatus !== 'NOT_DONE') return false;
       } else if (activeFilter === 'PENDING_VERIFICATION') {
-        if (calc.verificationStatus !== 'PENDING' || !task.isCompleted) {
-          return false;
-        }
+        if (displayStatus !== 'PENDING') return false;
       } else if (activeFilter === 'REJECTED') {
-        if (calc.verificationStatus !== 'REJECTED') return false;
+        if (displayStatus !== 'NOT_DONE') return false;
       }
 
       // Filter by selected student
@@ -180,24 +179,6 @@ export const TeacherTasksView: React.FC<TeacherTasksViewProps> = ({ onSelectStud
     setEditingTask(task);
     setTargetStudentId(task.studentId);
     setIsTaskModalOpen(true);
-  };
-
-  const handleVerify = async (taskId: string) => {
-    try {
-      const result = await verifyDailyTask(taskId, currentUser.id);
-      if (!result.success) window.alert(result.error || 'Ödev doğrulanamadı.');
-    } catch (error) {
-      window.alert(error instanceof Error ? error.message : 'Ödev doğrulanamadı.');
-    }
-  };
-
-  const handleReject = async (taskId: string) => {
-    try {
-      const result = await rejectDailyTask(taskId, currentUser.id, 'Ödev eksik veya yapılmadı.');
-      if (!result.success) window.alert(result.error || 'Ödev reddedilemedi.');
-    } catch (error) {
-      window.alert(error instanceof Error ? error.message : 'Ödev reddedilemedi.');
-    }
   };
 
   const [deletingTaskIds, setDeletingTaskIds] = useState<Set<string>>(new Set());
@@ -313,9 +294,9 @@ export const TeacherTasksView: React.FC<TeacherTasksViewProps> = ({ onSelectStud
         </div>
         <select aria-label="Onay durumu filtresi" value={approvalFilter} onChange={e => setApprovalFilter(e.target.value)} className="w-full sm:w-auto px-3 py-2 border border-slate-200 rounded-xl text-sm">
           <option value="ALL">Tüm Onay Durumları</option>
-          <option value="VERIFIED">Onaylandı</option>
-          <option value="PENDING">Onaylanmadı</option>
-          <option value="REJECTED">Yapılmadı</option>
+          <option value="APPROVED">Onaylandı</option>
+          <option value="PENDING">Kontrol Bekliyor</option>
+          <option value="NOT_DONE">Yapılmadı</option>
         </select>
       </div>
 
@@ -329,8 +310,8 @@ export const TeacherTasksView: React.FC<TeacherTasksViewProps> = ({ onSelectStud
           </div>
         ) : (
           <>
-            {/* Mobile card view (< sm) */}
-            <div className="sm:hidden divide-y divide-slate-100">
+            {/* Responsive card view for mobile and tablet */}
+            <div className="lg:hidden divide-y divide-slate-100">
               {filteredTasks.map((task) => {
                 const studentProfile = studentProfiles.find((s) => s.id === task.studentId);
                 const studentUser = users.find((u) => u.id === studentProfile?.userId);
@@ -338,7 +319,8 @@ export const TeacherTasksView: React.FC<TeacherTasksViewProps> = ({ onSelectStud
                 const studentClass = classes.find((classItem) => classItem.id === studentProfile?.classId);
                 const calc = getTaskRealization(task.id);
                 const dueDate = task.dueDate || task.taskDate;
-                const isOverdue = dueDate < todayStr && !task.isCompleted && calc.verificationStatus !== 'VERIFIED';
+                const displayStatus = getTeacherTaskDisplayStatus(task, todayStr);
+                const isOverdue = displayStatus === 'NOT_DONE';
                 const canDelete =
                   !task.isCompleted &&
                   calc.verificationStatus !== 'VERIFIED' &&
@@ -368,29 +350,24 @@ export const TeacherTasksView: React.FC<TeacherTasksViewProps> = ({ onSelectStud
                         </div>
                       </div>
                       <div className="shrink-0">
-                        {calc.verificationStatus === 'VERIFIED' ? (
+                        {displayStatus === 'APPROVED' ? (
                           <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-100 text-emerald-800 border border-emerald-300">
                             <Check className="w-3 h-3" />
-                            Doğrulandı
+                            Onaylandı
                           </span>
-                        ) : calc.verificationStatus === 'REJECTED' ? (
+                        ) : displayStatus === 'NOT_DONE' ? (
                           <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-rose-100 text-rose-800 border border-rose-300">
-                            <XCircle className="w-3 h-3" />
+                            <AlertTriangle className="w-3 h-3" />
                             Yapılmadı
                           </span>
-                        ) : isOverdue ? (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-rose-50 text-rose-700 border border-rose-200">
-                            <AlertTriangle className="w-3 h-3" />
-                            Gecikmiş
-                          </span>
-                        ) : task.isCompleted ? (
+                        ) : displayStatus === 'PENDING' ? (
                           <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-100 text-amber-800 border border-amber-300">
                             <Clock className="w-3 h-3" />
-                            Bekliyor
+                            Kontrol Bekliyor
                           </span>
                         ) : (
                           <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-700 border border-slate-200">
-                            Planlandı
+                            {displayStatus === 'IN_PROGRESS' ? 'Devam Ediyor' : 'Planlandı'}
                           </span>
                         )}
                       </div>
@@ -426,25 +403,13 @@ export const TeacherTasksView: React.FC<TeacherTasksViewProps> = ({ onSelectStud
                       </span>
                     </div>
 
-                    <div className="grid grid-cols-2 gap-2">
-                      {calc.verificationStatus !== 'VERIFIED' && (
-                        <button
-                          onClick={() => void handleVerify(task.id)}
-                          className="px-2 py-2 text-emerald-700 hover:bg-emerald-50 rounded-lg border border-emerald-200 transition-colors flex items-center justify-center gap-1 text-xs font-medium"
-                        >
-                          <Check className="w-3.5 h-3.5" />
-                          Doğrula
-                        </button>
-                      )}
-                      {calc.verificationStatus !== 'REJECTED' && (
-                        <button
-                          onClick={() => void handleReject(task.id)}
-                          className="px-2 py-2 text-rose-700 hover:bg-rose-50 rounded-lg border border-rose-200 transition-colors flex items-center justify-center gap-1 text-xs font-medium"
-                        >
-                          <XCircle className="w-3.5 h-3.5" />
-                          Yapılmadı
-                        </button>
-                      )}
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <TaskApprovalSwitch
+                        taskLabel={task.description || resourceDisplayName || task.id}
+                        isCompleted={task.isCompleted}
+                        isApproved={displayStatus === 'APPROVED'}
+                        onChange={(approved) => setDailyTaskApproval(task.id, currentUser.id, approved)}
+                      />
                       <button
                         onClick={() => handleEditTask(task)}
                         className="px-2 py-2 text-blue-700 hover:bg-blue-50 rounded-lg border border-blue-200 transition-colors flex items-center justify-center gap-1 text-xs font-medium"
@@ -468,8 +433,8 @@ export const TeacherTasksView: React.FC<TeacherTasksViewProps> = ({ onSelectStud
               })}
             </div>
 
-            {/* Desktop table view (sm and up) */}
-            <div className="hidden sm:block overflow-x-auto">
+            {/* Desktop table view */}
+            <div className="hidden lg:block overflow-x-auto">
           <table className="w-full text-left text-sm">
             <thead className="bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-600 uppercase tracking-wider">
               <tr>
@@ -492,7 +457,8 @@ export const TeacherTasksView: React.FC<TeacherTasksViewProps> = ({ onSelectStud
                   const calc = getTaskRealization(task.id);
                   const startDate = task.startDate || task.taskDate;
                   const dueDate = task.dueDate || task.taskDate;
-                  const isOverdue = dueDate < todayStr && !task.isCompleted && calc.verificationStatus !== 'VERIFIED';
+                  const displayStatus = getTeacherTaskDisplayStatus(task, todayStr);
+                  const isOverdue = displayStatus === 'NOT_DONE';
                   const canDelete =
                     !task.isCompleted &&
                     calc.verificationStatus !== 'VERIFIED' &&
@@ -596,58 +562,37 @@ export const TeacherTasksView: React.FC<TeacherTasksViewProps> = ({ onSelectStud
 
                       {/* Durum */}
                       <td className="px-5 py-4 whitespace-nowrap">
-                        {calc.verificationStatus === 'VERIFIED' ? (
+                        {displayStatus === 'APPROVED' ? (
                           <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800 border border-emerald-300">
                             <Check className="w-3 h-3" />
-                            Doğrulandı
+                            Onaylandı
                           </span>
-                        ) : calc.verificationStatus === 'REJECTED' ? (
+                        ) : displayStatus === 'NOT_DONE' ? (
                           <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-rose-100 text-rose-800 border border-rose-300">
-                            <XCircle className="w-3 h-3" />
+                            <AlertTriangle className="w-3 h-3" />
                             Yapılmadı
                           </span>
-                        ) : isOverdue ? (
-                          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-rose-50 text-rose-700 border border-rose-200">
-                            <AlertTriangle className="w-3 h-3" />
-                            Gecikmiş
-                          </span>
-                        ) : task.isCompleted ? (
+                        ) : displayStatus === 'PENDING' ? (
                           <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-100 text-amber-800 border border-amber-300">
                             <Clock className="w-3 h-3" />
                             Kontrol Bekliyor
                           </span>
                         ) : (
                           <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-slate-100 text-slate-700 border border-slate-200">
-                            Planlandı
+                            {displayStatus === 'IN_PROGRESS' ? 'Devam Ediyor' : 'Planlandı'}
                           </span>
                         )}
                       </td>
 
-                      {/* İşlemler: Düzenle / Doğrula / Yapılmadı */}
+                      {/* İşlemler */}
                       <td className="px-5 py-4 text-right whitespace-nowrap">
-                        <div className="flex items-center justify-end gap-1.5">
-                          {calc.verificationStatus !== 'VERIFIED' && (
-                            <button
-                              onClick={() => void handleVerify(task.id)}
-                              title="Çalışmayı Doğrula"
-                              className="p-1.5 text-emerald-700 hover:bg-emerald-50 rounded-lg border border-emerald-200 transition-colors flex items-center gap-1 text-xs font-medium"
-                            >
-                              <Check className="w-3.5 h-3.5" />
-                              <span className="hidden sm:inline">Doğrula</span>
-                            </button>
-                          )}
-
-                          {calc.verificationStatus !== 'REJECTED' && (
-                            <button
-                              onClick={() => void handleReject(task.id)}
-                              title="Yapılmadı Olarak İşaretle"
-                              className="p-1.5 text-rose-700 hover:bg-rose-50 rounded-lg border border-rose-200 transition-colors flex items-center gap-1 text-xs font-medium"
-                            >
-                              <XCircle className="w-3.5 h-3.5" />
-                              <span className="hidden sm:inline">Yapılmadı</span>
-                            </button>
-                          )}
-
+                        <div className="flex flex-col items-end gap-2 lg:flex-row lg:justify-end">
+                          <TaskApprovalSwitch
+                            taskLabel={task.description || resourceDisplayName || task.id}
+                            isCompleted={task.isCompleted}
+                            isApproved={displayStatus === 'APPROVED'}
+                            onChange={(approved) => setDailyTaskApproval(task.id, currentUser.id, approved)}
+                          />
                           <button
                             onClick={() => handleEditTask(task)}
                             title="Ödevi Düzenle / Revize Et"

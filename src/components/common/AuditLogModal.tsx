@@ -58,10 +58,11 @@ export const AuditLogModal: React.FC<AuditLogModalProps> = ({
   const getActionBadge = (action: AuditLog['action']) => {
     switch (action) {
       case 'VERIFY_TASK':
+      case 'TASK_VERIFIED':
         return (
           <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800 border border-emerald-300">
             <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
-            Öğretmen Doğruladı (VERIFIED)
+            Onaylandı (VERIFIED)
           </span>
         );
       case 'REJECT_TASK':
@@ -69,6 +70,12 @@ export const AuditLogModal: React.FC<AuditLogModalProps> = ({
           <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-rose-100 text-rose-800 border border-rose-300">
             <XCircle className="w-3.5 h-3.5 text-rose-600" />
             Yapılmadı İşaretlendi (REJECTED)
+          </span>
+        );
+      case 'TASK_APPROVAL_REVOKED':
+        return (
+          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-amber-100 text-amber-800 border border-amber-300">
+            Onay Geri Alındı (PENDING)
           </span>
         );
       case 'COMPLETE_LATE_TASK':

@@ -225,11 +225,13 @@ describe('task creation regression contract', () => {
     expect(teacherTasksView).not.toContain('line-clamp-1 max-w-[180px]');
   });
 
-  it('allows direct teacher verification without creating student progress records', () => {
+  it('allows teachers to approve completed tasks without requiring extra progress records', () => {
     expect(appContext).not.toContain('Öğrenci çalışma kaydı girmeden görev doğrulanamaz.');
-    expect(appContext).toContain("verificationStatus: 'VERIFIED'");
-    expect(appContext).toContain('verifiedBy: teacherId');
-    expect(appContext).toContain('verifiedAt: verifiedTimestamp');
+    expect(appContext).toContain('const setDailyTaskApproval = async');
+    expect(appContext).toContain('if (!task.isCompleted)');
+    expect(appContext).toContain("const nextStatus: VerificationStatus = approved ? 'VERIFIED' : 'PENDING';");
+    expect(appContext).toContain('verifiedBy: approved ? teacherId : undefined');
+    expect(appContext).toContain('verifiedAt: approved ? timestamp : undefined');
     expect(appContext).toContain('canTeacherAccessStudent(teacherId, task.studentId)');
     expect(appContext).toContain('canTeacherAccessTask(teacherId, taskId)');
   });

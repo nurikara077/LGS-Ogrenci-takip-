@@ -289,6 +289,7 @@ interface AppContextType {
   deleteStudyRecord: (recordId: string) => Promise<void>;
 
   // Task Verification & Late Completion (FAZ 4)
+  setDailyTaskApproval: (taskId: string, teacherId: string, approved: boolean) => Promise<{ success: boolean; error?: string }>;
   verifyDailyTask: (taskId: string, teacherId: string) => Promise<{ success: boolean; error?: string }>;
   rejectDailyTask: (taskId: string, teacherId: string, note?: string) => Promise<{ success: boolean; error?: string }>;
   completeLateDailyTask: (
@@ -1264,6 +1265,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [studentCompletedPages, setStudentCompletedPages] = useState<StudentCompletedPage[]>(() => loadLocalArray('completedPages', initialStudentCompletedPages));
   const [weeklyPlans, setWeeklyPlans] = useState<WeeklyPlan[]>(() => loadLocalArray('weeklyPlans', initialWeeklyPlans));
   const [dailyTasks, setDailyTasks] = useState<DailyTask[]>(() => loadLocalArray('dailyTasks', initialDailyTasks));
+  const taskApprovalWritesInFlight = useRef(new Set<string>());
   const [studyRecords, setStudyRecords] = useState<StudyRecord[]>(() => loadLocalArray('studyRecords', initialStudyRecords));
   const [notifications, setNotifications] = useState<Notification[]>(() => loadLocalArray('notifications', initialNotifications));
   const [auditLogs, setAuditLogs] = useState<AuditLog[]>(() => loadLocalArray('auditLogs', initialAuditLogs));
@@ -3632,6 +3634,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
     // Simulation current date: 2026-09-03
     const todayStr = getLocalToday();
+    const dueDate = task.dueDate || task.taskDate;
 
     let status: TaskStatus = 'PLANNED';
     let statusLabel = 'Planlandı';
@@ -3643,6 +3646,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     };
 
     const isFullyCompleted = task.isCompleted || task.verificationStatus === 'VERIFIED';
+    const isOverdue = !isFullyCompleted && dueDate < todayStr;
 
     const isLateCompletion =
       isFullyCompleted &&
@@ -3670,6 +3674,15 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           dotColor: 'bg-emerald-500',
         };
       }
+    } else if (isOverdue) {
+      status = 'OVERDUE';
+      statusLabel = 'Yapılmadı';
+      statusColor = {
+        badgeBg: 'bg-rose-50',
+        badgeText: 'text-rose-700',
+        badgeBorder: 'border-rose-300',
+        dotColor: 'bg-rose-500',
+      };
     } else if (actualQuestions > 0 || actualMinutes > 0 || solvedPagesCount > 0) {
       if (task.taskDate >= todayStr) {
         status = 'IN_PROGRESS';
@@ -3691,13 +3704,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         };
       }
     } else {
-      if (task.taskDate < todayStr) {
+      if (dueDate < todayStr) {
         status = 'OVERDUE';
-        statusLabel = 'Gecikmiş';
+        statusLabel = 'Yapılmadı';
         statusColor = {
           badgeBg: 'bg-rose-50',
           badgeText: 'text-rose-700',
-          badgeBorder: 'border-rose-200',
+          badgeBorder: 'border-rose-300',
           dotColor: 'bg-rose-500',
         };
       } else {
@@ -3719,7 +3732,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     let matrixText = 'Planlandı';
     let matrixBadgeClass = 'bg-slate-100 text-slate-700 border border-slate-300';
 
-    if (verificationStatus === 'REJECTED') {
+    if (verificationStatus === 'REJECTED' && !task.isCompleted) {
       matrixColor = 'RED';
       matrixText = 'Yapılmadı';
       matrixBadgeClass = 'bg-rose-100 text-rose-800 border border-rose-300';
@@ -3733,9 +3746,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     } else if (status === 'COMPLETED' || status === 'LATE_COMPLETED') {
       if (verificationStatus === 'VERIFIED') {
         matrixColor = 'GREEN';
-        matrixText = status === 'LATE_COMPLETED' ? 'Geç Tamamlandı — Doğrulandı' : 'Tamamlandı / Doğrulandı';
+        matrixText = 'Onaylandı';
         matrixBadgeClass = 'bg-emerald-100 text-emerald-800 border border-emerald-300';
-        statusLabel = status === 'LATE_COMPLETED' ? 'Geç Tamamlandı — Doğrulandı' : 'Tamamlandı — Doğrulandı';
+        statusLabel = 'Onaylandı';
         statusColor = {
           badgeBg: 'bg-emerald-50',
           badgeText: 'text-emerald-700',
@@ -3745,9 +3758,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       } else {
         // PENDING: Öğrenci tamamladı ama öğretmen henüz onaylamadı. Kesinlikle YEŞİL DEĞİL, SARI!
         matrixColor = 'YELLOW';
-        matrixText = status === 'LATE_COMPLETED' ? 'Geç Tamamlandı — Kontrol Bekliyor' : 'Öğretmen Kontrolü Bekliyor';
+        matrixText = 'Kontrol Bekliyor';
         matrixBadgeClass = 'bg-amber-100 text-amber-800 border border-amber-300';
-        statusLabel = status === 'LATE_COMPLETED' ? 'Geç Tamamlandı (Kontrol Bekliyor)' : 'Öğretmen Kontrolü Bekliyor';
+        statusLabel = 'Kontrol Bekliyor';
         statusColor = {
           badgeBg: 'bg-amber-50',
           badgeText: 'text-amber-800',
@@ -3756,15 +3769,15 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         };
       }
     } else if (status === 'OVERDUE') {
-      matrixColor = 'ORANGE';
-      matrixText = 'Gecikmiş';
-      matrixBadgeClass = 'bg-orange-100 text-orange-800 border border-orange-300';
-      statusLabel = 'Gecikmiş';
+      matrixColor = 'RED';
+      matrixText = 'Yapılmadı';
+      matrixBadgeClass = 'bg-rose-100 text-rose-800 border border-rose-300';
+      statusLabel = 'Yapılmadı';
       statusColor = {
-        badgeBg: 'bg-orange-50',
-        badgeText: 'text-orange-700',
-        badgeBorder: 'border-orange-300',
-        dotColor: 'bg-orange-500',
+        badgeBg: 'bg-rose-50',
+        badgeText: 'text-rose-700',
+        badgeBorder: 'border-rose-300',
+        dotColor: 'bg-rose-500',
       };
     } else if (status === 'IN_PROGRESS') {
       matrixColor = 'BLUE';
@@ -3797,11 +3810,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
     const teacherVerificationText =
       verificationStatus === 'VERIFIED'
-        ? `Öğretmen Tarafından Doğrulandı${task.verifiedAt ? ' (' + new Date(task.verifiedAt).toLocaleDateString('tr-TR') + ')' : ''}`
-        : verificationStatus === 'REJECTED'
+        ? `Onaylandı${task.verifiedAt ? ' (' + new Date(task.verifiedAt).toLocaleDateString('tr-TR') + ')' : ''}`
+        : verificationStatus === 'REJECTED' && !task.isCompleted
           ? `Öğretmen Kontrolü: Yapılmadı${task.verificationNote ? ' — ' + task.verificationNote : ''}`
-          : records.length > 0
-            ? 'Öğretmen Kontrolü Bekliyor'
+          : isOverdue
+            ? 'Yapılmadı'
+            : records.length > 0 || task.isCompleted
+            ? 'Kontrol Bekliyor'
             : 'Doğrulama Beklemede';
 
     return {
@@ -5028,168 +5043,105 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
   };
 
-  const verifyDailyTask = async (
+  const setDailyTaskApproval = async (
     taskId: string,
     teacherId: string,
+    approved: boolean,
   ): Promise<{success: boolean; error?: string}> => {
-    const task = dailyTasks.find((t) => t.id === taskId);
-    if (!task) return { success: false, error: 'Görev bulunamadı.' };
-
-    const teacher = users.find((u) => u.id === teacherId);
-    if (!teacher || (teacher.role !== 'TEACHER' && teacher.role !== 'INSTITUTE_ADMIN')) {
-      return { success: false, error: 'Yetkisiz işlem: Sadece öğretmenler veya yöneticiler görev doğrulayabilir.' };
+    if (teacherId !== currentUser.id) {
+      return {success: false, error: 'Yetkisiz işlem: Oturum açmış kullanıcı dışında işlem yapılamaz.'};
     }
-
-    if (teacher.role === 'TEACHER') {
-      if (!canTeacherAccessStudent(teacherId, task.studentId)) {
-        return { success: false, error: 'Yetkisiz işlem: Bu öğrencinin görevini doğrulama yetkiniz bulunmamaktadır.' };
-      }
-      if (!canTeacherAccessTask(teacherId, taskId)) {
-        return { success: false, error: 'Yetkisiz işlem: Bu görevi kontrol etme veya doğrulama yetkiniz bulunmamaktadır.' };
-      }
+    if (taskApprovalWritesInFlight.current.has(taskId)) {
+      return {success: false, error: 'Bu ödev için bir işlem zaten devam ediyor.'};
     }
-
-    const prevVerification = task.verificationStatus || 'PENDING';
-    const verifiedTimestamp = new Date().toISOString();
-
-    const verifiedPatch = {
-      verificationStatus: 'VERIFIED' as VerificationStatus,
-      isCompleted: true,
-      status: task.status === 'LATE_COMPLETED' ? 'LATE_COMPLETED' as TaskStatus : 'COMPLETED' as TaskStatus,
-      verifiedBy: teacherId,
-      verifiedAt: verifiedTimestamp,
-      verificationNote: undefined,
-    };
-
-    let persistedTask: DailyTask;
+    taskApprovalWritesInFlight.current.add(taskId);
     try {
-      persistedTask = await persistScopedUpdateAndReturn<DailyTask>(
-        'dailyTasks',
+      const task = dailyTasks.find((item) => item.id === taskId);
+      if (!task) return {success: false, error: 'Görev bulunamadı.'};
+      const teacher = users.find((user) => user.id === teacherId);
+      if (!teacher || (teacher.role !== 'TEACHER' && teacher.role !== 'INSTITUTE_ADMIN')) {
+        return {success: false, error: 'Yetkisiz işlem: Bu işlem yalnızca öğretmenler veya yöneticiler tarafından yapılabilir.'};
+      }
+      if (!task.isCompleted) {
+        return {success: false, error: 'Öğrenci tamamlamadan ödev onaylanamaz.'};
+      }
+      if (teacher.role === 'TEACHER'
+        && (!canTeacherAccessStudent(teacherId, task.studentId) || !canTeacherAccessTask(teacherId, taskId))) {
+        return {success: false, error: 'Yetkisiz işlem: Bu öğrencinin ödevini inceleme yetkiniz bulunmamaktadır.'};
+      }
+
+      const previousStatus = task.verificationStatus || 'PENDING';
+      const nextStatus: VerificationStatus = approved ? 'VERIFIED' : 'PENDING';
+      if (previousStatus === nextStatus) return {success: true};
+
+      const timestamp = new Date().toISOString();
+      let persistedTask: DailyTask;
+      try {
+        persistedTask = await persistScopedUpdateAndReturn<DailyTask>(
+          'dailyTasks',
+          taskId,
+          {
+            verificationStatus: nextStatus,
+            verifiedBy: approved ? teacherId : undefined,
+            verifiedAt: approved ? timestamp : undefined,
+            verificationNote: undefined,
+          },
+          {
+            ...task,
+            verificationStatus: nextStatus,
+            verifiedBy: approved ? teacherId : undefined,
+            verifiedAt: approved ? timestamp : undefined,
+            verificationNote: undefined,
+          },
+          () => undefined,
+        );
+      } catch (error) {
+        return {
+          success: false,
+          error: error instanceof Error ? error.message : 'Onay durumu kaydedilemedi.',
+        };
+      }
+      setDailyTasks((previous) => previous.map((item) => item.id === taskId ? persistedTask : item));
+
+      addAuditLog({
+        actorId: teacherId,
+        actorName: teacher.fullName,
+        actorRole: teacher.role,
+        action: approved ? 'TASK_VERIFIED' : 'TASK_APPROVAL_REVOKED',
+        targetType: 'DAILY_TASK',
+        targetId: taskId,
+        previousValue: {verificationStatus: previousStatus},
+        newValue: {verificationStatus: nextStatus},
+        note: approved ? 'Öğretmen ödevi onayladı.' : 'Öğretmen ödev onayını geri aldı.',
+      });
+
+      MigrationService.broadcastEvent('TASK_UPDATED', {
         taskId,
-        {
-          verificationStatus: 'VERIFIED',
-          verifiedBy: teacherId,
-          verifiedAt: verifiedTimestamp,
-          verificationNote: '',
-        },
-        {...task, ...verifiedPatch},
-        () => undefined,
-      );
-    } catch (error) {
-      return {
-        success: false,
-        error: error instanceof Error ? error.message : 'Ödev doğrulanamadı.',
-      };
+        action: approved ? 'VERIFIED' : 'APPROVAL_REVOKED',
+      });
+
+      const studentUserId = studentProfiles.find((student) => student.id === task.studentId)?.userId;
+      if (approved && studentUserId) {
+        void callSupabaseWrite('notification-create', {
+          userId: studentUserId,
+          title: 'Ödevin Onaylandı',
+          message: `${teacher.fullName}, ${resources.find((book) => book.id === task.resourceId)?.title || 'ödevini'} onayladı.${task.startPage && task.endPage ? ` Sayfa ${task.startPage}–${task.endPage}.` : ''}`,
+          type: 'TASK_COMPLETED',
+        }).then((result) => {
+          setNotifications((previous) => [result as unknown as Notification, ...previous]);
+        }).catch((error) => reportDataStoreFailure(error, 'Ödev onaylandı; öğrenci bildirimi gönderilemedi.'));
+      }
+      return {success: true};
+    } finally {
+      taskApprovalWritesInFlight.current.delete(taskId);
     }
-    setDailyTasks((prev) => prev.map((t) => (t.id === taskId ? persistedTask : t)));
-
-    addAuditLog({
-      actorId: teacherId,
-      actorName: teacher.fullName,
-      actorRole: teacher.role,
-      action: 'TASK_VERIFIED',
-      targetType: 'DAILY_TASK',
-      targetId: taskId,
-      previousValue: { verificationStatus: prevVerification },
-      newValue: {
-        verificationStatus: 'VERIFIED',
-        verifiedBy: persistedTask.verifiedBy || teacherId,
-        verifiedAt: persistedTask.verifiedAt || verifiedTimestamp,
-      },
-      note: 'Öğretmen görevi doğruladı.',
-    });
-
-    MigrationService.broadcastEvent('TASK_UPDATED', {taskId, action: 'VERIFIED'});
-
-    const studentUserId = studentProfiles.find((student) => student.id === task.studentId)?.userId;
-    if (studentUserId && prevVerification !== 'VERIFIED') {
-      void callSupabaseWrite('notification-create', {
-        userId: studentUserId,
-        title: 'Ödevin Onaylandı',
-        message: `${teacher.fullName}, ${resources.find((book) => book.id === task.resourceId)?.title || 'ödevini'} onayladı.${task.startPage && task.endPage ? ` Sayfa ${task.startPage}–${task.endPage}.` : ''}`,
-        type: 'TASK_COMPLETED',
-      }).then((result) => {
-        setNotifications((prev) => [result as unknown as Notification, ...prev]);
-      }).catch((error) => reportDataStoreFailure(error, 'Ödev onaylandı; öğrenci bildirimi gönderilemedi.'));
-    }
-
-    return {success: true};
   };
 
-  const rejectDailyTask = async (
-    taskId: string,
-    teacherId: string,
-    note?: string,
-  ): Promise<{success: boolean; error?: string}> => {
-    const task = dailyTasks.find((t) => t.id === taskId);
-    if (!task) return { success: false, error: 'Görev bulunamadı.' };
+  const verifyDailyTask = (taskId: string, teacherId: string) =>
+    setDailyTaskApproval(taskId, teacherId, true);
 
-    const teacher = users.find((u) => u.id === teacherId);
-    if (!teacher || (teacher.role !== 'TEACHER' && teacher.role !== 'INSTITUTE_ADMIN')) {
-      return { success: false, error: 'Yetkisiz işlem: Sadece öğretmenler veya yöneticiler bu işlemi yapabilir.' };
-    }
-
-    if (teacher.role === 'TEACHER') {
-      if (!canTeacherAccessStudent(teacherId, task.studentId)) {
-        return { success: false, error: 'Yetkisiz işlem: Bu öğrencinin görevini değiştirme yetkiniz bulunmamaktadır.' };
-      }
-      if (!canTeacherAccessTask(teacherId, taskId)) {
-        return { success: false, error: 'Yetkisiz işlem: Bu görevi kontrol etme veya reddetme yetkiniz bulunmamaktadır.' };
-      }
-    }
-
-    const prevVerification = task.verificationStatus || 'PENDING';
-    const rejectedTimestamp = new Date().toISOString();
-
-    const rejectedPatch = {
-      verificationStatus: 'REJECTED' as VerificationStatus,
-      verifiedBy: teacherId,
-      verifiedAt: rejectedTimestamp,
-      verificationNote: note || 'Öğretmen tarafından yapılmadı olarak işaretlendi.',
-    };
-
-    let persistedTask: DailyTask;
-    try {
-      persistedTask = await persistScopedUpdateAndReturn<DailyTask>(
-        'dailyTasks',
-        taskId,
-        {
-          verificationStatus: 'REJECTED',
-          verifiedBy: teacherId,
-          verifiedAt: rejectedTimestamp,
-          verificationNote: rejectedPatch.verificationNote,
-        },
-        {...task, ...rejectedPatch},
-        () => undefined,
-      );
-    } catch (error) {
-      return {
-        success: false,
-        error: error instanceof Error ? error.message : 'Ödev reddedilemedi.',
-      };
-    }
-    setDailyTasks((prev) => prev.map((t) => (t.id === taskId ? persistedTask : t)));
-
-    addAuditLog({
-      actorId: teacherId,
-      actorName: teacher.fullName,
-      actorRole: teacher.role,
-      action: 'TASK_REJECTED',
-      targetType: 'DAILY_TASK',
-      targetId: taskId,
-      previousValue: { verificationStatus: prevVerification },
-      newValue: {
-        verificationStatus: 'REJECTED',
-        verifiedBy: persistedTask.verifiedBy || teacherId,
-        verifiedAt: persistedTask.verifiedAt || rejectedTimestamp,
-        verificationNote: rejectedPatch.verificationNote,
-      },
-      note: note || 'Öğretmen görevi yapılmadı olarak işaretledi.',
-    });
-
-    MigrationService.broadcastEvent('TASK_UPDATED', { taskId, action: 'REJECTED' });
-    return { success: true };
-  };
+  const rejectDailyTask = (taskId: string, teacherId: string, _note?: string) =>
+    setDailyTaskApproval(taskId, teacherId, false);
 
   const completeLateDailyTask = async (
     taskId: string,
@@ -5493,6 +5445,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         saveStudyRecord,
         updateStudyRecord,
         deleteStudyRecord,
+        setDailyTaskApproval,
         verifyDailyTask,
         rejectDailyTask,
         completeLateDailyTask,
