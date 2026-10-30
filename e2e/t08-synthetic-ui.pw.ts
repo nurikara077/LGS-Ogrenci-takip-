@@ -1046,18 +1046,40 @@ test('T14 sentetik sayfa kilitleri – sınıf değişince geçersiz kaynak temi
 
 test('T14 sentetik sayfa kilitleri – başarısız geçmiş sorgusu yeniden denenebilir', async ({page}) => {
   test.skip(process.env.VITE_DATA_STORE_PROVIDER !== 'SUPABASE', 'Requires the isolated Supabase-provider E2E build.');
-  const options = {includePageLockData: true, failPageLockRequest: true};
+  const pageLockRequests: SyntheticPageLockRequest[] = [];
+  const options = {
+    includePageLockData: true,
+    failPageLockRequest: true,
+    onDataAction: (action: string | undefined, details?: SyntheticPageLockRequest) => {
+      if (action === 'task-page-lock-list' && details) pageLockRequests.push(details);
+    },
+  };
   await prepareSyntheticSession(page, 'TEACHER', 1, options);
   await page.getByRole('button', {name: /Ödev Ver/}).click();
   const form = page.locator('form');
-  await form.locator('select').first().selectOption('class-a-synthetic');
+  await form.locator('select').first().selectOption('INDEPENDENT');
+  await form.locator('select').filter({hasText: 'Özel Sentetik'}).selectOption('student-profile-independent-synthetic');
   await form.locator('select').filter({hasText: 'T08 Kilitli Kitap'}).selectOption('book-page-lock-synthetic');
+  await expect.poll(() => pageLockRequests).toHaveLength(1);
+  expect(pageLockRequests[0]).toMatchObject({
+    studentIds: ['student-profile-independent-synthetic'],
+    resourceId: 'book-page-lock-synthetic',
+    classId: undefined,
+    error: 'Synthetic page-lock service unavailable.',
+  });
   await expect(form.getByRole('alert').filter({hasText: 'Ödev geçmişi doğrulanamadı'})).toBeVisible();
   await expect(form.locator('#homework-topic')).toBeDisabled();
   options.failPageLockRequest = false;
   await form.getByRole('button', {name: 'Geçmişi yeniden kontrol et'}).click();
+  await expect.poll(() => pageLockRequests).toHaveLength(2);
+  expect(pageLockRequests[1]).toMatchObject({
+    studentIds: ['student-profile-independent-synthetic'],
+    resourceId: 'book-page-lock-synthetic',
+    classId: undefined,
+  });
   await expect(form.locator('#homework-topic')).toBeEnabled();
-  await expect(form.locator('#homework-topic option[value="topic-page-lock-class-synthetic"]')).toBeDisabled();
+  await expect(form.locator('#homework-topic option[value="topic-page-lock-a-synthetic"]')).toBeDisabled();
+  await expect(form.locator('#homework-topic option[value="topic-page-lock-class-synthetic"]')).toBeEnabled();
   await expect(form.locator('#homework-topic option[value="topic-page-lock-free-synthetic"]')).toBeEnabled();
   await expect(form.getByRole('alert').filter({hasText: 'Ödev geçmişi doğrulanamadı'})).toHaveCount(0);
   await form.locator('select').filter({hasText: 'T08 Kilitli Kitap'}).selectOption('');
