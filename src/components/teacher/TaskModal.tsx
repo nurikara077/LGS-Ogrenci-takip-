@@ -58,6 +58,7 @@ export const TaskModal: React.FC<TaskModalProps> = ({
     getTeacherStudents,
     classes,
     classResourceAssignments,
+    classResourceAssignmentsStatus = 'READY',
     teacherStudentRelations,
   } = useApp();
 
@@ -122,6 +123,7 @@ export const TaskModal: React.FC<TaskModalProps> = ({
   const [taskPageLocks, setTaskPageLocks] = useState<TaskPageAssignmentLock[]>([]);
   const [taskPageLocksStatus, setTaskPageLocksStatus] = useState<'idle' | 'loading' | 'loaded' | 'error'>('idle');
   const [taskPageLocksResultScopeKey, setTaskPageLocksResultScopeKey] = useState('');
+  const [pageLocksRetryCount, setPageLocksRetryCount] = useState(0);
   const [successMessage, setSuccessMessage] = useState('');
   const isSubmittingRef = useRef(false);
   const resultRef = useRef<HTMLDivElement>(null);
@@ -261,6 +263,7 @@ export const TaskModal: React.FC<TaskModalProps> = ({
     setTaskPageLocks([]);
     setTaskPageLocksStatus('loading');
     setTaskPageLocksResultScopeKey('');
+    if (classResourceAssignmentsStatus === 'IDLE' || classResourceAssignmentsStatus === 'LOADING') return;
     getTaskPageLocksRef.current(taskStudentIds, resourceId, pageLockClassId).then((locks) => {
       if (taskPageLocksRequestRef.current !== requestId) return;
       setTaskPageLocks(locks);
@@ -278,7 +281,7 @@ export const TaskModal: React.FC<TaskModalProps> = ({
         taskPageLocksRequestRef.current += 1;
       }
     };
-  }, [isOpen, resourceId, taskStudentIdsKey, pageLockScopeKey, hasPageLockTarget, pageLockClassId]);
+  }, [isOpen, resourceId, taskStudentIdsKey, pageLockScopeKey, hasPageLockTarget, pageLockClassId, classResourceAssignmentsStatus, pageLocksRetryCount]);
 
   const primaryStudentId = editTask ? selectedStudentId : (taskStudentIds[0] || '');
   const resourceIdsAvailableForTargets = teacherLibraryAccess && taskStudentIds.length > 0
@@ -306,6 +309,15 @@ export const TaskModal: React.FC<TaskModalProps> = ({
   const filteredResources = resourcesAvailableForTargets.filter((resource) =>
     (!isPrivateAssignment || resource.subjectId === subjectId)
   );
+  const selectableResourceIdsKey = JSON.stringify(filteredResources.map((resource) => resource.id));
+  useEffect(() => {
+    if (!isOpen || editTask || classResourceAssignmentsStatus !== 'READY') return;
+    if (resourceId && !filteredResources.some((resource) => resource.id === resourceId)) {
+      setResourceId('');
+      setResourceTopicId('');
+      setSecondResourceTopicId('');
+    }
+  }, [isOpen, editTask, resourceId, selectableResourceIdsKey, classResourceAssignmentsStatus]);
   const selectedStudent = studentProfiles.find((studentOption) => studentOption.id === primaryStudentId);
   const getOverlappingPageLocks = (startPageValue: number, endPageValue: number) => taskPageLocks.filter((lock) =>
     lock.taskId !== editTask?.id
@@ -363,6 +375,7 @@ export const TaskModal: React.FC<TaskModalProps> = ({
 
   useEffect(() => {
     if (!isOpen || !isPrivateAssignment) return;
+    if (!resourceId) return;
 
     const selectedResource = resourcesAvailableForTargets.find((resource) => resource.id === resourceId);
     if (
@@ -991,9 +1004,12 @@ export const TaskModal: React.FC<TaskModalProps> = ({
                   </p>
                 )}
               {currentPageLocksFailed && (
-                <p role="alert" className="p-2.5 bg-rose-50 border border-rose-200 rounded-lg text-xs text-rose-800">
-                  Ödev geçmişi doğrulanamadı. Yanlışlıkla tekrar atama yapılmaması için konu seçimi ve kayıt kapatıldı.
-                </p>
+                <div role="alert" className="p-2.5 bg-rose-50 border border-rose-200 rounded-lg text-xs text-rose-800">
+                  <p>Ödev geçmişi doğrulanamadı. Yanlışlıkla tekrar atama yapılmaması için konu seçimi ve kayıt kapatıldı.</p>
+                  <button type="button" className="mt-2 font-semibold underline" onClick={() => setPageLocksRetryCount((count) => count + 1)}>
+                    Geçmişi yeniden kontrol et
+                  </button>
+                </div>
               )}
               {selectedTopic ? (
                 <div className={`p-3 border rounded-xl ${
