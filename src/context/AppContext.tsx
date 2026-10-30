@@ -121,7 +121,7 @@ interface AppContextType {
   loginNotice: string | null;
   hasSessionPreview: boolean;
   currentUser: User;
-  login: (email: string, password?: string, userId?: string) => Promise<{ success: boolean; message?: string; mustChangePassword?: boolean }>;
+  login: (email: string, password?: string, userId?: string, rememberMe?: boolean) => Promise<{ success: boolean; message?: string; mustChangePassword?: boolean }>;
   changePassword: (newPassword: string) => Promise<{ success: boolean; message?: string }>;
   logout: () => void;
   switchUser: (userId: string) => void;
@@ -4564,7 +4564,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
   };
 
-  const login = async (email: string, password?: string, userId?: string) => {
+  const login = async (email: string, password?: string, userId?: string, rememberMe = false) => {
     setLoginNotice(null);
     if (!password) {
       return { success: false, message: 'Parola zorunludur.' };
@@ -4578,7 +4578,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       authResponse = await fetch('/api/auth', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email: email.trim(), password, id: userId }),
+        body: JSON.stringify({ email: email.trim(), password, id: userId, rememberMe }),
       });
     } catch {
       return { success: false, message: 'Kimlik doğrulama servisine ulaşılamadı.' };

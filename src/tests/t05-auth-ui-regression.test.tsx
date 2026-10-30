@@ -17,6 +17,18 @@ const loginSource = read('src/components/auth/LoginView.tsx');
 const passwordChangeSource = read('src/components/auth/ForcePasswordChangeView.tsx');
 
 describe('T05 authentication UI regressions', () => {
+  it('offers an accessible opt-in remembered login without storing a password', () => {
+    state.value = {login: vi.fn()};
+    const html = renderToStaticMarkup(<LoginView />);
+    expect(html).toContain('Beni hatırla');
+    expect(html).toMatch(/<input[^>]*id="login-remember-me"[^>]*type="checkbox"/);
+    expect(html).toContain('aria-describedby="login-remember-help"');
+    expect(html.match(/<input[^>]*id="login-remember-me"[^>]*>/)?.[0]).not.toContain('checked');
+    expect(html).toContain('30 gün');
+    expect(loginSource).not.toContain('localStorage');
+    expect(loginSource).not.toContain('sessionStorage');
+  });
+
   it('connects visible login labels to their inputs and keeps a shared role-neutral login', () => {
     state.value = {login: vi.fn()};
     const html = renderToStaticMarkup(<LoginView />);

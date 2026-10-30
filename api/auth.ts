@@ -33,6 +33,7 @@ type AuthBody = {
   action?: unknown;
   email?: unknown;
   password?: unknown;
+  rememberMe?: unknown;
   currentPassword?: unknown;
   newPassword?: unknown;
   fullName?: unknown;
@@ -122,8 +123,8 @@ function safeUser(user: Record<string, unknown>): SafeUser {
   };
 }
 
-function loginSuccess(res: VercelResponse, user: SafeUser) {
-  issueSession(res, user);
+function loginSuccess(res: VercelResponse, user: SafeUser, rememberMe = false) {
+  issueSession(res, user, rememberMe);
   return res.status(200).json({success: true, user});
 }
 
@@ -275,7 +276,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         createdAt: '2026-01-01T08:00:00Z',
         isActive: true,
         mustChangePassword: false,
-      });
+      }, body.rememberMe === true);
     }
   }
 
@@ -343,7 +344,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         organizationId: user.organizationId,
         isActive: user.isActive,
         mustChangePassword: credential.mustChangePassword,
-      }));
+      }), body.rememberMe === true);
     }
 
     if (action === 'create-user') {

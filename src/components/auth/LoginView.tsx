@@ -22,6 +22,7 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLoginSuccess }) => {
   const { login, loginNotice } = useApp();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [rememberMe, setRememberMe] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
@@ -35,7 +36,7 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLoginSuccess }) => {
     }
     setIsLoading(true);
     try {
-      const res = await login(email.trim(), password);
+      const res = await login(email.trim(), password, undefined, rememberMe);
       if (!res.success) {
         setErrorMessage(res.message || 'Geçersiz e-posta adresi veya şifre.');
       } else if (onLoginSuccess) {
@@ -127,6 +128,22 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLoginSuccess }) => {
                   {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                 </button>
               </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <label className="flex items-center gap-2 text-sm text-slate-700 cursor-pointer">
+                <input
+                  id="login-remember-me"
+                  type="checkbox"
+                  checked={rememberMe}
+                  onChange={(e) => setRememberMe(e.target.checked)}
+                  disabled={isLoading}
+                  aria-describedby="login-remember-help"
+                  className="h-4 w-4 rounded border-slate-300 accent-blue-600"
+                />
+                Beni hatırla
+              </label>
+              <p id="login-remember-help" className="text-xs text-slate-500">Bu cihazda 30 gün boyunca oturumunuz açık kalır. Ortak cihazlarda seçmeyin.</p>
             </div>
 
             <button
