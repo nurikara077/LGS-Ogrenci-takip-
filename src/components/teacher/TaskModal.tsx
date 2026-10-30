@@ -249,7 +249,7 @@ export const TaskModal: React.FC<TaskModalProps> = ({
   const pageLockClassId = !editTask && selectedClassId && selectedClassId !== 'INDEPENDENT'
     ? selectedClassId
     : undefined;
-  const hasPageLockTarget = Boolean(pageLockClassId || taskStudentIds.length > 0);
+  const hasPageLockTarget = Boolean(!pageLockClassId && taskStudentIds.length > 0);
   const pageLockScopeKey = `${pageLockClassId ?? ''}:${resourceId}:${taskStudentIdsKey}`;
   useEffect(() => {
     const requestId = ++taskPageLocksRequestRef.current;
@@ -321,7 +321,8 @@ export const TaskModal: React.FC<TaskModalProps> = ({
   const selectedStudent = studentProfiles.find((studentOption) => studentOption.id === primaryStudentId);
   const getOverlappingPageLocks = (startPageValue: number, endPageValue: number) => taskPageLocks.filter((lock) =>
     lock.taskId !== editTask?.id
-    && (pageLockClassId !== undefined || taskStudentIds.includes(lock.studentId))
+    && !pageLockClassId
+    && taskStudentIds.includes(lock.studentId)
     && lock.resourceId === resourceId
     && startPageValue <= lock.endPage
     && endPageValue >= lock.startPage

@@ -24,15 +24,29 @@ describe('atomic class task assignment contract', () => {
     expect(taskModal).toContain('taskStudentIds.length !== 1');
   });
 
-  it('loads page history per target and fails closed when history is unavailable', () => {
+  it('loads page history only for individual targets and fails closed when unavailable', () => {
+    expect(taskModal).toContain('const hasPageLockTarget = Boolean(!pageLockClassId && taskStudentIds.length > 0);');
     expect(taskModal).toContain('getTaskPageLocksRef.current(taskStudentIds, resourceId, pageLockClassId)');
     expect(taskModal).toContain('taskPageLocksResultScopeKey === pageLockScopeKey');
     expect(taskModal).toContain("setTaskPageLocksStatus('error')");
     expect(taskModal).toContain('currentPageLocksFailed');
     expect(taskModal).toContain('disabled={isSubmitting || filteredTopics.length === 0 || !pageLocksReady}');
     expect(taskModal).toContain('disabled={isSubmitting || (Boolean(resourceId && hasPageLockTarget) && !pageLocksReady)}');
-    expect(taskModal).toContain('classPageLockStudentCount}/{taskStudentIds.length} aktif öğrencinin');
-    expect(taskModal).toContain('Çakışan konular tüm sınıf için kilitlidir; kısmi dağıtım yapılmaz.');
+  });
+
+  it('checks previous class assignments by class and page range in the atomic write', () => {
+    const duplicateCheckEnd = migration.indexOf(
+      "RAISE EXCEPTION USING MESSAGE = 'TASK_ASSIGNMENT_DUPLICATE'",
+      migration.indexOf('tasks.student_id = students.id'),
+    );
+    const duplicateCheckStart = migration.lastIndexOf('IF EXISTS (', duplicateCheckEnd);
+    const duplicateCheck = migration.slice(duplicateCheckStart, duplicateCheckEnd);
+
+    expect(duplicateCheck).toContain('students.class_id::text = p_class_id');
+    expect(duplicateCheck).toContain('tasks.student_id = students.id');
+    expect(duplicateCheck).toContain('tasks.resource_id::text = assignment."resourceId"');
+    expect(duplicateCheck).toContain('tasks.start_page <= assignment."endPage"');
+    expect(duplicateCheck).toContain('tasks.end_page >= assignment."startPage"');
   });
 
   it('derives the complete active roster on the server and writes through one atomic insert', () => {
