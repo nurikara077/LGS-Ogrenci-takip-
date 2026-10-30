@@ -526,6 +526,37 @@ describe('/api/auth Supabase user writes', () => {
 });
 
 describe('/api/auth Supabase login and session restore', () => {
+  it('restores a remembered student on a later day without resubmitting credentials', async () => {
+    const student = adminUser({id: 'remembered-student', role: 'STUDENT', displayName: 'Öğrenci'});
+    findAuthUserByEmail.mockResolvedValue(student);
+    findAuthUserById.mockResolvedValue(student);
+    findAuthCredentialByUserId.mockResolvedValue({
+      userId: student.id,
+      passwordHash: hashPbkdf2Password('student-password'),
+      mustChangePassword: false,
+    });
+    vi.useFakeTimers();
+    try {
+      const result = await login({email: student.email, password: 'student-password', rememberMe: true});
+      expect(result.statusCode).toBe(200);
+      vi.advanceTimersByTime(24 * 60 * 60 * 1000);
+      const restored = await login({action: 'restore-session'}, {cookie: result.cookie!.split(';')[0]});
+      expect(restored.statusCode).toBe(200);
+      expect(restored.body).toMatchObject({success: true, user: {id: student.id, role: 'STUDENT'}});
+      const logout = await login({action: 'logout'}, {cookie: result.cookie!.split(';')[0]});
+      expect(logout.cookie).toContain('Max-Age=0');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it.each([true, false, undefined, 'true'])('honors only an explicit rememberMe boolean (%s)', async (rememberMe) => {
+    const result = await login({email: 'admin@example.test', password: 'correct-password', rememberMe});
+    expect(result.statusCode).toBe(200);
+    expect(result.cookie).toContain(`Max-Age=${rememberMe === true ? 2592000 : 28800}`);
+    expect(sessionUserId({headers: {cookie: result.cookie?.split(';')[0]}})).toBe('admin-1');
+  });
+
   it('authenticates an active ADMIN, normalizes its frontend role, and issues a session for the database ID', async () => {
     const fetchMock = vi.fn();
     vi.stubGlobal('fetch', fetchMock);
