@@ -121,5 +121,10 @@ describe('teacher homework ordering', () => {
     expect(html.match(/role="switch"/g)).toHaveLength(4);
     expect(html.match(/disabled=""/g)).toHaveLength(2);
     expect(html).not.toContain('Doğrula</button>');
+    expect(html).not.toContain('Düzenle');
+    expect(html).not.toContain('Siliniyor');
+    expect(html).not.toContain('>Sil</button>');
+    expect(html).toContain('class="lg:hidden divide-y divide-slate-100"');
+    expect(html).toContain('class="hidden lg:block overflow-x-auto"');
   });
 });

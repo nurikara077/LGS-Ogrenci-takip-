@@ -2,20 +2,17 @@ import { getLocalToday } from '../../utils/dateUtils';
 import React, { useState, useMemo } from 'react';
 import { useApp } from '../../context/AppContext';
 import {getResourceDisplayName} from '../../utils/resourceDisplay';
-import { DailyTask } from '../../types';
 import { 
   CheckCircle2, 
   Clock, 
   AlertTriangle, 
-  Edit3, 
   Check, 
   Search, 
   Plus, 
   BookOpen, 
   Calendar, 
   User,
-  Filter,
-  Trash2
+  Filter
 } from 'lucide-react';
 import { TaskModal } from './TaskModal';
 import {TaskApprovalSwitch} from '../common/TaskApprovalSwitch';
@@ -34,13 +31,10 @@ export const TeacherTasksView: React.FC<TeacherTasksViewProps> = ({ onSelectStud
     studentProfiles, 
     users, 
     resources, 
-    subjects,
     getTeacherVisibleTasks,
     getTaskRealization,
     setDailyTaskApproval,
     getTeacherStudents,
-    deleteDailyTask,
-    studyRecords,
     classes
   } = useApp();
 
@@ -52,7 +46,6 @@ export const TeacherTasksView: React.FC<TeacherTasksViewProps> = ({ onSelectStud
 
   // Modal states for Add & Edit
   const [isTaskModalOpen, setIsTaskModalOpen] = useState(false);
-  const [editingTask, setEditingTask] = useState<DailyTask | null>(null);
   const [targetStudentId, setTargetStudentId] = useState<string>('');
 
   // Today reference date (matching mock platform timeline)
@@ -168,41 +161,10 @@ export const TeacherTasksView: React.FC<TeacherTasksViewProps> = ({ onSelectStud
   }, [myTasks, activeFilter, approvalFilter, selectedStudentFilter, searchQuery, getTaskRealization, studentProfiles, users, resources, todayStr]);
 
   const handleOpenNewTask = () => {
-    setEditingTask(null);
     setTargetStudentId(selectedStudentFilter === 'ALL' ? '' : (
       myStudents.some((student) => student.id === selectedStudentFilter) ? selectedStudentFilter : ''
     ));
     setIsTaskModalOpen(true);
-  };
-
-  const handleEditTask = (task: DailyTask) => {
-    setEditingTask(task);
-    setTargetStudentId(task.studentId);
-    setIsTaskModalOpen(true);
-  };
-
-  const [deletingTaskIds, setDeletingTaskIds] = useState<Set<string>>(new Set());
-
-  const handleDelete = async (task: DailyTask) => {
-    if (deletingTaskIds.has(task.id)) return; // prevent double-click while a delete is already in-flight
-    if (!window.confirm('Bu ödevi silmek istediğinize emin misiniz?')) return;
-
-    setDeletingTaskIds((prev) => {
-      const next = new Set(prev);
-      next.add(task.id);
-      return next;
-    });
-    try {
-      await deleteDailyTask(task.id);
-    } catch (error) {
-      window.alert(error instanceof Error ? error.message : 'Ödev silinemedi.');
-    } finally {
-      setDeletingTaskIds((prev) => {
-        const next = new Set(prev);
-        next.delete(task.id);
-        return next;
-      });
-    }
   };
 
   return (
@@ -321,11 +283,6 @@ export const TeacherTasksView: React.FC<TeacherTasksViewProps> = ({ onSelectStud
                 const dueDate = task.dueDate || task.taskDate;
                 const displayStatus = getTeacherTaskDisplayStatus(task, todayStr);
                 const isOverdue = displayStatus === 'NOT_DONE';
-                const canDelete =
-                  !task.isCompleted &&
-                  calc.verificationStatus !== 'VERIFIED' &&
-                  (task.status === undefined || task.status === 'PLANNED') &&
-                  !studyRecords.some((record) => record.dailyTaskId === task.id && record.isDeleted !== true);
                 const resourceDisplayName = res
                   ? getResourceDisplayName(res)
                   : '';
@@ -403,30 +360,13 @@ export const TeacherTasksView: React.FC<TeacherTasksViewProps> = ({ onSelectStud
                       </span>
                     </div>
 
-                    <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center">
                       <TaskApprovalSwitch
                         taskLabel={task.description || resourceDisplayName || task.id}
                         isCompleted={task.isCompleted}
                         isApproved={displayStatus === 'APPROVED'}
                         onChange={(approved) => setDailyTaskApproval(task.id, currentUser.id, approved)}
                       />
-                      <button
-                        onClick={() => handleEditTask(task)}
-                        className="px-2 py-2 text-blue-700 hover:bg-blue-50 rounded-lg border border-blue-200 transition-colors flex items-center justify-center gap-1 text-xs font-medium"
-                      >
-                        <Edit3 className="w-3.5 h-3.5" />
-                        Düzenle
-                      </button>
-                      {canDelete && (
-                        <button
-                          onClick={() => handleDelete(task)}
-                          disabled={deletingTaskIds.has(task.id)}
-                          className="px-2 py-2 text-rose-700 hover:bg-rose-50 rounded-lg border border-rose-200 transition-colors flex items-center justify-center gap-1 text-xs font-medium disabled:opacity-50 disabled:cursor-not-allowed"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                          {deletingTaskIds.has(task.id) ? 'Siliniyor...' : 'Sil'}
-                        </button>
-                      )}
                     </div>
                   </div>
                 );
@@ -459,11 +399,6 @@ export const TeacherTasksView: React.FC<TeacherTasksViewProps> = ({ onSelectStud
                   const dueDate = task.dueDate || task.taskDate;
                   const displayStatus = getTeacherTaskDisplayStatus(task, todayStr);
                   const isOverdue = displayStatus === 'NOT_DONE';
-                  const canDelete =
-                    !task.isCompleted &&
-                    calc.verificationStatus !== 'VERIFIED' &&
-                    (task.status === undefined || task.status === 'PLANNED') &&
-                    !studyRecords.some((record) => record.dailyTaskId === task.id && record.isDeleted !== true);
                   const resourceDisplayName = res
                   ? getResourceDisplayName(res)
                     : '';
@@ -584,34 +519,15 @@ export const TeacherTasksView: React.FC<TeacherTasksViewProps> = ({ onSelectStud
                         )}
                       </td>
 
-                      {/* İşlemler */}
+                      {/* Onay */}
                       <td className="px-5 py-4 text-right whitespace-nowrap">
-                        <div className="flex flex-col items-end gap-2 lg:flex-row lg:justify-end">
+                        <div className="flex justify-end">
                           <TaskApprovalSwitch
                             taskLabel={task.description || resourceDisplayName || task.id}
                             isCompleted={task.isCompleted}
                             isApproved={displayStatus === 'APPROVED'}
                             onChange={(approved) => setDailyTaskApproval(task.id, currentUser.id, approved)}
                           />
-                          <button
-                            onClick={() => handleEditTask(task)}
-                            title="Ödevi Düzenle / Revize Et"
-                            className="p-1.5 text-blue-700 hover:bg-blue-50 rounded-lg border border-blue-200 transition-colors flex items-center gap-1 text-xs font-medium"
-                          >
-                            <Edit3 className="w-3.5 h-3.5" />
-                            <span className="hidden sm:inline">Düzenle</span>
-                          </button>
-                          {canDelete && (
-                            <button
-                              onClick={() => handleDelete(task)}
-                              disabled={deletingTaskIds.has(task.id)}
-                              title="Planlanan ödevi sil"
-                              className="p-1.5 text-rose-700 hover:bg-rose-50 rounded-lg border border-rose-200 transition-colors flex items-center gap-1 text-xs font-medium disabled:opacity-50 disabled:cursor-not-allowed"
-                            >
-                              <Trash2 className="w-3.5 h-3.5" />
-                              <span className="hidden sm:inline">{deletingTaskIds.has(task.id) ? 'Siliniyor...' : 'Sil'}</span>
-                            </button>
-                          )}
                         </div>
                       </td>
                     </tr>
@@ -624,14 +540,14 @@ export const TeacherTasksView: React.FC<TeacherTasksViewProps> = ({ onSelectStud
         )}
       </div>
 
-      {/* Task Creation & Revision Modal */}
+      {/* Task Creation Modal */}
       {isTaskModalOpen && (
         <TaskModal
           isOpen={isTaskModalOpen}
           onClose={() => setIsTaskModalOpen(false)}
           selectedStudentId={targetStudentId}
           onStudentChange={setTargetStudentId}
-          editTask={editingTask}
+          editTask={null}
         />
       )}
     </div>
