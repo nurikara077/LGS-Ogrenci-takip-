@@ -214,8 +214,9 @@ function syntheticStorage(pendingTaskCount = 1, includePageLockData = false): Re
     );
     storage.topics.push(
       {id: 'topic-page-lock-a-synthetic', resourceId: 'book-page-lock-synthetic', title: 'Kilitli sayfalar 1-10', startPage: 1, endPage: 10, orderIndex: 1},
-      {id: 'topic-page-lock-class-synthetic', resourceId: 'book-page-lock-synthetic', title: 'Sınıfta kilitli sayfalar 11-20', startPage: 11, endPage: 20, orderIndex: 2},
+      {id: 'topic-page-lock-class-synthetic', resourceId: 'book-page-lock-synthetic', title: 'Sınıfta kilitli sayfalar 10-20', startPage: 10, endPage: 20, orderIndex: 2},
       {id: 'topic-page-lock-free-synthetic', resourceId: 'book-page-lock-synthetic', title: 'Serbest sayfalar 21-30', startPage: 21, endPage: 30, orderIndex: 3},
+      {id: 'topic-page-lock-partial-synthetic', resourceId: 'book-page-lock-synthetic', title: 'Kısmen kilitli sayfalar 10-30', startPage: 10, endPage: 30, orderIndex: 4},
       {id: 'topic-page-lock-alternate-synthetic', resourceId: 'book-page-lock-alternate-synthetic', title: 'Alternatif kitap sayfaları 1-10', startPage: 1, endPage: 10, orderIndex: 1},
     );
     storage.classResourceAssignments.push(
@@ -234,7 +235,7 @@ function syntheticStorage(pendingTaskCount = 1, includePageLockData = false): Re
       makeTask('task-page-lock-class-peer-synthetic', 'student-profile-c-synthetic', olderDate, 'T08 sentetik sınıf arkadaşı önceden atanmış sayfalar', {
         resourceId: 'book-page-lock-synthetic',
         taskType: 'TOPIC_TARGET',
-        startPage: 11,
+        startPage: 10,
         endPage: 20,
       }),
       makeTask('task-page-lock-independent-synthetic', 'student-profile-independent-synthetic', olderDate, 'T08 sentetik özel öğrenci önceden atanmış sayfalar', {
@@ -255,6 +256,7 @@ async function prepareSyntheticSession(
   options: {
     includePageLockData?: boolean;
     failPageLockRequest?: boolean;
+    pageLockResponseDelayMs?: number;
     restrictLockedBookToClassA?: boolean;
     onDataAction?: (action: string | undefined, details?: SyntheticPageLockRequest) => void;
   } = {},
@@ -337,6 +339,7 @@ async function prepareSyntheticSession(
       studentIds?: string[];
       resourceId?: string;
       classId?: string;
+      data?: {assignments?: Array<Partial<DailyTask>>};
     } | null;
     if (body?.action === 'task-page-lock-list') {
       const requestDetails: SyntheticPageLockRequest = {
@@ -353,6 +356,11 @@ async function prepareSyntheticSession(
         return;
       }
 
+      const targetStudentIds = body.classId
+        ? storage.studentProfiles
+          .filter((student) => (student as {classId?: string}).classId === body.classId)
+          .map((student) => (student as {id: string}).id)
+        : body.studentIds ?? [];
       const locks = storage.dailyTasks.flatMap((task): SyntheticPageLock[] => {
         if (!task || typeof task !== 'object') return [];
         const row = task as Partial<DailyTask>;
@@ -363,7 +371,7 @@ async function prepareSyntheticSession(
           || typeof row.endPage !== 'number'
           || row.taskDate === undefined
           || row.isCompleted === undefined
-          || !body.studentIds?.includes(row.studentId)) {
+          || !targetStudentIds.includes(row.studentId)) {
           return [];
         }
         return [{
@@ -377,7 +385,39 @@ async function prepareSyntheticSession(
         }];
       });
       options.onDataAction?.(body.action, {...requestDetails, data: locks});
+      if (options.pageLockResponseDelayMs) {
+        await new Promise((resolve) => setTimeout(resolve, options.pageLockResponseDelayMs));
+      }
       await route.fulfill({json: {success: true, data: locks}});
+      return;
+    }
+    if (body?.action === 'task-create-class-batch') {
+      const students = storage.studentProfiles.filter((student) =>
+        (student as {classId?: string}).classId === body.classId
+      ) as Array<{id: string}>;
+      const tasks = (body.data?.assignments ?? []).flatMap((assignment, assignmentIndex) =>
+        students.map((student, studentIndex) => makeTask(
+          `task-created-class-${assignmentIndex}-${studentIndex}-synthetic`,
+          student.id,
+          String(assignment.taskDate ?? today),
+          String(assignment.description ?? 'Sentetik sınıf ödevi'),
+          {
+            resourceId: assignment.resourceId,
+            resourceTopicId: assignment.resourceTopicId,
+            taskType: assignment.taskType ?? 'TOPIC_TARGET',
+            startPage: assignment.startPage,
+            endPage: assignment.endPage,
+          },
+        ))
+      );
+      storage.dailyTasks.push(...tasks);
+      options.onDataAction?.(body.action);
+      await route.fulfill({json: {success: true, data: {
+        tasks,
+        studentCount: students.length,
+        createdCount: tasks.length,
+        replayed: false,
+      }}});
       return;
     }
 
@@ -893,6 +933,7 @@ for (const viewport of VIEWPORTS) {
     const pageLockRequests: SyntheticPageLockRequest[] = [];
     await prepareSyntheticSession(page, 'TEACHER', 1, {
       includePageLockData: true,
+      pageLockResponseDelayMs: 200,
       onDataAction: (action, details) => {
         if (action === 'task-page-lock-list' && details) pageLockRequests.push(details);
       },
@@ -912,25 +953,96 @@ for (const viewport of VIEWPORTS) {
     await resourceSelect.selectOption('book-page-lock-synthetic');
     const ownPriorTopic = topicSelect.locator('option[value="topic-page-lock-a-synthetic"]');
     const peerPriorTopic = topicSelect.locator('option[value="topic-page-lock-class-synthetic"]');
+    const partiallyLockedTopic = topicSelect.locator('option[value="topic-page-lock-partial-synthetic"]');
+    if (API_PAGE_LOCK_MOCK_ENABLED) {
+      await expect.poll(() => pageLockRequests.filter((request) =>
+        request.classId === 'class-a-synthetic'
+        && request.resourceId === 'book-page-lock-synthetic'
+      )).toHaveLength(1);
+      await expect(topicSelect).toBeDisabled();
+      await expect(form.getByRole('button', {name: 'Ödevi Ver'})).toBeDisabled();
+      await expect.poll(() => pageLockRequests[0]).toMatchObject({
+        classId: 'class-a-synthetic',
+        data: [{
+          taskId: 'task-page-lock-class-peer-synthetic',
+          studentId: 'student-profile-c-synthetic',
+          resourceId: 'book-page-lock-synthetic',
+          startPage: 10,
+          endPage: 20,
+        }],
+      });
+      expect(pageLockRequests[0].studentIds).toEqual([]);
+    }
     await expect(topicSelect).toBeEnabled();
     await expect(form.getByText('Seçilen hedeflerin ödev geçmişi kontrol ediliyor')).toHaveCount(0);
     await expect(ownPriorTopic).toBeEnabled();
-    await expect(peerPriorTopic).toBeEnabled();
-    await expect.poll(() => pageLockRequests.filter((request) => request.classId === 'class-a-synthetic')).toHaveLength(0);
+    await expect(peerPriorTopic).toBeDisabled();
+    await expect(peerPriorTopic).toHaveAttribute('style', /color:\s*rgb\(148,\s*163,\s*184\)/);
+    await expect(partiallyLockedTopic).toBeEnabled();
+    await topicSelect.selectOption('topic-page-lock-partial-synthetic');
+    const pageRangeSelect = form.locator('#homework-page-range');
+    await expect(pageRangeSelect.locator('option[value="10-20"]')).toBeDisabled();
+    await expect(pageRangeSelect.locator('option[value="10-20"]')).toHaveAttribute('style', /color:\s*rgb\(148,\s*163,\s*184\)/);
+    await expect(pageRangeSelect.locator('option[value="21-30"]')).toBeEnabled();
+    await expect(pageRangeSelect).toHaveValue('21-30');
 
     await targetSelect.selectOption('class-b-synthetic');
+    await expect(topicSelect).toBeEnabled();
     await expect(topicSelect.locator('option[value="topic-page-lock-a-synthetic"]')).toBeEnabled();
     await expect(topicSelect.locator('option[value="topic-page-lock-class-synthetic"]')).toBeEnabled();
-    await expect.poll(() => pageLockRequests.filter((request) => request.classId === 'class-b-synthetic')).toHaveLength(0);
+    if (API_PAGE_LOCK_MOCK_ENABLED) {
+      await expect.poll(() => pageLockRequests.filter((request) =>
+        request.classId === 'class-b-synthetic'
+        && request.resourceId === 'book-page-lock-synthetic'
+      )).toHaveLength(1);
+      expect(pageLockRequests.find((request) => request.classId === 'class-b-synthetic'
+        && request.resourceId === 'book-page-lock-synthetic')?.data).toEqual([]);
+      expect(pageLockRequests.find((request) => request.classId === 'class-b-synthetic'
+        && request.resourceId === 'book-page-lock-synthetic')?.studentIds).toEqual([]);
+    }
     const alternateBookSelect = form.locator('select').filter({hasText: 'T08 Alternatif Kitap'});
     await alternateBookSelect.selectOption('book-page-lock-alternate-synthetic');
+    await expect(topicSelect).toBeEnabled();
     await expect(topicSelect.locator('option[value="topic-page-lock-alternate-synthetic"]')).toBeEnabled();
+    if (API_PAGE_LOCK_MOCK_ENABLED) {
+      await expect.poll(() => pageLockRequests.filter((request) =>
+        request.classId === 'class-b-synthetic'
+        && request.resourceId === 'book-page-lock-alternate-synthetic'
+      )).toHaveLength(1);
+    }
     await resourceSelect.selectOption('book-page-lock-synthetic');
+    await expect(topicSelect).toBeEnabled();
     await expect(topicSelect.locator('option[value="topic-page-lock-a-synthetic"]')).toBeEnabled();
 
     await targetSelect.selectOption('class-a-synthetic');
-    await expect(peerPriorTopic).toBeEnabled();
-    await expect.poll(() => pageLockRequests.filter((request) => request.classId !== undefined)).toHaveLength(0);
+    await expect(peerPriorTopic).toBeDisabled();
+    if (API_PAGE_LOCK_MOCK_ENABLED) {
+      await expect.poll(() => pageLockRequests.filter((request) => request.classId !== undefined)).toHaveLength(3);
+    }
+    const tasksBeforeCreate = await page.evaluate((prefix) => {
+      return JSON.parse(localStorage.getItem(`${prefix}_dailyTasks`) || '[]') as Array<Record<string, unknown>>;
+    }, STORAGE_PREFIX);
+    expect(tasksBeforeCreate).toEqual(tasksBefore);
+    await topicSelect.selectOption('topic-page-lock-partial-synthetic');
+    await expect(pageRangeSelect).toHaveValue('21-30');
+    await form.getByRole('button', {name: 'Ödevi Ver'}).click();
+    await expect(form.getByText('2/2 öğrenciye 2 ödev kaydı başarıyla atandı.').first()).toBeVisible();
+    if (API_PAGE_LOCK_MOCK_ENABLED) {
+      await expect.poll(() => pageLockRequests.filter((request) =>
+        request.classId === 'class-a-synthetic'
+        && request.resourceId === 'book-page-lock-synthetic'
+      )).toHaveLength(2);
+      expect(pageLockRequests.filter((request) =>
+        request.classId === 'class-a-synthetic'
+        && request.resourceId === 'book-page-lock-synthetic'
+      )[1].data).toEqual(expect.arrayContaining([
+        expect.objectContaining({startPage: 21, endPage: 30, studentId: 'student-profile-synthetic'}),
+        expect.objectContaining({startPage: 21, endPage: 30, studentId: 'student-profile-c-synthetic'}),
+      ]));
+      await expect(topicSelect.locator('option[value="topic-page-lock-class-synthetic"]')).toBeDisabled();
+      await expect(topicSelect.locator('option[value="topic-page-lock-partial-synthetic"]')).toBeDisabled();
+      await expect(topicSelect.locator('option[value="topic-page-lock-free-synthetic"]')).toBeDisabled();
+    }
     await targetSelect.selectOption('INDEPENDENT');
     const privateStudentSelect = form.locator('select').filter({hasText: 'Özel Sentetik'});
     await privateStudentSelect.selectOption('student-profile-independent-synthetic');
@@ -977,12 +1089,6 @@ for (const viewport of VIEWPORTS) {
       )).toHaveLength(1);
     }
     await expect(ownPriorTopic).toBeEnabled();
-
-    const tasksAfter = await page.evaluate((prefix) => {
-      const tasks = JSON.parse(localStorage.getItem(`${prefix}_dailyTasks`) || '[]') as Array<Record<string, unknown>>;
-      return tasks;
-    }, STORAGE_PREFIX);
-    expect(tasksAfter).toEqual(tasksBefore);
   });
 }
 

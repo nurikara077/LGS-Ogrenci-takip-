@@ -32,6 +32,12 @@ interface BackgroundTaskSave {
   failures: {id: string; name: string; error: string}[];
 }
 
+interface TopicPageSegment {
+  startPage: number;
+  endPage: number;
+  isLocked: boolean;
+}
+
 export const TaskModal: React.FC<TaskModalProps> = ({
   isOpen,
   fullScreen = false,
@@ -119,6 +125,8 @@ export const TaskModal: React.FC<TaskModalProps> = ({
   const [selectedStudentIds, setSelectedStudentIds] = useState<string[]>(
     selectedStudentId ? [selectedStudentId] : []
   );
+  const [selectedTopicPageRange, setSelectedTopicPageRange] = useState<{startPage: number; endPage: number}>();
+  const [secondTopicPageRange, setSecondTopicPageRange] = useState<{startPage: number; endPage: number}>();
   const [backgroundTaskSaves, setBackgroundTaskSaves] = useState<BackgroundTaskSave[]>([]);
   const [taskPageLocks, setTaskPageLocks] = useState<TaskPageAssignmentLock[]>([]);
   const [taskPageLocksStatus, setTaskPageLocksStatus] = useState<'idle' | 'loading' | 'loaded' | 'error'>('idle');
@@ -130,6 +138,8 @@ export const TaskModal: React.FC<TaskModalProps> = ({
   const backgroundSaveQueueRef = useRef<Promise<void>>(Promise.resolve());
   const nextBackgroundSaveIdRef = useRef(0);
   const taskPageLocksRequestRef = useRef(0);
+  const taskPageLocksCacheRef = useRef(new Map<string, TaskPageAssignmentLock[]>());
+  const taskPageLocksInFlightRef = useRef(new Map<string, Promise<TaskPageAssignmentLock[]>>());
   const getTaskPageLocksRef = useRef(getTaskPageLocks);
   getTaskPageLocksRef.current = getTaskPageLocks;
 
@@ -221,7 +231,14 @@ export const TaskModal: React.FC<TaskModalProps> = ({
   const taskEndPage = selectedTopic?.endPage ?? endPage;
   const selectedTopicAssignments = [selectedTopic, secondSelectedTopic]
     .filter((topic): topic is NonNullable<typeof topic> => Boolean(topic))
-    .map((topic) => ({topic, startPage: topic.startPage, endPage: topic.endPage}));
+    .map((topic, index) => {
+      const pageRange = index === 0 ? selectedTopicPageRange : secondTopicPageRange;
+      return {
+        topic,
+        startPage: pageRange?.startPage ?? topic.startPage,
+        endPage: pageRange?.endPage ?? topic.endPage,
+      };
+    });
   const legacyTopiclessEdit = Boolean(editTask && !editTask.resourceTopicId && resourceId === editTask.resourceId);
   const accessibleStudents = currentUser.role === 'TEACHER'
     ? getTeacherStudents(currentUser.id)
@@ -249,8 +266,13 @@ export const TaskModal: React.FC<TaskModalProps> = ({
   const pageLockClassId = !editTask && selectedClassId && selectedClassId !== 'INDEPENDENT'
     ? selectedClassId
     : undefined;
-  const hasPageLockTarget = Boolean(!pageLockClassId && taskStudentIds.length > 0);
+  const hasPageLockTarget = taskStudentIds.length > 0;
   const pageLockScopeKey = `${pageLockClassId ?? ''}:${resourceId}:${taskStudentIdsKey}`;
+  const invalidateTaskPageLocks = (scopeKey: string) => {
+    taskPageLocksCacheRef.current.delete(scopeKey);
+    taskPageLocksInFlightRef.current.delete(scopeKey);
+    if (scopeKey === pageLockScopeKey) setPageLocksRetryCount((count) => count + 1);
+  };
   useEffect(() => {
     const requestId = ++taskPageLocksRequestRef.current;
     if (!isOpen || !resourceId || !hasPageLockTarget) {
@@ -260,11 +282,33 @@ export const TaskModal: React.FC<TaskModalProps> = ({
       return;
     }
 
+    if (taskPageLocksCacheRef.current.has(pageLockScopeKey)) {
+      setTaskPageLocks(taskPageLocksCacheRef.current.get(pageLockScopeKey) ?? []);
+      setTaskPageLocksStatus('loaded');
+      setTaskPageLocksResultScopeKey(pageLockScopeKey);
+      return;
+    }
+
     setTaskPageLocks([]);
     setTaskPageLocksStatus('loading');
     setTaskPageLocksResultScopeKey('');
     if (classResourceAssignmentsStatus === 'IDLE' || classResourceAssignmentsStatus === 'LOADING') return;
-    getTaskPageLocksRef.current(taskStudentIds, resourceId, pageLockClassId).then((locks) => {
+    let request = taskPageLocksInFlightRef.current.get(pageLockScopeKey);
+    if (!request) {
+      request = getTaskPageLocksRef.current(pageLockClassId ? [] : taskStudentIds, resourceId, pageLockClassId);
+      taskPageLocksInFlightRef.current.set(pageLockScopeKey, request);
+      request.then((locks) => {
+        taskPageLocksCacheRef.current.set(pageLockScopeKey, locks);
+        if (taskPageLocksInFlightRef.current.get(pageLockScopeKey) === request) {
+          taskPageLocksInFlightRef.current.delete(pageLockScopeKey);
+        }
+      }, () => {
+        if (taskPageLocksInFlightRef.current.get(pageLockScopeKey) === request) {
+          taskPageLocksInFlightRef.current.delete(pageLockScopeKey);
+        }
+      });
+    }
+    request.then((locks) => {
       if (taskPageLocksRequestRef.current !== requestId) return;
       setTaskPageLocks(locks);
       setTaskPageLocksStatus('loaded');
@@ -319,9 +363,46 @@ export const TaskModal: React.FC<TaskModalProps> = ({
     }
   }, [isOpen, editTask, resourceId, selectableResourceIdsKey, classResourceAssignmentsStatus]);
   const selectedStudent = studentProfiles.find((studentOption) => studentOption.id === primaryStudentId);
+  const getTopicPageSegments = (topic: {startPage: number; endPage: number}): TopicPageSegment[] => {
+    const lockedRanges = taskPageLocks
+      .filter((lock) =>
+        lock.taskId !== editTask?.id
+        && taskStudentIds.includes(lock.studentId)
+        && lock.resourceId === resourceId
+        && lock.startPage <= topic.endPage
+        && lock.endPage >= topic.startPage
+      )
+      .map((lock) => ({
+        startPage: Math.max(topic.startPage, Math.min(lock.startPage, lock.endPage)),
+        endPage: Math.min(topic.endPage, Math.max(lock.startPage, lock.endPage)),
+      }))
+      .sort((left, right) => left.startPage - right.startPage);
+    const mergedLockedRanges: {startPage: number; endPage: number}[] = [];
+    for (const range of lockedRanges) {
+      const previous = mergedLockedRanges[mergedLockedRanges.length - 1];
+      if (previous && range.startPage <= previous.endPage + 1) {
+        previous.endPage = Math.max(previous.endPage, range.endPage);
+      } else {
+        mergedLockedRanges.push({...range});
+      }
+    }
+
+    const segments: TopicPageSegment[] = [];
+    let nextPage = topic.startPage;
+    for (const range of mergedLockedRanges) {
+      if (nextPage < range.startPage) {
+        segments.push({startPage: nextPage, endPage: range.startPage - 1, isLocked: false});
+      }
+      segments.push({...range, isLocked: true});
+      nextPage = range.endPage + 1;
+    }
+    if (nextPage <= topic.endPage) {
+      segments.push({startPage: nextPage, endPage: topic.endPage, isLocked: false});
+    }
+    return segments;
+  };
   const getOverlappingPageLocks = (startPageValue: number, endPageValue: number) => taskPageLocks.filter((lock) =>
     lock.taskId !== editTask?.id
-    && !pageLockClassId
     && taskStudentIds.includes(lock.studentId)
     && lock.resourceId === resourceId
     && startPageValue <= lock.endPage
@@ -335,7 +416,7 @@ export const TaskModal: React.FC<TaskModalProps> = ({
     && taskPageLocksStatus === 'error'
     && taskPageLocksResultScopeKey === pageLockScopeKey);
   const hasPreviousTopicAssignment = (topic: {startPage: number; endPage: number}) =>
-    getOverlappingPageLocks(topic.startPage, topic.endPage).length > 0;
+    getTopicPageSegments(topic).every((segment) => segment.isLocked);
   const overlapsOtherSelectedTopic = (
     topic: {id: string; startPage: number; endPage: number},
     otherTopic: {id: string; startPage: number; endPage: number} | undefined,
@@ -359,6 +440,8 @@ export const TaskModal: React.FC<TaskModalProps> = ({
     if (book) setSubjectId(book.subjectId);
     setResourceTopicId('');
     setSecondResourceTopicId('');
+    setSelectedTopicPageRange(undefined);
+    setSecondTopicPageRange(undefined);
     if (!newResId) return;
 
     const assigned = getStudentResource(primaryStudentId, newResId);
@@ -414,11 +497,19 @@ export const TaskModal: React.FC<TaskModalProps> = ({
 
   const handleTopicChange = (tId: string) => {
     setResourceTopicId(tId);
+    setSelectedTopicPageRange(undefined);
     if (tId && tId === secondResourceTopicId) setSecondResourceTopicId('');
     const selectedTopic = filteredTopics.find((t) => t.id === tId);
     if (selectedTopic) {
-      setStartPage(selectedTopic.startPage);
-      setEndPage(selectedTopic.endPage);
+      const firstAvailableRange = getTopicPageSegments(selectedTopic).find((segment) => !segment.isLocked);
+      if (firstAvailableRange) {
+        setSelectedTopicPageRange({
+          startPage: firstAvailableRange.startPage,
+          endPage: firstAvailableRange.endPage,
+        });
+        setStartPage(firstAvailableRange.startPage);
+        setEndPage(firstAvailableRange.endPage);
+      }
     }
   };
 
@@ -426,6 +517,7 @@ export const TaskModal: React.FC<TaskModalProps> = ({
     e.preventDefault();
     setErrorMessage('');
     setSuccessMessage('');
+    const pageLockScopeKeyAtSubmit = pageLockScopeKey;
 
     if (resourceId && !selectedTopic && !legacyTopiclessEdit) {
       setErrorMessage('Lütfen ödev verilecek konuyu seçin. Sayfalar konuya göre otomatik belirlenir.');
@@ -583,6 +675,7 @@ export const TaskModal: React.FC<TaskModalProps> = ({
             idempotencyKey,
             assignments,
           });
+          invalidateTaskPageLocks(pageLockScopeKeyAtSubmit);
           const summary = result.replayed
             ? `Ödev ataması doğrulandı: ${result.studentCount}/${result.studentCount} öğrenci, ${result.createdCount} kayıt. Yeni kayıt oluşturulmadı.`
             : `${result.studentCount}/${result.studentCount} öğrenciye ${result.createdCount} ödev kaydı başarıyla atandı.`;
@@ -599,6 +692,8 @@ export const TaskModal: React.FC<TaskModalProps> = ({
           setSelectedStudentIds([]);
           setResourceTopicId('');
           setSecondResourceTopicId('');
+          setSelectedTopicPageRange(undefined);
+          setSecondTopicPageRange(undefined);
           setDescription('');
           isSubmittingRef.current = false;
           setIsSubmitting(false);
@@ -700,6 +795,8 @@ export const TaskModal: React.FC<TaskModalProps> = ({
                   }
                   : save
               ));
+            } finally {
+              invalidateTaskPageLocks(pageLockScopeKeyAtSubmit);
             }
           });
 
@@ -802,6 +899,8 @@ export const TaskModal: React.FC<TaskModalProps> = ({
                   setSelectedStudentIds([]);
                   setResourceTopicId('');
                   setSecondResourceTopicId('');
+                  setSelectedTopicPageRange(undefined);
+                  setSecondTopicPageRange(undefined);
                 }}
                 disabled={isSubmitting}
                 className="w-full px-3 py-2 border border-slate-200 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none"
@@ -838,7 +937,13 @@ export const TaskModal: React.FC<TaskModalProps> = ({
                 <label className="block text-xs font-semibold text-slate-700 mb-1">Özel Öğrenci</label>
                 <select
                   value={selectedStudentIds[0] || ''}
-                  onChange={(event) => setSelectedStudentIds(event.target.value ? [event.target.value] : [])}
+                  onChange={(event) => {
+                    setSelectedStudentIds(event.target.value ? [event.target.value] : []);
+                    setResourceTopicId('');
+                    setSecondResourceTopicId('');
+                    setSelectedTopicPageRange(undefined);
+                    setSecondTopicPageRange(undefined);
+                  }}
                   disabled={isSubmitting}
                   className="w-full px-3 py-2 border border-slate-200 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none"
                 >
@@ -973,7 +1078,8 @@ export const TaskModal: React.FC<TaskModalProps> = ({
               >
                 <option value="">Konu seçin...</option>
                 {filteredTopics.map((topic) => {
-                  const hasPreviousAssignment = hasPreviousTopicAssignment(topic);
+                  const segments = getTopicPageSegments(topic);
+                  const hasPreviousAssignment = segments.every((segment) => segment.isLocked);
                   const overlapsSecondTopic = overlapsOtherSelectedTopic(topic, secondSelectedTopic);
                   const isTopicLocked = hasPreviousAssignment || overlapsSecondTopic;
                   return (
@@ -985,11 +1091,50 @@ export const TaskModal: React.FC<TaskModalProps> = ({
                         ? {color: '#94a3b8', backgroundColor: '#f1f5f9'}
                         : undefined}
                     >
-                      {topic.title}
+                      {topic.title}{!hasPreviousAssignment && segments.some((segment) => segment.isLocked) ? ' · kısmen atanmış' : ''}
                     </option>
                   );
                 })}
               </select>
+              {!editTask && selectedTopic && (
+                <div>
+                  <label htmlFor="homework-page-range" className="block text-xs font-semibold text-slate-700 mt-2 mb-1">
+                    Sayfa aralığı
+                  </label>
+                  <select
+                    id="homework-page-range"
+                    value={selectedTopicPageRange
+                      ? `${selectedTopicPageRange.startPage}-${selectedTopicPageRange.endPage}`
+                      : ''}
+                    onChange={(event) => {
+                      const [start, end] = event.target.value.split('-').map(Number);
+                      if (Number.isInteger(start) && Number.isInteger(end)) {
+                        setSelectedTopicPageRange({startPage: start, endPage: end});
+                        setStartPage(start);
+                        setEndPage(end);
+                      }
+                    }}
+                    disabled={isSubmitting || !pageLocksReady}
+                    className="w-full px-3 py-2.5 bg-white border border-slate-200 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none disabled:opacity-60"
+                  >
+                    {getTopicPageSegments(selectedTopic).map((segment) => {
+                      const value = `${segment.startPage}-${segment.endPage}`;
+                      return (
+                        <option
+                          key={value}
+                          value={value}
+                          disabled={segment.isLocked}
+                          style={segment.isLocked
+                            ? {color: '#94a3b8', backgroundColor: '#f1f5f9'}
+                            : undefined}
+                        >
+                          Sayfa {segment.startPage}–{segment.endPage}{segment.isLocked ? ' · daha önce atanmış' : ''}
+                        </option>
+                      );
+                    })}
+                  </select>
+                </div>
+              )}
               {resourceId && hasPageLockTarget && taskPageLocksStatus === 'loading' && (
                 <p role="status" className="text-xs text-slate-500">
                   Seçilen hedeflerin ödev geçmişi kontrol ediliyor; konu seçimi bu sırada kapalı.
@@ -1042,7 +1187,21 @@ export const TaskModal: React.FC<TaskModalProps> = ({
                   <select
                     id="homework-second-topic"
                     value={secondResourceTopicId}
-                    onChange={(event) => setSecondResourceTopicId(event.target.value)}
+                    onChange={(event) => {
+                      const topicId = event.target.value;
+                      setSecondResourceTopicId(topicId);
+                      setSecondTopicPageRange(undefined);
+                      const topic = filteredTopics.find((item) => item.id === topicId);
+                      const firstAvailableRange = topic
+                        ? getTopicPageSegments(topic).find((segment) => !segment.isLocked)
+                        : undefined;
+                      if (firstAvailableRange) {
+                        setSecondTopicPageRange({
+                          startPage: firstAvailableRange.startPage,
+                          endPage: firstAvailableRange.endPage,
+                        });
+                      }
+                    }}
                     disabled={isSubmitting || !resourceTopicId || !pageLocksReady}
                     className={`w-full px-3 py-2.5 bg-white border border-slate-200 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none disabled:opacity-60 ${secondTopicHasHistory ? 'text-slate-400' : ''}`}
                   >
@@ -1050,7 +1209,8 @@ export const TaskModal: React.FC<TaskModalProps> = ({
                     {filteredTopics
                       .filter((topic) => topic.id !== resourceTopicId)
                       .map((topic) => {
-                        const hasPreviousAssignment = hasPreviousTopicAssignment(topic);
+                        const segments = getTopicPageSegments(topic);
+                        const hasPreviousAssignment = segments.every((segment) => segment.isLocked);
                         const overlapsFirstTopic = overlapsOtherSelectedTopic(topic, selectedTopic);
                         const isTopicLocked = hasPreviousAssignment || overlapsFirstTopic;
                         return (
@@ -1062,11 +1222,46 @@ export const TaskModal: React.FC<TaskModalProps> = ({
                               ? {color: '#94a3b8', backgroundColor: '#f1f5f9'}
                               : undefined}
                           >
-                            {topic.title}
+                            {topic.title}{!hasPreviousAssignment && segments.some((segment) => segment.isLocked) ? ' · kısmen atanmış' : ''}
                           </option>
                         );
                       })}
                   </select>
+                  {secondSelectedTopic && (
+                    <label className="block text-xs text-slate-700 mt-2">
+                      İkinci ödev sayfa aralığı
+                      <select
+                        aria-label="İkinci ödev sayfa aralığı"
+                        value={secondTopicPageRange
+                          ? `${secondTopicPageRange.startPage}-${secondTopicPageRange.endPage}`
+                          : ''}
+                        onChange={(event) => {
+                          const [start, end] = event.target.value.split('-').map(Number);
+                          if (Number.isInteger(start) && Number.isInteger(end)) {
+                            setSecondTopicPageRange({startPage: start, endPage: end});
+                          }
+                        }}
+                        disabled={isSubmitting || !pageLocksReady}
+                        className="w-full mt-1 px-3 py-2.5 bg-white border border-slate-200 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none disabled:opacity-60"
+                      >
+                        {getTopicPageSegments(secondSelectedTopic).map((segment) => {
+                          const value = `${segment.startPage}-${segment.endPage}`;
+                          return (
+                            <option
+                              key={value}
+                              value={value}
+                              disabled={segment.isLocked}
+                              style={segment.isLocked
+                                ? {color: '#94a3b8', backgroundColor: '#f1f5f9'}
+                                : undefined}
+                            >
+                              Sayfa {segment.startPage}–{segment.endPage}{segment.isLocked ? ' · daha önce atanmış' : ''}
+                            </option>
+                          );
+                        })}
+                      </select>
+                    </label>
+                  )}
                   <p className="text-[11px] text-slate-500 mt-1">
                     Seçerseniz iki konu, ayrı ödevler olarak kaydedilir.
                   </p>
