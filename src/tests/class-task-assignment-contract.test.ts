@@ -24,9 +24,16 @@ describe('atomic class task assignment contract', () => {
     expect(taskModal).toContain('taskStudentIds.length !== 1');
   });
 
-  it('loads page history only for individual targets and fails closed when unavailable', () => {
-    expect(taskModal).toContain('const hasPageLockTarget = Boolean(!pageLockClassId && taskStudentIds.length > 0);');
-    expect(taskModal).toContain('getTaskPageLocksRef.current(taskStudentIds, resourceId, pageLockClassId)');
+  it('loads class history in one class-scoped request and retains individual fail-closed checks', () => {
+    expect(taskModal).toContain('const hasPageLockTarget = taskStudentIds.length > 0;');
+    expect(taskModal).toContain('getTaskPageLocksRef.current(pageLockClassId ? [] : taskStudentIds, resourceId, pageLockClassId)');
+    expect(taskModal).toContain('const hasPageLockTarget = taskStudentIds.length > 0;');
+    expect(taskModal).toContain('taskPageLocksCacheRef.current.has(pageLockScopeKey)');
+    expect(taskModal).toContain('taskPageLocksInFlightRef.current.get(pageLockScopeKey)');
+    expect(taskModal).toContain('invalidateTaskPageLocks(pageLockScopeKeyAtSubmit)');
+    expect(taskModal).not.toContain('&& !pageLockClassId\n    && taskStudentIds.includes(lock.studentId)');
+    expect(taskModal).toContain('getTopicPageSegments(topic).every((segment) => segment.isLocked)');
+    expect(taskModal).toContain('id="homework-page-range"');
     expect(taskModal).toContain('taskPageLocksResultScopeKey === pageLockScopeKey');
     expect(taskModal).toContain("setTaskPageLocksStatus('error')");
     expect(taskModal).toContain('currentPageLocksFailed');

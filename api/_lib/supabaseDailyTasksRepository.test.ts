@@ -855,7 +855,7 @@ describe('Supabase daily tasks repository', () => {
 
     await expect(listSupabaseTaskPageLocks('teacher-user', {
       classId: 'class-1',
-      studentIds: ['student-1'],
+      studentIds: [],
       resourceId: 'book-1',
     })).resolves.toMatchObject([
       {taskId: 'class-lock-student-1', studentId: 'student-1', startPage: 12, endPage: 17},
