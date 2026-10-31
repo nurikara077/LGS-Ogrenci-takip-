@@ -1081,18 +1081,32 @@ export async function createSupabaseClassDailyTasks(
 
   await validateSubject(actor, assignments[0].subjectId);
   if (resourceId) {
-    const {data: resourceAssignment, error: resourceAssignmentError} = await supabase
-      .from('teacher_resource_assignments')
-      .select('id')
-      .eq('organization_id', actor.organizationId)
-      .eq('teacher_id', teacherId)
-      .eq('resource_id', resourceId)
-      .eq('is_active', true)
-      .maybeSingle();
-    if (resourceAssignmentError) {
-      throw new Error('Teacher resource authorization lookup failed.');
+    let hasResourceAccess = false;
+    if (actor.role === 'TEACHER') {
+      const classResourceAssignments = await listClassResourceAssignments(actor.id);
+      hasResourceAccess = classResourceAssignments.some((assignment) =>
+        assignment.isActive
+        && assignment.organizationId === actor.organizationId
+        && assignment.classId === classId
+        && assignment.resourceId === resourceId);
     }
-    if (!isRecord(resourceAssignment) || typeof resourceAssignment.id !== 'string') {
+
+    if (!hasResourceAccess) {
+      const {data: resourceAssignment, error: resourceAssignmentError} = await supabase
+        .from('teacher_resource_assignments')
+        .select('id')
+        .eq('organization_id', actor.organizationId)
+        .eq('teacher_id', teacherId)
+        .eq('resource_id', resourceId)
+        .eq('is_active', true)
+        .maybeSingle();
+      if (resourceAssignmentError) {
+        throw new Error('Teacher resource authorization lookup failed.');
+      }
+      hasResourceAccess = isRecord(resourceAssignment) && typeof resourceAssignment.id === 'string';
+    }
+
+    if (!hasResourceAccess) {
       throw new SupabaseDailyTaskError('Teacher is not authorized to use this resource.', 403);
     }
   }
