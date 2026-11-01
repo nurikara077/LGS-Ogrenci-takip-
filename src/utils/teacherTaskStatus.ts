@@ -7,12 +7,19 @@ export type TeacherTaskDisplayStatus =
   | 'IN_PROGRESS'
   | 'PLANNED';
 
+export function isTeacherTaskPendingVerification(
+  task: Pick<DailyTask, 'isCompleted' | 'verificationStatus'>,
+): boolean {
+  return task.isCompleted && task.verificationStatus === 'PENDING';
+}
+
 export function getTeacherTaskDisplayStatus(
   task: Pick<DailyTask, 'dueDate' | 'taskDate' | 'isCompleted' | 'status' | 'verificationStatus'>,
   today: string,
 ): TeacherTaskDisplayStatus {
   if (task.verificationStatus === 'VERIFIED') return 'APPROVED';
-  if (task.isCompleted) return 'PENDING';
+  if (task.verificationStatus === 'REJECTED') return 'NOT_DONE';
+  if (isTeacherTaskPendingVerification(task)) return 'PENDING';
   if ((task.dueDate || task.taskDate) < today) return 'NOT_DONE';
   if (task.status === 'IN_PROGRESS') return 'IN_PROGRESS';
   return 'PLANNED';

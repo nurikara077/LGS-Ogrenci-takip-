@@ -111,14 +111,14 @@ export const TeacherDashboard: React.FC<TeacherDashboardProps> = ({onNavigateTab
           </button>
           <button
             type="button"
-            className={`tarhan-teacher-task-metric is-pending${metrics.pendingVerificationCount > 0 ? ' has-pending' : ''}`}
+            className={`tarhan-teacher-task-metric is-pending${metrics.pendingVerificationCount !== null && metrics.pendingVerificationCount > 0 ? ' has-pending' : ''}`}
             onClick={() => onNavigateTab('teacher-tasks', 'PENDING_VERIFICATION')}
           >
             <span className="tarhan-teacher-task-metric-icon"><Clock3 aria-hidden="true" /></span>
             <span className="tarhan-teacher-task-metric-copy">
               <span>Kontrol bekleyen</span>
-              <strong>{metrics.pendingVerificationCount}</strong>
-              <small>Kontrole git</small>
+              <strong>{metrics.pendingVerificationCount ?? '—'}</strong>
+              <small>{metrics.pendingVerificationCount === null ? 'Veri doğrulanamadı' : 'Kontrole git'}</small>
             </span>
             <ArrowRight aria-hidden="true" className="tarhan-teacher-task-metric-arrow" />
           </button>

@@ -1255,6 +1255,9 @@ function mapTaskUpdates(input: TaskRecord, actor: SupabaseActor, current: TaskRe
       throw new SupabaseDailyTaskError('Students cannot verify or reject tasks.', 403);
     }
     delete patch.verification_status;
+    if (patch.is_completed === true) {
+      patch.verification_status = 'PENDING';
+    }
     if (patch.status !== undefined
       && patch.status !== 'IN_PROGRESS'
       && patch.status !== 'COMPLETED'
@@ -1342,7 +1345,7 @@ export async function updateSupabaseDailyTask(
       await validateTaskReferences(actor, merged);
     }
   }
-  const isApprovalUpdate = Object.hasOwn(patch, 'verification_status');
+  const isApprovalUpdate = actor.role !== 'STUDENT' && Object.hasOwn(patch, 'verification_status');
   let updateQuery = getSupabaseServerClient()
     .from('tasks')
     .update(patch)
