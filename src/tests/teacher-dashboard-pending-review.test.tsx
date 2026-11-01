@@ -116,8 +116,8 @@ describe('teacher dashboard summary and pending review navigation', () => {
     expect(tasksSource).toContain("useState<TeacherTasksFilter>(initialFilter)");
     expect(tasksSource).toContain("if (displayStatus !== 'PENDING') return false;");
     expect(dashboardSource).toContain('getTeacherDashboardMetrics(currentUser.id, today)');
-    expect(contextSource).toContain('const myTasks = dailyTasks.filter(');
-    expect(contextSource).toContain('&& canTeacherAccessTask(effectiveUser.id, task.id)');
+    expect(contextSource).toContain('const myTasks = getTeacherVisibleTasks(effectiveUser.id).filter');
+    expect(contextSource).toContain('pendingVerification = myTasks.filter(isTeacherTaskPendingVerification)');
   });
 
   it('opens the complete teacher task list without applying a filter', () => {
@@ -135,6 +135,21 @@ describe('teacher dashboard summary and pending review navigation', () => {
     expect(html).toContain('Tüm ödevlerim');
     expect(html.match(/<strong>0<\/strong>/g)).toHaveLength(3);
     expect(html).not.toContain('has-pending');
+  });
+
+  it('does not present an unavailable pending count as zero', () => {
+    setDashboardState([]);
+    appState.value = {...appState.value, getTeacherDashboardMetrics: () => ({
+      myTasks: [],
+      activeTasksCount: 0,
+      overdueTasksCount: 0,
+      pendingVerificationCount: null,
+    })};
+    const html = renderDashboard();
+
+    expect(html).toContain('<strong>—</strong>');
+    expect(html).toContain('Veri doğrulanamadı');
+    expect(html).not.toContain('class="tarhan-teacher-task-metric is-pending has-pending"');
   });
 
   it('reuses student dashboard cards and keeps teacher layout responsive and scrollable', () => {

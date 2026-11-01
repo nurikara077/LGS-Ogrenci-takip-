@@ -55,6 +55,8 @@ import { createUniqueUserEmail, normalizeEmail } from '../utils/accountUtils';
 import { CANONICAL_ORGANIZATION_ID, isResourceVisibleForOrganization, normalizeOrganizationId, organizationIdsMatch, resolveWriteOrganizationId } from '../utils/organizationUtils';
 import { collectLocalWritesSince, mergeRemoteCollectionById } from '../utils/collectionUtils';
 import { canTeacherAssignResourceToStudent, createTeacherLibraryAccess } from '../utils/teacherLibraryVisibility';
+import {isTeacherTaskPendingVerification} from '../utils/teacherTaskStatus';
+import {persistCompletedTaskBeforeStudyRecord} from '../utils/homeworkCompletionPersistence';
 
 export interface TaskRealization {
   actualQuestions: number;
@@ -219,7 +221,7 @@ interface AppContextType {
   ) => {
     assignedStudentsCount: number;
     activeTasksCount: number;
-    pendingVerificationCount: number;
+    pendingVerificationCount: number | null;
     overdueTasksCount: number;
     myTasks: DailyTask[];
   };
@@ -1418,6 +1420,35 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     } catch (error) {
       revert();
       reportDataStoreFailure(error, 'Çalışma kaydı güncellenemedi.');
+      throw error;
+    } finally { scopedWritesInFlight.current--; }
+  };
+
+  const persistDailyTaskUpdateAndReturn = async (
+    id: string,
+    updates: Partial<DailyTask>,
+  ): Promise<DailyTask> => {
+    // The task API enforces actor scope; bootstrap readiness is only a client cache/write-through gate.
+    scopedWritesInFlight.current++;
+    try {
+      const persisted = await dataStore.dailyTasks.update(id, updates);
+      markSupabaseSnapshotDirty();
+      return persisted;
+    } catch (error) {
+      reportDataStoreFailure(error, 'Ödev durumu kaydedilemedi.');
+      throw error;
+    } finally { scopedWritesInFlight.current--; }
+  };
+
+  const persistStudyRecordCreateAndReturn = async (record: StudyRecord): Promise<StudyRecord> => {
+    // Study-record API authorization is independent from the scoped snapshot lifecycle.
+    scopedWritesInFlight.current++;
+    try {
+      const persisted = await dataStore.studyRecords.create(record);
+      markSupabaseSnapshotDirty();
+      return persisted;
+    } catch (error) {
+      reportDataStoreFailure(error, 'Çalışma kaydı kaydedilemedi.');
       throw error;
     } finally { scopedWritesInFlight.current--; }
   };
@@ -2878,18 +2909,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       return {
         assignedStudentsCount: 0,
         activeTasksCount: 0,
-        pendingVerificationCount: 0,
+        pendingVerificationCount: null,
         overdueTasksCount: 0,
         myTasks: [],
       };
     }
 
     // My tasks strictly isolated to this teacher
-    const myTasks = dailyTasks.filter(
-      (task) => task.teacherId === teacherProfile.id
-        && !task.isDeleted
-        && canTeacherAccessTask(effectiveUser.id, task.id)
-    );
+    const myTasks = getTeacherVisibleTasks(effectiveUser.id).filter((task) => !task.isDeleted);
 
     const myStudents = getTeacherStudents(effectiveUser.id);
 
@@ -2900,11 +2927,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       return asOfDate <= due;
     });
 
-    // Pending verification: student completed or study records entered, but not verified yet
-    const pendingVerification = myTasks.filter((t) => {
-      const calc = getTaskRealization(t.id);
-      return calc.verificationStatus === 'PENDING' && t.isCompleted;
-    });
+    // Keep the dashboard count aligned with the task list's persisted status rule.
+    const pendingVerification = myTasks.filter(isTeacherTaskPendingVerification);
 
     // Overdue tasks: past due date and not completed
     const overdueTasks = myTasks.filter((t) => {
@@ -2915,7 +2939,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return {
       assignedStudentsCount: myStudents.length,
       activeTasksCount: activeTasks.length,
-      pendingVerificationCount: pendingVerification.length,
+      pendingVerificationCount: !IS_SUPABASE_PROVIDER
+        || (scopedBootstrapState === 'READY' && syncStatus !== 'OFFLINE_FALLBACK')
+        ? pendingVerification.length
+        : null,
       overdueTasksCount: overdueTasks.length,
       myTasks,
     };
@@ -4371,21 +4398,23 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
     // Completed student work moves to the teacher's verification queue.
     const isTargetMet = isHomeworkCompleted(task, [...studyRecords, newRecord], recordData.completeTask === true);
+    const completionDate = getLocalToday();
+    const isLateCompletion = (task.dueDate || task.taskDate) < completionDate;
     const nextStatus: TaskStatus = isTargetMet
-      ? 'COMPLETED'
+      ? isLateCompletion ? 'LATE_COMPLETED' : 'COMPLETED'
       : task.status === 'PLANNED'
         ? 'IN_PROGRESS'
         : task.status || 'IN_PROGRESS';
 
-    const taskProgressPatch = {
+    const taskProgressPatch: Partial<DailyTask> = {
       isCompleted: isTargetMet,
       status: nextStatus,
-      verificationStatus: isTargetMet ? 'PENDING' : task.verificationStatus || 'PENDING',
-      completionDate: isTargetMet ? getLocalToday() : task.completionDate,
+      verificationStatus: isTargetMet ? 'PENDING' : undefined,
+      completionDate: isTargetMet ? completionDate : task.completionDate,
     };
 
-    const persistedRecord = await persistBeforeCompletedPagesSync(
-      () => persistScopedCreateAndReturn('studyRecords', newRecord, () => undefined),
+    const persistRecord = () => persistBeforeCompletedPagesSync(
+      () => persistStudyRecordCreateAndReturn(newRecord),
       (record) => {
         const updatedRecords = [...studyRecords, record];
         setStudyRecords(updatedRecords);
@@ -4394,15 +4423,19 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         }
       },
     );
-
-    const persistedTask = await persistScopedUpdateAndReturn<DailyTask>(
-      'dailyTasks',
-      recordData.dailyTaskId,
-      taskProgressPatch,
-      {...task, ...taskProgressPatch},
-      () => undefined,
-    );
-    setDailyTasks((prev) => prev.map((t) => (t.id === task.id ? persistedTask : t)));
+    let persistedRecord: StudyRecord;
+    if (isTargetMet) {
+      // Persist review state first so a record-write failure cannot hide a submitted task.
+      persistedRecord = await persistCompletedTaskBeforeStudyRecord(
+        () => persistDailyTaskUpdateAndReturn(recordData.dailyTaskId, taskProgressPatch),
+        (persistedTask) => setDailyTasks((prev) => prev.map((t) => (t.id === task.id ? persistedTask : t))),
+        persistRecord,
+      );
+    } else {
+      persistedRecord = await persistRecord();
+      const persistedTask = await persistDailyTaskUpdateAndReturn(recordData.dailyTaskId, taskProgressPatch);
+      setDailyTasks((prev) => prev.map((t) => (t.id === task.id ? persistedTask : t)));
+    }
 
     // Broadcast reactive event to all views and tabs (Requirement 8 - TEST 13)
     MigrationService.broadcastEvent('TASK_REALIZATION_CREATED', {
@@ -4518,13 +4551,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       const totalQ = recordsForTask.reduce((s, r) => s + (r.actualQuestionCount || 0), 0);
       const targetQ = task.targetQuestionCount || 0;
       const isTargetMet = targetQ > 0 ? totalQ >= targetQ : true;
-      setDailyTasks((prev) =>
-        prev.map((t) => (t.id === task.id ? { ...t, isCompleted: isTargetMet } : t))
-      );
-      // Bootstrap V3: görev tamamlanma durumu Gorevler sekmesine yazılır.
-      persistScopedUpdate('dailyTasks', task.id, { isCompleted: isTargetMet }, () => {
-        setDailyTasks((prev) => prev.map((t) => (t.id === task.id ? task : t)));
-      });
+      if (currentUser.role === 'STUDENT') {
+        const persistedTask = await persistDailyTaskUpdateAndReturn(task.id, {isCompleted: isTargetMet});
+        setDailyTasks((prev) => prev.map((t) => (t.id === task.id ? persistedTask : t)));
+      }
     }
 
     return persistedRecord;
@@ -4550,13 +4580,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
     // If task has no other study records, mark incomplete
     const otherRecords = taskId ? remainingRecords.filter((r) => r.dailyTaskId === taskId) : [];
-    if (taskId && otherRecords.length === 0) {
-      setDailyTasks((prev) => prev.map((t) => (t.id === taskId ? { ...t, isCompleted: false } : t)));
-      // Bootstrap V3: görev durumu Gorevler sekmesine yazılır.
-      persistScopedUpdate('dailyTasks', taskId, { isCompleted: false }, () => {
-        if (!lockedTask) return;
-        setDailyTasks((prev) => prev.map((t) => (t.id === taskId ? lockedTask : t)));
-      });
+    if (taskId && otherRecords.length === 0 && currentUser.role === 'STUDENT') {
+      const persistedTask = await persistDailyTaskUpdateAndReturn(taskId, {isCompleted: false});
+      setDailyTasks((prev) => prev.map((t) => (t.id === taskId ? persistedTask : t)));
     }
 
     if (resourceId) {
@@ -5014,6 +5040,21 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     });
   };
 
+  const addTaskApprovalAuditLog = async (log: Omit<AuditLog, 'id' | 'timestamp'>): Promise<void> => {
+    const newLog: AuditLog = {
+      ...log,
+      id: `audit-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+      timestamp: new Date().toISOString(),
+    };
+    try {
+      const persisted = await dataStore.auditLogs.create(newLog);
+      setAuditLogs((previous) => [persisted, ...previous.filter((item) => item.id !== persisted.id)]);
+      markSupabaseSnapshotDirty();
+    } catch (error) {
+      reportDataStoreFailure(error, 'Ödev onay işlemi kaydedildi ancak denetim kaydı oluşturulamadı.');
+    }
+  };
+
   const markNotificationAsRead = async (notificationId: string): Promise<void> => {
     const wasRead = notifications.find((notification) => notification.id === notificationId)?.isRead ?? false;
     setNotifications((prev) => prev.map((n) => n.id === notificationId ? {...n, isRead: true} : n));
@@ -5077,8 +5118,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       const timestamp = new Date().toISOString();
       let persistedTask: DailyTask;
       try {
-        persistedTask = await persistScopedUpdateAndReturn<DailyTask>(
-          'dailyTasks',
+        persistedTask = await persistDailyTaskUpdateAndReturn(
           taskId,
           {
             verificationStatus: nextStatus,
@@ -5086,14 +5126,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             verifiedAt: approved ? timestamp : undefined,
             verificationNote: undefined,
           },
-          {
-            ...task,
-            verificationStatus: nextStatus,
-            verifiedBy: approved ? teacherId : undefined,
-            verifiedAt: approved ? timestamp : undefined,
-            verificationNote: undefined,
-          },
-          () => undefined,
         );
       } catch (error) {
         return {
@@ -5103,7 +5135,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       }
       setDailyTasks((previous) => previous.map((item) => item.id === taskId ? persistedTask : item));
 
-      addAuditLog({
+      await addTaskApprovalAuditLog({
         actorId: teacherId,
         actorName: teacher.fullName,
         actorRole: teacher.role,
@@ -5163,37 +5195,23 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       return { success: false, error: 'Öğretmen tarafından doğrulanan görev öğrenci tarafında kilitlidir.' };
     }
 
-    await saveStudyRecord({
-      dailyTaskId: taskId,
-      actualQuestionCount: actualQuestions,
-      actualDurationMinutes: actualMinutes,
-      completedStartPage,
-      completedEndPage,
-      studentNotes,
-    });
-
-    const todayStr = getLocalToday();
-    const dueDate = task.dueDate || task.taskDate;
-    const isLate = dueDate < todayStr;
-
-    const lateCompletionPatch = {
-      originalTaskDate: task.originalTaskDate || task.taskDate,
-      completionDate: todayStr,
-      isCompleted: true,
-      status: (isLate ? 'LATE_COMPLETED' : 'COMPLETED') as TaskStatus,
-      verificationStatus: 'PENDING' as VerificationStatus,
-    };
-
-    const persistedTask = await persistScopedUpdateAndReturn<DailyTask>(
-      'dailyTasks',
-      taskId,
-      lateCompletionPatch,
-      {...task, ...lateCompletionPatch},
-      () => undefined,
-    );
-    setDailyTasks((prev) => prev.map((t) => (t.id === taskId ? persistedTask : t)));
-
-    return { success: true };
+    try {
+      await saveStudyRecord({
+        dailyTaskId: taskId,
+        actualQuestionCount: actualQuestions,
+        actualDurationMinutes: actualMinutes,
+        completedStartPage,
+        completedEndPage,
+        studentNotes,
+        completeTask: true,
+      });
+      return {success: true};
+    } catch (error) {
+      return {
+        success: false,
+        error: error instanceof Error ? error.message : 'Gecikmiş görev tamamlanamadı.',
+      };
+    }
   };
 
   // Progress calculator for a student on a specific resource (Requirement 4, 7, 8)

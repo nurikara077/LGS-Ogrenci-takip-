@@ -4,11 +4,13 @@ const {
   db,
   getSupabaseServerClientMock,
   requireSupabaseActorMock,
+  getSupabaseDailyTaskMock,
   state,
 } = vi.hoisted(() => ({
   db: {} as Record<string, Array<Record<string, unknown>>>,
   getSupabaseServerClientMock: vi.fn(),
   requireSupabaseActorMock: vi.fn(),
+  getSupabaseDailyTaskMock: vi.fn(),
   state: {
     failedTable: '',
     insertedAuditRow: undefined as Record<string, unknown> | undefined,
@@ -17,6 +19,7 @@ const {
 
 vi.mock('./supabase.js', () => ({getSupabaseServerClient: getSupabaseServerClientMock}));
 vi.mock('./supabaseActor.js', () => ({requireSupabaseActor: requireSupabaseActorMock}));
+vi.mock('./supabaseDailyTasksRepository.js', () => ({getSupabaseDailyTask: getSupabaseDailyTaskMock}));
 
 import {
   appendSupabaseAuditLog,
@@ -140,6 +143,7 @@ describe('Supabase audit logs repository', () => {
     getSupabaseServerClientMock.mockReturnValue({
       from: vi.fn((table: string) => new Query(table)),
     });
+    getSupabaseDailyTaskMock.mockResolvedValue({id: 'task-1'});
     setActor('ADMIN', 'admin-user');
     db.users = [userRow()];
   });
@@ -241,6 +245,7 @@ describe('Supabase audit logs repository', () => {
         note: 'Changed',
       },
     });
+    expect(getSupabaseDailyTaskMock).toHaveBeenCalledWith(actorId, 'task-arbitrary-string');
     expect(result).toMatchObject({
       id: '11111111-1111-4111-8111-111111111111',
       actorId,
@@ -283,6 +288,27 @@ describe('Supabase audit logs repository', () => {
       newValue: {verificationStatus: 'PENDING'},
       actorId: 'teacher-user',
     });
+    expect(getSupabaseDailyTaskMock).toHaveBeenCalledWith('teacher-user', 'task-1');
+  });
+
+  it('rejects task audit events outside the authenticated actor scope before insertion', async () => {
+    setActor('TEACHER', 'teacher-user');
+    db.users = [userRow({
+      id: 'teacher-user',
+      display_name: 'Teacher User',
+      role: 'TEACHER',
+    })];
+    getSupabaseDailyTaskMock.mockRejectedValue(new Error('Task was not found in the active user scope.'));
+
+    await expect(appendSupabaseAuditLog('teacher-user', {
+      action: 'TASK_VERIFIED',
+      targetType: 'DAILY_TASK',
+      targetId: 'another-teachers-task',
+      previousValue: {verificationStatus: 'PENDING'},
+      newValue: {verificationStatus: 'VERIFIED'},
+    })).rejects.toThrow('Task was not found in the active user scope.');
+
+    expect(state.insertedAuditRow).toBeUndefined();
   });
 
   it.each([

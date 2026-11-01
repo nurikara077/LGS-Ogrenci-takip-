@@ -1,4 +1,5 @@
 import type {AuditLog} from '../../src/types.js';
+import {getSupabaseDailyTask} from './supabaseDailyTasksRepository.js';
 import {getSupabaseServerClient} from './supabase.js';
 import {requireSupabaseActor, type SupabaseActor} from './supabaseActor.js';
 
@@ -172,6 +173,9 @@ export async function appendSupabaseAuditLog(
   const expectedEntityType = AUDIT_EVENT_TARGETS.get(action);
   if (!expectedEntityType || entityType !== expectedEntityType) {
     throw new SupabaseAuditLogError('Unsupported audit action or target type.');
+  }
+  if (entityType === 'DAILY_TASK') {
+    await getSupabaseDailyTask(sessionUserId, entityId);
   }
   if (actor.role === 'TEACHER' && !TEACHER_AUDIT_ACTIONS.has(action)) {
     throw new SupabaseAuditLogError('Teachers may only create task audit events.', 403);

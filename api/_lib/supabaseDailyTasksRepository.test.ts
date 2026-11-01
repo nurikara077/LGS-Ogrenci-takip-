@@ -53,6 +53,7 @@ import {
   softDeleteSupabaseDailyTask,
   updateSupabaseDailyTask,
 } from './supabaseDailyTasksRepository.js';
+import {getTeacherTaskDisplayStatus, isTeacherTaskPendingVerification} from '../../src/utils/teacherTaskStatus.js';
 
 type ActorRole = 'ADMIN' | 'TEACHER' | 'STUDENT';
 
@@ -312,6 +313,37 @@ describe('Supabase daily tasks repository', () => {
 
     await expect(listSupabaseDailyTasks('teacher-user')).resolves.toMatchObject([{id: 'task-1'}]);
     await expect(getSupabaseDailyTask('teacher-user', 'task-1')).resolves.toMatchObject({id: 'task-1'});
+  });
+
+  it('lists pending normal and late completions for every currently authorized student', async () => {
+    actor('TEACHER', 'teacher-user');
+    teacherScopeMock.mockResolvedValue({
+      teacherProfile: {id: 'teacher-1', userId: 'teacher-user'},
+      relations: ['student-1', 'student-2'].map((studentId) => ({
+        id: `relation-${studentId}`,
+        teacherId: 'teacher-1',
+        studentId,
+        organizationId: 'org-1',
+        relationType: 'PRIVATE_TUTOR',
+        isActive: true,
+      })),
+    });
+    prepareTeacherIdentity();
+    prepareActiveStudent('student-1');
+    prepareActiveStudent('student-2');
+    prepareActiveStudent('student-outside-scope');
+    db.tasks = [
+      taskRow({id: 'normal-completion', student_id: 'student-1', is_completed: true, status: 'COMPLETED', student_completed_at: '2026-10-02', verification_status: 'PENDING'}),
+      taskRow({id: 'late-completion', student_id: 'student-2', is_completed: true, status: 'LATE_COMPLETED', student_completed_at: '2026-10-04', verification_status: 'PENDING'}),
+      taskRow({id: 'out-of-scope-completion', student_id: 'student-outside-scope', is_completed: true, status: 'COMPLETED', student_completed_at: '2026-10-02', verification_status: 'PENDING'}),
+    ];
+
+    const tasks = await listSupabaseDailyTasks('teacher-user');
+    expect(tasks.filter((task) => task.isCompleted && task.verificationStatus === 'PENDING'))
+      .toMatchObject([
+        {id: 'normal-completion', studentId: 'student-1', status: 'COMPLETED'},
+        {id: 'late-completion', studentId: 'student-2', status: 'LATE_COMPLETED'},
+      ]);
   });
 
   it('denies task list and ID-based access after the teacher-student relation is removed', async () => {
@@ -1055,6 +1087,39 @@ describe('Supabase daily tasks repository', () => {
     });
   });
 
+  it('resubmitting a previously rejected task resets it to pending review', async () => {
+    actor('STUDENT', 'student-user');
+    db.students = [{
+      id: 'student-1',
+      organization_id: 'org-1',
+      user_id: 'student-user',
+      is_active: true,
+    }];
+    db.tasks = [taskRow({
+      is_completed: false,
+      status: 'OVERDUE',
+      verification_status: 'REJECTED',
+      verified_by: 'teacher-1',
+      teacher_verified_at: '2026-10-03T12:00:00.000Z',
+    })];
+
+    await expect(updateSupabaseDailyTask('student-user', 'task-1', {
+      isCompleted: true,
+      completionDate: '2026-10-04',
+    })).resolves.toMatchObject({
+      isCompleted: true,
+      status: 'LATE_COMPLETED',
+      verificationStatus: 'PENDING',
+    });
+    expect(db.tasks[0]).toMatchObject({
+      is_completed: true,
+      status: 'LATE_COMPLETED',
+      verification_status: 'PENDING',
+      verified_by: null,
+      teacher_verified_at: null,
+    });
+  });
+
   it('lists student completion for review, approves it, and can undo approval without losing completion data', async () => {
     actor('STUDENT', 'student-user');
     db.students = [{
@@ -1085,15 +1150,17 @@ describe('Supabase daily tasks repository', () => {
     prepareTeacherScope();
     prepareTeacherIdentity();
     const pendingTasks = await listSupabaseDailyTasks('teacher-user');
-    expect(pendingTasks.filter((task) =>
-      task.isCompleted && task.verificationStatus === 'PENDING')).toHaveLength(1);
+    const pendingReviewTasks = pendingTasks.filter(isTeacherTaskPendingVerification);
+    expect(pendingReviewTasks).toHaveLength(1);
+    expect(getTeacherTaskDisplayStatus(pendingReviewTasks[0], '2026-10-29')).toBe('PENDING');
 
     await updateSupabaseDailyTask('teacher-user', 'task-1', {
       verificationStatus: 'VERIFIED',
     });
     const tasksAfterApproval = await listSupabaseDailyTasks('teacher-user');
-    expect(tasksAfterApproval.filter((task) =>
-      task.isCompleted && task.verificationStatus === 'PENDING')).toHaveLength(0);
+    expect(tasksAfterApproval.filter(isTeacherTaskPendingVerification)).toHaveLength(0);
+    expect(tasksAfterApproval.map((task) => getTeacherTaskDisplayStatus(task, '2026-10-29')))
+      .toContain('APPROVED');
     expect(tasksAfterApproval[0]).toMatchObject({
       isCompleted: true,
       verificationStatus: 'VERIFIED',
@@ -1103,8 +1170,8 @@ describe('Supabase daily tasks repository', () => {
       verificationStatus: 'PENDING',
     });
     const tasksAfterUndo = await listSupabaseDailyTasks('teacher-user');
-    expect(tasksAfterUndo.filter((task) =>
-      task.isCompleted && task.verificationStatus === 'PENDING')).toHaveLength(1);
+    expect(tasksAfterUndo.filter(isTeacherTaskPendingVerification)).toHaveLength(1);
+    expect(getTeacherTaskDisplayStatus(tasksAfterUndo[0], '2026-10-29')).toBe('PENDING');
     expect(db.tasks[0]).toMatchObject({
       is_completed: true,
       student_completed_at: '2026-10-02',
@@ -1125,6 +1192,18 @@ describe('Supabase daily tasks repository', () => {
     }];
     db.tasks = [taskRow()];
 
+    await expect(updateSupabaseDailyTask('student-user', 'task-1', {
+      isCompleted: true,
+      completionDate: '2026-10-02',
+    })).resolves.toMatchObject({status: 'COMPLETED', verificationStatus: 'PENDING'});
+    expect(db.tasks[0]).toMatchObject({
+      is_completed: true,
+      student_completed_at: '2026-10-02',
+      status: 'COMPLETED',
+      verification_status: 'PENDING',
+    });
+
+    db.tasks[0] = taskRow();
     await expect(updateSupabaseDailyTask('student-user', 'task-1', {
       isCompleted: true,
       completionDate: '2026-10-04',
@@ -1206,6 +1285,26 @@ describe('Supabase daily tasks repository', () => {
     await expect(updateSupabaseDailyTask('teacher-user', 'task-1', {
       verificationStatus: 'VERIFIED',
     })).rejects.toThrow('not found');
+    expect(db.tasks[0]?.verification_status).toBe('PENDING');
+  });
+
+  it('rejects student attempts to approve their own task', async () => {
+    actor('STUDENT', 'student-user');
+    db.students = [{
+      id: 'student-1',
+      organization_id: 'org-1',
+      user_id: 'student-user',
+      is_active: true,
+    }];
+    db.tasks = [taskRow({
+      is_completed: true,
+      status: 'COMPLETED',
+      student_completed_at: '2026-10-02T12:00:00.000Z',
+    })];
+
+    await expect(updateSupabaseDailyTask('student-user', 'task-1', {
+      verificationStatus: 'VERIFIED',
+    })).rejects.toMatchObject({name: 'SupabaseDailyTaskError', status: 403});
     expect(db.tasks[0]?.verification_status).toBe('PENDING');
   });
 

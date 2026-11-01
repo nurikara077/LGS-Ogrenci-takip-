@@ -124,14 +124,17 @@ describe('task creation regression contract', () => {
     expect(weeklyPlanner).not.toContain('weeklyPlanId');
   });
 
-  it('persists study records before syncing CompletedPages and uses the local study date', () => {
+  it('persists completed task review state before its study record and uses the local study date', () => {
     const saveStart = appContext.indexOf('const saveStudyRecord = async');
     const updateStart = appContext.indexOf('const updateStudyRecord =', saveStart);
     const saveStudyRecord = appContext.slice(saveStart, updateStart);
 
     expect(saveStudyRecord).toContain('recordDate: getLocalToday()');
-    expect(saveStudyRecord).toContain('await persistBeforeCompletedPagesSync(');
-    expect(saveStudyRecord).toContain("persistScopedCreateAndReturn('studyRecords'");
+    expect(saveStudyRecord).toContain('persistBeforeCompletedPagesSync(');
+    expect(saveStudyRecord).toContain('persistStudyRecordCreateAndReturn(newRecord)');
+    expect(saveStudyRecord).toContain('persistDailyTaskUpdateAndReturn(recordData.dailyTaskId, taskProgressPatch)');
+    expect(saveStudyRecord.indexOf('if (isTargetMet)'))
+      .toBeLessThan(saveStudyRecord.indexOf('persistedRecord = await persistRecord()'));
     expect(saveStudyRecord).not.toContain('recordDate: task.taskDate');
   });
 
