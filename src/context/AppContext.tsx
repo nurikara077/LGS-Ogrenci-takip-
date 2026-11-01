@@ -4029,9 +4029,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   ): Promise<TaskPageAssignmentLock[]> => {
     if (!resourceId || (studentIds.length === 0 && !classId)) return [];
     if (IS_SUPABASE_PROVIDER) {
-      if (!canWriteScopedCollections) {
-        throw new Error('Ödev geçmişi doğrulanamadı; sayfa seçimi güvenlik için kapatıldı.');
-      }
       if (!dataStore.dailyTasks.getAssignedPageLocks) {
         throw new Error('Veri sağlayıcısı atanmış sayfa geçmişini desteklemiyor.');
       }

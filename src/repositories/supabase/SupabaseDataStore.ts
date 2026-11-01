@@ -1158,15 +1158,28 @@ class SupabaseDailyTaskRepository
       resourceId,
       classId,
     });
-    return extractRows(response).map((row) => {
+    if (!isRemoteItem(response)
+      || response.success !== true
+      || !Array.isArray(response.data)) {
+      throw new Error('Atanmış sayfa kilidi yanıtı geçersiz.');
+    }
+    return response.data.map((value) => {
+      if (!isRemoteItem(value)) {
+        throw new Error('Atanmış sayfa kilidi yanıtı geçersiz.');
+      }
+      const row = value;
       if (typeof row.taskId !== 'string'
+        || !row.taskId
         || typeof row.studentId !== 'string'
+        || !row.studentId
         || row.resourceId !== resourceId
         || typeof row.startPage !== 'number'
         || !Number.isInteger(row.startPage)
         || typeof row.endPage !== 'number'
         || !Number.isInteger(row.endPage)
+        || row.endPage < row.startPage
         || typeof row.taskDate !== 'string'
+        || !row.taskDate
         || typeof row.isCompleted !== 'boolean') {
         throw new Error('Atanmış sayfa kilidi yanıtı geçersiz.');
       }

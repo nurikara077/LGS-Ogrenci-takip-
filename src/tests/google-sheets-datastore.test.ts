@@ -6,9 +6,11 @@ import {
 } from '../repositories/supabase/SupabaseDataStore';
 import { LocalStorageDataStore } from '../repositories/local/LocalStorageDataStore';
 
-function response(body: unknown, ok = true) {
+function response(body: unknown, status = 200) {
   return Promise.resolve({
-    ok,
+    ok: status >= 200 && status < 300,
+    status,
+    headers: {get: () => 'application/json'},
     text: () => Promise.resolve(JSON.stringify(body)),
   });
 }
@@ -368,7 +370,7 @@ describe('SupabaseDataStore', () => {
   });
 
   it('OgrenciKaynakAtamalari create başarısızsa başarılı kayıt sonucu üretmez', async () => {
-    vi.stubGlobal('fetch', vi.fn(() => response({ success: false, error: 'Sheets write failed' }, false)));
+    vi.stubGlobal('fetch', vi.fn(() => response({ success: false, error: 'Sheets write failed' }, 502)));
     const store = new SupabaseDataStore(fallback);
 
     await expect(store.studentResources.create({
@@ -1080,11 +1082,78 @@ describe('SupabaseDataStore', () => {
     }));
   });
 
+  it('accepts a confirmed empty page history', async () => {
+    vi.stubGlobal('fetch', vi.fn(() => response({success: true, data: []})));
+    const store = new SupabaseDataStore(fallback);
+
+    await expect(store.dailyTasks.getAssignedPageLocks?.([], 'book-1', 'class-1'))
+      .resolves.toEqual([]);
+  });
+
+  it.each([
+    ['missing data', {success: true}],
+    ['non-array data', {success: true, data: {}}],
+    ['null data', {success: true, data: null}],
+    ['missing success flag', {data: []}],
+    ['malformed row', {success: true, data: [null]}],
+    ['incomplete row', {success: true, data: [{}]}],
+  ])('rejects %s instead of treating it as empty history', async (_label, body) => {
+    vi.stubGlobal('fetch', vi.fn(() => response(body)));
+    const store = new SupabaseDataStore(fallback);
+
+    await expect(store.dailyTasks.getAssignedPageLocks?.(['student-1'], 'book-1'))
+      .rejects.toThrow('Atanmış sayfa kilidi yanıtı geçersiz.');
+  });
+
+  it('rejects an empty API response instead of treating it as empty history', async () => {
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve({
+      ok: true,
+      status: 200,
+      headers: {get: () => 'application/json'},
+      text: () => Promise.resolve(''),
+    })));
+    const store = new SupabaseDataStore(fallback);
+
+    await expect(store.dailyTasks.getAssignedPageLocks?.(['student-1'], 'book-1'))
+      .rejects.toThrow('Veri servisi geçerli JSON döndürmedi');
+  });
+
+  it.each([
+    [401, 'Authenticated session required.'],
+    [403, 'An active authenticated account is required.'],
+    [404, 'Kaynak etkin kurumda bulunamadı.'],
+    [502, 'Supabase task operation failed.'],
+  ])('rejects a page-history HTTP %i response', async (status, error) => {
+    vi.stubGlobal('fetch', vi.fn(() => response({success: false, error}, status)));
+    const store = new SupabaseDataStore(fallback);
+
+    await expect(store.dailyTasks.getAssignedPageLocks?.(['student-1'], 'book-1'))
+      .rejects.toThrow(error);
+  });
+
+  it('rejects page-history timeout instead of treating it as empty', async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal('fetch', vi.fn((_url: string, options: RequestInit) =>
+      new Promise((_resolve, reject) => {
+        options.signal?.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')));
+      })));
+    const store = new SupabaseDataStore(fallback);
+
+    try {
+      const request = store.dailyTasks.getAssignedPageLocks?.(['student-1'], 'book-1');
+      const timeoutAssertion = expect(request).rejects.toThrow('Veri isteği zaman aşımına uğradı.');
+      await vi.advanceTimersByTimeAsync(30_000);
+      await timeoutAssertion;
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('fails page-lock loading explicitly instead of returning an empty history', async () => {
     const fetchMock = vi.fn(() => response({
       success: false,
       error: 'Ödev geçmişi yüklenemedi.',
-    }, false));
+    }, 502));
     vi.stubGlobal('fetch', fetchMock);
     const store = new SupabaseDataStore(fallback);
 
@@ -1221,7 +1290,7 @@ describe('SupabaseDataStore', () => {
     const store = new SupabaseDataStore(fallback);
     await expect(store.organizations.getAll()).rejects.toThrow('geçerli JSON');
 
-    vi.stubGlobal('fetch', vi.fn(() => response({ success: false, error: 'Yetkisiz token' }, false)));
+    vi.stubGlobal('fetch', vi.fn(() => response({ success: false, error: 'Yetkisiz token' }, 403)));
     await expect(store.organizations.getAll()).rejects.toThrow('Yetkisiz token');
   });
 });
