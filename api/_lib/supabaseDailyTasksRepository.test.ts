@@ -967,14 +967,27 @@ describe('Supabase daily tasks repository', () => {
       organization_id: 'org-1',
       is_active: true,
     }];
+    const activeRoster = Array.from({length: 19}, (_, index) => {
+      const studentId = `student-${index + 1}`;
+      return {
+        id: studentId,
+        organization_id: 'org-1',
+        user_id: `${studentId}-account`,
+        class_id: 'class-1',
+        is_active: true,
+      };
+    });
     db.students = [
-      {id: 'student-1', organization_id: 'org-1', user_id: 'student-1-account', class_id: 'class-1', is_active: true},
-      {id: 'student-2', organization_id: 'org-1', user_id: 'student-2-account', class_id: 'class-1', is_active: true},
+      ...activeRoster,
       {id: 'student-inactive', organization_id: 'org-1', user_id: 'inactive-account', class_id: 'class-1', is_active: false},
     ];
     db.users = [
-      {id: 'student-1-account', organization_id: 'org-1', role: 'STUDENT', is_active: true},
-      {id: 'student-2-account', organization_id: 'org-1', role: 'STUDENT', is_active: true},
+      ...activeRoster.map((student) => ({
+        id: student.user_id,
+        organization_id: 'org-1',
+        role: 'STUDENT',
+        is_active: true,
+      })),
       {id: 'inactive-account', organization_id: 'org-1', role: 'STUDENT', is_active: true},
       {id: 'teacher-user', organization_id: 'org-1', role: 'TEACHER', is_active: true},
     ];
@@ -995,13 +1008,12 @@ describe('Supabase daily tasks repository', () => {
       organizationId: 'org-1',
       isActive: true,
     }]);
-    listClassResourceAssignmentsMock.mockResolvedValue([{
-      id: 'class-resource-1',
-      organizationId: 'org-1',
-      classId: 'class-1',
-      resourceId: 'book-1',
-      isActive: true,
-    }]);
+    db.class_resource_assignments = [{
+      organization_id: 'org-1',
+      class_id: 'class-1',
+      resource_id: 'book-1',
+      is_active: true,
+    }];
     db.tasks = [
       taskRow({
         id: 'class-lock-student-1',
@@ -1034,6 +1046,37 @@ describe('Supabase daily tasks repository', () => {
       {taskId: 'class-lock-student-1', studentId: 'student-1', startPage: 12, endPage: 17},
       {taskId: 'class-lock-student-2', studentId: 'student-2', startPage: 28, endPage: 31},
     ]);
+    const supabase = getSupabaseServerClientMock.mock.results[0]?.value as ReturnType<typeof createClient>;
+    const queriedTables = supabase.from.mock.calls.map(([table]) => table);
+    expect(queriedTables.filter((table) => table === 'students')).toHaveLength(1);
+    expect(queriedTables.filter((table) => table === 'users')).toHaveLength(0);
+    expect(queriedTables.filter((table) => table === 'class_resource_assignments')).toHaveLength(1);
+    expect(queriedTables.filter((table) => table === 'student_resource_assignments')).toHaveLength(1);
+    expect(teacherScopeMock).toHaveBeenCalledTimes(1);
+    expect(teacherClassRelationsMock).toHaveBeenCalledTimes(1);
+    expect(listClassResourceAssignmentsMock).not.toHaveBeenCalled();
+    expect(listStudentResourceAssignmentsMock).not.toHaveBeenCalled();
+
+    supabase.from.mockClear();
+    db.class_resource_assignments = [];
+    db.student_resource_assignments = activeRoster.map((student) => ({
+      organization_id: 'org-1',
+      student_id: student.id,
+      resource_id: 'book-1',
+      is_active: true,
+    }));
+    await expect(listSupabaseTaskPageLocks('teacher-user', {
+      classId: 'class-1',
+      resourceId: 'book-1',
+    })).resolves.toHaveLength(2);
+    expect(supabase.from.mock.calls
+      .filter(([table]) => table === 'student_resource_assignments')).toHaveLength(1);
+
+    db.student_resource_assignments.pop();
+    await expect(listSupabaseTaskPageLocks('teacher-user', {
+      classId: 'class-1',
+      resourceId: 'book-1',
+    })).rejects.toMatchObject({name: 'SupabaseDailyTaskError', status: 403});
   });
 
   it('denies class page locks when the teacher has no subject authorization for the resource', async () => {

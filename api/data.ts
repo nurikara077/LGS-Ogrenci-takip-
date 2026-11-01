@@ -489,18 +489,24 @@ async function handleDataRequest(req: VercelRequest, res: VercelResponse) {
         code: 'TASK_CREATION_MAINTENANCE',
       });
     }
+    const taskPageLockStartedAt = performance.now();
     try {
       if (specialAction === 'task-list') {
         return res.status(200).json({success: true, data: await listSupabaseDailyTasks(actorId)});
       }
       if (specialAction === 'task-page-lock-list') {
+        const data = await listSupabaseTaskPageLocks(actorId, {
+          studentIds: body.studentIds,
+          classId: body.classId,
+          resourceId: body.resourceId,
+        });
+        console.info('TASK_PAGE_LOCK_REQUEST_TIMING', {
+          durationMs: Math.round(performance.now() - taskPageLockStartedAt),
+          outcome: 'success',
+        });
         return res.status(200).json({
           success: true,
-          data: await listSupabaseTaskPageLocks(actorId, {
-            studentIds: body.studentIds,
-            classId: body.classId,
-            resourceId: body.resourceId,
-          }),
+          data,
         });
       }
       if (specialAction === 'task-get') {
@@ -541,6 +547,12 @@ async function handleDataRequest(req: VercelRequest, res: VercelResponse) {
       }
       return res.status(400).json({success: false, error: 'Unsupported task action.'});
     } catch (error) {
+      if (specialAction === 'task-page-lock-list') {
+        console.info('TASK_PAGE_LOCK_REQUEST_TIMING', {
+          durationMs: Math.round(performance.now() - taskPageLockStartedAt),
+          outcome: 'error',
+        });
+      }
       if (error instanceof SupabaseActorAuthenticationError) {
         return res.status(403).json({success: false, error: 'An active authenticated account is required.'});
       }
