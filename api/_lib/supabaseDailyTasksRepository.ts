@@ -738,48 +738,86 @@ async function activeStudentsForTeacherScope(
   const supabase = getSupabaseServerClient();
   const candidates = new Set<string>();
 
-  if (relatedStudentIds.size > 0) {
+  const relatedStudentIdList = Array.from(relatedStudentIds);
+  for (let index = 0; index < relatedStudentIdList.length; index += PAGE_SIZE) {
+    const studentIdPage = relatedStudentIdList.slice(index, index + PAGE_SIZE);
     const {data, error} = await supabase
       .from('students')
       .select('id,organization_id,is_active')
       .eq('organization_id', actor.organizationId)
       .eq('is_active', true)
-      .in('id', Array.from(relatedStudentIds));
+      .in('id', studentIdPage);
     if (error) throw new Error('Teacher task student scope lookup failed.');
     if (!Array.isArray(data)) throw new Error('Supabase returned an invalid teacher task student scope.');
     for (const student of data) {
       if (!isRecord(student) || typeof student.id !== 'string'
         || student.organization_id !== actor.organizationId || student.is_active !== true
-        || !relatedStudentIds.has(student.id)) {
+        || !studentIdPage.includes(student.id)) {
         throw new Error('Supabase returned an invalid active teacher task student.');
       }
       candidates.add(student.id);
     }
   }
 
-  if (relatedClassIds.size > 0) {
-    const {data, error} = await supabase
-      .from('students')
-      .select('id,organization_id,class_id,is_active')
-      .eq('organization_id', actor.organizationId)
-      .eq('is_active', true)
-      .in('class_id', Array.from(relatedClassIds));
-    if (error) throw new Error('Teacher task class student scope lookup failed.');
-    if (!Array.isArray(data)) throw new Error('Supabase returned an invalid teacher task class student scope.');
-    for (const student of data) {
-      if (!isRecord(student) || typeof student.id !== 'string'
-        || student.organization_id !== actor.organizationId || student.is_active !== true
-        || typeof student.class_id !== 'string' || !relatedClassIds.has(student.class_id)) {
-        throw new Error('Supabase returned an invalid active teacher class student.');
+  const relatedClassIdList = Array.from(relatedClassIds);
+  for (let index = 0; index < relatedClassIdList.length; index += PAGE_SIZE) {
+    const classIdPage = relatedClassIdList.slice(index, index + PAGE_SIZE);
+    for (let offset = 0; ; offset += PAGE_SIZE) {
+      const {data, error} = await supabase
+        .from('students')
+        .select('id,organization_id,class_id,is_active')
+        .eq('organization_id', actor.organizationId)
+        .eq('is_active', true)
+        .in('class_id', classIdPage)
+        .order('id')
+        .range(offset, offset + PAGE_SIZE - 1);
+      if (error) throw new Error('Teacher task class student scope lookup failed.');
+      if (!Array.isArray(data)) throw new Error('Supabase returned an invalid teacher task class student scope.');
+      for (const student of data) {
+        if (!isRecord(student) || typeof student.id !== 'string'
+          || student.organization_id !== actor.organizationId || student.is_active !== true
+          || typeof student.class_id !== 'string' || !classIdPage.includes(student.class_id)) {
+          throw new Error('Supabase returned an invalid active teacher class student.');
+        }
+        candidates.add(student.id);
       }
-      candidates.add(student.id);
+      if (data.length < PAGE_SIZE) break;
     }
   }
 
   const activeStudentIds = new Set<string>();
-  for (const studentId of candidates) {
-    await activeStudent(actor, studentId);
-    activeStudentIds.add(studentId);
+  const candidateIds = Array.from(candidates);
+  for (let index = 0; index < candidateIds.length; index += PAGE_SIZE) {
+    const studentIdPage = candidateIds.slice(index, index + PAGE_SIZE);
+    const {data, error} = await supabase
+      .from('students')
+      .select('id,organization_id,user_id,is_active,users!inner(id,organization_id,role,is_active)')
+      .eq('organization_id', actor.organizationId)
+      .eq('is_active', true)
+      .in('id', studentIdPage)
+      .eq('users.organization_id', actor.organizationId)
+      .eq('users.role', 'STUDENT')
+      .eq('users.is_active', true);
+    if (error) throw new Error('Teacher task student account scope lookup failed.');
+    if (!Array.isArray(data)) throw new Error('Supabase returned an invalid teacher task student account scope.');
+    for (const student of data) {
+      if (!isRecord(student) || typeof student.id !== 'string'
+        || !studentIdPage.includes(student.id)
+        || student.organization_id !== actor.organizationId
+        || student.is_active !== true
+        || typeof student.user_id !== 'string'
+        || !isRecord(student.users)
+        || student.users.id !== student.user_id
+        || student.users.organization_id !== actor.organizationId
+        || student.users.role !== 'STUDENT'
+        || student.users.is_active !== true) {
+        throw new Error('Supabase returned an invalid active teacher task student account.');
+      }
+      activeStudentIds.add(student.id);
+    }
+    if (studentIdPage.some((studentId) => !activeStudentIds.has(studentId))) {
+      throw new SupabaseDailyTaskError('Student account is not active in the organization.', 404);
+    }
   }
   return activeStudentIds;
 }

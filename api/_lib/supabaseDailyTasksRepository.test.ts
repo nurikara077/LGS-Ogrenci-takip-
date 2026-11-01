@@ -2,6 +2,7 @@ import {beforeEach, describe, expect, it, vi} from 'vitest';
 
 const {
   db,
+  queryLog,
   getSupabaseServerClientMock,
   rpcMock,
   requireSupabaseActorMock,
@@ -14,6 +15,7 @@ const {
   teacherResourceAssignmentLookupError,
 } = vi.hoisted(() => ({
   db: {} as Record<string, Array<Record<string, unknown>>>,
+  queryLog: [] as string[],
   getSupabaseServerClientMock: vi.fn(),
   rpcMock: vi.fn(),
   requireSupabaseActorMock: vi.fn(),
@@ -94,7 +96,7 @@ class MockQuery {
     return this;
   }
 
-  order() { return this; }
+  order(_column?: string) { return this; }
 
   range(start: number, end: number) {
     this.start = start;
@@ -255,7 +257,10 @@ function prepareActiveStudent(studentId = 'student-1', classId: string | null = 
 
 function createClient() {
   return {
-    from: vi.fn((table: string) => new MockQuery(table)),
+    from: vi.fn((table: string) => {
+      queryLog.push(table);
+      return new MockQuery(table);
+    }),
     rpc: rpcMock,
   };
 }
@@ -264,6 +269,7 @@ describe('Supabase daily tasks repository', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     for (const key of Object.keys(db)) delete db[key];
+    queryLog.length = 0;
     taskInsertError.value = null;
     taskUpdateError.value = null;
     teacherResourceAssignmentLookupError.value = null;
@@ -344,6 +350,141 @@ describe('Supabase daily tasks repository', () => {
         {id: 'normal-completion', studentId: 'student-1', status: 'COMPLETED'},
         {id: 'late-completion', studentId: 'student-2', status: 'LATE_COMPLETED'},
       ]);
+  });
+
+  it.each([1, 20, 100, 500])(
+    'batch-validates %i authorized students without per-student account queries',
+    async (studentCount) => {
+      actor('TEACHER', 'teacher-user');
+      teacherScopeMock.mockResolvedValue({
+        teacherProfile: {id: 'teacher-1', userId: 'teacher-user'},
+        relations: Array.from({length: studentCount}, (_, index) => ({
+          id: `relation-${index + 1}`,
+          teacherId: 'teacher-1',
+          studentId: `student-${index + 1}`,
+          organizationId: 'org-1',
+          relationType: 'PRIVATE_TUTOR',
+          isActive: true,
+        })),
+      });
+      prepareTeacherIdentity();
+      db.students = Array.from({length: studentCount}, (_, index) => ({
+        id: `student-${index + 1}`,
+        organization_id: 'org-1',
+        user_id: `student-${index + 1}-account`,
+        is_active: true,
+      }));
+      db.users = [
+        ...(db.users ?? []),
+        ...Array.from({length: studentCount}, (_, index) => ({
+          id: `student-${index + 1}-account`,
+          organization_id: 'org-1',
+          role: 'STUDENT',
+          is_active: true,
+        })),
+      ];
+      db.tasks = Array.from({length: studentCount}, (_, index) => taskRow({
+        id: `task-${index + 1}`,
+        student_id: `student-${index + 1}`,
+      }));
+
+      const tasks = await listSupabaseDailyTasks('teacher-user');
+      const batchCount = Math.ceil(studentCount / 100);
+      const taskPageCount = Math.floor(studentCount / 100) + 1;
+      const studentQueries = queryLog.filter((table) => table === 'students').length;
+      const userQueries = queryLog.filter((table) => table === 'users').length;
+      const totalQueries = queryLog.length;
+      const previousPerStudentQueryCount = 1 + (2 * studentCount) + taskPageCount;
+
+      expect(tasks).toHaveLength(studentCount);
+      expect(studentQueries).toBe(batchCount * 2);
+      expect(userQueries).toBe(0);
+      expect(totalQueries).toBe((batchCount * 2) + taskPageCount);
+      expect(totalQueries).toBeLessThan(previousPerStudentQueryCount);
+    },
+  );
+
+  it('paginates class rosters and keeps inactive or out-of-class students out of scope', async () => {
+    actor('TEACHER', 'teacher-user');
+    teacherScopeMock.mockResolvedValue({
+      teacherProfile: {id: 'teacher-1', userId: 'teacher-user'},
+      relations: [],
+    });
+    teacherClassRelationsMock.mockResolvedValue([{
+      id: 'class-relation',
+      teacherId: 'teacher-1',
+      classId: 'class-1',
+      subjectId: 'subject-1',
+      organizationId: 'org-1',
+      isActive: true,
+    }]);
+    prepareTeacherIdentity();
+    db.students = [
+      ...Array.from({length: 205}, (_, index) => ({
+        id: `class-student-${index + 1}`,
+        organization_id: 'org-1',
+        class_id: 'class-1',
+        user_id: `class-student-${index + 1}-account`,
+        is_active: index !== 0,
+      })),
+      {
+        id: 'other-class-student',
+        organization_id: 'org-1',
+        class_id: 'class-2',
+        user_id: 'other-class-account',
+        is_active: true,
+      },
+      {
+        id: 'foreign-org-student',
+        organization_id: 'org-2',
+        class_id: 'class-1',
+        user_id: 'foreign-org-account',
+        is_active: true,
+      },
+    ];
+    db.users = [
+      ...(db.users ?? []),
+      ...db.students.map((student) => ({
+        id: student.user_id,
+        organization_id: student.organization_id,
+        role: 'STUDENT',
+        is_active: true,
+      })),
+    ];
+    db.tasks = [
+      ...Array.from({length: 205}, (_, index) => taskRow({
+        id: `class-task-${index + 1}`,
+        student_id: `class-student-${index + 1}`,
+      })),
+      taskRow({id: 'other-class-task', student_id: 'other-class-student'}),
+      taskRow({id: 'foreign-org-task', student_id: 'foreign-org-student', organization_id: 'org-2'}),
+    ];
+
+    const tasks = await listSupabaseDailyTasks('teacher-user');
+
+    expect(tasks).toHaveLength(204);
+    expect(tasks.some((task) => task.studentId === 'other-class-student')).toBe(false);
+    expect(tasks.some((task) => task.studentId === 'foreign-org-student')).toBe(false);
+    expect(queryLog.filter((table) => table === 'students')).toHaveLength(6);
+  });
+
+  it.each([
+    {label: 'wrong role', userOverrides: {role: 'TEACHER'}},
+    {label: 'wrong organization', userOverrides: {organization_id: 'org-2'}},
+    {label: 'inactive account', userOverrides: {is_active: false}},
+  ])('fails closed for a scoped student with a $label', async ({userOverrides}) => {
+    actor('TEACHER', 'teacher-user');
+    prepareTeacherScope();
+    prepareTeacherIdentity();
+    prepareActiveStudent();
+    db.users = (db.users ?? []).map((user) => user.id === 'student-1-account'
+      ? {...user, ...userOverrides}
+      : user);
+
+    await expect(listSupabaseDailyTasks('teacher-user')).rejects.toMatchObject({
+      name: 'SupabaseDailyTaskError',
+      status: 404,
+    });
   });
 
   it('denies task list and ID-based access after the teacher-student relation is removed', async () => {
