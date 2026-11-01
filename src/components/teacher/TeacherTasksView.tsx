@@ -16,7 +16,7 @@ import {
 } from 'lucide-react';
 import { TaskModal } from './TaskModal';
 import {TaskApprovalSwitch} from '../common/TaskApprovalSwitch';
-import {getTeacherTaskDisplayStatus} from '../../utils/teacherTaskStatus';
+import {countTeacherOverdueTasks, getTeacherTaskDisplayStatus, isTeacherTaskOverdue} from '../../utils/teacherTaskStatus';
 
 interface TeacherTasksViewProps {
   onSelectStudent?: (studentId: string) => void;
@@ -62,7 +62,7 @@ export const TeacherTasksView: React.FC<TeacherTasksViewProps> = ({ onSelectStud
     let inProgress = 0;
     let dueToday = 0;
     let upcoming = 0;
-    let overdue = 0;
+    const overdue = countTeacherOverdueTasks(myTasks, todayStr);
     let pendingVerification = 0;
     let rejected = 0;
 
@@ -78,12 +78,9 @@ export const TeacherTasksView: React.FC<TeacherTasksViewProps> = ({ onSelectStud
         pendingVerification++;
       }
 
-      if (displayStatus === 'NOT_DONE') {
-        overdue++;
-      } else if (!task.isCompleted && calc.verificationStatus !== 'VERIFIED') {
-        if (due < todayStr) {
-          overdue++;
-        } else if (due === todayStr) {
+      if (!isTeacherTaskOverdue(task, todayStr)
+        && !task.isCompleted && calc.verificationStatus !== 'VERIFIED') {
+        if (due === todayStr) {
           dueToday++;
         } else if (due > todayStr && start <= todayStr) {
           inProgress++;
@@ -128,7 +125,7 @@ export const TeacherTasksView: React.FC<TeacherTasksViewProps> = ({ onSelectStud
       } else if (activeFilter === 'UPCOMING') {
         if (start <= todayStr || due < todayStr) return false;
       } else if (activeFilter === 'OVERDUE') {
-        if (displayStatus !== 'NOT_DONE') return false;
+        if (!isTeacherTaskOverdue(task, todayStr)) return false;
       } else if (activeFilter === 'PENDING_VERIFICATION') {
         if (displayStatus !== 'PENDING') return false;
       } else if (activeFilter === 'REJECTED') {
