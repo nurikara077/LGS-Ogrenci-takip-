@@ -3,6 +3,7 @@ import {resolve} from 'node:path';
 import {describe, expect, it} from 'vitest';
 
 const taskModal = readFileSync(resolve(process.cwd(), 'src/components/teacher/TaskModal.tsx'), 'utf8');
+const appContext = readFileSync(resolve(process.cwd(), 'src/context/AppContext.tsx'), 'utf8');
 const migration = readFileSync(
   resolve(process.cwd(), 'supabase/migrations/202610250001_atomic_class_task_assignment.sql'),
   'utf8',
@@ -28,7 +29,14 @@ describe('atomic class task assignment contract', () => {
     expect(taskModal).toContain('taskStudentIds.length !== 1');
   });
 
-  it('loads class history in one class-scoped request and retains individual fail-closed checks', () => {
+  it('allows authorized history reads after bootstrap failure and retains fail-closed assignment checks', () => {
+    const historyStart = appContext.indexOf('const getTaskPageLocks = async (');
+    const historyEnd = appContext.indexOf('const updateDailyTask = (', historyStart);
+    const historyLoader = appContext.slice(historyStart, historyEnd);
+
+    expect(historyLoader).toContain('dataStore.dailyTasks.getAssignedPageLocks(studentIds, resourceId, classId)');
+    expect(historyLoader).not.toContain('canWriteScopedCollections');
+    expect(historyLoader).not.toContain('scopedBootstrapState');
     expect(taskModal).toContain('const hasPageLockTarget = taskStudentIds.length > 0;');
     expect(taskModal).toContain('getTaskPageLocksRef.current(pageLockClassId ? [] : taskStudentIds, resourceId, pageLockClassId)');
     expect(taskModal).toContain('const hasPageLockTarget = taskStudentIds.length > 0;');
@@ -41,6 +49,8 @@ describe('atomic class task assignment contract', () => {
     expect(taskModal).toContain('taskPageLocksResultScopeKey === pageLockScopeKey');
     expect(taskModal).toContain("setTaskPageLocksStatus('error')");
     expect(taskModal).toContain('currentPageLocksFailed');
+    expect(taskModal).toContain('onClick={() => setPageLocksRetryCount((count) => count + 1)}');
+    expect(taskModal).toContain("setTaskPageLocksStatus('loaded')");
     expect(taskModal).toContain('disabled={isSubmitting || filteredTopics.length === 0 || !pageLocksReady}');
     expect(taskModal).toContain('disabled={isSubmitting || (Boolean(resourceId && hasPageLockTarget) && !pageLocksReady)}');
   });
