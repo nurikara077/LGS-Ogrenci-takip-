@@ -2,6 +2,7 @@ import {clearSession, issueSession, sessionUserId} from './_lib/session.js';
 import {requireCompletedPasswordChange} from './_lib/firstLoginGuard.js';
 import {generateTemporaryPassword, hashPbkdf2Password, verifyPbkdf2Password} from './_lib/authCrypto.js';
 import {
+  createAuthCredential,
   createAuthUserWithCredential,
   findAuthCredentialByUserId,
   findAuthUserByEmail,
@@ -306,15 +307,16 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       }
 
       const credential = await findAuthCredentialByUserId(target.id);
-      if (!credential || credential.userId !== target.id) {
-        return res.status(404).json({success: false, error: 'Hedef kullanıcı için kimlik bilgisi bulunamadı.'});
-      }
+      if (credential && credential.userId !== target.id) throw new SupabaseAuthRepositoryError();
 
       const temporaryPassword = generateTemporaryPassword();
-      const updatedCredential = await updateAuthCredentialByUserId(target.id, {
-        passwordHash: hashPbkdf2Password(temporaryPassword),
-        mustChangePassword: true,
-      });
+      const passwordHash = hashPbkdf2Password(temporaryPassword);
+      const updatedCredential = credential
+        ? await updateAuthCredentialByUserId(target.id, {
+          passwordHash,
+          mustChangePassword: true,
+        })
+        : await createAuthCredential(target.id, passwordHash, true);
       if (
         updatedCredential.userId !== target.id
         || !updatedCredential.mustChangePassword

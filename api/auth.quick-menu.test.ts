@@ -13,6 +13,7 @@ const {
 }));
 
 vi.mock('./_lib/supabaseAuthRepository.js', () => ({
+  createAuthCredential: vi.fn(),
   createAuthUserWithCredential: vi.fn(),
   findAuthCredentialByUserId: vi.fn(),
   findAuthUserByEmail: vi.fn(),

@@ -5,6 +5,7 @@ import {SupabaseAuthRepositoryError} from '../../api/_lib/supabaseAuthRepository
 import {SupabaseActorAuthenticationError} from '../../api/_lib/supabaseActor.js';
 
 const {
+  createAuthCredential,
   createSupabaseStudent,
   createAuthUserWithCredential,
   findAuthCredentialByUserId,
@@ -15,6 +16,7 @@ const {
   updateForcedChangeAuthCredentialByUserId,
   updateAuthCredentialByUserId,
 } = vi.hoisted(() => ({
+  createAuthCredential: vi.fn(),
   createSupabaseStudent: vi.fn(),
   createAuthUserWithCredential: vi.fn(),
   findAuthCredentialByUserId: vi.fn(),
@@ -27,6 +29,7 @@ const {
 }));
 
 vi.mock('../../api/_lib/supabaseAuthRepository.js', () => ({
+  createAuthCredential,
   createAuthUserWithCredential,
   findAuthCredentialByUserId,
   findAuthUserByEmail,
@@ -371,6 +374,36 @@ describe('/api/auth Supabase user writes', () => {
     expect(JSON.stringify(result.body)).not.toMatch(/password_?hash|pbkdf2/i);
   });
 
+  it('lets an active same-tenant admin provision a missing legacy credential with a forced change', async () => {
+    const target = adminUser({id: 'legacy-student', role: 'STUDENT', organizationId: 'org-server'});
+    findAuthUserById.mockImplementation(async (userId: string) =>
+      userId === 'admin-1' ? adminUser() : userId === target.id ? target : null);
+    findAuthCredentialByUserId.mockResolvedValue(null);
+    createAuthCredential.mockImplementation(async (userId: string, passwordHash: string, mustChangePassword: boolean) => ({
+      userId,
+      passwordHash,
+      mustChangePassword,
+    }));
+
+    const result = await authenticatedRequest({
+      action: 'reset-password',
+      targetUserId: target.id,
+    });
+    const temporaryPassword = (result.body as {temporaryPassword: string}).temporaryPassword;
+
+    expect(result.statusCode).toBe(200);
+    expect(createAuthCredential).toHaveBeenCalledOnce();
+    const [createdUserId, passwordHash, mustChangePassword] = createAuthCredential.mock.calls[0] as [
+      string,
+      string,
+      boolean,
+    ];
+    expect(createdUserId).toBe(target.id);
+    expect(mustChangePassword).toBe(true);
+    expect(verifyPbkdf2Password(temporaryPassword, passwordHash)).toBe(true);
+    expect(updateAuthCredentialByUserId).not.toHaveBeenCalled();
+  });
+
   it('rejects password resets initiated by teachers', async () => {
     const teacher = teacherUser({organizationId: 'org-server'});
     findAuthUserById.mockResolvedValue(teacher);
@@ -701,6 +734,31 @@ describe('/api/auth Supabase login and session restore', () => {
       mustChangePassword: true,
     });
     expect(findAuthCredentialByUserId).toHaveBeenCalledWith('teacher-1');
+  });
+
+  it('accepts a legacy initial password only when it matches the stored credential hash', async () => {
+    const legacyStudent = adminUser({
+      id: 'legacy-student',
+      role: 'STUDENT',
+      email: 'legacy-student@example.test',
+      displayName: 'Legacy Student',
+    });
+    findAuthUserByEmail.mockResolvedValue(legacyStudent);
+    findAuthCredentialByUserId.mockResolvedValue({
+      userId: legacyStudent.id,
+      passwordHash: hashPbkdf2Password('12345'),
+      mustChangePassword: true,
+    });
+
+    const correctPassword = await login({email: legacyStudent.email, password: '12345'});
+    const incorrectPassword = await login({email: legacyStudent.email, password: 'not-the-legacy-password'});
+
+    expect(correctPassword.statusCode).toBe(200);
+    expect(correctPassword.body).toMatchObject({
+      success: true,
+      user: {id: legacyStudent.id, role: 'STUDENT', mustChangePassword: true},
+    });
+    expect(incorrectPassword.statusCode).toBe(401);
   });
 
   it('maps the persisted INSTITUTE_ADMIN role to the same frontend ADMIN role', async () => {
