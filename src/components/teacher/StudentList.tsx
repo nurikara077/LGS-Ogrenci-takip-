@@ -26,6 +26,7 @@ export const StudentList: React.FC<StudentListProps> = ({ onSelectStudent }) => 
     users, 
     classes, 
     addStudent,
+    resetUserPassword,
     getTeacherStudents,
     getTeacherClasses
   } = useApp();
@@ -50,8 +51,11 @@ export const StudentList: React.FC<StudentListProps> = ({ onSelectStudent }) => 
     name: string;
     email: string;
     initialPassword: string;
+    isReset?: boolean;
   } | null>(null);
   const [copiedField, setCopiedField] = useState<string | null>(null);
+  const [resettingUserId, setResettingUserId] = useState<string | null>(null);
+  const [passwordResetError, setPasswordResetError] = useState('');
 
   const copyToClipboard = (text: string, field: string) => {
     navigator.clipboard.writeText(text);
@@ -91,6 +95,29 @@ export const StudentList: React.FC<StudentListProps> = ({ onSelectStudent }) => 
 
   const isTeacher = currentUser.role === 'TEACHER';
 
+  const handleResetPassword = async (studentId: string) => {
+    if (currentUser.role !== 'INSTITUTE_ADMIN') return;
+    const student = studentProfiles.find((profile) => profile.id === studentId);
+    const user = student && users.find((candidate) => candidate.id === student.userId);
+    if (!user || user.isActive === false) return;
+
+    setPasswordResetError('');
+    setResettingUserId(user.id);
+    try {
+      const temporaryPassword = await resetUserPassword(user.id);
+      setCreatedAccountInfo({
+        name: user.fullName,
+        email: user.email,
+        initialPassword: temporaryPassword,
+        isReset: true,
+      });
+    } catch (error: unknown) {
+      setPasswordResetError(error instanceof Error ? error.message : 'Öğrenci parolası sıfırlanamadı.');
+    } finally {
+      setResettingUserId(null);
+    }
+  };
+
   const handleAddSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (isSubmittingRef.current) return;
@@ -123,7 +150,7 @@ export const StudentList: React.FC<StudentListProps> = ({ onSelectStudent }) => 
       setCreatedAccountInfo({
         name: fullName.trim(),
         email: created.generatedEmail || '',
-        initialPassword: created.initialPassword || '12345',
+        initialPassword: created.initialPassword,
       });
     } catch (err: any) {
       setFormError(err.message || 'Öğrenci eklenirken bir hata oluştu.');
@@ -145,6 +172,11 @@ export const StudentList: React.FC<StudentListProps> = ({ onSelectStudent }) => 
           <button onClick={() => setSuccessToast('')} className="text-emerald-600 hover:text-emerald-900">
             <X className="w-4 h-4" />
           </button>
+        </div>
+      )}
+      {passwordResetError && (
+        <div role="alert" className="p-3 bg-rose-50 border border-rose-200 rounded-xl text-sm text-rose-700">
+          {passwordResetError}
         </div>
       )}
 
@@ -265,6 +297,17 @@ export const StudentList: React.FC<StudentListProps> = ({ onSelectStudent }) => 
                         Detay
                         <ChevronRight className="w-3.5 h-3.5" />
                       </button>
+                      {currentUser.role === 'INSTITUTE_ADMIN' && (
+                        <button
+                          type="button"
+                          disabled={resettingUserId === user?.id || !user?.isActive}
+                          onClick={() => void handleResetPassword(student.id)}
+                          className="w-full px-3 py-2 bg-amber-50 hover:bg-amber-100 disabled:opacity-50 text-amber-800 text-xs font-semibold rounded-lg transition-colors inline-flex items-center justify-center gap-1"
+                        >
+                          <KeyRound className="w-3.5 h-3.5" />
+                          {resettingUserId === user?.id ? 'Sıfırlanıyor...' : 'Parolayı Sıfırla'}
+                        </button>
+                      )}
                     </div>
                   </div>
                 );
@@ -326,6 +369,17 @@ export const StudentList: React.FC<StudentListProps> = ({ onSelectStudent }) => 
                           Detay
                           <ChevronRight className="w-3.5 h-3.5" />
                         </button>
+                        {currentUser.role === 'INSTITUTE_ADMIN' && (
+                          <button
+                            type="button"
+                            disabled={resettingUserId === user?.id || !user?.isActive}
+                            onClick={() => void handleResetPassword(student.id)}
+                            className="ml-2 px-3 py-1.5 bg-amber-50 hover:bg-amber-100 disabled:opacity-50 text-amber-800 text-xs font-semibold rounded-lg transition-colors inline-flex items-center gap-1"
+                          >
+                            <KeyRound className="w-3.5 h-3.5" />
+                            {resettingUserId === user?.id ? 'Sıfırlanıyor...' : 'Parolayı Sıfırla'}
+                          </button>
+                        )}
                       </td>
                     </tr>
                   );
@@ -510,8 +564,14 @@ export const StudentList: React.FC<StudentListProps> = ({ onSelectStudent }) => 
                 <Check className="w-5 h-5" />
               </div>
               <div>
-                <h3 className="text-base font-bold text-slate-900">Öğrenci Başarıyla Oluşturuldu</h3>
-                <p className="text-xs text-slate-500">{createdAccountInfo.name} sisteme kaydedildi.</p>
+                <h3 className="text-base font-bold text-slate-900">
+                  {createdAccountInfo.isReset ? 'Öğrenci Parolası Sıfırlandı' : 'Öğrenci Başarıyla Oluşturuldu'}
+                </h3>
+                <p className="text-xs text-slate-500">
+                  {createdAccountInfo.isReset
+                    ? `${createdAccountInfo.name} için yeni geçici parola oluşturuldu.`
+                    : `${createdAccountInfo.name} sisteme kaydedildi.`}
+                </p>
               </div>
             </div>
 
@@ -535,7 +595,7 @@ export const StudentList: React.FC<StudentListProps> = ({ onSelectStudent }) => 
 
               <div>
                 <div className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider mb-1">
-                  Başlangıç Şifresi
+                  {createdAccountInfo.isReset ? 'Geçici Parola' : 'Başlangıç Şifresi'}
                 </div>
                 <div className="flex items-center justify-between bg-white px-3 py-2 rounded-lg border border-slate-200 text-sm font-medium text-slate-900">
                   <span className="select-all font-mono text-xs">{createdAccountInfo.initialPassword}</span>
@@ -554,7 +614,7 @@ export const StudentList: React.FC<StudentListProps> = ({ onSelectStudent }) => 
             <div className="bg-amber-50 border border-amber-200 text-amber-800 text-xs px-3.5 py-2.5 rounded-xl flex items-start gap-2">
               <KeyRound className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
               <div className="leading-snug">
-                İlk girişte öğrenciden şifresini değiştirmesi istenecektir.
+                İlk girişte öğrenciden parolasını değiştirmesi istenecektir.
               </div>
             </div>
 

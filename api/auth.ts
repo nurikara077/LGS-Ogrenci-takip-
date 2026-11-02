@@ -1,13 +1,12 @@
 import {clearSession, issueSession, sessionUserId} from './_lib/session.js';
 import {requireCompletedPasswordChange} from './_lib/firstLoginGuard.js';
-import {hashPbkdf2Password, verifyPbkdf2Password} from './_lib/authCrypto.js';
+import {generateTemporaryPassword, hashPbkdf2Password, verifyPbkdf2Password} from './_lib/authCrypto.js';
 import {
   createAuthUserWithCredential,
   findAuthCredentialByUserId,
   findAuthUserByEmail,
   findAuthUserById,
   findMustChangePasswordByUserId,
-  listMustChangePasswordByUserIds,
   listAuthUsersByOrganization,
   SupabaseAuthRepositoryError,
   updateForcedChangeAuthCredentialByUserId,
@@ -16,11 +15,9 @@ import {
 import {normalizeSupabaseRole} from './_lib/supabaseRole.js';
 import {
   createSupabaseStudent,
-  readQuickMenuStudentDirectory,
   StudentCreationRequestError,
 } from './_lib/supabaseStudentsRepository.js';
 import {SupabaseActorAuthenticationError} from './_lib/supabaseActor.js';
-import {readActiveQuickMenuTeacherUserIds} from './_lib/supabaseTeachersRepository.js';
 
 type VercelRequest = {method?: string; body?: unknown; headers?: Record<string, string | string[] | undefined>};
 type VercelResponse = {
@@ -48,6 +45,7 @@ type AuthBody = {
   notes?: unknown;
   isIndependent?: unknown;
   id?: unknown;
+  targetUserId?: unknown;
 };
 
 type SafeUser = {
@@ -169,51 +167,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     return res.status(400).json({success: false, error: 'İstek gövdesi geçerli JSON değil.'});
   }
   if (body.action === 'quick-menu-directory') {
+    console.warn('PREAUTH_QUICK_MENU_DIRECTORY_BLOCKED');
     res.setHeader?.('Cache-Control', 'no-store');
-    try {
-      const organizationId = TEACHER_ORGANIZATION_ID;
-      const [tenantUsers, teacherUserIds] = await Promise.all([
-        listAuthUsersByOrganization(organizationId),
-        readActiveQuickMenuTeacherUserIds(organizationId),
-      ]);
-      const organizationUsers = tenantUsers.filter((user) => user.organizationId === organizationId
-          && user.isActive === true
-          && Boolean(user.email?.trim()));
-      const teachers = organizationUsers.filter((user) =>
-        user.role === 'TEACHER' && teacherUserIds.has(user.id),
-      );
-      const studentAccounts = organizationUsers.filter((user) => user.role === 'STUDENT');
-      const studentDirectory = await readQuickMenuStudentDirectory(
-        organizationId,
-        new Set(studentAccounts.map((user) => user.id)),
-      );
-      const eligibleStudentIds = new Set(studentDirectory.studentProfiles.map((profile) => profile.userId));
-      const students = studentAccounts.filter((user) => eligibleStudentIds.has(user.id));
-      const directoryUsers = [...teachers, ...students];
-      const firstLoginByUserId = await listMustChangePasswordByUserIds(
-        directoryUsers.map((user) => user.id),
-      );
-      const toQuickMenuUser = (user: typeof directoryUsers[number]) => ({
-        id: user.id,
-        email: user.email!,
-        fullName: user.displayName,
-        role: user.role,
-        isActive: true,
-        mustChangePassword: firstLoginByUserId.get(user.id) === true,
-      });
-      return res.status(200).json({
-        success: true,
-        data: {
-          teachers: teachers.map(toQuickMenuUser),
-          students: students.map(toQuickMenuUser),
-          studentProfiles: studentDirectory.studentProfiles,
-          classes: studentDirectory.classes,
-        },
-      });
-    } catch {
-      console.error('PREAUTH_QUICK_MENU_DIRECTORY_READ_FAILED');
-      return res.status(503).json({success: false, error: 'Giriş kullanıcı listesi şu anda alınamıyor.'});
-    }
+    return res.status(410).json({success: false, error: 'Giriş kullanıcı dizini kullanılamıyor.'});
   }
   if (body.action === 'logout') {
     clearSession(res);
@@ -224,6 +180,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   }
   const action = body.action === 'create-user'
     || body.action === 'create-student'
+    || body.action === 'reset-password'
     || body.action === 'change-password'
     || body.action === 'restore-session'
     ? body.action
@@ -284,6 +241,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     if (action === 'create-student') {
       const actorId = await requireCompletedPasswordChange(req, res);
       if (!actorId) return;
+      res.setHeader?.('Cache-Control', 'no-store');
       try {
         const created = await createSupabaseStudent(actorId, {
           fullName: typeof body.fullName === 'string' ? body.fullName : '',
@@ -300,6 +258,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           user: created.user,
           studentProfile: created.studentProfile,
           relation: created.relation,
+          initialPassword: created.initialPassword,
           created: true,
         });
       } catch (error) {
@@ -311,6 +270,60 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         }
         throw error;
       }
+    }
+
+    if (action === 'reset-password') {
+      const actorId = await requireCompletedPasswordChange(req, res);
+      if (!actorId) return;
+      res.setHeader?.('Cache-Control', 'no-store');
+
+      const actor = await findAuthUserById(actorId);
+      const actorRole = actor ? normalizeSupabaseRole(actor.role) : undefined;
+      if (
+        !actor
+        || actor.isActive !== true
+        || actorRole?.actorRole !== 'ADMIN'
+        || !actor.organizationId?.trim()
+      ) {
+        return res.status(403).json({success: false, error: 'Parola sıfırlama işlemi yalnızca yetkili kurum yöneticileri tarafından yapılabilir.'});
+      }
+
+      const targetUserId = typeof body.targetUserId === 'string' ? body.targetUserId.trim() : '';
+      if (!targetUserId) {
+        return res.status(400).json({success: false, error: 'Hedef kullanıcı zorunludur.'});
+      }
+
+      const target = await findAuthUserById(targetUserId);
+      const targetRole = target ? normalizeSupabaseRole(target.role) : undefined;
+      if (
+        !target
+        || target.isActive !== true
+        || !target.organizationId?.trim()
+        || canonicalOrganizationId(target.organizationId) !== canonicalOrganizationId(actor.organizationId)
+        || (targetRole?.actorRole !== 'STUDENT' && targetRole?.actorRole !== 'TEACHER')
+      ) {
+        return res.status(404).json({success: false, error: 'Aynı kurumda etkin öğrenci veya öğretmen hesabı bulunamadı.'});
+      }
+
+      const credential = await findAuthCredentialByUserId(target.id);
+      if (!credential || credential.userId !== target.id) {
+        return res.status(404).json({success: false, error: 'Hedef kullanıcı için kimlik bilgisi bulunamadı.'});
+      }
+
+      const temporaryPassword = generateTemporaryPassword();
+      const updatedCredential = await updateAuthCredentialByUserId(target.id, {
+        passwordHash: hashPbkdf2Password(temporaryPassword),
+        mustChangePassword: true,
+      });
+      if (
+        updatedCredential.userId !== target.id
+        || !updatedCredential.mustChangePassword
+        || !verifyPbkdf2Password(temporaryPassword, updatedCredential.passwordHash)
+      ) {
+        throw new SupabaseAuthRepositoryError();
+      }
+
+      return res.status(200).json({success: true, temporaryPassword});
     }
 
     if (action === 'login') {
@@ -354,6 +367,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
       const actorId = await requireCompletedPasswordChange(req, res);
       if (!actorId) return;
+      res.setHeader?.('Cache-Control', 'no-store');
       const actor = await findAuthUserById(actorId);
       const normalizedActorRole = actor ? normalizeSupabaseRole(actor.role) : undefined;
       if (!actor || actor.isActive !== true || !normalizedActorRole
@@ -429,13 +443,14 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           }
         }
 
+        const initialPassword = generateTemporaryPassword();
         const createdUser = await createAuthUserWithCredential({
           id: requestedUserId,
           organizationId: actorOrganizationId,
           email,
           displayName: fullName,
           role,
-        }, hashPbkdf2Password('12345'), true);
+        }, hashPbkdf2Password(initialPassword), true);
         return res.status(200).json({
           success: true,
           user: safeUser({
@@ -449,6 +464,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             isActive: createdUser.isActive,
             mustChangePassword: true,
           }),
+          initialPassword,
           created: true,
         });
       } finally {
@@ -485,8 +501,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
     if (
       user.isActive !== true
-      || (!credential.mustChangePassword
-        && (!currentPassword || !verifyPbkdf2Password(currentPassword, credential.passwordHash)))
+      || !currentPassword
+      || !verifyPbkdf2Password(currentPassword, credential.passwordHash)
     ) {
       return res.status(401).json({success: false, error: 'Mevcut şifre geçersiz.'});
     }
@@ -520,7 +536,12 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     })});
   } catch (error) {
     if (action === 'login' || action === 'change-password' || error instanceof SupabaseAuthRepositoryError) {
-      return res.status(503).json({success: false, error: 'Kimlik doğrulama servisi kullanılamıyor.'});
+      return res.status(503).json({
+        success: false,
+        error: action === 'reset-password'
+          ? 'Parola sıfırlama servisi kullanılamıyor.'
+          : 'Kimlik doğrulama servisi kullanılamıyor.',
+      });
     }
     return res.status(503).json({
       success: false,

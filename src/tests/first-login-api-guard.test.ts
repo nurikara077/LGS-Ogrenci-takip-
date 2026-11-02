@@ -122,7 +122,11 @@ describe('server-side first-login API guard', () => {
     await authHandler({
       method: 'POST',
       headers: {cookie},
-      body: {action: 'change-password', newPassword: 'user-selected-password'},
+      body: {
+        action: 'change-password',
+        currentPassword: 'temporary-password',
+        newPassword: 'user-selected-password',
+      },
     }, changed);
     expect(changed.statusCode).toBe(200);
     expect(changed.body).toMatchObject({success: true, user: {id: userId, mustChangePassword: false}});

@@ -51,6 +51,7 @@ type ResponseMock = {
   statusCode?: number;
   body?: unknown;
   cookie?: string;
+  headers: Record<string, string>;
   status: (code: number) => ResponseMock;
   json: (body: unknown) => ResponseMock;
   setHeader: (name: string, value: string) => void;
@@ -58,9 +59,13 @@ type ResponseMock = {
 
 function response(): ResponseMock {
   const result: ResponseMock = {
+    headers: {},
     status(code) { this.statusCode = code; return this; },
     json(body) { this.body = body; return this; },
-    setHeader(_name, value) { this.cookie = value; },
+    setHeader(name, value) {
+      this.headers[name.toLowerCase()] = value;
+      if (name.toLowerCase() === 'set-cookie') this.cookie = value;
+    },
   };
   return result;
 }
@@ -147,6 +152,7 @@ beforeEach(() => {
       classId: 'class-1',
       studentNumber: '123',
     },
+    initialPassword: 'unique-student-temporary-password',
   });
   findAuthCredentialByUserId.mockResolvedValue({
     userId: 'admin-1',
@@ -172,7 +178,7 @@ afterEach(() => {
 });
 
 describe('/api/auth Supabase user writes', () => {
-  it('routes create-student through the authenticated server flow and excludes credentials from the response', async () => {
+  it('routes create-student through the authenticated server flow and returns only its temporary password', async () => {
     const fetchMock = vi.fn();
     vi.stubGlobal('fetch', fetchMock);
 
@@ -208,6 +214,7 @@ describe('/api/auth Supabase user writes', () => {
       success: true,
       user: {id: 'user-student-1', mustChangePassword: true},
       studentProfile: {id: 'sp-student-1', userId: 'user-student-1'},
+      initialPassword: 'unique-student-temporary-password',
     });
     expect(JSON.stringify(result.body)).not.toMatch(/password_?hash|pbkdf2/i);
     expect(fetchMock).not.toHaveBeenCalled();
@@ -262,6 +269,13 @@ describe('/api/auth Supabase user writes', () => {
       created: true,
       user: {id: 'student-1', mustChangePassword: true},
     });
+    const temporaryPassword = (result.body as {initialPassword: string}).initialPassword;
+    expect(temporaryPassword).toMatch(/^[A-Za-z0-9_-]{32}$/);
+    expect(temporaryPassword).not.toBe('12345');
+    expect(verifyPbkdf2Password(
+      temporaryPassword,
+      String(createAuthUserWithCredential.mock.calls[0]?.[1]),
+    )).toBe(true);
     expect(JSON.stringify(result.body)).not.toMatch(/password_?hash/i);
     expect(fetchMock).not.toHaveBeenCalled();
   });
@@ -324,6 +338,68 @@ describe('/api/auth Supabase user writes', () => {
     );
   });
 
+  it.each([
+    ['student', adminUser({id: 'student-target', role: 'STUDENT', organizationId: 'org-server'})],
+    ['teacher', teacherUser({id: 'teacher-target', organizationId: 'org-server'})],
+  ])('lets an active same-tenant admin reset a %s with a one-time password', async (_role, target) => {
+    findAuthUserById.mockImplementation(async (userId: string) =>
+      userId === 'admin-1' ? adminUser() : userId === target.id ? target : null);
+    findAuthCredentialByUserId.mockImplementation(async (userId: string) => ({
+      userId,
+      passwordHash: hashPbkdf2Password('previous-password'),
+      mustChangePassword: false,
+    }));
+
+    const result = await authenticatedRequest({
+      action: 'reset-password',
+      targetUserId: target.id,
+      id: 'foreign-actor-id',
+    });
+    const temporaryPassword = (result.body as {temporaryPassword: string}).temporaryPassword;
+
+    expect(result.statusCode).toBe(200);
+    expect(result.headers['cache-control']).toBe('no-store');
+    expect(temporaryPassword).toMatch(/^[A-Za-z0-9_-]{32}$/);
+    expect(updateAuthCredentialByUserId).toHaveBeenCalledOnce();
+    const [updatedUserId, updates] = updateAuthCredentialByUserId.mock.calls[0] as [
+      string,
+      {passwordHash: string; mustChangePassword: boolean},
+    ];
+    expect(updatedUserId).toBe(target.id);
+    expect(updates.mustChangePassword).toBe(true);
+    expect(verifyPbkdf2Password(temporaryPassword, updates.passwordHash)).toBe(true);
+    expect(JSON.stringify(result.body)).not.toMatch(/password_?hash|pbkdf2/i);
+  });
+
+  it('rejects password resets initiated by teachers', async () => {
+    const teacher = teacherUser({organizationId: 'org-server'});
+    findAuthUserById.mockResolvedValue(teacher);
+
+    const result = await authenticatedRequest({
+      action: 'reset-password',
+      targetUserId: 'student-1',
+    }, teacher.id);
+
+    expect(result.statusCode).toBe(403);
+    expect(updateAuthCredentialByUserId).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['a user from another organization', teacherUser({id: 'foreign-teacher', organizationId: 'foreign-org'})],
+    ['an administrator account', adminUser({id: 'other-admin', organizationId: 'org-server'})],
+  ])('does not let an admin reset %s', async (_description, target) => {
+    findAuthUserById.mockImplementation(async (userId: string) =>
+      userId === 'admin-1' ? adminUser() : userId === target.id ? target : null);
+
+    const result = await authenticatedRequest({
+      action: 'reset-password',
+      targetUserId: target.id,
+    });
+
+    expect(result.statusCode).toBe(404);
+    expect(updateAuthCredentialByUserId).not.toHaveBeenCalled();
+  });
+
   it('changes only the authenticated user password and clears must_change_password', async () => {
     const fetchMock = vi.fn();
     vi.stubGlobal('fetch', fetchMock);
@@ -377,6 +453,7 @@ describe('/api/auth Supabase user writes', () => {
 
     const changed = await requestWithSessionCookie({
       action: 'change-password',
+      currentPassword: temporaryPassword,
       newPassword,
     }, cookie!);
 
@@ -418,8 +495,8 @@ describe('/api/auth Supabase user writes', () => {
     const cookie = sessionCookie(teacher.id);
 
     const results = await Promise.all([
-      requestWithSessionCookie({action: 'change-password', newPassword: firstNewPassword}, cookie),
-      requestWithSessionCookie({action: 'change-password', newPassword: secondNewPassword}, cookie),
+      requestWithSessionCookie({action: 'change-password', currentPassword: temporaryPassword, newPassword: firstNewPassword}, cookie),
+      requestWithSessionCookie({action: 'change-password', currentPassword: temporaryPassword, newPassword: secondNewPassword}, cookie),
     ]);
 
     expect(results.filter((result) => result.statusCode === 200)).toHaveLength(1);
@@ -444,12 +521,32 @@ describe('/api/auth Supabase user writes', () => {
 
     const result = await authenticatedRequest({
       action: 'change-password',
+      currentPassword: 'temporary-password',
       newPassword: 'selected-new-password',
     }, teacher.id);
 
     expect(result.statusCode).toBe(409);
     expect(result.body).toEqual({success: false, error: 'Password change is no longer available.'});
     expect(updateAuthCredentialByUserId).not.toHaveBeenCalled();
+  });
+
+  it('rejects a forced password change without the correct temporary password', async () => {
+    const teacher = teacherUser();
+    findAuthUserById.mockResolvedValue(teacher);
+    findAuthCredentialByUserId.mockResolvedValue({
+      userId: teacher.id,
+      passwordHash: hashPbkdf2Password('temporary-password'),
+      mustChangePassword: true,
+    });
+
+    const result = await authenticatedRequest({
+      action: 'change-password',
+      currentPassword: 'wrong-temporary-password',
+      newPassword: 'selected-new-password',
+    }, teacher.id);
+
+    expect(result.statusCode).toBe(401);
+    expect(updateForcedChangeAuthCredentialByUserId).not.toHaveBeenCalled();
   });
 
   it('returns a generic error when a forced password change fails internally', async () => {
@@ -464,6 +561,7 @@ describe('/api/auth Supabase user writes', () => {
 
     const result = await authenticatedRequest({
       action: 'change-password',
+      currentPassword: 'temporary-password',
       newPassword: 'selected-new-password',
     }, teacher.id);
 

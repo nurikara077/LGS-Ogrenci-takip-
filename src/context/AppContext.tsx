@@ -124,7 +124,8 @@ interface AppContextType {
   hasSessionPreview: boolean;
   currentUser: User;
   login: (email: string, password?: string, userId?: string, rememberMe?: boolean) => Promise<{ success: boolean; message?: string; mustChangePassword?: boolean }>;
-  changePassword: (newPassword: string) => Promise<{ success: boolean; message?: string }>;
+  changePassword: (newPassword: string, currentPassword: string) => Promise<{ success: boolean; message?: string }>;
+  resetUserPassword: (userId: string) => Promise<string>;
   logout: () => void;
   switchUser: (userId: string) => void;
   users: User[];
@@ -1085,6 +1086,8 @@ type ApiPayload = {
   success?: boolean;
   error?: string;
   user?: User;
+  initialPassword?: string;
+  temporaryPassword?: string;
   studentProfile?: StudentProfile;
   relation?: TeacherStudentRelation;
   created?: boolean;
@@ -2043,20 +2046,22 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     studentNumber?: string;
     notes?: string;
     isIndependent: boolean;
-  }): Promise<{user: User; studentProfile: StudentProfile; relation?: TeacherStudentRelation}> {
+  }): Promise<{user: User; studentProfile: StudentProfile; relation?: TeacherStudentRelation; initialPassword: string}> {
     const response = await fetch('/api/auth', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({action: 'create-student', ...input}),
     });
     const payload = await readApiPayload(response);
-    if (!response.ok || payload.success !== true || !payload.user || !payload.studentProfile) {
+    if (!response.ok || payload.success !== true || !payload.user || !payload.studentProfile
+      || typeof payload.initialPassword !== 'string') {
       throw new Error(payload.error || 'Öğrenci Supabase kayıtları oluşturulamadı.');
     }
     return {
       user: payload.user,
       studentProfile: payload.studentProfile,
       relation: payload.relation,
+      initialPassword: payload.initialPassword,
     };
   }
 
@@ -2143,7 +2148,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       return {
         ...newProfile,
         generatedEmail: newUser.email,
-        initialPassword: '12345',
+        initialPassword: created.initialPassword,
       };
     } catch (error: unknown) {
       const message = error instanceof Error ? error.message : 'Öğrenci Supabase kayıtlarına yazılamadı.';
@@ -2195,12 +2200,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       const result = await callSupabaseWrite('supabase-teacher-create', {
         email: newUser.email,
         fullName,
-        initialPassword: '12345',
         branchSubjectId: profile.branchSubjectId,
       });
       const persistedProfile = result.teacher as TeacherProfile;
       const persistedUser = result.user as User;
-      if (!persistedProfile || !persistedUser) throw new Error('Supabase öğretmen yanıtı geçersiz.');
+      if (!persistedProfile || !persistedUser || typeof result.initialPassword !== 'string') {
+        throw new Error('Supabase öğretmen yanıtı geçersiz.');
+      }
       Object.assign(profile, persistedProfile);
       newUser = persistedUser;
       setUsers((prev) => upsertAuthenticatedUser(prev, newUser));
@@ -2210,7 +2216,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       return {
         ...profile,
         generatedEmail: newUser.email,
-        initialPassword: '12345',
+        initialPassword: result.initialPassword,
       };
     } catch (error: unknown) {
       const message = error instanceof Error && !/is not a function/i.test(error.message)
@@ -4630,7 +4636,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return { success: true, mustChangePassword: authenticatedUser.mustChangePassword };
   };
 
-  const changePassword = async (newPassword: string, currentPassword?: string): Promise<{ success: boolean; message?: string }> => {
+  const changePassword = async (newPassword: string, currentPassword: string): Promise<{ success: boolean; message?: string }> => {
     if (!currentUser) {
       return { success: false, message: 'Aktif kullanıcı oturumu bulunamadı.' };
     }
@@ -4670,6 +4676,35 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         message: error instanceof Error ? error.message : 'Şifre değiştirme servisine ulaşılamadı.',
       };
     }
+  };
+
+  const resetUserPassword = async (userId: string): Promise<string> => {
+    if (currentUser.role !== 'INSTITUTE_ADMIN') {
+      throw new Error('Yalnızca kurum yöneticisi kullanıcı parolasını sıfırlayabilir.');
+    }
+    const targetUserId = userId.trim();
+    if (!targetUserId) throw new Error('Hedef kullanıcı zorunludur.');
+
+    const response = await fetch('/api/auth', {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({action: 'reset-password', targetUserId}),
+    });
+    const payload = await readApiPayload(response);
+    if (
+      !response.ok
+      || payload.success !== true
+      || typeof payload.temporaryPassword !== 'string'
+      || !/^[A-Za-z0-9_-]{32}$/.test(payload.temporaryPassword)
+    ) {
+      throw new Error(payload.error || 'Parola sıfırlanamadı.');
+    }
+
+    setUsers((previous) => previous.map((user) => user.id === targetUserId
+      ? {...user, mustChangePassword: true}
+      : user));
+    return payload.temporaryPassword;
   };
 
   const logout = () => {
@@ -5395,6 +5430,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         currentUser,
         login,
         changePassword,
+        resetUserPassword,
         logout,
         switchUser,
         users,

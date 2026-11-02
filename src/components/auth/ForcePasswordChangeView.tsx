@@ -4,6 +4,7 @@ import { KeyRound, ShieldAlert, Check, Eye, EyeOff, LogOut, ArrowRight } from 'l
 
 export const ForcePasswordChangeView: React.FC = () => {
   const { currentUser, changePassword, logout } = useApp();
+  const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [showNewPassword, setShowNewPassword] = useState(false);
@@ -19,6 +20,12 @@ export const ForcePasswordChangeView: React.FC = () => {
 
     const trimmedNew = newPassword.trim();
     const trimmedConfirm = confirmPassword.trim();
+    const trimmedCurrent = currentPassword;
+
+    if (!trimmedCurrent) {
+      setError('Lütfen mevcut başlangıç şifrenizi girin.');
+      return;
+    }
 
     if (!trimmedNew) {
       setError('Lütfen yeni bir şifre belirleyin.');
@@ -30,11 +37,6 @@ export const ForcePasswordChangeView: React.FC = () => {
       return;
     }
 
-    if (trimmedNew === '12345') {
-      setError('Yeni şifreniz başlangıç şifresi (12345) ile aynı olamaz.');
-      return;
-    }
-
     if (trimmedNew !== trimmedConfirm) {
       setError('Girdiğiniz şifreler birbiriyle eşleşmiyor. Lütfen kontrol edin.');
       return;
@@ -42,7 +44,7 @@ export const ForcePasswordChangeView: React.FC = () => {
 
     setIsSubmitting(true);
     try {
-      const result = await changePassword(trimmedNew);
+      const result = await changePassword(trimmedNew, trimmedCurrent);
       if (!result.success) {
         setError(result.message || 'Şifre güncellenirken bir hata oluştu.');
       } else {
@@ -66,7 +68,7 @@ export const ForcePasswordChangeView: React.FC = () => {
           </div>
           <h1 className="break-words text-2xl font-bold text-slate-900 tracking-tight">İlk Giriş: Şifre Değiştirme Zorunludur</h1>
           <p className="break-words text-xs text-slate-500 leading-relaxed max-w-xs mx-auto">
-            Sayın <strong className="text-slate-800">{currentUser?.fullName}</strong>, hesabınızın güvenliği için başlangıç şifrenizi (12345) güncellemeniz gerekmektedir.
+            Sayın <strong className="text-slate-800">{currentUser?.fullName}</strong>, ilk girişte size verilen geçici şifreyi yeni bir şifreyle değiştirmeniz gerekmektedir.
           </p>
           <div className="inline-block max-w-full break-all px-3 py-1 bg-slate-100 rounded-full text-[11px] font-medium text-slate-600 border border-slate-200">
             {currentUser?.email}
@@ -91,6 +93,18 @@ export const ForcePasswordChangeView: React.FC = () => {
 
         {/* Form */}
         <form onSubmit={handleSubmit} className="space-y-4">
+          <div>
+            <label htmlFor="current-password" className="block text-xs font-semibold text-slate-700 mb-1.5">Mevcut Geçici Şifre</label>
+            <input
+              id="current-password"
+              type="password"
+              required
+              value={currentPassword}
+              onChange={(e) => setCurrentPassword(e.target.value)}
+              autoComplete="current-password"
+              className="w-full min-w-0 px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-600 focus:border-transparent transition-all"
+            />
+          </div>
           <div>
             <label htmlFor="new-password" className="block text-xs font-semibold text-slate-700 mb-1.5">Yeni Şifre</label>
             <div className="relative">

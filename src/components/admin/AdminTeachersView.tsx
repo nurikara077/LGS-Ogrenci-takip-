@@ -65,6 +65,7 @@ export const AdminTeachersView: React.FC<AdminTeachersViewProps> = ({ onSelectTe
     teacherStudentRelations,
     addTeacher,
     archiveTeacher,
+    resetUserPassword,
     refreshArchivedTeachers,
     reactivateTeacher,
     assignTeacherToClass,
@@ -106,8 +107,11 @@ export const AdminTeachersView: React.FC<AdminTeachersViewProps> = ({ onSelectTe
     name: string;
     email: string;
     initialPassword: string;
+    isReset?: boolean;
   } | null>(null);
   const [copiedField, setCopiedField] = useState<string | null>(null);
+  const [resettingUserId, setResettingUserId] = useState<string | null>(null);
+  const [passwordResetError, setPasswordResetError] = useState('');
   const saveButton = teacherSaveButtonState(isSavingTeacher);
 
   useEffect(() => {
@@ -225,6 +229,25 @@ export const AdminTeachersView: React.FC<AdminTeachersViewProps> = ({ onSelectTe
     }
   };
 
+  const handleResetPassword = async (userId: string, fullName: string, emailAddress: string) => {
+    if (currentUser.role !== 'INSTITUTE_ADMIN') return;
+    setPasswordResetError('');
+    setResettingUserId(userId);
+    try {
+      const temporaryPassword = await resetUserPassword(userId);
+      setCreatedAccountInfo({
+        name: fullName,
+        email: emailAddress,
+        initialPassword: temporaryPassword,
+        isReset: true,
+      });
+    } catch (error: unknown) {
+      setPasswordResetError(error instanceof Error ? error.message : 'Öğretmen parolası sıfırlanamadı.');
+    } finally {
+      setResettingUserId(null);
+    }
+  };
+
   const handleAddSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setFormError('');
@@ -257,7 +280,7 @@ export const AdminTeachersView: React.FC<AdminTeachersViewProps> = ({ onSelectTe
       setCreatedAccountInfo({
         name: `${firstName.trim()} ${lastName.trim()}`,
         email: created.generatedEmail || '',
-        initialPassword: created.initialPassword || '12345',
+        initialPassword: created.initialPassword,
       });
       setSuccessToast(`Öğretmen oluşturuldu. E-posta: ${created.generatedEmail || ''}`);
       setTimeout(() => setSuccessToast(''), 6000);
@@ -481,6 +504,11 @@ export const AdminTeachersView: React.FC<AdminTeachersViewProps> = ({ onSelectTe
           {archivedTeacherError}
         </div>
       )}
+      {passwordResetError && (
+        <div role="alert" className="p-3 bg-rose-50 border border-rose-200 rounded-xl text-sm text-rose-700">
+          {passwordResetError}
+        </div>
+      )}
 
       {/* Teachers Table / Grid */}
       {teacherListMode === 'active' || currentUser.role !== 'INSTITUTE_ADMIN' ? (
@@ -571,6 +599,19 @@ export const AdminTeachersView: React.FC<AdminTeachersViewProps> = ({ onSelectTe
                           : <Users className="w-3 h-3" />}
                         <span>{openingAssignments[tp.id] === 'student' ? 'Açılıyor...' : 'Öğrenci Ata'}</span>
                       </button>
+                      {currentUser.role === 'INSTITUTE_ADMIN' && (
+                        <button
+                          type="button"
+                          disabled={resettingUserId === user.id || !user.isActive}
+                          onClick={() => void handleResetPassword(user.id, user.fullName, user.email)}
+                          className="col-span-2 inline-flex items-center justify-center gap-1 px-2.5 py-2 rounded-lg text-xs font-semibold text-amber-800 hover:bg-amber-50 disabled:opacity-50 border border-amber-200 transition-colors"
+                        >
+                          {resettingUserId === user.id
+                            ? <Loader2 className="w-3 h-3 animate-spin" />
+                            : <KeyRound className="w-3 h-3" />}
+                          <span>{resettingUserId === user.id ? 'Sıfırlanıyor...' : 'Parolayı Sıfırla'}</span>
+                        </button>
+                      )}
                       {currentUser.role === 'INSTITUTE_ADMIN' && (
                         <button
                           type="button"
@@ -682,6 +723,19 @@ export const AdminTeachersView: React.FC<AdminTeachersViewProps> = ({ onSelectTe
                             : <Users className="w-3 h-3" />}
                           <span>{openingAssignments[tp.id] === 'student' ? 'Açılıyor...' : 'Öğrenci Ata'}</span>
                         </button>
+                        {currentUser.role === 'INSTITUTE_ADMIN' && (
+                          <button
+                            type="button"
+                            disabled={resettingUserId === user.id || !user.isActive}
+                            onClick={() => void handleResetPassword(user.id, user.fullName, user.email)}
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 ml-1 rounded-lg text-xs font-semibold text-amber-800 hover:bg-amber-50 disabled:opacity-50 border border-amber-200 transition-colors"
+                          >
+                            {resettingUserId === user.id
+                              ? <Loader2 className="w-3 h-3 animate-spin" />
+                              : <KeyRound className="w-3 h-3" />}
+                            <span>{resettingUserId === user.id ? 'Sıfırlanıyor...' : 'Parolayı Sıfırla'}</span>
+                          </button>
+                        )}
                         {currentUser.role === 'INSTITUTE_ADMIN' && (
                           <button
                             type="button"
@@ -1010,8 +1064,14 @@ export const AdminTeachersView: React.FC<AdminTeachersViewProps> = ({ onSelectTe
                 <Check className="w-5 h-5" />
               </div>
               <div>
-                <h3 className="text-base font-bold text-slate-900">Öğretmen Başarıyla Oluşturuldu</h3>
-                <p className="text-xs text-slate-500">{createdAccountInfo.name} kuruma eklendi.</p>
+                <h3 className="text-base font-bold text-slate-900">
+                  {createdAccountInfo.isReset ? 'Öğretmen Parolası Sıfırlandı' : 'Öğretmen Başarıyla Oluşturuldu'}
+                </h3>
+                <p className="text-xs text-slate-500">
+                  {createdAccountInfo.isReset
+                    ? `${createdAccountInfo.name} için yeni geçici parola oluşturuldu.`
+                    : `${createdAccountInfo.name} kuruma eklendi.`}
+                </p>
               </div>
             </div>
 
@@ -1035,7 +1095,7 @@ export const AdminTeachersView: React.FC<AdminTeachersViewProps> = ({ onSelectTe
 
               <div>
                 <div className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider mb-1">
-                  Başlangıç Şifresi
+                  {createdAccountInfo.isReset ? 'Geçici Parola' : 'Başlangıç Şifresi'}
                 </div>
                 <div className="flex items-center justify-between bg-white px-3 py-2 rounded-lg border border-slate-200 text-sm font-medium text-slate-900">
                   <span className="select-all font-mono text-xs">{createdAccountInfo.initialPassword}</span>
@@ -1054,7 +1114,7 @@ export const AdminTeachersView: React.FC<AdminTeachersViewProps> = ({ onSelectTe
             <div className="bg-amber-50 border border-amber-200 text-amber-800 text-xs px-3.5 py-2.5 rounded-xl flex items-start gap-2">
               <KeyRound className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
               <div className="leading-snug">
-                İlk girişte öğretmenden şifresini değiştirmesi istenecektir.
+                İlk girişte öğretmenden parolasını değiştirmesi istenecektir.
               </div>
             </div>
 

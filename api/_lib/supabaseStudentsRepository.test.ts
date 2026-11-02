@@ -199,7 +199,9 @@ describe('Supabase student creation repository', () => {
       .toMatchObject({user_id: userId, must_change_password: true});
     const credentialInsert = calls.find((call) => call.table === 'auth_credentials' && call.method === 'insert')?.args[0] as
       {password_hash: string};
-    expect(verifyPbkdf2Password('12345', credentialInsert.password_hash)).toBe(true);
+    expect(result.initialPassword).toMatch(/^[A-Za-z0-9_-]{32}$/);
+    expect(result.initialPassword).not.toBe('12345');
+    expect(verifyPbkdf2Password(result.initialPassword, credentialInsert.password_hash)).toBe(true);
     expect(JSON.stringify(result)).not.toContain(credentialInsert.password_hash);
   });
 
