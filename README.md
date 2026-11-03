@@ -98,6 +98,12 @@ mevcut oturumlar sürüm sonrasında yeniden giriş gerektirecektir.
 
 `202611030001_auth_credential_uniqueness.sql`, eşzamanlı parola sıfırlama
 isteklerinde her kullanıcı için tek kimlik bilgisi satırı olmasını sağlar.
+Migration, `auth_credentials` tablosunun beklenen tablo türünde olmasını,
+`user_id` kolonunun mevcut ve NOT NULL olmasını, NULL/yinelenen kayıt
+bulunmamasını doğrular. Aynı isimdeki indeks varsa hedef tabloyu, tek anahtar
+kolonunu, `user_id` oluşunu, btree ve unique/valid durumunu doğrular; farklı
+bir nesne veya indeks şekli bulursa hata verir. Bu kontroller geçmeden migration
+indeksi oluşturmaz.
 Migration Production'da bu değişiklik kapsamında çalıştırılmamıştır. Önce
 Production veritabanında yetkili, salt-okunur bir bağlantı ile `public` şeması,
 tablo/kolonlar, mevcut `user_id` unique constraint/index, RLS/grant durumu ve
@@ -133,8 +139,8 @@ WHERE schemaname = 'public'
   AND tablename = 'auth_credentials';
 ```
 
-Tablo/kolon beklenenden farklıysa, `user_id` NULL ise, yinelenen kayıt varsa,
-yetim kimlik bilgisi varsa veya unique index/constraint tanımı belirsizse
+Tablo/kolon beklenenden farklıysa, `user_id` nullable/NULL ise, yinelenen
+kayıt varsa, yetim kimlik bilgisi varsa veya unique index/constraint tanımı belirsizse
 **durun**. Yinelenen veya yetim kayıtları otomatik silmeyin/birleştirmeyin;
 salt-okunur bulguları veri sorumlusu ve güvenlik sahibiyle inceleyip ayrı bir
 veri uzlaştırma planını onaylatın. RLS ve erişim yetkilerinin uygulamanın

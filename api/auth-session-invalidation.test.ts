@@ -147,6 +147,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.useRealTimers();
   vi.unstubAllEnvs();
 });
 
@@ -280,6 +281,53 @@ describe('credential-bound authentication sessions', () => {
     expect(login.statusCode).toBe(503);
     expect(login.headers['Set-Cookie']).toBeUndefined();
     expect(state.users.get(legacyUser.id)?.isActive).toBe(true);
+  });
+
+  it('fails closed when the transition start is not a real UTC date', async () => {
+    const legacyUser = user('legacy-student', 'STUDENT');
+    state.users.set(legacyUser.id, legacyUser);
+    setCredential(legacyUser.id, '12345');
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-01-01T00:00:00.000Z'));
+
+    for (const invalidStart of [
+      '2025-02-31T00:00:00Z',
+      '2025-13-01T00:00:00Z',
+      '2025-01-01T24:00:00Z',
+      '2025-01-01T00:00:00+00:00',
+      '2026-01-02T00:00:00Z',
+    ]) {
+      vi.stubEnv('LEGACY_SHARED_PASSWORD_TRANSITION_START_AT', invalidStart);
+
+      const login = await authRequest({email: legacyUser.email, password: '12345'});
+
+      expect(login.statusCode, invalidStart).toBe(503);
+      expect(login.headers['Set-Cookie'], invalidStart).toBeUndefined();
+    }
+  });
+
+  it('applies the 60-day window at exact start and cutoff boundaries', async () => {
+    const legacyUser = user('legacy-student', 'STUDENT');
+    state.users.set(legacyUser.id, legacyUser);
+    const startTime = Date.parse('2026-01-01T00:00:00.000Z');
+    const durationMs = 60 * 24 * 60 * 60 * 1000;
+    vi.useFakeTimers();
+    vi.stubEnv('LEGACY_SHARED_PASSWORD_TRANSITION_START_AT', '2026-01-01T00:00:00.000Z');
+
+    for (const [now, expectedStatus] of [
+      [startTime, 200],
+      [startTime + durationMs - 1, 200],
+      [startTime + durationMs, 401],
+      [startTime + durationMs + 1, 401],
+    ]) {
+      vi.setSystemTime(now);
+      setCredential(legacyUser.id, '12345');
+
+      const login = await authRequest({email: legacyUser.email, password: '12345'});
+
+      expect(login.statusCode, new Date(now).toISOString()).toBe(expectedStatus);
+      if (expectedStatus === 401) expect(login.headers['Set-Cookie']).toBeUndefined();
+    }
   });
 
   it('returns only an active same-tenant student/teacher count to administrators', async () => {

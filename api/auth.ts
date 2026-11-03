@@ -153,11 +153,15 @@ async function resetCredentialWithRetry(userId: string, passwordHash: string) {
 
 function legacyPasswordTransitionState(now = Date.now()): 'active' | 'expired' | 'misconfigured' {
   const startedAt = process.env.LEGACY_SHARED_PASSWORD_TRANSITION_START_AT;
-  if (!startedAt || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?Z$/.test(startedAt)) {
-    return 'misconfigured';
-  }
+  const match = startedAt?.match(/^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2})(?:\.(\d{1,3}))?Z$/);
+  if (!match) return 'misconfigured';
   const startTime = Date.parse(startedAt);
-  if (!Number.isFinite(startTime) || startTime > now) return 'misconfigured';
+  const normalizedFraction = (match[2] ?? '').padEnd(3, '0');
+  if (
+    !Number.isFinite(startTime)
+    || new Date(startTime).toISOString() !== `${match[1]}.${normalizedFraction}Z`
+    || startTime > now
+  ) return 'misconfigured';
   return now < startTime + LEGACY_PASSWORD_TRANSITION_DURATION_MS ? 'active' : 'expired';
 }
 
