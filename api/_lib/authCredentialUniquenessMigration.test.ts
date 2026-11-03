@@ -31,6 +31,9 @@ describe('auth credential uniqueness migration safeguards', () => {
     expect(migration).toContain('existing_index.has_no_predicate is distinct from true');
     expect(migration).toContain('existing_index.has_no_expressions is distinct from true');
     expect(migration).toContain("existing_index.amname is distinct from 'btree'");
+    expect(migration).toContain('index_metadata.indkey[0] = user_id_attnum');
+    expect(migration).toContain('into has_user_id_unique_index');
+    expect(migration).toContain('if not has_user_id_unique_index then');
     expect(migration).toContain('create unique index auth_credentials_user_id_key on public.auth_credentials (user_id)');
     expect(migration).not.toContain('if not exists');
   });

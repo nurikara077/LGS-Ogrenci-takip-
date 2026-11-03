@@ -100,7 +100,9 @@ mevcut oturumlar sürüm sonrasında yeniden giriş gerektirecektir.
 isteklerinde her kullanıcı için tek kimlik bilgisi satırı olmasını sağlar.
 Migration, `auth_credentials` tablosunun beklenen tablo türünde olmasını,
 `user_id` kolonunun mevcut ve NOT NULL olmasını, NULL/yinelenen kayıt
-bulunmamasını doğrular. Aynı isimdeki indeks varsa hedef tabloyu, tek anahtar
+bulunmamasını doğrular. `user_id` zaten aynı sütunu tek başına kapsayan geçerli
+unique btree indeksiyle (örneğin `PRIMARY KEY (user_id)`) korunuyorsa ikinci,
+gereksiz indeks oluşturmaz. Aynı isimdeki indeks varsa hedef tabloyu, tek anahtar
 kolonunu, `user_id` oluşunu, btree ve unique/valid durumunu doğrular; farklı
 bir nesne veya indeks şekli bulursa hata verir. Bu kontroller geçmeden migration
 indeksi oluşturmaz.
@@ -149,8 +151,9 @@ sunucu-tarafı auth repository erişimiyle uyumlu olduğunu doğrulayın.
 Güvenli uygulama sırası: (1) onaylı yedekleme/PITR ve geri yükleme yolunu teyit
 edin; (2) migration'ı yalnızca izole Preview/test veritabanında deneyin; (3)
 Production ön kontrolleri temiz ve değişiklik penceresi onaylıysa, migration'ı
-bir kez uygulayın ve `auth_credentials_user_id_key` indeksinin unique olduğunu
-salt-okunur katalog sorgusuyla doğrulayın; (4) uygulama ortam değişkenlerini
+bir kez uygulayın ve `user_id` için tek sütunlu unique btree korumasının
+bulunduğunu (mevcut primary key dahil) salt-okunur katalog sorgusuyla doğrulayın;
+(4) uygulama ortam değişkenlerini
 doğrulayın ve güvenli sürümü yayınlayın; (5) sentetik hesapla reset, oturum
 iptali ve ilk giriş/parola değişikliği akışlarını doğrulayın. Hata olursa yeni
 hesap/parola yazmayın ve tekrar çalıştırmadan önce migration durumunu ve

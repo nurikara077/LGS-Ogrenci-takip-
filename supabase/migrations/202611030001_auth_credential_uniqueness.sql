@@ -2,8 +2,10 @@ DO $migration$
 DECLARE
   credential_table_oid oid;
   credential_table_kind "char";
+  user_id_attnum smallint;
   user_id_not_null boolean;
   existing_index record;
+  has_user_id_unique_index boolean;
 BEGIN
   credential_table_oid := to_regclass('public.auth_credentials');
   IF credential_table_oid IS NULL THEN
@@ -19,8 +21,8 @@ BEGIN
     RAISE EXCEPTION 'public.auth_credentials must be an ordinary table';
   END IF;
 
-  SELECT attnotnull
-  INTO user_id_not_null
+  SELECT attnum, attnotnull
+  INTO user_id_attnum, user_id_not_null
   FROM pg_attribute
   WHERE attrelid = credential_table_oid
     AND attname = 'user_id'
@@ -95,7 +97,30 @@ BEGIN
     THEN
       RAISE EXCEPTION 'public.auth_credentials_user_id_key exists but is not the expected unique index on public.auth_credentials(user_id)';
     END IF;
-  ELSE
+  END IF;
+
+  SELECT EXISTS (
+    SELECT 1
+    FROM pg_index AS index_metadata
+    JOIN pg_class AS index_relation
+      ON index_relation.oid = index_metadata.indexrelid
+    JOIN pg_am AS access_method
+      ON access_method.oid = index_relation.relam
+    WHERE index_metadata.indrelid = credential_table_oid
+      AND index_metadata.indisunique
+      AND index_metadata.indisvalid
+      AND index_metadata.indisready
+      AND index_metadata.indislive
+      AND index_metadata.indnkeyatts = 1
+      AND index_metadata.indnatts = 1
+      AND index_metadata.indkey[0] = user_id_attnum
+      AND index_metadata.indpred IS NULL
+      AND index_metadata.indexprs IS NULL
+      AND access_method.amname = 'btree'
+  )
+  INTO has_user_id_unique_index;
+
+  IF NOT has_user_id_unique_index THEN
     EXECUTE 'CREATE UNIQUE INDEX auth_credentials_user_id_key ON public.auth_credentials (user_id)';
   END IF;
 END;
