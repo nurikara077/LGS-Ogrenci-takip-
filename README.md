@@ -69,6 +69,98 @@ repository and do not store the plaintext password in source
 code, README, or `.env.example`. The frontend authenticates through `/api/auth`;
 it does not verify or persist the password itself.
 
+### Paylaşılan başlangıç parolasından güvenli geçiş
+
+`12345` parolası yalnızca 60 günlük geçiş penceresinde kabul edilir. Güvenli
+sürümün Production'a alınacağı UTC zamanı `LEGACY_SHARED_PASSWORD_TRANSITION_START_AT`
+sunucu ortam değişkenine ISO 8601 biçiminde (ör. `YYYY-MM-DDTHH:mm:ss.sssZ`)
+ayarlayın. Sunucu bu başlangıçtan 60 gün sonra parolayı reddeder. Değişken
+eksik, geçersiz veya gelecekteyse `12345` ile giriş fail-closed olarak reddedilir;
+diğer parolalarla giriş ve admin parola sıfırlama akışı etkilenmez. Bu değeri
+Vercel Production ortamında dağıtım planına göre ayarlayın; sabit geçmiş tarih
+kullanmayın ve gerçek Production dağıtımı yapılmadan önce doğrulayın.
+
+Geçiş sırasında `12345` ile başarılı giriş yapan kullanıcı hemen parola
+değiştirmek zorundadır; parola değişene kadar korumalı API'lere erişemez. Yeni
+parola mevcut paroladan farklı olmalıdır. Süre sonunda ortak parola ile yeni
+girişler reddedilir; hesaplar silinmez veya devre dışı bırakılmaz. Henüz geçiş
+yapmamış aktif öğrenci/öğretmen hesaplarını kurum yöneticisi, aynı kurum sınırları
+içinde benzersiz geçici parola oluşturan parola sıfırlama akışıyla kurtarabilir.
+Bu akış kesim tarihinden sonra da çalışır.
+
+Yönetici paneli, sunucu tarafında doğrulanmış ortak başlangıç parolası kullanan
+aktif öğrenci ve öğretmen hesaplarının yalnızca sayısını gösterir; kullanıcı
+kimliği, parola veya hash döndürmez. Bu sayıyı geçiş boyunca izleyin; Production
+dağıtımından önce etkilenen hesap sahiplerine tarih ve kurtarma yolunu bildirin.
+Geçici parolaları günlüklerde veya ortak kanallarda yayımlamayın; kullanıcıya
+güvenli biçimde iletin. Yeni kimlik bilgisine bağlı oturum çerezleri nedeniyle
+mevcut oturumlar sürüm sonrasında yeniden giriş gerektirecektir.
+
+`202611030001_auth_credential_uniqueness.sql`, eşzamanlı parola sıfırlama
+isteklerinde her kullanıcı için tek kimlik bilgisi satırı olmasını sağlar.
+Migration, `auth_credentials` tablosunun beklenen tablo türünde olmasını,
+`user_id` kolonunun mevcut ve NOT NULL olmasını, NULL/yinelenen kayıt
+bulunmamasını doğrular. `user_id` zaten aynı sütunu tek başına kapsayan geçerli
+unique btree indeksiyle (örneğin `PRIMARY KEY (user_id)`) korunuyorsa ikinci,
+gereksiz indeks oluşturmaz. Aynı isimdeki indeks varsa hedef tabloyu, tek anahtar
+kolonunu, `user_id` oluşunu, btree ve unique/valid durumunu doğrular; farklı
+bir nesne veya indeks şekli bulursa hata verir. Bu kontroller geçmeden migration
+indeksi oluşturmaz.
+Migration Production'da bu değişiklik kapsamında çalıştırılmamıştır. Önce
+Production veritabanında yetkili, salt-okunur bir bağlantı ile `public` şeması,
+tablo/kolonlar, mevcut `user_id` unique constraint/index, RLS/grant durumu ve
+bağlı migration sürümlerini doğrulayın. Aşağıdaki sorgular yalnızca özet sayı
+döndürür; parola ve hash değerlerini seçmeyin:
+
+```sql
+SELECT to_regclass('public.auth_credentials') AS auth_credentials_table;
+
+SELECT
+  count(*) AS credential_rows,
+  count(*) FILTER (WHERE user_id IS NULL) AS null_user_ids,
+  count(*) FILTER (WHERE user_id IS NOT NULL) AS non_null_user_ids
+FROM public.auth_credentials;
+
+SELECT count(*) AS duplicate_user_ids
+FROM (
+  SELECT user_id
+  FROM public.auth_credentials
+  WHERE user_id IS NOT NULL
+  GROUP BY user_id
+  HAVING count(*) > 1
+) AS duplicates;
+
+SELECT count(*) AS orphan_credential_rows
+FROM public.auth_credentials AS credentials
+LEFT JOIN public.users AS users ON users.id = credentials.user_id
+WHERE users.id IS NULL;
+
+SELECT indexname, indexdef
+FROM pg_indexes
+WHERE schemaname = 'public'
+  AND tablename = 'auth_credentials';
+```
+
+Tablo/kolon beklenenden farklıysa, `user_id` nullable/NULL ise, yinelenen
+kayıt varsa, yetim kimlik bilgisi varsa veya unique index/constraint tanımı belirsizse
+**durun**. Yinelenen veya yetim kayıtları otomatik silmeyin/birleştirmeyin;
+salt-okunur bulguları veri sorumlusu ve güvenlik sahibiyle inceleyip ayrı bir
+veri uzlaştırma planını onaylatın. RLS ve erişim yetkilerinin uygulamanın
+sunucu-tarafı auth repository erişimiyle uyumlu olduğunu doğrulayın.
+
+Güvenli uygulama sırası: (1) onaylı yedekleme/PITR ve geri yükleme yolunu teyit
+edin; (2) migration'ı yalnızca izole Preview/test veritabanında deneyin; (3)
+Production ön kontrolleri temiz ve değişiklik penceresi onaylıysa, migration'ı
+bir kez uygulayın ve `user_id` için tek sütunlu unique btree korumasının
+bulunduğunu (mevcut primary key dahil) salt-okunur katalog sorgusuyla doğrulayın;
+(4) uygulama ortam değişkenlerini
+doğrulayın ve güvenli sürümü yayınlayın; (5) sentetik hesapla reset, oturum
+iptali ve ilk giriş/parola değişikliği akışlarını doğrulayın. Hata olursa yeni
+hesap/parola yazmayın ve tekrar çalıştırmadan önce migration durumunu ve
+indeksi inceleyin; indeks mevcutsa sırf geri alma amacıyla düşürmeyin, DBA
+onayıyla ileri düzeltme/restore planı izleyin. Bu sıra yalnızca plandır; bu
+çalışmada Production sorgusu, migration veya deployment yapılmaz.
+
 ## GitHub Copilot
 
 Open this repository in VS Code and install the recommended extensions when

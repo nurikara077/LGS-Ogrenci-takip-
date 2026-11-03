@@ -43,19 +43,23 @@ describe('verified session snapshot boundaries', () => {
   it('session restore never reissues a cookie that could undo concurrent logout', async () => {
     vi.stubEnv('AUTH_SESSION_SECRET', 'session-test-secret');
     let cookie = '';
-    issueSession({setHeader: (_name, value) => {cookie = value;}}, {id: 'alice'});
+    issueSession({setHeader: (_name, value) => {cookie = value;}}, {id: 'alice'}, 'alice-password-hash');
     const findUser = vi.spyOn(supabaseAuthRepository, 'findAuthUserById').mockResolvedValue({
       id: 'alice', email: 'alice@example.test', displayName: 'Alice',
       role: 'STUDENT', organizationId: 'kurum-1', isActive: true,
     });
-    const findPasswordFlag = vi.spyOn(supabaseAuthRepository, 'findMustChangePasswordByUserId').mockResolvedValue(false);
+    const findCredential = vi.spyOn(supabaseAuthRepository, 'findAuthCredentialByUserId').mockResolvedValue({
+      userId: 'alice',
+      passwordHash: 'alice-password-hash',
+      mustChangePassword: false,
+    });
     const fetchMock = vi.fn();
     vi.stubGlobal('fetch', fetchMock);
     const res = {setHeader: vi.fn(), status: vi.fn().mockReturnThis(), json: vi.fn().mockReturnThis()};
     await auth({method: 'POST', headers: {cookie}, body: {action: 'restore-session'}}, res);
     expect(res.status).toHaveBeenCalledWith(200);
     expect(findUser).toHaveBeenCalledWith('alice');
-    expect(findPasswordFlag).toHaveBeenCalledWith('alice');
+    expect(findCredential).toHaveBeenCalledWith('alice');
     expect(fetchMock).not.toHaveBeenCalled();
     expect(res.setHeader.mock.calls.some(([name]) => name === 'Set-Cookie')).toBe(false);
   });

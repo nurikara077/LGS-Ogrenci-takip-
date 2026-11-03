@@ -1,8 +1,16 @@
 ﻿import {issueSession} from '../../api/_lib/session';
+import {verifyPbkdf2Password} from '../../api/_lib/authCrypto.js';
 import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
 vi.mock('../../api/_lib/supabaseAuthRepository.js', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../api/_lib/supabaseAuthRepository.js')>();
-  return {...actual, findMustChangePasswordByUserId: async () => false};
+  return {
+    ...actual,
+    findAuthCredentialByUserId: async (userId: string) => ({
+      userId,
+      passwordHash: 'test-credential-hash',
+      mustChangePassword: false,
+    }),
+  };
 });
 import realHandler from '../../api/data';
 import {SupabaseActorAuthenticationError} from '../../api/_lib/supabaseActor.js';
@@ -2087,7 +2095,7 @@ describe('/api/data', () => {
     ['teacher-user', 'TEACHER'],
     ['student-user', 'STUDENT'],
   ])('Ogretmenler list preserves %s tenant scope from the server actor', async (sessionUserId, role) => {
-    issueSession({setHeader: (_name, value) => { testCookie = value.split(';')[0]; }}, {id: sessionUserId});
+    issueSession({setHeader: (_name, value) => { testCookie = value.split(';')[0]; }}, {id: sessionUserId}, 'test-credential-hash');
     requireSupabaseActor.mockResolvedValueOnce({
       id: sessionUserId,
       organizationId: 'org-server',
@@ -2168,12 +2176,21 @@ describe('/api/data', () => {
       },
     }}, createResult);
     expect(createResult.statusCode).toBe(200);
+    const temporaryPassword = (createResult.body as {
+      data: {initialPassword: string};
+    }).data.initialPassword;
+    expect(temporaryPassword).toMatch(/^[A-Za-z0-9_-]{32}$/);
+    expect(temporaryPassword).not.toBe('12345');
     expect(createTeacher).toHaveBeenCalledWith('test-admin', expect.objectContaining({
       email: 'teacher@example.test',
       fullName: 'Teacher One',
       branchSubjectId: 'subject-1',
       passwordHash: expect.stringMatching(/^pbkdf2\$/),
     }));
+    expect(verifyPbkdf2Password(
+      temporaryPassword,
+      String((createTeacher.mock.calls[0]?.[1] as {passwordHash: string}).passwordHash),
+    )).toBe(true);
     expect(JSON.stringify(createTeacher.mock.calls[0])).not.toContain('forged-org');
 
     const updateResult = response();
@@ -2797,6 +2814,6 @@ beforeEach(() => {
   readSubjects.mockResolvedValue([{
     id: 'subject-1', name: 'Matematik', code: 'MAT', colorHex: '#2563EB', isCustom: false,
   }]);
-  issueSession({setHeader: (_name, value) => { testCookie = value.split(';')[0]; }}, {id: 'test-admin'});
+  issueSession({setHeader: (_name, value) => { testCookie = value.split(';')[0]; }}, {id: 'test-admin'}, 'test-credential-hash');
 });
 afterEach(() => { vi.unstubAllEnvs(); vi.unstubAllGlobals(); });

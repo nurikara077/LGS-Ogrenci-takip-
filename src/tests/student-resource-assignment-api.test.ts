@@ -5,10 +5,20 @@ const {sessionUserIdMock, createStudentResourceBatchMock} = vi.hoisted(() => ({
   createStudentResourceBatchMock: vi.fn(),
 }));
 
-vi.mock('../../api/_lib/session.js', () => ({sessionUserId: sessionUserIdMock}));
+vi.mock('../../api/_lib/session.js', () => ({
+  sessionUserId: sessionUserIdMock,
+  sessionMatchesCredential: () => true,
+}));
 vi.mock('../../api/_lib/supabaseAuthRepository.js', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../api/_lib/supabaseAuthRepository.js')>();
-  return {...actual, findMustChangePasswordByUserId: async () => false};
+  return {
+    ...actual,
+    findAuthCredentialByUserId: async (userId: string) => ({
+      userId,
+      passwordHash: 'test-credential-hash',
+      mustChangePassword: false,
+    }),
+  };
 });
 vi.mock('../../api/_lib/studentResourceAssignments.js', () => ({
   createStudentResourceBatch: createStudentResourceBatchMock,

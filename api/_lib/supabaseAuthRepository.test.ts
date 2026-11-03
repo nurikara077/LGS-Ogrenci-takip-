@@ -34,10 +34,11 @@ import {
   findAuthUserByEmail,
   findAuthUserById,
   findMustChangePasswordByUserId,
+  listAuthCredentialHashesByUserIds,
   listAuthUsersByOrganization,
   listMustChangePasswordByUserIds,
   SupabaseAuthRepositoryError,
-  updateAuthCredentialByUserId,
+  updateAuthCredentialIfUnchanged,
   updateAuthUserById,
 } from './supabaseAuthRepository.js';
 
@@ -136,6 +137,19 @@ describe('Supabase auth repository', () => {
     expect(query.in).toHaveBeenCalledWith('user_id', ['user-1', 'user-2']);
   });
 
+  it('lists only credential hashes for requested IDs for server-side transition counting', async () => {
+    results.push({data: [
+      {user_id: 'user-1', password_hash: 'pbkdf2$private-hash'},
+    ], error: null});
+
+    await expect(listAuthCredentialHashesByUserIds(['user-1'])).resolves.toEqual([
+      {userId: 'user-1', passwordHash: 'pbkdf2$private-hash'},
+    ]);
+    expect(client.from).toHaveBeenCalledWith('auth_credentials');
+    expect(query.select).toHaveBeenCalledWith('user_id,password_hash');
+    expect(query.in).toHaveBeenCalledWith('user_id', ['user-1']);
+  });
+
   it('creates a user with only known columns and the supplied tenant ID', async () => {
     results.push({data: userRow, error: null});
 
@@ -207,23 +221,28 @@ describe('Supabase auth repository', () => {
     expect(JSON.stringify(result)).not.toContain('private-hash');
   });
 
-  it('updates credentials including a new hash and must_change_password=false', async () => {
+  it('updates credentials only when both the prior hash and forced-change state still match', async () => {
     results.push({data: {
       user_id: 'user-1',
       password_hash: 'pbkdf2$new',
       must_change_password: false,
     }, error: null});
 
-    await expect(updateAuthCredentialByUserId('user-1', {
+    await expect(updateAuthCredentialIfUnchanged('user-1', 'pbkdf2$old', true, {
       passwordHash: 'pbkdf2$new',
       mustChangePassword: false,
-    })).resolves.toMatchObject({mustChangePassword: false});
-    expect(client.from).toHaveBeenCalledWith('auth_credentials');
+    })).resolves.toEqual({
+      userId: 'user-1',
+      passwordHash: 'pbkdf2$new',
+      mustChangePassword: false,
+    });
     expect(query.update).toHaveBeenCalledWith({
       password_hash: 'pbkdf2$new',
       must_change_password: false,
     });
     expect(query.eq).toHaveBeenCalledWith('user_id', 'user-1');
+    expect(query.eq).toHaveBeenCalledWith('password_hash', 'pbkdf2$old');
+    expect(query.eq).toHaveBeenCalledWith('must_change_password', true);
   });
 
   it('updates and deactivates users with both ID and organization filters', async () => {

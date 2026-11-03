@@ -32,10 +32,20 @@ const {client, sessionUserId, requireAdmin, calls, actorRow, teacherLinks, userL
     },
   ] as Array<Record<string, unknown>>},
 }));
-vi.mock('../../api/_lib/session.js', () => ({sessionUserId}));
+vi.mock('../../api/_lib/session.js', () => ({
+  sessionUserId,
+  sessionMatchesCredential: () => true,
+}));
 vi.mock('../../api/_lib/supabaseAuthRepository.js', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../api/_lib/supabaseAuthRepository.js')>();
-  return {...actual, findMustChangePasswordByUserId: async () => false};
+  return {
+    ...actual,
+    findAuthCredentialByUserId: async (userId: string) => ({
+      userId,
+      passwordHash: 'test-credential-hash',
+      mustChangePassword: false,
+    }),
+  };
 });
 vi.mock('../../api/_lib/supabaseActor.js', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../api/_lib/supabaseActor.js')>();

@@ -6,6 +6,7 @@ import {
   createUniqueUserEmail,
 } from '../utils/accountUtils';
 import {
+  generateTemporaryPassword,
   hashPbkdf2Password,
   verifyPbkdf2Password,
 } from '../../api/_lib/authCrypto';
@@ -81,7 +82,7 @@ describe('Otomatik E-posta Üretimi ve Türkçe Karakter Normalizasyonu', () => 
 });
 
 describe('PBKDF2 Parola Güvenliği ve Hash Doğrulama', () => {
-  it('Varsayılan şifre 12345 için güvenli PBKDF2 hash üretmeli ve doğrulamalı', () => {
+  it('farklı parolalar için güvenli PBKDF2 hash üretmeli ve doğrulamalı', () => {
     const hash = hashPbkdf2Password('12345');
     expect(hash).toMatch(/^pbkdf2\$120000\$[0-9a-f]{32}\$[0-9a-f]{64}$/);
 
@@ -92,6 +93,15 @@ describe('PBKDF2 Parola Güvenliği ve Hash Doğrulama', () => {
     expect(verifyPbkdf2Password('yanlis_sifre', hash)).toBe(false);
     expect(verifyPbkdf2Password('123456', hash)).toBe(false);
     expect(verifyPbkdf2Password('', hash)).toBe(false);
+  });
+
+  it('creates high-entropy unique temporary passwords', () => {
+    const first = generateTemporaryPassword();
+    const second = generateTemporaryPassword();
+    expect(first).toMatch(/^[A-Za-z0-9_-]{32}$/);
+    expect(second).toMatch(/^[A-Za-z0-9_-]{32}$/);
+    expect(first).not.toBe(second);
+    expect(first).not.toBe('12345');
   });
 
   it('Rastgele tuz (salt) nedeniyle aynı şifre için farklı hashler üretilmeli', () => {

@@ -1,5 +1,4 @@
 export const USER_EMAIL_DOMAIN = '@tarhankoleji.k12.tr';
-export const INITIAL_DEFAULT_PASSWORD = '12345';
 
 const TURKISH_CHARACTER_MAP: Record<string, string> = {
   ç: 'c', Ç: 'c', ğ: 'g', Ğ: 'g', ı: 'i', İ: 'i', ö: 'o', Ö: 'o',

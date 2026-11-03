@@ -3,6 +3,10 @@ import { pbkdf2Sync, randomBytes, timingSafeEqual } from 'node:crypto';
 export const PASSWORD_ITERATIONS = 120_000;
 export const PASSWORD_BYTES = 32;
 
+export function generateTemporaryPassword(): string {
+  return randomBytes(24).toString('base64url');
+}
+
 export function hashPbkdf2Password(password: string): string {
   const salt = randomBytes(16).toString('hex');
   const derivedKey = pbkdf2Sync(password, Buffer.from(salt, 'hex'), PASSWORD_ITERATIONS, PASSWORD_BYTES, 'sha256');

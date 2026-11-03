@@ -54,7 +54,7 @@ import {
   previewStudentResourceAssignmentCleanup,
   updateStudentResourceAssignment,
 } from './_lib/studentResourceAssignments.js';
-import {hashPbkdf2Password} from './_lib/authCrypto.js';
+import {generateTemporaryPassword, hashPbkdf2Password} from './_lib/authCrypto.js';
 import {diagnoseTeacherSchema} from './_lib/teacherSchemaDiagnostic.js';
 import {
   createSupabaseClassDailyTasks,
@@ -998,22 +998,20 @@ async function handleDataRequest(req: VercelRequest, res: VercelResponse) {
           return res.status(200).json({success: true, data: restored});
         }
         if (specialAction === 'supabase-teacher-create') {
-          if (
-            typeof data.email !== 'string'
-            || typeof data.fullName !== 'string'
-            || typeof data.initialPassword !== 'string'
-          ) {
-            return res.status(400).json({success: false, error: 'email, fullName ve initialPassword zorunludur.'});
+          if (typeof data.email !== 'string' || typeof data.fullName !== 'string') {
+            return res.status(400).json({success: false, error: 'email ve fullName zorunludur.'});
           }
+          const initialPassword = generateTemporaryPassword();
           const teacher = await createTeacher(actorId, {
             email: data.email,
             fullName: data.fullName,
-            passwordHash: hashPbkdf2Password(data.initialPassword),
+            passwordHash: hashPbkdf2Password(initialPassword),
             branchSubjectId: typeof data.branchSubjectId === 'string' ? data.branchSubjectId : undefined,
           });
           return res.status(200).json({
             success: true,
             data: {
+              initialPassword,
               teacher,
               user: {
                 id: teacher.userId,
@@ -1460,25 +1458,23 @@ async function handleDataRequest(req: VercelRequest, res: VercelResponse) {
     try {
       const adminActor = await requireSupabaseAdminActor(actorId);
       if (body.action === 'create') {
-        if (
-          typeof data.email !== 'string'
-          || typeof data.fullName !== 'string'
-          || typeof data.initialPassword !== 'string'
-        ) {
+        if (typeof data.email !== 'string' || typeof data.fullName !== 'string') {
           return res.status(400).json({
             success: false,
-            error: 'email, fullName ve initialPassword zorunludur.',
+            error: 'email ve fullName zorunludur.',
           });
         }
+        const initialPassword = generateTemporaryPassword();
         const teacher = await createTeacher(actorId, {
           email: data.email,
           fullName: data.fullName,
-          passwordHash: hashPbkdf2Password(data.initialPassword),
+          passwordHash: hashPbkdf2Password(initialPassword),
           branchSubjectId: typeof data.branchSubjectId === 'string' ? data.branchSubjectId : undefined,
         });
         return res.status(200).json({
           success: true,
           data: {
+            initialPassword,
             teacher,
             user: {
               id: teacher.userId,

@@ -80,6 +80,8 @@ describe('T05 authentication UI regressions', () => {
 
     expect(html).toMatch(/<label[^>]*for="new-password"[^>]*>Yeni Şifre<\/label>/);
     expect(html).toMatch(/<input[^>]*id="new-password"/);
+    expect(html).toMatch(/<label[^>]*for="current-password"[^>]*>Mevcut Şifre<\/label>/);
+    expect(html).toMatch(/<input[^>]*id="current-password"/);
     expect(html).toMatch(/<label[^>]*for="confirm-password"[^>]*>Yeni Şifre \(Tekrar\)<\/label>/);
     expect(html).toMatch(/<input[^>]*id="confirm-password"/);
     expect(passwordChangeSource).toContain('showNewPassword');
@@ -95,5 +97,11 @@ describe('T05 authentication UI regressions', () => {
     expect(passwordChangeSource).toContain('w-full min-w-0 max-w-md');
     expect(passwordChangeSource).toContain('p-5 sm:p-8');
     expect(passwordChangeSource).toContain('break-words');
+  });
+
+  it('describes the current password without claiming it is a temporary credential', () => {
+    expect(passwordChangeSource).not.toContain('12345');
+    expect(passwordChangeSource).toContain('Mevcut Şifre');
+    expect(passwordChangeSource).toContain('mevcut şifrenizden farklı');
   });
 });

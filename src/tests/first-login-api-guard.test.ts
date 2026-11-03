@@ -8,12 +8,12 @@ const {
   findAuthCredentialByUserIdMock,
   findAuthUserByIdMock,
   findMustChangePasswordByUserIdMock,
-  updateForcedChangeAuthCredentialByUserIdMock,
+  updateAuthCredentialIfUnchangedMock,
 } = vi.hoisted(() => ({
   findAuthCredentialByUserIdMock: vi.fn(),
   findAuthUserByIdMock: vi.fn(),
   findMustChangePasswordByUserIdMock: vi.fn(),
-  updateForcedChangeAuthCredentialByUserIdMock: vi.fn(),
+  updateAuthCredentialIfUnchangedMock: vi.fn(),
 }));
 
 vi.mock('../../api/_lib/supabaseAuthRepository.js', async (importOriginal) => {
@@ -23,7 +23,7 @@ vi.mock('../../api/_lib/supabaseAuthRepository.js', async (importOriginal) => {
     findAuthCredentialByUserId: findAuthCredentialByUserIdMock,
     findAuthUserById: findAuthUserByIdMock,
     findMustChangePasswordByUserId: findMustChangePasswordByUserIdMock,
-    updateForcedChangeAuthCredentialByUserId: updateForcedChangeAuthCredentialByUserIdMock,
+    updateAuthCredentialIfUnchanged: updateAuthCredentialIfUnchangedMock,
   };
 });
 
@@ -46,9 +46,9 @@ function response(): ResponseMock {
   return result;
 }
 
-function sessionCookie(userId: string): string {
+function sessionCookie(userId: string, passwordHash: string): string {
   const result = response();
-  issueSession(result, {id: userId});
+  issueSession(result, {id: userId}, passwordHash);
   return result.headers['Set-Cookie'].split(';')[0];
 }
 
@@ -88,9 +88,15 @@ describe('server-side first-login API guard', () => {
     findAuthCredentialByUserIdMock.mockImplementation(async (id: string) => id === userId ? credential : null);
     findMustChangePasswordByUserIdMock.mockImplementation(async (id: string) =>
       id === userId ? credential.mustChangePassword : null);
-    updateForcedChangeAuthCredentialByUserIdMock.mockImplementation(async (id: string, passwordHash: string) => {
-      if (id !== userId || !credential.mustChangePassword) return null;
-      credential = {userId: id, passwordHash, mustChangePassword: false};
+    updateAuthCredentialIfUnchangedMock.mockImplementation(async (
+      id: string,
+      expectedHash: string,
+      expectedMustChange: boolean,
+      updates: {passwordHash: string; mustChangePassword: boolean},
+    ) => {
+      if (id !== userId || credential.passwordHash !== expectedHash
+        || credential.mustChangePassword !== expectedMustChange) return null;
+      credential = {userId: id, ...updates};
       return credential;
     });
 
@@ -101,7 +107,7 @@ describe('server-side first-login API guard', () => {
       text: async () => JSON.stringify({success: true, data: []}),
     }));
     vi.stubGlobal('fetch', fetchMock);
-    const cookie = sessionCookie(userId);
+    const cookie = sessionCookie(userId, credential.passwordHash);
 
     const blocked = response();
     await dataHandler({
@@ -115,26 +121,41 @@ describe('server-side first-login API guard', () => {
       error: 'Password change required.',
       code: 'PASSWORD_CHANGE_REQUIRED',
     });
-    expect(findMustChangePasswordByUserIdMock).toHaveBeenCalledWith(userId);
+    expect(findAuthCredentialByUserIdMock).toHaveBeenCalledWith(userId);
     expect(fetchMock).not.toHaveBeenCalled();
 
     const changed = response();
     await authHandler({
       method: 'POST',
       headers: {cookie},
-      body: {action: 'change-password', newPassword: 'user-selected-password'},
+      body: {
+        action: 'change-password',
+        currentPassword: 'temporary-password',
+        newPassword: 'user-selected-password',
+      },
     }, changed);
     expect(changed.statusCode).toBe(200);
     expect(changed.body).toMatchObject({success: true, user: {id: userId, mustChangePassword: false}});
-    expect(updateForcedChangeAuthCredentialByUserIdMock).toHaveBeenCalledWith(
+    expect(updateAuthCredentialIfUnchangedMock).toHaveBeenCalledWith(
       userId,
       expect.stringMatching(/^pbkdf2\$120000\$/),
+      true,
+      expect.objectContaining({mustChangePassword: false}),
     );
+    const changedCookie = changed.headers['Set-Cookie']?.split(';')[0];
+    expect(changedCookie).toBeTruthy();
+    const stale = response();
+    await dataHandler({
+      method: 'POST',
+      headers: {cookie},
+      body: {entity: 'Kurumlar', action: 'list', role: 'ADMIN', id: 'spoofed-user'},
+    }, stale);
+    expect(stale.statusCode).toBe(401);
 
     const allowed = response();
     await dataHandler({
       method: 'POST',
-      headers: {cookie},
+      headers: {cookie: changedCookie},
       body: {entity: 'Kurumlar', action: 'list', role: 'ADMIN', id: 'spoofed-user'},
     }, allowed);
     expect(allowed.statusCode).toBe(410);
