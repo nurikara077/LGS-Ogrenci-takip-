@@ -3,7 +3,14 @@ import {verifyPbkdf2Password} from '../../api/_lib/authCrypto.js';
 import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
 vi.mock('../../api/_lib/supabaseAuthRepository.js', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../api/_lib/supabaseAuthRepository.js')>();
-  return {...actual, findMustChangePasswordByUserId: async () => false};
+  return {
+    ...actual,
+    findAuthCredentialByUserId: async (userId: string) => ({
+      userId,
+      passwordHash: 'test-credential-hash',
+      mustChangePassword: false,
+    }),
+  };
 });
 import realHandler from '../../api/data';
 import {SupabaseActorAuthenticationError} from '../../api/_lib/supabaseActor.js';
@@ -2088,7 +2095,7 @@ describe('/api/data', () => {
     ['teacher-user', 'TEACHER'],
     ['student-user', 'STUDENT'],
   ])('Ogretmenler list preserves %s tenant scope from the server actor', async (sessionUserId, role) => {
-    issueSession({setHeader: (_name, value) => { testCookie = value.split(';')[0]; }}, {id: sessionUserId});
+    issueSession({setHeader: (_name, value) => { testCookie = value.split(';')[0]; }}, {id: sessionUserId}, 'test-credential-hash');
     requireSupabaseActor.mockResolvedValueOnce({
       id: sessionUserId,
       organizationId: 'org-server',
@@ -2807,6 +2814,6 @@ beforeEach(() => {
   readSubjects.mockResolvedValue([{
     id: 'subject-1', name: 'Matematik', code: 'MAT', colorHex: '#2563EB', isCustom: false,
   }]);
-  issueSession({setHeader: (_name, value) => { testCookie = value.split(';')[0]; }}, {id: 'test-admin'});
+  issueSession({setHeader: (_name, value) => { testCookie = value.split(';')[0]; }}, {id: 'test-admin'}, 'test-credential-hash');
 });
 afterEach(() => { vi.unstubAllEnvs(); vi.unstubAllGlobals(); });

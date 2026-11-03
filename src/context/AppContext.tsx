@@ -6,7 +6,7 @@ import {resolveResourcePageRange} from '../utils/resourcePageRange';
 import {findPreviousHomeworkAssignment} from '../utils/homeworkAssignmentHistory';
 import type { ClassResourceAssignment } from '../types';
 import {sessionScopeKey, SessionGeneration, SESSION_CHANGE_KEY, listenSessionChanges} from '../utils/sessionScope';
-import React, { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import {
   User,
   Organization,
@@ -126,6 +126,7 @@ interface AppContextType {
   login: (email: string, password?: string, userId?: string, rememberMe?: boolean) => Promise<{ success: boolean; message?: string; mustChangePassword?: boolean }>;
   changePassword: (newPassword: string, currentPassword: string) => Promise<{ success: boolean; message?: string }>;
   resetUserPassword: (userId: string) => Promise<string>;
+  getLegacyPasswordTransitionSummary: () => Promise<number>;
   logout: () => void;
   switchUser: (userId: string) => void;
   users: User[];
@@ -1092,6 +1093,7 @@ type ApiPayload = {
   relation?: TeacherStudentRelation;
   created?: boolean;
   recovery?: boolean;
+  remainingAccounts?: number;
   data?: unknown;
 };
 
@@ -4707,6 +4709,27 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return payload.temporaryPassword;
   };
 
+  const getLegacyPasswordTransitionSummary = useCallback(async (): Promise<number> => {
+    const response = await fetch('/api/auth', {
+      method: 'POST',
+      credentials: 'same-origin',
+      cache: 'no-store',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({action: 'legacy-password-transition-summary'}),
+    });
+    const payload = await readApiPayload(response);
+    if (
+      !response.ok
+      || payload.success !== true
+      || typeof payload.remainingAccounts !== 'number'
+      || !Number.isInteger(payload.remainingAccounts)
+      || payload.remainingAccounts < 0
+    ) {
+      throw new Error(payload.error || 'Geçiş özeti doğrulanamadı.');
+    }
+    return payload.remainingAccounts;
+  }, []);
+
   const logout = () => {
     setLoginNotice(null);
     resetSessionView(); clearStoredSession();
@@ -5431,6 +5454,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         login,
         changePassword,
         resetUserPassword,
+        getLegacyPasswordTransitionSummary,
         logout,
         switchUser,
         users,

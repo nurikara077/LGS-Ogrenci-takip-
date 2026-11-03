@@ -37,6 +37,11 @@ export const ForcePasswordChangeView: React.FC = () => {
       return;
     }
 
+    if (trimmedNew === trimmedCurrent) {
+      setError('Yeni şifreniz mevcut şifrenizden farklı olmalıdır.');
+      return;
+    }
+
     if (trimmedNew !== trimmedConfirm) {
       setError('Girdiğiniz şifreler birbiriyle eşleşmiyor. Lütfen kontrol edin.');
       return;
@@ -66,9 +71,9 @@ export const ForcePasswordChangeView: React.FC = () => {
           <div className="inline-flex items-center justify-center w-14 h-14 bg-amber-50 rounded-2xl border border-amber-200 text-amber-600 mb-2">
             <KeyRound className="w-7 h-7" />
           </div>
-          <h1 className="break-words text-2xl font-bold text-slate-900 tracking-tight">İlk Giriş: Şifre Değiştirme Zorunludur</h1>
+          <h1 className="break-words text-2xl font-bold text-slate-900 tracking-tight">Parola Değişikliği Gerekli</h1>
           <p className="break-words text-xs text-slate-500 leading-relaxed max-w-xs mx-auto">
-            Sayın <strong className="text-slate-800">{currentUser?.fullName}</strong>, ilk girişte size verilen geçici şifreyi yeni bir şifreyle değiştirmeniz gerekmektedir.
+            Sayın <strong className="text-slate-800">{currentUser?.fullName}</strong>, hesabınızın güvenliği için mevcut parolanızı farklı bir parolayla değiştirmeniz gerekmektedir.
           </p>
           <div className="inline-block max-w-full break-all px-3 py-1 bg-slate-100 rounded-full text-[11px] font-medium text-slate-600 border border-slate-200">
             {currentUser?.email}
@@ -94,7 +99,7 @@ export const ForcePasswordChangeView: React.FC = () => {
         {/* Form */}
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
-            <label htmlFor="current-password" className="block text-xs font-semibold text-slate-700 mb-1.5">Mevcut Geçici Şifre</label>
+            <label htmlFor="current-password" className="block text-xs font-semibold text-slate-700 mb-1.5">Mevcut Şifre</label>
             <input
               id="current-password"
               type="password"

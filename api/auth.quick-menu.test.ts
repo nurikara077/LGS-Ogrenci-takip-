@@ -22,8 +22,7 @@ vi.mock('./_lib/supabaseAuthRepository.js', () => ({
   listAuthUsersByOrganization,
   listMustChangePasswordByUserIds,
   SupabaseAuthRepositoryError: class extends Error {},
-  updateForcedChangeAuthCredentialByUserId: vi.fn(),
-  updateAuthCredentialByUserId: vi.fn(),
+  updateAuthCredentialIfUnchanged: vi.fn(),
 }));
 vi.mock('./_lib/supabaseTeachersRepository.js', () => ({readActiveQuickMenuTeacherUserIds}));
 vi.mock('./_lib/supabaseStudentsRepository.js', () => ({

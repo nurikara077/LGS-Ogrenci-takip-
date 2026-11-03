@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useApp } from '../../context/AppContext';
 import { 
   Users, 
@@ -66,6 +66,7 @@ export const AdminTeachersView: React.FC<AdminTeachersViewProps> = ({ onSelectTe
     addTeacher,
     archiveTeacher,
     resetUserPassword,
+    getLegacyPasswordTransitionSummary,
     refreshArchivedTeachers,
     reactivateTeacher,
     assignTeacherToClass,
@@ -112,7 +113,23 @@ export const AdminTeachersView: React.FC<AdminTeachersViewProps> = ({ onSelectTe
   const [copiedField, setCopiedField] = useState<string | null>(null);
   const [resettingUserId, setResettingUserId] = useState<string | null>(null);
   const [passwordResetError, setPasswordResetError] = useState('');
+  const [legacyPasswordAccountCount, setLegacyPasswordAccountCount] = useState<number | null>(null);
+  const [legacyPasswordSummaryLoading, setLegacyPasswordSummaryLoading] = useState(false);
+  const [legacyPasswordSummaryError, setLegacyPasswordSummaryError] = useState('');
   const saveButton = teacherSaveButtonState(isSavingTeacher);
+
+  const refreshLegacyPasswordSummary = useCallback(async () => {
+    setLegacyPasswordSummaryLoading(true);
+    setLegacyPasswordSummaryError('');
+    try {
+      setLegacyPasswordAccountCount(await getLegacyPasswordTransitionSummary());
+    } catch (error: unknown) {
+      setLegacyPasswordAccountCount(null);
+      setLegacyPasswordSummaryError(error instanceof Error ? error.message : 'Geçiş özeti doğrulanamadı.');
+    } finally {
+      setLegacyPasswordSummaryLoading(false);
+    }
+  }, [getLegacyPasswordTransitionSummary]);
 
   useEffect(() => {
     let active = true;
@@ -131,6 +148,12 @@ export const AdminTeachersView: React.FC<AdminTeachersViewProps> = ({ onSelectTe
     });
     return () => { active = false; };
   }, [currentUser.id, currentUser.organizationId, currentUser.role]);
+
+  useEffect(() => {
+    if (currentUser.role === 'INSTITUTE_ADMIN') {
+      void refreshLegacyPasswordSummary();
+    }
+  }, [currentUser.id, currentUser.role, refreshLegacyPasswordSummary]);
 
   const copyToClipboard = (text: string, field: string) => {
     navigator.clipboard.writeText(text);
@@ -235,6 +258,7 @@ export const AdminTeachersView: React.FC<AdminTeachersViewProps> = ({ onSelectTe
     setResettingUserId(userId);
     try {
       const temporaryPassword = await resetUserPassword(userId);
+      void refreshLegacyPasswordSummary();
       setCreatedAccountInfo({
         name: fullName,
         email: emailAddress,
@@ -439,6 +463,34 @@ export const AdminTeachersView: React.FC<AdminTeachersViewProps> = ({ onSelectTe
           <p className="text-xs text-slate-500 mt-1">Öğretmen-şube ataması</p>
         </div>
       </div>
+
+      {currentUser.role === 'INSTITUTE_ADMIN' && (
+        <section
+          aria-label="Ortak parola geçiş özeti"
+          className="bg-amber-50 p-5 rounded-2xl border border-amber-200 shadow-xs"
+        >
+          <div className="flex items-start justify-between gap-4">
+            <div>
+              <h2 className="text-sm font-semibold text-amber-950">Ortak başlangıç parolasını kullanan hesaplar</h2>
+              <p className="mt-1 text-xs text-amber-800">Öğrenci ve öğretmen hesaplarının sayısı; kişisel bilgiler gösterilmez.</p>
+              <div className="mt-2 text-2xl font-bold text-amber-950" aria-live="polite">
+                {legacyPasswordSummaryLoading ? '…' : legacyPasswordAccountCount ?? '—'}
+              </div>
+              {legacyPasswordSummaryError && (
+                <p className="mt-1 text-xs text-rose-700">Veri doğrulanamadı: {legacyPasswordSummaryError}</p>
+              )}
+            </div>
+            <button
+              type="button"
+              onClick={() => void refreshLegacyPasswordSummary()}
+              disabled={legacyPasswordSummaryLoading}
+              className="shrink-0 rounded-lg border border-amber-300 bg-white px-3 py-2 text-xs font-semibold text-amber-900 disabled:opacity-50"
+            >
+              {legacyPasswordSummaryLoading ? 'Yükleniyor…' : 'Yenile'}
+            </button>
+          </div>
+        </section>
+      )}
 
       {currentUser.role === 'INSTITUTE_ADMIN' && (
         <div className="flex gap-2" role="tablist" aria-label="Öğretmen listesi">

@@ -1,5 +1,5 @@
-import {clearSession, issueSession, sessionUserId} from './_lib/session.js';
-import {requireCompletedPasswordChange} from './_lib/firstLoginGuard.js';
+import {clearSession, issueSession, sessionRememberMe} from './_lib/session.js';
+import {readSessionCredential, requireCompletedPasswordChange} from './_lib/firstLoginGuard.js';
 import {generateTemporaryPassword, hashPbkdf2Password, verifyPbkdf2Password} from './_lib/authCrypto.js';
 import {
   createAuthCredential,
@@ -7,11 +7,10 @@ import {
   findAuthCredentialByUserId,
   findAuthUserByEmail,
   findAuthUserById,
-  findMustChangePasswordByUserId,
+  listAuthCredentialHashesByUserIds,
   listAuthUsersByOrganization,
   SupabaseAuthRepositoryError,
-  updateForcedChangeAuthCredentialByUserId,
-  updateAuthCredentialByUserId,
+  updateAuthCredentialIfUnchanged,
 } from './_lib/supabaseAuthRepository.js';
 import {normalizeSupabaseRole} from './_lib/supabaseRole.js';
 import {
@@ -66,6 +65,7 @@ const teacherCreationLocks = new Set<string>();
 const LEGACY_ORGANIZATION_ALIASES: Record<string, string> = {
   'org-1': TEACHER_ORGANIZATION_ID,
 };
+const LEGACY_PASSWORD_TRANSITION_DURATION_MS = 60 * 24 * 60 * 60 * 1000;
 
 const DEFAULT_DEMO_USERS: SafeUser[] = [
   {
@@ -122,9 +122,43 @@ function safeUser(user: Record<string, unknown>): SafeUser {
   };
 }
 
-function loginSuccess(res: VercelResponse, user: SafeUser, rememberMe = false) {
-  issueSession(res, user, rememberMe);
+function loginSuccess(res: VercelResponse, user: SafeUser, credentialHash?: string, rememberMe = false) {
+  issueSession(res, user, credentialHash, rememberMe);
   return res.status(200).json({success: true, user});
+}
+
+async function resetCredentialWithRetry(userId: string, passwordHash: string) {
+  for (let attempt = 0; attempt < 5; attempt++) {
+    const credential = await findAuthCredentialByUserId(userId);
+    if (!credential) {
+      try {
+        return await createAuthCredential(userId, passwordHash, true);
+      } catch (insertError) {
+        const concurrentCredential = await findAuthCredentialByUserId(userId);
+        if (!concurrentCredential || concurrentCredential.userId !== userId) throw insertError;
+        continue;
+      }
+    }
+    if (credential.userId !== userId) throw new SupabaseAuthRepositoryError();
+    const updated = await updateAuthCredentialIfUnchanged(
+      userId,
+      credential.passwordHash,
+      credential.mustChangePassword,
+      {passwordHash, mustChangePassword: true},
+    );
+    if (updated) return updated;
+  }
+  throw new SupabaseAuthRepositoryError();
+}
+
+function legacyPasswordTransitionState(now = Date.now()): 'active' | 'expired' | 'misconfigured' {
+  const startedAt = process.env.LEGACY_SHARED_PASSWORD_TRANSITION_START_AT;
+  if (!startedAt || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?Z$/.test(startedAt)) {
+    return 'misconfigured';
+  }
+  const startTime = Date.parse(startedAt);
+  if (!Number.isFinite(startTime) || startTime > now) return 'misconfigured';
+  return now < startTime + LEGACY_PASSWORD_TRANSITION_DURATION_MS ? 'active' : 'expired';
 }
 
 function createEmailBase(fullName: string): string {
@@ -182,6 +216,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   const action = body.action === 'create-user'
     || body.action === 'create-student'
     || body.action === 'reset-password'
+    || body.action === 'legacy-password-transition-summary'
     || body.action === 'change-password'
     || body.action === 'restore-session'
     ? body.action
@@ -193,19 +228,15 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   const adminEmail = configuredEmail || 'nuri.kara@tarhankoleji.k12.tr';
 
   if (action === 'restore-session') {
-    const userId = sessionUserId(req);
-    if (!userId) return res.status(401).json({success: false, error: 'Oturum süresi dolmuş.'});
+    const session = await readSessionCredential(req, res);
+    if (!session) return;
     try {
-      const user = await findAuthUserById(userId);
+      const user = await findAuthUserById(session.userId);
       if (!user || user.isActive !== true) {
         return res.status(401).json({success: false, error: 'Oturum kullanıcısı artık aktif değil.'});
       }
       const normalizedRole = normalizeSupabaseRole(user.role);
       if (!user.organizationId?.trim() || !normalizedRole) {
-        return res.status(401).json({success: false, error: 'Oturum kullanıcısı artık aktif değil.'});
-      }
-      const mustChangePassword = await findMustChangePasswordByUserId(user.id);
-      if (mustChangePassword === null) {
         return res.status(401).json({success: false, error: 'Oturum kullanıcısı artık aktif değil.'});
       }
       // Restoring must not reissue an old cookie after a concurrent login/logout.
@@ -216,7 +247,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         role: normalizedRole.userRole,
         organizationId: user.organizationId,
         isActive: user.isActive,
-        mustChangePassword,
+        mustChangePassword: session.credential.mustChangePassword,
       })});
     } catch {
       return res.status(503).json({success: false, error: 'Oturum doğrulanamadı.'});
@@ -234,11 +265,47 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         createdAt: '2026-01-01T08:00:00Z',
         isActive: true,
         mustChangePassword: false,
-      }, body.rememberMe === true);
+      }, undefined, body.rememberMe === true);
     }
   }
 
   try {
+    if (action === 'legacy-password-transition-summary') {
+      const actorId = await requireCompletedPasswordChange(req, res);
+      if (!actorId) return;
+      res.setHeader?.('Cache-Control', 'no-store');
+      const actor = await findAuthUserById(actorId);
+      const actorRole = actor ? normalizeSupabaseRole(actor.role) : undefined;
+      if (!actor || actor.isActive !== true || actorRole?.actorRole !== 'ADMIN' || !actor.organizationId?.trim()) {
+        return res.status(403).json({success: false, error: 'Bu işlem yalnızca etkin kurum yöneticileri tarafından yapılabilir.'});
+      }
+
+      const actorOrganizationId = canonicalOrganizationId(actor.organizationId);
+      const organizationIds = new Set([
+        actor.organizationId,
+        actorOrganizationId,
+        ...Object.entries(LEGACY_ORGANIZATION_ALIASES)
+          .filter(([, canonicalId]) => canonicalId === actorOrganizationId)
+          .map(([alias]) => alias),
+      ]);
+      const tenantUsers = (await Promise.all(
+        Array.from(organizationIds, (organizationId) => listAuthUsersByOrganization(organizationId)),
+      )).flat();
+      const candidateIds = new Set(tenantUsers
+        .filter((user) => user.isActive
+          && canonicalOrganizationId(user.organizationId) === actorOrganizationId
+          && (normalizeSupabaseRole(user.role)?.actorRole === 'STUDENT'
+            || normalizeSupabaseRole(user.role)?.actorRole === 'TEACHER'))
+        .map((user) => user.id));
+      const credentialHashes = await listAuthCredentialHashesByUserIds(Array.from(candidateIds));
+      const remainingUsers = new Set(
+        credentialHashes
+          .filter((credential) => verifyPbkdf2Password('12345', credential.passwordHash))
+          .map((credential) => credential.userId),
+      );
+      return res.status(200).json({success: true, remainingAccounts: remainingUsers.size});
+    }
+
     if (action === 'create-student') {
       const actorId = await requireCompletedPasswordChange(req, res);
       if (!actorId) return;
@@ -306,17 +373,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         return res.status(404).json({success: false, error: 'Aynı kurumda etkin öğrenci veya öğretmen hesabı bulunamadı.'});
       }
 
-      const credential = await findAuthCredentialByUserId(target.id);
-      if (credential && credential.userId !== target.id) throw new SupabaseAuthRepositoryError();
-
       const temporaryPassword = generateTemporaryPassword();
       const passwordHash = hashPbkdf2Password(temporaryPassword);
-      const updatedCredential = credential
-        ? await updateAuthCredentialByUserId(target.id, {
-          passwordHash,
-          mustChangePassword: true,
-        })
-        : await createAuthCredential(target.id, passwordHash, true);
+      const updatedCredential = await resetCredentialWithRetry(target.id, passwordHash);
       if (
         updatedCredential.userId !== target.id
         || !updatedCredential.mustChangePassword
@@ -339,17 +398,44 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       ) {
         return res.status(401).json({success: false, error: 'Geçersiz e-posta adresi veya parola.'});
       }
-      const credential = await findAuthCredentialByUserId(user.id);
+      let credential = await findAuthCredentialByUserId(user.id);
       if (!credential || credential.userId !== user.id || !password) {
         return res.status(401).json({success: false, error: 'Geçersiz e-posta adresi veya parola.'});
       }
-      const passwordMatches = verifyPbkdf2Password(password, credential.passwordHash);
+      let passwordMatches = verifyPbkdf2Password(password, credential.passwordHash);
       const configuredAdminPasswordMatches = normalizedRole.actorRole === 'ADMIN'
         && email === adminEmail
         && Boolean(configuredHash)
         && verifyPbkdf2Password(password, configuredHash!);
       if (!passwordMatches && !configuredAdminPasswordMatches) {
         return res.status(401).json({success: false, error: 'Geçersiz e-posta adresi veya parola.'});
+      }
+      if (passwordMatches && password === '12345') {
+        const transitionState = legacyPasswordTransitionState();
+        if (transitionState === 'misconfigured') {
+          return res.status(503).json({
+            success: false,
+            error: 'Ortak başlangıç parolasıyla giriş geçişi yapılandırılamadı. Kurum yöneticinize başvurun.',
+          });
+        }
+        if (transitionState === 'expired') {
+          return res.status(401).json({success: false, error: 'Geçersiz e-posta adresi veya parola.'});
+        }
+        if (!credential.mustChangePassword) {
+          const cutoverCredential = await updateAuthCredentialIfUnchanged(
+            user.id,
+            credential.passwordHash,
+            false,
+            {mustChangePassword: true},
+          );
+          credential = cutoverCredential ?? await findAuthCredentialByUserId(user.id);
+          passwordMatches = Boolean(credential
+            && credential.userId === user.id
+            && verifyPbkdf2Password(password, credential.passwordHash));
+          if (!credential || !passwordMatches) {
+            return res.status(401).json({success: false, error: 'Geçersiz e-posta adresi veya parola.'});
+          }
+        }
       }
       return loginSuccess(res, safeUser({
         id: user.id,
@@ -359,7 +445,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         organizationId: user.organizationId,
         isActive: user.isActive,
         mustChangePassword: credential.mustChangePassword,
-      }), body.rememberMe === true);
+      }), credential.passwordHash, body.rememberMe === true);
     }
 
     if (action === 'create-user') {
@@ -475,8 +561,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     }
 
     // Password changes are bound to the existing authenticated session.
-    const passwordActorId = sessionUserId(req);
-    if (!passwordActorId) return res.status(401).json({success: false, error: 'Authenticated session required.'});
+    const session = await readSessionCredential(req, res);
+    if (!session) return;
+    const passwordActorId = session.userId;
     if (body.id && body.id !== passwordActorId) return res.status(403).json({success: false, error: 'Account access denied.'});
     body.id = passwordActorId;
     // action === 'change-password'
@@ -490,7 +577,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     if (typeof body.email === 'string' && normalizeEmail(body.email) !== normalizeEmail(user.email ?? '')) {
       return res.status(403).json({success: false, error: 'Account access denied.'});
     }
-    const credential = await findAuthCredentialByUserId(passwordActorId);
+    const credential = session.credential;
     if (!credential || credential.userId !== user.id) {
       return res.status(401).json({success: false, error: 'Mevcut şifre geçersiz.'});
     }
@@ -508,25 +595,26 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     ) {
       return res.status(401).json({success: false, error: 'Mevcut şifre geçersiz.'});
     }
+    if (verifyPbkdf2Password(newPassword, credential.passwordHash)) {
+      return res.status(400).json({success: false, error: 'Yeni şifre mevcut şifrenizle aynı olamaz.'});
+    }
 
     const newPasswordHash = hashPbkdf2Password(newPassword);
-    const updatedCredential = credential.mustChangePassword
-      ? await updateForcedChangeAuthCredentialByUserId(user.id, newPasswordHash)
-      : await updateAuthCredentialByUserId(user.id, {
-        passwordHash: newPasswordHash,
-        mustChangePassword: false,
-      });
+    const updatedCredential = await updateAuthCredentialIfUnchanged(
+      user.id,
+      credential.passwordHash,
+      credential.mustChangePassword,
+      {passwordHash: newPasswordHash, mustChangePassword: false},
+    );
     if (
       !updatedCredential
       || updatedCredential.userId !== user.id
       || updatedCredential.mustChangePassword
     ) {
-      if (credential.mustChangePassword && !updatedCredential) {
-        return res.status(409).json({success: false, error: 'Password change is no longer available.'});
-      }
-      throw new SupabaseAuthRepositoryError();
+      return res.status(409).json({success: false, error: 'Password change is no longer available. Sign in again.'});
     }
     const normalizedRole = normalizeSupabaseRole(user.role);
+    issueSession(res, {id: user.id}, updatedCredential.passwordHash, sessionRememberMe(req));
     return res.status(200).json({success: true, user: safeUser({
       id: user.id,
       email: user.email,

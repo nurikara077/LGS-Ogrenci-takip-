@@ -136,6 +136,36 @@ export async function listAuthUsersByOrganization(organizationId: string): Promi
   }
 }
 
+export async function listAuthCredentialHashesByUserIds(
+  userIds: readonly string[],
+): Promise<Array<{userId: string; passwordHash: string}>> {
+  if (userIds.length === 0) return [];
+  try {
+    const requestedIds = new Set(userIds.map((userId) => requiredValue(userId, 'userId')));
+    const {data, error} = await getSupabaseServerClient()
+      .from('auth_credentials')
+      .select('user_id,password_hash')
+      .in('user_id', Array.from(requestedIds));
+    if (error || !Array.isArray(data)) throw new SupabaseAuthRepositoryError();
+    return data.map((value) => {
+      if (!value || typeof value !== 'object' || Array.isArray(value)) {
+        throw new SupabaseAuthRepositoryError();
+      }
+      const row = value as {user_id?: unknown; password_hash?: unknown};
+      if (
+        typeof row.user_id !== 'string'
+        || typeof row.password_hash !== 'string'
+        || !requestedIds.has(row.user_id)
+      ) {
+        throw new SupabaseAuthRepositoryError();
+      }
+      return {userId: row.user_id, passwordHash: row.password_hash};
+    });
+  } catch (error) {
+    throw repositoryError(error);
+  }
+}
+
 export async function listMustChangePasswordByUserIds(userIds: readonly string[]): Promise<Map<string, boolean>> {
   if (userIds.length === 0) return new Map();
   try {
@@ -278,12 +308,15 @@ export async function createAuthCredential(
   }
 }
 
-export async function updateAuthCredentialByUserId(
+export async function updateAuthCredentialIfUnchanged(
   userId: string,
+  expectedPasswordHash: string,
+  expectedMustChangePassword: boolean,
   updates: UpdateSupabaseAuthCredentialInput,
-): Promise<SupabaseAuthCredential> {
+): Promise<SupabaseAuthCredential | null> {
   try {
     const id = requiredValue(userId, 'userId');
+    const expectedHash = requiredValue(expectedPasswordHash, 'expectedPasswordHash');
     const values: Record<string, string | boolean> = {};
     if (updates.passwordHash !== undefined) values.password_hash = requiredValue(updates.passwordHash, 'passwordHash');
     if (updates.mustChangePassword !== undefined) values.must_change_password = updates.mustChangePassword;
@@ -293,34 +326,15 @@ export async function updateAuthCredentialByUserId(
       .from('auth_credentials')
       .update(values)
       .eq('user_id', id)
+      .eq('password_hash', expectedHash)
+      .eq('must_change_password', expectedMustChangePassword)
       .select('user_id,password_hash,must_change_password')
       .maybeSingle();
     if (error) throw new SupabaseAuthRepositoryError();
     const credential = mapCredentialRow(data);
-    if (!credential) throw new SupabaseAuthRepositoryError();
-    return credential;
-  } catch (error) {
-    throw repositoryError(error);
-  }
-}
-
-export async function updateForcedChangeAuthCredentialByUserId(
-  userId: string,
-  passwordHash: string,
-): Promise<SupabaseAuthCredential | null> {
-  try {
-    const id = requiredValue(userId, 'userId');
-    const hash = requiredValue(passwordHash, 'passwordHash');
-    const {data, error} = await getSupabaseServerClient()
-      .from('auth_credentials')
-      .update({password_hash: hash, must_change_password: false})
-      .eq('user_id', id)
-      .eq('must_change_password', true)
-      .select('user_id,password_hash,must_change_password')
-      .maybeSingle();
-    if (error) throw new SupabaseAuthRepositoryError();
-    const credential = mapCredentialRow(data);
-    if (credential && (credential.userId !== id || credential.mustChangePassword)) {
+    if (credential && (credential.userId !== id
+      || (updates.passwordHash !== undefined && credential.passwordHash !== updates.passwordHash)
+      || (updates.mustChangePassword !== undefined && credential.mustChangePassword !== updates.mustChangePassword))) {
       throw new SupabaseAuthRepositoryError();
     }
     return credential;
