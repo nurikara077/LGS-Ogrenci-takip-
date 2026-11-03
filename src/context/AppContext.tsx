@@ -6,7 +6,12 @@ import {resolveResourcePageRange} from '../utils/resourcePageRange';
 import {findPreviousHomeworkAssignment} from '../utils/homeworkAssignmentHistory';
 import type { ClassResourceAssignment } from '../types';
 import {sessionScopeKey, SessionGeneration, SESSION_CHANGE_KEY, listenSessionChanges} from '../utils/sessionScope';
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useReducer, useRef, useState } from 'react';
+import {
+  bootstrapStatusReducer,
+  getVerifiedPendingCount,
+  initialBootstrapStatuses,
+} from './bootstrapStatus';
 import {
   User,
   Organization,
@@ -1289,7 +1294,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     sharedCollectionsRef.current = { users, teacherProfiles, teacherClassRelations, resources };
   }, [users, teacherProfiles, teacherClassRelations, resources]);
   // Role-Scoped Bootstrap V3
-  const [scopedBootstrapState, setScopedBootstrapState] = useState<'IDLE' | 'LOADING' | 'READY' | 'FAILED'>('IDLE');
+  const [bootstrapStatuses, dispatchBootstrapStatus] = useReducer(bootstrapStatusReducer, initialBootstrapStatuses);
+  const scopedBootstrapState = bootstrapStatuses.scoped;
   const scopedBootstrapScopeRef = useRef('');
   const scopedWritesInFlight = useRef(0);
 
@@ -1563,6 +1569,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         }
       }
       setSharedHydratedScope(scopeKey);
+      dispatchBootstrapStatus({source: 'shared', status: 'LOADING'});
       setSyncStatus('SYNCING');
       const loadWithRetry = async <T,>(load: () => Promise<T>, attempts = 2): Promise<T> => {
         let lastError: unknown;
@@ -1705,6 +1712,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           setStudentResources((previous) => resolveStudentResourcesFromSnapshot(fulfilledSnapshot.studentResources, previous));
         }
         const syncError = syncResult.error;
+        dispatchBootstrapStatus({source: 'shared', status: syncError ? 'FAILED' : 'READY'});
         setDataStoreError(syncError
           ? (syncError instanceof Error ? syncError.message : 'Supabase verilerinin bir bölümü alınamadı.')
           : undefined);
@@ -1722,7 +1730,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     (dataStore as IDataStore & {resetSessionCaches?: () => void}).resetSessionCaches?.();
     setVerifiedUser(undefined); setIsAuthenticated(false); setSupabaseSnapshotRevision(0);
     scopedBootstrapScopeRef.current = ''; setSharedHydratedScope('');
-    setScopedBootstrapState('IDLE'); applyScopedCollections('');
+    dispatchBootstrapStatus({source: 'shared', status: 'IDLE'});
+    dispatchBootstrapStatus({source: 'scoped', status: 'IDLE'});
+    applyScopedCollections('');
     const loginBootstrap = readStoredLoginBootstrap();
     setUsers(loginBootstrap?.users ?? initialUsers);
     setStudentProfiles(loginBootstrap?.studentProfiles ?? []);
@@ -1902,7 +1912,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const loadScopedSnapshot: ((scope: DataStoreScope) => Promise<ScopedBootstrapData>) | undefined =
       typeof dataStore.getScopedSnapshot === 'function' ? dataStore.getScopedSnapshot.bind(dataStore) : undefined;
     if (!loadScopedSnapshot) {
-      setScopedBootstrapState('FAILED');
+      dispatchBootstrapStatus({source: 'scoped', status: 'FAILED'});
       setDataStoreError('Bootstrap V3: aktif veri kaynağı rol bazlı özeti desteklemiyor.');
       return;
     }
@@ -1914,7 +1924,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     // before the network revalidation starts. Without a cache this resets the
     // collections to empty so another account's rows can never linger.
     applyScopedCollections(requestedScopeKey);
-    setScopedBootstrapState('LOADING');
+    dispatchBootstrapStatus({source: 'scoped', status: 'LOADING'});
 
     const classResourceRevisionAtRequest = classResourceMutationRevision.current;
     const teacherClassRevisionAtRequest = teacherClassRelationsMutationRevision.current;
@@ -1952,14 +1962,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         notifications: snapshot.notifications,
         auditLogs: snapshot.auditLogs,
       }, requestedScopeKey);
-      setScopedBootstrapState('READY');
+      dispatchBootstrapStatus({source: 'scoped', status: 'READY'});
       setSyncStatus('ONLINE_SYNCED');
       setDataStoreError(undefined);
     }).catch((error: unknown) => {
       if (cancelled || scopedBootstrapScopeRef.current !== requestedScopeKey) return;
       // Allow a retry on the next scope change instead of looping on failure.
       scopedBootstrapScopeRef.current = '';
-      setScopedBootstrapState('FAILED');
+      dispatchBootstrapStatus({source: 'scoped', status: 'FAILED'});
       setDataStoreError(error instanceof Error
         ? error.message
         : 'Rol bazlı Supabase özeti alınamadı.');
@@ -2947,10 +2957,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return {
       assignedStudentsCount: myStudents.length,
       activeTasksCount: activeTasks.length,
-      pendingVerificationCount: !IS_SUPABASE_PROVIDER
-        || (scopedBootstrapState === 'READY' && syncStatus !== 'OFFLINE_FALLBACK')
-        ? pendingVerification.length
-        : null,
+      pendingVerificationCount: getVerifiedPendingCount(
+        pendingVerification.length,
+        IS_SUPABASE_PROVIDER,
+        scopedBootstrapState,
+      ),
       overdueTasksCount: overdueTasks.length,
       myTasks,
     };
