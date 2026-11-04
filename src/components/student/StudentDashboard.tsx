@@ -7,7 +7,6 @@ import {
   CalendarDays,
   CheckCircle2,
   Clock3,
-  GraduationCap,
   Library,
   TrendingUp,
 } from 'lucide-react';
@@ -16,21 +15,11 @@ import {assignedStudentBookIds} from '../../utils/activeStudentBooks';
 import {formatFullTurkishDate, getLocalToday, getMondayOfWeek, shiftDate} from '../../utils/dateUtils';
 import {studentHomeworkScheduleEntries} from '../../utils/homeworkSchedule';
 import {summarizeStudentHomeworkProgress} from '../../utils/studentHomeworkProgress';
+import {LgsCountdown} from '../common/LgsCountdown';
 import './StudentDashboard.css';
 
 interface StudentDashboardProps {
   onNavigateTab: (tab: string) => void;
-}
-
-const LGS_EXAM_DATE = '2027-06-13';
-const MILLISECONDS_PER_DAY = 24 * 60 * 60 * 1000;
-
-function daysBetweenCalendarDates(startDate: string, endDate: string): number {
-  const [startYear, startMonth, startDay] = startDate.split('-').map(Number);
-  const [endYear, endMonth, endDay] = endDate.split('-').map(Number);
-  const start = Date.UTC(startYear, startMonth - 1, startDay);
-  const end = Date.UTC(endYear, endMonth - 1, endDay);
-  return Math.round((end - start) / MILLISECONDS_PER_DAY);
 }
 
 export const StudentDashboard: React.FC<StudentDashboardProps> = ({onNavigateTab}) => {
@@ -82,12 +71,6 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({onNavigateTab
     (task) => getTaskRealization(task.id).verificationStatus === 'VERIFIED',
   );
   const firstName = currentUser.fullName.trim().split(/\s+/)[0] || currentUser.fullName;
-  const lgsDaysRemaining = daysBetweenCalendarDates(today, LGS_EXAM_DATE);
-  const lgsCountdownLabel = lgsDaysRemaining < 0
-    ? 'Sınav tarihi geçti'
-    : lgsDaysRemaining === 0
-      ? 'LGS bugün'
-      : "LGS'ye kalan";
   const pageCardLabel = `Ödevlerim. Bugünkü görevler ${todayTasks.length}, tamamlanan görevler ${completedTasks}, geciken ödevler ${overdueTasks.length}. Bugüne kadar verilen ${homeworkProgress.total} ödevin ${homeworkProgress.completed} tanesi öğretmen tarafından onaylandı, ${homeworkProgress.incomplete} tanesi tamamlanmadı veya onay bekliyor.`;
 
   return (
@@ -99,17 +82,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({onNavigateTab
           <p className="arena-student-date">{formatFullTurkishDate(today)}</p>
         </div>
 
-        <aside className="arena-student-countdown" aria-label="LGS geri sayımı">
-          <span className="arena-student-countdown-icon" aria-hidden="true"><GraduationCap /></span>
-          <span className="arena-student-countdown-copy">
-            <span>{lgsCountdownLabel}</span>
-            <strong>13 Haziran 2027</strong>
-          </span>
-          <span className="arena-student-countdown-value" aria-live="polite">
-            <strong>{Math.max(0, lgsDaysRemaining)}</strong>
-            <span>gün</span>
-          </span>
-        </aside>
+        <LgsCountdown today={today} />
       </header>
 
       <button

@@ -27,35 +27,6 @@
 }
 .arena-student-date { margin-top: 6px; color: #6b819a; font-size: 13px; }
 
-.arena-student-countdown {
-  display: flex;
-  min-width: 260px;
-  align-items: center;
-  gap: 12px;
-  padding: 13px 16px;
-  border: 1px solid #e2e9f1;
-  border-radius: 17px;
-  background: #fff;
-  box-shadow: 0 1px 3px rgb(16 40 70 / 5%);
-}
-.arena-student-countdown-icon {
-  display: grid;
-  width: 42px;
-  height: 42px;
-  flex: 0 0 42px;
-  place-items: center;
-  border-radius: 13px;
-  background: #eef4fa;
-  color: #1d4f7c;
-}
-.arena-student-countdown-icon svg { width: 21px; height: 21px; }
-.arena-student-countdown-copy { display: grid; min-width: 0; gap: 3px; }
-.arena-student-countdown-copy > span { color: #6b819a; font-size: 11px; font-weight: 550; }
-.arena-student-countdown-copy strong { color: #93a5b8; font-size: 11px; font-weight: 500; white-space: nowrap; }
-.arena-student-countdown-value { display: flex; align-items: baseline; gap: 4px; margin-left: auto; white-space: nowrap; }
-.arena-student-countdown-value strong { color: #0a2140; font-size: 25px; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; }
-.arena-student-countdown-value > span { color: #6b819a; font-size: 11px; }
-
 .tarhan-panel .student-dashboard[data-arena-student-dashboard] .student-homework-card {
   position: relative;
   display: block;
@@ -195,7 +166,6 @@
 @media (max-width: 639px) {
   .tarhan-panel .student-dashboard[data-arena-student-dashboard] { padding-block: 24px 36px; }
   .tarhan-panel .student-dashboard[data-arena-student-dashboard] .arena-student-heading { align-items: stretch; flex-direction: column; gap: 16px; margin-bottom: 21px; }
-  .arena-student-countdown { width: 100%; }
   .tarhan-panel .student-dashboard[data-arena-student-dashboard] .student-homework-card { margin-bottom: 26px; }
   .arena-student-homework-inner { padding: 21px 19px 22px; }
   .arena-student-metrics { gap: 8px; }

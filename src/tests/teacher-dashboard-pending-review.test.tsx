@@ -67,7 +67,10 @@ describe('teacher dashboard summary and pending review navigation', () => {
     expect(html).toContain('Kaynaklarım');
     expect(html).toContain('Raporlar');
     expect(html).toContain('Verdiğiniz ödevleri görüntüleyin ve yönetin.');
+    expect(html).toContain('aria-label="LGS geri sayımı"');
+    expect(html).toContain('13 Haziran 2027');
     expect(html).not.toContain('student-homework-icon');
+    expect(html).not.toContain('student-dashboard-greeting-mark');
     expect(html).not.toContain('Bekleyen kayıt açıklaması');
     expect(html).not.toContain('student-page-progress');
     expect(html).toContain('>3</strong>');
