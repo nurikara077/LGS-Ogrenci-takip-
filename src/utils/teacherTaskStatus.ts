@@ -13,6 +13,21 @@ export function isTeacherTaskPendingVerification(
   return task.isCompleted && task.verificationStatus === 'PENDING';
 }
 
+export function isTeacherTaskOverdue(
+  task: Pick<DailyTask, 'dueDate' | 'taskDate' | 'isCompleted' | 'status' | 'verificationStatus'>,
+  today: string,
+): boolean {
+  const dueDate = task.dueDate || task.taskDate;
+  return dueDate < today && getTeacherTaskDisplayStatus(task, today) === 'NOT_DONE';
+}
+
+export function countTeacherOverdueTasks(
+  tasks: readonly Pick<DailyTask, 'dueDate' | 'taskDate' | 'isCompleted' | 'status' | 'verificationStatus'>[],
+  today: string,
+): number {
+  return tasks.filter((task) => isTeacherTaskOverdue(task, today)).length;
+}
+
 export function getTeacherTaskDisplayStatus(
   task: Pick<DailyTask, 'dueDate' | 'taskDate' | 'isCompleted' | 'status' | 'verificationStatus'>,
   today: string,

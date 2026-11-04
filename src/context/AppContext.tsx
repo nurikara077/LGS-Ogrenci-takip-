@@ -60,7 +60,7 @@ import { createUniqueUserEmail, normalizeEmail } from '../utils/accountUtils';
 import { CANONICAL_ORGANIZATION_ID, isResourceVisibleForOrganization, normalizeOrganizationId, organizationIdsMatch, resolveWriteOrganizationId } from '../utils/organizationUtils';
 import { collectLocalWritesSince, mergeRemoteCollectionById } from '../utils/collectionUtils';
 import { canTeacherAssignResourceToStudent, createTeacherLibraryAccess } from '../utils/teacherLibraryVisibility';
-import {isTeacherTaskPendingVerification} from '../utils/teacherTaskStatus';
+import {countTeacherOverdueTasks, isTeacherTaskPendingVerification} from '../utils/teacherTaskStatus';
 import {persistCompletedTaskBeforeStudyRecord} from '../utils/homeworkCompletionPersistence';
 
 export interface TaskRealization {
@@ -2940,11 +2940,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     // Keep the dashboard count aligned with the task list's persisted status rule.
     const pendingVerification = myTasks.filter(isTeacherTaskPendingVerification);
 
-    // Overdue tasks: past due date and not completed
-    const overdueTasks = myTasks.filter((t) => {
-      const due = t.dueDate || t.taskDate;
-      return asOfDate > due && !t.isCompleted && t.verificationStatus !== 'VERIFIED';
-    });
+    const overdueTasksCount = countTeacherOverdueTasks(myTasks, asOfDate);
 
     return {
       assignedStudentsCount: myStudents.length,
@@ -2954,7 +2950,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         IS_SUPABASE_PROVIDER,
         scopedBootstrapState,
       ),
-      overdueTasksCount: overdueTasks.length,
+      overdueTasksCount,
       myTasks,
     };
   };
