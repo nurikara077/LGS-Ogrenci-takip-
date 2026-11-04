@@ -82,6 +82,17 @@ function dashboardTasks(): DailyTask[] {
       createdAt: '2026-10-19T00:00:00Z',
     },
     {
+      id: 'future-task',
+      studentId: 'student-1',
+      teacherId: 'teacher-1',
+      subjectId: 'math',
+      taskDate: '2026-10-30',
+      dueDate: '2026-10-30',
+      taskType: 'QUESTION_TARGET',
+      isCompleted: false,
+      createdAt: '2026-10-19T00:00:00Z',
+    },
+    {
       id: 'another-students-pages',
       studentId: 'student-2',
       teacherId: 'teacher-1',
@@ -194,6 +205,8 @@ describe('student dashboard', () => {
 
     expect(html).toContain('Merhaba, Deniz');
     expect(html).toContain('19 Ekim 2026 Pazartesi');
+    expect(html).toContain('13 Haziran 2027');
+    expect(html).toContain('<strong>237</strong>');
     expect(html).toContain('aria-label="Görev özeti"');
     expect(html).toMatch(/Bugünkü görevler<\/span><strong>2<\/strong>/);
     expect(html).toMatch(/Tamamlanan görevler<\/span><strong>1<\/strong>/);
@@ -202,8 +215,8 @@ describe('student dashboard', () => {
     expect(html).toContain('aria-valuemax="5"');
     expect(html).toContain('aria-valuenow="1"');
     expect(html).toContain('Bugüne kadar verilen 5 ödev');
-    expect(html).toContain('Tamamlanan <strong>1</strong> · %20');
-    expect(html).toContain('Tamamlanmayan <strong>4</strong> · %80');
+    expect(html).toContain('Onaylandı <strong>1</strong> · %20');
+    expect(html).toContain('Tamamlanmadı / onay bekliyor <strong>4</strong> · %80');
     expect(html).toContain('width:20%');
     expect(html).toContain('width:80%');
     expect(html).not.toContain('Sayfa ilerlemesi');
@@ -213,6 +226,8 @@ describe('student dashboard', () => {
     expect(html).toContain('Kaynaklarım');
     expect(html).toContain('<b>1</b> atanmış kaynak');
     expect(html).toContain('Performansım');
+    expect(html).toContain('aria-valuemax="5"');
+    expect(html).not.toContain('Merhaba, Eren');
   });
 
   it('does not fabricate task counts or progress when the student profile is missing', () => {
@@ -365,12 +380,15 @@ describe('student dashboard', () => {
 
   it('keeps homework completion styling responsive and separate from teacher styles', () => {
     const styles = readFileSync(resolve(process.cwd(), 'src/index.css'), 'utf8');
+    const dashboardStyles = readFileSync(resolve(process.cwd(), 'src/components/student/StudentDashboard.css'), 'utf8');
 
-    expect(styles).toContain('.student-dashboard:not(.tarhan-teacher-dashboard) .student-homework-progress-completed { background: #22c55e; }');
-    expect(styles).toContain('.student-dashboard:not(.tarhan-teacher-dashboard) .student-homework-progress-incomplete { background: #ef4444; }');
-    expect(styles).toContain('.student-stat-card-primary { border-color: #c8dced; background: #f2f8fd; }');
-    expect(styles).toMatch(/@media \(max-width: 639px\) \{\s+\.student-dashboard-links \{ grid-template-columns: 1fr;/);
-    expect(styles).toContain('.student-dashboard:not(.tarhan-teacher-dashboard) .student-homework-content { display: grid; grid-template-columns: minmax(0, 1fr);');
-    expect(styles).not.toContain('.student-dashboard:not(.tarhan-teacher-dashboard) .student-dashboard-stats');
+    expect(dashboardStyles).toContain('.arena-student-progress-complete { height: 100%; background: linear-gradient(90deg, #34d399, #22d37f);');
+    expect(dashboardStyles).toContain('.arena-student-progress-incomplete { height: 100%; background: linear-gradient(90deg, #fb7185, #ef4444);');
+    expect(dashboardStyles).toContain('.tarhan-panel .student-dashboard[data-arena-student-dashboard]');
+    expect(styles).toContain('.student-dashboard.tarhan-teacher-dashboard');
+    expect(dashboardStyles).toContain('@media (min-width: 640px) and (max-width: 1023px)');
+    expect(dashboardStyles).toContain('@media (max-width: 639px)');
+    expect(dashboardStyles).toContain('@media (max-width: 380px)');
+    expect(dashboardStyles).toContain('@media (prefers-reduced-motion: reduce)');
   });
 });
