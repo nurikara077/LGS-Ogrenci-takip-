@@ -1,13 +1,36 @@
 import React from 'react';
-import {AlertCircle, ArrowUpRight, BookOpen, CalendarDays, CheckCircle2, TrendingUp} from 'lucide-react';
+import {
+  AlertCircle,
+  ArrowRight,
+  ArrowUpRight,
+  BookOpen,
+  CalendarDays,
+  CheckCircle2,
+  Clock3,
+  GraduationCap,
+  Library,
+  TrendingUp,
+} from 'lucide-react';
 import {useApp} from '../../context/AppContext';
 import {assignedStudentBookIds} from '../../utils/activeStudentBooks';
 import {formatFullTurkishDate, getLocalToday, getMondayOfWeek, shiftDate} from '../../utils/dateUtils';
 import {studentHomeworkScheduleEntries} from '../../utils/homeworkSchedule';
 import {summarizeStudentHomeworkProgress} from '../../utils/studentHomeworkProgress';
+import './StudentDashboard.css';
 
 interface StudentDashboardProps {
   onNavigateTab: (tab: string) => void;
+}
+
+const LGS_EXAM_DATE = '2027-06-13';
+const MILLISECONDS_PER_DAY = 24 * 60 * 60 * 1000;
+
+function daysBetweenCalendarDates(startDate: string, endDate: string): number {
+  const [startYear, startMonth, startDay] = startDate.split('-').map(Number);
+  const [endYear, endMonth, endDay] = endDate.split('-').map(Number);
+  const start = Date.UTC(startYear, startMonth - 1, startDay);
+  const end = Date.UTC(endYear, endMonth - 1, endDay);
+  return Math.round((end - start) / MILLISECONDS_PER_DAY);
 }
 
 export const StudentDashboard: React.FC<StudentDashboardProps> = ({onNavigateTab}) => {
@@ -59,19 +82,34 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({onNavigateTab
     (task) => getTaskRealization(task.id).verificationStatus === 'VERIFIED',
   );
   const firstName = currentUser.fullName.trim().split(/\s+/)[0] || currentUser.fullName;
-  const pageCardLabel = `Ödevlerim. Bugünkü görevler ${todayTasks.length}, tamamlanan görevler ${completedTasks}, geciken ödevler ${overdueTasks.length}. Bugüne kadar verilen ${homeworkProgress.total} ödevin ${homeworkProgress.completed} tanesi tamamlandı, ${homeworkProgress.incomplete} tanesi tamamlanmadı.`;
+  const lgsDaysRemaining = daysBetweenCalendarDates(today, LGS_EXAM_DATE);
+  const lgsCountdownLabel = lgsDaysRemaining < 0
+    ? 'Sınav tarihi geçti'
+    : lgsDaysRemaining === 0
+      ? 'LGS bugün'
+      : "LGS'ye kalan";
+  const pageCardLabel = `Ödevlerim. Bugünkü görevler ${todayTasks.length}, tamamlanan görevler ${completedTasks}, geciken ödevler ${overdueTasks.length}. Bugüne kadar verilen ${homeworkProgress.total} ödevin ${homeworkProgress.completed} tanesi öğretmen tarafından onaylandı, ${homeworkProgress.incomplete} tanesi tamamlanmadı veya onay bekliyor.`;
 
   return (
-    <section className="student-dashboard">
-      <header className="student-dashboard-heading">
-        <div>
-          <p className="student-dashboard-kicker">ÖĞRENCİ PORTALI</p>
+    <section className="student-dashboard" data-arena-student-dashboard>
+      <header className="arena-student-heading">
+        <div className="arena-student-greeting">
+          <p className="arena-student-kicker">ÖĞRENCİ PORTALI</p>
           <h1>Merhaba, {firstName}</h1>
-          <p className="student-dashboard-date">{formatFullTurkishDate(today)}</p>
+          <p className="arena-student-date">{formatFullTurkishDate(today)}</p>
         </div>
-        <span className="student-dashboard-greeting-mark" aria-hidden="true">
-          <BookOpen />
-        </span>
+
+        <aside className="arena-student-countdown" aria-label="LGS geri sayımı">
+          <span className="arena-student-countdown-icon" aria-hidden="true"><GraduationCap /></span>
+          <span className="arena-student-countdown-copy">
+            <span>{lgsCountdownLabel}</span>
+            <strong>13 Haziran 2027</strong>
+          </span>
+          <span className="arena-student-countdown-value" aria-live="polite">
+            <strong>{Math.max(0, lgsDaysRemaining)}</strong>
+            <span>gün</span>
+          </span>
+        </aside>
       </header>
 
       <button
@@ -80,118 +118,151 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({onNavigateTab
         onClick={() => onNavigateTab('student-all-tasks')}
         aria-label={pageCardLabel}
       >
-        <span className="student-homework-top">
-          <span className="student-homework-icon"><BookOpen aria-hidden="true" /></span>
-          <span className="student-homework-link">Ödevlerime git <ArrowUpRight aria-hidden="true" /></span>
-        </span>
-        <span className="student-homework-title">Ödevlerim</span>
-        <span className="student-homework-caption">Atanan ödev sayfalarındaki ilerlemen</span>
+        <span className="arena-student-homework-glow" aria-hidden="true" />
+        <span className="arena-student-homework-inner">
+          <span className="arena-student-homework-heading">
+            <span>
+              <span className="arena-student-homework-eyebrow">ÖDEV TAKİBİ</span>
+              <span className="arena-student-homework-title">Ödevlerim</span>
+              <span className="arena-student-homework-caption">Atanan ödevlerindeki ilerlemeni görüntüle</span>
+            </span>
+            <span className="arena-student-homework-action">
+              <span>Ödevlerime git</span>
+              <ArrowRight aria-hidden="true" />
+            </span>
+          </span>
 
-        <span className="student-homework-content">
-          <span className="student-task-summary" role="group" aria-label="Görev özeti">
-            <span className="student-homework-group-title">Görev özeti</span>
-            <span className="student-homework-metrics">
-              <span className="student-homework-metric-card">
-                <span className="student-homework-metric-icon"><CalendarDays aria-hidden="true" /></span>
-                <span className="student-homework-metric-copy">
-                  <span>Bugünkü görevler</span><strong>{todayTasks.length}</strong>
-                </span>
+          <span className="arena-student-summary-heading">
+            <span>Görev özeti</span>
+            <span className="arena-student-summary-rule" aria-hidden="true" />
+          </span>
+
+          <span className="arena-student-metrics" role="group" aria-label="Görev özeti">
+            <span className="arena-student-metric">
+              <span className="arena-student-metric-icon is-today"><CalendarDays aria-hidden="true" /></span>
+              <span className="arena-student-metric-copy">
+                <span>Bugünkü görevler</span>
+                <strong>{todayTasks.length}</strong>
               </span>
-              <span className="student-homework-metric-card">
-                <span className="student-homework-metric-icon is-completed"><CheckCircle2 aria-hidden="true" /></span>
-                <span className="student-homework-metric-copy">
-                  <span>Tamamlanan görevler</span><strong>{completedTasks}</strong>
-                </span>
+            </span>
+            <span className="arena-student-metric">
+              <span className="arena-student-metric-icon is-complete"><CheckCircle2 aria-hidden="true" /></span>
+              <span className="arena-student-metric-copy">
+                <span>Tamamlanan görevler</span>
+                <strong>{completedTasks}</strong>
               </span>
-              <span className="student-homework-metric-card">
-                <span className="student-homework-metric-icon is-overdue"><AlertCircle aria-hidden="true" /></span>
-                <span className="student-homework-metric-copy">
-                  <span>Geciken ödevler</span><strong>{overdueTasks.length}</strong>
-                </span>
+            </span>
+            <span className="arena-student-metric">
+              <span className="arena-student-metric-icon is-overdue"><AlertCircle aria-hidden="true" /></span>
+              <span className="arena-student-metric-copy">
+                <span>Geciken ödevler</span>
+                <strong>{overdueTasks.length}</strong>
               </span>
             </span>
           </span>
 
-          <span className="student-homework-progress" role="group" aria-label="Ödev tamamlama durumu">
-            <span className="student-homework-progress-heading">
-              <span className="student-homework-group-title">Ödev tamamlama durumu</span>
+          <span className="arena-student-progress" role="group" aria-label="Ödev tamamlama durumu">
+            <span className="arena-student-progress-heading">
+              <span className="arena-student-progress-title">Ödev tamamlama durumu</span>
               {homeworkProgress.total > 0 && (
-                <span className="student-homework-progress-total">Bugüne kadar verilen {homeworkProgress.total} ödev</span>
+                <span className="arena-student-progress-total">Bugüne kadar verilen {homeworkProgress.total} ödev</span>
               )}
             </span>
             {homeworkProgress.total > 0 ? (
               <>
                 <span
-                  className="student-homework-progress-bar"
+                  className="arena-student-progress-bar"
                   role="progressbar"
-                  aria-label="Bugüne kadar verilen ödevlerin tamamlanma oranı"
+                  aria-label="Bugüne kadar verilen ödevlerin öğretmen onaylı tamamlanma oranı"
                   aria-valuemin={0}
                   aria-valuemax={homeworkProgress.total}
                   aria-valuenow={homeworkProgress.completed}
                 >
                   <span
-                    className="student-homework-progress-completed"
+                    className="arena-student-progress-complete"
                     style={{width: `${homeworkProgress.completedPercent}%`}}
                   />
                   <span
-                    className="student-homework-progress-incomplete"
+                    className="arena-student-progress-incomplete"
                     style={{width: `${homeworkProgress.incompletePercent}%`}}
                   />
                 </span>
-                <span className="student-homework-progress-legend">
-                  <span className="is-completed">
-                    Tamamlanan <strong>{homeworkProgress.completed}</strong> · %{homeworkProgress.completedPercent}
+                <span className="arena-student-progress-legend">
+                  <span className="is-complete">
+                    <CheckCircle2 aria-hidden="true" />
+                    Onaylandı <strong>{homeworkProgress.completed}</strong> · %{homeworkProgress.completedPercent}
                   </span>
                   <span className="is-incomplete">
-                    Tamamlanmayan <strong>{homeworkProgress.incomplete}</strong> · %{homeworkProgress.incompletePercent}
+                    <Clock3 aria-hidden="true" />
+                    Tamamlanmadı / onay bekliyor <strong>{homeworkProgress.incomplete}</strong> · %{homeworkProgress.incompletePercent}
                   </span>
                 </span>
               </>
             ) : (
-              <span className="student-homework-empty">Henüz ödev yok</span>
+              <span className="arena-student-empty">Henüz ödev yok</span>
             )}
           </span>
         </span>
       </button>
 
-      <section className="student-dashboard-section" aria-labelledby="student-dashboard-links-title">
-        <h2 id="student-dashboard-links-title">Öğrenci menüsü</h2>
-        <div className="student-dashboard-links">
+      <section className="arena-student-menu" aria-labelledby="arena-student-menu-title">
+        <div className="arena-student-menu-heading">
+          <h2 id="arena-student-menu-title">Öğrenci menüsü</h2>
+          <p>Çalışmalarına hızlıca ulaş</p>
+        </div>
+        <div className="arena-student-menu-grid">
           <button
             type="button"
-            className="student-dashboard-link-card"
+            className="arena-student-menu-card"
             onClick={() => onNavigateTab('student-weekly')}
           >
-            <span className="student-link-icon student-link-icon-blue"><CalendarDays aria-hidden="true" /></span>
-            <span className="student-link-copy">
-              <strong>Haftalık Programım</strong>
-              <span>Bu haftanın programında <b>{thisWeekTaskCount}</b> ödev</span>
+            <span className="arena-student-menu-card-top">
+              <span className="arena-student-menu-icon is-blue"><CalendarDays aria-hidden="true" /></span>
+              <span className="arena-student-menu-badge">{thisWeekTaskCount} ödev</span>
             </span>
-            <ArrowUpRight aria-hidden="true" className="student-link-arrow" />
+            <span className="arena-student-menu-card-bottom">
+              <span className="arena-student-menu-copy">
+                <strong>Haftalık Programım</strong>
+                <span>Bu haftanın programında <b>{thisWeekTaskCount}</b> ödev</span>
+              </span>
+              <ArrowUpRight aria-hidden="true" className="arena-student-menu-arrow" />
+            </span>
           </button>
+
           <button
             type="button"
-            className="student-dashboard-link-card"
+            className="arena-student-menu-card"
             onClick={() => onNavigateTab('student-resources')}
           >
-            <span className="student-link-icon student-link-icon-gold"><BookOpen aria-hidden="true" /></span>
-            <span className="student-link-copy">
-              <strong>Kaynaklarım</strong>
-              <span><b>{assignedBooks.length}</b> atanmış kaynak</span>
+            <span className="arena-student-menu-card-top">
+              <span className="arena-student-menu-icon is-amber"><Library aria-hidden="true" /></span>
+              <span className="arena-student-menu-badge">{assignedBooks.length} kaynak</span>
             </span>
-            <ArrowUpRight aria-hidden="true" className="student-link-arrow" />
+            <span className="arena-student-menu-card-bottom">
+              <span className="arena-student-menu-copy">
+                <strong>Kaynaklarım</strong>
+                <span><b>{assignedBooks.length}</b> atanmış kaynak</span>
+              </span>
+              <ArrowUpRight aria-hidden="true" className="arena-student-menu-arrow" />
+            </span>
           </button>
+
           <button
             type="button"
-            className="student-dashboard-link-card"
+            className="arena-student-menu-card"
             onClick={() => onNavigateTab('student-performance')}
           >
-            <span className="student-link-icon student-link-icon-purple"><TrendingUp aria-hidden="true" /></span>
-            <span className="student-link-copy">
-              <strong>Performansım</strong>
-              <span><b>{completedTasks}</b> tamamlanan görev · {todayRecordCount} bugünkü kayıt</span>
+            <span className="arena-student-menu-card-top">
+              <span className="arena-student-menu-icon is-violet"><TrendingUp aria-hidden="true" /></span>
+              <span className="arena-student-menu-badge">{completedTasks} onaylı görev</span>
             </span>
-            <ArrowUpRight aria-hidden="true" className="student-link-arrow" />
+            <span className="arena-student-menu-card-bottom">
+              <span className="arena-student-menu-copy">
+                <strong>Performansım</strong>
+                <span><b>{completedTasks}</b> tamamlanan görev · {todayRecordCount} bugünkü kayıt</span>
+              </span>
+              <ArrowUpRight aria-hidden="true" className="arena-student-menu-arrow" />
+            </span>
           </button>
         </div>
       </section>

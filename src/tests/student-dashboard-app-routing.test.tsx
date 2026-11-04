@@ -64,9 +64,11 @@ describe('student dashboard application routing', () => {
 
     const markup = renderToStaticMarkup(<App />);
     const styles = readFileSync(resolve(process.cwd(), 'src/index.css'), 'utf8');
+    const dashboardStyles = readFileSync(resolve(process.cwd(), 'src/components/student/StudentDashboard.css'), 'utf8');
 
     expect(markup).toContain('data-active-tab="student-dashboard"');
     expect(markup).toContain('class="student-dashboard"');
+    expect(markup).toContain('data-arena-student-dashboard');
     expect(markup).toContain('Görev özeti');
     expect(markup).toContain('Ödev tamamlama durumu');
     expect(markup).not.toContain('student-dashboard-stats');
@@ -74,10 +76,13 @@ describe('student dashboard application routing', () => {
     expect(markup).toContain('Haftalık Programım');
     expect(markup).toContain('Kaynaklarım');
     expect(markup).toContain('Performansım');
+    expect(markup.match(/class="arena-student-menu-card"/g)).toHaveLength(3);
     expect(markup).not.toContain('tarhan-home-hub');
     expect(markup).not.toContain('tarhan-dashboard-shell');
     expect(styles).toContain('.student-dashboard:not(.tarhan-teacher-dashboard) .student-homework-progress-bar { display: flex; width: 100%; height: 12px;');
     expect(styles).toContain('.student-dashboard:not(.tarhan-teacher-dashboard) .student-homework-metric-card { display: flex; min-width: 0; min-height: 92px;');
     expect(styles).not.toMatch(/\.student-dashboard\s*\{[^}]*display:\s*none/);
+    expect(dashboardStyles).toContain('.tarhan-panel .student-dashboard[data-arena-student-dashboard]');
+    expect(dashboardStyles).toContain('.arena-student-menu-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));');
   });
 });
