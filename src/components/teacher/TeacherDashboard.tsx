@@ -68,10 +68,9 @@ export const TeacherDashboard: React.FC<TeacherDashboardProps> = ({onNavigateTab
 
       <section className="student-homework-card tarhan-teacher-homework-card" aria-label="Ödevlerim özeti">
         <span className="student-homework-top">
-          <span className="student-homework-icon"><BookOpen aria-hidden="true" /></span>
           <button
             type="button"
-            className="tarhan-teacher-create-button"
+            className="tarhan-teacher-create-button ml-auto"
             onClick={() => onNavigateTab('teacher-task-create')}
           >
             <Plus aria-hidden="true" />

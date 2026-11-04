@@ -24,22 +24,21 @@ function renderNavbar(role: 'TEACHER' | 'STUDENT') {
       activeTab={role === 'TEACHER' ? 'teacher-dashboard' : 'student-dashboard'}
       onBack={() => undefined}
       onOpenNotifications={() => undefined}
-      onOpenTeacherPlanner={() => undefined}
     />,
   );
 }
 
 describe('teacher weekly planner navigation', () => {
-  it('shows the weekly planner link to teachers', () => {
-    expect(renderNavbar('TEACHER')).toContain('aria-label="Haftalık Plan"');
+  it('hides the weekly planner shortcut from the teacher top navigation', () => {
+    expect(renderNavbar('TEACHER')).not.toContain('aria-label="Haftalık Plan"');
   });
 
-  it('hides the weekly planner link from students even if a callback is provided', () => {
+  it('keeps the weekly planner shortcut hidden from students', () => {
     expect(renderNavbar('STUDENT')).not.toContain('aria-label="Haftalık Plan"');
   });
 
-  it('only passes the planner navigation callback for teachers and keeps the planner route teacher-only', () => {
-    expect(appSource).toMatch(/onOpenTeacherPlanner=\{currentUser\.role === 'TEACHER' \?[\s\S]*?: undefined\}/);
+  it('removes the top-navigation callback while keeping the planner route teacher-only', () => {
+    expect(appSource).not.toContain('onOpenTeacherPlanner');
     expect(appSource).toContain("{activeTab === 'teacher-planner' && currentUser.role === 'TEACHER' && (");
   });
 });
