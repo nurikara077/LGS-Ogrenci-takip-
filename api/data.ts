@@ -170,6 +170,59 @@ const SUPABASE_WRITE_ACTIONS = new Set([
 ]);
 const SUPABASE_TEACHER_READ_ACTIONS = new Set(['supabase-teacher-archived-list']);
 
+const TASK_PAGE_LOCK_STAGE_LABELS: Record<string, string> = {
+  actor: 'oturum doğrulaması',
+  client: 'Supabase bağlantısının hazırlanması',
+  resource: 'kaynak erişimi',
+  class: 'sınıf erişimi',
+  roster: 'aktif sınıf öğrencileri',
+  teacher_authorization: 'öğretmen yetkisi',
+  assignment_authorization: 'kaynak atama yetkisi',
+  student_authorization: 'öğrenci yetkisi',
+  student_lookup: 'öğrenci kaydı',
+  task_lookup: 'sorgusu',
+  request_validation: 'istek doğrulaması',
+};
+
+const TASK_PAGE_LOCK_SAFE_ERRORS: Record<number, string> = {
+  400: 'Ödev geçmişi isteği geçersiz.',
+  403: 'Ödev geçmişi için yetkiniz yok.',
+  404: 'Ödev geçmişi için etkin kaynak veya öğrenci bulunamadı.',
+  409: 'Ödev geçmişi kontrolü güncel değil. Yeniden deneyin.',
+  502: 'Ödev geçmişi doğrulanamadı. Daha sonra tekrar deneyin.',
+};
+
+export function getTaskPageLockFailureDetails(error: unknown, stage: string | undefined) {
+  const safeStage = stage && Object.hasOwn(TASK_PAGE_LOCK_STAGE_LABELS, stage)
+    ? stage
+    : 'request_validation';
+  const category = error instanceof SupabaseActorAuthenticationError
+    ? 'authentication'
+    : error instanceof SupabaseDailyTaskError
+      ? 'request_rejected'
+      : 'unexpected';
+  const status = error instanceof SupabaseActorAuthenticationError
+    ? 403
+    : error instanceof SupabaseDailyTaskError
+      ? error.status
+      : 502;
+  const message = error instanceof SupabaseActorAuthenticationError
+    ? 'Etkin bir hesapla oturum açmanız gerekiyor.'
+    : error instanceof SupabaseDailyTaskError
+      ? TASK_PAGE_LOCK_SAFE_ERRORS[error.status]
+      : `Ödev geçmişi ${TASK_PAGE_LOCK_STAGE_LABELS[safeStage]} aşamasında doğrulanamadı. Lütfen daha sonra tekrar deneyin.`;
+
+  return {
+    log: {stage: safeStage, category},
+    response: {
+      status,
+      success: false,
+      message,
+      code: 'TASK_PAGE_LOCK_LOOKUP_FAILED',
+    },
+  };
+}
+
 function isTaskCreationMaintenanceEnabled(): boolean {
   return process.env.TASK_CREATION_MAINTENANCE?.trim().toLowerCase() === 'true';
 }
@@ -490,6 +543,7 @@ async function handleDataRequest(req: VercelRequest, res: VercelResponse) {
       });
     }
     const taskPageLockStartedAt = performance.now();
+    let taskPageLockFailureStage: string | undefined;
     try {
       if (specialAction === 'task-list') {
         return res.status(200).json({success: true, data: await listSupabaseDailyTasks(actorId)});
@@ -499,6 +553,8 @@ async function handleDataRequest(req: VercelRequest, res: VercelResponse) {
           studentIds: body.studentIds,
           classId: body.classId,
           resourceId: body.resourceId,
+        }, (stage, outcome) => {
+          if (outcome === 'error') taskPageLockFailureStage = stage;
         });
         console.info('TASK_PAGE_LOCK_REQUEST_TIMING', {
           durationMs: Math.round(performance.now() - taskPageLockStartedAt),
@@ -548,10 +604,14 @@ async function handleDataRequest(req: VercelRequest, res: VercelResponse) {
       return res.status(400).json({success: false, error: 'Unsupported task action.'});
     } catch (error) {
       if (specialAction === 'task-page-lock-list') {
+        const details = getTaskPageLockFailureDetails(error, taskPageLockFailureStage);
         console.info('TASK_PAGE_LOCK_REQUEST_TIMING', {
           durationMs: Math.round(performance.now() - taskPageLockStartedAt),
           outcome: 'error',
         });
+        console.error('TASK_PAGE_LOCK_LOOKUP_FAILED', details.log);
+        const {status, message, ...response} = details.response;
+        return res.status(status).json({...response, error: message});
       }
       if (error instanceof SupabaseActorAuthenticationError) {
         return res.status(403).json({success: false, error: 'An active authenticated account is required.'});

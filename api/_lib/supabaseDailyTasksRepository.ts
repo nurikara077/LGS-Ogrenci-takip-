@@ -3,6 +3,7 @@ import type {
   TaskPageAssignmentLock,
   TaskStatus,
   TaskType,
+  TeacherClassRelation,
   VerificationStatus,
 } from '../../src/types.js';
 import {listClassResourceAssignments} from './classResourceAssignments.js';
@@ -387,6 +388,7 @@ async function validateTaskReferences(
 
 type TaskPageLockStage =
   | 'actor'
+  | 'client'
   | 'resource'
   | 'class'
   | 'roster'
@@ -399,6 +401,7 @@ type TaskPageLockStage =
 async function measureTaskPageLockStage<T>(
   stage: TaskPageLockStage,
   operation: () => Promise<T>,
+  onComplete?: (stage: TaskPageLockStage, outcome: 'success' | 'error') => void,
 ): Promise<T> {
   const startedAt = performance.now();
   console.info('TASK_PAGE_LOCK_STAGE_START', {stage});
@@ -414,27 +417,33 @@ async function measureTaskPageLockStage<T>(
       durationMs: Math.round(performance.now() - startedAt),
       outcome,
     });
+    onComplete?.(stage, outcome);
   }
 }
 
 export async function listSupabaseTaskPageLocks(
   sessionUserId: string,
   input: unknown,
+  onStageComplete?: (stage: TaskPageLockStage, outcome: 'success' | 'error') => void,
 ): Promise<TaskPageAssignmentLock[]> {
-  const actor = await measureTaskPageLockStage('actor', () => requireSupabaseActor(sessionUserId));
+  const measureStage = <T>(stage: TaskPageLockStage, operation: () => Promise<T>) =>
+    measureTaskPageLockStage(stage, operation, onStageComplete);
+  const actor = await measureStage('actor', () => requireSupabaseActor(sessionUserId));
   if (!isRecord(input)) {
     throw new SupabaseDailyTaskError('Ödev geçmişi hedefi geçersiz.', 400);
   }
   const resourceId = requiredText(input.resourceId, 'resourceId');
-  const supabase = getSupabaseServerClient();
-  const {data: resource, error: resourceError} = await measureTaskPageLockStage('resource', async () =>
-    supabase
+  const supabase = await measureStage('client', async () => getSupabaseServerClient());
+  const {data: resource} = await measureStage('resource', async () => {
+    const result = await supabase
       .from('resources')
       .select('id,organization_id,subject_id,is_archived,is_deleted')
       .eq('id', resourceId)
       .eq('organization_id', actor.organizationId)
-      .maybeSingle());
-  if (resourceError) throw new Error('Task page-lock resource lookup failed.');
+      .maybeSingle();
+    if (result.error) throw new Error('Task page-lock resource lookup failed.');
+    return result;
+  });
   if (!isRecord(resource) || resource.id !== resourceId
     || resource.organization_id !== actor.organizationId
     || typeof resource.subject_id !== 'string'
@@ -446,25 +455,28 @@ export async function listSupabaseTaskPageLocks(
   let studentIds: string[];
   let classId: string | undefined;
   let studentRows: Record<string, unknown>[] = [];
+  let pageLockStudentScope: TaskActorScope | undefined;
 
   if (typeof input.classId === 'string' && input.classId.trim()) {
     classId = input.classId.trim();
-    const {data: classRow, error: classError} = await measureTaskPageLockStage('class', async () =>
-      supabase
+    const {data: classRow} = await measureStage('class', async () => {
+      const result = await supabase
         .from('classes')
         .select('id,organization_id,is_active')
         .eq('id', classId)
         .eq('organization_id', actor.organizationId)
         .eq('is_active', true)
-        .maybeSingle());
-    if (classError) throw new Error('Task page-lock class lookup failed.');
+        .maybeSingle();
+      if (result.error) throw new Error('Task page-lock class lookup failed.');
+      return result;
+    });
     if (!isRecord(classRow) || classRow.id !== classId
       || classRow.organization_id !== actor.organizationId || classRow.is_active !== true) {
       throw new SupabaseDailyTaskError('Sınıf ödev geçmişi kapsamı bulunamadı.', 404);
     }
 
-    const {data: roster, error: rosterError} = await measureTaskPageLockStage('roster', async () =>
-      supabase
+    const {data: roster} = await measureStage('roster', async () => {
+      const result = await supabase
         .from('students')
         .select('id,organization_id,user_id,is_active,users!inner(role,is_active,organization_id)')
         .eq('organization_id', actor.organizationId)
@@ -472,8 +484,10 @@ export async function listSupabaseTaskPageLocks(
         .eq('is_active', true)
         .eq('users.organization_id', actor.organizationId)
         .eq('users.role', 'STUDENT')
-        .eq('users.is_active', true));
-    if (rosterError) throw new Error('Task page-lock class roster lookup failed.');
+        .eq('users.is_active', true);
+      if (result.error) throw new Error('Task page-lock class roster lookup failed.');
+      return result;
+    });
     if (!Array.isArray(roster) || roster.some((student) =>
       !isRecord(student)
       || typeof student.id !== 'string'
@@ -494,7 +508,7 @@ export async function listSupabaseTaskPageLocks(
     });
 
     if (actor.role === 'TEACHER') {
-      const [teacherScope, classRelations] = await measureTaskPageLockStage('teacher_authorization', () =>
+      const [teacherScope, classRelations] = await measureStage('teacher_authorization', () =>
         Promise.all([
           getAuthorizedTeacherStudentScope(actor),
           teacherClassRelationsForTeacherRead(actor),
@@ -525,28 +539,31 @@ export async function listSupabaseTaskPageLocks(
         throw new SupabaseDailyTaskError('Bu ders için sınıf ödev geçmişini görüntüleme yetkiniz yok.', 403);
       }
 
-      const [classAssignments, studentAssignments] = await measureTaskPageLockStage(
+      const [classAssignments, studentAssignments] = await measureStage(
         'assignment_authorization',
-        () => Promise.all([
-          supabase
-            .from('class_resource_assignments')
-            .select('organization_id,class_id,resource_id,is_active')
-            .eq('organization_id', actor.organizationId)
-            .eq('class_id', classId)
-            .eq('resource_id', resourceId)
-            .eq('is_active', true),
-          supabase
-            .from('student_resource_assignments')
-            .select('organization_id,student_id,resource_id,is_active')
-            .eq('organization_id', actor.organizationId)
-            .eq('resource_id', resourceId)
-            .eq('is_active', true)
-            .in('student_id', studentIds),
-        ]),
+        async () => {
+          const results = await Promise.all([
+            supabase
+              .from('class_resource_assignments')
+              .select('organization_id,class_id,resource_id,is_active')
+              .eq('organization_id', actor.organizationId)
+              .eq('class_id', classId)
+              .eq('resource_id', resourceId)
+              .eq('is_active', true),
+            supabase
+              .from('student_resource_assignments')
+              .select('organization_id,student_id,resource_id,is_active')
+              .eq('organization_id', actor.organizationId)
+              .eq('resource_id', resourceId)
+              .eq('is_active', true)
+              .in('student_id', studentIds),
+          ]);
+          if (results.some((result) => result.error)) {
+            throw new Error('Task page-lock resource assignment lookup failed.');
+          }
+          return results;
+        },
       );
-      if (classAssignments.error || studentAssignments.error) {
-        throw new Error('Task page-lock resource assignment lookup failed.');
-      }
       if (!Array.isArray(classAssignments.data) || classAssignments.data.some((assignment) =>
         !isRecord(assignment)
         || assignment.organization_id !== actor.organizationId
@@ -585,7 +602,9 @@ export async function listSupabaseTaskPageLocks(
     if (new Set(studentIds).size !== studentIds.length) {
       throw new SupabaseDailyTaskError('Öğrenci listesinde tekrar eden kimlikler var.', 400);
     }
-    const scope = await measureTaskPageLockStage('student_authorization', () => actorTaskScope(actor));
+    const scope = await measureStage('student_authorization', () =>
+      actorTaskScope(actor, actor.role === 'TEACHER' ? studentIds : undefined));
+    pageLockStudentScope = scope;
     if (actor.role === 'STUDENT' && studentIds.some((studentId) => studentId !== scope.studentId)) {
       throw new SupabaseDailyTaskError('Yalnızca kendi ödev geçmişiniz görüntülenebilir.', 403);
     }
@@ -594,14 +613,16 @@ export async function listSupabaseTaskPageLocks(
       throw new SupabaseDailyTaskError('Öğrenci ödev geçmişi öğretmen yetki alanı dışında.', 403);
     }
 
-    const {data: students, error: studentsError} = await measureTaskPageLockStage('student_lookup', async () =>
-      supabase
+    const {data: students} = await measureStage('student_lookup', async () => {
+      const result = await supabase
         .from('students')
         .select('id,organization_id,is_active,class_id')
         .eq('organization_id', actor.organizationId)
         .eq('is_active', true)
-        .in('id', studentIds));
-    if (studentsError) throw new Error('Task page-lock student lookup failed.');
+        .in('id', studentIds);
+      if (result.error) throw new Error('Task page-lock student lookup failed.');
+      return result;
+    });
     if (!Array.isArray(students)
       || students.length !== studentIds.length
       || students.some((student) => !isRecord(student)
@@ -619,13 +640,11 @@ export async function listSupabaseTaskPageLocks(
   }
 
   if (actor.role === 'TEACHER' && !classId) {
-    const [scope, teacherScope, classRelations] = await Promise.all([
-      actorTaskScope(actor),
-      getAuthorizedTeacherStudentScope(actor),
-      teacherClassRelationsForTeacherRead(actor),
-    ]);
-    if (!scope.teacherId || !teacherScope.teacherProfile
-      || teacherScope.teacherProfile.branchSubjectId !== resource.subject_id
+    const scope = pageLockStudentScope;
+    const teacherProfile = scope?.teacherScope?.teacherProfile;
+    const classRelations = scope?.classRelations;
+    if (!scope?.teacherId || !teacherProfile || !classRelations
+      || teacherProfile.branchSubjectId !== resource.subject_id
       || studentIds.some((studentId) => !scope.authorizedStudentIds?.has(studentId))) {
       throw new SupabaseDailyTaskError('Öğrenci veya ders ödev geçmişi yetki alanınız dışında.', 403);
     }
@@ -651,7 +670,7 @@ export async function listSupabaseTaskPageLocks(
           && relation.subjectId === resource.subject_id
           && relation.organizationId === actor.organizationId
           && relation.isActive !== false)
-        : teacherScope.relations.some((relation) =>
+        : (scope.teacherScope?.relations ?? []).some((relation) =>
           relation.teacherId === scope.teacherId
           && relation.studentId === studentId
           && relation.organizationId === actor.organizationId
@@ -675,15 +694,17 @@ export async function listSupabaseTaskPageLocks(
     }
   }
 
-  const {data, error} = await measureTaskPageLockStage('task_lookup', async () =>
-    supabase
+  const {data} = await measureStage('task_lookup', async () => {
+    const result = await supabase
       .from('tasks')
       .select('id,organization_id,student_id,resource_id,start_page,end_page,task_date,is_completed,is_deleted')
       .eq('organization_id', actor.organizationId)
       .eq('resource_id', resourceId)
       .eq('is_deleted', false)
-      .in('student_id', studentIds));
-  if (error) throw new Error('Task page-lock lookup failed.');
+      .in('student_id', studentIds);
+    if (result.error) throw new Error('Task page-lock lookup failed.');
+    return result;
+  });
   if (!Array.isArray(data)) throw new Error('Supabase returned an invalid task page-lock result.');
 
   return data.flatMap((row): TaskPageAssignmentLock[] => {
@@ -759,6 +780,8 @@ type TaskActorScope = {
   studentId?: string;
   teacherId?: string;
   authorizedStudentIds?: Set<string>;
+  teacherScope?: AuthorizedTeacherStudentScope;
+  classRelations?: TeacherClassRelation[];
 };
 
 function relationStudentId(value: unknown, teacherId: string, organizationId: string): string | undefined {
@@ -790,6 +813,8 @@ async function activeStudentsForTeacherScope(
   actor: SupabaseActor,
   teacherId: string,
   relations: unknown,
+  classRelationsInput?: TeacherClassRelation[],
+  targetStudentIds?: readonly string[],
 ): Promise<Set<string>> {
   if (!Array.isArray(relations)) {
     throw new Error('Supabase returned an invalid teacher-student scope.');
@@ -797,7 +822,7 @@ async function activeStudentsForTeacherScope(
   const relatedStudentIds = new Set(relations
     .map((relation) => relationStudentId(relation, teacherId, actor.organizationId))
     .filter((studentId): studentId is string => typeof studentId === 'string'));
-  const classRelations = await teacherClassRelationsForTeacherRead(actor);
+  const classRelations = classRelationsInput ?? await teacherClassRelationsForTeacherRead(actor);
   if (!Array.isArray(classRelations)) {
     throw new Error('Supabase returned an invalid teacher-class scope.');
   }
@@ -807,7 +832,10 @@ async function activeStudentsForTeacherScope(
   const supabase = getSupabaseServerClient();
   const candidates = new Set<string>();
 
-  const relatedStudentIdList = Array.from(relatedStudentIds);
+  const isTargetedLookup = targetStudentIds !== undefined;
+  const targetStudentIdSet = targetStudentIds ? new Set(targetStudentIds) : undefined;
+  const relatedStudentIdList = Array.from(relatedStudentIds)
+    .filter((studentId) => !targetStudentIdSet || targetStudentIdSet.has(studentId));
   for (let index = 0; index < relatedStudentIdList.length; index += PAGE_SIZE) {
     const studentIdPage = relatedStudentIdList.slice(index, index + PAGE_SIZE);
     const {data, error} = await supabase
@@ -832,14 +860,14 @@ async function activeStudentsForTeacherScope(
   for (let index = 0; index < relatedClassIdList.length; index += PAGE_SIZE) {
     const classIdPage = relatedClassIdList.slice(index, index + PAGE_SIZE);
     for (let offset = 0; ; offset += PAGE_SIZE) {
-      const {data, error} = await supabase
+      let query = supabase
         .from('students')
         .select('id,organization_id,class_id,is_active')
         .eq('organization_id', actor.organizationId)
         .eq('is_active', true)
-        .in('class_id', classIdPage)
-        .order('id')
-        .range(offset, offset + PAGE_SIZE - 1);
+        .in('class_id', classIdPage);
+      if (targetStudentIds) query = query.in('id', Array.from(targetStudentIdSet ?? []));
+      const {data, error} = await query.order('id').range(offset, offset + PAGE_SIZE - 1);
       if (error) throw new Error('Teacher task class student scope lookup failed.');
       if (!Array.isArray(data)) throw new Error('Supabase returned an invalid teacher task class student scope.');
       for (const student of data) {
@@ -884,14 +912,17 @@ async function activeStudentsForTeacherScope(
       }
       activeStudentIds.add(student.id);
     }
-    if (studentIdPage.some((studentId) => !activeStudentIds.has(studentId))) {
+    if (!isTargetedLookup && studentIdPage.some((studentId) => !activeStudentIds.has(studentId))) {
       throw new SupabaseDailyTaskError('Student account is not active in the organization.', 404);
     }
   }
   return activeStudentIds;
 }
 
-async function actorTaskScope(actor: SupabaseActor): Promise<TaskActorScope> {
+async function actorTaskScope(
+  actor: SupabaseActor,
+  targetStudentIds?: readonly string[],
+): Promise<TaskActorScope> {
   const supabase = getSupabaseServerClient();
   if (actor.role === 'STUDENT') {
     const {data, error} = await supabase
@@ -909,7 +940,10 @@ async function actorTaskScope(actor: SupabaseActor): Promise<TaskActorScope> {
     return {studentId: data.id};
   }
   if (actor.role === 'TEACHER') {
-    const scope = await getAuthorizedTeacherStudentScope(actor);
+    const [scope, classRelations] = await Promise.all([
+      getAuthorizedTeacherStudentScope(actor),
+      teacherClassRelationsForTeacherRead(actor),
+    ]);
     if (!scope.teacherProfile || scope.teacherProfile.userId !== actor.id
       || !scope.teacherProfile.id || (scope.teacherProfile.organizationId
         && scope.teacherProfile.organizationId !== actor.organizationId)) {
@@ -921,7 +955,11 @@ async function actorTaskScope(actor: SupabaseActor): Promise<TaskActorScope> {
         actor,
         scope.teacherProfile.id,
         scope.relations,
+        classRelations,
+        targetStudentIds,
       ),
+      teacherScope: scope,
+      classRelations,
     };
   }
   return {};

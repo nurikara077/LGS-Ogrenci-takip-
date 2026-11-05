@@ -131,6 +131,7 @@ export const TaskModal: React.FC<TaskModalProps> = ({
   const [taskPageLocks, setTaskPageLocks] = useState<TaskPageAssignmentLock[]>([]);
   const [taskPageLocksStatus, setTaskPageLocksStatus] = useState<'idle' | 'loading' | 'loaded' | 'error'>('idle');
   const [taskPageLocksResultScopeKey, setTaskPageLocksResultScopeKey] = useState('');
+  const [taskPageLocksErrorMessage, setTaskPageLocksErrorMessage] = useState('');
   const [pageLocksRetryCount, setPageLocksRetryCount] = useState(0);
   const [successMessage, setSuccessMessage] = useState('');
   const isSubmittingRef = useRef(false);
@@ -279,6 +280,7 @@ export const TaskModal: React.FC<TaskModalProps> = ({
       setTaskPageLocks([]);
       setTaskPageLocksStatus('idle');
       setTaskPageLocksResultScopeKey('');
+      setTaskPageLocksErrorMessage('');
       return;
     }
 
@@ -286,12 +288,14 @@ export const TaskModal: React.FC<TaskModalProps> = ({
       setTaskPageLocks(taskPageLocksCacheRef.current.get(pageLockScopeKey) ?? []);
       setTaskPageLocksStatus('loaded');
       setTaskPageLocksResultScopeKey(pageLockScopeKey);
+      setTaskPageLocksErrorMessage('');
       return;
     }
 
     setTaskPageLocks([]);
     setTaskPageLocksStatus('loading');
     setTaskPageLocksResultScopeKey('');
+    setTaskPageLocksErrorMessage('');
     if (classResourceAssignmentsStatus === 'IDLE' || classResourceAssignmentsStatus === 'LOADING') return;
     let request = taskPageLocksInFlightRef.current.get(pageLockScopeKey);
     if (!request) {
@@ -313,12 +317,16 @@ export const TaskModal: React.FC<TaskModalProps> = ({
       setTaskPageLocks(locks);
       setTaskPageLocksStatus('loaded');
       setTaskPageLocksResultScopeKey(pageLockScopeKey);
+      setTaskPageLocksErrorMessage('');
     }).catch((error: unknown) => {
       if (taskPageLocksRequestRef.current !== requestId) return;
       console.error('TASK_PAGE_LOCKS_LOAD_FAILED', error);
       setTaskPageLocks([]);
       setTaskPageLocksStatus('error');
       setTaskPageLocksResultScopeKey(pageLockScopeKey);
+      setTaskPageLocksErrorMessage(error instanceof Error && error.message !== 'Supabase task operation failed.'
+        ? error.message
+        : '');
     });
     return () => {
       if (taskPageLocksRequestRef.current === requestId) {
@@ -1152,6 +1160,9 @@ export const TaskModal: React.FC<TaskModalProps> = ({
               {currentPageLocksFailed && (
                 <div role="alert" className="p-2.5 bg-rose-50 border border-rose-200 rounded-lg text-xs text-rose-800">
                   <p>Ödev geçmişi doğrulanamadı. Yanlışlıkla tekrar atama yapılmaması için konu seçimi ve kayıt kapatıldı.</p>
+                  {taskPageLocksErrorMessage && (
+                    <p className="mt-1">Kontrol ayrıntısı: {taskPageLocksErrorMessage}</p>
+                  )}
                   <button type="button" className="mt-2 font-semibold underline" onClick={() => setPageLocksRetryCount((count) => count + 1)}>
                     Geçmişi yeniden kontrol et
                   </button>
