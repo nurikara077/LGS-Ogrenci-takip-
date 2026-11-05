@@ -10,7 +10,7 @@ interface NavbarProps {
 }
 
 export const Navbar: React.FC<NavbarProps> = ({ activeTab, onBack, onOpenNotifications }) => {
-  const { currentUser, logout, notifications } = useApp();
+  const { currentUser, isLoggingOut, logout, notifications } = useApp();
   const homeTab = currentUser.role === 'TEACHER'
     ? 'teacher-dashboard'
     : currentUser.role === 'STUDENT'
@@ -87,9 +87,11 @@ export const Navbar: React.FC<NavbarProps> = ({ activeTab, onBack, onOpenNotific
               <button
                 type="button"
                 onClick={logout}
+                disabled={isLoggingOut}
+                aria-busy={isLoggingOut}
                 className="tarhan-action p-2 rounded-lg transition-colors"
-                title="Oturumu Kapat"
-                aria-label="Oturumu Kapat"
+                title={isLoggingOut ? 'Oturum kapatılıyor' : 'Oturumu Kapat'}
+                aria-label={isLoggingOut ? 'Oturum kapatılıyor' : 'Oturumu Kapat'}
               >
                 <LogOut className="w-5 h-5" />
               </button>

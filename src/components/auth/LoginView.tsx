@@ -39,8 +39,12 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLoginSuccess }) => {
       const res = await login(email.trim(), password, undefined, rememberMe);
       if (!res.success) {
         setErrorMessage(res.message || 'Geçersiz e-posta adresi veya şifre.');
-      } else if (onLoginSuccess) {
-        onLoginSuccess();
+      } else {
+        setEmail('');
+        setPassword('');
+        setRememberMe(false);
+        setShowPassword(false);
+        onLoginSuccess?.();
       }
     } catch {
       setErrorMessage('Giriş sırasında bir hata oluştu. Lütfen tekrar deneyin.');
@@ -87,7 +91,7 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLoginSuccess }) => {
             </div>
           )}
 
-          <form onSubmit={handleSubmit} noValidate className="space-y-4">
+          <form onSubmit={handleSubmit} noValidate autoComplete="off" className="space-y-4">
             <div className="space-y-1.5">
               <label htmlFor="login-email" className="text-xs font-semibold text-slate-700 block">E-Posta Adresi</label>
               <div className="relative">
@@ -98,7 +102,7 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLoginSuccess }) => {
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="ornek@tarhankoleji.k12.tr"
-                  autoComplete="username"
+                  autoComplete="off"
                   className="w-full min-w-0 pl-10 pr-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600 transition-colors"
                 />
               </div>
@@ -116,7 +120,7 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLoginSuccess }) => {
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="••••••••"
-                  autoComplete="current-password"
+                  autoComplete="off"
                   className="w-full min-w-0 pl-10 pr-10 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600 transition-colors"
                 />
                 <button

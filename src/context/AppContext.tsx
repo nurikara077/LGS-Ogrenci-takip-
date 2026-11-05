@@ -125,12 +125,13 @@ import {
 interface AppContextType {
   isAuthenticated: boolean;
   isRestoringSession: boolean;
+  isLoggingOut: boolean;
   loginNotice: string | null;
   hasSessionPreview: boolean;
   currentUser: User;
   login: (email: string, password?: string, userId?: string, rememberMe?: boolean) => Promise<{ success: boolean; message?: string; mustChangePassword?: boolean }>;
   changePassword: (newPassword: string) => Promise<{ success: boolean; message?: string }>;
-  logout: () => void;
+  logout: () => Promise<void>;
   switchUser: (userId: string) => void;
   users: User[];
   organizations: Organization[];
@@ -1062,6 +1063,24 @@ export function clearStoredSession(): void {
   localStorage.removeItem(`${STORAGE_KEY}_isAuthenticated`);
   localStorage.removeItem(`${STORAGE_KEY}_currentUserId`);
   localStorage.removeItem(SESSION_USER_STORAGE_KEY);
+  try {
+    const navigationKeys: string[] = [];
+    for (let index = 0; index < sessionStorage.length; index += 1) {
+      const key = sessionStorage.key(index);
+      if (key?.startsWith('lgs-navigation:')) navigationKeys.push(key);
+    }
+    navigationKeys.forEach((key) => sessionStorage.removeItem(key));
+  } catch {
+    // Storage may be unavailable in privacy-restricted browser contexts.
+  }
+}
+
+export async function preventSilentCredentialReuse(): Promise<void> {
+  try {
+    await navigator.credentials?.preventSilentAccess?.();
+  } catch {
+    // Credential Management API support varies; logout must still complete.
+  }
 }
 
 /**
@@ -1219,6 +1238,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [loginNotice, setLoginNotice] = useState<string | null>(null);
   const [isRestoringSession, setIsRestoringSession] = useState(true);
+  const [isLoggingOut, setIsLoggingOut] = useState(false);
   const [verifiedUser, setVerifiedUser] = useState<User>();
   const sessionGeneration = useRef(new SessionGeneration());
   const verifiedScopeKey = buildBootstrapScopeKey(buildBootstrapScope(verifiedUser));
@@ -1226,7 +1246,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [hydratedScopedKey, setHydratedScopedKey] = useState('');
   const logoutPending = useRef<Promise<void> | undefined>(undefined);
   const [mustChangePassword, setMustChangePassword] = useState(false);
-  const [authPassword, setAuthPassword] = useState('');
 
   const [organizations, setOrganizations] = useState<Organization[]>(() => loadLocalArray('organizations', initialOrganizations));
   const [classes, setClasses] = useState<Class[]>(() => {
@@ -4679,19 +4698,36 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
   };
 
-  const logout = () => {
+  const logout = async () => {
+    if (logoutPending.current) {
+      await logoutPending.current;
+      return;
+    }
     setLoginNotice(null);
-    resetSessionView(); clearStoredSession();
+    setDataStoreError(undefined);
+    setIsLoggingOut(true);
     logoutPending.current = (async () => {
       try {
         const response = await fetch('/api/auth', {method: 'POST', credentials: 'same-origin',
           headers: {'Content-Type': 'application/json'}, body: JSON.stringify({action: 'logout'})});
         if (!response.ok) throw new Error('Logout failed');
+        clearStoredSession();
+        await preventSilentCredentialReuse();
+        try {
+          window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}${window.location.hash}`);
+        } catch {
+          // History replacement is a defense-in-depth cleanup only.
+        }
+        resetSessionView();
         publishSessionChange();
       } catch {
         setDataStoreError('Sunucu oturumu kapat\u0131lamad\u0131. L\u00fctfen \u00e7\u0131k\u0131\u015f\u0131 tekrar deneyin.');
+      } finally {
+        setIsLoggingOut(false);
+        logoutPending.current = undefined;
       }
     })();
+    await logoutPending.current;
   };
 
   const updateStudentProfile = async (studentId: string, updates: {
@@ -5397,6 +5433,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       value={{
         isAuthenticated,
         isRestoringSession,
+        isLoggingOut,
         loginNotice,
         hasSessionPreview: !!readLocalBootstrapScopeKey() && !!readStoredSupabaseSnapshot(readLocalBootstrapScopeKey()),
         currentUser,

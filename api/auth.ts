@@ -216,6 +216,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     }
   }
   if (body.action === 'logout') {
+    res.setHeader?.('Cache-Control', 'no-store');
+    res.setHeader?.('Clear-Site-Data', '"cache", "cookies", "storage"');
     clearSession(res);
     return res.status(200).json({success: true});
   }

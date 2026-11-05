@@ -3,7 +3,7 @@ import { useApp } from '../../context/AppContext';
 import { KeyRound, ShieldAlert, Check, Eye, EyeOff, LogOut, ArrowRight } from 'lucide-react';
 
 export const ForcePasswordChangeView: React.FC = () => {
-  const { currentUser, changePassword, logout } = useApp();
+  const { currentUser, changePassword, isLoggingOut, logout } = useApp();
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [showNewPassword, setShowNewPassword] = useState(false);
@@ -164,10 +164,12 @@ export const ForcePasswordChangeView: React.FC = () => {
           <button
             type="button"
             onClick={logout}
+            disabled={isLoggingOut}
+            aria-busy={isLoggingOut}
             className="inline-flex items-center gap-1.5 text-slate-600 hover:text-rose-600 font-medium transition-colors"
           >
             <LogOut className="w-3.5 h-3.5" />
-            <span>Farklı hesapla giriş yap</span>
+            <span>{isLoggingOut ? 'Oturum kapatılıyor...' : 'Farklı hesapla giriş yap'}</span>
           </button>
         </div>
       </div>

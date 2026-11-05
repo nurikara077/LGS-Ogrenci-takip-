@@ -2,7 +2,7 @@ import {afterEach, describe, expect, it, vi} from 'vitest';
 import {SessionGeneration, sessionScopeKey, listenSessionChanges, SESSION_CHANGE_KEY} from '../utils/sessionScope';
 import {SupabaseDataStore} from '../repositories/supabase/SupabaseDataStore';
 import type {DataStoreScope} from '../repositories/interfaces/IRepository';
-import {readStoredSupabaseSnapshot, storeSupabaseSnapshot, readStoredScopedSnapshot, storeScopedSnapshot} from '../context/AppContext';
+import {clearStoredSession, preventSilentCredentialReuse, readStoredSupabaseSnapshot, storeSupabaseSnapshot, readStoredScopedSnapshot, storeScopedSnapshot} from '../context/AppContext';
 import type {LocalStorageDataStore} from '../repositories/local/LocalStorageDataStore';
 import auth from '../../api/auth';
 import {issueSession, sessionUserId} from '../../api/_lib/session';
@@ -103,12 +103,52 @@ describe('verified session snapshot boundaries', () => {
   it('logout endpoint expires the same HttpOnly cookie used for login', async () => {
     vi.stubEnv('AUTH_SESSION_SECRET','session-test-secret');
     let cookie = '';
-    const res = {setHeader: (name: string,value: string) => {if(name === 'Set-Cookie') cookie=value;}, status: vi.fn().mockReturnThis(), json: vi.fn().mockReturnThis()};
+    const setHeader = vi.fn((name: string,value: string) => {if(name === 'Set-Cookie') cookie=value;});
+    const res = {setHeader, status: vi.fn().mockReturnThis(), json: vi.fn().mockReturnThis()};
     issueSession(res, {id: 'alice'});
     expect(sessionUserId({headers: {cookie}})).toBe('alice');
     await auth({method: 'POST', body: {action: 'logout'}}, res);
     expect(res.status).toHaveBeenCalledWith(200);
     expect(cookie).toContain('Max-Age=0'); expect(cookie).toContain('HttpOnly');
+    expect(setHeader).toHaveBeenCalledWith('Cache-Control', 'no-store');
+    expect(setHeader).toHaveBeenCalledWith('Clear-Site-Data', '"cache", "cookies", "storage"');
     expect(sessionUserId({headers: {cookie}})).toBeUndefined();
+  });
+
+  it('clears the stored user session and every account navigation trace', () => {
+    const localItems = storage();
+    localItems.set('ogrenci_takip_state_v3_isAuthenticated', 'true');
+    localItems.set('ogrenci_takip_state_v3_currentUserId', 'alice');
+    localItems.set('ogrenci_takip_state_v3_sessionUser', JSON.stringify({id: 'alice'}));
+    const sessionItems = new Map([
+      ['lgs-navigation:alice', '{}'],
+      ['lgs-navigation:bob', '{}'],
+      ['unrelated', 'keep'],
+    ]);
+    vi.stubGlobal('sessionStorage', {
+      getItem: (key: string) => sessionItems.get(key) ?? null,
+      setItem: (key: string, value: string) => sessionItems.set(key, value),
+      removeItem: (key: string) => sessionItems.delete(key),
+      key: (index: number) => [...sessionItems.keys()][index] ?? null,
+      get length() { return sessionItems.size; },
+    });
+
+    clearStoredSession();
+
+    expect(localItems.has('ogrenci_takip_state_v3_isAuthenticated')).toBe(false);
+    expect(localItems.has('ogrenci_takip_state_v3_currentUserId')).toBe(false);
+    expect(localItems.has('ogrenci_takip_state_v3_sessionUser')).toBe(false);
+    expect(sessionItems.has('lgs-navigation:alice')).toBe(false);
+    expect(sessionItems.has('lgs-navigation:bob')).toBe(false);
+    expect(sessionItems.get('unrelated')).toBe('keep');
+  });
+
+  it('prevents saved credentials from being reused silently after logout', async () => {
+    const preventSilentAccess = vi.fn().mockResolvedValue(undefined);
+    vi.stubGlobal('navigator', {credentials: {preventSilentAccess}});
+
+    await preventSilentCredentialReuse();
+
+    expect(preventSilentAccess).toHaveBeenCalledTimes(1);
   });
 });
