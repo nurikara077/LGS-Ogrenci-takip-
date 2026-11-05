@@ -27,6 +27,9 @@ describe('T05 authentication UI regressions', () => {
     expect(html).toContain('30 gün');
     expect(loginSource).not.toContain('localStorage');
     expect(loginSource).not.toContain('sessionStorage');
+    expect(html).toMatch(/<form[^>]*autocomplete="off"/i);
+    expect(html.match(/<input[^>]*id="login-email"[^>]*>/)?.[0]).toContain('autoComplete="off"');
+    expect(html.match(/<input[^>]*id="login-password"[^>]*>/)?.[0]).toContain('autoComplete="off"');
   });
 
   it('connects visible login labels to their inputs and keeps a shared role-neutral login', () => {
