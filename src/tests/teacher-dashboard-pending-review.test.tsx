@@ -67,6 +67,10 @@ describe('teacher dashboard summary and pending review navigation', () => {
     expect(html).toContain('Kaynaklarım');
     expect(html).toContain('Raporlar');
     expect(html).toContain('Verdiğiniz ödevleri görüntüleyin ve yönetin.');
+    expect(html).toContain('aria-label="LGS geri sayımı"');
+    expect(html).toContain('13 Haziran 2027');
+    expect(html).not.toContain('student-homework-icon');
+    expect(html).not.toContain('student-dashboard-greeting-mark');
     expect(html).not.toContain('Bekleyen kayıt açıklaması');
     expect(html).not.toContain('student-page-progress');
     expect(html).toContain('>3</strong>');
@@ -84,10 +88,10 @@ describe('teacher dashboard summary and pending review navigation', () => {
     expect(dashboardSource).toContain("onNavigateTab('teacher-tasks')");
   });
 
-  it('keeps a compact teacher navigation route to the weekly planner', () => {
-    expect(navbarSource).toContain('onOpenTeacherPlanner');
-    expect(navbarSource).toContain('aria-label="Haftalık Plan"');
-    expect(appSource).toContain("setActiveTab('teacher-planner')");
+  it('keeps the dashboard planner route without a top-navigation shortcut', () => {
+    expect(navbarSource).not.toContain('onOpenTeacherPlanner');
+    expect(navbarSource).not.toContain('aria-label="Haftalık Plan"');
+    expect(appSource).toContain("activeTab === 'teacher-planner'");
     expect(dashboardSource).toContain("tab: 'teacher-planner'");
   });
 

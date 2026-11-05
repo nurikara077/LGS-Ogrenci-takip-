@@ -1,7 +1,8 @@
 import React from 'react';
-import {ArrowRight, ArrowUpRight, BookOpen, CalendarDays, CircleAlert, ClipboardCheck, ClipboardList, Clock3, Library, Plus, Users} from 'lucide-react';
+import {ArrowRight, ArrowUpRight, CalendarDays, CircleAlert, ClipboardCheck, ClipboardList, Clock3, Library, Plus, Users} from 'lucide-react';
 import {useApp} from '../../context/AppContext';
 import {formatFullTurkishDate, getLocalToday} from '../../utils/dateUtils';
+import {LgsCountdown} from '../common/LgsCountdown';
 
 interface TeacherDashboardProps {
   onNavigateTab: (tab: string, taskFilter?: 'IN_PROGRESS' | 'OVERDUE' | 'PENDING_VERIFICATION') => void;
@@ -61,17 +62,14 @@ export const TeacherDashboard: React.FC<TeacherDashboardProps> = ({onNavigateTab
             {formatFullTurkishDate(today)}{subject?.name ? ` · ${subject.name} öğretmeni` : ''}
           </p>
         </div>
-        <span className="student-dashboard-greeting-mark" aria-hidden="true">
-          <BookOpen />
-        </span>
+        <LgsCountdown today={today} />
       </header>
 
       <section className="student-homework-card tarhan-teacher-homework-card" aria-label="Ödevlerim özeti">
         <span className="student-homework-top">
-          <span className="student-homework-icon"><BookOpen aria-hidden="true" /></span>
           <button
             type="button"
-            className="tarhan-teacher-create-button"
+            className="tarhan-teacher-create-button ml-auto"
             onClick={() => onNavigateTab('teacher-task-create')}
           >
             <Plus aria-hidden="true" />

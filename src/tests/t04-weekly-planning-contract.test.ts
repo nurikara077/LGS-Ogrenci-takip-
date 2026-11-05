@@ -25,8 +25,8 @@ describe('T04 weekly planning and task creation contracts', () => {
     expect(dashboard).not.toContain("title: 'Ödev Ver'");
     expect(dashboard).not.toContain("title: 'Ödev Planla'");
     expect(dashboard).not.toContain("title: 'Ödev Oluştur'");
-    expect(navbar).toContain('aria-label="Haftalık Plan"');
-    expect(app).toContain("setActiveTab('teacher-planner')");
+    expect(navbar).not.toContain('aria-label="Haftalık Plan"');
+    expect(dashboard).toContain("tab: 'teacher-planner'");
   });
 
   it('keeps weekly planning read-only for task creation and mutations', () => {
