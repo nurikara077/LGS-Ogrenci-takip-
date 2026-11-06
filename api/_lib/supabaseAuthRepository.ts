@@ -304,6 +304,38 @@ export async function updateAuthCredentialByUserId(
   }
 }
 
+/** Reset only the credential observed during the administrator's preview. */
+export async function resetAuthCredentialIfUnchanged(
+  userId: string,
+  expectedPasswordHash: string,
+  expectedMustChangePassword: boolean,
+  newPasswordHash: string,
+): Promise<SupabaseAuthCredential | null> {
+  try {
+    const id = requiredValue(userId, 'userId');
+    const previousHash = requiredValue(expectedPasswordHash, 'expectedPasswordHash');
+    const nextHash = requiredValue(newPasswordHash, 'newPasswordHash');
+    const {data, error} = await getSupabaseServerClient()
+      .from('auth_credentials')
+      .update({password_hash: nextHash, must_change_password: true})
+      .eq('user_id', id)
+      .eq('password_hash', previousHash)
+      .eq('must_change_password', expectedMustChangePassword)
+      .select('user_id,password_hash,must_change_password')
+      .maybeSingle();
+    if (error) throw new SupabaseAuthRepositoryError();
+    const credential = mapCredentialRow(data);
+    if (credential && (credential.userId !== id
+      || credential.passwordHash !== nextHash
+      || credential.mustChangePassword !== true)) {
+      throw new SupabaseAuthRepositoryError();
+    }
+    return credential;
+  } catch (error) {
+    throw repositoryError(error);
+  }
+}
+
 export async function updateForcedChangeAuthCredentialByUserId(
   userId: string,
   passwordHash: string,

@@ -204,14 +204,14 @@ interface AppContextType {
   dataManagementPreview: (
     operation: DataManagementOperation,
     teacherId?: string,
-    options?: { relationId?: string; studentIds?: string[] },
+    options?: { studentId?: string; relationId?: string; studentIds?: string[] },
   ) => Promise<DataManagementPreview>;
   dataManagementExecute: (
     operation: DataManagementOperation,
     confirmation: string,
     planToken: string,
     teacherId?: string,
-    options?: { relationId?: string; studentIds?: string[] },
+    options?: { studentId?: string; relationId?: string; studentIds?: string[] },
   ) => Promise<DataManagementResult>;
   assignResourceToTeacher: (resourceId: string, teacherId: string, assignedBy?: string) => Promise<TeacherResource>;
   unassignResourceFromTeacher: (resourceId: string, teacherId: string) => void;
@@ -2525,7 +2525,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const dataManagementPreview = async (
     operation: DataManagementOperation,
     teacherId?: string,
-    options: { relationId?: string; studentIds?: string[] } = {},
+    options: { studentId?: string; relationId?: string; studentIds?: string[] } = {},
   ): Promise<DataManagementPreview> => {
     if (currentUser.role !== 'INSTITUTE_ADMIN') {
       throw new Error('Veri yönetimi işlemleri yalnızca kurum yöneticisine açıktır.');
@@ -2541,7 +2541,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     confirmation: string,
     planToken: string,
     teacherId?: string,
-    options: { relationId?: string; studentIds?: string[] } = {},
+    options: { studentId?: string; relationId?: string; studentIds?: string[] } = {},
   ): Promise<DataManagementResult> => {
     if (currentUser.role !== 'INSTITUTE_ADMIN') {
       throw new Error('Veri yönetimi işlemleri yalnızca kurum yöneticisine açıktır.');
@@ -2567,10 +2567,21 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         residualCount: 0,
       };
     }
+    const affectedStudent = options.studentId
+      ? studentProfiles.find((student) => student.id === options.studentId)
+      : undefined;
     const result = await dataStore.dataManagementExecute(operation, confirmation, planToken, {
       teacherId,
       ...options,
     });
+    if (operation === 'STUDENT_DEACTIVATE' && affectedStudent) {
+      setStudentProfiles((previous) => previous.filter((student) => student.id !== affectedStudent.id));
+      setUsers((previous) => previous.filter((user) => user.id !== affectedStudent.userId));
+    } else if (operation === 'STUDENT_PASSWORD_RESET' && affectedStudent) {
+      setUsers((previous) => previous.map((user) => user.id === affectedStudent.userId
+        ? {...user, mustChangePassword: true}
+        : user));
+    }
     markSupabaseSnapshotDirty();
     return result;
   };

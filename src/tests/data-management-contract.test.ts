@@ -32,4 +32,16 @@ describe('Phase 1-2 data management contract', () => {
     expect(view).toContain('INSTITUTIONAL_RELATIONS_BY_TEACHER_AND_STUDENTS');
     expect(view).toContain('privateTutorRelations');
   });
+
+  it('adds tenant-scoped student deactivation and forced password reset controls', () => {
+    expect(view).toContain("runPreview('STUDENT_PASSWORD_RESET'");
+    expect(view).toContain("runPreview('STUDENT_DEACTIVATE'");
+    expect(view).toContain('Şifreyi 12345 yap');
+    expect(view).toContain('Öğrenciyi pasife al');
+    expect(view).toContain('yeni bir şifre belirlemeden sisteme devam edemez');
+    expect(proxy).toContain("operation === 'STUDENT_DEACTIVATE' || operation === 'STUDENT_PASSWORD_RESET'");
+    expect(proxy).toContain('previewStudentAccountManagement');
+    expect(proxy).toContain('executeStudentAccountManagement');
+    expect(datastore).toContain("? 'Ogrenciler'");
+  });
 });

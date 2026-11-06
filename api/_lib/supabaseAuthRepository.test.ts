@@ -36,6 +36,7 @@ import {
   findMustChangePasswordByUserId,
   listAuthUsersByOrganization,
   listMustChangePasswordByUserIds,
+  resetAuthCredentialIfUnchanged,
   SupabaseAuthRepositoryError,
   updateAuthCredentialByUserId,
   updateAuthUserById,
@@ -224,6 +225,23 @@ describe('Supabase auth repository', () => {
       must_change_password: false,
     });
     expect(query.eq).toHaveBeenCalledWith('user_id', 'user-1');
+  });
+
+  it('resets only a credential that still matches the previewed hash and flag', async () => {
+    results.push({data: {
+      user_id: 'user-1', password_hash: 'pbkdf2$new', must_change_password: true,
+    }, error: null});
+    await expect(resetAuthCredentialIfUnchanged('user-1', 'pbkdf2$old', false, 'pbkdf2$new'))
+      .resolves.toMatchObject({userId: 'user-1', mustChangePassword: true});
+    expect(query.update).toHaveBeenCalledWith({
+      password_hash: 'pbkdf2$new', must_change_password: true,
+    });
+    expect(query.eq).toHaveBeenCalledWith('password_hash', 'pbkdf2$old');
+    expect(query.eq).toHaveBeenCalledWith('must_change_password', false);
+
+    results.push({data: null, error: null});
+    await expect(resetAuthCredentialIfUnchanged('user-1', 'pbkdf2$old', false, 'pbkdf2$new'))
+      .resolves.toBeNull();
   });
 
   it('updates and deactivates users with both ID and organization filters', async () => {
