@@ -239,6 +239,24 @@ describe('teacher library resource visibility', () => {
     expect(canTeacherAssignResourceToStudent(access, scienceResource.id, otherPrivateStudent.id)).toBe(false);
   });
 
+  it('exposes assigned Mathematics and Turkish resources only to their related private student', () => {
+    const mathResource: Resource = {...resource, id: 'math-resource', subjectId: 'subject-math'};
+    const turkishResource: Resource = {...resource, id: 'turkish-resource', subjectId: 'subject-turkish'};
+    const access = createTeacherLibraryAccess(visibilityData({
+      resources: [resource, mathResource, turkishResource],
+      studentResources: [
+        studentAssignment(privateStudent.id, {resourceId: mathResource.id}),
+        studentAssignment(privateStudent.id, {resourceId: turkishResource.id}),
+      ],
+    }));
+
+    expect(access.resources.map((item) => item.id)).toEqual([mathResource.id, turkishResource.id]);
+    expect(canTeacherAssignResourceToStudent(access, mathResource.id, privateStudent.id)).toBe(true);
+    expect(canTeacherAssignResourceToStudent(access, turkishResource.id, privateStudent.id)).toBe(true);
+    expect(canTeacherAssignResourceToStudent(access, mathResource.id, otherPrivateStudent.id)).toBe(false);
+    expect(canTeacherAssignResourceToStudent(access, turkishResource.id, classStudent.id)).toBe(false);
+  });
+
   it('offers the assigned private student’s resource subjects in the task form', () => {
     const taskModal = readFileSync(
       resolve(process.cwd(), 'src/components/teacher/TaskModal.tsx'),
