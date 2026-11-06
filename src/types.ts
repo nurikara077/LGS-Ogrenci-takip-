@@ -141,6 +141,7 @@ export type DataManagementOperation =
   | 'STUDENT_RESOURCE_ASSIGNMENTS'
   | 'STUDENT_DEACTIVATE'
   | 'STUDENT_PASSWORD_RESET'
+  | 'TEACHER_PASSWORD_RESET'
   | 'INSTITUTIONAL_RELATIONS_BY_TEACHER'
   | 'INSTITUTIONAL_RELATIONS_ALL'
   | 'INSTITUTIONAL_RELATION_BY_ID'
@@ -191,6 +192,12 @@ export interface DataManagementPreview {
     currentStatus: 'ACTIVE' | 'INACTIVE';
     action: 'DEACTIVATE' | 'RESET_PASSWORD';
     requiresPasswordChange: boolean;
+  };
+  teacherAccountEffects?: {
+    userId: string;
+    fullName: string;
+    email: string;
+    requiresPasswordChange: true;
   };
   dependencyCounts?: {
     user: number;

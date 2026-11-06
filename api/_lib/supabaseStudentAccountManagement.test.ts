@@ -4,6 +4,7 @@ import {verifyPbkdf2Password} from './authCrypto.js';
 const {
   actorMock,
   credentialMock,
+  createCredentialMock,
   resetCredentialMock,
   mutationState,
   tables,
@@ -13,6 +14,7 @@ const {
   const tables: Record<string, Row[]> = {students: [], users: []};
   const actorMock = vi.fn();
   const credentialMock = vi.fn();
+  const createCredentialMock = vi.fn();
   const resetCredentialMock = vi.fn();
   const mutationState = {failStudentUpdate: false};
 
@@ -40,13 +42,14 @@ const {
       return builder;
     }),
   };
-  return {actorMock, credentialMock, resetCredentialMock, mutationState, tables, client};
+  return {actorMock, credentialMock, createCredentialMock, resetCredentialMock, mutationState, tables, client};
 });
 
 vi.mock('./supabaseActor.js', () => ({requireSupabaseAdminActor: actorMock}));
 vi.mock('./supabase.js', () => ({getSupabaseServerClient: () => client}));
 vi.mock('./supabaseAuthRepository.js', () => ({
   findAuthCredentialByUserId: credentialMock,
+  createAuthCredentialIfMissing: createCredentialMock,
   resetAuthCredentialIfUnchanged: resetCredentialMock,
 }));
 
@@ -73,6 +76,9 @@ beforeEach(() => {
     userId,
     passwordHash,
     mustChangePassword: true,
+  }));
+  createCredentialMock.mockImplementation(async (userId: string, passwordHash: string) => ({
+    userId, passwordHash, mustChangePassword: true,
   }));
 });
 
@@ -114,6 +120,17 @@ describe('student account data management', () => {
     expect(passwordHash).not.toBe('12345');
     expect(verifyPbkdf2Password('12345', passwordHash)).toBe(true);
     expect(result).toMatchObject({cleanedCount: 1, residualCount: 0});
+  });
+
+  it('creates the first login credential when the student has no credential', async () => {
+    credentialMock.mockResolvedValue(null);
+    const preview = await previewStudentAccountManagement('admin-1', 'STUDENT_PASSWORD_RESET', 'student-1');
+    await executeStudentAccountManagement(
+      'admin-1', 'STUDENT_PASSWORD_RESET', 'student-1', 'ŞİFREYİ 12345 YAP', preview.planToken,
+    );
+    expect(createCredentialMock).toHaveBeenCalledTimes(1);
+    expect(verifyPbkdf2Password('12345', createCredentialMock.mock.calls[0][1])).toBe(true);
+    expect(resetCredentialMock).not.toHaveBeenCalled();
   });
 
   it('deactivates both the login account and student profile after confirmation', async () => {

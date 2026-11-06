@@ -27,6 +27,7 @@ vi.mock('./supabase.js', () => ({getSupabaseServerClient: () => client}));
 
 import {
   createAuthCredential,
+  createAuthCredentialIfMissing,
   createAuthUser,
   createAuthUserWithCredential,
   deactivateAuthUserById,
@@ -242,6 +243,23 @@ describe('Supabase auth repository', () => {
     results.push({data: null, error: null});
     await expect(resetAuthCredentialIfUnchanged('user-1', 'pbkdf2$old', false, 'pbkdf2$new'))
       .resolves.toBeNull();
+  });
+
+  it('creates a missing credential and treats a concurrent insert as stale', async () => {
+    results.push({data: {
+      user_id: 'user-1', password_hash: 'pbkdf2$new', must_change_password: true,
+    }, error: null});
+    await expect(createAuthCredentialIfMissing('user-1', 'pbkdf2$new'))
+      .resolves.toMatchObject({userId: 'user-1', mustChangePassword: true});
+    expect(query.insert).toHaveBeenCalledWith({
+      user_id: 'user-1', password_hash: 'pbkdf2$new', must_change_password: true,
+    });
+
+    results.push({data: null, error: {code: '23505', message: 'duplicate key'}});
+    await expect(createAuthCredentialIfMissing('user-1', 'pbkdf2$new')).resolves.toBeNull();
+    results.push({data: null, error: {code: 'XX000', message: 'database failure'}});
+    await expect(createAuthCredentialIfMissing('user-1', 'pbkdf2$new'))
+      .rejects.toBeInstanceOf(SupabaseAuthRepositoryError);
   });
 
   it('updates and deactivates users with both ID and organization filters', async () => {
