@@ -1667,7 +1667,7 @@ export class SupabaseDataStore implements IDataStore, IScopedSnapshotProvider {
         ? 'OgrenciKaynakAtamalari'
         : operation === 'STUDENT_DEACTIVATE' || operation === 'STUDENT_PASSWORD_RESET'
           ? 'Ogrenciler'
-        : operation === 'TEACHER_ARCHIVE'
+        : operation === 'TEACHER_ARCHIVE' || operation === 'TEACHER_PASSWORD_RESET'
           ? 'Ogretmenler'
           : 'OgretmenOgrenciIliskileri',
       data: { operation, ...options },
@@ -1687,7 +1687,7 @@ export class SupabaseDataStore implements IDataStore, IScopedSnapshotProvider {
         ? 'OgrenciKaynakAtamalari'
         : operation === 'STUDENT_DEACTIVATE' || operation === 'STUDENT_PASSWORD_RESET'
           ? 'Ogrenciler'
-        : operation === 'TEACHER_ARCHIVE'
+        : operation === 'TEACHER_ARCHIVE' || operation === 'TEACHER_PASSWORD_RESET'
           ? 'Ogretmenler'
           : 'OgretmenOgrenciIliskileri',
       data: { operation, ...options, confirmation, planToken },

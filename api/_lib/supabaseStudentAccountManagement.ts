@@ -2,6 +2,7 @@ import {createHash} from 'node:crypto';
 import type {DataManagementPreview, DataManagementResult} from '../../src/types.js';
 import {hashPbkdf2Password} from './authCrypto.js';
 import {
+  createAuthCredentialIfMissing,
   findAuthCredentialByUserId,
   resetAuthCredentialIfUnchanged,
   type SupabaseAuthCredential,
@@ -117,9 +118,6 @@ async function buildPreview(
   const credential = operation === 'STUDENT_PASSWORD_RESET'
     ? await findAuthCredentialByUserId(account.userId)
     : null;
-  if (operation === 'STUDENT_PASSWORD_RESET' && !credential) {
-    throw new StudentAccountManagementError('Student credential was not found.', 409);
-  }
 
   const planToken = createHash('sha256').update([
     operation,
@@ -233,15 +231,18 @@ export async function executeStudentAccountManagement(
     await deactivateStudent(preview);
   } else {
     const userId = preview.studentAccountEffects?.userId;
-    if (!userId || !expectedCredential) {
+    if (!userId) {
       throw new StudentAccountManagementError('Student password preview is invalid.', 409);
     }
-    const updated = await resetAuthCredentialIfUnchanged(
-      userId,
-      expectedCredential.passwordHash,
-      expectedCredential.mustChangePassword,
-      hashPbkdf2Password('12345'),
-    );
+    const passwordHash = hashPbkdf2Password('12345');
+    const updated = expectedCredential
+      ? await resetAuthCredentialIfUnchanged(
+        userId,
+        expectedCredential.passwordHash,
+        expectedCredential.mustChangePassword,
+        passwordHash,
+      )
+      : await createAuthCredentialIfMissing(userId, passwordHash);
     if (!updated) {
       throw new StudentAccountManagementError('Preview is stale; request a new preview.', 409);
     }

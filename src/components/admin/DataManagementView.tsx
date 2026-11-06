@@ -7,6 +7,7 @@ const CONFIRMATIONS: Record<DataManagementOperation, string> = {
   STUDENT_RESOURCE_ASSIGNMENTS: 'KAYNAK ATAMALARINI TEMİZLE',
   STUDENT_DEACTIVATE: 'ÖĞRENCİYİ PASİFE AL',
   STUDENT_PASSWORD_RESET: 'ŞİFREYİ 12345 YAP',
+  TEACHER_PASSWORD_RESET: 'ÖĞRETMEN ŞİFRESİNİ 12345 YAP',
   INSTITUTIONAL_RELATIONS_BY_TEACHER: 'ÖĞRENCİ ATAMALARINI TEMİZLE',
   INSTITUTIONAL_RELATIONS_ALL: 'TÜM KURUMSAL ATAMALARI TEMİZLE',
   INSTITUTIONAL_RELATION_BY_ID: 'TEK KURUMSAL ATAMAYI KALDIR',
@@ -150,7 +151,7 @@ export const DataManagementView: React.FC = () => {
         confirmation,
         preview.planToken,
         preview.teacherId,
-        { relationId: preview.relationId, studentIds: preview.studentIds },
+        { studentId: preview.studentId, relationId: preview.relationId, studentIds: preview.studentIds },
       );
       setResult(nextResult);
       setPreview(null);
@@ -238,6 +239,7 @@ export const DataManagementView: React.FC = () => {
                   <RelationList title="PRIVATE_TUTOR öğrenciler (korumalı)" relations={privateTutorRelations} studentName={studentName} />
                 </div>
                 <div className="mt-5 flex flex-wrap gap-2">
+                  <button type="button" disabled={busy || !teacherUser || teacherUser.isActive === false} onClick={() => runPreview('TEACHER_PASSWORD_RESET')} className="inline-flex items-center gap-2 rounded-lg bg-slate-900 px-3 py-2 text-sm font-semibold text-white disabled:opacity-50"><KeyRound className="h-4 w-4" /> Şifreyi 12345 yap</button>
                   <button
                     type="button"
                     disabled={busy || selectedStudentIds.length === 0}
@@ -341,7 +343,12 @@ export const DataManagementView: React.FC = () => {
             <AlertTriangle className="mt-1 h-5 w-5 text-red-600" />
             <div className="min-w-0 flex-1">
               <h2 className="font-semibold text-red-900">İşlem onayı gerekli</h2>
-              {preview.studentAccountEffects ? (
+              {preview.teacherAccountEffects ? (
+                <div className="mt-2 space-y-1 text-sm text-red-800">
+                  <p><strong>{preview.teacherAccountEffects.fullName}</strong> · {preview.teacherAccountEffects.email}</p>
+                  <p>Öğretmenin parolası 12345 olarak sıfırlanacak ve ilk girişte parola değişikliği zorunlu olacak.</p>
+                </div>
+              ) : preview.studentAccountEffects ? (
                 <div className="mt-2 space-y-1 text-sm text-red-800">
                   <p><strong>{preview.studentAccountEffects.fullName}</strong> · {preview.studentAccountEffects.email}</p>
                   <p>

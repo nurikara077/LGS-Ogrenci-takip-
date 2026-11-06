@@ -278,6 +278,30 @@ export async function createAuthCredential(
   }
 }
 
+/** Create a first login credential only if no credential exists for this user. */
+export async function createAuthCredentialIfMissing(
+  userId: string,
+  passwordHash: string,
+): Promise<SupabaseAuthCredential | null> {
+  try {
+    const id = requiredValue(userId, 'userId');
+    const hash = requiredValue(passwordHash, 'passwordHash');
+    const {data, error} = await getSupabaseServerClient()
+      .from('auth_credentials')
+      .insert({user_id: id, password_hash: hash, must_change_password: true})
+      .select('user_id,password_hash,must_change_password')
+      .maybeSingle();
+    if (error?.code === '23505') return null;
+    if (error) throw new SupabaseAuthRepositoryError();
+    const credential = mapCredentialRow(data);
+    if (!credential || credential.userId !== id || credential.passwordHash !== hash
+      || credential.mustChangePassword !== true) throw new SupabaseAuthRepositoryError();
+    return credential;
+  } catch (error) {
+    throw repositoryError(error);
+  }
+}
+
 export async function updateAuthCredentialByUserId(
   userId: string,
   updates: UpdateSupabaseAuthCredentialInput,

@@ -1,9 +1,12 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { SupabaseDataStore } from '../repositories/supabase/SupabaseDataStore';
+import type { LocalStorageDataStore } from '../repositories/local/LocalStorageDataStore';
 const proxy = readFileSync(resolve(process.cwd(), 'api/data.ts'), 'utf8');
 const view = readFileSync(resolve(process.cwd(), 'src/components/admin/DataManagementView.tsx'), 'utf8');
 const datastore = readFileSync(resolve(process.cwd(), 'src/repositories/supabase/SupabaseDataStore.ts'), 'utf8');
+afterEach(() => vi.unstubAllGlobals());
 
 describe('Phase 1-2 data management contract', () => {
 
@@ -43,5 +46,39 @@ describe('Phase 1-2 data management contract', () => {
     expect(proxy).toContain('previewStudentAccountManagement');
     expect(proxy).toContain('executeStudentAccountManagement');
     expect(datastore).toContain("? 'Ogrenciler'");
+    expect(view).toContain('studentId: preview.studentId');
+  });
+
+  it('offers teacher password reset and routes its execute request to the teacher entity', () => {
+    expect(view).toContain("runPreview('TEACHER_PASSWORD_RESET')");
+    expect(view).toContain('ÖĞRETMEN ŞİFRESİNİ 12345 YAP');
+    expect(proxy).toContain('previewTeacherPasswordReset');
+    expect(proxy).toContain('executeTeacherPasswordReset');
+    expect(datastore).toContain("operation === 'TEACHER_ARCHIVE' || operation === 'TEACHER_PASSWORD_RESET'");
+  });
+
+  it('sends the selected profile IDs in both password reset execute requests', async () => {
+    const bodies: Array<Record<string, unknown>> = [];
+    vi.stubGlobal('fetch', vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
+      bodies.push(JSON.parse(String(init?.body)) as Record<string, unknown>);
+      return {ok: true, text: async () => JSON.stringify({success: true, data: {cleanedCount: 1}})};
+    }));
+    const store = new SupabaseDataStore({} as LocalStorageDataStore);
+    await store.dataManagementExecute(
+      'STUDENT_PASSWORD_RESET', 'ŞİFREYİ 12345 YAP', 'student-plan', {studentId: 'student-1'},
+    );
+    await store.dataManagementExecute(
+      'TEACHER_PASSWORD_RESET', 'ÖĞRETMEN ŞİFRESİNİ 12345 YAP', 'teacher-plan', {teacherId: 'teacher-1'},
+    );
+    expect(bodies).toEqual([
+      {action: 'data-management-execute', entity: 'Ogrenciler', data: {
+        operation: 'STUDENT_PASSWORD_RESET', studentId: 'student-1',
+        confirmation: 'ŞİFREYİ 12345 YAP', planToken: 'student-plan',
+      }},
+      {action: 'data-management-execute', entity: 'Ogretmenler', data: {
+        operation: 'TEACHER_PASSWORD_RESET', teacherId: 'teacher-1',
+        confirmation: 'ÖĞRETMEN ŞİFRESİNİ 12345 YAP', planToken: 'teacher-plan',
+      }},
+    ]);
   });
 });

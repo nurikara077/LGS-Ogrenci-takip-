@@ -25,6 +25,12 @@ for (const viewport of [{width: 1440, height: 900}, {width: 390, height: 844}]) 
         createdAt: '2026-01-02T00:00:00.000Z',
         isActive: true,
       };
+      const teacherUser = {
+        id: 'teacher-user-account-test', email: 'ogretmen@example.test',
+        fullName: 'Can Öğretmen', role: 'TEACHER',
+        organizationId: currentAdmin.organizationId,
+        createdAt: '2026-01-02T00:00:00.000Z', isActive: true,
+      };
       const values = {
         organizations: [{
           id: currentAdmin.organizationId,
@@ -32,7 +38,7 @@ for (const viewport of [{width: 1440, height: 900}, {width: 390, height: 844}]) 
           code: 'TEST',
           createdAt: '2026-01-01T00:00:00.000Z',
         }],
-        users: [currentAdmin, studentUser],
+        users: [currentAdmin, studentUser, teacherUser],
         classes: [{
           id: 'class-account-test',
           organizationId: currentAdmin.organizationId,
@@ -48,7 +54,10 @@ for (const viewport of [{width: 1440, height: 900}, {width: 390, height: 844}]) 
           studentNumber: '123',
           organizationId: currentAdmin.organizationId,
         }],
-        teacherProfiles: [],
+        teacherProfiles: [{
+          id: 'teacher-profile-account-test', userId: teacherUser.id,
+          branchSubjectId: 'subject-account-test', organizationId: currentAdmin.organizationId,
+        }],
         tcr: [],
         tsr: [],
       };
@@ -77,5 +86,9 @@ for (const viewport of [{width: 1440, height: 900}, {width: 390, height: 844}]) 
     await expect(page.getByRole('button', {name: 'Şifreyi 12345 yap', exact: true})).toBeEnabled();
     await expect(page.getByRole('button', {name: 'Öğrenciyi pasife al', exact: true})).toBeEnabled();
     await expect(page.getByText(/yeni bir şifre belirlemeden sisteme devam edemez/)).toBeVisible();
+    await page.getByRole('button', {name: 'Öğretmenler', exact: true}).click();
+    await page.getByLabel('Öğretmen seçin').selectOption('teacher-profile-account-test');
+    await expect(page.getByRole('heading', {name: 'Can Öğretmen', exact: true})).toBeVisible();
+    await expect(page.getByRole('button', {name: 'Şifreyi 12345 yap', exact: true})).toBeEnabled();
   });
 }

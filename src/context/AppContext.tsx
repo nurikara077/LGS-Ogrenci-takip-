@@ -2581,6 +2581,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       setUsers((previous) => previous.map((user) => user.id === affectedStudent.userId
         ? {...user, mustChangePassword: true}
         : user));
+    } else if (operation === 'TEACHER_PASSWORD_RESET' && teacherId) {
+      const teacherUserId = teacherProfiles.find((profile) => profile.id === teacherId)?.userId;
+      if (teacherUserId) {
+        setUsers((previous) => previous.map((user) => user.id === teacherUserId
+          ? {...user, mustChangePassword: true}
+          : user));
+      }
     }
     markSupabaseSnapshotDirty();
     return result;
