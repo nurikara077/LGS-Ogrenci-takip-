@@ -736,7 +736,7 @@ describe('Supabase daily tasks repository', () => {
     expect(db.tasks[0]).not.toHaveProperty('assigned_date');
   });
 
-  it('allows a teacher to create only within their authorized student and subject scope', async () => {
+  it('allows assigned cross-subject resources for PRIVATE_TUTOR students but not free tasks', async () => {
     actor('TEACHER', 'teacher-user');
     prepareTeacherScope();
     db.students = [{
@@ -759,7 +759,24 @@ describe('Supabase daily tasks repository', () => {
     }];
     db.subjects = [
       {id: 'subject-1', organization_id: 'org-1', is_active: true},
-      {id: 'other-subject', organization_id: 'org-1', is_active: true},
+      {id: 'math-subject', organization_id: 'org-1', is_active: true},
+      {id: 'turkish-subject', organization_id: 'org-1', is_active: true},
+    ];
+    db.resources = [
+      {
+        id: 'math-book',
+        organization_id: 'org-1',
+        subject_id: 'math-subject',
+        is_archived: false,
+        is_deleted: false,
+      },
+      {
+        id: 'turkish-book',
+        organization_id: 'org-1',
+        subject_id: 'turkish-subject',
+        is_archived: false,
+        is_deleted: false,
+      },
     ];
 
     await expect(createSupabaseDailyTask('teacher-user', {
@@ -773,11 +790,192 @@ describe('Supabase daily tasks repository', () => {
 
     await expect(createSupabaseDailyTask('teacher-user', {
       studentId: 'student-1',
-      subjectId: 'other-subject',
+      subjectId: 'math-subject',
       taskDate: '2026-10-01',
       taskType: 'QUESTION_TARGET',
       targetQuestionCount: 20,
     })).rejects.toThrow('subject scope');
+
+    listStudentResourceAssignmentsMock.mockResolvedValue([{
+      id: 'student-resource-math',
+      organizationId: 'org-1',
+      studentId: 'student-1',
+      resourceId: 'math-book',
+      isActive: true,
+      status: 'ACTIVE',
+      assignedAt: '2026-10-01T00:00:00.000Z',
+    }, {
+      id: 'student-resource-turkish',
+      organizationId: 'org-1',
+      studentId: 'student-1',
+      resourceId: 'turkish-book',
+      isActive: true,
+      status: 'ACTIVE',
+      assignedAt: '2026-10-01T00:00:00.000Z',
+    }]);
+    await expect(createSupabaseDailyTask('teacher-user', {
+      studentId: 'student-1',
+      subjectId: 'math-subject',
+      resourceId: 'math-book',
+      taskDate: '2026-10-01',
+      taskType: 'QUESTION_TARGET',
+      targetQuestionCount: 20,
+    })).resolves.toMatchObject({
+      subjectId: 'math-subject',
+      resourceId: 'math-book',
+    });
+    await expect(createSupabaseDailyTask('teacher-user', {
+      studentId: 'student-1',
+      subjectId: 'turkish-subject',
+      resourceId: 'turkish-book',
+      taskDate: '2026-10-01',
+      taskType: 'QUESTION_TARGET',
+      targetQuestionCount: 20,
+    })).resolves.toMatchObject({
+      subjectId: 'turkish-subject',
+      resourceId: 'turkish-book',
+    });
+
+    taskInsertError.value = {message: 'TASK_ASSIGNMENT_DUPLICATE'};
+    await expect(createSupabaseDailyTask('teacher-user', {
+      studentId: 'student-1',
+      subjectId: 'math-subject',
+      resourceId: 'math-book',
+      taskDate: '2026-10-01',
+      taskType: 'PAGE_TARGET',
+      startPage: 1,
+      endPage: 3,
+    })).rejects.toMatchObject({name: 'SupabaseDailyTaskError', status: 409});
+    taskInsertError.value = null;
+
+    listStudentResourceAssignmentsMock.mockResolvedValue([{
+      id: 'student-resource-paused',
+      organizationId: 'org-1',
+      studentId: 'student-1',
+      resourceId: 'math-book',
+      isActive: true,
+      status: 'PAUSED',
+      assignedAt: '2026-10-01T00:00:00.000Z',
+    }]);
+    await expect(createSupabaseDailyTask('teacher-user', {
+      studentId: 'student-1',
+      subjectId: 'math-subject',
+      resourceId: 'math-book',
+      taskDate: '2026-10-01',
+      taskType: 'QUESTION_TARGET',
+      targetQuestionCount: 20,
+    })).rejects.toThrow('not assigned');
+
+    listStudentResourceAssignmentsMock.mockResolvedValue([{
+      id: 'student-resource-other',
+      organizationId: 'org-1',
+      studentId: 'another-student',
+      resourceId: 'math-book',
+      isActive: true,
+      status: 'ACTIVE',
+      assignedAt: '2026-10-01T00:00:00.000Z',
+    }]);
+    await expect(createSupabaseDailyTask('teacher-user', {
+      studentId: 'student-1',
+      subjectId: 'math-subject',
+      resourceId: 'math-book',
+      taskDate: '2026-10-01',
+      taskType: 'QUESTION_TARGET',
+      targetQuestionCount: 20,
+    })).rejects.toThrow('not assigned');
+
+    teacherScopeMock.mockResolvedValue({
+      teacherProfile: {id: 'teacher-1', userId: 'teacher-user', branchSubjectId: 'subject-1'},
+      relations: [{
+        id: 'institutional-relation',
+        teacherId: 'teacher-1',
+        studentId: 'student-1',
+        organizationId: 'org-1',
+        relationType: 'INSTITUTIONAL',
+        isActive: true,
+      }],
+    });
+    listStudentResourceAssignmentsMock.mockResolvedValue([{
+      id: 'student-resource-math',
+      organizationId: 'org-1',
+      studentId: 'student-1',
+      resourceId: 'math-book',
+      isActive: true,
+      status: 'ACTIVE',
+      assignedAt: '2026-10-01T00:00:00.000Z',
+    }]);
+    await expect(createSupabaseDailyTask('teacher-user', {
+      studentId: 'student-1',
+      subjectId: 'math-subject',
+      resourceId: 'math-book',
+      taskDate: '2026-10-01',
+      taskType: 'QUESTION_TARGET',
+      targetQuestionCount: 20,
+    })).rejects.toThrow('subject scope');
+
+    prepareTeacherScope();
+    teacherScopeMock.mockResolvedValue({
+      teacherProfile: {id: 'teacher-1', userId: 'teacher-user', branchSubjectId: 'subject-1'},
+      relations: [{
+        id: 'other-teacher-relation',
+        teacherId: 'other-teacher',
+        studentId: 'student-1',
+        organizationId: 'org-1',
+        relationType: 'PRIVATE_TUTOR',
+        isActive: true,
+      }],
+    });
+    listStudentResourceAssignmentsMock.mockResolvedValue([]);
+    await expect(createSupabaseDailyTask('teacher-user', {
+      studentId: 'student-1',
+      subjectId: 'math-subject',
+      resourceId: 'math-book',
+      taskDate: '2026-10-01',
+      taskType: 'QUESTION_TARGET',
+      targetQuestionCount: 20,
+    })).rejects.toThrow('scope');
+
+    teacherScopeMock.mockResolvedValue({
+      teacherProfile: {id: 'teacher-1', userId: 'teacher-user', branchSubjectId: 'subject-1'},
+      relations: [{
+        id: 'inactive-private-relation',
+        teacherId: 'teacher-1',
+        studentId: 'student-1',
+        organizationId: 'org-1',
+        relationType: 'PRIVATE_TUTOR',
+        isActive: false,
+      }],
+    });
+    await expect(createSupabaseDailyTask('teacher-user', {
+      studentId: 'student-1',
+      subjectId: 'math-subject',
+      resourceId: 'math-book',
+      taskDate: '2026-10-01',
+      taskType: 'QUESTION_TARGET',
+      targetQuestionCount: 20,
+    })).rejects.toThrow('scope');
+
+    prepareTeacherScope();
+    db.students = [{
+      id: 'student-1',
+      organization_id: 'org-2',
+      user_id: 'student-account',
+      class_id: null,
+      is_active: true,
+    }];
+    db.users = [
+      {id: 'student-account', organization_id: 'org-2', role: 'STUDENT', is_active: true},
+      {id: 'teacher-user', organization_id: 'org-1', role: 'TEACHER', is_active: true},
+    ];
+    await expect(createSupabaseDailyTask('teacher-user', {
+      studentId: 'student-1',
+      subjectId: 'math-subject',
+      resourceId: 'math-book',
+      taskDate: '2026-10-01',
+      taskType: 'QUESTION_TARGET',
+      targetQuestionCount: 20,
+    })).rejects.toThrow('scope');
+    expect(db.tasks).toHaveLength(3);
   });
 
   it('creates page-based homework without a question or duration target', async () => {
@@ -878,45 +1076,80 @@ describe('Supabase daily tasks repository', () => {
     prepareTeacherScope();
     prepareTeacherIdentity();
     prepareActiveStudent('student-1');
-    db.resources = [{
-      id: 'book-1',
-      organization_id: 'org-1',
-      subject_id: 'subject-1',
-      is_archived: false,
-      is_deleted: false,
-    }];
+    db.resources = [
+      {
+        id: 'math-book',
+        organization_id: 'org-1',
+        subject_id: 'math-subject',
+        is_archived: false,
+        is_deleted: false,
+      },
+      {
+        id: 'turkish-book',
+        organization_id: 'org-1',
+        subject_id: 'turkish-subject',
+        is_archived: false,
+        is_deleted: false,
+      },
+    ];
     listStudentResourceAssignmentsMock.mockResolvedValue([{
-      id: 'student-resource-1',
+      id: 'student-resource-math',
       organizationId: 'org-1',
       studentId: 'student-1',
-      resourceId: 'book-1',
+      resourceId: 'math-book',
       isActive: true,
+      status: 'ACTIVE',
+      assignedAt: '2026-10-01T00:00:00.000Z',
+    }, {
+      id: 'student-resource-turkish',
+      organizationId: 'org-1',
+      studentId: 'student-1',
+      resourceId: 'turkish-book',
+      isActive: true,
+      status: 'ACTIVE',
+      assignedAt: '2026-10-01T00:00:00.000Z',
     }]);
     db.tasks = [
       taskRow({
         id: 'private-student-lock',
         student_id: 'student-1',
-        resource_id: 'book-1',
+        resource_id: 'math-book',
         start_page: 18,
         end_page: 23,
       }),
       taskRow({
         id: 'other-student-lock',
         student_id: 'student-2',
-        resource_id: 'book-1',
+        resource_id: 'math-book',
         start_page: 25,
         end_page: 29,
+      }),
+      taskRow({
+        id: 'private-student-turkish-lock',
+        student_id: 'student-1',
+        resource_id: 'turkish-book',
+        start_page: 4,
+        end_page: 8,
       }),
     ];
 
     await expect(listSupabaseTaskPageLocks('teacher-user', {
       studentIds: ['student-1'],
-      resourceId: 'book-1',
+      resourceId: 'math-book',
     })).resolves.toMatchObject([{
       taskId: 'private-student-lock',
       studentId: 'student-1',
       startPage: 18,
       endPage: 23,
+    }]);
+    await expect(listSupabaseTaskPageLocks('teacher-user', {
+      studentIds: ['student-1'],
+      resourceId: 'turkish-book',
+    })).resolves.toMatchObject([{
+      taskId: 'private-student-turkish-lock',
+      studentId: 'student-1',
+      startPage: 4,
+      endPage: 8,
     }]);
   });
 
@@ -1142,6 +1375,79 @@ describe('Supabase daily tasks repository', () => {
       studentIds: ['student-1'],
       resourceId: 'book-1',
     })).rejects.toMatchObject({name: 'SupabaseDailyTaskError', status: 403});
+  });
+
+  it('denies private page locks for a paused student resource assignment', async () => {
+    actor('TEACHER', 'teacher-user');
+    prepareTeacherScope();
+    prepareTeacherIdentity();
+    prepareActiveStudent('student-1');
+    db.resources = [{
+      id: 'book-1',
+      organization_id: 'org-1',
+      subject_id: 'other-subject',
+      is_archived: false,
+      is_deleted: false,
+    }];
+    listStudentResourceAssignmentsMock.mockResolvedValue([{
+      id: 'student-resource-paused',
+      organizationId: 'org-1',
+      studentId: 'student-1',
+      resourceId: 'book-1',
+      isActive: true,
+      status: 'PAUSED',
+      assignedAt: '2026-10-01T00:00:00.000Z',
+    }]);
+
+    await expect(listSupabaseTaskPageLocks('teacher-user', {
+      studentIds: ['student-1'],
+      resourceId: 'book-1',
+    })).rejects.toMatchObject({name: 'SupabaseDailyTaskError', status: 403});
+    expect(queryLog).not.toContain('tasks');
+  });
+
+  it('denies cross-subject private page locks without an active PRIVATE_TUTOR relation', async () => {
+    actor('TEACHER', 'teacher-user');
+    prepareTeacherIdentity();
+    prepareActiveStudent('student-1');
+    teacherScopeMock.mockResolvedValue({
+      teacherProfile: {
+        id: 'teacher-1',
+        userId: 'teacher-user',
+        organizationId: 'org-1',
+        branchSubjectId: 'subject-1',
+      },
+      relations: [{
+        id: 'institutional-relation',
+        teacherId: 'teacher-1',
+        studentId: 'student-1',
+        organizationId: 'org-1',
+        relationType: 'INSTITUTIONAL',
+        isActive: true,
+      }],
+    });
+    db.resources = [{
+      id: 'book-1',
+      organization_id: 'org-1',
+      subject_id: 'other-subject',
+      is_archived: false,
+      is_deleted: false,
+    }];
+    listStudentResourceAssignmentsMock.mockResolvedValue([{
+      id: 'student-resource-1',
+      organizationId: 'org-1',
+      studentId: 'student-1',
+      resourceId: 'book-1',
+      isActive: true,
+      status: 'ACTIVE',
+      assignedAt: '2026-10-01T00:00:00.000Z',
+    }]);
+
+    await expect(listSupabaseTaskPageLocks('teacher-user', {
+      studentIds: ['student-1'],
+      resourceId: 'book-1',
+    })).rejects.toMatchObject({name: 'SupabaseDailyTaskError', status: 403});
+    expect(queryLog).not.toContain('tasks');
   });
 
   it('denies a page-lock lookup for a resource in another organization', async () => {

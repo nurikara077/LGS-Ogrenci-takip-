@@ -348,6 +348,7 @@ async function validateTaskReferences(
         && assignment.resourceId === input.resourceId);
       const assignedToStudent = studentAssignments.some((assignment) =>
         assignment.isActive
+        && assignment.status === 'ACTIVE'
         && assignment.organizationId === actor.organizationId
         && assignment.studentId === student.id
         && assignment.resourceId === input.resourceId);
@@ -644,7 +645,6 @@ export async function listSupabaseTaskPageLocks(
     const teacherProfile = scope?.teacherScope?.teacherProfile;
     const classRelations = scope?.classRelations;
     if (!scope?.teacherId || !teacherProfile || !classRelations
-      || teacherProfile.branchSubjectId !== resource.subject_id
       || studentIds.some((studentId) => !scope.authorizedStudentIds?.has(studentId))) {
       throw new SupabaseDailyTaskError('Öğrenci veya ders ödev geçmişi yetki alanınız dışında.', 403);
     }
@@ -678,6 +678,7 @@ export async function listSupabaseTaskPageLocks(
           && relation.isActive);
       const hasResourceAccess = studentAssignments.some((assignment) =>
         assignment.isActive
+        && assignment.status === 'ACTIVE'
         && assignment.organizationId === actor.organizationId
         && assignment.studentId === studentId
         && assignment.resourceId === resourceId)
