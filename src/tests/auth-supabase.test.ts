@@ -396,6 +396,25 @@ describe('/api/auth Supabase user writes', () => {
     expect(newLogin.body).toMatchObject({user: {id: teacher.id, mustChangePassword: false}});
   });
 
+  it('does not let a forced-change session keep the temporary password', async () => {
+    const student = teacherUser({id: 'student-1', role: 'STUDENT'});
+    findAuthUserById.mockResolvedValue(student);
+    findAuthCredentialByUserId.mockResolvedValue({
+      userId: student.id,
+      passwordHash: hashPbkdf2Password('12345'),
+      mustChangePassword: true,
+    });
+
+    const result = await authenticatedRequest({
+      action: 'change-password',
+      newPassword: '12345',
+    }, student.id);
+
+    expect(result.statusCode).toBe(400);
+    expect(updateForcedChangeAuthCredentialByUserId).not.toHaveBeenCalled();
+    expect(updateAuthCredentialByUserId).not.toHaveBeenCalled();
+  });
+
   it('allows only one concurrent forced password change to succeed', async () => {
     const teacher = teacherUser();
     const temporaryPassword = 'per-user-temporary-password';

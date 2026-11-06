@@ -1,10 +1,12 @@
 import React, { useMemo, useState } from 'react';
-import { Archive, AlertTriangle, CheckSquare, Loader2 } from 'lucide-react';
+import { Archive, AlertTriangle, CheckSquare, KeyRound, Loader2, UserX } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { DataManagementOperation, DataManagementPreview, DataManagementResult } from '../../types';
 
 const CONFIRMATIONS: Record<DataManagementOperation, string> = {
   STUDENT_RESOURCE_ASSIGNMENTS: 'KAYNAK ATAMALARINI TEMİZLE',
+  STUDENT_DEACTIVATE: 'ÖĞRENCİYİ PASİFE AL',
+  STUDENT_PASSWORD_RESET: 'ŞİFREYİ 12345 YAP',
   INSTITUTIONAL_RELATIONS_BY_TEACHER: 'ÖĞRENCİ ATAMALARINI TEMİZLE',
   INSTITUTIONAL_RELATIONS_ALL: 'TÜM KURUMSAL ATAMALARI TEMİZLE',
   INSTITUTIONAL_RELATION_BY_ID: 'TEK KURUMSAL ATAMAYI KALDIR',
@@ -59,6 +61,7 @@ export const DataManagementView: React.FC = () => {
   } = useApp();
   const [activeSection, setActiveSection] = useState<(typeof sections)[number]>('Öğretmenler');
   const [selectedTeacherId, setSelectedTeacherId] = useState('');
+  const [selectedStudentId, setSelectedStudentId] = useState('');
   const [selectedStudentIds, setSelectedStudentIds] = useState<string[]>([]);
   const [preview, setPreview] = useState<DataManagementPreview | null>(null);
   const [result, setResult] = useState<DataManagementResult | null>(null);
@@ -98,6 +101,20 @@ export const DataManagementView: React.FC = () => {
     id: profile.id,
     name: users.find((user) => user.id === profile.userId)?.fullName || profile.userId,
   })), [teacherProfiles, users]);
+  const studentOptions = useMemo(() => studentProfiles.flatMap((profile) => {
+    const user = users.find((item) => item.id === profile.userId && item.role === 'STUDENT');
+    if (!user) return [];
+    return [{
+      id: profile.id,
+      userId: profile.userId,
+      name: user.fullName,
+      email: user.email,
+      className: classes.find((item) => item.id === profile.classId)?.name || 'Sınıfsız',
+      studentNumber: profile.studentNumber,
+      isActive: user.isActive !== false,
+    }];
+  }).sort((first, second) => first.name.localeCompare(second.name, 'tr')), [classes, studentProfiles, users]);
+  const selectedStudent = studentOptions.find((student) => student.id === selectedStudentId);
 
   const resetFeedback = () => {
     setOperationError('');
@@ -107,7 +124,7 @@ export const DataManagementView: React.FC = () => {
 
   const runPreview = async (
     operation: DataManagementOperation,
-    options: { relationId?: string; studentIds?: string[] } = {},
+    options: { studentId?: string; relationId?: string; studentIds?: string[] } = {},
   ) => {
     resetFeedback();
     setBusy(true);
@@ -139,6 +156,7 @@ export const DataManagementView: React.FC = () => {
       setPreview(null);
       setConfirmation('');
       setSelectedStudentIds([]);
+      if (nextResult.operation === 'STUDENT_DEACTIVATE') setSelectedStudentId('');
       setOperationSuccess(`İşlem tamamlandı: ${nextResult.cleanedCount} kayıt işlendi.`);
     } catch (caught) {
       setOperationError(caught instanceof Error ? caught.message : 'İşlem başarısız oldu.');
@@ -168,7 +186,12 @@ export const DataManagementView: React.FC = () => {
           <button
             key={section}
             type="button"
-            onClick={() => setActiveSection(section)}
+            onClick={() => {
+              setActiveSection(section);
+              setPreview(null);
+              setConfirmation('');
+              resetFeedback();
+            }}
             className={`rounded-lg px-4 py-2 text-sm font-semibold ${activeSection === section ? 'bg-slate-900 text-white' : 'border border-slate-200 bg-white text-slate-700'}`}
           >
             {section}
@@ -239,7 +262,74 @@ export const DataManagementView: React.FC = () => {
         </div>
       )}
 
-      {activeSection !== 'Öğretmenler' && (
+      {activeSection === 'Öğrenciler' && (
+        <div className="space-y-5">
+          <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+            <label className="block text-sm font-medium text-slate-700">
+              Öğrenci seçin
+              <select
+                value={selectedStudentId}
+                onChange={(event) => {
+                  setSelectedStudentId(event.target.value);
+                  setPreview(null);
+                  setConfirmation('');
+                  resetFeedback();
+                }}
+                className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2"
+              >
+                <option value="">Öğrenci seçin</option>
+                {studentOptions.map((student) => (
+                  <option key={student.id} value={student.id}>
+                    {student.name} · {student.className}{student.studentNumber ? ` · ${student.studentNumber}` : ''}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+
+          {selectedStudent && (
+            <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+              <div className="flex flex-col justify-between gap-4 md:flex-row md:items-start">
+                <div>
+                  <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Öğrenci hesabı</p>
+                  <h2 className="mt-1 text-lg font-semibold text-slate-900">{selectedStudent.name}</h2>
+                  <p className="mt-1 text-sm text-slate-600">{selectedStudent.email}</p>
+                  <p className="mt-2 text-xs text-slate-500">
+                    {selectedStudent.className}
+                    {selectedStudent.studentNumber ? ` · No: ${selectedStudent.studentNumber}` : ''}
+                    {' · '}{selectedStudent.isActive ? 'Aktif' : 'Pasif'}
+                  </p>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    disabled={busy || !selectedStudent.isActive}
+                    onClick={() => runPreview('STUDENT_PASSWORD_RESET', {studentId: selectedStudent.id})}
+                    className="inline-flex items-center gap-2 rounded-lg bg-slate-900 px-3 py-2 text-sm font-semibold text-white disabled:opacity-50"
+                  >
+                    <KeyRound className="h-4 w-4" />
+                    Şifreyi 12345 yap
+                  </button>
+                  <button
+                    type="button"
+                    disabled={busy || !selectedStudent.isActive}
+                    onClick={() => runPreview('STUDENT_DEACTIVATE', {studentId: selectedStudent.id})}
+                    className="inline-flex items-center gap-2 rounded-lg border border-red-300 px-3 py-2 text-sm font-semibold text-red-700 disabled:opacity-50"
+                  >
+                    <UserX className="h-4 w-4" />
+                    Öğrenciyi pasife al
+                  </button>
+                </div>
+              </div>
+              <div className="mt-5 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
+                Şifre sıfırlanınca öğrenci <strong>12345</strong> ile giriş yapar ve yeni bir şifre belirlemeden sisteme devam edemez.
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
+      {activeSection !== 'Öğretmenler' && activeSection !== 'Öğrenciler' && (
         <div className="rounded-2xl border border-dashed border-slate-300 bg-slate-50 p-8 text-center text-sm text-slate-600">
           Bu bölümün veri değiştiren işlemleri sonraki aşamada, aynı preview/confirmation güvenlik modeliyle eklenecek.
         </div>
@@ -251,7 +341,18 @@ export const DataManagementView: React.FC = () => {
             <AlertTriangle className="mt-1 h-5 w-5 text-red-600" />
             <div className="min-w-0 flex-1">
               <h2 className="font-semibold text-red-900">İşlem onayı gerekli</h2>
-              <p className="mt-2 text-sm text-red-800">İşlem: {preview.operation} · Kurum: {preview.organizationId} · Hedef: {preview.targetCount} · Korunan PRIVATE_TUTOR: {preview.protectedPrivateTutorCount}</p>
+              {preview.studentAccountEffects ? (
+                <div className="mt-2 space-y-1 text-sm text-red-800">
+                  <p><strong>{preview.studentAccountEffects.fullName}</strong> · {preview.studentAccountEffects.email}</p>
+                  <p>
+                    {preview.studentAccountEffects.action === 'RESET_PASSWORD'
+                      ? 'Parola 12345 olarak sıfırlanacak ve ilk girişte parola değişikliği zorunlu olacak.'
+                      : 'Öğrencinin hesabı ve öğrenci profili pasife alınacak; giriş yapamayacak.'}
+                  </p>
+                </div>
+              ) : (
+                <p className="mt-2 text-sm text-red-800">İşlem: {preview.operation} · Kurum: {preview.organizationId} · Hedef: {preview.targetCount} · Korunan PRIVATE_TUTOR: {preview.protectedPrivateTutorCount}</p>
+              )}
               {preview.dependencyCounts && <p className="mt-2 text-xs text-red-700">Hesap: {preview.dependencyCounts.user} · Profil: {preview.dependencyCounts.teacherProfile} · Sınıf ilişkisi: {preview.dependencyCounts.teacherClassRelations} · Görev: {preview.dependencyCounts.tasks} · Çalışma: {preview.dependencyCounts.studyRecords}</p>}
               {preview.blockedReason && <p className="mt-2 font-semibold text-red-800">{preview.blockedReason}</p>}
               {preview.operation === 'TEACHER_ARCHIVE' && preview.teacherArchiveEffects && (

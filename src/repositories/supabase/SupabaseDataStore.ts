@@ -1659,12 +1659,14 @@ export class SupabaseDataStore implements IDataStore, IScopedSnapshotProvider {
 
   async dataManagementPreview(
     operation: DataManagementOperation,
-    options: { teacherId?: string; relationId?: string; studentIds?: string[] } = {},
+    options: { teacherId?: string; studentId?: string; relationId?: string; studentIds?: string[] } = {},
   ): Promise<DataManagementPreview> {
     const response = await request({
       action: 'data-management-preview',
       entity: operation === 'STUDENT_RESOURCE_ASSIGNMENTS'
         ? 'OgrenciKaynakAtamalari'
+        : operation === 'STUDENT_DEACTIVATE' || operation === 'STUDENT_PASSWORD_RESET'
+          ? 'Ogrenciler'
         : operation === 'TEACHER_ARCHIVE'
           ? 'Ogretmenler'
           : 'OgretmenOgrenciIliskileri',
@@ -1677,12 +1679,14 @@ export class SupabaseDataStore implements IDataStore, IScopedSnapshotProvider {
     operation: DataManagementOperation,
     confirmation: string,
     planToken: string,
-    options: { teacherId?: string; relationId?: string; studentIds?: string[] } = {},
+    options: { teacherId?: string; studentId?: string; relationId?: string; studentIds?: string[] } = {},
   ): Promise<DataManagementResult> {
     const response = await request({
       action: 'data-management-execute',
       entity: operation === 'STUDENT_RESOURCE_ASSIGNMENTS'
         ? 'OgrenciKaynakAtamalari'
+        : operation === 'STUDENT_DEACTIVATE' || operation === 'STUDENT_PASSWORD_RESET'
+          ? 'Ogrenciler'
         : operation === 'TEACHER_ARCHIVE'
           ? 'Ogretmenler'
           : 'OgretmenOgrenciIliskileri',

@@ -139,6 +139,8 @@ export interface ResourceDeletionResult extends ResourceDeletionPreview {
 
 export type DataManagementOperation =
   | 'STUDENT_RESOURCE_ASSIGNMENTS'
+  | 'STUDENT_DEACTIVATE'
+  | 'STUDENT_PASSWORD_RESET'
   | 'INSTITUTIONAL_RELATIONS_BY_TEACHER'
   | 'INSTITUTIONAL_RELATIONS_ALL'
   | 'INSTITUTIONAL_RELATION_BY_ID'
@@ -149,6 +151,7 @@ export interface DataManagementPreview {
   operation: DataManagementOperation;
   organizationId: string;
   teacherId?: string;
+  studentId?: string;
   relationId?: string;
   studentIds?: string[];
   targetCount: number;
@@ -180,6 +183,14 @@ export interface DataManagementPreview {
       tasks: number;
     };
     completedPagesAttribution: 'UNAVAILABLE';
+  };
+  studentAccountEffects?: {
+    userId: string;
+    fullName: string;
+    email: string;
+    currentStatus: 'ACTIVE' | 'INACTIVE';
+    action: 'DEACTIVATE' | 'RESET_PASSWORD';
+    requiresPasswordChange: boolean;
   };
   dependencyCounts?: {
     user: number;

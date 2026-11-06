@@ -492,6 +492,13 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     ) {
       return res.status(401).json({success: false, error: 'Mevcut şifre geçersiz.'});
     }
+    if (newPassword === '12345'
+      || verifyPbkdf2Password(newPassword, credential.passwordHash)) {
+      return res.status(400).json({
+        success: false,
+        error: 'Yeni şifre başlangıç şifresi veya mevcut şifre ile aynı olamaz.',
+      });
+    }
 
     const newPasswordHash = hashPbkdf2Password(newPassword);
     const updatedCredential = credential.mustChangePassword

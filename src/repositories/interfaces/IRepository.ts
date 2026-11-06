@@ -285,6 +285,7 @@ export interface IDataStore {
     operation: import('../../types').DataManagementOperation,
     options?: {
       teacherId?: string;
+      studentId?: string;
       relationId?: string;
       studentIds?: string[];
     },
@@ -295,6 +296,7 @@ export interface IDataStore {
     planToken: string,
     options?: {
       teacherId?: string;
+      studentId?: string;
       relationId?: string;
       studentIds?: string[];
     },
