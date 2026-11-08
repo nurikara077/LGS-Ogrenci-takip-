@@ -11,6 +11,7 @@
     "clean": "rm -rf dist server.js",
     "lint": "tsc --noEmit",
     "test": "vitest run",
+    "preflight:staging-supabase": "node scripts/staging-supabase-preflight.mjs",
     "test:e2e": "node scripts/run-e2e.mjs"
   },
   "dependencies": {
