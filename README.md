@@ -67,7 +67,9 @@ The protected admin identity is Nuri Kara. Configure `ADMIN_EMAIL` and
 in Vercel), never with a `VITE_` prefix. Generate the PBKDF2 hash outside the
 repository and do not store the plaintext password in source
 code, README, or `.env.example`. The frontend authenticates through `/api/auth`;
-it does not verify or persist the password itself.
+it does not verify or persist the password itself. Development mode has no
+hardcoded administrator login: it requires the same active Supabase account
+and stored credential verification as production.
 
 ## GitHub Copilot
 
