@@ -35,15 +35,15 @@ describe('student dashboard homework card', () => {
     };
     const html = renderToStaticMarkup(<StudentDashboard onNavigateTab={() => undefined} />);
     expect(html).toContain('aria-label="Ödev tamamlama durumu"');
-    expect(html).toContain('aria-label="Bugüne kadar verilen ödevlerin tamamlanma oranı"');
+    expect(html).toContain('aria-label="Bugüne kadar verilen ödevlerin öğretmen onaylı tamamlanma oranı"');
     expect(html).toContain('aria-valuemax="2"');
     expect(html).toContain('aria-valuenow="0"');
     expect(html).toContain('width:0%');
-    expect(html).toContain('Tamamlanmayan');
+    expect(html).toContain('Tamamlanmadı / onay bekliyor');
     expect(html).toContain('Bugüne kadar verilen 2 ödev');
     expect(html).not.toContain('Sayfa ilerlemesi');
     expect(html).not.toContain('Ödev sayfalarının tamamlanma durumu');
-    expect(html).toContain('student-homework-metric-card');
+    expect(html).toContain('arena-student-metric');
   });
 
   it('shows a no-homework message when no student profile is available', () => {

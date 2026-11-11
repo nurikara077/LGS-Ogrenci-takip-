@@ -239,12 +239,12 @@ describe('task creation regression contract', () => {
     expect(appContext).toContain('canTeacherAccessTask(teacherId, taskId)');
   });
 
-  it('restricts deletion to uncompleted planned tasks without study records', () => {
-    expect(teacherTasksView).toContain("window.confirm('Bu ödevi silmek istediğinize emin misiniz?')");
-    expect(teacherTasksView).toContain('deleteDailyTask(task.id)');
-    expect(appContext).toContain('Çalışma kaydı bulunan görev silinemez.');
+  it('keeps task deletion controls out of the teacher list and retains client-side safeguards', () => {
+    expect(teacherTasksView).not.toContain('deleteDailyTask(');
+    expect(teacherTasksView).not.toContain('window.confirm(');
+    expect(appContext).toContain('if (!canModifyTask(currentUser.id, task))');
     expect(appContext).toContain('Yalnızca yapılmamış ve planlanmış görevler silinebilir.');
-    expect(teacherTasksView).toContain('studyRecords.some');
+    expect(appContext).toContain('studyRecords.some((record) => record.dailyTaskId === taskId && record.isDeleted !== true)');
   });
 
   it('makes task creation results visible without requiring the user to scroll manually', () => {
@@ -261,21 +261,20 @@ describe('task creation regression contract', () => {
     expect(taskModal).not.toContain('onClose();\n        isSubmittingRef.current = false;');
   });
 
-  it('awaits the real delete outcome and shows deleting/disabled state on the Sil button', () => {
+  it('routes task deletion through the server repository and reverts optimistic state on failure', () => {
     expect(appContext).toContain('const deleteDailyTask = (taskId: string): Promise<void> =>');
     expect(appContext).toContain("return persistScopedDelete('dailyTasks', taskId,");
     expect(appContext).toContain('const persistScopedDelete = async (');
-    expect(appContext).toContain('taskId?: string,');
-    expect(teacherTasksView).toContain('const handleDelete = async (task: DailyTask) => {');
-    expect(teacherTasksView).toContain('await deleteDailyTask(task.id);');
-    expect(teacherTasksView).toContain('deletingTaskIds');
-    expect(teacherTasksView).toContain('if (deletingTaskIds.has(task.id)) return;');
-    expect(teacherTasksView).toContain('disabled={deletingTaskIds.has(task.id)}');
+    expect(readFileSync(resolve(process.cwd(), 'src/repositories/supabase/SupabaseDataStore.ts'), 'utf8'))
+      .toContain("request({action: 'task-delete', id})");
+    expect(readFileSync(resolve(process.cwd(), 'api/data.ts'), 'utf8'))
+      .toContain('await softDeleteSupabaseDailyTask(actorId, body.id)');
+    expect(appContext).toMatch(/catch \(error\) \{\s*revert\(\);[\s\S]*?throw error;/);
   });
 
-  it('surfaces the real backend delete error to the user after rollback', () => {
+  it('reports server delete failures through the shared data-store error state', () => {
     expect(appContext).toContain('reportDataStoreFailure(error, \'Supabase kaydı silinemedi.\');');
     expect(appContext).toMatch(/catch \(error\) \{\s*revert\(\);\s*reportDataStoreFailure\(error, 'Supabase kaydı silinemedi\.'\);\s*throw error;/);
-    expect(teacherTasksView).toContain("window.alert(error instanceof Error ? error.message : 'Ödev silinemedi.')");
+    expect(teacherTasksView).not.toContain('window.alert(');
   });
 });
