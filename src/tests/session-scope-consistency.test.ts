@@ -100,7 +100,7 @@ describe('verified session snapshot boundaries', () => {
     const old = session.next(); const next = session.next();
     expect(session.current(old)).toBe(false); expect(session.current(next)).toBe(true);
   });
-  it('logout endpoint expires the same HttpOnly cookie used for login', async () => {
+  it('logout expires only the app HttpOnly session cookie', async () => {
     vi.stubEnv('AUTH_SESSION_SECRET','session-test-secret');
     let cookie = '';
     const setHeader = vi.fn((name: string,value: string) => {if(name === 'Set-Cookie') cookie=value;});
@@ -111,12 +111,13 @@ describe('verified session snapshot boundaries', () => {
     expect(res.status).toHaveBeenCalledWith(200);
     expect(cookie).toContain('Max-Age=0'); expect(cookie).toContain('HttpOnly');
     expect(setHeader).toHaveBeenCalledWith('Cache-Control', 'no-store');
-    expect(setHeader).toHaveBeenCalledWith('Clear-Site-Data', '"cache", "cookies", "storage"');
+    expect(setHeader.mock.calls.some(([name]) => name.toLowerCase() === 'clear-site-data')).toBe(false);
     expect(sessionUserId({headers: {cookie}})).toBeUndefined();
   });
 
   it('clears the stored user session and every account navigation trace', () => {
     const localItems = storage();
+    localItems.set('unrelated', 'keep');
     localItems.set('ogrenci_takip_state_v3_isAuthenticated', 'true');
     localItems.set('ogrenci_takip_state_v3_currentUserId', 'alice');
     localItems.set('ogrenci_takip_state_v3_sessionUser', JSON.stringify({id: 'alice'}));
@@ -138,6 +139,7 @@ describe('verified session snapshot boundaries', () => {
     expect(localItems.has('ogrenci_takip_state_v3_isAuthenticated')).toBe(false);
     expect(localItems.has('ogrenci_takip_state_v3_currentUserId')).toBe(false);
     expect(localItems.has('ogrenci_takip_state_v3_sessionUser')).toBe(false);
+    expect(localItems.get('unrelated')).toBe('keep');
     expect(sessionItems.has('lgs-navigation:alice')).toBe(false);
     expect(sessionItems.has('lgs-navigation:bob')).toBe(false);
     expect(sessionItems.get('unrelated')).toBe('keep');

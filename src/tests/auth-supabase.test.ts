@@ -759,6 +759,61 @@ describe('/api/auth Supabase login and session restore', () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
+  it('keeps ADMIN and TEACHER sessions isolated across logout, re-login, and session restoration', async () => {
+    const admin = adminUser({organizationId: 'admin-org'});
+    const teacher = teacherUser({organizationId: 'teacher-org'});
+    const credentials = new Map([
+      [admin.id, {userId: admin.id, passwordHash: hashPbkdf2Password('admin-test-password'), mustChangePassword: false}],
+      [teacher.id, {userId: teacher.id, passwordHash: hashPbkdf2Password('teacher-test-password'), mustChangePassword: false}],
+    ]);
+    findAuthUserByEmail.mockImplementation(async email =>
+      email === admin.email ? admin : email === teacher.email ? teacher : null);
+    findAuthCredentialByUserId.mockImplementation(async userId => credentials.get(userId) ?? null);
+    findAuthUserById.mockImplementation(async userId =>
+      userId === admin.id ? admin : userId === teacher.id ? teacher : null);
+    findMustChangePasswordByUserId.mockResolvedValue(false);
+
+    const adminLogin = await login({email: admin.email, password: 'admin-test-password'});
+    const adminCookie = adminLogin.cookie!.split(';')[0];
+    expect(adminLogin.statusCode).toBe(200);
+    expect(adminLogin.body).toMatchObject({user: {id: admin.id, role: 'INSTITUTE_ADMIN'}});
+
+    const adminRestore = await login({action: 'restore-session', id: teacher.id}, {cookie: adminCookie});
+    expect(adminRestore.statusCode).toBe(200);
+    expect(adminRestore.body).toMatchObject({user: {id: admin.id, role: 'INSTITUTE_ADMIN'}});
+
+    const logout = await login({action: 'logout'}, {cookie: adminCookie});
+    const clearedCookie = logout.cookie!.split(';')[0];
+    expect(logout.statusCode).toBe(200);
+    expect(clearedCookie).toBe('ogrenci_takip_session=');
+    expect(logout.cookie).toContain('Max-Age=0');
+    expect(sessionUserId({headers: {cookie: clearedCookie}})).toBeUndefined();
+
+    const invalidRestore = await login({action: 'restore-session'}, {cookie: clearedCookie});
+    expect(invalidRestore.statusCode).toBe(401);
+
+    const teacherLogin = await login({email: teacher.email, password: 'teacher-test-password'});
+    const teacherCookie = teacherLogin.cookie!.split(';')[0];
+    expect(teacherLogin.statusCode).toBe(200);
+    expect(teacherLogin.body).toMatchObject({user: {id: teacher.id, role: 'TEACHER'}});
+
+    const teacherRestore = await login({action: 'restore-session', id: admin.id}, {cookie: teacherCookie});
+    expect(teacherRestore.statusCode).toBe(200);
+    expect(teacherRestore.body).toMatchObject({user: {id: teacher.id, role: 'TEACHER'}});
+    expect(findAuthUserById.mock.calls.map(([userId]) => userId)).toEqual([admin.id, teacher.id]);
+  });
+
+  it('rejects an invalid session cookie without resolving a user', async () => {
+    const result = await login(
+      {action: 'restore-session'},
+      {cookie: 'ogrenci_takip_session=invalid-session'},
+    );
+
+    expect(result.statusCode).toBe(401);
+    expect(result.body).toEqual({success: false, error: 'Oturum süresi dolmuş.'});
+    expect(findAuthUserById).not.toHaveBeenCalled();
+  });
+
   it('rejects inactive restore sessions without reading credentials', async () => {
     let cookie = '';
     issueSession({setHeader: (_name, value) => { cookie = value.split(';')[0]; }}, {id: 'admin-1'});
