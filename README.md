@@ -27,6 +27,22 @@ SupabaseDataStore is the default provider in every environment. Set
 to select Supabase. The data route `/api/data` reads and writes
 Supabase only; retired actions return HTTP 410 in every environment.
 
+### Staging Preview Supabase preflight
+
+The staging Vercel project can use `npm run build:staging-preview` as its
+Build Command override. The command runs the read-only preflight only when
+Vercel identifies the exact staging project and the `preview` target; missing
+or unexpected identity/environment values block the build. The staging
+project's `production` target uses the regular `npm run build` path. The
+Production Vercel project's build command must remain unchanged.
+
+Enable access to Vercel System Environment Variables and assign the Supabase
+variables to the staging Preview environment. The preflight makes one GET to
+the fixed staging REST root, does not read its response body, and prints only
+a status. A successful response proves the credential was accepted by that
+staging endpoint; it does not prove service-role privileges. No Vercel project
+settings are changed by this repository command.
+
 The Apps Script transport, workbook code, credential preflight and assertion
 signing helpers have been removed. No spreadsheet URL, token or signing key
 is required. New Supabase-only cache keys ensure snapshots from the old provider are not reused.
