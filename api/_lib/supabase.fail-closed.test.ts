@@ -40,53 +40,53 @@ describe('staging Supabase fail-closed guard', () => {
     expect(() => validateStagingSupabaseConfiguration({
       ...validStagingEnvironment(),
       VERCEL_PROJECT_ID: PRODUCTION_PROJECT_ID,
-    })).toThrow(SupabaseConfigurationError);
+    })).toThrowError(expect.objectContaining({reason: 'BLOCKED_PROJECT_ID'}));
   });
 
   it('rejects a production Supabase project ref', () => {
     expect(() => validateStagingSupabaseConfiguration({
       ...validStagingEnvironment(),
       EXPECTED_SUPABASE_PROJECT_REF: PRODUCTION_REF,
-    })).toThrow(SupabaseConfigurationError);
+    })).toThrowError(expect.objectContaining({reason: 'BLOCKED_SUPABASE_REF'}));
   });
 
   it('rejects a wrong or malformed Supabase URL', () => {
     expect(() => validateStagingSupabaseConfiguration({
       ...validStagingEnvironment(),
       SUPABASE_URL: 'https://example.supabase.co',
-    })).toThrow(SupabaseConfigurationError);
+    })).toThrowError(expect.objectContaining({reason: 'BLOCKED_SUPABASE_URL'}));
 
     expect(() => validateStagingSupabaseConfiguration({
       ...validStagingEnvironment(),
       SUPABASE_URL: `https://${PRODUCTION_REF}.supabase.co`,
-    })).toThrow(SupabaseConfigurationError);
+    })).toThrowError(expect.objectContaining({reason: 'BLOCKED_SUPABASE_URL'}));
   });
 
   it('rejects missing or placeholder values for expected ref, URL, and service role key', () => {
     expect(() => validateStagingSupabaseConfiguration({
       ...validStagingEnvironment(),
       EXPECTED_SUPABASE_PROJECT_REF: '',
-    })).toThrow(SupabaseConfigurationError);
+    })).toThrowError(expect.objectContaining({reason: 'BLOCKED_SUPABASE_REF'}));
 
     expect(() => validateStagingSupabaseConfiguration({
       ...validStagingEnvironment(),
       EXPECTED_SUPABASE_PROJECT_REF: '[SENSITIVE]',
-    })).toThrow(SupabaseConfigurationError);
+    })).toThrowError(expect.objectContaining({reason: 'BLOCKED_SUPABASE_REF'}));
 
     expect(() => validateStagingSupabaseConfiguration({
       ...validStagingEnvironment(),
       SUPABASE_URL: '[SENSITIVE]',
-    })).toThrow(SupabaseConfigurationError);
+    })).toThrowError(expect.objectContaining({reason: 'BLOCKED_SUPABASE_URL'}));
 
     expect(() => validateStagingSupabaseConfiguration({
       ...validStagingEnvironment(),
       SUPABASE_SERVICE_ROLE_KEY: '[SENSITIVE]',
-    })).toThrow(SupabaseConfigurationError);
+    })).toThrowError(expect.objectContaining({reason: 'BLOCKED_SERVICE_KEY_MISSING'}));
 
     expect(() => validateStagingSupabaseConfiguration({
       ...validStagingEnvironment(),
       SUPABASE_SERVICE_ROLE_KEY: '',
-    })).toThrow(SupabaseConfigurationError);
+    })).toThrowError(expect.objectContaining({reason: 'BLOCKED_SERVICE_KEY_MISSING'}));
   });
 
   it('blocks client creation when the guard is triggered', async () => {

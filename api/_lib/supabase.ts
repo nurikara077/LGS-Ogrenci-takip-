@@ -7,8 +7,16 @@ const STAGING_SUPABASE_PROJECT_REF = 'fzzjcwphfrzzrxdqkyvr';
 const PRODUCTION_SUPABASE_PROJECT_REF = 'hvejtiqncpupcmuudfgj';
 const SENSITIVE_PLACEHOLDER = /^\[SENSITIVE\]$/i;
 
+export type SupabaseConfigurationBlockReason =
+  | 'BLOCKED_PROJECT_ID'
+  | 'BLOCKED_PREVIEW_TARGET'
+  | 'BLOCKED_SUPABASE_REF'
+  | 'BLOCKED_SUPABASE_URL'
+  | 'BLOCKED_SERVICE_KEY_MISSING'
+  | 'BLOCKED_SUPABASE_CONFIGURATION';
+
 export class SupabaseConfigurationError extends Error {
-  constructor() {
+  constructor(readonly reason: SupabaseConfigurationBlockReason = 'BLOCKED_SUPABASE_CONFIGURATION') {
     super('Supabase server configuration is incomplete.');
     this.name = 'SupabaseConfigurationError';
   }
@@ -40,28 +48,40 @@ export function validateStagingSupabaseConfiguration(
   if (
     (projectId && projectId !== STAGING_VERCEL_PROJECT_ID)
     || (isVercelRuntime && projectId !== STAGING_VERCEL_PROJECT_ID)
-    || (isVercelRuntime && environment.VERCEL_ENV?.trim() !== 'preview')
+  ) {
+    throw new SupabaseConfigurationError('BLOCKED_PROJECT_ID');
+  }
+
+  if (
+    (isVercelRuntime && environment.VERCEL_ENV?.trim() !== 'preview')
     || (environment.VERCEL_TARGET_ENV?.trim() && environment.VERCEL_TARGET_ENV.trim() !== 'preview')
-    || !expectedProjectRef
+  ) {
+    throw new SupabaseConfigurationError('BLOCKED_PREVIEW_TARGET');
+  }
+
+  if (
+    !expectedProjectRef
     || SENSITIVE_PLACEHOLDER.test(expectedProjectRef)
     || expectedProjectRef === PRODUCTION_SUPABASE_PROJECT_REF
     || expectedProjectRef !== STAGING_SUPABASE_PROJECT_REF
-    || !serviceRoleKey
-    || SENSITIVE_PLACEHOLDER.test(serviceRoleKey)
   ) {
-    throw new SupabaseConfigurationError();
+    throw new SupabaseConfigurationError('BLOCKED_SUPABASE_REF');
+  }
+
+  if (!serviceRoleKey || SENSITIVE_PLACEHOLDER.test(serviceRoleKey)) {
+    throw new SupabaseConfigurationError('BLOCKED_SERVICE_KEY_MISSING');
   }
 
   const configuredUrl = environment.SUPABASE_URL?.trim();
   if (!configuredUrl || SENSITIVE_PLACEHOLDER.test(configuredUrl)) {
-    throw new SupabaseConfigurationError();
+    throw new SupabaseConfigurationError('BLOCKED_SUPABASE_URL');
   }
 
   let url: URL;
   try {
     url = new URL(configuredUrl);
   } catch {
-    throw new SupabaseConfigurationError();
+    throw new SupabaseConfigurationError('BLOCKED_SUPABASE_URL');
   }
 
   if (
@@ -74,7 +94,7 @@ export function validateStagingSupabaseConfiguration(
     || url.search
     || url.hash
   ) {
-    throw new SupabaseConfigurationError();
+    throw new SupabaseConfigurationError('BLOCKED_SUPABASE_URL');
   }
 
   const urlProjectRef = url.hostname.slice(0, -'.supabase.co'.length);
@@ -83,7 +103,7 @@ export function validateStagingSupabaseConfiguration(
     || urlProjectRef !== STAGING_SUPABASE_PROJECT_REF
     || urlProjectRef !== expectedProjectRef
   ) {
-    throw new SupabaseConfigurationError();
+    throw new SupabaseConfigurationError('BLOCKED_SUPABASE_URL');
   }
 }
 

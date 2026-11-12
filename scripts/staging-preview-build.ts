@@ -22,11 +22,11 @@ export async function runStagingPreviewBuild(
   request: typeof fetch = globalThis.fetch,
   build: () => number = runApplicationBuild,
 ): Promise<StagingPreflightStatus> {
-  if (
-    environment.VERCEL !== '1'
-    || environment.VERCEL_PROJECT_ID?.trim() !== STAGING_VERCEL_PROJECT_ID
-  ) {
-    return 'BLOCKED';
+  if (environment.VERCEL !== '1') {
+    return 'BLOCKED_VERCEL_CONTEXT';
+  }
+  if (environment.VERCEL_PROJECT_ID?.trim() !== STAGING_VERCEL_PROJECT_ID) {
+    return 'BLOCKED_PROJECT_ID';
   }
 
   const vercelEnvironment = environment.VERCEL_ENV?.trim();
@@ -38,10 +38,10 @@ export async function runStagingPreviewBuild(
       return preflight;
     }
   } else if (vercelEnvironment !== 'production' || targetEnvironment !== 'production') {
-    return 'BLOCKED';
+    return 'BLOCKED_PREVIEW_TARGET';
   }
 
-  return build() === 0 ? 'PASS' : 'FAIL';
+  return build() === 0 ? 'PASS' : 'FAIL_BUILD';
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

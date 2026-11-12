@@ -24,18 +24,21 @@ describe('staging Supabase deployment preflight', () => {
   });
 
   it.each([
-    ['missing Vercel identity', {...stagingPreviewEnvironment(), VERCEL_PROJECT_ID: ''}],
-    ['wrong Vercel project', {...stagingPreviewEnvironment(), VERCEL_PROJECT_ID: PRODUCTION_VERCEL_PROJECT_ID}],
-    ['wrong Supabase URL', {...stagingPreviewEnvironment(), SUPABASE_URL: `https://${PRODUCTION_SUPABASE_REF}.supabase.co`}],
-    ['missing expected ref', {...stagingPreviewEnvironment(), EXPECTED_SUPABASE_PROJECT_REF: ''}],
-    ['production expected ref', {...stagingPreviewEnvironment(), EXPECTED_SUPABASE_PROJECT_REF: PRODUCTION_SUPABASE_REF}],
-    ['placeholder service key', {...stagingPreviewEnvironment(), SUPABASE_SERVICE_ROLE_KEY: '[SENSITIVE]'}],
-    ['missing target environment', {...stagingPreviewEnvironment(), VERCEL_TARGET_ENV: ''}],
-    ['Production environment', {...stagingPreviewEnvironment(), VERCEL_ENV: 'production'}],
-  ])('blocks %s before making a request', async (_case, environment) => {
+    ['missing Vercel context', {...stagingPreviewEnvironment(), VERCEL: ''}, 'BLOCKED_VERCEL_CONTEXT'],
+    ['missing Vercel identity', {...stagingPreviewEnvironment(), VERCEL_PROJECT_ID: ''}, 'BLOCKED_PROJECT_ID'],
+    ['wrong Vercel project', {...stagingPreviewEnvironment(), VERCEL_PROJECT_ID: PRODUCTION_VERCEL_PROJECT_ID}, 'BLOCKED_PROJECT_ID'],
+    ['wrong Supabase URL', {...stagingPreviewEnvironment(), SUPABASE_URL: `https://${PRODUCTION_SUPABASE_REF}.supabase.co`}, 'BLOCKED_SUPABASE_URL'],
+    ['malformed Supabase URL', {...stagingPreviewEnvironment(), SUPABASE_URL: 'not-a-url'}, 'BLOCKED_SUPABASE_URL'],
+    ['missing expected ref', {...stagingPreviewEnvironment(), EXPECTED_SUPABASE_PROJECT_REF: ''}, 'BLOCKED_SUPABASE_REF'],
+    ['production expected ref', {...stagingPreviewEnvironment(), EXPECTED_SUPABASE_PROJECT_REF: PRODUCTION_SUPABASE_REF}, 'BLOCKED_SUPABASE_REF'],
+    ['placeholder service key', {...stagingPreviewEnvironment(), SUPABASE_SERVICE_ROLE_KEY: '[SENSITIVE]'}, 'BLOCKED_SERVICE_KEY_MISSING'],
+    ['missing service key', {...stagingPreviewEnvironment(), SUPABASE_SERVICE_ROLE_KEY: ''}, 'BLOCKED_SERVICE_KEY_MISSING'],
+    ['missing target environment', {...stagingPreviewEnvironment(), VERCEL_TARGET_ENV: ''}, 'BLOCKED_PREVIEW_TARGET'],
+    ['Production environment', {...stagingPreviewEnvironment(), VERCEL_ENV: 'production'}, 'BLOCKED_PREVIEW_TARGET'],
+  ] as const)('reports %s before making a request', async (_case, environment, reason) => {
     const request = vi.fn<typeof fetch>();
 
-    await expect(runStagingSupabasePreflight(environment, request)).resolves.toBe('BLOCKED');
+    await expect(runStagingSupabasePreflight(environment, request)).resolves.toBe(reason);
     expect(request).not.toHaveBeenCalled();
   });
 
@@ -63,18 +66,21 @@ describe('staging Supabase deployment preflight', () => {
     expect(response.bodyUsed).toBe(true);
   });
 
-  it.each([401, 403])('reports rejected staging credentials as FAIL for status %s', async (status) => {
+  it.each([401, 403])('reports rejected staging credentials without response details for status %s', async (status) => {
     const request = vi.fn<typeof fetch>().mockResolvedValue(new Response(null, {status}));
 
-    await expect(runStagingSupabasePreflight(stagingPreviewEnvironment(), request)).resolves.toBe('FAIL');
+    await expect(runStagingSupabasePreflight(stagingPreviewEnvironment(), request)).resolves.toBe('FAIL_SERVICE_KEY_REJECTED');
   });
 
   it('does not follow redirects or disclose request errors', async () => {
     const redirected = vi.fn<typeof fetch>().mockResolvedValue(new Response(null, {status: 302}));
-    await expect(runStagingSupabasePreflight(stagingPreviewEnvironment(), redirected)).resolves.toBe('BLOCKED');
+    await expect(runStagingSupabasePreflight(stagingPreviewEnvironment(), redirected)).resolves.toBe('BLOCKED_HTTP_STATUS');
 
     const networkFailure = vi.fn<typeof fetch>().mockRejectedValue(new Error('sensitive transport details'));
-    await expect(runStagingSupabasePreflight(stagingPreviewEnvironment(), networkFailure)).resolves.toBe('BLOCKED');
+    await expect(runStagingSupabasePreflight(stagingPreviewEnvironment(), networkFailure)).resolves.toBe('BLOCKED_NETWORK');
+
+    const unexpectedStatus = vi.fn<typeof fetch>().mockResolvedValue(new Response(null, {status: 500}));
+    await expect(runStagingSupabasePreflight(stagingPreviewEnvironment(), unexpectedStatus)).resolves.toBe('BLOCKED_HTTP_STATUS');
   });
 
   it('blocks when the staging endpoint request times out', async () => {
@@ -87,6 +93,6 @@ describe('staging Supabase deployment preflight', () => {
     const result = runStagingSupabasePreflight(stagingPreviewEnvironment(), request);
     await vi.advanceTimersByTimeAsync(10_000);
 
-    await expect(result).resolves.toBe('BLOCKED');
+    await expect(result).resolves.toBe('BLOCKED_TIMEOUT');
   });
 });

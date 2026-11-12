@@ -19,14 +19,16 @@ function stagingPreviewEnvironment(): NodeJS.ProcessEnv {
 
 describe('staging Preview build integration', () => {
   it.each([
-    ['missing project identity', {...stagingPreviewEnvironment(), VERCEL_PROJECT_ID: ''}],
-    ['Production Vercel project', {...stagingPreviewEnvironment(), VERCEL_PROJECT_ID: PRODUCTION_VERCEL_PROJECT_ID}],
-    ['missing target environment', {...stagingPreviewEnvironment(), VERCEL_TARGET_ENV: ''}],
-  ])('blocks %s before preflight or build', async (_case, environment) => {
+    ['missing Vercel context', {...stagingPreviewEnvironment(), VERCEL: ''}, 'BLOCKED_VERCEL_CONTEXT'],
+    ['missing project identity', {...stagingPreviewEnvironment(), VERCEL_PROJECT_ID: ''}, 'BLOCKED_PROJECT_ID'],
+    ['Production Vercel project', {...stagingPreviewEnvironment(), VERCEL_PROJECT_ID: PRODUCTION_VERCEL_PROJECT_ID}, 'BLOCKED_PROJECT_ID'],
+    ['missing Vercel environment', {...stagingPreviewEnvironment(), VERCEL_ENV: ''}, 'BLOCKED_PREVIEW_TARGET'],
+    ['missing target environment', {...stagingPreviewEnvironment(), VERCEL_TARGET_ENV: ''}, 'BLOCKED_PREVIEW_TARGET'],
+  ] as const)('reports %s before preflight or build', async (_case, environment, reason) => {
     const request = vi.fn<typeof fetch>();
     const build = vi.fn(() => 0);
 
-    await expect(runStagingPreviewBuild(environment, request, build)).resolves.toBe('BLOCKED');
+    await expect(runStagingPreviewBuild(environment, request, build)).resolves.toBe(reason);
     expect(request).not.toHaveBeenCalled();
     expect(build).not.toHaveBeenCalled();
   });
@@ -44,7 +46,7 @@ describe('staging Preview build integration', () => {
     const request = vi.fn<typeof fetch>().mockResolvedValue(new Response(null, {status: 401}));
     const build = vi.fn(() => 0);
 
-    await expect(runStagingPreviewBuild(stagingPreviewEnvironment(), request, build)).resolves.toBe('FAIL');
+    await expect(runStagingPreviewBuild(stagingPreviewEnvironment(), request, build)).resolves.toBe('FAIL_SERVICE_KEY_REJECTED');
     expect(build).not.toHaveBeenCalled();
   });
 
@@ -70,8 +72,17 @@ describe('staging Preview build integration', () => {
     const request = vi.fn<typeof fetch>();
     const build = vi.fn(() => 0);
 
-    await expect(runStagingPreviewBuild(environment, request, build)).resolves.toBe('BLOCKED');
+    await expect(runStagingPreviewBuild(environment, request, build)).resolves.toBe('BLOCKED_PREVIEW_TARGET');
     expect(request).not.toHaveBeenCalled();
     expect(build).not.toHaveBeenCalled();
+  });
+
+  it('reports an application build failure without treating it as a preflight failure', async () => {
+    const request = vi.fn<typeof fetch>().mockResolvedValue(new Response(null, {status: 200}));
+    const build = vi.fn(() => 1);
+
+    await expect(runStagingPreviewBuild(stagingPreviewEnvironment(), request, build)).resolves.toBe('FAIL_BUILD');
+    expect(request).toHaveBeenCalledOnce();
+    expect(build).toHaveBeenCalledOnce();
   });
 });
