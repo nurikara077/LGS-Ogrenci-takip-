@@ -632,6 +632,49 @@ describe('/api/auth Supabase login and session restore', () => {
     expect(result.body).toMatchObject({user: {role: 'INSTITUTE_ADMIN'}});
   });
 
+  it('requires Supabase identity and the stored password in development for the default admin email', async () => {
+    vi.stubEnv('NODE_ENV', 'development');
+    vi.stubEnv('ADMIN_EMAIL', '');
+    vi.stubEnv('ADMIN_PASSWORD_HASH', '');
+    const email = 'nuri.kara@tarhankoleji.k12.tr';
+    findAuthUserByEmail.mockResolvedValue(adminUser({
+      id: 'supabase-nuri-id',
+      email,
+      role: 'ADMIN',
+    }));
+    findAuthCredentialByUserId.mockResolvedValue({
+      userId: 'supabase-nuri-id',
+      passwordHash: hashPbkdf2Password('database-password'),
+      mustChangePassword: false,
+    });
+
+    const wrongPassword = await login({email, password: 'not-the-database-password'});
+    expect(wrongPassword.statusCode).toBe(401);
+    expect(findAuthUserByEmail).toHaveBeenCalledWith(email);
+    expect(findAuthCredentialByUserId).toHaveBeenCalledWith('supabase-nuri-id');
+
+    const correctPassword = await login({email, password: 'database-password'});
+    expect(correctPassword.statusCode).toBe(200);
+    expect(correctPassword.body).toMatchObject({
+      success: true,
+      user: {id: 'supabase-nuri-id', role: 'INSTITUTE_ADMIN'},
+    });
+  });
+
+  it('does not grant the default demo administrator in development when no Supabase user exists', async () => {
+    vi.stubEnv('NODE_ENV', 'development');
+    vi.stubEnv('ADMIN_EMAIL', '');
+    vi.stubEnv('ADMIN_PASSWORD_HASH', '');
+    findAuthUserByEmail.mockResolvedValue(null);
+
+    const result = await login({email: 'nuri.kara@tarhankoleji.k12.tr', password: ''});
+
+    expect(result.statusCode).toBe(401);
+    expect(result.body).toEqual({success: false, error: 'Geçersiz e-posta adresi veya parola.'});
+    expect(findAuthUserByEmail).toHaveBeenCalledWith('nuri.kara@tarhankoleji.k12.tr');
+    expect(findAuthCredentialByUserId).not.toHaveBeenCalled();
+  });
+
   it.each([
     ['wrong password', async () => {
       findAuthCredentialByUserId.mockResolvedValue({

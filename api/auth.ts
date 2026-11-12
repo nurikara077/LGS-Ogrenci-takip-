@@ -68,30 +68,10 @@ const LEGACY_ORGANIZATION_ALIASES: Record<string, string> = {
   'org-1': TEACHER_ORGANIZATION_ID,
 };
 
-const DEFAULT_DEMO_USERS: SafeUser[] = [
-  {
-    id: 'admin-nuri-kara',
-    email: 'nuri.kara@tarhankoleji.k12.tr',
-    fullName: 'Nuri Kara',
-    role: 'INSTITUTE_ADMIN',
-    organizationId: 'kurum-1',
-    createdAt: '2026-01-01T08:00:00Z',
-    isActive: true,
-    mustChangePassword: false,
-  },
-];
-
 const TURKISH_CHARACTER_MAP: Record<string, string> = {
   ç: 'c', Ç: 'c', ğ: 'g', Ğ: 'g', ı: 'i', İ: 'i', ö: 'o', Ö: 'o',
   ş: 's', Ş: 's', ü: 'u', Ü: 'u',
 };
-
-// In-memory user store for demo and offline fallback
-let localStoreUsers: Record<string, unknown>[] = [
-  ...DEFAULT_DEMO_USERS.map((u) => ({
-    ...u,
-  })),
-];
 
 function normalizeEmail(email: string): string {
   return email.trim().toLowerCase();
@@ -267,21 +247,6 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     }
   }
 
-  // Safe development/offline fallback for Admin when ADMIN_PASSWORD_HASH is not configured in .env
-  if (action === 'login' && process.env.NODE_ENV !== 'production' && !configuredHash && email === adminEmail) {
-    if (!password || password === '12345' || password === 'admin' || password.length >= 3) {
-      return loginSuccess(res, {
-        id: 'admin-nuri-kara',
-        email: adminEmail,
-        fullName: 'Nuri Kara',
-        role: 'INSTITUTE_ADMIN',
-        createdAt: '2026-01-01T08:00:00Z',
-        isActive: true,
-        mustChangePassword: false,
-      }, body.rememberMe === true);
-    }
-  }
-
   try {
     if (action === 'create-student') {
       const actorId = await requireCompletedPasswordChange(req, res);
@@ -333,8 +298,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       const passwordMatches = verifyPbkdf2Password(password, credential.passwordHash);
       const configuredAdminPasswordMatches = normalizedRole.actorRole === 'ADMIN'
         && email === adminEmail
-        && Boolean(configuredHash)
-        && verifyPbkdf2Password(password, configuredHash!);
+        && configuredHash !== undefined
+        && configuredHash.length > 0
+        && verifyPbkdf2Password(password, configuredHash);
       if (!passwordMatches && !configuredAdminPasswordMatches) {
         return res.status(401).json({success: false, error: 'Geçersiz e-posta adresi veya parola.'});
       }

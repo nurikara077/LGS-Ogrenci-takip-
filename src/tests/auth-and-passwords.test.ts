@@ -1,5 +1,4 @@
 import {afterEach, describe, it, expect, vi} from 'vitest';
-import authHandler from '../../api/auth';
 import {
   normalizeTurkishChars,
   emailLocalPart,
@@ -13,36 +12,6 @@ import {
 afterEach(() => {
   vi.unstubAllEnvs();
   vi.restoreAllMocks();
-});
-
-describe('/api/auth login kararlılığı', () => {
-  function mockResponse() {
-    const result: {setHeader: () => void; statusCode?: number; body?: unknown; status: (code: number) => typeof result; json: (body: unknown) => typeof result} = {
-      setHeader() {},
-    status(code) { this.statusCode = code; return this; },
-      json(body) { this.body = body; return this; },
-    };
-    return result;
-  }
-
-  it('admin fallback giriş davranışını korur', async () => {
-    vi.stubEnv('AUTH_SESSION_SECRET', 'unit-test-session-secret');
-    vi.stubEnv('GOOGLE_SHEETS_API_TOKEN', '');
-    vi.stubEnv('ADMIN_PASSWORD_HASH', '');
-    vi.stubEnv('NODE_ENV', 'development');
-    const result = mockResponse();
-
-    await authHandler({method: 'POST', body: {
-      email: 'nuri.kara@tarhankoleji.k12.tr', password: '12345',
-    }}, result);
-
-    expect(result.statusCode).toBe(200);
-    expect(result.body).toMatchObject({
-      success: true,
-      user: {id: 'admin-nuri-kara', role: 'INSTITUTE_ADMIN', mustChangePassword: false},
-    });
-  });
-
 });
 
 describe('Otomatik E-posta Üretimi ve Türkçe Karakter Normalizasyonu', () => {
