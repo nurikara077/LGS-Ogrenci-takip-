@@ -17,9 +17,15 @@ export class SupabaseConfigurationError extends Error {
 function stagingConfigurationIsRequested(environment: NodeJS.ProcessEnv): boolean {
   const projectId = environment.VERCEL_PROJECT_ID?.trim();
   const url = environment.SUPABASE_URL?.trim().toLowerCase();
+  const expectedProjectRef = environment.EXPECTED_SUPABASE_PROJECT_REF?.trim();
+  const isPreviewWithoutProjectIdentity =
+    environment.VERCEL === '1'
+    && environment.VERCEL_ENV?.trim() === 'preview'
+    && !projectId;
 
   return projectId === STAGING_VERCEL_PROJECT_ID
-    || environment.EXPECTED_SUPABASE_PROJECT_REF !== undefined
+    || isPreviewWithoutProjectIdentity
+    || expectedProjectRef === STAGING_SUPABASE_PROJECT_REF
     || url?.includes(STAGING_SUPABASE_PROJECT_REF) === true;
 }
 

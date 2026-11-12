@@ -28,6 +28,7 @@ const validStagingEnvironment = () => ({
 afterEach(() => {
   vi.clearAllMocks();
   vi.unstubAllEnvs();
+  vi.resetModules();
 });
 
 describe('staging Supabase fail-closed guard', () => {
@@ -61,7 +62,7 @@ describe('staging Supabase fail-closed guard', () => {
     })).toThrow(SupabaseConfigurationError);
   });
 
-  it('rejects missing or placeholder values for expected ref and service role key', () => {
+  it('rejects missing or placeholder values for expected ref, URL, and service role key', () => {
     expect(() => validateStagingSupabaseConfiguration({
       ...validStagingEnvironment(),
       EXPECTED_SUPABASE_PROJECT_REF: '',
@@ -69,7 +70,22 @@ describe('staging Supabase fail-closed guard', () => {
 
     expect(() => validateStagingSupabaseConfiguration({
       ...validStagingEnvironment(),
+      EXPECTED_SUPABASE_PROJECT_REF: '[SENSITIVE]',
+    })).toThrow(SupabaseConfigurationError);
+
+    expect(() => validateStagingSupabaseConfiguration({
+      ...validStagingEnvironment(),
+      SUPABASE_URL: '[SENSITIVE]',
+    })).toThrow(SupabaseConfigurationError);
+
+    expect(() => validateStagingSupabaseConfiguration({
+      ...validStagingEnvironment(),
       SUPABASE_SERVICE_ROLE_KEY: '[SENSITIVE]',
+    })).toThrow(SupabaseConfigurationError);
+
+    expect(() => validateStagingSupabaseConfiguration({
+      ...validStagingEnvironment(),
+      SUPABASE_SERVICE_ROLE_KEY: '',
     })).toThrow(SupabaseConfigurationError);
   });
 
@@ -86,6 +102,17 @@ describe('staging Supabase fail-closed guard', () => {
     expect(createClientMock).not.toHaveBeenCalled();
   });
 
+  it('fails closed for a Vercel Preview runtime with no project identity', async () => {
+    vi.stubEnv('VERCEL', '1');
+    vi.stubEnv('VERCEL_ENV', 'preview');
+    vi.stubEnv('VERCEL_TARGET_ENV', 'preview');
+    vi.stubEnv('SUPABASE_URL', `https://${PRODUCTION_REF}.supabase.co`);
+    vi.stubEnv('SUPABASE_SERVICE_ROLE_KEY', 'sb_secret_valid_test_key');
+
+    expect(() => getSupabaseServerClient()).toThrow(SupabaseConfigurationError);
+    expect(createClientMock).not.toHaveBeenCalled();
+  });
+
   it('creates the client only for the approved staging preview configuration', () => {
     vi.stubEnv('VERCEL', '1');
     vi.stubEnv('VERCEL_PROJECT_ID', STAGING_PROJECT_ID);
@@ -96,6 +123,20 @@ describe('staging Supabase fail-closed guard', () => {
     vi.stubEnv('SUPABASE_SERVICE_ROLE_KEY', 'sb_secret_valid_test_key');
 
     expect(() => getSupabaseServerClient()).not.toThrow();
+    expect(createClientMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('preserves normal production configuration without invoking the staging guard', async () => {
+    vi.stubEnv('VERCEL', '1');
+    vi.stubEnv('VERCEL_PROJECT_ID', PRODUCTION_PROJECT_ID);
+    vi.stubEnv('VERCEL_ENV', 'production');
+    vi.stubEnv('VERCEL_TARGET_ENV', 'production');
+    vi.stubEnv('SUPABASE_URL', `https://${PRODUCTION_REF}.supabase.co`);
+    vi.stubEnv('EXPECTED_SUPABASE_PROJECT_REF', PRODUCTION_REF);
+    vi.stubEnv('SUPABASE_SERVICE_ROLE_KEY', 'sb_secret_production_unit_test_key');
+
+    const {getSupabaseServerClient: getClient} = await import('./supabase.js');
+    expect(() => getClient()).not.toThrow();
     expect(createClientMock).toHaveBeenCalledTimes(1);
   });
 });
