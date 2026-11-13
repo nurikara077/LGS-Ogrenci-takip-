@@ -13,6 +13,7 @@ export type SupabaseConfigurationBlockReason =
   | 'BLOCKED_SUPABASE_REF'
   | 'BLOCKED_SUPABASE_URL'
   | 'BLOCKED_SERVICE_KEY_MISSING'
+  | 'BLOCKED_VERCEL_CONTEXT'
   | 'BLOCKED_SUPABASE_CONFIGURATION';
 
 export class SupabaseConfigurationError extends Error {
@@ -108,8 +109,40 @@ export function validateStagingSupabaseConfiguration(
 }
 
 export function getSupabaseServerClient(): SupabaseClient {
-  const validateStaging = stagingConfigurationIsRequested(process.env);
-  if (validateStaging) {
+  const vercelEnvironment = process.env.VERCEL_ENV?.trim();
+  const targetEnvironment = process.env.VERCEL_TARGET_ENV?.trim();
+  const knownEnvironments = ['development', 'preview', 'production'];
+
+  if (
+    process.env.VERCEL === '1'
+    && vercelEnvironment !== 'preview'
+    && vercelEnvironment !== 'production'
+    && vercelEnvironment !== 'development'
+  ) {
+    throw new SupabaseConfigurationError('BLOCKED_VERCEL_CONTEXT');
+  }
+  if (
+    process.env.VERCEL === '1'
+    && targetEnvironment
+    && knownEnvironments.includes(targetEnvironment)
+    && targetEnvironment !== vercelEnvironment
+  ) {
+    throw new SupabaseConfigurationError('BLOCKED_VERCEL_CONTEXT');
+  }
+
+  const isVercelPreview =
+    process.env.VERCEL === '1'
+    && vercelEnvironment === 'preview';
+
+  if (isVercelPreview) {
+    if (process.env.VERCEL_PROJECT_ID?.trim() !== STAGING_VERCEL_PROJECT_ID) {
+      throw new SupabaseConfigurationError('BLOCKED_PROJECT_ID');
+    }
+    if (process.env.VERCEL_TARGET_ENV?.trim() !== 'preview') {
+      throw new SupabaseConfigurationError('BLOCKED_PREVIEW_TARGET');
+    }
+    validateStagingSupabaseConfiguration();
+  } else if (stagingConfigurationIsRequested(process.env)) {
     validateStagingSupabaseConfiguration();
   }
 

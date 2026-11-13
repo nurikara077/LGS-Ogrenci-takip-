@@ -102,6 +102,21 @@ describe('staging Supabase fail-closed guard', () => {
     expect(createClientMock).not.toHaveBeenCalled();
   });
 
+  it('rejects a Production-project Preview even when its Supabase variables point to Production', () => {
+    vi.stubEnv('VERCEL', '1');
+    vi.stubEnv('VERCEL_PROJECT_ID', PRODUCTION_PROJECT_ID);
+    vi.stubEnv('VERCEL_ENV', 'preview');
+    vi.stubEnv('VERCEL_TARGET_ENV', 'preview');
+    vi.stubEnv('SUPABASE_URL', `https://${PRODUCTION_REF}.supabase.co`);
+    vi.stubEnv('EXPECTED_SUPABASE_PROJECT_REF', PRODUCTION_REF);
+    vi.stubEnv('SUPABASE_SERVICE_ROLE_KEY', 'sb_secret_valid_test_key');
+
+    expect(() => getSupabaseServerClient()).toThrowError(
+      expect.objectContaining({reason: 'BLOCKED_PROJECT_ID'}),
+    );
+    expect(createClientMock).not.toHaveBeenCalled();
+  });
+
   it('fails closed for a Vercel Preview runtime with no project identity', async () => {
     vi.stubEnv('VERCEL', '1');
     vi.stubEnv('VERCEL_ENV', 'preview');
@@ -109,7 +124,144 @@ describe('staging Supabase fail-closed guard', () => {
     vi.stubEnv('SUPABASE_URL', `https://${PRODUCTION_REF}.supabase.co`);
     vi.stubEnv('SUPABASE_SERVICE_ROLE_KEY', 'sb_secret_valid_test_key');
 
-    expect(() => getSupabaseServerClient()).toThrow(SupabaseConfigurationError);
+    expect(() => getSupabaseServerClient()).toThrowError(
+      expect.objectContaining({reason: 'BLOCKED_PROJECT_ID'}),
+    );
+    expect(createClientMock).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['missing', ''],
+    ['unknown', 'custom'],
+  ])('fails closed for a Vercel runtime with a %s environment identity', (_case, environment) => {
+    vi.stubEnv('VERCEL', '1');
+    vi.stubEnv('VERCEL_PROJECT_ID', PRODUCTION_PROJECT_ID);
+    vi.stubEnv('VERCEL_ENV', environment);
+    vi.stubEnv('VERCEL_TARGET_ENV', 'production');
+    vi.stubEnv('SUPABASE_URL', `https://${PRODUCTION_REF}.supabase.co`);
+    vi.stubEnv('EXPECTED_SUPABASE_PROJECT_REF', PRODUCTION_REF);
+    vi.stubEnv('SUPABASE_SERVICE_ROLE_KEY', 'sb_secret_production_unit_test_key');
+
+    expect(() => getSupabaseServerClient()).toThrowError(
+      expect.objectContaining({reason: 'BLOCKED_VERCEL_CONTEXT'}),
+    );
+    expect(createClientMock).not.toHaveBeenCalled();
+  });
+
+  it('preserves the prior Vercel development configuration behavior', async () => {
+    vi.stubEnv('VERCEL', '1');
+    vi.stubEnv('VERCEL_PROJECT_ID', PRODUCTION_PROJECT_ID);
+    vi.stubEnv('VERCEL_ENV', 'development');
+    vi.stubEnv('VERCEL_TARGET_ENV', 'development');
+    vi.stubEnv('SUPABASE_URL', `https://${PRODUCTION_REF}.supabase.co`);
+    vi.stubEnv('EXPECTED_SUPABASE_PROJECT_REF', PRODUCTION_REF);
+    vi.stubEnv('SUPABASE_SERVICE_ROLE_KEY', 'sb_secret_development_unit_test_key');
+
+    const {getSupabaseServerClient: getClient} = await import('./supabase.js');
+    expect(() => getClient()).not.toThrow();
+    expect(createClientMock).toHaveBeenCalledOnce();
+  });
+
+  it.each([
+    ['development', 'preview'],
+    ['development', 'production'],
+    ['preview', 'development'],
+    ['production', 'preview'],
+  ])('blocks conflicting Vercel environment identities (%s / %s)', (vercelEnvironment, targetEnvironment) => {
+    vi.stubEnv('VERCEL', '1');
+    vi.stubEnv(
+      'VERCEL_PROJECT_ID',
+      vercelEnvironment === 'preview' ? STAGING_PROJECT_ID : PRODUCTION_PROJECT_ID,
+    );
+    vi.stubEnv('VERCEL_ENV', vercelEnvironment);
+    vi.stubEnv('VERCEL_TARGET_ENV', targetEnvironment);
+    vi.stubEnv(
+      'SUPABASE_URL',
+      `https://${vercelEnvironment === 'preview' ? STAGING_REF : PRODUCTION_REF}.supabase.co`,
+    );
+    vi.stubEnv(
+      'EXPECTED_SUPABASE_PROJECT_REF',
+      vercelEnvironment === 'preview' ? STAGING_REF : PRODUCTION_REF,
+    );
+    vi.stubEnv('SUPABASE_SERVICE_ROLE_KEY', 'sb_secret_mock_environment_test_key');
+
+    expect(() => getSupabaseServerClient()).toThrowError(
+      expect.objectContaining({reason: 'BLOCKED_VERCEL_CONTEXT'}),
+    );
+    expect(createClientMock).not.toHaveBeenCalled();
+  });
+
+  it('allows the previous development behavior when the target environment is omitted', async () => {
+    vi.stubEnv('VERCEL', '1');
+    vi.stubEnv('VERCEL_PROJECT_ID', PRODUCTION_PROJECT_ID);
+    vi.stubEnv('VERCEL_ENV', 'development');
+    vi.stubEnv('VERCEL_TARGET_ENV', '');
+    vi.stubEnv('SUPABASE_URL', `https://${PRODUCTION_REF}.supabase.co`);
+    vi.stubEnv('EXPECTED_SUPABASE_PROJECT_REF', PRODUCTION_REF);
+    vi.stubEnv('SUPABASE_SERVICE_ROLE_KEY', 'sb_secret_development_unit_test_key');
+
+    const {getSupabaseServerClient: getClient} = await import('./supabase.js');
+    expect(() => getClient()).not.toThrow();
+    expect(createClientMock).toHaveBeenCalledOnce();
+  });
+
+  it('rejects a Preview runtime without an explicit Preview target', () => {
+    vi.stubEnv('VERCEL', '1');
+    vi.stubEnv('VERCEL_PROJECT_ID', STAGING_PROJECT_ID);
+    vi.stubEnv('VERCEL_ENV', 'preview');
+    vi.stubEnv('VERCEL_TARGET_ENV', '');
+    vi.stubEnv('SUPABASE_URL', `https://${STAGING_REF}.supabase.co`);
+    vi.stubEnv('EXPECTED_SUPABASE_PROJECT_REF', STAGING_REF);
+    vi.stubEnv('SUPABASE_SERVICE_ROLE_KEY', 'sb_secret_valid_test_key');
+
+    expect(() => getSupabaseServerClient()).toThrowError(
+      expect.objectContaining({reason: 'BLOCKED_PREVIEW_TARGET'}),
+    );
+    expect(createClientMock).not.toHaveBeenCalled();
+  });
+
+  it('rejects an incorrect Supabase ref in the staging Preview runtime', () => {
+    vi.stubEnv('VERCEL', '1');
+    vi.stubEnv('VERCEL_PROJECT_ID', STAGING_PROJECT_ID);
+    vi.stubEnv('VERCEL_ENV', 'preview');
+    vi.stubEnv('VERCEL_TARGET_ENV', 'preview');
+    vi.stubEnv('SUPABASE_URL', `https://${STAGING_REF}.supabase.co`);
+    vi.stubEnv('EXPECTED_SUPABASE_PROJECT_REF', PRODUCTION_REF);
+    vi.stubEnv('SUPABASE_SERVICE_ROLE_KEY', 'sb_secret_valid_test_key');
+
+    expect(() => getSupabaseServerClient()).toThrowError(
+      expect.objectContaining({reason: 'BLOCKED_SUPABASE_REF'}),
+    );
+    expect(createClientMock).not.toHaveBeenCalled();
+  });
+
+  it('keeps the previous Production fail-closed behavior for staging configuration', () => {
+    vi.stubEnv('VERCEL', '1');
+    vi.stubEnv('VERCEL_PROJECT_ID', PRODUCTION_PROJECT_ID);
+    vi.stubEnv('VERCEL_ENV', 'production');
+    vi.stubEnv('VERCEL_TARGET_ENV', 'production');
+    vi.stubEnv('SUPABASE_URL', `https://${STAGING_REF}.supabase.co`);
+    vi.stubEnv('EXPECTED_SUPABASE_PROJECT_REF', STAGING_REF);
+    vi.stubEnv('SUPABASE_SERVICE_ROLE_KEY', 'sb_secret_valid_test_key');
+
+    expect(() => getSupabaseServerClient()).toThrowError(
+      expect.objectContaining({reason: 'BLOCKED_PROJECT_ID'}),
+    );
+    expect(createClientMock).not.toHaveBeenCalled();
+  });
+
+  it('rejects a staging Vercel project using the Production target', () => {
+    vi.stubEnv('VERCEL', '1');
+    vi.stubEnv('VERCEL_PROJECT_ID', STAGING_PROJECT_ID);
+    vi.stubEnv('VERCEL_ENV', 'production');
+    vi.stubEnv('VERCEL_TARGET_ENV', 'production');
+    vi.stubEnv('SUPABASE_URL', `https://${STAGING_REF}.supabase.co`);
+    vi.stubEnv('EXPECTED_SUPABASE_PROJECT_REF', STAGING_REF);
+    vi.stubEnv('SUPABASE_SERVICE_ROLE_KEY', 'sb_secret_valid_test_key');
+
+    expect(() => getSupabaseServerClient()).toThrowError(
+      expect.objectContaining({reason: 'BLOCKED_PREVIEW_TARGET'}),
+    );
     expect(createClientMock).not.toHaveBeenCalled();
   });
 
@@ -130,7 +282,7 @@ describe('staging Supabase fail-closed guard', () => {
     vi.stubEnv('VERCEL', '1');
     vi.stubEnv('VERCEL_PROJECT_ID', PRODUCTION_PROJECT_ID);
     vi.stubEnv('VERCEL_ENV', 'production');
-    vi.stubEnv('VERCEL_TARGET_ENV', 'production');
+    vi.stubEnv('VERCEL_TARGET_ENV', '');
     vi.stubEnv('SUPABASE_URL', `https://${PRODUCTION_REF}.supabase.co`);
     vi.stubEnv('EXPECTED_SUPABASE_PROJECT_REF', PRODUCTION_REF);
     vi.stubEnv('SUPABASE_SERVICE_ROLE_KEY', 'sb_secret_production_unit_test_key');

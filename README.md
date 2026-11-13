@@ -33,8 +33,17 @@ The staging Vercel project can use `npm run build:staging-preview` as its
 Build Command override. The command runs the read-only preflight only when
 Vercel identifies the exact staging project and the `preview` target; missing
 or unexpected identity/environment values block the build. The staging
-project's `production` target uses the regular `npm run build` path. The
-Production Vercel project's build command must remain unchanged.
+Preview runtime is restricted to that project and the staging Supabase ref.
+Other Vercel Preview deployments, including Previews in the Production
+project, fail closed before creating a Supabase client. Production runtime
+retains the existing staging-configuration guard; it does not add a new
+Production project identity requirement. The staging project's `production`
+target is not an application deployment target; its runtime is rejected. The
+Production Vercel project's build command must remain unchanged. Vercel
+runtimes with missing or unsupported `VERCEL_ENV` values fail closed.
+Conflicting standard `VERCEL_ENV` and `VERCEL_TARGET_ENV` values also fail
+closed; development may omit its target, while Preview requires an explicit
+Preview target.
 
 Enable access to Vercel System Environment Variables and assign the Supabase
 variables to the staging Preview environment. The preflight makes one GET to
