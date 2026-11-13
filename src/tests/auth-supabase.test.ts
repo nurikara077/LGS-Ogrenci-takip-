@@ -632,6 +632,49 @@ describe('/api/auth Supabase login and session restore', () => {
     expect(result.body).toMatchObject({user: {role: 'INSTITUTE_ADMIN'}});
   });
 
+  it('requires Supabase identity and the stored password in development for the default admin email', async () => {
+    vi.stubEnv('NODE_ENV', 'development');
+    vi.stubEnv('ADMIN_EMAIL', '');
+    vi.stubEnv('ADMIN_PASSWORD_HASH', '');
+    const email = 'nuri.kara@tarhankoleji.k12.tr';
+    findAuthUserByEmail.mockResolvedValue(adminUser({
+      id: 'supabase-nuri-id',
+      email,
+      role: 'ADMIN',
+    }));
+    findAuthCredentialByUserId.mockResolvedValue({
+      userId: 'supabase-nuri-id',
+      passwordHash: hashPbkdf2Password('database-password'),
+      mustChangePassword: false,
+    });
+
+    const wrongPassword = await login({email, password: 'not-the-database-password'});
+    expect(wrongPassword.statusCode).toBe(401);
+    expect(findAuthUserByEmail).toHaveBeenCalledWith(email);
+    expect(findAuthCredentialByUserId).toHaveBeenCalledWith('supabase-nuri-id');
+
+    const correctPassword = await login({email, password: 'database-password'});
+    expect(correctPassword.statusCode).toBe(200);
+    expect(correctPassword.body).toMatchObject({
+      success: true,
+      user: {id: 'supabase-nuri-id', role: 'INSTITUTE_ADMIN'},
+    });
+  });
+
+  it('does not grant the default demo administrator in development when no Supabase user exists', async () => {
+    vi.stubEnv('NODE_ENV', 'development');
+    vi.stubEnv('ADMIN_EMAIL', '');
+    vi.stubEnv('ADMIN_PASSWORD_HASH', '');
+    findAuthUserByEmail.mockResolvedValue(null);
+
+    const result = await login({email: 'nuri.kara@tarhankoleji.k12.tr', password: ''});
+
+    expect(result.statusCode).toBe(401);
+    expect(result.body).toEqual({success: false, error: 'Geçersiz e-posta adresi veya parola.'});
+    expect(findAuthUserByEmail).toHaveBeenCalledWith('nuri.kara@tarhankoleji.k12.tr');
+    expect(findAuthCredentialByUserId).not.toHaveBeenCalled();
+  });
+
   it.each([
     ['wrong password', async () => {
       findAuthCredentialByUserId.mockResolvedValue({
@@ -714,6 +757,61 @@ describe('/api/auth Supabase login and session restore', () => {
     expect(payload.user).toMatchObject({id: 'admin-1', role: 'INSTITUTE_ADMIN', mustChangePassword: true});
     expect(JSON.stringify(result.body)).not.toMatch(/password_?hash/i);
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('keeps ADMIN and TEACHER sessions isolated across logout, re-login, and session restoration', async () => {
+    const admin = adminUser({organizationId: 'admin-org'});
+    const teacher = teacherUser({organizationId: 'teacher-org'});
+    const credentials = new Map([
+      [admin.id, {userId: admin.id, passwordHash: hashPbkdf2Password('admin-test-password'), mustChangePassword: false}],
+      [teacher.id, {userId: teacher.id, passwordHash: hashPbkdf2Password('teacher-test-password'), mustChangePassword: false}],
+    ]);
+    findAuthUserByEmail.mockImplementation(async email =>
+      email === admin.email ? admin : email === teacher.email ? teacher : null);
+    findAuthCredentialByUserId.mockImplementation(async userId => credentials.get(userId) ?? null);
+    findAuthUserById.mockImplementation(async userId =>
+      userId === admin.id ? admin : userId === teacher.id ? teacher : null);
+    findMustChangePasswordByUserId.mockResolvedValue(false);
+
+    const adminLogin = await login({email: admin.email, password: 'admin-test-password'});
+    const adminCookie = adminLogin.cookie!.split(';')[0];
+    expect(adminLogin.statusCode).toBe(200);
+    expect(adminLogin.body).toMatchObject({user: {id: admin.id, role: 'INSTITUTE_ADMIN'}});
+
+    const adminRestore = await login({action: 'restore-session', id: teacher.id}, {cookie: adminCookie});
+    expect(adminRestore.statusCode).toBe(200);
+    expect(adminRestore.body).toMatchObject({user: {id: admin.id, role: 'INSTITUTE_ADMIN'}});
+
+    const logout = await login({action: 'logout'}, {cookie: adminCookie});
+    const clearedCookie = logout.cookie!.split(';')[0];
+    expect(logout.statusCode).toBe(200);
+    expect(clearedCookie).toBe('ogrenci_takip_session=');
+    expect(logout.cookie).toContain('Max-Age=0');
+    expect(sessionUserId({headers: {cookie: clearedCookie}})).toBeUndefined();
+
+    const invalidRestore = await login({action: 'restore-session'}, {cookie: clearedCookie});
+    expect(invalidRestore.statusCode).toBe(401);
+
+    const teacherLogin = await login({email: teacher.email, password: 'teacher-test-password'});
+    const teacherCookie = teacherLogin.cookie!.split(';')[0];
+    expect(teacherLogin.statusCode).toBe(200);
+    expect(teacherLogin.body).toMatchObject({user: {id: teacher.id, role: 'TEACHER'}});
+
+    const teacherRestore = await login({action: 'restore-session', id: admin.id}, {cookie: teacherCookie});
+    expect(teacherRestore.statusCode).toBe(200);
+    expect(teacherRestore.body).toMatchObject({user: {id: teacher.id, role: 'TEACHER'}});
+    expect(findAuthUserById.mock.calls.map(([userId]) => userId)).toEqual([admin.id, teacher.id]);
+  });
+
+  it('rejects an invalid session cookie without resolving a user', async () => {
+    const result = await login(
+      {action: 'restore-session'},
+      {cookie: 'ogrenci_takip_session=invalid-session'},
+    );
+
+    expect(result.statusCode).toBe(401);
+    expect(result.body).toEqual({success: false, error: 'Oturum süresi dolmuş.'});
+    expect(findAuthUserById).not.toHaveBeenCalled();
   });
 
   it('rejects inactive restore sessions without reading credentials', async () => {

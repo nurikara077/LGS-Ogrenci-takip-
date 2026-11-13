@@ -11,3 +11,4 @@ test-results/
 .playwright-tmp/
 .vitest-tmp/
 test-results*/
+.vercel/

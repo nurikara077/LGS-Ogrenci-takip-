@@ -27,6 +27,31 @@ SupabaseDataStore is the default provider in every environment. Set
 to select Supabase. The data route `/api/data` reads and writes
 Supabase only; retired actions return HTTP 410 in every environment.
 
+### Staging Preview Supabase preflight
+
+The staging Vercel project can use `npm run build:staging-preview` as its
+Build Command override. The command runs the read-only preflight only when
+Vercel identifies the exact staging project and the `preview` target; missing
+or unexpected identity/environment values block the build. The staging
+Preview runtime is restricted to that project and the staging Supabase ref.
+Other Vercel Preview deployments, including Previews in the Production
+project, fail closed before creating a Supabase client. Production runtime
+retains the existing staging-configuration guard; it does not add a new
+Production project identity requirement. The staging project's `production`
+target is not an application deployment target; its runtime is rejected. The
+Production Vercel project's build command must remain unchanged. Vercel
+runtimes with missing or unsupported `VERCEL_ENV` values fail closed.
+Conflicting standard `VERCEL_ENV` and `VERCEL_TARGET_ENV` values also fail
+closed; development may omit its target, while Preview requires an explicit
+Preview target.
+
+Enable access to Vercel System Environment Variables and assign the Supabase
+variables to the staging Preview environment. The preflight makes one GET to
+the fixed staging REST root, does not read its response body, and prints only
+a status. A successful response proves the credential was accepted by that
+staging endpoint; it does not prove service-role privileges. No Vercel project
+settings are changed by this repository command.
+
 The Apps Script transport, workbook code, credential preflight and assertion
 signing helpers have been removed. No spreadsheet URL, token or signing key
 is required. New Supabase-only cache keys ensure snapshots from the old provider are not reused.
@@ -67,7 +92,9 @@ The protected admin identity is Nuri Kara. Configure `ADMIN_EMAIL` and
 in Vercel), never with a `VITE_` prefix. Generate the PBKDF2 hash outside the
 repository and do not store the plaintext password in source
 code, README, or `.env.example`. The frontend authenticates through `/api/auth`;
-it does not verify or persist the password itself.
+it does not verify or persist the password itself. Development mode has no
+hardcoded administrator login: it requires the same active Supabase account
+and stored credential verification as production.
 
 ## GitHub Copilot
 
