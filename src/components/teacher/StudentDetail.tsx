@@ -26,6 +26,7 @@ import { AuditLogModal } from '../common/AuditLogModal';
 import { getLocalToday } from '../../utils/dateUtils';
 import {studentMatrixSummary} from '../../utils/studentMatrixSummary';
 import {resolveResourcePageRange} from '../../utils/resourcePageRange';
+import {excludedMetricTaskIds, isStudyRecordIncludedInMetrics, isTaskIncludedInMetrics} from '../../utils/taskMetricEligibility';
 import {canTeacherAssignResourceToStudent, createTeacherLibraryAccess} from '../../utils/teacherLibraryVisibility';
 import {TaskApprovalSwitch} from '../common/TaskApprovalSwitch';
 
@@ -127,10 +128,13 @@ export const StudentDetail: React.FC<StudentDetailProps> = ({
 
   // Student tasks & records (Teacher sees only authorized tasks)
   const myTasks = dailyTasks.filter(
-    (t) => t.studentId === student.id && !t.isDeleted &&
+    (t) => t.studentId === student.id && isTaskIncludedInMetrics(t) &&
       (currentUser.role !== 'TEACHER' || canTeacherAccessTask(currentUser.id, t.id))
   );
-  const myRecords = studyRecords.filter((r) => r.studentId === student.id && !r.isDeleted);
+  const excludedTaskIds = excludedMetricTaskIds(dailyTasks.filter((task) => task.studentId === student.id));
+  const myRecords = studyRecords.filter((r) =>
+    r.studentId === student.id && isStudyRecordIncludedInMetrics(r, excludedTaskIds),
+  );
 
   // Assigned resources (Teacher sees only authorized resources)
   const myStudentResources = activeStudentBooks(studentResources, resources, student.id).filter(

@@ -44,6 +44,7 @@ describe('student dashboard homework card', () => {
     expect(html).not.toContain('Sayfa ilerlemesi');
     expect(html).not.toContain('Ödev sayfalarının tamamlanma durumu');
     expect(html).toContain('arena-student-metric');
+    expect(html).toContain('class="arena-student-metrics"');
   });
 
   it('shows a no-homework message when no student profile is available', () => {

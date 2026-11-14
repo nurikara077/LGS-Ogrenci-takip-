@@ -8,6 +8,7 @@ import {
   formatDateRange,
   shiftDate,
 } from '../../utils/dateUtils';
+import {isTaskIncludedInMetrics} from '../../utils/taskMetricEligibility';
 
 interface WeeklyPlannerProps {
   initialStudentId?: string;
@@ -63,6 +64,7 @@ export const WeeklyPlanner: React.FC<WeeklyPlannerProps> = ({ initialStudentId }
   const weekRangeFormatted = formatDateRange(currentWeekStart, currentWeekEnd);
 
   const studentTasks = dailyTasks.filter((t) =>
+    isTaskIncludedInMetrics(t) &&
     t.studentId === selectedStudentId &&
     activeWeekDateStrings.includes(t.taskDate) &&
     (currentUser.role !== 'TEACHER' || canTeacherAccessTask(currentUser.id, t.id)),

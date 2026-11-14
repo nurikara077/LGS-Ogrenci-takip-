@@ -338,6 +338,25 @@ export interface WeeklyPlan {
   createdAt: string;
 }
 
+export interface ClassTaskExemption {
+  id: string;
+  studentId: string;
+  classId: string;
+  classAssignmentBatchId: string;
+  subjectId: string;
+  resourceId?: string;
+  resourceTopicId?: string;
+  assignedAt: string;
+  joinedAt: string;
+  taskDate: string;
+  dueDate?: string;
+  taskType: string;
+  title?: string;
+  startPage?: number;
+  endPage?: number;
+  status: 'PRE_JOIN_EXEMPT';
+}
+
 export type TaskType = 
   | 'QUESTION_TARGET'
   | 'PAGE_TARGET'
@@ -410,6 +429,9 @@ export interface DailyTask {
   originalTaskDate?: string;
   completionDate?: string;
   copiedFromTaskId?: string;
+  assignmentKind?: 'CLASS' | 'INDIVIDUAL' | 'MAKEUP';
+  classAssignmentBatchId?: string;
+  isPreJoinExempt?: boolean;
   revisionCount?: number;
   revisionHistory?: TaskRevision[];
   isCompleted: boolean;

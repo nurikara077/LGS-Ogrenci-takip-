@@ -3,6 +3,7 @@ import {useApp} from '../../context/AppContext';
 import {organizationIdsMatch} from '../../utils/organizationUtils';
 import {getLocalToday} from '../../utils/dateUtils';
 import {getResourceDisplayName} from '../../utils/resourceDisplay';
+import {isTaskIncludedInMetrics} from '../../utils/taskMetricEligibility';
 
 export const AdminTasksView: React.FC = () => {
   const {currentUser, dailyTasks, studentProfiles, teacherProfiles, users, resources, classes, getTaskRealization} = useApp();
@@ -28,8 +29,11 @@ export const AdminTasksView: React.FC = () => {
   const rows = tasks.filter(task => {
     if (teacherFilter !== 'ALL' && task.teacherId !== teacherFilter) return false;
     if (studentFilter !== 'ALL' && task.studentId !== studentFilter) return false;
-    const approval = getTaskRealization(task.id).verificationStatus;
-    if (approvalFilter !== 'ALL' && approval !== approvalFilter) return false;
+    if (task.isPreJoinExempt && approvalFilter !== 'ALL') return false;
+    if (!task.isPreJoinExempt && approvalFilter !== 'ALL') {
+      const approval = getTaskRealization(task.id).verificationStatus;
+      if (approval !== approvalFilter) return false;
+    }
     const student = studentProfiles.find(item => item.id === task.studentId);
     const name = users.find(item => item.id === student?.userId)?.fullName || '';
     const resource = resources.find(item => item.id === task.resourceId);
@@ -63,18 +67,18 @@ export const AdminTasksView: React.FC = () => {
           const student = studentProfiles.find(item=>item.id===task.studentId);
           const name = users.find(item=>item.id===student?.userId)?.fullName || 'Öğrenci kaydı bulunamadı';
           const resource = resources.find(item=>item.id===task.resourceId);
-          const calc = getTaskRealization(task.id);
-          const approved = calc.verificationStatus === 'VERIFIED';
-          const rejected = calc.verificationStatus === 'REJECTED';
+          const calc = task.isPreJoinExempt ? null : getTaskRealization(task.id);
+          const approved = calc?.verificationStatus === 'VERIFIED';
+          const rejected = calc?.verificationStatus === 'REJECTED';
           const due = task.dueDate || task.taskDate;
           return <tr key={task.id}>
             <td className="px-4 py-4 font-semibold">{teacherName(task.teacherId)}</td>
             <td className="px-4 py-4">{name}<p className="text-xs text-slate-500">{classes.find(item=>item.id===student?.classId)?.name || 'Bireysel Özel Ders'}</p></td>
             <td className="px-4 py-4">{resource ? getResourceDisplayName(resource) : 'Kaynak kaydı bulunamadı'}<p className="text-xs text-slate-500">{task.description}</p><p className="text-xs">Sayfa {task.startPage} – {task.endPage}</p></td>
             <td className="px-4 py-4 whitespace-nowrap">{task.startDate || task.taskDate}</td>
-            <td className="px-4 py-4 whitespace-nowrap">{due}{due < today && !approved && !task.isCompleted && <p className="text-xs text-rose-600">Gecikmiş</p>}</td>
-            <td className="px-4 py-4 whitespace-nowrap">{calc.actualQuestions}{task.targetQuestionCount > 0 ? ` / ${task.targetQuestionCount}` : ''} soru<p className="text-xs text-slate-500">{calc.actualMinutes} dakika</p></td>
-            <td className="px-4 py-4"><span className={`rounded-full px-3 py-1 text-xs font-semibold whitespace-nowrap ${approved ? 'bg-emerald-50 text-emerald-700' : rejected ? 'bg-rose-50 text-rose-700' : 'bg-amber-50 text-amber-700'}`}>{approved ? 'Onaylandı' : rejected ? 'Yapılmadı' : 'Onaylanmadı'}</span></td>
+            <td className="px-4 py-4 whitespace-nowrap">{due}{isTaskIncludedInMetrics(task) && due < today && !approved && !task.isCompleted && <p className="text-xs text-rose-600">Gecikmiş</p>}</td>
+            <td className="px-4 py-4 whitespace-nowrap">{task.isPreJoinExempt ? 'Muaf' : `${calc?.actualQuestions}${task.targetQuestionCount > 0 ? ` / ${task.targetQuestionCount}` : ''} soru`}<p className="text-xs text-slate-500">{task.isPreJoinExempt ? 'Performans dışında' : `${calc?.actualMinutes} dakika`}</p></td>
+            <td className="px-4 py-4"><span className={`rounded-full px-3 py-1 text-xs font-semibold whitespace-nowrap ${task.isPreJoinExempt ? 'bg-slate-100 text-slate-700' : approved ? 'bg-emerald-50 text-emerald-700' : rejected ? 'bg-rose-50 text-rose-700' : 'bg-amber-50 text-amber-700'}`}>{task.isPreJoinExempt ? 'Katılım Öncesi / Muaf' : approved ? 'Onaylandı' : rejected ? 'Yapılmadı' : 'Onaylanmadı'}</span></td>
           </tr>;
         })}</tbody>
       </table></div>}

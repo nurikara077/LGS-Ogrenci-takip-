@@ -13,6 +13,7 @@ import {
   findOverlappingHomeworkAssignment,
 } from '../../utils/homeworkAssignmentHistory';
 import {createClassTaskIdempotencyKey} from '../../utils/classTaskIdempotency';
+import {resolveTaskAssignmentMode} from '../../utils/taskAssignmentMode';
 
 interface TaskModalProps {
   isOpen: boolean;
@@ -122,6 +123,7 @@ export const TaskModal: React.FC<TaskModalProps> = ({
   const [errorMessage, setErrorMessage] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [selectedClassId, setSelectedClassId] = useState('');
+  const [isMakeupAssignment, setIsMakeupAssignment] = useState(false);
   const [selectedStudentIds, setSelectedStudentIds] = useState<string[]>(
     selectedStudentId ? [selectedStudentId] : []
   );
@@ -178,6 +180,7 @@ export const TaskModal: React.FC<TaskModalProps> = ({
       setEndPage(editTask.endPage || 1);
       setDescription(editTask.description || '');
     } else {
+      setIsMakeupAssignment(false);
       setResourceTopicId('');
       setSecondResourceTopicId('');
       setDescription('');
@@ -260,11 +263,14 @@ export const TaskModal: React.FC<TaskModalProps> = ({
     ? [selectedStudentId]
     : selectedClassId === 'INDEPENDENT'
       ? selectedStudentIds.slice(0, 1)
+      : selectedClassId && isMakeupAssignment
+        ? selectedStudentIds.slice(0, 1)
       : selectedClassId
         ? visibleStudents.map((studentOption) => studentOption.id)
         : [];
   const taskStudentIdsKey = JSON.stringify(taskStudentIds);
-  const pageLockClassId = !editTask && selectedClassId && selectedClassId !== 'INDEPENDENT'
+  const taskAssignmentMode = resolveTaskAssignmentMode(selectedClassId, isMakeupAssignment, taskStudentIds.length);
+  const pageLockClassId = !editTask && selectedClassId && selectedClassId !== 'INDEPENDENT' && !isMakeupAssignment
     ? selectedClassId
     : undefined;
   const hasPageLockTarget = taskStudentIds.length > 0;
@@ -575,6 +581,10 @@ export const TaskModal: React.FC<TaskModalProps> = ({
       setErrorMessage('Lütfen sınıfı veya ödev verilecek özel öğrenciyi seçin.');
       return;
     }
+    if (!editTask && taskAssignmentMode === 'INVALID' && isMakeupAssignment) {
+      setErrorMessage('Telafi ödevi yalnızca seçilen tek bir öğrenciye verilebilir.');
+      return;
+    }
     if (!editTask && selectedClassId === 'INDEPENDENT' && taskStudentIds.length !== 1) {
       setErrorMessage('Özel ödev yalnızca tek bir öğrenciye verilebilir.');
       return;
@@ -606,7 +616,7 @@ export const TaskModal: React.FC<TaskModalProps> = ({
         getOverlappingPageLocks(range.startPage, range.endPage).map((lock) => lock.studentId)
       ));
       if (lockedStudentIds.size > 0) {
-        const isClassAssignment = Boolean(selectedClassId && selectedClassId !== 'INDEPENDENT');
+        const isClassAssignment = Boolean(selectedClassId && selectedClassId !== 'INDEPENDENT' && !isMakeupAssignment);
         setErrorMessage(isClassAssignment
           ? `${lockedStudentIds.size} / ${taskStudentIds.length} aktif öğrencide seçilen sayfalar daha önce atanmış. Sınıfın yalnızca bir kısmına ödev verilemeyeceği için tüm atama engellendi.`
           : 'Bu öğrenciye seçilen sayfalar daha önce atanmış. Farklı bir konu seçin.');
@@ -658,7 +668,7 @@ export const TaskModal: React.FC<TaskModalProps> = ({
         const assignmentsToCreate = resourceId
           ? selectedTopicAssignments
           : [{topic: undefined, startPage: undefined, endPage: undefined}];
-        if (selectedClassId !== 'INDEPENDENT') {
+        if (taskAssignmentMode === 'CLASS_ATOMIC') {
           const assignments = assignmentsToCreate.map((assignment) => ({
             teacherId: currentTeacherProfile?.id || 'tp-ahmet',
             subjectId: selectedRes?.subjectId || subjectId,
@@ -766,6 +776,7 @@ export const TaskModal: React.FC<TaskModalProps> = ({
                     startPage: assignment.startPage,
                     endPage: assignment.endPage,
                     description: description.trim() || undefined,
+                    assignmentKind: taskAssignmentMode === 'MAKEUP' ? 'MAKEUP' : 'INDIVIDUAL',
                   });
                   successes.push(assignment.studentId);
                 } catch (error) {
@@ -839,7 +850,9 @@ export const TaskModal: React.FC<TaskModalProps> = ({
             </h3>
             <p className="text-xs text-slate-500 mt-0.5">
               Hedef: <span className="font-semibold text-slate-700">
-                {!editTask && selectedClassId && selectedClassId !== 'INDEPENDENT'
+                {!editTask && isMakeupAssignment
+                  ? `${studentUser?.fullName || 'Öğrenci seçilmedi'} · Telafi`
+                  : !editTask && selectedClassId && selectedClassId !== 'INDEPENDENT'
                   ? `${classes.find((classItem) => classItem.id === selectedClassId)?.name || 'Sınıf'} (${taskStudentIds.length} öğrenci)`
                   : !editTask && selectedClassId === 'INDEPENDENT'
                     ? studentUser?.fullName || 'Özel öğrenci seçilmedi'
@@ -897,13 +910,14 @@ export const TaskModal: React.FC<TaskModalProps> = ({
             <div>
               <label className="block text-xs font-semibold text-slate-700 mb-1">Ödev Hedefi</label>
               <p className="text-[11px] text-slate-500 mb-2">
-                Sınıf seçilince ödev sınıfın tüm uygun öğrencilerine verilir; sınıftan tek öğrenci seçilemez.
-                “Özel Öğrenciler” seçeneği yalnızca sınıfa bağlı olmayan tekil öğrenciler içindir.
+                Sınıf seçilince ödev sınıfın tüm uygun öğrencilerine atomik olarak verilir. Gerekirse “telafi” seçeneğiyle sınıftan tek öğrenciye ayrı bir ödev verilebilir.
+                “Özel Öğrenciler” seçeneği sınıfa bağlı olmayan tekil öğrenciler içindir.
               </p>
               <select
                 value={selectedClassId}
                 onChange={(event) => {
                   setSelectedClassId(event.target.value);
+                  setIsMakeupAssignment(false);
                   setSelectedStudentIds([]);
                   setResourceTopicId('');
                   setSecondResourceTopicId('');
@@ -922,12 +936,43 @@ export const TaskModal: React.FC<TaskModalProps> = ({
             </div>
             {selectedClassId && selectedClassId !== 'INDEPENDENT' && (
               <div className="p-3 bg-slate-50 rounded-xl border border-slate-200">
+                <label className="mb-3 flex items-center gap-2 text-xs font-medium text-slate-700">
+                  <input
+                    type="checkbox"
+                    checked={isMakeupAssignment}
+                    onChange={(event) => {
+                      setIsMakeupAssignment(event.target.checked);
+                      setSelectedStudentIds([]);
+                    }}
+                    disabled={isSubmitting}
+                  />
+                  Sınıf dağıtımı yerine tek öğrenciye telafi ödevi ver
+                </label>
+                {isMakeupAssignment && (
+                  <div className="mb-3">
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">Telafi ödevi alacak öğrenci</label>
+                    <select
+                      value={selectedStudentIds[0] || ''}
+                      onChange={(event) => setSelectedStudentIds(event.target.value ? [event.target.value] : [])}
+                      disabled={isSubmitting}
+                      className="w-full px-3 py-2 border border-slate-200 rounded-xl text-sm"
+                    >
+                      <option value="">Öğrenci seçin...</option>
+                      {visibleStudents.map((studentOption) => {
+                        const user = users.find((item) => item.id === studentOption.userId);
+                        return <option key={studentOption.id} value={studentOption.id}>{user?.fullName || studentOption.id}</option>;
+                      })}
+                    </select>
+                  </div>
+                )}
                 <div className="flex items-center justify-between mb-2">
                   <span className="text-xs font-bold text-slate-800">
-                    Ödev sınıftaki tüm uygun öğrencilere verilecek ({visibleStudents.length})
+                    {isMakeupAssignment
+                      ? 'Telafi ödevi yalnızca seçilen öğrenciye verilir.'
+                      : `Ödev sınıftaki tüm uygun öğrencilere verilecek (${visibleStudents.length})`}
                   </span>
                 </div>
-                <div className="space-y-1.5 max-h-40 overflow-y-auto">
+                {!isMakeupAssignment && <div className="space-y-1.5 max-h-40 overflow-y-auto">
                   {visibleStudents.map((studentOption) => {
                     const user = users.find((item) => item.id === studentOption.userId);
                     return <div key={studentOption.id} className="p-2 bg-white rounded-lg border border-slate-200 text-xs">
@@ -937,7 +982,7 @@ export const TaskModal: React.FC<TaskModalProps> = ({
                   {visibleStudents.length === 0 && (
                     <p className="text-xs text-slate-500">Bu kapsamda yetkili öğrenci bulunmuyor.</p>
                   )}
-                </div>
+                </div>}
               </div>
             )}
             {selectedClassId === 'INDEPENDENT' && (

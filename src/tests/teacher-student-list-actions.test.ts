@@ -14,7 +14,7 @@ describe('teacher student list actions', () => {
   });
 
   it('does not pass a planner callback to either student list route', () => {
-    const studentListUsages = appSource.match(/<StudentList[\s\S]*?\/>/g) ?? [];
+    const studentListUsages: string[] = appSource.match(/<StudentList[\s\S]*?\/>/g) ?? [];
 
     expect(studentListUsages).toHaveLength(2);
     expect(studentListUsages.every((usage) => usage.includes('onSelectStudent={handleSelectStudent}'))).toBe(true);

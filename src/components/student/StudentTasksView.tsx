@@ -26,6 +26,7 @@ export const StudentTasksView: React.FC<StudentTasksViewProps> = ({ initialFilte
     currentUser, 
     studentProfiles, 
     dailyTasks, 
+    classTaskExemptions,
     resources, 
     subjects,
     getTaskRealization,
@@ -53,8 +54,13 @@ export const StudentTasksView: React.FC<StudentTasksViewProps> = ({ initialFilte
 
   // Student's tasks
   const myTasks = useMemo(() => {
-    return studentId ? dailyTasks.filter((t) => t.studentId === studentId && !t.isDeleted) : [];
+    return studentId ? dailyTasks.filter((t) =>
+      t.studentId === studentId && !t.isDeleted && !t.isPreJoinExempt) : [];
   }, [dailyTasks, studentId]);
+  const myPreJoinTasks = useMemo(() => studentId
+    ? dailyTasks.filter((task) => task.studentId === studentId && !task.isDeleted && task.isPreJoinExempt)
+    : [], [dailyTasks, studentId]);
+  const myPreJoinExemptions = (classTaskExemptions ?? []).filter((item) => item.studentId === studentId);
 
   const todayEntries = useMemo(
     () => studentHomeworkScheduleEntries(dailyTasks, studentId, todayStr, todayStr),
@@ -160,6 +166,38 @@ export const StudentTasksView: React.FC<StudentTasksViewProps> = ({ initialFilte
           <span>Bugün: <strong className="text-slate-800">{formatFullTurkishDate(todayStr)}</strong></span>
         </div>
       </div>
+
+      {/* Filter Tabs */}
+      {(myPreJoinTasks.length > 0 || myPreJoinExemptions.length > 0) && (
+        <section className="rounded-2xl border border-amber-200 bg-amber-50 p-5" aria-label="Katılım öncesi muaf ödevler">
+          <h2 className="text-sm font-bold text-amber-900">Katılım Öncesi / Muaf</h2>
+          <p className="mt-1 text-xs text-amber-800">
+            Katılım öncesindeki sınıf çalışmaları muaf tutulur; performans ve gecikme hesaplarına dahil edilmez.
+          </p>
+          <ul className="mt-3 space-y-2 text-sm text-amber-950">
+            {myPreJoinExemptions.map((exemption) => {
+              const resource = resources.find((item) => item.id === exemption.resourceId);
+              const pages = exemption.startPage && exemption.endPage
+                ? ` · Sayfa ${exemption.startPage}–${exemption.endPage}`
+                : '';
+              return (
+                <li key={exemption.id}>
+                  {getResourceDisplayName(resource)}{pages} · {formatFullTurkishDate(exemption.taskDate)}
+                </li>
+              );
+            })}
+            {myPreJoinTasks.map((task) => {
+              const resource = resources.find((item) => item.id === task.resourceId);
+              const pages = task.startPage && task.endPage ? ` · Sayfa ${task.startPage}–${task.endPage}` : '';
+              return (
+                <li key={task.id}>
+                  {getResourceDisplayName(resource)}{pages} · {formatFullTurkishDate(task.taskDate)}
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      )}
 
       {/* Filter Tabs */}
       {initialFilter !== 'OVERDUE' && <div className="bg-white p-2 rounded-2xl border border-slate-200 shadow-xs flex flex-wrap gap-1.5">

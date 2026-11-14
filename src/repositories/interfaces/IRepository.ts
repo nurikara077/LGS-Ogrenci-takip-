@@ -25,6 +25,7 @@ import {
   StudentCompletedPage,
   TaskPageAssignmentLock,
   WeeklyPlan,
+  ClassTaskExemption,
   DailyTask,
   StudyRecord,
   Notification,
@@ -227,6 +228,7 @@ export type ScopedBootstrapData = {
   studentCompletedPages: StudentCompletedPage[];
   weeklyPlans: WeeklyPlan[];
   dailyTasks: DailyTask[];
+  classTaskExemptions?: ClassTaskExemption[];
   studyRecords: StudyRecord[];
   notifications: Notification[];
   auditLogs: AuditLog[];

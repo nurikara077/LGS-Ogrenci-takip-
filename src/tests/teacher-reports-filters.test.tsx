@@ -18,6 +18,10 @@ vi.mock('react', async (importOriginal) => {
 });
 
 vi.mock('../context/AppContext', () => ({useApp: () => appState.value}));
+vi.mock('../utils/dateUtils', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../utils/dateUtils')>();
+  return {...actual, getLocalToday: () => '2026-11-12'};
+});
 
 import {TeacherReports} from '../components/teacher/TeacherReports';
 
@@ -28,6 +32,7 @@ const monthStart = `${today.slice(0, 7)}-01`;
 const previousMonthEnd = shiftDate(monthStart, -1);
 const tasks = [
   {id: 'today', studentId: 'student-a', taskDate: today, targetQuestionCount: 10, targetDurationMinutes: 10, isCompleted: true},
+  {id: 'pre-join', studentId: 'student-a', taskDate: today, targetQuestionCount: 100, targetDurationMinutes: 100, isCompleted: false, isPreJoinExempt: true},
   {id: 'week-start', studentId: 'student-b', taskDate: weekStart, targetQuestionCount: 20, targetDurationMinutes: 20, isCompleted: false},
   {id: 'week-end', studentId: 'student-a', taskDate: weekEnd, targetQuestionCount: 30, targetDurationMinutes: 30, isCompleted: false},
   {id: 'month-start', studentId: 'student-b', taskDate: monthStart, targetQuestionCount: 50, targetDurationMinutes: 50, isCompleted: false},
@@ -36,9 +41,10 @@ const tasks = [
 const records = tasks.map((task, index) => ({
   id: `record-${task.id}`,
   studentId: task.studentId,
+  dailyTaskId: task.id,
   recordDate: task.taskDate,
-  actualQuestionCount: (index + 1) * 2,
-  actualDurationMinutes: (index + 1) * 5,
+  actualQuestionCount: task.isPreJoinExempt ? 1000 : (tasks.slice(0, index).filter((previousTask) => !previousTask.isPreJoinExempt).length + 1) * 2,
+  actualDurationMinutes: task.isPreJoinExempt ? 1000 : (tasks.slice(0, index).filter((previousTask) => !previousTask.isPreJoinExempt).length + 1) * 5,
 }));
 const students = [
   {id: 'student-a', userId: 'user-a', classId: 'class-a'},
@@ -94,7 +100,9 @@ describe('teacher report filters', () => {
 
   it('includes the first day of the month and excludes the previous month', () => {
     const html = renderReport('monthly');
-    const monthlyTasks = tasks.filter((task) => task.taskDate.slice(0, 7) === today.slice(0, 7));
+    const monthlyTasks = tasks.filter((task) =>
+      !task.isPreJoinExempt && task.taskDate.slice(0, 7) === today.slice(0, 7)
+    );
     const monthlyTaskIds = new Set(monthlyTasks.map((task) => task.id));
     const monthlyRecords = records.filter((record) => monthlyTaskIds.has(record.id.replace('record-', '')));
     expectKpis(

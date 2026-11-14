@@ -16,6 +16,7 @@ import {formatFullTurkishDate, getLocalToday, getMondayOfWeek, shiftDate} from '
 import {studentHomeworkScheduleEntries} from '../../utils/homeworkSchedule';
 import {summarizeStudentHomeworkProgress} from '../../utils/studentHomeworkProgress';
 import {LgsCountdown} from '../common/LgsCountdown';
+import {excludedMetricTaskIds, isStudyRecordIncludedInMetrics, isTaskIncludedInMetrics} from '../../utils/taskMetricEligibility';
 import './StudentDashboard.css';
 
 interface StudentDashboardProps {
@@ -42,7 +43,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({onNavigateTab
   const weekEnd = shiftDate(weekStart, 6);
 
   const studentTasks = studentId
-    ? dailyTasks.filter((task) => task.studentId === studentId && !task.isDeleted)
+    ? dailyTasks.filter((task) => task.studentId === studentId && isTaskIncludedInMetrics(task))
     : [];
   const todayTasks = studentHomeworkScheduleEntries(dailyTasks, studentId, today, today);
   const overdueTasks = studentTasks.filter((task) => isTaskOverdue(task, today));
@@ -51,8 +52,13 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({onNavigateTab
   ).length;
   const thisWeekEntries = studentHomeworkScheduleEntries(dailyTasks, studentId, weekStart, weekEnd);
   const thisWeekTaskCount = new Set(thisWeekEntries.map((entry) => entry.task.id)).size;
+  const excludedPreJoinTaskIds = excludedMetricTaskIds(
+    dailyTasks.filter((task) => task.studentId === studentId),
+  );
   const todayRecordCount = studentId
-    ? studyRecords.filter((record) => record.studentId === studentId && record.recordDate === today).length
+    ? studyRecords.filter((record) => record.studentId === studentId
+      && record.recordDate === today
+      && isStudyRecordIncludedInMetrics(record, excludedPreJoinTaskIds)).length
     : 0;
 
   const assignedBookIds = assignedStudentBookIds(
@@ -65,7 +71,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({onNavigateTab
   const assignedBooks = resources.filter((resource) => assignedBookIds.has(resource.id));
 
   const homeworkProgress = summarizeStudentHomeworkProgress(
-    dailyTasks,
+    dailyTasks.filter(isTaskIncludedInMetrics),
     studentId,
     today,
     (task) => getTaskRealization(task.id).verificationStatus === 'VERIFIED',

@@ -42,6 +42,8 @@ const TASK_COLUMNS = [
   'verification_note',
   'original_task_date',
   'is_deleted',
+  'class_assignment_batch_id',
+  'assignment_kind',
   'created_at',
   'updated_at',
 ].join(',');
@@ -137,7 +139,7 @@ function verificationStatus(value: unknown): VerificationStatus {
   return value as VerificationStatus;
 }
 
-function mapTask(value: unknown, organizationId: string): DailyTask {
+function mapTask(value: unknown, organizationId: string, isPreJoinExempt = false): DailyTask {
   if (!isRecord(value)
     || value.organization_id !== organizationId
     || typeof value.id !== 'string'
@@ -190,6 +192,13 @@ function mapTask(value: unknown, organizationId: string): DailyTask {
       : undefined,
     isCompleted: value.is_completed || value.verification_status === 'VERIFIED',
     isDeleted: value.is_deleted,
+    ...(value.assignment_kind === 'CLASS' || value.assignment_kind === 'INDIVIDUAL' || value.assignment_kind === 'MAKEUP'
+      ? {assignmentKind: value.assignment_kind}
+      : {}),
+    ...(typeof value.class_assignment_batch_id === 'string'
+      ? {classAssignmentBatchId: value.class_assignment_batch_id}
+      : {}),
+    ...(isPreJoinExempt ? {isPreJoinExempt: true} : {}),
     createdAt: value.created_at,
   };
 }
@@ -991,8 +1000,36 @@ export async function listSupabaseDailyTasks(sessionUserId: string): Promise<Dai
     if (!Array.isArray(data)) throw new Error('Supabase returned an invalid task list.');
     const rows = data.map((row: unknown) => mapTask(row, actor.organizationId));
     tasks.push(...rows);
-    if (rows.length < PAGE_SIZE) return tasks;
+    if (rows.length < PAGE_SIZE) break;
   }
+
+  const classTaskIds = tasks
+    .filter((task) => task.classAssignmentBatchId)
+    .map((task) => task.id);
+  if (classTaskIds.length === 0) return tasks;
+  const preJoinTaskIds = new Set<string>();
+  for (let offset = 0; offset < classTaskIds.length; offset += PAGE_SIZE) {
+    const {data, error} = await supabase
+      .from('class_task_prejoin_task_evaluations')
+      .select('task_id,organization_id,status')
+      .eq('organization_id', actor.organizationId)
+      .eq('status', 'PRE_JOIN_EXEMPT')
+      .in('task_id', classTaskIds.slice(offset, offset + PAGE_SIZE));
+    if (error || !Array.isArray(data)) throw new Error('Class task membership evaluation read failed.');
+    for (const row of data) {
+      if (!isRecord(row)
+        || row.organization_id !== actor.organizationId
+        || row.status !== 'PRE_JOIN_EXEMPT'
+        || typeof row.task_id !== 'string'
+        || !classTaskIds.includes(row.task_id)) {
+        throw new Error('Supabase returned an invalid class task membership evaluation.');
+      }
+      preJoinTaskIds.add(row.task_id);
+    }
+  }
+  return tasks.map((task) => preJoinTaskIds.has(task.id)
+    ? {...task, isPreJoinExempt: true}
+    : task);
 }
 
 export async function getSupabaseDailyTask(
@@ -1060,6 +1097,12 @@ export async function createSupabaseDailyTask(
   const taskDate = validDate(input.taskDate, 'taskDate')!;
   const dueDate = validDate(input.dueDate, 'dueDate', true);
   const type = taskType(input.taskType);
+  const assignmentKind = input.assignmentKind === undefined
+    ? 'INDIVIDUAL'
+    : input.assignmentKind;
+  if (assignmentKind !== 'INDIVIDUAL' && assignmentKind !== 'MAKEUP') {
+    throw new SupabaseDailyTaskError('Individual task assignment kind is invalid.', 400);
+  }
   const targetQuestionCount = optionalInteger(input.targetQuestionCount, 'targetQuestionCount');
   const targetDurationMinutes = optionalInteger(input.targetDurationMinutes, 'targetDurationMinutes');
   const startPage = optionalInteger(input.startPage, 'startPage');
@@ -1095,6 +1138,7 @@ export async function createSupabaseDailyTask(
       target_question_count: targetQuestionCount,
       target_duration_minutes: targetDurationMinutes,
       is_completed: false,
+      assignment_kind: assignmentKind,
       verification_status: 'PENDING',
       verified_by: null,
       verification_note: null,

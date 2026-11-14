@@ -6,6 +6,7 @@ import {
 } from 'lucide-react';
 import { getLocalToday } from '../../utils/dateUtils';
 import {filterTeacherReportData, getTeacherReportStudentSummary} from '../../utils/teacherReportFilters';
+import {excludedMetricTaskIds, isStudyRecordIncludedInMetrics, isTaskIncludedInMetrics} from '../../utils/taskMetricEligibility';
 
 interface TeacherReportsProps {
   onSelectStudent: (studentId: string) => void;
@@ -31,11 +32,13 @@ export const TeacherReports: React.FC<TeacherReportsProps> = ({ onSelectStudent 
     : studentProfiles;
   const visibleStudentIds = new Set(visibleStudents.map((student) => student.id));
   const visibleTasks = currentUser.role === 'TEACHER'
-    ? getTeacherVisibleTasks(currentUser.id).filter((task) => visibleStudentIds.has(task.studentId))
-    : dailyTasks;
+    ? getTeacherVisibleTasks(currentUser.id).filter((task) => visibleStudentIds.has(task.studentId) && isTaskIncludedInMetrics(task))
+    : dailyTasks.filter(isTaskIncludedInMetrics);
+  const excludedTaskIds = excludedMetricTaskIds(dailyTasks);
   const visibleStudyRecords = currentUser.role === 'TEACHER'
-    ? studyRecords.filter((record) => visibleStudentIds.has(record.studentId))
-    : studyRecords;
+    ? studyRecords.filter((record) => visibleStudentIds.has(record.studentId)
+      && isStudyRecordIncludedInMetrics(record, excludedTaskIds))
+    : studyRecords.filter((record) => isStudyRecordIncludedInMetrics(record, excludedTaskIds));
   const teacherClasses = currentUser.role === 'TEACHER' ? getTeacherClasses(currentUser.id) : [];
   const today = getLocalToday();
   const {filteredStudents, filteredTasks, filteredStudyRecords, overdueTasks} = filterTeacherReportData({

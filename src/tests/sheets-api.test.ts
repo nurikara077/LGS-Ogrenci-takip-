@@ -58,6 +58,7 @@ const {
   listSupabaseCompletedPages,
   recomputeSupabaseCompletedPages,
   listSupabaseNotifications,
+  listSupabaseClassTaskExemptions,
   createSupabaseWeeklyPlan,
   deleteSupabaseWeeklyPlan,
   getSupabaseWeeklyPlan,
@@ -125,6 +126,7 @@ const {
   listSupabaseCompletedPages: vi.fn(),
   recomputeSupabaseCompletedPages: vi.fn(),
   listSupabaseNotifications: vi.fn(),
+  listSupabaseClassTaskExemptions: vi.fn(async () => []),
   createSupabaseWeeklyPlan: vi.fn(),
   deleteSupabaseWeeklyPlan: vi.fn(),
   getSupabaseWeeklyPlan: vi.fn(),
@@ -177,6 +179,9 @@ vi.mock('../../api/_lib/supabaseNotificationsRepository.js', () => ({
   markAllSupabaseNotificationsRead: vi.fn(),
   markSupabaseNotificationRead: vi.fn(),
   SupabaseNotificationError: class extends Error {},
+}));
+vi.mock('../../api/_lib/supabaseClassMembershipRepository.js', () => ({
+  listSupabaseClassTaskExemptions,
 }));
 vi.mock('../../api/_lib/supabaseWeeklyPlansRepository.js', () => ({
   createSupabaseWeeklyPlan,
@@ -798,6 +803,7 @@ describe('/api/data', () => {
       listSupabaseStudyRecords.mockResolvedValueOnce((supabaseOverrides.studyRecords ?? []) as never);
       listSupabaseCompletedPages.mockResolvedValueOnce((supabaseOverrides.completedPages ?? []) as never);
       listSupabaseNotifications.mockResolvedValueOnce((supabaseOverrides.notifications ?? []) as never);
+      listSupabaseClassTaskExemptions.mockResolvedValueOnce([] as never);
       listSupabaseAuditLogs.mockResolvedValueOnce((supabaseOverrides.auditLogs ?? []) as never);
     };
 
@@ -902,6 +908,7 @@ describe('/api/data', () => {
       expect(listSupabaseStudyRecords).toHaveBeenCalledWith('test-admin');
       expect(listSupabaseCompletedPages).toHaveBeenCalledWith('test-admin');
       expect(listSupabaseNotifications).toHaveBeenCalledWith('test-admin');
+      expect(listSupabaseClassTaskExemptions).toHaveBeenCalledWith('test-admin');
     });
 
     it('does not fall back to Sheets data when every Supabase collection is empty', async () => {

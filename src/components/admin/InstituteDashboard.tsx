@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { DatabaseStatusModal } from '../common/DatabaseStatusModal';
 import { HomeTileGrid } from '../common/HomeTileGrid';
+import {isTaskIncludedInMetrics} from '../../utils/taskMetricEligibility';
 
 interface InstituteDashboardProps {
   onSelectClass: (classId: string) => void;
@@ -43,8 +44,9 @@ export const InstituteDashboard: React.FC<InstituteDashboardProps> = ({ onSelect
   const [isDbModalOpen, setIsDbModalOpen] = useState(false);
 
   // Overall statistics
-  const totalTasks = dailyTasks.length;
-  const completedTasks = dailyTasks.filter((t) => t.isCompleted).length;
+  const metricTasks = dailyTasks.filter(isTaskIncludedInMetrics);
+  const totalTasks = metricTasks.length;
+  const completedTasks = metricTasks.filter((t) => t.isCompleted).length;
   const overallRate = totalTasks > 0 ? Math.round((completedTasks / totalTasks) * 100) : 0;
 
   return (
@@ -58,6 +60,7 @@ export const InstituteDashboard: React.FC<InstituteDashboardProps> = ({ onSelect
           {tab:'admin-teachers',title:'Öğretmenler',detail:`${institutionTeachers.length} öğretmen`,description:'Branş ve öğretmen atamalarını yönetin.',Icon:GraduationCap},
           {tab:'admin-resources',title:'Kaynaklar',description:'Kitap ve kaynak atamalarını yönetin.',Icon:BookOpen},
           {tab:'admin-tasks',title:'Ödev Takibi',description:'Ödevleri ve onayları inceleyin.',Icon:CheckCircle2},
+          {tab:'admin-student-memberships',title:'Katılım Tarihleri',description:'Kanıtlı sınıf başlangıç tarihlerini doğrulayın.',Icon:AlertTriangle},
           {tab:'admin-reports',title:'Raporlar',description:'Akademik ilerlemeyi görüntüleyin.',Icon:BarChart3},
           {tab:'admin-data-management',title:'Veri Yönetimi',description:'Kurum verilerini düzenleyin.',Icon:Database},
         ]}
@@ -174,7 +177,7 @@ export const InstituteDashboard: React.FC<InstituteDashboardProps> = ({ onSelect
           {institutionClasses.map((cls) => {
             const sInClass = studentProfiles.filter((s) => s.classId === cls.id);
             const sIds = sInClass.map((s) => s.id);
-            const classTasks = dailyTasks.filter((t) => sIds.includes(t.studentId));
+            const classTasks = dailyTasks.filter((t) => sIds.includes(t.studentId) && isTaskIncludedInMetrics(t));
             const classCompleted = classTasks.filter((t) => t.isCompleted).length;
             const rate = classTasks.length > 0 ? Math.round((classCompleted / classTasks.length) * 100) : 0;
 
@@ -227,7 +230,7 @@ export const InstituteDashboard: React.FC<InstituteDashboardProps> = ({ onSelect
               {institutionClasses.map((cls) => {
                 const sInClass = studentProfiles.filter((s) => s.classId === cls.id);
                 const sIds = sInClass.map((s) => s.id);
-                const classTasks = dailyTasks.filter((t) => sIds.includes(t.studentId));
+                const classTasks = dailyTasks.filter((t) => sIds.includes(t.studentId) && isTaskIncludedInMetrics(t));
                 const classCompleted = classTasks.filter((t) => t.isCompleted).length;
                 const rate = classTasks.length > 0 ? Math.round((classCompleted / classTasks.length) * 100) : 0;
 

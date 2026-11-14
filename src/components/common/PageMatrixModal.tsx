@@ -10,6 +10,7 @@ import { getLocalToday, formatDateTR } from '../../utils/dateUtils';
 import {getResourceDisplayName, getResourceDisplayTitle, getResourcePublisherLabel} from '../../utils/resourceDisplay';
 import {TaskApprovalSwitch} from './TaskApprovalSwitch';
 import {getTeacherTaskDisplayStatus} from '../../utils/teacherTaskStatus';
+import {excludedMetricTaskIds, isStudyRecordIncludedInMetrics, isTaskIncludedInMetrics} from '../../utils/taskMetricEligibility';
 
 interface PageMatrixModalProps {
   isOpen: boolean;
@@ -40,11 +41,13 @@ export const PageMatrixModal: React.FC<PageMatrixModalProps> = ({
   } = useApp();
 
   if (!isOpen) return null;
+  const excludedTaskIds = excludedMetricTaskIds(dailyTasks);
 
   // Find tasks that include this page for this student and resource
   const matchingTasks = dailyTasks.filter(
     (t) =>
       t.studentId === studentId &&
+      isTaskIncludedInMetrics(t) &&
       t.resourceId === resource.id &&
       t.startPage !== undefined &&
       t.endPage !== undefined &&
@@ -56,6 +59,7 @@ export const PageMatrixModal: React.FC<PageMatrixModalProps> = ({
   const matchingRecords = studyRecords.filter(
     (sr) =>
       sr.studentId === studentId &&
+      isStudyRecordIncludedInMetrics(sr, excludedTaskIds) &&
       sr.resourceId === resource.id &&
       sr.completedStartPage !== undefined &&
       sr.completedEndPage !== undefined &&

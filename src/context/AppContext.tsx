@@ -4,6 +4,7 @@ import {resolveTeacherDirectorySnapshot} from '../utils/teacherDirectorySnapshot
 import { assertResourceAssignmentAdmin, assignmentMetadata, assertAssignmentStudent, createClassAssignment } from '../utils/resourceAssignmentPolicy';
 import {resolveResourcePageRange} from '../utils/resourcePageRange';
 import {findPreviousHomeworkAssignment} from '../utils/homeworkAssignmentHistory';
+import {excludedMetricTaskIds, isStudyRecordIncludedInMetrics, isTaskIncludedInMetrics} from '../utils/taskMetricEligibility';
 import type { ClassResourceAssignment } from '../types';
 import {sessionScopeKey, SessionGeneration, SESSION_CHANGE_KEY, listenSessionChanges} from '../utils/sessionScope';
 import React, { createContext, useContext, useEffect, useMemo, useReducer, useRef, useState } from 'react';
@@ -31,6 +32,7 @@ import {
   StudentCompletedPage,
   TaskPageAssignmentLock,
   WeeklyPlan,
+  ClassTaskExemption,
   DailyTask,
   StudyRecord,
   Notification,
@@ -151,6 +153,7 @@ interface AppContextType {
   studentCompletedPages: StudentCompletedPage[];
   weeklyPlans: WeeklyPlan[];
   dailyTasks: DailyTask[];
+  classTaskExemptions: ClassTaskExemption[];
   studyRecords: StudyRecord[];
   notifications: Notification[];
   auditLogs: AuditLog[];
@@ -435,7 +438,7 @@ type LoginBootstrapSnapshot = {
  */
 const SCOPED_SNAPSHOT_STORAGE_KEY = `${STORAGE_KEY}_supabaseScopedSnapshot_v2`;
 const LEGACY_SCOPED_SNAPSHOT_STORAGE_KEY = `${STORAGE_KEY}_supabaseScopedSnapshot_v1`;
-const SCOPED_SNAPSHOT_VERSION = 2;
+const SCOPED_SNAPSHOT_VERSION = 3;
 /**
  * Each scope (ROLE:userId) owns its own cache entry so switching between two
  * accounts no longer destroys the previous account's warm cache. The LRU cap
@@ -470,7 +473,7 @@ export type SupabaseSnapshot = {
  * Supabase mode, because Supabase is their source of truth.
  */
 export type ScopedBootstrapSnapshot = {
-  version: 1 | 2;
+  version: 1 | 2 | 3;
   savedAt: string;
   scopeKey: string;
   stale?: boolean;
@@ -482,6 +485,7 @@ export type ScopedBootstrapSnapshot = {
   studentCompletedPages: StudentCompletedPage[];
   weeklyPlans: WeeklyPlan[];
   dailyTasks: DailyTask[];
+  classTaskExemptions?: ClassTaskExemption[];
   studyRecords: StudyRecord[];
   notifications: Notification[];
   auditLogs: AuditLog[];
@@ -535,12 +539,13 @@ function parseScopedSnapshot(raw: string): ScopedBootstrapSnapshot | undefined {
       parsed.studentCompletedPages,
       parsed.weeklyPlans,
       parsed.dailyTasks,
+      ...(parsed.classTaskExemptions === undefined ? [] : [parsed.classTaskExemptions]),
       parsed.studyRecords,
       parsed.notifications,
       parsed.auditLogs,
     ];
     if (
-      (parsed.version !== 1 && parsed.version !== SCOPED_SNAPSHOT_VERSION) ||
+      (parsed.version !== 1 && parsed.version !== 2 && parsed.version !== SCOPED_SNAPSHOT_VERSION) ||
       typeof parsed.savedAt !== 'string' ||
       typeof parsed.scopeKey !== 'string' ||
       (parsed.classResourceAssignments !== undefined && !Array.isArray(parsed.classResourceAssignments)) ||
@@ -564,6 +569,9 @@ function parseScopedSnapshot(raw: string): ScopedBootstrapSnapshot | undefined {
       ...(parsed.completedPagesSource === 'SUPABASE' ? {completedPagesSource: 'SUPABASE' as const} : {}),
       weeklyPlans: parsed.weeklyPlans as WeeklyPlan[],
       dailyTasks: parsed.dailyTasks as DailyTask[],
+      classTaskExemptions: Array.isArray(parsed.classTaskExemptions)
+        ? parsed.classTaskExemptions as ClassTaskExemption[]
+        : [],
       studyRecords: parsed.version === 1 ? [] : parsed.studyRecords as StudyRecord[],
       notifications: parsed.notifications as Notification[],
       auditLogs: parsed.auditLogs as AuditLog[],
@@ -709,6 +717,7 @@ export function scopedCollectionsFromSnapshot(
       studentCompletedPages: [],
       weeklyPlans: [],
       dailyTasks: [],
+      classTaskExemptions: [],
       studyRecords: [],
       notifications: [],
       auditLogs: [],
@@ -724,6 +733,7 @@ export function scopedCollectionsFromSnapshot(
     ...(snapshot.completedPagesSource === 'SUPABASE' ? {completedPagesSource: 'SUPABASE' as const} : {}),
     weeklyPlans: snapshot.weeklyPlans,
     dailyTasks: snapshot.dailyTasks,
+    classTaskExemptions: snapshot.classTaskExemptions ?? [],
     studyRecords: snapshot.studyRecords,
     notifications: snapshot.notifications,
     auditLogs: snapshot.auditLogs,
@@ -1291,6 +1301,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [studentCompletedPages, setStudentCompletedPages] = useState<StudentCompletedPage[]>(() => loadLocalArray('completedPages', initialStudentCompletedPages));
   const [weeklyPlans, setWeeklyPlans] = useState<WeeklyPlan[]>(() => loadLocalArray('weeklyPlans', initialWeeklyPlans));
   const [dailyTasks, setDailyTasks] = useState<DailyTask[]>(() => loadLocalArray('dailyTasks', initialDailyTasks));
+  const [classTaskExemptions, setClassTaskExemptions] = useState<ClassTaskExemption[]>([]);
   const taskApprovalWritesInFlight = useRef(new Set<string>());
   const [studyRecords, setStudyRecords] = useState<StudyRecord[]>(() => loadLocalArray('studyRecords', initialStudyRecords));
   const [notifications, setNotifications] = useState<Notification[]>(() => loadLocalArray('notifications', initialNotifications));
@@ -1357,6 +1368,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setStudentCompletedPages(collections.studentCompletedPages);
     setWeeklyPlans(collections.weeklyPlans);
     setDailyTasks(collections.dailyTasks);
+    setClassTaskExemptions(collections.classTaskExemptions);
     setStudyRecords(collections.studyRecords);
     setNotifications(collections.notifications);
     setAuditLogs(collections.auditLogs);
@@ -1860,6 +1872,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     studentCompletedPages,
     weeklyPlans,
     dailyTasks,
+    classTaskExemptions,
     studyRecords,
     notifications,
     auditLogs,
@@ -1957,6 +1970,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       setTeacherResources(snapshot.teacherResources);
       setWeeklyPlans(snapshot.weeklyPlans);
       setDailyTasks(snapshot.dailyTasks);
+      setClassTaskExemptions(snapshot.classTaskExemptions ?? []);
       setStudyRecords(snapshot.studyRecords);
       setNotifications(snapshot.notifications);
       setAuditLogs(snapshot.auditLogs);
@@ -1972,6 +1986,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         studentCompletedPages: scopedPages,
         weeklyPlans: snapshot.weeklyPlans,
         dailyTasks: snapshot.dailyTasks,
+        classTaskExemptions: snapshot.classTaskExemptions ?? [],
         studyRecords: snapshot.studyRecords,
         notifications: snapshot.notifications,
         auditLogs: snapshot.auditLogs,
@@ -2043,6 +2058,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       studentCompletedPages,
       weeklyPlans,
       dailyTasks,
+      classTaskExemptions,
       studyRecords,
       notifications,
       auditLogs,
@@ -2935,12 +2951,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const isTaskActiveOnDate = (task: DailyTask, dateStr: string): boolean => {
+    if (!isTaskIncludedInMetrics(task)) return false;
     const start = task.startDate || task.taskDate;
     const due = task.dueDate || task.taskDate;
     return start <= dateStr && dateStr <= due;
   };
 
   const isTaskOverdue = (task: DailyTask, asOfDate: string): boolean => {
+    if (!isTaskIncludedInMetrics(task)) return false;
     if (task.isCompleted || task.verificationStatus === 'VERIFIED') return false;
     const due = task.dueDate || task.taskDate;
     return asOfDate > due;
@@ -2963,7 +2981,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
 
     // My tasks strictly isolated to this teacher
-    const myTasks = getTeacherVisibleTasks(effectiveUser.id).filter((task) => !task.isDeleted);
+    const myTasks = getTeacherVisibleTasks(effectiveUser.id).filter(isTaskIncludedInMetrics);
 
     const myStudents = getTeacherStudents(effectiveUser.id);
 
@@ -5360,8 +5378,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   // Student overall performance calculator
   const getStudentSummary = (studentId: string) => {
-    const tasks = dailyTasks.filter((t) => t.studentId === studentId);
-    const records = studyRecords.filter((r) => r.studentId === studentId);
+    const allStudentTasks = dailyTasks.filter((task) => task.studentId === studentId);
+    const tasks = allStudentTasks.filter(isTaskIncludedInMetrics);
+    const excludedTaskIds = excludedMetricTaskIds(allStudentTasks);
+    const records = studyRecords.filter((record) =>
+      record.studentId === studentId && isStudyRecordIncludedInMetrics(record, excludedTaskIds),
+    );
 
     const plannedQuestions = tasks.reduce((sum, t) => sum + (t.targetQuestionCount || 0), 0);
     const actualQuestions = records.reduce((sum, r) => sum + (r.actualQuestionCount || 0), 0);
