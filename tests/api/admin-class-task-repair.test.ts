@@ -14,17 +14,17 @@ const {
   requireCompletedPasswordChange: vi.fn(),
 }));
 
-vi.mock('./_lib/firstLoginGuard.js', () => ({requireCompletedPasswordChange}));
-vi.mock('./_lib/classTaskRepair.js', () => ({
+vi.mock('../../api/_lib/firstLoginGuard.js', () => ({requireCompletedPasswordChange}));
+vi.mock('../../api/_lib/classTaskRepair.js', () => ({
   approveClassTaskRepairPlan,
   executeClassTaskRepairPlan,
   previewClassTaskRepair,
   proposeClassTaskRepairPlan,
 }));
 
-import handler from './admin-class-task-repair.js';
-import {SupabaseActorAuthenticationError} from './_lib/supabaseActor.js';
-import {SupabaseDailyTaskError} from './_lib/supabaseDailyTasksRepository.js';
+import handler from '../../api/admin-class-task-repair.js';
+import {SupabaseActorAuthenticationError} from '../../api/_lib/supabaseActor.js';
+import {SupabaseDailyTaskError} from '../../api/_lib/supabaseDailyTasksRepository.js';
 
 type MockResponse = {
   statusCode?: number;

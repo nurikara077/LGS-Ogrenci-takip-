@@ -10,14 +10,14 @@ const {
   verifyStudentClassMembership: vi.fn(),
 }));
 
-vi.mock('./_lib/firstLoginGuard.js', () => ({requireCompletedPasswordChange}));
-vi.mock('./_lib/supabaseClassMembershipRepository.js', () => ({
+vi.mock('../../api/_lib/firstLoginGuard.js', () => ({requireCompletedPasswordChange}));
+vi.mock('../../api/_lib/supabaseClassMembershipRepository.js', () => ({
   listUnverifiedStudentClassMemberships,
   verifyStudentClassMembership,
 }));
 
-import handler from './admin-student-class-memberships.js';
-import {SupabaseActorAuthenticationError} from './_lib/supabaseActor.js';
+import handler from '../../api/admin-student-class-memberships.js';
+import {SupabaseActorAuthenticationError} from '../../api/_lib/supabaseActor.js';
 
 type MockResponse = {
   statusCode?: number;
