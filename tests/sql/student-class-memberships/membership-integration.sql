@@ -28,6 +28,9 @@ DECLARE
   error_message text;
   assigned_task_id text;
   episode_count integer;
+  post_join_result jsonb;
+  post_join_batch_id uuid;
+  post_join_task_id text;
 BEGIN
   SELECT id, verification_status, joined_at
     INTO membership_id, membership_status, membership_joined_at
@@ -43,14 +46,14 @@ BEGIN
 
   INSERT INTO public.tasks (
     id, organization_id, student_id, teacher_id, subject_id, task_date, task_type,
-    is_completed, verification_status, is_deleted
+    assignment_kind, is_completed, verification_status, is_deleted
   )
   VALUES (
     'task-membership-preserved', 'org-test', 'student-membership-legacy',
-    'teacher-test', 'subject-test', DATE '2026-11-01', 'FREE_TASK', true, 'VERIFIED', false
+    'teacher-test', 'subject-test', DATE '2026-11-01', 'FREE_TASK', 'INDIVIDUAL', true, 'VERIFIED', false
   ), (
     'task-membership-deleted-preserved', 'org-test', 'student-membership-legacy',
-    'teacher-test', 'subject-test', DATE '2026-11-01', 'FREE_TASK', false, 'PENDING', true
+    'teacher-test', 'subject-test', DATE '2026-11-01', 'FREE_TASK', 'INDIVIDUAL', false, 'PENDING', true
   );
 
   result := public.create_class_tasks_atomic(
@@ -71,6 +74,15 @@ BEGIN
     OR roster->0->>'joinedAt' IS NOT NULL
     OR roster->0->>'membershipVerificationStatus' <> 'NEEDS_REVIEW' THEN
     RAISE EXCEPTION 'Unknown membership must be represented explicitly in the roster snapshot: %', roster;
+  END IF;
+  IF EXISTS (
+    SELECT 1
+      FROM public.class_task_prejoin_exemptions
+     WHERE organization_id = 'org-test'
+       AND student_id = 'student-membership-legacy'
+       AND class_assignment_batch_id = batch_id
+  ) THEN
+    RAISE EXCEPTION 'An unknown legacy join date must not be automatically treated as pre-join.';
   END IF;
   IF NOT EXISTS (
     SELECT 1 FROM public.tasks
@@ -148,6 +160,41 @@ BEGIN
   ) THEN
     RAISE EXCEPTION 'A later joiner must not receive the earlier class task.';
   END IF;
+
+  post_join_result := public.create_class_tasks_atomic(
+    'admin-user', 'org-test', 'class-membership', 'teacher-test', 'subject-test',
+    'key-membership-after-join',
+    '[{"subjectId":"subject-test","resourceId":"resource-test","resourceTopicId":"topic-test","taskDate":"2026-11-16","dueDate":"2026-11-23","taskType":"TOPIC_TARGET","startPage":61,"endPage":70}]'::jsonb
+  );
+  IF post_join_result->>'studentCount' <> '2'
+    OR post_join_result->>'createdCount' <> '2'
+    OR post_join_result->>'replayed' <> 'false' THEN
+    RAISE EXCEPTION 'Post-join class work must be atomically assigned to the current roster: %', post_join_result;
+  END IF;
+  post_join_batch_id := (post_join_result->>'classAssignmentBatchId')::uuid;
+  SELECT task.value->>'id'
+    INTO post_join_task_id
+    FROM pg_catalog.jsonb_array_elements(post_join_result->'tasks') AS task(value)
+   WHERE task.value->>'student_id' = 'student-membership-late';
+  IF post_join_task_id IS NULL OR NOT EXISTS (
+    SELECT 1
+      FROM public.tasks
+     WHERE id = post_join_task_id
+       AND student_id = 'student-membership-late'
+       AND class_assignment_batch_id = post_join_batch_id
+       AND assignment_kind = 'CLASS'
+  ) THEN
+    RAISE EXCEPTION 'A later joiner must receive new class work through the normal atomic assignment.';
+  END IF;
+  IF EXISTS (
+    SELECT 1
+      FROM public.class_task_prejoin_task_evaluations
+     WHERE organization_id = 'org-test'
+       AND task_id = post_join_task_id
+  ) THEN
+    RAISE EXCEPTION 'A post-join class task must not be classified as pre-join exempt.';
+  END IF;
+
   UPDATE public.students
      SET class_id = 'class-membership-next'
    WHERE id = 'student-membership-late';
@@ -202,7 +249,15 @@ BEGIN
   ) THEN
     RAISE EXCEPTION 'Confirmed pre-join actual task should be classified as exempt.';
   END IF;
-  RAISE NOTICE 'PASS: unknown legacy date, new enrollment, immutable class/roster snapshot, replay, later-join exemption, ADMIN audit, and task preservation.';
+  IF EXISTS (
+    SELECT 1
+      FROM public.class_task_prejoin_task_evaluations
+     WHERE organization_id = 'org-test'
+       AND task_id IN ('task-membership-preserved', 'task-membership-deleted-preserved')
+  ) THEN
+    RAISE EXCEPTION 'Existing individual tasks must not be reclassified as class pre-join exemptions.';
+  END IF;
+  RAISE NOTICE 'PASS: unknown legacy date, new enrollment, post-join assignment, individual task preservation, immutable snapshots, replay, later-join exemption, ADMIN audit, and task preservation.';
 END
 $test$;
 

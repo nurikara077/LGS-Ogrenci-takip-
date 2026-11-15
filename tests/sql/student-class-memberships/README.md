@@ -31,8 +31,10 @@ psql "$env:ATOMIC_TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -f tests/sql/student-cla
 The integration script proves that legacy join dates remain unknown, new and
 changed memberships are recorded, administrators can verify dates with an
 audit entry, unknown-date students remain eligible for new atomic class work,
+later joiners receive subsequent class work through the normal atomic path,
 recipient and membership snapshots are preserved, replays are idempotent,
-later joiners receive virtual exemptions rather than fake task rows, and a
+earlier class work is represented as a virtual exemption rather than a fake
+task, existing individual tasks are not reclassified as class exemptions, and a
 failure after the underlying RPC inserts rows rolls back tasks, the idempotency
 ledger, and the batch together.
 
