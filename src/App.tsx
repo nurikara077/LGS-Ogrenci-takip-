@@ -19,6 +19,7 @@ import { InstituteDashboard } from './components/admin/InstituteDashboard';
 import { AdminTeachersView } from './components/admin/AdminTeachersView';
 import { AdminClassesView } from './components/admin/AdminClassesView';
 import { AdminTasksView } from './components/admin/AdminTasksView';
+import { AdminStudentMembershipsView } from './components/admin/AdminStudentMembershipsView';
 import { ClassDetailView } from './components/admin/ClassDetailView';
 import { DataManagementView } from './components/admin/DataManagementView';
 import { NotificationsModal } from './components/common/NotificationsModal';
@@ -315,6 +316,10 @@ function MainAppContent() {
 
         {activeTab === 'admin-tasks' && (
           <AdminTasksView />
+        )}
+
+        {activeTab === 'admin-student-memberships' && currentUser.role === 'INSTITUTE_ADMIN' && (
+          <AdminStudentMembershipsView />
         )}
 
         {activeTab === 'admin-reports' && (

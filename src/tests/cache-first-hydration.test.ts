@@ -544,6 +544,7 @@ describe('Role-scoped cache storage (per-scope anahtarlar, LRU, quota)', () => {
   it('scopedCollectionsFromSnapshot: cache yoksa boş; legacy sayfaları korur ve silinen yeni kaydı filtreler', () => {
     expect(scopedCollectionsFromSnapshot(undefined)).toEqual({
       classResourceAssignments: [],
+      classTaskExemptions: [],
       teacherStudentRelations: [],
       teacherResources: [],
       studentCompletedPages: [],

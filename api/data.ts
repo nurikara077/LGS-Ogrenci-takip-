@@ -85,6 +85,7 @@ import {
   SupabaseStudyRecordError,
   updateSupabaseStudyRecord,
 } from './_lib/supabaseStudyRecordsRepository.js';
+import {listSupabaseClassTaskExemptions} from './_lib/supabaseClassMembershipRepository.js';
 import {
   listSupabaseCompletedPages,
   recomputeSupabaseCompletedPages,
@@ -478,6 +479,7 @@ async function handleDataRequest(req: VercelRequest, res: VercelResponse) {
       ['weeklyPlans', () => listSupabaseWeeklyPlans(actorId)],
       ['auditLogs', () => listSupabaseAuditLogs(actorId)],
       ['dailyTasks', () => listSupabaseDailyTasks(actorId)],
+      ['classTaskExemptions', () => listSupabaseClassTaskExemptions(actorId)],
       ['studyRecords', () => listSupabaseStudyRecords(actorId)],
       ['studentCompletedPages', () => listSupabaseCompletedPages(actorId)],
       ['notifications', () => listSupabaseNotifications(actorId)],
@@ -508,7 +510,7 @@ async function handleDataRequest(req: VercelRequest, res: VercelResponse) {
       });
       return res.status(502).json({success:false, schemaErrors, error:`Rol bazlı özet verisi okunamadı: ${failedCollections.join(', ')}.`, failedCollections});
     }
-    const [scopedWeeklyPlans, scopedAuditLogs, scopedTasks, scopedStudyRecords, scopedCompletedPages, scopedNotifications] = results.map((result) => result.status === 'fulfilled' ? result.value : []);
+    const [scopedWeeklyPlans, scopedAuditLogs, scopedTasks, scopedTaskExemptions, scopedStudyRecords, scopedCompletedPages, scopedNotifications] = results.map((result) => result.status === 'fulfilled' ? result.value : []);
     return res.status(200).json({
       success: true,
       data: {
@@ -522,6 +524,7 @@ async function handleDataRequest(req: VercelRequest, res: VercelResponse) {
         classResourceAssignments: authorizedClassResourceAssignments ?? [],
         teacherResources: authorizedTeacherResourceAssignments ?? [],
         dailyTasks: scopedTasks ?? [],
+        classTaskExemptions: scopedTaskExemptions ?? [],
         studyRecords: scopedStudyRecords ?? [],
         studentCompletedPages: scopedCompletedPages ?? [],
         completedPagesSource: 'SUPABASE',

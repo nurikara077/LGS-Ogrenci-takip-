@@ -83,9 +83,9 @@ describe('teacher overdue count consistency', () => {
     const appContext = readFileSync(resolve(process.cwd(), 'src/context/AppContext.tsx'), 'utf8');
     const tasksView = readFileSync(resolve(process.cwd(), 'src/components/teacher/TeacherTasksView.tsx'), 'utf8');
 
-    expect(appContext).toContain('getTeacherVisibleTasks(effectiveUser.id).filter((task) => !task.isDeleted)');
+    expect(appContext).toContain('getTeacherVisibleTasks(effectiveUser.id).filter(isTaskIncludedInMetrics)');
     expect(appContext).toContain('countTeacherOverdueTasks(myTasks, asOfDate)');
-    expect(tasksView).toContain('getTeacherVisibleTasks(currentUser.id).filter((task) => !task.isDeleted)');
+    expect(tasksView).toContain('getTeacherVisibleTasks(currentUser.id).filter(isTaskIncludedInMetrics)');
     expect(tasksView).toContain('countTeacherOverdueTasks(myTasks, todayStr)');
     expect(tasksView).toContain("if (!isTeacherTaskOverdue(task, todayStr)) return false;");
   });

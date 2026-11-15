@@ -168,9 +168,11 @@ describe('task creation regression contract', () => {
     expect(taskModal).toContain('Ödev sınıftaki tüm uygun öğrencilere verilecek');
     expect(taskModal).toContain('value={selectedStudentIds[0] || \'\'}');
     expect(taskModal).not.toContain('Tüm sınıfı seç');
-    expect(taskModal).not.toContain('type="checkbox"');
-    expect(taskModal).toContain('sınıftan tek öğrenci seçilemez');
-    expect(taskModal).toContain('yalnızca sınıfa bağlı olmayan tekil öğrenciler içindir');
+    expect(taskModal).toContain('checked={isMakeupAssignment}');
+    expect(taskModal).toContain('Sınıf dağıtımı yerine tek öğrenciye telafi ödevi ver');
+    expect(taskModal).toContain("if (taskAssignmentMode === 'CLASS_ATOMIC')");
+    expect(taskModal).toContain('Sınıf seçilince ödev sınıfın tüm uygun öğrencilerine atomik olarak verilir.');
+    expect(taskModal).toContain('“Özel Öğrenciler” seçeneği sınıfa bağlı olmayan tekil öğrenciler içindir.');
   });
 
   it('shows previously assigned topics dimmed without extra status labels', () => {
@@ -239,12 +241,13 @@ describe('task creation regression contract', () => {
     expect(appContext).toContain('canTeacherAccessTask(teacherId, taskId)');
   });
 
-  it('keeps task deletion controls out of the teacher list and retains client-side safeguards', () => {
+  it('keeps task deletion controls out of the teacher list and retains deletion safeguards', () => {
     expect(teacherTasksView).not.toContain('deleteDailyTask(');
     expect(teacherTasksView).not.toContain('window.confirm(');
     expect(appContext).toContain('if (!canModifyTask(currentUser.id, task))');
     expect(appContext).toContain('Yalnızca yapılmamış ve planlanmış görevler silinebilir.');
     expect(appContext).toContain('studyRecords.some((record) => record.dailyTaskId === taskId && record.isDeleted !== true)');
+    expect(appContext).toContain('Çalışma kaydı bulunan görev silinemez.');
   });
 
   it('makes task creation results visible without requiring the user to scroll manually', () => {

@@ -15,17 +15,19 @@ const resourceAuthorizationMigration = readFileSync(
 
 describe('atomic class task assignment contract', () => {
   it('sends a class assignment in one request without client-selected student ids', () => {
-    const classBranchStart = taskModal.indexOf("if (selectedClassId !== 'INDEPENDENT')");
-    const individualBranchStart = taskModal.indexOf('} else {', classBranchStart);
+    const classBranchStart = taskModal.indexOf("if (taskAssignmentMode === 'CLASS_ATOMIC')");
+    const individualBranchStart = taskModal.indexOf('const alreadyAssigned:', classBranchStart);
     const classBranch = taskModal.slice(classBranchStart, individualBranchStart);
 
     expect(classBranch).toContain('await createClassDailyTasks({');
     expect(classBranch).toContain('classId: selectedClassId');
     expect(classBranch).toContain('idempotencyKey');
     expect(classBranch).toContain('${result.studentCount}/${result.studentCount}');
+    expect(classBranch).not.toContain('studentIds:');
     expect(classBranch).not.toContain('addDailyTask(');
     expect(classBranch).not.toContain('runLimited(');
     expect(taskModal.slice(individualBranchStart)).toContain('await addDailyTask({');
+    expect(taskModal).toContain("assignmentKind: taskAssignmentMode === 'MAKEUP' ? 'MAKEUP' : 'INDIVIDUAL'");
     expect(taskModal).toContain('taskStudentIds.length !== 1');
   });
 

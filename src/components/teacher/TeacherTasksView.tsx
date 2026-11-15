@@ -17,6 +17,7 @@ import {
 import { TaskModal } from './TaskModal';
 import {TaskApprovalSwitch} from '../common/TaskApprovalSwitch';
 import {countTeacherOverdueTasks, getTeacherTaskDisplayStatus, isTeacherTaskOverdue} from '../../utils/teacherTaskStatus';
+import {isTaskIncludedInMetrics} from '../../utils/taskMetricEligibility';
 
 interface TeacherTasksViewProps {
   onSelectStudent?: (studentId: string) => void;
@@ -55,7 +56,7 @@ export const TeacherTasksView: React.FC<TeacherTasksViewProps> = ({ onSelectStud
   const myStudents = getTeacherStudents(currentUser.id);
 
   // Strictly isolated tasks: only tasks created by this teacher
-  const myTasks = getTeacherVisibleTasks(currentUser.id).filter((task) => !task.isDeleted);
+  const myTasks = getTeacherVisibleTasks(currentUser.id).filter(isTaskIncludedInMetrics);
 
   // Tab counts
   const counts = useMemo(() => {

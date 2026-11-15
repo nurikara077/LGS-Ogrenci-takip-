@@ -27,7 +27,7 @@ function calendarDay(date: string): number | undefined {
 
 /** Assignment day is included; an explicit later control date is excluded. */
 export function distributeHomework(task: DailyTask): HomeworkAllocation[] {
-  if (task.isDeleted || !hasHomeworkPages(task)) return [];
+  if (task.isDeleted || task.isPreJoinExempt || !hasHomeworkPages(task)) return [];
   const start = task.startDate || task.taskDate;
   const firstDay = calendarDay(start);
   const controlDay = task.dueDate ? calendarDay(task.dueDate) : undefined;
@@ -52,7 +52,7 @@ export function homeworkScheduleEntries(
   startDate: string,
   endDate: string,
 ): HomeworkScheduleEntry[] {
-  return tasks.filter((task) => !task.isDeleted).flatMap((task) => {
+  return tasks.filter((task) => !task.isDeleted && !task.isPreJoinExempt).flatMap((task) => {
     const schedule = distributeHomework(task);
     const entries: HomeworkScheduleEntry[] = hasHomeworkPages(task)
       ? schedule.map((allocation) => ({task, allocation, date: allocation.date}))

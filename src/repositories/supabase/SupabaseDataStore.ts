@@ -3,6 +3,7 @@ import {
   AuditLog,
   Class,
   ClassResourceAssignment,
+  ClassTaskExemption,
   DailyTask,
   Notification,
   Organization,
@@ -383,6 +384,39 @@ function mapWeeklyPlan(row: RemoteItem): WeeklyPlan {
   };
 }
 
+function mapClassTaskExemption(row: RemoteItem): ClassTaskExemption {
+  if (typeof row.id !== 'string'
+    || typeof row.studentId !== 'string'
+    || typeof row.classId !== 'string'
+    || typeof row.classAssignmentBatchId !== 'string'
+    || typeof row.subjectId !== 'string'
+    || typeof row.assignedAt !== 'string'
+    || typeof row.joinedAt !== 'string'
+    || typeof row.taskDate !== 'string'
+    || typeof row.taskType !== 'string'
+    || row.status !== 'PRE_JOIN_EXEMPT') {
+    throw new Error('Supabase scoped snapshot returned an invalid class task exemption.');
+  }
+  return {
+    id: row.id,
+    studentId: row.studentId,
+    classId: row.classId,
+    classAssignmentBatchId: row.classAssignmentBatchId,
+    subjectId: row.subjectId,
+    ...(typeof row.resourceId === 'string' ? {resourceId: row.resourceId} : {}),
+    ...(typeof row.resourceTopicId === 'string' ? {resourceTopicId: row.resourceTopicId} : {}),
+    assignedAt: row.assignedAt,
+    joinedAt: row.joinedAt,
+    taskDate: row.taskDate,
+    ...(typeof row.dueDate === 'string' ? {dueDate: row.dueDate} : {}),
+    taskType: row.taskType,
+    ...(typeof row.title === 'string' ? {title: row.title} : {}),
+    ...(typeof row.startPage === 'number' ? {startPage: row.startPage} : {}),
+    ...(typeof row.endPage === 'number' ? {endPage: row.endPage} : {}),
+    status: 'PRE_JOIN_EXEMPT',
+  };
+}
+
 function mapDailyTask(row: RemoteItem): DailyTask {
   const taskDate = String(row.taskDate ?? row.gorevTarihi ?? '');
   const weekdayNames: DailyTask['dayOfWeek'][] = [
@@ -417,6 +451,11 @@ function mapDailyTask(row: RemoteItem): DailyTask {
     originalTaskDate: optionalText(row.originalTaskDate),
     completionDate: optionalText(row.completionDate),
     copiedFromTaskId: optionalText(row.copiedFromTaskId),
+    assignmentKind: row.assignmentKind === 'CLASS' || row.assignmentKind === 'INDIVIDUAL' || row.assignmentKind === 'MAKEUP'
+      ? row.assignmentKind
+      : undefined,
+    classAssignmentBatchId: optionalText(row.classAssignmentBatchId),
+    ...(row.isPreJoinExempt === true ? {isPreJoinExempt: true} : {}),
     revisionCount: optionalNumber(row.revisionCount),
     revisionHistory: parseRevisionHistory(row.revisionHistory),
     isCompleted: row.isCompleted == null ? false : parseBoolean(row.isCompleted),
@@ -1915,6 +1954,7 @@ function extractScopedSnapshot(response: unknown): SupabaseScopedSnapshot {
     studentCompletedPages: rows('studentCompletedPages').map(mapCompletedPage),
     weeklyPlans: rows('weeklyPlans').map(mapWeeklyPlan),
     dailyTasks: rows('dailyTasks').map(mapDailyTask),
+    classTaskExemptions: rows('classTaskExemptions').map(mapClassTaskExemption),
     studyRecords: rows('studyRecords').map(mapStudyRecord),
     notifications: rows('notifications').map(mapNotification),
     auditLogs: rows('auditLogs').map(mapAuditLog),
@@ -1934,6 +1974,7 @@ function cloneScopedSnapshot(snapshot: SupabaseScopedSnapshot): SupabaseScopedSn
     studentCompletedPages: [...snapshot.studentCompletedPages],
     weeklyPlans: [...snapshot.weeklyPlans],
     dailyTasks: [...snapshot.dailyTasks],
+    classTaskExemptions: [...(snapshot.classTaskExemptions ?? [])],
     studyRecords: [...snapshot.studyRecords],
     notifications: [...snapshot.notifications],
     auditLogs: [...snapshot.auditLogs],

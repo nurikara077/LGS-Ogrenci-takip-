@@ -21,6 +21,7 @@ import {
   BookOpen,
   Award
 } from 'lucide-react';
+import {isTaskIncludedInMetrics} from '../../utils/taskMetricEligibility';
 
 interface ClassAnalyticsProps {
   onSelectStudent?: (studentId: string) => void;
@@ -61,6 +62,7 @@ export const ClassAnalytics: React.FC<ClassAnalyticsProps> = ({ onSelectStudent 
   // Filter tasks (Teacher only sees authorized tasks)
   const filteredTasks = useMemo(() => {
     return dailyTasks.filter((task) => {
+      if (!isTaskIncludedInMetrics(task)) return false;
       const isStudentMatch = filteredStudents.some((s) => s.id === task.studentId);
       if (!isStudentMatch) return false;
       if (selectedSubjectId !== 'ALL' && task.subjectId !== selectedSubjectId) return false;
@@ -107,6 +109,7 @@ export const ClassAnalytics: React.FC<ClassAnalyticsProps> = ({ onSelectStudent 
     return classes.map((c) => {
       const classStudents = studentProfiles.filter((s) => s.classId === c.id);
       const classTasks = dailyTasks.filter((t) => {
+        if (!isTaskIncludedInMetrics(t)) return false;
         const matchesStudent = classStudents.some((s) => s.id === t.studentId);
         if (!matchesStudent) return false;
         if (selectedSubjectId !== 'ALL' && t.subjectId !== selectedSubjectId) return false;

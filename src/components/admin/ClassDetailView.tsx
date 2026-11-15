@@ -3,6 +3,7 @@ import { useApp } from '../../context/AppContext';
 import {getResourceDisplayName} from '../../utils/resourceDisplay';
 import { CANONICAL_ORGANIZATION_ID, organizationIdsMatch, isResourceVisibleForOrganization } from '../../utils/organizationUtils';
 import { acquireSubmitLock } from '../../utils/submitLock';
+import {excludedMetricTaskIds, isStudyRecordIncludedInMetrics, isTaskIncludedInMetrics} from '../../utils/taskMetricEligibility';
 import { 
   ArrowLeft, 
   Users, 
@@ -286,8 +287,11 @@ export const ClassDetailView: React.FC<ClassDetailViewProps> = ({ classId: initi
               const user = users.find((u) => u.id === student.userId);
 
               // Calculate tasks for this student
-              const sTasks = dailyTasks.filter((t) => t.studentId === student.id);
-              const sRecords = studyRecords.filter((r) => r.studentId === student.id);
+              const sTasks = dailyTasks.filter((t) => t.studentId === student.id && isTaskIncludedInMetrics(t));
+              const excludedTaskIds = excludedMetricTaskIds(dailyTasks.filter((task) => task.studentId === student.id));
+              const sRecords = studyRecords.filter((r) =>
+                r.studentId === student.id && isStudyRecordIncludedInMetrics(r, excludedTaskIds),
+              );
               const plannedQ = sTasks.reduce((s, t) => s + (t.targetQuestionCount || 0), 0);
               const actualQ = sRecords.reduce((s, r) => s + r.actualQuestionCount, 0);
               const rate = plannedQ > 0 ? Math.round((actualQ / plannedQ) * 100) : 0;
