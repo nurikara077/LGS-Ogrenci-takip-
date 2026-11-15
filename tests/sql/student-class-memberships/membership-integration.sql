@@ -28,6 +28,9 @@ DECLARE
   error_message text;
   assigned_task_id text;
   episode_count integer;
+  partial_result jsonb;
+  partial_batch_id uuid;
+  partial_task_id text;
   post_join_result jsonb;
   post_join_batch_id uuid;
   post_join_task_id text;
@@ -161,6 +164,82 @@ BEGIN
     RAISE EXCEPTION 'A later joiner must not receive the earlier class task.';
   END IF;
 
+  partial_result := public.create_class_tasks_atomic_for_students(
+    'admin-user', 'org-test', 'class-membership', 'teacher-test', 'subject-test',
+    'key-membership-partial',
+    '[{"subjectId":"subject-test","resourceId":"resource-test","resourceTopicId":"topic-test","taskDate":"2026-11-16","dueDate":"2026-11-23","taskType":"TOPIC_TARGET","startPage":50,"endPage":60}]'::jsonb,
+    ARRAY['student-membership-late']
+  );
+  IF partial_result->>'studentCount' <> '1'
+    OR partial_result->>'createdCount' <> '1'
+    OR partial_result->>'replayed' <> 'false' THEN
+    RAISE EXCEPTION 'Partial assignment must create only the selected recipient task: %', partial_result;
+  END IF;
+  partial_batch_id := (partial_result->>'classAssignmentBatchId')::uuid;
+  SELECT task.value->>'id'
+    INTO partial_task_id
+    FROM pg_catalog.jsonb_array_elements(partial_result->'tasks') AS task(value);
+  IF partial_task_id IS NULL
+    OR (SELECT count(*) FROM public.tasks WHERE class_assignment_batch_id = partial_batch_id) <> 1
+    OR NOT EXISTS (
+      SELECT 1
+        FROM public.tasks
+       WHERE id = partial_task_id
+         AND student_id = 'student-membership-late'
+         AND assignment_kind = 'CLASS'
+         AND class_assignment_batch_id = partial_batch_id
+    )
+    OR (SELECT count(*) FROM public.tasks WHERE id = assigned_task_id) <> 1 THEN
+    RAISE EXCEPTION 'Partial assignment changed an earlier task or wrote an invalid batch snapshot.';
+  END IF;
+  SELECT roster_snapshot
+    INTO roster
+    FROM public.class_task_assignment_batches
+   WHERE id = partial_batch_id;
+  IF pg_catalog.jsonb_array_length(roster) <> 1
+    OR roster->0->>'studentId' <> 'student-membership-late' THEN
+    RAISE EXCEPTION 'Partial batch snapshot must contain exactly the chosen recipient: %', roster;
+  END IF;
+
+  partial_result := public.create_class_tasks_atomic_for_students(
+    'admin-user', 'org-test', 'class-membership', 'teacher-test', 'subject-test',
+    'key-membership-partial',
+    '[{"subjectId":"subject-test","resourceId":"resource-test","resourceTopicId":"topic-test","taskDate":"2026-11-16","dueDate":"2026-11-23","taskType":"TOPIC_TARGET","startPage":50,"endPage":60}]'::jsonb,
+    ARRAY['student-membership-late']
+  );
+  IF partial_result->>'replayed' <> 'true'
+    OR (SELECT count(*) FROM public.class_task_assignment_batches
+         WHERE organization_id = 'org-test' AND idempotency_key = 'key-membership-partial') <> 1
+    OR (SELECT count(*) FROM public.tasks WHERE class_assignment_batch_id = partial_batch_id) <> 1 THEN
+    RAISE EXCEPTION 'Partial assignment replay must not duplicate tasks or batch rows: %', partial_result;
+  END IF;
+  BEGIN
+    PERFORM public.create_class_tasks_atomic_for_students(
+      'admin-user', 'org-test', 'class-membership', 'teacher-test', 'subject-test',
+      'key-membership-partial-duplicate',
+      '[{"subjectId":"subject-test","resourceId":"resource-test","resourceTopicId":"topic-test","taskDate":"2026-11-16","dueDate":"2026-11-23","taskType":"TOPIC_TARGET","startPage":50,"endPage":60}]'::jsonb,
+      ARRAY['student-membership-legacy', 'student-membership-late']
+    );
+    RAISE EXCEPTION 'Expected an existing recipient page conflict to reject the whole request.';
+  EXCEPTION WHEN OTHERS THEN
+    GET STACKED DIAGNOSTICS error_message = MESSAGE_TEXT;
+    IF error_message <> 'TASK_ASSIGNMENT_DUPLICATE' THEN
+      RAISE;
+    END IF;
+  END;
+  IF (SELECT count(*) FROM public.tasks
+       WHERE student_id IN ('student-membership-legacy', 'student-membership-late')
+         AND resource_id = 'resource-test'
+         AND start_page = 50
+         AND end_page = 60) <> 2
+    OR EXISTS (
+      SELECT 1 FROM public.class_task_assignment_requests
+       WHERE organization_id = 'org-test'
+         AND idempotency_key = 'key-membership-partial-duplicate'
+    ) THEN
+    RAISE EXCEPTION 'A mixed-eligibility request must not partially assign remaining students.';
+  END IF;
+
   post_join_result := public.create_class_tasks_atomic(
     'admin-user', 'org-test', 'class-membership', 'teacher-test', 'subject-test',
     'key-membership-after-join',
@@ -257,7 +336,7 @@ BEGIN
   ) THEN
     RAISE EXCEPTION 'Existing individual tasks must not be reclassified as class pre-join exemptions.';
   END IF;
-  RAISE NOTICE 'PASS: unknown legacy date, new enrollment, post-join assignment, individual task preservation, immutable snapshots, replay, later-join exemption, ADMIN audit, and task preservation.';
+  RAISE NOTICE 'PASS: unknown legacy date, new enrollment, partial recipient assignment, selected-recipient snapshot, duplicate rejection, idempotent replay, post-join assignment, later-join exemption, ADMIN audit, and task preservation.';
 END
 $test$;
 

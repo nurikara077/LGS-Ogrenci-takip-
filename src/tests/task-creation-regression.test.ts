@@ -165,20 +165,22 @@ describe('task creation regression contract', () => {
     expect(taskModal).toContain('<option value="INDEPENDENT">Özel Öğrenciler</option>');
     expect(taskModal).toContain('if (selectedClassId === \'INDEPENDENT\') return !studentOption.classId;');
     expect(taskModal).toContain('visibleStudents.map((studentOption) => studentOption.id)');
-    expect(taskModal).toContain('Ödev sınıftaki tüm uygun öğrencilere verilecek');
+    expect(taskModal).toContain('Ödev seçili ve uygun öğrencilere verilecek');
+    expect(taskModal).toContain('checked={requestedClassStudentIds.includes(studentOption.id) && !isLocked}');
     expect(taskModal).toContain('value={selectedStudentIds[0] || \'\'}');
     expect(taskModal).not.toContain('Tüm sınıfı seç');
     expect(taskModal).toContain('checked={isMakeupAssignment}');
     expect(taskModal).toContain('Sınıf dağıtımı yerine tek öğrenciye telafi ödevi ver');
     expect(taskModal).toContain("if (taskAssignmentMode === 'CLASS_ATOMIC')");
-    expect(taskModal).toContain('Sınıf seçilince ödev sınıfın tüm uygun öğrencilerine atomik olarak verilir.');
+    expect(taskModal).toContain('Sınıf öğrencilerini seçerek ödevi tüm seçili ve uygun öğrencilere tek atomik işlemle verin.');
     expect(taskModal).toContain('“Özel Öğrenciler” seçeneği sınıfa bağlı olmayan tekil öğrenciler içindir.');
   });
 
-  it('shows previously assigned topics dimmed without extra status labels', () => {
+  it('shows assigned topics dimmed and labels partially assigned topics', () => {
     expect(taskModal).toContain('findOverlappingHomeworkAssignment(');
     expect(taskModal).toContain('const hasPreviousTopicAssignment =');
     expect(taskModal).toContain("color: '#94a3b8', backgroundColor: '#f1f5f9'");
+    expect(taskModal).toContain('· Kısmi ödev verilmiştir');
     expect(taskModal).toContain('{topic.title}');
     expect(taskModal).not.toContain('Daha önce verildi');
     expect(taskModal).not.toContain('İlk kez verilecek');

@@ -59,6 +59,27 @@ describe('Supabase class task assignment request', () => {
     expect(request.data).not.toHaveProperty('studentIds');
   });
 
+  it('sends an explicit partial-recipient list through the same atomic batch request', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({
+      success: true,
+      data: {tasks: [task], studentCount: 1, createdCount: 1, replayed: false},
+    }), {status: 200, headers: {'Content-Type': 'application/json'}}));
+    vi.stubGlobal('fetch', fetchMock);
+
+    await supabaseDataStore.dailyTasks.createForClass!({
+      classId: 'class-1',
+      idempotencyKey: 'e'.repeat(64),
+      studentIds: ['student-1'],
+      assignments: [assignment],
+    });
+
+    const request = JSON.parse(fetchMock.mock.calls[0][1].body as string);
+    expect(request.data).toMatchObject({
+      assignments: [assignment],
+      studentIds: ['student-1'],
+    });
+  });
+
   it('reports non-JSON HTTP failures instead of masking status and content type', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('<html>timeout</html>', {
       status: 504,

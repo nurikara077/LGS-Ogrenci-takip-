@@ -1180,6 +1180,22 @@ export async function createSupabaseClassDailyTasks(
   if (idempotencyKey.length > 128) {
     throw new SupabaseDailyTaskError('idempotencyKey is invalid.', 400);
   }
+  let studentIds: string[] | undefined;
+  if (input.studentIds !== undefined) {
+    const rawStudentIds = input.studentIds;
+    if (!Array.isArray(rawStudentIds) || rawStudentIds.length < 1 || rawStudentIds.length > 100
+      || rawStudentIds.some((studentId: unknown) =>
+        typeof studentId !== 'string' || !studentId.trim()
+      )) {
+      throw new SupabaseDailyTaskError('studentIds must contain one to 100 student ids.', 400);
+    }
+    studentIds = [...new Set(rawStudentIds
+      .filter((studentId): studentId is string => typeof studentId === 'string')
+      .map((studentId) => studentId.trim()))].sort();
+    if (studentIds.length !== rawStudentIds.length) {
+      throw new SupabaseDailyTaskError('studentIds must not contain duplicates.', 400);
+    }
+  }
   const assignments = input.assignments.map((value) => {
     if (!isRecord(value)) throw new SupabaseDailyTaskError('Task assignment is invalid.', 400);
     const subjectId = requiredText(value.subjectId, 'subjectId');
@@ -1300,15 +1316,19 @@ export async function createSupabaseClassDailyTasks(
       throw new SupabaseDailyTaskError('Teacher is not authorized to use this resource.', 403);
     }
   }
-  const {data, error} = await supabase.rpc('create_class_tasks_atomic', {
-    p_actor_id: actor.id,
-    p_organization_id: actor.organizationId,
-    p_class_id: classId,
-    p_teacher_id: teacherId,
-    p_subject_id: assignments[0].subjectId,
-    p_idempotency_key: idempotencyKey,
-    p_assignments: assignments,
-  });
+  const {data, error} = await supabase.rpc(
+    studentIds ? 'create_class_tasks_atomic_for_students' : 'create_class_tasks_atomic',
+    {
+      p_actor_id: actor.id,
+      p_organization_id: actor.organizationId,
+      p_class_id: classId,
+      p_teacher_id: teacherId,
+      p_subject_id: assignments[0].subjectId,
+      p_idempotency_key: idempotencyKey,
+      p_assignments: assignments,
+      ...(studentIds ? {p_student_ids: studentIds} : {}),
+    },
+  );
   if (error) {
     const message = typeof error.message === 'string' ? error.message : '';
     const assignmentErrors: Record<string, {message: string; status: 400 | 403 | 404 | 409}> = {
@@ -1318,9 +1338,10 @@ export async function createSupabaseClassDailyTasks(
       TASK_ASSIGNMENT_NO_ACTIVE_STUDENTS: {message: 'The class has no active students to receive this task.', status: 409},
       TASK_ASSIGNMENT_DUPLICATE: {message: 'En az bir öğrenciye bu kaynaktan aynı veya çakışan sayfalar atanmış; yeni ödev oluşturulmadı.', status: 409},
       TASK_ASSIGNMENT_IDEMPOTENCY_CONFLICT: {message: 'This idempotency key was already used for a different task request.', status: 409},
-      TASK_ASSIGNMENT_RESOURCE_INVALID: {message: 'The selected resource is not available for the entire class.', status: 400},
+      TASK_ASSIGNMENT_RESOURCE_INVALID: {message: 'The selected resource is not available to the assignment recipients.', status: 400},
       TASK_ASSIGNMENT_TOPIC_INVALID: {message: 'The selected topic does not belong to the resource.', status: 400},
       TASK_ASSIGNMENT_SUBJECT_INVALID: {message: 'The selected subject is not active in the organization.', status: 400},
+      TASK_ASSIGNMENT_RECIPIENT_INVALID: {message: 'Seçilen öğrenciler artık bu sınıfın aktif üyeleri değil.', status: 400},
     };
     const knownError = Object.entries(assignmentErrors).find(([code]) => message.includes(code))?.[1];
     if (knownError) throw new SupabaseDailyTaskError(knownError.message, knownError.status);
