@@ -44,7 +44,15 @@ Run the following scripts in order in the same disposable database:
 2. `../../../supabase/migrations/202610250001_atomic_class_task_assignment.sql`
 3. `repair-fixture.sql`
 4. `../../../supabase/migrations/202611030002_general_class_task_repair.sql`
-5. `repair-integration.sql`
+5. `ALTER TABLE public.tasks DROP COLUMN assigned_date;`
+6. `../../../supabase/migrations/20261115093916_fix_general_class_task_repair_assigned_date_compat.sql`
+7. `assigned-date-compatibility.sql`
+8. `repair-integration.sql`
+
+Step 5 intentionally removes the fixture-only `assigned_date` column before
+installing the compatibility migration. This models the Production schema
+shape that exposed the preview-function failure. Run it only in the disposable
+test database.
 
 From the repository root, for example:
 
@@ -53,6 +61,9 @@ psql "$env:ATOMIC_TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -f tests/sql/atomic-assi
 psql "$env:ATOMIC_TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/202610250001_atomic_class_task_assignment.sql
 psql "$env:ATOMIC_TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -f tests/sql/class-task-repair/repair-fixture.sql
 psql "$env:ATOMIC_TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/202611030002_general_class_task_repair.sql
+psql "$env:ATOMIC_TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -c "ALTER TABLE public.tasks DROP COLUMN assigned_date"
+psql "$env:ATOMIC_TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20261115093916_fix_general_class_task_repair_assigned_date_compat.sql
+psql "$env:ATOMIC_TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -f tests/sql/class-task-repair/assigned-date-compatibility.sql
 psql "$env:ATOMIC_TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -f tests/sql/class-task-repair/repair-integration.sql
 ```
 
