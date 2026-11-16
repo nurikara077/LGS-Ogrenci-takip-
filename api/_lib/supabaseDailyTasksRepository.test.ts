@@ -1890,6 +1890,73 @@ describe('Supabase daily tasks repository', () => {
     }));
   });
 
+  it('routes a validated recipient subset to the partial atomic RPC', async () => {
+    db.classes = [{id: 'class-1', organization_id: 'org-1', is_active: true}];
+    db.subjects = [{id: 'subject-1', organization_id: 'org-1', is_active: true}];
+    db.teachers = [{
+      id: 'teacher-1',
+      organization_id: 'org-1',
+      user_id: 'teacher-user',
+      branch_subject_id: 'subject-1',
+      is_active: true,
+    }];
+    db.teacher_resource_assignments = [{
+      id: 'resource-assignment-1',
+      organization_id: 'org-1',
+      teacher_id: 'teacher-1',
+      resource_id: 'resource-1',
+      is_active: true,
+    }];
+    db.users = [{id: 'teacher-user', organization_id: 'org-1', role: 'TEACHER', is_active: true}];
+    rpcMock.mockResolvedValue({
+      data: {
+        tasks: [taskRow({student_id: 'student-2', resource_id: 'resource-1', start_page: 8, end_page: 29})],
+        studentCount: 1,
+        createdCount: 1,
+        replayed: false,
+      },
+      error: null,
+    });
+
+    await expect(createSupabaseClassDailyTasks('admin-user', {
+      classId: 'class-1',
+      teacherId: 'teacher-1',
+      idempotencyKey: 'p'.repeat(64),
+      studentIds: ['student-2'],
+      assignments: [{
+        subjectId: 'subject-1',
+        resourceId: 'resource-1',
+        taskDate: '2026-10-25',
+        taskType: 'TOPIC_TARGET',
+        startPage: 8,
+        endPage: 29,
+      }],
+    })).resolves.toMatchObject({studentCount: 1, createdCount: 1, replayed: false});
+
+    expect(rpcMock).toHaveBeenCalledWith(
+      'create_class_tasks_atomic_for_students',
+      expect.objectContaining({
+        p_class_id: 'class-1',
+        p_student_ids: ['student-2'],
+      }),
+    );
+  });
+
+  it('rejects duplicate recipient IDs before invoking Supabase', async () => {
+    await expect(createSupabaseClassDailyTasks('admin-user', {
+      classId: 'class-1',
+      idempotencyKey: 'q'.repeat(64),
+      studentIds: ['student-1', 'student-1'],
+      assignments: [{
+        subjectId: 'subject-1',
+        taskDate: '2026-10-25',
+        taskType: 'FREE_TASK',
+        description: 'Hafta sonu çalışması',
+      }],
+    })).rejects.toMatchObject({status: 400});
+    expect(rpcMock).not.toHaveBeenCalled();
+  });
+
   it('allows a teacher to use a resource assigned to the authorized class', async () => {
     actor('TEACHER', 'teacher-user');
     db.classes = [{id: 'class-1', organization_id: 'org-1', is_active: true}];

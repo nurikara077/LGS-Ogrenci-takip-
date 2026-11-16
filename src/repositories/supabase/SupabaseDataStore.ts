@@ -1164,6 +1164,7 @@ class SupabaseDailyTaskRepository
       idempotencyKey: input.idempotencyKey,
       data: {
         assignments: input.assignments.map((assignment) => dailyTaskWriteData(assignment)),
+        ...(input.studentIds ? {studentIds: input.studentIds} : {}),
       },
     });
     const result = extractOne(response);

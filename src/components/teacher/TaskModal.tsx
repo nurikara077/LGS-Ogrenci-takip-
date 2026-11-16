@@ -14,6 +14,7 @@ import {
 } from '../../utils/homeworkAssignmentHistory';
 import {createClassTaskIdempotencyKey} from '../../utils/classTaskIdempotency';
 import {resolveTaskAssignmentMode} from '../../utils/taskAssignmentMode';
+import {getClassTaskRecipientAvailability} from '../../utils/classTaskRecipients';
 
 interface TaskModalProps {
   isOpen: boolean;
@@ -124,6 +125,7 @@ export const TaskModal: React.FC<TaskModalProps> = ({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [selectedClassId, setSelectedClassId] = useState('');
   const [isMakeupAssignment, setIsMakeupAssignment] = useState(false);
+  const [selectedClassStudentIds, setSelectedClassStudentIds] = useState<string[] | null>(null);
   const [selectedStudentIds, setSelectedStudentIds] = useState<string[]>(
     selectedStudentId ? [selectedStudentId] : []
   );
@@ -181,6 +183,7 @@ export const TaskModal: React.FC<TaskModalProps> = ({
       setDescription(editTask.description || '');
     } else {
       setIsMakeupAssignment(false);
+      setSelectedClassStudentIds(null);
       setResourceTopicId('');
       setSecondResourceTopicId('');
       setDescription('');
@@ -259,6 +262,12 @@ export const TaskModal: React.FC<TaskModalProps> = ({
     if (!selectedClassId) return false;
     return studentOption.classId === selectedClassId;
   });
+  const classRosterStudentIds = selectedClassId && selectedClassId !== 'INDEPENDENT'
+    ? visibleStudents.map((studentOption) => studentOption.id)
+    : [];
+  const requestedClassStudentIds = selectedClassStudentIds === null
+    ? classRosterStudentIds
+    : classRosterStudentIds.filter((studentId) => selectedClassStudentIds.includes(studentId));
   const taskStudentIds = editTask
     ? [selectedStudentId]
     : selectedClassId === 'INDEPENDENT'
@@ -266,15 +275,17 @@ export const TaskModal: React.FC<TaskModalProps> = ({
       : selectedClassId && isMakeupAssignment
         ? selectedStudentIds.slice(0, 1)
       : selectedClassId
-        ? visibleStudents.map((studentOption) => studentOption.id)
+        ? requestedClassStudentIds
         : [];
   const taskStudentIdsKey = JSON.stringify(taskStudentIds);
   const taskAssignmentMode = resolveTaskAssignmentMode(selectedClassId, isMakeupAssignment, taskStudentIds.length);
   const pageLockClassId = !editTask && selectedClassId && selectedClassId !== 'INDEPENDENT' && !isMakeupAssignment
     ? selectedClassId
     : undefined;
-  const hasPageLockTarget = taskStudentIds.length > 0;
-  const pageLockScopeKey = `${pageLockClassId ?? ''}:${resourceId}:${taskStudentIdsKey}`;
+  const hasPageLockTarget = pageLockClassId
+    ? classRosterStudentIds.length > 0
+    : taskStudentIds.length > 0;
+  const pageLockScopeKey = `${pageLockClassId ?? ''}:${resourceId}:${pageLockClassId ? 'CLASS' : taskStudentIdsKey}`;
   const invalidateTaskPageLocks = (scopeKey: string) => {
     taskPageLocksCacheRef.current.delete(scopeKey);
     taskPageLocksInFlightRef.current.delete(scopeKey);
@@ -381,7 +392,9 @@ export const TaskModal: React.FC<TaskModalProps> = ({
     const lockedRanges = taskPageLocks
       .filter((lock) =>
         lock.taskId !== editTask?.id
-        && taskStudentIds.includes(lock.studentId)
+        && (pageLockClassId
+          ? classRosterStudentIds.includes(lock.studentId)
+          : taskStudentIds.includes(lock.studentId))
         && lock.resourceId === resourceId
         && lock.startPage <= topic.endPage
         && lock.endPage >= topic.startPage
@@ -402,22 +415,44 @@ export const TaskModal: React.FC<TaskModalProps> = ({
     }
 
     const segments: TopicPageSegment[] = [];
+    const addSegment = (startPage: number, endPage: number, lockedForIndividual: boolean) => {
+      const range = {startPage, endPage};
+      segments.push({
+        ...range,
+        isLocked: pageLockClassId
+          ? !getClassAvailability([range], classRosterStudentIds).hasAvailableStudents
+          : lockedForIndividual,
+      });
+    };
     let nextPage = topic.startPage;
     for (const range of mergedLockedRanges) {
       if (nextPage < range.startPage) {
-        segments.push({startPage: nextPage, endPage: range.startPage - 1, isLocked: false});
+        addSegment(nextPage, range.startPage - 1, false);
       }
-      segments.push({...range, isLocked: true});
+      addSegment(range.startPage, range.endPage, true);
       nextPage = range.endPage + 1;
     }
     if (nextPage <= topic.endPage) {
-      segments.push({startPage: nextPage, endPage: topic.endPage, isLocked: false});
+      addSegment(nextPage, topic.endPage, false);
     }
     return segments;
   };
+  const getClassAvailability = (
+    ranges: {startPage: number; endPage: number}[],
+    selectedStudentIds = taskStudentIds,
+  ) => getClassTaskRecipientAvailability({
+    studentIds: classRosterStudentIds,
+    selectedStudentIds,
+    locks: taskPageLocks,
+    resourceId,
+    ranges,
+    excludeTaskId: editTask?.id,
+  });
   const getOverlappingPageLocks = (startPageValue: number, endPageValue: number) => taskPageLocks.filter((lock) =>
     lock.taskId !== editTask?.id
-    && taskStudentIds.includes(lock.studentId)
+    && (pageLockClassId
+      ? classRosterStudentIds.includes(lock.studentId)
+      : taskStudentIds.includes(lock.studentId))
     && lock.resourceId === resourceId
     && startPageValue <= lock.endPage
     && endPageValue >= lock.startPage
@@ -440,11 +475,38 @@ export const TaskModal: React.FC<TaskModalProps> = ({
     && topic.endPage >= otherTopic.startPage);
   const selectedTopicHasHistory = Boolean(selectedTopic && hasPreviousTopicAssignment(selectedTopic));
   const secondTopicHasHistory = Boolean(secondSelectedTopic && hasPreviousTopicAssignment(secondSelectedTopic));
+  const classAssignmentAvailability = getClassAvailability(selectedTopicAssignments);
+  const classAssignmentStudentIds = classAssignmentAvailability.recipientStudentIds;
+  const selectedTopicRange = selectedTopicAssignments.find((assignment) =>
+    assignment.topic?.id === selectedTopic?.id
+  );
   const selectedTopicLockedStudents = selectedTopic
-    ? new Set(getOverlappingPageLocks(selectedTopic.startPage, selectedTopic.endPage).map((lock) => lock.studentId))
+    ? pageLockClassId
+      ? getClassAvailability(
+        selectedTopicRange
+          ? [{
+            startPage: selectedTopicRange.startPage ?? selectedTopic.startPage,
+            endPage: selectedTopicRange.endPage ?? selectedTopic.endPage,
+          }]
+          : [{startPage: selectedTopic.startPage, endPage: selectedTopic.endPage}],
+        classRosterStudentIds,
+      ).lockedStudentIds
+      : new Set(getOverlappingPageLocks(
+        selectedTopicRange?.startPage ?? selectedTopic.startPage,
+        selectedTopicRange?.endPage ?? selectedTopic.endPage,
+      ).map((lock) => lock.studentId))
     : new Set<string>();
   const secondTopicLockedStudents = secondSelectedTopic
-    ? new Set(getOverlappingPageLocks(secondSelectedTopic.startPage, secondSelectedTopic.endPage).map((lock) => lock.studentId))
+    ? pageLockClassId
+      ? getClassAvailability(
+        [{startPage: secondTopicPageRange?.startPage ?? secondSelectedTopic.startPage,
+          endPage: secondTopicPageRange?.endPage ?? secondSelectedTopic.endPage}],
+        classRosterStudentIds,
+      ).lockedStudentIds
+      : new Set(getOverlappingPageLocks(
+        secondTopicPageRange?.startPage ?? secondSelectedTopic.startPage,
+        secondTopicPageRange?.endPage ?? secondSelectedTopic.endPage,
+      ).map((lock) => lock.studentId))
     : new Set<string>();
   const classPageLockStudentCount = new Set(taskPageLocks.map((lock) => lock.studentId)).size;
 
@@ -595,6 +657,10 @@ export const TaskModal: React.FC<TaskModalProps> = ({
       setErrorMessage('Tekil ödev yalnızca sınıfa bağlı olmayan özel öğrenciye verilebilir. Sınıf öğrencisine tek başına ödev verilemez.');
       return;
     }
+    if (!editTask && taskAssignmentMode === 'CLASS_ATOMIC' && classAssignmentStudentIds.length === 0) {
+      setErrorMessage('Seçilen konu ve sayfalar için en az bir uygun öğrenci seçin.');
+      return;
+    }
     if (!editTask && selectedClassId && selectedClassId !== 'INDEPENDENT' && taskStudentIds.some((studentId) =>
       studentProfiles.find((student) => student.id === studentId)?.classId !== selectedClassId
     )) {
@@ -615,11 +681,8 @@ export const TaskModal: React.FC<TaskModalProps> = ({
       const lockedStudentIds = new Set(rangesToAssign.flatMap((range) =>
         getOverlappingPageLocks(range.startPage, range.endPage).map((lock) => lock.studentId)
       ));
-      if (lockedStudentIds.size > 0) {
-        const isClassAssignment = Boolean(selectedClassId && selectedClassId !== 'INDEPENDENT' && !isMakeupAssignment);
-        setErrorMessage(isClassAssignment
-          ? `${lockedStudentIds.size} / ${taskStudentIds.length} aktif öğrencide seçilen sayfalar daha önce atanmış. Sınıfın yalnızca bir kısmına ödev verilemeyeceği için tüm atama engellendi.`
-          : 'Bu öğrenciye seçilen sayfalar daha önce atanmış. Farklı bir konu seçin.');
+      if (lockedStudentIds.size > 0 && taskAssignmentMode !== 'CLASS_ATOMIC') {
+        setErrorMessage('Bu öğrenciye seçilen sayfalar daha önce atanmış. Farklı bir konu seçin.');
         return;
       }
       if (selectedTopicAssignments.some((assignment, index) =>
@@ -636,7 +699,7 @@ export const TaskModal: React.FC<TaskModalProps> = ({
       resourceId
       && currentUser.role === 'TEACHER'
       && teacherLibraryAccess
-      && taskStudentIds.some((studentId) =>
+      && (taskAssignmentMode === 'CLASS_ATOMIC' ? classAssignmentStudentIds : taskStudentIds).some((studentId) =>
         !canTeacherAssignResourceToStudent(teacherLibraryAccess, resourceId, studentId)
       )
     ) {
@@ -687,10 +750,12 @@ export const TaskModal: React.FC<TaskModalProps> = ({
             currentUser.id,
             selectedClassId,
             assignments,
+            classAssignmentStudentIds,
           );
           const result = await createClassDailyTasks({
             classId: selectedClassId,
             idempotencyKey,
+            studentIds: classAssignmentStudentIds,
             assignments,
           });
           invalidateTaskPageLocks(pageLockScopeKeyAtSubmit);
@@ -853,7 +918,7 @@ export const TaskModal: React.FC<TaskModalProps> = ({
                 {!editTask && isMakeupAssignment
                   ? `${studentUser?.fullName || 'Öğrenci seçilmedi'} · Telafi`
                   : !editTask && selectedClassId && selectedClassId !== 'INDEPENDENT'
-                  ? `${classes.find((classItem) => classItem.id === selectedClassId)?.name || 'Sınıf'} (${taskStudentIds.length} öğrenci)`
+                  ? `${classes.find((classItem) => classItem.id === selectedClassId)?.name || 'Sınıf'} (${classAssignmentStudentIds.length} öğrenci)`
                   : !editTask && selectedClassId === 'INDEPENDENT'
                     ? studentUser?.fullName || 'Özel öğrenci seçilmedi'
                     : studentUser?.fullName || 'Seçilmedi'}
@@ -910,7 +975,7 @@ export const TaskModal: React.FC<TaskModalProps> = ({
             <div>
               <label className="block text-xs font-semibold text-slate-700 mb-1">Ödev Hedefi</label>
               <p className="text-[11px] text-slate-500 mb-2">
-                Sınıf seçilince ödev sınıfın tüm uygun öğrencilerine atomik olarak verilir. Gerekirse “telafi” seçeneğiyle sınıftan tek öğrenciye ayrı bir ödev verilebilir.
+                Sınıf öğrencilerini seçerek ödevi tüm seçili ve uygun öğrencilere tek atomik işlemle verin. Gerekirse “telafi” seçeneğiyle tek öğrenciye ayrı bir ödev verilebilir.
                 “Özel Öğrenciler” seçeneği sınıfa bağlı olmayan tekil öğrenciler içindir.
               </p>
               <select
@@ -918,6 +983,7 @@ export const TaskModal: React.FC<TaskModalProps> = ({
                 onChange={(event) => {
                   setSelectedClassId(event.target.value);
                   setIsMakeupAssignment(false);
+                  setSelectedClassStudentIds(null);
                   setSelectedStudentIds([]);
                   setResourceTopicId('');
                   setSecondResourceTopicId('');
@@ -942,6 +1008,7 @@ export const TaskModal: React.FC<TaskModalProps> = ({
                     checked={isMakeupAssignment}
                     onChange={(event) => {
                       setIsMakeupAssignment(event.target.checked);
+                      setSelectedClassStudentIds(null);
                       setSelectedStudentIds([]);
                     }}
                     disabled={isSubmitting}
@@ -969,15 +1036,35 @@ export const TaskModal: React.FC<TaskModalProps> = ({
                   <span className="text-xs font-bold text-slate-800">
                     {isMakeupAssignment
                       ? 'Telafi ödevi yalnızca seçilen öğrenciye verilir.'
-                      : `Ödev sınıftaki tüm uygun öğrencilere verilecek (${visibleStudents.length})`}
+                      : `Ödev seçili ve uygun öğrencilere verilecek (${classAssignmentStudentIds.length}/${visibleStudents.length})`}
                   </span>
                 </div>
                 {!isMakeupAssignment && <div className="space-y-1.5 max-h-40 overflow-y-auto">
                   {visibleStudents.map((studentOption) => {
                     const user = users.find((item) => item.id === studentOption.userId);
-                    return <div key={studentOption.id} className="p-2 bg-white rounded-lg border border-slate-200 text-xs">
-                      {user?.fullName || studentOption.id}
-                    </div>;
+                    const isLocked = classAssignmentAvailability.lockedStudentIds.has(studentOption.id);
+                    return <label
+                      key={studentOption.id}
+                      className={`flex items-start gap-2 p-2 rounded-lg border text-xs ${
+                        isLocked ? 'bg-slate-100 border-slate-200 text-slate-400' : 'bg-white border-slate-200'
+                      }`}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={requestedClassStudentIds.includes(studentOption.id) && !isLocked}
+                        onChange={(event) => {
+                          const nextStudentIds = new Set(requestedClassStudentIds);
+                          if (event.target.checked) nextStudentIds.add(studentOption.id);
+                          else nextStudentIds.delete(studentOption.id);
+                          setSelectedClassStudentIds([...nextStudentIds]);
+                        }}
+                        disabled={isSubmitting || isLocked}
+                      />
+                      <span>
+                        {user?.fullName || studentOption.id}
+                        {isLocked && <span className="block text-[10px]">Seçilen sayfalar bu öğrenciye daha önce atanmış</span>}
+                      </span>
+                    </label>;
                   })}
                   {visibleStudents.length === 0 && (
                     <p className="text-xs text-slate-500">Bu kapsamda yetkili öğrenci bulunmuyor.</p>
@@ -1132,7 +1219,13 @@ export const TaskModal: React.FC<TaskModalProps> = ({
                 <option value="">Konu seçin...</option>
                 {filteredTopics.map((topic) => {
                   const segments = getTopicPageSegments(topic);
+                  const classAvailability = pageLockClassId
+                    ? getClassAvailability([{startPage: topic.startPage, endPage: topic.endPage}], classRosterStudentIds)
+                    : undefined;
                   const hasPreviousAssignment = segments.every((segment) => segment.isLocked);
+                  const hasPartialAssignment = classAvailability
+                    ? classAvailability.hasPreviousAssignments
+                    : segments.some((segment) => segment.isLocked);
                   const overlapsSecondTopic = overlapsOtherSelectedTopic(topic, secondSelectedTopic);
                   const isTopicLocked = hasPreviousAssignment || overlapsSecondTopic;
                   return (
@@ -1144,7 +1237,7 @@ export const TaskModal: React.FC<TaskModalProps> = ({
                         ? {color: '#94a3b8', backgroundColor: '#f1f5f9'}
                         : undefined}
                     >
-                      {topic.title}{!hasPreviousAssignment && segments.some((segment) => segment.isLocked) ? ' · kısmen atanmış' : ''}
+                      {topic.title}{hasPartialAssignment ? ' · Kısmi ödev verilmiştir' : hasPreviousAssignment ? ' · daha önce atanmış' : ''}
                     </option>
                   );
                 })}
@@ -1181,7 +1274,14 @@ export const TaskModal: React.FC<TaskModalProps> = ({
                             ? {color: '#94a3b8', backgroundColor: '#f1f5f9'}
                             : undefined}
                         >
-                          Sayfa {segment.startPage}–{segment.endPage}{segment.isLocked ? ' · daha önce atanmış' : ''}
+                          Sayfa {segment.startPage}–{segment.endPage}{segment.isLocked
+                            ? ' · daha önce atanmış'
+                            : pageLockClassId && getClassAvailability(
+                              [{startPage: segment.startPage, endPage: segment.endPage}],
+                              classRosterStudentIds,
+                            ).hasPreviousAssignments
+                              ? ' · Kısmi ödev verilmiştir'
+                              : ''}
                         </option>
                       );
                     })}
@@ -1198,8 +1298,8 @@ export const TaskModal: React.FC<TaskModalProps> = ({
                 && taskPageLocksResultScopeKey === pageLockScopeKey
                 && classPageLockStudentCount > 0 && (
                   <p role="status" className="p-2.5 bg-amber-50 border border-amber-200 rounded-lg text-xs text-amber-900">
-                    Bu kaynakta {classPageLockStudentCount}/{taskStudentIds.length} aktif öğrencinin önceki sayfa atamaları var.
-                    Çakışan konular tüm sınıf için kilitlidir; kısmi dağıtım yapılmaz.
+                    Bu kaynakta {classPageLockStudentCount}/{classRosterStudentIds.length} öğrencinin önceki sayfa atamaları var.
+                    Aynı sayfaları daha önce alan öğrenciler yeni dağıtımdan çıkarılır; kalan seçili öğrenciler atomik olarak alır.
                   </p>
                 )}
               {currentPageLocksFailed && (
@@ -1223,11 +1323,15 @@ export const TaskModal: React.FC<TaskModalProps> = ({
                   {selectedTopicHasHistory ? (
                     <p role="alert" className="text-xs mt-1">
                       {selectedClassId && selectedClassId !== 'INDEPENDENT'
-                        ? `${selectedTopicLockedStudents.size} / ${taskStudentIds.length} aktif öğrencide bu sayfalar daha önce atanmış. Kısmi sınıf ataması yapılmayacak; tüm işlem engellendi.`
+                        ? 'Bu konu seçilen sayfalarla sınıftaki tüm öğrencilere daha önce atanmış; yeni ödev oluşturulamaz.'
                         : 'Bu öğrenciye bu sayfalar daha önce atanmış; yeniden seçilemez.'}
                     </p>
                   ) : (
-                    <p className="text-xs mt-1">Seçilen konunun tüm sayfaları ödeve otomatik eklenir.</p>
+                    <p className="text-xs mt-1">
+                      {pageLockClassId && selectedTopicLockedStudents.size > 0
+                        ? `Bu sayfalar ${selectedTopicLockedStudents.size}/${classRosterStudentIds.length} öğrenciye daha önce atanmış; bu öğrenciler yeni dağıtımdan çıkarılır.`
+                        : 'Seçilen konunun tüm sayfaları ödeve otomatik eklenir.'}
+                    </p>
                   )}
                 </div>
               ) : legacyTopiclessEdit ? (
@@ -1266,7 +1370,13 @@ export const TaskModal: React.FC<TaskModalProps> = ({
                       .filter((topic) => topic.id !== resourceTopicId)
                       .map((topic) => {
                         const segments = getTopicPageSegments(topic);
+                        const classAvailability = pageLockClassId
+                          ? getClassAvailability([{startPage: topic.startPage, endPage: topic.endPage}], classRosterStudentIds)
+                          : undefined;
                         const hasPreviousAssignment = segments.every((segment) => segment.isLocked);
+                        const hasPartialAssignment = classAvailability
+                          ? classAvailability.hasPreviousAssignments
+                          : segments.some((segment) => segment.isLocked);
                         const overlapsFirstTopic = overlapsOtherSelectedTopic(topic, selectedTopic);
                         const isTopicLocked = hasPreviousAssignment || overlapsFirstTopic;
                         return (
@@ -1278,7 +1388,7 @@ export const TaskModal: React.FC<TaskModalProps> = ({
                               ? {color: '#94a3b8', backgroundColor: '#f1f5f9'}
                               : undefined}
                           >
-                            {topic.title}{!hasPreviousAssignment && segments.some((segment) => segment.isLocked) ? ' · kısmen atanmış' : ''}
+                            {topic.title}{hasPartialAssignment ? ' · Kısmi ödev verilmiştir' : hasPreviousAssignment ? ' · daha önce atanmış' : ''}
                           </option>
                         );
                       })}
@@ -1311,7 +1421,14 @@ export const TaskModal: React.FC<TaskModalProps> = ({
                                 ? {color: '#94a3b8', backgroundColor: '#f1f5f9'}
                                 : undefined}
                             >
-                              Sayfa {segment.startPage}–{segment.endPage}{segment.isLocked ? ' · daha önce atanmış' : ''}
+                              Sayfa {segment.startPage}–{segment.endPage}{segment.isLocked
+                                ? ' · daha önce atanmış'
+                                : pageLockClassId && getClassAvailability(
+                                  [{startPage: segment.startPage, endPage: segment.endPage}],
+                                  classRosterStudentIds,
+                                ).hasPreviousAssignments
+                                  ? ' · Kısmi ödev verilmiştir'
+                                  : ''}
                             </option>
                           );
                         })}

@@ -133,6 +133,7 @@ export interface IWeeklyPlanRepository extends IRepository<WeeklyPlan> {
 export type ClassDailyTaskAssignmentInput = {
   classId: string;
   idempotencyKey: string;
+  studentIds?: string[];
   assignments: Array<Pick<
     DailyTask,
     | 'teacherId'

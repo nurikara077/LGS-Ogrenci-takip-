@@ -12,18 +12,26 @@ const resourceAuthorizationMigration = readFileSync(
   resolve(process.cwd(), 'supabase/migrations/202610310001_class_resource_batch_authorization.sql'),
   'utf8',
 );
+const membershipMigration = readFileSync(
+  resolve(process.cwd(), 'supabase/migrations/202611140001_student_class_memberships.sql'),
+  'utf8',
+);
+const partialRecipientMigration = readFileSync(
+  resolve(process.cwd(), 'supabase/migrations/20261115193130_partial_class_task_recipients.sql'),
+  'utf8',
+);
 
 describe('atomic class task assignment contract', () => {
-  it('sends a class assignment in one request without client-selected student ids', () => {
+  it('sends selected class recipients in the atomic request without individual task writes', () => {
     const classBranchStart = taskModal.indexOf("if (taskAssignmentMode === 'CLASS_ATOMIC')");
     const individualBranchStart = taskModal.indexOf('const alreadyAssigned:', classBranchStart);
     const classBranch = taskModal.slice(classBranchStart, individualBranchStart);
 
     expect(classBranch).toContain('await createClassDailyTasks({');
     expect(classBranch).toContain('classId: selectedClassId');
+    expect(classBranch).toContain('studentIds: classAssignmentStudentIds');
     expect(classBranch).toContain('idempotencyKey');
     expect(classBranch).toContain('${result.studentCount}/${result.studentCount}');
-    expect(classBranch).not.toContain('studentIds:');
     expect(classBranch).not.toContain('addDailyTask(');
     expect(classBranch).not.toContain('runLimited(');
     expect(taskModal.slice(individualBranchStart)).toContain('await addDailyTask({');
@@ -39,9 +47,9 @@ describe('atomic class task assignment contract', () => {
     expect(historyLoader).toContain('dataStore.dailyTasks.getAssignedPageLocks(studentIds, resourceId, classId)');
     expect(historyLoader).not.toContain('canWriteScopedCollections');
     expect(historyLoader).not.toContain('scopedBootstrapState');
-    expect(taskModal).toContain('const hasPageLockTarget = taskStudentIds.length > 0;');
+    expect(taskModal).toContain('const hasPageLockTarget = pageLockClassId');
     expect(taskModal).toContain('getTaskPageLocksRef.current(pageLockClassId ? [] : taskStudentIds, resourceId, pageLockClassId)');
-    expect(taskModal).toContain('const hasPageLockTarget = taskStudentIds.length > 0;');
+    expect(taskModal).toContain('const hasPageLockTarget = pageLockClassId');
     expect(taskModal).toContain('taskPageLocksCacheRef.current.has(pageLockScopeKey)');
     expect(taskModal).toContain('taskPageLocksInFlightRef.current.get(pageLockScopeKey)');
     expect(taskModal).toContain('invalidateTaskPageLocks(pageLockScopeKeyAtSubmit)');
@@ -55,6 +63,29 @@ describe('atomic class task assignment contract', () => {
     expect(taskModal).toContain("setTaskPageLocksStatus('loaded')");
     expect(taskModal).toContain('disabled={isSubmitting || filteredTopics.length === 0 || !pageLocksReady}');
     expect(taskModal).toContain('disabled={isSubmitting || (Boolean(resourceId && hasPageLockTarget) && !pageLocksReady)}');
+  });
+
+  it('filters assigned students from one atomic partial batch and preserves recipient snapshots', () => {
+    expect(taskModal).toContain('studentIds: classAssignmentStudentIds');
+    expect(taskModal).toContain('disabled={isSubmitting || isLocked}');
+    expect(taskModal).toContain('· Kısmi ödev verilmiştir');
+    expect(taskModal).toContain('disabled={isTopicLocked}');
+    expect(taskModal).toContain("color: '#94a3b8', backgroundColor: '#f1f5f9'");
+    expect(partialRecipientMigration).toContain('p_student_ids text[]');
+    expect(partialRecipientMigration).toContain('students.id::text = ANY(v_sorted_student_ids)');
+    expect(partialRecipientMigration).toContain('studentIds');
+    expect(partialRecipientMigration).toContain('pg_catalog.to_jsonb(v_sorted_student_ids)');
+    expect(partialRecipientMigration).toContain('create_class_tasks_atomic_for_students_legacy');
+    expect(partialRecipientMigration).toContain('v_wrapper_replacement');
+    expect(membershipMigration).toContain('class_task_assignment_batches');
+    expect(partialRecipientMigration).toContain('TASK_ASSIGNMENT_RECIPIENT_INVALID');
+  });
+
+  it('keeps individual and makeup page locks disabled and rejects repeat assignments', () => {
+    expect(taskModal).toContain(': taskStudentIds.includes(lock.studentId)');
+    expect(taskModal).toContain('disabled={segment.isLocked}');
+    expect(taskModal).toContain("if (lockedStudentIds.size > 0 && taskAssignmentMode !== 'CLASS_ATOMIC')");
+    expect(taskModal).toContain("assignmentKind: taskAssignmentMode === 'MAKEUP' ? 'MAKEUP' : 'INDIVIDUAL'");
   });
 
   it('checks previous class assignments by class and page range in the atomic write', () => {

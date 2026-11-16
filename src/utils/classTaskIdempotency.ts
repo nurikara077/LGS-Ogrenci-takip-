@@ -4,10 +4,12 @@ export async function createClassTaskIdempotencyKey(
   userId: string,
   classId: string,
   assignments: ClassDailyTaskAssignmentInput['assignments'],
+  studentIds: string[],
 ): Promise<string> {
   const canonicalRequest = JSON.stringify({
     userId,
     classId,
+    studentIds: [...new Set(studentIds)].sort(),
     assignments: assignments.map((assignment) => ({
       teacherId: assignment.teacherId,
       subjectId: assignment.subjectId,
