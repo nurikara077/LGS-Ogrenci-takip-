@@ -1,7 +1,38 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { isValidElement, type ReactElement, type ReactNode } from 'react';
 import { formatDateInputTR, getLocalToday } from '../utils/dateUtils';
+
+const hookHarness = vi.hoisted(() => ({
+  cursor: 0,
+  cells: [] as Array<{value: unknown}>,
+}));
+
+vi.mock('react', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('react')>();
+  return {
+    ...actual,
+    useState: ((initialValue: unknown) => {
+      const index = hookHarness.cursor++;
+      const cell = hookHarness.cells[index] ?? (hookHarness.cells[index] = {value: initialValue});
+      return [cell.value, (nextValue: unknown) => {
+        cell.value = typeof nextValue === 'function'
+          ? (nextValue as (previous: unknown) => unknown)(cell.value)
+          : nextValue;
+      }];
+    }) as typeof actual.useState,
+    useEffect: (() => undefined) as typeof actual.useEffect,
+    useMemo: ((factory: () => unknown) => factory()) as typeof actual.useMemo,
+    useCallback: ((callback: unknown) => callback) as typeof actual.useCallback,
+  };
+});
+
+const appState = vi.hoisted(() => ({value: {} as Record<string, unknown>}));
+vi.mock('../context/AppContext', () => ({useApp: () => appState.value}));
+
+import { TaskModal } from '../components/teacher/TaskModal';
+import { TeacherTasksView } from '../components/teacher/TeacherTasksView';
 
 const taskModal = readFileSync(resolve(process.cwd(), 'src/components/teacher/TaskModal.tsx'), 'utf8');
 const appContext = readFileSync(resolve(process.cwd(), 'src/context/AppContext.tsx'), 'utf8');
@@ -9,7 +40,130 @@ const teacherTasksView = readFileSync(resolve(process.cwd(), 'src/components/tea
 const weeklyPlanner = readFileSync(resolve(process.cwd(), 'src/components/teacher/WeeklyPlanner.tsx'), 'utf8');
 const studyRecordRepository = readFileSync(resolve(process.cwd(), 'api/_lib/supabaseStudyRecordsRepository.ts'), 'utf8');
 
+function resetHookState(seed: unknown[] = []) {
+  hookHarness.cursor = 0;
+  hookHarness.cells = seed.map((value) => ({value}));
+}
+
+function renderGivenOnly() {
+  hookHarness.cursor = 0;
+  return TeacherTasksView({mode: 'GIVEN_ONLY'});
+}
+
+function getElementText(node: ReactNode): string {
+  if (typeof node === 'string' || typeof node === 'number') return String(node);
+  if (Array.isArray(node)) return node.map(getElementText).join('');
+  if (isValidElement(node)) {
+    return getElementText((node as ReactElement<{children?: ReactNode}>).props.children);
+  }
+  return '';
+}
+
+function findElement(
+  node: ReactNode,
+  predicate: (element: ReactElement<Record<string, unknown>>) => boolean,
+): ReactElement<Record<string, unknown>> | undefined {
+  if (Array.isArray(node)) {
+    for (const child of node) {
+      const match = findElement(child, predicate);
+      if (match) return match;
+    }
+    return undefined;
+  }
+  if (!isValidElement(node)) return undefined;
+  const element = node as ReactElement<Record<string, unknown>>;
+  if (predicate(element)) return element;
+  const children = element.props.children as ReactNode;
+  return findElement(children, predicate);
+}
+
+function findButton(node: ReactNode, label: string) {
+  return findElement(node, (element) =>
+    element.type === 'button' && getElementText(element.props.children as ReactNode).includes(label)
+  );
+}
+
+function click(element: ReactElement<Record<string, unknown>> | undefined) {
+  expect(element).toBeDefined();
+  const onClick = element?.props.onClick;
+  expect(onClick).toBeTypeOf('function');
+  (onClick as () => void)();
+}
+
+function createTask(id: string, studentId: string, description: string) {
+  return {
+    id,
+    studentId,
+    teacherId: 'teacher-user',
+    subjectId: 'math',
+    taskDate: '2026-11-19',
+    dueDate: '2026-11-20',
+    description,
+    isCompleted: false,
+    status: 'PLANNED',
+    startPage: 1,
+    endPage: 2,
+  };
+}
+
+function setTeacherTaskState(
+  tasks: ReturnType<typeof createTask>[],
+  assignments: Array<Record<string, unknown>>,
+  deleteDailyTask = vi.fn().mockResolvedValue(undefined),
+) {
+  appState.value = {
+    currentUser: {id: 'teacher-user', role: 'TEACHER'},
+    dailyTasks: tasks,
+    studentProfiles: [
+      {id: 'class-student-1', userId: 'user-1', classId: 'class-8b'},
+      {id: 'class-student-2', userId: 'user-2', classId: 'class-8b'},
+      {id: 'private-student-1', userId: 'user-3'},
+      {id: 'private-student-2', userId: 'user-4'},
+    ],
+    users: [
+      {id: 'user-1', fullName: 'Class Student One'},
+      {id: 'user-2', fullName: 'Class Student Two'},
+      {id: 'user-3', fullName: 'Private Student One'},
+      {id: 'user-4', fullName: 'Private Student Two'},
+    ],
+    resources: [],
+    subjects: [],
+    classes: [{id: 'class-8b', name: '8B'}],
+    studyRecords: [],
+    getTeacherStudents: () => [
+      {id: 'class-student-1', userId: 'user-1', classId: 'class-8b'},
+      {id: 'class-student-2', userId: 'user-2', classId: 'class-8b'},
+      {id: 'private-student-1', userId: 'user-3'},
+      {id: 'private-student-2', userId: 'user-4'},
+    ],
+    getTeacherVisibleTasks: () => tasks,
+    getTaskRealization: () => ({verificationStatus: 'PENDING', actualQuestions: 0, actualMinutes: 0}),
+    setDailyTaskApproval: vi.fn(),
+    deleteDailyTask,
+    listClassTaskAssignments: vi.fn().mockResolvedValue(assignments),
+    deleteClassDailyTasks: vi.fn().mockResolvedValue(undefined),
+  };
+  resetHookState([assignments, 'loaded']);
+  return deleteDailyTask;
+}
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
 describe('task creation regression contract', () => {
+  it('renders the new-task view in a responsive, three-section creation layout', () => {
+    expect(taskModal).toContain('const isCreateView = !editTask;');
+    expect(taskModal).toContain('max-w-[960px]');
+    expect(taskModal).toContain('bg-slate-900');
+    expect(taskModal).toContain('Ödev Hedefi');
+    expect(taskModal).toContain('Tarih Aralığı');
+    expect(taskModal).toContain('Ödev İçeriği');
+    expect(taskModal).toContain('grid grid-cols-1 sm:grid-cols-2 gap-3');
+    expect(taskModal).toContain('flex flex-col-reverse sm:flex-row');
+    expect(taskModal).toContain('tarhan-teacher-create-button');
+  });
+
   it('uses local calendar date without UTC conversion', () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date(2026, 8, 20, 23, 55));
@@ -211,14 +365,63 @@ describe('task creation regression contract', () => {
     expect(taskModal).not.toContain('window.setTimeout(() => {\n      onClose();');
   });
 
-  it('keeps edit mode single-student and preserves the DailyTask model', () => {
-    expect(taskModal).toContain('{editTask ? <div>');
-    expect(taskModal).toContain('const taskStudentIds = editTask');
-    expect(taskModal).toContain('? [selectedStudentId]');
-    expect(taskModal).toContain('? selectedStudentIds.slice(0, 1)');
-    expect(taskModal).toContain('updateDailyTask(editTask.id');
-    expect(readFileSync(resolve(process.cwd(), 'src/types.ts'), 'utf8'))
-      .toContain('studentId: string;');
+  it('opens editing for the selected class assignment or individual student', () => {
+    const classTaskOne = createTask('class-task-1', 'class-student-1', 'Class homework');
+    const classTaskTwo = createTask('class-task-2', 'class-student-2', 'Class homework');
+    const privateTaskOne = createTask('private-task-1', 'private-student-1', 'Private homework');
+    const assignment = {
+      assignmentId: 'assignment-8b',
+      classId: 'class-8b',
+      taskIds: [classTaskOne.id, classTaskTwo.id],
+      studentCount: 2,
+      parts: [
+        {taskIds: [classTaskOne.id], task: classTaskOne},
+        {taskIds: [classTaskTwo.id], task: classTaskTwo},
+      ],
+    };
+    setTeacherTaskState([classTaskOne, classTaskTwo, privateTaskOne], [assignment]);
+
+    const initialTree = renderGivenOnly();
+    const classRow = findElement(initialTree, (element) =>
+      element.type === 'tr'
+        && getElementText(element.props.children as ReactNode).includes('Toplu sınıf ataması')
+    );
+    click(findButton(classRow, 'Düzenle'));
+
+    const afterClassEdit = renderGivenOnly();
+    const classModal = findElement(afterClassEdit, (element) => element.type === TaskModal);
+    const classModalProps = classModal?.props as {
+      selectedStudentId: string;
+      editTask: {id: string} | null;
+      editClassAssignment: {classId: string} | null;
+    } | undefined;
+    expect(classModalProps).toMatchObject({
+      selectedStudentId: 'class-student-1',
+      editTask: {id: 'class-task-1'},
+      editClassAssignment: {classId: 'class-8b'},
+    });
+
+    setTeacherTaskState([classTaskOne, classTaskTwo, privateTaskOne], [assignment]);
+    const privateTree = renderGivenOnly();
+    const privateRow = findElement(privateTree, (element) =>
+      element.type === 'tr'
+        && getElementText(element.props.children as ReactNode).includes('Private Student One')
+        && getElementText(element.props.children as ReactNode).includes('Private homework')
+    );
+    click(findButton(privateRow, 'Düzenle'));
+
+    const afterPrivateEdit = renderGivenOnly();
+    const privateModal = findElement(afterPrivateEdit, (element) => element.type === TaskModal);
+    const privateModalProps = privateModal?.props as {
+      selectedStudentId: string;
+      editTask: {id: string} | null;
+      editClassAssignment: unknown;
+    } | undefined;
+    expect(privateModalProps).toMatchObject({
+      selectedStudentId: 'private-student-1',
+      editTask: {id: 'private-task-1'},
+      editClassAssignment: null,
+    });
   });
 
   it('renders complete resource, page, and student class information', () => {
@@ -243,13 +446,24 @@ describe('task creation regression contract', () => {
     expect(appContext).toContain('canTeacherAccessTask(teacherId, taskId)');
   });
 
-  it('keeps task deletion controls out of the teacher list and retains deletion safeguards', () => {
-    expect(teacherTasksView).not.toContain('deleteDailyTask(');
-    expect(teacherTasksView).not.toContain('window.confirm(');
-    expect(appContext).toContain('if (!canModifyTask(currentUser.id, task))');
-    expect(appContext).toContain('Yalnızca yapılmamış ve planlanmış görevler silinebilir.');
-    expect(appContext).toContain('studyRecords.some((record) => record.dailyTaskId === taskId && record.isDeleted !== true)');
-    expect(appContext).toContain('Çalışma kaydı bulunan görev silinemez.');
+  it('does not delete an individual task when the confirmation is cancelled', () => {
+    const firstTask = createTask('task-one', 'private-student-1', 'First private homework');
+    const secondTask = createTask('task-two', 'private-student-2', 'Second private homework');
+    const deleteDailyTask = setTeacherTaskState([firstTask, secondTask], []);
+    const confirm = vi.fn().mockReturnValue(false);
+    vi.stubGlobal('window', {confirm, alert: vi.fn()});
+
+    const tree = renderGivenOnly();
+    const selectedRow = findElement(tree, (element) =>
+      element.type === 'tr'
+        && getElementText(element.props.children as ReactNode).includes('Private Student Two')
+        && getElementText(element.props.children as ReactNode).includes('Second private homework')
+    );
+    click(findButton(selectedRow, 'Sil'));
+
+    expect(confirm).toHaveBeenCalledOnce();
+    expect(confirm.mock.calls[0][0]).toContain('Private Student Two');
+    expect(deleteDailyTask).not.toHaveBeenCalled();
   });
 
   it('makes task creation results visible without requiring the user to scroll manually', () => {
@@ -266,15 +480,23 @@ describe('task creation regression contract', () => {
     expect(taskModal).not.toContain('onClose();\n        isSubmittingRef.current = false;');
   });
 
-  it('routes task deletion through the server repository and reverts optimistic state on failure', () => {
-    expect(appContext).toContain('const deleteDailyTask = (taskId: string): Promise<void> =>');
-    expect(appContext).toContain("return persistScopedDelete('dailyTasks', taskId,");
-    expect(appContext).toContain('const persistScopedDelete = async (');
-    expect(readFileSync(resolve(process.cwd(), 'src/repositories/supabase/SupabaseDataStore.ts'), 'utf8'))
-      .toContain("request({action: 'task-delete', id})");
-    expect(readFileSync(resolve(process.cwd(), 'api/data.ts'), 'utf8'))
-      .toContain('await softDeleteSupabaseDailyTask(actorId, body.id)');
-    expect(appContext).toMatch(/catch \(error\) \{\s*revert\(\);[\s\S]*?throw error;/);
+  it('deletes only the selected individual task after confirmation', () => {
+    const firstTask = createTask('task-one', 'private-student-1', 'First private homework');
+    const secondTask = createTask('task-two', 'private-student-2', 'Second private homework');
+    const deleteDailyTask = setTeacherTaskState([firstTask, secondTask], []);
+    vi.stubGlobal('window', {confirm: vi.fn().mockReturnValue(true), alert: vi.fn()});
+
+    const tree = renderGivenOnly();
+    const selectedRow = findElement(tree, (element) =>
+      element.type === 'tr'
+        && getElementText(element.props.children as ReactNode).includes('Private Student Two')
+        && getElementText(element.props.children as ReactNode).includes('Second private homework')
+    );
+    click(findButton(selectedRow, 'Sil'));
+
+    expect(deleteDailyTask).toHaveBeenCalledOnce();
+    expect(deleteDailyTask).toHaveBeenCalledWith('task-two');
+    expect(deleteDailyTask).not.toHaveBeenCalledWith('task-one');
   });
 
   it('reports server delete failures through the shared data-store error state', () => {

@@ -69,7 +69,7 @@ describe('teacher dashboard summary and pending review navigation', () => {
     expect(html).toContain('Verdiğiniz ödevleri görüntüleyin ve yönetin.');
     expect(html).toContain('aria-label="LGS geri sayımı"');
     expect(html).toContain('13 Haziran 2027');
-    expect(html).not.toContain('student-homework-icon');
+    expect(html).toContain('student-homework-icon');
     expect(html).not.toContain('student-dashboard-greeting-mark');
     expect(html).not.toContain('Bekleyen kayıt açıklaması');
     expect(html).not.toContain('student-page-progress');
@@ -129,6 +129,22 @@ describe('teacher dashboard summary and pending review navigation', () => {
     expect(appSource).toContain("setTeacherTasksInitialFilter(taskFilter ?? 'ALL')");
   });
 
+  it('places a separate assignment-management card before task creation and routes it independently', () => {
+    setDashboardState([]);
+    const html = renderDashboard();
+    const manageAssignmentsIndex = html.indexOf('<strong>Ödevleri Yönet</strong>');
+    const createTaskIndex = html.indexOf('<strong>Ödev Ver</strong>');
+
+    expect(manageAssignmentsIndex).toBeGreaterThanOrEqual(0);
+    expect(manageAssignmentsIndex).toBeLessThan(createTaskIndex);
+    expect(html).toContain('Düzenle veya sil');
+    expect(dashboardSource).toContain("onNavigateTab('teacher-given-assignments')");
+    expect(dashboardSource).toContain("onNavigateTab('teacher-task-create')");
+    expect(dashboardSource).toContain("onNavigateTab('teacher-tasks')");
+    expect(appSource).toContain("activeTab === 'teacher-given-assignments'");
+    expect(appSource).toContain('<TeacherTasksView mode="GIVEN_ONLY"');
+  });
+
   it('renders zero metrics without hiding labels or navigation actions', () => {
     setDashboardState([], {activeTasksCount: 0, overdueTasksCount: 0});
     const html = renderDashboard();
@@ -171,6 +187,9 @@ describe('teacher dashboard summary and pending review navigation', () => {
     expect(styles).toContain('.tarhan-teacher-task-metric.is-pending.has-pending');
     expect(styles).toContain('.tarhan-teacher-task-metrics { grid-template-columns:repeat(2,minmax(0,1fr)); }');
     expect(styles).toContain('.tarhan-teacher-create-button:focus-visible');
+    expect(styles).toContain('.tarhan-teacher-homework-actions { display:flex; align-items:center; gap:10px; }');
+    expect(styles).toContain('.tarhan-teacher-homework-actions { width:100%; flex-direction:column; align-items:stretch; }');
+    expect(styles).toContain('.tarhan-teacher-homework-actions .tarhan-teacher-create-button { width:100%; min-width:0; justify-content:flex-start; }');
     expect(styles).toContain('.tarhan-teacher-task-metric:focus-visible');
     expect(styles).toContain('.tarhan-teacher-all-tasks-row button:focus-visible');
     expect(styles).toContain('.tarhan-teacher-task-metrics { grid-template-columns:minmax(0,1fr);');
