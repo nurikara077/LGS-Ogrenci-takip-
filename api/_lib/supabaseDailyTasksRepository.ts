@@ -15,6 +15,10 @@ import {
 } from './supabaseTeacherStudentRelations.js';
 import {listAuthorizedStudentResourceAssignments} from './studentResourceAssignments.js';
 import {teacherClassRelationsForTeacherRead} from './teacherClassRelations.js';
+import {
+  CLASS_TASK_ASSIGNMENT_EDIT_LOCK_REASON,
+  getTaskEditLockReason,
+} from '../../src/utils/taskAssignmentEditLock.js';
 
 const TASK_COLUMNS = [
   'id',
@@ -794,6 +798,69 @@ type TaskActorScope = {
   classRelations?: TeacherClassRelation[];
 };
 
+export type SupabaseClassTaskAssignmentPart = {
+  taskIds: string[];
+  task: DailyTask;
+};
+
+export type SupabaseClassTaskAssignment = {
+  assignmentId: string;
+  classId: string;
+  studentCount: number;
+  taskIds: string[];
+  createdAt: string;
+  parts: SupabaseClassTaskAssignmentPart[];
+};
+
+export type SupabaseClassTaskAssignmentUpdates = {
+  subjectId?: string;
+  weeklyPlanId?: string | null;
+  resourceId?: string | null;
+  resourceTopicId?: string | null;
+  taskDate?: string;
+  dueDate?: string | null;
+  taskType?: TaskType;
+  targetQuestionCount?: number | null;
+  targetDurationMinutes?: number | null;
+  startPage?: number | null;
+  endPage?: number | null;
+  description?: string | null;
+};
+
+export type SupabaseClassTaskAssignmentUpdateInput = {
+  assignmentId: string;
+  patches: Array<{
+    taskIds: string[];
+    updates: SupabaseClassTaskAssignmentUpdates;
+  }>;
+};
+
+type ClassTaskAssignmentContext = {
+  assignmentId: string;
+  classId: string;
+  studentCount: number;
+  taskIds: string[];
+  createdAt: string;
+  parts: Array<{taskIds: string[]}>;
+  storedStudentIdsByTaskId: Map<string, string>;
+  tasksById: Map<string, TaskRecord>;
+};
+
+const CLASS_TASK_UPDATE_FIELDS = new Set([
+  'subjectId',
+  'weeklyPlanId',
+  'resourceId',
+  'resourceTopicId',
+  'taskDate',
+  'dueDate',
+  'taskType',
+  'targetQuestionCount',
+  'targetDurationMinutes',
+  'startPage',
+  'endPage',
+  'description',
+]);
+
 function relationStudentId(value: unknown, teacherId: string, organizationId: string): string | undefined {
   if (!isRecord(value)
     || value.teacherId !== teacherId
@@ -1030,6 +1097,288 @@ export async function listSupabaseDailyTasks(sessionUserId: string): Promise<Dai
   return tasks.map((task) => preJoinTaskIds.has(task.id)
     ? {...task, isPreJoinExempt: true}
     : task);
+}
+
+async function classTaskActorScope(actor: SupabaseActor): Promise<TaskActorScope> {
+  if (actor.role !== 'TEACHER') {
+    throw new SupabaseDailyTaskError('Only teachers can manage class task assignments.', 403);
+  }
+  const [teacherScope, classRelations] = await Promise.all([
+    getAuthorizedTeacherStudentScope(actor),
+    teacherClassRelationsForTeacherRead(actor),
+  ]);
+  const teacher = teacherScope.teacherProfile;
+  if (!teacher || teacher.userId !== actor.id || !teacher.id
+    || (teacher.organizationId && teacher.organizationId !== actor.organizationId)) {
+    throw new SupabaseDailyTaskError('Teacher profile was not found.', 403);
+  }
+  return {
+    teacherId: teacher.id,
+    authorizedStudentIds: await activeStudentsForTeacherScope(
+      actor,
+      teacher.id,
+      teacherScope.relations,
+      classRelations,
+    ),
+    teacherScope,
+    classRelations,
+  };
+}
+function isStoredDate(value: unknown, nullable = false): value is string | null {
+  if (nullable && value === null) return true;
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const parsed = new Date(`${value}T00:00:00.000Z`);
+  return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
+}
+
+function isStoredNullableText(value: unknown): value is string | null {
+  return value === null || (typeof value === 'string' && value.trim().length > 0);
+}
+
+function isStoredNullableInteger(value: unknown): value is number | null {
+  return value === null || (typeof value === 'number' && Number.isInteger(value) && value >= 0);
+}
+
+function storedTaskPartSignature(task: TaskRecord): string | null {
+  if (typeof task.subject_id !== 'string' || !task.subject_id.trim()
+    || !isStoredDate(task.task_date)
+    || !isStoredDate(task.due_date, true)
+    || !isStoredNullableText(task.weekly_plan_id)
+    || !isStoredNullableText(task.resource_id)
+    || !isStoredNullableText(task.resource_topic_id)
+    || typeof task.task_type !== 'string' || !TASK_TYPES.has(task.task_type as TaskType)
+    || !isStoredNullableInteger(task.target_question_count)
+    || !isStoredNullableInteger(task.target_duration_minutes)
+    || !isStoredNullableInteger(task.start_page)
+    || !isStoredNullableInteger(task.end_page)
+    || !isStoredNullableText(task.title)
+    || ((task.start_page === null) !== (task.end_page === null))
+    || (typeof task.start_page === 'number' && typeof task.end_page === 'number'
+      && task.end_page < task.start_page)) {
+    return null;
+  }
+  return JSON.stringify([
+    task.subject_id,
+    task.weekly_plan_id,
+    task.resource_id,
+    task.resource_topic_id,
+    task.task_date,
+    task.due_date,
+    task.task_type,
+    task.target_question_count,
+    task.target_duration_minutes,
+    task.start_page,
+    task.end_page,
+    task.title,
+  ]);
+}
+
+function storedTaskIds(response: unknown): {
+  taskIds: string[];
+  studentCount: number;
+  parts: Array<{taskIds: string[]}>;
+  storedStudentIdsByTaskId: Map<string, string>;
+} | null {
+  if (!isRecord(response) || !Array.isArray(response.tasks)
+    || !Number.isInteger(response.studentCount) || Number(response.studentCount) < 1
+    || !Number.isInteger(response.createdCount) || Number(response.createdCount) < 1
+    || response.createdCount !== response.tasks.length) {
+    return null;
+  }
+  const taskIds: string[] = [];
+  const storedStudentIdsByTaskId = new Map<string, string>();
+  const taskIdsBySignature = new Map<string, string[]>();
+  const studentsBySignature = new Map<string, Set<string>>();
+  const studentIds = new Set<string>();
+  for (const task of response.tasks) {
+    if (!isRecord(task) || typeof task.id !== 'string' || !task.id.trim()
+      || typeof task.student_id !== 'string' || !task.student_id.trim()) {
+      return null;
+    }
+    const signature = storedTaskPartSignature(task);
+    if (!signature) return null;
+    taskIds.push(task.id);
+    storedStudentIdsByTaskId.set(task.id, task.student_id);
+    studentIds.add(task.student_id);
+    const partTaskIds = taskIdsBySignature.get(signature) ?? [];
+    partTaskIds.push(task.id);
+    taskIdsBySignature.set(signature, partTaskIds);
+    const partStudents = studentsBySignature.get(signature) ?? new Set<string>();
+    if (partStudents.has(task.student_id)) return null;
+    partStudents.add(task.student_id);
+    studentsBySignature.set(signature, partStudents);
+  }
+  const studentCount = Number(response.studentCount);
+  const tasksPerStudent = taskIds.length / studentCount;
+  if (new Set(taskIds).size !== taskIds.length
+    || studentIds.size !== studentCount
+    || !Number.isInteger(tasksPerStudent)
+    || tasksPerStudent < 1
+    || tasksPerStudent > 2
+    || taskIdsBySignature.size !== tasksPerStudent
+    || Array.from(taskIdsBySignature.keys()).some((signature) =>
+      taskIdsBySignature.get(signature)?.length !== studentCount
+      || studentsBySignature.get(signature)?.size !== studentCount)) {
+    return null;
+  }
+  return {
+    taskIds,
+    studentCount,
+    parts: Array.from(taskIdsBySignature.values()).map((partTaskIds) => ({taskIds: partTaskIds})),
+    storedStudentIdsByTaskId,
+  };
+}
+
+async function classTaskAssignmentContext(
+  actor: SupabaseActor,
+  scope: TaskActorScope,
+  request: unknown,
+): Promise<ClassTaskAssignmentContext | null> {
+  if (!isRecord(request) || request.organization_id !== actor.organizationId
+    || typeof request.idempotency_key !== 'string' || !request.idempotency_key.trim()
+    || typeof request.created_at !== 'string' || !request.created_at.trim()) {
+    return null;
+  }
+  const stored = storedTaskIds(request.response);
+  if (!stored || !scope.teacherId || !scope.authorizedStudentIds || !scope.classRelations) return null;
+  const supabase = getSupabaseServerClient();
+  const tasksById = new Map<string, TaskRecord>();
+  for (let offset = 0; offset < stored.taskIds.length; offset += PAGE_SIZE) {
+    const taskIds = stored.taskIds.slice(offset, offset + PAGE_SIZE);
+    const {data, error} = await supabase
+      .from('tasks')
+      .select(TASK_COLUMNS)
+      .eq('organization_id', actor.organizationId)
+      .in('id', taskIds);
+    if (error) throw new Error('Class task assignment task lookup failed.');
+    if (!Array.isArray(data)) throw new Error('Supabase returned an invalid class task assignment task list.');
+    for (const value of data) {
+      if (!isRecord(value) || typeof value.id !== 'string' || !taskIds.includes(value.id)
+        || tasksById.has(value.id)) {
+        return null;
+      }
+      tasksById.set(value.id, value);
+    }
+  }
+  if (tasksById.size !== stored.taskIds.length) return null;
+
+  const studentIds = Array.from(new Set(stored.taskIds.map((id) => {
+    const task = tasksById.get(id);
+    if (!task || task.organization_id !== actor.organizationId || task.is_deleted !== false
+      || task.teacher_id !== scope.teacherId || typeof task.student_id !== 'string'
+      || task.student_id !== stored.storedStudentIdsByTaskId.get(id)
+      || !scope.authorizedStudentIds?.has(task.student_id)) {
+      return '';
+    }
+    return task.student_id;
+  })));
+  if (studentIds.includes('') || studentIds.length !== stored.studentCount) return null;
+  const expectedTasksPerStudent = stored.taskIds.length / stored.studentCount;
+  const taskCountByStudent = new Map<string, number>();
+  for (const id of stored.taskIds) {
+    const studentId = String(tasksById.get(id)?.student_id);
+    taskCountByStudent.set(studentId, (taskCountByStudent.get(studentId) ?? 0) + 1);
+  }
+  if (studentIds.some((studentId) => taskCountByStudent.get(studentId) !== expectedTasksPerStudent)) {
+    return null;
+  }
+
+  const studentsById = new Map<string, Record<string, unknown>>();
+  for (let offset = 0; offset < studentIds.length; offset += PAGE_SIZE) {
+    const studentPage = studentIds.slice(offset, offset + PAGE_SIZE);
+    const {data, error} = await supabase
+      .from('students')
+      .select('id,organization_id,class_id,is_active')
+      .eq('organization_id', actor.organizationId)
+      .eq('is_active', true)
+      .in('id', studentPage);
+    if (error) throw new Error('Class task assignment student lookup failed.');
+    if (!Array.isArray(data)) throw new Error('Supabase returned an invalid class task assignment student list.');
+    for (const value of data) {
+      if (!isRecord(value) || typeof value.id !== 'string' || !studentPage.includes(value.id)
+        || studentsById.has(value.id) || value.organization_id !== actor.organizationId
+        || value.is_active !== true || typeof value.class_id !== 'string' || !value.class_id) {
+        return null;
+      }
+      studentsById.set(value.id, value);
+    }
+  }
+  if (studentsById.size !== studentIds.length) return null;
+  const classIds = new Set(Array.from(studentsById.values()).map((student) => student.class_id));
+  if (classIds.size !== 1) return null;
+  const classId = Array.from(classIds)[0];
+  if (typeof classId !== 'string' || !classId) return null;
+
+  const taskRows = stored.taskIds.map((id) => tasksById.get(id)!);
+  const subjectIds = new Set(taskRows.map((task) => task.subject_id));
+  if (subjectIds.size !== 1 || typeof taskRows[0]?.subject_id !== 'string'
+    || !scope.classRelations.some((relation) =>
+      relation.isActive === true
+      && relation.organizationId === actor.organizationId
+      && relation.teacherId === scope.teacherId
+      && relation.classId === classId
+      && relation.subjectId === taskRows[0]?.subject_id)) {
+    return null;
+  }
+
+  return {
+    assignmentId: request.idempotency_key,
+    classId,
+    studentCount: stored.studentCount,
+    taskIds: stored.taskIds,
+    createdAt: request.created_at,
+    parts: stored.parts,
+    storedStudentIdsByTaskId: stored.storedStudentIdsByTaskId,
+    tasksById,
+  };
+}
+
+async function listClassTaskAssignmentContexts(
+  actor: SupabaseActor,
+  scope: TaskActorScope,
+): Promise<ClassTaskAssignmentContext[]> {
+  const requests: unknown[] = [];
+  for (let offset = 0; ; offset += PAGE_SIZE) {
+    const {data, error} = await getSupabaseServerClient()
+      .from('class_task_assignment_requests')
+      .select('organization_id,idempotency_key,response,created_at')
+      .eq('organization_id', actor.organizationId)
+      .order('created_at')
+      .order('idempotency_key')
+      .range(offset, offset + PAGE_SIZE - 1);
+    if (error) throw new Error('Class task assignment request lookup failed.');
+    if (!Array.isArray(data)) throw new Error('Supabase returned an invalid class task assignment request list.');
+    requests.push(...data);
+    if (data.length < PAGE_SIZE) break;
+  }
+  const contexts: ClassTaskAssignmentContext[] = [];
+  for (const request of requests) {
+    const context = await classTaskAssignmentContext(actor, scope, request);
+    if (context) contexts.push(context);
+  }
+  return contexts;
+}
+
+export async function listSupabaseClassTaskAssignments(
+  sessionUserId: string,
+): Promise<SupabaseClassTaskAssignment[]> {
+  const actor = await requireSupabaseActor(sessionUserId);
+  if (actor.role !== 'TEACHER') {
+    throw new SupabaseDailyTaskError('Only teachers can manage class task assignments.', 403);
+  }
+  const scope = await classTaskActorScope(actor);
+  const contexts = await listClassTaskAssignmentContexts(actor, scope);
+  return contexts.map((context) => ({
+    assignmentId: context.assignmentId,
+    classId: context.classId,
+    studentCount: context.studentCount,
+    taskIds: context.taskIds,
+    createdAt: context.createdAt,
+    parts: context.parts.map((part) => ({
+      taskIds: part.taskIds,
+      task: mapTask(context.tasksById.get(part.taskIds[0]!), actor.organizationId),
+    })),
+  }));
 }
 
 export async function getSupabaseDailyTask(
@@ -1536,6 +1885,12 @@ export async function updateSupabaseDailyTask(
   }
 
   const patch = mapTaskUpdates(input, actor, current);
+  const isApprovalUpdate = actor.role !== 'STUDENT' && Object.hasOwn(patch, 'verification_status');
+  const isTeacherTaskEdit = actor.role === 'TEACHER' && !isApprovalUpdate;
+  if (isTeacherTaskEdit) {
+    const editLockReason = getTaskEditLockReason(current);
+    if (editLockReason) throw new SupabaseDailyTaskError(editLockReason, 409);
+  }
   if (actor.role !== 'STUDENT') {
     const merged = {
       studentId: typeof patch.student_id === 'string' ? patch.student_id : String(current.student_id),
@@ -1556,7 +1911,6 @@ export async function updateSupabaseDailyTask(
       await validateTaskReferences(actor, merged);
     }
   }
-  const isApprovalUpdate = actor.role !== 'STUDENT' && Object.hasOwn(patch, 'verification_status');
   let updateQuery = getSupabaseServerClient()
     .from('tasks')
     .update(patch)
@@ -1567,12 +1921,20 @@ export async function updateSupabaseDailyTask(
     updateQuery = updateQuery
       .eq('is_completed', true)
       .eq('verification_status', current.verification_status);
+  } else if (isTeacherTaskEdit) {
+    updateQuery = updateQuery.eq('is_completed', false);
   }
   const {data, error} = await updateQuery.select(TASK_COLUMNS).maybeSingle();
   if (error) throw new Error('Task update failed.');
   if (!data) {
     if (isApprovalUpdate) {
       throw new SupabaseDailyTaskError('Task approval changed before this update; refresh and try again.', 409);
+    }
+    if (isTeacherTaskEdit) {
+      const latest = await findTask(actor, id);
+      const editLockReason = getTaskEditLockReason(latest);
+      if (editLockReason) throw new SupabaseDailyTaskError(editLockReason, 409);
+      throw new SupabaseDailyTaskError('Ödev düzenleme sırasında değişti. Yenileyip tekrar deneyin.', 409);
     }
     throw new SupabaseDailyTaskError('Task was not found in the active organization.', 404);
   }
@@ -1603,4 +1965,336 @@ export async function softDeleteSupabaseDailyTask(sessionUserId: string, taskId:
   if (!isRecord(data) || data.id !== id) {
     throw new SupabaseDailyTaskError('Task was not found in the active organization.', 404);
   }
+}
+
+function classTaskRpcError(error: unknown, operation: 'update' | 'delete'): never {
+  const message = isRecord(error) && typeof error.message === 'string' ? error.message : '';
+  const mapped: Record<string, {message: string; status: 400 | 403 | 404 | 409}> = {
+    TASK_CLASS_ASSIGNMENT_NOT_FOUND: {
+      message: 'Class task assignment was not found in the active organization.',
+      status: 404,
+    },
+    TASK_CLASS_ASSIGNMENT_UNAUTHORIZED: {
+      message: 'Teacher is not authorized to manage this class task assignment.',
+      status: 403,
+    },
+    TASK_CLASS_ASSIGNMENT_UNAUTHORIZED_SUBJECT: {
+      message: 'Teacher is not authorized to use this subject for the class.',
+      status: 403,
+    },
+    TASK_CLASS_ASSIGNMENT_UNAUTHORIZED_RESOURCE: {
+      message: 'Teacher is not authorized to use this resource for the class.',
+      status: 403,
+    },
+    TASK_CLASS_ASSIGNMENT_RESOURCE_INVALID: {
+      message: 'The selected resource or topic is not active for this subject.',
+      status: 400,
+    },
+    TASK_CLASS_ASSIGNMENT_INVALID_TASK_SET: {
+      message: 'Class task assignment membership changed; refresh and try again.',
+      status: 409,
+    },
+    TASK_CLASS_ASSIGNMENT_INVALID_UPDATE: {
+      message: 'Class task assignment update is invalid.',
+      status: 400,
+    },
+    TASK_CLASS_ASSIGNMENT_STATE_CONFLICT: {
+      message: 'One or more tasks are no longer eligible for this operation.',
+      status: 409,
+    },
+    TASK_CLASS_ASSIGNMENT_COMPLETION_LOCKED: {
+      message: CLASS_TASK_ASSIGNMENT_EDIT_LOCK_REASON,
+      status: 409,
+    },
+    TASK_CLASS_ASSIGNMENT_ACTIVE_STUDY_RECORD: {
+      message: 'Tasks linked to active study records cannot be deleted.',
+      status: 409,
+    },
+  };
+  const known = Object.entries(mapped).find(([code]) => message.includes(code))?.[1];
+  if (known) throw new SupabaseDailyTaskError(known.message, known.status);
+  console.error(`SUPABASE_CLASS_TASK_ASSIGNMENT_${operation.toUpperCase()}_FAILED`, {
+    code: isRecord(error) && typeof error.code === 'string' ? error.code : undefined,
+    message: message.slice(0, 200),
+  });
+  throw new SupabaseDailyTaskError(`Atomic class task assignment ${operation} failed.`, 502);
+}
+
+async function findClassTaskAssignmentContext(
+  actor: SupabaseActor,
+  scope: TaskActorScope,
+  assignmentId: string,
+): Promise<ClassTaskAssignmentContext> {
+  const {data, error} = await getSupabaseServerClient()
+    .from('class_task_assignment_requests')
+    .select('organization_id,idempotency_key,response,created_at')
+    .eq('organization_id', actor.organizationId)
+    .eq('idempotency_key', assignmentId)
+    .maybeSingle();
+  if (error) throw new Error('Class task assignment request lookup failed.');
+  const context = await classTaskAssignmentContext(actor, scope, data);
+  if (!context || context.assignmentId !== assignmentId) {
+    throw new SupabaseDailyTaskError('Class task assignment was not found in the active teacher scope.', 404);
+  }
+  return context;
+}
+
+async function validateClassTaskResourceAuthorization(
+  actor: SupabaseActor,
+  classId: string,
+  teacherId: string,
+  subjectId: string,
+  resourceId: string,
+): Promise<void> {
+  const supabase = getSupabaseServerClient();
+  const [classRelations, classAssignments, studentAssignments, teacherAssignment] = await Promise.all([
+    teacherClassRelationsForTeacherRead(actor),
+    listClassResourceAssignments(actor.id),
+    listAuthorizedStudentResourceAssignments(actor.id),
+    supabase
+      .from('teacher_resource_assignments')
+      .select('id,organization_id,teacher_id,resource_id,is_active')
+      .eq('organization_id', actor.organizationId)
+      .eq('teacher_id', teacherId)
+      .eq('resource_id', resourceId)
+      .eq('is_active', true)
+      .maybeSingle(),
+  ]);
+  if (!classRelations.some((relation) =>
+    relation.isActive === true
+    && relation.organizationId === actor.organizationId
+    && relation.teacherId === teacherId
+    && relation.classId === classId
+    && relation.subjectId === subjectId)) {
+    throw new SupabaseDailyTaskError('Teacher is not authorized to assign this subject to the class.', 403);
+  }
+  if (teacherAssignment.error) throw new Error('Teacher resource authorization lookup failed.');
+  const hasClassGrant = classAssignments.some((assignment) =>
+    assignment.isActive
+    && assignment.organizationId === actor.organizationId
+    && assignment.classId === classId
+    && assignment.resourceId === resourceId);
+  const hasTeacherGrant = isRecord(teacherAssignment.data)
+    && teacherAssignment.data.organization_id === actor.organizationId
+    && teacherAssignment.data.teacher_id === teacherId
+    && teacherAssignment.data.resource_id === resourceId
+    && teacherAssignment.data.is_active === true;
+  if (!hasClassGrant && !hasTeacherGrant) {
+    throw new SupabaseDailyTaskError('Teacher is not authorized to use this resource for the class.', 403);
+  }
+  if (hasClassGrant) return;
+
+  const activeStudentIds = new Set<string>();
+  for (let offset = 0; ; offset += PAGE_SIZE) {
+    const {data, error} = await supabase
+      .from('students')
+      .select('id,organization_id,user_id,is_active,users!inner(id,organization_id,role,is_active)')
+      .eq('organization_id', actor.organizationId)
+      .eq('class_id', classId)
+      .eq('is_active', true)
+      .eq('users.organization_id', actor.organizationId)
+      .eq('users.role', 'STUDENT')
+      .eq('users.is_active', true)
+      .order('id')
+      .range(offset, offset + PAGE_SIZE - 1);
+    if (error) throw new Error('Class resource student authorization lookup failed.');
+    if (!Array.isArray(data)) throw new Error('Supabase returned an invalid class resource student list.');
+    for (const student of data) {
+      if (!isRecord(student) || typeof student.id !== 'string'
+        || student.organization_id !== actor.organizationId
+        || typeof student.user_id !== 'string' || student.is_active !== true
+        || !isRecord(student.users) || student.users.id !== student.user_id
+        || student.users.organization_id !== actor.organizationId
+        || student.users.role !== 'STUDENT' || student.users.is_active !== true) {
+        throw new Error('Supabase returned an invalid active class resource student.');
+      }
+      activeStudentIds.add(student.id);
+    }
+    if (data.length < PAGE_SIZE) break;
+  }
+  const assignedStudentIds = new Set(studentAssignments.filter((assignment) =>
+    assignment.isActive
+    && assignment.organizationId === actor.organizationId
+    && assignment.resourceId === resourceId)
+    .map((assignment) => assignment.studentId));
+  if (activeStudentIds.size === 0
+    || Array.from(activeStudentIds).some((studentId) => !assignedStudentIds.has(studentId))) {
+    throw new SupabaseDailyTaskError(
+      'The resource must be assigned to the class or every active student in the class.',
+      403,
+    );
+  }
+}
+
+function exactTaskIds(value: unknown, name: string): string[] {
+  if (!Array.isArray(value) || value.length < 1 || value.some((id) => typeof id !== 'string' || !id.trim())) {
+    throw new SupabaseDailyTaskError(`${name} must contain task IDs.`, 400);
+  }
+  const ids = value.map((id) => requiredText(id, name));
+  if (new Set(ids).size !== ids.length) {
+    throw new SupabaseDailyTaskError(`${name} must not contain duplicate task IDs.`, 400);
+  }
+  return ids;
+}
+
+function normalizedReference(
+  patch: Record<string, unknown>,
+  current: TaskRecord,
+  columnName: string,
+): string | null {
+  const value = Object.hasOwn(patch, columnName) ? patch[columnName] : current[columnName];
+  return typeof value === 'string' ? value : null;
+}
+
+export async function updateSupabaseClassTaskAssignment(
+  sessionUserId: string,
+  input: SupabaseClassTaskAssignmentUpdateInput,
+): Promise<DailyTask[]> {
+  const actor = await requireSupabaseActor(sessionUserId);
+  if (actor.role !== 'TEACHER') {
+    throw new SupabaseDailyTaskError('Only teachers can manage class task assignments.', 403);
+  }
+  if (!isRecord(input) || !Array.isArray(input.patches) || input.patches.length < 1) {
+    throw new SupabaseDailyTaskError('Class task assignment patches are required.', 400);
+  }
+  const assignmentId = requiredText(input.assignmentId, 'assignmentId');
+  const scope = await classTaskActorScope(actor);
+  const context = await findClassTaskAssignmentContext(actor, scope, assignmentId);
+  if (context.taskIds.some((taskId) => getTaskEditLockReason(context.tasksById.get(taskId)!))) {
+    throw new SupabaseDailyTaskError(CLASS_TASK_ASSIGNMENT_EDIT_LOCK_REASON, 409);
+  }
+
+  const seenTaskIds = new Set<string>();
+  const rpcPatches: Array<{taskIds: string[]; updates: Record<string, unknown>}> = [];
+  const resourceReferences = new Map<string, {subjectId: string; resourceId: string}>();
+  for (const value of input.patches) {
+    if (!isRecord(value) || !isRecord(value.updates)) {
+      throw new SupabaseDailyTaskError('Class task assignment patch is invalid.', 400);
+    }
+    const taskIds = exactTaskIds(value.taskIds, 'taskIds');
+    if (taskIds.some((id) => !context.tasksById.has(id) || seenTaskIds.has(id))) {
+      throw new SupabaseDailyTaskError('Patches must cover exact task membership once.', 400);
+    }
+    for (const taskId of taskIds) seenTaskIds.add(taskId);
+    if (Object.keys(value.updates).some((key) => !CLASS_TASK_UPDATE_FIELDS.has(key))) {
+      throw new SupabaseDailyTaskError('Class task updates cannot change identity, references, or completion state.', 400);
+    }
+
+    let commonPatch: Record<string, unknown> | undefined;
+    for (const taskId of taskIds) {
+      const current = context.tasksById.get(taskId)!;
+      const updates = {...value.updates};
+      const subjectId = Object.hasOwn(updates, 'subjectId')
+        ? requiredText(updates.subjectId, 'subjectId')
+        : undefined;
+      delete updates.subjectId;
+      const patch = Object.keys(updates).length ? mapTaskUpdates(updates, actor, current) : {};
+      if (subjectId !== undefined) patch.subject_id = subjectId;
+      const effectiveTaskDate = typeof patch.task_date === 'string'
+        ? patch.task_date
+        : String(current.task_date);
+      const effectiveDueDate = Object.hasOwn(patch, 'due_date') ? patch.due_date : current.due_date;
+      if (typeof effectiveDueDate === 'string' && effectiveDueDate < effectiveTaskDate) {
+        throw new SupabaseDailyTaskError('dueDate must not be earlier than taskDate.', 400);
+      }
+      const effectiveSubjectId = typeof patch.subject_id === 'string'
+        ? patch.subject_id
+        : typeof current.subject_id === 'string' ? current.subject_id : undefined;
+      if (!effectiveSubjectId) {
+        throw new SupabaseDailyTaskError('Task subject reference is invalid.', 400);
+      }
+      const merged = {
+        studentId: String(current.student_id),
+        teacherId: String(current.teacher_id),
+        subjectId: effectiveSubjectId,
+        resourceId: normalizedReference(patch, current, 'resource_id'),
+        resourceTopicId: normalizedReference(patch, current, 'resource_topic_id'),
+        weeklyPlanId: normalizedReference(patch, current, 'weekly_plan_id'),
+      };
+      await validateTaskReferences(actor, merged, scope.teacherScope);
+      if (merged.resourceId) {
+        const key = `${merged.subjectId}\u0000${merged.resourceId}`;
+        resourceReferences.set(key, {
+          subjectId: merged.subjectId,
+          resourceId: merged.resourceId,
+        });
+      }
+      if (commonPatch && JSON.stringify(commonPatch) !== JSON.stringify(patch)) {
+        throw new SupabaseDailyTaskError('Each patch must apply identical updates to its exact task IDs.', 400);
+      }
+      commonPatch = patch;
+    }
+    rpcPatches.push({taskIds, updates: commonPatch!});
+  }
+  if (seenTaskIds.size !== context.taskIds.length
+    || context.taskIds.some((id) => !seenTaskIds.has(id))) {
+    throw new SupabaseDailyTaskError('Patches must cover exact task membership once.', 400);
+  }
+  for (const reference of resourceReferences.values()) {
+    await validateClassTaskResourceAuthorization(
+      actor,
+      context.classId,
+      scope.teacherId!,
+      reference.subjectId,
+      reference.resourceId,
+    );
+  }
+
+  const {data, error} = await getSupabaseServerClient().rpc('update_class_tasks_atomic', {
+    p_actor_id: actor.id,
+    p_organization_id: actor.organizationId,
+    p_assignment_id: assignmentId,
+    p_task_ids: context.taskIds,
+    p_patches: rpcPatches,
+  });
+  if (error) classTaskRpcError(error, 'update');
+  if (!isRecord(data) || !Array.isArray(data.tasks) || data.tasks.length !== context.taskIds.length) {
+    throw new SupabaseDailyTaskError('Atomic class task assignment update returned an invalid result.', 502);
+  }
+  const returnedIds = data.tasks.map((task) => isRecord(task) ? task.id : undefined);
+  if (returnedIds.some((id) => typeof id !== 'string')
+    || new Set(returnedIds).size !== context.taskIds.length
+    || context.taskIds.some((id) => !returnedIds.includes(id))) {
+    throw new SupabaseDailyTaskError('Atomic class task assignment update returned an incomplete result.', 502);
+  }
+  return data.tasks.map((task) => {
+    if (!isRecord(task)) throw new SupabaseDailyTaskError('Atomic class task assignment update returned an invalid task.', 502);
+    const current = context.tasksById.get(String(task.id));
+    if (!current || task.is_completed !== current.is_completed
+      || task.verification_status !== current.verification_status
+      || task.status !== current.status
+      || task.student_completed_at !== current.student_completed_at) {
+      throw new SupabaseDailyTaskError('Atomic class task assignment update changed student completion state.', 502);
+    }
+    return mapTask(task, actor.organizationId);
+  });
+}
+
+export async function deleteSupabaseClassTaskAssignment(
+  sessionUserId: string,
+  assignmentIdInput: string,
+): Promise<{deletedTaskIds: string[]}> {
+  const actor = await requireSupabaseActor(sessionUserId);
+  if (actor.role !== 'TEACHER') {
+    throw new SupabaseDailyTaskError('Only teachers can manage class task assignments.', 403);
+  }
+  const assignmentId = requiredText(assignmentIdInput, 'assignmentId');
+  const scope = await classTaskActorScope(actor);
+  const context = await findClassTaskAssignmentContext(actor, scope, assignmentId);
+  const {data, error} = await getSupabaseServerClient().rpc('delete_class_tasks_atomic', {
+    p_actor_id: actor.id,
+    p_organization_id: actor.organizationId,
+    p_assignment_id: assignmentId,
+    p_task_ids: context.taskIds,
+  });
+  if (error) classTaskRpcError(error, 'delete');
+  const deletedTaskIds: unknown = isRecord(data) ? data.deletedTaskIds : undefined;
+  if (!Array.isArray(deletedTaskIds)
+    || deletedTaskIds.length !== context.taskIds.length
+    || new Set(deletedTaskIds).size !== context.taskIds.length
+    || deletedTaskIds.some((id) => typeof id !== 'string')
+    || context.taskIds.some((id) => !deletedTaskIds.includes(id))) {
+    throw new SupabaseDailyTaskError('Atomic class task assignment delete returned an invalid result.', 502);
+  }
+  return {deletedTaskIds: deletedTaskIds as string[]};
 }

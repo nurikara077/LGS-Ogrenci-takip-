@@ -4,6 +4,9 @@ import {
   Class,
   ClassResourceAssignment,
   ClassTaskExemption,
+  ClassTaskAssignment,
+  ClassTaskAssignmentPatch,
+  ClassTaskAssignmentPart,
   DailyTask,
   Notification,
   Organization,
@@ -88,13 +91,15 @@ export type SupabaseInitialSnapshot = {
 };
 
 type ApiRequest = {
-  action: 'list' | 'get' | 'create' | 'update' | 'delete' | 'student-resource-batch-create' | 'resource-delete-preview' | 'resource-delete' | 'data-management-preview' | 'data-management-execute' | 'snapshot' | 'scopedSnapshot' | 'class-resource-assignment-list' | 'class-resource-assignment-create' | 'class-resource-assignment-deactivate' | 'teacher-class-relation-create' | 'teacher-class-relation-delete' | 'teacher-student-relation-list' | 'teacher-student-relation-create' | 'teacher-student-relation-update' | 'teacher-student-relation-deactivate' | 'teacher-student-relation-delete' | 'task-list' | 'task-get' | 'task-create' | 'task-create-class-batch' | 'task-page-lock-list' | 'task-update' | 'task-delete' | 'study-record-list' | 'study-record-get' | 'study-record-create' | 'study-record-update' | 'study-record-delete' | 'completed-page-list';
+  action: 'list' | 'get' | 'create' | 'update' | 'delete' | 'student-resource-batch-create' | 'resource-delete-preview' | 'resource-delete' | 'data-management-preview' | 'data-management-execute' | 'snapshot' | 'scopedSnapshot' | 'class-resource-assignment-list' | 'class-resource-assignment-create' | 'class-resource-assignment-deactivate' | 'teacher-class-relation-create' | 'teacher-class-relation-delete' | 'teacher-student-relation-list' | 'teacher-student-relation-create' | 'teacher-student-relation-update' | 'teacher-student-relation-deactivate' | 'teacher-student-relation-delete' | 'task-list' | 'task-get' | 'task-create' | 'task-create-class-batch' | 'task-class-assignment-list' | 'task-class-assignment-update' | 'task-class-assignment-delete' | 'task-page-lock-list' | 'task-update' | 'task-delete' | 'study-record-list' | 'study-record-get' | 'study-record-create' | 'study-record-update' | 'study-record-delete' | 'completed-page-list';
   entity?: SupabaseEntity | 'OgretmenOgrenciIliskileri';
   id?: string;
   taskId?: string;
   classId?: string;
   teacherId?: string;
   idempotencyKey?: string;
+  assignmentId?: string;
+  patches?: Array<{taskIds: string[]; updates: RemoteItem}>;
   studentIds?: string[];
   resourceId?: string;
   data?: RemoteItem;
@@ -425,6 +430,8 @@ function mapDailyTask(row: RemoteItem): DailyTask {
   const taskDateValue = new Date(`${taskDate}T00:00:00.000Z`);
   return {
     id: String(row.id ?? row.ID ?? ''),
+    classAssignmentId: optionalText(row.classAssignmentId),
+    classAssignmentClassId: optionalText(row.classAssignmentClassId),
     weeklyPlanId: optionalText(row.weeklyPlanId ?? row.haftalikPlanId),
     studentId: String(row.studentId ?? row.ogrenciId ?? ''),
     teacherId: optionalText(row.teacherId ?? row.ogretmenId),
@@ -1185,6 +1192,95 @@ class SupabaseDailyTaskRepository
       createdCount: result.createdCount,
       replayed: result.replayed,
     };
+  }
+
+  async listClassAssignments(): Promise<ClassTaskAssignment[]> {
+    const response = await request({action: 'task-class-assignment-list'});
+    return extractRows(response).map((row) => {
+      if (typeof row.assignmentId !== 'string'
+        || !row.assignmentId
+        || typeof row.classId !== 'string'
+        || !row.classId
+        || !Array.isArray(row.taskIds)
+        || row.taskIds.length === 0
+        || row.taskIds.some((id) => typeof id !== 'string' || !id)
+        || typeof row.studentCount !== 'number'
+        || !Number.isInteger(row.studentCount)
+        || row.studentCount < 1
+        || !Array.isArray(row.parts)
+        || row.parts.length === 0) {
+        throw new Error('Sınıf ödev atama listesi geçersiz yanıt döndürdü.');
+      }
+      const taskIds = row.taskIds as string[];
+      if (new Set(taskIds).size !== taskIds.length) {
+        throw new Error('Sınıf ödev atama listesi yinelenen kayıt döndürdü.');
+      }
+      const parts: ClassTaskAssignmentPart[] = row.parts.map((value) => {
+        if (!isRemoteItem(value)
+          || !Array.isArray(value.taskIds)
+          || value.taskIds.length === 0
+          || value.taskIds.some((id) => typeof id !== 'string' || !id)
+          || !isRemoteItem(value.task)) {
+          throw new Error('Sınıf ödev atama bölümü geçersiz yanıt döndürdü.');
+        }
+        return {
+          taskIds: value.taskIds as string[],
+          task: mapDailyTask(value.task),
+        };
+      });
+      const partTaskIds = parts.flatMap((part) => part.taskIds);
+      if (partTaskIds.length !== taskIds.length
+        || new Set(partTaskIds).size !== partTaskIds.length
+        || taskIds.some((id) => !partTaskIds.includes(id))) {
+        throw new Error('Sınıf ödev atama bölümleri kayıt kümesiyle eşleşmiyor.');
+      }
+      return {
+        assignmentId: row.assignmentId,
+        classId: row.classId,
+        taskIds,
+        studentCount: row.studentCount,
+        parts,
+        createdAt: typeof row.createdAt === 'string' ? row.createdAt : undefined,
+      };
+    });
+  }
+
+  async updateClassAssignment(
+    assignmentId: string,
+    patches: ClassTaskAssignmentPatch[],
+  ): Promise<DailyTask[]> {
+    const response = await request({
+      action: 'task-class-assignment-update',
+      assignmentId,
+      patches: patches.map((patch) => ({
+        taskIds: patch.taskIds,
+        updates: dailyTaskWriteData(patch.updates),
+      })),
+    });
+    const updatedTasks = extractRows(response).map(mapDailyTask);
+    if (updatedTasks.length === 0) {
+      throw new Error('Toplu ödev düzenleme yanıtı güncellenen kayıtları içermiyor.');
+    }
+    this.onMutationSuccess();
+    return updatedTasks;
+  }
+
+  async deleteClassAssignment(assignmentId: string): Promise<string[]> {
+    const response = await request({
+      action: 'task-class-assignment-delete',
+      assignmentId,
+    });
+    const result = extractOne(response);
+    if (!result || !Array.isArray(result.deletedTaskIds)
+      || result.deletedTaskIds.some((id) => typeof id !== 'string' || !id)) {
+      throw new Error('Toplu ödev silme yanıtı etkilenen kayıtları içermiyor.');
+    }
+    const taskIds = result.deletedTaskIds as string[];
+    if (taskIds.length === 0 || new Set(taskIds).size !== taskIds.length) {
+      throw new Error('Toplu ödev silme yanıtındaki kayıt listesi geçersiz.');
+    }
+    this.onMutationSuccess();
+    return taskIds;
   }
 
   async getAssignedPageLocks(

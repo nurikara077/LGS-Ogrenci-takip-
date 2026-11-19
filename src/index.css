@@ -308,6 +308,7 @@ body { min-width: 0; overflow-x: hidden; }
 .student-dashboard.tarhan-teacher-dashboard .tarhan-teacher-homework-card { min-height:0; }
 .student-dashboard.tarhan-teacher-dashboard .tarhan-teacher-homework-card .student-homework-title { margin-top:8px; }
 .student-dashboard.tarhan-teacher-dashboard .tarhan-teacher-homework-card .student-homework-caption { margin-top:3px; }
+.tarhan-teacher-homework-actions { display:flex; align-items:center; gap:10px; }
 .tarhan-teacher-create-button { display:inline-flex; min-width:176px; min-height:64px; align-items:center; justify-content:center; gap:12px; padding:9px 16px; border:1px solid #f59e0b; border-radius:14px; background:linear-gradient(135deg,#f59e0b,#ea7600); color:#fff; text-align:left; box-shadow:0 5px 14px rgb(234 118 0 / 20%); transition:filter .15s, transform .15s, box-shadow .15s; }
 .tarhan-teacher-create-button:hover { transform:translateY(-1px); filter:brightness(1.06); box-shadow:0 8px 18px rgb(234 118 0 / 28%); }
 .tarhan-teacher-create-button > svg:first-child { width:25px; height:25px; flex:0 0 25px; }
@@ -350,6 +351,9 @@ body { min-width: 0; overflow-x: hidden; }
 @media (max-width:639px) {
   .tarhan-teacher-task-metrics { grid-template-columns:minmax(0,1fr); gap:8px; }
   .student-dashboard.tarhan-teacher-dashboard .student-dashboard-links { grid-template-columns:minmax(0,1fr); }
+  .student-dashboard.tarhan-teacher-dashboard .student-homework-top { flex-wrap:wrap; }
+  .tarhan-teacher-homework-actions { width:100%; flex-direction:column; align-items:stretch; }
+  .tarhan-teacher-homework-actions .tarhan-teacher-create-button { width:100%; min-width:0; justify-content:flex-start; }
 }
 @media (max-width:479px) {
   .tarhan-teacher-create-button { min-width:142px; min-height:56px; gap:8px; padding:8px 10px; }

@@ -70,11 +70,15 @@ import {diagnoseTeacherSchema} from './_lib/teacherSchemaDiagnostic.js';
 import {
   createSupabaseClassDailyTasks,
   createSupabaseDailyTask,
+  deleteSupabaseClassTaskAssignment,
   getSupabaseDailyTask,
+  listSupabaseClassTaskAssignments,
   listSupabaseDailyTasks,
   listSupabaseTaskPageLocks,
   softDeleteSupabaseDailyTask,
   SupabaseDailyTaskError,
+  type SupabaseClassTaskAssignmentUpdateInput,
+  updateSupabaseClassTaskAssignment,
   updateSupabaseDailyTask,
 } from './_lib/supabaseDailyTasksRepository.js';
 import {
@@ -565,6 +569,27 @@ async function handleDataRequest(req: VercelRequest, res: VercelResponse) {
     const taskPageLockStartedAt = performance.now();
     let taskPageLockFailureStage: string | undefined;
     try {
+      if (specialAction === 'task-class-assignment-list') {
+        return res.status(200).json({
+          success: true,
+          data: await listSupabaseClassTaskAssignments(actorId),
+        });
+      }
+      if (specialAction === 'task-class-assignment-update') {
+        return res.status(200).json({
+          success: true,
+          data: await updateSupabaseClassTaskAssignment(
+            actorId,
+            body as unknown as SupabaseClassTaskAssignmentUpdateInput,
+          ),
+        });
+      }
+      if (specialAction === 'task-class-assignment-delete') {
+        return res.status(200).json({
+          success: true,
+          data: await deleteSupabaseClassTaskAssignment(actorId, body.assignmentId as string),
+        });
+      }
       if (specialAction === 'task-list') {
         return res.status(200).json({success: true, data: await listSupabaseDailyTasks(actorId)});
       }

@@ -5,7 +5,11 @@ import { assertResourceAssignmentAdmin, assignmentMetadata, assertAssignmentStud
 import {resolveResourcePageRange} from '../utils/resourcePageRange';
 import {findPreviousHomeworkAssignment} from '../utils/homeworkAssignmentHistory';
 import {excludedMetricTaskIds, isStudyRecordIncludedInMetrics, isTaskIncludedInMetrics} from '../utils/taskMetricEligibility';
-import type { ClassResourceAssignment } from '../types';
+import type {
+  ClassResourceAssignment,
+  ClassTaskAssignment,
+  ClassTaskAssignmentPatch,
+} from '../types';
 import {sessionScopeKey, SessionGeneration, SESSION_CHANGE_KEY, listenSessionChanges} from '../utils/sessionScope';
 import React, { createContext, useContext, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import {
@@ -63,6 +67,10 @@ import { CANONICAL_ORGANIZATION_ID, isResourceVisibleForOrganization, normalizeO
 import { collectLocalWritesSince, mergeRemoteCollectionById } from '../utils/collectionUtils';
 import { canTeacherAssignResourceToStudent, createTeacherLibraryAccess } from '../utils/teacherLibraryVisibility';
 import {countTeacherOverdueTasks, isTeacherTaskPendingVerification} from '../utils/teacherTaskStatus';
+import {
+  getClassTaskAssignmentEditLockReason,
+  getTaskEditLockReason,
+} from '../utils/taskAssignmentEditLock';
 import {persistCompletedTaskBeforeStudyRecord} from '../utils/homeworkCompletionPersistence';
 
 export interface TaskRealization {
@@ -270,6 +278,9 @@ interface AppContextType {
 
   addDailyTask: (taskData: Omit<DailyTask, 'id' | 'createdAt' | 'isCompleted'> & { autoExpandScope?: boolean }) => Promise<DailyTask>;
   createClassDailyTasks: (input: ClassDailyTaskAssignmentInput) => Promise<ClassDailyTaskAssignmentResult>;
+  listClassTaskAssignments: () => Promise<ClassTaskAssignment[]>;
+  updateClassDailyTasks: (assignmentId: string, patches: ClassTaskAssignmentPatch[]) => Promise<DailyTask[]>;
+  deleteClassDailyTasks: (assignmentId: string) => Promise<void>;
   getTaskPageLocks: (studentIds: string[], resourceId: string, classId?: string) => Promise<TaskPageAssignmentLock[]>;
   updateDailyTask: (taskId: string, updates: Partial<DailyTask> & { autoExpandScope?: boolean; revisionNote?: string }) => void;
   deleteDailyTask: (taskId: string) => Promise<void>;
@@ -4030,14 +4041,19 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         throw new Error('Veri sağlayıcısı atomik sınıf ödev atamasını desteklemiyor.');
       }
       const result = await dataStore.dailyTasks.createForClass(input);
+      const tasks = result.tasks.map((task) => ({
+        ...task,
+        classAssignmentId: input.idempotencyKey,
+        classAssignmentClassId: input.classId,
+      }));
       setDailyTasks((previous) => {
         const byId = new Map(previous.map((task) => [task.id, task]));
-        result.tasks.forEach((task) => byId.set(task.id, task));
+        tasks.forEach((task) => byId.set(task.id, task));
         return Array.from(byId.values());
       });
       markSupabaseSnapshotDirty();
-      if (!result.replayed) result.tasks.forEach(notifyTaskAssigned);
-      return result;
+      if (!result.replayed) tasks.forEach(notifyTaskAssigned);
+      return {...result, tasks};
     }
 
     const activeClassStudents = studentProfiles.filter((student) => {
@@ -4061,6 +4077,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       ...assignment,
       studentId: student.id,
       id: `task-${crypto.randomUUID()}`,
+      classAssignmentId: input.idempotencyKey,
+      classAssignmentClassId: input.classId,
       isCompleted: false,
       createdAt,
     })));
@@ -4082,6 +4100,200 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setDailyTasks((previous) => [...previous, ...tasks]);
     tasks.forEach(notifyTaskAssigned);
     return result;
+  };
+
+  const listClassTaskAssignments = async (): Promise<ClassTaskAssignment[]> => {
+    if (IS_SUPABASE_PROVIDER) {
+      if (!dataStore.dailyTasks.listClassAssignments) {
+        throw new Error('Veri sağlayıcısı sınıf ödev atama geçmişini desteklemiyor.');
+      }
+      return dataStore.dailyTasks.listClassAssignments();
+    }
+
+    const groups = new Map<string, DailyTask[]>();
+    for (const task of dailyTasks) {
+      if (task.isDeleted || !task.classAssignmentId || !task.classAssignmentClassId) continue;
+      const group = groups.get(task.classAssignmentId) ?? [];
+      group.push(task);
+      groups.set(task.classAssignmentId, group);
+    }
+    return Array.from(groups, ([assignmentId, tasks]) => {
+      const parts = new Map<string, DailyTask[]>();
+      for (const task of tasks) {
+        const key = JSON.stringify([
+          task.subjectId,
+          task.resourceId,
+          task.resourceTopicId,
+          task.taskDate,
+          task.dueDate,
+          task.taskType,
+          task.targetQuestionCount,
+          task.targetDurationMinutes,
+          task.startPage,
+          task.endPage,
+          task.description,
+        ]);
+        const part = parts.get(key) ?? [];
+        part.push(task);
+        parts.set(key, part);
+      }
+      return {
+        assignmentId,
+        classId: tasks[0].classAssignmentClassId!,
+        taskIds: tasks.map((task) => task.id),
+        studentCount: new Set(tasks.map((task) => task.studentId)).size,
+        parts: Array.from(parts.values(), (partTasks) => ({
+          taskIds: partTasks.map((task) => task.id),
+          task: partTasks[0],
+        })),
+        createdAt: tasks.reduce((earliest, task) => task.createdAt < earliest ? task.createdAt : earliest, tasks[0].createdAt),
+      };
+    });
+  };
+
+  const updateClassDailyTasks = async (
+    assignmentId: string,
+    patches: ClassTaskAssignmentPatch[],
+  ): Promise<DailyTask[]> => {
+    const assignments = await listClassTaskAssignments();
+    const assignment = assignments.find((item) => item.assignmentId === assignmentId);
+    if (!assignment || patches.length === 0) throw new Error('Sınıf ödev ataması bulunamadı.');
+
+    const allPatchIds = patches.flatMap((patch) => patch.taskIds);
+    if (new Set(allPatchIds).size !== allPatchIds.length
+      || allPatchIds.length !== assignment.taskIds.length
+      || assignment.taskIds.some((id) => !allPatchIds.includes(id))) {
+      throw new Error('Düzenleme, atamadaki tüm ödev kayıtlarını tam olarak kapsamalıdır.');
+    }
+
+    const assignmentTasks = assignment.taskIds.map((id) => dailyTasks.find((task) => task.id === id));
+    if (assignmentTasks.some((task) => !task || task.isDeleted)) {
+      throw new Error('Sınıf ödev ataması güncel değil; listeyi yenileyip tekrar deneyin.');
+    }
+    const currentTasks = assignmentTasks as DailyTask[];
+    if (currentUser.role === 'STUDENT'
+      || currentTasks.some((task) => !canModifyTask(currentUser.id, task))) {
+      throw new Error('Bu sınıf ödev atamasını düzenleme yetkiniz bulunmamaktadır.');
+    }
+    if (currentUser.role === 'TEACHER') {
+      const teacher = teacherProfiles.find((profile) => profile.userId === currentUser.id);
+      if (!teacher || currentTasks.some((task) => task.teacherId !== teacher.id)) {
+        throw new Error('Yalnızca kendi sınıf ödev atamalarınızı düzenleyebilirsiniz.');
+      }
+      const editLockReason = getClassTaskAssignmentEditLockReason(currentTasks);
+      if (editLockReason) throw new Error(editLockReason);
+    }
+
+    if (IS_SUPABASE_PROVIDER) {
+      if (!canWriteScopedCollections || !dataStore.dailyTasks.updateClassAssignment) {
+        throw new Error('Supabase sınıf ödev düzenleme işlemini desteklemiyor veya kapsam henüz hazır değil.');
+      }
+      const updatedTasks = await dataStore.dailyTasks.updateClassAssignment(assignmentId, patches);
+      if (updatedTasks.length !== assignment.taskIds.length) {
+        throw new Error('Toplu ödev düzenleme sonucu kayıt sayısıyla eşleşmiyor.');
+      }
+      const updatedById = new Map(updatedTasks.map((task) => [task.id, task]));
+      setDailyTasks((previous) => previous.map((task) => updatedById.get(task.id) ?? task));
+      markSupabaseSnapshotDirty();
+      return updatedTasks;
+    }
+
+    const patchById = new Map(patches.flatMap((patch) =>
+      patch.taskIds.map((id) => [id, patch.updates] as const)
+    ));
+    const now = new Date().toISOString();
+    const updatedTasks = currentTasks.map((task) => {
+      const updates = patchById.get(task.id);
+      if (!updates) throw new Error('Sınıf ödev atamasında eksik kayıt var.');
+      const revisionCount = (task.revisionCount || 0) + 1;
+      const revision: TaskRevision = {
+        revisionNumber: revisionCount,
+        editedBy: currentUser.id,
+        editedByName: currentUser.fullName,
+        editedAt: now,
+        previousValue: {
+          taskDate: task.taskDate,
+          dueDate: task.dueDate,
+          subjectId: task.subjectId,
+          resourceId: task.resourceId,
+          resourceTopicId: task.resourceTopicId,
+          startPage: task.startPage,
+          endPage: task.endPage,
+          description: task.description,
+        },
+        newValue: updates,
+        note: `Toplu sınıf ödevi revizyonu ${revisionCount}`,
+      };
+      return {
+        ...task,
+        ...updates,
+        revisionCount,
+        revisionHistory: [...(task.revisionHistory || []), revision],
+      };
+    });
+    if (!dataStore.dailyTasks.batchUpdate) {
+      throw new Error('Yerel veri sağlayıcısı atomik ödev güncellemesini desteklemiyor.');
+    }
+    await dataStore.dailyTasks.batchUpdate(updatedTasks.map((task) => ({
+      id: task.id,
+      updates: task,
+    })));
+    const updatedById = new Map(updatedTasks.map((task) => [task.id, task]));
+    setDailyTasks((previous) => previous.map((task) => updatedById.get(task.id) ?? task));
+    return updatedTasks;
+  };
+
+  const deleteClassDailyTasks = async (assignmentId: string): Promise<void> => {
+    const assignment = (await listClassTaskAssignments())
+      .find((item) => item.assignmentId === assignmentId);
+    if (!assignment) throw new Error('Sınıf ödev ataması bulunamadı.');
+    const assignmentTasks = assignment.taskIds.map((id) => dailyTasks.find((task) => task.id === id));
+    if (assignmentTasks.some((task) => !task || task.isDeleted)) {
+      throw new Error('Sınıf ödev ataması güncel değil; listeyi yenileyip tekrar deneyin.');
+    }
+    const currentTasks = assignmentTasks as DailyTask[];
+    if (currentUser.role === 'STUDENT'
+      || currentTasks.some((task) => !canModifyTask(currentUser.id, task))) {
+      throw new Error('Bu sınıf ödev atamasını silme yetkiniz bulunmamaktadır.');
+    }
+    if (currentUser.role === 'TEACHER') {
+      const teacher = teacherProfiles.find((profile) => profile.userId === currentUser.id);
+      if (!teacher || currentTasks.some((task) => task.teacherId !== teacher.id)) {
+        throw new Error('Yalnızca kendi sınıf ödev atamalarınızı silebilirsiniz.');
+      }
+    }
+    if (currentTasks.some((task) => task.isCompleted
+      || task.verificationStatus === 'VERIFIED'
+      || (task.status && task.status !== 'PLANNED')
+      || studyRecords.some((record) => record.dailyTaskId === task.id && record.isDeleted !== true))) {
+      throw new Error('Tamamlanan, ilerleme kaydı bulunan veya planlanmamış ödev içeren atama silinemez.');
+    }
+
+    if (IS_SUPABASE_PROVIDER) {
+      if (!canWriteScopedCollections || !dataStore.dailyTasks.deleteClassAssignment) {
+        throw new Error('Supabase sınıf ödev silme işlemini desteklemiyor veya kapsam henüz hazır değil.');
+      }
+      const deletedIds = await dataStore.dailyTasks.deleteClassAssignment(assignmentId);
+      if (deletedIds.length !== assignment.taskIds.length
+        || assignment.taskIds.some((id) => !deletedIds.includes(id))) {
+        throw new Error('Toplu ödev silme sonucu atama kayıtlarıyla eşleşmiyor.');
+      }
+      const deleted = new Set(deletedIds);
+      setDailyTasks((previous) => previous.filter((task) => !deleted.has(task.id)));
+      markSupabaseSnapshotDirty();
+      return;
+    }
+
+    if (!dataStore.dailyTasks.batchUpdate) {
+      throw new Error('Yerel veri sağlayıcısı atomik ödev silmeyi desteklemiyor.');
+    }
+    const deletedAt = new Date().toISOString();
+    await dataStore.dailyTasks.batchUpdate(assignment.taskIds.map((id) => ({
+      id,
+      updates: {isDeleted: true, deletedAt},
+    })));
+    const deleted = new Set(assignment.taskIds);
+    setDailyTasks((previous) => previous.filter((task) => !deleted.has(task.id)));
   };
 
   const getTaskPageLocks = async (
@@ -4149,6 +4361,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       if (updates.studentId && !canTeacherAccessStudent(currentUser.id, updates.studentId)) {
         throw new Error('Sorumluluğunuzda olmayan bir öğrenciye görev revize edemezsiniz.');
       }
+      const editLockReason = getTaskEditLockReason(task);
+      if (editLockReason) throw new Error(editLockReason);
     }
 
     const merged = { ...task, ...updates };
@@ -5536,6 +5750,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         removeStudentResource,
         addDailyTask,
         createClassDailyTasks,
+        listClassTaskAssignments,
+        updateClassDailyTasks,
+        deleteClassDailyTasks,
         getTaskPageLocks,
         updateDailyTask,
         deleteDailyTask,
