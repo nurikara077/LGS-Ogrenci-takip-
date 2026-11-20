@@ -127,6 +127,28 @@ export interface ExamResultImportSummary {
   pendingCount: number;
 }
 
+export type ExamSubjectKey = 'turkish' | 'social' | 'religion' | 'english' | 'math' | 'science';
+
+export type ParsedExamExcelRow = {
+  rowNumber: number;
+  studentNumber: string;
+  studentName: string;
+  className: string;
+  subjects: Record<ExamSubjectKey, {correct: number; incorrect: number}>;
+};
+
+export type ExamResultExcelPreviewRow = ParsedExamExcelRow & {
+  matchedStudentId?: string;
+  matchedStudentName?: string;
+};
+
+export type ExamResultExcelPreview = {
+  previewToken: string;
+  rows: ExamResultExcelPreviewRow[];
+  matchedCount: number;
+  pendingCount: number;
+};
+
 export interface Resource {
   id: string;
   createdByTeacherId?: string;

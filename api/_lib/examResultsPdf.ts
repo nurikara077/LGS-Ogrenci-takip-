@@ -1,7 +1,15 @@
-import {getDocument} from 'pdfjs-dist/legacy/build/pdf.mjs';
+import {createRequire} from 'node:module';
+import {join} from 'node:path';
+import {pathToFileURL} from 'node:url';
+import {getDocument, GlobalWorkerOptions} from 'pdfjs-dist/legacy/build/pdf.mjs';
 import type {PDFDocumentProxy, TextItem} from 'pdfjs-dist/types/src/display/api.js';
 import type {StudentExamResultSubject} from '../../src/types.js';
 import {ExamResultsRequestError} from './examResultsErrors.js';
+
+const appRequire = createRequire(join(process.cwd(), 'package.json'));
+GlobalWorkerOptions.workerSrc = pathToFileURL(
+  appRequire.resolve('pdfjs-dist/legacy/build/pdf.worker.mjs'),
+).href;
 
 export type ExamPdfSubject = {
   id: string;
@@ -104,7 +112,7 @@ function parseHeader(lines: string[], subjects: ExamPdfSubject[]) {
     }
   }
   throw new ExamResultsRequestError(
-    'PDF’de tanınan ders başlıkları ile Doğru/Yanlış sütunları bulunamadı.',
+    'PDF tablosunun biçimi desteklenmiyor. Ders başlıkları ile Doğru/Yanlış sütunları belirgin olan bireysel sonuç PDF’si veya OKULİSTİK HBS toplu sonuç tablosu kullanın.',
     400,
   );
 }
@@ -305,6 +313,272 @@ function parseCrystalReportPage(
   };
 }
 
+const HBS_SUBJECTS = [
+  {key: 'turkish', aliases: ['turkce']},
+  {key: 'social', aliases: ['sosyal bilgiler']},
+  {key: 'religion', aliases: ['din kulturu', 'din kulturu ve ahlak bilgisi']},
+  {key: 'english', aliases: ['ingilizce']},
+  {key: 'math', aliases: ['matematik']},
+  {key: 'science', aliases: ['fen bilimleri']},
+] as const;
+
+type HbsSubjectKey = typeof HBS_SUBJECTS[number]['key'];
+
+type HbsSubjectColumn = {
+  subject: ExamPdfSubject;
+  center: number;
+  left: number;
+  right: number;
+};
+
+type HbsTableHeader = {
+  lineIndex: number;
+  line: ExamPdfLine;
+  columns: HbsSubjectColumn[];
+};
+
+function hbsSubjectKey(subject: ExamPdfSubject): HbsSubjectKey | undefined {
+  const code = normalizeText(subject.code).replace(/[^a-z0-9]/g, '');
+  const name = normalizeText(subject.name);
+  if (code === 'tur' || name.includes('turkce')) return 'turkish';
+  if (code === 'sos' || name.includes('sosyal bilgiler')) return 'social';
+  if (code === 'din' || name.includes('din kultur')) return 'religion';
+  if (code === 'ing' || name.includes('ingilizce')) return 'english';
+  if (code === 'mat' || name.includes('matematik')) return 'math';
+  if (code === 'fen' || name.includes('fen bilimleri')) return 'science';
+  return undefined;
+}
+
+function hbsLabelPosition(text: string, key: HbsSubjectKey): number {
+  const normalized = normalizeText(text);
+  let bestPosition = -1;
+  for (const alias of HBS_SUBJECTS.find((entry) => entry.key === key)?.aliases ?? []) {
+    let position = normalized.indexOf(alias);
+    while (position >= 0) {
+      const before = position > 0 ? normalized[position - 1] : undefined;
+      const afterIndex = position + alias.length;
+      const after = afterIndex < normalized.length ? normalized[afterIndex] : undefined;
+      if ((!before || !/[\p{L}\p{N}]/u.test(before))
+        && (!after || !/[\p{L}\p{N}]/u.test(after))) {
+        bestPosition = bestPosition < 0 ? position : Math.min(bestPosition, position);
+        break;
+      }
+      position = normalized.indexOf(alias, position + 1);
+    }
+  }
+  return bestPosition;
+}
+
+function lineItemWindows(line: ExamPdfLine): Array<{
+  text: string;
+  center: number;
+  startIndex: number;
+  endIndex: number;
+}> {
+  const windows: Array<{text: string; center: number; startIndex: number; endIndex: number}> = [];
+  for (let startIndex = 0; startIndex < line.items.length; startIndex += 1) {
+    for (let endIndex = startIndex; endIndex < Math.min(line.items.length, startIndex + 4); endIndex += 1) {
+      if (endIndex > startIndex) {
+        const previous = line.items[endIndex - 1];
+        if (line.items[endIndex].x - (previous.x + previous.width) > 24) break;
+      }
+      const items = line.items.slice(startIndex, endIndex + 1);
+      windows.push({
+        text: joinTextItems(items),
+        center: (items[0].x + items[items.length - 1].x + items[items.length - 1].width) / 2,
+        startIndex,
+        endIndex,
+      });
+    }
+  }
+  return windows;
+}
+
+function findHbsSubjectAnchor(
+  line: ExamPdfLine,
+  key: HbsSubjectKey,
+): {center: number; startIndex: number; endIndex: number} | undefined {
+  const candidates = lineItemWindows(line).filter((window) => {
+    const matches = HBS_SUBJECTS.filter((entry) => hbsLabelPosition(window.text, entry.key) >= 0);
+    return matches.length === 1 && matches[0].key === key;
+  }).sort((left, right) =>
+    (left.endIndex - left.startIndex) - (right.endIndex - right.startIndex)
+      || left.center - right.center);
+
+  const distinct: typeof candidates = [];
+  for (const candidate of candidates) {
+    if (distinct.some((existing) =>
+      candidate.startIndex <= existing.endIndex && candidate.endIndex >= existing.startIndex)) continue;
+    distinct.push(candidate);
+  }
+  return distinct.length === 1 ? distinct[0] : undefined;
+}
+
+function isHbsIdentityHeader(text: string): boolean {
+  return /(?:^|\s)(?:sira|sinif|ogrenci)(?:\s|$)/.test(normalizeText(text));
+}
+
+function isHbsSummaryHeader(text: string): boolean {
+  return /(?:^|\s)(?:hbs|puan|toplam)(?:\s|$)/.test(normalizeText(text));
+}
+
+function findHbsTableHeader(
+  lines: ExamPdfLine[],
+  subjects: ExamPdfSubject[],
+): HbsTableHeader | undefined {
+  for (let lineIndex = 0; lineIndex < lines.length; lineIndex += 1) {
+    const line = lines[lineIndex];
+    const text = lineText(line);
+    if (!isHbsIdentityHeader(text) || !isHbsSummaryHeader(text)) continue;
+
+    const anchors = HBS_SUBJECTS.flatMap(({key}) => {
+      const anchor = findHbsSubjectAnchor(line, key);
+      return anchor ? [{key, ...anchor}] : [];
+    });
+    if (anchors.length !== HBS_SUBJECTS.length) continue;
+
+    const columns = anchors.map(({key, center}) => {
+      const candidates = subjects.filter((subject) => hbsSubjectKey(subject) === key);
+      if (candidates.length !== 1) {
+        throw new ExamResultsRequestError(
+          'OKULİSTİK HBS tablosundaki dersler kurumun etkin dersleriyle eşleştirilemedi.',
+          400,
+        );
+      }
+      return {key, center, subject: candidates[0]};
+    }).sort((left, right) => left.center - right.center);
+
+    const otherCenters = lineItemWindows(line)
+      .filter((window) => HBS_SUBJECTS.every((entry) => hbsLabelPosition(window.text, entry.key) < 0))
+      .filter((window) => isHbsIdentityHeader(window.text) || isHbsSummaryHeader(window.text))
+      .map((window) => window.center)
+      .filter((center, index, values) => values.findIndex((value) => Math.abs(value - center) < 2) === index);
+    const allCenters = [...columns.map((column) => column.center), ...otherCenters]
+      .filter((center, index, values) => values.findIndex((value) => Math.abs(value - center) < 2) === index)
+      .sort((left, right) => left - right);
+
+    const positionedColumns = columns.map((column, index) => {
+      const centerIndex = allCenters.findIndex((center) => Math.abs(center - column.center) < 2);
+      const previous = centerIndex > 0 ? allCenters[centerIndex - 1] : undefined;
+      const next = centerIndex >= 0 ? allCenters[centerIndex + 1] : undefined;
+      const fallbackGap = columns[index + 1]?.center - column.center
+        || column.center - columns[index - 1]?.center
+        || 40;
+      const left = previous === undefined ? column.center - fallbackGap / 2 : (previous + column.center) / 2;
+      const right = next === undefined ? column.center + fallbackGap / 2 : (column.center + next) / 2;
+      return {...column, left, right};
+    });
+
+    if (positionedColumns.some((column) => column.left >= column.right)) {
+      throw new ExamResultsRequestError('OKULİSTİK HBS ders sütunları güvenilir biçimde belirlenemedi.', 400);
+    }
+    return {
+      lineIndex,
+      line,
+      columns: positionedColumns,
+    };
+  }
+  return undefined;
+}
+
+function parseHbsStudentIdentity(
+  line: ExamPdfLine,
+  firstSubjectLeft: number,
+): {studentNumber: string; studentName: string} | undefined {
+  const identityText = joinTextItems(line.items.filter((item) => item.x < firstSubjectLeft));
+  const prefixes = [...identityText.matchAll(/(?<![\p{L}\p{N}])(\d{2,})\s*[-‐‑‒–—]\s*/gu)];
+  for (const prefix of prefixes.reverse()) {
+    const studentName = identityText.slice((prefix.index ?? 0) + prefix[0].length).trim();
+    if (!studentName || /^[\p{L}\p{M}'’ .-]+$/u.test(studentName)) {
+      return {studentNumber: prefix[1], studentName};
+    }
+  }
+  return undefined;
+}
+
+function hbsNameContinuation(line: ExamPdfLine, firstSubjectLeft: number): string | undefined {
+  const text = joinTextItems(line.items.filter((item) => item.x < firstSubjectLeft));
+  const normalized = normalizeText(text);
+  if (!text || /\d/u.test(text)
+    || !/^[\p{L}\p{M}'’ .-]+$/u.test(text)
+    || /^(?:net|dogru|yanlis|d|y|toplam|puan|hbs)$/.test(normalized)) return undefined;
+  return text;
+}
+
+function hbsScorePairs(
+  line: ExamPdfLine,
+  columns: HbsSubjectColumn[],
+): Array<Pick<StudentExamResultSubject, 'subjectId' | 'subjectName' | 'correct' | 'incorrect'>> | undefined {
+  const tokens = line.items.flatMap((item, itemIndex) =>
+    [...item.text.matchAll(/(?<![\p{L}\p{N}])\d+(?:[.,]\d+)?(?![\p{L}\p{N}])/gu)]
+      .filter((match) => /^\d+$/.test(match[0]))
+      .map((match, matchIndex) => ({
+        value: Number(match[0]),
+        x: item.x + item.width * ((match.index ?? 0) + match[0].length / 2) / Math.max(item.text.length, 1),
+        order: itemIndex * 100 + matchIndex,
+      })));
+
+  const pairs = columns.map((column) => tokens
+    .filter((token) => token.x >= column.left && token.x < column.right)
+    .sort((left, right) => left.x - right.x || left.order - right.order));
+  if (pairs.some((pair) => pair.length !== 2
+    || pair.some((token) => !Number.isSafeInteger(token.value) || token.value < 0))) return undefined;
+
+  return columns.map((column, index) => ({
+    subjectId: column.subject.id,
+    subjectName: column.subject.name,
+    correct: pairs[index][0].value,
+    incorrect: pairs[index][1].value,
+  }));
+}
+
+function parseHbsResultsPage(
+  lines: ExamPdfLine[],
+  header: HbsTableHeader,
+): ParsedExamPdfRow[] {
+  const firstSubjectLeft = Math.min(...header.columns.map((column) => column.left));
+  const students = lines.flatMap((line, lineIndex) => {
+    if (lineIndex <= header.lineIndex) return [];
+    const identity = parseHbsStudentIdentity(line, firstSubjectLeft);
+    return identity ? [{lineIndex, ...identity}] : [];
+  });
+  if (!students.length) {
+    throw new ExamResultsRequestError('OKULİSTİK HBS tablosunda öğrenci numarası ve adı okunamadı.', 400);
+  }
+
+  return students.map((student, studentIndex) => {
+    const endLineIndex = students[studentIndex + 1]?.lineIndex ?? lines.length;
+    const block = lines.slice(student.lineIndex, endLineIndex);
+    const scoreRows = block.flatMap((line, blockIndex) => {
+      const scores = hbsScorePairs(line, header.columns);
+      return scores ? [{line, blockIndex, scores}] : [];
+    });
+    if (scoreRows.length !== 1) {
+      throw new ExamResultsRequestError(
+        'OKULİSTİK HBS tablosunda öğrenci başına Doğru/Yanlış satırı güvenilir biçimde belirlenemedi.',
+        400,
+      );
+    }
+
+    const scoreRow = scoreRows[0];
+    const nameParts = [student.studentName];
+    for (const line of block.slice(1, scoreRow.blockIndex + 1)) {
+      const continuation = hbsNameContinuation(line, firstSubjectLeft);
+      if (continuation) nameParts.push(continuation);
+    }
+    const studentName = nameParts.join(' ').replace(/\s+/g, ' ').trim();
+    if (!studentName) {
+      throw new ExamResultsRequestError('OKULİSTİK HBS tablosunda öğrenci adı güvenilir biçimde okunamadı.', 400);
+    }
+    return {
+      studentLabel: `${student.studentNumber} ${studentName}`,
+      studentName,
+      studentNumber: student.studentNumber,
+      subjects: scoreRow.scores,
+    };
+  });
+}
+
 export function parseExamResultsPdfPages(
   pages: ExamPdfPage[],
   subjects: ExamPdfSubject[],
@@ -320,6 +594,14 @@ export function parseExamResultsPdfPages(
   if (crystalPages.length) {
     return crystalPages.map(({page, lines, header}) =>
       parseCrystalReportPage(page, lines, header, subjects));
+  }
+  const hbsPages = pages.flatMap((page) => {
+    const lines = groupItemsByLine(page.items);
+    const header = findHbsTableHeader(lines, subjects);
+    return header ? [{lines, header}] : [];
+  });
+  if (hbsPages.length) {
+    return hbsPages.flatMap(({lines, header}) => parseHbsResultsPage(lines, header));
   }
   return parseExamResultsText(pages.map((page) =>
     groupItemsByLine(page.items).map(lineText).join('\n')).join('\n'), subjects);
@@ -422,7 +704,7 @@ export async function extractExamPdfPages(pdfBytes: Uint8Array): Promise<ExamPdf
       throw new ExamResultsRequestError('Yüklenen dosya geçerli veya okunabilir bir PDF değil.', 400);
     }
     throw new ExamResultsRequestError(
-      'PDF sunucuda güvenli biçimde işlenemedi. Dosyanın geçerli olduğunu kontrol edip yeniden deneyin.',
+      'PDF sunucuda açılamadı. Lütfen daha sonra tekrar deneyin veya yöneticinizle iletişime geçin.',
       502,
     );
   } finally {

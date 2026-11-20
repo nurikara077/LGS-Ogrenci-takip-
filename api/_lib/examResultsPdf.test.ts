@@ -15,6 +15,15 @@ const subjects: ExamPdfSubject[] = [
   {id: 'science', name: 'Fen Bilimleri', code: 'FEN'},
 ];
 
+const hbsSubjects: ExamPdfSubject[] = [
+  {id: 'turkish', name: 'Türkçe', code: 'TUR'},
+  {id: 'social', name: 'Sosyal Bilgiler', code: 'SOS'},
+  {id: 'religion', name: 'Din Kültürü', code: 'DIN'},
+  {id: 'english', name: 'İngilizce', code: 'ING'},
+  {id: 'math', name: 'Matematik', code: 'MAT'},
+  {id: 'science', name: 'Fen Bilimleri', code: 'FEN'},
+];
+
 function crystalReportPage(): ExamPdfPage {
   return {
     items: [
@@ -38,6 +47,59 @@ function crystalReportPage(): ExamPdfPage {
       {text: '4', x: 190, y: 664, width: 5},
     ],
   };
+}
+
+function hbsResultsPage(includeAllScorePairs = true): ExamPdfPage {
+  const items: ExamPdfPage['items'] = [
+    {text: 'Sira', x: 20, y: 700, width: 18},
+    {text: 'Sinif', x: 60, y: 700, width: 23},
+    {text: 'Ogrenci', x: 115, y: 700, width: 38},
+    {text: 'Turkce', x: 220, y: 700, width: 30},
+    {text: 'Sosyal Bilgiler', x: 300, y: 700, width: 66},
+    {text: 'Din Kulturu', x: 400, y: 700, width: 50},
+    {text: 'Ingilizce', x: 510, y: 700, width: 42},
+    {text: 'Matematik', x: 600, y: 700, width: 54},
+    {text: 'Fen Bilimleri', x: 700, y: 700, width: 60},
+    {text: 'HBS 78', x: 790, y: 700, width: 32},
+    {text: 'Puan', x: 850, y: 700, width: 25},
+  ];
+  const addStudent = (
+    number: string,
+    firstName: string,
+    surname: string,
+    topY: number,
+    counts: number[][],
+  ) => {
+    items.push(
+      {text: '8-A', x: 60, y: topY, width: 18},
+      {text: `${number}-${firstName}`, x: 115, y: topY, width: 64},
+    );
+    const netValues = ['16.67', '7.33', '7.33', '8.67', '14.67', '15.33'];
+    const valueXs = [215, 305, 400, 500, 600, 700];
+    for (let index = 0; index < netValues.length; index += 1) {
+      items.push({text: netValues[index], x: valueXs[index], y: topY, width: 24});
+    }
+    items.push(
+      {text: '78', x: 790, y: topY, width: 12},
+      {text: '456', x: 850, y: topY, width: 18},
+      {text: surname, x: 115, y: topY - 12, width: 42},
+    );
+    const pairXs = [[215, 255], [305, 350], [400, 450], [500, 550], [600, 650], [700, 750]];
+    for (let subjectIndex = 0; subjectIndex < counts.length; subjectIndex += 1) {
+      const [correctX, incorrectX] = pairXs[subjectIndex];
+      items.push({text: String(counts[subjectIndex][0]), x: correctX, y: topY - 12, width: 10});
+      if (includeAllScorePairs || subjectIndex < counts.length - 1) {
+        items.push({text: String(counts[subjectIndex][1]), x: incorrectX, y: topY - 12, width: 8});
+      }
+    }
+    items.push(
+      {text: '78', x: 790, y: topY - 12, width: 12},
+      {text: '456', x: 850, y: topY - 12, width: 18},
+    );
+  };
+  addStudent('517', 'Aras', 'Tutuk', 660, [[18, 2], [8, 2], [8, 2], [9, 1], [15, 3], [17, 2]]);
+  addStudent('518', 'Defne', 'Yilmaz', 610, [[17, 3], [7, 3], [9, 1], [8, 2], [14, 4], [16, 3]]);
+  return {items};
 }
 
 describe('exam results PDF text parsing', () => {
@@ -69,6 +131,35 @@ describe('exam results PDF text parsing', () => {
 
     expect(() => parseExamResultsPdfPages([page], subjects))
       .toThrow('PDF’de doğru/yanlış sayıları güvenilir biçimde eşleştirilemedi.');
+  });
+
+  it('parses OKULİSTİK HBS score rows, ignores net/overall columns and joins wrapped names', () => {
+    const parsed = parseExamResultsPdfPages([hbsResultsPage()], hbsSubjects);
+
+    expect(parsed).toHaveLength(2);
+    expect(parsed[0]).toEqual({
+      studentLabel: '517 Aras Tutuk',
+      studentName: 'Aras Tutuk',
+      studentNumber: '517',
+      subjects: [
+        {subjectId: 'turkish', subjectName: 'Türkçe', correct: 18, incorrect: 2},
+        {subjectId: 'social', subjectName: 'Sosyal Bilgiler', correct: 8, incorrect: 2},
+        {subjectId: 'religion', subjectName: 'Din Kültürü', correct: 8, incorrect: 2},
+        {subjectId: 'english', subjectName: 'İngilizce', correct: 9, incorrect: 1},
+        {subjectId: 'math', subjectName: 'Matematik', correct: 15, incorrect: 3},
+        {subjectId: 'science', subjectName: 'Fen Bilimleri', correct: 17, incorrect: 2},
+      ],
+    });
+    expect(parsed[1]).toMatchObject({
+      studentLabel: '518 Defne Yilmaz',
+      studentName: 'Defne Yilmaz',
+      studentNumber: '518',
+    });
+  });
+
+  it('does not guess when an HBS subject is missing a correct/incorrect score', () => {
+    expect(() => parseExamResultsPdfPages([hbsResultsPage(false)], hbsSubjects))
+      .toThrow('OKULİSTİK HBS tablosunda öğrenci başına Doğru/Yanlış satırı güvenilir biçimde belirlenemedi.');
   });
 
   it('parses a table header and correct/incorrect counts without calculating net', () => {
@@ -154,7 +245,7 @@ describe('exam results PDF text parsing', () => {
 
   it('rejects PDFs with an unrecognized header or no result rows', () => {
     expect(() => parseExamResultsText('Başarı sırası puan', subjects))
-      .toThrow('PDF’de tanınan ders başlıkları ile Doğru/Yanlış sütunları bulunamadı.');
+      .toThrow('PDF tablosunun biçimi desteklenmiyor.');
     expect(() => parseExamResultsText('Türkçe D Y Matematik D Y\nSonuç yok', subjects))
       .toThrow('PDF’de sonuç satırı bulunamadı.');
   });

@@ -1,5 +1,7 @@
 import {afterEach, describe, expect, it, vi} from 'vitest';
 import {createHash} from 'node:crypto';
+import {Workbook} from 'exceljs';
+import {parseOkulistikExcel} from '../../src/utils/okulistikExcelParser.js';
 
 const {
   getSupabaseServerClientMock,
@@ -36,6 +38,8 @@ import {
   createExamResultUpload,
   listExamResultReviewRows,
   listStudentExamResults,
+  previewExamResultExcel,
+  processExamResultExcel,
   processExamResultPdf,
 } from './examResultsRepository.js';
 
@@ -93,6 +97,58 @@ function mockSupabase(rows: Record<string, unknown>[], queries: MockQuery[] = []
   };
   getSupabaseServerClientMock.mockReturnValue({from, rpc, storage});
   return {from, rpc, storage, createSignedUploadUrl, download, remove};
+}
+
+function syntheticExcelRows() {
+  const scores = (offset: number) => ({
+    turkish: {correct: 12 + offset, incorrect: 1},
+    social: {correct: 10 + offset, incorrect: 2},
+    religion: {correct: 9 + offset, incorrect: 3},
+    english: {correct: 8 + offset, incorrect: 4},
+    math: {correct: 7 + offset, incorrect: 5},
+    science: {correct: 6 + offset, incorrect: 6},
+  });
+  return [
+    {rowNumber: 3, studentNumber: '1001', studentName: 'Ayşe Yılmaz', className: '8-A', subjects: scores(0)},
+    {rowNumber: 4, studentNumber: '9999', studentName: 'Anonim Öğrenci', className: '8-B', subjects: scores(1)},
+  ];
+}
+
+function excelFixtures() {
+  return [
+    {table: 'students', id: 'student-1', organization_id: 'staging-org', user_id: 'user-1', student_number: '1001', is_active: true},
+    {table: 'users', id: 'user-1', organization_id: 'staging-org', display_name: 'Ayşe Yılmaz', is_active: true},
+    {table: 'subjects', id: 'turkish', organization_id: 'staging-org', name: 'Türkçe', code: 'TUR', is_active: true},
+    {table: 'subjects', id: 'social', organization_id: 'staging-org', name: 'Sosyal Bilgiler', code: 'SOS', is_active: true},
+    {table: 'subjects', id: 'religion', organization_id: 'staging-org', name: 'Din Kültürü ve Ahlak Bilgisi', code: 'DIN', is_active: true},
+    {table: 'subjects', id: 'english', organization_id: 'staging-org', name: 'İngilizce', code: 'ING', is_active: true},
+    {table: 'subjects', id: 'math', organization_id: 'staging-org', name: 'Matematik', code: 'MAT', is_active: true},
+    {table: 'subjects', id: 'science', organization_id: 'staging-org', name: 'Fen Bilimleri', code: 'FEN', is_active: true},
+  ];
+}
+
+async function syntheticHbsWorkbook() {
+  const workbook = new Workbook();
+  const worksheet = workbook.addWorksheet('Sonuçlar');
+  const subjectNames = [
+    'Türkçe',
+    'Sosyal Bilgiler',
+    'Din Kültürü',
+    'İngilizce',
+    'Matematik',
+    'Fen Bilimleri',
+  ];
+  const header = ['Sınıf', 'Öğrenci No', 'Öğrenci Adı Soyadı'];
+  const data: Array<string | number> = ['8-A', '1001', 'Ayşe Yılmaz'];
+  for (const [index, subject] of subjectNames.entries()) {
+    header.push(`${subject} Doğru`, `${subject} Yanlış`, `${subject} Net`);
+    data.push(12 + index, index + 1, 10.5);
+  }
+  header.push('HBS 78', 'Puan', 'Genel Ortalama');
+  data.push(78, 450, 82);
+  worksheet.addRow(header);
+  worksheet.addRow(data);
+  return parseOkulistikExcel(await workbook.xlsx.writeBuffer());
 }
 
 afterEach(() => {
@@ -230,7 +286,14 @@ describe('exam result access and bulk PDF imports', () => {
     expect(client.rpc).toHaveBeenCalledWith('create_exam_result_import', expect.objectContaining({
       p_organization_id: 'staging-org',
       p_title: 'Staging denemesi',
-      p_pdf_sha256: createHash('sha256').update('%PDF-staging-fixture').digest('hex'),
+      p_pdf_sha256: createHash('sha256').update(JSON.stringify({
+        title: 'staging denemesi',
+        examDate: '2026-11-18',
+        rows: [
+          {studentNumber: null, studentName: 'belirsiz ogrenci', subjects: [{subjectId: 'math', correct: 13, incorrect: 7}]},
+          {studentNumber: '1001', studentName: 'ayse yilmaz', subjects: [{subjectId: 'math', correct: 16, incorrect: 4}]},
+        ],
+      })).digest('hex'),
       p_rows: [
         {
           student_label: '1001 Ayşe Yılmaz',
@@ -277,6 +340,172 @@ describe('exam result access and bulk PDF imports', () => {
       examDate: '2026-11-18',
     })).rejects.toMatchObject({statusCode: 409});
     expect(client.remove).toHaveBeenCalledWith(['e0d9b6b9-59b2-4efb-8b12-9e35329aee11.pdf']);
+  });
+
+  it('previews synthetic Excel rows and leaves unmatched students for admin review without writing', async () => {
+    requireSupabaseAdminActorMock.mockResolvedValue({
+      id: 'admin-user-1',
+      organizationId: 'staging-org',
+      role: 'ADMIN',
+      isActive: true,
+    });
+    matchExamStudentMock.mockImplementation((row: {studentNumber?: string; studentName: string}) =>
+      row.studentNumber === '1001' && row.studentName === 'Ayşe Yılmaz' ? 'student-1' : undefined);
+    const client = mockSupabase(excelFixtures());
+    vi.stubEnv('AUTH_SESSION_SECRET', 'synthetic-excel-preview-secret-that-is-long-enough');
+
+    const preview = await previewExamResultExcel('admin-user-1', {
+      title: 'Sentetik deneme',
+      examDate: '2026-11-18',
+      rows: syntheticExcelRows(),
+    });
+
+    expect(preview).toMatchObject({
+      matchedCount: 1,
+      pendingCount: 1,
+      rows: [
+        {studentNumber: '1001', matchedStudentId: 'student-1', matchedStudentName: 'Ayşe Yılmaz'},
+        {studentNumber: '9999'},
+      ],
+    });
+    expect(preview.previewToken).toBeTruthy();
+    expect(client.rpc).not.toHaveBeenCalled();
+    expect(client.storage.from).not.toHaveBeenCalled();
+  });
+
+  it('integrates a synthetic OKULİSTİK workbook with preview, exact matching, and shared persistence', async () => {
+    requireSupabaseAdminActorMock.mockResolvedValue({
+      id: 'admin-user-1',
+      organizationId: 'staging-org',
+      role: 'ADMIN',
+      isActive: true,
+    });
+    matchExamStudentMock.mockImplementation((row: {studentNumber?: string; studentName: string}) =>
+      row.studentNumber === '1001' && row.studentName === 'Ayşe Yılmaz' ? 'student-1' : undefined);
+    const client = mockSupabase(excelFixtures());
+    client.rpc.mockImplementation(async (_name: string, args: Record<string, unknown>) => ({
+      data: {importId: args.p_import_id, matchedCount: 1, pendingCount: 0},
+      error: null,
+    }));
+    vi.stubEnv('AUTH_SESSION_SECRET', 'synthetic-excel-preview-secret-that-is-long-enough');
+    const rows = await syntheticHbsWorkbook();
+    const input = {title: 'Sentetik HBS', examDate: '2026-11-18', rows};
+    const preview = await previewExamResultExcel('admin-user-1', input);
+
+    expect(preview.rows[0]).toMatchObject({
+      studentNumber: '1001',
+      studentName: 'Ayşe Yılmaz',
+      className: '8-A',
+      matchedStudentId: 'student-1',
+      subjects: {
+        turkish: {correct: 12, incorrect: 1},
+        science: {correct: 17, incorrect: 6},
+      },
+    });
+    const summary = await processExamResultExcel('admin-user-1', {
+      ...input,
+      previewToken: preview.previewToken,
+    });
+
+    expect(summary.matchedCount).toBe(1);
+    expect(client.rpc).toHaveBeenCalledWith('create_exam_result_import', expect.objectContaining({
+      p_rows: [expect.objectContaining({
+        student_label: '1001 Ayşe Yılmaz · 8-A',
+        student_id: 'student-1',
+        subject_scores: expect.arrayContaining([
+          {subject_id: 'turkish', subject_name: 'Türkçe', correct: 12, incorrect: 1},
+          {subject_id: 'science', subject_name: 'Fen Bilimleri', correct: 17, incorrect: 6},
+        ]),
+      })],
+    }));
+  });
+
+  it('saves only the confirmed preview into the shared import RPC and prevents duplicate imports', async () => {
+    requireSupabaseAdminActorMock.mockResolvedValue({
+      id: 'admin-user-1',
+      organizationId: 'staging-org',
+      role: 'ADMIN',
+      isActive: true,
+    });
+    matchExamStudentMock.mockImplementation((row: {studentNumber?: string; studentName: string}) =>
+      row.studentNumber === '1001' && row.studentName === 'Ayşe Yılmaz' ? 'student-1' : undefined);
+    const client = mockSupabase(excelFixtures());
+    vi.stubEnv('AUTH_SESSION_SECRET', 'synthetic-excel-preview-secret-that-is-long-enough');
+    const input = {
+      title: 'Sentetik deneme',
+      examDate: '2026-11-18',
+      rows: syntheticExcelRows(),
+    };
+    const preview = await previewExamResultExcel('admin-user-1', input);
+    client.rpc.mockImplementation(async (_name: string, args: Record<string, unknown>) => ({
+      data: {importId: args.p_import_id, matchedCount: 1, pendingCount: 1},
+      error: null,
+    }));
+
+    const summary = await processExamResultExcel('admin-user-1', {
+      ...input,
+      previewToken: preview.previewToken,
+    });
+
+    expect(summary).toMatchObject({matchedCount: 1, pendingCount: 1});
+    expect(client.rpc).toHaveBeenCalledWith('create_exam_result_import', expect.objectContaining({
+      p_organization_id: 'staging-org',
+      p_title: 'Sentetik deneme',
+      p_pdf_path: `${summary.importId}.pdf`,
+      p_pdf_sha256: expect.stringMatching(/^[0-9a-f]{64}$/),
+      p_rows: expect.arrayContaining([
+        expect.objectContaining({
+          student_label: '1001 Ayşe Yılmaz · 8-A',
+          student_number: '1001',
+          student_id: 'student-1',
+          subject_scores: expect.arrayContaining([
+            {subject_id: 'turkish', subject_name: 'Türkçe', correct: 12, incorrect: 1},
+          ]),
+        }),
+        expect.objectContaining({student_id: null, student_number: '9999'}),
+      ]),
+    }));
+
+    client.rpc.mockResolvedValue({data: null, error: {code: '23505'}});
+    await expect(processExamResultExcel('admin-user-1', {
+      ...input,
+      previewToken: preview.previewToken,
+    })).rejects.toMatchObject({statusCode: 409});
+  });
+
+  it('rejects changed Excel data and duplicate student numbers before persistence', async () => {
+    requireSupabaseAdminActorMock.mockResolvedValue({
+      id: 'admin-user-1',
+      organizationId: 'staging-org',
+      role: 'ADMIN',
+      isActive: true,
+    });
+    const client = mockSupabase(excelFixtures());
+    vi.stubEnv('AUTH_SESSION_SECRET', 'synthetic-excel-preview-secret-that-is-long-enough');
+    const input = {
+      title: 'Sentetik deneme',
+      examDate: '2026-11-18',
+      rows: syntheticExcelRows(),
+    };
+    const preview = await previewExamResultExcel('admin-user-1', input);
+    const changedRows = syntheticExcelRows();
+    changedRows[0].subjects.turkish.correct += 1;
+
+    await expect(processExamResultExcel('admin-user-1', {
+      ...input,
+      rows: changedRows,
+      previewToken: preview.previewToken,
+    })).rejects.toMatchObject({statusCode: 409});
+    matchExamStudentMock.mockReturnValue('student-1');
+    await expect(processExamResultExcel('admin-user-1', {
+      ...input,
+      previewToken: preview.previewToken,
+    })).rejects.toMatchObject({statusCode: 409});
+    await expect(previewExamResultExcel('admin-user-1', {
+      ...input,
+      rows: [syntheticExcelRows()[0], {...syntheticExcelRows()[0], rowNumber: 4}],
+    })).rejects.toMatchObject({statusCode: 400});
+    expect(client.rpc).not.toHaveBeenCalled();
   });
 
   it('limits the pending-student review queue to organization admins', async () => {

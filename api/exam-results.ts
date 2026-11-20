@@ -6,6 +6,8 @@ import {
   ExamResultsRequestError,
   listExamResultReviewRows,
   listStudentExamResults,
+  previewExamResultExcel,
+  processExamResultExcel,
   processExamResultPdf,
 } from './_lib/examResultsRepository.js';
 
@@ -27,6 +29,8 @@ type RequestBody = {
   rowId?: unknown;
   title?: unknown;
   examDate?: unknown;
+  rows?: unknown;
+  previewToken?: unknown;
 };
 
 function parseBody(value: unknown): RequestBody | null {
@@ -70,6 +74,23 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             importId: body.importId,
             title: body.title,
             examDate: body.examDate,
+          });
+          return res.status(201).json({success: true, data: result});
+        }
+        if (body.action === 'preview-excel') {
+          const result = await previewExamResultExcel(sessionId, {
+            title: body.title,
+            examDate: body.examDate,
+            rows: body.rows,
+          });
+          return res.status(200).json({success: true, data: result});
+        }
+        if (body.action === 'process-excel') {
+          const result = await processExamResultExcel(sessionId, {
+            previewToken: body.previewToken,
+            title: body.title,
+            examDate: body.examDate,
+            rows: body.rows,
           });
           return res.status(201).json({success: true, data: result});
         }

@@ -63,12 +63,17 @@ administrator workflows before removing obsolete hosting configuration.
 ### Deneme sınavı sonuçları
 
 Kurum yöneticileri `admin-exam-results` ekranından metin katmanı içeren PDF’leri
-(en fazla 20 MB) toplu olarak yükleyebilir. Sistem, kurum öğrencilerini numara
-ve benzersiz tam adla eşleştirir; eşleşmeyen satırlar yönetici onayı için
-bekletilir. PDF’den doğru/yanlış sayıları saklanır, net hesabı yapılmaz.
+ve OKULİSTİK HBS biçimindeki `.xlsx` dosyalarını (en fazla 20 MB) yükleyebilir.
+Excel dosyası tarayıcıda ayrıştırılır; kaydetmeden önce öğrenci numarası,
+ad-soyad, sınıf, altı dersin doğru/yanlış sayıları ve sunucu tarafındaki öğrenci
+eşleşmeleri önizlenir. Yönetici onayından sonra Excel ve PDF aynı import ve
+sonuç tablolarına yazılır; Excel dosyasının kendisi Storage’a yüklenmez. Sistem,
+kurum öğrencilerini numara ve benzersiz tam adla eşleştirir; eşleşmeyen satırlar
+yönetici onayı için bekletilir. Yalnızca doğru/yanlış sayıları saklanır; net,
+puan ve genel ortalama kullanılmaz.
 Öğretmenler yalnızca yetkili oldukları öğrencinin profilindeki Deneme Sonuçları
 sekmesinden, öğrenciler ise Performansım ekranında yalnızca kendi sonuçlarını
-görür. Aynı PDF özeti ve aynı öğrenci/deneme/tarih yeniden kaydedilemez. PDF
+görür. Aynı deneme içeriği ve aynı öğrenci/deneme/tarih yeniden kaydedilemez. PDF
 dosyaları özel Supabase Storage alanında tutulur; API erişimi staging Preview
 ve staging Supabase kimliğiyle sınırlandırılmıştır. Özellik için
 `202611190001_student_exam_results.sql` geçişi gerekir. Aktif okul numaralarının

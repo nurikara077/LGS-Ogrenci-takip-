@@ -1,8 +1,16 @@
-import {createHash, randomUUID} from 'node:crypto';
-import type {StudentExamResult, StudentExamResultSubject} from '../../src/types.js';
+import {createHash, createHmac, randomUUID, timingSafeEqual} from 'node:crypto';
+import type {
+  ExamResultExcelPreview,
+  ExamResultExcelPreviewRow,
+  ExamSubjectKey,
+  ParsedExamExcelRow,
+  StudentExamResult,
+  StudentExamResultSubject,
+} from '../../src/types.js';
 import {requireSupabaseActor, requireSupabaseAdminActor, type SupabaseActor} from './supabaseActor.js';
 import {getSupabaseServerClient, validateStagingSupabaseConfiguration} from './supabase.js';
 import {ExamResultsRequestError} from './examResultsErrors.js';
+import {getExamSubjectKey} from '../../src/utils/examResultSubjects.js';
 import {
   extractExamPdfPages,
   matchExamStudent,
@@ -16,7 +24,11 @@ export {ExamResultsRequestError} from './examResultsErrors.js';
 
 const STORAGE_BUCKET = 'exam-result-pdfs';
 const MAX_PDF_BYTES = 20 * 1024 * 1024;
+const MAX_EXCEL_ROWS = 1000;
+const EXCEL_PREVIEW_TTL_MS = 15 * 60 * 1000;
+const EXAM_SUBJECT_KEYS: ExamSubjectKey[] = ['turkish', 'social', 'religion', 'english', 'math', 'science'];
 const RESULT_COLUMNS = 'id,organization_id,student_id,title,exam_date,subject_scores,created_at';
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 type Row = Record<string, unknown>;
 
@@ -72,6 +84,177 @@ function parseExamDate(value: unknown): string {
     throw new ExamResultsRequestError('Deneme tarihi geçerli olmalıdır.', 400);
   }
   return value;
+}
+
+function parseExcelRows(value: unknown): ParsedExamExcelRow[] {
+  if (!Array.isArray(value) || value.length === 0 || value.length > MAX_EXCEL_ROWS) {
+    throw new ExamResultsRequestError('Excel’de 1 ile 1000 arasında öğrenci satırı bulunmalıdır.', 400);
+  }
+  const seenNumbers = new Set<string>();
+  return value.map((entry, index) => {
+    if (!isRecord(entry) || !isRecord(entry.subjects)) {
+      throw new ExamResultsRequestError(`${index + 1}. Excel satırı geçerli değil.`, 400);
+    }
+    const rowNumber = entry.rowNumber;
+    if (!Number.isSafeInteger(rowNumber) || (rowNumber as number) < 1 || (rowNumber as number) > 5000) {
+      throw new ExamResultsRequestError(`${index + 1}. Excel satırının konumu geçersiz.`, 400);
+    }
+    const studentNumber = requiredText(entry.studentNumber, 'Öğrenci numarası', 50);
+    const studentName = requiredText(entry.studentName, 'Öğrenci adı-soyadı', 200);
+    const className = requiredText(entry.className, 'Sınıf', 100);
+    const normalizedNumber = studentNumber.toLocaleUpperCase('tr-TR');
+    if (seenNumbers.has(normalizedNumber)) {
+      throw new ExamResultsRequestError(`${studentNumber} öğrenci numarası Excel’de birden fazla kez bulunuyor.`, 400);
+    }
+    seenNumbers.add(normalizedNumber);
+
+    const keys = Object.keys(entry.subjects);
+    if (keys.length !== EXAM_SUBJECT_KEYS.length
+      || keys.some((key) => !EXAM_SUBJECT_KEYS.includes(key as ExamSubjectKey))) {
+      throw new ExamResultsRequestError('Excel’de altı dersin doğru/yanlış sayıları bulunmalıdır.', 400);
+    }
+    const subjects = {} as ParsedExamExcelRow['subjects'];
+    for (const key of EXAM_SUBJECT_KEYS) {
+      const scores = entry.subjects[key];
+      if (!isRecord(scores)
+        || !Number.isSafeInteger(scores.correct)
+        || !Number.isSafeInteger(scores.incorrect)
+        || (scores.correct as number) < 0
+        || (scores.incorrect as number) < 0
+        || (scores.correct as number) > 1000
+        || (scores.incorrect as number) > 1000) {
+        throw new ExamResultsRequestError(`${studentNumber} için ${key} doğru/yanlış sayıları geçersiz.`, 400);
+      }
+      subjects[key] = {correct: scores.correct as number, incorrect: scores.incorrect as number};
+    }
+    return {rowNumber: rowNumber as number, studentNumber, studentName, className, subjects};
+  });
+}
+
+function canonicalExcelContentHash(
+  title: string,
+  examDate: string,
+  rows: ParsedExamExcelRow[],
+): string {
+  const canonicalRows = rows.map((row) => ({
+    rowNumber: row.rowNumber,
+    studentNumber: row.studentNumber.toLocaleUpperCase('tr-TR'),
+    studentName: row.studentName.toLocaleLowerCase('tr-TR').replace(/\s+/g, ' ').trim(),
+    className: row.className.toLocaleLowerCase('tr-TR').replace(/\s+/g, ' ').trim(),
+    subjects: EXAM_SUBJECT_KEYS.map((key) => [key, row.subjects[key].correct, row.subjects[key].incorrect]),
+  })).sort((left, right) => left.studentNumber.localeCompare(right.studentNumber, 'tr'));
+  return createHash('sha256')
+    .update(JSON.stringify({title: title.toLocaleLowerCase('tr-TR').trim(), examDate, rows: canonicalRows}))
+    .digest('hex');
+}
+
+function canonicalExamResultHash(
+  title: string,
+  examDate: string,
+  rows: Array<Pick<ParsedExamPdfRow, 'studentName' | 'studentNumber' | 'subjects'>>,
+): string {
+  const normalize = (value: string) => value.trim().toLocaleLowerCase('tr-TR').normalize('NFD')
+    .replace(/\p{Diacritic}/gu, '')
+    .replace(/ı/g, 'i')
+    .replace(/[^\p{L}\p{N}]+/gu, ' ')
+    .trim()
+    .replace(/\s+/g, ' ');
+  const canonicalRows = rows.map((row) => ({
+    studentNumber: row.studentNumber?.trim().toLocaleUpperCase('tr-TR') ?? null,
+    studentName: normalize(row.studentName),
+    subjects: row.subjects.map((subject) => ({
+      subjectId: subject.subjectId,
+      correct: subject.correct,
+      incorrect: subject.incorrect,
+    })).sort((left, right) => left.subjectId.localeCompare(right.subjectId)),
+  })).sort((left, right) =>
+    (left.studentNumber ?? '').localeCompare(right.studentNumber ?? '', 'tr')
+    || left.studentName.localeCompare(right.studentName, 'tr'));
+  return createHash('sha256')
+    .update(JSON.stringify({title: normalize(title), examDate, rows: canonicalRows}))
+    .digest('hex');
+}
+
+function excelMappingHash(
+  previewRows: ExamResultExcelPreviewRow[],
+  subjects: Map<ExamSubjectKey, ExamPdfSubject>,
+): string {
+  const matches = previewRows.map((row) => ({
+    studentNumber: row.studentNumber.toLocaleUpperCase('tr-TR'),
+    studentId: row.matchedStudentId ?? null,
+  })).sort((left, right) => left.studentNumber.localeCompare(right.studentNumber, 'tr'));
+  const subjectIds = EXAM_SUBJECT_KEYS.map((key) => [key, subjects.get(key)?.id ?? null]);
+  return createHash('sha256').update(JSON.stringify({matches, subjectIds})).digest('hex');
+}
+
+type ExcelPreviewClaims = {
+  importId: string;
+  organizationId: string;
+  actorId: string;
+  title: string;
+  examDate: string;
+  contentHash: string;
+  mappingHash: string;
+  expiresAt: number;
+};
+
+function excelPreviewSecret(): string {
+  const secret = process.env.AUTH_SESSION_SECRET?.trim();
+  if (!secret) {
+    throw new ExamResultsRequestError('Excel önizleme güvenlik anahtarı yapılandırılmadı.', 503);
+  }
+  return secret;
+}
+
+function createExcelPreviewToken(claims: ExcelPreviewClaims): string {
+  const payload = Buffer.from(JSON.stringify(claims)).toString('base64url');
+  const signature = createHmac('sha256', excelPreviewSecret()).update(payload).digest('base64url');
+  return `${payload}.${signature}`;
+}
+
+function verifyExcelPreviewToken(
+  value: unknown,
+  actor: SupabaseActor,
+  title: string,
+  examDate: string,
+  rows: ParsedExamExcelRow[],
+): {importId: string; mappingHash: string} {
+  const token = requiredText(value, 'Excel önizlemesi', 4096);
+  const parts = token.split('.');
+  if (parts.length !== 2 || !/^[A-Za-z0-9_-]+$/.test(parts[0]) || !/^[A-Za-z0-9_-]+$/.test(parts[1])) {
+    throw new ExamResultsRequestError('Excel önizlemesi geçersiz; dosyayı yeniden önizleyin.', 400);
+  }
+  const expectedSignature = createHmac('sha256', excelPreviewSecret()).update(parts[0]).digest();
+  const receivedSignature = Buffer.from(parts[1], 'base64url');
+  if (receivedSignature.length !== expectedSignature.length
+    || !timingSafeEqual(receivedSignature, expectedSignature)) {
+    throw new ExamResultsRequestError('Excel önizlemesi geçersiz; dosyayı yeniden önizleyin.', 400);
+  }
+  let claims: unknown;
+  try {
+    claims = JSON.parse(Buffer.from(parts[0], 'base64url').toString('utf8'));
+  } catch {
+    throw new ExamResultsRequestError('Excel önizlemesi geçersiz; dosyayı yeniden önizleyin.', 400);
+  }
+  if (!isRecord(claims)
+    || typeof claims.importId !== 'string'
+    || !UUID_PATTERN.test(claims.importId)
+    || claims.organizationId !== actor.organizationId
+    || claims.actorId !== actor.id
+    || claims.title !== title
+    || claims.examDate !== examDate
+    || typeof claims.contentHash !== 'string'
+    || typeof claims.mappingHash !== 'string'
+    || !Number.isSafeInteger(claims.expiresAt)) {
+    throw new ExamResultsRequestError('Excel önizlemesi bu kullanıcı veya deneme için geçerli değil.', 409);
+  }
+  if ((claims.expiresAt as number) <= Date.now()) {
+    throw new ExamResultsRequestError('Excel önizlemesinin süresi doldu; dosyayı yeniden önizleyin.', 409);
+  }
+  if (claims.contentHash !== canonicalExcelContentHash(title, examDate, rows)) {
+    throw new ExamResultsRequestError('Excel içeriği önizlemeden sonra değişti; dosyayı yeniden önizleyin.', 409);
+  }
+  return {importId: claims.importId, mappingHash: claims.mappingHash};
 }
 
 function mapExamResult(value: unknown, organizationId: string, studentId: string): StudentExamResult {
@@ -276,6 +459,182 @@ async function activeOrganizationSubjects(organizationId: string): Promise<ExamP
   });
 }
 
+function mapExcelSubjectKeys(subjects: ExamPdfSubject[]): Map<ExamSubjectKey, ExamPdfSubject> {
+  const mapped = new Map<ExamSubjectKey, ExamPdfSubject>();
+  for (const subject of subjects) {
+    const key = getExamSubjectKey(subject.code, subject.name);
+    if (!key) continue;
+    if (mapped.has(key)) {
+      throw new ExamResultsRequestError('Kurumdaki altı dersin eşleştirmesi belirsiz.', 400);
+    }
+    mapped.set(key, subject);
+  }
+  if (EXAM_SUBJECT_KEYS.some((key) => !mapped.has(key))) {
+    throw new ExamResultsRequestError('Kurumda Excel aktarımı için gereken altı etkin ders bulunamadı.', 400);
+  }
+  return mapped;
+}
+
+function prepareExcelRows(
+  rows: ParsedExamExcelRow[],
+  students: ExamStudentMatchCandidate[],
+  subjects: Map<ExamSubjectKey, ExamPdfSubject>,
+): {
+  previewRows: ExamResultExcelPreviewRow[];
+  databaseRows: Array<Record<string, unknown>>;
+  canonicalRows: ParsedExamPdfRow[];
+} {
+  const studentsById = new Map(students.map((student) => [student.id, student]));
+  const previewRows: ExamResultExcelPreviewRow[] = [];
+  const databaseRows: Array<Record<string, unknown>> = [];
+  const canonicalRows: ParsedExamPdfRow[] = [];
+  for (const row of rows) {
+    const studentId = matchExamStudent(row, students);
+    if (studentId && !studentsById.has(studentId)) {
+      throw new Error('Exam result student match returned an unknown student.');
+    }
+    const matchedStudent = studentId ? studentsById.get(studentId) : undefined;
+    const studentLabel = `${row.studentNumber} ${row.studentName} · ${row.className}`;
+    previewRows.push({
+      ...row,
+      ...(matchedStudent ? {matchedStudentId: matchedStudent.id, matchedStudentName: matchedStudent.fullName} : {}),
+    });
+    const resultSubjects = EXAM_SUBJECT_KEYS.map((key) => {
+      const subject = subjects.get(key);
+      if (!subject) throw new Error('Excel subject mapping disappeared.');
+      return {
+        subjectId: subject.id,
+        subjectName: subject.name,
+        correct: row.subjects[key].correct,
+        incorrect: row.subjects[key].incorrect,
+      };
+    });
+    canonicalRows.push({
+      studentLabel,
+      studentName: row.studentName,
+      studentNumber: row.studentNumber,
+      subjects: resultSubjects,
+    });
+    databaseRows.push({
+      student_label: studentLabel,
+      student_number: row.studentNumber,
+      student_id: studentId ?? null,
+      subject_scores: resultSubjects.map((subject) => ({
+        subject_id: subject.subjectId,
+        subject_name: subject.subjectName,
+        correct: subject.correct,
+        incorrect: subject.incorrect,
+      })),
+    });
+  }
+  return {previewRows, databaseRows, canonicalRows};
+}
+
+async function saveExamResultImport(input: {
+  importId: string;
+  organizationId: string;
+  title: string;
+  examDate: string;
+  pdfPath: string;
+  contentSha256: string;
+  createdBy: string;
+  rows: Array<Record<string, unknown>>;
+  duplicateError: string;
+}): Promise<ExamResultImportSummary> {
+  const {data, error} = await getSupabaseServerClient().rpc('create_exam_result_import', {
+    p_import_id: input.importId,
+    p_organization_id: input.organizationId,
+    p_title: input.title,
+    p_exam_date: input.examDate,
+    p_pdf_path: input.pdfPath,
+    p_pdf_sha256: input.contentSha256,
+    p_created_by: input.createdBy,
+    p_rows: input.rows,
+  });
+  if (error) {
+    if (error.code === '23505') throw new ExamResultsRequestError(input.duplicateError, 409);
+    console.error('EXAM_RESULT_IMPORT_CREATE_FAILED', {code: error.code});
+    throw new ExamResultsRequestError('Deneme sonuçları staging’e kaydedilemedi.', 502);
+  }
+  if (!isRecord(data)
+    || data.importId !== input.importId
+    || !Number.isSafeInteger(data.matchedCount)
+    || !Number.isSafeInteger(data.pendingCount)) {
+    throw new Error('Supabase returned an invalid exam result import summary.');
+  }
+  return {
+    importId: input.importId,
+    matchedCount: data.matchedCount as number,
+    pendingCount: data.pendingCount as number,
+  };
+}
+
+export async function previewExamResultExcel(
+  sessionUserId: string,
+  input: {title: unknown; examDate: unknown; rows: unknown},
+): Promise<ExamResultExcelPreview> {
+  requireStagingPreview();
+  const actor = await requireSupabaseAdminActor(sessionUserId);
+  const title = requiredText(input.title, 'Deneme adı', 120);
+  const examDate = parseExamDate(input.examDate);
+  const rows = parseExcelRows(input.rows);
+  const [students, activeSubjects] = await Promise.all([
+    activeOrganizationStudents(actor.organizationId),
+    activeOrganizationSubjects(actor.organizationId),
+  ]);
+  const mappedSubjects = mapExcelSubjectKeys(activeSubjects);
+  const {previewRows} = prepareExcelRows(rows, students, mappedSubjects);
+  const claims: ExcelPreviewClaims = {
+    importId: randomUUID(),
+    organizationId: actor.organizationId,
+    actorId: actor.id,
+    title,
+    examDate,
+    contentHash: canonicalExcelContentHash(title, examDate, rows),
+    mappingHash: excelMappingHash(previewRows, mappedSubjects),
+    expiresAt: Date.now() + EXCEL_PREVIEW_TTL_MS,
+  };
+  return {
+    previewToken: createExcelPreviewToken(claims),
+    rows: previewRows,
+    matchedCount: previewRows.filter((row) => row.matchedStudentId).length,
+    pendingCount: previewRows.filter((row) => !row.matchedStudentId).length,
+  };
+}
+
+export async function processExamResultExcel(
+  sessionUserId: string,
+  input: {previewToken: unknown; title: unknown; examDate: unknown; rows: unknown},
+): Promise<ExamResultImportSummary> {
+  requireStagingPreview();
+  const actor = await requireSupabaseAdminActor(sessionUserId);
+  const title = requiredText(input.title, 'Deneme adı', 120);
+  const examDate = parseExamDate(input.examDate);
+  const rows = parseExcelRows(input.rows);
+  const verifiedPreview = verifyExcelPreviewToken(input.previewToken, actor, title, examDate, rows);
+  const [students, activeSubjects] = await Promise.all([
+    activeOrganizationStudents(actor.organizationId),
+    activeOrganizationSubjects(actor.organizationId),
+  ]);
+  const mappedSubjects = mapExcelSubjectKeys(activeSubjects);
+  const {databaseRows, previewRows, canonicalRows} = prepareExcelRows(rows, students, mappedSubjects);
+  if (excelMappingHash(previewRows, mappedSubjects) !== verifiedPreview.mappingHash) {
+    throw new ExamResultsRequestError('Öğrenci eşleşmeleri değişti; Excel dosyasını yeniden önizleyin.', 409);
+  }
+  // The existing import RPC requires an import-id-based PDF path; Excel bytes are not stored as a PDF.
+  return saveExamResultImport({
+    importId: verifiedPreview.importId,
+    organizationId: actor.organizationId,
+    title,
+    examDate,
+    pdfPath: `${verifiedPreview.importId}.pdf`,
+    contentSha256: canonicalExamResultHash(title, examDate, canonicalRows),
+    createdBy: actor.id,
+    rows: databaseRows,
+    duplicateError: 'Bu sınav sonuçları daha önce içe aktarılmış.',
+  });
+}
+
 export async function listStudentExamResults(
   sessionUserId: string,
   requestedStudentId?: string,
@@ -353,7 +712,7 @@ export async function processExamResultPdf(
   requireStagingPreview();
   const actor = await requireSupabaseAdminActor(sessionUserId);
   const importId = requiredText(input.importId, 'Yükleme kimliği', 36);
-  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(importId)) {
+  if (!UUID_PATTERN.test(importId)) {
     throw new ExamResultsRequestError('Yükleme kimliği geçerli değil.', 400);
   }
   const title = requiredText(input.title, 'Deneme adı', 120);
@@ -374,7 +733,6 @@ export async function processExamResultPdf(
     if (new TextDecoder().decode(bytes.subarray(0, 5)) !== '%PDF-') {
       throw new ExamResultsRequestError('Yüklenen dosya geçerli bir PDF değil.', 400);
     }
-    const pdfSha256 = createHash('sha256').update(bytes).digest('hex');
     const [pages, students, subjects] = await Promise.all([
       extractExamPdfPages(bytes.slice()),
       activeOrganizationStudents(actor.organizationId),
@@ -384,6 +742,7 @@ export async function processExamResultPdf(
     if (parsedRows.length > 1000) {
       throw new ExamResultsRequestError('PDF’de izin verilen 1000 öğrenci sınırı aşılıyor.', 400);
     }
+    const resultSha256 = canonicalExamResultHash(title, examDate, parsedRows);
     const studentsById = new Map<string, ExamStudentMatchCandidate>(
       students.map((student) => [student.id, student]),
     );
@@ -404,35 +763,19 @@ export async function processExamResultPdf(
         })),
       };
     });
-    const {data, error} = await getSupabaseServerClient().rpc('create_exam_result_import', {
-      p_import_id: importId,
-      p_organization_id: actor.organizationId,
-      p_title: title,
-      p_exam_date: examDate,
-      p_pdf_path: pdfPath,
-      p_pdf_sha256: pdfSha256,
-      p_created_by: actor.id,
-      p_rows: rows,
-    });
-    if (error) {
-      if (error.code === '23505') {
-        throw new ExamResultsRequestError('Bu PDF veya deneme sonuçları daha önce yüklenmiş.', 409);
-      }
-      console.error('EXAM_RESULT_IMPORT_CREATE_FAILED', {code: error.code});
-      throw new ExamResultsRequestError('Deneme sonuçları staging’e kaydedilemedi.', 502);
-    }
-    stored = true;
-    if (!isRecord(data)
-      || data.importId !== importId
-      || !Number.isSafeInteger(data.matchedCount)
-      || !Number.isSafeInteger(data.pendingCount)) {
-      throw new Error('Supabase returned an invalid exam result import summary.');
-    }
-    return {
+    const summary = await saveExamResultImport({
       importId,
-      matchedCount: data.matchedCount as number,
-      pendingCount: data.pendingCount as number,
-    };
+      organizationId: actor.organizationId,
+      title,
+      examDate,
+      pdfPath,
+      contentSha256: resultSha256,
+      createdBy: actor.id,
+      rows,
+      duplicateError: 'Bu PDF veya deneme sonuçları daha önce yüklenmiş.',
+    });
+    stored = true;
+    return summary;
   } catch (error) {
     if (!stored) await removeUploadedPdf(pdfPath);
     throw error;
