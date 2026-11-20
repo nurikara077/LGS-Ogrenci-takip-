@@ -97,6 +97,36 @@ export interface Subject {
   isCustom?: boolean;
 }
 
+export interface StudentExamResultSubject {
+  subjectId: string;
+  subjectName: string;
+  correct: number;
+  incorrect: number;
+}
+
+export interface StudentExamResult {
+  id: string;
+  title: string;
+  examDate: string;
+  subjects: StudentExamResultSubject[];
+  createdAt: string;
+}
+
+export interface ExamResultReviewRow {
+  id: string;
+  importId: string;
+  title: string;
+  examDate: string;
+  studentLabel: string;
+  subjects: StudentExamResultSubject[];
+}
+
+export interface ExamResultImportSummary {
+  importId: string;
+  matchedCount: number;
+  pendingCount: number;
+}
+
 export interface Resource {
   id: string;
   createdByTeacherId?: string;

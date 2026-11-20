@@ -321,6 +321,43 @@ describe('Supabase student creation repository', () => {
         });
       });
 
+      it('stores school numbers as trimmed text without losing leading zeroes', async () => {
+        const result = await updateStudent(
+          {studentNumber: ' 00123 '},
+          {student_number: '00123'},
+        );
+
+        expect(calls.find((call) => call.table === 'students' && call.method === 'update')?.args[0])
+          .toEqual({student_number: '00123'});
+        expect(result.studentProfile.studentNumber).toBe('00123');
+      });
+
+      it('reports a duplicate school number as a conflict', async () => {
+        results.push(
+          {data: adminActor, error: null},
+          {data: existing, error: null},
+          {data: null, error: {code: '23505'}},
+        );
+
+        await expect(updateSupabaseStudentProfile('admin-1', studentId, {
+          studentNumber: '123',
+        })).rejects.toMatchObject({statusCode: 409});
+        expect(calls.find((call) => call.table === 'students' && call.method === 'update')?.args[0])
+          .toEqual({student_number: '123'});
+      });
+
+      it('rejects school numbers longer than the existing text column before writing', async () => {
+        results.push(
+          {data: adminActor, error: null},
+          {data: existing, error: null},
+        );
+
+        await expect(updateSupabaseStudentProfile('admin-1', studentId, {
+          studentNumber: '1'.repeat(51),
+        })).rejects.toMatchObject({statusCode: 400});
+        expect(calls.some((call) => call.table === 'students' && call.method === 'update')).toBe(false);
+      });
+
       it('does not overwrite omitted student fields', async () => {
         await updateStudent({notes: 'Only note changes'}, {notes: 'Only note changes'});
 

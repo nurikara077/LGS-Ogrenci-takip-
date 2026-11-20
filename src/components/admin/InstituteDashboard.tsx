@@ -13,6 +13,7 @@ import {
   BookOpen,
   Database,
   BarChart3,
+  ClipboardList,
 } from 'lucide-react';
 import { DatabaseStatusModal } from '../common/DatabaseStatusModal';
 import { HomeTileGrid } from '../common/HomeTileGrid';
@@ -57,6 +58,7 @@ export const InstituteDashboard: React.FC<InstituteDashboardProps> = ({ onSelect
         items={[
           {tab:'admin-classes',title:'Sınıflar',detail:`${institutionClasses.length} sınıf`,description:'Şubeleri ve sınıf bilgilerini yönetin.',Icon:Building2},
           {tab:'admin-students',title:'Öğrenciler',detail:`${institutionStudents.length} öğrenci`,description:'Öğrenci kayıtlarına ve profillerine ulaşın.',Icon:Users},
+          {tab:'admin-exam-results',title:'Deneme Sonuçları',description:'PDF yükleyin ve ders sonuçlarını kaydedin.',Icon:ClipboardList},
           {tab:'admin-teachers',title:'Öğretmenler',detail:`${institutionTeachers.length} öğretmen`,description:'Branş ve öğretmen atamalarını yönetin.',Icon:GraduationCap},
           {tab:'admin-resources',title:'Kaynaklar',description:'Kitap ve kaynak atamalarını yönetin.',Icon:BookOpen},
           {tab:'admin-tasks',title:'Ödev Takibi',description:'Ödevleri ve onayları inceleyin.',Icon:CheckCircle2},

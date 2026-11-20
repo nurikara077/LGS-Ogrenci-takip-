@@ -1,0 +1,525 @@
+import {createHash, randomUUID} from 'node:crypto';
+import type {StudentExamResult, StudentExamResultSubject} from '../../src/types.js';
+import {requireSupabaseActor, requireSupabaseAdminActor, type SupabaseActor} from './supabaseActor.js';
+import {getSupabaseServerClient, validateStagingSupabaseConfiguration} from './supabase.js';
+import {ExamResultsRequestError} from './examResultsErrors.js';
+import {
+  extractExamPdfPages,
+  matchExamStudent,
+  parseExamResultsPdfPages,
+  type ExamPdfSubject,
+  type ExamStudentMatchCandidate,
+  type ParsedExamPdfRow,
+} from './examResultsPdf.js';
+
+export {ExamResultsRequestError} from './examResultsErrors.js';
+
+const STORAGE_BUCKET = 'exam-result-pdfs';
+const MAX_PDF_BYTES = 20 * 1024 * 1024;
+const RESULT_COLUMNS = 'id,organization_id,student_id,title,exam_date,subject_scores,created_at';
+
+type Row = Record<string, unknown>;
+
+export type ExamResultImportSummary = {
+  importId: string;
+  matchedCount: number;
+  pendingCount: number;
+};
+
+export type ExamResultReviewRow = {
+  id: string;
+  importId: string;
+  title: string;
+  examDate: string;
+  studentLabel: string;
+  subjects: StudentExamResultSubject[];
+};
+
+function isRecord(value: unknown): value is Row {
+  return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+}
+
+function requireStagingPreview(): void {
+  if (process.env.NODE_ENV === 'test' && !process.env.VERCEL) return;
+  if (
+    process.env.VERCEL !== '1'
+    || process.env.VERCEL_PROJECT_ID !== 'prj_AcaZNUogGu4WCmt7aP1fQDcXObpV'
+    || process.env.VERCEL_ENV !== 'preview'
+    || process.env.VERCEL_TARGET_ENV !== 'preview'
+  ) {
+    throw new ExamResultsRequestError('Deneme sonuçları yalnızca staging önizlemesinde kullanılabilir.', 503);
+  }
+  try {
+    validateStagingSupabaseConfiguration();
+  } catch {
+    throw new ExamResultsRequestError('Staging veritabanı doğrulanamadı.', 503);
+  }
+}
+
+function requiredText(value: unknown, label: string, maxLength: number): string {
+  if (typeof value !== 'string' || value.trim().length === 0 || value.trim().length > maxLength) {
+    throw new ExamResultsRequestError(`${label} geçerli olmalıdır.`, 400);
+  }
+  return value.trim();
+}
+
+function parseExamDate(value: unknown): string {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+    throw new ExamResultsRequestError('Deneme tarihi geçerli olmalıdır.', 400);
+  }
+  const parsed = new Date(`${value}T00:00:00.000Z`);
+  if (!Number.isFinite(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== value) {
+    throw new ExamResultsRequestError('Deneme tarihi geçerli olmalıdır.', 400);
+  }
+  return value;
+}
+
+function mapExamResult(value: unknown, organizationId: string, studentId: string): StudentExamResult {
+  if (!isRecord(value)
+    || value.organization_id !== organizationId
+    || value.student_id !== studentId
+    || typeof value.id !== 'string'
+    || typeof value.title !== 'string'
+    || typeof value.exam_date !== 'string'
+    || typeof value.created_at !== 'string'
+    || !Array.isArray(value.subject_scores)) {
+    throw new Error('Supabase returned an invalid exam result.');
+  }
+  const subjects = value.subject_scores.map((subject): StudentExamResultSubject => {
+    if (!isRecord(subject)
+      || typeof subject.subject_id !== 'string'
+      || typeof subject.subject_name !== 'string'
+      || !Number.isSafeInteger(subject.correct)
+      || !Number.isSafeInteger(subject.incorrect)
+      || (subject.correct as number) < 0
+      || (subject.incorrect as number) < 0) {
+      throw new Error('Supabase returned an invalid exam result subject score.');
+    }
+    return {
+      subjectId: subject.subject_id,
+      subjectName: subject.subject_name,
+      correct: subject.correct as number,
+      incorrect: subject.incorrect as number,
+    };
+  });
+  return {
+    id: value.id,
+    title: value.title,
+    examDate: value.exam_date,
+    subjects,
+    createdAt: value.created_at,
+  };
+}
+
+async function activeStudentForOrganization(
+  organizationId: string,
+  studentId: string,
+): Promise<string | undefined> {
+  const {data, error} = await getSupabaseServerClient()
+    .from('students')
+    .select('id,organization_id,is_active,class_id')
+    .eq('id', studentId)
+    .eq('organization_id', organizationId)
+    .eq('is_active', true)
+    .maybeSingle();
+  if (error) throw new Error('Exam result student lookup failed.');
+  if (!isRecord(data) || data.id !== studentId
+    || data.organization_id !== organizationId || data.is_active !== true) {
+    throw new ExamResultsRequestError('Öğrenci staging kurumunda bulunamadı.', 404);
+  }
+  return typeof data.class_id === 'string' ? data.class_id : undefined;
+}
+
+async function activeStudentForActor(actor: SupabaseActor): Promise<string | undefined> {
+  const {data, error} = await getSupabaseServerClient()
+    .from('students')
+    .select('id,organization_id,user_id,is_active')
+    .eq('user_id', actor.id)
+    .eq('organization_id', actor.organizationId)
+    .eq('is_active', true)
+    .maybeSingle();
+  if (error) throw new Error('Exam result student profile lookup failed.');
+  if (!isRecord(data) || typeof data.id !== 'string'
+    || data.organization_id !== actor.organizationId
+    || data.user_id !== actor.id || data.is_active !== true) return undefined;
+  return data.id;
+}
+
+async function verifyTeacherStudentAccess(
+  actor: SupabaseActor,
+  studentId: string,
+  classId?: string,
+): Promise<void> {
+  const supabase = getSupabaseServerClient();
+  const {data: teacher, error: teacherError} = await supabase
+    .from('teachers')
+    .select('id,organization_id,is_active,branch_subject_id')
+    .eq('user_id', actor.id)
+    .eq('organization_id', actor.organizationId)
+    .eq('is_active', true)
+    .maybeSingle();
+  if (teacherError) throw new Error('Exam result teacher profile lookup failed.');
+  if (!isRecord(teacher) || typeof teacher.id !== 'string'
+    || teacher.organization_id !== actor.organizationId || teacher.is_active !== true) {
+    throw new ExamResultsRequestError('Etkin öğretmen profili bulunamadı.', 403);
+  }
+  const {data: relation, error: relationError} = await supabase
+    .from('teacher_student_relations')
+    .select('id,organization_id,teacher_id,student_id,is_active')
+    .eq('organization_id', actor.organizationId)
+    .eq('teacher_id', teacher.id)
+    .eq('student_id', studentId)
+    .eq('is_active', true)
+    .maybeSingle();
+  if (relationError) throw new Error('Exam result teacher-student authorization lookup failed.');
+  if (isRecord(relation) && relation.organization_id === actor.organizationId
+    && relation.teacher_id === teacher.id && relation.student_id === studentId
+    && relation.is_active === true) return;
+
+  if (classId && typeof teacher.branch_subject_id === 'string') {
+    const {data: classRelation, error: classRelationError} = await supabase
+      .from('teacher_class_relations')
+      .select('id,organization_id,teacher_id,class_id,subject_id,is_active')
+      .eq('organization_id', actor.organizationId)
+      .eq('teacher_id', teacher.id)
+      .eq('class_id', classId)
+      .eq('subject_id', teacher.branch_subject_id)
+      .eq('is_active', true)
+      .maybeSingle();
+    if (classRelationError) throw new Error('Exam result class assignment lookup failed.');
+    if (isRecord(classRelation) && classRelation.organization_id === actor.organizationId
+      && classRelation.teacher_id === teacher.id && classRelation.class_id === classId
+      && classRelation.subject_id === teacher.branch_subject_id && classRelation.is_active === true) {
+      const {data: activeClass, error: classError} = await supabase
+        .from('classes')
+        .select('id,organization_id,is_active')
+        .eq('id', classId)
+        .eq('organization_id', actor.organizationId)
+        .eq('is_active', true)
+        .maybeSingle();
+      if (classError) throw new Error('Exam result class lookup failed.');
+      if (isRecord(activeClass) && activeClass.id === classId
+        && activeClass.organization_id === actor.organizationId && activeClass.is_active === true) return;
+    }
+  }
+  throw new ExamResultsRequestError('Bu öğrencinin sonuçlarına erişim yetkiniz yok.', 403);
+}
+
+async function activeOrganizationStudents(
+  organizationId: string,
+): Promise<ExamStudentMatchCandidate[]> {
+  const supabase = getSupabaseServerClient();
+  const {data: profiles, error: profileError} = await supabase
+    .from('students')
+    .select('id,organization_id,user_id,student_number,is_active')
+    .eq('organization_id', organizationId)
+    .eq('is_active', true);
+  if (profileError || !Array.isArray(profiles)) throw new Error('Exam result student directory lookup failed.');
+  const validProfiles = profiles.flatMap((profile): Array<{
+    id: string;
+    userId: string;
+    studentNumber?: string;
+  }> => {
+    if (!isRecord(profile)
+      || profile.organization_id !== organizationId
+      || profile.is_active !== true
+      || typeof profile.id !== 'string'
+      || typeof profile.user_id !== 'string'
+      || (profile.student_number != null && typeof profile.student_number !== 'string')) return [];
+    return [{
+      id: profile.id,
+      userId: profile.user_id,
+      ...(typeof profile.student_number === 'string' && profile.student_number.trim()
+        ? {studentNumber: profile.student_number.trim()}
+        : {}),
+    }];
+  });
+  const userIds = [...new Set(validProfiles.map((profile) => profile.userId))];
+  if (!userIds.length) return [];
+  const {data: users, error: userError} = await supabase
+    .from('users')
+    .select('id,organization_id,display_name,is_active')
+    .eq('organization_id', organizationId)
+    .eq('is_active', true)
+    .in('id', userIds);
+  if (userError || !Array.isArray(users)) throw new Error('Exam result student names lookup failed.');
+  const names = new Map<string, string>();
+  for (const user of users) {
+    if (isRecord(user) && typeof user.id === 'string'
+      && user.organization_id === organizationId
+      && user.is_active === true
+      && typeof user.display_name === 'string') {
+      names.set(user.id, user.display_name);
+    }
+  }
+  return validProfiles.flatMap((profile) => {
+    const fullName = names.get(profile.userId);
+    if (!fullName) return [];
+    return [{id: profile.id, fullName, ...(profile.studentNumber ? {studentNumber: profile.studentNumber} : {})}];
+  });
+}
+
+async function activeOrganizationSubjects(organizationId: string): Promise<ExamPdfSubject[]> {
+  const {data, error} = await getSupabaseServerClient()
+    .from('subjects')
+    .select('id,organization_id,name,code,is_active')
+    .eq('organization_id', organizationId)
+    .eq('is_active', true);
+  if (error || !Array.isArray(data)) throw new Error('Exam result subject lookup failed.');
+  return data.flatMap((value) => {
+    if (!isRecord(value) || value.organization_id !== organizationId
+      || value.is_active !== true
+      || typeof value.id !== 'string'
+      || typeof value.name !== 'string'
+      || typeof value.code !== 'string') return [];
+    return [{id: value.id, name: value.name, code: value.code}];
+  });
+}
+
+export async function listStudentExamResults(
+  sessionUserId: string,
+  requestedStudentId?: string,
+): Promise<StudentExamResult[]> {
+  requireStagingPreview();
+  const actor = await requireSupabaseActor(sessionUserId);
+  let studentId: string | undefined;
+
+  if (actor.role === 'STUDENT') {
+    studentId = await activeStudentForActor(actor);
+  } else if (actor.role === 'TEACHER') {
+    studentId = requiredText(requestedStudentId, 'Öğrenci', 100);
+    const classId = await activeStudentForOrganization(actor.organizationId, studentId);
+    await verifyTeacherStudentAccess(actor, studentId, classId);
+  } else {
+    if (!requestedStudentId) return [];
+    studentId = requiredText(requestedStudentId, 'Öğrenci', 100);
+    await activeStudentForOrganization(actor.organizationId, studentId);
+  }
+
+  if (!studentId) return [];
+  const {data, error} = await getSupabaseServerClient()
+    .from('student_exam_results')
+    .select(RESULT_COLUMNS)
+    .eq('organization_id', actor.organizationId)
+    .eq('student_id', studentId)
+    .order('exam_date', {ascending: false})
+    .order('created_at', {ascending: false})
+    .limit(100);
+  if (error) throw new Error('Exam results read failed.');
+  if (!Array.isArray(data)) throw new Error('Supabase returned an invalid exam result list.');
+  return data.map((row) => mapExamResult(row, actor.organizationId, studentId));
+}
+
+export async function createExamResultUpload(
+  sessionUserId: string,
+): Promise<{importId: string; uploadUrl: string}> {
+  requireStagingPreview();
+  await requireSupabaseAdminActor(sessionUserId);
+  const importId = randomUUID();
+  const pdfPath = `${importId}.pdf`;
+  const {data, error} = await getSupabaseServerClient()
+    .storage.from(STORAGE_BUCKET)
+    .createSignedUploadUrl(pdfPath, {upsert: false});
+  if (error || !data || typeof data.token !== 'string' || typeof data.signedUrl !== 'string') {
+    throw new ExamResultsRequestError('PDF yükleme bağlantısı oluşturulamadı.', 502);
+  }
+  let uploadUrl: URL;
+  try {
+    const supabaseUrl = process.env.SUPABASE_URL?.trim();
+    if (!supabaseUrl) throw new Error('Missing staging URL.');
+    uploadUrl = new URL(data.signedUrl, `${supabaseUrl.replace(/\/+$/, '')}/storage/v1/`);
+    const expectedOrigin = new URL(supabaseUrl).origin;
+    if (uploadUrl.origin !== expectedOrigin || !uploadUrl.pathname.includes('/storage/v1/object/upload/sign/')) {
+      throw new Error('Unexpected signed upload URL.');
+    }
+  } catch {
+    throw new ExamResultsRequestError('Staging PDF yükleme bağlantısı doğrulanamadı.', 502);
+  }
+  return {importId, uploadUrl: uploadUrl.toString()};
+}
+
+async function removeUploadedPdf(pdfPath: string): Promise<void> {
+  const {error} = await getSupabaseServerClient().storage.from(STORAGE_BUCKET).remove([pdfPath]);
+  if (error) {
+    console.error('EXAM_RESULT_PDF_CLEANUP_FAILED', {code: error.name});
+    throw new ExamResultsRequestError('Yüklenen PDF staging alanından temizlenemedi.', 502);
+  }
+}
+
+export async function processExamResultPdf(
+  sessionUserId: string,
+  input: {importId: unknown; title: unknown; examDate: unknown},
+): Promise<ExamResultImportSummary> {
+  requireStagingPreview();
+  const actor = await requireSupabaseAdminActor(sessionUserId);
+  const importId = requiredText(input.importId, 'Yükleme kimliği', 36);
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(importId)) {
+    throw new ExamResultsRequestError('Yükleme kimliği geçerli değil.', 400);
+  }
+  const title = requiredText(input.title, 'Deneme adı', 120);
+  const examDate = parseExamDate(input.examDate);
+  const pdfPath = `${importId}.pdf`;
+  const storage = getSupabaseServerClient().storage.from(STORAGE_BUCKET);
+  const {data: pdf, error: downloadError} = await storage.download(pdfPath);
+  if (downloadError || !pdf) {
+    throw new ExamResultsRequestError('Önce sınav PDF dosyasını yükleyin.', 400);
+  }
+
+  let stored = false;
+  try {
+    if (pdf.size === 0 || pdf.size > MAX_PDF_BYTES) {
+      throw new ExamResultsRequestError('PDF boş veya 20 MB boyut sınırını aşıyor.', 400);
+    }
+    const bytes = new Uint8Array(await pdf.arrayBuffer());
+    if (new TextDecoder().decode(bytes.subarray(0, 5)) !== '%PDF-') {
+      throw new ExamResultsRequestError('Yüklenen dosya geçerli bir PDF değil.', 400);
+    }
+    const pdfSha256 = createHash('sha256').update(bytes).digest('hex');
+    const [pages, students, subjects] = await Promise.all([
+      extractExamPdfPages(bytes.slice()),
+      activeOrganizationStudents(actor.organizationId),
+      activeOrganizationSubjects(actor.organizationId),
+    ]);
+    const parsedRows: ParsedExamPdfRow[] = parseExamResultsPdfPages(pages, subjects);
+    if (parsedRows.length > 1000) {
+      throw new ExamResultsRequestError('PDF’de izin verilen 1000 öğrenci sınırı aşılıyor.', 400);
+    }
+    const studentsById = new Map<string, ExamStudentMatchCandidate>(
+      students.map((student) => [student.id, student]),
+    );
+    const rows = parsedRows.map((row) => {
+      const studentId = matchExamStudent(row, students);
+      if (studentId && !studentsById.has(studentId)) {
+        throw new Error('Exam result student match returned an unknown student.');
+      }
+      return {
+        student_label: row.studentLabel,
+        student_number: row.studentNumber ?? (studentId ? studentsById.get(studentId)?.studentNumber ?? null : null),
+        student_id: studentId ?? null,
+        subject_scores: row.subjects.map((subject) => ({
+          subject_id: subject.subjectId,
+          subject_name: subject.subjectName,
+          correct: subject.correct,
+          incorrect: subject.incorrect,
+        })),
+      };
+    });
+    const {data, error} = await getSupabaseServerClient().rpc('create_exam_result_import', {
+      p_import_id: importId,
+      p_organization_id: actor.organizationId,
+      p_title: title,
+      p_exam_date: examDate,
+      p_pdf_path: pdfPath,
+      p_pdf_sha256: pdfSha256,
+      p_created_by: actor.id,
+      p_rows: rows,
+    });
+    if (error) {
+      if (error.code === '23505') {
+        throw new ExamResultsRequestError('Bu PDF veya deneme sonuçları daha önce yüklenmiş.', 409);
+      }
+      console.error('EXAM_RESULT_IMPORT_CREATE_FAILED', {code: error.code});
+      throw new ExamResultsRequestError('Deneme sonuçları staging’e kaydedilemedi.', 502);
+    }
+    stored = true;
+    if (!isRecord(data)
+      || data.importId !== importId
+      || !Number.isSafeInteger(data.matchedCount)
+      || !Number.isSafeInteger(data.pendingCount)) {
+      throw new Error('Supabase returned an invalid exam result import summary.');
+    }
+    return {
+      importId,
+      matchedCount: data.matchedCount as number,
+      pendingCount: data.pendingCount as number,
+    };
+  } catch (error) {
+    if (!stored) await removeUploadedPdf(pdfPath);
+    throw error;
+  }
+}
+
+function mapReviewRow(value: unknown): ExamResultReviewRow {
+  if (!isRecord(value)
+    || typeof value.id !== 'string'
+    || typeof value.import_id !== 'string'
+    || typeof value.title !== 'string'
+    || typeof value.exam_date !== 'string'
+    || typeof value.student_label !== 'string'
+    || !Array.isArray(value.subject_scores)) {
+    throw new Error('Supabase returned an invalid exam result review row.');
+  }
+  const result = mapExamResult({
+    id: 'pending',
+    organization_id: value.organization_id,
+    student_id: 'pending',
+    title: value.title,
+    exam_date: value.exam_date,
+    subject_scores: value.subject_scores,
+    created_at: value.created_at,
+  }, value.organization_id as string, 'pending');
+  return {
+    id: value.id,
+    importId: value.import_id,
+    title: result.title,
+    examDate: result.examDate,
+    studentLabel: value.student_label,
+    subjects: result.subjects,
+  };
+}
+
+export async function listExamResultReviewRows(sessionUserId: string): Promise<ExamResultReviewRow[]> {
+  requireStagingPreview();
+  const actor = await requireSupabaseAdminActor(sessionUserId);
+  const {data, error} = await getSupabaseServerClient()
+    .from('exam_result_import_rows')
+    .select('id,import_id,organization_id,title,exam_date,student_label,subject_scores,created_at')
+    .eq('organization_id', actor.organizationId)
+    .eq('status', 'NEEDS_REVIEW')
+    .order('created_at', {ascending: true})
+    .limit(500);
+  if (error) throw new Error('Exam result review queue lookup failed.');
+  if (!Array.isArray(data)) throw new Error('Supabase returned an invalid exam result review queue.');
+  return data.map(mapReviewRow);
+}
+
+export async function approveExamResultImportRow(
+  sessionUserId: string,
+  rowId: unknown,
+  studentId: unknown,
+): Promise<StudentExamResult> {
+  requireStagingPreview();
+  const actor = await requireSupabaseAdminActor(sessionUserId);
+  const pendingRowId = requiredText(rowId, 'Sonuç satırı', 36);
+  const selectedStudentId = requiredText(studentId, 'Öğrenci', 100);
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(pendingRowId)) {
+    throw new ExamResultsRequestError('Sonuç satırı geçerli değil.', 400);
+  }
+  await activeStudentForOrganization(actor.organizationId, selectedStudentId);
+  const {data: resultId, error} = await getSupabaseServerClient()
+    .rpc('approve_exam_result_import_row', {
+      p_row_id: pendingRowId,
+      p_student_id: selectedStudentId,
+      p_organization_id: actor.organizationId,
+    });
+  if (error) {
+    if (error.code === '23505') {
+      throw new ExamResultsRequestError('Bu öğrencinin aynı deneme sonucu zaten kayıtlı.', 409);
+    }
+    if (error.code === 'P0002') {
+      throw new ExamResultsRequestError('Onay bekleyen sonuç bulunamadı.', 404);
+    }
+    console.error('EXAM_RESULT_REVIEW_APPROVAL_FAILED', {code: error.code});
+    throw new ExamResultsRequestError('Eşleşmeyen sonuç staging’e kaydedilemedi.', 502);
+  }
+  if (typeof resultId !== 'string') throw new Error('Supabase returned an invalid approved exam result id.');
+  const {data, error: resultError} = await getSupabaseServerClient()
+    .from('student_exam_results')
+    .select(RESULT_COLUMNS)
+    .eq('organization_id', actor.organizationId)
+    .eq('student_id', selectedStudentId)
+    .eq('id', resultId)
+    .single();
+  if (resultError || !data) throw new Error('Approved exam result lookup failed.');
+  return mapExamResult(data, actor.organizationId, selectedStudentId);
+}

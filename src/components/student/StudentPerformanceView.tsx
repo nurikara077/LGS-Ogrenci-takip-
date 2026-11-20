@@ -4,6 +4,7 @@ import {BarChart,Bar,XAxis,YAxis,CartesianGrid,Tooltip,Legend,ResponsiveContaine
 import {getLocalToday} from '../../utils/dateUtils';
 import {weeklyPageComparison} from '../../utils/weeklyPageComparison';
 import {excludedMetricTaskIds, isStudyRecordIncludedInMetrics} from '../../utils/taskMetricEligibility';
+import {ExamResultsPanel} from '../common/ExamResultsPanel';
 export const StudentPerformanceView: React.FC = () => {
   const {currentUser,studentProfiles,studyRecords,dailyTasks,subjects}=useApp();
   const studentId=studentProfiles.find(profile=>profile.userId===currentUser.id)?.id || '';
@@ -11,6 +12,7 @@ export const StudentPerformanceView: React.FC = () => {
   const excludedTaskIds = excludedMetricTaskIds(dailyTasks.filter((task) => task.studentId === studentId));
   const metricRecords = studyRecords.filter((record) => isStudyRecordIncludedInMetrics(record, excludedTaskIds));
   return <div className="max-w-7xl mx-auto space-y-6">
+    <ExamResultsPanel />
     <div className="bg-white p-6 rounded-2xl border border-slate-200">
       <h1 className="text-xl font-bold text-slate-900">Haftalık Çözülen Sayfalar</h1>
       <p className="text-sm text-slate-500 mt-1">Ekim – Kasım {year} · Derslere göre haftalık karşılaştırma</p>

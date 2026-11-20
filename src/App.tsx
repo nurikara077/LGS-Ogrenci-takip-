@@ -22,6 +22,7 @@ import { AdminTasksView } from './components/admin/AdminTasksView';
 import { AdminStudentMembershipsView } from './components/admin/AdminStudentMembershipsView';
 import { ClassDetailView } from './components/admin/ClassDetailView';
 import { DataManagementView } from './components/admin/DataManagementView';
+import { AdminExamResultsView } from './components/admin/AdminExamResultsView';
 import { NotificationsModal } from './components/common/NotificationsModal';
 import { LoginView } from './components/auth/LoginView';
 import { ForcePasswordChangeView } from './components/auth/ForcePasswordChangeView';
@@ -308,6 +309,10 @@ function MainAppContent() {
           <StudentList
             onSelectStudent={handleSelectStudent}
           />
+        )}
+
+        {activeTab === 'admin-exam-results' && currentUser.role === 'INSTITUTE_ADMIN' && (
+          <AdminExamResultsView />
         )}
 
         {activeTab === 'admin-resources' && (
