@@ -354,6 +354,12 @@ function parseWorksheet(worksheet: Worksheet, header: HeaderMap): ParsedExamExce
 }
 
 export async function parseOkulistikExcel(data: ArrayBuffer): Promise<ParsedOkulistikExcelResult> {
+  const bytes = new Uint8Array(data);
+  if (bytes.byteLength >= 5 && String.fromCharCode(...bytes.subarray(0, 5)) === '%PDF-') {
+    throw new ExamExcelParsingError(
+      'Seçilen dosya PDF biçiminde görünüyor. Lütfen dosyayı .pdf uzantısıyla seçip "PDF\'yi yükle ve işle" seçeneğini kullanın.',
+    );
+  }
   try {
     const {Workbook} = await import('exceljs');
     const workbook = new Workbook();
