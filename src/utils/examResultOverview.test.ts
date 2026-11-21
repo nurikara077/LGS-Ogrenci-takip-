@@ -1,0 +1,86 @@
+import {describe, expect, it} from 'vitest';
+import type {StudentExamResult, StudentExamResultSubject} from '../types';
+import {
+  averageExamSubjectNets,
+  filterExamResults,
+  getExamAcademicYearOptions,
+  getExamAcademicYearStart,
+  summarizeExamResults,
+} from './examResultOverview';
+
+const subjectScores: StudentExamResultSubject[] = [
+  {subjectId: 'turkish', subjectName: 'Türkçe', correct: 16, incorrect: 2},
+  {subjectId: 'social', subjectName: 'Sosyal Bilgiler', correct: 8, incorrect: 1},
+  {subjectId: 'religion', subjectName: 'Din Kültürü', correct: 8, incorrect: 1},
+  {subjectId: 'english', subjectName: 'İngilizce', correct: 8, incorrect: 1},
+  {subjectId: 'math', subjectName: 'Matematik', correct: 16, incorrect: 2},
+  {subjectId: 'science', subjectName: 'Fen Bilimleri', correct: 16, incorrect: 2},
+];
+
+function exam(
+  id: string,
+  title: string,
+  examDate: string,
+  subjects: StudentExamResultSubject[] = subjectScores,
+): StudentExamResult {
+  return {
+    id,
+    importId: `import-${id}`,
+    title,
+    examDate,
+    createdAt: `${examDate}T12:00:00.000Z`,
+    subjects,
+  };
+}
+
+describe('exam result overview', () => {
+  it('uses the September school-year boundary and lists available years newest first', () => {
+    expect(getExamAcademicYearStart('2026-08-31')).toBe(2025);
+    expect(getExamAcademicYearStart('2026-09-01')).toBe(2026);
+    expect(getExamAcademicYearStart('2026-02-30')).toBeUndefined();
+    expect(getExamAcademicYearOptions([
+      exam('one', 'Birinci deneme', '2025-10-10'),
+      exam('two', 'İkinci deneme', '2026-08-30'),
+      exam('three', 'Üçüncü deneme', '2026-09-02'),
+    ])).toEqual([
+      {value: '2026', label: '2026-2027'},
+      {value: '2025', label: '2025-2026'},
+    ]);
+  });
+
+  it('filters by normalized exam name and school year while keeping newest-first order', () => {
+    const results = [
+      exam('october', 'Türkçe Denemesi', '2026-10-10'),
+      exam('august', 'Türkçe Denemesi', '2026-08-20'),
+      exam('november', 'Matematik Denemesi', '2026-11-10'),
+    ];
+
+    expect(filterExamResults(results, 'turkce', '2026').map(({id}) => id)).toEqual(['october']);
+    expect(filterExamResults(results, '', '2025').map(({id}) => id)).toEqual(['august']);
+    expect(filterExamResults(results, '', '').map(({id}) => id)).toEqual(['november', 'october', 'august']);
+  });
+
+  it('summarizes only exams with all six valid subject scores', () => {
+    const first = exam('one', 'Birinci sınav', '2026-10-10');
+    const second = exam('two', 'En yüksek sınav', '2026-11-10', subjectScores.map((subject, index) =>
+      index === 0 ? {...subject, correct: 18} : subject));
+    const invalid = exam('invalid', 'Geçersiz sınav', '2026-11-20', subjectScores.map((subject, index) =>
+      index === 0 ? {...subject, correct: 20, incorrect: 1} : subject));
+
+    const overview = summarizeExamResults([first, second, invalid]);
+    expect(overview.totalExamCount).toBe(3);
+    expect(overview.validExamCount).toBe(2);
+    expect(overview.averageNet).toBeCloseTo(70, 2);
+    expect(overview.averageSuccessPercent).toBeCloseTo(81.1, 1);
+    expect(overview.highestNet).toBeCloseTo(71, 2);
+    expect(overview.highestNetExamTitle).toBe('En yüksek sınav');
+    expect(averageExamSubjectNets([invalid]).every(({averageNet}) => averageNet === null)).toBe(true);
+    expect(summarizeExamResults([invalid])).toMatchObject({
+      validExamCount: 0,
+      averageNet: null,
+      averageSuccessPercent: null,
+      highestNet: null,
+      highestNetExamTitle: null,
+    });
+  });
+});

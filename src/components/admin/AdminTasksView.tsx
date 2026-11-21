@@ -71,10 +71,15 @@ export const AdminTasksView: React.FC = () => {
           const approved = calc?.verificationStatus === 'VERIFIED';
           const rejected = calc?.verificationStatus === 'REJECTED';
           const due = task.dueDate || task.taskDate;
+          const resourceLabel = resource
+            ? getResourceDisplayName(resource)
+            : task.taskType === 'FREE_TASK' && !task.resourceId
+              ? 'Serbest Görev'
+              : 'Kaynak kaydı bulunamadı';
           return <tr key={task.id}>
             <td className="px-4 py-4 font-semibold">{teacherName(task.teacherId)}</td>
             <td className="px-4 py-4">{name}<p className="text-xs text-slate-500">{classes.find(item=>item.id===student?.classId)?.name || 'Bireysel Özel Ders'}</p></td>
-            <td className="px-4 py-4">{resource ? getResourceDisplayName(resource) : 'Kaynak kaydı bulunamadı'}<p className="text-xs text-slate-500">{task.description}</p><p className="text-xs">Sayfa {task.startPage} – {task.endPage}</p></td>
+            <td className="px-4 py-4">{resourceLabel}<p className="text-xs text-slate-500">{task.description}</p><p className="text-xs">Sayfa {task.startPage} – {task.endPage}</p></td>
             <td className="px-4 py-4 whitespace-nowrap">{task.startDate || task.taskDate}</td>
             <td className="px-4 py-4 whitespace-nowrap">{due}{isTaskIncludedInMetrics(task) && due < today && !approved && !task.isCompleted && <p className="text-xs text-rose-600">Gecikmiş</p>}</td>
             <td className="px-4 py-4 whitespace-nowrap">{task.isPreJoinExempt ? 'Muaf' : `${calc?.actualQuestions}${task.targetQuestionCount > 0 ? ` / ${task.targetQuestionCount}` : ''} soru`}<p className="text-xs text-slate-500">{task.isPreJoinExempt ? 'Performans dışında' : `${calc?.actualMinutes} dakika`}</p></td>

@@ -97,6 +97,67 @@ export interface Subject {
   isCustom?: boolean;
 }
 
+export interface StudentExamResultSubject {
+  subjectId: string;
+  subjectName: string;
+  correct: number;
+  incorrect: number;
+}
+
+export interface ExamResultRankings {
+  classRank: number | null;
+  classParticipantCount: number;
+  institutionRank: number | null;
+  institutionParticipantCount: number;
+  institutionPercentile: number | null;
+}
+
+export interface StudentExamResult {
+  id: string;
+  importId: string;
+  title: string;
+  examDate: string;
+  subjects: StudentExamResultSubject[];
+  createdAt: string;
+}
+
+export interface ExamResultReviewRow {
+  id: string;
+  importId: string;
+  title: string;
+  examDate: string;
+  studentLabel: string;
+  subjects: StudentExamResultSubject[];
+}
+
+export interface ExamResultImportSummary {
+  importId: string;
+  matchedCount: number;
+  pendingCount: number;
+}
+
+export type ExamSubjectKey = 'turkish' | 'social' | 'religion' | 'english' | 'math' | 'science';
+
+export type ParsedExamExcelRow = {
+  rowNumber: number;
+  studentNumber: string;
+  studentName: string;
+  className: string;
+  subjects: Record<ExamSubjectKey, {correct: number; incorrect: number}>;
+};
+
+export type ExamResultExcelPreviewRow = ParsedExamExcelRow & {
+  matchedStudentId?: string;
+  matchedStudentName?: string;
+};
+
+export type ExamResultExcelPreview = {
+  previewToken: string;
+  rows: ExamResultExcelPreviewRow[];
+  matchedCount: number;
+  pendingCount: number;
+};
+
 export interface Resource {
   id: string;
   createdByTeacherId?: string;

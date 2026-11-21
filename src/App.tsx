@@ -22,10 +22,12 @@ import { AdminTasksView } from './components/admin/AdminTasksView';
 import { AdminStudentMembershipsView } from './components/admin/AdminStudentMembershipsView';
 import { ClassDetailView } from './components/admin/ClassDetailView';
 import { DataManagementView } from './components/admin/DataManagementView';
+import { AdminExamResultsView } from './components/admin/AdminExamResultsView';
 import { NotificationsModal } from './components/common/NotificationsModal';
 import { LoginView } from './components/auth/LoginView';
 import { ForcePasswordChangeView } from './components/auth/ForcePasswordChangeView';
 import { resolveStudentNavigationTab } from './utils/studentNavigation';
+import { useExamResultsFeatureStatus } from './hooks/useExamResultsFeatureStatus';
 
 function readSavedNavigation(userId: string): {tab?: string; studentId?: string; classId?: string} {
   try { return JSON.parse(sessionStorage.getItem('lgs-navigation:' + userId) || '{}'); } catch { return {}; }
@@ -50,6 +52,7 @@ function getPortalLabel(role: string): string {
 function MainAppContent() {
   const { currentUser, isAuthenticated, isRestoringSession, hasSessionPreview, syncStatus, classResourceAssignmentsStatus } = useApp();
   const portalLabel = getPortalLabel(currentUser.role);
+  const {enabled: examResultsEnabled} = useExamResultsFeatureStatus();
 
   // Navigation tab state
   const [activeTab, setActiveTab] = useState<string>(() => (
@@ -61,6 +64,12 @@ function MainAppContent() {
   ));
   const isResourceTab = ['teacher-resources', 'student-resources', 'admin-resources'].includes(activeTab);
   const isTeacherDashboard = currentUser.role === 'TEACHER' && activeTab === 'teacher-dashboard';
+
+  useEffect(() => {
+    if (activeTab === 'admin-exam-results' && examResultsEnabled === false) {
+      setActiveTab('admin-dashboard');
+    }
+  }, [activeTab, examResultsEnabled]);
 
   const [plannerReturnTab, setPlannerReturnTab] = useState('teacher-dashboard');
   const [teacherTasksInitialFilter, setTeacherTasksInitialFilter] = useState<'ALL' | 'IN_PROGRESS' | 'OVERDUE' | 'PENDING_VERIFICATION'>('ALL');
@@ -312,6 +321,10 @@ function MainAppContent() {
           <StudentList
             onSelectStudent={handleSelectStudent}
           />
+        )}
+
+        {activeTab === 'admin-exam-results' && currentUser.role === 'INSTITUTE_ADMIN' && examResultsEnabled === true && (
+          <AdminExamResultsView />
         )}
 
         {activeTab === 'admin-resources' && (

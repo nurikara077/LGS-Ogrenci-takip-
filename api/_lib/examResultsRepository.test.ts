@@ -1,0 +1,831 @@
+import {afterEach, describe, expect, it, vi} from 'vitest';
+import {createHash} from 'node:crypto';
+import {Workbook} from 'exceljs';
+import {parseOkulistikExcel} from '../../src/utils/okulistikExcelParser.js';
+
+const {
+  getSupabaseServerClientMock,
+  requireSupabaseActorMock,
+  requireSupabaseAdminActorMock,
+  extractExamPdfPagesMock,
+  parseExamResultsPdfPagesMock,
+  matchExamStudentMock,
+  validateStagingSupabaseConfigurationMock,
+} = vi.hoisted(() => ({
+  getSupabaseServerClientMock: vi.fn(),
+  requireSupabaseActorMock: vi.fn(),
+  requireSupabaseAdminActorMock: vi.fn(),
+  extractExamPdfPagesMock: vi.fn(),
+  parseExamResultsPdfPagesMock: vi.fn(),
+  matchExamStudentMock: vi.fn(),
+  validateStagingSupabaseConfigurationMock: vi.fn(),
+}));
+
+vi.mock('./supabase.js', () => ({
+  getSupabaseServerClient: getSupabaseServerClientMock,
+  validateStagingSupabaseConfiguration: validateStagingSupabaseConfigurationMock,
+}));
+vi.mock('./supabaseActor.js', () => ({
+  requireSupabaseActor: requireSupabaseActorMock,
+  requireSupabaseAdminActor: requireSupabaseAdminActorMock,
+}));
+vi.mock('./examResultsPdf.js', () => ({
+  extractExamPdfPages: extractExamPdfPagesMock,
+  parseExamResultsPdfPages: parseExamResultsPdfPagesMock,
+  matchExamStudent: matchExamStudentMock,
+}));
+
+import {
+  approveExamResultImportRow,
+  createExamResultUpload,
+  getStudentExamResultRankings,
+  listExamResultReviewRows,
+  listStudentExamResults,
+  previewExamResultExcel,
+  processExamResultExcel,
+  processExamResultPdf,
+} from './examResultsRepository.js';
+
+type MockQuery = {
+  filters: Array<[string, unknown, 'eq' | 'in']>;
+  table: string;
+};
+
+function mockSupabase(rows: Record<string, unknown>[], queries: MockQuery[] = []) {
+  const rpc = vi.fn();
+  const remove = vi.fn(async () => ({error: null}));
+  const download = vi.fn(async () => ({data: new Blob(['%PDF-staging-fixture']), error: null}));
+  const createSignedUploadUrl = vi.fn(async (path: string) => ({
+    data: {
+      token: 'upload-token',
+      signedUrl: `https://staging-project.supabase.co/storage/v1/object/upload/sign/exam-result-pdfs/${path}?token=upload-token`,
+    },
+    error: null,
+  }));
+  const from = vi.fn((table: string) => {
+    const query: MockQuery = {table, filters: []};
+    queries.push(query);
+    const matches = (row: Record<string, unknown>) => query.filters.every(([column, value, operator]) =>
+      operator === 'eq' ? row[column] === value : Array.isArray(value) && value.includes(row[column]));
+    const builder = {
+      select: vi.fn(() => builder),
+      eq: vi.fn((column: string, value: unknown) => {
+        query.filters.push([column, value, 'eq']);
+        return builder;
+      }),
+      in: vi.fn((column: string, value: unknown) => {
+        query.filters.push([column, value, 'in']);
+        return builder;
+      }),
+      order: vi.fn(() => builder),
+      limit: vi.fn(() => builder),
+      maybeSingle: vi.fn(async () => ({
+        data: rows.find((row) => row.table === table && matches(row)) || null,
+        error: null,
+      })),
+      single: vi.fn(async () => ({
+        data: rows.find((row) => row.table === table && matches(row)) || null,
+        error: null,
+      })),
+      then: (resolve: (value: {data: Record<string, unknown>[]; error: null}) => unknown) =>
+        Promise.resolve({
+          data: rows.filter((row) => row.table === table && matches(row)),
+          error: null,
+        }).then(resolve),
+    };
+    return builder;
+  });
+  const storage = {
+    from: vi.fn(() => ({createSignedUploadUrl, download, remove})),
+  };
+  getSupabaseServerClientMock.mockReturnValue({from, rpc, storage});
+  return {from, rpc, storage, createSignedUploadUrl, download, remove};
+}
+
+function syntheticExcelRows() {
+  const scores = (offset: number) => ({
+    turkish: {correct: 12 + offset, incorrect: 1},
+    social: {correct: 10 + offset, incorrect: 2},
+    religion: {correct: 9 + offset, incorrect: 3},
+    english: {correct: 8 + offset, incorrect: 4},
+    math: {correct: 7 + offset, incorrect: 5},
+    science: {correct: 6 + offset, incorrect: 6},
+  });
+  return [
+    {rowNumber: 3, studentNumber: '1001', studentName: 'Ayşe Yılmaz', className: '8-A', subjects: scores(0)},
+    {rowNumber: 4, studentNumber: '9999', studentName: 'Anonim Öğrenci', className: '8-B', subjects: scores(1)},
+  ];
+}
+
+function excelFixtures() {
+  return [
+    {table: 'students', id: 'student-1', organization_id: 'staging-org', user_id: 'user-1', student_number: '1001', is_active: true},
+    {table: 'users', id: 'user-1', organization_id: 'staging-org', display_name: 'Ayşe Yılmaz', is_active: true},
+    {table: 'subjects', id: 'turkish', organization_id: 'staging-org', name: 'Türkçe', code: 'TUR', is_active: true},
+    {table: 'subjects', id: 'social', organization_id: 'staging-org', name: 'Sosyal Bilgiler', code: 'SOS', is_active: true},
+    {table: 'subjects', id: 'religion', organization_id: 'staging-org', name: 'Din Kültürü ve Ahlak Bilgisi', code: 'DIN', is_active: true},
+    {table: 'subjects', id: 'english', organization_id: 'staging-org', name: 'İngilizce', code: 'ING', is_active: true},
+    {table: 'subjects', id: 'math', organization_id: 'staging-org', name: 'Matematik', code: 'MAT', is_active: true},
+    {table: 'subjects', id: 'science', organization_id: 'staging-org', name: 'Fen Bilimleri', code: 'FEN', is_active: true},
+  ];
+}
+
+async function syntheticHbsWorkbook() {
+  const workbook = new Workbook();
+  const worksheet = workbook.addWorksheet('Sonuçlar');
+  const subjectNames = [
+    'Türkçe',
+    'Sosyal Bilgiler',
+    'Din Kültürü',
+    'İngilizce',
+    'Matematik',
+    'Fen Bilimleri',
+  ];
+  const header = ['Sınıf', 'Öğrenci No', 'Öğrenci Adı Soyadı'];
+  const data: Array<string | number> = ['8-A', '1001', 'Ayşe Yılmaz'];
+  for (const [index, subject] of subjectNames.entries()) {
+    header.push(`${subject} Doğru`, `${subject} Yanlış`, `${subject} Net`);
+    data.push(12 + index, index + 1, 10.5);
+  }
+  header.push('HBS 78', 'Puan', 'Genel Ortalama');
+  data.push(78, 450, 82);
+  worksheet.addRow(header);
+  worksheet.addRow(data);
+  const parsed = await parseOkulistikExcel(await workbook.xlsx.writeBuffer());
+  return parsed.rows;
+}
+
+afterEach(() => {
+  vi.clearAllMocks();
+  vi.unstubAllEnvs();
+  vi.unstubAllGlobals();
+});
+
+describe('exam results environment gating', () => {
+  it('production ortamında varsayılan olarak kapalıdır', async () => {
+    vi.stubEnv('NODE_ENV', 'test');
+    vi.stubEnv('VERCEL', '1');
+    vi.stubEnv('VERCEL_PROJECT_ID', 'prj_lsUGCEE3ehPPMhGtv5b24Q19Yc9k');
+    vi.stubEnv('VERCEL_ENV', 'production');
+    vi.stubEnv('VERCEL_TARGET_ENV', 'production');
+
+    await expect(createExamResultUpload('admin-1')).rejects.toMatchObject({
+      statusCode: 503,
+      message: 'Deneme sonuçları şu anda kullanılamıyor.',
+    });
+    expect(validateStagingSupabaseConfigurationMock).not.toHaveBeenCalled();
+  });
+
+  it('yanlış Vercel projesi veya ortam bağlantısını reddeder', async () => {
+    vi.stubEnv('NODE_ENV', 'test');
+    vi.stubEnv('VERCEL', '1');
+    vi.stubEnv('VERCEL_PROJECT_ID', 'prj_lsUGCEE3ehPPMhGtv5b24Q19Yc9k');
+    vi.stubEnv('VERCEL_ENV', 'preview');
+    vi.stubEnv('VERCEL_TARGET_ENV', 'preview');
+
+    await expect(createExamResultUpload('admin-1')).rejects.toMatchObject({
+      statusCode: 503,
+      message: 'Deneme sonuçları şu anda kullanılamıyor.',
+    });
+
+    vi.stubEnv('VERCEL_PROJECT_ID', 'prj_unknown_project');
+    vi.stubEnv('VERCEL_ENV', 'production');
+    vi.stubEnv('VERCEL_TARGET_ENV', 'production');
+
+    await expect(createExamResultUpload('admin-1')).rejects.toMatchObject({statusCode: 503});
+    expect(validateStagingSupabaseConfigurationMock).not.toHaveBeenCalled();
+  });
+
+  it('staging preview izolasyonunu korur ve staging yapılandırmasını doğrular', async () => {
+    vi.stubEnv('NODE_ENV', 'test');
+    vi.stubEnv('VERCEL', '1');
+    vi.stubEnv('VERCEL_PROJECT_ID', 'prj_AcaZNUogGu4WCmt7aP1fQDcXObpV');
+    vi.stubEnv('VERCEL_ENV', 'preview');
+    vi.stubEnv('VERCEL_TARGET_ENV', 'preview');
+    vi.stubEnv('SUPABASE_URL', 'https://staging-project.supabase.co');
+    requireSupabaseAdminActorMock.mockResolvedValue({
+      id: 'admin-1',
+      organizationId: 'staging-org',
+      role: 'ADMIN',
+      isActive: true,
+    });
+    const {createSignedUploadUrl} = mockSupabase([], []);
+
+    await expect(createExamResultUpload('admin-1')).resolves.toMatchObject({
+      uploadUrl: expect.stringContaining('upload/sign/exam-result-pdfs/'),
+    });
+    expect(validateStagingSupabaseConfigurationMock).toHaveBeenCalled();
+    expect(createSignedUploadUrl).toHaveBeenCalled();
+  });
+
+  it('production bayrağı açık olsa bile staging veritabanına işaret eden yanlış yapılandırmayı reddeder', async () => {
+    vi.stubEnv('NODE_ENV', 'test');
+    vi.stubEnv('VERCEL', '1');
+    vi.stubEnv('VERCEL_PROJECT_ID', 'prj_lsUGCEE3ehPPMhGtv5b24Q19Yc9k');
+    vi.stubEnv('VERCEL_ENV', 'production');
+    vi.stubEnv('VERCEL_TARGET_ENV', 'production');
+    vi.stubEnv('EXAM_RESULTS_PRODUCTION_ENABLED', 'true');
+    vi.stubEnv('SUPABASE_URL', 'https://fzzjcwphfrzzrxdqkyvr.supabase.co');
+
+    await expect(createExamResultUpload('admin-1')).rejects.toMatchObject({
+      statusCode: 503,
+      message: 'Veritabanı yapılandırması doğrulanamadı.',
+    });
+    expect(validateStagingSupabaseConfigurationMock).not.toHaveBeenCalled();
+  });
+});
+
+describe('exam result access and bulk PDF imports', () => {
+  it('derives the student identity from the authenticated account, not a requested student id', async () => {
+    requireSupabaseActorMock.mockResolvedValue({
+      id: 'student-user-1',
+      organizationId: 'staging-org',
+      role: 'STUDENT',
+      isActive: true,
+    });
+    const queries: MockQuery[] = [];
+    mockSupabase([
+      {table: 'students', id: 'student-1', organization_id: 'staging-org', user_id: 'student-user-1', is_active: true},
+      {
+        table: 'student_exam_results',
+        id: 'result-1',
+        organization_id: 'staging-org',
+        student_id: 'student-1',
+        import_id: '00000000-0000-4000-8000-000000000001',
+        title: 'Staging denemesi',
+        exam_date: '2026-11-18',
+        subject_scores: [{subject_id: 'math', subject_name: 'Matematik', correct: 10, incorrect: 2}],
+        created_at: '2026-11-18T12:00:00.000Z',
+      },
+      {
+        table: 'student_exam_results',
+        id: 'result-other',
+        organization_id: 'staging-org',
+        student_id: 'student-2',
+        title: 'Başka öğrenci',
+        exam_date: '2026-11-18',
+        subject_scores: [],
+        created_at: '2026-11-18T12:00:00.000Z',
+      },
+    ], queries);
+
+    await expect(listStudentExamResults('student-user-1', 'student-2')).resolves.toMatchObject([
+      {id: 'result-1', subjects: [{subjectName: 'Matematik', correct: 10, incorrect: 2}]},
+    ]);
+    const resultQuery = queries.find((query) => query.table === 'student_exam_results');
+    expect(resultQuery?.filters).toContainEqual(['student_id', 'student-1', 'eq']);
+    expect(resultQuery?.filters).not.toContainEqual(['student_id', 'student-2', 'eq']);
+  });
+
+  it('does not allow a teacher to read a student result without an active relation', async () => {
+    requireSupabaseActorMock.mockResolvedValue({
+      id: 'teacher-user-1',
+      organizationId: 'staging-org',
+      role: 'TEACHER',
+      isActive: true,
+    });
+    const queries: MockQuery[] = [];
+    mockSupabase([
+      {table: 'students', id: 'student-1', organization_id: 'staging-org', is_active: true},
+      {table: 'teachers', id: 'teacher-1', organization_id: 'staging-org', is_active: true},
+    ], queries);
+
+    await expect(listStudentExamResults('teacher-user-1', 'student-1'))
+      .rejects.toMatchObject({statusCode: 403});
+    expect(queries.some((query) => query.table === 'student_exam_results')).toBe(false);
+  });
+
+  it('calculates class and institution rankings within the selected import without exposing cohort results', async () => {
+    requireSupabaseActorMock.mockResolvedValue({
+      id: 'teacher-user-1',
+      organizationId: 'staging-org',
+      role: 'TEACHER',
+      isActive: true,
+    });
+    const subjectsFor = (scores: number[]) => [
+      ['turkish', 'Türkçe'],
+      ['social', 'Sosyal Bilgiler'],
+      ['religion', 'Din Kültürü'],
+      ['english', 'İngilizce'],
+      ['math', 'Matematik'],
+      ['science', 'Fen Bilimleri'],
+    ].map(([subjectId, subjectName], index) => ({
+      subject_id: subjectId,
+      subject_name: subjectName,
+      correct: scores[index],
+      incorrect: 0,
+    }));
+    const importId = '00000000-0000-4000-8000-000000000001';
+    const cohortScores: Array<[string, number[]]> = [
+      ['student-1', [17, 8, 7, 7, 17, 17]],
+      ['student-2', [19, 10, 9, 9, 19, 19]],
+      ['student-3', [15, 7, 7, 7, 15, 15]],
+    ];
+    const queries: MockQuery[] = [];
+    mockSupabase([
+      {table: 'students', id: 'student-1', organization_id: 'staging-org', is_active: true, class_id: 'class-1'},
+      {table: 'students', id: 'student-2', organization_id: 'staging-org', is_active: true, class_id: 'class-1'},
+      {table: 'students', id: 'student-3', organization_id: 'staging-org', is_active: true, class_id: 'class-2'},
+      {table: 'teachers', id: 'teacher-1', user_id: 'teacher-user-1', organization_id: 'staging-org', is_active: true, branch_subject_id: 'math'},
+      {table: 'teacher_class_relations', id: 'relation-1', organization_id: 'staging-org', teacher_id: 'teacher-1', class_id: 'class-1', subject_id: 'math', is_active: true},
+      {table: 'classes', id: 'class-1', organization_id: 'staging-org', is_active: true},
+      ...cohortScores.map(([studentId, scores]) => ({
+        table: 'student_exam_results',
+        id: `result-${studentId}`,
+        organization_id: 'staging-org',
+        student_id: studentId,
+        import_id: importId,
+        title: 'Sentetik deneme',
+        exam_date: '2026-11-18',
+        subject_scores: subjectsFor(scores),
+        created_at: '2026-11-18T12:00:00.000Z',
+      })),
+    ], queries);
+
+    await expect(getStudentExamResultRankings('teacher-user-1', 'student-1', importId)).resolves.toEqual({
+      classRank: 2,
+      classParticipantCount: 2,
+      institutionRank: 2,
+      institutionParticipantCount: 3,
+      institutionPercentile: null,
+    });
+    expect(queries.some((query) => query.table === 'student_exam_results')).toBe(true);
+  });
+
+  it('shows no comparison for a single valid student exam and never returns a participant-calculated percentile', async () => {
+    requireSupabaseActorMock.mockResolvedValue({
+      id: 'student-user-1',
+      organizationId: 'staging-org',
+      role: 'STUDENT',
+      isActive: true,
+    });
+    const subjectsFor = (scores: number[]) => [
+      ['turkish', 'Türkçe'],
+      ['social', 'Sosyal Bilgiler'],
+      ['religion', 'Din Kültürü'],
+      ['english', 'İngilizce'],
+      ['math', 'Matematik'],
+      ['science', 'Fen Bilimleri'],
+    ].map(([subjectId, subjectName], index) => ({
+      subject_id: subjectId,
+      subject_name: subjectName,
+      correct: scores[index],
+      incorrect: 0,
+    }));
+    const importId = '00000000-0000-4000-8000-000000000011';
+    mockSupabase([
+      {table: 'students', id: 'student-1', organization_id: 'staging-org', user_id: 'student-user-1', is_active: true, class_id: 'class-1'},
+      {
+        table: 'student_exam_results',
+        id: 'result-1',
+        organization_id: 'staging-org',
+        student_id: 'student-1',
+        import_id: importId,
+        title: 'Tek öğrenci denemesi',
+        exam_date: '2026-11-18',
+        subject_scores: subjectsFor([18, 9, 9, 9, 18, 18]),
+        created_at: '2026-11-18T12:00:00.000Z',
+      },
+    ]);
+
+    await expect(getStudentExamResultRankings('student-user-1', 'student-1', importId)).resolves.toEqual({
+      classRank: null,
+      classParticipantCount: 1,
+      institutionRank: null,
+      institutionParticipantCount: 1,
+      institutionPercentile: null,
+    });
+  });
+
+  it('excludes invalid scores from comparison so a lone valid result does not produce a misleading rank', async () => {
+    requireSupabaseActorMock.mockResolvedValue({
+      id: 'teacher-user-1',
+      organizationId: 'staging-org',
+      role: 'TEACHER',
+      isActive: true,
+    });
+    const validSubjects = [
+      ['turkish', 'Türkçe', 18, 1],
+      ['social', 'Sosyal Bilgiler', 8, 1],
+      ['religion', 'Din Kültürü', 8, 0],
+      ['english', 'İngilizce', 7, 1],
+      ['math', 'Matematik', 17, 1],
+      ['science', 'Fen Bilimleri', 18, 1],
+    ].map(([subjectId, subjectName, correct, incorrect]) => ({
+      subject_id: subjectId,
+      subject_name: subjectName,
+      correct,
+      incorrect,
+    }));
+    const invalidSubjects = [
+      ['turkish', 'Türkçe', 20, 1], // exceeds question limit
+      ['social', 'Sosyal Bilgiler', 8, 1],
+      ['religion', 'Din Kültürü', 8, 0],
+      ['english', 'İngilizce', 7, 1],
+      ['math', 'Matematik', 17, 1],
+      ['science', 'Fen Bilimleri', 18, 1],
+    ].map(([subjectId, subjectName, correct, incorrect]) => ({
+      subject_id: subjectId,
+      subject_name: subjectName,
+      correct,
+      incorrect,
+    }));
+    const importId = '00000000-0000-4000-8000-000000000012';
+    mockSupabase([
+      {table: 'students', id: 'student-1', organization_id: 'staging-org', is_active: true, class_id: 'class-1'},
+      {table: 'students', id: 'student-2', organization_id: 'staging-org', is_active: true, class_id: 'class-1'},
+      {table: 'teachers', id: 'teacher-1', user_id: 'teacher-user-1', organization_id: 'staging-org', is_active: true, branch_subject_id: 'math'},
+      {table: 'teacher_class_relations', id: 'relation-1', organization_id: 'staging-org', teacher_id: 'teacher-1', class_id: 'class-1', subject_id: 'math', is_active: true},
+      {table: 'classes', id: 'class-1', organization_id: 'staging-org', is_active: true},
+      {
+        table: 'student_exam_results',
+        id: 'result-1',
+        organization_id: 'staging-org',
+        student_id: 'student-1',
+        import_id: importId,
+        title: 'Geçersiz sonuçlu deneme',
+        exam_date: '2026-11-18',
+        subject_scores: validSubjects,
+        created_at: '2026-11-18T12:00:00.000Z',
+      },
+      {
+        table: 'student_exam_results',
+        id: 'result-2',
+        organization_id: 'staging-org',
+        student_id: 'student-2',
+        import_id: importId,
+        title: 'Geçersiz sonuçlu deneme',
+        exam_date: '2026-11-18',
+        subject_scores: invalidSubjects,
+        created_at: '2026-11-18T12:00:00.000Z',
+      },
+    ]);
+
+    await expect(getStudentExamResultRankings('teacher-user-1', 'student-1', importId)).resolves.toEqual({
+      classRank: null,
+      classParticipantCount: 1,
+      institutionRank: null,
+      institutionParticipantCount: 1,
+      institutionPercentile: null,
+    });
+  });
+
+  it('checks teacher access before reading a ranking cohort', async () => {
+    requireSupabaseActorMock.mockResolvedValue({
+      id: 'teacher-user-1',
+      organizationId: 'staging-org',
+      role: 'TEACHER',
+      isActive: true,
+    });
+    const queries: MockQuery[] = [];
+    mockSupabase([
+      {table: 'students', id: 'student-1', organization_id: 'staging-org', is_active: true, class_id: 'class-2'},
+      {table: 'teachers', id: 'teacher-1', user_id: 'teacher-user-1', organization_id: 'staging-org', is_active: true, branch_subject_id: 'math'},
+      {table: 'teacher_class_relations', id: 'relation-1', organization_id: 'staging-org', teacher_id: 'teacher-1', class_id: 'class-1', subject_id: 'math', is_active: true},
+    ], queries);
+
+    await expect(getStudentExamResultRankings(
+      'teacher-user-1',
+      'student-1',
+      '00000000-0000-4000-8000-000000000001',
+    )).rejects.toMatchObject({statusCode: 403});
+    expect(queries.some((query) => query.table === 'student_exam_results')).toBe(false);
+  });
+
+  it('requires an admin before creating a signed PDF upload URL', async () => {
+    requireSupabaseAdminActorMock.mockRejectedValue(new Error('ADMIN role required.'));
+    getSupabaseServerClientMock.mockReset();
+
+    await expect(createExamResultUpload('teacher-user-1')).rejects.toThrow('ADMIN role required.');
+    expect(getSupabaseServerClientMock).not.toHaveBeenCalled();
+  });
+
+  it('creates a signed upload URL only for an admin', async () => {
+    requireSupabaseAdminActorMock.mockResolvedValue({
+      id: 'admin-user-1',
+      organizationId: 'staging-org',
+      role: 'ADMIN',
+      isActive: true,
+    });
+    const client = mockSupabase([]);
+    vi.stubEnv('SUPABASE_URL', 'https://staging-project.supabase.co');
+
+    const upload = await createExamResultUpload('admin-user-1');
+
+    expect(upload.importId).toMatch(/^[0-9a-f-]{36}$/i);
+    expect(upload.uploadUrl).toContain('staging-project.supabase.co');
+    expect(client.createSignedUploadUrl).toHaveBeenCalledWith(`${upload.importId}.pdf`, {upsert: false});
+  });
+
+  it('automatically saves unique matches and leaves unmatched PDF rows in the admin review queue', async () => {
+    requireSupabaseAdminActorMock.mockResolvedValue({
+      id: 'admin-user-1',
+      organizationId: 'staging-org',
+      role: 'ADMIN',
+      isActive: true,
+    });
+    extractExamPdfPagesMock.mockImplementation(async (bytes: Uint8Array) => {
+      bytes.fill(0);
+      return [];
+    });
+    parseExamResultsPdfPagesMock.mockReturnValue([
+      {
+        studentLabel: '1001 Ayşe Yılmaz',
+        studentName: 'Ayşe Yılmaz',
+        studentNumber: '1001',
+        subjects: [{subjectId: 'math', subjectName: 'Matematik', correct: 16, incorrect: 4}],
+      },
+      {
+        studentLabel: 'Belirsiz Öğrenci',
+        studentName: 'Belirsiz Öğrenci',
+        subjects: [{subjectId: 'math', subjectName: 'Matematik', correct: 13, incorrect: 7}],
+      },
+    ]);
+    matchExamStudentMock.mockImplementation((row: {studentNumber?: string}) =>
+      row.studentNumber === '1001' ? 'student-1' : undefined);
+    const client = mockSupabase([
+      {table: 'students', id: 'student-1', organization_id: 'staging-org', user_id: 'user-1', student_number: '1001', is_active: true},
+      {table: 'users', id: 'user-1', organization_id: 'staging-org', display_name: 'Ayşe Yılmaz', is_active: true},
+      {table: 'subjects', id: 'math', organization_id: 'staging-org', name: 'Matematik', code: 'MAT', is_active: true},
+    ]);
+    client.rpc.mockImplementation(async (_name: string, args: Record<string, unknown>) => ({
+      data: {importId: args.p_import_id, matchedCount: 1, pendingCount: 1},
+      error: null,
+    }));
+
+    const summary = await processExamResultPdf('admin-user-1', {
+      importId: 'e0d9b6b9-59b2-4efb-8b12-9e35329aee11',
+      title: 'Staging denemesi',
+      examDate: '2026-11-18',
+    });
+
+    expect(summary).toEqual({importId: 'e0d9b6b9-59b2-4efb-8b12-9e35329aee11', matchedCount: 1, pendingCount: 1});
+    expect(client.rpc).toHaveBeenCalledWith('create_exam_result_import', expect.objectContaining({
+      p_organization_id: 'staging-org',
+      p_title: 'Staging denemesi',
+      p_pdf_sha256: createHash('sha256').update(JSON.stringify({
+        title: 'staging denemesi',
+        examDate: '2026-11-18',
+        rows: [
+          {studentNumber: null, studentName: 'belirsiz ogrenci', subjects: [{subjectId: 'math', correct: 13, incorrect: 7}]},
+          {studentNumber: '1001', studentName: 'ayse yilmaz', subjects: [{subjectId: 'math', correct: 16, incorrect: 4}]},
+        ],
+      })).digest('hex'),
+      p_rows: [
+        {
+          student_label: '1001 Ayşe Yılmaz',
+          student_number: '1001',
+          student_id: 'student-1',
+          subject_scores: [{subject_id: 'math', subject_name: 'Matematik', correct: 16, incorrect: 4}],
+        },
+        {
+          student_label: 'Belirsiz Öğrenci',
+          student_number: null,
+          student_id: null,
+          subject_scores: [{subject_id: 'math', subject_name: 'Matematik', correct: 13, incorrect: 7}],
+        },
+      ],
+    }));
+    expect(client.remove).not.toHaveBeenCalled();
+  });
+
+  it('rejects duplicate PDFs and removes the newly uploaded duplicate object', async () => {
+    requireSupabaseAdminActorMock.mockResolvedValue({
+      id: 'admin-user-1',
+      organizationId: 'staging-org',
+      role: 'ADMIN',
+      isActive: true,
+    });
+    extractExamPdfPagesMock.mockResolvedValue([]);
+    parseExamResultsPdfPagesMock.mockReturnValue([{
+      studentLabel: '1001 Ayşe Yılmaz',
+      studentName: 'Ayşe Yılmaz',
+      studentNumber: '1001',
+      subjects: [{subjectId: 'math', subjectName: 'Matematik', correct: 16, incorrect: 4}],
+    }]);
+    matchExamStudentMock.mockReturnValue('student-1');
+    const client = mockSupabase([
+      {table: 'students', id: 'student-1', organization_id: 'staging-org', user_id: 'user-1', student_number: '1001', is_active: true},
+      {table: 'users', id: 'user-1', organization_id: 'staging-org', display_name: 'Ayşe Yılmaz', is_active: true},
+      {table: 'subjects', id: 'math', organization_id: 'staging-org', name: 'Matematik', code: 'MAT', is_active: true},
+    ]);
+    client.rpc.mockResolvedValue({data: null, error: {code: '23505'}});
+
+    await expect(processExamResultPdf('admin-user-1', {
+      importId: 'e0d9b6b9-59b2-4efb-8b12-9e35329aee11',
+      title: 'Staging denemesi',
+      examDate: '2026-11-18',
+    })).rejects.toMatchObject({statusCode: 409});
+    expect(client.remove).toHaveBeenCalledWith(['e0d9b6b9-59b2-4efb-8b12-9e35329aee11.pdf']);
+  });
+
+  it('previews synthetic Excel rows and leaves unmatched students for admin review without writing', async () => {
+    requireSupabaseAdminActorMock.mockResolvedValue({
+      id: 'admin-user-1',
+      organizationId: 'staging-org',
+      role: 'ADMIN',
+      isActive: true,
+    });
+    matchExamStudentMock.mockImplementation((row: {studentNumber?: string; studentName: string}) =>
+      row.studentNumber === '1001' && row.studentName === 'Ayşe Yılmaz' ? 'student-1' : undefined);
+    const client = mockSupabase(excelFixtures());
+    vi.stubEnv('AUTH_SESSION_SECRET', 'synthetic-excel-preview-secret-that-is-long-enough');
+
+    const preview = await previewExamResultExcel('admin-user-1', {
+      title: 'Sentetik deneme',
+      examDate: '2026-11-18',
+      rows: syntheticExcelRows(),
+    });
+
+    expect(preview).toMatchObject({
+      matchedCount: 1,
+      pendingCount: 1,
+      rows: [
+        {studentNumber: '1001', matchedStudentId: 'student-1', matchedStudentName: 'Ayşe Yılmaz'},
+        {studentNumber: '9999'},
+      ],
+    });
+    expect(preview.previewToken).toBeTruthy();
+    expect(client.rpc).not.toHaveBeenCalled();
+    expect(client.storage.from).not.toHaveBeenCalled();
+  });
+
+  it('integrates a synthetic OKULİSTİK workbook with preview, exact matching, and shared persistence', async () => {
+    requireSupabaseAdminActorMock.mockResolvedValue({
+      id: 'admin-user-1',
+      organizationId: 'staging-org',
+      role: 'ADMIN',
+      isActive: true,
+    });
+    matchExamStudentMock.mockImplementation((row: {studentNumber?: string; studentName: string}) =>
+      row.studentNumber === '1001' && row.studentName === 'Ayşe Yılmaz' ? 'student-1' : undefined);
+    const client = mockSupabase(excelFixtures());
+    client.rpc.mockImplementation(async (_name: string, args: Record<string, unknown>) => ({
+      data: {importId: args.p_import_id, matchedCount: 1, pendingCount: 0},
+      error: null,
+    }));
+    vi.stubEnv('AUTH_SESSION_SECRET', 'synthetic-excel-preview-secret-that-is-long-enough');
+    const rows = await syntheticHbsWorkbook();
+    const input = {title: 'Sentetik HBS', examDate: '2026-11-18', rows};
+    const preview = await previewExamResultExcel('admin-user-1', input);
+
+    expect(preview.rows[0]).toMatchObject({
+      studentNumber: '1001',
+      studentName: 'Ayşe Yılmaz',
+      className: '8-A',
+      matchedStudentId: 'student-1',
+      subjects: {
+        turkish: {correct: 12, incorrect: 1},
+        science: {correct: 17, incorrect: 6},
+      },
+    });
+    const summary = await processExamResultExcel('admin-user-1', {
+      ...input,
+      previewToken: preview.previewToken,
+    });
+
+    expect(summary.matchedCount).toBe(1);
+    expect(client.rpc).toHaveBeenCalledWith('create_exam_result_import', expect.objectContaining({
+      p_rows: [expect.objectContaining({
+        student_label: '1001 Ayşe Yılmaz · 8-A',
+        student_id: 'student-1',
+        subject_scores: expect.arrayContaining([
+          {subject_id: 'turkish', subject_name: 'Türkçe', correct: 12, incorrect: 1},
+          {subject_id: 'science', subject_name: 'Fen Bilimleri', correct: 17, incorrect: 6},
+        ]),
+      })],
+    }));
+  });
+
+  it('saves only the confirmed preview into the shared import RPC and prevents duplicate imports', async () => {
+    requireSupabaseAdminActorMock.mockResolvedValue({
+      id: 'admin-user-1',
+      organizationId: 'staging-org',
+      role: 'ADMIN',
+      isActive: true,
+    });
+    matchExamStudentMock.mockImplementation((row: {studentNumber?: string; studentName: string}) =>
+      row.studentNumber === '1001' && row.studentName === 'Ayşe Yılmaz' ? 'student-1' : undefined);
+    const client = mockSupabase(excelFixtures());
+    vi.stubEnv('AUTH_SESSION_SECRET', 'synthetic-excel-preview-secret-that-is-long-enough');
+    const input = {
+      title: 'Sentetik deneme',
+      examDate: '2026-11-18',
+      rows: syntheticExcelRows(),
+    };
+    const preview = await previewExamResultExcel('admin-user-1', input);
+    client.rpc.mockImplementation(async (_name: string, args: Record<string, unknown>) => ({
+      data: {importId: args.p_import_id, matchedCount: 1, pendingCount: 1},
+      error: null,
+    }));
+
+    const summary = await processExamResultExcel('admin-user-1', {
+      ...input,
+      previewToken: preview.previewToken,
+    });
+
+    expect(summary).toMatchObject({matchedCount: 1, pendingCount: 1});
+    expect(client.rpc).toHaveBeenCalledWith('create_exam_result_import', expect.objectContaining({
+      p_organization_id: 'staging-org',
+      p_title: 'Sentetik deneme',
+      p_pdf_path: `${summary.importId}.pdf`,
+      p_pdf_sha256: expect.stringMatching(/^[0-9a-f]{64}$/),
+      p_rows: expect.arrayContaining([
+        expect.objectContaining({
+          student_label: '1001 Ayşe Yılmaz · 8-A',
+          student_number: '1001',
+          student_id: 'student-1',
+          subject_scores: expect.arrayContaining([
+            {subject_id: 'turkish', subject_name: 'Türkçe', correct: 12, incorrect: 1},
+          ]),
+        }),
+        expect.objectContaining({student_id: null, student_number: '9999'}),
+      ]),
+    }));
+
+    client.rpc.mockResolvedValue({data: null, error: {code: '23505'}});
+    await expect(processExamResultExcel('admin-user-1', {
+      ...input,
+      previewToken: preview.previewToken,
+    })).rejects.toMatchObject({statusCode: 409});
+  });
+
+  it('rejects changed Excel data and duplicate student numbers before persistence', async () => {
+    requireSupabaseAdminActorMock.mockResolvedValue({
+      id: 'admin-user-1',
+      organizationId: 'staging-org',
+      role: 'ADMIN',
+      isActive: true,
+    });
+    const client = mockSupabase(excelFixtures());
+    vi.stubEnv('AUTH_SESSION_SECRET', 'synthetic-excel-preview-secret-that-is-long-enough');
+    const input = {
+      title: 'Sentetik deneme',
+      examDate: '2026-11-18',
+      rows: syntheticExcelRows(),
+    };
+    const preview = await previewExamResultExcel('admin-user-1', input);
+    const changedRows = syntheticExcelRows();
+    changedRows[0].subjects.turkish.correct += 1;
+
+    await expect(processExamResultExcel('admin-user-1', {
+      ...input,
+      rows: changedRows,
+      previewToken: preview.previewToken,
+    })).rejects.toMatchObject({statusCode: 409});
+    matchExamStudentMock.mockReturnValue('student-1');
+    await expect(processExamResultExcel('admin-user-1', {
+      ...input,
+      previewToken: preview.previewToken,
+    })).rejects.toMatchObject({statusCode: 409});
+    await expect(previewExamResultExcel('admin-user-1', {
+      ...input,
+      rows: [syntheticExcelRows()[0], {...syntheticExcelRows()[0], rowNumber: 4}],
+    })).rejects.toMatchObject({statusCode: 400});
+    expect(client.rpc).not.toHaveBeenCalled();
+  });
+
+  it('limits the pending-student review queue to organization admins', async () => {
+    requireSupabaseAdminActorMock.mockRejectedValue(new Error('ADMIN role required.'));
+    getSupabaseServerClientMock.mockReset();
+
+    await expect(listExamResultReviewRows('teacher-user-1')).rejects.toThrow('ADMIN role required.');
+    expect(getSupabaseServerClientMock).not.toHaveBeenCalled();
+  });
+
+  it('approves an unmatched row only for an active student in the admin organization', async () => {
+    requireSupabaseAdminActorMock.mockResolvedValue({
+      id: 'admin-user-1',
+      organizationId: 'staging-org',
+      role: 'ADMIN',
+      isActive: true,
+    });
+    const resultId = 'c0d9b6b9-59b2-4efb-8b12-9e35329aee11';
+    const client = mockSupabase([
+      {table: 'students', id: 'student-1', organization_id: 'staging-org', is_active: true},
+      {
+        table: 'student_exam_results',
+        id: resultId,
+        organization_id: 'staging-org',
+        student_id: 'student-1',
+        import_id: '00000000-0000-4000-8000-000000000001',
+        title: 'Staging denemesi',
+        exam_date: '2026-11-18',
+        subject_scores: [{subject_id: 'math', subject_name: 'Matematik', correct: 16, incorrect: 4}],
+        created_at: '2026-11-18T12:00:00.000Z',
+      },
+    ]);
+    client.rpc.mockResolvedValue({data: resultId, error: null});
+
+    await expect(approveExamResultImportRow(
+      'admin-user-1',
+      'e0d9b6b9-59b2-4efb-8b12-9e35329aee11',
+      'student-1',
+    )).resolves.toMatchObject({id: resultId, title: 'Staging denemesi'});
+    expect(client.rpc).toHaveBeenCalledWith('approve_exam_result_import_row', {
+      p_row_id: 'e0d9b6b9-59b2-4efb-8b12-9e35329aee11',
+      p_student_id: 'student-1',
+      p_organization_id: 'staging-org',
+    });
+  });
+});

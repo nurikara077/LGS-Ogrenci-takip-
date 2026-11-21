@@ -51,6 +51,18 @@ function requiredValue(value: string, label: string): string {
   return normalized;
 }
 
+function normalizeStudentNumber(value: string | undefined): string | null {
+  const normalized = value?.trim() || null;
+  if (normalized && normalized.length > 50) {
+    throw new StudentCreationRequestError('Okul numarası en fazla 50 karakter olabilir.', 400);
+  }
+  return normalized;
+}
+
+function isUniqueConstraintViolation(error: unknown): boolean {
+  return Boolean(error && typeof error === 'object' && 'code' in error && error.code === '23505');
+}
+
 export async function readQuickMenuStudentDirectory(
   organizationId: string,
   activeUserIds: ReadonlySet<string>,
@@ -282,7 +294,7 @@ export async function createSupabaseStudent(
 
   const studentId = `sp-${crypto.randomUUID()}`;
   const relationId = `tsr-${studentId}`;
-  const studentNumber = input.studentNumber?.trim() || null;
+  const studentNumber = normalizeStudentNumber(input.studentNumber);
   const {data: studentRow, error: studentError} = await supabase
     .from('students')
     .insert({
@@ -298,6 +310,10 @@ export async function createSupabaseStudent(
     })
     .select('id,organization_id,user_id,class_id,student_number,parent_phone,notes,is_active')
     .single();
+  if (studentError && studentNumber && isUniqueConstraintViolation(studentError)) {
+    await rollbackStudentCreation(actor.organizationId, user.id, studentId);
+    throw new StudentCreationRequestError('Bu okul numarası kurumunuzdaki aktif başka bir öğrenci tarafından kullanılıyor.', 409);
+  }
   if (studentError || !isRecord(studentRow)
     || studentRow.id !== studentId
     || studentRow.organization_id !== actor.organizationId
@@ -409,8 +425,7 @@ export async function updateSupabaseStudentProfile(
       : await verifyClass(actor.organizationId, updates.classId);
   }
   if (updates.studentNumber !== undefined) {
-    const normalized = updates.studentNumber.trim();
-    patch.student_number = normalized || null;
+    patch.student_number = normalizeStudentNumber(updates.studentNumber);
   }
   if (updates.phone !== undefined) patch.phone = updates.phone?.trim() || null;
   if (updates.parentPhone !== undefined) patch.parent_phone = updates.parentPhone?.trim() || null;
@@ -426,6 +441,9 @@ export async function updateSupabaseStudentProfile(
     .eq('organization_id', actor.organizationId)
     .select('id,organization_id,user_id,class_id,student_number,phone,parent_phone,notes,is_active')
     .single();
+  if (error && updates.studentNumber !== undefined && isUniqueConstraintViolation(error)) {
+    throw new StudentCreationRequestError('Bu okul numarası kurumunuzdaki aktif başka bir öğrenci tarafından kullanılıyor.', 409);
+  }
   if (error || !isRecord(data)
     || data.id !== normalizedStudentId
     || data.organization_id !== actor.organizationId

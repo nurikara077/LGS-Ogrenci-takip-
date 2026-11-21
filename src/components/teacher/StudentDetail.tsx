@@ -1,5 +1,5 @@
 import { activeStudentBooks } from '../../utils/activeStudentBooks';
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useApp } from '../../context/AppContext';
 import {getResourceDisplayName, getResourceDisplayTitle, getResourcePublisherLabel} from '../../utils/resourceDisplay';
 import {
@@ -18,7 +18,8 @@ import {
   Trash2,
   Target,
   X,
-  History
+  History,
+  ClipboardList,
 } from 'lucide-react';
 import { StudentResource, Resource, ResourceTopic } from '../../types';
 import { PageMatrixModal } from '../common/PageMatrixModal';
@@ -29,6 +30,8 @@ import {resolveResourcePageRange} from '../../utils/resourcePageRange';
 import {excludedMetricTaskIds, isStudyRecordIncludedInMetrics, isTaskIncludedInMetrics} from '../../utils/taskMetricEligibility';
 import {canTeacherAssignResourceToStudent, createTeacherLibraryAccess} from '../../utils/teacherLibraryVisibility';
 import {TaskApprovalSwitch} from '../common/TaskApprovalSwitch';
+import {ExamResultsPanel} from '../common/ExamResultsPanel';
+import {useExamResultsFeatureStatus} from '../../hooks/useExamResultsFeatureStatus';
 
 interface StudentDetailProps {
   studentId: string;
@@ -68,7 +71,14 @@ export const StudentDetail: React.FC<StudentDetailProps> = ({
     canTeacherAccessTask,
   } = useApp();
 
-  const [activeTab, setActiveTab] = useState<'tasks' | 'subjects' | 'resources' | 'reports' | 'audit'>('resources');
+  const [activeTab, setActiveTab] = useState<'tasks' | 'subjects' | 'resources' | 'reports' | 'audit' | 'exam-results'>('resources');
+  const {enabled: examResultsEnabled} = useExamResultsFeatureStatus();
+
+  useEffect(() => {
+    if (activeTab === 'exam-results' && examResultsEnabled === false) {
+      setActiveTab('resources');
+    }
+  }, [activeTab, examResultsEnabled]);
 
   // Matrix cell detail modal state
   const [selectedMatrixPage, setSelectedMatrixPage] = useState<{
@@ -373,6 +383,16 @@ export const StudentDetail: React.FC<StudentDetailProps> = ({
           <BarChart2 className="w-4 h-4" />
           Ders & Branş Dağılımı (Çoklu Öğretmen)
         </button>
+        {currentUser.role === 'TEACHER' && examResultsEnabled === true && <button
+          onClick={() => setActiveTab('exam-results')}
+          className={`pb-3 text-sm font-semibold border-b-2 transition-all flex items-center gap-1.5 ${activeTab === 'exam-results'
+              ? 'border-blue-600 text-blue-600'
+              : 'border-transparent text-slate-500 hover:text-slate-800'
+            }`}
+        >
+          <ClipboardList className="w-4 h-4" />
+          Deneme Sonuçları
+        </button>}
         <button
           onClick={() => setActiveTab('audit')}
           className={`pb-3 text-sm font-semibold border-b-2 transition-all flex items-center gap-1.5 ${activeTab === 'audit'
@@ -862,6 +882,10 @@ export const StudentDetail: React.FC<StudentDetailProps> = ({
             </div>
           </div>
         </div>
+      )}
+
+      {activeTab === 'exam-results' && currentUser.role === 'TEACHER' && examResultsEnabled === true && (
+        <ExamResultsPanel studentId={student.id} studentName={studentUser.fullName} />
       )}
 
       {/* TAB 4: Denetim ve İşlem Geçmişi (Audit Logs) */}

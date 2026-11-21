@@ -1280,6 +1280,9 @@ async function handleDataRequest(req: VercelRequest, res: VercelResponse) {
               error: `Desteklenmeyen öğrenci profil alanları: ${unsupportedFields.join(', ')}.`,
             });
           }
+          if (data.studentNumber !== undefined && typeof data.studentNumber !== 'string') {
+            return res.status(400).json({success: false, error: 'Okul numarası geçersiz.'});
+          }
           for (const key of ['phone', 'parentPhone', 'notes'] as const) {
             if (data[key] !== undefined && data[key] !== null && typeof data[key] !== 'string') {
               return res.status(400).json({success: false, error: `${key} geçersiz.`});
