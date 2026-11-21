@@ -62,7 +62,9 @@ administrator workflows before removing obsolete hosting configuration.
 
 ### Deneme sınavı sonuçları
 
-Kurum yöneticileri `admin-exam-results` ekranından metin katmanı içeren PDF’leri
+Deneme sonuçları özelliği **sunucu taraflı özellik bayrağı** ile yönetilir. Production ortamında `EXAM_RESULTS_PRODUCTION_ENABLED` açıkça `true`/`1` yapılmadıkça özellik varsayılan olarak kapalıdır; bu durumda yönetici/öğretmen/öğrenci arayüzünde deneme sonuçları kartı, sekmesi ve paneli gösterilmez ve API işlemleri yetkilendirilmez. Staging Preview ortamında mevcut deneme sonuçları akışı çalışmaya devam eder. İstemci, gizli ortam değişkeni değerini okumaz; yalnızca kimlik doğrulamalı, salt okunur bir özellik-durumu kontrolüyle arayüz görünürlüğünü belirler.
+
+Kurum yöneticileri (özellik açıkken) `admin-exam-results` ekranından metin katmanı içeren PDF’leri
 ve OKULİSTİK HBS biçimindeki `.xlsx` dosyalarını (en fazla 20 MB) yükleyebilir.
 Excel dosyası tarayıcıda ayrıştırılır; kaydetmeden önce öğrenci numarası,
 ad-soyad, sınıf, altı dersin doğru/yanlış sayıları ve sunucu tarafındaki öğrenci
@@ -74,12 +76,14 @@ puan ve genel ortalama kullanılmaz.
 Öğretmenler yalnızca yetkili oldukları öğrencinin profilindeki Deneme Sonuçları
 sekmesinden, öğrenciler ise Performansım ekranında yalnızca kendi sonuçlarını
 görür. Aynı deneme içeriği ve aynı öğrenci/deneme/tarih yeniden kaydedilemez. PDF
-dosyaları özel Supabase Storage alanında tutulur; API erişimi staging Preview
-ve staging Supabase kimliğiyle sınırlandırılmıştır. Özellik için
-`202611190001_student_exam_results.sql` geçişi gerekir. Aktif okul numaralarının
-kurum içinde benzersiz olması için `202611200001_active_student_number_unique.sql`
-geçişi de uygulanmalıdır. Görüntü tabanlı/taranmış PDF’ler OCR yapılmadan
-reddedilir; öğrenci verisi harici bir OCR servisine gönderilmez.
+dosyaları özel Supabase Storage alanında tutulur. Production’da erişim, doğru
+Vercel Production projesi/env yapılandırması ve `EXAM_RESULTS_PRODUCTION_ENABLED`
+bayrağı ile kontrollüdür; yanlış Supabase/ortam yapılandırmalarında sunucu tarafı
+fail-closed davranır. Özellik için
+`202611190001_student_exam_results.sql` ve aktif okul numarası tekilliği için
+`202611200001_active_student_number_unique.sql` geçişleri gerekir. Görüntü
+tabanlı/taranmış PDF’ler OCR yapılmadan reddedilir; öğrenci verisi harici bir
+OCR servisine gönderilmez.
 
 ### Temporary task-creation maintenance
 

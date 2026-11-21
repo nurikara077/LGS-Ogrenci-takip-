@@ -1,5 +1,5 @@
 import { activeStudentBooks } from '../../utils/activeStudentBooks';
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useApp } from '../../context/AppContext';
 import {getResourceDisplayName, getResourceDisplayTitle, getResourcePublisherLabel} from '../../utils/resourceDisplay';
 import {
@@ -31,6 +31,7 @@ import {excludedMetricTaskIds, isStudyRecordIncludedInMetrics, isTaskIncludedInM
 import {canTeacherAssignResourceToStudent, createTeacherLibraryAccess} from '../../utils/teacherLibraryVisibility';
 import {TaskApprovalSwitch} from '../common/TaskApprovalSwitch';
 import {ExamResultsPanel} from '../common/ExamResultsPanel';
+import {useExamResultsFeatureStatus} from '../../hooks/useExamResultsFeatureStatus';
 
 interface StudentDetailProps {
   studentId: string;
@@ -71,6 +72,13 @@ export const StudentDetail: React.FC<StudentDetailProps> = ({
   } = useApp();
 
   const [activeTab, setActiveTab] = useState<'tasks' | 'subjects' | 'resources' | 'reports' | 'audit' | 'exam-results'>('resources');
+  const {enabled: examResultsEnabled} = useExamResultsFeatureStatus();
+
+  useEffect(() => {
+    if (activeTab === 'exam-results' && examResultsEnabled === false) {
+      setActiveTab('resources');
+    }
+  }, [activeTab, examResultsEnabled]);
 
   // Matrix cell detail modal state
   const [selectedMatrixPage, setSelectedMatrixPage] = useState<{
@@ -375,7 +383,7 @@ export const StudentDetail: React.FC<StudentDetailProps> = ({
           <BarChart2 className="w-4 h-4" />
           Ders & Branş Dağılımı (Çoklu Öğretmen)
         </button>
-        {currentUser.role === 'TEACHER' && <button
+        {currentUser.role === 'TEACHER' && examResultsEnabled === true && <button
           onClick={() => setActiveTab('exam-results')}
           className={`pb-3 text-sm font-semibold border-b-2 transition-all flex items-center gap-1.5 ${activeTab === 'exam-results'
               ? 'border-blue-600 text-blue-600'
@@ -876,7 +884,7 @@ export const StudentDetail: React.FC<StudentDetailProps> = ({
         </div>
       )}
 
-      {activeTab === 'exam-results' && currentUser.role === 'TEACHER' && (
+      {activeTab === 'exam-results' && currentUser.role === 'TEACHER' && examResultsEnabled === true && (
         <ExamResultsPanel studentId={student.id} studentName={studentUser.fullName} />
       )}
 

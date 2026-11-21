@@ -5,6 +5,7 @@ import {
   createExamResultUpload,
   ExamResultsRequestError,
   getStudentExamResultRankings,
+  isExamResultsFeatureEnabled,
   listExamResultReviewRows,
   listStudentExamResults,
   previewExamResultExcel,
@@ -51,6 +52,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   try {
     return await withSupabaseActorRequest(async () => {
       if (req.method === 'GET') {
+        if (req.query?.action === 'status') {
+          return res.status(200).json({success: true, data: {enabled: isExamResultsFeatureEnabled()}});
+        }
         if (req.query?.action === 'review') {
           const reviewRows = await listExamResultReviewRows(sessionId);
           return res.status(200).json({success: true, data: reviewRows});

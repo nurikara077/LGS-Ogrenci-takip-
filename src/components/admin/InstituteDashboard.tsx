@@ -18,6 +18,7 @@ import {
 import { DatabaseStatusModal } from '../common/DatabaseStatusModal';
 import { HomeTileGrid } from '../common/HomeTileGrid';
 import {isTaskIncludedInMetrics} from '../../utils/taskMetricEligibility';
+import {useExamResultsFeatureStatus} from '../../hooks/useExamResultsFeatureStatus';
 
 interface InstituteDashboardProps {
   onSelectClass: (classId: string) => void;
@@ -35,6 +36,7 @@ export const InstituteDashboard: React.FC<InstituteDashboardProps> = ({ onSelect
     dailyTasks, 
     studyRecords 
   } = useApp();
+  const {enabled: examResultsEnabled} = useExamResultsFeatureStatus();
 
   const currentOrg = organizations.find((organization) => organization.id === currentUser.organizationId) || organizations[0];
   const institutionUsers = users.filter((user) => user.organizationId === currentOrg?.id);
@@ -58,7 +60,7 @@ export const InstituteDashboard: React.FC<InstituteDashboardProps> = ({ onSelect
         items={[
           {tab:'admin-classes',title:'Sınıflar',detail:`${institutionClasses.length} sınıf`,description:'Şubeleri ve sınıf bilgilerini yönetin.',Icon:Building2},
           {tab:'admin-students',title:'Öğrenciler',detail:`${institutionStudents.length} öğrenci`,description:'Öğrenci kayıtlarına ve profillerine ulaşın.',Icon:Users},
-          {tab:'admin-exam-results',title:'Deneme Sonuçları',description:'PDF yükleyin ve ders sonuçlarını kaydedin.',Icon:ClipboardList},
+          ...(examResultsEnabled === true ? [{tab:'admin-exam-results',title:'Deneme Sonuçları',description:'PDF yükleyin ve ders sonuçlarını kaydedin.',Icon:ClipboardList}] : []),
           {tab:'admin-teachers',title:'Öğretmenler',detail:`${institutionTeachers.length} öğretmen`,description:'Branş ve öğretmen atamalarını yönetin.',Icon:GraduationCap},
           {tab:'admin-resources',title:'Kaynaklar',description:'Kitap ve kaynak atamalarını yönetin.',Icon:BookOpen},
           {tab:'admin-tasks',title:'Ödev Takibi',description:'Ödevleri ve onayları inceleyin.',Icon:CheckCircle2},

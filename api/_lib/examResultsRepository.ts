@@ -58,8 +58,8 @@ function isEnabledFlag(value: string | undefined): boolean {
   return normalized === 'true' || normalized === '1';
 }
 
-function requireStagingPreview(): void {
-  if (process.env.NODE_ENV === 'test' && !process.env.VERCEL) return;
+export function isExamResultsFeatureEnabled(): boolean {
+  if (process.env.NODE_ENV === 'test' && !process.env.VERCEL) return true;
 
   const isStagingPreview =
     process.env.VERCEL === '1'
@@ -70,9 +70,9 @@ function requireStagingPreview(): void {
     try {
       validateStagingSupabaseConfiguration();
     } catch {
-      throw new ExamResultsRequestError('Veritabanı yapılandırması doğrulanamadı.', 503);
+      return false;
     }
-    return;
+    return true;
   }
 
   const productionEnabled = isEnabledFlag(process.env.EXAM_RESULTS_PRODUCTION_ENABLED);
@@ -86,12 +86,46 @@ function requireStagingPreview(): void {
     const supabaseUrl = process.env.SUPABASE_URL?.trim().toLowerCase();
     if (
       expectedRef === 'fzzjcwphfrzzrxdqkyvr'
-      || expectedRef === 'hvejtiqncpupcmuudfgj' && supabaseUrl?.includes('fzzjcwphfrzzrxdqkyvr')
+      || (expectedRef === 'hvejtiqncpupcmuudfgj' && supabaseUrl?.includes('fzzjcwphfrzzrxdqkyvr'))
       || supabaseUrl?.includes('fzzjcwphfrzzrxdqkyvr')
     ) {
-      throw new ExamResultsRequestError('Veritabanı yapılandırması doğrulanamadı.', 503);
+      return false;
     }
-    return;
+    return true;
+  }
+
+  return false;
+}
+
+function requireStagingPreview(): void {
+  if (isExamResultsFeatureEnabled()) return;
+
+  if (process.env.NODE_ENV === 'test' && !process.env.VERCEL) return;
+
+  const isStagingPreview =
+    process.env.VERCEL === '1'
+    && process.env.VERCEL_PROJECT_ID === 'prj_AcaZNUogGu4WCmt7aP1fQDcXObpV'
+    && process.env.VERCEL_ENV === 'preview'
+    && process.env.VERCEL_TARGET_ENV === 'preview';
+  if (isStagingPreview) {
+    let stagingError = 'Veritabanı yapılandırması doğrulanamadı.';
+    try {
+      validateStagingSupabaseConfiguration();
+    } catch (error) {
+      if (error instanceof Error && error.message) stagingError = error.message;
+    }
+    throw new ExamResultsRequestError(stagingError, 503);
+  }
+
+  const isProductionRuntime =
+    process.env.VERCEL === '1'
+    && process.env.VERCEL_PROJECT_ID === 'prj_lsUGCEE3ehPPMhGtv5b24Q19Yc9k'
+    && (process.env.VERCEL_ENV === 'production' || process.env.VERCEL_TARGET_ENV === 'production');
+  const productionEnabled = process.env.EXAM_RESULTS_PRODUCTION_ENABLED === 'true' || process.env.EXAM_RESULTS_PRODUCTION_ENABLED === '1';
+  const supabaseUrl = process.env.SUPABASE_URL?.trim().toLowerCase() || '';
+  const supabaseRef = process.env.SUPABASE_PROJECT_REF?.trim().toLowerCase() || process.env.EXPECTED_SUPABASE_PROJECT_REF?.trim().toLowerCase() || '';
+  if (isProductionRuntime && productionEnabled && (supabaseUrl.includes('fzzjcwphfrzzrxdqkyvr') || supabaseRef === 'fzzjcwphfrzzrxdqkyvr')) {
+    throw new ExamResultsRequestError('Veritabanı yapılandırması doğrulanamadı.', 503);
   }
 
   throw new ExamResultsRequestError('Deneme sonuçları şu anda kullanılamıyor.', 503);
