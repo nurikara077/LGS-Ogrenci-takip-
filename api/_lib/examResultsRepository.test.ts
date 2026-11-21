@@ -270,9 +270,127 @@ describe('exam result access and bulk PDF imports', () => {
       classParticipantCount: 2,
       institutionRank: 2,
       institutionParticipantCount: 3,
-      institutionPercentile: 66.7,
+      institutionPercentile: null,
     });
     expect(queries.some((query) => query.table === 'student_exam_results')).toBe(true);
+  });
+
+  it('shows no comparison for a single valid student exam and never returns a participant-calculated percentile', async () => {
+    requireSupabaseActorMock.mockResolvedValue({
+      id: 'student-user-1',
+      organizationId: 'staging-org',
+      role: 'STUDENT',
+      isActive: true,
+    });
+    const subjectsFor = (scores: number[]) => [
+      ['turkish', 'Türkçe'],
+      ['social', 'Sosyal Bilgiler'],
+      ['religion', 'Din Kültürü'],
+      ['english', 'İngilizce'],
+      ['math', 'Matematik'],
+      ['science', 'Fen Bilimleri'],
+    ].map(([subjectId, subjectName], index) => ({
+      subject_id: subjectId,
+      subject_name: subjectName,
+      correct: scores[index],
+      incorrect: 0,
+    }));
+    const importId = '00000000-0000-4000-8000-000000000011';
+    mockSupabase([
+      {table: 'students', id: 'student-1', organization_id: 'staging-org', user_id: 'student-user-1', is_active: true, class_id: 'class-1'},
+      {
+        table: 'student_exam_results',
+        id: 'result-1',
+        organization_id: 'staging-org',
+        student_id: 'student-1',
+        import_id: importId,
+        title: 'Tek öğrenci denemesi',
+        exam_date: '2026-11-18',
+        subject_scores: subjectsFor([18, 9, 9, 9, 18, 18]),
+        created_at: '2026-11-18T12:00:00.000Z',
+      },
+    ]);
+
+    await expect(getStudentExamResultRankings('student-user-1', 'student-1', importId)).resolves.toEqual({
+      classRank: null,
+      classParticipantCount: 1,
+      institutionRank: null,
+      institutionParticipantCount: 1,
+      institutionPercentile: null,
+    });
+  });
+
+  it('excludes invalid scores from comparison so a lone valid result does not produce a misleading rank', async () => {
+    requireSupabaseActorMock.mockResolvedValue({
+      id: 'teacher-user-1',
+      organizationId: 'staging-org',
+      role: 'TEACHER',
+      isActive: true,
+    });
+    const validSubjects = [
+      ['turkish', 'Türkçe', 18, 1],
+      ['social', 'Sosyal Bilgiler', 8, 1],
+      ['religion', 'Din Kültürü', 8, 0],
+      ['english', 'İngilizce', 7, 1],
+      ['math', 'Matematik', 17, 1],
+      ['science', 'Fen Bilimleri', 18, 1],
+    ].map(([subjectId, subjectName, correct, incorrect]) => ({
+      subject_id: subjectId,
+      subject_name: subjectName,
+      correct,
+      incorrect,
+    }));
+    const invalidSubjects = [
+      ['turkish', 'Türkçe', 20, 1], // exceeds question limit
+      ['social', 'Sosyal Bilgiler', 8, 1],
+      ['religion', 'Din Kültürü', 8, 0],
+      ['english', 'İngilizce', 7, 1],
+      ['math', 'Matematik', 17, 1],
+      ['science', 'Fen Bilimleri', 18, 1],
+    ].map(([subjectId, subjectName, correct, incorrect]) => ({
+      subject_id: subjectId,
+      subject_name: subjectName,
+      correct,
+      incorrect,
+    }));
+    const importId = '00000000-0000-4000-8000-000000000012';
+    mockSupabase([
+      {table: 'students', id: 'student-1', organization_id: 'staging-org', is_active: true, class_id: 'class-1'},
+      {table: 'students', id: 'student-2', organization_id: 'staging-org', is_active: true, class_id: 'class-1'},
+      {table: 'teachers', id: 'teacher-1', user_id: 'teacher-user-1', organization_id: 'staging-org', is_active: true, branch_subject_id: 'math'},
+      {table: 'teacher_class_relations', id: 'relation-1', organization_id: 'staging-org', teacher_id: 'teacher-1', class_id: 'class-1', subject_id: 'math', is_active: true},
+      {table: 'classes', id: 'class-1', organization_id: 'staging-org', is_active: true},
+      {
+        table: 'student_exam_results',
+        id: 'result-1',
+        organization_id: 'staging-org',
+        student_id: 'student-1',
+        import_id: importId,
+        title: 'Geçersiz sonuçlu deneme',
+        exam_date: '2026-11-18',
+        subject_scores: validSubjects,
+        created_at: '2026-11-18T12:00:00.000Z',
+      },
+      {
+        table: 'student_exam_results',
+        id: 'result-2',
+        organization_id: 'staging-org',
+        student_id: 'student-2',
+        import_id: importId,
+        title: 'Geçersiz sonuçlu deneme',
+        exam_date: '2026-11-18',
+        subject_scores: invalidSubjects,
+        created_at: '2026-11-18T12:00:00.000Z',
+      },
+    ]);
+
+    await expect(getStudentExamResultRankings('teacher-user-1', 'student-1', importId)).resolves.toEqual({
+      classRank: null,
+      classParticipantCount: 1,
+      institutionRank: null,
+      institutionParticipantCount: 1,
+      institutionPercentile: null,
+    });
   });
 
   it('checks teacher access before reading a ranking cohort', async () => {

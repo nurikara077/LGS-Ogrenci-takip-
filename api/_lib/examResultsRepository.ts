@@ -746,10 +746,12 @@ export async function getStudentExamResultRankings(
   const classCohort = classId
     ? rankedCohort.filter((member) => classIds.get(member.studentId) === classId)
     : [];
-  const classRank = target && classId
+  const comparableClassCohort = classCohort.length > 1;
+  const comparableInstitutionCohort = rankedCohort.length > 1;
+  const classRank = target && classId && comparableClassCohort
     ? 1 + classCohort.filter((member) => member.totalNet > target.totalNet).length
     : null;
-  const institutionRank = target
+  const institutionRank = target && comparableInstitutionCohort
     ? 1 + rankedCohort.filter((member) => member.totalNet > target.totalNet).length
     : null;
 
@@ -758,9 +760,7 @@ export async function getStudentExamResultRankings(
     classParticipantCount: classCohort.length,
     institutionRank,
     institutionParticipantCount: rankedCohort.length,
-    institutionPercentile: institutionRank === null || rankedCohort.length === 0
-      ? null
-      : Math.round((institutionRank / rankedCohort.length) * 1000) / 10,
+    institutionPercentile: null,
   };
 }
 

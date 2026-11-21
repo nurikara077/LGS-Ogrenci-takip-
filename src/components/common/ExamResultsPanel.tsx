@@ -51,7 +51,7 @@ function formatExamDate(value: string): string {
 }
 
 function formatRank(rank: number | null, count: number): string {
-  return rank === null ? '—' : `${rank} / ${count}`;
+  return count <= 1 || rank === null ? 'Karşılaştırma yok' : `${rank} / ${count}`;
 }
 
 export const ExamResultsPanel: React.FC<ExamResultsPanelProps> = ({studentId, studentName}) => {
@@ -439,12 +439,12 @@ export const ExamResultsPanel: React.FC<ExamResultsPanelProps> = ({studentId, st
                 </div>
                 <div className="col-span-2 rounded-xl bg-slate-50 p-3 md:col-span-1">
                   <p className="text-xs font-medium text-slate-500">Yüzdelik dilim</p>
-                  <p className="mt-1 font-bold tabular-nums text-slate-900">{rankingLoading || rankings?.institutionPercentile == null ? '—' : `%${rankings.institutionPercentile.toLocaleString('tr-TR', {maximumFractionDigits: 1})}`}</p>
+                  <p className="mt-1 font-bold tabular-nums text-slate-900">{rankingLoading ? '…' : 'Veri yok'}</p>
                 </div>
               </div>
 
               {rankingError && <p role="alert" className="mt-4 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">{rankingError}</p>}
-              <p className="mt-3 text-xs text-slate-500">Sıralama ve yüzdelik, bu sınavda geçerli sonucu bulunan öğrenciler arasında hesaplanır.</p>
+              <p className="mt-3 text-xs text-slate-500">Sıralama, bu sınavda aynı sınıfa/kuruma ait ve geçerli sonucu bulunan öğrenciler arasında hesaplanır. Resmî LGS yüzdelik dilimi verisi yoksa gösterilmez.</p>
               {selectedMetrics.hasInvalidOrMissingScores && (
                 <p role="status" className="mt-4 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
                   Doğru/yanlış verisi LGS ders soru sayılarıyla uyuşmuyor veya altı dersin tümü bulunmuyor. Hesaplanamayan değerler tahmin edilmeden gösterilmez.
