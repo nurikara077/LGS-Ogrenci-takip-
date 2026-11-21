@@ -53,21 +53,48 @@ function isRecord(value: unknown): value is Row {
   return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
 }
 
+function isEnabledFlag(value: string | undefined): boolean {
+  const normalized = value?.trim().toLowerCase();
+  return normalized === 'true' || normalized === '1';
+}
+
 function requireStagingPreview(): void {
   if (process.env.NODE_ENV === 'test' && !process.env.VERCEL) return;
-  if (
-    process.env.VERCEL !== '1'
-    || process.env.VERCEL_PROJECT_ID !== 'prj_AcaZNUogGu4WCmt7aP1fQDcXObpV'
-    || process.env.VERCEL_ENV !== 'preview'
-    || process.env.VERCEL_TARGET_ENV !== 'preview'
-  ) {
-    throw new ExamResultsRequestError('Deneme sonuçları yalnızca staging önizlemesinde kullanılabilir.', 503);
+
+  const isStagingPreview =
+    process.env.VERCEL === '1'
+    && process.env.VERCEL_PROJECT_ID === 'prj_AcaZNUogGu4WCmt7aP1fQDcXObpV'
+    && process.env.VERCEL_ENV === 'preview'
+    && process.env.VERCEL_TARGET_ENV === 'preview';
+  if (isStagingPreview) {
+    try {
+      validateStagingSupabaseConfiguration();
+    } catch {
+      throw new ExamResultsRequestError('Veritabanı yapılandırması doğrulanamadı.', 503);
+    }
+    return;
   }
-  try {
-    validateStagingSupabaseConfiguration();
-  } catch {
-    throw new ExamResultsRequestError('Staging veritabanı doğrulanamadı.', 503);
+
+  const productionEnabled = isEnabledFlag(process.env.EXAM_RESULTS_PRODUCTION_ENABLED);
+  const isProductionRuntime =
+    process.env.VERCEL === '1'
+    && process.env.VERCEL_PROJECT_ID === 'prj_lsUGCEE3ehPPMhGtv5b24Q19Yc9k'
+    && process.env.VERCEL_ENV === 'production'
+    && process.env.VERCEL_TARGET_ENV === 'production';
+  if (productionEnabled && isProductionRuntime) {
+    const expectedRef = process.env.EXPECTED_SUPABASE_PROJECT_REF?.trim();
+    const supabaseUrl = process.env.SUPABASE_URL?.trim().toLowerCase();
+    if (
+      expectedRef === 'fzzjcwphfrzzrxdqkyvr'
+      || expectedRef === 'hvejtiqncpupcmuudfgj' && supabaseUrl?.includes('fzzjcwphfrzzrxdqkyvr')
+      || supabaseUrl?.includes('fzzjcwphfrzzrxdqkyvr')
+    ) {
+      throw new ExamResultsRequestError('Veritabanı yapılandırması doğrulanamadı.', 503);
+    }
+    return;
   }
+
+  throw new ExamResultsRequestError('Deneme sonuçları şu anda kullanılamıyor.', 503);
 }
 
 function requiredText(value: unknown, label: string, maxLength: number): string {
@@ -312,7 +339,7 @@ async function activeStudentForOrganization(
   if (error) throw new Error('Exam result student lookup failed.');
   if (!isRecord(data) || data.id !== studentId
     || data.organization_id !== organizationId || data.is_active !== true) {
-    throw new ExamResultsRequestError('Öğrenci staging kurumunda bulunamadı.', 404);
+    throw new ExamResultsRequestError('Öğrenci kurumda bulunamadı.', 404);
   }
   return typeof data.class_id === 'string' ? data.class_id : undefined;
 }
@@ -558,7 +585,7 @@ async function saveExamResultImport(input: {
   if (error) {
     if (error.code === '23505') throw new ExamResultsRequestError(input.duplicateError, 409);
     console.error('EXAM_RESULT_IMPORT_CREATE_FAILED', {code: error.code});
-    throw new ExamResultsRequestError('Deneme sonuçları staging’e kaydedilemedi.', 502);
+    throw new ExamResultsRequestError('Deneme sonuçları kaydedilemedi.', 502);
   }
   if (!isRecord(data)
     || data.importId !== input.importId
@@ -780,7 +807,7 @@ export async function createExamResultUpload(
   let uploadUrl: URL;
   try {
     const supabaseUrl = process.env.SUPABASE_URL?.trim();
-    if (!supabaseUrl) throw new Error('Missing staging URL.');
+    if (!supabaseUrl) throw new Error('Missing Supabase URL.');
     uploadUrl = new URL(data.signedUrl, `${supabaseUrl.replace(/\/+$/, '')}/storage/v1/`);
     const expectedOrigin = new URL(supabaseUrl).origin;
     if (uploadUrl.origin !== expectedOrigin || !uploadUrl.pathname.includes('/storage/v1/object/upload/sign/')) {
@@ -796,7 +823,7 @@ async function removeUploadedPdf(pdfPath: string): Promise<void> {
   const {error} = await getSupabaseServerClient().storage.from(STORAGE_BUCKET).remove([pdfPath]);
   if (error) {
     console.error('EXAM_RESULT_PDF_CLEANUP_FAILED', {code: error.name});
-    throw new ExamResultsRequestError('Yüklenen PDF staging alanından temizlenemedi.', 502);
+    throw new ExamResultsRequestError('Yüklenen PDF depolama alanından temizlenemedi.', 502);
   }
 }
 
@@ -948,7 +975,7 @@ export async function approveExamResultImportRow(
       throw new ExamResultsRequestError('Onay bekleyen sonuç bulunamadı.', 404);
     }
     console.error('EXAM_RESULT_REVIEW_APPROVAL_FAILED', {code: error.code});
-    throw new ExamResultsRequestError('Eşleşmeyen sonuç staging’e kaydedilemedi.', 502);
+    throw new ExamResultsRequestError('Eşleşmeyen sonuç kaydedilemedi.', 502);
   }
   if (typeof resultId !== 'string') throw new Error('Supabase returned an invalid approved exam result id.');
   const {data, error: resultError} = await getSupabaseServerClient()

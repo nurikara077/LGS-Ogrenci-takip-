@@ -83,6 +83,7 @@ CREATE OR REPLACE FUNCTION public.create_exam_result_import(
 )
 RETURNS jsonb
 LANGUAGE plpgsql
+SECURITY INVOKER
 AS $$
 DECLARE
   v_row jsonb;
@@ -181,6 +182,7 @@ CREATE OR REPLACE FUNCTION public.approve_exam_result_import_row(
 )
 RETURNS uuid
 LANGUAGE plpgsql
+SECURITY INVOKER
 AS $$
 DECLARE
   v_row public.exam_result_import_rows%ROWTYPE;

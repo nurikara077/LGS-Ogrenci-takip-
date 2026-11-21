@@ -10,6 +10,7 @@ const {
   extractExamPdfPagesMock,
   parseExamResultsPdfPagesMock,
   matchExamStudentMock,
+  validateStagingSupabaseConfigurationMock,
 } = vi.hoisted(() => ({
   getSupabaseServerClientMock: vi.fn(),
   requireSupabaseActorMock: vi.fn(),
@@ -17,11 +18,12 @@ const {
   extractExamPdfPagesMock: vi.fn(),
   parseExamResultsPdfPagesMock: vi.fn(),
   matchExamStudentMock: vi.fn(),
+  validateStagingSupabaseConfigurationMock: vi.fn(),
 }));
 
 vi.mock('./supabase.js', () => ({
   getSupabaseServerClient: getSupabaseServerClientMock,
-  validateStagingSupabaseConfiguration: vi.fn(),
+  validateStagingSupabaseConfiguration: validateStagingSupabaseConfigurationMock,
 }));
 vi.mock('./supabaseActor.js', () => ({
   requireSupabaseActor: requireSupabaseActorMock,
@@ -156,6 +158,81 @@ async function syntheticHbsWorkbook() {
 afterEach(() => {
   vi.clearAllMocks();
   vi.unstubAllEnvs();
+  vi.unstubAllGlobals();
+});
+
+describe('exam results environment gating', () => {
+  it('production ortamında varsayılan olarak kapalıdır', async () => {
+    vi.stubEnv('NODE_ENV', 'test');
+    vi.stubEnv('VERCEL', '1');
+    vi.stubEnv('VERCEL_PROJECT_ID', 'prj_lsUGCEE3ehPPMhGtv5b24Q19Yc9k');
+    vi.stubEnv('VERCEL_ENV', 'production');
+    vi.stubEnv('VERCEL_TARGET_ENV', 'production');
+
+    await expect(createExamResultUpload('admin-1')).rejects.toMatchObject({
+      statusCode: 503,
+      message: 'Deneme sonuçları şu anda kullanılamıyor.',
+    });
+    expect(validateStagingSupabaseConfigurationMock).not.toHaveBeenCalled();
+  });
+
+  it('yanlış Vercel projesi veya ortam bağlantısını reddeder', async () => {
+    vi.stubEnv('NODE_ENV', 'test');
+    vi.stubEnv('VERCEL', '1');
+    vi.stubEnv('VERCEL_PROJECT_ID', 'prj_lsUGCEE3ehPPMhGtv5b24Q19Yc9k');
+    vi.stubEnv('VERCEL_ENV', 'preview');
+    vi.stubEnv('VERCEL_TARGET_ENV', 'preview');
+
+    await expect(createExamResultUpload('admin-1')).rejects.toMatchObject({
+      statusCode: 503,
+      message: 'Deneme sonuçları şu anda kullanılamıyor.',
+    });
+
+    vi.stubEnv('VERCEL_PROJECT_ID', 'prj_unknown_project');
+    vi.stubEnv('VERCEL_ENV', 'production');
+    vi.stubEnv('VERCEL_TARGET_ENV', 'production');
+
+    await expect(createExamResultUpload('admin-1')).rejects.toMatchObject({statusCode: 503});
+    expect(validateStagingSupabaseConfigurationMock).not.toHaveBeenCalled();
+  });
+
+  it('staging preview izolasyonunu korur ve staging yapılandırmasını doğrular', async () => {
+    vi.stubEnv('NODE_ENV', 'test');
+    vi.stubEnv('VERCEL', '1');
+    vi.stubEnv('VERCEL_PROJECT_ID', 'prj_AcaZNUogGu4WCmt7aP1fQDcXObpV');
+    vi.stubEnv('VERCEL_ENV', 'preview');
+    vi.stubEnv('VERCEL_TARGET_ENV', 'preview');
+    vi.stubEnv('SUPABASE_URL', 'https://staging-project.supabase.co');
+    requireSupabaseAdminActorMock.mockResolvedValue({
+      id: 'admin-1',
+      organizationId: 'staging-org',
+      role: 'ADMIN',
+      isActive: true,
+    });
+    const {createSignedUploadUrl} = mockSupabase([], []);
+
+    await expect(createExamResultUpload('admin-1')).resolves.toMatchObject({
+      uploadUrl: expect.stringContaining('upload/sign/exam-result-pdfs/'),
+    });
+    expect(validateStagingSupabaseConfigurationMock).toHaveBeenCalled();
+    expect(createSignedUploadUrl).toHaveBeenCalled();
+  });
+
+  it('production bayrağı açık olsa bile staging veritabanına işaret eden yanlış yapılandırmayı reddeder', async () => {
+    vi.stubEnv('NODE_ENV', 'test');
+    vi.stubEnv('VERCEL', '1');
+    vi.stubEnv('VERCEL_PROJECT_ID', 'prj_lsUGCEE3ehPPMhGtv5b24Q19Yc9k');
+    vi.stubEnv('VERCEL_ENV', 'production');
+    vi.stubEnv('VERCEL_TARGET_ENV', 'production');
+    vi.stubEnv('EXAM_RESULTS_PRODUCTION_ENABLED', 'true');
+    vi.stubEnv('SUPABASE_URL', 'https://fzzjcwphfrzzrxdqkyvr.supabase.co');
+
+    await expect(createExamResultUpload('admin-1')).rejects.toMatchObject({
+      statusCode: 503,
+      message: 'Veritabanı yapılandırması doğrulanamadı.',
+    });
+    expect(validateStagingSupabaseConfigurationMock).not.toHaveBeenCalled();
+  });
 });
 
 describe('exam result access and bulk PDF imports', () => {
