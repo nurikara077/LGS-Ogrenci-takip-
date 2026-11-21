@@ -528,7 +528,7 @@ describe('exam result access and bulk PDF imports', () => {
       bytes.fill(0);
       return [];
     });
-    parseExamResultsPdfPagesMock.mockReturnValue([
+    parseExamResultsPdfPagesMock.mockReturnValue({rows: [
       {
         studentLabel: '1001 Ayşe Yılmaz',
         studentName: 'Ayşe Yılmaz',
@@ -540,7 +540,7 @@ describe('exam result access and bulk PDF imports', () => {
         studentName: 'Belirsiz Öğrenci',
         subjects: [{subjectId: 'math', subjectName: 'Matematik', correct: 13, incorrect: 7}],
       },
-    ]);
+    ]});
     matchExamStudentMock.mockImplementation((row: {studentNumber?: string}) =>
       row.studentNumber === '1001' ? 'student-1' : undefined);
     const client = mockSupabase([
@@ -597,12 +597,12 @@ describe('exam result access and bulk PDF imports', () => {
       isActive: true,
     });
     extractExamPdfPagesMock.mockResolvedValue([]);
-    parseExamResultsPdfPagesMock.mockReturnValue([{
+    parseExamResultsPdfPagesMock.mockReturnValue({rows: [{
       studentLabel: '1001 Ayşe Yılmaz',
       studentName: 'Ayşe Yılmaz',
       studentNumber: '1001',
       subjects: [{subjectId: 'math', subjectName: 'Matematik', correct: 16, incorrect: 4}],
-    }]);
+    }]});
     matchExamStudentMock.mockReturnValue('student-1');
     const client = mockSupabase([
       {table: 'students', id: 'student-1', organization_id: 'staging-org', user_id: 'user-1', student_number: '1001', is_active: true},
