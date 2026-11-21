@@ -35,6 +35,12 @@ export type ParsedExamPdfRow = {
   subjects: Array<Pick<StudentExamResultSubject, 'subjectId' | 'subjectName' | 'correct' | 'incorrect'>>;
 };
 
+export type ParsedExamPdfDocument = {
+  rows: ParsedExamPdfRow[];
+  detectedExamName?: string;
+  detectedExamDate?: string;
+};
+
 export type ExamStudentMatchCandidate = {
   id: string;
   fullName: string;
@@ -46,10 +52,54 @@ type ExamPdfLine = {
   items: ExamPdfTextItem[];
 };
 
+const DEFAULT_HBS_SUBJECT_QUESTION_COUNTS: Record<string, number> = {
+  turkish: 15,
+  social: 10,
+  religion: 10,
+  english: 10,
+  math: 15,
+  science: 15,
+};
+
 function normalizeText(value: string): string {
   return value.trim().toLocaleLowerCase('tr-TR').normalize('NFD').replace(/\p{Diacritic}/gu, '')
     .replace(/ı/g, 'i')
     .replace(/\s+/g, ' ');
+}
+
+function parseDetectedPdfDate(value: string): string | undefined {
+  const match = /(?<!\d)(\d{1,2})[./-](\d{1,2})[./-](\d{4})(?!\d)/.exec(value);
+  if (!match) return undefined;
+  const day = Number(match[1]);
+  const month = Number(match[2]);
+  const year = Number(match[3]);
+  const candidate = new Date(Date.UTC(year, month - 1, day));
+  if (candidate.getUTCFullYear() !== year || candidate.getUTCMonth() !== month - 1 || candidate.getUTCDate() !== day) {
+    return undefined;
+  }
+  return `${String(year).padStart(4, '0')}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+}
+
+function detectPdfMetadata(pages: ExamPdfPage[]): {detectedExamName?: string; detectedExamDate?: string} {
+  const pageLines = pages.map((page) => groupItemsByLine(page.items).map(lineText));
+  const allLines = pageLines.flat();
+  let detectedExamDate: string | undefined;
+  for (const line of allLines) {
+    detectedExamDate = parseDetectedPdfDate(line);
+    if (detectedExamDate) break;
+  }
+  const normalizedCandidates = allLines
+    .map((line) => line.replace(/\s+/g, ' ').trim())
+    .filter((line) => line.length >= 8 && line.length <= 160);
+  const examName = normalizedCandidates.find((line) => {
+    const normalized = normalizeText(line);
+    return (normalized.includes('okulistik') || normalized.includes('hbs'))
+      && !/^(?:sira|sinif|ogrenci|turkce|sosyal bilgiler|din kulturu|ingilizce|matematik|fen bilimleri)\b/.test(normalized);
+  });
+  return {
+    ...(examName ? {detectedExamName: examName} : {}),
+    ...(detectedExamDate ? {detectedExamDate} : {}),
+  };
 }
 
 function normalizeMatchTokens(value: string): string {
@@ -325,6 +375,7 @@ const HBS_SUBJECTS = [
 type HbsSubjectKey = typeof HBS_SUBJECTS[number]['key'];
 
 type HbsSubjectColumn = {
+  key: HbsSubjectKey;
   subject: ExamPdfSubject;
   center: number;
   left: number;
@@ -415,11 +466,14 @@ function findHbsSubjectAnchor(
 }
 
 function isHbsIdentityHeader(text: string): boolean {
-  return /(?:^|\s)(?:sira|sinif|ogrenci)(?:\s|$)/.test(normalizeText(text));
+  const normalized = normalizeText(text);
+  return /(?:^|\s)(?:sira|sinif|ogrenci)(?:\s|$)/.test(normalized)
+    || (normalized.includes('ogrenci') && (normalized.includes('adi') || normalized.includes('soyadi') || normalized.includes('no')));
 }
 
 function isHbsSummaryHeader(text: string): boolean {
-  return /(?:^|\s)(?:hbs|puan|toplam)(?:\s|$)/.test(normalizeText(text));
+  const normalized = normalizeText(text);
+  return /(?:^|\s)(?:hbs|puan|toplam|genel|siralama|derece)(?:\s|$)/.test(normalized);
 }
 
 function findHbsTableHeader(
@@ -466,7 +520,7 @@ function findHbsTableHeader(
         || 40;
       const left = previous === undefined ? column.center - fallbackGap / 2 : (previous + column.center) / 2;
       const right = next === undefined ? column.center + fallbackGap / 2 : (column.center + next) / 2;
-      return {...column, left, right};
+      return {...column, left, right} as HbsSubjectColumn;
     });
 
     if (positionedColumns.some((column) => column.left >= column.right)) {
@@ -485,56 +539,122 @@ function parseHbsStudentIdentity(
   line: ExamPdfLine,
   firstSubjectLeft: number,
 ): {studentNumber: string; studentName: string} | undefined {
-  const identityText = joinTextItems(line.items.filter((item) => item.x < firstSubjectLeft));
-  const prefixes = [...identityText.matchAll(/(?<![\p{L}\p{N}])(\d{2,})\s*[-‐‑‒–—]\s*/gu)];
-  for (const prefix of prefixes.reverse()) {
-    const studentName = identityText.slice((prefix.index ?? 0) + prefix[0].length).trim();
-    if (!studentName || /^[\p{L}\p{M}'’ .-]+$/u.test(studentName)) {
+  const identityItems = line.items
+    .filter((item) => item.x < firstSubjectLeft)
+    .sort((left, right) => left.x - right.x);
+  const identityText = joinTextItems(identityItems).trim();
+  if (!identityText) return undefined;
+  const normalized = normalizeText(identityText);
+  if (/^(?:ortalama|genel ortalama|sinif ortalamasi|okul ortalamasi)(?:\b|$)/.test(normalized)) return undefined;
+
+  const dashedPrefixes = [...identityText.matchAll(/(?<![\p{L}\p{N}])(\d{1,})\s*[-‐‑‒–—]\s*/gu)];
+  for (const prefix of dashedPrefixes.reverse()) {
+    const studentName = identityText.slice((prefix.index ?? 0) + prefix[0].length).replace(/\s+/g, ' ').trim();
+    if (!studentName) continue;
+    if (/^[\p{L}\p{M}'’ .-]+$/u.test(studentName)) {
       return {studentNumber: prefix[1], studentName};
     }
   }
+
+  // "517 Aras Tutuk" or number and name in the same identity cell without a dash.
+  // Prefer a single identity item so separate class/rank cells on the same row do not pollute the name.
+  const candidates = [
+    ...identityItems.map((item) => item.text.replace(/\s+/g, ' ').trim()).filter(Boolean),
+    identityText,
+  ];
+  for (const candidate of candidates) {
+    const compact = /^\s*(\d{1,})\s+([\p{L}\p{M}].*?)\s*$/u.exec(candidate);
+    if (!compact) continue;
+    const studentName = compact[2].replace(/\s+/g, ' ').trim();
+    // Allow letters/digits in names, but reject class/rank-like suffix noise from a full-row join.
+    if (!studentName || !/\p{L}/u.test(studentName)) continue;
+    if (!/^[\p{L}\p{M}\d'’ .-]+$/u.test(studentName)) continue;
+    if (candidate === identityText && identityItems.length > 1) {
+      // Full-row join may include class/rank; keep only when it looks like a plain name.
+      if (/[\/]/u.test(studentName)) continue;
+    }
+    return {studentNumber: compact[1], studentName};
+  }
+
   return undefined;
 }
 
 function hbsNameContinuation(line: ExamPdfLine, firstSubjectLeft: number): string | undefined {
-  const text = joinTextItems(line.items.filter((item) => item.x < firstSubjectLeft));
+  const text = joinTextItems(line.items.filter((item) => item.x < firstSubjectLeft)).trim();
   const normalized = normalizeText(text);
   if (!text || /\d/u.test(text)
     || !/^[\p{L}\p{M}'’ .-]+$/u.test(text)
-    || /^(?:net|dogru|yanlis|d|y|toplam|puan|hbs)$/.test(normalized)) return undefined;
+    || /^(?:net|dogru|yanlis|d|y|toplam|puan|hbs|sira|sinif|ortalama|genel ortalama)$/.test(normalized)) {
+    return undefined;
+  }
   return text;
+}
+
+function hbsQuestionCount(
+  column: HbsSubjectColumn,
+  questionCounts?: Partial<Record<HbsSubjectKey, number>>,
+): number | undefined {
+  return questionCounts?.[column.key];
 }
 
 function hbsScorePairs(
   line: ExamPdfLine,
   columns: HbsSubjectColumn[],
-): Array<Pick<StudentExamResultSubject, 'subjectId' | 'subjectName' | 'correct' | 'incorrect'>> | undefined {
+  options?: {questionCounts?: Partial<Record<HbsSubjectKey, number>>},
+): Array<Pick<StudentExamResultSubject, 'subjectId' | 'subjectName' | 'correct' | 'incorrect'>> | null | undefined {
+  const questionCounts = options?.questionCounts;
   const tokens = line.items.flatMap((item, itemIndex) =>
     [...item.text.matchAll(/(?<![\p{L}\p{N}])\d+(?:[.,]\d+)?(?![\p{L}\p{N}])/gu)]
-      .filter((match) => /^\d+$/.test(match[0]))
-      .map((match, matchIndex) => ({
-        value: Number(match[0]),
-        x: item.x + item.width * ((match.index ?? 0) + match[0].length / 2) / Math.max(item.text.length, 1),
-        order: itemIndex * 100 + matchIndex,
-      })));
+      .map((match, matchIndex) => {
+        const raw = match[0];
+        const x = item.x + item.width * ((match.index ?? 0) + raw.length / 2) / Math.max(item.text.length, 1);
+        return {
+          raw,
+          value: Number(raw.replace(',', '.')),
+          integer: /^\d+$/.test(raw),
+          x,
+          order: itemIndex * 100 + matchIndex,
+        };
+      }));
 
   const pairs = columns.map((column) => tokens
     .filter((token) => token.x >= column.left && token.x < column.right)
     .sort((left, right) => left.x - right.x || left.order - right.order));
-  if (pairs.some((pair) => pair.length !== 2
-    || pair.some((token) => !Number.isSafeInteger(token.value) || token.value < 0))) return undefined;
+  if (pairs.every((pair) => pair.length === 0)) return undefined;
+
+  let ambiguous = false;
+  const resolved = columns.map((column, index) => {
+    const pair = pairs[index];
+    if (pair.length === 2 && pair.every((token) => token.integer && Number.isSafeInteger(token.value) && token.value >= 0)) {
+      return [pair[0].value, pair[1].value] as [number, number];
+    }
+    // Net rows (decimals) should not be treated as D/Y score rows.
+    if (pair.length > 0 && pair.every((token) => !token.integer)) return undefined;
+    // Missing/merged/extra integers in a subject column are ambiguous for D/Y extraction.
+    if (pair.some((token) => token.integer)) ambiguous = true;
+    return undefined;
+  });
+
+  if (resolved.some((pair) => pair === undefined)) return ambiguous ? null : undefined;
+
+  for (let index = 0; index < columns.length; index += 1) {
+    const [correct, incorrect] = resolved[index] as [number, number];
+    const questionCount = hbsQuestionCount(columns[index], questionCounts);
+    if (questionCount !== undefined && correct + incorrect > questionCount) return null;
+  }
 
   return columns.map((column, index) => ({
     subjectId: column.subject.id,
     subjectName: column.subject.name,
-    correct: pairs[index][0].value,
-    incorrect: pairs[index][1].value,
+    correct: (resolved[index] as [number, number])[0],
+    incorrect: (resolved[index] as [number, number])[1],
   }));
 }
 
 function parseHbsResultsPage(
   lines: ExamPdfLine[],
   header: HbsTableHeader,
+  options?: {questionCounts?: Partial<Record<HbsSubjectKey, number>>},
 ): ParsedExamPdfRow[] {
   const firstSubjectLeft = Math.min(...header.columns.map((column) => column.left));
   const students = lines.flatMap((line, lineIndex) => {
@@ -549,18 +669,21 @@ function parseHbsResultsPage(
   return students.map((student, studentIndex) => {
     const endLineIndex = students[studentIndex + 1]?.lineIndex ?? lines.length;
     const block = lines.slice(student.lineIndex, endLineIndex);
-    const scoreRows = block.flatMap((line, blockIndex) => {
-      const scores = hbsScorePairs(line, header.columns);
-      return scores ? [{line, blockIndex, scores}] : [];
-    });
-    if (scoreRows.length !== 1) {
+    const lineScores = block.map((line) => hbsScorePairs(line, header.columns, options));
+    const resolvedScoreRows = lineScores.flatMap((scores, blockIndex) =>
+      scores ? [{blockIndex, scores}] : []);
+    const hasAmbiguousScoreRow = lineScores.some((scores) => scores === null);
+
+    if (resolvedScoreRows.length !== 1 || hasAmbiguousScoreRow) {
       throw new ExamResultsRequestError(
-        'OKULİSTİK HBS tablosunda öğrenci başına Doğru/Yanlış satırı güvenilir biçimde belirlenemedi.',
+        hasAmbiguousScoreRow
+          ? 'OKULİSTİK HBS tablosunda öğrenci başına Doğru/Yanlış satırı güvenilir biçimde belirlenemedi veya manuel inceleme gerekiyor.'
+          : 'OKULİSTİK HBS tablosunda öğrenci başına Doğru/Yanlış satırı güvenilir biçimde belirlenemedi.',
         400,
       );
     }
 
-    const scoreRow = scoreRows[0];
+    const scoreRow = resolvedScoreRows[0];
     const nameParts = [student.studentName];
     for (const line of block.slice(1, scoreRow.blockIndex + 1)) {
       const continuation = hbsNameContinuation(line, firstSubjectLeft);
@@ -582,18 +705,22 @@ function parseHbsResultsPage(
 export function parseExamResultsPdfPages(
   pages: ExamPdfPage[],
   subjects: ExamPdfSubject[],
-): ParsedExamPdfRow[] {
+): ParsedExamPdfDocument {
   if (!subjects.length) {
     throw new ExamResultsRequestError('Kurumda etkin ders bulunamadı.', 400);
   }
+  const metadata = detectPdfMetadata(pages);
   const crystalPages = pages.flatMap((page) => {
     const lines = groupItemsByLine(page.items);
     const header = findCrystalHeader(lines);
     return header ? [{page, lines, header}] : [];
   });
   if (crystalPages.length) {
-    return crystalPages.map(({page, lines, header}) =>
-      parseCrystalReportPage(page, lines, header, subjects));
+    return {
+      rows: crystalPages.map(({page, lines, header}) =>
+        parseCrystalReportPage(page, lines, header, subjects)),
+      ...metadata,
+    };
   }
   const hbsPages = pages.flatMap((page) => {
     const lines = groupItemsByLine(page.items);
@@ -601,10 +728,22 @@ export function parseExamResultsPdfPages(
     return header ? [{lines, header}] : [];
   });
   if (hbsPages.length) {
-    return hbsPages.flatMap(({lines, header}) => parseHbsResultsPage(lines, header));
+    const normalizedName = normalizeText(metadata.detectedExamName || '');
+    const strictQuestionCounts = metadata.detectedExamDate === '2026-09-16'
+      || (normalizedName.includes('okulistik') && normalizedName.includes('hbs'))
+      ? DEFAULT_HBS_SUBJECT_QUESTION_COUNTS
+      : undefined;
+    return {
+      rows: hbsPages.flatMap(({lines, header}) =>
+        parseHbsResultsPage(lines, header, strictQuestionCounts ? {questionCounts: strictQuestionCounts} : undefined)),
+      ...metadata,
+    };
   }
-  return parseExamResultsText(pages.map((page) =>
-    groupItemsByLine(page.items).map(lineText).join('\n')).join('\n'), subjects);
+  return {
+    rows: parseExamResultsText(pages.map((page) =>
+      groupItemsByLine(page.items).map(lineText).join('\n')).join('\n'), subjects),
+    ...metadata,
+  };
 }
 
 export function matchExamStudent(

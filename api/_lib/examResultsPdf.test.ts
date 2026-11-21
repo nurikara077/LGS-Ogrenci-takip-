@@ -109,7 +109,7 @@ describe('exam results PDF text parsing', () => {
       {items: [{text: 'Türkçe', x: 38, y: 699, width: 32}]},
     ], subjects);
 
-    expect(parsed).toEqual([{
+    expect(parsed.rows).toEqual([{
       studentLabel: '1001 Deneme Öğrencisi',
       studentName: 'Deneme Öğrencisi',
       studentNumber: '1001',
@@ -120,7 +120,7 @@ describe('exam results PDF text parsing', () => {
         {subjectId: 'science', subjectName: 'Fen Bilimleri', correct: 16, incorrect: 4},
       ],
     }]);
-    expect(matchExamStudent(parsed[0], [
+    expect(matchExamStudent(parsed.rows[0], [
       {id: 'student-1', fullName: 'Deneme Öğrencisi', studentNumber: '1001'},
     ])).toBe('student-1');
   });
@@ -136,8 +136,8 @@ describe('exam results PDF text parsing', () => {
   it('parses OKULİSTİK HBS score rows, ignores net/overall columns and joins wrapped names', () => {
     const parsed = parseExamResultsPdfPages([hbsResultsPage()], hbsSubjects);
 
-    expect(parsed).toHaveLength(2);
-    expect(parsed[0]).toEqual({
+    expect(parsed.rows).toHaveLength(2);
+    expect(parsed.rows[0]).toEqual({
       studentLabel: '517 Aras Tutuk',
       studentName: 'Aras Tutuk',
       studentNumber: '517',
@@ -150,7 +150,7 @@ describe('exam results PDF text parsing', () => {
         {subjectId: 'science', subjectName: 'Fen Bilimleri', correct: 17, incorrect: 2},
       ],
     });
-    expect(parsed[1]).toMatchObject({
+    expect(parsed.rows[1]).toMatchObject({
       studentLabel: '518 Defne Yilmaz',
       studentName: 'Defne Yilmaz',
       studentNumber: '518',
@@ -159,7 +159,7 @@ describe('exam results PDF text parsing', () => {
 
   it('does not guess when an HBS subject is missing a correct/incorrect score', () => {
     expect(() => parseExamResultsPdfPages([hbsResultsPage(false)], hbsSubjects))
-      .toThrow('OKULİSTİK HBS tablosunda öğrenci başına Doğru/Yanlış satırı güvenilir biçimde belirlenemedi.');
+      .toThrow('OKULİSTİK HBS tablosunda öğrenci başına Doğru/Yanlış satırı güvenilir biçimde belirlenemedi veya manuel inceleme gerekiyor.');
   });
 
   it('parses a table header and correct/incorrect counts without calculating net', () => {
@@ -248,5 +248,184 @@ describe('exam results PDF text parsing', () => {
       .toThrow('PDF tablosunun biçimi desteklenmiyor.');
     expect(() => parseExamResultsText('Türkçe D Y Matematik D Y\nSonuç yok', subjects))
       .toThrow('PDF’de sonuç satırı bulunamadı.');
+  });
+
+  it('parses the 2026-27 OKULİSTİK HBS toplu sonuç layout with header metadata and coordinate-safe D/Y rows', () => {
+    const headerY = 700;
+    const columns = [
+      {key: 'turkish', id: 'turkish', name: 'Türkçe', center: 220},
+      {key: 'social', id: 'social', name: 'Sosyal Bilgiler', center: 300},
+      {key: 'religion', id: 'religion', name: 'Din Kültürü', center: 380},
+      {key: 'english', id: 'english', name: 'İngilizce', center: 460},
+      {key: 'math', id: 'math', name: 'Matematik', center: 540},
+      {key: 'science', id: 'science', name: 'Fen Bilimleri', center: 620},
+    ] as const;
+    const summaryCenters = [700, 760, 820];
+    const items: ExamPdfPage['items'] = [
+      {text: '26-27 OKULİSTİK HBS HBS 7-8', x: 40, y: 760, width: 180},
+      {text: 'Sınav Tarihi: 16.09.2026', x: 40, y: 745, width: 120},
+      {text: 'Sınıf: 8/A', x: 40, y: 730, width: 60},
+      {text: 'Sıra', x: 20, y: headerY, width: 20},
+      {text: 'Sınıf', x: 55, y: headerY, width: 22},
+      {text: 'Öğrenci No Adı Soyadı', x: 90, y: headerY, width: 90},
+      ...columns.map((column) => ({text: column.name, x: column.center - 18, y: headerY, width: 36})),
+      {text: 'Sıra', x: summaryCenters[0] - 10, y: headerY, width: 20},
+      {text: 'Toplam', x: summaryCenters[1] - 16, y: headerY, width: 32},
+      {text: 'Puan', x: summaryCenters[2] - 12, y: headerY, width: 24},
+    ];
+
+    const questionCounts = [15, 10, 10, 10, 15, 15];
+    const makeStudent = (
+      index: number,
+      number: string,
+      name: string,
+      scores: Array<[number, number]>,
+      opts?: {splitName?: [string, string]},
+    ) => {
+      const topY = 660 - index * 34;
+      const dyY = topY - 12;
+      const totalCorrect = scores.reduce((sum, [correct]) => sum + correct, 0);
+      const totalIncorrect = scores.reduce((sum, [, incorrect]) => sum + incorrect, 0);
+      const displayName = opts?.splitName ? opts.splitName[0] : name;
+      items.push(
+        {text: String(index + 1), x: 20, y: topY, width: 10},
+        {text: '8/A', x: 55, y: topY, width: 18},
+        {text: `${number} ${displayName}`, x: 90, y: topY, width: 70},
+      );
+      // Net row (must be ignored)
+      columns.forEach((column, subjectIndex) => {
+        const [correct, incorrect] = scores[subjectIndex];
+        const net = (correct - incorrect / 3).toFixed(2).replace('.', ',');
+        items.push({text: net, x: column.center - 8, y: topY, width: 22});
+      });
+      items.push(
+        {text: String(index + 1), x: summaryCenters[0] - 4, y: topY, width: 10},
+        {text: String(totalCorrect), x: summaryCenters[1] - 6, y: topY, width: 12},
+        {text: String(300 + totalCorrect), x: summaryCenters[2] - 8, y: topY, width: 16},
+      );
+      if (opts?.splitName) {
+        items.push({text: opts.splitName[1], x: 90, y: dyY, width: 45});
+      }
+      // D/Y row (left=correct, right=incorrect)
+      columns.forEach((column, subjectIndex) => {
+        const [correct, incorrect] = scores[subjectIndex];
+        items.push(
+          {text: String(correct), x: column.center - 12, y: dyY, width: 8},
+          {text: String(incorrect), x: column.center + 6, y: dyY, width: 8},
+        );
+      });
+      items.push(
+        {text: String(index + 1), x: summaryCenters[0] - 4, y: dyY, width: 10},
+        {text: String(totalCorrect), x: summaryCenters[1] - 6, y: dyY, width: 12},
+        {text: String(300 + totalCorrect), x: summaryCenters[2] - 8, y: dyY, width: 16},
+      );
+    };
+
+    const baseScores: Array<Array<[number, number]>> = [
+      [[8, 7], [6, 4], [9, 1], [5, 5], [6, 2], [4, 7]], // reference pattern totals 38D/26Y
+      [[10, 5], [7, 3], [8, 2], [6, 4], [9, 6], [8, 7]],
+      [[12, 3], [5, 5], [7, 3], [8, 2], [10, 5], [9, 6]],
+      [[9, 6], [8, 2], [6, 4], [7, 3], [11, 4], [10, 5]],
+      [[11, 4], [6, 4], [9, 1], [5, 5], [8, 7], [11, 4]],
+      [[7, 8], [9, 1], [5, 5], [8, 2], [12, 3], [7, 8]],
+      [[13, 2], [4, 6], [8, 2], [9, 1], [7, 8], [12, 3]],
+      [[6, 9], [7, 3], [10, 0], [4, 6], [13, 2], [9, 6]],
+      [[14, 1], [5, 5], [7, 3], [6, 4], [9, 6], [8, 7]],
+      [[8, 7], [10, 0], [6, 4], [7, 3], [11, 4], [10, 5]],
+      [[9, 6], [6, 4], [8, 2], [9, 1], [10, 5], [11, 4]],
+      [[10, 5], [8, 2], [7, 3], [5, 5], [12, 3], [6, 9]],
+      [[11, 4], [7, 3], [9, 1], [8, 2], [8, 7], [13, 2]],
+      [[12, 3], [6, 4], [5, 5], [7, 3], [14, 1], [9, 6]],
+      [[7, 8], [8, 2], [10, 0], [6, 4], [9, 6], [12, 3]],
+      [[13, 2], [9, 1], [6, 4], [5, 5], [10, 5], [8, 7]],
+      [[9, 6], [7, 3], [8, 2], [10, 0], [11, 4], [7, 8]],
+    ];
+    baseScores.forEach((scores, index) => {
+      const number = String(517 + index);
+      const isSplit = index === 4;
+      makeStudent(
+        index,
+        number,
+        isSplit ? 'Ogrenci Bes' : `Ogrenci ${String(index + 1).padStart(2, '0')}`,
+        scores,
+        isSplit ? {splitName: ['Ogrenci', 'Bes Uzun']} : undefined,
+      );
+    });
+
+    // Average row must be excluded.
+    const avgY = 660 - 17 * 34;
+    items.push(
+      {text: 'Ortalama', x: 90, y: avgY, width: 40},
+      ...columns.map((column) => ({text: '7,50', x: column.center - 8, y: avgY, width: 22})),
+    );
+
+    const parsed = parseExamResultsPdfPages([{items}], hbsSubjects);
+
+    expect(parsed.detectedExamName).toBe('26-27 OKULİSTİK HBS HBS 7-8');
+    expect(parsed.detectedExamDate).toBe('2026-09-16');
+    expect(parsed.rows).toHaveLength(17);
+
+    const reference = parsed.rows.find((row) => row.studentNumber === '517');
+    expect(reference).toMatchObject({
+      studentNumber: '517',
+      studentName: expect.stringContaining('Ogrenci'),
+      subjects: [
+        {subjectId: 'turkish', subjectName: 'Türkçe', correct: 8, incorrect: 7},
+        {subjectId: 'social', subjectName: 'Sosyal Bilgiler', correct: 6, incorrect: 4},
+        {subjectId: 'religion', subjectName: 'Din Kültürü', correct: 9, incorrect: 1},
+        {subjectId: 'english', subjectName: 'İngilizce', correct: 5, incorrect: 5},
+        {subjectId: 'math', subjectName: 'Matematik', correct: 6, incorrect: 2},
+        {subjectId: 'science', subjectName: 'Fen Bilimleri', correct: 4, incorrect: 7},
+      ],
+    });
+    expect(reference?.subjects.reduce((sum, subject) => sum + subject.correct, 0)).toBe(38);
+    expect(reference?.subjects.reduce((sum, subject) => sum + subject.incorrect, 0)).toBe(26);
+
+    const splitNameRow = parsed.rows.find((row) => row.studentNumber === '521');
+    expect(splitNameRow?.studentName).toBe('Ogrenci Bes Uzun');
+
+    parsed.rows.forEach((row, rowIndex) => {
+      expect(row.studentNumber).toBe(String(517 + rowIndex));
+      expect(row.subjects).toHaveLength(6);
+      row.subjects.forEach((subject, subjectIndex) => {
+        const [correct, incorrect] = baseScores[rowIndex][subjectIndex];
+        expect(subject).toMatchObject({correct, incorrect});
+        expect(correct + incorrect).toBeLessThanOrEqual(questionCounts[subjectIndex]);
+      });
+    });
+  });
+
+  it('rejects HBS D/Y rows when correct+incorrect exceeds the subject question count', () => {
+    const items: ExamPdfPage['items'] = [
+      {text: '26-27 OKULİSTİK HBS HBS 7-8', x: 220, y: 760, width: 220},
+      {text: '16.09.2026', x: 600, y: 760, width: 60},
+      {text: 'Sıra', x: 20, y: 700, width: 20},
+      {text: 'Sınıf', x: 55, y: 700, width: 22},
+      {text: 'Öğrenci', x: 90, y: 700, width: 40},
+      {text: 'Türkçe', x: 202, y: 700, width: 36},
+      {text: 'Sosyal Bilgiler', x: 282, y: 700, width: 36},
+      {text: 'Din Kültürü', x: 362, y: 700, width: 36},
+      {text: 'İngilizce', x: 442, y: 700, width: 36},
+      {text: 'Matematik', x: 522, y: 700, width: 36},
+      {text: 'Fen Bilimleri', x: 602, y: 700, width: 36},
+      {text: 'Toplam', x: 700, y: 700, width: 32},
+      {text: '8/A', x: 55, y: 660, width: 18},
+      {text: '517 Ogrenci Test', x: 90, y: 660, width: 70},
+      {text: '16', x: 208, y: 648, width: 8}, // 16+0 > 15 for Türkçe
+      {text: '0', x: 226, y: 648, width: 8},
+      {text: '5', x: 288, y: 648, width: 8},
+      {text: '5', x: 306, y: 648, width: 8},
+      {text: '5', x: 368, y: 648, width: 8},
+      {text: '5', x: 386, y: 648, width: 8},
+      {text: '5', x: 448, y: 648, width: 8},
+      {text: '5', x: 466, y: 648, width: 8},
+      {text: '7', x: 528, y: 648, width: 8},
+      {text: '8', x: 546, y: 648, width: 8},
+      {text: '7', x: 608, y: 648, width: 8},
+      {text: '8', x: 626, y: 648, width: 8},
+    ];
+
+    expect(() => parseExamResultsPdfPages([{items}], hbsSubjects))
+      .toThrow('OKULİSTİK HBS tablosunda öğrenci başına Doğru/Yanlış satırı güvenilir biçimde belirlenemedi veya manuel inceleme gerekiyor.');
   });
 });

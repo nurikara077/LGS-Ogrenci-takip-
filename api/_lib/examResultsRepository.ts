@@ -871,8 +871,8 @@ export async function processExamResultPdf(
   if (!UUID_PATTERN.test(importId)) {
     throw new ExamResultsRequestError('Yükleme kimliği geçerli değil.', 400);
   }
-  const title = requiredText(input.title, 'Deneme adı', 120);
-  const examDate = parseExamDate(input.examDate);
+  const providedTitle = typeof input.title === 'string' ? input.title.trim() : '';
+  const providedExamDate = typeof input.examDate === 'string' ? input.examDate.trim() : '';
   const pdfPath = `${importId}.pdf`;
   const storage = getSupabaseServerClient().storage.from(STORAGE_BUCKET);
   const {data: pdf, error: downloadError} = await storage.download(pdfPath);
@@ -894,11 +894,18 @@ export async function processExamResultPdf(
       activeOrganizationStudents(actor.organizationId),
       activeOrganizationSubjects(actor.organizationId),
     ]);
-    const parsedRows: ParsedExamPdfRow[] = parseExamResultsPdfPages(pages, subjects);
+    const parsedDocument = parseExamResultsPdfPages(pages, subjects);
+    const parsedRows: ParsedExamPdfRow[] = parsedDocument.rows;
+    const resolvedTitle = requiredText(
+      parsedDocument.detectedExamName || providedTitle || undefined,
+      'Deneme adı',
+      120,
+    );
+    const resolvedExamDate = parseExamDate(parsedDocument.detectedExamDate || providedExamDate || undefined);
     if (parsedRows.length > 1000) {
       throw new ExamResultsRequestError('PDF’de izin verilen 1000 öğrenci sınırı aşılıyor.', 400);
     }
-    const resultSha256 = canonicalExamResultHash(title, examDate, parsedRows);
+    const resultSha256 = canonicalExamResultHash(resolvedTitle, resolvedExamDate, parsedRows);
     const studentsById = new Map<string, ExamStudentMatchCandidate>(
       students.map((student) => [student.id, student]),
     );
@@ -922,8 +929,8 @@ export async function processExamResultPdf(
     const summary = await saveExamResultImport({
       importId,
       organizationId: actor.organizationId,
-      title,
-      examDate,
+      title: resolvedTitle,
+      examDate: resolvedExamDate,
       pdfPath,
       contentSha256: resultSha256,
       createdBy: actor.id,

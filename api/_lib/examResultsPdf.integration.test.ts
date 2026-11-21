@@ -116,8 +116,8 @@ describe('PDF text extraction', () => {
     const pages = await extractExamPdfPages(createHbsPdf());
     const results = parseExamResultsPdfPages(pages, hbsSubjects);
 
-    expect(results).toHaveLength(2);
-    expect(results[0]).toMatchObject({
+    expect(results.rows).toHaveLength(2);
+    expect(results.rows[0]).toMatchObject({
       studentNumber: '517',
       studentName: 'Aras Tutuk',
       subjects: [
