@@ -16,6 +16,7 @@ import {ExamResultsRequestError} from './examResultsErrors.js';
 import {getExamSubjectKey} from '../../src/utils/examResultSubjects.js';
 import {calculateExamResultMetrics} from '../../src/utils/examResultMetrics.js';
 import {
+  DEFAULT_HBS_SUBJECT_QUESTION_COUNTS,
   detectPdfMetadata,
   extractExamPdfPages,
   matchExamStudent,
@@ -872,6 +873,20 @@ function optionalPreviewText(value: unknown, label: string, maxLength: number): 
   return text || undefined;
 }
 
+function assertParsedPdfRowSubjectLimits(rows: ParsedExamPdfRow[]) {
+  for (const row of rows) {
+    for (const subject of row.subjects) {
+      const limit = DEFAULT_HBS_SUBJECT_QUESTION_COUNTS[subject.subjectId];
+      if (limit !== undefined && subject.correct + subject.incorrect > limit) {
+        throw new ExamResultsRequestError(
+          'PDF ayrıştırma sonucu ders soru sınırını aşıyor; dosya belirsiz olduğu için kaydedilemez veya önizlenemez.',
+          400,
+        );
+      }
+    }
+  }
+}
+
 function parsePreviewPdfPages(value: unknown): ExamPdfPage[] {
   if (!Array.isArray(value) || value.length === 0 || value.length > 20) {
     throw new ExamResultsRequestError('PDF önizleme verisi geçersiz veya izin verilen sayfa sınırını aşıyor.', 400);
@@ -924,6 +939,7 @@ export async function previewExamResultPdf(
   ]);
   const parsedDocument = parseExamResultsPdfPages(pages, subjects);
   const metadata = detectPdfMetadata(pages);
+  assertParsedPdfRowSubjectLimits(parsedDocument.rows);
   if (parsedDocument.rows.length > 1000) {
     throw new ExamResultsRequestError('PDF’de izin verilen 1000 öğrenci sınırı aşılıyor.', 400);
   }
@@ -997,6 +1013,7 @@ export async function processExamResultPdf(
       activeOrganizationSubjects(actor.organizationId),
     ]);
     const parsedDocument = parseExamResultsPdfPages(pages, subjects);
+    assertParsedPdfRowSubjectLimits(parsedDocument.rows);
     const parsedRows: ParsedExamPdfRow[] = parsedDocument.rows;
     const resolvedTitle = requiredText(
       parsedDocument.detectedExamName || providedTitle || undefined,

@@ -53,7 +53,7 @@ type ExamPdfLine = {
   items: ExamPdfTextItem[];
 };
 
-const DEFAULT_HBS_SUBJECT_QUESTION_COUNTS: Record<string, number> = {
+export const DEFAULT_HBS_SUBJECT_QUESTION_COUNTS: Record<string, number> = {
   turkish: 15,
   social: 10,
   religion: 10,

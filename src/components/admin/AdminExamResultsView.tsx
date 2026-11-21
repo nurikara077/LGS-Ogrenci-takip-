@@ -38,6 +38,7 @@ export const AdminExamResultsView: React.FC = () => {
   const [parsedExcelRows, setParsedExcelRows] = useState<ParsedExamExcelRow[] | null>(null);
   const [excelPreview, setExcelPreview] = useState<ExamResultExcelPreview | null>(null);
   const [pdfPreview, setPdfPreview] = useState<ExamResultPdfPreview | null>(null);
+  const [pdfPreviewFileKey, setPdfPreviewFileKey] = useState<string | null>(null);
   const [reviewRows, setReviewRows] = useState<ExamResultReviewRow[]>([]);
   const [selectedStudents, setSelectedStudents] = useState<Record<string, string>>({});
   const [loadingReview, setLoadingReview] = useState(true);
@@ -45,6 +46,9 @@ export const AdminExamResultsView: React.FC = () => {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+
+  const pdfFileKey = (selectedFile: File) =>
+    `${selectedFile.name}|${selectedFile.size}|${selectedFile.lastModified}`;
 
   const students = useMemo(() => studentProfiles
     .filter((student) => student.organizationId === currentUser.organizationId)
@@ -99,6 +103,7 @@ export const AdminExamResultsView: React.FC = () => {
     setParsedExcelRows(null);
     setExcelPreview(null);
     setPdfPreview(null);
+    setPdfPreviewFileKey(null);
     const input = document.getElementById('exam-results-file') as HTMLInputElement | null;
     if (input) input.value = '';
   };
@@ -123,6 +128,7 @@ export const AdminExamResultsView: React.FC = () => {
     setParsedExcelRows(null);
     setExcelPreview(null);
     setPdfPreview(null);
+    setPdfPreviewFileKey(null);
     setError('');
     setNotice('');
     if (!selectedFile) return;
@@ -233,6 +239,7 @@ export const AdminExamResultsView: React.FC = () => {
       }
       const preview = previewPayload.data;
       setPdfPreview(preview);
+      setPdfPreviewFileKey(pdfFileKey(file));
       if (!title.trim() && preview.detectedExamName) setTitle(preview.detectedExamName);
       if (!examDate && preview.detectedExamDate) setExamDate(preview.detectedExamDate);
       setNotice('PDF önizlemesi hazır. Hiçbir dosya Storage’a yüklenmedi ve veritabanına kayıt oluşturulmadı. Sonuçları kontrol edip açık onayla kaydedebilirsiniz.');
@@ -245,6 +252,12 @@ export const AdminExamResultsView: React.FC = () => {
 
   const confirmAndSavePdf = async () => {
     if (!file || !pdfPreview) return;
+    if (pdfPreviewFileKey !== pdfFileKey(file)) {
+      setPdfPreview(null);
+      setPdfPreviewFileKey(null);
+      setError('Seçili dosya değiştiği için PDF önizlemesi geçersiz oldu. Lütfen dosyayı yeniden önizleyin.');
+      return;
+    }
     if (!title.trim() || !examDate) {
       setError('Kaydetmeden önce deneme adı ve sınav tarihini kontrol edin.');
       return;
@@ -409,6 +422,7 @@ export const AdminExamResultsView: React.FC = () => {
               setTitle(event.target.value);
               setExcelPreview(null);
               setPdfPreview(null);
+              setPdfPreviewFileKey(null);
             }} maxLength={120} className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2" placeholder="PDF/Excel’den algılanabilir veya siz girebilirsiniz" />
           </label>
           <label className="text-sm font-medium text-slate-700">
@@ -417,6 +431,7 @@ export const AdminExamResultsView: React.FC = () => {
               setExamDate(event.target.value);
               setExcelPreview(null);
               setPdfPreview(null);
+              setPdfPreviewFileKey(null);
             }} className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2" />
           </label>
         </div>

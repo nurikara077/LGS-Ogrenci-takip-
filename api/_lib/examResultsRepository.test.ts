@@ -32,6 +32,14 @@ vi.mock('./supabaseActor.js', () => ({
   requireSupabaseAdminActor: requireSupabaseAdminActorMock,
 }));
 vi.mock('./examResultsPdf.js', () => ({
+  DEFAULT_HBS_SUBJECT_QUESTION_COUNTS: {
+    turkish: 15,
+    social: 10,
+    religion: 10,
+    english: 10,
+    math: 15,
+    science: 15,
+  },
   extractExamPdfPages: extractExamPdfPagesMock,
   parseExamResultsPdfPages: parseExamResultsPdfPagesMock,
   matchExamStudent: matchExamStudentMock,
@@ -537,12 +545,12 @@ describe('exam result access and bulk PDF imports', () => {
         studentLabel: '1001 Ayşe Yılmaz',
         studentName: 'Ayşe Yılmaz',
         studentNumber: '1001',
-        subjects: [{subjectId: 'math', subjectName: 'Matematik', correct: 16, incorrect: 4}],
+        subjects: [{subjectId: 'math', subjectName: 'Matematik', correct: 12, incorrect: 3}],
       },
       {
         studentLabel: 'Belirsiz Öğrenci',
         studentName: 'Belirsiz Öğrenci',
-        subjects: [{subjectId: 'math', subjectName: 'Matematik', correct: 13, incorrect: 7}],
+        subjects: [{subjectId: 'math', subjectName: 'Matematik', correct: 10, incorrect: 5}],
       },
     ]});
     matchExamStudentMock.mockImplementation((row: {studentNumber?: string}) =>
@@ -571,8 +579,8 @@ describe('exam result access and bulk PDF imports', () => {
         title: 'staging denemesi',
         examDate: '2026-11-18',
         rows: [
-          {studentNumber: null, studentName: 'belirsiz ogrenci', subjects: [{subjectId: 'math', correct: 13, incorrect: 7}]},
-          {studentNumber: '1001', studentName: 'ayse yilmaz', subjects: [{subjectId: 'math', correct: 16, incorrect: 4}]},
+          {studentNumber: null, studentName: 'belirsiz ogrenci', subjects: [{subjectId: 'math', correct: 10, incorrect: 5}]},
+          {studentNumber: '1001', studentName: 'ayse yilmaz', subjects: [{subjectId: 'math', correct: 12, incorrect: 3}]},
         ],
       })).digest('hex'),
       p_rows: [
@@ -580,13 +588,13 @@ describe('exam result access and bulk PDF imports', () => {
           student_label: '1001 Ayşe Yılmaz',
           student_number: '1001',
           student_id: 'student-1',
-          subject_scores: [{subject_id: 'math', subject_name: 'Matematik', correct: 16, incorrect: 4}],
+          subject_scores: [{subject_id: 'math', subject_name: 'Matematik', correct: 12, incorrect: 3}],
         },
         {
           student_label: 'Belirsiz Öğrenci',
           student_number: null,
           student_id: null,
-          subject_scores: [{subject_id: 'math', subject_name: 'Matematik', correct: 13, incorrect: 7}],
+          subject_scores: [{subject_id: 'math', subject_name: 'Matematik', correct: 10, incorrect: 5}],
         },
       ],
     }));
@@ -605,7 +613,7 @@ describe('exam result access and bulk PDF imports', () => {
       studentLabel: '1001 Ayşe Yılmaz',
       studentName: 'Ayşe Yılmaz',
       studentNumber: '1001',
-      subjects: [{subjectId: 'math', subjectName: 'Matematik', correct: 16, incorrect: 4}],
+      subjects: [{subjectId: 'math', subjectName: 'Matematik', correct: 12, incorrect: 3}],
     }]});
     matchExamStudentMock.mockReturnValue('student-1');
     const client = mockSupabase([
@@ -855,7 +863,7 @@ describe('exam result PDF preview (read-only)', () => {
       studentNumber: '1001',
       subjects: [
         {subjectId: 'turkish', subjectName: 'Türkçe', correct: 12, incorrect: 1},
-        {subjectId: 'social', subjectName: 'Sosyal Bilgiler', correct: 10, incorrect: 2},
+        {subjectId: 'social', subjectName: 'Sosyal Bilgiler', correct: 8, incorrect: 2},
         {subjectId: 'religion', subjectName: 'Din Kültürü ve Ahlak Bilgisi', correct: 9, incorrect: 1},
         {subjectId: 'english', subjectName: 'İngilizce', correct: 8, incorrect: 2},
         {subjectId: 'math', subjectName: 'Matematik', correct: 7, incorrect: 3},
@@ -947,6 +955,49 @@ describe('exam result PDF preview (read-only)', () => {
     await expect(previewExamResultPdf('admin-1', {pages: [{items: 'bad'}]})).rejects.toMatchObject({statusCode: 400});
 
     expect(parseExamResultsPdfPagesMock).not.toHaveBeenCalled();
+    expect(rpc).not.toHaveBeenCalled();
+    expect(createSignedUploadUrl).not.toHaveBeenCalled();
+    expect(download).not.toHaveBeenCalled();
+    expect(remove).not.toHaveBeenCalled();
+  });
+
+  it('D+Y soru sınırını aşan ayrıştırma verisini gerçek doğrulamayla reddeder ve yazma yapmaz', async () => {
+    vi.stubEnv('NODE_ENV', 'test');
+    vi.stubEnv('VERCEL', '1');
+    vi.stubEnv('VERCEL_PROJECT_ID', 'prj_AcaZNUogGu4WCmt7aP1fQDcXObpV');
+    vi.stubEnv('VERCEL_ENV', 'preview');
+    vi.stubEnv('VERCEL_TARGET_ENV', 'preview');
+    requireSupabaseAdminActorMock.mockResolvedValue({
+      id: 'admin-1',
+      organizationId: 'staging-org',
+      role: 'ADMIN',
+      isActive: true,
+    });
+    const {rpc, createSignedUploadUrl, download, remove} = mockSupabase(previewPdfFixtures(), []);
+    const {parseExamResultsPdfPages: realParseExamResultsPdfPages} = await vi.importActual<typeof import('./examResultsPdf.js')>('./examResultsPdf.js');
+    parseExamResultsPdfPagesMock.mockImplementation(realParseExamResultsPdfPages);
+    detectPdfMetadataMock.mockReturnValue({});
+    parseExamResultsPdfPagesMock.mockReturnValueOnce({
+      rows: [
+        {
+          studentLabel: '1001 Öğrenci A',
+          studentName: 'Öğrenci A',
+          studentNumber: '1001',
+          subjects: [
+            {subjectId: 'turkish', subjectName: 'Türkçe', correct: 12, incorrect: 1},
+            {subjectId: 'social', subjectName: 'Sosyal Bilgiler', correct: 10, incorrect: 2},
+            {subjectId: 'religion', subjectName: 'Din Kültürü ve Ahlak Bilgisi', correct: 9, incorrect: 1},
+            {subjectId: 'english', subjectName: 'İngilizce', correct: 8, incorrect: 2},
+            {subjectId: 'math', subjectName: 'Matematik', correct: 7, incorrect: 3},
+            {subjectId: 'science', subjectName: 'Fen Bilimleri', correct: 6, incorrect: 4},
+          ],
+        },
+      ],
+    });
+
+    const pages = [{items: [{text: 'SYNTHETIC', x: 10, y: 20, width: 30}]}];
+    await expect(previewExamResultPdf('admin-1', {pages})).rejects.toMatchObject({statusCode: 400});
+
     expect(rpc).not.toHaveBeenCalled();
     expect(createSignedUploadUrl).not.toHaveBeenCalled();
     expect(download).not.toHaveBeenCalled();
