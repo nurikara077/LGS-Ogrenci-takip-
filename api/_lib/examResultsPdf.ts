@@ -68,8 +68,10 @@ function normalizeText(value: string): string {
     .replace(/\s+/g, ' ');
 }
 
+const DETECTED_PDF_DATE_PATTERN = /(?<!\d)(\d{1,2})[./-](\d{1,2})[./-](\d{4})(?!\d)/;
+
 function parseDetectedPdfDate(value: string): string | undefined {
-  const match = /(?<!\d)(\d{1,2})[./-](\d{1,2})[./-](\d{4})(?!\d)/.exec(value);
+  const match = DETECTED_PDF_DATE_PATTERN.exec(value);
   if (!match) return undefined;
   const day = Number(match[1]);
   const month = Number(match[2]);
@@ -81,7 +83,24 @@ function parseDetectedPdfDate(value: string): string | undefined {
   return `${String(year).padStart(4, '0')}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
 }
 
-function detectPdfMetadata(pages: ExamPdfPage[]): {detectedExamName?: string; detectedExamDate?: string} {
+function cleanDetectedExamName(value: string): string {
+  const normalizedLine = value.replace(/\s+/g, ' ').trim();
+  const dateMatch = DETECTED_PDF_DATE_PATTERN.exec(normalizedLine);
+  if (!dateMatch) return normalizedLine;
+
+  const before = normalizedLine.slice(0, dateMatch.index).replace(/[-–—:|,]+$/g, '').trim();
+  const after = normalizedLine.slice(dateMatch.index + dateMatch[0].length).replace(/^[-–—:|,]+/g, '').trim();
+  const normalizedBefore = normalizeText(before);
+  const beforeLooksLikeExamName = normalizedBefore.length >= 8
+    && (normalizedBefore.includes('okulistik') || normalizedBefore.includes('hbs') || /\b(deneme|sinav|tyt|ayt|lgs)\b/.test(normalizedBefore));
+
+  if (beforeLooksLikeExamName) return before;
+
+  const withoutDate = `${before} ${after}`.replace(/\s+/g, ' ').trim();
+  return withoutDate || normalizedLine;
+}
+
+export function detectPdfMetadata(pages: ExamPdfPage[]): {detectedExamName?: string; detectedExamDate?: string} {
   const pageLines = pages.map((page) => groupItemsByLine(page.items).map(lineText));
   const allLines = pageLines.flat();
   let detectedExamDate: string | undefined;
@@ -97,8 +116,9 @@ function detectPdfMetadata(pages: ExamPdfPage[]): {detectedExamName?: string; de
     return (normalized.includes('okulistik') || normalized.includes('hbs'))
       && !/^(?:sira|sinif|ogrenci|turkce|sosyal bilgiler|din kulturu|ingilizce|matematik|fen bilimleri)\b/.test(normalized);
   });
+  const cleanedExamName = examName ? cleanDetectedExamName(examName) : undefined;
   return {
-    ...(examName ? {detectedExamName: examName} : {}),
+    ...(cleanedExamName ? {detectedExamName: cleanedExamName} : {}),
     ...(detectedExamDate ? {detectedExamDate} : {}),
   };
 }

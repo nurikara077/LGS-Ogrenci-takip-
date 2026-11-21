@@ -1,5 +1,6 @@
 import {describe, expect, it} from 'vitest';
 import {
+  detectPdfMetadata,
   matchExamStudent,
   parseExamResultsPdfPages,
   parseExamResultsText,
@@ -427,5 +428,42 @@ describe('exam results PDF text parsing', () => {
 
     expect(() => parseExamResultsPdfPages([{items}], hbsSubjects))
       .toThrow('OKULİSTİK HBS tablosunda öğrenci başına Doğru/Yanlış satırı güvenilir biçimde belirlenemedi veya manuel inceleme gerekiyor.');
+  });
+});
+
+describe('PDF metadata detection', () => {
+  it('strips date and trailing institution from a detected OKULİSTİK HBS exam title line', () => {
+    const metadata = detectPdfMetadata([{
+      items: [{
+        text: '26-27 OKULİSTİK HBS HBS 7-8 16.09.2026 ÖZEL BAŞAKŞEHİR TARHAN ORTAOKULU',
+        x: 40,
+        y: 760,
+        width: 420,
+      }],
+    }]);
+
+    expect(metadata.detectedExamName).toBe('26-27 OKULİSTİK HBS HBS 7-8');
+    expect(metadata.detectedExamDate).toBe('2026-09-16');
+  });
+
+  it('keeps a detected exam name unchanged when the date is on a different line', () => {
+    const metadata = detectPdfMetadata([{
+      items: [
+        {text: '26-27 OKULİSTİK HBS HBS 7-8', x: 40, y: 760, width: 220},
+        {text: 'Sınav Tarihi: 16.09.2026', x: 40, y: 744, width: 140},
+      ],
+    }]);
+
+    expect(metadata.detectedExamName).toBe('26-27 OKULİSTİK HBS HBS 7-8');
+    expect(metadata.detectedExamDate).toBe('2026-09-16');
+  });
+
+  it('does not trim non-institution exam titles that do not contain a date', () => {
+    const metadata = detectPdfMetadata([{
+      items: [{text: 'OKULİSTİK HBS Deneme Sınavı 3', x: 40, y: 760, width: 220}],
+    }]);
+
+    expect(metadata.detectedExamName).toBe('OKULİSTİK HBS Deneme Sınavı 3');
+    expect(metadata.detectedExamDate).toBeUndefined();
   });
 });
