@@ -3,6 +3,8 @@ import type {
   ExamResultRankings,
   ExamResultExcelPreview,
   ExamResultExcelPreviewRow,
+  ExamResultPdfPreview,
+  ExamResultPdfPreviewRow,
   ExamSubjectKey,
   ParsedExamExcelRow,
   StudentExamResult,
@@ -14,10 +16,13 @@ import {ExamResultsRequestError} from './examResultsErrors.js';
 import {getExamSubjectKey} from '../../src/utils/examResultSubjects.js';
 import {calculateExamResultMetrics} from '../../src/utils/examResultMetrics.js';
 import {
+  detectPdfMetadata,
   extractExamPdfPages,
   matchExamStudent,
   parseExamResultsPdfPages,
+  type ExamPdfPage,
   type ExamPdfSubject,
+  type ExamPdfTextItem,
   type ExamStudentMatchCandidate,
   type ParsedExamPdfRow,
 } from './examResultsPdf.js';
@@ -859,6 +864,103 @@ async function removeUploadedPdf(pdfPath: string): Promise<void> {
     console.error('EXAM_RESULT_PDF_CLEANUP_FAILED', {code: error.name});
     throw new ExamResultsRequestError('Yüklenen PDF depolama alanından temizlenemedi.', 502);
   }
+}
+
+function optionalPreviewText(value: unknown, label: string, maxLength: number): string | undefined {
+  if (value === undefined || value === null || value === '') return undefined;
+  const text = requiredText(value, label, maxLength);
+  return text || undefined;
+}
+
+function parsePreviewPdfPages(value: unknown): ExamPdfPage[] {
+  if (!Array.isArray(value) || value.length === 0 || value.length > 20) {
+    throw new ExamResultsRequestError('PDF önizleme verisi geçersiz veya izin verilen sayfa sınırını aşıyor.', 400);
+  }
+  let totalItems = 0;
+  return value.map((pageValue, pageIndex) => {
+    if (!isRecord(pageValue) || !Array.isArray(pageValue.items)) {
+      throw new ExamResultsRequestError('PDF önizleme sayfa verisi geçersiz.', 400);
+    }
+    const items = pageValue.items.map((itemValue) => {
+      if (!isRecord(itemValue) || typeof itemValue.text !== 'string') {
+        throw new ExamResultsRequestError('PDF önizleme metin verisi geçersiz.', 400);
+      }
+      const text = itemValue.text.slice(0, 500);
+      const x = Number(itemValue.x);
+      const y = Number(itemValue.y);
+      const width = Number(itemValue.width);
+      const height = itemValue.height === undefined ? undefined : Number(itemValue.height);
+      if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(width)
+        || (height !== undefined && !Number.isFinite(height))) {
+        throw new ExamResultsRequestError('PDF önizleme koordinat verisi geçersiz.', 400);
+      }
+      totalItems += 1;
+      if (totalItems > 100000) {
+        throw new ExamResultsRequestError('PDF önizleme verisi izin verilen boyut sınırını aşıyor.', 400);
+      }
+      const item: ExamPdfTextItem = {text, x, y, width};
+      if (height !== undefined) item.height = height;
+      return item;
+    });
+    return {items} satisfies ExamPdfPage;
+  });
+}
+
+export async function previewExamResultPdf(
+  sessionUserId: string,
+  input: {title?: unknown; examDate?: unknown; pages: unknown},
+): Promise<ExamResultPdfPreview> {
+  requireStagingPreview();
+  const actor = await requireSupabaseAdminActor(sessionUserId);
+  optionalPreviewText(input.title, 'Deneme adı', 120);
+  if (input.examDate !== undefined && input.examDate !== null && input.examDate !== '') {
+    parseExamDate(input.examDate);
+  }
+
+  const pages = parsePreviewPdfPages(input.pages);
+  const [students, subjects] = await Promise.all([
+    activeOrganizationStudents(actor.organizationId),
+    activeOrganizationSubjects(actor.organizationId),
+  ]);
+  const parsedDocument = parseExamResultsPdfPages(pages, subjects);
+  const metadata = detectPdfMetadata(pages);
+  if (parsedDocument.rows.length > 1000) {
+    throw new ExamResultsRequestError('PDF’de izin verilen 1000 öğrenci sınırı aşılıyor.', 400);
+  }
+
+  const studentsById = new Map(students.map((student) => [student.id, student]));
+  const rows: ExamResultPdfPreviewRow[] = parsedDocument.rows.map((row, index) => {
+    const studentId = matchExamStudent(row, students);
+    const matchedStudent = studentId ? studentsById.get(studentId) : undefined;
+    if (studentId && !matchedStudent) {
+      throw new Error('Exam result student match returned an unknown student.');
+    }
+    const warning = matchedStudent ? undefined : 'Öğrenci otomatik eşleştirilemedi; kaydetme sonrası yönetici onayı gerekir.';
+    return {
+      index: index + 1,
+      studentLabel: row.studentLabel,
+      studentName: row.studentName,
+      ...(row.studentNumber ? {studentNumber: row.studentNumber} : {}),
+      subjects: row.subjects.map((subject) => ({
+        subjectId: subject.subjectId,
+        subjectName: subject.subjectName,
+        correct: subject.correct,
+        incorrect: subject.incorrect,
+      })),
+      ...(matchedStudent ? {matchedStudentId: matchedStudent.id, matchedStudentName: matchedStudent.fullName} : {}),
+      ...(warning ? {warning} : {}),
+    };
+  });
+
+  const matchedCount = rows.filter((row) => row.matchedStudentId).length;
+  const pendingCount = rows.length - matchedCount;
+  return {
+    ...(parsedDocument.detectedExamName || metadata.detectedExamName ? {detectedExamName: parsedDocument.detectedExamName || metadata.detectedExamName} : {}),
+    ...(parsedDocument.detectedExamDate || metadata.detectedExamDate ? {detectedExamDate: parsedDocument.detectedExamDate || metadata.detectedExamDate} : {}),
+    rows,
+    matchedCount,
+    pendingCount,
+  };
 }
 
 export async function processExamResultPdf(

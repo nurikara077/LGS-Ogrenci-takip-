@@ -158,6 +158,44 @@ export type ExamResultExcelPreview = {
   pendingCount: number;
 };
 
+export type ExamResultPdfPreviewSubject = {
+  subjectId: string;
+  subjectName: string;
+  correct: number;
+  incorrect: number;
+};
+
+export type ExamResultPdfPreviewRow = {
+  index: number;
+  studentLabel: string;
+  studentName: string;
+  studentNumber?: string;
+  subjects: ExamResultPdfPreviewSubject[];
+  matchedStudentId?: string;
+  matchedStudentName?: string;
+  warning?: string;
+};
+
+export type ExamResultPdfPreview = {
+  detectedExamName?: string;
+  detectedExamDate?: string;
+  rows: ExamResultPdfPreviewRow[];
+  matchedCount: number;
+  pendingCount: number;
+};
+
+export type ExamPdfTextItem = {
+  text: string;
+  x: number;
+  y: number;
+  width: number;
+  height?: number;
+};
+
+export type ExamPdfPage = {
+  items: ExamPdfTextItem[];
+};
+
 export interface Resource {
   id: string;
   createdByTeacherId?: string;
