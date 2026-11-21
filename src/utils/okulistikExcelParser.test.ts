@@ -11,40 +11,61 @@ const subjects = [
   'Fen Bilimleri',
 ];
 
-async function syntheticWorkbook(options: {invalidScore?: boolean; missingScience?: boolean} = {}) {
+async function syntheticWorkbook(options: {
+  invalidScore?: boolean;
+  missingScience?: boolean;
+  examName?: string;
+  examDate?: string | Date;
+  ambiguousExamDate?: string;
+} = {}) {
   const workbook = new Workbook();
   const worksheet = workbook.addWorksheet('Sonuçlar');
-  worksheet.getCell('A1').value = 'Sıra';
-  worksheet.mergeCells('B1:D1');
-  worksheet.getCell('B1').value = 'Öğrenci Bilgileri';
-  worksheet.getCell('B2').value = 'Sınıf';
-  worksheet.getCell('C2').value = 'Öğrenci No';
-  worksheet.getCell('D2').value = 'Öğrenci Adı Soyadı';
+
+  let headerRow = 1;
+  if (options.examName !== undefined || options.examDate !== undefined || options.ambiguousExamDate !== undefined) {
+    worksheet.getCell('A1').value = 'Sınav Adı';
+    worksheet.getCell('B1').value = options.examName ?? '';
+    worksheet.getCell('A2').value = 'Sınav Tarihi';
+    if (options.ambiguousExamDate !== undefined) {
+      worksheet.getCell('B2').value = options.ambiguousExamDate;
+    } else {
+      worksheet.getCell('B2').value = options.examDate ?? '';
+    }
+    headerRow = 3;
+  }
+
+  worksheet.getCell(`A${headerRow}`).value = 'Sıra';
+  worksheet.mergeCells(`B${headerRow}:D${headerRow}`);
+  worksheet.getCell(`B${headerRow}`).value = 'Öğrenci Bilgileri';
+  worksheet.getCell(`B${headerRow + 1}`).value = 'Sınıf';
+  worksheet.getCell(`C${headerRow + 1}`).value = 'Öğrenci No';
+  worksheet.getCell(`D${headerRow + 1}`).value = 'Öğrenci Adı Soyadı';
 
   let column = 5;
   for (const [index, subject] of subjects.entries()) {
     if (options.missingScience && index === subjects.length - 1) continue;
-    worksheet.mergeCells(1, column, 1, column + 2);
-    worksheet.getCell(1, column).value = subject;
-    worksheet.getCell(2, column).value = 'Doğru';
-    worksheet.getCell(2, column + 1).value = 'Yanlış';
-    worksheet.getCell(2, column + 2).value = 'Net';
+    worksheet.mergeCells(headerRow, column, headerRow, column + 2);
+    worksheet.getCell(headerRow, column).value = subject;
+    worksheet.getCell(headerRow + 1, column).value = 'Doğru';
+    worksheet.getCell(headerRow + 1, column + 1).value = 'Yanlış';
+    worksheet.getCell(headerRow + 1, column + 2).value = 'Net';
     column += 3;
   }
-  worksheet.getCell(1, column).value = 'HBS 78';
-  worksheet.getCell(1, column + 1).value = 'Puan';
-  worksheet.getCell(1, column + 2).value = 'Genel Ortalama';
+  worksheet.getCell(headerRow, column).value = 'HBS 78';
+  worksheet.getCell(headerRow, column + 1).value = 'Puan';
+  worksheet.getCell(headerRow, column + 2).value = 'Genel Ortalama';
 
-  worksheet.getCell('B3').value = '8-A';
-  worksheet.getCell('C3').value = 517;
-  worksheet.getCell('C3').numFmt = '0000';
-  worksheet.getCell('D3').value = 'Aras Tutuk';
+  const dataRow = headerRow + 2;
+  worksheet.getCell(`B${dataRow}`).value = '8-A';
+  worksheet.getCell(`C${dataRow}`).value = 517;
+  worksheet.getCell(`C${dataRow}`).numFmt = '0000';
+  worksheet.getCell(`D${dataRow}`).value = 'Aras Tutuk';
   column = 5;
   for (const [index] of subjects.entries()) {
     if (options.missingScience && index === subjects.length - 1) continue;
-    worksheet.getCell(3, column).value = options.invalidScore && index === 0 ? 8.5 : index + 10;
-    worksheet.getCell(3, column + 1).value = index + 1;
-    worksheet.getCell(3, column + 2).value = 9.5;
+    worksheet.getCell(dataRow, column).value = options.invalidScore && index === 0 ? 8.5 : index + 10;
+    worksheet.getCell(dataRow, column + 1).value = index + 1;
+    worksheet.getCell(dataRow, column + 2).value = 9.5;
     column += 3;
   }
   const buffer = await workbook.xlsx.writeBuffer();
@@ -53,9 +74,9 @@ async function syntheticWorkbook(options: {invalidScore?: boolean; missingScienc
 
 describe('parseOkulistikExcel', () => {
   it('reads the six Doğru/Yanlış pairs, preserves formatted student numbers, and ignores net/total fields', async () => {
-    const rows = await parseOkulistikExcel(await syntheticWorkbook());
+    const parsed = await parseOkulistikExcel(await syntheticWorkbook());
 
-    expect(rows).toEqual([{
+    expect(parsed.rows).toEqual([{
       rowNumber: 3,
       studentNumber: '0517',
       studentName: 'Aras Tutuk',
@@ -69,6 +90,32 @@ describe('parseOkulistikExcel', () => {
         science: {correct: 15, incorrect: 6},
       },
     }]);
+    expect(parsed.detectedExamName).toBeUndefined();
+    expect(parsed.detectedExamDate).toBeUndefined();
+  });
+
+  it('detects exam name and date labels above the table without guessing missing values', async () => {
+    const parsed = await parseOkulistikExcel(await syntheticWorkbook({
+      examName: '  Mart HBS Denemesi  ',
+      examDate: '15.03.2027',
+    }));
+
+    expect(parsed.detectedExamName).toBe('Mart HBS Denemesi');
+    expect(parsed.detectedExamDate).toBe('2027-03-15');
+    expect(parsed.rows[0]?.rowNumber).toBe(5);
+  });
+
+  it('leaves ambiguous or missing metadata empty', async () => {
+    const missing = await parseOkulistikExcel(await syntheticWorkbook({examName: '', examDate: ''}));
+    expect(missing.detectedExamName).toBeUndefined();
+    expect(missing.detectedExamDate).toBeUndefined();
+
+    const ambiguous = await parseOkulistikExcel(await syntheticWorkbook({
+      examName: 'Nisan Denemesi',
+      ambiguousExamDate: 'Mart 2027',
+    }));
+    expect(ambiguous.detectedExamName).toBe('Nisan Denemesi');
+    expect(ambiguous.detectedExamDate).toBeUndefined();
   });
 
   it('rejects a workbook without every supported subject pair instead of guessing', async () => {

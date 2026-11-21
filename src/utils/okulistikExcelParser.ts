@@ -19,6 +19,12 @@ type HeaderMap = {
   headerRow: number;
 };
 
+export type ParsedOkulistikExcelResult = {
+  rows: ParsedExamExcelRow[];
+  detectedExamName?: string;
+  detectedExamDate?: string;
+};
+
 export class ExamExcelParsingError extends Error {
   constructor(message: string) {
     super(message);
@@ -28,6 +34,12 @@ export class ExamExcelParsingError extends Error {
 
 function scalarText(value: unknown): string {
   if (typeof value === 'string' || typeof value === 'number') return String(value).trim();
+  if (value instanceof Date && Number.isFinite(value.getTime())) {
+    const year = value.getFullYear();
+    const month = String(value.getMonth() + 1).padStart(2, '0');
+    const day = String(value.getDate()).padStart(2, '0');
+    return `${year}-${month}-${day}`;
+  }
   if (!value || typeof value !== 'object') return '';
   if ('result' in value) return scalarText(value.result);
   if ('richText' in value && Array.isArray(value.richText)) {
@@ -53,6 +65,102 @@ function cellHeader(worksheet: Worksheet, startRow: number, height: number, colu
     if (text && parts.at(-1) !== text) parts.push(text);
   }
   return normalizeHeader(parts.join(' '));
+}
+
+function rawCellValue(worksheet: Worksheet, row: number, column: number): unknown {
+  const value = worksheet.getCell(row, column).value;
+  if (value && typeof value === 'object' && 'result' in value) return value.result;
+  return value;
+}
+
+function normalizedLabelText(value: string): string {
+  return value.trim().toLocaleLowerCase('tr-TR').normalize('NFD')
+    .replace(/\p{Diacritic}/gu, '')
+    .replace(/ı/g, 'i')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function parseDetectedExamDate(value: unknown): string | undefined {
+  if (value instanceof Date && Number.isFinite(value.getTime())) {
+    const year = value.getUTCFullYear();
+    const month = String(value.getUTCMonth() + 1).padStart(2, '0');
+    const day = String(value.getUTCDate()).padStart(2, '0');
+    const iso = `${year}-${month}-${day}`;
+    return /^\d{4}-\d{2}-\d{2}$/.test(iso) ? iso : undefined;
+  }
+  const text = scalarText(value).trim();
+  if (!text) return undefined;
+  const numeric = /^(\d{1,2})[./-](\d{1,2})[./-](\d{4})$/.exec(text)
+    || /^(\d{4})-(\d{2})-(\d{2})$/.exec(text);
+  if (!numeric) return undefined;
+  let year: number;
+  let month: number;
+  let day: number;
+  if (numeric[1].length === 4) {
+    year = Number(numeric[1]);
+    month = Number(numeric[2]);
+    day = Number(numeric[3]);
+  } else {
+    day = Number(numeric[1]);
+    month = Number(numeric[2]);
+    year = Number(numeric[3]);
+  }
+  if (!Number.isInteger(year) || !Number.isInteger(month) || !Number.isInteger(day)) return undefined;
+  const candidate = new Date(Date.UTC(year, month - 1, day));
+  if (candidate.getUTCFullYear() !== year || candidate.getUTCMonth() !== month - 1 || candidate.getUTCDate() !== day) {
+    return undefined;
+  }
+  return `${String(year).padStart(4, '0')}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+}
+
+function detectExamMetadata(worksheet: Worksheet, headerRow: number): {detectedExamName?: string; detectedExamDate?: string} {
+  const maxRow = Math.max(1, headerRow - 1);
+  const maxColumn = Math.min(worksheet.columnCount || 30, 30);
+  let detectedExamName: string | undefined;
+  let detectedExamDate: string | undefined;
+
+  for (let row = 1; row <= maxRow; row += 1) {
+    for (let column = 1; column <= maxColumn; column += 1) {
+      const text = scalarText(rawCellValue(worksheet, row, column)).replace(/\s+/g, ' ').trim();
+      if (!text) continue;
+      const normalized = normalizedLabelText(text);
+
+      if (!detectedExamName) {
+        const isExamNameLabel = /(^|[^a-z0-9])(sinav adi|deneme adi|deneme sinavi|sinav)([^a-z0-9]|$)/.test(normalized)
+          && !/tarihi?/.test(normalized);
+        if (isExamNameLabel) {
+          const inline = text.replace(/^\s*(?:Sınav\s*Adı|Deneme\s*Adı|Deneme\s*Sınavı|Deneme|Sınav)\s*[:=\-–]\s*/iu, '').trim();
+          const candidate = (inline && inline !== text ? inline : '').trim()
+            || [column + 1, column + 2, column + 3].map((next) => scalarText(rawCellValue(worksheet, row, next)).trim()).find(Boolean)
+            || '';
+          if (candidate && candidate.length <= 120) detectedExamName = candidate.replace(/\s+/g, ' ').trim();
+        }
+      }
+
+      if (!detectedExamDate) {
+        const isDateLabel = /(^|[^a-z0-9])(sinav tarihi|deneme tarihi|tarih)([^a-z0-9]|$)/.test(normalized);
+        if (isDateLabel) {
+          const inline = text.replace(/^\s*(?:Sınav\s*Tarihi|Deneme\s*Tarihi|Tarih)\s*[:=\-–]\s*/iu, '').trim();
+          const candidates: unknown[] = [];
+          if (inline && inline !== text) candidates.push(inline);
+          for (const next of [column + 1, column + 2, column + 3]) candidates.push(rawCellValue(worksheet, row, next));
+          for (const candidate of candidates) {
+            const parsed = parseDetectedExamDate(candidate);
+            if (parsed) {
+              detectedExamDate = parsed;
+              break;
+            }
+          }
+        }
+      }
+    }
+  }
+
+  return {
+    ...(detectedExamName ? {detectedExamName} : {}),
+    ...(detectedExamDate ? {detectedExamDate} : {}),
+  };
 }
 
 function headerRole(value: string): HeaderRole | undefined {
@@ -245,7 +353,7 @@ function parseWorksheet(worksheet: Worksheet, header: HeaderMap): ParsedExamExce
   return rows;
 }
 
-export async function parseOkulistikExcel(data: ArrayBuffer): Promise<ParsedExamExcelRow[]> {
+export async function parseOkulistikExcel(data: ArrayBuffer): Promise<ParsedOkulistikExcelResult> {
   try {
     const {Workbook} = await import('exceljs');
     const workbook = new Workbook();
@@ -260,7 +368,11 @@ export async function parseOkulistikExcel(data: ArrayBuffer): Promise<ParsedExam
         ? 'Birden fazla Excel sayfasında sonuç tablosu bulundu; hangi tablonun kullanılacağı belirsiz.'
         : 'Excel biçimi desteklenmiyor. Öğrenci numarası, ad-soyad, sınıf ve altı dersin Doğru/Yanlış başlıklarını içeren OKULİSTİK HBS dosyası kullanın.');
     }
-    return parseWorksheet(matchingWorksheets[0].worksheet, matchingWorksheets[0].header);
+    const {worksheet, header} = matchingWorksheets[0];
+    return {
+      rows: parseWorksheet(worksheet, header),
+      ...detectExamMetadata(worksheet, header.headerRow),
+    };
   } catch (error) {
     if (error instanceof ExamExcelParsingError) throw error;
     throw new ExamExcelParsingError('Excel dosyası güvenli biçimde okunamadı. Geçerli bir .xlsx dosyası seçip yeniden deneyin.');

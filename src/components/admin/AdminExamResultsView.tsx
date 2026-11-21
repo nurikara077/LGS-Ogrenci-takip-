@@ -38,6 +38,7 @@ export const AdminExamResultsView: React.FC = () => {
   const [reviewRows, setReviewRows] = useState<ExamResultReviewRow[]>([]);
   const [selectedStudents, setSelectedStudents] = useState<Record<string, string>>({});
   const [loadingReview, setLoadingReview] = useState(true);
+  const [parsingExcel, setParsingExcel] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -113,6 +114,39 @@ export const AdminExamResultsView: React.FC = () => {
     setReviewRows(reviewPayload.data);
   };
 
+  const handleFileChange = async (selectedFile: File | null) => {
+    setFile(selectedFile);
+    setParsedExcelRows(null);
+    setExcelPreview(null);
+    setError('');
+    setNotice('');
+    if (!selectedFile) return;
+
+    const isExcel = selectedFile.name.toLowerCase().endsWith('.xlsx');
+    if (!isExcel) return;
+
+    setParsingExcel(true);
+    try {
+      const parsed = await parseOkulistikExcel(await selectedFile.arrayBuffer());
+      setParsedExcelRows(parsed.rows);
+      setTitle(parsed.detectedExamName ?? '');
+      setExamDate(parsed.detectedExamDate ?? '');
+      setNotice(parsed.detectedExamName || parsed.detectedExamDate
+        ? 'Excel dosyasındaki sınav bilgileri okundu. Gerekirse düzenleyip önizleyebilirsiniz.'
+        : 'Excel dosyasında sınav adı veya tarih bulunamadı. Alanları doldurup önizleyebilirsiniz.');
+    } catch (caught) {
+      setFile(null);
+      setParsedExcelRows(null);
+      setTitle('');
+      setExamDate('');
+      const input = document.getElementById('exam-results-file') as HTMLInputElement | null;
+      if (input) input.value = '';
+      setError(caught instanceof Error ? caught.message : 'Excel dosyası okunamadı.');
+    } finally {
+      setParsingExcel(false);
+    }
+  };
+
   const submitImportFile = async (event: React.FormEvent) => {
     event.preventDefault();
     setError('');
@@ -134,7 +168,7 @@ export const AdminExamResultsView: React.FC = () => {
     setBusy(true);
     try {
       if (isExcel) {
-        const rows = await parseOkulistikExcel(await file.arrayBuffer());
+        const rows = parsedExcelRows ?? (await parseOkulistikExcel(await file.arrayBuffer())).rows;
         const previewRequest = await fetch('/api/exam-results', {
           method: 'POST',
           credentials: 'same-origin',
@@ -157,7 +191,7 @@ export const AdminExamResultsView: React.FC = () => {
         }
         setParsedExcelRows(rows);
         setExcelPreview(previewPayload.data);
-        setNotice('Excel ayrıştırıldı. İçeriği ve öğrenci eşleşmelerini gözden geçirip kaydedin.');
+        setNotice('Excel önizlemesi hazır. Sınav adı, tarih ve öğrenci eşleşmelerini kontrol edip kaydedin.');
         return;
       }
 
@@ -294,14 +328,21 @@ export const AdminExamResultsView: React.FC = () => {
 
       <form onSubmit={submitImportFile} className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5">
         <h2 className="flex items-center gap-2 font-semibold text-slate-900"><Upload className="h-4 w-4" /> Toplu deneme sonucu yükle</h2>
-        <p className="text-sm text-slate-600">PDF desteği korunur. OKULİSTİK HBS .xlsx dosyası kaydedilmeden önce ayrıştırılır ve öğrenci eşleşmeleriyle birlikte önizlenir. Yalnızca doğru/yanlış sayıları alınır; net ve puan alanları kullanılmaz.</p>
+        <p className="text-sm text-slate-600">PDF desteği korunur. OKULİSTİK HBS .xlsx dosyası seçildiğinde sınav adı ve tarihi dosyadan okunur; alanları düzenleyebilirsiniz. Excel kaydedilmeden önce ayrıştırılır ve öğrenci eşleşmeleriyle birlikte önizlenir. Yalnızca doğru/yanlış sayıları alınır; net ve puan alanları kullanılmaz.</p>
+        <label htmlFor="exam-results-file" className="block text-sm font-medium text-slate-700">
+          Sınav PDF veya Excel dosyası (en fazla 20 MB)
+          <input id="exam-results-file" type="file" accept="application/pdf,.pdf,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,.xlsx" onChange={(event) => {
+            void handleFileChange(event.target.files?.[0] || null);
+          }} required className="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+        </label>
+        {parsingExcel && <p role="status" className="text-sm text-slate-600">Excel dosyası okunuyor…</p>}
         <div className="grid gap-3 sm:grid-cols-2">
           <label className="text-sm font-medium text-slate-700">
             Deneme adı
             <input value={title} onChange={(event) => {
               setTitle(event.target.value);
               setExcelPreview(null);
-            }} maxLength={120} required className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2" />
+            }} maxLength={120} required className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2" placeholder="Excel’den otomatik doldurulur" />
           </label>
           <label className="text-sm font-medium text-slate-700">
             Sınav tarihi
@@ -311,15 +352,7 @@ export const AdminExamResultsView: React.FC = () => {
             }} required className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2" />
           </label>
         </div>
-        <label htmlFor="exam-results-file" className="block text-sm font-medium text-slate-700">
-          Sınav PDF veya Excel dosyası (en fazla 20 MB)
-          <input id="exam-results-file" type="file" accept="application/pdf,.pdf,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,.xlsx" onChange={(event) => {
-            setFile(event.target.files?.[0] || null);
-            setParsedExcelRows(null);
-            setExcelPreview(null);
-          }} required className="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
-        </label>
-        <button type="submit" disabled={busy || !file} className="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">
+        <button type="submit" disabled={busy || parsingExcel || !file} className="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">
           {busy ? <><Loader2 className="h-4 w-4 animate-spin" /> İşleniyor…</> : file?.name.toLowerCase().endsWith('.xlsx')
             ? <><FileSpreadsheet className="h-4 w-4" /> Excel’i önizle</>
             : <><Upload className="h-4 w-4" /> PDF’yi yükle ve işle</>}
@@ -332,10 +365,14 @@ export const AdminExamResultsView: React.FC = () => {
             <h2 id="excel-preview-heading" className="flex items-center gap-2 font-semibold text-slate-900">
               <FileSpreadsheet className="h-4 w-4" /> Excel içeriği ve eşleştirme önizlemesi
             </h2>
+            <div className="mt-2 grid gap-2 text-sm text-slate-700 sm:grid-cols-2">
+              <p><span className="font-medium text-slate-900">Sınav adı:</span> {title.trim() || '—'}</p>
+              <p><span className="font-medium text-slate-900">Sınav tarihi:</span> {examDate ? new Date(`${examDate}T00:00:00`).toLocaleDateString('tr-TR') : '—'}</p>
+            </div>
             <p className="mt-1 text-sm text-slate-600">
               {excelPreview.rows.length} öğrenci · {excelPreview.matchedCount} eşleşti · {excelPreview.pendingCount} yönetici incelemesi bekliyor
             </p>
-            <p className="mt-1 text-xs text-slate-500">Kaydetme işlemi net, puan ve genel ortalama alanlarını içermez.</p>
+            <p className="mt-1 text-xs text-slate-500">Sınav adı veya tarihi değiştirilirse bu önizleme geçersiz olur ve yeniden önizleme gerekir. Kaydetme işlemi net, puan ve genel ortalama alanlarını içermez.</p>
           </header>
           <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white">
             <table className="min-w-[1100px] w-full border-collapse text-left text-xs">

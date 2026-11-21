@@ -149,7 +149,8 @@ async function syntheticHbsWorkbook() {
   data.push(78, 450, 82);
   worksheet.addRow(header);
   worksheet.addRow(data);
-  return parseOkulistikExcel(await workbook.xlsx.writeBuffer());
+  const parsed = await parseOkulistikExcel(await workbook.xlsx.writeBuffer());
+  return parsed.rows;
 }
 
 afterEach(() => {
