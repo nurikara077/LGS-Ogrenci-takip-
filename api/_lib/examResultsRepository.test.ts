@@ -36,6 +36,7 @@ vi.mock('./examResultsPdf.js', () => ({
 import {
   approveExamResultImportRow,
   createExamResultUpload,
+  getStudentExamResultRankings,
   listExamResultReviewRows,
   listStudentExamResults,
   previewExamResultExcel,
@@ -172,6 +173,7 @@ describe('exam result access and bulk PDF imports', () => {
         id: 'result-1',
         organization_id: 'staging-org',
         student_id: 'student-1',
+        import_id: '00000000-0000-4000-8000-000000000001',
         title: 'Staging denemesi',
         exam_date: '2026-11-18',
         subject_scores: [{subject_id: 'math', subject_name: 'Matematik', correct: 10, incorrect: 2}],
@@ -212,6 +214,85 @@ describe('exam result access and bulk PDF imports', () => {
 
     await expect(listStudentExamResults('teacher-user-1', 'student-1'))
       .rejects.toMatchObject({statusCode: 403});
+    expect(queries.some((query) => query.table === 'student_exam_results')).toBe(false);
+  });
+
+  it('calculates class and institution rankings within the selected import without exposing cohort results', async () => {
+    requireSupabaseActorMock.mockResolvedValue({
+      id: 'teacher-user-1',
+      organizationId: 'staging-org',
+      role: 'TEACHER',
+      isActive: true,
+    });
+    const subjectsFor = (scores: number[]) => [
+      ['turkish', 'Türkçe'],
+      ['social', 'Sosyal Bilgiler'],
+      ['religion', 'Din Kültürü'],
+      ['english', 'İngilizce'],
+      ['math', 'Matematik'],
+      ['science', 'Fen Bilimleri'],
+    ].map(([subjectId, subjectName], index) => ({
+      subject_id: subjectId,
+      subject_name: subjectName,
+      correct: scores[index],
+      incorrect: 0,
+    }));
+    const importId = '00000000-0000-4000-8000-000000000001';
+    const cohortScores: Array<[string, number[]]> = [
+      ['student-1', [17, 8, 7, 7, 17, 17]],
+      ['student-2', [19, 10, 9, 9, 19, 19]],
+      ['student-3', [15, 7, 7, 7, 15, 15]],
+    ];
+    const queries: MockQuery[] = [];
+    mockSupabase([
+      {table: 'students', id: 'student-1', organization_id: 'staging-org', is_active: true, class_id: 'class-1'},
+      {table: 'students', id: 'student-2', organization_id: 'staging-org', is_active: true, class_id: 'class-1'},
+      {table: 'students', id: 'student-3', organization_id: 'staging-org', is_active: true, class_id: 'class-2'},
+      {table: 'teachers', id: 'teacher-1', user_id: 'teacher-user-1', organization_id: 'staging-org', is_active: true, branch_subject_id: 'math'},
+      {table: 'teacher_class_relations', id: 'relation-1', organization_id: 'staging-org', teacher_id: 'teacher-1', class_id: 'class-1', subject_id: 'math', is_active: true},
+      {table: 'classes', id: 'class-1', organization_id: 'staging-org', is_active: true},
+      ...cohortScores.map(([studentId, scores]) => ({
+        table: 'student_exam_results',
+        id: `result-${studentId}`,
+        organization_id: 'staging-org',
+        student_id: studentId,
+        import_id: importId,
+        title: 'Sentetik deneme',
+        exam_date: '2026-11-18',
+        subject_scores: subjectsFor(scores),
+        created_at: '2026-11-18T12:00:00.000Z',
+      })),
+    ], queries);
+
+    await expect(getStudentExamResultRankings('teacher-user-1', 'student-1', importId)).resolves.toEqual({
+      classRank: 2,
+      classParticipantCount: 2,
+      institutionRank: 2,
+      institutionParticipantCount: 3,
+      institutionPercentile: 66.7,
+    });
+    expect(queries.some((query) => query.table === 'student_exam_results')).toBe(true);
+  });
+
+  it('checks teacher access before reading a ranking cohort', async () => {
+    requireSupabaseActorMock.mockResolvedValue({
+      id: 'teacher-user-1',
+      organizationId: 'staging-org',
+      role: 'TEACHER',
+      isActive: true,
+    });
+    const queries: MockQuery[] = [];
+    mockSupabase([
+      {table: 'students', id: 'student-1', organization_id: 'staging-org', is_active: true, class_id: 'class-2'},
+      {table: 'teachers', id: 'teacher-1', user_id: 'teacher-user-1', organization_id: 'staging-org', is_active: true, branch_subject_id: 'math'},
+      {table: 'teacher_class_relations', id: 'relation-1', organization_id: 'staging-org', teacher_id: 'teacher-1', class_id: 'class-1', subject_id: 'math', is_active: true},
+    ], queries);
+
+    await expect(getStudentExamResultRankings(
+      'teacher-user-1',
+      'student-1',
+      '00000000-0000-4000-8000-000000000001',
+    )).rejects.toMatchObject({statusCode: 403});
     expect(queries.some((query) => query.table === 'student_exam_results')).toBe(false);
   });
 
@@ -531,6 +612,7 @@ describe('exam result access and bulk PDF imports', () => {
         id: resultId,
         organization_id: 'staging-org',
         student_id: 'student-1',
+        import_id: '00000000-0000-4000-8000-000000000001',
         title: 'Staging denemesi',
         exam_date: '2026-11-18',
         subject_scores: [{subject_id: 'math', subject_name: 'Matematik', correct: 16, incorrect: 4}],

@@ -4,6 +4,7 @@ import {
   approveExamResultImportRow,
   createExamResultUpload,
   ExamResultsRequestError,
+  getStudentExamResultRankings,
   listExamResultReviewRows,
   listStudentExamResults,
   previewExamResultExcel,
@@ -53,6 +54,15 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         if (req.query?.action === 'review') {
           const reviewRows = await listExamResultReviewRows(sessionId);
           return res.status(200).json({success: true, data: reviewRows});
+        }
+        if (req.query?.action === 'ranking') {
+          const studentId = req.query.studentId;
+          const importId = req.query.importId;
+          if (Array.isArray(studentId) || Array.isArray(importId)) {
+            return res.status(400).json({success: false, error: 'Sınav veya öğrenci seçimi geçersiz.'});
+          }
+          const rankings = await getStudentExamResultRankings(sessionId, studentId, importId);
+          return res.status(200).json({success: true, data: rankings});
         }
         const studentId = req.query?.studentId;
         if (Array.isArray(studentId)) {

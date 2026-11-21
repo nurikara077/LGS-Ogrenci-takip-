@@ -1,5 +1,6 @@
 import {createHash, createHmac, randomUUID, timingSafeEqual} from 'node:crypto';
 import type {
+  ExamResultRankings,
   ExamResultExcelPreview,
   ExamResultExcelPreviewRow,
   ExamSubjectKey,
@@ -11,6 +12,7 @@ import {requireSupabaseActor, requireSupabaseAdminActor, type SupabaseActor} fro
 import {getSupabaseServerClient, validateStagingSupabaseConfiguration} from './supabase.js';
 import {ExamResultsRequestError} from './examResultsErrors.js';
 import {getExamSubjectKey} from '../../src/utils/examResultSubjects.js';
+import {calculateExamResultMetrics} from '../../src/utils/examResultMetrics.js';
 import {
   extractExamPdfPages,
   matchExamStudent,
@@ -27,7 +29,7 @@ const MAX_PDF_BYTES = 20 * 1024 * 1024;
 const MAX_EXCEL_ROWS = 1000;
 const EXCEL_PREVIEW_TTL_MS = 15 * 60 * 1000;
 const EXAM_SUBJECT_KEYS: ExamSubjectKey[] = ['turkish', 'social', 'religion', 'english', 'math', 'science'];
-const RESULT_COLUMNS = 'id,organization_id,student_id,title,exam_date,subject_scores,created_at';
+const RESULT_COLUMNS = 'id,organization_id,student_id,import_id,title,exam_date,subject_scores,created_at';
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 type Row = Record<string, unknown>;
@@ -262,6 +264,7 @@ function mapExamResult(value: unknown, organizationId: string, studentId: string
     || value.organization_id !== organizationId
     || value.student_id !== studentId
     || typeof value.id !== 'string'
+    || typeof value.import_id !== 'string'
     || typeof value.title !== 'string'
     || typeof value.exam_date !== 'string'
     || typeof value.created_at !== 'string'
@@ -287,6 +290,7 @@ function mapExamResult(value: unknown, organizationId: string, studentId: string
   });
   return {
     id: value.id,
+    importId: value.import_id,
     title: value.title,
     examDate: value.exam_date,
     subjects,
@@ -667,6 +671,97 @@ export async function listStudentExamResults(
   if (error) throw new Error('Exam results read failed.');
   if (!Array.isArray(data)) throw new Error('Supabase returned an invalid exam result list.');
   return data.map((row) => mapExamResult(row, actor.organizationId, studentId));
+}
+
+export async function getStudentExamResultRankings(
+  sessionUserId: string,
+  requestedStudentId: unknown,
+  requestedImportId: unknown,
+): Promise<ExamResultRankings> {
+  requireStagingPreview();
+  const actor = await requireSupabaseActor(sessionUserId);
+  let studentId: string | undefined;
+  let classId: string | undefined;
+
+  if (actor.role === 'STUDENT') {
+    studentId = await activeStudentForActor(actor);
+    if (studentId) classId = await activeStudentForOrganization(actor.organizationId, studentId);
+  } else {
+    studentId = requiredText(requestedStudentId, 'Öğrenci', 100);
+    classId = await activeStudentForOrganization(actor.organizationId, studentId);
+    if (actor.role === 'TEACHER') await verifyTeacherStudentAccess(actor, studentId, classId);
+  }
+  if (!studentId) throw new ExamResultsRequestError('Etkin öğrenci profili bulunamadı.', 404);
+
+  const importId = requiredText(requestedImportId, 'Deneme', 36);
+  if (!UUID_PATTERN.test(importId)) {
+    throw new ExamResultsRequestError('Deneme seçimi geçersiz.', 400);
+  }
+
+  const supabase = getSupabaseServerClient();
+  const {data: resultRows, error: resultError} = await supabase
+    .from('student_exam_results')
+    .select(RESULT_COLUMNS)
+    .eq('organization_id', actor.organizationId)
+    .eq('import_id', importId)
+    .limit(1000);
+  if (resultError) throw new Error('Exam result ranking cohort read failed.');
+  if (!Array.isArray(resultRows)) throw new Error('Supabase returned an invalid exam result cohort.');
+
+  const cohort = resultRows.map((row) => {
+    if (!isRecord(row) || typeof row.student_id !== 'string') {
+      throw new Error('Supabase returned an invalid exam result cohort member.');
+    }
+    return {
+      studentId: row.student_id,
+      result: mapExamResult(row, actor.organizationId, row.student_id),
+    };
+  });
+  if (!cohort.some((member) => member.studentId === studentId)) {
+    throw new ExamResultsRequestError('Bu sınav için öğrenci sonucu bulunamadı.', 404);
+  }
+
+  const studentIds = [...new Set(cohort.map((member) => member.studentId))];
+  const {data: profiles, error: profileError} = await supabase
+    .from('students')
+    .select('id,class_id')
+    .eq('organization_id', actor.organizationId)
+    .in('id', studentIds);
+  if (profileError) throw new Error('Exam result ranking student lookup failed.');
+  if (!Array.isArray(profiles)) throw new Error('Supabase returned an invalid ranking student list.');
+
+  const classIds = new Map<string, string>();
+  for (const profile of profiles) {
+    if (!isRecord(profile) || typeof profile.id !== 'string') {
+      throw new Error('Supabase returned an invalid ranking student profile.');
+    }
+    if (typeof profile.class_id === 'string') classIds.set(profile.id, profile.class_id);
+  }
+
+  const rankedCohort = cohort.flatMap((member) => {
+    const totalNet = calculateExamResultMetrics(member.result.subjects).totalNet;
+    return totalNet === null ? [] : [{...member, totalNet}];
+  });
+  const target = rankedCohort.find((member) => member.studentId === studentId);
+  const classCohort = classId
+    ? rankedCohort.filter((member) => classIds.get(member.studentId) === classId)
+    : [];
+  const classRank = target && classId
+    ? 1 + classCohort.filter((member) => member.totalNet > target.totalNet).length
+    : null;
+  const institutionRank = target
+    ? 1 + rankedCohort.filter((member) => member.totalNet > target.totalNet).length
+    : null;
+
+  return {
+    classRank,
+    classParticipantCount: classCohort.length,
+    institutionRank,
+    institutionParticipantCount: rankedCohort.length,
+    institutionPercentile: institutionRank === null || rankedCohort.length === 0
+      ? null
+      : Math.round((institutionRank / rankedCohort.length) * 1000) / 10,
+  };
 }
 
 export async function createExamResultUpload(

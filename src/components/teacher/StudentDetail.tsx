@@ -877,7 +877,7 @@ export const StudentDetail: React.FC<StudentDetailProps> = ({
       )}
 
       {activeTab === 'exam-results' && currentUser.role === 'TEACHER' && (
-        <ExamResultsPanel studentId={student.id} />
+        <ExamResultsPanel studentId={student.id} studentName={studentUser.fullName} />
       )}
 
       {/* TAB 4: Denetim ve İşlem Geçmişi (Audit Logs) */}

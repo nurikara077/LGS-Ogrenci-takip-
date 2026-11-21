@@ -104,8 +104,17 @@ export interface StudentExamResultSubject {
   incorrect: number;
 }
 
+export interface ExamResultRankings {
+  classRank: number | null;
+  classParticipantCount: number;
+  institutionRank: number | null;
+  institutionParticipantCount: number;
+  institutionPercentile: number | null;
+}
+
 export interface StudentExamResult {
   id: string;
+  importId: string;
   title: string;
   examDate: string;
   subjects: StudentExamResultSubject[];

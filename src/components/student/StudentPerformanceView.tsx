@@ -12,7 +12,7 @@ export const StudentPerformanceView: React.FC = () => {
   const excludedTaskIds = excludedMetricTaskIds(dailyTasks.filter((task) => task.studentId === studentId));
   const metricRecords = studyRecords.filter((record) => isStudyRecordIncludedInMetrics(record, excludedTaskIds));
   return <div className="max-w-7xl mx-auto space-y-6">
-    <ExamResultsPanel />
+    <ExamResultsPanel studentName={currentUser.fullName} />
     <div className="bg-white p-6 rounded-2xl border border-slate-200">
       <h1 className="text-xl font-bold text-slate-900">Haftalık Çözülen Sayfalar</h1>
       <p className="text-sm text-slate-500 mt-1">Ekim – Kasım {year} · Derslere göre haftalık karşılaştırma</p>
