@@ -2,7 +2,7 @@ import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { useApp } from '../../context/AppContext';
 import {getResourceDisplayName} from '../../utils/resourceDisplay';
 import { X } from 'lucide-react';
-import { DailyTask, TaskPageAssignmentLock } from '../../types';
+import { ClassTaskAssignment, ClassTaskAssignmentPatch, DailyTask, TaskPageAssignmentLock } from '../../types';
 import { TurkishDatePicker } from '../common/TurkishDatePicker';
 import { getLocalToday } from '../../utils/dateUtils';
 import {runLimited} from '../../utils/runLimited';
@@ -15,6 +15,10 @@ import {
 import {createClassTaskIdempotencyKey} from '../../utils/classTaskIdempotency';
 import {resolveTaskAssignmentMode} from '../../utils/taskAssignmentMode';
 import {getClassTaskRecipientAvailability} from '../../utils/classTaskRecipients';
+import {
+  getClassTaskAssignmentEditLockReason,
+  getTaskEditLockReason,
+} from '../../utils/taskAssignmentEditLock';
 
 interface TaskModalProps {
   isOpen: boolean;
@@ -23,6 +27,7 @@ interface TaskModalProps {
   selectedStudentId: string;
   onStudentChange?: (studentId: string) => void;
   editTask?: DailyTask | null;
+  editClassAssignment?: ClassTaskAssignment | null;
 }
 
 interface BackgroundTaskSave {
@@ -47,6 +52,7 @@ export const TaskModal: React.FC<TaskModalProps> = ({
   selectedStudentId,
   onStudentChange,
   editTask = null,
+  editClassAssignment = null,
 }) => {
   const {
     subjects,
@@ -60,6 +66,7 @@ export const TaskModal: React.FC<TaskModalProps> = ({
     currentUser,
     addDailyTask,
     createClassDailyTasks,
+    updateClassDailyTasks,
     getTaskPageLocks,
     updateDailyTask,
     studentResources,
@@ -147,6 +154,13 @@ export const TaskModal: React.FC<TaskModalProps> = ({
   const taskPageLocksInFlightRef = useRef(new Map<string, Promise<TaskPageAssignmentLock[]>>());
   const getTaskPageLocksRef = useRef(getTaskPageLocks);
   getTaskPageLocksRef.current = getTaskPageLocks;
+  const editLockReason = editClassAssignment
+    ? getClassTaskAssignmentEditLockReason(
+      editClassAssignment.taskIds
+        .map((taskId) => dailyTasks.find((task) => task.id === taskId))
+        .filter((task): task is DailyTask => Boolean(task)),
+    )
+    : editTask ? getTaskEditLockReason(editTask) : undefined;
 
   const getStudentResource = (studentId: string, targetResourceId: string) =>
     studentResources.find((assignment) =>
@@ -172,14 +186,23 @@ export const TaskModal: React.FC<TaskModalProps> = ({
   // Auto-fill when editing or opening
   useEffect(() => {
     if (editTask) {
+      const secondTask = editClassAssignment?.parts[1]?.task;
+      const editStudent = studentProfiles.find((student) => student.id === selectedStudentId);
+      setSelectedClassId(editClassAssignment?.classId || editStudent?.classId || 'INDEPENDENT');
       setTaskDate(editTask.startDate || editTask.taskDate);
       setDueDate(editTask.dueDate || editTask.taskDate);
       setSubjectId(editTask.subjectId);
       setResourceId(editTask.resourceId || '');
       setResourceTopicId(editTask.resourceTopicId || '');
-      setSecondResourceTopicId('');
+      setSecondResourceTopicId(secondTask?.resourceTopicId || '');
       setStartPage(editTask.startPage || 1);
       setEndPage(editTask.endPage || 1);
+      setSelectedTopicPageRange(editTask.startPage && editTask.endPage
+        ? {startPage: editTask.startPage, endPage: editTask.endPage}
+        : undefined);
+      setSecondTopicPageRange(secondTask?.startPage && secondTask.endPage
+        ? {startPage: secondTask.startPage, endPage: secondTask.endPage}
+        : undefined);
       setDescription(editTask.description || '');
     } else {
       setIsMakeupAssignment(false);
@@ -229,7 +252,7 @@ export const TaskModal: React.FC<TaskModalProps> = ({
         setResourceId('');
       }
     }
-  }, [editTask, isOpen]);
+  }, [editTask, editClassAssignment, isOpen, selectedStudentId, studentProfiles]);
 
   const filteredTopics = resourceTopics.filter((t) => t.resourceId === resourceId);
   const selectedTopic = filteredTopics.find((topic) => topic.id === resourceTopicId);
@@ -246,6 +269,8 @@ export const TaskModal: React.FC<TaskModalProps> = ({
         endPage: pageRange?.endPage ?? topic.endPage,
       };
     });
+  const canEditSecondTopic = !editTask
+    || Boolean(editClassAssignment && editClassAssignment.parts.length > 1);
   const legacyTopiclessEdit = Boolean(editTask && !editTask.resourceTopicId && resourceId === editTask.resourceId);
   const accessibleStudents = currentUser.role === 'TEACHER'
     ? getTeacherStudents(currentUser.id)
@@ -268,8 +293,12 @@ export const TaskModal: React.FC<TaskModalProps> = ({
   const requestedClassStudentIds = selectedClassStudentIds === null
     ? classRosterStudentIds
     : classRosterStudentIds.filter((studentId) => selectedClassStudentIds.includes(studentId));
-  const taskStudentIds = editTask
-    ? [selectedStudentId]
+  const taskStudentIds = editClassAssignment
+    ? Array.from(new Set(editClassAssignment.taskIds
+      .map((id) => dailyTasks.find((task) => task.id === id)?.studentId)
+      .filter((studentId): studentId is string => Boolean(studentId))))
+    : editTask
+      ? [selectedStudentId]
     : selectedClassId === 'INDEPENDENT'
       ? selectedStudentIds.slice(0, 1)
       : selectedClassId && isMakeupAssignment
@@ -277,6 +306,7 @@ export const TaskModal: React.FC<TaskModalProps> = ({
       : selectedClassId
         ? requestedClassStudentIds
         : [];
+  const editingTaskIds = new Set(editClassAssignment?.taskIds ?? (editTask ? [editTask.id] : []));
   const taskStudentIdsKey = JSON.stringify(taskStudentIds);
   const taskAssignmentMode = resolveTaskAssignmentMode(selectedClassId, isMakeupAssignment, taskStudentIds.length);
   const pageLockClassId = !editTask && selectedClassId && selectedClassId !== 'INDEPENDENT' && !isMakeupAssignment
@@ -391,7 +421,7 @@ export const TaskModal: React.FC<TaskModalProps> = ({
   const getTopicPageSegments = (topic: {startPage: number; endPage: number}): TopicPageSegment[] => {
     const lockedRanges = taskPageLocks
       .filter((lock) =>
-        lock.taskId !== editTask?.id
+        !editingTaskIds.has(lock.taskId)
         && (pageLockClassId
           ? classRosterStudentIds.includes(lock.studentId)
           : taskStudentIds.includes(lock.studentId))
@@ -449,7 +479,7 @@ export const TaskModal: React.FC<TaskModalProps> = ({
     excludeTaskId: editTask?.id,
   });
   const getOverlappingPageLocks = (startPageValue: number, endPageValue: number) => taskPageLocks.filter((lock) =>
-    lock.taskId !== editTask?.id
+    !editingTaskIds.has(lock.taskId)
     && (pageLockClassId
       ? classRosterStudentIds.includes(lock.studentId)
       : taskStudentIds.includes(lock.studentId))
@@ -591,6 +621,10 @@ export const TaskModal: React.FC<TaskModalProps> = ({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (editLockReason) {
+      setErrorMessage(editLockReason);
+      return;
+    }
     setErrorMessage('');
     setSuccessMessage('');
     const pageLockScopeKeyAtSubmit = pageLockScopeKey;
@@ -711,7 +745,36 @@ export const TaskModal: React.FC<TaskModalProps> = ({
     setIsSubmitting(true);
 
     try {
-      if (editTask) {
+      if (editClassAssignment && editTask) {
+        if (resourceId && selectedTopicAssignments.length !== editClassAssignment.parts.length
+          && !legacyTopiclessEdit) {
+          setErrorMessage('Toplu atamadaki konu sayısı korunmalıdır.');
+          return;
+        }
+        const patches: ClassTaskAssignmentPatch[] = editClassAssignment.parts.map((part, index) => {
+          const assignment = selectedTopicAssignments[index];
+          return {
+            taskIds: part.taskIds,
+            updates: {
+              subjectId: selectedRes?.subjectId || subjectId,
+              resourceId: resourceId || undefined,
+              resourceTopicId: assignment?.topic?.id,
+              taskDate,
+              dueDate: dueDate || taskDate,
+              taskType: resourceId
+                ? (assignment?.topic ? 'TOPIC_TARGET' : editTask.taskType)
+                : 'FREE_TASK',
+              targetQuestionCount: 0,
+              targetDurationMinutes: 0,
+              startPage: resourceId ? assignment?.startPage ?? part.task.startPage : undefined,
+              endPage: resourceId ? assignment?.endPage ?? part.task.endPage : undefined,
+              description: description.trim() || undefined,
+            },
+          };
+        });
+        await updateClassDailyTasks(editClassAssignment.assignmentId, patches);
+        onClose();
+      } else if (editTask) {
         await updateDailyTask(editTask.id, {
           subjectId: selectedRes?.subjectId || subjectId,
           resourceId: resourceId || undefined,
@@ -904,39 +967,56 @@ export const TaskModal: React.FC<TaskModalProps> = ({
   const student = studentProfiles.find((s) => s.id === primaryStudentId);
   const studentUser = users.find((u) => u.id === student?.userId);
   const studentClass = classes.find((classItem) => classItem.id === student?.classId);
+  const isCreateView = !editTask;
+  const isFullScreenView = fullScreen || isCreateView;
   return (
-    <div className={fullScreen ? "fixed inset-0 z-50 bg-white flex" : "fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4"}>
-      <div className={fullScreen ? "tarhan-app-shell bg-white w-full h-[100dvh] flex flex-col overflow-hidden" : "bg-white w-full max-w-lg rounded-2xl shadow-xl border border-slate-200 overflow-hidden animate-in fade-in zoom-in-95 max-h-[95vh] flex flex-col"}>
+    <div className={isFullScreenView ? "fixed inset-0 z-50 bg-white flex" : "fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4"}>
+      <div className={isFullScreenView ? "tarhan-app-shell bg-white w-full h-[100dvh] flex flex-col overflow-hidden" : "bg-white w-full max-w-lg rounded-2xl shadow-xl border border-slate-200 overflow-hidden animate-in fade-in zoom-in-95 max-h-[95vh] flex flex-col"}>
         {/* Modal Header */}
-        <div className="p-5 border-b border-slate-100 flex items-center justify-between">
+        <div className={isCreateView
+          ? "p-5 bg-slate-900 border-b border-slate-800 flex items-center justify-between"
+          : "p-5 border-b border-slate-100 flex items-center justify-between"}>
           <div>
-            <h3 className="font-bold text-slate-900 text-base">
+            <h3 className={`font-bold text-base ${isCreateView ? 'text-white' : 'text-slate-900'}`}>
               {editTask ? 'Ödevi Düzenle' : 'Yeni Ödev Ver'}
             </h3>
-            <p className="text-xs text-slate-500 mt-0.5">
-              Hedef: <span className="font-semibold text-slate-700">
+            <p className={`text-xs mt-0.5 ${isCreateView ? 'text-slate-300' : 'text-slate-500'}`}>
+              Hedef: <span className={`font-semibold ${isCreateView ? 'text-white' : 'text-slate-700'}`}>
                 {!editTask && isMakeupAssignment
                   ? `${studentUser?.fullName || 'Öğrenci seçilmedi'} · Telafi`
                   : !editTask && selectedClassId && selectedClassId !== 'INDEPENDENT'
-                  ? `${classes.find((classItem) => classItem.id === selectedClassId)?.name || 'Sınıf'} (${classAssignmentStudentIds.length} öğrenci)`
+                    ? `${classes.find((classItem) => classItem.id === selectedClassId)?.name || 'Sınıf'} (${classAssignmentStudentIds.length} öğrenci)`
                   : !editTask && selectedClassId === 'INDEPENDENT'
                     ? studentUser?.fullName || 'Özel öğrenci seçilmedi'
                     : studentUser?.fullName || 'Seçilmedi'}
               </span>
               {student && (
-                <span className="font-semibold text-slate-700">
+                <span className={`font-semibold ${isCreateView ? 'text-white' : 'text-slate-700'}`}>
                   {' '}• Sınıf: {studentClass?.name || 'Sınıfsız / Özel Öğrenci'}
                 </span>
               )}
             </p>
           </div>
-          <button onClick={onClose} className="p-1.5 text-slate-400 hover:text-slate-600 rounded-lg">
-            {fullScreen ? <span className="font-semibold text-slate-800">← Geri</span> : <X className="w-5 h-5" />}
+          <button
+            onClick={onClose}
+            className={`p-1.5 rounded-lg ${isCreateView ? 'text-white hover:bg-slate-800' : 'text-slate-400 hover:text-slate-600'}`}
+          >
+            {isFullScreenView ? <span className={`font-semibold ${isCreateView ? 'text-white' : 'text-slate-800'}`}>← Geri</span> : <X className="w-5 h-5" />}
           </button>
         </div>
 
         {/* Modal Form Body */}
-        <form onSubmit={handleSubmit} className="p-5 space-y-4 overflow-y-auto flex-1">
+        <form
+          onSubmit={handleSubmit}
+          className={isCreateView
+            ? "w-full max-w-[960px] mx-auto p-4 sm:p-6 space-y-4 overflow-y-auto flex-1"
+            : "p-5 space-y-4 overflow-y-auto flex-1"}
+        >
+          {editLockReason && (
+            <div role="alert" className="p-3 bg-amber-50 border border-amber-200 text-amber-900 text-xs rounded-xl">
+              {editLockReason}
+            </div>
+          )}
           {(errorMessage || successMessage) && (
             <div ref={resultRef}>
               {errorMessage && (
@@ -971,9 +1051,9 @@ export const TaskModal: React.FC<TaskModalProps> = ({
                 );
               })}
             </select>
-          </div> : <div className="space-y-3">
+          </div> : <section className="p-4 sm:p-5 bg-white border border-slate-200 rounded-2xl space-y-3">
+            <h4 className="text-sm font-bold text-slate-900">Ödev Hedefi</h4>
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">Ödev Hedefi</label>
               <p className="text-[11px] text-slate-500 mb-2">
                 Sınıf öğrencilerini seçerek ödevi tüm seçili ve uygun öğrencilere tek atomik işlemle verin. Gerekirse “telafi” seçeneğiyle tek öğrenciye ayrı bir ödev verilebilir.
                 “Özel Öğrenciler” seçeneği sınıfa bağlı olmayan tekil öğrenciler içindir.
@@ -1095,7 +1175,7 @@ export const TaskModal: React.FC<TaskModalProps> = ({
                 </select>
               </div>
             )}
-          </div>}
+          </section>}
 
           {backgroundTaskSaves.length > 0 && (
             <div className="space-y-2" aria-live="polite">
@@ -1133,349 +1213,351 @@ export const TaskModal: React.FC<TaskModalProps> = ({
           )}
 
           {/* Day & Date Selection: Start Date & Due Date */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <TurkishDatePicker
-              label="Başlangıç Tarihi"
-              value={taskDate}
-              onChange={(value) => {
-                setTaskDate(value);
-                if (value && (!dueDate || dueDate < value)) setDueDate(value);
-              }}
-            />
-            <TurkishDatePicker
-              label="Bitiş Tarihi (Son Gün)"
-              value={dueDate}
-              min={taskDate}
-              onChange={(value) => setDueDate(value)}
-            />
-          </div>
-
-          {/* Subject & Resource */}
-          <div className={isPrivateAssignment ? "grid grid-cols-1 sm:grid-cols-2 gap-3" : "grid grid-cols-1 gap-3"}>
-            {isPrivateAssignment && <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">Ders</label>
-              <select
-                value={subjectId}
-                onChange={(e) => {
-                  setSubjectId(e.target.value);
-                  const newRes = resourcesAvailableForTargets.find((r) => r.subjectId === e.target.value);
-                  handleResourceChange(newRes?.id || '');
+          <section className={isCreateView ? "p-4 sm:p-5 bg-white border border-slate-200 rounded-2xl space-y-3" : "space-y-3"}>
+            {isCreateView && <h4 className="text-sm font-bold text-slate-900">Tarih Aralığı</h4>}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <TurkishDatePicker
+                label="Başlangıç Tarihi"
+                value={taskDate}
+                onChange={(value) => {
+                  setTaskDate(value);
+                  if (value && (!dueDate || dueDate < value)) setDueDate(value);
                 }}
-                className="w-full px-3 py-2 border border-slate-200 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none"
-              >
-                {allowedSubjects.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.name}
-                  </option>
-                ))}
-              </select>
-            </div>}
-
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">Kaynak Kitap</label>
-              <select
-                value={resourceId}
-                onChange={(e) => handleResourceChange(e.target.value)}
-                className="w-full px-3 py-2 border border-slate-200 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none"
-              >
-                <option value="">(Serbest Görev / Kaynaksız)</option>
-                {filteredResources.map((r) => {
-                  const isAssigned = studentResources.some(
-                    (sr) => sr.studentId === primaryStudentId && sr.resourceId === r.id && sr.status === 'ACTIVE'
-                  );
-                  return (
-                    <option key={r.id} value={r.id}>
-                      {isAssigned ? '✓ ' : ''}{getResourceDisplayName(r)} {r.isArchived ? '⚠️ (Arşivlenmiş Kaynak)' : ''}
-                    </option>
-                  );
-                })}
-              </select>
-              {currentUser.role === 'TEACHER' && filteredResources.length === 0 && (
-                <p className="text-[11px] text-amber-700 font-medium mt-1">
-                  Bu branşta size yetkilendirilmiş kaynak bulunmuyor.
-                </p>
-              )}
-              {resources.find((r) => r.id === resourceId)?.isArchived && (
-                <p className="text-[11px] text-rose-600 font-semibold mt-1 flex items-center gap-1">
-                  ⚠️ Bu kaynak arşivlenmiştir. Arşivli kaynaklarla görev oluşturulamaz!
-                </p>
-              )}
+              />
+              <TurkishDatePicker
+                label="Bitiş Tarihi (Son Gün)"
+                value={dueDate}
+                min={taskDate}
+                onChange={(value) => setDueDate(value)}
+              />
             </div>
-          </div>
+          </section>
 
-          {/* The selected topic determines the saved page range. */}
-          {resourceId && (
-            <div className="p-4 bg-slate-50 rounded-2xl border border-slate-200 space-y-3">
-              <h4 className="text-sm font-semibold text-slate-900">Ödev Konusu</h4>
-              <label htmlFor="homework-topic" className="block text-xs font-semibold text-slate-700">Konu</label>
-              <select
-                id="homework-topic"
-                value={resourceTopicId}
-                onChange={(event) => handleTopicChange(event.target.value)}
-                disabled={isSubmitting || filteredTopics.length === 0 || !pageLocksReady}
-                required={!legacyTopiclessEdit}
-                className={`w-full px-3 py-2.5 bg-white border border-slate-200 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none disabled:opacity-60 ${selectedTopicHasHistory ? 'text-slate-400' : ''}`}
-              >
-                <option value="">Konu seçin...</option>
-                {filteredTopics.map((topic) => {
-                  const segments = getTopicPageSegments(topic);
-                  const classAvailability = pageLockClassId
-                    ? getClassAvailability([{startPage: topic.startPage, endPage: topic.endPage}], classRosterStudentIds)
-                    : undefined;
-                  const hasPreviousAssignment = segments.every((segment) => segment.isLocked);
-                  const hasPartialAssignment = classAvailability
-                    ? classAvailability.hasPreviousAssignments
-                    : segments.some((segment) => segment.isLocked);
-                  const overlapsSecondTopic = overlapsOtherSelectedTopic(topic, secondSelectedTopic);
-                  const isTopicLocked = hasPreviousAssignment || overlapsSecondTopic;
-                  return (
-                    <option
-                      key={topic.id}
-                      value={topic.id}
-                      disabled={isTopicLocked}
-                      style={isTopicLocked
-                        ? {color: '#94a3b8', backgroundColor: '#f1f5f9'}
-                        : undefined}
-                    >
-                      {topic.title}{hasPartialAssignment ? ' · Kısmi ödev verilmiştir' : hasPreviousAssignment ? ' · daha önce atanmış' : ''}
+          <section className={isCreateView ? "p-4 sm:p-5 bg-white border border-slate-200 rounded-2xl space-y-4" : "space-y-4"}>
+            {isCreateView && <h4 className="text-sm font-bold text-slate-900">Ödev İçeriği</h4>}
+
+            {/* Subject & Resource */}
+            <div className={isPrivateAssignment ? "grid grid-cols-1 sm:grid-cols-2 gap-3" : "grid grid-cols-1 gap-3"}>
+              {isPrivateAssignment && <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">Ders</label>
+                <select
+                  value={subjectId}
+                  onChange={(e) => {
+                    setSubjectId(e.target.value);
+                    const newRes = resourcesAvailableForTargets.find((r) => r.subjectId === e.target.value);
+                    handleResourceChange(newRes?.id || '');
+                  }}
+                  className="w-full px-3 py-2 border border-slate-200 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none"
+                >
+                  {allowedSubjects.map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.name}
                     </option>
-                  );
-                })}
-              </select>
-              {!editTask && selectedTopic && (
-                <div>
-                  <label htmlFor="homework-page-range" className="block text-xs font-semibold text-slate-700 mt-2 mb-1">
-                    Sayfa aralığı
-                  </label>
-                  <select
-                    id="homework-page-range"
-                    value={selectedTopicPageRange
-                      ? `${selectedTopicPageRange.startPage}-${selectedTopicPageRange.endPage}`
-                      : ''}
-                    onChange={(event) => {
-                      const [start, end] = event.target.value.split('-').map(Number);
-                      if (Number.isInteger(start) && Number.isInteger(end)) {
-                        setSelectedTopicPageRange({startPage: start, endPage: end});
-                        setStartPage(start);
-                        setEndPage(end);
-                      }
-                    }}
-                    disabled={isSubmitting || !pageLocksReady}
-                    className="w-full px-3 py-2.5 bg-white border border-slate-200 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none disabled:opacity-60"
-                  >
-                    {getTopicPageSegments(selectedTopic).map((segment) => {
-                      const value = `${segment.startPage}-${segment.endPage}`;
-                      return (
-                        <option
-                          key={value}
-                          value={value}
-                          disabled={segment.isLocked}
-                          style={segment.isLocked
-                            ? {color: '#94a3b8', backgroundColor: '#f1f5f9'}
-                            : undefined}
-                        >
-                          Sayfa {segment.startPage}–{segment.endPage}{segment.isLocked
-                            ? ' · daha önce atanmış'
-                            : pageLockClassId && getClassAvailability(
-                              [{startPage: segment.startPage, endPage: segment.endPage}],
-                              classRosterStudentIds,
-                            ).hasPreviousAssignments
-                              ? ' · Kısmi ödev verilmiştir'
-                              : ''}
-                        </option>
-                      );
-                    })}
-                  </select>
-                </div>
-              )}
-              {resourceId && hasPageLockTarget && taskPageLocksStatus === 'loading' && (
-                <p role="status" className="text-xs text-slate-500">
-                  Seçilen hedeflerin ödev geçmişi kontrol ediliyor; konu seçimi bu sırada kapalı.
-                </p>
-              )}
-              {pageLockClassId
-                && taskPageLocksStatus === 'loaded'
-                && taskPageLocksResultScopeKey === pageLockScopeKey
-                && classPageLockStudentCount > 0 && (
-                  <p role="status" className="p-2.5 bg-amber-50 border border-amber-200 rounded-lg text-xs text-amber-900">
-                    Bu kaynakta {classPageLockStudentCount}/{classRosterStudentIds.length} öğrencinin önceki sayfa atamaları var.
-                    Aynı sayfaları daha önce alan öğrenciler yeni dağıtımdan çıkarılır; kalan seçili öğrenciler atomik olarak alır.
+                  ))}
+                </select>
+              </div>}
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">Kaynak Kitap</label>
+                <select
+                  value={resourceId}
+                  onChange={(e) => handleResourceChange(e.target.value)}
+                  className="w-full px-3 py-2 border border-slate-200 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none"
+                >
+                  <option value="">(Serbest Görev / Kaynaksız)</option>
+                  {filteredResources.map((r) => {
+                    const isAssigned = studentResources.some(
+                      (sr) => sr.studentId === primaryStudentId && sr.resourceId === r.id && sr.status === 'ACTIVE'
+                    );
+                    return (
+                      <option key={r.id} value={r.id}>
+                        {isAssigned ? '✓ ' : ''}{getResourceDisplayName(r)} {r.isArchived ? '⚠️ (Arşivlenmiş Kaynak)' : ''}
+                      </option>
+                    );
+                  })}
+                </select>
+                {currentUser.role === 'TEACHER' && filteredResources.length === 0 && (
+                  <p className="text-[11px] text-amber-700 font-medium mt-1">
+                    Bu branşta size yetkilendirilmiş kaynak bulunmuyor.
                   </p>
                 )}
-              {currentPageLocksFailed && (
-                <div role="alert" className="p-2.5 bg-rose-50 border border-rose-200 rounded-lg text-xs text-rose-800">
-                  <p>Ödev geçmişi doğrulanamadı. Yanlışlıkla tekrar atama yapılmaması için konu seçimi ve kayıt kapatıldı.</p>
-                  {taskPageLocksErrorMessage && (
-                    <p className="mt-1">Kontrol ayrıntısı: {taskPageLocksErrorMessage}</p>
-                  )}
-                  <button type="button" className="mt-2 font-semibold underline" onClick={() => setPageLocksRetryCount((count) => count + 1)}>
-                    Geçmişi yeniden kontrol et
-                  </button>
-                </div>
-              )}
-              {selectedTopic ? (
-                <div className={`p-3 border rounded-xl ${
-                  selectedTopicHasHistory
-                    ? 'bg-slate-100 border-slate-300 text-slate-600'
-                    : 'bg-blue-50 border-blue-100 text-blue-900'
-                }`}>
-                  <p className="text-sm font-semibold">Sayfa {taskStartPage}–{taskEndPage} · {taskEndPage - taskStartPage + 1} sayfa</p>
-                  {selectedTopicHasHistory ? (
-                    <p role="alert" className="text-xs mt-1">
-                      {selectedClassId && selectedClassId !== 'INDEPENDENT'
-                        ? 'Bu konu seçilen sayfalarla sınıftaki tüm öğrencilere daha önce atanmış; yeni ödev oluşturulamaz.'
-                        : 'Bu öğrenciye bu sayfalar daha önce atanmış; yeniden seçilemez.'}
-                    </p>
-                  ) : (
-                    <p className="text-xs mt-1">
-                      {pageLockClassId && selectedTopicLockedStudents.size > 0
-                        ? `Bu sayfalar ${selectedTopicLockedStudents.size}/${classRosterStudentIds.length} öğrenciye daha önce atanmış; bu öğrenciler yeni dağıtımdan çıkarılır.`
-                        : 'Seçilen konunun tüm sayfaları ödeve otomatik eklenir.'}
-                    </p>
-                  )}
-                </div>
-              ) : legacyTopiclessEdit ? (
-                <p className="text-xs text-slate-500">Mevcut ödev: Sayfa {taskStartPage}–{taskEndPage}. Konu seçerseniz kapsam otomatik güncellenir.</p>
-              ) : (
-                <p className="text-xs text-slate-500">{filteredTopics.length === 0 ? 'Bu kitapta tanımlı konu bulunmuyor. Konu eklenmesi için kurum yöneticisine başvurun.' : 'Konuyu seçin; sayfalar otomatik belirlensin.'}</p>
-              )}
-              {!editTask && (
-                <div className="pt-2 border-t border-slate-200">
-                  <label htmlFor="homework-second-topic" className="block text-xs font-semibold text-slate-700 mb-1">
-                    İkinci ödev konusu (isteğe bağlı)
-                  </label>
-                  <select
-                    id="homework-second-topic"
-                    value={secondResourceTopicId}
-                    onChange={(event) => {
-                      const topicId = event.target.value;
-                      setSecondResourceTopicId(topicId);
-                      setSecondTopicPageRange(undefined);
-                      const topic = filteredTopics.find((item) => item.id === topicId);
-                      const firstAvailableRange = topic
-                        ? getTopicPageSegments(topic).find((segment) => !segment.isLocked)
-                        : undefined;
-                      if (firstAvailableRange) {
-                        setSecondTopicPageRange({
-                          startPage: firstAvailableRange.startPage,
-                          endPage: firstAvailableRange.endPage,
-                        });
-                      }
-                    }}
-                    disabled={isSubmitting || !resourceTopicId || !pageLocksReady}
-                    className={`w-full px-3 py-2.5 bg-white border border-slate-200 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none disabled:opacity-60 ${secondTopicHasHistory ? 'text-slate-400' : ''}`}
-                  >
-                    <option value="">İkinci konu seçin...</option>
-                    {filteredTopics
-                      .filter((topic) => topic.id !== resourceTopicId)
-                      .map((topic) => {
-                        const segments = getTopicPageSegments(topic);
-                        const classAvailability = pageLockClassId
-                          ? getClassAvailability([{startPage: topic.startPage, endPage: topic.endPage}], classRosterStudentIds)
-                          : undefined;
-                        const hasPreviousAssignment = segments.every((segment) => segment.isLocked);
-                        const hasPartialAssignment = classAvailability
-                          ? classAvailability.hasPreviousAssignments
-                          : segments.some((segment) => segment.isLocked);
-                        const overlapsFirstTopic = overlapsOtherSelectedTopic(topic, selectedTopic);
-                        const isTopicLocked = hasPreviousAssignment || overlapsFirstTopic;
+                {resources.find((r) => r.id === resourceId)?.isArchived && (
+                  <p className="text-[11px] text-rose-600 font-semibold mt-1 flex items-center gap-1">
+                    ⚠️ Bu kaynak arşivlenmiştir. Arşivli kaynaklarla görev oluşturulamaz!
+                  </p>
+                )}
+              </div>
+            </div>
+
+            {/* The selected topic determines the saved page range. */}
+            {resourceId && (
+              <div className="p-4 bg-slate-50 rounded-2xl border border-slate-200 space-y-3">
+                <h4 className="text-sm font-semibold text-slate-900">Ödev Konusu</h4>
+                <label htmlFor="homework-topic" className="block text-xs font-semibold text-slate-700">Konu</label>
+                <select
+                  id="homework-topic"
+                  value={resourceTopicId}
+                  onChange={(event) => handleTopicChange(event.target.value)}
+                  disabled={isSubmitting || filteredTopics.length === 0 || !pageLocksReady}
+                  required={!legacyTopiclessEdit}
+                  className={`w-full px-3 py-2.5 bg-white border border-slate-200 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none disabled:opacity-60 ${selectedTopicHasHistory ? 'text-slate-400' : ''}`}
+                >
+                  <option value="">Konu seçin...</option>
+                  {filteredTopics.map((topic) => {
+                    const segments = getTopicPageSegments(topic);
+                    const classAvailability = pageLockClassId
+                      ? getClassAvailability([{startPage: topic.startPage, endPage: topic.endPage}], classRosterStudentIds)
+                      : undefined;
+                    const hasPreviousAssignment = segments.every((segment) => segment.isLocked);
+                    const hasPartialAssignment = classAvailability
+                      ? classAvailability.hasPreviousAssignments
+                      : segments.some((segment) => segment.isLocked);
+                    const overlapsSecondTopic = overlapsOtherSelectedTopic(topic, secondSelectedTopic);
+                    const isTopicLocked = hasPreviousAssignment || overlapsSecondTopic;
+                    return (
+                      <option
+                        key={topic.id}
+                        value={topic.id}
+                        disabled={isTopicLocked}
+                        style={isTopicLocked
+                          ? {color: '#94a3b8', backgroundColor: '#f1f5f9'}
+                          : undefined}
+                      >
+                        {topic.title}{hasPartialAssignment ? ' · Kısmi ödev verilmiştir' : hasPreviousAssignment ? ' · daha önce atanmış' : ''}
+                      </option>
+                    );
+                  })}
+                </select>
+                {!editTask && selectedTopic && (
+                  <div>
+                    <label htmlFor="homework-page-range" className="block text-xs font-semibold text-slate-700 mt-2 mb-1">
+                      Sayfa aralığı
+                    </label>
+                    <select
+                      id="homework-page-range"
+                      value={selectedTopicPageRange
+                        ? `${selectedTopicPageRange.startPage}-${selectedTopicPageRange.endPage}`
+                        : ''}
+                      onChange={(event) => {
+                        const [start, end] = event.target.value.split('-').map(Number);
+                        if (Number.isInteger(start) && Number.isInteger(end)) {
+                          setSelectedTopicPageRange({startPage: start, endPage: end});
+                          setStartPage(start);
+                          setEndPage(end);
+                        }
+                      }}
+                      disabled={isSubmitting || !pageLocksReady}
+                      className="w-full px-3 py-2.5 bg-white border border-slate-200 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none disabled:opacity-60"
+                    >
+                      {getTopicPageSegments(selectedTopic).map((segment) => {
+                        const value = `${segment.startPage}-${segment.endPage}`;
                         return (
                           <option
-                            key={topic.id}
-                            value={topic.id}
-                            disabled={isTopicLocked}
-                            style={isTopicLocked
+                            key={value}
+                            value={value}
+                            disabled={segment.isLocked}
+                            style={segment.isLocked
                               ? {color: '#94a3b8', backgroundColor: '#f1f5f9'}
                               : undefined}
                           >
-                            {topic.title}{hasPartialAssignment ? ' · Kısmi ödev verilmiştir' : hasPreviousAssignment ? ' · daha önce atanmış' : ''}
+                            Sayfa {segment.startPage}–{segment.endPage}{segment.isLocked
+                              ? ' · daha önce atanmış'
+                              : pageLockClassId && getClassAvailability(
+                                [{startPage: segment.startPage, endPage: segment.endPage}],
+                                classRosterStudentIds,
+                              ).hasPreviousAssignments
+                                ? ' · Kısmi ödev verilmiştir'
+                                : ''}
                           </option>
                         );
                       })}
-                  </select>
-                  {secondSelectedTopic && (
-                    <label className="block text-xs text-slate-700 mt-2">
-                      İkinci ödev sayfa aralığı
-                      <select
-                        aria-label="İkinci ödev sayfa aralığı"
-                        value={secondTopicPageRange
-                          ? `${secondTopicPageRange.startPage}-${secondTopicPageRange.endPage}`
-                          : ''}
-                        onChange={(event) => {
-                          const [start, end] = event.target.value.split('-').map(Number);
-                          if (Number.isInteger(start) && Number.isInteger(end)) {
-                            setSecondTopicPageRange({startPage: start, endPage: end});
-                          }
-                        }}
-                        disabled={isSubmitting || !pageLocksReady}
-                        className="w-full mt-1 px-3 py-2.5 bg-white border border-slate-200 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none disabled:opacity-60"
-                      >
-                        {getTopicPageSegments(secondSelectedTopic).map((segment) => {
-                          const value = `${segment.startPage}-${segment.endPage}`;
+                    </select>
+                  </div>
+                )}
+                {resourceId && hasPageLockTarget && taskPageLocksStatus === 'loading' && (
+                  <p role="status" className="text-xs text-slate-500">
+                    Seçilen hedeflerin ödev geçmişi kontrol ediliyor; konu seçimi bu sırada kapalı.
+                  </p>
+                )}
+                {pageLockClassId
+                  && taskPageLocksStatus === 'loaded'
+                  && taskPageLocksResultScopeKey === pageLockScopeKey
+                  && classPageLockStudentCount > 0 && (
+                    <p role="status" className="p-2.5 bg-amber-50 border border-amber-200 rounded-lg text-xs text-amber-900">
+                      Bu kaynakta {classPageLockStudentCount}/{classRosterStudentIds.length} öğrencinin önceki sayfa atamaları var.
+                      Aynı sayfaları daha önce alan öğrenciler yeni dağıtımdan çıkarılır; kalan seçili öğrenciler atomik olarak alır.
+                    </p>
+                  )}
+                {currentPageLocksFailed && (
+                  <div role="alert" className="p-2.5 bg-rose-50 border border-rose-200 rounded-lg text-xs text-rose-800">
+                    <p>Ödev geçmişi doğrulanamadı. Yanlışlıkla tekrar atama yapılmaması için konu seçimi ve kayıt kapatıldı.</p>
+                    <button type="button" className="mt-2 font-semibold underline" onClick={() => setPageLocksRetryCount((count) => count + 1)}>
+                      Geçmişi yeniden kontrol et
+                    </button>
+                  </div>
+                )}
+                {selectedTopic ? (
+                  <div className={`p-3 border rounded-xl ${
+                    selectedTopicHasHistory
+                      ? 'bg-slate-100 border-slate-300 text-slate-600'
+                      : 'bg-blue-50 border-blue-100 text-blue-900'
+                  }`}>
+                    <p className="text-sm font-semibold">Sayfa {taskStartPage}–{taskEndPage} · {taskEndPage - taskStartPage + 1} sayfa</p>
+                    {selectedTopicHasHistory ? (
+                      <p role="alert" className="text-xs mt-1">
+                        {selectedClassId && selectedClassId !== 'INDEPENDENT'
+                          ? 'Bu konu seçilen sayfalarla sınıftaki tüm öğrencilere daha önce atanmış; yeni ödev oluşturulamaz.'
+                          : 'Bu öğrenciye bu sayfalar daha önce atanmış; yeniden seçilemez.'}
+                      </p>
+                    ) : (
+                      <p className="text-xs mt-1">
+                        {pageLockClassId && selectedTopicLockedStudents.size > 0
+                          ? `Bu sayfalar ${selectedTopicLockedStudents.size}/${classRosterStudentIds.length} öğrenciye daha önce atanmış; bu öğrenciler yeni dağıtımdan çıkarılır.`
+                          : 'Seçilen konunun tüm sayfaları ödeve otomatik eklenir.'}
+                      </p>
+                    )}
+                  </div>
+                ) : legacyTopiclessEdit ? (
+                  <p className="text-xs text-slate-500">Mevcut ödev: Sayfa {taskStartPage}–{taskEndPage}. Konu seçerseniz kapsam otomatik güncellenir.</p>
+                ) : (
+                  <p className="text-xs text-slate-500">{filteredTopics.length === 0 ? 'Bu kitapta tanımlı konu bulunmuyor. Konu eklenmesi için kurum yöneticisine başvurun.' : 'Konuyu seçin; sayfalar otomatik belirlensin.'}</p>
+                )}
+                {canEditSecondTopic && (
+                  <div className="pt-2 border-t border-slate-200">
+                    <label htmlFor="homework-second-topic" className="block text-xs font-semibold text-slate-700 mb-1">
+                      İkinci ödev konusu (isteğe bağlı)
+                    </label>
+                    <select
+                      id="homework-second-topic"
+                      value={secondResourceTopicId}
+                      onChange={(event) => {
+                        const topicId = event.target.value;
+                        setSecondResourceTopicId(topicId);
+                        setSecondTopicPageRange(undefined);
+                        const topic = filteredTopics.find((item) => item.id === topicId);
+                        const firstAvailableRange = topic
+                          ? getTopicPageSegments(topic).find((segment) => !segment.isLocked)
+                          : undefined;
+                        if (firstAvailableRange) {
+                          setSecondTopicPageRange({
+                            startPage: firstAvailableRange.startPage,
+                            endPage: firstAvailableRange.endPage,
+                          });
+                        }
+                      }}
+                      disabled={isSubmitting || !resourceTopicId || !pageLocksReady}
+                      className={`w-full px-3 py-2.5 bg-white border border-slate-200 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none disabled:opacity-60 ${secondTopicHasHistory ? 'text-slate-400' : ''}`}
+                    >
+                      <option value="">İkinci konu seçin...</option>
+                      {filteredTopics
+                        .filter((topic) => topic.id !== resourceTopicId)
+                        .map((topic) => {
+                          const segments = getTopicPageSegments(topic);
+                          const classAvailability = pageLockClassId
+                            ? getClassAvailability([{startPage: topic.startPage, endPage: topic.endPage}], classRosterStudentIds)
+                            : undefined;
+                          const hasPreviousAssignment = segments.every((segment) => segment.isLocked);
+                          const hasPartialAssignment = classAvailability
+                            ? classAvailability.hasPreviousAssignments
+                            : segments.some((segment) => segment.isLocked);
+                          const overlapsFirstTopic = overlapsOtherSelectedTopic(topic, selectedTopic);
+                          const isTopicLocked = hasPreviousAssignment || overlapsFirstTopic;
                           return (
                             <option
-                              key={value}
-                              value={value}
-                              disabled={segment.isLocked}
-                              style={segment.isLocked
+                              key={topic.id}
+                              value={topic.id}
+                              disabled={isTopicLocked}
+                              style={isTopicLocked
                                 ? {color: '#94a3b8', backgroundColor: '#f1f5f9'}
                                 : undefined}
                             >
-                              Sayfa {segment.startPage}–{segment.endPage}{segment.isLocked
-                                ? ' · daha önce atanmış'
-                                : pageLockClassId && getClassAvailability(
-                                  [{startPage: segment.startPage, endPage: segment.endPage}],
-                                  classRosterStudentIds,
-                                ).hasPreviousAssignments
-                                  ? ' · Kısmi ödev verilmiştir'
-                                  : ''}
+                              {topic.title}{hasPartialAssignment ? ' · Kısmi ödev verilmiştir' : hasPreviousAssignment ? ' · daha önce atanmış' : ''}
                             </option>
                           );
                         })}
-                      </select>
-                    </label>
-                  )}
-                  <p className="text-[11px] text-slate-500 mt-1">
-                    Seçerseniz iki konu, ayrı ödevler olarak kaydedilir.
-                  </p>
-                </div>
-              )}
-              {(() => {
-                const assigned = getStudentResource(primaryStudentId, resourceId);
-                return assigned && selectedTopic && (taskStartPage < assigned.assignedStartPage || taskEndPage > assigned.assignedEndPage)
-                  ? <p className="text-xs text-amber-800">Bu konu öğrencinin atanmış kitap kapsamının dışında. Kapsamı güncellemek için kurum yöneticisine başvurun.</p>
-                  : null;
-              })()}
+                    </select>
+                    {secondSelectedTopic && (
+                      <label className="block text-xs text-slate-700 mt-2">
+                        İkinci ödev sayfa aralığı
+                        <select
+                          aria-label="İkinci ödev sayfa aralığı"
+                          value={secondTopicPageRange
+                            ? `${secondTopicPageRange.startPage}-${secondTopicPageRange.endPage}`
+                            : ''}
+                          onChange={(event) => {
+                            const [start, end] = event.target.value.split('-').map(Number);
+                            if (Number.isInteger(start) && Number.isInteger(end)) {
+                              setSecondTopicPageRange({startPage: start, endPage: end});
+                            }
+                          }}
+                          disabled={isSubmitting || !pageLocksReady}
+                          className="w-full mt-1 px-3 py-2.5 bg-white border border-slate-200 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none disabled:opacity-60"
+                        >
+                          {getTopicPageSegments(secondSelectedTopic).map((segment) => {
+                            const value = `${segment.startPage}-${segment.endPage}`;
+                            return (
+                              <option
+                                key={value}
+                                value={value}
+                                disabled={segment.isLocked}
+                                style={segment.isLocked
+                                  ? {color: '#94a3b8', backgroundColor: '#f1f5f9'}
+                                  : undefined}
+                              >
+                                Sayfa {segment.startPage}–{segment.endPage}{segment.isLocked ? ' · daha önce atanmış' : ''}
+                              </option>
+                            );
+                          })}
+                        </select>
+                      </label>
+                    )}
+                    <p className="text-[11px] text-slate-500 mt-1">
+                      Seçerseniz iki konu, ayrı ödevler olarak kaydedilir.
+                    </p>
+                  </div>
+                )}
+                {(() => {
+                  const assigned = getStudentResource(primaryStudentId, resourceId);
+                  return assigned && selectedTopic && (taskStartPage < assigned.assignedStartPage || taskEndPage > assigned.assignedEndPage)
+                    ? <p className="text-xs text-amber-800">Bu konu öğrencinin atanmış kitap kapsamının dışında. Kapsamı güncellemek için kurum yöneticisine başvurun.</p>
+                    : null;
+                })()}
+              </div>
+            )}
+
+            {/* Description */}
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">Öğretmen Açıklaması / Yönerge</label>
+              <textarea
+                rows={2}
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+                placeholder="Örn: 3. ve 4. sorular yeni nesil sorulardır, video çözümünü izle."
+                className="w-full px-3.5 py-2 border border-slate-200 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none"
+              />
             </div>
-          )}
-
-
-          {/* Description */}
-          <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">Öğretmen Açıklaması / Yönerge</label>
-            <textarea
-              rows={2}
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              placeholder="Örn: 3. ve 4. sorular yeni nesil sorulardır, video çözümünü izle."
-              className="w-full px-3.5 py-2 border border-slate-200 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none"
-            />
-          </div>
+          </section>
 
           {/* Submit */}
-          <div className="pt-4 border-t border-slate-100 flex items-center justify-end gap-2.5">
+          <div className={isCreateView
+            ? "pt-4 border-t border-slate-100 flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-2.5"
+            : "pt-4 border-t border-slate-100 flex items-center justify-end gap-2.5"}>
             <button
               type="button"
               onClick={onClose}
               disabled={isSubmitting}
-              className="px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 rounded-xl"
+              className={isCreateView
+                ? "w-full sm:w-auto px-4 py-2.5 text-sm font-semibold text-slate-600 bg-white border border-slate-200 hover:bg-slate-50 rounded-xl"
+                : "px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 rounded-xl"}
             >
               İptal
             </button>
             <button
               type="submit"
-              disabled={isSubmitting || (Boolean(resourceId && hasPageLockTarget) && !pageLocksReady)}
-              className="px-5 py-2 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-xl shadow-xs"
+              disabled={Boolean(editLockReason) || isSubmitting || (Boolean(resourceId && hasPageLockTarget) && !pageLocksReady)}
+              className={isCreateView
+                ? "tarhan-teacher-create-button w-full sm:w-auto text-sm font-bold"
+                : "px-5 py-2 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-xl shadow-xs"}
             >
               {isSubmitting ? 'Kaydediliyor…' : (editTask ? 'Değişiklikleri Kaydet' : 'Ödevi Ver')}
             </button>

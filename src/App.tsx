@@ -225,6 +225,10 @@ function MainAppContent() {
           <TeacherTasksView onSelectStudent={handleSelectStudent} initialFilter={teacherTasksInitialFilter} />
         )}
 
+        {activeTab === 'teacher-given-assignments' && currentUser.role === 'TEACHER' && (
+          <TeacherTasksView mode="GIVEN_ONLY" />
+        )}
+
         {activeTab === 'teacher-planner' && currentUser.role === 'TEACHER' && (
           <WeeklyPlanner initialStudentId={selectedStudentId || undefined} />
         )}

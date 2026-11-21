@@ -24,6 +24,8 @@ import {
   StudentResourceBatchResult,
   StudentCompletedPage,
   TaskPageAssignmentLock,
+  ClassTaskAssignment,
+  ClassTaskAssignmentPatch,
   WeeklyPlan,
   ClassTaskExemption,
   DailyTask,
@@ -163,6 +165,12 @@ export interface IDailyTaskRepository extends IRepository<DailyTask> {
   getByTeacherId(teacherId: string): Promise<DailyTask[]>;
   getByWeeklyPlanId(weeklyPlanId: string): Promise<DailyTask[]>;
   createForClass?(input: ClassDailyTaskAssignmentInput): Promise<ClassDailyTaskAssignmentResult>;
+  listClassAssignments?(): Promise<ClassTaskAssignment[]>;
+  updateClassAssignment?(
+    assignmentId: string,
+    patches: ClassTaskAssignmentPatch[],
+  ): Promise<DailyTask[]>;
+  deleteClassAssignment?(assignmentId: string): Promise<string[]>;
   getAssignedPageLocks?(
     studentIds: string[],
     resourceId: string,

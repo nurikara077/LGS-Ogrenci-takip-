@@ -3,6 +3,10 @@ import {resolve} from 'node:path';
 import {describe, expect, it} from 'vitest';
 
 const taskModal = readFileSync(resolve(process.cwd(), 'src/components/teacher/TaskModal.tsx'), 'utf8');
+const teacherTasksView = readFileSync(
+  resolve(process.cwd(), 'src/components/teacher/TeacherTasksView.tsx'),
+  'utf8',
+);
 const appContext = readFileSync(resolve(process.cwd(), 'src/context/AppContext.tsx'), 'utf8');
 const migration = readFileSync(
   resolve(process.cwd(), 'supabase/migrations/202610250001_atomic_class_task_assignment.sql'),
@@ -10,6 +14,10 @@ const migration = readFileSync(
 );
 const resourceAuthorizationMigration = readFileSync(
   resolve(process.cwd(), 'supabase/migrations/202610310001_class_resource_batch_authorization.sql'),
+  'utf8',
+);
+const assignmentEditsMigration = readFileSync(
+  resolve(process.cwd(), 'supabase/migrations/202611180001_atomic_class_task_assignment_edits.sql'),
   'utf8',
 );
 const membershipMigration = readFileSync(
@@ -62,7 +70,7 @@ describe('atomic class task assignment contract', () => {
     expect(taskModal).toContain('onClick={() => setPageLocksRetryCount((count) => count + 1)}');
     expect(taskModal).toContain("setTaskPageLocksStatus('loaded')");
     expect(taskModal).toContain('disabled={isSubmitting || filteredTopics.length === 0 || !pageLocksReady}');
-    expect(taskModal).toContain('disabled={isSubmitting || (Boolean(resourceId && hasPageLockTarget) && !pageLocksReady)}');
+    expect(taskModal).toContain('disabled={Boolean(editLockReason) || isSubmitting || (Boolean(resourceId && hasPageLockTarget) && !pageLocksReady)}');
   });
 
   it('filters assigned students from one atomic partial batch and preserves recipient snapshots', () => {
@@ -155,6 +163,26 @@ describe('atomic class task assignment contract', () => {
     expect(duplicateQueryStart).toBeGreaterThan(-1);
     expect(insert).toBeGreaterThan(duplicateCheck);
     expect(migration.slice(duplicateQueryStart, duplicateCheck)).toContain('JOIN public.tasks');
+  });
+
+  it('shows completion locks and guards the atomic class edit before any task update', () => {
+    const lockCheck = assignmentEditsMigration.indexOf(
+      "RAISE EXCEPTION USING MESSAGE = 'TASK_CLASS_ASSIGNMENT_COMPLETION_LOCKED'",
+    );
+    const taskLockStart = assignmentEditsMigration.indexOf('PERFORM tasks.id');
+    const rowLock = assignmentEditsMigration.indexOf('FOR UPDATE;', taskLockStart);
+    const firstTaskUpdate = assignmentEditsMigration.indexOf('UPDATE public.tasks');
+
+    expect(teacherTasksView).toContain('getClassTaskAssignmentEditLockReason(tasks)');
+    expect(teacherTasksView).toContain('getTaskEditLockReason(task)');
+    expect(appContext).toContain('getClassTaskAssignmentEditLockReason(currentTasks)');
+    expect(teacherTasksView).toContain('disabled={Boolean(editLockReason)}');
+    expect(teacherTasksView).toContain('<p role="note"');
+    expect(taskModal).toContain('disabled={Boolean(editLockReason) || isSubmitting');
+    expect(rowLock).toBeGreaterThan(-1);
+    expect(lockCheck).toBeGreaterThan(rowLock);
+    expect(firstTaskUpdate).toBeGreaterThan(lockCheck);
+    expect(assignmentEditsMigration.slice(rowLock, lockCheck)).toContain('tasks.is_completed IS DISTINCT FROM false');
   });
 
   it('guards all task writes with a shared student-resource lock and rejects overlaps inside one request', () => {

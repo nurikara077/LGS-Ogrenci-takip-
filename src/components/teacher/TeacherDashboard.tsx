@@ -1,5 +1,5 @@
 import React from 'react';
-import {ArrowRight, ArrowUpRight, CalendarDays, CircleAlert, ClipboardCheck, ClipboardList, Clock3, Library, Plus, Users} from 'lucide-react';
+import {ArrowRight, ArrowUpRight, BookOpen, CalendarDays, CircleAlert, ClipboardCheck, ClipboardList, Clock3, Library, Pencil, Plus, Users} from 'lucide-react';
 import {useApp} from '../../context/AppContext';
 import {formatFullTurkishDate, getLocalToday} from '../../utils/dateUtils';
 import {LgsCountdown} from '../common/LgsCountdown';
@@ -67,15 +67,27 @@ export const TeacherDashboard: React.FC<TeacherDashboardProps> = ({onNavigateTab
 
       <section className="student-homework-card tarhan-teacher-homework-card" aria-label="Ödevlerim özeti">
         <span className="student-homework-top">
-          <button
-            type="button"
-            className="tarhan-teacher-create-button ml-auto"
-            onClick={() => onNavigateTab('teacher-task-create')}
-          >
-            <Plus aria-hidden="true" />
-            <span><strong>Ödev Ver</strong><small>Yeni ödev oluştur</small></span>
-            <ArrowUpRight aria-hidden="true" />
-          </button>
+          <span className="student-homework-icon"><BookOpen aria-hidden="true" /></span>
+          <span className="tarhan-teacher-homework-actions">
+            <button
+              type="button"
+              className="tarhan-teacher-create-button"
+              onClick={() => onNavigateTab('teacher-given-assignments')}
+            >
+              <Pencil aria-hidden="true" />
+              <span><strong>Ödevleri Yönet</strong><small>Düzenle veya sil</small></span>
+              <ArrowUpRight aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              className="tarhan-teacher-create-button"
+              onClick={() => onNavigateTab('teacher-task-create')}
+            >
+              <Plus aria-hidden="true" />
+              <span><strong>Ödev Ver</strong><small>Yeni ödev oluştur</small></span>
+              <ArrowUpRight aria-hidden="true" />
+            </button>
+          </span>
         </span>
         <span className="student-homework-title">Ödevlerim</span>
         <span className="student-homework-caption">Verdiğiniz ödevleri görüntüleyin ve yönetin.</span>

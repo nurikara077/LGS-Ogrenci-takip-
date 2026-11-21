@@ -12,6 +12,7 @@ const {
   teacherClassRelationsMock,
   taskInsertError,
   taskUpdateError,
+  beforeTaskUpdate,
   teacherResourceAssignmentLookupError,
 } = vi.hoisted(() => ({
   db: {} as Record<string, Array<Record<string, unknown>>>,
@@ -25,6 +26,7 @@ const {
   teacherClassRelationsMock: vi.fn(async () => []),
   taskInsertError: {value: null as {message: string} | null},
   taskUpdateError: {value: null as {message: string} | null},
+  beforeTaskUpdate: {value: null as (() => void) | null},
   teacherResourceAssignmentLookupError: {value: null as {message: string} | null},
 }));
 
@@ -126,6 +128,11 @@ class MockQuery {
         : {...this.payload};
       rows.push(inserted);
       return {data: inserted, error: null};
+    }
+    if (this.operation === 'update' && this.table === 'tasks' && beforeTaskUpdate.value) {
+      const callback = beforeTaskUpdate.value;
+      beforeTaskUpdate.value = null;
+      callback();
     }
     const selectedRows = this.table === 'students' && this.selection.includes('users!inner')
       ? rows.map((row) => ({
@@ -272,6 +279,7 @@ describe('Supabase daily tasks repository', () => {
     queryLog.length = 0;
     taskInsertError.value = null;
     taskUpdateError.value = null;
+    beforeTaskUpdate.value = null;
     teacherResourceAssignmentLookupError.value = null;
     getSupabaseServerClientMock.mockReturnValue(createClient());
     rpcMock.mockResolvedValue({data: null, error: null});
@@ -559,6 +567,45 @@ describe('Supabase daily tasks repository', () => {
       .rejects.toThrow('not found');
     await expect(softDeleteSupabaseDailyTask('teacher-user', 'task-1')).rejects.toThrow('not found');
     expect(db.tasks[0]).toMatchObject({title: 'Çalışma', is_deleted: false});
+  });
+
+  it('rejects teacher edits after a student marks the task done, including a write-time race', async () => {
+    actor('TEACHER', 'teacher-user');
+    prepareTeacherScope();
+    prepareTeacherIdentity();
+    prepareActiveStudent();
+    db.tasks = [taskRow({
+      is_completed: true,
+      status: 'COMPLETED',
+      student_completed_at: '2026-10-02T12:00:00.000Z',
+      verification_status: 'PENDING',
+    })];
+
+    await expect(updateSupabaseDailyTask('teacher-user', 'task-1', {description: 'Düzenleme denemesi'}))
+      .rejects.toMatchObject({
+        name: 'SupabaseDailyTaskError',
+        status: 409,
+        message: expect.stringContaining('Yaptım'),
+      });
+    expect(db.tasks[0]?.title).toBe('Çalışma');
+
+    db.tasks = [taskRow()];
+    beforeTaskUpdate.value = () => {
+      Object.assign(db.tasks[0]!, {
+        is_completed: true,
+        status: 'COMPLETED',
+        student_completed_at: '2026-10-02T12:00:00.000Z',
+        verification_status: 'PENDING',
+      });
+    };
+
+    await expect(updateSupabaseDailyTask('teacher-user', 'task-1', {description: 'Yarış durumu'}))
+      .rejects.toMatchObject({
+        name: 'SupabaseDailyTaskError',
+        status: 409,
+        message: expect.stringContaining('Yaptım'),
+      });
+    expect(db.tasks[0]).toMatchObject({title: 'Çalışma', is_completed: true});
   });
 
   it('keeps access when another current relation for the same student remains', async () => {

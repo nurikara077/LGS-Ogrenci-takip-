@@ -1,5 +1,5 @@
 import { getLocalToday } from '../../utils/dateUtils';
-import React, { useState, useMemo } from 'react';
+import React, { useCallback, useEffect, useState, useMemo } from 'react';
 import { useApp } from '../../context/AppContext';
 import {getResourceDisplayName} from '../../utils/resourceDisplay';
 import { 
@@ -12,21 +12,78 @@ import {
   BookOpen, 
   Calendar, 
   User,
-  Filter
+  Filter,
+  Trash2,
+  Pencil,
+  Users,
 } from 'lucide-react';
 import { TaskModal } from './TaskModal';
 import {TaskApprovalSwitch} from '../common/TaskApprovalSwitch';
 import {countTeacherOverdueTasks, getTeacherTaskDisplayStatus, isTeacherTaskOverdue} from '../../utils/teacherTaskStatus';
 import {isTaskIncludedInMetrics} from '../../utils/taskMetricEligibility';
+import {
+  getClassTaskAssignmentEditLockReason,
+  getTaskEditLockReason,
+} from '../../utils/taskAssignmentEditLock';
+import type {ClassTaskAssignment, DailyTask, StudyRecord} from '../../types';
 
 interface TeacherTasksViewProps {
   onSelectStudent?: (studentId: string) => void;
   initialFilter?: TeacherTasksFilter;
+  mode?: 'COMBINED' | 'GIVEN_ONLY';
 }
 
 type TeacherTasksFilter = 'ALL' | 'IN_PROGRESS' | 'DUE_TODAY' | 'UPCOMING' | 'OVERDUE' | 'PENDING_VERIFICATION' | 'REJECTED';
 
-export const TeacherTasksView: React.FC<TeacherTasksViewProps> = ({ onSelectStudent, initialFilter = 'ALL' }) => {
+function canDeletePlannedTask(task: DailyTask, isVerified: boolean, studyRecords: StudyRecord[]): boolean {
+  return !task.isCompleted
+    && !isVerified
+    && (task.status === undefined || task.status === 'PLANNED')
+    && !studyRecords.some((record) => record.dailyTaskId === task.id && record.isDeleted !== true);
+}
+
+function getTaskScopeLabel(task: DailyTask): string {
+  const labels = [
+    task.startPage !== undefined && task.endPage !== undefined
+      ? `Sayfa ${Math.min(task.startPage, task.endPage)}–${Math.max(task.startPage, task.endPage)}`
+      : '',
+    task.description || '',
+    task.targetQuestionCount ? `${task.targetQuestionCount} soru` : '',
+    task.targetDurationMinutes ? `${task.targetDurationMinutes} dk` : '',
+  ].filter(Boolean);
+  return labels.join(' · ') || 'Ödev';
+}
+
+export function groupTeacherTaskAssignments(
+  tasks: DailyTask[],
+  assignments: ClassTaskAssignment[],
+): {classAssignments: {assignment: ClassTaskAssignment; tasks: DailyTask[]}[]; individualTasks: DailyTask[]} {
+  const taskById = new Map(tasks.map((task) => [task.id, task]));
+  const taskMembershipCounts = new Map<string, number>();
+  assignments.forEach((assignment) => assignment.taskIds.forEach((id) =>
+    taskMembershipCounts.set(id, (taskMembershipCounts.get(id) ?? 0) + 1)
+  ));
+  const classAssignments = assignments.flatMap((assignment) => {
+    const assignedTasks = assignment.taskIds.map((id) => taskById.get(id));
+    const partIds = assignment.parts.flatMap((part) => part.taskIds);
+    if (new Set(assignment.taskIds).size !== assignment.taskIds.length
+      || assignment.taskIds.some((id) => taskMembershipCounts.get(id) !== 1)
+      || assignedTasks.some((task) => !task)
+      || new Set(partIds).size !== partIds.length
+      || partIds.length !== assignment.taskIds.length
+      || assignment.taskIds.some((id) => !partIds.includes(id))) return [];
+    const resolvedTasks = assignedTasks as DailyTask[];
+    if (new Set(resolvedTasks.map((task) => task.studentId)).size !== assignment.studentCount) return [];
+    return [{assignment, tasks: resolvedTasks}];
+  });
+  const groupedTaskIds = new Set(classAssignments.flatMap(({assignment}) => assignment.taskIds));
+  return {
+    classAssignments,
+    individualTasks: tasks.filter((task) => !groupedTaskIds.has(task.id)),
+  };
+}
+
+export const TeacherTasksView: React.FC<TeacherTasksViewProps> = ({ onSelectStudent, initialFilter = 'ALL', mode = 'COMBINED' }) => {
   const { 
     currentUser, 
     studentProfiles, 
@@ -36,9 +93,17 @@ export const TeacherTasksView: React.FC<TeacherTasksViewProps> = ({ onSelectStud
     getTaskRealization,
     setDailyTaskApproval,
     getTeacherStudents,
-    classes
+    classes,
+    deleteDailyTask,
+    listClassTaskAssignments,
+    deleteClassDailyTasks,
+    studyRecords,
   } = useApp();
 
+  const [classTaskAssignments, setClassTaskAssignments] = useState<ClassTaskAssignment[]>([]);
+  const [assignmentListStatus, setAssignmentListStatus] = useState<'idle' | 'loading' | 'loaded' | 'error'>('idle');
+  const [assignmentListError, setAssignmentListError] = useState('');
+  const [assignmentActionError, setAssignmentActionError] = useState('');
   // Filters state
   const [activeFilter, setActiveFilter] = useState<TeacherTasksFilter>(initialFilter);
   const [approvalFilter, setApprovalFilter] = useState('ALL');
@@ -48,6 +113,9 @@ export const TeacherTasksView: React.FC<TeacherTasksViewProps> = ({ onSelectStud
   // Modal states for Add & Edit
   const [isTaskModalOpen, setIsTaskModalOpen] = useState(false);
   const [targetStudentId, setTargetStudentId] = useState<string>('');
+  const [editingTask, setEditingTask] = useState<DailyTask | null>(null);
+  const [editingClassAssignment, setEditingClassAssignment] = useState<ClassTaskAssignment | null>(null);
+  const [deletingTaskIds, setDeletingTaskIds] = useState<Set<string>>(new Set());
 
   // Today reference date (matching mock platform timeline)
   const todayStr = getLocalToday();
@@ -159,29 +227,274 @@ export const TeacherTasksView: React.FC<TeacherTasksViewProps> = ({ onSelectStud
   }, [myTasks, activeFilter, approvalFilter, selectedStudentFilter, searchQuery, getTaskRealization, studentProfiles, users, resources, todayStr]);
 
   const handleOpenNewTask = () => {
+    setEditingTask(null);
+    setEditingClassAssignment(null);
     setTargetStudentId(selectedStudentFilter === 'ALL' ? '' : (
       myStudents.some((student) => student.id === selectedStudentFilter) ? selectedStudentFilter : ''
     ));
     setIsTaskModalOpen(true);
   };
 
+  const loadClassTaskAssignments = useCallback(async () => {
+    setAssignmentListStatus('loading');
+    setAssignmentListError('');
+    setClassTaskAssignments([]);
+    try {
+      setClassTaskAssignments(await listClassTaskAssignments());
+      setAssignmentListStatus('loaded');
+    } catch (error) {
+      setAssignmentListError(error instanceof Error ? error.message : 'Atama listesi yüklenemedi.');
+      setAssignmentListStatus('error');
+    }
+  }, [listClassTaskAssignments]);
+
+  useEffect(() => {
+    if (mode === 'GIVEN_ONLY' && assignmentListStatus === 'idle') {
+      void loadClassTaskAssignments();
+    }
+  }, [mode, assignmentListStatus, loadClassTaskAssignments]);
+
+  const {classAssignments: classAssignmentRows, individualTasks: individualAssignmentTasks} = useMemo(
+    () => groupTeacherTaskAssignments(myTasks, classTaskAssignments),
+    [classTaskAssignments, myTasks],
+  );
+
+  const handleDeleteGivenTask = async (task: DailyTask, targetName: string) => {
+    if (deletingTaskIds.has(task.id)) return;
+    if (!window.confirm(`${targetName} için verilen ödev silinecek. Etkilenecek öğrenci sayısı: 1. Devam edilsin mi?`)) return;
+    setAssignmentActionError('');
+    setDeletingTaskIds((previous) => new Set(previous).add(task.id));
+    try {
+      await deleteDailyTask(task.id);
+    } catch (error) {
+      setAssignmentActionError(error instanceof Error ? error.message : 'Ödev silinemedi.');
+    } finally {
+      setDeletingTaskIds((previous) => {
+        const next = new Set(previous);
+        next.delete(task.id);
+        return next;
+      });
+    }
+  };
+
+  const handleDeleteGivenClassAssignment = async (assignment: ClassTaskAssignment, className: string) => {
+    if (assignment.taskIds.some((id) => deletingTaskIds.has(id))) return;
+    if (!window.confirm(
+      `${className} sınıfındaki atama silinecek. Etkilenecek öğrenci sayısı: ${assignment.studentCount}; ödev kaydı: ${assignment.taskIds.length}. Devam edilsin mi?`,
+    )) return;
+    setAssignmentActionError('');
+    setDeletingTaskIds((previous) => new Set([...previous, ...assignment.taskIds]));
+    try {
+      await deleteClassDailyTasks(assignment.assignmentId);
+      await loadClassTaskAssignments();
+    } catch (error) {
+      setAssignmentActionError(error instanceof Error ? error.message : 'Sınıf ödev ataması silinemedi.');
+    } finally {
+      setDeletingTaskIds((previous) => {
+        const next = new Set(previous);
+        assignment.taskIds.forEach((id) => next.delete(id));
+        return next;
+      });
+    }
+  };
+
   return (
     <div className="space-y-6">
       {/* Top Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 bg-white p-6 rounded-2xl border border-slate-200 shadow-xs">
-        <div>
-          <h1 className="text-2xl font-bold text-slate-900 tracking-tight flex items-center gap-2.5">
-            <CheckCircle2 className="w-6 h-6 text-blue-600" />
-            Ödevlerim / Takip
-          </h1>
-          <p className="text-sm text-slate-600 mt-1">
-            Öğrencilerinize verdiğiniz tüm ödevleri tek ekranda izleyin, düzenleyin ve çalışmalarını doğrulayın.
-          </p>
+      {mode !== 'GIVEN_ONLY' && (
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 bg-white p-6 rounded-2xl border border-slate-200 shadow-xs">
+          <div>
+            <h1 className="text-2xl font-bold text-slate-900 tracking-tight flex items-center gap-2.5">
+              <CheckCircle2 className="w-6 h-6 text-blue-600" />
+              Ödevlerim / Takip
+            </h1>
+            <p className="text-sm text-slate-600 mt-1">
+              Öğrencilerinize verdiğiniz ödevleri takip edin ve tamamlanan çalışmaları onaylayın.
+            </p>
+          </div>
         </div>
+      )}
 
-
-      </div>
-
+      {mode === 'GIVEN_ONLY' ? (
+        <section aria-label="Ödevleri Yönet" className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+          <div className="p-4 border-b border-slate-100 flex items-center justify-between gap-3">
+            <div>
+              <h2 className="font-semibold text-slate-900">Ödevleri Yönet</h2>
+              <p className="text-xs text-slate-500 mt-1">Sınıf atamaları tek satırda; geçmişte bağlantısı doğrulanamayan ödevler öğrenci bazında listelenir.</p>
+            </div>
+            <button type="button" onClick={() => void loadClassTaskAssignments()} disabled={assignmentListStatus === 'loading'} className="text-xs font-semibold text-blue-700 disabled:opacity-50">
+              {assignmentListStatus === 'loading' ? 'Yükleniyor…' : 'Yenile'}
+            </button>
+          </div>
+          {assignmentListStatus === 'error' && (
+            <p role="alert" className="m-4 p-3 rounded-xl bg-rose-50 text-sm text-rose-800">{assignmentListError}</p>
+          )}
+          {assignmentActionError && (
+            <p role="alert" className="m-4 p-3 rounded-xl bg-rose-50 text-sm text-rose-800">{assignmentActionError}</p>
+          )}
+          {assignmentListStatus === 'loading' && (
+            <p role="status" className="p-8 text-center text-sm text-slate-500">Atamalar yükleniyor…</p>
+          )}
+          {assignmentListStatus === 'loaded' && classAssignmentRows.length === 0 && individualAssignmentTasks.length === 0 && (
+            <p className="p-8 text-center text-sm text-slate-500">Henüz yönetilebilir ödev ataması bulunmuyor.</p>
+          )}
+          {assignmentListStatus !== 'loading' && (classAssignmentRows.length > 0 || individualAssignmentTasks.length > 0) && (
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[860px] text-left text-sm">
+                <thead className="bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-600">
+                  <tr>
+                    <th className="px-4 py-3">Atama</th>
+                    <th className="px-4 py-3">Kaynak</th>
+                    <th className="px-4 py-3">Ödev kapsamı</th>
+                    <th className="px-4 py-3">Son tarih</th>
+                    <th className="px-4 py-3">Öğrenci sayısı</th>
+                    <th className="px-4 py-3 text-right">İşlemler</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {classAssignmentRows.map(({assignment, tasks}) => {
+                    const className = classes.find((item) => item.id === assignment.classId)?.name || assignment.classId;
+                    const resourcesForAssignment = Array.from(new Set(tasks.map((task) => task.resourceId).filter(Boolean)))
+                      .map((resourceId) => resources.find((resource) => resource.id === resourceId))
+                      .filter((resource): resource is NonNullable<typeof resource> => Boolean(resource));
+                    const scopeLabels = Array.from(new Set(assignment.parts.map((part) => {
+                      const currentTask = tasks.find((task) => task.id === part.taskIds[0]) ?? part.task;
+                      return getTaskScopeLabel(currentTask);
+                    })));
+                    const dueDates = Array.from(new Set(tasks.map((task) => task.dueDate || task.taskDate)));
+                    const canDelete = tasks.every((task) => {
+                      const realization = getTaskRealization(task.id);
+                      return canDeletePlannedTask(task, realization.verificationStatus === 'VERIFIED', studyRecords);
+                    });
+                    const editLockReason = getClassTaskAssignmentEditLockReason(tasks);
+                    return (
+                      <tr key={assignment.assignmentId} data-testid={`class-assignment-${assignment.assignmentId}`}>
+                        <td className="px-4 py-3">
+                          <div className="font-semibold text-slate-900">{className}</div>
+                          <div className="text-xs text-slate-500">Toplu sınıf ataması</div>
+                        </td>
+                        <td className="px-4 py-3">
+                          {resourcesForAssignment.length
+                            ? resourcesForAssignment.map((resource) => getResourceDisplayName(resource)).join(', ')
+                            : <span className="italic text-slate-400">Serbest Görev</span>}
+                        </td>
+                        <td className="px-4 py-3">{scopeLabels.join(' / ')}</td>
+                        <td className="px-4 py-3">{dueDates.join(', ')}</td>
+                        <td className="px-4 py-3">
+                          <span className="inline-flex items-center gap-1"><Users className="h-4 w-4" aria-hidden="true" />{assignment.studentCount}</span>
+                        </td>
+                        <td className="px-4 py-3">
+                          <div className="flex flex-col items-end gap-1">
+                            <div className="flex justify-end gap-2">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  const editAssignment: ClassTaskAssignment = {
+                                    ...assignment,
+                                    parts: assignment.parts.map((part) => ({
+                                      ...part,
+                                      task: tasks.find((task) => task.id === part.taskIds[0]) ?? part.task,
+                                    })),
+                                  };
+                                  const firstTask = editAssignment.parts[0]?.task;
+                                  if (!firstTask) return;
+                                  setEditingTask(firstTask);
+                                  setEditingClassAssignment(editAssignment);
+                                  setTargetStudentId(firstTask.studentId);
+                                  setIsTaskModalOpen(true);
+                                }}
+                                disabled={Boolean(editLockReason)}
+                                title={editLockReason}
+                                className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-medium text-slate-700 disabled:cursor-not-allowed disabled:opacity-50"
+                              >
+                                <Pencil className="h-3.5 w-3.5" aria-hidden="true" />Düzenle
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => void handleDeleteGivenClassAssignment(assignment, className)}
+                                disabled={!canDelete || assignment.taskIds.some((id) => deletingTaskIds.has(id))}
+                                title={!canDelete ? 'Yalnızca ilerleme kaydı olmayan, planlanmış ödevler silinebilir.' : undefined}
+                                className="inline-flex items-center gap-1 rounded-lg border border-rose-200 px-2.5 py-1.5 text-xs font-medium text-rose-700 disabled:cursor-not-allowed disabled:opacity-50"
+                              >
+                                <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                                {assignment.taskIds.some((id) => deletingTaskIds.has(id)) ? 'Siliniyor…' : 'Sil'}
+                              </button>
+                            </div>
+                            {editLockReason && (
+                              <p role="note" className="max-w-64 text-right text-[11px] text-amber-800">
+                                {editLockReason}
+                              </p>
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                  {individualAssignmentTasks.map((task) => {
+                    const studentProfile = studentProfiles.find((student) => student.id === task.studentId);
+                    const studentUser = users.find((user) => user.id === studentProfile?.userId);
+                    const studentClass = classes.find((classItem) => classItem.id === studentProfile?.classId);
+                    const resource = resources.find((item) => item.id === task.resourceId);
+                    const studentName = studentUser?.fullName || 'Öğrenci';
+                    const targetName = studentClass ? `${studentName} · ${studentClass.name}` : `${studentName} · Özel Öğrenci`;
+                    const realization = getTaskRealization(task.id);
+                    const canDelete = canDeletePlannedTask(task, realization.verificationStatus === 'VERIFIED', studyRecords);
+                    const editLockReason = getTaskEditLockReason(task);
+                    return (
+                      <tr key={task.id}>
+                        <td className="px-4 py-3">
+                          <div className="font-semibold text-slate-900">{studentName}</div>
+                          <div className="text-xs text-slate-500">{studentClass?.name || 'Özel Öğrenci'}</div>
+                        </td>
+                        <td className="px-4 py-3">{resource ? getResourceDisplayName(resource) : <span className="italic text-slate-400">Serbest Görev</span>}</td>
+                        <td className="px-4 py-3">{getTaskScopeLabel(task)}</td>
+                        <td className="px-4 py-3">{task.dueDate || task.taskDate}</td>
+                        <td className="px-4 py-3">1</td>
+                        <td className="px-4 py-3">
+                          <div className="flex flex-col items-end gap-1">
+                            <div className="flex justify-end gap-2">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setEditingTask(task);
+                                  setEditingClassAssignment(null);
+                                  setTargetStudentId(task.studentId);
+                                  setIsTaskModalOpen(true);
+                                }}
+                                disabled={Boolean(editLockReason)}
+                                title={editLockReason}
+                                className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-medium text-slate-700 disabled:cursor-not-allowed disabled:opacity-50"
+                              >
+                                <Pencil className="h-3.5 w-3.5" aria-hidden="true" />Düzenle
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => void handleDeleteGivenTask(task, targetName)}
+                                disabled={!canDelete || deletingTaskIds.has(task.id)}
+                                title={!canDelete ? 'Yalnızca ilerleme kaydı olmayan, planlanmış ödevler silinebilir.' : undefined}
+                                className="inline-flex items-center gap-1 rounded-lg border border-rose-200 px-2.5 py-1.5 text-xs font-medium text-rose-700 disabled:cursor-not-allowed disabled:opacity-50"
+                              >
+                                <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                                {deletingTaskIds.has(task.id) ? 'Siliniyor…' : 'Sil'}
+                              </button>
+                            </div>
+                            {editLockReason && (
+                              <p role="note" className="max-w-64 text-right text-[11px] text-amber-800">
+                                {editLockReason}
+                              </p>
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
+      ) : (
+        <>
       {/* Filter Tabs */}
       <div className="bg-white p-2 rounded-2xl border border-slate-200 shadow-xs flex flex-wrap gap-1.5">
         {[
@@ -537,15 +850,24 @@ export const TeacherTasksView: React.FC<TeacherTasksViewProps> = ({ onSelectStud
           </>
         )}
       </div>
+        </>
+      )}
 
       {/* Task Creation Modal */}
       {isTaskModalOpen && (
         <TaskModal
           isOpen={isTaskModalOpen}
-          onClose={() => setIsTaskModalOpen(false)}
+          onClose={() => {
+            const refreshAssignments = Boolean(editingClassAssignment) && mode === 'GIVEN_ONLY';
+            setIsTaskModalOpen(false);
+            setEditingTask(null);
+            setEditingClassAssignment(null);
+            if (refreshAssignments) void loadClassTaskAssignments();
+          }}
           selectedStudentId={targetStudentId}
           onStudentChange={setTargetStudentId}
-          editTask={null}
+          editTask={editingTask}
+          editClassAssignment={editingClassAssignment}
         />
       )}
     </div>

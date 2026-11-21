@@ -116,6 +116,10 @@ describe('teacher homework ordering', () => {
     };
 
     const html = renderToStaticMarkup(<TeacherTasksView />);
+    expect(html).toContain('Ödevlerim / Takip');
+    expect(html).toContain('Öğrencilerinize verdiğiniz ödevleri takip edin ve tamamlanan çalışmaları onaylayın.');
+    expect(html).not.toContain('role="tablist"');
+    expect(html).toContain('Onay durumu filtresi');
     expect(html).toContain('Yapılmadı');
     expect(html).toContain('Kontrol Bekliyor');
     expect(html.match(/role="switch"/g)).toHaveLength(4);
@@ -126,5 +130,36 @@ describe('teacher homework ordering', () => {
     expect(html).not.toContain('>Sil</button>');
     expect(html).toContain('class="lg:hidden divide-y divide-slate-100"');
     expect(html).toContain('class="hidden lg:block overflow-x-auto"');
+  });
+
+  it('renders given assignments separately without tracking or approval controls', () => {
+    const tasks: Array<Record<string, unknown>> = [];
+    state.value = {
+      currentUser: {id: 'teacher-user', role: 'TEACHER'},
+      dailyTasks: tasks,
+      studentProfiles: [],
+      users: [],
+      resources: [],
+      subjects: [],
+      getTeacherVisibleTasks: () => tasks,
+      getTaskRealization: () => ({verificationStatus: 'PENDING', actualQuestions: 0, actualMinutes: 0}),
+      setDailyTaskApproval: vi.fn(),
+      getTeacherStudents: () => [],
+      deleteDailyTask: vi.fn(),
+      listClassTaskAssignments: vi.fn().mockResolvedValue([]),
+      deleteClassDailyTasks: vi.fn(),
+      studyRecords: [],
+      classes: [],
+    };
+
+    const html = renderToStaticMarkup(<TeacherTasksView mode="GIVEN_ONLY" />);
+
+    expect(html).toContain('aria-label="Ödevleri Yönet"');
+    expect(html).toContain('<h2 class="font-semibold text-slate-900">Ödevleri Yönet</h2>');
+    expect(html).toContain('Yenile');
+    expect(html).not.toContain('role="tablist"');
+    expect(html).not.toContain('Ödevlerim / Takip');
+    expect(html).not.toContain('Onay Şalteri');
+    expect(html).not.toContain('Ödev Ver');
   });
 });

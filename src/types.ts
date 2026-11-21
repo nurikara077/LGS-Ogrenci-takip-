@@ -465,6 +465,8 @@ export interface TaskRevision {
 
 export interface DailyTask {
   id: string;
+  classAssignmentId?: string;
+  classAssignmentClassId?: string;
   weeklyPlanId?: string;
   studentId: string;
   teacherId: string;
@@ -499,6 +501,25 @@ export interface DailyTask {
   isDeleted?: boolean;
   deletedAt?: string;
   createdAt: string;
+}
+
+export interface ClassTaskAssignmentPart {
+  taskIds: string[];
+  task: DailyTask;
+}
+
+export interface ClassTaskAssignment {
+  assignmentId: string;
+  classId: string;
+  studentCount: number;
+  taskIds: string[];
+  parts: ClassTaskAssignmentPart[];
+  createdAt?: string;
+}
+
+export interface ClassTaskAssignmentPatch {
+  taskIds: string[];
+  updates: Partial<DailyTask>;
 }
 
 export interface TaskPageAssignmentLock {
