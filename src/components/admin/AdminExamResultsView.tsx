@@ -261,16 +261,15 @@ export const AdminExamResultsView: React.FC = () => {
         setNotice('Excel dosyasında analiz edilebilir sayfa bulunamadı.');
       }
     } catch (caught) {
-      setFile(null);
       setParsedExcelRows(null);
+      setExcelPreview(null);
       setExcelAnalysis(null);
       setExcelMapping(null);
       setExcelMappingIssues([]);
-      setTitle('');
-      setExamDate('');
+      // Seçilen dosyayı bağlam için koru, ancak aynı dosyanın yeniden seçilebilmesi için input değerini sıfırla.
       const input = document.getElementById('exam-results-file') as HTMLInputElement | null;
       if (input) input.value = '';
-      setError(caught instanceof Error ? caught.message : 'Excel dosyası analiz edilemedi.');
+      setError(caught instanceof Error ? caught.message : 'Excel dosyası analiz edilemedi. Dosya geçerliyse lütfen yeniden deneyin.');
     } finally {
       setParsingExcel(false);
     }
@@ -551,6 +550,7 @@ export const AdminExamResultsView: React.FC = () => {
             void handleFileChange(event.target.files?.[0] || null);
           }} required className="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
         </label>
+        {file && <p className="text-xs text-slate-600">Seçilen dosya: <span className="font-medium text-slate-900">{file.name}</span></p>}
         {parsingExcel && <p role="status" className="text-sm text-slate-600">Excel dosyası okunuyor…</p>}
         {busy && file?.name.toLowerCase().endsWith('.pdf') && !pdfPreview && <p role="status" className="text-sm text-slate-600">PDF okunuyor ve önizleme hazırlanıyor… Bu aşamada kalıcı kayıt oluşturulmaz.</p>}
         <div className="grid gap-3 sm:grid-cols-2">

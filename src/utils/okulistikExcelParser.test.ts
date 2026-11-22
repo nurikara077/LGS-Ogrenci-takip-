@@ -272,4 +272,30 @@ describe('parseOkulistikExcel', () => {
     expect(mapping?.subjects.math.detectedQuestionCount).toBe(20);
     expect(mapping?.subjects.social.detectedQuestionCount).toBe(10);
   });
+
+  it('analyzes and parses a valid synthetic workbook through the mapping flow used by the UI', async () => {
+    const buffer = await syntheticWorkbook({
+      examName: 'Deneme Sınavı',
+      examDate: '01.04.2027',
+    });
+    const analysis = await analyzeOkulistikExcel(buffer);
+    const sheet = analysis.sheets.find((candidate) => candidate.compatible);
+    expect(sheet?.suggestedMapping).toBeTruthy();
+
+    const parsed = await parseOkulistikExcelWithMapping(buffer, sheet!.suggestedMapping!);
+    expect(parsed.rows).toHaveLength(1);
+    expect(parsed.rows[0]?.studentNumber).toBe('0517');
+    expect(parsed.detectedExamName).toBe('Deneme Sınavı');
+    expect(parsed.detectedExamDate).toBe('2027-04-01');
+  });
+
+  it('reports unreadable or invalid xlsx files clearly instead of as a generic internal error', async () => {
+    const invalid = new Uint8Array([0, 1, 2, 3, 4, 5]).buffer;
+    await expect(analyzeOkulistikExcel(invalid)).rejects.toSatisfy((error: unknown) => {
+      expect(error).toBeInstanceOf(ExamExcelParsingError);
+      expect((error as Error).message).toMatch(/Excel dosyası okunamadı/);
+      expect((error as Error).message).not.toMatch(/beklenmeyen bir hata/);
+      return true;
+    });
+  });
 });

@@ -447,7 +447,11 @@ function parseWorksheet(worksheet: Worksheet, header: HeaderMap): ParsedExamExce
 async function loadWorkbook(data: ArrayBuffer): Promise<ExcelWorkbook> {
   const {Workbook} = await import('exceljs');
   const workbook = new Workbook();
-  await workbook.xlsx.load(data);
+  try {
+    await workbook.xlsx.load(data);
+  } catch {
+    throw new ExamExcelParsingError('Excel dosyası okunamadı. Dosyanın bozuk olmadığından ve geçerli bir .xlsx (Excel Çalışma Kitabı) olduğundan emin olun; farklı biçimde kaydedip yeniden deneyin.');
+  }
   return workbook;
 }
 
@@ -610,7 +614,7 @@ export async function analyzeOkulistikExcel(data: ArrayBuffer): Promise<ExamExce
     return {sheets, ...(selectedSheetName ? {selectedSheetName} : {}), issues};
   } catch (error) {
     if (error instanceof ExamExcelParsingError) throw error;
-    throw new ExamExcelParsingError('Excel dosyası güvenli biçimde okunamadı. Geçerli bir .xlsx dosyası seçip yeniden deneyin.');
+    throw new ExamExcelParsingError('Excel dosyası analiz edilirken beklenmeyen bir hata oluştu. Dosya geçerliyse lütfen tekrar deneyin veya farklı bir biçimde kaydedin.');
   }
 }
 
@@ -635,7 +639,7 @@ export async function parseOkulistikExcelWithMapping(
     };
   } catch (error) {
     if (error instanceof ExamExcelParsingError) throw error;
-    throw new ExamExcelParsingError('Excel dosyası güvenli biçimde okunamadı. Geçerli bir .xlsx dosyası seçip yeniden deneyin.');
+    throw new ExamExcelParsingError('Excel dosyası işlenirken beklenmeyen bir hata oluştu. Dosya geçerliyse lütfen tekrar deneyin veya farklı bir biçimde kaydedin.');
   }
 }
 
@@ -660,6 +664,6 @@ export async function parseOkulistikExcel(data: ArrayBuffer): Promise<ParsedOkul
     };
   } catch (error) {
     if (error instanceof ExamExcelParsingError) throw error;
-    throw new ExamExcelParsingError('Excel dosyası güvenli biçimde okunamadı. Geçerli bir .xlsx dosyası seçip yeniden deneyin.');
+    throw new ExamExcelParsingError('Excel dosyası işlenirken beklenmeyen bir hata oluştu. Dosya geçerliyse lütfen tekrar deneyin veya farklı bir biçimde kaydedin.');
   }
 }
