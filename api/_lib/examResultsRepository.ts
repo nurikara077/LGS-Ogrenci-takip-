@@ -1984,6 +1984,7 @@ function mapReviewRow(value: unknown): ExamResultReviewRow {
   }
   const result = mapExamResult({
     id: 'pending',
+    import_id: value.import_id,
     organization_id: value.organization_id,
     student_id: 'pending',
     title: value.title,

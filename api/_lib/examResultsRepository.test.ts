@@ -875,13 +875,42 @@ describe('exam result access and bulk PDF imports', () => {
                 message: "Could not find the 'corrected_by' column in the schema cache",
               },
             }
-            : {data: [], error: null}).then(resolve),
+            : {
+              data: [{
+                id: '00000000-0000-4000-8000-000000000010',
+                import_id: '00000000-0000-4000-8000-000000000001',
+                organization_id: 'staging-org',
+                title: 'Sentetik deneme',
+                exam_date: '2026-11-18',
+                student_label: 'Sentetik öğrenci',
+                subject_scores: [{
+                  subject_id: 'math',
+                  subject_name: 'Matematik',
+                  correct: 16,
+                  incorrect: 4,
+                }],
+                created_at: '2026-11-18T10:00:00.000Z',
+              }],
+              error: null,
+            }).then(resolve),
       };
       return builder;
     });
     getSupabaseServerClientMock.mockReturnValue({from});
 
-    await expect(listExamResultReviewRows('admin-user-1')).resolves.toEqual([]);
+    await expect(listExamResultReviewRows('admin-user-1')).resolves.toEqual([{
+      id: '00000000-0000-4000-8000-000000000010',
+      importId: '00000000-0000-4000-8000-000000000001',
+      title: 'Sentetik deneme',
+      examDate: '2026-11-18',
+      studentLabel: 'Sentetik öğrenci',
+      subjects: [{
+        subjectId: 'math',
+        subjectName: 'Matematik',
+        correct: 16,
+        incorrect: 4,
+      }],
+    }]);
     expect(from).toHaveBeenCalledWith('exam_result_import_rows');
     expect(selectedColumns).toHaveLength(2);
     expect(selectedColumns[0]).toContain('corrected_by');
