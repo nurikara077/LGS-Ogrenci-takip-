@@ -9,6 +9,7 @@ import {
   listExamResultReviewRows,
   listStudentExamResults,
   previewExamResultExcel,
+  previewExamResultPdf,
   processExamResultExcel,
   processExamResultPdf,
 } from './_lib/examResultsRepository.js';
@@ -33,6 +34,7 @@ type RequestBody = {
   examDate?: unknown;
   rows?: unknown;
   previewToken?: unknown;
+  pages?: unknown;
 };
 
 function parseBody(value: unknown): RequestBody | null {
@@ -96,6 +98,14 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             title: body.title,
             examDate: body.examDate,
             rows: body.rows,
+          });
+          return res.status(200).json({success: true, data: result});
+        }
+        if (body.action === 'preview-pdf') {
+          const result = await previewExamResultPdf(sessionId, {
+            title: body.title,
+            examDate: body.examDate,
+            pages: body.pages,
           });
           return res.status(200).json({success: true, data: result});
         }
