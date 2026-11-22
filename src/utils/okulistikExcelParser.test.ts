@@ -1,6 +1,11 @@
 import {Workbook} from 'exceljs';
 import {describe, expect, it} from 'vitest';
-import {ExamExcelParsingError, parseOkulistikExcel} from './okulistikExcelParser';
+import {
+  ExamExcelParsingError,
+  analyzeOkulistikExcel,
+  parseOkulistikExcel,
+  parseOkulistikExcelWithMapping,
+} from './okulistikExcelParser';
 
 const subjects = [
   'Türkçe',
@@ -186,5 +191,85 @@ describe('parseOkulistikExcel', () => {
         science: {correct: 17, incorrect: 3},
       },
     }]);
+  });
+
+  it('analyzes multiple visible sheets, reports ambiguity, and allows parsing with an explicit mapping', async () => {
+    const workbook = new Workbook();
+
+    const info = workbook.addWorksheet('Bilgi');
+    info.getCell('A1').value = 'Açıklama';
+
+    const sheetA = workbook.addWorksheet('LGS-1');
+    sheetA.getCell('A1').value = 'No'; sheetA.getCell('B1').value = 'Ad Soyad'; sheetA.getCell('C1').value = 'Sınıf';
+    sheetA.getCell('D1').value = 'Türkçe D'; sheetA.getCell('E1').value = 'Türkçe Y';
+    sheetA.getCell('F1').value = 'Sosyal D'; sheetA.getCell('G1').value = 'Sosyal Y';
+    sheetA.getCell('H1').value = 'Din D'; sheetA.getCell('I1').value = 'Din Y';
+    sheetA.getCell('J1').value = 'İngilizce D'; sheetA.getCell('K1').value = 'İngilizce Y';
+    sheetA.getCell('L1').value = 'Matematik D'; sheetA.getCell('M1').value = 'Matematik Y';
+    sheetA.getCell('N1').value = 'Fen D'; sheetA.getCell('O1').value = 'Fen Y';
+    sheetA.getCell('A2').value = 101; sheetA.getCell('B2').value = 'Öğrenci A'; sheetA.getCell('C2').value = '8-A';
+    [10,0,8,2,9,1,7,3,12,8,15,5].forEach((v, i) => { sheetA.getCell(2, 4 + i).value = v; });
+
+    const sheetB = workbook.addWorksheet('LGS-2');
+    sheetB.getCell('A1').value = 'No'; sheetB.getCell('B1').value = 'Ad Soyad'; sheetB.getCell('C1').value = 'Sınıf';
+    sheetB.getCell('D1').value = 'Türkçe D'; sheetB.getCell('E1').value = 'Türkçe Y';
+    sheetB.getCell('F1').value = 'Sosyal D'; sheetB.getCell('G1').value = 'Sosyal Y';
+    sheetB.getCell('H1').value = 'Din D'; sheetB.getCell('I1').value = 'Din Y';
+    sheetB.getCell('J1').value = 'İngilizce D'; sheetB.getCell('K1').value = 'İngilizce Y';
+    sheetB.getCell('L1').value = 'Matematik D'; sheetB.getCell('M1').value = 'Matematik Y';
+    sheetB.getCell('N1').value = 'Fen D'; sheetB.getCell('O1').value = 'Fen Y';
+    sheetB.getCell('A2').value = 202; sheetB.getCell('B2').value = 'Öğrenci B'; sheetB.getCell('C2').value = '8-B';
+    [11,1,7,3,8,2,6,4,13,7,14,6].forEach((v, i) => { sheetB.getCell(2, 4 + i).value = v; });
+
+    const buffer = await workbook.xlsx.writeBuffer();
+
+    const analysis = await analyzeOkulistikExcel(buffer);
+    expect(analysis.sheets.map((s) => s.sheetName)).toEqual(['Bilgi', 'LGS-1', 'LGS-2']);
+    expect(analysis.sheets.find((s) => s.sheetName === 'LGS-1')?.compatible).toBe(true);
+    expect(analysis.sheets.find((s) => s.sheetName === 'LGS-2')?.compatible).toBe(true);
+    expect(analysis.selectedSheetName).toBeUndefined();
+    expect(analysis.issues.join(' ')).toMatch(/Birden fazla sayfa/);
+
+    // default parse remains strict when ambiguous
+    await expect(parseOkulistikExcel(buffer)).rejects.toThrow(/Birden fazla Excel sayfası/);
+
+    // explicit mapping resolves ambiguity without guessing
+    const mapping = analysis.sheets.find((s) => s.sheetName === 'LGS-2')?.suggestedMapping;
+    expect(mapping).toBeTruthy();
+    const parsed = await parseOkulistikExcelWithMapping(buffer, mapping!);
+    expect(parsed.sheetName).toBe('LGS-2');
+    expect(parsed.rows).toHaveLength(1);
+    expect(parsed.rows[0]).toMatchObject({
+      rowNumber: 2,
+      studentNumber: '202',
+      studentName: 'Öğrenci B',
+      className: '8-B',
+      subjects: {
+        turkish: {correct: 11, incorrect: 1},
+        math: {correct: 13, incorrect: 7},
+        science: {correct: 14, incorrect: 6},
+      },
+    });
+  });
+
+  it('detects explicit question counts from headers in analysis metadata', async () => {
+    const workbook = new Workbook();
+    const worksheet = workbook.addWorksheet('Sonuçlar');
+    worksheet.getCell('A1').value = 'Öğrenci No'; worksheet.getCell('B1').value = 'Ad Soyad'; worksheet.getCell('C1').value = 'Sınıf';
+    worksheet.getCell('D1').value = 'Türkçe (20) D'; worksheet.getCell('E1').value = 'Türkçe (20) Y';
+    worksheet.getCell('F1').value = 'Sosyal (10) D'; worksheet.getCell('G1').value = 'Sosyal (10) Y';
+    worksheet.getCell('H1').value = 'Din (10) D'; worksheet.getCell('I1').value = 'Din (10) Y';
+    worksheet.getCell('J1').value = 'İngilizce (10) D'; worksheet.getCell('K1').value = 'İngilizce (10) Y';
+    worksheet.getCell('L1').value = 'Matematik (20) D'; worksheet.getCell('M1').value = 'Matematik (20) Y';
+    worksheet.getCell('N1').value = 'Fen (20) D'; worksheet.getCell('O1').value = 'Fen (20) Y';
+    worksheet.getCell('A2').value = 5; worksheet.getCell('B2').value = 'Öğrenci C'; worksheet.getCell('C2').value = '8-C';
+    [20,0,10,0,10,0,10,0,20,0,20,0].forEach((v, i) => { worksheet.getCell(2, 4 + i).value = v; });
+    const buffer = await workbook.xlsx.writeBuffer();
+
+    const analysis = await analyzeOkulistikExcel(buffer);
+    const mapping = analysis.sheets[0]?.suggestedMapping;
+    expect(mapping?.subjects.turkish.detectedQuestionCount).toBe(20);
+    expect(mapping?.subjects.math.detectedQuestionCount).toBe(20);
+    expect(mapping?.subjects.social.detectedQuestionCount).toBe(10);
   });
 });

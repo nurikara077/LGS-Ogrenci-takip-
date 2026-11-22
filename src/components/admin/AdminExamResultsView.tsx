@@ -1,5 +1,5 @@
 import React, {useEffect, useMemo, useState} from 'react';
-import {Check, FileSpreadsheet, FileText, Loader2, Upload} from 'lucide-react';
+import {AlertTriangle, Check, FileSpreadsheet, FileText, Loader2, Upload} from 'lucide-react';
 import {useApp} from '../../context/AppContext';
 import type {
   ExamResultExcelPreview,
@@ -10,7 +10,15 @@ import type {
   ParsedExamExcelRow,
 } from '../../types';
 import {extractExamPdfPagesInBrowser} from '../../utils/examPdfClient';
-import {parseOkulistikExcel} from '../../utils/okulistikExcelParser';
+import {
+  EXCEL_SUBJECT_KEYS,
+  analyzeOkulistikExcel,
+  parseOkulistikExcelWithMapping,
+  type ExamExcelAnalysis,
+  type ExamExcelColumnOption,
+  type ExamExcelMapping,
+  type ExamExcelSubjectColumnMapping,
+} from '../../utils/okulistikExcelParser';
 import {uploadPdfToSignedUrl} from './uploadPdfToSignedUrl';
 
 const MAX_IMPORT_BYTES = 20 * 1024 * 1024;
@@ -39,6 +47,9 @@ export const AdminExamResultsView: React.FC = () => {
   const [excelPreview, setExcelPreview] = useState<ExamResultExcelPreview | null>(null);
   const [pdfPreview, setPdfPreview] = useState<ExamResultPdfPreview | null>(null);
   const [pdfPreviewFileKey, setPdfPreviewFileKey] = useState<string | null>(null);
+  const [excelAnalysis, setExcelAnalysis] = useState<ExamExcelAnalysis | null>(null);
+  const [excelMapping, setExcelMapping] = useState<ExamExcelMapping | null>(null);
+  const [excelMappingIssues, setExcelMappingIssues] = useState<string[]>([]);
   const [reviewRows, setReviewRows] = useState<ExamResultReviewRow[]>([]);
   const [selectedStudents, setSelectedStudents] = useState<Record<string, string>>({});
   const [loadingReview, setLoadingReview] = useState(true);
@@ -104,6 +115,9 @@ export const AdminExamResultsView: React.FC = () => {
     setExcelPreview(null);
     setPdfPreview(null);
     setPdfPreviewFileKey(null);
+    setExcelAnalysis(null);
+    setExcelMapping(null);
+    setExcelMappingIssues([]);
     const input = document.getElementById('exam-results-file') as HTMLInputElement | null;
     if (input) input.value = '';
   };
@@ -123,12 +137,72 @@ export const AdminExamResultsView: React.FC = () => {
     setReviewRows(reviewPayload.data);
   };
 
+  const selectedExcelSheet = useMemo(() => {
+    if (!excelAnalysis || !excelMapping?.sheetName) return undefined;
+    return excelAnalysis.sheets.find((sheet) => sheet.sheetName === excelMapping.sheetName);
+  }, [excelAnalysis, excelMapping?.sheetName]);
+
+  const validateExcelMapping = (mapping: ExamExcelMapping | null): string[] => {
+    if (!mapping) return ['Excel sütun eşleştirmesi seçilmedi.'];
+    const issues: string[] = [];
+    if (!mapping.sheetName) issues.push('Lütfen kullanılacak çalışma sayfasını seçin.');
+    if (!mapping.studentNumberColumn) issues.push('Öğrenci numarası sütununu seçin.');
+    if (!mapping.studentNameColumn) issues.push('Öğrenci adı sütununu seçin.');
+    EXCEL_SUBJECT_KEYS.forEach((key) => {
+      const subject = mapping.subjects[key];
+      const hasCombined = typeof subject?.combined === 'number';
+      const hasSplit = typeof subject?.correct === 'number' && typeof subject?.incorrect === 'number';
+      if (!hasCombined && !hasSplit) {
+        const label = EXAM_SUBJECT_COLUMNS.find((item) => item.key === key)?.label || key;
+        issues.push(`${label} için doğru/yanlış sütunlarını seçin (ayrı D/Y veya birleşik D/Y).`);
+      }
+    });
+    if (issues.length === 0 && excelAnalysis && excelAnalysis.sheets.filter((s) => s.compatible).length > 1 && !excelAnalysis.selectedSheetName) {
+      // user must have explicitly chosen a sheet via mapping; keep mapping.sheetName as explicit choice
+    }
+    return issues;
+  };
+
+  const applyExcelSheetSelection = (sheetName: string) => {
+    if (!excelAnalysis) return;
+    const sheet = excelAnalysis.sheets.find((candidate) => candidate.sheetName === sheetName);
+    const suggested = sheet?.suggestedMapping
+      ? JSON.parse(JSON.stringify(sheet.suggestedMapping)) as ExamExcelMapping
+      : {
+          sheetName,
+          headerRow: 1,
+          headerHeight: 1,
+          studentNumberColumn: undefined,
+          studentNameColumn: undefined,
+          classNameColumn: undefined,
+          subjects: EXCEL_SUBJECT_KEYS.reduce((acc, key) => ({...acc, [key]: {}}), {} as Record<ExamSubjectKey, ExamExcelSubjectColumnMapping>),
+        } satisfies ExamExcelMapping;
+    setExcelMapping(suggested);
+    setExcelMappingIssues(validateExcelMapping(suggested));
+    setParsedExcelRows(null);
+    setExcelPreview(null);
+  };
+
+  const updateExcelMapping = (updater: (current: ExamExcelMapping) => ExamExcelMapping) => {
+    setExcelMapping((current) => {
+      if (!current) return current;
+      const next = updater(current);
+      setExcelMappingIssues(validateExcelMapping(next));
+      return next;
+    });
+    setParsedExcelRows(null);
+    setExcelPreview(null);
+  };
+
   const handleFileChange = async (selectedFile: File | null) => {
     setFile(selectedFile);
     setParsedExcelRows(null);
     setExcelPreview(null);
     setPdfPreview(null);
     setPdfPreviewFileKey(null);
+    setExcelAnalysis(null);
+    setExcelMapping(null);
+    setExcelMappingIssues([]);
     setError('');
     setNotice('');
     if (!selectedFile) return;
@@ -143,21 +217,60 @@ export const AdminExamResultsView: React.FC = () => {
 
     setParsingExcel(true);
     try {
-      const parsed = await parseOkulistikExcel(await selectedFile.arrayBuffer());
-      setParsedExcelRows(parsed.rows);
-      setTitle(parsed.detectedExamName ?? '');
-      setExamDate(parsed.detectedExamDate ?? '');
-      setNotice(parsed.detectedExamName || parsed.detectedExamDate
-        ? 'Excel dosyasındaki sınav bilgileri okundu. Gerekirse düzenleyip önizleyebilirsiniz.'
-        : 'Excel dosyasında sınav adı veya tarih bulunamadı. Alanları doldurup önizleyebilirsiniz.');
+      const buffer = await selectedFile.arrayBuffer();
+      const analysis = await analyzeOkulistikExcel(buffer);
+      setExcelAnalysis(analysis);
+      const preferredSheet = analysis.selectedSheetName
+        || analysis.sheets.find((sheet) => sheet.compatible)?.sheetName
+        || analysis.sheets[0]?.sheetName;
+      if (preferredSheet) {
+        const sheet = analysis.sheets.find((candidate) => candidate.sheetName === preferredSheet);
+        const suggested = sheet?.suggestedMapping
+          ? JSON.parse(JSON.stringify(sheet.suggestedMapping)) as ExamExcelMapping
+          : {
+              sheetName: preferredSheet,
+              headerRow: 1,
+              headerHeight: 1,
+              studentNumberColumn: undefined,
+              studentNameColumn: undefined,
+              classNameColumn: undefined,
+              subjects: EXCEL_SUBJECT_KEYS.reduce((acc, key) => ({...acc, [key]: {}}), {} as Record<ExamSubjectKey, ExamExcelSubjectColumnMapping>),
+            } satisfies ExamExcelMapping;
+        setExcelMapping(suggested);
+        setExcelMappingIssues(validateExcelMapping(suggested));
+
+        // Best-effort metadata detection only (no DB/Storage). Rows/preview are produced explicitly later.
+        if (sheet?.suggestedMapping && validateExcelMapping(suggested).length === 0) {
+          try {
+            const parsed = await parseOkulistikExcelWithMapping(buffer, suggested);
+            if (parsed.detectedExamName) setTitle(parsed.detectedExamName);
+            if (parsed.detectedExamDate) setExamDate(parsed.detectedExamDate);
+          } catch {
+            // Ignore: mapping may still need admin review; preview step will surface issues.
+          }
+        }
+
+        if (analysis.sheets.filter((sheet) => sheet.compatible).length > 1) {
+          setNotice('Birden fazla uygun çalışma sayfası algılandı. Lütfen kullanılacak sayfayı ve sütun eşleştirmesini kontrol edin; önizleme sırasında kalıcı kayıt oluşturulmaz.');
+        } else if (sheet?.compatible) {
+          setNotice('Excel dosyası analiz edildi ve sütun eşleştirmesi önerildi. Sınav bilgilerini ve eşleştirmeyi kontrol edip "Excel’i önizle" ile önizleme oluşturun; bu aşamada kalıcı kayıt oluşturulmaz.');
+        } else {
+          setNotice('Excel dosyası otomatik olarak tam algılanamadı. Lütfen sayfa ve sütun eşleştirmesini seçip önizleyin. Belirsiz alanlar tahmin edilmez.');
+        }
+      } else {
+        setNotice('Excel dosyasında analiz edilebilir sayfa bulunamadı.');
+      }
     } catch (caught) {
       setFile(null);
       setParsedExcelRows(null);
+      setExcelAnalysis(null);
+      setExcelMapping(null);
+      setExcelMappingIssues([]);
       setTitle('');
       setExamDate('');
       const input = document.getElementById('exam-results-file') as HTMLInputElement | null;
       if (input) input.value = '';
-      setError(caught instanceof Error ? caught.message : 'Excel dosyası okunamadı.');
+      setError(caught instanceof Error ? caught.message : 'Excel dosyası analiz edilemedi.');
     } finally {
       setParsingExcel(false);
     }
@@ -188,7 +301,32 @@ export const AdminExamResultsView: React.FC = () => {
           setError('Excel önizlemesi için deneme adı ve sınav tarihi gereklidir.');
           return;
         }
-        const rows = parsedExcelRows ?? (await parseOkulistikExcel(await file.arrayBuffer())).rows;
+        if (!excelAnalysis || !excelMapping) {
+          setError('Excel dosyası analiz edilmedi. Lütfen dosyayı yeniden seçin.');
+          return;
+        }
+        const mappingIssues = validateExcelMapping(excelMapping);
+        setExcelMappingIssues(mappingIssues);
+        if (mappingIssues.length > 0) {
+          setError('Excel önizlemesi için sütun eşleştirmesini tamamlayın. Belirsiz alanlar tahmin edilmez.');
+          return;
+        }
+
+        let parsedRows: ParsedExamExcelRow[];
+        try {
+          const parsed = await parseOkulistikExcelWithMapping(await file.arrayBuffer(), excelMapping);
+          parsedRows = parsed.rows;
+          // Keep admin-edited title/date; only fill empty fields from source if detected.
+          if (!title.trim() && parsed.detectedExamName) setTitle(parsed.detectedExamName);
+          if (!examDate && parsed.detectedExamDate) setExamDate(parsed.detectedExamDate);
+        } catch (caught) {
+          setParsedExcelRows(null);
+          setExcelPreview(null);
+          throw caught instanceof Error
+            ? caught
+            : new Error('Excel dosyası seçilen eşleştirmeyle okunamadı. Lütfen sütunları kontrol edin.');
+        }
+
         const previewRequest = await fetch('/api/exam-results', {
           method: 'POST',
           credentials: 'same-origin',
@@ -197,7 +335,7 @@ export const AdminExamResultsView: React.FC = () => {
             action: 'preview-excel',
             title: title.trim(),
             examDate,
-            rows,
+            rows: parsedRows,
           }),
         });
         const previewPayload = await previewRequest.json() as {
@@ -209,10 +347,10 @@ export const AdminExamResultsView: React.FC = () => {
           || !previewPayload.data?.previewToken || !Array.isArray(previewPayload.data.rows)) {
           throw new Error(responseError(previewPayload, 'Excel önizlemesi oluşturulamadı.'));
         }
-        setParsedExcelRows(rows);
+        setParsedExcelRows(parsedRows);
         setExcelPreview(previewPayload.data);
         setPdfPreview(null);
-        setNotice('Excel önizlemesi hazır. Sınav adı, tarih ve öğrenci eşleşmelerini kontrol edip kaydedin. Bu aşamada kalıcı kayıt oluşturulmaz.');
+        setNotice('Excel önizlemesi hazır. Sınav adı, tarih, sütun eşleştirmesi ve öğrenci eşleşmelerini kontrol edip kaydedin. Bu aşamada kalıcı kayıt oluşturulmaz.');
         return;
       }
 
@@ -435,6 +573,194 @@ export const AdminExamResultsView: React.FC = () => {
             }} className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2" />
           </label>
         </div>
+
+        {file?.name.toLowerCase().endsWith('.xlsx') && excelAnalysis && excelMapping && (
+          <section className="space-y-4 rounded-xl border border-slate-200 bg-slate-50 p-4" aria-labelledby="excel-mapping-heading">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h3 id="excel-mapping-heading" className="font-semibold text-slate-900">Excel sütun eşleştirme (önizleme öncesi)</h3>
+                <p className="mt-1 text-xs text-slate-600">Sayfa ve sütunları kontrol edin. Belirsiz/eksik alanlar tahmin edilmez; çözülmeyen alanlar önizleme/kayıt öncesi düzeltilmelidir. Bu adım veritabanına veya Storage’a yazmaz.</p>
+              </div>
+              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" aria-hidden="true" />
+            </div>
+
+            {(excelAnalysis.issues.length > 0 || selectedExcelSheet?.warnings?.length) && (
+              <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+                <ul className="list-disc space-y-1 pl-5">
+                  {excelAnalysis.issues.map((issue) => <li key={issue}>{issue}</li>)}
+                  {(selectedExcelSheet?.warnings || []).map((warning) => <li key={warning}>{warning}</li>)}
+                </ul>
+              </div>
+            )}
+
+            <div className="grid gap-3 sm:grid-cols-2">
+              <label className="text-sm font-medium text-slate-700">
+                Çalışma sayfası
+                <select
+                  value={excelMapping.sheetName}
+                  onChange={(event) => applyExcelSheetSelection(event.target.value)}
+                  className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2"
+                >
+                  {excelAnalysis.sheets.map((sheet) => (
+                    <option key={sheet.sheetName} value={sheet.sheetName}>
+                      {sheet.sheetName}{sheet.compatible ? '' : ' (manuel eşleştirme gerekebilir)'}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <p className="self-end text-xs text-slate-500">Sınav adı ve tarih form alanlarından doğrulanır/düzenlenir. Birden fazla uygun sayfa varsa seçim zorunludur.</p>
+            </div>
+
+            <div className="grid gap-3 sm:grid-cols-3">
+              {([
+                ['studentNumberColumn', 'Öğrenci numarası sütunu'],
+                ['studentNameColumn', 'Öğrenci adı sütunu'],
+                ['classNameColumn', 'Sınıf sütunu (isteğe bağlı)'],
+              ] as const).map(([field, label]) => (
+                <label key={field} className="text-sm font-medium text-slate-700">
+                  {label}
+                  <select
+                    value={excelMapping[field] ?? ''}
+                    onChange={(event) => {
+                      const value = event.target.value ? Number(event.target.value) : undefined;
+                      updateExcelMapping((current) => ({...current, [field]: value}));
+                    }}
+                    className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2"
+                  >
+                    <option value="">Seçin</option>
+                    {(selectedExcelSheet?.columnOptions || []).map((option) => (
+                      <option key={option.column} value={option.column}>{option.column}. {option.label}</option>
+                    ))}
+                  </select>
+                </label>
+              ))}
+            </div>
+
+            <div className="space-y-3">
+              <h4 className="text-sm font-semibold text-slate-900">Ders ve doğru/yanlış sütunları</h4>
+              <p className="text-xs text-slate-600">Her ders için ayrı D/Y sütunlarını veya birleşik D/Y sütununu seçin. Başlıkta açık soru sayısı varsa bilgi amaçlı gösterilir; tahmin edilmez. Kayıt, mevcut sistemle uyumlu ders eşleştirmesiyle yapılır.</p>
+              <div className="grid gap-3 lg:grid-cols-2">
+                {EXAM_SUBJECT_COLUMNS.map(({key, label}) => {
+                  const subject = excelMapping.subjects[key] || {};
+                  const mode: 'split' | 'combined' = typeof subject.combined === 'number' && typeof subject.correct !== 'number' && typeof subject.incorrect !== 'number'
+                    ? 'combined' : 'split';
+                  const options = selectedExcelSheet?.columnOptions || [];
+                  return (
+                    <div key={key} className="rounded-lg border border-slate-200 bg-white p-3">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <p className="text-sm font-semibold text-slate-900">{label}</p>
+                        {subject.detectedQuestionCount ? (
+                          <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-700">Algılanan soru sayısı: {subject.detectedQuestionCount}</span>
+                        ) : (
+                          <span className="rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-700">Soru sayısı başlıkta açık değil</span>
+                        )}
+                      </div>
+                      <label className="mt-2 block text-xs font-medium text-slate-700">
+                        Alan biçimi
+                        <select
+                          value={mode}
+                          onChange={(event) => {
+                            const nextMode = event.target.value as 'split' | 'combined';
+                            updateExcelMapping((current) => ({
+                              ...current,
+                              subjects: {
+                                ...current.subjects,
+                                [key]: nextMode === 'combined'
+                                  ? {combined: current.subjects[key]?.combined, detectedQuestionCount: current.subjects[key]?.detectedQuestionCount}
+                                  : {correct: current.subjects[key]?.correct, incorrect: current.subjects[key]?.incorrect, detectedQuestionCount: current.subjects[key]?.detectedQuestionCount},
+                              },
+                            }));
+                          }}
+                          className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-sm"
+                        >
+                          <option value="split">Ayrı Doğru / Yanlış sütunları</option>
+                          <option value="combined">Birleşik D/Y sütunu</option>
+                        </select>
+                      </label>
+                      <div className="mt-2 grid gap-2 sm:grid-cols-2">
+                        {mode === 'combined' ? (
+                          <label className="text-xs font-medium text-slate-700 sm:col-span-2">
+                            Birleşik D/Y sütunu
+                            <select
+                              value={subject.combined ?? ''}
+                              onChange={(event) => {
+                                const value = event.target.value ? Number(event.target.value) : undefined;
+                                updateExcelMapping((current) => ({
+                                  ...current,
+                                  subjects: {
+                                    ...current.subjects,
+                                    [key]: {combined: value, detectedQuestionCount: current.subjects[key]?.detectedQuestionCount},
+                                  },
+                                }));
+                              }}
+                              className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-sm"
+                            >
+                              <option value="">Seçin</option>
+                              {options.map((option) => <option key={option.column} value={option.column}>{option.column}. {option.label}</option>)}
+                            </select>
+                          </label>
+                        ) : (
+                          <>
+                            <label className="text-xs font-medium text-slate-700">
+                              Doğru sütunu
+                              <select
+                                value={subject.correct ?? ''}
+                                onChange={(event) => {
+                                  const value = event.target.value ? Number(event.target.value) : undefined;
+                                  updateExcelMapping((current) => ({
+                                    ...current,
+                                    subjects: {
+                                      ...current.subjects,
+                                      [key]: {...current.subjects[key], correct: value, combined: undefined},
+                                    },
+                                  }));
+                                }}
+                                className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-sm"
+                              >
+                                <option value="">Seçin</option>
+                                {options.map((option) => <option key={option.column} value={option.column}>{option.column}. {option.label}</option>)}
+                              </select>
+                            </label>
+                            <label className="text-xs font-medium text-slate-700">
+                              Yanlış sütunu
+                              <select
+                                value={subject.incorrect ?? ''}
+                                onChange={(event) => {
+                                  const value = event.target.value ? Number(event.target.value) : undefined;
+                                  updateExcelMapping((current) => ({
+                                    ...current,
+                                    subjects: {
+                                      ...current.subjects,
+                                      [key]: {...current.subjects[key], incorrect: value, combined: undefined},
+                                    },
+                                  }));
+                                }}
+                                className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-sm"
+                              >
+                                <option value="">Seçin</option>
+                                {options.map((option) => <option key={option.column} value={option.column}>{option.column}. {option.label}</option>)}
+                              </select>
+                            </label>
+                          </>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+
+            {excelMappingIssues.length > 0 && (
+              <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+                <p className="font-medium">Önizleme öncesi çözülmesi gereken alanlar (tahmin edilmez):</p>
+                <ul className="mt-1 list-disc space-y-1 pl-5">
+                  {excelMappingIssues.map((issue) => <li key={issue}>{issue}</li>)}
+                </ul>
+              </div>
+            )}
+          </section>
+        )}
+
         <button type="submit" disabled={busy || parsingExcel || !file} className="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">
           {busy ? <><Loader2 className="h-4 w-4 animate-spin" /> İşleniyor…</> : file?.name.toLowerCase().endsWith('.xlsx')
             ? <><FileSpreadsheet className="h-4 w-4" /> Excel’i önizle</>
