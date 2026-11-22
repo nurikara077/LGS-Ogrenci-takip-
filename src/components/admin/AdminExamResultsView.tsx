@@ -96,6 +96,13 @@ export const AdminExamResultsView: React.FC = () => {
 
   if (currentUser.role !== 'INSTITUTE_ADMIN') return null;
 
+  const activePreview = excelPreview ?? pdfPreview;
+  const effectiveExamName = title.trim() || pdfPreview?.detectedExamName || '';
+  const effectiveExamDate = examDate || pdfPreview?.detectedExamDate || '';
+  const examNameMissingForSave = !effectiveExamName;
+  const examDateMissingForSave = !effectiveExamDate;
+  const previewMetadataReady = !examNameMissingForSave && !examDateMissingForSave;
+
   const clearImportForm = () => {
     setTitle('');
     setExamDate('');
@@ -147,9 +154,12 @@ export const AdminExamResultsView: React.FC = () => {
       setParsedExcelRows(parsed.rows);
       setTitle(parsed.detectedExamName ?? '');
       setExamDate(parsed.detectedExamDate ?? '');
-      setNotice(parsed.detectedExamName || parsed.detectedExamDate
-        ? 'Excel dosyasındaki sınav bilgileri okundu. Gerekirse düzenleyip önizleyebilirsiniz.'
-        : 'Excel dosyasında sınav adı veya tarih bulunamadı. Alanları doldurup önizleyebilirsiniz.');
+      const missing: string[] = [];
+      if (!parsed.detectedExamName) missing.push('sınav adı');
+      if (!parsed.detectedExamDate) missing.push('sınav tarihi');
+      setNotice(missing.length
+        ? `Excel dosyası okundu ancak ${missing.join(' ve ')} algılanamadı. Kaydetmeden önce bu alanları düzenleyip yeniden önizleyin.`
+        : 'Excel dosyasındaki sınav bilgileri okundu. Gerekirse düzenleyip önizleyebilirsiniz.');
     } catch (caught) {
       setFile(null);
       setParsedExcelRows(null);
@@ -240,9 +250,16 @@ export const AdminExamResultsView: React.FC = () => {
       const preview = previewPayload.data;
       setPdfPreview(preview);
       setPdfPreviewFileKey(pdfFileKey(file));
+      const nextTitle = title.trim() || preview.detectedExamName || '';
+      const nextExamDate = examDate || preview.detectedExamDate || '';
       if (!title.trim() && preview.detectedExamName) setTitle(preview.detectedExamName);
       if (!examDate && preview.detectedExamDate) setExamDate(preview.detectedExamDate);
-      setNotice('PDF önizlemesi hazır. Hiçbir dosya Storage’a yüklenmedi ve veritabanına kayıt oluşturulmadı. Sonuçları kontrol edip açık onayla kaydedebilirsiniz.');
+      const missing: string[] = [];
+      if (!nextTitle.trim()) missing.push('sınav adı');
+      if (!nextExamDate) missing.push('sınav tarihi');
+      setNotice(missing.length
+        ? `PDF önizlemesi hazır. Hiçbir dosya Storage’a yüklenmedi ve veritabanına kayıt oluşturulmadı. ${missing.join(' ve ')} algılanamadı; kaydetmeden önce ilgili alanları düzenleyip kontrol edin.`
+        : 'PDF önizlemesi hazır. Hiçbir dosya Storage’a yüklenmedi ve veritabanına kayıt oluşturulmadı. Sonuçları kontrol edip açık onayla kaydedebilirsiniz.');
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'Dosya önizlemesi oluşturulamadı.');
     } finally {
@@ -423,7 +440,8 @@ export const AdminExamResultsView: React.FC = () => {
               setExcelPreview(null);
               setPdfPreview(null);
               setPdfPreviewFileKey(null);
-            }} maxLength={120} className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2" placeholder="PDF/Excel’den algılanabilir veya siz girebilirsiniz" />
+            }} maxLength={120} className={`mt-1 w-full rounded-lg border px-3 py-2 ${activePreview && examNameMissingForSave ? 'border-amber-400 bg-amber-50' : 'border-slate-300'}`} placeholder="PDF/Excel’den algılanabilir veya siz girebilirsiniz" />
+            {activePreview && examNameMissingForSave && <span className="mt-1 block text-xs font-medium text-amber-700">Sınav adı algılanamadı. Kaydetmeden önce bu alanı düzenleyin; önizleme bu aşamada kalıcı kayıt oluşturmaz.</span>}
           </label>
           <label className="text-sm font-medium text-slate-700">
             Sınav tarihi
@@ -432,7 +450,8 @@ export const AdminExamResultsView: React.FC = () => {
               setExcelPreview(null);
               setPdfPreview(null);
               setPdfPreviewFileKey(null);
-            }} className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2" />
+            }} className={`mt-1 w-full rounded-lg border px-3 py-2 ${activePreview && examDateMissingForSave ? 'border-amber-400 bg-amber-50' : 'border-slate-300'}`} />
+            {activePreview && examDateMissingForSave && <span className="mt-1 block text-xs font-medium text-amber-700">Sınav tarihi algılanamadı veya seçilmedi. Kaydetmeden önce tarih girin.</span>}
           </label>
         </div>
         <button type="submit" disabled={busy || parsingExcel || !file} className="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">
@@ -450,8 +469,8 @@ export const AdminExamResultsView: React.FC = () => {
               <FileSpreadsheet className="h-4 w-4" /> Excel içeriği ve eşleştirme önizlemesi
             </h2>
             <div className="mt-2 grid gap-2 text-sm text-slate-700 sm:grid-cols-2">
-              <p><span className="font-medium text-slate-900">Sınav adı:</span> {title.trim() || '—'}</p>
-              <p><span className="font-medium text-slate-900">Sınav tarihi:</span> {examDate ? new Date(`${examDate}T00:00:00`).toLocaleDateString('tr-TR') : '—'}</p>
+              <p><span className="font-medium text-slate-900">Sınav adı:</span> {effectiveExamName || <span className="font-medium text-amber-700">Algılanamadı — kaydetmeden önce girin</span>}</p>
+              <p><span className="font-medium text-slate-900">Sınav tarihi:</span> {effectiveExamDate ? new Date(`${effectiveExamDate}T00:00:00`).toLocaleDateString('tr-TR') : <span className="font-medium text-amber-700">Algılanamadı — seçin</span>}</p>
             </div>
             <p className="mt-1 text-sm text-slate-600">
               {excelPreview.rows.length} öğrenci · {excelPreview.matchedCount} eşleşti · {excelPreview.pendingCount} yönetici incelemesi bekliyor
@@ -492,9 +511,10 @@ export const AdminExamResultsView: React.FC = () => {
               </tbody>
             </table>
           </div>
-          <button type="button" onClick={() => void saveExcelPreview()} disabled={busy} className="inline-flex items-center gap-2 rounded-lg bg-emerald-700 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">
+          <button type="button" onClick={() => void saveExcelPreview()} disabled={busy || !previewMetadataReady} className="inline-flex items-center gap-2 rounded-lg bg-emerald-700 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">
             {busy ? <><Loader2 className="h-4 w-4 animate-spin" /> Kaydediliyor…</> : <><Check className="h-4 w-4" /> Önizlemeyi doğrula ve kaydet</>}
           </button>
+          {!previewMetadataReady && <p className="text-xs font-medium text-amber-700">Kaydetmeden önce sınav adı ve tarihini düzenleyin. Bu alanlar değişirse güvenlik için yeniden önizleme gerekir.</p>}
           <p className="text-xs text-slate-500">Bu buton, önizlenen Excel sonuçlarını kalıcı olarak kaydeder; eşleşmeyen öğrenciler yönetici onayı kuyruğuna düşer.</p>
         </section>
       )}
@@ -506,8 +526,8 @@ export const AdminExamResultsView: React.FC = () => {
               <FileText className="h-4 w-4" /> PDF içeriği ve eşleştirme önizlemesi
             </h2>
             <div className="mt-2 grid gap-2 text-sm text-slate-700 sm:grid-cols-2">
-              <p><span className="font-medium text-slate-900">Sınav adı:</span> {title.trim() || pdfPreview.detectedExamName || '—'}</p>
-              <p><span className="font-medium text-slate-900">Sınav tarihi:</span> {(examDate || pdfPreview.detectedExamDate) ? new Date(`${examDate || pdfPreview.detectedExamDate}T00:00:00`).toLocaleDateString('tr-TR') : '—'}</p>
+              <p><span className="font-medium text-slate-900">Sınav adı:</span> {effectiveExamName || <span className="font-medium text-amber-700">Algılanamadı — kaydetmeden önce girin</span>}</p>
+              <p><span className="font-medium text-slate-900">Sınav tarihi:</span> {effectiveExamDate ? new Date(`${effectiveExamDate}T00:00:00`).toLocaleDateString('tr-TR') : <span className="font-medium text-amber-700">Algılanamadı — seçin</span>}</p>
             </div>
             <p className="mt-1 text-sm text-slate-600">
               {pdfPreview.rows.length} öğrenci · {pdfPreview.matchedCount} eşleşti · {pdfPreview.pendingCount} yönetici incelemesi bekliyor
@@ -547,11 +567,12 @@ export const AdminExamResultsView: React.FC = () => {
             </table>
           </div>
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-            <button type="button" onClick={() => void confirmAndSavePdf()} disabled={busy || !file} className="inline-flex items-center gap-2 rounded-lg bg-emerald-700 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">
+            <button type="button" onClick={() => void confirmAndSavePdf()} disabled={busy || !file || !previewMetadataReady} className="inline-flex items-center gap-2 rounded-lg bg-emerald-700 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">
               {busy ? <><Loader2 className="h-4 w-4 animate-spin" /> Kaydediliyor…</> : <><Check className="h-4 w-4" /> Kontrol et ve kaydet</>}
             </button>
             <p className="text-xs text-slate-600">Bu ayrı onay adımı, PDF’i sunucuya yükleyip yeniden doğrulayarak kalıcı içe aktarma başlatır. Önizleme sonuçlarına körü körüne güvenilmez; kaydetme sırasında sunucu dosyayı tekrar işler ve mükerrer kayıtları kontrol eder.</p>
           </div>
+          {!previewMetadataReady && <p className="text-xs font-medium text-amber-700">Sınav adı ve tarihi kaydetmeden önce doğrulanmalı/düzenlenmelidir. Eksik alanlar tamamlanınca önizlemeyi yeniden oluşturun.</p>}
         </section>
       )}
 
