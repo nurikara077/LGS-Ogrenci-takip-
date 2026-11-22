@@ -132,4 +132,59 @@ describe('parseOkulistikExcel', () => {
     await expect(parseOkulistikExcel(new TextEncoder().encode('not a workbook').buffer))
       .rejects.toBeInstanceOf(ExamExcelParsingError);
   });
+
+  it('accepts common header label variants and column order while keeping the same six-subject result model', async () => {
+    const workbook = new Workbook();
+    const worksheet = workbook.addWorksheet('Rapor');
+
+    // Identity columns in a different order and with label variants.
+    worksheet.getCell('A1').value = 'Ad Soyad';
+    worksheet.getCell('B1').value = 'Şube';
+    worksheet.getCell('C1').value = 'Okul No';
+
+    // Subjects in a different order, mixed D/Y and combined formats.
+    worksheet.getCell('D1').value = 'Matematik D';
+    worksheet.getCell('E1').value = 'Matematik Y';
+    worksheet.getCell('F1').value = 'Fen Bilimleri D/Y';
+    worksheet.getCell('G1').value = 'Türkçe D';
+    worksheet.getCell('H1').value = 'Türkçe Y';
+    worksheet.getCell('I1').value = 'Sosyal Bilgiler D';
+    worksheet.getCell('J1').value = 'Sosyal Bilgiler Y';
+    worksheet.getCell('K1').value = 'Din Kültürü D';
+    worksheet.getCell('L1').value = 'Din Kültürü Y';
+    worksheet.getCell('M1').value = 'İngilizce D/Y';
+
+    worksheet.getCell('A2').value = 'Deneme Öğrenci';
+    worksheet.getCell('B2').value = '8-B';
+    worksheet.getCell('C2').value = 42;
+    worksheet.getCell('C2').numFmt = '000';
+    worksheet.getCell('D2').value = 18;
+    worksheet.getCell('E2').value = 2;
+    worksheet.getCell('F2').value = '17/3';
+    worksheet.getCell('G2').value = 19;
+    worksheet.getCell('H2').value = 1;
+    worksheet.getCell('I2').value = 9;
+    worksheet.getCell('J2').value = 1;
+    worksheet.getCell('K2').value = 10;
+    worksheet.getCell('L2').value = 0;
+    worksheet.getCell('M2').value = '8-2';
+
+    const buffer = await workbook.xlsx.writeBuffer();
+    const parsed = await parseOkulistikExcel(buffer);
+
+    expect(parsed.rows).toEqual([{
+      rowNumber: 2,
+      studentNumber: '042',
+      studentName: 'Deneme Öğrenci',
+      className: '8-B',
+      subjects: {
+        turkish: {correct: 19, incorrect: 1},
+        social: {correct: 9, incorrect: 1},
+        religion: {correct: 10, incorrect: 0},
+        english: {correct: 8, incorrect: 2},
+        math: {correct: 18, incorrect: 2},
+        science: {correct: 17, incorrect: 3},
+      },
+    }]);
+  });
 });

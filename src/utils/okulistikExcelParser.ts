@@ -166,18 +166,19 @@ function detectExamMetadata(worksheet: Worksheet, headerRow: number): {detectedE
 function headerRole(value: string): HeaderRole | undefined {
   if (/(?:^|\s)(?:ogrenci|ogr)\s*(?:no|numara|numarasi)(?:\s|$)/.test(value)
     || /(?:^|\s)okul\s*(?:no|numara|numarasi)(?:\s|$)/.test(value)
-    || /(?:^|\s)student\s*(?:no|number)(?:\s|$)/.test(value)) return 'studentNumber';
-  if (/(?:ogrenci\s*)?(?:adi\s*soyadi|ad\s*soyad)(?:\s|$)/.test(value)
+    || /(?:^|\s)student\s*(?:no|number|id)(?:\s|$)/.test(value)) return 'studentNumber';
+  if (/(?:ogrenci\s*)?(?:adi\s*soyadi|ad\s*soyad|isim\s*soyisim)(?:\s|$)/.test(value)
+    || /(?:^|\s)ogrenci\s*(?:adi|ismi)(?:\s|$)/.test(value)
     || /(?:^|\s)(?:full\s*)?name(?:\s|$)/.test(value)
     || /student\s*name/.test(value)) return 'studentName';
-  if (/(?:^|\s)(?:sinif|class)(?:\s|$)/.test(value)) return 'className';
+  if (/(?:^|\s)(?:sinif|sinifi|sube|subesi|class|branch)(?:\s|$)/.test(value)) return 'className';
   return undefined;
 }
 
 function scoreKind(value: string): 'correct' | 'incorrect' | 'combined' | undefined {
-  const tokens = value.split(' ');
-  const correct = tokens.some((token) => ['dogru', 'dog', 'd'].includes(token));
-  const incorrect = tokens.some((token) => ['yanlis', 'yanl', 'y'].includes(token));
+  const tokens = value.split(' ').filter(Boolean);
+  const correct = tokens.some((token) => ['dogru', 'dog', 'd', 'correct', 'true'].includes(token));
+  const incorrect = tokens.some((token) => ['yanlis', 'yanl', 'y', 'incorrect', 'false'].includes(token));
   if (correct && incorrect) return 'combined';
   if (correct) return 'correct';
   if (incorrect) return 'incorrect';
@@ -211,32 +212,40 @@ function findHeader(worksheet: Worksheet): HeaderMap | undefined {
       for (let column = 1; column <= worksheet.columnCount; column += 1) {
         const header = cellHeader(worksheet, startRow, height, column);
         if (!header) continue;
+        const kind = scoreKind(header);
+        const subjectKey = getExamSubjectKey('', header);
+
+        // Prefer subject score columns over identity labels when a subject+kind is recognized.
+        if (subjectKey && kind) {
+          const current = subjects[subjectKey];
+          if (kind === 'combined') {
+            if (current.combined !== undefined || current.correct !== undefined || current.incorrect !== undefined) {
+              invalid = true;
+            }
+            current.combined = column;
+          } else {
+            if (current.combined !== undefined || current[kind] !== undefined) invalid = true;
+            current[kind] = column;
+          }
+          continue;
+        }
+
         const role = headerRole(header);
         if (role) {
           if (role === 'studentNumber') {
             if (studentNumber !== undefined) invalid = true;
             studentNumber = column;
           } else if (role === 'studentName') {
+            // "Öğrenci" tek başına hem no hem ad için kullanılabildiğinden, no henüz yoksa
+            // ve başlık salt "ogrenci"/"student" ise ad olarak alma.
+            const isGenericStudent = /^(?:ogrenci|student)$/.test(header);
+            if (isGenericStudent && studentNumber === undefined) continue;
             if (studentName !== undefined) invalid = true;
             studentName = column;
           } else {
             if (className !== undefined) invalid = true;
             className = column;
           }
-        }
-
-        const subjectKey = getExamSubjectKey('', header);
-        const kind = scoreKind(header);
-        if (!subjectKey || !kind) continue;
-        const current = subjects[subjectKey];
-        if (kind === 'combined') {
-          if (current.combined !== undefined || current.correct !== undefined || current.incorrect !== undefined) {
-            invalid = true;
-          }
-          current.combined = column;
-        } else {
-          if (current.combined !== undefined || current[kind] !== undefined) invalid = true;
-          current[kind] = column;
         }
       }
 
