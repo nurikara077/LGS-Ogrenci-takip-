@@ -102,6 +102,7 @@ export interface StudentExamResultSubject {
   subjectName: string;
   correct: number;
   incorrect: number;
+  questionCount?: number;
 }
 
 export interface ExamResultRankings {
@@ -128,6 +129,7 @@ export interface ExamResultReviewRow {
   examDate: string;
   studentLabel: string;
   subjects: StudentExamResultSubject[];
+  manuallyCorrected?: boolean;
 }
 
 export interface ExamResultImportSummary {
@@ -138,17 +140,33 @@ export interface ExamResultImportSummary {
 
 export type ExamSubjectKey = 'turkish' | 'social' | 'religion' | 'english' | 'math' | 'science';
 
+export type ExamSubjectScores = {
+  correct: number;
+  incorrect: number;
+  questionCount?: number;
+};
+
 export type ParsedExamExcelRow = {
   rowNumber: number;
   studentNumber: string;
   studentName: string;
   className: string;
-  subjects: Record<ExamSubjectKey, {correct: number; incorrect: number}>;
+  subjects: Record<ExamSubjectKey, ExamSubjectScores>;
+};
+
+export type ExamPreviewManualCorrection = {
+  manuallyCorrected: boolean;
+  fields?: string[];
 };
 
 export type ExamResultExcelPreviewRow = ParsedExamExcelRow & {
   matchedStudentId?: string;
   matchedStudentName?: string;
+  excluded?: boolean;
+  warning?: string;
+  manuallyCorrected?: boolean;
+  correctedFields?: string[];
+  correctionReason?: string;
 };
 
 export type ExamResultExcelPreview = {
@@ -156,6 +174,8 @@ export type ExamResultExcelPreview = {
   rows: ExamResultExcelPreviewRow[];
   matchedCount: number;
   pendingCount: number;
+  excludedCount?: number;
+  subjectQuestionCounts?: Partial<Record<ExamSubjectKey, number>>;
 };
 
 export type ExamResultPdfPreviewSubject = {
@@ -163,6 +183,7 @@ export type ExamResultPdfPreviewSubject = {
   subjectName: string;
   correct: number;
   incorrect: number;
+  questionCount?: number;
 };
 
 export type ExamResultPdfPreviewRow = {
@@ -174,14 +195,20 @@ export type ExamResultPdfPreviewRow = {
   matchedStudentId?: string;
   matchedStudentName?: string;
   warning?: string;
+  excluded?: boolean;
+  manuallyCorrected?: boolean;
+  correctedFields?: string[];
+  correctionReason?: string;
 };
 
 export type ExamResultPdfPreview = {
+  previewToken?: string;
   detectedExamName?: string;
   detectedExamDate?: string;
   rows: ExamResultPdfPreviewRow[];
   matchedCount: number;
   pendingCount: number;
+  excludedCount?: number;
 };
 
 export type ExamPdfTextItem = {

@@ -9,7 +9,7 @@ const HEADER_SCAN_ROWS = 30;
 export const EXCEL_SUBJECT_KEYS: ExamSubjectKey[] = ['turkish', 'social', 'religion', 'english', 'math', 'science'];
 
 type HeaderRole = 'studentNumber' | 'studentName' | 'className';
-type SubjectColumns = Record<ExamSubjectKey, {correct?: number; incorrect?: number; combined?: number}>;
+type SubjectColumns = Record<ExamSubjectKey, {correct?: number; incorrect?: number; combined?: number; questionCount?: number}>;
 
 type HeaderMap = {
   studentNumber: number;
@@ -420,20 +420,23 @@ function parseWorksheet(worksheet: Worksheet, header: HeaderMap): ParsedExamExce
 
     for (const key of EXCEL_SUBJECT_KEYS) {
       const columns = header.subjects[key];
+      let score: {correct: number; incorrect: number};
       if (columns.combined !== undefined) {
-        subjects[key] = readCombinedScore(
+        score = readCombinedScore(
           cellValue(worksheet, rowNumber, columns.combined),
           key,
           rowNumber,
         );
       } else if (columns.correct !== undefined && columns.incorrect !== undefined) {
-        subjects[key] = {
+        score = {
           correct: readScore(cellValue(worksheet, rowNumber, columns.correct), `${key} doğru`, rowNumber),
           incorrect: readScore(cellValue(worksheet, rowNumber, columns.incorrect), `${key} yanlış`, rowNumber),
         };
       } else {
         throw new ExamExcelParsingError('Excel’de altı dersin doğru/yanlış sütunları bulunamadı.');
       }
+      const questionCount = columns.questionCount;
+      subjects[key] = questionCount !== undefined ? {...score, questionCount} : score;
     }
     rows.push({rowNumber, studentNumber, studentName, className, subjects});
     if (rows.length > MAX_ROWS) {
@@ -513,6 +516,7 @@ function headerFromMapping(mapping: ExamExcelMapping): HeaderMap {
       ...(m.correct !== undefined ? {correct: m.correct} : {}),
       ...(m.incorrect !== undefined ? {incorrect: m.incorrect} : {}),
       ...(m.combined !== undefined ? {combined: m.combined} : {}),
+      ...(m.detectedQuestionCount !== undefined ? {questionCount: m.detectedQuestionCount} : {}),
     };
   }
   const allCols = [

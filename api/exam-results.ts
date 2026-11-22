@@ -12,6 +12,8 @@ import {
   previewExamResultPdf,
   processExamResultExcel,
   processExamResultPdf,
+  revalidateExamResultExcelPreview,
+  revalidateExamResultPdfPreview,
 } from './_lib/examResultsRepository.js';
 
 type VercelRequest = {
@@ -90,6 +92,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             importId: body.importId,
             title: body.title,
             examDate: body.examDate,
+            previewToken: body.previewToken,
+            rows: body.rows,
+            pdfSha256: (body as {pdfSha256?: unknown}).pdfSha256,
           });
           return res.status(201).json({success: true, data: result});
         }
@@ -101,11 +106,33 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           });
           return res.status(200).json({success: true, data: result});
         }
+        if (body.action === 'revalidate-excel') {
+          const result = await revalidateExamResultExcelPreview(sessionId, {
+            previewToken: body.previewToken,
+            title: body.title,
+            examDate: body.examDate,
+            rows: body.rows,
+          });
+          return res.status(200).json({success: true, data: result});
+        }
         if (body.action === 'preview-pdf') {
           const result = await previewExamResultPdf(sessionId, {
             title: body.title,
             examDate: body.examDate,
             pages: body.pages,
+            importId: body.importId,
+            pdfSha256: (body as {pdfSha256?: unknown}).pdfSha256,
+          });
+          return res.status(200).json({success: true, data: result});
+        }
+        if (body.action === 'revalidate-pdf') {
+          const result = await revalidateExamResultPdfPreview(sessionId, {
+            importId: body.importId,
+            previewToken: body.previewToken,
+            title: body.title,
+            examDate: body.examDate,
+            rows: body.rows,
+            pdfSha256: (body as {pdfSha256?: unknown}).pdfSha256,
           });
           return res.status(200).json({success: true, data: result});
         }

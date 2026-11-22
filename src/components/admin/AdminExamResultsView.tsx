@@ -1,10 +1,12 @@
 import React, {useEffect, useMemo, useState} from 'react';
-import {AlertTriangle, Check, FileSpreadsheet, FileText, Loader2, Upload} from 'lucide-react';
+import {AlertTriangle, Check, FileSpreadsheet, FileText, Loader2, ShieldCheck, Upload} from 'lucide-react';
 import {useApp} from '../../context/AppContext';
 import type {
   ExamResultExcelPreview,
+  ExamResultExcelPreviewRow,
   ExamResultImportSummary,
   ExamResultPdfPreview,
+  ExamResultPdfPreviewRow,
   ExamResultReviewRow,
   ExamSubjectKey,
   ParsedExamExcelRow,
@@ -38,6 +40,16 @@ function responseError(payload: unknown, fallback: string): string {
   return fallback;
 }
 
+function withCorrectedField(fields: string[] | undefined, field: string): string[] {
+  const set = new Set([...(fields ?? []), field]);
+  return Array.from(set).sort();
+}
+
+async function sha256Hex(bytes: ArrayBuffer): Promise<string> {
+  const digest = await crypto.subtle.digest('SHA-256', bytes);
+  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('');
+}
+
 export const AdminExamResultsView: React.FC = () => {
   const {currentUser, studentProfiles, users} = useApp();
   const [title, setTitle] = useState('');
@@ -47,6 +59,7 @@ export const AdminExamResultsView: React.FC = () => {
   const [excelPreview, setExcelPreview] = useState<ExamResultExcelPreview | null>(null);
   const [pdfPreview, setPdfPreview] = useState<ExamResultPdfPreview | null>(null);
   const [pdfPreviewFileKey, setPdfPreviewFileKey] = useState<string | null>(null);
+  const [pdfSourceSha256, setPdfSourceSha256] = useState<string | null>(null);
   const [excelAnalysis, setExcelAnalysis] = useState<ExamExcelAnalysis | null>(null);
   const [excelMapping, setExcelMapping] = useState<ExamExcelMapping | null>(null);
   const [excelMappingIssues, setExcelMappingIssues] = useState<string[]>([]);
@@ -57,6 +70,8 @@ export const AdminExamResultsView: React.FC = () => {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  const [excelDirty, setExcelDirty] = useState(false);
+  const [pdfDirty, setPdfDirty] = useState(false);
 
   const pdfFileKey = (selectedFile: File) =>
     `${selectedFile.name}|${selectedFile.size}|${selectedFile.lastModified}`;
@@ -115,9 +130,48 @@ export const AdminExamResultsView: React.FC = () => {
     setExcelPreview(null);
     setPdfPreview(null);
     setPdfPreviewFileKey(null);
+    setPdfSourceSha256(null);
     setExcelAnalysis(null);
     setExcelMapping(null);
     setExcelMappingIssues([]);
+    setExcelDirty(false);
+    setPdfDirty(false);
+  };
+
+  const recomputeExcelCounts = (rows: ExamResultExcelPreviewRow[]) => {
+    const included = rows.filter((row) => !row.excluded);
+    return {
+      matchedCount: included.filter((row) => row.matchedStudentId).length,
+      pendingCount: included.filter((row) => !row.matchedStudentId).length,
+      excludedCount: rows.length - included.length,
+    };
+  };
+
+  const recomputePdfCounts = (rows: ExamResultPdfPreviewRow[]) => {
+    const included = rows.filter((row) => !row.excluded);
+    return {
+      matchedCount: included.filter((row) => row.matchedStudentId).length,
+      pendingCount: included.filter((row) => !row.matchedStudentId).length,
+      excludedCount: rows.length - included.length,
+    };
+  };
+
+  const markExcelRowDirty = (updater: (rows: ExamResultExcelPreviewRow[]) => ExamResultExcelPreviewRow[]) => {
+    setExcelPreview((current) => {
+      if (!current) return current;
+      const rows = updater(current.rows);
+      return {...current, rows, ...recomputeExcelCounts(rows)};
+    });
+    setExcelDirty(true);
+  };
+
+  const markPdfRowDirty = (updater: (rows: ExamResultPdfPreviewRow[]) => ExamResultPdfPreviewRow[]) => {
+    setPdfPreview((current) => {
+      if (!current) return current;
+      const rows = updater(current.rows);
+      return {...current, rows, ...recomputePdfCounts(rows)};
+    });
+    setPdfDirty(true);
     const input = document.getElementById('exam-results-file') as HTMLInputElement | null;
     if (input) input.value = '';
   };
@@ -353,7 +407,9 @@ export const AdminExamResultsView: React.FC = () => {
         return;
       }
 
-      const pages = await extractExamPdfPagesInBrowser(await file.arrayBuffer());
+      const pdfBytes = await file.arrayBuffer();
+      const pdfSha256 = await sha256Hex(pdfBytes);
+      const pages = await extractExamPdfPagesInBrowser(pdfBytes);
       const previewRequest = await fetch('/api/exam-results', {
         method: 'POST',
         credentials: 'same-origin',
@@ -363,6 +419,7 @@ export const AdminExamResultsView: React.FC = () => {
           title: title.trim() || undefined,
           examDate: examDate || undefined,
           pages,
+          pdfSha256,
         }),
       });
       const previewPayload = await previewRequest.json() as {
@@ -376,10 +433,12 @@ export const AdminExamResultsView: React.FC = () => {
       }
       const preview = previewPayload.data;
       setPdfPreview(preview);
+      setPdfSourceSha256(pdfSha256);
       setPdfPreviewFileKey(pdfFileKey(file));
+      setPdfDirty(false);
       if (!title.trim() && preview.detectedExamName) setTitle(preview.detectedExamName);
       if (!examDate && preview.detectedExamDate) setExamDate(preview.detectedExamDate);
-      setNotice('PDF önizlemesi hazır. Hiçbir dosya Storage’a yüklenmedi ve veritabanına kayıt oluşturulmadı. Sonuçları kontrol edip açık onayla kaydedebilirsiniz.');
+      setNotice('PDF önizlemesi hazır. Hiçbir dosya Storage’a yüklenmedi ve veritabanına kayıt oluşturulmadı. Gerekirse eşleştirme ve doğru/yanlış değerlerini düzeltebilir, hatalı satırları hariç tutabilirsiniz. Düzeltme yaptıktan sonra sunucu doğrulaması gerekir.');
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'Dosya önizlemesi oluşturulamadı.');
     } finally {
@@ -387,8 +446,48 @@ export const AdminExamResultsView: React.FC = () => {
     }
   };
 
+  const revalidatePdfPreview = async (): Promise<ExamResultPdfPreview | null> => {
+    if (!pdfPreview?.previewToken) return null;
+    setBusy(true);
+    setError('');
+    setNotice('');
+    try {
+      const response = await fetch('/api/exam-results', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({
+          action: 'revalidate-pdf',
+          importId: (pdfPreview as {importId?: string}).importId,
+          previewToken: pdfPreview.previewToken,
+          title: title.trim() || pdfPreview.detectedExamName || 'PDF Deneme',
+          examDate: examDate || pdfPreview.detectedExamDate || '1970-01-01',
+          rows: pdfPreview.rows,
+          pdfSha256: pdfSourceSha256,
+        }),
+      });
+      const payload = await response.json() as {success?: boolean; data?: ExamResultPdfPreview; error?: string};
+      if (!response.ok || payload.success !== true || !payload.data) {
+        throw new Error(responseError(payload, 'PDF düzeltmeleri sunucuda doğrulanamadı.'));
+      }
+      setPdfPreview(payload.data);
+      setPdfDirty(false);
+      setNotice('Düzeltmeler sunucuda doğrulandı ve önizleme yeniden imzalandı. Artık kontrol edip kaydedebilirsiniz.');
+      return payload.data;
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : 'PDF düzeltmeleri doğrulanamadı.');
+      return null;
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const confirmAndSavePdf = async () => {
     if (!file || !pdfPreview) return;
+    if (pdfDirty) {
+      setError('Düzeltme yaptığınız satırlar kaydedilmeden önce sunucuda doğrulanmalıdır. "Düzeltmeleri doğrula" adımını tamamlayın.');
+      return;
+    }
     if (pdfPreviewFileKey !== pdfFileKey(file)) {
       setPdfPreview(null);
       setPdfPreviewFileKey(null);
@@ -426,18 +525,54 @@ export const AdminExamResultsView: React.FC = () => {
         throw new Error(responseError(uploadPayload, 'PDF yükleme bağlantısı alınamadı.'));
       }
 
+      let processBody: Record<string, unknown> = {
+        action: 'process',
+        importId: uploadPayload.data.importId,
+        title: title.trim(),
+        examDate,
+        pdfSha256: pdfSourceSha256,
+      };
+
+      const hasManualState = pdfPreview.rows.some((row) => row.manuallyCorrected || row.excluded);
+      if (hasManualState) {
+        if (!pdfPreview.previewToken) {
+          throw new Error('Düzeltilmiş PDF önizlemesi için sunucu doğrulaması gerekli.');
+        }
+        // Rebind corrected preview to the concrete upload importId and obtain a corrected signed token for it.
+        const revalidateResponse = await fetch('/api/exam-results', {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({
+            action: 'revalidate-pdf',
+            importId: uploadPayload.data.importId,
+            previewToken: pdfPreview.previewToken,
+            title: title.trim(),
+            examDate,
+            rows: pdfPreview.rows,
+            pdfSha256: pdfSourceSha256,
+          }),
+        });
+        const revalidatePayload = await revalidateResponse.json() as {success?: boolean; data?: ExamResultPdfPreview; error?: string};
+        if (!revalidateResponse.ok || revalidatePayload.success !== true || !revalidatePayload.data?.previewToken) {
+          throw new Error(responseError(revalidatePayload, 'Düzeltilmiş PDF önizlemesi kayda hazırlanamadı.'));
+        }
+        setPdfPreview(revalidatePayload.data);
+        setPdfDirty(false);
+        processBody = {
+          ...processBody,
+          previewToken: revalidatePayload.data.previewToken,
+          rows: revalidatePayload.data.rows,
+        };
+      }
+
       await uploadPdfToSignedUrl(uploadPayload.data.uploadUrl, file);
 
       const processRequest = await fetch('/api/exam-results', {
         method: 'POST',
         credentials: 'same-origin',
         headers: {'Content-Type': 'application/json'},
-        body: JSON.stringify({
-          action: 'process',
-          importId: uploadPayload.data.importId,
-          title: title.trim(),
-          examDate,
-        }),
+        body: JSON.stringify(processBody),
       });
       const processPayload = await processRequest.json() as {
         success?: boolean;
@@ -459,8 +594,8 @@ export const AdminExamResultsView: React.FC = () => {
     }
   };
 
-  const saveExcelPreview = async () => {
-    if (!excelPreview || !parsedExcelRows) return;
+  const revalidateExcelPreview = async (): Promise<ExamResultExcelPreview | null> => {
+    if (!excelPreview) return null;
     setBusy(true);
     setError('');
     setNotice('');
@@ -470,11 +605,50 @@ export const AdminExamResultsView: React.FC = () => {
         credentials: 'same-origin',
         headers: {'Content-Type': 'application/json'},
         body: JSON.stringify({
+          action: 'revalidate-excel',
+          previewToken: excelPreview.previewToken,
+          title: title.trim() || 'Excel Deneme',
+          examDate: examDate || '1970-01-01',
+          rows: excelPreview.rows,
+        }),
+      });
+      const payload = await response.json() as {success?: boolean; data?: ExamResultExcelPreview; error?: string};
+      if (!response.ok || payload.success !== true || !payload.data) {
+        throw new Error(responseError(payload, 'Excel düzeltmeleri sunucuda doğrulanamadı.'));
+      }
+      setExcelPreview(payload.data);
+      setExcelDirty(false);
+      setNotice('Düzeltmeler sunucuda doğrulandı ve önizleme yeniden imzalandı. Artık kontrol edip kaydedebilirsiniz.');
+      return payload.data;
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : 'Excel düzeltmeleri doğrulanamadı.');
+      return null;
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const saveExcelPreview = async () => {
+    if (!excelPreview || !parsedExcelRows) return;
+    if (excelDirty) {
+      setError('Düzeltme yaptığınız satırlar kaydedilmeden önce sunucuda doğrulanmalıdır. "Düzeltmeleri doğrula" adımını tamamlayın.');
+      return;
+    }
+    setBusy(true);
+    setError('');
+    setNotice('');
+    try {
+      const hasManualState = excelPreview.rows.some((row) => row.manuallyCorrected || row.excluded);
+      const response = await fetch('/api/exam-results', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({
           action: 'process-excel',
           previewToken: excelPreview.previewToken,
           title: title.trim(),
           examDate,
-          rows: parsedExcelRows,
+          rows: hasManualState ? excelPreview.rows : parsedExcelRows,
         }),
       });
       const payload = await response.json() as {
@@ -780,48 +954,143 @@ export const AdminExamResultsView: React.FC = () => {
               <p><span className="font-medium text-slate-900">Sınav tarihi:</span> {examDate ? new Date(`${examDate}T00:00:00`).toLocaleDateString('tr-TR') : '—'}</p>
             </div>
             <p className="mt-1 text-sm text-slate-600">
-              {excelPreview.rows.length} öğrenci · {excelPreview.matchedCount} eşleşti · {excelPreview.pendingCount} yönetici incelemesi bekliyor
+              {excelPreview.rows.length} satır · {excelPreview.matchedCount} eşleşti · {excelPreview.pendingCount} inceleme bekliyor · {excelPreview.excludedCount ?? 0} hariç tutuldu
             </p>
-            <p className="mt-1 text-xs text-slate-500">Bu önizleme kalıcı kayıt oluşturmaz. Sınav adı veya tarihi değiştirilirse yeniden önizleme gerekir. Kaydetme işlemi net, puan ve genel ortalama alanlarını içermez.</p>
+            <p className="mt-1 text-xs text-slate-500">Bu önizleme kalıcı kayıt oluşturmaz. Manuel düzeltmeler sunucuda yeniden doğrulanır ve imzalı önizleme ile kaydedilir. Hariç tutulan satırlar kaydedilmez.</p>
+            {excelDirty && <p className="mt-2 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-800">Düzeltme yaptınız. Kaydetmeden önce <strong>Düzeltmeleri doğrula</strong> adımı gerekir.</p>}
           </header>
           <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white">
-            <table className="min-w-[1100px] w-full border-collapse text-left text-xs">
+            <table className="min-w-[1400px] w-full border-collapse text-left text-xs">
               <thead className="bg-slate-100 text-slate-700">
                 <tr>
                   <th className="p-2">Satır</th>
                   <th className="p-2">Öğrenci No</th>
                   <th className="p-2">Ad Soyad</th>
                   <th className="p-2">Sınıf</th>
-                  {EXAM_SUBJECT_COLUMNS.map((subject) => <th key={subject.key} className="p-2">{subject.label} D/Y</th>)}
+                  {EXAM_SUBJECT_COLUMNS.map((subject) => <th key={subject.key} className="p-2">{subject.label} D / Y / Soru</th>)}
                   <th className="p-2">Eşleşme</th>
+                  <th className="p-2">Durum</th>
                 </tr>
               </thead>
               <tbody>
-                {excelPreview.rows.map((row) => (
-                  <tr key={row.rowNumber} className="border-t border-slate-100">
+                {excelPreview.rows.map((row, rowIndex) => (
+                  <tr key={`${row.rowNumber}-${row.studentNumber}`} className={`border-t border-slate-100 ${row.excluded ? 'bg-slate-100/70 text-slate-500' : ''}`}>
                     <td className="p-2">{row.rowNumber}</td>
                     <td className="p-2">{row.studentNumber}</td>
-                    <td className="p-2">{row.studentName}</td>
-                    <td className="p-2">{row.className}</td>
-                    {EXAM_SUBJECT_COLUMNS.map((subject) => (
-                      <td key={subject.key} className="whitespace-nowrap p-2">
-                        {row.subjects[subject.key].correct}D / {row.subjects[subject.key].incorrect}Y
-                      </td>
-                    ))}
                     <td className="p-2">
-                      {row.matchedStudentId
-                        ? <span className="font-medium text-emerald-700">Eşleşti: {row.matchedStudentName}</span>
-                        : <span className="font-medium text-amber-700">Yönetici incelemesi</span>}
+                      {row.studentName}
+                      {row.manuallyCorrected && <span className="ml-2 inline-flex rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-medium text-amber-800">Düzeltilmiş</span>}
+                    </td>
+                    <td className="p-2">{row.className}</td>
+                    {EXAM_SUBJECT_COLUMNS.map((subject) => {
+                      const score = row.subjects[subject.key];
+                      return (
+                        <td key={subject.key} className="p-2">
+                          <div className="flex items-center gap-1">
+                            <input aria-label={`${row.studentNumber} ${subject.label} doğru`} type="number" min={0} value={score.correct}
+                              onChange={(e) => {
+                                const value = Math.max(0, Number.parseInt(e.target.value || '0', 10) || 0);
+                                markExcelRowDirty((rows) => rows.map((r, i) => i !== rowIndex ? r : ({
+                                  ...r,
+                                  manuallyCorrected: true,
+                                  correctedFields: withCorrectedField(r.correctedFields, `${subject.key}.correct`),
+                                  subjects: {...r.subjects, [subject.key]: {...r.subjects[subject.key], correct: value}},
+                                })));
+                              }}
+                              className="w-14 rounded border border-slate-300 px-1 py-0.5" disabled={busy || row.excluded} />
+                            <span>/</span>
+                            <input aria-label={`${row.studentNumber} ${subject.label} yanlış`} type="number" min={0} value={score.incorrect}
+                              onChange={(e) => {
+                                const value = Math.max(0, Number.parseInt(e.target.value || '0', 10) || 0);
+                                markExcelRowDirty((rows) => rows.map((r, i) => i !== rowIndex ? r : ({
+                                  ...r,
+                                  manuallyCorrected: true,
+                                  correctedFields: withCorrectedField(r.correctedFields, `${subject.key}.incorrect`),
+                                  subjects: {...r.subjects, [subject.key]: {...r.subjects[subject.key], incorrect: value}},
+                                })));
+                              }}
+                              className="w-14 rounded border border-slate-300 px-1 py-0.5" disabled={busy || row.excluded} />
+                            <span>/</span>
+                            <input aria-label={`${row.studentNumber} ${subject.label} soru sayısı`} type="number" min={1} value={score.questionCount ?? ''}
+                              placeholder="—"
+                              onChange={(e) => {
+                                const raw = e.target.value;
+                                const value = raw === '' ? undefined : Math.max(1, Number.parseInt(raw, 10) || 1);
+                                markExcelRowDirty((rows) => rows.map((r, i) => i !== rowIndex ? r : ({
+                                  ...r,
+                                  manuallyCorrected: true,
+                                  correctedFields: withCorrectedField(r.correctedFields, `${subject.key}.questionCount`),
+                                  subjects: {...r.subjects, [subject.key]: {...r.subjects[subject.key], ...(value ? {questionCount: value} : {questionCount: undefined})}},
+                                })));
+                              }}
+                              className="w-14 rounded border border-slate-300 px-1 py-0.5" disabled={busy || row.excluded} />
+                          </div>
+                        </td>
+                      );
+                    })}
+                    <td className="p-2">
+                      <select aria-label={`${row.studentNumber} öğrenci eşleştirmesi`} value={row.matchedStudentId || ''}
+                        onChange={(e) => {
+                          const studentId = e.target.value || undefined;
+                          const matched = students.find((s) => s.id === studentId);
+                          markExcelRowDirty((rows) => rows.map((r, i) => i !== rowIndex ? r : ({
+                            ...r,
+                            matchedStudentId: studentId,
+                            matchedStudentName: matched?.name,
+                            manuallyCorrected: true,
+                            correctedFields: withCorrectedField(r.correctedFields, 'matchedStudentId'),
+                          })));
+                        }}
+                        disabled={busy || row.excluded}
+                        className="w-48 rounded border border-slate-300 bg-white px-2 py-1">
+                        <option value="">Eşleşmedi / İnceleme</option>
+                        {students.map((student) => <option key={student.id} value={student.id}>{student.name}</option>)}
+                      </select>
+                    </td>
+                    <td className="p-2">
+                      <label className="inline-flex items-center gap-2">
+                        <input type="checkbox" checked={row.excluded === true} disabled={busy}
+                          onChange={(e) => {
+                            const excluded = e.target.checked;
+                            markExcelRowDirty((rows) => rows.map((r, i) => i !== rowIndex ? r : ({
+                              ...r,
+                              excluded,
+                              manuallyCorrected: true,
+                              correctedFields: withCorrectedField(r.correctedFields, 'excluded'),
+                            })));
+                          }} />
+                        <span>Kayda dahil etme</span>
+                      </label>
+                      {(row.manuallyCorrected || row.excluded) && (
+                        <input
+                          aria-label={`${row.studentNumber} düzeltme nedeni`}
+                          type="text"
+                          value={row.correctionReason ?? ''}
+                          onChange={(e) => markExcelRowDirty((rows) => rows.map((r, i) => i !== rowIndex ? r : ({
+                            ...r,
+                            correctionReason: e.target.value.slice(0, 500),
+                          })))}
+                          placeholder="Düzeltme nedeni"
+                          className="mt-2 w-48 rounded border border-slate-300 px-2 py-1"
+                          disabled={busy}
+                        />
+                      )}
+                      {row.warning && <p className="mt-1 text-[11px] text-amber-700">{row.warning}</p>}
                     </td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
-          <button type="button" onClick={() => void saveExcelPreview()} disabled={busy} className="inline-flex items-center gap-2 rounded-lg bg-emerald-700 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">
-            {busy ? <><Loader2 className="h-4 w-4 animate-spin" /> Kaydediliyor…</> : <><Check className="h-4 w-4" /> Önizlemeyi doğrula ve kaydet</>}
-          </button>
-          <p className="text-xs text-slate-500">Bu buton, önizlenen Excel sonuçlarını kalıcı olarak kaydeder; eşleşmeyen öğrenciler yönetici onayı kuyruğuna düşer.</p>
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+            <button type="button" onClick={() => void revalidateExcelPreview()} disabled={busy || !excelDirty} className="inline-flex items-center gap-2 rounded-lg border border-blue-700 bg-white px-4 py-2 text-sm font-semibold text-blue-800 disabled:opacity-50">
+              {busy ? <><Loader2 className="h-4 w-4 animate-spin" /> Doğrulanıyor…</> : <><ShieldCheck className="h-4 w-4" /> Düzeltmeleri doğrula</>}
+            </button>
+            <button type="button" onClick={() => void saveExcelPreview()} disabled={busy || excelDirty} className="inline-flex items-center gap-2 rounded-lg bg-emerald-700 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">
+              {busy ? <><Loader2 className="h-4 w-4 animate-spin" /> Kaydediliyor…</> : <><Check className="h-4 w-4" /> Önizlemeyi doğrula ve kaydet</>}
+            </button>
+          </div>
+          <p className="text-xs text-slate-500">Manuel düzeltmeler (öğrenci eşleştirmesi, doğru/yanlış, soru sayısı, hariç tutma) kaydedilmeden önce sunucuda doğrulanır; kayıtta denetim bilgisi saklanır. Hariç tutulan satırlar veritabanına yazılmaz.</p>
         </section>
       )}
 
@@ -836,36 +1105,128 @@ export const AdminExamResultsView: React.FC = () => {
               <p><span className="font-medium text-slate-900">Sınav tarihi:</span> {(examDate || pdfPreview.detectedExamDate) ? new Date(`${examDate || pdfPreview.detectedExamDate}T00:00:00`).toLocaleDateString('tr-TR') : '—'}</p>
             </div>
             <p className="mt-1 text-sm text-slate-600">
-              {pdfPreview.rows.length} öğrenci · {pdfPreview.matchedCount} eşleşti · {pdfPreview.pendingCount} yönetici incelemesi bekliyor
+              {pdfPreview.rows.length} satır · {pdfPreview.matchedCount} eşleşti · {pdfPreview.pendingCount} inceleme bekliyor · {pdfPreview.excludedCount ?? 0} hariç tutuldu
             </p>
-            <p className="mt-1 text-xs text-slate-500">Bu önizleme kalıcı kayıt oluşturmaz: dosya Storage’a yüklenmedi ve veritabanına yazılmadı. Hatalı veya belirsiz PDF’ler kaydedilmez; ayrıştırma hatası varsa burada açık hata gösterilir. Eşleşmeyen öğrenciler kaydedildikten sonra onay kuyruğuna düşer.</p>
+            <p className="mt-1 text-xs text-slate-500">Önizleme kalıcı kayıt oluşturmaz. Manuel düzeltmeler sunucuda yeniden doğrulanır ve imzalı önizleme ile kaydedilir. Hariç tutulan satırlar kaydedilmez. Orijinal (düzeltmesiz) kayıtta sunucu PDF’yi depodan yeniden işler.</p>
+            {pdfDirty && <p className="mt-2 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-800">Düzeltme yaptınız. Kaydetmeden önce <strong>Düzeltmeleri doğrula</strong> adımı gerekir.</p>}
           </header>
           <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white">
-            <table className="min-w-[1100px] w-full border-collapse text-left text-xs">
+            <table className="min-w-[1400px] w-full border-collapse text-left text-xs">
               <thead className="bg-slate-100 text-slate-700">
                 <tr>
                   <th className="p-2">#</th>
                   <th className="p-2">Öğrenci No</th>
                   <th className="p-2">Ad Soyad</th>
                   <th className="p-2">Etiket</th>
-                  {pdfPreview.rows[0]?.subjects.map((subject) => <th key={subject.subjectId} className="p-2">{subject.subjectName} D/Y</th>)}
-                  <th className="p-2">Eşleşme / Uyarı</th>
+                  {pdfPreview.rows[0]?.subjects.map((subject) => <th key={subject.subjectId} className="p-2">{subject.subjectName} D / Y / Soru</th>)}
+                  <th className="p-2">Eşleşme</th>
+                  <th className="p-2">Durum</th>
                 </tr>
               </thead>
               <tbody>
-                {pdfPreview.rows.map((row) => (
-                  <tr key={`${row.index}-${row.studentLabel}`} className="border-t border-slate-100">
+                {pdfPreview.rows.map((row, rowIndex) => (
+                  <tr key={`${row.index}-${row.studentLabel}`} className={`border-t border-slate-100 ${row.excluded ? 'bg-slate-100/70 text-slate-500' : ''}`}>
                     <td className="p-2">{row.index}</td>
                     <td className="p-2">{row.studentNumber || '—'}</td>
-                    <td className="p-2">{row.studentName}</td>
+                    <td className="p-2">
+                      {row.studentName}
+                      {row.manuallyCorrected && <span className="ml-2 inline-flex rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-medium text-amber-800">Düzeltilmiş</span>}
+                    </td>
                     <td className="p-2">{row.studentLabel}</td>
-                    {row.subjects.map((subject) => (
-                      <td key={subject.subjectId} className="whitespace-nowrap p-2">{subject.correct}D / {subject.incorrect}Y</td>
+                    {row.subjects.map((subject, si) => (
+                      <td key={subject.subjectId} className="p-2">
+                        <div className="flex items-center gap-1">
+                          <input aria-label={`${row.studentLabel} ${subject.subjectName} doğru`} type="number" min={0} value={subject.correct}
+                            onChange={(e) => {
+                              const value = Math.max(0, Number.parseInt(e.target.value || '0', 10) || 0);
+                              markPdfRowDirty((rows) => rows.map((r, i) => i !== rowIndex ? r : ({
+                                ...r,
+                                manuallyCorrected: true,
+                                correctedFields: withCorrectedField(r.correctedFields, `${subject.subjectId}.correct`),
+                                subjects: r.subjects.map((s, idx) => idx === si ? {...s, correct: value} : s),
+                              })));
+                            }}
+                            className="w-14 rounded border border-slate-300 px-1 py-0.5" disabled={busy || row.excluded} />
+                          <span>/</span>
+                          <input aria-label={`${row.studentLabel} ${subject.subjectName} yanlış`} type="number" min={0} value={subject.incorrect}
+                            onChange={(e) => {
+                              const value = Math.max(0, Number.parseInt(e.target.value || '0', 10) || 0);
+                              markPdfRowDirty((rows) => rows.map((r, i) => i !== rowIndex ? r : ({
+                                ...r,
+                                manuallyCorrected: true,
+                                correctedFields: withCorrectedField(r.correctedFields, `${subject.subjectId}.incorrect`),
+                                subjects: r.subjects.map((s, idx) => idx === si ? {...s, incorrect: value} : s),
+                              })));
+                            }}
+                            className="w-14 rounded border border-slate-300 px-1 py-0.5" disabled={busy || row.excluded} />
+                          <span>/</span>
+                          <input aria-label={`${row.studentLabel} ${subject.subjectName} soru sayısı`} type="number" min={1} value={subject.questionCount ?? ''}
+                            placeholder="—"
+                            onChange={(e) => {
+                              const raw = e.target.value;
+                              const value = raw === '' ? undefined : Math.max(1, Number.parseInt(raw, 10) || 1);
+                              markPdfRowDirty((rows) => rows.map((r, i) => i !== rowIndex ? r : ({
+                                ...r,
+                                manuallyCorrected: true,
+                                correctedFields: withCorrectedField(r.correctedFields, `${subject.subjectId}.questionCount`),
+                                subjects: r.subjects.map((s, idx) => idx === si ? {
+                                  ...s,
+                                  ...(value ? {questionCount: value} : {questionCount: undefined}),
+                                } : s),
+                              })));
+                            }}
+                            className="w-14 rounded border border-slate-300 px-1 py-0.5" disabled={busy || row.excluded} />
+                        </div>
+                      </td>
                     ))}
                     <td className="p-2">
-                      {row.matchedStudentId
-                        ? <span className="font-medium text-emerald-700">Eşleşti: {row.matchedStudentName || 'Öğrenci'}</span>
-                        : <span className="font-medium text-amber-700">{row.warning || 'Yönetici incelemesi bekliyor'}</span>}
+                      <select aria-label={`${row.studentLabel} öğrenci eşleştirmesi`} value={row.matchedStudentId || ''}
+                        onChange={(e) => {
+                          const studentId = e.target.value || undefined;
+                          const matched = students.find((s) => s.id === studentId);
+                          markPdfRowDirty((rows) => rows.map((r, i) => i !== rowIndex ? r : ({
+                            ...r,
+                            matchedStudentId: studentId,
+                            matchedStudentName: matched?.name,
+                            manuallyCorrected: true,
+                            correctedFields: withCorrectedField(r.correctedFields, 'matchedStudentId'),
+                          })));
+                        }}
+                        disabled={busy || row.excluded}
+                        className="w-48 rounded border border-slate-300 bg-white px-2 py-1">
+                        <option value="">Eşleşmedi / İnceleme</option>
+                        {students.map((student) => <option key={student.id} value={student.id}>{student.name}</option>)}
+                      </select>
+                    </td>
+                    <td className="p-2">
+                      <label className="inline-flex items-center gap-2">
+                        <input type="checkbox" checked={row.excluded === true} disabled={busy}
+                          onChange={(e) => {
+                            const excluded = e.target.checked;
+                            markPdfRowDirty((rows) => rows.map((r, i) => i !== rowIndex ? r : ({
+                              ...r,
+                              excluded,
+                              manuallyCorrected: true,
+                              correctedFields: withCorrectedField(r.correctedFields, 'excluded'),
+                            })));
+                          }} />
+                        <span>Kayda dahil etme</span>
+                      </label>
+                      {row.warning && <p className="mt-1 text-[11px] text-amber-700">{row.warning}</p>}
+                      {(row.manuallyCorrected || row.excluded) && (
+                        <input
+                          aria-label={`${row.studentLabel} düzeltme nedeni`}
+                          type="text"
+                          value={row.correctionReason ?? ''}
+                          onChange={(e) => markPdfRowDirty((rows) => rows.map((r, i) => i !== rowIndex ? r : ({
+                            ...r,
+                            correctionReason: e.target.value.slice(0, 500),
+                          })))}
+                          placeholder="Düzeltme nedeni"
+                          className="mt-2 w-48 rounded border border-slate-300 px-2 py-1"
+                          disabled={busy}
+                        />
+                      )}
                     </td>
                   </tr>
                 ))}
@@ -873,11 +1234,14 @@ export const AdminExamResultsView: React.FC = () => {
             </table>
           </div>
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-            <button type="button" onClick={() => void confirmAndSavePdf()} disabled={busy || !file} className="inline-flex items-center gap-2 rounded-lg bg-emerald-700 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">
+            <button type="button" onClick={() => void revalidatePdfPreview()} disabled={busy || !pdfDirty || !pdfPreview.previewToken} className="inline-flex items-center gap-2 rounded-lg border border-blue-700 bg-white px-4 py-2 text-sm font-semibold text-blue-800 disabled:opacity-50">
+              {busy ? <><Loader2 className="h-4 w-4 animate-spin" /> Doğrulanıyor…</> : <><ShieldCheck className="h-4 w-4" /> Düzeltmeleri doğrula</>}
+            </button>
+            <button type="button" onClick={() => void confirmAndSavePdf()} disabled={busy || !file || pdfDirty} className="inline-flex items-center gap-2 rounded-lg bg-emerald-700 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">
               {busy ? <><Loader2 className="h-4 w-4 animate-spin" /> Kaydediliyor…</> : <><Check className="h-4 w-4" /> Kontrol et ve kaydet</>}
             </button>
-            <p className="text-xs text-slate-600">Bu ayrı onay adımı, PDF’i sunucuya yükleyip yeniden doğrulayarak kalıcı içe aktarma başlatır. Önizleme sonuçlarına körü körüne güvenilmez; kaydetme sırasında sunucu dosyayı tekrar işler ve mükerrer kayıtları kontrol eder.</p>
           </div>
+          <p className="text-xs text-slate-600">Düzeltme yaptığınız satırlar sunucuda doğrulanıp imzalanmadan kaydedilemez. Manuel değişiklikler denetim amacıyla saklanır; hariç tutulan satırlar veritabanına yazılmaz.</p>
         </section>
       )}
 
