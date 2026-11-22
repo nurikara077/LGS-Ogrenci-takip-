@@ -40,10 +40,9 @@ const RESULT_COLUMNS_EXTENDED = `${RESULT_COLUMNS_BASE},corrected_by,corrected_a
 const REVIEW_ROW_COLUMNS_BASE = 'id,import_id,organization_id,title,exam_date,student_label,subject_scores,created_at';
 const REVIEW_ROW_COLUMNS_EXTENDED = `${REVIEW_ROW_COLUMNS_BASE},corrected_by,corrected_at,manual_correction`;
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-const consumedPreviewTokens = new Set<string>();
-
 async function ensureManualCorrectionSchemaAvailable(): Promise<void> {
-  const {error} = await getSupabaseServerClient()
+  const client = getSupabaseServerClient();
+  const {error} = await client
     .from('exam_result_import_rows')
     .select('id,manual_correction,corrected_by,corrected_at')
     .limit(1);
@@ -54,15 +53,15 @@ async function ensureManualCorrectionSchemaAvailable(): Promise<void> {
     );
   }
   if (error) throw new Error('Exam result manual-correction schema check failed.');
-}
-
-function consumePreviewTokenOnce(token: unknown): void {
-  const normalized = typeof token === 'string' ? token : '';
-  if (!normalized) throw new ExamResultsRequestError('İmzalı önizleme token’ı zorunludur.', 400);
-  if (consumedPreviewTokens.has(normalized)) {
-    throw new ExamResultsRequestError('Bu önizleme token’ı daha önce kullanıldı.', 409);
+  const {error: tokenTableError} = await client
+    .from('exam_result_preview_token_uses')
+    .select('token_sha256')
+    .limit(1);
+  if (isRecord(tokenTableError)
+    && (tokenTableError.code === '42P01' || tokenTableError.code === 'PGRST205')) {
+    throw new ExamResultsRequestError('Önizleme tekrar-kullanım koruması için migration gerekli; kayıt kapalıdır.', 503);
   }
-  consumedPreviewTokens.add(normalized);
+  if (tokenTableError) throw new Error('Exam result preview-token schema check failed.');
 }
 
 function isMissingColumnError(error: unknown): boolean {
@@ -438,6 +437,7 @@ type ExcelPreviewClaims = {
   examDate: string;
   contentHash: string;
   mappingHash: string;
+  replayKey: string;
   expiresAt: number;
   corrected?: boolean;
   sourceRowIds?: string[];
@@ -450,6 +450,7 @@ type PdfPreviewClaims = {
   title: string;
   examDate: string;
   contentHash: string;
+  replayKey: string;
   expiresAt: number;
   corrected?: boolean;
   sourcePdfSha256?: string;
@@ -502,6 +503,8 @@ function decodeAndVerifyExcelPreviewToken(
     || claims.examDate !== examDate
     || typeof claims.contentHash !== 'string'
     || typeof claims.mappingHash !== 'string'
+    || typeof claims.replayKey !== 'string'
+    || !UUID_PATTERN.test(claims.replayKey)
     || !Number.isSafeInteger(claims.expiresAt)) {
     throw new ExamResultsRequestError('Excel önizlemesi bu kullanıcı veya deneme için geçerli değil.', 409);
   }
@@ -588,6 +591,8 @@ function decodeAndVerifyPdfPreviewToken(
     || claims.title !== title
     || claims.examDate !== examDate
     || typeof claims.contentHash !== 'string'
+    || typeof claims.replayKey !== 'string'
+    || !UUID_PATTERN.test(claims.replayKey)
     || !Number.isSafeInteger(claims.expiresAt)) {
     throw new ExamResultsRequestError('PDF önizlemesi bu kullanıcı veya deneme için geçerli değil.', 409);
   }
@@ -1039,11 +1044,15 @@ async function saveExamResultImport(input: {
   createdBy: string;
   rows: Array<Record<string, unknown>>;
   duplicateError: string;
+  previewReplayKey?: string;
+  previewExpiresAt?: number;
 }): Promise<ExamResultImportSummary> {
   if (input.rows.length < 1) {
     throw new ExamResultsRequestError('Kaydedilecek en az bir öğrenci satırı olmalıdır. Hariç tutulan satırlar kaydedilmez.', 400);
   }
-  const {data, error} = await getSupabaseServerClient().rpc('create_exam_result_import', {
+  if (input.previewReplayKey) await ensureManualCorrectionSchemaAvailable();
+  const rpcName = input.previewReplayKey ? 'create_exam_result_import_once' : 'create_exam_result_import';
+  const rpcArgs: Record<string, unknown> = {
     p_import_id: input.importId,
     p_organization_id: input.organizationId,
     p_title: input.title,
@@ -1052,7 +1061,15 @@ async function saveExamResultImport(input: {
     p_pdf_sha256: input.contentSha256,
     p_created_by: input.createdBy,
     p_rows: input.rows,
-  });
+  };
+  if (input.previewReplayKey) {
+    if (!input.previewExpiresAt || input.previewExpiresAt <= Date.now()) {
+      throw new ExamResultsRequestError('İmzalı önizlemenin süresi doldu; yeniden önizleyin.', 409);
+    }
+    rpcArgs.p_preview_token_sha256 = createHash('sha256').update(input.previewReplayKey).digest('hex');
+    rpcArgs.p_preview_token_expires_at = new Date(input.previewExpiresAt).toISOString();
+  }
+  const {data, error} = await getSupabaseServerClient().rpc(rpcName, rpcArgs);
   if (error) {
     if (error.code === '23505') throw new ExamResultsRequestError(input.duplicateError, 409);
     console.error('EXAM_RESULT_IMPORT_CREATE_FAILED', {code: error.code});
@@ -1114,6 +1131,7 @@ export async function previewExamResultExcel(
     examDate,
     contentHash: canonicalExcelContentHash(title, examDate, rows),
     mappingHash: excelMappingHash(previewRows, mappedSubjects),
+    replayKey: randomUUID(),
     expiresAt: Date.now() + EXCEL_PREVIEW_TTL_MS,
     sourceRowIds: rows.map(excelSourceRowId),
   };
@@ -1156,6 +1174,7 @@ export async function revalidateExamResultExcelPreview(
     examDate,
     contentHash: canonicalExcelCorrectedPreviewHash(title, examDate, prepared.previewRows),
     mappingHash: excelMappingHash(prepared.previewRows, mappedSubjects),
+    replayKey: claims.replayKey,
     expiresAt: Date.now() + EXCEL_PREVIEW_TTL_MS,
     corrected: true,
     sourceRowIds: claims.sourceRowIds ?? submittedSourceRowIds,
@@ -1182,8 +1201,6 @@ export async function processExamResultExcel(
 
   let previewRows: ExamResultExcelPreviewRow[];
   if (claims.corrected) {
-    await ensureManualCorrectionSchemaAvailable();
-    consumePreviewTokenOnce(input.previewToken);
     previewRows = parseEditableExcelPreviewRows(input.rows);
     const submittedSourceRowIds = previewRows.map(excelSourceRowId);
     if (!claims.sourceRowIds
@@ -1220,6 +1237,8 @@ export async function processExamResultExcel(
       createdBy: actor.id,
       rows: savePayload.databaseRows,
       duplicateError: 'Bu sınav sonuçları daha önce içe aktarılmış.',
+      previewReplayKey: claims.replayKey,
+      previewExpiresAt: claims.expiresAt,
     });
   }
 
@@ -1242,6 +1261,8 @@ export async function processExamResultExcel(
     createdBy: actor.id,
     rows: savePayload.databaseRows,
     duplicateError: 'Bu sınav sonuçları daha önce içe aktarılmış.',
+    previewReplayKey: claims.replayKey,
+    previewExpiresAt: claims.expiresAt,
   });
 }
 
@@ -1619,6 +1640,7 @@ export async function previewExamResultPdf(
     title: title.slice(0, 120),
     examDate,
     contentHash: canonicalPdfPreviewHash(title.slice(0, 120), examDate, rows),
+    replayKey: randomUUID(),
     expiresAt: Date.now() + EXCEL_PREVIEW_TTL_MS,
     ...(sourcePdfSha256 ? {sourcePdfSha256} : {}),
     sourceRowIds: rows.map(pdfSourceRowId),
@@ -1696,6 +1718,7 @@ export async function revalidateExamResultPdfPreview(
     title,
     examDate,
     contentHash: canonicalPdfPreviewHash(title, examDate, normalizedRows),
+    replayKey: baseClaims.replayKey,
     expiresAt: Date.now() + EXCEL_PREVIEW_TTL_MS,
     corrected: true,
     ...(providedPdfSha256 ? {sourcePdfSha256: providedPdfSha256} : baseClaims.sourcePdfSha256 ? {sourcePdfSha256: baseClaims.sourcePdfSha256} : {}),
@@ -1750,8 +1773,6 @@ export async function processExamResultPdf(
       if (!claims.corrected) {
         throw new ExamResultsRequestError('Düzeltilmiş PDF kaydı için doğrulanmış önizleme gerekli.', 409);
       }
-      await ensureManualCorrectionSchemaAvailable();
-      consumePreviewTokenOnce(input.previewToken);
       if (typeof input.pdfSha256 === 'string'
         && input.pdfSha256.trim().toLowerCase() !== actualPdfSha256) {
         throw new ExamResultsRequestError('PDF dosyası önizleme kaynağıyla eşleşmiyor.', 409);
@@ -1872,6 +1893,8 @@ export async function processExamResultPdf(
         createdBy: actor.id,
         rows: databaseRows,
         duplicateError: 'Bu PDF veya deneme sonuçları daha önce yüklenmiş.',
+        previewReplayKey: claims.replayKey,
+        previewExpiresAt: claims.expiresAt,
       });
       stored = true;
       return summary;
@@ -1892,6 +1915,15 @@ export async function processExamResultPdf(
       120,
     );
     const resolvedExamDate = parseExamDate(parsedDocument.detectedExamDate || providedExamDate || undefined);
+    const previewClaims = input.previewToken !== undefined && input.previewToken !== null
+      ? decodeAndVerifyPdfPreviewToken(input.previewToken, actor, resolvedTitle, resolvedExamDate)
+      : undefined;
+    if (previewClaims?.corrected) {
+      throw new ExamResultsRequestError('Düzeltilmiş PDF kaydı için doğrulanmış satırlar gereklidir.', 409);
+    }
+    if (previewClaims && previewClaims.sourcePdfSha256 !== actualPdfSha256) {
+      throw new ExamResultsRequestError('Yüklenen PDF önizleme kaynağıyla eşleşmiyor.', 409);
+    }
     if (parsedRows.length > 1000) {
       throw new ExamResultsRequestError('PDF’de izin verilen 1000 öğrenci sınırı aşılıyor.', 400);
     }
@@ -1926,6 +1958,10 @@ export async function processExamResultPdf(
       createdBy: actor.id,
       rows,
       duplicateError: 'Bu PDF veya deneme sonuçları daha önce yüklenmiş.',
+      ...(previewClaims ? {
+        previewReplayKey: previewClaims.replayKey,
+        previewExpiresAt: previewClaims.expiresAt,
+      } : {}),
     });
     stored = true;
     return summary;

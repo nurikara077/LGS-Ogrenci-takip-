@@ -531,6 +531,7 @@ export const AdminExamResultsView: React.FC = () => {
         title: title.trim(),
         examDate,
         pdfSha256: pdfSourceSha256,
+        previewToken: pdfPreview.previewToken,
       };
 
       const hasManualState = pdfPreview.rows.some((row) => row.manuallyCorrected || row.excluded);

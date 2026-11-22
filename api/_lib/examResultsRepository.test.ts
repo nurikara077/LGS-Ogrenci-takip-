@@ -699,7 +699,7 @@ describe('exam result access and bulk PDF imports', () => {
     });
 
     expect(summary.matchedCount).toBe(1);
-    expect(client.rpc).toHaveBeenCalledWith('create_exam_result_import', expect.objectContaining({
+    expect(client.rpc).toHaveBeenCalledWith('create_exam_result_import_once', expect.objectContaining({
       p_rows: [expect.objectContaining({
         student_label: '1001 Ayşe Yılmaz · 8-A',
         student_id: 'student-1',
@@ -739,11 +739,13 @@ describe('exam result access and bulk PDF imports', () => {
     });
 
     expect(summary).toMatchObject({matchedCount: 1, pendingCount: 1});
-    expect(client.rpc).toHaveBeenCalledWith('create_exam_result_import', expect.objectContaining({
+    expect(client.rpc).toHaveBeenCalledWith('create_exam_result_import_once', expect.objectContaining({
       p_organization_id: 'staging-org',
       p_title: 'Sentetik deneme',
       p_pdf_path: `${summary.importId}.pdf`,
       p_pdf_sha256: expect.stringMatching(/^[0-9a-f]{64}$/),
+      p_preview_token_sha256: expect.stringMatching(/^[0-9a-f]{64}$/),
+      p_preview_token_expires_at: expect.any(String),
       p_rows: expect.arrayContaining([
         expect.objectContaining({
           student_label: '1001 Ayşe Yılmaz · 8-A',
@@ -762,6 +764,44 @@ describe('exam result access and bulk PDF imports', () => {
       ...input,
       previewToken: preview.previewToken,
     })).rejects.toMatchObject({statusCode: 409});
+  });
+
+  it('atomically guards concurrent saves from the same signed preview token', async () => {
+    requireSupabaseAdminActorMock.mockResolvedValue({
+      id: 'admin-user-1',
+      organizationId: 'staging-org',
+      role: 'ADMIN',
+      isActive: true,
+    });
+    const client = mockSupabase(excelFixtures());
+    vi.stubEnv('AUTH_SESSION_SECRET', 'synthetic-excel-preview-secret-that-is-long-enough');
+    const input = {
+      title: 'Sentetik deneme',
+      examDate: '2026-11-18',
+      rows: syntheticExcelRows(),
+    };
+    const preview = await previewExamResultExcel('admin-user-1', input);
+    let attempts = 0;
+    client.rpc.mockImplementation(async (_name: string, args: Record<string, unknown>) => {
+      attempts += 1;
+      if (attempts === 1) {
+        return {data: {importId: args.p_import_id, matchedCount: 1, pendingCount: 1}, error: null};
+      }
+      return {data: null, error: {code: '23505'}};
+    });
+
+    const results = await Promise.allSettled([
+      processExamResultExcel('admin-user-1', {...input, previewToken: preview.previewToken}),
+      processExamResultExcel('admin-user-1', {...input, previewToken: preview.previewToken}),
+    ]);
+
+    expect(results.filter((result) => result.status === 'fulfilled')).toHaveLength(1);
+    expect(results.filter((result) => result.status === 'rejected')).toHaveLength(1);
+    expect(client.rpc).toHaveBeenCalledTimes(2);
+    const firstArgs = client.rpc.mock.calls[0]?.[1] as Record<string, unknown>;
+    const secondArgs = client.rpc.mock.calls[1]?.[1] as Record<string, unknown>;
+    expect(firstArgs.p_preview_token_sha256).toMatch(/^[0-9a-f]{64}$/);
+    expect(secondArgs.p_preview_token_sha256).toBe(firstArgs.p_preview_token_sha256);
   });
 
   it('rejects changed Excel data and duplicate student numbers before persistence', async () => {
@@ -1049,6 +1089,52 @@ describe('exam result PDF preview (read-only)', () => {
       rows,
       pdfSha256: hashB,
     })).rejects.toMatchObject({statusCode: 409});
+  });
+
+  it('PDF tokenını farklı upload importId ile yeniden imzalarken aynı replay anahtarını korur', async () => {
+    vi.stubEnv('NODE_ENV', 'test');
+    vi.stubEnv('VERCEL', '1');
+    vi.stubEnv('VERCEL_PROJECT_ID', 'prj_AcaZNUogGu4WCmt7aP1fQDcXObpV');
+    vi.stubEnv('VERCEL_ENV', 'preview');
+    vi.stubEnv('VERCEL_TARGET_ENV', 'preview');
+    vi.stubEnv('AUTH_SESSION_SECRET', 'synthetic-pdf-preview-secret-that-is-long-enough');
+    requireSupabaseAdminActorMock.mockResolvedValue({
+      id: 'admin-1',
+      organizationId: 'staging-org',
+      role: 'ADMIN',
+      isActive: true,
+    });
+    mockSupabase(previewPdfFixtures(), []);
+    parseExamResultsPdfPagesMock.mockReturnValue({
+      rows: syntheticPdfRows,
+      detectedExamName: 'Sentetik PDF',
+      detectedExamDate: '2026-11-22',
+    });
+    detectPdfMetadataMock.mockReturnValue({});
+    matchExamStudentMock.mockReturnValue(undefined);
+    const preview = await previewExamResultPdf('admin-1', {
+      pages: [{items: [{text: 'SYNTHETIC', x: 10, y: 20, width: 30}]}],
+      pdfSha256: 'a'.repeat(64),
+    });
+    const corrected = await revalidateExamResultPdfPreview('admin-1', {
+      importId: '00000000-0000-4000-8000-000000000124',
+      previewToken: preview.previewToken,
+      title: 'Sentetik PDF',
+      examDate: '2026-11-22',
+      pdfSha256: 'a'.repeat(64),
+      rows: preview.rows.map((row) => ({
+        ...row,
+        subjects: row.subjects.map((subject) => ({...subject, questionCount: 20})),
+      })),
+    });
+    const decodeClaims = (token?: string) =>
+      JSON.parse(Buffer.from(token!.split('.')[0], 'base64url').toString('utf8')) as {
+        importId: string;
+        replayKey: string;
+      };
+
+    expect(decodeClaims(corrected.previewToken).importId).toBe('00000000-0000-4000-8000-000000000124');
+    expect(decodeClaims(corrected.previewToken).replayKey).toBe(decodeClaims(preview.previewToken).replayKey);
   });
 
   it('aynı öğrencinin aynı içe aktarmada iki PDF satırına atanmasını reddeder', async () => {

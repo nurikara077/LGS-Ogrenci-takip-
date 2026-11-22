@@ -16,6 +16,22 @@ ALTER TABLE public.student_exam_results
   ADD COLUMN IF NOT EXISTS corrected_at timestamptz,
   ADD COLUMN IF NOT EXISTS manual_correction jsonb;
 
+CREATE TABLE IF NOT EXISTS public.exam_result_preview_token_uses (
+  token_sha256 text PRIMARY KEY CHECK (token_sha256 ~ '^[0-9a-f]{64}$'),
+  organization_id text NOT NULL,
+  actor_id text NOT NULL,
+  import_id uuid NOT NULL,
+  expires_at timestamptz NOT NULL,
+  consumed_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS exam_result_preview_token_uses_expires_idx
+  ON public.exam_result_preview_token_uses (expires_at);
+
+ALTER TABLE public.exam_result_preview_token_uses ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON TABLE public.exam_result_preview_token_uses FROM PUBLIC, anon, authenticated;
+GRANT INSERT ON TABLE public.exam_result_preview_token_uses TO service_role;
+
 COMMENT ON COLUMN public.exam_result_imports.has_manual_corrections IS 'Önizleme/kayıt sırasında yönetici tarafından manuel düzeltme veya hariç tutma kararı uygulandıysa true.';
 COMMENT ON COLUMN public.exam_result_import_rows.manual_correction IS 'Satır düzeltme/hariç tutma denetim özeti: orijinal/düzeltilmiş değerler, alanlar, gerekçe ve sunucu aktörü.';
 COMMENT ON COLUMN public.student_exam_results.manual_correction IS 'Sonuç kaydına yansıyan manuel düzeltme denetim özeti.';
@@ -189,6 +205,47 @@ BEGIN
 END;
 $$;
 
+-- Claim the token-family replay key and create the import in one transaction. The
+-- unique token_sha256 primary key makes concurrent serverless requests atomic.
+CREATE OR REPLACE FUNCTION public.create_exam_result_import_once(
+  p_preview_token_sha256 text,
+  p_preview_token_expires_at timestamptz,
+  p_import_id uuid,
+  p_organization_id text,
+  p_title text,
+  p_exam_date date,
+  p_pdf_path text,
+  p_pdf_sha256 text,
+  p_created_by text,
+  p_rows jsonb
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY INVOKER
+AS $$
+DECLARE
+  v_result jsonb;
+BEGIN
+  IF p_preview_token_sha256 !~ '^[0-9a-f]{64}$'
+     OR p_preview_token_expires_at <= now()
+     OR p_preview_token_expires_at > now() + interval '16 minutes' THEN
+    RAISE EXCEPTION 'Invalid or expired exam result preview token' USING ERRCODE = '22023';
+  END IF;
+
+  INSERT INTO public.exam_result_preview_token_uses (
+    token_sha256, organization_id, actor_id, import_id, expires_at
+  ) VALUES (
+    p_preview_token_sha256, p_organization_id, p_created_by, p_import_id, p_preview_token_expires_at
+  );
+
+  v_result := public.create_exam_result_import(
+    p_import_id, p_organization_id, p_title, p_exam_date,
+    p_pdf_path, p_pdf_sha256, p_created_by, p_rows
+  );
+  RETURN v_result;
+END;
+$$;
+
 -- Onay akışında satırdaki mevcut düzeltme denetim izini sonuca da taşır (imza korunur).
 -- Önceki doğrulamalar korunur: yalnızca NEEDS_REVIEW ve kurum içi aktif öğrenci.
 CREATE OR REPLACE FUNCTION public.approve_exam_result_import_row(
@@ -248,9 +305,13 @@ $$;
 
 REVOKE ALL ON FUNCTION public.create_exam_result_import(uuid, text, text, date, text, text, text, jsonb)
   FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.create_exam_result_import_once(text, timestamptz, uuid, text, text, date, text, text, text, jsonb)
+  FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.approve_exam_result_import_row(uuid, text, text)
   FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.create_exam_result_import(uuid, text, text, date, text, text, text, jsonb)
+  TO service_role;
+GRANT EXECUTE ON FUNCTION public.create_exam_result_import_once(text, timestamptz, uuid, text, text, date, text, text, text, jsonb)
   TO service_role;
 GRANT EXECUTE ON FUNCTION public.approve_exam_result_import_row(uuid, text, text)
   TO service_role;
