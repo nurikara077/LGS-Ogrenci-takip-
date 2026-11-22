@@ -847,6 +847,47 @@ describe('exam result access and bulk PDF imports', () => {
     expect(getSupabaseServerClientMock).not.toHaveBeenCalled();
   });
 
+  it('falls back to base review columns when PostgREST has not refreshed the correction columns', async () => {
+    requireSupabaseAdminActorMock.mockResolvedValue({
+      id: 'admin-user-1',
+      organizationId: 'staging-org',
+      role: 'ADMIN',
+      isActive: true,
+    });
+    const selectedColumns: string[] = [];
+    const from = vi.fn(() => {
+      let columns = '';
+      const builder = {
+        select: vi.fn((value: string) => {
+          columns = value;
+          selectedColumns.push(value);
+          return builder;
+        }),
+        eq: vi.fn(() => builder),
+        order: vi.fn(() => builder),
+        limit: vi.fn(() => builder),
+        then: (resolve: (value: {data: unknown; error: unknown}) => unknown) =>
+          Promise.resolve(columns.includes('corrected_by')
+            ? {
+              data: null,
+              error: {
+                code: 'PGRST204',
+                message: "Could not find the 'corrected_by' column in the schema cache",
+              },
+            }
+            : {data: [], error: null}).then(resolve),
+      };
+      return builder;
+    });
+    getSupabaseServerClientMock.mockReturnValue({from});
+
+    await expect(listExamResultReviewRows('admin-user-1')).resolves.toEqual([]);
+    expect(from).toHaveBeenCalledWith('exam_result_import_rows');
+    expect(selectedColumns).toHaveLength(2);
+    expect(selectedColumns[0]).toContain('corrected_by');
+    expect(selectedColumns[1]).not.toContain('corrected_by');
+  });
+
   it('approves an unmatched row only for an active student in the admin organization', async () => {
     requireSupabaseAdminActorMock.mockResolvedValue({
       id: 'admin-user-1',

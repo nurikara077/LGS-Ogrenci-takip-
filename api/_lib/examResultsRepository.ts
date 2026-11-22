@@ -67,6 +67,7 @@ async function ensureManualCorrectionSchemaAvailable(): Promise<void> {
 function isMissingColumnError(error: unknown): boolean {
   if (!isRecord(error)) return false;
   return error.code === '42703'
+    || error.code === 'PGRST204'
     || (typeof error.message === 'string' && /column .* does not exist/i.test(error.message));
 }
 
