@@ -56,6 +56,8 @@ import {
   previewExamResultPdf,
   processExamResultExcel,
   processExamResultPdf,
+  revalidateExamResultExcelPreview,
+  revalidateExamResultPdfPreview,
 } from './examResultsRepository.js';
 
 type MockQuery = {
@@ -579,8 +581,8 @@ describe('exam result access and bulk PDF imports', () => {
         title: 'staging denemesi',
         examDate: '2026-11-18',
         rows: [
-          {studentNumber: null, studentName: 'belirsiz ogrenci', subjects: [{subjectId: 'math', correct: 10, incorrect: 5}]},
-          {studentNumber: '1001', studentName: 'ayse yilmaz', subjects: [{subjectId: 'math', correct: 12, incorrect: 3}]},
+          {studentNumber: null, studentName: 'belirsiz ogrenci', subjects: [{subjectId: 'math', correct: 10, incorrect: 5, questionCount: null}]},
+          {studentNumber: '1001', studentName: 'ayse yilmaz', subjects: [{subjectId: 'math', correct: 12, incorrect: 3, questionCount: null}]},
         ],
       })).digest('hex'),
       p_rows: [
@@ -891,6 +893,7 @@ describe('exam result PDF preview (read-only)', () => {
     vi.stubEnv('VERCEL_PROJECT_ID', 'prj_AcaZNUogGu4WCmt7aP1fQDcXObpV');
     vi.stubEnv('VERCEL_ENV', 'preview');
     vi.stubEnv('VERCEL_TARGET_ENV', 'preview');
+    vi.stubEnv('AUTH_SESSION_SECRET', 'synthetic-pdf-preview-secret-that-is-long-enough');
     requireSupabaseAdminActorMock.mockResolvedValue({
       id: 'admin-1',
       organizationId: 'staging-org',
@@ -941,6 +944,7 @@ describe('exam result PDF preview (read-only)', () => {
     vi.stubEnv('VERCEL_PROJECT_ID', 'prj_AcaZNUogGu4WCmt7aP1fQDcXObpV');
     vi.stubEnv('VERCEL_ENV', 'preview');
     vi.stubEnv('VERCEL_TARGET_ENV', 'preview');
+    vi.stubEnv('AUTH_SESSION_SECRET', 'synthetic-pdf-preview-secret-that-is-long-enough');
     requireSupabaseAdminActorMock.mockResolvedValue({
       id: 'admin-1',
       organizationId: 'staging-org',
@@ -967,6 +971,7 @@ describe('exam result PDF preview (read-only)', () => {
     vi.stubEnv('VERCEL_PROJECT_ID', 'prj_AcaZNUogGu4WCmt7aP1fQDcXObpV');
     vi.stubEnv('VERCEL_ENV', 'preview');
     vi.stubEnv('VERCEL_TARGET_ENV', 'preview');
+    vi.stubEnv('AUTH_SESSION_SECRET', 'synthetic-pdf-preview-secret-that-is-long-enough');
     requireSupabaseAdminActorMock.mockResolvedValue({
       id: 'admin-1',
       organizationId: 'staging-org',
@@ -1002,5 +1007,91 @@ describe('exam result PDF preview (read-only)', () => {
     expect(createSignedUploadUrl).not.toHaveBeenCalled();
     expect(download).not.toHaveBeenCalled();
     expect(remove).not.toHaveBeenCalled();
+  });
+
+  it('aynı dosyaya ait olmayan PDF düzeltilmiş tokenını reddeder', async () => {
+    vi.stubEnv('NODE_ENV', 'test');
+    vi.stubEnv('VERCEL', '1');
+    vi.stubEnv('VERCEL_PROJECT_ID', 'prj_AcaZNUogGu4WCmt7aP1fQDcXObpV');
+    vi.stubEnv('VERCEL_ENV', 'preview');
+    vi.stubEnv('VERCEL_TARGET_ENV', 'preview');
+    vi.stubEnv('AUTH_SESSION_SECRET', 'synthetic-pdf-preview-secret-that-is-long-enough');
+    requireSupabaseAdminActorMock.mockResolvedValue({
+      id: 'admin-1',
+      organizationId: 'staging-org',
+      role: 'ADMIN',
+      isActive: true,
+    });
+    mockSupabase(previewPdfFixtures(), []);
+    parseExamResultsPdfPagesMock.mockReturnValue({
+      rows: syntheticPdfRows,
+      detectedExamName: 'Sentetik PDF',
+      detectedExamDate: '2026-11-22',
+    });
+    detectPdfMetadataMock.mockReturnValue({});
+    matchExamStudentMock.mockImplementation((row: {studentNumber?: string}) =>
+      row.studentNumber === '1001' ? 'student-1' : undefined);
+    const hashA = 'a'.repeat(64);
+    const hashB = 'b'.repeat(64);
+    const preview = await previewExamResultPdf('admin-1', {
+      pages: [{items: [{text: 'SYNTHETIC', x: 10, y: 20, width: 30}]}],
+      pdfSha256: hashA,
+    });
+    const rows = preview.rows.map((row) => ({
+      ...row,
+      subjects: row.subjects.map((subject) => ({...subject, questionCount: 20})),
+    }));
+    await expect(revalidateExamResultPdfPreview('admin-1', {
+      importId: '00000000-0000-4000-8000-000000000123',
+      previewToken: preview.previewToken,
+      title: 'Sentetik PDF',
+      examDate: '2026-11-22',
+      rows,
+      pdfSha256: hashB,
+    })).rejects.toMatchObject({statusCode: 409});
+  });
+
+  it('aynı öğrencinin aynı içe aktarmada iki PDF satırına atanmasını reddeder', async () => {
+    vi.stubEnv('NODE_ENV', 'test');
+    vi.stubEnv('VERCEL', '1');
+    vi.stubEnv('VERCEL_PROJECT_ID', 'prj_AcaZNUogGu4WCmt7aP1fQDcXObpV');
+    vi.stubEnv('VERCEL_ENV', 'preview');
+    vi.stubEnv('VERCEL_TARGET_ENV', 'preview');
+    vi.stubEnv('AUTH_SESSION_SECRET', 'synthetic-pdf-preview-secret-that-is-long-enough');
+    requireSupabaseAdminActorMock.mockResolvedValue({
+      id: 'admin-1',
+      organizationId: 'staging-org',
+      role: 'ADMIN',
+      isActive: true,
+    });
+    mockSupabase(previewPdfFixtures(), []);
+    parseExamResultsPdfPagesMock.mockReturnValue({
+      rows: syntheticPdfRows,
+      detectedExamName: 'Sentetik PDF',
+      detectedExamDate: '2026-11-22',
+    });
+    detectPdfMetadataMock.mockReturnValue({});
+    matchExamStudentMock.mockImplementation(() => undefined);
+    const preview = await previewExamResultPdf('admin-1', {
+      pages: [{items: [{text: 'SYNTHETIC', x: 10, y: 20, width: 30}]}],
+      pdfSha256: 'a'.repeat(64),
+    });
+    const rows = preview.rows.map((row) => ({
+      ...row,
+      matchedStudentId: 'student-1',
+      matchedStudentName: 'Öğrenci A',
+      manuallyCorrected: true,
+      correctionReason: 'Öğrenci eşleştirmesi düzeltildi',
+      correctedFields: ['matchedStudentId'],
+      subjects: row.subjects.map((subject) => ({...subject, questionCount: 20})),
+    }));
+    await expect(revalidateExamResultPdfPreview('admin-1', {
+      importId: '00000000-0000-4000-8000-000000000123',
+      previewToken: preview.previewToken,
+      title: 'Sentetik PDF',
+      examDate: '2026-11-22',
+      rows,
+      pdfSha256: 'a'.repeat(64),
+    })).rejects.toMatchObject({statusCode: 409});
   });
 });
