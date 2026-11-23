@@ -144,6 +144,31 @@ function excelFixtures() {
   ];
 }
 
+async function createSyntheticExcelPreview() {
+  requireSupabaseAdminActorMock.mockResolvedValue({
+    id: 'admin-user-1',
+    organizationId: 'staging-org',
+    role: 'ADMIN',
+    isActive: true,
+  });
+  matchExamStudentMock.mockImplementation((row: {studentNumber?: string}) =>
+    row.studentNumber === '1001' ? 'student-1' : undefined);
+  mockSupabase(excelFixtures());
+  vi.stubEnv('AUTH_SESSION_SECRET', 'synthetic-excel-preview-secret-that-is-long-enough');
+  const input = {
+    title: 'Sentetik deneme',
+    examDate: '2026-11-18',
+    rows: syntheticExcelRows().map((row) => ({
+      ...row,
+      subjects: Object.fromEntries(
+        Object.entries(row.subjects).map(([key, score]) => [key, {...score, questionCount: 20}]),
+      ),
+    })),
+  };
+  const preview = await previewExamResultExcel('admin-user-1', input);
+  return {input, preview};
+}
+
 async function syntheticHbsWorkbook() {
   const workbook = new Workbook();
   const worksheet = workbook.addWorksheet('Sonuçlar');
@@ -839,6 +864,98 @@ describe('exam result access and bulk PDF imports', () => {
     expect(client.rpc).not.toHaveBeenCalled();
   });
 
+  it('derives Excel correction audit fields on the server even when the client clears correction flags', async () => {
+    const {preview, input} = await createSyntheticExcelPreview();
+    const rows = preview.rows.map((row, index) => index === 0 ? {
+      ...row,
+      studentName: 'Düzeltilmiş sentetik ad',
+      manuallyCorrected: false,
+      correctedFields: ['forged-client-field'],
+      correctionReason: 'Kaynak listeyle karşılaştırıldı',
+    } : row);
+
+    const revalidated = await revalidateExamResultExcelPreview('admin-user-1', {
+      previewToken: preview.previewToken,
+      title: input.title,
+      examDate: input.examDate,
+      originalRows: input.rows,
+      rows,
+    });
+
+    expect(revalidated.rows[0]).toMatchObject({
+      manuallyCorrected: true,
+      correctedFields: ['studentName'],
+      correctionReason: 'Kaynak listeyle karşılaştırıldı',
+    });
+    expect(revalidated.rows[1]).not.toHaveProperty('manuallyCorrected');
+    expect(revalidated.rows[1]).not.toHaveProperty('correctedFields');
+  });
+
+  it('rejects changed Excel rows without a correction reason', async () => {
+    const {preview, input} = await createSyntheticExcelPreview();
+    const rows = preview.rows.map((row, index) => index === 0
+      ? {...row, studentName: 'Değiştirilmiş isim', manuallyCorrected: false}
+      : row);
+
+    await expect(revalidateExamResultExcelPreview('admin-user-1', {
+      previewToken: preview.previewToken,
+      title: input.title,
+      examDate: input.examDate,
+      originalRows: input.rows,
+      rows,
+    })).rejects.toMatchObject({statusCode: 400});
+  });
+
+  it('rejects duplicate Excel source row identities during revalidation', async () => {
+    const {preview, input} = await createSyntheticExcelPreview();
+    const rows = [
+      preview.rows[0],
+      {...preview.rows[1], rowNumber: preview.rows[0].rowNumber},
+    ];
+
+    await expect(revalidateExamResultExcelPreview('admin-user-1', {
+      previewToken: preview.previewToken,
+      title: input.title,
+      examDate: input.examDate,
+      originalRows: input.rows,
+      rows,
+    })).rejects.toMatchObject({statusCode: 409});
+  });
+
+  it('rejects an original Excel baseline whose case changed after the token was issued', async () => {
+    const {preview, input} = await createSyntheticExcelPreview();
+    const tamperedOriginalRows = input.rows.map((row, index) => index === 0
+      ? {...row, studentName: row.studentName.toLocaleUpperCase('tr-TR')}
+      : row);
+
+    await expect(revalidateExamResultExcelPreview('admin-user-1', {
+      previewToken: preview.previewToken,
+      title: input.title,
+      examDate: input.examDate,
+      originalRows: tamperedOriginalRows,
+      rows: preview.rows,
+    })).rejects.toMatchObject({statusCode: 409});
+  });
+
+  it('revalidates unchanged Excel rows without creating a manual correction audit', async () => {
+    const {preview, input} = await createSyntheticExcelPreview();
+
+    const revalidated = await revalidateExamResultExcelPreview('admin-user-1', {
+      previewToken: preview.previewToken,
+      title: input.title,
+      examDate: input.examDate,
+      originalRows: input.rows,
+      rows: preview.rows,
+    });
+
+    expect(revalidated.rows).toHaveLength(preview.rows.length);
+    for (const row of revalidated.rows) {
+      expect(row).not.toHaveProperty('manuallyCorrected');
+      expect(row).not.toHaveProperty('correctedFields');
+      expect(row).not.toHaveProperty('correctionReason');
+    }
+  });
+
   it('limits the pending-student review queue to organization admins', async () => {
     requireSupabaseAdminActorMock.mockRejectedValue(new Error('ADMIN role required.'));
     getSupabaseServerClientMock.mockReset();
@@ -996,6 +1113,39 @@ describe('exam result PDF preview (read-only)', () => {
       ],
     },
   ];
+
+  const createSyntheticPdfPreview = async () => {
+    vi.stubEnv('NODE_ENV', 'test');
+    vi.stubEnv('VERCEL', '1');
+    vi.stubEnv('VERCEL_PROJECT_ID', 'prj_AcaZNUogGu4WCmt7aP1fQDcXObpV');
+    vi.stubEnv('VERCEL_ENV', 'preview');
+    vi.stubEnv('VERCEL_TARGET_ENV', 'preview');
+    vi.stubEnv('AUTH_SESSION_SECRET', 'synthetic-pdf-preview-secret-that-is-long-enough');
+    requireSupabaseAdminActorMock.mockResolvedValue({
+      id: 'admin-1',
+      organizationId: 'staging-org',
+      role: 'ADMIN',
+      isActive: true,
+    });
+    const client = mockSupabase(previewPdfFixtures(), []);
+    parseExamResultsPdfPagesMock.mockReturnValue({
+      rows: syntheticPdfRows.map((row) => ({
+        ...row,
+        subjects: row.subjects.map((subject) => ({...subject, questionCount: 20})),
+      })),
+      detectedExamName: 'Sentetik PDF',
+      detectedExamDate: '2026-11-22',
+    });
+    detectPdfMetadataMock.mockReturnValue({});
+    matchExamStudentMock.mockReturnValue(undefined);
+    const preview = await previewExamResultPdf('admin-1', {
+      title: 'Sentetik PDF',
+      examDate: '2026-11-22',
+      pages: [{items: [{text: 'SYNTHETIC', x: 10, y: 20, width: 30}]}],
+      pdfSha256: 'a'.repeat(64),
+    });
+    return {preview, ...client};
+  };
 
   it('önizleme üretir, eşleşme/uyarı döndürür ve Storage/DB yazımı yapmaz', async () => {
     vi.stubEnv('NODE_ENV', 'test');
@@ -1156,6 +1306,7 @@ describe('exam result PDF preview (read-only)', () => {
       previewToken: preview.previewToken,
       title: 'Sentetik PDF',
       examDate: '2026-11-22',
+      originalRows: preview.rows,
       rows,
       pdfSha256: hashB,
     })).rejects.toMatchObject({statusCode: 409});
@@ -1192,9 +1343,11 @@ describe('exam result PDF preview (read-only)', () => {
       title: 'Sentetik PDF',
       examDate: '2026-11-22',
       pdfSha256: 'a'.repeat(64),
+      originalRows: preview.rows,
       rows: preview.rows.map((row) => ({
         ...row,
         subjects: row.subjects.map((subject) => ({...subject, questionCount: 20})),
+        correctionReason: 'Soru sayısı doğrulandı',
       })),
     });
     const decodeClaims = (token?: string) =>
@@ -1246,8 +1399,112 @@ describe('exam result PDF preview (read-only)', () => {
       previewToken: preview.previewToken,
       title: 'Sentetik PDF',
       examDate: '2026-11-22',
+      originalRows: preview.rows,
       rows,
       pdfSha256: 'a'.repeat(64),
     })).rejects.toMatchObject({statusCode: 409});
+  });
+
+  it('rejects duplicate PDF source row identities during revalidation', async () => {
+    const {preview} = await createSyntheticPdfPreview();
+    const rows = [
+      preview.rows[0],
+      {...preview.rows[1], index: preview.rows[0].index},
+    ];
+
+    await expect(revalidateExamResultPdfPreview('admin-1', {
+      previewToken: preview.previewToken,
+      title: 'Sentetik PDF',
+      examDate: '2026-11-22',
+      originalRows: preview.rows,
+      rows,
+      pdfSha256: 'a'.repeat(64),
+    })).rejects.toMatchObject({statusCode: 409});
+  });
+
+  it('rejects tampered PDF originalRows before issuing a corrected preview token', async () => {
+    const {preview, rpc, createSignedUploadUrl, download, remove} = await createSyntheticPdfPreview();
+    const tamperedOriginalRows = preview.rows.map((row, index) => index === 0
+      ? {...row, studentNumber: '8888'}
+      : row);
+
+    await expect(revalidateExamResultPdfPreview('admin-1', {
+      previewToken: preview.previewToken,
+      title: 'Sentetik PDF',
+      examDate: '2026-11-22',
+      originalRows: tamperedOriginalRows,
+      rows: preview.rows,
+      pdfSha256: 'a'.repeat(64),
+    })).rejects.toMatchObject({
+      statusCode: 409,
+      message: 'Orijinal PDF satırları imzalı önizlemeyle eşleşmiyor.',
+    });
+
+    expect(rpc).not.toHaveBeenCalled();
+    expect(createSignedUploadUrl).not.toHaveBeenCalled();
+    expect(download).not.toHaveBeenCalled();
+    expect(remove).not.toHaveBeenCalled();
+  });
+
+  it('rejects a PDF subject identity that was not in the signed original rows', async () => {
+    const {preview} = await createSyntheticPdfPreview();
+    const rows = preview.rows.map((row, rowIndex) => rowIndex === 0 ? {
+      ...row,
+      subjects: row.subjects.map((subject, subjectIndex) => subjectIndex === 0
+        ? {...subject, subjectId: 'invented-subject', subjectName: 'Uydurma Ders'}
+        : subject),
+    } : row);
+
+    await expect(revalidateExamResultPdfPreview('admin-1', {
+      previewToken: preview.previewToken,
+      title: 'Sentetik PDF',
+      examDate: '2026-11-22',
+      originalRows: preview.rows,
+      rows,
+      pdfSha256: 'a'.repeat(64),
+    })).rejects.toMatchObject({statusCode: 409});
+  });
+
+  it('derives PDF correction fields on the server when client audit flags are cleared', async () => {
+    const {preview} = await createSyntheticPdfPreview();
+    const rows = preview.rows.map((row, index) => index === 0 ? {
+      ...row,
+      studentName: 'Düzeltilmiş sentetik PDF adı',
+      manuallyCorrected: false,
+      correctedFields: ['forged-client-field'],
+      correctionReason: 'PDF satırıyla karşılaştırıldı',
+    } : row);
+
+    const revalidated = await revalidateExamResultPdfPreview('admin-1', {
+      previewToken: preview.previewToken,
+      title: 'Sentetik PDF',
+      examDate: '2026-11-22',
+      originalRows: preview.rows,
+      rows,
+      pdfSha256: 'a'.repeat(64),
+    });
+
+    expect(revalidated.rows[0]).toMatchObject({
+      manuallyCorrected: true,
+      correctedFields: ['studentName'],
+      correctionReason: 'PDF satırıyla karşılaştırıldı',
+    });
+    expect(revalidated.rows[1]).not.toHaveProperty('manuallyCorrected');
+  });
+
+  it('rejects changed PDF rows without a correction reason', async () => {
+    const {preview} = await createSyntheticPdfPreview();
+    const rows = preview.rows.map((row, index) => index === 0
+      ? {...row, studentName: 'Değiştirilmiş isim', manuallyCorrected: false}
+      : row);
+
+    await expect(revalidateExamResultPdfPreview('admin-1', {
+      previewToken: preview.previewToken,
+      title: 'Sentetik PDF',
+      examDate: '2026-11-22',
+      originalRows: preview.rows,
+      rows,
+      pdfSha256: 'a'.repeat(64),
+    })).rejects.toMatchObject({statusCode: 400});
   });
 });

@@ -341,6 +341,48 @@ function excelSourceRowId(row: ExamResultExcelPreviewRow | ParsedExamExcelRow): 
   return `excel-row-${row.rowNumber}`;
 }
 
+function assertExactSourceRowIds(
+  expectedSourceRowIds: string[] | undefined,
+  originalSourceRowIds: string[],
+  revisedSourceRowIds: string[],
+  message: string,
+): void {
+  const expected = expectedSourceRowIds ?? [];
+  const expectedSet = new Set(expected);
+  const originalSet = new Set(originalSourceRowIds);
+  const revisedSet = new Set(revisedSourceRowIds);
+  if (expected.length === 0
+    || expectedSet.size !== expected.length
+    || originalSet.size !== originalSourceRowIds.length
+    || revisedSet.size !== revisedSourceRowIds.length
+    || expected.length !== originalSourceRowIds.length
+    || expected.length !== revisedSourceRowIds.length
+    || originalSourceRowIds.some((id) => !expectedSet.has(id))
+    || revisedSourceRowIds.some((id) => !expectedSet.has(id))) {
+    throw new ExamResultsRequestError(message, 409);
+  }
+}
+
+function excelChangedFields(
+  original: ExamResultExcelPreviewRow,
+  revised: ExamResultExcelPreviewRow,
+): string[] {
+  const fields: string[] = [];
+  if (original.studentNumber !== revised.studentNumber) fields.push('studentNumber');
+  if (original.studentName !== revised.studentName) fields.push('studentName');
+  if (original.className !== revised.className) fields.push('className');
+  if ((original.matchedStudentId ?? null) !== (revised.matchedStudentId ?? null)) fields.push('matchedStudentId');
+  if ((original.excluded === true) !== (revised.excluded === true)) fields.push('excluded');
+  for (const key of EXAM_SUBJECT_KEYS) {
+    const before = original.subjects[key];
+    const after = revised.subjects[key];
+    if (before.correct !== after.correct) fields.push(`${key}.correct`);
+    if (before.incorrect !== after.incorrect) fields.push(`${key}.incorrect`);
+    if ((before.questionCount ?? null) !== (after.questionCount ?? null)) fields.push(`${key}.questionCount`);
+  }
+  return fields.sort();
+}
+
 function canonicalExcelContentHash(
   title: string,
   examDate: string,
@@ -348,18 +390,18 @@ function canonicalExcelContentHash(
 ): string {
   const canonicalRows = rows.map((row) => ({
     rowNumber: row.rowNumber,
-    studentNumber: row.studentNumber.toLocaleUpperCase('tr-TR'),
-    studentName: row.studentName.toLocaleLowerCase('tr-TR').replace(/\s+/g, ' ').trim(),
-    className: row.className.toLocaleLowerCase('tr-TR').replace(/\s+/g, ' ').trim(),
+    studentNumber: row.studentNumber,
+    studentName: row.studentName,
+    className: row.className,
     subjects: EXAM_SUBJECT_KEYS.map((key) => [
       key,
       row.subjects[key].correct,
       row.subjects[key].incorrect,
       row.subjects[key].questionCount ?? null,
     ]),
-  })).sort((left, right) => left.studentNumber.localeCompare(right.studentNumber, 'tr'));
+  })).sort((left, right) => left.rowNumber - right.rowNumber);
   return createHash('sha256')
-    .update(JSON.stringify({title: title.toLocaleLowerCase('tr-TR').trim(), examDate, rows: canonicalRows}))
+    .update(JSON.stringify({title, examDate, rows: canonicalRows}))
     .digest('hex');
 }
 
@@ -370,22 +412,23 @@ function canonicalExcelCorrectedPreviewHash(
 ): string {
   const canonicalRows = rows.map((row) => ({
     rowNumber: row.rowNumber,
-    studentNumber: row.studentNumber.toLocaleUpperCase('tr-TR'),
-    studentName: row.studentName.toLocaleLowerCase('tr-TR').replace(/\s+/g, ' ').trim(),
-    className: row.className.toLocaleLowerCase('tr-TR').replace(/\s+/g, ' ').trim(),
+    studentNumber: row.studentNumber,
+    studentName: row.studentName,
+    className: row.className,
     excluded: row.excluded === true,
     matchedStudentId: row.matchedStudentId ?? null,
     manuallyCorrected: row.manuallyCorrected === true,
     correctedFields: Array.isArray(row.correctedFields) ? [...row.correctedFields].sort() : [],
+    correctionReason: row.correctionReason ?? '',
     subjects: EXAM_SUBJECT_KEYS.map((key) => [
       key,
       row.subjects[key].correct,
       row.subjects[key].incorrect,
       row.subjects[key].questionCount ?? null,
     ]),
-  })).sort((left, right) => left.studentNumber.localeCompare(right.studentNumber, 'tr'));
+  })).sort((left, right) => left.rowNumber - right.rowNumber);
   return createHash('sha256')
-    .update(JSON.stringify({title: title.toLocaleLowerCase('tr-TR').trim(), examDate, rows: canonicalRows, corrected: true}))
+    .update(JSON.stringify({title, examDate, rows: canonicalRows, corrected: true}))
     .digest('hex');
 }
 
@@ -536,24 +579,61 @@ function pdfSourceRowId(row: ExamResultPdfPreviewRow): string {
   return `pdf-row-${row.index}`;
 }
 
+function pdfChangedFields(
+  original: ExamResultPdfPreviewRow,
+  revised: ExamResultPdfPreviewRow,
+): string[] {
+  const fields: string[] = [];
+  if (original.studentLabel !== revised.studentLabel) fields.push('studentLabel');
+  if (original.studentName !== revised.studentName) fields.push('studentName');
+  if ((original.studentNumber ?? null) !== (revised.studentNumber ?? null)) fields.push('studentNumber');
+  if ((original.matchedStudentId ?? null) !== (revised.matchedStudentId ?? null)) fields.push('matchedStudentId');
+  if ((original.excluded === true) !== (revised.excluded === true)) fields.push('excluded');
+  const originalSubjects = new Map(original.subjects.map((subject) => [subject.subjectId, subject]));
+  for (const subject of revised.subjects) {
+    const before = originalSubjects.get(subject.subjectId);
+    if (!before) continue;
+    if (before.correct !== subject.correct) fields.push(`${subject.subjectId}.correct`);
+    if (before.incorrect !== subject.incorrect) fields.push(`${subject.subjectId}.incorrect`);
+    if ((before.questionCount ?? null) !== (subject.questionCount ?? null)) fields.push(`${subject.subjectId}.questionCount`);
+  }
+  return fields.sort();
+}
+
+function assertPdfSubjectsBelongToOrganization(
+  rows: ExamResultPdfPreviewRow[],
+  activeSubjects: ExamPdfSubject[],
+): void {
+  const subjectsById = new Map(activeSubjects.map((subject) => [subject.id, subject]));
+  for (const row of rows) {
+    const seenSubjectIds = new Set<string>();
+    for (const subject of row.subjects) {
+      const activeSubject = subjectsById.get(subject.subjectId);
+      if (seenSubjectIds.has(subject.subjectId)
+        || !activeSubject
+        || activeSubject.name !== subject.subjectName) {
+        throw new ExamResultsRequestError(`${row.studentLabel} satırındaki ders eşleştirmesi kurumun etkin dersleriyle uyuşmuyor.`, 409);
+      }
+      seenSubjectIds.add(subject.subjectId);
+    }
+  }
+}
+
 function canonicalPdfPreviewHash(title: string, examDate: string, rows: ExamResultPdfPreviewRow[]): string {
-  const normalize = (value: string) => value.trim().toLocaleLowerCase('tr-TR').replace(/\s+/g, ' ');
   const canonicalRows = rows.map((row) => ({
     index: row.index,
     sourceRowId: pdfSourceRowId(row),
-    studentNumber: (row.studentNumber ?? '').toLocaleUpperCase('tr-TR'),
-    studentName: normalize(row.studentName),
-    studentLabel: normalize(row.studentLabel),
+    studentNumber: row.studentNumber ?? null,
+    studentName: row.studentName,
+    studentLabel: row.studentLabel,
     matchedStudentId: row.matchedStudentId ?? null,
     excluded: row.excluded === true,
     manuallyCorrected: row.manuallyCorrected === true,
     correctedFields: Array.isArray(row.correctedFields) ? [...row.correctedFields].sort() : [],
-    correctionReason: typeof (row as {correctionReason?: unknown}).correctionReason === 'string'
-      ? normalize((row as {correctionReason?: string}).correctionReason ?? '')
-      : '',
+    correctionReason: row.correctionReason ?? '',
     subjects: row.subjects.map((s) => [s.subjectId, s.subjectName, s.correct, s.incorrect, s.questionCount ?? null]),
   }));
-  return createHash('sha256').update(JSON.stringify({title: normalize(title), examDate, rows: canonicalRows, pdf: true})).digest('hex');
+  return createHash('sha256').update(JSON.stringify({title, examDate, rows: canonicalRows, pdf: true})).digest('hex');
 }
 
 function createPdfPreviewToken(claims: PdfPreviewClaims): string {
@@ -1049,7 +1129,7 @@ async function saveExamResultImport(input: {
   previewExpiresAt?: number;
 }): Promise<ExamResultImportSummary> {
   if (input.rows.length < 1) {
-    throw new ExamResultsRequestError('Kaydedilecek en az bir öğrenci satırı olmalıdır. Hariç tutulan satırlar kaydedilmez.', 400);
+    throw new ExamResultsRequestError('Kaydedilecek en az bir öğrenci satırı olmalıdır; hariç tutulan satırlar öğrenci sonucu oluşturmaz.', 400);
   }
   if (input.previewReplayKey) await ensureManualCorrectionSchemaAvailable();
   const rpcName = input.previewReplayKey ? 'create_exam_result_import_once' : 'create_exam_result_import';
@@ -1136,6 +1216,12 @@ export async function previewExamResultExcel(
     expiresAt: Date.now() + EXCEL_PREVIEW_TTL_MS,
     sourceRowIds: rows.map(excelSourceRowId),
   };
+  assertExactSourceRowIds(
+    claims.sourceRowIds,
+    claims.sourceRowIds,
+    claims.sourceRowIds,
+    'Excel kaynak satır kimlikleri benzersiz olmalıdır.',
+  );
   const counts = excelPreviewCounts(previewRows);
   return {
     previewToken: createExcelPreviewToken(claims),
@@ -1147,26 +1233,63 @@ export async function previewExamResultExcel(
 
 export async function revalidateExamResultExcelPreview(
   sessionUserId: string,
-  input: {previewToken: unknown; title: unknown; examDate: unknown; rows: unknown},
+  input: {previewToken: unknown; title: unknown; examDate: unknown; rows: unknown; originalRows: unknown},
 ): Promise<ExamResultExcelPreview> {
   requireStagingPreview();
   const actor = await requireSupabaseAdminActor(sessionUserId);
   const title = requiredText(input.title, 'Deneme adı', 120);
   const examDate = parseExamDate(input.examDate);
   const claims = decodeAndVerifyExcelPreviewToken(input.previewToken, actor, title, examDate);
-  const rows = parseEditableExcelPreviewRows(input.rows);
+  const rows = parseEditableExcelPreviewRows(input.rows)
+    .map((row) => applyDefaultQuestionCounts(row));
   const [students, activeSubjects] = await Promise.all([
     activeOrganizationStudents(actor.organizationId),
     activeOrganizationSubjects(actor.organizationId),
   ]);
   const mappedSubjects = mapExcelSubjectKeys(activeSubjects);
-  const prepared = buildExcelSavePayload(rows, students, mappedSubjects, actor.id, true);
-  const submittedSourceRowIds = prepared.previewRows.map(excelSourceRowId);
-  if (claims.sourceRowIds
-    && (submittedSourceRowIds.length !== claims.sourceRowIds.length
-      || submittedSourceRowIds.some((id) => !claims.sourceRowIds?.includes(id)))) {
-    throw new ExamResultsRequestError('Düzeltilmiş Excel satırları orijinal önizleme satırlarıyla eşleşmiyor.', 409);
+  let originalRows: ExamResultExcelPreviewRow[];
+  if (claims.corrected) {
+    originalRows = parseEditableExcelPreviewRows(input.originalRows)
+      .map((row) => applyDefaultQuestionCounts(row));
+    if (claims.contentHash !== canonicalExcelCorrectedPreviewHash(title, examDate, originalRows)
+      || claims.mappingHash !== excelMappingHash(originalRows, mappedSubjects)) {
+      throw new ExamResultsRequestError('Orijinal Excel önizlemesi imzalı içerikle eşleşmiyor.', 409);
+    }
+  } else {
+    const originalParsedRows = parseExcelRows(input.originalRows);
+    if (claims.contentHash !== canonicalExcelContentHash(title, examDate, originalParsedRows)) {
+      throw new ExamResultsRequestError('Orijinal Excel satırları imzalı önizlemeyle eşleşmiyor.', 409);
+    }
+    originalRows = prepareExcelRows(originalParsedRows, students, mappedSubjects).previewRows;
+    if (claims.mappingHash !== excelMappingHash(originalRows, mappedSubjects)) {
+      throw new ExamResultsRequestError('Orijinal Excel eşleştirmeleri imzalı önizlemeyle eşleşmiyor.', 409);
+    }
   }
+  assertExactSourceRowIds(
+    claims.sourceRowIds,
+    originalRows.map(excelSourceRowId),
+    rows.map(excelSourceRowId),
+    'Düzeltilmiş Excel satırları orijinal önizleme satırlarıyla eşleşmiyor.',
+  );
+  const originalRowsById = new Map(originalRows.map((row) => [excelSourceRowId(row), row]));
+  const auditedRows = rows.map((row) => {
+    const original = originalRowsById.get(excelSourceRowId(row));
+    if (!original) throw new ExamResultsRequestError('Excel kaynak satırı bulunamadı.', 409);
+    const changedFields = excelChangedFields(original, row);
+    const previousFields = original.manuallyCorrected ? original.correctedFields ?? [] : [];
+    const correctedFields = [...new Set([...previousFields, ...changedFields])].sort();
+    const manuallyCorrected = correctedFields.length > 0 || original.manuallyCorrected === true;
+    const correctionReason = changedFields.length > 0 ? row.correctionReason : original.correctionReason;
+    if ((manuallyCorrected || row.excluded) && !correctionReason?.trim()) {
+      throw new ExamResultsRequestError(`${row.studentNumber} satırı için düzeltme nedeni zorunludur.`, 400);
+    }
+    return {
+      ...row,
+      ...(manuallyCorrected ? {manuallyCorrected: true, correctedFields} : {}),
+      ...(correctionReason ? {correctionReason} : {}),
+    };
+  });
+  const prepared = buildExcelSavePayload(auditedRows, students, mappedSubjects, actor.id, true);
   const correctedClaims: ExcelPreviewClaims = {
     importId: claims.importId,
     organizationId: actor.organizationId,
@@ -1178,7 +1301,7 @@ export async function revalidateExamResultExcelPreview(
     replayKey: claims.replayKey,
     expiresAt: Date.now() + EXCEL_PREVIEW_TTL_MS,
     corrected: true,
-    sourceRowIds: claims.sourceRowIds ?? submittedSourceRowIds,
+    sourceRowIds: claims.sourceRowIds ?? originalRows.map(excelSourceRowId),
   };
   return {
     previewToken: createExcelPreviewToken(correctedClaims),
@@ -1203,12 +1326,12 @@ export async function processExamResultExcel(
   let previewRows: ExamResultExcelPreviewRow[];
   if (claims.corrected) {
     previewRows = parseEditableExcelPreviewRows(input.rows);
-    const submittedSourceRowIds = previewRows.map(excelSourceRowId);
-    if (!claims.sourceRowIds
-      || submittedSourceRowIds.length !== claims.sourceRowIds.length
-      || submittedSourceRowIds.some((id) => !claims.sourceRowIds?.includes(id))) {
-      throw new ExamResultsRequestError('Düzeltilmiş Excel satırları orijinal önizleme satırlarıyla eşleşmiyor.', 409);
-    }
+    assertExactSourceRowIds(
+      claims.sourceRowIds,
+      claims.sourceRowIds ?? [],
+      previewRows.map(excelSourceRowId),
+      'Düzeltilmiş Excel satırları orijinal önizleme satırlarıyla eşleşmiyor.',
+    );
     if (claims.contentHash !== canonicalExcelCorrectedPreviewHash(title, examDate, previewRows)) {
       throw new ExamResultsRequestError('Düzeltilmiş Excel önizlemesi sunucu doğrulamasını geçemedi; yeniden önizleyin.', 409);
     }
@@ -1676,11 +1799,38 @@ export async function revalidateExamResultPdfPreview(
   }
   // Allow rebinding corrected preview to a concrete upload importId at save time (same actor/org/title/date/rows).
   const importId = typeof input.importId === 'string' && UUID_PATTERN.test(input.importId) ? input.importId : baseClaims.importId;
+  const originalRows = parseEditablePdfPreviewRows(input.originalRows);
   const rows = parseEditablePdfPreviewRows(input.rows);
-  const students = await activeOrganizationStudents(actor.organizationId);
+  if (baseClaims.contentHash !== canonicalPdfPreviewHash(title, examDate, originalRows)) {
+    throw new ExamResultsRequestError('Orijinal PDF satırları imzalı önizlemeyle eşleşmiyor.', 409);
+  }
+  assertExactSourceRowIds(
+    baseClaims.sourceRowIds,
+    originalRows.map(pdfSourceRowId),
+    rows.map(pdfSourceRowId),
+    'Düzeltilmiş PDF satırları orijinal önizleme satırlarıyla eşleşmiyor.',
+  );
+  const [students, activeSubjects] = await Promise.all([
+    activeOrganizationStudents(actor.organizationId),
+    activeOrganizationSubjects(actor.organizationId),
+  ]);
+  assertPdfSubjectsBelongToOrganization(originalRows, activeSubjects);
+  assertPdfSubjectsBelongToOrganization(rows, activeSubjects);
+  const originalRowsById = new Map(originalRows.map((row) => [pdfSourceRowId(row), row]));
   const studentsById = new Map(students.map((s) => [s.id, s]));
+  const activeSubjectsById = new Map(activeSubjects.map((subject) => [subject.id, subject]));
   const seenMatchedStudentIds = new Set<string>();
   const normalizedRows = rows.map((row) => {
+    const original = originalRowsById.get(pdfSourceRowId(row));
+    if (!original) throw new ExamResultsRequestError('PDF kaynak satırı bulunamadı.', 409);
+    const originalSubjectIds = new Set(original.subjects.map((subject) => subject.subjectId));
+    const revisedSubjectIds = new Set(row.subjects.map((subject) => subject.subjectId));
+    if (originalSubjectIds.size !== original.subjects.length
+      || revisedSubjectIds.size !== row.subjects.length
+      || originalSubjectIds.size !== revisedSubjectIds.size
+      || [...originalSubjectIds].some((id) => !revisedSubjectIds.has(id))) {
+      throw new ExamResultsRequestError(`${row.studentLabel} satırındaki dersler orijinal PDF önizlemesiyle uyuşmuyor.`, 409);
+    }
     if (row.matchedStudentId && !studentsById.has(row.matchedStudentId)) {
       throw new ExamResultsRequestError(`${row.studentLabel} satırındaki öğrenci eşleştirmesi bu kurumda geçerli değil.`, 400);
     }
@@ -1691,6 +1841,14 @@ export async function revalidateExamResultPdfPreview(
       seenMatchedStudentIds.add(row.matchedStudentId);
     }
     if ((row.manuallyCorrected || row.excluded) && !row.correctionReason?.trim()) {
+      throw new ExamResultsRequestError(`${row.studentLabel} satırı için düzeltme nedeni zorunludur.`, 400);
+    }
+    const changedFields = pdfChangedFields(original, row);
+    const previousFields = original.manuallyCorrected ? original.correctedFields ?? [] : [];
+    const correctedFields = [...new Set([...previousFields, ...changedFields])].sort();
+    const manuallyCorrected = correctedFields.length > 0 || original.manuallyCorrected === true;
+    const correctionReason = changedFields.length > 0 ? row.correctionReason : original.correctionReason;
+    if ((manuallyCorrected || row.excluded) && !correctionReason?.trim()) {
       throw new ExamResultsRequestError(`${row.studentLabel} satırı için düzeltme nedeni zorunludur.`, 400);
     }
     const matched = row.matchedStudentId ? studentsById.get(row.matchedStudentId) : undefined;
@@ -1707,9 +1865,19 @@ export async function revalidateExamResultPdfPreview(
         throw new ExamResultsRequestError(`${subject.subjectName} için doğru + yanlış soru sayısını aşamaz.`, 400);
       }
     }
+    const subjects = row.subjects.map((subject) => {
+      const activeSubject = activeSubjectsById.get(subject.subjectId);
+      if (!activeSubject) {
+        throw new ExamResultsRequestError(`${row.studentLabel} satırındaki ders kurumda etkin değil.`, 409);
+      }
+      return {...subject, subjectName: activeSubject.name};
+    });
     return {
       ...row,
+      subjects,
       ...(matched ? {matchedStudentName: matched.fullName} : row.matchedStudentId ? {} : {matchedStudentName: undefined}),
+      ...(manuallyCorrected ? {manuallyCorrected: true, correctedFields} : {}),
+      ...(correctionReason ? {correctionReason} : {}),
     };
   });
   const claims: PdfPreviewClaims = {
@@ -1791,11 +1959,12 @@ export async function processExamResultPdf(
       const canonicalRows: ParsedExamPdfRow[] = [];
       const seenMatchedStudentIds = new Set<string>();
       const submittedSourceRowIds = correctedRows.map(pdfSourceRowId);
-      const sourceRowIds = new Set(claims.sourceRowIds);
-      if (submittedSourceRowIds.length !== claims.sourceRowIds.length
-        || submittedSourceRowIds.some((sourceRowId) => !sourceRowIds.has(sourceRowId))) {
-        throw new ExamResultsRequestError('Düzeltilmiş satırlar orijinal PDF satırlarıyla eşleşmiyor.', 409);
-      }
+      assertExactSourceRowIds(
+        claims.sourceRowIds,
+        claims.sourceRowIds ?? [],
+        submittedSourceRowIds,
+        'Düzeltilmiş satırlar orijinal PDF satırlarıyla eşleşmiyor.',
+      );
       for (const row of correctedRows) {
         if (row.excluded) {
           databaseRows.push({

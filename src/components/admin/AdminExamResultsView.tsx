@@ -57,7 +57,11 @@ export const AdminExamResultsView: React.FC = () => {
   const [file, setFile] = useState<File | null>(null);
   const [parsedExcelRows, setParsedExcelRows] = useState<ParsedExamExcelRow[] | null>(null);
   const [excelPreview, setExcelPreview] = useState<ExamResultExcelPreview | null>(null);
+  const [originalExcelPreviewRows, setOriginalExcelPreviewRows] = useState<
+    ParsedExamExcelRow[] | ExamResultExcelPreviewRow[] | null
+  >(null);
   const [pdfPreview, setPdfPreview] = useState<ExamResultPdfPreview | null>(null);
+  const [originalPdfPreviewRows, setOriginalPdfPreviewRows] = useState<ExamResultPdfPreviewRow[] | null>(null);
   const [pdfPreviewFileKey, setPdfPreviewFileKey] = useState<string | null>(null);
   const [pdfSourceSha256, setPdfSourceSha256] = useState<string | null>(null);
   const [excelAnalysis, setExcelAnalysis] = useState<ExamExcelAnalysis | null>(null);
@@ -128,7 +132,9 @@ export const AdminExamResultsView: React.FC = () => {
     setFile(null);
     setParsedExcelRows(null);
     setExcelPreview(null);
+    setOriginalExcelPreviewRows(null);
     setPdfPreview(null);
+    setOriginalPdfPreviewRows(null);
     setPdfPreviewFileKey(null);
     setPdfSourceSha256(null);
     setExcelAnalysis(null);
@@ -235,6 +241,7 @@ export const AdminExamResultsView: React.FC = () => {
     setExcelMappingIssues(validateExcelMapping(suggested));
     setParsedExcelRows(null);
     setExcelPreview(null);
+    setOriginalExcelPreviewRows(null);
   };
 
   const updateExcelMapping = (updater: (current: ExamExcelMapping) => ExamExcelMapping) => {
@@ -246,13 +253,16 @@ export const AdminExamResultsView: React.FC = () => {
     });
     setParsedExcelRows(null);
     setExcelPreview(null);
+    setOriginalExcelPreviewRows(null);
   };
 
   const handleFileChange = async (selectedFile: File | null) => {
     setFile(selectedFile);
     setParsedExcelRows(null);
     setExcelPreview(null);
+    setOriginalExcelPreviewRows(null);
     setPdfPreview(null);
+    setOriginalPdfPreviewRows(null);
     setPdfPreviewFileKey(null);
     setExcelAnalysis(null);
     setExcelMapping(null);
@@ -317,6 +327,7 @@ export const AdminExamResultsView: React.FC = () => {
     } catch (caught) {
       setParsedExcelRows(null);
       setExcelPreview(null);
+      setOriginalExcelPreviewRows(null);
       setExcelAnalysis(null);
       setExcelMapping(null);
       setExcelMappingIssues([]);
@@ -375,6 +386,7 @@ export const AdminExamResultsView: React.FC = () => {
         } catch (caught) {
           setParsedExcelRows(null);
           setExcelPreview(null);
+          setOriginalExcelPreviewRows(null);
           throw caught instanceof Error
             ? caught
             : new Error('Excel dosyası seçilen eşleştirmeyle okunamadı. Lütfen sütunları kontrol edin.');
@@ -402,7 +414,9 @@ export const AdminExamResultsView: React.FC = () => {
         }
         setParsedExcelRows(parsedRows);
         setExcelPreview(previewPayload.data);
+        setOriginalExcelPreviewRows(parsedRows);
         setPdfPreview(null);
+        setOriginalPdfPreviewRows(null);
         setNotice('Excel önizlemesi hazır. Sınav adı, tarih, sütun eşleştirmesi ve öğrenci eşleşmelerini kontrol edip kaydedin. Bu aşamada kalıcı kayıt oluşturulmaz.');
         return;
       }
@@ -433,6 +447,7 @@ export const AdminExamResultsView: React.FC = () => {
       }
       const preview = previewPayload.data;
       setPdfPreview(preview);
+      setOriginalPdfPreviewRows(preview.rows);
       setPdfSourceSha256(pdfSha256);
       setPdfPreviewFileKey(pdfFileKey(file));
       setPdfDirty(false);
@@ -447,7 +462,7 @@ export const AdminExamResultsView: React.FC = () => {
   };
 
   const revalidatePdfPreview = async (): Promise<ExamResultPdfPreview | null> => {
-    if (!pdfPreview?.previewToken) return null;
+    if (!pdfPreview?.previewToken || !originalPdfPreviewRows) return null;
     setBusy(true);
     setError('');
     setNotice('');
@@ -463,6 +478,7 @@ export const AdminExamResultsView: React.FC = () => {
           title: title.trim() || pdfPreview.detectedExamName || 'PDF Deneme',
           examDate: examDate || pdfPreview.detectedExamDate || '1970-01-01',
           rows: pdfPreview.rows,
+          originalRows: originalPdfPreviewRows,
           pdfSha256: pdfSourceSha256,
         }),
       });
@@ -471,6 +487,7 @@ export const AdminExamResultsView: React.FC = () => {
         throw new Error(responseError(payload, 'PDF düzeltmeleri sunucuda doğrulanamadı.'));
       }
       setPdfPreview(payload.data);
+      setOriginalPdfPreviewRows(payload.data.rows);
       setPdfDirty(false);
       setNotice('Düzeltmeler sunucuda doğrulandı ve önizleme yeniden imzalandı. Artık kontrol edip kaydedebilirsiniz.');
       return payload.data;
@@ -483,13 +500,14 @@ export const AdminExamResultsView: React.FC = () => {
   };
 
   const confirmAndSavePdf = async () => {
-    if (!file || !pdfPreview) return;
+    if (!file || !pdfPreview || !originalPdfPreviewRows) return;
     if (pdfDirty) {
       setError('Düzeltme yaptığınız satırlar kaydedilmeden önce sunucuda doğrulanmalıdır. "Düzeltmeleri doğrula" adımını tamamlayın.');
       return;
     }
     if (pdfPreviewFileKey !== pdfFileKey(file)) {
       setPdfPreview(null);
+      setOriginalPdfPreviewRows(null);
       setPdfPreviewFileKey(null);
       setError('Seçili dosya değiştiği için PDF önizlemesi geçersiz oldu. Lütfen dosyayı yeniden önizleyin.');
       return;
@@ -551,6 +569,7 @@ export const AdminExamResultsView: React.FC = () => {
             title: title.trim(),
             examDate,
             rows: pdfPreview.rows,
+            originalRows: originalPdfPreviewRows,
             pdfSha256: pdfSourceSha256,
           }),
         });
@@ -559,6 +578,7 @@ export const AdminExamResultsView: React.FC = () => {
           throw new Error(responseError(revalidatePayload, 'Düzeltilmiş PDF önizlemesi kayda hazırlanamadı.'));
         }
         setPdfPreview(revalidatePayload.data);
+        setOriginalPdfPreviewRows(revalidatePayload.data.rows);
         setPdfDirty(false);
         processBody = {
           ...processBody,
@@ -596,7 +616,7 @@ export const AdminExamResultsView: React.FC = () => {
   };
 
   const revalidateExcelPreview = async (): Promise<ExamResultExcelPreview | null> => {
-    if (!excelPreview) return null;
+    if (!excelPreview || !originalExcelPreviewRows) return null;
     setBusy(true);
     setError('');
     setNotice('');
@@ -611,6 +631,7 @@ export const AdminExamResultsView: React.FC = () => {
           title: title.trim() || 'Excel Deneme',
           examDate: examDate || '1970-01-01',
           rows: excelPreview.rows,
+          originalRows: originalExcelPreviewRows,
         }),
       });
       const payload = await response.json() as {success?: boolean; data?: ExamResultExcelPreview; error?: string};
@@ -618,6 +639,7 @@ export const AdminExamResultsView: React.FC = () => {
         throw new Error(responseError(payload, 'Excel düzeltmeleri sunucuda doğrulanamadı.'));
       }
       setExcelPreview(payload.data);
+      setOriginalExcelPreviewRows(payload.data.rows);
       setExcelDirty(false);
       setNotice('Düzeltmeler sunucuda doğrulandı ve önizleme yeniden imzalandı. Artık kontrol edip kaydedebilirsiniz.');
       return payload.data;
@@ -734,7 +756,9 @@ export const AdminExamResultsView: React.FC = () => {
             <input value={title} onChange={(event) => {
               setTitle(event.target.value);
               setExcelPreview(null);
+              setOriginalExcelPreviewRows(null);
               setPdfPreview(null);
+              setOriginalPdfPreviewRows(null);
               setPdfPreviewFileKey(null);
             }} maxLength={120} className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2" placeholder="PDF/Excel’den algılanabilir veya siz girebilirsiniz" />
           </label>
@@ -743,7 +767,9 @@ export const AdminExamResultsView: React.FC = () => {
             <input type="date" value={examDate} onChange={(event) => {
               setExamDate(event.target.value);
               setExcelPreview(null);
+              setOriginalExcelPreviewRows(null);
               setPdfPreview(null);
+              setOriginalPdfPreviewRows(null);
               setPdfPreviewFileKey(null);
             }} className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2" />
           </label>
@@ -957,7 +983,7 @@ export const AdminExamResultsView: React.FC = () => {
             <p className="mt-1 text-sm text-slate-600">
               {excelPreview.rows.length} satır · {excelPreview.matchedCount} eşleşti · {excelPreview.pendingCount} inceleme bekliyor · {excelPreview.excludedCount ?? 0} hariç tutuldu
             </p>
-            <p className="mt-1 text-xs text-slate-500">Bu önizleme kalıcı kayıt oluşturmaz. Manuel düzeltmeler sunucuda yeniden doğrulanır ve imzalı önizleme ile kaydedilir. Hariç tutulan satırlar kaydedilmez.</p>
+            <p className="mt-1 text-xs text-slate-500">Bu önizleme kalıcı kayıt oluşturmaz. Manuel düzeltmeler sunucuda yeniden doğrulanır ve imzalı önizleme ile kaydedilir. Hariç tutulan satırlar öğrenci sonucu oluşturmaz; denetim amacıyla EXCLUDED durumunda saklanır.</p>
             {excelDirty && <p className="mt-2 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-800">Düzeltme yaptınız. Kaydetmeden önce <strong>Düzeltmeleri doğrula</strong> adımı gerekir.</p>}
           </header>
           <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white">
@@ -1091,7 +1117,7 @@ export const AdminExamResultsView: React.FC = () => {
               {busy ? <><Loader2 className="h-4 w-4 animate-spin" /> Kaydediliyor…</> : <><Check className="h-4 w-4" /> Önizlemeyi doğrula ve kaydet</>}
             </button>
           </div>
-          <p className="text-xs text-slate-500">Manuel düzeltmeler (öğrenci eşleştirmesi, doğru/yanlış, soru sayısı, hariç tutma) kaydedilmeden önce sunucuda doğrulanır; kayıtta denetim bilgisi saklanır. Hariç tutulan satırlar veritabanına yazılmaz.</p>
+          <p className="text-xs text-slate-500">Manuel düzeltmeler (öğrenci eşleştirmesi, doğru/yanlış, soru sayısı, hariç tutma) kaydedilmeden önce sunucuda doğrulanır; kayıtta denetim bilgisi saklanır. Hariç tutulan satırlar öğrenci sonucu oluşturmaz; denetim amacıyla EXCLUDED durumunda saklanır.</p>
         </section>
       )}
 
@@ -1108,7 +1134,7 @@ export const AdminExamResultsView: React.FC = () => {
             <p className="mt-1 text-sm text-slate-600">
               {pdfPreview.rows.length} satır · {pdfPreview.matchedCount} eşleşti · {pdfPreview.pendingCount} inceleme bekliyor · {pdfPreview.excludedCount ?? 0} hariç tutuldu
             </p>
-            <p className="mt-1 text-xs text-slate-500">Önizleme kalıcı kayıt oluşturmaz. Manuel düzeltmeler sunucuda yeniden doğrulanır ve imzalı önizleme ile kaydedilir. Hariç tutulan satırlar kaydedilmez. Orijinal (düzeltmesiz) kayıtta sunucu PDF’yi depodan yeniden işler.</p>
+            <p className="mt-1 text-xs text-slate-500">Önizleme kalıcı kayıt oluşturmaz. Manuel düzeltmeler sunucuda yeniden doğrulanır ve imzalı önizleme ile kaydedilir. Hariç tutulan satırlar öğrenci sonucu oluşturmaz; denetim amacıyla EXCLUDED durumunda saklanır. Orijinal (düzeltmesiz) kayıtta sunucu PDF’yi depodan yeniden işler.</p>
             {pdfDirty && <p className="mt-2 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-800">Düzeltme yaptınız. Kaydetmeden önce <strong>Düzeltmeleri doğrula</strong> adımı gerekir.</p>}
           </header>
           <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white">
@@ -1242,7 +1268,7 @@ export const AdminExamResultsView: React.FC = () => {
               {busy ? <><Loader2 className="h-4 w-4 animate-spin" /> Kaydediliyor…</> : <><Check className="h-4 w-4" /> Kontrol et ve kaydet</>}
             </button>
           </div>
-          <p className="text-xs text-slate-600">Düzeltme yaptığınız satırlar sunucuda doğrulanıp imzalanmadan kaydedilemez. Manuel değişiklikler denetim amacıyla saklanır; hariç tutulan satırlar veritabanına yazılmaz.</p>
+          <p className="text-xs text-slate-600">Düzeltme yaptığınız satırlar sunucuda doğrulanıp imzalanmadan kaydedilemez. Manuel değişiklikler denetim amacıyla saklanır; hariç tutulan satırlar öğrenci sonucu oluşturmaz, yalnızca EXCLUDED denetim durumunda saklanır.</p>
         </section>
       )}
 

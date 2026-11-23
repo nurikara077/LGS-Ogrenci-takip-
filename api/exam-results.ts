@@ -35,6 +35,7 @@ type RequestBody = {
   title?: unknown;
   examDate?: unknown;
   rows?: unknown;
+  originalRows?: unknown;
   previewToken?: unknown;
   pages?: unknown;
 };
@@ -112,6 +113,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             title: body.title,
             examDate: body.examDate,
             rows: body.rows,
+            originalRows: body.originalRows,
           });
           return res.status(200).json({success: true, data: result});
         }
@@ -133,6 +135,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             examDate: body.examDate,
             rows: body.rows,
             pdfSha256: (body as {pdfSha256?: unknown}).pdfSha256,
+            originalRows: body.originalRows,
           });
           return res.status(200).json({success: true, data: result});
         }
