@@ -1,4 +1,5 @@
 import {Workbook} from 'exceljs';
+import JSZip from 'jszip';
 import {describe, expect, it} from 'vitest';
 import {
   ExamExcelParsingError,
@@ -22,6 +23,7 @@ async function syntheticWorkbook(options: {
   examName?: string;
   examDate?: string | Date;
   ambiguousExamDate?: string;
+  includeHiddenTable?: boolean;
 } = {}) {
   const workbook = new Workbook();
   const worksheet = workbook.addWorksheet('Sonuçlar');
@@ -73,8 +75,86 @@ async function syntheticWorkbook(options: {
     worksheet.getCell(dataRow, column + 2).value = 9.5;
     column += 3;
   }
+  if (options.includeHiddenTable) {
+    const metadata = workbook.addWorksheet('Metadata');
+    metadata.state = 'hidden';
+    metadata.addTable({
+      name: 'MetadataTable',
+      ref: 'A1',
+      headerRow: true,
+      columns: [{name: 'Key'}],
+      rows: [['Value']],
+    });
+  }
   const buffer = await workbook.xlsx.writeBuffer();
   return buffer;
+}
+
+async function workbookWithPrefixedSpreadsheetNamespace(): Promise<ArrayBuffer> {
+  const archive = await JSZip.loadAsync(await syntheticWorkbook({includeHiddenTable: true}));
+  const namespace = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main';
+
+  await Promise.all(Object.values(archive.files).map(async (entry) => {
+    if (entry.name === 'xl/_rels/workbook.xml.rels') {
+      const xml = await entry.async('string');
+      archive.file(entry.name, xml.replace(/Target=(["'])worksheets\//g, 'Target=$1/xl/worksheets/'));
+      return;
+    }
+    if (/^xl\/worksheets\/_rels\/[^/]+\.rels$/i.test(entry.name)) {
+      const xml = await entry.async('string');
+      archive.file(entry.name, xml.replace(/Target=(["'])\.\.\//g, 'Target=$1/xl/'));
+      return;
+    }
+    if (entry.dir || !/^xl\/(?:workbook|sharedStrings|styles|worksheets\/[^/]+|tables\/[^/]+)\.xml$/i.test(entry.name)) {
+      return;
+    }
+    let xml = await entry.async('string');
+    if (!xml.includes(`xmlns="${namespace}"`)) return;
+    xml = xml.replace(`xmlns="${namespace}"`, `xmlns:x="${namespace}"`);
+    xml = xml.replace(/<(\/?)([A-Za-z_][\w.-]*)(?=[\s/>])/g, '<$1x:$2');
+    archive.file(entry.name, xml);
+  }));
+
+  return archive.generateAsync({type: 'arraybuffer'});
+}
+
+async function officialHbsWorkbook(): Promise<ArrayBuffer> {
+  const workbook = new Workbook();
+  const worksheet = workbook.addWorksheet('Sonuçlar');
+  worksheet.getCell('B1').value = 'Kişisel Bilgiler';
+  worksheet.getCell('B2').value = 'Grup';
+  worksheet.getCell('C2').value = 'Numara';
+  worksheet.getCell('D2').value = 'Öğrenci';
+
+  const blocks = [
+    {title: 'Türkçe (20)', code: 'Tür', scores: [18, 2]},
+    {title: 'T.C. İnkılap Tarihi ve Atatürkçülük (10)', code: 'T.C', scores: [9, 1]},
+    {title: 'Din Kültürü ve Ahlak Bilgisi (10)', code: 'Din', scores: [10, 0]},
+    {title: 'Yabancı Dil (10)', code: 'Yab', scores: [8, 2]},
+    {title: 'Matematik (20)', code: 'Mat', scores: [17, 3]},
+    {title: 'Fen Bilimleri (20)', code: 'Fen', scores: [16, 4]},
+  ];
+  blocks.forEach((block, index) => {
+    const column = 5 + (index * 5);
+    worksheet.mergeCells(1, column, 1, column + 4);
+    worksheet.getCell(1, column).value = block.title;
+    worksheet.getCell(2, column).value = `${block.code} 01.D`;
+    worksheet.getCell(2, column + 1).value = `${block.code} 02.Y`;
+    worksheet.getCell(2, column + 2).value = `${block.code} 03.B`;
+    worksheet.getCell(2, column + 3).value = `${block.code} 05.N`;
+    worksheet.getCell(2, column + 4).value = `${block.code} 06.N%`;
+    worksheet.getCell(3, column).value = block.scores[0];
+    worksheet.getCell(3, column + 1).value = block.scores[1];
+  });
+  worksheet.getCell('B3').value = '8-A';
+  worksheet.getCell('C3').value = 517;
+  worksheet.getCell('D3').value = 'Deneme Öğrenci';
+  ['En Yüksek', 'Ortalama', 'En Düşük'].forEach((label, index) => {
+    worksheet.getCell(4 + index, 4).value = label;
+    worksheet.getCell(4 + index, 5).value = 20 - index;
+    worksheet.getCell(4 + index, 6).value = index;
+  });
+  return workbook.xlsx.writeBuffer();
 }
 
 describe('parseOkulistikExcel', () => {
@@ -97,6 +177,42 @@ describe('parseOkulistikExcel', () => {
     }]);
     expect(parsed.detectedExamName).toBeUndefined();
     expect(parsed.detectedExamDate).toBeUndefined();
+  });
+
+  it('reads valid OKULİSTİK workbooks that prefix SpreadsheetML elements', async () => {
+    const parsed = await parseOkulistikExcel(await workbookWithPrefixedSpreadsheetNamespace());
+
+    expect(parsed.rows).toHaveLength(1);
+    expect(parsed.rows[0]).toMatchObject({
+      studentNumber: '0517',
+      className: '8-A',
+      subjects: {
+        turkish: {correct: 10, incorrect: 1},
+        science: {correct: 15, incorrect: 6},
+      },
+    });
+  });
+
+  it('reads the official HBS Grup/Numara/Öğrenci and numbered D/Y headers', async () => {
+    const buffer = await officialHbsWorkbook();
+    const analysis = await analyzeOkulistikExcel(buffer);
+    const mapping = analysis.sheets.find((sheet) => sheet.compatible)?.suggestedMapping;
+    expect(mapping).toBeTruthy();
+    const parsed = await parseOkulistikExcelWithMapping(buffer, mapping!);
+
+    expect(parsed.rows).toHaveLength(1);
+    expect(parsed.rows[0]).toMatchObject({
+      studentNumber: '517',
+      className: '8-A',
+      subjects: {
+        turkish: {correct: 18, incorrect: 2, questionCount: 20},
+        social: {correct: 9, incorrect: 1, questionCount: 10},
+        religion: {correct: 10, incorrect: 0, questionCount: 10},
+        english: {correct: 8, incorrect: 2, questionCount: 10},
+        math: {correct: 17, incorrect: 3, questionCount: 20},
+        science: {correct: 16, incorrect: 4, questionCount: 20},
+      },
+    });
   });
 
   it('detects exam name and date labels above the table without guessing missing values', async () => {

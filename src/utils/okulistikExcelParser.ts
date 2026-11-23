@@ -244,13 +244,15 @@ function detectQuestionCountFromHeader(header: string): number | undefined {
 function headerRole(value: string): HeaderRole | undefined {
   if (/(?:^|\s)(?:ogrenci|ogr)\s*(?:no|numara|numarasi)(?:\s|$)/.test(value)
     || /(?:^|\s)okul\s*(?:no|numara|numarasi)(?:\s|$)/.test(value)
+    || /^(?:numara|numarasi)$/.test(value)
     || /(?:^|\s)no(?:\s|$)/.test(value)
     || /(?:^|\s)student\s*(?:no|number|id)(?:\s|$)/.test(value)) return 'studentNumber';
   if (/(?:ogrenci\s*)?(?:adi\s*soyadi|ad\s*soyad|isim\s*soyisim)(?:\s|$)/.test(value)
     || /(?:^|\s)ogrenci\s*(?:adi|ismi)(?:\s|$)/.test(value)
+    || /^(?:ogrenci|student)$/.test(value)
     || /(?:^|\s)(?:full\s*)?name(?:\s|$)/.test(value)
     || /student\s*name/.test(value)) return 'studentName';
-  if (/(?:^|\s)(?:sinif|sinifi|sube|subesi|class|branch)(?:\s|$)/.test(value)) return 'className';
+  if (/(?:^|\s)(?:sinif|sinifi|sube|subesi|grup|class|branch|group)(?:\s|$)/.test(value)) return 'className';
   return undefined;
 }
 
@@ -405,6 +407,15 @@ function rowHasData(worksheet: Worksheet, row: number, header: HeaderMap): boole
   return identity || scores;
 }
 
+const SUMMARY_ROW_LABELS = new Set(['en yuksek', 'ortalama', 'en dusuk']);
+
+function isSummaryRow(worksheet: Worksheet, row: number, header: HeaderMap): boolean {
+  const studentNumber = scalarText(cellValue(worksheet, row, header.studentNumber));
+  const className = scalarText(cellValue(worksheet, row, header.className));
+  const studentName = normalizedLabelText(scalarText(cellValue(worksheet, row, header.studentName)));
+  return !studentNumber && !className && SUMMARY_ROW_LABELS.has(studentName);
+}
+
 function parseWorksheet(worksheet: Worksheet, header: HeaderMap): ParsedExamExcelRow[] {
   if (worksheet.rowCount > MAX_SHEET_ROWS || worksheet.columnCount > MAX_SHEET_COLUMNS) {
     throw new ExamExcelParsingError('Excel sayfası izin verilen satır veya sütun sınırını aşıyor.');
@@ -413,6 +424,7 @@ function parseWorksheet(worksheet: Worksheet, header: HeaderMap): ParsedExamExce
   const rows: ParsedExamExcelRow[] = [];
   for (let rowNumber = header.headerRow + 1; rowNumber <= worksheet.rowCount; rowNumber += 1) {
     if (!rowHasData(worksheet, rowNumber, header)) continue;
+    if (isSummaryRow(worksheet, rowNumber, header)) continue;
     const studentNumber = studentNumberText(worksheet, rowNumber, header.studentNumber);
     const studentName = requiredCellText(cellValue(worksheet, rowNumber, header.studentName), 'ad-soyad', rowNumber);
     const className = requiredCellText(cellValue(worksheet, rowNumber, header.className), 'sınıf', rowNumber);
@@ -447,15 +459,77 @@ function parseWorksheet(worksheet: Worksheet, header: HeaderMap): ParsedExamExce
   return rows;
 }
 
+const SPREADSHEETML_NAMESPACE = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main';
+
+function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+async function normalizeSpreadsheetXmlPrefixes(data: ArrayBuffer): Promise<ArrayBuffer> {
+  const {default: JSZip} = await import('jszip');
+  const archive = await JSZip.loadAsync(data);
+  const namespace = escapeRegExp(SPREADSHEETML_NAMESPACE);
+  const prefixedNamespace = new RegExp(`xmlns:([A-Za-z_][\\w.-]*)=["']${namespace}["']`, 'g');
+  const defaultNamespace = new RegExp(`xmlns=["']${namespace}["']`);
+  let changed = false;
+
+  await Promise.all(Object.values(archive.files).map(async (entry) => {
+    if (entry.name === 'xl/_rels/workbook.xml.rels') {
+      const xml = await entry.async('string');
+      const normalized = xml.replace(/Target=(["'])\/xl\//g, 'Target=$1');
+      if (normalized !== xml) {
+        archive.file(entry.name, normalized);
+        changed = true;
+      }
+      return;
+    }
+    if (/^xl\/worksheets\/_rels\/[^/]+\.rels$/i.test(entry.name)) {
+      const xml = await entry.async('string');
+      const normalized = xml.replace(/Target=(["'])\/xl\//g, 'Target=$1../');
+      if (normalized !== xml) {
+        archive.file(entry.name, normalized);
+        changed = true;
+      }
+      return;
+    }
+    if (entry.dir || !/^xl\/(?:workbook|sharedStrings|styles|worksheets\/[^/]+|tables\/[^/]+)\.xml$/i.test(entry.name)) {
+      return;
+    }
+
+    let xml = await entry.async('string');
+    const prefixes = [...xml.matchAll(prefixedNamespace)].map((match) => match[1]);
+    for (const prefix of prefixes) {
+      const escapedPrefix = escapeRegExp(prefix);
+      xml = xml.replace(new RegExp(`<(/?)${escapedPrefix}:`, 'g'), '<$1');
+      const declaration = new RegExp(`\\s+xmlns:${escapedPrefix}=["']${namespace}["']`);
+      xml = defaultNamespace.test(xml)
+        ? xml.replace(declaration, '')
+        : xml.replace(declaration, ` xmlns="${SPREADSHEETML_NAMESPACE}"`);
+      changed = true;
+    }
+    if (prefixes.length) archive.file(entry.name, xml);
+  }));
+
+  return changed ? archive.generateAsync({type: 'arraybuffer'}) : data;
+}
+
 async function loadWorkbook(data: ArrayBuffer): Promise<ExcelWorkbook> {
   const {Workbook} = await import('exceljs');
-  const workbook = new Workbook();
   try {
+    const workbook = new Workbook();
     await workbook.xlsx.load(data);
+    return workbook;
   } catch {
-    throw new ExamExcelParsingError('Excel dosyası okunamadı. Dosyanın bozuk olmadığından ve geçerli bir .xlsx (Excel Çalışma Kitabı) olduğundan emin olun; farklı biçimde kaydedip yeniden deneyin.');
+    try {
+      const normalized = await normalizeSpreadsheetXmlPrefixes(data);
+      if (normalized === data) throw new Error('No supported SpreadsheetML prefix was found.');
+      const workbook = new Workbook();
+      await workbook.xlsx.load(normalized);
+      return workbook;
+    } catch {
+      throw new ExamExcelParsingError('Excel dosyası okunamadı. Dosyanın bozuk olmadığından ve geçerli bir .xlsx (Excel Çalışma Kitabı) olduğundan emin olun; farklı biçimde kaydedip yeniden deneyin.');
+    }
   }
-  return workbook;
 }
 
 function worksheetColumnOptions(worksheet: Worksheet, header: HeaderMap): ExamExcelColumnOption[] {
