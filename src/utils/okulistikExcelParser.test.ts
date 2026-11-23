@@ -1,6 +1,12 @@
 import {Workbook} from 'exceljs';
+import JSZip from 'jszip';
 import {describe, expect, it} from 'vitest';
-import {ExamExcelParsingError, parseOkulistikExcel} from './okulistikExcelParser';
+import {
+  ExamExcelParsingError,
+  analyzeOkulistikExcel,
+  parseOkulistikExcel,
+  parseOkulistikExcelWithMapping,
+} from './okulistikExcelParser';
 
 const subjects = [
   'Türkçe',
@@ -17,6 +23,7 @@ async function syntheticWorkbook(options: {
   examName?: string;
   examDate?: string | Date;
   ambiguousExamDate?: string;
+  includeHiddenTable?: boolean;
 } = {}) {
   const workbook = new Workbook();
   const worksheet = workbook.addWorksheet('Sonuçlar');
@@ -68,8 +75,86 @@ async function syntheticWorkbook(options: {
     worksheet.getCell(dataRow, column + 2).value = 9.5;
     column += 3;
   }
+  if (options.includeHiddenTable) {
+    const metadata = workbook.addWorksheet('Metadata');
+    metadata.state = 'hidden';
+    metadata.addTable({
+      name: 'MetadataTable',
+      ref: 'A1',
+      headerRow: true,
+      columns: [{name: 'Key'}],
+      rows: [['Value']],
+    });
+  }
   const buffer = await workbook.xlsx.writeBuffer();
   return buffer;
+}
+
+async function workbookWithPrefixedSpreadsheetNamespace(): Promise<ArrayBuffer> {
+  const archive = await JSZip.loadAsync(await syntheticWorkbook({includeHiddenTable: true}));
+  const namespace = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main';
+
+  await Promise.all(Object.values(archive.files).map(async (entry) => {
+    if (entry.name === 'xl/_rels/workbook.xml.rels') {
+      const xml = await entry.async('string');
+      archive.file(entry.name, xml.replace(/Target=(["'])worksheets\//g, 'Target=$1/xl/worksheets/'));
+      return;
+    }
+    if (/^xl\/worksheets\/_rels\/[^/]+\.rels$/i.test(entry.name)) {
+      const xml = await entry.async('string');
+      archive.file(entry.name, xml.replace(/Target=(["'])\.\.\//g, 'Target=$1/xl/'));
+      return;
+    }
+    if (entry.dir || !/^xl\/(?:workbook|sharedStrings|styles|worksheets\/[^/]+|tables\/[^/]+)\.xml$/i.test(entry.name)) {
+      return;
+    }
+    let xml = await entry.async('string');
+    if (!xml.includes(`xmlns="${namespace}"`)) return;
+    xml = xml.replace(`xmlns="${namespace}"`, `xmlns:x="${namespace}"`);
+    xml = xml.replace(/<(\/?)([A-Za-z_][\w.-]*)(?=[\s/>])/g, '<$1x:$2');
+    archive.file(entry.name, xml);
+  }));
+
+  return archive.generateAsync({type: 'arraybuffer'});
+}
+
+async function officialHbsWorkbook(): Promise<ArrayBuffer> {
+  const workbook = new Workbook();
+  const worksheet = workbook.addWorksheet('Sonuçlar');
+  worksheet.getCell('B1').value = 'Kişisel Bilgiler';
+  worksheet.getCell('B2').value = 'Grup';
+  worksheet.getCell('C2').value = 'Numara';
+  worksheet.getCell('D2').value = 'Öğrenci';
+
+  const blocks = [
+    {title: 'Türkçe (20)', code: 'Tür', scores: [18, 2]},
+    {title: 'T.C. İnkılap Tarihi ve Atatürkçülük (10)', code: 'T.C', scores: [9, 1]},
+    {title: 'Din Kültürü ve Ahlak Bilgisi (10)', code: 'Din', scores: [10, 0]},
+    {title: 'Yabancı Dil (10)', code: 'Yab', scores: [8, 2]},
+    {title: 'Matematik (20)', code: 'Mat', scores: [17, 3]},
+    {title: 'Fen Bilimleri (20)', code: 'Fen', scores: [16, 4]},
+  ];
+  blocks.forEach((block, index) => {
+    const column = 5 + (index * 5);
+    worksheet.mergeCells(1, column, 1, column + 4);
+    worksheet.getCell(1, column).value = block.title;
+    worksheet.getCell(2, column).value = `${block.code} 01.D`;
+    worksheet.getCell(2, column + 1).value = `${block.code} 02.Y`;
+    worksheet.getCell(2, column + 2).value = `${block.code} 03.B`;
+    worksheet.getCell(2, column + 3).value = `${block.code} 05.N`;
+    worksheet.getCell(2, column + 4).value = `${block.code} 06.N%`;
+    worksheet.getCell(3, column).value = block.scores[0];
+    worksheet.getCell(3, column + 1).value = block.scores[1];
+  });
+  worksheet.getCell('B3').value = '8-A';
+  worksheet.getCell('C3').value = 517;
+  worksheet.getCell('D3').value = 'Deneme Öğrenci';
+  ['En Yüksek', 'Ortalama', 'En Düşük'].forEach((label, index) => {
+    worksheet.getCell(4 + index, 4).value = label;
+    worksheet.getCell(4 + index, 5).value = 20 - index;
+    worksheet.getCell(4 + index, 6).value = index;
+  });
+  return workbook.xlsx.writeBuffer();
 }
 
 describe('parseOkulistikExcel', () => {
@@ -92,6 +177,42 @@ describe('parseOkulistikExcel', () => {
     }]);
     expect(parsed.detectedExamName).toBeUndefined();
     expect(parsed.detectedExamDate).toBeUndefined();
+  });
+
+  it('reads valid OKULİSTİK workbooks that prefix SpreadsheetML elements', async () => {
+    const parsed = await parseOkulistikExcel(await workbookWithPrefixedSpreadsheetNamespace());
+
+    expect(parsed.rows).toHaveLength(1);
+    expect(parsed.rows[0]).toMatchObject({
+      studentNumber: '0517',
+      className: '8-A',
+      subjects: {
+        turkish: {correct: 10, incorrect: 1},
+        science: {correct: 15, incorrect: 6},
+      },
+    });
+  });
+
+  it('reads the official HBS Grup/Numara/Öğrenci and numbered D/Y headers', async () => {
+    const buffer = await officialHbsWorkbook();
+    const analysis = await analyzeOkulistikExcel(buffer);
+    const mapping = analysis.sheets.find((sheet) => sheet.compatible)?.suggestedMapping;
+    expect(mapping).toBeTruthy();
+    const parsed = await parseOkulistikExcelWithMapping(buffer, mapping!);
+
+    expect(parsed.rows).toHaveLength(1);
+    expect(parsed.rows[0]).toMatchObject({
+      studentNumber: '517',
+      className: '8-A',
+      subjects: {
+        turkish: {correct: 18, incorrect: 2, questionCount: 20},
+        social: {correct: 9, incorrect: 1, questionCount: 10},
+        religion: {correct: 10, incorrect: 0, questionCount: 10},
+        english: {correct: 8, incorrect: 2, questionCount: 10},
+        math: {correct: 17, incorrect: 3, questionCount: 20},
+        science: {correct: 16, incorrect: 4, questionCount: 20},
+      },
+    });
   });
 
   it('detects exam name and date labels above the table without guessing missing values', async () => {
@@ -131,5 +252,166 @@ describe('parseOkulistikExcel', () => {
   it('returns a user-readable error for an invalid workbook', async () => {
     await expect(parseOkulistikExcel(new TextEncoder().encode('not a workbook').buffer))
       .rejects.toBeInstanceOf(ExamExcelParsingError);
+  });
+
+  it('accepts common header label variants and column order while keeping the same six-subject result model', async () => {
+    const workbook = new Workbook();
+    const worksheet = workbook.addWorksheet('Rapor');
+
+    // Identity columns in a different order and with label variants.
+    worksheet.getCell('A1').value = 'Ad Soyad';
+    worksheet.getCell('B1').value = 'Şube';
+    worksheet.getCell('C1').value = 'Okul No';
+
+    // Subjects in a different order, mixed D/Y and combined formats.
+    worksheet.getCell('D1').value = 'Matematik D';
+    worksheet.getCell('E1').value = 'Matematik Y';
+    worksheet.getCell('F1').value = 'Fen Bilimleri D/Y';
+    worksheet.getCell('G1').value = 'Türkçe D';
+    worksheet.getCell('H1').value = 'Türkçe Y';
+    worksheet.getCell('I1').value = 'Sosyal Bilgiler D';
+    worksheet.getCell('J1').value = 'Sosyal Bilgiler Y';
+    worksheet.getCell('K1').value = 'Din Kültürü D';
+    worksheet.getCell('L1').value = 'Din Kültürü Y';
+    worksheet.getCell('M1').value = 'İngilizce D/Y';
+
+    worksheet.getCell('A2').value = 'Deneme Öğrenci';
+    worksheet.getCell('B2').value = '8-B';
+    worksheet.getCell('C2').value = 42;
+    worksheet.getCell('C2').numFmt = '000';
+    worksheet.getCell('D2').value = 18;
+    worksheet.getCell('E2').value = 2;
+    worksheet.getCell('F2').value = '17/3';
+    worksheet.getCell('G2').value = 19;
+    worksheet.getCell('H2').value = 1;
+    worksheet.getCell('I2').value = 9;
+    worksheet.getCell('J2').value = 1;
+    worksheet.getCell('K2').value = 10;
+    worksheet.getCell('L2').value = 0;
+    worksheet.getCell('M2').value = '8-2';
+
+    const buffer = await workbook.xlsx.writeBuffer();
+    const parsed = await parseOkulistikExcel(buffer);
+
+    expect(parsed.rows).toEqual([{
+      rowNumber: 2,
+      studentNumber: '042',
+      studentName: 'Deneme Öğrenci',
+      className: '8-B',
+      subjects: {
+        turkish: {correct: 19, incorrect: 1},
+        social: {correct: 9, incorrect: 1},
+        religion: {correct: 10, incorrect: 0},
+        english: {correct: 8, incorrect: 2},
+        math: {correct: 18, incorrect: 2},
+        science: {correct: 17, incorrect: 3},
+      },
+    }]);
+  });
+
+  it('analyzes multiple visible sheets, reports ambiguity, and allows parsing with an explicit mapping', async () => {
+    const workbook = new Workbook();
+
+    const info = workbook.addWorksheet('Bilgi');
+    info.getCell('A1').value = 'Açıklama';
+
+    const sheetA = workbook.addWorksheet('LGS-1');
+    sheetA.getCell('A1').value = 'No'; sheetA.getCell('B1').value = 'Ad Soyad'; sheetA.getCell('C1').value = 'Sınıf';
+    sheetA.getCell('D1').value = 'Türkçe D'; sheetA.getCell('E1').value = 'Türkçe Y';
+    sheetA.getCell('F1').value = 'Sosyal D'; sheetA.getCell('G1').value = 'Sosyal Y';
+    sheetA.getCell('H1').value = 'Din D'; sheetA.getCell('I1').value = 'Din Y';
+    sheetA.getCell('J1').value = 'İngilizce D'; sheetA.getCell('K1').value = 'İngilizce Y';
+    sheetA.getCell('L1').value = 'Matematik D'; sheetA.getCell('M1').value = 'Matematik Y';
+    sheetA.getCell('N1').value = 'Fen D'; sheetA.getCell('O1').value = 'Fen Y';
+    sheetA.getCell('A2').value = 101; sheetA.getCell('B2').value = 'Öğrenci A'; sheetA.getCell('C2').value = '8-A';
+    [10,0,8,2,9,1,7,3,12,8,15,5].forEach((v, i) => { sheetA.getCell(2, 4 + i).value = v; });
+
+    const sheetB = workbook.addWorksheet('LGS-2');
+    sheetB.getCell('A1').value = 'No'; sheetB.getCell('B1').value = 'Ad Soyad'; sheetB.getCell('C1').value = 'Sınıf';
+    sheetB.getCell('D1').value = 'Türkçe D'; sheetB.getCell('E1').value = 'Türkçe Y';
+    sheetB.getCell('F1').value = 'Sosyal D'; sheetB.getCell('G1').value = 'Sosyal Y';
+    sheetB.getCell('H1').value = 'Din D'; sheetB.getCell('I1').value = 'Din Y';
+    sheetB.getCell('J1').value = 'İngilizce D'; sheetB.getCell('K1').value = 'İngilizce Y';
+    sheetB.getCell('L1').value = 'Matematik D'; sheetB.getCell('M1').value = 'Matematik Y';
+    sheetB.getCell('N1').value = 'Fen D'; sheetB.getCell('O1').value = 'Fen Y';
+    sheetB.getCell('A2').value = 202; sheetB.getCell('B2').value = 'Öğrenci B'; sheetB.getCell('C2').value = '8-B';
+    [11,1,7,3,8,2,6,4,13,7,14,6].forEach((v, i) => { sheetB.getCell(2, 4 + i).value = v; });
+
+    const buffer = await workbook.xlsx.writeBuffer();
+
+    const analysis = await analyzeOkulistikExcel(buffer);
+    expect(analysis.sheets.map((s) => s.sheetName)).toEqual(['Bilgi', 'LGS-1', 'LGS-2']);
+    expect(analysis.sheets.find((s) => s.sheetName === 'LGS-1')?.compatible).toBe(true);
+    expect(analysis.sheets.find((s) => s.sheetName === 'LGS-2')?.compatible).toBe(true);
+    expect(analysis.selectedSheetName).toBeUndefined();
+    expect(analysis.issues.join(' ')).toMatch(/Birden fazla sayfa/);
+
+    // default parse remains strict when ambiguous
+    await expect(parseOkulistikExcel(buffer)).rejects.toThrow(/Birden fazla Excel sayfası/);
+
+    // explicit mapping resolves ambiguity without guessing
+    const mapping = analysis.sheets.find((s) => s.sheetName === 'LGS-2')?.suggestedMapping;
+    expect(mapping).toBeTruthy();
+    const parsed = await parseOkulistikExcelWithMapping(buffer, mapping!);
+    expect(parsed.sheetName).toBe('LGS-2');
+    expect(parsed.rows).toHaveLength(1);
+    expect(parsed.rows[0]).toMatchObject({
+      rowNumber: 2,
+      studentNumber: '202',
+      studentName: 'Öğrenci B',
+      className: '8-B',
+      subjects: {
+        turkish: {correct: 11, incorrect: 1},
+        math: {correct: 13, incorrect: 7},
+        science: {correct: 14, incorrect: 6},
+      },
+    });
+  });
+
+  it('detects explicit question counts from headers in analysis metadata', async () => {
+    const workbook = new Workbook();
+    const worksheet = workbook.addWorksheet('Sonuçlar');
+    worksheet.getCell('A1').value = 'Öğrenci No'; worksheet.getCell('B1').value = 'Ad Soyad'; worksheet.getCell('C1').value = 'Sınıf';
+    worksheet.getCell('D1').value = 'Türkçe (20) D'; worksheet.getCell('E1').value = 'Türkçe (20) Y';
+    worksheet.getCell('F1').value = 'Sosyal (10) D'; worksheet.getCell('G1').value = 'Sosyal (10) Y';
+    worksheet.getCell('H1').value = 'Din (10) D'; worksheet.getCell('I1').value = 'Din (10) Y';
+    worksheet.getCell('J1').value = 'İngilizce (10) D'; worksheet.getCell('K1').value = 'İngilizce (10) Y';
+    worksheet.getCell('L1').value = 'Matematik (20) D'; worksheet.getCell('M1').value = 'Matematik (20) Y';
+    worksheet.getCell('N1').value = 'Fen (20) D'; worksheet.getCell('O1').value = 'Fen (20) Y';
+    worksheet.getCell('A2').value = 5; worksheet.getCell('B2').value = 'Öğrenci C'; worksheet.getCell('C2').value = '8-C';
+    [20,0,10,0,10,0,10,0,20,0,20,0].forEach((v, i) => { worksheet.getCell(2, 4 + i).value = v; });
+    const buffer = await workbook.xlsx.writeBuffer();
+
+    const analysis = await analyzeOkulistikExcel(buffer);
+    const mapping = analysis.sheets[0]?.suggestedMapping;
+    expect(mapping?.subjects.turkish.detectedQuestionCount).toBe(20);
+    expect(mapping?.subjects.math.detectedQuestionCount).toBe(20);
+    expect(mapping?.subjects.social.detectedQuestionCount).toBe(10);
+  });
+
+  it('analyzes and parses a valid synthetic workbook through the mapping flow used by the UI', async () => {
+    const buffer = await syntheticWorkbook({
+      examName: 'Deneme Sınavı',
+      examDate: '01.04.2027',
+    });
+    const analysis = await analyzeOkulistikExcel(buffer);
+    const sheet = analysis.sheets.find((candidate) => candidate.compatible);
+    expect(sheet?.suggestedMapping).toBeTruthy();
+
+    const parsed = await parseOkulistikExcelWithMapping(buffer, sheet!.suggestedMapping!);
+    expect(parsed.rows).toHaveLength(1);
+    expect(parsed.rows[0]?.studentNumber).toBe('0517');
+    expect(parsed.detectedExamName).toBe('Deneme Sınavı');
+    expect(parsed.detectedExamDate).toBe('2027-04-01');
+  });
+
+  it('reports unreadable or invalid xlsx files clearly instead of as a generic internal error', async () => {
+    const invalid = new Uint8Array([0, 1, 2, 3, 4, 5]).buffer;
+    await expect(analyzeOkulistikExcel(invalid)).rejects.toSatisfy((error: unknown) => {
+      expect(error).toBeInstanceOf(ExamExcelParsingError);
+      expect((error as Error).message).toMatch(/Excel dosyası okunamadı/);
+      expect((error as Error).message).not.toMatch(/beklenmeyen bir hata/);
+      return true;
+    });
   });
 });
