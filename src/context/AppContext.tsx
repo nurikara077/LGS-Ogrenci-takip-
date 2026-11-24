@@ -136,6 +136,7 @@ interface AppContextType {
   isAuthenticated: boolean;
   isRestoringSession: boolean;
   isLoggingOut: boolean;
+  examResultsEnabled: boolean | null;
   loginNotice: string | null;
   hasSessionPreview: boolean;
   currentUser: User;
@@ -1129,6 +1130,7 @@ export function upsertAuthenticatedUser(users: User[], authenticatedUser: User):
 type ApiPayload = {
   success?: boolean;
   error?: string;
+  examResultsEnabled?: boolean;
   user?: User;
   studentProfile?: StudentProfile;
   relation?: TeacherStudentRelation;
@@ -1257,6 +1259,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   });
 
   const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const [examResultsEnabled, setExamResultsEnabled] = useState<boolean | null>(null);
   const [loginNotice, setLoginNotice] = useState<string | null>(null);
   const [isRestoringSession, setIsRestoringSession] = useState(true);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
@@ -1763,6 +1766,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   // the user can continue working.
   const resetSessionView = () => {
     setIsRestoringSession(false);
+    setExamResultsEnabled(null);
     sessionGeneration.current.next();
     (dataStore as IDataStore & {resetSessionCaches?: () => void}).resetSessionCaches?.();
     setVerifiedUser(undefined); setIsAuthenticated(false); setSupabaseSnapshotRevision(0);
@@ -1779,7 +1783,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setTeacherClassRelations([]);
     setResources([]); setResourceTopics([]); setStudentResources([]);
   };
-  const acceptSession = (user: User) => {
+  const acceptSession = (user: User, featureEnabled: boolean | undefined) => {
     const scopeKey = buildBootstrapScopeKey(buildBootstrapScope(user));
     const cached = readStoredSupabaseSnapshot(scopeKey);
     if (cached) {
@@ -1792,6 +1796,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
     applyScopedCollections(scopeKey);
     setIsRestoringSession(false);
+    setExamResultsEnabled(typeof featureEnabled === 'boolean' ? featureEnabled : null);
     setUsers((previous) => upsertAuthenticatedUser(previous, user));
     setCurrentUserId(user.id); setIsAuthenticated(true); setVerifiedUser(user);
     localStorage.setItem(`${STORAGE_KEY}_isAuthenticated`, 'true');
@@ -1810,7 +1815,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           headers: {'Content-Type': 'application/json'}, body: JSON.stringify({action: 'restore-session'})});
         const payload = await readApiPayload(response);
         if (disposed || !sessionGeneration.current.current(generation)) return;
-        if (response.ok && payload.success && payload.user && payload.user.isActive !== false) acceptSession(payload.user);
+        if (response.ok && payload.success && payload.user && payload.user.isActive !== false) {
+          acceptSession(payload.user, payload.examResultsEnabled);
+        }
         else if (response.status === 401) {
           const expiredSession = hadStoredSession && payload.error === 'Oturum süresi dolmuş.';
           resetSessionView();
@@ -4901,7 +4908,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     if (!authenticatedUser.isActive) {
       return { success: false, message: 'Bu kullanıcı hesabı aktif değil.' };
     }
-    acceptSession(authenticatedUser);
+    acceptSession(authenticatedUser, authPayload.examResultsEnabled);
     publishSessionChange();
     return { success: true, mustChangePassword: authenticatedUser.mustChangePassword };
   };
@@ -5688,6 +5695,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         isAuthenticated,
         isRestoringSession,
         isLoggingOut,
+        examResultsEnabled,
         loginNotice,
         hasSessionPreview: !!readLocalBootstrapScopeKey() && !!readStoredSupabaseSnapshot(readLocalBootstrapScopeKey()),
         currentUser,

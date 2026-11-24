@@ -21,6 +21,7 @@ import {
 } from './_lib/supabaseStudentsRepository.js';
 import {SupabaseActorAuthenticationError} from './_lib/supabaseActor.js';
 import {readActiveQuickMenuTeacherUserIds} from './_lib/supabaseTeachersRepository.js';
+import {isExamResultsFeatureEnabled} from './_lib/examResultsFeatureFlag.js';
 
 type VercelRequest = {method?: string; body?: unknown; headers?: Record<string, string | string[] | undefined>};
 type VercelResponse = {
@@ -105,7 +106,7 @@ function safeUser(user: Record<string, unknown>): SafeUser {
 
 function loginSuccess(res: VercelResponse, user: SafeUser, rememberMe = false) {
   issueSession(res, user, rememberMe);
-  return res.status(200).json({success: true, user});
+  return res.status(200).json({success: true, user, examResultsEnabled: isExamResultsFeatureEnabled()});
 }
 
 function createEmailBase(fullName: string): string {
@@ -232,7 +233,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         return res.status(401).json({success: false, error: 'Oturum kullanıcısı artık aktif değil.'});
       }
       // Restoring must not reissue an old cookie after a concurrent login/logout.
-      return res.status(200).json({success: true, user: safeUser({
+      return res.status(200).json({success: true, examResultsEnabled: isExamResultsFeatureEnabled(), user: safeUser({
         id: user.id,
         email: user.email,
         fullName: user.displayName,

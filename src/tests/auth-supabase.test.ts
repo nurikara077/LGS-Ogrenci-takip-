@@ -755,8 +755,31 @@ describe('/api/auth Supabase login and session restore', () => {
     expect(findAuthUserById).toHaveBeenCalledWith('admin-1');
     expect(findMustChangePasswordByUserId).toHaveBeenCalledWith('admin-1');
     expect(payload.user).toMatchObject({id: 'admin-1', role: 'INSTITUTE_ADMIN', mustChangePassword: true});
+    expect((result.body as {examResultsEnabled?: boolean}).examResultsEnabled).toBe(false);
     expect(JSON.stringify(result.body)).not.toMatch(/password_?hash/i);
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('includes the staging-scoped exam flag in login and session restoration responses', async () => {
+    vi.stubEnv('VERCEL', '1');
+    vi.stubEnv('VERCEL_PROJECT_ID', 'prj_AcaZNUogGu4WCmt7aP1fQDcXObpV');
+    vi.stubEnv('VERCEL_ENV', 'preview');
+    vi.stubEnv('VERCEL_TARGET_ENV', 'preview');
+    vi.stubEnv('EXPECTED_SUPABASE_PROJECT_REF', 'fzzjcwphfrzzrxdqkyvr');
+    vi.stubEnv('SUPABASE_SERVICE_ROLE_KEY', 'unit-test-staging-key');
+    vi.stubEnv('SUPABASE_URL', 'https://fzzjcwphfrzzrxdqkyvr.supabase.co');
+
+    const loginResult = await login({email: 'admin@example.test', password: 'correct-password'});
+    expect(loginResult.statusCode).toBe(200);
+    expect(loginResult.body).toMatchObject({examResultsEnabled: true});
+
+    const cookie = loginResult.cookie!.split(';')[0];
+    const restoreResult = await login({action: 'restore-session'}, {cookie});
+    expect(restoreResult.statusCode).toBe(200);
+    expect(restoreResult.body).toMatchObject({
+      examResultsEnabled: true,
+      user: {id: 'admin-1', role: 'INSTITUTE_ADMIN'},
+    });
   });
 
   it('keeps ADMIN and TEACHER sessions isolated across logout, re-login, and session restoration', async () => {
