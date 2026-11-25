@@ -21,6 +21,11 @@ import {
   type ExamExcelMapping,
   type ExamExcelSubjectColumnMapping,
 } from '../../utils/okulistikExcelParser';
+import {
+  hasCompleteExamExcelMapping,
+  shouldShowExamExcelMappingEditor,
+  shouldShowExamExcelMappingEditButton,
+} from '../../utils/examExcelMapping';
 import {uploadPdfToSignedUrl} from './uploadPdfToSignedUrl';
 
 const MAX_IMPORT_BYTES = 20 * 1024 * 1024;
@@ -33,6 +38,12 @@ const EXAM_SUBJECT_COLUMNS: Array<{key: ExamSubjectKey; label: string}> = [
   {key: 'math', label: 'Matematik'},
   {key: 'science', label: 'Fen'},
 ];
+type ExcelPreviewDisplayGroup = 'matched' | 'unmatched' | 'excluded';
+const EXCEL_PREVIEW_GROUP_ORDER: Record<ExcelPreviewDisplayGroup, number> = {
+  matched: 0,
+  unmatched: 1,
+  excluded: 2,
+};
 
 function responseError(payload: unknown, fallback: string): string {
   if (payload && typeof payload === 'object' && 'error' in payload
@@ -67,6 +78,7 @@ export const AdminExamResultsView: React.FC = () => {
   const [excelAnalysis, setExcelAnalysis] = useState<ExamExcelAnalysis | null>(null);
   const [excelMapping, setExcelMapping] = useState<ExamExcelMapping | null>(null);
   const [excelMappingIssues, setExcelMappingIssues] = useState<string[]>([]);
+  const [showExcelMapping, setShowExcelMapping] = useState(false);
   const [reviewRows, setReviewRows] = useState<ExamResultReviewRow[]>([]);
   const [selectedStudents, setSelectedStudents] = useState<Record<string, string>>({});
   const [loadingReview, setLoadingReview] = useState(true);
@@ -140,6 +152,7 @@ export const AdminExamResultsView: React.FC = () => {
     setExcelAnalysis(null);
     setExcelMapping(null);
     setExcelMappingIssues([]);
+    setShowExcelMapping(false);
     setExcelDirty(false);
     setPdfDirty(false);
   };
@@ -197,10 +210,51 @@ export const AdminExamResultsView: React.FC = () => {
     setReviewRows(reviewPayload.data);
   };
 
+  const requestExcelPreview = async (
+    rows: ParsedExamExcelRow[],
+    examTitle: string,
+    selectedExamDate: string,
+  ): Promise<ExamResultExcelPreview> => {
+    const response = await fetch('/api/exam-results', {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({
+        action: 'preview-excel',
+        title: examTitle,
+        examDate: selectedExamDate,
+        rows,
+      }),
+    });
+    const payload = await response.json() as {
+      success?: boolean;
+      data?: ExamResultExcelPreview;
+      error?: string;
+    };
+    if (!response.ok || payload.success !== true
+      || !payload.data?.previewToken || !Array.isArray(payload.data.rows)) {
+      throw new Error(responseError(payload, 'Excel önizlemesi oluşturulamadı.'));
+    }
+    return payload.data;
+  };
+
   const selectedExcelSheet = useMemo(() => {
     if (!excelAnalysis || !excelMapping?.sheetName) return undefined;
     return excelAnalysis.sheets.find((sheet) => sheet.sheetName === excelMapping.sheetName);
   }, [excelAnalysis, excelMapping?.sheetName]);
+  const hasUnambiguousAutoMapping = Boolean(
+    excelAnalysis?.selectedSheetName === excelMapping?.sheetName
+    && selectedExcelSheet?.compatible
+    && hasCompleteExamExcelMapping(excelMapping),
+  );
+  const excelPreviewRowsForDisplay = useMemo(() => (excelPreview?.rows ?? [])
+    .map((row, rowIndex) => ({
+      row,
+      rowIndex,
+      group: row.excluded ? 'excluded' : row.matchedStudentId ? 'matched' : 'unmatched',
+    }))
+    .sort((left, right) => EXCEL_PREVIEW_GROUP_ORDER[left.group] - EXCEL_PREVIEW_GROUP_ORDER[right.group]
+      || left.rowIndex - right.rowIndex), [excelPreview?.rows]);
 
   const validateExcelMapping = (mapping: ExamExcelMapping | null): string[] => {
     if (!mapping) return ['Excel sütun eşleştirmesi seçilmedi.'];
@@ -208,6 +262,7 @@ export const AdminExamResultsView: React.FC = () => {
     if (!mapping.sheetName) issues.push('Lütfen kullanılacak çalışma sayfasını seçin.');
     if (!mapping.studentNumberColumn) issues.push('Öğrenci numarası sütununu seçin.');
     if (!mapping.studentNameColumn) issues.push('Öğrenci adı sütununu seçin.');
+    if (!mapping.classNameColumn) issues.push('Sınıf sütununu seçin.');
     EXCEL_SUBJECT_KEYS.forEach((key) => {
       const subject = mapping.subjects[key];
       const hasCombined = typeof subject?.combined === 'number';
@@ -239,6 +294,7 @@ export const AdminExamResultsView: React.FC = () => {
         } satisfies ExamExcelMapping;
     setExcelMapping(suggested);
     setExcelMappingIssues(validateExcelMapping(suggested));
+    setShowExcelMapping(true);
     setParsedExcelRows(null);
     setExcelPreview(null);
     setOriginalExcelPreviewRows(null);
@@ -267,6 +323,7 @@ export const AdminExamResultsView: React.FC = () => {
     setExcelAnalysis(null);
     setExcelMapping(null);
     setExcelMappingIssues([]);
+    setShowExcelMapping(false);
     setError('');
     setNotice('');
     if (!selectedFile) return;
@@ -284,8 +341,10 @@ export const AdminExamResultsView: React.FC = () => {
       const buffer = await selectedFile.arrayBuffer();
       const analysis = await analyzeOkulistikExcel(buffer);
       setExcelAnalysis(analysis);
+      const compatibleSheets = analysis.sheets.filter((sheet) => sheet.compatible);
       const preferredSheet = analysis.selectedSheetName
-        || analysis.sheets.find((sheet) => sheet.compatible)?.sheetName
+        || (compatibleSheets.length === 1 ? compatibleSheets[0].sheetName : undefined)
+        || compatibleSheets[0]?.sheetName
         || analysis.sheets[0]?.sheetName;
       if (preferredSheet) {
         const sheet = analysis.sheets.find((candidate) => candidate.sheetName === preferredSheet);
@@ -300,22 +359,56 @@ export const AdminExamResultsView: React.FC = () => {
               classNameColumn: undefined,
               subjects: EXCEL_SUBJECT_KEYS.reduce((acc, key) => ({...acc, [key]: {}}), {} as Record<ExamSubjectKey, ExamExcelSubjectColumnMapping>),
             } satisfies ExamExcelMapping;
+        const mappingIssues = validateExcelMapping(suggested);
+        const isUnambiguousAutoMapping = compatibleSheets.length === 1
+          && analysis.selectedSheetName === preferredSheet
+          && sheet?.compatible === true
+          && hasCompleteExamExcelMapping(suggested)
+          && mappingIssues.length === 0;
+        let previewReady = false;
         setExcelMapping(suggested);
-        setExcelMappingIssues(validateExcelMapping(suggested));
+        setExcelMappingIssues(mappingIssues);
+        setShowExcelMapping(!isUnambiguousAutoMapping);
 
-        // Best-effort metadata detection only (no DB/Storage). Rows/preview are produced explicitly later.
-        if (sheet?.suggestedMapping && validateExcelMapping(suggested).length === 0) {
+        // Automatically preview only when the detected mapping and required exam metadata are complete.
+        if (sheet?.suggestedMapping && isUnambiguousAutoMapping) {
           try {
             const parsed = await parseOkulistikExcelWithMapping(buffer, suggested);
-            if (parsed.detectedExamName) setTitle(parsed.detectedExamName);
-            if (parsed.detectedExamDate) setExamDate(parsed.detectedExamDate);
-          } catch {
-            // Ignore: mapping may still need admin review; preview step will surface issues.
+            setParsedExcelRows(parsed.rows);
+            const detectedTitle = title.trim() || parsed.detectedExamName?.trim() || '';
+            const detectedDate = examDate || parsed.detectedExamDate || '';
+            if (detectedTitle) setTitle(detectedTitle);
+            if (detectedDate) setExamDate(detectedDate);
+            if (detectedTitle && detectedDate) {
+              setBusy(true);
+              try {
+                const preview = await requestExcelPreview(parsed.rows, detectedTitle, detectedDate);
+                setExcelPreview(preview);
+                setOriginalExcelPreviewRows(parsed.rows);
+                setPdfPreview(null);
+                setOriginalPdfPreviewRows(null);
+                previewReady = true;
+              } catch (caught) {
+                setError(caught instanceof Error ? caught.message : 'Excel önizlemesi oluşturulamadı.');
+              } finally {
+                setBusy(false);
+              }
+            }
+          } catch (caught) {
+            setParsedExcelRows(null);
+            setShowExcelMapping(true);
+            setError(caught instanceof Error
+              ? caught.message
+              : 'Excel sütunları otomatik eşleştirilemedi. Lütfen eşleştirmeyi kontrol edin.');
           }
         }
 
-        if (analysis.sheets.filter((sheet) => sheet.compatible).length > 1) {
+        if (compatibleSheets.length > 1) {
           setNotice('Birden fazla uygun çalışma sayfası algılandı. Lütfen kullanılacak sayfayı ve sütun eşleştirmesini kontrol edin; önizleme sırasında kalıcı kayıt oluşturulmaz.');
+        } else if (previewReady) {
+          setNotice('Excel önizlemesi hazır. Öğrenci eşleşmelerini kontrol edin; kaydetmeden önce hiçbir sonuç kalıcı olarak yazılmaz.');
+        } else if (isUnambiguousAutoMapping) {
+          setNotice('Gerekli Excel sütunları otomatik eşleştirildi. Sınav adı ve tarihini kontrol edip "Excel’i önizle" ile öğrenci eşleştirmelerine geçin. İsterseniz sütun eşleştirmesini düzenleyebilirsiniz.');
         } else if (sheet?.compatible) {
           setNotice('Excel dosyası analiz edildi ve sütun eşleştirmesi önerildi. Sınav bilgilerini ve eşleştirmeyi kontrol edip "Excel’i önizle" ile önizleme oluşturun; bu aşamada kalıcı kayıt oluşturulmaz.');
         } else {
@@ -331,6 +424,7 @@ export const AdminExamResultsView: React.FC = () => {
       setExcelAnalysis(null);
       setExcelMapping(null);
       setExcelMappingIssues([]);
+      setShowExcelMapping(false);
       // Seçilen dosyayı bağlam için koru, ancak aynı dosyanın yeniden seçilebilmesi için input değerini sıfırla.
       const input = document.getElementById('exam-results-file') as HTMLInputElement | null;
       if (input) input.value = '';
@@ -378,11 +472,15 @@ export const AdminExamResultsView: React.FC = () => {
 
         let parsedRows: ParsedExamExcelRow[];
         try {
-          const parsed = await parseOkulistikExcelWithMapping(await file.arrayBuffer(), excelMapping);
-          parsedRows = parsed.rows;
-          // Keep admin-edited title/date; only fill empty fields from source if detected.
-          if (!title.trim() && parsed.detectedExamName) setTitle(parsed.detectedExamName);
-          if (!examDate && parsed.detectedExamDate) setExamDate(parsed.detectedExamDate);
+          if (parsedExcelRows) {
+            parsedRows = parsedExcelRows;
+          } else {
+            const parsed = await parseOkulistikExcelWithMapping(await file.arrayBuffer(), excelMapping);
+            parsedRows = parsed.rows;
+            // Keep admin-edited title/date; only fill empty fields from source if detected.
+            if (!title.trim() && parsed.detectedExamName) setTitle(parsed.detectedExamName);
+            if (!examDate && parsed.detectedExamDate) setExamDate(parsed.detectedExamDate);
+          }
         } catch (caught) {
           setParsedExcelRows(null);
           setExcelPreview(null);
@@ -392,28 +490,9 @@ export const AdminExamResultsView: React.FC = () => {
             : new Error('Excel dosyası seçilen eşleştirmeyle okunamadı. Lütfen sütunları kontrol edin.');
         }
 
-        const previewRequest = await fetch('/api/exam-results', {
-          method: 'POST',
-          credentials: 'same-origin',
-          headers: {'Content-Type': 'application/json'},
-          body: JSON.stringify({
-            action: 'preview-excel',
-            title: title.trim(),
-            examDate,
-            rows: parsedRows,
-          }),
-        });
-        const previewPayload = await previewRequest.json() as {
-          success?: boolean;
-          data?: ExamResultExcelPreview;
-          error?: string;
-        };
-        if (!previewRequest.ok || previewPayload.success !== true
-          || !previewPayload.data?.previewToken || !Array.isArray(previewPayload.data.rows)) {
-          throw new Error(responseError(previewPayload, 'Excel önizlemesi oluşturulamadı.'));
-        }
+        const preview = await requestExcelPreview(parsedRows, title.trim(), examDate);
         setParsedExcelRows(parsedRows);
-        setExcelPreview(previewPayload.data);
+        setExcelPreview(preview);
         setOriginalExcelPreviewRows(parsedRows);
         setPdfPreview(null);
         setOriginalPdfPreviewRows(null);
@@ -776,6 +855,25 @@ export const AdminExamResultsView: React.FC = () => {
         </div>
 
         {file?.name.toLowerCase().endsWith('.xlsx') && excelAnalysis && excelMapping && (
+          <>
+            {shouldShowExamExcelMappingEditButton(
+              excelMapping,
+              showExcelMapping,
+              hasUnambiguousAutoMapping,
+            ) && (
+              <button
+                type="button"
+                onClick={() => setShowExcelMapping(true)}
+                className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700"
+              >
+                Sütun eşleştirmesini düzenle
+              </button>
+            )}
+            {shouldShowExamExcelMappingEditor(
+              excelMapping,
+              showExcelMapping,
+              hasUnambiguousAutoMapping,
+            ) && (
           <section className="space-y-4 rounded-xl border border-slate-200 bg-slate-50 p-4" aria-labelledby="excel-mapping-heading">
             <div className="flex items-start justify-between gap-3">
               <div>
@@ -816,7 +914,7 @@ export const AdminExamResultsView: React.FC = () => {
               {([
                 ['studentNumberColumn', 'Öğrenci numarası sütunu'],
                 ['studentNameColumn', 'Öğrenci adı sütunu'],
-                ['classNameColumn', 'Sınıf sütunu (isteğe bağlı)'],
+                ['classNameColumn', 'Sınıf sütunu'],
               ] as const).map(([field, label]) => (
                 <label key={field} className="text-sm font-medium text-slate-700">
                   {label}
@@ -960,6 +1058,8 @@ export const AdminExamResultsView: React.FC = () => {
               </div>
             )}
           </section>
+            )}
+          </>
         )}
 
         <button type="submit" disabled={busy || parsingExcel || !file} className="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">
@@ -983,6 +1083,9 @@ export const AdminExamResultsView: React.FC = () => {
             <p className="mt-1 text-sm text-slate-600">
               {excelPreview.rows.length} satır · {excelPreview.matchedCount} eşleşti · {excelPreview.pendingCount} inceleme bekliyor · {excelPreview.excludedCount ?? 0} hariç tutuldu
             </p>
+            <p className="mt-1 text-sm text-slate-700">
+              Başarıyla eşleşenler toplu kaydedilir; eşleşmeyenler aşağıda ayrı listelenir ve kaydetmeden önce manuel eşleştirilebilir.
+            </p>
             <p className="mt-1 text-xs text-slate-500">Bu önizleme kalıcı kayıt oluşturmaz. Manuel düzeltmeler sunucuda yeniden doğrulanır ve imzalı önizleme ile kaydedilir. Hariç tutulan satırlar öğrenci sonucu oluşturmaz; denetim amacıyla EXCLUDED durumunda saklanır.</p>
             {excelDirty && <p className="mt-2 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-800">Düzeltme yaptınız. Kaydetmeden önce <strong>Düzeltmeleri doğrula</strong> adımı gerekir.</p>}
           </header>
@@ -1000,7 +1103,19 @@ export const AdminExamResultsView: React.FC = () => {
                 </tr>
               </thead>
               <tbody>
-                {excelPreview.rows.map((row, rowIndex) => (
+                {excelPreviewRowsForDisplay.map(({row, rowIndex, group}, displayIndex) => (
+                  <React.Fragment key={`${group}-${row.rowNumber}-${row.studentNumber}`}>
+                    {(displayIndex === 0 || excelPreviewRowsForDisplay[displayIndex - 1]?.group !== group) && (
+                      <tr className="border-t border-slate-200 bg-slate-100">
+                        <th colSpan={EXAM_SUBJECT_COLUMNS.length + 6} className="p-2 text-left font-semibold text-slate-800">
+                          {group === 'matched'
+                            ? `Otomatik eşleşen öğrenciler (${excelPreviewRowsForDisplay.filter((item) => item.group === group).length})`
+                            : group === 'unmatched'
+                              ? `Manuel eşleştirme gereken öğrenciler (${excelPreviewRowsForDisplay.filter((item) => item.group === group).length})`
+                              : `Kayda dahil edilmeyen öğrenciler (${excelPreviewRowsForDisplay.filter((item) => item.group === group).length})`}
+                        </th>
+                      </tr>
+                    )}
                   <tr key={`${row.rowNumber}-${row.studentNumber}`} className={`border-t border-slate-100 ${row.excluded ? 'bg-slate-100/70 text-slate-500' : ''}`}>
                     <td className="p-2">{row.rowNumber}</td>
                     <td className="p-2">{row.studentNumber}</td>
@@ -1105,6 +1220,7 @@ export const AdminExamResultsView: React.FC = () => {
                       {row.warning && <p className="mt-1 text-[11px] text-amber-700">{row.warning}</p>}
                     </td>
                   </tr>
+                  </React.Fragment>
                 ))}
               </tbody>
             </table>
@@ -1114,7 +1230,7 @@ export const AdminExamResultsView: React.FC = () => {
               {busy ? <><Loader2 className="h-4 w-4 animate-spin" /> Doğrulanıyor…</> : <><ShieldCheck className="h-4 w-4" /> Düzeltmeleri doğrula</>}
             </button>
             <button type="button" onClick={() => void saveExcelPreview()} disabled={busy || excelDirty} className="inline-flex items-center gap-2 rounded-lg bg-emerald-700 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">
-              {busy ? <><Loader2 className="h-4 w-4 animate-spin" /> Kaydediliyor…</> : <><Check className="h-4 w-4" /> Önizlemeyi doğrula ve kaydet</>}
+              {busy ? <><Loader2 className="h-4 w-4 animate-spin" /> Kaydediliyor…</> : <><Check className="h-4 w-4" /> Sonuçları toplu kaydet ve eşleşmeyenleri incelemeye al</>}
             </button>
           </div>
           <p className="text-xs text-slate-500">Manuel düzeltmeler (öğrenci eşleştirmesi, doğru/yanlış, soru sayısı, hariç tutma) kaydedilmeden önce sunucuda doğrulanır; kayıtta denetim bilgisi saklanır. Hariç tutulan satırlar öğrenci sonucu oluşturmaz; denetim amacıyla EXCLUDED durumunda saklanır.</p>

@@ -1,12 +1,15 @@
 import {Workbook} from 'exceljs';
 import JSZip from 'jszip';
+import {readFile} from 'node:fs/promises';
 import {describe, expect, it} from 'vitest';
 import {
+  EXCEL_SUBJECT_KEYS,
   ExamExcelParsingError,
   analyzeOkulistikExcel,
   parseOkulistikExcel,
   parseOkulistikExcelWithMapping,
 } from './okulistikExcelParser';
+import {hasCompleteExamExcelMapping} from './examExcelMapping';
 
 const subjects = [
   'Türkçe',
@@ -64,9 +67,9 @@ async function syntheticWorkbook(options: {
 
   const dataRow = headerRow + 2;
   worksheet.getCell(`B${dataRow}`).value = '8-A';
-  worksheet.getCell(`C${dataRow}`).value = 517;
-  worksheet.getCell(`C${dataRow}`).numFmt = '0000';
-  worksheet.getCell(`D${dataRow}`).value = 'Aras Tutuk';
+  worksheet.getCell(`C${dataRow}`).value = 900001;
+  worksheet.getCell(`C${dataRow}`).numFmt = '0000000';
+  worksheet.getCell(`D${dataRow}`).value = 'Sentetik Öğrenci';
   column = 5;
   for (const [index] of subjects.entries()) {
     if (options.missingScience && index === subjects.length - 1) continue;
@@ -147,9 +150,19 @@ async function officialHbsWorkbook(): Promise<ArrayBuffer> {
     worksheet.getCell(3, column + 1).value = block.scores[1];
   });
   worksheet.getCell('B3').value = '8-A';
-  worksheet.getCell('C3').value = 517;
-  worksheet.getCell('D3').value = 'Deneme Öğrenci';
-  ['En Yüksek', 'Ortalama', 'En Düşük'].forEach((label, index) => {
+  worksheet.getCell('C3').value = 900002;
+  worksheet.getCell('D3').value = 'Sentetik Öğrenci';
+  [
+    'En Yüksek',
+    'Ortalama',
+    'En Düşük',
+    'Toplam',
+    'Genel Ortalama',
+    'İstatistikler',
+    'Standart Sapma',
+    'Minimum',
+    'Maksimum',
+  ].forEach((label, index) => {
     worksheet.getCell(4 + index, 4).value = label;
     worksheet.getCell(4 + index, 5).value = 20 - index;
     worksheet.getCell(4 + index, 6).value = index;
@@ -158,13 +171,63 @@ async function officialHbsWorkbook(): Promise<ArrayBuffer> {
 }
 
 describe('parseOkulistikExcel', () => {
+  it('recognizes and parses the supplied anonymized Tarhan360 workbook without relying on fixed student rows', async () => {
+    const file = await readFile(new URL('../../tests/fixtures/Tarhan360_Anonim_Test.xlsx', import.meta.url));
+    const buffer = new ArrayBuffer(file.byteLength);
+    new Uint8Array(buffer).set(file);
+    const archive = await JSZip.loadAsync(file);
+    const xmlContents = await Promise.all(Object.values(archive.files)
+      .filter((entry) => !entry.dir && /\.xml$/i.test(entry.name))
+      .map((entry) => entry.async('string')));
+    const workbookXml = xmlContents.join('\n');
+    expect(workbookXml).toContain('Sentetik Okul');
+    expect(workbookXml).toContain('Tarhan360 Synthetic Test Fixture');
+    const analysis = await analyzeOkulistikExcel(buffer);
+    const compatible = analysis.sheets.filter((sheet) => sheet.compatible);
+
+    expect(compatible).toHaveLength(1);
+    expect(analysis.selectedSheetName).toBe(compatible[0]?.sheetName);
+    expect(hasCompleteExamExcelMapping(compatible[0]?.suggestedMapping)).toBe(true);
+
+    const parsed = await parseOkulistikExcel(buffer);
+    expect(parsed.rows.length).toBeGreaterThan(0);
+    expect(new Set(parsed.rows.map((row) => row.studentNumber)).size).toBe(parsed.rows.length);
+    expect(parsed.rows.every((row) => row.studentNumber && row.studentName && row.className)).toBe(true);
+    expect(parsed.rows.every((row) => /^SYN-\d{4}$/.test(row.studentNumber))).toBe(true);
+    expect(parsed.rows.every((row) => /^Sentetik Öğrenci \d{4}$/.test(row.studentName))).toBe(true);
+    expect(parsed.rows.every((row) => row.className === '8-A' || row.className === '8-B')).toBe(true);
+    expect(parsed.rows.every((row) => EXCEL_SUBJECT_KEYS.every((key) => (
+      Number.isSafeInteger(row.subjects[key].correct) && Number.isSafeInteger(row.subjects[key].incorrect)
+    )))).toBe(true);
+    const summaryLabels = new Set([
+      'en yuksek',
+      'en dusuk',
+      'ortalama',
+      'genel ortalama',
+      'toplam',
+      'genel toplam',
+      'istatistik',
+      'istatistikler',
+      'standart sapma',
+      'minimum',
+      'maksimum',
+    ]);
+    const summaryLikeRows = parsed.rows.filter((row) => summaryLabels.has(
+      row.studentName.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLocaleLowerCase('tr-TR').trim(),
+    ))
+      .map((row) => row.rowNumber);
+    expect(summaryLikeRows).toEqual([]);
+    expect(parsed.detectedExamName).toBeUndefined();
+    expect(parsed.detectedExamDate).toBeUndefined();
+  });
+
   it('reads the six Doğru/Yanlış pairs, preserves formatted student numbers, and ignores net/total fields', async () => {
     const parsed = await parseOkulistikExcel(await syntheticWorkbook());
 
     expect(parsed.rows).toEqual([{
       rowNumber: 3,
-      studentNumber: '0517',
-      studentName: 'Aras Tutuk',
+      studentNumber: '0900001',
+      studentName: 'Sentetik Öğrenci',
       className: '8-A',
       subjects: {
         turkish: {correct: 10, incorrect: 1},
@@ -184,7 +247,7 @@ describe('parseOkulistikExcel', () => {
 
     expect(parsed.rows).toHaveLength(1);
     expect(parsed.rows[0]).toMatchObject({
-      studentNumber: '0517',
+      studentNumber: '0900001',
       className: '8-A',
       subjects: {
         turkish: {correct: 10, incorrect: 1},
@@ -198,11 +261,13 @@ describe('parseOkulistikExcel', () => {
     const analysis = await analyzeOkulistikExcel(buffer);
     const mapping = analysis.sheets.find((sheet) => sheet.compatible)?.suggestedMapping;
     expect(mapping).toBeTruthy();
+    expect(analysis.selectedSheetName).toBe('Sonuçlar');
+    expect(hasCompleteExamExcelMapping(mapping)).toBe(true);
     const parsed = await parseOkulistikExcelWithMapping(buffer, mapping!);
 
     expect(parsed.rows).toHaveLength(1);
     expect(parsed.rows[0]).toMatchObject({
-      studentNumber: '517',
+      studentNumber: '900002',
       className: '8-A',
       subjects: {
         turkish: {correct: 18, incorrect: 2, questionCount: 20},
@@ -240,7 +305,11 @@ describe('parseOkulistikExcel', () => {
   });
 
   it('rejects a workbook without every supported subject pair instead of guessing', async () => {
-    await expect(parseOkulistikExcel(await syntheticWorkbook({missingScience: true})))
+    const buffer = await syntheticWorkbook({missingScience: true});
+    const analysis = await analyzeOkulistikExcel(buffer);
+    expect(analysis.selectedSheetName).toBeUndefined();
+    expect(hasCompleteExamExcelMapping(analysis.sheets[0]?.suggestedMapping)).toBe(false);
+    await expect(parseOkulistikExcel(buffer))
       .rejects.toThrow('Öğrenci numarası, ad-soyad, sınıf ve altı dersin Doğru/Yanlış');
   });
 
@@ -275,9 +344,9 @@ describe('parseOkulistikExcel', () => {
     worksheet.getCell('L1').value = 'Din Kültürü Y';
     worksheet.getCell('M1').value = 'İngilizce D/Y';
 
-    worksheet.getCell('A2').value = 'Deneme Öğrenci';
+    worksheet.getCell('A2').value = 'Sentetik Öğrenci';
     worksheet.getCell('B2').value = '8-B';
-    worksheet.getCell('C2').value = 42;
+    worksheet.getCell('C2').value = 900003;
     worksheet.getCell('C2').numFmt = '000';
     worksheet.getCell('D2').value = 18;
     worksheet.getCell('E2').value = 2;
@@ -295,8 +364,8 @@ describe('parseOkulistikExcel', () => {
 
     expect(parsed.rows).toEqual([{
       rowNumber: 2,
-      studentNumber: '042',
-      studentName: 'Deneme Öğrenci',
+      studentNumber: '900003',
+      studentName: 'Sentetik Öğrenci',
       className: '8-B',
       subjects: {
         turkish: {correct: 19, incorrect: 1},
@@ -323,7 +392,7 @@ describe('parseOkulistikExcel', () => {
     sheetA.getCell('J1').value = 'İngilizce D'; sheetA.getCell('K1').value = 'İngilizce Y';
     sheetA.getCell('L1').value = 'Matematik D'; sheetA.getCell('M1').value = 'Matematik Y';
     sheetA.getCell('N1').value = 'Fen D'; sheetA.getCell('O1').value = 'Fen Y';
-    sheetA.getCell('A2').value = 101; sheetA.getCell('B2').value = 'Öğrenci A'; sheetA.getCell('C2').value = '8-A';
+    sheetA.getCell('A2').value = 900004; sheetA.getCell('B2').value = 'Sentetik Öğrenci A'; sheetA.getCell('C2').value = '8-A';
     [10,0,8,2,9,1,7,3,12,8,15,5].forEach((v, i) => { sheetA.getCell(2, 4 + i).value = v; });
 
     const sheetB = workbook.addWorksheet('LGS-2');
@@ -334,7 +403,7 @@ describe('parseOkulistikExcel', () => {
     sheetB.getCell('J1').value = 'İngilizce D'; sheetB.getCell('K1').value = 'İngilizce Y';
     sheetB.getCell('L1').value = 'Matematik D'; sheetB.getCell('M1').value = 'Matematik Y';
     sheetB.getCell('N1').value = 'Fen D'; sheetB.getCell('O1').value = 'Fen Y';
-    sheetB.getCell('A2').value = 202; sheetB.getCell('B2').value = 'Öğrenci B'; sheetB.getCell('C2').value = '8-B';
+    sheetB.getCell('A2').value = 900005; sheetB.getCell('B2').value = 'Sentetik Öğrenci B'; sheetB.getCell('C2').value = '8-B';
     [11,1,7,3,8,2,6,4,13,7,14,6].forEach((v, i) => { sheetB.getCell(2, 4 + i).value = v; });
 
     const buffer = await workbook.xlsx.writeBuffer();
@@ -357,8 +426,8 @@ describe('parseOkulistikExcel', () => {
     expect(parsed.rows).toHaveLength(1);
     expect(parsed.rows[0]).toMatchObject({
       rowNumber: 2,
-      studentNumber: '202',
-      studentName: 'Öğrenci B',
+      studentNumber: '900005',
+      studentName: 'Sentetik Öğrenci B',
       className: '8-B',
       subjects: {
         turkish: {correct: 11, incorrect: 1},
@@ -378,7 +447,7 @@ describe('parseOkulistikExcel', () => {
     worksheet.getCell('J1').value = 'İngilizce (10) D'; worksheet.getCell('K1').value = 'İngilizce (10) Y';
     worksheet.getCell('L1').value = 'Matematik (20) D'; worksheet.getCell('M1').value = 'Matematik (20) Y';
     worksheet.getCell('N1').value = 'Fen (20) D'; worksheet.getCell('O1').value = 'Fen (20) Y';
-    worksheet.getCell('A2').value = 5; worksheet.getCell('B2').value = 'Öğrenci C'; worksheet.getCell('C2').value = '8-C';
+    worksheet.getCell('A2').value = 900006; worksheet.getCell('B2').value = 'Sentetik Öğrenci C'; worksheet.getCell('C2').value = '8-C';
     [20,0,10,0,10,0,10,0,20,0,20,0].forEach((v, i) => { worksheet.getCell(2, 4 + i).value = v; });
     const buffer = await workbook.xlsx.writeBuffer();
 
@@ -400,7 +469,7 @@ describe('parseOkulistikExcel', () => {
 
     const parsed = await parseOkulistikExcelWithMapping(buffer, sheet!.suggestedMapping!);
     expect(parsed.rows).toHaveLength(1);
-    expect(parsed.rows[0]?.studentNumber).toBe('0517');
+    expect(parsed.rows[0]?.studentNumber).toBe('0900001');
     expect(parsed.detectedExamName).toBe('Deneme Sınavı');
     expect(parsed.detectedExamDate).toBe('2027-04-01');
   });

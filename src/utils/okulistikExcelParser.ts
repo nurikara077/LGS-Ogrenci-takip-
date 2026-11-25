@@ -407,13 +407,36 @@ function rowHasData(worksheet: Worksheet, row: number, header: HeaderMap): boole
   return identity || scores;
 }
 
-const SUMMARY_ROW_LABELS = new Set(['en yuksek', 'ortalama', 'en dusuk']);
+const SUMMARY_ROW_LABELS = new Set([
+  'en yuksek',
+  'en dusuk',
+  'ortalama',
+  'genel ortalama',
+  'toplam',
+  'genel toplam',
+  'istatistik',
+  'istatistikler',
+  'standart sapma',
+  'minimum',
+  'maksimum',
+]);
+
+function isSummaryLabel(value: string): boolean {
+  const normalized = normalizedLabelText(value)
+    .replace(/[^\p{L}\p{N}]+/gu, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  return SUMMARY_ROW_LABELS.has(normalized)
+    || /(?:^|\s)(?:ortalama|toplam|istatistik(?:ler)?|en yuksek|en dusuk|standart sapma|min(?:imum)?|max(?:imum)?)(?:\s|$)/.test(normalized);
+}
 
 function isSummaryRow(worksheet: Worksheet, row: number, header: HeaderMap): boolean {
-  const studentNumber = scalarText(cellValue(worksheet, row, header.studentNumber));
-  const className = scalarText(cellValue(worksheet, row, header.className));
-  const studentName = normalizedLabelText(scalarText(cellValue(worksheet, row, header.studentName)));
-  return !studentNumber && !className && SUMMARY_ROW_LABELS.has(studentName);
+  const identity = [
+    header.studentNumber,
+    header.studentName,
+    header.className,
+  ].map((column) => scalarText(cellValue(worksheet, row, column)).trim());
+  return identity.some(isSummaryLabel) || identity.every((value) => !value);
 }
 
 function parseWorksheet(worksheet: Worksheet, header: HeaderMap): ParsedExamExcelRow[] {
