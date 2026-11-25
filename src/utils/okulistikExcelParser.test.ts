@@ -25,6 +25,7 @@ async function syntheticWorkbook(options: {
   missingScience?: boolean;
   examName?: string;
   examDate?: string | Date;
+  metadataGap?: boolean;
   ambiguousExamDate?: string;
   includeHiddenTable?: boolean;
 } = {}) {
@@ -34,12 +35,12 @@ async function syntheticWorkbook(options: {
   let headerRow = 1;
   if (options.examName !== undefined || options.examDate !== undefined || options.ambiguousExamDate !== undefined) {
     worksheet.getCell('A1').value = 'Sınav Adı';
-    worksheet.getCell('B1').value = options.examName ?? '';
+    worksheet.getCell(options.metadataGap ? 'F1' : 'B1').value = options.examName ?? '';
     worksheet.getCell('A2').value = 'Sınav Tarihi';
     if (options.ambiguousExamDate !== undefined) {
-      worksheet.getCell('B2').value = options.ambiguousExamDate;
+      worksheet.getCell(options.metadataGap ? 'F2' : 'B2').value = options.ambiguousExamDate;
     } else {
-      worksheet.getCell('B2').value = options.examDate ?? '';
+      worksheet.getCell(options.metadataGap ? 'F2' : 'B2').value = options.examDate ?? '';
     }
     headerRow = 3;
   }
@@ -188,9 +189,23 @@ describe('parseOkulistikExcel', () => {
     expect(compatible).toHaveLength(1);
     expect(analysis.selectedSheetName).toBe(compatible[0]?.sheetName);
     expect(hasCompleteExamExcelMapping(compatible[0]?.suggestedMapping)).toBe(true);
+    expect(compatible[0]?.warnings).toEqual([]);
+    expect(compatible[0]?.suggestedMapping).toMatchObject({
+      studentNumberColumn: 3,
+      studentNameColumn: 4,
+      classNameColumn: 2,
+      subjects: {
+        turkish: {correct: 22, incorrect: 23},
+        social: {correct: 27, incorrect: 28},
+        religion: {correct: 32, incorrect: 33},
+        english: {correct: 37, incorrect: 38},
+        math: {correct: 42, incorrect: 43},
+        science: {correct: 47, incorrect: 48},
+      },
+    });
 
     const parsed = await parseOkulistikExcel(buffer);
-    expect(parsed.rows.length).toBeGreaterThan(0);
+    expect(parsed.rows).toHaveLength(18);
     expect(new Set(parsed.rows.map((row) => row.studentNumber)).size).toBe(parsed.rows.length);
     expect(parsed.rows.every((row) => row.studentNumber && row.studentName && row.className)).toBe(true);
     expect(parsed.rows.every((row) => /^SYN-\d{4}$/.test(row.studentNumber))).toBe(true);
@@ -289,6 +304,17 @@ describe('parseOkulistikExcel', () => {
     expect(parsed.detectedExamName).toBe('Mart HBS Denemesi');
     expect(parsed.detectedExamDate).toBe('2027-03-15');
     expect(parsed.rows[0]?.rowNumber).toBe(5);
+  });
+
+  it('finds labelled exam metadata in adjacent cells even when blank columns separate the values', async () => {
+    const parsed = await parseOkulistikExcel(await syntheticWorkbook({
+      examName: 'Nisan HBS Denemesi',
+      examDate: '16.04.2027',
+      metadataGap: true,
+    }));
+
+    expect(parsed.detectedExamName).toBe('Nisan HBS Denemesi');
+    expect(parsed.detectedExamDate).toBe('2027-04-16');
   });
 
   it('leaves ambiguous or missing metadata empty', async () => {

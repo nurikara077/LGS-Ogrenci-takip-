@@ -347,6 +347,7 @@ export const AdminExamResultsView: React.FC = () => {
         || compatibleSheets[0]?.sheetName
         || analysis.sheets[0]?.sheetName;
       if (preferredSheet) {
+        let missingExamMetadata: string[] = [];
         const sheet = analysis.sheets.find((candidate) => candidate.sheetName === preferredSheet);
         const suggested = sheet?.suggestedMapping
           ? JSON.parse(JSON.stringify(sheet.suggestedMapping)) as ExamExcelMapping
@@ -377,6 +378,10 @@ export const AdminExamResultsView: React.FC = () => {
             setParsedExcelRows(parsed.rows);
             const detectedTitle = title.trim() || parsed.detectedExamName?.trim() || '';
             const detectedDate = examDate || parsed.detectedExamDate || '';
+            missingExamMetadata = [
+              ...(!detectedTitle ? ['deneme adı'] : []),
+              ...(!detectedDate ? ['sınav tarihi'] : []),
+            ];
             if (detectedTitle) setTitle(detectedTitle);
             if (detectedDate) setExamDate(detectedDate);
             if (detectedTitle && detectedDate) {
@@ -408,7 +413,11 @@ export const AdminExamResultsView: React.FC = () => {
         } else if (previewReady) {
           setNotice('Excel önizlemesi hazır. Öğrenci eşleşmelerini kontrol edin; kaydetmeden önce hiçbir sonuç kalıcı olarak yazılmaz.');
         } else if (isUnambiguousAutoMapping) {
-          setNotice('Gerekli Excel sütunları otomatik eşleştirildi. Sınav adı ve tarihini kontrol edip "Excel’i önizle" ile öğrenci eşleştirmelerine geçin. İsterseniz sütun eşleştirmesini düzenleyebilirsiniz.');
+          if (missingExamMetadata.length > 0) {
+            setNotice(`Gerekli Excel sütunları otomatik eşleştirildi. Dosyada güvenilir biçimde bulunmayan yalnızca şu alanları doldurun: ${missingExamMetadata.join(' ve ')}. Ardından "Excel’i önizle" ile öğrenci eşleştirmelerine geçin. İsterseniz sütun eşleştirmesini düzenleyebilirsiniz.`);
+          } else {
+            setNotice('Gerekli Excel sütunları ve sınav bilgileri otomatik algılandı. Öğrenci eşleştirme önizlemesi hazırlanıyor; sütun eşleştirmesini isterseniz düzenleyebilirsiniz.');
+          }
         } else if (sheet?.compatible) {
           setNotice('Excel dosyası analiz edildi ve sütun eşleştirmesi önerildi. Sınav bilgilerini ve eşleştirmeyi kontrol edip "Excel’i önizle" ile önizleme oluşturun; bu aşamada kalıcı kayıt oluşturulmaz.');
         } else {

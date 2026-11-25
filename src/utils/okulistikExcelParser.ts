@@ -174,7 +174,7 @@ function parseDetectedExamDate(value: unknown): string | undefined {
 
 function detectExamMetadata(worksheet: Worksheet, headerRow: number): {detectedExamName?: string; detectedExamDate?: string} {
   const maxRow = Math.max(1, headerRow - 1);
-  const maxColumn = Math.min(worksheet.columnCount || 30, 30);
+  const maxColumn = Math.min(worksheet.columnCount || 30, MAX_SHEET_COLUMNS);
   let detectedExamName: string | undefined;
   let detectedExamDate: string | undefined;
 
@@ -189,8 +189,12 @@ function detectExamMetadata(worksheet: Worksheet, headerRow: number): {detectedE
           && !/tarihi?/.test(normalized);
         if (isExamNameLabel) {
           const inline = text.replace(/^\s*(?:Sınav\s*Adı|Deneme\s*Adı|Deneme\s*Sınavı|Deneme|Sınav)\s*[:=\-–]\s*/iu, '').trim();
+          const adjacentValues = Array.from({length: 5}, (_, index) => column + index + 1)
+            .map((next) => scalarText(rawCellValue(worksheet, row, next)).replace(/\s+/g, ' ').trim())
+            .filter((value) => value
+              && !/^(?:sinav adi|deneme adi|sinav tarihi|deneme tarihi|tarih)$/u.test(normalizeHeader(value)));
           const candidate = (inline && inline !== text ? inline : '').trim()
-            || [column + 1, column + 2, column + 3].map((next) => scalarText(rawCellValue(worksheet, row, next)).trim()).find(Boolean)
+            || adjacentValues.find((value) => value.length <= 120 && !parseDetectedExamDate(value))
             || '';
           if (candidate && candidate.length <= 120) detectedExamName = candidate.replace(/\s+/g, ' ').trim();
         }
@@ -202,7 +206,9 @@ function detectExamMetadata(worksheet: Worksheet, headerRow: number): {detectedE
           const inline = text.replace(/^\s*(?:Sınav\s*Tarihi|Deneme\s*Tarihi|Tarih)\s*[:=\-–]\s*/iu, '').trim();
           const candidates: unknown[] = [];
           if (inline && inline !== text) candidates.push(inline);
-          for (const next of [column + 1, column + 2, column + 3]) candidates.push(rawCellValue(worksheet, row, next));
+          for (let offset = 1; offset <= 5; offset += 1) {
+            candidates.push(rawCellValue(worksheet, row, column + offset));
+          }
           for (const candidate of candidates) {
             const parsed = parseDetectedExamDate(candidate);
             if (parsed) {
@@ -437,6 +443,50 @@ function isSummaryRow(worksheet: Worksheet, row: number, header: HeaderMap): boo
     header.className,
   ].map((column) => scalarText(cellValue(worksheet, row, column)).trim());
   return identity.some(isSummaryLabel) || identity.every((value) => !value);
+}
+
+const IGNORABLE_EXTRA_HEADER_TOKENS = new Set([
+  'b',
+  'bos',
+  'basari',
+  'dogru',
+  'dusuk',
+  'd',
+  'geldigi',
+  'giris',
+  'gr',
+  'grup',
+  'h',
+  'hatali',
+  'istatistik',
+  'istatistikler',
+  'kb',
+  'kisaltmalar',
+  'kurum',
+  'maksimum',
+  'minimum',
+  'n',
+  'net',
+  'okul',
+  'ortalama',
+  'p',
+  'puan',
+  'puanlari',
+  'sapma',
+  'sira',
+  'standart',
+  'toplam',
+  'bolge',
+  'y',
+  'yuksek',
+  'yanlis',
+]);
+
+function isIgnorableExtraHeader(value: string): boolean {
+  const tokens = normalizeHeader(value).split(' ').filter((token) => !/^\d+$/.test(token));
+  if (!tokens.length) return true;
+  return tokens.some((token) => IGNORABLE_EXTRA_HEADER_TOKENS.has(token)
+    || ['lgs', 'say', 'sayisal', 'soz', 'sozel'].includes(token));
 }
 
 function parseWorksheet(worksheet: Worksheet, header: HeaderMap): ParsedExamExcelRow[] {
@@ -692,7 +742,7 @@ export async function analyzeOkulistikExcel(data: ArrayBuffer): Promise<ExamExce
       let extraHeaderCount = 0;
       for (let column = 1; column <= Math.min(worksheet.columnCount || 0, MAX_SHEET_COLUMNS); column += 1) {
         const label = cellHeader(worksheet, header.headerRow - header.headerHeight + 1, header.headerHeight, column);
-        if (label && !mappedColumns.has(column)) extraHeaderCount += 1;
+        if (label && !mappedColumns.has(column) && !isIgnorableExtraHeader(label)) extraHeaderCount += 1;
       }
       if (extraHeaderCount > 0) {
         warnings.push('Algılanmayan ek sütunlar bulundu; bu alanlar içe aktarımın dışında kalır ve gerekirse inceleme gerektirir.');
