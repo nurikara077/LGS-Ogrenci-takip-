@@ -785,6 +785,8 @@ describe('exam result access and bulk PDF imports', () => {
       previewToken: secondUploadPreview.previewToken,
     })).rejects.toMatchObject({statusCode: 409});
     expect(client.rpc).toHaveBeenCalledTimes(3);
+    const newPreviewSaveArgs = client.rpc.mock.calls[2]?.[1] as Record<string, unknown>;
+    expect(newPreviewSaveArgs.p_pdf_sha256).toBe(saveArgs.p_pdf_sha256);
   });
 
   it('integrates a synthetic OKULİSTİK workbook with preview, exact matching, and shared persistence', async () => {
