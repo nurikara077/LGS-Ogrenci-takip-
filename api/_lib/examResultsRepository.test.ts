@@ -689,6 +689,104 @@ describe('exam result access and bulk PDF imports', () => {
     expect(client.storage.from).not.toHaveBeenCalled();
   });
 
+  it('matches 18 synthetic Excel students by number and name, bulk-saves once, and leaves mismatches for manual review', async () => {
+    requireSupabaseAdminActorMock.mockResolvedValue({
+      id: 'admin-user-1',
+      organizationId: 'staging-org',
+      role: 'ADMIN',
+      isActive: true,
+    });
+    const {matchExamStudent} = await vi.importActual<typeof import('./examResultsPdf.js')>('./examResultsPdf.js');
+    matchExamStudentMock.mockImplementation(matchExamStudent);
+    const students = Array.from({length: 18}, (_, index) => {
+      const suffix = String(index + 1).padStart(4, '0');
+      return {
+        id: `synthetic-student-${suffix}`,
+        userId: `synthetic-user-${suffix}`,
+        studentNumber: `SYN-${suffix}`,
+        fullName: `Sentetik Öğrenci ${suffix}`,
+      };
+    });
+    const studentRows = students.map((student) => ({
+      table: 'students',
+      id: student.id,
+      organization_id: 'staging-org',
+      user_id: student.userId,
+      student_number: student.studentNumber,
+      is_active: true,
+    }));
+    const userRows = students.map((student) => ({
+      table: 'users',
+      id: student.userId,
+      organization_id: 'staging-org',
+      display_name: student.fullName,
+      is_active: true,
+    }));
+    const client = mockSupabase([...studentRows, ...userRows, ...excelFixtures().filter((row) => row.table === 'subjects')]);
+    vi.stubEnv('AUTH_SESSION_SECRET', 'synthetic-excel-preview-secret-that-is-long-enough');
+
+    const rows = students.map((student, index) => ({
+      rowNumber: index + 2,
+      studentNumber: student.studentNumber,
+      studentName: student.fullName,
+      className: '8-A',
+      subjects: {
+        turkish: {correct: 12, incorrect: 1, questionCount: 20},
+        social: {correct: 8, incorrect: 1, questionCount: 10},
+        religion: {correct: 8, incorrect: 1, questionCount: 10},
+        english: {correct: 8, incorrect: 1, questionCount: 10},
+        math: {correct: 12, incorrect: 1, questionCount: 20},
+        science: {correct: 12, incorrect: 1, questionCount: 20},
+      },
+    }));
+    const input = {title: 'Sentetik 18 Öğrencili Deneme', examDate: '2026-11-25', rows};
+    const preview = await previewExamResultExcel('admin-user-1', input);
+
+    expect(preview).toMatchObject({matchedCount: 18, pendingCount: 0});
+    expect(preview.rows.map((row) => row.matchedStudentId)).toEqual(students.map((student) => student.id));
+
+    const mismatchedRows = rows.map((row, index) => index === 0
+      ? {...row, studentName: 'Başka Bir İsim'}
+      : index === 1 ? {...row, studentNumber: 'SYN-WRONG'} : row);
+    const mismatchPreview = await previewExamResultExcel('admin-user-1', {
+      ...input,
+      rows: mismatchedRows,
+    });
+    expect(mismatchPreview).toMatchObject({matchedCount: 16, pendingCount: 2});
+    expect(mismatchPreview.rows[0]).not.toHaveProperty('matchedStudentId');
+    expect(mismatchPreview.rows[1]).not.toHaveProperty('matchedStudentId');
+
+    client.rpc.mockImplementation(async (_name: string, args: Record<string, unknown>) => ({
+      data: {importId: args.p_import_id, matchedCount: 18, pendingCount: 0},
+      error: null,
+    }));
+    const summary = await processExamResultExcel('admin-user-1', {
+      ...input,
+      previewToken: preview.previewToken,
+    });
+    expect(summary).toMatchObject({matchedCount: 18, pendingCount: 0});
+    expect(client.rpc).toHaveBeenCalledTimes(1);
+    const saveArgs = client.rpc.mock.calls[0]?.[1] as Record<string, unknown>;
+    expect(saveArgs.p_rows).toEqual(expect.arrayContaining(students.map((student) =>
+      expect.objectContaining({student_id: student.id, student_number: student.studentNumber}),
+    )));
+
+    client.rpc.mockResolvedValue({data: null, error: {code: '23505'}});
+    await expect(processExamResultExcel('admin-user-1', {
+      ...input,
+      previewToken: preview.previewToken,
+    })).rejects.toMatchObject({statusCode: 409});
+    const secondUploadInput = {...input, fileName: 'renamed-synthetic-exam.xlsx'};
+    const secondUploadPreview = await previewExamResultExcel('admin-user-1', secondUploadInput);
+    expect(secondUploadPreview.previewToken).not.toBe(preview.previewToken);
+    client.rpc.mockResolvedValue({data: null, error: {code: '23505'}});
+    await expect(processExamResultExcel('admin-user-1', {
+      ...secondUploadInput,
+      previewToken: secondUploadPreview.previewToken,
+    })).rejects.toMatchObject({statusCode: 409});
+    expect(client.rpc).toHaveBeenCalledTimes(3);
+  });
+
   it('integrates a synthetic OKULİSTİK workbook with preview, exact matching, and shared persistence', async () => {
     requireSupabaseAdminActorMock.mockResolvedValue({
       id: 'admin-user-1',
