@@ -10,20 +10,20 @@ function normalize(value: string): string {
 }
 
 const subjectAliases: Record<ExamSubjectKey, {codes: string[]; names: string[]}> = {
-  turkish: {codes: ['tur', 'tr', 'turkce'], names: ['turkce', 'turkish']},
+  turkish: {codes: ['tur', 'tr', 'turk', 'turkce'], names: ['turkce', 'turkish']},
   social: {
-    codes: ['sos', 'sosyal', 'inkilap'],
+    codes: ['sos', 'sosyal', 'ink', 'inkilap'],
     names: ['sosyal bilgiler', 'inkilap tarihi', 'sosyal', 'social studies'],
   },
   religion: {
-    codes: ['din', 'dkab'],
+    codes: ['din', 'dkab', 'dka'],
     names: ['din kulturu', 'din ve ahlak', 'religion'],
   },
   english: {
-    codes: ['ing', 'ingilizce', 'yd'],
+    codes: ['ing', 'ingilizce', 'yd', 'yab', 'eng'],
     names: ['ingilizce', 'yabanci dil', 'english'],
   },
-  math: {codes: ['mat', 'matematik'], names: ['matematik', 'mathematics', 'math']},
+  math: {codes: ['mat', 'matem', 'matematik'], names: ['matematik', 'mathematics', 'math']},
   science: {codes: ['fen', 'fenbilimleri'], names: ['fen bilimleri', 'science']},
 };
 

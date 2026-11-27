@@ -262,7 +262,6 @@ export const AdminExamResultsView: React.FC = () => {
     if (!mapping.sheetName) issues.push('Lütfen kullanılacak çalışma sayfasını seçin.');
     if (!mapping.studentNumberColumn) issues.push('Öğrenci numarası sütununu seçin.');
     if (!mapping.studentNameColumn) issues.push('Öğrenci adı sütununu seçin.');
-    if (!mapping.classNameColumn) issues.push('Sınıf sütununu seçin.');
     EXCEL_SUBJECT_KEYS.forEach((key) => {
       const subject = mapping.subjects[key];
       const hasCombined = typeof subject?.combined === 'number';
@@ -887,7 +886,7 @@ export const AdminExamResultsView: React.FC = () => {
             <div className="flex items-start justify-between gap-3">
               <div>
                 <h3 id="excel-mapping-heading" className="font-semibold text-slate-900">Excel sütun eşleştirme (önizleme öncesi)</h3>
-                <p className="mt-1 text-xs text-slate-600">Sayfa ve sütunları kontrol edin. Belirsiz/eksik alanlar tahmin edilmez; çözülmeyen alanlar önizleme/kayıt öncesi düzeltilmelidir. Bu adım veritabanına veya Storage’a yazmaz.</p>
+                <p className="mt-1 text-xs text-slate-600">Sayfa ve sütunları kontrol edin. Sınıf sütunu yoksa boş bırakabilirsiniz; öğrenci yalnızca okul numarası ve ad-soyad birlikte eşleştiğinde otomatik bağlanır. Belirsiz alanlar tahmin edilmez. Bu adım veritabanına veya Storage’a yazmaz.</p>
               </div>
               <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" aria-hidden="true" />
             </div>
@@ -935,7 +934,7 @@ export const AdminExamResultsView: React.FC = () => {
                     }}
                     className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2"
                   >
-                    <option value="">Seçin</option>
+                    <option value="">{field === 'classNameColumn' ? 'Sınıf sütunu yok' : 'Seçin'}</option>
                     {(selectedExcelSheet?.columnOptions || []).map((option) => (
                       <option key={option.column} value={option.column}>{option.column}. {option.label}</option>
                     ))}

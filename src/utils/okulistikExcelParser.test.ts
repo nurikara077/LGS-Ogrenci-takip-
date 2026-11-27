@@ -171,6 +171,57 @@ async function officialHbsWorkbook(): Promise<ArrayBuffer> {
   return workbook.xlsx.writeBuffer();
 }
 
+async function syntheticPublisherWorkbook(options: {
+  sheetName: string;
+  includeClass: boolean;
+  layout: 'merged-split' | 'combined';
+}): Promise<ArrayBuffer> {
+  const workbook = new Workbook();
+  const worksheet = workbook.addWorksheet(options.sheetName);
+  const subjectBlocks = [
+    {key: 'science', title: 'Fen', correct: 18, incorrect: 2},
+    {key: 'religion', title: 'D.K.A.B.', correct: 9, incorrect: 1},
+    {key: 'social', title: 'İnk.', correct: 8, incorrect: 2},
+    {key: 'turkish', title: 'Türk.', correct: 17, incorrect: 3},
+    {key: 'english', title: 'Yabancı Dil', correct: 9, incorrect: 1},
+    {key: 'math', title: 'Matem.', correct: 16, incorrect: 4},
+  ] as const;
+  const identityColumns = options.includeClass
+    ? [{column: 1, title: 'Okul No'}, {column: 2, title: 'Ad Soyad'}, {column: 3, title: 'Sınıf'}]
+    : [{column: 1, title: 'Okul No'}, {column: 2, title: 'Ad Soyad'}];
+  identityColumns.forEach(({column, title}) => {
+    if (options.layout === 'merged-split') {
+      worksheet.mergeCells(1, column, 2, column);
+      worksheet.getCell(1, column).value = title;
+    } else {
+      worksheet.getCell(1, column).value = title;
+    }
+  });
+
+  let column = identityColumns.length + 1;
+  for (const subject of subjectBlocks) {
+    if (options.layout === 'merged-split') {
+      worksheet.mergeCells(1, column, 1, column + 1);
+      worksheet.getCell(1, column).value = subject.title;
+      worksheet.getCell(2, column).value = 'Doğru Sayısı';
+      worksheet.getCell(2, column + 1).value = 'Yanlış Sayısı';
+      worksheet.getCell(3, column).value = subject.correct;
+      worksheet.getCell(3, column + 1).value = subject.incorrect;
+      column += 2;
+    } else {
+      worksheet.getCell(1, column).value = `${subject.title} D/Y`;
+      worksheet.getCell(2, column).value = `${subject.correct}/${subject.incorrect}`;
+      column += 1;
+    }
+  }
+  const dataRow = options.layout === 'merged-split' ? 3 : 2;
+  worksheet.getCell(dataRow, 1).value = '900100';
+  worksheet.getCell(dataRow, 2).value = 'Sentetik Öğrenci';
+  if (options.includeClass) worksheet.getCell(dataRow, 3).value = '8-A';
+  const buffer = await workbook.xlsx.writeBuffer();
+  return buffer;
+}
+
 describe('parseOkulistikExcel', () => {
   it('recognizes and parses the supplied anonymized Tarhan360 workbook without relying on fixed student rows', async () => {
     const file = await readFile(new URL('../../tests/fixtures/Tarhan360_Anonim_Test.xlsx', import.meta.url));
@@ -295,6 +346,59 @@ describe('parseOkulistikExcel', () => {
     });
   });
 
+  it('detects an abbreviated publisher format with merged multi-row headers and no class column', async () => {
+    const buffer = await syntheticPublisherWorkbook({
+      sheetName: 'Yayınevi Raporu - Sonuç Listesi',
+      includeClass: false,
+      layout: 'merged-split',
+    });
+    const analysis = await analyzeOkulistikExcel(buffer);
+    const sheet = analysis.sheets.find((candidate) => candidate.compatible);
+    expect(analysis.selectedSheetName).toBe('Yayınevi Raporu - Sonuç Listesi');
+    expect(sheet?.suggestedMapping?.classNameColumn).toBeUndefined();
+    expect(hasCompleteExamExcelMapping(sheet?.suggestedMapping)).toBe(true);
+
+    const parsed = await parseOkulistikExcel(buffer);
+    expect(parsed.rows).toHaveLength(1);
+    expect(parsed.rows[0]).not.toHaveProperty('className');
+    expect(parsed.rows[0]).toMatchObject({
+      studentNumber: '900100',
+      studentName: 'Sentetik Öğrenci',
+      subjects: {
+        turkish: {correct: 17, incorrect: 3},
+        social: {correct: 8, incorrect: 2},
+        religion: {correct: 9, incorrect: 1},
+        english: {correct: 9, incorrect: 1},
+        math: {correct: 16, incorrect: 4},
+        science: {correct: 18, incorrect: 2},
+      },
+    });
+  });
+
+  it('detects a second synthetic publisher layout with a different sheet name and combined D/Y columns', async () => {
+    const buffer = await syntheticPublisherWorkbook({
+      sheetName: 'Öğrenci Karnesi',
+      includeClass: true,
+      layout: 'combined',
+    });
+    const parsed = await parseOkulistikExcel(buffer);
+    expect(parsed.sheetName).toBe('Öğrenci Karnesi');
+    expect(parsed.rows).toHaveLength(1);
+    expect(parsed.rows[0]).toMatchObject({
+      studentNumber: '900100',
+      studentName: 'Sentetik Öğrenci',
+      className: '8-A',
+      subjects: {
+        turkish: {correct: 17, incorrect: 3},
+        social: {correct: 8, incorrect: 2},
+        religion: {correct: 9, incorrect: 1},
+        english: {correct: 9, incorrect: 1},
+        math: {correct: 16, incorrect: 4},
+        science: {correct: 18, incorrect: 2},
+      },
+    });
+  });
+
   it('detects exam name and date labels above the table without guessing missing values', async () => {
     const parsed = await parseOkulistikExcel(await syntheticWorkbook({
       examName: '  Mart HBS Denemesi  ',
@@ -336,7 +440,7 @@ describe('parseOkulistikExcel', () => {
     expect(analysis.selectedSheetName).toBeUndefined();
     expect(hasCompleteExamExcelMapping(analysis.sheets[0]?.suggestedMapping)).toBe(false);
     await expect(parseOkulistikExcel(buffer))
-      .rejects.toThrow('Öğrenci numarası, ad-soyad, sınıf ve altı dersin Doğru/Yanlış');
+      .rejects.toThrow('Öğrenci numarası, ad-soyad ve altı dersin Doğru/Yanlış');
   });
 
   it('leaves non-integer score values for administrator review instead of rounding them', async () => {

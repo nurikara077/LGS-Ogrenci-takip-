@@ -44,10 +44,19 @@ describe('hasCompleteExamExcelMapping', () => {
     expect(hasCompleteExamExcelMapping(mapping)).toBe(true);
   });
 
-  it('requires class and every subject, and rejects ambiguous or reused columns', () => {
+  it('accepts a classless mapping while keeping student number, name, and all subjects required', () => {
+    const mapping = completeMapping();
+    mapping.classNameColumn = undefined;
+    expect(hasCompleteExamExcelMapping(mapping)).toBe(true);
+
+    mapping.studentNumberColumn = undefined;
+    expect(hasCompleteExamExcelMapping(mapping)).toBe(false);
+  });
+
+  it('allows an omitted class column but requires every subject and rejects ambiguous or reused columns', () => {
     const missingClass = completeMapping();
     missingClass.classNameColumn = undefined;
-    expect(hasCompleteExamExcelMapping(missingClass)).toBe(false);
+    expect(hasCompleteExamExcelMapping(missingClass)).toBe(true);
 
     const missingSubject = completeMapping();
     missingSubject.subjects.science = {};

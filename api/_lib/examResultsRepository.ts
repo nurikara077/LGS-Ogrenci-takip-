@@ -158,6 +158,11 @@ function requiredText(value: unknown, label: string, maxLength: number): string 
   return value.trim();
 }
 
+function optionalText(value: unknown, label: string, maxLength: number): string | undefined {
+  if (value === undefined || value === null || (typeof value === 'string' && !value.trim())) return undefined;
+  return requiredText(value, label, maxLength);
+}
+
 function parseExamDate(value: unknown): string {
   if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) {
     throw new ExamResultsRequestError('Deneme tarihi geçerli olmalıdır.', 400);
@@ -234,7 +239,7 @@ function parseExcelRows(value: unknown): ParsedExamExcelRow[] {
     }
     const studentNumber = requiredText(entry.studentNumber, 'Öğrenci numarası', 50);
     const studentName = requiredText(entry.studentName, 'Öğrenci adı-soyadı', 200);
-    const className = requiredText(entry.className, 'Sınıf', 100);
+    const className = optionalText(entry.className, 'Sınıf', 100);
     const normalizedNumber = studentNumber.toLocaleUpperCase('tr-TR');
     if (seenNumbers.has(normalizedNumber)) {
       throw new ExamResultsRequestError(`${studentNumber} öğrenci numarası Excel’de birden fazla kez bulunuyor.`, 400);
@@ -250,7 +255,13 @@ function parseExcelRows(value: unknown): ParsedExamExcelRow[] {
     for (const key of EXAM_SUBJECT_KEYS) {
       subjects[key] = normalizeScoreEntry(`${studentNumber} / ${key}`, entry.subjects[key], parseOptionalQuestionCount((entry.subjects[key] as Row | undefined)?.questionCount));
     }
-    return {rowNumber: rowNumber as number, studentNumber, studentName, className, subjects};
+    return {
+      rowNumber: rowNumber as number,
+      studentNumber,
+      studentName,
+      ...(className ? {className} : {}),
+      subjects,
+    };
   });
 }
 
@@ -966,7 +977,7 @@ function buildExcelSavePayload(
       row.matchedStudentName = undefined;
     }
 
-    const studentLabel = `${row.studentNumber} ${row.studentName} · ${row.className}`.slice(0, 300);
+    const studentLabel = `${row.studentNumber} ${row.studentName}${row.className ? ` · ${row.className}` : ''}`.slice(0, 300);
     const databaseResultSubjects = EXAM_SUBJECT_KEYS.map((key) => {
       const subject = subjects.get(key);
       if (!subject) throw new Error('Excel subject mapping disappeared.');

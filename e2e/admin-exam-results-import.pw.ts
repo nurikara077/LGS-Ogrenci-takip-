@@ -87,7 +87,7 @@ test('real Okulistik workbook previews, handles unmatched students, bulk-saves, 
     }
   }, {prefix: STORAGE_PREFIX, entries: values});
   await page.route('**/api/auth', async (route) => {
-    await route.fulfill({json: {success: true, user: admin}});
+    await route.fulfill({json: {success: true, user: admin, examResultsEnabled: true}});
   });
   await page.route('**/api/data', async (route) => {
     await route.fulfill({json: {success: true, data: []}});
@@ -207,7 +207,7 @@ test('real Okulistik workbook previews, handles unmatched students, bulk-saves, 
     }
   }, {prefix: STORAGE_PREFIX, entries: values});
   await studentPage.route('**/api/auth', async (route) => {
-    await route.fulfill({json: {success: true, user: student}});
+    await route.fulfill({json: {success: true, user: student, examResultsEnabled: true}});
   });
   await studentPage.route('**/api/data', async (route) => {
     await route.fulfill({json: {success: true, data: []}});

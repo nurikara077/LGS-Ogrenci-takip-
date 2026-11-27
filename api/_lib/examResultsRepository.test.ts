@@ -689,6 +689,53 @@ describe('exam result access and bulk PDF imports', () => {
     expect(client.storage.from).not.toHaveBeenCalled();
   });
 
+  it('previews classless Excel rows and only auto-matches when school number and full name agree', async () => {
+    requireSupabaseAdminActorMock.mockResolvedValue({
+      id: 'admin-user-1',
+      organizationId: 'staging-org',
+      role: 'ADMIN',
+      isActive: true,
+    });
+    const {matchExamStudent} = await vi.importActual<typeof import('./examResultsPdf.js')>('./examResultsPdf.js');
+    matchExamStudentMock.mockImplementation(matchExamStudent);
+    const client = mockSupabase(excelFixtures());
+    vi.stubEnv('AUTH_SESSION_SECRET', 'synthetic-excel-preview-secret-that-is-long-enough');
+
+    const rows = syntheticExcelRows().map(({className: _className, ...row}) => row);
+    const preview = await previewExamResultExcel('admin-user-1', {
+      title: 'Sınıfsız sentetik deneme',
+      examDate: '2026-11-18',
+      rows,
+    });
+
+    expect(preview).toMatchObject({
+      matchedCount: 1,
+      pendingCount: 1,
+      rows: [
+        {studentNumber: '1001', studentName: 'Ayşe Yılmaz', matchedStudentId: 'student-1'},
+        {studentNumber: '9999', studentName: 'Anonim Öğrenci'},
+      ],
+    });
+    expect(preview.rows.every((row) => !('className' in row))).toBe(true);
+    expect(client.rpc).not.toHaveBeenCalled();
+
+    client.rpc.mockImplementation(async (_name: string, args: Record<string, unknown>) => ({
+      data: {importId: args.p_import_id, matchedCount: 1, pendingCount: 1},
+      error: null,
+    }));
+    await processExamResultExcel('admin-user-1', {
+      title: 'Sınıfsız sentetik deneme',
+      examDate: '2026-11-18',
+      rows,
+      previewToken: preview.previewToken,
+    });
+    const saveArgs = client.rpc.mock.calls[0]?.[1] as Record<string, unknown>;
+    expect(saveArgs.p_rows).toEqual(expect.arrayContaining([
+      expect.objectContaining({student_label: '1001 Ayşe Yılmaz'}),
+      expect.objectContaining({student_label: '9999 Anonim Öğrenci'}),
+    ]));
+  });
+
   it('matches 18 synthetic Excel students by number and name, bulk-saves once, and leaves mismatches for manual review', async () => {
     requireSupabaseAdminActorMock.mockResolvedValue({
       id: 'admin-user-1',

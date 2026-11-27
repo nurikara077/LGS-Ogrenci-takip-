@@ -150,7 +150,7 @@ export type ParsedExamExcelRow = {
   rowNumber: number;
   studentNumber: string;
   studentName: string;
-  className: string;
+  className?: string;
   subjects: Record<ExamSubjectKey, ExamSubjectScores>;
 };
 

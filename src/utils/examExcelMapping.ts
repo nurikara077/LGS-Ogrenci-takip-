@@ -13,13 +13,12 @@ const REQUIRED_SUBJECT_KEYS: ExamSubjectKey[] = [
 export function hasCompleteExamExcelMapping(mapping: ExamExcelMapping | null | undefined): boolean {
   if (!mapping?.sheetName
     || !mapping.studentNumberColumn
-    || !mapping.studentNameColumn
-    || !mapping.classNameColumn) return false;
+    || !mapping.studentNameColumn) return false;
 
   const columns = [
     mapping.studentNumberColumn,
     mapping.studentNameColumn,
-    mapping.classNameColumn,
+    ...(mapping.classNameColumn !== undefined ? [mapping.classNameColumn] : []),
   ];
 
   for (const key of REQUIRED_SUBJECT_KEYS) {
