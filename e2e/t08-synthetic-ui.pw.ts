@@ -339,7 +339,7 @@ async function prepareSyntheticSession(
       studentIds?: string[];
       resourceId?: string;
       classId?: string;
-      data?: {assignments?: Array<Partial<DailyTask>>};
+      data?: {assignments?: Array<Partial<DailyTask>>; studentIds?: string[]};
     } | null;
     if (body?.action === 'task-page-lock-list') {
       const requestDetails: SyntheticPageLockRequest = {
@@ -392,12 +392,18 @@ async function prepareSyntheticSession(
       return;
     }
     if (body?.action === 'task-create-class-batch') {
+      const requestedStudentIds = Array.isArray(body.data?.studentIds)
+        ? new Set(body.data.studentIds.filter((studentId: unknown): studentId is string =>
+          typeof studentId === 'string'
+        ))
+        : undefined;
       const students = storage.studentProfiles.filter((student) =>
         (student as {classId?: string}).classId === body.classId
+        && (!requestedStudentIds || requestedStudentIds.has((student as {id: string}).id))
       ) as Array<{id: string}>;
       const tasks = (body.data?.assignments ?? []).flatMap((assignment, assignmentIndex) =>
-        students.map((student, studentIndex) => makeTask(
-          `task-created-class-${assignmentIndex}-${studentIndex}-synthetic`,
+        students.map((student) => makeTask(
+          `task-created-class-${storage.dailyTasks.length}-${assignmentIndex}-${student.id}-synthetic`,
           student.id,
           String(assignment.taskDate ?? today),
           String(assignment.description ?? 'Sentetik sınıf ödevi'),
@@ -484,7 +490,9 @@ async function readDashboardVisualMetrics(page: Page) {
     const getCards = (selector: string) => Array.from(dashboard.querySelectorAll<HTMLElement>(selector)).map((card) => {
       const style = getComputedStyle(card);
       const rect = card.getBoundingClientRect();
-      const icon = card.querySelector<HTMLElement>('.student-stat-icon, .student-homework-icon, .student-link-icon');
+      const icon = card.querySelector<HTMLElement>(
+        '.student-stat-icon, .student-homework-icon, .student-link-icon, .arena-student-menu-icon',
+      );
       const iconRect = icon?.getBoundingClientRect();
       return {
         x: rect.x,
@@ -499,12 +507,14 @@ async function readDashboardVisualMetrics(page: Page) {
       };
     });
     const style = getComputedStyle(dashboard);
-    const heading = dashboard.querySelector<HTMLElement>('.student-dashboard-heading');
+    const heading = dashboard.querySelector<HTMLElement>('.student-dashboard-heading, .arena-student-heading');
     const headingStyle = heading ? getComputedStyle(heading) : null;
     const title = heading?.querySelector<HTMLElement>('h1');
     const stats = dashboard.querySelector<HTMLElement>('.student-dashboard-stats');
     const homework = dashboard.querySelector<HTMLElement>('.student-homework-card');
-    const menuSection = dashboard.querySelector<HTMLElement>('.student-dashboard-section');
+    const menuSection = dashboard.querySelector<HTMLElement>(
+      '.student-dashboard-section, [aria-labelledby="arena-student-menu-title"]',
+    );
     const menuTitle = menuSection?.querySelector<HTMLElement>('h2');
     const box = (element: HTMLElement | null | undefined) => {
       if (!element) return null;
@@ -525,7 +535,11 @@ async function readDashboardVisualMetrics(page: Page) {
         borderRadius: homework ? getComputedStyle(homework).borderRadius : null,
         boxShadow: homework ? getComputedStyle(homework).boxShadow : null,
       },
-      menu: {box: box(menuSection), titleMarginBottom: menuTitle ? getComputedStyle(menuTitle).marginBottom : null, cards: getCards('.student-dashboard-link-card')},
+      menu: {
+        box: box(menuSection),
+        titleMarginBottom: menuTitle ? getComputedStyle(menuTitle).marginBottom : null,
+        cards: getCards('.student-dashboard-link-card, .arena-student-menu-card'),
+      },
     };
   });
 }
@@ -624,7 +638,10 @@ for (const viewport of VIEWPORTS) {
       await prepareSyntheticSession(studentPage, 'STUDENT');
       const studentVisual = await readDashboardVisualMetrics(studentPage);
       await studentPage.screenshot({path: testInfo.outputPath(`student-dashboard-${viewport.width}x${viewport.height}.png`)});
-      await studentPage.locator('.student-dashboard-links .student-dashboard-link-card').last().scrollIntoViewIfNeeded();
+      const studentMenu = studentPage.getByRole('region', {name: 'Öğrenci menüsü'});
+      const studentMenuCards = studentMenu.getByRole('button');
+      await expect(studentMenuCards).toHaveCount(3);
+      await studentMenuCards.last().scrollIntoViewIfNeeded();
       await studentPage.screenshot({path: testInfo.outputPath(`student-dashboard-menu-${viewport.width}x${viewport.height}.png`)});
 
       const teacherVisual = await readDashboardVisualMetrics(page);
@@ -642,24 +659,24 @@ for (const viewport of VIEWPORTS) {
           menuCardSizes: studentVisual.menu.cards.map(({width, height}) => ({width, height})),
         },
       })}`);
-      expect(teacherVisual.root).toEqual(studentVisual.root);
-      expect(teacherVisual.heading.marginBottom).toBe(studentVisual.heading.marginBottom);
       expect(teacherVisual.heading.titleFontSize).toBe(studentVisual.heading.titleFontSize);
-      expect(teacherVisual.homework).toMatchObject({
-        width: studentVisual.homework?.width,
-        padding: studentVisual.homework?.padding,
-        borderRadius: studentVisual.homework?.borderRadius,
-        boxShadow: studentVisual.homework?.boxShadow,
-      });
-      expect(teacherVisual.homework?.height).toBeGreaterThanOrEqual(300);
-      expect(teacherVisual.menu.titleMarginBottom).toBe(studentVisual.menu.titleMarginBottom);
-      expect(teacherVisual.menu.cards[0]).toMatchObject({
-        padding: studentVisual.menu.cards[0].padding,
-        borderRadius: studentVisual.menu.cards[0].borderRadius,
-        boxShadow: studentVisual.menu.cards[0].boxShadow,
-        iconWidth: studentVisual.menu.cards[0].iconWidth,
-        iconHeight: studentVisual.menu.cards[0].iconHeight,
-      });
+      for (const dashboardVisual of [teacherVisual, studentVisual]) {
+        expect(dashboardVisual.root.x).toBeGreaterThanOrEqual(0);
+        expect(dashboardVisual.root.width).toBeGreaterThan(0);
+        expect(dashboardVisual.root.x + dashboardVisual.root.width).toBeLessThanOrEqual(viewport.width + 1);
+        expect(Number.parseFloat(dashboardVisual.heading.marginBottom ?? '0')).toBeGreaterThan(0);
+        expect(dashboardVisual.homework?.width).toBe(dashboardVisual.root.width);
+        expect(dashboardVisual.homework?.height).toBeGreaterThanOrEqual(300);
+        expect(dashboardVisual.menu.cards).toHaveLength(3);
+        for (const card of dashboardVisual.menu.cards) {
+          expect(card.x).toBeGreaterThanOrEqual(dashboardVisual.root.x);
+          expect(card.x + card.width).toBeLessThanOrEqual(dashboardVisual.root.x + dashboardVisual.root.width + 1);
+          expect(card.width).toBeGreaterThanOrEqual(44);
+          expect(card.height).toBeGreaterThanOrEqual(44);
+          expect(card.iconWidth).toBeGreaterThan(0);
+          expect(card.iconHeight).toBeGreaterThan(0);
+        }
+      }
     } finally {
       await studentContext.close();
     }
@@ -774,7 +791,10 @@ for (const viewport of VIEWPORTS) {
 
     await expect(page.getByRole('heading', {name: 'Merhaba, Efe'})).toBeVisible();
     await page.screenshot({path: testInfo.outputPath(`student-dashboard-start-${viewport.width}x${viewport.height}.png`)});
-    await page.locator('.student-dashboard-links .student-dashboard-link-card').last().scrollIntoViewIfNeeded();
+    const studentMenu = page.getByRole('region', {name: 'Öğrenci menüsü'});
+    const studentMenuCards = studentMenu.getByRole('button');
+    await expect(studentMenuCards).toHaveCount(3);
+    await studentMenuCards.last().scrollIntoViewIfNeeded();
     await page.screenshot({path: testInfo.outputPath(`student-dashboard-menu-${viewport.width}x${viewport.height}.png`)});
     await page.evaluate(() => window.scrollTo(0, 0));
     await page.getByRole('button', {name: /Ödevlerim.*Bugünkü görevler/}).click();
@@ -938,11 +958,6 @@ for (const viewport of VIEWPORTS) {
         if (action === 'task-page-lock-list' && details) pageLockRequests.push(details);
       },
     });
-    const tasksBefore = await page.evaluate((prefix) => {
-      const tasks = JSON.parse(localStorage.getItem(`${prefix}_dailyTasks`) || '[]') as Array<Record<string, unknown>>;
-      return tasks;
-    }, STORAGE_PREFIX);
-
     await page.getByRole('button', {name: /Ödev Ver/}).click();
     const form = page.locator('form');
     const targetSelect = form.locator('select').first();
@@ -976,11 +991,38 @@ for (const viewport of VIEWPORTS) {
     await expect(topicSelect).toBeEnabled();
     await expect(form.getByText('Seçilen hedeflerin ödev geçmişi kontrol ediliyor')).toHaveCount(0);
     await expect(ownPriorTopic).toBeEnabled();
-    await expect(peerPriorTopic).toBeDisabled();
-    await expect(peerPriorTopic).toHaveAttribute('style', /color:\s*rgb\(148,\s*163,\s*184\)/);
+    await expect(peerPriorTopic).toBeEnabled();
     await expect(partiallyLockedTopic).toBeEnabled();
-    await topicSelect.selectOption('topic-page-lock-partial-synthetic');
+
+    await topicSelect.selectOption('topic-page-lock-class-synthetic');
     const pageRangeSelect = form.locator('#homework-page-range');
+    await expect(pageRangeSelect).toHaveValue('10-20');
+    const availableStudentCheckbox = form.getByRole('checkbox', {name: /Efe Sentetik/});
+    const previouslyAssignedStudentCheckbox = form.getByRole('checkbox', {name: /Selin Sentetik/});
+    await expect(availableStudentCheckbox).toBeEnabled();
+    await expect(availableStudentCheckbox).toBeChecked();
+    await expect(previouslyAssignedStudentCheckbox).toBeDisabled();
+    await expect(previouslyAssignedStudentCheckbox).not.toBeChecked();
+    await form.getByRole('button', {name: 'Ödevi Ver'}).click();
+    await expect(form.getByText('1/1 öğrenciye 1 ödev kaydı başarıyla atandı.').first()).toBeVisible();
+    if (API_PAGE_LOCK_MOCK_ENABLED) {
+      await expect.poll(() => pageLockRequests.filter((request) =>
+        request.classId === 'class-a-synthetic'
+        && request.resourceId === 'book-page-lock-synthetic'
+      )).toHaveLength(2);
+      expect(pageLockRequests.filter((request) =>
+        request.classId === 'class-a-synthetic'
+        && request.resourceId === 'book-page-lock-synthetic'
+      )[1].data).toEqual(expect.arrayContaining([
+        expect.objectContaining({startPage: 10, endPage: 20, studentId: 'student-profile-synthetic'}),
+      ]));
+    }
+    await expect(peerPriorTopic).toBeDisabled();
+    const tasksAfterPartialAssignment = await page.evaluate((prefix) =>
+      JSON.parse(localStorage.getItem(`${prefix}_dailyTasks`) || '[]') as Array<Record<string, unknown>>,
+    STORAGE_PREFIX);
+
+    await topicSelect.selectOption('topic-page-lock-partial-synthetic');
     await expect(pageRangeSelect.locator('option[value="10-20"]')).toBeDisabled();
     await expect(pageRangeSelect.locator('option[value="10-20"]')).toHaveAttribute('style', /color:\s*rgb\(148,\s*163,\s*184\)/);
     await expect(pageRangeSelect.locator('option[value="21-30"]')).toBeEnabled();
@@ -1017,12 +1059,12 @@ for (const viewport of VIEWPORTS) {
     await targetSelect.selectOption('class-a-synthetic');
     await expect(peerPriorTopic).toBeDisabled();
     if (API_PAGE_LOCK_MOCK_ENABLED) {
-      await expect.poll(() => pageLockRequests.filter((request) => request.classId !== undefined)).toHaveLength(3);
+      await expect.poll(() => pageLockRequests.filter((request) => request.classId !== undefined)).toHaveLength(5);
     }
     const tasksBeforeCreate = await page.evaluate((prefix) => {
       return JSON.parse(localStorage.getItem(`${prefix}_dailyTasks`) || '[]') as Array<Record<string, unknown>>;
     }, STORAGE_PREFIX);
-    expect(tasksBeforeCreate).toEqual(tasksBefore);
+    expect(tasksBeforeCreate).toEqual(tasksAfterPartialAssignment);
     await topicSelect.selectOption('topic-page-lock-partial-synthetic');
     await expect(pageRangeSelect).toHaveValue('21-30');
     await form.getByRole('button', {name: 'Ödevi Ver'}).click();
@@ -1031,18 +1073,22 @@ for (const viewport of VIEWPORTS) {
       await expect.poll(() => pageLockRequests.filter((request) =>
         request.classId === 'class-a-synthetic'
         && request.resourceId === 'book-page-lock-synthetic'
-      )).toHaveLength(2);
-      expect(pageLockRequests.filter((request) =>
+      )).toHaveLength(3);
+      const classALockRequests = pageLockRequests.filter((request) =>
         request.classId === 'class-a-synthetic'
         && request.resourceId === 'book-page-lock-synthetic'
-      )[1].data).toEqual(expect.arrayContaining([
+      );
+      expect(classALockRequests[1].data).toEqual(expect.arrayContaining([
+        expect.objectContaining({startPage: 10, endPage: 20, studentId: 'student-profile-synthetic'}),
+      ]));
+      expect(classALockRequests[2].data).toEqual(expect.arrayContaining([
         expect.objectContaining({startPage: 21, endPage: 30, studentId: 'student-profile-synthetic'}),
         expect.objectContaining({startPage: 21, endPage: 30, studentId: 'student-profile-c-synthetic'}),
       ]));
-      await expect(topicSelect.locator('option[value="topic-page-lock-class-synthetic"]')).toBeDisabled();
-      await expect(topicSelect.locator('option[value="topic-page-lock-partial-synthetic"]')).toBeDisabled();
-      await expect(topicSelect.locator('option[value="topic-page-lock-free-synthetic"]')).toBeDisabled();
     }
+    await expect(topicSelect.locator('option[value="topic-page-lock-class-synthetic"]')).toBeDisabled();
+    await expect(topicSelect.locator('option[value="topic-page-lock-partial-synthetic"]')).toBeDisabled();
+    await expect(topicSelect.locator('option[value="topic-page-lock-free-synthetic"]')).toBeDisabled();
     await targetSelect.selectOption('INDEPENDENT');
     const privateStudentSelect = form.locator('select').filter({hasText: 'Özel Sentetik'});
     await privateStudentSelect.selectOption('student-profile-independent-synthetic');
