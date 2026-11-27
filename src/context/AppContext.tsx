@@ -4,6 +4,7 @@ import {resolveTeacherDirectorySnapshot} from '../utils/teacherDirectorySnapshot
 import { assertResourceAssignmentAdmin, assignmentMetadata, assertAssignmentStudent, createClassAssignment } from '../utils/resourceAssignmentPolicy';
 import {resolveResourcePageRange} from '../utils/resourcePageRange';
 import {findPreviousHomeworkAssignment} from '../utils/homeworkAssignmentHistory';
+import {selectActiveClassTaskRecipientIds} from '../utils/classTaskRecipients';
 import {excludedMetricTaskIds, isStudyRecordIncludedInMetrics, isTaskIncludedInMetrics} from '../utils/taskMetricEligibility';
 import type {
   ClassResourceAssignment,
@@ -4076,11 +4077,17 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       throw new Error('Sınıfın tüm öğrencilerine ödev atama yetkiniz bulunmuyor.');
     }
 
+    const recipientStudentIds = new Set(selectActiveClassTaskRecipientIds(
+      activeClassStudents.map((student) => student.id),
+      input.studentIds,
+    ));
+    const recipientStudents = activeClassStudents.filter((student) => recipientStudentIds.has(student.id));
+
     const cached = localClassAssignmentCacheRef.current.get(input.idempotencyKey);
     if (cached) return {...cached, replayed: true};
 
     const createdAt = new Date().toISOString();
-    const taskDrafts = input.assignments.flatMap((assignment) => activeClassStudents.map((student) => ({
+    const taskDrafts = input.assignments.flatMap((assignment) => recipientStudents.map((student) => ({
       ...assignment,
       studentId: student.id,
       id: `task-${crypto.randomUUID()}`,
@@ -4099,7 +4106,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const tasks = await dataStore.dailyTasks.batchCreate(taskDrafts);
     const result: ClassDailyTaskAssignmentResult = {
       tasks,
-      studentCount: activeClassStudents.length,
+      studentCount: recipientStudents.length,
       createdCount: tasks.length,
       replayed: false,
     };

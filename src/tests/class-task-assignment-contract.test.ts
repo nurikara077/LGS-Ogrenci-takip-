@@ -47,6 +47,21 @@ describe('atomic class task assignment contract', () => {
     expect(taskModal).toContain('taskStudentIds.length !== 1');
   });
 
+  it('keeps the active-recipient filter after the Supabase atomic assignment path', () => {
+    const assignmentStart = appContext.indexOf('const createClassDailyTasks = async (');
+    const assignmentEnd = appContext.indexOf('const listClassTaskAssignments = async (', assignmentStart);
+    const assignment = appContext.slice(assignmentStart, assignmentEnd);
+    const supabaseBranch = assignment.indexOf('if (IS_SUPABASE_PROVIDER)');
+    const supabaseWrite = assignment.indexOf('dataStore.dailyTasks.createForClass(input)');
+    const supabaseReturn = assignment.indexOf('return {...result, tasks};', supabaseWrite);
+    const localRecipientFilter = assignment.indexOf('selectActiveClassTaskRecipientIds(');
+
+    expect(supabaseBranch).toBeGreaterThan(-1);
+    expect(supabaseWrite).toBeGreaterThan(supabaseBranch);
+    expect(supabaseReturn).toBeGreaterThan(supabaseWrite);
+    expect(localRecipientFilter).toBeGreaterThan(supabaseReturn);
+  });
+
   it('allows authorized history reads after bootstrap failure and retains fail-closed assignment checks', () => {
     const historyStart = appContext.indexOf('const getTaskPageLocks = async (');
     const historyEnd = appContext.indexOf('const updateDailyTask = (', historyStart);
