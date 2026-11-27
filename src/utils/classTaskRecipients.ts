@@ -5,6 +5,26 @@ export interface TaskPageRange {
   endPage: number;
 }
 
+export function selectActiveClassTaskRecipientIds(
+  activeStudentIds: string[],
+  requestedStudentIds?: string[],
+): string[] {
+  const activeIds = [...new Set(activeStudentIds)];
+  const activeIdSet = new Set(activeIds);
+  const requestedIds = requestedStudentIds === undefined
+    ? new Set(activeIds)
+    : new Set(requestedStudentIds);
+
+  if (requestedIds.size === 0) {
+    throw new Error('Ödev verilecek en az bir uygun öğrenci seçilmelidir.');
+  }
+  if ([...requestedIds].some((studentId) => !activeIdSet.has(studentId))) {
+    throw new Error('Sınıf ödevi yalnızca seçilen sınıfın aktif öğrencilerine verilebilir.');
+  }
+
+  return activeIds.filter((studentId) => requestedIds.has(studentId));
+}
+
 export function getClassTaskRecipientAvailability(input: {
   studentIds: string[];
   selectedStudentIds: string[];
