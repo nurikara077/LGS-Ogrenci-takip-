@@ -26,16 +26,8 @@ import {
   shouldShowExamExcelMappingEditor,
   shouldShowExamExcelMappingEditButton,
 } from '../../utils/examExcelMapping';
+import {isValidExamImportFile} from '../../utils/examImportFileValidation';
 import {uploadPdfToSignedUrl} from './uploadPdfToSignedUrl';
-
-const MAX_IMPORT_BYTES = 20 * 1024 * 1024;
-const EXCEL_MIME_TYPE = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
-
-function isValidImportFile(file: File, isPdf: boolean, isExcel: boolean): boolean {
-  return (isPdf || isExcel) && file.size > 0 && file.size <= MAX_IMPORT_BYTES
-    && (!file.type || (isPdf ? file.type === 'application/pdf'
-      : file.type === EXCEL_MIME_TYPE || file.type === 'application/octet-stream'));
-}
 
 const EXAM_SUBJECT_COLUMNS: Array<{key: ExamSubjectKey; label: string}> = [
   {key: 'turkish', label: 'Türkçe'},
@@ -356,7 +348,7 @@ export const AdminExamResultsView: React.FC = () => {
 
     const isExcel = selectedFile.name.toLowerCase().endsWith('.xlsx');
     const isPdf = selectedFile.name.toLowerCase().endsWith('.pdf');
-    if (!isValidImportFile(selectedFile, isPdf, isExcel)) {
+    if (!(await isValidExamImportFile(selectedFile))) {
       setError('20 MB boyutunu aşmayan geçerli bir PDF veya .xlsx dosyası seçin.');
       setFile(null);
       if (fileInputRef.current) fileInputRef.current.value = '';
@@ -470,9 +462,8 @@ export const AdminExamResultsView: React.FC = () => {
       setError('PDF veya Excel dosyası seçilmelidir.');
       return;
     }
-    const isPdf = file.name.toLowerCase().endsWith('.pdf');
     const isExcel = file.name.toLowerCase().endsWith('.xlsx');
-    if (!isValidImportFile(file, isPdf, isExcel)) {
+    if (!(await isValidExamImportFile(file))) {
       setError('20 MB boyutunu aşmayan geçerli bir PDF veya .xlsx dosyası seçin.');
       return;
     }
@@ -630,8 +621,7 @@ export const AdminExamResultsView: React.FC = () => {
       return;
     }
     const isPdf = file.name.toLowerCase().endsWith('.pdf');
-    if (!isPdf || file.size === 0 || file.size > MAX_IMPORT_BYTES
-      || (file.type && file.type !== 'application/pdf')) {
+    if (!isPdf || !(await isValidExamImportFile(file))) {
       setError('20 MB boyutunu aşmayan geçerli bir PDF dosyası seçin.');
       return;
     }
