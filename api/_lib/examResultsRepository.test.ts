@@ -689,6 +689,80 @@ describe('exam result access and bulk PDF imports', () => {
     expect(client.storage.from).not.toHaveBeenCalled();
   });
 
+  it('previews Excel without exam metadata, keeps preview read-only, and requires a metadata-bound token before saving', async () => {
+    requireSupabaseAdminActorMock.mockResolvedValue({
+      id: 'admin-user-1',
+      organizationId: 'staging-org',
+      role: 'ADMIN',
+      isActive: true,
+    });
+    matchExamStudentMock.mockImplementation((row: {studentNumber?: string; studentName: string}) =>
+      row.studentNumber === '1001' && row.studentName === 'Ayşe Yılmaz' ? 'student-1' : undefined);
+    const client = mockSupabase(excelFixtures());
+    vi.stubEnv('AUTH_SESSION_SECRET', 'synthetic-excel-preview-secret-that-is-long-enough');
+    const rows = syntheticExcelRows();
+
+    const preview = await previewExamResultExcel('admin-user-1', {
+      title: undefined,
+      examDate: undefined,
+      rows,
+    });
+
+    expect(preview).toMatchObject({matchedCount: 1, pendingCount: 1, corrected: false});
+    expect(client.rpc).not.toHaveBeenCalled();
+    expect(client.storage.from).not.toHaveBeenCalled();
+    await expect(processExamResultExcel('admin-user-1', {
+      previewToken: preview.previewToken,
+      title: 'Sonradan girilen deneme',
+      examDate: '',
+      rows,
+    })).rejects.toMatchObject({statusCode: 400});
+    await expect(processExamResultExcel('admin-user-1', {
+      previewToken: preview.previewToken,
+      title: 'Sonradan girilen deneme',
+      examDate: '2026-11-25',
+      rows,
+    })).rejects.toMatchObject({statusCode: 409});
+    await expect(revalidateExamResultExcelPreview('admin-user-1', {
+      previewToken: preview.previewToken,
+      title: 'Sonradan girilen deneme',
+      examDate: '2026-02-30',
+      originalRows: rows,
+      rows: preview.rows,
+    })).rejects.toMatchObject({statusCode: 400});
+    expect(client.rpc).not.toHaveBeenCalled();
+
+    const revalidated = await revalidateExamResultExcelPreview('admin-user-1', {
+      previewToken: preview.previewToken,
+      title: 'Sonradan girilen deneme',
+      examDate: '2026-11-25',
+      originalRows: rows,
+      rows: preview.rows,
+    });
+
+    expect(revalidated).toMatchObject({matchedCount: 1, pendingCount: 1, corrected: false});
+    expect(client.rpc).not.toHaveBeenCalled();
+    expect(client.storage.from).not.toHaveBeenCalled();
+
+    client.rpc.mockImplementation(async (_name: string, args: Record<string, unknown>) => ({
+      data: {importId: args.p_import_id, matchedCount: 1, pendingCount: 1},
+      error: null,
+    }));
+    const summary = await processExamResultExcel('admin-user-1', {
+      previewToken: revalidated.previewToken,
+      title: 'Sonradan girilen deneme',
+      examDate: '2026-11-25',
+      rows,
+    });
+
+    expect(summary).toMatchObject({matchedCount: 1, pendingCount: 1});
+    expect(client.rpc).toHaveBeenCalledTimes(1);
+    expect(client.rpc).toHaveBeenCalledWith('create_exam_result_import_once', expect.objectContaining({
+      p_title: 'Sonradan girilen deneme',
+      p_exam_date: '2026-11-25',
+    }));
+  });
+
   it('previews classless Excel rows and only auto-matches when school number and full name agree', async () => {
     requireSupabaseAdminActorMock.mockResolvedValue({
       id: 'admin-user-1',

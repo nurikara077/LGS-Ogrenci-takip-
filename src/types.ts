@@ -176,6 +176,7 @@ export type ExamResultExcelPreview = {
   pendingCount: number;
   excludedCount?: number;
   subjectQuestionCounts?: Partial<Record<ExamSubjectKey, number>>;
+  corrected?: boolean;
 };
 
 export type ExamResultPdfPreviewSubject = {

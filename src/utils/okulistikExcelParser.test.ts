@@ -27,6 +27,7 @@ async function syntheticWorkbook(options: {
   examDate?: string | Date;
   metadataGap?: boolean;
   ambiguousExamDate?: string;
+  includeUploadDate?: boolean;
   includeHiddenTable?: boolean;
 } = {}) {
   const workbook = new Workbook();
@@ -43,6 +44,11 @@ async function syntheticWorkbook(options: {
       worksheet.getCell(options.metadataGap ? 'F2' : 'B2').value = options.examDate ?? '';
     }
     headerRow = 3;
+  }
+  if (options.includeUploadDate) {
+    worksheet.getCell(headerRow, 1).value = 'Dosya Yükleme Tarihi';
+    worksheet.getCell(headerRow, 2).value = '25.11.2026';
+    headerRow += 1;
   }
 
   worksheet.getCell(`A${headerRow}`).value = 'Sıra';
@@ -408,6 +414,20 @@ describe('parseOkulistikExcel', () => {
     expect(parsed.detectedExamName).toBe('Mart HBS Denemesi');
     expect(parsed.detectedExamDate).toBe('2027-03-15');
     expect(parsed.rows[0]?.rowNumber).toBe(5);
+  });
+
+  it('maps result columns without treating the workbook upload date as the exam date', async () => {
+    const buffer = await syntheticWorkbook({includeUploadDate: true});
+    const analysis = await analyzeOkulistikExcel(buffer);
+    const mapping = analysis.sheets.find((sheet) => sheet.sheetName === analysis.selectedSheetName)?.suggestedMapping;
+    expect(mapping).toBeDefined();
+    const parsed = await parseOkulistikExcelWithMapping(buffer, mapping!);
+    expect(parsed).not.toHaveProperty('detectedExamDate');
+    expect(parsed).not.toHaveProperty('detectedExamName');
+    expect(parsed.rows[0]).toMatchObject({
+      studentName: 'Sentetik Öğrenci',
+      subjects: {turkish: {correct: 10, incorrect: 1}},
+    });
   });
 
   it('finds labelled exam metadata in adjacent cells even when blank columns separate the values', async () => {

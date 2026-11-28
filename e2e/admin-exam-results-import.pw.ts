@@ -1,5 +1,6 @@
 import {expect, test} from '@playwright/test';
 import ExcelJS from 'exceljs';
+import {readFile} from 'node:fs/promises';
 import {resolve} from 'node:path';
 
 const STORAGE_PREFIX = 'ogrenci_takip_state_v3';
@@ -20,6 +21,12 @@ const student = {
   organizationId: admin.organizationId,
   createdAt: '2026-01-02T00:00:00.000Z',
   isActive: true,
+};
+const manualMatchStudent = {
+  ...student,
+  id: 'exam-import-manual-match-user',
+  email: 'manual-match@example.test',
+  fullName: 'Manuel Eşleştirme Öğrencisi',
 };
 
 async function workbookWithExamMetadata(): Promise<Buffer> {
@@ -58,7 +65,7 @@ test('real Okulistik workbook previews, handles unmatched students, bulk-saves, 
       code: 'IMPORT',
       createdAt: admin.createdAt,
     }],
-    users: [admin, student],
+    users: [admin, student, manualMatchStudent],
     classes: [{
       id: 'exam-import-class',
       organizationId: admin.organizationId,
@@ -72,6 +79,12 @@ test('real Okulistik workbook previews, handles unmatched students, bulk-saves, 
       userId: student.id,
       classId: 'exam-import-class',
       studentNumber: 'test-number',
+      organizationId: admin.organizationId,
+    }, {
+      id: 'exam-import-manual-match-profile',
+      userId: manualMatchStudent.id,
+      classId: 'exam-import-class',
+      studentNumber: 'manual-match-number',
       organizationId: admin.organizationId,
     }],
     teacherProfiles: [],
@@ -95,7 +108,10 @@ test('real Okulistik workbook previews, handles unmatched students, bulk-saves, 
 
   let previewRows: Array<Record<string, unknown>> = [];
   let previewCalls = 0;
+  let revalidateCalls = 0;
   let processCalls = 0;
+  let initialPreviewMetadata: {title?: unknown; examDate?: unknown} | undefined;
+  let processMetadata: {title?: unknown; examDate?: unknown; previewToken?: unknown} | undefined;
   const savedExamTitle = 'Yerel Okulistik E2E Denemesi';
   await page.route('**/api/exam-results*', async (route) => {
     const request = route.request();
@@ -123,9 +139,13 @@ test('real Okulistik workbook previews, handles unmatched students, bulk-saves, 
       const body = request.postDataJSON() as {
         action?: string;
         rows?: Array<Record<string, unknown>>;
+        title?: unknown;
+        examDate?: unknown;
+        previewToken?: unknown;
       };
       if (body.action === 'preview-excel' && Array.isArray(body.rows)) {
         previewCalls += 1;
+        if (previewCalls === 1) initialPreviewMetadata = {title: body.title, examDate: body.examDate};
         previewRows = body.rows.map((row, index) => ({
           ...row,
           ...(index === 0 ? {
@@ -140,25 +160,29 @@ test('real Okulistik workbook previews, handles unmatched students, bulk-saves, 
           pendingCount: previewRows.length - 1,
           excludedCount: 0,
           subjectQuestionCounts: {},
+          corrected: false,
         }}});
         return;
       }
       if (body.action === 'revalidate-excel' && Array.isArray(body.rows)) {
+        revalidateCalls += 1;
         previewRows = body.rows;
         const includedRows = previewRows.filter((row) => row.excluded !== true);
         const matchedCount = includedRows.filter((row) => Boolean(row.matchedStudentId)).length;
         await route.fulfill({json: {success: true, data: {
-          previewToken: 'local-e2e-revalidated-token',
+          previewToken: `local-e2e-revalidated-token-${revalidateCalls}`,
           rows: previewRows,
           matchedCount,
           pendingCount: includedRows.length - matchedCount,
           excludedCount: previewRows.length - includedRows.length,
           subjectQuestionCounts: {},
+          corrected: true,
         }}});
         return;
       }
       if (body.action === 'process-excel') {
         processCalls += 1;
+        processMetadata = {title: body.title, examDate: body.examDate, previewToken: body.previewToken};
         await route.fulfill({status: 201, json: {success: true, data: {
           importId: 'local-e2e-import',
           matchedCount: previewRows.filter((row) => Boolean(row.matchedStudentId) && row.excluded !== true).length,
@@ -173,31 +197,49 @@ test('real Okulistik workbook previews, handles unmatched students, bulk-saves, 
   await page.goto('/');
   await page.getByRole('button', {name: /Deneme Sonuçları/}).click();
   await expect(page.getByRole('heading', {name: 'Deneme Sonuçları', exact: true})).toBeVisible();
-  await page.getByLabel('Sınav PDF veya Excel dosyası (en fazla 20 MB)')
-    .setInputFiles(resolve('tests/fixtures/Tarhan360_Anonim_Test.xlsx'));
+  const workbookWithoutMetadata = await readFile(resolve('tests/fixtures/Tarhan360_Anonim_Test.xlsx'));
+  await page.getByLabel('Sınav PDF veya Excel dosyası (en fazla 20 MB)').setInputFiles({
+    name: 'genel-sonuc-2026-11-25-1430.xlsx',
+    mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    buffer: workbookWithoutMetadata,
+  });
 
   await expect(page.getByRole('button', {name: 'Sütun eşleştirmesini düzenle'})).toBeVisible();
   await expect(page.getByRole('heading', {name: 'Excel sütun eşleştirme (önizleme öncesi)'})).toHaveCount(0);
-  await expect(page.getByText(/Gerekli Excel sütunları otomatik eşleştirildi/)).toBeVisible();
-  await expect(page.getByText(/yalnızca şu alanları doldurun: deneme adı ve sınav tarihi/)).toBeVisible();
-
-  await page.getByLabel('Deneme adı').fill(savedExamTitle);
-  await page.getByLabel('Sınav tarihi').fill('2026-11-25');
-  await page.getByRole('button', {name: 'Excel’i önizle'}).click();
-
   await expect(page.getByRole('heading', {name: 'Excel içeriği ve eşleştirme önizlemesi'})).toBeVisible();
+  await expect(page.getByLabel('Deneme adı')).toHaveValue('');
+  await expect(page.getByLabel('Sınav tarihi')).toHaveValue('');
+  await expect(page.getByText('Kaydetmek için deneme adını girin.')).toBeVisible();
+  await expect(page.getByText('Kaydetmek için sınav tarihini seçin.')).toBeVisible();
+  await expect(page.getByRole('alert')).toHaveCount(0);
+  expect(initialPreviewMetadata).toEqual({title: '', examDate: ''});
+  expect(previewCalls).toBe(1);
+  await expect(page.getByRole('button', {name: 'Kontrol et ve kaydet'})).toBeDisabled();
+
   expect(previewRows).toHaveLength(18);
   await expect(page.getByText('Otomatik eşleşen öğrenciler (1)')).toBeVisible();
   await expect(page.getByText(`Manuel eşleştirme gereken öğrenciler (${previewRows.length - 1})`)).toBeVisible();
 
-  await page.getByLabel(/öğrenci eşleştirmesi/).nth(1).selectOption('exam-import-student-profile');
+  await page.getByLabel(/öğrenci eşleştirmesi/).nth(1).selectOption('exam-import-manual-match-profile');
   await page.getByPlaceholder('Düzeltme nedeni').first().fill('Yerel uçtan uca test manuel eşleştirmesi.');
   await page.getByRole('button', {name: 'Düzeltmeleri doğrula'}).click();
-  await expect(page.getByText('Düzeltmeler sunucuda doğrulandı')).toBeVisible();
+  await expect(page.getByText(/Excel düzeltmeleri sunucuda doğrulandı/)).toBeVisible();
+  expect(revalidateCalls).toBe(1);
 
-  await page.getByRole('button', {name: 'Sonuçları toplu kaydet ve eşleşmeyenleri incelemeye al'}).click();
+  await page.getByLabel('Deneme adı').fill(savedExamTitle);
+  await expect(page.getByRole('button', {name: 'Kontrol et ve kaydet'})).toBeDisabled();
+  await page.getByLabel('Sınav tarihi').fill('2026-11-25');
+  await expect(page.getByRole('heading', {name: 'Excel içeriği ve eşleştirme önizlemesi'})).toBeVisible();
+  await expect(page.getByRole('button', {name: 'Kontrol et ve kaydet'})).toBeEnabled();
+  await page.getByRole('button', {name: 'Kontrol et ve kaydet'}).click();
   await expect(page.getByText(/öğrencinin sonucu kaydedildi/)).toBeVisible();
   expect(processCalls).toBe(1);
+  expect(revalidateCalls).toBe(2);
+  expect(processMetadata).toEqual({
+    title: savedExamTitle,
+    examDate: '2026-11-25',
+    previewToken: 'local-e2e-revalidated-token-2',
+  });
 
   const studentPage = await page.context().newPage();
   await studentPage.addInitScript(({prefix, entries}) => {
@@ -253,4 +295,12 @@ test('real Okulistik workbook previews, handles unmatched students, bulk-saves, 
   await expect(page.getByLabel('Sınav tarihi')).toHaveValue('2026-11-25');
   await expect(page.getByRole('heading', {name: 'Excel sütun eşleştirme (önizleme öncesi)'})).toHaveCount(0);
   expect(previewCalls).toBe(2);
+
+  await page.getByLabel('Sınav PDF veya Excel dosyası (en fazla 20 MB)')
+    .setInputFiles(resolve('tests/fixtures/Tarhan360_Anonim_Test.xlsx'));
+  await expect(page.getByRole('heading', {name: 'Excel içeriği ve eşleştirme önizlemesi'})).toBeVisible();
+  await expect(page.getByLabel('Deneme adı')).toHaveValue('');
+  await expect(page.getByLabel('Sınav tarihi')).toHaveValue('');
+  await expect(page.getByRole('button', {name: 'Kontrol et ve kaydet'})).toBeDisabled();
+  expect(previewCalls).toBe(3);
 });

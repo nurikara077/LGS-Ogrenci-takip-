@@ -206,13 +206,15 @@ function detectExamMetadata(worksheet: Worksheet, headerRow: number): {detectedE
       }
 
       if (!detectedExamDate) {
-        const isDateLabel = /(^|[^a-z0-9])(sinav tarihi|deneme tarihi|tarih)([^a-z0-9]|$)/.test(normalized);
+        const isDateLabel = /^(?:sinav tarihi|deneme tarihi|tarih)(?:\s*[:=\-–]|$)/.test(normalized);
         if (isDateLabel) {
           const inline = text.replace(/^\s*(?:Sınav\s*Tarihi|Deneme\s*Tarihi|Tarih)\s*[:=\-–]\s*/iu, '').trim();
           const candidates: unknown[] = [];
           if (inline && inline !== text) candidates.push(inline);
           for (let offset = 1; offset <= 5; offset += 1) {
-            candidates.push(rawCellValue(worksheet, row, column + offset));
+            const adjacent = rawCellValue(worksheet, row, column + offset);
+            if (/\btarih(?:i)?\b/.test(normalizedLabelText(scalarText(adjacent)))) break;
+            candidates.push(adjacent);
           }
           for (const candidate of candidates) {
             const parsed = parseDetectedExamDate(candidate);
