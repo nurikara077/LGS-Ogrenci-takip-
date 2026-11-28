@@ -1,4 +1,5 @@
 import type JSZipArchive from 'jszip';
+import {loadExamExcelWorkbook} from './okulistikExcelParser';
 
 export const MAX_IMPORT_BYTES = 20 * 1024 * 1024;
 const PDF_MIME_TYPE = 'application/pdf';
@@ -79,14 +80,12 @@ export async function validateExcelImportFile(file: File): Promise<ExamImportFil
   }
 
   try {
-    const {default: ExcelJS} = await import('exceljs');
-    const parsedWorkbook = new ExcelJS.Workbook();
-    await parsedWorkbook.xlsx.load(data);
+    const parsedWorkbook = await loadExamExcelWorkbook(data);
     if (parsedWorkbook.worksheets.length === 0) {
       return {valid: false, reason: 'Excel çalışma kitabında çalışma sayfası bulunamadı.'};
     }
   } catch (error) {
-    return {valid: false, reason: `ExcelJS çalışma kitabını okuyamadı: ${errorMessage(error)}`};
+    return {valid: false, reason: errorMessage(error)};
   }
   return {valid: true};
 }

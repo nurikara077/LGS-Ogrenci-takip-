@@ -614,17 +614,18 @@ async function normalizeSpreadsheetXmlPrefixes(data: ArrayBuffer): Promise<Array
   return changed ? archive.generateAsync({type: 'arraybuffer'}) : data;
 }
 
-async function loadWorkbook(data: ArrayBuffer): Promise<ExcelWorkbook> {
-  const {Workbook} = await import('exceljs');
+// Validation and parsing must accept the same OpenXML variants.
+export async function loadExamExcelWorkbook(data: ArrayBuffer): Promise<ExcelWorkbook> {
+  const {default: ExcelJS} = await import('exceljs');
   try {
-    const workbook = new Workbook();
+    const workbook = new ExcelJS.Workbook();
     await workbook.xlsx.load(data);
     return workbook;
   } catch {
     try {
       const normalized = await normalizeSpreadsheetXmlPrefixes(data);
       if (normalized === data) throw new Error('No supported SpreadsheetML prefix was found.');
-      const workbook = new Workbook();
+      const workbook = new ExcelJS.Workbook();
       await workbook.xlsx.load(normalized);
       return workbook;
     } catch {
@@ -718,7 +719,7 @@ function headerFromMapping(mapping: ExamExcelMapping): HeaderMap {
 
 export async function analyzeOkulistikExcel(data: ArrayBuffer): Promise<ExamExcelAnalysis> {
   try {
-    const workbook = await loadWorkbook(data);
+    const workbook = await loadExamExcelWorkbook(data);
     const visibleSheets = workbook.worksheets.filter((w) => w.state === 'visible');
     const issues: string[] = [];
     const sheets: ExamExcelSheetAnalysis[] = visibleSheets.map((worksheet) => {
@@ -802,7 +803,7 @@ export async function parseOkulistikExcelWithMapping(
   mapping: ExamExcelMapping,
 ): Promise<ParsedOkulistikExcelResult> {
   try {
-    const workbook = await loadWorkbook(data);
+    const workbook = await loadExamExcelWorkbook(data);
     const worksheet = workbook.worksheets.find((w) => w.name === mapping.sheetName && w.state === 'visible')
       || workbook.getWorksheet(mapping.sheetName);
     if (!worksheet) throw new ExamExcelParsingError('Seçilen Excel sayfası bulunamadı.');
@@ -824,7 +825,7 @@ export async function parseOkulistikExcelWithMapping(
 
 export async function parseOkulistikExcel(data: ArrayBuffer): Promise<ParsedOkulistikExcelResult> {
   try {
-    const workbook = await loadWorkbook(data);
+    const workbook = await loadExamExcelWorkbook(data);
     const matchingWorksheets = workbook.worksheets.flatMap((worksheet) => {
       if (worksheet.state !== 'visible') return [];
       const header = findHeader(worksheet);

@@ -2,6 +2,7 @@ import {Workbook} from 'exceljs';
 import JSZip from 'jszip';
 import {readFile} from 'node:fs/promises';
 import {describe, expect, it} from 'vitest';
+import {prefixExamWorkbookXml} from '../../tests/fixtures/prefixedExamWorkbook';
 import {
   isValidExcelImportFile,
   isValidExamImportFile,
@@ -41,6 +42,11 @@ describe('isValidExcelImportFile', () => {
     });
 
     await expect(isValidExcelImportFile(file)).resolves.toBe(true);
+  });
+
+  it('uses the import parser compatibility path for a namespace-prefixed workbook', async () => {
+    const data = await prefixExamWorkbookXml(await validWorkbookBuffer());
+    await expect(validateExamImportFile(asFile('results.xlsx', '', data))).resolves.toEqual({valid: true});
   });
 
   it('rejects a ZIP that does not contain an OpenXML workbook', async () => {

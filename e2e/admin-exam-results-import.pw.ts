@@ -1,7 +1,8 @@
 import {expect, test} from '@playwright/test';
 import ExcelJS from 'exceljs';
-import {readFile} from 'node:fs/promises';
+import {readFile, writeFile} from 'node:fs/promises';
 import {resolve} from 'node:path';
+import {prefixExamWorkbookXml} from '../tests/fixtures/prefixedExamWorkbook';
 
 const STORAGE_PREFIX = 'ogrenci_takip_state_v3';
 const admin = {
@@ -57,7 +58,7 @@ async function workbookWithExamMetadata(): Promise<Buffer> {
   return Buffer.from(await workbook.xlsx.writeBuffer());
 }
 
-test('real Okulistik workbook previews, handles unmatched students, bulk-saves, and shows results in the student profile', async ({page}) => {
+test('real Okulistik workbook previews, handles unmatched students, bulk-saves, and shows results in the student profile', async ({page}, testInfo) => {
   const values = {
     organizations: [{
       id: admin.organizationId,
@@ -341,4 +342,17 @@ test('real Okulistik workbook previews, handles unmatched students, bulk-saves, 
   ]) {
     await expect(page.getByText(studentName, {exact: true}).first()).toBeVisible();
   }
+
+  // Exercise the browser's file picker with the same results in the OpenXML format that failed on Staging.
+  const prefixedWorkbookPath = testInfo.outputPath('prefixed-staging-results.xlsx');
+  const prefixedWorkbook = await prefixExamWorkbookXml(await readFile(stagingWorkbookPath));
+  await writeFile(prefixedWorkbookPath, new Uint8Array(prefixedWorkbook));
+  const fileChooser = page.waitForEvent('filechooser');
+  await fileInput.click();
+  await (await fileChooser).setFiles(prefixedWorkbookPath);
+  await expect.poll(() => previewCalls).toBe(5);
+  await expect(page.getByText(/Excel önizlemesi hazır/)).toBeVisible();
+  await expect(page.getByRole('alert')).toHaveCount(0);
+  expect(previewRows).toHaveLength(8);
+  expect(processCalls).toBe(1);
 });
