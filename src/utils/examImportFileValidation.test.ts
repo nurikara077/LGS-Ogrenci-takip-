@@ -1,7 +1,13 @@
 import {Workbook} from 'exceljs';
 import JSZip from 'jszip';
+import {readFile} from 'node:fs/promises';
 import {describe, expect, it} from 'vitest';
-import {isValidExcelImportFile, isValidExamImportFile, MAX_IMPORT_BYTES} from './examImportFileValidation';
+import {
+  isValidExcelImportFile,
+  isValidExamImportFile,
+  MAX_IMPORT_BYTES,
+  validateExamImportFile,
+} from './examImportFileValidation';
 
 async function validWorkbookBuffer(): Promise<ArrayBuffer> {
   const workbook = new Workbook();
@@ -20,18 +26,33 @@ describe('isValidExcelImportFile', () => {
     'application/octet-stream',
     'application/zip',
     'application/x-zip-compressed',
+    'application/x-unknown-spreadsheet',
+    'text/plain',
     '',
-  ])('accepts a valid XLSX with browser MIME type "%s"', async (type) => {
+  ])('accepts an actual XLSX with browser MIME type "%s" when OpenXML content is valid', async (type) => {
     const file = asFile('results.xlsx', type, await validWorkbookBuffer());
+    await expect(isValidExcelImportFile(file)).resolves.toBe(true);
+  });
+
+  it('accepts the exact synthetic workbook used by the Staging browser test', async () => {
+    const bytes = await readFile(new URL('../../tests/fixtures/PR96-Staging-Sentetik-Deneme-Sonuclari.xlsx', import.meta.url));
+    const file = new File([bytes], 'PR96-Staging-Sentetik-Deneme-Sonuclari.xlsx', {
+      type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    });
+
     await expect(isValidExcelImportFile(file)).resolves.toBe(true);
   });
 
   it('rejects a ZIP that does not contain an OpenXML workbook', async () => {
     const archive = new JSZip();
     archive.file('data.txt', 'not an OpenXML workbook');
-    const file = asFile('not-a-workbook.xlsx', 'application/zip', await archive.generateAsync({type: 'arraybuffer'}));
+    const file = asFile('not-a-workbook.xlsx', 'text/plain', await archive.generateAsync({type: 'arraybuffer'}));
 
     await expect(isValidExcelImportFile(file)).resolves.toBe(false);
+    await expect(validateExamImportFile(file)).resolves.toMatchObject({
+      valid: false,
+      reason: expect.stringContaining('[Content_Types].xml'),
+    });
   });
 
   it('rejects a ZIP with OpenXML filenames but invalid workbook XML', async () => {
@@ -46,7 +67,7 @@ describe('isValidExcelImportFile', () => {
   it('rejects unsupported MIME types, wrong extensions, and files over the size limit', async () => {
     const data = await validWorkbookBuffer();
 
-    await expect(isValidExcelImportFile(asFile('results.xlsx', 'text/plain', data))).resolves.toBe(false);
+    await expect(isValidExcelImportFile(asFile('results.xlsx', 'text/plain', data))).resolves.toBe(true);
     await expect(isValidExcelImportFile(asFile('results.xls', 'application/zip', data))).resolves.toBe(false);
     await expect(isValidExcelImportFile({
       name: 'results.xlsx',

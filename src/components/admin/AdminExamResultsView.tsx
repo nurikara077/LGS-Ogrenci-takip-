@@ -26,7 +26,7 @@ import {
   shouldShowExamExcelMappingEditor,
   shouldShowExamExcelMappingEditButton,
 } from '../../utils/examExcelMapping';
-import {isValidExamImportFile} from '../../utils/examImportFileValidation';
+import {validateExamImportFile} from '../../utils/examImportFileValidation';
 import {uploadPdfToSignedUrl} from './uploadPdfToSignedUrl';
 
 const EXAM_SUBJECT_COLUMNS: Array<{key: ExamSubjectKey; label: string}> = [
@@ -66,6 +66,7 @@ export const AdminExamResultsView: React.FC = () => {
   const [examDate, setExamDate] = useState('');
   const [file, setFile] = useState<File | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const fileChangeRequestRef = useRef(0);
   const [parsedExcelRows, setParsedExcelRows] = useState<ParsedExamExcelRow[] | null>(null);
   const [excelPreview, setExcelPreview] = useState<ExamResultExcelPreview | null>(null);
   const [excelPreviewMetadata, setExcelPreviewMetadata] = useState<{title: string; examDate: string} | null>(null);
@@ -322,6 +323,7 @@ export const AdminExamResultsView: React.FC = () => {
   };
 
   const handleFileChange = async (selectedFile: File | null) => {
+    const requestId = ++fileChangeRequestRef.current;
     // Metadata detected or entered for the previous file must not carry to another import.
     const initialTitle = file ? '' : title.trim();
     const initialDate = file ? '' : examDate;
@@ -344,26 +346,38 @@ export const AdminExamResultsView: React.FC = () => {
     setPdfDirty(false);
     setError('');
     setNotice('');
+    setBusy(false);
+    setParsingExcel(false);
     if (!selectedFile) return;
 
     const isExcel = selectedFile.name.toLowerCase().endsWith('.xlsx');
     const isPdf = selectedFile.name.toLowerCase().endsWith('.pdf');
-    if (!(await isValidExamImportFile(selectedFile))) {
-      setError('20 MB boyutunu aşmayan geçerli bir PDF veya .xlsx dosyası seçin.');
+    if (isExcel) setParsingExcel(true);
+    const validation = await validateExamImportFile(selectedFile);
+    if (requestId !== fileChangeRequestRef.current) return;
+    if (validation.valid === false) {
+      setError(`Dosya reddedildi: ${validation.reason}`);
       setFile(null);
       if (fileInputRef.current) fileInputRef.current.value = '';
+      setParsingExcel(false);
       return;
     }
     if (isPdf) {
       setNotice('PDF dosyası seçildi. "PDF’yi önizle" ile sonuçları kontrol edin; hiçbir kalıcı kayıt oluşturulmadan önce önizleme gösterilir.');
+      setParsingExcel(false);
       return;
     }
-    if (!isExcel) return;
+    if (!isExcel) {
+      setParsingExcel(false);
+      return;
+    }
 
     setParsingExcel(true);
     try {
       const buffer = await selectedFile.arrayBuffer();
+      if (requestId !== fileChangeRequestRef.current) return;
       const analysis = await analyzeOkulistikExcel(buffer);
+      if (requestId !== fileChangeRequestRef.current) return;
       setExcelAnalysis(analysis);
       const compatibleSheets = analysis.sheets.filter((sheet) => sheet.compatible);
       const preferredSheet = analysis.selectedSheetName
@@ -398,6 +412,7 @@ export const AdminExamResultsView: React.FC = () => {
         if (sheet?.suggestedMapping && isUnambiguousAutoMapping) {
           try {
             const parsed = await parseOkulistikExcelWithMapping(buffer, suggested);
+            if (requestId !== fileChangeRequestRef.current) return;
             setParsedExcelRows(parsed.rows);
             const detectedTitle = initialTitle || parsed.detectedExamName?.trim() || '';
             const detectedDate = initialDate || parsed.detectedExamDate || '';
@@ -406,6 +421,7 @@ export const AdminExamResultsView: React.FC = () => {
             setBusy(true);
             try {
               const preview = await requestExcelPreview(parsed.rows, detectedTitle, detectedDate);
+              if (requestId !== fileChangeRequestRef.current) return;
               setExcelPreview(preview);
               setExcelPreviewMetadata({title: detectedTitle, examDate: detectedDate});
               setOriginalExcelPreviewRows(parsed.rows);
@@ -413,11 +429,14 @@ export const AdminExamResultsView: React.FC = () => {
               setOriginalPdfPreviewRows(null);
               previewReady = true;
             } catch (caught) {
-              setError(caught instanceof Error ? caught.message : 'Excel önizlemesi oluşturulamadı.');
+              if (requestId === fileChangeRequestRef.current) {
+                setError(caught instanceof Error ? caught.message : 'Excel önizlemesi oluşturulamadı.');
+              }
             } finally {
-              setBusy(false);
+              if (requestId === fileChangeRequestRef.current) setBusy(false);
             }
           } catch (caught) {
+            if (requestId !== fileChangeRequestRef.current) return;
             setParsedExcelRows(null);
             setShowExcelMapping(true);
             setError(caught instanceof Error
@@ -437,6 +456,7 @@ export const AdminExamResultsView: React.FC = () => {
         setNotice('Excel dosyasında analiz edilebilir sayfa bulunamadı.');
       }
     } catch (caught) {
+      if (requestId !== fileChangeRequestRef.current) return;
       setParsedExcelRows(null);
       setExcelPreview(null);
       setExcelPreviewMetadata(null);
@@ -449,7 +469,7 @@ export const AdminExamResultsView: React.FC = () => {
       if (fileInputRef.current) fileInputRef.current.value = '';
       setError(caught instanceof Error ? caught.message : 'Excel dosyası analiz edilemedi. Dosya geçerliyse lütfen yeniden deneyin.');
     } finally {
-      setParsingExcel(false);
+      if (requestId === fileChangeRequestRef.current) setParsingExcel(false);
     }
   };
 
@@ -462,13 +482,17 @@ export const AdminExamResultsView: React.FC = () => {
       setError('PDF veya Excel dosyası seçilmelidir.');
       return;
     }
+    const requestId = fileChangeRequestRef.current;
     const isExcel = file.name.toLowerCase().endsWith('.xlsx');
-    if (!(await isValidExamImportFile(file))) {
-      setError('20 MB boyutunu aşmayan geçerli bir PDF veya .xlsx dosyası seçin.');
+    setBusy(true);
+    const validation = await validateExamImportFile(file);
+    if (requestId !== fileChangeRequestRef.current) return;
+    if (validation.valid === false) {
+      setError(`Dosya reddedildi: ${validation.reason}`);
+      setBusy(false);
       return;
     }
 
-    setBusy(true);
     try {
       if (isExcel) {
         if (!excelAnalysis || !excelMapping) {
@@ -621,12 +645,18 @@ export const AdminExamResultsView: React.FC = () => {
       return;
     }
     const isPdf = file.name.toLowerCase().endsWith('.pdf');
-    if (!isPdf || !(await isValidExamImportFile(file))) {
-      setError('20 MB boyutunu aşmayan geçerli bir PDF dosyası seçin.');
+    const requestId = fileChangeRequestRef.current;
+    setBusy(true);
+    const validation = await validateExamImportFile(file);
+    if (requestId !== fileChangeRequestRef.current) return;
+    if (!isPdf || validation.valid === false) {
+      setError(validation.valid === false
+        ? `PDF dosyası reddedildi: ${validation.reason}`
+        : 'Yalnızca PDF dosyası kaydedilebilir.');
+      setBusy(false);
       return;
     }
 
-    setBusy(true);
     setError('');
     setNotice('');
     try {

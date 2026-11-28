@@ -303,4 +303,42 @@ test('real Okulistik workbook previews, handles unmatched students, bulk-saves, 
   await expect(page.getByLabel('Sınav tarihi')).toHaveValue('');
   await expect(page.getByRole('button', {name: 'Kontrol et ve kaydet'})).toBeDisabled();
   expect(previewCalls).toBe(3);
+
+  const stagingWorkbookPath = resolve('tests/fixtures/PR96-Staging-Sentetik-Deneme-Sonuclari.xlsx');
+  const fileInput = page.getByLabel('Sınav PDF veya Excel dosyası (en fazla 20 MB)');
+  const fileSelectionErrors: string[] = [];
+  const onPageError = (error: Error) => fileSelectionErrors.push(error.message);
+  const onConsoleMessage = (message: import('@playwright/test').ConsoleMessage) => {
+    if (message.type() === 'error') fileSelectionErrors.push(message.text());
+  };
+  page.on('pageerror', onPageError);
+  page.on('console', onConsoleMessage);
+  await fileInput.setInputFiles(stagingWorkbookPath);
+  const selectedFile = await fileInput.evaluate((input: HTMLInputElement) => {
+    const file = input.files?.[0];
+    return file ? {name: file.name, size: file.size, type: file.type} : null;
+  });
+  expect(selectedFile).toEqual({
+    name: 'PR96-Staging-Sentetik-Deneme-Sonuclari.xlsx',
+    size: 7609,
+    type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  });
+  await expect(page.getByRole('heading', {name: 'Excel içeriği ve eşleştirme önizlemesi'})).toBeVisible();
+  page.off('pageerror', onPageError);
+  page.off('console', onConsoleMessage);
+  expect(fileSelectionErrors).toEqual([]);
+  expect(previewCalls).toBe(4);
+  expect(previewRows).toHaveLength(8);
+  for (const studentName of [
+    'Staging Test Student',
+    'Test Öğrenci A',
+    'Test Öğrenci B',
+    'Test Öğrenci C',
+    'Test Öğrenci D',
+    'Test Öğrenci E',
+    'Ahmet Demir',
+    'Mehmet Ddemir',
+  ]) {
+    await expect(page.getByText(studentName, {exact: true}).first()).toBeVisible();
+  }
 });
