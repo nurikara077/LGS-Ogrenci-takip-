@@ -12,12 +12,12 @@ const {
   updateExamResultImportMetadataMock: vi.fn(),
 }));
 
-vi.mock('./_lib/session.js', () => ({sessionUserId: sessionUserIdMock}));
-vi.mock('./_lib/supabaseActor.js', () => ({
+vi.mock('./session.js', () => ({sessionUserId: sessionUserIdMock}));
+vi.mock('./supabaseActor.js', () => ({
   withSupabaseActorRequest: withSupabaseActorRequestMock,
   SupabaseActorAuthenticationError: class SupabaseActorAuthenticationError extends Error {},
 }));
-vi.mock('./_lib/examResultsRepository.js', () => ({
+vi.mock('./examResultsRepository.js', () => ({
   approveExamResultImportRow: vi.fn(),
   createExamResultUpload: vi.fn(),
   ExamResultsRequestError: class ExamResultsRequestError extends Error {
@@ -39,8 +39,8 @@ vi.mock('./_lib/examResultsRepository.js', () => ({
   updateExamResultImportMetadata: updateExamResultImportMetadataMock,
 }));
 
-import {SupabaseActorAuthenticationError} from './_lib/supabaseActor.js';
-import handler from './exam-results.js';
+import {SupabaseActorAuthenticationError} from './supabaseActor.js';
+import handler from '../exam-results.js';
 
 function createResponse() {
   return {
