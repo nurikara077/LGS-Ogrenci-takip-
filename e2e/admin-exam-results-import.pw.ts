@@ -296,6 +296,7 @@ test('real Okulistik workbook previews, handles unmatched students, bulk-saves, 
   await expect(page.getByLabel('Sınav tarihi')).toHaveValue('2026-11-25');
   await expect(page.getByRole('heading', {name: 'Excel sütun eşleştirme (önizleme öncesi)'})).toHaveCount(0);
   expect(previewCalls).toBe(2);
+  expect(previewRows[0]?.socialSubjectVariant).toBe('socialStudies');
 
   await page.getByLabel('Sınav PDF veya Excel dosyası (en fazla 20 MB)')
     .setInputFiles(resolve('tests/fixtures/Tarhan360_Anonim_Test.xlsx'));
@@ -304,6 +305,8 @@ test('real Okulistik workbook previews, handles unmatched students, bulk-saves, 
   await expect(page.getByLabel('Sınav tarihi')).toHaveValue('');
   await expect(page.getByRole('button', {name: 'Kontrol et ve kaydet'})).toBeDisabled();
   expect(previewCalls).toBe(3);
+  expect(previewRows).toHaveLength(18);
+  expect(previewRows.every((row) => row.socialSubjectVariant === 'revolutionHistory')).toBe(true);
 
   const stagingWorkbookPath = resolve('tests/fixtures/PR96-Staging-Sentetik-Deneme-Sonuclari.xlsx');
   const fileInput = page.getByLabel('Sınav PDF veya Excel dosyası (en fazla 20 MB)');

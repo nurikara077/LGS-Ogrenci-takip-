@@ -268,6 +268,7 @@ describe('parseOkulistikExcel', () => {
     expect(parsed.rows.every((row) => /^SYN-\d{4}$/.test(row.studentNumber))).toBe(true);
     expect(parsed.rows.every((row) => /^Sentetik Öğrenci \d{4}$/.test(row.studentName))).toBe(true);
     expect(parsed.rows.every((row) => row.className === '8-A' || row.className === '8-B')).toBe(true);
+    expect(parsed.rows.every((row) => row.socialSubjectVariant === 'revolutionHistory')).toBe(true);
     expect(parsed.rows.every((row) => EXCEL_SUBJECT_KEYS.every((key) => (
       Number.isSafeInteger(row.subjects[key].correct) && Number.isSafeInteger(row.subjects[key].incorrect)
     )))).toBe(true);
@@ -301,6 +302,7 @@ describe('parseOkulistikExcel', () => {
       studentNumber: '0900001',
       studentName: 'Sentetik Öğrenci',
       className: '8-A',
+      socialSubjectVariant: 'socialStudies',
       subjects: {
         turkish: {correct: 10, incorrect: 1},
         social: {correct: 11, incorrect: 2},
@@ -341,6 +343,7 @@ describe('parseOkulistikExcel', () => {
     expect(parsed.rows[0]).toMatchObject({
       studentNumber: '900002',
       className: '8-A',
+      socialSubjectVariant: 'revolutionHistory',
       subjects: {
         turkish: {correct: 18, incorrect: 2, questionCount: 20},
         social: {correct: 9, incorrect: 1, questionCount: 10},
@@ -517,6 +520,7 @@ describe('parseOkulistikExcel', () => {
       studentNumber: '900003',
       studentName: 'Sentetik Öğrenci',
       className: '8-B',
+      socialSubjectVariant: 'socialStudies',
       subjects: {
         turkish: {correct: 19, incorrect: 1},
         social: {correct: 9, incorrect: 1},

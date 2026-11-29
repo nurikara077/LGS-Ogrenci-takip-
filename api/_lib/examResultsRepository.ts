@@ -5,6 +5,7 @@ import type {
   ExamResultExcelPreviewRow,
   ExamResultPdfPreview,
   ExamResultPdfPreviewRow,
+  ExamSocialSubjectVariant,
   ExamSubjectKey,
   ParsedExamExcelRow,
   StudentExamResult,
@@ -14,7 +15,7 @@ import {requireSupabaseActor, requireSupabaseAdminActor, type SupabaseActor} fro
 import {getSupabaseServerClient, validateStagingSupabaseConfiguration} from './supabase.js';
 import {ExamResultsRequestError} from './examResultsErrors.js';
 import {isExamResultsFeatureEnabled} from './examResultsFeatureFlag.js';
-import {getExamSubjectKey} from '../../src/utils/examResultSubjects.js';
+import {getExamSocialSubjectVariant, getExamSubjectKey} from '../../src/utils/examResultSubjects.js';
 import {calculateExamResultMetrics} from '../../src/utils/examResultMetrics.js';
 import {
   DEFAULT_HBS_SUBJECT_QUESTION_COUNTS,
@@ -245,6 +246,14 @@ function parseExcelRows(value: unknown): ParsedExamExcelRow[] {
     const studentNumber = requiredText(entry.studentNumber, 'Öğrenci numarası', 50);
     const studentName = requiredText(entry.studentName, 'Öğrenci adı-soyadı', 200);
     const className = optionalText(entry.className, 'Sınıf', 100);
+    let socialSubjectVariant: ExamSocialSubjectVariant | undefined;
+    if (entry.socialSubjectVariant !== undefined) {
+      if (entry.socialSubjectVariant === 'socialStudies' || entry.socialSubjectVariant === 'revolutionHistory') {
+        socialSubjectVariant = entry.socialSubjectVariant;
+      } else {
+        throw new ExamResultsRequestError('Excel’de Sosyal Bilgiler / İnkılap Tarihi ders başlığı geçersiz.', 400);
+      }
+    }
     const normalizedNumber = studentNumber.toLocaleUpperCase('tr-TR');
     if (seenNumbers.has(normalizedNumber)) {
       throw new ExamResultsRequestError(`${studentNumber} öğrenci numarası Excel’de birden fazla kez bulunuyor.`, 400);
@@ -265,6 +274,7 @@ function parseExcelRows(value: unknown): ParsedExamExcelRow[] {
       studentNumber,
       studentName,
       ...(className ? {className} : {}),
+      ...(socialSubjectVariant ? {socialSubjectVariant} : {}),
       subjects,
     };
   });
@@ -367,6 +377,7 @@ function canonicalExcelContentHash(
     studentNumber: row.studentNumber,
     studentName: row.studentName,
     className: row.className,
+    socialSubjectVariant: row.socialSubjectVariant ?? null,
     subjects: EXAM_SUBJECT_KEYS.map((key) => [
       key,
       row.subjects[key].correct,
@@ -389,6 +400,7 @@ function canonicalExcelCorrectedPreviewHash(
     studentNumber: row.studentNumber,
     studentName: row.studentName,
     className: row.className,
+    socialSubjectVariant: row.socialSubjectVariant ?? null,
     excluded: row.excluded === true,
     matchedStudentId: row.matchedStudentId ?? null,
     manuallyCorrected: row.manuallyCorrected === true,
@@ -434,17 +446,61 @@ function canonicalExamResultHash(
     .digest('hex');
 }
 
+type ExcelSubjectMappings = {
+  byKey: Map<Exclude<ExamSubjectKey, 'social'>, ExamPdfSubject>;
+  socialByVariant: Map<ExamSocialSubjectVariant, ExamPdfSubject>;
+};
+
+function subjectForExcelRow(
+  key: ExamSubjectKey,
+  row: Pick<ParsedExamExcelRow, 'studentNumber' | 'socialSubjectVariant'>,
+  subjects: ExcelSubjectMappings,
+): ExamPdfSubject {
+  if (key !== 'social') {
+    const subject = subjects.byKey.get(key);
+    if (!subject) throw new Error('Excel subject mapping disappeared.');
+    return subject;
+  }
+  if (subjects.socialByVariant.size === 1) {
+    const subject = subjects.socialByVariant.values().next().value;
+    if (!subject) throw new Error('Excel social subject mapping disappeared.');
+    return subject;
+  }
+  if (!row.socialSubjectVariant) {
+    throw new ExamResultsRequestError(
+      `${row.studentNumber} için Excel başlığında Sosyal Bilgiler veya İnkılap Tarihi ayrımı bulunamadı.`,
+      400,
+    );
+  }
+  const subject = subjects.socialByVariant.get(row.socialSubjectVariant);
+  if (!subject) {
+    const label = row.socialSubjectVariant === 'socialStudies' ? 'Sosyal Bilgiler' : 'İnkılap Tarihi';
+    throw new ExamResultsRequestError(`Kurumda etkin ${label} dersi bulunamadı.`, 400);
+  }
+  return subject;
+}
+
 function excelMappingHash(
   previewRows: ExamResultExcelPreviewRow[],
-  subjects: Map<ExamSubjectKey, ExamPdfSubject>,
+  subjects: ExcelSubjectMappings,
 ): string {
   const matches = previewRows.map((row) => ({
     studentNumber: row.studentNumber.toLocaleUpperCase('tr-TR'),
     studentId: row.matchedStudentId ?? null,
     excluded: row.excluded === true,
   })).sort((left, right) => left.studentNumber.localeCompare(right.studentNumber, 'tr'));
-  const subjectIds = EXAM_SUBJECT_KEYS.map((key) => [key, subjects.get(key)?.id ?? null]);
-  return createHash('sha256').update(JSON.stringify({matches, subjectIds})).digest('hex');
+  const subjectIds = EXAM_SUBJECT_KEYS
+    .filter((key) => key !== 'social')
+    .map((key) => [key, subjects.byKey.get(key)?.id ?? null]);
+  const socialSubjectIds = [...subjects.socialByVariant.entries()]
+    .map(([variant, subject]) => [variant, subject.id])
+    .sort(([left], [right]) => String(left).localeCompare(String(right)));
+  const rowSubjectIds = previewRows
+    .map((row) => [row.rowNumber, subjectForExcelRow('social', row, subjects).id])
+    .sort(([left], [right]) => Number(left) - Number(right));
+  return createHash('sha256')
+    .update(JSON.stringify({matches, subjectIds, socialSubjectIds, rowSubjectIds}))
+    .digest('hex');
 }
 
 type ExcelPreviewClaims = {
@@ -874,20 +930,29 @@ async function activeOrganizationSubjects(organizationId: string): Promise<ExamP
   });
 }
 
-function mapExcelSubjectKeys(subjects: ExamPdfSubject[]): Map<ExamSubjectKey, ExamPdfSubject> {
-  const mapped = new Map<ExamSubjectKey, ExamPdfSubject>();
+function mapExcelSubjectKeys(subjects: ExamPdfSubject[]): ExcelSubjectMappings {
+  const byKey = new Map<Exclude<ExamSubjectKey, 'social'>, ExamPdfSubject>();
+  const socialByVariant = new Map<ExamSocialSubjectVariant, ExamPdfSubject>();
   for (const subject of subjects) {
     const key = getExamSubjectKey(subject.code, subject.name);
     if (!key) continue;
-    if (mapped.has(key)) {
+    if (key === 'social') {
+      const variant = getExamSocialSubjectVariant(subject.code, subject.name);
+      if (!variant || socialByVariant.has(variant)) {
+        throw new ExamResultsRequestError('Kurumdaki Sosyal Bilgiler / İnkılap Tarihi ders eşleştirmesi belirsiz.', 400);
+      }
+      socialByVariant.set(variant, subject);
+      continue;
+    }
+    if (byKey.has(key)) {
       throw new ExamResultsRequestError('Kurumdaki altı dersin eşleştirmesi belirsiz.', 400);
     }
-    mapped.set(key, subject);
+    byKey.set(key, subject);
   }
-  if (EXAM_SUBJECT_KEYS.some((key) => !mapped.has(key))) {
+  if (EXAM_SUBJECT_KEYS.some((key) => key !== 'social' && !byKey.has(key)) || socialByVariant.size === 0) {
     throw new ExamResultsRequestError('Kurumda Excel aktarımı için gereken altı etkin ders bulunamadı.', 400);
   }
-  return mapped;
+  return {byKey, socialByVariant};
 }
 
 function applyDefaultQuestionCounts<T extends ParsedExamExcelRow>(row: T): T {
@@ -916,7 +981,7 @@ function ensureQuestionCountsResolvable(row: ParsedExamExcelRow): void {
 function prepareExcelRows(
   rows: ParsedExamExcelRow[],
   students: ExamStudentMatchCandidate[],
-  subjects: Map<ExamSubjectKey, ExamPdfSubject>,
+  subjects: ExcelSubjectMappings,
 ): {
   previewRows: ExamResultExcelPreviewRow[];
 } {
@@ -939,7 +1004,7 @@ function prepareExcelRows(
 function buildExcelSavePayload(
   rows: ExamResultExcelPreviewRow[],
   students: ExamStudentMatchCandidate[],
-  subjects: Map<ExamSubjectKey, ExamPdfSubject>,
+  subjects: ExcelSubjectMappings,
   actorId: string,
   requireVerifiedQuestionCounts = false,
 ): {
@@ -987,8 +1052,7 @@ function buildExcelSavePayload(
 
     const studentLabel = `${row.studentNumber} ${row.studentName}${row.className ? ` · ${row.className}` : ''}`.slice(0, 300);
     const databaseResultSubjects = EXAM_SUBJECT_KEYS.map((key) => {
-      const subject = subjects.get(key);
-      if (!subject) throw new Error('Excel subject mapping disappeared.');
+      const subject = subjectForExcelRow(key, row, subjects);
       const score = row.subjects[key];
       return {
         subject_id: subject.id,
@@ -1039,8 +1103,7 @@ function buildExcelSavePayload(
     }
 
     const resultSubjects = EXAM_SUBJECT_KEYS.map((key) => {
-      const subject = subjects.get(key);
-      if (!subject) throw new Error('Excel subject mapping disappeared.');
+      const subject = subjectForExcelRow(key, row, subjects);
       const score = row.subjects[key];
       return {
         subjectId: subject.id,

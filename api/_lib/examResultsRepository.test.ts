@@ -1,5 +1,6 @@
 import {afterEach, describe, expect, it, vi} from 'vitest';
 import {createHash} from 'node:crypto';
+import {readFile} from 'node:fs/promises';
 import {Workbook} from 'exceljs';
 import {parseOkulistikExcel} from '../../src/utils/okulistikExcelParser.js';
 
@@ -955,6 +956,94 @@ describe('exam result access and bulk PDF imports', () => {
         ]),
       })],
     }));
+  });
+
+  it('saves the original 18-row Tarhan360 fixture against distinct active Social Studies and Revolution History subjects', async () => {
+    requireSupabaseAdminActorMock.mockResolvedValue({
+      id: 'admin-user-1',
+      organizationId: 'staging-org',
+      role: 'ADMIN',
+      isActive: true,
+    });
+    const {matchExamStudent} = await vi.importActual<typeof import('./examResultsPdf.js')>('./examResultsPdf.js');
+    matchExamStudentMock.mockImplementation(matchExamStudent);
+    vi.stubEnv('AUTH_SESSION_SECRET', 'synthetic-excel-preview-secret-that-is-long-enough');
+    const file = await readFile(new URL('../../tests/fixtures/Tarhan360_Anonim_Test.xlsx', import.meta.url));
+    const buffer = new ArrayBuffer(file.byteLength);
+    new Uint8Array(buffer).set(file);
+    const rows = (await parseOkulistikExcel(buffer)).rows;
+    expect(rows).toHaveLength(18);
+    expect(rows.every((row) => row.socialSubjectVariant === 'revolutionHistory')).toBe(true);
+
+    const students = rows.map((row) => ({
+      id: `student-${row.studentNumber}`,
+      userId: `user-${row.studentNumber}`,
+      studentNumber: row.studentNumber,
+      fullName: row.studentName,
+    }));
+    const studentRows = students.map((student) => ({
+      table: 'students',
+      id: student.id,
+      organization_id: 'staging-org',
+      user_id: student.userId,
+      student_number: student.studentNumber,
+      is_active: true,
+    }));
+    const userRows = students.map((student) => ({
+      table: 'users',
+      id: student.userId,
+      organization_id: 'staging-org',
+      display_name: student.fullName,
+      is_active: true,
+    }));
+    const subjectRows = [
+      ...excelFixtures().filter((row) => row.table === 'subjects' && row.id !== 'social'),
+      {table: 'subjects', id: 'social-studies', organization_id: 'staging-org', name: 'Sosyal Bilgiler', code: 'SOS', is_active: true},
+      {table: 'subjects', id: 'revolution-history', organization_id: 'staging-org', name: 'T.C. İnkılap Tarihi ve Atatürkçülük', code: 'INK', is_active: true},
+    ];
+    const client = mockSupabase([...studentRows, ...userRows, ...subjectRows]);
+    client.rpc.mockImplementation(async (_name: string, args: Record<string, unknown>) => ({
+      data: {importId: args.p_import_id, matchedCount: 18, pendingCount: 0},
+      error: null,
+    }));
+
+    const revolutionInput = {title: 'Sentetik İnkılap denemesi', examDate: '2026-11-18', rows};
+    const revolutionPreview = await previewExamResultExcel('admin-user-1', revolutionInput);
+    expect(revolutionPreview).toMatchObject({matchedCount: 18, pendingCount: 0});
+    expect(revolutionPreview.rows).toHaveLength(18);
+    await processExamResultExcel('admin-user-1', {
+      ...revolutionInput,
+      previewToken: revolutionPreview.previewToken,
+    });
+
+    const revolutionSaveArgs = client.rpc.mock.calls[0]?.[1] as Record<string, unknown>;
+    const revolutionSaveRows = revolutionSaveArgs.p_rows as Array<{subject_scores: Array<Record<string, unknown>>}>;
+    expect(revolutionSaveRows).toHaveLength(18);
+    expect(revolutionSaveRows.every((row) => row.subject_scores.length === 6
+      && row.subject_scores.some((subject) => subject.subject_id === 'revolution-history')
+      && !row.subject_scores.some((subject) => subject.subject_id === 'social-studies'))).toBe(true);
+
+    const socialRows = rows.map((row) => ({...row, socialSubjectVariant: 'socialStudies' as const}));
+    const socialInput = {title: 'Sentetik Sosyal Bilgiler denemesi', examDate: '2026-11-19', rows: socialRows};
+    const socialPreview = await previewExamResultExcel('admin-user-1', socialInput);
+    await processExamResultExcel('admin-user-1', {
+      ...socialInput,
+      previewToken: socialPreview.previewToken,
+    });
+    const socialSaveArgs = client.rpc.mock.calls[1]?.[1] as Record<string, unknown>;
+    const socialSaveRows = socialSaveArgs.p_rows as Array<{subject_scores: Array<Record<string, unknown>>}>;
+    expect(socialSaveRows).toHaveLength(18);
+    expect(socialSaveRows.every((row) => row.subject_scores.length === 6
+      && row.subject_scores.some((subject) => subject.subject_id === 'social-studies')
+      && !row.subject_scores.some((subject) => subject.subject_id === 'revolution-history'))).toBe(true);
+
+    const ambiguousRows = rows.map(({socialSubjectVariant: _variant, ...row}) => row);
+    await expect(previewExamResultExcel('admin-user-1', {
+      title: 'Ambiguous source subject',
+      examDate: '2026-11-20',
+      rows: ambiguousRows,
+    })).rejects.toMatchObject({statusCode: 400});
+    expect(client.rpc).toHaveBeenCalledTimes(2);
   });
 
   it('saves only the confirmed preview into the shared import RPC and prevents duplicate imports', async () => {

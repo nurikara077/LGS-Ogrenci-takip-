@@ -1,4 +1,4 @@
-import type {ExamSubjectKey} from '../types';
+import type {ExamSocialSubjectVariant, ExamSubjectKey} from '../types';
 
 function normalize(value: string): string {
   return value.trim().toLocaleLowerCase('tr-TR').normalize('NFD')
@@ -26,6 +26,27 @@ const subjectAliases: Record<ExamSubjectKey, {codes: string[]; names: string[]}>
   math: {codes: ['mat', 'matem', 'matematik'], names: ['matematik', 'mathematics', 'math']},
   science: {codes: ['fen', 'fenbilimleri'], names: ['fen bilimleri', 'science']},
 };
+
+export function getExamSocialSubjectVariantFromLabel(label: string): ExamSocialSubjectVariant | undefined {
+  const tokens = normalize(label).split(' ');
+  const hasSocialStudies = tokens.some((token) => ['sosyal', 'sos', 'social'].includes(token));
+  const hasRevolutionHistory = tokens.some((token) => ['inkilap', 'ink', 'revolution'].includes(token));
+  if (hasSocialStudies === hasRevolutionHistory) return undefined;
+  return hasSocialStudies ? 'socialStudies' : 'revolutionHistory';
+}
+
+export function getExamSocialSubjectVariant(code: string, name: string): ExamSocialSubjectVariant | undefined {
+  const fromName = getExamSocialSubjectVariantFromLabel(name);
+  if (fromName) return fromName;
+  const normalizedCode = normalize(code).replace(/\s/g, '');
+  if (['sos', 'sosyal', 'sosyalbilgiler', 'social', 'socialstudies'].includes(normalizedCode)) {
+    return 'socialStudies';
+  }
+  if (['ink', 'inkilap', 'inkilaptarihi', 'tcink', 'revolution', 'revolutionhistory'].includes(normalizedCode)) {
+    return 'revolutionHistory';
+  }
+  return undefined;
+}
 
 export function getExamSubjectKey(code: string, name: string): ExamSubjectKey | undefined {
   const normalizedCode = normalize(code).replace(/\s/g, '');
