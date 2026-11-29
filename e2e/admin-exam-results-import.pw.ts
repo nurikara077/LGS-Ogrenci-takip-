@@ -305,7 +305,9 @@ test('real Okulistik workbook previews, handles unmatched students, bulk-saves, 
   await expect(page.getByRole('button', {name: 'Kontrol et ve kaydet'})).toBeDisabled();
   expect(previewCalls).toBe(3);
 
-  const stagingWorkbookPath = resolve('tests/fixtures/PR96-Staging-Sentetik-Deneme-Sonuclari.xlsx');
+  const stagingWorkbookPath = process.env.PR96_TEST_XLSX_PATH
+    ? resolve(process.env.PR96_TEST_XLSX_PATH)
+    : resolve('tests/fixtures/PR96-Staging-Sentetik-Deneme-Sonuclari.xlsx');
   const fileInput = page.getByLabel('Sınav PDF veya Excel dosyası (en fazla 20 MB)');
   const fileSelectionErrors: string[] = [];
   const onPageError = (error: Error) => fileSelectionErrors.push(error.message);
