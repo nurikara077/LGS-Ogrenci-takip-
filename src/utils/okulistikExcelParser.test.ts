@@ -471,6 +471,12 @@ describe('parseOkulistikExcel', () => {
       .rejects.toThrow('doğru/yanlış sayısı belirsiz');
   });
 
+  it('detects a PDF selected with .xlsx extension and guides the user to PDF upload', async () => {
+    const pdfBuffer = new TextEncoder().encode('%PDF-1.7 fake pdf content').buffer;
+    await expect(parseOkulistikExcel(pdfBuffer))
+      .rejects.toThrow('PDF biçiminde görünüyor');
+  });
+
   it('returns a user-readable error for an invalid workbook', async () => {
     await expect(parseOkulistikExcel(new TextEncoder().encode('not a workbook').buffer))
       .rejects.toBeInstanceOf(ExamExcelParsingError);
