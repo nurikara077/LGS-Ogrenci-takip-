@@ -78,6 +78,12 @@ export const AuditLogModal: React.FC<AuditLogModalProps> = ({
             Onay Geri Alındı (PENDING)
           </span>
         );
+      case 'EXAM_RESULT_METADATA_UPDATED':
+        return (
+          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-blue-100 text-blue-800 border border-blue-300">
+            Deneme adı/tarihi güncellendi
+          </span>
+        );
       case 'COMPLETE_LATE_TASK':
         return (
           <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-amber-100 text-amber-900 border border-amber-300">
@@ -151,6 +157,7 @@ export const AuditLogModal: React.FC<AuditLogModalProps> = ({
               <option value="REJECT_TASK">Yapılmadı (REJECT_TASK)</option>
               <option value="COMPLETE_LATE_TASK">Geç Tamamlama (COMPLETE_LATE_TASK)</option>
               <option value="COPY_TASK">Kopyalama (COPY_TASK)</option>
+              <option value="EXAM_RESULT_METADATA_UPDATED">Deneme adı/tarihi güncelleme</option>
             </select>
           </div>
         </div>

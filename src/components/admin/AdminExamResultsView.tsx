@@ -1,9 +1,10 @@
 import React, {useEffect, useMemo, useRef, useState} from 'react';
-import {AlertTriangle, Check, FileSpreadsheet, FileText, Loader2, ShieldCheck, Upload} from 'lucide-react';
+import {AlertTriangle, Check, FileSpreadsheet, FileText, Loader2, Pencil, Save, ShieldCheck, Upload, X} from 'lucide-react';
 import {useApp} from '../../context/AppContext';
 import type {
   ExamResultExcelPreview,
   ExamResultExcelPreviewRow,
+  ExamResultImportMetadata,
   ExamResultImportSummary,
   ExamResultPdfPreview,
   ExamResultPdfPreviewRow,
@@ -82,6 +83,13 @@ export const AdminExamResultsView: React.FC = () => {
   const [excelMappingIssues, setExcelMappingIssues] = useState<string[]>([]);
   const [showExcelMapping, setShowExcelMapping] = useState(false);
   const [reviewRows, setReviewRows] = useState<ExamResultReviewRow[]>([]);
+  const [examImports, setExamImports] = useState<ExamResultImportMetadata[]>([]);
+  const [loadingExamImports, setLoadingExamImports] = useState(true);
+  const [editingImportId, setEditingImportId] = useState<string | null>(null);
+  const [metadataTitle, setMetadataTitle] = useState('');
+  const [metadataDate, setMetadataDate] = useState('');
+  const [savingMetadata, setSavingMetadata] = useState(false);
+  const [metadataError, setMetadataError] = useState('');
   const [selectedStudents, setSelectedStudents] = useState<Record<string, string>>({});
   const [loadingReview, setLoadingReview] = useState(true);
   const [parsingExcel, setParsingExcel] = useState(false);
@@ -135,6 +143,36 @@ export const AdminExamResultsView: React.FC = () => {
       }
     };
     void loadReviewRows();
+    return () => controller.abort();
+  }, []);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    const loadExamImports = async () => {
+      setLoadingExamImports(true);
+      setMetadataError('');
+      try {
+        const response = await fetch('/api/exam-results?action=imports', {
+          credentials: 'same-origin',
+          signal: controller.signal,
+        });
+        const payload = await response.json() as {
+          success?: boolean;
+          data?: ExamResultImportMetadata[];
+          error?: string;
+        };
+        if (!response.ok || payload.success !== true || !Array.isArray(payload.data)) {
+          throw new Error(responseError(payload, 'Kayıtlı denemeler alınamadı.'));
+        }
+        setExamImports(payload.data);
+      } catch (caught) {
+        if (caught instanceof DOMException && caught.name === 'AbortError') return;
+        setMetadataError(caught instanceof Error ? caught.message : 'Kayıtlı denemeler alınamadı.');
+      } finally {
+        if (!controller.signal.aborted) setLoadingExamImports(false);
+      }
+    };
+    void loadExamImports();
     return () => controller.abort();
   }, []);
 
@@ -870,6 +908,56 @@ export const AdminExamResultsView: React.FC = () => {
     }
   };
 
+  const beginMetadataEdit = (examImport: ExamResultImportMetadata) => {
+    setEditingImportId(examImport.importId);
+    setMetadataTitle(examImport.title);
+    setMetadataDate(examImport.examDate);
+    setMetadataError('');
+  };
+
+  const cancelMetadataEdit = () => {
+    setEditingImportId(null);
+    setMetadataTitle('');
+    setMetadataDate('');
+    setMetadataError('');
+  };
+
+  const saveMetadataEdit = async (importId: string) => {
+    setSavingMetadata(true);
+    setMetadataError('');
+    setNotice('');
+    try {
+      const response = await fetch('/api/exam-results', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({
+          action: 'update-metadata',
+          importId,
+          title: metadataTitle,
+          examDate: metadataDate,
+        }),
+      });
+      const payload = await response.json() as {
+        success?: boolean;
+        data?: ExamResultImportMetadata;
+        error?: string;
+      };
+      if (!response.ok || payload.success !== true || !payload.data) {
+        throw new Error(responseError(payload, 'Deneme bilgileri güncellenemedi.'));
+      }
+      const updatedMetadata = payload.data;
+      setExamImports((current) => current.map((examImport) =>
+        examImport.importId === importId ? updatedMetadata : examImport));
+      setEditingImportId(null);
+      setNotice('Deneme adı ve tarihi güncellendi; sonuç verileri korundu.');
+    } catch (caught) {
+      setMetadataError(caught instanceof Error ? caught.message : 'Deneme bilgileri güncellenemedi.');
+    } finally {
+      setSavingMetadata(false);
+    }
+  };
+
   return (
     <section className="mx-auto max-w-5xl space-y-5 px-4 py-6">
       <header>
@@ -880,6 +968,92 @@ export const AdminExamResultsView: React.FC = () => {
 
       {error && <p role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-800">{error}</p>}
       {notice && <p role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800">{notice}</p>}
+
+      <section className="space-y-3 rounded-2xl border border-slate-200 bg-white p-5" aria-labelledby="exam-metadata-heading">
+        <header>
+          <h2 id="exam-metadata-heading" className="font-semibold text-slate-900">Kayıtlı deneme bilgileri</h2>
+          <p className="mt-1 text-sm text-slate-600">Yalnızca deneme adı ve tarihi düzenlenebilir. Öğrenci sonuçları ve ders eşleştirmeleri korunur.</p>
+        </header>
+        {metadataError && <p role="alert" className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800">{metadataError}</p>}
+        {loadingExamImports ? (
+          <p role="status" className="text-sm text-slate-500">Kayıtlı denemeler yükleniyor…</p>
+        ) : examImports.length === 0 ? (
+          <p className="text-sm text-slate-500">Düzenlenebilir kayıtlı deneme yok.</p>
+        ) : (
+          <ul className="divide-y divide-slate-100">
+            {examImports.map((examImport) => {
+              const isEditing = editingImportId === examImport.importId;
+              return (
+                <li key={examImport.importId} className="flex flex-col gap-3 py-3 sm:flex-row sm:items-center sm:justify-between">
+                  {isEditing ? (
+                    <div className="grid flex-1 gap-3 sm:grid-cols-2">
+                      <label className="text-xs font-medium text-slate-700">
+                        Deneme adı
+                        <input
+                          aria-label={`${examImport.title} deneme adı`}
+                          value={metadataTitle}
+                          onChange={(event) => setMetadataTitle(event.target.value)}
+                          maxLength={120}
+                          disabled={savingMetadata}
+                          className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                        />
+                      </label>
+                      <label className="text-xs font-medium text-slate-700">
+                        Deneme tarihi
+                        <input
+                          aria-label={`${examImport.title} deneme tarihi`}
+                          type="date"
+                          value={metadataDate}
+                          onChange={(event) => setMetadataDate(event.target.value)}
+                          disabled={savingMetadata}
+                          className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                        />
+                      </label>
+                    </div>
+                  ) : (
+                    <div>
+                      <p className="font-medium text-slate-900">{examImport.title}</p>
+                      <p className="text-sm text-slate-600">
+                        {new Date(`${examImport.examDate}T00:00:00`).toLocaleDateString('tr-TR')}
+                      </p>
+                    </div>
+                  )}
+                  {isEditing ? (
+                    <div className="flex gap-2">
+                      <button
+                        type="button"
+                        onClick={() => void saveMetadataEdit(examImport.importId)}
+                        disabled={savingMetadata || !metadataTitle.trim() || !metadataDate
+                          || (metadataTitle.trim() === examImport.title && metadataDate === examImport.examDate)}
+                        className="inline-flex items-center gap-2 rounded-lg bg-blue-700 px-3 py-2 text-sm font-semibold text-white disabled:opacity-50"
+                      >
+                        <Save className="h-4 w-4" /> Kaydet
+                      </button>
+                      <button
+                        type="button"
+                        onClick={cancelMetadataEdit}
+                        disabled={savingMetadata}
+                        className="inline-flex items-center gap-2 rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700"
+                      >
+                        <X className="h-4 w-4" /> İptal
+                      </button>
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => beginMetadataEdit(examImport)}
+                      disabled={editingImportId !== null}
+                      className="inline-flex items-center gap-2 self-start rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700 disabled:opacity-50 sm:self-auto"
+                    >
+                      <Pencil className="h-4 w-4" /> Düzenle
+                    </button>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </section>
 
       <form onSubmit={submitImportFile} className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5">
         <h2 className="flex items-center gap-2 font-semibold text-slate-900"><Upload className="h-4 w-4" /> Toplu deneme sonucu yükle</h2>
