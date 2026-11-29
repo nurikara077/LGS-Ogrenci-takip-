@@ -139,6 +139,7 @@ export interface ExamResultImportSummary {
 }
 
 export type ExamSubjectKey = 'turkish' | 'social' | 'religion' | 'english' | 'math' | 'science';
+export type ExamSocialSubjectVariant = 'socialStudies' | 'revolutionHistory';
 
 export type ExamSubjectScores = {
   correct: number;
@@ -151,6 +152,7 @@ export type ParsedExamExcelRow = {
   studentNumber: string;
   studentName: string;
   className?: string;
+  socialSubjectVariant?: ExamSocialSubjectVariant;
   subjects: Record<ExamSubjectKey, ExamSubjectScores>;
 };
 

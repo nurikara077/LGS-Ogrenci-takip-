@@ -1,6 +1,6 @@
 import type {Workbook as ExcelWorkbook, Worksheet} from 'exceljs';
-import type {ExamSubjectKey, ParsedExamExcelRow} from '../types';
-import {getExamSubjectKey} from './examResultSubjects';
+import type {ExamSocialSubjectVariant, ExamSubjectKey, ParsedExamExcelRow} from '../types';
+import {getExamSocialSubjectVariantFromLabel, getExamSubjectKey} from './examResultSubjects';
 
 const MAX_ROWS = 1000;
 const MAX_SHEET_ROWS = 5000;
@@ -9,7 +9,13 @@ const HEADER_SCAN_ROWS = 30;
 export const EXCEL_SUBJECT_KEYS: ExamSubjectKey[] = ['turkish', 'social', 'religion', 'english', 'math', 'science'];
 
 type HeaderRole = 'studentNumber' | 'studentName' | 'className';
-type SubjectColumns = Record<ExamSubjectKey, {correct?: number; incorrect?: number; combined?: number; questionCount?: number}>;
+type SubjectColumns = Record<ExamSubjectKey, {
+  correct?: number;
+  incorrect?: number;
+  combined?: number;
+  questionCount?: number;
+  socialSubjectVariant?: ExamSocialSubjectVariant;
+}>;
 
 type HeaderMap = {
   studentNumber: number;
@@ -323,6 +329,13 @@ function findHeader(worksheet: Worksheet): HeaderMap | undefined {
         // Prefer subject score columns over identity labels when a subject+kind is recognized.
         if (subjectKey && kind) {
           const current = subjects[subjectKey];
+          const socialSubjectVariant = subjectKey === 'social'
+            ? getExamSocialSubjectVariantFromLabel(subjectLabel)
+            : undefined;
+          if (socialSubjectVariant) {
+            if (current.socialSubjectVariant && current.socialSubjectVariant !== socialSubjectVariant) invalid = true;
+            current.socialSubjectVariant = socialSubjectVariant;
+          }
           if (kind === 'combined') {
             if (current.combined !== undefined || current.correct !== undefined || current.incorrect !== undefined) {
               invalid = true;
@@ -551,7 +564,16 @@ function parseWorksheet(worksheet: Worksheet, header: HeaderMap): ParsedExamExce
       const questionCount = columns.questionCount;
       subjects[key] = questionCount !== undefined ? {...score, questionCount} : score;
     }
-    rows.push({rowNumber, studentNumber, studentName, ...(className ? {className} : {}), subjects});
+    rows.push({
+      rowNumber,
+      studentNumber,
+      studentName,
+      ...(className ? {className} : {}),
+      ...(header.subjects.social.socialSubjectVariant
+        ? {socialSubjectVariant: header.subjects.social.socialSubjectVariant}
+        : {}),
+      subjects,
+    });
     if (rows.length > MAX_ROWS) {
       throw new ExamExcelParsingError('Excel’de izin verilen 1000 öğrenci sınırı aşılıyor.');
     }
@@ -812,6 +834,18 @@ export async function parseOkulistikExcelWithMapping(
     }
     const header = headerFromMapping(mapping);
     const normalizedHeader: HeaderMap = {...header, headerHeight: Math.max(1, Math.min(3, header.headerHeight || 1))};
+    const socialColumns = normalizedHeader.subjects.social;
+    const socialReferenceColumn = socialColumns.correct ?? socialColumns.combined ?? socialColumns.incorrect;
+    if (socialReferenceColumn !== undefined) {
+      socialColumns.socialSubjectVariant = getExamSocialSubjectVariantFromLabel(subjectLabelForMatch(
+        cellHeader(
+          worksheet,
+          normalizedHeader.headerRow - normalizedHeader.headerHeight + 1,
+          normalizedHeader.headerHeight,
+          socialReferenceColumn,
+        ),
+      ));
+    }
     return {
       rows: parseWorksheet(worksheet, normalizedHeader),
       ...detectExamMetadata(worksheet, normalizedHeader.headerRow),
