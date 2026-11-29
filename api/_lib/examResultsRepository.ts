@@ -158,6 +158,11 @@ function requiredText(value: unknown, label: string, maxLength: number): string 
   return value.trim();
 }
 
+function optionalText(value: unknown, label: string, maxLength: number): string | undefined {
+  if (value === undefined || value === null || (typeof value === 'string' && !value.trim())) return undefined;
+  return requiredText(value, label, maxLength);
+}
+
 function parseExamDate(value: unknown): string {
   if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) {
     throw new ExamResultsRequestError('Deneme tarihi geçerli olmalıdır.', 400);
@@ -167,6 +172,11 @@ function parseExamDate(value: unknown): string {
     throw new ExamResultsRequestError('Deneme tarihi geçerli olmalıdır.', 400);
   }
   return value;
+}
+
+function parseOptionalExamDate(value: unknown): string | undefined {
+  if (value === undefined || value === null || value === '') return undefined;
+  return parseExamDate(value);
 }
 
 function parseOptionalQuestionCount(value: unknown): number | undefined {
@@ -234,7 +244,7 @@ function parseExcelRows(value: unknown): ParsedExamExcelRow[] {
     }
     const studentNumber = requiredText(entry.studentNumber, 'Öğrenci numarası', 50);
     const studentName = requiredText(entry.studentName, 'Öğrenci adı-soyadı', 200);
-    const className = requiredText(entry.className, 'Sınıf', 100);
+    const className = optionalText(entry.className, 'Sınıf', 100);
     const normalizedNumber = studentNumber.toLocaleUpperCase('tr-TR');
     if (seenNumbers.has(normalizedNumber)) {
       throw new ExamResultsRequestError(`${studentNumber} öğrenci numarası Excel’de birden fazla kez bulunuyor.`, 400);
@@ -250,7 +260,13 @@ function parseExcelRows(value: unknown): ParsedExamExcelRow[] {
     for (const key of EXAM_SUBJECT_KEYS) {
       subjects[key] = normalizeScoreEntry(`${studentNumber} / ${key}`, entry.subjects[key], parseOptionalQuestionCount((entry.subjects[key] as Row | undefined)?.questionCount));
     }
-    return {rowNumber: rowNumber as number, studentNumber, studentName, className, subjects};
+    return {
+      rowNumber: rowNumber as number,
+      studentNumber,
+      studentName,
+      ...(className ? {className} : {}),
+      subjects,
+    };
   });
 }
 
@@ -476,8 +492,7 @@ function createExcelPreviewToken(claims: ExcelPreviewClaims): string {
 function decodeAndVerifyExcelPreviewToken(
   value: unknown,
   actor: SupabaseActor,
-  title: string,
-  examDate: string,
+  expectedMetadata?: {title: string; examDate: string},
 ): ExcelPreviewClaims {
   const token = requiredText(value, 'Excel önizlemesi', 32768);
   const parts = token.split('.');
@@ -501,8 +516,12 @@ function decodeAndVerifyExcelPreviewToken(
     || !UUID_PATTERN.test(claims.importId)
     || claims.organizationId !== actor.organizationId
     || claims.actorId !== actor.id
-    || claims.title !== title
-    || claims.examDate !== examDate
+    || typeof claims.title !== 'string'
+    || typeof claims.examDate !== 'string'
+    || (expectedMetadata !== undefined && (
+      claims.title !== expectedMetadata.title
+      || claims.examDate !== expectedMetadata.examDate
+    ))
     || typeof claims.contentHash !== 'string'
     || typeof claims.mappingHash !== 'string'
     || typeof claims.replayKey !== 'string'
@@ -523,7 +542,7 @@ function verifyExcelPreviewToken(
   examDate: string,
   rows: ParsedExamExcelRow[] | ExamResultExcelPreviewRow[],
 ): {importId: string; mappingHash: string; corrected: boolean} {
-  const claims = decodeAndVerifyExcelPreviewToken(value, actor, title, examDate);
+  const claims = decodeAndVerifyExcelPreviewToken(value, actor, {title, examDate});
   const expectedHash = claims.corrected
     ? canonicalExcelCorrectedPreviewHash(title, examDate, rows as ExamResultExcelPreviewRow[])
     : canonicalExcelContentHash(title, examDate, rows as ParsedExamExcelRow[]);
@@ -966,7 +985,7 @@ function buildExcelSavePayload(
       row.matchedStudentName = undefined;
     }
 
-    const studentLabel = `${row.studentNumber} ${row.studentName} · ${row.className}`.slice(0, 300);
+    const studentLabel = `${row.studentNumber} ${row.studentName}${row.className ? ` · ${row.className}` : ''}`.slice(0, 300);
     const databaseResultSubjects = EXAM_SUBJECT_KEYS.map((key) => {
       const subject = subjects.get(key);
       if (!subject) throw new Error('Excel subject mapping disappeared.');
@@ -1153,8 +1172,8 @@ export async function previewExamResultExcel(
 ): Promise<ExamResultExcelPreview> {
   requireStagingPreview();
   const actor = await requireSupabaseAdminActor(sessionUserId);
-  const title = requiredText(input.title, 'Deneme adı', 120);
-  const examDate = parseExamDate(input.examDate);
+  const title = optionalText(input.title, 'Deneme adı', 120) ?? '';
+  const examDate = parseOptionalExamDate(input.examDate) ?? '';
   const rows = parseExcelRows(input.rows);
   const [students, activeSubjects] = await Promise.all([
     activeOrganizationStudents(actor.organizationId),
@@ -1186,6 +1205,7 @@ export async function previewExamResultExcel(
     rows: previewRows,
     ...counts,
     subjectQuestionCounts: subjectQuestionCountsFromRows(previewRows),
+    corrected: false,
   };
 }
 
@@ -1195,9 +1215,9 @@ export async function revalidateExamResultExcelPreview(
 ): Promise<ExamResultExcelPreview> {
   requireStagingPreview();
   const actor = await requireSupabaseAdminActor(sessionUserId);
-  const title = requiredText(input.title, 'Deneme adı', 120);
-  const examDate = parseExamDate(input.examDate);
-  const claims = decodeAndVerifyExcelPreviewToken(input.previewToken, actor, title, examDate);
+  const title = optionalText(input.title, 'Deneme adı', 120) ?? '';
+  const examDate = parseOptionalExamDate(input.examDate) ?? '';
+  const claims = decodeAndVerifyExcelPreviewToken(input.previewToken, actor);
   const rows = parseEditableExcelPreviewRows(input.rows)
     .map((row) => applyDefaultQuestionCounts(row));
   const [students, activeSubjects] = await Promise.all([
@@ -1205,17 +1225,18 @@ export async function revalidateExamResultExcelPreview(
     activeOrganizationSubjects(actor.organizationId),
   ]);
   const mappedSubjects = mapExcelSubjectKeys(activeSubjects);
+  let originalParsedRows: ParsedExamExcelRow[] | undefined;
   let originalRows: ExamResultExcelPreviewRow[];
   if (claims.corrected) {
     originalRows = parseEditableExcelPreviewRows(input.originalRows)
       .map((row) => applyDefaultQuestionCounts(row));
-    if (claims.contentHash !== canonicalExcelCorrectedPreviewHash(title, examDate, originalRows)
+    if (claims.contentHash !== canonicalExcelCorrectedPreviewHash(claims.title, claims.examDate, originalRows)
       || claims.mappingHash !== excelMappingHash(originalRows, mappedSubjects)) {
       throw new ExamResultsRequestError('Orijinal Excel önizlemesi imzalı içerikle eşleşmiyor.', 409);
     }
   } else {
-    const originalParsedRows = parseExcelRows(input.originalRows);
-    if (claims.contentHash !== canonicalExcelContentHash(title, examDate, originalParsedRows)) {
+    originalParsedRows = parseExcelRows(input.originalRows);
+    if (claims.contentHash !== canonicalExcelContentHash(claims.title, claims.examDate, originalParsedRows)) {
       throw new ExamResultsRequestError('Orijinal Excel satırları imzalı önizlemeyle eşleşmiyor.', 409);
     }
     originalRows = prepareExcelRows(originalParsedRows, students, mappedSubjects).previewRows;
@@ -1241,12 +1262,29 @@ export async function revalidateExamResultExcelPreview(
     if ((manuallyCorrected || row.excluded) && !correctionReason?.trim()) {
       throw new ExamResultsRequestError(`${row.studentNumber} satırı için düzeltme nedeni zorunludur.`, 400);
     }
+    const {manuallyCorrected: _manual, correctedFields: _fields, correctionReason: _reason, ...result} = row;
     return {
-      ...row,
+      ...result,
       ...(manuallyCorrected ? {manuallyCorrected: true, correctedFields} : {}),
       ...(correctionReason ? {correctionReason} : {}),
     };
   });
+  // Rebind unchanged source rows without converting them to manual corrections.
+  if (originalParsedRows && auditedRows.every((row) => !row.manuallyCorrected && !row.excluded)) {
+    buildExcelSavePayload(originalRows, students, mappedSubjects, actor.id);
+    return {
+      previewToken: createExcelPreviewToken({
+        ...claims,
+        title,
+        examDate,
+        contentHash: canonicalExcelContentHash(title, examDate, originalParsedRows),
+      }),
+      rows: originalRows,
+      ...excelPreviewCounts(originalRows),
+      subjectQuestionCounts: subjectQuestionCountsFromRows(originalRows),
+      corrected: false,
+    };
+  }
   const prepared = buildExcelSavePayload(auditedRows, students, mappedSubjects, actor.id, true);
   const correctedClaims: ExcelPreviewClaims = {
     importId: claims.importId,
@@ -1268,6 +1306,7 @@ export async function revalidateExamResultExcelPreview(
     pendingCount: prepared.pendingCount,
     excludedCount: prepared.excludedCount,
     subjectQuestionCounts: subjectQuestionCountsFromRows(prepared.previewRows),
+    corrected: true,
   };
 }
 
@@ -1279,7 +1318,7 @@ export async function processExamResultExcel(
   const actor = await requireSupabaseAdminActor(sessionUserId);
   const title = requiredText(input.title, 'Deneme adı', 120);
   const examDate = parseExamDate(input.examDate);
-  const claims = decodeAndVerifyExcelPreviewToken(input.previewToken, actor, title, examDate);
+  const claims = decodeAndVerifyExcelPreviewToken(input.previewToken, actor, {title, examDate});
 
   let previewRows: ExamResultExcelPreviewRow[];
   if (claims.corrected) {

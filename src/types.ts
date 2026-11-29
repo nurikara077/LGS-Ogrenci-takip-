@@ -150,7 +150,7 @@ export type ParsedExamExcelRow = {
   rowNumber: number;
   studentNumber: string;
   studentName: string;
-  className: string;
+  className?: string;
   subjects: Record<ExamSubjectKey, ExamSubjectScores>;
 };
 
@@ -176,6 +176,7 @@ export type ExamResultExcelPreview = {
   pendingCount: number;
   excludedCount?: number;
   subjectQuestionCounts?: Partial<Record<ExamSubjectKey, number>>;
+  corrected?: boolean;
 };
 
 export type ExamResultPdfPreviewSubject = {

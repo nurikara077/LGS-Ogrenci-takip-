@@ -14,7 +14,7 @@ type SubjectColumns = Record<ExamSubjectKey, {correct?: number; incorrect?: numb
 type HeaderMap = {
   studentNumber: number;
   studentName: number;
-  className: number;
+  className?: number;
   subjects: SubjectColumns;
   headerRow: number;
   headerHeight: number;
@@ -117,10 +117,15 @@ function rawCellHeaderText(worksheet: Worksheet, startRow: number, height: numbe
 
 function subjectLabelForMatch(header: string): string {
   const tokens = header.split(' ').filter(Boolean);
-  const filtered = tokens.filter((token) => {
+  const isDkabAbbreviation = tokens.slice(0, 4).join(' ') === 'd k a b';
+  const filtered = tokens.filter((token, index) => {
     if (/^\d+$/.test(token)) return false;
     if (/^\(\d+\)$/.test(token) || /^\[\d+\]$/.test(token)) return false;
-    return !['dogru', 'dog', 'd', 'yanlis', 'yanl', 'y', 'dy', 'net', 'puan', 'soru', 'correct', 'incorrect', 'true', 'false'].includes(token);
+    if (isDkabAbbreviation && token === 'd' && index === 0) return true;
+    return ![
+      'dogru', 'dog', 'yanlis', 'yanl', 'd', 'y', 'dy', 'net', 'puan', 'soru', 'sayisi', 'sayi', 'adet',
+      'correct', 'incorrect', 'wrong', 'right', 'count', 'true', 'false',
+    ].includes(token);
   });
   return filtered.join(' ').trim();
 }
@@ -174,7 +179,7 @@ function parseDetectedExamDate(value: unknown): string | undefined {
 
 function detectExamMetadata(worksheet: Worksheet, headerRow: number): {detectedExamName?: string; detectedExamDate?: string} {
   const maxRow = Math.max(1, headerRow - 1);
-  const maxColumn = Math.min(worksheet.columnCount || 30, 30);
+  const maxColumn = Math.min(worksheet.columnCount || 30, MAX_SHEET_COLUMNS);
   let detectedExamName: string | undefined;
   let detectedExamDate: string | undefined;
 
@@ -189,20 +194,28 @@ function detectExamMetadata(worksheet: Worksheet, headerRow: number): {detectedE
           && !/tarihi?/.test(normalized);
         if (isExamNameLabel) {
           const inline = text.replace(/^\s*(?:Sınav\s*Adı|Deneme\s*Adı|Deneme\s*Sınavı|Deneme|Sınav)\s*[:=\-–]\s*/iu, '').trim();
+          const adjacentValues = Array.from({length: 5}, (_, index) => column + index + 1)
+            .map((next) => scalarText(rawCellValue(worksheet, row, next)).replace(/\s+/g, ' ').trim())
+            .filter((value) => value
+              && !/^(?:sinav adi|deneme adi|sinav tarihi|deneme tarihi|tarih)$/u.test(normalizeHeader(value)));
           const candidate = (inline && inline !== text ? inline : '').trim()
-            || [column + 1, column + 2, column + 3].map((next) => scalarText(rawCellValue(worksheet, row, next)).trim()).find(Boolean)
+            || adjacentValues.find((value) => value.length <= 120 && !parseDetectedExamDate(value))
             || '';
           if (candidate && candidate.length <= 120) detectedExamName = candidate.replace(/\s+/g, ' ').trim();
         }
       }
 
       if (!detectedExamDate) {
-        const isDateLabel = /(^|[^a-z0-9])(sinav tarihi|deneme tarihi|tarih)([^a-z0-9]|$)/.test(normalized);
+        const isDateLabel = /^(?:sinav tarihi|deneme tarihi|tarih)(?:\s*[:=\-–]|$)/.test(normalized);
         if (isDateLabel) {
           const inline = text.replace(/^\s*(?:Sınav\s*Tarihi|Deneme\s*Tarihi|Tarih)\s*[:=\-–]\s*/iu, '').trim();
           const candidates: unknown[] = [];
           if (inline && inline !== text) candidates.push(inline);
-          for (const next of [column + 1, column + 2, column + 3]) candidates.push(rawCellValue(worksheet, row, next));
+          for (let offset = 1; offset <= 5; offset += 1) {
+            const adjacent = rawCellValue(worksheet, row, column + offset);
+            if (/\btarih(?:i)?\b/.test(normalizedLabelText(scalarText(adjacent)))) break;
+            candidates.push(adjacent);
+          }
           for (const candidate of candidates) {
             const parsed = parseDetectedExamDate(candidate);
             if (parsed) {
@@ -223,7 +236,7 @@ function detectExamMetadata(worksheet: Worksheet, headerRow: number): {detectedE
 
 function detectQuestionCountFromHeader(header: string): number | undefined {
   // Explicit patterns only (no guessing): "Türkçe (20)", "Türkçe [10]", "Matematik - 20 Soru"
-  const paren = /\((\d{1,3})\)/.exec(header);
+  const paren = /\((\d{1,3})\)/u.exec(header);
   if (paren) {
     const value = Number(paren[1]);
     return value > 0 && value <= 200 ? value : undefined;
@@ -233,7 +246,7 @@ function detectQuestionCountFromHeader(header: string): number | undefined {
     const value = Number(bracket[1]);
     return value > 0 && value <= 200 ? value : undefined;
   }
-  const suffix = /\b(\d{1,3})\s*soru\b/.exec(header);
+  const suffix = /\b(\d{1,3})\s*soru\b/iu.exec(header);
   if (suffix) {
     const value = Number(suffix[1]);
     return value > 0 && value <= 200 ? value : undefined;
@@ -244,11 +257,12 @@ function detectQuestionCountFromHeader(header: string): number | undefined {
 function headerRole(value: string): HeaderRole | undefined {
   if (/(?:^|\s)(?:ogrenci|ogr)\s*(?:no|numara|numarasi)(?:\s|$)/.test(value)
     || /(?:^|\s)okul\s*(?:no|numara|numarasi)(?:\s|$)/.test(value)
-    || /^(?:numara|numarasi)$/.test(value)
-    || /(?:^|\s)no(?:\s|$)/.test(value)
-    || /(?:^|\s)student\s*(?:no|number|id)(?:\s|$)/.test(value)) return 'studentNumber';
-  if (/(?:ogrenci\s*)?(?:adi\s*soyadi|ad\s*soyad|isim\s*soyisim)(?:\s|$)/.test(value)
-    || /(?:^|\s)ogrenci\s*(?:adi|ismi)(?:\s|$)/.test(value)
+    || /^(?:num|numara|numarasi)$/.test(value)
+    || /(?:^|\s)(?:no|num)(?:\s|$)/.test(value)
+    || /(?:^|\s)student\s*(?:no|number|id)(?:\s|$)/.test(value)
+    || /(?:^|\s)school\s*(?:no|number|id)(?:\s|$)/.test(value)) return 'studentNumber';
+  if (/(?:ogrenci|ogr\s*)?(?:adi\s*soyadi|ad\s*soyad|isim\s*soyisim)(?:\s|$)/.test(value)
+    || /(?:^|\s)(?:ogrenci|ogr)\s*(?:adi|ismi)(?:\s|$)/.test(value)
     || /^(?:ogrenci|student)$/.test(value)
     || /(?:^|\s)(?:full\s*)?name(?:\s|$)/.test(value)
     || /student\s*name/.test(value)) return 'studentName';
@@ -258,8 +272,15 @@ function headerRole(value: string): HeaderRole | undefined {
 
 function scoreKind(value: string): 'correct' | 'incorrect' | 'combined' | undefined {
   const tokens = value.split(' ').filter(Boolean);
-  const correct = tokens.some((token) => ['dogru', 'dog', 'd', 'correct', 'true'].includes(token));
-  const incorrect = tokens.some((token) => ['yanlis', 'yanl', 'y', 'incorrect', 'false'].includes(token));
+  const explicitCorrect = tokens.some((token) => ['dogru', 'dog', 'correct', 'right', 'true'].includes(token));
+  const explicitIncorrect = tokens.some((token) => ['yanlis', 'yanl', 'incorrect', 'wrong', 'false'].includes(token));
+  if (explicitCorrect || explicitIncorrect) {
+    if (explicitCorrect && explicitIncorrect) return 'combined';
+    return explicitCorrect ? 'correct' : 'incorrect';
+  }
+  const abbreviatedTokens = tokens.slice(0, 4).join(' ') === 'd k a b' ? tokens.slice(1) : tokens;
+  const correct = abbreviatedTokens.includes('d');
+  const incorrect = abbreviatedTokens.includes('y');
   if (correct && incorrect) return 'combined';
   if (correct) return 'correct';
   if (incorrect) return 'incorrect';
@@ -338,9 +359,15 @@ function findHeader(worksheet: Worksheet): HeaderMap | undefined {
         return columns.combined !== undefined
           || (columns.correct !== undefined && columns.incorrect !== undefined);
       });
-      if (!invalid && studentNumber !== undefined && studentName !== undefined && className !== undefined
-        && hasAllSubjectPairs) {
-        return {studentNumber, studentName, className, subjects, headerRow: startRow + height - 1, headerHeight: height};
+      if (!invalid && studentNumber !== undefined && studentName !== undefined && hasAllSubjectPairs) {
+        return {
+          studentNumber,
+          studentName,
+          ...(className !== undefined ? {className} : {}),
+          subjects,
+          headerRow: startRow + height - 1,
+          headerHeight: height,
+        };
       }
     }
   }
@@ -398,6 +425,7 @@ function readCombinedScore(value: unknown, label: string, rowNumber: number): {c
 
 function rowHasData(worksheet: Worksheet, row: number, header: HeaderMap): boolean {
   const identity = [header.studentNumber, header.studentName, header.className]
+    .filter((column): column is number => column !== undefined)
     .some((column) => scalarText(cellValue(worksheet, row, column)) !== '');
   const scores = EXCEL_SUBJECT_KEYS.some((key) => {
     const columns = header.subjects[key];
@@ -407,13 +435,81 @@ function rowHasData(worksheet: Worksheet, row: number, header: HeaderMap): boole
   return identity || scores;
 }
 
-const SUMMARY_ROW_LABELS = new Set(['en yuksek', 'ortalama', 'en dusuk']);
+const SUMMARY_ROW_LABELS = new Set([
+  'en yuksek',
+  'en dusuk',
+  'ortalama',
+  'genel ortalama',
+  'toplam',
+  'genel toplam',
+  'istatistik',
+  'istatistikler',
+  'standart sapma',
+  'minimum',
+  'maksimum',
+]);
+
+function isSummaryLabel(value: string): boolean {
+  const normalized = normalizedLabelText(value)
+    .replace(/[^\p{L}\p{N}]+/gu, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  return SUMMARY_ROW_LABELS.has(normalized)
+    || /(?:^|\s)(?:ortalama|toplam|istatistik(?:ler)?|en yuksek|en dusuk|standart sapma|min(?:imum)?|max(?:imum)?)(?:\s|$)/.test(normalized);
+}
 
 function isSummaryRow(worksheet: Worksheet, row: number, header: HeaderMap): boolean {
-  const studentNumber = scalarText(cellValue(worksheet, row, header.studentNumber));
-  const className = scalarText(cellValue(worksheet, row, header.className));
-  const studentName = normalizedLabelText(scalarText(cellValue(worksheet, row, header.studentName)));
-  return !studentNumber && !className && SUMMARY_ROW_LABELS.has(studentName);
+  const identity = [
+    header.studentNumber,
+    header.studentName,
+    header.className,
+  ].filter((column): column is number => column !== undefined)
+    .map((column) => scalarText(cellValue(worksheet, row, column)).trim());
+  return identity.some(isSummaryLabel) || identity.every((value) => !value);
+}
+
+const IGNORABLE_EXTRA_HEADER_TOKENS = new Set([
+  'b',
+  'bos',
+  'basari',
+  'dogru',
+  'dusuk',
+  'd',
+  'geldigi',
+  'giris',
+  'gr',
+  'grup',
+  'h',
+  'hatali',
+  'istatistik',
+  'istatistikler',
+  'kb',
+  'kisaltmalar',
+  'kurum',
+  'maksimum',
+  'minimum',
+  'n',
+  'net',
+  'okul',
+  'ortalama',
+  'p',
+  'puan',
+  'puanlari',
+  'sapma',
+  'sira',
+  'standart',
+  'toplam',
+  'bolge',
+  'y',
+  'yuksek',
+  'yanlis',
+]);
+
+function isIgnorableExtraHeader(value: string): boolean {
+  const tokens = normalizeHeader(value).split(' ').filter((token) => !/^\d+$/.test(token));
+  if (!tokens.length) return true;
+  return tokens.some((token) => IGNORABLE_EXTRA_HEADER_TOKENS.has(token)
+    || ['lgs', 'say', 'sayisal', 'soz', 'sozel'].includes(token));
 }
 
 function parseWorksheet(worksheet: Worksheet, header: HeaderMap): ParsedExamExcelRow[] {
@@ -427,7 +523,12 @@ function parseWorksheet(worksheet: Worksheet, header: HeaderMap): ParsedExamExce
     if (isSummaryRow(worksheet, rowNumber, header)) continue;
     const studentNumber = studentNumberText(worksheet, rowNumber, header.studentNumber);
     const studentName = requiredCellText(cellValue(worksheet, rowNumber, header.studentName), 'ad-soyad', rowNumber);
-    const className = requiredCellText(cellValue(worksheet, rowNumber, header.className), 'sınıf', rowNumber);
+    const className = header.className === undefined
+      ? undefined
+      : scalarText(cellValue(worksheet, rowNumber, header.className)).trim().replace(/\s+/g, ' ') || undefined;
+    if (className && className.length > 100) {
+      throw new ExamExcelParsingError(`${rowNumber}. satırdaki sınıf alanı okunamadı; kayıt inceleme gerektiriyor.`);
+    }
     const subjects = {} as ParsedExamExcelRow['subjects'];
 
     for (const key of EXCEL_SUBJECT_KEYS) {
@@ -450,7 +551,7 @@ function parseWorksheet(worksheet: Worksheet, header: HeaderMap): ParsedExamExce
       const questionCount = columns.questionCount;
       subjects[key] = questionCount !== undefined ? {...score, questionCount} : score;
     }
-    rows.push({rowNumber, studentNumber, studentName, className, subjects});
+    rows.push({rowNumber, studentNumber, studentName, ...(className ? {className} : {}), subjects});
     if (rows.length > MAX_ROWS) {
       throw new ExamExcelParsingError('Excel’de izin verilen 1000 öğrenci sınırı aşılıyor.');
     }
@@ -513,17 +614,18 @@ async function normalizeSpreadsheetXmlPrefixes(data: ArrayBuffer): Promise<Array
   return changed ? archive.generateAsync({type: 'arraybuffer'}) : data;
 }
 
-async function loadWorkbook(data: ArrayBuffer): Promise<ExcelWorkbook> {
-  const {Workbook} = await import('exceljs');
+// Validation and parsing must accept the same OpenXML variants.
+export async function loadExamExcelWorkbook(data: ArrayBuffer): Promise<ExcelWorkbook> {
+  const {default: ExcelJS} = await import('exceljs');
   try {
-    const workbook = new Workbook();
+    const workbook = new ExcelJS.Workbook();
     await workbook.xlsx.load(data);
     return workbook;
   } catch {
     try {
       const normalized = await normalizeSpreadsheetXmlPrefixes(data);
       if (normalized === data) throw new Error('No supported SpreadsheetML prefix was found.');
-      const workbook = new Workbook();
+      const workbook = new ExcelJS.Workbook();
       await workbook.xlsx.load(normalized);
       return workbook;
     } catch {
@@ -574,8 +676,8 @@ function suggestedMappingFromHeader(sheetName: string, worksheet: Worksheet, hea
 }
 
 function headerFromMapping(mapping: ExamExcelMapping): HeaderMap {
-  if (!mapping.studentNumberColumn || !mapping.studentNameColumn || !mapping.classNameColumn) {
-    throw new ExamExcelParsingError('Excel sütun eşleştirmesi eksik: öğrenci numarası, ad-soyad ve sınıf alanları seçilmelidir.');
+  if (!mapping.studentNumberColumn || !mapping.studentNameColumn) {
+    throw new ExamExcelParsingError('Excel sütun eşleştirmesi eksik: öğrenci numarası ve ad-soyad alanları seçilmelidir.');
   }
   const subjects = emptySubjectColumns();
   for (const key of EXCEL_SUBJECT_KEYS) {
@@ -596,7 +698,7 @@ function headerFromMapping(mapping: ExamExcelMapping): HeaderMap {
   const allCols = [
     mapping.studentNumberColumn,
     mapping.studentNameColumn,
-    mapping.classNameColumn,
+    ...(mapping.classNameColumn !== undefined ? [mapping.classNameColumn] : []),
     ...EXCEL_SUBJECT_KEYS.flatMap((key) => {
       const s = subjects[key];
       return [s.correct, s.incorrect, s.combined].filter((v): v is number => typeof v === 'number');
@@ -608,7 +710,7 @@ function headerFromMapping(mapping: ExamExcelMapping): HeaderMap {
   return {
     studentNumber: mapping.studentNumberColumn,
     studentName: mapping.studentNameColumn,
-    className: mapping.classNameColumn,
+    ...(mapping.classNameColumn !== undefined ? {className: mapping.classNameColumn} : {}),
     subjects,
     headerRow: mapping.headerRow,
     headerHeight: mapping.headerHeight || 1,
@@ -617,7 +719,7 @@ function headerFromMapping(mapping: ExamExcelMapping): HeaderMap {
 
 export async function analyzeOkulistikExcel(data: ArrayBuffer): Promise<ExamExcelAnalysis> {
   try {
-    const workbook = await loadWorkbook(data);
+    const workbook = await loadExamExcelWorkbook(data);
     const visibleSheets = workbook.worksheets.filter((w) => w.state === 'visible');
     const issues: string[] = [];
     const sheets: ExamExcelSheetAnalysis[] = visibleSheets.map((worksheet) => {
@@ -669,7 +771,7 @@ export async function analyzeOkulistikExcel(data: ArrayBuffer): Promise<ExamExce
       let extraHeaderCount = 0;
       for (let column = 1; column <= Math.min(worksheet.columnCount || 0, MAX_SHEET_COLUMNS); column += 1) {
         const label = cellHeader(worksheet, header.headerRow - header.headerHeight + 1, header.headerHeight, column);
-        if (label && !mappedColumns.has(column)) extraHeaderCount += 1;
+        if (label && !mappedColumns.has(column) && !isIgnorableExtraHeader(label)) extraHeaderCount += 1;
       }
       if (extraHeaderCount > 0) {
         warnings.push('Algılanmayan ek sütunlar bulundu; bu alanlar içe aktarımın dışında kalır ve gerekirse inceleme gerektirir.');
@@ -701,7 +803,7 @@ export async function parseOkulistikExcelWithMapping(
   mapping: ExamExcelMapping,
 ): Promise<ParsedOkulistikExcelResult> {
   try {
-    const workbook = await loadWorkbook(data);
+    const workbook = await loadExamExcelWorkbook(data);
     const worksheet = workbook.worksheets.find((w) => w.name === mapping.sheetName && w.state === 'visible')
       || workbook.getWorksheet(mapping.sheetName);
     if (!worksheet) throw new ExamExcelParsingError('Seçilen Excel sayfası bulunamadı.');
@@ -723,7 +825,7 @@ export async function parseOkulistikExcelWithMapping(
 
 export async function parseOkulistikExcel(data: ArrayBuffer): Promise<ParsedOkulistikExcelResult> {
   try {
-    const workbook = await loadWorkbook(data);
+    const workbook = await loadExamExcelWorkbook(data);
     const matchingWorksheets = workbook.worksheets.flatMap((worksheet) => {
       if (worksheet.state !== 'visible') return [];
       const header = findHeader(worksheet);
@@ -732,7 +834,7 @@ export async function parseOkulistikExcel(data: ArrayBuffer): Promise<ParsedOkul
     if (matchingWorksheets.length !== 1) {
       throw new ExamExcelParsingError(matchingWorksheets.length
         ? 'Birden fazla Excel sayfasında sonuç tablosu bulundu; hangi tablonun kullanılacağı belirsiz.'
-        : 'Excel biçimi desteklenmiyor. Öğrenci numarası, ad-soyad, sınıf ve altı dersin Doğru/Yanlış başlıklarını içeren OKULİSTİK HBS dosyası kullanın.');
+        : 'Excel biçimi desteklenmiyor. Öğrenci numarası, ad-soyad ve altı dersin Doğru/Yanlış başlıklarını içeren bir sonuç dosyası kullanın.');
     }
     const {worksheet, header} = matchingWorksheets[0];
     return {
