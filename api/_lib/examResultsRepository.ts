@@ -105,6 +105,14 @@ export type ExamResultImportSummary = {
   pendingCount: number;
 };
 
+export type ExamResultImportMetadata = {
+  importId: string;
+  title: string;
+  examDate: string;
+  uploadedAt?: string;
+  registeredStudentCount?: number;
+};
+
 export type ExamResultReviewRow = {
   id: string;
   importId: string;
@@ -1448,6 +1456,126 @@ export async function processExamResultExcel(
     previewReplayKey: claims.replayKey,
     previewExpiresAt: claims.expiresAt,
   });
+}
+
+export async function listExamResultImports(
+  sessionUserId: string,
+): Promise<ExamResultImportMetadata[]> {
+  requireStagingPreview();
+  const actor = await requireSupabaseAdminActor(sessionUserId);
+  const imports: Array<ExamResultImportMetadata & {uploadedAt: string}> = [];
+
+  for (let offset = 0; ; offset += 500) {
+    const {data, error} = await getSupabaseServerClient()
+      .from('exam_result_imports')
+      .select('id,organization_id,title,exam_date,created_at')
+      .eq('organization_id', actor.organizationId)
+      .order('exam_date', {ascending: false})
+      .order('created_at', {ascending: false})
+      .range(offset, offset + 499);
+
+    if (error) throw new Error('Exam result imports read failed.');
+    if (!Array.isArray(data)) throw new Error('Supabase returned an invalid exam result import list.');
+
+    for (const value of data) {
+      if (!isRecord(value)
+        || typeof value.id !== 'string'
+        || value.organization_id !== actor.organizationId
+        || typeof value.title !== 'string'
+        || typeof value.exam_date !== 'string'
+        || typeof value.created_at !== 'string') {
+        throw new Error('Supabase returned invalid exam result import metadata.');
+      }
+      imports.push({
+        importId: value.id,
+        title: value.title,
+        examDate: value.exam_date,
+        uploadedAt: value.created_at,
+        registeredStudentCount: 0,
+      });
+    }
+
+    if (data.length < 500) break;
+  }
+
+  const studentCounts = new Map<string, number>();
+  const importIds = imports.map((examImport) => examImport.importId);
+  for (let importOffset = 0; importOffset < importIds.length; importOffset += 500) {
+    const batch = importIds.slice(importOffset, importOffset + 500);
+    for (let offset = 0; ; offset += 1000) {
+      const {data, error} = await getSupabaseServerClient()
+        .from('student_exam_results')
+        .select('import_id,organization_id')
+        .eq('organization_id', actor.organizationId)
+        .in('import_id', batch)
+        .range(offset, offset + 999);
+
+      if (error) throw new Error('Exam result import student counts read failed.');
+      if (!Array.isArray(data)) throw new Error('Supabase returned invalid exam result import student counts.');
+      for (const value of data) {
+        if (!isRecord(value)
+          || value.organization_id !== actor.organizationId
+          || typeof value.import_id !== 'string'
+          || !batch.includes(value.import_id)) {
+          throw new Error('Supabase returned invalid exam result import student count row.');
+        }
+        studentCounts.set(value.import_id, (studentCounts.get(value.import_id) ?? 0) + 1);
+      }
+      if (data.length < 1000) break;
+    }
+  }
+
+  return imports.map((examImport) => ({
+    ...examImport,
+    registeredStudentCount: studentCounts.get(examImport.importId) ?? 0,
+  }));
+}
+
+export async function updateExamResultImportMetadata(
+  sessionUserId: string,
+  input: {importId: unknown; title: unknown; examDate: unknown},
+): Promise<ExamResultImportMetadata> {
+  requireStagingPreview();
+  const actor = await requireSupabaseAdminActor(sessionUserId);
+  const importId = requiredText(input.importId, 'Deneme', 36);
+  if (!UUID_PATTERN.test(importId)) {
+    throw new ExamResultsRequestError('Deneme seçimi geçersiz.', 400);
+  }
+  const title = requiredText(input.title, 'Deneme adı', 120);
+  const examDate = parseExamDate(input.examDate);
+  const {data, error} = await getSupabaseServerClient().rpc('update_exam_result_import_metadata', {
+    p_import_id: importId,
+    p_organization_id: actor.organizationId,
+    p_actor_id: actor.id,
+    p_title: title,
+    p_exam_date: examDate,
+  });
+
+  if (error) {
+    const code = isRecord(error) ? error.code : undefined;
+    if (code === 'P0002') {
+      throw new ExamResultsRequestError('Deneme kuruma ait değil veya bulunamadı.', 404);
+    }
+    if (code === '42501') {
+      throw new ExamResultsRequestError('Bu işlem için kurum yöneticisi yetkisi gerekir.', 403);
+    }
+    if (code === '23505') {
+      throw new ExamResultsRequestError('Bu öğrenci için aynı ad ve tarihte bir deneme zaten kayıtlı.', 409);
+    }
+    if (code === '22023') {
+      throw new ExamResultsRequestError('Deneme bilgileri geçerli değil.', 400);
+    }
+    console.error('EXAM_RESULT_METADATA_UPDATE_FAILED', {code});
+    throw new ExamResultsRequestError('Deneme bilgileri güncellenemedi.', 502);
+  }
+
+  if (!isRecord(data)
+    || data.importId !== importId
+    || data.title !== title
+    || data.examDate !== examDate) {
+    throw new Error('Supabase returned invalid updated exam result metadata.');
+  }
+  return {importId, title, examDate};
 }
 
 export async function listStudentExamResults(

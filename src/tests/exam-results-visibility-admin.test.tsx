@@ -11,6 +11,7 @@ vi.mock('../hooks/useExamResultsFeatureStatus', () => ({
 }));
 
 import {InstituteDashboard} from '../components/admin/InstituteDashboard';
+import {AdminExamResultsView} from '../components/admin/AdminExamResultsView';
 
 describe('admin exam results tile visibility', () => {
   beforeEach(() => {
@@ -43,5 +44,17 @@ describe('admin exam results tile visibility', () => {
     featureState.enabled = true;
     const html = renderToStaticMarkup(<InstituteDashboard onNavigateTab={() => undefined} />);
     expect(html).toContain('Deneme Sonuçları');
+  });
+
+  it.each(['TEACHER', 'STUDENT'] as const)('does not render metadata edit controls for %s', (role) => {
+    appState.value = {
+      ...appState.value,
+      currentUser: {id: `${role.toLowerCase()}-1`, fullName: role, role, organizationId: 'org-1'},
+    };
+
+    const html = renderToStaticMarkup(<AdminExamResultsView />);
+
+    expect(html).toBe('');
+    expect(html).not.toContain('Düzenle');
   });
 });

@@ -6,6 +6,7 @@ import {
   ExamResultsRequestError,
   getStudentExamResultRankings,
   isExamResultsFeatureEnabled,
+  listExamResultImports,
   listExamResultReviewRows,
   listStudentExamResults,
   previewExamResultExcel,
@@ -14,6 +15,7 @@ import {
   processExamResultPdf,
   revalidateExamResultExcelPreview,
   revalidateExamResultPdfPreview,
+  updateExamResultImportMetadata,
 } from './_lib/examResultsRepository.js';
 
 type VercelRequest = {
@@ -60,6 +62,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         if (req.query?.action === 'status') {
           return res.status(200).json({success: true, data: {enabled: isExamResultsFeatureEnabled()}});
         }
+        if (req.query?.action === 'imports') {
+          const imports = await listExamResultImports(sessionId);
+          return res.status(200).json({success: true, data: imports});
+        }
         if (req.query?.action === 'review') {
           const reviewRows = await listExamResultReviewRows(sessionId);
           return res.status(200).json({success: true, data: reviewRows});
@@ -87,6 +93,14 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         if (body.action === 'request-upload') {
           const upload = await createExamResultUpload(sessionId);
           return res.status(201).json({success: true, data: upload});
+        }
+        if (body.action === 'update-metadata') {
+          const metadata = await updateExamResultImportMetadata(sessionId, {
+            importId: body.importId,
+            title: body.title,
+            examDate: body.examDate,
+          });
+          return res.status(200).json({success: true, data: metadata});
         }
         if (body.action === 'process') {
           const result = await processExamResultPdf(sessionId, {

@@ -138,6 +138,14 @@ export interface ExamResultImportSummary {
   pendingCount: number;
 }
 
+export interface ExamResultImportMetadata {
+  importId: string;
+  title: string;
+  examDate: string;
+  uploadedAt?: string;
+  registeredStudentCount?: number;
+}
+
 export type ExamSubjectKey = 'turkish' | 'social' | 'religion' | 'english' | 'math' | 'science';
 export type ExamSocialSubjectVariant = 'socialStudies' | 'revolutionHistory';
 

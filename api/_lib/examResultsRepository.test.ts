@@ -51,6 +51,7 @@ import {
   approveExamResultImportRow,
   createExamResultUpload,
   getStudentExamResultRankings,
+  listExamResultImports,
   listExamResultReviewRows,
   listStudentExamResults,
   previewExamResultExcel,
@@ -59,11 +60,14 @@ import {
   processExamResultPdf,
   revalidateExamResultExcelPreview,
   revalidateExamResultPdfPreview,
+  updateExamResultImportMetadata,
 } from './examResultsRepository.js';
 
 type MockQuery = {
   filters: Array<[string, unknown, 'eq' | 'in']>;
   table: string;
+  start: number;
+  end: number;
 };
 
 function mockSupabase(rows: Record<string, unknown>[], queries: MockQuery[] = []) {
@@ -78,7 +82,7 @@ function mockSupabase(rows: Record<string, unknown>[], queries: MockQuery[] = []
     error: null,
   }));
   const from = vi.fn((table: string) => {
-    const query: MockQuery = {table, filters: []};
+    const query: MockQuery = {table, filters: [], start: 0, end: Number.MAX_SAFE_INTEGER};
     queries.push(query);
     const matches = (row: Record<string, unknown>) => query.filters.every(([column, value, operator]) =>
       operator === 'eq' ? row[column] === value : Array.isArray(value) && value.includes(row[column]));
@@ -94,6 +98,11 @@ function mockSupabase(rows: Record<string, unknown>[], queries: MockQuery[] = []
       }),
       order: vi.fn(() => builder),
       limit: vi.fn(() => builder),
+      range: vi.fn((start: number, end: number) => {
+        query.start = start;
+        query.end = end;
+        return builder;
+      }),
       maybeSingle: vi.fn(async () => ({
         data: rows.find((row) => row.table === table && matches(row)) || null,
         error: null,
@@ -104,7 +113,7 @@ function mockSupabase(rows: Record<string, unknown>[], queries: MockQuery[] = []
       })),
       then: (resolve: (value: {data: Record<string, unknown>[]; error: null}) => unknown) =>
         Promise.resolve({
-          data: rows.filter((row) => row.table === table && matches(row)),
+          data: rows.filter((row) => row.table === table && matches(row)).slice(query.start, query.end + 1),
           error: null,
         }).then(resolve),
     };
@@ -1378,6 +1387,141 @@ describe('exam result access and bulk PDF imports', () => {
       p_student_id: 'student-1',
       p_organization_id: 'staging-org',
     });
+  });
+});
+
+describe('exam result metadata authorization and organization isolation', () => {
+  const importId = '00000000-0000-4000-8000-000000000001';
+
+  it('lists only the authenticated institute administrator organization imports', async () => {
+    requireSupabaseAdminActorMock.mockResolvedValue({
+      id: 'admin-user-1',
+      organizationId: 'staging-org',
+      role: 'ADMIN',
+      isActive: true,
+    });
+    const queries: MockQuery[] = [];
+    const {from} = mockSupabase([
+      {
+        table: 'exam_result_imports',
+        id: importId,
+        organization_id: 'staging-org',
+        title: 'Staging denemesi',
+        exam_date: '2026-11-18',
+        created_at: '2026-11-18T12:00:00.000Z',
+      },
+      {
+        table: 'exam_result_imports',
+        id: '00000000-0000-4000-8000-000000000002',
+        organization_id: 'other-org',
+        title: 'Başka kurum denemesi',
+        exam_date: '2026-11-19',
+        created_at: '2026-11-19T12:00:00.000Z',
+      },
+      {
+        table: 'student_exam_results',
+        id: 'result-1',
+        import_id: importId,
+        organization_id: 'staging-org',
+      },
+      {
+        table: 'student_exam_results',
+        id: 'result-foreign',
+        import_id: importId,
+        organization_id: 'other-org',
+      },
+    ], queries);
+
+    await expect(listExamResultImports('admin-user-1')).resolves.toEqual([{
+      importId,
+      title: 'Staging denemesi',
+      examDate: '2026-11-18',
+      uploadedAt: '2026-11-18T12:00:00.000Z',
+      registeredStudentCount: 1,
+    }]);
+    expect(from).toHaveBeenCalledWith('exam_result_imports');
+    expect(queries[0].filters).toContainEqual(['organization_id', 'staging-org', 'eq']);
+    expect(queries[1].filters).toContainEqual(['organization_id', 'staging-org', 'eq']);
+    expect(queries[1].filters).toContainEqual(['import_id', [importId], 'in']);
+  });
+
+  it('updates only import metadata using the authenticated admin organization and writes through the atomic RPC', async () => {
+    requireSupabaseAdminActorMock.mockResolvedValue({
+      id: 'admin-user-1',
+      organizationId: 'staging-org',
+      role: 'ADMIN',
+      isActive: true,
+    });
+    const client = mockSupabase([]);
+    client.rpc.mockResolvedValue({
+      data: {importId, title: 'Düzenlenmiş deneme', examDate: '2026-11-20'},
+      error: null,
+    });
+
+    await expect(updateExamResultImportMetadata('admin-user-1', {
+      importId,
+      title: 'Düzenlenmiş deneme',
+      examDate: '2026-11-20',
+    })).resolves.toEqual({
+      importId,
+      title: 'Düzenlenmiş deneme',
+      examDate: '2026-11-20',
+    });
+    expect(client.rpc).toHaveBeenCalledWith('update_exam_result_import_metadata', {
+      p_import_id: importId,
+      p_organization_id: 'staging-org',
+      p_actor_id: 'admin-user-1',
+      p_title: 'Düzenlenmiş deneme',
+      p_exam_date: '2026-11-20',
+    });
+  });
+
+  it.each(['teacher-user', 'student-user'])('rejects non-admin actor %s before database mutation', async (actorId) => {
+    requireSupabaseAdminActorMock.mockRejectedValue(new Error('ADMIN role required.'));
+
+    await expect(updateExamResultImportMetadata(actorId, {
+      importId,
+      title: 'Yetkisiz değişiklik',
+      examDate: '2026-11-20',
+    })).rejects.toThrow('ADMIN role required.');
+    expect(getSupabaseServerClientMock).not.toHaveBeenCalled();
+  });
+
+  it('returns not-found for an import outside the actor organization', async () => {
+    requireSupabaseAdminActorMock.mockResolvedValue({
+      id: 'admin-user-1',
+      organizationId: 'staging-org',
+      role: 'ADMIN',
+      isActive: true,
+    });
+    const client = mockSupabase([]);
+    client.rpc.mockResolvedValue({data: null, error: {code: 'P0002'}});
+
+    await expect(updateExamResultImportMetadata('admin-user-1', {
+      importId,
+      title: 'Başka kurum kaydı',
+      examDate: '2026-11-20',
+    })).rejects.toMatchObject({statusCode: 404});
+    expect(client.rpc).toHaveBeenCalledWith('update_exam_result_import_metadata', expect.objectContaining({
+      p_organization_id: 'staging-org',
+    }));
+  });
+
+  it('rejects invalid metadata without calling the database', async () => {
+    requireSupabaseAdminActorMock.mockResolvedValue({
+      id: 'admin-user-1',
+      organizationId: 'staging-org',
+      role: 'ADMIN',
+      isActive: true,
+    });
+    const client = mockSupabase([]);
+
+    await expect(updateExamResultImportMetadata('admin-user-1', {
+      importId,
+      title: '   ',
+      examDate: '2026-02-30',
+    })).rejects.toMatchObject({statusCode: 400});
+    expect(client.rpc).not.toHaveBeenCalled();
   });
 });
 
