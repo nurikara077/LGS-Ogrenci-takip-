@@ -109,6 +109,8 @@ export type ExamResultImportMetadata = {
   importId: string;
   title: string;
   examDate: string;
+  uploadedAt?: string;
+  registeredStudentCount?: number;
 };
 
 export type ExamResultReviewRow = {
@@ -1461,7 +1463,7 @@ export async function listExamResultImports(
 ): Promise<ExamResultImportMetadata[]> {
   requireStagingPreview();
   const actor = await requireSupabaseAdminActor(sessionUserId);
-  const imports: ExamResultImportMetadata[] = [];
+  const imports: Array<ExamResultImportMetadata & {uploadedAt: string}> = [];
 
   for (let offset = 0; ; offset += 500) {
     const {data, error} = await getSupabaseServerClient()
@@ -1488,11 +1490,45 @@ export async function listExamResultImports(
         importId: value.id,
         title: value.title,
         examDate: value.exam_date,
+        uploadedAt: value.created_at,
+        registeredStudentCount: 0,
       });
     }
 
-    if (data.length < 500) return imports;
+    if (data.length < 500) break;
   }
+
+  const studentCounts = new Map<string, number>();
+  const importIds = imports.map((examImport) => examImport.importId);
+  for (let importOffset = 0; importOffset < importIds.length; importOffset += 500) {
+    const batch = importIds.slice(importOffset, importOffset + 500);
+    for (let offset = 0; ; offset += 1000) {
+      const {data, error} = await getSupabaseServerClient()
+        .from('student_exam_results')
+        .select('import_id,organization_id')
+        .eq('organization_id', actor.organizationId)
+        .in('import_id', batch)
+        .range(offset, offset + 999);
+
+      if (error) throw new Error('Exam result import student counts read failed.');
+      if (!Array.isArray(data)) throw new Error('Supabase returned invalid exam result import student counts.');
+      for (const value of data) {
+        if (!isRecord(value)
+          || value.organization_id !== actor.organizationId
+          || typeof value.import_id !== 'string'
+          || !batch.includes(value.import_id)) {
+          throw new Error('Supabase returned invalid exam result import student count row.');
+        }
+        studentCounts.set(value.import_id, (studentCounts.get(value.import_id) ?? 0) + 1);
+      }
+      if (data.length < 1000) break;
+    }
+  }
+
+  return imports.map((examImport) => ({
+    ...examImport,
+    registeredStudentCount: studentCounts.get(examImport.importId) ?? 0,
+  }));
 }
 
 export async function updateExamResultImportMetadata(

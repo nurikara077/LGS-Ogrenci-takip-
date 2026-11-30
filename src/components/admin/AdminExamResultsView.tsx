@@ -90,6 +90,7 @@ export const AdminExamResultsView: React.FC = () => {
   const [metadataDate, setMetadataDate] = useState('');
   const [savingMetadata, setSavingMetadata] = useState(false);
   const [metadataError, setMetadataError] = useState('');
+  const [activeTab, setActiveTab] = useState<'enter' | 'edit'>('enter');
   const [selectedStudents, setSelectedStudents] = useState<Record<string, string>>({});
   const [loadingReview, setLoadingReview] = useState(true);
   const [parsingExcel, setParsingExcel] = useState(false);
@@ -948,7 +949,7 @@ export const AdminExamResultsView: React.FC = () => {
       }
       const updatedMetadata = payload.data;
       setExamImports((current) => current.map((examImport) =>
-        examImport.importId === importId ? updatedMetadata : examImport));
+        examImport.importId === importId ? {...examImport, ...updatedMetadata} : examImport));
       setEditingImportId(null);
       setNotice('Deneme adı ve tarihi güncellendi; sonuç verileri korundu.');
     } catch (caught) {
@@ -966,94 +967,151 @@ export const AdminExamResultsView: React.FC = () => {
         <p className="mt-2 text-sm text-slate-600">PDF veya desteklenen Excel sonuç dosyalarındaki öğrenci ve ders sonuçları işlenir; eşleşmeyen öğrenciler onayınıza sunulur.</p>
       </header>
 
+      <div role="tablist" aria-label="Deneme sonuçları işlemleri" className="grid grid-cols-2 gap-2 rounded-xl bg-slate-100 p-1 sm:inline-grid sm:w-auto">
+        <button
+          type="button"
+          role="tab"
+          id="exam-results-enter-tab"
+          aria-selected={activeTab === 'enter'}
+          aria-controls="exam-results-enter-panel"
+          onClick={() => setActiveTab('enter')}
+          className={`rounded-lg px-4 py-2.5 text-sm font-semibold transition-colors ${activeTab === 'enter' ? 'bg-white text-blue-800 shadow-xs' : 'text-slate-600 hover:text-slate-900'}`}
+        >
+          Deneme Sonucu Gir
+        </button>
+        <button
+          type="button"
+          role="tab"
+          id="exam-results-edit-tab"
+          aria-selected={activeTab === 'edit'}
+          aria-controls="exam-results-edit-panel"
+          onClick={() => setActiveTab('edit')}
+          className={`rounded-lg px-4 py-2.5 text-sm font-semibold transition-colors ${activeTab === 'edit' ? 'bg-white text-blue-800 shadow-xs' : 'text-slate-600 hover:text-slate-900'}`}
+        >
+          Deneme Sonuçlarını Düzenle
+        </button>
+      </div>
+
       {error && <p role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-800">{error}</p>}
       {notice && <p role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800">{notice}</p>}
 
-      <section className="space-y-3 rounded-2xl border border-slate-200 bg-white p-5" aria-labelledby="exam-metadata-heading">
-        <header>
-          <h2 id="exam-metadata-heading" className="font-semibold text-slate-900">Kayıtlı deneme bilgileri</h2>
-          <p className="mt-1 text-sm text-slate-600">Yalnızca deneme adı ve tarihi düzenlenebilir. Öğrenci sonuçları ve ders eşleştirmeleri korunur.</p>
-        </header>
-        {metadataError && <p role="alert" className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800">{metadataError}</p>}
-        {loadingExamImports ? (
-          <p role="status" className="text-sm text-slate-500">Kayıtlı denemeler yükleniyor…</p>
-        ) : examImports.length === 0 ? (
-          <p className="text-sm text-slate-500">Düzenlenebilir kayıtlı deneme yok.</p>
-        ) : (
-          <ul className="divide-y divide-slate-100">
-            {examImports.map((examImport) => {
-              const isEditing = editingImportId === examImport.importId;
-              return (
-                <li key={examImport.importId} className="flex flex-col gap-3 py-3 sm:flex-row sm:items-center sm:justify-between">
-                  {isEditing ? (
-                    <div className="grid flex-1 gap-3 sm:grid-cols-2">
-                      <label className="text-xs font-medium text-slate-700">
-                        Deneme adı
-                        <input
-                          aria-label={`${examImport.title} deneme adı`}
-                          value={metadataTitle}
-                          onChange={(event) => setMetadataTitle(event.target.value)}
-                          maxLength={120}
-                          disabled={savingMetadata}
-                          className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                        />
-                      </label>
-                      <label className="text-xs font-medium text-slate-700">
-                        Deneme tarihi
-                        <input
-                          aria-label={`${examImport.title} deneme tarihi`}
-                          type="date"
-                          value={metadataDate}
-                          onChange={(event) => setMetadataDate(event.target.value)}
-                          disabled={savingMetadata}
-                          className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                        />
-                      </label>
-                    </div>
-                  ) : (
-                    <div>
-                      <p className="font-medium text-slate-900">{examImport.title}</p>
-                      <p className="text-sm text-slate-600">
-                        {new Date(`${examImport.examDate}T00:00:00`).toLocaleDateString('tr-TR')}
-                      </p>
-                    </div>
-                  )}
-                  {isEditing ? (
-                    <div className="flex gap-2">
-                      <button
-                        type="button"
-                        onClick={() => void saveMetadataEdit(examImport.importId)}
-                        disabled={savingMetadata || !metadataTitle.trim() || !metadataDate
-                          || (metadataTitle.trim() === examImport.title && metadataDate === examImport.examDate)}
-                        className="inline-flex items-center gap-2 rounded-lg bg-blue-700 px-3 py-2 text-sm font-semibold text-white disabled:opacity-50"
-                      >
-                        <Save className="h-4 w-4" /> Kaydet
-                      </button>
-                      <button
-                        type="button"
-                        onClick={cancelMetadataEdit}
-                        disabled={savingMetadata}
-                        className="inline-flex items-center gap-2 rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700"
-                      >
-                        <X className="h-4 w-4" /> İptal
-                      </button>
-                    </div>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={() => beginMetadataEdit(examImport)}
-                      disabled={editingImportId !== null}
-                      className="inline-flex items-center gap-2 self-start rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700 disabled:opacity-50 sm:self-auto"
-                    >
-                      <Pencil className="h-4 w-4" /> Düzenle
-                    </button>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
-        )}
-      </section>
+      {activeTab === 'edit' ? (
+        <section id="exam-results-edit-panel" role="tabpanel" aria-labelledby="exam-results-edit-tab" className="space-y-3 rounded-2xl border border-slate-200 bg-white p-5">
+          <header>
+            <h2 id="exam-metadata-heading" className="font-semibold text-slate-900">Kayıtlı denemeler</h2>
+            <p className="mt-1 text-sm text-slate-600">Yalnızca deneme adı ve sınav tarihi düzenlenebilir. Öğrenci sonuçları ve eşleştirmeler korunur.</p>
+          </header>
+          {metadataError && <p role="alert" className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800">{metadataError}</p>}
+          {loadingExamImports ? (
+            <p role="status" className="text-sm text-slate-500">Kayıtlı denemeler yükleniyor…</p>
+          ) : examImports.length === 0 ? (
+            <p className="text-sm text-slate-500">Düzenlenebilir kayıtlı deneme yok.</p>
+          ) : (
+            <>
+              <div className="hidden grid-cols-[minmax(12rem,2fr)_repeat(3,minmax(7rem,1fr))_auto] gap-3 border-b border-slate-200 py-2 text-xs font-semibold text-slate-500 sm:grid">
+                <span>Deneme adı</span>
+                <span>Sınav tarihi</span>
+                <span>Yüklenme tarihi</span>
+                <span>Kayıtlı öğrenci</span>
+                <span className="sr-only">İşlem</span>
+              </div>
+              <ul className="divide-y divide-slate-100" aria-label="Sınav tarihine göre sıralanmış denemeler">
+                {[...examImports]
+                  .sort((left, right) => right.examDate.localeCompare(left.examDate)
+                    || (right.uploadedAt ?? '').localeCompare(left.uploadedAt ?? ''))
+                  .map((examImport) => {
+                    const isEditing = editingImportId === examImport.importId;
+                    return (
+                      <li key={examImport.importId} className="grid gap-3 py-4 sm:grid-cols-[minmax(12rem,2fr)_repeat(3,minmax(7rem,1fr))_auto] sm:items-center">
+                        <div className="min-w-0">
+                          {isEditing ? (
+                            <label className="block text-xs font-medium text-slate-700">
+                              Deneme adı
+                              <input
+                                aria-label={`${examImport.title} deneme adı`}
+                                value={metadataTitle}
+                                onChange={(event) => setMetadataTitle(event.target.value)}
+                                maxLength={120}
+                                disabled={savingMetadata}
+                                className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                              />
+                            </label>
+                          ) : (
+                            <>
+                              <span className="block text-xs text-slate-500 sm:hidden">Deneme adı</span>
+                              <p className="truncate font-medium text-slate-900" title={examImport.title}>{examImport.title}</p>
+                            </>
+                          )}
+                        </div>
+                        <div>
+                          {isEditing ? (
+                            <label className="block text-xs font-medium text-slate-700">
+                              Sınav tarihi
+                              <input
+                                aria-label={`${examImport.title} sınav tarihi`}
+                                type="date"
+                                value={metadataDate}
+                                onChange={(event) => setMetadataDate(event.target.value)}
+                                disabled={savingMetadata}
+                                className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                              />
+                            </label>
+                          ) : (
+                            <p className="text-sm text-slate-700">
+                              <span className="block text-xs text-slate-500 sm:hidden">Sınav tarihi</span>
+                              {new Date(`${examImport.examDate}T00:00:00`).toLocaleDateString('tr-TR')}
+                            </p>
+                          )}
+                        </div>
+                        <p className="text-sm text-slate-700">
+                          <span className="block text-xs text-slate-500 sm:hidden">Yüklenme tarihi</span>
+                          {examImport.uploadedAt
+                            ? new Date(examImport.uploadedAt).toLocaleDateString('tr-TR')
+                            : '—'}
+                        </p>
+                        <p className="text-sm text-slate-700">
+                          <span className="block text-xs text-slate-500 sm:hidden">Kayıtlı öğrenci</span>
+                          {examImport.registeredStudentCount ?? 0} öğrenci
+                        </p>
+                        {isEditing ? (
+                          <div className="flex gap-2 sm:justify-end">
+                            <button
+                              type="button"
+                              onClick={() => void saveMetadataEdit(examImport.importId)}
+                              disabled={savingMetadata || !metadataTitle.trim() || !metadataDate
+                                || (metadataTitle.trim() === examImport.title && metadataDate === examImport.examDate)}
+                              className="inline-flex items-center gap-2 rounded-lg bg-blue-700 px-3 py-2 text-sm font-semibold text-white disabled:opacity-50"
+                            >
+                              <Save className="h-4 w-4" /> Kaydet
+                            </button>
+                            <button
+                              type="button"
+                              onClick={cancelMetadataEdit}
+                              disabled={savingMetadata}
+                              className="inline-flex items-center gap-2 rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700"
+                            >
+                              <X className="h-4 w-4" /> İptal
+                            </button>
+                          </div>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => beginMetadataEdit(examImport)}
+                            disabled={editingImportId !== null}
+                            className="inline-flex items-center justify-center gap-2 rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700 disabled:opacity-50"
+                          >
+                            <Pencil className="h-4 w-4" /> Düzenle
+                          </button>
+                        )}
+                      </li>
+                    );
+                  })}
+              </ul>
+            </>
+          )}
+        </section>
+      ) : (
+        <div id="exam-results-enter-panel" role="tabpanel" aria-labelledby="exam-results-enter-tab" className="space-y-5">
 
       <form onSubmit={submitImportFile} className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5">
         <h2 className="flex items-center gap-2 font-semibold text-slate-900"><Upload className="h-4 w-4" /> Toplu deneme sonucu yükle</h2>
@@ -1662,6 +1720,8 @@ export const AdminExamResultsView: React.FC = () => {
           </article>
         ))}
       </section>
+        </div>
+      )}
     </section>
   );
 };

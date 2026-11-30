@@ -1418,15 +1418,31 @@ describe('exam result metadata authorization and organization isolation', () => 
         exam_date: '2026-11-19',
         created_at: '2026-11-19T12:00:00.000Z',
       },
+      {
+        table: 'student_exam_results',
+        id: 'result-1',
+        import_id: importId,
+        organization_id: 'staging-org',
+      },
+      {
+        table: 'student_exam_results',
+        id: 'result-foreign',
+        import_id: importId,
+        organization_id: 'other-org',
+      },
     ], queries);
 
     await expect(listExamResultImports('admin-user-1')).resolves.toEqual([{
       importId,
       title: 'Staging denemesi',
       examDate: '2026-11-18',
+      uploadedAt: '2026-11-18T12:00:00.000Z',
+      registeredStudentCount: 1,
     }]);
     expect(from).toHaveBeenCalledWith('exam_result_imports');
     expect(queries[0].filters).toContainEqual(['organization_id', 'staging-org', 'eq']);
+    expect(queries[1].filters).toContainEqual(['organization_id', 'staging-org', 'eq']);
+    expect(queries[1].filters).toContainEqual(['import_id', [importId], 'in']);
   });
 
   it('updates only import metadata using the authenticated admin organization and writes through the atomic RPC', async () => {

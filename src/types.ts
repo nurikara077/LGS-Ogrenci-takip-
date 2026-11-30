@@ -142,6 +142,8 @@ export interface ExamResultImportMetadata {
   importId: string;
   title: string;
   examDate: string;
+  uploadedAt?: string;
+  registeredStudentCount?: number;
 }
 
 export type ExamSubjectKey = 'turkish' | 'social' | 'religion' | 'english' | 'math' | 'science';
