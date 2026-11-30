@@ -1148,6 +1148,64 @@ describe('exam result access and bulk PDF imports', () => {
     expect(secondArgs.p_preview_token_sha256).toBe(firstArgs.p_preview_token_sha256);
   });
 
+  it('signs and persists only submitted subjects when an Excel student missed a session', async () => {
+    requireSupabaseAdminActorMock.mockResolvedValue({
+      id: 'admin-user-1', organizationId: 'staging-org', role: 'ADMIN', isActive: true,
+    });
+    matchExamStudentMock.mockReturnValue('student-1');
+    const client = mockSupabase(excelFixtures());
+    client.rpc.mockImplementation(async (_name: string, args: Record<string, unknown>) => ({
+      data: {importId: args.p_import_id, matchedCount: 1, pendingCount: 0},
+      error: null,
+    }));
+    vi.stubEnv('AUTH_SESSION_SECRET', 'synthetic-excel-preview-secret-that-is-long-enough');
+    const row = {
+      ...syntheticExcelRows()[0],
+      subjects: {
+        math: {correct: 0, incorrect: 8, questionCount: 20},
+        science: {correct: 8, incorrect: 12, questionCount: 20},
+      },
+    };
+    const input = {title: 'Sayısal deneme', examDate: '2026-11-18', rows: [row]};
+    const preview = await previewExamResultExcel('admin-user-1', input);
+    expect(preview.rows[0].subjects).toEqual(row.subjects);
+    expect(preview.subjectQuestionCounts).toEqual({math: 20, science: 20});
+    expect(client.rpc).not.toHaveBeenCalled();
+
+    await expect(processExamResultExcel('admin-user-1', {
+      ...input,
+      previewToken: preview.previewToken,
+      rows: [{...row, subjects: {...row.subjects, turkish: {correct: 0, incorrect: 0}}}],
+    })).rejects.toMatchObject({statusCode: 409});
+    expect(client.rpc).not.toHaveBeenCalled();
+
+    const revised = await revalidateExamResultExcelPreview('admin-user-1', {
+      ...input,
+      previewToken: preview.previewToken,
+      originalRows: input.rows,
+      rows: [{
+        ...preview.rows[0],
+        subjects: {...row.subjects, science: {...row.subjects.science, incorrect: 11}},
+        correctionReason: 'Sentetik soru düzeltmesi',
+      }],
+    });
+    expect(revised.rows[0].correctedFields).toEqual(['science.incorrect']);
+    await processExamResultExcel('admin-user-1', {
+      ...input,
+      rows: revised.rows,
+      previewToken: revised.previewToken,
+    });
+    expect(client.rpc).toHaveBeenCalledWith('create_exam_result_import_once', expect.objectContaining({
+      p_rows: [expect.objectContaining({
+        student_id: 'student-1',
+        subject_scores: [
+          {subject_id: 'math', subject_name: 'Matematik', correct: 0, incorrect: 8, question_count: 20},
+          {subject_id: 'science', subject_name: 'Fen Bilimleri', correct: 8, incorrect: 11, question_count: 20},
+        ],
+      })],
+    }));
+  });
+
   it('rejects changed Excel data and duplicate student numbers before persistence', async () => {
     requireSupabaseAdminActorMock.mockResolvedValue({
       id: 'admin-user-1',

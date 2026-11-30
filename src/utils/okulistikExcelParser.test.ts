@@ -22,6 +22,8 @@ const subjects = [
 
 async function syntheticWorkbook(options: {
   invalidScore?: boolean;
+  verbalScoresMissing?: boolean;
+  oneScoreMissing?: boolean;
   missingScience?: boolean;
   examName?: string;
   examDate?: string | Date;
@@ -80,8 +82,10 @@ async function syntheticWorkbook(options: {
   column = 5;
   for (const [index] of subjects.entries()) {
     if (options.missingScience && index === subjects.length - 1) continue;
-    worksheet.getCell(dataRow, column).value = options.invalidScore && index === 0 ? 8.5 : index + 10;
-    worksheet.getCell(dataRow, column + 1).value = index + 1;
+    const absent = options.verbalScoresMissing && index < 4;
+    worksheet.getCell(dataRow, column).value = absent || (options.oneScoreMissing && index === 0) ? ' '
+      : options.invalidScore && index === 0 ? 8.5 : options.verbalScoresMissing && index === 4 ? 0 : index + 10;
+    worksheet.getCell(dataRow, column + 1).value = absent ? ' ' : index + 1;
     worksheet.getCell(dataRow, column + 2).value = 9.5;
     column += 3;
   }
@@ -270,7 +274,7 @@ describe('parseOkulistikExcel', () => {
     expect(parsed.rows.every((row) => row.className === '8-A' || row.className === '8-B')).toBe(true);
     expect(parsed.rows.every((row) => row.socialSubjectVariant === 'revolutionHistory')).toBe(true);
     expect(parsed.rows.every((row) => EXCEL_SUBJECT_KEYS.every((key) => (
-      Number.isSafeInteger(row.subjects[key].correct) && Number.isSafeInteger(row.subjects[key].incorrect)
+      Number.isSafeInteger(row.subjects[key]?.correct) && Number.isSafeInteger(row.subjects[key]?.incorrect)
     )))).toBe(true);
     const summaryLabels = new Set([
       'en yuksek',
@@ -468,7 +472,25 @@ describe('parseOkulistikExcel', () => {
 
   it('leaves non-integer score values for administrator review instead of rounding them', async () => {
     await expect(parseOkulistikExcel(await syntheticWorkbook({invalidScore: true})))
-      .rejects.toThrow('doğru/yanlış sayısı belirsiz');
+      .rejects.toThrow('Türkçe doğru sayısı okunamadı');
+  });
+
+  it('reads a numeric-only student when the verbal score cells contain whitespace', async () => {
+    const buffer = await syntheticWorkbook({verbalScoresMissing: true});
+    const analysis = await analyzeOkulistikExcel(buffer);
+    const mapping = analysis.sheets[0].suggestedMapping;
+    expect(mapping).toBeDefined();
+    const parsed = await parseOkulistikExcelWithMapping(buffer, mapping!);
+    expect(parsed.rows).toHaveLength(1);
+    expect(parsed.rows[0].subjects).toEqual({
+      math: {correct: 0, incorrect: 5},
+      science: {correct: 15, incorrect: 6},
+    });
+  });
+
+  it('requires review when only one value in a correct/incorrect pair is present', async () => {
+    await expect(parseOkulistikExcel(await syntheticWorkbook({oneScoreMissing: true})))
+      .rejects.toThrow('Türkçe doğru sayısı okunamadı');
   });
 
   it('returns a user-readable error for an invalid workbook', async () => {

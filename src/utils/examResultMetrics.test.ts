@@ -49,6 +49,20 @@ describe('LGS exam result metrics', () => {
     expect(metrics.successPercent).toBeNull();
   });
 
+  it('reports a valid numeric net independently of an absent verbal session', () => {
+    const partial = [
+      {...subjects[4], correct: 2, incorrect: 8},
+      {...subjects[5], correct: 8, incorrect: 12},
+    ];
+    const metrics = calculateExamResultMetrics(partial);
+    expect(metrics.sections).toEqual({
+      verbal: {net: null, questionCount: 50, successPercent: null, status: 'absent'},
+      numeric: {net: expect.closeTo(3.33, 2), questionCount: 40, successPercent: 25, status: 'complete'},
+      total: {net: null, questionCount: 90, successPercent: null, status: 'incomplete'},
+    });
+    expect(metrics.hasInvalidScores).toBe(false);
+  });
+
   it('sorts exams newest first and calculates changes only from valid complete results', () => {
     const older = result('older', '2026-10-10', '2026-10-10T12:00:00Z');
     const newer = result('newer', '2026-11-10', '2026-11-10T12:00:00Z', [

@@ -5,17 +5,26 @@ export const LGS_EXAM_SUBJECTS: Array<{
   key: ExamSubjectKey;
   label: string;
   questionCount: number;
+  session: 'verbal' | 'numeric';
 }> = [
-  {key: 'turkish', label: 'Türkçe', questionCount: 20},
-  {key: 'social', label: 'İnkılap Tarihi', questionCount: 10},
-  {key: 'religion', label: 'Din Kültürü', questionCount: 10},
-  {key: 'english', label: 'İngilizce', questionCount: 10},
-  {key: 'math', label: 'Matematik', questionCount: 20},
-  {key: 'science', label: 'Fen Bilimleri', questionCount: 20},
+  {key: 'turkish', label: 'Türkçe', questionCount: 20, session: 'verbal'},
+  {key: 'social', label: 'İnkılap Tarihi', questionCount: 10, session: 'verbal'},
+  {key: 'religion', label: 'Din Kültürü', questionCount: 10, session: 'verbal'},
+  {key: 'english', label: 'İngilizce', questionCount: 10, session: 'verbal'},
+  {key: 'math', label: 'Matematik', questionCount: 20, session: 'numeric'},
+  {key: 'science', label: 'Fen Bilimleri', questionCount: 20, session: 'numeric'},
 ];
+
+export const EXAM_RESULT_SECTIONS = [
+  {key: 'verbal', label: 'Sözel'},
+  {key: 'numeric', label: 'Sayısal'},
+  {key: 'total', label: 'Toplam'},
+] as const;
 
 const QUESTION_COUNTS = new Map(LGS_EXAM_SUBJECTS.map(({key, questionCount}) => [key, questionCount]));
 const SUBJECT_ORDER = new Map(LGS_EXAM_SUBJECTS.map(({key}, index) => [key, index]));
+const VERBAL_SUBJECTS = LGS_EXAM_SUBJECTS.filter(({session}) => session === 'verbal');
+const NUMERIC_SUBJECTS = LGS_EXAM_SUBJECTS.filter(({session}) => session === 'numeric');
 
 export type ExamResultSubjectMetrics = {
   subject: StudentExamResultSubject;
@@ -28,10 +37,19 @@ export type ExamResultSubjectMetrics = {
 
 export type ExamResultMetrics = {
   subjects: ExamResultSubjectMetrics[];
+  sections: Record<(typeof EXAM_RESULT_SECTIONS)[number]['key'], ExamResultSectionMetrics>;
   totalNet: number | null;
   totalQuestions: number;
   successPercent: number | null;
   hasInvalidOrMissingScores: boolean;
+  hasInvalidScores: boolean;
+};
+
+type ExamResultSectionMetrics = {
+  net: number | null;
+  questionCount: number;
+  successPercent: number | null;
+  status: 'complete' | 'absent' | 'incomplete';
 };
 
 function isNonNegativeInteger(value: number): boolean {
@@ -41,6 +59,26 @@ function isNonNegativeInteger(value: number): boolean {
 function netScore(correct: number, incorrect: number): number | null {
   if (!isNonNegativeInteger(correct) || !isNonNegativeInteger(incorrect)) return null;
   return correct - incorrect / 3;
+}
+
+function sectionMetrics(
+  subjects: ExamResultSubjectMetrics[],
+  expected: typeof LGS_EXAM_SUBJECTS,
+): ExamResultSectionMetrics {
+  const questions = expected.reduce((sum, subject) => sum + subject.questionCount, 0);
+  const hasAllScores = subjects.length === expected.length
+    && expected.every(({key}) => subjects.some((subject) => subject.key === key))
+    && subjects.every(({net, blankCount}) => net !== null && blankCount !== null);
+  return {
+    questionCount: questions,
+    net: hasAllScores
+      ? subjects.reduce((sum, subject) => sum + (subject.net ?? 0), 0)
+      : null,
+    successPercent: hasAllScores
+      ? Math.round(subjects.reduce((sum, {subject}) => sum + subject.correct, 0) / questions * 1000) / 10
+      : null,
+    status: hasAllScores ? 'complete' : subjects.length === 0 ? 'absent' : 'incomplete',
+  };
 }
 
 export function calculateExamResultMetrics(
@@ -69,26 +107,22 @@ export function calculateExamResultMetrics(
     return leftOrder - rightOrder || left.label.localeCompare(right.label, 'tr');
   });
 
-  const seenKeys = new Set(mapped.flatMap((entry) => entry.key ? [entry.key] : []));
-  const isComplete = seenKeys.size === LGS_EXAM_SUBJECTS.length
-    && LGS_EXAM_SUBJECTS.every(({key}) => seenKeys.has(key))
-    && mapped.length === LGS_EXAM_SUBJECTS.length;
-  const hasInvalidOrMissingScores = !isComplete || mapped.some((entry) =>
-    entry.net === null || entry.blankCount === null);
-  const totalNet = hasInvalidOrMissingScores
-    ? null
-    : Math.round(mapped.reduce((total, entry) => total + (entry.net ?? 0), 0) * 100) / 100;
-  const totalQuestions = LGS_EXAM_SUBJECTS.reduce((total, subject) => total + subject.questionCount, 0);
-  const totalCorrect = hasInvalidOrMissingScores
-    ? null
-    : mapped.reduce((total, entry) => total + entry.subject.correct, 0);
+  const sections = {
+    verbal: sectionMetrics(mapped.filter((entry) => VERBAL_SUBJECTS.some(({key}) => key === entry.key)), VERBAL_SUBJECTS),
+    numeric: sectionMetrics(mapped.filter((entry) => NUMERIC_SUBJECTS.some(({key}) => key === entry.key)), NUMERIC_SUBJECTS),
+    total: sectionMetrics(mapped, LGS_EXAM_SUBJECTS),
+  };
+  const hasInvalidScores = new Set(mapped.map(({key}) => key)).size !== mapped.length
+    || mapped.some(({key, net, blankCount}) => !key || net === null || blankCount === null);
 
   return {
     subjects: mapped,
-    totalNet,
-    totalQuestions,
-    successPercent: totalCorrect === null ? null : Math.round((totalCorrect / totalQuestions) * 1000) / 10,
-    hasInvalidOrMissingScores,
+    sections,
+    totalNet: sections.total.net === null ? null : Math.round(sections.total.net * 100) / 100,
+    totalQuestions: sections.total.questionCount,
+    successPercent: sections.total.successPercent,
+    hasInvalidOrMissingScores: sections.total.status !== 'complete',
+    hasInvalidScores,
   };
 }
 

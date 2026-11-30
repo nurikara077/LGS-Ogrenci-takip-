@@ -1,5 +1,6 @@
 import type {Workbook as ExcelWorkbook, Worksheet} from 'exceljs';
-import type {ExamSocialSubjectVariant, ExamSubjectKey, ParsedExamExcelRow} from '../types';
+import type {ExamSocialSubjectVariant, ExamSubjectKey, ExamSubjectScores, ParsedExamExcelRow} from '../types';
+import {LGS_EXAM_SUBJECTS} from './examResultMetrics';
 import {getExamSocialSubjectVariantFromLabel, getExamSubjectKey} from './examResultSubjects';
 
 const MAX_ROWS = 1000;
@@ -417,11 +418,18 @@ function studentNumberText(worksheet: Worksheet, row: number, column: number): s
   return requiredCellText(value, 'öğrenci numarası', row);
 }
 
+function isBlankScore(value: unknown): boolean {
+  return value == null || (typeof value === 'string' && value.trim() === '');
+}
+
 function readScore(value: unknown, label: string, rowNumber: number): number {
   if (typeof value === 'number' && Number.isSafeInteger(value) && value >= 0) return value;
-  if (typeof value === 'string' && /^\d+$/.test(value.trim())) return Number(value.trim());
+  if (typeof value === 'string' && /^\d+$/.test(value.trim())) {
+    const score = Number(value.trim());
+    if (Number.isSafeInteger(score)) return score;
+  }
   throw new ExamExcelParsingError(
-    `${rowNumber}. satırdaki ${label} doğru/yanlış sayısı belirsiz; kayıt inceleme gerektiriyor.`,
+    `${rowNumber}. satırdaki ${label} okunamadı. Doğru ve yanlış hücrelerini kaynak raporla karşılaştırın.`,
   );
 }
 
@@ -542,27 +550,31 @@ function parseWorksheet(worksheet: Worksheet, header: HeaderMap): ParsedExamExce
     if (className && className.length > 100) {
       throw new ExamExcelParsingError(`${rowNumber}. satırdaki sınıf alanı okunamadı; kayıt inceleme gerektiriyor.`);
     }
-    const subjects = {} as ParsedExamExcelRow['subjects'];
+    const subjects: ParsedExamExcelRow['subjects'] = {};
 
-    for (const key of EXCEL_SUBJECT_KEYS) {
+    for (const {key, label} of LGS_EXAM_SUBJECTS) {
       const columns = header.subjects[key];
-      let score: {correct: number; incorrect: number};
+      let score: ExamSubjectScores;
       if (columns.combined !== undefined) {
-        score = readCombinedScore(
-          cellValue(worksheet, rowNumber, columns.combined),
-          key,
-          rowNumber,
-        );
+        const combined = cellValue(worksheet, rowNumber, columns.combined);
+        if (isBlankScore(combined)) continue;
+        score = readCombinedScore(combined, label, rowNumber);
       } else if (columns.correct !== undefined && columns.incorrect !== undefined) {
+        const correct = cellValue(worksheet, rowNumber, columns.correct);
+        const incorrect = cellValue(worksheet, rowNumber, columns.incorrect);
+        if (isBlankScore(correct) && isBlankScore(incorrect)) continue;
         score = {
-          correct: readScore(cellValue(worksheet, rowNumber, columns.correct), `${key} doğru`, rowNumber),
-          incorrect: readScore(cellValue(worksheet, rowNumber, columns.incorrect), `${key} yanlış`, rowNumber),
+          correct: readScore(correct, `${label} doğru sayısı`, rowNumber),
+          incorrect: readScore(incorrect, `${label} yanlış sayısı`, rowNumber),
         };
       } else {
         throw new ExamExcelParsingError('Excel’de altı dersin doğru/yanlış sütunları bulunamadı.');
       }
       const questionCount = columns.questionCount;
       subjects[key] = questionCount !== undefined ? {...score, questionCount} : score;
+    }
+    if (Object.keys(subjects).length === 0) {
+      throw new ExamExcelParsingError(`${rowNumber}. satırda hiçbir dersin doğru/yanlış sonucu yok.`);
     }
     rows.push({
       rowNumber,

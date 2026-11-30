@@ -16,6 +16,7 @@ import type {ExamResultRankings, StudentExamResult} from '../../types';
 import {
   calculateExamResultChange,
   calculateExamResultMetrics,
+  EXAM_RESULT_SECTIONS,
   sortExamResultsByDate,
 } from '../../utils/examResultMetrics';
 import {
@@ -254,7 +255,7 @@ export const ExamResultsPanel: React.FC<ExamResultsPanelProps> = ({studentId, st
           <p role="status" className="py-6 text-center text-sm text-slate-500">Sonuçlar yükleniyor…</p>
         ) : (
           <>
-            <div className="grid grid-cols-1 gap-3 min-[420px]:grid-cols-3">
+            <div className="grid grid-cols-1 gap-3 min-[420px]:grid-cols-2">
               <article className="rounded-xl border border-blue-100 bg-blue-50/70 p-4">
                 <div className="flex items-center justify-between gap-2">
                   <p className="text-xs font-medium text-slate-600">Ortalama başarı</p>
@@ -265,13 +266,6 @@ export const ExamResultsPanel: React.FC<ExamResultsPanelProps> = ({studentId, st
                     ? '—'
                     : `%${overview.averageSuccessPercent.toLocaleString('tr-TR', {maximumFractionDigits: 1})}`}
                 </p>
-              </article>
-              <article className="rounded-xl border border-emerald-100 bg-emerald-50/70 p-4">
-                <div className="flex items-center justify-between gap-2">
-                  <p className="text-xs font-medium text-slate-600">Ortalama net</p>
-                  <BarChart2 className="h-4 w-4 text-emerald-700" aria-hidden="true" />
-                </div>
-                <p className="mt-2 text-2xl font-bold tabular-nums text-slate-900">{formatNet(overview.averageNet)}</p>
               </article>
               <article className="rounded-xl border border-amber-100 bg-amber-50/70 p-4">
                 <div className="flex items-center justify-between gap-2">
@@ -284,9 +278,23 @@ export const ExamResultsPanel: React.FC<ExamResultsPanelProps> = ({studentId, st
                 )}
               </article>
             </div>
+            <section aria-label="Oturumlara göre ortalama net" className="rounded-xl border border-emerald-100 bg-emerald-50/70 p-4">
+              <h3 className="flex items-center gap-2 text-sm font-semibold text-slate-800">
+                <BarChart2 className="h-4 w-4 text-emerald-700" aria-hidden="true" />
+                Ortalama net
+              </h3>
+              <dl className="mt-3 grid grid-cols-3 gap-2">
+                {overview.sectionAverages.map(({key, label, averageNet, count}) => (
+                  <div key={key}>
+                    <dt className="text-xs font-medium text-slate-600">{label}</dt>
+                    <dd className="mt-1 font-bold tabular-nums text-slate-900">{formatNet(averageNet)}</dd>
+                    <dd className="text-xs text-slate-500">{count} sınav</dd>
+                  </div>
+                ))}
+              </dl>
+            </section>
             <p className="text-xs text-slate-500">
-              Özetler {overview.validExamCount} geçerli sınavdan hesaplandı
-              {overview.totalExamCount !== overview.validExamCount && ` (${overview.totalExamCount} sınavın ${overview.totalExamCount - overview.validExamCount} tanesi hesaplamaya alınmadı)`}.
+              Başarı yüzdesi ve en yüksek toplam net, iki oturumun sonucu bulunan {overview.validExamCount} geçerli sınavdan hesaplandı.
             </p>
 
             <div id="exam-results-tab-panel" role="tabpanel" aria-labelledby={activeTab === 'report-cards' ? 'exam-results-report-tab' : 'exam-results-analysis-tab'}>
@@ -313,7 +321,7 @@ export const ExamResultsPanel: React.FC<ExamResultsPanelProps> = ({studentId, st
                           type="button"
                           onClick={() => setSelectedResult(result)}
                           aria-haspopup="dialog"
-                          className={`grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1.5 px-3 py-3.5 text-left transition hover:bg-blue-50/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-500 sm:grid-cols-[minmax(0,1fr)_110px_130px_24px] sm:gap-4 sm:px-4 ${
+                          className={`grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1.5 px-3 py-3.5 text-left transition hover:bg-blue-50/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-500 sm:grid-cols-[minmax(0,1fr)_145px_130px_24px] sm:gap-4 sm:px-4 ${
                             index > 0 ? 'border-t border-slate-100' : ''
                           }`}
                         >
@@ -327,8 +335,10 @@ export const ExamResultsPanel: React.FC<ExamResultsPanelProps> = ({studentId, st
                             </span>
                           </span>
                           <span className="row-span-2 text-right sm:row-span-1">
-                            <span className="block text-[10px] uppercase tracking-wide text-slate-400 sm:hidden">Toplam net</span>
-                            <span className="font-bold tabular-nums text-slate-900">{formatNet(metrics.totalNet)} <span className="text-xs font-normal text-slate-400">/ {metrics.totalQuestions}</span></span>
+                            <span className="block text-xs text-slate-500">Toplam <strong className="tabular-nums text-slate-900">{formatNet(metrics.totalNet)}</strong></span>
+                            <span className="mt-0.5 block text-[11px] tabular-nums text-slate-500">
+                              Sözel {formatNet(metrics.sections.verbal.net)} · Sayısal {formatNet(metrics.sections.numeric.net)}
+                            </span>
                           </span>
                           <span className="col-start-1 flex items-center gap-1.5 pl-12 text-xs sm:col-start-auto sm:pl-0 sm:text-right">
                             <span className="text-slate-400 sm:hidden">Değişim</span>
@@ -420,11 +430,21 @@ export const ExamResultsPanel: React.FC<ExamResultsPanelProps> = ({studentId, st
             </header>
 
             <div className="overflow-y-auto px-5 py-5 sm:px-6">
-              <div className="grid grid-cols-2 gap-3 md:grid-cols-5">
-                <div className="rounded-xl bg-blue-50 p-3">
-                  <p className="text-xs font-medium text-blue-700">Toplam net</p>
-                  <p className="mt-1 font-bold tabular-nums text-slate-900">{formatNet(selectedMetrics.totalNet)} <span className="text-sm font-medium text-slate-500">/ {selectedMetrics.totalQuestions}</span></p>
-                </div>
+              <dl className="grid grid-cols-3 gap-2 sm:gap-3">
+                {EXAM_RESULT_SECTIONS.map(({key, label}) => {
+                  const section = selectedMetrics.sections[key];
+                  return (
+                    <div key={key} className="rounded-xl bg-blue-50 p-3">
+                      <dt className="text-xs font-medium text-blue-700">{label} net</dt>
+                      <dd className="mt-1 font-bold tabular-nums text-slate-900">
+                        {key !== 'total' && section.status === 'absent' ? 'Girmedi' : formatNet(section.net)}
+                        {section.net !== null && <span className="ml-1 text-sm font-medium text-slate-500">/ {section.questionCount}</span>}
+                      </dd>
+                    </div>
+                  );
+                })}
+              </dl>
+              <div className="mt-3 grid grid-cols-2 gap-3 md:grid-cols-4">
                 <div className="rounded-xl bg-slate-50 p-3">
                   <p className="text-xs font-medium text-slate-500">Başarı yüzdesi</p>
                   <p className="mt-1 font-bold tabular-nums text-slate-900">{selectedMetrics.successPercent === null ? '—' : `%${selectedMetrics.successPercent.toLocaleString('tr-TR', {maximumFractionDigits: 1})}`}</p>
@@ -437,17 +457,17 @@ export const ExamResultsPanel: React.FC<ExamResultsPanelProps> = ({studentId, st
                   <p className="text-xs font-medium text-slate-500">Kurum sıralaması</p>
                   <p className="mt-1 font-bold tabular-nums text-slate-900">{rankingLoading ? '…' : formatRank(rankings?.institutionRank ?? null, rankings?.institutionParticipantCount ?? 0)}</p>
                 </div>
-                <div className="col-span-2 rounded-xl bg-slate-50 p-3 md:col-span-1">
+                <div className="rounded-xl bg-slate-50 p-3">
                   <p className="text-xs font-medium text-slate-500">Yüzdelik dilim</p>
                   <p className="mt-1 font-bold tabular-nums text-slate-900">{rankingLoading ? '…' : 'Veri yok'}</p>
                 </div>
               </div>
 
               {rankingError && <p role="alert" className="mt-4 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">{rankingError}</p>}
-              <p className="mt-3 text-xs text-slate-500">Sıralama, bu sınavda aynı sınıfa/kuruma ait ve geçerli sonucu bulunan öğrenciler arasında hesaplanır. Resmî LGS yüzdelik dilimi verisi yoksa gösterilmez.</p>
-              {selectedMetrics.hasInvalidOrMissingScores && (
+              <p className="mt-3 text-xs text-slate-500">Toplam net ve sıralama için iki oturumda da geçerli sonuç gerekir.</p>
+              {selectedMetrics.hasInvalidScores && (
                 <p role="status" className="mt-4 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
-                  Doğru/yanlış verisi LGS ders soru sayılarıyla uyuşmuyor veya altı dersin tümü bulunmuyor. Hesaplanamayan değerler tahmin edilmeden gösterilmez.
+                  Bazı ders sonuçları LGS soru sayılarıyla uyuşmuyor.
                 </p>
               )}
 
