@@ -43,6 +43,10 @@ function formatNet(value: number | null): string {
   return value === null ? '—' : value.toLocaleString('tr-TR', {minimumFractionDigits: 2, maximumFractionDigits: 2});
 }
 
+function formatSessionNet(section: {status: 'complete' | 'absent' | 'incomplete'; net: number | null}): string {
+  return section.status === 'absent' ? 'Girmedi' : formatNet(section.net);
+}
+
 function formatExamDate(value: string): string {
   return new Date(`${value}T00:00:00`).toLocaleDateString('tr-TR', {
     day: 'numeric',
@@ -321,11 +325,11 @@ export const ExamResultsPanel: React.FC<ExamResultsPanelProps> = ({studentId, st
                           type="button"
                           onClick={() => setSelectedResult(result)}
                           aria-haspopup="dialog"
-                          className={`grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1.5 px-3 py-3.5 text-left transition hover:bg-blue-50/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-500 sm:grid-cols-[minmax(0,1fr)_145px_130px_24px] sm:gap-4 sm:px-4 ${
+                          className={`grid w-full grid-cols-3 items-center gap-x-2 gap-y-3 px-3 py-3.5 text-left transition hover:bg-blue-50/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-500 sm:grid-cols-[minmax(0,1fr)_repeat(3,minmax(88px,0.34fr))_minmax(120px,0.4fr)_16px] sm:gap-3 sm:px-4 ${
                             index > 0 ? 'border-t border-slate-100' : ''
                           }`}
                         >
-                          <span className="flex min-w-0 items-center gap-3">
+                          <span className="col-span-3 flex min-w-0 items-center gap-3 sm:col-span-1">
                             <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-slate-600">
                               <FileText className="h-4 w-4" aria-hidden="true" />
                             </span>
@@ -334,15 +338,39 @@ export const ExamResultsPanel: React.FC<ExamResultsPanelProps> = ({studentId, st
                               <span className="mt-0.5 block text-xs text-slate-500">{formatExamDate(result.examDate)}</span>
                             </span>
                           </span>
-                          <span className="row-span-2 text-right sm:row-span-1">
-                            <span className="block text-xs text-slate-500">Toplam <strong className="tabular-nums text-slate-900">{formatNet(metrics.totalNet)}</strong></span>
-                            <span className="mt-0.5 block text-[11px] tabular-nums text-slate-500">
-                              Sözel {formatNet(metrics.sections.verbal.net)} · Sayısal {formatNet(metrics.sections.numeric.net)}
-                            </span>
+                          <span
+                            role="group"
+                            aria-label={`Sayısal Net: ${formatSessionNet(metrics.sections.numeric)}`}
+                            className="flex min-h-12 min-w-0 flex-col justify-center rounded-lg border border-blue-100 bg-blue-50/70 px-2 py-1.5 sm:px-2.5"
+                          >
+                            <span className="text-[10px] font-medium leading-tight text-blue-700 sm:text-[11px]">Sayısal Net</span>
+                            <strong className="mt-0.5 text-sm font-bold tabular-nums text-slate-900 sm:text-base">
+                              {formatSessionNet(metrics.sections.numeric)}
+                            </strong>
                           </span>
-                          <span className="col-start-1 flex items-center gap-1.5 pl-12 text-xs sm:col-start-auto sm:pl-0 sm:text-right">
-                            <span className="text-slate-400 sm:hidden">Değişim</span>
-                            <span className="sm:text-right">
+                          <span
+                            role="group"
+                            aria-label={`Sözel Net: ${formatSessionNet(metrics.sections.verbal)}`}
+                            className="flex min-h-12 min-w-0 flex-col justify-center rounded-lg border border-violet-100 bg-violet-50/70 px-2 py-1.5 sm:px-2.5"
+                          >
+                            <span className="text-[10px] font-medium leading-tight text-violet-700 sm:text-[11px]">Sözel Net</span>
+                            <strong className="mt-0.5 text-sm font-bold tabular-nums text-slate-900 sm:text-base">
+                              {formatSessionNet(metrics.sections.verbal)}
+                            </strong>
+                          </span>
+                          <span
+                            role="group"
+                            aria-label={`Toplam Net: ${formatNet(metrics.totalNet)}`}
+                            className="flex min-h-12 min-w-0 flex-col justify-center rounded-lg border border-emerald-100 bg-emerald-50/70 px-2 py-1.5 sm:px-2.5"
+                          >
+                            <span className="text-[10px] font-medium leading-tight text-emerald-700 sm:text-[11px]">Toplam Net</span>
+                            <strong className="mt-0.5 text-sm font-bold tabular-nums text-slate-900 sm:text-base">
+                              {formatNet(metrics.totalNet)}
+                            </strong>
+                          </span>
+                          <span className="col-span-2 flex items-center gap-1.5 text-xs sm:col-span-1 sm:justify-end sm:text-right">
+                            <span className="text-slate-400 sm:hidden">Önceki sınava göre</span>
+                            <span>
                               <span className="hidden text-[10px] text-slate-400 sm:block">Önceki sınava göre</span>
                               <span className={`inline-flex items-center gap-0.5 font-semibold tabular-nums ${
                                 change === null ? 'text-slate-400' : change > 0 ? 'text-emerald-700' : change < 0 ? 'text-rose-700' : 'text-slate-500'
@@ -355,7 +383,7 @@ export const ExamResultsPanel: React.FC<ExamResultsPanelProps> = ({studentId, st
                               </span>
                             </span>
                           </span>
-                          <ChevronRight className="hidden h-4 w-4 text-slate-400 sm:block" aria-hidden="true" />
+                          <ChevronRight className="hidden h-4 w-4 justify-self-end text-slate-400 sm:block" aria-hidden="true" />
                         </button>
                       );
                     })}

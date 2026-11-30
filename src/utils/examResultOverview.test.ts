@@ -84,7 +84,7 @@ describe('exam result overview', () => {
     });
   });
 
-  it('excludes absent sections from their own averages and includes real zero scores', () => {
+  it('keeps absent sessions out of their averages and counts a real zero net', () => {
     const complete = exam('complete', 'Tam sınav', '2026-10-12');
     const numericOnly = exam('numeric-only', 'Sayısal sınav', '2026-11-12', subjectScores
       .slice(-2).map((subject) => ({...subject, correct: 0, incorrect: 0})));
@@ -101,5 +101,11 @@ describe('exam result overview', () => {
     });
     expect(averageExamSubjectNets(results).find(({key}) => key === 'math')?.averageNet).toBe(7.67);
     expect(averageExamSubjectNets([numericOnly]).find(({key}) => key === 'turkish')?.averageNet).toBeNull();
+    expect(averageExamSubjectNets([numericOnly]).find(({key}) => key === 'math')?.averageNet).toBe(0);
+    expect(summarizeExamResults([numericOnly]).sectionAverages).toEqual([
+      {key: 'verbal', label: 'Sözel', averageNet: null, count: 0},
+      {key: 'numeric', label: 'Sayısal', averageNet: 0, count: 1},
+      {key: 'total', label: 'Toplam', averageNet: null, count: 0},
+    ]);
   });
 });
