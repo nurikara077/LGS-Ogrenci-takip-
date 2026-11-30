@@ -1,6 +1,7 @@
 import type {ExamSubjectKey, StudentExamResult} from '../types';
 import {
   calculateExamResultMetrics,
+  EXAM_RESULT_SECTIONS,
   LGS_EXAM_SUBJECTS,
   sortExamResultsByDate,
 } from './examResultMetrics.js';
@@ -17,6 +18,12 @@ export type ExamResultOverview = {
   averageNet: number | null;
   highestNet: number | null;
   highestNetExamTitle: string | null;
+  sectionAverages: Array<{
+    key: (typeof EXAM_RESULT_SECTIONS)[number]['key'];
+    label: string;
+    averageNet: number | null;
+    count: number;
+  }>;
 };
 
 export type ExamSubjectAverage = {
@@ -73,29 +80,25 @@ export function filterExamResults(
   }));
 }
 
-function validResultMetrics(results: StudentExamResult[]) {
-  return results.flatMap((result) => {
-    const metrics = calculateExamResultMetrics(result.subjects);
-    return metrics.totalNet === null || metrics.successPercent === null
-      ? []
-      : [{result, metrics}];
-  });
+function meanNet(nets: number[]): number | null {
+  return nets.length ? Math.round(nets.reduce((sum, net) => sum + net, 0) / nets.length * 100) / 100 : null;
 }
 
 export function summarizeExamResults(results: StudentExamResult[]): ExamResultOverview {
-  const valid = validResultMetrics(results);
-  if (valid.length === 0) {
-    return {
-      totalExamCount: results.length,
-      validExamCount: 0,
-      averageSuccessPercent: null,
-      averageNet: null,
-      highestNet: null,
-      highestNetExamTitle: null,
-    };
-  }
-
-  const first = valid[0];
+  const calculated = results.map((result) => ({result, metrics: calculateExamResultMetrics(result.subjects)}));
+  const sectionAverages = EXAM_RESULT_SECTIONS.map(({key, label}) => {
+    const nets = calculated.flatMap(({metrics}) => {
+      const net = metrics.sections[key].net;
+      return net === null ? [] : [net];
+    });
+    return {key, label, averageNet: meanNet(nets), count: nets.length};
+  });
+  const valid = calculated.flatMap(({result, metrics}) =>
+    metrics.totalNet === null || metrics.successPercent === null
+      ? []
+      : [{result, net: metrics.totalNet, successPercent: metrics.successPercent}],
+  );
+  const [first, ...remaining] = valid;
   if (!first) {
     return {
       totalExamCount: results.length,
@@ -104,38 +107,36 @@ export function summarizeExamResults(results: StudentExamResult[]): ExamResultOv
       averageNet: null,
       highestNet: null,
       highestNetExamTitle: null,
+      sectionAverages,
     };
   }
-  const highest = valid.slice(1).reduce((best, current) =>
-    current.metrics.totalNet! > best.metrics.totalNet! ? current : best, first);
+  const highest = remaining.reduce((best, current) => current.net > best.net ? current : best, first);
   return {
     totalExamCount: results.length,
     validExamCount: valid.length,
     averageSuccessPercent: Math.round(
-      valid.reduce((sum, item) => sum + item.metrics.successPercent!, 0) / valid.length * 10,
+      valid.reduce((sum, item) => sum + item.successPercent, 0) / valid.length * 10,
     ) / 10,
-    averageNet: Math.round(
-      valid.reduce((sum, item) => sum + item.metrics.totalNet!, 0) / valid.length * 100,
-    ) / 100,
-    highestNet: highest.metrics.totalNet,
+    averageNet: sectionAverages.find(({key}) => key === 'total')?.averageNet ?? null,
+    highestNet: highest.net,
     highestNetExamTitle: highest.result.title,
+    sectionAverages,
   };
 }
 
 export function averageExamSubjectNets(results: StudentExamResult[]): ExamSubjectAverage[] {
-  const valid = validResultMetrics(results);
+  const valid = results.map((result) => calculateExamResultMetrics(result.subjects))
+    .filter(({hasInvalidScores}) => !hasInvalidScores);
   return LGS_EXAM_SUBJECTS.map((subject) => {
-    const nets = valid.flatMap(({metrics}) => {
-      const result = metrics.subjects.find((item) => item.key === subject.key)?.net;
+    const nets = valid.flatMap(({subjects}) => {
+      const result = subjects.find((item) => item.key === subject.key)?.net;
       return result === undefined || result === null ? [] : [result];
     });
     return {
       key: subject.key,
       label: subject.label,
       questionCount: subject.questionCount,
-      averageNet: nets.length === 0
-        ? null
-        : Math.round(nets.reduce((total, net) => total + net, 0) / nets.length * 100) / 100,
+      averageNet: meanNet(nets),
     };
   });
 }

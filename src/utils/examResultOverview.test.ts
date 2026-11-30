@@ -83,4 +83,23 @@ describe('exam result overview', () => {
       highestNetExamTitle: null,
     });
   });
+
+  it('excludes absent sections from their own averages and includes real zero scores', () => {
+    const complete = exam('complete', 'Tam sınav', '2026-10-12');
+    const numericOnly = exam('numeric-only', 'Sayısal sınav', '2026-11-12', subjectScores
+      .slice(-2).map((subject) => ({...subject, correct: 0, incorrect: 0})));
+    const results = [complete, numericOnly];
+
+    expect(summarizeExamResults(results)).toMatchObject({
+      totalExamCount: 2,
+      validExamCount: 1,
+      sectionAverages: [
+        {key: 'verbal', count: 1, averageNet: 38.33},
+        {key: 'numeric', count: 2, averageNet: 15.33},
+        {key: 'total', count: 1, averageNet: 69},
+      ],
+    });
+    expect(averageExamSubjectNets(results).find(({key}) => key === 'math')?.averageNet).toBe(7.67);
+    expect(averageExamSubjectNets([numericOnly]).find(({key}) => key === 'turkish')?.averageNet).toBeNull();
+  });
 });

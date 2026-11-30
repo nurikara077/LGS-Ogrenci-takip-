@@ -269,13 +269,12 @@ function parseExcelRows(value: unknown): ParsedExamExcelRow[] {
     seenNumbers.add(normalizedNumber);
 
     const keys = Object.keys(entry.subjects);
-    if (keys.length !== EXAM_SUBJECT_KEYS.length
-      || keys.some((key) => !EXAM_SUBJECT_KEYS.includes(key as ExamSubjectKey))) {
-      throw new ExamResultsRequestError('Excel’de altı dersin doğru/yanlış sayıları bulunmalıdır.', 400);
+    if (!keys.length || keys.some((key) => !EXAM_SUBJECT_KEYS.includes(key as ExamSubjectKey))) {
+      throw new ExamResultsRequestError('Excel satırında en az bir desteklenen dersin doğru/yanlış sonucu bulunmalıdır.', 400);
     }
-    const subjects = {} as ParsedExamExcelRow['subjects'];
-    for (const key of EXAM_SUBJECT_KEYS) {
-      subjects[key] = normalizeScoreEntry(`${studentNumber} / ${key}`, entry.subjects[key], parseOptionalQuestionCount((entry.subjects[key] as Row | undefined)?.questionCount));
+    const subjects: ParsedExamExcelRow['subjects'] = {};
+    for (const key of keys as ExamSubjectKey[]) {
+      subjects[key] = normalizeScoreEntry(`${studentNumber} / ${key}`, entry.subjects[key]);
     }
     return {
       rowNumber: rowNumber as number,
@@ -368,9 +367,9 @@ function excelChangedFields(
   for (const key of EXAM_SUBJECT_KEYS) {
     const before = original.subjects[key];
     const after = revised.subjects[key];
-    if (before.correct !== after.correct) fields.push(`${key}.correct`);
-    if (before.incorrect !== after.incorrect) fields.push(`${key}.incorrect`);
-    if ((before.questionCount ?? null) !== (after.questionCount ?? null)) fields.push(`${key}.questionCount`);
+    if (before?.correct !== after?.correct) fields.push(`${key}.correct`);
+    if (before?.incorrect !== after?.incorrect) fields.push(`${key}.incorrect`);
+    if (before?.questionCount !== after?.questionCount) fields.push(`${key}.questionCount`);
   }
   return fields.sort();
 }
@@ -388,9 +387,9 @@ function canonicalExcelContentHash(
     socialSubjectVariant: row.socialSubjectVariant ?? null,
     subjects: EXAM_SUBJECT_KEYS.map((key) => [
       key,
-      row.subjects[key].correct,
-      row.subjects[key].incorrect,
-      row.subjects[key].questionCount ?? null,
+      row.subjects[key]?.correct ?? null,
+      row.subjects[key]?.incorrect ?? null,
+      row.subjects[key]?.questionCount ?? null,
     ]),
   })).sort((left, right) => left.rowNumber - right.rowNumber);
   return createHash('sha256')
@@ -416,9 +415,9 @@ function canonicalExcelCorrectedPreviewHash(
     correctionReason: row.correctionReason ?? '',
     subjects: EXAM_SUBJECT_KEYS.map((key) => [
       key,
-      row.subjects[key].correct,
-      row.subjects[key].incorrect,
-      row.subjects[key].questionCount ?? null,
+      row.subjects[key]?.correct ?? null,
+      row.subjects[key]?.incorrect ?? null,
+      row.subjects[key]?.questionCount ?? null,
     ]),
   })).sort((left, right) => left.rowNumber - right.rowNumber);
   return createHash('sha256')
@@ -504,7 +503,7 @@ function excelMappingHash(
     .map(([variant, subject]) => [variant, subject.id])
     .sort(([left], [right]) => String(left).localeCompare(String(right)));
   const rowSubjectIds = previewRows
-    .map((row) => [row.rowNumber, subjectForExcelRow('social', row, subjects).id])
+    .map((row) => [row.rowNumber, row.subjects.social ? subjectForExcelRow('social', row, subjects).id : null])
     .sort(([left], [right]) => Number(left) - Number(right));
   return createHash('sha256')
     .update(JSON.stringify({matches, subjectIds, socialSubjectIds, rowSubjectIds}))
@@ -963,22 +962,10 @@ function mapExcelSubjectKeys(subjects: ExamPdfSubject[]): ExcelSubjectMappings {
   return {byKey, socialByVariant};
 }
 
-function applyDefaultQuestionCounts<T extends ParsedExamExcelRow>(row: T): T {
-  const subjects = {} as ParsedExamExcelRow['subjects'];
-  for (const key of EXAM_SUBJECT_KEYS) {
-    const s = row.subjects[key];
-    subjects[key] = {
-      correct: s.correct,
-      incorrect: s.incorrect,
-      ...(s.questionCount !== undefined ? {questionCount: s.questionCount} : {}),
-    };
-  }
-  return {...row, subjects} as T;
-}
-
 function ensureQuestionCountsResolvable(row: ParsedExamExcelRow): void {
   for (const key of EXAM_SUBJECT_KEYS) {
     const s = row.subjects[key];
+    if (!s) continue;
     const questionCount = s.questionCount ?? defaultQuestionCountForKey(key);
     if (!questionCount) {
       throw new ExamResultsRequestError(`${row.studentNumber} için ${key} dersinin soru sayısı doğrulanmalıdır.`, 400);
@@ -994,8 +981,7 @@ function prepareExcelRows(
   previewRows: ExamResultExcelPreviewRow[];
 } {
   const studentsById = new Map(students.map((student) => [student.id, student]));
-  const previewRows: ExamResultExcelPreviewRow[] = rows.map((rawRow) => {
-    const row = applyDefaultQuestionCounts(rawRow);
+  const previewRows: ExamResultExcelPreviewRow[] = rows.map((row) => {
     const studentId = matchExamStudent(row, students);
     if (studentId && !studentsById.has(studentId)) {
       throw new Error('Exam result student match returned an unknown student.');
@@ -1035,14 +1021,17 @@ function buildExcelSavePayload(
   const seenMatchedStudentIds = new Set<string>();
 
   for (const rawRow of rows) {
-    const row = applyDefaultQuestionCounts(rawRow);
-    for (const key of EXAM_SUBJECT_KEYS) {
-      const s = row.subjects[key];
-      if (requireVerifiedQuestionCounts && !row.excluded && s.questionCount === undefined) {
+    const row = {...rawRow};
+    const resultSubjects = EXAM_SUBJECT_KEYS.flatMap((key) => {
+      const score = row.subjects[key];
+      if (!score) return [];
+      if (requireVerifiedQuestionCounts && !row.excluded && score.questionCount === undefined) {
         throw new ExamResultsRequestError(`${row.studentNumber} için ${key} dersinin soru sayısı yönetici tarafından doğrulanmalıdır.`, 400);
       }
-      validateSubjectScore(`${row.studentNumber} / ${key}`, s.correct, s.incorrect, s.questionCount);
-    }
+      validateSubjectScore(`${row.studentNumber} / ${key}`, score.correct, score.incorrect, score.questionCount);
+      const subject = subjectForExcelRow(key, row, subjects);
+      return [{subjectId: subject.id, subjectName: subject.name, ...score}];
+    });
     if ((row.manuallyCorrected || row.excluded) && !row.correctionReason?.trim()) {
       throw new ExamResultsRequestError(`${row.studentNumber} satırı için düzeltme nedeni zorunludur.`, 400);
     }
@@ -1059,17 +1048,13 @@ function buildExcelSavePayload(
     }
 
     const studentLabel = `${row.studentNumber} ${row.studentName}${row.className ? ` · ${row.className}` : ''}`.slice(0, 300);
-    const databaseResultSubjects = EXAM_SUBJECT_KEYS.map((key) => {
-      const subject = subjectForExcelRow(key, row, subjects);
-      const score = row.subjects[key];
-      return {
-        subject_id: subject.id,
-        subject_name: subject.name,
-        correct: score.correct,
-        incorrect: score.incorrect,
-        ...(score.questionCount ? {question_count: score.questionCount} : {}),
-      };
-    });
+    const databaseResultSubjects = resultSubjects.map((subject) => ({
+      subject_id: subject.subjectId,
+      subject_name: subject.subjectName,
+      correct: subject.correct,
+      incorrect: subject.incorrect,
+      ...(subject.questionCount ? {question_count: subject.questionCount} : {}),
+    }));
     const normalizedPreview: ExamResultExcelPreviewRow = {
       ...row,
       ...(row.excluded ? {excluded: true} : {}),
@@ -1110,18 +1095,6 @@ function buildExcelSavePayload(
       pendingCount += 1;
     }
 
-    const resultSubjects = EXAM_SUBJECT_KEYS.map((key) => {
-      const subject = subjectForExcelRow(key, row, subjects);
-      const score = row.subjects[key];
-      return {
-        subjectId: subject.id,
-        subjectName: subject.name,
-        correct: score.correct,
-        incorrect: score.incorrect,
-        ...(score.questionCount ? {questionCount: score.questionCount} : {}),
-      };
-    });
-
     canonicalRows.push({
       studentLabel,
       studentName: row.studentName,
@@ -1144,13 +1117,7 @@ function buildExcelSavePayload(
       student_label: studentLabel,
       student_number: row.studentNumber,
       student_id: matchedStudentId ?? null,
-      subject_scores: resultSubjects.map((subject) => ({
-        subject_id: subject.subjectId,
-        subject_name: subject.subjectName,
-        correct: subject.correct,
-        incorrect: subject.incorrect,
-        ...(subject.questionCount ? {question_count: subject.questionCount} : {}),
-      })),
+      subject_scores: databaseResultSubjects,
       ...(manualCorrection ? {
         manually_corrected: true,
         corrected_by: actorId,
@@ -1228,10 +1195,10 @@ function excelPreviewCounts(rows: ExamResultExcelPreviewRow[]) {
 
 function subjectQuestionCountsFromRows(rows: ExamResultExcelPreviewRow[]): Partial<Record<ExamSubjectKey, number>> {
   const counts: Partial<Record<ExamSubjectKey, number>> = {};
-  const first = rows[0];
-  if (!first) return counts;
   for (const key of EXAM_SUBJECT_KEYS) {
-    const qc = first.subjects[key].questionCount ?? defaultQuestionCountForKey(key);
+    const firstScore = rows.find((row) => row.subjects[key])?.subjects[key];
+    if (!firstScore) continue;
+    const qc = firstScore.questionCount ?? defaultQuestionCountForKey(key);
     if (qc) counts[key] = qc;
   }
   return counts;
@@ -1289,8 +1256,7 @@ export async function revalidateExamResultExcelPreview(
   const title = optionalText(input.title, 'Deneme adı', 120) ?? '';
   const examDate = parseOptionalExamDate(input.examDate) ?? '';
   const claims = decodeAndVerifyExcelPreviewToken(input.previewToken, actor);
-  const rows = parseEditableExcelPreviewRows(input.rows)
-    .map((row) => applyDefaultQuestionCounts(row));
+  const rows = parseEditableExcelPreviewRows(input.rows);
   const [students, activeSubjects] = await Promise.all([
     activeOrganizationStudents(actor.organizationId),
     activeOrganizationSubjects(actor.organizationId),
@@ -1299,8 +1265,7 @@ export async function revalidateExamResultExcelPreview(
   let originalParsedRows: ParsedExamExcelRow[] | undefined;
   let originalRows: ExamResultExcelPreviewRow[];
   if (claims.corrected) {
-    originalRows = parseEditableExcelPreviewRows(input.originalRows)
-      .map((row) => applyDefaultQuestionCounts(row));
+    originalRows = parseEditableExcelPreviewRows(input.originalRows);
     if (claims.contentHash !== canonicalExcelCorrectedPreviewHash(claims.title, claims.examDate, originalRows)
       || claims.mappingHash !== excelMappingHash(originalRows, mappedSubjects)) {
       throw new ExamResultsRequestError('Orijinal Excel önizlemesi imzalı içerikle eşleşmiyor.', 409);

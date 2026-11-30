@@ -51,7 +51,7 @@ async function workbookWithExamMetadata(): Promise<Buffer> {
     worksheet.getCell(3, index + 1).value = header;
   });
   const values: Array<string | number> = ['8-A', 'SYN-AUTO-001', 'Sentetik Otomatik Öğrenci'];
-  subjectNames.forEach((_, index) => values.push(10 + index, index));
+  subjectNames.forEach((_, index) => values.push(...(index < 4 ? [' ', ' '] : [10 + index, index])));
   values.forEach((value, index) => {
     worksheet.getCell(4, index + 1).value = value;
   });
@@ -276,7 +276,10 @@ test('real Okulistik workbook previews, handles unmatched students, bulk-saves, 
       importId: 'local-e2e-import',
       title: savedExamTitle,
       examDate: '2026-11-25',
-      subjects: [{subjectId: 'math', subjectName: 'Matematik', correct: 17, incorrect: 3, questionCount: 20}],
+      subjects: [
+        {subjectId: 'math', subjectName: 'Matematik', correct: 2, incorrect: 8, questionCount: 20},
+        {subjectId: 'science', subjectName: 'Fen Bilimleri', correct: 8, incorrect: 12, questionCount: 20},
+      ],
       createdAt: '2026-11-25T10:00:00.000Z',
     }]}});
   });
@@ -284,6 +287,13 @@ test('real Okulistik workbook previews, handles unmatched students, bulk-saves, 
   await studentPage.getByRole('button', {name: /Performansım/}).click();
   await expect(studentPage.getByRole('heading', {name: 'Deneme Sonuçları', exact: true})).toBeVisible();
   await expect(studentPage.getByText(savedExamTitle, {exact: true})).toBeVisible();
+  const sectionAverages = studentPage.getByRole('region', {name: 'Oturumlara göre ortalama net'});
+  await expect(sectionAverages.getByText('3,33', {exact: true})).toBeVisible();
+  await expect(sectionAverages.getByText('0 sınav', {exact: true})).toHaveCount(2);
+  await studentPage.getByRole('button', {name: new RegExp(savedExamTitle)}).click();
+  const report = studentPage.getByRole('dialog');
+  await expect(report.getByText('Girmedi', {exact: true})).toBeVisible();
+  await expect(report.getByText('3,33', {exact: false})).toBeVisible();
 
   const metadataWorkbook = await workbookWithExamMetadata();
   await page.getByLabel('Sınav PDF veya Excel dosyası (en fazla 20 MB)').setInputFiles({
@@ -297,6 +307,8 @@ test('real Okulistik workbook previews, handles unmatched students, bulk-saves, 
   await expect(page.getByRole('heading', {name: 'Excel sütun eşleştirme (önizleme öncesi)'})).toHaveCount(0);
   expect(previewCalls).toBe(2);
   expect(previewRows[0]?.socialSubjectVariant).toBe('socialStudies');
+  expect(Object.keys(previewRows[0]?.subjects as object)).toEqual(['math', 'science']);
+  await expect(page.getByRole('cell', {name: 'Sonuç yok', exact: true})).toHaveCount(4);
 
   await page.getByLabel('Sınav PDF veya Excel dosyası (en fazla 20 MB)')
     .setInputFiles(resolve('tests/fixtures/Tarhan360_Anonim_Test.xlsx'));

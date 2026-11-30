@@ -10,6 +10,7 @@ import type {
   ExamResultPdfPreviewRow,
   ExamResultReviewRow,
   ExamSubjectKey,
+  ExamSubjectScores,
   ParsedExamExcelRow,
 } from '../../types';
 import {extractExamPdfPagesInBrowser} from '../../utils/examPdfClient';
@@ -225,6 +226,24 @@ export const AdminExamResultsView: React.FC = () => {
       return {...current, rows, ...recomputeExcelCounts(rows)};
     });
     setExcelDirty(true);
+  };
+
+  const updateExcelScore = (
+    rowNumber: number,
+    key: ExamSubjectKey,
+    field: keyof ExamSubjectScores,
+    value: number | undefined,
+  ) => {
+    markExcelRowDirty((rows) => rows.map((row) => {
+      const score = row.subjects[key];
+      if (row.rowNumber !== rowNumber || !score) return row;
+      return {
+        ...row,
+        manuallyCorrected: true,
+        correctedFields: withCorrectedField(row.correctedFields, `${key}.${field}`),
+        subjects: {...row.subjects, [key]: {...score, [field]: value}},
+      };
+    }));
   };
 
   const markPdfRowDirty = (updater: (rows: ExamResultPdfPreviewRow[]) => ExamResultPdfPreviewRow[]) => {
@@ -1424,30 +1443,23 @@ export const AdminExamResultsView: React.FC = () => {
                     <td className="p-2">{row.className}</td>
                     {EXAM_SUBJECT_COLUMNS.map((subject) => {
                       const score = row.subjects[subject.key];
+                      if (!score) {
+                        return <td key={subject.key} className="p-2 text-xs text-slate-500">Sonuç yok</td>;
+                      }
                       return (
                         <td key={subject.key} className="p-2">
                           <div className="flex items-center gap-1">
                             <input aria-label={`${row.studentNumber} ${subject.label} doğru`} type="number" min={0} value={score.correct}
                               onChange={(e) => {
                                 const value = Math.max(0, Number.parseInt(e.target.value || '0', 10) || 0);
-                                markExcelRowDirty((rows) => rows.map((r, i) => i !== rowIndex ? r : ({
-                                  ...r,
-                                  manuallyCorrected: true,
-                                  correctedFields: withCorrectedField(r.correctedFields, `${subject.key}.correct`),
-                                  subjects: {...r.subjects, [subject.key]: {...r.subjects[subject.key], correct: value}},
-                                })));
+                                updateExcelScore(row.rowNumber, subject.key, 'correct', value);
                               }}
                               className="w-14 rounded border border-slate-300 px-1 py-0.5" disabled={busy || row.excluded} />
                             <span>/</span>
                             <input aria-label={`${row.studentNumber} ${subject.label} yanlış`} type="number" min={0} value={score.incorrect}
                               onChange={(e) => {
                                 const value = Math.max(0, Number.parseInt(e.target.value || '0', 10) || 0);
-                                markExcelRowDirty((rows) => rows.map((r, i) => i !== rowIndex ? r : ({
-                                  ...r,
-                                  manuallyCorrected: true,
-                                  correctedFields: withCorrectedField(r.correctedFields, `${subject.key}.incorrect`),
-                                  subjects: {...r.subjects, [subject.key]: {...r.subjects[subject.key], incorrect: value}},
-                                })));
+                                updateExcelScore(row.rowNumber, subject.key, 'incorrect', value);
                               }}
                               className="w-14 rounded border border-slate-300 px-1 py-0.5" disabled={busy || row.excluded} />
                             <span>/</span>
@@ -1456,12 +1468,7 @@ export const AdminExamResultsView: React.FC = () => {
                               onChange={(e) => {
                                 const raw = e.target.value;
                                 const value = raw === '' ? undefined : Math.max(1, Number.parseInt(raw, 10) || 1);
-                                markExcelRowDirty((rows) => rows.map((r, i) => i !== rowIndex ? r : ({
-                                  ...r,
-                                  manuallyCorrected: true,
-                                  correctedFields: withCorrectedField(r.correctedFields, `${subject.key}.questionCount`),
-                                  subjects: {...r.subjects, [subject.key]: {...r.subjects[subject.key], ...(value ? {questionCount: value} : {questionCount: undefined})}},
-                                })));
+                                updateExcelScore(row.rowNumber, subject.key, 'questionCount', value);
                               }}
                               className="w-14 rounded border border-slate-300 px-1 py-0.5" disabled={busy || row.excluded} />
                           </div>

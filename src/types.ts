@@ -161,7 +161,7 @@ export type ParsedExamExcelRow = {
   studentName: string;
   className?: string;
   socialSubjectVariant?: ExamSocialSubjectVariant;
-  subjects: Record<ExamSubjectKey, ExamSubjectScores>;
+  subjects: Partial<Record<ExamSubjectKey, ExamSubjectScores>>;
 };
 
 export type ExamPreviewManualCorrection = {
