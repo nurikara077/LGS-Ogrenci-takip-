@@ -48,7 +48,7 @@ function disableAppsScript(): void {
 
 async function snapshotFor(userId: string): Promise<MockResponse> {
   let cookie = '';
-  issueSession({setHeader: (_name, value) => { cookie = value.split(';')[0]; }}, {id: userId});
+  await issueSession({setHeader: (_name, value) => { cookie = value.split(';')[0]; }}, {id: userId});
   const result = response();
   await realHandler({method: 'POST', headers: {cookie}, body: {action: 'snapshot'}} as never, result as never);
   return result;

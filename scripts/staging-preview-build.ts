@@ -32,14 +32,15 @@ export async function runStagingPreviewBuild(
   const vercelEnvironment = environment.VERCEL_ENV?.trim();
   const targetEnvironment = environment.VERCEL_TARGET_ENV?.trim();
 
-  if (vercelEnvironment === 'preview' && targetEnvironment === 'preview') {
-    const preflight = await runStagingSupabasePreflight(environment, request);
-    if (preflight !== 'PASS') {
-      return preflight;
-    }
-  } else if (vercelEnvironment !== 'production' || targetEnvironment !== 'production') {
+  if (
+    !['preview', 'production'].includes(vercelEnvironment ?? '')
+    || targetEnvironment !== vercelEnvironment
+  ) {
     return 'BLOCKED_PREVIEW_TARGET';
   }
+
+  const preflight = await runStagingSupabasePreflight(environment, request);
+  if (preflight !== 'PASS') return preflight;
 
   return build() === 0 ? 'PASS' : 'FAIL_BUILD';
 }

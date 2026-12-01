@@ -1,27 +1,31 @@
-import {createHmac, timingSafeEqual} from 'node:crypto';
+import {createHmac, randomUUID, timingSafeEqual} from 'node:crypto';
+import {
+  createAuthSession,
+  isAuthSessionActive,
+  revokeAuthSession,
+} from './supabaseAuthSessionsRepository.js';
 type VercelRequest = {headers?: Record<string, string | string[] | undefined>};
 type VercelResponse = {setHeader?: (name: string, value: string) => void};
 type SafeUser = {id: string};
+type SessionPayload = {id: string; sid: string; exp: number};
 const SESSION_COOKIE = 'ogrenci_takip_session';
 const SESSION_MAX_AGE_SECONDS = 60 * 60 * 8;
 const REMEMBERED_SESSION_MAX_AGE_SECONDS = 60 * 60 * 24 * 30;
 const SECURE_COOKIE_ATTRIBUTE = process.env.NODE_ENV === 'production' ? '; Secure' : '';
-export function clearSession(res: VercelResponse): void {
-  res.setHeader?.('Set-Cookie', `${SESSION_COOKIE}=; Path=/; HttpOnly${SECURE_COOKIE_ATTRIBUTE}; SameSite=Lax; Max-Age=0`);
+const inMemorySessions = new Map<string, {userId: string; expiresAt: number; revoked: boolean}>();
+
+function usesInMemorySessionStore(): boolean {
+  return process.env.VERCEL !== '1'
+    && (process.env.VITEST === 'true' || process.env.NODE_ENV === 'test');
 }
-export function issueSession(res: VercelResponse, user: SafeUser, rememberMe = false): void {
-  const secret = process.env.AUTH_SESSION_SECRET;
-  if (!secret || !res.setHeader) throw new Error('Session configuration required.');
-  const maxAge = rememberMe === true ? REMEMBERED_SESSION_MAX_AGE_SECONDS : SESSION_MAX_AGE_SECONDS;
-  const payload = Buffer.from(JSON.stringify({id: user.id, exp: Math.floor(Date.now() / 1000) + maxAge})).toString('base64url');
-  const signature = createHmac('sha256', secret).update(payload).digest('base64url');
-  res.setHeader('Set-Cookie', `${SESSION_COOKIE}=${payload}.${signature}; Path=/; HttpOnly${SECURE_COOKIE_ATTRIBUTE}; SameSite=Lax; Max-Age=${maxAge}`);
-}
-export function sessionUserId(req: VercelRequest): string | undefined {
+
+function readSession(req: VercelRequest, allowExpired = false): SessionPayload | undefined {
   const secret = process.env.AUTH_SESSION_SECRET;
   const cookie = req.headers?.cookie;
   const header = Array.isArray(cookie) ? cookie.join(';') : cookie;
-  const token = header?.split(';').map((part) => part.trim()).find((part) => part.startsWith(`${SESSION_COOKIE}=`))?.slice(SESSION_COOKIE.length + 1);
+  const token = header?.split(';').map((part) => part.trim())
+    .find((part) => part.startsWith(`${SESSION_COOKIE}=`))
+    ?.slice(SESSION_COOKIE.length + 1);
   if (!secret || !token) return undefined;
   const parts = token.split('.');
   if (parts.length !== 2) return undefined;
@@ -30,7 +34,71 @@ export function sessionUserId(req: VercelRequest): string | undefined {
   const expected = createHmac('sha256', secret).update(payload).digest('base64url');
   if (signature.length !== expected.length || !timingSafeEqual(Buffer.from(signature), Buffer.from(expected))) return undefined;
   try {
-    const session = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8')) as {id?: unknown; exp?: unknown};
-    return typeof session.id === 'string' && typeof session.exp === 'number' && session.exp > Date.now() / 1000 ? session.id : undefined;
-  } catch { return undefined; }
+    const session = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8')) as {
+      id?: unknown;
+      sid?: unknown;
+      exp?: unknown;
+    };
+    if (
+      typeof session.id !== 'string'
+      || typeof session.sid !== 'string'
+      || typeof session.exp !== 'number'
+      || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(session.sid)
+      || (!allowExpired && session.exp <= Date.now() / 1000)
+    ) {
+      return undefined;
+    }
+    return {id: session.id, sid: session.sid, exp: session.exp};
+  } catch {
+    return undefined;
+  }
+}
+
+export async function clearSession(req: VercelRequest, res: VercelResponse): Promise<void> {
+  const session = readSession(req, true);
+  if (session) {
+    if (usesInMemorySessionStore()) {
+      inMemorySessions.delete(session.sid);
+    } else {
+      await revokeAuthSession(session.sid, session.id);
+    }
+  }
+  res.setHeader?.('Set-Cookie', `${SESSION_COOKIE}=; Path=/; HttpOnly${SECURE_COOKIE_ATTRIBUTE}; SameSite=Lax; Max-Age=0`);
+}
+
+export async function issueSession(res: VercelResponse, user: SafeUser, rememberMe = false): Promise<void> {
+  const secret = process.env.AUTH_SESSION_SECRET;
+  if (!secret || !res.setHeader) throw new Error('Session configuration required.');
+  const rememberDuration = rememberMe === true;
+  const maxAge = rememberDuration ? REMEMBERED_SESSION_MAX_AGE_SECONDS : SESSION_MAX_AGE_SECONDS;
+  const expiresAt = Math.floor(Date.now() / 1000) + maxAge;
+  const sessionId = randomUUID();
+  const payload = Buffer.from(JSON.stringify({id: user.id, sid: sessionId, exp: expiresAt})).toString('base64url');
+  const signature = createHmac('sha256', secret).update(payload).digest('base64url');
+  if (usesInMemorySessionStore()) {
+    inMemorySessions.set(sessionId, {userId: user.id, expiresAt, revoked: false});
+  } else {
+    await createAuthSession({
+      sessionId,
+      userId: user.id,
+      expiresAt: new Date(expiresAt * 1000).toISOString(),
+    });
+  }
+  const persistence = rememberDuration ? `; Max-Age=${maxAge}` : '';
+  res.setHeader('Set-Cookie', `${SESSION_COOKIE}=${payload}.${signature}; Path=/; HttpOnly${SECURE_COOKIE_ATTRIBUTE}; SameSite=Lax${persistence}`);
+}
+
+export async function sessionUserId(req: VercelRequest): Promise<string | undefined> {
+  const session = readSession(req);
+  if (!session) return undefined;
+  if (usesInMemorySessionStore()) {
+    const saved = inMemorySessions.get(session.sid);
+    return saved
+      && !saved.revoked
+      && saved.userId === session.id
+      && saved.expiresAt === session.exp
+      ? session.id
+      : undefined;
+  }
+  return await isAuthSessionActive(session.sid, session.id) ? session.id : undefined;
 }

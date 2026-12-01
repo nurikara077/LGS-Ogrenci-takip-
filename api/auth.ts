@@ -104,8 +104,8 @@ function safeUser(user: Record<string, unknown>): SafeUser {
   };
 }
 
-function loginSuccess(res: VercelResponse, user: SafeUser, rememberMe = false) {
-  issueSession(res, user, rememberMe);
+async function loginSuccess(res: VercelResponse, user: SafeUser, rememberMe = false) {
+  await issueSession(res, user, rememberMe);
   return res.status(200).json({success: true, user, examResultsEnabled: isExamResultsFeatureEnabled()});
 }
 
@@ -198,7 +198,12 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   }
   if (body.action === 'logout') {
     res.setHeader?.('Cache-Control', 'no-store');
-    clearSession(res);
+    try {
+      await clearSession(req, res);
+    } catch {
+      console.error('AUTH_SESSION_REVOCATION_FAILED');
+      return res.status(503).json({success: false, error: 'Sunucu oturumu kapatılamadı. Lütfen tekrar deneyin.'});
+    }
     return res.status(200).json({success: true});
   }
   if (!process.env.AUTH_SESSION_SECRET || !res.setHeader) {
@@ -217,9 +222,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   const adminEmail = configuredEmail || 'nuri.kara@tarhankoleji.k12.tr';
 
   if (action === 'restore-session') {
-    const userId = sessionUserId(req);
-    if (!userId) return res.status(401).json({success: false, error: 'Oturum süresi dolmuş.'});
     try {
+      const userId = await sessionUserId(req);
+      if (!userId) return res.status(401).json({success: false, error: 'Oturum süresi dolmuş.'});
       const user = await findAuthUserById(userId);
       if (!user || user.isActive !== true) {
         return res.status(401).json({success: false, error: 'Oturum kullanıcısı artık aktif değil.'});
@@ -425,7 +430,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     }
 
     // Password changes are bound to the existing authenticated session.
-    const passwordActorId = sessionUserId(req);
+    const passwordActorId = await sessionUserId(req);
     if (!passwordActorId) return res.status(401).json({success: false, error: 'Authenticated session required.'});
     if (body.id && body.id !== passwordActorId) return res.status(403).json({success: false, error: 'Account access denied.'});
     body.id = passwordActorId;

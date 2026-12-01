@@ -6,7 +6,7 @@ import {
 
 const STAGING_VERCEL_PROJECT_ID = 'prj_AcaZNUogGu4WCmt7aP1fQDcXObpV';
 const STAGING_SUPABASE_URL = 'https://fzzjcwphfrzzrxdqkyvr.supabase.co';
-const STAGING_SUPABASE_REST_ROOT = `${STAGING_SUPABASE_URL}/rest/v1/`;
+const STAGING_AUTH_SESSIONS_CHECK = `${STAGING_SUPABASE_URL}/rest/v1/auth_sessions?select=session_id&limit=0`;
 
 export type StagingPreflightStatus =
   | 'PASS'
@@ -34,8 +34,8 @@ export async function runStagingSupabasePreflight(
     return 'BLOCKED_PROJECT_ID';
   }
   if (
-    environment.VERCEL_ENV?.trim() !== 'preview'
-    || environment.VERCEL_TARGET_ENV?.trim() !== 'preview'
+    !['preview', 'production'].includes(environment.VERCEL_ENV?.trim() ?? '')
+    || environment.VERCEL_TARGET_ENV?.trim() !== environment.VERCEL_ENV?.trim()
   ) {
     return 'BLOCKED_PREVIEW_TARGET';
   }
@@ -58,7 +58,7 @@ export async function runStagingSupabasePreflight(
   const timeout = setTimeout(() => controller.abort(), 10_000);
 
   try {
-    const response = await request(STAGING_SUPABASE_REST_ROOT, {
+    const response = await request(STAGING_AUTH_SESSIONS_CHECK, {
       method: 'GET',
       headers: {
         apikey: serviceRoleKey,

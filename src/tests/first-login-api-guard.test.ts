@@ -46,9 +46,9 @@ function response(): ResponseMock {
   return result;
 }
 
-function sessionCookie(userId: string): string {
+async function sessionCookie(userId: string): Promise<string> {
   const result = response();
-  issueSession(result, {id: userId});
+  await issueSession(result, {id: userId});
   return result.headers['Set-Cookie'].split(';')[0];
 }
 
@@ -101,7 +101,7 @@ describe('server-side first-login API guard', () => {
       text: async () => JSON.stringify({success: true, data: []}),
     }));
     vi.stubGlobal('fetch', fetchMock);
-    const cookie = sessionCookie(userId);
+    const cookie = await sessionCookie(userId);
 
     const blocked = response();
     await dataHandler({
@@ -142,5 +142,22 @@ describe('server-side first-login API guard', () => {
       success: false, error: 'Eski veri erişim işlemi artık desteklenmiyor.',
     });
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('rejects a protected API request replaying a session after logout', async () => {
+    const cookie = await sessionCookie('admin-1');
+    const logout = response();
+    await authHandler({method: 'POST', headers: {cookie}, body: {action: 'logout'}}, logout);
+    expect(logout.statusCode).toBe(200);
+
+    const replay = response();
+    await dataHandler({
+      method: 'POST',
+      headers: {cookie},
+      body: {entity: 'Kurumlar', action: 'list'},
+    }, replay);
+
+    expect(replay.statusCode).toBe(401);
+    expect(findMustChangePasswordByUserIdMock).not.toHaveBeenCalled();
   });
 });

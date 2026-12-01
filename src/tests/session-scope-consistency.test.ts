@@ -43,7 +43,7 @@ describe('verified session snapshot boundaries', () => {
   it('session restore never reissues a cookie that could undo concurrent logout', async () => {
     vi.stubEnv('AUTH_SESSION_SECRET', 'session-test-secret');
     let cookie = '';
-    issueSession({setHeader: (_name, value) => {cookie = value;}}, {id: 'alice'});
+    await issueSession({setHeader: (_name, value) => {cookie = value;}}, {id: 'alice'});
     const findUser = vi.spyOn(supabaseAuthRepository, 'findAuthUserById').mockResolvedValue({
       id: 'alice', email: 'alice@example.test', displayName: 'Alice',
       role: 'STUDENT', organizationId: 'kurum-1', isActive: true,
@@ -105,14 +105,16 @@ describe('verified session snapshot boundaries', () => {
     let cookie = '';
     const setHeader = vi.fn((name: string,value: string) => {if(name === 'Set-Cookie') cookie=value;});
     const res = {setHeader, status: vi.fn().mockReturnThis(), json: vi.fn().mockReturnThis()};
-    issueSession(res, {id: 'alice'});
-    expect(sessionUserId({headers: {cookie}})).toBe('alice');
-    await auth({method: 'POST', body: {action: 'logout'}}, res);
+    await issueSession(res, {id: 'alice'});
+    const previousCookie = cookie;
+    await expect(sessionUserId({headers: {cookie}})).resolves.toBe('alice');
+    await auth({method: 'POST', headers: {cookie}, body: {action: 'logout'}}, res);
     expect(res.status).toHaveBeenCalledWith(200);
     expect(cookie).toContain('Max-Age=0'); expect(cookie).toContain('HttpOnly');
     expect(setHeader).toHaveBeenCalledWith('Cache-Control', 'no-store');
     expect(setHeader.mock.calls.some(([name]) => name.toLowerCase() === 'clear-site-data')).toBe(false);
-    expect(sessionUserId({headers: {cookie}})).toBeUndefined();
+    await expect(sessionUserId({headers: {cookie: previousCookie}})).resolves.toBeUndefined();
+    await expect(sessionUserId({headers: {cookie}})).resolves.toBeUndefined();
   });
 
   it('clears the stored user session and every account navigation trace', () => {

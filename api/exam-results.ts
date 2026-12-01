@@ -53,7 +53,12 @@ function parseBody(value: unknown): RequestBody | null {
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   res.setHeader?.('Cache-Control', 'no-store');
-  const sessionId = sessionUserId(req);
+  let sessionId: string | undefined;
+  try {
+    sessionId = await sessionUserId(req);
+  } catch {
+    return res.status(503).json({success: false, error: 'Oturum doğrulanamadı. Lütfen tekrar deneyin.'});
+  }
   if (!sessionId) return res.status(401).json({success: false, error: 'Oturum açmanız gerekiyor.'});
 
   try {
