@@ -728,6 +728,13 @@ function findCompactHbsTableLayout(
     const bandText = lines.slice(Math.max(0, lineIndex - 3), Math.min(lines.length, lineIndex + 4))
       .map(lineText).join(' ');
     const bandNormalized = normalizeText(bandText);
+    // "Puan Ana Ders Listesi" reports include total columns (LGS/Sözel/Sayısal/Tür) and a
+    // different question-count layout; they are handled by a dedicated detector/parser.
+    if (bandNormalized.includes('puan ana ders listesi')
+      || (bandNormalized.includes('lgs') && bandNormalized.includes('sozel')
+        && bandNormalized.includes('sayisal') && /\btur\b/.test(bandNormalized))) {
+      continue;
+    }
     const hasSubjectHints = ['turkce', 'sosyal', 'din', 'ingilizce', 'matematik', 'fen']
       .filter((hint) => bandNormalized.includes(hint)).length >= 4;
     const hasIdentityHint = /ogrenci|adi|soyadi/.test(bandNormalized) || /hbs/.test(bandNormalized);
@@ -958,6 +965,176 @@ function parseHbsResultsPage(
   });
 }
 
+type PuanAnaDersColumn = {
+  subject: ExamPdfSubject;
+  questionCount: number;
+  x: number;
+};
+
+function parsePuanAnaDersStudentIdentity(text: string): {studentNumber: string; studentName?: string} | null {
+  const cleaned = text.replace(/\s+/g, ' ').trim();
+  if (!cleaned) return null;
+  const stripped = cleaned
+    .replace(/\s+\d+(?:[.,]\d+)?(?:\s+\d+(?:[.,]\d+)?)*$/g, '')
+    .replace(/^(?:\d{1,3}\s+)?(?:\d+\s*[/.-]\s*[A-Za-zÇĞİÖŞÜçğıöşüı]+|[A-Za-zÇĞİÖŞÜçğıöşüı]{1,3}\/[A-Za-zÇĞİÖŞÜçğıöşüı0-9]+)\s+/u, '')
+    .trim();
+  const candidates = [stripped, cleaned];
+  for (const candidate of candidates) {
+    if (!candidate) continue;
+    // Prefer "123-Name Surname" or "123 Name Surname" (school/student number with name)
+    const numberedName = candidate.match(/\b(\d{2,})\s*[-–.)]\s*([A-Za-zÇĞİÖŞÜçğıöşüı][A-Za-zÇĞİÖŞÜçğıöşüı\s'.-]{1,})/u);
+    if (numberedName) {
+      const name = numberedName[2]
+        .replace(/\s+\d+(?:[.,]\d+)?(?:\s+\d+(?:[.,]\d+)?)*$/g, '')
+        .trim();
+      if (name) return {studentNumber: numberedName[1], studentName: name};
+    }
+    const compact = candidate.match(/^(\d{2,})[\s._-]+([A-Za-zÇĞİÖŞÜçğıöşüı].*)$/u);
+    if (compact) {
+      const name = compact[2]
+        .replace(/^(?:\d+\s*[/.-]\s*[A-Za-zÇĞİÖŞÜçğıöşüı]+|\d+\s*[A-Za-zÇĞİÖŞÜçğıöşüı]+|[A-Za-zÇĞİÖŞÜçğıöşüı]{1,3}\/[A-Za-zÇĞİÖŞÜçğıöşüı0-9]+)\s+/u, '')
+        .replace(/^[^A-Za-zÇĞİÖŞÜçğıöşüı]+/u, '')
+        .replace(/\s+\d+(?:[.,]\d+)?(?:\s+\d+(?:[.,]\d+)?)*$/g, '')
+        .trim();
+      if (name) return {studentNumber: compact[1], studentName: name};
+    }
+  }
+  return null;
+}
+const PUAN_ANA_DERS_NUMBER_RE = /(?<!\d)[+-]?\d+(?:[.,]\d+)?(?!\d)/gu;
+
+function parsePuanAnaDersDyTokens(line: ExamPdfLine): Array<{value: number; x: number; order: number}> {
+  return line.items
+    .flatMap((item, itemIndex) =>
+      Array.from(item.text.matchAll(PUAN_ANA_DERS_NUMBER_RE)).map((match) => {
+        const raw = match[0];
+        return {
+          value: Number(raw),
+          x: item.x + item.width * ((match.index ?? 0) + raw.length / 2) / Math.max(item.text.length, 1),
+          order: itemIndex * 100 + (match.index ?? 0),
+        };
+      }),
+    ).sort((left, right) => left.x - right.x || left.order - right.order);
+}
+
+function parsePuanAnaDersPage(lines: ExamPdfLine[], subjects: ExamPdfSubject[]): ParsedExamPdfRow[] | undefined {
+  const joined = normalizeText(lines.map(lineText).join('\n'));
+  if (!joined.includes('puan ana ders listesi')) return undefined;
+
+  const expectedCounts = [90, 50, 40, 20, 10, 10, 10, 20, 20];
+  const parenCountItems = lines
+    .flatMap((line) =>
+      line.items.flatMap((item) =>
+        Array.from(item.text.matchAll(/\(\s*(\d+)\s*\)/g)).map((match) => ({
+          value: Number(match[1]),
+          x: item.x + item.width * ((match.index ?? 0) + (match[0].length / 2)) / Math.max(item.text.length, 1),
+          y: item.y,
+        })),
+      ),
+    );
+  const headerBandItems = parenCountItems
+    .filter((item) => item.y >= 700) // header region, above student rows
+    .sort((left, right) => left.x - right.x);
+  let headerCountItems: Array<{value: number; x: number; y: number}> | undefined;
+  let headerY = 0;
+  if (headerBandItems.length >= 9) {
+    for (let start = 0; start <= headerBandItems.length - 9; start += 1) {
+      const window = headerBandItems.slice(start, start + 9);
+      if (window.some((item, index) => item.value !== expectedCounts[index])) continue;
+      headerCountItems = window;
+      headerY = Math.max(...window.map((item) => item.y));
+      break;
+    }
+  }
+  if (!headerCountItems) return undefined;
+
+  const columns = headerCountItems.slice(3).map((item, index): PuanAnaDersColumn | null => {
+    const subjectKey = HBS_SUBJECT_ORDER[index] as HbsSubjectKey | undefined;
+    if (!subjectKey) return null;
+    const subject = subjects.find((candidate) => hbsSubjectKey(candidate) === subjectKey);
+    if (!subject) return null;
+    return {subject, questionCount: item.value, x: item.x};
+  }).filter((column): column is PuanAnaDersColumn => Boolean(column));
+  if (columns.length !== 6) return undefined;
+
+  const rows: ParsedExamPdfRow[] = [];
+  for (let lineIndex = 0; lineIndex < lines.length; lineIndex += 1) {
+    const line = lines[lineIndex];
+    if (line.y > headerY - 0.5) continue;
+
+    const dyTokens = parsePuanAnaDersDyTokens(line);
+    if (dyTokens.length !== 18) continue;
+
+    let identity: {studentNumber: string; studentName?: string} | null = null;
+    for (let lookback = 1; lookback <= 4 && lineIndex - lookback >= 0; lookback += 1) {
+      const candidate = lines[lineIndex - lookback];
+      const delta = candidate.y - line.y;
+      if (delta < 0.5 || delta > 14) continue;
+      const candidateText = lineText(candidate);
+      if (!candidateText) continue;
+      const normalizedCandidate = normalizeText(candidateText);
+      if (normalizedCandidate.includes('ortalama')) continue;
+      const parsedIdentity = parsePuanAnaDersStudentIdentity(candidateText);
+      if (!parsedIdentity) continue;
+      identity = parsedIdentity;
+      // Prefer a richer identity from nearby lines sharing the same number or containing the name
+      for (let other = 1; other <= 4 && lineIndex - other >= 0; other += 1) {
+        const otherLine = lines[lineIndex - other];
+        const otherDelta = otherLine.y - line.y;
+        if (otherDelta < 0.5 || otherDelta > 14) continue;
+        const otherClean = lineText(otherLine).replace(/\s+\d+(?:[.,]\d+)?(?:\s+\d+(?:[.,]\d+)?)*$/g, '').trim();
+        const otherIdentity = parsePuanAnaDersStudentIdentity(otherClean);
+        if (otherIdentity?.studentName && (!identity.studentName || otherIdentity.studentNumber === identity.studentNumber)) {
+          identity = {studentNumber: otherIdentity.studentNumber || identity.studentNumber, studentName: otherIdentity.studentName};
+        }
+      }
+      break;
+    }
+    // Recover split name tail from the DY line's non-numeric text if still missing
+    if (identity && !identity.studentName) {
+      const nameFragment = line.items
+        .map((item) => String(item.text || '').trim())
+        .filter((text) => text && !/^[+-]?\d+(?:[.,]\d+)?$/.test(text))
+        .join(' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+      if (/[A-Za-zÇĞİÖŞÜçğıöşüı]{2,}/u.test(nameFragment)) {
+        identity = {...identity, studentName: nameFragment};
+      }
+    }
+    if (!identity) continue;
+
+    const pairScores = columns.map((column, index) => {
+      const base = (index + 3) * 2; // skip LGS, Sözel, Sayısal totals
+      const correct = dyTokens[base]?.value;
+      const incorrect = dyTokens[base + 1]?.value;
+      if (!Number.isInteger(correct) || !Number.isInteger(incorrect) || correct < 0 || incorrect < 0) return undefined;
+      if (correct + incorrect > column.questionCount) return null;
+      return {correct, incorrect};
+    });
+    if (pairScores.some((score) => score === undefined)) continue;
+    if (pairScores.some((score) => score === null)) {
+      throw new ExamResultsRequestError(
+        'PDF ayrıştırma sonucu ders soru sınırını aşıyor; dosya belirsiz olduğu için kaydedilemez veya önizlenemez.',
+        400,
+      );
+    }
+
+    rows.push({
+      studentLabel: `${identity.studentNumber} ${identity.studentName ?? ''}`.trim(),
+      studentName: identity.studentName,
+      studentNumber: identity.studentNumber,
+      subjects: columns.map((column, index) => ({
+        subjectId: column.subject.id,
+        subjectName: column.subject.name,
+        correct: (pairScores[index] as {correct: number; incorrect: number}).correct,
+        incorrect: (pairScores[index] as {correct: number; incorrect: number}).incorrect,
+      })),
+    });
+  }
+
+  return rows.length ? rows : undefined;
+}
 export function parseExamResultsPdfPages(
   pages: ExamPdfPage[],
   subjects: ExamPdfSubject[],
@@ -975,6 +1152,17 @@ export function parseExamResultsPdfPages(
     return {
       rows: crystalPages.map(({page, lines, header}) =>
         parseCrystalReportPage(page, lines, header, subjects)),
+      ...metadata,
+    };
+  }
+  const puanAnaDersPages = pages.flatMap((page) => {
+    const lines = groupItemsByLine(page.items);
+    const parsed = parsePuanAnaDersPage(lines, subjects);
+    return parsed ? [parsed] : [];
+  });
+  if (puanAnaDersPages.length) {
+    return {
+      rows: puanAnaDersPages.flat(),
       ...metadata,
     };
   }
@@ -1130,4 +1318,6 @@ export async function extractExamPdfText(pdfBytes: Uint8Array): Promise<string> 
   return pages.map((page) =>
     groupItemsByLine(page.items).map(lineText).join('\n')).join('\n');
 }
+
+
 

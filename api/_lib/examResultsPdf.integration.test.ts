@@ -131,6 +131,56 @@ describe('PDF text extraction', () => {
     });
   });
 
+
+function createPuanAnaDersPdf(options?: {splitIdentity?: boolean; overflow?: boolean}): Uint8Array {
+  const items: Array<{text: string; x: number; y: number}> = [
+    {text: 'Puan Ana Ders Listesi', x: 40, y: 780},
+    {text: '24.09.2026', x: 40, y: 765},
+    // question-count header, split across lines like the real layout
+    {text: '(10)', x: 390, y: 748},
+    {text: '(90)', x: 210, y: 736},
+    {text: '(50)', x: 255, y: 736},
+    {text: '(40)', x: 300, y: 736},
+    {text: '(20)', x: 345, y: 736},
+    {text: '(10)', x: 435, y: 736},
+    {text: '(10)', x: 480, y: 736},
+    {text: '(20)', x: 525, y: 736},
+    {text: '(20)', x: 570, y: 736},
+  ];
+
+  const addStudent = (
+    rowIndex: number,
+    identity: {serial: string; cls: string; number: string; name: string},
+    totalsAndDy: number[],
+  ) => {
+    const baseY = 680 - rowIndex * 50;
+    if (options?.splitIdentity && rowIndex === 1) {
+      items.push(
+        {text: `${identity.serial} ${identity.cls}`, x: 40, y: baseY},
+        {text: `${identity.number}-${identity.name}`, x: 90, y: baseY - 5},
+        {text: totalsAndDy.join(' '), x: 210, y: baseY - 10},
+      );
+      return;
+    }
+    items.push(
+      {text: `${identity.serial} ${identity.cls} ${identity.number}-${identity.name}`, x: 40, y: baseY},
+      {text: totalsAndDy.join(' '), x: 210, y: baseY - 8},
+    );
+  };
+
+  // 9 column pairs: LGS, Sözel, Sayısal, Türkçe, T.C. İnkılap, Din, Yabancı Dil, Matematik, Fen
+  addStudent(0, {serial: '1', cls: '8A', number: '701', name: 'Test Ogrenci Bir'}, [42,32,27,17,15,15,12,6,5,5,7,3,3,3,6,7,9,8]);
+  addStudent(1, {serial: '2', cls: '8A', number: '702', name: 'Test Ogrenci Iki'}, options?.overflow
+    ? [30,20,20,10,10,10,21,0,5,5,7,3,3,3,6,7,9,8] // Turkish 21/0 > 20
+    : [63,23,35,15,28,8,16,4,6,4,7,3,6,4,13,4,15,4]);
+
+  const content = [
+    'BT /F1 8 Tf',
+    ...items.map(({text, x, y}) => `1 0 0 1 ${x} ${y} Tm (${text.replace(/[\\()]/g, '\\$&')}) Tj`),
+    'ET',
+  ].join('\n');
+  return createPdf(content);
+}
   it('logs only safe diagnostics when PDF.js cannot read the document', async () => {
     const unsafeText = 'PRIVATE-STUDENT-DATA';
     const diagnostic = vi.spyOn(console, 'error').mockImplementation(() => undefined);
@@ -145,5 +195,45 @@ describe('PDF text extraction', () => {
     expect(logged).toContain('EXAM_RESULTS_PDF_READ_FAILED');
     expect(logged).not.toContain(unsafeText);
     diagnostic.mockRestore();
+  });
+
+  it('extracts and parses a synthetic Puan Ana Ders Listesi PDF with split header counts and a split identity row', async () => {
+    const pages = await extractExamPdfPages(createPuanAnaDersPdf({splitIdentity: true}));
+    const results = parseExamResultsPdfPages(pages, hbsSubjects);
+
+    expect(results.detectedExamDate).toBe('2026-09-24');
+    expect(results.rows).toHaveLength(2);
+    expect(results.rows[0]).toMatchObject({
+      studentNumber: '701',
+      studentName: expect.stringContaining('Test Ogrenci Bir'),
+      subjects: [
+        {subjectId: 'turkish', correct: 12, incorrect: 6},
+        {subjectId: 'social', correct: 5, incorrect: 5},
+        {subjectId: 'religion', correct: 7, incorrect: 3},
+        {subjectId: 'english', correct: 3, incorrect: 3},
+        {subjectId: 'math', correct: 6, incorrect: 7},
+        {subjectId: 'science', correct: 9, incorrect: 8},
+      ],
+    });
+    expect(results.rows[1]).toMatchObject({
+      studentNumber: '702',
+      studentName: 'Test Ogrenci Iki',
+      subjects: [
+        {subjectId: 'turkish', correct: 16, incorrect: 4},
+        {subjectId: 'social', correct: 6, incorrect: 4},
+        {subjectId: 'religion', correct: 7, incorrect: 3},
+        {subjectId: 'english', correct: 6, incorrect: 4},
+        {subjectId: 'math', correct: 13, incorrect: 4},
+        {subjectId: 'science', correct: 15, incorrect: 4},
+      ],
+    });
+  });
+
+  it('rejects a Puan Ana Ders Listesi PDF when a subject D/Y pair exceeds the header question count', async () => {
+    const pages = await extractExamPdfPages(createPuanAnaDersPdf({overflow: true}));
+
+    expect(() => parseExamResultsPdfPages(pages, hbsSubjects)).toThrow(
+      'PDF ayrıştırma sonucu ders soru sınırını aşıyor; dosya belirsiz olduğu için kaydedilemez veya önizlenemez.',
+    );
   });
 });
