@@ -1,0 +1,36 @@
+# Tarhan360 — Ortaokul ve lise kademe ayrımı
+
+## Ürün kararı
+- Tek kurum, tek yönetici paneli, tek öğretmen hesabı, tek ortak uygulama ve veri tabanı.
+- 5–8 ortaokul; 9–12 lise. Mevcut Tarhan360 görünümü ve özellikleri korunur.
+- Yetkiler aktif öğretmen–sınıf/branş ve öğretmen–öğrenci atamalarından türetilir.
+- Yalnızca lise → doğrudan lise; yalnızca ortaokul → doğrudan ortaokul; ikisi → yeni girişte ortaokul ve üst menüde küçük geçiş kontrolü.
+- Geçiş seçimi yetkisiz bir seviyeyi açamaz. Oturum kapandığında seçim sıfırlanır.
+- Atama yoksa atama bekleyen durum; sınıfı ve doğrulanmış seviyesi olmayan bireysel kayıt yönetici tarafından incelenir. Bu kayıtlar otomatik olarak ortaokula atanmaz veya silinmez.
+
+## Aşama 1 — bu değişiklik
+- Ortak kademe ve erişim hedefi hesaplama fonksiyonları: `src/utils/schoolLevelScope.ts`.
+- Sentetik testler: `src/tests/school-level-scope.test.ts`.
+- Tek yönetici panelinde sınıfların kademe filtresi; mevcut varsayılan “Tümü”.
+- Öğretmen portalında yeni kademe seçimi henüz etkin değildir. Saf hesaplayıcı tek başına bir yetkilendirme sınırı sayılmaz.
+- Canlı Supabase verisine, mevcut kayıtlarına, oturumuna ve Vercel üretim ayarlarına müdahale edilmez.
+
+## Aşama 2 — şema ve sunucu güvenliği
+1. Yedek ve izole staging doğrulaması: mevcut aktif sınıflar, öğrenciler, öğretmen ilişkileri, bireysel öğrenciler, çalışma/ödev kayıtları ve kaynak ilişkileri. Yalnızca sentetik veya izole veriyle test edilir.
+2. Mevcut `classes.grade_level` sınıflar için yetkili kaynak. Sınıfa bağlı öğrenci sınıfın seviyesini kullanır; sınıfsız öğrenci için doğrulanmış 5–12 sınıf bilgisi gerekir. Gerçek şema incelenip geriye uyumlu nullable alan ve yönetici formu eklenir. Bilinmeyen seviyeler için tahmin, toplu varsayılan veya kayıp veri yok. Geçiş tarihi ve tarihsel ödev/sınav kayıtları için sınıf üyeliği geçmişi ayrıca değerlendirilir.
+3. Sunucuda oturum sahibi aktif öğretmenin kurumu, branşı, aktif atamaları ve öğrencilerin aktif hesapları doğrulanır. İstekten gelen kademe yalnızca seçimdir; erişim hakkı değildir. Bu seçime göre her okuma ve yazmada sınıf/öğrenci/kaynak/ödev/sınav doğrulanır. Kademe değiştirmek eski yetki kontrollerini gevşetmez.
+4. Kademeye göre ayrı, kullanıcı ve kurum kapsamlı snapshot/cache anahtarları. Atama kaldırıldıktan sonra eski snapshot açılmaz. Geçersiz veya başarısız okuma sessizce boş/varsayılan yetki sayılmaz.
+5. Kaynak grade_level ile ayrılır; doğrudan veya şube/öğrenci kaynak yetkileri mevcut kurallara ek olarak korunur. Öğrenciye şube atamadan yalnızca bireysel atama yapılabilmesi devam eder.
+
+## Aşama 3 — portal
+- Aynı React bileşenlerini kullan; yetkili kademe seçiminden gelen sunucu kapsamına bağla. Üst çubukta küçük Ortaokul/Lise kontrolü yalnızca iki kademe varsa görünür. Seçim değişince açık detay, modal, form, geçmiş ve filtreler sıfırlanır.
+- Öğrenci listesi, raporlar, ödev sayıları/işlemleri, haftalık plan, kaynaklar, bildirimler ve çalışma kayıtları aynı kapsamı kullanır.
+- Lise için YKS geri sayımı; doğrulanmış sınav tarihleri kullanılır. TYT/AYT sonuç modeli ve içe aktarma formatları ayrı doğrulanır; mevcut LGS altı dersli ayrıştırıcısı lise sonuçlarına olduğu gibi uygulanmaz.
+- Yönetici ortak panelde her iki kademenin kayıtlarını yönetmeye devam eder.
+
+## Yayın için kabul ölçütleri
+- Her tek/çift/atamasız giriş ve bireysel öğrenci senaryosu, atama iptali ve geçersiz kademe isteği.
+- Sahte öğrenci/sınıf/kaynak kimlikleri, farklı kurum, başka öğretmen, farklı branş, pasif sınıf/hesap, yanlış kademe ve eski oturum önbelleği reddi.
+- İki kademede eşdeğer işlevler, sayı ve listelerin tutarlılığı, telefon ve masaüstü görünümü.
+- Mevcut testler, TypeScript, production build ve uçtan uca staging testleri başarılı; yedekten geri dönüş planı doğrulanmış.
+- Üretim dağıtımı veya veritabanı geçişi yalnızca ayrı kullanıcı onayıyla.
