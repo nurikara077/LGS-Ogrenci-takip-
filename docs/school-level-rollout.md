@@ -8,6 +8,15 @@
 - Geçiş seçimi yetkisiz bir seviyeyi açamaz. Oturum kapandığında seçim sıfırlanır.
 - Atama yoksa atama bekleyen durum; sınıfı ve doğrulanmış seviyesi olmayan bireysel kayıt yönetici tarafından incelenir. Bu kayıtlar otomatik olarak ortaokula atanmaz veya silinmez.
 
+## Önceki staging çalışmasının durumu (15 Aralık 2026)
+Salt okunur incelemede staging şemasında `education_level` enum'u (MIDDLE_SCHOOL, HIGH_SCHOOL),
+sınıf, bireysel öğrenci, öğretmen ataması, kaynak ve değerlendirme tablolarında kademe alanları,
+`user_education_level_access` tablosu ve kademe kapsamlı katalog/dizin/değerlendirme RPC'leri doğrulandı.
+11–12 Aralık tarihli yedi kademe geçişi staging migration geçmişinde mevcut; ana GitHub dalında yok.
+Canlı şemada henüz `education_level` alanları bulunmuyor. Bu nedenle mevcut staging şemasını
+yeniden kurmak yerine önce geçiş kaynaklarını, erişim davranışlarını ve uyumluluğu doğrulamak gerekir.
+Veritabanında hiçbir yazma veya migration yapılmadı.
+
 ## Aşama 1 — bu değişiklik
 - Ortak kademe ve erişim hedefi hesaplama fonksiyonları: `src/utils/schoolLevelScope.ts`.
 - Sentetik testler: `src/tests/school-level-scope.test.ts`.
@@ -17,8 +26,8 @@
 
 ## Aşama 2 — şema ve sunucu güvenliği
 1. Yedek ve izole staging doğrulaması: mevcut aktif sınıflar, öğrenciler, öğretmen ilişkileri, bireysel öğrenciler, çalışma/ödev kayıtları ve kaynak ilişkileri. Yalnızca sentetik veya izole veriyle test edilir.
-2. Mevcut `classes.grade_level` sınıflar için yetkili kaynak. Sınıfa bağlı öğrenci sınıfın seviyesini kullanır; sınıfsız öğrenci için doğrulanmış 5–12 sınıf bilgisi gerekir. Gerçek şema incelenip geriye uyumlu nullable alan ve yönetici formu eklenir. Bilinmeyen seviyeler için tahmin, toplu varsayılan veya kayıp veri yok. Geçiş tarihi ve tarihsel ödev/sınav kayıtları için sınıf üyeliği geçmişi ayrıca değerlendirilir.
-3. Sunucuda oturum sahibi aktif öğretmenin kurumu, branşı, aktif atamaları ve öğrencilerin aktif hesapları doğrulanır. İstekten gelen kademe yalnızca seçimdir; erişim hakkı değildir. Bu seçime göre her okuma ve yazmada sınıf/öğrenci/kaynak/ödev/sınav doğrulanır. Kademe değiştirmek eski yetki kontrollerini gevşetmez.
+2. Staging ortamındaki `classes.grade_level` ve `classes.education_level` tutarlı olmalıdır. Sınıfa bağlı öğrenci sınıfın seviyesini kullanır; sınıfsız öğrenci için mevcut `students.education_level` alanı yönetici tarafından doğrulanmalıdır. Var olan varsayılanların eski öğrenciler için doğruluğu incelenir. Bilinmeyen seviyeler için tahmin, toplu varsayılan veya kayıp veri yok. Geçiş tarihi ve tarihsel ödev/sınav kayıtları için sınıf üyeliği geçmişi ayrıca değerlendirilir.
+3. Staging ortamındaki kademe erişim tablosu ve RPC politikaları incelenir: öğretmenin iki kademe erişimi aktif sınıf ve bireysel öğrenci atamalarından otomatik türemeli; bağımsız manuel yetki otomatik atamayla çelişmemeli. Sunucuda oturum sahibi aktif öğretmenin kurumu, aktif sınıf ve branş atamaları ile öğrencilerin aktif hesapları doğrulanır. Staging verisinde profilin ana branşından farklı sınıf/branş atamaları bulunduğu için giriş kademesi yalnızca ana branşı kontrol ederek belirlenmemeli; atanan branş aktif katalog ve kademeyle eşleşmeli. Ödev ve kaynak işlemlerinde gerçek sınıf/branş ilişkisi ayrıca yetkilendirilir. İstekten gelen kademe yalnızca seçimdir; erişim hakkı değildir. Bu seçime göre her okuma ve yazmada sınıf/öğrenci/kaynak/ödev/sınav doğrulanır. Kademe değiştirmek eski yetki kontrollerini gevşetmez.
 4. Kademeye göre ayrı, kullanıcı ve kurum kapsamlı snapshot/cache anahtarları. Atama kaldırıldıktan sonra eski snapshot açılmaz. Geçersiz veya başarısız okuma sessizce boş/varsayılan yetki sayılmaz.
 5. Kaynak grade_level ile ayrılır; doğrudan veya şube/öğrenci kaynak yetkileri mevcut kurallara ek olarak korunur. Öğrenciye şube atamadan yalnızca bireysel atama yapılabilmesi devam eder.
 

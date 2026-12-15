@@ -18,16 +18,33 @@ export function schoolLevelForGrade(grade: unknown): SchoolLevel | null {
   return null;
 }
 
+function explicitSchoolLevel(value: unknown): SchoolLevel | null {
+  return value === 'MIDDLE_SCHOOL' || value === 'HIGH_SCHOOL' ? value : null;
+}
+
+/** A conflicting persisted level is not a valid target. */
+function classSchoolLevel(classItem: ScopeClass | undefined): SchoolLevel | null {
+  if (!classItem) return null;
+  const byGrade = schoolLevelForGrade(classItem.gradeLevel);
+  return classItem.educationLevel == null || classItem.educationLevel === byGrade ? byGrade : null;
+}
+
 export interface ScopeTeacher {
   id: string;
   organizationId: string;
-  branchSubjectId: string;
   isActive: boolean;
 }
 export interface ScopeClass {
   id: string;
   organizationId: string;
   gradeLevel: number;
+  educationLevel?: SchoolLevel | null;
+  isActive: boolean;
+}
+export interface ScopeSubject {
+  id: string;
+  organizationId: string;
+  educationLevel?: SchoolLevel | null;
   isActive: boolean;
 }
 export interface ScopeStudent {
@@ -35,14 +52,16 @@ export interface ScopeStudent {
   organizationId: string;
   isActive: boolean;
   classId?: string | null;
-  // Only needed for students without a class; never guess from the name or book.
-  gradeLevel?: number | null;
+  // Existing staging schema stores an explicit education_level on students.
+  // For a classless student, never guess this value from names or resources.
+  educationLevel?: SchoolLevel | null;
 }
 export interface ScopeClassRelation {
   teacherId: string;
   organizationId: string;
   classId: string;
   subjectId: string;
+  educationLevel?: SchoolLevel | null;
   isActive: boolean;
 }
 export interface ScopeStudentRelation {
@@ -51,10 +70,12 @@ export interface ScopeStudentRelation {
   studentId: string;
   isActive: boolean;
   relationType: 'PRIVATE_TUTOR' | 'INSTITUTIONAL';
+  educationLevel?: SchoolLevel | null;
 }
 export interface TeacherSchoolScopeInput {
   teacher: ScopeTeacher;
   classes: readonly ScopeClass[];
+  subjects: readonly ScopeSubject[];
   students: readonly ScopeStudent[];
   classRelations: readonly ScopeClassRelation[];
   studentRelations: readonly ScopeStudentRelation[];
@@ -67,7 +88,7 @@ export interface TeacherSchoolScope {
   allowedLevels: SchoolLevel[];
   defaultLevel: SchoolLevel | null;
   targets: Record<SchoolLevel, SchoolLevelTargets>;
-  /** Assigned students who require a verified grade before entering a level. */
+  /** Assigned students who require a verified level before entering a level. */
   unclassifiedStudentIds: string[];
 }
 
@@ -94,35 +115,59 @@ export function resolveTeacherSchoolScope(input: TeacherSchoolScopeInput): Teach
     relation.teacherId === teacher.id && relation.organizationId === teacher.organizationId
     && relation.isActive === true;
 
-  // Preserve the existing class/branch authorization rule; a level never
-  // confers access to another subject or teacher's class.
+  // Eligibility comes from the actual active class/subject assignment. A
+  // primary profile subject is not an authorization source; the teacher may
+  // have a different subject in the other level. Validate the assigned subject
+  // against the active, organization-scoped catalog.
+  const activeSubjects = new Map(input.subjects
+    .filter(item => item.isActive === true && item.organizationId === teacher.organizationId)
+    .map(item => [item.id, item]));
+  const matchesAssignedSubjectLevel = (relation: ScopeClassRelation) => {
+    const subject = activeSubjects.get(relation.subjectId);
+    const level = classSchoolLevel(activeClasses.get(relation.classId));
+    return Boolean(subject && level && (subject.educationLevel == null || subject.educationLevel === level));
+  };
   const taughtClassIds = new Set(input.classRelations
     .filter(relation => ownsActiveRelation(relation)
-      && Boolean(teacher.branchSubjectId) && relation.subjectId === teacher.branchSubjectId
-      && activeClasses.has(relation.classId))
+      && matchesAssignedSubjectLevel(relation)
+      && (relation.educationLevel == null
+        || relation.educationLevel === classSchoolLevel(activeClasses.get(relation.classId))))
     .map(relation => relation.classId));
   for (const id of taughtClassIds) {
-    const level = schoolLevelForGrade(activeClasses.get(id)?.gradeLevel);
+    const level = classSchoolLevel(activeClasses.get(id));
     if (level) targets[level].classIds.push(id);
   }
 
-  const directStudentIds = new Set(input.studentRelations
+  const directRelations = input.studentRelations
     .filter(relation => ownsActiveRelation(relation)
-      && (relation.relationType === 'PRIVATE_TUTOR' || relation.relationType === 'INSTITUTIONAL'))
-    .map(relation => relation.studentId));
+      && (relation.relationType === 'PRIVATE_TUTOR' || relation.relationType === 'INSTITUTIONAL'));
+  const directRelationsByStudent = new Map<string, ScopeStudentRelation[]>();
+  for (const relation of directRelations) {
+    const relations = directRelationsByStudent.get(relation.studentId) ?? [];
+    relations.push(relation);
+    directRelationsByStudent.set(relation.studentId, relations);
+  }
   const seen = new Set<string>();
   for (const student of input.students) {
     if (student.isActive !== true || student.organizationId !== teacher.organizationId) continue;
-    if (!directStudentIds.has(student.id) && (!student.classId || !taughtClassIds.has(student.classId))) continue;
+    const classGranted = Boolean(student.classId && taughtClassIds.has(student.classId));
+    const direct = directRelationsByStudent.get(student.id) ?? [];
+    if (!classGranted && direct.length === 0) continue;
     if (seen.has(student.id)) continue;
     seen.add(student.id);
     // A linked class is authoritative. A broken or inactive link must not be
     // treated as a classless student nor silently default to middle school.
-    const level = schoolLevelForGrade(student.classId
-      ? activeClasses.get(student.classId)?.gradeLevel
-      : student.gradeLevel);
-    if (level) targets[level].studentIds.push(student.id);
-    else unclassifiedStudentIds.push(student.id);
+    const level = student.classId
+      ? classSchoolLevel(activeClasses.get(student.classId))
+      : explicitSchoolLevel(student.educationLevel);
+    const studentLevelMatches = student.educationLevel == null || student.educationLevel === level;
+    const directGranted = direct.some(relation =>
+      relation.educationLevel == null || relation.educationLevel === level);
+    if (level && studentLevelMatches && (classGranted || directGranted)) {
+      targets[level].studentIds.push(student.id);
+    } else {
+      unclassifiedStudentIds.push(student.id);
+    }
   }
   const allowedLevels = SCHOOL_LEVELS.filter(level =>
     targets[level].classIds.length > 0 || targets[level].studentIds.length > 0);

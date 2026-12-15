@@ -9,22 +9,28 @@ import {
 
 function fixture(): TeacherSchoolScopeInput {
   return {
-    teacher: {id: 'teacher-1', organizationId: 'org-a', branchSubjectId: 'math', isActive: true},
+    teacher: {id: 'teacher-1', organizationId: 'org-a', isActive: true},
     classes: [
       {id: 'class-8', organizationId: 'org-a', gradeLevel: 8, isActive: true},
       {id: 'class-11', organizationId: 'org-a', gradeLevel: 11, isActive: true},
       {id: 'other-org', organizationId: 'org-b', gradeLevel: 12, isActive: true},
       {id: 'closed', organizationId: 'org-a', gradeLevel: 12, isActive: false},
     ],
+    subjects: [
+      {id: 'math', organizationId: 'org-a', isActive: true},
+      {id: 'high-physics', organizationId: 'org-a', educationLevel: 'HIGH_SCHOOL', isActive: true},
+      {id: 'inactive-subject', organizationId: 'org-a', isActive: false},
+      {id: 'foreign-subject', organizationId: 'org-b', isActive: true},
+    ],
     students: [
       {id: 'student-8', organizationId: 'org-a', classId: 'class-8', isActive: true},
       {id: 'student-11', organizationId: 'org-a', classId: 'class-11', isActive: true},
-      {id: 'private-10', organizationId: 'org-a', gradeLevel: 10, isActive: true},
-      {id: 'private-7', organizationId: 'org-a', gradeLevel: 7, isActive: true},
+      {id: 'private-10', organizationId: 'org-a', educationLevel: 'HIGH_SCHOOL', isActive: true},
+      {id: 'private-7', organizationId: 'org-a', educationLevel: 'MIDDLE_SCHOOL', isActive: true},
       {id: 'unknown', organizationId: 'org-a', isActive: true},
-      {id: 'inactive', organizationId: 'org-a', gradeLevel: 12, isActive: false},
-      {id: 'foreign', organizationId: 'org-b', gradeLevel: 12, isActive: true},
-      {id: 'closed-student', organizationId: 'org-a', classId: 'closed', gradeLevel: 12, isActive: true},
+      {id: 'inactive', organizationId: 'org-a', educationLevel: 'HIGH_SCHOOL', isActive: false},
+      {id: 'foreign', organizationId: 'org-b', educationLevel: 'HIGH_SCHOOL', isActive: true},
+      {id: 'closed-student', organizationId: 'org-a', classId: 'closed', educationLevel: 'HIGH_SCHOOL', isActive: true},
     ],
     classRelations: [],
     studentRelations: [],
@@ -77,13 +83,13 @@ test('a directly assigned student with a class uses class grade and does not gra
   const scope = resolveTeacherSchoolScope({...fixture(), studentRelations: [privateRelation('student-11')]});
   assert.deepEqual(scope.targets.HIGH_SCHOOL, {classIds: [], studentIds: ['student-11']});
 });
-test('no assignment means no available level, and unknown private grade is not guessed', () => {
+test('no assignment means no available level, and unknown private level is not guessed', () => {
   assert.equal(resolveTeacherSchoolScope(fixture()).defaultLevel, null);
   const scope = resolveTeacherSchoolScope({...fixture(), studentRelations: [privateRelation('unknown')]});
   assert.equal(scope.defaultLevel, null);
   assert.deepEqual(scope.unclassifiedStudentIds, ['unknown']);
 });
-test('foreign, inactive, wrong-teacher, wrong-branch and missing assignments never grant scope', () => {
+test('foreign, inactive, wrong-teacher, unknown-subject and missing assignments never grant scope', () => {
   const scope = resolveTeacherSchoolScope({...fixture(),
     classRelations: [
       classRelation('other-org'), classRelation('closed'), classRelation('missing'),
@@ -96,7 +102,7 @@ test('foreign, inactive, wrong-teacher, wrong-branch and missing assignments nev
   });
   assert.deepEqual(scope.allowedLevels, []);
 });
-test('broken and inactive class links do not fall back to a private grade', () => {
+test('broken and inactive class links do not fall back to a private level', () => {
   const scope = resolveTeacherSchoolScope({...fixture(), studentRelations: [privateRelation('closed-student')]});
   assert.equal(scope.defaultLevel, null);
   assert.deepEqual(scope.unclassifiedStudentIds, ['closed-student']);
@@ -115,4 +121,37 @@ test('selection falls back to authorized level on revocation, defaults to middle
   assert.equal(resolveActiveSchoolLevel(['HIGH_SCHOOL','MIDDLE_SCHOOL'], 'HIGH_SCHOOL'), 'HIGH_SCHOOL');
   assert.equal(resolveActiveSchoolLevel(['MIDDLE_SCHOOL'], 'HIGH_SCHOOL'), 'MIDDLE_SCHOOL');
   assert.equal(resolveActiveSchoolLevel([], 'HIGH_SCHOOL'), null);
+});
+
+test('staging class level must agree with grade and relation level', () => {
+  const input = fixture();
+  const classes = input.classes.map(item => item.id === 'class-11'
+    ? {...item, educationLevel: 'MIDDLE_SCHOOL' as const} : item);
+  assert.deepEqual(resolveTeacherSchoolScope({...input, classes, classRelations: [classRelation('class-11')]}).allowedLevels, []);
+  assert.deepEqual(resolveTeacherSchoolScope({...input, classRelations: [classRelation('class-11', {educationLevel: 'MIDDLE_SCHOOL'})]}).allowedLevels, []);
+});
+test('a mismatched persisted student or direct relation level grants no student scope', () => {
+  const input = fixture();
+  const students = input.students.map(item => item.id === 'student-11'
+    ? {...item, educationLevel: 'MIDDLE_SCHOOL' as const} : item);
+  const mismatch = resolveTeacherSchoolScope({...input, students, classRelations: [classRelation('class-11')]});
+  assert.deepEqual(mismatch.targets.HIGH_SCHOOL.studentIds, []);
+  assert.deepEqual(mismatch.unclassifiedStudentIds, ['student-11']);
+  const relationMismatch = resolveTeacherSchoolScope({...input,
+    studentRelations: [privateRelation('private-10', {educationLevel: 'MIDDLE_SCHOOL'})]});
+  assert.deepEqual(relationMismatch.allowedLevels, []);
+});
+
+test('an explicitly assigned active subject in the other level grants eligibility; invalid subjects do not', () => {
+  const input = fixture();
+  const scope = resolveTeacherSchoolScope({...input, classRelations: [
+    classRelation('class-8'), classRelation('class-11', {subjectId: 'high-physics'}),
+  ]});
+  assert.deepEqual(scope.allowedLevels, ['MIDDLE_SCHOOL','HIGH_SCHOOL']);
+  const wrongLevel = resolveTeacherSchoolScope({...input, classRelations: [
+    classRelation('class-8', {subjectId: 'high-physics'}),
+    classRelation('class-11', {subjectId: 'inactive-subject'}),
+    classRelation('class-11', {subjectId: 'foreign-subject'}),
+  ]});
+  assert.deepEqual(wrongLevel.allowedLevels, []);
 });
