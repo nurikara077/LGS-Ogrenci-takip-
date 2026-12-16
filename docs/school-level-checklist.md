@@ -8,13 +8,13 @@ Tek kurum, tek yönetici paneli, tek öğretmen e-posta hesabı. Okul kademesi s
 | 1 | Kademe temeli | 5–8/9–12, doğru ders ve sınıf seviyeleri | Staging hazır |
 | 2 | Otomatik erişim | Tek/çift/atamasız, iptal, bireysel öğrenci | Staging hazır |
 | 3 | Üst menü geçişi | Tek kademe sabit ad, ikili başlangıç ortaokul, temiz kapsam | Staging hazır |
-| 4 | Öğrenci/sınıf listesi ve detay | Aktif atama, filtreler, öğrenci ayrıntısı | Liste hazır, ayrıntı açık |
+| 4 | Öğrenci/sınıf listesi ve detay | Aktif atama, filtreler, öğrenci ayrıntısı | Liste, çalışma ayrıntısı ve sınav sonucu hazır; kişisel profil açık |
 | 5 | Ödev yönetimi | Bireysel, sınıf, alt grup, kitap/test, onay, kilit ve geçmiş | Temel hazır; karma/çoklu sayfa/konu/yüzde ve bildirim farkı açık |
 | 6 | Kaynak kütüphanesi | Yetkili kitap, konu/test kataloğu, sınıf/bireysel atama ve ilerleme; admin katalog yazma | Öğretmen kütüphanesi hazır (staging); admin ayrı |
 | 7 | Haftalık plan | Mevcut ödev akışından Pazartesi–Pazar takvimi, öğrenci ve hafta seçimi | Staging hazır |
 | 8 | Çalışma kayıtları | Yetkili öğrenci/ders/kitap, aktif çalışma/test sonuçları ve geçmiş | Öğretmen okuma hazır; öğrenci teslimi açık |
-| 9 | Raporlar ve öğrenci ayrıntısı | Tutarlı tarih, soru, süre, ödev, sınav istatistikleri | Çalışma/ödev raporları hazır; sınav ayrıntısı açık |
-| 10 | Sınav | LGS ve YKS TYT/AYT ayrı formatlar, sonuç içe aktarma, net/puan, roller | Açık |
+| 9 | Raporlar ve öğrenci ayrıntısı | Tutarlı tarih, soru, süre, ödev, sınav istatistikleri | Çalışma/ödev ve bireysel sınav sonucu hazır; toplu sınav analizi açık |
+| 10 | Sınav | LGS ve YKS TYT/AYT/YDT ayrı formatlar, sonuç içe aktarma, net/puan, roller | Öğretmen sonucu ve yönetici lise manuel/Excel satırları hazır; PDF/XLSX otomatik dosya, düzeltme ve puan/sıralama açık |
 | 11 | Sayaçlar | Resmî LGS/YKS tarihleri | Öğretmen önizlemesi hazır; öğrenci paneli açık |
 | 12 | Bildirimler | Hesap ve kademe kapsamı; okundu, yeni ödev/onay | Açık |
 | 13 | Yönetici paneli | Kademe filtreleri, kaynak/sınıf/öğrenci/branş, otomatik öğretmen ataması; tek panel | Kısmen |

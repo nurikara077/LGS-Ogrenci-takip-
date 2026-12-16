@@ -1,5 +1,6 @@
+import {isTeacherPortalPreviewEnabled} from './_lib/teacherPortalPreview.js';
 import {sessionUserId} from './_lib/session.js';
-import {withSupabaseActorRequest, SupabaseActorAuthenticationError} from './_lib/supabaseActor.js';
+import {requireSupabaseActor, withSupabaseActorRequest, SupabaseActorAuthenticationError} from './_lib/supabaseActor.js';
 import {
   approveExamResultImportRow,
   createExamResultUpload,
@@ -58,6 +59,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
   try {
     return await withSupabaseActorRequest(async () => {
+      // In opt-in staging, a teacher may only use the scoped /api/data exam result route.
+      if (isTeacherPortalPreviewEnabled() && !(req.method==='GET' && req.query?.action==='status') &&
+          (await requireSupabaseActor(sessionId)).role==='TEACHER') {
+        return res.status(403).json({success:false,error:'Kademe sınav panelini kullanın.'});
+      }
       if (req.method === 'GET') {
         if (req.query?.action === 'status') {
           return res.status(200).json({success: true, data: {enabled: isExamResultsFeatureEnabled()}});
@@ -186,3 +192,4 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     return res.status(500).json({success: false, error: 'Deneme sonuçları şu anda alınamıyor.'});
   }
 }
+

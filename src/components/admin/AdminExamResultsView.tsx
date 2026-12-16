@@ -1,3 +1,4 @@
+import {AdminYksResultsSection} from './AdminYksResultsSection';
 import React, {useEffect, useMemo, useRef, useState} from 'react';
 import {AlertTriangle, Check, FileSpreadsheet, FileText, Loader2, Pencil, Save, ShieldCheck, Upload, X} from 'lucide-react';
 import {useApp} from '../../context/AppContext';
@@ -980,6 +981,7 @@ export const AdminExamResultsView: React.FC = () => {
 
   return (
     <section className="mx-auto max-w-5xl space-y-5 px-4 py-6">
+      <AdminYksResultsSection/>
       <header>
         <p className="text-xs font-semibold uppercase tracking-[0.2em] text-blue-600">Yönetici araçları</p>
         <h1 className="mt-1 text-2xl font-bold text-slate-900">Deneme Sonuçları</h1>
@@ -1732,3 +1734,4 @@ export const AdminExamResultsView: React.FC = () => {
     </section>
   );
 };
+
