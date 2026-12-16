@@ -1,0 +1,152 @@
+import React, {useCallback, useEffect, useState} from 'react';
+import {ArrowRight, BookOpen, CalendarDays, ClipboardCheck, Library, RefreshCw, Users} from 'lucide-react';
+import {useApp} from '../../context/AppContext';
+import {Navbar} from '../Navbar';
+import {LgsCountdown} from '../common/LgsCountdown';
+import {formatFullTurkishDate, getLocalToday} from '../../utils/dateUtils';
+import {SCHOOL_LEVEL_LABELS, type SchoolLevel} from '../../utils/schoolLevelScope';
+import {parseTeacherPortalSnapshot, type TeacherPortalSnapshot} from '../../utils/teacherSchoolPortal';
+
+export async function fetchTeacherPortalPreview(level: SchoolLevel | null, signal: AbortSignal): Promise<TeacherPortalSnapshot> {
+  const res = await fetch('/api/data', {
+    method:'POST', credentials:'same-origin', cache:'no-store', signal,
+    headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({action:'teacher-school-portal-preview',educationLevel:level}),
+  });
+  if (!res.ok) throw new Error('Kademe doğrulanamadı.');
+  const payload: unknown = await res.json();
+  if (!payload || typeof payload !== 'object' || !('success' in payload) || payload.success !== true || !('data' in payload)) {
+    throw new Error('Kademe doğrulanamadı.');
+  }
+  return parseTeacherPortalSnapshot(payload.data,level);
+}
+
+/** Separate staging read-only UI: no legacy collections, writes, caches or detail routes. */
+export function TeacherSchoolPortalPreview() {
+  const {currentUser} = useApp();
+  const [request,setRequest] = useState<{level:SchoolLevel|null; revision:number}>({level:null,revision:0});
+  const [snapshot,setSnapshot] = useState<TeacherPortalSnapshot|null>(null);
+  const [failed,setFailed] = useState(false);
+  const [view,setView] = useState<'dashboard'|'students'>('dashboard');
+  const [query,setQuery] = useState('');
+  const load = useCallback((level:SchoolLevel|null, resetNavigation:boolean) => {
+    setSnapshot(null);
+    setFailed(false);
+    if (resetNavigation) {setView('dashboard');setQuery('');}
+    setRequest(previous => ({level,revision:previous.revision+1}));
+  }, []);
+  useEffect(() => {
+    const controller = new AbortController();
+    void fetchTeacherPortalPreview(request.level,controller.signal).then(result => {
+      if (!controller.signal.aborted) setSnapshot(result);
+    }).catch(() => {
+      if (!controller.signal.aborted) {setSnapshot(null);setFailed(true);}
+    });
+    return () => controller.abort();
+  }, [request]);
+  // Each refresh revalidates current assignments. Clear rows before querying;
+  // a failed or revoked level never leaves an old list on screen.
+  useEffect(() => {
+    if (!snapshot) return;
+    const refresh = () => {if (document.visibilityState !== 'hidden') load(snapshot.educationLevel,false);};
+    const interval = window.setInterval(refresh,30000);
+    window.addEventListener('focus',refresh);
+    return () => {window.clearInterval(interval);window.removeEventListener('focus',refresh);};
+  },[snapshot,load]);
+  const selectedLevel = snapshot?.educationLevel ?? null;
+  const switchLevel = (level:SchoolLevel) => {
+    if (!snapshot?.access.allowedLevels.includes(level) || level === selectedLevel) return;
+    load(level,true);
+  };
+  const today=getLocalToday();
+  const lower=query.trim().toLocaleLowerCase('tr-TR');
+  const students=snapshot?.students.filter(s => `${s.name} ${s.className ?? ''}`.toLocaleLowerCase('tr-TR').includes(lower)) ?? [];
+  return (
+    <div className="tarhan-app-shell tarhan-panel min-h-screen flex flex-col font-sans">
+      <Navbar activeTab={view === 'dashboard' ? 'teacher-dashboard' : 'teacher-students'}
+        onBack={() => {setView('dashboard');setQuery('');}} onOpenNotifications={() => undefined}
+        schoolPortal={{levels:snapshot?.access.allowedLevels ?? [],level:selectedLevel,busy:!snapshot,onChange:switchLevel}} />
+      <main className="tarhan-main flex-1" aria-busy={!snapshot && !failed}>
+        <section className="student-dashboard tarhan-teacher-dashboard">
+          <header className="student-dashboard-heading">
+            <div>
+              <p className="student-dashboard-kicker">{selectedLevel ? `${SCHOOL_LEVEL_LABELS[selectedLevel]} ÖĞRETMEN PORTALI` : 'ÖĞRETMEN PORTALI'}</p>
+              <h1>Merhaba, {currentUser.fullName.trim().split(/\s+/)[0] || currentUser.fullName}</h1>
+              <p className="student-dashboard-date">{formatFullTurkishDate(today)} · Kademe önizlemesi</p>
+            </div>
+            {selectedLevel === 'MIDDLE_SCHOOL' && <LgsCountdown today={today}/>}
+          </header>
+          {failed ? (
+            <div role="alert" className="rounded-2xl border border-amber-200 bg-white p-6">
+              <h2 className="font-semibold text-slate-800">Kademe yetkisi doğrulanamadı.</h2>
+              <p className="mt-2 text-sm text-slate-600">Yetkiniz değişmiş olabilir. Veriler yeniden doğrulanmadan gösterilmez.</p>
+              <button className="mt-4 inline-flex items-center gap-2 rounded-lg bg-slate-900 px-4 py-2 text-white" onClick={() => load(null,true)}>
+                <RefreshCw className="h-4 w-4"/> Yetkiyi yeniden doğrula
+              </button>
+            </div>
+          ) : !snapshot ? (
+            <p role="status" className="rounded-2xl border border-slate-200 bg-white p-6 text-slate-600">Kademe ve öğrenciler doğrulanıyor…</p>
+          ) : !selectedLevel ? (
+            <div className="rounded-2xl border border-slate-200 bg-white p-6">
+              <h2 className="font-semibold text-slate-800">Henüz aktif atamanız bulunmuyor.</h2>
+              <p className="mt-2 text-sm text-slate-600">Yöneticiniz sınıf veya bireysel öğrenci atadığında paneliniz açılacaktır.</p>
+              <button className="mt-4 rounded-lg bg-slate-900 px-4 py-2 text-white" onClick={() => load(null,true)}>Yenile</button>
+            </div>
+          ) : view === 'students' ? (
+            <section className="rounded-2xl border border-slate-200 bg-white p-5" aria-label="Öğrencilerim">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div><h2 className="text-xl font-bold text-slate-900">Öğrencilerim</h2><p className="mt-1 text-sm text-slate-500">{snapshot.studentCount} öğrenci · {SCHOOL_LEVEL_LABELS[selectedLevel]}</p></div>
+                <input type="search" aria-label="Öğrenci ara" value={query} onChange={e => setQuery(e.target.value)}
+                  placeholder="Öğrenci veya sınıf ara" className="w-full max-w-xs rounded-lg border border-slate-300 px-3 py-2 text-sm"/>
+              </div>
+              {snapshot.studentCount > snapshot.students.length && <p role="status" className="mt-3 text-sm text-amber-800">İlk {snapshot.students.length} öğrenci gösteriliyor.</p>}
+              <ul className="mt-4 divide-y divide-slate-100">
+                {students.map(s => <li key={s.id} className="flex flex-wrap items-center justify-between gap-2 py-3">
+                  <span className="font-medium text-slate-900">{s.name}</span>
+                  <span className="flex flex-wrap items-center gap-2 text-sm text-slate-600">
+                    {s.className ?? 'Sınıfsız'}
+                    {s.individuallyAssigned && <span className="rounded-full bg-slate-100 px-2 py-1 text-xs">Bireysel atama</span>}
+                  </span>
+                </li>)}
+              </ul>
+              {!students.length && <p role="status" className="py-5 text-sm text-slate-500">Gösterilecek öğrenci bulunamadı.</p>}
+            </section>
+          ) : (
+            <>
+              <section className="student-homework-card tarhan-teacher-homework-card" aria-label="Kademe özeti">
+                <span className="student-homework-top"><span className="student-homework-icon"><BookOpen aria-hidden="true"/></span></span>
+                <span className="student-homework-title">{SCHOOL_LEVEL_LABELS[selectedLevel]} paneli</span>
+                <span className="student-homework-caption">Yetkili öğrencileriniz</span>
+                <span className="tarhan-teacher-task-metrics">
+                  <button type="button" className="tarhan-teacher-task-metric is-students" onClick={() => setView('students')}>
+                    <span className="tarhan-teacher-task-metric-icon"><Users aria-hidden="true"/></span>
+                    <span className="tarhan-teacher-task-metric-copy"><span>Öğrencilerim</span><strong>{snapshot.studentCount}</strong><small>Öğrencileri aç</small></span>
+                    <ArrowRight aria-hidden="true" className="tarhan-teacher-task-metric-arrow"/>
+                  </button>
+                </span>
+              </section>
+              <section className="student-dashboard-section" aria-label="Öğretmen menüsü">
+                <h2>Öğretmen menüsü</h2>
+                <p className="mb-3 text-sm text-slate-500">Kademe izolasyonu tamamlandığında aşağıdaki işlemler açılacaktır.</p>
+                <div className="student-dashboard-links tarhan-teacher-dashboard-links">
+                  {[
+                    {title:'Ödevlerim',Icon:BookOpen,tone:'student-link-icon-blue'},
+                    {title:'Haftalık Plan',Icon:CalendarDays,tone:'student-link-icon-blue'},
+                    {title:'Kaynaklarım',Icon:Library,tone:'student-link-icon-gold'},
+                    {title:'Raporlar',Icon:ClipboardCheck,tone:'student-link-icon-purple'},
+                  ].map(({title,Icon,tone}) => <div key={title} className="student-dashboard-link-card opacity-70" aria-disabled="true">
+                    <span className={`student-link-icon ${tone}`}><Icon aria-hidden="true"/></span>
+                    <span className="student-link-copy"><strong>{title}</strong><span>Hazırlanıyor</span></span>
+                  </div>)}
+                </div>
+              </section>
+            </>
+          )}
+        </section>
+      </main>
+      <footer className="border-t border-slate-200 bg-white py-4 mt-auto">
+        <div className="tarhan-footer-inner text-center text-xs text-slate-500">Başakşehir Tarhan Koleji © 2026</div>
+      </footer>
+    </div>
+  );
+}

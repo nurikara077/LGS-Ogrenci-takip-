@@ -499,3 +499,12 @@ body { min-width: 0; overflow-x: hidden; }
 @media (max-width:479px) {
   .student-dashboard.tarhan-teacher-dashboard .tarhan-teacher-homework-card { min-height:192.5px; }
 }
+
+
+/* Teacher school switch: the same navigation, only for verified dual-level teachers. */
+.tarhan-school-switch { display:inline-flex; flex-shrink:0; gap:2px; padding:3px; border:1px solid #d8e1eb; border-radius:10px; background:#f1f5f9; }
+.tarhan-school-switch button { min-height:34px; border-radius:7px; padding:5px 10px; color:#475569; font-size:12px; font-weight:600; white-space:nowrap; }
+.tarhan-school-switch button[aria-pressed="true"] { background:#173859; color:white; box-shadow:0 1px 3px rgb(15 23 42 / 20%); }
+.tarhan-school-switch button:focus-visible { outline:2px solid #2563eb; outline-offset:2px; }
+.tarhan-school-switch button:disabled { opacity:.65; cursor:wait; }
+@media(max-width:639px) { .tarhan-school-switch button { min-height:40px; padding:4px 8px; } }

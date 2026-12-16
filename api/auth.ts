@@ -1,3 +1,4 @@
+import {isTeacherPortalPreviewEnabled} from './_lib/teacherPortalPreview.js';
 import {clearSession, issueSession, sessionUserId} from './_lib/session.js';
 import {requireCompletedPasswordChange} from './_lib/firstLoginGuard.js';
 import {hashPbkdf2Password, verifyPbkdf2Password} from './_lib/authCrypto.js';
@@ -19,7 +20,7 @@ import {
   readQuickMenuStudentDirectory,
   StudentCreationRequestError,
 } from './_lib/supabaseStudentsRepository.js';
-import {SupabaseActorAuthenticationError} from './_lib/supabaseActor.js';
+import {requireSupabaseActor, SupabaseActorAuthenticationError} from './_lib/supabaseActor.js';
 import {readActiveQuickMenuTeacherUserIds} from './_lib/supabaseTeachersRepository.js';
 import {isExamResultsFeatureEnabled} from './_lib/examResultsFeatureFlag.js';
 
@@ -106,7 +107,7 @@ function safeUser(user: Record<string, unknown>): SafeUser {
 
 function loginSuccess(res: VercelResponse, user: SafeUser, rememberMe = false) {
   issueSession(res, user, rememberMe);
-  return res.status(200).json({success: true, user, examResultsEnabled: isExamResultsFeatureEnabled()});
+  return res.status(200).json({success: true, user, examResultsEnabled: isExamResultsFeatureEnabled(), ...(user.role === 'TEACHER' && isTeacherPortalPreviewEnabled() ? {teacherSchoolPortalPreview:true} : {})});
 }
 
 function createEmailBase(fullName: string): string {
@@ -233,7 +234,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         return res.status(401).json({success: false, error: 'Oturum kullanıcısı artık aktif değil.'});
       }
       // Restoring must not reissue an old cookie after a concurrent login/logout.
-      return res.status(200).json({success: true, examResultsEnabled: isExamResultsFeatureEnabled(), user: safeUser({
+      return res.status(200).json({success: true, examResultsEnabled: isExamResultsFeatureEnabled(), ...(normalizedRole.actorRole === 'TEACHER' && isTeacherPortalPreviewEnabled() ? {teacherSchoolPortalPreview:true} : {}), user: safeUser({
         id: user.id,
         email: user.email,
         fullName: user.displayName,
@@ -252,6 +253,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       const actorId = await requireCompletedPasswordChange(req, res);
       if (!actorId) return;
       try {
+        if (isTeacherPortalPreviewEnabled() && (await requireSupabaseActor(actorId)).role === 'TEACHER') {
+          return res.status(403).json({success:false,error:'Öğrenci oluşturma kademe önizlemesinde henüz desteklenmiyor.'});
+        }
         const created = await createSupabaseStudent(actorId, {
           fullName: typeof body.fullName === 'string' ? body.fullName : '',
           email: typeof body.email === 'string' ? body.email : undefined,
@@ -327,6 +331,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       if (!actor || actor.isActive !== true || !normalizedActorRole
         || (normalizedActorRole.actorRole !== 'ADMIN' && normalizedActorRole.actorRole !== 'TEACHER')) {
         return res.status(403).json({success: false, error: 'User creation is restricted to administrators.'});
+      }
+      if (isTeacherPortalPreviewEnabled() && normalizedActorRole.actorRole === 'TEACHER') {
+        return res.status(403).json({success:false,error:'Hesap oluşturma kademe önizlemesinde henüz desteklenmiyor.'});
       }
       // A teacher may only ever provision their own PRIVATE_TUTOR student account, never another teacher/admin account.
       if (normalizedActorRole.actorRole === 'TEACHER' && role !== 'STUDENT') {
@@ -503,3 +510,4 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     });
   }
 }
+

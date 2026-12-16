@@ -1,3 +1,5 @@
+import {isTeacherPortalPreviewEnabled, readTeacherPortalPreview} from './_lib/teacherPortalPreview.js';
+import {isSchoolLevel} from '../src/utils/teacherSchoolPortal.js';
 import {isTeacherSchoolAccessPreviewEnabled, readEffectiveTeacherSchoolAccess} from './_lib/teacherSchoolAccess.js';
 import {withSupabaseActorRequest} from './_lib/supabaseActor.js';
 import {requireCompletedPasswordChange} from './_lib/firstLoginGuard.js';
@@ -374,6 +376,32 @@ async function handleDataRequest(req: VercelRequest, res: VercelResponse) {
     } catch (error) {
       return res.status(error instanceof SupabaseActorAuthenticationError ? 403 : 502)
         .json({success: false, error: 'Öğretmen kademe yetkisi doğrulanamadı.'});
+    }
+  }
+  if (specialAction === 'teacher-school-portal-preview') {
+    if (!isTeacherPortalPreviewEnabled()) {
+      return res.status(404).json({success:false,error:'Kademe paneli bu ortamda etkin değil.'});
+    }
+    const requestedLevel = body.educationLevel ?? null;
+    if (requestedLevel !== null && !isSchoolLevel(requestedLevel)) {
+      return res.status(400).json({success:false,error:'Geçersiz kademe.'});
+    }
+    try {
+      return res.status(200).json({success:true,data:await readTeacherPortalPreview(actorId,requestedLevel)});
+    } catch (error) {
+      return res.status(error instanceof SupabaseActorAuthenticationError ? 403 : 502)
+        .json({success:false,error:'Kademe paneli doğrulanamadı.'});
+    }
+  }
+  // An opted-in staging teacher must never fall back to legacy unscoped data.
+  // Other roles and all non-preview environments retain their existing API.
+  if (isTeacherPortalPreviewEnabled()) {
+    try {
+      if ((await requireSupabaseActor(actorId)).role === 'TEACHER') {
+        return res.status(403).json({success:false,error:'Bu işlem kademe önizlemesinde henüz desteklenmiyor.'});
+      }
+    } catch {
+      return res.status(403).json({success:false,error:'Oturum doğrulanamadı.'});
     }
   }
   if (specialAction === 'resource-state-read') {

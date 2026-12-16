@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { AppProvider, useApp } from './context/AppContext';
 import { Navbar } from './components/Navbar';
 import { TeacherDashboard } from './components/teacher/TeacherDashboard';
+import { TeacherSchoolPortalPreview } from './components/teacher/TeacherSchoolPortalPreview';
 import { StudentList } from './components/teacher/StudentList';
 import { StudentDetail } from './components/teacher/StudentDetail';
 import { TaskModal } from './components/teacher/TaskModal';
@@ -50,7 +51,7 @@ function getPortalLabel(role: string): string {
 }
 
 function MainAppContent() {
-  const { currentUser, isAuthenticated, isRestoringSession, hasSessionPreview, syncStatus, classResourceAssignmentsStatus } = useApp();
+  const { currentUser, isAuthenticated, isRestoringSession, hasSessionPreview, syncStatus, classResourceAssignmentsStatus, teacherSchoolPortalPreview } = useApp();
   const portalLabel = getPortalLabel(currentUser.role);
   const {enabled: examResultsEnabled} = useExamResultsFeatureStatus();
 
@@ -102,12 +103,13 @@ function MainAppContent() {
   }, [currentUser?.id, currentUser?.role]);
 
   useEffect(() => {
-    if (!isAuthenticated || isRestoringSession) return;
+    if (!isAuthenticated || isRestoringSession || teacherSchoolPortalPreview) return;
     try { sessionStorage.setItem('lgs-navigation:' + currentUser.id, JSON.stringify({tab: activeTab, studentId: selectedStudentId, classId: selectedClassId})); } catch {}
-  }, [isAuthenticated, isRestoringSession, currentUser.id, activeTab, selectedStudentId, selectedClassId]);
+  }, [isAuthenticated, isRestoringSession, currentUser.id, activeTab, selectedStudentId, selectedClassId, teacherSchoolPortalPreview]);
 
   const historyPop = useRef(false);
   useEffect(() => {
+    if (teacherSchoolPortalPreview) return;
     const handlePop = (event: PopStateEvent) => {
       if (event.state?.lgsUser !== currentUser.id) return;
       if (event.state?.studentResourceNavigation === true && event.state.tab === activeTab) return;
@@ -122,9 +124,9 @@ function MainAppContent() {
     };
     window.addEventListener('popstate', handlePop);
     return () => window.removeEventListener('popstate', handlePop);
-  }, [activeTab, currentUser.id]);
+  }, [activeTab, currentUser.id, teacherSchoolPortalPreview]);
   useEffect(() => {
-    if (!isAuthenticated || isRestoringSession) return;
+    if (!isAuthenticated || isRestoringSession || teacherSchoolPortalPreview) return;
     const state = {lgsUser:currentUser.id,tab:activeTab,studentId:selectedStudentId,classId:selectedClassId};
     if (historyPop.current) {historyPop.current=false;return;}
     if (window.history.state?.lgsUser !== currentUser.id) window.history.replaceState(state,'');
@@ -132,10 +134,10 @@ function MainAppContent() {
       || (activeTab === 'student-detail' && window.history.state.studentId !== selectedStudentId)
       || (activeTab === 'admin-class-detail' && window.history.state.classId !== selectedClassId)) window.history.pushState({...state,lgsPrevious:window.history.state.tab},'');
     else window.history.replaceState({...state,lgsPrevious:window.history.state.lgsPrevious},'');
-  }, [isAuthenticated,isRestoringSession,currentUser.id,activeTab,selectedStudentId,selectedClassId]);
+  }, [isAuthenticated,isRestoringSession,currentUser.id,activeTab,selectedStudentId,selectedClassId,teacherSchoolPortalPreview]);
 
   useEffect(() => {
-    if (!isAuthenticated || isRestoringSession) return;
+    if (!isAuthenticated || isRestoringSession || teacherSchoolPortalPreview) return;
     const frame = window.requestAnimationFrame(() => {
       window.scrollTo({top: 0, left: 0, behavior: 'auto'});
       if (mainRef.current) mainRef.current.scrollTop = 0;
@@ -143,9 +145,9 @@ function MainAppContent() {
         .forEach((region) => { region.scrollTop = 0; });
     });
     return () => window.cancelAnimationFrame(frame);
-  }, [isAuthenticated, isRestoringSession, activeTab, selectedStudentId, selectedClassId]);
+  }, [isAuthenticated, isRestoringSession, activeTab, selectedStudentId, selectedClassId, teacherSchoolPortalPreview]);
 
-  if (isRestoringSession && !hasSessionPreview) {
+  if (isRestoringSession && (!hasSessionPreview || teacherSchoolPortalPreview || currentUser.role === 'TEACHER')) {
     return <div className="tarhan-app-shell min-h-screen flex flex-col items-center justify-center gap-4" role="status">
       <img src="/images/tarhan-logo.png" alt="Özel Tarhan Koleji" className="h-24 w-24 object-contain" />
       <h1 className="text-xl font-bold text-slate-900">Başakşehir Tarhan Koleji</h1>
@@ -165,6 +167,11 @@ function MainAppContent() {
   // If user is authenticated but must change initial password (12345)
   if (isAuthenticated && currentUser?.mustChangePassword) {
     return <ForcePasswordChangeView />;
+  }
+
+  // Only a verified, authenticated session can opt into the isolated portal.
+  if (isAuthenticated && currentUser.role === 'TEACHER' && teacherSchoolPortalPreview) {
+    return <TeacherSchoolPortalPreview key={currentUser.id} />;
   }
 
   const navigateBack = (fallback: string) => {
@@ -377,3 +384,4 @@ export default function App() {
     </AppProvider>
   );
 }
+

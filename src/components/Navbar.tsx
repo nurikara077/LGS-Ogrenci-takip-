@@ -2,14 +2,16 @@ import React from 'react';
 import { ArrowLeft, Bell, LogOut } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { groupNotificationsForDisplay } from '../utils/notificationDisplay';
+import { SCHOOL_LEVEL_LABELS, type SchoolLevel } from '../utils/schoolLevelScope';
 
 interface NavbarProps {
   activeTab: string;
   onBack: () => void;
   onOpenNotifications: () => void;
+  schoolPortal?: {levels: SchoolLevel[]; level: SchoolLevel | null; busy: boolean; onChange: (level: SchoolLevel) => void};
 }
 
-export const Navbar: React.FC<NavbarProps> = ({ activeTab, onBack, onOpenNotifications }) => {
+export const Navbar: React.FC<NavbarProps> = ({ activeTab, onBack, onOpenNotifications, schoolPortal }) => {
   const { currentUser, isLoggingOut, logout, notifications } = useApp();
   const homeTab = currentUser.role === 'TEACHER'
     ? 'teacher-dashboard'
@@ -18,7 +20,8 @@ export const Navbar: React.FC<NavbarProps> = ({ activeTab, onBack, onOpenNotific
       : 'admin-dashboard';
   const isHomeTab = activeTab === homeTab;
 
-  const unreadNotifs = groupNotificationsForDisplay(
+  const scopedPortal = currentUser.role === 'TEACHER' ? schoolPortal : undefined;
+  const unreadNotifs = scopedPortal ? 0 : groupNotificationsForDisplay(
     notifications.filter((notification) => notification.userId === currentUser.id),
   ).filter((group) => group.items.some((notification) => !notification.isRead)).length;
 
@@ -47,11 +50,21 @@ export const Navbar: React.FC<NavbarProps> = ({ activeTab, onBack, onOpenNotific
               <div className="flex items-center gap-2">
                 <span className="tarhan-brand-name">Tarhan360</span>
               </div>
-              <p className="tarhan-brand-subtitle">Başakşehir Tarhan Koleji · {portalLabelMap[currentUser.role]}</p>
+              <p className="tarhan-brand-subtitle">Başakşehir Tarhan Koleji · {scopedPortal?.level ? `${SCHOOL_LEVEL_LABELS[scopedPortal.level]} Öğretmen Portalı` : portalLabelMap[currentUser.role]}</p>
             </div>
           </div>
 
           <div className="tarhan-nav-actions">
+            {scopedPortal && scopedPortal.levels.length === 2 && (
+              <div className="tarhan-school-switch" role="group" aria-label="Okul kademesi">
+                {scopedPortal.levels.map(level => (
+                  <button key={level} type="button" aria-pressed={scopedPortal.level === level}
+                    disabled={scopedPortal.busy} onClick={() => scopedPortal.onChange(level)}>
+                    {SCHOOL_LEVEL_LABELS[level]}
+                  </button>
+                ))}
+              </div>
+            )}
             {!isHomeTab && (
               <button
                 type="button"
@@ -65,7 +78,7 @@ export const Navbar: React.FC<NavbarProps> = ({ activeTab, onBack, onOpenNotific
               </button>
             )}
 
-            <button
+            {!scopedPortal && <button
               onClick={onOpenNotifications}
               className="tarhan-action relative p-2 rounded-lg transition-colors"
               title="Bildirimler"
@@ -77,7 +90,7 @@ export const Navbar: React.FC<NavbarProps> = ({ activeTab, onBack, onOpenNotific
                   {unreadNotifs}
                 </span>
               )}
-            </button>
+            </button>}
 
             <div className="flex items-center gap-2.5">
               <div className="tarhan-profile">
@@ -103,3 +116,4 @@ export const Navbar: React.FC<NavbarProps> = ({ activeTab, onBack, onOpenNotific
     </header>
   );
 };
+
