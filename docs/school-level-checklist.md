@@ -10,10 +10,10 @@ Tek kurum, tek yönetici paneli, tek öğretmen e-posta hesabı. Okul kademesi s
 | 3 | Üst menü geçişi | Tek kademe sabit ad, ikili başlangıç ortaokul, temiz kapsam | Staging hazır |
 | 4 | Öğrenci/sınıf listesi ve detay | Aktif atama, filtreler, öğrenci ayrıntısı | Liste hazır, ayrıntı açık |
 | 5 | Ödev yönetimi | Bireysel, sınıf, alt grup, kitap/test, onay, kilit ve geçmiş | Temel hazır; karma/çoklu sayfa/konu/yüzde ve bildirim farkı açık |
-| 6 | Kaynak kütüphanesi | Yetkili kitap, konu/test kataloğu, sınıf/bireysel atama ve ilerleme; admin katalog yazma | Öğretmen okuma güncellemesi; admin ayrı |
-| 7 | Haftalık plan | Görüntüleme, oluşturma, düzenleme, görev bağı, güvenli silme | Açık |
-| 8 | Çalışma kayıtları | Yetkili öğrenci/ders/kitap, aktif çalışma/test sonuçları ve geçmiş | Açık |
-| 9 | Raporlar ve öğrenci ayrıntısı | Tutarlı tarih, soru, süre, ödev, sınav istatistikleri | Açık |
+| 6 | Kaynak kütüphanesi | Yetkili kitap, konu/test kataloğu, sınıf/bireysel atama ve ilerleme; admin katalog yazma | Öğretmen kütüphanesi hazır (staging); admin ayrı |
+| 7 | Haftalık plan | Mevcut ödev akışından Pazartesi–Pazar takvimi, öğrenci ve hafta seçimi | Staging hazır |
+| 8 | Çalışma kayıtları | Yetkili öğrenci/ders/kitap, aktif çalışma/test sonuçları ve geçmiş | Öğretmen okuma hazır; öğrenci teslimi açık |
+| 9 | Raporlar ve öğrenci ayrıntısı | Tutarlı tarih, soru, süre, ödev, sınav istatistikleri | Çalışma/ödev raporları hazır; sınav ayrıntısı açık |
 | 10 | Sınav | LGS ve YKS TYT/AYT ayrı formatlar, sonuç içe aktarma, net/puan, roller | Açık |
 | 11 | Sayaçlar | Resmî LGS/YKS tarihleri | Açık |
 | 12 | Bildirimler | Hesap ve kademe kapsamı; okundu, yeni ödev/onay | Açık |

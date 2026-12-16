@@ -2,6 +2,7 @@ import React, {useCallback, useEffect, useState} from 'react';
 import {ArrowRight, BookOpen, CalendarDays, ClipboardCheck, Library, RefreshCw, Users} from 'lucide-react';
 import {useApp} from '../../context/AppContext';
 import {Navbar} from '../Navbar';
+import {TeacherSchoolWeekly,TeacherSchoolReports} from './TeacherSchoolLearning';
 import {TeacherSchoolResources} from './TeacherSchoolResources';
 import {TeacherSchoolHomeworkPreview} from './TeacherSchoolHomeworkPreview';
 import {LgsCountdown} from '../common/LgsCountdown';
@@ -30,13 +31,14 @@ export function TeacherSchoolPortalPreview() {
   const [snapshot,setSnapshot] = useState<TeacherPortalSnapshot|null>(null);
   const [failed,setFailed] = useState(false);
   const [verifiedLevels,setVerifiedLevels] = useState<SchoolLevel[]>([]);
-  const [view,setView] = useState<'dashboard'|'students'|'homework'|'resources'>('dashboard');
+  const [view,setView] = useState<'dashboard'|'students'|'homework'|'resources'|'weekly'|'reports'>('dashboard');
+  const [reportStudent,setReportStudent] = useState<string|null>(null);
   const [query,setQuery] = useState('');
   const [homeworkBusy,setHomeworkBusy] = useState(false);
   const load = useCallback((level:SchoolLevel|null, resetNavigation:boolean) => {
     setSnapshot(null);
     setFailed(false);
-    if (resetNavigation) {setView('dashboard');setQuery('');window.scrollTo({top:0,left:0});}
+    if (resetNavigation) {setView('dashboard');setReportStudent(null);setQuery('');window.scrollTo({top:0,left:0});}
     setRequest(previous => ({level,revision:previous.revision+1}));
   }, []);
   useEffect(() => {
@@ -51,7 +53,7 @@ export function TeacherSchoolPortalPreview() {
   // Each refresh revalidates current assignments. Clear rows before querying;
   // a failed or revoked level never leaves an old list on screen.
   useEffect(() => {
-    if (!snapshot || (view === 'homework' || view === 'resources')) return;
+    if (!snapshot || (view === 'homework' || view === 'resources' || view === 'weekly' || view === 'reports')) return;
     const refresh = () => {if (document.visibilityState !== 'hidden') load(snapshot.educationLevel,false);};
     const interval = window.setInterval(refresh,30000);
     window.addEventListener('focus',refresh);
@@ -67,8 +69,8 @@ export function TeacherSchoolPortalPreview() {
   const students=snapshot?.students.filter(s => `${s.name} ${s.className ?? ''}`.toLocaleLowerCase('tr-TR').includes(lower)) ?? [];
   return (
     <div className="tarhan-app-shell tarhan-panel min-h-screen flex flex-col font-sans">
-      <Navbar activeTab={view === 'dashboard' ? 'teacher-dashboard' : view === 'homework' ? 'teacher-tasks' : view === 'resources' ? 'teacher-resources' : 'teacher-students'}
-        onBack={() => {if(homeworkBusy)return;setView('dashboard');setQuery('');window.scrollTo({top:0,left:0});if(view==='homework'||view==='resources')load(selectedLevel,false);}} onOpenNotifications={() => undefined}
+      <Navbar activeTab={view === 'dashboard' ? 'teacher-dashboard' : view === 'homework' ? 'teacher-tasks' : view === 'resources' ? 'teacher-resources' : view === 'weekly' ? 'teacher-weekly' : view === 'reports' ? 'teacher-reports' : 'teacher-students'}
+        onBack={() => {if(homeworkBusy)return;setView('dashboard');setReportStudent(null);setQuery('');window.scrollTo({top:0,left:0});if(view==='homework'||view==='resources'||view==='weekly'||view==='reports')load(selectedLevel,false);}} onOpenNotifications={() => undefined}
         schoolPortal={{levels:snapshot?.access.allowedLevels ?? verifiedLevels,level:failed ? null : selectedLevel ?? (request.level && verifiedLevels.includes(request.level) ? request.level : null),busy:!snapshot||homeworkBusy,onChange:switchLevel}} />
       <main className="tarhan-main flex-1" aria-busy={!snapshot && !failed}>
         <section className="student-dashboard tarhan-teacher-dashboard">
@@ -100,6 +102,10 @@ export function TeacherSchoolPortalPreview() {
             <TeacherSchoolHomeworkPreview key={selectedLevel} level={selectedLevel} onBusy={setHomeworkBusy}/>
           ) : view === 'resources' ? (
             <TeacherSchoolResources key={selectedLevel} level={selectedLevel}/>
+          ) : view === 'weekly' ? (
+            <TeacherSchoolWeekly key={selectedLevel} level={selectedLevel} students={snapshot.students}/>
+          ) : view === 'reports' ? (
+            <TeacherSchoolReports key={selectedLevel+':'+(reportStudent??'all')} level={selectedLevel} initialStudentId={reportStudent}/>
           ) : view === 'students' ? (
             <section className="rounded-2xl border border-slate-200 bg-white p-5" aria-label="Öğrencilerim">
               <div className="flex flex-wrap items-center justify-between gap-3">
@@ -113,6 +119,7 @@ export function TeacherSchoolPortalPreview() {
                   <span className="font-medium text-slate-900">{s.name}</span>
                   <span className="flex flex-wrap items-center gap-2 text-sm text-slate-600">
                     {s.className ?? 'Sınıfsız'}
+                    <button type="button" onClick={()=>{setReportStudent(s.id);setView('reports');}} className="rounded-lg border px-2 py-1 text-xs text-blue-900">Çalışma raporu</button>
                     {s.individuallyAssigned && <span className="rounded-full bg-slate-100 px-2 py-1 text-xs">Bireysel atama</span>}
                   </span>
                 </li>)}
@@ -145,13 +152,15 @@ export function TeacherSchoolPortalPreview() {
                     <span className="student-link-icon student-link-icon-gold"><Library aria-hidden="true"/></span>
                     <span className="student-link-copy"><strong>Kaynaklarım</strong><span>Kitaplar, testler ve öğrenci ilerlemesi</span></span>
                   </button>
-                  {[
-                    {title:'Haftalık Plan',Icon:CalendarDays,tone:'student-link-icon-blue'},
-                    {title:'Raporlar',Icon:ClipboardCheck,tone:'student-link-icon-purple'},
-                  ].map(({title,Icon,tone}) => <div key={title} className="student-dashboard-link-card opacity-70" aria-disabled="true">
-                    <span className={`student-link-icon ${tone}`}><Icon aria-hidden="true"/></span>
-                    <span className="student-link-copy"><strong>{title}</strong><span>Hazırlanıyor</span></span>
-                  </div>)}
+                  <button type="button" className="student-dashboard-link-card" onClick={()=>setView('weekly')}>
+                    <span className="student-link-icon student-link-icon-blue"><CalendarDays aria-hidden="true"/></span>
+                    <span className="student-link-copy"><strong>Haftalık Plan</strong><span>Ödevlerin haftalık dağılımı</span></span>
+                  </button>
+                  <button type="button" className="student-dashboard-link-card" onClick={()=>{setReportStudent(null);setView('reports');}}>
+                    <span className="student-link-icon student-link-icon-purple"><ClipboardCheck aria-hidden="true"/></span>
+                    <span className="student-link-copy"><strong>Raporlar</strong><span>Çalışma, ödev ve hedefler</span></span>
+                  </button>
+                </div>)}
                 </div>
               </section>
             </>
