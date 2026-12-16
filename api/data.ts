@@ -382,8 +382,8 @@ async function handleDataRequest(req: VercelRequest, res: VercelResponse) {
     if (!isTeacherPortalPreviewEnabled()) {
       return res.status(404).json({success:false,error:'Kademe paneli bu ortamda etkin değil.'});
     }
-    const requestedLevel = body.educationLevel ?? null;
-    if (requestedLevel !== null && !isSchoolLevel(requestedLevel)) {
+    const requestedLevel = isSchoolLevel(body.educationLevel) ? body.educationLevel : null;
+    if (body.educationLevel != null && requestedLevel === null) {
       return res.status(400).json({success:false,error:'Geçersiz kademe.'});
     }
     try {
