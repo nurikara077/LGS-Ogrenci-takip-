@@ -81,3 +81,7 @@ Veritabanında hiçbir yazma veya migration yapılmadı.
 - Bireysel sayfa aralığı, bireysel katalog testi (mevcut sınıflı öğrenci için MAKEUP), tüm aktif sınıfa sayfa/test veya serbest/soru/süre hedefi. Sınıf en fazla 100 öğrenci; ilk 1.500 hedef, 500 kaynak, 2.000 test seçeneği. Sınıf kayıtları toplu ve atomik, sayfa çakışmaları engellenir; test yaratma mevcut kademe kapsamlı assessment RPC üzerinden katalog ve test kilitlerini korur. Yeni atama bildirimi idempotent.
 - Sınıfı alt gruplara bölerek tek toplu işlem, branş dışı kitaplar, kaynak/konu seçmeli karma ödev ve birden çok sayfa bölümü henüz eklenmedi; mevcut test RPC branş eşleşmesi şartını korur. Kaynaklı ve sınıf ödevlerinde kontrol/onay, düzenleme/silme ve gerçek tarayıcı uçtan uca testi sonraki aşamada tamamlanacak.
 - Staging migration `20261216123119_teacher_portal_assignment_preview` ve sentetik SQL provası dışında canlı değişiklik yok; staging Vercel önizleme bayrağı henüz etkin değil.
+
+### Kademe geçişi arayüzü (16 Aralık 2026)
+- Üst çubuğun solunda okul adı açılır liste olarak gösterilir: Özel Başakşehir Tarhan Ortaokulu ve Özel Başakşehir Tarhan Anadolu Lisesi. Mevcut Tarhan360 logosu ve renkleri korunur.
+- Yalnız iki kademede doğrulanmış yetki varsa seçim yapılabilir. Tek kademe için yalnız okul adı gösterilir; veri doğrulama veya ödev yazma sürerken geçiş kilitlidir. Varsayılan giriş ve sunucu kapsam doğrulaması değişmedi.

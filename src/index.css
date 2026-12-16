@@ -502,9 +502,18 @@ body { min-width: 0; overflow-x: hidden; }
 
 
 /* Teacher school switch: the same navigation, only for verified dual-level teachers. */
-.tarhan-school-switch { display:inline-flex; flex-shrink:0; gap:2px; padding:3px; border:1px solid #d8e1eb; border-radius:10px; background:#f1f5f9; }
-.tarhan-school-switch button { min-height:34px; border-radius:7px; padding:5px 10px; color:#475569; font-size:12px; font-weight:600; white-space:nowrap; }
-.tarhan-school-switch button[aria-pressed="true"] { background:#173859; color:white; box-shadow:0 1px 3px rgb(15 23 42 / 20%); }
-.tarhan-school-switch button:focus-visible { outline:2px solid #2563eb; outline-offset:2px; }
-.tarhan-school-switch button:disabled { opacity:.65; cursor:wait; }
-@media(max-width:639px) { .tarhan-school-switch button { min-height:40px; padding:4px 8px; } }
+/* School selection sits beneath the brand; the browser provides the accessible dropdown. */
+.tarhan-nav-grid-school { grid-template-columns: minmax(0, 1fr) auto; }
+.tarhan-nav-grid-school .tarhan-brand { min-width: 0; }
+.tarhan-school-context { color: var(--text-secondary); font-size: 11px; font-weight: 500; line-height: 1.35; }
+.tarhan-school-select { display:block; width:100%; max-width:100%; min-width:0; min-height:36px; margin-top:4px; border:1px solid #d8e1eb; border-radius:8px; padding:6px 8px 6px 10px; background-color:#f5f8fb; color:var(--tarhan-navy); font-size:13px; font-weight:600; text-overflow:ellipsis; cursor:pointer; }
+.tarhan-school-select:focus-visible { outline:2px solid #2563eb; outline-offset:2px; }
+.tarhan-school-select:disabled { opacity:.65; cursor:wait; }
+.tarhan-school-name { margin-top:4px; color:var(--tarhan-navy); font-size:13px; font-weight:600; line-height:1.4; overflow-wrap:anywhere; }
+@media(max-width:639px) {
+  .tarhan-nav-grid-school .tarhan-brand { flex:1 1 100%; }
+  .tarhan-nav-grid-school .tarhan-brand > div { flex:1; }
+  .tarhan-nav-grid-school .tarhan-school-select { min-height:44px; font-size:16px; }
+  .tarhan-school-context { font-size:10px; }
+  .tarhan-school-name { font-size:12px; }
+}

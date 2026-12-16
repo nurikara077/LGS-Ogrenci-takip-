@@ -61,20 +61,35 @@ describe('teacher portal scope validation',()=>{
     await expect(fetchTeacherPortalPreview(H,new AbortController().signal)).rejects.toThrow();
   });
 });
-function nav(allowed:SchoolLevel[],level:SchoolLevel|null){
+function nav(allowed:SchoolLevel[],level:SchoolLevel|null,busy=false){
   return renderToStaticMarkup(<Navbar activeTab="teacher-dashboard" onBack={()=>undefined} onOpenNotifications={()=>undefined}
-    schoolPortal={{levels:allowed,level,busy:false,onChange:()=>undefined}}/>);
+    schoolPortal={{levels:allowed,level,busy,onChange:()=>undefined}}/>);
 }
 describe('teacher portal navigation',()=>{
-  it('shows a small accessible switch for two levels only',()=>{
+  it('shows an accessible school-name dropdown only for two verified levels',()=>{
     const html=nav([M,H],H);
-    expect(html).toContain('aria-label="Okul kademesi"');
-    expect(html).toContain('aria-pressed="true">Lise');
-    expect(html).toContain('aria-pressed="false">Ortaokul');
+    expect(html).toContain('<select class="tarhan-school-select" aria-label="Okul kademesi"');
+    expect(html).toContain('<option value="HIGH_SCHOOL" selected="">Özel Başakşehir Tarhan Anadolu Lisesi</option>');
+    expect(html).toContain('<option value="MIDDLE_SCHOOL">Özel Başakşehir Tarhan Ortaokulu</option>');
     expect(html).toContain('Lise Öğretmen Portalı');
+    expect(nav([M,H],M)).toContain('<option value="MIDDLE_SCHOOL" selected="">');
     expect(html).not.toContain('aria-label="Bildirimler"');
     expect(nav([H],H)).not.toContain('aria-label="Okul kademesi"');
+    expect(nav([H],H)).toContain('Özel Başakşehir Tarhan Anadolu Lisesi');
+    expect(nav([H],H)).not.toContain('Özel Başakşehir Tarhan Ortaokulu');
+    expect(nav([M],M)).toContain('Özel Başakşehir Tarhan Ortaokulu');
+    expect(nav([M],M)).not.toContain('Özel Başakşehir Tarhan Anadolu Lisesi');
     expect(nav([],null)).not.toContain('aria-label="Okul kademesi"');
+    expect(nav([],null)).not.toContain('Özel Başakşehir Tarhan Anadolu Lisesi');
+  });
+  it('disables school changes while a request is pending or the active level is unknown',()=>{
+    const busy=nav([M,H],H,true);
+    expect(busy.match(/<select[^>]*>/)?.[0]).toContain('disabled=""');
+    expect(nav([M,H],H).match(/<select[^>]*>/)?.[0]).not.toContain('disabled');
+    const unknown=nav([M,H],null);
+    expect(unknown.match(/<select[^>]*>/)?.[0]).toContain('disabled=""');
+    expect(unknown).toContain('Okul doğrulanıyor');
+    expect(nav([M],H)).not.toContain('Lise Öğretmen Portalı');
   });
   it('never shows the teacher switch to admin or student',()=>{
     for(const role of ['INSTITUTE_ADMIN','STUDENT']){

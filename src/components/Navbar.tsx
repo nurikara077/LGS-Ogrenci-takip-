@@ -4,6 +4,11 @@ import { useApp } from '../context/AppContext';
 import { groupNotificationsForDisplay } from '../utils/notificationDisplay';
 import { SCHOOL_LEVEL_LABELS, type SchoolLevel } from '../utils/schoolLevelScope';
 
+const SCHOOL_NAMES: Record<SchoolLevel, string> = {
+  MIDDLE_SCHOOL: 'Özel Başakşehir Tarhan Ortaokulu',
+  HIGH_SCHOOL: 'Özel Başakşehir Tarhan Anadolu Lisesi',
+};
+
 interface NavbarProps {
   activeTab: string;
   onBack: () => void;
@@ -21,6 +26,9 @@ export const Navbar: React.FC<NavbarProps> = ({ activeTab, onBack, onOpenNotific
   const isHomeTab = activeTab === homeTab;
 
   const scopedPortal = currentUser.role === 'TEACHER' ? schoolPortal : undefined;
+  const currentSchool = scopedPortal?.level && scopedPortal.levels.includes(scopedPortal.level)
+    ? scopedPortal.level : null;
+  const canSwitchSchool = scopedPortal?.levels.includes('MIDDLE_SCHOOL') && scopedPortal.levels.includes('HIGH_SCHOOL');
   const unreadNotifs = scopedPortal ? 0 : groupNotificationsForDisplay(
     notifications.filter((notification) => notification.userId === currentUser.id),
   ).filter((group) => group.items.some((notification) => !notification.isRead)).length;
@@ -39,7 +47,7 @@ export const Navbar: React.FC<NavbarProps> = ({ activeTab, onBack, onOpenNotific
   return (
     <header className="tarhan-nav sticky top-0 z-40">
       <div className="tarhan-nav-container">
-        <div className="tarhan-nav-grid">
+        <div className={scopedPortal ? "tarhan-nav-grid tarhan-nav-grid-school" : "tarhan-nav-grid"}>
           <div className="tarhan-brand">
             <img
               src="/images/tarhan-logo.png"
@@ -49,22 +57,28 @@ export const Navbar: React.FC<NavbarProps> = ({ activeTab, onBack, onOpenNotific
             <div className="min-w-0">
               <div className="flex items-center gap-2">
                 <span className="tarhan-brand-name">Tarhan360</span>
+                {currentSchool && <span className="tarhan-school-context">{SCHOOL_LEVEL_LABELS[currentSchool]} Öğretmen Portalı</span>}
               </div>
-              <p className="tarhan-brand-subtitle">Başakşehir Tarhan Koleji · {scopedPortal?.level ? `${SCHOOL_LEVEL_LABELS[scopedPortal.level]} Öğretmen Portalı` : portalLabelMap[currentUser.role]}</p>
+              {canSwitchSchool && scopedPortal ? (
+                <select className="tarhan-school-select" aria-label="Okul kademesi"
+                  value={currentSchool ?? ''} title={currentSchool ? SCHOOL_NAMES[currentSchool] : 'Okul doğrulanıyor'}
+                  disabled={scopedPortal.busy || !currentSchool}
+                  onChange={event => {
+                    const next = scopedPortal.levels.find(level => level === event.target.value);
+                    if (!scopedPortal.busy && currentSchool && next && next !== currentSchool) scopedPortal.onChange(next);
+                  }}>
+                  {!currentSchool && <option value="" disabled>Okul doğrulanıyor…</option>}
+                  {scopedPortal.levels.map(level => <option key={level} value={level}>{SCHOOL_NAMES[level]}</option>)}
+                </select>
+              ) : currentSchool ? (
+                <p className="tarhan-school-name" title={SCHOOL_NAMES[currentSchool]}>{SCHOOL_NAMES[currentSchool]}</p>
+              ) : (
+                <p className="tarhan-brand-subtitle">Başakşehir Tarhan Koleji · {portalLabelMap[currentUser.role]}</p>
+              )}
             </div>
           </div>
 
           <div className="tarhan-nav-actions">
-            {scopedPortal && scopedPortal.levels.length === 2 && (
-              <div className="tarhan-school-switch" role="group" aria-label="Okul kademesi">
-                {scopedPortal.levels.map(level => (
-                  <button key={level} type="button" aria-pressed={scopedPortal.level === level}
-                    disabled={scopedPortal.busy} onClick={() => scopedPortal.onChange(level)}>
-                    {SCHOOL_LEVEL_LABELS[level]}
-                  </button>
-                ))}
-              </div>
-            )}
             {!isHomeTab && (
               <button
                 type="button"
