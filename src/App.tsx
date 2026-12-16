@@ -137,7 +137,7 @@ function MainAppContent() {
   }, [isAuthenticated,isRestoringSession,currentUser.id,activeTab,selectedStudentId,selectedClassId,teacherSchoolPortalPreview]);
 
   useEffect(() => {
-    if (!isAuthenticated || isRestoringSession || teacherSchoolPortalPreview) return;
+    if (!isAuthenticated || isRestoringSession) return;
     const frame = window.requestAnimationFrame(() => {
       window.scrollTo({top: 0, left: 0, behavior: 'auto'});
       if (mainRef.current) mainRef.current.scrollTop = 0;
@@ -145,7 +145,7 @@ function MainAppContent() {
         .forEach((region) => { region.scrollTop = 0; });
     });
     return () => window.cancelAnimationFrame(frame);
-  }, [isAuthenticated, isRestoringSession, activeTab, selectedStudentId, selectedClassId, teacherSchoolPortalPreview]);
+  }, [isAuthenticated, isRestoringSession, activeTab, selectedStudentId, selectedClassId]);
 
   if (isRestoringSession && (!hasSessionPreview || teacherSchoolPortalPreview || currentUser.role === 'TEACHER')) {
     return <div className="tarhan-app-shell min-h-screen flex flex-col items-center justify-center gap-4" role="status">

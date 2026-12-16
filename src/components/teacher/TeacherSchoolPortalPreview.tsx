@@ -27,20 +27,21 @@ export function TeacherSchoolPortalPreview() {
   const [request,setRequest] = useState<{level:SchoolLevel|null; revision:number}>({level:null,revision:0});
   const [snapshot,setSnapshot] = useState<TeacherPortalSnapshot|null>(null);
   const [failed,setFailed] = useState(false);
+  const [verifiedLevels,setVerifiedLevels] = useState<SchoolLevel[]>([]);
   const [view,setView] = useState<'dashboard'|'students'>('dashboard');
   const [query,setQuery] = useState('');
   const load = useCallback((level:SchoolLevel|null, resetNavigation:boolean) => {
     setSnapshot(null);
     setFailed(false);
-    if (resetNavigation) {setView('dashboard');setQuery('');}
+    if (resetNavigation) {setView('dashboard');setQuery('');window.scrollTo({top:0,left:0});}
     setRequest(previous => ({level,revision:previous.revision+1}));
   }, []);
   useEffect(() => {
     const controller = new AbortController();
     void fetchTeacherPortalPreview(request.level,controller.signal).then(result => {
-      if (!controller.signal.aborted) setSnapshot(result);
+      if (!controller.signal.aborted) {setVerifiedLevels(result.access.allowedLevels);setSnapshot(result);}
     }).catch(() => {
-      if (!controller.signal.aborted) {setSnapshot(null);setFailed(true);}
+      if (!controller.signal.aborted) {setSnapshot(null);setVerifiedLevels([]);setFailed(true);}
     });
     return () => controller.abort();
   }, [request]);
@@ -64,8 +65,8 @@ export function TeacherSchoolPortalPreview() {
   return (
     <div className="tarhan-app-shell tarhan-panel min-h-screen flex flex-col font-sans">
       <Navbar activeTab={view === 'dashboard' ? 'teacher-dashboard' : 'teacher-students'}
-        onBack={() => {setView('dashboard');setQuery('');}} onOpenNotifications={() => undefined}
-        schoolPortal={{levels:snapshot?.access.allowedLevels ?? [],level:selectedLevel,busy:!snapshot,onChange:switchLevel}} />
+        onBack={() => {setView('dashboard');setQuery('');window.scrollTo({top:0,left:0});}} onOpenNotifications={() => undefined}
+        schoolPortal={{levels:snapshot?.access.allowedLevels ?? verifiedLevels,level:failed ? null : selectedLevel ?? (request.level && verifiedLevels.includes(request.level) ? request.level : null),busy:!snapshot,onChange:switchLevel}} />
       <main className="tarhan-main flex-1" aria-busy={!snapshot && !failed}>
         <section className="student-dashboard tarhan-teacher-dashboard">
           <header className="student-dashboard-heading">

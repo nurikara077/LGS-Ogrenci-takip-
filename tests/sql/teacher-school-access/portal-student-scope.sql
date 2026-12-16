@@ -32,12 +32,12 @@ BEGIN
       (org||'-up',org,org||'-u',org||'-uc','HIGH_SCHOOL'),
       (org||'-fp',org||'-foreign',org||'-f',NULL,'HIGH_SCHOOL');
     snapshot:=public.education_teacher_portal_students_preview(org,actor,NULL);
-    IF snapshot->'educationLevel' IS DISTINCT FROM 'null'::jsonb OR snapshot->>'studentCount' <> '0' THEN RAISE EXCEPTION 'No assignment snapshot failed'; END IF;
+    IF snapshot->'educationLevel' IS DISTINCT FROM 'null'::jsonb OR snapshot->>'studentCount' IS DISTINCT FROM '0' THEN RAISE EXCEPTION 'No assignment snapshot failed'; END IF;
     INSERT INTO public.teacher_class_relations(id,organization_id,teacher_id,class_id,subject_id,education_level) VALUES
       (org||'-hr',org,org||'-ht',org||'-hc',org||'-hs','HIGH_SCHOOL');
     snapshot:=public.education_teacher_portal_students_preview(org,actor,NULL);
-    IF snapshot->>'educationLevel' <> 'HIGH_SCHOOL' OR snapshot->>'studentCount' <> '1'
-      OR snapshot->'students'->0->>'id' <> org||'-hp' THEN RAISE EXCEPTION 'High-only default or student scope failed'; END IF;
+    IF snapshot->>'educationLevel' IS DISTINCT FROM 'HIGH_SCHOOL' OR snapshot->>'studentCount' IS DISTINCT FROM '1'
+      OR snapshot->'students'->0->>'id' IS DISTINCT FROM org||'-hp' THEN RAISE EXCEPTION 'High-only default or student scope failed'; END IF;
     BEGIN
       PERFORM public.education_teacher_portal_students_preview(org,actor,'MIDDLE_SCHOOL');
       RAISE EXCEPTION 'Unassigned middle school accepted';
@@ -49,10 +49,10 @@ BEGIN
       (org||'-private',org,org||'-ht',org||'-pp','PRIVATE_TUTOR','HIGH_SCHOOL'),
       (org||'-duplicate',org,org||'-ht',org||'-hp','PRIVATE_TUTOR','HIGH_SCHOOL');
     snapshot:=public.education_teacher_portal_students_preview(org,actor,NULL);
-    IF snapshot->>'educationLevel' <> 'MIDDLE_SCHOOL' OR snapshot->>'studentCount' <> '1'
-      OR snapshot->'students'->0->>'id' <> org||'-mp' THEN RAISE EXCEPTION 'Dual default failed'; END IF;
+    IF snapshot->>'educationLevel' IS DISTINCT FROM 'MIDDLE_SCHOOL' OR snapshot->>'studentCount' IS DISTINCT FROM '1'
+      OR snapshot->'students'->0->>'id' IS DISTINCT FROM org||'-mp' THEN RAISE EXCEPTION 'Dual default failed'; END IF;
     snapshot:=public.education_teacher_portal_students_preview(org,actor,'HIGH_SCHOOL');
-    IF snapshot->>'studentCount' <> '2'
+    IF snapshot->>'studentCount' IS DISTINCT FROM '2'
       OR NOT (snapshot->'students' @> jsonb_build_array(jsonb_build_object('id',org||'-hp','individuallyAssigned',true)))
       OR NOT (snapshot->'students' @> jsonb_build_array(jsonb_build_object('id',org||'-pp','className',NULL,'gradeLevel',NULL,'individuallyAssigned',true))) THEN
       RAISE EXCEPTION 'Duplicate, direct, unrelated or cross-school pupil scope failed';
@@ -62,7 +62,7 @@ BEGIN
     END IF;
     UPDATE public.users SET is_active=false WHERE id=org||'-p';
     snapshot:=public.education_teacher_portal_students_preview(org,actor,'HIGH_SCHOOL');
-    IF snapshot->>'studentCount' <> '1' THEN RAISE EXCEPTION 'Inactive direct pupil leaked'; END IF;
+    IF snapshot->>'studentCount' IS DISTINCT FROM '1' THEN RAISE EXCEPTION 'Inactive direct pupil leaked'; END IF;
     UPDATE public.teacher_class_relations SET is_active=false WHERE id=org||'-hr';
     UPDATE public.teacher_student_relations SET is_active=false WHERE id=org||'-duplicate';
     BEGIN
