@@ -1,3 +1,4 @@
+import {isHomeworkPreviewAction,runTeacherHomeworkPreview,TeacherHomeworkPreviewError} from './_lib/teacherHomeworkPreview.js';
 import {isTeacherPortalPreviewEnabled, readTeacherPortalPreview} from './_lib/teacherPortalPreview.js';
 import {isSchoolLevel} from '../src/utils/teacherSchoolPortal.js';
 import {isTeacherSchoolAccessPreviewEnabled, readEffectiveTeacherSchoolAccess} from './_lib/teacherSchoolAccess.js';
@@ -391,6 +392,20 @@ async function handleDataRequest(req: VercelRequest, res: VercelResponse) {
     } catch (error) {
       return res.status(error instanceof SupabaseActorAuthenticationError ? 403 : 502)
         .json({success:false,error:'Kademe paneli doğrulanamadı.'});
+    }
+  }
+  if (isHomeworkPreviewAction(specialAction)) {
+    if (!isTeacherPortalPreviewEnabled()) {
+      return res.status(404).json({success:false,error:'Kademe ödev paneli bu ortamda etkin değil.'});
+    }
+    if (!isSchoolLevel(body.educationLevel)) {
+      return res.status(400).json({success:false,error:'Geçersiz kademe.'});
+    }
+    try {
+      return res.status(200).json({success:true,data:await runTeacherHomeworkPreview(actorId,body.educationLevel,specialAction,body.data)});
+    } catch (error) {
+      const code=error instanceof SupabaseActorAuthenticationError ? 403 : error instanceof TeacherHomeworkPreviewError ? error.status : 502;
+      return res.status(code).json({success:false,error:code===409?'Ödev durumu değişti. Yenileyip tekrar deneyin.':code===400?'Ödev bilgileri geçersiz.':'Ödev işlemi doğrulanamadı.'});
     }
   }
   // An opted-in staging teacher must never fall back to legacy unscoped data.

@@ -1,0 +1,57 @@
+import {beforeEach,describe,expect,it,vi} from 'vitest';
+const {actor,rpc,preview,guard}=vi.hoisted(()=>({actor:vi.fn(),rpc:vi.fn(),preview:vi.fn(),guard:vi.fn()}));
+vi.mock('./supabase.js',async original=>{
+  const actual=await original<typeof import('./supabase.js')>();return {...actual,getSupabaseServerClient:()=>({rpc})};
+});
+vi.mock('./supabaseActor.js',async original=>{
+  const actual=await original<typeof import('./supabaseActor.js')>();return {...actual,requireSupabaseActor:actor};
+});
+vi.mock('./teacherSchoolAccess.js',()=>({isTeacherSchoolAccessPreviewEnabled:preview,readEffectiveTeacherSchoolAccess:vi.fn()}));
+vi.mock('./firstLoginGuard.js',()=>({requireCompletedPasswordChange:guard}));
+import handler from '../data.js';
+const H='HIGH_SCHOOL';
+const session={id:'actual-teacher',organizationId:'actual-org',role:'TEACHER'};
+const snapshot={educationLevel:H,taskCount:0,activeCount:0,overdueCount:0,pendingCount:0,targetCount:0,tasks:[],targets:[]};
+const input={requestId:'12345678-1234-4234-8234-123456789012',studentId:'s',teacherId:'t',subjectId:'sub',taskType:'FREE_TASK',
+  title:'Review',taskDate:'2026-12-16',dueDate:'2026-12-18',targetQuestions:null,targetMinutes:null};
+const flag='TEACHER_SCHOOL_PORTAL_PREVIEW';
+beforeEach(()=>{vi.resetAllMocks();const old=process.env[flag];process.env[flag]='1';
+  preview.mockReturnValue(true);guard.mockResolvedValue(session.id);actor.mockResolvedValue(session);
+  rpc.mockResolvedValue({data:snapshot,error:null});return()=>{if(old===undefined)delete process.env[flag];else process.env[flag]=old;};});
+function response(){const res={status:vi.fn(),json:vi.fn(),setHeader:vi.fn()};res.status.mockReturnValue(res);res.json.mockReturnValue(res);return res;}
+async function call(action:string,data?:unknown,educationLevel:unknown=H){
+ const res=response();await handler({method:'POST',body:{action,data,educationLevel,userId:'forged',organizationId:'forged'}},res);return res;
+}
+describe('authenticated homework preview endpoints',()=>{
+ it('reads only using session actor and selected school',async()=>{
+  const res=await call('teacher-school-homework-preview');
+  expect(rpc).toHaveBeenCalledExactlyOnceWith('education_teacher_homework_preview',{p_org:session.organizationId,p_actor:session.id,p_level:H});
+  expect(res.json).toHaveBeenCalledWith({success:true,data:snapshot});expect(res.setHeader).toHaveBeenCalledWith('Cache-Control','no-store');
+ });
+ it('rejects disabled preview, no session, invalid school and nonteacher',async()=>{
+  preview.mockReturnValueOnce(false);expect((await call('teacher-school-homework-create',input)).status).toHaveBeenCalledWith(404);
+  guard.mockResolvedValueOnce(undefined);await call('teacher-school-homework-preview');
+  expect((await call('teacher-school-homework-preview',undefined,'INVALID')).status).toHaveBeenCalledWith(400);
+  actor.mockResolvedValueOnce({...session,role:'STUDENT'});expect((await call('teacher-school-homework-preview')).status).toHaveBeenCalledWith(403);
+  expect(rpc).not.toHaveBeenCalled();
+ });
+ it('validates mutation payload and uses only the checked actor',async()=>{
+  expect((await call('teacher-school-homework-create',{...input,resourceId:'forged'})).status).toHaveBeenCalledWith(400);
+  expect(rpc).not.toHaveBeenCalled();
+  rpc.mockResolvedValue({data:{educationLevel:H,id:'task-portal-'+input.requestId,replayed:false},error:null});
+  const res=await call('teacher-school-homework-create',input);
+  expect(rpc).toHaveBeenCalledExactlyOnceWith('education_teacher_homework_create',{p_org:session.organizationId,p_actor:session.id,p_level:H,p_input:input});
+  expect(res.status).toHaveBeenCalledWith(200);
+ });
+ it('rejects revoked access and stale approval without leaking raw errors',async()=>{
+  rpc.mockResolvedValueOnce({data:null,error:{code:'42501',message:'private'}});
+  const denied=await call('teacher-school-homework-create',input);expect(denied.status).toHaveBeenCalledWith(403);
+  rpc.mockResolvedValueOnce({data:null,error:{code:'PT409',message:'private'}});
+  const stale=await call('teacher-school-homework-approval',{taskId:'t',expected:'PENDING',approved:true});
+  expect(stale.status).toHaveBeenCalledWith(409);expect(JSON.stringify(stale.json.mock.calls)).not.toContain('private');
+ });
+ it('never treats a wrong-level mutation response as success',async()=>{
+  rpc.mockResolvedValue({data:{educationLevel:'MIDDLE_SCHOOL',id:'t',verificationStatus:'VERIFIED'},error:null});
+  expect((await call('teacher-school-homework-approval',{taskId:'t',expected:'PENDING',approved:true})).status).toHaveBeenCalledWith(502);
+ });
+});

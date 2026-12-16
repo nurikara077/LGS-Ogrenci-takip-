@@ -2,6 +2,7 @@ import React, {useCallback, useEffect, useState} from 'react';
 import {ArrowRight, BookOpen, CalendarDays, ClipboardCheck, Library, RefreshCw, Users} from 'lucide-react';
 import {useApp} from '../../context/AppContext';
 import {Navbar} from '../Navbar';
+import {TeacherSchoolHomeworkPreview} from './TeacherSchoolHomeworkPreview';
 import {LgsCountdown} from '../common/LgsCountdown';
 import {formatFullTurkishDate, getLocalToday} from '../../utils/dateUtils';
 import {SCHOOL_LEVEL_LABELS, type SchoolLevel} from '../../utils/schoolLevelScope';
@@ -21,15 +22,16 @@ export async function fetchTeacherPortalPreview(level: SchoolLevel | null, signa
   return parseTeacherPortalSnapshot(payload.data,level);
 }
 
-/** Separate staging read-only UI: no legacy collections, writes, caches or detail routes. */
+/** Separate staging UI: no legacy collections, caches or detail routes. Homework writes use scoped RPCs. */
 export function TeacherSchoolPortalPreview() {
   const {currentUser} = useApp();
   const [request,setRequest] = useState<{level:SchoolLevel|null; revision:number}>({level:null,revision:0});
   const [snapshot,setSnapshot] = useState<TeacherPortalSnapshot|null>(null);
   const [failed,setFailed] = useState(false);
   const [verifiedLevels,setVerifiedLevels] = useState<SchoolLevel[]>([]);
-  const [view,setView] = useState<'dashboard'|'students'>('dashboard');
+  const [view,setView] = useState<'dashboard'|'students'|'homework'>('dashboard');
   const [query,setQuery] = useState('');
+  const [homeworkBusy,setHomeworkBusy] = useState(false);
   const load = useCallback((level:SchoolLevel|null, resetNavigation:boolean) => {
     setSnapshot(null);
     setFailed(false);
@@ -48,15 +50,15 @@ export function TeacherSchoolPortalPreview() {
   // Each refresh revalidates current assignments. Clear rows before querying;
   // a failed or revoked level never leaves an old list on screen.
   useEffect(() => {
-    if (!snapshot) return;
+    if (!snapshot || view === 'homework') return;
     const refresh = () => {if (document.visibilityState !== 'hidden') load(snapshot.educationLevel,false);};
     const interval = window.setInterval(refresh,30000);
     window.addEventListener('focus',refresh);
     return () => {window.clearInterval(interval);window.removeEventListener('focus',refresh);};
-  },[snapshot,load]);
+  },[snapshot,load,view]);
   const selectedLevel = snapshot?.educationLevel ?? null;
   const switchLevel = (level:SchoolLevel) => {
-    if (!snapshot?.access.allowedLevels.includes(level) || level === selectedLevel) return;
+    if (homeworkBusy || !snapshot?.access.allowedLevels.includes(level) || level === selectedLevel) return;
     load(level,true);
   };
   const today=getLocalToday();
@@ -64,9 +66,9 @@ export function TeacherSchoolPortalPreview() {
   const students=snapshot?.students.filter(s => `${s.name} ${s.className ?? ''}`.toLocaleLowerCase('tr-TR').includes(lower)) ?? [];
   return (
     <div className="tarhan-app-shell tarhan-panel min-h-screen flex flex-col font-sans">
-      <Navbar activeTab={view === 'dashboard' ? 'teacher-dashboard' : 'teacher-students'}
-        onBack={() => {setView('dashboard');setQuery('');window.scrollTo({top:0,left:0});}} onOpenNotifications={() => undefined}
-        schoolPortal={{levels:snapshot?.access.allowedLevels ?? verifiedLevels,level:failed ? null : selectedLevel ?? (request.level && verifiedLevels.includes(request.level) ? request.level : null),busy:!snapshot,onChange:switchLevel}} />
+      <Navbar activeTab={view === 'dashboard' ? 'teacher-dashboard' : view === 'homework' ? 'teacher-tasks' : 'teacher-students'}
+        onBack={() => {if(homeworkBusy)return;setView('dashboard');setQuery('');window.scrollTo({top:0,left:0});if(view==='homework')load(selectedLevel,false);}} onOpenNotifications={() => undefined}
+        schoolPortal={{levels:snapshot?.access.allowedLevels ?? verifiedLevels,level:failed ? null : selectedLevel ?? (request.level && verifiedLevels.includes(request.level) ? request.level : null),busy:!snapshot||homeworkBusy,onChange:switchLevel}} />
       <main className="tarhan-main flex-1" aria-busy={!snapshot && !failed}>
         <section className="student-dashboard tarhan-teacher-dashboard">
           <header className="student-dashboard-heading">
@@ -93,6 +95,8 @@ export function TeacherSchoolPortalPreview() {
               <p className="mt-2 text-sm text-slate-600">Yöneticiniz sınıf veya bireysel öğrenci atadığında paneliniz açılacaktır.</p>
               <button className="mt-4 rounded-lg bg-slate-900 px-4 py-2 text-white" onClick={() => load(null,true)}>Yenile</button>
             </div>
+          ) : view === 'homework' ? (
+            <TeacherSchoolHomeworkPreview key={selectedLevel} level={selectedLevel} onBusy={setHomeworkBusy}/>
           ) : view === 'students' ? (
             <section className="rounded-2xl border border-slate-200 bg-white p-5" aria-label="Öğrencilerim">
               <div className="flex flex-wrap items-center justify-between gap-3">
@@ -128,10 +132,13 @@ export function TeacherSchoolPortalPreview() {
               </section>
               <section className="student-dashboard-section" aria-label="Öğretmen menüsü">
                 <h2>Öğretmen menüsü</h2>
-                <p className="mb-3 text-sm text-slate-500">Kademe izolasyonu tamamlandığında aşağıdaki işlemler açılacaktır.</p>
+                
                 <div className="student-dashboard-links tarhan-teacher-dashboard-links">
+                  <button type="button" className="student-dashboard-link-card" onClick={()=>setView('homework')}>
+                    <span className="student-link-icon student-link-icon-blue"><BookOpen aria-hidden="true"/></span>
+                    <span className="student-link-copy"><strong>Ödevlerim</strong><span>Listele, ödev ver ve kontrol et</span></span>
+                  </button>
                   {[
-                    {title:'Ödevlerim',Icon:BookOpen,tone:'student-link-icon-blue'},
                     {title:'Haftalık Plan',Icon:CalendarDays,tone:'student-link-icon-blue'},
                     {title:'Kaynaklarım',Icon:Library,tone:'student-link-icon-gold'},
                     {title:'Raporlar',Icon:ClipboardCheck,tone:'student-link-icon-purple'},
