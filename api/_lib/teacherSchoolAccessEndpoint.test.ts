@@ -5,7 +5,7 @@ const {passwordGuard, previewEnabled, readAccess} = vi.hoisted(() => ({
 vi.mock('./firstLoginGuard.js', () => ({requireCompletedPasswordChange: passwordGuard}));
 vi.mock('./teacherSchoolAccess.js', () => ({
   isTeacherSchoolAccessPreviewEnabled: previewEnabled,
-  readTeacherSchoolAccess: readAccess,
+  readEffectiveTeacherSchoolAccess: readAccess,
 }));
 import handler from '../data.js';
 import {SupabaseActorAuthenticationError} from './supabaseActor.js';

@@ -1,17 +1,18 @@
 import {beforeEach, describe, expect, it, vi} from 'vitest';
 
 type Row = Record<string, unknown>;
-const {tables, from, failingTable} = vi.hoisted(() => ({
+const {tables, from, rpc, failingTable} = vi.hoisted(() => ({
   tables: {} as Record<string, Row[]>,
   from: vi.fn(),
+  rpc: vi.fn(),
   failingTable: {name: ''},
 }));
 vi.mock('./supabase.js', async importOriginal => {
   const actual = await importOriginal<typeof import('./supabase.js')>();
-  return {...actual, getSupabaseServerClient: () => ({from})};
+  return {...actual, getSupabaseServerClient: () => ({from, rpc})};
 });
 
-import {readTeacherSchoolAccess, summarizeTeacherSchoolAccess, isTeacherSchoolAccessPreviewEnabled} from './teacherSchoolAccess.js';
+import {readEffectiveTeacherSchoolAccess, readTeacherSchoolAccess, summarizeTeacherSchoolAccess, isTeacherSchoolAccessPreviewEnabled} from './teacherSchoolAccess.js';
 
 const M = 'MIDDLE_SCHOOL';
 const H = 'HIGH_SCHOOL';
@@ -54,6 +55,7 @@ const student = (id: string, user_id: string, class_id: string | null, education
 beforeEach(() => {
   for (const key of Object.keys(tables)) delete tables[key];
   from.mockReset();
+  rpc.mockReset();
   failingTable.name = '';
   tables.users = [account('teacher-user','TEACHER'), account('student-user','STUDENT'), account('other-user','TEACHER')];
   tables.teachers = [profile('teacher-m', M), profile('teacher-h', H), profile('other-profile', H, 'other-user')];
@@ -165,5 +167,37 @@ describe('authenticated teacher access projection', () => {
     failingTable.name = '';
     tables.teachers[0].education_level = null;
     await expect(readTeacherSchoolAccess('teacher-user')).rejects.toThrow('Invalid education level');
+  });
+});
+
+describe('effective access RPC', () => {
+  const payload = (levels: string[]) => ({
+    assignedLevels: levels, grantedLevels: levels, allowedLevels: levels,
+    defaultLevel: levels[0] ?? null, status: levels.length ? 'READY' : 'NO_ASSIGNMENTS',
+  });
+  it.each([{levels:[M]}, {levels:[H]}, {levels:[M,H]}, {levels:[]}])('returns validated assignment-derived levels $levels', async ({levels}) => {
+    rpc.mockResolvedValue({data: payload(levels), error: null});
+    expect(await readEffectiveTeacherSchoolAccess('teacher-user')).toEqual(payload(levels));
+    expect(rpc).toHaveBeenCalledExactlyOnceWith('education_teacher_school_access', {p_org: org,p_actor:'teacher-user'});
+  });
+  it('rejects a student without invoking the RPC', async () => {
+    await expect(readEffectiveTeacherSchoolAccess('student-user')).rejects.toThrow();
+    expect(rpc).not.toHaveBeenCalled();
+  });
+  it('rejects inconsistent, unknown, or stale level data', async () => {
+    for (const data of [
+      {...payload([H]), defaultLevel: M},
+      {...payload([H]), allowedLevels: [M,H]},
+      payload([H,M]), payload([M,M]), payload(['UNKNOWN']),
+      {...payload([M]), grantedLevels: [H]},
+      {...payload([]), status:'READY'}, null,
+    ]) {
+      rpc.mockResolvedValue({data, error:null});
+      await expect(readEffectiveTeacherSchoolAccess('teacher-user')).rejects.toThrow();
+    }
+  });
+  it('fails closed on RPC errors', async () => {
+    rpc.mockResolvedValue({data: payload([H]), error:{message:'private'}});
+    await expect(readEffectiveTeacherSchoolAccess('teacher-user')).rejects.toThrow('School scope read failed.');
   });
 });

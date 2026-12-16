@@ -101,6 +101,35 @@ async function readByIds<T>(ids: readonly string[], read: (ids: string[], from: 
 }
 
 /**
+ * The database is the single authorization source. This metadata is based on
+ * one snapshot of active assignments, not on historical manual grants.
+ */
+export async function readEffectiveTeacherSchoolAccess(sessionUserId: string): Promise<TeacherSchoolAccess> {
+  const actor = await requireSupabaseActor(sessionUserId);
+  if (actor.role !== 'TEACHER') throw new SupabaseActorAuthenticationError('Teacher account required.');
+  const {data, error} = await getSupabaseServerClient().rpc('education_teacher_school_access', {
+    p_org: actor.organizationId, p_actor: actor.id,
+  });
+  if (error) throw new Error('School scope read failed.');
+  const result = row(data);
+  const parseLevels = (value: unknown): SchoolLevel[] => {
+    if (!Array.isArray(value)) throw new Error('Invalid school scope response.');
+    return value.map(level);
+  };
+  const assigned = parseLevels(result.assignedLevels);
+  const granted = parseLevels(result.grantedLevels);
+  const allowed = parseLevels(result.allowedLevels);
+  const summary = summarizeTeacherSchoolAccess(assigned, assigned, 0);
+  const same = (a: SchoolLevel[], b: SchoolLevel[]) => a.length === b.length && a.every((v, i) => v === b[i]);
+  if (!same(assigned, summary.assignedLevels) || !same(granted, assigned)
+    || !same(allowed, assigned) || result.defaultLevel !== summary.defaultLevel || result.status !== summary.status) {
+    throw new Error('Inconsistent school scope response.');
+  }
+  return summary;
+}
+
+/**
+ * Legacy diagnostic projection (not used to authorize or route).
  * Fresh, read-only server projection for a single authenticated teacher.
  * Uses strict explicit levels in the staging schema and never consumes IDs
  * or permissions sent by the browser. Supports multiple profiles per account.

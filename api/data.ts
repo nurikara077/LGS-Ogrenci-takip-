@@ -1,4 +1,4 @@
-import {isTeacherSchoolAccessPreviewEnabled, readTeacherSchoolAccess} from './_lib/teacherSchoolAccess.js';
+import {isTeacherSchoolAccessPreviewEnabled, readEffectiveTeacherSchoolAccess} from './_lib/teacherSchoolAccess.js';
 import {withSupabaseActorRequest} from './_lib/supabaseActor.js';
 import {requireCompletedPasswordChange} from './_lib/firstLoginGuard.js';
 import {
@@ -370,7 +370,7 @@ async function handleDataRequest(req: VercelRequest, res: VercelResponse) {
       return res.status(404).json({success: false, error: 'Kademe önizlemesi bu ortamda etkin değil.'});
     }
     try {
-      return res.status(200).json({success: true, data: await readTeacherSchoolAccess(actorId)});
+      return res.status(200).json({success: true, data: await readEffectiveTeacherSchoolAccess(actorId)});
     } catch (error) {
       return res.status(error instanceof SupabaseActorAuthenticationError ? 403 : 502)
         .json({success: false, error: 'Öğretmen kademe yetkisi doğrulanamadı.'});
