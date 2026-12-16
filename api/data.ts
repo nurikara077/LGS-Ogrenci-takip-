@@ -1,3 +1,4 @@
+import {isTeacherSchoolAccessPreviewEnabled, readTeacherSchoolAccess} from './_lib/teacherSchoolAccess.js';
 import {withSupabaseActorRequest} from './_lib/supabaseActor.js';
 import {requireCompletedPasswordChange} from './_lib/firstLoginGuard.js';
 import {
@@ -364,6 +365,17 @@ async function handleDataRequest(req: VercelRequest, res: VercelResponse) {
   const actorId = await requireCompletedPasswordChange(req, res);
   if (!actorId) return;
   res.setHeader('Cache-Control', 'no-store');
+  if (specialAction === 'teacher-school-access-preview') {
+    if (!isTeacherSchoolAccessPreviewEnabled()) {
+      return res.status(404).json({success: false, error: 'Kademe önizlemesi bu ortamda etkin değil.'});
+    }
+    try {
+      return res.status(200).json({success: true, data: await readTeacherSchoolAccess(actorId)});
+    } catch (error) {
+      return res.status(error instanceof SupabaseActorAuthenticationError ? 403 : 502)
+        .json({success: false, error: 'Öğretmen kademe yetkisi doğrulanamadı.'});
+    }
+  }
   if (specialAction === 'resource-state-read') {
     const data = body.data as {resourceIds?: unknown} | undefined;
     if (!Array.isArray(data?.resourceIds) || data.resourceIds.length < 1 || data.resourceIds.length > 50
@@ -1885,3 +1897,4 @@ async function handleDataRequest(req: VercelRequest, res: VercelResponse) {
     error: 'Eski veri erişim işlemi artık desteklenmiyor.',
   });
 }
+

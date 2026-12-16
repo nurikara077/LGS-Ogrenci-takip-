@@ -24,7 +24,15 @@ Veritabanında hiçbir yazma veya migration yapılmadı.
 - Öğretmen portalında yeni kademe seçimi henüz etkin değildir. Saf hesaplayıcı tek başına bir yetkilendirme sınırı sayılmaz.
 - Canlı Supabase verisine, mevcut kayıtlarına, oturumuna ve Vercel üretim ayarlarına müdahale edilmez.
 
-## Aşama 2 — şema ve sunucu güvenliği
+## Aşama 2 — sunucu kademe doğrulaması (16 Aralık 2026)
+- Staging şemasında bir oturum hesabının birden fazla aktif öğretmen profili olabildiği doğrulandı. Hesap düzeyindeki yeni hesaplayıcı aynı hesaba ait, doğru organizasyon ve kademe kapsamındaki profilleri birleştirir.
+- `POST /api/data` ve `action: teacher-school-access-preview` salt okunur, sadece doğrulanmış staging Preview ortamında çalışan metadata işlemi. Mevcut oturum ve parola kontrolü kullanılır; istemciden öğretmen/kurum kimliği alınmaz.
+- Aktif sınıf/branş ve bireysel öğrenci atamaları, öğrencinin aktif hesabı ve kayıtların açık kademe alanları doğrulanır. Atamalardan türeyen kademeler, aktif `user_education_level_access` kayıtlarıyla karşılaştırılır. Uyuşmazlık varsa otomatik giriş değil `ACCESS_SYNC_REQUIRED` döner; atama yoksa `NO_ASSIGNMENTS`.
+- Yanıtta öğrenci, sınıf veya öğretmen profil kimlikleri ve kişisel bilgiler yoktur. Başarısız okuma yetki yokmuş gibi sessiz boş sonuç üretmez. Her istekte yeniden okunur, önbelleğe alınmaz.
+- Bu işlem yalnızca önizleme metadata sunar, **öğretmen panelini henüz değiştirmez** ve veri işlemlerini yetkilendirmez. Ayrı PostgREST okumaları tek veritabanı anlık görüntüsü değildir; sonraki aşamada gerçek okuma/yazma yetkilendirmesi işlem içinde yeniden doğrulanmalıdır.
+- Canlı veri tabanı ve staging veritabanı üzerinde yazma işlemi yapılmadı.
+
+## Aşama 2 — kalan şema ve sunucu güvenliği
 1. Yedek ve izole staging doğrulaması: mevcut aktif sınıflar, öğrenciler, öğretmen ilişkileri, bireysel öğrenciler, çalışma/ödev kayıtları ve kaynak ilişkileri. Yalnızca sentetik veya izole veriyle test edilir.
 2. Staging ortamındaki `classes.grade_level` ve `classes.education_level` tutarlı olmalıdır. Sınıfa bağlı öğrenci sınıfın seviyesini kullanır; sınıfsız öğrenci için mevcut `students.education_level` alanı yönetici tarafından doğrulanmalıdır. Var olan varsayılanların eski öğrenciler için doğruluğu incelenir. Bilinmeyen seviyeler için tahmin, toplu varsayılan veya kayıp veri yok. Geçiş tarihi ve tarihsel ödev/sınav kayıtları için sınıf üyeliği geçmişi ayrıca değerlendirilir.
 3. Staging ortamındaki kademe erişim tablosu ve RPC politikaları incelenir: öğretmenin iki kademe erişimi aktif sınıf ve bireysel öğrenci atamalarından otomatik türemeli; bağımsız manuel yetki otomatik atamayla çelişmemeli. Sunucuda oturum sahibi aktif öğretmenin kurumu, aktif sınıf ve branş atamaları ile öğrencilerin aktif hesapları doğrulanır. Staging verisinde profilin ana branşından farklı sınıf/branş atamaları bulunduğu için giriş kademesi yalnızca ana branşı kontrol ederek belirlenmemeli; atanan branş aktif katalog ve kademeyle eşleşmeli. Ödev ve kaynak işlemlerinde gerçek sınıf/branş ilişkisi ayrıca yetkilendirilir. İstekten gelen kademe yalnızca seçimdir; erişim hakkı değildir. Bu seçime göre her okuma ve yazmada sınıf/öğrenci/kaynak/ödev/sınav doğrulanır. Kademe değiştirmek eski yetki kontrollerini gevşetmez.

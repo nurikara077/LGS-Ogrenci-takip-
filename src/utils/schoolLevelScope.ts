@@ -33,6 +33,7 @@ export interface ScopeTeacher {
   id: string;
   organizationId: string;
   isActive: boolean;
+  educationLevel?: SchoolLevel | null;
 }
 export interface ScopeClass {
   id: string;
@@ -125,7 +126,9 @@ export function resolveTeacherSchoolScope(input: TeacherSchoolScopeInput): Teach
   const matchesAssignedSubjectLevel = (relation: ScopeClassRelation) => {
     const subject = activeSubjects.get(relation.subjectId);
     const level = classSchoolLevel(activeClasses.get(relation.classId));
-    return Boolean(subject && level && (subject.educationLevel == null || subject.educationLevel === level));
+    return Boolean(subject && level
+      && (teacher.educationLevel == null || teacher.educationLevel === level)
+      && (subject.educationLevel == null || subject.educationLevel === level));
   };
   const taughtClassIds = new Set(input.classRelations
     .filter(relation => ownsActiveRelation(relation)
@@ -163,7 +166,9 @@ export function resolveTeacherSchoolScope(input: TeacherSchoolScopeInput): Teach
     const studentLevelMatches = student.educationLevel == null || student.educationLevel === level;
     const directGranted = direct.some(relation =>
       relation.educationLevel == null || relation.educationLevel === level);
-    if (level && studentLevelMatches && (classGranted || directGranted)) {
+    if (level && studentLevelMatches
+      && (teacher.educationLevel == null || teacher.educationLevel === level)
+      && (classGranted || directGranted)) {
       targets[level].studentIds.push(student.id);
     } else {
       unclassifiedStudentIds.push(student.id);
@@ -181,4 +186,32 @@ export function resolveActiveSchoolLevel(
 ): SchoolLevel | null {
   if (requestedLevel && allowedLevels.includes(requestedLevel)) return requestedLevel;
   return SCHOOL_LEVELS.find(level => allowedLevels.includes(level)) ?? null;
+}
+
+/** One signed-in account can have a separate active profile in each level. */
+export function resolveTeacherAccountSchoolScope(
+  input: Omit<TeacherSchoolScopeInput, 'teacher'> & {teachers: readonly ScopeTeacher[]},
+): TeacherSchoolScope {
+  const targets: TeacherSchoolScope['targets'] = {
+    MIDDLE_SCHOOL: {classIds: [], studentIds: []},
+    HIGH_SCHOOL: {classIds: [], studentIds: []},
+  };
+  const unclassified = new Set<string>();
+  for (const teacher of input.teachers) {
+    const scope = resolveTeacherSchoolScope({...input, teacher});
+    for (const level of SCHOOL_LEVELS) {
+      targets[level].classIds.push(...scope.targets[level].classIds);
+      targets[level].studentIds.push(...scope.targets[level].studentIds);
+    }
+    for (const id of scope.unclassifiedStudentIds) unclassified.add(id);
+  }
+  for (const level of SCHOOL_LEVELS) {
+    targets[level].classIds = [...new Set(targets[level].classIds)].sort();
+    targets[level].studentIds = [...new Set(targets[level].studentIds)].sort();
+    for (const id of targets[level].studentIds) unclassified.delete(id);
+  }
+  const allowedLevels = SCHOOL_LEVELS.filter(level =>
+    targets[level].classIds.length > 0 || targets[level].studentIds.length > 0);
+  return {allowedLevels, defaultLevel: allowedLevels[0] ?? null, targets,
+    unclassifiedStudentIds: [...unclassified].sort()};
 }

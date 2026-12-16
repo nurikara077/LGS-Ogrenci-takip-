@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   schoolLevelForGrade,
   resolveTeacherSchoolScope,
+  resolveTeacherAccountSchoolScope,
   resolveActiveSchoolLevel,
   type TeacherSchoolScopeInput,
 } from '../utils/schoolLevelScope';
@@ -154,4 +155,28 @@ test('an explicitly assigned active subject in the other level grants eligibilit
     classRelation('class-11', {subjectId: 'foreign-subject'}),
   ]});
   assert.deepEqual(wrongLevel.allowedLevels, []);
+});
+
+test('two active profiles for the same account retain both assigned levels', () => {
+  const input = fixture();
+  const scope = resolveTeacherAccountSchoolScope({
+    ...input,
+    teachers: [{...input.teacher, educationLevel:'MIDDLE_SCHOOL'},
+      {...input.teacher, id:'teacher-high', educationLevel:'HIGH_SCHOOL'}],
+    classRelations: [classRelation('class-8'),classRelation('class-11',{teacherId:'teacher-high',subjectId:'high-physics'})],
+    studentRelations: [privateRelation('private-10',{teacherId:'teacher-high'})],
+  });
+  assert.deepEqual(scope.allowedLevels,['MIDDLE_SCHOOL','HIGH_SCHOOL']);
+  assert.equal(scope.defaultLevel,'MIDDLE_SCHOOL');
+  assert.deepEqual(scope.targets.HIGH_SCHOOL.studentIds,['private-10','student-11']);
+});
+test('a middle school teacher profile never grants high school even with a mismatched direct or class assignment', () => {
+  const input = fixture();
+  const scope = resolveTeacherAccountSchoolScope({...input,
+    teachers:[{...input.teacher,educationLevel:'MIDDLE_SCHOOL'}],
+    classRelations:[classRelation('class-11',{subjectId:'high-physics'})],
+    studentRelations:[privateRelation('private-10')],
+  });
+  assert.deepEqual(scope.allowedLevels,[]);
+  assert.deepEqual(scope.unclassifiedStudentIds,['private-10']);
 });
