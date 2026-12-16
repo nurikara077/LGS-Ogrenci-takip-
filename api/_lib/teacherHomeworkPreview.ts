@@ -1,12 +1,13 @@
 import {getSupabaseServerClient} from './supabase.js';
 import {requireSupabaseActor,SupabaseActorAuthenticationError} from './supabaseActor.js';
 import {parseHomeworkSnapshot,parseCreateHomeworkInput,parseApprovalInput,parseHomeworkMutation} from '../../src/utils/teacherSchoolHomework.js';
+import {parseAssignmentOptionsInput,parseAssignmentInput,parseAssignmentChoices,parseAssignmentOptions,parseAssignmentResult} from '../../src/utils/teacherSchoolAssignment.js';
 import type {SchoolLevel} from '../../src/utils/schoolLevelScope.js';
 
 export class TeacherHomeworkPreviewError extends Error{
   constructor(readonly status:400|403|409|502){super('Homework preview operation failed.');}
 }
-export const HOMEWORK_PREVIEW_ACTIONS = ['teacher-school-homework-preview','teacher-school-homework-create','teacher-school-homework-approval'] as const;
+export const HOMEWORK_PREVIEW_ACTIONS = ['teacher-school-homework-preview','teacher-school-homework-create','teacher-school-homework-approval','teacher-school-assignment-options','teacher-school-assignment-create'] as const;
 export type HomeworkPreviewAction = typeof HOMEWORK_PREVIEW_ACTIONS[number];
 export function isHomeworkPreviewAction(x:unknown):x is HomeworkPreviewAction{return HOMEWORK_PREVIEW_ACTIONS.some(a=>a===x);}
 export async function runTeacherHomeworkPreview(sessionUserId:string,level:SchoolLevel,action:HomeworkPreviewAction,input?:unknown) {
@@ -17,6 +18,22 @@ export async function runTeacherHomeworkPreview(sessionUserId:string,level:Schoo
   let params:Record<string,unknown>=args;
   let expectedId:string;
   let expectedVerification:'PENDING'|'VERIFIED'|undefined;
+  if(action==='teacher-school-assignment-options'||action==='teacher-school-assignment-create'){
+    const isOptions=action==='teacher-school-assignment-options';
+    let payload;
+    try{payload=isOptions?parseAssignmentOptionsInput(input):parseAssignmentInput(input);}catch{throw new TeacherHomeworkPreviewError(400);}
+    const {data,error}=await getSupabaseServerClient().rpc(isOptions?'education_teacher_assignment_options':'education_teacher_assignment_create',{o:args.p_org,a:args.p_actor,l:level,p:payload});
+    if(error){
+      if(error.code==='42501'||error.code==='PT404')throw new TeacherHomeworkPreviewError(403);
+      if(error.code==='PT409'||error.code==='23505'||String(error.message).includes('TASK_ASSIGNMENT_DUPLICATE'))throw new TeacherHomeworkPreviewError(409);
+      if(['22023','22P02','22007','22008'].includes(error.code))throw new TeacherHomeworkPreviewError(400);
+      throw new TeacherHomeworkPreviewError(502);
+    }
+    try{
+      if(isOptions){const parsed=parseAssignmentOptionsInput(input);return parsed.target?parseAssignmentOptions(data,level,parsed.target,parsed.resourceId):{educationLevel:level,targets:parseAssignmentChoices(data,level)};}
+      return parseAssignmentResult(data,level,parseAssignmentInput(input));
+    }catch{throw new TeacherHomeworkPreviewError(502);}
+  }
   try{
     if(action==='teacher-school-homework-preview')rpc='education_teacher_homework_preview';
     else if(action==='teacher-school-homework-create'){

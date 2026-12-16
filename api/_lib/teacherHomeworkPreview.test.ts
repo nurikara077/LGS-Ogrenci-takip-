@@ -55,3 +55,29 @@ describe('authenticated homework preview endpoints',()=>{
   expect((await call('teacher-school-homework-approval',{taskId:'t',expected:'PENDING',approved:true})).status).toHaveBeenCalledWith(502);
  });
 });
+
+describe('class and resource assignment preview endpoints',()=>{
+ const target={recipientType:'CLASS',recipientId:'class',teacherId:'teacher',subjectId:'subject'};
+ const request={target,studentIds:['s1','s2'],requestId:input.requestId,resourceId:'book',taskType:'PAGE_TARGET',
+  title:null,taskDate:input.taskDate,dueDate:input.dueDate,targetQuestions:null,targetMinutes:null,startPage:1,endPage:5,testSelections:[]};
+ it('uses session actor for class options and gates preview',async()=>{
+  preview.mockReturnValueOnce(false);expect((await call('teacher-school-assignment-options',{target:null,resourceId:null})).status).toHaveBeenCalledWith(404);
+  rpc.mockResolvedValue({data:{educationLevel:H,targets:[{...target,name:'9-A',subjectName:'Math'}]},error:null});
+  const res=await call('teacher-school-assignment-options',{target:null,resourceId:null});
+  expect(res.status).toHaveBeenCalledWith(200);
+  expect(rpc).toHaveBeenCalledExactlyOnceWith('education_teacher_assignment_options',{o:session.organizationId,a:session.id,l:H,p:{target:null,resourceId:null}});
+ });
+ it('rejects fabricated or malformed targets before RPC',async()=>{
+  expect((await call('teacher-school-assignment-create',{...request,studentIds:['s1','s1']})).status).toHaveBeenCalledWith(400);
+  expect((await call('teacher-school-assignment-create',{...request,actorId:'forged'})).status).toHaveBeenCalledWith(400);
+  expect(rpc).not.toHaveBeenCalled();
+ });
+ it('passes current level and refuses partial results',async()=>{
+  const result={educationLevel:H,requestId:input.requestId,studentCount:2,createdCount:2,replayed:false};
+  rpc.mockResolvedValueOnce({data:result,error:null});
+  expect((await call('teacher-school-assignment-create',request)).status).toHaveBeenCalledWith(200);
+  expect(rpc).toHaveBeenCalledExactlyOnceWith('education_teacher_assignment_create',{o:session.organizationId,a:session.id,l:H,p:request});
+  rpc.mockResolvedValueOnce({data:{...result,createdCount:1},error:null});
+  expect((await call('teacher-school-assignment-create',request)).status).toHaveBeenCalledWith(502);
+ });
+});

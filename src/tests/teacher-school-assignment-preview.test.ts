@@ -1,0 +1,48 @@
+import {describe,expect,it} from 'vitest';
+import {parseAssignmentInput,parseAssignmentOptionsInput,parseAssignmentOptions,parseAssignmentChoices,parseAssignmentResult} from '../utils/teacherSchoolAssignment';
+const H='HIGH_SCHOOL' as const;
+const target={recipientType:'CLASS' as const,recipientId:'class',teacherId:'teacher',subjectId:'subject'};
+const student={...target,recipientType:'STUDENT' as const,recipientId:'s1'};
+const key='12345678-1234-4234-8234-123456789012';
+const input={target,studentIds:['s1','s2'],requestId:key,resourceId:'book',taskType:'PAGE_TARGET' as const,title:null,
+ taskDate:'2026-12-16',dueDate:'2027-01-01',targetQuestions:null,targetMinutes:null,startPage:1,endPage:5,testSelections:[]};
+const options={educationLevel:H,recipients:[{id:'s1',name:'Pupil 1'},{id:'s2',name:'Pupil 2'}],
+ books:[{id:'book',name:'Assigned book',startPage:1,endPage:30}],tests:[{id:key,topicName:'Unit',number:1,questions:12,revision:1}]};
+describe('scoped class and resource homework contracts',()=>{
+ it('validates class and individual page assignments and sorts the roster',()=>{
+  expect(parseAssignmentInput({...input,studentIds:['s2','s1']})).toEqual(input);
+  expect(parseAssignmentInput({...input,target:student,studentIds:['s1']}).studentIds).toEqual(['s1']);
+ });
+ it('rejects duplicates, invalid student targets, mixed modes, and invalid dates/pages',()=>{
+  for(const bad of [{...input,studentIds:['s1','s1']},{...input,target:student},{...input,resourceId:null},
+    {...input,startPage:6},{...input,startPage:0},{...input,dueDate:'2026-02-30'},{...input,organizationId:'forged'},
+    {...input,testSelections:[{resourceTestId:key,expectedRevision:1}]}])expect(()=>parseAssignmentInput(bad)).toThrow();
+ });
+ it('accepts published test revision selections but not duplicates or mixed page fields',()=>{
+  const test={...input,taskType:'TEST_TARGET',startPage:null,endPage:null,testSelections:[{resourceTestId:key,expectedRevision:1}]};
+  expect(parseAssignmentInput(test).testSelections).toEqual(test.testSelections);
+  expect(()=>parseAssignmentInput({...test,testSelections:[]})).toThrow();
+  expect(()=>parseAssignmentInput({...test,testSelections:[...test.testSelections,...test.testSelections]})).toThrow();
+  expect(()=>parseAssignmentInput({...test,startPage:1})).toThrow();
+ });
+ it('only accepts simple tasks through class creation',()=>{
+  const free={...input,taskType:'FREE_TASK',resourceId:null,startPage:null,endPage:null,title:'Review'};
+  expect(parseAssignmentInput(free).taskType).toBe('FREE_TASK');
+  expect(()=>parseAssignmentInput({...free,target:student,studentIds:['s1']})).toThrow();
+ });
+ it('rejects wrong level, forged option targets, and inconsistent books',()=>{
+  expect(parseAssignmentOptions(options,H,target,'book')).toEqual(options);
+  expect(()=>parseAssignmentOptions(options,'MIDDLE_SCHOOL',target,'book')).toThrow();
+  expect(()=>parseAssignmentOptions(options,H,student,'book')).toThrow();
+  expect(()=>parseAssignmentOptions(options,H,target,'other')).toThrow();
+  expect(()=>parseAssignmentOptions(options,H,target,null)).toThrow();
+  expect(()=>parseAssignmentOptionsInput({target:{...target,actor:'forged'},resourceId:null})).toThrow();
+  expect(parseAssignmentChoices({educationLevel:H,targets:[{...target,name:'9-A',subjectName:'Math'}]},H)).toHaveLength(1);
+ });
+ it('never acknowledges partial or wrong-school writes',()=>{
+  const result={educationLevel:H,requestId:key,studentCount:2,createdCount:2,replayed:false};
+  expect(parseAssignmentResult(result,H,input)).toEqual(result);
+  expect(()=>parseAssignmentResult({...result,createdCount:1},H,input)).toThrow();
+  expect(()=>parseAssignmentResult({...result,educationLevel:'MIDDLE_SCHOOL'},H,input)).toThrow();
+ });
+});
