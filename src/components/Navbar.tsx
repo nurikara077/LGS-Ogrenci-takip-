@@ -13,7 +13,7 @@ interface NavbarProps {
   activeTab: string;
   onBack: () => void;
   onOpenNotifications: () => void;
-  schoolPortal?: {levels: SchoolLevel[]; level: SchoolLevel | null; busy: boolean; onChange: (level: SchoolLevel) => void};
+  schoolPortal?: {levels: SchoolLevel[]; level: SchoolLevel | null; busy: boolean; unreadCount?: number; onChange: (level: SchoolLevel) => void};
 }
 
 export const Navbar: React.FC<NavbarProps> = ({ activeTab, onBack, onOpenNotifications, schoolPortal }) => {
@@ -29,7 +29,7 @@ export const Navbar: React.FC<NavbarProps> = ({ activeTab, onBack, onOpenNotific
   const currentSchool = scopedPortal?.level && scopedPortal.levels.includes(scopedPortal.level)
     ? scopedPortal.level : null;
   const canSwitchSchool = scopedPortal?.levels.includes('MIDDLE_SCHOOL') && scopedPortal.levels.includes('HIGH_SCHOOL');
-  const unreadNotifs = scopedPortal ? 0 : groupNotificationsForDisplay(
+  const unreadNotifs = scopedPortal ? scopedPortal.unreadCount ?? 0 : groupNotificationsForDisplay(
     notifications.filter((notification) => notification.userId === currentUser.id),
   ).filter((group) => group.items.some((notification) => !notification.isRead)).length;
 
@@ -92,8 +92,9 @@ export const Navbar: React.FC<NavbarProps> = ({ activeTab, onBack, onOpenNotific
               </button>
             )}
 
-            {!scopedPortal && <button
+            {(!scopedPortal || (currentSchool && scopedPortal.unreadCount !== undefined)) && <button
               onClick={onOpenNotifications}
+              disabled={scopedPortal?.busy}
               className="tarhan-action relative p-2 rounded-lg transition-colors"
               title="Bildirimler"
               aria-label="Bildirimler"
@@ -101,7 +102,7 @@ export const Navbar: React.FC<NavbarProps> = ({ activeTab, onBack, onOpenNotific
               <Bell className="w-5 h-5" />
               {unreadNotifs > 0 && (
                 <span className="absolute top-1 right-1 w-4 h-4 bg-rose-500 text-white text-[10px] font-bold rounded-full flex items-center justify-center">
-                  {unreadNotifs}
+                  {unreadNotifs > 99 ? '99+' : unreadNotifs}
                 </span>
               )}
             </button>}

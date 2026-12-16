@@ -1,3 +1,4 @@
+import {SchoolNotificationsDialog,useSchoolNotifications} from '../common/SchoolNotifications';
 import {TeacherSchoolExamResults} from './TeacherSchoolExamResults';
 import React, {useCallback, useEffect, useState} from 'react';
 import {ArrowRight, BookOpen, CalendarDays, ClipboardCheck, GraduationCap, Library, RefreshCw, Users} from 'lucide-react';
@@ -37,10 +38,11 @@ export function TeacherSchoolPortalPreview() {
   const [reportStudent,setReportStudent] = useState<string|null>(null);
   const [query,setQuery] = useState('');
   const [homeworkBusy,setHomeworkBusy] = useState(false);
+  const [notificationsOpen,setNotificationsOpen] = useState(false);
   const load = useCallback((level:SchoolLevel|null, resetNavigation:boolean) => {
     setSnapshot(null);
     setFailed(false);
-    if (resetNavigation) {setView('dashboard');setReportStudent(null);setQuery('');window.scrollTo({top:0,left:0});}
+    if (resetNavigation) {setNotificationsOpen(false);setView('dashboard');setReportStudent(null);setQuery('');window.scrollTo({top:0,left:0});}
     setRequest(previous => ({level,revision:previous.revision+1}));
   }, []);
   useEffect(() => {
@@ -55,13 +57,14 @@ export function TeacherSchoolPortalPreview() {
   // Each refresh revalidates current assignments. Clear rows before querying;
   // a failed or revoked level never leaves an old list on screen.
   useEffect(() => {
-    if (!snapshot || (view === 'homework' || view === 'resources' || view === 'weekly' || view === 'reports' || view === 'exams')) return;
+    if (!snapshot || notificationsOpen || (view === 'homework' || view === 'resources' || view === 'weekly' || view === 'reports' || view === 'exams')) return;
     const refresh = () => {if (document.visibilityState !== 'hidden') load(snapshot.educationLevel,false);};
     const interval = window.setInterval(refresh,30000);
     window.addEventListener('focus',refresh);
     return () => {window.clearInterval(interval);window.removeEventListener('focus',refresh);};
-  },[snapshot,load,view]);
+  },[snapshot,load,view,notificationsOpen]);
   const selectedLevel = snapshot?.educationLevel ?? null;
+  const schoolNotifications = useSchoolNotifications(selectedLevel,currentUser.id);
   const switchLevel = (level:SchoolLevel) => {
     if (homeworkBusy || !snapshot?.access.allowedLevels.includes(level) || level === selectedLevel) return;
     load(level,true);
@@ -72,8 +75,8 @@ export function TeacherSchoolPortalPreview() {
   return (
     <div className="tarhan-app-shell tarhan-panel min-h-screen flex flex-col font-sans">
       <Navbar activeTab={view === 'dashboard' ? 'teacher-dashboard' : view === 'homework' ? 'teacher-tasks' : view === 'resources' ? 'teacher-resources' : view === 'weekly' ? 'teacher-weekly' : view === 'reports' ? 'teacher-reports' : view === 'exams' ? 'teacher-exams' : 'teacher-students'}
-        onBack={() => {if(homeworkBusy)return;setView('dashboard');setReportStudent(null);setQuery('');window.scrollTo({top:0,left:0});if(view==='homework'||view==='resources'||view==='weekly'||view==='reports'||view==='exams')load(selectedLevel,false);}} onOpenNotifications={() => undefined}
-        schoolPortal={{levels:snapshot?.access.allowedLevels ?? verifiedLevels,level:failed ? null : selectedLevel ?? (request.level && verifiedLevels.includes(request.level) ? request.level : null),busy:!snapshot||homeworkBusy,onChange:switchLevel}} />
+        onBack={() => {if(homeworkBusy)return;setView('dashboard');setReportStudent(null);setQuery('');window.scrollTo({top:0,left:0});if(view==='homework'||view==='resources'||view==='weekly'||view==='reports'||view==='exams')load(selectedLevel,false);}} onOpenNotifications={() => {if(selectedLevel&&!homeworkBusy){schoolNotifications.refresh();setNotificationsOpen(true);}}}
+        schoolPortal={{levels:snapshot?.access.allowedLevels ?? verifiedLevels,level:failed ? null : selectedLevel ?? (request.level && verifiedLevels.includes(request.level) ? request.level : null),busy:!snapshot||homeworkBusy,unreadCount:selectedLevel ? schoolNotifications.data?.unreadCount ?? 0 : undefined,onChange:switchLevel}} />
       <main className="tarhan-main flex-1" aria-busy={!snapshot && !failed}>
         <section className="student-dashboard tarhan-teacher-dashboard">
           <header className="student-dashboard-heading">
@@ -176,6 +179,7 @@ export function TeacherSchoolPortalPreview() {
           )}
         </section>
       </main>
+      {selectedLevel&&notificationsOpen&&<SchoolNotificationsDialog key={selectedLevel} level={selectedLevel} model={schoolNotifications} onClose={()=>setNotificationsOpen(false)}/>}
       <footer className="border-t border-slate-200 bg-white py-4 mt-auto">
         <div className="tarhan-footer-inner text-center text-xs text-slate-500">Başakşehir Tarhan Koleji © 2026</div>
       </footer>

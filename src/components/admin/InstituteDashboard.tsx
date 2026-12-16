@@ -1,3 +1,4 @@
+import {AdminSchoolAnnouncements} from './AdminSchoolAnnouncements';
 import React, { useState } from 'react';
 import { useApp } from '../../context/AppContext';
 import { 
@@ -69,6 +70,7 @@ export const InstituteDashboard: React.FC<InstituteDashboardProps> = ({ onSelect
           {tab:'admin-data-management',title:'Veri Yönetimi',description:'Kurum verilerini düzenleyin.',Icon:Database},
         ]}
       />
+      <AdminSchoolAnnouncements/>
       {/* Top Banner */}
       <div className="tarhan-page-header admin-overview-hero">
         <div>
@@ -286,3 +288,4 @@ export const InstituteDashboard: React.FC<InstituteDashboardProps> = ({ onSelect
     </div>
   );
 };
+

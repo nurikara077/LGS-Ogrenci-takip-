@@ -82,6 +82,13 @@ describe('teacher portal navigation',()=>{
     expect(nav([],null)).not.toContain('aria-label="Okul kademesi"');
     expect(nav([],null)).not.toContain('Özel Başakşehir Tarhan Anadolu Lisesi');
   });
+  it('shows the verified school notification bell and scoped unread count only',()=>{
+    const scoped=(level:SchoolLevel|null)=>renderToStaticMarkup(<Navbar activeTab="teacher-dashboard" onBack={()=>undefined} onOpenNotifications={()=>undefined}
+      schoolPortal={{levels:[M,H],level,busy:false,unreadCount:7,onChange:()=>undefined}}/>);
+    expect(scoped(H)).toContain('aria-label="Bildirimler"');
+    expect(scoped(H)).toContain('>7</span>');
+    expect(scoped(null)).not.toContain('aria-label="Bildirimler"');
+  });
   it('disables school changes while a request is pending or the active level is unknown',()=>{
     const busy=nav([M,H],H,true);
     expect(busy.match(/<select[^>]*>/)?.[0]).toContain('disabled=""');
@@ -103,3 +110,4 @@ describe('teacher portal navigation',()=>{
     expect(html).not.toContain('Öğrencilerim');
   });
 });
+
