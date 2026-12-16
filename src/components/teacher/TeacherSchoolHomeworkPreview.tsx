@@ -29,7 +29,7 @@ export async function approveSchoolHomework(level:SchoolLevel,input:ApprovalInpu
   return parseHomeworkMutation(await post('teacher-school-homework-approval',level,payload,signal),level,payload.taskId,payload.approved?'VERIFIED':'PENDING');
 }
 
-export function TeacherSchoolHomeworkPreview({level,onBusy}:{level:SchoolLevel;onBusy:(busy:boolean)=>void}){
+export function TeacherSchoolHomeworkPreview({level,onBusy}:{key?:SchoolLevel;level:SchoolLevel;onBusy:(busy:boolean)=>void}){
   const [snapshot,setSnapshot]=useState<HomeworkSnapshot|null>(null);
   const [revision,setRevision]=useState(0);
   const [failed,setFailed]=useState(false);
