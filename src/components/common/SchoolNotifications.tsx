@@ -35,7 +35,7 @@ export function useSchoolNotifications(level:SchoolLevel|null,userId:string){
  };
  return {data:visible?.data??null,failed:visible?.failed??false,busy,markError,mark,refresh};
 }
-export function SchoolNotificationsDialog({level,model,onClose}:{level:SchoolLevel;model:ReturnType<typeof useSchoolNotifications>;onClose:()=>void}){
+export function SchoolNotificationsDialog({level,model,onClose}:{key?:string;level:SchoolLevel;model:ReturnType<typeof useSchoolNotifications>;onClose:()=>void}){
  const {failed,busy,markError,mark,refresh}=model;
  const data=model.data?.educationLevel===level?model.data:null;
  const dialogRef=useRef<HTMLElement>(null);
