@@ -6,7 +6,7 @@ export type AssignmentBook={id:string;name:string;startPage:number|null;endPage:
 export type AssignmentTest={id:string;topicName:string;number:number;questions:number;revision:number};
 export type AssignmentOptions={educationLevel:SchoolLevel;recipients:{id:string;name:string}[];books:AssignmentBook[];tests:AssignmentTest[]};
 export type AssignmentKind='FREE_TASK'|'QUESTION_TARGET'|'DURATION_TARGET'|'PAGE_TARGET'|'TEST_TARGET';
-export type AssignmentInput={target:AssignmentTarget;studentIds:string[];requestId:string;resourceId:string|null;taskType:AssignmentKind;
+export type AssignmentInput={target:AssignmentTarget;studentIds:string[];selectionMode?:'ALL'|'SELECTED';requestId:string;resourceId:string|null;taskType:AssignmentKind;
  title:string|null;taskDate:string;dueDate:string;targetQuestions:number|null;targetMinutes:number|null;startPage:number|null;endPage:number|null;
  testSelections:{resourceTestId:string;expectedRevision:number}[]};
 
@@ -45,8 +45,9 @@ export function parseAssignmentOptions(v:unknown,level:SchoolLevel,target:Assign
  return {educationLevel:level,recipients,books,tests};
 }
 export function parseAssignmentInput(v:unknown):AssignmentInput{
- const r=object(v);keys(r,['target','studentIds','requestId','resourceId','taskType','title','taskDate','dueDate','targetQuestions','targetMinutes','startPage','endPage','testSelections']);
+ const r=object(v);keys(r,['target','studentIds','requestId','resourceId','taskType','title','taskDate','dueDate','targetQuestions','targetMinutes','startPage','endPage','testSelections',...(Object.hasOwn(r,'selectionMode')?['selectionMode']:[])]);
  const target=parseAssignmentTarget(r.target),studentIds=array(r.studentIds,100,str,x=>x).sort();
+ if(Object.hasOwn(r,'selectionMode')&&(r.selectionMode!=='ALL'&&r.selectionMode!=='SELECTED'||r.selectionMode==='SELECTED'&&target.recipientType!=='CLASS'))return fail();
  if(!studentIds.length||(target.recipientType==='STUDENT'&&(studentIds.length!==1||studentIds[0]!==target.recipientId)))return fail();
  const resourceId=nullableStr(r.resourceId),title=r.title===null?null:str(r.title).trim(),taskDate=date(r.taskDate),dueDate=date(r.dueDate);
  const targetQuestions=nullableInt(r.targetQuestions),targetMinutes=nullableInt(r.targetMinutes),startPage=nullableInt(r.startPage),endPage=nullableInt(r.endPage);
@@ -59,7 +60,7 @@ export function parseAssignmentInput(v:unknown):AssignmentInput{
   kind==='PAGE_TARGET'?resourceId!==null&&startPage!==null&&endPage!==null&&endPage>=startPage&&targetQuestions===null&&targetMinutes===null&&!testSelections.length:
   kind==='TEST_TARGET'?resourceId!==null&&startPage===null&&endPage===null&&targetQuestions===null&&targetMinutes===null&&testSelections.length>0:false;
  if(!valid||dueDate<taskDate||(title?.length??0)>500)return fail();
- return {target,studentIds,requestId:uuid(r.requestId),resourceId,taskType:kind as AssignmentKind,title,taskDate,dueDate,targetQuestions,targetMinutes,startPage,endPage,testSelections};
+ return {target,studentIds,...(Object.hasOwn(r,'selectionMode')?{selectionMode:r.selectionMode as 'ALL'|'SELECTED'}:{}),requestId:uuid(r.requestId),resourceId,taskType:kind as AssignmentKind,title,taskDate,dueDate,targetQuestions,targetMinutes,startPage,endPage,testSelections};
 }
 export function parseAssignmentResult(v:unknown,level:SchoolLevel,input:AssignmentInput){
  const r=object(v);if(r.educationLevel!==level||r.requestId!==input.requestId||r.studentCount!==input.studentIds.length||r.createdCount!==input.studentIds.length||typeof r.replayed!=='boolean')return fail();

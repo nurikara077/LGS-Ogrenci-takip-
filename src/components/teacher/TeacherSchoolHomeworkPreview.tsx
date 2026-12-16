@@ -4,6 +4,7 @@ import {SCHOOL_LEVEL_LABELS,type SchoolLevel} from '../../utils/schoolLevelScope
 import {getLocalToday} from '../../utils/dateUtils';
 import {parseApprovalInput,parseCreateHomeworkInput,parseHomeworkMutation,parseHomeworkSnapshot,type ApprovalInput,type CreateHomeworkInput,type HomeworkSnapshot,type HomeworkTarget,type SimpleHomeworkType} from '../../utils/teacherSchoolHomework';
 
+import {TeacherSchoolHomeworkManagement} from './TeacherSchoolHomeworkManagement';
 import {TeacherSchoolAssignmentForm} from './TeacherSchoolAssignmentForm';
 
 const TYPES:Record<string,string>={FREE_TASK:'Serbest ödev',QUESTION_TARGET:'Soru hedefi',DURATION_TARGET:'Süre hedefi',PAGE_TARGET:'Sayfa hedefi',PERCENT_TARGET:'Yüzde hedefi',TOPIC_TARGET:'Konu hedefi',TEST_TARGET:'Test ödevi'};
@@ -42,6 +43,7 @@ export function TeacherSchoolHomeworkPreview({level,onBusy}:{key?:SchoolLevel;le
   const [search,setSearch]=useState('');
   const [formOpen,setFormOpen]=useState(false);
   const [advancedOpen,setAdvancedOpen]=useState(false);
+  const [managementId,setManagementId]=useState<string|null>(null);
   const advancedBusy=useCallback((v:boolean)=>{setBusy(v);onBusy(v);},[onBusy]);
   const [target,setTarget]=useState('');
   const [kind,setKind]=useState<SimpleHomeworkType>('FREE_TASK');
@@ -54,7 +56,7 @@ export function TeacherSchoolHomeworkPreview({level,onBusy}:{key?:SchoolLevel;le
   useEffect(()=>{
     const c=new AbortController();
     void fetchSchoolHomework(level,c.signal).then(data=>{if(!c.signal.aborted)setSnapshot(data);})
-      .catch(()=>{if(!c.signal.aborted){setSnapshot(null);setFailed(true);}});
+      .catch(()=>{if(!c.signal.aborted){setSnapshot(null);setManagementId(null);setFailed(true);}});
     return ()=>c.abort();
   },[level,revision]);
   useEffect(()=>{
@@ -66,7 +68,7 @@ export function TeacherSchoolHomeworkPreview({level,onBusy}:{key?:SchoolLevel;le
   useEffect(()=>()=>{pendingWrite.current?.abort();onBusy(false);},[onBusy]);
 
   const mutate=async (operation:(signal:AbortSignal)=>Promise<unknown>,success:string,after?:()=>void)=>{
-    if(pendingWrite.current||!snapshot)return;
+    if(pendingWrite.current||!snapshot||busy)return;
     const c=new AbortController();pendingWrite.current=c;setBusy(true);onBusy(true);setNotice(null);
     try{
       await operation(c.signal);
@@ -107,12 +109,14 @@ export function TeacherSchoolHomeworkPreview({level,onBusy}:{key?:SchoolLevel;le
       <div><h2 className="text-xl font-bold text-slate-900">Ödevlerim</h2><p className="text-sm text-slate-500">{SCHOOL_LEVEL_LABELS[level]}</p></div>
       <div className="flex gap-2">
         <button type="button" disabled={busy} onClick={refresh} className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm inline-flex items-center gap-2"><RefreshCw className="h-4 w-4"/> Yenile</button>
-        <button type="button" disabled={busy||!snapshot?.targets.length} onClick={()=>{setAdvancedOpen(false);setFormOpen(v=>!v);}} className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white inline-flex items-center gap-2 disabled:opacity-50"><Plus className="h-4 w-4"/> Bireysel ödev</button>
-        <button type="button" disabled={busy||!snapshot} onClick={()=>{setFormOpen(false);setAdvancedOpen(v=>!v);}} className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">Kitap / test / sınıf</button>
+        <button type="button" disabled={busy||!snapshot?.targets.length} onClick={()=>{setManagementId(null);setAdvancedOpen(false);setFormOpen(v=>!v);}} className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white inline-flex items-center gap-2 disabled:opacity-50"><Plus className="h-4 w-4"/> Bireysel ödev</button>
+        <button type="button" disabled={busy||!snapshot} onClick={()=>{setManagementId(null);setFormOpen(false);setAdvancedOpen(v=>!v);}} className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">Kitap / test / sınıf</button>
       </div>
     </div>
     {notice&&<p role={notice.error?'alert':'status'} className={`rounded-lg border p-3 text-sm ${notice.error?'border-amber-200 bg-amber-50 text-amber-900':'border-emerald-200 bg-emerald-50 text-emerald-800'}`}>{notice.text}</p>}
     {advancedOpen&&<TeacherSchoolAssignmentForm level={level} post={post} onBusy={advancedBusy} onClose={()=>setAdvancedOpen(false)} onSaved={count=>{setAdvancedOpen(false);setNotice({error:false,text:`${count} öğrenciye ödev verildi.`});refresh();}}/>}
+    {managementId&&<TeacherSchoolHomeworkManagement key={managementId} level={level} taskId={managementId} post={post}
+      onBusy={advancedBusy} onClose={()=>setManagementId(null)} onSaved={(count,operation)=>{setManagementId(null);setNotice({error:false,text:`${count} ödev kaydı ${operation==='DELETE'?'silindi':'güncellendi'}.`});refresh();}}/>}
     {failed?<p role="alert" className="rounded-xl border border-amber-200 bg-white p-5">Kademe ödevleri doğrulanamadı. Yenileyin; önceki kayıtlar gösterilmiyor.</p>:!snapshot?
       <p role="status" className="rounded-xl border border-slate-200 bg-white p-5">Ödevler doğrulanıyor…</p>:<>
       <section className="grid grid-cols-2 gap-3 sm:grid-cols-4">
@@ -159,7 +163,9 @@ export function TeacherSchoolHomeworkPreview({level,onBusy}:{key?:SchoolLevel;le
             </div>
             <div className="flex flex-wrap items-center gap-2">
               <span className="text-xs text-slate-600">{t.verificationStatus==='VERIFIED'?'Onaylandı':t.isCompleted?'Kontrol bekliyor':t.dueDate<today?'Gecikti':'Aktif'}</span>
-              {t.canApprove&&<button type="button" disabled={busy} onClick={()=>void mutate(signal=>approveSchoolHomework(level,{taskId:t.id,expected:t.verificationStatus,approved:t.verificationStatus!=='VERIFIED'},signal),t.verificationStatus==='VERIFIED'?'Onay geri alındı.':'Ödev onaylandı.')}
+              <button type="button" disabled={busy} onClick={()=>{setAdvancedOpen(false);setFormOpen(false);setManagementId(t.id);}}
+                className="rounded-lg border border-slate-300 px-3 py-2 text-xs font-semibold">Kontrol / yönet</button>
+              {t.canApprove&&<button type="button" disabled={busy} onClick={()=>{setManagementId(null);void mutate(signal=>approveSchoolHomework(level,{taskId:t.id,expected:t.verificationStatus,approved:t.verificationStatus!=='VERIFIED'},signal),t.verificationStatus==='VERIFIED'?'Onay geri alındı.':'Ödev onaylandı.');}}
                 className="rounded-lg border border-slate-300 px-3 py-2 text-xs font-semibold flex items-center gap-1"><CheckCircle2 className="h-4 w-4"/>{t.verificationStatus==='VERIFIED'?'Onayı geri al':'Onayla'}</button>}
             </div>
           </li>)}

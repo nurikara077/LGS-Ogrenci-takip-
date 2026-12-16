@@ -89,13 +89,12 @@ BEGIN
     VALUES (org||'-book-task',org,'MIDDLE_SCHOOL',ms,org||'-mt',org||'-ms','2026-12-16','PAGE_TARGET','Assigned book',org||'-book',1,3,true,'COMPLETED'),
            (org||'-other-book-task',org,'MIDDLE_SCHOOL',ms,org||'-mt',org||'-ms','2026-12-16','PAGE_TARGET','Unassigned book',org||'-other-book',1,3,false,'PLANNED');
   result:=public.education_teacher_homework_preview(org,actor,'MIDDLE_SCHOOL');
-  IF result->>'taskCount' IS DISTINCT FROM '2' OR NOT (result->'tasks' @> jsonb_build_array(jsonb_build_object('id',org||'-book-task','canApprove',false))) THEN
+  IF result->>'taskCount' IS DISTINCT FROM '2' OR NOT (result->'tasks' @> jsonb_build_array(jsonb_build_object('id',org||'-book-task','canApprove',true))) THEN
     RAISE EXCEPTION 'Assigned book visibility failed';
   END IF;
-  BEGIN
-    PERFORM public.education_teacher_homework_approval(org,actor,'MIDDLE_SCHOOL',org||'-book-task','PENDING',true);
-    RAISE EXCEPTION 'Resource task approval used unapproved path';
-  EXCEPTION WHEN SQLSTATE 'PT409' THEN NULL; END;
+  -- Management stage now permits completed, scoped resource task approval.
+  PERFORM public.education_teacher_homework_approval(org,actor,'MIDDLE_SCHOOL',org||'-book-task','PENDING',true);
+  PERFORM public.education_teacher_homework_approval(org,actor,'MIDDLE_SCHOOL',org||'-book-task','VERIFIED',false);
   UPDATE public.class_resource_assignments SET is_active=false WHERE id=org||'-book-assignment';
   result:=public.education_teacher_homework_preview(org,actor,'MIDDLE_SCHOOL');
   IF result->>'taskCount' IS DISTINCT FROM '1' THEN RAISE EXCEPTION 'Revoked book assignment retains visibility'; END IF;

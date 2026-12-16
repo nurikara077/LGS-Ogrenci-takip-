@@ -13,6 +13,13 @@ describe('scoped class and resource homework contracts',()=>{
   expect(parseAssignmentInput({...input,studentIds:['s2','s1']})).toEqual(input);
   expect(parseAssignmentInput({...input,target:student,studentIds:['s1']}).studentIds).toEqual(['s1']);
  });
+ it('requires an explicit class-only selected student mode',()=>{
+  expect(parseAssignmentInput({...input,studentIds:['s2'],selectionMode:'SELECTED'})).toEqual({...input,studentIds:['s2'],selectionMode:'SELECTED'});
+  expect(parseAssignmentInput({...input,selectionMode:'ALL'}).selectionMode).toBe('ALL');
+  for(const bad of [{...input,selectionMode:'UNKNOWN'},{...input,selectionMode:null},{...input,selectionMode:'SELECTED',studentIds:[]},
+    {...input,selectionMode:'SELECTED',studentIds:['s2','s2']},{...input,selectionMode:'SELECTED',target:student,studentIds:['s1']}])
+    expect(()=>parseAssignmentInput(bad)).toThrow();
+ });
  it('rejects duplicates, invalid student targets, mixed modes, and invalid dates/pages',()=>{
   for(const bad of [{...input,studentIds:['s1','s1']},{...input,target:student},{...input,resourceId:null},
     {...input,startPage:6},{...input,startPage:0},{...input,dueDate:'2026-02-30'},{...input,organizationId:'forged'},

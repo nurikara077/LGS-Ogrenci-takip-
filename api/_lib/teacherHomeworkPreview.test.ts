@@ -81,3 +81,38 @@ describe('class and resource assignment preview endpoints',()=>{
   expect((await call('teacher-school-assignment-create',request)).status).toHaveBeenCalledWith(502);
  });
 });
+
+describe('homework control, edits and soft deletion',()=>{
+ const token='1'.repeat(32);
+ const taskId='task-1';
+ const mutation={taskId,token,operation:'DELETE'};
+ const result={id:taskId,educationLevel:H,operation:'DELETE',affectedCount:2};
+ const detail={id:taskId,educationLevel:H,token,groupCount:2,isClass:true,className:'9-A',canEdit:true,canDelete:true,lockReason:null,title:'Review',
+  taskType:'FREE_TASK',taskDate:input.taskDate,dueDate:input.dueDate,targetQuestions:null,targetMinutes:null,startPage:null,endPage:null,studyCount:0,studyQuestions:0,studyMinutes:0,tests:[]};
+ it('reads current scope only from session and rejects other role or disabled preview',async()=>{
+  preview.mockReturnValueOnce(false);
+  expect((await call('teacher-school-homework-management',{taskId})).status).toHaveBeenCalledWith(404);
+  actor.mockResolvedValueOnce({...session,role:'STUDENT'});
+  expect((await call('teacher-school-homework-management',{taskId})).status).toHaveBeenCalledWith(403);
+  rpc.mockResolvedValueOnce({data:detail,error:null});
+  expect((await call('teacher-school-homework-management',{taskId})).status).toHaveBeenCalledWith(200);
+  expect(rpc).toHaveBeenCalledExactlyOnceWith('education_teacher_homework_management',{o:session.organizationId,a:session.id,l:H,p_task:taskId});
+ });
+ it('validates mutations, preserves scope and refuses wrong school responses',async()=>{
+  expect((await call('teacher-school-homework-manage',{...mutation,studentId:'forged'})).status).toHaveBeenCalledWith(400);
+  expect((await call('teacher-school-homework-manage',{...mutation,token:'bad'})).status).toHaveBeenCalledWith(400);
+  expect(rpc).not.toHaveBeenCalled();
+  rpc.mockResolvedValueOnce({data:result,error:null});
+  expect((await call('teacher-school-homework-manage',mutation)).status).toHaveBeenCalledWith(200);
+  expect(rpc).toHaveBeenCalledExactlyOnceWith('education_teacher_homework_manage',{o:session.organizationId,a:session.id,l:H,p:mutation});
+  rpc.mockResolvedValueOnce({data:{...result,educationLevel:'MIDDLE_SCHOOL'},error:null});
+  expect((await call('teacher-school-homework-manage',mutation)).status).toHaveBeenCalledWith(502);
+ });
+ it('rejects revoked scope and stale/locked assignments',async()=>{
+  rpc.mockResolvedValueOnce({data:null,error:{code:'42501',message:'secret'}});
+  expect((await call('teacher-school-homework-management',{taskId})).status).toHaveBeenCalledWith(403);
+  rpc.mockResolvedValueOnce({data:null,error:{code:'PT409',message:'secret'}});
+  const locked=await call('teacher-school-homework-manage',mutation);
+  expect(locked.status).toHaveBeenCalledWith(409);expect(JSON.stringify(locked.json.mock.calls)).not.toContain('secret');
+ });
+});

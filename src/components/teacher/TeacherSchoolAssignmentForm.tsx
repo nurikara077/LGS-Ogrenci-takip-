@@ -12,6 +12,8 @@ export function TeacherSchoolAssignmentForm({level,post,onBusy,onClose,onSaved}:
  const [resource,setResource]=useState('');
  const [options,setOptions]=useState<AssignmentOptions|null>(null);
  const [selected,setSelected]=useState<string[]>([]);
+ const [selectionMode,setSelectionMode]=useState<'ALL'|'SELECTED'>('ALL');
+ const [selectedStudents,setSelectedStudents]=useState<string[]>([]);
  const [amount,setAmount]=useState('');
  const [lo,setLo]=useState('');const [hi,setHi]=useState('');
  const [title,setTitle]=useState('');
@@ -43,7 +45,7 @@ export function TeacherSchoolAssignmentForm({level,post,onBusy,onClose,onSaved}:
  useEffect(()=>()=>{write.current?.abort();},[]);
  const book=options?.books.find(b=>b.id===resource);
  const tests=options?.tests??[];
- const chooseTarget=(v:string)=>{setTargetKey(v);setOptions(null);setResource('');setSelected([]);setLo('');setHi('');setError('');setKind('PAGE_TARGET');};
+ const chooseTarget=(v:string)=>{setSelectionMode('ALL');setSelectedStudents([]);setTargetKey(v);setOptions(null);setResource('');setSelected([]);setLo('');setHi('');setError('');setKind('PAGE_TARGET');};
  const chooseKind=(v:AssignmentKind)=>{if(resource||needsBook!==(v==='PAGE_TARGET'||v==='TEST_TARGET'))setOptions(null);setKind(v);setResource('');setSelected([]);setLo('');setHi('');setAmount('');setError('');};
  const chooseBook=(v:string)=>{setOptions(null);setResource(v);setSelected([]);setTestQuery('');setLo('');setHi('');setError('');};
  const submit=async()=>{
@@ -51,7 +53,9 @@ export function TeacherSchoolAssignmentForm({level,post,onBusy,onClose,onSaved}:
   if(needsBook&&!book){setError('Kitap seçiniz.');return;}
   if(kind==='PAGE_TARGET'&&(!book?.startPage||!book.endPage||Number(lo)<book.startPage||Number(hi)>book.endPage)){setError('Sayfa aralığı kitabın atanmış sayfaları içinde olmalı.');return;}
   if(kind==='TEST_TARGET'&&selected.some(id=>!tests.some(t=>t.id===id))){setError('Test seçimi güncel değil.');return;}
-  const payload={target,studentIds:options.recipients.map(x=>x.id).sort(),resourceId:needsBook?resource:null,taskType:kind,title:title.trim()||null,
+  const students=selectionMode==='SELECTED'?selectedStudents:options.recipients.map(x=>x.id);
+  if(!students.length||students.some(id=>!options.recipients.some(r=>r.id===id))){setError('Geçerli öğrenci seçimini kontrol edin.');return;}
+  const payload={target,studentIds:[...students].sort(),...(selectionMode==='SELECTED'?{selectionMode}:{}),resourceId:needsBook?resource:null,taskType:kind,title:title.trim()||null,
    taskDate:startDate,dueDate,targetQuestions:kind==='QUESTION_TARGET'?Number(amount):null,targetMinutes:kind==='DURATION_TARGET'?Number(amount):null,
    startPage:kind==='PAGE_TARGET'?Number(lo):null,endPage:kind==='PAGE_TARGET'?Number(hi):null,testSelections:kind==='TEST_TARGET'?
     tests.filter(t=>selected.includes(t.id)).map(t=>({resourceTestId:t.id,expectedRevision:t.revision})):[]};
@@ -77,7 +81,16 @@ export function TeacherSchoolAssignmentForm({level,post,onBusy,onClose,onSaved}:
    {target.recipientType==='CLASS'&&<><option value="FREE_TASK">Serbest ödev</option><option value="QUESTION_TARGET">Soru hedefi</option><option value="DURATION_TARGET">Süre hedefi</option></>}
   </select></label>
   {!options?<p role="status" className="text-sm text-slate-500">Yetkili öğrenciler ve kaynaklar doğrulanıyor…</p>:<>
-   <p className="text-sm text-slate-700">{options.recipients.length} öğrenciye ödev verilecek{target.recipientType==='CLASS'?' (tüm aktif sınıf).':'.'}</p>
+   {target.recipientType==='CLASS'&&<section className="space-y-2">
+    <label className="block text-sm font-medium">Öğrenci kapsamı<select className={field} disabled={busy} value={selectionMode}
+      onChange={e=>{setSelectionMode(e.target.value as 'ALL'|'SELECTED');setSelectedStudents([]);}}>
+      <option value="ALL">Tüm aktif sınıf</option><option value="SELECTED">Seçili öğrenciler</option></select></label>
+    {selectionMode==='SELECTED'&&<div className="max-h-48 overflow-y-auto rounded-lg border border-slate-200 divide-y divide-slate-100">
+      {options.recipients.map(r=><label key={r.id} className="flex items-center gap-2 p-2 text-sm"><input type="checkbox" disabled={busy}
+        checked={selectedStudents.includes(r.id)} onChange={e=>setSelectedStudents(prev=>e.target.checked?[...prev,r.id]:prev.filter(id=>id!==r.id))}/>{r.name}</label>)}
+    </div>}
+   </section>}
+   <p className="text-sm text-slate-700">{selectionMode==='SELECTED'?selectedStudents.length:options.recipients.length} öğrenciye ödev verilecek{selectionMode==='ALL'&&target.recipientType==='CLASS'?' (tüm aktif sınıf).':'.'}</p>
    {needsBook&&<label className="block text-sm font-medium">Atanmış kitap<select required value={resource} onChange={e=>chooseBook(e.target.value)} disabled={busy} className={field}>
     <option value="">Kitap seçiniz</option>{options.books.map(b=><option key={b.id} value={b.id}>{b.name}</option>)}
    </select>{!options.books.length&&<span className="text-xs text-amber-800">Bu hedefe atanmış ortak kitap bulunmuyor.</span>}</label>}
@@ -102,6 +115,6 @@ export function TeacherSchoolAssignmentForm({level,post,onBusy,onClose,onSaved}:
   <label className="text-sm font-medium">Son tarih<input required className={field} type="date" min={startDate} value={dueDate} onChange={e=>setDueDate(e.target.value)} disabled={busy}/></label></div></>}
   <div className="flex justify-end gap-2"><button type="button" disabled={busy} onClick={()=>{setError('');setResource('');setSelected([]);setVersion(v=>v+1);}} className="rounded-lg border border-slate-300 px-3 py-2 text-sm">Seçenekleri yenile</button>
    <button type="button" disabled={busy} onClick={onClose} className="rounded-lg border border-slate-300 px-3 py-2 text-sm">Vazgeç</button>
-   <button type="submit" disabled={busy||!options||!target||(needsBook&&!book)||(kind==='TEST_TARGET'&&!selected.length)} className="rounded-lg bg-blue-900 px-4 py-2 text-sm text-white disabled:opacity-50">{busy?'Kaydediliyor…':'Ödevi kaydet'}</button></div>
+   <button type="submit" disabled={busy||!options||!target||(selectionMode==='SELECTED'&&!selectedStudents.length)||(needsBook&&!book)||(kind==='TEST_TARGET'&&!selected.length)} className="rounded-lg bg-blue-900 px-4 py-2 text-sm text-white disabled:opacity-50">{busy?'Kaydediliyor…':'Ödevi kaydet'}</button></div>
  </form>;
 }

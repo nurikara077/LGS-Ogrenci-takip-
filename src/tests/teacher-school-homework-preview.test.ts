@@ -15,15 +15,18 @@ describe('scoped homework payloads',()=>{
     expect(parseHomeworkSnapshot(snapshot,H)).toEqual(snapshot);
     expect(()=>parseHomeworkSnapshot(snapshot,M)).toThrow();
   });
-  it('rejects invalid counts, duplicate rows, invalid states or approve on a resource task',()=>{
+  it('rejects invalid counts, duplicate rows, incomplete approvals and rejected test approvals',()=>{
     for(const bad of [
       {...snapshot,pendingCount:2},{...snapshot,taskCount:2},
       {...snapshot,taskCount:2,tasks:[task,task]},
       {...snapshot,tasks:[{...task,isCompleted:false}]},
-      {...snapshot,tasks:[{...task,resourceName:'Book'}]},
-      {...snapshot,tasks:[{...task,taskType:'TEST_TARGET'}]},
+      {...snapshot,tasks:[{...task,taskType:'TEST_TARGET',verificationStatus:'REJECTED'}]},
       {...snapshot,tasks:[{...task,dueDate:'2026-12-15'}]},
     ])expect(()=>parseHomeworkSnapshot(bad,H)).toThrow();
+  });
+  it('accepts server-verified completed resource and test approval options',()=>{
+    expect(parseHomeworkSnapshot({...snapshot,tasks:[{...task,taskType:'PAGE_TARGET',resourceName:'Book'}]},H).tasks[0].canApprove).toBe(true);
+    expect(parseHomeworkSnapshot({...snapshot,tasks:[{...task,taskType:'TEST_TARGET',resourceName:'Book'}]},H).tasks[0].canApprove).toBe(true);
   });
   it('accepts free, question and duration inputs with explicit limits',()=>{
     expect(parseCreateHomeworkInput(input)).toEqual(input);

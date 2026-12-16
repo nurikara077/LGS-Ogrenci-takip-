@@ -55,7 +55,7 @@ export function parseHomeworkSnapshot(raw:unknown,level:SchoolLevel):HomeworkSna
     const t=record(raw);const taskDate=date(t.taskDate),dueDate=date(t.dueDate);
     const taskType=text(t.taskType),isCompleted=bool(t.isCompleted),canApprove=bool(t.canApprove),resourceName=nullableText(t.resourceName);
     if(dueDate<taskDate||!['FREE_TASK','QUESTION_TARGET','PAGE_TARGET','DURATION_TARGET','PERCENT_TARGET','TOPIC_TARGET','TEST_TARGET'].includes(taskType)
-      ||(canApprove&&(!isCompleted||!isSimpleHomeworkType(taskType)||resourceName!==null))
+      ||(canApprove&&(!isCompleted||(taskType==='TEST_TARGET'&&t.verificationStatus==='REJECTED')))
       ||!['PLANNED','IN_PROGRESS','COMPLETED','LATE_COMPLETED','INCOMPLETE','OVERDUE'].includes(String(t.status)))throw new Error('Incorrect homework row');
     return {id:text(t.id),studentId:text(t.studentId),studentName:text(t.studentName),subjectName:text(t.subjectName),
       resourceName,title:nullableText(t.title),taskType,taskDate,dueDate,status:text(t.status),verificationStatus:status(t.verificationStatus),
