@@ -108,3 +108,8 @@ Veritabanında hiçbir yazma veya migration yapılmadı.
 - Günlük, haftalık ve aylık okul zamanı (Europe/Istanbul) kapsamlı rapor; sınıf filtresi, öğrenci toplamları, planlanan/gerçekleşen soru, dakika, tamamlanan ödev, tüm geçmişten geciken ödev. Öğrenci listesinden çalışma raporu açılabilir. İlk 500 öğrenci gösterilir, toplamlar tüm yetkili kapsamı kapsar; bireysel rapor son 300 çalışma ve ilk 300 geciken ödevi gösterir.
 - Çalışmalar silinmemiş ve kademe/kurum/öğrenci kapsamında olmalı. Göreve bağlı çalışmada görünür görev, bağımsız çalışmada güncel ders ya da atanmış kaynak gerekir. Mevcut görev metrik muafiyetleri korunur. Raporlar öğrenci çalışma kaydı yazmaz veya değiştirmez; öğrenci teslimi ve sınav raporu sonraki aşamadadır.
 - `tests/sql/teacher-school-access/learning-scope.sql` iki kademede başarılı: hafta, günlük/haftalık/aylık rapor, sınıf filtresi, çalışma detayı, geçmiş geciken, atanmamış kaynak, yanlış kademe ve iptal. Gerçek tarayıcı testi ve canlı yayın yapılmadı.
+
+
+## Aşama 3.7 — LGS ve YKS sayaçları
+- MEB'in [2027 merkezi sınav duyurusu](https://meb.gov.tr/lgs-kapsamindaki-merkezi-sinavin-tarihi-belli-oldu//haber/42348/tr) ve [ÖSYM resmî sınav takvimi](https://osym.gov.tr/Sayfa/SinavTakvimi/tr-TR) 16 Aralık 2026 tarihinde doğrulandı: LGS 13 Haziran, TYT 19 Haziran, AYT/YDT 20 Haziran 2027.
+- Mevcut ortaokul LGS sayacı korunur; lise öğretmen portalında YKS sayaç bileşeni TYT, ardından AYT/YDT tarihini gösterir; negatif gün veya doğrulanmamış tarih kullanmaz. Öğrenci portalında aynı bileşen sonraki aşamada bağlanacak.

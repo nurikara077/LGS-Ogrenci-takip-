@@ -15,7 +15,7 @@ Tek kurum, tek yönetici paneli, tek öğretmen e-posta hesabı. Okul kademesi s
 | 8 | Çalışma kayıtları | Yetkili öğrenci/ders/kitap, aktif çalışma/test sonuçları ve geçmiş | Öğretmen okuma hazır; öğrenci teslimi açık |
 | 9 | Raporlar ve öğrenci ayrıntısı | Tutarlı tarih, soru, süre, ödev, sınav istatistikleri | Çalışma/ödev raporları hazır; sınav ayrıntısı açık |
 | 10 | Sınav | LGS ve YKS TYT/AYT ayrı formatlar, sonuç içe aktarma, net/puan, roller | Açık |
-| 11 | Sayaçlar | Resmî LGS/YKS tarihleri | Açık |
+| 11 | Sayaçlar | Resmî LGS/YKS tarihleri | Öğretmen önizlemesi hazır; öğrenci paneli açık |
 | 12 | Bildirimler | Hesap ve kademe kapsamı; okundu, yeni ödev/onay | Açık |
 | 13 | Yönetici paneli | Kademe filtreleri, kaynak/sınıf/öğrenci/branş, otomatik öğretmen ataması; tek panel | Kısmen |
 | 14 | Öğrenci portalı | Otomatik kademe, ödev teslimi, çalışma/kitap, plan, sınav, bildirim | Açık |
@@ -25,3 +25,4 @@ Tek kurum, tek yönetici paneli, tek öğretmen e-posta hesabı. Okul kademesi s
 | 18 | Yayın | Staging kabulü, sıfır veri kaybı, üretim sonrası doğrulama | En son |
 
 Ayrıntılı migration ve doğrulama kaydı: [school-level-rollout.md](school-level-rollout.md).
+

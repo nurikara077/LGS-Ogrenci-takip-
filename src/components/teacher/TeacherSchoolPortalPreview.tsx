@@ -5,6 +5,7 @@ import {Navbar} from '../Navbar';
 import {TeacherSchoolWeekly,TeacherSchoolReports} from './TeacherSchoolLearning';
 import {TeacherSchoolResources} from './TeacherSchoolResources';
 import {TeacherSchoolHomeworkPreview} from './TeacherSchoolHomeworkPreview';
+import {YksCountdown} from '../common/YksCountdown';
 import {LgsCountdown} from '../common/LgsCountdown';
 import {formatFullTurkishDate, getLocalToday} from '../../utils/dateUtils';
 import {SCHOOL_LEVEL_LABELS, type SchoolLevel} from '../../utils/schoolLevelScope';
@@ -81,6 +82,7 @@ export function TeacherSchoolPortalPreview() {
               <p className="student-dashboard-date">{formatFullTurkishDate(today)} · Kademe önizlemesi</p>
             </div>
             {selectedLevel === 'MIDDLE_SCHOOL' && <LgsCountdown today={today}/>}
+            {selectedLevel === 'HIGH_SCHOOL' && <YksCountdown today={today}/>}
           </header>
           {failed ? (
             <div role="alert" className="rounded-2xl border border-amber-200 bg-white p-6">
@@ -160,7 +162,6 @@ export function TeacherSchoolPortalPreview() {
                     <span className="student-link-icon student-link-icon-purple"><ClipboardCheck aria-hidden="true"/></span>
                     <span className="student-link-copy"><strong>Raporlar</strong><span>Çalışma, ödev ve hedefler</span></span>
                   </button>
-                </div>)}
                 </div>
               </section>
             </>
@@ -173,4 +174,5 @@ export function TeacherSchoolPortalPreview() {
     </div>
   );
 }
+
 
