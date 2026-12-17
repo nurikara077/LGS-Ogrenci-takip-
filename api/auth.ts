@@ -20,7 +20,7 @@ import {
   readQuickMenuStudentDirectory,
   StudentCreationRequestError,
 } from './_lib/supabaseStudentsRepository.js';
-import {requireSupabaseActor, SupabaseActorAuthenticationError} from './_lib/supabaseActor.js';
+import {SupabaseActorAuthenticationError} from './_lib/supabaseActor.js';
 import {readActiveQuickMenuTeacherUserIds} from './_lib/supabaseTeachersRepository.js';
 import {isExamResultsFeatureEnabled} from './_lib/examResultsFeatureFlag.js';
 
@@ -253,7 +253,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       const actorId = await requireCompletedPasswordChange(req, res);
       if (!actorId) return;
       try {
-        if (isTeacherPortalPreviewEnabled() && (await requireSupabaseActor(actorId)).role === 'TEACHER') {
+        if (isTeacherPortalPreviewEnabled()) {
           return res.status(403).json({success:false,error:'Öğrenci oluşturma kademe önizlemesinde henüz desteklenmiyor.'});
         }
         const created = await createSupabaseStudent(actorId, {
@@ -332,7 +332,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         || (normalizedActorRole.actorRole !== 'ADMIN' && normalizedActorRole.actorRole !== 'TEACHER')) {
         return res.status(403).json({success: false, error: 'User creation is restricted to administrators.'});
       }
-      if (isTeacherPortalPreviewEnabled() && (normalizedActorRole.actorRole === 'TEACHER' || role === 'TEACHER')) {
+      if (isTeacherPortalPreviewEnabled()) {
         return res.status(403).json({success:false,error:'Hesap oluşturma kademe önizlemesinde henüz desteklenmiyor.'});
       }
       // A teacher may only ever provision their own PRIVATE_TUTOR student account, never another teacher/admin account.

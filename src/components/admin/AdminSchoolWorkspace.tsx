@@ -1,7 +1,7 @@
 import React,{useEffect,useRef,useState} from 'react';
 import {RefreshCw,Users,Building2,BookOpen,GraduationCap} from 'lucide-react';
 import {SCHOOL_LEVEL_LABELS,type SchoolLevel} from '../../utils/schoolLevelScope';
-import {adminSchoolRequest,parseAdminSchoolAccess,parseAdminDirectory,parseAdminMutationResult,parseAdminMutation,type AdminDirectory,type DirectoryKind,type TeacherAccount,type AdminSchoolMutation,type RelationKind,type SchoolClass} from '../../utils/adminSchoolManagement';
+import {adminSchoolRequest,parseAdminSchoolAccess,parseAdminDirectory,parseAdminMutationResult,parseAdminMutation,type AdminDirectory,type DirectoryKind,type TeacherAccount,type AdminSchoolMutation,type RelationKind,type SchoolClass,type SchoolStudent} from '../../utils/adminSchoolManagement';
 
 const field='block w-full rounded-lg border border-slate-300 bg-white p-2.5 text-sm';
 const action='rounded-lg px-3 py-2 text-sm font-semibold border border-slate-300 bg-white text-slate-800 disabled:opacity-40';
@@ -79,7 +79,7 @@ export function AdminSchoolWorkspace({kind,preferredLevel,onLevelChange}:{key?:s
    <div className="rounded-xl border bg-white p-3 flex flex-wrap gap-2 items-end">
     <label className="flex-1 min-w-[160px] text-sm font-medium">Ara<input className={field} value={query} onChange={e=>setQuery(e.target.value)} placeholder="Ad veya numara"/></label>
     {(kind==='CLASSES'||kind==='RESOURCES')&&<label className="text-sm font-medium">Sınıf seviyesi<select className={field} value={grade} onChange={e=>setGrade(e.target.value)}><option value="ALL">Tümü</option>{availableGrades.map(g=><option key={g} value={g}>{g}. sınıf</option>)}</select></label>}
-    {kind==='STUDENTS'&&<label className="text-sm font-medium">Sınıf<select className={field} value={classFilter} onChange={e=>setClassFilter(e.target.value)}><option value="ALL">Tümü</option><option value="PRIVATE">Bireysel</option>{Array.from(new Map(visible.students.filter(s=>s.classId).map(s=>[s.classId!,s.className!])).entries()).map(([id,name])=><option key={id} value={id}>{name}</option>)}</select></label>}
+    {kind==='STUDENTS'&&<label className="text-sm font-medium">Sınıf<select className={field} value={classFilter} onChange={e=>setClassFilter(e.target.value)}><option value="ALL">Tümü</option><option value="PRIVATE">Bireysel</option>{visible.classes.map(c=><option key={c.id} value={c.id}>{c.name}{c.academicYear?' · '+c.academicYear:''}</option>)}</select></label>}
     {kind==='RESOURCES'&&<label className="text-sm font-medium">Ders<select className={field} value={subject} onChange={e=>setSubject(e.target.value)}><option value="ALL">Tümü</option>{visible.subjects.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select></label>}
     <button type="button" disabled={busy} onClick={reload} className={action}>Yenile</button>
    </div>
@@ -99,7 +99,7 @@ export function AdminSchoolWorkspace({kind,preferredLevel,onLevelChange}:{key?:s
       <SubjectCreator key={level+':'+revision} busy={busy||Boolean(review)} queue={queue}/>
      </div>
     </div>
-   </>:kind==='CLASSES'?<ClassManager key={level+':classes:'+revision} classes={classes} count={visible.classCount} grades={availableGrades} busy={busy||Boolean(review)} queue={queue}/>:kind==='STUDENTS'?<DirectoryTable columns={['Öğrenci','Okul numarası','Sınıf']} rows={students.map(s=>[s.name,s.studentNumber??'—',s.className??'Bireysel'])} count={visible.studentCount}/>:<DirectoryTable columns={['Kaynak','Ders','Sınıf','Sayfa']} rows={resources.map(r=>[r.name,r.subjectName??'—',r.gradeLevel+'. sınıf',r.totalPages===null?'—':String(r.totalPages)])} count={visible.resourceCount}/>}
+   </>:kind==='CLASSES'?<ClassManager key={level+':classes:'+revision} classes={classes} count={visible.classCount} grades={availableGrades} busy={busy||Boolean(review)} queue={queue}/>:kind==='STUDENTS'?<StudentManager key={level+':students:'+revision} students={students} data={visible} busy={busy||Boolean(review)} queue={queue}/>:<DirectoryTable columns={['Kaynak','Ders','Sınıf','Sayfa']} rows={resources.map(r=>[r.name,r.subjectName??'—',r.gradeLevel+'. sınıf',r.totalPages===null?'—':String(r.totalPages)])} count={visible.resourceCount}/>}
    {review&&<section className="rounded-xl bg-blue-50 border border-blue-200 p-4 space-y-2" aria-label="Yönetim işlemi önizlemesi"><h2 className="font-bold text-sm">{SCHOOL_LEVEL_LABELS[level!]} · İşlemi doğrulayın</h2><p className="text-sm">{review.label}</p>
       <div className="flex flex-wrap gap-2"><button type="button" disabled={busy} className={primary} onClick={()=>void save()}>{busy?'Kaydediliyor…':'Onayla ve kaydet'}</button><button type="button" disabled={busy} className={action} onClick={()=>setReview(null)}>Vazgeç</button></div></section>}
 
@@ -169,6 +169,56 @@ function ClassManager({classes,count,grades,busy,queue}:{key?:string;classes:Sch
    </div>)}
    {!classes.length&&<p className="text-sm text-slate-500">Bu filtrede kayıt yok.</p>}
   </div>
+ </div>;
+}
+function StudentManager({students,data,busy,queue}:{key?:string;students:SchoolStudent[];data:AdminDirectory;busy:boolean;queue:(p:unknown,label:string)=>void}){
+ const [selectedId,setSelectedId]=useState(''),[creating,setCreating]=useState(false);
+ const selected=data.students.find(s=>s.id===selectedId);
+ return <div className="grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)] gap-4">
+  <div className="rounded-xl border bg-white p-3 space-y-2">
+   <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="font-semibold">{students.length} / {data.studentCount} öğrenci</h2><button type="button" className={primary} disabled={busy} onClick={()=>{setSelectedId('');setCreating(true);}}>Yeni öğrenci</button></div>
+   {students.map(s=><button type="button" key={s.id} disabled={busy} aria-pressed={selectedId===s.id&&!creating} className={'block w-full text-left rounded-lg border p-3 '+(selectedId===s.id&&!creating?'border-blue-700 bg-blue-50':'border-slate-200 hover:bg-slate-50')} onClick={()=>{setSelectedId(s.id);setCreating(false);}}>
+    <p className="text-sm font-semibold">{s.name}</p><p className="text-xs text-slate-500">{s.studentNumber?'No: '+s.studentNumber+' · ':''}{s.className??'Bireysel öğrenci'}</p>
+   </button>)}
+   {!students.length&&<p className="p-3 text-sm text-slate-500">Bu filtrede öğrenci yok.</p>}
+  </div>
+  {creating?<StudentForm key="new" classes={data.classes} school={data.educationLevel} busy={busy} queue={queue}/>:selected?.edit?<StudentForm key={selected.id+':'+selected.edit.version} student={selected} classes={data.classes} school={data.educationLevel} busy={busy} queue={queue}/>:<p className="p-5 rounded-xl bg-white border text-sm text-slate-500">Öğrenci ekleyin veya düzenlemek için listeden bir öğrenci seçin.</p>}
+ </div>;
+}
+function StudentForm({student,classes,school,busy,queue}:{key?:string;student?:SchoolStudent;classes:SchoolClass[];school:SchoolLevel;busy:boolean;queue:(p:unknown,label:string)=>void}){
+ const edit=student?.edit;
+ const [name,setName]=useState(student?.name??''),[email,setEmail]=useState(edit?.email??''),[password,setPassword]=useState(''),[show,setShow]=useState(false);
+ const [classId,setClassId]=useState(student?.classId??''),[number,setNumber]=useState(student?.studentNumber??''),[phone,setPhone]=useState(edit?.phone??''),[parentPhone,setParentPhone]=useState(edit?.parentPhone??''),[notes,setNotes]=useState(edit?.notes??'');
+ const className=classes.find(c=>c.id===classId)?.name??(classId===student?.classId?student.className:null)??'Bireysel öğrenci';
+ const fields=()=>({name,classId:classId||null,studentNumber:number.trim()||null,phone:phone.trim()||null,parentPhone:parentPhone.trim()||null,notes:notes.trim()||null});
+ const submit=()=>{
+  if(student&&edit)queue({requestId:crypto.randomUUID(),operation:'UPDATE_STUDENT',studentId:student.id,expectedVersion:edit.version,...fields()},student.name+' · bilgileri güncelle'+((classId||null)!==student.classId?' · '+(student.className??'Bireysel')+' → '+className+' (geçmiş korunur)':''));
+  else queue({requestId:crypto.randomUUID(),operation:'CREATE_STUDENT',...fields(),email,temporaryPassword:password},name.trim()+' · '+SCHOOL_LEVEL_LABELS[school]+' · '+className+' için yeni hesap oluştur');
+ };
+ function generate(){const raw=crypto.getRandomValues(new Uint8Array(18));setPassword(Array.from(raw,x=>x.toString(16).padStart(2,'0')).join('')+'Aa!7');setShow(true);}
+ return <div className="rounded-xl border bg-white p-4 space-y-3">
+  <h2 className="font-semibold">{student?'Öğrenci bilgileri':'Yeni öğrenci hesabı'}</h2>
+  <p className="text-xs text-slate-500">{SCHOOL_LEVEL_LABELS[school]}</p>
+  <label className="text-sm font-medium">Ad soyad<input className={field} disabled={busy||Boolean(edit&&!edit.singleSchool)} maxLength={120} value={name} onChange={e=>setName(e.target.value)}/></label>
+  <label className="text-sm font-medium">E-posta<input type="email" className={field} disabled={busy||Boolean(student)} autoComplete="off" maxLength={254} value={email} onChange={e=>setEmail(e.target.value)}/></label>
+  {!student&&<>
+   <label className="text-sm font-medium">Geçici şifre<input className={field} disabled={busy} type={show?'text':'password'} autoComplete="new-password" maxLength={128} value={password} onChange={e=>setPassword(e.target.value)}/></label>
+   <div className="flex gap-2 flex-wrap"><button type="button" className={action} disabled={busy} onClick={generate}>Güçlü şifre üret</button><button type="button" className={action} disabled={busy} onClick={()=>setShow(v=>!v)}>{show?'Gizle':'Göster'}</button></div>
+   <p className="text-xs text-slate-500">Geçici şifreyi güvenli şekilde iletin. En az 16 karakter; büyük/küçük harf, sayı ve özel karakter. İlk girişte değiştirilecektir.</p>
+  </>}
+  <label className="text-sm font-medium">Sınıf<select className={field} disabled={busy||Boolean(edit&&!edit.canMove)} value={classId} onChange={e=>setClassId(e.target.value)}>
+   <option value="">Bireysel öğrenci (sınıfsız)</option>{student?.classId&&!classes.some(c=>c.id===student.classId)&&<option value={student.classId}>{student.className}</option>}
+   {classes.map(c=><option key={c.id} value={c.id}>{c.name}{c.academicYear?' · '+c.academicYear:''}</option>)}
+  </select></label>
+  {edit&&!edit.canMove&&<p className="text-xs text-amber-800">Aktif kurumsal öğretmen-öğrenci ilişkisini kontrol etmeden sınıf değiştirilemez.</p>}
+  <label className="text-sm font-medium">Okul numarası<input className={field} disabled={busy} maxLength={50} value={number} onChange={e=>setNumber(e.target.value)}/></label>
+  <div className="grid sm:grid-cols-2 gap-3">
+   <label className="text-sm font-medium">Öğrenci telefonu<input type="tel" className={field} disabled={busy} maxLength={40} value={phone} onChange={e=>setPhone(e.target.value)}/></label>
+   <label className="text-sm font-medium">Veli telefonu<input type="tel" className={field} disabled={busy} maxLength={40} value={parentPhone} onChange={e=>setParentPhone(e.target.value)}/></label>
+  </div>
+  <label className="text-sm font-medium">Not<textarea className={field} disabled={busy} maxLength={1000} rows={3} value={notes} onChange={e=>setNotes(e.target.value)}/></label>
+  <button type="button" className={primary} disabled={busy||!name.trim()||(!student&&(!email.trim()||!password))} onClick={submit}>{student?'Değişiklikleri kontrol et':'Öğrenciyi kontrol et'}</button>
+  {student&&edit&&(edit.singleSchool?<div className="border-t pt-3"><button type="button" disabled={busy} className="rounded border border-rose-200 text-rose-800 px-3 py-2 text-sm disabled:opacity-40" onClick={()=>queue({requestId:crypto.randomUUID(),operation:'DEACTIVATE_STUDENT',studentId:student.id,expectedVersion:edit.version},student.name+' hesabını pasifleştir. Öğrencinin girişi kapanır; sınıf, ödev ve çalışma geçmişi korunur.')}>Öğrenciyi pasifleştir</button></div>:<p className="text-xs text-amber-800">Diğer kademe ile paylaşılan hesapta ad ve pasifleştirme işlemleri kilitli.</p>)}
  </div>;
 }
 function SubjectCreator({busy,queue}:{key?:string;busy:boolean;queue:(p:unknown,label:string)=>void}){

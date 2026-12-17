@@ -81,3 +81,31 @@ describe('scoped teacher account and classes',()=>{
   expect(rpc).not.toHaveBeenCalled();
  });
 });
+
+describe('scoped student management',()=>{
+ it('uses the verified school directory and enforces student-only response shape',async()=>{
+  const studentModel={...model,kind:'STUDENTS',students:[{id:'pupil',name:'Pupil',studentNumber:null,classId:null,className:null,gradeLevel:null,edit:{email:'pupil@example.invalid',phone:null,parentPhone:null,notes:null,version:'a'.repeat(64),singleSchool:true,canMove:true}}],studentCount:1};
+  rpc.mockResolvedValueOnce({data:studentModel,error:null});
+  expect((await call('admin-school-directory',{kind:'STUDENTS'})).status).toHaveBeenCalledWith(200);
+  expect(rpc).toHaveBeenCalledExactlyOnceWith('education_admin_school_student_directory',{o:session.organizationId,a:session.id,l:H});
+ });
+ it('uses scoped mutation and hashes initial credential before sending to database',async()=>{
+  const previous=process.env.AUTH_SESSION_SECRET;process.env.AUTH_SESSION_SECRET='synthetic-test-secret';
+  try{
+   const data={requestId,operation:'CREATE_STUDENT',name:'Pupil Sample',email:'pupil@example.invalid',temporaryPassword:'Example!Strong987',classId:null,studentNumber:null,phone:null,parentPhone:null,notes:null};
+   rpc.mockResolvedValueOnce({data:{requestId,educationLevel:H,operation:data.operation,entityId:'student',changed:true,replayed:false},error:null});
+   const result=await call('admin-school-mutate',data);
+   expect(result.status).toHaveBeenCalledWith(200);
+   expect(rpc.mock.calls[0][0]).toBe('education_admin_school_student_mutate');
+   expect(rpc.mock.calls[0][1].p.temporaryPassword).toBeUndefined();
+   expect(rpc.mock.calls[0][1].p.passwordHash).toMatch(/^pbkdf2\$/);
+   expect(JSON.stringify(result.json.mock.calls)).not.toContain(data.temporaryPassword);
+  }finally{if(previous===undefined)delete process.env.AUTH_SESSION_SECRET;else process.env.AUTH_SESSION_SECRET=previous;}
+ });
+ it('blocks old student profile and password operations with preview enabled',async()=>{
+  expect((await call('supabase-student-profile-update',{studentId:'pupil',classId:'other'})).status).toHaveBeenCalledWith(403);
+  expect((await call('data-management-execute',{operation:'STUDENT_PASSWORD_RESET'})).status).toHaveBeenCalledWith(403);
+  expect((await call('data-management-execute',{operation:'STUDENT_DEACTIVATE'})).status).toHaveBeenCalledWith(403);
+  expect(rpc).not.toHaveBeenCalled();
+ });
+});

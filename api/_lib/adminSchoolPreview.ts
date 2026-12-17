@@ -16,16 +16,17 @@ export async function runAdminSchoolPreview(sessionId:string,level:SchoolLevel|n
   if(action==='admin-school-management-access'){if(level!==null||input!==undefined)throw Error();rpc='education_admin_school_access';args=common;}
   else{
    if(!level)throw Error();
-   if(action==='admin-school-directory'){rpc='education_admin_school_directory';args={...common,l:level,p_kind:parseDirectoryInput(input).kind};}
+   if(action==='admin-school-directory'){const kind=parseDirectoryInput(input).kind;rpc=kind==='STUDENTS'?'education_admin_school_student_directory':'education_admin_school_directory';args={...common,l:level,...(kind==='STUDENTS'?{}:{p_kind:kind})};}
    else{
     const parsed=parseAdminMutation(input);
-    if(parsed.operation==='CREATE_TEACHER'){
+    if(parsed.operation==='CREATE_TEACHER'||parsed.operation==='CREATE_STUDENT'){
      const {temporaryPassword,...safe}=parsed;
      const secret=process.env.AUTH_SESSION_SECRET;
      if(!secret)throw new AdminSchoolError(502);
      // Retry identity is stable, while credentials always use a fresh random PBKDF2 salt.
      const credentialFingerprint=createHmac('sha256',secret).update(JSON.stringify([actor.organizationId,actor.id,parsed.requestId,temporaryPassword])).digest('hex');
-     rpc='education_admin_school_record_mutate';args={...common,l:level,p:{...safe,passwordHash:hashPbkdf2Password(temporaryPassword),credentialFingerprint}};
+     rpc=parsed.operation==='CREATE_STUDENT'?'education_admin_school_student_mutate':'education_admin_school_record_mutate';args={...common,l:level,p:{...safe,passwordHash:hashPbkdf2Password(temporaryPassword),credentialFingerprint}};
+    }else if(parsed.operation==='UPDATE_STUDENT'||parsed.operation==='DEACTIVATE_STUDENT'){rpc='education_admin_school_student_mutate';args={...common,l:level,p:parsed};
     }else if(parsed.operation==='DEACTIVATE_TEACHER'||parsed.operation==='CREATE_CLASS'||parsed.operation==='RENAME_CLASS'){
      if((parsed.operation==='CREATE_CLASS'&&schoolLevelForGrade(parsed.gradeLevel)!==level)||(parsed.operation==='RENAME_CLASS'&&schoolLevelForGrade(parsed.expectedGradeLevel)!==level))throw Error();
      rpc='education_admin_school_record_mutate';args={...common,l:level,p:parsed};

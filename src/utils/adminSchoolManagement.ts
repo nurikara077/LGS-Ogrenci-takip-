@@ -1,7 +1,8 @@
 import {SCHOOL_LEVELS,schoolLevelForGrade,type SchoolLevel} from './schoolLevelScope.js';
 export type DirectoryKind='TEACHERS'|'CLASSES'|'STUDENTS'|'RESOURCES';
-export type SchoolClass={id:string;name:string;gradeLevel:number};
-export type SchoolStudent={id:string;name:string;studentNumber:string|null;classId:string|null;className:string|null;gradeLevel:number|null};
+export type SchoolClass={id:string;name:string;gradeLevel:number;academicYear?:string};
+export type StudentEdit={email:string;phone:string|null;parentPhone:string|null;notes:string|null;version:string;singleSchool:boolean;canMove:boolean};
+export type SchoolStudent={id:string;name:string;studentNumber:string|null;classId:string|null;className:string|null;gradeLevel:number|null;edit?:StudentEdit};
 export type SchoolSubject={id:string;name:string;code:string};
 export type SchoolResource={id:string;name:string;gradeLevel:number;subjectId:string|null;subjectName:string|null;totalPages:number|null};
 export type RelationKind='CLASS'|'PRIVATE_STUDENT'|'INSTITUTIONAL_STUDENT';
@@ -10,7 +11,12 @@ export type TeacherAccount={id:string;name:string;email:string;profileId:string|
 export type AdminDirectory={educationLevel:SchoolLevel;kind:DirectoryKind;allowedLevels:SchoolLevel[];teachers:TeacherAccount[];teacherCount:number;classes:SchoolClass[];classCount:number;students:SchoolStudent[];studentCount:number;subjects:SchoolSubject[];subjectCount:number;resources:SchoolResource[];resourceCount:number};
 type Common={requestId:string};
 type TeacherInput=Common&{teacherUserId:string;expectedProfileId:string|null;expectedBranchId:string|null};
-export type SchoolRecordMutation=(Common&{operation:'CREATE_TEACHER';name:string;email:string;temporaryPassword:string})|
+type StudentFields={name:string;classId:string|null;studentNumber:string|null;phone:string|null;parentPhone:string|null;notes:string|null};
+type StudentIdentity={studentId:string;expectedVersion:string};
+export type StudentMutation=(Common&StudentFields&{operation:'CREATE_STUDENT';email:string;temporaryPassword:string})|
+ (Common&StudentFields&StudentIdentity&{operation:'UPDATE_STUDENT'})|
+ (Common&StudentIdentity&{operation:'DEACTIVATE_STUDENT'});
+export type SchoolRecordMutation=StudentMutation|(Common&{operation:'CREATE_TEACHER';name:string;email:string;temporaryPassword:string})|
  (Common&{operation:'DEACTIVATE_TEACHER';teacherUserId:string;expectedEmail:string})|
  (Common&{operation:'CREATE_CLASS';name:string;gradeLevel:number;academicYear:string})|
  (Common&{operation:'RENAME_CLASS';classId:string;expectedName:string;expectedGradeLevel:number;name:string});
@@ -39,31 +45,52 @@ export function parseAdminDirectory(v:unknown,l:SchoolLevel,k:DirectoryKind):Adm
  const r=rec(v),allowedLevels=levelList(r.allowedLevels);
  if(r.educationLevel!==l||r.kind!==k||!allowedLevels.includes(l))return fail();
  const teacherCount=int(r.teacherCount),classCount=int(r.classCount),studentCount=int(r.studentCount),subjectCount=int(r.subjectCount),resourceCount=int(r.resourceCount);
- if((k!=='TEACHERS'&&teacherCount)||(k!=='TEACHERS'&&k!=='CLASSES'&&classCount)||(k!=='TEACHERS'&&k!=='STUDENTS'&&studentCount)||(k!=='TEACHERS'&&k!=='RESOURCES'&&subjectCount)||(k!=='RESOURCES'&&resourceCount))return fail();
+ if((k!=='TEACHERS'&&teacherCount)||(k!=='TEACHERS'&&k!=='CLASSES'&&k!=='STUDENTS'&&classCount)||(k!=='TEACHERS'&&k!=='STUDENTS'&&studentCount)||(k!=='TEACHERS'&&k!=='RESOURCES'&&subjectCount)||(k!=='RESOURCES'&&resourceCount))return fail();
  const teachers=arr(r.teachers,teacherCount,500,x=>{
   const profileId=opt(x.profileId),branchId=opt(x.branchId),assignedLevels=levelList(x.assignedLevels),assignmentCount=int(x.assignmentCount);
   if(assignedLevels.some(s=>!allowedLevels.includes(s))||(!profileId&&(branchId||assignmentCount||assignedLevels.includes(l))))return fail();
   const assignments=arr(x.assignments,assignmentCount,500,y=>({id:str(y.id),kind:relationKind(y.kind),targetId:str(y.targetId),name:str(y.name),subjectId:opt(y.subjectId),subjectName:opt(y.subjectName)}),y=>y.kind+':'+y.id);
   return {id:str(x.id),name:str(x.name),email:str(x.email),profileId,branchId,branchEditable:bool(x.branchEditable),assignedLevels,assignmentCount,assignments};
  },x=>x.id);
- const classes=arr(r.classes,classCount,500,x=>({id:str(x.id),name:str(x.name),gradeLevel:grade(x.gradeLevel,l)}),x=>x.id);
+ const classes=arr(r.classes,classCount,500,x=>({id:str(x.id),name:str(x.name),gradeLevel:grade(x.gradeLevel,l),...(k==='STUDENTS'?{academicYear:str(x.academicYear,30)}:{})}),x=>x.id);
  const students=arr(r.students,studentCount,1000,x=>{
   const classId=opt(x.classId),className=opt(x.className),gradeLevel=x.gradeLevel===null?null:grade(x.gradeLevel,l);
   if((classId===null)!==(className===null)||(classId===null)!==(gradeLevel===null))return fail();
-  return {id:str(x.id),name:str(x.name),studentNumber:opt(x.studentNumber),classId,className,gradeLevel};
+  let edit:StudentEdit|undefined;
+  if(k==='STUDENTS'){
+   const e=rec(x.edit),version=str(e.version,64);if(!/^[0-9a-f]{64}$/.test(version))return fail();
+   edit={email:str(e.email,254),phone:opt(e.phone),parentPhone:opt(e.parentPhone),notes:opt(e.notes),version,singleSchool:bool(e.singleSchool),canMove:bool(e.canMove)};
+  }
+  return {id:str(x.id),name:str(x.name),studentNumber:opt(x.studentNumber),classId,className,gradeLevel,...(edit?{edit}:{})};
  },x=>x.id);
  const subjects=arr(r.subjects,subjectCount,500,x=>({id:str(x.id),name:str(x.name),code:typeof x.code==='string'&&x.code.length<=1000?x.code:fail()}),x=>x.id);
  const resources=arr(r.resources,resourceCount,1000,x=>({id:str(x.id),name:str(x.name),gradeLevel:grade(x.gradeLevel,l),subjectId:opt(x.subjectId),subjectName:opt(x.subjectName),totalPages:x.totalPages===null?null:int(x.totalPages)}),x=>x.id);
  return {educationLevel:l,kind:k,allowedLevels,teachers,teacherCount,classes,classCount,students,studentCount,subjects,subjectCount,resources,resourceCount};
 }
+function optionalField(v:unknown,max:number):string|null{
+ if(v===null)return null;if(typeof v!=='string'||v.length>max)return fail();return v.trim()||null;
+}
+function parseStudentFields(r:Record<string,unknown>):StudentFields{
+ const name=str(r.name,120).trim();if(name.length<2)return fail();
+ return {name,classId:r.classId===null?null:str(r.classId),studentNumber:optionalField(r.studentNumber,50),phone:optionalField(r.phone,40),parentPhone:optionalField(r.parentPhone,40),notes:optionalField(r.notes,1000)};
+}
 export function parseAdminMutation(v:unknown):AdminSchoolMutation{
  const r=rec(v),requestId=str(r.requestId,36).toLowerCase(),operation=r.operation;
  if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(requestId))return fail();
- if(operation==='CREATE_TEACHER'){
-  keys(r,['requestId','operation','name','email','temporaryPassword']);
+ if(operation==='CREATE_TEACHER'||operation==='CREATE_STUDENT'){
+  const profileKeys=['classId','studentNumber','phone','parentPhone','notes'];
+  keys(r,['requestId','operation','name','email','temporaryPassword',...(operation==='CREATE_STUDENT'?profileKeys:[])]);
   const name=str(r.name,120).trim(),email=str(r.email,254).trim().toLowerCase(),temporaryPassword=str(r.temporaryPassword,128);
   if(name.length<2||!(/^[a-z0-9._%+\-]+@[a-z0-9.\-]+\.[a-z]{2,}$/).test(email)||temporaryPassword.length<16||!/[A-Z]/.test(temporaryPassword)||!/[a-z]/.test(temporaryPassword)||!/[0-9]/.test(temporaryPassword)||!/[!@#$%^&*_.+-]/.test(temporaryPassword)||/\s/.test(temporaryPassword))return fail();
+  if(operation==='CREATE_STUDENT')return {requestId,operation,email,temporaryPassword,...parseStudentFields(r)};
   return {requestId,operation,name,email,temporaryPassword};
+ }
+ if(operation==='UPDATE_STUDENT'||operation==='DEACTIVATE_STUDENT'){
+  const base=['requestId','operation','studentId','expectedVersion'];
+  const expectedVersion=str(r.expectedVersion,64);if(!/^[0-9a-f]{64}$/.test(expectedVersion))return fail();
+  const identity={requestId,studentId:str(r.studentId),expectedVersion};
+  if(operation==='DEACTIVATE_STUDENT'){keys(r,base);return {...identity,operation};}
+  keys(r,[...base,'name','classId','studentNumber','phone','parentPhone','notes']);return {...identity,operation,...parseStudentFields(r)};
  }
  if(operation==='DEACTIVATE_TEACHER'){keys(r,['requestId','operation','teacherUserId','expectedEmail']);return {requestId,operation,teacherUserId:str(r.teacherUserId),expectedEmail:str(r.expectedEmail,254)};}
  if(operation==='CREATE_CLASS'){
