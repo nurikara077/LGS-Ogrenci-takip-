@@ -1,3 +1,4 @@
+import {runAdminSchoolPreview} from './_lib/adminSchoolPreview.js';
 import {isTeacherPortalPreviewEnabled} from './_lib/teacherPortalPreview.js';
 import {verifiedPortalSessionUserId} from './_lib/portalSession.js';
 import {requireSupabaseActor, withSupabaseActorRequest, SupabaseActorAuthenticationError} from './_lib/supabaseActor.js';
@@ -59,9 +60,12 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     if (!sessionId) return res.status(401).json({success: false, error: 'Oturum açmanız gerekiyor.'});
     return await withSupabaseActorRequest(async () => {
       // In opt-in staging, a teacher may only use the scoped /api/data exam result route.
-      if (isTeacherPortalPreviewEnabled() && !(req.method==='GET' && req.query?.action==='status') &&
-          ['TEACHER','STUDENT'].includes((await requireSupabaseActor(sessionId)).role)) {
-        return res.status(403).json({success:false,error:'Kademe sınav panelini kullanın.'});
+      if (isTeacherPortalPreviewEnabled() && !(req.method==='GET' && req.query?.action==='status')) {
+        const actor=await requireSupabaseActor(sessionId);
+        if(actor.role!=='ADMIN')return res.status(403).json({success:false,error:'Kademe sınav panelini kullanın.'});
+        // Legacy PDF/Excel is a middle-school-only workflow in the opt-in environment.
+        const access=await runAdminSchoolPreview(sessionId,null,'admin-school-management-access',undefined);
+        if(!('allowedLevels' in access)||!access.allowedLevels.includes('MIDDLE_SCHOOL'))return res.status(403).json({success:false,error:'Ortaokul sınav yetkisi gerekli.'});
       }
       if (req.method === 'GET') {
         if (req.query?.action === 'status') {

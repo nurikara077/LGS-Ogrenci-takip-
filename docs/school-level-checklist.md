@@ -13,7 +13,7 @@ Tek kurum, tek yönetici paneli, tek öğretmen e-posta hesabı. Okul kademesi s
 | 6 | Kaynak kütüphanesi | Yetkili kitap, konu/test kataloğu, sınıf/bireysel atama ve ilerleme; admin katalog yazma | Öğretmen kütüphanesi hazır (staging); admin kitap/ünite/konu/test taslağı, yayımlama, sınıf/öğrenci/öğretmen atamaları staging hazır; 100 satırlık atomik kitap/ünite/konu/test CSV ve Excel yapıştırma içe aktarma hazır; yayımlanmış katalog düzeltme/arşiv açık |
 | 7 | Haftalık plan | Mevcut ödev akışından Pazartesi–Pazar takvimi, öğrenci ve hafta seçimi | Staging hazır |
 | 8 | Çalışma kayıtları | Yetkili öğrenci/ders/kitap, aktif çalışma/test sonuçları ve geçmiş | Öğretmen okuma hazır; öğrenci teslimi açık |
-| 9 | Raporlar ve öğrenci ayrıntısı | Tutarlı tarih, soru, süre, ödev, sınav istatistikleri | Çalışma/ödev ve bireysel sınav sonucu hazır; toplu sınav analizi açık |
+| 9 | Raporlar ve öğrenci ayrıntısı | Tutarlı tarih, soru, süre, ödev, sınav istatistikleri | Çalışma/ödev ve bireysel sınav sonucu hazır; kademe/rol/sınıf/tarih/tür bazlı sınav analizi, öğrenci gelişimi, sınıf ve ders ortalamaları, Excel ve yazdır/PDF hazır (staging); gerçek tarayıcı kabulü açık |
 | 10 | Sınav | LGS ve YKS TYT/AYT/YDT ayrı formatlar, sonuç içe aktarma, net/puan, roller | Öğretmen sonucu ve yönetici lise manuel/Excel satırları ve CSV/TSV dosya girişi hazır; PDF/XLSX otomatik dosya, düzeltme ve puan/sıralama açık |
 | 11 | Sayaçlar | Resmî LGS/YKS tarihleri | Öğretmen önizlemesi hazır; öğrenci paneli açık |
 | 12 | Bildirimler | Hesap ve kademe kapsamı; okundu, yeni ödev/onay, duyurular | Öğretmen paneli, yönetici duyurusu ve öğrenci okuma API hazır; öğrenci teslim/çalışma ve eski bildirim eşleme açık |

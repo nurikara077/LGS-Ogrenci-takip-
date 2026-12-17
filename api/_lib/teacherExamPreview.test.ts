@@ -40,3 +40,14 @@ describe('school exam preview endpoints',()=>{
   rpc.mockResolvedValueOnce({data:{...snapshot,studentId:'other'},error:null});expect((await call('teacher-school-exam-preview',{studentId:'s1'})).status).toHaveBeenCalledWith(502);
  });
 });
+
+it('loads only role- and level-scoped report data; refuses student and cross-type requests',async()=>{
+ const filter={examType:'AYT',from:'2026-11-01',to:'2026-12-31',classId:null,privateOnly:false};
+ const data={educationLevel:H,filter,classCount:0,classes:[],cohortCount:0,resultCount:0,rows:[]};
+ actor.mockResolvedValueOnce({...session,role:'STUDENT'});expect((await call('school-exam-analytics',filter)).status).toHaveBeenCalledWith(403);
+ expect((await call('school-exam-analytics',filter,M)).status).toHaveBeenCalledWith(400);
+ expect(rpc).not.toHaveBeenCalled();
+ rpc.mockResolvedValueOnce({data,error:null});expect((await call('school-exam-analytics',filter)).status).toHaveBeenCalledWith(200);
+ expect(rpc).toHaveBeenCalledExactlyOnceWith('education_school_exam_analytics',{o:session.organizationId,a:session.id,l:H,p:filter});
+ actor.mockResolvedValueOnce({...session,role:'ADMIN'});rpc.mockResolvedValueOnce({data,error:null});expect((await call('school-exam-analytics',filter)).status).toHaveBeenCalledWith(200);
+});

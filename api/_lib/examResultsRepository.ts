@@ -1,3 +1,4 @@
+import {isTeacherPortalPreviewEnabled} from './teacherPortalPreview.js';
 import {createHash, createHmac, randomUUID, timingSafeEqual} from 'node:crypto';
 import type {
   ExamResultRankings,
@@ -33,6 +34,15 @@ import {
 export {ExamResultsRequestError} from './examResultsErrors.js';
 export {isExamResultsFeatureEnabled} from './examResultsFeatureFlag.js';
 
+// The legacy LGS workflow is scoped only when the new school portal is enabled.
+function middleSchoolOnly<T extends {eq:(column:string,value:string)=>T}>(query:T):T {
+ return isTeacherPortalPreviewEnabled()?query.eq('education_level','MIDDLE_SCHOOL'):query;
+}
+async function requireMiddleSchoolRecord(table:'exam_result_imports'|'exam_result_import_rows',organizationId:string,id:string){
+ if(!isTeacherPortalPreviewEnabled())return;
+ const {data,error}=await getSupabaseServerClient().from(table).select('id').eq('organization_id',organizationId).eq('education_level','MIDDLE_SCHOOL').eq('id',id).maybeSingle();
+ if(error||!data||data.id!==id)throw new ExamResultsRequestError('Ortaokul sınav kaydı bulunamadı.',404);
+}
 const STORAGE_BUCKET = 'exam-result-pdfs';
 const MAX_PDF_BYTES = 20 * 1024 * 1024;
 const MAX_EXCEL_ROWS = 1000;
@@ -45,9 +55,9 @@ const REVIEW_ROW_COLUMNS_EXTENDED = `${REVIEW_ROW_COLUMNS_BASE},corrected_by,cor
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 async function ensureManualCorrectionSchemaAvailable(): Promise<void> {
   const client = getSupabaseServerClient();
-  const {error} = await client
+  const {error} = await middleSchoolOnly(client
     .from('exam_result_import_rows')
-    .select('id,manual_correction,corrected_by,corrected_at')
+    .select('id,manual_correction,corrected_by,corrected_at'))
     .limit(1);
   if (isMissingColumnError(error)) {
     throw new ExamResultsRequestError(
@@ -776,9 +786,9 @@ async function activeStudentForOrganization(
   organizationId: string,
   studentId: string,
 ): Promise<string | undefined> {
-  const {data, error} = await getSupabaseServerClient()
+  const {data, error} = await middleSchoolOnly(getSupabaseServerClient()
     .from('students')
-    .select('id,organization_id,is_active,class_id')
+    .select('id,organization_id,is_active,class_id'))
     .eq('id', studentId)
     .eq('organization_id', organizationId)
     .eq('is_active', true)
@@ -792,9 +802,9 @@ async function activeStudentForOrganization(
 }
 
 async function activeStudentForActor(actor: SupabaseActor): Promise<string | undefined> {
-  const {data, error} = await getSupabaseServerClient()
+  const {data, error} = await middleSchoolOnly(getSupabaseServerClient()
     .from('students')
-    .select('id,organization_id,user_id,is_active')
+    .select('id,organization_id,user_id,is_active'))
     .eq('user_id', actor.id)
     .eq('organization_id', actor.organizationId)
     .eq('is_active', true)
@@ -870,9 +880,9 @@ async function activeOrganizationStudents(
   organizationId: string,
 ): Promise<ExamStudentMatchCandidate[]> {
   const supabase = getSupabaseServerClient();
-  const {data: profiles, error: profileError} = await supabase
+  const {data: profiles, error: profileError} = await middleSchoolOnly(supabase
     .from('students')
-    .select('id,organization_id,user_id,student_number,is_active')
+    .select('id,organization_id,user_id,student_number,is_active'))
     .eq('organization_id', organizationId)
     .eq('is_active', true);
   if (profileError || !Array.isArray(profiles)) throw new Error('Exam result student directory lookup failed.');
@@ -921,9 +931,9 @@ async function activeOrganizationStudents(
 }
 
 async function activeOrganizationSubjects(organizationId: string): Promise<ExamPdfSubject[]> {
-  const {data, error} = await getSupabaseServerClient()
+  const {data, error} = await middleSchoolOnly(getSupabaseServerClient()
     .from('subjects')
-    .select('id,organization_id,name,code,is_active')
+    .select('id,organization_id,name,code,is_active'))
     .eq('organization_id', organizationId)
     .eq('is_active', true);
   if (error || !Array.isArray(data)) throw new Error('Exam result subject lookup failed.');
@@ -1431,9 +1441,9 @@ export async function listExamResultImports(
   const imports: Array<ExamResultImportMetadata & {uploadedAt: string}> = [];
 
   for (let offset = 0; ; offset += 500) {
-    const {data, error} = await getSupabaseServerClient()
+    const {data, error} = await middleSchoolOnly(getSupabaseServerClient()
       .from('exam_result_imports')
-      .select('id,organization_id,title,exam_date,created_at')
+      .select('id,organization_id,title,exam_date,created_at'))
       .eq('organization_id', actor.organizationId)
       .order('exam_date', {ascending: false})
       .order('created_at', {ascending: false})
@@ -1468,9 +1478,9 @@ export async function listExamResultImports(
   for (let importOffset = 0; importOffset < importIds.length; importOffset += 500) {
     const batch = importIds.slice(importOffset, importOffset + 500);
     for (let offset = 0; ; offset += 1000) {
-      const {data, error} = await getSupabaseServerClient()
+      const {data, error} = await middleSchoolOnly(getSupabaseServerClient()
         .from('student_exam_results')
-        .select('import_id,organization_id')
+        .select('import_id,organization_id'))
         .eq('organization_id', actor.organizationId)
         .in('import_id', batch)
         .range(offset, offset + 999);
@@ -1508,6 +1518,7 @@ export async function updateExamResultImportMetadata(
   }
   const title = requiredText(input.title, 'Deneme adı', 120);
   const examDate = parseExamDate(input.examDate);
+  await requireMiddleSchoolRecord('exam_result_imports',actor.organizationId,importId);
   const {data, error} = await getSupabaseServerClient().rpc('update_exam_result_import_metadata', {
     p_import_id: importId,
     p_organization_id: actor.organizationId,
@@ -1567,9 +1578,9 @@ export async function listStudentExamResults(
   let data: unknown;
   try {
     data = await selectWithColumnFallback(
-      (columns) => getSupabaseServerClient()
+      (columns) => middleSchoolOnly(getSupabaseServerClient()
         .from('student_exam_results')
-        .select(columns)
+        .select(columns))
         .eq('organization_id', actor.organizationId)
         .eq('student_id', studentId)
         .order('exam_date', {ascending: false})
@@ -1615,9 +1626,9 @@ export async function getStudentExamResultRankings(
   let resultRows: unknown;
   try {
     resultRows = await selectWithColumnFallback(
-      (columns) => supabase
+      (columns) => middleSchoolOnly(supabase
         .from('student_exam_results')
-        .select(columns)
+        .select(columns))
         .eq('organization_id', actor.organizationId)
         .eq('import_id', importId)
         .limit(1000),
@@ -1644,9 +1655,9 @@ export async function getStudentExamResultRankings(
   }
 
   const studentIds = [...new Set(cohort.map((member) => member.studentId))];
-  const {data: profiles, error: profileError} = await supabase
+  const {data: profiles, error: profileError} = await middleSchoolOnly(supabase
     .from('students')
-    .select('id,class_id')
+    .select('id,class_id'))
     .eq('organization_id', actor.organizationId)
     .in('id', studentIds);
   if (profileError) throw new Error('Exam result ranking student lookup failed.');
@@ -2332,9 +2343,9 @@ export async function listExamResultReviewRows(sessionUserId: string): Promise<E
   let data: unknown;
   try {
     data = await selectWithColumnFallback(
-      (columns) => getSupabaseServerClient()
+      (columns) => middleSchoolOnly(getSupabaseServerClient()
         .from('exam_result_import_rows')
-        .select(columns)
+        .select(columns))
         .eq('organization_id', actor.organizationId)
         .eq('status', 'NEEDS_REVIEW')
         .order('created_at', {ascending: true})
@@ -2362,6 +2373,7 @@ export async function approveExamResultImportRow(
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(pendingRowId)) {
     throw new ExamResultsRequestError('Sonuç satırı geçerli değil.', 400);
   }
+  await requireMiddleSchoolRecord('exam_result_import_rows',actor.organizationId,pendingRowId);
   await activeStudentForOrganization(actor.organizationId, selectedStudentId);
   const {data: resultId, error} = await getSupabaseServerClient()
     .rpc('approve_exam_result_import_row', {
@@ -2383,9 +2395,9 @@ export async function approveExamResultImportRow(
   let data: unknown;
   try {
     data = await selectWithColumnFallback(
-      (columns) => getSupabaseServerClient()
+      (columns) => middleSchoolOnly(getSupabaseServerClient()
         .from('student_exam_results')
-        .select(columns)
+        .select(columns))
         .eq('organization_id', actor.organizationId)
         .eq('student_id', selectedStudentId)
         .eq('id', resultId)
@@ -2400,3 +2412,4 @@ export async function approveExamResultImportRow(
   if (!data) throw new Error('Approved exam result lookup failed.');
   return mapExamResult(data, actor.organizationId, selectedStudentId);
 }
+

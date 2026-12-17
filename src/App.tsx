@@ -1,3 +1,4 @@
+import {AdminSchoolExamWorkspace} from './components/admin/AdminSchoolExamWorkspace';
 import {StudentSchoolPortal} from './components/student/StudentSchoolPortal';
 import {AdminSchoolWorkspace} from './components/admin/AdminSchoolWorkspace';
 import type {SchoolLevel} from './utils/schoolLevelScope';
@@ -339,7 +340,7 @@ function MainAppContent() {
         )}
 
         {activeTab === 'admin-exam-results' && currentUser.role === 'INSTITUTE_ADMIN' && examResultsEnabled === true && (
-          <AdminExamResultsView />
+          adminSchoolPortalPreview ? <AdminSchoolExamWorkspace key={currentUser.id} preferredLevel={adminSchoolLevel} onLevelChange={setAdminSchoolLevel}/> : <AdminExamResultsView />
         )}
 
         {activeTab === 'admin-resources' && (

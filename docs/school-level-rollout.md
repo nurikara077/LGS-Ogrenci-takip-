@@ -157,3 +157,9 @@ Veritabanında hiçbir yazma veya migration yapılmadı.
 - Yönetici Kaynaklar panelinde kitaplar, seçili kitapta üniteler/konular/testler (aynı seçili konu) için UTF-8 CSV/TSV veya Excel yapıştırma, önizleme ve onay. Yayımlamak için her testte doğrulama kaynağı gereklidir.
 - Lise sonuçlarında CSV/TSV dosyası; sınav türü, tarih, ad, öğrenci numarası + adı ve doğru/yanlış sütunları doğrulanır. Ortaokul mevcut Excel/PDF akışı korunur. Doğrudan lise XLSX/PDF ve yayınlanmış katalog düzeltmesi hâlâ açık.
 - SQL prova: `tests/sql/teacher-school-access/admin-resource-import.sql`. Yeni işlevin canlıya aktarımı yapılmaz.
+
+### Sınav analizleri ve raporlama (staging)
+- `school_exam_analytics.sql` sadece aktif yönetici kademe yetkisi veya öğretmenin atanmış öğrencileri için okuma yapar. Aktif güncel sınıf üyeliği, 366 güne kadar tarih aralığı, LGS/TYT/AYT/YDT ayrı ayrı; 2.000 kayıttan büyük aralıklar için eksik hesap yerine daraltma istenir.
+- Aynı sınav türü ve aynı ders/test soru sayısı kombinasyonu karşılaştırılır; AYT girilmeyen testler sıfır sayılmaz. Ortalama kayıt başına, tarih grafiği günlük ortalama, geçmiş sınıf yerine güncel sınıf; geçersiz/belirsiz sonuçlar dışlanıp sayılır. Resmî puan veya sıralama hesaplanmaz.
+- Yönetici kademe seçip analiz/sonuç girişi; öğretmen sınıf/ders analizi ve öğrenci gelişimi; öğrenci kendi gelişim grafiği. Excel (XLSX), yazdır/PDF ile seçili grup raporu. Eski LGS PDF/Excel akışı opt-in ortamında yalnız ortaokul yetkili yönetici ve ortaokul kayıtlarına sınırlandı; üretim yolu değişmedi.
+- SQL sentetik prova: `tests/sql/teacher-school-access/exam-analytics.sql`. Canlıya alma ve gerçek tarayıcı kabulü açık.
