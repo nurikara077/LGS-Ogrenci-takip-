@@ -116,3 +116,37 @@ describe('homework control, edits and soft deletion',()=>{
   expect(locked.status).toHaveBeenCalledWith(409);expect(JSON.stringify(locked.json.mock.calls)).not.toContain('secret');
  });
 });
+
+describe('advanced homework package endpoints',()=>{
+ const target={recipientType:'CLASS',recipientId:'class',teacherId:'teacher',subjectId:'subject'};
+ const request={target,studentIds:['s1','s2'],requestId:input.requestId,title:'Weekly',taskDate:input.taskDate,dueDate:input.dueDate,parts:[{kind:'PAGE',resourceId:'book',startPage:1,endPage:5},{kind:'QUESTIONS',amount:20}]};
+ const result={educationLevel:H,requestId:input.requestId,studentCount:2,partCount:2,createdCount:4,replayed:false};
+ const approval={packageId:input.requestId,studentId:'s1'};
+ it('validates creation and routes through the authenticated scope',async()=>{
+  preview.mockReturnValueOnce(false);
+  expect((await call('teacher-school-package-create',request)).status).toHaveBeenCalledWith(404);
+  actor.mockResolvedValueOnce({...session,role:'STUDENT'});
+  expect((await call('teacher-school-package-create',request)).status).toHaveBeenCalledWith(403);
+  expect((await call('teacher-school-package-create',{...request,organizationId:'forged'})).status).toHaveBeenCalledWith(400);
+  expect(rpc).not.toHaveBeenCalled();
+  rpc.mockResolvedValueOnce({data:result,error:null});
+  expect((await call('teacher-school-package-create',request)).status).toHaveBeenCalledWith(200);
+  expect(rpc).toHaveBeenCalledExactlyOnceWith('education_teacher_homework_package_create',{o:session.organizationId,a:session.id,l:H,p:request});
+ });
+ it('does not acknowledge partial or cross-school creation',async()=>{
+  rpc.mockResolvedValueOnce({data:{...result,createdCount:3},error:null});
+  expect((await call('teacher-school-package-create',request)).status).toHaveBeenCalledWith(502);
+  rpc.mockResolvedValueOnce({data:{...result,educationLevel:'MIDDLE_SCHOOL'},error:null});
+  expect((await call('teacher-school-package-create',request)).status).toHaveBeenCalledWith(502);
+ });
+ it('approves scoped packages and rejects incomplete, wrong student and malformed results',async()=>{
+  expect((await call('teacher-school-package-approve',{...approval,taskIds:['forged']})).status).toHaveBeenCalledWith(400);
+  rpc.mockResolvedValueOnce({data:{educationLevel:H,...approval,partCount:2,approvedCount:2},error:null});
+  expect((await call('teacher-school-package-approve',approval)).status).toHaveBeenCalledWith(200);
+  expect(rpc).toHaveBeenCalledExactlyOnceWith('education_teacher_homework_package_approve',{o:session.organizationId,a:session.id,l:H,p:approval});
+  rpc.mockResolvedValueOnce({data:null,error:{code:'PT409',message:'private'}});
+  expect((await call('teacher-school-package-approve',approval)).status).toHaveBeenCalledWith(409);
+  rpc.mockResolvedValueOnce({data:{educationLevel:H,...approval,studentId:'other',partCount:2,approvedCount:2},error:null});
+  expect((await call('teacher-school-package-approve',approval)).status).toHaveBeenCalledWith(502);
+ });
+});

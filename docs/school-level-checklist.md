@@ -9,7 +9,7 @@ Tek kurum, tek yönetici paneli, tek öğretmen e-posta hesabı. Okul kademesi s
 | 2 | Otomatik erişim | Tek/çift/atamasız, iptal, bireysel öğrenci | Staging hazır |
 | 3 | Üst menü geçişi | Tek kademe sabit ad, ikili başlangıç ortaokul, temiz kapsam | Staging hazır |
 | 4 | Öğrenci/sınıf listesi ve detay | Aktif atama, filtreler, öğrenci ayrıntısı | Liste, çalışma ayrıntısı ve sınav sonucu hazır; kişisel profil açık |
-| 5 | Ödev yönetimi | Bireysel, sınıf, alt grup, kitap/test, onay, kilit ve geçmiş | Temel hazır; karma/çoklu sayfa/konu/yüzde açık |
+| 5 | Ödev yönetimi | Bireysel, sınıf, alt grup, kitap/test, onay, kilit ve geçmiş | Temel ve 1–10 parçalı atomik karma paket (çoklu sayfa, konu, test, soru, süre, serbest görev), öğrenci bazlı parça/paket yüzdesi, parça teslimi ve tüm paket onayı staging hazır; paket düzeltme/silme, eski yüzde hedefi eşleme ve gerçek tarayıcı kabulü açık |
 | 6 | Kaynak kütüphanesi | Yetkili kitap, konu/test kataloğu, sınıf/bireysel atama ve ilerleme; admin katalog yazma | Öğretmen kütüphanesi hazır (staging); admin kitap/ünite/konu/test taslağı, yayımlama, sınıf/öğrenci/öğretmen atamaları staging hazır; 100 satırlık atomik kitap/ünite/konu/test CSV ve Excel yapıştırma içe aktarma hazır; kitap ve test arşiv/geri açma, ünite ad/kod düzeltme ve boş ünite arşivi, konu ad ve kullanılmamış yapı düzeltmesi, kullanılmamış yayımlanmış test düzeltmesi staging hazır; bağımsız konu arşivi ve kullanılan testin yeni baskı sürümü açık |
 | 7 | Haftalık plan | Mevcut ödev akışından Pazartesi–Pazar takvimi, öğrenci ve hafta seçimi | Staging hazır |
 | 8 | Çalışma kayıtları | Yetkili öğrenci/ders/kitap, aktif çalışma/test sonuçları ve geçmiş | Öğretmen okuma hazır; öğrenci teslimi açık |

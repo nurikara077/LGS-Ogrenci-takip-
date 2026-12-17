@@ -1,3 +1,4 @@
+import {parseHomeworkPackages,type HomeworkPackageList} from './homeworkPackage.js';
 import {isSchoolLevel} from './teacherSchoolPortal.js';
 import type {SchoolLevel} from './schoolLevelScope.js';
 
@@ -12,7 +13,7 @@ export type HomeworkRow = {
 };
 export type HomeworkSnapshot = {
   educationLevel:SchoolLevel;taskCount:number;activeCount:number;overdueCount:number;pendingCount:number;
-  targetCount:number;tasks:HomeworkRow[];targets:HomeworkTarget[];
+  targetCount:number;tasks:HomeworkRow[];targets:HomeworkTarget[];packageCount?:HomeworkPackageList['packageCount'];packages?:HomeworkPackageList['packages'];
 };
 export type CreateHomeworkInput = {
   requestId:string;studentId:string;teacherId:string;subjectId:string;taskType:SimpleHomeworkType;
@@ -64,7 +65,7 @@ export function parseHomeworkSnapshot(raw:unknown,level:SchoolLevel):HomeworkSna
   }),t=>t.id);
   const targets=unique(r.targets.map(raw=>{const t=record(raw);return {studentId:text(t.studentId),studentName:text(t.studentName),
     teacherId:text(t.teacherId),subjectId:text(t.subjectId),subjectName:text(t.subjectName)};}),t=>JSON.stringify([t.studentId,t.teacherId,t.subjectId]));
-  return {educationLevel:level,taskCount,activeCount,overdueCount,pendingCount,targetCount,tasks,targets};
+  return {educationLevel:level,taskCount,activeCount,overdueCount,pendingCount,targetCount,tasks,targets,...(r.packages===undefined&&r.packageCount===undefined?{}:parseHomeworkPackages(r))};
 }
 export function parseCreateHomeworkInput(raw:unknown):CreateHomeworkInput{
   const r=record(raw);

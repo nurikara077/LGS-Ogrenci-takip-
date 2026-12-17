@@ -4,7 +4,8 @@ export type AssignmentTarget={recipientType:'STUDENT'|'CLASS';recipientId:string
 export type AssignmentChoice=AssignmentTarget&{name:string;subjectName:string};
 export type AssignmentBook={id:string;name:string;startPage:number|null;endPage:number|null};
 export type AssignmentTest={id:string;topicName:string;number:number;questions:number;revision:number};
-export type AssignmentOptions={educationLevel:SchoolLevel;recipients:{id:string;name:string}[];books:AssignmentBook[];tests:AssignmentTest[]};
+export type AssignmentTopic={id:string;name:string;startPage:number;endPage:number};
+export type AssignmentOptions={educationLevel:SchoolLevel;recipients:{id:string;name:string}[];books:AssignmentBook[];tests:AssignmentTest[];topics?:AssignmentTopic[]};
 export type AssignmentKind='FREE_TASK'|'QUESTION_TARGET'|'DURATION_TARGET'|'PAGE_TARGET'|'TEST_TARGET';
 export type AssignmentInput={target:AssignmentTarget;studentIds:string[];selectionMode?:'ALL'|'SELECTED';requestId:string;resourceId:string|null;taskType:AssignmentKind;
  title:string|null;taskDate:string;dueDate:string;targetQuestions:number|null;targetMinutes:number|null;startPage:number|null;endPage:number|null;
@@ -41,8 +42,9 @@ export function parseAssignmentOptions(v:unknown,level:SchoolLevel,target:Assign
  if(!recipients.length||(target.recipientType==='STUDENT'&&(recipients.length!==1||recipients[0].id!==target.recipientId)))return fail();
  const books=array(r.books,500,x=>{const t=object(x);return {id:str(t.id),name:str(t.name),startPage:nullableInt(t.startPage),endPage:nullableInt(t.endPage)};},t=>t.id);
  const tests=array(r.tests,2000,x=>{const t=object(x);return {id:uuid(t.id),topicName:str(t.topicName),number:int(t.number),questions:int(t.questions),revision:int(t.revision)};},t=>t.id);
+ const topics=r.topics===undefined?undefined:array(r.topics,1000,x=>{const t=object(x),startPage=int(t.startPage),endPage=int(t.endPage);const book=books.find(b=>b.id===resourceId);if(!book||book.startPage===null||book.endPage===null||startPage<book.startPage||endPage>book.endPage||endPage<startPage)return fail();return {id:str(t.id),name:str(t.name),startPage,endPage};},t=>t.id);
  if((resourceId===null&&tests.length)||(resourceId!==null&&!books.some(b=>b.id===resourceId)))return fail();
- return {educationLevel:level,recipients,books,tests};
+ return {educationLevel:level,recipients,books,tests,...(topics===undefined?{}:{topics})};
 }
 export function parseAssignmentInput(v:unknown):AssignmentInput{
  const r=object(v);keys(r,['target','studentIds','requestId','resourceId','taskType','title','taskDate','dueDate','targetQuestions','targetMinutes','startPage','endPage','testSelections',...(Object.hasOwn(r,'selectionMode')?['selectionMode']:[])]);

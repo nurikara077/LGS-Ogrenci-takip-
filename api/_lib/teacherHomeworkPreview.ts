@@ -1,3 +1,4 @@
+import {parseHomeworkPackageInput,parseHomeworkPackageResult,parsePackageApproval,parsePackageApprovalResult} from '../../src/utils/homeworkPackage.js';
 import {getSupabaseServerClient} from './supabase.js';
 import {requireSupabaseActor,SupabaseActorAuthenticationError} from './supabaseActor.js';
 import {parseHomeworkSnapshot,parseCreateHomeworkInput,parseApprovalInput,parseHomeworkMutation} from '../../src/utils/teacherSchoolHomework.js';
@@ -8,7 +9,7 @@ import type {SchoolLevel} from '../../src/utils/schoolLevelScope.js';
 export class TeacherHomeworkPreviewError extends Error{
   constructor(readonly status:400|403|409|502){super('Homework preview operation failed.');}
 }
-export const HOMEWORK_PREVIEW_ACTIONS = ['teacher-school-homework-preview','teacher-school-homework-create','teacher-school-homework-approval','teacher-school-assignment-options','teacher-school-assignment-create','teacher-school-homework-management','teacher-school-homework-manage'] as const;
+export const HOMEWORK_PREVIEW_ACTIONS = ['teacher-school-homework-preview','teacher-school-homework-create','teacher-school-homework-approval','teacher-school-assignment-options','teacher-school-assignment-create','teacher-school-homework-management','teacher-school-homework-manage','teacher-school-package-create','teacher-school-package-approve'] as const;
 export type HomeworkPreviewAction = typeof HOMEWORK_PREVIEW_ACTIONS[number];
 export function isHomeworkPreviewAction(x:unknown):x is HomeworkPreviewAction{return HOMEWORK_PREVIEW_ACTIONS.some(a=>a===x);}
 export async function runTeacherHomeworkPreview(sessionUserId:string,level:SchoolLevel,action:HomeworkPreviewAction,input?:unknown) {
@@ -19,6 +20,13 @@ export async function runTeacherHomeworkPreview(sessionUserId:string,level:Schoo
   let params:Record<string,unknown>=args;
   let expectedId:string;
   let expectedVerification:'PENDING'|'VERIFIED'|undefined;
+  if(action==='teacher-school-package-create'||action==='teacher-school-package-approve'){
+    const creating=action==='teacher-school-package-create';
+    let payload;try{payload=creating?parseHomeworkPackageInput(input):parsePackageApproval(input);}catch{throw new TeacherHomeworkPreviewError(400);}
+    const {data,error}=await getSupabaseServerClient().rpc(creating?'education_teacher_homework_package_create':'education_teacher_homework_package_approve',{o:args.p_org,a:args.p_actor,l:level,p:payload});
+    if(error)throw new TeacherHomeworkPreviewError(error.code==='42501'?403:['PT409','23505'].includes(error.code)||String(error.message).includes('TASK_ASSIGNMENT_DUPLICATE')?409:['22023','22P02','22007','22008'].includes(error.code)?400:502);
+    try{return creating?parseHomeworkPackageResult(data,level,parseHomeworkPackageInput(input)):parsePackageApprovalResult(data,level,parsePackageApproval(input));}catch{throw new TeacherHomeworkPreviewError(502);}
+  }
   if(action==='teacher-school-homework-management'||action==='teacher-school-homework-manage'){
     const reading=action==='teacher-school-homework-management';
     let payload;

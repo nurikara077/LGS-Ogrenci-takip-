@@ -1,3 +1,4 @@
+import {parseHomeworkPackages,type HomeworkPackageList} from './homeworkPackage.js';
 import type {SchoolLevel} from './schoolLevelScope.js';
 import {isSchoolLevel} from './teacherSchoolPortal.js';
 import {parseExamSnapshot,type ExamSnapshot} from './teacherSchoolExams.js';
@@ -16,7 +17,7 @@ export type StudentTaskTest={id:string;label:string;questions:number;revision:nu
 export type StudentPortalTask={id:string;title:string|null;subjectName:string;resourceName:string|null;kind:string;taskDate:string;dueDate:string;status:string;verificationStatus:string;completed:boolean;canSubmit:boolean;startPage:number|null;endPage:number|null;targetQuestions:number|null;targetMinutes:number|null;tests:StudentTaskTest[]};
 export type StudentPortalBook={id:string;name:string;subjectName:string;startPage:number;endPage:number;completedPages:number;tests:{id:string;topic:string;number:number;questions:number;completed:boolean}[]};
 export type StudentPortalStudy={id:string;date:string;subjectName:string|null;resourceName:string|null;questions:number;minutes:number;startPage:number|null;endPage:number|null};
-export type StudentPortalSnapshot={educationLevel:SchoolLevel;studentId:string;userId:string;name:string;className:string|null;today:string;taskCount:number;resourceCount:number;studyCount:number;tasks:StudentPortalTask[];resources:StudentPortalBook[];study:StudentPortalStudy[];exams:ExamSnapshot};
+export type StudentPortalSnapshot={educationLevel:SchoolLevel;studentId:string;userId:string;name:string;className:string|null;today:string;taskCount:number;resourceCount:number;studyCount:number;tasks:StudentPortalTask[];resources:StudentPortalBook[];study:StudentPortalStudy[];exams:ExamSnapshot;packageCount?:HomeworkPackageList['packageCount'];packages?:HomeworkPackageList['packages'];
 export function parseStudentPortalSnapshot(v:unknown,userId:string,requested:SchoolLevel|null=null):StudentPortalSnapshot{
  const r=obj(v);if(!isSchoolLevel(r.educationLevel)||r.userId!==userId||(requested!==null&&requested!==r.educationLevel))return fail();
  const tasks=list(r.tasks,500,x=>({id:str(x.id),title:nullable(x.title),subjectName:str(x.subjectName),resourceName:nullable(x.resourceName),kind:str(x.kind),taskDate:date(x.taskDate),dueDate:date(x.dueDate),status:str(x.status),verificationStatus:str(x.verificationStatus),completed:bool(x.completed),canSubmit:bool(x.canSubmit),startPage:ni(x.startPage),endPage:ni(x.endPage),targetQuestions:ni(x.targetQuestions),targetMinutes:ni(x.targetMinutes),tests:list(x.tests,1000,t=>({id:uuid(t.id),label:str(t.label),questions:int(t.questions),revision:int(t.revision),submitted:bool(t.submitted),correct:ni(t.correct),incorrect:ni(t.incorrect),blank:ni(t.blank)}))}));
@@ -26,7 +27,7 @@ export function parseStudentPortalSnapshot(v:unknown,userId:string,requested:Sch
  const study=list(r.study,300,x=>({id:str(x.id),date:date(x.date),subjectName:nullable(x.subjectName),resourceName:nullable(x.resourceName),questions:int(x.questions),minutes:int(x.minutes),startPage:ni(x.startPage),endPage:ni(x.endPage)}));
  const taskCount=int(r.taskCount),resourceCount=int(r.resourceCount),studyCount=int(r.studyCount),studentId=str(r.studentId);
  if(tasks.length!==Math.min(taskCount,500)||resources.length!==Math.min(resourceCount,300)||study.length!==Math.min(studyCount,300))return fail();
- return {educationLevel:r.educationLevel,studentId,userId,name:str(r.name),className:nullable(r.className),today:date(r.today),taskCount,resourceCount,studyCount,tasks,resources,study,exams:parseExamSnapshot(r.exams,r.educationLevel,studentId)};
+ return {educationLevel:r.educationLevel,studentId,userId,name:str(r.name),className:nullable(r.className),today:date(r.today),taskCount,resourceCount,studyCount,tasks,resources,study,exams:parseExamSnapshot(r.exams,r.educationLevel,studentId),...(r.packages===undefined&&r.packageCount===undefined?{}:parseHomeworkPackages(r,studentId))};
 }
 export type StudentPortalWrite={requestId:string;operation:'TASK'|'TEST'|'STUDY';taskId:string|null;resourceId:string|null;questions:number;minutes:number;startPage:number|null;endPage:number|null;notes:string;entry:{taskTestId:string;expectedRevision:number;correct:number;incorrect:number;blank:number}|null};
 export function parseStudentPortalWrite(v:unknown):StudentPortalWrite{
