@@ -1,5 +1,5 @@
 import {isTeacherPortalPreviewEnabled} from './_lib/teacherPortalPreview.js';
-import {sessionUserId} from './_lib/session.js';
+import {verifiedPortalSessionUserId} from './_lib/portalSession.js';
 import {requireSupabaseActor, withSupabaseActorRequest, SupabaseActorAuthenticationError} from './_lib/supabaseActor.js';
 import {
   approveExamResultImportRow,
@@ -54,10 +54,9 @@ function parseBody(value: unknown): RequestBody | null {
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   res.setHeader?.('Cache-Control', 'no-store');
-  const sessionId = sessionUserId(req);
-  if (!sessionId) return res.status(401).json({success: false, error: 'Oturum açmanız gerekiyor.'});
-
   try {
+    const sessionId = await verifiedPortalSessionUserId(req);
+    if (!sessionId) return res.status(401).json({success: false, error: 'Oturum açmanız gerekiyor.'});
     return await withSupabaseActorRequest(async () => {
       // In opt-in staging, a teacher may only use the scoped /api/data exam result route.
       if (isTeacherPortalPreviewEnabled() && !(req.method==='GET' && req.query?.action==='status') &&

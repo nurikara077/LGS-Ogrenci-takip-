@@ -1,3 +1,4 @@
+import {runAdminLifecyclePreview} from './_lib/adminLifecyclePreview.js';
 import {runStudentSchoolPreview,StudentSchoolError} from './_lib/studentSchoolPreview.js';
 import {isAdminSchoolAction,runAdminSchoolPreview,AdminSchoolError} from './_lib/adminSchoolPreview.js';
 import {isSchoolNotificationAction,runSchoolNotificationPreview,SchoolNotificationError} from './_lib/schoolNotificationPreview.js';
@@ -460,6 +461,12 @@ async function handleDataRequest(req: VercelRequest, res: VercelResponse) {
       const code=error instanceof SupabaseActorAuthenticationError?403:error instanceof SchoolNotificationError?error.status:502;
       return res.status(code).json({success:false,error:code===409?'Alıcı listesi veya istek değişti.':'Bildirim işlemi doğrulanamadı.'});
     }
+  }
+  if (specialAction==='admin-lifecycle-directory'||specialAction==='admin-lifecycle-mutate') {
+    if(!isTeacherPortalPreviewEnabled())return res.status(404).json({success:false,error:'Kademe yönetimi bu ortamda etkin değil.'});
+    if(!isSchoolLevel(body.educationLevel))return res.status(400).json({success:false,error:'Geçersiz kademe.'});
+    try{return res.status(200).json({success:true,data:await runAdminLifecyclePreview(actorId,body.educationLevel,specialAction,body.data)});}
+    catch(error){const code=error instanceof SupabaseActorAuthenticationError?403:error instanceof AdminSchoolError?error.status:502;return res.status(code).json({success:false,error:code===409?'Kayıt değişti veya aktif kayıtlar nedeniyle işlem engellendi.':'Hesap veya arşiv işlemi doğrulanamadı.'});}
   }
   if (isAdminSchoolAction(specialAction)) {
     if (!isTeacherPortalPreviewEnabled()) return res.status(404).json({success:false,error:'Kademe yönetimi bu ortamda etkin değil.'});

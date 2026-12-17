@@ -1,3 +1,4 @@
+import {AdminLifecyclePanel} from './AdminLifecyclePanel';
 import {AdminResourceManager} from './AdminResourceManager';
 import React,{useEffect,useRef,useState} from 'react';
 import {RefreshCw,Users,Building2,BookOpen,GraduationCap} from 'lucide-react';
@@ -84,6 +85,7 @@ export function AdminSchoolWorkspace({kind,preferredLevel,onLevelChange}:{key?:s
     {kind==='RESOURCES'&&<label className="text-sm font-medium">Ders<select className={field} value={subject} onChange={e=>setSubject(e.target.value)}><option value="ALL">Tümü</option>{visible.subjects.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select></label>}
     <button type="button" disabled={busy} onClick={reload} className={action}>Yenile</button>
    </div>
+   {kind!=='RESOURCES'&&level&&<AdminLifecyclePanel key={level+':lifecycle:'+kind+':'+revision} level={level} kind={kind} disabled={busy||Boolean(review)} onBusyChange={setBusy} onSaved={message=>{setBusy(false);setNotice(message);setReview(null);setData(null);setRevision(v=>v+1);}}/>}
    {kind==='TEACHERS'?<>
     <div className="grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)] gap-4">
      <div className="rounded-xl border bg-white p-3 space-y-2"><h2 className="font-semibold">{teachers.length} / {visible.teacherCount} öğretmen hesabı</h2>
