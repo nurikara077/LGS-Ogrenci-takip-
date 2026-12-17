@@ -238,7 +238,7 @@ export function TeacherSchoolHomeworkPreview({level,onBusy}:{key?:SchoolLevel;le
 }
 
 function PackageTargets({pkg,level,busy,close,save}:{
- pkg:HomeworkPackage;level:SchoolLevel;busy:boolean;close:()=>void;save:(parts:HomeworkPart[])=>void
+ key?:string;pkg:HomeworkPackage;level:SchoolLevel;busy:boolean;close:()=>void;save:(parts:HomeworkPart[])=>void
 }){
  const [parts,setParts]=useState<HomeworkPart[]>([]);
  const [original,setOriginal]=useState('');
