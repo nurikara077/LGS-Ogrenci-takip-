@@ -17,7 +17,7 @@ const light='rounded-lg border border-slate-300 px-3 py-2 text-sm font-semibold 
 const input='w-full rounded-lg border border-slate-300 px-3 py-2 text-sm';
 const dateLabel=(d:string)=>new Date(d+'T12:00:00Z').toLocaleDateString('tr-TR',{timeZone:'Europe/Istanbul'});
 function taskStatus(t:StudentPortalTask,today:string){return t.verificationStatus==='VERIFIED'?'Onaylandı':t.completed?'Onay bekliyor':t.dueDate<today?'Gecikmiş':t.status==='IN_PROGRESS'?'Devam ediyor':'Bekliyor';}
-function TaskCard({t,today,onSelect}:{t:StudentPortalTask;today:string;onSelect:(s:Selection)=>void}){
+function TaskCard({t,today,onSelect}:{key?:string;t:StudentPortalTask;today:string;onSelect:(s:Selection)=>void}){
  return <article className={box}><div className="flex flex-wrap gap-2 items-center justify-between"><h3 className="font-bold">{t.title||t.resourceName||t.subjectName}</h3><span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold">{taskStatus(t,today)}</span></div>
  <p className="text-sm text-slate-600 mt-2">{t.subjectName}{t.resourceName&&' · '+t.resourceName} · Teslim: {dateLabel(t.dueDate)}</p>
  <p className="text-sm mt-1">{t.startPage!==null&&t.endPage!==null?`Sayfa ${t.startPage}–${t.endPage}`:t.targetQuestions?`${t.targetQuestions} soru`:t.targetMinutes?`${t.targetMinutes} dakika`:t.kind==='TEST_TARGET'?`${t.tests.filter(x=>x.submitted).length}/${t.tests.length} test`:null}</p>
@@ -25,7 +25,7 @@ function TaskCard({t,today,onSelect}:{t:StudentPortalTask;today:string;onSelect:
  {t.kind!=='TEST_TARGET'&&t.canSubmit&&!t.completed&&<button className={button+' mt-3'} onClick={()=>onSelect({task:t})}>{t.kind==='FREE_TASK'?'Teslim et':'Çalışma gir'}</button>}
  </article>;
 }
-function StudyForm({selection,submit,cancel,busy,error}:{selection:Selection;submit:(p:StudentPortalWrite)=>void;cancel:()=>void;busy:boolean;error:string|null}){
+function StudyForm({selection,submit,cancel,busy,error}:{key?:string;selection:Selection;submit:(p:StudentPortalWrite)=>void;cancel:()=>void;busy:boolean;error:string|null}){
  const task='task' in selection?selection.task:null,book='book' in selection?selection.book:null,test='test' in selection?selection.test:undefined;
  const [questions,setQuestions]=useState('0'),[minutes,setMinutes]=useState('0'),[lo,setLo]=useState(task?.kind==='PAGE_TARGET'?String(task.startPage??''):''),[hi,setHi]=useState(task?.kind==='PAGE_TARGET'?String(task.endPage??''):'');
  const [correct,setCorrect]=useState(String(test?.correct??0)),[incorrect,setIncorrect]=useState(String(test?.incorrect??0)),[blank,setBlank]=useState(String(test?.blank??test?.questions??0)),[notes,setNotes]=useState(''),[invalid,setInvalid]=useState(false);
