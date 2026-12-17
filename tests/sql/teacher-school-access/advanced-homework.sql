@@ -1,5 +1,5 @@
 DO $test$
-DECLARE o text:='edu-pack-'||gen_random_uuid(); a text:=o||'-teacher'; other_teacher text:=o||'-other-teacher'; l public.education_level; k text; c text;b text;t text;sub text;u text;sid text;other text;topic text; test1 uuid;test2 uuid;
+DECLARE change jsonb; o text:='edu-pack-'||gen_random_uuid(); a text:=o||'-teacher'; other_teacher text:=o||'-other-teacher'; l public.education_level; k text; c text;b text;t text;sub text;u text;sid text;other text;topic text; test1 uuid;test2 uuid;
  p jsonb;j jsonb;target jsonb; parts jsonb; key uuid; bad uuid; taskid text; testid uuid; pos integer; today date:=(now() AT TIME ZONE 'Europe/Istanbul')::date;
 BEGIN
  IF has_function_privilege('anon','public.education_teacher_homework_package_create(text,text,public.education_level,jsonb)','execute')
@@ -43,10 +43,34 @@ BEGIN
    BEGIN PERFORM public.education_teacher_homework_package_create(o,a,l,p||jsonb_build_object('requestId',gen_random_uuid(),'parts',jsonb_build_array(parts->0,jsonb_build_object('kind','PAGE','resourceId',b||'-unassigned','startPage',1,'endPage',2))));
     RAISE EXCEPTION 'Unassigned resource accepted'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
    SET LOCAL ROLE service_role;
+   BEGIN
+    j:=public.education_teacher_homework_package_create(o,a,l,p||jsonb_build_object('studentIds',jsonb_build_array(sid,other||'-s'),'selectionMode','ALL','parts',jsonb_build_array(parts->6,parts->4)));
+    change:=jsonb_build_object('operation','EDIT','packageId',key,'oldTitle','Homework package','oldStart',today,'oldDue',today+2,'title','Class','taskDate',today,'dueDate',today+3);
+    IF public.education_teacher_manage_package(o,a,l,change)->>'tasks'<>'4' THEN RAISE EXCEPTION 'Class edit'; END IF;
+    change:=change||jsonb_build_object('oldTitle','Class','oldDue',today+3,'operation','DELETE');
+    SELECT id INTO taskid FROM public.tasks WHERE organization_id=o AND education_level=l AND task_type='FREE_TASK' AND student_id=sid;
+    BEGIN
+      PERFORM public.education_student_portal_write(o,u,l,jsonb_build_object('requestId',gen_random_uuid(),'operation','TASK','taskId',taskid,'resourceId',NULL,'questions',0,'minutes',0,'startPage',NULL,'endPage',NULL,'notes','','entry',NULL));
+      BEGIN PERFORM public.education_teacher_manage_package(o,a,l,change); RAISE EXCEPTION 'Class lock'; EXCEPTION WHEN SQLSTATE 'PT409' THEN NULL; END;
+      IF EXISTS(SELECT FROM public.tasks x WHERE x.organization_id=o AND x.education_level=l AND x.is_deleted) THEN RAISE EXCEPTION 'Partial delete'; END IF;
+      RAISE SQLSTATE 'ZX003';
+    EXCEPTION WHEN SQLSTATE 'ZX003' THEN NULL; END;
+    IF public.education_teacher_manage_package(o,a,l,change)->>'tasks'<>'4' THEN RAISE EXCEPTION 'Class delete'; END IF;
+    RAISE SQLSTATE 'ZX002';
+   EXCEPTION WHEN SQLSTATE 'ZX002' THEN NULL; END;
    j:=public.education_teacher_homework_package_create(o,a,l,p);
    RESET ROLE;
    IF j->>'createdCount'<>'7' OR j->>'studentCount'<>'1' OR (SELECT count(*) FROM public.tasks WHERE organization_id=o AND education_level=l AND student_id=sid)<>7 OR EXISTS(SELECT 1 FROM public.tasks WHERE organization_id=o AND education_level=l AND student_id=other||'-s') THEN RAISE EXCEPTION 'Package roster mismatch %',j; END IF;
    BEGIN PERFORM public.education_teacher_homework_package_create(o,a,CASE WHEN l='MIDDLE_SCHOOL' THEN 'HIGH_SCHOOL' ELSE 'MIDDLE_SCHOOL' END::public.education_level,p);RAISE EXCEPTION 'Wrong school package accepted'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+   change:=jsonb_build_object('operation','EDIT','packageId',key,'oldTitle','Homework package','oldStart',today,'oldDue',today+2,'title','Updated','taskDate',today+1,'dueDate',today+3);
+   BEGIN
+    PERFORM public.education_teacher_manage_package(o,a,l,change);
+    IF EXISTS(SELECT FROM public.tasks x JOIN education_private.homework_package_items i ON i.task_id=x.id WHERE i.package_id=key AND (x.title NOT LIKE 'Updated%' OR x.task_date<>today+1 OR x.due_date<>today+3)) THEN RAISE EXCEPTION 'Incomplete edit'; END IF;
+    BEGIN PERFORM public.education_teacher_manage_package(o,a,l,change); RAISE EXCEPTION 'Stale edit'; EXCEPTION WHEN SQLSTATE 'PT409' THEN NULL; END;
+    PERFORM public.education_teacher_manage_package(o,a,l,change||jsonb_build_object('operation','DELETE','oldTitle','Updated','oldStart',today+1,'oldDue',today+3));
+    IF EXISTS(SELECT FROM public.tasks x JOIN education_private.homework_package_items i ON i.task_id=x.id WHERE i.package_id=key AND NOT x.is_deleted) THEN RAISE EXCEPTION 'Incomplete delete'; END IF;
+    RAISE SQLSTATE 'ZX002';
+   EXCEPTION WHEN SQLSTATE 'ZX002' THEN NULL; END;
    IF (public.education_teacher_homework_package_create(o,a,l,p)->>'replayed')<>'true' THEN RAISE EXCEPTION 'Package retry'; END IF;
    BEGIN PERFORM public.education_teacher_homework_package_create(o,a,l,p||jsonb_build_object('title','Changed'));RAISE EXCEPTION 'Changed replay accepted'; EXCEPTION WHEN SQLSTATE 'PT409' THEN NULL; END;
    IF NOT EXISTS(SELECT 1 FROM public.tasks t1 JOIN education_private.homework_package_items i ON i.task_id=t1.id WHERE i.organization_id=o AND i.education_level=l AND i.package_id=key AND i.position=3 AND t1.resource_topic_id=topic AND t1.start_page=10 AND t1.end_page=12) THEN RAISE EXCEPTION 'Topic relation lost'; END IF;
@@ -93,6 +117,7 @@ BEGIN
    j:=public.education_teacher_homework_preview(o,a,l);
    IF j->'packages'->0->>'percent'<>'100' OR j->'packages'->0->>'canApprove'<>'true' THEN RAISE EXCEPTION 'Complete package not eligible %',j->'packages'; END IF;
    SET LOCAL ROLE service_role;
+   BEGIN PERFORM public.education_teacher_manage_package(o,a,l,change||'{"operation":"DELETE"}'::jsonb); RAISE EXCEPTION 'Completed package deleted'; EXCEPTION WHEN SQLSTATE 'PT409' THEN NULL; END;
    j:=public.education_teacher_homework_package_approve(o,a,l,jsonb_build_object('packageId',key,'studentId',sid));
    RESET ROLE;
    IF j->>'approvedCount'<>'7' THEN RAISE EXCEPTION 'Package approve'; END IF;
