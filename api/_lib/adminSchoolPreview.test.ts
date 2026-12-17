@@ -77,6 +77,7 @@ describe('scoped teacher account and classes',()=>{
  it('blocks legacy class creation and password reset in preview',async()=>{
   expect((await call('supabase-class-create',{name:'9-A'})).status).toHaveBeenCalledWith(403);
   expect((await call('data-management-execute',{operation:'TEACHER_PASSWORD_RESET'})).status).toHaveBeenCalledWith(403);
+  expect((await call('data-management-execute',{operation:'INSTITUTIONAL_RELATIONS_BY_TEACHER'})).status).toHaveBeenCalledWith(403);
   expect(rpc).not.toHaveBeenCalled();
  });
 });

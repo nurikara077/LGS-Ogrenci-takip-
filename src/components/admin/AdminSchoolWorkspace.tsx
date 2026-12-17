@@ -94,13 +94,13 @@ export function AdminSchoolWorkspace({kind,preferredLevel,onLevelChange}:{key?:s
       {!teachers.length&&<p className="text-sm text-slate-500 py-3">Öğretmen hesabı bulunamadı.</p>}
      </div>
      <div className="space-y-3">
-      {selected?<TeacherEditor key={level+':'+selected.id+':'+(selected.branchId??'none')+':'+revision} account={selected} data={visible} busy={busy} queue={queue}/>:<p className="rounded-xl p-5 border bg-white text-sm text-slate-500">Branş ve atama yönetimi için bir öğretmen hesabı seçin.</p>}
-      <TeacherAccountCreator key={level+':account:'+revision} busy={busy} queue={queue}/>
-      <SubjectCreator key={level+':'+revision} busy={busy} queue={queue}/>
+      {selected?<TeacherEditor key={level+':'+selected.id+':'+(selected.branchId??'none')+':'+revision} account={selected} data={visible} busy={busy||Boolean(review)} queue={queue}/>:<p className="rounded-xl p-5 border bg-white text-sm text-slate-500">Branş ve atama yönetimi için bir öğretmen hesabı seçin.</p>}
+      <TeacherAccountCreator key={level+':account:'+revision} busy={busy||Boolean(review)} queue={queue}/>
+      <SubjectCreator key={level+':'+revision} busy={busy||Boolean(review)} queue={queue}/>
      </div>
     </div>
-   </>:kind==='CLASSES'?<ClassManager key={level+':classes:'+revision} classes={classes} count={visible.classCount} grades={availableGrades} busy={busy} queue={queue}/>:kind==='STUDENTS'?<DirectoryTable columns={['Öğrenci','Okul numarası','Sınıf']} rows={students.map(s=>[s.name,s.studentNumber??'—',s.className??'Bireysel'])} count={visible.studentCount}/>:<DirectoryTable columns={['Kaynak','Ders','Sınıf','Sayfa']} rows={resources.map(r=>[r.name,r.subjectName??'—',r.gradeLevel+'. sınıf',r.totalPages===null?'—':String(r.totalPages)])} count={visible.resourceCount}/>}
-   {review&&<section className="rounded-xl bg-blue-50 border border-blue-200 p-4 space-y-2" aria-label="Atama işlemi önizlemesi"><h2 className="font-bold text-sm">{SCHOOL_LEVEL_LABELS[level!]} · İşlemi doğrulayın</h2><p className="text-sm">{review.label}</p>
+   </>:kind==='CLASSES'?<ClassManager key={level+':classes:'+revision} classes={classes} count={visible.classCount} grades={availableGrades} busy={busy||Boolean(review)} queue={queue}/>:kind==='STUDENTS'?<DirectoryTable columns={['Öğrenci','Okul numarası','Sınıf']} rows={students.map(s=>[s.name,s.studentNumber??'—',s.className??'Bireysel'])} count={visible.studentCount}/>:<DirectoryTable columns={['Kaynak','Ders','Sınıf','Sayfa']} rows={resources.map(r=>[r.name,r.subjectName??'—',r.gradeLevel+'. sınıf',r.totalPages===null?'—':String(r.totalPages)])} count={visible.resourceCount}/>}
+   {review&&<section className="rounded-xl bg-blue-50 border border-blue-200 p-4 space-y-2" aria-label="Yönetim işlemi önizlemesi"><h2 className="font-bold text-sm">{SCHOOL_LEVEL_LABELS[level!]} · İşlemi doğrulayın</h2><p className="text-sm">{review.label}</p>
       <div className="flex flex-wrap gap-2"><button type="button" disabled={busy} className={primary} onClick={()=>void save()}>{busy?'Kaydediliyor…':'Onayla ve kaydet'}</button><button type="button" disabled={busy} className={action} onClick={()=>setReview(null)}>Vazgeç</button></div></section>}
 
   </>}
