@@ -107,7 +107,7 @@ function safeUser(user: Record<string, unknown>): SafeUser {
 
 function loginSuccess(res: VercelResponse, user: SafeUser, rememberMe = false) {
   issueSession(res, user, rememberMe);
-  return res.status(200).json({success: true, user, examResultsEnabled: isExamResultsFeatureEnabled(), ...(user.role === 'TEACHER' && isTeacherPortalPreviewEnabled() ? {teacherSchoolPortalPreview:true} : {}), ...(user.role === 'INSTITUTE_ADMIN' && isTeacherPortalPreviewEnabled() ? {adminSchoolPortalPreview:true} : {})});
+  return res.status(200).json({success: true, user, examResultsEnabled: isExamResultsFeatureEnabled(), ...(user.role === 'TEACHER' && isTeacherPortalPreviewEnabled() ? {teacherSchoolPortalPreview:true} : {}), ...(user.role === 'STUDENT' && isTeacherPortalPreviewEnabled() ? {studentSchoolPortalPreview:true} : {}), ...(user.role === 'INSTITUTE_ADMIN' && isTeacherPortalPreviewEnabled() ? {adminSchoolPortalPreview:true} : {})});
 }
 
 function createEmailBase(fullName: string): string {
@@ -234,7 +234,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         return res.status(401).json({success: false, error: 'Oturum kullanıcısı artık aktif değil.'});
       }
       // Restoring must not reissue an old cookie after a concurrent login/logout.
-      return res.status(200).json({success: true, examResultsEnabled: isExamResultsFeatureEnabled(), ...(normalizedRole.actorRole === 'TEACHER' && isTeacherPortalPreviewEnabled() ? {teacherSchoolPortalPreview:true} : {}), ...(normalizedRole.actorRole === 'ADMIN' && isTeacherPortalPreviewEnabled() ? {adminSchoolPortalPreview:true} : {}), user: safeUser({
+      return res.status(200).json({success: true, examResultsEnabled: isExamResultsFeatureEnabled(), ...(normalizedRole.actorRole === 'TEACHER' && isTeacherPortalPreviewEnabled() ? {teacherSchoolPortalPreview:true} : {}), ...(normalizedRole.actorRole === 'STUDENT' && isTeacherPortalPreviewEnabled() ? {studentSchoolPortalPreview:true} : {}), ...(normalizedRole.actorRole === 'ADMIN' && isTeacherPortalPreviewEnabled() ? {adminSchoolPortalPreview:true} : {}), user: safeUser({
         id: user.id,
         email: user.email,
         fullName: user.displayName,
@@ -510,4 +510,5 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     });
   }
 }
+
 

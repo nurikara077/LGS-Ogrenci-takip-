@@ -1,3 +1,4 @@
+import {runStudentSchoolPreview,StudentSchoolError} from './_lib/studentSchoolPreview.js';
 import {isAdminSchoolAction,runAdminSchoolPreview,AdminSchoolError} from './_lib/adminSchoolPreview.js';
 import {isSchoolNotificationAction,runSchoolNotificationPreview,SchoolNotificationError} from './_lib/schoolNotificationPreview.js';
 import {isSchoolExamAction,runSchoolExamPreview,SchoolExamPreviewError} from './_lib/teacherExamPreview.js';
@@ -373,6 +374,13 @@ async function handleDataRequest(req: VercelRequest, res: VercelResponse) {
   const actorId = await requireCompletedPasswordChange(req, res);
   if (!actorId) return;
   res.setHeader('Cache-Control', 'no-store');
+  if (specialAction === 'student-school-portal' || specialAction === 'student-school-write') {
+    if (!isTeacherPortalPreviewEnabled()) return res.status(404).json({success:false,error:'Kademe öğrenci paneli bu ortamda etkin değil.'});
+    const level=isSchoolLevel(body.educationLevel)?body.educationLevel:null;
+    if ((body.educationLevel!=null&&!level)||(specialAction==='student-school-write'&&!level)) return res.status(400).json({success:false,error:'Geçersiz kademe.'});
+    try{return res.status(200).json({success:true,data:await runStudentSchoolPreview(actorId,level,specialAction,body.data)});}
+    catch(error){const code=error instanceof SupabaseActorAuthenticationError?403:error instanceof StudentSchoolError?error.status:502;return res.status(code).json({success:false,error:'Öğrenci işlemi doğrulanamadı.'});}
+  }
   if (specialAction === 'teacher-school-access-preview') {
     if (!isTeacherSchoolAccessPreviewEnabled()) {
       return res.status(404).json({success: false, error: 'Kademe önizlemesi bu ortamda etkin değil.'});
@@ -468,7 +476,7 @@ async function handleDataRequest(req: VercelRequest, res: VercelResponse) {
   if (isTeacherPortalPreviewEnabled()) {
     try {
       const previewActor=await requireSupabaseActor(actorId);
-      if (previewActor.role === 'TEACHER') {
+      if (previewActor.role === 'TEACHER' || previewActor.role === 'STUDENT') {
         return res.status(403).json({success:false,error:'Bu işlem kademe önizlemesinde henüz desteklenmiyor.'});
       }
       // These legacy profile/relationship writes do not carry the verified school scope.
@@ -2007,6 +2015,7 @@ async function handleDataRequest(req: VercelRequest, res: VercelResponse) {
     error: 'Eski veri erişim işlemi artık desteklenmiyor.',
   });
 }
+
 
 
 

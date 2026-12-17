@@ -140,6 +140,7 @@ interface AppContextType {
   examResultsEnabled: boolean | null;
   teacherSchoolPortalPreview?: boolean;
   adminSchoolPortalPreview?: boolean;
+  studentSchoolPortalPreview?: boolean;
   loginNotice: string | null;
   hasSessionPreview: boolean;
   currentUser: User;
@@ -1136,6 +1137,7 @@ type ApiPayload = {
   examResultsEnabled?: boolean;
   teacherSchoolPortalPreview?: boolean;
   adminSchoolPortalPreview?: boolean;
+  studentSchoolPortalPreview?: boolean;
   user?: User;
   studentProfile?: StudentProfile;
   relation?: TeacherStudentRelation;
@@ -1267,12 +1269,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [examResultsEnabled, setExamResultsEnabled] = useState<boolean | null>(null);
   const [teacherSchoolPortalPreview, setTeacherSchoolPortalPreview] = useState(false);
   const [adminSchoolPortalPreview, setAdminSchoolPortalPreview] = useState(false);
+  const [studentSchoolPortalPreview, setStudentSchoolPortalPreview] = useState(false);
+  const isolatedSchoolPortal = teacherSchoolPortalPreview || studentSchoolPortalPreview;
   const [loginNotice, setLoginNotice] = useState<string | null>(null);
   const [isRestoringSession, setIsRestoringSession] = useState(true);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
   const [verifiedUser, setVerifiedUser] = useState<User>();
   const sessionGeneration = useRef(new SessionGeneration());
-  const verifiedScopeKey = teacherSchoolPortalPreview ? '' : buildBootstrapScopeKey(buildBootstrapScope(verifiedUser));
+  const verifiedScopeKey = isolatedSchoolPortal ? '' : buildBootstrapScopeKey(buildBootstrapScope(verifiedUser));
   const [sharedHydratedScope, setSharedHydratedScope] = useState('');
   const [hydratedScopedKey, setHydratedScopedKey] = useState('');
   const logoutPending = useRef<Promise<void> | undefined>(undefined);
@@ -1572,7 +1576,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   useEffect(() => {
     if (IS_SUPABASE_PROVIDER
-      || teacherSchoolPortalPreview
+      || isolatedSchoolPortal
       || !verifiedUser
       || (verifiedUser.role !== 'INSTITUTE_ADMIN' && verifiedUser.role !== 'TEACHER')) return;
     let disposed = false;
@@ -1588,10 +1592,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return () => {
       disposed = true;
     };
-  }, [verifiedUser, teacherSchoolPortalPreview]);
+  }, [verifiedUser, isolatedSchoolPortal]);
 
   useEffect(() => {
-    if (!verifiedUser || teacherSchoolPortalPreview) return;
+    if (!verifiedUser || isolatedSchoolPortal) return;
     if (dataStore === getDataStore() && (import.meta as ImportMeta & { env?: Record<string, string | undefined> }).env?.VITE_DATA_STORE_PROVIDER !== 'LOCAL_STORAGE') {
       const requestGeneration = sessionGeneration.current.next();
       const scope = buildBootstrapScope(verifiedUser)!;
@@ -1767,7 +1771,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         setSyncStatus(syncError ? 'OFFLINE_FALLBACK' : 'ONLINE_SYNCED');
       });
     }
-  }, [dataStore, verifiedUser, teacherSchoolPortalPreview]);
+  }, [dataStore, verifiedUser, isolatedSchoolPortal]);
 
   // A cached UI session is provisional. The server cookie is the authority
   // after a reload, so disabled accounts and changed roles take effect before
@@ -1777,6 +1781,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setExamResultsEnabled(null);
     setTeacherSchoolPortalPreview(false);
     setAdminSchoolPortalPreview(false);
+    setStudentSchoolPortalPreview(false);
     sessionGeneration.current.next();
     (dataStore as IDataStore & {resetSessionCaches?: () => void}).resetSessionCaches?.();
     setVerifiedUser(undefined); setIsAuthenticated(false); setSupabaseSnapshotRevision(0);
@@ -1793,10 +1798,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setTeacherClassRelations([]);
     setResources([]); setResourceTopics([]); setStudentResources([]);
   };
-  const acceptSession = (user: User, featureEnabled: boolean | undefined, portalPreview?: boolean, adminPreview?: boolean) => {
+  const acceptSession = (user: User, featureEnabled: boolean | undefined, portalPreview?: boolean, adminPreview?: boolean, studentPreview?: boolean) => {
     setAdminSchoolPortalPreview(user.role === 'INSTITUTE_ADMIN' && adminPreview === true);
-    const scopedPortal = user.role === 'TEACHER' && portalPreview === true;
-    setTeacherSchoolPortalPreview(scopedPortal);
+    const scopedTeacher = user.role === 'TEACHER' && portalPreview === true;
+    const scopedStudent = user.role === 'STUDENT' && studentPreview === true;
+    const scopedPortal = scopedTeacher || scopedStudent;
+    setTeacherSchoolPortalPreview(scopedTeacher);
+    setStudentSchoolPortalPreview(scopedStudent);
     const scopeKey = scopedPortal ? '' : buildBootstrapScopeKey(buildBootstrapScope(user));
     const cached = scopedPortal ? undefined : readStoredSupabaseSnapshot(scopeKey);
     if (scopedPortal) {
@@ -1838,7 +1846,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         const payload = await readApiPayload(response);
         if (disposed || !sessionGeneration.current.current(generation)) return;
         if (response.ok && payload.success && payload.user && payload.user.isActive !== false) {
-          acceptSession(payload.user, payload.examResultsEnabled, payload.teacherSchoolPortalPreview, payload.adminSchoolPortalPreview);
+          acceptSession(payload.user, payload.examResultsEnabled, payload.teacherSchoolPortalPreview, payload.adminSchoolPortalPreview, payload.studentSchoolPortalPreview);
         }
         else if (response.status === 401) {
           const expiredSession = hadStoredSession && payload.error === 'Oturum süresi dolmuş.';
@@ -1962,8 +1970,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   // Role-Scoped Bootstrap V3 scope descriptor for the signed-in session.
   const bootstrapScope = useMemo(
-    () => (isAuthenticated && verifiedUser && !teacherSchoolPortalPreview ? buildBootstrapScope(verifiedUser) : undefined),
-    [verifiedUser, isAuthenticated, teacherSchoolPortalPreview],
+    () => (isAuthenticated && verifiedUser && !isolatedSchoolPortal ? buildBootstrapScope(verifiedUser) : undefined),
+    [verifiedUser, isAuthenticated, isolatedSchoolPortal],
   );
   const bootstrapScopeKey = buildBootstrapScopeKey(bootstrapScope);
 
@@ -4936,7 +4944,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     if (!authenticatedUser.isActive) {
       return { success: false, message: 'Bu kullanıcı hesabı aktif değil.' };
     }
-    acceptSession(authenticatedUser, authPayload.examResultsEnabled, authPayload.teacherSchoolPortalPreview, authPayload.adminSchoolPortalPreview);
+    acceptSession(authenticatedUser, authPayload.examResultsEnabled, authPayload.teacherSchoolPortalPreview, authPayload.adminSchoolPortalPreview, authPayload.studentSchoolPortalPreview);
     publishSessionChange();
     return { success: true, mustChangePassword: authenticatedUser.mustChangePassword };
   };
@@ -5726,8 +5734,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         examResultsEnabled,
         teacherSchoolPortalPreview,
         adminSchoolPortalPreview,
+        studentSchoolPortalPreview,
         loginNotice,
-        hasSessionPreview: !teacherSchoolPortalPreview && !!readLocalBootstrapScopeKey() && !!readStoredSupabaseSnapshot(readLocalBootstrapScopeKey()),
+        hasSessionPreview: !isolatedSchoolPortal && !!readLocalBootstrapScopeKey() && !!readStoredSupabaseSnapshot(readLocalBootstrapScopeKey()),
         currentUser,
         login,
         changePassword,
@@ -5849,3 +5858,4 @@ export const useApp = () => {
   }
   return context;
 };
+

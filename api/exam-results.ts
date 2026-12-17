@@ -61,7 +61,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     return await withSupabaseActorRequest(async () => {
       // In opt-in staging, a teacher may only use the scoped /api/data exam result route.
       if (isTeacherPortalPreviewEnabled() && !(req.method==='GET' && req.query?.action==='status') &&
-          (await requireSupabaseActor(sessionId)).role==='TEACHER') {
+          ['TEACHER','STUDENT'].includes((await requireSupabaseActor(sessionId)).role)) {
         return res.status(403).json({success:false,error:'Kademe sınav panelini kullanın.'});
       }
       if (req.method === 'GET') {
@@ -192,4 +192,5 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     return res.status(500).json({success: false, error: 'Deneme sonuçları şu anda alınamıyor.'});
   }
 }
+
 

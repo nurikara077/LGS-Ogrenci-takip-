@@ -18,7 +18,7 @@ Tek kurum, tek yönetici paneli, tek öğretmen e-posta hesabı. Okul kademesi s
 | 11 | Sayaçlar | Resmî LGS/YKS tarihleri | Öğretmen önizlemesi hazır; öğrenci paneli açık |
 | 12 | Bildirimler | Hesap ve kademe kapsamı; okundu, yeni ödev/onay, duyurular | Öğretmen paneli, yönetici duyurusu ve öğrenci okuma API hazır; öğrenci teslim/çalışma ve eski bildirim eşleme açık |
 | 13 | Yönetici paneli | Kademe filtreleri, kaynak/sınıf/öğrenci/branş, otomatik öğretmen ataması; tek panel | Tek hesap, branş, sınıf/bireysel atama ve iptal ile dört kademe görünümü staging hazır; yeni öğretmen hesabı ve ilk giriş şifresi, global pasifleştirme, sınıf ekleme/ad düzenleme staging hazır; güvenli şifre sıfırlama/yeniden etkinleştirme, sınıf arşivi açık; kitap ve kaynak katalog/atama yazma staging hazır; öğrenci oluşturma, profil düzenleme, sınıf geçiş geçmişi ve tek-kademe öğrenci pasifleştirme staging hazır; kademeler arası öğrenci nakli, yeniden etkinleştirme ve şifre sıfırlama açık |
-| 14 | Öğrenci portalı | Otomatik kademe, ödev teslimi, çalışma/kitap, plan, sınav, bildirim | Açık |
+| 14 | Öğrenci portalı | Otomatik kademe, ödev teslimi, çalışma/kitap, plan, sınav, bildirim | Tek aktif profil+yetki, öğrenci kapsamlı portal, ödev/test teslimi, kitap çalışma kaydı, haftalık ödev planı, sınavlar ve bildirimler staging geliştirmesi; uçtan uca kabul, toplu/eski kayıtlar ve bağımsız test sonucu girişi açık |
 | 15 | UX | Tüm sayfalarda mobil/masaüstü ve erişilebilirlik | Açık |
 | 16 | Veri geçişi | Mevcut kaynak/ödev/çalışma/sınav kayıtları, şema farkı, yedek/geri dönüş | Açık |
 | 17 | Uçtan uca | Gerçek test hesabı, no-cache, izolasyon, bütün API yüzeyi ve işlev eşitliği | Açık |
