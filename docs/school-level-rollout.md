@@ -163,3 +163,9 @@ Veritabanında hiçbir yazma veya migration yapılmadı.
 - Aynı sınav türü ve aynı ders/test soru sayısı kombinasyonu karşılaştırılır; AYT girilmeyen testler sıfır sayılmaz. Ortalama kayıt başına, tarih grafiği günlük ortalama, geçmiş sınıf yerine güncel sınıf; geçersiz/belirsiz sonuçlar dışlanıp sayılır. Resmî puan veya sıralama hesaplanmaz.
 - Yönetici kademe seçip analiz/sonuç girişi; öğretmen sınıf/ders analizi ve öğrenci gelişimi; öğrenci kendi gelişim grafiği. Excel (XLSX), yazdır/PDF ile seçili grup raporu. Eski LGS PDF/Excel akışı opt-in ortamında yalnız ortaokul yetkili yönetici ve ortaokul kayıtlarına sınırlandı; üretim yolu değişmedi.
 - SQL sentetik prova: `tests/sql/teacher-school-access/exam-analytics.sql`. Canlıya alma ve gerçek tarayıcı kabulü açık.
+
+### Lise XLSX/PDF dosya içe aktarma (staging)
+- Yönetici lise sonuç girişinde XLSX/PDF dosyası seçimi ve sınav türüne göre indirilebilir XLSX şablonu. Dosya tarayıcıda okunur, ham belge yüklenmez; yalnız yönetici onaylı sonuç satırları mevcut okul kapsamlı/atomik YKS RPC ile kaydedilir.
+- XLSX: görünür çalışma sayfası, başlık ve ilk/son veri satırı, sütun önerisi + açık eşleme; 5 MB, 15 sayfa, sayfa başına 500 satır/80 sütun, işlem başına 100 öğrenci. Öğrenci numarası başındaki sıfırlar metin veya açık sıfır biçiminde korunur. Formüllü/belirsiz hücre, tekrar eden öğrenci, yanlış numara/ad veya geçersiz skor kaydı bloke eder.
+- PDF: 5 MB, 20 sayfa, her sayfada aynı tek satırlı açık No/Ad Soyad ve D/Y test başlıkları; geometrik sütunlar, belirsiz taşmalar reddedilir. OCR, taranmış ve özel çok satırlı yayıncı tabloları desteklenmez. AYT girilmeyen test boş kalır; TYT/YDT tam test çifti zorunlu.
+- Önce örnek tablo ve tüm doğrulanmış öğrenci/numara/test sonuçları önizlemesi, sonra açık kaydetme onayı. Dosya/başlık/kademe/sütun/aralık değişince önceki onay geçersiz. Gerçek yayıncı dosyası ve tarayıcı kabulü yapılacak; canlıya aktarım yok.
