@@ -1,0 +1,78 @@
+import {SCHOOL_LEVELS,schoolLevelForGrade,type SchoolLevel} from './schoolLevelScope.js';
+export type DirectoryKind='TEACHERS'|'CLASSES'|'STUDENTS'|'RESOURCES';
+export type SchoolClass={id:string;name:string;gradeLevel:number};
+export type SchoolStudent={id:string;name:string;studentNumber:string|null;classId:string|null;className:string|null;gradeLevel:number|null};
+export type SchoolSubject={id:string;name:string;code:string};
+export type SchoolResource={id:string;name:string;gradeLevel:number;subjectId:string|null;subjectName:string|null;totalPages:number|null};
+export type RelationKind='CLASS'|'PRIVATE_STUDENT'|'INSTITUTIONAL_STUDENT';
+export type TeacherRelation={id:string;kind:RelationKind;targetId:string;name:string;subjectId:string|null;subjectName:string|null};
+export type TeacherAccount={id:string;name:string;email:string;profileId:string|null;branchId:string|null;branchEditable:boolean;assignedLevels:SchoolLevel[];assignmentCount:number;assignments:TeacherRelation[]};
+export type AdminDirectory={educationLevel:SchoolLevel;kind:DirectoryKind;allowedLevels:SchoolLevel[];teachers:TeacherAccount[];teacherCount:number;classes:SchoolClass[];classCount:number;students:SchoolStudent[];studentCount:number;subjects:SchoolSubject[];subjectCount:number;resources:SchoolResource[];resourceCount:number};
+type Common={requestId:string};
+type TeacherInput=Common&{teacherUserId:string;expectedProfileId:string|null;expectedBranchId:string|null};
+export type AdminSchoolMutation=(Common&{operation:'CREATE_SUBJECT';name:string;code:string})|
+ (TeacherInput&{operation:'SET_BRANCH';branchId:string})|
+ (TeacherInput&{operation:'ASSIGN';kind:'CLASS'|'PRIVATE_STUDENT';targetId:string})|
+ (TeacherInput&{operation:'REVOKE';kind:RelationKind;targetId:string;relationId:string});
+function fail():never{throw Error('Invalid admin school data');}
+function rec(v:unknown):Record<string,unknown>{if(!v||typeof v!=='object'||Array.isArray(v))return fail();return v as Record<string,unknown>;}
+function str(v:unknown,max=1000){if(typeof v!=='string'||!v.trim()||v.length>max)return fail();return v;}
+function opt(v:unknown){if(v===null)return null;return typeof v==='string'&&v.length<=1000?v:fail();}
+function int(v:unknown){if(typeof v!=='number'||!Number.isSafeInteger(v)||v<0)return fail();return v;}
+function bool(v:unknown){return typeof v==='boolean'?v:fail();}
+function keys(r:Record<string,unknown>,k:string[]){if(Object.keys(r).length!==k.length||Object.keys(r).some(x=>!k.includes(x)))fail();}
+function levelList(v:unknown):SchoolLevel[]{if(!Array.isArray(v)||v.some(l=>!SCHOOL_LEVELS.includes(l))||new Set(v).size!==v.length||v.some((l,i)=>l!==SCHOOL_LEVELS.filter(s=>v.includes(s))[i]))return fail();return v as SchoolLevel[];}
+function grade(v:unknown,l:SchoolLevel){const n=int(v);return schoolLevelForGrade(n)===l?n:fail();}
+function arr<T>(v:unknown,count:unknown,cap:number,parse:(r:Record<string,unknown>)=>T,id:(x:T)=>string):T[]{
+ if(!Array.isArray(v)||v.length!==Math.min(int(count),cap))return fail();
+ const a=v.map(x=>parse(rec(x)));if(new Set(a.map(id)).size!==a.length)return fail();return a;
+}
+function relationKind(v:unknown):RelationKind{if(v==='CLASS'||v==='PRIVATE_STUDENT'||v==='INSTITUTIONAL_STUDENT')return v;return fail();}
+export function parseAdminSchoolAccess(v:unknown){return {allowedLevels:levelList(rec(v).allowedLevels)};}
+export function parseDirectoryKind(v:unknown):DirectoryKind{if(v==='TEACHERS'||v==='CLASSES'||v==='STUDENTS'||v==='RESOURCES')return v;return fail();}
+export function parseDirectoryInput(v:unknown){const r=rec(v);keys(r,['kind']);return {kind:parseDirectoryKind(r.kind)};}
+export function parseAdminDirectory(v:unknown,l:SchoolLevel,k:DirectoryKind):AdminDirectory{
+ const r=rec(v),allowedLevels=levelList(r.allowedLevels);
+ if(r.educationLevel!==l||r.kind!==k||!allowedLevels.includes(l))return fail();
+ const teacherCount=int(r.teacherCount),classCount=int(r.classCount),studentCount=int(r.studentCount),subjectCount=int(r.subjectCount),resourceCount=int(r.resourceCount);
+ if((k!=='TEACHERS'&&teacherCount)||(k!=='TEACHERS'&&k!=='CLASSES'&&classCount)||(k!=='TEACHERS'&&k!=='STUDENTS'&&studentCount)||(k!=='TEACHERS'&&k!=='RESOURCES'&&subjectCount)||(k!=='RESOURCES'&&resourceCount))return fail();
+ const teachers=arr(r.teachers,teacherCount,500,x=>{
+  const profileId=opt(x.profileId),branchId=opt(x.branchId),assignedLevels=levelList(x.assignedLevels),assignmentCount=int(x.assignmentCount);
+  if(assignedLevels.some(s=>!allowedLevels.includes(s))||(!profileId&&(branchId||assignmentCount||assignedLevels.includes(l))))return fail();
+  const assignments=arr(x.assignments,assignmentCount,500,y=>({id:str(y.id),kind:relationKind(y.kind),targetId:str(y.targetId),name:str(y.name),subjectId:opt(y.subjectId),subjectName:opt(y.subjectName)}),y=>y.kind+':'+y.id);
+  return {id:str(x.id),name:str(x.name),email:str(x.email),profileId,branchId,branchEditable:bool(x.branchEditable),assignedLevels,assignmentCount,assignments};
+ },x=>x.id);
+ const classes=arr(r.classes,classCount,500,x=>({id:str(x.id),name:str(x.name),gradeLevel:grade(x.gradeLevel,l)}),x=>x.id);
+ const students=arr(r.students,studentCount,1000,x=>{
+  const classId=opt(x.classId),className=opt(x.className),gradeLevel=x.gradeLevel===null?null:grade(x.gradeLevel,l);
+  if((classId===null)!==(className===null)||(classId===null)!==(gradeLevel===null))return fail();
+  return {id:str(x.id),name:str(x.name),studentNumber:opt(x.studentNumber),classId,className,gradeLevel};
+ },x=>x.id);
+ const subjects=arr(r.subjects,subjectCount,500,x=>({id:str(x.id),name:str(x.name),code:typeof x.code==='string'&&x.code.length<=1000?x.code:fail()}),x=>x.id);
+ const resources=arr(r.resources,resourceCount,1000,x=>({id:str(x.id),name:str(x.name),gradeLevel:grade(x.gradeLevel,l),subjectId:opt(x.subjectId),subjectName:opt(x.subjectName),totalPages:x.totalPages===null?null:int(x.totalPages)}),x=>x.id);
+ return {educationLevel:l,kind:k,allowedLevels,teachers,teacherCount,classes,classCount,students,studentCount,subjects,subjectCount,resources,resourceCount};
+}
+export function parseAdminMutation(v:unknown):AdminSchoolMutation{
+ const r=rec(v),requestId=str(r.requestId,36).toLowerCase(),operation=r.operation;
+ if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(requestId))return fail();
+ if(operation==='CREATE_SUBJECT'){
+  keys(r,['requestId','operation','name','code']);const name=str(r.name,100).trim(),code=str(r.code,20).trim().toUpperCase();
+  if(!/^[A-Z0-9_-]{1,20}$/.test(code))return fail();return {requestId,operation,name,code};
+ }
+ const common={requestId,teacherUserId:str(r.teacherUserId),expectedProfileId:r.expectedProfileId===null?null:str(r.expectedProfileId),expectedBranchId:r.expectedBranchId===null?null:str(r.expectedBranchId)};
+ const base=['requestId','operation','teacherUserId','expectedProfileId','expectedBranchId'];
+ if(operation==='SET_BRANCH'){keys(r,[...base,'branchId']);return {...common,operation,branchId:str(r.branchId)};}
+ if(!common.expectedProfileId)return fail();
+ if(operation==='ASSIGN'){keys(r,[...base,'kind','targetId']);if(!common.expectedBranchId||(r.kind!=='CLASS'&&r.kind!=='PRIVATE_STUDENT'))return fail();return {...common,operation,kind:r.kind,targetId:str(r.targetId)};}
+ if(operation==='REVOKE'){keys(r,[...base,'kind','targetId','relationId']);return {...common,operation,kind:relationKind(r.kind),targetId:str(r.targetId),relationId:str(r.relationId)};}
+ return fail();
+}
+export function parseAdminMutationResult(v:unknown,l:SchoolLevel,p:AdminSchoolMutation){
+ const r=rec(v);if(r.educationLevel!==l||r.requestId!==p.requestId||r.operation!==p.operation)return fail();
+ return {educationLevel:l,requestId:p.requestId,operation:p.operation,entityId:str(r.entityId),changed:bool(r.changed),replayed:bool(r.replayed)};
+}
+export async function adminSchoolRequest(action:string,level:SchoolLevel|null,data:unknown,signal:AbortSignal){
+ const r=await fetch('/api/data',{method:'POST',credentials:'same-origin',cache:'no-store',signal,headers:{'Content-Type':'application/json'},body:JSON.stringify({action,...(level===null?{}:{educationLevel:level}),...(data===undefined?{}:{data})})});
+ if(!r.ok)throw Error(r.status===409?'Kayıt değişti, zaten var veya geçmiş kayıtlar nedeniyle kilitli. Yeniden kontrol edin.':'Yetki veya işlem doğrulanamadı.');
+ const payload=rec(await r.json());if(payload.success!==true)return fail();return payload.data;
+}

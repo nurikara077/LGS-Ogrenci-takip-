@@ -139,6 +139,7 @@ interface AppContextType {
   isLoggingOut: boolean;
   examResultsEnabled: boolean | null;
   teacherSchoolPortalPreview?: boolean;
+  adminSchoolPortalPreview?: boolean;
   loginNotice: string | null;
   hasSessionPreview: boolean;
   currentUser: User;
@@ -1134,6 +1135,7 @@ type ApiPayload = {
   error?: string;
   examResultsEnabled?: boolean;
   teacherSchoolPortalPreview?: boolean;
+  adminSchoolPortalPreview?: boolean;
   user?: User;
   studentProfile?: StudentProfile;
   relation?: TeacherStudentRelation;
@@ -1264,6 +1266,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [examResultsEnabled, setExamResultsEnabled] = useState<boolean | null>(null);
   const [teacherSchoolPortalPreview, setTeacherSchoolPortalPreview] = useState(false);
+  const [adminSchoolPortalPreview, setAdminSchoolPortalPreview] = useState(false);
   const [loginNotice, setLoginNotice] = useState<string | null>(null);
   const [isRestoringSession, setIsRestoringSession] = useState(true);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
@@ -1773,6 +1776,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setIsRestoringSession(false);
     setExamResultsEnabled(null);
     setTeacherSchoolPortalPreview(false);
+    setAdminSchoolPortalPreview(false);
     sessionGeneration.current.next();
     (dataStore as IDataStore & {resetSessionCaches?: () => void}).resetSessionCaches?.();
     setVerifiedUser(undefined); setIsAuthenticated(false); setSupabaseSnapshotRevision(0);
@@ -1789,7 +1793,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setTeacherClassRelations([]);
     setResources([]); setResourceTopics([]); setStudentResources([]);
   };
-  const acceptSession = (user: User, featureEnabled: boolean | undefined, portalPreview?: boolean) => {
+  const acceptSession = (user: User, featureEnabled: boolean | undefined, portalPreview?: boolean, adminPreview?: boolean) => {
+    setAdminSchoolPortalPreview(user.role === 'INSTITUTE_ADMIN' && adminPreview === true);
     const scopedPortal = user.role === 'TEACHER' && portalPreview === true;
     setTeacherSchoolPortalPreview(scopedPortal);
     const scopeKey = scopedPortal ? '' : buildBootstrapScopeKey(buildBootstrapScope(user));
@@ -1833,7 +1838,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         const payload = await readApiPayload(response);
         if (disposed || !sessionGeneration.current.current(generation)) return;
         if (response.ok && payload.success && payload.user && payload.user.isActive !== false) {
-          acceptSession(payload.user, payload.examResultsEnabled, payload.teacherSchoolPortalPreview);
+          acceptSession(payload.user, payload.examResultsEnabled, payload.teacherSchoolPortalPreview, payload.adminSchoolPortalPreview);
         }
         else if (response.status === 401) {
           const expiredSession = hadStoredSession && payload.error === 'Oturum süresi dolmuş.';
@@ -4931,7 +4936,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     if (!authenticatedUser.isActive) {
       return { success: false, message: 'Bu kullanıcı hesabı aktif değil.' };
     }
-    acceptSession(authenticatedUser, authPayload.examResultsEnabled, authPayload.teacherSchoolPortalPreview);
+    acceptSession(authenticatedUser, authPayload.examResultsEnabled, authPayload.teacherSchoolPortalPreview, authPayload.adminSchoolPortalPreview);
     publishSessionChange();
     return { success: true, mustChangePassword: authenticatedUser.mustChangePassword };
   };
@@ -5720,6 +5725,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         isLoggingOut,
         examResultsEnabled,
         teacherSchoolPortalPreview,
+        adminSchoolPortalPreview,
         loginNotice,
         hasSessionPreview: !teacherSchoolPortalPreview && !!readLocalBootstrapScopeKey() && !!readStoredSupabaseSnapshot(readLocalBootstrapScopeKey()),
         currentUser,

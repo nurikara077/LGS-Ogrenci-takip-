@@ -1,3 +1,5 @@
+import {AdminSchoolWorkspace} from './components/admin/AdminSchoolWorkspace';
+import type {SchoolLevel} from './utils/schoolLevelScope';
 import React, { useState, useEffect, useRef } from 'react';
 import { AppProvider, useApp } from './context/AppContext';
 import { Navbar } from './components/Navbar';
@@ -51,7 +53,7 @@ function getPortalLabel(role: string): string {
 }
 
 function MainAppContent() {
-  const { currentUser, isAuthenticated, isRestoringSession, hasSessionPreview, syncStatus, classResourceAssignmentsStatus, teacherSchoolPortalPreview } = useApp();
+  const { currentUser, isAuthenticated, isRestoringSession, hasSessionPreview, syncStatus, classResourceAssignmentsStatus, teacherSchoolPortalPreview, adminSchoolPortalPreview } = useApp();
   const portalLabel = getPortalLabel(currentUser.role);
   const {enabled: examResultsEnabled} = useExamResultsFeatureStatus();
 
@@ -63,7 +65,7 @@ function MainAppContent() {
       getDefaultTab(currentUser.role),
     )
   ));
-  const isResourceTab = ['teacher-resources', 'student-resources', 'admin-resources'].includes(activeTab);
+  const isResourceTab = ['teacher-resources', 'student-resources', 'admin-resources'].includes(activeTab) && !(adminSchoolPortalPreview && activeTab==='admin-resources');
   const isTeacherDashboard = currentUser.role === 'TEACHER' && activeTab === 'teacher-dashboard';
 
   useEffect(() => {
@@ -72,6 +74,7 @@ function MainAppContent() {
     }
   }, [activeTab, examResultsEnabled]);
 
+  const [adminSchoolLevel,setAdminSchoolLevel] = useState<SchoolLevel|null>(null);
   const [plannerReturnTab, setPlannerReturnTab] = useState('teacher-dashboard');
   const [teacherTasksInitialFilter, setTeacherTasksInitialFilter] = useState<'ALL' | 'IN_PROGRESS' | 'OVERDUE' | 'PENDING_VERIFICATION'>('ALL');
 
@@ -90,6 +93,7 @@ function MainAppContent() {
 
     if (identityChanged) {
       setActiveTab(defaultTab);
+      setAdminSchoolLevel(null);
       setSelectedStudentId(null);
       setSelectedClassId(null);
       window.scrollTo({ top: 0, left: 0 });
@@ -147,7 +151,7 @@ function MainAppContent() {
     return () => window.cancelAnimationFrame(frame);
   }, [isAuthenticated, isRestoringSession, activeTab, selectedStudentId, selectedClassId]);
 
-  if (isRestoringSession && (!hasSessionPreview || teacherSchoolPortalPreview || currentUser.role === 'TEACHER')) {
+  if (isRestoringSession && (!hasSessionPreview || teacherSchoolPortalPreview || adminSchoolPortalPreview || currentUser.role === 'TEACHER')) {
     return <div className="tarhan-app-shell min-h-screen flex flex-col items-center justify-center gap-4" role="status">
       <img src="/images/tarhan-logo.png" alt="Özel Tarhan Koleji" className="h-24 w-24 object-contain" />
       <h1 className="text-xl font-bold text-slate-900">Başakşehir Tarhan Koleji</h1>
@@ -317,17 +321,15 @@ function MainAppContent() {
         )}
 
         {activeTab === 'admin-teachers' && (
-          <AdminTeachersView onNavigateTab={setActiveTab} />
+          adminSchoolPortalPreview && currentUser.role==='INSTITUTE_ADMIN' ? <AdminSchoolWorkspace key={currentUser.id+':teachers'} kind="TEACHERS" preferredLevel={adminSchoolLevel} onLevelChange={setAdminSchoolLevel}/> : <AdminTeachersView onNavigateTab={setActiveTab} />
         )}
 
         {activeTab === 'admin-classes' && (
-          <AdminClassesView onSelectClass={handleSelectClass} />
+          adminSchoolPortalPreview && currentUser.role==='INSTITUTE_ADMIN' ? <AdminSchoolWorkspace key={currentUser.id+':classes'} kind="CLASSES" preferredLevel={adminSchoolLevel} onLevelChange={setAdminSchoolLevel}/> : <AdminClassesView onSelectClass={handleSelectClass} />
         )}
 
         {activeTab === 'admin-students' && (
-          <StudentList
-            onSelectStudent={handleSelectStudent}
-          />
+          adminSchoolPortalPreview && currentUser.role==='INSTITUTE_ADMIN' ? <AdminSchoolWorkspace key={currentUser.id+':students'} kind="STUDENTS" preferredLevel={adminSchoolLevel} onLevelChange={setAdminSchoolLevel}/> : <StudentList onSelectStudent={handleSelectStudent}/>
         )}
 
         {activeTab === 'admin-exam-results' && currentUser.role === 'INSTITUTE_ADMIN' && examResultsEnabled === true && (
@@ -335,7 +337,7 @@ function MainAppContent() {
         )}
 
         {activeTab === 'admin-resources' && (
-          <ResourcesView initialSelectedStudentId={selectedStudentId || undefined} />
+          adminSchoolPortalPreview && currentUser.role==='INSTITUTE_ADMIN' ? <AdminSchoolWorkspace key={currentUser.id+':resources'} kind="RESOURCES" preferredLevel={adminSchoolLevel} onLevelChange={setAdminSchoolLevel}/> : <ResourcesView initialSelectedStudentId={selectedStudentId || undefined} />
         )}
 
         {activeTab === 'admin-tasks' && (

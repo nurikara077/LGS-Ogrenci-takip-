@@ -1,3 +1,4 @@
+import {isAdminSchoolAction,runAdminSchoolPreview,AdminSchoolError} from './_lib/adminSchoolPreview.js';
 import {isSchoolNotificationAction,runSchoolNotificationPreview,SchoolNotificationError} from './_lib/schoolNotificationPreview.js';
 import {isSchoolExamAction,runSchoolExamPreview,SchoolExamPreviewError} from './_lib/teacherExamPreview.js';
 import {isLearningPreviewAction,runTeacherLearningPreview,TeacherLearningPreviewError} from './_lib/teacherLearningPreview.js';
@@ -452,12 +453,30 @@ async function handleDataRequest(req: VercelRequest, res: VercelResponse) {
       return res.status(code).json({success:false,error:code===409?'Alıcı listesi veya istek değişti.':'Bildirim işlemi doğrulanamadı.'});
     }
   }
+  if (isAdminSchoolAction(specialAction)) {
+    if (!isTeacherPortalPreviewEnabled()) return res.status(404).json({success:false,error:'Kademe yönetimi bu ortamda etkin değil.'});
+    const level=isSchoolLevel(body.educationLevel)?body.educationLevel:null;
+    if ((specialAction==='admin-school-management-access' && body.educationLevel!=null) || (specialAction!=='admin-school-management-access'&&!level)) return res.status(400).json({success:false,error:'Geçersiz kademe.'});
+    try {return res.status(200).json({success:true,data:await runAdminSchoolPreview(actorId,level,specialAction,body.data)});}
+    catch(error){
+      const code=error instanceof SupabaseActorAuthenticationError?403:error instanceof AdminSchoolError?error.status:502;
+      return res.status(code).json({success:false,error:code===409?'Kayıt değişti veya geçmiş nedeniyle kilitli.':'Kademe yönetimi doğrulanamadı.'});
+    }
+  }
   // An opted-in staging teacher must never fall back to legacy unscoped data.
   // Other roles and all non-preview environments retain their existing API.
   if (isTeacherPortalPreviewEnabled()) {
     try {
-      if ((await requireSupabaseActor(actorId)).role === 'TEACHER') {
+      const previewActor=await requireSupabaseActor(actorId);
+      if (previewActor.role === 'TEACHER') {
         return res.status(403).json({success:false,error:'Bu işlem kademe önizlemesinde henüz desteklenmiyor.'});
+      }
+      // These legacy profile/relationship writes do not carry the verified school scope.
+      if (previewActor.role==='ADMIN' && typeof specialAction==='string' &&
+        (TEACHER_CLASS_RELATION_ACTIONS.has(specialAction) ||
+          (TEACHER_STUDENT_RELATION_ACTIONS.has(specialAction) && specialAction!=='teacher-student-relation-list') ||
+          (SUPABASE_WRITE_ACTIONS.has(specialAction)&&specialAction.startsWith('supabase-teacher-')))) {
+        return res.status(403).json({success:false,error:'Kademe öğretmen yönetimini kullanın.'});
       }
     } catch {
       return res.status(403).json({success:false,error:'Oturum doğrulanamadı.'});
