@@ -62,7 +62,7 @@ export function comparableResult(r:ExamResult):ComparableResult|null{
  scores.sort((a,b)=>sections.findIndex(s=>s.key===a.key)-sections.findIndex(s=>s.key===b.key));
  const full=scores.length===sections.length&&scores.every(s=>sections.find(y=>y.key===s.key)?.questions===s.questions);
  const questions=scores.reduce((n,s)=>n+s.questions,0);
- return {signature:JSON.stringify(scores.map(s=>[s.key,s.questions])),label:full?r.examType+' · tüm testler':scores.map(s=>s.label+' ('+s.questions+')').join(' + '),full,questions,net:scores.reduce((n,s)=>n+s.net,0),scores};
+ return {signature:JSON.stringify(scores.map(s=>[s.key,s.questions])),label:full?r.examType+' · tüm testler':r.examType+' · '+scores.map(s=>s.label+' ('+s.questions+')').join(' + '),full,questions,net:scores.reduce((n,s)=>n+s.net,0),scores};
 }
 export const rounded=(n:number)=>Math.round(n*100)/100;
 export type ComparisonRow=ExamAnalyticsRow&{metrics:ComparableResult};

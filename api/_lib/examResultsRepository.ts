@@ -35,8 +35,9 @@ export {ExamResultsRequestError} from './examResultsErrors.js';
 export {isExamResultsFeatureEnabled} from './examResultsFeatureFlag.js';
 
 // The legacy LGS workflow is scoped only when the new school portal is enabled.
-function middleSchoolOnly<T extends {eq:(column:string,value:string)=>T}>(query:T):T {
- return isTeacherPortalPreviewEnabled()?query.eq('education_level','MIDDLE_SCHOOL'):query;
+function middleSchoolOnly<T>(query:T):T {
+ // Supabase's fluent PostgREST builder returns itself; avoid recursive generic constraints.
+ return isTeacherPortalPreviewEnabled()?(query as unknown as {eq:(column:string,value:string)=>T}).eq('education_level','MIDDLE_SCHOOL'):query;
 }
 async function requireMiddleSchoolRecord(table:'exam_result_imports'|'exam_result_import_rows',organizationId:string,id:string){
  if(!isTeacherPortalPreviewEnabled())return;
