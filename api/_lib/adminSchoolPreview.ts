@@ -1,6 +1,8 @@
+import {createHmac} from 'node:crypto';
+import {hashPbkdf2Password} from './authCrypto.js';
 import {getSupabaseServerClient} from './supabase.js';
 import {requireSupabaseActor,SupabaseActorAuthenticationError} from './supabaseActor.js';
-import type {SchoolLevel} from '../../src/utils/schoolLevelScope.js';
+import {schoolLevelForGrade,type SchoolLevel} from '../../src/utils/schoolLevelScope.js';
 import {parseAdminSchoolAccess,parseDirectoryInput,parseAdminDirectory,parseAdminMutation,parseAdminMutationResult} from '../../src/utils/adminSchoolManagement.js';
 const actions=['admin-school-management-access','admin-school-directory','admin-school-mutate'] as const;
 type Action=typeof actions[number];
@@ -15,9 +17,22 @@ export async function runAdminSchoolPreview(sessionId:string,level:SchoolLevel|n
   else{
    if(!level)throw Error();
    if(action==='admin-school-directory'){rpc='education_admin_school_directory';args={...common,l:level,p_kind:parseDirectoryInput(input).kind};}
-   else{rpc='education_admin_school_mutate';args={...common,l:level,p:parseAdminMutation(input)};}
+   else{
+    const parsed=parseAdminMutation(input);
+    if(parsed.operation==='CREATE_TEACHER'){
+     const {temporaryPassword,...safe}=parsed;
+     const secret=process.env.AUTH_SESSION_SECRET;
+     if(!secret)throw new AdminSchoolError(502);
+     // Retry identity is stable, while credentials always use a fresh random PBKDF2 salt.
+     const credentialFingerprint=createHmac('sha256',secret).update(JSON.stringify([actor.organizationId,actor.id,parsed.requestId,temporaryPassword])).digest('hex');
+     rpc='education_admin_school_record_mutate';args={...common,l:level,p:{...safe,passwordHash:hashPbkdf2Password(temporaryPassword),credentialFingerprint}};
+    }else if(parsed.operation==='DEACTIVATE_TEACHER'||parsed.operation==='CREATE_CLASS'||parsed.operation==='RENAME_CLASS'){
+     if((parsed.operation==='CREATE_CLASS'&&schoolLevelForGrade(parsed.gradeLevel)!==level)||(parsed.operation==='RENAME_CLASS'&&schoolLevelForGrade(parsed.expectedGradeLevel)!==level))throw Error();
+     rpc='education_admin_school_record_mutate';args={...common,l:level,p:parsed};
+    }else{rpc='education_admin_school_mutate';args={...common,l:level,p:parsed};}
+   }
   }
- }catch{throw new AdminSchoolError(400);}
+ }catch(e){if(e instanceof AdminSchoolError)throw e;throw new AdminSchoolError(400);}
  const {data,error}=await getSupabaseServerClient().rpc(rpc,args);
  if(error)throw new AdminSchoolError(error.code==='42501'?403:['PT409','23505'].includes(error.code)?409:['22023','22P02'].includes(error.code)?400:502);
  try{

@@ -332,7 +332,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         || (normalizedActorRole.actorRole !== 'ADMIN' && normalizedActorRole.actorRole !== 'TEACHER')) {
         return res.status(403).json({success: false, error: 'User creation is restricted to administrators.'});
       }
-      if (isTeacherPortalPreviewEnabled() && normalizedActorRole.actorRole === 'TEACHER') {
+      if (isTeacherPortalPreviewEnabled() && (normalizedActorRole.actorRole === 'TEACHER' || role === 'TEACHER')) {
         return res.status(403).json({success:false,error:'Hesap oluşturma kademe önizlemesinde henüz desteklenmiyor.'});
       }
       // A teacher may only ever provision their own PRIVATE_TUTOR student account, never another teacher/admin account.

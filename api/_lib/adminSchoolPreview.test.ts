@@ -47,3 +47,36 @@ describe('admin school preview endpoints',()=>{
   expect(rpc).not.toHaveBeenCalled();
  });
 });
+
+describe('scoped teacher account and classes',()=>{
+ it('hashes temporary passwords on the server and retries with stable fingerprint, never returns password',async()=>{
+  const previous=process.env.AUTH_SESSION_SECRET;process.env.AUTH_SESSION_SECRET='synthetic-test-secret';
+  try{
+   const payload={requestId,operation:'CREATE_TEACHER',name:'Sample Teacher',email:'sample@example.invalid',temporaryPassword:'Example!Strong987'};
+   rpc.mockResolvedValue({data:{requestId,operation:payload.operation,educationLevel:H,entityId:'new-user',changed:true,replayed:false},error:null});
+   const result=await call('admin-school-mutate',payload);
+   expect(result.status).toHaveBeenCalledWith(200);
+   expect(JSON.stringify(result.json.mock.calls)).not.toContain(payload.temporaryPassword);
+   const args=rpc.mock.calls[0][1];
+   expect(rpc.mock.calls[0][0]).toBe('education_admin_school_record_mutate');
+   expect(args.p.passwordHash).toMatch(/^pbkdf2\$/);
+   expect(args.p.temporaryPassword).toBeUndefined();
+   expect(args.p.credentialFingerprint).toMatch(/^[0-9a-f]{64}$/);
+   await call('admin-school-mutate',payload);
+   expect(rpc.mock.calls[1][1].p.credentialFingerprint).toBe(args.p.credentialFingerprint);
+   expect(rpc.mock.calls[1][1].p.passwordHash).not.toBe(args.p.passwordHash);
+  }finally{if(previous===undefined)delete process.env.AUTH_SESSION_SECRET;else process.env.AUTH_SESSION_SECRET=previous;}
+ });
+ it('rejects cross-level grade and maps denied global account closure',async()=>{
+  const input={requestId,operation:'CREATE_CLASS',name:'8-A',gradeLevel:8,academicYear:'2026-2027'};
+  expect((await call('admin-school-mutate',input)).status).toHaveBeenCalledWith(400);
+  expect(rpc).not.toHaveBeenCalled();
+  rpc.mockResolvedValueOnce({data:null,error:{code:'42501',message:'internal'}});
+  expect((await call('admin-school-mutate',{requestId,operation:'DEACTIVATE_TEACHER',teacherUserId:'t',expectedEmail:'teacher@example.invalid'})).status).toHaveBeenCalledWith(403);
+ });
+ it('blocks legacy class creation and password reset in preview',async()=>{
+  expect((await call('supabase-class-create',{name:'9-A'})).status).toHaveBeenCalledWith(403);
+  expect((await call('data-management-execute',{operation:'TEACHER_PASSWORD_RESET'})).status).toHaveBeenCalledWith(403);
+  expect(rpc).not.toHaveBeenCalled();
+ });
+});

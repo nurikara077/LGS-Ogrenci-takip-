@@ -34,3 +34,21 @@ describe('admin school directory',()=>{
   expect(fetch).toHaveBeenCalledWith('/api/data',expect.objectContaining({cache:'no-store',credentials:'same-origin',body:JSON.stringify({action:'admin-school-directory',educationLevel:H,data:{kind:'TEACHERS'}})}));
  });
 });
+
+describe('account and class changes',()=>{
+ it('requires an individual strong temporary credential and exact fields',()=>{
+  const account={requestId,operation:'CREATE_TEACHER',name:'  Sample Teacher ',email:' SAMPLE@example.invalid ',temporaryPassword:'Example!Strong987'};
+  expect(parseAdminMutation(account)).toEqual({...account,name:'Sample Teacher',email:'sample@example.invalid'});
+  expect(()=>parseAdminMutation({...account,temporaryPassword:'12345'})).toThrow();
+  expect(()=>parseAdminMutation({...account,role:'ADMIN'})).toThrow();
+  expect(()=>parseAdminMutation({...account,organizationId:'other'})).toThrow();
+ });
+ it('validates class grades, year and stale comparison fields',()=>{
+  const input={requestId,operation:'CREATE_CLASS',name:'9-A',gradeLevel:9,academicYear:'2026-2027'};
+  expect(parseAdminMutation(input)).toEqual(input);
+  expect(()=>parseAdminMutation({...input,gradeLevel:13})).toThrow();
+  expect(()=>parseAdminMutation({...input,academicYear:'2026-2028'})).toThrow();
+  expect(parseAdminMutation({requestId,operation:'RENAME_CLASS',classId:'c',expectedName:'9-A',expectedGradeLevel:9,name:'9-B'}).operation).toBe('RENAME_CLASS');
+  expect(()=>parseAdminMutation({requestId,operation:'DEACTIVATE_TEACHER',teacherUserId:'t'})).toThrow();
+ });
+});

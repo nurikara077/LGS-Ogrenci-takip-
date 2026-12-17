@@ -475,7 +475,10 @@ async function handleDataRequest(req: VercelRequest, res: VercelResponse) {
       if (previewActor.role==='ADMIN' && typeof specialAction==='string' &&
         (TEACHER_CLASS_RELATION_ACTIONS.has(specialAction) ||
           (TEACHER_STUDENT_RELATION_ACTIONS.has(specialAction) && specialAction!=='teacher-student-relation-list') ||
-          (SUPABASE_WRITE_ACTIONS.has(specialAction)&&specialAction.startsWith('supabase-teacher-')))) {
+          (SUPABASE_WRITE_ACTIONS.has(specialAction)&&(specialAction.startsWith('supabase-teacher-')||specialAction==='supabase-class-create')) ||
+          ((body.entity==='Ogretmenler'||body.entity==='OgretmenSinifIliskileri'||body.entity==='OgretmenOgrenciIliskileri'||body.entity==='Siniflar')&&['create','update','delete'].includes(specialAction)) ||
+          (['data-management-preview','data-management-execute'].includes(specialAction)&&body.data&&typeof body.data==='object'&&
+            ['TEACHER_ARCHIVE','TEACHER_PASSWORD_RESET','INSTITUTIONAL_RELATIONS_ALL','INSTITUTIONAL_RELATION_BY_ID','INSTITUTIONAL_RELATIONS_BY_TEACHER_AND_STUDENTS'].includes(String((body.data as Record<string,unknown>).operation))))) {
         return res.status(403).json({success:false,error:'Kademe öğretmen yönetimini kullanın.'});
       }
     } catch {

@@ -1,7 +1,7 @@
 import React,{useEffect,useRef,useState} from 'react';
 import {RefreshCw,Users,Building2,BookOpen,GraduationCap} from 'lucide-react';
 import {SCHOOL_LEVEL_LABELS,type SchoolLevel} from '../../utils/schoolLevelScope';
-import {adminSchoolRequest,parseAdminSchoolAccess,parseAdminDirectory,parseAdminMutationResult,parseAdminMutation,type AdminDirectory,type DirectoryKind,type TeacherAccount,type AdminSchoolMutation,type RelationKind} from '../../utils/adminSchoolManagement';
+import {adminSchoolRequest,parseAdminSchoolAccess,parseAdminDirectory,parseAdminMutationResult,parseAdminMutation,type AdminDirectory,type DirectoryKind,type TeacherAccount,type AdminSchoolMutation,type RelationKind,type SchoolClass} from '../../utils/adminSchoolManagement';
 
 const field='block w-full rounded-lg border border-slate-300 bg-white p-2.5 text-sm';
 const action='rounded-lg px-3 py-2 text-sm font-semibold border border-slate-300 bg-white text-slate-800 disabled:opacity-40';
@@ -95,14 +95,14 @@ export function AdminSchoolWorkspace({kind,preferredLevel,onLevelChange}:{key?:s
      </div>
      <div className="space-y-3">
       {selected?<TeacherEditor key={level+':'+selected.id+':'+(selected.branchId??'none')+':'+revision} account={selected} data={visible} busy={busy} queue={queue}/>:<p className="rounded-xl p-5 border bg-white text-sm text-slate-500">Branş ve atama yönetimi için bir öğretmen hesabı seçin.</p>}
+      <TeacherAccountCreator key={level+':account:'+revision} busy={busy} queue={queue}/>
       <SubjectCreator key={level+':'+revision} busy={busy} queue={queue}/>
      </div>
     </div>
-    {review&&<section className="rounded-xl bg-blue-50 border border-blue-200 p-4 space-y-2" aria-label="Atama işlemi önizlemesi"><h2 className="font-bold text-sm">{SCHOOL_LEVEL_LABELS[level!]} · İşlemi doğrulayın</h2><p className="text-sm">{review.label}</p>
+   </>:kind==='CLASSES'?<ClassManager key={level+':classes:'+revision} classes={classes} count={visible.classCount} grades={availableGrades} busy={busy} queue={queue}/>:kind==='STUDENTS'?<DirectoryTable columns={['Öğrenci','Okul numarası','Sınıf']} rows={students.map(s=>[s.name,s.studentNumber??'—',s.className??'Bireysel'])} count={visible.studentCount}/>:<DirectoryTable columns={['Kaynak','Ders','Sınıf','Sayfa']} rows={resources.map(r=>[r.name,r.subjectName??'—',r.gradeLevel+'. sınıf',r.totalPages===null?'—':String(r.totalPages)])} count={visible.resourceCount}/>}
+   {review&&<section className="rounded-xl bg-blue-50 border border-blue-200 p-4 space-y-2" aria-label="Atama işlemi önizlemesi"><h2 className="font-bold text-sm">{SCHOOL_LEVEL_LABELS[level!]} · İşlemi doğrulayın</h2><p className="text-sm">{review.label}</p>
       <div className="flex flex-wrap gap-2"><button type="button" disabled={busy} className={primary} onClick={()=>void save()}>{busy?'Kaydediliyor…':'Onayla ve kaydet'}</button><button type="button" disabled={busy} className={action} onClick={()=>setReview(null)}>Vazgeç</button></div></section>}
-   </>:kind==='CLASSES'?<DirectoryTable columns={['Sınıf','Sınıf seviyesi']} rows={classes.map(c=>[c.name,c.gradeLevel+'. sınıf'])} count={visible.classCount}/>
-    :kind==='STUDENTS'?<DirectoryTable columns={['Öğrenci','Okul numarası','Sınıf']} rows={students.map(s=>[s.name,s.studentNumber??'—',s.className??'Bireysel'])} count={visible.studentCount}/>
-    :<DirectoryTable columns={['Kaynak','Ders','Sınıf','Sayfa']} rows={resources.map(r=>[r.name,r.subjectName??'—',r.gradeLevel+'. sınıf',r.totalPages===null?'—':String(r.totalPages)])} count={visible.resourceCount}/>}
+
   </>}
  </section>;
 }
@@ -128,6 +128,46 @@ function TeacherEditor({account,data,busy,queue}:{key?:string;account:TeacherAcc
    {!account.assignmentCount&&<p className="text-xs text-slate-500">Branş tek başına okul erişimi oluşturmaz.</p>}
    {account.assignments.map(r=><div key={r.kind+':'+r.id} className="flex justify-between items-center gap-2 rounded-lg bg-slate-50 p-2"><div className="min-w-0"><p className="text-sm font-medium break-words">{r.name}</p><p className="text-xs text-slate-500">{relationLabel[r.kind]}{r.subjectName?' · '+r.subjectName:''}</p></div>
     <button type="button" disabled={busy} className="rounded border px-2 py-1 text-xs text-rose-700 shrink-0 disabled:opacity-40" onClick={()=>queue({...base(),operation:'REVOKE',kind:r.kind,targetId:r.targetId,relationId:r.id},account.name+' · '+r.name+' atamasını kaldır. Geçmiş kayıtlar korunur.')}>Kaldır</button></div>)}
+  </div>
+  {data.allowedLevels.length===2&&<div className="border-t pt-3"><button type="button" disabled={busy} className="rounded border border-rose-200 text-rose-800 px-3 py-2 text-sm disabled:opacity-40" onClick={()=>queue({requestId:crypto.randomUUID(),operation:'DEACTIVATE_TEACHER',teacherUserId:account.id,expectedEmail:account.email},account.name+' hesabını her iki kademede pasifleştir. Giriş ve atamalar kapanacak; geçmiş korunacak.')}>Hesabı pasifleştir</button></div>}
+ </div>;
+}
+function TeacherAccountCreator({busy,queue}:{key?:string;busy:boolean;queue:(p:unknown,label:string)=>void}){
+ const [open,setOpen]=useState(false),[name,setName]=useState(''),[email,setEmail]=useState(''),[password,setPassword]=useState(''),[show,setShow]=useState(false);
+ function generate(){
+  const raw=crypto.getRandomValues(new Uint8Array(18));
+  setPassword(Array.from(raw,x=>x.toString(16).padStart(2,'0')).join('')+'Aa!7');setShow(true);
+ }
+ return <div className="rounded-xl border bg-white p-4 space-y-3">
+  <button type="button" className={action} disabled={busy} onClick={()=>{setOpen(v=>!v);setPassword('');setShow(false);}}>{open?'Kapat':'Yeni öğretmen hesabı'}</button>
+  {open&&<>
+   <label className="text-sm font-medium">Ad soyad<input className={field} value={name} disabled={busy} maxLength={120} onChange={e=>setName(e.target.value)}/></label>
+   <label className="text-sm font-medium">E-posta<input type="email" autoComplete="off" className={field} value={email} disabled={busy} maxLength={254} onChange={e=>setEmail(e.target.value)}/></label>
+   <label className="text-sm font-medium">Geçici şifre<input type={show?'text':'password'} autoComplete="new-password" className={field} value={password} disabled={busy} maxLength={128} onChange={e=>setPassword(e.target.value)}/></label>
+   <div className="flex flex-wrap gap-2"><button type="button" disabled={busy} className={action} onClick={generate}>Güçlü şifre üret</button><button type="button" disabled={busy} className={action} onClick={()=>setShow(v=>!v)}>{show?'Gizle':'Göster'}</button></div>
+   <p className="text-xs text-slate-500">Geçici şifreyi güvenli şekilde öğretmene iletin. En az 16 karakter; büyük/küçük harf, sayı ve özel karakter. İlk girişte değiştirilecek. Hesap, atama yapılana kadar hiçbir kademeyi açmaz.</p>
+   <button type="button" className={primary} disabled={busy||!name.trim()||!email.trim()||!password} onClick={()=>queue({requestId:crypto.randomUUID(),operation:'CREATE_TEACHER',name,email,temporaryPassword:password},name.trim()+' için '+email.trim()+' hesabını oluştur')}>Hesabı kontrol et</button>
+  </>}
+ </div>;
+}
+function ClassManager({classes,count,grades,busy,queue}:{key?:string;classes:SchoolClass[];count:number;grades:number[];busy:boolean;queue:(p:unknown,label:string)=>void}){
+ const [name,setName]=useState(''),[grade,setGrade]=useState(String(grades[0])),[year,setYear]=useState(()=>{const d=new Date(),y=d.getMonth()>=8?d.getFullYear():d.getFullYear()-1;return y+'-'+(y+1);});
+ const [editId,setEditId]=useState(''),[editName,setEditName]=useState('');
+ return <div className="space-y-4">
+  <div className="rounded-xl border bg-white p-4 space-y-3"><h2 className="font-semibold">Yeni sınıf</h2>
+   <div className="grid sm:grid-cols-3 gap-3">
+    <label className="text-sm font-medium">Sınıf adı<input disabled={busy} className={field} value={name} maxLength={60} placeholder="9-A" onChange={e=>setName(e.target.value)}/></label>
+    <label className="text-sm font-medium">Sınıf seviyesi<select disabled={busy} className={field} value={grade} onChange={e=>setGrade(e.target.value)}>{grades.map(g=><option key={g} value={g}>{g}. sınıf</option>)}</select></label>
+    <label className="text-sm font-medium">Öğretim yılı<input disabled={busy} className={field} value={year} maxLength={9} placeholder="2026-2027" onChange={e=>setYear(e.target.value)}/></label>
+   </div>
+   <button type="button" disabled={busy||!name.trim()} className={primary} onClick={()=>queue({requestId:crypto.randomUUID(),operation:'CREATE_CLASS',name,gradeLevel:Number(grade),academicYear:year},name.trim()+' · '+grade+'. sınıf · '+year+' öğretim yılı')}>Sınıfı kontrol et</button>
+  </div>
+  <div className="rounded-xl border bg-white p-4 space-y-2"><h2 className="font-semibold">{classes.length} / {count} sınıf</h2>
+   {classes.map(c=><div key={c.id} className="flex flex-wrap items-center gap-2 border-t py-3">
+    <div className="flex-1 min-w-[130px]"><div className="font-medium text-sm">{c.name}</div><div className="text-xs text-slate-500">{c.gradeLevel}. sınıf</div></div>
+    {editId===c.id?<><input aria-label="Yeni sınıf adı" className={field+' sm:w-auto'} disabled={busy} maxLength={60} value={editName} onChange={e=>setEditName(e.target.value)}/><button type="button" disabled={busy||!editName.trim()||editName.trim()===c.name} className={primary} onClick={()=>queue({requestId:crypto.randomUUID(),operation:'RENAME_CLASS',classId:c.id,expectedName:c.name,expectedGradeLevel:c.gradeLevel,name:editName},c.name+' → '+editName.trim()+' (yalnız ad değişir)')}>Kontrol et</button><button type="button" className={action} disabled={busy} onClick={()=>setEditId('')}>Vazgeç</button></>:<button type="button" disabled={busy} className={action} onClick={()=>{setEditId(c.id);setEditName(c.name);}}>Adı düzenle</button>}
+   </div>)}
+   {!classes.length&&<p className="text-sm text-slate-500">Bu filtrede kayıt yok.</p>}
   </div>
  </div>;
 }

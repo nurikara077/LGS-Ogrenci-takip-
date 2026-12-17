@@ -17,7 +17,7 @@ Tek kurum, tek yönetici paneli, tek öğretmen e-posta hesabı. Okul kademesi s
 | 10 | Sınav | LGS ve YKS TYT/AYT/YDT ayrı formatlar, sonuç içe aktarma, net/puan, roller | Öğretmen sonucu ve yönetici lise manuel/Excel satırları hazır; PDF/XLSX otomatik dosya, düzeltme ve puan/sıralama açık |
 | 11 | Sayaçlar | Resmî LGS/YKS tarihleri | Öğretmen önizlemesi hazır; öğrenci paneli açık |
 | 12 | Bildirimler | Hesap ve kademe kapsamı; okundu, yeni ödev/onay, duyurular | Öğretmen paneli, yönetici duyurusu ve öğrenci okuma API hazır; öğrenci teslim/çalışma ve eski bildirim eşleme açık |
-| 13 | Yönetici paneli | Kademe filtreleri, kaynak/sınıf/öğrenci/branş, otomatik öğretmen ataması; tek panel | Tek hesap, branş, sınıf/bireysel atama ve iptal ile dört kademe görünümü staging hazır; yeni hesap, arşiv, sınıf/öğrenci/kaynak yazma açık |
+| 13 | Yönetici paneli | Kademe filtreleri, kaynak/sınıf/öğrenci/branş, otomatik öğretmen ataması; tek panel | Tek hesap, branş, sınıf/bireysel atama ve iptal ile dört kademe görünümü staging hazır; yeni öğretmen hesabı ve ilk giriş şifresi, global pasifleştirme, sınıf ekleme/ad düzenleme staging hazır; güvenli şifre sıfırlama/yeniden etkinleştirme, sınıf arşivi, öğrenci/kaynak yazma açık |
 | 14 | Öğrenci portalı | Otomatik kademe, ödev teslimi, çalışma/kitap, plan, sınav, bildirim | Açık |
 | 15 | UX | Tüm sayfalarda mobil/masaüstü ve erişilebilirlik | Açık |
 | 16 | Veri geçişi | Mevcut kaynak/ödev/çalışma/sınav kayıtları, şema farkı, yedek/geri dönüş | Açık |
