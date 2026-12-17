@@ -26,6 +26,13 @@ BEGIN
    input:=jsonb_build_object('requestId',gen_random_uuid(),'studentId',s,'teacherId',t,'subjectId',subj,'taskType','FREE_TASK','title','Synthetic exercise','taskDate',today,'dueDate',today+2,'targetQuestions',NULL,'targetMinutes',NULL);
    j:=public.education_teacher_homework_create(o,a,l,input);task_id:=j->>'id';
    PERFORM public.education_teacher_homework_create(o,a,l,input);
+   -- New student portal requires exactly one active school grant. The legacy
+   -- account trigger may grant middle school to the new high-school fixture.
+   IF EXISTS(SELECT 1 FROM public.user_education_level_access g WHERE g.organization_id=o AND g.user_id=u AND g.education_level<>l AND g.revoked_at IS NULL) THEN
+     BEGIN PERFORM public.education_school_notifications_list(o,u,l);
+       RAISE EXCEPTION 'Ambiguous student grant accepted'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+     UPDATE public.user_education_level_access SET revoked_at=now() WHERE organization_id=o AND user_id=u AND education_level<>l AND revoked_at IS NULL;
+   END IF;
    j:=public.education_school_notifications_list(o,u,l);
    IF j->>'notificationCount'<>'1' OR j->>'unreadCount'<>'1' OR j->'notifications'->0->>'type'<>'NEW_TASK' THEN RAISE EXCEPTION 'New task notification %',j; END IF;
    notice_id:=j->'notifications'->0->>'id';
