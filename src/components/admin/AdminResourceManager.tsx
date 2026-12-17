@@ -1,3 +1,4 @@
+import {AdminResourceImportPanel} from './AdminResourceImportPanel';
 import React,{useEffect,useState} from 'react';
 import type {AdminDirectory,SchoolResource} from '../../utils/adminSchoolManagement';
 import {adminSchoolRequest} from '../../utils/adminSchoolManagement';
@@ -16,6 +17,7 @@ export function AdminResourceManager({resources,data,selectedId,onSelect,busy,qu
  return <div className="grid lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1.25fr)] gap-4">
   <div className="rounded-xl border bg-white p-3 space-y-2 self-start">
    <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="font-semibold">{resources.length} / {data.resourceCount} kaynak</h2><button type="button" className={primary} disabled={busy} onClick={()=>{onSelect('');setCreating(true);}}>Yeni kaynak</button></div>
+   <AdminResourceImportPanel directory={data} busy={busy} queue={queue}/>
    {resources.map(r=><button type="button" key={r.id} disabled={busy} aria-pressed={selectedId===r.id&&!creating} className={'block w-full text-left rounded-lg border p-3 '+(selectedId===r.id&&!creating?'border-blue-700 bg-blue-50':'border-slate-200 hover:bg-slate-50')} onClick={()=>{setCreating(false);onSelect(r.id);}}>
     <p className="text-sm font-semibold">{r.name}</p><p className="text-xs text-slate-500">{r.gradeLevel}. sınıf · {r.subjectName??'Ders tanımsız'} · {r.totalPages??'—'} sayfa</p>
    </button>)}
@@ -77,6 +79,7 @@ function Catalogue({data,busy,queue,base}:{data:ResourceDetail;busy:boolean;queu
  };
  const saveTest=(state:'DRAFT'|'PUBLISHED')=>queue({...base(),operation:'SAVE_RESOURCE_TEST',testId:draft?.id??null,expectedRevision:draft?.revision??null,topicId,number:Number(number),questions:Number(questions),startPage:testLo?Number(testLo):null,endPage:testHi?Number(testHi):null,state,evidence:evidence.trim()||null},data.name+' · '+(data.topics.find(t=>t.id===topicId)?.name??'')+' · Test '+number+' / '+questions+' soru · '+(state==='PUBLISHED'?'doğrulama kaynağıyla yayımla':'taslak kaydet'));
  return <div className="space-y-3">
+  <AdminResourceImportPanel detail={data} busy={busy} queue={queue}/>
   <section className="rounded-xl border p-4 bg-white space-y-3">
    <h3 className="font-semibold">Üniteler ({data.unitCount})</h3>
    {data.units.length>0&&<div className="flex flex-wrap gap-1">{data.units.map(u=><span key={u.id} className="text-xs rounded-md bg-slate-100 p-2">{u.code} · {u.name}</span>)}</div>}

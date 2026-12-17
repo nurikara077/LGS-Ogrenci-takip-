@@ -135,3 +135,14 @@ describe('admin school resources',()=>{
   expect(rpc).not.toHaveBeenCalled();
  });
 });
+
+it('imports only validated, selected-school creation rows through one atomic RPC',async()=>{
+ const row={requestId:'12345678-1234-4234-8234-123456789013',operation:'CREATE_RESOURCE',name:'New',publisher:null,gradeLevel:9,subjectId:'math',totalPages:100,startPage:1,endPage:100};
+ const payload={requestId,operation:'IMPORT_RESOURCE_ROWS',rows:[row]};
+ expect((await call('admin-school-mutate',payload,M)).status).toHaveBeenCalledWith(400);
+ expect((await call('admin-school-mutate',{...payload,rows:[row,row]})).status).toHaveBeenCalledWith(400);
+ expect(rpc).not.toHaveBeenCalled();
+ rpc.mockResolvedValueOnce({data:{educationLevel:H,requestId,operation:payload.operation,entityId:requestId,changed:true,replayed:false},error:null});
+ expect((await call('admin-school-mutate',payload,H)).status).toHaveBeenCalledWith(200);
+ expect(rpc).toHaveBeenCalledExactlyOnceWith('education_admin_school_resource_import',{o:session.organizationId,a:session.id,l:H,p:payload});
+});

@@ -1,3 +1,4 @@
+import {optionalHeader,parseDelimitedRows} from './delimitedImport.js';
 import {LGS_EXAM_SUBJECTS} from './examResultMetrics.js';
 import {getExamSubjectKey} from './examResultSubjects.js';
 import type {SchoolLevel} from './schoolLevelScope.js';
@@ -76,12 +77,11 @@ export function examNet(type:ExamType,correct:number,incorrect:number){return Ma
 export function examRecordedNet(result:ExamResult){return examNet(result.examType,result.scores.reduce((n,s)=>n+s.correct,0),result.scores.reduce((n,s)=>n+s.incorrect,0));}
 // Exact student number AND displayed name. No surname-only or fuzzy matches.
 export function parseYksPastedRows(text:string,type:YksType,students:ExamStudent[]):YksRow[]{
- const lines=text.split(/\r?\n/).filter(x=>x.trim());
+ const sections=YKS_SECTIONS[type];
+ const lines=optionalHeader(parseDelimitedRows(text,101),['No','Ad Soyad',...sections.flatMap(s=>[s.label+' D',s.label+' Y'])]);
  if(!lines.length||lines.length>100)return fail();
  const normalize=(x:string)=>x.trim().normalize('NFC').toLocaleLowerCase('tr-TR').replace(/\s+/g,' ');
- const sections=YKS_SECTIONS[type];
- const rows=lines.map(line=>{
-  const cells=line.split(line.includes('\t')?'\t':';').map(v=>v.trim());if(cells.length!==2+sections.length*2||!cells[0]||!cells[1])return fail();
+ const rows=lines.map(cells=>{if(cells.length!==2+sections.length*2||!cells[0]||!cells[1])return fail();
   const matches=students.filter(s=>s.studentNumber!==null&&s.studentNumber.trim()===cells[0]&&normalize(s.name)===normalize(cells[1]));
   if(matches.length!==1)return fail();const student=matches[0];
   const scores=sections.flatMap((s,i)=>{

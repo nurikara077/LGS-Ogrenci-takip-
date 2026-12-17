@@ -23,7 +23,8 @@ export async function runAdminSchoolPreview(sessionId:string,level:SchoolLevel|n
     const parsed=parseAdminMutation(input);
     if(isResourceOperation(parsed.operation)){
      if(parsed.operation==='CREATE_RESOURCE'&&schoolLevelForGrade(parsed.gradeLevel)!==level)throw Error();
-     rpc='education_admin_school_resource_mutate';args={...common,l:level,p:parsed};
+     if(parsed.operation==='IMPORT_RESOURCE_ROWS'&&parsed.rows.some(r=>r.operation==='CREATE_RESOURCE'&&schoolLevelForGrade(r.gradeLevel)!==level))throw Error();
+     rpc=parsed.operation==='IMPORT_RESOURCE_ROWS'?'education_admin_school_resource_import':'education_admin_school_resource_mutate';args={...common,l:level,p:parsed};
     }else if(parsed.operation==='CREATE_TEACHER'||parsed.operation==='CREATE_STUDENT'){
      const {temporaryPassword,...safe}=parsed;
      const secret=process.env.AUTH_SESSION_SECRET;

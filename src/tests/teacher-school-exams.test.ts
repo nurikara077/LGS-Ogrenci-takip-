@@ -47,3 +47,9 @@ describe('school-specific exam results',()=>{
   expect(()=>parseYksCreateResult({...result,createdCount:2},parseYksCreate(create))).toThrow();
  });
 });
+
+it('accepts a UTF-8 CSV header and quoted fields while preserving student numbers',()=>{
+ const roster=[{id:'s1',name:'İpek Kaya',studentNumber:'001',className:'12-A'}];
+ expect(parseYksPastedRows('\uFEFFNo,Ad Soyad,Yabancı Dil D,Yabancı Dil Y\r\n001,"İpek Kaya",70,5','YDT',roster)).toEqual([{studentId:'s1',expectedName:'İpek Kaya',expectedNumber:'001',scores:[{section:'LANGUAGE',correct:70,incorrect:5}]}]);
+ expect(()=>parseYksPastedRows('1,"İpek Kaya",70,5','YDT',roster)).toThrow();
+});

@@ -53,7 +53,7 @@ export function AdminSchoolWorkspace({kind,preferredLevel,onLevelChange}:{key?:s
   const c=new AbortController();write.current=c;setBusy(true);setError('');
   try{
    const result=parseAdminMutationResult(await adminSchoolRequest('admin-school-mutate',level,review.payload,c.signal),level,review.payload);
-   if(!c.signal.aborted){if(result.operation==='CREATE_RESOURCE')setResourceId(result.entityId);setNotice(result.changed?'İşlem kaydedildi.':'Kayıt zaten güncel.');setReview(null);setData(null);setRevision(x=>x+1);}
+   if(!c.signal.aborted){if(result.operation==='CREATE_RESOURCE')setResourceId(result.entityId);setNotice(review.payload.operation==='IMPORT_RESOURCE_ROWS'?review.payload.rows.length+' yeni kayıt kaydedildi.':result.changed?'İşlem kaydedildi.':'Kayıt zaten güncel.');setReview(null);setData(null);setRevision(x=>x+1);}
   }catch(e){if(!c.signal.aborted)setError(e instanceof Error?e.message:'İşlem doğrulanamadı.');}
   finally{write.current=null;if(!c.signal.aborted)setBusy(false);}
  };

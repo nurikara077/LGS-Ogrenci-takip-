@@ -1,17 +1,19 @@
 import {schoolLevelForGrade,type SchoolLevel} from './schoolLevelScope.js';
-const operations=['CREATE_RESOURCE','UPDATE_RESOURCE_LABEL','CREATE_RESOURCE_UNIT','CREATE_RESOURCE_TOPIC','SAVE_RESOURCE_TEST','ASSIGN_RESOURCE','REVOKE_RESOURCE'] as const;
+const operations=['CREATE_RESOURCE','UPDATE_RESOURCE_LABEL','CREATE_RESOURCE_UNIT','CREATE_RESOURCE_TOPIC','SAVE_RESOURCE_TEST','ASSIGN_RESOURCE','REVOKE_RESOURCE','IMPORT_RESOURCE_ROWS'] as const;
 export type ResourceOperation=typeof operations[number];
 export function isResourceOperation(x:unknown):x is ResourceOperation{return operations.some(o=>o===x);}
 type Common={requestId:string};
 type Existing=Common&{resourceId:string;expectedVersion:string};
 export type ResourceTargetKind='CLASS'|'STUDENT'|'TEACHER';
-export type ResourceMutation=(Common&{operation:'CREATE_RESOURCE';name:string;publisher:string|null;gradeLevel:number;subjectId:string;totalPages:number;startPage:number;endPage:number})|
+export type SingleResourceMutation=(Common&{operation:'CREATE_RESOURCE';name:string;publisher:string|null;gradeLevel:number;subjectId:string;totalPages:number;startPage:number;endPage:number})|
  (Existing&{operation:'UPDATE_RESOURCE_LABEL';name:string;publisher:string|null})|
  (Existing&{operation:'CREATE_RESOURCE_UNIT';name:string;code:string})|
  (Existing&{operation:'CREATE_RESOURCE_TOPIC';name:string;unitId:string|null;startPage:number;endPage:number})|
  (Existing&{operation:'SAVE_RESOURCE_TEST';testId:string|null;expectedRevision:number|null;topicId:string;number:number;questions:number;startPage:number|null;endPage:number|null;state:'DRAFT'|'PUBLISHED';evidence:string|null})|
  (Existing&{operation:'ASSIGN_RESOURCE';kind:ResourceTargetKind;targetId:string})|
  (Existing&{operation:'REVOKE_RESOURCE';kind:ResourceTargetKind;targetId:string;assignmentId:string});
+export type ImportRow=Extract<SingleResourceMutation,{operation:'CREATE_RESOURCE'|'CREATE_RESOURCE_UNIT'|'CREATE_RESOURCE_TOPIC'|'SAVE_RESOURCE_TEST'}>;
+export type ResourceMutation=SingleResourceMutation|(Common&{operation:'IMPORT_RESOURCE_ROWS';rows:ImportRow[]});
 export type ResourceDetail={
  educationLevel:SchoolLevel;resourceId:string;name:string;publisher:string|null;gradeLevel:number;subjectId:string|null;totalPages:number|null;startPage:number|null;endPage:number|null;version:string;
  units:{id:string;code:string;name:string}[];unitCount:number;
@@ -37,6 +39,21 @@ function pagePair(v:Record<string,unknown>,optionalPages=false):[number|null,num
 export function parseResourceDetailInput(v:unknown){const r=rec(v);keys(r,['resourceId']);return {resourceId:text(r.resourceId)};}
 export function parseResourceMutation(v:unknown):ResourceMutation{
  const r=rec(v),operation=r.operation,requestId=uuid(r.requestId),root=['requestId','operation'];
+ if(operation==='IMPORT_RESOURCE_ROWS'){
+  keys(r,[...root,'rows']);
+  if(!Array.isArray(r.rows)||r.rows.length<1||r.rows.length>100)return fail();
+  const rows=r.rows.map((value):ImportRow=>{
+   const x=rec(value);
+   if(!['CREATE_RESOURCE','CREATE_RESOURCE_UNIT','CREATE_RESOURCE_TOPIC','SAVE_RESOURCE_TEST'].includes(String(x.operation)))return fail();
+   const parsed=parseResourceMutation(x) as ImportRow;
+   if(parsed.operation==='SAVE_RESOURCE_TEST'&&(parsed.testId!==null||parsed.expectedRevision!==null))return fail();
+   return parsed;
+  });
+  const first=rows[0];
+  if(new Set([requestId,...rows.map(x=>x.requestId)]).size!==rows.length+1||rows.some(x=>x.operation!==first.operation))return fail();
+  if(first.operation!=='CREATE_RESOURCE'&&rows.some(x=>x.operation==='CREATE_RESOURCE'||x.resourceId!==first.resourceId||x.expectedVersion!==first.expectedVersion))return fail();
+  return {operation,requestId,rows};
+ }
  if(operation==='CREATE_RESOURCE'){
   keys(r,[...root,'name','publisher','gradeLevel','subjectId','totalPages','startPage','endPage']);
   const gradeLevel=integer(r.gradeLevel,5,12),totalPages=integer(r.totalPages,1,10000),startPage=integer(r.startPage,1,totalPages),endPage=integer(r.endPage,startPage,totalPages);

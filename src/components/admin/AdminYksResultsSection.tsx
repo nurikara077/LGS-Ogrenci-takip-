@@ -1,3 +1,4 @@
+import {readCsvFile} from '../../utils/delimitedImport';
 import React,{useEffect,useRef,useState} from 'react';
 import {YKS_SECTIONS,parseExamRoster,parseYksPastedRows,parseYksCreate,parseYksCreateResult,examNet,type ExamRoster,type YksType,type YksRow,type YksCreate} from '../../utils/teacherSchoolExams';
 import {getLocalToday} from '../../utils/dateUtils';
@@ -12,10 +13,17 @@ export function AdminYksResultsSection(){
  const [roster,setRoster]=useState<ExamRoster|null>(null),[open,setOpen]=useState(false),[type,setType]=useState<YksType>('TYT'),[title,setTitle]=useState(''),[date,setDate]=useState(getLocalToday);
  const [mode,setMode]=useState<'SINGLE'|'PASTE'>('SINGLE'),[studentId,setStudent]=useState(''),[values,setValues]=useState<Record<string,{correct:string;incorrect:string}>>({}),[paste,setPaste]=useState('');
  const [review,setReview]=useState<YksCreate|null>(null),[busy,setBusy]=useState(false),[notice,setNotice]=useState(''),[error,setError]=useState('');
- const request=useRef<AbortController|null>(null);
- useEffect(()=>{const c=new AbortController();void post('admin-school-yks-students',undefined,c.signal).then(x=>{if(!c.signal.aborted)setRoster(parseExamRoster(x));}).catch(()=>{if(!c.signal.aborted)setRoster(null);});return()=>{c.abort();request.current?.abort();};},[]);
+ const request=useRef<AbortController|null>(null),fileEpoch=useRef(0);
+ const [reading,setReading]=useState(false);const locked=busy||reading;
+ useEffect(()=>{const c=new AbortController();void post('admin-school-yks-students',undefined,c.signal).then(x=>{if(!c.signal.aborted)setRoster(parseExamRoster(x));}).catch(()=>{if(!c.signal.aborted)setRoster(null);});return()=>{c.abort();request.current?.abort();fileEpoch.current++;};},[]);
  if(!roster)return null;
  const sections=YKS_SECTIONS[type],clear=()=>{setReview(null);setError('');setNotice('');};
+ const loadFile=async(file:File|undefined)=>{
+  if(!file)return;const epoch=++fileEpoch.current;clear();setPaste('');setReading(true);
+  try{const content=await readCsvFile(file);if(fileEpoch.current===epoch)setPaste(content);}
+  catch(e){if(fileEpoch.current===epoch)setError(e instanceof Error?e.message:'Dosya okunamadı.');}
+  finally{if(fileEpoch.current===epoch)setReading(false);}
+ };
  const preview=()=>{
   clear();try{
    let rows:YksRow[];
@@ -38,28 +46,28 @@ export function AdminYksResultsSection(){
   finally{request.current=null;if(!c.signal.aborted)setBusy(false);}
  };
  return <section aria-label="Lise deneme sonuçları" className="rounded-2xl bg-white border border-slate-200 p-4 space-y-3">
-  <div className="flex justify-between flex-wrap gap-2"><div><h2 className="font-bold text-slate-900">Lise — TYT / AYT / YDT Sonuçları</h2><p className="text-sm text-slate-500">Ortaokul denemelerinden ayrı giriş</p></div><button type="button" disabled={busy} onClick={()=>setOpen(v=>!v)} className="rounded-lg bg-blue-900 text-white px-4 py-2 text-sm">{open?'Kapat':'Lise sonucu gir'}</button></div>
+  <div className="flex justify-between flex-wrap gap-2"><div><h2 className="font-bold text-slate-900">Lise — TYT / AYT / YDT Sonuçları</h2><p className="text-sm text-slate-500">Ortaokul denemelerinden ayrı giriş</p></div><button type="button" disabled={locked} onClick={()=>setOpen(v=>!v)} className="rounded-lg bg-blue-900 text-white px-4 py-2 text-sm">{open?'Kapat':'Lise sonucu gir'}</button></div>
   {open&&<>
   {roster.studentCount>roster.students.length&&<p className="text-xs text-amber-800">İlk {roster.students.length} lise öğrencisi kullanılabilir.</p>}
   {error&&<p role="alert" className="rounded bg-amber-50 p-3 text-sm text-amber-900">{error}</p>}
   {notice&&<p role="status" className="rounded bg-emerald-50 p-3 text-sm text-emerald-900">{notice}</p>}
   <div className="grid sm:grid-cols-3 gap-3">
-   <label className="text-sm font-medium">Sınav türü<select className={field} value={type} disabled={busy} onChange={e=>{setType(e.target.value as YksType);setValues({});setPaste('');clear();}}><option>TYT</option><option>AYT</option><option>YDT</option></select></label>
-   <label className="text-sm font-medium">Deneme adı<input className={field} value={title} disabled={busy} maxLength={120} onChange={e=>{setTitle(e.target.value);clear();}}/></label>
-   <label className="text-sm font-medium">Tarih<input type="date" className={field} value={date} disabled={busy} onChange={e=>{setDate(e.target.value);clear();}}/></label></div>
-  <div className="flex gap-2"><button type="button" aria-pressed={mode==='SINGLE'} disabled={busy} onClick={()=>{setMode('SINGLE');clear();}} className={`rounded px-3 py-2 text-sm ${mode==='SINGLE'?'bg-slate-900 text-white':'bg-slate-100'}`}>Tek öğrenci</button><button type="button" aria-pressed={mode==='PASTE'} disabled={busy} onClick={()=>{setMode('PASTE');clear();}} className={`rounded px-3 py-2 text-sm ${mode==='PASTE'?'bg-slate-900 text-white':'bg-slate-100'}`}>Excel / CSV satırları</button></div>
+   <label className="text-sm font-medium">Sınav türü<select className={field} value={type} disabled={locked} onChange={e=>{setType(e.target.value as YksType);setValues({});setPaste('');clear();}}><option>TYT</option><option>AYT</option><option>YDT</option></select></label>
+   <label className="text-sm font-medium">Deneme adı<input className={field} value={title} disabled={locked} maxLength={120} onChange={e=>{setTitle(e.target.value);clear();}}/></label>
+   <label className="text-sm font-medium">Tarih<input type="date" className={field} value={date} disabled={locked} onChange={e=>{setDate(e.target.value);clear();}}/></label></div>
+  <div className="flex gap-2"><button type="button" aria-pressed={mode==='SINGLE'} disabled={locked} onClick={()=>{setMode('SINGLE');clear();}} className={`rounded px-3 py-2 text-sm ${mode==='SINGLE'?'bg-slate-900 text-white':'bg-slate-100'}`}>Tek öğrenci</button><button type="button" aria-pressed={mode==='PASTE'} disabled={locked} onClick={()=>{setMode('PASTE');clear();}} className={`rounded px-3 py-2 text-sm ${mode==='PASTE'?'bg-slate-900 text-white':'bg-slate-100'}`}>Excel / CSV satırları</button></div>
   {mode==='SINGLE'?<>
-   <label className="text-sm font-medium">Lise öğrencisi<select value={studentId} className={field} disabled={busy} onChange={e=>{setStudent(e.target.value);clear();}}><option value="">Seçiniz</option>{roster.students.map(s=><option key={s.id} value={s.id}>{s.name} · {s.className??'Bireysel'} · {s.studentNumber??'Numarasız'}</option>)}</select></label>
+   <label className="text-sm font-medium">Lise öğrencisi<select value={studentId} className={field} disabled={locked} onChange={e=>{setStudent(e.target.value);clear();}}><option value="">Seçiniz</option>{roster.students.map(s=><option key={s.id} value={s.id}>{s.name} · {s.className??'Bireysel'} · {s.studentNumber??'Numarasız'}</option>)}</select></label>
    <div className="grid gap-2">{sections.map(s=><div key={s.key} className="grid grid-cols-3 items-center gap-2 rounded bg-slate-50 p-2"><span className="text-sm">{s.label} ({s.questions})</span>
-    {(['correct','incorrect'] as const).map(k=><label key={k} className="text-xs">{k==='correct'?'Doğru':'Yanlış'}<input type="number" min={0} max={s.questions} step={1} className={field} disabled={busy} value={values[s.key]?.[k]??''} onChange={e=>{const v=e.target.value;setValues(old=>({...old,[s.key]:{correct:'',incorrect:'',...old[s.key],[k]:v}}));clear();}}/></label>)}</div>)}</div>
-  </>:<><p className="text-xs text-slate-600">İlk iki sütun okul numarası ve ad-soyad. Ardından aşağıdaki sırada doğru/yanlış çiftleri. Başlık satırını dahil etmeyin. Her öğrenci tam eşleşmeli; sekme veya noktalı virgül kullanabilirsiniz.</p>
+    {(['correct','incorrect'] as const).map(k=><label key={k} className="text-xs">{k==='correct'?'Doğru':'Yanlış'}<input type="number" min={0} max={s.questions} step={1} className={field} disabled={locked} value={values[s.key]?.[k]??''} onChange={e=>{const v=e.target.value;setValues(old=>({...old,[s.key]:{correct:'',incorrect:'',...old[s.key],[k]:v}}));clear();}}/></label>)}</div>)}</div>
+  </>:<><p className="text-xs text-slate-600">İlk iki sütun okul numarası ve ad-soyad. Ardından aşağıdaki sırada doğru/yanlış çiftleri. Gösterilen başlık satırı isteğe bağlıdır. Her öğrenci tam eşleşmeli; CSV veya Excel satırlarını kullanabilirsiniz.</p>
    <p className="text-xs font-mono break-words rounded bg-slate-100 p-2">No;Ad Soyad;{sections.map(s=>s.label+' D;'+s.label+' Y').join(';')}</p>
-   <textarea className={field} rows={5} value={paste} disabled={busy} onChange={e=>{setPaste(e.target.value);clear();}} placeholder="Excel verilerini veya CSV satırlarını yapıştırın"/></>}
+   <label className="block text-sm">CSV / TSV dosyası<input type="file" className={field} accept=".csv,.tsv,.txt" disabled={locked} onChange={e=>{const file=e.target.files?.[0];e.target.value='';void loadFile(file);}}/></label><textarea aria-label="Sınav sonuç satırları" className={field} rows={5} value={paste} disabled={locked} onChange={e=>{setPaste(e.target.value);clear();}} placeholder="Excel verilerini veya CSV satırlarını yapıştırın"/></>}
   {type==='AYT'&&<p className="text-xs text-slate-500">Öğrencinin katılmadığı AYT testinin doğru ve yanlış alanlarını boş bırakabilirsiniz.</p>}
-  <button type="button" disabled={busy} onClick={preview} className="rounded-lg border border-blue-800 px-4 py-2 text-blue-900 text-sm font-semibold">Kontrol et</button>
+  <button type="button" disabled={locked} onClick={preview} className="rounded-lg border border-blue-800 px-4 py-2 text-blue-900 text-sm font-semibold">Kontrol et</button>
   {review&&<div className="rounded-lg border border-blue-200 bg-blue-50 p-3 space-y-2"><h3 className="font-semibold text-sm">Önizleme · {review.rows.length} öğrenci</h3>
    <div className="max-h-64 overflow-auto divide-y">{review.rows.map(r=><div key={r.studentId} className="py-2 text-sm"><strong>{r.expectedName}</strong><p className="text-xs text-slate-600">{r.scores.map(s=>`${sections.find(x=>x.key===s.section)?.label}: ${s.correct}D / ${s.incorrect}Y / ${examNet(type,s.correct,s.incorrect)} net`).join(' · ')}</p></div>)}</div>
-   <button type="button" disabled={busy} onClick={()=>void save()} className="rounded-lg bg-emerald-700 px-4 py-2 text-sm font-semibold text-white">{busy?'Kaydediliyor…':'Doğrulanan lise sonuçlarını kaydet'}</button></div>}
+   <button type="button" disabled={locked} onClick={()=>void save()} className="rounded-lg bg-emerald-700 px-4 py-2 text-sm font-semibold text-white">{busy?'Kaydediliyor…':'Doğrulanan lise sonuçlarını kaydet'}</button></div>}
   </>}
  </section>;
 }
