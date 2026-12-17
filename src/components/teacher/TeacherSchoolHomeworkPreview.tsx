@@ -126,8 +126,8 @@ export function TeacherSchoolHomeworkPreview({level,onBusy}:{key?:SchoolLevel;le
       </div>
     </div>
     {notice&&<p role={notice.error?'alert':'status'} className={`rounded-lg border p-3 text-sm ${notice.error?'border-amber-200 bg-amber-50 text-amber-900':'border-emerald-200 bg-emerald-50 text-emerald-800'}`}>{notice.text}</p>}
-    {packageOpen&&<TeacherHomeworkPackageForm level={level} post={post} onBusy={advancedBusy} onClose={()=>setPackageOpen(false)} onSaved={(students,parts)=>{setPackageOpen(false);setNotice({error:false,text:`${students} öğrenciye ${parts} parçalı ödev paketi verildi.`});refresh();}}/>}
-    {advancedOpen&&<TeacherSchoolAssignmentForm level={level} post={post} onBusy={advancedBusy} onClose={()=>setAdvancedOpen(false)} onSaved={count=>{setAdvancedOpen(false);setNotice({error:false,text:`${count} öğrenciye ödev verildi.`});refresh();}}/>}
+    {packageOpen&&<TeacherHomeworkPackageForm level={level} post={post} onBusy={advancedBusy} onClose={()=>setPackageOpen(false)} onSaved={(students,parts)=>{setPackageOpen(false);setFilter('ALL');setNotice({error:false,text:`${students} öğrenciye ${parts} parçalı ödev paketi verildi.`});refresh();}}/>}
+    {advancedOpen&&<TeacherSchoolAssignmentForm level={level} post={post} onBusy={advancedBusy} onClose={()=>setAdvancedOpen(false)} onSaved={count=>{setAdvancedOpen(false);setFilter('ALL');setNotice({error:false,text:`${count} öğrenciye ödev verildi.`});refresh();}}/>}
     {managementId&&<TeacherSchoolHomeworkManagement key={managementId} level={level} taskId={managementId} post={post}
       onBusy={advancedBusy} onClose={()=>setManagementId(null)} onSaved={(count,operation)=>{setManagementId(null);setNotice({error:false,text:`${count} ödev kaydı ${operation==='DELETE'?'silindi':'güncellendi'}.`});refresh();}}/>}
     {failed?<p role="alert" className="rounded-xl border border-amber-200 bg-white p-5">Kademe ödevleri doğrulanamadı. Yenileyin; önceki kayıtlar gösterilmiyor.</p>:!snapshot?
