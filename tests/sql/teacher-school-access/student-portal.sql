@@ -60,6 +60,10 @@ BEGIN
    PERFORM public.education_student_portal_write(o,u,l,p);
    j:=public.education_student_portal_snapshot(o,u,l);
    IF j->>'studyCount'<>'8' OR j->'resources'->0->>'completedPages'<>'4' OR j->'resources'->0->'tests'->0->>'completed'<>'true' THEN RAISE EXCEPTION 'Progress snapshot %',j;END IF;
+   p:=jsonb_build_object('operation','STUDY','resourceId',b,'questions',11,'minutes',5,'requestId',gen_random_uuid(),'entry',jsonb_build_object('taskTestId',r,'expectedRevision',1,'correct',9,'incorrect',2,'blank',1));
+   PERFORM public.education_student_portal_write(o,u,l,p);
+   BEGIN PERFORM public.education_student_portal_write(o,u,l,p||jsonb_build_object('requestId',gen_random_uuid()));RAISE EXCEPTION 'duplicate';EXCEPTION WHEN SQLSTATE 'PT409' THEN NULL;END;
+   IF NOT EXISTS(SELECT FROM jsonb_array_elements(public.education_student_portal_snapshot(o,u,l)->'study') x WHERE x->>'score' LIKE '%D 9%') THEN RAISE EXCEPTION 'missing score'; END IF;
    RESET ROLE;
    IF (SELECT count(*) FROM public.notifications WHERE organization_id=o AND education_level=l AND user_id=a AND related_student_id=sid AND type='TASK_COMPLETED')<>4 THEN RAISE EXCEPTION 'Teacher completion notifications';END IF;
    PERFORM public.education_teacher_homework_approval(o,a,l,qid,'PENDING',true);
