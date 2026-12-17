@@ -17,6 +17,7 @@ const filters:{id:Filter;label:string}[]=[{id:'ALL',label:'Tümü'},{id:'ACTIVE'
 async function post(action:string,educationLevel:SchoolLevel,data:unknown,signal:AbortSignal){
   const res=await fetch('/api/data',{method:'POST',credentials:'same-origin',cache:'no-store',signal,
     headers:{'Content-Type':'application/json'},body:JSON.stringify({action,educationLevel,...(data===undefined?{}:{data})})});
+  if(!res.ok&&res.status===409&&action==='teacher-school-package-manage')throw new Error('Paket değişmiş, çalışma başlamış veya başka bir ödevle çakışıyor. İşlem yapılmadı. Listeyi yenileyin.');
   if(!res.ok)throw new Error(res.status===409?'Ödev durumu değişti. Yenileyip tekrar deneyin.':res.status===400?'Ödev bilgilerini kontrol edin.':'Ödev işlemi doğrulanamadı.');
   const p:unknown=await res.json();
   if(!p||typeof p!=='object'||!('success' in p)||p.success!==true||!('data' in p))throw new Error('Ödev işlemi doğrulanamadı.');
@@ -46,6 +47,7 @@ export function TeacherSchoolHomeworkPreview({level,onBusy}:{key?:SchoolLevel;le
   const [formOpen,setFormOpen]=useState(false);
   const [advancedOpen,setAdvancedOpen]=useState(false);
  const [packageOpen,setPackageOpen]=useState(false);
+  const [edit,setEdit]=useState<{row:string;operation:'EDIT'|'DELETE';oldTitle:string;oldStart:string;oldDue:string;title:string;taskDate:string;dueDate:string}|null>(null);
   const [managementId,setManagementId]=useState<string|null>(null);
   const advancedBusy=useCallback((v:boolean)=>{setBusy(v);onBusy(v);},[onBusy]);
   const [target,setTarget]=useState('');
@@ -174,6 +176,33 @@ export function TeacherSchoolHomeworkPreview({level,onBusy}:{key?:SchoolLevel;le
           <progress max={100} value={p.percent} className="w-full h-2 accent-blue-800" aria-label="Ödev paketi ilerlemesi"/>
           <div className="flex flex-wrap gap-2 items-center justify-between"><span className="text-xs text-slate-700">{p.verified?'Tamamı onaylandı':p.completed?'Tüm parçalar teslim edildi':'Devam ediyor'} · {p.parts.filter(x=>x.completed).length}/{p.parts.length} teslim</span>
           {p.canApprove&&<button type="button" disabled={busy} className="rounded-lg bg-blue-900 px-3 py-2 text-sm font-semibold text-white" onClick={()=>{setManagementId(null);void mutate(async signal=>{const input=parsePackageApproval({packageId:p.id,studentId:p.studentId});return parsePackageApprovalResult(await post('teacher-school-package-approve',level,input,signal),level,input);},'Paketin tüm parçaları onaylandı.');}}>Paketi onayla</button>}</div>
+          {snapshot.packages?.some(x=>x.id===p.id&&(x.completed||x.parts.some(part=>part.completed||part.percent>0)))?
+            <p className="text-xs text-amber-900">Çalışma başladığı için paket düzenleme ve silme kilitli.</p>:
+            edit?.row===p.id+':'+p.studentId?
+            <form className="space-y-3 rounded-lg border bg-white p-3 text-sm" onSubmit={event=>{
+              event.preventDefault();
+              const {row,...payload}=edit;
+              if(row!==p.id+':'+p.studentId)return;
+              void mutate(signal=>post('teacher-school-package-manage',level,{...payload,packageId:p.id},signal),
+                edit.operation==='DELETE'?'Paket tüm öğrencilerden kaldırıldı.':'Paket tüm öğrenciler için güncellendi.',
+                ()=>{setEdit(null);setManagementId(null);setFilter('ALL');});
+            }}>
+              <p className="font-semibold">Bu işlem paketin atandığı tüm öğrencileri ve tüm parçaları etkiler.</p>
+              {edit.operation==='DELETE'?<p>“{edit.oldTitle}” paketini tüm öğrencilerden kaldırmak istiyor musunuz?</p>:
+              <div className="grid gap-2 sm:grid-cols-2">
+                <label className="sm:col-span-2">Paket başlığı<input className="block w-full rounded border p-2" required maxLength={120} value={edit.title} onChange={e=>setEdit({...edit,title:e.target.value})}/></label>
+                <label>Başlangıç<input type="date" className="block w-full rounded border p-2" required value={edit.taskDate} onChange={e=>setEdit({...edit,taskDate:e.target.value})}/></label>
+                <label>Teslim<input type="date" className="block w-full rounded border p-2" required min={edit.taskDate} value={edit.dueDate} onChange={e=>setEdit({...edit,dueDate:e.target.value})}/></label>
+              </div>}
+              <div className="flex flex-wrap gap-2">
+                <button type="button" disabled={busy} className="rounded border px-3 py-2" onClick={()=>setEdit(null)}>Vazgeç</button>
+                <button disabled={busy||!edit.title.trim()} className={edit.operation==='DELETE'?'rounded bg-red-700 px-3 py-2 text-white':'rounded bg-blue-900 px-3 py-2 text-white'}>{edit.operation==='DELETE'?'Tüm öğrencilerden sil':'Tümü için kaydet'}</button>
+              </div>
+            </form>:
+            <div className="flex flex-wrap gap-2">{(['EDIT','DELETE'] as const).map(operation=>
+              <button key={operation} type="button" disabled={busy} className="rounded border bg-white px-3 py-2 text-xs font-semibold" onClick={()=>{setManagementId(null);setEdit({row:p.id+':'+p.studentId,operation,oldTitle:p.title,oldStart:p.taskDate,oldDue:p.dueDate,title:p.title,taskDate:p.taskDate,dueDate:p.dueDate});}}>
+                {operation==='EDIT'?'Paketi düzenle':'Paketi sil'}
+              </button>)}</div>}
           <details className="text-sm"><summary className="cursor-pointer font-medium">Parça ilerlemeleri ve ayrıntıları</summary><ul className="mt-2 divide-y divide-blue-100">{p.parts.map(part=><li key={part.taskId} className="py-2 flex flex-wrap items-center justify-between gap-2"><span>{part.position}. {part.label}</span><div className="flex items-center gap-2"><span className="text-xs">%{part.percent} {part.verified?'· Onaylandı':part.completed?'· Teslim':''}</span><button type="button" className="rounded border bg-white px-2 py-1 text-xs" disabled={busy} onClick={()=>{setAdvancedOpen(false);setFormOpen(false);setPackageOpen(false);setManagementId(part.taskId);}}>Ayrıntı</button></div></li>)}</ul></details>
         </article>)}
         <p className="text-xs text-slate-500">Paket yüzdesi parça ilerlemelerinin eşit ağırlıklı ortalamasıdır. Aşağıdaki ödev listesi paket parçalarını da içerir.</p></section>}
