@@ -1,4 +1,4 @@
-import {parseHomeworkPackageInput,parseHomeworkPackageResult,parsePackageApproval,parsePackageApprovalResult} from '../../src/utils/homeworkPackage.js';
+import {parseHomeworkPart,parseHomeworkPackageInput,parseHomeworkPackageResult,parsePackageApproval,parsePackageApprovalResult} from '../../src/utils/homeworkPackage.js';
 import {getSupabaseServerClient} from './supabase.js';
 import {requireSupabaseActor,SupabaseActorAuthenticationError} from './supabaseActor.js';
 import {parseHomeworkSnapshot,parseCreateHomeworkInput,parseApprovalInput,parseHomeworkMutation} from '../../src/utils/teacherSchoolHomework.js';
@@ -9,13 +9,28 @@ import type {SchoolLevel} from '../../src/utils/schoolLevelScope.js';
 export class TeacherHomeworkPreviewError extends Error{
   constructor(readonly status:400|403|409|502){super('Homework preview operation failed.');}
 }
-export const HOMEWORK_PREVIEW_ACTIONS = ['teacher-school-homework-preview','teacher-school-homework-create','teacher-school-homework-approval','teacher-school-assignment-options','teacher-school-assignment-create','teacher-school-homework-management','teacher-school-homework-manage','teacher-school-package-create','teacher-school-package-approve','teacher-school-package-manage'] as const;
+export const HOMEWORK_PREVIEW_ACTIONS = ['teacher-school-homework-preview','teacher-school-homework-create','teacher-school-homework-approval','teacher-school-assignment-options','teacher-school-assignment-create','teacher-school-homework-management','teacher-school-homework-manage','teacher-school-package-create','teacher-school-package-approve','teacher-school-package-manage','teacher-school-package-targets'] as const;
 export type HomeworkPreviewAction = typeof HOMEWORK_PREVIEW_ACTIONS[number];
 export function isHomeworkPreviewAction(x:unknown):x is HomeworkPreviewAction{return HOMEWORK_PREVIEW_ACTIONS.some(a=>a===x);}
 export async function runTeacherHomeworkPreview(sessionUserId:string,level:SchoolLevel,action:HomeworkPreviewAction,input?:unknown) {
   const actor=await requireSupabaseActor(sessionUserId);
   if(actor.role!=='TEACHER')throw new SupabaseActorAuthenticationError('Teacher required.');
   const args={p_org:actor.organizationId,p_actor:actor.id,p_level:level};
+  if(action==='teacher-school-package-targets'){
+    const p=input as Record<string,unknown>;
+    if(!p||typeof p.packageId!=='string'||!(/^[0-9a-f-]{36}$/i.test(p.packageId))||
+       (p.operation!=='READ'&&p.operation!=='REPLACE'))throw new TeacherHomeworkPreviewError(400);
+    const payload={packageId:p.packageId,operation:p.operation};
+    if(p.operation==='REPLACE'){
+      if(!Array.isArray(p.parts)||!p.parts.length||p.parts.length>10)throw new TeacherHomeworkPreviewError(400);
+      try{Object.assign(payload,{parts:p.parts.map(parseHomeworkPart),oldTitle:p.oldTitle,oldStart:p.oldStart,oldDue:p.oldDue});}
+      catch{throw new TeacherHomeworkPreviewError(400);}
+    }
+    const {data,error}=await getSupabaseServerClient().rpc('education_package_targets',{o:args.p_org,a:args.p_actor,l:level,p:payload});
+    if(error)throw new TeacherHomeworkPreviewError(error.code==='42501'?403:['PT409','23505'].includes(error.code)?409:error.code?.startsWith('22')?400:502);
+    if(!data||!Number.isInteger(data.studentCount)||data.studentCount<1)throw new TeacherHomeworkPreviewError(502);
+    return data;
+  }
   if(action==='teacher-school-package-manage'){
     const p=input as Record<string,unknown>;
     const date=(v:unknown)=>typeof v==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(v);
