@@ -47,6 +47,13 @@ BEGIN
     j:=public.education_teacher_homework_package_create(o,a,l,p||jsonb_build_object('studentIds',jsonb_build_array(sid,other||'-s'),'selectionMode','ALL','parts',jsonb_build_array(parts->6,parts->4)));
     change:=jsonb_build_object('operation','EDIT','packageId',key,'oldTitle','Homework package','oldStart',today,'oldDue',today+2,'title','Class','taskDate',today,'dueDate',today+3);
     IF public.education_teacher_manage_package(o,a,l,change)->>'tasks'<>'4' THEN RAISE EXCEPTION 'Class edit'; END IF;
+    BEGIN
+      j:=public.education_package_targets(o,a,l,jsonb_build_object('packageId',key,'operation','READ'));
+      IF j->>'studentCount'<>'2' THEN RAISE EXCEPTION 'Recipient mismatch'; END IF;
+      j:=public.education_package_targets(o,a,l,change||jsonb_build_object('operation','REPLACE','oldTitle','Class','oldDue',today+3,'parts',jsonb_set(j->'parts','{1,amount}','42')));
+      IF (SELECT count(DISTINCT x.student_id) FROM public.tasks x WHERE x.organization_id=o AND x.education_level=l AND NOT x.is_deleted AND x.target_question_count=42)<>2 THEN RAISE EXCEPTION 'Class target mismatch'; END IF;
+      RAISE SQLSTATE 'ZX002';
+    EXCEPTION WHEN SQLSTATE 'ZX002' THEN NULL; END;
     change:=change||jsonb_build_object('oldTitle','Class','oldDue',today+3,'operation','DELETE');
     SELECT id INTO taskid FROM public.tasks WHERE organization_id=o AND education_level=l AND task_type='FREE_TASK' AND student_id=sid;
     BEGIN
@@ -62,6 +69,19 @@ BEGIN
    RESET ROLE;
    IF j->>'createdCount'<>'7' OR j->>'studentCount'<>'1' OR (SELECT count(*) FROM public.tasks WHERE organization_id=o AND education_level=l AND student_id=sid)<>7 OR EXISTS(SELECT 1 FROM public.tasks WHERE organization_id=o AND education_level=l AND student_id=other||'-s') THEN RAISE EXCEPTION 'Package roster mismatch %',j; END IF;
    BEGIN PERFORM public.education_teacher_homework_package_create(o,a,CASE WHEN l='MIDDLE_SCHOOL' THEN 'HIGH_SCHOOL' ELSE 'MIDDLE_SCHOOL' END::public.education_level,p);RAISE EXCEPTION 'Wrong school package accepted'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+   BEGIN
+    change:=jsonb_build_object('operation','REPLACE','packageId',key,'oldTitle','Homework package','oldStart',today,'oldDue',today+2,
+      'parts',jsonb_set(jsonb_set(jsonb_set(parts,'{0,endPage}','3'),'{4,amount}','31'),'{3,testSelections}',jsonb_build_array(parts->3->'testSelections'->0)));
+    BEGIN
+     PERFORM public.education_package_targets(o,a,l,jsonb_set(change,'{parts,0,endPage}','7'));
+     RAISE EXCEPTION 'Overlap accepted';
+    EXCEPTION WHEN SQLSTATE '22023' OR SQLSTATE 'PT409' THEN NULL; END;
+    j:=public.education_package_targets(o,a,l,change);
+    IF j->>'createdCount'<>'7' OR NOT EXISTS(SELECT FROM public.tasks x WHERE x.organization_id=o AND x.student_id=sid AND NOT x.is_deleted AND x.target_question_count=31)
+    OR NOT EXISTS(SELECT FROM public.tasks x WHERE x.organization_id=o AND x.student_id=sid AND NOT x.is_deleted AND x.end_page=3)
+    OR (SELECT count(*) FROM public.task_tests x WHERE x.organization_id=o AND x.student_id=sid AND x.inactive_at IS NULL)<>1 THEN RAISE EXCEPTION 'Targets mismatch'; END IF;
+    RAISE SQLSTATE 'ZX002';
+   EXCEPTION WHEN SQLSTATE 'ZX002' THEN NULL; END;
    change:=jsonb_build_object('operation','EDIT','packageId',key,'oldTitle','Homework package','oldStart',today,'oldDue',today+2,'title','Updated','taskDate',today+1,'dueDate',today+3);
    BEGIN
     PERFORM public.education_teacher_manage_package(o,a,l,change);
