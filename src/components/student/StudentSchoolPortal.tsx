@@ -91,7 +91,16 @@ export function StudentSchoolPortal(){
  {notice&&<p role="status" className="rounded-lg bg-emerald-50 text-emerald-800 p-3 text-sm">{notice}</p>}
  {selection&&<StudyForm key={'task' in selection?selection.task.id+(selection.test?.id??''):selection.book.id+(selection.test?.id??'')} selection={selection} submit={p=>void send(p)} cancel={()=>setSelection(null)} busy={busy} error={writeError}/>}
  {data.taskCount>data.tasks.length&&<p className="text-sm text-amber-800">Son {data.tasks.length} ödev gösteriliyor; eski kayıtlar bu önizlemede listelenmiyor.</p>}
- {panel==='home'&&<><div className="grid gap-3 sm:grid-cols-3">{[['Bekleyen ödev',data.tasks.filter(t=>!t.completed).length],['Kaynak',data.resourceCount],['Çalışma kaydı',data.studyCount]].map(([k,v])=><div key={k} className={box}><p className="text-sm text-slate-600">{k}</p><p className="text-3xl font-bold">{v}</p></div>)}</div>
+ {panel==='home'&&<>
+ <button type="button" disabled={busy} onClick={()=>{setPanel('tasks');setFilter('all');setSelection(null);}} className="block w-full text-left rounded-2xl bg-blue-950 text-white p-5 sm:p-6 shadow-sm">
+  <span className="flex flex-wrap gap-2 items-center justify-between"><span className="text-xl font-bold">Ödevlerim</span><span className="text-sm">Tümünü gör →</span></span>
+  <span className="block mt-3 text-sm">{data.tasks.filter(t=>t.completed).length} tamamlanan · {data.tasks.filter(t=>!t.completed).length} bekleyen · {data.tasks.filter(t=>!t.completed&&t.dueDate<data.today).length} geciken</span>
+  {data.tasks.length>0&&<span aria-hidden="true" className="block h-3 rounded-full bg-red-400 overflow-hidden mt-2"><span className="block h-full bg-emerald-400" style={{width:(100*data.tasks.filter(t=>t.completed).length/data.tasks.length)+'%'}}/></span>}
+  <span className="block mt-2 text-xs text-blue-100">Paket parçaları ayrı sayılır.{data.taskCount>data.tasks.length?' Listelenen '+data.tasks.length+' görev gösteriliyor.':''}</span>
+ </button>
+ <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+ {([['week','Haftalık programım',CalendarDays],['books','Kaynaklarım',BookOpen],['study','Çalışmalarım',ChartNoAxesCombined]] as const).map(([key,label,Icon])=><button type="button" disabled={busy} key={key} className={box+' flex gap-2 items-center font-semibold text-blue-950 hover:bg-blue-50'} onClick={()=>{setSelection(null);setPanel(key);}}><Icon size={20}/>{label}</button>)}
+ </div>
  {level==='HIGH_SCHOOL'?<YksCountdown today={data.today}/>:<LgsCountdown today={data.today}/>}
  <h2 className="font-bold text-lg">Yaklaşan ve geciken ödevler</h2>{data.tasks.filter(t=>!t.completed).sort((a,b)=>a.dueDate.localeCompare(b.dueDate)).slice(0,5).map(t=><TaskCard key={t.id} t={t} today={data.today} onSelect={choose}/>)}{!data.tasks.some(t=>!t.completed)&&<p className={box}>Bekleyen ödev yok.</p>}</>}
  {panel==='tasks'&&<><div className="flex flex-wrap gap-2">{(['open','completed','all'] as const).map(f=><button key={f} className={f===filter?button:light} onClick={()=>setFilter(f)}>{f==='open'?'Bekleyen':f==='completed'?'Tamamlanan':'Tümü'}</button>)}</div>{(data.packageCount??0)>(data.packages?.length??0)&&<p className="text-xs text-amber-800">En yeni 200 paket gruplanır, diğer ödevler ayrı gösterilir.</p>}{filteredPackages.map(p=><PackageCard key={p.id} p={p} tasks={data.tasks} today={data.today} onSelect={choose}/>)}{filteredTasks.map(t=><TaskCard key={t.id} t={t} today={data.today} onSelect={choose}/>)}{!filteredPackages.length&&!filteredTasks.length&&<p className={box}>Bu filtrede ödev yok.</p>}</>}
