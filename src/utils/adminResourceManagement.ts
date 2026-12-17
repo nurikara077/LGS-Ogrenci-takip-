@@ -65,7 +65,7 @@ export function parseResourceDetail(v:unknown,l:SchoolLevel,id:string):ResourceD
  const unitCount=integer(r.unitCount),topicCount=integer(r.topicCount),testCount=integer(r.testCount),targetCount=integer(r.targetCount),assignmentCount=integer(r.assignmentCount);
  const units=rows(r.units,unitCount,500,x=>({id:uuid(x.id),code:text(x.code),name:text(x.name)}),x=>x.id);
  const topics=rows(r.topics,topicCount,1000,x=>({id:text(x.id),name:text(x.name),unitId:x.unitId===null?null:uuid(x.unitId),startPage:integer(x.startPage),endPage:integer(x.endPage)}),x=>x.id);
- const tests=rows(r.tests,testCount,3000,x=>{
+ const tests=rows<ResourceDetail['tests'][number]>(r.tests,testCount,3000,x=>{
   const state=x.state;if(state!=='DRAFT'&&state!=='PUBLISHED'&&state!=='ARCHIVED')return fail();
   const [startPage,endPage]=pagePair(x,true),topicId=text(x.topicId);
   if(topicCount===topics.length&&!topics.some(t=>t.id===topicId))return fail();
