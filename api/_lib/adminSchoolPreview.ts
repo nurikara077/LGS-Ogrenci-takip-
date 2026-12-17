@@ -1,10 +1,11 @@
+import {isResourceOperation,parseResourceDetailInput,parseResourceDetail} from '../../src/utils/adminResourceManagement.js';
 import {createHmac} from 'node:crypto';
 import {hashPbkdf2Password} from './authCrypto.js';
 import {getSupabaseServerClient} from './supabase.js';
 import {requireSupabaseActor,SupabaseActorAuthenticationError} from './supabaseActor.js';
 import {schoolLevelForGrade,type SchoolLevel} from '../../src/utils/schoolLevelScope.js';
 import {parseAdminSchoolAccess,parseDirectoryInput,parseAdminDirectory,parseAdminMutation,parseAdminMutationResult} from '../../src/utils/adminSchoolManagement.js';
-const actions=['admin-school-management-access','admin-school-directory','admin-school-mutate'] as const;
+const actions=['admin-school-management-access','admin-school-directory','admin-school-resource-detail','admin-school-mutate'] as const;
 type Action=typeof actions[number];
 export function isAdminSchoolAction(v:unknown):v is Action{return actions.some(x=>x===v);}
 export class AdminSchoolError extends Error{constructor(readonly status:400|403|409|502){super('Admin school operation failed.');}}
@@ -17,9 +18,13 @@ export async function runAdminSchoolPreview(sessionId:string,level:SchoolLevel|n
   else{
    if(!level)throw Error();
    if(action==='admin-school-directory'){const kind=parseDirectoryInput(input).kind;rpc=kind==='STUDENTS'?'education_admin_school_student_directory':'education_admin_school_directory';args={...common,l:level,...(kind==='STUDENTS'?{}:{p_kind:kind})};}
+   else if(action==='admin-school-resource-detail'){rpc='education_admin_school_resource_detail';args={...common,l:level,p_resource:parseResourceDetailInput(input).resourceId};}
    else{
     const parsed=parseAdminMutation(input);
-    if(parsed.operation==='CREATE_TEACHER'||parsed.operation==='CREATE_STUDENT'){
+    if(isResourceOperation(parsed.operation)){
+     if(parsed.operation==='CREATE_RESOURCE'&&schoolLevelForGrade(parsed.gradeLevel)!==level)throw Error();
+     rpc='education_admin_school_resource_mutate';args={...common,l:level,p:parsed};
+    }else if(parsed.operation==='CREATE_TEACHER'||parsed.operation==='CREATE_STUDENT'){
      const {temporaryPassword,...safe}=parsed;
      const secret=process.env.AUTH_SESSION_SECRET;
      if(!secret)throw new AdminSchoolError(502);
@@ -39,6 +44,7 @@ export async function runAdminSchoolPreview(sessionId:string,level:SchoolLevel|n
  try{
   if(action==='admin-school-management-access')return parseAdminSchoolAccess(data);
   if(!level)throw Error();
+  if(action==='admin-school-resource-detail')return parseResourceDetail(data,level,parseResourceDetailInput(input).resourceId);
   return action==='admin-school-directory'?parseAdminDirectory(data,level,parseDirectoryInput(input).kind):parseAdminMutationResult(data,level,parseAdminMutation(input));
  }catch{throw new AdminSchoolError(502);}
 }

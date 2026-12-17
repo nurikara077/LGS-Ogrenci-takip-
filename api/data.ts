@@ -475,10 +475,11 @@ async function handleDataRequest(req: VercelRequest, res: VercelResponse) {
       if (previewActor.role==='ADMIN' && typeof specialAction==='string' &&
         (TEACHER_CLASS_RELATION_ACTIONS.has(specialAction) ||
           (TEACHER_STUDENT_RELATION_ACTIONS.has(specialAction) && specialAction!=='teacher-student-relation-list') ||
-          (SUPABASE_WRITE_ACTIONS.has(specialAction)&&(specialAction.startsWith('supabase-teacher-')||specialAction==='supabase-class-create'||specialAction==='supabase-student-profile-update')) ||
-          ((body.entity==='Ogretmenler'||body.entity==='OgretmenSinifIliskileri'||body.entity==='OgretmenOgrenciIliskileri'||body.entity==='Siniflar'||body.entity==='Ogrenciler')&&['create','update','delete'].includes(specialAction)) ||
+          (CLASS_RESOURCE_ASSIGNMENT_ACTIONS.has(specialAction)&&specialAction!=='class-resource-assignment-list') || STUDENT_RESOURCE_ASSIGNMENT_ACTIONS.has(specialAction) ||
+          (SUPABASE_WRITE_ACTIONS.has(specialAction)&&(specialAction.startsWith('supabase-resource-')||specialAction.startsWith('supabase-teacher-')||specialAction==='supabase-class-create'||specialAction==='supabase-student-profile-update')) ||
+          ((body.entity==='Ogretmenler'||body.entity==='OgretmenSinifIliskileri'||body.entity==='OgretmenOgrenciIliskileri'||body.entity==='Siniflar'||body.entity==='Ogrenciler'||body.entity==='Kaynaklar'||body.entity==='KaynakKonulari'||body.entity==='OgretmenKaynakAtamalari'||body.entity==='OgrenciKaynakAtamalari')&&['create','update','delete'].includes(specialAction)) ||
           (['data-management-preview','data-management-execute'].includes(specialAction)&&body.data&&typeof body.data==='object'&&
-            ['STUDENT_DEACTIVATE','STUDENT_PASSWORD_RESET','TEACHER_ARCHIVE','TEACHER_PASSWORD_RESET','INSTITUTIONAL_RELATIONS_BY_TEACHER','INSTITUTIONAL_RELATIONS_ALL','INSTITUTIONAL_RELATION_BY_ID','INSTITUTIONAL_RELATIONS_BY_TEACHER_AND_STUDENTS'].includes(String((body.data as Record<string,unknown>).operation))))) {
+            ['STUDENT_RESOURCE_ASSIGNMENTS','STUDENT_DEACTIVATE','STUDENT_PASSWORD_RESET','TEACHER_ARCHIVE','TEACHER_PASSWORD_RESET','INSTITUTIONAL_RELATIONS_BY_TEACHER','INSTITUTIONAL_RELATIONS_ALL','INSTITUTIONAL_RELATION_BY_ID','INSTITUTIONAL_RELATIONS_BY_TEACHER_AND_STUDENTS'].includes(String((body.data as Record<string,unknown>).operation))))) {
         return res.status(403).json({success:false,error:'Kademe yönetimi ekranını kullanın.'});
       }
     } catch {

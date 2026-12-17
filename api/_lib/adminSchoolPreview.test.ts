@@ -109,3 +109,29 @@ describe('scoped student management',()=>{
   expect(rpc).not.toHaveBeenCalled();
  });
 });
+
+describe('admin school resources',()=>{
+ const version='a'.repeat(64);
+ const book={requestId,operation:'CREATE_RESOURCE',name:'Book',publisher:null,gradeLevel:9,subjectId:'subject',totalPages:100,startPage:1,endPage:100};
+ it('routes resource creation through the selected grade and school',async()=>{
+  expect((await call('admin-school-mutate',book,M)).status).toHaveBeenCalledWith(400);
+  expect(rpc).not.toHaveBeenCalled();
+  rpc.mockResolvedValueOnce({data:{educationLevel:H,requestId,operation:book.operation,entityId:'book',changed:true,replayed:false},error:null});
+  expect((await call('admin-school-mutate',book)).status).toHaveBeenCalledWith(200);
+  expect(rpc).toHaveBeenCalledExactlyOnceWith('education_admin_school_resource_mutate',{o:session.organizationId,a:session.id,l:H,p:book});
+ });
+ it('reads selected resource details without accepting a caller organization',async()=>{
+  const data={educationLevel:H,resourceId:'book',name:'Book',publisher:null,gradeLevel:9,subjectId:'subject',totalPages:100,startPage:1,endPage:100,version,units:[],unitCount:0,topics:[],topicCount:0,tests:[],testCount:0,targets:[],targetCount:0,assignments:[],assignmentCount:0};
+  rpc.mockResolvedValueOnce({data,error:null});
+  expect((await call('admin-school-resource-detail',{resourceId:'book'})).status).toHaveBeenCalledWith(200);
+  expect(rpc).toHaveBeenCalledExactlyOnceWith('education_admin_school_resource_detail',{o:session.organizationId,a:session.id,l:H,p_resource:'book'});
+  expect((await call('admin-school-resource-detail',{resourceId:'book',organizationId:'fake'})).status).toHaveBeenCalledWith(400);
+ });
+ it('blocks legacy resource writes and unscoped assignment cleanup',async()=>{
+  expect((await call('supabase-resource-create',{name:'Book'})).status).toHaveBeenCalledWith(403);
+  expect((await call('class-resource-assignment-create',{classId:'class',resourceId:'book'})).status).toHaveBeenCalledWith(403);
+  expect((await call('student-resource-batch-create',{resourceId:'book'})).status).toHaveBeenCalledWith(403);
+  expect((await call('data-management-execute',{operation:'STUDENT_RESOURCE_ASSIGNMENTS'})).status).toHaveBeenCalledWith(403);
+  expect(rpc).not.toHaveBeenCalled();
+ });
+});

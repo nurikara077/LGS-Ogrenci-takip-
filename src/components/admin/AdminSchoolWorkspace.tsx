@@ -1,3 +1,4 @@
+import {AdminResourceManager} from './AdminResourceManager';
 import React,{useEffect,useRef,useState} from 'react';
 import {RefreshCw,Users,Building2,BookOpen,GraduationCap} from 'lucide-react';
 import {SCHOOL_LEVEL_LABELS,type SchoolLevel} from '../../utils/schoolLevelScope';
@@ -13,7 +14,7 @@ const relationLabel:Record<RelationKind,string>={CLASS:'Sınıf',PRIVATE_STUDENT
 
 export function AdminSchoolWorkspace({kind,preferredLevel,onLevelChange}:{key?:string;kind:DirectoryKind;preferredLevel?:SchoolLevel|null;onLevelChange?:(l:SchoolLevel)=>void}){
  const [allowed,setAllowed]=useState<SchoolLevel[]|null>(null),[level,setLevel]=useState<SchoolLevel|null>(null),[data,setData]=useState<AdminDirectory|null>(null);
- const [revision,setRevision]=useState(0),[accessRevision,setAccessRevision]=useState(0),[error,setError]=useState(''),[query,setQuery]=useState(''),[teacherId,setTeacherId]=useState('');
+ const [revision,setRevision]=useState(0),[accessRevision,setAccessRevision]=useState(0),[error,setError]=useState(''),[query,setQuery]=useState(''),[teacherId,setTeacherId]=useState(''),[resourceId,setResourceId]=useState('');
  const [grade,setGrade]=useState('ALL'),[subject,setSubject]=useState('ALL'),[classFilter,setClassFilter]=useState('ALL');
  const [busy,setBusy]=useState(false),[notice,setNotice]=useState(''),[review,setReview]=useState<{payload:AdminSchoolMutation;label:string}|null>(null);
  const write=useRef<AbortController|null>(null);
@@ -37,10 +38,10 @@ export function AdminSchoolWorkspace({kind,preferredLevel,onLevelChange}:{key?:s
  const visible=data?.educationLevel===level&&data.kind===kind?data:null;
  const chooseLevel=(next:SchoolLevel)=>{
   if(busy||!allowed?.includes(next)||next===level)return;
-  setData(null);setLevel(next);onLevelChange?.(next);setQuery('');setTeacherId('');setGrade('ALL');setSubject('ALL');setClassFilter('ALL');setReview(null);setNotice('');setError('');
+  setData(null);setLevel(next);onLevelChange?.(next);setQuery('');setTeacherId('');setResourceId('');setGrade('ALL');setSubject('ALL');setClassFilter('ALL');setReview(null);setNotice('');setError('');
  };
  const reload=()=>{if(busy)return;setData(null);setReview(null);setRevision(x=>x+1);};
- const recheckAccess=()=>{if(busy)return;setData(null);setReview(null);setAllowed(null);setLevel(null);setTeacherId('');setAccessRevision(x=>x+1);};
+ const recheckAccess=()=>{if(busy)return;setData(null);setReview(null);setAllowed(null);setLevel(null);setTeacherId('');setResourceId('');setAccessRevision(x=>x+1);};
  const queue=(p:unknown,label:string)=>{
   if(!level||!visible||busy)return;
   try{setReview({payload:parseAdminMutation(p),label});setNotice('');setError('');}
@@ -51,7 +52,7 @@ export function AdminSchoolWorkspace({kind,preferredLevel,onLevelChange}:{key?:s
   const c=new AbortController();write.current=c;setBusy(true);setError('');
   try{
    const result=parseAdminMutationResult(await adminSchoolRequest('admin-school-mutate',level,review.payload,c.signal),level,review.payload);
-   if(!c.signal.aborted){setNotice(result.changed?'İşlem kaydedildi.':'Kayıt zaten güncel.');setReview(null);setData(null);setRevision(x=>x+1);}
+   if(!c.signal.aborted){if(result.operation==='CREATE_RESOURCE')setResourceId(result.entityId);setNotice(result.changed?'İşlem kaydedildi.':'Kayıt zaten güncel.');setReview(null);setData(null);setRevision(x=>x+1);}
   }catch(e){if(!c.signal.aborted)setError(e instanceof Error?e.message:'İşlem doğrulanamadı.');}
   finally{write.current=null;if(!c.signal.aborted)setBusy(false);}
  };
@@ -99,7 +100,7 @@ export function AdminSchoolWorkspace({kind,preferredLevel,onLevelChange}:{key?:s
       <SubjectCreator key={level+':'+revision} busy={busy||Boolean(review)} queue={queue}/>
      </div>
     </div>
-   </>:kind==='CLASSES'?<ClassManager key={level+':classes:'+revision} classes={classes} count={visible.classCount} grades={availableGrades} busy={busy||Boolean(review)} queue={queue}/>:kind==='STUDENTS'?<StudentManager key={level+':students:'+revision} students={students} data={visible} busy={busy||Boolean(review)} queue={queue}/>:<DirectoryTable columns={['Kaynak','Ders','Sınıf','Sayfa']} rows={resources.map(r=>[r.name,r.subjectName??'—',r.gradeLevel+'. sınıf',r.totalPages===null?'—':String(r.totalPages)])} count={visible.resourceCount}/>}
+   </>:kind==='CLASSES'?<ClassManager key={level+':classes:'+revision} classes={classes} count={visible.classCount} grades={availableGrades} busy={busy||Boolean(review)} queue={queue}/>:kind==='STUDENTS'?<StudentManager key={level+':students:'+revision} students={students} data={visible} busy={busy||Boolean(review)} queue={queue}/>:<AdminResourceManager key={level+':resources:'+revision} resources={resources} data={visible} selectedId={resourceId} onSelect={setResourceId} busy={busy||Boolean(review)} queue={queue}/>}
    {review&&<section className="rounded-xl bg-blue-50 border border-blue-200 p-4 space-y-2" aria-label="Yönetim işlemi önizlemesi"><h2 className="font-bold text-sm">{SCHOOL_LEVEL_LABELS[level!]} · İşlemi doğrulayın</h2><p className="text-sm">{review.label}</p>
       <div className="flex flex-wrap gap-2"><button type="button" disabled={busy} className={primary} onClick={()=>void save()}>{busy?'Kaydediliyor…':'Onayla ve kaydet'}</button><button type="button" disabled={busy} className={action} onClick={()=>setReview(null)}>Vazgeç</button></div></section>}
 

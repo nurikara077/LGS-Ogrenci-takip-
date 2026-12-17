@@ -1,3 +1,4 @@
+import {isResourceOperation,parseResourceMutation,type ResourceMutation} from './adminResourceManagement.js';
 import {SCHOOL_LEVELS,schoolLevelForGrade,type SchoolLevel} from './schoolLevelScope.js';
 export type DirectoryKind='TEACHERS'|'CLASSES'|'STUDENTS'|'RESOURCES';
 export type SchoolClass={id:string;name:string;gradeLevel:number;academicYear?:string};
@@ -20,7 +21,7 @@ export type SchoolRecordMutation=StudentMutation|(Common&{operation:'CREATE_TEAC
  (Common&{operation:'DEACTIVATE_TEACHER';teacherUserId:string;expectedEmail:string})|
  (Common&{operation:'CREATE_CLASS';name:string;gradeLevel:number;academicYear:string})|
  (Common&{operation:'RENAME_CLASS';classId:string;expectedName:string;expectedGradeLevel:number;name:string});
-export type AdminSchoolMutation=SchoolRecordMutation|(Common&{operation:'CREATE_SUBJECT';name:string;code:string})|
+export type AdminSchoolMutation=ResourceMutation|SchoolRecordMutation|(Common&{operation:'CREATE_SUBJECT';name:string;code:string})|
  (TeacherInput&{operation:'SET_BRANCH';branchId:string})|
  (TeacherInput&{operation:'ASSIGN';kind:'CLASS'|'PRIVATE_STUDENT';targetId:string})|
  (TeacherInput&{operation:'REVOKE';kind:RelationKind;targetId:string;relationId:string});
@@ -77,6 +78,7 @@ function parseStudentFields(r:Record<string,unknown>):StudentFields{
 export function parseAdminMutation(v:unknown):AdminSchoolMutation{
  const r=rec(v),requestId=str(r.requestId,36).toLowerCase(),operation=r.operation;
  if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(requestId))return fail();
+ if(isResourceOperation(operation))return parseResourceMutation(v);
  if(operation==='CREATE_TEACHER'||operation==='CREATE_STUDENT'){
   const profileKeys=['classId','studentNumber','phone','parentPhone','notes'];
   keys(r,['requestId','operation','name','email','temporaryPassword',...(operation==='CREATE_STUDENT'?profileKeys:[])]);

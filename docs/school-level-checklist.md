@@ -10,14 +10,14 @@ Tek kurum, tek yönetici paneli, tek öğretmen e-posta hesabı. Okul kademesi s
 | 3 | Üst menü geçişi | Tek kademe sabit ad, ikili başlangıç ortaokul, temiz kapsam | Staging hazır |
 | 4 | Öğrenci/sınıf listesi ve detay | Aktif atama, filtreler, öğrenci ayrıntısı | Liste, çalışma ayrıntısı ve sınav sonucu hazır; kişisel profil açık |
 | 5 | Ödev yönetimi | Bireysel, sınıf, alt grup, kitap/test, onay, kilit ve geçmiş | Temel hazır; karma/çoklu sayfa/konu/yüzde açık |
-| 6 | Kaynak kütüphanesi | Yetkili kitap, konu/test kataloğu, sınıf/bireysel atama ve ilerleme; admin katalog yazma | Öğretmen kütüphanesi hazır (staging); admin ayrı |
+| 6 | Kaynak kütüphanesi | Yetkili kitap, konu/test kataloğu, sınıf/bireysel atama ve ilerleme; admin katalog yazma | Öğretmen kütüphanesi hazır (staging); admin kitap/ünite/konu/test taslağı, yayımlama, sınıf/öğrenci/öğretmen atamaları staging hazır; yayımlanmış katalog düzeltme/arşiv ve toplu içe aktarma açık |
 | 7 | Haftalık plan | Mevcut ödev akışından Pazartesi–Pazar takvimi, öğrenci ve hafta seçimi | Staging hazır |
 | 8 | Çalışma kayıtları | Yetkili öğrenci/ders/kitap, aktif çalışma/test sonuçları ve geçmiş | Öğretmen okuma hazır; öğrenci teslimi açık |
 | 9 | Raporlar ve öğrenci ayrıntısı | Tutarlı tarih, soru, süre, ödev, sınav istatistikleri | Çalışma/ödev ve bireysel sınav sonucu hazır; toplu sınav analizi açık |
 | 10 | Sınav | LGS ve YKS TYT/AYT/YDT ayrı formatlar, sonuç içe aktarma, net/puan, roller | Öğretmen sonucu ve yönetici lise manuel/Excel satırları hazır; PDF/XLSX otomatik dosya, düzeltme ve puan/sıralama açık |
 | 11 | Sayaçlar | Resmî LGS/YKS tarihleri | Öğretmen önizlemesi hazır; öğrenci paneli açık |
 | 12 | Bildirimler | Hesap ve kademe kapsamı; okundu, yeni ödev/onay, duyurular | Öğretmen paneli, yönetici duyurusu ve öğrenci okuma API hazır; öğrenci teslim/çalışma ve eski bildirim eşleme açık |
-| 13 | Yönetici paneli | Kademe filtreleri, kaynak/sınıf/öğrenci/branş, otomatik öğretmen ataması; tek panel | Tek hesap, branş, sınıf/bireysel atama ve iptal ile dört kademe görünümü staging hazır; yeni öğretmen hesabı ve ilk giriş şifresi, global pasifleştirme, sınıf ekleme/ad düzenleme staging hazır; güvenli şifre sıfırlama/yeniden etkinleştirme, sınıf arşivi ve kaynak yazma açık; öğrenci oluşturma, profil düzenleme, sınıf geçiş geçmişi ve tek-kademe öğrenci pasifleştirme staging hazır; kademeler arası öğrenci nakli, yeniden etkinleştirme ve şifre sıfırlama açık |
+| 13 | Yönetici paneli | Kademe filtreleri, kaynak/sınıf/öğrenci/branş, otomatik öğretmen ataması; tek panel | Tek hesap, branş, sınıf/bireysel atama ve iptal ile dört kademe görünümü staging hazır; yeni öğretmen hesabı ve ilk giriş şifresi, global pasifleştirme, sınıf ekleme/ad düzenleme staging hazır; güvenli şifre sıfırlama/yeniden etkinleştirme, sınıf arşivi açık; kitap ve kaynak katalog/atama yazma staging hazır; öğrenci oluşturma, profil düzenleme, sınıf geçiş geçmişi ve tek-kademe öğrenci pasifleştirme staging hazır; kademeler arası öğrenci nakli, yeniden etkinleştirme ve şifre sıfırlama açık |
 | 14 | Öğrenci portalı | Otomatik kademe, ödev teslimi, çalışma/kitap, plan, sınav, bildirim | Açık |
 | 15 | UX | Tüm sayfalarda mobil/masaüstü ve erişilebilirlik | Açık |
 | 16 | Veri geçişi | Mevcut kaynak/ödev/çalışma/sınav kayıtları, şema farkı, yedek/geri dönüş | Açık |
