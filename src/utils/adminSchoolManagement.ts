@@ -5,7 +5,7 @@ export type SchoolClass={id:string;name:string;gradeLevel:number;academicYear?:s
 export type StudentEdit={email:string;phone:string|null;parentPhone:string|null;notes:string|null;version:string;singleSchool:boolean;canMove:boolean};
 export type SchoolStudent={id:string;name:string;studentNumber:string|null;classId:string|null;className:string|null;gradeLevel:number|null;edit?:StudentEdit};
 export type SchoolSubject={id:string;name:string;code:string};
-export type SchoolResource={id:string;name:string;gradeLevel:number;subjectId:string|null;subjectName:string|null;totalPages:number|null};
+export type SchoolResource={id:string;name:string;gradeLevel:number;subjectId:string|null;subjectName:string|null;totalPages:number|null;archived?:boolean};
 export type RelationKind='CLASS'|'PRIVATE_STUDENT'|'INSTITUTIONAL_STUDENT';
 export type TeacherRelation={id:string;kind:RelationKind;targetId:string;name:string;subjectId:string|null;subjectName:string|null};
 export type TeacherAccount={id:string;name:string;email:string;profileId:string|null;branchId:string|null;branchEditable:boolean;assignedLevels:SchoolLevel[];assignmentCount:number;assignments:TeacherRelation[]};
@@ -65,7 +65,7 @@ export function parseAdminDirectory(v:unknown,l:SchoolLevel,k:DirectoryKind):Adm
   return {id:str(x.id),name:str(x.name),studentNumber:opt(x.studentNumber),classId,className,gradeLevel,...(edit?{edit}:{})};
  },x=>x.id);
  const subjects=arr(r.subjects,subjectCount,500,x=>({id:str(x.id),name:str(x.name),code:typeof x.code==='string'&&x.code.length<=1000?x.code:fail()}),x=>x.id);
- const resources=arr(r.resources,resourceCount,1000,x=>({id:str(x.id),name:str(x.name),gradeLevel:grade(x.gradeLevel,l),subjectId:opt(x.subjectId),subjectName:opt(x.subjectName),totalPages:x.totalPages===null?null:int(x.totalPages)}),x=>x.id);
+ const resources=arr(r.resources,resourceCount,1000,x=>({id:str(x.id),name:str(x.name),gradeLevel:grade(x.gradeLevel,l),subjectId:opt(x.subjectId),subjectName:opt(x.subjectName),totalPages:x.totalPages===null?null:int(x.totalPages),...(x.archived===undefined?{}:{archived:bool(x.archived)})}),x=>x.id);
  return {educationLevel:l,kind:k,allowedLevels,teachers,teacherCount,classes,classCount,students,studentCount,subjects,subjectCount,resources,resourceCount};
 }
 function optionalField(v:unknown,max:number):string|null{

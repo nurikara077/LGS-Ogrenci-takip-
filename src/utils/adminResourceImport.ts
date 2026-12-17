@@ -7,6 +7,7 @@ export type ImportContext=
 export const RESOURCE_HEADERS={BOOK:['Kitap','Yayınevi','Toplam','İlk','Son'],UNIT:['Kod','Ünite'],TOPIC:['Konu','İlk','Son'],TEST:['Test','Soru','İlk','Son','Kaynak']};
 const whole=(s:string)=>{if(!/^\d+$/.test(s))throw Error('Tam sayı gerekli.');return Number(s);};
 export function buildResourceImport(text:string,context:ImportContext,uuid:()=>string):Extract<ResourceMutation,{operation:'IMPORT_RESOURCE_ROWS'}>{
+ if(context.kind!=='BOOK'&&context.detail.archived)throw Error('Arşivdeki kaynağa kayıt eklenemez.');
  const header=RESOURCE_HEADERS[context.kind],cells=optionalHeader(parseDelimitedRows(text,101),header);
  if(!cells.length||cells.length>100)throw Error('1–100 veri satırı gerekli.');
  const rows=cells.map((r,i):ImportRow=>{
@@ -20,10 +21,10 @@ export function buildResourceImport(text:string,context:ImportContext,uuid:()=>s
    if(context.kind==='UNIT')return parseResourceMutation({...base,operation:'CREATE_RESOURCE_UNIT',code:r[0],name:r[1]}) as ImportRow;
    if(context.kind==='TOPIC'){
     const startPage=whole(r[1]),endPage=whole(r[2]);
-    if(d.startPage===null||d.endPage===null||startPage<Math.max(1,d.startPage)||endPage>d.endPage||context.unitId&&!d.units.some(u=>u.id===context.unitId))throw Error();
+    if(d.startPage===null||d.endPage===null||startPage<Math.max(1,d.startPage)||endPage>d.endPage||context.unitId&&!d.units.some(u=>u.id===context.unitId&&!u.archived))throw Error();
     return parseResourceMutation({...base,operation:'CREATE_RESOURCE_TOPIC',name:r[0],unitId:context.unitId||null,startPage,endPage}) as ImportRow;
    }
-   const topic=d.topics.find(t=>t.id===context.topicId);if(!topic)throw Error();
+   const topic=d.topics.find(t=>t.id===context.topicId);if(!topic||topic.unitId&&d.units.some(u=>u.id===topic.unitId&&u.archived))throw Error();
    const number=whole(r[0]),startPage=r[2]?whole(r[2]):null,endPage=r[3]?whole(r[3]):null;
    if(d.tests.some(t=>t.topicId===topic.id&&t.number===number)||startPage!==null&&(d.startPage===null||startPage<Math.max(1,d.startPage,topic.startPage))||endPage!==null&&(d.endPage===null||endPage>Math.min(d.endPage,topic.endPage)))throw Error();
    return parseResourceMutation({...base,operation:'SAVE_RESOURCE_TEST',testId:null,expectedRevision:null,topicId:topic.id,number,questions:whole(r[1]),startPage,endPage,state:context.publish?'PUBLISHED':'DRAFT',evidence:r[4]||null}) as ImportRow;

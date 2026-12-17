@@ -38,3 +38,33 @@ describe('school resource management',()=>{
   expect(()=>parseResourceMutation({...base,operation:'REVOKE_RESOURCE',kind:'CLASS',targetId:'class'})).toThrow();
  });
 });
+
+describe('catalogue lifecycle',()=>{
+ it('routes exact scoped lifecycle operations and refuses malformed fields',()=>{
+  for(const body of [
+   {operation:'SET_RESOURCE_ARCHIVED',archived:true},
+   {operation:'UPDATE_RESOURCE_PAGES',totalPages:150,startPage:5,endPage:150},
+   {operation:'UPDATE_RESOURCE_UNIT',unitId:tid,name:'Renamed',code:'U2'},
+   {operation:'SET_RESOURCE_UNIT_ARCHIVED',unitId:tid,archived:false},
+   {operation:'UPDATE_RESOURCE_TOPIC',topicId:'topic',unitId:null,name:'Renamed',startPage:5,endPage:10},
+   {operation:'SET_RESOURCE_TEST_ARCHIVED',testId:tid,expectedRevision:2,archived:true},
+  ])expect(parseAdminMutation({...base,...body})).toEqual({...base,...body});
+  expect(()=>parseResourceMutation({...base,operation:'SET_RESOURCE_ARCHIVED',archived:'true'})).toThrow();
+  expect(()=>parseResourceMutation({...base,operation:'UPDATE_RESOURCE_PAGES',totalPages:20,startPage:5,endPage:21})).toThrow();
+  expect(()=>parseResourceMutation({...base,operation:'SET_RESOURCE_TEST_ARCHIVED',testId:tid,expectedRevision:0,archived:true})).toThrow();
+  expect(()=>parseResourceMutation({...base,operation:'SET_RESOURCE_ARCHIVED',archived:true,educationLevel:'HIGH_SCHOOL'})).toThrow();
+ });
+ it('requires identity, revision and evidence for correction; forbids bulk corrections',()=>{
+  const correction={...base,operation:'CORRECT_RESOURCE_TEST',testId:tid,expectedRevision:2,topicId:'topic',number:1,questions:12,startPage:5,endPage:6,state:'PUBLISHED',evidence:'Source page 5'};
+  expect(parseResourceMutation(correction)).toEqual(correction);
+  for(const change of [{testId:null},{expectedRevision:null},{evidence:null},{state:'DRAFT'}])expect(()=>parseResourceMutation({...correction,...change})).toThrow();
+  expect(()=>parseResourceMutation({requestId:tid,operation:'IMPORT_RESOURCE_ROWS',rows:[correction]})).toThrow();
+ });
+ it('preserves archive and usage metadata and fails on invalid values',()=>{
+  const detail={...model,archived:true,pendingTaskCount:0,units:[{id:tid,name:'Empty',code:'U0',archived:true}],unitCount:1,tests:[{...model.tests[0],used:true}]};
+  expect(parseResourceDetail(detail,H,'book')).toEqual(detail);
+  expect(()=>parseResourceDetail({...detail,archived:'true'},H,'book')).toThrow();
+  expect(()=>parseResourceDetail({...detail,pendingTaskCount:-1},H,'book')).toThrow();
+  expect(()=>parseResourceDetail({...detail,tests:[{...detail.tests[0],used:'true'}]},H,'book')).toThrow();
+ });
+});

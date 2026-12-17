@@ -32,6 +32,13 @@ describe('resource import validation',()=>{
   expect(buildResourceImport('1;20;;;', {...context,publish:false},uuid).rows[0]).toMatchObject({state:'DRAFT',startPage:null,endPage:null});
   expect(()=>buildResourceImport('1;20;;;Source',{...context,detail:{...detail,tests:[{id:uuid(),topicId:'topic',number:1,questions:20,startPage:null,endPage:null,state:'DRAFT',revision:1,evidence:null}]}},uuid)).toThrow();
  });
+ it('rejects archived books and archived unit/topic selections',()=>{
+  const unit=uuid();
+  expect(()=>buildResourceImport('U1;Unit',{kind:'UNIT',detail:{...detail,archived:true}},uuid)).toThrow();
+  const archivedUnit={...detail,units:[{id:unit,name:'Old',code:'U1',archived:true}],unitCount:1,topics:[{...detail.topics[0],unitId:unit}]};
+  expect(()=>buildResourceImport('New;10;20',{kind:'TOPIC',detail:archivedUnit,unitId:unit},uuid)).toThrow();
+  expect(()=>buildResourceImport('1;12;;;',{kind:'TEST',detail:archivedUnit,topicId:'topic'},uuid)).toThrow();
+ });
  it('rejects mixed rows, existing test edits and duplicate request IDs at the API boundary',()=>{
   const r=buildResourceImport('1;20;;;', {kind:'TEST',detail,topicId:'topic'},uuid);
   expect(()=>parseResourceMutation({...r,rows:[{...r.rows[0],testId:uuid(),expectedRevision:1}]})).toThrow();
