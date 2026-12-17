@@ -64,6 +64,10 @@ BEGIN
    PERFORM public.education_student_portal_write(o,u,l,p);
    BEGIN PERFORM public.education_student_portal_write(o,u,l,p||jsonb_build_object('requestId',gen_random_uuid()));RAISE EXCEPTION 'duplicate';EXCEPTION WHEN SQLSTATE 'PT409' THEN NULL;END;
    IF NOT EXISTS(SELECT FROM jsonb_array_elements(public.education_student_portal_snapshot(o,u,l)->'study') x WHERE x->>'score' LIKE '%D 9%') THEN RAISE EXCEPTION 'missing score'; END IF;
+   IF NOT EXISTS(SELECT FROM jsonb_array_elements(public.education_school_notifications_list(o,a,l)->'notifications') x WHERE x->>'type'='STUDY_RECORD_ENTERED') THEN RAISE EXCEPTION 'Missing study'; END IF;
+   PERFORM public.education_teacher_homework_create(o,a,l,jsonb_build_object('requestId',gen_random_uuid(),'studentId',sid,'teacherId',t,'subjectId',sub,'taskType','QUESTION_TARGET','title','Overdue','taskDate',today-2,'dueDate',today-1,'targetQuestions',12,'targetMinutes',NULL));
+   PERFORM public.education_school_notifications_list(o,u,l);
+   IF (SELECT count(*) FROM jsonb_array_elements(public.education_school_notifications_list(o,u,l)->'notifications') x WHERE x->>'type'='TASK_OVERDUE')<>1 THEN RAISE EXCEPTION 'Late alert duplicate or missing'; END IF;
    RESET ROLE;
    IF (SELECT count(*) FROM public.notifications WHERE organization_id=o AND education_level=l AND user_id=a AND related_student_id=sid AND type='TASK_COMPLETED')<>4 THEN RAISE EXCEPTION 'Teacher completion notifications';END IF;
    PERFORM public.education_teacher_homework_approval(o,a,l,qid,'PENDING',true);
