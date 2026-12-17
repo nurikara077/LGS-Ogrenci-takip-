@@ -1,3 +1,5 @@
+import {parseHomeworkPart,type HomeworkPart,type HomeworkPackage} from '../../utils/homeworkPackage';
+import {parseAssignmentTarget,parseAssignmentOptions,type AssignmentOptions} from '../../utils/teacherSchoolAssignment';
 import {TeacherHomeworkPackageForm} from './TeacherHomeworkPackageForm';
 import {parsePackageApproval,parsePackageApprovalResult} from '../../utils/homeworkPackage';
 import React,{useCallback,useEffect,useRef,useState} from 'react';
@@ -17,7 +19,7 @@ const filters:{id:Filter;label:string}[]=[{id:'ALL',label:'Tümü'},{id:'ACTIVE'
 async function post(action:string,educationLevel:SchoolLevel,data:unknown,signal:AbortSignal){
   const res=await fetch('/api/data',{method:'POST',credentials:'same-origin',cache:'no-store',signal,
     headers:{'Content-Type':'application/json'},body:JSON.stringify({action,educationLevel,...(data===undefined?{}:{data})})});
-  if(!res.ok&&res.status===409&&action==='teacher-school-package-manage')throw new Error('Paket değişmiş, çalışma başlamış veya başka bir ödevle çakışıyor. İşlem yapılmadı. Listeyi yenileyin.');
+  if(!res.ok&&res.status===409&&(action==='teacher-school-package-manage'||action==='teacher-school-package-targets'))throw new Error('Paket değişmiş, çalışma başlamış veya başka bir ödevle çakışıyor. İşlem yapılmadı. Listeyi yenileyin.');
   if(!res.ok)throw new Error(res.status===409?'Ödev durumu değişti. Yenileyip tekrar deneyin.':res.status===400?'Ödev bilgilerini kontrol edin.':'Ödev işlemi doğrulanamadı.');
   const p:unknown=await res.json();
   if(!p||typeof p!=='object'||!('success' in p)||p.success!==true||!('data' in p))throw new Error('Ödev işlemi doğrulanamadı.');
@@ -47,7 +49,7 @@ export function TeacherSchoolHomeworkPreview({level,onBusy}:{key?:SchoolLevel;le
   const [formOpen,setFormOpen]=useState(false);
   const [advancedOpen,setAdvancedOpen]=useState(false);
  const [packageOpen,setPackageOpen]=useState(false);
-  const [edit,setEdit]=useState<{row:string;operation:'EDIT'|'DELETE';oldTitle:string;oldStart:string;oldDue:string;title:string;taskDate:string;dueDate:string}|null>(null);
+  const [edit,setEdit]=useState<{row:string;operation:'EDIT'|'DELETE'|'TARGETS';oldTitle:string;oldStart:string;oldDue:string;title:string;taskDate:string;dueDate:string}|null>(null);
   const [managementId,setManagementId]=useState<string|null>(null);
   const advancedBusy=useCallback((v:boolean)=>{setBusy(v);onBusy(v);},[onBusy]);
   const [target,setTarget]=useState('');
@@ -178,6 +180,12 @@ export function TeacherSchoolHomeworkPreview({level,onBusy}:{key?:SchoolLevel;le
           {p.canApprove&&<button type="button" disabled={busy} className="rounded-lg bg-blue-900 px-3 py-2 text-sm font-semibold text-white" onClick={()=>{setManagementId(null);void mutate(async signal=>{const input=parsePackageApproval({packageId:p.id,studentId:p.studentId});return parsePackageApprovalResult(await post('teacher-school-package-approve',level,input,signal),level,input);},'Paketin tüm parçaları onaylandı.');}}>Paketi onayla</button>}</div>
           {snapshot.packages?.some(x=>x.id===p.id&&(x.completed||x.parts.some(part=>part.completed||part.percent>0)))?
             <p className="text-xs text-amber-900">Çalışma başladığı için paket düzenleme ve silme kilitli.</p>:
+            edit?.row===p.id+':'+p.studentId&&edit.operation==='TARGETS'?
+            <PackageTargets key={p.id} pkg={p} level={level} busy={busy} close={()=>setEdit(null)} save={parts=>{
+              void mutate(signal=>post('teacher-school-package-targets',level,{operation:'REPLACE',packageId:p.id,parts,
+                oldTitle:edit.oldTitle,oldStart:edit.oldStart,oldDue:edit.oldDue},signal),
+                'Hedefler tüm öğrenciler için güncellendi.',()=>{setEdit(null);setManagementId(null);setFilter('ALL');});
+            }}/>:
             edit?.row===p.id+':'+p.studentId?
             <form className="space-y-3 rounded-lg border bg-white p-3 text-sm" onSubmit={event=>{
               event.preventDefault();
@@ -199,9 +207,9 @@ export function TeacherSchoolHomeworkPreview({level,onBusy}:{key?:SchoolLevel;le
                 <button disabled={busy||!edit.title.trim()} className={edit.operation==='DELETE'?'rounded bg-red-700 px-3 py-2 text-white':'rounded bg-blue-900 px-3 py-2 text-white'}>{edit.operation==='DELETE'?'Tüm öğrencilerden sil':'Tümü için kaydet'}</button>
               </div>
             </form>:
-            <div className="flex flex-wrap gap-2">{(['EDIT','DELETE'] as const).map(operation=>
+            <div className="flex flex-wrap gap-2">{(['TARGETS','EDIT','DELETE'] as const).map(operation=>
               <button key={operation} type="button" disabled={busy} className="rounded border bg-white px-3 py-2 text-xs font-semibold" onClick={()=>{setManagementId(null);setEdit({row:p.id+':'+p.studentId,operation,oldTitle:p.title,oldStart:p.taskDate,oldDue:p.dueDate,title:p.title,taskDate:p.taskDate,dueDate:p.dueDate});}}>
-                {operation==='EDIT'?'Paketi düzenle':'Paketi sil'}
+                {operation==='TARGETS'?'Hedefleri düzenle':operation==='EDIT'?'Paketi düzenle':'Paketi sil'}
               </button>)}</div>}
           <details className="text-sm"><summary className="cursor-pointer font-medium">Parça ilerlemeleri ve ayrıntıları</summary><ul className="mt-2 divide-y divide-blue-100">{p.parts.map(part=><li key={part.taskId} className="py-2 flex flex-wrap items-center justify-between gap-2"><span>{part.position}. {part.label}</span><div className="flex items-center gap-2"><span className="text-xs">%{part.percent} {part.verified?'· Onaylandı':part.completed?'· Teslim':''}</span><button type="button" className="rounded border bg-white px-2 py-1 text-xs" disabled={busy} onClick={()=>{setAdvancedOpen(false);setFormOpen(false);setPackageOpen(false);setManagementId(part.taskId);}}>Ayrıntı</button></div></li>)}</ul></details>
         </article>)}
@@ -227,4 +235,72 @@ export function TeacherSchoolHomeworkPreview({level,onBusy}:{key?:SchoolLevel;le
       </section>
     </>}
   </section>;
+}
+
+function PackageTargets({pkg,level,busy,close,save}:{
+ pkg:HomeworkPackage;level:SchoolLevel;busy:boolean;close:()=>void;save:(parts:HomeworkPart[])=>void
+}){
+ const [parts,setParts]=useState<HomeworkPart[]>([]);
+ const [original,setOriginal]=useState('');
+ const [count,setCount]=useState(0);
+ const [catalogs,setCatalogs]=useState<Record<string,AssignmentOptions>>({});
+ const [error,setError]=useState('');
+ useEffect(()=>{
+  const c=new AbortController();
+  async function load(){
+   const result=await post('teacher-school-package-targets',level,{operation:'READ',packageId:pkg.id},c.signal) as {parts:unknown[];target:unknown;studentCount:number};
+   const parsed=result.parts.map(parseHomeworkPart);
+   const target=parseAssignmentTarget(result.target);
+   const books=new Set(parsed.flatMap(x=>x.kind==='TEST'?[x.resourceId]:[]));
+   const options:Record<string,AssignmentOptions>={};
+   for(const resourceId of books){
+    const data=await post('teacher-school-assignment-options',level,{target,resourceId},c.signal);
+    options[resourceId]=parseAssignmentOptions(data,level,target,resourceId);
+   }
+   if(c.signal.aborted)return;
+   setCatalogs(options);setCount(result.studentCount);setOriginal(JSON.stringify(parsed));setParts(parsed);
+  }
+  void load().catch(()=>{if(!c.signal.aborted)setError('Hedefler alınamadı. Listeyi yenileyin.');});
+  return()=>c.abort();
+ },[pkg.id,level]);
+ function update(i:number,part:HomeworkPart){
+  setParts(prev=>prev.map((x,j)=>i===j?part:x));setError('');
+ }
+ const field='block border rounded p-2 w-full';
+ return <form className="rounded-lg border bg-white p-3 space-y-3 text-sm" onSubmit={e=>{
+  e.preventDefault();
+  try{
+   const next=parts.map(parseHomeworkPart);
+   const tests=next.flatMap(x=>x.kind==='TEST'?x.testSelections.map(t=>t.resourceTestId):[]);
+   if(tests.length!==new Set(tests).size){setError('Aynı testi iki parçada seçemezsiniz.');return;}
+   if(JSON.stringify(next)===original){setError('Önce bir hedefi değiştirin.');return;}
+   save(next);
+  }catch{setError('Sayfa aralıklarını, soru sayısını ve test seçimlerini kontrol edin.');}
+ }}>
+  <strong>Hedefleri düzenle</strong>
+  {count>0?<p>Değişiklikler paketin atandığı {count} öğrencinin tamamına uygulanacak.</p>:!error&&<p>Hedefler yükleniyor…</p>}
+  {parts.map((part,i)=><fieldset key={i} disabled={busy} className="border-t py-2">
+   <legend className="font-medium">{i+1}. {pkg.parts[i]?.label}</legend>
+   {part.kind==='PAGE'?<div className="grid grid-cols-2 gap-2">
+    <label>İlk sayfa<input className={field} type="number" required min={1} value={part.startPage||''} onChange={e=>update(i,{...part,startPage:Number(e.target.value)})}/></label>
+    <label>Son sayfa<input className={field} type="number" required min={part.startPage||1} value={part.endPage||''} onChange={e=>update(i,{...part,endPage:Number(e.target.value)})}/></label>
+   </div>:part.kind==='QUESTIONS'?<label>Soru sayısı<input className={field} required type="number" min={1} max={10000} value={part.amount||''} onChange={e=>update(i,{...part,amount:Number(e.target.value)})}/></label>:
+   part.kind==='TEST'?<div>
+    <p>{part.testSelections.length} test seçili</p>
+    <div className="max-h-52 overflow-auto">{catalogs[part.resourceId].tests.map(t=>{
+     const selected=part.testSelections.some(x=>x.resourceTestId===t.id);
+     return <label key={t.id} className="flex items-center gap-2 py-1">
+      <input type="checkbox" checked={selected} disabled={!selected&&part.testSelections.length>=100} onChange={()=>update(i,{...part,testSelections:selected?part.testSelections.filter(x=>x.resourceTestId!==t.id):[...part.testSelections,{resourceTestId:t.id,expectedRevision:t.revision}]})}/>
+      {t.topicName} · Test {t.number} · {t.questions} soru
+     </label>;
+    })}</div>
+    <button type="button" className="underline" onClick={()=>update(i,{...part,testSelections:[]})}>Seçimi temizle</button>
+   </div>:<span className="text-slate-500">Aynı kalacak</span>}
+  </fieldset>)}
+  {error&&<p role="alert" className="text-red-700">{error}</p>}
+  <div className="flex gap-2 flex-wrap">
+   <button type="button" className="border rounded p-2" disabled={busy} onClick={close}>Vazgeç</button>
+   <button className="bg-blue-900 rounded p-2 text-white disabled:opacity-50" disabled={busy||!count||original===JSON.stringify(parts)}>Tüm öğrenciler için kaydet</button>
+  </div>
+ </form>;
 }
