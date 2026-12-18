@@ -1,12 +1,12 @@
 import {SchoolNotificationsDialog,useSchoolNotifications} from '../common/SchoolNotifications';
 import {TeacherSchoolExamResults} from './TeacherSchoolExamResults';
 import React, {useCallback, useEffect, useState} from 'react';
-import {ArrowRight, BookOpen, CalendarDays, ClipboardCheck, GraduationCap, Library, RefreshCw, Users} from 'lucide-react';
+import {ArrowUpRight, Pencil, Plus, ClipboardList, Clock3, CircleAlert, ArrowRight, BookOpen, CalendarDays, ClipboardCheck, GraduationCap, Library, RefreshCw, Users} from 'lucide-react';
 import {useApp} from '../../context/AppContext';
 import {Navbar} from '../Navbar';
 import {TeacherSchoolWeekly,TeacherSchoolReports} from './TeacherSchoolLearning';
 import {TeacherSchoolResources} from './TeacherSchoolResources';
-import {TeacherSchoolHomeworkPreview} from './TeacherSchoolHomeworkPreview';
+import {fetchSchoolHomework,TeacherSchoolHomeworkPreview} from './TeacherSchoolHomeworkPreview';
 import {YksCountdown} from '../common/YksCountdown';
 import {LgsCountdown} from '../common/LgsCountdown';
 import {formatFullTurkishDate, getLocalToday} from '../../utils/dateUtils';
@@ -90,6 +90,25 @@ export function TeacherSchoolPortalPreview() {
     if (homeworkBusy || !snapshot?.access.allowedLevels.includes(level) || level === selectedLevel) return;
     load(level,true);
   };
+  type Shortcut = 'ALL'|'CREATE'|'ACTIVE'|'PENDING'|'OVERDUE';
+  const [shortcut,setShortcut]=useState<Shortcut>('ALL');
+  const [summary,setSummary]=useState<{level:SchoolLevel;counts:{activeCount:number;pendingCount:number;overdueCount:number}|null}|null>(null);
+  useEffect(()=>{
+    setSummary(null);
+    if(!selectedLevel || view!=='dashboard')return;
+    const c=new AbortController();
+    void fetchSchoolHomework(selectedLevel,c.signal).then(({activeCount,pendingCount,overdueCount})=>{
+      if(!c.signal.aborted)setSummary({level:selectedLevel,counts:{activeCount,pendingCount,overdueCount}});
+    }).catch(()=>{if(!c.signal.aborted)setSummary({level:selectedLevel,counts:null});});
+    return ()=>c.abort();
+  },[selectedLevel,view,snapshot]);
+  const metrics=summary?.level===selectedLevel?summary?.counts:null;
+  const summaryFailed=summary?.level===selectedLevel&&summary?.counts===null;
+  const openHomework=(entry:Shortcut)=>{
+    setShortcut(entry);
+    setView('homework');
+    window.scrollTo({top:0,left:0});
+  };
   const today=getLocalToday();
   const lower=query.trim().toLocaleLowerCase('tr-TR');
   const students=snapshot?.students.filter(s => `${s.name} ${s.className ?? ''}`.toLocaleLowerCase('tr-TR').includes(lower)) ?? [];
@@ -104,7 +123,7 @@ export function TeacherSchoolPortalPreview() {
             <div>
               <p className="student-dashboard-kicker">{selectedLevel ? `${SCHOOL_LEVEL_LABELS[selectedLevel]} ÖĞRETMEN PORTALI` : 'ÖĞRETMEN PORTALI'}</p>
               <h1>Merhaba, {currentUser.fullName.trim().split(/\s+/)[0] || currentUser.fullName}</h1>
-              <p className="student-dashboard-date">{formatFullTurkishDate(today)} · Kademe önizlemesi</p>
+              <p className="student-dashboard-date">{formatFullTurkishDate(today)}</p>
             </div>
             {selectedLevel === 'MIDDLE_SCHOOL' && <LgsCountdown today={today}/>}
             {selectedLevel === 'HIGH_SCHOOL' && <YksCountdown today={today}/>}
@@ -126,7 +145,7 @@ export function TeacherSchoolPortalPreview() {
               <button className="mt-4 rounded-lg bg-slate-900 px-4 py-2 text-white" onClick={() => load(null,true)}>Yenile</button>
             </div>
           ) : view === 'homework' ? (
-            <TeacherSchoolHomeworkPreview key={selectedLevel} level={selectedLevel} onBusy={setHomeworkBusy}/>
+            <TeacherSchoolHomeworkPreview initialView={shortcut} key={selectedLevel} level={selectedLevel} onBusy={setHomeworkBusy}/>
           ) : view === 'resources' ? (
             <TeacherSchoolResources key={selectedLevel} level={selectedLevel}/>
           ) : view === 'weekly' ? (
@@ -158,41 +177,117 @@ export function TeacherSchoolPortalPreview() {
             </section>
           ) : (
             <>
-              <section className="student-homework-card tarhan-teacher-homework-card" aria-label="Kademe özeti">
-                <span className="student-homework-top"><span className="student-homework-icon"><BookOpen aria-hidden="true"/></span></span>
-                <span className="student-homework-title">{SCHOOL_LEVEL_LABELS[selectedLevel]} paneli</span>
-                <span className="student-homework-caption">Yetkili öğrencileriniz</span>
-                <span className="tarhan-teacher-task-metrics">
-                  <button type="button" className="tarhan-teacher-task-metric is-students" onClick={() => setView('students')}>
-                    <span className="tarhan-teacher-task-metric-icon"><Users aria-hidden="true"/></span>
-                    <span className="tarhan-teacher-task-metric-copy"><span>Öğrencilerim</span><strong>{snapshot.studentCount}</strong><small>Öğrencileri aç</small></span>
-                    <ArrowRight aria-hidden="true" className="tarhan-teacher-task-metric-arrow"/>
-                  </button>
-                </span>
-              </section>
+              <section className="student-homework-card tarhan-teacher-homework-card" aria-label="Ödevlerim özeti">
+        <span className="student-homework-top">
+          <span className="student-homework-icon"><BookOpen aria-hidden="true" /></span>
+          <span className="tarhan-teacher-homework-actions">
+            <button
+              type="button"
+              className="tarhan-teacher-create-button"
+              onClick={() => openHomework('ALL')}
+            >
+              <Pencil aria-hidden="true" />
+              <span><strong>Ödevleri Yönet</strong><small>Düzenle veya sil</small></span>
+              <ArrowUpRight aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              className="tarhan-teacher-create-button"
+              onClick={() => openHomework('CREATE')}
+            >
+              <Plus aria-hidden="true" />
+              <span><strong>Ödev Ver</strong><small>Yeni ödev oluştur</small></span>
+              <ArrowUpRight aria-hidden="true" />
+            </button>
+          </span>
+        </span>
+        <span className="student-homework-title">Ödevlerim</span>
+        <span className="student-homework-caption">Verdiğiniz ödevleri görüntüleyin ve yönetin.</span>
+        <span className="tarhan-teacher-summary-label">Ödev özeti</span>
+        <span className="tarhan-teacher-task-metrics">
+          <button
+            type="button"
+            className="tarhan-teacher-task-metric is-students"
+            onClick={() => setView('students')}
+          >
+            <span className="tarhan-teacher-task-metric-icon"><Users aria-hidden="true" /></span>
+            <span className="tarhan-teacher-task-metric-copy">
+              <span>Öğrencilerim</span>
+              <strong>{snapshot.studentCount}</strong>
+              <small>Öğrencileri aç</small>
+            </span>
+            <ArrowRight aria-hidden="true" className="tarhan-teacher-task-metric-arrow" />
+          </button>
+          <button
+            type="button"
+            className="tarhan-teacher-task-metric is-active"
+            onClick={() => openHomework('ACTIVE')}
+          >
+            <span className="tarhan-teacher-task-metric-icon"><ClipboardList aria-hidden="true" /></span>
+            <span className="tarhan-teacher-task-metric-copy">
+              <span>Aktif ödevler</span>
+              <strong>{metrics?.activeCount ?? '—'}</strong>
+              <small>Aktif ödevleri görüntüle</small>
+            </span>
+            <ArrowRight aria-hidden="true" className="tarhan-teacher-task-metric-arrow" />
+          </button>
+          <button
+            type="button"
+            className={`tarhan-teacher-task-metric is-pending${(metrics?.pendingCount ?? 0) > 0 ? ' has-pending' : ''}`}
+            onClick={() => openHomework('PENDING')}
+          >
+            <span className="tarhan-teacher-task-metric-icon"><Clock3 aria-hidden="true" /></span>
+            <span className="tarhan-teacher-task-metric-copy">
+              <span>Kontrol bekleyen</span>
+              <strong>{metrics?.pendingCount ?? '—'}</strong>
+              <small>{summaryFailed ? 'Veri doğrulanamadı' : 'Kontrole git'}</small>
+            </span>
+            <ArrowRight aria-hidden="true" className="tarhan-teacher-task-metric-arrow" />
+          </button>
+          <button
+            type="button"
+            className="tarhan-teacher-task-metric is-overdue"
+            onClick={() => openHomework('OVERDUE')}
+          >
+            <span className="tarhan-teacher-task-metric-icon"><CircleAlert aria-hidden="true" /></span>
+            <span className="tarhan-teacher-task-metric-copy">
+              <span>Geciken ödevler</span>
+              <strong>{metrics?.overdueCount ?? '—'}</strong>
+              <small>Geciken ödevleri gör</small>
+            </span>
+            <ArrowRight aria-hidden="true" className="tarhan-teacher-task-metric-arrow" />
+          </button>
+        </span>
+        <span className="tarhan-teacher-all-tasks-row">
+          <button type="button" onClick={() => openHomework('ALL')}>
+            Tüm ödevlerim <ArrowRight aria-hidden="true" />
+          </button>
+        </span>
+      </section>
               <section className="student-dashboard-section" aria-label="Öğretmen menüsü">
                 <h2>Öğretmen menüsü</h2>
                 
                 <div className="student-dashboard-links tarhan-teacher-dashboard-links">
-                  <button type="button" className="student-dashboard-link-card" onClick={()=>setView('homework')}>
-                    <span className="student-link-icon student-link-icon-blue"><BookOpen aria-hidden="true"/></span>
-                    <span className="student-link-copy"><strong>Ödevlerim</strong><span>Listele, ödev ver ve kontrol et</span></span>
-                  </button>
+
                   <button type="button" className="student-dashboard-link-card" onClick={()=>setView('resources')}>
                     <span className="student-link-icon student-link-icon-gold"><Library aria-hidden="true"/></span>
                     <span className="student-link-copy"><strong>Kaynaklarım</strong><span>Kitaplar, testler ve öğrenci ilerlemesi</span></span>
+                    <ArrowUpRight aria-hidden="true" className="student-link-arrow" />
                   </button>
                   <button type="button" className="student-dashboard-link-card" onClick={()=>setView('weekly')}>
                     <span className="student-link-icon student-link-icon-blue"><CalendarDays aria-hidden="true"/></span>
                     <span className="student-link-copy"><strong>Haftalık Plan</strong><span>Ödevlerin haftalık dağılımı</span></span>
+                    <ArrowUpRight aria-hidden="true" className="student-link-arrow" />
                   </button>
                   <button type="button" className="student-dashboard-link-card" onClick={()=>{setReportStudent(null);setView('reports');}}>
                     <span className="student-link-icon student-link-icon-purple"><ClipboardCheck aria-hidden="true"/></span>
                     <span className="student-link-copy"><strong>Raporlar</strong><span>Çalışma, ödev ve hedefler</span></span>
+                    <ArrowUpRight aria-hidden="true" className="student-link-arrow" />
                   </button>
                   <button type="button" className="student-dashboard-link-card" onClick={()=>{setReportStudent(null);setView('exams');}}>
                     <span className="student-link-icon student-link-icon-purple"><GraduationCap aria-hidden="true"/></span>
                     <span className="student-link-copy"><strong>Deneme Sonuçları</strong><span>{selectedLevel==='HIGH_SCHOOL'?'TYT, AYT ve YDT':'LGS'}</span></span>
+                    <ArrowUpRight aria-hidden="true" className="student-link-arrow" />
                   </button>
                 </div>
               </section>
