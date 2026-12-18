@@ -6,7 +6,7 @@ type Common={requestId:string};
 type Existing=Common&{resourceId:string;expectedVersion:string};
 type TestFields={topicId:string;number:number;questions:number;startPage:number|null;endPage:number|null;evidence:string|null};
 export type ResourceTargetKind='CLASS'|'STUDENT'|'TEACHER';
-export type SingleResourceMutation=(Common&{operation:'CREATE_RESOURCE';name:string;publisher:string|null;gradeLevel:number;subjectId:string;totalPages:number;startPage:number;endPage:number})|
+export type SingleResourceMutation=(Common&{operation:'CREATE_RESOURCE';previousId?:string;previousVersion?:string;name:string;publisher:string|null;gradeLevel:number;subjectId:string;totalPages:number;startPage:number;endPage:number})|
  (Existing&{operation:'UPDATE_RESOURCE_LABEL';name:string;publisher:string|null})|
  (Existing&{operation:'CREATE_RESOURCE_UNIT';name:string;code:string})|
  (Existing&{operation:'CREATE_RESOURCE_TOPIC';name:string;unitId:string|null;startPage:number;endPage:number})|
@@ -23,6 +23,7 @@ export type SingleResourceMutation=(Common&{operation:'CREATE_RESOURCE';name:str
 export type ImportRow=Extract<SingleResourceMutation,{operation:'CREATE_RESOURCE'|'CREATE_RESOURCE_UNIT'|'CREATE_RESOURCE_TOPIC'|'SAVE_RESOURCE_TEST'}>;
 export type ResourceMutation=SingleResourceMutation|(Common&{operation:'IMPORT_RESOURCE_ROWS';rows:ImportRow[]});
 export type ResourceDetail={
+ editions?:{id:string;name:string;previous:boolean}[];
  educationLevel:SchoolLevel;resourceId:string;name:string;publisher:string|null;gradeLevel:number;subjectId:string|null;totalPages:number|null;startPage:number|null;endPage:number|null;version:string;archived?:boolean;pendingTaskCount?:number;
  units:{id:string;code:string;name:string;archived?:boolean}[];unitCount:number;
  topics:{id:string;name:string;unitId:string|null;startPage:number;endPage:number}[];topicCount:number;
@@ -64,9 +65,10 @@ export function parseResourceMutation(v:unknown):ResourceMutation{
   return {operation,requestId,rows};
  }
  if(operation==='CREATE_RESOURCE'){
-  keys(r,[...root,'name','publisher','gradeLevel','subjectId','totalPages','startPage','endPage']);
+  const linked=r.previousId!==undefined;
+  keys(r,[...root,...(linked?['previousId','previousVersion']:[]),'name','publisher','gradeLevel','subjectId','totalPages','startPage','endPage']);
   const gradeLevel=integer(r.gradeLevel,5,12),totalPages=integer(r.totalPages,1,10000),startPage=integer(r.startPage,1,totalPages),endPage=integer(r.endPage,startPage,totalPages);
-  return {operation,requestId,name:text(r.name,160).trim(),publisher:optional(r.publisher,120),gradeLevel,subjectId:text(r.subjectId),totalPages,startPage,endPage};
+  return {operation,requestId,...(linked?{previousId:text(r.previousId),previousVersion:version(r.previousVersion)}:{}),name:text(r.name,160).trim(),publisher:optional(r.publisher,120),gradeLevel,subjectId:text(r.subjectId),totalPages,startPage,endPage};
  }
  const common={requestId,resourceId:text(r.resourceId),expectedVersion:version(r.expectedVersion)},base=[...root,'resourceId','expectedVersion'];
  if(operation==='UPDATE_RESOURCE_LABEL'){keys(r,[...base,'name','publisher']);return {...common,operation,name:text(r.name,160).trim(),publisher:optional(r.publisher,120)};}
@@ -108,5 +110,6 @@ export function parseResourceDetail(v:unknown,l:SchoolLevel,id:string):ResourceD
  },x=>x.id);
  const targets=rows(r.targets,targetCount,2000,x=>({kind:kind(x.kind),id:text(x.id),name:text(x.name)}),x=>x.kind+':'+x.id);
  const assignments=rows(r.assignments,assignmentCount,2000,x=>({kind:kind(x.kind),id:text(x.id),targetId:text(x.targetId),name:text(x.name)}),x=>x.kind+':'+x.id);
- return {educationLevel:l,resourceId:id,name:text(r.name),publisher:optional(r.publisher),gradeLevel,subjectId:optional(r.subjectId),totalPages:nullableInt(r.totalPages),startPage:nullableInt(r.startPage),endPage:nullableInt(r.endPage),version:version(r.version),...(r.archived===undefined?{}:{archived:bool(r.archived)}),...(r.pendingTaskCount===undefined?{}:{pendingTaskCount:integer(r.pendingTaskCount)}),units,unitCount,topics,topicCount,tests,testCount,targets,targetCount,assignments,assignmentCount};
+ const editions=r.editions===undefined?[]:rows(r.editions,Array.isArray(r.editions)?r.editions.length:0,1000,x=>({id:text(x.id),name:text(x.name),previous:bool(x.previous)}),x=>x.id);
+ return {educationLevel:l,resourceId:id,editions,name:text(r.name),publisher:optional(r.publisher),gradeLevel,subjectId:optional(r.subjectId),totalPages:nullableInt(r.totalPages),startPage:nullableInt(r.startPage),endPage:nullableInt(r.endPage),version:version(r.version),...(r.archived===undefined?{}:{archived:bool(r.archived)}),...(r.pendingTaskCount===undefined?{}:{pendingTaskCount:integer(r.pendingTaskCount)}),units,unitCount,topics,topicCount,tests,testCount,targets,targetCount,assignments,assignmentCount};
 }
