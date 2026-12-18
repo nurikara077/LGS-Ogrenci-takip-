@@ -68,6 +68,14 @@ BEGIN
        RAISE EXCEPTION 'Conflicting receipt accepted'; EXCEPTION WHEN SQLSTATE 'PT409' THEN NULL; END;
      j:=public.education_teacher_exam_preview(o,a,l,o||'-p1'||k);
      IF j->>'resultCount'<>'1' OR j->'results'->0->>'examType'<>'AYT' OR j->'results'->0->'scores'->0->>'questionCount'<>'40' THEN RAISE EXCEPTION 'YKS read scope %',j; END IF;
+     sample:=jsonb_build_object('id',j->'results'->0->>'id','studentId',o||'-p1'||k,'title','Synthetic AYT','examType','AYT','examDate',today,
+      'expected',sample#>'{rows,0,scores}','scores',jsonb_set(sample#>'{rows,0,scores}','{0,correct}','28'));
+     BEGIN PERFORM public.education_correct_yks_scores(o,a,sample); RAISE EXCEPTION 'teacher edit'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+     BEGIN PERFORM public.education_correct_yks_scores(o,admin_id,jsonb_set(sample,'{scores,0,correct}','40')); RAISE EXCEPTION 'overflow'; EXCEPTION WHEN invalid_parameter_value THEN NULL; END;
+     PERFORM public.education_correct_yks_scores(o,admin_id,sample);
+     BEGIN PERFORM public.education_correct_yks_scores(o,admin_id,sample); RAISE EXCEPTION 'stale update'; EXCEPTION WHEN SQLSTATE 'PT409' THEN NULL; END;
+     IF public.education_teacher_exam_preview(o,a,l,o||'-p1'||k)#>>'{results,0,scores,0,correct}' IS DISTINCT FROM '28' THEN RAISE EXCEPTION 'incorrect readback'; END IF;
+     IF NOT EXISTS(SELECT FROM public.audit_logs WHERE organization_id=o AND action='YKS_RESULT_CORRECTED') THEN RAISE EXCEPTION 'missing audit'; END IF;
      IF (SELECT count(*) FROM education_private.yks_exam_results WHERE organization_id=o)<>1 THEN RAISE EXCEPTION 'YKS duplicate write'; END IF;
    END IF;
    j:=public.education_teacher_exam_preview(o,a,l,o||'-p2'||k);
