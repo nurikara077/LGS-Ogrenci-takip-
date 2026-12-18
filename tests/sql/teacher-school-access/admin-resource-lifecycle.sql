@@ -25,6 +25,11 @@ BEGIN
    INSERT INTO public.resource_units(id,organization_id,education_level,resource_id,code,name) VALUES(unit,o,l,b,'U1','Unit'),(empty_unit,o,l,b,'U2','Empty');
    INSERT INTO public.resource_topics(id,organization_id,education_level,resource_id,resource_unit_id,name,start_page,end_page) VALUES(topic,o,l,b,unit,'Topic',1,30);
    INSERT INTO public.resource_tests(id,organization_id,education_level,resource_id,resource_topic_id,test_number,question_count,state,evidence_ref) VALUES(test_id,o,l,b,topic,1,12,'PUBLISHED','Source');
+   req:=jsonb_build_object('operation','CREATE_RESOURCE','requestId',gen_random_uuid(),'name','Book new','publisher',null,'gradeLevel',CASE WHEN k='m' THEN 8 ELSE 9 END,'subjectId',s,'totalPages',112,'startPage',1,'endPage',110,'previousId',b,'previousVersion',public.education_admin_school_resource_detail(o,a,l,b)->>'version');
+   BEGIN PERFORM public.education_admin_school_resource_mutate(o,a,l,req||jsonb_build_object('previousVersion','stale'));RAISE EXCEPTION 'stale edition';EXCEPTION WHEN SQLSTATE 'PT409' THEN NULL;END;
+   j:=public.education_admin_school_resource_mutate(o,a,l,req);
+   IF public.education_admin_school_resource_detail(o,a,l,j->>'entityId')#>>'{editions,0,id}' IS DISTINCT FROM b OR public.education_admin_school_resource_detail(o,a,l,b)#>>'{editions,0,id}' IS DISTINCT FROM j->>'entityId' THEN RAISE EXCEPTION 'edition links'; END IF;
+   IF public.education_admin_school_resource_detail(o,a,l,j->>'entityId')->>'testCount'<>'0' THEN RAISE EXCEPTION 'copied test';END IF;
    base:=jsonb_build_object('resourceId',b,'expectedVersion',public.education_admin_school_resource_detail(o,a,l,b)->>'version');
    req:=base||jsonb_build_object('requestId',gen_random_uuid(),'operation','SET_RESOURCE_UNIT_ARCHIVED','unitId',unit,'archived',true);
    BEGIN PERFORM public.education_admin_school_resource_mutate(o,a,l,req); RAISE EXCEPTION 'Unit with topics archived'; EXCEPTION WHEN SQLSTATE 'PT409' THEN NULL; END;
