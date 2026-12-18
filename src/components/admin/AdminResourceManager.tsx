@@ -25,7 +25,7 @@ export function AdminResourceManager({resources,data,selectedId,onSelect,busy,qu
    </button>)}
    {!filtered.length&&<p className="p-3 text-sm text-slate-500">Bu filtrede kaynak yok.</p>}
   </div>
-  {creating&&!selected?<CreateResource data={data} busy={busy} queue={queue}/>:selected?<ResourceDetailPanel directory={data} key={selected.id} school={data.educationLevel} id={selected.id} busy={busy} queue={queue}/>:<p className="rounded-xl border bg-white p-5 text-sm text-slate-500">Kitap ekleyin veya ünite, konu, test ve atamalarını yönetmek için bir kaynak seçin.</p>}
+  {creating&&!selected?<CreateResource data={data} busy={busy} queue={queue}/>:selected?<ResourceDetailPanel onSelect={onSelect} directory={data} key={selected.id} school={data.educationLevel} id={selected.id} busy={busy} queue={queue}/>:<p className="rounded-xl border bg-white p-5 text-sm text-slate-500">Kitap ekleyin veya ünite, konu, test ve atamalarını yönetmek için bir kaynak seçin.</p>}
  </div>;
 }
 function CreateResource({data,busy,queue,source}:{source?:ResourceDetail;data:AdminDirectory;busy:boolean;queue:Queue}){
@@ -40,18 +40,18 @@ function CreateResource({data,busy,queue,source}:{source?:ResourceDetail;data:Ad
   <label className="text-sm font-medium">Kaynak adı<input className={field} disabled={busy} maxLength={160} value={name} onChange={e=>setName(e.target.value)}/></label>
   <label className="text-sm font-medium">Yayınevi<input className={field} disabled={busy} maxLength={120} value={publisher} onChange={e=>setPublisher(e.target.value)}/></label>
   <div className="grid sm:grid-cols-2 gap-3">
-   <label className="text-sm font-medium">Sınıf seviyesi<select className={field} disabled={busy} value={grade} onChange={e=>setGrade(e.target.value)}>{grades.map(g=><option key={g} value={g}>{g}. sınıf</option>)}</select></label>
-   <label className="text-sm font-medium">Ders<select className={field} disabled={busy} value={subject} onChange={e=>setSubject(e.target.value)}><option value="">Ders seçin</option>{data.subjects.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
+   <label className="text-sm font-medium">Sınıf seviyesi<select className={field} disabled={busy||!!source} value={grade} onChange={e=>setGrade(e.target.value)}>{grades.map(g=><option key={g} value={g}>{g}. sınıf</option>)}</select></label>
+   <label className="text-sm font-medium">Ders<select className={field} disabled={busy||!!source?.subjectId} value={subject} onChange={e=>setSubject(e.target.value)}><option value="">Ders seçin</option>{data.subjects.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
   </div>
   <div className="grid sm:grid-cols-3 gap-3">
    <label className="text-sm font-medium">Toplam sayfa<input className={field} type="number" min={1} max={10000} disabled={busy} value={total} onChange={e=>setTotal(e.target.value)}/></label>
    <label className="text-sm font-medium">İlk çalışma sayfası<input className={field} type="number" min={1} disabled={busy} value={lo} onChange={e=>setLo(e.target.value)}/></label>
    <label className="text-sm font-medium">Son çalışma sayfası<input className={field} type="number" min={1} disabled={busy} value={hi} onChange={e=>setHi(e.target.value)}/></label>
   </div>
-  <button type="button" className={primary} disabled={busy||sameName||!name.trim()||!subject||!total||!lo||!hi} onClick={()=>queue({requestId:crypto.randomUUID(),operation:'CREATE_RESOURCE',name,publisher:publisher.trim()||null,gradeLevel:Number(grade),subjectId:subject,totalPages:Number(total),startPage:Number(lo),endPage:Number(hi)},name.trim()+' · '+grade+'. sınıf · '+lo+'–'+hi+'. sayfa aralığıyla kaynak oluştur')}>Kaynağı kontrol et</button>
+  <button type="button" className={primary} disabled={busy||sameName||!name.trim()||!subject||!total||!lo||!hi} onClick={()=>queue({requestId:crypto.randomUUID(),operation:'CREATE_RESOURCE',...(source?{previousId:source.resourceId,previousVersion:source.version}:{}),name,publisher:publisher.trim()||null,gradeLevel:Number(grade),subjectId:subject,totalPages:Number(total),startPage:Number(lo),endPage:Number(hi)},name.trim()+' · '+grade+'. sınıf · '+lo+'–'+hi+'. sayfa aralığıyla kaynak oluştur')}>Kaynağı kontrol et</button>
  </section>;
 }
-function ResourceDetailPanel({directory,school,id,busy,queue}:{directory:AdminDirectory;key?:string;school:SchoolLevel;id:string;busy:boolean;queue:Queue}){
+function ResourceDetailPanel({onSelect,directory,school,id,busy,queue}:{onSelect:(id:string)=>void;directory:AdminDirectory;key?:string;school:SchoolLevel;id:string;busy:boolean;queue:Queue}){
  const [edition,setEdition]=useState(false);
  const [data,setData]=useState<ResourceDetail|null>(null),[error,setError]=useState(''),[tab,setTab]=useState<'INFO'|'CATALOG'|'ASSIGN'>('CATALOG');
  useEffect(()=>{const c=new AbortController();setData(null);setError('');void adminSchoolRequest('admin-school-resource-detail',school,{resourceId:id},c.signal).then(x=>parseResourceDetail(x,school,id)).then(x=>{if(!c.signal.aborted)setData(x);}).catch(()=>{if(!c.signal.aborted)setError('Kaynak ayrıntısı doğrulanamadı.');});return()=>c.abort();},[school,id]);
@@ -64,7 +64,8 @@ function ResourceDetailPanel({directory,school,id,busy,queue}:{directory:AdminDi
  const base:Base=()=>({requestId:crypto.randomUUID(),resourceId:data.resourceId,expectedVersion:data.version});
  const limited=data.unitCount>data.units.length||data.topicCount>data.topics.length||data.testCount>data.tests.length||data.targetCount>data.targets.length||data.assignmentCount>data.assignments.length;
  return <section className="space-y-3">
-  <div className="rounded-xl border bg-white p-4 space-y-2"><h2 className="font-semibold text-lg">{data.name}</h2><button type="button" className={action} disabled={busy} onClick={()=>setEdition(true)}>Yeni baskı oluştur</button><p className="text-xs text-slate-500">{data.publisher??'Yayınevi belirtilmemiş'} · {data.gradeLevel}. sınıf · {data.startPage??'—'}–{data.endPage??'—'}. sayfa</p>
+  <div className="rounded-xl border bg-white p-4 space-y-2"><h2 className="font-semibold text-lg">{data.name}</h2><button type="button" className={action} disabled={busy} onClick={()=>setEdition(true)}>Yeni baskı oluştur</button>
+   {!!data.editions?.length&&<div className="flex flex-wrap gap-2">{data.editions.map(e=><button type="button" key={e.id} className={action} disabled={busy} onClick={()=>onSelect(e.id)}>{e.previous?'Önceki baskı':'Sonraki baskı'} · {e.name}</button>)}</div>}<p className="text-xs text-slate-500">{data.publisher??'Yayınevi belirtilmemiş'} · {data.gradeLevel}. sınıf · {data.startPage??'—'}–{data.endPage??'—'}. sayfa</p>
    <div className="grid grid-cols-3 gap-2">{([{id:'INFO',label:'Kitap bilgisi'},{id:'CATALOG',label:'Ünite / konu / test'},{id:'ASSIGN',label:'Atamalar'}] as const).map(t=><button type="button" key={t.id} disabled={busy} aria-pressed={tab===t.id} className={tab===t.id?primary:action} onClick={()=>setTab(t.id)}>{t.label}</button>)}</div>
   </div>
   {limited&&<p className="text-xs rounded bg-amber-50 p-2 text-amber-900">Liste görüntüleme sınırına ulaştı; bazı kayıtlar gösterilmiyor.</p>}
