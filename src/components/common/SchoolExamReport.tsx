@@ -46,8 +46,9 @@ export function SchoolExamReport({level,canCorrect=false}:{canCorrect?:boolean;k
  const current=sessions.has(sitting)?sitting:names[0]??'';
  const attempts=sessions.get(current)??[];
  const ranking=rankSitting(attempts);
- const standings:ReportSection={title:'Deneme sıralaması',headers:['Sıra','Öğrenci','Güncel sınıf','Net','Net oranı (%)'],
-  rows:ranking.map(({row,rank,net,rate})=>[rank,row.name,row.className??'Bireysel',net,rate])};
+ const pointKeys=filter.examType==='AYT'?['SAY','EA','SÖZ']:[filter.examType==='YDT'?'DİL':filter.examType];
+ const standings:ReportSection={title:'Deneme sıralaması',headers:['Sıra','Öğrenci','Güncel sınıf','Net','Net oranı (%)',...pointKeys.map(k=>k+' belge puanı')],
+  rows:ranking.map(({row,rank,net,rate})=>[rank,row.name,row.className??'Bireysel',net,rate,...pointKeys.map(k=>row.points?.[k]?.toLocaleString('tr-TR',{maximumFractionDigits:5})??'—')])};
  const sections:ReportSection[]=[
   {title:'Sınıf ortalamaları',headers:['Güncel sınıf','Öğrenci','Kayıt','Ortalama net'],rows:summary.classes.map(s=>[s.name,s.students,s.attempts,s.averageNet])},
   {title:'Ders / test ortalamaları',headers:['Ders / test','Soru','Kayıt','Ort. doğru','Ort. yanlış','Ort. boş','Ort. net'],rows:summary.subjects.map(s=>[s.label,s.questions,s.attempts,s.averageCorrect,s.averageIncorrect,s.averageBlank,s.averageNet])},
@@ -92,7 +93,8 @@ export function SchoolExamReport({level,canCorrect=false}:{canCorrect?:boolean;k
      {ranking.length<attempts.length&&<p role="status" className="text-amber-800">{attempts.length-ranking.length} tekrarlı kayıt sıralamaya alınmadı.</p>}
     </div>
     <DataTable section={standings}/>
-    {saved&&<p role="status">Düzeltme kaydedildi ve rapor yenilendi.</p>}
+    {canCorrect&&<ReportedPoints key={key+group.signature+current} level={level} pointKeys={pointKeys} rows={attempts} reload={()=>{setSaved(true);reload();}}/>}
+    {saved&&<p role="status">Değişiklik kaydedildi ve rapor yenilendi.</p>}
     {canCorrect&&level==='HIGH_SCHOOL'&&<YksCorrection key={key+group.signature+current} rows={attempts} reload={()=>{setSaved(true);reload();}}/>}
     {sections.slice(0,3).map(s=><DataTable key={s.title} section={s}/>)}
     <section className="rounded-xl border bg-white p-4 space-y-3"><label className="text-sm font-medium">Öğrenci gelişimi<select className={field} value={selected?.id??''} onChange={e=>setStudentId(e.target.value)}><option value="">Öğrenci seçin</option>{summary.students.map(s=><option key={s.id} value={s.id}>{s.name} · {s.className}</option>)}</select></label>{selected&&<ExamProgress key={selected.id+group.signature} results={group.rows.filter(r=>r.studentId===selected.id).map(r=>r.result)}/>}</section>
@@ -152,6 +154,42 @@ function YksCorrection({rows,reload}:{key?:string;rows:ComparisonRow[];reload:()
    })}
    {error&&<p role="alert" className="text-red-700">{error}</p>}
    <button className="rounded-lg bg-blue-900 px-4 py-2 text-white" disabled={busy}>Düzeltmeyi kaydet</button>
+  </form>}
+ </details>;
+}
+
+function ReportedPoints({level,pointKeys,rows,reload}:{key?:string;level:SchoolLevel;pointKeys:string[];rows:ComparisonRow[];reload:()=>void}){
+ const [id,setId]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState('');
+ const row=rows.find(r=>r.result.id===id);
+ async function save(event:React.FormEvent<HTMLFormElement>){
+  event.preventDefault();
+  if(!row?.revision||busy)return;
+  const form=new FormData(event.currentTarget),points:Record<string,number>={};
+  for(const k of pointKeys){
+   const v=String(form.get(k)??'').trim().replace(',','.');
+   if(!v)continue;
+   if(!/^\d{1,3}(\.\d{1,5})?$/.test(v)||Number(v)>500){setError('0–500 arasında, en fazla 5 ondalıklı bir puan girin.');return;}
+   points[k]=Number(v);
+  }
+  if(pointKeys.every(k=>points[k]===row.points?.[k])){setError('Değişen puan yok.');return;}
+  setBusy(true);setError('');
+  try{
+   const response=await fetch('/api/data',{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'application/json'},body:JSON.stringify({
+    action:'admin-school-exam-points',educationLevel:level,data:{id,studentId:row.studentId,revision:row.revision,expected:row.points??{},points}
+   })});
+   if(response.status===409)throw Error('Sonuç değişti. Raporu yenileyin.');
+   if(!response.ok||(await response.json()).data?.id!==id)throw Error('Puan kaydı doğrulanamadı.');
+   reload();
+  }catch(e){setError(e instanceof Error?e.message:'Puan kaydedilemedi.');}finally{setBusy(false);}
+ }
+ return <details className="rounded-xl border bg-white p-4"><summary className="cursor-pointer font-semibold">Sonuç belgesindeki puanı gir</summary>
+  <p className="my-2 text-sm">Belgedeki sınav puanını girin. Boş bırakılan eski puan silinir. Doğru veya yanlış sayısı değişirse puanı yeniden doğrulayın.</p>
+  <label>Öğrenci<select className={field} disabled={busy} value={id} onChange={e=>{setId(e.target.value);setError('');}}>
+   <option value="">Öğrenci seçin</option>{rows.map(r=><option key={r.result.id} value={r.result.id}>{r.name} · {r.className??'Bireysel'} · {fmt(r.metrics.net)} net · {r.result.id.slice(-6)}</option>)}
+  </select></label>
+  {row&&<form key={id} onSubmit={save} className="mt-3 space-y-3">
+   {pointKeys.map(k=><label key={k} className="block">{k} puanı<input className={field} inputMode="decimal" disabled={busy} name={k} defaultValue={row.points?.[k]??''}/></label>)}
+   {error&&<p role="alert">{error}</p>}<button className={button} disabled={busy||!row.revision}>Puanı kaydet</button>
   </form>}
  </details>;
 }
