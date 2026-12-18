@@ -1,0 +1,53 @@
+-- Read-only, scoped analytics. Never compare school levels or leak nonassigned pupils.
+CREATE OR REPLACE FUNCTION education_private.school_exam_analytics(o text,a text,l public.education_level,p jsonb)
+RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path TO '' AS $$
+DECLARE actor_role text; typ text:=p->>'examType'; date_from date:=(p->>'from')::date; date_to date:=(p->>'to')::date;
+ class_filter text:=p->>'classId'; private_only boolean:=(p->>'privateOnly')::boolean; output jsonb;
+BEGIN
+ SELECT u.role::text INTO actor_role FROM public.users u WHERE u.organization_id=o AND u.id=a AND u.is_active;
+ IF l IS NULL OR actor_role IS NULL OR NOT (
+  (actor_role='ADMIN' AND l=ANY(education_private.admin_school_levels(o,a))) OR
+  (actor_role='TEACHER' AND l=ANY(education_private.teacher_assignment_levels(o,a)))) THEN
+  RAISE EXCEPTION 'School analytics access required' USING ERRCODE='42501';
+ END IF;
+ IF typ IS NULL OR NOT ((l='MIDDLE_SCHOOL' AND typ='LGS') OR (l='HIGH_SCHOOL' AND typ IN ('TYT','AYT','YDT')))
+ OR date_from IS NULL OR date_to IS NULL OR date_from<'2000-01-01' OR date_to>'2100-01-01' OR date_to<date_from OR date_to-date_from>366
+ OR private_only IS NULL OR (private_only AND class_filter IS NOT NULL) THEN RAISE EXCEPTION 'Invalid analytics filter' USING ERRCODE='22023'; END IF;
+ WITH roster AS MATERIALIZED (
+  SELECT s.id,s.name,s.class_id,s.class_name FROM education_private.admin_school_students(o,l) s
+  WHERE actor_role='ADMIN' OR EXISTS(SELECT 1 FROM education_private.portal_learning_students(o,a,l) t WHERE t.id=s.id)
+ ), groups AS MATERIALIZED (
+  SELECT class_id,class_name,count(*) n FROM roster GROUP BY class_id,class_name
+ ), cohort AS MATERIALIZED (
+  SELECT * FROM roster WHERE (class_filter IS NULL OR class_id=class_filter) AND (NOT private_only OR class_id IS NULL)
+ ), raw_results AS MATERIALIZED (
+  SELECT r.id::text id,r.student_id,c.name,c.class_id,c.class_name,r.title,r.exam_date,r.subject_scores scores
+  FROM public.student_exam_results r JOIN cohort c ON c.id=r.student_id
+  JOIN public.exam_result_imports i ON i.id=r.import_id AND i.organization_id=o AND i.education_level=l
+  WHERE l='MIDDLE_SCHOOL' AND r.organization_id=o AND r.education_level=l AND r.exam_date BETWEEN date_from AND date_to
+  UNION ALL
+  SELECT r.id::text,r.student_id,c.name,c.class_id,c.class_name,r.title,r.exam_date,r.scores
+  FROM education_private.yks_exam_results r JOIN cohort c ON c.id=r.student_id
+  WHERE l='HIGH_SCHOOL' AND r.organization_id=o AND r.education_level=l AND r.exam_type=typ AND r.exam_date BETWEEN date_from AND date_to
+ ), stats AS (SELECT count(*) n FROM raw_results), page AS (
+  SELECT r.* FROM raw_results r,stats WHERE stats.n<=2000 ORDER BY r.exam_date,r.id
+ )
+ SELECT jsonb_build_object('educationLevel',l,'filter',p,
+  'classCount',(SELECT count(*) FROM groups),
+  'classes',coalesce((SELECT jsonb_agg(jsonb_build_object('id',class_id,'name',coalesce(class_name,'Bireysel'),'studentCount',n) ORDER BY class_name NULLS LAST,class_id) FROM (SELECT * FROM groups ORDER BY class_name NULLS LAST,class_id LIMIT 500) g),'[]'::jsonb),
+  'cohortCount',(SELECT count(*) FROM cohort),'resultCount',(SELECT n FROM stats),
+  'rows',coalesce((SELECT jsonb_agg(jsonb_build_object('studentId',r.student_id,'name',r.name,'classId',r.class_id,'className',r.class_name,'result',
+   jsonb_build_object('id',r.id,'examType',typ,'title',r.title,'examDate',r.exam_date,'scores',
+    coalesce((SELECT jsonb_agg(CASE WHEN l='MIDDLE_SCHOOL' THEN jsonb_build_object('section',x->>'subject_name','correct',x->'correct','incorrect',x->'incorrect','questionCount',x->'question_count')
+    ELSE jsonb_build_object('section',x->>'section','correct',x->'correct','incorrect',x->'incorrect','questionCount',education_private.yks_section_limit(typ,x->>'section')) END ORDER BY ord)
+    FROM jsonb_array_elements(r.scores) WITH ORDINALITY t(x,ord)),'[]'::jsonb))) ORDER BY r.exam_date,r.id) FROM page r),'[]'::jsonb))
+ INTO output;
+ -- Invalid class ids must not become a silent unfiltered request.
+ IF class_filter IS NOT NULL AND (output->>'cohortCount')::integer=0 THEN RAISE EXCEPTION 'Class outside scope' USING ERRCODE='42501'; END IF;
+ RETURN output;
+END
+$$;
+CREATE OR REPLACE FUNCTION public.education_school_exam_analytics(o text,a text,l public.education_level,p jsonb)
+RETURNS jsonb LANGUAGE sql STABLE SECURITY INVOKER SET search_path TO '' AS $$ SELECT education_private.school_exam_analytics(o,a,l,p) $$;
+REVOKE ALL ON FUNCTION education_private.school_exam_analytics(text,text,public.education_level,jsonb),public.education_school_exam_analytics(text,text,public.education_level,jsonb) FROM PUBLIC,anon,authenticated,service_role,lgs_education_runtime;
+GRANT EXECUTE ON FUNCTION education_private.school_exam_analytics(text,text,public.education_level,jsonb),public.education_school_exam_analytics(text,text,public.education_level,jsonb) TO service_role;

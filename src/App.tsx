@@ -1,7 +1,12 @@
+import {AdminSchoolExamWorkspace} from './components/admin/AdminSchoolExamWorkspace';
+import {StudentSchoolPortal} from './components/student/StudentSchoolPortal';
+import {AdminSchoolWorkspace} from './components/admin/AdminSchoolWorkspace';
+import type {SchoolLevel} from './utils/schoolLevelScope';
 import React, { useState, useEffect, useRef } from 'react';
 import { AppProvider, useApp } from './context/AppContext';
 import { Navbar } from './components/Navbar';
 import { TeacherDashboard } from './components/teacher/TeacherDashboard';
+import { TeacherSchoolPortalPreview } from './components/teacher/TeacherSchoolPortalPreview';
 import { StudentList } from './components/teacher/StudentList';
 import { StudentDetail } from './components/teacher/StudentDetail';
 import { TaskModal } from './components/teacher/TaskModal';
@@ -50,7 +55,8 @@ function getPortalLabel(role: string): string {
 }
 
 function MainAppContent() {
-  const { currentUser, isAuthenticated, isRestoringSession, hasSessionPreview, syncStatus, classResourceAssignmentsStatus } = useApp();
+  const { currentUser, isAuthenticated, isRestoringSession, hasSessionPreview, syncStatus, classResourceAssignmentsStatus, teacherSchoolPortalPreview, adminSchoolPortalPreview, studentSchoolPortalPreview } = useApp();
+  const isolatedSchoolPortal=teacherSchoolPortalPreview||studentSchoolPortalPreview;
   const portalLabel = getPortalLabel(currentUser.role);
   const {enabled: examResultsEnabled} = useExamResultsFeatureStatus();
 
@@ -62,7 +68,7 @@ function MainAppContent() {
       getDefaultTab(currentUser.role),
     )
   ));
-  const isResourceTab = ['teacher-resources', 'student-resources', 'admin-resources'].includes(activeTab);
+  const isResourceTab = ['teacher-resources', 'student-resources', 'admin-resources'].includes(activeTab) && !(adminSchoolPortalPreview && activeTab==='admin-resources');
   const isTeacherDashboard = currentUser.role === 'TEACHER' && activeTab === 'teacher-dashboard';
 
   useEffect(() => {
@@ -71,6 +77,7 @@ function MainAppContent() {
     }
   }, [activeTab, examResultsEnabled]);
 
+  const [adminSchoolLevel,setAdminSchoolLevel] = useState<SchoolLevel|null>(null);
   const [plannerReturnTab, setPlannerReturnTab] = useState('teacher-dashboard');
   const [teacherTasksInitialFilter, setTeacherTasksInitialFilter] = useState<'ALL' | 'IN_PROGRESS' | 'OVERDUE' | 'PENDING_VERIFICATION'>('ALL');
 
@@ -89,6 +96,7 @@ function MainAppContent() {
 
     if (identityChanged) {
       setActiveTab(defaultTab);
+      setAdminSchoolLevel(null);
       setSelectedStudentId(null);
       setSelectedClassId(null);
       window.scrollTo({ top: 0, left: 0 });
@@ -102,12 +110,13 @@ function MainAppContent() {
   }, [currentUser?.id, currentUser?.role]);
 
   useEffect(() => {
-    if (!isAuthenticated || isRestoringSession) return;
+    if (!isAuthenticated || isRestoringSession || isolatedSchoolPortal) return;
     try { sessionStorage.setItem('lgs-navigation:' + currentUser.id, JSON.stringify({tab: activeTab, studentId: selectedStudentId, classId: selectedClassId})); } catch {}
-  }, [isAuthenticated, isRestoringSession, currentUser.id, activeTab, selectedStudentId, selectedClassId]);
+  }, [isAuthenticated, isRestoringSession, currentUser.id, activeTab, selectedStudentId, selectedClassId, isolatedSchoolPortal]);
 
   const historyPop = useRef(false);
   useEffect(() => {
+    if (isolatedSchoolPortal) return;
     const handlePop = (event: PopStateEvent) => {
       if (event.state?.lgsUser !== currentUser.id) return;
       if (event.state?.studentResourceNavigation === true && event.state.tab === activeTab) return;
@@ -122,9 +131,9 @@ function MainAppContent() {
     };
     window.addEventListener('popstate', handlePop);
     return () => window.removeEventListener('popstate', handlePop);
-  }, [activeTab, currentUser.id]);
+  }, [activeTab, currentUser.id, isolatedSchoolPortal]);
   useEffect(() => {
-    if (!isAuthenticated || isRestoringSession) return;
+    if (!isAuthenticated || isRestoringSession || isolatedSchoolPortal) return;
     const state = {lgsUser:currentUser.id,tab:activeTab,studentId:selectedStudentId,classId:selectedClassId};
     if (historyPop.current) {historyPop.current=false;return;}
     if (window.history.state?.lgsUser !== currentUser.id) window.history.replaceState(state,'');
@@ -132,7 +141,7 @@ function MainAppContent() {
       || (activeTab === 'student-detail' && window.history.state.studentId !== selectedStudentId)
       || (activeTab === 'admin-class-detail' && window.history.state.classId !== selectedClassId)) window.history.pushState({...state,lgsPrevious:window.history.state.tab},'');
     else window.history.replaceState({...state,lgsPrevious:window.history.state.lgsPrevious},'');
-  }, [isAuthenticated,isRestoringSession,currentUser.id,activeTab,selectedStudentId,selectedClassId]);
+  }, [isAuthenticated,isRestoringSession,currentUser.id,activeTab,selectedStudentId,selectedClassId,isolatedSchoolPortal]);
 
   useEffect(() => {
     if (!isAuthenticated || isRestoringSession) return;
@@ -145,7 +154,7 @@ function MainAppContent() {
     return () => window.cancelAnimationFrame(frame);
   }, [isAuthenticated, isRestoringSession, activeTab, selectedStudentId, selectedClassId]);
 
-  if (isRestoringSession && !hasSessionPreview) {
+  if (isRestoringSession && (!hasSessionPreview || isolatedSchoolPortal || adminSchoolPortalPreview || currentUser.role === 'TEACHER' || currentUser.role === 'STUDENT')) {
     return <div className="tarhan-app-shell min-h-screen flex flex-col items-center justify-center gap-4" role="status">
       <img src="/images/tarhan-logo.png" alt="Özel Tarhan Koleji" className="h-24 w-24 object-contain" />
       <h1 className="text-xl font-bold text-slate-900">Başakşehir Tarhan Koleji</h1>
@@ -165,6 +174,15 @@ function MainAppContent() {
   // If user is authenticated but must change initial password (12345)
   if (isAuthenticated && currentUser?.mustChangePassword) {
     return <ForcePasswordChangeView />;
+  }
+
+  // Only a verified, authenticated session can opt into the isolated portal.
+  if (isAuthenticated && currentUser.role === 'TEACHER' && teacherSchoolPortalPreview) {
+    return <TeacherSchoolPortalPreview key={currentUser.id} />;
+  }
+
+  if (isAuthenticated && currentUser.role === 'STUDENT' && studentSchoolPortalPreview) {
+    return <StudentSchoolPortal key={currentUser.id} />;
   }
 
   const navigateBack = (fallback: string) => {
@@ -310,25 +328,23 @@ function MainAppContent() {
         )}
 
         {activeTab === 'admin-teachers' && (
-          <AdminTeachersView onNavigateTab={setActiveTab} />
+          adminSchoolPortalPreview && currentUser.role==='INSTITUTE_ADMIN' ? <AdminSchoolWorkspace key={currentUser.id+':teachers'} kind="TEACHERS" preferredLevel={adminSchoolLevel} onLevelChange={setAdminSchoolLevel}/> : <AdminTeachersView onNavigateTab={setActiveTab} />
         )}
 
         {activeTab === 'admin-classes' && (
-          <AdminClassesView onSelectClass={handleSelectClass} />
+          adminSchoolPortalPreview && currentUser.role==='INSTITUTE_ADMIN' ? <AdminSchoolWorkspace key={currentUser.id+':classes'} kind="CLASSES" preferredLevel={adminSchoolLevel} onLevelChange={setAdminSchoolLevel}/> : <AdminClassesView onSelectClass={handleSelectClass} />
         )}
 
         {activeTab === 'admin-students' && (
-          <StudentList
-            onSelectStudent={handleSelectStudent}
-          />
+          adminSchoolPortalPreview && currentUser.role==='INSTITUTE_ADMIN' ? <AdminSchoolWorkspace key={currentUser.id+':students'} kind="STUDENTS" preferredLevel={adminSchoolLevel} onLevelChange={setAdminSchoolLevel}/> : <StudentList onSelectStudent={handleSelectStudent}/>
         )}
 
         {activeTab === 'admin-exam-results' && currentUser.role === 'INSTITUTE_ADMIN' && examResultsEnabled === true && (
-          <AdminExamResultsView />
+          adminSchoolPortalPreview ? <AdminSchoolExamWorkspace key={currentUser.id} preferredLevel={adminSchoolLevel} onLevelChange={setAdminSchoolLevel}/> : <AdminExamResultsView />
         )}
 
         {activeTab === 'admin-resources' && (
-          <ResourcesView initialSelectedStudentId={selectedStudentId || undefined} />
+          adminSchoolPortalPreview && currentUser.role==='INSTITUTE_ADMIN' ? <AdminSchoolWorkspace key={currentUser.id+':resources'} kind="RESOURCES" preferredLevel={adminSchoolLevel} onLevelChange={setAdminSchoolLevel}/> : <ResourcesView initialSelectedStudentId={selectedStudentId || undefined} />
         )}
 
         {activeTab === 'admin-tasks' && (
@@ -377,3 +393,5 @@ export default function App() {
     </AppProvider>
   );
 }
+
+

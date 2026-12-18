@@ -1,3 +1,14 @@
+import {runAdminLifecyclePreview} from './_lib/adminLifecyclePreview.js';
+import {runStudentSchoolPreview,StudentSchoolError} from './_lib/studentSchoolPreview.js';
+import {isAdminSchoolAction,runAdminSchoolPreview,AdminSchoolError} from './_lib/adminSchoolPreview.js';
+import {isSchoolNotificationAction,runSchoolNotificationPreview,SchoolNotificationError} from './_lib/schoolNotificationPreview.js';
+import {isSchoolExamAction,runSchoolExamPreview,SchoolExamPreviewError} from './_lib/teacherExamPreview.js';
+import {isLearningPreviewAction,runTeacherLearningPreview,TeacherLearningPreviewError} from './_lib/teacherLearningPreview.js';
+import {runTeacherResourcePreview,TeacherResourcePreviewError} from './_lib/teacherResourcePreview.js';
+import {isHomeworkPreviewAction,runTeacherHomeworkPreview,TeacherHomeworkPreviewError} from './_lib/teacherHomeworkPreview.js';
+import {isTeacherPortalPreviewEnabled, readTeacherPortalPreview} from './_lib/teacherPortalPreview.js';
+import {isSchoolLevel} from '../src/utils/teacherSchoolPortal.js';
+import {isTeacherSchoolAccessPreviewEnabled, readEffectiveTeacherSchoolAccess} from './_lib/teacherSchoolAccess.js';
 import {withSupabaseActorRequest} from './_lib/supabaseActor.js';
 import {requireCompletedPasswordChange} from './_lib/firstLoginGuard.js';
 import {
@@ -364,6 +375,132 @@ async function handleDataRequest(req: VercelRequest, res: VercelResponse) {
   const actorId = await requireCompletedPasswordChange(req, res);
   if (!actorId) return;
   res.setHeader('Cache-Control', 'no-store');
+  if (specialAction === 'student-school-portal' || specialAction === 'student-school-write') {
+    if (!isTeacherPortalPreviewEnabled()) return res.status(404).json({success:false,error:'Kademe öğrenci paneli bu ortamda etkin değil.'});
+    const level=isSchoolLevel(body.educationLevel)?body.educationLevel:null;
+    if ((body.educationLevel!=null&&!level)||(specialAction==='student-school-write'&&!level)) return res.status(400).json({success:false,error:'Geçersiz kademe.'});
+    try{return res.status(200).json({success:true,data:await runStudentSchoolPreview(actorId,level,specialAction,body.data)});}
+    catch(error){const code=error instanceof SupabaseActorAuthenticationError?403:error instanceof StudentSchoolError?error.status:502;return res.status(code).json({success:false,error:'Öğrenci işlemi doğrulanamadı.'});}
+  }
+  if (specialAction === 'teacher-school-access-preview') {
+    if (!isTeacherSchoolAccessPreviewEnabled()) {
+      return res.status(404).json({success: false, error: 'Kademe önizlemesi bu ortamda etkin değil.'});
+    }
+    try {
+      return res.status(200).json({success: true, data: await readEffectiveTeacherSchoolAccess(actorId)});
+    } catch (error) {
+      return res.status(error instanceof SupabaseActorAuthenticationError ? 403 : 502)
+        .json({success: false, error: 'Öğretmen kademe yetkisi doğrulanamadı.'});
+    }
+  }
+  if (specialAction === 'teacher-school-portal-preview') {
+    if (!isTeacherPortalPreviewEnabled()) {
+      return res.status(404).json({success:false,error:'Kademe paneli bu ortamda etkin değil.'});
+    }
+    const requestedLevel = isSchoolLevel(body.educationLevel) ? body.educationLevel : null;
+    if (body.educationLevel != null && requestedLevel === null) {
+      return res.status(400).json({success:false,error:'Geçersiz kademe.'});
+    }
+    try {
+      return res.status(200).json({success:true,data:await readTeacherPortalPreview(actorId,requestedLevel)});
+    } catch (error) {
+      return res.status(error instanceof SupabaseActorAuthenticationError ? 403 : 502)
+        .json({success:false,error:'Kademe paneli doğrulanamadı.'});
+    }
+  }
+  if (isHomeworkPreviewAction(specialAction)) {
+    if (!isTeacherPortalPreviewEnabled()) {
+      return res.status(404).json({success:false,error:'Kademe ödev paneli bu ortamda etkin değil.'});
+    }
+    if (!isSchoolLevel(body.educationLevel)) {
+      return res.status(400).json({success:false,error:'Geçersiz kademe.'});
+    }
+    try {
+      return res.status(200).json({success:true,data:await runTeacherHomeworkPreview(actorId,body.educationLevel,specialAction,body.data)});
+    } catch (error) {
+      const code=error instanceof SupabaseActorAuthenticationError ? 403 : error instanceof TeacherHomeworkPreviewError ? error.status : 502;
+      return res.status(code).json({success:false,error:code===409?'Ödev durumu değişti. Yenileyip tekrar deneyin.':code===400?'Ödev bilgileri geçersiz.':'Ödev işlemi doğrulanamadı.'});
+    }
+  }
+  if (specialAction === 'teacher-school-resource-preview') {
+    if (!isTeacherPortalPreviewEnabled()) return res.status(404).json({success:false,error:'Kademe kaynak paneli bu ortamda etkin değil.'});
+    if (!isSchoolLevel(body.educationLevel)) return res.status(400).json({success:false,error:'Geçersiz kademe.'});
+    try {
+      return res.status(200).json({success:true,data:await runTeacherResourcePreview(actorId,body.educationLevel,body.data)});
+    } catch (error) {
+      const code=error instanceof SupabaseActorAuthenticationError?403:error instanceof TeacherResourcePreviewError?error.status:502;
+      return res.status(code).json({success:false,error:'Kaynak erişimi doğrulanamadı.'});
+    }
+  }
+  if (isLearningPreviewAction(specialAction)) {
+    if (!isTeacherPortalPreviewEnabled()) return res.status(404).json({success:false,error:'Kademe paneli bu ortamda etkin değil.'});
+    if (!isSchoolLevel(body.educationLevel)) return res.status(400).json({success:false,error:'Geçersiz kademe.'});
+    try {
+      return res.status(200).json({success:true,data:await runTeacherLearningPreview(actorId,body.educationLevel,specialAction,body.data)});
+    } catch (error) {
+      const code=error instanceof SupabaseActorAuthenticationError?403:error instanceof TeacherLearningPreviewError?error.status:502;
+      return res.status(code).json({success:false,error:'Haftalık plan veya rapor doğrulanamadı.'});
+    }
+  }
+  if (isSchoolExamAction(specialAction)) {
+    if (!isTeacherPortalPreviewEnabled()) return res.status(404).json({success:false,error:'Kademe sınav paneli bu ortamda etkin değil.'});
+    if (!isSchoolLevel(body.educationLevel)) return res.status(400).json({success:false,error:'Geçersiz kademe.'});
+    try {
+      return res.status(200).json({success:true,data:await runSchoolExamPreview(actorId,body.educationLevel,specialAction,body.data)});
+    } catch (error) {
+      const code=error instanceof SupabaseActorAuthenticationError?403:error instanceof SchoolExamPreviewError?error.status:502;
+      return res.status(code).json({success:false,error:code===409?'Bu sınav kaydı zaten var veya değişti.':'Sınav işlemi doğrulanamadı.'});
+    }
+  }
+  if (isSchoolNotificationAction(specialAction)) {
+    if (!isTeacherPortalPreviewEnabled()) return res.status(404).json({success:false,error:'Kademe bildirimleri bu ortamda etkin değil.'});
+    if (!isSchoolLevel(body.educationLevel)) return res.status(400).json({success:false,error:'Geçersiz kademe.'});
+    try {
+      return res.status(200).json({success:true,data:await runSchoolNotificationPreview(actorId,body.educationLevel,specialAction,body.data)});
+    } catch (error) {
+      const code=error instanceof SupabaseActorAuthenticationError?403:error instanceof SchoolNotificationError?error.status:502;
+      return res.status(code).json({success:false,error:code===409?'Alıcı listesi veya istek değişti.':'Bildirim işlemi doğrulanamadı.'});
+    }
+  }
+  if (specialAction==='admin-lifecycle-directory'||specialAction==='admin-lifecycle-mutate') {
+    if(!isTeacherPortalPreviewEnabled())return res.status(404).json({success:false,error:'Kademe yönetimi bu ortamda etkin değil.'});
+    if(!isSchoolLevel(body.educationLevel))return res.status(400).json({success:false,error:'Geçersiz kademe.'});
+    try{return res.status(200).json({success:true,data:await runAdminLifecyclePreview(actorId,body.educationLevel,specialAction,body.data)});}
+    catch(error){const code=error instanceof SupabaseActorAuthenticationError?403:error instanceof AdminSchoolError?error.status:502;return res.status(code).json({success:false,error:code===409?'Kayıt değişti veya aktif kayıtlar nedeniyle işlem engellendi.':'Hesap veya arşiv işlemi doğrulanamadı.'});}
+  }
+  if (isAdminSchoolAction(specialAction)) {
+    if (!isTeacherPortalPreviewEnabled()) return res.status(404).json({success:false,error:'Kademe yönetimi bu ortamda etkin değil.'});
+    const level=isSchoolLevel(body.educationLevel)?body.educationLevel:null;
+    if ((specialAction==='admin-school-management-access' && body.educationLevel!=null) || (specialAction!=='admin-school-management-access'&&!level)) return res.status(400).json({success:false,error:'Geçersiz kademe.'});
+    try {return res.status(200).json({success:true,data:await runAdminSchoolPreview(actorId,level,specialAction,body.data)});}
+    catch(error){
+      const code=error instanceof SupabaseActorAuthenticationError?403:error instanceof AdminSchoolError?error.status:502;
+      return res.status(code).json({success:false,error:code===409?'Kayıt değişti veya geçmiş nedeniyle kilitli.':'Kademe yönetimi doğrulanamadı.'});
+    }
+  }
+  // An opted-in staging teacher must never fall back to legacy unscoped data.
+  // Other roles and all non-preview environments retain their existing API.
+  if (isTeacherPortalPreviewEnabled()) {
+    try {
+      const previewActor=await requireSupabaseActor(actorId);
+      if (previewActor.role === 'TEACHER' || previewActor.role === 'STUDENT') {
+        return res.status(403).json({success:false,error:'Bu işlem kademe önizlemesinde henüz desteklenmiyor.'});
+      }
+      // These legacy profile/relationship writes do not carry the verified school scope.
+      if (previewActor.role==='ADMIN' && typeof specialAction==='string' &&
+        (TEACHER_CLASS_RELATION_ACTIONS.has(specialAction) ||
+          (TEACHER_STUDENT_RELATION_ACTIONS.has(specialAction) && specialAction!=='teacher-student-relation-list') ||
+          (CLASS_RESOURCE_ASSIGNMENT_ACTIONS.has(specialAction)&&specialAction!=='class-resource-assignment-list') || STUDENT_RESOURCE_ASSIGNMENT_ACTIONS.has(specialAction) ||
+          (SUPABASE_WRITE_ACTIONS.has(specialAction)&&(specialAction.startsWith('supabase-resource-')||specialAction.startsWith('supabase-teacher-')||specialAction==='supabase-class-create'||specialAction==='supabase-student-profile-update')) ||
+          ((body.entity==='Ogretmenler'||body.entity==='OgretmenSinifIliskileri'||body.entity==='OgretmenOgrenciIliskileri'||body.entity==='Siniflar'||body.entity==='Ogrenciler'||body.entity==='Kaynaklar'||body.entity==='KaynakKonulari'||body.entity==='OgretmenKaynakAtamalari'||body.entity==='OgrenciKaynakAtamalari')&&['create','update','delete'].includes(specialAction)) ||
+          (['data-management-preview','data-management-execute'].includes(specialAction)&&body.data&&typeof body.data==='object'&&
+            ['STUDENT_RESOURCE_ASSIGNMENTS','STUDENT_DEACTIVATE','STUDENT_PASSWORD_RESET','TEACHER_ARCHIVE','TEACHER_PASSWORD_RESET','INSTITUTIONAL_RELATIONS_BY_TEACHER','INSTITUTIONAL_RELATIONS_ALL','INSTITUTIONAL_RELATION_BY_ID','INSTITUTIONAL_RELATIONS_BY_TEACHER_AND_STUDENTS'].includes(String((body.data as Record<string,unknown>).operation))))) {
+        return res.status(403).json({success:false,error:'Kademe yönetimi ekranını kullanın.'});
+      }
+    } catch {
+      return res.status(403).json({success:false,error:'Oturum doğrulanamadı.'});
+    }
+  }
   if (specialAction === 'resource-state-read') {
     const data = body.data as {resourceIds?: unknown} | undefined;
     if (!Array.isArray(data?.resourceIds) || data.resourceIds.length < 1 || data.resourceIds.length > 50
@@ -1885,3 +2022,7 @@ async function handleDataRequest(req: VercelRequest, res: VercelResponse) {
     error: 'Eski veri erişim işlemi artık desteklenmiyor.',
   });
 }
+
+
+
+

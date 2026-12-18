@@ -1,0 +1,148 @@
+import {beforeEach,describe,expect,it,vi} from 'vitest';
+const {actor,rpc,preview,guard}=vi.hoisted(()=>({actor:vi.fn(),rpc:vi.fn(),preview:vi.fn(),guard:vi.fn()}));
+vi.mock('./supabase.js',async original=>{const actual=await original<typeof import('./supabase.js')>();return {...actual,getSupabaseServerClient:()=>({rpc})};});
+vi.mock('./supabaseActor.js',async original=>{const actual=await original<typeof import('./supabaseActor.js')>();return {...actual,requireSupabaseActor:actor};});
+vi.mock('./teacherSchoolAccess.js',()=>({isTeacherSchoolAccessPreviewEnabled:preview,readEffectiveTeacherSchoolAccess:vi.fn()}));
+vi.mock('./firstLoginGuard.js',()=>({requireCompletedPasswordChange:guard}));
+import handler from '../data.js';
+const H='HIGH_SCHOOL',M='MIDDLE_SCHOOL',session={id:'real-admin',organizationId:'real-org',role:'ADMIN'},requestId='12345678-1234-4234-8234-123456789012';
+const mutation={requestId,operation:'SET_BRANCH',teacherUserId:'teacher',expectedProfileId:null,expectedBranchId:null,branchId:'subject'};
+const model={educationLevel:H,kind:'TEACHERS',allowedLevels:[M,H],teachers:[],teacherCount:0,classes:[],classCount:0,students:[],studentCount:0,subjects:[],subjectCount:0,resources:[],resourceCount:0};
+const flag='TEACHER_SCHOOL_PORTAL_PREVIEW';
+beforeEach(()=>{vi.resetAllMocks();const old=process.env[flag];process.env[flag]='1';preview.mockReturnValue(true);guard.mockResolvedValue(session.id);actor.mockResolvedValue(session);rpc.mockResolvedValue({data:model,error:null});return()=>{if(old===undefined)delete process.env[flag];else process.env[flag]=old;};});
+function response(){const res={status:vi.fn(),json:vi.fn(),setHeader:vi.fn()};res.status.mockReturnValue(res);res.json.mockReturnValue(res);return res;}
+async function call(action:string,data?:unknown,educationLevel:unknown=H){const res=response();await handler({method:'POST',body:{action,data,educationLevel,userId:'forged',organizationId:'forged'}},res);return res;}
+describe('admin school preview endpoints',()=>{
+ it('uses session admin and selected directory level, no-store and preview gate',async()=>{
+  const result=await call('admin-school-directory',{kind:'TEACHERS'});expect(result.status).toHaveBeenCalledWith(200);
+  expect(rpc).toHaveBeenCalledExactlyOnceWith('education_admin_school_directory',{o:session.organizationId,a:session.id,l:H,p_kind:'TEACHERS'});
+  expect(result.setHeader).toHaveBeenCalledWith('Cache-Control','no-store');
+  preview.mockReturnValueOnce(false);expect((await call('admin-school-directory',{kind:'TEACHERS'})).status).toHaveBeenCalledWith(404);
+  expect((await call('admin-school-directory',{kind:'TEACHERS'},'UNKNOWN')).status).toHaveBeenCalledWith(400);
+ });
+ it('requires role and rejects malformed input before database call',async()=>{
+  actor.mockResolvedValueOnce({...session,role:'TEACHER'});expect((await call('admin-school-mutate',mutation)).status).toHaveBeenCalledWith(403);
+  expect((await call('admin-school-mutate',{...mutation,organizationId:'forged'})).status).toHaveBeenCalledWith(400);
+  expect(rpc).not.toHaveBeenCalled();
+ });
+ it('returns verified admin levels only and validates mutation response',async()=>{
+  rpc.mockResolvedValueOnce({data:{allowedLevels:[M,H]},error:null});
+  expect((await call('admin-school-management-access',undefined,null)).status).toHaveBeenCalledWith(200);
+  expect(rpc).toHaveBeenCalledExactlyOnceWith('education_admin_school_access',{o:session.organizationId,a:session.id});
+  rpc.mockResolvedValueOnce({data:{educationLevel:H,requestId,operation:'SET_BRANCH',entityId:'p',changed:true,replayed:false},error:null});
+  expect((await call('admin-school-mutate',mutation)).status).toHaveBeenCalledWith(200);
+  expect(rpc).toHaveBeenLastCalledWith('education_admin_school_mutate',{o:session.organizationId,a:session.id,l:H,p:mutation});
+ });
+ it('denies revoked access, changed branch and wrong directory responses',async()=>{
+  rpc.mockResolvedValueOnce({data:null,error:{code:'42501',message:'secret'}});
+  expect((await call('admin-school-directory',{kind:'TEACHERS'})).status).toHaveBeenCalledWith(403);
+  rpc.mockResolvedValueOnce({data:null,error:{code:'PT409',message:'secret'}});
+  const stale=await call('admin-school-mutate',mutation);expect(stale.status).toHaveBeenCalledWith(409);expect(JSON.stringify(stale.json.mock.calls)).not.toContain('secret');
+  rpc.mockResolvedValueOnce({data:{...model,educationLevel:M},error:null});
+  expect((await call('admin-school-directory',{kind:'TEACHERS'})).status).toHaveBeenCalledWith(502);
+ });
+ it('blocks legacy relation writes while the school admin preview is active',async()=>{
+  expect((await call('teacher-class-relation-create',{teacherId:'p',classId:'c',subjectId:'s'})).status).toHaveBeenCalledWith(403);
+  expect((await call('teacher-student-relation-create',{teacherId:'p',studentId:'s'})).status).toHaveBeenCalledWith(403);
+  expect(rpc).not.toHaveBeenCalled();
+ });
+});
+
+describe('scoped teacher account and classes',()=>{
+ it('hashes temporary passwords on the server and retries with stable fingerprint, never returns password',async()=>{
+  const previous=process.env.AUTH_SESSION_SECRET;process.env.AUTH_SESSION_SECRET='synthetic-test-secret';
+  try{
+   const payload={requestId,operation:'CREATE_TEACHER',name:'Sample Teacher',email:'sample@example.invalid',temporaryPassword:'Example!Strong987'};
+   rpc.mockResolvedValue({data:{requestId,operation:payload.operation,educationLevel:H,entityId:'new-user',changed:true,replayed:false},error:null});
+   const result=await call('admin-school-mutate',payload);
+   expect(result.status).toHaveBeenCalledWith(200);
+   expect(JSON.stringify(result.json.mock.calls)).not.toContain(payload.temporaryPassword);
+   const args=rpc.mock.calls[0][1];
+   expect(rpc.mock.calls[0][0]).toBe('education_admin_school_record_mutate');
+   expect(args.p.passwordHash).toMatch(/^pbkdf2\$/);
+   expect(args.p.temporaryPassword).toBeUndefined();
+   expect(args.p.credentialFingerprint).toMatch(/^[0-9a-f]{64}$/);
+   await call('admin-school-mutate',payload);
+   expect(rpc.mock.calls[1][1].p.credentialFingerprint).toBe(args.p.credentialFingerprint);
+   expect(rpc.mock.calls[1][1].p.passwordHash).not.toBe(args.p.passwordHash);
+  }finally{if(previous===undefined)delete process.env.AUTH_SESSION_SECRET;else process.env.AUTH_SESSION_SECRET=previous;}
+ });
+ it('rejects cross-level grade and maps denied global account closure',async()=>{
+  const input={requestId,operation:'CREATE_CLASS',name:'8-A',gradeLevel:8,academicYear:'2026-2027'};
+  expect((await call('admin-school-mutate',input)).status).toHaveBeenCalledWith(400);
+  expect(rpc).not.toHaveBeenCalled();
+  rpc.mockResolvedValueOnce({data:null,error:{code:'42501',message:'internal'}});
+  expect((await call('admin-school-mutate',{requestId,operation:'DEACTIVATE_TEACHER',teacherUserId:'t',expectedEmail:'teacher@example.invalid'})).status).toHaveBeenCalledWith(403);
+ });
+ it('blocks legacy class creation and password reset in preview',async()=>{
+  expect((await call('supabase-class-create',{name:'9-A'})).status).toHaveBeenCalledWith(403);
+  expect((await call('data-management-execute',{operation:'TEACHER_PASSWORD_RESET'})).status).toHaveBeenCalledWith(403);
+  expect((await call('data-management-execute',{operation:'INSTITUTIONAL_RELATIONS_BY_TEACHER'})).status).toHaveBeenCalledWith(403);
+  expect(rpc).not.toHaveBeenCalled();
+ });
+});
+
+describe('scoped student management',()=>{
+ it('uses the verified school directory and enforces student-only response shape',async()=>{
+  const studentModel={...model,kind:'STUDENTS',students:[{id:'pupil',name:'Pupil',studentNumber:null,classId:null,className:null,gradeLevel:null,edit:{email:'pupil@example.invalid',phone:null,parentPhone:null,notes:null,version:'a'.repeat(64),singleSchool:true,canMove:true}}],studentCount:1};
+  rpc.mockResolvedValueOnce({data:studentModel,error:null});
+  expect((await call('admin-school-directory',{kind:'STUDENTS'})).status).toHaveBeenCalledWith(200);
+  expect(rpc).toHaveBeenCalledExactlyOnceWith('education_admin_school_student_directory',{o:session.organizationId,a:session.id,l:H});
+ });
+ it('uses scoped mutation and hashes initial credential before sending to database',async()=>{
+  const previous=process.env.AUTH_SESSION_SECRET;process.env.AUTH_SESSION_SECRET='synthetic-test-secret';
+  try{
+   const data={requestId,operation:'CREATE_STUDENT',name:'Pupil Sample',email:'pupil@example.invalid',temporaryPassword:'Example!Strong987',classId:null,studentNumber:null,phone:null,parentPhone:null,notes:null};
+   rpc.mockResolvedValueOnce({data:{requestId,educationLevel:H,operation:data.operation,entityId:'student',changed:true,replayed:false},error:null});
+   const result=await call('admin-school-mutate',data);
+   expect(result.status).toHaveBeenCalledWith(200);
+   expect(rpc.mock.calls[0][0]).toBe('education_admin_school_student_mutate');
+   expect(rpc.mock.calls[0][1].p.temporaryPassword).toBeUndefined();
+   expect(rpc.mock.calls[0][1].p.passwordHash).toMatch(/^pbkdf2\$/);
+   expect(JSON.stringify(result.json.mock.calls)).not.toContain(data.temporaryPassword);
+  }finally{if(previous===undefined)delete process.env.AUTH_SESSION_SECRET;else process.env.AUTH_SESSION_SECRET=previous;}
+ });
+ it('blocks old student profile and password operations with preview enabled',async()=>{
+  expect((await call('supabase-student-profile-update',{studentId:'pupil',classId:'other'})).status).toHaveBeenCalledWith(403);
+  expect((await call('data-management-execute',{operation:'STUDENT_PASSWORD_RESET'})).status).toHaveBeenCalledWith(403);
+  expect((await call('data-management-execute',{operation:'STUDENT_DEACTIVATE'})).status).toHaveBeenCalledWith(403);
+  expect(rpc).not.toHaveBeenCalled();
+ });
+});
+
+describe('admin school resources',()=>{
+ const version='a'.repeat(64);
+ const book={requestId,operation:'CREATE_RESOURCE',name:'Book',publisher:null,gradeLevel:9,subjectId:'subject',totalPages:100,startPage:1,endPage:100};
+ it('routes resource creation through the selected grade and school',async()=>{
+  expect((await call('admin-school-mutate',book,M)).status).toHaveBeenCalledWith(400);
+  expect(rpc).not.toHaveBeenCalled();
+  rpc.mockResolvedValueOnce({data:{educationLevel:H,requestId,operation:book.operation,entityId:'book',changed:true,replayed:false},error:null});
+  expect((await call('admin-school-mutate',book)).status).toHaveBeenCalledWith(200);
+  expect(rpc).toHaveBeenCalledExactlyOnceWith('education_admin_school_resource_mutate',{o:session.organizationId,a:session.id,l:H,p:book});
+ });
+ it('reads selected resource details without accepting a caller organization',async()=>{
+  const data={educationLevel:H,resourceId:'book',name:'Book',publisher:null,gradeLevel:9,subjectId:'subject',totalPages:100,startPage:1,endPage:100,version,units:[],unitCount:0,topics:[],topicCount:0,tests:[],testCount:0,targets:[],targetCount:0,assignments:[],assignmentCount:0};
+  rpc.mockResolvedValueOnce({data,error:null});
+  expect((await call('admin-school-resource-detail',{resourceId:'book'})).status).toHaveBeenCalledWith(200);
+  expect(rpc).toHaveBeenCalledExactlyOnceWith('education_admin_school_resource_detail',{o:session.organizationId,a:session.id,l:H,p_resource:'book'});
+  expect((await call('admin-school-resource-detail',{resourceId:'book',organizationId:'fake'})).status).toHaveBeenCalledWith(400);
+ });
+ it('blocks legacy resource writes and unscoped assignment cleanup',async()=>{
+  expect((await call('supabase-resource-create',{name:'Book'})).status).toHaveBeenCalledWith(403);
+  expect((await call('class-resource-assignment-create',{classId:'class',resourceId:'book'})).status).toHaveBeenCalledWith(403);
+  expect((await call('student-resource-batch-create',{resourceId:'book'})).status).toHaveBeenCalledWith(403);
+  expect((await call('data-management-execute',{operation:'STUDENT_RESOURCE_ASSIGNMENTS'})).status).toHaveBeenCalledWith(403);
+  expect(rpc).not.toHaveBeenCalled();
+ });
+});
+
+it('imports only validated, selected-school creation rows through one atomic RPC',async()=>{
+ const row={requestId:'12345678-1234-4234-8234-123456789013',operation:'CREATE_RESOURCE',name:'New',publisher:null,gradeLevel:9,subjectId:'math',totalPages:100,startPage:1,endPage:100};
+ const payload={requestId,operation:'IMPORT_RESOURCE_ROWS',rows:[row]};
+ expect((await call('admin-school-mutate',payload,M)).status).toHaveBeenCalledWith(400);
+ expect((await call('admin-school-mutate',{...payload,rows:[row,row]})).status).toHaveBeenCalledWith(400);
+ expect(rpc).not.toHaveBeenCalled();
+ rpc.mockResolvedValueOnce({data:{educationLevel:H,requestId,operation:payload.operation,entityId:requestId,changed:true,replayed:false},error:null});
+ expect((await call('admin-school-mutate',payload,H)).status).toHaveBeenCalledWith(200);
+ expect(rpc).toHaveBeenCalledExactlyOnceWith('education_admin_school_resource_import',{o:session.organizationId,a:session.id,l:H,p:payload});
+});

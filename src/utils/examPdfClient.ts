@@ -10,7 +10,7 @@ type PdfjsTextItem = {
   height?: number;
 };
 
-export async function extractExamPdfPagesInBrowser(data: ArrayBuffer): Promise<ExamPdfPage[]> {
+export async function extractExamPdfPagesInBrowser(data: ArrayBuffer, limits?: {maxPages:number;maxItemsPerPage:number}): Promise<ExamPdfPage[]> {
   const pdfjsLib = await import('pdfjs-dist');
   if (!pdfjsLib.GlobalWorkerOptions.workerSrc) {
     pdfjsLib.GlobalWorkerOptions.workerSrc = new URL(
@@ -19,13 +19,15 @@ export async function extractExamPdfPagesInBrowser(data: ArrayBuffer): Promise<E
     ).toString();
   }
 
-  const task = pdfjsLib.getDocument({data: data.slice(0)});
-  const pdf = await task.promise;
+  const task = pdfjsLib.getDocument({data: data.slice(0),isEvalSupported:false});
   try {
+    const pdf = await task.promise;
+    if(limits&&(pdf.numPages<1||pdf.numPages>limits.maxPages))throw Error('PDF sayfa sınırı aşıldı.');
     const pages: ExamPdfPage[] = [];
     for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber += 1) {
       const page = await pdf.getPage(pageNumber);
       const textContent = await page.getTextContent();
+      if(limits&&textContent.items.length>limits.maxItemsPerPage)throw Error('PDF metin tablosu çok büyük.');
       const items: ExamPdfTextItem[] = (textContent.items as PdfjsTextItem[])
         .filter((item): item is PdfjsTextItem & {str: string; transform: number[]} =>
           typeof item.str === 'string' && Array.isArray(item.transform) && item.transform.length >= 6)
@@ -48,6 +50,7 @@ export async function extractExamPdfPagesInBrowser(data: ArrayBuffer): Promise<E
     }
     return pages;
   } finally {
-    await pdf.destroy();
+    await task.destroy();
   }
 }
+

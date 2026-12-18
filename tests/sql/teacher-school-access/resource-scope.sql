@@ -1,0 +1,63 @@
+DO $test$
+DECLARE
+ o text:='edu-resource-'||gen_random_uuid()::text; a text:=o||'-actor'; l public.education_level;
+ k text; c text; b text; t text; s text; r uuid; p jsonb; j jsonb; target jsonb; ids jsonb; page_id text; test_id text; simple_id text; manage jsonb; tok text; test_item uuid;
+BEGIN
+ IF has_function_privilege('anon','public.education_teacher_resource_preview(text,text,public.education_level,text)','EXECUTE')
+ OR has_function_privilege('authenticated','public.education_teacher_resource_preview(text,text,public.education_level,text)','EXECUTE')
+ OR NOT has_function_privilege('service_role','public.education_teacher_resource_preview(text,text,public.education_level,text)','EXECUTE') THEN RAISE EXCEPTION 'Invalid management grants'; END IF;
+ BEGIN
+  INSERT INTO public.organizations(id,name,code) VALUES(o,'Synthetic assignments',o);
+  INSERT INTO public.users(id,organization_id,email,display_name,role) VALUES(a,o,a||'@example.invalid','Teacher','TEACHER');
+  FOREACH l IN ARRAY ARRAY['MIDDLE_SCHOOL','HIGH_SCHOOL']::public.education_level[] LOOP
+   k:=CASE WHEN l='MIDDLE_SCHOOL' THEN 'm' ELSE 'h' END; c:=o||'-c'||k; b:=o||'-b'||k; t:=o||'-t'||k;s:=o||'-s'||k;r:=gen_random_uuid();
+   INSERT INTO public.subjects(id,organization_id,name,code,education_level) VALUES(s,o,'Subject '||k,k,l);
+   INSERT INTO public.classes(id,organization_id,name,grade_level,academic_year,education_level)
+      VALUES(c,o,'Class '||k,CASE WHEN k='m' THEN 8 ELSE 9 END,'2026-2027',l);
+   INSERT INTO public.teachers(id,organization_id,user_id,branch_subject_id,education_level) VALUES(t,o,a,s,l);
+   INSERT INTO public.teacher_class_relations(id,organization_id,education_level,teacher_id,class_id,subject_id)
+      VALUES(o||'-rel'||k,o,l,t,c,s);
+   INSERT INTO public.users(id,organization_id,email,display_name,role) VALUES
+     (o||'-u1'||k,o,o||'-u1'||k||'@example.invalid','Pupil 1','STUDENT'),(o||'-u2'||k,o,o||'-u2'||k||'@example.invalid','Pupil 2','STUDENT');
+   INSERT INTO public.user_education_level_access(organization_id,user_id,education_level) VALUES(o,o||'-u1'||k,l),(o,o||'-u2'||k,l) ON CONFLICT DO NOTHING;
+   INSERT INTO public.students(id,organization_id,user_id,class_id,education_level) VALUES
+     (o||'-p1'||k,o,o||'-u1'||k,c,l),(o||'-p2'||k,o,o||'-u2'||k,c,l);
+   INSERT INTO public.resources(id,organization_id,education_level,grade_level,subject_id,name,total_pages,start_page,end_page)
+     VALUES(b,o,l,CASE WHEN k='m' THEN 8 ELSE 9 END,s,'Book '||k,50,1,50),
+       (b||'-unassigned',o,l,CASE WHEN k='m' THEN 8 ELSE 9 END,s,'Hidden book',50,1,50);
+   INSERT INTO public.class_resource_assignments(id,organization_id,education_level,class_id,resource_id,assigned_by)
+      VALUES(o||'-cra'||k,o,l,c,b,a);
+   INSERT INTO public.resource_topics(id,organization_id,education_level,resource_id,name,start_page,end_page,sort_order)
+      VALUES(o||'-topic'||k,o,l,b,'Topic',1,50,1);
+   INSERT INTO public.resource_tests(id,organization_id,education_level,resource_id,resource_topic_id,test_number,question_count,revision,state,evidence_ref)
+      VALUES(r,o,l,b,o||'-topic'||k,1,12,1,'PUBLISHED','synthetic fixture');
+   INSERT INTO public.student_resource_assignments(id,organization_id,education_level,student_id,resource_id,assigned_by,assigned_start_page,assigned_end_page,status)
+     VALUES(o||'-sr'||k,o,l,o||'-p1'||k,b,a,3,20,'ACTIVE');
+   INSERT INTO public.completed_pages(id,organization_id,education_level,student_id,resource_id,assignment_id,page_number)
+     VALUES(o||'-cp1'||k,o,l,o||'-p1'||k,b,o||'-sr'||k,4),(o||'-cp2'||k,o,l,o||'-p1'||k,b,o||'-sr'||k,5);
+   INSERT INTO public.study_records(id,organization_id,education_level,student_id,subject_id,resource_id,studied_on,start_page,end_page,actual_question_count,duration_minutes)
+     VALUES(o||'-study'||k,o,l,o||'-p1'||k,s,b,'2026-12-16',4,5,9,12);
+   j:=public.education_teacher_resource_preview(o,a,l,NULL);
+   IF j->>'resourceCount'<>'1' OR j->'resources'->0->>'id'<>b OR j->'resources'->0->>'studentCount'<>'2' THEN RAISE EXCEPTION 'Library scope %',j; END IF;
+   j:=public.education_teacher_resource_preview(o,a,l,b);
+   IF j->>'topicCount'<>'1' OR j->>'testCount'<>'1' OR j->>'questionCount'<>'12' OR j->>'studentCount'<>'2' OR j->>'classCount'<>'1'
+     OR j->'students'->0->>'completedPages'<>'2' OR j->'students'->0->>'questions'<>'9' OR j->'students'->0->>'minutes'<>'12'
+     OR j->'tests'->0->>'startPage' IS NOT NULL THEN RAISE EXCEPTION 'Book detail %',j; END IF;
+   BEGIN PERFORM public.education_teacher_resource_preview(o,a,l,b||'-unassigned');
+     RAISE EXCEPTION 'Unassigned book visible'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+   BEGIN PERFORM public.education_teacher_resource_preview(o,a,CASE WHEN l='MIDDLE_SCHOOL' THEN 'HIGH_SCHOOL' ELSE 'MIDDLE_SCHOOL' END::public.education_level,b);
+     RAISE EXCEPTION 'Cross level read'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+   UPDATE public.class_resource_assignments SET is_active=false WHERE id=o||'-cra'||k;
+   j:=public.education_teacher_resource_preview(o,a,l,b);
+   IF j->>'studentCount'<>'1' OR j->>'classCount'<>'0' OR j->'students'->0->>'source'<>'STUDENT' OR j->'students'->0->>'startPage'<>'3' THEN RAISE EXCEPTION 'Individual scope %',j; END IF;
+   UPDATE public.student_resource_assignments SET is_active=false WHERE id=o||'-sr'||k;
+   BEGIN PERFORM public.education_teacher_resource_preview(o,a,l,b);
+     RAISE EXCEPTION 'Revoked resource visible'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+   j:=public.education_teacher_resource_preview(o,a,l,NULL);
+   IF j->>'resourceCount'<>'0' THEN RAISE EXCEPTION 'Revoked list %',j; END IF;
+  END LOOP;
+  RAISE EXCEPTION USING ERRCODE='ZX001',MESSAGE='Synthetic resource assertions passed; rollback';
+ EXCEPTION WHEN SQLSTATE 'ZX001' THEN NULL;
+ END;
+END;
+$test$;

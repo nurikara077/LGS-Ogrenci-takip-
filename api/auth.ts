@@ -1,4 +1,6 @@
-import {clearSession, issueSession, sessionUserId} from './_lib/session.js';
+import {isTeacherPortalPreviewEnabled} from './_lib/teacherPortalPreview.js';
+import {clearSession, issueSession} from './_lib/session.js';
+import {verifiedPortalSessionUserId,issuePortalSession,revokePortalSession,changePortalSessionPassword} from './_lib/portalSession.js';
 import {requireCompletedPasswordChange} from './_lib/firstLoginGuard.js';
 import {hashPbkdf2Password, verifyPbkdf2Password} from './_lib/authCrypto.js';
 import {
@@ -104,9 +106,10 @@ function safeUser(user: Record<string, unknown>): SafeUser {
   };
 }
 
-function loginSuccess(res: VercelResponse, user: SafeUser, rememberMe = false) {
-  issueSession(res, user, rememberMe);
-  return res.status(200).json({success: true, user, examResultsEnabled: isExamResultsFeatureEnabled()});
+async function loginSuccess(res: VercelResponse, user: SafeUser, rememberMe = false, passwordHash: string) {
+  const sid=await issuePortalSession(user.id,passwordHash,rememberMe);
+  issueSession(res, user, rememberMe,sid);
+  return res.status(200).json({success: true, user, examResultsEnabled: isExamResultsFeatureEnabled(), ...(user.role === 'TEACHER' && isTeacherPortalPreviewEnabled() ? {teacherSchoolPortalPreview:true} : {}), ...(user.role === 'STUDENT' && isTeacherPortalPreviewEnabled() ? {studentSchoolPortalPreview:true} : {}), ...(user.role === 'INSTITUTE_ADMIN' && isTeacherPortalPreviewEnabled() ? {adminSchoolPortalPreview:true} : {})});
 }
 
 function createEmailBase(fullName: string): string {
@@ -198,6 +201,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   }
   if (body.action === 'logout') {
     res.setHeader?.('Cache-Control', 'no-store');
+    try{await revokePortalSession(req);}catch{clearSession(res);return res.status(503).json({success:false,error:'Oturum sunucuda kapatılamadı.'});}
     clearSession(res);
     return res.status(200).json({success: true});
   }
@@ -217,9 +221,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   const adminEmail = configuredEmail || 'nuri.kara@tarhankoleji.k12.tr';
 
   if (action === 'restore-session') {
-    const userId = sessionUserId(req);
-    if (!userId) return res.status(401).json({success: false, error: 'Oturum süresi dolmuş.'});
     try {
+      const userId = await verifiedPortalSessionUserId(req);
+      if (!userId) return res.status(401).json({success: false, error: 'Oturum süresi dolmuş.'});
       const user = await findAuthUserById(userId);
       if (!user || user.isActive !== true) {
         return res.status(401).json({success: false, error: 'Oturum kullanıcısı artık aktif değil.'});
@@ -233,7 +237,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         return res.status(401).json({success: false, error: 'Oturum kullanıcısı artık aktif değil.'});
       }
       // Restoring must not reissue an old cookie after a concurrent login/logout.
-      return res.status(200).json({success: true, examResultsEnabled: isExamResultsFeatureEnabled(), user: safeUser({
+      return res.status(200).json({success: true, examResultsEnabled: isExamResultsFeatureEnabled(), ...(normalizedRole.actorRole === 'TEACHER' && isTeacherPortalPreviewEnabled() ? {teacherSchoolPortalPreview:true} : {}), ...(normalizedRole.actorRole === 'STUDENT' && isTeacherPortalPreviewEnabled() ? {studentSchoolPortalPreview:true} : {}), ...(normalizedRole.actorRole === 'ADMIN' && isTeacherPortalPreviewEnabled() ? {adminSchoolPortalPreview:true} : {}), user: safeUser({
         id: user.id,
         email: user.email,
         fullName: user.displayName,
@@ -252,6 +256,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       const actorId = await requireCompletedPasswordChange(req, res);
       if (!actorId) return;
       try {
+        if (isTeacherPortalPreviewEnabled()) {
+          return res.status(403).json({success:false,error:'Öğrenci oluşturma kademe önizlemesinde henüz desteklenmiyor.'});
+        }
         const created = await createSupabaseStudent(actorId, {
           fullName: typeof body.fullName === 'string' ? body.fullName : '',
           email: typeof body.email === 'string' ? body.email : undefined,
@@ -304,7 +311,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       if (!passwordMatches && !configuredAdminPasswordMatches) {
         return res.status(401).json({success: false, error: 'Geçersiz e-posta adresi veya parola.'});
       }
-      return loginSuccess(res, safeUser({
+      return await loginSuccess(res, safeUser({
         id: user.id,
         email: user.email ?? email,
         fullName: user.displayName,
@@ -312,7 +319,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         organizationId: user.organizationId,
         isActive: user.isActive,
         mustChangePassword: credential.mustChangePassword,
-      }), body.rememberMe === true);
+      }), body.rememberMe === true, credential.passwordHash);
     }
 
     if (action === 'create-user') {
@@ -327,6 +334,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       if (!actor || actor.isActive !== true || !normalizedActorRole
         || (normalizedActorRole.actorRole !== 'ADMIN' && normalizedActorRole.actorRole !== 'TEACHER')) {
         return res.status(403).json({success: false, error: 'User creation is restricted to administrators.'});
+      }
+      if (isTeacherPortalPreviewEnabled()) {
+        return res.status(403).json({success:false,error:'Hesap oluşturma kademe önizlemesinde henüz desteklenmiyor.'});
       }
       // A teacher may only ever provision their own PRIVATE_TUTOR student account, never another teacher/admin account.
       if (normalizedActorRole.actorRole === 'TEACHER' && role !== 'STUDENT') {
@@ -425,7 +435,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     }
 
     // Password changes are bound to the existing authenticated session.
-    const passwordActorId = sessionUserId(req);
+    const passwordActorId = await verifiedPortalSessionUserId(req);
     if (!passwordActorId) return res.status(401).json({success: false, error: 'Authenticated session required.'});
     if (body.id && body.id !== passwordActorId) return res.status(403).json({success: false, error: 'Account access denied.'});
     body.id = passwordActorId;
@@ -467,7 +477,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     }
 
     const newPasswordHash = hashPbkdf2Password(newPassword);
-    const updatedCredential = credential.mustChangePassword
+    const updatedCredential = isTeacherPortalPreviewEnabled()
+      ? (await changePortalSessionPassword(req,credential.passwordHash,newPasswordHash)?{userId:user.id,mustChangePassword:false}:null)
+      : credential.mustChangePassword
       ? await updateForcedChangeAuthCredentialByUserId(user.id, newPasswordHash)
       : await updateAuthCredentialByUserId(user.id, {
         passwordHash: newPasswordHash,
@@ -503,3 +515,5 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     });
   }
 }
+
+

@@ -1,5 +1,7 @@
-import {sessionUserId} from './_lib/session.js';
-import {withSupabaseActorRequest, SupabaseActorAuthenticationError} from './_lib/supabaseActor.js';
+import {runAdminSchoolPreview} from './_lib/adminSchoolPreview.js';
+import {isTeacherPortalPreviewEnabled} from './_lib/teacherPortalPreview.js';
+import {verifiedPortalSessionUserId} from './_lib/portalSession.js';
+import {requireSupabaseActor, withSupabaseActorRequest, SupabaseActorAuthenticationError} from './_lib/supabaseActor.js';
 import {
   approveExamResultImportRow,
   createExamResultUpload,
@@ -53,11 +55,18 @@ function parseBody(value: unknown): RequestBody | null {
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   res.setHeader?.('Cache-Control', 'no-store');
-  const sessionId = sessionUserId(req);
-  if (!sessionId) return res.status(401).json({success: false, error: 'Oturum açmanız gerekiyor.'});
-
   try {
+    const sessionId = await verifiedPortalSessionUserId(req);
+    if (!sessionId) return res.status(401).json({success: false, error: 'Oturum açmanız gerekiyor.'});
     return await withSupabaseActorRequest(async () => {
+      // In opt-in staging, a teacher may only use the scoped /api/data exam result route.
+      if (isTeacherPortalPreviewEnabled() && !(req.method==='GET' && req.query?.action==='status')) {
+        const actor=await requireSupabaseActor(sessionId);
+        if(actor.role!=='ADMIN')return res.status(403).json({success:false,error:'Kademe sınav panelini kullanın.'});
+        // Legacy PDF/Excel is a middle-school-only workflow in the opt-in environment.
+        const access=await runAdminSchoolPreview(sessionId,null,'admin-school-management-access',undefined);
+        if(!('allowedLevels' in access)||!access.allowedLevels.includes('MIDDLE_SCHOOL'))return res.status(403).json({success:false,error:'Ortaokul sınav yetkisi gerekli.'});
+      }
       if (req.method === 'GET') {
         if (req.query?.action === 'status') {
           return res.status(200).json({success: true, data: {enabled: isExamResultsFeatureEnabled()}});
@@ -186,3 +195,5 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     return res.status(500).json({success: false, error: 'Deneme sonuçları şu anda alınamıyor.'});
   }
 }
+
+

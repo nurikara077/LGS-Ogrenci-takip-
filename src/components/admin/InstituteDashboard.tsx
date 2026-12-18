@@ -1,3 +1,4 @@
+import {AdminSchoolAnnouncements} from './AdminSchoolAnnouncements';
 import React, { useState } from 'react';
 import { useApp } from '../../context/AppContext';
 import { 
@@ -43,6 +44,7 @@ export const InstituteDashboard: React.FC<InstituteDashboardProps> = ({ onSelect
   const institutionUserIds = new Set(institutionUsers.map((user) => user.id));
   const institutionStudents = studentProfiles.filter((student) => institutionUserIds.has(student.userId));
   const institutionTeachers = teacherProfiles.filter((teacher) => institutionUserIds.has(teacher.userId));
+  const institutionTeacherCount = new Set(institutionTeachers.map(teacher=>teacher.userId)).size;
   const institutionClasses = classes.filter((classItem) => classItem.organizationId === currentOrg?.id);
   const [isDbModalOpen, setIsDbModalOpen] = useState(false);
 
@@ -61,7 +63,7 @@ export const InstituteDashboard: React.FC<InstituteDashboardProps> = ({ onSelect
           {tab:'admin-classes',title:'Sınıflar',detail:`${institutionClasses.length} sınıf`,description:'Şubeleri ve sınıf bilgilerini yönetin.',Icon:Building2},
           {tab:'admin-students',title:'Öğrenciler',detail:`${institutionStudents.length} öğrenci`,description:'Öğrenci kayıtlarına ve profillerine ulaşın.',Icon:Users},
           ...(examResultsEnabled === true ? [{tab:'admin-exam-results',title:'Deneme Sonuçları',description:'PDF yükleyin ve ders sonuçlarını kaydedin.',Icon:ClipboardList}] : []),
-          {tab:'admin-teachers',title:'Öğretmenler',detail:`${institutionTeachers.length} öğretmen`,description:'Branş ve öğretmen atamalarını yönetin.',Icon:GraduationCap},
+          {tab:'admin-teachers',title:'Öğretmenler',detail:`${institutionTeacherCount} öğretmen`,description:'Branş ve öğretmen atamalarını yönetin.',Icon:GraduationCap},
           {tab:'admin-resources',title:'Kaynaklar',description:'Kitap ve kaynak atamalarını yönetin.',Icon:BookOpen},
           {tab:'admin-tasks',title:'Ödev Takibi',description:'Ödevleri ve onayları inceleyin.',Icon:CheckCircle2},
           {tab:'admin-student-memberships',title:'Katılım Tarihleri',description:'Kanıtlı sınıf başlangıç tarihlerini doğrulayın.',Icon:AlertTriangle},
@@ -69,6 +71,7 @@ export const InstituteDashboard: React.FC<InstituteDashboardProps> = ({ onSelect
           {tab:'admin-data-management',title:'Veri Yönetimi',description:'Kurum verilerini düzenleyin.',Icon:Database},
         ]}
       />
+      <AdminSchoolAnnouncements/>
       {/* Top Banner */}
       <div className="tarhan-page-header admin-overview-hero">
         <div>
@@ -130,7 +133,7 @@ export const InstituteDashboard: React.FC<InstituteDashboardProps> = ({ onSelect
             </div>
           </div>
           <div className="flex items-baseline gap-2">
-            <span className="text-3xl font-bold text-slate-900">{institutionTeachers.length}</span>
+            <span className="text-3xl font-bold text-slate-900">{institutionTeacherCount}</span>
             <span className="text-xs text-slate-500 font-medium">branş öğretmeni</span>
           </div>
           <div className="text-xs text-slate-400">Öğretmen ve branş yönetimi</div>
@@ -286,3 +289,4 @@ export const InstituteDashboard: React.FC<InstituteDashboardProps> = ({ onSelect
     </div>
   );
 };
+

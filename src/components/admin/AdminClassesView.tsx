@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { useApp } from '../../context/AppContext';
+import { schoolLevelForGrade, SCHOOL_LEVEL_LABELS, type SchoolLevel } from '../../utils/schoolLevelScope';
 import { 
   GraduationCap, 
   Plus, 
@@ -28,6 +29,7 @@ export const AdminClassesView: React.FC<AdminClassesViewProps> = ({ onSelectClas
   } = useApp();
 
   const [searchQuery, setSearchQuery] = useState('');
+  const [levelFilter, setLevelFilter] = useState<SchoolLevel | 'ALL'>('ALL');
   const [showAddModal, setShowAddModal] = useState(false);
 
   // Form State
@@ -38,6 +40,7 @@ export const AdminClassesView: React.FC<AdminClassesViewProps> = ({ onSelectClas
   const [successToast, setSuccessToast] = useState('');
 
   const filteredClasses = classes.filter((c) => {
+    if (levelFilter !== 'ALL' && schoolLevelForGrade(c.gradeLevel) !== levelFilter) return false;
     return (
       c.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
       c.academicYear.toLowerCase().includes(searchQuery.toLowerCase())
@@ -61,6 +64,8 @@ export const AdminClassesView: React.FC<AdminClassesViewProps> = ({ onSelectClas
       });
 
       setShowAddModal(false);
+      setLevelFilter('ALL');
+      setSearchQuery('');
       setClassName('');
       setSuccessToast(`"${created.name}" sınıfı başarıyla oluşturuldu ve şubeler listesine eklendi!`);
       setTimeout(() => setSuccessToast(''), 4000);
@@ -144,7 +149,7 @@ export const AdminClassesView: React.FC<AdminClassesViewProps> = ({ onSelectClas
       </div>
 
       {/* Search Bar */}
-      <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs flex items-center justify-between">
+      <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs flex flex-wrap gap-3 items-center justify-between">
         <div className="relative w-full sm:w-80">
           <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
           <input
@@ -155,14 +160,29 @@ export const AdminClassesView: React.FC<AdminClassesViewProps> = ({ onSelectClas
             className="w-full pl-9.5 pr-4 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs sm:text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-transparent transition-all"
           />
         </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <label htmlFor="admin-school-level-filter" className="text-xs text-slate-600 font-medium">Kademe</label>
+          <select
+            id="admin-school-level-filter"
+            value={levelFilter}
+            onChange={(e) => setLevelFilter(e.target.value as SchoolLevel | 'ALL')}
+            className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-purple-500"
+          >
+            <option value="ALL">Tümü</option>
+            <option value="MIDDLE_SCHOOL">Ortaokul</option>
+            <option value="HIGH_SCHOOL">Lise</option>
+          </select>
+        </div>
         <div className="text-xs text-slate-500 font-medium">
           Toplam <span className="font-bold text-slate-800">{filteredClasses.length}</span> şube listeleniyor
         </div>
+        {filteredClasses.length === 0 && <p className="w-full text-sm text-slate-500">Bu filtreye uygun şube bulunamadı.</p>}
       </div>
 
       {/* Classes Grid */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
         {filteredClasses.map((c) => {
+          const schoolLevel = schoolLevelForGrade(c.gradeLevel);
           const classStudents = studentProfiles.filter((sp) => sp.classId === c.id);
           const assignedRelations = teacherClassRelations.filter((tcr) => tcr.classId === c.id);
           const assignedTeacherIds = Array.from(new Set(assignedRelations.map((tcr) => tcr.teacherId)));
@@ -182,7 +202,7 @@ export const AdminClassesView: React.FC<AdminClassesViewProps> = ({ onSelectClas
                     </div>
                     <div>
                       <h3 className="font-bold text-slate-900 text-base">{c.name} Şubesi</h3>
-                      <p className="text-xs text-slate-500">{c.gradeLevel}. Sınıf • {c.academicYear}</p>
+                      <p className="text-xs text-slate-500">{c.gradeLevel}. Sınıf{schoolLevel ? ` · ${SCHOOL_LEVEL_LABELS[schoolLevel]}` : ''} • {c.academicYear}</p>
                     </div>
                   </div>
                   <ChevronRight className="w-5 h-5 text-slate-400 group-hover:text-purple-600 group-hover:translate-x-0.5 transition-all" />
@@ -320,3 +340,4 @@ export const AdminClassesView: React.FC<AdminClassesViewProps> = ({ onSelectClas
     </div>
   );
 };
+

@@ -1,3 +1,4 @@
+import {isTeacherPortalPreviewEnabled} from './_lib/teacherPortalPreview.js';
 import {requireCompletedPasswordChange} from './_lib/firstLoginGuard.js';
 import {
   listUnverifiedStudentClassMemberships,
@@ -30,6 +31,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
   const actorId = await requireCompletedPasswordChange(req, res);
   if (!actorId) return;
+  if (isTeacherPortalPreviewEnabled()) return res.status(403).json({success:false,error:'Kademe öğrenci yönetimini kullanın.'});
   const body = isRecord(req.body) ? req.body : {};
 
   try {
@@ -59,3 +61,4 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     return res.status(503).json({success: false, error: 'Öğrenci sınıf üyelik işlemi tamamlanamadı.'});
   }
 }
+

@@ -1,0 +1,96 @@
+import {optionalHeader,parseDelimitedRows} from './delimitedImport.js';
+import {LGS_EXAM_SUBJECTS} from './examResultMetrics.js';
+import {getExamSubjectKey} from './examResultSubjects.js';
+import type {SchoolLevel} from './schoolLevelScope.js';
+export type YksType='TYT'|'AYT'|'YDT';
+export type ExamType='LGS'|YksType;
+export const YKS_SECTIONS:Record<YksType,{key:string;label:string;questions:number}[]>={
+ TYT:[{key:'TURKISH',label:'Türkçe',questions:40},{key:'SOCIAL',label:'Sosyal Bilimler',questions:20},{key:'MATH',label:'Temel Matematik',questions:40},{key:'SCIENCE',label:'Fen Bilimleri',questions:20}],
+ AYT:[{key:'LITERATURE_SOCIAL1',label:'Edebiyat–Sosyal 1',questions:40},{key:'SOCIAL2',label:'Sosyal Bilimler 2',questions:40},{key:'MATH',label:'Matematik',questions:40},{key:'SCIENCE',label:'Fen Bilimleri',questions:40}],
+ YDT:[{key:'LANGUAGE',label:'Yabancı Dil',questions:80}]
+};
+export type ExamScore={section:string;correct:number;incorrect:number;questionCount:number|null};
+export type ExamResult={id:string;examType:ExamType;title:string;examDate:string;scores:ExamScore[]};
+export type ExamSnapshot={educationLevel:SchoolLevel;studentId:string;resultCount:number;results:ExamResult[]};
+export type ExamStudent={id:string;name:string;studentNumber:string|null;className:string|null};
+export type ExamRoster={educationLevel:'HIGH_SCHOOL';studentCount:number;students:ExamStudent[]};
+export type YksScore={section:string;correct:number;incorrect:number};
+export type YksRow={studentId:string;expectedName:string;expectedNumber:string|null;scores:YksScore[]};
+export type YksCreate={requestId:string;examType:YksType;title:string;examDate:string;rows:YksRow[]};
+const fail=()=>{throw new Error('Invalid exam preview');};
+function rec(v:unknown):Record<string,unknown>{if(!v||typeof v!=='object'||Array.isArray(v))return fail();return v as Record<string,unknown>;}
+function str(v:unknown){if(typeof v!=='string'||!v.trim()||v.length>1000)return fail();return v;}
+function optional(v:unknown){if(v===null)return null;return typeof v==='string'&&v.length<=1000?v:fail();}
+function int(v:unknown){if(typeof v!=='number'||!Number.isSafeInteger(v)||v<0)return fail();return v;}
+function date(v:unknown){const s=str(v);if(!/^\d{4}-\d{2}-\d{2}$/.test(s))return fail();const d=new Date(s+'T00:00:00Z');if(!Number.isFinite(d.valueOf())||d.toISOString().slice(0,10)!==s)return fail();return s;}
+function keys(r:Record<string,unknown>,k:string[]){if(Object.keys(r).length!==k.length||Object.keys(r).some(x=>!k.includes(x)))return fail();}
+function array<T>(v:unknown,max:number,parse:(x:Record<string,unknown>)=>T,id:(x:T)=>string):T[]{
+ if(!Array.isArray(v)||v.length>max)return fail();const a=v.map(x=>parse(rec(x)));if(new Set(a.map(id)).size!==a.length)return fail();return a;
+}
+function examType(v:unknown):YksType{if(v==='TYT'||v==='AYT'||v==='YDT')return v;return fail();}
+export function parseExamPreviewInput(v:unknown){const r=rec(v);keys(r,['studentId']);return {studentId:str(r.studentId)};}
+export function parseExamSnapshot(v:unknown,l:SchoolLevel,studentId:string):ExamSnapshot{
+ const r=rec(v);if(r.educationLevel!==l||r.studentId!==studentId)return fail();
+ const resultCount=int(r.resultCount),results=array(r.results,200,x=>{
+  const type=l==='MIDDLE_SCHOOL'?(x.examType==='LGS'?'LGS':fail()):examType(x.examType);
+  const scores=array(x.scores,30,y=>{
+   const section=str(y.section),correct=int(y.correct),incorrect=int(y.incorrect);
+   let questionCount=y.questionCount===null?null:int(y.questionCount);
+   if(type==='LGS'&&questionCount===null){
+    const known=LGS_EXAM_SUBJECTS.find(s=>s.key===getExamSubjectKey('',section))?.questionCount;
+    if(known!==undefined&&correct+incorrect<=known)questionCount=known;
+   }
+   if(questionCount!==null&&(questionCount<1||correct+incorrect>questionCount))return fail();
+   if(type!=='LGS'&&questionCount!==YKS_SECTIONS[type].find(s=>s.key===section)?.questions)return fail();
+   return {section,correct,incorrect,questionCount};
+  },y=>y.section);
+  if(!scores.length||(type==='TYT'&&scores.length!==4)||(type==='YDT'&&scores.length!==1))return fail();
+  return {id:str(x.id),examType:type as ExamType,title:str(x.title),examDate:date(x.examDate),scores};
+ },x=>x.id);
+ if(results.length!==Math.min(resultCount,200))return fail();
+ return {educationLevel:l,studentId,resultCount,results};
+}
+export function parseExamRoster(v:unknown):ExamRoster{
+ const r=rec(v);if(r.educationLevel!=='HIGH_SCHOOL')return fail();
+ const students=array(r.students,1000,x=>({id:str(x.id),name:str(x.name),studentNumber:optional(x.studentNumber),className:optional(x.className)}),x=>x.id),studentCount=int(r.studentCount);
+ if(students.length!==Math.min(studentCount,1000))return fail();
+ return {educationLevel:'HIGH_SCHOOL',studentCount,students};
+}
+export function parseYksCreate(v:unknown):YksCreate{
+ const r=rec(v);keys(r,['requestId','examType','title','examDate','rows']);
+ const requestId=str(r.requestId).toLowerCase(),type=examType(r.examType),title=str(r.title).trim(),examDate=date(r.examDate);
+ if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(requestId)||title.length>120||examDate<'2000-01-01'||examDate>'2100-01-01')return fail();
+ const rows=array(r.rows,100,x=>{
+  keys(x,['studentId','expectedName','expectedNumber','scores']);
+  const scores=array(x.scores,4,y=>{
+   keys(y,['section','correct','incorrect']);const section=str(y.section),correct=int(y.correct),incorrect=int(y.incorrect),max=YKS_SECTIONS[type].find(s=>s.key===section)?.questions;
+   if(max===undefined||correct+incorrect>max)return fail();return {section,correct,incorrect};
+  },s=>s.section).sort((a,b)=>a.section.localeCompare(b.section));
+  if(!scores.length||(type==='TYT'&&scores.length!==4)||(type==='YDT'&&scores.length!==1))return fail();
+  return {studentId:str(x.studentId),expectedName:str(x.expectedName),expectedNumber:optional(x.expectedNumber),scores};
+ },x=>x.studentId).sort((a,b)=>a.studentId.localeCompare(b.studentId));
+ if(!rows.length)return fail();return {requestId,examType:type,title,examDate,rows};
+}
+export function parseYksCreateResult(v:unknown,p:YksCreate){const r=rec(v);if(r.educationLevel!=='HIGH_SCHOOL'||r.requestId!==p.requestId||r.createdCount!==p.rows.length||typeof r.replayed!=='boolean')return fail();return {educationLevel:'HIGH_SCHOOL' as const,requestId:p.requestId,createdCount:p.rows.length,replayed:r.replayed};}
+export function examSectionLabel(type:ExamType,section:string){return type==='LGS'?section:YKS_SECTIONS[type].find(x=>x.key===section)?.label??section;}
+export function examNet(type:ExamType,correct:number,incorrect:number){return Math.round((correct-incorrect/(type==='LGS'?3:4))*100)/100;}
+export function examRecordedNet(result:ExamResult){return examNet(result.examType,result.scores.reduce((n,s)=>n+s.correct,0),result.scores.reduce((n,s)=>n+s.incorrect,0));}
+// Exact student number AND displayed name. No surname-only or fuzzy matches.
+export function parseYksPastedRows(text:string,type:YksType,students:ExamStudent[]):YksRow[]{
+ const sections=YKS_SECTIONS[type];
+ const lines=optionalHeader(parseDelimitedRows(text,101),['No','Ad Soyad',...sections.flatMap(s=>[s.label+' D',s.label+' Y'])]);
+ if(!lines.length||lines.length>100)return fail();
+ const normalize=(x:string)=>x.trim().normalize('NFC').toLocaleLowerCase('tr-TR').replace(/\s+/g,' ');
+ const rows=lines.map(cells=>{if(cells.length!==2+sections.length*2||!cells[0]||!cells[1])return fail();
+  const matches=students.filter(s=>s.studentNumber!==null&&s.studentNumber.trim()===cells[0]&&normalize(s.name)===normalize(cells[1]));
+  if(matches.length!==1)return fail();const student=matches[0];
+  const scores=sections.flatMap((s,i)=>{
+   const a=cells[2+i*2],b=cells[3+i*2];
+   if(type==='AYT'&&!a&&!b)return [];
+   if(!/^\d{1,3}$/.test(a)||!/^\d{1,3}$/.test(b)||Number(a)+Number(b)>s.questions)return fail();
+   return [{section:s.key,correct:Number(a),incorrect:Number(b)}];
+  });
+  if(!scores.length)return fail();return {studentId:student.id,expectedName:student.name,expectedNumber:student.studentNumber,scores};
+ });
+ if(new Set(rows.map(r=>r.studentId)).size!==rows.length)return fail();return rows;
+}

@@ -1,0 +1,306 @@
+import {parseHomeworkPart,type HomeworkPart,type HomeworkPackage} from '../../utils/homeworkPackage';
+import {parseAssignmentTarget,parseAssignmentOptions,type AssignmentOptions} from '../../utils/teacherSchoolAssignment';
+import {TeacherHomeworkPackageForm} from './TeacherHomeworkPackageForm';
+import {parsePackageApproval,parsePackageApprovalResult} from '../../utils/homeworkPackage';
+import React,{useCallback,useEffect,useRef,useState} from 'react';
+import {BookOpen,CheckCircle2,Clock3,ClipboardList,CircleAlert,Plus,RefreshCw} from 'lucide-react';
+import {SCHOOL_LEVEL_LABELS,type SchoolLevel} from '../../utils/schoolLevelScope';
+import {getLocalToday} from '../../utils/dateUtils';
+import {parseApprovalInput,parseCreateHomeworkInput,parseHomeworkMutation,parseHomeworkSnapshot,type ApprovalInput,type CreateHomeworkInput,type HomeworkSnapshot,type HomeworkTarget,type SimpleHomeworkType} from '../../utils/teacherSchoolHomework';
+
+import {TeacherSchoolHomeworkManagement} from './TeacherSchoolHomeworkManagement';
+import {TeacherSchoolAssignmentForm} from './TeacherSchoolAssignmentForm';
+
+const TYPES:Record<string,string>={FREE_TASK:'Serbest ödev',QUESTION_TARGET:'Soru hedefi',DURATION_TARGET:'Süre hedefi',PAGE_TARGET:'Sayfa hedefi',PERCENT_TARGET:'Yüzde hedefi',TOPIC_TARGET:'Konu hedefi',TEST_TARGET:'Test ödevi'};
+const choiceKey=(t:HomeworkTarget)=>JSON.stringify([t.studentId,t.teacherId,t.subjectId]);
+type Filter='ALL'|'ACTIVE'|'OVERDUE'|'PENDING'|'VERIFIED';
+const filters:{id:Filter;label:string}[]=[{id:'ALL',label:'Tümü'},{id:'ACTIVE',label:'Aktif'},{id:'OVERDUE',label:'Geciken'},{id:'PENDING',label:'Kontrol bekleyen'},{id:'VERIFIED',label:'Onaylanan'}];
+
+async function post(action:string,educationLevel:SchoolLevel,data:unknown,signal:AbortSignal){
+  const res=await fetch('/api/data',{method:'POST',credentials:'same-origin',cache:'no-store',signal,
+    headers:{'Content-Type':'application/json'},body:JSON.stringify({action,educationLevel,...(data===undefined?{}:{data})})});
+  if(!res.ok&&res.status===409&&(action==='teacher-school-package-manage'||action==='teacher-school-package-targets'))throw new Error('Paket değişmiş, çalışma başlamış veya başka bir ödevle çakışıyor. İşlem yapılmadı. Listeyi yenileyin.');
+  if(!res.ok)throw new Error(res.status===409?'Ödev durumu değişti. Yenileyip tekrar deneyin.':res.status===400?'Ödev bilgilerini kontrol edin.':'Ödev işlemi doğrulanamadı.');
+  const p:unknown=await res.json();
+  if(!p||typeof p!=='object'||!('success' in p)||p.success!==true||!('data' in p))throw new Error('Ödev işlemi doğrulanamadı.');
+  return p.data;
+}
+export async function fetchSchoolHomework(level:SchoolLevel,signal:AbortSignal){
+  return parseHomeworkSnapshot(await post('teacher-school-homework-preview',level,undefined,signal),level);
+}
+export async function createSchoolHomework(level:SchoolLevel,input:CreateHomeworkInput,signal:AbortSignal){
+  const payload=parseCreateHomeworkInput(input);
+  return parseHomeworkMutation(await post('teacher-school-homework-create',level,payload,signal),level,'task-portal-'+payload.requestId.toLowerCase());
+}
+export async function approveSchoolHomework(level:SchoolLevel,input:ApprovalInput,signal:AbortSignal){
+  const payload=parseApprovalInput(input);
+  return parseHomeworkMutation(await post('teacher-school-homework-approval',level,payload,signal),level,payload.taskId,payload.approved?'VERIFIED':'PENDING');
+}
+
+export function TeacherSchoolHomeworkPreview({level,onBusy,initialView='ALL'}:{initialView?:Filter|'CREATE';key?:SchoolLevel;level:SchoolLevel;onBusy:(busy:boolean)=>void}){
+  const [snapshot,setSnapshot]=useState<HomeworkSnapshot|null>(null);
+  const [revision,setRevision]=useState(0);
+  const [failed,setFailed]=useState(false);
+  const [busy,setBusy]=useState(false);
+  const pendingWrite=useRef<AbortController|null>(null);
+  const [notice,setNotice]=useState<{error:boolean;text:string}|null>(null);
+  const [filter,setFilter]=useState<Filter>(initialView==='CREATE'?'ALL':initialView);
+  const [search,setSearch]=useState('');
+  const [formOpen,setFormOpen]=useState(false);
+  const [advancedOpen,setAdvancedOpen]=useState(initialView==='CREATE');
+ const [packageOpen,setPackageOpen]=useState(false);
+  const [edit,setEdit]=useState<{row:string;operation:'EDIT'|'DELETE'|'TARGETS';oldTitle:string;oldStart:string;oldDue:string;title:string;taskDate:string;dueDate:string}|null>(null);
+  const [managementId,setManagementId]=useState<string|null>(null);
+  const advancedBusy=useCallback((v:boolean)=>{setBusy(v);onBusy(v);},[onBusy]);
+  const [target,setTarget]=useState('');
+  const [kind,setKind]=useState<SimpleHomeworkType>('FREE_TASK');
+  const [title,setTitle]=useState('');
+  const [amount,setAmount]=useState('');
+  const [startDate,setStartDate]=useState(getLocalToday);
+  const [dueDate,setDueDate]=useState(getLocalToday);
+  const retry=useRef<{signature:string;id:string}|null>(null);
+  const refresh=useCallback(()=>{setSnapshot(null);setFailed(false);setRevision(n=>n+1);},[]);
+  useEffect(()=>{
+    const c=new AbortController();
+    void fetchSchoolHomework(level,c.signal).then(data=>{if(!c.signal.aborted)setSnapshot(data);})
+      .catch(()=>{if(!c.signal.aborted){setSnapshot(null);setManagementId(null);setFailed(true);}});
+    return ()=>c.abort();
+  },[level,revision]);
+  useEffect(()=>{
+    if(!snapshot||busy||advancedOpen||packageOpen)return;
+    const check=()=>{if(document.visibilityState!=='hidden'&&!pendingWrite.current)refresh();};
+    const timer=window.setInterval(check,30000);window.addEventListener('focus',check);
+    return ()=>{window.clearInterval(timer);window.removeEventListener('focus',check);};
+  },[snapshot,busy,refresh,advancedOpen,packageOpen]);
+  useEffect(()=>()=>{pendingWrite.current?.abort();onBusy(false);},[onBusy]);
+
+  const mutate=async (operation:(signal:AbortSignal)=>Promise<unknown>,success:string,after?:()=>void)=>{
+    if(pendingWrite.current||!snapshot||busy)return;
+    const c=new AbortController();pendingWrite.current=c;setBusy(true);onBusy(true);setNotice(null);
+    try{
+      await operation(c.signal);
+      if(!c.signal.aborted){setNotice({error:false,text:success});after?.();}
+    }catch(e){
+      if(!c.signal.aborted)setNotice({error:true,text:e instanceof Error?e.message:'İşlem doğrulanamadı.'});
+    }finally{
+      if(!c.signal.aborted){pendingWrite.current=null;setBusy(false);onBusy(false);refresh();}
+    }
+  };
+  const submit=()=>{
+    const selected=snapshot?.targets.find(x=>choiceKey(x)===target);
+    if(!selected||busy)return;
+    const payload={studentId:selected.studentId,teacherId:selected.teacherId,subjectId:selected.subjectId,
+      taskType:kind,title:title.trim()||null,taskDate:startDate,dueDate,
+      targetQuestions:kind==='QUESTION_TARGET'?Number(amount):null,targetMinutes:kind==='DURATION_TARGET'?Number(amount):null};
+    const signature=JSON.stringify(payload);
+    if(retry.current?.signature!==signature)retry.current={signature,id:crypto.randomUUID()};
+    let input:CreateHomeworkInput;
+    try{input=parseCreateHomeworkInput({...payload,requestId:retry.current.id});}
+    catch{setNotice({error:true,text:'Ödev açıklaması, hedef ve tarih bilgilerini kontrol edin.'});return;}
+    void mutate(signal=>createSchoolHomework(level,input,signal),'Ödev başarıyla verildi.',()=>{
+      retry.current=null;setTitle('');setAmount('');setFormOpen(false);setFilter('ALL');
+    });
+  };
+  const today=getLocalToday();
+  const searchValue=search.trim().toLocaleLowerCase('tr-TR');
+  const rows=(snapshot?.tasks??[]).filter(t=>{
+    if(!`${t.studentName} ${t.subjectName} ${t.title??''} ${t.resourceName??''}`.toLocaleLowerCase('tr-TR').includes(searchValue))return false;
+    if(filter==='ACTIVE')return !t.isCompleted&&t.verificationStatus!=='VERIFIED'&&t.dueDate>=today;
+    if(filter==='OVERDUE')return !t.isCompleted&&t.verificationStatus!=='VERIFIED'&&t.dueDate<today;
+    if(filter==='PENDING')return t.isCompleted&&t.verificationStatus==='PENDING';
+    if(filter==='VERIFIED')return t.verificationStatus==='VERIFIED';
+    return true;
+  });
+  const packageRows=(snapshot?.packages??[]).filter(p=>{
+    if(!`${p.title} ${p.studentName}`.toLocaleLowerCase('tr-TR').includes(searchValue))return false;
+    if(filter==='ACTIVE')return !p.completed&&p.dueDate>=today;
+    if(filter==='OVERDUE')return !p.completed&&p.dueDate<today;
+    if(filter==='PENDING')return p.completed&&!p.verified;
+    if(filter==='VERIFIED')return p.verified;
+    return true;
+  });
+  return <section className="space-y-4" aria-label="Ödevlerim" aria-busy={busy||(!snapshot&&!failed)}>
+    <div className="flex flex-wrap items-center justify-between gap-3">
+      <div><h2 className="text-xl font-bold text-slate-900">Ödevlerim</h2><p className="text-sm text-slate-500">{SCHOOL_LEVEL_LABELS[level]}</p></div>
+      <div className="flex gap-2">
+        <button type="button" disabled={busy} onClick={refresh} className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm inline-flex items-center gap-2"><RefreshCw className="h-4 w-4"/> Yenile</button>
+        <button type="button" disabled={busy||!snapshot?.targets.length} onClick={()=>{setManagementId(null);setAdvancedOpen(false);setPackageOpen(false);setFormOpen(v=>!v);}} className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white inline-flex items-center gap-2 disabled:opacity-50"><Plus className="h-4 w-4"/> Bireysel ödev</button>
+        <button type="button" disabled={busy||!snapshot} onClick={()=>{setManagementId(null);setFormOpen(false);setPackageOpen(false);setAdvancedOpen(v=>!v);}} className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">Kitap / test / sınıf</button>
+        <button type="button" disabled={busy||!snapshot} onClick={()=>{setManagementId(null);setFormOpen(false);setAdvancedOpen(false);setPackageOpen(v=>!v);}} className="rounded-lg bg-blue-900 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">Ödev paketi</button>
+      </div>
+    </div>
+    {notice&&<p role={notice.error?'alert':'status'} className={`rounded-lg border p-3 text-sm ${notice.error?'border-amber-200 bg-amber-50 text-amber-900':'border-emerald-200 bg-emerald-50 text-emerald-800'}`}>{notice.text}</p>}
+    {packageOpen&&<TeacherHomeworkPackageForm level={level} post={post} onBusy={advancedBusy} onClose={()=>setPackageOpen(false)} onSaved={(students,parts)=>{setPackageOpen(false);setFilter('ALL');setNotice({error:false,text:`${students} öğrenciye ${parts} parçalı ödev paketi verildi.`});refresh();}}/>}
+    {advancedOpen&&<TeacherSchoolAssignmentForm level={level} post={post} onBusy={advancedBusy} onClose={()=>setAdvancedOpen(false)} onSaved={count=>{setAdvancedOpen(false);setFilter('ALL');setNotice({error:false,text:`${count} öğrenciye ödev verildi.`});refresh();}}/>}
+    {managementId&&<TeacherSchoolHomeworkManagement key={managementId} level={level} taskId={managementId} post={post}
+      onBusy={advancedBusy} onClose={()=>setManagementId(null)} onSaved={(count,operation)=>{setManagementId(null);setNotice({error:false,text:`${count} ödev kaydı ${operation==='DELETE'?'silindi':'güncellendi'}.`});refresh();}}/>}
+    {failed?<p role="alert" className="rounded-xl border border-amber-200 bg-white p-5">Kademe ödevleri doğrulanamadı. Yenileyin; önceki kayıtlar gösterilmiyor.</p>:!snapshot?
+      <p role="status" className="rounded-xl border border-slate-200 bg-white p-5">Ödevler doğrulanıyor…</p>:<>
+      <section className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        {[
+          {label:'Tüm ödevler',value:snapshot.taskCount,Icon:BookOpen,id:'ALL' as const},
+          {label:'Aktif ödevler',value:snapshot.activeCount,Icon:ClipboardList,id:'ACTIVE' as const},
+          {label:'Kontrol bekleyen',value:snapshot.pendingCount,Icon:Clock3,id:'PENDING' as const},
+          {label:'Geciken ödevler',value:snapshot.overdueCount,Icon:CircleAlert,id:'OVERDUE' as const},
+        ].map(({label,value,Icon,id})=><button type="button" key={id} onClick={()=>setFilter(id)} aria-pressed={filter===id}
+          className={`rounded-xl border bg-white p-4 text-left ${filter===id?'border-blue-700 ring-1 ring-blue-700':'border-slate-200'}`}>
+          <Icon className="mb-2 h-5 w-5 text-slate-600"/><span className="block text-xs text-slate-600">{label}</span><strong className="text-2xl text-slate-900">{value}</strong>
+        </button>)}
+      </section>
+      {formOpen&&<form onSubmit={e=>{e.preventDefault();submit();}} className="rounded-xl border border-slate-200 bg-white p-5 space-y-3">
+        <h3 className="font-bold text-slate-900">Bireysel ödev ver</h3>
+        <p className="text-xs text-slate-600">Bu önizlemede kaynak gerektirmeyen bireysel ödevler verilebilir.</p>
+        <label className="block text-sm font-medium">Öğrenci ve ders<select required value={target} onChange={e=>setTarget(e.target.value)} disabled={busy} className="mt-1 block w-full rounded-lg border border-slate-300 p-2">
+          <option value="">Seçiniz</option>{snapshot.targets.map(t=><option key={choiceKey(t)} value={choiceKey(t)}>{t.studentName} · {t.subjectName}</option>)}
+        </select></label>
+        {snapshot.targetCount>snapshot.targets.length&&<p className="text-xs text-amber-800">İlk {snapshot.targets.length} öğrenci-ders seçeneği gösteriliyor.</p>}
+        <label className="block text-sm font-medium">Ödev türü<select value={kind} onChange={e=>{setKind(e.target.value as SimpleHomeworkType);setAmount('');}} disabled={busy} className="mt-1 block w-full rounded-lg border border-slate-300 p-2">
+          <option value="FREE_TASK">Serbest ödev</option><option value="QUESTION_TARGET">Soru hedefi</option><option value="DURATION_TARGET">Süre hedefi</option>
+        </select></label>
+        {kind!=='FREE_TASK'&&<label className="block text-sm font-medium">{kind==='QUESTION_TARGET'?'Soru sayısı':'Süre (dakika)'}<input required type="number" min={1} max={kind==='QUESTION_TARGET'?10000:1440} step={1} value={amount} disabled={busy} onChange={e=>setAmount(e.target.value)} className="mt-1 block w-full rounded-lg border border-slate-300 p-2"/></label>}
+        <label className="block text-sm font-medium">Açıklama<textarea required={kind==='FREE_TASK'} maxLength={500} value={title} disabled={busy} onChange={e=>setTitle(e.target.value)} className="mt-1 block w-full rounded-lg border border-slate-300 p-2" rows={3}/></label>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <label className="text-sm font-medium">Başlangıç<input required type="date" value={startDate} disabled={busy} onChange={e=>{setStartDate(e.target.value);if(e.target.value>dueDate)setDueDate(e.target.value);}} className="mt-1 block w-full rounded-lg border border-slate-300 p-2"/></label>
+          <label className="text-sm font-medium">Son tarih<input required type="date" min={startDate} value={dueDate} disabled={busy} onChange={e=>setDueDate(e.target.value)} className="mt-1 block w-full rounded-lg border border-slate-300 p-2"/></label>
+        </div>
+        <div className="flex gap-2 justify-end"><button type="button" disabled={busy} onClick={()=>setFormOpen(false)} className="rounded-lg border border-slate-300 px-4 py-2 text-sm">Vazgeç</button><button type="submit" disabled={busy||!snapshot.targets.some(t=>choiceKey(t)===target)} className="rounded-lg bg-blue-900 px-4 py-2 text-sm text-white disabled:opacity-50">{busy?'Kaydediliyor…':'Ödevi kaydet'}</button></div>
+      </form>}
+      <section className="rounded-xl border border-slate-200 bg-white p-4">
+        <div className="flex flex-wrap gap-2 items-center">
+          {filters.map(f=><button type="button" key={f.id} onClick={()=>setFilter(f.id)} aria-pressed={f.id===filter} className={`rounded-lg px-3 py-2 text-xs font-semibold ${f.id===filter?'bg-slate-900 text-white':'bg-slate-100 text-slate-700'}`}>{f.label}</button>)}
+          <input type="search" aria-label="Ödev ara" value={search} onChange={e=>setSearch(e.target.value)} placeholder="Öğrenci veya ödev ara" className="w-full sm:ml-auto sm:w-auto rounded-lg border border-slate-300 px-3 py-2 text-sm"/>
+        </div>
+        {!!snapshot.packages?.length&&<section className="mt-4 space-y-3" aria-label="Ödev paketleri"><div className="flex items-center justify-between gap-2"><h3 className="font-semibold">Ödev paketleri</h3><span className="text-xs text-slate-600">{packageRows.length} / {snapshot.packageCount} öğrenci paketi</span></div>
+        {(snapshot.packageCount??0)>(snapshot.packages?.length??0)&&<p className="text-xs text-amber-800">En yeni 200 paket gösteriliyor.</p>}
+        {!packageRows.length&&<p className="text-sm text-slate-500">Bu filtrede paket yok.</p>}
+        {packageRows.map(p=><article key={p.id+':'+p.studentId} className="rounded-xl border border-blue-100 bg-blue-50/50 p-3 space-y-2">
+          <div className="flex flex-wrap items-start justify-between gap-2"><div><h4 className="font-semibold">{p.title}</h4><p className="text-xs text-slate-600">{p.studentName} · {p.parts.length} parça · Son tarih: {p.dueDate}</p></div><span className="font-semibold text-blue-900">%{p.percent}</span></div>
+          <progress max={100} value={p.percent} className="w-full h-2 accent-blue-800" aria-label="Ödev paketi ilerlemesi"/>
+          <div className="flex flex-wrap gap-2 items-center justify-between"><span className="text-xs text-slate-700">{p.verified?'Tamamı onaylandı':p.completed?'Tüm parçalar teslim edildi':'Devam ediyor'} · {p.parts.filter(x=>x.completed).length}/{p.parts.length} teslim</span>
+          {p.canApprove&&<button type="button" disabled={busy} className="rounded-lg bg-blue-900 px-3 py-2 text-sm font-semibold text-white" onClick={()=>{setManagementId(null);void mutate(async signal=>{const input=parsePackageApproval({packageId:p.id,studentId:p.studentId});return parsePackageApprovalResult(await post('teacher-school-package-approve',level,input,signal),level,input);},'Paketin tüm parçaları onaylandı.');}}>Paketi onayla</button>}</div>
+          {snapshot.packages?.some(x=>x.id===p.id&&(x.completed||x.parts.some(part=>part.completed||part.percent>0)))?
+            <p className="text-xs text-amber-900">Çalışma başladığı için paket düzenleme ve silme kilitli.</p>:
+            edit?.row===p.id+':'+p.studentId&&edit.operation==='TARGETS'?
+            <PackageTargets key={p.id} pkg={p} level={level} busy={busy} close={()=>setEdit(null)} save={parts=>{
+              void mutate(signal=>post('teacher-school-package-targets',level,{operation:'REPLACE',packageId:p.id,parts,
+                oldTitle:edit.oldTitle,oldStart:edit.oldStart,oldDue:edit.oldDue},signal),
+                'Hedefler tüm öğrenciler için güncellendi.',()=>{setEdit(null);setManagementId(null);setFilter('ALL');});
+            }}/>:
+            edit?.row===p.id+':'+p.studentId?
+            <form className="space-y-3 rounded-lg border bg-white p-3 text-sm" onSubmit={event=>{
+              event.preventDefault();
+              const {row,...payload}=edit;
+              if(row!==p.id+':'+p.studentId)return;
+              void mutate(signal=>post('teacher-school-package-manage',level,{...payload,packageId:p.id},signal),
+                edit.operation==='DELETE'?'Paket tüm öğrencilerden kaldırıldı.':'Paket tüm öğrenciler için güncellendi.',
+                ()=>{setEdit(null);setManagementId(null);setFilter('ALL');});
+            }}>
+              <p className="font-semibold">Bu işlem paketin atandığı tüm öğrencileri ve tüm parçaları etkiler.</p>
+              {edit.operation==='DELETE'?<p>“{edit.oldTitle}” paketini tüm öğrencilerden kaldırmak istiyor musunuz?</p>:
+              <div className="grid gap-2 sm:grid-cols-2">
+                <label className="sm:col-span-2">Paket başlığı<input className="block w-full rounded border p-2" required maxLength={120} value={edit.title} onChange={e=>setEdit({...edit,title:e.target.value})}/></label>
+                <label>Başlangıç<input type="date" className="block w-full rounded border p-2" required value={edit.taskDate} onChange={e=>setEdit({...edit,taskDate:e.target.value})}/></label>
+                <label>Teslim<input type="date" className="block w-full rounded border p-2" required min={edit.taskDate} value={edit.dueDate} onChange={e=>setEdit({...edit,dueDate:e.target.value})}/></label>
+              </div>}
+              <div className="flex flex-wrap gap-2">
+                <button type="button" disabled={busy} className="rounded border px-3 py-2" onClick={()=>setEdit(null)}>Vazgeç</button>
+                <button disabled={busy||!edit.title.trim()} className={edit.operation==='DELETE'?'rounded bg-red-700 px-3 py-2 text-white':'rounded bg-blue-900 px-3 py-2 text-white'}>{edit.operation==='DELETE'?'Tüm öğrencilerden sil':'Tümü için kaydet'}</button>
+              </div>
+            </form>:
+            <div className="flex flex-wrap gap-2">{(['TARGETS','EDIT','DELETE'] as const).map(operation=>
+              <button key={operation} type="button" disabled={busy} className="rounded border bg-white px-3 py-2 text-xs font-semibold" onClick={()=>{setManagementId(null);setEdit({row:p.id+':'+p.studentId,operation,oldTitle:p.title,oldStart:p.taskDate,oldDue:p.dueDate,title:p.title,taskDate:p.taskDate,dueDate:p.dueDate});}}>
+                {operation==='TARGETS'?'Hedefleri düzenle':operation==='EDIT'?'Paketi düzenle':'Paketi sil'}
+              </button>)}</div>}
+          <details className="text-sm"><summary className="cursor-pointer font-medium">Parça ilerlemeleri ve ayrıntıları</summary><ul className="mt-2 divide-y divide-blue-100">{p.parts.map(part=><li key={part.taskId} className="py-2 flex flex-wrap items-center justify-between gap-2"><span>{part.position}. {part.label}</span><div className="flex items-center gap-2"><span className="text-xs">%{part.percent} {part.verified?'· Onaylandı':part.completed?'· Teslim':''}</span><button type="button" className="rounded border bg-white px-2 py-1 text-xs" disabled={busy} onClick={()=>{setAdvancedOpen(false);setFormOpen(false);setPackageOpen(false);setManagementId(part.taskId);}}>Ayrıntı</button></div></li>)}</ul></details>
+        </article>)}
+        <p className="text-xs text-slate-500">Paket yüzdesi parça ilerlemelerinin eşit ağırlıklı ortalamasıdır. Aşağıdaki ödev listesi paket parçalarını da içerir.</p></section>}
+        {snapshot.taskCount>snapshot.tasks.length&&<p className="mt-3 text-sm text-amber-800">En yeni {snapshot.tasks.length} ödev gösteriliyor; filtre bu kayıtları kapsar.</p>}
+        <ul className="mt-3 divide-y divide-slate-100">
+          {rows.map(t=><li key={t.id} className="py-4 flex flex-wrap items-center justify-between gap-3">
+            <div className="min-w-0">
+              <p className="font-semibold text-slate-900">{t.title||t.resourceName||TYPES[t.taskType]}</p>
+              <p className="text-sm text-slate-600">{t.studentName} · {t.subjectName} · {TYPES[t.taskType]}</p>
+              <p className="text-xs text-slate-500">Son tarih: {t.dueDate}{t.targetQuestions? ` · ${t.targetQuestions} soru`:''}{t.targetMinutes? ` · ${t.targetMinutes} dk`:''}{t.startPage!==null&&t.endPage!==null?` · s. ${t.startPage}–${t.endPage}`:''}</p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-xs text-slate-600">{t.verificationStatus==='VERIFIED'?'Onaylandı':t.isCompleted?'Kontrol bekliyor':t.dueDate<today?'Gecikti':'Aktif'}</span>
+              <button type="button" disabled={busy} onClick={()=>{setAdvancedOpen(false);setFormOpen(false);setPackageOpen(false);setManagementId(t.id);}}
+                className="rounded-lg border border-slate-300 px-3 py-2 text-xs font-semibold">Kontrol / yönet</button>
+              {t.canApprove&&<button type="button" disabled={busy} onClick={()=>{setManagementId(null);void mutate(signal=>approveSchoolHomework(level,{taskId:t.id,expected:t.verificationStatus,approved:t.verificationStatus!=='VERIFIED'},signal),t.verificationStatus==='VERIFIED'?'Onay geri alındı.':'Ödev onaylandı.');}}
+                className="rounded-lg border border-slate-300 px-3 py-2 text-xs font-semibold flex items-center gap-1"><CheckCircle2 className="h-4 w-4"/>{t.verificationStatus==='VERIFIED'?'Onayı geri al':'Onayla'}</button>}
+            </div>
+          </li>)}
+        </ul>
+        {!rows.length&&<p className="py-6 text-center text-sm text-slate-500">Bu filtrede ödev bulunamadı.</p>}
+      </section>
+    </>}
+  </section>;
+}
+
+function PackageTargets({pkg,level,busy,close,save}:{
+ key?:string;pkg:HomeworkPackage;level:SchoolLevel;busy:boolean;close:()=>void;save:(parts:HomeworkPart[])=>void
+}){
+ const [parts,setParts]=useState<HomeworkPart[]>([]);
+ const [original,setOriginal]=useState('');
+ const [count,setCount]=useState(0);
+ const [catalogs,setCatalogs]=useState<Record<string,AssignmentOptions>>({});
+ const [error,setError]=useState('');
+ useEffect(()=>{
+  const c=new AbortController();
+  async function load(){
+   const result=await post('teacher-school-package-targets',level,{operation:'READ',packageId:pkg.id},c.signal) as {parts:unknown[];target:unknown;studentCount:number};
+   const parsed=result.parts.map(parseHomeworkPart);
+   const target=parseAssignmentTarget(result.target);
+   const books=new Set(parsed.flatMap(x=>x.kind==='TEST'?[x.resourceId]:[]));
+   const options:Record<string,AssignmentOptions>={};
+   for(const resourceId of books){
+    const data=await post('teacher-school-assignment-options',level,{target,resourceId},c.signal);
+    options[resourceId]=parseAssignmentOptions(data,level,target,resourceId);
+   }
+   if(c.signal.aborted)return;
+   setCatalogs(options);setCount(result.studentCount);setOriginal(JSON.stringify(parsed));setParts(parsed);
+  }
+  void load().catch(()=>{if(!c.signal.aborted)setError('Hedefler alınamadı. Listeyi yenileyin.');});
+  return()=>c.abort();
+ },[pkg.id,level]);
+ function update(i:number,part:HomeworkPart){
+  setParts(prev=>prev.map((x,j)=>i===j?part:x));setError('');
+ }
+ const field='block border rounded p-2 w-full';
+ return <form className="rounded-lg border bg-white p-3 space-y-3 text-sm" onSubmit={e=>{
+  e.preventDefault();
+  try{
+   const next=parts.map(parseHomeworkPart);
+   const tests=next.flatMap(x=>x.kind==='TEST'?x.testSelections.map(t=>t.resourceTestId):[]);
+   if(tests.length!==new Set(tests).size){setError('Aynı testi iki parçada seçemezsiniz.');return;}
+   if(JSON.stringify(next)===original){setError('Önce bir hedefi değiştirin.');return;}
+   save(next);
+  }catch{setError('Sayfa aralıklarını, soru sayısını ve test seçimlerini kontrol edin.');}
+ }}>
+  <strong>Hedefleri düzenle</strong>
+  {count>0?<p>Değişiklikler paketin atandığı {count} öğrencinin tamamına uygulanacak.</p>:!error&&<p>Hedefler yükleniyor…</p>}
+  {parts.map((part,i)=><fieldset key={i} disabled={busy} className="border-t py-2">
+   <legend className="font-medium">{i+1}. {pkg.parts[i]?.label}</legend>
+   {part.kind==='PAGE'?<div className="grid grid-cols-2 gap-2">
+    <label>İlk sayfa<input className={field} type="number" required min={1} value={part.startPage||''} onChange={e=>update(i,{...part,startPage:Number(e.target.value)})}/></label>
+    <label>Son sayfa<input className={field} type="number" required min={part.startPage||1} value={part.endPage||''} onChange={e=>update(i,{...part,endPage:Number(e.target.value)})}/></label>
+   </div>:part.kind==='QUESTIONS'?<label>Soru sayısı<input className={field} required type="number" min={1} max={10000} value={part.amount||''} onChange={e=>update(i,{...part,amount:Number(e.target.value)})}/></label>:
+   part.kind==='TEST'?<div>
+    <p>{part.testSelections.length} test seçili</p>
+    <div className="max-h-52 overflow-auto">{catalogs[part.resourceId].tests.map(t=>{
+     const selected=part.testSelections.some(x=>x.resourceTestId===t.id);
+     return <label key={t.id} className="flex items-center gap-2 py-1">
+      <input type="checkbox" checked={selected} disabled={!selected&&part.testSelections.length>=100} onChange={()=>update(i,{...part,testSelections:selected?part.testSelections.filter(x=>x.resourceTestId!==t.id):[...part.testSelections,{resourceTestId:t.id,expectedRevision:t.revision}]})}/>
+      {t.topicName} · Test {t.number} · {t.questions} soru
+     </label>;
+    })}</div>
+    <button type="button" className="underline" onClick={()=>update(i,{...part,testSelections:[]})}>Seçimi temizle</button>
+   </div>:<span className="text-slate-500">Aynı kalacak</span>}
+  </fieldset>)}
+  {error&&<p role="alert" className="text-red-700">{error}</p>}
+  <div className="flex gap-2 flex-wrap">
+   <button type="button" className="border rounded p-2" disabled={busy} onClick={close}>Vazgeç</button>
+   <button className="bg-blue-900 rounded p-2 text-white disabled:opacity-50" disabled={busy||!count||original===JSON.stringify(parts)}>Tüm öğrenciler için kaydet</button>
+  </div>
+ </form>;
+}

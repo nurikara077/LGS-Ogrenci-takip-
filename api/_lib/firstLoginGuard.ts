@@ -1,5 +1,5 @@
 import {findMustChangePasswordByUserId} from './supabaseAuthRepository.js';
-import {sessionUserId} from './session.js';
+import {verifiedPortalSessionUserId} from './portalSession.js';
 
 type VercelRequest = {headers?: Record<string, string | string[] | undefined>};
 type VercelResponse = {
@@ -11,13 +11,13 @@ export async function requireCompletedPasswordChange(
   req: VercelRequest,
   res: VercelResponse,
 ): Promise<string | undefined> {
-  const userId = sessionUserId(req);
+  try {
+  const userId = await verifiedPortalSessionUserId(req);
   if (!userId) {
     res.status(401).json({success: false, error: 'Authenticated session required.'});
     return undefined;
   }
 
-  try {
     const mustChangePassword = await findMustChangePasswordByUserId(userId);
     if (mustChangePassword === null) {
       res.status(401).json({success: false, error: 'Authenticated user is not valid.'});

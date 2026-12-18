@@ -1,0 +1,51 @@
+import {isResourceOperation,parseResourceDetailInput,parseResourceDetail} from '../../src/utils/adminResourceManagement.js';
+import {createHmac} from 'node:crypto';
+import {hashPbkdf2Password} from './authCrypto.js';
+import {getSupabaseServerClient} from './supabase.js';
+import {requireSupabaseActor,SupabaseActorAuthenticationError} from './supabaseActor.js';
+import {schoolLevelForGrade,type SchoolLevel} from '../../src/utils/schoolLevelScope.js';
+import {parseAdminSchoolAccess,parseDirectoryInput,parseAdminDirectory,parseAdminMutation,parseAdminMutationResult} from '../../src/utils/adminSchoolManagement.js';
+const actions=['admin-school-management-access','admin-school-directory','admin-school-resource-detail','admin-school-mutate'] as const;
+type Action=typeof actions[number];
+export function isAdminSchoolAction(v:unknown):v is Action{return actions.some(x=>x===v);}
+export class AdminSchoolError extends Error{constructor(readonly status:400|403|409|502){super('Admin school operation failed.');}}
+export async function runAdminSchoolPreview(sessionId:string,level:SchoolLevel|null,action:Action,input:unknown){
+ const actor=await requireSupabaseActor(sessionId);
+ if(actor.role!=='ADMIN')throw new SupabaseActorAuthenticationError('Admin required.');
+ const common={o:actor.organizationId,a:actor.id};let rpc:string,args:Record<string,unknown>;
+ try{
+  if(action==='admin-school-management-access'){if(level!==null||input!==undefined)throw Error();rpc='education_admin_school_access';args=common;}
+  else{
+   if(!level)throw Error();
+   if(action==='admin-school-directory'){const kind=parseDirectoryInput(input).kind;rpc=kind==='STUDENTS'?'education_admin_school_student_directory':'education_admin_school_directory';args={...common,l:level,...(kind==='STUDENTS'?{}:{p_kind:kind})};}
+   else if(action==='admin-school-resource-detail'){rpc='education_admin_school_resource_detail';args={...common,l:level,p_resource:parseResourceDetailInput(input).resourceId};}
+   else{
+    const parsed=parseAdminMutation(input);
+    if(isResourceOperation(parsed.operation)){
+     if(parsed.operation==='CREATE_RESOURCE'&&schoolLevelForGrade(parsed.gradeLevel)!==level)throw Error();
+     if(parsed.operation==='IMPORT_RESOURCE_ROWS'&&parsed.rows.some(r=>r.operation==='CREATE_RESOURCE'&&schoolLevelForGrade(r.gradeLevel)!==level))throw Error();
+     rpc=parsed.operation==='IMPORT_RESOURCE_ROWS'?'education_admin_school_resource_import':'education_admin_school_resource_mutate';args={...common,l:level,p:parsed};
+    }else if(parsed.operation==='CREATE_TEACHER'||parsed.operation==='CREATE_STUDENT'){
+     const {temporaryPassword,...safe}=parsed;
+     const secret=process.env.AUTH_SESSION_SECRET;
+     if(!secret)throw new AdminSchoolError(502);
+     // Retry identity is stable, while credentials always use a fresh random PBKDF2 salt.
+     const credentialFingerprint=createHmac('sha256',secret).update(JSON.stringify([actor.organizationId,actor.id,parsed.requestId,temporaryPassword])).digest('hex');
+     rpc=parsed.operation==='CREATE_STUDENT'?'education_admin_school_student_mutate':'education_admin_school_record_mutate';args={...common,l:level,p:{...safe,passwordHash:hashPbkdf2Password(temporaryPassword),credentialFingerprint}};
+    }else if(parsed.operation==='UPDATE_STUDENT'||parsed.operation==='DEACTIVATE_STUDENT'){rpc='education_admin_school_student_mutate';args={...common,l:level,p:parsed};
+    }else if(parsed.operation==='DEACTIVATE_TEACHER'||parsed.operation==='CREATE_CLASS'||parsed.operation==='RENAME_CLASS'){
+     if((parsed.operation==='CREATE_CLASS'&&schoolLevelForGrade(parsed.gradeLevel)!==level)||(parsed.operation==='RENAME_CLASS'&&schoolLevelForGrade(parsed.expectedGradeLevel)!==level))throw Error();
+     rpc='education_admin_school_record_mutate';args={...common,l:level,p:parsed};
+    }else{rpc='education_admin_school_mutate';args={...common,l:level,p:parsed};}
+   }
+  }
+ }catch(e){if(e instanceof AdminSchoolError)throw e;throw new AdminSchoolError(400);}
+ const {data,error}=await getSupabaseServerClient().rpc(rpc,args);
+ if(error)throw new AdminSchoolError(error.code==='42501'?403:['PT409','23505'].includes(error.code)?409:['22023','22P02'].includes(error.code)?400:502);
+ try{
+  if(action==='admin-school-management-access')return parseAdminSchoolAccess(data);
+  if(!level)throw Error();
+  if(action==='admin-school-resource-detail')return parseResourceDetail(data,level,parseResourceDetailInput(input).resourceId);
+  return action==='admin-school-directory'?parseAdminDirectory(data,level,parseDirectoryInput(input).kind):parseAdminMutationResult(data,level,parseAdminMutation(input));
+ }catch{throw new AdminSchoolError(502);}
+}
