@@ -4,7 +4,7 @@ import {getExamSubjectKey} from './examResultSubjects.js';
 import type {SchoolLevel} from './schoolLevelScope.js';
 export const ANALYTICS_CAP=2000;
 export type ExamAnalyticsFilter={examType:ExamType;from:string;to:string;classId:string|null;privateOnly:boolean};
-export type ExamAnalyticsRow={studentId:string;name:string;classId:string|null;className:string|null;result:ExamResult};
+export type ExamAnalyticsRow={points?:Record<string,number>;revision?:string;studentId:string;name:string;classId:string|null;className:string|null;result:ExamResult};
 export type AnalyticsClass={id:string|null;name:string;studentCount:number};
 export type ExamAnalyticsSnapshot={educationLevel:SchoolLevel;filter:ExamAnalyticsFilter;classCount:number;classes:AnalyticsClass[];cohortCount:number;resultCount:number;invalidCount:number;rows:ExamAnalyticsRow[]};
 function fail():never{throw Error('Invalid exam analytics');}
@@ -40,7 +40,12 @@ export function parseExamAnalyticsSnapshot(v:unknown,level:SchoolLevel,filter:Ex
   if(classCount===classes.length&&!classes.some(c=>c.id===classId&&(classId===null||c.name===className)))return fail();
   const identity=JSON.stringify([name,classId,className]);if(pupils.has(studentId)&&pupils.get(studentId)!==identity)return fail();pupils.set(studentId,identity);ids.add(resultId);
   // Historic malformed score rows are excluded, never treated as zero.
-  try{const parsed=parseExamSnapshot({educationLevel:level,studentId,resultCount:1,results:[result]},level,studentId).results[0];rows.push({studentId,name,classId,className,result:parsed});}
+  try{const parsed=parseExamSnapshot({educationLevel:level,studentId,resultCount:1,results:[result]},level,studentId).results[0];const points:Record<string,number>={};
+   if(result.points!==undefined)for(const [k,v] of Object.entries(obj(result.points))){
+    if(!['LGS','TYT','SAY','EA','SÖZ','DİL'].includes(k)||typeof v!=='number'||!Number.isFinite(v)||v<0||v>500)throw Error();
+    points[k]=v;
+   }
+   rows.push({studentId,name,classId,className,result:parsed,...(typeof result.revision==='string'?{revision:result.revision,points}:{})});}
   catch{invalidCount++;}
  }
  if(pupils.size>cohortCount)return fail();
