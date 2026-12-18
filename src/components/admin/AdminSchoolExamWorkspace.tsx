@@ -17,6 +17,6 @@ export function AdminSchoolExamWorkspace({preferredLevel,onLevelChange}:{key?:st
   {levels===null&&<p role="status">Kademe yetkisi doğrulanıyor…</p>}
   {levels?.length===0&&!error&&<p>Aktif kademe yetkisi yok.</p>}
   {levels?.length>0&&<div className="flex flex-wrap gap-2 items-center"><label className="text-sm font-medium">Okul kademesi<select className="block rounded-lg border bg-white p-2 text-sm" value={level??''} onChange={e=>{const next=e.target.value as SchoolLevel;if(levels.includes(next)){setLevel(next);onLevelChange(next);setView('ANALYSIS');}}}>{levels.map(l=><option key={l} value={l}>{SCHOOL_LEVEL_LABELS[l]}</option>)}</select></label><div className="flex gap-2 self-end">{(['ANALYSIS','ENTRY'] as const).map(v=><button type="button" key={v} aria-pressed={view===v} onClick={()=>setView(v)} className={view===v?'rounded-lg bg-blue-900 text-white px-3 py-2 text-sm font-semibold':button}>{v==='ANALYSIS'?'Analiz ve rapor':'Sonuç girişi'}</button>)}</div></div>}
-  {level&&levels?.includes(level)&&(view==='ANALYSIS'?<SchoolExamReport key={level} level={level}/>:level==='HIGH_SCHOOL'?<AdminYksResultsSection/>:<AdminExamResultsView hideYks/>)}
+  {level&&levels?.includes(level)&&(view==='ANALYSIS'?<SchoolExamReport canCorrect key={level} level={level}/>:level==='HIGH_SCHOOL'?<AdminYksResultsSection/>:<AdminExamResultsView hideYks/>)}
  </section>;
 }
