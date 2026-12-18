@@ -18,6 +18,7 @@ type Props={key?:string;type:YksType;students:ExamStudent[];locked:boolean;onRea
 export function YksFileImportPanel({type,students,locked,onReadingChange,onInvalidate,onPreview}:Props){
  const [sheets,setSheets]=useState<YksImportSheet[]>([]),[selected,setSelected]=useState(0),[header,setHeader]=useState(0),[start,setStart]=useState(1),[end,setEnd]=useState(1);
  const [mapping,setMapping]=useState<YksColumnMapping>({}),[kind,setKind]=useState<'XLSX'|'PDF'|null>(null),[fileName,setFileName]=useState(''),[error,setError]=useState(''),[reading,setReading]=useState(false);
+ const [scan,setScan]=useState(false),[reviewed,setReviewed]=useState(false),[status,setStatus]=useState('');
  const epoch=useRef(0);
  useEffect(()=>()=>{epoch.current++;},[]);
  const invalidate=()=>{setError('');onInvalidate();};
@@ -25,14 +26,17 @@ export function YksFileImportPanel({type,students,locked,onReadingChange,onInval
   const h=format==='PDF'?0:suggestYksHeader(sheet,type);setHeader(h);setStart(h+1);setEnd(sheet.rows.length-1);setMapping(suggestYksMapping(sheet.rows[h]??[],type));
  };
  const load=async(file:File|undefined)=>{
-  if(!file)return;const ticket=++epoch.current;invalidate();setSheets([]);setFileName('');setKind(null);setReading(true);onReadingChange(true);
+  if(!file)return;const ticket=++epoch.current;setReviewed(false);setStatus('');invalidate();setSheets([]);setFileName('');setKind(null);setReading(true);onReadingChange(true);
   try{
    if(!file.size||file.size>YKS_MAX_FILE_BYTES)throw Error('Dosya boyutu 1 bayt–5 MB arasında olmalıdır.');
    const bytes=await file.arrayBuffer();if(bytes.byteLength!==file.size||bytes.byteLength>YKS_MAX_FILE_BYTES)throw Error('Dosya boyutu doğrulanamadı.');
    const format=file.name.toLowerCase().endsWith('.xlsx')?'XLSX':file.name.toLowerCase().endsWith('.pdf')?'PDF':null;
    if(!format)throw Error('XLSX veya PDF dosyası seçin.');
    if(format==='PDF'&&new TextDecoder().decode(bytes.slice(0,5))!=='%PDF-')throw Error('Geçerli PDF dosyası seçin.');
-   const result=format==='XLSX'?await readYksWorkbook(bytes):[readYksPdfPages(await extractExamPdfPagesInBrowser(bytes,{maxPages:20,maxItemsPerPage:8000}),type)];
+   if(scan&&format!=='PDF')throw Error('Tarama modu yalnızca PDF dosyaları içindir.');
+   const result=format==='XLSX'?await readYksWorkbook(bytes):[readYksPdfPages(scan?
+     await (await import('../../utils/yksScan')).readLocalScan(bytes,x=>{if(ticket===epoch.current)setStatus(x);},()=>ticket!==epoch.current):
+     await extractExamPdfPagesInBrowser(bytes,{maxPages:20,maxItemsPerPage:8000}),type)];
    if(epoch.current!==ticket)return;
    setSelected(0);setKind(format);setFileName(file.name);setSheets(result);configure(result[0],format);
   }catch(e){if(epoch.current===ticket)setError(e instanceof Error&&e.message?e.message:'Dosya okunamadı.');}
@@ -47,9 +51,10 @@ export function YksFileImportPanel({type,students,locked,onReadingChange,onInval
  };
  return <div className="space-y-3 rounded-lg border border-slate-200 bg-slate-50 p-3">
   <div className="flex flex-wrap justify-between items-start gap-2"><div><h3 className="text-sm font-semibold">Excel / PDF dosyasından sonuç al</h3><p className="text-xs text-slate-600">En fazla 5 MB ve işlem başına 100 öğrenci. Dosya cihazınızda okunur.</p></div><button className={btn} disabled={busy} type="button" onClick={()=>{setError('');void downloadTemplate(type).catch(()=>setError('Excel şablonu oluşturulamadı.'));}}>Excel şablonunu indir</button></div>
+  <label className="flex items-center gap-2 text-sm"><input type="checkbox" disabled={busy} checked={scan} onChange={e=>{setScan(e.target.checked);invalidate();setSheets([]);setReviewed(false);setStatus('');}}/>Taranmış PDF · Türkçe metin tanıma (en fazla 5 sayfa)</label>
   <label className="block text-sm font-medium">XLSX veya PDF seçin<input className={field} type="file" accept=".xlsx,.pdf" disabled={busy} onChange={e=>{const file=e.target.files?.[0];e.target.value='';void load(file);}}/></label>
-  <p className="text-xs text-slate-600">PDF: her sayfada aynı tek satırlı No, Ad Soyad ve testlerin doğru/yanlış başlıkları olmalı. Taranmış PDF ve özel çok satırlı PDF tabloları desteklenmez.</p>
-  {reading&&<p role="status" className="text-sm">Dosya okunuyor…</p>}
+  <p className="text-xs text-slate-600">PDF: her sayfada aynı tek satırlı No, Ad Soyad ve testlerin doğru/yanlış başlıkları olmalı. Tarama için dosyayı seçmeden önce metin tanımayı açın.</p>
+  {reading&&<p role="status" className="text-sm">{status||'Dosya okunuyor…'}</p>}
   {error&&<p role="alert" className="rounded bg-amber-50 p-2 text-sm text-amber-900">{error}</p>}
   {sheet&&<>
    <p className="text-sm font-medium break-all">{fileName} · {sheet.rows.length} tablo satırı</p>
@@ -64,8 +69,12 @@ export function YksFileImportPanel({type,students,locked,onReadingChange,onInval
     <div className="grid sm:grid-cols-2 gap-2">{columns.map(c=><label key={c.key} className="text-xs font-medium">{c.label}<select className={field} disabled={busy} value={mapping[c.key]??''} onChange={e=>{invalidate();setMapping(old=>({...old,[c.key]:e.target.value===''?null:Number(e.target.value)}));}}><option value="">Sütun seçilmedi</option>{Array.from({length:width},(_,i)=><option key={i} value={i}>{letter(i)} · {[sheet.rows[header-1]?.[i],sheet.rows[header]?.[i]].filter(Boolean).join(' / ').slice(0,95)||'Başlıksız'}</option>)}</select></label>)}</div>
     {type==='AYT'&&<p className="text-xs">Dosyada bulunmayan AYT testinde iki sütunu da seçilmemiş bırakabilirsiniz. Diğer türlerde tüm testler gerekli.</p>}
    </>}
-   <div className="overflow-x-auto max-h-48 rounded border bg-white"><table className="min-w-max text-xs text-left"><thead><tr><th className="border p-2">Satır</th>{columns.map(c=><th key={c.key} className="border p-2">{c.label}</th>)}</tr></thead><tbody>{sheet.rows.slice(Math.max(header+1,start),Math.max(header+1,start)+Math.min(5,Math.max(0,end-start+1))).map((r,i)=><tr key={i}><td className="border p-2">{Math.max(header+1,start)+i+1}</td>{columns.map(c=>{const index=mapping[c.key];const value=index==null?'':r[index];return <td key={c.key} className="border p-2">{value===null?'Desteklenmiyor':value??''}</td>;})}</tr>)}</tbody></table></div>
-   <button className={btn} type="button" disabled={busy||!validYksMapping(mapping,type,width)} onClick={preview}>Dosyadaki öğrencileri kontrol et</button>
+   <div className="overflow-x-auto max-h-48 rounded border bg-white"><table className="min-w-max text-xs text-left"><thead><tr><th className="border p-2">Satır</th>{columns.map(c=><th key={c.key} className="border p-2">{c.label}</th>)}</tr></thead><tbody>{sheet.rows.slice(Math.max(header+1,start),Math.max(header+1,start)+Math.min(scan?100:5,Math.max(0,end-start+1))).map((r,i)=><tr key={i}><td className="border p-2">{Math.max(header+1,start)+i+1}</td>{columns.map(c=>{const index=mapping[c.key];const value=index==null?'':r[index];return <td key={c.key} className="border p-2">{scan&&index!=null?<input aria-label={String(i+1)+'. öğrenci '+c.label} className={'border rounded p-1 '+(c.key==='name'?'w-44':'w-20')} disabled={busy} value={value??''} onChange={e=>{
+     const next=e.target.value;invalidate();setReviewed(false);
+     setSheets([{...sheet,rows:sheet.rows.map((row,n)=>n===start+i?row.map((cell,j)=>j===index?next:cell):row)}]);
+   }}/>:value===null?'Desteklenmiyor':value??''}</td>;})}</tr>)}</tbody></table></div>
+   {scan&&<label className="flex items-center gap-2 text-sm text-amber-900"><input type="checkbox" disabled={busy} checked={reviewed} onChange={e=>{invalidate();setReviewed(e.target.checked);}}/>Satır sayısını, isimleri ve tüm doğru/yanlış değerlerini orijinal belgeyle karşılaştırdım.</label>}
+   <button className={btn} type="button" disabled={busy||(scan&&!reviewed)||!validYksMapping(mapping,type,width)} onClick={preview}>Dosyadaki öğrencileri kontrol et</button>
   </>}
  </div>;
 }
