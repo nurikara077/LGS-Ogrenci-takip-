@@ -91,3 +91,17 @@ export function summarizeComparison(rows:ComparisonRow[]){
 export function individualExamGroups(results:ExamResult[]){
  return compareGroups(results.map(result=>({studentId:'self',name:'',classId:null,className:null,result})));
 }
+
+/** Within one comparable group, rank only unique pupils in one sitting. */
+export function rankSitting(rows:ComparisonRow[]){
+ const counts=new Map<string,number>();
+ for(const row of rows)counts.set(row.studentId,(counts.get(row.studentId)??0)+1);
+ const units=(r:ComparisonRow)=>r.metrics.scores.reduce((n,x)=>n+x.correct*(r.result.examType==='LGS'?3:4)-x.incorrect,0);
+ const unique=rows.filter(r=>counts.get(r.studentId)===1)
+  .sort((a,b)=>units(b)-units(a)||a.name.localeCompare(b.name,'tr'));
+ let rank=0;
+ return unique.map((row,index)=>{
+  if(index===0||units(row)!==units(unique[index-1]))rank=index+1;
+  return {row,rank,net:rounded(row.metrics.net),rate:rounded(100*row.metrics.net/row.metrics.questions)};
+ });
+}
