@@ -1,5 +1,5 @@
 DO $test$
-DECLARE o text:='edu-analytics-'||gen_random_uuid(); a text:=o||'-admin'; limited text:=o||'-limited'; t text:=o||'-teacher'; m public.education_level:='MIDDLE_SCHOOL'; h public.education_level:='HIGH_SCHOOL';
+DECLARE edit jsonb; o text:='edu-analytics-'||gen_random_uuid(); a text:=o||'-admin'; limited text:=o||'-limited'; t text:=o||'-teacher'; m public.education_level:='MIDDLE_SCHOOL'; h public.education_level:='HIGH_SCHOOL';
  cm text:=o||'-8A'; ch text:=o||'-9A'; other text:=o||'-9B'; sm text:=o||'-subject-m'; sh text:=o||'-subject-h'; tm text:=o||'-tm'; th text:=o||'-th';
  p1 text:=o||'-p1'; p2 text:=o||'-p2'; pm text:=o||'-pm'; u1 text:=o||'-u1'; u2 text:=o||'-u2'; um text:=o||'-um'; imp uuid:=gen_random_uuid(); j jsonb; p jsonb;
 BEGIN
@@ -26,6 +26,12 @@ BEGIN
   IF j->>'cohortCount'<>'2' OR j->>'classCount'<>'2' OR j->>'resultCount'<>'2' OR jsonb_array_length(j->'rows')<>2 THEN RAISE EXCEPTION 'Admin report mismatch %',j; END IF;
   j:=public.education_school_exam_analytics(o,t,h,p);
   IF j->>'cohortCount'<>'1' OR j->>'resultCount'<>'1' OR j->'rows'->0->>'studentId'<>p1 OR j->'rows'->0->'result'->'scores'->0->>'questionCount'<>'40' THEN RAISE EXCEPTION 'Teacher scope mismatch %',j;END IF;
+  edit:=jsonb_build_object('id',j#>>'{rows,0,result,id}','studentId',p1,'revision',j#>>'{rows,0,result,revision}','expected','{}'::jsonb,'points','{"SAY":415.12345,"EA":400}'::jsonb);
+  BEGIN PERFORM public.education_save_exam_points(o,t,h,edit);RAISE EXCEPTION 'teacher edited';EXCEPTION WHEN insufficient_privilege THEN NULL;END;
+  BEGIN PERFORM public.education_save_exam_points(o,a,h,jsonb_set(edit,'{points,SAY}','501'));RAISE EXCEPTION 'invalid';EXCEPTION WHEN invalid_parameter_value THEN NULL;END;
+  PERFORM public.education_save_exam_points(o,a,h,edit);
+  BEGIN PERFORM public.education_save_exam_points(o,a,h,edit);RAISE EXCEPTION 'stale';EXCEPTION WHEN SQLSTATE 'PT409' THEN NULL;END;
+  IF public.education_school_exam_analytics(o,t,h,p)#>>'{rows,0,result,points,SAY}' IS DISTINCT FROM '415.12345' THEN RAISE EXCEPTION 'missing score'; END IF;
   BEGIN PERFORM public.education_school_exam_analytics(o,t,h,p||jsonb_build_object('classId',other));RAISE EXCEPTION 'Unassigned class accepted';EXCEPTION WHEN insufficient_privilege THEN NULL; END;
   BEGIN PERFORM public.education_school_exam_analytics(o,limited,h,p);RAISE EXCEPTION 'Limited admin accepted';EXCEPTION WHEN insufficient_privilege THEN NULL; END;
   BEGIN PERFORM public.education_school_exam_analytics(o,u1,h,p);RAISE EXCEPTION 'Student peer report accepted';EXCEPTION WHEN insufficient_privilege THEN NULL; END;
