@@ -85,3 +85,10 @@ describe('YKS text PDF import',()=>{
   expect(()=>parseYksMappedRows(missing,0,1,mapping,'AYT',students)).toThrow();
  });
 });
+
+it('accepts centred two-row subject headers and rejects reversed marks',()=>{
+ const top=[item('No',10,700,15),item('Ad Soyad',70,700,46),item('Matematik',320,700,60)];
+ const page=(a:string,b:string)=>({items:[...top,item(a,290,685,12),item(b,420,685,12),...row('001','Ali Kaya','20','4',660)]});
+ expect(readYksPdfPages([page('D','Y')],'AYT').rows[1].slice(0,4)).toEqual(['001','Ali Kaya','20','4']);
+ expect(()=>readYksPdfPages([page('Y','D')],'AYT')).toThrow();
+});
