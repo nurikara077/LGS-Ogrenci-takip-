@@ -166,15 +166,43 @@ function pdfDataCells(line:PdfLine,columns:PdfColumn[],type:YksType):YksImportCe
  }
  return yksColumns(type).map(f=>{const index=columns.findIndex(c=>c.key===f.key);return index<0?'':cells[index].join(' ');});
 }
-/** Only explicit complete single-line table headers, repeated on each page. No OCR or guessed column order. */
+// A publisher may print one subject heading centred over each explicit D/Y pair.
+function groupedHeader(top:PdfLine,bottom:PdfLine,type:YksType):PdfColumn[]|null{
+ const marks=bottom.items;
+ if(!marks.length||marks.length%2||marks.some((x,i)=>!(i%2?['y','yanlis']:['d','dogru']).includes(norm(x.text))))return null;
+ const identity=top.items.filter(x=>x.x+x.width<marks[0].x);
+ const fields=yksColumns(type);
+ let prefix:typeof identity=[];
+ const groups:string[]=[];
+ for(let i=0;i<marks.length;i+=2){
+  const low=i===0?-Infinity:(marks[i-1].x+marks[i-1].width+marks[i].x)/2;
+  const high=i+2===marks.length?Infinity:(marks[i+1].x+marks[i+1].width+marks[i+2].x)/2;
+  const items=top.items.filter(x=>x.x+x.width/2>low&&x.x+x.width/2<=high);
+  const split=i?0:identity.length;
+  if(!i)prefix=items.slice(0,split);
+  const subject=items.slice(split);
+  if(!subject.length)return null;
+  const center=(subject[0].x+subject[subject.length-1].x+subject[subject.length-1].width)/2;
+  if(center<marks[i].x||center>marks[i+1].x+marks[i+1].width)return null;
+  const label=subject.map(x=>x.text.trim()).join(' ');
+  if(!fields.some(c=>matchesHeader(label+' D',c)))return null;
+  groups.push(label);
+ }
+ return pdfHeader({y:bottom.y,items:[...prefix,...marks.map((m,i)=>({...m,text:groups[Math.floor(i/2)]+' '+m.text}))]},type);
+}
 export function readYksPdfPages(pages:ExamPdfPage[],type:YksType):YksImportSheet{
  if(!pages.length||pages.length>20)throw Error('PDF sayfa sınırı 20.');
  const fields=yksColumns(type),rows:YksImportCell[][]=[fields.map(f=>f.label)];let signature:string|null=null;
  for(const [pi,page] of pages.entries()){
   if(!page.items.length||page.items.length>8000)throw Error('PDF sayfa '+(pi+1)+': okunabilir metin tablosu bulunamadı veya sayfa çok büyük.');
   const lines=pdfLines(page);let columns:PdfColumn[]|null=null;
-  for(const line of lines){
-   const header=pdfHeader(line,type);
+  for(let idx=0;idx<lines.length;idx++){
+   const line=lines[idx];
+   let header=pdfHeader(line,type);
+   if(!header&&idx+1<lines.length){
+    header=groupedHeader(line,lines[idx+1],type);
+    if(header)idx++;
+   }
    if(header){const key=header.map(c=>c.key).join('|');if(signature!==null&&signature!==key)throw Error('PDF sayfalarında sütun düzeni değişiyor.');signature=key;columns=header;continue;}
    if(!columns){if(line.items.length>1&&/^\d{1,12}$/.test(line.items[0].text.trim()))throw Error('PDF sayfa '+(pi+1)+': başlıktan önce öğrenci satırı bulundu.');continue;}
    const text=line.items.map(i=>i.text.trim()).join(' ');
@@ -182,7 +210,7 @@ export function readYksPdfPages(pages:ExamPdfPage[],type:YksType):YksImportSheet
    try{rows.push(pdfDataCells(line,columns,type));}catch(e){throw Error('PDF sayfa '+(pi+1)+': '+(e instanceof Error?e.message:'Sütunlar okunamadı.'));}
    if(rows.length>YKS_MAX_BATCH+1)throw Error('PDF dosyasında en fazla 100 öğrenci satırı olabilir.');
   }
-  if(!columns)throw Error('PDF sayfa '+(pi+1)+': seçilen sınav türüne ait tek satırlı No, Ad Soyad ve doğru/yanlış başlıkları bulunamadı. Taranmış PDF ve özel çok satırlı şablonlar desteklenmez.');
+  if(!columns)throw Error('PDF sayfa '+(pi+1)+': seçilen sınav türüne ait No, Ad Soyad ve doğru/yanlış sütunları eşleştirilemedi. Tek satırlı veya ders altında D/Y çiftli başlık kullanın.');
  }
  if(rows.length<2)throw Error('PDF tablosunda öğrenci satırı bulunamadı.');
  return {name:'PDF tablosu',rows};
