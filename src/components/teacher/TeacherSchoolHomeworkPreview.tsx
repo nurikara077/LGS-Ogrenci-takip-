@@ -37,17 +37,17 @@ export async function approveSchoolHomework(level:SchoolLevel,input:ApprovalInpu
   return parseHomeworkMutation(await post('teacher-school-homework-approval',level,payload,signal),level,payload.taskId,payload.approved?'VERIFIED':'PENDING');
 }
 
-export function TeacherSchoolHomeworkPreview({level,onBusy}:{key?:SchoolLevel;level:SchoolLevel;onBusy:(busy:boolean)=>void}){
+export function TeacherSchoolHomeworkPreview({level,onBusy,initialView='ALL'}:{initialView?:Filter|'CREATE';key?:SchoolLevel;level:SchoolLevel;onBusy:(busy:boolean)=>void}){
   const [snapshot,setSnapshot]=useState<HomeworkSnapshot|null>(null);
   const [revision,setRevision]=useState(0);
   const [failed,setFailed]=useState(false);
   const [busy,setBusy]=useState(false);
   const pendingWrite=useRef<AbortController|null>(null);
   const [notice,setNotice]=useState<{error:boolean;text:string}|null>(null);
-  const [filter,setFilter]=useState<Filter>('ALL');
+  const [filter,setFilter]=useState<Filter>(initialView==='CREATE'?'ALL':initialView);
   const [search,setSearch]=useState('');
   const [formOpen,setFormOpen]=useState(false);
-  const [advancedOpen,setAdvancedOpen]=useState(false);
+  const [advancedOpen,setAdvancedOpen]=useState(initialView==='CREATE');
  const [packageOpen,setPackageOpen]=useState(false);
   const [edit,setEdit]=useState<{row:string;operation:'EDIT'|'DELETE'|'TARGETS';oldTitle:string;oldStart:string;oldDue:string;title:string;taskDate:string;dueDate:string}|null>(null);
   const [managementId,setManagementId]=useState<string|null>(null);
