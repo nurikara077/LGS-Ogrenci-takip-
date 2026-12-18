@@ -53,7 +53,7 @@ export function YksFileImportPanel({type,students,locked,onReadingChange,onInval
   <div className="flex flex-wrap justify-between items-start gap-2"><div><h3 className="text-sm font-semibold">Excel / PDF dosyasından sonuç al</h3><p className="text-xs text-slate-600">En fazla 5 MB ve işlem başına 100 öğrenci. Dosya cihazınızda okunur.</p></div><button className={btn} disabled={busy} type="button" onClick={()=>{setError('');void downloadTemplate(type).catch(()=>setError('Excel şablonu oluşturulamadı.'));}}>Excel şablonunu indir</button></div>
   <label className="flex items-center gap-2 text-sm"><input type="checkbox" disabled={busy} checked={scan} onChange={e=>{setScan(e.target.checked);invalidate();setSheets([]);setReviewed(false);setStatus('');}}/>Taranmış PDF · Türkçe metin tanıma (en fazla 5 sayfa)</label>
   <label className="block text-sm font-medium">XLSX veya PDF seçin<input className={field} type="file" accept=".xlsx,.pdf" disabled={busy} onChange={e=>{const file=e.target.files?.[0];e.target.value='';void load(file);}}/></label>
-  <p className="text-xs text-slate-600">PDF: her sayfada aynı tek satırlı No, Ad Soyad ve testlerin doğru/yanlış başlıkları olmalı. Tarama için dosyayı seçmeden önce metin tanımayı açın.</p>
+  <p className="text-xs text-slate-600">PDF: Her sayfada No ve Ad Soyad sütunlarıyla birlikte tek satırlı test başlıkları veya ders adlarının altında D/Y çiftleri olmalı. Tarama için dosyayı seçmeden önce metin tanımayı açın.</p>
   {reading&&<p role="status" className="text-sm">{status||'Dosya okunuyor…'}</p>}
   {error&&<p role="alert" className="rounded bg-amber-50 p-2 text-sm text-amber-900">{error}</p>}
   {sheet&&<>
