@@ -29,7 +29,10 @@ export async function fetchTeacherPortalPreview(level: SchoolLevel | null, signa
 
 /** Separate staging UI: no legacy collections, caches or detail routes. Homework writes use scoped RPCs. */
 export function TeacherSchoolPortalPreview() {
-  const {currentUser} = useApp();
+  const {currentUser,logout} = useApp();
+  // Navigation only. The server validates access before any saved choice is used.
+  const storageKey = 'lgs-navigation:teacher-level:' + currentUser.id;
+  const [choosing,setChoosing] = useState(false);
   const [request,setRequest] = useState<{level:SchoolLevel|null; revision:number}>({level:null,revision:0});
   const [snapshot,setSnapshot] = useState<TeacherPortalSnapshot|null>(null);
   const [failed,setFailed] = useState(false);
@@ -40,6 +43,7 @@ export function TeacherSchoolPortalPreview() {
   const [homeworkBusy,setHomeworkBusy] = useState(false);
   const [notificationsOpen,setNotificationsOpen] = useState(false);
   const load = useCallback((level:SchoolLevel|null, resetNavigation:boolean) => {
+    setChoosing(false);
     setSnapshot(null);
     setFailed(false);
     if (resetNavigation) {setNotificationsOpen(false);setView('dashboard');setReportStudent(null);setQuery('');window.scrollTo({top:0,left:0});}
@@ -48,12 +52,35 @@ export function TeacherSchoolPortalPreview() {
   useEffect(() => {
     const controller = new AbortController();
     void fetchTeacherPortalPreview(request.level,controller.signal).then(result => {
-      if (!controller.signal.aborted) {setVerifiedLevels(result.access.allowedLevels);setSnapshot(result);}
+      if (controller.signal.aborted) return;
+      const levels = result.access.allowedLevels;
+      setVerifiedLevels(levels);
+      if (request.level === null && levels.length > 1) {
+        let saved: SchoolLevel | undefined;
+        try {
+          const value = request.revision === 0 ? sessionStorage.getItem(storageKey) : null;
+          saved = levels.find(level => level === value);
+        } catch { /* Ask again when session storage is unavailable. */ }
+        if (!saved) {
+          setSnapshot(null);
+          setChoosing(true);
+          return;
+        }
+        if (saved !== result.educationLevel) {
+          load(saved,true);
+          return;
+        }
+      }
+      try {
+        if (levels.length > 1 && request.level) sessionStorage.setItem(storageKey,request.level);
+        else if (levels.length < 2) sessionStorage.removeItem(storageKey);
+      } catch { /* The active selection still works in memory. */ }
+      setSnapshot(result);
     }).catch(() => {
       if (!controller.signal.aborted) {setSnapshot(null);setVerifiedLevels([]);setFailed(true);}
     });
     return () => controller.abort();
-  }, [request]);
+  }, [request,storageKey,load]);
   // Each refresh revalidates current assignments. Clear rows before querying;
   // a failed or revoked level never leaves an old list on screen.
   useEffect(() => {
@@ -69,6 +96,29 @@ export function TeacherSchoolPortalPreview() {
     if (homeworkBusy || !snapshot?.access.allowedLevels.includes(level) || level === selectedLevel) return;
     load(level,true);
   };
+  if (choosing) return (
+    <main className="min-h-screen bg-slate-50 flex items-center justify-center p-5">
+      <section aria-labelledby="level-title" className="w-full max-w-2xl text-center">
+        <p className="text-sm font-bold tracking-wide text-blue-800">Tarhan360 · Öğretmen Portalı</p>
+        <h1 id="level-title" className="mt-4 text-2xl font-bold text-slate-900 sm:text-3xl">Hangi kademeyle devam etmek istersiniz?</h1>
+        <p className="mt-2 text-slate-600">{currentUser.fullName}</p>
+        <div className="grid gap-4 sm:grid-cols-2 my-7">
+          {verifiedLevels.map(level=>{
+            const middle=level==='MIDDLE_SCHOOL';
+            const Icon=middle?BookOpen:GraduationCap;
+            return <button type="button" key={level} onClick={()=>load(level,true)}
+              className={'flex items-center gap-4 rounded-2xl p-6 text-left text-white shadow-md hover:brightness-110 focus-visible:outline-offset-4 '+(middle?'bg-blue-950':'bg-teal-800')}>
+              <Icon size={32} aria-hidden="true"/>
+              <span className="flex-1"><span className="block text-xl font-bold">{middle?'Ortaokul':'Lise'}</span>
+              <span className="text-sm">{middle?'5–8. sınıflar':'9–12. sınıflar'}</span></span>
+              <ArrowRight aria-hidden="true"/>
+            </button>;
+          })}
+        </div>
+        <button type="button" className="text-sm font-semibold text-slate-700 underline" onClick={()=>void logout()}>Çıkış yap</button>
+      </section>
+    </main>
+  );
   const today=getLocalToday();
   const lower=query.trim().toLocaleLowerCase('tr-TR');
   const students=snapshot?.students.filter(s => `${s.name} ${s.className ?? ''}`.toLocaleLowerCase('tr-TR').includes(lower)) ?? [];
