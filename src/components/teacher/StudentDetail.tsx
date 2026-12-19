@@ -353,8 +353,10 @@ export const StudentDetail: React.FC<StudentDetailProps> = ({
       </div>
 
       {currentUser.role === 'TEACHER' && currentTeacherProfile && (
-        <PriorWorkForm key={student.id} studentId={student.id} teacherId={currentTeacherProfile.id}
-          books={resources.filter(book => myStudentResources.some(link => link.resourceId === book.id))} />
+        <div key={student.id}>
+          <PriorWorkForm studentId={student.id} teacherId={currentTeacherProfile.id}
+            books={resources.filter(book => myStudentResources.some(link => link.resourceId === book.id))} />
+        </div>
       )}
 
       {/* Tabs Navigation */}
