@@ -48,6 +48,8 @@ describe('student dashboard application routing', () => {
     state.value = {
       currentUser: {id: 'student-user', fullName: 'Deniz Öğrenci', role: 'STUDENT'},
       isAuthenticated: true,
+      legacyPortalOpen: true,
+      educationPortal: {status: {kind: 'idle'}},
       isRestoringSession: false,
       hasSessionPreview: false,
       syncStatus: 'ONLINE_SYNCED',

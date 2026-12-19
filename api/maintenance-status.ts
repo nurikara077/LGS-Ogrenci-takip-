@@ -1,4 +1,5 @@
 import {requireCompletedPasswordChange} from './_lib/firstLoginGuard.js';
+import {requireMiddleSchoolPortalAccess} from './_lib/middleSchoolPortalAccess.js';
 import {
   requireSupabaseAdminActor,
   SupabaseActorAuthenticationError,
@@ -23,7 +24,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   }
 
   const sessionUserId = await requireCompletedPasswordChange(req, res);
-  if (!sessionUserId) return;
+  if (!sessionUserId || !await requireMiddleSchoolPortalAccess(req, res, sessionUserId)) return;
 
   try {
     await requireSupabaseAdminActor(sessionUserId);

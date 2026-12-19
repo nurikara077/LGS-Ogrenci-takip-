@@ -15,6 +15,7 @@ import {
   Database,
   BarChart3,
   ClipboardList,
+  ShieldCheck,
 } from 'lucide-react';
 import { DatabaseStatusModal } from '../common/DatabaseStatusModal';
 import { HomeTileGrid } from '../common/HomeTileGrid';
@@ -24,9 +25,10 @@ import {useExamResultsFeatureStatus} from '../../hooks/useExamResultsFeatureStat
 interface InstituteDashboardProps {
   onSelectClass: (classId: string) => void;
   onNavigateTab: (tab: string) => void;
+  onManageEducationAccess?: () => void;
 }
 
-export const InstituteDashboard: React.FC<InstituteDashboardProps> = ({ onSelectClass, onNavigateTab }) => {
+export const InstituteDashboard: React.FC<InstituteDashboardProps> = ({ onSelectClass, onNavigateTab, onManageEducationAccess }) => {
   const { 
     currentUser, 
     organizations, 
@@ -58,12 +60,16 @@ export const InstituteDashboard: React.FC<InstituteDashboardProps> = ({ onSelect
     <div className="admin-overview tarhan-home-page-only space-y-6">
       <HomeTileGrid
         subtitle={`${currentOrg?.name || 'Akademik Yönetim'} · Hoş geldiniz, ${currentUser.fullName.split(' ')[0]}`}
-        onNavigate={onNavigateTab}
+        onNavigate={tab => {
+          if (tab === 'admin-education-access') onManageEducationAccess?.();
+          else onNavigateTab(tab);
+        }}
         items={[
           {tab:'admin-classes',title:'Sınıflar',detail:`${institutionClasses.length} sınıf`,description:'Şubeleri ve sınıf bilgilerini yönetin.',Icon:Building2},
           {tab:'admin-students',title:'Öğrenciler',detail:`${institutionStudents.length} öğrenci`,description:'Öğrenci kayıtlarına ve profillerine ulaşın.',Icon:Users},
           ...(examResultsEnabled === true ? [{tab:'admin-exam-results',title:'Deneme Sonuçları',description:'PDF yükleyin ve ders sonuçlarını kaydedin.',Icon:ClipboardList}] : []),
           {tab:'admin-teachers',title:'Öğretmenler',detail:`${institutionTeacherCount} öğretmen`,description:'Branş ve öğretmen atamalarını yönetin.',Icon:GraduationCap},
+          ...(onManageEducationAccess ? [{tab:'admin-education-access',title:'Kademe Yetkileri',description:'Kurum hesaplarının ortaokul ve lise erişimini düzenleyin.',Icon:ShieldCheck}] : []),
           {tab:'admin-resources',title:'Kaynaklar',description:'Kitap ve kaynak atamalarını yönetin.',Icon:BookOpen},
           {tab:'admin-tasks',title:'Ödev Takibi',description:'Ödevleri ve onayları inceleyin.',Icon:CheckCircle2},
           {tab:'admin-student-memberships',title:'Katılım Tarihleri',description:'Kanıtlı sınıf başlangıç tarihlerini doğrulayın.',Icon:AlertTriangle},

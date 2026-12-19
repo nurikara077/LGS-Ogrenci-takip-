@@ -7,6 +7,8 @@ import {
 import { getLocalToday } from '../../utils/dateUtils';
 import {filterTeacherReportData, getTeacherReportStudentSummary} from '../../utils/teacherReportFilters';
 import {excludedMetricTaskIds, isStudyRecordIncludedInMetrics, isTaskIncludedInMetrics} from '../../utils/taskMetricEligibility';
+import {getTestHomeworkMetrics, legacyQuestionMetrics} from '../../utils/testHomeworkMetrics';
+import type {DailyTask, StudyRecord} from '../../types';
 
 interface TeacherReportsProps {
   onSelectStudent: (studentId: string) => void;
@@ -50,8 +52,11 @@ export const TeacherReports: React.FC<TeacherReportsProps> = ({ onSelectStudent 
     today,
   });
 
-  const totalPlannedQuestions = filteredTasks.reduce((s, t) => s + (t.targetQuestionCount || 0), 0);
-  const totalActualQuestions = filteredStudyRecords.reduce((s, r) => s + r.actualQuestionCount, 0);
+  const legacy = legacyQuestionMetrics<DailyTask, StudyRecord>(
+    filteredTasks as DailyTask[], filteredStudyRecords as StudyRecord[], visibleTasks);
+  const testMetrics = getTestHomeworkMetrics(filteredTasks as DailyTask[], filteredStudyRecords as StudyRecord[]);
+  const totalPlannedQuestions = legacy.tasks.reduce((s, t) => s + (t.targetQuestionCount || 0), 0);
+  const totalActualQuestions = legacy.records.reduce((s, r) => s + r.actualQuestionCount, 0);
   const overallQuestionRate = totalPlannedQuestions > 0
     ? Math.round((totalActualQuestions / totalPlannedQuestions) * 100)
     : 0;
@@ -75,6 +80,12 @@ export const TeacherReports: React.FC<TeacherReportsProps> = ({ onSelectStudent 
 
   return (
     <div className="space-y-6">
+      {testMetrics.assignments > 0 && <section className="space-y-1 rounded-xl border bg-white p-4">
+        <h2 className="font-semibold">Test ödevi performansı</h2>
+        <p>{testMetrics.completed}/{testMetrics.total} test teslim edildi · {testMetrics.verifiedAssignments}/{testMetrics.assignments} ödev onaylandı</p>
+        <p>Çalışma tarihi aralığında {testMetrics.questions} soru · {testMetrics.repeats} tekrar
+          {testMetrics.accuracy == null ? '' : ` · %${testMetrics.accuracy} ölçülen başarı`}</p>
+      </section>}
       {/* Header & Controls */}
       <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
@@ -233,7 +244,7 @@ export const TeacherReports: React.FC<TeacherReportsProps> = ({ onSelectStudent 
           <div className="divide-y divide-slate-100">
             {filteredStudents.map((student) => {
               const user = users.find((u) => u.id === student.userId);
-              const summary = getTeacherReportStudentSummary(student.id, filteredTasks, filteredStudyRecords);
+              const summary = getTeacherReportStudentSummary(student.id, legacy.tasks, legacy.records);
 
               return (
                 <div

@@ -29,6 +29,8 @@ import { getLocalToday } from '../../utils/dateUtils';
 import {studentMatrixSummary} from '../../utils/studentMatrixSummary';
 import {resolveResourcePageRange} from '../../utils/resourcePageRange';
 import {excludedMetricTaskIds, isStudyRecordIncludedInMetrics, isTaskIncludedInMetrics} from '../../utils/taskMetricEligibility';
+import {TestHomeworkProgress} from '../common/TestHomeworkProgress';
+import {getSchoolYearQuestionTotals} from '../../utils/testHomeworkMetrics';
 import {canTeacherAssignResourceToStudent, createTeacherLibraryAccess} from '../../utils/teacherLibraryVisibility';
 import {TaskApprovalSwitch} from '../common/TaskApprovalSwitch';
 import {ExamResultsPanel} from '../common/ExamResultsPanel';
@@ -146,6 +148,9 @@ export const StudentDetail: React.FC<StudentDetailProps> = ({
   const myRecords = studyRecords.filter((r) =>
     r.studentId === student.id && isStudyRecordIncludedInMetrics(r, excludedTaskIds),
   );
+  const visibleTaskIds = new Set(myTasks.map((task) => task.id));
+  const schoolYear = getSchoolYearQuestionTotals(myTasks, myRecords.filter((record) =>
+    currentUser.role !== 'TEACHER' || !record.dailyTaskId || visibleTaskIds.has(record.dailyTaskId)), getLocalToday());
 
   // Assigned resources (Teacher sees only authorized resources)
   const myStudentResources = activeStudentBooks(studentResources, resources, student.id).filter(
@@ -246,6 +251,12 @@ export const StudentDetail: React.FC<StudentDetailProps> = ({
           </div>
         </div>
       </div>
+
+      <section className="rounded-2xl border border-slate-200 bg-white p-5">
+        <h2 className="text-sm font-semibold text-slate-700">Okul yılı başından beri çözülen soru</h2>
+        <p className="mt-1 text-2xl font-bold text-slate-900">{schoolYear.total} soru</p>
+        <p className="text-sm text-slate-600">{schoolYear.academicYear} · 1 Eylül’den bugüne</p>
+      </section>
 
       {/* KPI Comparison Summary Cards */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
@@ -474,6 +485,7 @@ export const StudentDetail: React.FC<StudentDetailProps> = ({
 
                   <div className="mt-3">
                     <h4 className="font-semibold text-slate-800 text-sm">{resource ? getResourceDisplayName(resource) : 'Ödev Görevi'}</h4>
+                    <TestHomeworkProgress task={task} />
                     {task.startPage && task.endPage && (
                       <div className="text-xs text-slate-500 mt-0.5">
                         Sayfa: <span className="font-semibold text-slate-700">{task.startPage} - {task.endPage}</span>

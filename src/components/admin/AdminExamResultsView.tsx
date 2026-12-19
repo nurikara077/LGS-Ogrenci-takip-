@@ -66,8 +66,8 @@ async function sha256Hex(bytes: ArrayBuffer): Promise<string> {
 import {adminSchoolRequest,parseAdminDirectory} from '../../utils/adminSchoolManagement';
 
 type ExamStudent={id:string;name:string};
-export const AdminExamResultsView: React.FC<{hideYks?:boolean}> = ({hideYks=false}) => {
-  if(!hideYks)return <ExamEntry hideYks={false}/>;
+export const AdminExamResultsView: React.FC<{hideYks?:boolean;scopedStudents?:boolean}> = ({hideYks=false,scopedStudents=false}) => {
+  if(!hideYks)return <ExamEntry scopedStudents={scopedStudents} hideYks={false}/>;
   return <MiddleSchoolEntry/>;
 };
 
@@ -94,7 +94,7 @@ function MiddleSchoolEntry(){
   return <ExamEntry hideYks roster={roster}/>;
 }
 
-const ExamEntry:React.FC<{hideYks:boolean;roster?:ExamStudent[]}>=({hideYks,roster})=>{
+const ExamEntry:React.FC<{hideYks:boolean;roster?:ExamStudent[];scopedStudents?:boolean}>=({hideYks,roster,scopedStudents=false})=>{
   const {currentUser, studentProfiles, users} = useApp();
   const [title, setTitle] = useState('');
   const [examDate, setExamDate] = useState('');
@@ -132,11 +132,12 @@ const ExamEntry:React.FC<{hideYks:boolean;roster?:ExamStudent[]}>=({hideYks,rost
   const [notice, setNotice] = useState('');
   const [excelDirty, setExcelDirty] = useState(false);
   const [pdfDirty, setPdfDirty] = useState(false);
+  const [stageStudentOptions, setStageStudentOptions] = useState<{id: string; name: string}[]>([]);
 
   const pdfFileKey = (selectedFile: File) =>
     `${selectedFile.name}|${selectedFile.size}|${selectedFile.lastModified}`;
 
-  const students = useMemo(() => roster ?? studentProfiles
+  const students = useMemo(() => scopedStudents ? stageStudentOptions : roster ?? studentProfiles
     .filter((student) => student.organizationId === currentUser.organizationId)
     .flatMap((student) => {
       const user = users.find((candidate) => candidate.id === student.userId
@@ -149,7 +150,27 @@ const ExamEntry:React.FC<{hideYks:boolean;roster?:ExamStudent[]}>=({hideYks,rost
     roster,
     studentProfiles,
     users,
+    scopedStudents,
+    stageStudentOptions,
   ]);
+
+  useEffect(() => {
+    if (!scopedStudents) return;
+    const controller = new AbortController();
+    void fetch('/api/exam-results?action=candidates', {credentials: 'same-origin', signal: controller.signal})
+      .then(async response => {
+        const payload = await response.json();
+        if (!response.ok || !payload.success || !Array.isArray(payload.data)) {
+          throw new Error(responseError(payload, 'Kademe öğrenci listesi alınamadı.'));
+        }
+        if (!controller.signal.aborted) {
+          setStageStudentOptions(payload.data.sort((left, right) => left.name.localeCompare(right.name, 'tr')));
+        }
+      }).catch(reason => {
+        if (!controller.signal.aborted) setError(reason instanceof Error ? reason.message : 'Kademe öğrenci listesi alınamadı.');
+      });
+    return () => controller.abort();
+  }, [scopedStudents]);
 
   useEffect(() => {
     const controller = new AbortController();

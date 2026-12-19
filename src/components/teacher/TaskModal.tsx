@@ -1,3 +1,4 @@
+import {educationLevelPortalEnabled} from '../../hooks/useEducationLevelPortal';
 import {limitCatalogue} from '../../utils/limitCataloguePreview';
 import {LimitCataloguePreview} from './LimitCataloguePreview';
 import React, { useState, useEffect, useMemo, useRef } from 'react';
@@ -154,7 +155,7 @@ export const TaskModal: React.FC<TaskModalProps> = ({
   useEffect(() => {
     if (!canPreviewCatalogue) setCatalogueOpen(false);
   }, [canPreviewCatalogue]);
-  const catalogResourceId = testHomeworkEnabled && isOpen && isLimitClass && (!editTask || editTask.taskType === 'TEST_TARGET') ? resourceId : '';
+  const catalogResourceId = testHomeworkEnabled && isOpen && (educationLevelPortalEnabled ? Boolean(selectedClassId || editTask) : isLimitClass) && (!editTask || editTask.taskType === 'TEST_TARGET') ? resourceId : '';
   const coverageClassId = !editTask && selectedClassId !== 'INDEPENDENT' ? selectedClassId : '';
   const catalog = useResourceTestCatalog(catalogResourceId, testCatalogRevision, coverageClassId);
   const hasCatalogTests = Boolean(catalog?.rows?.length);

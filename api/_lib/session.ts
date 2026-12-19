@@ -1,3 +1,4 @@
+import {isEducationLevel, type EducationLevel} from '../../src/utils/educationLevel.js';
 import {createHmac, randomUUID, timingSafeEqual} from 'node:crypto';
 import {
   createAuthSession,
@@ -109,4 +110,48 @@ export async function sessionUserId(req: VercelRequest): Promise<string | undefi
 export function signedSessionPayload(req: VercelRequest) {
   const session = readSession(req);
   return session?.portal ? session : undefined;
+}
+
+const EDUCATION_LEVEL_COOKIE = 'ogrenci_takip_level';
+export function sessionEducationLevel(req: VercelRequest): EducationLevel | undefined {
+  const session = readSignedSession(req);
+  const selection = readCookie(req, EDUCATION_LEVEL_COOKIE);
+  if (!session || !selection) return undefined;
+  const [level, signature, ...rest] = selection.split('.');
+  if (!isEducationLevel(level) || rest.length) return undefined;
+  const expected = signEducationLevel(session.token, level);
+  return matchesSignature(signature, expected) ? level : undefined;
+}
+
+export function selectSessionEducationLevel(req: VercelRequest, res: VercelResponse, level: EducationLevel): boolean {
+  const session = readSignedSession(req);
+  if (!session) return false;
+  if (!res.setHeader) throw new Error('Session configuration required.');
+  // Updating only the selection cookie cannot restore a logged-out session.
+  const maxAge = Math.max(0, session.exp - Math.floor(Date.now() / 1000));
+  const value = `${level}.${signEducationLevel(session.token, level)}`;
+  res.setHeader('Set-Cookie', `${EDUCATION_LEVEL_COOKIE}=${value}; Path=/; HttpOnly${SECURE_COOKIE_ATTRIBUTE}; SameSite=Lax; Max-Age=${maxAge}`);
+  return true;
+}
+
+function signEducationLevel(token: string, level: EducationLevel): string {
+  return createHmac('sha256', process.env.AUTH_SESSION_SECRET!)
+    .update(`education-level:${token}:${level}`).digest('base64url');
+}
+
+function matchesSignature(signature: string | undefined, expected: string): boolean {
+  return Boolean(signature && /^[A-Za-z0-9_-]+$/.test(signature) && signature.length === expected.length
+    && timingSafeEqual(Buffer.from(signature), Buffer.from(expected)));
+}
+
+function readCookie(req: VercelRequest, name: string): string | undefined {
+  const cookie = req.headers?.cookie;
+  const header = Array.isArray(cookie) ? cookie.join(';') : cookie;
+  return header?.split(';').map((part) => part.trim()).find((part) => part.startsWith(`${name}=`))?.slice(name.length + 1);
+}
+
+function readSignedSession(req: VercelRequest) {
+  const session = readSession(req);
+  const token = readCookie(req, SESSION_COOKIE);
+  return session && token ? {...session, token} : undefined;
 }

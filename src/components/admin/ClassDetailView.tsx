@@ -292,8 +292,9 @@ export const ClassDetailView: React.FC<ClassDetailViewProps> = ({ classId: initi
               const sRecords = studyRecords.filter((r) =>
                 r.studentId === student.id && isStudyRecordIncludedInMetrics(r, excludedTaskIds),
               );
-              const plannedQ = sTasks.reduce((s, t) => s + (t.targetQuestionCount || 0), 0);
-              const actualQ = sRecords.reduce((s, r) => s + r.actualQuestionCount, 0);
+              const testTaskIds = new Set(sTasks.filter((task) => task.taskType === 'TEST_TARGET').map((task) => task.id));
+              const plannedQ = sTasks.reduce((s, t) => s + (testTaskIds.has(t.id) ? 0 : (t.targetQuestionCount || 0)), 0);
+              const actualQ = sRecords.reduce((s, r) => s + (testTaskIds.has(r.dailyTaskId) ? 0 : r.actualQuestionCount), 0);
               const rate = plannedQ > 0 ? Math.round((actualQ / plannedQ) * 100) : 0;
 
               return (

@@ -1,3 +1,5 @@
+import {assessmentRpc} from './assessmentRpc.js';
+import {isEducationLevelSelectionEnabled} from './educationLevelAccess.js';
 import type {DailyTask, TaskTest} from '../../src/types.js';
 import {getSupabaseServerClient} from './supabase.js';
 import type {SupabaseActor} from './supabaseActor.js';
@@ -28,7 +30,8 @@ export function homeworkInt(value: unknown, minimum: number, maximum: number): n
 }
 
 export async function homeworkRpc(name: string, parameters: Record<string, unknown>): Promise<unknown> {
-  const {data, error} = await getSupabaseServerClient().rpc(name, parameters);
+  if (isEducationLevelSelectionEnabled()) name = name.replace(/^limit_8a_homework_/, 'test_homework_');
+  const {data, error} = await assessmentRpc(name, name, parameters);
   if (!error) return data;
   if (['42501', 'PT403'].includes(error.code)) throw new TestHomeworkError('Bu ödev işlemi için yetkiniz bulunmuyor.', 403);
   if (error.code === 'PT404') throw new TestHomeworkError('Ödev veya kaynak bulunamadı.', 404);
@@ -55,8 +58,8 @@ export async function loadTestHomeworkDetails(organizationId: string, ids: strin
 }
 
 export async function attachTestHomeworkDetails(organizationId: string, tasks: DailyTask[]): Promise<DailyTask[]> {
-  if (organizationId !== limitCatalogue.organizationId) return tasks;
-  const limitTasks = tasks.filter((task) => task.taskType === 'TEST_TARGET' && task.resourceId === limitCatalogue.resourceId);
+  if (!isEducationLevelSelectionEnabled() && organizationId !== limitCatalogue.organizationId) return tasks;
+  const limitTasks = isEducationLevelSelectionEnabled() ? tasks : tasks.filter((task) => task.taskType === 'TEST_TARGET' && task.resourceId === limitCatalogue.resourceId);
   if (!limitTasks.length) return tasks;
   const details = await loadTestHomeworkDetails(organizationId, limitTasks.map(({id}) => id));
   const grouped = new Map<string, TaskTest[]>();

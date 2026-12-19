@@ -1,8 +1,11 @@
+import {educationLevelPortalEnabled} from '../../hooks/useEducationLevelPortal';
 import { getLocalToday } from '../../utils/dateUtils';
 import React, { useCallback, useEffect, useState, useMemo } from 'react';
 import { useApp } from '../../context/AppContext';
+import {useTestHomeworkEnabled} from '../../hooks/useTestHomeworkEnabled';
 import {TestHomeworkProgress} from '../common/TestHomeworkProgress';
 import {isSelfReportedTestHomework} from '../../utils/testHomeworkProgress';
+import {LegacyTaskTestConversionPanel} from './LegacyTaskTestConversionPanel';
 import {getResourceDisplayName} from '../../utils/resourceDisplay';
 import { 
   CheckCircle2, 
@@ -101,6 +104,7 @@ export const TeacherTasksView: React.FC<TeacherTasksViewProps> = ({ onSelectStud
     deleteClassDailyTasks,
     studyRecords,
   } = useApp();
+  const testHomeworkEnabled = useTestHomeworkEnabled(educationLevelPortalEnabled);
 
   const [classTaskAssignments, setClassTaskAssignments] = useState<ClassTaskAssignment[]>([]);
   const [assignmentListStatus, setAssignmentListStatus] = useState<'idle' | 'loading' | 'loaded' | 'error'>('idle');
@@ -652,6 +656,7 @@ export const TeacherTasksView: React.FC<TeacherTasksViewProps> = ({ onSelectStud
                         <span className="text-xs text-slate-400 italic">Serbest Görev</span>
                       )}
                       <TestHomeworkProgress task={task} />
+                      {testHomeworkEnabled && <LegacyTaskTestConversionPanel task={task} />}
                       {task.startPage !== undefined && task.endPage !== undefined && (
                         <div className="text-xs font-medium text-slate-700 mt-0.5">
                           Sayfa {Math.min(task.startPage, task.endPage)}–{Math.max(task.startPage, task.endPage)}
@@ -756,6 +761,7 @@ export const TeacherTasksView: React.FC<TeacherTasksViewProps> = ({ onSelectStud
                       {/* Ödev / Kapsam */}
                       <td className="px-5 py-4">
                         <TestHomeworkProgress task={task} />
+                        {testHomeworkEnabled && <LegacyTaskTestConversionPanel task={task} />}
                         {task.startPage !== undefined && task.endPage !== undefined && (
                           <div className="font-medium text-slate-900">
                             Sayfa {Math.min(task.startPage, task.endPage)}–{Math.max(task.startPage, task.endPage)}

@@ -429,6 +429,8 @@ function mapDailyTask(row: RemoteItem): DailyTask {
   ];
   const taskDateValue = new Date(`${taskDate}T00:00:00.000Z`);
   return {
+    ...(Array.isArray(row.tests) ? {tests: row.tests as DailyTask['tests']} : {}),
+    testConversionId: optionalText(row.testConversionId),
     id: String(row.id ?? row.ID ?? ''),
     classAssignmentId: optionalText(row.classAssignmentId),
     classAssignmentClassId: optionalText(row.classAssignmentClassId),
@@ -1094,6 +1096,10 @@ class SupabaseWeeklyPlanRepository
     super('HaftalikPlanlar', mapWeeklyPlan, ['list', 'get', 'create', 'update']);
   }
 
+  override async getAll(filter?: (plan: WeeklyPlan) => boolean): Promise<WeeklyPlan[]> {
+    return this.getAllFresh(filter);
+  }
+
   async getByStudentAndDate(studentId: string, dateIso: string): Promise<WeeklyPlan | null> {
     const targetDate = dateIso.substring(0, 10);
     return (await this.getAll((plan) => {
@@ -1124,6 +1130,7 @@ const DAILY_TASK_WRITE_FIELDS = [
   'completionDate',
   'verificationStatus',
   'verificationNote',
+  'assignmentKind',
   'originalTaskDate',
   'verifiedBy',
   'verifiedAt',

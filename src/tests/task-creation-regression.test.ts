@@ -28,6 +28,7 @@ vi.mock('react', async (importOriginal) => {
   };
 });
 
+vi.mock('../hooks/useTestHomeworkEnabled', () => ({useTestHomeworkEnabled: () => false}));
 const appState = vi.hoisted(() => ({value: {} as Record<string, unknown>}));
 vi.mock('../context/AppContext', () => ({useApp: () => appState.value}));
 

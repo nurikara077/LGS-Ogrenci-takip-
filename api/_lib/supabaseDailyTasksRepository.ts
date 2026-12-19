@@ -1,3 +1,4 @@
+import {isEducationLevelSelectionEnabled} from './educationLevelAccess.js';
 import {priorWorkNote, schoolToday, teacherCompletionChange} from '../../src/utils/teacherCompletion.js';
 import {limitCatalogue} from '../../src/utils/limitCataloguePreview.js';
 import type {
@@ -1914,7 +1915,7 @@ export async function updateSupabaseDailyTask(
   if (current.task_type === 'TEST_TARGET') {
     if (!isApprovalUpdate) throw new SupabaseDailyTaskError('Bu ödev için test işlemlerini kullanın.', 403);
     try {
-      const isLimitHomework = actor.organizationId === limitCatalogue.organizationId
+      const isLimitHomework = !isEducationLevelSelectionEnabled() && actor.organizationId === limitCatalogue.organizationId
         && current.resource_id === limitCatalogue.resourceId && current.class_assignment_batch_id != null;
       const row = await homeworkRpc(isLimitHomework ? 'limit_8a_homework_approval' : 'test_homework_approval', {
         org: actor.organizationId, actor: actor.id, task_id: id,

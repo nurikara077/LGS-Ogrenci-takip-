@@ -11,7 +11,7 @@ describe('module scroll consistency', () => {
   it('starts every module and drill-down at the top', () => {
     expect(app).toContain("window.scrollTo({top: 0, left: 0, behavior: 'auto'})");
     expect(app).toContain("[data-module-scroll-region]");
-    expect(app).toContain('[isAuthenticated, isRestoringSession, activeTab, selectedStudentId, selectedClassId]');
+    expect(app).toContain('[isAuthenticated, isRestoringSession, legacyPortalOpen, activeTab, selectedStudentId, selectedClassId]');
     expect(app).toContain('ref={mainRef}');
   });
 

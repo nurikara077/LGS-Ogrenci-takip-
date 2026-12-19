@@ -1,6 +1,7 @@
 import type {Class} from '../../src/types.js';
 import {requireSupabaseActor, requireSupabaseAdminActor} from './supabaseActor.js';
 import {getSupabaseServerClient} from './supabase.js';
+import {educationDatabaseRequest} from './educationDatabaseRequest.js';
 
 export class ClassCreationError extends Error {
   constructor(message: string, readonly statusCode: 400 | 403 | 409 = 400) {
@@ -62,12 +63,19 @@ export async function createSupabaseClass(
   input: CreateSupabaseClassInput,
 ): Promise<Class> {
   const actor = await requireSupabaseAdminActor(sessionUserId);
+  const activeLevel = educationDatabaseRequest()?.level;
   const name = input.name?.trim();
   const academicYear = input.academicYear?.trim();
   if (!name) throw new ClassCreationError('name is required.');
   if (!academicYear) throw new ClassCreationError('academicYear is required.');
   if (!Number.isInteger(input.gradeLevel) || input.gradeLevel <= 0) {
     throw new ClassCreationError('gradeLevel must be a positive integer.');
+  }
+  if (activeLevel) {
+    const firstGrade = activeLevel === 'MIDDLE_SCHOOL' ? 5 : 9;
+    if (input.gradeLevel < firstGrade || input.gradeLevel > firstGrade + 3) {
+      throw new ClassCreationError(`Bu kademede ${firstGrade}–${firstGrade + 3}. sınıflar oluşturulabilir.`);
+    }
   }
 
   const canonicalName = canonicalClassName(name);
@@ -93,6 +101,7 @@ export async function createSupabaseClass(
       organization_id: actor.organizationId,
       name,
       grade_level: input.gradeLevel,
+      ...(activeLevel ? {education_level: activeLevel} : {}),
       academic_year: academicYear,
       is_active: true,
     })

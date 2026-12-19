@@ -3,6 +3,7 @@ import type {StudyRecord} from '../../src/types.js';
 import {createSupabaseStudyRecordId, isSupabaseStudyRecordId} from '../../src/utils/studyRecordIds.js';
 import {listAuthorizedStudentResourceAssignments} from './studentResourceAssignments.js';
 import {getSupabaseServerClient} from './supabase.js';
+import {legacyHomeworkSubmitEnabled, testHomeworkSchemaReady} from './testHomeworkFeature.js';
 import {requireSupabaseActor, type SupabaseActor} from './supabaseActor.js';
 import {getAuthorizedTeacherStudentScope} from './supabaseTeacherStudentRelations.js';
 import {teacherClassRelationsForTeacherRead} from './teacherClassRelations.js';
@@ -24,11 +25,13 @@ const STUDY_RECORD_COLUMNS = [
   'created_at',
   'updated_at',
 ].join(',');
+const studyColumns = () => testHomeworkSchemaReady() ? STUDY_RECORD_COLUMNS + ',subject_id' : STUDY_RECORD_COLUMNS;
 const PAGE_SIZE = 100;
 
 type Row = Record<string, unknown>;
 type StudyRecordRow = {
   id: string;
+  subject_id?: string | null;
   organization_id: string;
   student_id: string;
   resource_id: string | null;
@@ -116,7 +119,7 @@ function optionalInteger(value: unknown, name: string, minimum: number): number 
   return value;
 }
 
-function mapRow(value: unknown): StudyRecord {
+export function mapRow(value: unknown): StudyRecord {
   if (!isStudyRecordRow(value)) {
     throw new Error('Supabase returned an invalid study record.');
   }
@@ -125,6 +128,7 @@ function mapRow(value: unknown): StudyRecord {
     id: value.id,
     dailyTaskId: value.task_id ?? undefined,
     studentId: value.student_id,
+    ...(typeof value.subject_id === 'string' ? {subjectId: value.subject_id} : {}),
     resourceId: value.resource_id ?? undefined,
     recordDate,
     actualQuestionCount: value.actual_question_count,
@@ -212,7 +216,7 @@ async function actorStudentIds(actor: SupabaseActor): Promise<Set<string> | unde
 async function findRecord(actor: SupabaseActor, id: string): Promise<Row> {
   const {data, error} = await getSupabaseServerClient()
     .from('study_records')
-    .select(STUDY_RECORD_COLUMNS)
+    .select(studyColumns())
     .eq('id', id)
     .eq('organization_id', actor.organizationId)
     .eq('is_deleted', false)
@@ -335,7 +339,7 @@ export async function listSupabaseStudyRecords(sessionUserId: string): Promise<S
   for (let offset = 0; ; offset += PAGE_SIZE) {
     let query = supabase
       .from('study_records')
-      .select(STUDY_RECORD_COLUMNS)
+      .select(studyColumns())
       .eq('organization_id', actor.organizationId)
       .eq('is_deleted', false)
       .order('studied_on')
@@ -403,6 +407,9 @@ export async function createSupabaseStudyRecord(
   await activeStudent(actor, studentId);
 
   const taskId = optionalText(input.dailyTaskId ?? input.taskId, 'taskId');
+  if (taskId && actor.role === 'STUDENT' && legacyHomeworkSubmitEnabled()) {
+    throw new SupabaseStudyRecordError('Çalışmayı ödev teslimi üzerinden kaydedin.', 403);
+  }
   const task = taskId ? await authorizeTask(actor, taskId, studentId) : undefined;
   if (task?.task_type === 'TEST_TARGET') throw new SupabaseStudyRecordError('Test kaydını test teslimi üzerinden girin.', 403);
   let resourceId = optionalText(input.resourceId, 'resourceId');
@@ -419,6 +426,13 @@ export async function createSupabaseStudyRecord(
   const endPage = optionalInteger(input.completedEndPage, 'completedEndPage', 1);
   validatePageRange(startPage, endPage);
   if (resourceId) await validateResource(actor, resourceId, studentId, task, startPage, endPage);
+  let subjectId = typeof task?.subject_id === 'string' ? task.subject_id : null;
+  if (!task && resourceId && testHomeworkSchemaReady()) {
+    const {data, error} = await getSupabaseServerClient().from('resources').select('subject_id')
+      .eq('organization_id', actor.organizationId).eq('id', resourceId).maybeSingle();
+    if (error) throw new Error('Study record subject lookup failed.');
+    subjectId = typeof data?.subject_id === 'string' ? data.subject_id : null;
+  }
   const requestedId = optionalText(input.id, 'id');
   const id = requestedId && isSupabaseStudyRecordId(requestedId)
     ? requestedId
@@ -431,6 +445,7 @@ export async function createSupabaseStudyRecord(
       student_id: studentId,
       resource_id: resourceId,
       task_id: taskId,
+      ...(testHomeworkSchemaReady() ? {subject_id: subjectId} : {}),
       studied_on: recordDate,
       start_page: startPage,
       end_page: endPage,
@@ -440,10 +455,11 @@ export async function createSupabaseStudyRecord(
       is_deleted: false,
       deleted_at: null,
     })
-    .select(STUDY_RECORD_COLUMNS)
+    .select(studyColumns())
     .single();
   if (error) throw new Error('Study record creation failed.');
-  return mapRow(data);
+  const record = mapRow(data);
+  return subjectId && !record.subjectId ? {...record, subjectId} : record;
 }
 
 export async function updateSupabaseStudyRecord(
@@ -482,7 +498,7 @@ export async function updateSupabaseStudyRecord(
     .eq('id', id)
     .eq('organization_id', actor.organizationId)
     .eq('is_deleted', false)
-    .select(STUDY_RECORD_COLUMNS)
+    .select(studyColumns())
     .maybeSingle();
   if (error) throw new Error('Study record update failed.');
   if (!data) throw new SupabaseStudyRecordError('Study record was not found in the actor organization.', 404);
