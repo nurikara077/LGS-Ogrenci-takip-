@@ -28,11 +28,19 @@ export function AdminResourceManager({resources,data,selectedId,onSelect,busy,qu
   {creating&&!selected?<CreateResource data={data} busy={busy} queue={queue}/>:selected?<ResourceDetailPanel onSelect={onSelect} directory={data} key={selected.id} school={data.educationLevel} id={selected.id} busy={busy} queue={queue}/>:<p className="rounded-xl border bg-white p-5 text-sm text-slate-500">Kitap ekleyin veya ünite, konu, test ve atamalarını yönetmek için bir kaynak seçin.</p>}
  </div>;
 }
+function pageRangeError(total:string,lo:string,hi:string){
+ const values=[total,lo,hi].map(Number);
+ if(!values.every(n=>Number.isSafeInteger(n)&&n>0)||values[0]>10000)return 'Toplam sayfa 1–10.000 arasında olmalı. Sayfa numaralarını pozitif tam sayı olarak girin.';
+ if(values[1]>values[2])return 'İlk çalışma sayfası son sayfadan büyük olamaz.';
+ if(values[2]>values[0])return 'Son çalışma sayfası kitabın toplam sayfa sayısını aşamaz.';
+ return '';
+}
 function CreateResource({data,busy,queue,source}:{source?:ResourceDetail;data:AdminDirectory;busy:boolean;queue:Queue}){
  const grades=data.educationLevel==='MIDDLE_SCHOOL'?[5,6,7,8]:[9,10,11,12];
  const [name,setName]=useState(source?.name??''),[publisher,setPublisher]=useState(source?.publisher??''),[grade,setGrade]=useState(String(source?.gradeLevel??grades[0]));
  const [subject,setSubject]=useState(data.subjects.find(s=>s.id===source?.subjectId)?.id??'');
  const [total,setTotal]=useState(String(source?.totalPages??'')),[lo,setLo]=useState(String(source?.startPage??1)),[hi,setHi]=useState(String(source?.endPage??''));
+ const rangeError=total&&lo&&hi?pageRangeError(total,lo,hi):'';
  const sameName=source&&source.name.trim().toLocaleLowerCase('tr-TR')===name.trim().toLocaleLowerCase('tr-TR');
  return <section className="rounded-xl border bg-white p-4 space-y-3">
   <h2 className="font-semibold">{source?'Yeni baskı oluştur':'Yeni kitap / kaynak'}</h2>
@@ -48,7 +56,9 @@ function CreateResource({data,busy,queue,source}:{source?:ResourceDetail;data:Ad
    <label className="text-sm font-medium">İlk çalışma sayfası<input className={field} type="number" min={1} disabled={busy} value={lo} onChange={e=>setLo(e.target.value)}/></label>
    <label className="text-sm font-medium">Son çalışma sayfası<input className={field} type="number" min={1} disabled={busy} value={hi} onChange={e=>setHi(e.target.value)}/></label>
   </div>
-  <button type="button" className={primary} disabled={busy||sameName||!name.trim()||!subject||!total||!lo||!hi} onClick={()=>queue({requestId:crypto.randomUUID(),operation:'CREATE_RESOURCE',...(source?{previousId:source.resourceId,previousVersion:source.version}:{}),name,publisher:publisher.trim()||null,gradeLevel:Number(grade),subjectId:subject,totalPages:Number(total),startPage:Number(lo),endPage:Number(hi)},name.trim()+' · '+grade+'. sınıf · '+lo+'–'+hi+'. sayfa aralığıyla kaynak oluştur')}>Kaynağı kontrol et</button>
+  {rangeError&&<p role="alert" className="rounded-lg bg-amber-50 text-amber-900 p-3 text-sm">{rangeError}</p>}
+  {sameName&&<p role="status" className="text-sm text-amber-900">Yeni baskıyı ayırt etmek için kaynak adına baskı yılı veya numarası ekleyin.</p>}
+  <button type="button" className={primary} disabled={busy||Boolean(rangeError)||sameName||!name.trim()||!subject||!total||!lo||!hi} onClick={()=>queue({requestId:crypto.randomUUID(),operation:'CREATE_RESOURCE',...(source?{previousId:source.resourceId,previousVersion:source.version}:{}),name,publisher:publisher.trim()||null,gradeLevel:Number(grade),subjectId:subject,totalPages:Number(total),startPage:Number(lo),endPage:Number(hi)},name.trim()+' · '+grade+'. sınıf · '+lo+'–'+hi+'. sayfa aralığıyla kaynak oluştur')}>Kaynağı kontrol et</button>
  </section>;
 }
 function ResourceDetailPanel({onSelect,directory,school,id,busy,queue}:{onSelect:(id:string)=>void;directory:AdminDirectory;key?:string;school:SchoolLevel;id:string;busy:boolean;queue:Queue}){
