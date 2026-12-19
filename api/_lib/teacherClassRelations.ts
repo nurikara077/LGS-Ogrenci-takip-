@@ -1,3 +1,4 @@
+import {lgsTeacherScope} from './lgsTeacherScope.js';
 import type {TeacherClassRelation} from '../../src/types.js';
 import {requireSupabaseActor, requireSupabaseAdminActor, type SupabaseActor} from './supabaseActor.js';
 import {getSupabaseServerClient} from './supabase.js';
@@ -48,9 +49,9 @@ function toRelation(data: unknown): TeacherClassRelation {
 
 async function activeRelationsForTeacher(actor: SupabaseActor): Promise<TeacherClassRelation[]> {
   const supabase = getSupabaseServerClient();
-  const {data: teacher, error: teacherError} = await supabase
+  const {data: teacher, error: teacherError} = await lgsTeacherScope(supabase
     .from('teachers')
-    .select('id')
+    .select('id'))
     .eq('user_id', actor.id)
     .eq('organization_id', actor.organizationId)
     .eq('is_active', true)

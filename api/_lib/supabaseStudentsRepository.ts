@@ -1,3 +1,4 @@
+import {lgsTeacherScope} from './lgsTeacherScope.js';
 import type {StudentProfile, TeacherStudentRelation, User} from '../../src/types.js';
 import {createUniqueUserEmail} from '../../src/utils/accountUtils.js';
 import {hashPbkdf2Password} from './authCrypto.js';
@@ -156,9 +157,9 @@ async function verifyClass(organizationId: string, classId: string): Promise<str
 }
 
 async function verifyTeacher(actor: SupabaseActor): Promise<string> {
-  const {data, error} = await getSupabaseServerClient()
+  const {data, error} = await lgsTeacherScope(getSupabaseServerClient()
     .from('teachers')
-    .select('id,organization_id,user_id,is_active')
+    .select('id,organization_id,user_id,is_active'))
     .eq('user_id', actor.id)
     .eq('organization_id', actor.organizationId)
     .eq('is_active', true)

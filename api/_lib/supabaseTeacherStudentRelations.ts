@@ -1,3 +1,4 @@
+import {lgsTeacherScope} from './lgsTeacherScope.js';
 import {createHash, randomUUID} from 'node:crypto';
 import type {DataManagementOperation, DataManagementPreview, DataManagementResult, TeacherStudentRelation} from '../../src/types.js';
 import {requireSupabaseActor, requireSupabaseAdminActor, type SupabaseActor} from './supabaseActor.js';
@@ -43,9 +44,9 @@ function toRelation(value: unknown, organizationId: string): TeacherStudentRelat
 async function currentTeacherProfile(
   actor: SupabaseActor,
 ): Promise<AuthorizedTeacherStudentScope['teacherProfile']> {
-  const {data, error} = await getSupabaseServerClient()
+  const {data, error} = await lgsTeacherScope(getSupabaseServerClient()
     .from('teachers')
-    .select('id,organization_id,user_id,is_active,branch_subject_id')
+    .select('id,organization_id,user_id,is_active,branch_subject_id'))
     .eq('user_id', actor.id)
     .eq('organization_id', actor.organizationId)
     .eq('is_active', true)

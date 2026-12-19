@@ -1,3 +1,4 @@
+import {lgsTeacherScope} from './lgsTeacherScope.js';
 import type {TeacherResource} from '../../src/types.js';
 import {requireSupabaseActor, requireSupabaseAdminActor, type SupabaseActor} from './supabaseActor.js';
 import {getSupabaseServerClient} from './supabase.js';
@@ -81,9 +82,9 @@ function toTeacherResource(value: unknown): TeacherResource {
 }
 
 async function teacherIdsForActor(actor: SupabaseActor): Promise<string[]> {
-  const {data, error} = await getSupabaseServerClient()
+  const {data, error} = await lgsTeacherScope(getSupabaseServerClient()
     .from('teachers')
-    .select('id')
+    .select('id'))
     .eq('organization_id', actor.organizationId)
     .eq('user_id', actor.id);
   if (error) throw new Error('Teacher resource assignment teacher scope lookup failed.');

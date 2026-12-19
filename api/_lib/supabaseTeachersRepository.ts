@@ -1,3 +1,4 @@
+import {lgsTeacherScope} from './lgsTeacherScope.js';
 import type {DataManagementPreview, TeacherProfile, User} from '../../src/types.js';
 import {requireSupabaseAdminActor, type SupabaseActor} from './supabaseActor.js';
 import {getSupabaseServerClient} from './supabase.js';
@@ -132,7 +133,7 @@ function isTeacherUserRow(value: unknown): value is TeacherUserRow {
     && typeof row.is_active === 'boolean';
 }
 
-async function readTeacherRows(organizationId: string, teacherId?: string): Promise<TeacherRow[]> {
+async function readTeacherRows(organizationId: string, teacherId?: string, lgs = false): Promise<TeacherRow[]> {
   const rows: TeacherRow[] = [];
   for (let offset = 0; ; offset += PAGE_SIZE) {
     let query = getSupabaseServerClient()
@@ -140,6 +141,7 @@ async function readTeacherRows(organizationId: string, teacherId?: string): Prom
       .select('id,organization_id,user_id,branch_subject_id,is_active')
       .eq('organization_id', organizationId)
       .order('id');
+    if (lgs) query = lgsTeacherScope(query);
     if (teacherId !== undefined) query = query.eq('id', teacherId);
     const {data, error} = await query.range(offset, offset + PAGE_SIZE - 1);
     if (error) throw new Error('Teachers read failed.');
@@ -176,11 +178,11 @@ export type SupabaseTeacherDirectory = {
 };
 
 export async function readTeacherDirectory(
-  actor: Pick<SupabaseActor, 'organizationId'>,
+  actor: Pick<SupabaseActor, 'organizationId'> & Partial<Pick<SupabaseActor, 'role'>>,
   teacherId?: string,
 ): Promise<SupabaseTeacherDirectory> {
   const [teacherRows, userRows] = await Promise.all([
-    readTeacherRows(actor.organizationId, teacherId),
+    readTeacherRows(actor.organizationId, teacherId, actor.role === 'TEACHER'),
     readTeacherUsers(actor.organizationId),
   ]);
   // users and teacherProfiles describe one active directory: a user appears only

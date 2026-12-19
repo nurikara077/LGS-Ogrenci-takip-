@@ -1,3 +1,4 @@
+import {lgsTeacherScope} from './lgsTeacherScope.js';
 import type {StudentProfile, User} from '../../src/types.js';
 import {getSupabaseServerClient} from './supabase.js';
 import type {SupabaseActor} from './supabaseActor.js';
@@ -163,9 +164,9 @@ async function readAllActiveStudents(organizationId: string): Promise<StudentRow
 async function readTeacherStudents(actor: SupabaseActor): Promise<StudentRow[]> {
   const organizationId = actor.organizationId;
   const supabase = getSupabaseServerClient();
-  const teacherIds = await readIdColumn('directory teachers', 'id', (from, to) => supabase
+  const teacherIds = await readIdColumn('directory teachers', 'id', (from, to) => lgsTeacherScope(supabase
     .from('teachers')
-    .select('id')
+    .select('id'))
     .eq('organization_id', organizationId)
     .eq('user_id', actor.id)
     .eq('is_active', true)

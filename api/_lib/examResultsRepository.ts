@@ -1,3 +1,4 @@
+import {lgsTeacherScope} from './lgsTeacherScope.js';
 import {isTeacherPortalPreviewEnabled} from './teacherPortalPreview.js';
 import {createHash, createHmac, randomUUID, timingSafeEqual} from 'node:crypto';
 import type {
@@ -823,9 +824,9 @@ async function verifyTeacherStudentAccess(
   classId?: string,
 ): Promise<void> {
   const supabase = getSupabaseServerClient();
-  const {data: teacher, error: teacherError} = await supabase
+  const {data: teacher, error: teacherError} = await lgsTeacherScope(supabase
     .from('teachers')
-    .select('id,organization_id,is_active,branch_subject_id')
+    .select('id,organization_id,is_active,branch_subject_id'))
     .eq('user_id', actor.id)
     .eq('organization_id', actor.organizationId)
     .eq('is_active', true)
