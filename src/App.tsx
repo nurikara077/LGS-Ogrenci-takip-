@@ -348,7 +348,7 @@ function MainAppContent() {
         )}
 
         {activeTab === 'admin-tasks' && (
-          <AdminTasksView />
+          <AdminTasksView preferredLevel={adminSchoolLevel} onLevelChange={setAdminSchoolLevel} />
         )}
 
         {activeTab === 'admin-student-memberships' && currentUser.role === 'INSTITUTE_ADMIN' && (
