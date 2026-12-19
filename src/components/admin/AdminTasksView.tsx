@@ -15,7 +15,7 @@ export function AdminTasksView({preferredLevel=null,onLevelChange}:{preferredLev
  return <SchoolTasks key={currentUser.id} preferred={preferredLevel} change={onLevelChange}/>;
 }
 
-function SchoolTasks({preferred,change}:{preferred:SchoolLevel|null;change?:(level:SchoolLevel)=>void}){
+function SchoolTasks({preferred,change}:{key?:string;preferred:SchoolLevel|null;change?:(level:SchoolLevel)=>void}){
  const [levels,setLevels]=useState<SchoolLevel[]>([]);
  const [level,setLevel]=useState<SchoolLevel|null>(null);
  const [ids,setIds]=useState<Set<string>|null>(null);
@@ -55,7 +55,7 @@ function SchoolTasks({preferred,change}:{preferred:SchoolLevel|null;change?:(lev
  </section>;
 }
 
-function TaskTable({ids}:{ids?:ReadonlySet<string>}){
+function TaskTable({ids}:{key?:string;ids?:ReadonlySet<string>}){
   const {currentUser, dailyTasks, studentProfiles, teacherProfiles, users, resources, classes, getTaskRealization} = useApp();
   const [teacherFilter, setTeacherFilter] = useState('ALL');
   const [studentFilter, setStudentFilter] = useState('ALL');
