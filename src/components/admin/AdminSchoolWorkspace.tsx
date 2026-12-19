@@ -68,7 +68,10 @@ export function AdminSchoolWorkspace({kind,preferredLevel,onLevelChange}:{key?:s
   try{
    const result=parseAdminMutationResult(await adminSchoolRequest('admin-school-mutate',level,pending.payload,c.signal),level,pending.payload);
    if(!c.signal.aborted){if(result.operation==='CREATE_STUDENT'){setQuery('');setClassFilter('ALL');}
-    if(result.operation==='CREATE_RESOURCE')setResourceId(result.entityId);setNotice(result.operation==='CREATE_STUDENT'?'Öğrenci hesabı oluşturuldu.':pending.payload.operation==='IMPORT_RESOURCE_ROWS'?pending.payload.rows.length+' yeni kayıt kaydedildi.':result.changed?'İşlem kaydedildi.':'Kayıt zaten güncel.');setReview(null);setData(null);setRevision(x=>x+1);}
+    if(result.operation==='CREATE_RESOURCE'){setResourceId(result.entityId);setGrade('ALL');setSubject('ALL');}
+    if(result.operation.startsWith('CREATE_'))setQuery('');
+    if(result.operation==='CREATE_CLASS')setGrade('ALL');
+    setNotice(result.operation==='CREATE_TEACHER'?'Öğretmen hesabı oluşturuldu. Şimdi branş ve sınıf atayabilirsiniz.':result.operation==='CREATE_STUDENT'?'Öğrenci hesabı oluşturuldu.':pending.payload.operation==='IMPORT_RESOURCE_ROWS'?pending.payload.rows.length+' yeni kayıt kaydedildi.':result.changed?'İşlem kaydedildi.':'Kayıt zaten güncel.');setReview(null);setData(null);setRevision(x=>x+1);}
   }catch(e){if(write.current===c&&c.signal.aborted)setError('Sunucu yanıt vermedi. Tekrar denemeden önce öğrenci listesini kontrol edin.');
    else if(!c.signal.aborted)setError(pending.payload.operation==='CREATE_STUDENT'&&e instanceof Error&&e.message.startsWith('Kayıt değişti')?'Kayıt çakışması. E-posta adresi veya okul numarası kullanımda olabilir.':e instanceof Error?e.message:'İşlem doğrulanamadı.');}
   finally{clearTimeout(timer);if(write.current===c){write.current=null;setBusy(false);}}
@@ -153,21 +156,36 @@ function TeacherEditor({account,data,busy,queue}:{key?:string;account:TeacherAcc
  </div>;
 }
 function TeacherAccountCreator({busy,queue}:{key?:string;busy:boolean;queue:(p:unknown,label:string)=>void}){
- const [open,setOpen]=useState(false),[name,setName]=useState(''),[email,setEmail]=useState(''),[password,setPassword]=useState(''),[show,setShow]=useState(false);
+ const [open,setOpen]=useState(false),[show,setShow]=useState(false),[error,setError]=useState('');
+ const passwordInput=useRef<HTMLInputElement>(null);
+ function submit(e:React.FormEvent<HTMLFormElement>){
+  e.preventDefault();
+  if(busy)return;
+  const fields=new FormData(e.currentTarget);
+  const name=String(fields.get('fullName')??'').trim(), email=String(fields.get('email')??'').trim().toLowerCase();
+  const temporaryPassword=String(fields.get('temporaryPassword')??'');
+  if(name.length<2)return setError('Ad soyad en az 2 karakter olmalı.');
+  if(!/^[a-z0-9._%+\-]+@[a-z0-9.\-]+\.[a-z]{2,}$/.test(email))return setError('Geçerli bir e-posta adresi girin.');
+  try{
+   const payload=parseAdminMutation({requestId:crypto.randomUUID(),operation:'CREATE_TEACHER',name,email,temporaryPassword});
+   setError('');queue(payload,name+' için '+email+' hesabını oluştur');
+  }catch{setError('Geçici şifre koşullarını kontrol edin veya “Güçlü şifre üret”e basın.');}
+ }
  function generate(){
   const raw=crypto.getRandomValues(new Uint8Array(18));
-  setPassword(Array.from(raw,x=>x.toString(16).padStart(2,'0')).join('')+'Aa!7');setShow(true);
+  setError('');if(passwordInput.current)passwordInput.current.value=Array.from(raw,x=>x.toString(16).padStart(2,'0')).join('')+'Aa!7';setShow(true);
  }
  return <div className="rounded-xl border bg-white p-4 space-y-3">
-  <button type="button" className={action} disabled={busy} onClick={()=>{setOpen(v=>!v);setPassword('');setShow(false);}}>{open?'Kapat':'Yeni öğretmen hesabı'}</button>
-  {open&&<>
-   <label className="text-sm font-medium">Ad soyad<input className={field} value={name} disabled={busy} maxLength={120} onChange={e=>setName(e.target.value)}/></label>
-   <label className="text-sm font-medium">E-posta<input type="email" autoComplete="off" className={field} value={email} disabled={busy} maxLength={254} onChange={e=>setEmail(e.target.value)}/></label>
-   <label className="text-sm font-medium">Geçici şifre<input type={show?'text':'password'} autoComplete="new-password" className={field} value={password} disabled={busy} maxLength={128} onChange={e=>setPassword(e.target.value)}/></label>
+  <button type="button" className={action} disabled={busy} onClick={()=>{setOpen(v=>!v);setError('');setShow(false);}}>{open?'Kapat':'Yeni öğretmen hesabı'}</button>
+  {open&&<form noValidate className="space-y-3" onSubmit={submit} onChange={()=>setError('')}>
+   <label className="text-sm font-medium">Ad soyad<input className={field} name="fullName" disabled={busy} maxLength={120}/></label>
+   <label className="text-sm font-medium">E-posta<input type="email" autoComplete="off" className={field} name="email" disabled={busy} maxLength={254}/></label>
+   <label className="text-sm font-medium">Geçici şifre<input type={show?'text':'password'} autoComplete="new-password" className={field} ref={passwordInput} name="temporaryPassword" disabled={busy} maxLength={128}/></label>
    <div className="flex flex-wrap gap-2"><button type="button" disabled={busy} className={action} onClick={generate}>Güçlü şifre üret</button><button type="button" disabled={busy} className={action} onClick={()=>setShow(v=>!v)}>{show?'Gizle':'Göster'}</button></div>
    <p className="text-xs text-slate-500">Geçici şifreyi güvenli şekilde öğretmene iletin. En az 16 karakter; büyük/küçük harf, sayı ve özel karakter. İlk girişte değiştirilecek. Hesap, atama yapılana kadar hiçbir kademeyi açmaz.</p>
-   <button type="button" className={primary} disabled={busy||!name.trim()||!email.trim()||!password} onClick={()=>queue({requestId:crypto.randomUUID(),operation:'CREATE_TEACHER',name,email,temporaryPassword:password},name.trim()+' için '+email.trim()+' hesabını oluştur')}>Hesabı kontrol et</button>
-  </>}
+   {error&&<p role="alert" className="text-sm text-red-800">{error}</p>}
+   <button type="submit" className={primary} disabled={busy}>Hesabı kontrol et</button>
+  </form>}
  </div>;
 }
 function ClassManager({classes,count,grades,busy,queue}:{key?:string;classes:SchoolClass[];count:number;grades:number[];busy:boolean;queue:(p:unknown,label:string)=>void}){
