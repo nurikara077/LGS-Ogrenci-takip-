@@ -70,9 +70,9 @@ describe('atomic class task assignment contract', () => {
     expect(historyLoader).toContain('dataStore.dailyTasks.getAssignedPageLocks(studentIds, resourceId, classId)');
     expect(historyLoader).not.toContain('canWriteScopedCollections');
     expect(historyLoader).not.toContain('scopedBootstrapState');
-    expect(taskModal).toContain('const hasPageLockTarget = pageLockClassId');
+    expect(taskModal).toContain('const hasPageLockTarget = !isTestAssignment && (pageLockClassId');
     expect(taskModal).toContain('getTaskPageLocksRef.current(pageLockClassId ? [] : taskStudentIds, resourceId, pageLockClassId)');
-    expect(taskModal).toContain('const hasPageLockTarget = pageLockClassId');
+    expect(taskModal).toMatch(/pageLockClassId\s*\? classRosterStudentIds.length > 0\s*: taskStudentIds.length > 0\)/);
     expect(taskModal).toContain('taskPageLocksCacheRef.current.has(pageLockScopeKey)');
     expect(taskModal).toContain('taskPageLocksInFlightRef.current.get(pageLockScopeKey)');
     expect(taskModal).toContain('invalidateTaskPageLocks(pageLockScopeKeyAtSubmit)');
@@ -85,7 +85,7 @@ describe('atomic class task assignment contract', () => {
     expect(taskModal).toContain('onClick={() => setPageLocksRetryCount((count) => count + 1)}');
     expect(taskModal).toContain("setTaskPageLocksStatus('loaded')");
     expect(taskModal).toContain('disabled={isSubmitting || filteredTopics.length === 0 || !pageLocksReady}');
-    expect(taskModal).toContain('disabled={Boolean(editLockReason) || isSubmitting || (Boolean(resourceId && hasPageLockTarget) && !pageLocksReady)}');
+    expect(taskModal.replace(/\s+/g, ' ')).toContain('disabled={showCatalogue || Boolean(editLockReason) || isSubmitting || (isTestAssignment && !editTask && !chosenTests.length) || (Boolean(resourceId && hasPageLockTarget) && !pageLocksReady)}');
   });
 
   it('filters assigned students from one atomic partial batch and preserves recipient snapshots', () => {
@@ -193,7 +193,7 @@ describe('atomic class task assignment contract', () => {
     expect(appContext).toContain('getClassTaskAssignmentEditLockReason(currentTasks)');
     expect(teacherTasksView).toContain('disabled={Boolean(editLockReason)}');
     expect(teacherTasksView).toContain('<p role="note"');
-    expect(taskModal).toContain('disabled={Boolean(editLockReason) || isSubmitting');
+    expect(taskModal).toContain('disabled={showCatalogue || Boolean(editLockReason) || isSubmitting');
     expect(rowLock).toBeGreaterThan(-1);
     expect(lockCheck).toBeGreaterThan(rowLock);
     expect(firstTaskUpdate).toBeGreaterThan(lockCheck);

@@ -7,6 +7,10 @@ const MAX_ROWS = 1000;
 const MAX_SHEET_ROWS = 5000;
 const MAX_SHEET_COLUMNS = 200;
 const HEADER_SCAN_ROWS = 30;
+const MAX_XLSX_COMPRESSED_BYTES = 20 * 1024 * 1024;
+const MAX_XLSX_ARCHIVE_ENTRIES = 1000;
+const MAX_XLSX_ENTRY_BYTES = 32 * 1024 * 1024;
+const MAX_XLSX_UNCOMPRESSED_BYTES = 64 * 1024 * 1024;
 export const EXCEL_SUBJECT_KEYS: ExamSubjectKey[] = ['turkish', 'social', 'religion', 'english', 'math', 'science'];
 
 type HeaderRole = 'studentNumber' | 'studentName' | 'className';
@@ -264,8 +268,7 @@ function detectQuestionCountFromHeader(header: string): number | undefined {
 function headerRole(value: string): HeaderRole | undefined {
   if (/(?:^|\s)(?:ogrenci|ogr)\s*(?:no|numara|numarasi)(?:\s|$)/.test(value)
     || /(?:^|\s)okul\s*(?:no|numara|numarasi)(?:\s|$)/.test(value)
-    || /^(?:num|numara|numarasi)$/.test(value)
-    || /(?:^|\s)(?:no|num)(?:\s|$)/.test(value)
+    || /^(?:no|num|numara|numarasi)$/.test(value)
     || /(?:^|\s)student\s*(?:no|number|id)(?:\s|$)/.test(value)
     || /(?:^|\s)school\s*(?:no|number|id)(?:\s|$)/.test(value)) return 'studentNumber';
   if (/(?:ogrenci|ogr\s*)?(?:adi\s*soyadi|ad\s*soyad|isim\s*soyisim)(?:\s|$)/.test(value)
@@ -349,7 +352,12 @@ function findHeader(worksheet: Worksheet): HeaderMap | undefined {
           continue;
         }
 
-        const role = headerRole(header);
+        // K12NET'in "Öğrenci Toplu Sonuç Listesi" çıktısı kimlik alanlarında
+        // üç katmanlı başlık kullanır (ör. "Kişisel Bilgiler / Öğrenci / Öğrenci").
+        // Üst grup etiketleri anlamlı yaprak başlığı gölgelediğinde yalnızca en alt
+        // başlığa geri düş; ders sütunları yukarıda zaten subject+kind olarak ayrıldı.
+        const leafHeader = cellHeader(worksheet, startRow + height - 1, 1, column);
+        const role = headerRole(header) || headerRole(leafHeader);
         if (role) {
           if (role === 'studentNumber') {
             if (studentNumber !== undefined) invalid = true;
@@ -596,6 +604,38 @@ function parseWorksheet(worksheet: Worksheet, header: HeaderMap): ParsedExamExce
 
 const SPREADSHEETML_NAMESPACE = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main';
 
+type ZipEntrySizeMetadata = {
+  _data?: {uncompressedSize?: number};
+};
+
+async function assertSafeSpreadsheetArchive(data: ArrayBuffer): Promise<void> {
+  if (data.byteLength > MAX_XLSX_COMPRESSED_BYTES) {
+    throw new ExamExcelParsingError('Excel dosyası 20 MiB güvenli yükleme sınırını aşıyor.');
+  }
+  const {default: JSZip} = await import('jszip');
+  let archive: Awaited<ReturnType<typeof JSZip.loadAsync>>;
+  try {
+    archive = await JSZip.loadAsync(data);
+  } catch {
+    throw new ExamExcelParsingError('Excel dosyası okunamadı. ZIP/OpenXML yapısı geçerli değil.');
+  }
+  const entries = Object.values(archive.files);
+  if (entries.length > MAX_XLSX_ARCHIVE_ENTRIES) {
+    throw new ExamExcelParsingError('Excel arşivinde güvenli sınırı aşan sayıda dosya bulunuyor.');
+  }
+  let totalUncompressedBytes = 0;
+  for (const entry of entries) {
+    const size = Number((entry as typeof entry & ZipEntrySizeMetadata)._data?.uncompressedSize ?? 0);
+    if (!Number.isFinite(size) || size < 0 || size > MAX_XLSX_ENTRY_BYTES) {
+      throw new ExamExcelParsingError('Excel arşivindeki bir bölüm güvenli boyut sınırını aşıyor.');
+    }
+    totalUncompressedBytes += size;
+    if (totalUncompressedBytes > MAX_XLSX_UNCOMPRESSED_BYTES) {
+      throw new ExamExcelParsingError('Excel arşivinin açılmış boyutu güvenli sınırı aşıyor.');
+    }
+  }
+}
+
 function escapeRegExp(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
@@ -650,6 +690,7 @@ async function normalizeSpreadsheetXmlPrefixes(data: ArrayBuffer): Promise<Array
 
 // Validation and parsing must accept the same OpenXML variants.
 export async function loadExamExcelWorkbook(data: ArrayBuffer): Promise<ExcelWorkbook> {
+  await assertSafeSpreadsheetArchive(data);
   const {default: ExcelJS} = await import('exceljs');
   try {
     const workbook = new ExcelJS.Workbook();

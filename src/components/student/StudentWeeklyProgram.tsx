@@ -5,6 +5,7 @@ import { useApp } from '../../context/AppContext';
 import {getResourceDisplayTitle, getResourcePublisherLabel} from '../../utils/resourceDisplay';
 import { Calendar, CheckCircle2 } from 'lucide-react';
 import { StudyRecordModal } from './StudyRecordModal';
+import {TestHomeworkProgress} from '../common/TestHomeworkProgress';
 import { DailyTask } from '../../types';
 
 const DAYS = ['Pazartesi', 'Salı', 'Çarşamba', 'Perşembe', 'Cuma', 'Cumartesi', 'Pazar'] as const;
@@ -194,7 +195,8 @@ export const StudentWeeklyProgram: React.FC<{onOpenHomework?: () => void}> = ({o
                       </div>
                     )}
 
-                    {record && (
+                    <TestHomeworkProgress task={task} />
+                    {record && task.taskType !== 'TEST_TARGET' && (
                       <div className="mt-2 text-xs text-emerald-800 bg-emerald-50 p-2.5 rounded-xl border border-emerald-100 flex flex-wrap items-center justify-between gap-2">
                         <div className="flex flex-wrap items-center gap-2">
                           <div>
@@ -224,6 +226,11 @@ export const StudentWeeklyProgram: React.FC<{onOpenHomework?: () => void}> = ({o
                   <div className="shrink-0 flex items-center gap-2">
                     {realization.verificationStatus === 'VERIFIED' ? (
                       <span className="text-xs font-bold text-emerald-700">Tamamlandı</span>
+                    ) : task.taskType === 'TEST_TARGET' ? (
+                      <button type="button" className="rounded-xl bg-blue-700 px-3 py-2 text-sm text-white"
+                        onClick={() => setSelectedTaskForRecord({task, allocation})}>
+                        {entryComplete ? 'Test teslimini düzenle' : 'Test teslimi'}
+                      </button>
                     ) : entryComplete ? (
                       <div className="flex items-center gap-2">
                         <span className="inline-flex items-center gap-1 text-xs font-bold text-emerald-700 bg-emerald-100 px-3 py-1.5 rounded-xl">

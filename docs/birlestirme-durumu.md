@@ -1,32 +1,35 @@
 # Tarhan360 kaynak karşılaştırması
 
-Çalışma dalı `integration/reconcile-tarhan360`. Bu sürüm yayın için hazır değildir.
-`main` ve `staging` güncellenmedi. İncelenen iki Vercel yayınının dosya kimlikleri
-`scripts/recover-vercel.py` içinde sabitlenmiştir.
+Ortak dal `integration/reconcile-tarhan360`. Bu kayıt bir yayın onayı değildir.
+Canlı ve sabit test adresleri ile veritabanları değiştirilmedi.
 
-## Kapsam
+## Canlı kaynaklar
 
-- 66764df, #102 ve #103 üzerine #88, #90 ve #91'in güncel akışa uyarlanmış uyarılarını ekler.
-- Oturum dalındaki değişiklikler kademe oturumlarını ayrı tutacak şekilde uyarlandı.
-  Normal oturumlar için auth_sessions tablosu gerekir. SQL dosyası çalıştırılmadı.
-  Önce ayrı test veritabanında giriş, çıkış, parola değişimi ve eski oturumların geçersizliği sınanmalıdır.
-  #73 ilk parola çalışması ayrıca incelenmelidir.
-- Canlıdan içerik kimliği doğrulanan altı dosya geri alındı. Öğrenci ve öğretmen listeleri
-  göreve test verileri eklendiğinde ilerleme gösterir. Test atama, teslim ve Limit katalog
-  sunucu işlemlerinin tamamı kurtarılmadan bu işlevler kullanıma açılmamalıdır.
-- src ve api içindeki .ts, .tsx, .js ve .css dosyaları karşılaştırıldı. Adında .test. geçenler
-  hariç tutuldu. Dosya farkı tek başına özellik kaybını göstermez. Kalan 21 canlı ve 60 test
-  dosyası ayrı karşılaştırılmalıdır. İki liste bazı ortak yollar içerir.
+`0b87464b9dc715d6fdd2fe218f25185488904f0d` kaydı, d69f0cf tabanı üzerinde
+27 kaynak dosyasının Vercel ile birebir doğrulanmış kopyasını içerir.
+Bu kayıt tüm yayının yedeği değildir. Veritabanı, oturum bilgileri ve ortam
+değişkenleri dahil değildir. Dosyaları tek tek karşılaştırmak için örnek komut
 
-## Eksik kaynakların alınması
+    git diff 0b87464 HEAD -- api/data.ts
 
-Python 3 ile yerel terminalde `python3 scripts/recover-vercel.py --test` çalıştırılır.
-Windows'ta `py scripts/recover-vercel.py --test` kullanılabilir.
-Yalnızca canlı dosyalar için --test seçeneğini kaldırın. Vercel anahtarını yalnızca
-yerel gizli giriş istemine yazın. Anahtarı sohbet, dosya veya Git geçmişine eklemeyin.
-Araç Vercel API üzerinden salt okunur isteklerle kaynakları alır, her dosyanın içerik
-kimliğini doğrular ve yerel ZIP dosyaları oluşturur. Mevcut dosyaların üzerine yazmaz.
-Arşivleri özel tutun, paylaşmadan önce gizli bilgi ve kişisel veri açısından inceleyin.
-Dosyaları doğrudan çalışma dizinine açmayın. Önce canlı sürümü main ile, ardından
-test sürümünü canlı ve bu dal ile karşılaştırın. Kademe yetkilerini ve yeni oturum
-denetimlerini koruyarak dosya bazında birleştirin.
+İlk altı dosyaya ek olarak scripts/recover-vercel.py içindeki canli listesinde
+yer alan 21 dosya da kurtarıldı. Birleştirme sırasında satır sonları dışında
+beş dosyada ortak dalın ilave değişiklikleri korundu.
+
+- api/data.ts içinde kademe erişim denetimleri eski test ödevi ve katalog yollarından önce çalışır.
+- api/_lib/supabaseDailyTasksRepository.ts öğretmen onayı ve geçmiş çalışma işlemlerini korur.
+- TeacherTasksView.tsx öğretmenin doğrudan onay seçeneğini korur.
+- AppContext.tsx kademe ve onay akışlarını korur.
+- okulistikExcelParser.ts yanlış uzantılı PDF uyarısını korur.
+
+## Yayından önce
+
+- Normal oturumlar için auth_sessions tablosu gerekir. SQL uygulanmadı.
+  İlk giriş parolası çalışması #73 ayrıca incelenmelidir.
+- Limit kataloğu ve test ödevlerinin özellik bayrakları, veritabanı fonksiyonları
+  ve sınıf yetkileri ayrı test ortamında doğrulanmalıdır. Kademe önizlemesinde
+  eski öğretmen ve öğrenci API yolları kapalı kalır.
+- Öğretmen ataması, öğrenci teslimi, onay, geri alma, geçmiş kayıtlar ve
+  kademe izolasyonu gerçek kullanıcı rolleriyle sınanmalıdır.
+- Ayrı test yayınındaki 60 dosyalık önceki karşılaştırma listesi yeniden
+  değerlendirilmelidir. Bu sayı güncel eksik özellik sayısı değildir.

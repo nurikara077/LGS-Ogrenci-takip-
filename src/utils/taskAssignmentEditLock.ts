@@ -6,6 +6,9 @@ type TaskCompletionState = {
   verification_status?: unknown;
   completionDate?: unknown;
   student_completed_at?: unknown;
+  taskType?: unknown;
+  task_type?: unknown;
+  tests?: ReadonlyArray<{progress?: unknown}>;
 };
 
 export const TASK_EDIT_LOCK_REASON =
@@ -15,7 +18,9 @@ export const CLASS_TASK_ASSIGNMENT_EDIT_LOCK_REASON =
   'Sınıf atamasındaki en az bir öğrenci ödevi Yaptım olarak işaretlediği için tüm atama düzenlemeye kilitli.';
 
 export function isTaskEditLocked(task: TaskCompletionState): boolean {
-  return task.isCompleted === true
+  return ((task.taskType === 'TEST_TARGET' || task.task_type === 'TEST_TARGET')
+      && ((task.status != null && task.status !== 'PLANNED') || Boolean(task.tests?.some((test) => test.progress))))
+    || task.isCompleted === true
     || task.is_completed === true
     || task.status === 'COMPLETED'
     || task.status === 'LATE_COMPLETED'

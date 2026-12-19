@@ -12,6 +12,7 @@ import {
   ChevronRight
 } from 'lucide-react';
 import { StudyRecordModal } from './StudyRecordModal';
+import {TestHomeworkProgress} from '../common/TestHomeworkProgress';
 import { getLocalToday } from '../../utils/dateUtils';
 
 interface StudentOverdueTasksViewProps {
@@ -216,6 +217,7 @@ export const StudentOverdueTasksView: React.FC<StudentOverdueTasksViewProps> = (
                     </div>
                   </div>
 
+                  <TestHomeworkProgress task={task} />
                   {task.description && (
                     <p className="mt-3 text-xs text-slate-600 italic bg-amber-50/50 p-2 rounded-lg border border-amber-100">
                       {task.description}

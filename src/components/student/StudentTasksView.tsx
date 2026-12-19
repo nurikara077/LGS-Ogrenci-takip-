@@ -1,4 +1,3 @@
-import {TestHomeworkProgress} from '../common/TestHomeworkProgress';
 import {distributeHomework, hasHomeworkPages, studentHomeworkScheduleEntries} from '../../utils/homeworkSchedule';
 import { getLocalToday, formatFullTurkishDate } from '../../utils/dateUtils';
 import React, { useState, useMemo, useEffect } from 'react';
@@ -16,6 +15,8 @@ import {
   Search
 } from 'lucide-react';
 import { StudyRecordModal } from './StudyRecordModal';
+import {TestHomeworkProgress} from '../common/TestHomeworkProgress';
+import {testHomeworkProgress} from '../../utils/testHomeworkProgress';
 
 interface StudentTasksViewProps {
   // Optional filter to pre-select on mount (e.g. navigating here from an overdue-tasks badge/notification)
@@ -303,7 +304,8 @@ export const StudentTasksView: React.FC<StudentTasksViewProps> = ({ initialFilte
                     (page) => page >= todayAllocation.startPage && page <= todayAllocation.endPage,
                   ).length
               : Math.min(pageTotal, calc.solvedPagesCount || 0);
-            const progressPercent = pageTotal
+            const testProgress = task.taskType === 'TEST_TARGET' ? testHomeworkProgress(task) : undefined;
+            const progressPercent = testProgress ? testProgress.percent : pageTotal
               ? Math.round(completedPages / pageTotal * 100)
               : task.targetQuestionCount && task.targetQuestionCount > 0
                 ? Math.min(100, Math.round((calc.actualQuestions / task.targetQuestionCount) * 100))
@@ -367,7 +369,6 @@ export const StudentTasksView: React.FC<StudentTasksViewProps> = ({ initialFilte
                     </div>
                   )}
 
-                  <TestHomeworkProgress task={task} />
                   {todayAllocation && (
                     <div className="text-sm font-medium text-slate-800">
                       Bugünün hedefi: Sayfa {todayAllocation.startPage} - {todayAllocation.endPage}
@@ -385,6 +386,7 @@ export const StudentTasksView: React.FC<StudentTasksViewProps> = ({ initialFilte
                       <p className="mt-2 text-slate-500">{task.dueDate ? `Kontrol günü: ${dueDate}. Bu güne çalışma dağıtılmaz.` : 'Kontrol tarihi belirtilmemiş.'}</p>
                     </details>
                   )}
+                  <TestHomeworkProgress task={task} />
                   {/* Date Range & Target Info */}
                   <div className="flex flex-wrap items-center gap-4 text-xs text-slate-500 pt-1">
                     <span className="flex items-center gap-1 font-medium text-slate-700">
@@ -404,7 +406,8 @@ export const StudentTasksView: React.FC<StudentTasksViewProps> = ({ initialFilte
                 <div className="flex sm:flex-col items-center sm:items-end justify-between gap-3 shrink-0 pt-3 sm:pt-0 border-t sm:border-t-0 border-slate-100">
                   <div className="text-left sm:text-right">
                     <div className="text-xs font-bold text-slate-800">
-                      {pageTotal ? `${completedPages} / ${pageTotal} sayfa` : `${calc.actualQuestions} / ${task.targetQuestionCount || 0} soru`}
+                      {testProgress ? `${testProgress.completed} / ${testProgress.total} test`
+                        : pageTotal ? `${completedPages} / ${pageTotal} sayfa` : `${calc.actualQuestions} / ${task.targetQuestionCount || 0} soru`}
                     </div>
                     <div className="w-24 bg-slate-200 h-1.5 rounded-full mt-1 overflow-hidden">
                       <div
@@ -419,7 +422,11 @@ export const StudentTasksView: React.FC<StudentTasksViewProps> = ({ initialFilte
                     </div>
                   </div>
 
-                  {isCompleted ? (
+                  {task.taskType === 'TEST_TARGET' && calc.verificationStatus !== 'VERIFIED' && !task.isPreJoinExempt ? (
+                    <button type="button" onClick={() => handleOpenRecordModal(task)} className="rounded-xl bg-blue-700 px-3 py-2 text-sm text-white">
+                      Ödev teslimi
+                    </button>
+                  ) : isCompleted ? (
                     <span className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-emerald-50 text-emerald-700 text-xs font-semibold rounded-xl border border-emerald-200 shrink-0">
                       <Check className="w-3.5 h-3.5" />
                       <span>{calc.verificationStatus === 'VERIFIED' ? 'Tamamlandı' : 'Öğretmen Onayı Bekliyor'}</span>

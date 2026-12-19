@@ -1,4 +1,5 @@
 import {priorWorkNote, schoolToday, teacherCompletionChange} from '../../src/utils/teacherCompletion.js';
+import {limitCatalogue} from '../../src/utils/limitCataloguePreview.js';
 import type {
   DailyTask,
   TaskPageAssignmentLock,
@@ -10,6 +11,8 @@ import type {
 import {listClassResourceAssignments} from './classResourceAssignments.js';
 import {requireSupabaseActor, type SupabaseActor} from './supabaseActor.js';
 import {getSupabaseServerClient} from './supabase.js';
+import {legacyHomeworkSubmitEnabled, testHomeworkSchemaReady} from './testHomeworkFeature.js';
+import {attachTestHomeworkDetails, homeworkRpc, TestHomeworkError} from './supabaseTestHomeworkRepository.js';
 import {
   getAuthorizedTeacherStudentScope,
   type AuthorizedTeacherStudentScope,
@@ -60,6 +63,7 @@ const TASK_TYPES = new Set<TaskType>([
   'DURATION_TARGET',
   'PERCENT_TARGET',
   'TOPIC_TARGET',
+  'TEST_TARGET',
   'FREE_TASK',
 ]);
 const TASK_STATUSES = new Set<TaskStatus>([
@@ -144,7 +148,7 @@ function verificationStatus(value: unknown): VerificationStatus {
   return value as VerificationStatus;
 }
 
-function mapTask(value: unknown, organizationId: string, isPreJoinExempt = false): DailyTask {
+export function mapTask(value: unknown, organizationId: string, isPreJoinExempt = false): DailyTask {
   if (!isRecord(value)
     || value.organization_id !== organizationId
     || typeof value.id !== 'string'
@@ -1074,7 +1078,7 @@ export async function listSupabaseDailyTasks(sessionUserId: string): Promise<Dai
   const classTaskIds = tasks
     .filter((task) => task.classAssignmentBatchId)
     .map((task) => task.id);
-  if (classTaskIds.length === 0) return tasks;
+  if (classTaskIds.length === 0) return testHomeworkSchemaReady() ? attachTestHomeworkDetails(actor.organizationId, tasks) : tasks;
   const preJoinTaskIds = new Set<string>();
   for (let offset = 0; offset < classTaskIds.length; offset += PAGE_SIZE) {
     const {data, error} = await supabase
@@ -1095,9 +1099,10 @@ export async function listSupabaseDailyTasks(sessionUserId: string): Promise<Dai
       preJoinTaskIds.add(row.task_id);
     }
   }
-  return tasks.map((task) => preJoinTaskIds.has(task.id)
+  const scopedTasks = tasks.map((task) => preJoinTaskIds.has(task.id)
     ? {...task, isPreJoinExempt: true}
     : task);
+  return testHomeworkSchemaReady() ? attachTestHomeworkDetails(actor.organizationId, scopedTasks) : scopedTasks;
 }
 
 async function classTaskActorScope(actor: SupabaseActor): Promise<TaskActorScope> {
@@ -1395,7 +1400,8 @@ export async function getSupabaseDailyTask(
         || row.teacher_id !== scope.teacherId))) {
     throw new SupabaseDailyTaskError('Task was not found in the active user scope.', 404);
   }
-  return mapTask(row, actor.organizationId);
+  const task = mapTask(row, actor.organizationId);
+  return testHomeworkSchemaReady() ? (await attachTestHomeworkDetails(actor.organizationId, [task]))[0] : task;
 }
 
 export async function createSupabaseDailyTask(
@@ -1447,6 +1453,7 @@ export async function createSupabaseDailyTask(
   const taskDate = validDate(input.taskDate, 'taskDate')!;
   const dueDate = validDate(input.dueDate, 'dueDate', true);
   const type = taskType(input.taskType);
+  if (type === 'TEST_TARGET') throw new SupabaseDailyTaskError('Test ödevini test atama işlemiyle oluşturun.', 400);
   const assignmentKind = input.assignmentKind === undefined
     ? 'INDIVIDUAL'
     : input.assignmentKind;
@@ -1561,6 +1568,7 @@ export async function createSupabaseClassDailyTasks(
     const taskDate = validDate(value.taskDate, 'taskDate')!;
     const dueDate = validDate(value.dueDate, 'dueDate', true);
     const type = taskType(value.taskType);
+    if (type === 'TEST_TARGET') throw new SupabaseDailyTaskError('Test ödevini test atama işlemiyle oluşturun.', 400);
     const targetQuestionCount = optionalInteger(value.targetQuestionCount, 'targetQuestionCount');
     const targetDurationMinutes = optionalInteger(value.targetDurationMinutes, 'targetDurationMinutes');
     const startPage = optionalInteger(value.startPage, 'startPage');
@@ -1894,12 +1902,34 @@ export async function updateSupabaseDailyTask(
     if (current.verification_status === 'VERIFIED') {
       throw new SupabaseDailyTaskError('Verified tasks are locked for students.', 403);
     }
+    if (legacyHomeworkSubmitEnabled() && current.task_type !== 'TEST_TARGET') {
+      throw new SupabaseDailyTaskError('Çalışmayı ödev teslimi üzerinden kaydedin.', 403);
+    }
   } else if (actor.role === 'TEACHER') {
     await authorizeTeacherTask(actor, current, await actorTaskScope(actor));
   }
 
   const patch = mapTaskUpdates(input, actor, current);
   const isApprovalUpdate = actor.role !== 'STUDENT' && Object.hasOwn(patch, 'verification_status');
+  if (current.task_type === 'TEST_TARGET') {
+    if (!isApprovalUpdate) throw new SupabaseDailyTaskError('Bu ödev için test işlemlerini kullanın.', 403);
+    try {
+      const isLimitHomework = actor.organizationId === limitCatalogue.organizationId
+        && current.resource_id === limitCatalogue.resourceId && current.class_assignment_batch_id != null;
+      const row = await homeworkRpc(isLimitHomework ? 'limit_8a_homework_approval' : 'test_homework_approval', {
+        org: actor.organizationId, actor: actor.id, task_id: id,
+        approved: patch.verification_status === 'VERIFIED', expected: current.verification_status,
+      });
+      return (await attachTestHomeworkDetails(actor.organizationId, [mapTask(row, actor.organizationId)]))[0];
+    } catch (error) {
+      if (error instanceof TestHomeworkError) {
+        const status = error.status === 400 || error.status === 403 || error.status === 404 || error.status === 409 ? error.status : 502;
+        throw new SupabaseDailyTaskError(error.message, status);
+      }
+      throw error;
+    }
+  }
+  if (patch.task_type === 'TEST_TARGET') throw new SupabaseDailyTaskError('Test ödevini test atama işlemiyle oluşturun.', 400);
   const isTeacherTaskEdit = actor.role === 'TEACHER' && !isApprovalUpdate;
   if (isTeacherTaskEdit) {
     const editLockReason = getTaskEditLockReason(current);
@@ -1965,6 +1995,10 @@ export async function softDeleteSupabaseDailyTask(sessionUserId: string, taskId:
   const current = await findTask(actor, id);
   if (actor.role === 'TEACHER') {
     await authorizeTeacherTask(actor, current, await actorTaskScope(actor));
+  }
+  if (current.task_type === 'TEST_TARGET') {
+    await homeworkRpc('test_homework_manage', {org: actor.organizationId, actor: actor.id, input: {taskId: id, delete: true}});
+    return;
   }
   if (current.is_completed !== false || current.status !== 'PLANNED'
     || current.verification_status === 'VERIFIED') {
@@ -2298,6 +2332,12 @@ export async function deleteSupabaseClassTaskAssignment(
   const assignmentId = requiredText(assignmentIdInput, 'assignmentId');
   const scope = await classTaskActorScope(actor);
   const context = await findClassTaskAssignmentContext(actor, scope, assignmentId);
+  if (context.taskIds.every((id) => context.tasksById.get(id)?.task_type === 'TEST_TARGET')) {
+    const result = await homeworkRpc('test_homework_manage', {org: actor.organizationId, actor: actor.id,
+      input: {assignmentId, delete: true}});
+    if (isRecord(result) && Array.isArray(result.taskIds)) return {deletedTaskIds: result.taskIds as string[]};
+    throw new SupabaseDailyTaskError('Test ödevi silme sonucu okunamadı.', 502);
+  }
   const {data, error} = await getSupabaseServerClient().rpc('delete_class_tasks_atomic', {
     p_actor_id: actor.id,
     p_organization_id: actor.organizationId,
