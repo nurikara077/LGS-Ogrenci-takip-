@@ -672,7 +672,15 @@ const ExamEntry:React.FC<{hideYks:boolean;roster?:ExamStudent[]}>=({hideYks,rost
       setPdfDirty(false);
       if (!title.trim() && preview.detectedExamName) setTitle(preview.detectedExamName);
       if (!examDate && preview.detectedExamDate) setExamDate(preview.detectedExamDate);
-      setNotice('PDF önizlemesi hazır. Hiçbir dosya Storage’a yüklenmedi ve veritabanına kayıt oluşturulmadı. Gerekirse eşleştirme ve doğru/yanlış değerlerini düzeltebilir, hatalı satırları hariç tutabilirsiniz. Düzeltme yaptıktan sonra sunucu doğrulaması gerekir.');
+      const missingFields = [
+        !(title.trim() || preview.detectedExamName?.trim()) && 'deneme adı',
+        !(examDate || preview.detectedExamDate) && 'sınav tarihi',
+      ].filter(Boolean);
+      if (missingFields.length) {
+        setNotice(`PDF önizlemesi hazır. Eksik bilgi: ${missingFields.join(' ve ')}. Bilgileri tamamlayıp dosyayı yeniden önizleyin.`);
+      } else {
+        setNotice('PDF önizlemesi hazır. Hiçbir dosya Storage’a yüklenmedi ve veritabanına kayıt oluşturulmadı. Gerekirse eşleştirme ve doğru/yanlış değerlerini düzeltebilir, hatalı satırları hariç tutabilirsiniz. Düzeltme yaptıktan sonra sunucu doğrulaması gerekir.');
+      }
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'Dosya önizlemesi oluşturulamadı.');
     } finally {
@@ -1187,7 +1195,7 @@ const ExamEntry:React.FC<{hideYks:boolean;roster?:ExamStudent[]}>=({hideYks,rost
               setOriginalPdfPreviewRows(null);
               setPdfPreviewFileKey(null);
             }} maxLength={120} className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2" placeholder="PDF/Excel’den algılanabilir veya siz girebilirsiniz" />
-            {isExcelFile && excelPreview && !title.trim() && (
+            {((isExcelFile && excelPreview) || pdfPreview) && !title.trim() && (
               <span className="mt-1 block text-xs font-normal text-slate-600">Kaydetmek için deneme adını girin.</span>
             )}
           </label>
@@ -1199,7 +1207,7 @@ const ExamEntry:React.FC<{hideYks:boolean;roster?:ExamStudent[]}>=({hideYks,rost
               setOriginalPdfPreviewRows(null);
               setPdfPreviewFileKey(null);
             }} className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2" />
-            {isExcelFile && excelPreview && !examDate && (
+            {((isExcelFile && excelPreview) || pdfPreview) && !examDate && (
               <span className="mt-1 block text-xs font-normal text-slate-600">Kaydetmek için sınav tarihini seçin.</span>
             )}
           </label>
@@ -1719,7 +1727,7 @@ const ExamEntry:React.FC<{hideYks:boolean;roster?:ExamStudent[]}>=({hideYks,rost
             <button type="button" onClick={() => void revalidatePdfPreview()} disabled={busy || !pdfDirty || !pdfPreview.previewToken} className="inline-flex items-center gap-2 rounded-lg border border-blue-700 bg-white px-4 py-2 text-sm font-semibold text-blue-800 disabled:opacity-50">
               {busy ? <><Loader2 className="h-4 w-4 animate-spin" /> Doğrulanıyor…</> : <><ShieldCheck className="h-4 w-4" /> Düzeltmeleri doğrula</>}
             </button>
-            <button type="button" onClick={() => void confirmAndSavePdf()} disabled={busy || !file || pdfDirty} className="inline-flex items-center gap-2 rounded-lg bg-emerald-700 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">
+            <button type="button" onClick={() => void confirmAndSavePdf()} disabled={busy || !file || pdfDirty || !title.trim() || !examDate} className="inline-flex items-center gap-2 rounded-lg bg-emerald-700 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">
               {busy ? <><Loader2 className="h-4 w-4 animate-spin" /> Kaydediliyor…</> : <><Check className="h-4 w-4" /> Kontrol et ve kaydet</>}
             </button>
           </div>
