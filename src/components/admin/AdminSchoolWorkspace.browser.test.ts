@@ -71,7 +71,7 @@ test.skipIf(!existsSync(chrome)&&!process.env.GITHUB_ACTIONS)('admin student, te
    }else{
     await page.getByText('Yeni kaynak',{exact:true}).click();
     await page.getByLabel('Kaynak adı',{exact:true}).fill('Örnek kitap');
-    await page.getByLabel('Ders',{exact:true}).last().selectOption('math');
+    await page.locator('section').filter({has:page.getByRole('heading',{name:'Yeni kitap / kaynak'})}).last().getByRole('combobox').last().selectOption('math');
     await page.getByLabel('Toplam sayfa').fill('100');
     await page.getByLabel('Son çalışma sayfası').fill('101');
     const check=page.getByText('Kaynağı kontrol et');
