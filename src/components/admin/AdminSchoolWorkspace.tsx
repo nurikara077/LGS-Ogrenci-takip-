@@ -210,49 +210,82 @@ function StudentForm({student,classes,school,busy,queue,saveError}:{saveError?:s
  const [localError,setLocalError]=useState('');
  const retry=useRef<string|null>(null);
  const edit=student?.edit;
- const [name,setName]=useState(student?.name??''),[email,setEmail]=useState(edit?.email??''),[password,setPassword]=useState(''),[show,setShow]=useState(false);
- const [classId,setClassId]=useState(student?.classId??''),[number,setNumber]=useState(student?.studentNumber??''),[phone,setPhone]=useState(edit?.phone??''),[parentPhone,setParentPhone]=useState(edit?.parentPhone??''),[notes,setNotes]=useState(edit?.notes??'');
+ const [name,setName]=useState(student?.name??''),[email,setEmail]=useState(edit?.email??''),passwordControl=useRef<HTMLInputElement>(null),[show,setShow]=useState(false);
+ const [classId,setClassId]=useState(student?.classId??'');
  const className=classes.find(c=>c.id===classId)?.name??(classId===student?.classId?student.className:null)??'Bireysel öğrenci';
- const fields=()=>({name,classId:classId||null,studentNumber:number.trim()||null,phone:phone.trim()||null,parentPhone:parentPhone.trim()||null,notes:notes.trim()||null});
- const issue=name.trim().length<2?'Ad soyad en az 2 karakter olmalı.':
-  !student&&!/^[a-z0-9._%+\-]+@[a-z0-9.\-]+\.[a-z]{2,}$/.test(email.trim().toLowerCase())?'Geçerli bir e-posta adresi girin.':
-  !student&&(password.length<16||!/[A-Z]/.test(password)||!/[a-z]/.test(password)||!/[0-9]/.test(password)||!/[!@#$%^&*_.+-]/.test(password)||/\s/.test(password))?
-  'Geçici şifre en az 16 karakter olmalı. Boşluk kullanmadan büyük ve küçük Latin harfi, rakam ve ! @ # $ % ^ & * _ . + - işaretlerinden birini ekleyin veya “Güçlü şifre üret”e basın.':'';
- const submit=()=>{
+ const issueField=useRef<HTMLInputElement|null>(null);
+ function submit(form:HTMLFormElement){
   if(busy)return;
+  // Read the actual controls, including browser autofill that didn't dispatch change.
+  const values=new FormData(form);
+  const read=(key:string,fallback='')=>String(values.get(key)??fallback);
+  const fullName=read('fullName',name).trim();
+  const address=read('email',email).trim().toLowerCase();
+  const secret=read('temporaryPassword');
+  const selectedClass=read('classId',classId);
+  const profile={name:fullName,classId:selectedClass||null,studentNumber:read('studentNumber').trim()||null,
+   phone:read('phone').trim()||null,parentPhone:read('parentPhone').trim()||null,notes:read('notes').trim()||null};
   setAttempted(true);setLocalError('');
-  if(issue)return;
-  if(student&&edit)queue({requestId:crypto.randomUUID(),operation:'UPDATE_STUDENT',studentId:student.id,expectedVersion:edit.version,...fields()},student.name+' · bilgileri güncelle'+((classId||null)!==student.classId?' · '+(student.className??'Bireysel')+' → '+className+' (geçmiş korunur)':''));
-  else try{
+  if(!student){setName(fullName);setEmail(address);}
+  function invalid(field:string,message:string){
+   setLocalError(message);
+   const control=form.elements.namedItem(field);
+   if(control instanceof HTMLInputElement){
+    issueField.current=control;
+    control.setAttribute('aria-invalid','true');
+    control.setAttribute('aria-describedby','student-save-error');
+    control.focus({preventScroll:true});
+    control.scrollIntoView({block:'center'});
+   }
+  }
+  if(fullName.length<2)return invalid('fullName','Ad soyad en az 2 karakter olmalı.');
+  if(!student){
+   if(!/^[a-z0-9._%+\-]+@[a-z0-9.\-]+\.[a-z]{2,}$/.test(address))
+    return invalid('email','Geçerli bir e-posta adresi girin. Adreste Türkçe karakter veya boşluk kullanmayın.');
+   if(secret.length<16||!/[A-Z]/.test(secret)||!/[a-z]/.test(secret)||!/[0-9]/.test(secret)||!/[!@#$%^&*_.+-]/.test(secret)||/\s/.test(secret))
+    return invalid('temporaryPassword','“Güçlü şifre üret”e basın veya boşluksuz en az 16 karakter, büyük ve küçük Latin harfi, sayı ve ! @ # $ % ^ & * _ . + - işaretlerinden birini kullanın.');
+  }
+  try{
+   if(student&&edit){
+    queue({requestId:crypto.randomUUID(),operation:'UPDATE_STUDENT',studentId:student.id,expectedVersion:edit.version,...profile},student.name+' · bilgileri güncelle'+(profile.classId!==student.classId?' · '+(student.className??'Bireysel')+' → '+className+' (geçmiş korunur)':''));
+    return;
+   }
+   if(student)return;
    retry.current??=crypto.randomUUID();
-   queue({requestId:retry.current,operation:'CREATE_STUDENT',...fields(),email,temporaryPassword:password},name.trim()+' · '+SCHOOL_LEVEL_LABELS[school]+' · '+className+' için yeni hesap oluştur');
+   queue({requestId:retry.current,operation:'CREATE_STUDENT',...profile,email:address,temporaryPassword:secret},fullName+' · '+SCHOOL_LEVEL_LABELS[school]+' · '+className+' için yeni hesap oluştur');
   }catch{setLocalError('Kayıt başlatılamadı. Güvenli bağlantıyı kontrol edip sayfayı yenileyin.');}
- };
- function generate(){retry.current=null;setAttempted(false);const raw=crypto.getRandomValues(new Uint8Array(18));setPassword(Array.from(raw,x=>x.toString(16).padStart(2,'0')).join('')+'Aa!7');setShow(true);}
- return <form noValidate onSubmit={e=>{e.preventDefault();submit();}} onChange={()=>{retry.current=null;setLocalError('');setAttempted(false);}} className="rounded-xl border bg-white p-4 space-y-3">
+ }
+ function clearFeedback(){
+  issueField.current?.removeAttribute('aria-invalid');
+  issueField.current?.removeAttribute('aria-describedby');
+  issueField.current=null;
+  retry.current=null;setLocalError('');setAttempted(false);
+ }
+ function generate(){clearFeedback();const raw=crypto.getRandomValues(new Uint8Array(18));if(passwordControl.current)passwordControl.current.value=Array.from(raw,x=>x.toString(16).padStart(2,'0')).join('')+'Aa!7';setShow(true);}
+ return <form noValidate onSubmit={e=>{e.preventDefault();submit(e.currentTarget);}} onChange={clearFeedback} className="rounded-xl border bg-white p-4 space-y-3">
   <h2 className="font-semibold">{student?'Öğrenci bilgileri':'Yeni öğrenci hesabı'}</h2>
   <p className="text-xs text-slate-500">{SCHOOL_LEVEL_LABELS[school]}</p>
-  <label className="text-sm font-medium">Ad soyad<input className={field} disabled={busy||Boolean(edit&&!edit.singleSchool)} maxLength={120} value={name} onChange={e=>setName(e.target.value)}/></label>
-  <label className="text-sm font-medium">E-posta<input type="email" className={field} disabled={busy||Boolean(student)} autoComplete="off" maxLength={254} value={email} onChange={e=>setEmail(e.target.value)}/></label>
+  {(localError||(attempted&&saveError))&&<p id="student-save-error" role="alert" className="sticky top-2 z-10 rounded-lg border border-amber-400 bg-amber-50 text-amber-950 p-3 text-sm">{localError||saveError}</p>}
+  <label className="text-sm font-medium">Ad soyad<input name="fullName" className={field} disabled={busy||Boolean(edit&&!edit.singleSchool)} maxLength={120} defaultValue={name} onChange={e=>setName(e.target.value)}/></label>
+  <label className="text-sm font-medium">E-posta<input name="email" type="email" className={field} disabled={busy||Boolean(student)} autoComplete="off" maxLength={254} defaultValue={email} onChange={e=>setEmail(e.target.value)}/></label>
   {!student&&<>
-   <label className="text-sm font-medium">Geçici şifre<input className={field} disabled={busy} type={show?'text':'password'} autoComplete="new-password" maxLength={128} value={password} onChange={e=>setPassword(e.target.value)}/></label>
+   <label className="text-sm font-medium">Geçici şifre<input name="temporaryPassword" className={field} disabled={busy} type={show?'text':'password'} autoComplete="new-password" maxLength={128} ref={passwordControl}/></label>
    <div className="flex gap-2 flex-wrap"><button type="button" className={action} disabled={busy} onClick={generate}>Güçlü şifre üret</button><button type="button" className={action} disabled={busy} onClick={()=>setShow(v=>!v)}>{show?'Gizle':'Göster'}</button></div>
    <p className="text-xs text-slate-500">Geçici şifreyi güvenli şekilde iletin. En az 16 karakter; büyük/küçük harf, sayı ve özel karakter. İlk girişte değiştirilecektir.</p>
   </>}
-  <label className="text-sm font-medium">Sınıf<select className={field} disabled={busy||Boolean(edit&&!edit.canMove)} value={classId} onChange={e=>setClassId(e.target.value)}>
+  <label className="text-sm font-medium">Sınıf<select name="classId" className={field} disabled={busy||Boolean(edit&&!edit.canMove)} value={classId} onChange={e=>setClassId(e.target.value)}>
    <option value="">Bireysel öğrenci (sınıfsız)</option>{student?.classId&&!classes.some(c=>c.id===student.classId)&&<option value={student.classId}>{student.className}</option>}
    {classes.map(c=><option key={c.id} value={c.id}>{c.name}{c.academicYear?' · '+c.academicYear:''}</option>)}
   </select></label>
   {edit&&!edit.canMove&&<p className="text-xs text-amber-800">Aktif kurumsal öğretmen-öğrenci ilişkisini kontrol etmeden sınıf değiştirilemez.</p>}
-  <label className="text-sm font-medium">Okul numarası<input className={field} disabled={busy} maxLength={50} value={number} onChange={e=>setNumber(e.target.value)}/></label>
+  <label className="text-sm font-medium">Okul numarası<input name="studentNumber" className={field} disabled={busy} maxLength={50} defaultValue={student?.studentNumber??''}/></label>
   <div className="grid sm:grid-cols-2 gap-3">
-   <label className="text-sm font-medium">Öğrenci telefonu<input type="tel" className={field} disabled={busy} maxLength={40} value={phone} onChange={e=>setPhone(e.target.value)}/></label>
-   <label className="text-sm font-medium">Veli telefonu<input type="tel" className={field} disabled={busy} maxLength={40} value={parentPhone} onChange={e=>setParentPhone(e.target.value)}/></label>
+   <label className="text-sm font-medium">Öğrenci telefonu<input name="phone" type="tel" className={field} disabled={busy} maxLength={40} defaultValue={edit?.phone??''}/></label>
+   <label className="text-sm font-medium">Veli telefonu<input name="parentPhone" type="tel" className={field} disabled={busy} maxLength={40} defaultValue={edit?.parentPhone??''}/></label>
   </div>
-  <label className="text-sm font-medium">Not<textarea className={field} disabled={busy} maxLength={1000} rows={3} value={notes} onChange={e=>setNotes(e.target.value)}/></label>
-  {attempted&&issue&&<p role="alert" className="rounded-lg bg-amber-50 text-amber-900 p-3 text-sm">{issue}</p>}
-  {(localError||(!issue&&attempted&&saveError))&&<p role="alert" className="rounded-lg bg-amber-50 text-amber-900 p-3 text-sm">{localError||saveError}</p>}
+  <label className="text-sm font-medium">Not<textarea name="notes" className={field} disabled={busy} maxLength={1000} rows={3} defaultValue={edit?.notes??''}/></label>
   {!student&&<p className="text-sm break-words">{SCHOOL_LEVEL_LABELS[school]} · {className} · {name.trim()} · {email.trim()}</p>}
+  {localError&&<p className="text-sm font-semibold text-red-800">{localError}</p>}
   <button type="submit" className={primary} disabled={busy}>{student?'Değişiklikleri kontrol et':busy?'Kaydediliyor…':'Öğrenciyi kaydet'}</button>
   {student&&edit&&(edit.singleSchool?<div className="border-t pt-3"><button type="button" disabled={busy} className="rounded border border-rose-200 text-rose-800 px-3 py-2 text-sm disabled:opacity-40" onClick={()=>queue({requestId:crypto.randomUUID(),operation:'DEACTIVATE_STUDENT',studentId:student.id,expectedVersion:edit.version},student.name+' hesabını pasifleştir. Öğrencinin girişi kapanır; sınıf, ödev ve çalışma geçmişi korunur.')}>Öğrenciyi pasifleştir</button></div>:<p className="text-xs text-amber-800">Diğer kademe ile paylaşılan hesapta ad ve pasifleştirme işlemleri kilitli.</p>)}
  </form>;
