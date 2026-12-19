@@ -35,7 +35,7 @@ export function AdminSchoolWorkspace({kind,preferredLevel,onLevelChange}:{key?:s
   }).catch(()=>{if(!c.signal.aborted){setData(null);setError('Seçili kademenin güncel verileri doğrulanamadı.');}});
   return()=>c.abort();
  },[level,kind,revision,accessRevision]);
- useEffect(()=>()=>{write.current?.abort();},[]);
+ useEffect(()=>()=>{write.current?.abort();write.current=null;},[]);
  const confirmation=useRef<HTMLElement>(null),feedback=useRef<HTMLParagraphElement>(null);
  useEffect(()=>{
   const target=review?confirmation.current:(error||notice)?feedback.current:null;
@@ -53,18 +53,25 @@ export function AdminSchoolWorkspace({kind,preferredLevel,onLevelChange}:{key?:s
  const recheckAccess=()=>{if(busy)return;setData(null);setReview(null);setAllowed(null);setLevel(null);setTeacherId('');setResourceId('');setAccessRevision(x=>x+1);};
  const queue=(p:unknown,label:string)=>{
   if(!level||!visible||busy)return;
-  try{setReview({payload:parseAdminMutation(p),label});setNotice('');setError('');}
+  try{
+   const pending={payload:parseAdminMutation(p),label};
+   setNotice('');setError('');
+   if(pending.payload.operation==='CREATE_STUDENT'){void save(pending);return;}
+   setReview(pending);
+  }
   catch{setError('İşlem bilgilerini kontrol edin.');}
  };
- const save=async()=>{
-  if(!review||!level||busy||write.current)return;
-  const c=new AbortController();write.current=c;setBusy(true);setError('');
+ const save=async(pending=review)=>{
+  if(!pending||!level||busy||write.current)return;
+  const c=new AbortController();write.current=c;setBusy(true);setError('');setNotice('');
+  const timer=pending.payload.operation==='CREATE_STUDENT'?setTimeout(()=>c.abort(),30000):undefined;
   try{
-   const result=parseAdminMutationResult(await adminSchoolRequest('admin-school-mutate',level,review.payload,c.signal),level,review.payload);
+   const result=parseAdminMutationResult(await adminSchoolRequest('admin-school-mutate',level,pending.payload,c.signal),level,pending.payload);
    if(!c.signal.aborted){if(result.operation==='CREATE_STUDENT'){setQuery('');setClassFilter('ALL');}
-    if(result.operation==='CREATE_RESOURCE')setResourceId(result.entityId);setNotice(result.operation==='CREATE_STUDENT'?'Öğrenci hesabı oluşturuldu.':review.payload.operation==='IMPORT_RESOURCE_ROWS'?review.payload.rows.length+' yeni kayıt kaydedildi.':result.changed?'İşlem kaydedildi.':'Kayıt zaten güncel.');setReview(null);setData(null);setRevision(x=>x+1);}
-  }catch(e){if(!c.signal.aborted)setError(e instanceof Error?e.message:'İşlem doğrulanamadı.');}
-  finally{write.current=null;if(!c.signal.aborted)setBusy(false);}
+    if(result.operation==='CREATE_RESOURCE')setResourceId(result.entityId);setNotice(result.operation==='CREATE_STUDENT'?'Öğrenci hesabı oluşturuldu.':pending.payload.operation==='IMPORT_RESOURCE_ROWS'?pending.payload.rows.length+' yeni kayıt kaydedildi.':result.changed?'İşlem kaydedildi.':'Kayıt zaten güncel.');setReview(null);setData(null);setRevision(x=>x+1);}
+  }catch(e){if(write.current===c&&c.signal.aborted)setError('Sunucu yanıt vermedi. Tekrar denemeden önce öğrenci listesini kontrol edin.');
+   else if(!c.signal.aborted)setError(pending.payload.operation==='CREATE_STUDENT'&&e instanceof Error&&e.message.startsWith('Kayıt değişti')?'Kayıt çakışması. E-posta adresi veya okul numarası kullanımda olabilir.':e instanceof Error?e.message:'İşlem doğrulanamadı.');}
+  finally{clearTimeout(timer);if(write.current===c){write.current=null;setBusy(false);}}
  };
  const Icon=icons[kind],q=norm(query);
  const teachers=visible?.teachers.filter(t=>norm(t.name+' '+t.email).includes(q))??[];
@@ -111,7 +118,7 @@ export function AdminSchoolWorkspace({kind,preferredLevel,onLevelChange}:{key?:s
       <SubjectCreator key={level+':'+revision} busy={busy||Boolean(review)} queue={queue}/>
      </div>
     </div>
-   </>:kind==='CLASSES'?<ClassManager key={level+':classes:'+revision} classes={classes} count={visible.classCount} grades={availableGrades} busy={busy||Boolean(review)} queue={queue}/>:kind==='STUDENTS'?<StudentManager key={level+':students:'+revision} students={students} data={visible} busy={busy||Boolean(review)} queue={queue}/>:<AdminResourceManager key={level+':resources:'+revision} resources={resources} data={visible} selectedId={resourceId} onSelect={setResourceId} busy={busy||Boolean(review)} queue={queue}/>}
+   </>:kind==='CLASSES'?<ClassManager key={level+':classes:'+revision} classes={classes} count={visible.classCount} grades={availableGrades} busy={busy||Boolean(review)} queue={queue}/>:kind==='STUDENTS'?<StudentManager key={level+':students:'+revision} students={students} data={visible} saveError={error} busy={busy||Boolean(review)} queue={queue}/>:<AdminResourceManager key={level+':resources:'+revision} resources={resources} data={visible} selectedId={resourceId} onSelect={setResourceId} busy={busy||Boolean(review)} queue={queue}/>}
    {review&&<section ref={confirmation} tabIndex={-1} className="rounded-xl bg-blue-50 border border-blue-200 p-4 space-y-2" aria-label="Yönetim işlemi önizlemesi"><h2 className="font-bold text-sm">{SCHOOL_LEVEL_LABELS[level!]} · İşlemi doğrulayın</h2><p className="text-sm">{review.label}</p>
       {error&&<p role="alert" className="rounded-lg bg-amber-50 text-amber-900 p-3 text-sm">{error} {review.payload.operation==='CREATE_STUDENT'&&'Bilgileri düzeltmek için Vazgeç’e basın.'}</p>}
       <div className="flex flex-wrap gap-2"><button type="button" disabled={busy} className={primary} onClick={()=>void save()}>{busy?'Kaydediliyor…':'Onayla ve kaydet'}</button><button type="button" disabled={busy} className={action} onClick={()=>{setReview(null);setError('');}}>Vazgeç</button></div></section>}
@@ -184,7 +191,7 @@ function ClassManager({classes,count,grades,busy,queue}:{key?:string;classes:Sch
   </div>
  </div>;
 }
-function StudentManager({students,data,busy,queue}:{key?:string;students:SchoolStudent[];data:AdminDirectory;busy:boolean;queue:(p:unknown,label:string)=>void}){
+function StudentManager({students,data,busy,queue,saveError}:{saveError:string;key?:string;students:SchoolStudent[];data:AdminDirectory;busy:boolean;queue:(p:unknown,label:string)=>void}){
  const [selectedId,setSelectedId]=useState(''),[creating,setCreating]=useState(false);
  const selected=data.students.find(s=>s.id===selectedId);
  return <div className="grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)] gap-4">
@@ -195,11 +202,13 @@ function StudentManager({students,data,busy,queue}:{key?:string;students:SchoolS
    </button>)}
    {!students.length&&<p className="p-3 text-sm text-slate-500">Bu filtrede öğrenci yok.</p>}
   </div>
-  {creating?<StudentForm key="new" classes={data.classes} school={data.educationLevel} busy={busy} queue={queue}/>:selected?.edit?<StudentForm key={selected.id+':'+selected.edit.version} student={selected} classes={data.classes} school={data.educationLevel} busy={busy} queue={queue}/>:<p className="p-5 rounded-xl bg-white border text-sm text-slate-500">Öğrenci ekleyin veya düzenlemek için listeden bir öğrenci seçin.</p>}
+  {creating?<StudentForm saveError={saveError} key="new" classes={data.classes} school={data.educationLevel} busy={busy} queue={queue}/>:selected?.edit?<StudentForm key={selected.id+':'+selected.edit.version} student={selected} classes={data.classes} school={data.educationLevel} busy={busy} queue={queue}/>:<p className="p-5 rounded-xl bg-white border text-sm text-slate-500">Öğrenci ekleyin veya düzenlemek için listeden bir öğrenci seçin.</p>}
  </div>;
 }
-function StudentForm({student,classes,school,busy,queue}:{key?:string;student?:SchoolStudent;classes:SchoolClass[];school:SchoolLevel;busy:boolean;queue:(p:unknown,label:string)=>void}){
+function StudentForm({student,classes,school,busy,queue,saveError}:{saveError?:string;key?:string;student?:SchoolStudent;classes:SchoolClass[];school:SchoolLevel;busy:boolean;queue:(p:unknown,label:string)=>void}){
  const [attempted,setAttempted]=useState(false);
+ const [localError,setLocalError]=useState('');
+ const retry=useRef<string|null>(null);
  const edit=student?.edit;
  const [name,setName]=useState(student?.name??''),[email,setEmail]=useState(edit?.email??''),[password,setPassword]=useState(''),[show,setShow]=useState(false);
  const [classId,setClassId]=useState(student?.classId??''),[number,setNumber]=useState(student?.studentNumber??''),[phone,setPhone]=useState(edit?.phone??''),[parentPhone,setParentPhone]=useState(edit?.parentPhone??''),[notes,setNotes]=useState(edit?.notes??'');
@@ -210,13 +219,17 @@ function StudentForm({student,classes,school,busy,queue}:{key?:string;student?:S
   !student&&(password.length<16||!/[A-Z]/.test(password)||!/[a-z]/.test(password)||!/[0-9]/.test(password)||!/[!@#$%^&*_.+-]/.test(password)||/\s/.test(password))?
   'Geçici şifre en az 16 karakter olmalı. Boşluk kullanmadan büyük ve küçük Latin harfi, rakam ve ! @ # $ % ^ & * _ . + - işaretlerinden birini ekleyin veya “Güçlü şifre üret”e basın.':'';
  const submit=()=>{
-  setAttempted(true);
+  if(busy)return;
+  setAttempted(true);setLocalError('');
   if(issue)return;
   if(student&&edit)queue({requestId:crypto.randomUUID(),operation:'UPDATE_STUDENT',studentId:student.id,expectedVersion:edit.version,...fields()},student.name+' · bilgileri güncelle'+((classId||null)!==student.classId?' · '+(student.className??'Bireysel')+' → '+className+' (geçmiş korunur)':''));
-  else queue({requestId:crypto.randomUUID(),operation:'CREATE_STUDENT',...fields(),email,temporaryPassword:password},name.trim()+' · '+SCHOOL_LEVEL_LABELS[school]+' · '+className+' için yeni hesap oluştur');
+  else try{
+   retry.current??=crypto.randomUUID();
+   queue({requestId:retry.current,operation:'CREATE_STUDENT',...fields(),email,temporaryPassword:password},name.trim()+' · '+SCHOOL_LEVEL_LABELS[school]+' · '+className+' için yeni hesap oluştur');
+  }catch{setLocalError('Kayıt başlatılamadı. Güvenli bağlantıyı kontrol edip sayfayı yenileyin.');}
  };
- function generate(){const raw=crypto.getRandomValues(new Uint8Array(18));setPassword(Array.from(raw,x=>x.toString(16).padStart(2,'0')).join('')+'Aa!7');setShow(true);}
- return <div className="rounded-xl border bg-white p-4 space-y-3">
+ function generate(){retry.current=null;setAttempted(false);const raw=crypto.getRandomValues(new Uint8Array(18));setPassword(Array.from(raw,x=>x.toString(16).padStart(2,'0')).join('')+'Aa!7');setShow(true);}
+ return <form noValidate onSubmit={e=>{e.preventDefault();submit();}} onChange={()=>{retry.current=null;setLocalError('');setAttempted(false);}} className="rounded-xl border bg-white p-4 space-y-3">
   <h2 className="font-semibold">{student?'Öğrenci bilgileri':'Yeni öğrenci hesabı'}</h2>
   <p className="text-xs text-slate-500">{SCHOOL_LEVEL_LABELS[school]}</p>
   <label className="text-sm font-medium">Ad soyad<input className={field} disabled={busy||Boolean(edit&&!edit.singleSchool)} maxLength={120} value={name} onChange={e=>setName(e.target.value)}/></label>
@@ -238,10 +251,11 @@ function StudentForm({student,classes,school,busy,queue}:{key?:string;student?:S
   </div>
   <label className="text-sm font-medium">Not<textarea className={field} disabled={busy} maxLength={1000} rows={3} value={notes} onChange={e=>setNotes(e.target.value)}/></label>
   {attempted&&issue&&<p role="alert" className="rounded-lg bg-amber-50 text-amber-900 p-3 text-sm">{issue}</p>}
-  {!student&&!issue&&!busy&&<p className="text-sm">Sonraki adımda bilgileri inceleyip “Onayla ve kaydet”e basın.</p>}
-  <button type="button" className={primary} disabled={busy} onClick={submit}>{student?'Değişiklikleri kontrol et':'Öğrenciyi kontrol et'}</button>
+  {(localError||(!issue&&attempted&&saveError))&&<p role="alert" className="rounded-lg bg-amber-50 text-amber-900 p-3 text-sm">{localError||saveError}</p>}
+  {!student&&<p className="text-sm break-words">{SCHOOL_LEVEL_LABELS[school]} · {className} · {name.trim()} · {email.trim()}</p>}
+  <button type="submit" className={primary} disabled={busy}>{student?'Değişiklikleri kontrol et':busy?'Kaydediliyor…':'Öğrenciyi kaydet'}</button>
   {student&&edit&&(edit.singleSchool?<div className="border-t pt-3"><button type="button" disabled={busy} className="rounded border border-rose-200 text-rose-800 px-3 py-2 text-sm disabled:opacity-40" onClick={()=>queue({requestId:crypto.randomUUID(),operation:'DEACTIVATE_STUDENT',studentId:student.id,expectedVersion:edit.version},student.name+' hesabını pasifleştir. Öğrencinin girişi kapanır; sınıf, ödev ve çalışma geçmişi korunur.')}>Öğrenciyi pasifleştir</button></div>:<p className="text-xs text-amber-800">Diğer kademe ile paylaşılan hesapta ad ve pasifleştirme işlemleri kilitli.</p>)}
- </div>;
+ </form>;
 }
 function SubjectCreator({busy,queue}:{key?:string;busy:boolean;queue:(p:unknown,label:string)=>void}){
  const [open,setOpen]=useState(false),[name,setName]=useState(''),[code,setCode]=useState('');
