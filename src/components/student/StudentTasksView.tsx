@@ -1,3 +1,4 @@
+import {TestHomeworkProgress} from '../common/TestHomeworkProgress';
 import {distributeHomework, hasHomeworkPages, studentHomeworkScheduleEntries} from '../../utils/homeworkSchedule';
 import { getLocalToday, formatFullTurkishDate } from '../../utils/dateUtils';
 import React, { useState, useMemo, useEffect } from 'react';
@@ -366,6 +367,7 @@ export const StudentTasksView: React.FC<StudentTasksViewProps> = ({ initialFilte
                     </div>
                   )}
 
+                  <TestHomeworkProgress task={task} />
                   {todayAllocation && (
                     <div className="text-sm font-medium text-slate-800">
                       Bugünün hedefi: Sayfa {todayAllocation.startPage} - {todayAllocation.endPage}

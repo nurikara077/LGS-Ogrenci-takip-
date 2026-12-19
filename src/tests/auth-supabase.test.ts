@@ -14,6 +14,10 @@ const {
   listAuthUsersByOrganization,
   updateForcedChangeAuthCredentialByUserId,
   updateAuthCredentialByUserId,
+  activeSessions,
+  createAuthSession,
+  isAuthSessionActive,
+  revokeAuthSession,
 } = vi.hoisted(() => ({
   createSupabaseStudent: vi.fn(),
   createAuthUserWithCredential: vi.fn(),
@@ -24,6 +28,27 @@ const {
   listAuthUsersByOrganization: vi.fn(),
   updateForcedChangeAuthCredentialByUserId: vi.fn(),
   updateAuthCredentialByUserId: vi.fn(),
+  activeSessions: new Map<string, {userId: string; expiresAt: string; revoked: boolean}>(),
+  createAuthSession: vi.fn(async ({sessionId, userId, expiresAt}: {
+    sessionId: string;
+    userId: string;
+    expiresAt: string;
+  }) => {
+    activeSessions.set(sessionId, {userId, expiresAt, revoked: false});
+  }),
+  isAuthSessionActive: vi.fn(async (sessionId: string, userId: string) => {
+    const saved = activeSessions.get(sessionId);
+    return Boolean(
+      saved
+      && !saved.revoked
+      && saved.userId === userId
+      && Date.parse(saved.expiresAt) > Date.now(),
+    );
+  }),
+  revokeAuthSession: vi.fn(async (sessionId: string, userId: string) => {
+    const saved = activeSessions.get(sessionId);
+    if (saved?.userId === userId) saved.revoked = true;
+  }),
 }));
 
 vi.mock('../../api/_lib/supabaseAuthRepository.js', () => ({
@@ -36,6 +61,12 @@ vi.mock('../../api/_lib/supabaseAuthRepository.js', () => ({
   SupabaseAuthRepositoryError: class SupabaseAuthRepositoryError extends Error {},
   updateForcedChangeAuthCredentialByUserId,
   updateAuthCredentialByUserId,
+}));
+
+vi.mock('../../api/_lib/supabaseAuthSessionsRepository.js', () => ({
+  createAuthSession,
+  isAuthSessionActive,
+  revokeAuthSession,
 }));
 
 vi.mock('../../api/_lib/supabaseStudentsRepository.js', () => ({
@@ -94,15 +125,17 @@ function login(body: Record<string, unknown>, headers?: Record<string, string>) 
   return authHandler({method: 'POST', body, headers}, result).then(() => result);
 }
 
-function sessionCookie(userId: string): string {
+async function sessionCookie(userId: string): Promise<string> {
   let cookie = '';
-  issueSession({setHeader: (_name, value) => { cookie = value.split(';')[0]; }}, {id: userId});
+  await issueSession({setHeader: (_name, value) => { cookie = value.split(';')[0]; }}, {id: userId});
   return cookie;
 }
 
-function authenticatedRequest(body: Record<string, unknown>, userId = 'admin-1') {
+async function authenticatedRequest(body: Record<string, unknown>, userId = 'admin-1') {
   const result = response();
-  return authHandler({method: 'POST', body, headers: {cookie: sessionCookie(userId)}}, result).then(() => result);
+  const cookie = await sessionCookie(userId);
+  await authHandler({method: 'POST', body, headers: {cookie}}, result);
+  return result;
 }
 
 function requestWithSessionCookie(body: Record<string, unknown>, cookie: string) {
@@ -112,6 +145,7 @@ function requestWithSessionCookie(body: Record<string, unknown>, cookie: string)
 
 beforeEach(() => {
   vi.clearAllMocks();
+  activeSessions.clear();
   vi.stubEnv('AUTH_SESSION_SECRET', 'auth-test-secret');
   vi.stubEnv('NODE_ENV', 'production');
   vi.stubEnv('ADMIN_EMAIL', 'admin@example.test');
@@ -434,7 +468,7 @@ describe('/api/auth Supabase user writes', () => {
       storedCredential = {userId, passwordHash, mustChangePassword: false};
       return storedCredential;
     });
-    const cookie = sessionCookie(teacher.id);
+    const cookie = await sessionCookie(teacher.id);
 
     const results = await Promise.all([
       requestWithSessionCookie({action: 'change-password', newPassword: firstNewPassword}, cookie),
@@ -572,8 +606,9 @@ describe('/api/auth Supabase login and session restore', () => {
   it.each([true, false, undefined, 'true'])('honors only an explicit rememberMe boolean (%s)', async (rememberMe) => {
     const result = await login({email: 'admin@example.test', password: 'correct-password', rememberMe});
     expect(result.statusCode).toBe(200);
-    expect(result.cookie).toContain(`Max-Age=${rememberMe === true ? 2592000 : 28800}`);
-    expect(sessionUserId({headers: {cookie: result.cookie?.split(';')[0]}})).toBe('admin-1');
+    if (rememberMe === true) expect(result.cookie).toContain('Max-Age=2592000');
+    else expect(result.cookie).not.toContain('Max-Age=');
+    await expect(sessionUserId({headers: {cookie: result.cookie?.split(';')[0]}})).resolves.toBe('admin-1');
   });
 
   it('authenticates an active ADMIN, normalizes its frontend role, and issues a session for the database ID', async () => {
@@ -592,7 +627,7 @@ describe('/api/auth Supabase login and session restore', () => {
       mustChangePassword: false,
     });
     expect(result.cookie).toContain('ogrenci_takip_session=');
-    expect(sessionUserId({headers: {cookie: result.cookie?.split(';')[0]}})).toBe('admin-1');
+    await expect(sessionUserId({headers: {cookie: result.cookie?.split(';')[0]}})).resolves.toBe('admin-1');
     expect(findAuthUserByEmail).toHaveBeenCalledWith('admin@example.test');
     expect(fetchMock).not.toHaveBeenCalled();
   });
@@ -746,7 +781,7 @@ describe('/api/auth Supabase login and session restore', () => {
     const fetchMock = vi.fn();
     vi.stubGlobal('fetch', fetchMock);
     let cookie = '';
-    issueSession({setHeader: (_name, value) => { cookie = value.split(';')[0]; }}, {id: 'admin-1'});
+    await issueSession({setHeader: (_name, value) => { cookie = value.split(';')[0]; }}, {id: 'admin-1'});
     findMustChangePasswordByUserId.mockResolvedValue(true);
     const result = await login({action: 'restore-session'}, {cookie});
     const payload = result.body as {user: Record<string, unknown>};
@@ -780,6 +815,18 @@ describe('/api/auth Supabase login and session restore', () => {
       examResultsEnabled: true,
       user: {id: 'admin-1', role: 'INSTITUTE_ADMIN'},
     });
+    const logoutResult = await login({action: 'logout'}, {cookie});
+    expect(logoutResult.statusCode).toBe(200);
+    const replayedSession = await login({action: 'restore-session'}, {cookie});
+    expect(replayedSession.statusCode).toBe(401);
+    expect(isAuthSessionActive).toHaveBeenCalledWith(
+      expect.any(String),
+      'admin-1',
+    );
+    expect(revokeAuthSession).toHaveBeenCalledWith(
+      expect.any(String),
+      'admin-1',
+    );
   });
 
   it('keeps ADMIN and TEACHER sessions isolated across logout, re-login, and session restoration', async () => {
@@ -810,10 +857,12 @@ describe('/api/auth Supabase login and session restore', () => {
     expect(logout.statusCode).toBe(200);
     expect(clearedCookie).toBe('ogrenci_takip_session=');
     expect(logout.cookie).toContain('Max-Age=0');
-    expect(sessionUserId({headers: {cookie: clearedCookie}})).toBeUndefined();
+    await expect(sessionUserId({headers: {cookie: clearedCookie}})).resolves.toBeUndefined();
 
     const invalidRestore = await login({action: 'restore-session'}, {cookie: clearedCookie});
     expect(invalidRestore.statusCode).toBe(401);
+    const replayedSession = await login({action: 'restore-session'}, {cookie: adminCookie});
+    expect(replayedSession.statusCode).toBe(401);
 
     const teacherLogin = await login({email: teacher.email, password: 'teacher-test-password'});
     const teacherCookie = teacherLogin.cookie!.split(';')[0];
@@ -839,7 +888,7 @@ describe('/api/auth Supabase login and session restore', () => {
 
   it('rejects inactive restore sessions without reading credentials', async () => {
     let cookie = '';
-    issueSession({setHeader: (_name, value) => { cookie = value.split(';')[0]; }}, {id: 'admin-1'});
+    await issueSession({setHeader: (_name, value) => { cookie = value.split(';')[0]; }}, {id: 'admin-1'});
     findAuthUserById.mockResolvedValue(adminUser({isActive: false}));
     const result = await login({action: 'restore-session'}, {cookie});
 
@@ -852,7 +901,7 @@ describe('/api/auth Supabase login and session restore', () => {
     ['missing organization', adminUser({organizationId: null})],
   ])('rejects restore when the session user has %s', async (_label, user) => {
     let cookie = '';
-    issueSession({setHeader: (_name, value) => { cookie = value.split(';')[0]; }}, {id: 'admin-1'});
+    await issueSession({setHeader: (_name, value) => { cookie = value.split(';')[0]; }}, {id: 'admin-1'});
     findAuthUserById.mockResolvedValue(user);
     const result = await login({action: 'restore-session'}, {cookie});
 
@@ -862,7 +911,7 @@ describe('/api/auth Supabase login and session restore', () => {
 
   it('returns a controlled error for restore read failures and does not call Sheets', async () => {
     let cookie = '';
-    issueSession({setHeader: (_name, value) => { cookie = value.split(';')[0]; }}, {id: 'admin-1'});
+    await issueSession({setHeader: (_name, value) => { cookie = value.split(';')[0]; }}, {id: 'admin-1'});
     findAuthUserById.mockRejectedValue(new Error('private database details'));
     const fetchMock = vi.fn();
     vi.stubGlobal('fetch', fetchMock);

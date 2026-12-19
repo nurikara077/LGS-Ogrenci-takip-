@@ -50,18 +50,31 @@ describe('staging Preview build integration', () => {
     expect(build).not.toHaveBeenCalled();
   });
 
-  it('keeps the staging project Production build on the normal build path without preflight', async () => {
+  it('preflights the staging Production target before building', async () => {
     const environment = {
       ...stagingPreviewEnvironment(),
       VERCEL_ENV: 'production',
       VERCEL_TARGET_ENV: 'production',
     };
-    const request = vi.fn<typeof fetch>();
+    const request = vi.fn<typeof fetch>().mockResolvedValue(new Response(null, {status: 200}));
     const build = vi.fn(() => 0);
 
     await expect(runStagingPreviewBuild(environment, request, build)).resolves.toBe('PASS');
-    expect(request).not.toHaveBeenCalled();
+    expect(request).toHaveBeenCalledOnce();
     expect(build).toHaveBeenCalledOnce();
+  });
+
+  it('does not build the staging Production target when Supabase rejects the key', async () => {
+    const environment = {
+      ...stagingPreviewEnvironment(),
+      VERCEL_ENV: 'production',
+      VERCEL_TARGET_ENV: 'production',
+    };
+    const request = vi.fn<typeof fetch>().mockResolvedValue(new Response(null, {status: 401}));
+    const build = vi.fn(() => 0);
+
+    await expect(runStagingPreviewBuild(environment, request, build)).resolves.toBe('FAIL_SERVICE_KEY_REJECTED');
+    expect(build).not.toHaveBeenCalled();
   });
 
   it('blocks unknown Vercel targets instead of falling through to a build', async () => {

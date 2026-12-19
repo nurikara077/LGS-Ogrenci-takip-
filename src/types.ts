@@ -495,6 +495,7 @@ export interface ClassTaskExemption {
 }
 
 export type TaskType = 
+  | 'TEST_TARGET'
   | 'QUESTION_TARGET'
   | 'PAGE_TARGET'
   | 'DURATION_TARGET'
@@ -539,7 +540,26 @@ export interface TaskRevision {
   note?: string;
 }
 
+export interface TaskTest {
+  id: string;
+  origin: string;
+  unitName?: string | null;
+  topicName?: string | null;
+  testNumber: number;
+  questionCount: number;
+  startPage?: number | null;
+  endPage?: number | null;
+  progress?: {
+    withdrawn?: boolean;
+    actualQuestionCount?: number | null;
+    correct?: number | null;
+    incorrect?: number | null;
+    blank?: number | null;
+  } | null;
+}
+
 export interface DailyTask {
+  tests?: TaskTest[];
   id: string;
   classAssignmentId?: string;
   classAssignmentClassId?: string;

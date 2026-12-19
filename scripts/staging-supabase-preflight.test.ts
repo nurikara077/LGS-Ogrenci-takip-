@@ -34,7 +34,7 @@ describe('staging Supabase deployment preflight', () => {
     ['placeholder service key', {...stagingPreviewEnvironment(), SUPABASE_SERVICE_ROLE_KEY: '[SENSITIVE]'}, 'BLOCKED_SERVICE_KEY_MISSING'],
     ['missing service key', {...stagingPreviewEnvironment(), SUPABASE_SERVICE_ROLE_KEY: ''}, 'BLOCKED_SERVICE_KEY_MISSING'],
     ['missing target environment', {...stagingPreviewEnvironment(), VERCEL_TARGET_ENV: ''}, 'BLOCKED_PREVIEW_TARGET'],
-    ['Production environment', {...stagingPreviewEnvironment(), VERCEL_ENV: 'production'}, 'BLOCKED_PREVIEW_TARGET'],
+    ['mismatched Production target', {...stagingPreviewEnvironment(), VERCEL_ENV: 'production'}, 'BLOCKED_PREVIEW_TARGET'],
   ] as const)('reports %s before making a request', async (_case, environment, reason) => {
     const request = vi.fn<typeof fetch>();
 
@@ -42,7 +42,7 @@ describe('staging Supabase deployment preflight', () => {
     expect(request).not.toHaveBeenCalled();
   });
 
-  it('sends one fixed, read-only staging REST root request and discards its body', async () => {
+  it('checks the staging auth-session table with a fixed, read-only request', async () => {
     const response = new Response('schema response must not be read', {status: 200});
     const readBody = vi.spyOn(response, 'text');
     const request = vi.fn<typeof fetch>().mockResolvedValue(response);
@@ -51,7 +51,7 @@ describe('staging Supabase deployment preflight', () => {
 
     expect(request).toHaveBeenCalledOnce();
     expect(request).toHaveBeenCalledWith(
-      `https://${STAGING_SUPABASE_REF}.supabase.co/rest/v1/`,
+      `https://${STAGING_SUPABASE_REF}.supabase.co/rest/v1/auth_sessions?select=session_id&limit=0`,
       expect.objectContaining({
         method: 'GET',
         redirect: 'manual',
@@ -64,6 +64,21 @@ describe('staging Supabase deployment preflight', () => {
     );
     expect(readBody).not.toHaveBeenCalled();
     expect(response.bodyUsed).toBe(true);
+  });
+
+  it('verifies the Staging database in the dedicated project Production target', async () => {
+    const environment = {
+      ...stagingPreviewEnvironment(),
+      VERCEL_ENV: 'production',
+      VERCEL_TARGET_ENV: 'production',
+    };
+    const request = vi.fn<typeof fetch>().mockResolvedValue(new Response(null, {status: 200}));
+
+    await expect(runStagingSupabasePreflight(environment, request)).resolves.toBe('PASS');
+    expect(request).toHaveBeenCalledWith(
+      `https://${STAGING_SUPABASE_REF}.supabase.co/rest/v1/auth_sessions?select=session_id&limit=0`,
+      expect.objectContaining({method: 'GET', cache: 'no-store'}),
+    );
   });
 
   it.each([401, 403])('reports rejected staging credentials without response details for status %s', async (status) => {

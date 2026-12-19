@@ -2094,7 +2094,7 @@ describe('/api/data', () => {
     ['teacher-user', 'TEACHER'],
     ['student-user', 'STUDENT'],
   ])('Ogretmenler list preserves %s tenant scope from the server actor', async (sessionUserId, role) => {
-    issueSession({setHeader: (_name, value) => { testCookie = value.split(';')[0]; }}, {id: sessionUserId});
+    await issueSession({setHeader: (_name, value) => { testCookie = value.split(';')[0]; }}, {id: sessionUserId});
     requireSupabaseActor.mockResolvedValueOnce({
       id: sessionUserId,
       organizationId: 'org-server',
@@ -2726,7 +2726,7 @@ describe('Supabase teacher archive preview routing', () => {
 });
 
 let testCookie = '';
-beforeEach(() => {
+beforeEach(async () => {
   vi.clearAllMocks();
   requireSupabaseActor.mockReset();
   requireSupabaseAdminActor.mockReset();
@@ -2804,6 +2804,6 @@ beforeEach(() => {
   readSubjects.mockResolvedValue([{
     id: 'subject-1', name: 'Matematik', code: 'MAT', colorHex: '#2563EB', isCustom: false,
   }]);
-  issueSession({setHeader: (_name, value) => { testCookie = value.split(';')[0]; }}, {id: 'test-admin'});
+  await issueSession({setHeader: (_name, value) => { testCookie = value.split(';')[0]; }}, {id: 'test-admin'});
 });
 afterEach(() => { vi.unstubAllEnvs(); vi.unstubAllGlobals(); });

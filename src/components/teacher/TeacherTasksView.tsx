@@ -1,3 +1,4 @@
+import {TestHomeworkProgress} from '../common/TestHomeworkProgress';
 import { getLocalToday } from '../../utils/dateUtils';
 import React, { useCallback, useEffect, useState, useMemo } from 'react';
 import { useApp } from '../../context/AppContext';
@@ -762,6 +763,7 @@ export const TeacherTasksView: React.FC<TeacherTasksViewProps> = ({ onSelectStud
                             {task.description}
                           </div>
                         )}
+                        <TestHomeworkProgress task={task} />
                         {!task.description && task.startPage === undefined && (
                           <div className="font-medium text-slate-900">Ödev</div>
                         )}

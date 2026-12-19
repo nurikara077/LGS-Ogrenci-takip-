@@ -108,7 +108,7 @@ function safeUser(user: Record<string, unknown>): SafeUser {
 
 async function loginSuccess(res: VercelResponse, user: SafeUser, rememberMe = false, passwordHash: string) {
   const sid=await issuePortalSession(user.id,passwordHash,rememberMe);
-  issueSession(res, user, rememberMe,sid);
+  await issueSession(res, user, rememberMe, sid);
   return res.status(200).json({success: true, user, examResultsEnabled: isExamResultsFeatureEnabled(), ...(user.role === 'TEACHER' && isTeacherPortalPreviewEnabled() ? {teacherSchoolPortalPreview:true} : {}), ...(user.role === 'STUDENT' && isTeacherPortalPreviewEnabled() ? {studentSchoolPortalPreview:true} : {}), ...(user.role === 'INSTITUTE_ADMIN' && isTeacherPortalPreviewEnabled() ? {adminSchoolPortalPreview:true} : {})});
 }
 
@@ -201,8 +201,13 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   }
   if (body.action === 'logout') {
     res.setHeader?.('Cache-Control', 'no-store');
-    try{await revokePortalSession(req);}catch{clearSession(res);return res.status(503).json({success:false,error:'Oturum sunucuda kapatılamadı.'});}
-    clearSession(res);
+    try {
+      await revokePortalSession(req);
+      await clearSession(req, res);
+    } catch {
+      await clearSession({}, res);
+      return res.status(503).json({success:false,error:'Oturum sunucuda kapatılamadı.'});
+    }
     return res.status(200).json({success: true});
   }
   if (!process.env.AUTH_SESSION_SECRET || !res.setHeader) {

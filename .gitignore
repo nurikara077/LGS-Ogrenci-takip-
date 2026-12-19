@@ -12,3 +12,4 @@ test-results/
 .vitest-tmp/
 test-results*/
 .vercel/
+supabase/.temp/
