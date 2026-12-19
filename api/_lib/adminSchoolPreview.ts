@@ -5,7 +5,7 @@ import {getSupabaseServerClient} from './supabase.js';
 import {requireSupabaseActor,SupabaseActorAuthenticationError} from './supabaseActor.js';
 import {schoolLevelForGrade,type SchoolLevel} from '../../src/utils/schoolLevelScope.js';
 import {parseAdminSchoolAccess,parseDirectoryInput,parseAdminDirectory,parseAdminMutation,parseAdminMutationResult} from '../../src/utils/adminSchoolManagement.js';
-const actions=['admin-school-management-access','admin-school-directory','admin-school-resource-detail','admin-school-mutate'] as const;
+const actions=['admin-school-task-ids','admin-school-management-access','admin-school-directory','admin-school-resource-detail','admin-school-mutate'] as const;
 type Action=typeof actions[number];
 export function isAdminSchoolAction(v:unknown):v is Action{return actions.some(x=>x===v);}
 export class AdminSchoolError extends Error{constructor(readonly status:400|403|409|502){super('Admin school operation failed.');}}
@@ -17,6 +17,28 @@ export async function runAdminSchoolPreview(sessionId:string,level:SchoolLevel|n
   if(action==='admin-school-management-access'){if(level!==null||input!==undefined)throw Error();rpc='education_admin_school_access';args=common;}
   else{
    if(!level)throw Error();
+   if(action==='admin-school-task-ids'){
+    if(input!==undefined)throw new AdminSchoolError(400);
+    const db=getSupabaseServerClient();
+    const access=await db.rpc('education_admin_school_access',common);
+    if(access.error||!parseAdminSchoolAccess(access.data).allowedLevels.includes(level))throw new AdminSchoolError(403);
+    const ids:string[]=[];
+    let cursor:string|undefined;
+    for(;;){
+     let query=db.from('tasks').select('id').eq('organization_id',actor.organizationId).eq('education_level',level).eq('is_deleted',false).order('id').limit(500);
+     if(cursor)query=query.gt('id',cursor);
+     const page=await query;
+     if(page.error||!page.data)throw new AdminSchoolError(502);
+     for(const row of page.data){
+      if(typeof row.id!=='string'||!row.id)throw new AdminSchoolError(502);
+      ids.push(row.id);
+     }
+     if(page.data.length<500)break;
+     if(cursor===ids[ids.length-1])throw new AdminSchoolError(502);
+     cursor=ids[ids.length-1];
+    }
+    return {educationLevel:level,ids};
+   }
    if(action==='admin-school-directory'){const kind=parseDirectoryInput(input).kind;rpc=kind==='STUDENTS'?'education_admin_school_student_directory':'education_admin_school_directory';args={...common,l:level,...(kind==='STUDENTS'?{}:{p_kind:kind})};}
    else if(action==='admin-school-resource-detail'){rpc='education_admin_school_resource_detail';args={...common,l:level,p_resource:parseResourceDetailInput(input).resourceId};}
    else{
