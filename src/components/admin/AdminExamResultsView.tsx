@@ -63,7 +63,38 @@ async function sha256Hex(bytes: ArrayBuffer): Promise<string> {
   return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('');
 }
 
+import {adminSchoolRequest,parseAdminDirectory} from '../../utils/adminSchoolManagement';
+
+type ExamStudent={id:string;name:string};
 export const AdminExamResultsView: React.FC<{hideYks?:boolean}> = ({hideYks=false}) => {
+  if(!hideYks)return <ExamEntry hideYks={false}/>;
+  return <MiddleSchoolEntry/>;
+};
+
+function MiddleSchoolEntry(){
+  const [roster,setRoster]=useState<ExamStudent[]|null>(null);
+  const [error,setError]=useState('');
+  const [revision,setRevision]=useState(0);
+  useEffect(()=>{
+    const c=new AbortController();
+    void adminSchoolRequest('admin-school-directory','MIDDLE_SCHOOL',{kind:'STUDENTS'},c.signal)
+      .then(result=>parseAdminDirectory(result,'MIDDLE_SCHOOL','STUDENTS'))
+      .then(data=>{
+        if(c.signal.aborted)return;
+        if(data.students.length!==data.studentCount){
+          setError('Ortaokul öğrenci listesinin tamamı alınamadı. Eksik listeyle eşleştirme yapılamaz.');
+          return;
+        }
+        setRoster(data.students.map(({id,name})=>({id,name})).sort((a,b)=>a.name.localeCompare(b.name,'tr')));
+      }).catch(()=>{if(!c.signal.aborted)setError('Ortaokul öğrenci listesi alınamadı.');});
+    return ()=>c.abort();
+  },[revision]);
+  if(error)return <div role="alert">{error} <button type="button" onClick={()=>{setError('');setRevision(r=>r+1);}}>Tekrar dene</button></div>;
+  if(!roster)return <p role="status">Ortaokul öğrencileri yükleniyor…</p>;
+  return <ExamEntry hideYks roster={roster}/>;
+}
+
+const ExamEntry:React.FC<{hideYks:boolean;roster?:ExamStudent[]}>=({hideYks,roster})=>{
   const {currentUser, studentProfiles, users} = useApp();
   const [title, setTitle] = useState('');
   const [examDate, setExamDate] = useState('');
@@ -105,7 +136,7 @@ export const AdminExamResultsView: React.FC<{hideYks?:boolean}> = ({hideYks=fals
   const pdfFileKey = (selectedFile: File) =>
     `${selectedFile.name}|${selectedFile.size}|${selectedFile.lastModified}`;
 
-  const students = useMemo(() => studentProfiles
+  const students = useMemo(() => roster ?? studentProfiles
     .filter((student) => student.organizationId === currentUser.organizationId)
     .flatMap((student) => {
       const user = users.find((candidate) => candidate.id === student.userId
@@ -115,6 +146,7 @@ export const AdminExamResultsView: React.FC<{hideYks?:boolean}> = ({hideYks=fals
     })
     .sort((left, right) => left.name.localeCompare(right.name, 'tr')), [
     currentUser.organizationId,
+    roster,
     studentProfiles,
     users,
   ]);
