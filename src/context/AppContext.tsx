@@ -2055,11 +2055,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const onFocus = () => { void refresh(); };
     const timer = window.setInterval(onFocus, 15000);
     window.addEventListener('focus', onFocus);
+    window.addEventListener('test-homework-updated', onFocus);
     document.addEventListener('visibilitychange', onFocus);
     return () => {
       cancelled = true;
       window.clearInterval(timer);
       window.removeEventListener('focus', onFocus);
+      window.removeEventListener('test-homework-updated', onFocus);
       document.removeEventListener('visibilitychange', onFocus);
     };
   }, [bootstrapScope, bootstrapScopeKey, dataStore, scopedBootstrapState]);
@@ -3756,7 +3758,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const isFullyCompleted = task.isCompleted || task.verificationStatus === 'VERIFIED';
     const isOverdue = !isFullyCompleted && dueDate < todayStr;
 
-    const isLateCompletion =
+    const isLateCompletion = task.taskType === 'TEST_TARGET' ? task.status === 'LATE_COMPLETED' :
       isFullyCompleted &&
       (task.taskDate < todayStr ||
         records.some((r) => r.recordDate > task.taskDate) ||
@@ -3791,8 +3793,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         badgeBorder: 'border-rose-300',
         dotColor: 'bg-rose-500',
       };
-    } else if (actualQuestions > 0 || actualMinutes > 0 || solvedPagesCount > 0) {
-      if (task.taskDate >= todayStr) {
+    } else if ((task.taskType === 'TEST_TARGET' && task.status === 'IN_PROGRESS') || actualQuestions > 0 || actualMinutes > 0 || solvedPagesCount > 0) {
+      if (task.taskType === 'TEST_TARGET' || task.taskDate >= todayStr) {
         status = 'IN_PROGRESS';
         statusLabel = 'Devam Ediyor';
         statusColor = {

@@ -4,6 +4,7 @@ import {getResourceDisplayName} from '../../utils/resourceDisplay';
 import { X } from 'lucide-react';
 import { DailyTask } from '../../types';
 import { getLocalToday } from '../../utils/dateUtils';
+import {TestHomeworkSubmissionForm} from './TestHomeworkSubmissionForm';
 
 interface StudyRecordModalProps {
   isOpen: boolean;
@@ -51,6 +52,9 @@ export const StudyRecordModal: React.FC<StudyRecordModalProps> = ({ isOpen, onCl
   }, [task, assignedSr, plannedPages?.startPage, plannedPages?.endPage]);
 
   if (!isOpen || !task) return null;
+  if (task.taskType === 'TEST_TARGET') {
+    return <React.Fragment key={task.id}><TestHomeworkSubmissionForm task={task} onClose={onClose} onSuccess={onSuccess} /></React.Fragment>;
+  }
 
   const topic = resourceTopics.find(item => item.id === task.resourceTopicId);
   const locked = task.verificationStatus === 'VERIFIED';

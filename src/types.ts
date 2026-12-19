@@ -500,7 +500,64 @@ export type TaskType =
   | 'DURATION_TARGET'
   | 'PERCENT_TARGET'
   | 'TOPIC_TARGET'
+  | 'TEST_TARGET'
   | 'FREE_TASK';
+
+export interface ResourceTestSelection {
+  resourceTestId: string;
+  expectedRevision: number;
+}
+
+export interface ResourceTest {
+  id: string;
+  resourceTopicId: string;
+  topicName: string;
+  topicStartPage?: number;
+  topicEndPage?: number;
+  unitName?: string | null;
+  testNumber: number;
+  questionCount: number;
+  startPage?: number | null;
+  endPage?: number | null;
+  revision: number;
+  state: 'DRAFT' | 'PUBLISHED' | 'ARCHIVED';
+}
+
+export interface TaskTest {
+  id: string;
+  taskId: string;
+  resourceTestId: string;
+  resourceTopicId: string;
+  topicName: string;
+  unitName?: string | null;
+  testNumber: number;
+  questionCount: number;
+  startPage?: number | null;
+  endPage?: number | null;
+  origin: 'ASSIGNED' | 'LEGACY_REVIEWED';
+  conversionId?: string | null;
+  progress?: {
+    revision: number;
+    studyRecordId: string;
+    completedAt: string;
+    withdrawn: boolean;
+    actualQuestionCount?: number;
+    correct: number | null;
+    incorrect: number | null;
+    blank: number | null;
+  } | null;
+}
+
+export interface TestHomeworkSubmission {
+  taskTestId: string;
+  expectedRevision: number;
+  withdraw?: boolean;
+  correct?: number;
+  incorrect?: number;
+  blank?: number;
+  minutes?: number;
+  notes?: string;
+}
 
 export type TaskStatus = 
   | 'PLANNED'         // Planlandı
@@ -541,6 +598,8 @@ export interface TaskRevision {
 
 export interface DailyTask {
   id: string;
+  tests?: TaskTest[];
+  testConversionId?: string;
   classAssignmentId?: string;
   classAssignmentClassId?: string;
   weeklyPlanId?: string;

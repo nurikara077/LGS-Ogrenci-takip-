@@ -1,3 +1,6 @@
+import {limitCatalogue} from '../src/utils/limitCataloguePreview.js';
+import {readLimitCataloguePreview} from './_lib/limitCataloguePreview.js';
+import {handleTestHomework} from './_lib/limitLiveHomework.js';
 import {withSupabaseActorRequest} from './_lib/supabaseActor.js';
 import {requireCompletedPasswordChange} from './_lib/firstLoginGuard.js';
 import {
@@ -122,7 +125,7 @@ import {readSnapshotDirectory} from './_lib/supabaseDirectoryRepository.js';
 import {normalizeSupabaseRole} from './_lib/supabaseRole.js';
 
 type VercelRequest = { method?: string; body?: unknown; headers?: Record<string, string | string[] | undefined> };
-type VercelResponse = {
+export type VercelResponse = {
   status: (code: number) => VercelResponse;
   json: (body: unknown) => VercelResponse;
   setHeader: (name: string, value: string) => void;
@@ -364,6 +367,22 @@ async function handleDataRequest(req: VercelRequest, res: VercelResponse) {
   const actorId = await requireCompletedPasswordChange(req, res);
   if (!actorId) return;
   res.setHeader('Cache-Control', 'no-store');
+  if (typeof specialAction === 'string' && specialAction.startsWith('test-homework-')) {
+    if (specialAction === 'test-homework-create' && isTaskCreationMaintenanceEnabled()) {
+      return res.status(503).json({success: false, code: 'TASK_CREATION_MAINTENANCE', error: 'Ödev oluşturma geçici olarak durduruldu.'});
+    }
+    return handleTestHomework(res, actorId, specialAction, body.data);
+  }
+  if (specialAction === limitCatalogue.action) {
+    try {
+      const tests = await readLimitCataloguePreview(actorId);
+      if (!tests) return res.status(404).json({success: false, error: 'Test kataloğu bu oturumda açık değil.'});
+      return res.status(200).json({success: true, data: tests});
+    } catch (error) {
+      return res.status(error instanceof SupabaseActorAuthenticationError ? 403 : 502)
+        .json({success: false, error: 'Test kataloğu okunamadı.'});
+    }
+  }
   if (specialAction === 'resource-state-read') {
     const data = body.data as {resourceIds?: unknown} | undefined;
     if (!Array.isArray(data?.resourceIds) || data.resourceIds.length < 1 || data.resourceIds.length > 50
@@ -1885,3 +1904,4 @@ async function handleDataRequest(req: VercelRequest, res: VercelResponse) {
     error: 'Eski veri erişim işlemi artık desteklenmiyor.',
   });
 }
+

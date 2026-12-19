@@ -1,6 +1,8 @@
 import { getLocalToday } from '../../utils/dateUtils';
 import React, { useCallback, useEffect, useState, useMemo } from 'react';
 import { useApp } from '../../context/AppContext';
+import {TestHomeworkProgress} from '../common/TestHomeworkProgress';
+import {isSelfReportedTestHomework} from '../../utils/testHomeworkProgress';
 import {getResourceDisplayName} from '../../utils/resourceDisplay';
 import { 
   CheckCircle2, 
@@ -621,7 +623,7 @@ export const TeacherTasksView: React.FC<TeacherTasksViewProps> = ({ onSelectStud
                         {displayStatus === 'APPROVED' ? (
                           <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-100 text-emerald-800 border border-emerald-300">
                             <Check className="w-3 h-3" />
-                            Onaylandı
+                            {isSelfReportedTestHomework(task) ? 'Tamamlandı' : 'Onaylandı'}
                           </span>
                         ) : displayStatus === 'NOT_DONE' ? (
                           <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-rose-100 text-rose-800 border border-rose-300">
@@ -649,6 +651,7 @@ export const TeacherTasksView: React.FC<TeacherTasksViewProps> = ({ onSelectStud
                       ) : (
                         <span className="text-xs text-slate-400 italic">Serbest Görev</span>
                       )}
+                      <TestHomeworkProgress task={task} />
                       {task.startPage !== undefined && task.endPage !== undefined && (
                         <div className="text-xs font-medium text-slate-700 mt-0.5">
                           Sayfa {Math.min(task.startPage, task.endPage)}–{Math.max(task.startPage, task.endPage)}
@@ -751,6 +754,7 @@ export const TeacherTasksView: React.FC<TeacherTasksViewProps> = ({ onSelectStud
 
                       {/* Ödev / Kapsam */}
                       <td className="px-5 py-4">
+                        <TestHomeworkProgress task={task} />
                         {task.startPage !== undefined && task.endPage !== undefined && (
                           <div className="font-medium text-slate-900">
                             Sayfa {Math.min(task.startPage, task.endPage)}–{Math.max(task.startPage, task.endPage)}
@@ -811,7 +815,7 @@ export const TeacherTasksView: React.FC<TeacherTasksViewProps> = ({ onSelectStud
                         {displayStatus === 'APPROVED' ? (
                           <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800 border border-emerald-300">
                             <Check className="w-3 h-3" />
-                            Onaylandı
+                            {isSelfReportedTestHomework(task) ? 'Tamamlandı' : 'Onaylandı'}
                           </span>
                         ) : displayStatus === 'NOT_DONE' ? (
                           <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-rose-100 text-rose-800 border border-rose-300">
@@ -873,3 +877,4 @@ export const TeacherTasksView: React.FC<TeacherTasksViewProps> = ({ onSelectStud
     </div>
   );
 };
+

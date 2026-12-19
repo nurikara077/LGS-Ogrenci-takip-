@@ -228,7 +228,7 @@ async function findRecord(actor: SupabaseActor, id: string): Promise<Row> {
 async function authorizeTask(actor: SupabaseActor, taskId: string, studentId: string): Promise<Row> {
   const {data, error} = await getSupabaseServerClient()
     .from('tasks')
-    .select('id,organization_id,student_id,teacher_id,resource_id,subject_id,start_page,end_page,verification_status,is_deleted')
+    .select('id,organization_id,student_id,teacher_id,resource_id,subject_id,start_page,end_page,verification_status,is_deleted,task_type')
     .eq('id', taskId)
     .eq('organization_id', actor.organizationId)
     .eq('is_deleted', false)
@@ -404,6 +404,7 @@ export async function createSupabaseStudyRecord(
 
   const taskId = optionalText(input.dailyTaskId ?? input.taskId, 'taskId');
   const task = taskId ? await authorizeTask(actor, taskId, studentId) : undefined;
+  if (task?.task_type === 'TEST_TARGET') throw new SupabaseStudyRecordError('Test kaydını test teslimi üzerinden girin.', 403);
   let resourceId = optionalText(input.resourceId, 'resourceId');
   if (!resourceId && task && typeof task.resource_id === 'string') resourceId = task.resource_id;
 
@@ -463,6 +464,7 @@ export async function updateSupabaseStudyRecord(
     if (typeof current.task_id === 'string') {
       const task = await authorizeTask(actor, current.task_id, String(current.student_id));
       authorizedTask = task;
+      if (task.task_type === 'TEST_TARGET') throw new SupabaseStudyRecordError('Test kaydını test teslimi üzerinden düzenleyin.', 403);
       if (task.verification_status === 'VERIFIED') {
         throw new SupabaseStudyRecordError('Verified tasks lock their study records.', 403);
       }
@@ -503,6 +505,7 @@ export async function softDeleteSupabaseStudyRecord(
     }
     if (typeof current.task_id === 'string') {
       const task = await authorizeTask(actor, current.task_id, String(current.student_id));
+      if (task.task_type === 'TEST_TARGET') throw new SupabaseStudyRecordError('Test kaydını test teslimi üzerinden geri çekin.', 403);
       if (task.verification_status === 'VERIFIED') {
         throw new SupabaseStudyRecordError('Verified tasks lock their study records.', 403);
       }

@@ -9,6 +9,8 @@ import {
 } from '../../utils/homeworkSchedule';
 import {getResourceDisplayName} from '../../utils/resourceDisplay';
 import {StudyRecordModal} from './StudyRecordModal';
+import {TestHomeworkProgress} from '../common/TestHomeworkProgress';
+import {testHomeworkProgress} from '../../utils/testHomeworkProgress';
 
 type SelectedEntry = Pick<HomeworkScheduleEntry, 'task' | 'allocation'> | null;
 
@@ -95,7 +97,8 @@ export const StudentTodayTasksView: React.FC = () => {
             const entryComplete = isEntryComplete(entry);
             const progress = allocationProgress(task.id, allocation);
             const completedPages = verified || submitted ? progress.total : progress.completed;
-            const progressPercent = allocation && progress.total > 0
+            const testProgress = task.taskType === 'TEST_TARGET' ? testHomeworkProgress(task) : undefined;
+            const progressPercent = testProgress ? testProgress.percent : allocation && progress.total > 0
               ? Math.round(completedPages / progress.total * 100)
               : task.targetQuestionCount && task.targetQuestionCount > 0
                 ? Math.min(100, Math.round((realization.actualQuestions / task.targetQuestionCount) * 100))
@@ -146,6 +149,7 @@ export const StudentTodayTasksView: React.FC = () => {
                     <p className="text-sm font-medium text-slate-800">{task.description}</p>
                   ) : null}
 
+                  <TestHomeworkProgress task={task} />
                   <div className="flex flex-wrap items-center gap-3 text-xs text-slate-500">
                     {task.dueDate && <span>Kontrol günü: <strong className="text-slate-700">{task.dueDate}</strong></span>}
                     {allocation && <span>İlerleme: <strong className="text-slate-700">{completedPages}/{progress.total} sayfa</strong></span>}
@@ -162,7 +166,12 @@ export const StudentTodayTasksView: React.FC = () => {
                 </div>
 
                 <div className="shrink-0">
-                  {entryComplete ? (
+                  {task.taskType === 'TEST_TARGET' && !verified ? (
+                    <button type="button" onClick={() => setSelectedEntry({task, allocation})}
+                      className="rounded-xl bg-blue-700 px-3 py-2 text-sm text-white">
+                      Ödev teslimi
+                    </button>
+                  ) : entryComplete ? (
                     <span className={`inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-xl border ${
                       submitted && !verified
                         ? 'bg-amber-50 text-amber-700 border-amber-200'
