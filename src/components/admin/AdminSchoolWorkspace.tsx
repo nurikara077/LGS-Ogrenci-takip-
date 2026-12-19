@@ -36,6 +36,14 @@ export function AdminSchoolWorkspace({kind,preferredLevel,onLevelChange}:{key?:s
   return()=>c.abort();
  },[level,kind,revision,accessRevision]);
  useEffect(()=>()=>{write.current?.abort();},[]);
+ const confirmation=useRef<HTMLElement>(null),feedback=useRef<HTMLParagraphElement>(null);
+ useEffect(()=>{
+  const target=review?confirmation.current:(error||notice)?feedback.current:null;
+  if(target){
+   target.focus({preventScroll:true});
+   target.scrollIntoView?.({block:'center'});
+  }
+ },[review,error,notice]);
  const visible=data?.educationLevel===level&&data.kind===kind?data:null;
  const chooseLevel=(next:SchoolLevel)=>{
   if(busy||!allowed?.includes(next)||next===level)return;
@@ -53,7 +61,8 @@ export function AdminSchoolWorkspace({kind,preferredLevel,onLevelChange}:{key?:s
   const c=new AbortController();write.current=c;setBusy(true);setError('');
   try{
    const result=parseAdminMutationResult(await adminSchoolRequest('admin-school-mutate',level,review.payload,c.signal),level,review.payload);
-   if(!c.signal.aborted){if(result.operation==='CREATE_RESOURCE')setResourceId(result.entityId);setNotice(review.payload.operation==='IMPORT_RESOURCE_ROWS'?review.payload.rows.length+' yeni kayıt kaydedildi.':result.changed?'İşlem kaydedildi.':'Kayıt zaten güncel.');setReview(null);setData(null);setRevision(x=>x+1);}
+   if(!c.signal.aborted){if(result.operation==='CREATE_STUDENT'){setQuery('');setClassFilter('ALL');}
+    if(result.operation==='CREATE_RESOURCE')setResourceId(result.entityId);setNotice(result.operation==='CREATE_STUDENT'?'Öğrenci hesabı oluşturuldu.':review.payload.operation==='IMPORT_RESOURCE_ROWS'?review.payload.rows.length+' yeni kayıt kaydedildi.':result.changed?'İşlem kaydedildi.':'Kayıt zaten güncel.');setReview(null);setData(null);setRevision(x=>x+1);}
   }catch(e){if(!c.signal.aborted)setError(e instanceof Error?e.message:'İşlem doğrulanamadı.');}
   finally{write.current=null;if(!c.signal.aborted)setBusy(false);}
  };
@@ -73,8 +82,8 @@ export function AdminSchoolWorkspace({kind,preferredLevel,onLevelChange}:{key?:s
   {allowed===null&&<p role="status" className="p-4 rounded-xl bg-white border text-sm">Yönetici yetkileri doğrulanıyor…</p>}
   {allowed?.length===0&&<p className="p-4 rounded-xl bg-amber-50 text-amber-900 text-sm">Bu hesap için aktif okul kademesi yetkisi bulunamadı.</p>}
   {allowed&&allowed.length>0&&<div className="flex gap-2 flex-wrap" aria-label="Okul kademesi">{allowed.map(l=><button key={l} type="button" disabled={busy} aria-pressed={l===level} onClick={()=>chooseLevel(l)} className={l===level?primary:action}>{SCHOOL_LEVEL_LABELS[l]}</button>)}</div>}
-  {error&&<p role="alert" className="rounded-xl bg-amber-50 text-amber-900 p-3 text-sm">{error}</p>}
-  {notice&&<p role="status" className="rounded-xl bg-emerald-50 text-emerald-900 p-3 text-sm">{notice}</p>}
+  {error&&!review&&<p ref={feedback} tabIndex={-1} role="alert" className="rounded-xl bg-amber-50 text-amber-900 p-3 text-sm">{error}</p>}
+  {notice&&!error&&<p ref={feedback} tabIndex={-1} role="status" className="rounded-xl bg-emerald-50 text-emerald-900 p-3 text-sm">{notice}</p>}
   {level&&!visible&&!error&&<p role="status" className="rounded-xl border bg-white p-4 text-sm">Okul kayıtları doğrulanıyor…</p>}
   {visible&&<>
    {truncated&&<p className="text-xs p-2 rounded bg-amber-50 text-amber-900">Liste sınırına ulaşıldı. Gösterilen kayıt sayısı toplamdan az olabilir.</p>}
@@ -103,8 +112,9 @@ export function AdminSchoolWorkspace({kind,preferredLevel,onLevelChange}:{key?:s
      </div>
     </div>
    </>:kind==='CLASSES'?<ClassManager key={level+':classes:'+revision} classes={classes} count={visible.classCount} grades={availableGrades} busy={busy||Boolean(review)} queue={queue}/>:kind==='STUDENTS'?<StudentManager key={level+':students:'+revision} students={students} data={visible} busy={busy||Boolean(review)} queue={queue}/>:<AdminResourceManager key={level+':resources:'+revision} resources={resources} data={visible} selectedId={resourceId} onSelect={setResourceId} busy={busy||Boolean(review)} queue={queue}/>}
-   {review&&<section className="rounded-xl bg-blue-50 border border-blue-200 p-4 space-y-2" aria-label="Yönetim işlemi önizlemesi"><h2 className="font-bold text-sm">{SCHOOL_LEVEL_LABELS[level!]} · İşlemi doğrulayın</h2><p className="text-sm">{review.label}</p>
-      <div className="flex flex-wrap gap-2"><button type="button" disabled={busy} className={primary} onClick={()=>void save()}>{busy?'Kaydediliyor…':'Onayla ve kaydet'}</button><button type="button" disabled={busy} className={action} onClick={()=>setReview(null)}>Vazgeç</button></div></section>}
+   {review&&<section ref={confirmation} tabIndex={-1} className="rounded-xl bg-blue-50 border border-blue-200 p-4 space-y-2" aria-label="Yönetim işlemi önizlemesi"><h2 className="font-bold text-sm">{SCHOOL_LEVEL_LABELS[level!]} · İşlemi doğrulayın</h2><p className="text-sm">{review.label}</p>
+      {error&&<p role="alert" className="rounded-lg bg-amber-50 text-amber-900 p-3 text-sm">{error} {review.payload.operation==='CREATE_STUDENT'&&'Bilgileri düzeltmek için Vazgeç’e basın.'}</p>}
+      <div className="flex flex-wrap gap-2"><button type="button" disabled={busy} className={primary} onClick={()=>void save()}>{busy?'Kaydediliyor…':'Onayla ve kaydet'}</button><button type="button" disabled={busy} className={action} onClick={()=>{setReview(null);setError('');}}>Vazgeç</button></div></section>}
 
   </>}
  </section>;
@@ -189,12 +199,19 @@ function StudentManager({students,data,busy,queue}:{key?:string;students:SchoolS
  </div>;
 }
 function StudentForm({student,classes,school,busy,queue}:{key?:string;student?:SchoolStudent;classes:SchoolClass[];school:SchoolLevel;busy:boolean;queue:(p:unknown,label:string)=>void}){
+ const [attempted,setAttempted]=useState(false);
  const edit=student?.edit;
  const [name,setName]=useState(student?.name??''),[email,setEmail]=useState(edit?.email??''),[password,setPassword]=useState(''),[show,setShow]=useState(false);
  const [classId,setClassId]=useState(student?.classId??''),[number,setNumber]=useState(student?.studentNumber??''),[phone,setPhone]=useState(edit?.phone??''),[parentPhone,setParentPhone]=useState(edit?.parentPhone??''),[notes,setNotes]=useState(edit?.notes??'');
  const className=classes.find(c=>c.id===classId)?.name??(classId===student?.classId?student.className:null)??'Bireysel öğrenci';
  const fields=()=>({name,classId:classId||null,studentNumber:number.trim()||null,phone:phone.trim()||null,parentPhone:parentPhone.trim()||null,notes:notes.trim()||null});
+ const issue=name.trim().length<2?'Ad soyad en az 2 karakter olmalı.':
+  !student&&!/^[a-z0-9._%+\-]+@[a-z0-9.\-]+\.[a-z]{2,}$/.test(email.trim().toLowerCase())?'Geçerli bir e-posta adresi girin.':
+  !student&&(password.length<16||!/[A-Z]/.test(password)||!/[a-z]/.test(password)||!/[0-9]/.test(password)||!/[!@#$%^&*_.+-]/.test(password)||/\s/.test(password))?
+  'Geçici şifre en az 16 karakter olmalı. Boşluk kullanmadan büyük ve küçük Latin harfi, rakam ve ! @ # $ % ^ & * _ . + - işaretlerinden birini ekleyin veya “Güçlü şifre üret”e basın.':'';
  const submit=()=>{
+  setAttempted(true);
+  if(issue)return;
   if(student&&edit)queue({requestId:crypto.randomUUID(),operation:'UPDATE_STUDENT',studentId:student.id,expectedVersion:edit.version,...fields()},student.name+' · bilgileri güncelle'+((classId||null)!==student.classId?' · '+(student.className??'Bireysel')+' → '+className+' (geçmiş korunur)':''));
   else queue({requestId:crypto.randomUUID(),operation:'CREATE_STUDENT',...fields(),email,temporaryPassword:password},name.trim()+' · '+SCHOOL_LEVEL_LABELS[school]+' · '+className+' için yeni hesap oluştur');
  };
@@ -220,7 +237,9 @@ function StudentForm({student,classes,school,busy,queue}:{key?:string;student?:S
    <label className="text-sm font-medium">Veli telefonu<input type="tel" className={field} disabled={busy} maxLength={40} value={parentPhone} onChange={e=>setParentPhone(e.target.value)}/></label>
   </div>
   <label className="text-sm font-medium">Not<textarea className={field} disabled={busy} maxLength={1000} rows={3} value={notes} onChange={e=>setNotes(e.target.value)}/></label>
-  <button type="button" className={primary} disabled={busy||!name.trim()||(!student&&(!email.trim()||!password))} onClick={submit}>{student?'Değişiklikleri kontrol et':'Öğrenciyi kontrol et'}</button>
+  {attempted&&issue&&<p role="alert" className="rounded-lg bg-amber-50 text-amber-900 p-3 text-sm">{issue}</p>}
+  {!student&&!issue&&!busy&&<p className="text-sm">Sonraki adımda bilgileri inceleyip “Onayla ve kaydet”e basın.</p>}
+  <button type="button" className={primary} disabled={busy} onClick={submit}>{student?'Değişiklikleri kontrol et':'Öğrenciyi kontrol et'}</button>
   {student&&edit&&(edit.singleSchool?<div className="border-t pt-3"><button type="button" disabled={busy} className="rounded border border-rose-200 text-rose-800 px-3 py-2 text-sm disabled:opacity-40" onClick={()=>queue({requestId:crypto.randomUUID(),operation:'DEACTIVATE_STUDENT',studentId:student.id,expectedVersion:edit.version},student.name+' hesabını pasifleştir. Öğrencinin girişi kapanır; sınıf, ödev ve çalışma geçmişi korunur.')}>Öğrenciyi pasifleştir</button></div>:<p className="text-xs text-amber-800">Diğer kademe ile paylaşılan hesapta ad ve pasifleştirme işlemleri kilitli.</p>)}
  </div>;
 }
