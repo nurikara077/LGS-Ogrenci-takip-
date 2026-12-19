@@ -69,7 +69,7 @@ describe('teacher homework ordering', () => {
     ]);
   });
 
-  it('renders overdue and review states with a disabled switch until student completion', () => {
+  it('enables direct approval of overdue work in mobile and desktop views', () => {
     const tasks = [
       {
         id: 'overdue-task',
@@ -123,7 +123,9 @@ describe('teacher homework ordering', () => {
     expect(html).toContain('Yapılmadı');
     expect(html).toContain('Kontrol Bekliyor');
     expect(html.match(/role="switch"/g)).toHaveLength(4);
-    expect(html.match(/disabled=""/g)).toHaveLength(2);
+    expect(html.match(/Yaptı olarak onayla/g)).toHaveLength(2);
+    expect(html).not.toMatch(/<button[^>]*role="switch"[^>]*disabled/);
+    expect(html).not.toContain('Öğrenci tamamladığında etkinleşir.');
     expect(html).not.toContain('Doğrula</button>');
     expect(html).not.toContain('Düzenle');
     expect(html).not.toContain('Siliniyor');

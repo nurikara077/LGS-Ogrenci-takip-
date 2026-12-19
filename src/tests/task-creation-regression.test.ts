@@ -435,10 +435,10 @@ describe('task creation regression contract', () => {
     expect(teacherTasksView).not.toContain('line-clamp-1 max-w-[180px]');
   });
 
-  it('allows teachers to approve completed tasks without requiring extra progress records', () => {
+  it('permits direct approval only for a scoped teacher without requiring progress records', () => {
     expect(appContext).not.toContain('Öğrenci çalışma kaydı girmeden görev doğrulanamaz.');
     expect(appContext).toContain('const setDailyTaskApproval = async');
-    expect(appContext).toContain('if (!task.isCompleted)');
+    expect(appContext).toContain("if (!task.isCompleted && (!approved || teacher.role !== 'TEACHER'))");
     expect(appContext).toContain("const nextStatus: VerificationStatus = approved ? 'VERIFIED' : 'PENDING';");
     expect(appContext).toContain('verifiedBy: approved ? teacherId : undefined');
     expect(appContext).toContain('verifiedAt: approved ? timestamp : undefined');
