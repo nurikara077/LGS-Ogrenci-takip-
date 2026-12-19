@@ -1,3 +1,4 @@
+import {priorWorkNote, schoolToday, teacherCompletionChange} from '../../src/utils/teacherCompletion.js';
 import type {
   DailyTask,
   TaskPageAssignmentLock,
@@ -1466,6 +1467,12 @@ export async function createSupabaseDailyTask(
     throw new SupabaseDailyTaskError('A page target, instruction, or positive question or duration target is required.', 400);
   }
 
+  const priorWork = input.verificationNote === priorWorkNote && input.verificationStatus === 'VERIFIED';
+  if (priorWork && (actor.role !== 'TEACHER' || assignmentKind !== 'INDIVIDUAL'
+    || taskDate > schoolToday() || (dueDate && dueDate !== taskDate))) {
+    throw new SupabaseDailyTaskError('Geçmiş çalışma için geçerli bir çalışma tarihi seçin.', 400);
+  }
+
   const {data, error} = await getSupabaseServerClient()
     .from('tasks')
     .insert({
@@ -1482,15 +1489,16 @@ export async function createSupabaseDailyTask(
       start_page: startPage,
       end_page: endPage,
       due_date: dueDate,
-      status: 'PLANNED',
+      status: priorWork ? 'COMPLETED' : 'PLANNED',
       task_type: type,
       target_question_count: targetQuestionCount,
       target_duration_minutes: targetDurationMinutes,
-      is_completed: false,
+      is_completed: priorWork,
       assignment_kind: assignmentKind,
-      verification_status: 'PENDING',
-      verified_by: null,
-      verification_note: null,
+      verification_status: priorWork ? 'VERIFIED' : 'PENDING',
+      verified_by: priorWork ? actor.id : null,
+      ...(priorWork ? {teacher_verified_at: new Date().toISOString()} : {}),
+      verification_note: priorWork ? priorWorkNote : null,
       original_task_date: validDate(input.originalTaskDate, 'originalTaskDate', true),
       is_deleted: false,
     })
@@ -1828,8 +1836,8 @@ function mapTaskUpdates(input: TaskRecord, actor: SupabaseActor, current: TaskRe
     if (patch.verification_status !== 'VERIFIED' && patch.verification_status !== 'PENDING') {
       throw new SupabaseDailyTaskError('Teachers may only approve or undo task approval.', 400);
     }
-    if (current.is_completed !== true) {
-      throw new SupabaseDailyTaskError('Only student-completed tasks can be approved.', 409);
+    if (!current.is_completed && (actor.role !== 'TEACHER' || patch.verification_status !== 'VERIFIED')) {
+      throw new SupabaseDailyTaskError('Only the assigned teacher may confirm unsubmitted work.', 409);
     }
     if (patch.verification_status === current.verification_status) {
       throw new SupabaseDailyTaskError('The task already has this approval status.', 409);
@@ -1841,7 +1849,13 @@ function mapTaskUpdates(input: TaskRecord, actor: SupabaseActor, current: TaskRe
     patch.teacher_verified_at = patch.verification_status === 'VERIFIED'
       ? new Date().toISOString()
       : null;
-    patch.verification_note = null;
+    const change = teacherCompletionChange(mapTask(current, actor.organizationId), patch.verification_status === 'VERIFIED');
+    if (change.isCompleted !== undefined) {
+      patch.is_completed = change.isCompleted;
+      patch.status = change.status;
+      if (change.verificationStatus) patch.verification_status = change.verificationStatus;
+    }
+    patch.verification_note = change.verificationNote ?? null;
   }
 
   const effective = {...current, ...patch};
@@ -1919,8 +1933,11 @@ export async function updateSupabaseDailyTask(
     .eq('is_deleted', false);
   if (isApprovalUpdate) {
     updateQuery = updateQuery
-      .eq('is_completed', true)
+      .eq('is_completed', current.is_completed)
+      .eq('status', current.status)
       .eq('verification_status', current.verification_status);
+  } else if (actor.role === 'STUDENT') {
+    updateQuery = updateQuery.eq('verification_status', current.verification_status);
   } else if (isTeacherTaskEdit) {
     updateQuery = updateQuery.eq('is_completed', false);
   }

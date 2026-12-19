@@ -1,3 +1,4 @@
+import {PriorWorkForm} from './PriorWorkForm';
 import { activeStudentBooks } from '../../utils/activeStudentBooks';
 import React, { useEffect, useState } from 'react';
 import { useApp } from '../../context/AppContext';
@@ -351,6 +352,11 @@ export const StudentDetail: React.FC<StudentDetailProps> = ({
         </div>
       </div>
 
+      {currentUser.role === 'TEACHER' && currentTeacherProfile && (
+        <PriorWorkForm key={student.id} studentId={student.id} teacherId={currentTeacherProfile.id}
+          books={resources.filter(book => myStudentResources.some(link => link.resourceId === book.id))} />
+      )}
+
       {/* Tabs Navigation */}
       <div className="flex border-b border-slate-200 gap-6 flex-wrap">
         <button
@@ -534,6 +540,7 @@ export const StudentDetail: React.FC<StudentDetailProps> = ({
                       <div className="flex items-center gap-2 shrink-0">
                         <TaskApprovalSwitch
                           taskLabel={task.description || resource?.title || task.id}
+                          allowDirect={currentUser.role === 'TEACHER'}
                           isCompleted={task.isCompleted}
                           isApproved={task.verificationStatus === 'VERIFIED'}
                           onChange={(approved) => setDailyTaskApproval(task.id, currentUser.id, approved)}

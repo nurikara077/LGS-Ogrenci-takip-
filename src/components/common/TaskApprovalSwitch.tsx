@@ -27,6 +27,7 @@ export async function executeTaskApprovalRequest(
 interface TaskApprovalSwitchProps {
   taskLabel: string;
   isCompleted: boolean;
+  allowDirect?: boolean;
   isApproved: boolean;
   onChange: (approved: boolean) => Promise<TaskApprovalResult>;
 }
@@ -34,13 +35,14 @@ interface TaskApprovalSwitchProps {
 export const TaskApprovalSwitch: React.FC<TaskApprovalSwitchProps> = ({
   taskLabel,
   isCompleted,
+  allowDirect = false,
   isApproved,
   onChange,
 }) => {
   const inFlight = useRef(false);
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState('');
-  const disabled = !isCompleted || isSaving;
+  const disabled = (!isCompleted && !allowDirect) || isSaving;
 
   const handleChange = async () => {
     if (disabled || inFlight.current) return;
@@ -59,12 +61,12 @@ export const TaskApprovalSwitch: React.FC<TaskApprovalSwitchProps> = ({
         aria-label={`Onay Şalteri: ${taskLabel}`}
         aria-checked={isApproved}
         aria-busy={isSaving}
-        title={!isCompleted ? 'Öğrenci ödevi tamamladığında etkinleşir.' : undefined}
+        title={!isCompleted && !allowDirect ? 'Öğrenci ödevi tamamladığında etkinleşir.' : undefined}
         disabled={disabled}
         onClick={() => void handleChange()}
         className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 shadow-sm transition-colors hover:border-blue-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 disabled:cursor-not-allowed disabled:opacity-60"
       >
-        <span className="whitespace-nowrap">Onay Şalteri</span>
+        <span className="whitespace-nowrap">{allowDirect && !isCompleted ? 'Yaptı olarak onayla' : 'Onay Şalteri'}</span>
         <span
           aria-hidden="true"
           className={`relative inline-flex h-5 w-9 shrink-0 rounded-full transition-colors ${
@@ -78,10 +80,10 @@ export const TaskApprovalSwitch: React.FC<TaskApprovalSwitchProps> = ({
           />
         </span>
         <span className={isApproved ? 'text-emerald-700' : 'text-slate-600'}>
-          {isSaving ? 'Kaydediliyor…' : isApproved ? 'Onaylandı' : 'Onaylanmadı'}
+          {isSaving ? 'Kaydediliyor…' : isApproved ? 'Onaylandı' : allowDirect && !isCompleted ? '' : 'Onaylanmadı'}
         </span>
       </button>
-      {!isCompleted && (
+      {!isCompleted && !allowDirect && (
         <span className="text-[11px] text-slate-500">Öğrenci tamamladığında etkinleşir.</span>
       )}
       {error && <span role="alert" className="max-w-56 text-[11px] font-medium text-rose-700">{error}</span>}

@@ -674,6 +674,7 @@ export const TeacherTasksView: React.FC<TeacherTasksViewProps> = ({ onSelectStud
                     <div className="flex items-center">
                       <TaskApprovalSwitch
                         taskLabel={task.description || resourceDisplayName || task.id}
+                        allowDirect={currentUser.role === 'TEACHER'}
                         isCompleted={task.isCompleted}
                         isApproved={displayStatus === 'APPROVED'}
                         onChange={(approved) => setDailyTaskApproval(task.id, currentUser.id, approved)}
@@ -835,6 +836,7 @@ export const TeacherTasksView: React.FC<TeacherTasksViewProps> = ({ onSelectStud
                         <div className="flex justify-end">
                           <TaskApprovalSwitch
                             taskLabel={task.description || resourceDisplayName || task.id}
+                            allowDirect={currentUser.role === 'TEACHER'}
                             isCompleted={task.isCompleted}
                             isApproved={displayStatus === 'APPROVED'}
                             onChange={(approved) => setDailyTaskApproval(task.id, currentUser.id, approved)}

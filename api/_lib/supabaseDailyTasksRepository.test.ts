@@ -1,3 +1,4 @@
+import {priorWorkNote} from '../../src/utils/teacherCompletion.js';
 import {beforeEach, describe, expect, it, vi} from 'vitest';
 
 const {
@@ -1800,7 +1801,55 @@ describe('Supabase daily tasks repository', () => {
     expect(db.study_records).toEqual([studyRecord]);
   });
 
-  it('rejects approval of incomplete tasks and out-of-scope teacher requests', async () => {
+  it('lets the assigned teacher confirm and undo unsubmitted work without creating a student submission', async () => {
+    actor('TEACHER', 'teacher-user');
+    prepareTeacherIdentity();
+    prepareActiveStudent();
+    db.tasks = [taskRow({status: 'IN_PROGRESS'})];
+    await expect(updateSupabaseDailyTask('teacher-user', 'task-1', {
+      verificationStatus: 'VERIFIED', verifiedBy: 'forged',
+    })).resolves.toMatchObject({isCompleted: true, status: 'COMPLETED', verifiedBy: 'teacher-user'});
+    expect(db.tasks[0]).toMatchObject({student_completed_at: null, verification_status: 'VERIFIED'});
+    await expect(updateSupabaseDailyTask('teacher-user', 'task-1', {
+      verificationStatus: 'PENDING',
+    })).resolves.toMatchObject({isCompleted: false, status: 'IN_PROGRESS', verificationStatus: 'PENDING'});
+    expect(db.tasks[0]).toMatchObject({verified_by: null, teacher_verified_at: null, verification_note: null});
+  });
+
+  it('does not overwrite a concurrent student completion during direct approval', async () => {
+    actor('TEACHER', 'teacher-user');
+    prepareTeacherIdentity();
+    prepareActiveStudent();
+    db.tasks = [taskRow()];
+    beforeTaskUpdate.value = () => { db.tasks[0].is_completed = true; };
+    await expect(updateSupabaseDailyTask('teacher-user', 'task-1', {
+      verificationStatus: 'VERIFIED',
+    })).rejects.toMatchObject({status: 409});
+    expect(db.tasks[0].verification_status).toBe('PENDING');
+  });
+
+  it('inserts prior work already verified and rejects future dates and student writes', async () => {
+    actor('TEACHER', 'teacher-user');
+    prepareTeacherIdentity();
+    prepareActiveStudent();
+    db.subjects = [{id: 'subject-1', organization_id: 'org-1', is_active: true}];
+    const input = {
+      studentId: 'student-1', subjectId: 'subject-1', taskDate: '2020-01-01',
+      taskType: 'FREE_TASK', description: 'Basınç testi', verificationNote: priorWorkNote,
+      verificationStatus: 'VERIFIED', verifiedBy: 'forged',
+    };
+    await expect(createSupabaseDailyTask('teacher-user', input)).resolves.toMatchObject({
+      verificationStatus: 'VERIFIED', isCompleted: true, status: 'COMPLETED',
+      verifiedBy: 'teacher-user', taskDate: input.taskDate, verifiedAt: expect.any(String),
+    });
+    await expect(createSupabaseDailyTask('teacher-user', {...input, taskDate: '2999-01-01'}))
+      .rejects.toMatchObject({status: 400});
+    actor('STUDENT', 'student-user');
+    await expect(createSupabaseDailyTask('student-user', input)).rejects.toMatchObject({status: 403});
+    expect(db.tasks).toHaveLength(1);
+  });
+
+  it('rejects admin approval of incomplete tasks and out-of-scope teacher requests', async () => {
     db.tasks = [taskRow()];
     await expect(updateSupabaseDailyTask('admin-user', 'task-1', {
       verificationStatus: 'VERIFIED',

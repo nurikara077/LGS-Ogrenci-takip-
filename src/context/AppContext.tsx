@@ -1,3 +1,4 @@
+import {priorWorkNote, schoolToday, teacherCompletionChange} from '../utils/teacherCompletion';
 import {isHomeworkCompleted} from '../utils/homeworkSchedule';
 import {resolveTeacherClassSnapshot} from '../utils/teacherClassSnapshot';
 import {resolveTeacherDirectorySnapshot} from '../utils/teacherDirectorySnapshot';
@@ -4041,11 +4042,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       throw new Error(val.error || 'Görev oluşturma kurallara uygun değil.');
     }
 
+    const priorWork = taskData.verificationNote === priorWorkNote && taskData.verificationStatus === 'VERIFIED';
+    if (priorWork && (currentUser.role !== 'TEACHER' || taskData.taskDate > schoolToday())) {
+      throw new Error('Geçmiş çalışma için geçerli bir çalışma tarihi seçin.');
+    }
     const { autoExpandScope: _, ...taskPayload } = taskData;
     const newTask: DailyTask = {
       ...taskPayload,
       id: `task-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
-      isCompleted: false,
+      isCompleted: priorWork,
+      ...(priorWork ? {status: 'COMPLETED' as const, verifiedBy: currentUser.id, verifiedAt: new Date().toISOString()} : {}),
       createdAt: new Date().toISOString(),
     };
 
@@ -4055,7 +4061,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     });
     setDailyTasks((prev) => prev.map((task) => task.id === newTask.id ? persistedTask : task));
 
-    notifyTaskAssigned(persistedTask);
+    if (priorWork) {
+      await addTaskApprovalAuditLog({
+        actorId: currentUser.id, actorName: currentUser.fullName, actorRole: currentUser.role,
+        action: 'TASK_VERIFIED', targetType: 'DAILY_TASK', targetId: persistedTask.id,
+        newValue: {verificationStatus: 'VERIFIED', taskDate: persistedTask.taskDate}, note: priorWorkNote,
+      });
+      MigrationService.broadcastEvent('TASK_UPDATED', {taskId: persistedTask.id, action: 'VERIFIED'});
+    } else {
+      notifyTaskAssigned(persistedTask);
+    }
 
     return persistedTask;
   };
@@ -5436,8 +5451,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       if (!teacher || (teacher.role !== 'TEACHER' && teacher.role !== 'INSTITUTE_ADMIN')) {
         return {success: false, error: 'Yetkisiz işlem: Bu işlem yalnızca öğretmenler veya yöneticiler tarafından yapılabilir.'};
       }
-      if (!task.isCompleted) {
-        return {success: false, error: 'Öğrenci tamamlamadan ödev onaylanamaz.'};
+      if (!task.isCompleted && (!approved || teacher.role !== 'TEACHER')) {
+        return {success: false, error: 'Bu ödevi yalnızca ödevi veren öğretmen doğrudan onaylayabilir.'};
       }
       if (teacher.role === 'TEACHER'
         && (!canTeacherAccessStudent(teacherId, task.studentId) || !canTeacherAccessTask(teacherId, taskId))) {
@@ -5458,6 +5473,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             verifiedBy: approved ? teacherId : undefined,
             verifiedAt: approved ? timestamp : undefined,
             verificationNote: undefined,
+            ...(!IS_SUPABASE_PROVIDER ? teacherCompletionChange(task, approved) : {}),
           },
         );
       } catch (error) {
@@ -5476,7 +5492,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         targetType: 'DAILY_TASK',
         targetId: taskId,
         previousValue: {verificationStatus: previousStatus},
-        newValue: {verificationStatus: nextStatus},
+        newValue: {verificationStatus: persistedTask.verificationStatus, isCompleted: persistedTask.isCompleted},
         note: approved ? 'Öğretmen ödevi onayladı.' : 'Öğretmen ödev onayını geri aldı.',
       });
 
