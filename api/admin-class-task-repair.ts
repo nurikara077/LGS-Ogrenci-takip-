@@ -1,4 +1,5 @@
 import {requireCompletedPasswordChange} from './_lib/firstLoginGuard.js';
+import {requireMiddleSchoolPortalAccess} from './_lib/middleSchoolPortalAccess.js';
 import {
   approveClassTaskRepairPlan,
   executeClassTaskRepairPlan,
@@ -32,7 +33,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   }
 
   const actorId = await requireCompletedPasswordChange(req, res);
-  if (!actorId) return;
+  if (!actorId || !await requireMiddleSchoolPortalAccess(req, res, actorId)) return;
 
   const body = isRecord(req.body) ? req.body : {};
   const action = body.action;

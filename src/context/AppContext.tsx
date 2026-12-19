@@ -1,4 +1,8 @@
 import {isHomeworkCompleted} from '../utils/homeworkSchedule';
+import {legacyQuestionMetrics} from '../utils/testHomeworkMetrics';
+import {useTestHomeworkCapability} from '../hooks/useTestHomeworkEnabled';
+import {educationLevelPortalEnabled, useEducationLevelPortal} from '../hooks/useEducationLevelPortal';
+import {testHomeworkRequest} from '../repositories/supabase/TestHomeworkRepository';
 import {resolveTeacherClassSnapshot} from '../utils/teacherClassSnapshot';
 import {resolveTeacherDirectorySnapshot} from '../utils/teacherDirectorySnapshot';
 import { assertResourceAssignmentAdmin, assignmentMetadata, assertAssignmentStudent, createClassAssignment } from '../utils/resourceAssignmentPolicy';
@@ -137,6 +141,8 @@ interface AppContextType {
   isAuthenticated: boolean;
   isRestoringSession: boolean;
   isLoggingOut: boolean;
+  educationPortal: ReturnType<typeof useEducationLevelPortal>;
+  legacyPortalOpen: boolean;
   examResultsEnabled: boolean | null;
   loginNotice: string | null;
   hasSessionPreview: boolean;
@@ -1265,6 +1271,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [isRestoringSession, setIsRestoringSession] = useState(true);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
   const [verifiedUser, setVerifiedUser] = useState<User>();
+  const educationPortal = useEducationLevelPortal(
+    educationLevelPortalEnabled && isAuthenticated && !isRestoringSession && !verifiedUser?.mustChangePassword
+      ? verifiedUser : undefined,
+  );
+  const legacyPortalOpen = !educationLevelPortalEnabled || (
+    educationPortal.status.kind === 'ready' && educationPortal.status.selection.activeLevel === 'MIDDLE_SCHOOL'
+  );
   const sessionGeneration = useRef(new SessionGeneration());
   const verifiedScopeKey = buildBootstrapScopeKey(buildBootstrapScope(verifiedUser));
   const [sharedHydratedScope, setSharedHydratedScope] = useState('');
@@ -1359,7 +1372,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
    * and rolled back when the remote write fails. Outside Supabase mode, and
    * until the role-scoped bootstrap has loaded real rows, these are no-ops.
    */
-  const canWriteScopedCollections = IS_SUPABASE_PROVIDER && scopedBootstrapState === 'READY';
+  const canWriteScopedCollections = legacyPortalOpen && IS_SUPABASE_PROVIDER && scopedBootstrapState === 'READY';
+  const {legacySubmit: useServerLegacySubmit} = useTestHomeworkCapability(canWriteScopedCollections && verifiedUser?.role === 'STUDENT');
+  const legacyHomeworkRequest = useRef<{body: string; key: string} | null>(null);
 
   /**
    * Cache-first hydrate (stale-while-revalidate): paints the last known good
@@ -1566,6 +1581,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   useEffect(() => {
     if (IS_SUPABASE_PROVIDER
+      || !legacyPortalOpen
       || !verifiedUser
       || (verifiedUser.role !== 'INSTITUTE_ADMIN' && verifiedUser.role !== 'TEACHER')) return;
     let disposed = false;
@@ -1581,10 +1597,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return () => {
       disposed = true;
     };
-  }, [verifiedUser]);
+  }, [legacyPortalOpen, verifiedUser]);
 
   useEffect(() => {
-    if (!verifiedUser) return;
+    if (!legacyPortalOpen || !verifiedUser) return;
+    let cancelled = false;
     if (dataStore === getDataStore() && (import.meta as ImportMeta & { env?: Record<string, string | undefined> }).env?.VITE_DATA_STORE_PROVIDER !== 'LOCAL_STORAGE') {
       const requestGeneration = sessionGeneration.current.next();
       const scope = buildBootstrapScope(verifiedUser)!;
@@ -1635,7 +1652,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       Promise.allSettled([
         loadWithRetry(() => snapshotStore.getInitialSnapshot(scope)),
       ]).then(([snapshotResult]) => {
-        if (!sessionGeneration.current.current(requestGeneration)) return;
+        if (cancelled || !sessionGeneration.current.current(requestGeneration)) return;
         const fulfilledSnapshot = snapshotResult.status === 'fulfilled' ? snapshotResult.value : undefined;
         const rejectedSnapshot = snapshotResult.status === 'rejected'
           ? { status: 'rejected', reason: snapshotResult.reason } as PromiseRejectedResult
@@ -1760,7 +1777,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         setSyncStatus(syncError ? 'OFFLINE_FALLBACK' : 'ONLINE_SYNCED');
       });
     }
-  }, [dataStore, verifiedUser]);
+    return () => { cancelled = true; };
+  }, [dataStore, legacyPortalOpen, verifiedUser]);
 
   // A cached UI session is provisional. The server cookie is the authority
   // after a reload, so disabled accounts and changed roles take effect before
@@ -1786,7 +1804,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
   const acceptSession = (user: User, featureEnabled: boolean | undefined) => {
     const scopeKey = buildBootstrapScopeKey(buildBootstrapScope(user));
-    const cached = readStoredSupabaseSnapshot(scopeKey);
+    const cached = educationLevelPortalEnabled ? undefined : readStoredSupabaseSnapshot(scopeKey);
     if (cached) {
       setOrganizations(cached.organizations);
       setUsers(upsertAuthenticatedUser(cached.users, user));
@@ -1795,7 +1813,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       setSubjects(resolveSubjectsForUi(cached.subjects)); setResources(cached.resources);
       setResourceTopics(cached.resourceTopics); setStudentResources(cached.studentResources || []);
     }
-    applyScopedCollections(scopeKey);
+    if (!educationLevelPortalEnabled) applyScopedCollections(scopeKey);
     setIsRestoringSession(false);
     setExamResultsEnabled(typeof featureEnabled === 'boolean' ? featureEnabled : null);
     setUsers((previous) => upsertAuthenticatedUser(previous, user));
@@ -1941,8 +1959,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   // Role-Scoped Bootstrap V3 scope descriptor for the signed-in session.
   const bootstrapScope = useMemo(
-    () => (isAuthenticated && verifiedUser ? buildBootstrapScope(verifiedUser) : undefined),
-    [verifiedUser, isAuthenticated],
+    () => (legacyPortalOpen && isAuthenticated && verifiedUser ? buildBootstrapScope(verifiedUser) : undefined),
+    [legacyPortalOpen, verifiedUser, isAuthenticated],
   );
   const bootstrapScopeKey = buildBootstrapScopeKey(bootstrapScope);
 
@@ -1952,6 +1970,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
    * cached per scope key for instant hydration on the next reload.
    */
   useEffect(() => {
+    if (!legacyPortalOpen) {
+      scopedBootstrapScopeRef.current = '';
+      return;
+    }
     if (!IS_SUPABASE_PROVIDER || !bootstrapScope || !bootstrapScopeKey) return;
     if (scopedBootstrapScopeRef.current === bootstrapScopeKey) return;
 
@@ -2024,7 +2046,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       setSyncStatus('OFFLINE_FALLBACK');
     });
     return () => { cancelled = true; };
-  }, [applyScopedCollections, bootstrapScope, bootstrapScopeKey, dataStore]);
+  }, [applyScopedCollections, bootstrapScope, bootstrapScopeKey, dataStore, legacyPortalOpen]);
 
   // Refresh remote homework without replacing the visible page or crossing account scopes.
   const homeworkRefreshState = useRef({dailyTasks, studyRecords, notifications, studentCompletedPages});
@@ -2055,11 +2077,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const onFocus = () => { void refresh(); };
     const timer = window.setInterval(onFocus, 15000);
     window.addEventListener('focus', onFocus);
+    window.addEventListener('test-homework-updated', onFocus);
     document.addEventListener('visibilitychange', onFocus);
     return () => {
       cancelled = true;
       window.clearInterval(timer);
       window.removeEventListener('focus', onFocus);
+      window.removeEventListener('test-homework-updated', onFocus);
       document.removeEventListener('visibilitychange', onFocus);
     };
   }, [bootstrapScope, bootstrapScopeKey, dataStore, scopedBootstrapState]);
@@ -3756,7 +3780,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const isFullyCompleted = task.isCompleted || task.verificationStatus === 'VERIFIED';
     const isOverdue = !isFullyCompleted && dueDate < todayStr;
 
-    const isLateCompletion =
+    const isLateCompletion = task.taskType === 'TEST_TARGET' ? task.status === 'LATE_COMPLETED' :
       isFullyCompleted &&
       (task.taskDate < todayStr ||
         records.some((r) => r.recordDate > task.taskDate) ||
@@ -3791,8 +3815,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         badgeBorder: 'border-rose-300',
         dotColor: 'bg-rose-500',
       };
-    } else if (actualQuestions > 0 || actualMinutes > 0 || solvedPagesCount > 0) {
-      if (task.taskDate >= todayStr) {
+    } else if ((task.taskType === 'TEST_TARGET' && task.status === 'IN_PROGRESS') || actualQuestions > 0 || actualMinutes > 0 || solvedPagesCount > 0) {
+      if (task.taskType === 'TEST_TARGET' || task.taskDate >= todayStr) {
         status = 'IN_PROGRESS';
         statusLabel = 'Devam Ediyor';
         statusColor = {
@@ -4684,7 +4708,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     };
 
     // Completed student work moves to the teacher's verification queue.
-    const isTargetMet = isHomeworkCompleted(task, [...studyRecords, newRecord], recordData.completeTask === true);
+    let isTargetMet = isHomeworkCompleted(task, [...studyRecords, newRecord], recordData.completeTask === true);
     const completionDate = getLocalToday();
     const isLateCompletion = (task.dueDate || task.taskDate) < completionDate;
     const nextStatus: TaskStatus = isTargetMet
@@ -4700,18 +4724,33 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       completionDate: isTargetMet ? completionDate : task.completionDate,
     };
 
-    const persistRecord = () => persistBeforeCompletedPagesSync(
-      () => persistStudyRecordCreateAndReturn(newRecord),
-      (record) => {
-        const updatedRecords = [...studyRecords, record];
-        setStudyRecords(updatedRecords);
-        if (task.resourceId) {
-          syncCompletedPagesForStudent(studentResources, updatedRecords, task.studentId, task.resourceId);
-        }
-      },
-    );
+    const applyRecord = (record: StudyRecord) => {
+      const updatedRecords = [...studyRecords.filter((item) => item.id !== record.id), record];
+      setStudyRecords(updatedRecords);
+      if (task.resourceId) syncCompletedPagesForStudent(studentResources, updatedRecords, task.studentId, task.resourceId);
+    };
+    const persistRecord = () => persistBeforeCompletedPagesSync(() => persistStudyRecordCreateAndReturn(newRecord), applyRecord);
     let persistedRecord: StudyRecord;
-    if (isTargetMet) {
+    if (useServerLegacySubmit) {
+      const scopeAtStart = scopedBootstrapScopeRef.current;
+      const body = JSON.stringify(recordData);
+      if (legacyHomeworkRequest.current?.body !== body) legacyHomeworkRequest.current = {body, key: crypto.randomUUID()};
+      scopedWritesInFlight.current++;
+      try {
+        const result = await testHomeworkRequest<{record: StudyRecord; task: DailyTask; newlyCompleted: boolean}>('legacy-submit', {
+          ...recordData, requestKey: legacyHomeworkRequest.current.key,
+        });
+        if (scopedBootstrapScopeRef.current !== scopeAtStart) throw new Error('Oturum kapsamı değişti.');
+        legacyHomeworkRequest.current = null;
+        persistedRecord = result.record;
+        isTargetMet = result.newlyCompleted;
+        setDailyTasks((previous) => previous.map((item) => item.id === task.id ? result.task : item));
+        applyRecord(persistedRecord);
+        markSupabaseSnapshotDirty();
+      } finally {
+        scopedWritesInFlight.current--;
+      }
+    } else if (isTargetMet) {
       // Persist review state first so a record-write failure cannot hide a submitted task.
       persistedRecord = await persistCompletedTaskBeforeStudyRecord(
         () => persistDailyTaskUpdateAndReturn(recordData.dailyTaskId, taskProgressPatch),
@@ -4951,6 +4990,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         return upsertAuthenticatedUser(prev, updatedUser);
       });
       setCurrentUserId(updatedUser.id);
+      if (educationLevelPortalEnabled) setVerifiedUser(updatedUser);
       storeSessionUser(updatedUser);
 
       return { success: true, message: 'Şifreniz başarıyla güncellendi.' };
@@ -5613,8 +5653,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       record.studentId === studentId && isStudyRecordIncludedInMetrics(record, excludedTaskIds),
     );
 
-    const plannedQuestions = tasks.reduce((sum, t) => sum + (t.targetQuestionCount || 0), 0);
-    const actualQuestions = records.reduce((sum, r) => sum + (r.actualQuestionCount || 0), 0);
+    const legacyQuestionData = legacyQuestionMetrics<DailyTask, StudyRecord>(tasks, records, allStudentTasks);
+    const plannedQuestions = legacyQuestionData.tasks.reduce((sum, t) => sum + (t.targetQuestionCount || 0), 0);
+    const actualQuestions = legacyQuestionData.records.reduce((sum, r) => sum + (r.actualQuestionCount || 0), 0);
     const questionSuccessRate = plannedQuestions > 0 ? Math.round((actualQuestions / plannedQuestions) * 100) : 0;
     const isQuestionOverTarget = plannedQuestions > 0 && actualQuestions > plannedQuestions;
     const extraQuestions = Math.max(0, actualQuestions - plannedQuestions);
@@ -5648,7 +5689,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
     // Overdue check: taskDate in past and !isCompleted
     const todayStr = getLocalToday();
-    const overdueTasksCount = tasks.filter((t) => !t.isCompleted && t.taskDate < todayStr).length;
+    const overdueTasksCount = tasks.filter((t) => !t.isCompleted
+      && (t.taskType === 'TEST_TARGET' ? t.dueDate || t.taskDate : t.taskDate) < todayStr).length;
 
     return {
       plannedQuestions,
@@ -5702,9 +5744,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         isAuthenticated,
         isRestoringSession,
         isLoggingOut,
+        educationPortal,
+        legacyPortalOpen,
         examResultsEnabled,
         loginNotice,
-        hasSessionPreview: !!readLocalBootstrapScopeKey() && !!readStoredSupabaseSnapshot(readLocalBootstrapScopeKey()),
+        hasSessionPreview: !educationLevelPortalEnabled
+          && !!readLocalBootstrapScopeKey() && !!readStoredSupabaseSnapshot(readLocalBootstrapScopeKey()),
         currentUser,
         login,
         changePassword,

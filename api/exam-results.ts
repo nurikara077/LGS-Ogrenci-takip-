@@ -1,4 +1,8 @@
 import {sessionUserId} from './_lib/session.js';
+import {requireCompletedPasswordChange} from './_lib/firstLoginGuard.js';
+import {resolveAssessmentScope, stageAssessmentsEnabled} from './_lib/assessmentAccess.js';
+import {withAssessmentRequest} from './_lib/assessmentRequest.js';
+import {requireMiddleSchoolPortalAccess} from './_lib/middleSchoolPortalAccess.js';
 import {withSupabaseActorRequest, SupabaseActorAuthenticationError} from './_lib/supabaseActor.js';
 import {
   approveExamResultImportRow,
@@ -7,6 +11,7 @@ import {
   getStudentExamResultRankings,
   isExamResultsFeatureEnabled,
   listExamResultImports,
+  listExamResultCandidates,
   listExamResultReviewRows,
   listStudentExamResults,
   previewExamResultExcel,
@@ -58,6 +63,32 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
   try {
     return await withSupabaseActorRequest(async () => {
+      if (stageAssessmentsEnabled()) {
+        const actorId = await requireCompletedPasswordChange(req, res);
+        if (!actorId) return;
+        const scope = await resolveAssessmentScope(req, res, actorId);
+        if (!scope) return;
+        return withAssessmentRequest(scope, () => handleExamRequest(req, res, actorId));
+      }
+      if (!await requireMiddleSchoolPortalAccess(req, res, sessionId)) return;
+      return handleExamRequest(req, res, sessionId);
+    });
+  } catch (error) {
+    if (error instanceof ExamResultsRequestError) {
+      return res.status(error.statusCode).json({success: false, error: error.message});
+    }
+    if (error instanceof SupabaseActorAuthenticationError) {
+      return res.status(403).json({success: false, error: 'Bu işlem için etkin hesap yetkisi gerekir.'});
+    }
+    console.error('EXAM_RESULTS_REQUEST_FAILED', {
+      method: req.method,
+      name: error instanceof Error ? error.name : 'UnknownError',
+    });
+    return res.status(500).json({success: false, error: 'Deneme sonuçları şu anda alınamıyor.'});
+  }
+}
+
+async function handleExamRequest(req: VercelRequest, res: VercelResponse, sessionId: string) {
       if (req.method === 'GET') {
         if (req.query?.action === 'status') {
           return res.status(200).json({success: true, data: {enabled: isExamResultsFeatureEnabled()}});
@@ -69,6 +100,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         if (req.query?.action === 'review') {
           const reviewRows = await listExamResultReviewRows(sessionId);
           return res.status(200).json({success: true, data: reviewRows});
+        }
+        if (req.query?.action === 'candidates') {
+          return res.status(200).json({success: true, data: await listExamResultCandidates(sessionId)});
         }
         if (req.query?.action === 'ranking') {
           const studentId = req.query.studentId;
@@ -171,18 +205,4 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
       res.setHeader?.('Allow', 'GET, POST');
       return res.status(405).json({success: false, error: 'Yalnızca GET ve POST desteklenir.'});
-    });
-  } catch (error) {
-    if (error instanceof ExamResultsRequestError) {
-      return res.status(error.statusCode).json({success: false, error: error.message});
-    }
-    if (error instanceof SupabaseActorAuthenticationError) {
-      return res.status(403).json({success: false, error: 'Bu işlem için etkin hesap yetkisi gerekir.'});
-    }
-    console.error('EXAM_RESULTS_REQUEST_FAILED', {
-      method: req.method,
-      name: error instanceof Error ? error.name : 'UnknownError',
-    });
-    return res.status(500).json({success: false, error: 'Deneme sonuçları şu anda alınamıyor.'});
-  }
 }

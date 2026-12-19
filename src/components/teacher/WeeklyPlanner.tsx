@@ -1,6 +1,8 @@
 ﻿import React, { useMemo, useState } from 'react';
 import { Calendar, ChevronLeft, ChevronRight } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
+import { WeeklyPlanControls } from './WeeklyPlanControls';
+import {TestHomeworkProgress} from '../common/TestHomeworkProgress';
 import {
   getLocalToday,
   getMondayOfWeek,
@@ -147,6 +149,12 @@ export const WeeklyPlanner: React.FC<WeeklyPlannerProps> = ({ initialStudentId }
         </div>
       </div>
 
+      {currentUser.role === 'TEACHER' && accessibleStudents.some((student) => student.id === selectedStudentId) && (
+        <div key={`${currentUser.id}:${selectedStudentId}:${currentWeekStart}`}>
+          <WeeklyPlanControls studentId={selectedStudentId} start={currentWeekStart} end={currentWeekEnd} />
+        </div>
+      )}
+
       <div className="grid gap-3 lg:grid-cols-2 xl:grid-cols-3">
         {weekDays.map((day) => {
           const dayDate = day.dateStr;
@@ -183,7 +191,8 @@ export const WeeklyPlanner: React.FC<WeeklyPlannerProps> = ({ initialStudentId }
                         )}
                       </div>
                       <div className="mt-2 text-xs text-slate-600 space-y-1">
-                        <div>Hedef: {task.targetQuestionCount ?? 0} soru</div>
+                        {task.taskType === 'TEST_TARGET' ? <TestHomeworkProgress task={task} />
+                          : <div>Hedef: {task.targetQuestionCount ?? 0} soru</div>}
                         {task.targetDurationMinutes ? <div>Süre: {task.targetDurationMinutes} dk</div> : null}
                         {task.startPage && task.endPage ? <div>Sayfa: {task.startPage} - {task.endPage}</div> : null}
                       </div>

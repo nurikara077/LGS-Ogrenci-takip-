@@ -1,5 +1,6 @@
-import {clearSession, issueSession, sessionUserId} from './_lib/session.js';
+import {clearSession, issueSession, selectSessionEducationLevel, sessionEducationLevel, sessionUserId} from './_lib/session.js';
 import {requireCompletedPasswordChange} from './_lib/firstLoginGuard.js';
+import {requireMiddleSchoolPortalAccess} from './_lib/middleSchoolPortalAccess.js';
 import {hashPbkdf2Password, verifyPbkdf2Password} from './_lib/authCrypto.js';
 import {
   createAuthUserWithCredential,
@@ -19,9 +20,12 @@ import {
   readQuickMenuStudentDirectory,
   StudentCreationRequestError,
 } from './_lib/supabaseStudentsRepository.js';
-import {SupabaseActorAuthenticationError} from './_lib/supabaseActor.js';
+import {requireSupabaseActor, SupabaseActorAuthenticationError} from './_lib/supabaseActor.js';
+import {isEducationLevelSelectionEnabled, listEducationLevelAccess} from './_lib/educationLevelAccess.js';
+import {isEducationLevel, resolveEducationLevelSelection} from '../src/utils/educationLevel.js';
 import {readActiveQuickMenuTeacherUserIds} from './_lib/supabaseTeachersRepository.js';
 import {isExamResultsFeatureEnabled} from './_lib/examResultsFeatureFlag.js';
+import {getSupabaseServerClient} from './_lib/supabase.js';
 
 type VercelRequest = {method?: string; body?: unknown; headers?: Record<string, string | string[] | undefined>};
 type VercelResponse = {
@@ -32,6 +36,11 @@ type VercelResponse = {
 
 type AuthBody = {
   action?: unknown;
+  educationLevel?: unknown;
+  levels?: unknown;
+  expectedLevels?: unknown;
+  search?: unknown;
+  after?: unknown;
   email?: unknown;
   password?: unknown;
   rememberMe?: unknown;
@@ -201,6 +210,96 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     clearSession(res);
     return res.status(200).json({success: true});
   }
+  if (body.action === 'education-access-list' || body.action === 'education-access-save') {
+    res.setHeader?.('Cache-Control', 'no-store');
+    if (!isEducationLevelSelectionEnabled()) {
+      return res.status(404).json({success: false, error: 'Kademe yetki yönetimi bu ortamda kapalı.'});
+    }
+    const userId = await requireCompletedPasswordChange(req, res);
+    if (!userId) return;
+    try {
+      const actor = await requireSupabaseActor(userId);
+      if (actor.role !== 'ADMIN') {
+        return res.status(403).json({success: false, error: 'Kademe yetkilerini kurum yöneticisi düzenleyebilir.'});
+      }
+      const scope = {p_org: actor.organizationId, p_actor: actor.id};
+      const supabase = getSupabaseServerClient();
+      if (body.action === 'education-access-list') {
+        const search = typeof body.search === 'string' ? body.search.trim().slice(0, 120) : '';
+        const after = typeof body.after === 'string' && body.after.length <= 256 ? body.after : null;
+        const {data, error} = await supabase.rpc('education_list_access_accounts', {...scope, p_search: search, p_after: after});
+        if (error?.code === '42501') {
+          return res.status(403).json({success: false, error: 'Bu kurumun kademe yetkilerini yönetemezsiniz.'});
+        }
+        if (error || !data) throw new Error('Account access list failed.');
+        return res.status(200).json({success: true, data});
+      }
+
+      const contentType = req.headers?.['content-type'];
+      if (typeof contentType !== 'string' || contentType.split(';', 1)[0].trim().toLowerCase() !== 'application/json') {
+        return res.status(415).json({success: false, error: 'İstek JSON biçiminde olmalıdır.'});
+      }
+      const {id, levels, expectedLevels} = body;
+      if (typeof id !== 'string' || !id.trim() || id.length > 256
+        || !Array.isArray(levels) || levels.length > 2 || !levels.every(isEducationLevel)
+        || !Array.isArray(expectedLevels) || expectedLevels.length > 2 || !expectedLevels.every(isEducationLevel)) {
+        return res.status(400).json({success: false, error: 'Hesap ve kademe bilgilerini kontrol edin.'});
+      }
+      if (id === actor.id && !levels.length) {
+        return res.status(400).json({success: false, error: 'Kendi hesabınızda en az bir kademe yetkisi bırakın.'});
+      }
+      const {data, error} = await supabase.rpc('education_set_account_access', {
+        ...scope, p_target: id, p_levels: levels, p_expected: expectedLevels,
+      });
+      if (error?.code === '40001') {
+        return res.status(409).json({success: false, error: 'Bu hesabın yetkileri değişmiş. Güncel listeyi açıp tekrar deneyin.'});
+      }
+      if (error?.code === 'P0002') {
+        return res.status(404).json({success: false, error: 'Kurumunuzda bu hesap bulunamadı.'});
+      }
+      if (error?.code === '42501') {
+        return res.status(403).json({success: false, error: 'Bu kurumun kademe yetkilerini yönetemezsiniz.'});
+      }
+      if (error || !data) throw new Error('Account access update failed.');
+      return res.status(200).json({success: true, data});
+    } catch (error) {
+      if (error instanceof SupabaseActorAuthenticationError) {
+        return res.status(401).json({success: false, error: 'Oturum kullanıcısı artık aktif değil.'});
+      }
+      return res.status(503).json({success: false, error: 'Kademe yetkileri şu anda yönetilemiyor.'});
+    }
+  }
+  if (body.action === 'education-level-status' || body.action === 'education-level-select') {
+    res.setHeader?.('Cache-Control', 'no-store');
+    if (!isEducationLevelSelectionEnabled()) {
+      return res.status(404).json({success: false, error: 'Kademe seçimi bu ortamda kapalı.'});
+    }
+    const userId = await requireCompletedPasswordChange(req, res);
+    if (!userId) return;
+    try {
+      const actor = await requireSupabaseActor(userId);
+      const levels = await listEducationLevelAccess(actor);
+      if (body.action === 'education-level-select') {
+        if (!isEducationLevel(body.educationLevel)) {
+          return res.status(400).json({success: false, error: 'Geçerli bir kademe seçin.'});
+        }
+        if (!levels.includes(body.educationLevel)) {
+          return res.status(403).json({success: false, error: 'Bu kademeye erişim yetkiniz yok.'});
+        }
+        if (!selectSessionEducationLevel(req, res, body.educationLevel)) {
+          return res.status(401).json({success: false, error: 'Oturum süresi dolmuş.'});
+        }
+        return res.status(200).json({success: true, data: {levels, activeLevel: body.educationLevel}});
+      }
+      const selection = resolveEducationLevelSelection(levels, sessionEducationLevel(req));
+      return res.status(200).json({success: true, data: selection});
+    } catch (error) {
+      if (error instanceof SupabaseActorAuthenticationError) {
+        return res.status(401).json({success: false, error: 'Oturum kullanıcısı artık aktif değil.'});
+      }
+      return res.status(503).json({success: false, error: 'Kademe yetkileri doğrulanamadı.'});
+    }
+  }
   if (!process.env.AUTH_SESSION_SECRET || !res.setHeader) {
     return res.status(503).json({success: false, error: 'Session configuration required.'});
   }
@@ -251,6 +350,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     if (action === 'create-student') {
       const actorId = await requireCompletedPasswordChange(req, res);
       if (!actorId) return;
+      if (!await requireMiddleSchoolPortalAccess(req, res, actorId)) return;
       try {
         const created = await createSupabaseStudent(actorId, {
           fullName: typeof body.fullName === 'string' ? body.fullName : '',
@@ -322,6 +422,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
       const actorId = await requireCompletedPasswordChange(req, res);
       if (!actorId) return;
+      if (!await requireMiddleSchoolPortalAccess(req, res, actorId)) return;
       const actor = await findAuthUserById(actorId);
       const normalizedActorRole = actor ? normalizeSupabaseRole(actor.role) : undefined;
       if (!actor || actor.isActive !== true || !normalizedActorRole

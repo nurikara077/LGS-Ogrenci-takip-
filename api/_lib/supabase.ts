@@ -1,4 +1,7 @@
 import {createClient, type SupabaseClient} from '@supabase/supabase-js';
+import {educationDatabaseRequest} from './educationDatabaseRequest.js';
+import {academicRestRequest} from './middleSchoolRest.js';
+import {assessmentRequest} from './assessmentRequest.js';
 
 let client: SupabaseClient | undefined;
 
@@ -109,6 +112,9 @@ export function validateStagingSupabaseConfiguration(
 }
 
 export function getSupabaseServerClient(): SupabaseClient {
+  const scoped = educationDatabaseRequest();
+  if (scoped) return scoped.client;
+
   const vercelEnvironment = process.env.VERCEL_ENV?.trim();
   const targetEnvironment = process.env.VERCEL_TARGET_ENV?.trim();
   const knownEnvironments = ['development', 'preview', 'production'];
@@ -154,8 +160,13 @@ export function getSupabaseServerClient(): SupabaseClient {
     throw new SupabaseConfigurationError();
   }
 
+  const scopeLegacyPortal = isVercelPreview && process.env.EDUCATION_LEVEL_DIRECTORY_ENABLED === 'true';
   client = createClient(url, serviceRoleKey, {
-    global: {fetch: (input, init) => fetch(input, {...init, cache: 'no-store'})},
+    global: {fetch: (input, init) => {
+      const level = assessmentRequest()?.level;
+      const [request, options] = scopeLegacyPortal || level ? academicRestRequest(input, init, url, level) : [input, init];
+      return fetch(request, {...options, cache: 'no-store'});
+    }},
     auth: {
       autoRefreshToken: false,
       persistSession: false,

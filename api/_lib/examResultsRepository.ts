@@ -15,6 +15,9 @@ import {requireSupabaseActor, requireSupabaseAdminActor, type SupabaseActor} fro
 import {getSupabaseServerClient, validateStagingSupabaseConfiguration} from './supabase.js';
 import {ExamResultsRequestError} from './examResultsErrors.js';
 import {isExamResultsFeatureEnabled} from './examResultsFeatureFlag.js';
+import {assessmentRequest} from './assessmentRequest.js';
+import {assessmentRpc} from './assessmentRpc.js';
+import type {EducationLevel} from '../../src/utils/educationLevel.js';
 import {getExamSocialSubjectVariant, getExamSubjectKey} from '../../src/utils/examResultSubjects.js';
 import {calculateExamResultMetrics} from '../../src/utils/examResultMetrics.js';
 import {
@@ -514,6 +517,7 @@ type ExcelPreviewClaims = {
   importId: string;
   organizationId: string;
   actorId: string;
+  educationLevel?: EducationLevel;
   title: string;
   examDate: string;
   contentHash: string;
@@ -528,6 +532,7 @@ type PdfPreviewClaims = {
   importId: string;
   organizationId: string;
   actorId: string;
+  educationLevel?: EducationLevel;
   title: string;
   examDate: string;
   contentHash: string;
@@ -544,6 +549,16 @@ function excelPreviewSecret(): string {
     throw new ExamResultsRequestError('Excel önizleme güvenlik anahtarı yapılandırılmadı.', 503);
   }
   return secret;
+}
+
+function examLevel(): EducationLevel {
+  return assessmentRequest()?.level ?? 'MIDDLE_SCHOOL';
+}
+
+function pdfObjectPath(actor: SupabaseActor, id: string): string {
+  if (examLevel() === 'MIDDLE_SCHOOL') return id + '.pdf';
+  const owner = createHash('md5').update(actor.organizationId + ':' + actor.id).digest('hex');
+  return `high-school/${owner}/${id}.pdf`;
 }
 
 function createExcelPreviewToken(claims: ExcelPreviewClaims): string {
@@ -579,6 +594,7 @@ function decodeAndVerifyExcelPreviewToken(
     || !UUID_PATTERN.test(claims.importId)
     || claims.organizationId !== actor.organizationId
     || claims.actorId !== actor.id
+    || (claims.educationLevel ?? 'MIDDLE_SCHOOL') !== examLevel()
     || typeof claims.title !== 'string'
     || typeof claims.examDate !== 'string'
     || (expectedMetadata !== undefined && (
@@ -709,6 +725,7 @@ function decodeAndVerifyPdfPreviewToken(
     || !UUID_PATTERN.test(claims.importId)
     || claims.organizationId !== actor.organizationId
     || claims.actorId !== actor.id
+    || (claims.educationLevel ?? 'MIDDLE_SCHOOL') !== examLevel()
     || claims.title !== title
     || claims.examDate !== examDate
     || typeof claims.contentHash !== 'string'
@@ -935,6 +952,15 @@ async function activeOrganizationSubjects(organizationId: string): Promise<ExamP
       || typeof value.code !== 'string') return [];
     return [{id: value.id, name: value.name, code: value.code}];
   });
+}
+
+export async function listExamResultCandidates(sessionUserId: string) {
+  requireStagingPreview();
+  if (!assessmentRequest()) throw new ExamResultsRequestError('Kademe öğrenci listesi bu ortamda kapalı.', 404);
+  const actor = await requireSupabaseAdminActor(sessionUserId);
+  return (await activeOrganizationStudents(actor.organizationId)).map(student => ({
+    id: student.id, name: student.fullName,
+  }));
 }
 
 function mapExcelSubjectKeys(subjects: ExamPdfSubject[]): ExcelSubjectMappings {
@@ -1165,7 +1191,7 @@ async function saveExamResultImport(input: {
     rpcArgs.p_preview_token_sha256 = createHash('sha256').update(input.previewReplayKey).digest('hex');
     rpcArgs.p_preview_token_expires_at = new Date(input.previewExpiresAt).toISOString();
   }
-  const {data, error} = await getSupabaseServerClient().rpc(rpcName, rpcArgs);
+  const {data, error} = await assessmentRpc(input.previewReplayKey ? 'exam-import-once' : 'exam-import', rpcName, rpcArgs);
   if (error) {
     if (error.code === '23505') throw new ExamResultsRequestError(input.duplicateError, 409);
     console.error('EXAM_RESULT_IMPORT_CREATE_FAILED', {code: error.code});
@@ -1223,6 +1249,7 @@ export async function previewExamResultExcel(
     importId: randomUUID(),
     organizationId: actor.organizationId,
     actorId: actor.id,
+    ...(assessmentRequest() ? {educationLevel: examLevel()} : {}),
     title,
     examDate,
     contentHash: canonicalExcelContentHash(title, examDate, rows),
@@ -1326,6 +1353,7 @@ export async function revalidateExamResultExcelPreview(
     importId: claims.importId,
     organizationId: actor.organizationId,
     actorId: actor.id,
+    ...(assessmentRequest() ? {educationLevel: examLevel()} : {}),
     title,
     examDate,
     contentHash: canonicalExcelCorrectedPreviewHash(title, examDate, prepared.previewRows),
@@ -1389,7 +1417,7 @@ export async function processExamResultExcel(
       organizationId: actor.organizationId,
       title,
       examDate,
-      pdfPath: `${claims.importId}.pdf`,
+      pdfPath: pdfObjectPath(actor, claims.importId),
       contentSha256: canonicalExamResultHash(title, examDate, savePayload.canonicalRows),
       createdBy: actor.id,
       rows: savePayload.databaseRows,
@@ -1413,7 +1441,7 @@ export async function processExamResultExcel(
     organizationId: actor.organizationId,
     title,
     examDate,
-    pdfPath: `${claims.importId}.pdf`,
+    pdfPath: pdfObjectPath(actor, claims.importId),
     contentSha256: canonicalExamResultHash(title, examDate, savePayload.canonicalRows),
     createdBy: actor.id,
     rows: savePayload.databaseRows,
@@ -1508,7 +1536,7 @@ export async function updateExamResultImportMetadata(
   }
   const title = requiredText(input.title, 'Deneme adı', 120);
   const examDate = parseExamDate(input.examDate);
-  const {data, error} = await getSupabaseServerClient().rpc('update_exam_result_import_metadata', {
+  const {data, error} = await assessmentRpc('exam-metadata', 'update_exam_result_import_metadata', {
     p_import_id: importId,
     p_organization_id: actor.organizationId,
     p_actor_id: actor.id,
@@ -1690,9 +1718,9 @@ export async function createExamResultUpload(
   sessionUserId: string,
 ): Promise<{importId: string; uploadUrl: string}> {
   requireStagingPreview();
-  await requireSupabaseAdminActor(sessionUserId);
+  const actor = await requireSupabaseAdminActor(sessionUserId);
   const importId = randomUUID();
-  const pdfPath = `${importId}.pdf`;
+  const pdfPath = pdfObjectPath(actor, importId);
   const {data, error} = await getSupabaseServerClient()
     .storage.from(STORAGE_BUCKET)
     .createSignedUploadUrl(pdfPath, {upsert: false});
@@ -1914,6 +1942,7 @@ export async function previewExamResultPdf(
     importId,
     organizationId: actor.organizationId,
     actorId: actor.id,
+    ...(assessmentRequest() ? {educationLevel: examLevel()} : {}),
     title: title.slice(0, 120),
     examDate,
     contentHash: canonicalPdfPreviewHash(title.slice(0, 120), examDate, rows),
@@ -2037,6 +2066,7 @@ export async function revalidateExamResultPdfPreview(
     importId,
     organizationId: actor.organizationId,
     actorId: actor.id,
+    ...(assessmentRequest() ? {educationLevel: examLevel()} : {}),
     title,
     examDate,
     contentHash: canonicalPdfPreviewHash(title, examDate, normalizedRows),
@@ -2066,7 +2096,7 @@ export async function processExamResultPdf(
   }
   const providedTitle = typeof input.title === 'string' ? input.title.trim() : '';
   const providedExamDate = typeof input.examDate === 'string' ? input.examDate.trim() : '';
-  const pdfPath = `${importId}.pdf`;
+  const pdfPath = pdfObjectPath(actor, importId);
   const storage = getSupabaseServerClient().storage.from(STORAGE_BUCKET);
   const {data: pdf, error: downloadError} = await storage.download(pdfPath);
   if (downloadError || !pdf) {
@@ -2363,8 +2393,7 @@ export async function approveExamResultImportRow(
     throw new ExamResultsRequestError('Sonuç satırı geçerli değil.', 400);
   }
   await activeStudentForOrganization(actor.organizationId, selectedStudentId);
-  const {data: resultId, error} = await getSupabaseServerClient()
-    .rpc('approve_exam_result_import_row', {
+  const {data: resultId, error} = await assessmentRpc('exam-approve', 'approve_exam_result_import_row', {
       p_row_id: pendingRowId,
       p_student_id: selectedStudentId,
       p_organization_id: actor.organizationId,

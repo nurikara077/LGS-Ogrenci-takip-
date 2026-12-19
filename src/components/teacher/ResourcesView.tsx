@@ -1,5 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useApp } from '../../context/AppContext';
+import {useTestHomeworkEnabled} from '../../hooks/useTestHomeworkEnabled';
+import {ResourceTestCatalogPanel} from './ResourceTestCatalogPanel';
 import {
   BookOpen,
   Plus,
@@ -77,6 +79,7 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({ initialSelectedStu
     getTeacherVisibleTasks,
     currentUser
   } = useApp();
+  const testCatalogEnabled = useTestHomeworkEnabled(currentUser.role === 'INSTITUTE_ADMIN');
 
   const isInstituteAdmin = currentUser.role === 'INSTITUTE_ADMIN';
   const currentTeacherProfile = teacherProfiles.find((profile) => profile.userId === currentUser.id);
@@ -1019,6 +1022,9 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({ initialSelectedStu
                     )}
                   </div>
 
+                  {testCatalogEnabled && activeRes && <div key={activeRes.id} className="mb-3">
+                    <ResourceTestCatalogPanel resourceId={activeRes.id} topics={activeTopics} />
+                  </div>}
                   {activeTopics.length === 0 ? (
                     <div className="p-8 text-center bg-slate-50 rounded-xl border border-dashed border-slate-200">
                       <Layers className="w-8 h-8 text-slate-300 mx-auto mb-2" />

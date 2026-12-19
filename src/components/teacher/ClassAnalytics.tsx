@@ -81,8 +81,10 @@ export const ClassAnalytics: React.FC<ClassAnalyticsProps> = ({ onSelectStudent 
 
     filteredTasks.forEach((task) => {
       const real = getTaskRealization(task.id);
-      totalTargetQuestions += task.targetQuestionCount || 0;
-      totalActualQuestions += real.actualQuestions;
+      if (task.taskType !== 'TEST_TARGET') {
+        totalTargetQuestions += task.targetQuestionCount || 0;
+        totalActualQuestions += real.actualQuestions;
+      }
       if (real.status === 'COMPLETED' || real.status === 'LATE_COMPLETED') completedCount++;
       if (real.status === 'OVERDUE') overdueCount++;
     });
@@ -136,7 +138,7 @@ export const ClassAnalytics: React.FC<ClassAnalyticsProps> = ({ onSelectStudent 
   // Data for Chart 2: Question Realization by Subject
   const subjectRealizationChartData = useMemo(() => {
     return subjects.map((sub) => {
-      const subTasks = filteredTasks.filter((t) => t.subjectId === sub.id);
+      const subTasks = filteredTasks.filter((t) => t.subjectId === sub.id && t.taskType !== 'TEST_TARGET');
       let targetQ = 0;
       let actualQ = 0;
 
@@ -169,9 +171,11 @@ export const ClassAnalytics: React.FC<ClassAnalyticsProps> = ({ onSelectStudent 
       let sOverdue = 0;
 
       sTasks.forEach((t) => {
-        sTargetQ += t.targetQuestionCount || 0;
         const r = getTaskRealization(t.id);
-        sActualQ += r.actualQuestions;
+        if (t.taskType !== 'TEST_TARGET') {
+          sTargetQ += t.targetQuestionCount || 0;
+          sActualQ += r.actualQuestions;
+        }
         if (r.status === 'COMPLETED' || r.status === 'LATE_COMPLETED') sCompleted++;
         if (r.status === 'OVERDUE') sOverdue++;
       });

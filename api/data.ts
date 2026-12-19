@@ -1,5 +1,19 @@
 import {withSupabaseActorRequest} from './_lib/supabaseActor.js';
 import {requireCompletedPasswordChange} from './_lib/firstLoginGuard.js';
+import {requireMiddleSchoolPortalAccess} from './_lib/middleSchoolPortalAccess.js';
+import {resolveAssessmentScope, stageAssessmentsEnabled} from './_lib/assessmentAccess.js';
+import {assessmentRequest, withAssessmentRequest} from './_lib/assessmentRequest.js';
+import {getSupabaseServerClient} from './_lib/supabase.js';
+import {sessionEducationLevel} from './_lib/session.js';
+import {resolveEducationLevelSelection} from '../src/utils/educationLevel.js';
+import {isEducationLevelSelectionEnabled, listEducationLevelAccess} from './_lib/educationLevelAccess.js';
+import {legacyHomeworkSubmitEnabled, testHomeworkEnabled} from './_lib/testHomeworkFeature.js';
+import {listResourceTests, saveResourceTest} from './_lib/supabaseResourceTestsRepository.js';
+import {attachTestHomeworkDetails, editTestHomework, homeworkInt, homeworkObject, homeworkRpc, homeworkText, submitLegacyHomework, TestHomeworkError, writeTestHomework} from './_lib/supabaseTestHomeworkRepository.js';
+import {mapTask as mapHomeworkTask} from './_lib/supabaseDailyTasksRepository.js';
+import {mapRow as mapHomeworkStudyRecord} from './_lib/supabaseStudyRecordsRepository.js';
+import {runLegacyTestConversion} from './_lib/supabaseLegacyTaskTestConversion.js';
+import type {DailyTask, StudyRecord} from '../src/types.js';
 import {
   createClassResourceAssignment,
   deactivateClassResourceAssignment,
@@ -364,6 +378,217 @@ async function handleDataRequest(req: VercelRequest, res: VercelResponse) {
   const actorId = await requireCompletedPasswordChange(req, res);
   if (!actorId) return;
   res.setHeader('Cache-Control', 'no-store');
+  if (stageAssessmentsEnabled() && !(typeof specialAction === 'string' && specialAction.startsWith('education-level-'))) {
+    const scope = await resolveAssessmentScope(req, res, actorId);
+    if (!scope) return;
+    return withAssessmentRequest(scope, () => handleAuthorizedDataRequest(req, res, body, actorId, specialAction));
+  }
+  return handleAuthorizedDataRequest(req, res, body, actorId, specialAction);
+}
+
+async function handleAuthorizedDataRequest(
+  req: VercelRequest, res: VercelResponse, body: Record<string, unknown>, actorId: string, specialAction: unknown,
+) {
+  const directoryAction = specialAction === 'education-level-directory'
+    || specialAction === 'education-level-directory-save' || specialAction === 'education-level-directory-archive';
+  const directoryEnabled = process.env.EDUCATION_LEVEL_DIRECTORY_ENABLED === 'true';
+  if (specialAction === 'education-level-catalog' || specialAction === 'education-level-class-create' || directoryAction) {
+    if (process.env.EDUCATION_LEVEL_CATALOG_ENABLED !== 'true' || !isEducationLevelSelectionEnabled()) {
+      return res.status(404).json({success: false, error: 'Kademe kataloğu bu ortamda kapalı.'});
+    }
+    if (directoryAction && !directoryEnabled) {
+      return res.status(404).json({success: false, error: 'Kademe kayıt yönetimi bu ortamda kapalı.'});
+    }
+    try {
+      const actor = await requireSupabaseActor(actorId);
+      if ((specialAction === 'education-level-class-create' || directoryAction) && actor.role !== 'ADMIN') {
+        return res.status(403).json({success: false, error: 'Bu işlemi kurum yöneticisi yapabilir.'});
+      }
+      const levels = await listEducationLevelAccess(actor);
+      if (!levels.length) {
+        return res.status(403).json({success: false, error: 'Bu hesap için kademe erişimi tanımlı değil.'});
+      }
+      const {activeLevel} = resolveEducationLevelSelection(levels, sessionEducationLevel(req));
+      if (!activeLevel) {
+        return res.status(409).json({success: false, code: 'EDUCATION_LEVEL_REQUIRED', error: 'Önce kademe seçin.'});
+      }
+      if ((directoryAction || body.expectedLevel !== undefined) && body.expectedLevel !== activeLevel) {
+        return res.status(409).json({success: false, error: 'Kademe değişti. Paneli yenileyip tekrar deneyin.'});
+      }
+      const rpcScope = {p_org: actor.organizationId, p_actor: actor.id, p_level: activeLevel};
+      if (directoryAction) {
+        const supabase = getSupabaseServerClient();
+        if (specialAction === 'education-level-directory') {
+          const {data, error} = await supabase.rpc('education_read_directory', rpcScope);
+          if (error?.code === '42501') {
+            return res.status(403).json({success: false, error: 'Bu kademenin kayıtlarını yönetemezsiniz.'});
+          }
+          if (error || !data) throw new Error('Scoped directory read failed.');
+          return res.status(200).json({success: true, data});
+        }
+        const {entity, id, data: input} = body;
+        const archive = specialAction === 'education-level-directory-archive';
+        if ((entity !== 'classes' && entity !== 'students' && entity !== 'subjects' && entity !== 'resources')
+          || (id != null && (typeof id !== 'string' || id.length < 1 || id.length > 256))
+          || (archive ? id == null : !input || typeof input !== 'object' || Array.isArray(input))) {
+          return res.status(400).json({success: false, error: 'Kayıt bilgilerini kontrol edin.'});
+        }
+        const {data, error} = await supabase.rpc('education_write_directory', {
+          ...rpcScope, p_entity: entity, p_operation: archive ? 'archive' : 'save', p_id: id ?? null,
+          p_data: archive ? {} : input,
+        });
+        if (error?.code === 'P0002') return res.status(404).json({success: false, error: 'Kayıt bu kademede bulunamadı.'});
+        if (error?.code === '42501') return res.status(403).json({success: false, error: 'Bu kademenin kayıtlarını yönetemezsiniz.'});
+        if (error?.code === '23505') return res.status(409).json({success: false, error: 'Bu kademede aynı ad, kod veya numara kullanılıyor.'});
+        if (error?.code === '23503') {
+          return res.status(409).json({success: false, error: archive
+            ? 'Arşivlemeden önce bu kayda bağlı aktif öğrenci veya kaynakları düzenleyin.'
+            : 'Bağlı hesap, sınıf veya ders bu kademede bulunamadı.'});
+        }
+        if (error?.code === '22023' || error?.code === '23514' || error?.code === '22P02' || error?.code === '22003') {
+          return res.status(400).json({success: false, error: 'Kayıt alanlarını ve sınıf seviyesini kontrol edin.'});
+        }
+        if (error || !data) throw new Error('Scoped directory write failed.');
+        return res.status(id == null ? 201 : 200).json({success: true, data});
+      }
+      if (specialAction === 'education-level-class-create') {
+        if (activeLevel === 'HIGH_SCHOOL' && !directoryEnabled) {
+          return res.status(403).json({success: false, error: 'Lise kataloğunda sınıf oluşturma şu anda kapalı.'});
+        }
+        const input = body.data as Record<string, unknown> | null | undefined;
+        if (!input || typeof input.name !== 'string' || typeof input.gradeLevel !== 'number'
+          || typeof input.academicYear !== 'string') {
+          return res.status(400).json({success: false, error: 'Sınıf adı, sınıf seviyesi ve eğitim yılı zorunludur.'});
+        }
+        const {data: created, error} = await getSupabaseServerClient().rpc('education_create_catalog_class', {
+          ...rpcScope, p_name: input.name, p_grade: input.gradeLevel, p_year: input.academicYear,
+        });
+        if (error?.code === '23505') {
+          return res.status(409).json({success: false, error: 'Bu eğitim yılında aynı adlı bir sınıf var.'});
+        }
+        if (error?.code === '22023' || error?.code === '23514') {
+          return res.status(400).json({success: false, error: 'Sınıf bilgilerini ve seçili kademeyi kontrol edin.'});
+        }
+        if (error?.code === '42501') {
+          return res.status(403).json({success: false, error: 'Bu kademede sınıf açma yetkiniz yok.'});
+        }
+        if (error || !created) throw new Error('Scoped class creation failed.');
+        return res.status(201).json({success: true, data: {educationLevel: activeLevel, class: created}});
+      }
+      const {data: catalog, error} = await getSupabaseServerClient().rpc('education_read_catalog', rpcScope);
+      if (error?.code === '42501') {
+        return res.status(403).json({success: false, error: 'Bu kademeye erişim yetkiniz yok.'});
+      }
+      if (error || !catalog) throw new Error('Scoped catalog read failed.');
+      return res.status(200).json({success: true, data: catalog});
+    } catch (error) {
+      if (error instanceof SupabaseActorAuthenticationError) {
+        return res.status(403).json({success: false, error: 'Bu işlem için aktif bir hesap gerekir.'});
+      }
+      return res.status(503).json({success: false, error: 'Kademe kataloğu doğrulanamadı.'});
+    }
+  }
+  const assessment = assessmentRequest();
+  const homeworkAction = typeof specialAction === 'string' && specialAction.startsWith('test-homework-');
+  if (assessment?.level === 'HIGH_SCHOOL' && !homeworkAction) {
+    return res.status(403).json({success: false, error: 'Bu işlem ortaokul panelinde kullanılabilir.'});
+  }
+  if (!assessment && !await requireMiddleSchoolPortalAccess(req, res, actorId)) return;
+  if (typeof specialAction === 'string' && specialAction.startsWith('test-homework-')) {
+    const enabled = testHomeworkEnabled();
+    if (specialAction === 'test-homework-status') return res.status(200).json({success: true,
+      data: {enabled, legacySubmit: assessment?.level !== 'HIGH_SCHOOL' && legacyHomeworkSubmitEnabled()}});
+    if (!enabled) return res.status(404).json({success: false, error: 'Test ödevleri bu ortamda kapalı.'});
+    try {
+      const actor = await requireSupabaseActor(actorId);
+      const input = homeworkObject(body.data);
+      if (assessment && body.expectedLevel !== undefined && body.expectedLevel !== assessment.level) {
+        return res.status(409).json({success: false, error: 'Kademe değişti. Paneli yenileyin.'});
+      }
+      if (assessment?.level === 'HIGH_SCHOOL' && (specialAction === 'test-homework-legacy-submit'
+        || specialAction.startsWith('test-homework-conversion-'))) {
+        return res.status(403).json({success: false, error: 'Eski ödev işlemleri ortaokul panelinde kullanılabilir.'});
+      }
+      switch (specialAction) {
+        case 'test-homework-workspace': {
+          if (!assessment) return res.status(404).json({success: false, error: 'Ödev paneli bu ortamda kapalı.'});
+          const workspace = homeworkObject(await homeworkRpc('homework-workspace', {}));
+          if (!Array.isArray(workspace.tasks)) throw new TestHomeworkError('Ödev listesi okunamadı.', 502);
+          const tasks = workspace.tasks.map(task => mapHomeworkTask(task, actor.organizationId));
+          return res.status(200).json({success: true, data: {
+            ...workspace, tasks: await attachTestHomeworkDetails(actor.organizationId, tasks),
+          }});
+        }
+        case 'test-homework-topic-create': {
+          if (!assessment) return res.status(404).json({success: false, error: 'Konu düzenleme bu ortamda kapalı.'});
+          if (actor.role !== 'ADMIN') throw new TestHomeworkError('Konuyu kurum yöneticisi ekleyebilir.', 403);
+          const data = await homeworkRpc('homework-topic-create', {
+            resourceId: homeworkText(input.resourceId), name: homeworkText(input.name, 120),
+            startPage: homeworkInt(input.startPage, 1, 100000), endPage: homeworkInt(input.endPage, 1, 100000),
+          });
+          return res.status(201).json({success: true, data});
+        }
+        case 'test-homework-class-setup': {
+          if (assessment?.level !== 'HIGH_SCHOOL' || actor.role !== 'ADMIN') {
+            throw new TestHomeworkError('Bu işlemi lise kurum yöneticisi yapabilir.', 403);
+          }
+          const data = await homeworkRpc('homework-class-setup', {
+            classId: homeworkText(input.classId), teacherUserId: homeworkText(input.teacherUserId),
+            resourceId: homeworkText(input.resourceId),
+          });
+          return res.status(201).json({success: true, data});
+        }
+        case 'test-homework-approval': {
+          if (!assessment) return res.status(404).json({success: false, error: 'Ödev paneli bu ortamda kapalı.'});
+          if (actor.role === 'STUDENT' || typeof input.approved !== 'boolean') {
+            throw new TestHomeworkError('Bu onay işlemi kullanılamıyor.', 403);
+          }
+          const row = await homeworkRpc('test_homework_approval', {
+            task_id: homeworkText(input.taskId), approved: input.approved,
+            expected: input.approved ? 'PENDING' : 'VERIFIED',
+          });
+          return res.status(200).json({success: true, data: mapHomeworkTask(row, actor.organizationId)});
+        }
+        case 'test-homework-catalog':
+          return res.status(200).json({success: true, data: await listResourceTests(actor, homeworkText(input.resourceId))});
+        case 'test-homework-closed-topics': {
+          if (actor.role === 'STUDENT') throw new TestHomeworkError('Konu durumuna erişim yetkiniz yok.', 403);
+          if (!assessment) return res.status(200).json({success: true, data: []});
+          const data = await homeworkRpc('homework-closed-topics', {
+            classId: homeworkText(input.classId), resourceId: homeworkText(input.resourceId),
+          });
+          return res.status(200).json({success: true, data});
+        }
+        case 'test-homework-catalog-save':
+          return res.status(200).json({success: true, data: await saveResourceTest(actor, input)});
+        case 'test-homework-edit':
+          return res.status(200).json({success: true, data: await editTestHomework(actor, input)});
+        case 'test-homework-legacy-submit': {
+          if (!legacyHomeworkSubmitEnabled()) throw new TestHomeworkError('Sunucu teslimi bu ortamda kapalı.', 404);
+          const result = await submitLegacyHomework(actor, input);
+          return res.status(200).json({success: true, data: {
+            ...result, task: mapHomeworkTask(result.task, actor.organizationId), record: mapHomeworkStudyRecord(result.record),
+          }});
+        }
+        case 'test-homework-create':
+        case 'test-homework-submit':
+          return res.status(200).json({success: true, data: await writeTestHomework(actor,
+            specialAction === 'test-homework-create' ? 'create' : 'submit', input)});
+        case 'test-homework-conversion-preview':
+        case 'test-homework-conversion-apply':
+        case 'test-homework-conversion-revert':
+          return res.status(200).json({success: true, data: await runLegacyTestConversion(actor,
+            specialAction.slice('test-homework-conversion-'.length), input)});
+        default:
+          return res.status(404).json({success: false, error: 'Test ödevi işlemi bulunamadı.'});
+      }
+    } catch (error) {
+      const status = error instanceof TestHomeworkError ? error.status
+        : error instanceof SupabaseActorAuthenticationError ? 403 : 502;
+      return res.status(status).json({success: false, error: error instanceof TestHomeworkError
+        ? error.message : 'Test ödevi işlemi tamamlanamadı.'});
+    }
+  }
   if (specialAction === 'resource-state-read') {
     const data = body.data as {resourceIds?: unknown} | undefined;
     if (!Array.isArray(data?.resourceIds) || data.resourceIds.length < 1 || data.resourceIds.length > 50
@@ -406,7 +631,7 @@ async function handleDataRequest(req: VercelRequest, res: VercelResponse) {
   }
   if (body.entity === 'HaftalikPlanlar') {
     res.setHeader('Cache-Control', 'no-store');
-    try {
+    const performWeeklyPlanAction = async () => {
       if (specialAction === 'list') {
         return res.status(200).json({success: true, data: await listSupabaseWeeklyPlans(actorId)});
       }
@@ -438,6 +663,19 @@ async function handleDataRequest(req: VercelRequest, res: VercelResponse) {
         });
       }
       return res.status(400).json({success: false, error: 'Unsupported weekly plan action.'});
+    };
+    try {
+      // The legacy portal is middle-school only. Preview can contain both
+      // teacher profiles even when its assessment feature is disabled.
+      if (!assessment && process.env.VERCEL_ENV === 'preview') {
+        const actor = await requireSupabaseActor(actorId);
+        const levels = await listEducationLevelAccess(actor);
+        if (!levels.includes('MIDDLE_SCHOOL')) {
+          return res.status(403).json({success: false, error: 'Bu işlem ortaokul panelinde kullanılabilir.'});
+        }
+        return await withAssessmentRequest({actor, level: 'MIDDLE_SCHOOL'}, performWeeklyPlanAction);
+      }
+      return await performWeeklyPlanAction();
     } catch (error) {
       if (error instanceof SupabaseActorAuthenticationError) {
         return res.status(403).json({success: false, error: 'An active authenticated account is required.'});
@@ -515,6 +753,12 @@ async function handleDataRequest(req: VercelRequest, res: VercelResponse) {
       return res.status(502).json({success:false, schemaErrors, error:`Rol bazlı özet verisi okunamadı: ${failedCollections.join(', ')}.`, failedCollections});
     }
     const [scopedWeeklyPlans, scopedAuditLogs, scopedTasks, scopedTaskExemptions, scopedStudyRecords, scopedCompletedPages, scopedNotifications] = results.map((result) => result.status === 'fulfilled' ? result.value : []);
+    const taskSubjects = new Map((scopedTasks as DailyTask[]).map((task) => [task.id, task]));
+    const studyRecordsWithSubject = (scopedStudyRecords as StudyRecord[]).map((record) => {
+      const task = record.dailyTaskId ? taskSubjects.get(record.dailyTaskId) : undefined;
+      return !record.subjectId && task && task.studentId === record.studentId && task.resourceId === record.resourceId
+        ? {...record, subjectId: task.subjectId} : record;
+    });
     return res.status(200).json({
       success: true,
       data: {
@@ -529,7 +773,7 @@ async function handleDataRequest(req: VercelRequest, res: VercelResponse) {
         teacherResources: authorizedTeacherResourceAssignments ?? [],
         dailyTasks: scopedTasks ?? [],
         classTaskExemptions: scopedTaskExemptions ?? [],
-        studyRecords: scopedStudyRecords ?? [],
+        studyRecords: studyRecordsWithSubject,
         studentCompletedPages: scopedCompletedPages ?? [],
         completedPagesSource: 'SUPABASE',
         notifications: scopedNotifications ?? [],

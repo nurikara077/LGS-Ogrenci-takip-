@@ -2,7 +2,10 @@ import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { useApp } from '../../context/AppContext';
 import {getResourceDisplayName} from '../../utils/resourceDisplay';
 import { X } from 'lucide-react';
-import { ClassTaskAssignment, ClassTaskAssignmentPatch, DailyTask, TaskPageAssignmentLock } from '../../types';
+import { ClassTaskAssignment, ClassTaskAssignmentPatch, DailyTask, ResourceTest, TaskPageAssignmentLock } from '../../types';
+import {useTestHomeworkEnabled} from '../../hooks/useTestHomeworkEnabled';
+import {TestHomeworkPicker, useResourceTestCatalog} from '../common/TestHomeworkPicker';
+import {refreshTestHomework, testHomeworkRequest} from '../../repositories/supabase/TestHomeworkRepository';
 import { TurkishDatePicker } from '../common/TurkishDatePicker';
 import { getLocalToday } from '../../utils/dateUtils';
 import {runLimited} from '../../utils/runLimited';
@@ -128,9 +131,24 @@ export const TaskModal: React.FC<TaskModalProps> = ({
   const [startPage, setStartPage] = useState<number>(60);
   const [endPage, setEndPage] = useState<number>(64);
   const [description, setDescription] = useState('');
+  const testHomeworkEnabled = useTestHomeworkEnabled(isOpen);
+  const [usePageAssignment, setUsePageAssignment] = useState(false);
+  const [testTeacherId, setTestTeacherId] = useState('');
+  const [testSelection, setTestSelection] = useState<{resourceId: string; tests: ResourceTest[]}>({resourceId: '', tests: []});
+  const chosenTests = testSelection.resourceId === resourceId ? testSelection.tests : [];
+  const testRequest = useRef<{body: string; key: string} | null>(null);
   const [errorMessage, setErrorMessage] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [selectedClassId, setSelectedClassId] = useState('');
+  const [testCatalogRevision, setTestCatalogRevision] = useState(0);
+  const catalogResourceId = testHomeworkEnabled && isOpen
+    && (editTask ? editTask.taskType === 'TEST_TARGET' : Boolean(selectedClassId)) ? resourceId : '';
+  const coverageClassId = !editTask && selectedClassId !== 'INDEPENDENT' ? selectedClassId : '';
+  const catalog = useResourceTestCatalog(catalogResourceId, testCatalogRevision, coverageClassId);
+  const hasCatalogTests = Boolean(catalog?.rows?.length);
+  const isTestAssignment = testHomeworkEnabled && (editTask
+    ? editTask.taskType === 'TEST_TARGET'
+    : Boolean(catalogResourceId) && !usePageAssignment && (!catalog?.rows || hasCatalogTests));
   const [isMakeupAssignment, setIsMakeupAssignment] = useState(false);
   const [selectedClassStudentIds, setSelectedClassStudentIds] = useState<string[] | null>(null);
   const [selectedStudentIds, setSelectedStudentIds] = useState<string[]>(
@@ -206,6 +224,8 @@ export const TaskModal: React.FC<TaskModalProps> = ({
       setDescription(editTask.description || '');
     } else {
       setIsMakeupAssignment(false);
+      setUsePageAssignment(false);
+      setTestSelection({resourceId: '', tests: []});
       setSelectedClassStudentIds(null);
       setResourceTopicId('');
       setSecondResourceTopicId('');
@@ -312,9 +332,9 @@ export const TaskModal: React.FC<TaskModalProps> = ({
   const pageLockClassId = !editTask && selectedClassId && selectedClassId !== 'INDEPENDENT' && !isMakeupAssignment
     ? selectedClassId
     : undefined;
-  const hasPageLockTarget = pageLockClassId
+  const hasPageLockTarget = !isTestAssignment && (pageLockClassId
     ? classRosterStudentIds.length > 0
-    : taskStudentIds.length > 0;
+    : taskStudentIds.length > 0);
   const pageLockScopeKey = `${pageLockClassId ?? ''}:${resourceId}:${pageLockClassId ? 'CLASS' : taskStudentIdsKey}`;
   const invalidateTaskPageLocks = (scopeKey: string) => {
     taskPageLocksCacheRef.current.delete(scopeKey);
@@ -505,7 +525,7 @@ export const TaskModal: React.FC<TaskModalProps> = ({
     && topic.endPage >= otherTopic.startPage);
   const selectedTopicHasHistory = Boolean(selectedTopic && hasPreviousTopicAssignment(selectedTopic));
   const secondTopicHasHistory = Boolean(secondSelectedTopic && hasPreviousTopicAssignment(secondSelectedTopic));
-  const classAssignmentAvailability = getClassAvailability(selectedTopicAssignments);
+  const classAssignmentAvailability = getClassAvailability(isTestAssignment ? [] : selectedTopicAssignments);
   const classAssignmentStudentIds = classAssignmentAvailability.recipientStudentIds;
   const selectedTopicRange = selectedTopicAssignments.find((assignment) =>
     assignment.topic?.id === selectedTopic?.id
@@ -542,6 +562,9 @@ export const TaskModal: React.FC<TaskModalProps> = ({
 
   const handleResourceChange = (newResId: string) => {
     setResourceId(newResId);
+    setUsePageAssignment(false);
+    setTestSelection({resourceId: newResId, tests: []});
+    setTestTeacherId('');
     const book = resources.find((resource) => resource.id === newResId);
     if (book) setSubjectId(book.subjectId);
     setResourceTopicId('');
@@ -628,6 +651,56 @@ export const TaskModal: React.FC<TaskModalProps> = ({
     setErrorMessage('');
     setSuccessMessage('');
     const pageLockScopeKeyAtSubmit = pageLockScopeKey;
+
+    if (isTestAssignment) {
+      const studentIds = editClassAssignment ? [] : taskAssignmentMode === 'CLASS_ATOMIC' ? classAssignmentStudentIds : taskStudentIds;
+      if ((!editTask && (!resourceId || !chosenTests.length || !studentIds.length || taskAssignmentMode === 'INVALID'))
+        || (dueDate && dueDate < taskDate)) {
+        setErrorMessage('Kitap, test ve geçerli ödev hedefi seçin. Bitiş tarihi başlangıçtan önce olamaz.');
+        return;
+      }
+      if (!acquireSubmitLock(isSubmittingRef)) return;
+      setIsSubmitting(true);
+      const testTeacher = currentTeacherProfile?.id || editTask?.teacherId || testTeacherId;
+      if (!testTeacher) {
+        setErrorMessage('Ödevi kontrol edecek öğretmeni seçin.');
+        isSubmittingRef.current = false;
+        setIsSubmitting(false);
+        return;
+      }
+      const input = {
+        resourceId, teacherId: testTeacher,
+        taskDate, dueDate: dueDate || taskDate, description,
+        studentIds, classId: taskAssignmentMode === 'CLASS_ATOMIC' ? selectedClassId : undefined,
+        assignmentKind: taskAssignmentMode === 'MAKEUP' ? 'MAKEUP' : 'INDIVIDUAL',
+        testSelections: chosenTests.map((test) => ({resourceTestId: test.id, expectedRevision: test.revision})),
+        taskId: editTask?.id, assignmentId: editClassAssignment?.assignmentId,
+      };
+      const body = JSON.stringify(input);
+      if (testRequest.current?.body !== body) testRequest.current = {body, key: crypto.randomUUID()};
+      try {
+        const result = await testHomeworkRequest<{studentCount?: number}>(editTask ? 'edit' : 'create', {
+          ...input, requestKey: testRequest.current.key,
+        });
+        refreshTestHomework();
+        if (editTask) onClose();
+        else {
+          setTestSelection({resourceId, tests: []});
+          setTestCatalogRevision(value => value + 1);
+          setSuccessMessage(`${result.studentCount ?? studentIds.length} öğrenciye test ödevi verildi.`);
+        }
+      } catch (error) {
+        setErrorMessage(error instanceof Error ? error.message : 'Test ödevi kaydedilemedi.');
+      } finally {
+        isSubmittingRef.current = false;
+        setIsSubmitting(false);
+      }
+      return;
+    }
+    if (editTask?.taskType === 'TEST_TARGET') {
+      setErrorMessage('Test ödevi düzenleme bu ortamda kapalı.');
+      return;
+    }
 
     if (resourceId && !selectedTopic && !legacyTopiclessEdit) {
       setErrorMessage('Lütfen ödev verilecek konuyu seçin. Sayfalar konuya göre otomatik belirlenir.');
@@ -1059,9 +1132,11 @@ export const TaskModal: React.FC<TaskModalProps> = ({
                 “Özel Öğrenciler” seçeneği sınıfa bağlı olmayan tekil öğrenciler içindir.
               </p>
               <select
+                aria-label="Sınıf"
                 value={selectedClassId}
                 onChange={(event) => {
                   setSelectedClassId(event.target.value);
+                  if (testHomeworkEnabled) handleResourceChange('');
                   setIsMakeupAssignment(false);
                   setSelectedClassStudentIds(null);
                   setSelectedStudentIds([]);
@@ -1235,7 +1310,6 @@ export const TaskModal: React.FC<TaskModalProps> = ({
 
           <section className={isCreateView ? "p-4 sm:p-5 bg-white border border-slate-200 rounded-2xl space-y-4" : "space-y-4"}>
             {isCreateView && <h4 className="text-sm font-bold text-slate-900">Ödev İçeriği</h4>}
-
             {/* Subject & Resource */}
             <div className={isPrivateAssignment ? "grid grid-cols-1 sm:grid-cols-2 gap-3" : "grid grid-cols-1 gap-3"}>
               {isPrivateAssignment && <div>
@@ -1258,11 +1332,13 @@ export const TaskModal: React.FC<TaskModalProps> = ({
               </div>}
 
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">Kaynak Kitap</label>
+                <label htmlFor="homework-resource" className="block text-xs font-semibold text-slate-700 mb-1">Kaynak Kitap</label>
                 <select
-                  value={resourceId}
+                  id="homework-resource"
+                  value={testHomeworkEnabled && !editTask && !selectedClassId ? '' : resourceId}
                   onChange={(e) => handleResourceChange(e.target.value)}
-                  className="w-full px-3 py-2 border border-slate-200 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none"
+                  disabled={isSubmitting || (testHomeworkEnabled && !editTask && !selectedClassId)}
+                  className="w-full px-3 py-2 border border-slate-200 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none disabled:opacity-60"
                 >
                   <option value="">(Serbest Görev / Kaynaksız)</option>
                   {filteredResources.map((r) => {
@@ -1289,8 +1365,36 @@ export const TaskModal: React.FC<TaskModalProps> = ({
               </div>
             </div>
 
-            {/* The selected topic determines the saved page range. */}
-            {resourceId && (
+            {!editTask && catalogResourceId && catalog?.rows?.length === 0 && (
+              <p className="text-sm text-slate-600">Bu kitapta yayımlanmış test bulunmuyor. Aşağıdan sayfa aralığıyla ödev verebilirsiniz.</p>
+            )}
+            {isTestAssignment && <>
+              {React.createElement(TestHomeworkPicker, {
+                key: catalogResourceId,
+                catalog,
+                selected: chosenTests,
+                disabled: isSubmitting,
+                onSelectionChange: (tests: ResourceTest[]) => setTestSelection({resourceId, tests}),
+              })}
+              {currentUser.role === 'INSTITUTE_ADMIN' && !editTask && <label className="block text-sm">Kontrol edecek öğretmen
+                <select value={testTeacherId} onChange={(event) => setTestTeacherId(event.target.value)} required className="ml-2 rounded border p-1">
+                  <option value="">Öğretmen seçin</option>
+                  {teacherProfiles.filter((teacher) => teacher.branchSubjectId === (resources.find((item) => item.id === resourceId)?.subjectId ?? subjectId))
+                    .map((teacher) => <option key={teacher.id} value={teacher.id}>
+                      {users.find((user) => user.id === teacher.userId)?.fullName || teacher.id}
+                    </option>)}
+                </select>
+              </label>}
+              {editTask && chosenTests.length === 0 && <p className="text-sm">Test seçimini boş bırakırsanız mevcut testler korunur.</p>}
+            </>}
+            {!editTask && catalogResourceId && (hasCatalogTests || catalog?.error) && (
+              <button type="button" disabled={isSubmitting}
+                className="text-sm font-medium text-blue-700 underline underline-offset-2"
+                onClick={() => setUsePageAssignment(!usePageAssignment)}>
+                {usePageAssignment ? 'Konu testlerine dön' : 'Sayfa aralığıyla ödev ver'}
+              </button>
+            )}
+            {resourceId && !isTestAssignment && (
               <div className="p-4 bg-slate-50 rounded-2xl border border-slate-200 space-y-3">
                 <h4 className="text-sm font-semibold text-slate-900">Ödev Konusu</h4>
                 <label htmlFor="homework-topic" className="block text-xs font-semibold text-slate-700">Konu</label>
@@ -1554,7 +1658,8 @@ export const TaskModal: React.FC<TaskModalProps> = ({
             </button>
             <button
               type="submit"
-              disabled={Boolean(editLockReason) || isSubmitting || (Boolean(resourceId && hasPageLockTarget) && !pageLocksReady)}
+              disabled={Boolean(editLockReason) || isSubmitting || (isTestAssignment && !editTask && !chosenTests.length)
+                || (Boolean(resourceId && hasPageLockTarget) && !pageLocksReady)}
               className={isCreateView
                 ? "tarhan-teacher-create-button w-full sm:w-auto text-sm font-bold"
                 : "px-5 py-2 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-xl shadow-xs"}

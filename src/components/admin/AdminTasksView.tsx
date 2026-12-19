@@ -1,5 +1,6 @@
 import React, {useMemo, useState} from 'react';
 import {useApp} from '../../context/AppContext';
+import {TestHomeworkProgress} from '../common/TestHomeworkProgress';
 import {organizationIdsMatch} from '../../utils/organizationUtils';
 import {getLocalToday} from '../../utils/dateUtils';
 import {getResourceDisplayName} from '../../utils/resourceDisplay';
@@ -79,7 +80,10 @@ export const AdminTasksView: React.FC = () => {
           return <tr key={task.id}>
             <td className="px-4 py-4 font-semibold">{teacherName(task.teacherId)}</td>
             <td className="px-4 py-4">{name}<p className="text-xs text-slate-500">{classes.find(item=>item.id===student?.classId)?.name || 'Bireysel Özel Ders'}</p></td>
-            <td className="px-4 py-4">{resourceLabel}<p className="text-xs text-slate-500">{task.description}</p><p className="text-xs">Sayfa {task.startPage} – {task.endPage}</p></td>
+            <td className="px-4 py-4">{resourceLabel}<p className="text-xs text-slate-500">{task.description}</p>
+              {task.startPage && task.endPage ? <p className="text-xs">Sayfa {task.startPage} – {task.endPage}</p> : null}
+              <TestHomeworkProgress task={task} />
+            </td>
             <td className="px-4 py-4 whitespace-nowrap">{task.startDate || task.taskDate}</td>
             <td className="px-4 py-4 whitespace-nowrap">{due}{isTaskIncludedInMetrics(task) && due < today && !approved && !task.isCompleted && <p className="text-xs text-rose-600">Gecikmiş</p>}</td>
             <td className="px-4 py-4 whitespace-nowrap">{task.isPreJoinExempt ? 'Muaf' : `${calc?.actualQuestions}${task.targetQuestionCount > 0 ? ` / ${task.targetQuestionCount}` : ''} soru`}<p className="text-xs text-slate-500">{task.isPreJoinExempt ? 'Performans dışında' : `${calc?.actualMinutes} dakika`}</p></td>

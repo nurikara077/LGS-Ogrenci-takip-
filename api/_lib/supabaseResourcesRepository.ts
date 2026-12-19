@@ -1,5 +1,6 @@
 import type {Resource} from '../../src/types.js';
 import {getSupabaseServerClient} from './supabase.js';
+import {educationDatabaseRequest} from './educationDatabaseRequest.js';
 import {requireSupabaseActor, requireSupabaseAdminActor} from './supabaseActor.js';
 
 const PAGE_SIZE = 500;
@@ -66,6 +67,7 @@ type ResourceRow = {
   id: string;
   organization_id: string;
   subject_id: string | null;
+  grade_level?: number;
   name: string;
   publisher: string | null;
   total_pages: number | null;
@@ -90,7 +92,7 @@ function mapResource(row: ResourceRow): Resource {
     subjectId: row.subject_id ?? '',
     title: row.name,
     publisher: row.publisher ?? '',
-    gradeLevel: 8,
+    gradeLevel: row.grade_level ?? 8,
     totalPages,
     startPage,
     endPage,
@@ -108,10 +110,13 @@ function mapResource(row: ResourceRow): Resource {
 export async function readResources(actorId: string, resourceId?: string): Promise<Resource[]> {
   const actor = await requireSupabaseActor(actorId);
   const resources: Resource[] = [];
+  const readGrade = educationDatabaseRequest() !== undefined;
   for (let offset = 0; ; offset += PAGE_SIZE) {
-    let query = getSupabaseServerClient()
-      .from('resources')
-      .select('id,organization_id,subject_id,name,publisher,total_pages,start_page,end_page,image_url,is_archived,is_deleted,created_at,updated_at')
+    const table = getSupabaseServerClient().from('resources');
+    const projection = readGrade
+      ? table.select('id,organization_id,subject_id,name,publisher,total_pages,start_page,end_page,image_url,is_archived,is_deleted,created_at,updated_at,grade_level')
+      : table.select('id,organization_id,subject_id,name,publisher,total_pages,start_page,end_page,image_url,is_archived,is_deleted,created_at,updated_at');
+    let query = projection
       .eq('organization_id', actor.organizationId)
       .eq('is_deleted', false)
       .order('id');
