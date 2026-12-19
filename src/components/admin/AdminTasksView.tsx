@@ -5,7 +5,57 @@ import {getLocalToday} from '../../utils/dateUtils';
 import {getResourceDisplayName} from '../../utils/resourceDisplay';
 import {isTaskIncludedInMetrics} from '../../utils/taskMetricEligibility';
 
-export const AdminTasksView: React.FC = () => {
+import {adminSchoolRequest,parseAdminSchoolAccess} from '../../utils/adminSchoolManagement';
+import {SCHOOL_LEVEL_LABELS,resolveActiveSchoolLevel,type SchoolLevel} from '../../utils/schoolLevelScope';
+
+export function AdminTasksView({preferredLevel=null,onLevelChange}:{preferredLevel?:SchoolLevel|null;onLevelChange?:(level:SchoolLevel)=>void}={}){
+ const {currentUser,adminSchoolPortalPreview}=useApp();
+ if(currentUser.role!=='INSTITUTE_ADMIN')return null;
+ if(!adminSchoolPortalPreview)return <TaskTable/>;
+ return <SchoolTasks key={currentUser.id} preferred={preferredLevel} change={onLevelChange}/>;
+}
+
+function SchoolTasks({preferred,change}:{preferred:SchoolLevel|null;change?:(level:SchoolLevel)=>void}){
+ const [levels,setLevels]=useState<SchoolLevel[]>([]);
+ const [level,setLevel]=useState<SchoolLevel|null>(null);
+ const [ids,setIds]=useState<Set<string>|null>(null);
+ const [error,setError]=useState('');
+ const [revision,setRevision]=useState(0);
+ React.useEffect(()=>{
+  const c=new AbortController();
+  void adminSchoolRequest('admin-school-management-access',null,undefined,c.signal).then(parseAdminSchoolAccess).then(({allowedLevels})=>{
+   if(c.signal.aborted)return;
+   const next=resolveActiveSchoolLevel(allowedLevels,preferred);
+   setLevels(allowedLevels);
+   if(!next){setError('Aktif kademe yetkisi yok.');return;}
+   setLevel(next);change?.(next);
+  }).catch(()=>{if(!c.signal.aborted)setError('Kademe yetkisi doğrulanamadı.');});
+  return ()=>c.abort();
+ },[revision]);
+ React.useEffect(()=>{
+  if(!level)return;
+  const c=new AbortController();
+  void adminSchoolRequest('admin-school-task-ids',level,undefined,c.signal).then(result=>{
+   if(c.signal.aborted)return;
+   const data=result as {educationLevel:unknown;ids:unknown};
+   if(data.educationLevel!==level||!Array.isArray(data.ids)||!data.ids.every(id=>typeof id==='string'&&id.length))throw Error();
+   setIds(new Set<string>(data.ids));
+  }).catch(()=>{if(!c.signal.aborted)setError('Bu kademenin ödevleri doğrulanamadı. Yenile düğmesini kullanın.');});
+  return ()=>c.abort();
+ },[level]);
+ return <section className="space-y-4">
+  <div className="flex flex-wrap gap-2">
+   {levels.map(l=><button type="button" key={l} aria-pressed={l===level} className={'rounded-xl border px-4 py-3 font-semibold '+(l===level?'bg-blue-900 text-white':'bg-white')} onClick={()=>{
+    if(l===level)return;
+    setError('');setIds(null);setLevel(l);change?.(l);
+   }}>{SCHOOL_LEVEL_LABELS[l]}</button>)}
+   <button type="button" className="ml-auto rounded-xl border bg-white px-4 py-3" onClick={()=>{setIds(null);setError('');setLevels([]);setLevel(null);setRevision(v=>v+1);}}>Yenile</button>
+  </div>
+  {error?<p role="alert">{error}</p>:level&&ids?<TaskTable key={level} ids={ids}/>:<p role="status">Ödevler yükleniyor…</p>}
+ </section>;
+}
+
+function TaskTable({ids}:{ids?:ReadonlySet<string>}){
   const {currentUser, dailyTasks, studentProfiles, teacherProfiles, users, resources, classes, getTaskRealization} = useApp();
   const [teacherFilter, setTeacherFilter] = useState('ALL');
   const [studentFilter, setStudentFilter] = useState('ALL');
@@ -13,9 +63,10 @@ export const AdminTasksView: React.FC = () => {
   const [search, setSearch] = useState('');
   const today = getLocalToday();
   const tasks = useMemo(() => dailyTasks.filter(task => {
+    if(ids&&!ids.has(task.id))return false;
     const student = studentProfiles.find(item => item.id === task.studentId);
     return !task.isDeleted && organizationIdsMatch(task.organizationId ?? student?.organizationId, currentUser.organizationId);
-  }), [dailyTasks, studentProfiles, currentUser.organizationId]);
+  }), [dailyTasks, studentProfiles, currentUser.organizationId, ids]);
   const teacherName = (id: string) => {
     const profile = teacherProfiles.find(item => item.id === id);
     return users.find(item => item.id === (profile?.userId ?? id))?.fullName || 'Öğretmen kaydı bulunamadı';
@@ -37,7 +88,7 @@ export const AdminTasksView: React.FC = () => {
     const student = studentProfiles.find(item => item.id === task.studentId);
     const name = users.find(item => item.id === student?.userId)?.fullName || '';
     const resource = resources.find(item => item.id === task.resourceId);
-    return [name, teacherName(task.teacherId), resource?.title, task.description].join(' ').toLocaleLowerCase('tr').includes(search.toLocaleLowerCase('tr'));
+    return [name, classes.find(c=>c.id===student?.classId)?.name, teacherName(task.teacherId), resource?.title, task.description].join(' ').toLocaleLowerCase('tr').includes(search.trim().toLocaleLowerCase('tr'));
   }).sort((a,b) => (b.startDate || b.taskDate).localeCompare(a.startDate || a.taskDate));
   if (currentUser.role !== 'INSTITUTE_ADMIN') return null;
   return <div className="space-y-6">
@@ -46,7 +97,7 @@ export const AdminTasksView: React.FC = () => {
       <p className="mt-2 text-sm text-slate-600">Öğretmenlerin verdiği ödevleri ve onay durumlarını toplu olarak izleyin.</p>
     </section>
     <section className="rounded-2xl border border-slate-200 bg-white p-4 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3">
-      <input aria-label="Ödevlerde ara" placeholder="Öğrenci, öğretmen, kitap veya ödev ara..." value={search} onChange={e=>setSearch(e.target.value)} className="flex-1 rounded-xl border border-slate-200 px-3 py-2 text-sm" />
+      <input aria-label="Ödevlerde ara" placeholder="Öğrenci, sınıf, öğretmen, kitap veya ödev ara..." value={search} onChange={e=>setSearch(e.target.value)} className="flex-1 rounded-xl border border-slate-200 px-3 py-2 text-sm" />
       <select aria-label="Öğretmen filtresi" value={teacherFilter} onChange={e=>setTeacherFilter(e.target.value)} className="rounded-xl border border-slate-200 px-3 py-2 text-sm">
         <option value="ALL">Tüm Öğretmenler</option>
         {teacherIds.map(id=><option key={id} value={id}>{teacherName(id)}</option>)}
@@ -79,7 +130,7 @@ export const AdminTasksView: React.FC = () => {
           return <tr key={task.id}>
             <td className="px-4 py-4 font-semibold">{teacherName(task.teacherId)}</td>
             <td className="px-4 py-4">{name}<p className="text-xs text-slate-500">{classes.find(item=>item.id===student?.classId)?.name || 'Bireysel Özel Ders'}</p></td>
-            <td className="px-4 py-4">{resourceLabel}<p className="text-xs text-slate-500">{task.description}</p><p className="text-xs">Sayfa {task.startPage} – {task.endPage}</p></td>
+            <td className="px-4 py-4">{resourceLabel}<p className="text-xs text-slate-500">{task.description}</p>{Number(task.startPage)>0&&Number(task.endPage)>=Number(task.startPage)&&<p className="text-xs">Sayfa {task.startPage} – {task.endPage}</p>}</td>
             <td className="px-4 py-4 whitespace-nowrap">{task.startDate || task.taskDate}</td>
             <td className="px-4 py-4 whitespace-nowrap">{due}{isTaskIncludedInMetrics(task) && due < today && !approved && !task.isCompleted && <p className="text-xs text-rose-600">Gecikmiş</p>}</td>
             <td className="px-4 py-4 whitespace-nowrap">{task.isPreJoinExempt ? 'Muaf' : `${calc?.actualQuestions}${task.targetQuestionCount > 0 ? ` / ${task.targetQuestionCount}` : ''} soru`}<p className="text-xs text-slate-500">{task.isPreJoinExempt ? 'Performans dışında' : `${calc?.actualMinutes} dakika`}</p></td>
