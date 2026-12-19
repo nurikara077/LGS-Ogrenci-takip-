@@ -40,10 +40,18 @@ test.skipIf(!existsSync(chrome)&&!process.env.GITHUB_ACTIONS)('admin student for
    await page.getByRole('alert').waitFor();
    await page.getByLabel('Ad soyad').fill('Deneme Öğrenci');
    await page.getByLabel('E-posta').fill('sample@invalid.example');
-   await page.getByText('Güçlü şifre üret').click();
+   if(label==='Ortaokul')await page.getByText('Güçlü şifre üret').click();
    await page.locator('form select').selectOption('class1');
    await page.getByLabel('Okul numarası').fill('123');
+   if(label==='Lise'){
+    // A password manager can populate the visible DOM without an input event.
+    await page.locator('input[type=password]').evaluate((input:HTMLInputElement)=>{
+     input.value='SyntheticSample42!';
+    });
+   }
    await save.click();
+   await page.getByText('Öğrenci hesabı oluşturuldu.').or(page.getByRole('alert').first()).first().waitFor();
+   expect(await page.getByRole('alert').allTextContents()).toEqual([]);
    await page.getByText('Öğrenci hesabı oluşturuldu.').waitFor();
   }
   expect(errors).toEqual([]);
