@@ -124,7 +124,7 @@ describe('teacher homework ordering', () => {
     expect(html).toContain('Kontrol Bekliyor');
     expect(html.match(/role="switch"/g)).toHaveLength(4);
     expect(html.match(/Yaptı olarak onayla/g)).toHaveLength(2);
-    expect(html).not.toMatch(/<button[^>]*role="switch"[^>]*disabled/);
+    expect(html).not.toMatch(/<button[^>]*role="switch"[^>]*\sdisabled=""/);
     expect(html).not.toContain('Öğrenci tamamladığında etkinleşir.');
     expect(html).not.toContain('Doğrula</button>');
     expect(html).not.toContain('Düzenle');
