@@ -4,8 +4,9 @@ Son değerlendirme 21 Aralık 2026. Bir konuyu kapatırken tarihi, ortamı, kan�
 
 | Konu | Son gözlem | Kapanış ölçütü | Görev |
 | --- | --- | --- | --- |
-| Supabase işlevleri | `set_updated_at`, `update_exam_result_import_metadata` ve `approve_exam_result_import_row` için değiştirilebilir arama yolu uyarısı var. | Bağımlılıkları incele, gerekiyorsa güvenli arama yolunu test et ve danışman sonucunu karşılaştır | 007 |
-| İşlev izinleri | `rls_auto_enable` için anonim ve oturum açmış rollere ilişkin çalıştırma uyarıları var. | İşlevin sahibini, tetikleyici ilişkisini ve gerekli izinlerini doğrula. Etkisini belirlemeden izinleri değiştirme. | 007–008 |
+| Canlıya özgü önceki bulgular | Önceki incelemede üç değişken arama yolu ve 19 tabloda istemci rollerine TRUNCATE, TRIGGER ve REFERENCES izinleri görüldü. Testte bu izinler yok. | Olası canlı işlem için ayrı onayla işlevleri, tetikleyicileri ve izinleri yeniden değerlendir. Test SQL dosyasını canlıda kullanma. | 007 |
+| İşlev izinleri | Önceki canlı incelemede rls_auto_enable için iki istemci uyarısı vardı. Testte bu işlev yok. | Ayrı onayla istemci ve PUBLIC çalıştırma izinlerini değerlendir. ensure_rls tetikleyicisini koru. | 007–008 |
+| Sınav testleri | examResultsRepository.test.ts içinde değişiklik öncesi ve sonrası 19 hata. Supabase taklidinde productionSchoolPortalEnabled eksik. | Eksik taklidi ve bağımsız liste beklentilerini incele, testleri yeniden çalıştır. | 029 |
 | Satır güvenliği | Bazı tablolarda RLS etkin ve istemci politikası yok. Bu durum yalnızca sunucudan erişilen tablolarda amaçlanmış olabilir. | Tablo bazında beklenen erişimi doğrula. Uyarı kaldırmak için genel erişim açma. | 007–008 |
 | Geri yükleme | Son geçişte geri yüklenebilir yedek doğrulanmadı. | Veritabanı ve yüklenmiş dosyalar için kapsamın belgelenmesi ve yalıtılmış geri yükleme kanıtı | 010–011 |
 

@@ -2,6 +2,13 @@
 
 Test ve canlı Supabase projelerini ayrı izle. Her kayıt için tarih, ortam, geçiş adı, ilgili dosya, uygulama sonucu, veri kontrolü ve geri dönüş koşullarını yaz. Hazırlanmış SQL ile uygulanmış işlemi ayır. Gizli değerleri ve satır içeriklerini kaydetme.
 
+## 21 Aralık 2026 – 007 · Yalnızca test ortamında uygulandı
+
+- [20261220210650 · staging_exam_search_path](database/staging-applied/20261220210650_staging_exam_search_path.sql) ile dört sınav işlevinin search_path ayarı boş değere sabitlendi. Tablo ve iç işlev başvuruları zaten şema adlarını içeriyordu. Gövdeler, sahipler ve izinler değişmedi. Sunucu rolünün EXECUTE yetkisi var, anon ve authenticated rollerinin yok. [Dört imza için doğrulama](tests/sql/staging-exam-search-path.sql) geçti.
+- Testte set_updated_at zaten güvenli ayarlıydı. rls_auto_enable yoktu. 40 public tablosunda RLS açık, istemcilere gereksiz tablo yetkileri verilmemiş. Danışman 0 hata, 0 uyarı ve 16 bilgi bildirdi. Politikasız 16 tabloda doğrudan istemci okuma veya yazma izni yok. Genel politika eklenmedi.
+- Önce ve sonra sayılar eşleşti. 11 öğrenci, 3 öğretmen, 47 ödev, 26 çalışma, 7 aktarım, 34 aktarım satırı, 20 sınav sonucu, 2 önizleme kullanımı ve 31 denetim kaydı. Yalıtılmış PostgreSQL provasında sentetik aktarım, eşleştirme, başlık güncelleme ve geçersiz aktör reddi geçti. Test projesinde örnek kayıt yazılmadı.
+- Geri dönüş gerekirse yalnızca bu dört imzada SET search_path yerine RESET search_path kullan. Önceki ayar tanımsızdı. İzinleri koru ve danışmanı tekrar çalıştır. Bu adım dört uyarıyı geri getirir. Canlı için ayrı değerlendirme gerekir.
+
 ## 20 Aralık 2026 – Canlı · Uygulandı
 
 | Alan | Kayıt |

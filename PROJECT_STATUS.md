@@ -28,7 +28,9 @@ Bu tablo son doğrulama anını gösterir. Belge commitleri dalın son kimliğin
 - Sınıfa konu ödevi (028) [`d63aacd`](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/d63aacdc887ed3cae8c235e4a741114a0a9b8a1e) sabit test adresinde hazır. Sentetik tarayıcı kontrolü, yalıtılmış SQL provası ve test veritabanı okuma kontrolü geçti. [Veritabanı kaydı](DATABASE_CHANGES.md)
 - Geri yükleme doğrulaması ve Supabase uyarıları [bilinen sorunlarda](KNOWN_ISSUES.md) kayıtlı.
 
-**Sıradaki iş** · [007 – Supabase güvenlik uyarıları](TASKS.md). Uyarıları incele, gerekli izinleri belirle ve önerilen düzeltmelerin etkilerini kaydet.
+- 21 Aralık 2026 · 007 kapsamında test projesinde dört sınav işlevinin arama yolu sabitlendi. Güvenlik danışmanında uyarı kalmadı. Canlı kapsam dışındaydı. Önceden başarısız 19 yerel test 029 kapsamında kayıtlı. [SQL kaydı](DATABASE_CHANGES.md)
+
+**Sıradaki iş** · [008 – Rol ve veri erişimi](TASKS.md). Test ortamında kurum, kademe ve öğrenci erişim sınırlarını doğrula.
 
 ## Oturum devri
 

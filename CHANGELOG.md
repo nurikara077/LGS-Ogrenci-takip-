@@ -2,6 +2,11 @@
 
 Yeni kayıtları en üste ekle. Tarihi, görev numarasını, ortamı, kullanıcıya etkisini, doğrulamayı ve varsa bilinen commit bağlantısını yaz. Dağıtımı ayrıca doğruladıysan yayın durumunu kaydet.
 
+## 21 Aralık 2026 – 007 · Test veritabanında sınav işlevleri
+
+- Dört sınav işlevinin arama yolu sabitlendi. Danışman uyarıları 4'ten 0'a indi. 16 bilgi kaydı korundu. Uygulama kodu ve canlı ortam değişmedi. [Geçiş ve kontrol](DATABASE_CHANGES.md)
+- Yalıtılmış sentetik SQL provası ve test projesinde dört işlevin izin kontrolleri geçti. Geçiş öncesi ve sonrası 65 yerel testin 46 tanesi geçti, aynı dosyada 19 hata görüldü (029). Tarayıcı kabulü yapılmadı.
+
 ## 21 Aralık 2026 – 006 · Geçiş öncesi kayıtların görünümü doğrulandı
 
 - Kullanıcı canlı yönetici ekranında 20 aktif öğrenciden 2 tanesinin sınıfsız olduğunu, 6 pasif öğrenciyi ve eski ödev, çalışma ve sınav kayıtlarını gördüğünü doğruladı. Arayüz bağımsız olarak incelenmedi.

@@ -21,7 +21,8 @@ Canlıdaki gerçek hesap kontrollerinde kullanıcı kendisi oturum açar. Onayla
 
 ## Aşama 2 – Veritabanı ve güvenlik
 
-- [ ] **007** · Supabase güvenlik uyarılarını incele. Gerekli izinleri belirle, düzeltme önerisini ve etkisini kaydet.
+- [x] **007** · Supabase güvenlik uyarılarını incele. Gerekli izinleri belirle, düzeltme önerisini ve etkisini kaydet.
+  - 21 Aralık 2026 · Yalnızca test ortamında dört sınav işlevi düzeltildi. Danışmanda 0 hata, 0 uyarı, 16 bilgi. [Sonuçlar ve geri dönüş](DATABASE_CHANGES.md)
 - [ ] **008** · Yönetici, öğretmen ve öğrenci izinlerini test ortamında kontrol et. Başka kuruma, yetkisiz kademeye ve başka öğrenciye erişim reddedilmeli.
 - [ ] **009** · Oturum sonlandırma, süre aşımı ve yetki iptalini test et. Geçersiz oturum yeniden açılamamalı.
 - [ ] **010** · Veritabanı ve dosya depolaması için yedek kapsamını, maliyeti ve saklama yöntemini belirle.
@@ -53,5 +54,7 @@ Aşağıdaki maddeler mevcut işlevlerde eksik kontrolü içindir. Önce geçerl
 
 - [x] **028** · Öğretmen panelinde sınıfa konu ödevi. Sınıf ve kitap seçildikten sonra kitaptaki konular görünsün. Önceden verilen konular seçilemesin ve yeni konunun yayımlanmış testleri birlikte atanabilsin.
   - 20 Aralık 2026 · Sentetik tarayıcı kontrolü ve yalıtılmış SQL provası geçti. Test veritabanı geçişi ve önizleme sağlık kontrolleri doğrulandı. İlgili görev: 015.
+
+- [ ] **029** · Sınav deposu testlerindeki eksik Supabase taklidini ve kalan beklentileri incele. Yetki ve kurum sınırı kontrollerini koruyarak 19 başarısız testi doğrula.
 
 Yeni işlere sıradaki boş numarayı ver. Tamamlanan görevleri yeniden numaralandırma.
