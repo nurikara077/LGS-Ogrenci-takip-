@@ -6,7 +6,7 @@ Kaynak sürüm 6a84de8. Paket mevcut tek kademeli veritabanı içindir. Staging 
 
 Oturumlar, çift yönlü haftalık plan uyumluluğu, ödev sayfa koruması, sınav eşleştirmesi, 29 tabloda kademe alanı, kullanıcı ve kurum bağlantıları, aktif profil indeksleri ve kapalı YKS depolama alanı aynı işlemde kurulur. Mevcut kullanıcı şifreleri ve auth_credentials tablosu okunmaz. Eski sınav dosyaları, sonuçları ve mükerrer sayfalar silinmez. Kullanıcıya yeni yetki verilmez.
 
-Bu sürüm mevcut LGS uygulamasını koruyarak şemayı hazırlar. Lise erişimini açmaz. Staging'e özgü portal fonksiyonlarını veya ayrıcalıklı rolleri topluca kurmaz. Öğretmen ve öğrenci seçimi kodda Vercel preview ile sınırlıdır. İki kademeli yayından önce kademe kısıtları, kademe bazlı yabancı anahtarlar, eski tekil indeksler, yetki geçişi ve portal fonksiyonları birlikte ele alınmalıdır. Staging için yazılmış student_profile_scope ve high_school_page_progress yamaları belirli fonksiyon sürümlerine bağımlıdır. Eski LGS veritabanında doğrudan çalıştırılamaz.
+Varsayılan release.sql ve rehearsal.sql yalnızca LGS içindir. Lise portalını da kurmak için [birleşik paket](PORTAL.md) seçeneğini kullanın. İki seçenek aynı başlangıç şemasını bekler ve art arda uygulanmaz.
 
 ## Uygulama sırası
 

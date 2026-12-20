@@ -1,11 +1,11 @@
-import {getSupabaseServerClient} from './supabase.js';
+import {getSupabaseServerClient, productionSchoolPortalEnabled} from './supabase.js';
 import {requireSupabaseActor, SupabaseActorAuthenticationError} from './supabaseActor.js';
 import {isTeacherSchoolAccessPreviewEnabled} from './teacherSchoolAccess.js';
 import {parseTeacherPortalSnapshot} from '../../src/utils/teacherSchoolPortal.js';
 import type {SchoolLevel} from '../../src/utils/schoolLevelScope.js';
 
 export function isTeacherPortalPreviewEnabled(env: NodeJS.ProcessEnv = process.env): boolean {
-  return env.TEACHER_SCHOOL_PORTAL_PREVIEW === '1' && isTeacherSchoolAccessPreviewEnabled(env);
+  return productionSchoolPortalEnabled(env) || (env.TEACHER_SCHOOL_PORTAL_PREVIEW === '1' && isTeacherSchoolAccessPreviewEnabled(env));
 }
 export async function readTeacherPortalPreview(sessionUserId: string, level: SchoolLevel | null) {
   const actor = await requireSupabaseActor(sessionUserId);

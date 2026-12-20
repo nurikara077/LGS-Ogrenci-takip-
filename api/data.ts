@@ -411,7 +411,7 @@ async function handleDataRequest(req: VercelRequest, res: VercelResponse) {
     catch(error){const code=error instanceof SupabaseActorAuthenticationError?403:error instanceof StudentSchoolError?error.status:502;return res.status(code).json({success:false,error:'Öğrenci işlemi doğrulanamadı.'});}
   }
   if (specialAction === 'teacher-school-access-preview') {
-    if (!isTeacherSchoolAccessPreviewEnabled()) {
+    if (!isTeacherSchoolAccessPreviewEnabled() && !isTeacherPortalPreviewEnabled()) {
       return res.status(404).json({success: false, error: 'Kademe önizlemesi bu ortamda etkin değil.'});
     }
     try {

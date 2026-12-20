@@ -1,0 +1,59 @@
+import assert from 'node:assert/strict';
+import {PGlite} from '@electric-sql/pglite';
+import {execFileSync} from 'node:child_process';
+import {readFileSync} from 'node:fs';
+const db=new PGlite();
+const read=p=>readFileSync(p,'utf8');
+const run=s=>db.exec(s);
+try{
+ const fixture=read('../lgs-phase1/tests/fixture.sql');
+ const tables=read('../../docs/schema-recovery/production/tables.sql').split('\n').filter(l=>l.startsWith('CREATE TABLE')).join('\n');
+ await run(`CREATE SCHEMA extensions;
+ CREATE ROLE anon; CREATE ROLE authenticated; CREATE ROLE service_role BYPASSRLS;
+ ${tables}
+ ${read('portal-fixture.sql')}
+ ALTER TABLE public.students ADD CONSTRAINT students_user_id_key UNIQUE(user_id);
+ ALTER TABLE public.teachers ADD CONSTRAINT teachers_user_id_key UNIQUE(user_id);
+ ALTER TABLE public.users ADD PRIMARY KEY(id);
+ ALTER TABLE public.organizations ADD PRIMARY KEY(id);
+ ALTER TABLE public.teachers ADD PRIMARY KEY(id);
+ ALTER TABLE public.students ADD PRIMARY KEY(id);
+ ALTER TABLE public.tasks ADD PRIMARY KEY(id);
+ ${fixture.slice(fixture.indexOf('CREATE FUNCTION stamp'),fixture.indexOf('CREATE TABLE tasks'))}
+ SET lgs.middle_only='confirmed'; SET lgs.restore_verified='confirmed'; SET lgs.release_approved='confirmed'; SET lgs.portal_approved='confirmed';`);
+ const initial=read('release.sql');
+ for(const t of initial.match(/LOCK TABLE (.+) IN SHARE/)[1].split(', '))await run('alter table '+t+' enable row level security');
+
+ const portal=execFileSync('python3',['-B','build.py','--with-portal','--apply-script'],{encoding:'utf8'});
+ await run(`INSERT INTO public.organizations(id,name) VALUES('org','Demo');
+ INSERT INTO public.users(id,organization_id,role,is_active) VALUES('admin','org','ADMIN',true),('s','org','STUDENT',true),('t','org','TEACHER',true);
+ SET lgs.unassigned_reviewed='confirmed'; SET lgs.portal_org='org';SET lgs.portal_admin='admin';
+ INSERT INTO students(id,organization_id,user_id) VALUES('p','org','s');`);
+ await run(portal.replace(/COMMIT;\s*$/, 'ROLLBACK;'));
+ assert.equal((await db.query("select to_regclass('public.auth_sessions') v")).rows[0].v,null);
+ await run(portal);
+ const value=async q=>(await db.query('select '+q+' as v')).rows[0].v;
+ assert.equal(await value("(select count(*) from pg_proc where pronamespace='public'::regnamespace and proname like 'education_%' and (has_function_privilege('anon',oid,'execute') or has_function_privilege('authenticated',oid,'execute')))"),0);
+ await run("set role service_role");
+ assert.deepEqual((await value("public.education_admin_school_access('org','admin')")).allowedLevels,['MIDDLE_SCHOOL','HIGH_SCHOOL']);
+ assert.deepEqual((await value("public.education_teacher_school_access('org','t')")).allowedLevels,[]);
+ await assert.rejects(value("public.education_student_portal_snapshot('org','s','HIGH_SCHOOL')"),{code:'42501'});
+ await assert.rejects(value("public.education_admin_school_access('other','admin')"),{code:'42501'});
+ await run("reset role; insert into students(id,organization_id,user_id,education_level) values('ph','org','s','HIGH_SCHOOL'); insert into user_education_level_access(organization_id,user_id,education_level) values('org','s','HIGH_SCHOOL'); set role service_role");
+ assert.equal((await value("public.education_student_portal_snapshot('org','s','HIGH_SCHOOL')")).studentId,'ph');
+ assert.equal((await value("public.education_student_portal_snapshot('org','s','MIDDLE_SCHOOL')")).studentId,'p');
+ await assert.rejects(value("education_private.assessment_rpc('org','s','HIGH_SCHOOL','test_homework_create','{}')"),{code:'42501'});
+ await run("reset role; update users set display_name='Demo' where id='s'; set role service_role");
+ const payload={requestId:'aaaaaaaa-0000-4000-8000-000000000001',examDate:'2026-12-01',title:'Demo',examType:'YDT',
+   rows:[{studentId:'ph',expectedName:'Demo',expectedNumber:null,scores:[{section:'LANGUAGE',correct:60,incorrect:12}]}]};
+ const create="public.education_admin_yks_create('org','admin','"+JSON.stringify(payload)+"')";
+ assert.equal((await value(create)).createdCount,1);
+ assert.equal((await value(create)).replayed,true);
+ assert.equal((await value("public.education_student_portal_snapshot('org','s','HIGH_SCHOOL')")).exams.resultCount,1);
+ assert.equal((await value("public.education_student_portal_snapshot('org','s','MIDDLE_SCHOOL')")).exams.resultCount,0);
+ await run("begin; reset role; set role lgs_education_runtime; set lgs.assessment_scope='on'; select education_private.set_catalog_scope('org','s','HIGH_SCHOOL')");
+ assert.equal(await value("(select id from public.students for share)"),"ph");
+ await run("rollback");
+ console.log('PASS combined rollback, install, access restrictions, school profiles, YDT creation, replay and isolation');
+}catch(e){console.log(e.message,e.where?.slice(0,200),e.query?.slice(Math.max(0,e.position-90),+e.position+100));process.exitCode=1}
+finally{await db.close()}

@@ -50,10 +50,22 @@ CREATE UNIQUE INDEX teachers_active_level_user_unique_idx ON public.teachers(org
     yield exam
     yield 'REVOKE ALL ON FUNCTION education_private.yks_section_limit(text,text) FROM PUBLIC,anon,authenticated,service_role;'
     yield read('after.sql')
-def build(apply=False):
+def build(apply=False,with_portal=False):
     body='\n\n'.join(parts())
     if re.findall(r'(?im)^\s*(?:BEGIN|COMMIT|ROLLBACK|END TRANSACTION);',body)!=['BEGIN;']:
         raise ValueError('Unexpected transaction control')
+    if with_portal:
+        from portal import portal
+        extension='\n'.join(portal())
+        if re.search(r'(?im)^\s*(?:BEGIN|COMMIT|ROLLBACK|END TRANSACTION);',extension):
+            raise ValueError('Unexpected portal transaction control')
+        verify,sep,_=read('after.sql').partition(' IF EXISTS (SELECT FROM public.user_education_level_access)')
+        if not sep or '   IF item.scoped THEN' not in verify:
+            raise ValueError('Review verification block')
+        verify=verify.replace('   IF item.scoped THEN',"""   IF item.name IN ('resources','tasks') THEN extras:=array_append(extras,'deleted_at'); END IF;
+   IF item.name='notifications' THEN extras:=extras||ARRAY['related_student_id','related_task_id']; END IF;
+   IF item.scoped THEN""")
+        body+='\n'+extension+'\n'+verify+'END $after$;\n'
     if apply:
         body=body.replace('BEGIN;',"""BEGIN;
 DO $approval$ BEGIN
@@ -65,4 +77,6 @@ END $approval$;""",1)
 if __name__=='__main__':
     parser=argparse.ArgumentParser()
     parser.add_argument('--apply-script',action='store_true')
-    print(build(parser.parse_args().apply_script),end='')
+    parser.add_argument('--with-portal',action='store_true')
+    args=parser.parse_args()
+    print(build(args.apply_script,args.with_portal),end='')

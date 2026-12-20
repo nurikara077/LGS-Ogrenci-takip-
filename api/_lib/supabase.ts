@@ -182,3 +182,18 @@ export function getSupabaseServerClient(): SupabaseClient {
   });
   return client;
 }
+
+/** Independent production switch. A preview flag alone never enables production. */
+export function productionSchoolPortalEnabled(env: NodeJS.ProcessEnv = process.env): boolean {
+  if (env.SCHOOL_PORTAL_PRODUCTION !== '1') return false;
+  const project = env.VERCEL_PROJECT_ID?.trim();
+  if (env.VERCEL !== '1' || env.VERCEL_ENV !== 'production' || env.VERCEL_TARGET_ENV !== 'production'
+    || !project || project !== env.SCHOOL_PORTAL_PRODUCTION_PROJECT_ID
+    || stagingConfigurationIsRequested(env)
+    || env.EXPECTED_SUPABASE_PROJECT_REF !== PRODUCTION_SUPABASE_PROJECT_REF
+    || env.SUPABASE_URL?.trim().replace(/\/$/, '') !== 'https://' + PRODUCTION_SUPABASE_PROJECT_REF + '.supabase.co'
+    || !env.SUPABASE_SERVICE_ROLE_KEY?.trim()) {
+    throw new SupabaseConfigurationError('BLOCKED_VERCEL_CONTEXT');
+  }
+  return true;
+}
