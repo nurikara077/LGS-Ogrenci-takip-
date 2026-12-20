@@ -1274,7 +1274,7 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({ initialSelectedStu
                   {assignedList.length === 0 ? (
                     <div className="p-8 text-center bg-slate-50 rounded-xl border border-dashed border-slate-200">
                       <Users className="w-8 h-8 text-slate-300 mx-auto mb-2" />
-                      <p className="text-xs text-slate-500 font-medium">Bu kaynak henüz hiçbir öğrenciye atanmadı.</p>
+                      <p className="text-xs text-slate-500 font-medium">{classAssignments.length ? 'Bireysel atama yok. Sınıf üzerinden verilen ödevler yukarıda gösterilir.' : 'Bu kaynak henüz hiçbir öğrenciye atanmadı.'}</p>
                       {isInstituteAdmin && (<button
                         onClick={() => handleOpenAssignModal()}
                         className="mt-3 inline-flex items-center gap-1 text-xs font-bold text-blue-600 hover:underline"

@@ -182,7 +182,7 @@ export async function readTeacherDirectory(
   teacherId?: string,
 ): Promise<SupabaseTeacherDirectory> {
   const [teacherRows, userRows] = await Promise.all([
-    readTeacherRows(actor.organizationId, teacherId, actor.role === 'TEACHER'),
+    readTeacherRows(actor.organizationId, teacherId, actor.role === 'TEACHER' || actor.role === 'ADMIN'),
     readTeacherUsers(actor.organizationId),
   ]);
   // users and teacherProfiles describe one active directory: a user appears only

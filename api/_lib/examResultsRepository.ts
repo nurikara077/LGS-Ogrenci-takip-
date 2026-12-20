@@ -1,3 +1,4 @@
+import {lgsPortalScope} from './lgsTeacherScope.js';
 import {lgsTeacherScope} from './lgsTeacherScope.js';
 import {isTeacherPortalPreviewEnabled} from './teacherPortalPreview.js';
 import {createHash, createHmac, randomUUID, timingSafeEqual} from 'node:crypto';
@@ -821,7 +822,7 @@ async function activeStudentForOrganization(
 }
 
 async function activeStudentForActor(actor: SupabaseActor): Promise<string | undefined> {
-  const {data, error} = await middleSchoolOnly(getSupabaseServerClient()
+  const {data, error} = await (isTeacherPortalPreviewEnabled() ? middleSchoolOnly : lgsPortalScope)(getSupabaseServerClient()
     .from('students')
     .select('id,organization_id,user_id,is_active'))
     .eq('user_id', actor.id)

@@ -1,3 +1,4 @@
+import {lgsPortalScope} from './lgsTeacherScope.js';
 import {createHash} from 'node:crypto';
 import type {
   DataManagementPreview,
@@ -251,9 +252,9 @@ async function authorizedStudentIds(actor: SupabaseActor): Promise<string[] | un
   if (actor.role === 'ADMIN') return undefined;
 
   if (actor.role === 'STUDENT') {
-    const {data, error} = await supabase
+    const {data, error} = await lgsPortalScope(supabase
       .from('students')
-      .select('id,organization_id,user_id')
+      .select('id,organization_id,user_id'))
       .eq('organization_id', actor.organizationId)
       .eq('user_id', actor.id)
       .maybeSingle();

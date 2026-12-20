@@ -1,3 +1,4 @@
+import {auditValue} from '../../utils/auditValue';
 import {PriorWorkForm} from './PriorWorkForm';
 import { activeStudentBooks } from '../../utils/activeStudentBooks';
 import React, { useEffect, useState } from 'react';
@@ -987,11 +988,11 @@ export const StudentDetail: React.FC<StudentDetailProps> = ({
                         </span>
                         <span>•</span>
                         <span>
-                          Önceki Durum: <span className="line-through text-slate-400">{log.previousValue}</span>
+                          Önceki Durum: <span className="line-through text-slate-400">{auditValue(log.previousValue)}</span>
                         </span>
                         <span>➔</span>
                         <span>
-                          Yeni Durum: <strong className="text-slate-900">{log.newValue}</strong>
+                          Yeni Durum: <strong className="text-slate-900">{auditValue(log.newValue)}</strong>
                         </span>
                       </div>
 

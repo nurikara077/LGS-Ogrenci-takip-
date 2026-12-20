@@ -1,3 +1,4 @@
+import {lgsPortalScope} from './lgsTeacherScope.js';
 import {lgsTeacherScope} from './lgsTeacherScope.js';
 import {createHash, randomUUID} from 'node:crypto';
 import type {DataManagementOperation, DataManagementPreview, DataManagementResult, TeacherStudentRelation} from '../../src/types.js';
@@ -65,9 +66,9 @@ async function currentTeacherProfile(
 }
 
 async function currentStudentId(actor: SupabaseActor): Promise<string | undefined> {
-  const {data, error} = await getSupabaseServerClient()
+  const {data, error} = await lgsPortalScope(getSupabaseServerClient()
     .from('students')
-    .select('id,organization_id,user_id,is_active')
+    .select('id,organization_id,user_id,is_active'))
     .eq('user_id', actor.id)
     .eq('organization_id', actor.organizationId)
     .eq('is_active', true)

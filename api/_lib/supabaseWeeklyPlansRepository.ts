@@ -1,3 +1,4 @@
+import {lgsPortalScope} from './lgsTeacherScope.js';
 import type {WeeklyPlan} from '../../src/types.js';
 import {requireSupabaseActor, type SupabaseActor} from './supabaseActor.js';
 import {getSupabaseServerClient} from './supabase.js';
@@ -141,9 +142,9 @@ async function authorizedStudentScope(actor: SupabaseActor): Promise<{
   }
 
   if (actor.role === 'STUDENT') {
-    const {data, error} = await getSupabaseServerClient()
+    const {data, error} = await lgsPortalScope(getSupabaseServerClient()
       .from('students')
-      .select(STUDENT_COLUMNS)
+      .select(STUDENT_COLUMNS))
       .eq('user_id', actor.id)
       .eq('organization_id', actor.organizationId)
       .eq('is_active', true)

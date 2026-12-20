@@ -255,7 +255,7 @@ export const ExamResultsPanel: React.FC<ExamResultsPanelProps> = ({studentId, st
 
         {error && <p role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-800">{error}</p>}
 
-        {loading ? (
+        {error ? null : loading ? (
           <p role="status" className="py-6 text-center text-sm text-slate-500">Sonuçlar yükleniyor…</p>
         ) : (
           <>

@@ -1,3 +1,4 @@
+import {lgsPortalScope} from './lgsTeacherScope.js';
 import {lgsTeacherScope} from './lgsTeacherScope.js';
 import type {StudentProfile, User} from '../../src/types.js';
 import {getSupabaseServerClient} from './supabase.js';
@@ -134,9 +135,9 @@ async function readOrganizationUsers(organizationId: string): Promise<UserRow[]>
 }
 
 async function readStudentsByUserId(actor: SupabaseActor): Promise<StudentRow[]> {
-  return readStudentPages('directory students', (columns, from, to) => getSupabaseServerClient()
+  return readStudentPages('directory students', (columns, from, to) => lgsPortalScope(getSupabaseServerClient()
     .from('students')
-    .select(columns)
+    .select(columns))
     .eq('organization_id', actor.organizationId)
     .eq('user_id', actor.id)
     .eq('is_active', true)

@@ -1,3 +1,4 @@
+import {auditValue} from '../../utils/auditValue';
 import React, { useState } from 'react';
 import { useApp } from '../../context/AppContext';
 import { 
@@ -213,11 +214,11 @@ export const AuditLogModal: React.FC<AuditLogModalProps> = ({
                     <div className="bg-slate-50 p-2.5 rounded-lg border border-slate-100 text-[11px] font-mono flex items-center gap-2">
                       <span className="text-slate-500 font-sans">Değişim:</span>
                       <span className="text-rose-600 line-through font-semibold">
-                        {log.previousValue || '(boş)'}
+                        {auditValue(log.previousValue)}
                       </span>
                       <span className="text-slate-400">➔</span>
                       <span className="text-emerald-700 font-bold">
-                        {log.newValue || '(boş)'}
+                        {auditValue(log.newValue)}
                       </span>
                     </div>
                   )}

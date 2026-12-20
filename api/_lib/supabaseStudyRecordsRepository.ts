@@ -1,3 +1,4 @@
+import {lgsPortalScope} from './lgsTeacherScope.js';
 import {taskAllowsStudyPages} from './studyTaskPageScope.js';
 import type {StudyRecord} from '../../src/types.js';
 import {createSupabaseStudyRecordId, isSupabaseStudyRecordId} from '../../src/utils/studyRecordIds.js';
@@ -196,9 +197,9 @@ async function teacherScope(actor: SupabaseActor): Promise<{teacherId: string; s
 async function actorStudentIds(actor: SupabaseActor): Promise<Set<string> | undefined> {
   if (actor.role === 'ADMIN') return undefined;
   if (actor.role === 'STUDENT') {
-    const {data, error} = await getSupabaseServerClient()
+    const {data, error} = await lgsPortalScope(getSupabaseServerClient()
       .from('students')
-      .select('id,organization_id,user_id,is_active')
+      .select('id,organization_id,user_id,is_active'))
       .eq('user_id', actor.id)
       .eq('organization_id', actor.organizationId)
       .eq('is_active', true)

@@ -1,3 +1,4 @@
+import {lgsPortalScope} from './lgsTeacherScope.js';
 import {requireSupabaseAdminActor, requireSupabaseActor} from './supabaseActor.js';
 import {getSupabaseServerClient} from './supabase.js';
 import {SupabaseDailyTaskError} from './supabaseDailyTasksRepository.js';
@@ -70,9 +71,9 @@ export async function listSupabaseClassTaskExemptions(
   if (actor.role !== 'STUDENT') return [];
 
   const supabase = getSupabaseServerClient();
-  const {data: student, error: studentError} = await supabase
+  const {data: student, error: studentError} = await lgsPortalScope(supabase
     .from('students')
-    .select('id,organization_id,user_id')
+    .select('id,organization_id,user_id'))
     .eq('organization_id', actor.organizationId)
     .eq('user_id', actor.id)
     .eq('is_active', true)

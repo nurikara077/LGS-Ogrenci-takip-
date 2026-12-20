@@ -323,7 +323,7 @@ function MainAppContent() {
     if (currentUser.role !== 'TEACHER') return;
     setPlannerReturnTab(activeTab);
     setSelectedStudentId(sId);
-    setActiveTab('teacher-task-create');
+    setActiveTab('teacher-planner');
   };
 
   const handleSelectClass = (cId: string) => {
@@ -505,7 +505,7 @@ function MainAppContent() {
           <TeacherReports onSelectStudent={handleSelectStudent} />
         )}
 
-        {activeTab === 'admin-data-management' && <DataManagementView />}
+        {activeTab === 'admin-data-management' && <DataManagementView onNavigate={setActiveTab} />}
 
         {activeTab === 'admin-class-detail' && selectedClassId && (
           <ClassDetailView

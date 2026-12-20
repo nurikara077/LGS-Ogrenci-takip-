@@ -44,7 +44,7 @@ export const TeacherArchivePreviewDetails: React.FC<{
   </div>
 );
 
-export const DataManagementView: React.FC = () => {
+export const DataManagementView: React.FC<{onNavigate?: (tab: string) => void}> = ({onNavigate}) => {
   const {
     currentUser,
     teacherProfiles,
@@ -188,6 +188,10 @@ export const DataManagementView: React.FC = () => {
             key={section}
             type="button"
             onClick={() => {
+              if (onNavigate && (section === 'Kaynaklar' || section === 'Ödevler')) {
+                onNavigate(section === 'Kaynaklar' ? 'admin-resources' : 'admin-tasks');
+                return;
+              }
               setActiveSection(section);
               setPreview(null);
               setConfirmation('');

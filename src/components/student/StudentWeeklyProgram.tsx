@@ -16,12 +16,12 @@ export const StudentWeeklyProgram: React.FC<{onOpenHomework?: () => void}> = ({o
   const currentStudent = studentProfiles.find((sp) => sp.userId === currentUser.id);
   const studentId = currentStudent?.id;
 
-  const [selectedWeek, setSelectedWeek] = useState<'PREV' | 'CURRENT' | 'NEXT'>('CURRENT');
+  const [selectedWeek, setSelectedWeek] = useState(0);
   const [activeDay, setActiveDay] = useState<typeof DAYS[number]>(() => getWeekDates(getMondayOfWeek(getLocalToday())).find((day) => day.isToday)!.dayOfWeek);
   const [selectedTaskForRecord, setSelectedTaskForRecord] = useState<{task: DailyTask; allocation?: HomeworkAllocation} | null>(null);
 
   const today = getLocalToday();
-  const monday = offsetWeekMonday(getMondayOfWeek(today), selectedWeek === 'PREV' ? -1 : selectedWeek === 'NEXT' ? 1 : 0);
+  const monday = offsetWeekMonday(getMondayOfWeek(today), selectedWeek);
   const days = getWeekDates(monday, today);
   const datesMap = Object.fromEntries(days.map((day) => [day.dayOfWeek, day.formattedShort]));
   const studentTasks = studentHomeworkScheduleEntries(
@@ -40,7 +40,7 @@ export const StudentWeeklyProgram: React.FC<{onOpenHomework?: () => void}> = ({o
   };
   const dayTasks = studentTasks.filter(entry => entry.date === days.find(day => day.dayOfWeek === activeDay)?.dateStr);
   const handleJumpToToday = () => {
-    setSelectedWeek('CURRENT');
+    setSelectedWeek(0);
     setActiveDay(getWeekDates(getMondayOfWeek(getLocalToday())).find((day) => day.isToday)!.dayOfWeek);
   };
 
@@ -61,25 +61,25 @@ export const StudentWeeklyProgram: React.FC<{onOpenHomework?: () => void}> = ({o
         {/* 4 Simple Controls: Önceki Hafta, Bu Hafta, Sonraki Hafta, Bugün */}
         <div className="flex items-center gap-1.5 bg-slate-100 p-1 rounded-xl">
           <button
-            onClick={() => setSelectedWeek('PREV')}
+            onClick={() => setSelectedWeek(week => week - 1)}
             className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
-              selectedWeek === 'PREV' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'
+              selectedWeek < 0 ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'
             }`}
           >
             Önceki Hafta
           </button>
           <button
-            onClick={() => setSelectedWeek('CURRENT')}
+            onClick={() => setSelectedWeek(0)}
             className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
-              selectedWeek === 'CURRENT' ? 'bg-white text-emerald-700 shadow-xs font-bold' : 'text-slate-600 hover:text-slate-900'
+              selectedWeek === 0 ? 'bg-white text-emerald-700 shadow-xs font-bold' : 'text-slate-600 hover:text-slate-900'
             }`}
           >
             Bu Hafta
           </button>
           <button
-            onClick={() => setSelectedWeek('NEXT')}
+            onClick={() => setSelectedWeek(week => week + 1)}
             className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
-              selectedWeek === 'NEXT' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'
+              selectedWeek > 0 ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'
             }`}
           >
             Sonraki Hafta

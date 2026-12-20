@@ -1,3 +1,4 @@
+import {lgsPortalScope} from './lgsTeacherScope.js';
 import type {ClassResourceAssignment} from '../../src/types.js';
 import {requireSupabaseActor, requireSupabaseAdminActor} from './supabaseActor.js';
 import {getSupabaseServerClient} from './supabase.js';
@@ -117,9 +118,9 @@ export async function listClassResourceAssignments(
   const actor = await requireSupabaseActor(sessionUserId);
   if (actor.role === 'STUDENT') {
     const supabase = getSupabaseServerClient();
-    const {data: student, error: studentError} = await supabase
+    const {data: student, error: studentError} = await lgsPortalScope(supabase
       .from('students')
-      .select('id,organization_id,user_id,class_id,is_active')
+      .select('id,organization_id,user_id,class_id,is_active'))
       .eq('user_id', actor.id)
       .eq('organization_id', actor.organizationId)
       .eq('is_active', true)

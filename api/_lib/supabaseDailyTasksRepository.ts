@@ -1,3 +1,4 @@
+import {lgsPortalScope} from './lgsTeacherScope.js';
 import {isEducationLevelSelectionEnabled} from './educationLevelAccess.js';
 import {priorWorkNote, schoolToday, teacherCompletionChange} from '../../src/utils/teacherCompletion.js';
 import {limitCatalogue} from '../../src/utils/limitCataloguePreview.js';
@@ -1008,9 +1009,9 @@ async function actorTaskScope(
 ): Promise<TaskActorScope> {
   const supabase = getSupabaseServerClient();
   if (actor.role === 'STUDENT') {
-    const {data, error} = await supabase
+    const {data, error} = await lgsPortalScope(supabase
       .from('students')
-      .select('id,organization_id,user_id,is_active')
+      .select('id,organization_id,user_id,is_active'))
       .eq('organization_id', actor.organizationId)
       .eq('user_id', actor.id)
       .eq('is_active', true)
