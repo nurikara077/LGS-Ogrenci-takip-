@@ -1,6 +1,10 @@
 CREATE FUNCTION public.guard_lgs_page_submission() RETURNS trigger
 LANGUAGE plpgsql SECURITY INVOKER SET search_path = '' AS $$
 BEGIN
+  IF TG_OP = 'UPDATE' AND (NEW.organization_id,NEW.student_id,NEW.task_id,NEW.start_page,NEW.end_page,NEW.is_deleted)
+    IS NOT DISTINCT FROM (OLD.organization_id,OLD.student_id,OLD.task_id,OLD.start_page,OLD.end_page,OLD.is_deleted) THEN
+    RETURN NEW;
+  END IF;
   IF NEW.task_id IS NULL OR NEW.is_deleted OR NEW.start_page IS NULL OR NEW.end_page IS NULL THEN
     RETURN NEW;
   END IF;

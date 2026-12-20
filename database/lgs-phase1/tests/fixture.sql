@@ -1,16 +1,16 @@
 CREATE ROLE anon;
 CREATE ROLE authenticated;
 CREATE ROLE service_role BYPASSRLS;
-CREATE TABLE classes(grade_level int);
-INSERT INTO classes VALUES(8);
-CREATE TABLE students(id text PRIMARY KEY, organization_id text);
+CREATE TABLE classes(grade_level int,id text,organization_id text);
+INSERT INTO classes VALUES(8,'c','a');
+CREATE TABLE students(id text PRIMARY KEY, organization_id text,class_id text);
 CREATE TABLE teachers(id text PRIMARY KEY, organization_id text);
 CREATE TABLE subjects(id text PRIMARY KEY, organization_id text);
-INSERT INTO students VALUES('s','a');
+INSERT INTO students VALUES('s','a','c');
 INSERT INTO teachers VALUES('t','a'),('x','b');
 INSERT INTO subjects VALUES('math','a');
 CREATE TABLE weekly_plans(id text PRIMARY KEY, organization_id text NOT NULL, student_id text NOT NULL,
- teacher_id text, week_start_date date NOT NULL, week_end_date date,status text DEFAULT 'ACTIVE',
+ teacher_id text REFERENCES teachers(id) ON DELETE SET NULL, week_start_date date NOT NULL, week_end_date date,status text DEFAULT 'ACTIVE',
  created_at timestamptz DEFAULT now(),updated_at timestamptz DEFAULT now());
 INSERT INTO weekly_plans VALUES('p','a','s','t','2026-12-21','2026-12-27','ACTIVE','2026-12-01','2026-12-02');
 CREATE FUNCTION stamp() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN NEW.updated_at:=now(); RETURN NEW; END $$;

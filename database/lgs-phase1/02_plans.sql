@@ -6,7 +6,7 @@ ALTER TABLE public.weekly_plans DISABLE TRIGGER weekly_plans_set_updated_at;
 UPDATE public.weekly_plans SET start_date=week_start_date,end_date=week_end_date,created_by_teacher_id=teacher_id;
 ALTER TABLE public.weekly_plans ENABLE TRIGGER weekly_plans_set_updated_at;
 ALTER TABLE public.weekly_plans ALTER start_date SET NOT NULL, ALTER end_date SET NOT NULL,
- ALTER created_by_teacher_id SET NOT NULL, ADD CHECK (end_date>=start_date);
+ ADD CHECK (end_date>=start_date);
 CREATE FUNCTION public.sync_lgs_plan() RETURNS trigger LANGUAGE plpgsql SET search_path='' AS $$
 DECLARE org text;
 BEGIN
@@ -39,8 +39,8 @@ BEGIN
    NEW.teacher_id:=NEW.created_by_teacher_id;
  END IF;
  IF NEW.created_by_teacher_id IS DISTINCT FROM NEW.teacher_id THEN RAISE EXCEPTION 'PLAN_CONFLICT_created_by_teacher_id'; END IF;
- IF NEW.organization_id IS DISTINCT FROM org OR NOT EXISTS
- (SELECT FROM public.teachers WHERE id=NEW.teacher_id AND organization_id=org)
+ IF NEW.organization_id IS DISTINCT FROM org OR (NEW.teacher_id IS NOT NULL AND NOT EXISTS
+ (SELECT FROM public.teachers WHERE id=NEW.teacher_id AND organization_id=org))
  OR EXISTS (SELECT FROM public.tasks WHERE weekly_plan_id=NEW.id AND
  (student_id IS DISTINCT FROM NEW.student_id OR organization_id IS DISTINCT FROM org))
  THEN RAISE EXCEPTION 'PLAN_SCOPE_INVALID'; END IF;

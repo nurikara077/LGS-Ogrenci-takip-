@@ -10,6 +10,9 @@ BEGIN
  IF current_setting('lgs.middle_only',true) IS DISTINCT FROM 'confirmed'
  OR EXISTS (SELECT FROM public.classes WHERE grade_level IS NULL OR grade_level::text NOT IN ('5','6','7','8'))
  THEN RAISE EXCEPTION 'LGS_SCOPE_UNCONFIRMED'; END IF;
+ IF EXISTS (SELECT FROM public.students s WHERE NOT EXISTS (SELECT FROM public.classes c WHERE c.id=s.class_id AND c.organization_id=s.organization_id))
+ AND current_setting('lgs.unassigned_reviewed',true) IS DISTINCT FROM 'confirmed'
+ THEN RAISE EXCEPTION 'REVIEW_UNASSIGNED_STUDENTS'; END IF;
  IF EXISTS (SELECT FROM public.weekly_plans p
  LEFT JOIN public.students s ON s.id=p.student_id AND s.organization_id=p.organization_id
  LEFT JOIN public.teachers t ON t.id=p.teacher_id AND t.organization_id=p.organization_id

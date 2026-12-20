@@ -24,3 +24,5 @@ Test bellekte yeni PostgreSQL açar. tests/fixture.sql sadece burada kullanılı
 ## Geri dönüş
 
 İşlem açıkken ROLLBACK tüm DDL ve plan değişikliklerini geri alır. Bağlantı kesilirse işlem durumunu yeniden kontrol edin. COMMIT sonrasında yazıları durdurun ve önceki uygulama sürümüne dönün. Yeni alanları, başlıkları ve iptal edilen oturumları koruyun. Eski sürüm oturum iptalini uygulamıyorsa erişimi açmadan oturumları güvenli şekilde geçersizleştirin. Şema kaynaklı hata sürüyorsa yedeği ayrı ortama geri yükleyin, geçiş sonrası yazıları uzlaştırın ve doğrulama ile ayrı onaydan sonra bağlantıyı değiştirin. Otomatik DROP yoktur.
+
+Sınıfı doğrulanamayan öğrenciler varsa 00 geçişi durdurur. Yalnız hepsinin ortaokul kapsamında olduğu bağımsız olarak doğrulandıktan sonra aynı işlemde SET LOCAL lgs.unassigned_reviewed = 'confirmed' kullanılabilir. Öğretmen silinirse iki öğretmen alanı birlikte boşalır.
