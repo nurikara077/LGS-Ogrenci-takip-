@@ -900,9 +900,10 @@ async function activeOrganizationStudents(
   organizationId: string,
 ): Promise<ExamStudentMatchCandidate[]> {
   const supabase = getSupabaseServerClient();
-  const {data: profiles, error: profileError} = await middleSchoolOnly(supabase
+  const {data: profiles, error: profileError} = await supabase
     .from('students')
-    .select('id,organization_id,user_id,student_number,is_active'))
+    .select('id,organization_id,user_id,student_number,is_active')
+    .eq('education_level', examLevel())
     .eq('organization_id', organizationId)
     .eq('is_active', true);
   if (profileError || !Array.isArray(profiles)) throw new Error('Exam result student directory lookup failed.');
@@ -951,9 +952,10 @@ async function activeOrganizationStudents(
 }
 
 async function activeOrganizationSubjects(organizationId: string): Promise<ExamPdfSubject[]> {
-  const {data, error} = await middleSchoolOnly(getSupabaseServerClient()
+  const {data, error} = await getSupabaseServerClient()
     .from('subjects')
-    .select('id,organization_id,name,code,is_active'))
+    .select('id,organization_id,name,code,is_active')
+    .eq('education_level', examLevel())
     .eq('organization_id', organizationId)
     .eq('is_active', true);
   if (error || !Array.isArray(data)) throw new Error('Exam result subject lookup failed.');

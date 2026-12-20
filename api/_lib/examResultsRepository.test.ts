@@ -71,6 +71,8 @@ type MockQuery = {
 };
 
 function mockSupabase(rows: Record<string, unknown>[], queries: MockQuery[] = []) {
+  rows = rows.map(row => ['students', 'subjects'].includes(String(row.table))
+    ? {education_level: 'MIDDLE_SCHOOL', ...row} : row);
   const rpc = vi.fn();
   const remove = vi.fn(async () => ({error: null}));
   const download = vi.fn(async () => ({data: new Blob(['%PDF-staging-fixture']), error: null}));
@@ -154,7 +156,7 @@ function excelFixtures() {
   ];
 }
 
-async function createSyntheticExcelPreview() {
+async function createSyntheticExcelPreview(queries: MockQuery[] = []) {
   requireSupabaseAdminActorMock.mockResolvedValue({
     id: 'admin-user-1',
     organizationId: 'staging-org',
@@ -163,7 +165,11 @@ async function createSyntheticExcelPreview() {
   });
   matchExamStudentMock.mockImplementation((row: {studentNumber?: string}) =>
     row.studentNumber === '1001' ? 'student-1' : undefined);
-  mockSupabase(excelFixtures());
+  mockSupabase([
+    ...excelFixtures(),
+    {...excelFixtures()[0], id: 'high-student', education_level: 'HIGH_SCHOOL'},
+    {...excelFixtures().find(row => row.code === 'MAT'), id: 'high-math', education_level: 'HIGH_SCHOOL'},
+  ], queries);
   vi.stubEnv('AUTH_SESSION_SECRET', 'synthetic-excel-preview-secret-that-is-long-enough');
   const input = {
     title: 'Sentetik deneme',
@@ -285,6 +291,15 @@ describe('exam results environment gating', () => {
 });
 
 describe('exam result access and bulk PDF imports', () => {
+  it('limits legacy LGS import candidates to middle school even without the teacher portal', async () => {
+    const queries: MockQuery[] = [];
+    await createSyntheticExcelPreview(queries);
+    for (const table of ['students', 'subjects']) {
+      expect(queries.find(query => query.table === table)?.filters)
+        .toContainEqual(['education_level', 'MIDDLE_SCHOOL', 'eq']);
+    }
+  });
+
   it('derives the student identity from the authenticated account, not a requested student id', async () => {
     requireSupabaseActorMock.mockResolvedValue({
       id: 'student-user-1',
