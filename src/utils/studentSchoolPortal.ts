@@ -14,13 +14,26 @@ const list=<T extends {id:string}>(v:unknown,max:number,parse:(x:Record<string,u
 const exact=(r:Record<string,unknown>,keys:string[])=>{if(Object.keys(r).length!==keys.length||Object.keys(r).some(k=>!keys.includes(k)))fail();};
 const uuid=(v:unknown)=>{const s=str(v,36).toLowerCase();if(!/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/.test(s))return fail();return s;};
 export type StudentTaskTest={id:string;label:string;questions:number;revision:number;submitted:boolean;correct:number|null;incorrect:number|null;blank:number|null};
-export type StudentPortalTask={id:string;title:string|null;subjectName:string;resourceName:string|null;kind:string;taskDate:string;dueDate:string;status:string;verificationStatus:string;completed:boolean;canSubmit:boolean;startPage:number|null;endPage:number|null;targetQuestions:number|null;targetMinutes:number|null;tests:StudentTaskTest[]};
+export function remainingPageRanges(raw:unknown,start:unknown,end:unknown):[number,number][]|undefined {
+ if(raw==null)return undefined;
+ if(!Array.isArray(raw))return fail();
+ let previous=int(start)-1;
+ const last=int(end);
+ return raw.map(pair=>{
+   if(!Array.isArray(pair)||pair.length!==2)return fail();
+   const lo=int(pair[0]),hi=int(pair[1]);
+   if(lo<=previous||hi<lo||hi>last)return fail();
+   previous=hi;
+   return [lo,hi] as [number,number];
+ });
+}
+export type StudentPortalTask={remainingPages?:[number,number][];id:string;title:string|null;subjectName:string;resourceName:string|null;kind:string;taskDate:string;dueDate:string;status:string;verificationStatus:string;completed:boolean;canSubmit:boolean;startPage:number|null;endPage:number|null;targetQuestions:number|null;targetMinutes:number|null;tests:StudentTaskTest[]};
 export type StudentPortalBook={id:string;name:string;subjectName:string;startPage:number;endPage:number;completedPages:number;tests:{id:string;revision?:number;topic:string;number:number;questions:number;completed:boolean}[]};
 export type StudentPortalStudy={score?:string|null;id:string;date:string;subjectName:string|null;resourceName:string|null;questions:number;minutes:number;startPage:number|null;endPage:number|null};
 export type StudentPortalSnapshot={educationLevel:SchoolLevel;studentId:string;userId:string;name:string;className:string|null;today:string;taskCount:number;resourceCount:number;studyCount:number;tasks:StudentPortalTask[];resources:StudentPortalBook[];study:StudentPortalStudy[];exams:ExamSnapshot;packageCount?:HomeworkPackageList['packageCount'];packages?:HomeworkPackageList['packages'];};
 export function parseStudentPortalSnapshot(v:unknown,userId:string,requested:SchoolLevel|null=null):StudentPortalSnapshot{
  const r=obj(v);if(!isSchoolLevel(r.educationLevel)||r.userId!==userId||(requested!==null&&requested!==r.educationLevel))return fail();
- const tasks=list(r.tasks,500,x=>({id:str(x.id),title:nullable(x.title),subjectName:str(x.subjectName),resourceName:nullable(x.resourceName),kind:str(x.kind),taskDate:date(x.taskDate),dueDate:date(x.dueDate),status:str(x.status),verificationStatus:str(x.verificationStatus),completed:bool(x.completed),canSubmit:bool(x.canSubmit),startPage:ni(x.startPage),endPage:ni(x.endPage),targetQuestions:ni(x.targetQuestions),targetMinutes:ni(x.targetMinutes),tests:list(x.tests,1000,t=>({id:uuid(t.id),label:str(t.label),questions:int(t.questions),revision:int(t.revision),submitted:bool(t.submitted),correct:ni(t.correct),incorrect:ni(t.incorrect),blank:ni(t.blank)}))}));
+ const tasks=list(r.tasks,500,x=>({id:str(x.id),title:nullable(x.title),subjectName:str(x.subjectName),resourceName:nullable(x.resourceName),kind:str(x.kind),taskDate:date(x.taskDate),dueDate:date(x.dueDate),status:str(x.status),verificationStatus:str(x.verificationStatus),completed:bool(x.completed),canSubmit:bool(x.canSubmit),remainingPages:remainingPageRanges(x.remainingPages,x.startPage,x.endPage),startPage:ni(x.startPage),endPage:ni(x.endPage),targetQuestions:ni(x.targetQuestions),targetMinutes:ni(x.targetMinutes),tests:list(x.tests,1000,t=>({id:uuid(t.id),label:str(t.label),questions:int(t.questions),revision:int(t.revision),submitted:bool(t.submitted),correct:ni(t.correct),incorrect:ni(t.incorrect),blank:ni(t.blank)}))}));
  if(tasks.some(t=>t.canSubmit&&t.verificationStatus==='VERIFIED'||t.tests.some(x=>x.questions<1||(x.correct!==null&&x.incorrect!==null&&x.blank!==null&&x.correct+x.incorrect+x.blank!==x.questions))))return fail();
  const resources=list(r.resources,300,x=>({id:str(x.id),name:str(x.name),subjectName:str(x.subjectName),startPage:int(x.startPage),endPage:int(x.endPage),completedPages:int(x.completedPages),tests:list(x.tests,1000,t=>({id:uuid(t.id),revision:t.revision===undefined?undefined:int(t.revision),topic:str(t.topic),number:int(t.number),questions:int(t.questions),completed:bool(t.completed)}))}));
  if(resources.some(b=>b.startPage<1||b.endPage<b.startPage||b.completedPages>b.endPage-b.startPage+1))return fail();
