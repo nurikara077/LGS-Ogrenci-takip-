@@ -5,7 +5,8 @@ Yeni kayıtları en üste ekle. Tarihi, görev numarasını, ortamı, kullanıc�
 ## 20 Aralık 2026 – 028 · Sınıfa konu ödevi
 
 - Öğretmen ödev formunda sınıf ve kitap seçildikten sonra kitabın konuları listelenir. Daha önce aynı sınıfa verilen konular işaretlenir ve seçilemez. Uygun konu seçildiğinde yayımlanmış testlerin tamamı görünür.
-- Kayıt yordamı, sınıfın ödev geçmişini ve testlerin güncel listesini aynı işlem içinde denetler. Test veritabanı geçişi ve öğretmen arayüzü kabulü bekleniyor. [Veritabanı kaydı](DATABASE_CHANGES.md)
+- Kayıt yordamı, sınıfın ödev geçmişini ve testlerin güncel listesini aynı işlem içinde denetler. Test veritabanı geçişi kullanıcı onayıyla uygulandı. [Veritabanı kaydı](DATABASE_CHANGES.md)
+- Sınıf ve kitap seçimi, atanmış konu engeli, tüm testlerin görünmesi ve gönderim sentetik verilerle yerel Chrome’da doğrulandı. [Staging önizlemesinde](https://lgs-ogrenci-takip-staging-lr6hv6n5j-tarhan2.vercel.app) uygulama ve veritabanı sağlık uç noktaları başarılı. Sabit test adresinin yeni derleme takibi 024 kapsamında açık.
 
 ## 20 Aralık 2026 – 003 · Canlı öğretmen kabulü tamamlandı
 

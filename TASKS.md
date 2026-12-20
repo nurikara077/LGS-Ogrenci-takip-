@@ -44,10 +44,12 @@ Aşağıdaki maddeler mevcut işlevlerde eksik kontrolü içindir. Önce geçerl
 
 - [ ] **023** · Eski dalları ve kullanılmayan kod adaylarını listele. Bağımlılıkları ve silme riskini bildir.
 - [ ] **024** · Vercel yayın bağlantılarını doğrula. `main` canlı adresi, `staging` test adresini güncellemeli. Sabit adresleri dağıtım kimliğiyle karşılaştır.
+  - 20 Aralık 2026 · `d63aacd` staging önizlemesi hazır. Sabit test adresi `8fc74e7` derlemesini sunuyor.
 - [ ] **025** · Performans sorunlarını ölç. Değişiklikten önce ve sonra aynı ölçütü kullan.
 - [ ] **026** · Telefon ve tablette giriş, menüler, tablolar, grafikler ve formları kontrol et.
 - [ ] **027** · Eski teknik belgeleri son doğrulanmış davranışla karşılaştır. Tarihsel kayıtları koruyarak güncel belgelere yönlendir.
 
-- [ ] **028** · Öğretmen panelinde sınıfa konu ödevi. Sınıf ve kitap seçildikten sonra kitaptaki konular görünsün. Önceden verilen konular seçilemesin ve yeni konunun yayımlanmış testleri birlikte atanabilsin. Test veritabanı geçişi ve öğretmen arayüzü kabulü bekleniyor. İlgili görev: 015.
+- [x] **028** · Öğretmen panelinde sınıfa konu ödevi. Sınıf ve kitap seçildikten sonra kitaptaki konular görünsün. Önceden verilen konular seçilemesin ve yeni konunun yayımlanmış testleri birlikte atanabilsin.
+  - 20 Aralık 2026 · Sentetik tarayıcı kontrolü ve yalıtılmış SQL provası geçti. Test veritabanı geçişi ve önizleme sağlık kontrolleri doğrulandı. İlgili görev: 015.
 
 Yeni işlere sıradaki boş numarayı ver. Tamamlanan görevleri yeniden numaralandırma.
