@@ -138,3 +138,14 @@ export function calculateExamResultChange(current: StudentExamResult, previous: 
   if (currentNet === null || previousNet === null) return null;
   return Math.round((currentNet - previousNet) * 100) / 100;
 }
+
+export function examChanges(results: StudentExamResult[]) {
+  const changes = new Map<string, number | null>();
+  let previous: StudentExamResult | undefined;
+  for (const result of sortExamResultsByDate(results).reverse()) {
+    if (calculateExamResultMetrics(result.subjects).totalNet === null) continue;
+    if (previous) changes.set(result.id, calculateExamResultChange(result, previous));
+    previous = result;
+  }
+  return changes;
+}

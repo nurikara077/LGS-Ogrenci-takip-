@@ -114,7 +114,7 @@ test('shows section nets in each exam row on desktop and mobile, including absen
   await expect(vipRow).toContainText('29,33');
   await expect(vipRow).toContainText('Toplam Net');
   await expect(vipRow).toContainText('51,67');
-  await expect(vipRow).toContainText('Önceki sınava göre');
+  await expect(vipRow).toContainText('Önceki geçerli sınava göre');
   await expect(vipRow).toContainText('-17,33');
 
   const averages = page.getByRole('region', {name: 'Oturumlara göre ortalama net'});
@@ -141,4 +141,10 @@ test('shows section nets in each exam row on desktop and mobile, including absen
     expect(boxes.every(({width, height}) => width >= 50 && height >= 40)).toBe(true);
     expect(new Set(boxes.map(({x}) => Math.round(x))).size).toBe(3);
   }
+  await page.getByRole('tab', {name: 'Analizler'}).click();
+  await expect(page.getByRole('img', {name: 'Toplam net gelişimi'}).locator('circle')).toHaveCount(2);
+  await page.getByLabel('Grafikte gösterilecek net').selectOption('numeric');
+  await expect(page.getByRole('img', {name: 'Sayısal net gelişimi'}).locator('circle')).toHaveCount(3);
+  await page.getByLabel('Grafikte gösterilecek net').selectOption('math');
+  await expect(page.getByRole('img', {name: 'Matematik net gelişimi'})).toBeVisible();
 });

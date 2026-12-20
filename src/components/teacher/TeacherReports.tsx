@@ -1,3 +1,4 @@
+import {ClassExamReport} from "./ClassExamReport";
 import React, { useState } from 'react';
 import { useApp } from '../../context/AppContext';
 import { 
@@ -17,6 +18,7 @@ interface TeacherReportsProps {
 export const TeacherReports: React.FC<TeacherReportsProps> = ({ onSelectStudent }) => {
   const { 
     studentProfiles, 
+    examResultsEnabled,
     users, 
     dailyTasks, 
     studyRecords, 
@@ -143,6 +145,12 @@ export const TeacherReports: React.FC<TeacherReportsProps> = ({ onSelectStudent 
           </div>
         </div>
       </div>
+
+      {currentUser.role === "TEACHER" && examResultsEnabled === true && (
+        <ClassExamReport key={JSON.stringify([currentUser.id,selectedClass,filteredStudents.map(s=>s.id)])}
+          className={teacherClasses.find(c=>c.id===selectedClass)?.name}
+          studentIds={filteredStudents.map(s=>s.id)} />
+      )}
 
       {/* Aggregate KPI Comparison Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">

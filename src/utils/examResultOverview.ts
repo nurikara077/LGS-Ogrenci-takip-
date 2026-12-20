@@ -27,6 +27,7 @@ export type ExamResultOverview = {
 };
 
 export type ExamSubjectAverage = {
+  count: number;
   key: ExamSubjectKey;
   label: string;
   questionCount: number;
@@ -137,6 +138,7 @@ export function averageExamSubjectNets(results: StudentExamResult[]): ExamSubjec
       label: subject.label,
       questionCount: subject.questionCount,
       averageNet: meanNet(nets),
+      count: nets.length,
     };
   });
 }

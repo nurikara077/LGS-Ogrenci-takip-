@@ -1,3 +1,4 @@
+import {ExamTrend} from "./ExamTrend";
 import React, {useEffect, useMemo, useRef, useState} from 'react';
 import {
   ArrowDownRight,
@@ -14,10 +15,9 @@ import {
 } from 'lucide-react';
 import type {ExamResultRankings, StudentExamResult} from '../../types';
 import {
-  calculateExamResultChange,
+  examChanges,
   calculateExamResultMetrics,
   EXAM_RESULT_SECTIONS,
-  sortExamResultsByDate,
 } from '../../utils/examResultMetrics';
 import {
   averageExamSubjectNets,
@@ -71,7 +71,6 @@ export const ExamResultsPanel: React.FC<ExamResultsPanelProps> = ({studentId, st
   const [rankingLoading, setRankingLoading] = useState(false);
   const [rankingError, setRankingError] = useState('');
   const closeButtonRef = useRef<HTMLButtonElement>(null);
-  const sortedResults = useMemo(() => sortExamResultsByDate(results), [results]);
   const visibleResults = useMemo(
     () => filterExamResults(results, searchTerm, academicYear),
     [results, searchTerm, academicYear],
@@ -79,12 +78,7 @@ export const ExamResultsPanel: React.FC<ExamResultsPanelProps> = ({studentId, st
   const overview = useMemo(() => summarizeExamResults(visibleResults), [visibleResults]);
   const academicYears = useMemo(() => getExamAcademicYearOptions(results), [results]);
   const subjectAverages = useMemo(() => averageExamSubjectNets(visibleResults), [visibleResults]);
-  const changesByExamId = useMemo(() => new Map(sortedResults.flatMap((result, index) => {
-    const previousResult = sortedResults[index + 1];
-    return previousResult
-      ? [[result.id, calculateExamResultChange(result, previousResult)] as const]
-      : [];
-  })), [sortedResults]);
+  const changesByExamId = useMemo(() => examChanges(results), [results]);
   const selectedMetrics = selectedResult ? calculateExamResultMetrics(selectedResult.subjects) : null;
 
   useEffect(() => {
@@ -369,9 +363,9 @@ export const ExamResultsPanel: React.FC<ExamResultsPanelProps> = ({studentId, st
                             </strong>
                           </span>
                           <span className="col-span-2 flex items-center gap-1.5 text-xs sm:col-span-1 sm:justify-end sm:text-right">
-                            <span className="text-slate-400 sm:hidden">Önceki sınava göre</span>
+                            <span className="text-slate-400 sm:hidden">Önceki geçerli sınava göre</span>
                             <span>
-                              <span className="hidden text-[10px] text-slate-400 sm:block">Önceki sınava göre</span>
+                              <span className="hidden text-[10px] text-slate-400 sm:block">Önceki geçerli sınava göre</span>
                               <span className={`inline-flex items-center gap-0.5 font-semibold tabular-nums ${
                                 change === null ? 'text-slate-400' : change > 0 ? 'text-emerald-700' : change < 0 ? 'text-rose-700' : 'text-slate-500'
                               }`}>
@@ -392,10 +386,11 @@ export const ExamResultsPanel: React.FC<ExamResultsPanelProps> = ({studentId, st
               ) : (
                 <section className="overflow-hidden rounded-xl border border-slate-200">
                   <header className="border-b border-slate-100 bg-slate-50 px-4 py-3">
+                    <ExamTrend results={visibleResults} />
                     <h3 className="text-sm font-semibold text-slate-800">Derslere göre ortalama net</h3>
-                    <p className="mt-1 text-xs text-slate-500">Yalnızca altı ders verisi ve soru sayıları geçerli sınavlar kullanılır.</p>
+                    <p className="mt-1 text-xs text-slate-500">Her ders için geçerli sonuçların ortalaması gösterilir.</p>
                   </header>
-                  {overview.validExamCount === 0 ? (
+                  {subjectAverages.every(item => item.count === 0) ? (
                     <p className="px-4 py-8 text-center text-sm text-slate-500">Analiz için geçerli sınav sonucu bulunmuyor.</p>
                   ) : (
                     <ul className="divide-y divide-slate-100">
