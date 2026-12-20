@@ -26,3 +26,9 @@ Test ve canlı Supabase projelerini ayrı izle. Her kayıt için tarih, ortam, g
 - Yedek ve dosya depolamasının geri yüklenebilirliğini ayrı doğrula. SQL işlemi tamamlandıktan sonra uygulama sürümünü geri almak veritabanını eski durumuna döndürmez.
 
 **001** yalnızca belge değişikliğidir. Herhangi bir veritabanı işlemi gerektirmez.
+
+## 20 Aralık 2026 – 028 · Sınıfa konu ödevi · Hazırlandı
+
+- [Sürümlü geçiş](supabase/migrations/20261220202057_teacher_class_topic_homework.sql) mevcut ödev seçenekleri ve kayıt yordamlarını genişletir. Önceki sınıf ödevlerini, öğrenci listesinin bugünkü durumundan bağımsız olarak sınıf ödevi geçmişinden okur. Geçiş veri satırı eklemez, güncellemez veya silmez.
+- Test ortamında önce geçişi uygula. Ardından sınıf ve kitap seçimini, daha önce verilen konunun engellenmesini ve yeni konunun tüm yayımlanmış testlerle atanmasını sentetik kayıtla doğrula. [SQL kabul senaryosu](tests/sql/teacher-school-access/class-topic-homework.sql)
+- Geri dönüşte önce önceki uygulama derlemesini geri al. Sonra `education_teacher_assignment_options` yordamını [önceki tanımına](docs/staging-migrations/advanced_school_homework.sql), `education_teacher_assignment_create` yordamını [önceki tanımına](docs/staging-migrations/teacher_portal_assignment_preview.sql) döndür. Yalnızca bu geçişte eklenen dört özel yardımcı yordamı kaldır. Mevcut ödev kayıtlarını koru.

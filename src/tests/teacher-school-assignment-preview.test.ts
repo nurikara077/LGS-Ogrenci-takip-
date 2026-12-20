@@ -1,5 +1,5 @@
 import {describe,expect,it} from 'vitest';
-import {parseAssignmentInput,parseAssignmentOptionsInput,parseAssignmentOptions,parseAssignmentChoices,parseAssignmentResult} from '../utils/teacherSchoolAssignment';
+import {getAssignableTopicTests,MAX_ASSIGNMENT_TESTS,parseAssignmentInput,parseAssignmentOptionsInput,parseAssignmentOptions,parseAssignmentChoices,parseAssignmentResult} from '../utils/teacherSchoolAssignment';
 const H='HIGH_SCHOOL' as const;
 const target={recipientType:'CLASS' as const,recipientId:'class',teacherId:'teacher',subjectId:'subject'};
 const student={...target,recipientType:'STUDENT' as const,recipientId:'s1'};
@@ -31,6 +31,30 @@ describe('scoped class and resource homework contracts',()=>{
   expect(()=>parseAssignmentInput({...test,testSelections:[]})).toThrow();
   expect(()=>parseAssignmentInput({...test,testSelections:[...test.testSelections,...test.testSelections]})).toThrow();
   expect(()=>parseAssignmentInput({...test,startPage:1})).toThrow();
+ });
+ it('uses only the selected topic and prevents assigning closed or oversized topics',()=>{
+  const twoTests=[...options.tests,{...options.tests[0],id:'12345678-1234-4234-8234-123456789013',number:2}];
+  const classTopics=[
+   {id:'topic-1',name:'Unit',unitName:'First unit',assigned:false,tests:twoTests},
+   {id:'topic-2',name:'Unit',unitName:'Second unit',assigned:true,tests:options.tests},
+   {id:'topic-3',name:'Empty unit',unitName:null,assigned:false,tests:[]},
+  ];
+  const result=parseAssignmentOptions({...options,classTopics},H,target,'book');
+  expect(result.classTopics).toEqual(classTopics);
+  expect(getAssignableTopicTests(result.classTopics?.[0])).toEqual(twoTests);
+  expect(getAssignableTopicTests(result.classTopics?.[1])).toEqual([]);
+  expect(getAssignableTopicTests(result.classTopics?.[2])).toEqual([]);
+  expect(getAssignableTopicTests({...classTopics[0],tests:Array(MAX_ASSIGNMENT_TESTS+1).fill(twoTests[0])})).toEqual([]);
+  expect(()=>parseAssignmentOptions({...options,tests:[],classTopics},H,target,null)).toThrow();
+  expect(()=>parseAssignmentOptions({...options,recipients:[options.recipients[0]],classTopics},H,student,'book')).toThrow();
+ });
+ it('preserves the topic ID only on a full-class test assignment',()=>{
+  const payload={...input,topicId:'topic-1',taskType:'TEST_TARGET',startPage:null,endPage:null,
+   testSelections:[{resourceTestId:key,expectedRevision:1}]};
+  expect(parseAssignmentInput(payload)).toEqual(payload);
+  expect(()=>parseAssignmentInput({...payload,selectionMode:'SELECTED'})).toThrow();
+  expect(()=>parseAssignmentInput({...payload,target:student,studentIds:['s1']})).toThrow();
+  expect(()=>parseAssignmentInput({...input,topicId:'topic-1'})).toThrow();
  });
  it('only accepts simple tasks through class creation',()=>{
   const free={...input,taskType:'FREE_TASK',resourceId:null,startPage:null,endPage:null,title:'Review'};

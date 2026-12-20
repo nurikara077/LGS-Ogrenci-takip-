@@ -48,4 +48,6 @@ Aşağıdaki maddeler mevcut işlevlerde eksik kontrolü içindir. Önce geçerl
 - [ ] **026** · Telefon ve tablette giriş, menüler, tablolar, grafikler ve formları kontrol et.
 - [ ] **027** · Eski teknik belgeleri son doğrulanmış davranışla karşılaştır. Tarihsel kayıtları koruyarak güncel belgelere yönlendir.
 
+- [ ] **028** · Öğretmen panelinde sınıfa konu ödevi. Sınıf ve kitap seçildikten sonra kitaptaki konular görünsün. Önceden verilen konular seçilemesin ve yeni konunun yayımlanmış testleri birlikte atanabilsin. Test veritabanı geçişi ve öğretmen arayüzü kabulü bekleniyor. İlgili görev: 015.
+
 Yeni işlere sıradaki boş numarayı ver. Tamamlanan görevleri yeniden numaralandırma.

@@ -22,6 +22,7 @@ Bu tablo son doğrulama anını gösterir. Belge commitleri dalın son kimliğin
 - Üç panelin veritabanı sorguları salt okunur kontrolde çalıştı. Canlı öğrenci oturumunun tarayıcı kabulü bekleniyor.
 - 20 Aralık 2026’da canlı yönetici kabulü (002) tamamlandı. Kurum ve rol ekran kanıtıyla doğrulandı. Kullanıcı Sınıflar, Öğrenciler, Öğretmenler ve Kaynaklar bölümlerinde iki kademe düğmesini ve listelerin seçilen kademeye göre güncellendiğini doğruladı. [Değişiklik geçmişi](CHANGELOG.md)
 - 20 Aralık 2026’da canlı öğretmen kabulü (003) tamamlandı. Kullanıcı Öğrencilerim bölümünde yalnızca etkin atamalardaki sınıfların göründüğünü ve öğrenci listelerinin atamalarla eşleştiğini doğruladı. [Değişiklik geçmişi](CHANGELOG.md)
+- Sınıfa konu ödevi (028) için form ve geçmiş konu denetimi hazırlandı. Yalıtılmış SQL provası geçti. Test veritabanı geçişi ve öğretmen arayüzü kabulü açık. [Veritabanı kaydı](DATABASE_CHANGES.md)
 - Doğrulanmış geri yükleme, Supabase uyarıları ve test alan adının otomatik takibi [bilinen sorunlarda](KNOWN_ISSUES.md) kayıtlı.
 
 **Sıradaki iş** · [004 – Öğrenci girişi](TASKS.md). Canlı öğrenci oturumunda doğru profilin, öğrencinin kendi ödevlerinin ve sınav sonuçlarının göründüğünü doğrula.

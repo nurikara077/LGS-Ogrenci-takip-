@@ -2,6 +2,11 @@
 
 Yeni kayıtları en üste ekle. Tarihi, görev numarasını, ortamı, kullanıcıya etkisini, doğrulamayı ve varsa bilinen commit bağlantısını yaz. Dağıtımı ayrıca doğruladıysan yayın durumunu kaydet.
 
+## 20 Aralık 2026 – 028 · Sınıfa konu ödevi
+
+- Öğretmen ödev formunda sınıf ve kitap seçildikten sonra kitabın konuları listelenir. Daha önce aynı sınıfa verilen konular işaretlenir ve seçilemez. Uygun konu seçildiğinde yayımlanmış testlerin tamamı görünür.
+- Kayıt yordamı, sınıfın ödev geçmişini ve testlerin güncel listesini aynı işlem içinde denetler. Test veritabanı geçişi ve öğretmen arayüzü kabulü bekleniyor. [Veritabanı kaydı](DATABASE_CHANGES.md)
+
 ## 20 Aralık 2026 – 003 · Canlı öğretmen kabulü tamamlandı
 
 - Kullanıcı canlıda öğretmen hesabıyla giriş yaptı. Öğrencilerim bölümünde yalnızca etkin atamalardaki sınıfların göründüğünü ve öğrenci listelerinin atamalarla eşleştiğini doğruladı.
