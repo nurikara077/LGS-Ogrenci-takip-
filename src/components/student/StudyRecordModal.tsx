@@ -1,3 +1,5 @@
+import {remainingRanges} from '../../utils/pageProgress';
+import {hasHomeworkPages} from '../../utils/homeworkSchedule';
 import React, { useState, useEffect } from 'react';
 import { useApp } from '../../context/AppContext';
 import {getResourceDisplayName} from '../../utils/resourceDisplay';
@@ -16,7 +18,7 @@ interface StudyRecordModalProps {
 
 export const StudyRecordModal: React.FC<StudyRecordModalProps> = ({ isOpen, onClose, task, onSuccess, plannedPages }) => {
   const {
-    currentUser,
+    currentUser, studyRecords = [],
     studentProfiles,
     resourceTopics,
     resources,
@@ -40,16 +42,24 @@ export const StudyRecordModal: React.FC<StudyRecordModalProps> = ({ isOpen, onCl
       )
     : undefined;
 
+  const first = plannedPages?.startPage ?? task?.startPage ?? 0;
+  const last = plannedPages?.endPage ?? task?.endPage ?? 0;
+  const pageMode = task && task.resourceId && hasHomeworkPages(task) &&
+    task.taskType !== 'TEST_TARGET' && task.verificationStatus !== 'REJECTED' && last >= first;
+  const gaps = pageMode && task ? remainingRanges(task.id, first, last, studyRecords) : [];
+  const initialStart = gaps[0]?.[0] ?? first;
+  const initialEnd = gaps[0]?.[1] ?? last;
+
   useEffect(() => {
     if (task) {
       setActualQuestions(0);
       setActualMinutes(0);
-      setStartPage(plannedPages?.startPage ?? task.startPage ?? 0);
-      setEndPage(plannedPages?.endPage ?? task.endPage ?? 0);
+      setStartPage(initialStart);
+      setEndPage(initialEnd);
       setNotes('');
       setErrorMessage('');
     }
-  }, [task, assignedSr, plannedPages?.startPage, plannedPages?.endPage]);
+  }, [task?.id, isOpen, initialStart, initialEnd]);
 
   if (!isOpen || !task) return null;
   if (task.taskType === 'TEST_TARGET') {
@@ -62,9 +72,15 @@ export const StudyRecordModal: React.FC<StudyRecordModalProps> = ({ isOpen, onCl
   const currentStudent = studentProfiles.find((profile) => profile.userId === currentUser.id);
   const isOverdueTask = isTaskOverdue(task, getLocalToday());
 
+  const rangeError = !pageMode ? '' :
+    !Number.isInteger(startPage) || !Number.isInteger(endPage) || startPage < first || endPage > last || startPage > endPage
+      ? first + '–' + last + ' içinde geçerli bir aralık girin.'
+      : !gaps.some(([a,b]) => startPage >= a && endPage <= b)
+        ? 'Bu aralıkta daha önce kaydedilmiş sayfalar var. Yalnızca kalan sayfaları seçin.' : '';
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (saving) return;
+    if (saving || rangeError) return;
     setErrorMessage('');
 
     if (locked) { setErrorMessage('Bu ödev öğretmeniniz tarafından onaylandı.'); return; }
@@ -98,7 +114,7 @@ export const StudyRecordModal: React.FC<StudyRecordModalProps> = ({ isOpen, onCl
       const completedEndPage = endPage ? Number(endPage) : undefined;
       const studentNotes = notes.trim() || undefined;
 
-      if (isOverdueTask && !plannedPages) {
+      if (isOverdueTask && !plannedPages && !pageMode) {
         const result = await completeLateDailyTask(
           task.id,
           currentStudent.id,
@@ -119,7 +135,7 @@ export const StudyRecordModal: React.FC<StudyRecordModalProps> = ({ isOpen, onCl
           completedStartPage,
           completedEndPage,
           studentNotes,
-          completeTask: !plannedPages,
+          completeTask: !plannedPages && !pageMode,
         });
       }
 
@@ -158,10 +174,24 @@ export const StudyRecordModal: React.FC<StudyRecordModalProps> = ({ isOpen, onCl
             <p className="text-xs font-semibold text-blue-700">Ödev Konusu</p>
             <p className="mt-1 font-bold text-slate-900">{topic?.title || task.description || 'Öğretmeninizin verdiği çalışma'}</p>
             {startPage > 0 && endPage >= startPage && <p className="mt-2 text-sm text-blue-800">Sayfa {startPage}–{endPage} · {endPage - startPage + 1} sayfa</p>}
-            <p className="mt-2 text-xs text-slate-600">{plannedPages ? 'Bu günlük hedef kaydedilir. Tüm sayfa hedeflerin tamamlandığında ödevin otomatik öğretmen onayına gönderilir.' : 'Yaptım dediğinde ödev öğretmen onayına gönderilir. Öğretmenin onayladığında tamamlanmış sayılır.'}</p>
+            <p className="mt-2 text-xs text-slate-600">{pageMode ? 'Çözdüğün sayfaları seç. Ödevin tüm sayfaları bitince öğretmen onayına gönderilir.' : plannedPages ? 'Bu günlük hedef kaydedilir. Tüm sayfa hedeflerin tamamlandığında ödevin otomatik öğretmen onayına gönderilir.' : 'Yaptım dediğinde ödev öğretmen onayına gönderilir. Öğretmenin onayladığında tamamlanmış sayılır.'}</p>
           </div>
           {locked && <p className="text-sm text-emerald-700">Bu ödev öğretmeniniz tarafından onaylandı.</p>}
 
+          {pageMode && !locked && <fieldset disabled={saving} className="space-y-3 text-sm text-slate-700">
+            <legend className="font-semibold">Kalan sayfalar{plannedPages ? ' (günlük hedef)' : ''} · {gaps.map(([a,b]) => a === b ? a : a + '–' + b).join(', ') || 'Yok'}</legend>
+            <div className="grid grid-cols-2 gap-3">
+              <label>Başlangıç sayfası
+                <input type="number" required min={first} max={last} value={startPage || ''}
+                  onChange={e => setStartPage(Number(e.target.value))} className="w-full border rounded-lg p-2" />
+              </label>
+              <label>Bitiş sayfası
+                <input type="number" required min={first} max={last} value={endPage || ''}
+                  onChange={e => setEndPage(Number(e.target.value))} className="w-full border rounded-lg p-2" />
+              </label>
+            </div>
+            {rangeError && <p role="alert" className="text-rose-700">{rangeError}</p>}
+          </fieldset>}
           {/* Notes / Feedback */}
           <div>
             <label className="block text-xs font-semibold text-slate-700 mb-1">
@@ -187,11 +217,11 @@ export const StudyRecordModal: React.FC<StudyRecordModalProps> = ({ isOpen, onCl
               Vazgeç
             </button>
             <button
-              disabled={locked || saving}
+              disabled={locked || saving || Boolean(rangeError)}
               type="submit"
               className="px-5 py-2 text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-700 rounded-xl shadow-xs transition-colors"
             >
-              {saving ? 'Kaydediliyor...' : plannedPages ? 'Günlük Hedefi Tamamladım' : 'Ödevi Yaptım'}
+              {saving ? 'Kaydediliyor...' : pageMode ? 'Sayfaları Kaydet' : plannedPages ? 'Günlük Hedefi Tamamladım' : 'Ödevi Yaptım'}
             </button>
           </div>
         </form>
