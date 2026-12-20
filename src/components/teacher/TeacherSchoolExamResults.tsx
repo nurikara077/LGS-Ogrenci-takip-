@@ -1,9 +1,10 @@
+import {ExamScoreTable} from '../common/ExamScoreTable';
 import {ExamProgress} from '../common/ExamProgress';
 import {SchoolExamReport} from '../common/SchoolExamReport';
 import React,{useEffect,useState} from 'react';
 import type {SchoolLevel} from '../../utils/schoolLevelScope';
 import type {PortalStudent} from '../../utils/teacherSchoolPortal';
-import {parseExamSnapshot,examNet,examRecordedNet,examSectionLabel,type ExamSnapshot,type ExamType} from '../../utils/teacherSchoolExams';
+import {parseExamSnapshot,examRecordedNet,type ExamSnapshot,type ExamType} from '../../utils/teacherSchoolExams';
 export function TeacherSchoolExamResults({level,students,initialStudentId}:{key?:string;level:SchoolLevel;students:PortalStudent[];initialStudentId?:string|null}){
  const [studentId,setStudent]=useState(initialStudentId&&students.some(s=>s.id===initialStudentId)?initialStudentId:students[0]?.id??'');
  const [showAnalysis,setShowAnalysis]=useState(false);
@@ -31,8 +32,7 @@ export function TeacherSchoolExamResults({level,students,initialStudentId}:{key?
   {visible&&visible.resultCount>visible.results.length&&<p className="text-xs text-amber-800">Son {visible.results.length} kayıt gösteriliyor.</p>}
   {visible&&rows.length>0&&<ExamProgress key={studentId+filter} results={rows}/>}
   {visible&&rows.map(r=><article key={r.id} className="rounded-xl border bg-white p-4 space-y-3"><div className="flex flex-wrap justify-between gap-2"><div><h3 className="font-bold">{r.title}</h3><p className="text-xs text-slate-500">{r.examType} · {new Date(r.examDate+'T12:00:00Z').toLocaleDateString('tr-TR',{timeZone:'UTC'})}</p></div><div className="text-right"><strong className="text-2xl text-blue-900">{examRecordedNet(r).toLocaleString('tr-TR',{maximumFractionDigits:2})}</strong><span className="block text-xs text-slate-500">Kaydedilen bölüm neti</span></div></div>
-   <div className="overflow-x-auto"><table className="w-full min-w-[460px] text-sm"><thead className="text-left text-slate-500"><tr><th className="py-2">Ders / test</th><th>Doğru</th><th>Yanlış</th><th>Boş</th><th>Net</th></tr></thead><tbody className="divide-y">{r.scores.map(s=><tr key={s.section}><td className="py-2 font-medium">{examSectionLabel(r.examType,s.section)}</td><td>{s.correct}</td><td>{s.incorrect}</td><td>{s.questionCount===null?'—':s.questionCount-s.correct-s.incorrect}</td><td>{examNet(r.examType,s.correct,s.incorrect).toLocaleString('tr-TR',{maximumFractionDigits:2})}</td></tr>)}</tbody></table></div>
-   {r.examType==='AYT'&&r.scores.length<4&&<p className="text-xs text-slate-500">Yalnız kaydedilen testler gösterilir. Girilmeyen testler sıfır sayılmaz.</p>}
+   <ExamScoreTable type={r.examType} scores={r.scores}/>
   </article>)}
   {visible&&!rows.length&&<p className="rounded-lg bg-white p-6 text-sm text-slate-500">Bu öğrenci için seçili türde sınav sonucu bulunamadı.</p>}
   </>}

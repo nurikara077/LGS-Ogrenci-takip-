@@ -1,3 +1,4 @@
+import {ExamScoreTable} from '../common/ExamScoreTable';
 import type {HomeworkPackage} from '../../utils/homeworkPackage';
 import {ExamProgress} from '../common/ExamProgress';
 import React,{useEffect,useRef,useState} from 'react';
@@ -6,7 +7,7 @@ import {useApp} from '../../context/AppContext';
 import {SCHOOL_LEVEL_LABELS,SCHOOL_LEVELS,type SchoolLevel} from '../../utils/schoolLevelScope';
 import {parseStudentPortalSnapshot,parseStudentPortalWrite,parseStudentWriteResult,studentPortalRequest,type StudentPortalSnapshot,type StudentPortalTask,type StudentPortalBook,type StudentPortalWrite,type StudentTaskTest} from '../../utils/studentSchoolPortal';
 import {schoolMonday,addCalendarDays} from '../../utils/teacherSchoolLearning';
-import {examNet,examSectionLabel,examRecordedNet} from '../../utils/teacherSchoolExams';
+import {examRecordedNet} from '../../utils/teacherSchoolExams';
 import {SchoolNotificationsDialog,useSchoolNotifications} from '../common/SchoolNotifications';
 import {YksCountdown} from '../common/YksCountdown';
 import {LgsCountdown} from '../common/LgsCountdown';
@@ -100,6 +101,8 @@ function StudentProfile({selected,switchLevel}:{selected:SchoolLevel;switchLevel
  const refresh=()=>{setData(null);setFailure(false);setRev(n=>n+1);};
  useEffect(()=>{const c=new AbortController();void studentPortalRequest('student-school-portal',selected,undefined,c.signal).then(v=>parseStudentPortalSnapshot(v,currentUser.id,selected)).then(d=>{if(!c.signal.aborted){setData(d);setWeek(w=>w??schoolMonday(d.today));}}).catch(()=>{if(!c.signal.aborted){setFailure(true);setData(null);}});return()=>c.abort();},[currentUser.id,rev,selected]);
  useEffect(()=>()=>mutation.current?.abort(),[currentUser.id]);
+ const [examFilter,setExamFilter]=useState('ALL');
+ const examRows=(data?.exams.results??[]).filter(e=>examFilter==='ALL'||e.examType===examFilter);
  const level=data?.educationLevel??null;
  const notifications=useSchoolNotifications(level,currentUser.id);
  const choose=(s:Selection)=>{setSelection(s);window.scrollTo({top:0,behavior:'smooth'});setWriteError(null);setNotice(null);};
@@ -141,7 +144,20 @@ function StudentProfile({selected,switchLevel}:{selected:SchoolLevel;switchLevel
  {panel==='books'&&<>{data.resourceCount>data.resources.length&&<p>Son {data.resources.length} kaynak gösteriliyor.</p>}{!data.resources.length&&<p className={box}>Atanmış kaynak yok.</p>}<div className="grid gap-3 md:grid-cols-2">{data.resources.map(b=><article key={b.id} className={box}><p className="text-sm text-slate-500">{b.subjectName}</p><h2 className="font-bold">{b.name}</h2><p className="text-sm mt-2">Sayfa {b.startPage}–{b.endPage} · {b.completedPages}/{b.endPage-b.startPage+1} sayfa · {b.tests.filter(t=>t.completed).length}/{b.tests.length} listelenen test</p><progress className="w-full mt-2" max={b.endPage-b.startPage+1} value={b.completedPages}/><button className={button+' mt-3'} onClick={()=>choose({book:b})}>Çalışma kaydet</button>{b.tests.length>0&&<details className="mt-3"><summary className="text-sm font-semibold cursor-pointer">Test kataloğu</summary><ul className="max-h-60 overflow-auto text-sm divide-y mt-2">{b.tests.map(t=><li key={t.id} className="py-2">{t.topic} · Test {t.number} · {t.questions} soru{t.completed?' · Tamamlandı':t.revision&&<button type="button" className={light+' ml-2'} disabled={busy} onClick={()=>choose({book:b,test:{id:t.id,label:t.topic+' / '+t.number,questions:t.questions,revision:t.revision!,submitted:false,correct:null,incorrect:null,blank:null}})}>Sonuç gir</button>}</li>)}</ul>{b.tests.length===1000&&<p className="text-xs">İlk 1.000 test gösteriliyor.</p>}</details>}</article>)}</div></>}
  {panel==='study'&&<><p className="text-sm text-slate-600">Son {data.study.length} çalışma kaydı</p>{!data.study.length&&<p className={box}>Henüz çalışma kaydı yok.</p>}{data.study.map(r=><article key={r.id} className={box}><div className="flex flex-wrap justify-between gap-2"><h3 className="font-semibold">{r.resourceName||r.subjectName||'Çalışma'}</h3><span className="text-sm text-slate-500">{dateLabel(r.date)}</span></div><p className="text-sm mt-2">{r.score&&<strong className="block">{r.score}</strong>}{r.questions} soru · {r.minutes} dakika{r.startPage!==null&&` · Sayfa ${r.startPage}–${r.endPage}`}</p></article>)}</>}
  {panel==='week'&&week&&<><div className="flex justify-between items-center gap-2"><button className={light} onClick={()=>setWeek(addCalendarDays(week,-7))}>Önceki</button><p className="text-sm font-bold">{dateLabel(week)} – {dateLabel(addCalendarDays(week,6))}</p><button className={light} onClick={()=>setWeek(addCalendarDays(week,7))}>Sonraki</button></div>{Array.from({length:7},(_,i)=>addCalendarDays(week,i)).map(d=><section key={d} className={box}><h2 className="font-bold mb-2">{new Date(d+'T12:00:00Z').toLocaleDateString('tr-TR',{weekday:'long',day:'numeric',month:'long',timeZone:'Europe/Istanbul'})}</h2>{data.tasks.filter(t=>t.taskDate===d).map(t=><TaskCard key={t.id} t={t} today={data.today} onSelect={choose}/>)}{!data.tasks.some(t=>t.taskDate===d)&&<p className="text-sm text-slate-500">Planlanmış ödev yok.</p>}</section>)}</>}
- {panel==='exams'&&<><ExamProgress results={data.exams.results}/>{!data.exams.results.length&&<p className={box}>Henüz sınav sonucu yok.</p>}{data.exams.resultCount>data.exams.results.length&&<p className="text-sm">Son {data.exams.results.length} sınav gösteriliyor.</p>}{data.exams.results.map(e=><article key={e.id} className={box}><div className="flex flex-wrap justify-between gap-2"><h2 className="font-bold">{e.examType} · {e.title}</h2><span className="text-sm text-slate-600">{dateLabel(e.examDate)} · {examRecordedNet(e)} net (kayıtlı bölümler)</span></div><div className="mt-3 overflow-x-auto"><table className="w-full text-sm text-left"><thead><tr><th>Ders</th><th>Doğru</th><th>Yanlış</th><th>Net</th></tr></thead><tbody>{e.scores.map(s=><tr key={s.section} className="border-t"><td className="py-2">{examSectionLabel(e.examType,s.section)}</td><td>{s.correct}</td><td>{s.incorrect}</td><td>{examNet(e.examType,s.correct,s.incorrect)}</td></tr>)}</tbody></table></div></article>)}</>}
+ {panel==='exams'&&<>
+  {level==='HIGH_SCHOOL'&&<label className={box+' block'}>Sınav türü
+    <select className={input+' mt-1'} value={examFilter} onChange={e=>setExamFilter(e.target.value)}>
+     <option value="ALL">Tüm sınavlar</option>{['TYT','AYT','YDT'].map(t=><option key={t}>{t}</option>)}
+    </select></label>}
+  <ExamProgress key={examFilter} results={examRows}/>
+  {data.exams.resultCount>data.exams.results.length&&<p className="text-sm">Son {data.exams.results.length} sınav gösteriliyor.</p>}
+  {!examRows.length&&<p className={box}>Gösterilecek sınav sonucu yok.</p>}
+  {examRows.map(e=><article key={e.id} className={box}>
+   <div className="flex flex-wrap justify-between gap-2"><h2 className="font-bold">{e.examType} · {e.title}</h2>
+   <span className="text-sm text-slate-600">{dateLabel(e.examDate)} · {examRecordedNet(e).toLocaleString('tr-TR')} net</span></div>
+   <ExamScoreTable type={e.examType} scores={e.scores}/>
+  </article>)}
+ </>}
  </main></>}
  {level&&showNotifications&&<SchoolNotificationsDialog level={level} model={notifications} onClose={()=>setShowNotifications(false)}/>}
  </div>;

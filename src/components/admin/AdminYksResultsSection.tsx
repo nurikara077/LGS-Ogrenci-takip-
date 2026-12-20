@@ -1,7 +1,8 @@
+import {ExamScoreTable} from '../common/ExamScoreTable';
 import {YksFileImportPanel} from './YksFileImportPanel';
 import {readCsvFile} from '../../utils/delimitedImport';
 import React,{useEffect,useRef,useState} from 'react';
-import {YKS_SECTIONS,parseExamRoster,parseYksPastedRows,parseYksCreate,parseYksCreateResult,examNet,type ExamRoster,type YksType,type YksRow,type YksCreate} from '../../utils/teacherSchoolExams';
+import {YKS_SECTIONS,parseExamRoster,parseYksPastedRows,parseYksCreate,parseYksCreateResult,type ExamRoster,type YksType,type YksRow,type YksCreate} from '../../utils/teacherSchoolExams';
 import {getLocalToday} from '../../utils/dateUtils';
 const field='block w-full rounded-lg border border-slate-300 bg-white p-2 text-sm';
 async function post(action:string,data:unknown,signal:AbortSignal){
@@ -71,7 +72,7 @@ export function AdminYksResultsSection(){
   {type==='AYT'&&<p className="text-xs text-slate-500">Öğrencinin katılmadığı AYT testinin doğru ve yanlış alanlarını boş bırakabilirsiniz.</p>}
   {mode!=='FILE'&&<button type="button" disabled={locked} onClick={preview} className="rounded-lg border border-blue-800 px-4 py-2 text-blue-900 text-sm font-semibold">Kontrol et</button>}
   {review&&<div className="rounded-lg border border-blue-200 bg-blue-50 p-3 space-y-2"><h3 className="font-semibold text-sm">Önizleme · {review.rows.length} öğrenci</h3>
-   <div className="max-h-64 overflow-auto divide-y">{review.rows.map(r=><div key={r.studentId} className="py-2 text-sm"><strong>{r.expectedName} · {r.expectedNumber??'Numarasız'}</strong><p className="text-xs text-slate-600">{r.scores.map(s=>`${sections.find(x=>x.key===s.section)?.label}: ${s.correct}D / ${s.incorrect}Y / ${examNet(type,s.correct,s.incorrect)} net`).join(' · ')}</p></div>)}</div>
+   <div className="max-h-64 overflow-auto divide-y">{review.rows.map(r=><div key={r.studentId} className="py-2 text-sm"><strong>{r.expectedName} · {r.expectedNumber??'Numarasız'}</strong><ExamScoreTable type={review.examType} scores={r.scores}/></div>)}</div>
    <button type="button" disabled={locked} onClick={()=>void save()} className="rounded-lg bg-emerald-700 px-4 py-2 text-sm font-semibold text-white">{busy?'Kaydediliyor…':'Doğrulanan lise sonuçlarını kaydet'}</button></div>}
   </>}
  </section>;

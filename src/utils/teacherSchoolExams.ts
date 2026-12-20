@@ -94,3 +94,17 @@ export function parseYksPastedRows(text:string,type:YksType,students:ExamStudent
  });
  if(new Set(rows.map(r=>r.studentId)).size!==rows.length)return fail();return rows;
 }
+
+/** A missing AYT section is outside the recorded denominator. */
+export function examBreakdown(type:ExamType, scores:(YksScore & {questionCount?:number|null})[]){
+ const rows=scores.map(score=>{
+  const count=type==='LGS'?score.questionCount:YKS_SECTIONS[type].find(s=>s.key===score.section)?.questions;
+  return {...score,label:examSectionLabel(type,score.section),
+   blank:count==null?null:count-score.correct-score.incorrect,
+   net:examNet(type,score.correct,score.incorrect)};
+ });
+ const correct=rows.reduce((sum,r)=>sum+r.correct,0);
+ const incorrect=rows.reduce((sum,r)=>sum+r.incorrect,0);
+ const blank=rows.some(r=>r.blank===null)?null:rows.reduce((sum,r)=>sum+(r.blank??0),0);
+ return {rows,correct,incorrect,blank,net:examNet(type,correct,incorrect)};
+}
