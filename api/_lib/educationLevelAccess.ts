@@ -1,3 +1,4 @@
+import {readEffectiveTeacherSchoolAccess} from './teacherSchoolAccess.js';
 import {isEducationLevel, type EducationLevel} from '../../src/utils/educationLevel.js';
 import {getSupabaseServerClient, validateStagingSupabaseConfiguration} from './supabase.js';
 import type {SupabaseActor} from './supabaseActor.js';
@@ -17,6 +18,9 @@ export function isEducationLevelSelectionEnabled(): boolean {
 }
 
 export async function listEducationLevelAccess(actor: SupabaseActor): Promise<EducationLevel[]> {
+  if (actor.role === 'TEACHER') {
+    return (await readEffectiveTeacherSchoolAccess(actor.id)).allowedLevels;
+  }
   const {data, error} = await getSupabaseServerClient()
     .from('user_education_level_access')
     .select('education_level')
@@ -31,5 +35,14 @@ export async function listEducationLevelAccess(actor: SupabaseActor): Promise<Ed
     if (!isEducationLevel(row.education_level)) throw new Error('Unexpected education level.');
     levels.push(row.education_level);
   }
-  return levels;
+  if (actor.role !== 'STUDENT' || !levels.length) return levels;
+  const profiles = await getSupabaseServerClient().from('students')
+    .select('education_level')
+    .eq('organization_id', actor.organizationId)
+    .eq('user_id', actor.id)
+    .eq('is_active', true);
+  if (profiles.error || !Array.isArray(profiles.data)) throw new Error('Student scope unavailable.');
+  return levels.filter(level =>
+    profiles.data!.filter(profile => profile.education_level === level).length === 1
+  );
 }

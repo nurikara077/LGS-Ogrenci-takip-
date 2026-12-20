@@ -42,7 +42,7 @@ export function parseStudentPortalWrite(v:unknown):StudentPortalWrite{
  return {requestId:uuid(r.requestId),operation,taskId,resourceId,questions,minutes,startPage,endPage,notes:r.notes,entry};
 }
 export function parseStudentWriteResult(v:unknown,level:SchoolLevel,p:StudentPortalWrite){const r=obj(v);if(r.educationLevel!==level||r.requestId!==p.requestId||r.taskId!==p.taskId)return fail();return {completed:bool(r.completed),replayed:bool(r.replayed)};}
-export async function studentPortalRequest(action:'student-school-portal'|'student-school-write',level:SchoolLevel|null,data:StudentPortalWrite|undefined,signal?:AbortSignal){
+export async function studentPortalRequest(action:'student-school-levels'|'student-school-portal'|'student-school-write',level:SchoolLevel|null,data:StudentPortalWrite|undefined,signal?:AbortSignal){
  const response=await fetch('/api/data',{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,educationLevel:level,data}),signal});
  const payload=await response.json();if(!response.ok||payload.success!==true)throw Error(response.status===409?'Kayıt değişti veya öğretmen tarafından onaylandı.':'Öğrenci işlemi doğrulanamadı.');return payload.data as unknown;
 }

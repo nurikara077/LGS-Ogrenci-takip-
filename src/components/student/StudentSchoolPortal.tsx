@@ -3,7 +3,7 @@ import {ExamProgress} from '../common/ExamProgress';
 import React,{useEffect,useRef,useState} from 'react';
 import {BookOpen,CalendarDays,ClipboardList,GraduationCap,Home,LogOut,Bell,RefreshCw,ChartNoAxesCombined} from 'lucide-react';
 import {useApp} from '../../context/AppContext';
-import {SCHOOL_LEVEL_LABELS} from '../../utils/schoolLevelScope';
+import {SCHOOL_LEVEL_LABELS,SCHOOL_LEVELS,type SchoolLevel} from '../../utils/schoolLevelScope';
 import {parseStudentPortalSnapshot,parseStudentPortalWrite,parseStudentWriteResult,studentPortalRequest,type StudentPortalSnapshot,type StudentPortalTask,type StudentPortalBook,type StudentPortalWrite,type StudentTaskTest} from '../../utils/studentSchoolPortal';
 import {schoolMonday,addCalendarDays} from '../../utils/teacherSchoolLearning';
 import {examNet,examSectionLabel,examRecordedNet} from '../../utils/teacherSchoolExams';
@@ -61,11 +61,36 @@ function StudyForm({selection,submit,cancel,busy,error}:{key?:string;selection:S
  <div className="flex gap-2"><button className={button} disabled={busy} type="submit">{busy?'Kaydediliyor…':'Kaydet'}</button><button type="button" className={light} disabled={busy} onClick={cancel}>Vazgeç</button></div></form>;
 }
 export function StudentSchoolPortal(){
+ const {currentUser,logout}=useApp();
+ const [levels,setLevels]=useState<SchoolLevel[]|null>(null);
+ const [selected,select]=useState<SchoolLevel|null>(null);
+ const [retry,reload]=useState(0);
+ useEffect(()=>{
+   const c=new AbortController();
+   void studentPortalRequest('student-school-levels',null,undefined,c.signal).then(value=>{
+     if(c.signal.aborted)return;
+     const allowed=SCHOOL_LEVELS.filter(level=>Array.isArray(value)&&value.includes(level));
+     setLevels(allowed);
+     select(allowed.length===1?allowed[0]:null);
+   }).catch(()=>{if(!c.signal.aborted)setLevels([]);});
+   return ()=>c.abort();
+ },[currentUser.id,retry]);
+ if(selected&&levels?.includes(selected))return <StudentProfile selected={selected}
+   switchLevel={levels.length>1?()=>{select(null);setLevels(null);reload(n=>n+1);}:undefined}/>;
+ return <main className="max-w-md mx-auto p-6 space-y-4">
+   <h1 className="text-xl font-bold">{!levels?'Kademeler kontrol ediliyor…':levels.length?'Öğrenci profilini seç':'Aktif öğrenci profili doğrulanamadı.'}</h1>
+   {levels?.map(level=><button key={level} className={button+' block w-full'} onClick={()=>select(level)}>{SCHOOL_LEVEL_LABELS[level]}</button>)}
+   {levels?.length===0&&<button className={button} onClick={()=>reload(n=>n+1)}>Tekrar dene</button>}
+   <button className="block" onClick={()=>void logout()}>Çıkış</button>
+ </main>;
+}
+
+function StudentProfile({selected,switchLevel}:{selected:SchoolLevel;switchLevel?:()=>void}){
  const {currentUser,logout,isLoggingOut}=useApp();
  const [data,setData]=useState<StudentPortalSnapshot|null>(null),[failure,setFailure]=useState(false),[rev,setRev]=useState(0),[panel,setPanel]=useState<Panel>('home'),[week,setWeek]=useState<string|null>(null),[selection,setSelection]=useState<Selection|null>(null),[busy,setBusy]=useState(false),[writeError,setWriteError]=useState<string|null>(null),[notice,setNotice]=useState<string|null>(null),[showNotifications,setShowNotifications]=useState(false),[filter,setFilter]=useState<'all'|'open'|'completed'>('open');
  const mutation=useRef<AbortController|null>(null);
  const refresh=()=>{setData(null);setFailure(false);setRev(n=>n+1);};
- useEffect(()=>{const c=new AbortController();void studentPortalRequest('student-school-portal',null,undefined,c.signal).then(v=>parseStudentPortalSnapshot(v,currentUser.id)).then(d=>{if(!c.signal.aborted){setData(d);setWeek(w=>w??schoolMonday(d.today));}}).catch(()=>{if(!c.signal.aborted){setFailure(true);setData(null);}});return()=>c.abort();},[currentUser.id,rev]);
+ useEffect(()=>{const c=new AbortController();void studentPortalRequest('student-school-portal',selected,undefined,c.signal).then(v=>parseStudentPortalSnapshot(v,currentUser.id,selected)).then(d=>{if(!c.signal.aborted){setData(d);setWeek(w=>w??schoolMonday(d.today));}}).catch(()=>{if(!c.signal.aborted){setFailure(true);setData(null);}});return()=>c.abort();},[currentUser.id,rev,selected]);
  useEffect(()=>()=>mutation.current?.abort(),[currentUser.id]);
  const level=data?.educationLevel??null;
  const notifications=useSchoolNotifications(level,currentUser.id);
@@ -82,9 +107,10 @@ export function StudentSchoolPortal(){
  return <div className={`min-h-screen bg-slate-50 text-slate-900 ${level==='HIGH_SCHOOL'?'border-t-4 border-indigo-700':'border-t-4 border-sky-600'}`}>
  <header className={`sticky top-0 z-10 text-white shadow-sm ${level==='HIGH_SCHOOL'?'bg-indigo-950':'bg-slate-900'}`}><div className="mx-auto max-w-6xl px-4 py-3 flex flex-wrap items-center gap-3">
  <img src="/images/tarhan-logo.png" className="w-10 h-10 object-contain" alt="Tarhan Koleji"/><div className="flex-1 min-w-[170px]"><p className="font-bold leading-tight">{level?school:'Tarhan360'}</p><p className="text-xs text-slate-200">Öğrenci Portalı{data?.className?' · '+data.className:''}</p></div>
+ {switchLevel&&<button disabled={busy} className="p-2 rounded hover:bg-white/10" onClick={switchLevel}>Kademe değiştir</button>}
  {level&&<button className="p-2 rounded hover:bg-white/10 relative" aria-label="Bildirimler" onClick={()=>setShowNotifications(true)}><Bell size={20}/>{!!notifications.data?.unreadCount&&<span className="absolute -top-1 -right-1 bg-red-600 rounded-full text-xs px-1">{notifications.data.unreadCount}</span>}</button>}
  <button disabled={busy||isLoggingOut} className="p-2 rounded hover:bg-white/10" aria-label="Çıkış" onClick={()=>void logout()}><LogOut size={20}/></button></div></header>
- {!data?<main className="mx-auto max-w-lg p-5"><section className={box}>{failure?<><h1 className="font-bold">Öğrenci kademesi doğrulanamadı.</h1><p className="text-sm text-slate-600 mt-2">Hesabınızın tek bir aktif öğrenci profili ve okul yetkisi olmalıdır. Gerekirse yöneticinize başvurun.</p><button className={button+' mt-4'} onClick={refresh}>Tekrar dene</button></>:<p role="status">Öğrenci paneli yükleniyor…</p>}</section></main>:<>
+ {!data?<main className="mx-auto max-w-lg p-5"><section className={box}>{failure?<><h1 className="font-bold">Öğrenci kademesi doğrulanamadı.</h1><p className="text-sm text-slate-600 mt-2">Seçili kademedeki profil ve erişim yetkinizi kontrol edin. Gerekirse yöneticinize başvurun.</p><button className={button+' mt-4'} onClick={refresh}>Tekrar dene</button></>:<p role="status">Öğrenci paneli yükleniyor…</p>}</section></main>:<>
  <nav className="bg-white border-b overflow-x-auto" aria-label="Öğrenci menüsü"><div className="max-w-6xl mx-auto flex min-w-max px-4 gap-1">{panels.map(([key,label,Icon])=><button key={key} disabled={busy} aria-current={panel===key?'page':undefined} onClick={()=>{setPanel(key);setSelection(null);setWriteError(null);}} className={`flex gap-2 items-center px-3 py-3 text-sm font-semibold border-b-2 ${panel===key?'border-blue-700 text-blue-800':'border-transparent text-slate-600'}`}><Icon size={17}/>{label}</button>)}</div></nav>
  <main className="max-w-6xl mx-auto p-4 sm:p-6 space-y-4">
  <div className="flex justify-between gap-3 items-center"><div><p className="text-xs font-semibold text-slate-500">{SCHOOL_LEVEL_LABELS[data.educationLevel]} · {dateLabel(data.today)}</p><h1 className="font-bold text-2xl">{panel==='home'?`Merhaba, ${data.name}`:panels.find(p=>p[0]===panel)?.[1]}</h1></div><button className={light} disabled={busy} onClick={()=>{setSelection(null);refresh();}} aria-label="Yenile"><RefreshCw size={17}/></button></div>

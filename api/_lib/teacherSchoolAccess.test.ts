@@ -1,3 +1,4 @@
+import {listEducationLevelAccess} from './educationLevelAccess.js';
 import {beforeEach, describe, expect, it, vi} from 'vitest';
 
 type Row = Record<string, unknown>;
@@ -21,6 +22,7 @@ function configureQueryMock() {
   from.mockImplementation((table: string) => {
     let rows = [...(tables[table] ?? [])];
     const query = {
+      then: (resolve: (result: unknown) => unknown) => resolve({data: rows, error: null}),
       select: vi.fn(() => query),
       eq: vi.fn((key: string, value: unknown) => {rows = rows.filter(item => item[key] === value); return query;}),
       in: vi.fn((key: string, values: unknown[]) => {rows = rows.filter(item => values.includes(item[key])); return query;}),
@@ -199,5 +201,25 @@ describe('effective access RPC', () => {
   it('fails closed on RPC errors', async () => {
     rpc.mockResolvedValue({data: payload([H]), error:{message:'private'}});
     await expect(readEffectiveTeacherSchoolAccess('teacher-user')).rejects.toThrow('School scope read failed.');
+  });
+});
+
+describe('portal profile selection', () => {
+  const actor = {id:'student-user', organizationId:org, role:'STUDENT', isActive:true} as const;
+  it('requires one active profile and matching unrevoked grant per school', async () => {
+    tables.user_education_level_access = [grant(M,actor.id),grant(H,actor.id)];
+    tables.students.push(profile('foreign', M, actor.id, 'foreign'),profile('inactive', M, actor.id,org,false));
+    expect(await listEducationLevelAccess(actor)).toEqual([H]);
+    tables.students.push(profile('middle', M, actor.id));
+    expect(await listEducationLevelAccess(actor)).toEqual([H,M]);
+    tables.user_education_level_access[1].revoked_at='2026-12-01';
+    expect(await listEducationLevelAccess(actor)).toEqual([M]);
+    tables.students.push(profile('duplicate', M, actor.id));
+    expect(await listEducationLevelAccess(actor)).toEqual([]);
+  });
+  it('ignores historical teacher grants when assignments change', async () => {
+    tables.user_education_level_access = [grant(H)];
+    rpc.mockResolvedValue({data:{assignedLevels:[M],grantedLevels:[M],allowedLevels:[M],defaultLevel:M,status:'READY'},error:null});
+    expect(await listEducationLevelAccess({...actor,id:'teacher-user',role:'TEACHER'})).toEqual([M]);
   });
 });

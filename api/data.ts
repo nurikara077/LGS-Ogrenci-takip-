@@ -392,6 +392,17 @@ async function handleDataRequest(req: VercelRequest, res: VercelResponse) {
   const actorId = await requireCompletedPasswordChange(req, res);
   if (!actorId) return;
   res.setHeader('Cache-Control', 'no-store');
+  if (specialAction === 'student-school-levels') {
+    if (!isTeacherPortalPreviewEnabled()) return res.status(404).json({success:false});
+    try {
+      const actor = await requireSupabaseActor(actorId);
+      if (actor.role !== 'STUDENT') return res.status(403).json({success:false});
+      const levels = await listEducationLevelAccess(actor);
+      return res.status(200).json({success:true, data:levels});
+    } catch {
+      return res.status(503).json({success:false});
+    }
+  }
   if (specialAction === 'student-school-portal' || specialAction === 'student-school-write') {
     if (!isTeacherPortalPreviewEnabled()) return res.status(404).json({success:false,error:'Kademe öğrenci paneli bu ortamda etkin değil.'});
     const level=isSchoolLevel(body.educationLevel)?body.educationLevel:null;
