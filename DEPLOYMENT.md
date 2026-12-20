@@ -16,7 +16,7 @@
 ## 2. Test yayını
 
 1. GitHub `staging` dalındaki commit kimliğini kaydet. Test projesinde aynı dal ve commit için derlemenin hazır olduğunu doğrula.
-2. Sabit test adresinin bağlandığı dağıtım kimliğini kontrol et. Fark varsa [024 numaralı görevi](TASKS.md) güncelle. Eski sürümde alınan sonucu yeni sürüme yazma.
+2. Test projesinde sabit adresin Vercel Domains ayarı `gitBranch=staging` olmalı (024). Başarılı önizleme derlemesinin dağıtım kimliğini sabit adresle karşılaştır. Fark varsa [024 numaralı görevi](TASKS.md) yeniden aç ve dal bağlantısını kontrol et. Tek bir dağıtıma elle sabitleme. Eski sürümde alınan sonucu yeni sürüme yazma.
 3. Uygulama değiştiyse test adresinde `/api/health` ve `/api/db-health` yanıtlarını ve etkilenen akışı kontrol et. Gerekli kullanıcı kabulünü doğrula. Test veritabanını canlı verilerle doldurma.
 4. [Tamamlanma raporunu](AGENTS.md) gönder. Test başarısı kendi başına canlı yayın onayı sağlamaz.
 
