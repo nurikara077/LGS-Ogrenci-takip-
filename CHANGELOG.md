@@ -2,6 +2,11 @@
 
 Yeni kayıtları en üste ekle. Tarihi, görev numarasını, ortamı, kullanıcıya etkisini, doğrulamayı ve varsa bilinen commit bağlantısını yaz. Dağıtımı ayrıca doğruladıysan yayın durumunu kaydet.
 
+## 20 Aralık 2026 – 004 · Canlı öğrenci kabulü tamamlandı
+
+- Kullanıcı canlı öğrenci hesabıyla giriş yaptı ve yalnızca kendi profilini, ödevlerini ve sınav sonuçlarını gördüğünü doğruladı.
+- Görev kullanıcı kabulüyle kapatıldı. Oturum bağımsız olarak incelenmedi ve canlı sürüm yeniden doğrulanmadı. Yalnızca proje belgeleri güncellendi.
+
 ## 20 Aralık 2026 – 024 · Sabit test adresinin otomatik güncellenmesi
 
 - Test projesinin varsayılan yayın dalı eski bir çalışma dalıydı. Sabit adres doğrudan `staging` önizlemelerine bağlandı. Vercel erişim koruması korunuyor.

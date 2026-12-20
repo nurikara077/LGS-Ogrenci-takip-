@@ -12,7 +12,8 @@ Canlıdaki gerçek hesap kontrollerinde kullanıcı kendisi oturum açar. Onayla
   - 20 Aralık 2026 canlı kabulünde kurum ve yönetici rolü ekran kanıtıyla doğrulandı. Kullanıcı Sınıflar, Öğrenciler, Öğretmenler ve Kaynaklar bölümlerinde Ortaokul ve Lise düğmelerinin çalıştığını ve listelerin seçilen kademeye göre doğru güncellendiğini doğruladı.
 - [x] **003** · Öğretmen girişi. Etkin atamaların izin verdiği sınıflar ve öğrenciler görünmeli.
   - 20 Aralık 2026 canlı kabulünde kullanıcı öğretmen hesabıyla giriş yaptı. Öğrencilerim bölümünde yalnızca etkin atamalardaki sınıfların göründüğünü ve öğrenci listelerinin atamalarla eşleştiğini doğruladı.
-- [ ] **004** · Öğrenci girişi. Doğru profil, kendi ödevleri ve sınav sonuçları görünmeli.
+- [x] **004** · Öğrenci girişi. Doğru profil, kendi ödevleri ve sınav sonuçları görünmeli.
+  - 20 Aralık 2026 tarihinde kullanıcı canlı öğrenci hesabında yalnızca kendi profilini, ödevlerini ve sınav sonuçlarını gördüğünü doğruladı.
 - [ ] **005** · Kademe geçişi. Sınıf, ders, kaynak, ödev ve sınav listelerinde önceki kademeden veri kalmamalı.
 - [ ] **006** · Geçiş öncesi kayıtların ekranlardaki görünümünü doğrula. Sınıfsız aktif ve pasif öğrencilerin durumu korunmalı.
 
