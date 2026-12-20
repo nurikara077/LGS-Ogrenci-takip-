@@ -32,7 +32,9 @@ Bu tablo son doğrulama anını gösterir. Belge commitleri dalın son kimliğin
 
 - 21 Aralık 2026 · Görev 008 tamamlandı. Test veritabanında üç rolün sonuçları kapsamla eşleşti. İkinci kurum ve yetkisiz kademe kontrolleri sentetik verilerle geçti. Geniş öğrenci senaryosu ayrıca 030 kapsamında izleniyor. [Sonuçlar](CHANGELOG.md)
 
-**Sıradaki iş** · [009 – Oturum kontrolleri](TASKS.md). Oturum sonlandırma, süre aşımı ve yetki iptalini doğrula.
+- 21 Aralık 2026 · 009 tamamlandı. Oturum iptal edildiğinde veya süre dolduğunda tekrar doğrulama reddedildi. Tek bir kademe izninin kaldırılması oturumu sonlandırmadan o kademeye erişimi engelledi. [Test kapsamı](CHANGELOG.md)
+
+**Sıradaki iş** · [010 – Yedekleme kapsamı](TASKS.md). Veritabanı ve yüklenmiş dosyalar için kapsamı, maliyeti ve saklama yöntemini belirle.
 
 ## Oturum devri
 

@@ -2,6 +2,12 @@
 
 Yeni kayıtları en üste ekle. Tarihi, görev numarasını, ortamı, kullanıcıya etkisini, doğrulamayı ve varsa bilinen commit bağlantısını yaz. Dağıtımı ayrıca doğruladıysan yayın durumunu kaydet.
 
+## 21 Aralık 2026 – 009 · Oturum ve yetki iptali
+
+- Test projesinde 266be7c sürümüyle salt okunur kontrol yapıldı. 15 kayıttan 13 iptal edilmiş oturum reddedildi. Süresi dolan 4 kayıt da bu gruptaydı. İki geçerli oturum kabul edildi. Oturum veya kullanıcı verisi değiştirilmedi. Canlıya bağlanılmadı.
+- [Sentetik SQL testi](tests/sql/teacher-school-access/session-revocation.sql) çıkış yapılan oturumun ve iptal edilmeden süre sınırına ulaşan oturumun tekrarlanan isteklerde reddedildiğini doğruladı. Diğer geçerli oturum korundu. Kademe izni kaldırıldığında o kademenin öğrenci verileri reddedildi. Pasif hesapta mevcut ve yeni oturum kabul edilmedi.
+- Dokuz dosyada 104 uygulama testi geçti. Yalıtılmış provada sekiz oturum işlevinin gövdesi test projesiyle eşleşti. [Hesap yaşam döngüsü](tests/sql/teacher-school-access/admin-lifecycle.sql) testi yerelde eksik sınıf üyeliği tetikleyicisi modellenince geçti. Yönetici işlem yordamı admin_lifecycle_mutate test projesiyle birebir eşleşmediği için nakil ve parola sıfırlama sonucu yalnızca yerel prova kapsamındadır. Gerçek tarayıcı oturumu kullanılmadı.
+
 ## 21 Aralık 2026 – 008 · Test ortamında erişim kapsamı
 
 - Test projesi a9360ab sürümüyle incelendi. Tek kurumda iki kademeye yetkili yönetici ve öğretmenin listeleri 9 ortaokul, 1 lise profili içerdi. Öğretmende atamasız öğrenci görülmedi. 10 profilde 39 ödev, 19 çalışma ve 20 LGS sonucu kurum, kademe ve öğrenciyle eşleşti. Lise sınav sonucu yoktu. 50 eğitim yordamına doğrudan istemci erişimi kapalıydı.
