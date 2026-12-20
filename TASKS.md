@@ -16,7 +16,8 @@ Canlıdaki gerçek hesap kontrollerinde kullanıcı kendisi oturum açar. Onayla
   - 20 Aralık 2026 tarihinde kullanıcı canlı öğrenci hesabında yalnızca kendi profilini, ödevlerini ve sınav sonuçlarını gördüğünü doğruladı.
 - [x] **005** · Kademe geçişi. Sınıf, ders, kaynak, ödev ve sınav listelerinde önceki kademeden veri kalmamalı.
   - 20 Aralık 2026 tarihinde kullanıcı canlı yönetici oturumunda Ortaokul ve Lise arasında geçiş yaptı. Beş listenin tamamında önceki kademeye ait veri kalmadığını doğruladı.
-- [ ] **006** · Geçiş öncesi kayıtların ekranlardaki görünümünü doğrula. Sınıfsız aktif ve pasif öğrencilerin durumu korunmalı.
+- [x] **006** · Geçiş öncesi kayıtların ekranlardaki görünümünü doğrula. Sınıfsız aktif ve pasif öğrencilerin durumu korunmalı.
+  - 21 Aralık 2026 · Kullanıcı canlıda 20 aktif öğrencinin 2 tanesinin sınıfsız olduğunu, 6 pasif öğrencinin ve eski ödev, çalışma ve sınav kayıtlarının göründüğünü doğruladı. [Kontrol sonuçları](CHANGELOG.md)
 
 ## Aşama 2 – Veritabanı ve güvenlik
 

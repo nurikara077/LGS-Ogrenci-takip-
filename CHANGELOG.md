@@ -2,6 +2,13 @@
 
 Yeni kayıtları en üste ekle. Tarihi, görev numarasını, ortamı, kullanıcıya etkisini, doğrulamayı ve varsa bilinen commit bağlantısını yaz. Dağıtımı ayrıca doğruladıysan yayın durumunu kaydet.
 
+## 21 Aralık 2026 – 006 · Geçiş öncesi kayıtların görünümü doğrulandı
+
+- Kullanıcı canlı yönetici ekranında 20 aktif öğrenciden 2 tanesinin sınıfsız olduğunu, 6 pasif öğrenciyi ve eski ödev, çalışma ve sınav kayıtlarını gördüğünü doğruladı. Arayüz bağımsız olarak incelenmedi.
+- Salt okunur yönetici sorgularında 26 profilin 20 tanesi aktif listede, 6 tanesi pasif durumdaydı. Dört pasif öğrencinin açık sınıf üyeliği vardı. Hiçbir pasif öğrenci aktif listede yer almadı.
+- Geçiş öncesi 418 ödevin 375 tanesi silinmemiş durumdaydı. 214 çalışma ve 230 sınav sonucu kaydı vardı. Üç grupta da öğrenci bağlantısı eksik kayıt bulunmadı. Bu sayılar veritabanı toplamlarıdır. Ekranlarda tek tek sayım yapılmadı.
+- Son belgelenen canlı sürüm `8fc74e7`. Bu kontrolde dağıtım sürümü yeniden doğrulanmadı. Yalnızca proje belgeleri güncellendi.
+
 ## 20 Aralık 2026 – 005 · Kademe geçişi doğrulandı
 
 - Kullanıcı canlı yönetici hesabıyla Ortaokul ve Lise arasında geçiş yaptığında sınıf, ders, kaynak, ödev ve sınav listelerinde önceki kademeye ait veri kalmadığını doğruladı.
