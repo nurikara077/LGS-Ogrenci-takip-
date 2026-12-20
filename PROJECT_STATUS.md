@@ -1,0 +1,29 @@
+# Tarhan360 – Proje durumu
+
+**Son doğrulanmış uygulama yayını** · 20 Aralık 2026 · [`8fc74e7`](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/8fc74e75008da7be8095a4439e07c0c09032baf5)
+
+| Ortam | Yayın kaynağı | Son doğrulama |
+| --- | --- | --- |
+| [Canlı](https://lgs-ogrenci-takip.vercel.app) | `main` | `8fc74e7` · Ana sayfa ve iki sağlık uç noktası HTTP 200 |
+| [Test](https://lgs-ogrenci-takip-staging.vercel.app) | `staging` | `8fc74e7` · Test adresi bu derlemeye elle yönlendirildi, veritabanı bağlantısı HTTP 200 |
+
+Bu tablo son doğrulama anını gösterir. Belge commitleri dalın son kimliğini değiştirebilir. Yeni oturumda GitHub dalını ve yayındaki sürümü ayrı kontrol et. Test ve canlı veritabanları ayrıdır.
+
+## Ürün ve erişim kararları
+
+- Ortaokul 5–8, lise 9–12. Aynı ortamdaki iki kademe ortak uygulamayı kullanır. Hesap ve kurum kapsamı sunucuda doğrulanır.
+- Belirlenen yönetici iki kademeye erişir. Öğretmen yetkileri etkin atamalardan, öğrenci erişimi etkin profil ve kademe yetkisinden gelir.
+- Mevcut sınıfsız aktif öğrenciler ortaokulda sınıfsız bırakıldı. Pasifler pasif kaldı. Bu karar gelecekteki belirsiz kayıtlar için otomatik atama kuralı oluşturmaz.
+- Ödev ve sayfa ilerlemesi, haftalık dağılım, LGS ve lise sınavları, Excel eşleştirme, sıralama ve gelişim grafikleri için mevcut kod ve testlerden yararlan.
+
+## Son doğrulama ve açık işler
+
+- Canlı geçişte 31 tablonun eski kayıtları karşılaştırıldı. Öğrenci, öğretmen, ödev, çalışma ve sınav sayılarında değişiklik gözlenmedi. [SQL kaydı](DATABASE_CHANGES.md)
+- Üç panelin veritabanı sorguları salt okunur kontrolde çalıştı. Canlıda gerçek hesaplarla tarayıcı kabulü açık.
+- Doğrulanmış geri yükleme, Supabase uyarıları ve test alan adının otomatik takibi [bilinen sorunlarda](KNOWN_ISSUES.md) kayıtlı.
+
+**Sıradaki iş** · [002 – Yönetici girişi](TASKS.md). Canlı kontrolleri yalnızca kullanıcı bu kapsamı onayladığında başlat.
+
+## Oturum devri
+
+Görev sonunda ilgili satırları güncelle. Son doğrulama tarihini, ortamı, sürümü, kalan işi ve kanıtı yaz. [Değişiklik geçmişi](CHANGELOG.md) ve [yayın adımları](DEPLOYMENT.md) ile tutarlılığı koru. `docs/` altındaki eski geçiş notlarını yazıldıkları tarihe göre değerlendir.

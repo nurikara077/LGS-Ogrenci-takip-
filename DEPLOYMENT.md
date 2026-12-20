@@ -1,0 +1,35 @@
+# Tarhan360 – Test ve canlı yayın prosedürü
+
+| Hedef | GitHub dalı | Vercel projesi ve sabit adres |
+| --- | --- | --- |
+| Test | `staging` | [lgs-ogrenci-takip-staging](https://lgs-ogrenci-takip-staging.vercel.app) |
+| Canlı | `main` | [lgs-ogrenci-takip](https://lgs-ogrenci-takip.vercel.app) |
+
+İki Vercel projesi aynı depoyu kullanır. Proje adı, dal, tam commit kimliği, dağıtım hedefi ve Supabase projesini birlikte kontrol et. Gizli değerleri yazdırma.
+
+## 1. Değişikliğin kapsamı
+
+- **Yalnızca belgeler** · Dosya adlarını, bağlantıları, Git farkını ve uzak `staging` kaydını doğrula. Uygulama yayını, alan adı değişikliği ve SQL gerekmez.
+- **Uygulama** · Etkilenen işlev için hedefli test çalıştır. Gerektiğinde `npm run lint` ve `npm run build` kullan. [CI iş akışı](.github/workflows/ci.yml) çekme isteklerinde test, TypeScript ve derleme kontrolleri yapar. Doğrudan dal güncellemesinde CI sonucunu ayrıca kontrol et.
+- **Veritabanı** · [Veritabanı kaydını](DATABASE_CHANGES.md) incele. Test projesinde doğrulanmış küçük değişiklikler, kayıt kontrolleri ve geri dönüş planı hazırla. Eski kurulum paketini tekrarlama.
+
+## 2. Test yayını
+
+1. GitHub `staging` dalındaki commit kimliğini kaydet. Test projesinde aynı dal ve commit için derlemenin hazır olduğunu doğrula.
+2. Sabit test adresinin bağlandığı dağıtım kimliğini kontrol et. Fark varsa [024 numaralı görevi](TASKS.md) güncelle. Eski sürümde alınan sonucu yeni sürüme yazma.
+3. Uygulama değiştiyse test adresinde `/api/health` ve `/api/db-health` yanıtlarını ve etkilenen akışı kontrol et. Gerekli kullanıcı kabulünü doğrula. Test veritabanını canlı verilerle doldurma.
+4. [Tamamlanma raporunu](AGENTS.md) gönder. Test başarısı kendi başına canlı yayın onayı sağlamaz.
+
+## 3. Onaylı canlı yayın
+
+1. Kullanıcının bu sürüm için açık onayını, değişiklik kapsamını, önceki çalışan dağıtımı ve geri dönüş seçeneklerini doğrula. Yedek ve geri yükleme durumunu doğru kaydet. Yedek belirsizse veri kaybı riskini kullanıcıya bildir. Doğrulanmamış bir geri yüklemeyi doğrulanmış olarak işaretleme.
+2. `main` güncellemesi otomatik yayın başlatabilir. Şema bağımlılığı varsa önceden dağıtım sırasını, yazma trafiğini ve alan adı geçişini planla. Önceki dağıtım kimliğini sakla.
+3. Onaylı uygulama sürümünü `main` dalına taşı. Yalnızca gerekli, doğrulanmış SQL farkını doğru projede planlanan sırayla uygula. Kayıt karşılaştırması veya yetki doğrulaması başarısız olursa yayını durdur.
+4. Hazır dağıtımın tam commit kimliğini, üretim hedefini ve hizmet bağlantısını doğrula. Alan adının doğru dağıtıma gittiğini kontrol et. Geçici yayın ayarlarını geri yükle.
+5. Ana sayfa, sağlık yanıtları, oturum davranışı ve değişen özellikleri doğrula. Gerçek hesapla yapılmayan kontrolleri açıkça bildir. [Proje durumunu](PROJECT_STATUS.md), [değişiklik geçmişini](CHANGELOG.md) ve ilgili diğer dosyaları güncelleyip yayın raporu ver.
+
+## 4. Hata halinde
+
+- İşlem henüz tamamlanmadıysa geri al ve hedefin durumunu doğrula. Bağlantı kesilirse geçiş geçmişini kontrol etmeden aynı SQL'i yeniden çalıştırma.
+- Şema değişikliği tamamlandıysa önceki uygulamanın veri ve yetki uyumluluğunu kontrol et. Uyumluysa onaylı geri dönüş planını uygula. Yeni kayıtları kaybettirecek otomatik silme veya sıfırlama yapma.
+- Etkilenen ortamı, gözlenen hatayı, kullanıcı etkisini, geri alınan adımları ve kalan riski raporla.

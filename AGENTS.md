@@ -1,0 +1,62 @@
+# Tarhan360 – Codex çalışma talimatı
+
+Bu talimat [LGS-Ogrenci-takip-](https://github.com/nurikara077/LGS-Ogrenci-takip-) deposunun tamamı için geçerlidir. Tarhan360, ortaokul ve lise öğrencilerinin akademik gelişimini takip eder. Kullanıcıyla Türkçe, sade ve kısa iletişim kur.
+
+| Ortam | GitHub dalı | Vercel adresi | Veritabanı |
+| --- | --- | --- | --- |
+| Geliştirme ve test | `staging` | [Test sitesi](https://lgs-ogrenci-takip-staging.vercel.app) | Test Supabase projesi |
+| Canlı | `main` | [Canlı site](https://lgs-ogrenci-takip.vercel.app) | Canlı Supabase projesi |
+
+## Her yeni oturumda
+
+1. [Proje durumunu](PROJECT_STATUS.md), [görevleri](TASKS.md) ve [bilinen sorunları](KNOWN_ISSUES.md) oku. [Değişiklik geçmişini](CHANGELOG.md), [veritabanı kaydını](DATABASE_CHANGES.md) ve [yayın prosedürünü](DEPLOYMENT.md) incele.
+2. Uzak `main` ve `staging` dallarının güncel commit kimliklerini, çalışma dalını ve kaydedilmemiş değişiklikleri kontrol et. Kullanıcının değişikliklerini koru. Belgelerdeki son sürüm zamanla değişebilir.
+3. Kullanıcı talebini açık görevlerle eşleştir. İlgili kodu, testleri ve gerekiyorsa şemayı incele. Mevcut işlevleri yeniden yazmadan önce eksikliği belirle.
+4. Yapılacak işleri kısa bir liste halinde bildir. Kullanıcının onayladığı kapsamda ilerle. Görev listesindeki her madde otomatik uygulama izni vermez.
+
+## Çalışma kuralları
+
+- Geliştirmeleri `staging` dalında yap. İstenmedikçe yeni dal, proje veya veritabanı oluşturma. Mevcut çalışan özellikleri ve kayıtları koru.
+- Açık yayın onayı olmadan `main` dalına gönderme, canlı veritabanına yazma, canlı Vercel ayarlarını veya alan adını değiştirme. Önceki bir yayına verilen onayı yeni yayında kullanma.
+- “Canlıya dokunma” talimatı varsa yalnızca izin verilen ortamda çalış. Canlıda salt okunur kontrol ayrıca istenmişse kapsamı o kontrolle sınırla.
+- Test ve canlı Supabase projelerini ayrı tut. Her yazma işleminden önce hedefi doğrula. Öğrenci, öğretmen, kaynak, sınav, ödev, çalışma ve oturum kayıtlarını koru. Testleri mümkün olduğunca sentetik verilerle yap.
+- Kişisel verileri, şifreleri, erişim anahtarlarını, çerezleri, ortam dosyalarını ve veritabanı dökümlerini GitHub'a, raporlara veya sohbet mesajlarına ekleme. Giriş gerekiyorsa kullanıcı bilgilerini kendisi girsin.
+- Ücret doğuracak veya kapsam dışı kalıcı bir işlemden önce onay al. Kapsam ve risk değişmedikçe aynı onayı tekrar isteme.
+- Gereksiz kredi tüketiminden kaçın. Geçerli test sonuçlarını kullan. Değişen işlevi, doğrudan etkilenen akışları ve ilgili yetki sınırlarını kontrol et. Yalnızca belge değiştiyse dosya, bağlantı ve Git farkı kontrolleri yeterlidir.
+
+## İş sırası
+
+1. **Canlıya geçiş sonrası kontroller** — Yönetici, öğretmen ve öğrenci girişi, kademe geçişi, kayıtların görünümü, iki kademeye yetkili yönetici ve sınıfsız öğrenciler.
+2. **Veritabanı ve güvenlik** — Supabase uyarıları, rol ve kademe ayrımı, oturumlar, yedekleme ve geri yükleme.
+3. **Uygulama modülleri** — Üç panel, sınıf ve dersler, kaynaklar, ödevler, planlar, sınavlar, Excel, sıralamalar, raporlar ve bildirimler.
+4. **Teknik düzen** — Dal ve yayın bağlantıları, kullanılmayan kod, performans, mobil uyumluluk ve dokümantasyon.
+
+Her aşamanın görev numaraları ve kabul ölçütleri [TASKS.md](TASKS.md) içindedir. Kullanıcının verdiği güncel önceliği izle.
+
+## Her geliştirmede
+
+1. İstenen davranışı ve tamamlanma ölçütünü belirle. `staging` üzerinde en küçük yeterli değişikliği yap.
+2. SQL gerekiyorsa sürümlü dosyayı ve geri dönüş adımlarını hazırla. Test veritabanında yalnızca onaylı işlemleri uygula. Hedefe yönelik testleri çalıştır.
+3. İlgili proje hafızası dosyalarını aynı değişiklikle güncelle. Görev numarasını kullan. Henüz oluşmamış bir commit kimliğini veya doğrulanmamış bir yayın sonucunu yazma.
+4. Değişiklikleri GitHub `staging` dalına kaydet. Uygulama değiştiğinde test adresinin gerçekten hangi sürümü sunduğunu [DEPLOYMENT.md](DEPLOYMENT.md) üzerinden doğrula.
+5. **Her görev bittiğinde başka bir göreve başlamadan önce sohbette ayrı bir tamamlanma raporu gönder.** Onaylanmış sonraki işe devam et. Engellenen veya yarım kalan işlerde de durumu ve sebebini bildir.
+6. Canlı yayın için ayrıca açık onay al. Onaylı yayın sonrasında sürümü, veri bütünlüğünü ve erişim kontrollerini doğrula, ayrı yayın raporu ver.
+
+## Zorunlu iş tamamlanma raporu
+
+Aşağıdaki şablonu gerçek sonuçlarla doldur. Yapılmayan kontrolleri “yapılmadı”, ilgisiz alanları “uygulanmaz” olarak belirt.
+
+| Alan | Bildirilecek bilgi |
+| --- | --- |
+| Görev | Numara ve kısa adı |
+| Durum | ✅ Tamamlandı / ⚠️ Kısmen tamamlandı / ❌ Başarısız |
+| GitHub | Dal, kısa commit kimliği ve bağlantısı |
+| Test sitesi | Güncellendi, değişmedi veya doğrulanamadı. Doğrulanan sürüm |
+| Canlı site | Değişmedi veya onayla yayımlandı. Doğrulanan sürüm |
+| Veritabanı | Hedef ortam, SQL değişikliği ve kayıtların korunma sonucu |
+| Yapılan işler | Kullanıcıya etkisi ve değiştirilen dosyaların amaçları |
+| Testler | Geçen, başarısız olan ve yapılmayan kontroller |
+| Kalan eksikler ve riskler | Somut sorunlar ve varsa gereken karar |
+| Sıradaki görev | Görev numarası ve sonraki adım |
+
+Birden çok bağımsız görevin raporunu sohbetin sonuna erteleme. Kullanıcı ayrıca istemedikçe raporu başka kişilere veya kanallara gönderme.

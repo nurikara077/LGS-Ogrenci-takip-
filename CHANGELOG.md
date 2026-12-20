@@ -1,0 +1,20 @@
+# Tarhan360 – Değişiklik geçmişi
+
+Yeni kayıtları en üste ekle. Tarihi, görev numarasını, ortamı, kullanıcıya etkisini, doğrulamayı ve varsa bilinen commit bağlantısını yaz. Dağıtımı ayrıca doğruladıysan yayın durumunu kaydet.
+
+## 20 Aralık 2026 – 001 · Proje hafızası
+
+- `staging` kökünde [Codex talimatı](AGENTS.md), [proje durumu](PROJECT_STATUS.md), [görevler](TASKS.md), değişiklik geçmişi, [veritabanı kaydı](DATABASE_CHANGES.md), [bilinen sorunlar](KNOWN_ISSUES.md) ve [yayın prosedürü](DEPLOYMENT.md) oluşturuldu.
+- Görev bazında ayrı raporlama ve yeni oturumda kaldığı yerden devam etme kuralları eklendi.
+- Kapsam yalnızca belgeler. Kontrol kapsamı yedi dosya, bağlantılar ve Git farkı.
+
+## 20 Aralık 2026 – Ortaokul ve lise yayını
+
+- [`8fc74e7`](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/8fc74e75008da7be8095a4439e07c0c09032baf5) · Ödevlerde kademe ayarları işlem süresiyle sınırlandı. Supabase geçişi tamamlandı. Canlı ve test adresleri bu sürümde doğrulandı.
+- [`dcabcf1`](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/dcabcf18499c731a8522d83fdcee72bd943b790d) · İşlem günlüğü, aynı kurumun etkin kullanıcı adı ve rolüyle uyumlu hale getirildi.
+- `8a68e6c` ve `e7ed664` · LGS ve çift kademeli portal için geçiş paketi, kayıt karşılaştırması ve izole prova hazırlandı.
+- `6a84de8`, `59a017a` ve `04a8e06` · YKS hesaplamaları, lise ödev ilerlemesi ve kademe bazlı profil ayrımı güncellendi.
+- `f710da5` ve `d890e99` · Sınav gelişim grafikleri, önceki geçerli sınav, sınıf analizi ve kademe bazlı Excel eşleştirme geliştirildi.
+- `8642410`, `c4700a8` ve `157f839` · Öğrenci bazında sayfa renkleri, günlük dağılım, kısmi tamamlama ve mükerrer kayıt koruması eklendi.
+
+Daha eski birleştirme çalışmaları için [kaynak karşılaştırması](docs/birlestirme-durumu.md) belgesine bak. Güncel kabul durumunu [görev listesinden](TASKS.md) izle.

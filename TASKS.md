@@ -1,0 +1,49 @@
+# Tarhan360 – Görev listesi
+
+Her numara bağımsız takip edilir. Tamamlanan işi işaretle, tarih ve kanıtı [CHANGELOG.md](CHANGELOG.md) dosyasına ekle. Engel varsa [KNOWN_ISSUES.md](KNOWN_ISSUES.md) ile ilişkilendir. [AGENTS.md](AGENTS.md) uyarınca her görev için ayrı rapor ver.
+
+- [x] **001** · Codex talimatını ve altı proje hafızası dosyasını `staging` köküne ekle. Dosya kapsamını ve bağlantıları doğrula.
+
+## Aşama 1 – Yayın sonrası kabul
+
+Canlıdaki gerçek hesap kontrollerinde kullanıcı kendisi oturum açar. Onaylanmış görüntüleme kapsamı içinde kal. Yeni test kaydı oluşturmayı gerektiren senaryoları test ortamında yürüt.
+
+- [ ] **002** · Yönetici girişi ve iki kademeye erişim. Doğru kurum ve iki kademe seçeneği görünmeli.
+- [ ] **003** · Öğretmen girişi. Etkin atamaların izin verdiği sınıflar ve öğrenciler görünmeli.
+- [ ] **004** · Öğrenci girişi. Doğru profil, kendi ödevleri ve sınav sonuçları görünmeli.
+- [ ] **005** · Kademe geçişi. Sınıf, ders, kaynak, ödev ve sınav listelerinde önceki kademeden veri kalmamalı.
+- [ ] **006** · Geçiş öncesi kayıtların ekranlardaki görünümünü doğrula. Sınıfsız aktif ve pasif öğrencilerin durumu korunmalı.
+
+## Aşama 2 – Veritabanı ve güvenlik
+
+- [ ] **007** · Supabase güvenlik uyarılarını incele. Gerekli izinleri belirle, düzeltme önerisini ve etkisini kaydet.
+- [ ] **008** · Yönetici, öğretmen ve öğrenci izinlerini test ortamında kontrol et. Başka kuruma, yetkisiz kademeye ve başka öğrenciye erişim reddedilmeli.
+- [ ] **009** · Oturum sonlandırma, süre aşımı ve yetki iptalini test et. Geçersiz oturum yeniden açılamamalı.
+- [ ] **010** · Veritabanı ve dosya depolaması için yedek kapsamını, maliyeti ve saklama yöntemini belirle.
+- [ ] **011** · Yalıtılmış ortamda geri yüklemeyi doğrula. Kurtarma adımlarını, veri karşılaştırmasını ve geri dönüş sınırlarını kaydet.
+
+## Aşama 3 – Modül eksikleri
+
+Aşağıdaki maddeler mevcut işlevlerde eksik kontrolü içindir. Önce geçerli kanıtları incele. Daha önce doğrulanmış ve etkilenmemiş senaryoları yeniden çalıştırma.
+
+- [ ] **012** · Üç panelin menüleri, temel işlevleri ve hata durumları. Rol bazlı eksikleri listele.
+- [ ] **013** · Sınıf, ders, öğrenci profili ve öğretmen atamaları. Kademe ve şube filtrelerini doğrula.
+- [ ] **014** · Kaynak, kitap, sayfa ve test takibi. Kısmi ilerleme, mükerrer kayıt engeli ve öğrenci bazlı renkler tutarlı olmalı.
+- [ ] **015** · Bireysel ve toplu ödev oluşturma, teslim, öğretmen onayı ve sayaçlar aynı durumu göstermeli.
+- [ ] **016** · Haftalık plan, günlük dağılım ve kontrol günü iki panelde tutarlı olmalı.
+- [ ] **017** · LGS sınavları. Ders bazında doğru, yanlış, boş ve netler ile oturum ve toplam netleri karşılaştır.
+- [ ] **018** · TYT, AYT ve YDT sınavlarında bölümler, soru sınırları ve puan hesapları tutarlı olmalı.
+- [ ] **019** · Toplu Excel yükleme. Kademe bazlı öğrenci ve ders eşleştirmesi ile mükerrer yükleme korumasını kontrol et.
+- [ ] **020** · Sınıf ve kurum sıralamalarını eşit puanlar dahil doğrula. Örnek sıra `1, 2, 2, 4`.
+- [ ] **021** · Gelişim grafikleri ve raporlar. Önceki geçerli sınav karşılaştırması ve sınıf analizi aynı kayıtları kullanmalı.
+- [ ] **022** · Bildirim ve duyurular yalnızca yetkili hedef kitlede görünmeli.
+
+## Aşama 4 – Teknik düzen
+
+- [ ] **023** · Eski dalları ve kullanılmayan kod adaylarını listele. Bağımlılıkları ve silme riskini bildir.
+- [ ] **024** · Vercel yayın bağlantılarını doğrula. `main` canlı adresi, `staging` test adresini güncellemeli. Sabit adresleri dağıtım kimliğiyle karşılaştır.
+- [ ] **025** · Performans sorunlarını ölç. Değişiklikten önce ve sonra aynı ölçütü kullan.
+- [ ] **026** · Telefon ve tablette giriş, menüler, tablolar, grafikler ve formları kontrol et.
+- [ ] **027** · Eski teknik belgeleri son doğrulanmış davranışla karşılaştır. Tarihsel kayıtları koruyarak güncel belgelere yönlendir.
+
+Yeni işlere sıradaki boş numarayı ver. Tamamlanan görevleri yeniden numaralandırma.
