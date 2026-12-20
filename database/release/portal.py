@@ -11,8 +11,21 @@ def archive(schema,name):
     if not match:
         raise ValueError(name)
     return match.group()
+def adapt_audit(match):
+    """Adapt only the known portal INSERT shape, including superseded definitions."""
+    statement=match.group()
+    if "'actorName'" in statement and "'actorRole'" in statement:
+        return statement
+    if not re.fullmatch(
+        r"INSERT INTO public\.audit_logs\(organization_id,user_id,action,entity_type,entity_id,payload\)"
+        r"\s+VALUES\(o,a,[^;]+,\s*jsonb_build_object\([^;]+\)\);",statement):
+        raise ValueError('Review portal audit INSERT before generating a release')
+    # Merge on the right so client-supplied fields can never override the snapshot.
+    return statement[:-2]+' || education_private.portal_audit_actor(o,a));'
+
 def portal():
     yield read('portal-start.sql')
+    yield read('portal-audit.sql')
     for name in ['request_claim','assessment_write_level']:
         yield archive('education_private',name)
     for name in ['actor_role','teacher_scope','request','catalog_snapshot','catalog_visible','closed_topics','details','create','submit','approval','manage']:
@@ -31,6 +44,7 @@ def portal():
             sql=sql[sql.index('CREATE OR REPLACE FUNCTION education_private.admin_yks_authorized'):]
         if filename=='student_school_portal_permissions.sql':
             sql=sql.replace('x.is_active)=1','x.is_active AND x.education_level=l)=1').replace('g.revoked_at IS NULL)=1','g.revoked_at IS NULL AND g.education_level=l)=1')
+        sql=re.sub(r'INSERT\s+INTO\s+public\.audit_logs\b[^;]*;',adapt_audit,sql,flags=re.I)
         grants.extend(re.findall(r'(?ims)^GRANT EXECUTE ON FUNCTION [^;]+? TO service_role;',sql))
         yield '-- '+filename+'\n'+sql.replace('public.test_homework_teacher_scope(', 'education_private.test_homework_teacher_scope(')
         if filename=='teacher_assignment_effective_access.sql':

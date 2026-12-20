@@ -29,12 +29,21 @@ try{
  INSERT INTO public.users(id,organization_id,role,is_active) VALUES('admin','org','ADMIN',true),('s','org','STUDENT',true),('t','org','TEACHER',true);
  SET lgs.unassigned_reviewed='confirmed'; SET lgs.portal_org='org';SET lgs.portal_admin='admin';
  INSERT INTO students(id,organization_id,user_id) VALUES('p','org','s');`);
+ const writes=portal.match(/INSERT INTO public\.audit_logs[^;]+;/gi)??[];
+ assert.equal(writes.length,18);
+ assert.equal(writes.filter(sql=>sql.includes('education_private.portal_audit_actor(o,a)')).length,14);
+ assert.ok(writes.every(sql=>sql.includes('portal_audit_actor(o,a)')||
+   (sql.includes("'actorName'")&&sql.includes("'actorRole'"))));
  await run(portal.replace(/COMMIT;\s*$/, 'ROLLBACK;'));
  assert.equal((await db.query("select to_regclass('public.auth_sessions') v")).rows[0].v,null);
  await run(portal);
  const value=async q=>(await db.query('select '+q+' as v')).rows[0].v;
  assert.equal(await value("(select count(*) from pg_proc where pronamespace='public'::regnamespace and proname like 'education_%' and (has_function_privilege('anon',oid,'execute') or has_function_privilege('authenticated',oid,'execute')))"),0);
+ await run("update users set display_name='Demo Admin' where id='admin'");
+ await assert.rejects(value("education_private.portal_audit_actor('other','admin')"),{code:'42501'});
+ await assert.rejects(value("education_private.portal_audit_actor('org','s')"),{code:'42501'});
  await run("set role service_role");
+ await assert.rejects(value("education_private.portal_audit_actor('org','admin')"),{code:'42501'});
  assert.deepEqual((await value("public.education_admin_school_access('org','admin')")).allowedLevels,['MIDDLE_SCHOOL','HIGH_SCHOOL']);
  assert.deepEqual((await value("public.education_teacher_school_access('org','t')")).allowedLevels,[]);
  await assert.rejects(value("public.education_student_portal_snapshot('org','s','HIGH_SCHOOL')"),{code:'42501'});
@@ -47,6 +56,11 @@ try{
  const payload={requestId:'aaaaaaaa-0000-4000-8000-000000000001',examDate:'2026-12-01',title:'Demo',examType:'YDT',
    rows:[{studentId:'ph',expectedName:'Demo',expectedNumber:null,scores:[{section:'LANGUAGE',correct:60,incorrect:12}]}]};
  const create="public.education_admin_yks_create('org','admin','"+JSON.stringify(payload)+"')";
+ await run("reset role; update users set display_name=' ' where id='admin'; set role service_role");
+ await assert.rejects(value(create),{code:'42501'});
+ await run("reset role");
+ assert.equal(await value("(select count(*) from education_private.yks_exam_results)"),0);
+ await run("update users set display_name='Demo Admin' where id='admin'; set role service_role");
  assert.equal((await value(create)).createdCount,1);
  assert.equal((await value(create)).replayed,true);
  assert.equal((await value("public.education_student_portal_snapshot('org','s','HIGH_SCHOOL')")).exams.resultCount,1);
@@ -54,6 +68,12 @@ try{
  await run("begin; reset role; set role lgs_education_runtime; set lgs.assessment_scope='on'; select education_private.set_catalog_scope('org','s','HIGH_SCHOOL')");
  assert.equal(await value("(select id from public.students for share)"),"ph");
  await run("rollback");
+ await run('reset role');
+ const log=(await db.query("select payload from audit_logs where action='YKS_RESULT_CREATED'")).rows;
+ assert.equal(log.length,1);
+ assert.deepEqual(log[0].payload,{actorName:'Demo Admin',actorRole:'ADMIN',examType:'YDT',
+   examDate:payload.examDate,studentId:'ph',requestId:payload.requestId});
+ console.log('PASS audit constraint, tenant checks, rollback, replay');
  console.log('PASS combined rollback, install, access restrictions, school profiles, YDT creation, replay and isolation');
 }catch(e){console.log(e.message,e.where?.slice(0,200),e.query?.slice(Math.max(0,e.position-90),+e.position+100));process.exitCode=1}
 finally{await db.close()}

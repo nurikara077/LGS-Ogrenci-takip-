@@ -1,5 +1,6 @@
 -- Synthetic schema supplement. Only for the in-memory rehearsal.
-CREATE TABLE IF NOT EXISTS public.audit_logs (action text,created_at timestamptz,entity_id text,entity_type text,id text,organization_id text,payload jsonb,user_id text);
+CREATE TABLE IF NOT EXISTS public.audit_logs (action text,created_at timestamptz,entity_id text,entity_type text,id text,organization_id text,payload jsonb NOT NULL,user_id text);
+ALTER TABLE public."audit_logs" ADD CONSTRAINT "audit_logs_actor_snapshot_chk" CHECK (((payload ? 'actorName'::text) AND (payload ? 'actorRole'::text) AND (jsonb_typeof((payload -> 'actorName'::text)) = 'string'::text) AND (NULLIF(btrim((payload ->> 'actorName'::text)), ''::text) IS NOT NULL) AND ((payload ->> 'actorRole'::text) = ANY (ARRAY['ADMIN'::text, 'TEACHER'::text]))));
 CREATE TABLE IF NOT EXISTS public.auth_credentials (created_at timestamptz,must_change_password text,password_hash text,password_updated_at timestamptz,updated_at timestamptz,user_id text);
 CREATE TABLE IF NOT EXISTS public.class_resource_assignments (assigned_at timestamptz,assigned_by text,class_id text,created_at timestamptz,id text,is_active boolean,organization_id text,resource_id text,updated_at timestamptz);
 CREATE TABLE IF NOT EXISTS public.class_task_assignment_batches (assigned_at timestamptz,assignment_snapshot jsonb,class_id text,created_at timestamptz,id uuid,idempotency_key text,organization_id text,request_hash text,roster_snapshot jsonb,subject_id text,teacher_id text);

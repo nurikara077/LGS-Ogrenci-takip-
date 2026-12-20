@@ -28,3 +28,9 @@ node portal-check.mjs
 API işlevleri anon ve authenticated rollerine kapalıdır. Kimlik, aktiflik ve kurum uygulama sunucusunda doğrulanır. Test ödevlerinin oluşturma, teslim, düzenleme ve onay işlemleri oturum açamayan RLS rolü üzerinden çalışır. Bu rol yalnız oluşturulan işlev için kullanılır. Sunucu anahtarını tarayıcıya vermeyin.
 
 İşlem sırasında hata olursa ROLLBACK yapın. COMMIT sonrasında lise verisi varsa yalnızca bayrağı kapatmak güvenli bir geri dönüş sağlamaz. Trafiği kapalı tutun, yedeği ayrı ortama geri yükleyip geçiş sonrası yazıları uzlaştırın ve önceki uygulama sürümüyle birlikte doğrulayın. Rol, şema veya öğrenci kayıtlarını topluca silmeyin.
+
+## İşlem günlüğü
+
+Birleşik paket üretilirken portal.py, işlem günlüğüne kullanıcı bilgisi eklemeyen yönetim işlemlerinde portal-audit.sql içindeki yordamı kullanır. Mevcut öğretmen günlükleri korunur. Yardımcı işlev yalnız aynı kurumun etkin yönetici veya öğretmen hesabından actorName ve actorRole alır. Geçersiz hesap veya boş ad durumunda ilgili işlemin tamamı geri alınır. Eski günlükler yeniden yazılmaz ve audit_logs_actor_snapshot_chk korunur.
+
+portal-check.mjs, canlıdaki günlük kısıtını örnek verilerle sınar. YDT sonucu tekrar gönderildiğinde tek günlük kaydı oluştuğunu, içeriğinin korunduğunu ve kurum dışı hesapların reddedildiğini denetler.
