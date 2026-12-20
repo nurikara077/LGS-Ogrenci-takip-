@@ -43,8 +43,7 @@ Aşağıdaki maddeler mevcut işlevlerde eksik kontrolü içindir. Önce geçerl
 ## Aşama 4 – Teknik düzen
 
 - [ ] **023** · Eski dalları ve kullanılmayan kod adaylarını listele. Bağımlılıkları ve silme riskini bildir.
-- [ ] **024** · Vercel yayın bağlantılarını doğrula. `main` canlı adresi, `staging` test adresini güncellemeli. Sabit adresleri dağıtım kimliğiyle karşılaştır.
-  - 20 Aralık 2026 · `d63aacd` staging önizlemesi hazır. Sabit test adresi `8fc74e7` derlemesini sunuyor.
+- [x] **024** · Sabit test adresini `staging` dalına bağla. 20 Aralık 2026 tarihinde `ca40f59` → `904f003` otomatik geçişi doğrulandı. Kullanıcı kapsamı test ortamıyla sınırladı. Canlı eşleşmesi sonraki onaylı yayında [yayın prosedürü](DEPLOYMENT.md) kapsamında kontrol edilecek.
 - [ ] **025** · Performans sorunlarını ölç. Değişiklikten önce ve sonra aynı ölçütü kullan.
 - [ ] **026** · Telefon ve tablette giriş, menüler, tablolar, grafikler ve formları kontrol et.
 - [ ] **027** · Eski teknik belgeleri son doğrulanmış davranışla karşılaştır. Tarihsel kayıtları koruyarak güncel belgelere yönlendir.

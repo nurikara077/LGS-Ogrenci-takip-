@@ -2,6 +2,11 @@
 
 Yeni kayıtları en üste ekle. Tarihi, görev numarasını, ortamı, kullanıcıya etkisini, doğrulamayı ve varsa bilinen commit bağlantısını yaz. Dağıtımı ayrıca doğruladıysan yayın durumunu kaydet.
 
+## 20 Aralık 2026 – 024 · Sabit test adresinin otomatik güncellenmesi
+
+- Test projesinin varsayılan yayın dalı eski bir çalışma dalıydı. Sabit adres doğrudan `staging` önizlemelerine bağlandı. Vercel erişim koruması korunuyor.
+- Adres `8fc74e7` sürümünden `ca40f59` sürümüne, ardından [904f003](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/904f003f12aab9d7fe67db40b095db64bcf0e703) gönderilince otomatik olarak `dpl_FQQNKri4AG8Wm35dt8XHptbuWQZY` dağıtımına geçti. Sabit adreste yetkili ana sayfa ve iki sağlık isteği HTTP 200 döndü. Canlı ortam kapsam dışındaydı. SQL uygulanmadı.
+
 ## 20 Aralık 2026 – 028 · Sınıfa konu ödevi
 
 - Öğretmen ödev formunda sınıf ve kitap seçildikten sonra kitabın konuları listelenir. Daha önce aynı sınıfa verilen konular işaretlenir ve seçilemez. Uygun konu seçildiğinde yayımlanmış testlerin tamamı görünür.
