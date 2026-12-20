@@ -2,6 +2,11 @@
 
 Yeni kayıtları en üste ekle. Tarihi, görev numarasını, ortamı, kullanıcıya etkisini, doğrulamayı ve varsa bilinen commit bağlantısını yaz. Dağıtımı ayrıca doğruladıysan yayın durumunu kaydet.
 
+## 20 Aralık 2026 – 005 · Kademe geçişi doğrulandı
+
+- Kullanıcı canlı yönetici hesabıyla Ortaokul ve Lise arasında geçiş yaptığında sınıf, ders, kaynak, ödev ve sınav listelerinde önceki kademeye ait veri kalmadığını doğruladı.
+- Görev kullanıcı kabulüyle kapatıldı. Bağımsız tarayıcı kontrolü ve canlı sürüm doğrulaması yapılmadı. Yalnızca proje belgeleri güncellendi.
+
 ## 20 Aralık 2026 – 004 · Canlı öğrenci kabulü tamamlandı
 
 - Kullanıcı canlı öğrenci hesabıyla giriş yaptı ve yalnızca kendi profilini, ödevlerini ve sınav sonuçlarını gördüğünü doğruladı.

@@ -4,7 +4,7 @@ Son değerlendirme 20 Aralık 2026. Bir konuyu kapatırken tarihi, ortamı, kan�
 
 | Konu | Son gözlem | Kapanış ölçütü | Görev |
 | --- | --- | --- | --- |
-| Canlıda gerçek hesaplarla kabul | Yönetici (002), öğretmen (003) ve öğrenci (004) kabulleri tamamlandı. | Kademe geçişinde listelerin ve geçiş öncesi kayıtların görünümünü doğrula. | 005–006 |
+| Geçiş öncesi kayıtların görünümü | Yönetici, öğretmen, öğrenci ve kademe geçişi kontrolleri (002–005) tamamlandı. | Önceki kayıtların ekranlarda göründüğünü ve sınıfsız aktif ve pasif öğrencilerin durumlarının korunduğunu doğrula. | 006 |
 | Supabase işlevleri | `set_updated_at`, `update_exam_result_import_metadata` ve `approve_exam_result_import_row` için değiştirilebilir arama yolu uyarısı var. | Bağımlılıkları incele, gerekiyorsa güvenli arama yolunu test et ve danışman sonucunu karşılaştır | 007 |
 | İşlev izinleri | `rls_auto_enable` için anonim ve oturum açmış rollere ilişkin çalıştırma uyarıları var. | İşlevin sahibini, tetikleyici ilişkisini ve gerekli izinlerini doğrula. Etkisini belirlemeden izinleri değiştirme. | 007–008 |
 | Satır güvenliği | Bazı tablolarda RLS etkin ve istemci politikası yok. Bu durum yalnızca sunucudan erişilen tablolarda amaçlanmış olabilir. | Tablo bazında beklenen erişimi doğrula. Uyarı kaldırmak için genel erişim açma. | 007–008 |
