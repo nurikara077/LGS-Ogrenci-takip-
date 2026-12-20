@@ -9,6 +9,7 @@ Her numara bağımsız takip edilir. Tamamlanan işi işaretle, tarih ve kanıt�
 Canlıdaki gerçek hesap kontrollerinde kullanıcı kendisi oturum açar. Onaylanmış görüntüleme kapsamı içinde kal. Yeni test kaydı oluşturmayı gerektiren senaryoları test ortamında yürüt.
 
 - [ ] **002** · Yönetici girişi ve iki kademeye erişim. Doğru kurum ve iki kademe seçeneği görünmeli.
+  - 20 Aralık 2026 canlı kabul: kurum yöneticisi rolü ve Başakşehir Tarhan Koleji kapsamı doğrulandı. Kademe seçimi görünmediği için ortaokul ve lise erişimi doğrulanamadı; görev açık.
 - [ ] **003** · Öğretmen girişi. Etkin atamaların izin verdiği sınıflar ve öğrenciler görünmeli.
 - [ ] **004** · Öğrenci girişi. Doğru profil, kendi ödevleri ve sınav sonuçları görünmeli.
 - [ ] **005** · Kademe geçişi. Sınıf, ders, kaynak, ödev ve sınav listelerinde önceki kademeden veri kalmamalı.

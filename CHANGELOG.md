@@ -2,6 +2,12 @@
 
 Yeni kayıtları en üste ekle. Tarihi, görev numarasını, ortamı, kullanıcıya etkisini, doğrulamayı ve varsa bilinen commit bağlantısını yaz. Dağıtımı ayrıca doğruladıysan yayın durumunu kaydet.
 
+## 20 Aralık 2026 – 002 · Canlı yönetici kabulü (kısmi)
+
+- Kullanıcının canlıda açtığı yönetici oturumunun ekran kanıtında `Kurum Yöneticisi` rolü ve Başakşehir Tarhan Koleji yönetim paneli doğrulandı.
+- Ortaokul/lise kademe seçimi veya geçiş denetimi görünmedi. İki kademeye erişim kanıtlanamadığı için görev açık bırakıldı.
+- İnceleme salt okunurdu; kayıt, ayar, veritabanı ve dağıtım değişmedi. Kişisel veri içeren ekran görüntüsü depoya eklenmedi.
+
 ## 20 Aralık 2026 – 001 · Proje hafızası
 
 - `staging` kökünde [Codex talimatı](AGENTS.md), [proje durumu](PROJECT_STATUS.md), [görevler](TASKS.md), değişiklik geçmişi, [veritabanı kaydı](DATABASE_CHANGES.md), [bilinen sorunlar](KNOWN_ISSUES.md) ve [yayın prosedürü](DEPLOYMENT.md) oluşturuldu.

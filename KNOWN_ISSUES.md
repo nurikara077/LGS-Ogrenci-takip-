@@ -4,7 +4,8 @@ Son değerlendirme 20 Aralık 2026. Bir konuyu kapatırken tarihi, ortamı, kan�
 
 | Konu | Son gözlem | Kapanış ölçütü | Görev |
 | --- | --- | --- | --- |
-| Canlıda gerçek hesaplarla kabul | Sağlık ve panel sorguları başarılı. Yayın sonrası üç rolün tarayıcı oturumları henüz kontrol edilmedi. | Onaylı oturumlarda doğru kademe, erişim, ekran ve kayıtların doğrulanması | 002–006 |
+| Canlıda gerçek hesaplarla kabul | Yönetici oturumunda doğru kurum ve rol doğrulandı; iki kademe erişimi doğrulanamadı. Öğretmen ve öğrenci oturumları henüz kontrol edilmedi. | Onaylı oturumlarda doğru kademe, erişim, ekran ve kayıtların doğrulanması | 002–006 |
+| Yönetici kademe geçişi | 20 Aralık 2026 canlı yönetici ekranında ortaokul/lise seçimi veya geçiş denetimi görünmedi. | Canlı derleme yapılandırmasını ve hesap kademe yanıtını salt okunur doğrula. Ortaokul ile lise seçenekleri görünür ve seçilebilir olmalı. | 002, 005, 024 |
 | Supabase işlevleri | `set_updated_at`, `update_exam_result_import_metadata` ve `approve_exam_result_import_row` için değiştirilebilir arama yolu uyarısı var. | Bağımlılıkları incele, gerekiyorsa güvenli arama yolunu test et ve danışman sonucunu karşılaştır | 007 |
 | İşlev izinleri | `rls_auto_enable` için anonim ve oturum açmış rollere ilişkin çalıştırma uyarıları var. | İşlevin sahibini, tetikleyici ilişkisini ve gerekli izinlerini doğrula. Etkisini belirlemeden izinleri değiştirme. | 007–008 |
 | Satır güvenliği | Bazı tablolarda RLS etkin ve istemci politikası yok. Bu durum yalnızca sunucudan erişilen tablolarda amaçlanmış olabilir. | Tablo bazında beklenen erişimi doğrula. Uyarı kaldırmak için genel erişim açma. | 007–008 |
