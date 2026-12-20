@@ -1,3 +1,4 @@
+import {StudentPageColors} from './StudentPageColors';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useApp } from '../../context/AppContext';
 import {useTestHomeworkEnabled} from '../../hooks/useTestHomeworkEnabled';
@@ -61,6 +62,7 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({ initialSelectedStu
     classResourceAssignments,
     classResourceAssignmentsStatus,
     dailyTasks,
+    studyRecords,
     addResource,
     updateResource,
     getResourceDeletionPreview,
@@ -1209,12 +1211,17 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({ initialSelectedStu
                                   );
                                   const name = users.find((user) => user.id === profile.userId)?.fullName || 'Öğrenci';
                                   return (
-                                    <div key={profile.id} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 py-2 text-xs">
+                                    <div key={activeRes.id + ":" + profile.id} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 py-2 text-xs">
                                       <span className="font-medium text-slate-700">{name}</span>
                                       <span className="text-slate-500">
                                         {formatPageRanges(coverage.assignedPages)}
                                         {coverage.assignedPageCount > 0 && ` · ${coverage.assignedPageCount} farklı sayfa`}
                                       </span>
+                                      {activeResourcePageRange && (
+                                        <StudentPageColors label={name} studentId={profile.id}
+                                          resourceId={activeRes.id} tasks={resourceHomeworkTasks} records={studyRecords}
+                                          topics={activeTopics} range={studentResourcePageRanges.get(profile.id) ?? activeResourcePageRange} />
+                                      )}
                                     </div>
                                   );
                                 })}

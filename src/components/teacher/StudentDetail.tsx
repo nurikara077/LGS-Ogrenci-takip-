@@ -1,3 +1,4 @@
+import {StudentPageColors} from './StudentPageColors';
 import {auditValue} from '../../utils/auditValue';
 import {PriorWorkForm} from './PriorWorkForm';
 import { activeStudentBooks } from '../../utils/activeStudentBooks';
@@ -183,7 +184,7 @@ export const StudentDetail: React.FC<StudentDetailProps> = ({
         myTasks, myRecords, student.id, resource.id, startPage, endPage,
         getLocalToday(), resourceTopicsForBook,
       );
-      return {resource, summary};
+      return {resource, summary, startPage, endPage, resourceTopicsForBook};
     })
     .filter(({summary}) => summary.assignedCount > 0);
 
@@ -580,13 +581,13 @@ export const StudentDetail: React.FC<StudentDetailProps> = ({
             </div>
             {homeworkResourceSummaries.length === 0 ? (
               <p className="rounded-xl bg-slate-50 p-4 text-sm text-slate-500">Bu öğrenciye henüz sayfa aralıklı kaynak ödevi verilmemiş.</p>
-            ) : homeworkResourceSummaries.map(({resource, summary}) => {
+            ) : homeworkResourceSummaries.map(({resource, summary, startPage, endPage, resourceTopicsForBook}) => {
               const completedPercentage = summary.assignedCount
                 ? Math.round(summary.completedCount / summary.assignedCount * 100)
                 : 0;
               const remainingCount = summary.assignedCount - summary.completedCount;
               return (
-                <div key={resource.id} className="rounded-xl border border-slate-200 p-4 space-y-3">
+                <div key={student.id + ":" + resource.id} className="rounded-xl border border-slate-200 p-4 space-y-3">
                   <div>
                     <h4 className="font-bold text-slate-900">{getResourcePublisherLabel(resource)}</h4>
                     <p className="text-sm text-slate-600">{getResourceDisplayTitle(resource)}</p>
@@ -609,6 +610,9 @@ export const StudentDetail: React.FC<StudentDetailProps> = ({
                       <div className="h-full bg-emerald-500 transition-all" style={{width: `${completedPercentage}%`}} />
                     </div>
                   </div>
+                  <StudentPageColors label={getResourceDisplayName(resource)} studentId={student.id}
+                    resourceId={resource.id} tasks={myTasks} records={myRecords}
+                    topics={resourceTopicsForBook} range={{startPage, endPage}} />
                 </div>
               );
             })}
