@@ -2,6 +2,12 @@
 
 Yeni kayıtları en üste ekle. Tarihi, görev numarasını, ortamı, kullanıcıya etkisini, doğrulamayı ve varsa bilinen commit bağlantısını yaz. Dağıtımı ayrıca doğruladıysan yayın durumunu kaydet.
 
+## 21 Aralık 2026 – 008 · Test ortamında erişim kapsamı
+
+- Test projesi a9360ab sürümüyle incelendi. Tek kurumda iki kademeye yetkili yönetici ve öğretmenin listeleri 9 ortaokul, 1 lise profili içerdi. Öğretmende atamasız öğrenci görülmedi. 10 profilde 39 ödev, 19 çalışma ve 20 LGS sonucu kurum, kademe ve öğrenciyle eşleşti. Lise sınav sonucu yoktu. 50 eğitim yordamına doğrudan istemci erişimi kapalıydı.
+- [Yalıtılmış SQL testi](tests/sql/teacher-school-access/three-role-scope.sql) üç rolün yetkili erişimini ve altı kurum/kademe reddini doğruladı. Yönetici kendi kurumunda iki öğrenciyi, öğretmen yalnızca atanan öğrenciyi gördü. Öğrenci kendi profiline erişti. Dokuz ilgili işlevin gövdeleri boşluklar normalleştirildiğinde test sunucusuyla eşleşti.
+- 14 dosyada 116 yerel uygulama testi geçti. Yönetici, öğretmen listesi, sınav, ödev, öğrenme ve kaynak SQL senaryoları geçti. Ayrı öğrenci senaryosu yetkisiz ödev yazımının reddinden sonra sayfa kontrolünde durdu (030). Gerçek tarayıcı oturumu kullanılmadı. Test projesinde yalnızca okuma yapıldı. Canlıya bağlanılmadı.
+
 ## 21 Aralık 2026 – 007 · Test veritabanında sınav işlevleri
 
 - Dört sınav işlevinin arama yolu sabitlendi. Danışman uyarıları 4'ten 0'a indi. 16 bilgi kaydı korundu. Uygulama kodu ve canlı ortam değişmedi. [Geçiş ve kontrol](DATABASE_CHANGES.md)

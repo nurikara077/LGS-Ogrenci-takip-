@@ -30,7 +30,9 @@ Bu tablo son doğrulama anını gösterir. Belge commitleri dalın son kimliğin
 
 - 21 Aralık 2026 · 007 kapsamında test projesinde dört sınav işlevinin arama yolu sabitlendi. Güvenlik danışmanında uyarı kalmadı. Canlı kapsam dışındaydı. Önceden başarısız 19 yerel test 029 kapsamında kayıtlı. [SQL kaydı](DATABASE_CHANGES.md)
 
-**Sıradaki iş** · [008 – Rol ve veri erişimi](TASKS.md). Test ortamında kurum, kademe ve öğrenci erişim sınırlarını doğrula.
+- 21 Aralık 2026 · Görev 008 tamamlandı. Test veritabanında üç rolün sonuçları kapsamla eşleşti. İkinci kurum ve yetkisiz kademe kontrolleri sentetik verilerle geçti. Geniş öğrenci senaryosu ayrıca 030 kapsamında izleniyor. [Sonuçlar](CHANGELOG.md)
+
+**Sıradaki iş** · [009 – Oturum kontrolleri](TASKS.md). Oturum sonlandırma, süre aşımı ve yetki iptalini doğrula.
 
 ## Oturum devri
 

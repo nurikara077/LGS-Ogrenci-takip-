@@ -23,7 +23,8 @@ Canlıdaki gerçek hesap kontrollerinde kullanıcı kendisi oturum açar. Onayla
 
 - [x] **007** · Supabase güvenlik uyarılarını incele. Gerekli izinleri belirle, düzeltme önerisini ve etkisini kaydet.
   - 21 Aralık 2026 · Yalnızca test ortamında dört sınav işlevi düzeltildi. Danışmanda 0 hata, 0 uyarı, 16 bilgi. [Sonuçlar ve geri dönüş](DATABASE_CHANGES.md)
-- [ ] **008** · Yönetici, öğretmen ve öğrenci izinlerini test ortamında kontrol et. Başka kuruma, yetkisiz kademeye ve başka öğrenciye erişim reddedilmeli.
+- [x] **008** · Yönetici, öğretmen ve öğrenci izinlerini test ortamında kontrol et. Başka kuruma, yetkisiz kademeye ve başka öğrenciye erişim reddedilmeli.
+  - 21 Aralık 2026 · Test projesinde salt okunur liste ve sahiplik kontrolleri geçti. İkinci kurum ve sınırlı kademe kontrolleri [yalıtılmış senaryoda](tests/sql/teacher-school-access/three-role-scope.sql) doğrulandı.
 - [ ] **009** · Oturum sonlandırma, süre aşımı ve yetki iptalini test et. Geçersiz oturum yeniden açılamamalı.
 - [ ] **010** · Veritabanı ve dosya depolaması için yedek kapsamını, maliyeti ve saklama yöntemini belirle.
 - [ ] **011** · Yalıtılmış ortamda geri yüklemeyi doğrula. Kurtarma adımlarını, veri karşılaştırmasını ve geri dönüş sınırlarını kaydet.
@@ -56,5 +57,7 @@ Aşağıdaki maddeler mevcut işlevlerde eksik kontrolü içindir. Önce geçerl
   - 20 Aralık 2026 · Sentetik tarayıcı kontrolü ve yalıtılmış SQL provası geçti. Test veritabanı geçişi ve önizleme sağlık kontrolleri doğrulandı. İlgili görev: 015.
 
 - [ ] **029** · Sınav deposu testlerindeki eksik Supabase taklidini ve kalan beklentileri incele. Yetki ve kurum sınırı kontrollerini koruyarak 19 başarısız testi doğrula.
+
+- [ ] **030** · Yalıtılmış öğrenci portalı testinde çakışan sayfa aralığını ve gecikmiş ödev bildirimini test şemasıyla karşılaştır. [Gözlem](KNOWN_ISSUES.md)
 
 Yeni işlere sıradaki boş numarayı ver. Tamamlanan görevleri yeniden numaralandırma.
