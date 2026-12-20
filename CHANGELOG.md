@@ -2,6 +2,11 @@
 
 Yeni kayıtları en üste ekle. Tarihi, görev numarasını, ortamı, kullanıcıya etkisini, doğrulamayı ve varsa bilinen commit bağlantısını yaz. Dağıtımı ayrıca doğruladıysan yayın durumunu kaydet.
 
+## 20 Aralık 2026 – 003 · Canlı öğretmen kabulü tamamlandı
+
+- Kullanıcı canlıda öğretmen hesabıyla giriş yaptı. Öğrencilerim bölümünde yalnızca etkin atamalardaki sınıfların göründüğünü ve öğrenci listelerinin atamalarla eşleştiğini doğruladı.
+- Görev 003, kullanıcının salt okunur kabulüyle kapatıldı ve `staging` proje hafızası güncellendi. Son belgelenen uygulama yayını [`8fc74e7`](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/8fc74e75008da7be8095a4439e07c0c09032baf5). Dağıtım sürümü bu kabulde yeniden doğrulanmadı.
+
 ## 20 Aralık 2026 – 002 · Canlı yönetici kabulü tamamlandı
 
 - Canlı yönetici oturumunda kurum ve rol önceki ekran kanıtıyla doğrulandı. Kullanıcı, Sınıflar, Öğrenciler, Öğretmenler ve Kaynaklar bölümlerinde Ortaokul ve Lise düğmelerinin çalıştığını ve listelerin seçilen kademeye göre doğru güncellendiğini bildirdi.
