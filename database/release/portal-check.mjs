@@ -52,6 +52,26 @@ try{
  assert.equal((await value("public.education_student_portal_snapshot('org','s','HIGH_SCHOOL')")).studentId,'ph');
  assert.equal((await value("public.education_student_portal_snapshot('org','s','MIDDLE_SCHOOL')")).studentId,'p');
  await assert.rejects(value("education_private.assessment_rpc('org','s','HIGH_SCHOOL','test_homework_create','{}')"),{code:'42501'});
+ // In this rolled-back fixture, report the effective context of the nested
+ // call instead of writing homework. Check both normal and exceptional exits.
+ await run(`BEGIN; RESET ROLE;
+   CREATE OR REPLACE FUNCTION education_private.test_homework_manage(org text, actor text, input jsonb)
+   RETURNS jsonb LANGUAGE sql SET search_path='' AS $$
+     SELECT jsonb_build_array(current_user,education_private.request_claim('lgs_user_id'),
+       education_private.assessment_write_level(),current_setting('row_security'))
+   $$;
+   SET LOCAL lgs.catalog_scope='{"lgs_user_id":"outer"}';
+   SET LOCAL lgs.assessment_scope='off';
+   SET LOCAL ROLE lgs_education_runtime;`);
+ assert.deepEqual(await value("education_private.assessment_rpc('org','s','HIGH_SCHOOL','test_homework_manage','{}')"),
+   ['lgs_education_runtime','s','HIGH_SCHOOL','on']);
+ const outer="jsonb_build_array(education_private.request_claim('lgs_user_id'),current_setting('lgs.assessment_scope'))";
+ assert.deepEqual(await value(outer),['outer','off']);
+ await run('SAVEPOINT denied');
+ await assert.rejects(value("education_private.assessment_rpc('org','s','HIGH_SCHOOL','unknown','{}')"),{code:'42501'});
+ await run('ROLLBACK TO denied');
+ assert.deepEqual(await value(outer),['outer','off']);
+ await run('ROLLBACK');
  await run("reset role; update users set display_name='Demo' where id='s'; set role service_role");
  const payload={requestId:'aaaaaaaa-0000-4000-8000-000000000001',examDate:'2026-12-01',title:'Demo',examType:'YDT',
    rows:[{studentId:'ph',expectedName:'Demo',expectedNumber:null,scores:[{section:'LANGUAGE',correct:60,incorrect:12}]}]};
