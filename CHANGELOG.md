@@ -2,7 +2,13 @@
 
 Yeni kayıtları en üste ekle. Tarihi, görev numarasını, ortamı, kullanıcıya etkisini, doğrulamayı ve varsa bilinen commit bağlantısını yaz. Dağıtımı ayrıca doğruladıysan yayın durumunu kaydet.
 
-## 20 Aralık 2026 – 002 · Canlı yönetici kabulü (kısmi)
+## 20 Aralık 2026 – 002 · Canlı yönetici kabulü tamamlandı
+
+- Canlı yönetici oturumunda kurum ve rol önceki ekran kanıtıyla doğrulandı. Kullanıcı, Sınıflar, Öğrenciler, Öğretmenler ve Kaynaklar bölümlerinde Ortaokul ve Lise düğmelerinin çalıştığını ve listelerin seçilen kademeye göre doğru güncellendiğini bildirdi.
+- Görev 002, kullanıcının canlı kabulüyle kapatıldı. Kademe geçişi (005) ve yayın bağlantıları (024) kendi ölçütleriyle takip ediliyor.
+- Bu çalışmanın kapsamı salt okunur kabul ve `staging` belge güncellemesiydi. Son belgelenen uygulama yayını [`8fc74e7`](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/8fc74e75008da7be8095a4439e07c0c09032baf5). Dağıtım sürümü bu kabulde yeniden doğrulanmadı.
+
+## 20 Aralık 2026 – 002 · Canlı yönetici kabulü (ilk inceleme)
 
 - Kullanıcının canlıda açtığı yönetici oturumunun ekran kanıtında `Kurum Yöneticisi` rolü ve Başakşehir Tarhan Koleji yönetim paneli doğrulandı.
 - Ortaokul/lise kademe seçimi veya geçiş denetimi görünmedi. İki kademeye erişim kanıtlanamadığı için görev açık bırakıldı.

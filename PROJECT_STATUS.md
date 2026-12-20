@@ -19,11 +19,11 @@ Bu tablo son doğrulama anını gösterir. Belge commitleri dalın son kimliğin
 ## Son doğrulama ve açık işler
 
 - Canlı geçişte 31 tablonun eski kayıtları karşılaştırıldı. Öğrenci, öğretmen, ödev, çalışma ve sınav sayılarında değişiklik gözlenmedi. [SQL kaydı](DATABASE_CHANGES.md)
-- Üç panelin veritabanı sorguları salt okunur kontrolde çalıştı. Canlıda gerçek hesaplarla tarayıcı kabulü açık.
-- 20 Aralık 2026 tarihli canlı yönetici kabulünde kurum ve rol doğrulandı. Kademe seçimi görünmediği için ortaokul ve lise erişimi doğrulanamadı; görev 002 açık kaldı.
+- Üç panelin veritabanı sorguları salt okunur kontrolde çalıştı. Canlıda öğretmen ve öğrenci oturumlarının tarayıcı kabulü bekleniyor.
+- 20 Aralık 2026’da canlı yönetici kabulü (002) tamamlandı. Kurum ve rol ekran kanıtıyla doğrulandı. Kullanıcı Sınıflar, Öğrenciler, Öğretmenler ve Kaynaklar bölümlerinde iki kademe düğmesini ve listelerin seçilen kademeye göre güncellendiğini doğruladı. [Değişiklik geçmişi](CHANGELOG.md)
 - Doğrulanmış geri yükleme, Supabase uyarıları ve test alan adının otomatik takibi [bilinen sorunlarda](KNOWN_ISSUES.md) kayıtlı.
 
-**Sıradaki iş** · [002 – Yönetici girişi](TASKS.md). Yönetici rolü ve kurum doğrulandı; canlı yapılandırmayı ve hesap kademe yanıtını salt okunur inceleyerek iki kademe erişimini doğrula.
+**Sıradaki iş** · [003 – Öğretmen girişi](TASKS.md). Canlı öğretmen oturumunda etkin atamaların izin verdiği sınıfları ve öğrencileri doğrula.
 
 ## Oturum devri
 
