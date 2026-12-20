@@ -78,3 +78,28 @@ describe('student homework schedule screens',()=>{
   });
 
 });
+
+vi.mock('../components/teacher/WeeklyPlanControls', () => ({WeeklyPlanControls: () => null}));
+import {WeeklyPlanner} from '../components/teacher/WeeklyPlanner';
+
+it('shows matching daily targets and separates control reminders from progress', () => {
+  setup('2026-10-11');
+  Object.assign(state.value, {
+    currentUser: {id:'teacher', role:'TEACHER'},
+    users: [], classes: [],
+    getTeacherStudents: () => state.value.studentProfiles,
+    canTeacherAccessTask: () => true,
+    getTaskRealization: () => ({solvedPages:[10,11,12,13], verificationStatus:'PENDING'}),
+  });
+  const teacher = renderToStaticMarkup(<WeeklyPlanner/>);
+  expect(teacher).toContain('Bugünün hedefi: Sayfa 10 - 13');
+  expect(teacher).toContain('Bugünün hedefi: Sayfa 30 - 30');
+  expect(teacher.match(/Tamamlandı/g)).toHaveLength(1);
+  expect(teacher).toContain('Kontrol günü');
+  state.value.currentUser = {id:'user'};
+  vi.setSystemTime(new Date('2026-10-11T12:00:00'));
+  const student = renderToStaticMarkup(<StudentWeeklyProgram/>);
+  expect(student).toContain('Kontrol günü');
+  expect(student).toContain('Toplam 0 Görev');
+  expect(student).not.toContain('Dinlenebilir');
+});

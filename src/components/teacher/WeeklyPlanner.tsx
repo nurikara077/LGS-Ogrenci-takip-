@@ -10,6 +10,7 @@ import {
   formatDateRange,
   shiftDate,
 } from '../../utils/dateUtils';
+import {homeworkControls, isScheduleEntryComplete, studentHomeworkScheduleEntries} from '../../utils/homeworkSchedule';
 import {isTaskIncludedInMetrics} from '../../utils/taskMetricEligibility';
 
 interface WeeklyPlannerProps {
@@ -24,6 +25,7 @@ export const WeeklyPlanner: React.FC<WeeklyPlannerProps> = ({ initialStudentId }
     users,
     classes,
     dailyTasks,
+    getTaskRealization,
     currentUser,
     getTeacherStudents,
     canTeacherAccessTask,
@@ -51,26 +53,17 @@ export const WeeklyPlanner: React.FC<WeeklyPlannerProps> = ({ initialStudentId }
   }, [accessibleStudents, selectedStudentId]);
 
   const weekDays = useMemo(() => getWeekDates(currentWeekStart), [currentWeekStart]);
-  const weekDatesMap = useMemo<Record<string, string>>(() => {
-    const map: Record<string, string> = {};
-    weekDays.forEach((day) => {
-      map[day.dayOfWeek] = day.dateStr;
-    });
-    return map;
-  }, [weekDays]);
-
-  const activeWeekDateStrings = useMemo(() => Object.values(weekDatesMap), [weekDatesMap]);
   const isCurrentWeek = currentWeekStart === getMondayOfWeek(getLocalToday());
   const isPastWeek = currentWeekStart < getMondayOfWeek(getLocalToday());
   const currentWeekEnd = shiftDate(currentWeekStart, 6);
   const weekRangeFormatted = formatDateRange(currentWeekStart, currentWeekEnd);
 
-  const studentTasks = dailyTasks.filter((t) =>
+  const visibleTasks = dailyTasks.filter((t) =>
     isTaskIncludedInMetrics(t) &&
     t.studentId === selectedStudentId &&
-    activeWeekDateStrings.includes(t.taskDate) &&
     (currentUser.role !== 'TEACHER' || canTeacherAccessTask(currentUser.id, t.id)),
   );
+  const studentTasks = studentHomeworkScheduleEntries(visibleTasks, selectedStudentId, currentWeekStart, currentWeekEnd);
 
   return (
     <div className="space-y-6">
@@ -158,7 +151,8 @@ export const WeeklyPlanner: React.FC<WeeklyPlannerProps> = ({ initialStudentId }
       <div className="grid gap-3 lg:grid-cols-2 xl:grid-cols-3">
         {weekDays.map((day) => {
           const dayDate = day.dateStr;
-          const tasksForDay = studentTasks.filter((t) => t.taskDate === dayDate);
+          const tasksForDay = studentTasks.filter((t) => t.date === dayDate);
+          const controls = homeworkControls(visibleTasks, selectedStudentId, dayDate);
 
           return (
             <div key={day.dayOfWeek} className="bg-white rounded-2xl border border-slate-200 shadow-xs p-4">
@@ -172,15 +166,20 @@ export const WeeklyPlanner: React.FC<WeeklyPlannerProps> = ({ initialStudentId }
                 </span>
               </div>
 
-              {tasksForDay.length === 0 ? (
+              {controls.map(task => (
+                <p key={task.id} className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900">
+                  <strong>Kontrol günü</strong> · {task.description || 'Ödev'} · Sayfa {task.startPage} - {task.endPage}
+                </p>
+              ))}
+              {tasksForDay.length === 0 ? controls.length ? null : (
                 <p className="text-sm text-slate-500">Bu güne ait ödev yok.</p>
               ) : (
                 <div className="space-y-2">
-                  {tasksForDay.map((task) => (
+                  {tasksForDay.map(({task, allocation, date}) => (
                     <div key={task.id} className="rounded-xl border border-slate-200 bg-slate-50 p-3">
                       <div className="flex items-start justify-between gap-2">
                         <p className="text-sm font-semibold text-slate-800">{task.description || 'Ödev Görevi'}</p>
-                        {task.isCompleted ? (
+                        {isScheduleEntryComplete({task, allocation, date}, getTaskRealization(task.id)) ? (
                           <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-700">
                             Tamamlandı
                           </span>
@@ -191,10 +190,10 @@ export const WeeklyPlanner: React.FC<WeeklyPlannerProps> = ({ initialStudentId }
                         )}
                       </div>
                       <div className="mt-2 text-xs text-slate-600 space-y-1">
-                        {task.taskType === 'TEST_TARGET' ? <TestHomeworkProgress task={task} />
+                        {allocation ? <div>Bugünün hedefi: Sayfa {allocation.startPage} - {allocation.endPage} ({allocation.pageCount} sayfa)</div>
+                          : task.taskType === 'TEST_TARGET' ? <TestHomeworkProgress task={task} />
                           : <div>Hedef: {task.targetQuestionCount ?? 0} soru</div>}
-                        {task.targetDurationMinutes ? <div>Süre: {task.targetDurationMinutes} dk</div> : null}
-                        {task.startPage && task.endPage ? <div>Sayfa: {task.startPage} - {task.endPage}</div> : null}
+                        {task.targetDurationMinutes ? <div>{allocation ? 'Ödev süresi' : 'Süre'}: {task.targetDurationMinutes} dk</div> : null}
                       </div>
                     </div>
                   ))}

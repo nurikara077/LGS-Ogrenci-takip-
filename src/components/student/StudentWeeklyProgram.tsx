@@ -1,4 +1,4 @@
-import {hasHomeworkPages, studentHomeworkScheduleEntries, type HomeworkAllocation} from '../../utils/homeworkSchedule';
+import {homeworkControls, isScheduleEntryComplete, hasHomeworkPages, studentHomeworkScheduleEntries, type HomeworkAllocation} from '../../utils/homeworkSchedule';
 import { getLocalToday, getMondayOfWeek, getWeekDates, offsetWeekMonday } from '../../utils/dateUtils';
 import React, { useState } from 'react';
 import { useApp } from '../../context/AppContext';
@@ -30,14 +30,11 @@ export const StudentWeeklyProgram: React.FC<{onOpenHomework?: () => void}> = ({o
     days[0].dateStr,
     days[6].dateStr,
   );
-  const isEntryComplete = ({task, allocation}: typeof studentTasks[number]) => {
-    const realization = getTaskRealization(task.id);
-    if (task.isCompleted || realization.verificationStatus === 'VERIFIED') return true;
-    if (!allocation) return task.isCompleted;
-    const solved = new Set(realization.solvedPages || []);
-    for (let page = allocation.startPage; page <= allocation.endPage; page++) if (!solved.has(page)) return false;
-    return true;
-  };
+  const isEntryComplete = (entry: typeof studentTasks[number]) =>
+    isScheduleEntryComplete(entry, getTaskRealization(entry.task.id));
+  const controlsFor = (day: typeof DAYS[number]) =>
+    homeworkControls(dailyTasks, studentId, days[DAYS.indexOf(day)].dateStr);
+  const controls = controlsFor(activeDay);
   const dayTasks = studentTasks.filter(entry => entry.date === days.find(day => day.dayOfWeek === activeDay)?.dateStr);
   const handleJumpToToday = () => {
     setSelectedWeek(0);
@@ -117,6 +114,7 @@ export const StudentWeeklyProgram: React.FC<{onOpenHomework?: () => void}> = ({o
               <div className="font-bold text-sm mt-0.5">{day}</div>
               <div className={`text-[10px] mt-1 font-semibold ${isActive ? 'text-emerald-200' : 'text-slate-500'}`}>
                 {completedCount}/{count} Görev
+                {controlsFor(day).length > 0 && <div>Kontrol günü</div>}
               </div>
             </button>
           );
@@ -133,7 +131,12 @@ export const StudentWeeklyProgram: React.FC<{onOpenHomework?: () => void}> = ({o
         </div>
 
         <div className="divide-y divide-slate-100">
-          {dayTasks.length === 0 ? (
+          {controls.map(task => (
+            <p key={task.id} className="bg-amber-50 p-4 text-sm text-amber-900">
+              <strong>Kontrol günü</strong> · {task.description || 'Ödev'} · Sayfa {task.startPage} - {task.endPage}
+            </p>
+          ))}
+          {dayTasks.length === 0 ? controls.length ? null : (
             <div className="p-12 text-center text-xs text-slate-400">
               Bu gün için atanmış herhangi bir ödev görevi bulunmamaktadır. Dinlenebilir veya serbest soru çözebilirsin.
             </div>

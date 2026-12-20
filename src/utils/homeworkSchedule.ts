@@ -119,3 +119,22 @@ export function homeworkDailyAdherence(task: DailyTask, records: StudyRecord[]) 
   return {days, plannedDays: days.length, completedDays: days.filter(day => day.completed).length,
     onTimeDays: days.filter(day => day.onTime).length};
 }
+
+// Keep control reminders separate from actionable targets and completion counts.
+export function homeworkControls(tasks: DailyTask[], studentId: string | undefined, date: string) {
+  return tasks.filter(task => studentId && task.studentId === studentId && task.dueDate === date
+    && date > (task.startDate || task.taskDate) && distributeHomework(task).length > 0);
+}
+
+export function isScheduleEntryComplete(
+  {task, allocation}: HomeworkScheduleEntry,
+  realization: {verificationStatus: string; solvedPages?: number[]},
+) {
+  if (task.isCompleted || realization.verificationStatus === 'VERIFIED') return true;
+  if (!allocation) return false;
+  const solved = new Set(realization.solvedPages);
+  for (let page = allocation.startPage; page <= allocation.endPage; page++) {
+    if (!solved.has(page)) return false;
+  }
+  return true;
+}
