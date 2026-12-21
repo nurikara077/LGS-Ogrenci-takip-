@@ -4,6 +4,8 @@ Son değerlendirme 21 Aralık 2026. Bir konuyu kapatırken tarihi, ortamı, kan�
 
 | Konu | Son gözlem | Kapanış ölçütü | Görev |
 | --- | --- | --- | --- |
+| Günlük dağılım ve kontrol tarihi | 016 · 3a75c7c testinde iki panel de yalnızca başlangıç gününü kullanıyor. Öğretmen sorgusu önceki haftada başlayan görevi getirmiyor. Ayrı kontrol tarihi iki yanıtta da yok. | Tek günlük ve haftalar arası örneklerde sayfalar eksiksiz, tekrarsız ve kontrol gününden önce dağılmalı. Teslim ile kontrol tarihleri ayırt edilmeli. | 036 |
+| Güncel haftalık plan kartları | 016 · Öğrencide sayfa hedefi soru sayısını gizliyor. Öğretmende sıfır hedefler görünüyor. Geciken ödev bekliyor olarak gösteriliyor. İki kartta da geç tamamlanma bilgisi kayboluyor. | Karma hedef, gecikmiş, teslim edilmiş, onaylanmış ve geç tamamlanmış örnekleri iki panelde karşılaştır. | 037 |
 | Kitap ilerlemesi · Kapandı | 21 Aralık 2026 · edd4d7b ve test geçişi 20261221102207 ile öğretmende eksik görünen 131 sayfa doğrulandı. | 34 ortak eşleşmede sayaçlar aynı. [Sonuçlar](CHANGELOG.md) | 034 |
 | Öğrenciye özel sayfa renkleri · Kapandı | 21 Aralık 2026 · 2f0d382 ve test geçişi 20261221103824 ile güncel öğretmen paneline sayfa takibi eklendi. | İki öğrencinin aynı kitaptaki sayfa durumları ayrıldı. [Sonuç](CHANGELOG.md) | 035 |
 | Şube filtresi ve öğrenci formu · Kapandı | 21 Aralık 2026 · 013 sırasında saptanan sorun c256a76 sürümünde giderildi. Chrome testinde düzeltmeden önce tekrarlandı. Seçim artık filtrelenmiş listeyle sınırlı. | Şube, boş şube, bireysel ve arama geçişleri ile taslak iptal ve onay kontrolleri geçti. [033 doğrulaması](CHANGELOG.md) | 033 |

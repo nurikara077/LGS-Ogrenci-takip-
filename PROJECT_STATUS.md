@@ -5,7 +5,7 @@
 | Ortam | Yayın kaynağı | Son doğrulama |
 | --- | --- | --- |
 | [Canlı](https://lgs-ogrenci-takip.vercel.app) | `main` | `8fc74e7` · Ana sayfa ve iki sağlık uç noktası HTTP 200 |
-| [Test](https://lgs-ogrenci-takip-staging.vercel.app) | `staging` | `56a0c68` · 21 Aralık 2026 · Sabit test adresi hazır, ödev kabulü geçti (015) |
+| [Test](https://lgs-ogrenci-takip-staging.vercel.app) | `staging` | `3a75c7c` · 21 Aralık 2026 · Sabit test adresi hazır, haftalık plan kabulü açık (016) |
 
 Bu tablo son doğrulama anını gösterir. Belge commitleri dalın son kimliğini değiştirebilir. Yeni oturumda GitHub dalını ve yayındaki sürümü ayrı kontrol et. Test ve canlı veritabanları ayrıdır.
 
@@ -55,7 +55,9 @@ Bu tablo son doğrulama anını gösterir. Belge commitleri dalın son kimliğin
 
 - 21 Aralık 2026 · [015 tamamlandı](CHANGELOG.md). 39 görünür ödev eşleşti. İki kademede yalıtılmış teslim ve öğretmen onayı kontrolleri geçti. Test dosyası uyumu 030 kapsamında.
 
-**Sıradaki iş** · [016 – Haftalık plan, günlük dağılım ve kontrol günü](TASKS.md).
+- 21 Aralık 2026 · [016 incelemesi](CHANGELOG.md) yapıldı. 39 ödevin ortak alanları eşleşti. İki panelde günlük dağılım ve gösterim eksikleri var.
+
+**Önerilen sıradaki iş** · [036 – Günlük dağılım ve kontrol tarihi](TASKS.md). Ardından 037 ve 016 son kabulü.
 
 ## Oturum devri
 

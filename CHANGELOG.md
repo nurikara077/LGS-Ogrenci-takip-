@@ -2,6 +2,14 @@
 
 Yeni kayıtları en üste ekle. Tarihi, görev numarasını, ortamı, kullanıcıya etkisini, doğrulamayı ve varsa bilinen commit bağlantısını yaz. Dağıtımı ayrıca doğruladıysan yayın durumunu kaydet.
 
+## 21 Aralık 2026 – 016 · Haftalık plan incelendi, kabul açık
+
+- [3a75c7c](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/3a75c7cd2aea346dc663d2404fa507b7ee03f810) sabit test adresinde hazırdı. 9 Kasım–3 Ocak arasında 10 profil ve 8 hafta için 80 öğretmen sorgusu öğrenci yanıtlarıyla karşılaştırıldı. Ortaokulda 39 ödevin başlangıç, teslim, sayfa, hedef ve durum verileri eşleşti. 20 tamamlanan ödevden 2 tanesi geç tamamlanmıştı. 19 ödev gecikmişti. Lisede görünür ödev yoktu.
+- İki güncel ekran taskDate ile süzüyor. 21–27 Aralık için 84–100 sayfaları yalnızca pazartesi görünüyor. Mevcut dağıtım kuralına göre 17 sayfa 3+3+3+3+3+2 olarak altı güne ayrılmalı. 35 aynı gün ödevi korunmalı. Mevcut 39 kayıtta ayrı kontrol tarihi yok.
+- İki kademede geçici SQL örneği 27 Aralık başlangıç, 30 Aralık teslim ve 31 Aralık kontrol ile sınandı. Teslim doğru, kontrol alanı yok. Öğretmen sonraki hafta sıfır görev döndürdü. Yayımlanan arayüzün sentetik Chrome kontrolünde iki panelde de devam eden görev sonraki hafta kayboldu.
+- Sentetik 84–100 sayfa ve 12 soru hedefinde öğretmen ikisini gördü, öğrenci sadece sayfayı gördü. Soru hedefi tek başına göründü. Öğretmen sıfır soru ve süre de gösterdi. Gecikmiş ödev öğrencide Gecikmiş, öğretmende Bekliyor görünüyordu. Geç biten onaylı ödevde geç teslim ayırt edilemedi. Önceki T08 testi ayrı bir ekranı kapsıyor.
+- 65 hedefli otomatik test, yalıtılmış öğrenme ve ödev SQL senaryoları geçti. Bu kontroller güncel iki ekranın günlük dağılımını güvenceye almıyor. [036 ve 037](KNOWN_ISSUES.md) açıldı. Gerçek hesapla yazma yapılmadı. Test veritabanı salt okunur incelendi. 13 tabloda 1.589 satırın içerik özetleri korundu. Uygulama değişmedi, canlıya erişilmedi.
+
 ## 21 Aralık 2026 – 015 · Ödev oluşturma, teslim, onay ve sayaç kabulü
 
 - [56a0c68](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/56a0c68e20d83fb1371992c917f3a35fdf5e9c17) sabit test adresinde hazırdı. Test veritabanına yalnızca okuma yapıldı. Öğretmen ve öğrenci listelerinde 39 ödevin kimliği, öğrencisi, teslimi, onayı, durumu ve son tarihi eşleşti. Ortaokulda 20 onaylı, 19 gecikmiş, 0 aktif ve 0 kontrol bekleyen ödev vardı. Lisede görünür ödev yoktu.
