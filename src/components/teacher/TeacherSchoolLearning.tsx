@@ -1,10 +1,11 @@
 import type {HomeworkRow} from '../../utils/teacherSchoolHomework';
 import {weeklyPlan} from '../../utils/homeworkSchedule';
+import {weeklyStatus,weeklyTargets} from '../../utils/weeklyPresentation';
 import React,{useEffect,useState} from 'react';
 import {ChevronLeft,ChevronRight,RefreshCw} from 'lucide-react';
 import type {SchoolLevel} from '../../utils/schoolLevelScope';
 import type {PortalStudent} from '../../utils/teacherSchoolPortal';
-import {getLocalToday} from '../../utils/dateUtils';
+import {schoolToday} from '../../utils/teacherCompletion';
 import {addCalendarDays,schoolMonday,parseWeekSnapshot,parseReportSnapshot,type WeekSnapshot,type ReportSnapshot,type ReportPeriod,type ReportInput} from '../../utils/teacherSchoolLearning';
 async function post(action:string,level:SchoolLevel,data:unknown,signal:AbortSignal){
  const r=await fetch('/api/data',{method:'POST',credentials:'same-origin',cache:'no-store',signal,headers:{'Content-Type':'application/json'},body:JSON.stringify({action,educationLevel:level,data})});
@@ -24,10 +25,11 @@ const fmt=(d:string)=>new Date(d+'T12:00:00Z').toLocaleDateString('tr-TR',{day:'
 const DAYS=['Pazartesi','Salı','Çarşamba','Perşembe','Cuma','Cumartesi','Pazar'];
 const control='rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm';
 export function TeacherSchoolWeekly({level,students}:{key?:SchoolLevel;level:SchoolLevel;students:PortalStudent[]}){
- const [studentId,setStudent]=useState(students[0]?.id??''),[week,setWeek]=useState(()=>schoolMonday(getLocalToday()));
+ const [studentId,setStudent]=useState(students[0]?.id??''),[week,setWeek]=useState(()=>schoolMonday(schoolToday()));
  const input={studentId,weekStart:week};
  const {state,error,refresh}=useFreshResult<WeekSnapshot>(async signal=>parseWeekSnapshot(await post('teacher-school-weekly-preview',level,input,signal),level,input),[level,studentId,week],Boolean(studentId));
  const visible=state&&state.studentId===studentId&&state.weekStart===week?state:null;
+ const today=schoolToday();
  const plan=visible?weeklyPlan<HomeworkRow>(visible.tasks,week):null;
  return <section className="space-y-4" aria-label="Haftalık çalışma planı">
    <header className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="text-xl font-bold">Haftalık Çalışma Programlayıcı</h2><p className="text-sm text-slate-500">Ödevlerin öğrenci bazlı haftalık dağılımı</p></div><button className={control} type="button" onClick={refresh}>Yenile</button></header>
@@ -35,7 +37,7 @@ export function TeacherSchoolWeekly({level,students}:{key?:SchoolLevel;level:Sch
     <select aria-label="Öğrenci" className={control} value={studentId} onChange={e=>setStudent(e.target.value)}>{students.map(s=><option key={s.id} value={s.id}>{s.name} ({s.className??'Bireysel'})</option>)}</select>
     <button aria-label="Önceki hafta" className={control} onClick={()=>setWeek(w=>addCalendarDays(w,-7))}><ChevronLeft className="h-4 w-4"/></button>
     <span className="font-semibold text-sm">{fmt(week)} – {fmt(addCalendarDays(week,6))}</span>
-    <button aria-label="Sonraki hafta" className={control} onClick={()=>setWeek(w=>addCalendarDays(w,7))}><ChevronRight className="h-4 w-4"/></button><button type="button" className={control} onClick={()=>setWeek(schoolMonday(getLocalToday()))}>Bu hafta</button>
+    <button aria-label="Sonraki hafta" className={control} onClick={()=>setWeek(w=>addCalendarDays(w,7))}><ChevronRight className="h-4 w-4"/></button><button type="button" className={control} onClick={()=>setWeek(schoolMonday(schoolToday()))}>Bu hafta</button>
    </div>
    {error&&<p role="alert" className="rounded-xl bg-amber-50 p-4 text-sm text-amber-900">Güncel öğrenci veya hafta yetkisi doğrulanamadı.</p>}
    {!studentId&&<p className="rounded-xl bg-white p-4">Atanmış öğrenci yok.</p>}
@@ -43,9 +45,21 @@ export function TeacherSchoolWeekly({level,students}:{key?:SchoolLevel;level:Sch
    {visible&&<>{visible.taskCount>visible.tasks.length&&<p className="text-xs text-amber-800">İlk {visible.tasks.length} görev gösteriliyor.</p>}
     <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">{DAYS.map((day,i)=>{const date=addCalendarDays(week,i),tasks=plan?.get(date)??[];return <article key={date} className="rounded-xl bg-white border border-slate-200 p-4">
      <div className="flex justify-between items-center mb-3"><div><h3 className="font-semibold">{day}</h3><span className="text-xs text-slate-500">{fmt(date)}</span></div><span className="text-xs text-slate-600">{tasks.filter(e=>!e.reminder).length} görev</span></div>
-     {tasks.map(({task:t,allocation,controlDate,reminder})=>reminder?
-       <div key={t.id} className="rounded-lg bg-indigo-50 text-sm p-3 mb-2">Kontrol günü · {t.title||t.resourceName||t.subjectName} · Teslim {fmt(t.dueDate)}</div>:
-       <div key={t.id} className="rounded-lg bg-slate-50 p-3 mb-2 space-y-1"><div className="flex justify-between gap-2"><strong className="text-sm">{t.title||t.resourceName||'Ödev'}</strong><span className={`text-xs ${t.isCompleted?'text-emerald-700':'text-amber-800'}`}>{t.isCompleted?'Tamamlandı':'Bekliyor'}</span></div><p className="text-xs text-slate-500">{t.subjectName} · Teslim {fmt(t.dueDate)}{controlDate&&' · Kontrol '+fmt(controlDate)}</p><p className="text-xs text-slate-600">{t.targetQuestions!==null?`${t.targetQuestions} soru · `:''}{t.targetMinutes!==null?`${t.targetMinutes} dk · `:''}{allocation?`Günlük hedef · s. ${allocation.startPage}–${allocation.endPage}`:''}</p></div>)}
+     {tasks.map(({task:t,allocation,controlDate,reminder})=>{
+       const status=weeklyStatus(t,today), targets=weeklyTargets(t);
+       if(reminder)return <div key={t.id} className="rounded-lg bg-indigo-50 text-sm p-3 mb-2">
+         Kontrol günü · {t.title||t.resourceName||t.subjectName} · Teslim {fmt(t.dueDate)} · {status}
+       </div>;
+       return <div key={t.id} className="rounded-lg bg-slate-50 p-3 mb-2 space-y-1">
+         <div className="flex flex-wrap justify-between gap-2">
+           <strong className="text-sm">{t.title||t.resourceName||'Ödev'}</strong>
+           <span className={`text-xs ${t.verificationStatus==='VERIFIED'?'text-emerald-700':'text-amber-800'}`}>{status}</span>
+         </div>
+         <p className="text-xs text-slate-500">{t.subjectName} · Teslim {fmt(t.dueDate)}{controlDate&&' · Kontrol '+fmt(controlDate)}</p>
+         {allocation&&<p className="font-semibold text-sm">Günlük hedef · s. {allocation.startPage}–{allocation.endPage}</p>}
+         {targets&&<p className="text-xs text-slate-600">{targets}</p>}
+       </div>;
+     })}
      {!tasks.length&&<p className="text-xs text-slate-500">Ödev yok.</p>}</article>;})}</div></>}
  </section>;
 }

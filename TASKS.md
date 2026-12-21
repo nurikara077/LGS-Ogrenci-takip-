@@ -42,7 +42,7 @@ Aşağıdaki maddeler mevcut işlevlerde eksik kontrolü içindir. Önce geçerl
   - 21 Aralık 2026 · [Test incelemesi](CHANGELOG.md) yapıldı. Sayaçlar 034 ile eşitlendi. 035 ile renkler eklendi. [Son kabul](CHANGELOG.md) geçti. SQL senaryosu 030 kapsamında.
 - [x] **015** · Bireysel ve toplu ödev oluşturma, teslim, öğretmen onayı ve sayaçlar aynı durumu göstermeli. 21 Aralık 2026 · [İki kademede kabul geçti](CHANGELOG.md).
 - [ ] **016** · Haftalık plan, günlük dağılım ve kontrol günü iki panelde tutarlı olmalı.
-  - 21 Aralık 2026 · [İnceleme](CHANGELOG.md) tamamlandı. 036 tamamlandı. Hedef ve durum gösterimleri için 037 sonrasında iki panelde tekrar doğrula.
+  - 21 Aralık 2026 · [İnceleme](CHANGELOG.md) tamamlandı. 036 ve 037 tamamlandı. İki panelde birlikte son kabulü doğrula.
 - [ ] **017** · LGS sınavları. Ders bazında doğru, yanlış, boş ve netler ile oturum ve toplam netleri karşılaştır.
 - [ ] **018** · TYT, AYT ve YDT sınavlarında bölümler, soru sınırları ve puan hesapları tutarlı olmalı.
 - [ ] **019** · Toplu Excel yükleme. Kademe bazlı öğrenci ve ders eşleştirmesi ile mükerrer yükleme korumasını kontrol et.
@@ -70,6 +70,6 @@ Aşağıdaki maddeler mevcut işlevlerde eksik kontrolü içindir. Önce geçerl
 - [x] **034** · 21 Aralık 2026 · Öğretmen ve öğrenci kitap ilerlemesi eşitlendi. 34 ortak kayıtta fark yok. [Doğrulama](CHANGELOG.md)
 - [x] **035** · 21 Aralık 2026 · Öğretmen kaynaklarında öğrenciye ve kitaba özel beş renkli sayfa takibi etkinleştirildi. [Sonuçlar](CHANGELOG.md)
 - [x] **036** · 21 Aralık 2026 · Günlük sayfa dağılımı, hafta geçişi ve kontrol günü iki panelde düzeltildi. [Sonuçlar](CHANGELOG.md)
-- [ ] **037** · İki haftalık ekranda sayfa ve soru hedeflerini birlikte göster. Sıfır hedefleri gizle. Gecikme, teslim, onay ve geç tamamlanma durumlarını tutarlı göster. [Bulgu](KNOWN_ISSUES.md)
+- [x] **037** · 21 Aralık 2026 · Haftalık karma hedefler ve durumlar iki panelde eşitlendi. [Sonuçlar](CHANGELOG.md)
 
 Yeni işlere sıradaki boş numarayı ver. Tamamlanan görevleri yeniden numaralandırma.

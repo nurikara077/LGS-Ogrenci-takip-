@@ -2,6 +2,11 @@
 
 Yeni kayıtları en üste ekle. Tarihi, görev numarasını, ortamı, kullanıcıya etkisini, doğrulamayı ve varsa bilinen commit bağlantısını yaz. Dağıtımı ayrıca doğruladıysan yayın durumunu kaydet.
 
+## 21 Aralık 2026 – 037 · Haftalık hedefler ve ödev durumları
+
+- Öğretmen ve öğrenci haftalık kartları ortak gösterim kullanıyor. Günlük sayfa dağılımından ayrı olarak toplam sayfa aralığı, soru ve süre birlikte gösteriliyor. Sıfır hedefler gizlendi. Teslim ve onay ayrıldı. Geç tamamlanma onay sonrasında da görünüyor. Kontrol hatırlatmalarına durum eklendi.
+- 81 hedefli test ve tür kontrolü geçti. Testte 39 ödevin hedefleri ve durumları iki rolün yanıtlarında eşleşti. İki geç tamamlanmış onaylı örnek var. Veritabanı salt okunur incelendi. Canlıya erişilmedi. 016 son kabulü açık.
+
 ## 21 Aralık 2026 – 036 · Günlük sayfa dağılımı ve kontrol günü
 
 - [28d5953](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/28d59535a6fb9dd57c9edde036ee6a3b2e5671d0) sabit test adresinde READY. Ana sayfa, /api/health ve /api/db-health HTTP 200. Bu commit için GitHub Actions çalışması yok.

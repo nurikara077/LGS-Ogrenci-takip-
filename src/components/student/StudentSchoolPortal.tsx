@@ -2,6 +2,7 @@ import {ExamScoreTable} from '../common/ExamScoreTable';
 import type {HomeworkPackage} from '../../utils/homeworkPackage';
 import {ExamProgress} from '../common/ExamProgress';
 import {weeklyPlan,type PlanEntry} from '../../utils/homeworkSchedule';
+import {weeklyStatus,weeklyTargets} from '../../utils/weeklyPresentation';
 import React,{useEffect,useRef,useState} from 'react';
 import {BookOpen,CalendarDays,ClipboardList,GraduationCap,Home,LogOut,Bell,RefreshCw,ChartNoAxesCombined} from 'lucide-react';
 import {useApp} from '../../context/AppContext';
@@ -22,11 +23,15 @@ const input='w-full rounded-lg border border-slate-300 px-3 py-2 text-sm';
 const dateLabel=(d:string)=>new Date(d+'T12:00:00Z').toLocaleDateString('tr-TR',{timeZone:'Europe/Istanbul'});
 function taskStatus(t:StudentPortalTask,today:string){return t.verificationStatus==='VERIFIED'?'Onaylandı':t.completed?'Onay bekliyor':t.dueDate<today?'Gecikmiş':t.status==='IN_PROGRESS'?'Devam ediyor':'Bekliyor';}
 function TaskCard({t,today,onSelect,entry}:{entry?:PlanEntry<StudentPortalTask>;key?:string;t:StudentPortalTask;today:string;onSelect:(s:Selection)=>void}){
- if(entry?.reminder)return <article className={box+' bg-indigo-50 text-sm'}>Kontrol günü · {t.title||t.resourceName||t.subjectName} · Teslim {dateLabel(t.dueDate)}</article>;
- return <article className={box}><div className="flex flex-wrap gap-2 items-center justify-between"><h3 className="font-bold">{t.title||t.resourceName||t.subjectName}</h3><span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold">{taskStatus(t,today)}</span></div>
+ const status=entry?weeklyStatus(t,today):taskStatus(t,today);
+ const targets=entry?weeklyTargets(t):'';
+ if(entry?.reminder)return <article className={box+' bg-indigo-50 text-sm'}>Kontrol günü · {t.title||t.resourceName||t.subjectName} · Teslim {dateLabel(t.dueDate)} · {status}</article>;
+ return <article className={box}><div className="flex flex-wrap gap-2 items-center justify-between"><h3 className="font-bold">{t.title||t.resourceName||t.subjectName}</h3><span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold">{status}</span></div>
  <p className="text-sm text-slate-600 mt-2">{t.subjectName}{t.resourceName&&' · '+t.resourceName} · Teslim: {dateLabel(t.dueDate)}{entry?.controlDate&&' · Kontrol '+dateLabel(entry.controlDate)}</p>
  {entry?.allocation&&<p className="font-semibold text-sm mt-1">Günlük hedef · s. {entry.allocation.startPage}–{entry.allocation.endPage}</p>}
- <p className="text-sm mt-1">{t.startPage!==null&&t.endPage!==null?`${entry?'Toplam · ':''}Sayfa ${t.startPage}–${t.endPage}`:t.targetQuestions?`${t.targetQuestions} soru`:t.targetMinutes?`${t.targetMinutes} dakika`:t.kind==='TEST_TARGET'?`${t.tests.filter(x=>x.submitted).length}/${t.tests.length} test`:null}</p>
+ {entry?<>{targets&&<p className="text-sm mt-1">{targets}</p>}
+   {t.kind==='TEST_TARGET'&&t.tests.length>0&&<p className="text-sm mt-1">{t.tests.filter(x=>x.submitted).length}/{t.tests.length} test</p>}
+ </>:<p className="text-sm mt-1">{t.startPage!==null&&t.endPage!==null?`Sayfa ${t.startPage}–${t.endPage}`:t.targetQuestions?`${t.targetQuestions} soru`:t.targetMinutes?`${t.targetMinutes} dakika`:t.kind==='TEST_TARGET'?`${t.tests.filter(x=>x.submitted).length}/${t.tests.length} test`:null}</p>}
  {t.remainingPages&&<p className="text-sm mt-2 text-indigo-800">{t.remainingPages.length
    ? 'Kalan sayfalar · '+t.remainingPages.map(([a,b])=>a===b?a:a+'–'+b).join(', ')
    : 'Tüm sayfalar kaydedildi'}</p>}
