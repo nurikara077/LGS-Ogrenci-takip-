@@ -2,11 +2,11 @@
 
 Yeni kayıtları en üste ekle. Tarihi, görev numarasını, ortamı, kullanıcıya etkisini, doğrulamayı ve varsa bilinen commit bağlantısını yaz. Dağıtımı ayrıca doğruladıysan yayın durumunu kaydet.
 
-## 21 Aralık 2026 – 031 · Test panelleri için dal ayarı düzeltildi
+## 21 Aralık 2026 – 031 · Test panellerinin doğrulaması tamamlandı
 
 - Vercel test projesinde yalnızca staging dalının Preview hedefi için panel ayarı eklendi. Önceki dal korundu. [b1f97be](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/b1f97be2ab4e1b8eabb94e4a152ed4b5e3756276) yeniden derlendi. Sabit test adresi dpl_44xVPshmDamffF834RprPZAJ9mX5 dağıtımına geçti. Ana sayfa, /api/health ve /api/db-health HTTP 200 döndürdü.
 - Bu dağıtımın arayüz dosyaları Chrome içinde yalıtılmış olarak çalıştırıldı. Oturum ve veri yanıtları sentetikti. Yönetici Sınıflar ekranında Ortaokul ve Lise arasında geçebildi. Öğretmen sınıf ve kitap seçince konuları gördü. Önceden verilen konu devre dışıydı. Öğrencide Haftalık Plan ve Sınavlar açıldı.
-- Gerçek girişte sunucunun üç rol için döndürdüğü panel seçimleri henüz doğrulanmadı. 031 açık. Bağımsız arayüz bulguları 032 kapsamında. Uygulama kodu, veritabanı kayıtları ve canlı ortam değiştirilmedi. [Ayar ve geri dönüş](DEPLOYMENT.md)
+- Kullanıcı test ortamında yönetici, öğretmen ve öğrenci panellerini kontrol ederek üçünün de çalıştığını bildirdi. Bu onayla 031 kapatıldı. Kapanış kontrolünde sabit test adresi [9c15819](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/9c15819fd453ddab544d06e889dd16ddf645cbad) sürümünde hazırdı. Bağımsız arayüz bulguları 032 kapsamında. Uygulama kodu, veritabanı kayıtları ve canlı ortam değiştirilmedi. [Ayar ve geri dönüş](DEPLOYMENT.md)
 
 ## 21 Aralık 2026 – 012 · Üç panelin menü, işlev ve hata incelemesi
 

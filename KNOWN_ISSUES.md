@@ -4,7 +4,7 @@ Son değerlendirme 21 Aralık 2026. Bir konuyu kapatırken tarihi, ortamı, kan�
 
 | Konu | Son gözlem | Kapanış ölçütü | Görev |
 | --- | --- | --- | --- |
-| Test adresinde panel seçimi | 21 Aralık 2026 · 031 kapsamında staging için önizleme açıldı. b1f97be dağıtımında üç panel sentetik oturumla açıldı. | Gerçek test hesaplarında yeni oturumla yönetici kademe seçimini, öğretmenin sınıf ve kitap sonrası konu listesini, öğrencinin plan ve sınavlarını doğrula. | 031 |
+| Test adresinde panel seçimi · Kapandı | 21 Aralık 2026 · Staging ayarı düzeltildi. b1f97be ile sentetik kontroller geçti. Kapanışta sabit test adresinde 9c15819 hazırdı. | Kullanıcı üç rolün de test ortamında çalıştığını doğruladı. [Kanıt](CHANGELOG.md) | 031 |
 | Yönetici | Raporlar ekranında öğretmen başlığı var. Yetki servisi 503 verdiğinde doğrulama hatasıyla birlikte yetki bulunamadığı yazıyor. | Role uygun başlığı ve kesintide yetkisizlik bildirilmediğini doğrula. | 032 |
 | Öğretmen | Boş arama sonucunda başlık toplamı gösteriyor. Ödev özeti alınamadığında üç sayaç boş, yalnızca birinde açıklama var. | Toplamı ve eşleşen sayıyı ayır, kesinti açıklamasının tüm sayaçları kapsadığını doğrula. | 032 |
 | Öğretmen haftalık planı | Üç boyutta sayfa aralığı görünüyor. T08 eski yazımı bekliyor. Aynı kayıttaki 12 soruluk hedef görünmedi. | Sayfa ve soru birlikte tanımlandığında beklenen gösterimi netleştir, iki paneli ve testi karşılaştır. | 016 |
