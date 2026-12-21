@@ -4,6 +4,9 @@ Yeni kayıtları en üste ekle. Tarihi, görev numarasını, ortamı, kullanıc�
 
 ## 21 Aralık 2026 – 034 · Öğretmen ve öğrenci kitap ilerlemesi
 
+- Sabit test adresi [edd4d7b](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/edd4d7b556fe11cd208cc1f439d2a702ba3a2496) sürümüne geçti. Ana sayfa, /api/health ve /api/db-health HTTP 200 döndürdü. GitHub Actions üzerinde doğrudan staging gönderimi için çalışma görünmedi.
+- Yayımlanan arayüz dosyaları Chrome içinde sentetik oturumlarla sınandı. Öğretmen ve öğrencide 31/278, 100/200 ve 5/18 değerleri eşleşti. Kısmi atamada öğretmen ayrıca tüm kitap için 9/200 gördü. Diğer öğrencinin sayacı sıfır kaldı. Gerçek hesaplarla giriş yapılmadı. Gerçek test verileri iki panelin okuma yordamları üzerinden karşılaştırıldı.
+
 - Öğretmenin ana sayacı ve yüzdesi öğrencinin atanan aralığını kullanır. Tüm kitabın sayacı ayrı gösterilir. Öğrenci ekranındaki mevcut hesap korunur. [Test geçişi ve geri dönüş](DATABASE_CHANGES.md)
 - Eski yordamla hata yeniden üretildi. Geçişten sonra yerel kaynak, öğrenme ve sınıfa konu ödevi SQL senaryoları geçti. Bireysel atamada 3–20 aralığında 5 sayfa, kitabın tamamında 9 sayfa sayıldı. Diğer öğrencinin sayacı 0 kaldı. Hedefli 185 test ve TypeScript kontrolü geçti.
 - Test veritabanında ortaokulda 32 ve lisede 2 ortak eşleşmede atanan aralıklar ve tamamlanan sayfalar eşit. Önceki iki fark giderildi. İki taraf da 31/278 ve 100/200 gösteren veriyi döndürdü. Canlıya erişilmedi.
