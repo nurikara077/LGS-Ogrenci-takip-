@@ -4,6 +4,10 @@ Yeni kayıtları en üste ekle. Tarihi, görev numarasını, ortamı, kullanıc�
 
 ## 21 Aralık 2026 – 039 · LGS oturum netleri
 
+- [8d909da](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/8d909daf920041218158f106bec1f54f3b655792) sabit test adresinde READY. Ana sayfa ve iki sağlık kontrolü HTTP 200. GitHub Actions çalışması yok.
+- Yayımlanan dosyalarla dış istekleri kapalı Chrome kontrolünde dokuz sentetik senaryo geçti. Üç rolde sözel, sayısal ve toplam sırasıyla 35,33 / 23 / 58,33 ve yuvarlama örneğinde 37,67 / 25,67 / 63,33 çıktı. Kısa matematik denemesinde sözel çizgi, sayısal ve toplam sıfır göründü. Gerçek hesapla giriş ve dosya dışa aktarma denenmedi.
+- Yönetici ve öğretmen analizleri, öğretmen detayı ve öğrenci yanıtlarında 20 kayıt karşılaştırıldı. 15 geçerli, 5 geçersiz sonuçta roller arası fark yok. Testte 19 tablonun 1.671 satırına ait içerik özetleri değişmedi.
+
 - Öğretmen ve öğrenci detaylarında oturum netleri ve kayıtlı soru sayıları, yönetici ve öğretmen analizinde grup ortalamaları ile deneme sıralamasında öğrenci netleri gösteriliyor. Eksik oturum çizgiyle gösterilir. Kısa sınavlarda sadece kayıtlı dersler hesaba katılır. Geçersiz sonuçlar kapsam dışı kalır.
 - Her net doğru ve yanlış toplamlarından bağımsız hesaplanır. Test veritabanındaki 20 sonuçtan 15 geçerli örneğin birinde önce yuvarlamak 0,01 fark oluşturuyordu. 61 hedefli test ve TypeScript denetimi geçti. 040 kapsamındaki depo testleri ayrı. SQL değişmedi. Canlıya erişilmedi.
 
