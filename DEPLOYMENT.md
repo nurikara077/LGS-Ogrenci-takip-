@@ -15,6 +15,8 @@
 
 ## 2. Test yayını
 
+031 · Yalnızca lgs-ogrenci-takip-staging projesinin Preview hedefinde staging dalına özel TEACHER_SCHOOL_PORTAL_PREVIEW=1 kullanılmalı. Bu ayar üç rolün oturum yanıtını etkiler. Değişiklikten sonra yeniden derle, sabit adresin dağıtım kimliğini kontrol et ve yeni oturumlarla doğrula. Geri dönüş gerekirse yalnızca bu dalın eklenen ayarını kaldırıp aynı dalı yeniden derle.
+
 1. GitHub `staging` dalındaki commit kimliğini kaydet. Test projesinde aynı dal ve commit için derlemenin hazır olduğunu doğrula.
 2. Test projesinde sabit adresin Vercel Domains ayarı `gitBranch=staging` olmalı (024). Başarılı önizleme derlemesinin dağıtım kimliğini sabit adresle karşılaştır. Fark varsa [024 numaralı görevi](TASKS.md) yeniden aç ve dal bağlantısını kontrol et. Tek bir dağıtıma elle sabitleme. Eski sürümde alınan sonucu yeni sürüme yazma.
 3. Uygulama değiştiyse test adresinde `/api/health` ve `/api/db-health` yanıtlarını ve etkilenen akışı kontrol et. Gerekli kullanıcı kabulünü doğrula. Test veritabanını canlı verilerle doldurma.

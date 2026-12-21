@@ -5,7 +5,7 @@
 | Ortam | Yayın kaynağı | Son doğrulama |
 | --- | --- | --- |
 | [Canlı](https://lgs-ogrenci-takip.vercel.app) | `main` | `8fc74e7` · Ana sayfa ve iki sağlık uç noktası HTTP 200 |
-| [Test](https://lgs-ogrenci-takip-staging.vercel.app) | `staging` | `233ee60` · 21 Aralık 2026 · Ana sayfa ve iki sağlık uç noktası HTTP 200 (012) |
+| [Test](https://lgs-ogrenci-takip-staging.vercel.app) | `staging` | `b1f97be` · 21 Aralık 2026 · Ana sayfa ve iki sağlık uç noktası HTTP 200 (031) |
 
 Bu tablo son doğrulama anını gösterir. Belge commitleri dalın son kimliğini değiştirebilir. Yeni oturumda GitHub dalını ve yayındaki sürümü ayrı kontrol et. Test ve canlı veritabanları ayrıdır.
 
@@ -40,7 +40,9 @@ Bu tablo son doğrulama anını gösterir. Belge commitleri dalın son kimliğin
 
 - 21 Aralık 2026 · Görev 012 tamamlandı. Üç panelde yerel sentetik inceleme yapıldı. Test adresinde oturumla panel seçimi açık. [Rol bazlı bulgular](KNOWN_ISSUES.md)
 
-**Sıradaki iş** · [013 – Sınıf, ders, öğrenci profili ve öğretmen atamaları](TASKS.md). Kademe ve şube filtrelerini doğrula.
+- 21 Aralık 2026 · [031](CHANGELOG.md) kapsamında test ayarı düzeltildi. Yayımlanan arayüz üç sentetik rolle geçti. Gerçek hesaplarla giriş bekleniyor.
+
+**Sıradaki iş** · [031 – Test hesaplarında panel kabulü](TASKS.md). Ardından 013 kapsamında kademe ve şube filtrelerini doğrula.
 
 ## Oturum devri
 
