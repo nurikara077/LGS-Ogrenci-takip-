@@ -65,9 +65,9 @@ Bu tablo son doğrulama anını gösterir. Belge commitleri dalın son kimliğin
 
 **041 · 21 Aralık 2026** · [Yerel prova](DATABASE_CHANGES.md) geçti. Canlıya yazılmadı. Panelden indirilen PDF şifreli yedekten geri açıldı. 51 tablo ve PDF doğrulandı. Görev tamamlandı. Kurtarma aynı Windows profiliyle sınandı.
 
-**018 · 21 Aralık 2026** · Testte dokuz bölüm ve net hesabı geçti. [Belge puanı kontrolü](CHANGELOG.md) açık. Test veritabanında YKS sonucu bulunmadığı için sentetik girdiler kullanıldı.
+**042 · 21 Aralık 2026** · [YKS belge puanı doğrulaması](CHANGELOG.md) beş türde geçti. 50 test başarılı. Test veritabanında YKS sonucu bulunmadığı için sentetik girdiler kullanıldı.
 
-**Önerilen sıradaki iş** · [042 – YKS belge puanı doğrulaması](TASKS.md), ardından 018 son kabulü.
+**Önerilen sıradaki iş** · [018 – TYT, AYT ve YDT son kabulü](TASKS.md).
 
 ## Oturum devri
 

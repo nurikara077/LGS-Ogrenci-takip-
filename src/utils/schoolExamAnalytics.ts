@@ -4,7 +4,8 @@ import {getExamSubjectKey} from './examResultSubjects.js';
 import type {SchoolLevel} from './schoolLevelScope.js';
 export const ANALYTICS_CAP=2000;
 export type ExamAnalyticsFilter={examType:ExamType;from:string;to:string;classId:string|null;privateOnly:boolean};
-export type ExamAnalyticsRow={points?:Record<string,number>;revision?:string;studentId:string;name:string;classId:string|null;className:string|null;result:ExamResult};
+export const pointKeysFor=(type:ExamType):string[]=>type==='AYT'?['SAY','EA','SÖZ']:[type==='YDT'?'DİL':type];
+export type ExamAnalyticsRow={invalidPoints?:boolean;points?:Record<string,number>;revision?:string;studentId:string;name:string;classId:string|null;className:string|null;result:ExamResult};
 export type AnalyticsClass={id:string|null;name:string;studentCount:number};
 export type ExamAnalyticsSnapshot={educationLevel:SchoolLevel;filter:ExamAnalyticsFilter;classCount:number;classes:AnalyticsClass[];cohortCount:number;resultCount:number;invalidCount:number;rows:ExamAnalyticsRow[]};
 function fail():never{throw Error('Invalid exam analytics');}
@@ -21,7 +22,7 @@ export function parseExamAnalyticsFilter(v:unknown,level:SchoolLevel):ExamAnalyt
  if(typeof privateOnly!=='boolean'||privateOnly&&classId!==null||to<from||Date.parse(to)-Date.parse(from)>366*86400000)return fail();
  return {examType:examType as ExamType,from,to,classId,privateOnly};
 }
-export function parseExamAnalyticsSnapshot(v:unknown,level:SchoolLevel,filter:ExamAnalyticsFilter):ExamAnalyticsSnapshot{
+export function parseExamAnalyticsSnapshot(v:unknown,level:SchoolLevel,filter:ExamAnalyticsFilter,source:'database'|'api'='database'):ExamAnalyticsSnapshot{
  const r=obj(v);if(r.educationLevel!==level||JSON.stringify(parseExamAnalyticsFilter(r.filter,level))!==JSON.stringify(filter))return fail();
  const classCount=int(r.classCount),cohortCount=int(r.cohortCount),resultCount=int(r.resultCount),alreadyInvalid=r.invalidCount===undefined?0:int(r.invalidCount);
  if(alreadyInvalid>resultCount||resultCount>ANALYTICS_CAP&&alreadyInvalid!==0)return fail();
@@ -41,11 +42,22 @@ export function parseExamAnalyticsSnapshot(v:unknown,level:SchoolLevel,filter:Ex
   const identity=JSON.stringify([name,classId,className]);if(pupils.has(studentId)&&pupils.get(studentId)!==identity)return fail();pupils.set(studentId,identity);ids.add(resultId);
   // Historic malformed score rows are excluded, never treated as zero.
   try{const parsed=parseExamSnapshot({educationLevel:level,studentId,resultCount:1,results:[result]},level,studentId).results[0];const points:Record<string,number>={};
-   if(result.points!==undefined)for(const [k,v] of Object.entries(obj(result.points))){
-    if(!['LGS','TYT','SAY','EA','SÖZ','DİL'].includes(k)||typeof v!=='number'||!Number.isFinite(v)||v<0||v>500)throw Error();
-    points[k]=v;
+   // SQL nests document metadata in result. The API returns it alongside result.
+   const meta=source==='api'?row:result;
+   const allowed=pointKeysFor(filter.examType);
+   let invalidPoints=source==='api'&&row.invalidPoints===true;
+   if(meta.points!==undefined){
+    if(!meta.points||typeof meta.points!=='object'||Array.isArray(meta.points))invalidPoints=true;
+    else for(const [k,v] of Object.entries(meta.points)){
+     if(!allowed.includes(k)||typeof v!=='number'||!Number.isFinite(v)||v<0||v>500||Number(v.toFixed(5))!==v){
+      invalidPoints=true;
+      continue;
+     }
+     points[k]=v;
+    }
    }
-   rows.push({studentId,name,classId,className,result:parsed,...(typeof result.revision==='string'?{revision:result.revision,points}:{})});}
+   rows.push({studentId,name,classId,className,result:parsed,...(invalidPoints?{invalidPoints}:{}),
+    ...(typeof meta.revision==='string'?{revision:meta.revision,points}:{})});}
   catch{invalidCount++;}
  }
  if(pupils.size>cohortCount)return fail();

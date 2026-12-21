@@ -2,6 +2,12 @@
 
 Yeni kayıtları en üste ekle. Tarihi, görev numarasını, ortamı, kullanıcıya etkisini, doğrulamayı ve varsa bilinen commit bağlantısını yaz. Dağıtımı ayrıca doğruladıysan yayın durumunu kaydet.
 
+## 21 Aralık 2026 – 042 · YKS belge puanı doğrulaması
+
+- Staging raporunda TYT, SAY, EA, SÖZ ve DİL için sınav türü, 0–500 aralığı ve en fazla beş ondalık basamak denetleniyor. API ile tarayıcı arasında geçerli puan ve kayıt sürümü korunuyor.
+- Hatalı puan gizleniyor. Diğer puanlar ve netler hesapta kalıyor. Kısmi verinin eski değerlerin üzerine yazılmasını önlemek için ilgili satırda belge puanı düzenleme kapatılıyor. SQL veya kayıt değişikliği yapılmadı.
+- 8 dosyada 50 test geçti. 11 yeni test sınırları, hatalı türleri, eksik ve karışık puanları, iki aşamalı okumayı ve netleri kapsıyor. TypeScript kontrolü geçti. Kullanıcı oturumunda kayıt yapılmadı. 018 son kabulü açık.
+
 ## 21 Aralık 2026 – 018 · YKS kontrolü, son kabul açık
 
 - [09c17b8](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/09c17b830d49942f2e9b46fe0d495ae3af3a51cc) staging kodunda 28 otomatik test geçti. Test adresinin iki sağlık kontrolü HTTP 200. Test veritabanı salt okunur incelendi. YKS sonucu ve lise belge puanı yoktu. Oturumlu ekran ve kalıcı kayıt denemesi yapılmadı.

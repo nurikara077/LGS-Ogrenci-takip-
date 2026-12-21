@@ -2,7 +2,7 @@ import React,{useEffect,useRef,useState} from 'react';
 import {getLocalToday} from '../../utils/dateUtils';
 import {addCalendarDays} from '../../utils/teacherSchoolLearning';
 import {SCHOOL_LEVEL_LABELS,type SchoolLevel} from '../../utils/schoolLevelScope';
-import {rankSitting,type ComparisonRow,ANALYTICS_CAP,compareGroups,parseExamAnalyticsFilter,parseExamAnalyticsSnapshot,summarizeComparison,type AnalyticsClass,type ExamAnalyticsFilter,type ExamAnalyticsSnapshot} from '../../utils/schoolExamAnalytics';
+import {pointKeysFor,rankSitting,type ComparisonRow,ANALYTICS_CAP,compareGroups,parseExamAnalyticsFilter,parseExamAnalyticsSnapshot,summarizeComparison,type AnalyticsClass,type ExamAnalyticsFilter,type ExamAnalyticsSnapshot} from '../../utils/schoolExamAnalytics';
 import {downloadExamWorkbook,printExamReport,type ReportSection} from '../../utils/schoolExamReportExport';
 import {ExamProgress,ExamTrend} from './ExamProgress';
 import {lgsSessionNets,lgsIssues,YKS_SECTIONS,type ExamType} from '../../utils/teacherSchoolExams';
@@ -24,7 +24,7 @@ export function SchoolExamReport({level,canCorrect=false}:{canCorrect?:boolean;k
   const c=new AbortController();setData(null);setError('');let parsed:ExamAnalyticsFilter;
   try{parsed=parseExamAnalyticsFilter(filter,level);}catch{setError('Tarih aralığını kontrol edin (en çok 366 gün).');return()=>c.abort();}
   void fetch('/api/data',{method:'POST',credentials:'same-origin',cache:'no-store',signal:c.signal,headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'school-exam-analytics',educationLevel:level,data:parsed})})
-   .then(async r=>{if(!r.ok)throw Error();const x=await r.json();if(x?.success!==true)throw Error();return parseExamAnalyticsSnapshot(x.data,level,parsed);})
+   .then(async r=>{if(!r.ok)throw Error();const x=await r.json();if(x?.success!==true)throw Error();return parseExamAnalyticsSnapshot(x.data,level,parsed,'api');})
    .then(x=>{if(!c.signal.aborted){setData(x);setClasses(x.classes);}})
    .catch(()=>{if(!c.signal.aborted){epoch.current++;setData(null);setClasses([]);setError('Güncel yetki veya sınav raporu doğrulanamadı.');}});
   return()=>{c.abort();epoch.current++;};
@@ -47,7 +47,7 @@ export function SchoolExamReport({level,canCorrect=false}:{canCorrect?:boolean;k
  const current=sessions.has(sitting)?sitting:names[0]??'';
  const attempts=sessions.get(current)??[];
  const ranking=rankSitting(attempts);
- const pointKeys=filter.examType==='AYT'?['SAY','EA','SÖZ']:[filter.examType==='YDT'?'DİL':filter.examType];
+ const pointKeys=pointKeysFor(filter.examType);
  const isLgs=filter.examType==='LGS';
  const sessionMeans=isLgs&&group?lgsSessionNets(group.rows.map(row=>row.result.scores)):null;
  const sessionColumns=(row:ComparisonRow)=>{
@@ -87,6 +87,7 @@ export function SchoolExamReport({level,canCorrect=false}:{canCorrect?:boolean;k
   {visible&&visible.resultCount>ANALYTICS_CAP&&<p role="alert" className="rounded-xl bg-amber-50 p-4 text-sm">Bu aralıkta {visible.resultCount} kayıt var. Eksik bir rapor üretmemek için tarih aralığını daraltın veya bir sınıf seçin (en çok {ANALYTICS_CAP} kayıt).</p>}
   {visible&&visible.resultCount<=ANALYTICS_CAP&&<>
    <p className="text-xs text-slate-600">Ortalama kayıt başına hesaplanır; sınıf bilgisi öğrencinin güncel sınıfıdır. Sınava girmeyenler ve girilmeyen testler sıfır sayılmaz.</p>
+   {visible.rows.some(r=>r.invalidPoints)&&<p role="status" className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900">Geçersiz belge puanları gizlendi. Geçerli puanlar ve netler korundu.</p>}
    {visible.invalidCount+built.excluded>0&&<p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900">{visible.invalidCount+built.excluded} kayıt analize alınmadı. {level==='MIDDLE_SCHOOL'?'LGS soru sınırlarını ve ders bilgilerini kontrol edin.':'Sonuç veya ders bilgileri karşılaştırmaya uygun değil.'}</p>}
    {invalidLgs.length>0&&<details className="rounded-lg border bg-white p-3 text-sm">
     <summary className="cursor-pointer">Geçersiz LGS sonuçları ({invalidLgs.length})</summary>
@@ -187,7 +188,7 @@ function ReportedPoints({level,pointKeys,rows,reload}:{key?:string;level:SchoolL
  const row=rows.find(r=>r.result.id===id);
  async function save(event:React.FormEvent<HTMLFormElement>){
   event.preventDefault();
-  if(!row?.revision||busy)return;
+  if(!row?.revision||row.invalidPoints||busy)return;
   const form=new FormData(event.currentTarget),points:Record<string,number>={};
   for(const k of pointKeys){
    const v=String(form.get(k)??'').trim().replace(',','.');
@@ -211,7 +212,8 @@ function ReportedPoints({level,pointKeys,rows,reload}:{key?:string;level:SchoolL
   <label>Öğrenci<select className={field} disabled={busy} value={id} onChange={e=>{setId(e.target.value);setError('');}}>
    <option value="">Öğrenci seçin</option>{rows.map(r=><option key={r.result.id} value={r.result.id}>{r.name} · {r.className??'Bireysel'} · {fmt(r.metrics.net)} net · {r.result.id.slice(-6)}</option>)}
   </select></label>
-  {row&&<form key={id} onSubmit={save} className="mt-3 space-y-3">
+  {row?.invalidPoints&&<p role="alert">Bu kayıtta geçersiz belge puanı var. Kayıt incelenene kadar puanlar değiştirilemez.</p>}
+  {row&&!row.invalidPoints&&<form key={id} onSubmit={save} className="mt-3 space-y-3">
    {pointKeys.map(k=><label key={k} className="block">{k} puanı<input className={field} inputMode="decimal" disabled={busy} name={k} defaultValue={row.points?.[k]??''}/></label>)}
    {error&&<p role="alert">{error}</p>}<button className={button} disabled={busy||!row.revision}>Puanı kaydet</button>
   </form>}
