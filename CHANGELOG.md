@@ -2,6 +2,13 @@
 
 Yeni kayıtları en üste ekle. Tarihi, görev numarasını, ortamı, kullanıcıya etkisini, doğrulamayı ve varsa bilinen commit bağlantısını yaz. Dağıtımı ayrıca doğruladıysan yayın durumunu kaydet.
 
+## 21 Aralık 2026 – 015 · Ödev oluşturma, teslim, onay ve sayaç kabulü
+
+- [56a0c68](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/56a0c68e20d83fb1371992c917f3a35fdf5e9c17) sabit test adresinde hazırdı. Test veritabanına yalnızca okuma yapıldı. Öğretmen ve öğrenci listelerinde 39 ödevin kimliği, öğrencisi, teslimi, onayı, durumu ve son tarihi eşleşti. Ortaokulda 20 onaylı, 19 gecikmiş, 0 aktif ve 0 kontrol bekleyen ödev vardı. Lisede görünür ödev yoktu.
+- İki kademede yalıtılmış PGlite ile bireysel soru ve süre hedefleri, seçili öğrenciye sayfa ve test ataması, kısmi teslim, tekrarlanan istek ve dört ayrı onay sonrasında sayaçlar eşleşti. İki öğrencilik sınıf ödevinde birinin teslimi ve onayı diğerini değiştirmedi. İki teslim ve onay sonunda aktif ve kontrol bekleyen sayıları sıfırlandı.
+- 202 hedefli test geçti. Ödev, atama, alıcı seçimi, konu ve yönetim SQL kontrolleri geçti. Yerel şemada test projesindeki gerekli okuma ve yordam izinleri eşleştirildi. Özgün paket senaryosu tekrar sayfa girişinde durdu. Geçici öğrenci ve paket kopyalarında çakışan sayfanın reddi doğrulandı. Paket parçaları, toplu onay ve tekrar onay kontrolleri geçti. Özgün dosyalar ve bildirim kontrolü [030 kapsamında](KNOWN_ISSUES.md).
+- Chrome içinde sentetik yanıtlarda öğretmen filtreleri ve onay sonrası bekleyen sayısının 1 iken 0 olması doğrulandı. Öğrenci testinde serbest ödevin sayfa alanı gerçek yanıt biçimine uyarlanınca bekleyen, tamamlanan ve tümü listeleri ile onay etiketleri eşleşti. Gerçek hesaplarla yazma yapılmadı. 13 tabloda 1.589 satırın içerik özetleri aynı kaldı. Canlıya erişilmedi.
+
 ## 21 Aralık 2026 – 014 · Kaynak takibi son kabulü geçti
 
 - Sabit test adresinde [c5f3e5f](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/c5f3e5f7c4e256ef5d1d6eebffd09283c98cc0e8) hazırdı. 035 dağıtımından beri yalnızca belgeler değişti. Aynı arayüz dosyaları Chrome içinde 390 ve 1440 pikselde sentetik verilerle sınandı. Beş renk, iki öğrencinin ayrımı, atanan sayfa sayacı, arama, yenileme ve sayfalama geçti.
