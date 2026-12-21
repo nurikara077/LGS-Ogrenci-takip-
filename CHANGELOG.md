@@ -2,6 +2,11 @@
 
 Yeni kayıtları en üste ekle. Tarihi, görev numarasını, ortamı, kullanıcıya etkisini, doğrulamayı ve varsa bilinen commit bağlantısını yaz. Dağıtımı ayrıca doğruladıysan yayın durumunu kaydet.
 
+## 21 Aralık 2026 – 045 · Filtrelenen sınavlarda net değişimi
+
+- [c69ea24](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/c69ea241ebd6d2e9906f84d01c3aa9fa58b3eaae) tabanlı staging değişikliğinde [Karneler](src/components/common/ExamResultsPanel.tsx) ve grafik [aynı filtreli sonuçları](src/utils/examResultOverview.ts) kullanıyor. Karşılaştırma eksik oturumları ve geçersiz netleri atlıyor. İlk geçerli sonuçta çizgi gösteriliyor.
+- 12 dosyada 119 test geçti. Üç yeni test arama, eğitim yılı sınırı, birleşik filtre, boş ve tek sonuç ile filtre temizlemeyi kapsıyor. Yalıtılmış Chrome’da sentetik verilerle 1280 ve 390 piksel genişlikte filtreli 40 → 48 için +8, filtreler temizlenince 46 → 48 için +2 doğrulandı. Gerçek hesapla giriş ve veritabanı işlemi yapılmadı. 021 son kabulü açık.
+
 ## 21 Aralık 2026 – 021 · Grafikler ve sınıf analizi kısmen geçti
 
 - Sabit test adresi [d7a3e0d](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/d7a3e0d011ecb42a0aa20f661b84bd83898c69db) ile eşleşti. Ana sayfa ve iki sağlık kontrolü HTTP 200. 12 dosyada 116 test geçti.

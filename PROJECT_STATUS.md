@@ -75,9 +75,9 @@ Bu tablo son doğrulama anını gösterir. Belge commitleri dalın son kimliğin
 
 **020 · 21 Aralık 2026** · [Son kabul](CHANGELOG.md) geçti. Sınıf ve kurum filtreleri, kademe ayrımı ve bağımsız puan ve net sıralamaları doğrulandı. 13 tablonun özetleri korundu.
 
-**021 · 21 Aralık 2026** · Grafik ve sınıf ortalamaları geçti. [LGS değişim göstergesi](CHANGELOG.md) filtre dışındaki sonuçları kullanabildiği için kabul açık.
+**045 · 21 Aralık 2026** · [LGS karne karşılaştırması](CHANGELOG.md) arama ve eğitim yılı filtrelerine bağlandı. Masaüstü ve mobil genişliklerde grafikle eşleşti.
 
-**Önerilen sıradaki iş** · [045 – Önceki geçerli sınav filtresi](TASKS.md), ardından 021 son kabulü.
+**Önerilen sıradaki iş** · [021 – Gelişim grafikleri ve sınıf analizi son kabulü](TASKS.md).
 
 ## Oturum devri
 

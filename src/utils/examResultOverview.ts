@@ -1,6 +1,7 @@
 import type {ExamSubjectKey, StudentExamResult} from '../types';
 import {
   calculateExamResultMetrics,
+  examChanges,
   EXAM_RESULT_SECTIONS,
   LGS_EXAM_SUBJECTS,
   sortExamResultsByDate,
@@ -63,6 +64,11 @@ export function getExamAcademicYearOptions(results: StudentExamResult[]): ExamAc
     .filter((year): year is number => year !== undefined))]
     .sort((left, right) => right - left);
   return years.map((year) => ({value: String(year), label: getExamAcademicYearLabel(year)}));
+}
+
+export function buildExamResultView(results: StudentExamResult[], searchTerm: string, academicYear: string) {
+  const visibleResults = filterExamResults(results, searchTerm, academicYear);
+  return {visibleResults, changesByExamId: examChanges(visibleResults)};
 }
 
 export function filterExamResults(

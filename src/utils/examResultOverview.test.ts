@@ -2,6 +2,7 @@ import {describe, expect, it} from 'vitest';
 import type {StudentExamResult, StudentExamResultSubject} from '../types';
 import {
   averageExamSubjectNets,
+  buildExamResultView,
   filterExamResults,
   getExamAcademicYearOptions,
   getExamAcademicYearStart,
@@ -32,6 +33,36 @@ function exam(
     subjects,
   };
 }
+
+describe('filtered result changes', () => {
+  const scored = (title: string, date: string, math: number) => exam(title, title, date,
+    subjectScores.map(s => ({...s, incorrect: 0, correct: s.subjectId === 'math' ? math : 6})));
+  const results = [
+    scored('Seri 2', '2026-09-01', 10),
+    scored('Seri 1', '2026-08-31', 8),
+    scored('Diğer', '2026-09-02', 16),
+    scored('Seri 3', '2026-09-05', 18),
+    scored('Seri hatalı', '2026-09-04', 21),
+    exam('partial', 'Seri eksik', '2026-09-03', subjectScores.slice(4)),
+  ];
+
+  it('compares only visible complete results, skipping invalid and missing sessions', () => {
+    const view = buildExamResultView(results, 'seri', '');
+    expect(view.visibleResults.map(r => r.id)).toEqual(['Seri 3','Seri hatalı','partial','Seri 2','Seri 1']);
+    expect([...view.changesByExamId]).toEqual([['Seri 2', 2], ['Seri 3', 8]]);
+  });
+
+  it('does not compare across academic years or outside combined filters', () => {
+    expect([...buildExamResultView(results, '', '2026').changesByExamId]).toEqual([['Diğer', 6], ['Seri 3', 2]]);
+    expect([...buildExamResultView(results, 'seri', '2026').changesByExamId]).toEqual([['Seri 3', 8]]);
+  });
+
+  it('clears differences for a single or empty result and restores the unfiltered baseline', () => {
+    expect(buildExamResultView(results, 'Seri 3', '').changesByExamId.size).toBe(0);
+    expect(buildExamResultView(results, 'yok', '').changesByExamId.size).toBe(0);
+    expect(buildExamResultView(results, '', '').changesByExamId.get('Seri 3')).toBe(2);
+  });
+});
 
 describe('exam result overview', () => {
   it('uses the September school-year boundary and lists available years newest first', () => {

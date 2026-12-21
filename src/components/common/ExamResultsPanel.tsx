@@ -15,13 +15,12 @@ import {
 } from 'lucide-react';
 import type {ExamResultRankings, StudentExamResult} from '../../types';
 import {
-  examChanges,
   calculateExamResultMetrics,
   EXAM_RESULT_SECTIONS,
 } from '../../utils/examResultMetrics';
 import {
   averageExamSubjectNets,
-  filterExamResults,
+  buildExamResultView,
   getExamAcademicYearOptions,
   summarizeExamResults,
 } from '../../utils/examResultOverview';
@@ -71,14 +70,13 @@ export const ExamResultsPanel: React.FC<ExamResultsPanelProps> = ({studentId, st
   const [rankingLoading, setRankingLoading] = useState(false);
   const [rankingError, setRankingError] = useState('');
   const closeButtonRef = useRef<HTMLButtonElement>(null);
-  const visibleResults = useMemo(
-    () => filterExamResults(results, searchTerm, academicYear),
+  const {visibleResults, changesByExamId} = useMemo(
+    () => buildExamResultView(results, searchTerm, academicYear),
     [results, searchTerm, academicYear],
   );
   const overview = useMemo(() => summarizeExamResults(visibleResults), [visibleResults]);
   const academicYears = useMemo(() => getExamAcademicYearOptions(results), [results]);
   const subjectAverages = useMemo(() => averageExamSubjectNets(visibleResults), [visibleResults]);
-  const changesByExamId = useMemo(() => examChanges(results), [results]);
   const selectedMetrics = selectedResult ? calculateExamResultMetrics(selectedResult.subjects) : null;
 
   useEffect(() => {
