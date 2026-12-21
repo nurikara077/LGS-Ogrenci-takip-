@@ -42,23 +42,6 @@ Yeni kayıtları en üste ekle. Tarihi, görev numarasını, ortamı, kullanıc�
 - Testte öğretmen ve öğrenci haftalık planları aynı hesabı kullanıyor. Pazartesi sayfa sırası korunur. Ayrı kontrol tarihi yoksa çok günlük sayfa ödevinde teslim günü kontrol içindir. Kontrol teslimden sonraysa teslim günü çalışmaya açıktır. Aynı gün ödevleri korunur. Hatırlatma yeni bir teslim oluşturmaz.
 - 69 hedefli test, tür denetimi ve yalıtılmış kaynak, öğrenme ve ödev SQL senaryoları geçti. İki kademede pazar başlayan örnekte takip eden hafta ve ayrı teslim/kontrol tarihi doğrulandı. [Veritabanı kontrolü](DATABASE_CHANGES.md). Canlıya erişilmedi. 037 ve 016 son kabulü açık.
 
-## 21 Aralık 2026 – 038 · LGS soru sınırları ve geçersiz sonuçlar
-
-- [1513bf7](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/1513bf748c5bf837fd8d0661759087f2f5ff9ce4) sabit test adresinde READY. Ana sayfa ve iki sağlık kontrolü HTTP 200. Bu commit için GitHub Actions çalışması yok.
-- Yayımlanan dosyalarla dış istekleri kapalı Chrome kontrolünde yönetici, öğretmen ve öğrenci için sentetik örnekler geçti. Altı ders ve 58,33 net korundu. Hatalı 124 net ve ders netleri gizlendi. 10 ve 20 soru uyarıları doğrulandı. Yönetici ortalaması 58,33 kaldı. Gerçek kullanıcıyla işlem yapılmadı.
-- Yalıtılmış exam-scope ve exam-analytics SQL testleri geçti. Test veritabanında 18 tablo ve 1.652 satırın içerik özetleri korundu.
-
-- Testte Türkçe, Matematik ve Fen için en fazla 20, diğer üç LGS dersi için en fazla 10 soru kabul edilir. Geçerli kısa denemelerde kayıtlı daha düşük sınır kullanılır. Sayısı eksik eski kayıtlarda bilinen dersin standart sınırı denetlenir.
-- Öğretmen ve öğrenci kartları sınırı aşan sonuç için net yerine ders ve hata bilgisi gösterir. Analiz ekranında geçersiz LGS sonuçları ayrı listelenir. Bu kayıtlar ortalamaya, grafiğe ve sıralamaya katılmaz. Geçerli sonuçlar görünür kalır. Kayıt ve içe aktarma işlemleri değiştirilmedi.
-- 56 hedefli test ve tür denetimi geçti. Salt okunur sorgularda kaynak ve dört panel yanıtı için aynı 15 geçerli ve 5 sınır dışı sonuç belirlendi. 30 ders satırı sınır dışı. Canlıya erişilmedi. 040 kapsamındaki sınav deposu testleri bu çalıştırmaya dahil edilmedi.
-
-## 21 Aralık 2026 – 017 · LGS karşılaştırması, kabul açık
-
-- [9bb2b5f](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/9bb2b5f8740abb445baad3cba71e92bf8e2ece8f) sabit test adresinde doğrulandı. Yalnızca test Supabase ortamında salt okunur karşılaştırma yapıldı. Yönetici ve öğretmen analizleri, öğretmen öğrenci detayı ve öğrenci yanıtları kaynakla eşleşti. 6 öğrenci, 20 sonuç, 120 ders satırı incelendi. 18 sonuçta soru sayısı yoktu. Bunların 13 tanesinde standart ders sınırları kullanılabildi.
-- 15 geçerli sonuçta boş = soru − doğru − yanlış ve net = doğru − yanlış / 3 hesabı ile 90 ders, 30 oturum ve 15 toplam karşılaştırıldı. Bir sonuçta yuvarlanmış oturumların toplamı ile doğrudan hesaplanan toplam arasında 0,01 fark oluştu. Kalan 5 sonuçta 30 ders sınırı aşıldı. Bu sonuçların neti 90 üzerindeydi.
-- Yayımlanan dosyalar ve sentetik yanıtlarla Chrome kontrolünde 64 doğru, 17 yanlış, 9 boş ve 58,33 net örneğinin altı dersi ve toplam neti üç rolde eşleşti. Yönetici analizinde tek geçerli örneğin ortalamaları kullanıldı. Öğretmen ve öğrenci kartlarında geçersiz örnek 124 net gösterdi, analiz dışında kaldı. Hesaplanan sözel 35,33 ve sayısal 23 net için ayrı alan görülmedi.
-- Yalıtılmış exam-scope ve exam-analytics SQL testleri geçti. 95 otomatik testten 76 geçti, 19 başarısız. examResultsRepository.test.ts içinde 17 hata productionSchoolPortalEnabled eksik test taklidine işaret ediyor. Diğer ikisi eşzamanlı kayıt ve inceleme kuyruğu ile ilgili. Gerçek hesapla giriş, dosya yükleme ve kayıt düzeltme yapılmadı. 18 tabloda 1.652 satırın içerik özetleri aynı kaldı. Kod ve veritabanı değişmedi. Canlıya erişilmedi.
-
 ## 21 Aralık 2026 – 016 · Haftalık plan incelendi, kabul açık
 
 - [3a75c7c](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/3a75c7cd2aea346dc663d2404fa507b7ee03f810) sabit test adresinde hazırdı. 9 Kasım–3 Ocak arasında 10 profil ve 8 hafta için 80 öğretmen sorgusu öğrenci yanıtlarıyla karşılaştırıldı. Ortaokulda 39 ödevin başlangıç, teslim, sayfa, hedef ve durum verileri eşleşti. 20 tamamlanan ödevden 2 tanesi geç tamamlanmıştı. 19 ödev gecikmişti. Lisede görünür ödev yoktu.
