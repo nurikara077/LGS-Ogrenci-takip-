@@ -2,6 +2,13 @@
 
 Yeni kayıtları en üste ekle. Tarihi, görev numarasını, ortamı, kullanıcıya etkisini, doğrulamayı ve varsa bilinen commit bağlantısını yaz. Dağıtımı ayrıca doğruladıysan yayın durumunu kaydet.
 
+## 21 Aralık 2026 – 017 · LGS son kabulü geçti
+
+- Sabit test adresi [08b7f9f](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/08b7f9fc34f8b4ddc3bafb086841cf9bccb239fd) ile eşleşti. Ana sayfa ve iki sağlık kontrolü HTTP 200. 138 hedefli test ve yalıtılmış exam-scope ile exam-analytics SQL testleri geçti.
+- Test Supabase ortamında kaynak, yönetici ve öğretmen analizleri, öğretmen detayı ve öğrenci yanıtları karşılaştırıldı. 6 öğrenciye ait 20 sonuç ve 120 ders satırında rol farkı yok. 15 geçerli sonuçta 90 ders, 30 oturum ve 15 toplam doğrulandı. 5 kaydın 30 sınır dışı ders satırı korundu.
+- Yayımlanan arayüz dosyalarıyla dış istekleri kapalı Chrome testinde üç rol ve üç sentetik senaryo geçti. Ders bazında doğru, yanlış, boş ve netler, yönetici ortalaması ve sıralama doğrulandı. Sözel / sayısal / toplam değerleri 35,33 / 23 / 58,33 ve 37,67 / 25,67 / 63,33 oldu. Kısa denemede eksik oturum çizgiyle gösterildi. Hatalı sonuç için uyarı görüldü, geçersiz net gösterilmedi.
+- 19 tabloda 1.671 satırın içerik özetleri aynı kaldı. Gerçek hesapla giriş ve sınav aktarımı yapılmadı. Uygulama ve veritabanı değişmedi. Canlıya erişilmedi.
+
 ## 21 Aralık 2026 – 040 · Sınav deposu testleri
 
 - İlk çalıştırmada 50 testten 19 hatayı yeniden ürettik. Supabase test taklidine gerçek productionSchoolPortalEnabled yapılandırma kontrolü eklenince 50 test geçti. Veritabanı istemcisi ve aktörler sentetik kaldı.

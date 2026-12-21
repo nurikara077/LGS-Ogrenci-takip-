@@ -42,8 +42,7 @@ Aşağıdaki maddeler mevcut işlevlerde eksik kontrolü içindir. Önce geçerl
   - 21 Aralık 2026 · [Test incelemesi](CHANGELOG.md) yapıldı. Sayaçlar 034 ile eşitlendi. 035 ile renkler eklendi. [Son kabul](CHANGELOG.md) geçti. SQL senaryosu 030 kapsamında.
 - [x] **015** · Bireysel ve toplu ödev oluşturma, teslim, öğretmen onayı ve sayaçlar aynı durumu göstermeli. 21 Aralık 2026 · [İki kademede kabul geçti](CHANGELOG.md).
 - [x] **016** · Haftalık plan, günlük dağılım ve kontrol günü iki panelde doğrulandı. 21 Aralık 2026 · [036 ve 037 sonrası son kabul](CHANGELOG.md).
-- [ ] **017** · LGS sınavları. Ders bazında doğru, yanlış, boş ve netler ile oturum ve toplam netleri karşılaştır.
-  - 21 Aralık 2026 · [Karşılaştırma](CHANGELOG.md) tamamlandı. 038, 039 ve 040 tamamlandı. Üç panelde son kabulü tekrar değerlendir.
+- [x] **017** · LGS ders, oturum ve toplam netleri üç panelde doğrulandı. 21 Aralık 2026 · [038–040 sonrası son kabul](CHANGELOG.md).
 - [ ] **018** · TYT, AYT ve YDT sınavlarında bölümler, soru sınırları ve puan hesapları tutarlı olmalı.
 - [ ] **019** · Toplu Excel yükleme. Kademe bazlı öğrenci ve ders eşleştirmesi ile mükerrer yükleme korumasını kontrol et.
 - [ ] **020** · Sınıf ve kurum sıralamalarını eşit puanlar dahil doğrula. Örnek sıra `1, 2, 2, 4`.

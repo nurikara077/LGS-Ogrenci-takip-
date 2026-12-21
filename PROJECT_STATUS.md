@@ -5,7 +5,7 @@
 | Ortam | Yayın kaynağı | Son doğrulama |
 | --- | --- | --- |
 | [Canlı](https://lgs-ogrenci-takip.vercel.app) | `main` | `8fc74e7` · Ana sayfa ve iki sağlık uç noktası HTTP 200 |
-| [Test](https://lgs-ogrenci-takip-staging.vercel.app) | `staging` | `8d909da` · 21 Aralık 2026 · 039 üç rolde doğrulandı. Ana sayfa ve iki sağlık kontrolü HTTP 200. |
+| [Test](https://lgs-ogrenci-takip-staging.vercel.app) | `staging` | `08b7f9f` · 21 Aralık 2026 · 017 son kabulü üç rolde geçti. Ana sayfa ve iki sağlık kontrolü HTTP 200. |
 
 Bu tablo son doğrulama anını gösterir. Belge commitleri dalın son kimliğini değiştirebilir. Yeni oturumda GitHub dalını ve yayındaki sürümü ayrı kontrol et. Test ve canlı veritabanları ayrıdır.
 
@@ -57,13 +57,13 @@ Bu tablo son doğrulama anını gösterir. Belge commitleri dalın son kimliğin
 
 - 21 Aralık 2026 · [016 son kabulü](CHANGELOG.md) geçti. 036 ve 037 birlikte iki panelde doğrulandı.
 
-- 21 Aralık 2026 · [017 incelemesinde](CHANGELOG.md) 15 geçerli ve 5 sınır dışı sonuç bulundu. Oturum netleri 039 ile eklendi. 017 kabulü açık.
+- 21 Aralık 2026 · [017 son kabulü](CHANGELOG.md) geçti. 15 geçerli ve 5 sınır dışı sonuç üç panelde tutarlı biçimde ayrıldı. Kayıtlar korundu.
 
 - [038](CHANGELOG.md) ile sınır dışı LGS sonuçları korunarak kart ve analizlerde işaretlendi.
 
 - [040](CHANGELOG.md) ile sınav deposunun 19 başarısız testi düzeltildi. Uygulama ve veritabanı değişmedi.
 
-**Önerilen sıradaki iş** · [017 – LGS sınavları son kabulü](TASKS.md). 038–040 sonuçlarını birlikte doğrula.
+**Önerilen sıradaki iş** · [018 – TYT, AYT ve YDT](TASKS.md). Bölümleri, soru sınırlarını ve puan hesaplarını karşılaştır.
 
 ## Oturum devri
 
