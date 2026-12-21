@@ -2,7 +2,7 @@ import {existsSync} from 'node:fs';
 import {test,expect} from 'vitest';
 import {build} from 'esbuild';
 
-const chrome='/usr/bin/google-chrome';
+const chrome=process.platform==='win32'?'C:/Program Files/Google/Chrome/Application/chrome.exe':'/usr/bin/google-chrome';
 test.skipIf(!existsSync(chrome)&&!process.env.GITHUB_ACTIONS)('admin student, teacher and resource forms validate and submit in Chrome',async()=>{
  const {chromium}=await import('playwright');
  const bundle=await build({stdin:{contents:`
@@ -26,13 +26,57 @@ test.skipIf(!existsSync(chrome)&&!process.env.GITHUB_ACTIONS)('admin student, te
    const ok=(result:unknown)=>route.fulfill({json:{success:true,data:result}});
    if(action==='admin-school-management-access')return ok({allowedLevels});
    if(action==='admin-school-directory'&&data.kind!=='STUDENTS')return ok({allowedLevels,educationLevel,kind:data.kind,teachers:[],teacherCount:0,subjects:[{id:'math',name:'Matematik',code:'MAT'}],subjectCount:1,resources:[],resourceCount:0,students:[],studentCount:0,classCount:0,classes:[]});
-   if(action==='admin-school-directory')return ok({allowedLevels,educationLevel,kind:'STUDENTS',teachers:[],teacherCount:0,subjects:[],subjectCount:0,resources:[],resourceCount:0,students:[],studentCount:0,classCount:1,classes:[{id:'class1',name:'Test',academicYear:'2026',gradeLevel:educationLevel===allowedLevels[0]?8:11}]});
+   if(action==='admin-school-directory'){
+    const gradeLevel=educationLevel===allowedLevels[0]?8:11;
+    const classes=['A','B','C'].map((name,i)=>({id:'class'+(i+1),name,academicYear:'2026',gradeLevel}));
+    const students=['Ada','Ece','Can'].map((name,i)=>{
+     const group=i===2?null:classes[i];
+     return {id:'student'+i,name,studentNumber:null,classId:group?.id??null,className:group?.name??null,gradeLevel:group?.gradeLevel??null,
+      edit:{email:'test'+i+'@example.invalid',version:'a'.repeat(64),singleSchool:true,canMove:true,notes:null,phone:null,parentPhone:null}};
+    });
+    return ok({allowedLevels,educationLevel,kind:'STUDENTS',teachers:[],teacherCount:0,subjects:[],subjectCount:0,resources:[],resourceCount:0,students,studentCount:students.length,classes,classCount:classes.length});
+   }
    if(action!=='admin-school-mutate')return route.abort();
    writes.push(educationLevel+':'+data.operation+':'+data.classId);
    return ok({educationLevel,operation:data.operation,requestId:data.requestId,entityId:'example',changed:true,replayed:false});
   });
   await page.goto('http://localhost/');
   await page.addScriptTag({content:bundle.outputFiles[0].text});
+  const branch=page.getByRole('combobox').first();
+  const editor=page.getByRole('heading',{name:'Öğrenci bilgileri'});
+  const selectAda=async()=>{
+   await branch.selectOption('class1');
+   await page.getByText('Ada',{exact:true}).click();
+   await editor.waitFor();
+  };
+  for(const next of ['class2','class3','PRIVATE']){
+   await selectAda();
+   await branch.selectOption(next);
+   expect(await editor.count()).toBe(0);
+   expect(await page.getByText('Öğrenciyi pasifleştir').count()).toBe(0);
+   await branch.selectOption('ALL');
+   expect(await editor.count()).toBe(0);
+  }
+  await selectAda();
+  await page.getByLabel('Not',{exact:true}).fill('Taslak');
+  page.once('dialog',dialog=>dialog.dismiss());
+  await branch.selectOption('class2');
+  expect(await branch.inputValue()).toBe('class1');
+  expect(await page.getByLabel('Not',{exact:true}).inputValue()).toBe('Taslak');
+  await page.getByText('Değişiklikleri kontrol et').click();
+  await page.getByText('Onayla ve kaydet').waitFor();
+  expect(await branch.isDisabled()).toBe(true);
+  await page.getByText('Vazgeç',{exact:true}).click();
+  page.once('dialog',dialog=>dialog.accept());
+  await branch.selectOption('class2');
+  expect(await editor.count()).toBe(0);
+  await page.getByText('Ece',{exact:true}).click();
+  expect(await page.getByLabel('Ad soyad').inputValue()).toBe('Ece');
+  await page.getByPlaceholder('Ad veya numara').fill('yok');
+  expect(await editor.count()).toBe(0);
+  await page.getByPlaceholder('Ad veya numara').fill('');
+  expect(writes).toEqual([]);
+  await branch.selectOption('ALL');
   for(const label of ['Ortaokul','Lise']){
    await page.getByRole('button',{name:label,exact:true}).click();
    await page.getByText('Yeni öğrenci',{exact:true}).click();

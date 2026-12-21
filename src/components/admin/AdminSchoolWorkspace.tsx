@@ -13,11 +13,25 @@ const icons={TEACHERS:GraduationCap,CLASSES:Building2,STUDENTS:Users,RESOURCES:B
 const norm=(s:string)=>s.toLocaleLowerCase('tr-TR').trim();
 const relationLabel:Record<RelationKind,string>={CLASS:'Sınıf',PRIVATE_STUDENT:'Bireysel öğrenci',INSTITUTIONAL_STUDENT:'Kurum öğrenci ataması'};
 
+function matchesStudent(student:SchoolStudent,search:string,branch:string){
+ return norm(student.name+' '+(student.studentNumber??'')).includes(search)
+  && (branch==='ALL'||(branch==='PRIVATE'?student.classId===null:student.classId===branch));
+}
+
 export function AdminSchoolWorkspace({kind,preferredLevel,onLevelChange}:{key?:string;kind:DirectoryKind;preferredLevel?:SchoolLevel|null;onLevelChange?:(l:SchoolLevel)=>void}){
  const [allowed,setAllowed]=useState<SchoolLevel[]|null>(null),[level,setLevel]=useState<SchoolLevel|null>(null),[data,setData]=useState<AdminDirectory|null>(null);
  const [revision,setRevision]=useState(0),[accessRevision,setAccessRevision]=useState(0),[error,setError]=useState(''),[query,setQuery]=useState(''),[teacherId,setTeacherId]=useState(''),[resourceId,setResourceId]=useState('');
  const [grade,setGrade]=useState('ALL'),[subject,setSubject]=useState('ALL'),[classFilter,setClassFilter]=useState('ALL');
  const [busy,setBusy]=useState(false),[notice,setNotice]=useState(''),[review,setReview]=useState<{payload:AdminSchoolMutation;label:string}|null>(null);
+ const [studentId,setStudentId]=useState('');
+ const studentEdited=useRef(false);
+ function selectStudent(id:string){
+  if(id===studentId)return true;
+  if(studentEdited.current&&!window.confirm('Öğrencinin kaydedilmemiş değişiklikleri silinecek. Devam etmek istiyor musunuz?'))return false;
+  studentEdited.current=false;
+  setStudentId(id);
+  return true;
+ }
  const write=useRef<AbortController|null>(null);
  useEffect(()=>{
   const c=new AbortController();setAllowed(null);setData(null);setError('');
@@ -29,6 +43,8 @@ export function AdminSchoolWorkspace({kind,preferredLevel,onLevelChange}:{key?:s
  },[accessRevision]);
  useEffect(()=>{
   if(!level||!allowed?.includes(level))return;
+  studentEdited.current=false;
+  setStudentId('');
   const c=new AbortController();setData(null);setError('');
   void adminSchoolRequest('admin-school-directory',level,{kind},c.signal).then(x=>parseAdminDirectory(x,level,kind)).then(x=>{
    if(!c.signal.aborted){setAllowed(x.allowedLevels);setData(x);}
@@ -80,7 +96,14 @@ export function AdminSchoolWorkspace({kind,preferredLevel,onLevelChange}:{key?:s
  const teachers=visible?.teachers.filter(t=>norm(t.name+' '+t.email).includes(q))??[];
  const selected=visible?.teachers.find(t=>t.id===teacherId)??null;
  const classes=visible?.classes.filter(c=>norm(c.name).includes(q)&&(grade==='ALL'||c.gradeLevel===Number(grade)))??[];
- const students=visible?.students.filter(s=>norm(s.name+' '+(s.studentNumber??'')).includes(q)&&(classFilter==='ALL'||(classFilter==='PRIVATE'?s.classId===null:s.classId===classFilter)))??[];
+ const students=visible?.students.filter(s=>matchesStudent(s,q,classFilter))??[];
+ const selectedStudent=students.find(s=>s.id===studentId);
+ function changeFilters(search:string,branch:string){
+  if(selectedStudent&&!matchesStudent(selectedStudent,norm(search),branch)&&!selectStudent(''))return;
+  setQuery(search);
+  setClassFilter(branch);
+ }
+ const lockStudentFilters=kind==='STUDENTS'&&(busy||Boolean(review));
  const resources=visible?.resources.filter(r=>norm(r.name+' '+(r.subjectName??'')).includes(q)&&(grade==='ALL'||r.gradeLevel===Number(grade))&&(subject==='ALL'||r.subjectId===subject))??[];
  const availableGrades=level==='MIDDLE_SCHOOL'?[5,6,7,8]:[9,10,11,12];
  const truncated=visible&&(visible.teacherCount>visible.teachers.length||visible.classCount>visible.classes.length||visible.studentCount>visible.students.length||visible.subjectCount>visible.subjects.length||visible.resourceCount>visible.resources.length);
@@ -98,9 +121,9 @@ export function AdminSchoolWorkspace({kind,preferredLevel,onLevelChange}:{key?:s
   {visible&&<>
    {truncated&&<p className="text-xs p-2 rounded bg-amber-50 text-amber-900">Liste sınırına ulaşıldı. Gösterilen kayıt sayısı toplamdan az olabilir.</p>}
    <div className="rounded-xl border bg-white p-3 flex flex-wrap gap-2 items-end">
-    <label className="flex-1 min-w-[160px] text-sm font-medium">Ara<input className={field} value={query} onChange={e=>setQuery(e.target.value)} placeholder="Ad veya numara"/></label>
+    <label className="flex-1 min-w-[160px] text-sm font-medium">Ara<input className={field} value={query} disabled={lockStudentFilters} onChange={e=>changeFilters(e.target.value,classFilter)} placeholder="Ad veya numara"/></label>
     {(kind==='CLASSES'||kind==='RESOURCES')&&<label className="text-sm font-medium">Sınıf seviyesi<select className={field} value={grade} onChange={e=>setGrade(e.target.value)}><option value="ALL">Tümü</option>{availableGrades.map(g=><option key={g} value={g}>{g}. sınıf</option>)}</select></label>}
-    {kind==='STUDENTS'&&<label className="text-sm font-medium">Sınıf<select className={field} value={classFilter} onChange={e=>setClassFilter(e.target.value)}><option value="ALL">Tümü</option><option value="PRIVATE">Bireysel</option>{visible.classes.map(c=><option key={c.id} value={c.id}>{c.name}{c.academicYear?' · '+c.academicYear:''}</option>)}</select></label>}
+    {kind==='STUDENTS'&&<label className="text-sm font-medium">Sınıf<select className={field} value={classFilter} disabled={lockStudentFilters} onChange={e=>changeFilters(query,e.target.value)}><option value="ALL">Tümü</option><option value="PRIVATE">Bireysel</option>{visible.classes.map(c=><option key={c.id} value={c.id}>{c.name}{c.academicYear?' · '+c.academicYear:''}</option>)}</select></label>}
     {kind==='RESOURCES'&&<label className="text-sm font-medium">Ders<select className={field} value={subject} onChange={e=>setSubject(e.target.value)}><option value="ALL">Tümü</option>{visible.subjects.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select></label>}
     <button type="button" disabled={busy} onClick={reload} className={action}>Yenile</button>
    </div>
@@ -121,7 +144,7 @@ export function AdminSchoolWorkspace({kind,preferredLevel,onLevelChange}:{key?:s
       <SubjectCreator key={level+':'+revision} busy={busy||Boolean(review)} queue={queue}/>
      </div>
     </div>
-   </>:kind==='CLASSES'?<ClassManager key={level+':classes:'+revision} classes={classes} count={visible.classCount} grades={availableGrades} busy={busy||Boolean(review)} queue={queue}/>:kind==='STUDENTS'?<StudentManager key={level+':students:'+revision} students={students} data={visible} saveError={error} busy={busy||Boolean(review)} queue={queue}/>:<AdminResourceManager key={level+':resources:'+revision} resources={resources} data={visible} selectedId={resourceId} onSelect={setResourceId} busy={busy||Boolean(review)} queue={queue}/>}
+   </>:kind==='CLASSES'?<ClassManager key={level+':classes:'+revision} classes={classes} count={visible.classCount} grades={availableGrades} busy={busy||Boolean(review)} queue={queue}/>:kind==='STUDENTS'?<StudentManager key={level+':students:'+revision} students={students} selected={selectedStudent} selectStudent={selectStudent} onEdit={()=>{studentEdited.current=true;}} data={visible} saveError={error} busy={busy||Boolean(review)} queue={queue}/>:<AdminResourceManager key={level+':resources:'+revision} resources={resources} data={visible} selectedId={resourceId} onSelect={setResourceId} busy={busy||Boolean(review)} queue={queue}/>}
    {review&&<section ref={confirmation} tabIndex={-1} className="rounded-xl bg-blue-50 border border-blue-200 p-4 space-y-2" aria-label="Yönetim işlemi önizlemesi"><h2 className="font-bold text-sm">{SCHOOL_LEVEL_LABELS[level!]} · İşlemi doğrulayın</h2><p className="text-sm">{review.label}</p>
       {error&&<p role="alert" className="rounded-lg bg-amber-50 text-amber-900 p-3 text-sm">{error} {review.payload.operation==='CREATE_STUDENT'&&'Bilgileri düzeltmek için Vazgeç’e basın.'}</p>}
       <div className="flex flex-wrap gap-2"><button type="button" disabled={busy} className={primary} onClick={()=>void save()}>{busy?'Kaydediliyor…':'Onayla ve kaydet'}</button><button type="button" disabled={busy} className={action} onClick={()=>{setReview(null);setError('');}}>Vazgeç</button></div></section>}
@@ -209,21 +232,22 @@ function ClassManager({classes,count,grades,busy,queue}:{key?:string;classes:Sch
   </div>
  </div>;
 }
-function StudentManager({students,data,busy,queue,saveError}:{saveError:string;key?:string;students:SchoolStudent[];data:AdminDirectory;busy:boolean;queue:(p:unknown,label:string)=>void}){
- const [selectedId,setSelectedId]=useState(''),[creating,setCreating]=useState(false);
- const selected=data.students.find(s=>s.id===selectedId);
+function StudentManager({students,selected,selectStudent,onEdit,data,busy,queue,saveError}:{
+ selected?:SchoolStudent;selectStudent:(id:string)=>boolean;onEdit:()=>void;saveError:string;key?:string;students:SchoolStudent[];data:AdminDirectory;busy:boolean;queue:(p:unknown,label:string)=>void}){
+ const [creating,setCreating]=useState(false);
+ const selectedId=selected?.id;
  return <div className="grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)] gap-4">
   <div className="rounded-xl border bg-white p-3 space-y-2">
-   <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="font-semibold">{students.length} / {data.studentCount} öğrenci</h2><button type="button" className={primary} disabled={busy} onClick={()=>{setSelectedId('');setCreating(true);}}>Yeni öğrenci</button></div>
-   {students.map(s=><button type="button" key={s.id} disabled={busy} aria-pressed={selectedId===s.id&&!creating} className={'block w-full text-left rounded-lg border p-3 '+(selectedId===s.id&&!creating?'border-blue-700 bg-blue-50':'border-slate-200 hover:bg-slate-50')} onClick={()=>{setSelectedId(s.id);setCreating(false);}}>
+   <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="font-semibold">{students.length} / {data.studentCount} öğrenci</h2><button type="button" className={primary} disabled={busy} onClick={()=>{if(selectStudent(''))setCreating(true);}}>Yeni öğrenci</button></div>
+   {students.map(s=><button type="button" key={s.id} disabled={busy} aria-pressed={selectedId===s.id&&!creating} className={'block w-full text-left rounded-lg border p-3 '+(selectedId===s.id&&!creating?'border-blue-700 bg-blue-50':'border-slate-200 hover:bg-slate-50')} onClick={()=>{if(selectStudent(s.id))setCreating(false);}}>
     <p className="text-sm font-semibold">{s.name}</p><p className="text-xs text-slate-500">{s.studentNumber?'No: '+s.studentNumber+' · ':''}{s.className??'Bireysel öğrenci'}</p>
    </button>)}
    {!students.length&&<p className="p-3 text-sm text-slate-500">Bu filtrede öğrenci yok.</p>}
   </div>
-  {creating?<StudentForm saveError={saveError} key="new" classes={data.classes} school={data.educationLevel} busy={busy} queue={queue}/>:selected?.edit?<StudentForm key={selected.id+':'+selected.edit.version} student={selected} classes={data.classes} school={data.educationLevel} busy={busy} queue={queue}/>:<p className="p-5 rounded-xl bg-white border text-sm text-slate-500">Öğrenci ekleyin veya düzenlemek için listeden bir öğrenci seçin.</p>}
+  {creating?<StudentForm saveError={saveError} key="new" classes={data.classes} school={data.educationLevel} busy={busy} queue={queue}/>:selected?.edit?<StudentForm onEdit={onEdit} key={selected.id+':'+selected.edit.version} student={selected} classes={data.classes} school={data.educationLevel} busy={busy} queue={queue}/>:<p className="p-5 rounded-xl bg-white border text-sm text-slate-500">Öğrenci ekleyin veya düzenlemek için listeden bir öğrenci seçin.</p>}
  </div>;
 }
-function StudentForm({student,classes,school,busy,queue,saveError}:{saveError?:string;key?:string;student?:SchoolStudent;classes:SchoolClass[];school:SchoolLevel;busy:boolean;queue:(p:unknown,label:string)=>void}){
+function StudentForm({student,classes,school,busy,queue,saveError,onEdit}:{onEdit?:()=>void;saveError?:string;key?:string;student?:SchoolStudent;classes:SchoolClass[];school:SchoolLevel;busy:boolean;queue:(p:unknown,label:string)=>void}){
  const [attempted,setAttempted]=useState(false);
  const [localError,setLocalError]=useState('');
  const retry=useRef<string|null>(null);
@@ -280,7 +304,7 @@ function StudentForm({student,classes,school,busy,queue,saveError}:{saveError?:s
   retry.current=null;setLocalError('');setAttempted(false);
  }
  function generate(){clearFeedback();const raw=crypto.getRandomValues(new Uint8Array(18));if(passwordControl.current)passwordControl.current.value=Array.from(raw,x=>x.toString(16).padStart(2,'0')).join('')+'Aa!7';setShow(true);}
- return <form noValidate onSubmit={e=>{e.preventDefault();submit(e.currentTarget);}} onChange={clearFeedback} className="rounded-xl border bg-white p-4 space-y-3">
+ return <form noValidate onSubmit={e=>{e.preventDefault();submit(e.currentTarget);}} onChange={()=>{onEdit?.();clearFeedback();}} className="rounded-xl border bg-white p-4 space-y-3">
   <h2 className="font-semibold">{student?'Öğrenci bilgileri':'Yeni öğrenci hesabı'}</h2>
   <p className="text-xs text-slate-500">{SCHOOL_LEVEL_LABELS[school]}</p>
   {(localError||(attempted&&saveError))&&<p id="student-save-error" role="alert" className="sticky top-2 z-10 rounded-lg border border-amber-400 bg-amber-50 text-amber-950 p-3 text-sm">{localError||saveError}</p>}

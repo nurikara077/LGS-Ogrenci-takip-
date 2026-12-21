@@ -64,6 +64,6 @@ Aşağıdaki maddeler mevcut işlevlerde eksik kontrolü içindir. Önce geçerl
 - [ ] **030** · Yalıtılmış öğrenci portalı testinde çakışan sayfa aralığını ve gecikmiş ödev bildirimini test şemasıyla karşılaştır. [Gözlem](KNOWN_ISSUES.md)
 - [x] **031** · 21 Aralık 2026 · Staging önizleme ayarı düzeltildi. Kullanıcı yönetici, öğretmen ve öğrenci panellerinin test ortamında çalıştığını doğruladı. [Sonuç](CHANGELOG.md)
 - [ ] **032** · Yetki ve servis hatalarını ayır, yönetici rapor başlığını ve öğretmen sayaçlarını kontrol et. [Bulgular](KNOWN_ISSUES.md)
-- [ ] **033** · Öğrenciler ekranında şube filtresi değiştiğinde liste dışında kalan öğrencinin formunu kapat. Kaydedilmemiş değişiklikleri koru ve yanlış kayda işlem yapılamadığını doğrula. [Bulgu](KNOWN_ISSUES.md)
+- [x] **033** · 21 Aralık 2026 · Şube ve arama filtresi dışında kalan öğrenci formu kapanıyor. Kaydedilmemiş değişikliklerde geçiş için onay isteniyor. [Test sonuçları](CHANGELOG.md)
 
 Yeni işlere sıradaki boş numarayı ver. Tamamlanan görevleri yeniden numaralandırma.

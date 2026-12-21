@@ -42,7 +42,8 @@ Bu tablo son doğrulama anını gösterir. Belge commitleri dalın son kimliğin
 
 - 21 Aralık 2026 · [031 tamamlandı](CHANGELOG.md). Test ortamındaki dal ayarı düzeltildi. Kullanıcı yönetici, öğretmen ve öğrenci panellerinin çalıştığını doğruladı.
 
-- 21 Aralık 2026 · [013 incelemesi tamamlandı](CHANGELOG.md). Etkin profiller ve atamalar test listeleriyle eşleşti. Şube değişiminde önceki öğrenci formu açık kalabiliyor (033).
+- 21 Aralık 2026 · [013 incelemesi tamamlandı](CHANGELOG.md). Etkin profiller ve atamalar test listeleriyle eşleşti. Şube değişiminde açık kalan öğrenci formu 033 kapsamında düzeltildi.
+- 21 Aralık 2026 · [033 tamamlandı](CHANGELOG.md). Yönetici öğrenci listesinin dışında kalan düzenleme formu kapanıyor. Geçişten vazgeçilirse taslak korunuyor.
 
 **Sıradaki iş** · [014 – Kaynak, kitap, sayfa ve test takibi](TASKS.md). Kısmi ilerlemeyi, mükerrer kayıt engelini ve öğrenci bazlı renkleri doğrula.
 

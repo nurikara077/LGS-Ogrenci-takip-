@@ -2,6 +2,12 @@
 
 Yeni kayıtları en üste ekle. Tarihi, görev numarasını, ortamı, kullanıcıya etkisini, doğrulamayı ve varsa bilinen commit bağlantısını yaz. Dağıtımı ayrıca doğruladıysan yayın durumunu kaydet.
 
+## 21 Aralık 2026 – 033 · Şube değişiminde öğrenci seçimi düzeltildi
+
+- AdminSchoolWorkspace artık öğrenciyi yalnızca filtrelenmiş listeden seçiyor. Şube veya arama değişikliği öğrenciyi listeden çıkarırsa seçim temizleniyor. Önceki filtreye dönüldüğünde form kendiliğinden açılmıyor.
+- Düzenleme yapıldıysa seçimden çıkmadan önce onay isteniyor. İptal eski filtreyi ve taslağı koruyor. İşlem onay veya kayıt aşamasındayken şube ve arama filtreleri kilitleniyor.
+- AdminSchoolWorkspace.browser.test.ts içinde Chrome ile hata önce yeniden üretildi. Düzeltme sonrasında dolu ve boş şube, bireysel filtre, arama, eski seçime dönüş, taslak ve işlem onayı kontrolleri geçti. Sentetik isteklerle üç dosyada 12 test geçti. TypeScript denetimi başarılı. SQL ve kayıt değişikliği yapılmadı.
+
 ## 21 Aralık 2026 – 013 · Kademe, şube, ders, profil ve atama incelemesi
 
 - Sabit test adresinde [bb2236c](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/bb2236c84da655ac387243de423687ead7ca60d9) hazırdı. Test Supabase projesinde salt okunur işlemlerle yönetici ve öğretmen liste işlevleri kurumun etkin kayıtlarıyla karşılaştırıldı. Kişisel veriler rapora alınmadı.
