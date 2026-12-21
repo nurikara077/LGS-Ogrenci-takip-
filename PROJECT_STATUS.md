@@ -5,7 +5,7 @@
 | Ortam | Yayın kaynağı | Son doğrulama |
 | --- | --- | --- |
 | [Canlı](https://lgs-ogrenci-takip.vercel.app) | `main` | `8fc74e7` · Ana sayfa ve iki sağlık uç noktası HTTP 200 |
-| [Test](https://lgs-ogrenci-takip-staging.vercel.app) | `staging` | `08b7f9f` · 21 Aralık 2026 · 017 son kabulü üç rolde geçti. Ana sayfa ve iki sağlık kontrolü HTTP 200. |
+| [Test](https://lgs-ogrenci-takip-staging.vercel.app) | `staging` | `f04e918` · 21 Aralık 2026 · 018 son kabulü sentetik raporlarla geçti. Ana sayfa ve iki sağlık kontrolü HTTP 200. |
 
 Bu tablo son doğrulama anını gösterir. Belge commitleri dalın son kimliğini değiştirebilir. Yeni oturumda GitHub dalını ve yayındaki sürümü ayrı kontrol et. Test ve canlı veritabanları ayrıdır.
 
@@ -65,9 +65,9 @@ Bu tablo son doğrulama anını gösterir. Belge commitleri dalın son kimliğin
 
 **041 · 21 Aralık 2026** · [Yerel prova](DATABASE_CHANGES.md) geçti. Canlıya yazılmadı. Panelden indirilen PDF şifreli yedekten geri açıldı. 51 tablo ve PDF doğrulandı. Görev tamamlandı. Kurtarma aynı Windows profiliyle sınandı.
 
-**042 · 21 Aralık 2026** · [YKS belge puanı doğrulaması](CHANGELOG.md) beş türde geçti. 50 test başarılı. Test veritabanında YKS sonucu bulunmadığı için sentetik girdiler kullanıldı.
+**018 · 21 Aralık 2026** · [YKS son kabulü](CHANGELOG.md) geçti. 042 düzeltmesiyle 50 test ve 12 sentetik rapor doğrulandı. Test veritabanına yazılmadı.
 
-**Önerilen sıradaki iş** · [018 – TYT, AYT ve YDT son kabulü](TASKS.md).
+**Önerilen sıradaki iş** · [019 – Toplu Excel yükleme](TASKS.md). Kademe, öğrenci ve ders eşleştirmesi ile mükerrer yükleme korumasını kontrol et.
 
 ## Oturum devri
 

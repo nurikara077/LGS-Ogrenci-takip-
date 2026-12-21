@@ -2,6 +2,13 @@
 
 Yeni kayıtları en üste ekle. Tarihi, görev numarasını, ortamı, kullanıcıya etkisini, doğrulamayı ve varsa bilinen commit bağlantısını yaz. Dağıtımı ayrıca doğruladıysan yayın durumunu kaydet.
 
+## 21 Aralık 2026 – 018 · TYT, AYT ve YDT son kabulü geçti
+
+- Sabit test adresi [f04e918](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/f04e918c9b9bbbddd8ab41eee2fcc9813a3650bd) ile eşleşti. Vercel READY, ana sayfa ve iki sağlık kontrolü HTTP 200. Sekiz dosyada 50 test geçti.
+- Test SQL işlevinde dokuz bölümün sınırları doğrulandı. Ortak tabloda ve analizde 26 geçerli senaryo geçti. 52 geçersiz girdi ve dokuz hatalı soru sayısı reddedildi. Kısmi AYT dahil netler doğru − yanlış/4 hesabıyla eşleşti.
+- TYT, SAY, EA, SÖZ ve DİL için 0 ve 500 dahil aralık ve beş ondalık sınırı doğrulandı. İki aşamalı veri okumasından sonra düzenleme yetkisi açık ve kapalı olarak oluşturulan 12 sentetik React raporunda hatalı puanlar gizlendi, diğer puanlar ve netler korundu. Belge puanları dışarıdan giriliyor.
+- Önce ve sonra testte YKS sonucu ve lise belge puanı sayısı sıfırdı. Gerçek kullanıcı oturumu ve kalıcı kayıt işlemi yapılmadı. Yalnızca proje hafızası değişti.
+
 ## 21 Aralık 2026 – 042 · YKS belge puanı doğrulaması
 
 - Staging raporunda TYT, SAY, EA, SÖZ ve DİL için sınav türü, 0–500 aralığı ve en fazla beş ondalık basamak denetleniyor. API ile tarayıcı arasında geçerli puan ve kayıt sürümü korunuyor.

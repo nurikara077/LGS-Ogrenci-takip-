@@ -43,8 +43,8 @@ Aşağıdaki maddeler mevcut işlevlerde eksik kontrolü içindir. Önce geçerl
 - [x] **015** · Bireysel ve toplu ödev oluşturma, teslim, öğretmen onayı ve sayaçlar aynı durumu göstermeli. 21 Aralık 2026 · [İki kademede kabul geçti](CHANGELOG.md).
 - [x] **016** · Haftalık plan, günlük dağılım ve kontrol günü iki panelde doğrulandı. 21 Aralık 2026 · [036 ve 037 sonrası son kabul](CHANGELOG.md).
 - [x] **017** · LGS ders, oturum ve toplam netleri üç panelde doğrulandı. 21 Aralık 2026 · [038–040 sonrası son kabul](CHANGELOG.md).
-- [ ] **018** · TYT, AYT ve YDT sınavlarında bölümler, soru sınırları ve puan hesapları tutarlı olmalı.
-  - 21 Aralık 2026 · Bölüm ve net kontrolleri geçti. 042 geçti. Son kabul bekleniyor. [Kanıt](CHANGELOG.md)
+- [x] **018** · TYT, AYT ve YDT sınavlarında bölümler, soru sınırları ve puan hesapları tutarlı olmalı.
+  - 21 Aralık 2026 · f04e918 üzerinde dokuz bölüm, netler ve beş belge puanı son kabulü geçti. [Kanıt](CHANGELOG.md)
 - [ ] **019** · Toplu Excel yükleme. Kademe bazlı öğrenci ve ders eşleştirmesi ile mükerrer yükleme korumasını kontrol et.
 - [ ] **020** · Sınıf ve kurum sıralamalarını eşit puanlar dahil doğrula. Örnek sıra `1, 2, 2, 4`.
 - [ ] **021** · Gelişim grafikleri ve raporlar. Önceki geçerli sınav karşılaştırması ve sınıf analizi aynı kayıtları kullanmalı.
