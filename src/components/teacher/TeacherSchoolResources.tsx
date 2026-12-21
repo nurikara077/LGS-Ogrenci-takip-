@@ -1,7 +1,7 @@
 import React,{useEffect,useState} from 'react';
 import {BookOpen,ChevronLeft,RefreshCw} from 'lucide-react';
 import type {SchoolLevel} from '../../utils/schoolLevelScope';
-import {parseResourceList,parseResourceDetail,resourcePagePercent,type ResourceList,type ResourceDetail} from '../../utils/teacherSchoolResources';
+import {parseResourceList,parseResourceDetail,assignedPageProgress,type ResourceList,type ResourceDetail} from '../../utils/teacherSchoolResources';
 async function loadResources(level:SchoolLevel,resourceId:string|null,signal:AbortSignal){
  const r=await fetch('/api/data',{method:'POST',credentials:'same-origin',cache:'no-store',signal,headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'teacher-school-resource-preview',educationLevel:level,data:{resourceId}})});
  if(!r.ok)throw new Error('Kaynak yetkisi doğrulanamadı.');
@@ -62,11 +62,12 @@ export function TeacherSchoolResources({level}:{key?:SchoolLevel;level:SchoolLev
      {detail.topicCount>detail.topics.length||detail.testCount>detail.tests.length?<p className="text-xs text-amber-800">Konu/test listesi ilk kayıtlarla sınırlı.</p>:null}</>:<>
        <h4 className="font-semibold">Atanmış sınıflar ({detail.classCount})</h4><p className="text-sm text-slate-600">{detail.classes.map(c=>c.name).join(' · ')||'Sınıf ataması yok'}</p>
        <h4 className="font-semibold">Öğrenci ilerlemesi</h4>
-       <div className="space-y-2">{studentRows.map(s=>{const pct=resourcePagePercent(s.completedPages,book.totalPages);return <article key={s.id} className="rounded-lg border border-slate-200 p-3 space-y-2"><div className="flex justify-between gap-2 flex-wrap"><strong>{s.name}</strong><span className="text-sm text-slate-600">{s.className??'Bireysel'} · {s.source==='CLASS'?'Sınıf ataması':'Öğrenci ataması'}</span></div>
+       <div className="space-y-2">{studentRows.map(s=>{const {completed,total,percent:pct}=assignedPageProgress(s);
+       return <article key={s.id} className="rounded-lg border border-slate-200 p-3 space-y-2"><div className="flex justify-between gap-2 flex-wrap"><strong>{s.name}</strong><span className="text-sm text-slate-600">{s.className??'Bireysel'} · {s.source==='CLASS'?'Sınıf ataması':'Öğrenci ataması'}</span></div>
        <p className="text-xs text-slate-500">Atanan kapsam: {range(s.startPage,s.endPage)}</p>
-       <div className="flex justify-between text-sm"><span>Kitap ilerlemesi: {s.completedPages}/{book.totalPages??'—'} sayfa</span><strong>{pct===null?'—':`% ${pct.toLocaleString('tr-TR')}`}</strong></div>
+       <div className="flex justify-between text-sm"><span>Atanan sayfalar: {total===null?'—':completed+'/'+total+' sayfa'}</span><strong>{pct===null?'—':`% ${pct.toLocaleString('tr-TR')}`}</strong></div>
        {pct!==null&&<div className="bg-slate-100 rounded-full h-2 overflow-hidden"><div className="bg-emerald-600 h-full" style={{width:`${pct}%`}}/></div>}
-       <div className="grid grid-cols-2 sm:grid-cols-4 text-sm gap-2"><span>{s.assignedCompletedPages} atanan sayfa</span><span>{s.completedTests}/{detail.testCount} test</span><span>{s.completedHomework}/{s.homeworkCount} ödev</span><span>{s.questions} soru · {s.minutes} dk</span></div></article>})}
+       <div className="grid grid-cols-2 sm:grid-cols-4 text-sm gap-2"><span>Kitabın tamamı: {s.completedPages}/{book.totalPages??'—'} sayfa</span><span>{s.completedTests}/{detail.testCount} test</span><span>{s.completedHomework}/{s.homeworkCount} ödev</span><span>{s.questions} soru · {s.minutes} dk</span></div></article>})}
        {!studentRows.length&&<p className="text-sm text-slate-500">Gösterilecek öğrenci bulunamadı.</p>}</div>
        {detail.studentCount>detail.students.length&&<p className="text-xs text-amber-800">İlk {detail.students.length} öğrenci gösteriliyor.</p>}
      </>}</>}

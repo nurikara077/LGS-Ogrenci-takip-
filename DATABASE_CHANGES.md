@@ -2,6 +2,12 @@
 
 Test ve canlı Supabase projelerini ayrı izle. Her kayıt için tarih, ortam, geçiş adı, ilgili dosya, uygulama sonucu, veri kontrolü ve geri dönüş koşullarını yaz. Hazırlanmış SQL ile uygulanmış işlemi ayır. Gizli değerleri ve satır içeriklerini kaydetme.
 
+## 21 Aralık 2026 – 034 · Kitap sayacı · Yalnızca lgs-takip-staging
+
+- [Sürümlü geçiş](supabase/migrations/20261221101935_teacher_book_progress.sql) test projesinde 20261221102207 adıyla kaydedilen teacher_book_progress geçişidir. education_private.teacher_resource_preview mevcut çalışma aralıklarını birleştirir. Silinen çalışmalar sayılmaz. Atanan aralık ve tüm kitap ayrı hesaplanır. Tablo veya kayıt değişikliği yok. İzinler ve boş search_path korundu.
+- Önceki ve sonraki okumada 13 tablonun 1.589 satırına ait sıralı içerik özetleri eşleşti. İki kademede 34 ortak öğrenci–kitap eşleşmesinde fark 2 iken 0 oldu. [Yalıtılmış kabul senaryosu](tests/sql/teacher-school-access/resource-scope.sql) yeni geçiş uygulandıktan sonra çalıştırılır.
+- Geri dönüş gerekirse test projesini ve yordam gövdesinin md5 değerini (0b60ddf7e91b8c42b5a5fafaade67ac9) doğrula. Sonraki değişiklikleri ezme. [Önceki tanımdan](docs/staging-migrations/teacher_portal_resources.sql) yalnızca education_private.teacher_resource_preview için CREATE OR REPLACE FUNCTION bloğunu yeni bir geri dönüş geçişinde uygula. Öğretmen arayüzündeki ilgili değişiklikleri geri alıp erişim ve sayaçları tekrar denetle. Eski sürüm çalışma kayıtlarını eksik sayar. Veri geri yüklemesi gerekmez.
+
 ## 21 Aralık 2026 – 011 · Test verileri için yalıtılmış prova
 
 - 712389c üzerinde test projesi salt okunur işlemlerle incelendi. public (40), education_private (10), supabase_migrations (1) ve storage (buckets, objects) tablolarının satırları tek sorguda JSONB olarak şifrelendi. Şema bilgileri ayrı kopyalandı. Test sunucusunda DDL veya veri değişikliği yapılmadı.

@@ -41,4 +41,10 @@ export function parseResourceDetail(raw:unknown,level:SchoolLevel,resourceId:str
  const shownQuestions=tests.reduce((sum,t)=>sum+t.questions,0);if(shownQuestions>questionCount||(testCount===tests.length&&shownQuestions!==questionCount))return fail();
  return {educationLevel:level,resourceId,studentCount,classCount,topicCount,testCount,questionCount,classes,topics,tests,students};
 }
+export function assignedPageProgress(student:Pick<ResourceStudent,'startPage'|'endPage'|'assignedCompletedPages'>){
+ const {startPage,endPage,assignedCompletedPages:completed}=student;
+ const total=startPage!==null&&endPage!==null&&startPage>0&&endPage>=startPage?endPage-startPage+1:null;
+ return {completed,total,percent:resourcePagePercent(completed,total)};
+}
+
 export function resourcePagePercent(completed:number,total:number|null){return total&&total>0&&completed<=total?Math.round(completed/total*1000)/10:null;}

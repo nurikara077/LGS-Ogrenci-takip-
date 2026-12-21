@@ -47,7 +47,9 @@ Bu tablo son doğrulama anını gösterir. Belge commitleri dalın son kimliğin
 
 - 21 Aralık 2026 · [014 incelemesi](CHANGELOG.md) tamamlandı. Kabul açık. İki kitapta 131 sayfa fark ve güncel öğretmen ekranında eksik sayfa renkleri bulundu.
 
-**Önerilen sıradaki iş** · [034 – Kitap ilerlemesi](TASKS.md). Ardından 035 ile sayfa renklerini kontrol et ve 014 kabulünü yinele.
+- 21 Aralık 2026 · [034](CHANGELOG.md) ile 131 sayfalık fark giderildi. Test veritabanında iki kademede 34/34 eşleşme doğrulandı.
+
+**Sıradaki iş** · [035 – Öğrenci bazlı sayfa renkleri](TASKS.md). Ardından 014 kabulünü yinele.
 
 ## Oturum devri
 

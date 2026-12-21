@@ -47,9 +47,26 @@ BEGIN
      RAISE EXCEPTION 'Unassigned book visible'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
    BEGIN PERFORM public.education_teacher_resource_preview(o,a,CASE WHEN l='MIDDLE_SCHOOL' THEN 'HIGH_SCHOOL' ELSE 'MIDDLE_SCHOOL' END::public.education_level,b);
      RAISE EXCEPTION 'Cross level read'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+   -- Study-only pages count once. Deleted rows and other pupils must not affect this book.
+   INSERT INTO public.study_records(id,organization_id,education_level,student_id,subject_id,resource_id,studied_on,start_page,end_page,actual_question_count,duration_minutes,is_deleted)
+   VALUES (o||'-first'||k,o,l,o||'-p1'||k,s,b,current_date,1,3,1,1,false),
+          (o||'-last'||k,o,l,o||'-p1'||k,s,b,current_date,19,22,1,1,false),
+          (o||'-removed'||k,o,l,o||'-p1'||k,s,b,current_date,10,13,1,1,true);
+   j:=public.education_teacher_resource_preview(o,a,l,b);
+   IF j->'students'->0->>'assignedCompletedPages' IS DISTINCT FROM '9'
+      OR j->'students'->1->>'completedPages' IS DISTINCT FROM '0' THEN
+     RAISE EXCEPTION 'Class page totals or pupil isolation failed';
+   END IF;
    UPDATE public.class_resource_assignments SET is_active=false WHERE id=o||'-cra'||k;
    j:=public.education_teacher_resource_preview(o,a,l,b);
    IF j->>'studentCount'<>'1' OR j->>'classCount'<>'0' OR j->'students'->0->>'source'<>'STUDENT' OR j->'students'->0->>'startPage'<>'3' THEN RAISE EXCEPTION 'Individual scope %',j; END IF;
+   -- Individual scope 3..20 clips both ends. Only 3,4,5,19,20 count.
+   p:=public.education_student_portal_snapshot(o,o||'-u1'||k,l);
+   IF j->'students'->0->>'completedPages' IS DISTINCT FROM '9'
+      OR j->'students'->0->>'assignedCompletedPages' IS DISTINCT FROM '5'
+      OR p->'resources'->0->>'completedPages' IS DISTINCT FROM '5' THEN
+     RAISE EXCEPTION 'Teacher/student assigned-page totals differ';
+   END IF;
    UPDATE public.student_resource_assignments SET is_active=false WHERE id=o||'-sr'||k;
    BEGIN PERFORM public.education_teacher_resource_preview(o,a,l,b);
      RAISE EXCEPTION 'Revoked resource visible'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;

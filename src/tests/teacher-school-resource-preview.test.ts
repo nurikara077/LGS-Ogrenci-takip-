@@ -1,5 +1,5 @@
 import {describe,expect,it} from 'vitest';
-import {parseResourcePreviewInput,parseResourceList,parseResourceDetail,resourcePagePercent} from '../utils/teacherSchoolResources';
+import {parseResourcePreviewInput,parseResourceList,parseResourceDetail,assignedPageProgress,resourcePagePercent} from '../utils/teacherSchoolResources';
 const H='HIGH_SCHOOL' as const;
 const book={id:'book',name:'Book',publisher:null,subjectName:'Math',gradeLevel:9,totalPages:240,startPage:1,endPage:240,studentCount:1,classCount:0};
 const list={educationLevel:H,resourceCount:1,resources:[book]};
@@ -22,6 +22,13 @@ describe('scoped teacher library contracts',()=>{
  it('rejects inconsistent detail, missing rows, duplicate students and invalid totals',()=>{
   for(const bad of [{...detail,studentCount:2},{...detail,questionCount:11},{...detail,students:[{...student,completedTests:2}]},
    {...detail,students:[{...student,assignedCompletedPages:21}]},{...detail,students:[student,student],studentCount:2}])expect(()=>parseResourceDetail(bad,H,book.id)).toThrow();
+ });
+ it('shows assigned progress independently of the full book',()=>{
+  expect(assignedPageProgress(student)).toEqual({completed:20,total:40,percent:50});
+  expect(assignedPageProgress({...student,startPage:3,endPage:20,assignedCompletedPages:5})).toEqual({completed:5,total:18,percent:27.8});
+  expect(assignedPageProgress({...student,startPage:8,endPage:8,assignedCompletedPages:1}).percent).toBe(100);
+  expect(assignedPageProgress({...student,startPage:null}).percent).toBeNull();
+  expect(assignedPageProgress({...student,assignedCompletedPages:0}).percent).toBe(0);
  });
  it('keeps the progress denominator equal to whole book length',()=>{
   expect(resourcePagePercent(20,240)).toBe(8.3);
