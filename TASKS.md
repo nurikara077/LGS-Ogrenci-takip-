@@ -75,6 +75,6 @@ Aşağıdaki maddeler mevcut işlevlerde eksik kontrolü içindir. Önce geçerl
 - [x] **039** · Sözel, sayısal ve toplam netler üç panelde ortak hesapla gösteriliyor. [Sonuçlar](CHANGELOG.md)
 - [x] **040** · Sınav deposunun yapılandırma, eşzamanlı kayıt ve inceleme kuyruğu testleri düzeltildi. [Sonuçlar](CHANGELOG.md)
 
-- [ ] **041** · Canlı uygulama yedeği ve yalıtılmış geçiş provası geçti. Yetkili CLI oturumuyla tek PDF’yi yedekle ve yerel geri yüklemede içeriği doğrula. [Kanıt](DATABASE_CHANGES.md).
+- [x] **041** · Canlı uygulama verileri ve tek PDF şifreli yedeklendi. Yerel geri yükleme, beş geçiş ve işlem geri alma provası geçti. [Kanıt](DATABASE_CHANGES.md).
 
 Yeni işlere sıradaki boş numarayı ver. Tamamlanan görevleri yeniden numaralandırma.

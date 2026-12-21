@@ -7,7 +7,7 @@ Test ve canlı Supabase projelerini ayrı izle. Her kayıt için tarih, ortam, g
 - Depo dışında şifreli mantıksal yedek alındı. 39 public, 9 education_private, 1 geçiş geçmişi ve 2 Storage tablosu toplam 5.645 satır içeriyor. 187 işlev, 48 RLS politikası ve 11 sütun izni dahil şema ve yetkiler yerel kopyada kontrol edildi. Bu kopya aynı Windows profiline bağlı. Yönetilen hizmet yapılandırması ve ayrı cihazda kurtarma kapsam dışı.
 - Yalnızca bellekte sırasıyla [028](supabase/migrations/20261220202057_teacher_class_topic_homework.sql), [007](database/staging-applied/20261220210650_staging_exam_search_path.sql), [034](supabase/migrations/20261221101935_teacher_book_progress.sql), [035](supabase/migrations/20261221103458_teacher_student_page_colors.sql) ve [036](supabase/migrations/20261221111536_weekly_page_schedule.sql) denendi. Tek işlemde geri alma sonrası işlev tanım ve izin özeti eşleşti. Ardından dosyalar sırayla uygulandı. Geri yükleme, geri alma ve geçiş sonrasında 51 tablonun satır özetleri SHA-256 ile doğrulandı.
 - 20 öğrenci, 53 kitap, 112 hafta, 23 konu sorgusu ve 4 sınav yordamı kontrolü geçti. Sentetik ödev testi geri alındı. Canlıya SQL değişikliği uygulanmadı. İşlem onaylandıktan sonra geri dönüş denenmedi.
-- Tek PDF’nin (91.316 bayt) üst verisi yedeklendi. CLI erişimi reddedildiği için içerik yedeği ve geri yüklemesi bekliyor. Yayın onayı verilmedi.
+- Kullanıcının canlı Storage panelinden indirdiği tek PDF (91.316 bayt) yerel olarak şifrelendi. Şifreli dosya bellekte yeniden açıldı. Nesne yolu, sınav kaydı bağlantısı, boyut, PDF başlangıç ve bitiş işaretleri, ETag ile MD5 ve kaynakla SHA-256 eşleşti. Uzak depoya yükleme yapılmadı. Yayın onayı verilmedi.
 
 ## 21 Aralık 2026 – 036 · Haftalık plan · Yalnızca lgs-takip-staging
 

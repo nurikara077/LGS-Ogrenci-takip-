@@ -63,7 +63,7 @@ Bu tablo son doğrulama anını gösterir. Belge commitleri dalın son kimliğin
 
 - [040](CHANGELOG.md) ile sınav deposunun 19 başarısız testi düzeltildi. Uygulama ve veritabanı değişmedi.
 
-**041 · 21 Aralık 2026** · [Yerel prova](DATABASE_CHANGES.md) geçti. Canlıya yazılmadı. CLI oturumu açıldı ancak proje listesi boş. PDF için canlı projeye erişen hesap veya yerel dosya bekleniyor. Yedek henüz tamamlanmadı.
+**041 · 21 Aralık 2026** · [Yerel prova](DATABASE_CHANGES.md) geçti. Canlıya yazılmadı. Panelden indirilen PDF şifreli yedekten geri açıldı. 51 tablo ve PDF doğrulandı. Görev tamamlandı. Kurtarma aynı Windows profiliyle sınandı.
 
 **Önerilen sıradaki iş** · [018 – TYT, AYT ve YDT](TASKS.md). Bölümleri, soru sınırlarını ve puan hesaplarını karşılaştır.
 
