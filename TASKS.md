@@ -93,4 +93,6 @@ Aşağıdaki maddeler mevcut işlevlerde eksik kontrolü içindir. Önce geçerl
 
 - [x] **046** · 21 Aralık 2026 · Logo ve ilk paket küçültüldü. Duyuru alıcıları istek üzerine doğrulanıyor. [025 ile karşılaştırma ve yetki testleri](docs/performans-046.md).
 
+- [x] **047** · 22 Aralık 2026 · [Yayın öncesi inceleme](docs/yayin-oncesi-047.md) tamamlandı. 043 hedef uyumu ve geri dönüş açık. Yayın yapılmadı.
+
 Yeni işlere sıradaki boş numarayı ver. Tamamlanan görevleri yeniden numaralandırma.

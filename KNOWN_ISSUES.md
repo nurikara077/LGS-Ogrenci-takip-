@@ -20,6 +20,7 @@ Son değerlendirme 22 Aralık 2026. Bir konuyu kapatırken tarihi, ortamı, kan�
 | Öğrenciye özel sayfa renkleri · Kapandı | 21 Aralık 2026 · 2f0d382 ve test geçişi 20261221103824 ile güncel öğretmen paneline sayfa takibi eklendi. | İki öğrencinin aynı kitaptaki sayfa durumları ayrıldı. [Sonuç](CHANGELOG.md) | 035 |
 | Şube filtresi ve öğrenci formu · Kapandı | 21 Aralık 2026 · 013 sırasında saptanan sorun c256a76 sürümünde giderildi. Chrome testinde düzeltmeden önce tekrarlandı. Seçim artık filtrelenmiş listeyle sınırlı. | Şube, boş şube, bireysel ve arama geçişleri ile taslak iptal ve onay kontrolleri geçti. [033 doğrulaması](CHANGELOG.md) | 033 |
 | Test adresinde panel seçimi · Kapandı | 21 Aralık 2026 · Staging ayarı düzeltildi. b1f97be ile sentetik kontroller geçti. Kapanışta sabit test adresinde 9c15819 hazırdı. | Kullanıcı üç rolün de test ortamında çalıştığını doğruladı. [Kanıt](CHANGELOG.md) | 031 |
+| Yayın öncesi 043 uyumu | 22 Aralık 2026 · Özet üretilmeyen yerel şemada 043 kurulsa bile aynı sonuçlar kabul edildi. Canlıda bu durumun varlığı bilinmiyor. | Hedef şemayla eşdeğer yerel kopyada iki ayrı işlem ve geri dönüşü doğrula. [İnceleme](docs/yayin-oncesi-047.md) | 047 |
 | Yönetici · Kapandı | 22 Aralık 2026 · Yönetici Raporları başlığı gösterildi. Servis kesintisinde yetki yok mesajı çıkmadı. | [Sentetik tarayıcı kontrolü](src/tests/panel-feedback.browser.test.ts) geçti. [Sürüm kaydı](CHANGELOG.md) | 032 |
 | Öğretmen · Kapandı | 22 Aralık 2026 · Aramada eşleşme ve toplam ayrıldı. Üç ödev sayacında kesinti ve gerçek sıfır değerleri ayırt edildi. | [Sentetik tarayıcı kontrolü](src/tests/panel-feedback.browser.test.ts) geçti. [Sürüm kaydı](CHANGELOG.md) | 032 |
 | Haftalık plan · Kapandı | 036 ve 037 sonrası güncel iki panelde günlük sayfa ile toplam soru ve süre birlikte göründü. | [016 son kabulü](CHANGELOG.md) güncel panellerde geçti. Eski ekranın T08 testi bu kabul kapsamında çalıştırılmadı. | 016 |
@@ -28,7 +29,7 @@ Son değerlendirme 22 Aralık 2026. Bir konuyu kapatırken tarihi, ortamı, kan�
 | İşlev izinleri | Önceki canlı incelemede rls_auto_enable için iki istemci uyarısı vardı. Testte bu işlev yok. | Ayrı onayla istemci ve PUBLIC çalıştırma izinlerini değerlendir. ensure_rls tetikleyicisini koru. | 007–008 |
 | Satır güvenliği | Bazı tablolarda RLS etkin ve istemci politikası yok. Bu durum yalnızca sunucudan erişilen tablolarda amaçlanmış olabilir. | Tablo bazında beklenen erişimi doğrula. Uyarı kaldırmak için genel erişim açma. | 007–008 |
 | Öğrenci ve paket SQL testleri · Kapandı | 21 Aralık 2026 · 3–4 sonrasında 4–5 ve aynı aralığın yeni istekle gönderilmesi artık beklenen hatayla reddediliyor. | İki kademede tek gecikme bildirimi ve paket onayı [yerel provada](CHANGELOG.md) geçti. Önceki bildirim sayısı farkı yeniden üretilemedi. | 030 |
-| Canlı geri yükleme | 011 yalnızca test verilerini kapsadı. Canlı ortamda geri yükleme doğrulanmadı. | Onaylı bir canlı yayın öncesinde yedek ve kurtarma durumunu ayrıca değerlendir. | [Yayın prosedürü](DEPLOYMENT.md) |
+| Canlı geri yükleme | 041 kapsamında şifreli yedek ve PDF yerelde doğrulandı. Ayrı cihaz ve işlem onayı sonrası kurtarma denenmedi. | Onaylı bir canlı yayın öncesinde yedek ve kurtarma durumunu ayrıca değerlendir. | [Yayın prosedürü](DEPLOYMENT.md) |
 
 ## Kapanan konular
 

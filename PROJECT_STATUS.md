@@ -97,7 +97,9 @@ Bu tablo son doğrulama anını gösterir. Belge commitleri dalın son kimliğin
 
 **032 · 22 Aralık 2026** · [Üç panelde hata mesajları, rapor başlıkları ve sayaçlar](CHANGELOG.md) yerel sentetik kontrolden geçti.
 
-**Görev durumu** · [001–046](TASKS.md) tamamlandı. Yeni görev numarası 047. Yayın öncesinde [023 dal envanterindeki](docs/teknik-inceleme-023.md) farklı çalışmaları ve [bilinen riskleri](KNOWN_ISSUES.md) değerlendir. Canlı yayın için ayrıca açık onay gerekir.
+**047 · 22 Aralık 2026** · [Yayın öncesi inceleme](docs/yayin-oncesi-047.md) tamamlandı. Yayın beklemeli. Ortak sınav tekrar korumasının hedef şema uyumu doğrulanmadı. Canlıya erişilmedi.
+
+**Önerilen sonraki görev 048** · 043 için salt okunur hedef şema kontrolünü hazırla. Eşdeğerlik kanıtlanmadan yayın yapma. Canlı erişimi ve yayın için ayrıca onay gerekir.
 
 ## Oturum devri
 

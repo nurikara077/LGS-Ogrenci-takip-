@@ -2,6 +2,10 @@
 
 Yeni kayıtları en üste ekle. Tarihi, görev numarasını, ortamı, kullanıcıya etkisini, doğrulamayı ve varsa bilinen commit bağlantısını yaz. Dağıtımı ayrıca doğruladıysan yayın durumunu kaydet.
 
+## 22 Aralık 2026 – 047 · Yayın öncesi inceleme
+
+[4290606 ile 8fc74e7 karşılaştırması ve 043 provası](docs/yayin-oncesi-047.md) tamamlandı. Özetleme olmayan sentetik şemada mükerrer sınav kabul edildi. Staging ön koşulları eklendiğinde 043 senaryosu geçti. Hedef uyumu, yedek güncelliği ve işlem sonrası geri dönüş açık. Yalnızca belgeler değişti. Uzak veritabanlarına ve canlı uygulamaya erişilmedi.
+
 ## 22 Aralık 2026 – 032 · Panel geri bildirimleri
 
 - [be6528b](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/be6528b2b5f80fd0588d1d35c750f7d3bd4351fa) test dağıtımı READY. Sabit test adresinin dalı ve dağıtım kimliği eşleşti. Ana sayfa, `/api/health` ve `/api/db-health` HTTP 200. Test veritabanında yalnızca bağlantı okuması yapıldı. Doğrudan dal güncellemesi için GitHub Actions çalışması yok. Canlıya erişilmedi.

@@ -2,6 +2,10 @@
 
 Test ve canlı Supabase projelerini ayrı izle. Her kayıt için tarih, ortam, geçiş adı, ilgili dosya, uygulama sonucu, veri kontrolü ve geri dönüş koşullarını yaz. Hazırlanmış SQL ile uygulanmış işlemi ayır. Gizli değerleri ve satır içeriklerini kaydetme.
 
+## 22 Aralık 2026 – 047 · Yalnızca bellekte karşılaştırma
+
+[043 için iki sentetik şema ve geri dönüş](docs/yayin-oncesi-047.md) denendi. 043 kendi başına ortak sınav özetini üretmiyor. Hedefte eşdeğer işleyiş ayrıca doğrulanmalı. Uzak SQL çalıştırılmadı.
+
 ## 21 Aralık 2026 – 043 · Yalnızca lgs-takip-staging
 
 - [20261221194014_guard_duplicate_exam_batches](supabase/migrations/20261221194014_guard_duplicate_exam_batches.sql) uygulandı. Ortak aktarımın mevcut özeti, aynı kurum ve kademedeki özetsiz eski aktarımların satırlarından hesaplanan değerle karşılaştırılır. Eski satırlara yazılmaz.
