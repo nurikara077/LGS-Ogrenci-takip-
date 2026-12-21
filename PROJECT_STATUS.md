@@ -5,7 +5,7 @@
 | Ortam | Yayın kaynağı | Son doğrulama |
 | --- | --- | --- |
 | [Canlı](https://lgs-ogrenci-takip.vercel.app) | `main` | `8fc74e7` · Ana sayfa ve iki sağlık uç noktası HTTP 200 |
-| [Test](https://lgs-ogrenci-takip-staging.vercel.app) | `staging` | `28d5953` · 21 Aralık 2026 · 036 doğrulandı. Ana sayfa ve iki sağlık kontrolü HTTP 200. 016 son kabulü açık. |
+| [Test](https://lgs-ogrenci-takip-staging.vercel.app) | `staging` | `00a861e` · 21 Aralık 2026 · 037 doğrulandı. Ana sayfa ve iki sağlık kontrolü HTTP 200. 016 son kabulü açık. |
 
 Bu tablo son doğrulama anını gösterir. Belge commitleri dalın son kimliğini değiştirebilir. Yeni oturumda GitHub dalını ve yayındaki sürümü ayrı kontrol et. Test ve canlı veritabanları ayrıdır.
 

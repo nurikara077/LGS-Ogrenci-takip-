@@ -4,6 +4,9 @@ Yeni kayıtları en üste ekle. Tarihi, görev numarasını, ortamı, kullanıc�
 
 ## 21 Aralık 2026 – 037 · Haftalık hedefler ve ödev durumları
 
+- [00a861e](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/00a861eb8ccd183eec85ecdb2161fa0293b1e5ec) sabit test adresinde READY. Ana sayfa, /api/health ve /api/db-health HTTP 200. Bu commit için GitHub Actions çalışması yok.
+- Yayımlanan arayüz dosyalarıyla dış istekleri kapalı Chrome testinde öğretmen ve öğrenci için yedi durum, karma hedefler, sıfır hedeflerin gizlenmesi, kontrol hatırlatması ve haftalar arası ileri-geri geçiş doğrulandı. Tarayıcı hatası yok. Sentetik yanıtlar kullanıldı. Gerçek hesapla teslim veya onay yapılmadı. Testte 13 tablodaki 1.589 satırın içerik özetleri değişmedi.
+
 - Öğretmen ve öğrenci haftalık kartları ortak gösterim kullanıyor. Günlük sayfa dağılımından ayrı olarak toplam sayfa aralığı, soru ve süre birlikte gösteriliyor. Sıfır hedefler gizlendi. Teslim ve onay ayrıldı. Geç tamamlanma onay sonrasında da görünüyor. Kontrol hatırlatmalarına durum eklendi.
 - 81 hedefli test ve tür kontrolü geçti. Testte 39 ödevin hedefleri ve durumları iki rolün yanıtlarında eşleşti. İki geç tamamlanmış onaylı örnek var. Veritabanı salt okunur incelendi. Canlıya erişilmedi. 016 son kabulü açık.
 
