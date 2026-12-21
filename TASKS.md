@@ -95,4 +95,6 @@ Aşağıdaki maddeler mevcut işlevlerde eksik kontrolü içindir. Önce geçerl
 
 - [x] **047** · 22 Aralık 2026 · [Yayın öncesi inceleme](docs/yayin-oncesi-047.md) tamamlandı. 043 hedef uyumu ve geri dönüş açık. Yayın yapılmadı.
 
+- [x] **048** · 22 Aralık 2026 · 043 için [salt okunur şema kontrolü ve sonuç kılavuzu](docs/sema-kontrolu-048.md) hazırlandı. Yerel testler geçti. Canlı uyumu henüz doğrulanmadı.
+
 Yeni işlere sıradaki boş numarayı ver. Tamamlanan görevleri yeniden numaralandırma.

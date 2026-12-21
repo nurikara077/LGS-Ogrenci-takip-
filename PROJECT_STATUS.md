@@ -99,7 +99,9 @@ Bu tablo son doğrulama anını gösterir. Belge commitleri dalın son kimliğin
 
 **047 · 22 Aralık 2026** · [Yayın öncesi inceleme](docs/yayin-oncesi-047.md) tamamlandı. Yayın beklemeli. Ortak sınav tekrar korumasının hedef şema uyumu doğrulanmadı. Canlıya erişilmedi.
 
-**Önerilen sonraki görev 048** · 043 için salt okunur hedef şema kontrolünü hazırla. Eşdeğerlik kanıtlanmadan yayın yapma. Canlı erişimi ve yayın için ayrıca onay gerekir.
+**048 · 22 Aralık 2026** · [043 ön kontrolü](docs/sema-kontrolu-048.md) hazırlandı. 15 sentetik senaryo ve yerel portal şeması kontrolü geçti. Uzak hedef doğrulaması açık.
+
+**Önerilen sonraki görev 049** · 028, 007, 034, 035, 036 ve 043 değişikliklerinin birlikte uygulanmasını ve geri dönüşünü yalıtılmış kopyada incele. 007 ve 043 için hedefe özgü farkları koru. Canlı erişim ve yayın ayrıca onay gerektirir.
 
 ## Oturum devri
 

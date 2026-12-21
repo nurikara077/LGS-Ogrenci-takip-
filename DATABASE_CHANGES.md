@@ -2,6 +2,10 @@
 
 Test ve canlı Supabase projelerini ayrı izle. Her kayıt için tarih, ortam, geçiş adı, ilgili dosya, uygulama sonucu, veri kontrolü ve geri dönüş koşullarını yaz. Hazırlanmış SQL ile uygulanmış işlemi ayır. Gizli değerleri ve satır içeriklerini kaydetme.
 
+## 22 Aralık 2026 – 048 · Geçiş öncesi katalog denetimi
+
+[Kontrol sorgusu](database/reconcile/preflight-043.sql) geçiş dizini dışında tutuluyor. Ortak sınav özetini, benzersizlik kurallarını, YKS yazımını ve 043 nesne çakışmalarını inceler. [Sonuçlar](docs/sema-kontrolu-048.md) yerel PGlite içindir. Uzak SQL çalıştırılmadı. Geri alınacak kalıcı değişiklik yok.
+
 ## 22 Aralık 2026 – 047 · Yalnızca bellekte karşılaştırma
 
 [043 için iki sentetik şema ve geri dönüş](docs/yayin-oncesi-047.md) denendi. 043 kendi başına ortak sınav özetini üretmiyor. Hedefte eşdeğer işleyiş ayrıca doğrulanmalı. Uzak SQL çalıştırılmadı.

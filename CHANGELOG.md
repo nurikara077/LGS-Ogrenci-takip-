@@ -2,6 +2,10 @@
 
 Yeni kayıtları en üste ekle. Tarihi, görev numarasını, ortamı, kullanıcıya etkisini, doğrulamayı ve varsa bilinen commit bağlantısını yaz. Dağıtımı ayrıca doğruladıysan yayın durumunu kaydet.
 
+## 22 Aralık 2026 – 048 · 043 için salt okunur ön kontrol
+
+[Şema denetimi](database/reconcile/preflight-043.sql), [yerel test](database/reconcile/check-048.mjs) ve [sonuç kılavuzu](docs/sema-kontrolu-048.md) eklendi. 15 senaryo ve yerel portal şeması kontrolü geçti. Uygulama ve uzak veritabanları değişmedi. Canlıya erişilmedi.
+
 ## 22 Aralık 2026 – 047 · Yayın öncesi inceleme
 
 [4290606 ile 8fc74e7 karşılaştırması ve 043 provası](docs/yayin-oncesi-047.md) tamamlandı. Özetleme olmayan sentetik şemada mükerrer sınav kabul edildi. Staging ön koşulları eklendiğinde 043 senaryosu geçti. Hedef uyumu, yedek güncelliği ve işlem sonrası geri dönüş açık. Yalnızca belgeler değişti. Uzak veritabanlarına ve canlı uygulamaya erişilmedi.
