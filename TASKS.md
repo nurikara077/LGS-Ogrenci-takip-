@@ -45,8 +45,8 @@ Aşağıdaki maddeler mevcut işlevlerde eksik kontrolü içindir. Önce geçerl
 - [x] **017** · LGS ders, oturum ve toplam netleri üç panelde doğrulandı. 21 Aralık 2026 · [038–040 sonrası son kabul](CHANGELOG.md).
 - [x] **018** · TYT, AYT ve YDT sınavlarında bölümler, soru sınırları ve puan hesapları tutarlı olmalı.
   - 21 Aralık 2026 · f04e918 üzerinde dokuz bölüm, netler ve beş belge puanı son kabulü geçti. [Kanıt](CHANGELOG.md)
-- [ ] **019** · Toplu Excel yükleme. Kademe bazlı öğrenci ve ders eşleştirmesi ile mükerrer yükleme korumasını kontrol et.
-  - 21 Aralık 2026 · Eşleştirme kontrolleri geçti. [043 koruması](CHANGELOG.md) testte geçti. Son kabul bekleniyor.
+- [x] **019** · Toplu Excel yükleme. Kademe bazlı öğrenci ve ders eşleştirmesi ile mükerrer yükleme korumasını kontrol et.
+  - 21 Aralık 2026 · [Son kabul](CHANGELOG.md) 7a05f81 üzerinde geçti. Öğrenci, ders ve tekrar yükleme kontrolleri doğrulandı.
 - [ ] **020** · Sınıf ve kurum sıralamalarını eşit puanlar dahil doğrula. Örnek sıra `1, 2, 2, 4`.
 - [ ] **021** · Gelişim grafikleri ve raporlar. Önceki geçerli sınav karşılaştırması ve sınıf analizi aynı kayıtları kullanmalı.
 - [ ] **022** · Bildirim ve duyurular yalnızca yetkili hedef kitlede görünmeli.

@@ -2,6 +2,12 @@
 
 Yeni kayıtları en üste ekle. Tarihi, görev numarasını, ortamı, kullanıcıya etkisini, doğrulamayı ve varsa bilinen commit bağlantısını yaz. Dağıtımı ayrıca doğruladıysan yayın durumunu kaydet.
 
+## 21 Aralık 2026 – 019 · Toplu Excel son kabulü geçti
+
+- Sabit test adresi [7a05f81](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/7a05f81e85935c3b863e172b523d323f9872468d) ile eşleşti. Vercel READY, ana sayfa ve iki sağlık kontrolü HTTP 200. Dokuz dosyada 129 test geçti.
+- Ortaokulda öğrenci ve altı ders eşleştirmesi, TYT, AYT ve YDT için ikişer öğrencili sentetik XLSX dosyalarında öğrenci ve bölüm kimlikleri kontrol edildi. Yalıtılmış provada özetsiz eski kayıtlar ve yeni tekrarlar engellendi. Başlık, satır veya bölüm sırası değişikliği YKS korumasını aşmadı. Farklı tarihler ve değişen sonuçlar ayrı sınav başlığıyla kabul edildi.
+- Test Supabase üzerinde [043 denemesi](tests/sql/staging-duplicate-exam-batches.sql) ve ek karma kademe ve hatalı bölüm senaryoları geçti. Kısmi sonuç kalmadı. Geçici kurumlar ve denemeler işlem sonunda geri alındı. 11 tablonun satır sayısı ve SHA-256 özetleri eşleşti. Gerçek kullanıcı oturumuyla yükleme yapılmadı. Yalnızca proje hafızası değişti.
+
 ## 21 Aralık 2026 – 043 · Excel tekrar yükleme koruması
 
 - [6b1ab66](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/6b1ab6659384b34fef53e038f047c4e1148dcc33) tabanında yalnızca test veritabanına [20261221194014](DATABASE_CHANGES.md) uygulandı. Ortak sınavlarda özetsiz geçmiş satırlar karşılaştırılıyor. YKS’de aynı kurum, tarih ve türde öğrenci ve bölüm sonuçları aynıysa yeni başlık tekrar hakkı vermiyor.

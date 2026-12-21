@@ -4,7 +4,7 @@ Son değerlendirme 21 Aralık 2026. Bir konuyu kapatırken tarihi, ortamı, kan�
 
 | Konu | Son gözlem | Kapanış ölçütü | Görev |
 | --- | --- | --- | --- |
-| Excel tekrar yükleme · Kapandı | 21 Aralık 2026 · Test geçişi 20261221194014 ile eski ortaokul içeriği ve farklı başlıklı aynı YKS grubu reddedildi. | [Geri alınan SQL testi](tests/sql/staging-duplicate-exam-batches.sql) geçti. 019 son kabulü ayrı. | 043 |
+| Excel tekrar yükleme · Kapandı | 21 Aralık 2026 · Test geçişi 20261221194014 ile eski ortaokul içeriği ve farklı başlıklı aynı YKS grubu reddedildi. | [Geri alınan SQL testi](tests/sql/staging-duplicate-exam-batches.sql) geçti. 019 son kabulü 7a05f81 üzerinde 21 Aralık 2026 tarihinde geçti. | 043 |
 | YKS belge puanı · Kapandı | 21 Aralık 2026 · f04e918 üzerinde 018 son kabulünde hatalı puan gizlendi, geçerli puanlar ve netler korundu. | [Beş türde sınır ve iki aşamalı okuma testleri](CHANGELOG.md) geçti. | 042 |
 | Storage yedeği · Kapandı | 21 Aralık 2026 · CLI erişimi hâlâ sınırlı. Panelden indirilen PDF yedeklendi. | [Yerel geri yükleme](DATABASE_CHANGES.md) sırasında nesne yolu, sınav bağlantısı, boyut, ETag ve SHA-256 doğrulandı. | 041 |
 | LGS son kabulü · Kapandı | 21 Aralık 2026 · Test sürümü 08b7f9f üzerinde 038–040 birlikte doğrulandı. | [Ders, oturum, toplam ve geçersiz kayıt kontrolleri](CHANGELOG.md) geçti. | 017 |
