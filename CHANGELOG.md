@@ -2,6 +2,13 @@
 
 Yeni kayıtları en üste ekle. Tarihi, görev numarasını, ortamı, kullanıcıya etkisini, doğrulamayı ve varsa bilinen commit bağlantısını yaz. Dağıtımı ayrıca doğruladıysan yayın durumunu kaydet.
 
+## 21 Aralık 2026 – 017 · LGS karşılaştırması, kabul açık
+
+- [9bb2b5f](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/9bb2b5f8740abb445baad3cba71e92bf8e2ece8f) sabit test adresinde doğrulandı. Yalnızca test Supabase ortamında salt okunur karşılaştırma yapıldı. Yönetici ve öğretmen analizleri, öğretmen öğrenci detayı ve öğrenci yanıtları kaynakla eşleşti. 6 öğrenci, 20 sonuç, 120 ders satırı incelendi. 18 sonuçta soru sayısı yoktu. Bunların 13 tanesinde standart ders sınırları kullanılabildi.
+- 15 geçerli sonuçta boş = soru − doğru − yanlış ve net = doğru − yanlış / 3 hesabı ile 90 ders, 30 oturum ve 15 toplam karşılaştırıldı. Bir sonuçta yuvarlanmış oturumların toplamı ile doğrudan hesaplanan toplam arasında 0,01 fark oluştu. Kalan 5 sonuçta 30 ders sınırı aşıldı. Bu sonuçların neti 90 üzerindeydi.
+- Yayımlanan dosyalar ve sentetik yanıtlarla Chrome kontrolünde 64 doğru, 17 yanlış, 9 boş ve 58,33 net örneğinin altı dersi ve toplam neti üç rolde eşleşti. Yönetici analizinde tek geçerli örneğin ortalamaları kullanıldı. Öğretmen ve öğrenci kartlarında geçersiz örnek 124 net gösterdi, analiz dışında kaldı. Hesaplanan sözel 35,33 ve sayısal 23 net için ayrı alan görülmedi.
+- Yalıtılmış exam-scope ve exam-analytics SQL testleri geçti. 95 otomatik testten 76 geçti, 19 başarısız. examResultsRepository.test.ts içinde 17 hata productionSchoolPortalEnabled eksik test taklidine işaret ediyor. Diğer ikisi eşzamanlı kayıt ve inceleme kuyruğu ile ilgili. Gerçek hesapla giriş, dosya yükleme ve kayıt düzeltme yapılmadı. 18 tabloda 1.652 satırın içerik özetleri aynı kaldı. Kod ve veritabanı değişmedi. Canlıya erişilmedi.
+
 ## 21 Aralık 2026 – 016 · Haftalık plan son kabulü geçti
 
 - [25a188c](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/25a188ca8962bd41f6887588362580a6ca3abeb6) sabit test adresinde doğrulandı. Ana sayfa ve iki sağlık kontrolü HTTP 200. 81 hedefli test geçti.
@@ -24,6 +31,13 @@ Yeni kayıtları en üste ekle. Tarihi, görev numarasını, ortamı, kullanıc�
 
 - Testte öğretmen ve öğrenci haftalık planları aynı hesabı kullanıyor. Pazartesi sayfa sırası korunur. Ayrı kontrol tarihi yoksa çok günlük sayfa ödevinde teslim günü kontrol içindir. Kontrol teslimden sonraysa teslim günü çalışmaya açıktır. Aynı gün ödevleri korunur. Hatırlatma yeni bir teslim oluşturmaz.
 - 69 hedefli test, tür denetimi ve yalıtılmış kaynak, öğrenme ve ödev SQL senaryoları geçti. İki kademede pazar başlayan örnekte takip eden hafta ve ayrı teslim/kontrol tarihi doğrulandı. [Veritabanı kontrolü](DATABASE_CHANGES.md). Canlıya erişilmedi. 037 ve 016 son kabulü açık.
+
+## 21 Aralık 2026 – 017 · LGS karşılaştırması, kabul açık
+
+- [9bb2b5f](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/9bb2b5f8740abb445baad3cba71e92bf8e2ece8f) sabit test adresinde doğrulandı. Yalnızca test Supabase ortamında salt okunur karşılaştırma yapıldı. Yönetici ve öğretmen analizleri, öğretmen öğrenci detayı ve öğrenci yanıtları kaynakla eşleşti. 6 öğrenci, 20 sonuç, 120 ders satırı incelendi. 18 sonuçta soru sayısı yoktu. Bunların 13 tanesinde standart ders sınırları kullanılabildi.
+- 15 geçerli sonuçta boş = soru − doğru − yanlış ve net = doğru − yanlış / 3 hesabı ile 90 ders, 30 oturum ve 15 toplam karşılaştırıldı. Bir sonuçta yuvarlanmış oturumların toplamı ile doğrudan hesaplanan toplam arasında 0,01 fark oluştu. Kalan 5 sonuçta 30 ders sınırı aşıldı. Bu sonuçların neti 90 üzerindeydi.
+- Yayımlanan dosyalar ve sentetik yanıtlarla Chrome kontrolünde 64 doğru, 17 yanlış, 9 boş ve 58,33 net örneğinin altı dersi ve toplam neti üç rolde eşleşti. Yönetici analizinde tek geçerli örneğin ortalamaları kullanıldı. Öğretmen ve öğrenci kartlarında geçersiz örnek 124 net gösterdi, analiz dışında kaldı. Hesaplanan sözel 35,33 ve sayısal 23 net için ayrı alan görülmedi.
+- Yalıtılmış exam-scope ve exam-analytics SQL testleri geçti. 95 otomatik testten 76 geçti, 19 başarısız. examResultsRepository.test.ts içinde 17 hata productionSchoolPortalEnabled eksik test taklidine işaret ediyor. Diğer ikisi eşzamanlı kayıt ve inceleme kuyruğu ile ilgili. Gerçek hesapla giriş, dosya yükleme ve kayıt düzeltme yapılmadı. 18 tabloda 1.652 satırın içerik özetleri aynı kaldı. Kod ve veritabanı değişmedi. Canlıya erişilmedi.
 
 ## 21 Aralık 2026 – 016 · Haftalık plan incelendi, kabul açık
 
