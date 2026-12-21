@@ -91,7 +91,7 @@ export const TeacherReports: React.FC<TeacherReportsProps> = ({ onSelectStudent 
       {/* Header & Controls */}
       <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-xl font-bold text-slate-900 tracking-tight">Öğretmen Analiz & Raporlar</h1>
+          <h1 className="text-xl font-bold text-slate-900 tracking-tight">{currentUser.role === 'TEACHER' ? 'Öğretmen Raporları' : 'Yönetici Raporları'}</h1>
           <p className="text-xs text-slate-500 mt-0.5">
             Planlanan ve gerçekleşen çalışma karşılaştırmaları, eksik kalan görevler
           </p>

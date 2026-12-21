@@ -2,6 +2,12 @@
 
 Yeni kayıtları en üste ekle. Tarihi, görev numarasını, ortamı, kullanıcıya etkisini, doğrulamayı ve varsa bilinen commit bağlantısını yaz. Dağıtımı ayrıca doğruladıysan yayın durumunu kaydet.
 
+## 22 Aralık 2026 – 032 · Panel geri bildirimleri
+
+- Üç panelde ilk erişim sırasında HTTP 403 ile servis hataları ayrıldı. Yöneticiye yetki bulunmadığı, öğrenciye etkin profil bulunmadığı yalnızca başarılı boş listede gösteriliyor. Yeniden deneme önceki hatayı temizliyor.
+- Rapor başlığı yönetici ve öğretmen rolüne göre değişiyor. Öğretmen aramasında eşleşme ve toplam ayrı. Arama ilk 500 öğrenciyle sınırlıysa bu sınır belirtiliyor. Üç ödev sayacında yükleme, özet hatası ve gerçek sıfır değerleri ayrıldı.
+- [Tarayıcı testi](src/tests/panel-feedback.browser.test.ts) 390 × 844 boyutunda sentetik 503 → 403 → 200 yanıtları, boş liste, iki rapor başlığı, bir ve sıfır eşleşme, arama temizleme, eksik özet ve sıfır sayaçlarla geçti. 56 diğer hedefli test, TypeScript ve derleme başarılı. Vite 500 kB üzerindeki paketler için uyarı verdi. Gerçek hesap kullanılmadı. API yetki kuralları ve veritabanı değişmedi.
+
 ## 21 Aralık 2026 – 030 · Öğrenci portalı ve ödev paketi SQL testleri
 
 [1a982ab](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/1a982ab99272432fb846d4de49f7cba22e4d932b) temelinde iki testin eski beklentileri düzeltildi. Ortaokul ve lise senaryoları geçti.

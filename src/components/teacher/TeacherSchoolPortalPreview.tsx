@@ -9,7 +9,7 @@ import {fetchSchoolHomework,TeacherSchoolHomeworkPreview} from './TeacherSchoolH
 import {YksCountdown} from '../common/YksCountdown';
 import {LgsCountdown} from '../common/LgsCountdown';
 import {formatFullTurkishDate, getLocalToday} from '../../utils/dateUtils';
-import {SCHOOL_LEVEL_LABELS, type SchoolLevel} from '../../utils/schoolLevelScope';
+import {SchoolAccessDenied,SCHOOL_LEVEL_LABELS, type SchoolLevel} from '../../utils/schoolLevelScope';
 import {parseTeacherPortalSnapshot, type TeacherPortalSnapshot} from '../../utils/teacherSchoolPortal';
 
 const TeacherSchoolExamResults = React.lazy(() => import('./TeacherSchoolExamResults').then(m => ({default: m.TeacherSchoolExamResults})));
@@ -20,6 +20,7 @@ export async function fetchTeacherPortalPreview(level: SchoolLevel | null, signa
     headers:{'Content-Type':'application/json'},
     body:JSON.stringify({action:'teacher-school-portal-preview',educationLevel:level}),
   });
+  if (res.status===403) throw new SchoolAccessDenied();
   if (!res.ok) throw new Error('Kademe doğrulanamadı.');
   const payload: unknown = await res.json();
   if (!payload || typeof payload !== 'object' || !('success' in payload) || payload.success !== true || !('data' in payload)) {
@@ -35,7 +36,7 @@ export function TeacherSchoolPortalPreview() {
   const storageKey = 'lgs-navigation:teacher-level:' + currentUser.id;
   const [request,setRequest] = useState<{level:SchoolLevel|null; revision:number}>({level:null,revision:0});
   const [snapshot,setSnapshot] = useState<TeacherPortalSnapshot|null>(null);
-  const [failed,setFailed] = useState(false);
+  const [failure,setFailure] = useState('');
   const [verifiedLevels,setVerifiedLevels] = useState<SchoolLevel[]>([]);
   const [view,setView] = useState<'dashboard'|'students'|'homework'|'resources'|'weekly'|'reports'|'exams'>('dashboard');
   const [reportStudent,setReportStudent] = useState<string|null>(null);
@@ -44,7 +45,7 @@ export function TeacherSchoolPortalPreview() {
   const [notificationsOpen,setNotificationsOpen] = useState(false);
   const load = useCallback((level:SchoolLevel|null, resetNavigation:boolean) => {
     setSnapshot(null);
-    setFailed(false);
+    setFailure('');
     if (resetNavigation) {setNotificationsOpen(false);setView('dashboard');setReportStudent(null);setQuery('');window.scrollTo({top:0,left:0});}
     setRequest(previous => ({level,revision:previous.revision+1}));
   }, []);
@@ -71,8 +72,8 @@ export function TeacherSchoolPortalPreview() {
         else if (levels.length < 2) sessionStorage.removeItem(storageKey);
       } catch { /* The active selection still works in memory. */ }
       setSnapshot(result);
-    }).catch(() => {
-      if (!controller.signal.aborted) {setSnapshot(null);setVerifiedLevels([]);setFailed(true);}
+    }).catch(e => {
+      if (!controller.signal.aborted) {setSnapshot(null);setVerifiedLevels([]);setFailure(e instanceof SchoolAccessDenied?e.message:'Kademe ve öğrenci bilgileri alınamadı. Lütfen tekrar deneyin.');}
     });
     return () => controller.abort();
   }, [request,storageKey,load]);
@@ -105,6 +106,7 @@ export function TeacherSchoolPortalPreview() {
   },[selectedLevel,view,snapshot]);
   const metrics=summary?.level===selectedLevel?summary?.counts:null;
   const summaryFailed=summary?.level===selectedLevel&&summary?.counts===null;
+  const metricHint=(hint:string)=>summaryFailed?'Özet alınamadı':metrics?hint:'Yükleniyor…';
   const openHomework=(entry:Shortcut)=>{
     setShortcut(entry);
     setView('homework');
@@ -117,8 +119,8 @@ export function TeacherSchoolPortalPreview() {
     <div className="tarhan-app-shell tarhan-panel min-h-screen flex flex-col font-sans">
       <Navbar activeTab={view === 'dashboard' ? 'teacher-dashboard' : view === 'homework' ? 'teacher-tasks' : view === 'resources' ? 'teacher-resources' : view === 'weekly' ? 'teacher-weekly' : view === 'reports' ? 'teacher-reports' : view === 'exams' ? 'teacher-exams' : 'teacher-students'}
         onBack={() => {if(homeworkBusy)return;setView('dashboard');setReportStudent(null);setQuery('');window.scrollTo({top:0,left:0});if(view==='homework'||view==='resources'||view==='weekly'||view==='reports'||view==='exams')load(selectedLevel,false);}} onOpenNotifications={() => {if(selectedLevel&&!homeworkBusy){schoolNotifications.refresh();setNotificationsOpen(true);}}}
-        schoolPortal={{levels:snapshot?.access.allowedLevels ?? verifiedLevels,level:failed ? null : selectedLevel ?? (request.level && verifiedLevels.includes(request.level) ? request.level : null),busy:!snapshot||homeworkBusy,unreadCount:selectedLevel ? schoolNotifications.data?.unreadCount ?? 0 : undefined,onChange:switchLevel}} />
-      <main className="tarhan-main flex-1" aria-busy={!snapshot && !failed}>
+        schoolPortal={{levels:snapshot?.access.allowedLevels ?? verifiedLevels,level:failure ? null : selectedLevel ?? (request.level && verifiedLevels.includes(request.level) ? request.level : null),busy:!snapshot||homeworkBusy,unreadCount:selectedLevel ? schoolNotifications.data?.unreadCount ?? 0 : undefined,onChange:switchLevel}} />
+      <main className="tarhan-main flex-1" aria-busy={!snapshot && !failure}>
         <section className="student-dashboard tarhan-teacher-dashboard">
           <header className="student-dashboard-heading">
             <div>
@@ -129,12 +131,11 @@ export function TeacherSchoolPortalPreview() {
             {selectedLevel === 'MIDDLE_SCHOOL' && <LgsCountdown today={today}/>}
             {selectedLevel === 'HIGH_SCHOOL' && <YksCountdown today={today}/>}
           </header>
-          {failed ? (
+          {failure ? (
             <div role="alert" className="rounded-2xl border border-amber-200 bg-white p-6">
-              <h2 className="font-semibold text-slate-800">Kademe yetkisi doğrulanamadı.</h2>
-              <p className="mt-2 text-sm text-slate-600">Yetkiniz değişmiş olabilir. Veriler yeniden doğrulanmadan gösterilmez.</p>
+              <h2 className="font-semibold text-slate-800">{failure}</h2>
               <button className="mt-4 inline-flex items-center gap-2 rounded-lg bg-slate-900 px-4 py-2 text-white" onClick={() => load(null,true)}>
-                <RefreshCw className="h-4 w-4"/> Yetkiyi yeniden doğrula
+                <RefreshCw className="h-4 w-4"/> Tekrar dene
               </button>
             </div>
           ) : !snapshot ? (
@@ -158,11 +159,13 @@ export function TeacherSchoolPortalPreview() {
           ) : view === 'students' ? (
             <section className="rounded-2xl border border-slate-200 bg-white p-5" aria-label="Öğrencilerim">
               <div className="flex flex-wrap items-center justify-between gap-3">
-                <div><h2 className="text-xl font-bold text-slate-900">Öğrencilerim</h2><p className="mt-1 text-sm text-slate-500">{snapshot.studentCount} öğrenci · {SCHOOL_LEVEL_LABELS[selectedLevel]}</p></div>
+                <div><h2 className="text-xl font-bold text-slate-900">Öğrencilerim</h2><p aria-live="polite" className="mt-1 text-sm text-slate-500">
+                  {lower && <>{students.length} eşleşme · </>}Toplam {snapshot.studentCount} öğrenci · {SCHOOL_LEVEL_LABELS[selectedLevel]}
+                </p></div>
                 <input type="search" aria-label="Öğrenci ara" value={query} onChange={e => setQuery(e.target.value)}
                   placeholder="Öğrenci veya sınıf ara" className="w-full max-w-xs rounded-lg border border-slate-300 px-3 py-2 text-sm"/>
               </div>
-              {snapshot.studentCount > snapshot.students.length && <p role="status" className="mt-3 text-sm text-amber-800">İlk {snapshot.students.length} öğrenci gösteriliyor.</p>}
+              {snapshot.studentCount > snapshot.students.length && <p role="status" className="mt-3 text-sm text-amber-800">{lower?'Arama yalnızca ilk':'Gösterilen liste ilk'} {snapshot.students.length} öğrenciyle sınırlı.</p>}
               <ul className="mt-4 divide-y divide-slate-100">
                 {students.map(s => <li key={s.id} className="flex flex-wrap items-center justify-between gap-2 py-3">
                   <span className="font-medium text-slate-900">{s.name}</span>
@@ -228,7 +231,7 @@ export function TeacherSchoolPortalPreview() {
             <span className="tarhan-teacher-task-metric-copy">
               <span>Aktif ödevler</span>
               <strong>{metrics?.activeCount ?? '—'}</strong>
-              <small>Aktif ödevleri görüntüle</small>
+              <small>{metricHint('Aktif ödevleri görüntüle')}</small>
             </span>
             <ArrowRight aria-hidden="true" className="tarhan-teacher-task-metric-arrow" />
           </button>
@@ -241,7 +244,7 @@ export function TeacherSchoolPortalPreview() {
             <span className="tarhan-teacher-task-metric-copy">
               <span>Kontrol bekleyen</span>
               <strong>{metrics?.pendingCount ?? '—'}</strong>
-              <small>{summaryFailed ? 'Veri doğrulanamadı' : 'Kontrole git'}</small>
+              <small>{metricHint('Kontrole git')}</small>
             </span>
             <ArrowRight aria-hidden="true" className="tarhan-teacher-task-metric-arrow" />
           </button>
@@ -254,7 +257,7 @@ export function TeacherSchoolPortalPreview() {
             <span className="tarhan-teacher-task-metric-copy">
               <span>Geciken ödevler</span>
               <strong>{metrics?.overdueCount ?? '—'}</strong>
-              <small>Geciken ödevleri gör</small>
+              <small>{metricHint('Geciken ödevleri gör')}</small>
             </span>
             <ArrowRight aria-hidden="true" className="tarhan-teacher-task-metric-arrow" />
           </button>

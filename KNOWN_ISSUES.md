@@ -1,6 +1,6 @@
 # Tarhan360 – Bilinen sorunlar ve doğrulama bekleyen konular
 
-Son değerlendirme 21 Aralık 2026. Bir konuyu kapatırken tarihi, ortamı, kanıtı ve ilgili sürümü ekle. İnceleme bekleyen bir uyarıyı doğrulanmış hata olarak raporlama.
+Son değerlendirme 22 Aralık 2026. Bir konuyu kapatırken tarihi, ortamı, kanıtı ve ilgili sürümü ekle. İnceleme bekleyen bir uyarıyı doğrulanmış hata olarak raporlama.
 
 | Konu | Son gözlem | Kapanış ölçütü | Görev |
 | --- | --- | --- | --- |
@@ -20,10 +20,10 @@ Son değerlendirme 21 Aralık 2026. Bir konuyu kapatırken tarihi, ortamı, kan�
 | Öğrenciye özel sayfa renkleri · Kapandı | 21 Aralık 2026 · 2f0d382 ve test geçişi 20261221103824 ile güncel öğretmen paneline sayfa takibi eklendi. | İki öğrencinin aynı kitaptaki sayfa durumları ayrıldı. [Sonuç](CHANGELOG.md) | 035 |
 | Şube filtresi ve öğrenci formu · Kapandı | 21 Aralık 2026 · 013 sırasında saptanan sorun c256a76 sürümünde giderildi. Chrome testinde düzeltmeden önce tekrarlandı. Seçim artık filtrelenmiş listeyle sınırlı. | Şube, boş şube, bireysel ve arama geçişleri ile taslak iptal ve onay kontrolleri geçti. [033 doğrulaması](CHANGELOG.md) | 033 |
 | Test adresinde panel seçimi · Kapandı | 21 Aralık 2026 · Staging ayarı düzeltildi. b1f97be ile sentetik kontroller geçti. Kapanışta sabit test adresinde 9c15819 hazırdı. | Kullanıcı üç rolün de test ortamında çalıştığını doğruladı. [Kanıt](CHANGELOG.md) | 031 |
-| Yönetici | Raporlar ekranında öğretmen başlığı var. Yetki servisi 503 verdiğinde doğrulama hatasıyla birlikte yetki bulunamadığı yazıyor. | Role uygun başlığı ve kesintide yetkisizlik bildirilmediğini doğrula. | 032 |
-| Öğretmen | Boş arama sonucunda başlık toplamı gösteriyor. Ödev özeti alınamadığında üç sayaç boş, yalnızca birinde açıklama var. | Toplamı ve eşleşen sayıyı ayır, kesinti açıklamasının tüm sayaçları kapsadığını doğrula. | 032 |
+| Yönetici · Kapandı | 22 Aralık 2026 · Yönetici Raporları başlığı gösterildi. Servis kesintisinde yetki yok mesajı çıkmadı. | [Sentetik tarayıcı kontrolü](src/tests/panel-feedback.browser.test.ts) geçti. [Sürüm kaydı](CHANGELOG.md) | 032 |
+| Öğretmen · Kapandı | 22 Aralık 2026 · Aramada eşleşme ve toplam ayrıldı. Üç ödev sayacında kesinti ve gerçek sıfır değerleri ayırt edildi. | [Sentetik tarayıcı kontrolü](src/tests/panel-feedback.browser.test.ts) geçti. [Sürüm kaydı](CHANGELOG.md) | 032 |
 | Haftalık plan · Kapandı | 036 ve 037 sonrası güncel iki panelde günlük sayfa ile toplam soru ve süre birlikte göründü. | [016 son kabulü](CHANGELOG.md) güncel panellerde geçti. Eski ekranın T08 testi bu kabul kapsamında çalıştırılmadı. | 016 |
-| Öğrenci | Boş kademe listesi ve servis kesintisi aynı profil uyarısını gösteriyor. | Bağlantı hatası ile etkin profil bulunmaması ayırt edilebilmeli. | 032 |
+| Öğrenci · Kapandı | 22 Aralık 2026 · Boş kademe listesi, erişim reddi ve hizmet kesintisi farklı mesajlarla gösterildi. | [Sentetik tarayıcı kontrolü](src/tests/panel-feedback.browser.test.ts) geçti. [Sürüm kaydı](CHANGELOG.md) | 032 |
 | Canlıya özgü önceki bulgular | Önceki incelemede üç değişken arama yolu ve 19 tabloda istemci rollerine TRUNCATE, TRIGGER ve REFERENCES izinleri görüldü. Testte bu izinler yok. | Olası canlı işlem için ayrı onayla işlevleri, tetikleyicileri ve izinleri yeniden değerlendir. Test SQL dosyasını canlıda kullanma. | 007 |
 | İşlev izinleri | Önceki canlı incelemede rls_auto_enable için iki istemci uyarısı vardı. Testte bu işlev yok. | Ayrı onayla istemci ve PUBLIC çalıştırma izinlerini değerlendir. ensure_rls tetikleyicisini koru. | 007–008 |
 | Satır güvenliği | Bazı tablolarda RLS etkin ve istemci politikası yok. Bu durum yalnızca sunucudan erişilen tablolarda amaçlanmış olabilir. | Tablo bazında beklenen erişimi doğrula. Uyarı kaldırmak için genel erişim açma. | 007–008 |

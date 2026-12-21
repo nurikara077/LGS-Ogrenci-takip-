@@ -1,5 +1,5 @@
 import {isResourceOperation,parseResourceMutation,type ResourceMutation} from './adminResourceManagement.js';
-import {SCHOOL_LEVELS,schoolLevelForGrade,type SchoolLevel} from './schoolLevelScope.js';
+import {SchoolAccessDenied,SCHOOL_LEVELS,schoolLevelForGrade,type SchoolLevel} from './schoolLevelScope.js';
 export type DirectoryKind='TEACHERS'|'CLASSES'|'STUDENTS'|'RESOURCES';
 export type SchoolClass={id:string;name:string;gradeLevel:number;academicYear?:string};
 export type StudentEdit={email:string;phone:string|null;parentPhone:string|null;notes:string|null;version:string;singleSchool:boolean;canMove:boolean};
@@ -123,6 +123,7 @@ export function parseAdminMutationResult(v:unknown,l:SchoolLevel,p:AdminSchoolMu
 }
 export async function adminSchoolRequest(action:string,level:SchoolLevel|null,data:unknown,signal:AbortSignal){
  const r=await fetch('/api/data',{method:'POST',credentials:'same-origin',cache:'no-store',signal,headers:{'Content-Type':'application/json'},body:JSON.stringify({action,...(level===null?{}:{educationLevel:level}),...(data===undefined?{}:{data})})});
+ if(r.status===403 && action==='admin-school-management-access')throw new SchoolAccessDenied();
  if(!r.ok)throw Error(r.status===409?'Kayıt değişti, zaten var veya geçmiş kayıtlar nedeniyle kilitli. Yeniden kontrol edin.':'Yetki veya işlem doğrulanamadı.');
  const payload=rec(await r.json());if(payload.success!==true)return fail();return payload.data;
 }

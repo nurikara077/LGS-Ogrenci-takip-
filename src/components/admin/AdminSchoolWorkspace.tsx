@@ -2,7 +2,7 @@ import {AdminLifecyclePanel} from './AdminLifecyclePanel';
 import {AdminResourceManager} from './AdminResourceManager';
 import React,{useEffect,useRef,useState} from 'react';
 import {RefreshCw,Users,Building2,BookOpen,GraduationCap} from 'lucide-react';
-import {SCHOOL_LEVEL_LABELS,type SchoolLevel} from '../../utils/schoolLevelScope';
+import {SchoolAccessDenied,SCHOOL_LEVEL_LABELS,type SchoolLevel} from '../../utils/schoolLevelScope';
 import {adminSchoolRequest,parseAdminSchoolAccess,parseAdminDirectory,parseAdminMutationResult,parseAdminMutation,type AdminDirectory,type DirectoryKind,type TeacherAccount,type AdminSchoolMutation,type RelationKind,type SchoolClass,type SchoolStudent} from '../../utils/adminSchoolManagement';
 
 const field='block w-full rounded-lg border border-slate-300 bg-white p-2.5 text-sm';
@@ -38,7 +38,11 @@ export function AdminSchoolWorkspace({kind,preferredLevel,onLevelChange}:{key?:s
   void adminSchoolRequest('admin-school-management-access',null,undefined,c.signal).then(parseAdminSchoolAccess).then(x=>{
    if(c.signal.aborted)return;const preferred=preferredLevel&&x.allowedLevels.includes(preferredLevel)?preferredLevel:x.allowedLevels[0]??null;
    setAllowed(x.allowedLevels);setLevel(preferred);if(preferred)onLevelChange?.(preferred);
-  }).catch(()=>{if(!c.signal.aborted){setAllowed([]);setLevel(null);setError('Yönetici kademe yetkisi doğrulanamadı.');}});
+  }).catch(e=>{
+   if(c.signal.aborted)return;
+   setLevel(null);
+   setError(e instanceof SchoolAccessDenied?e.message:'Kademe bilgileri alınamadı. Lütfen yetkiyi yenileyin.');
+  });
   return()=>c.abort();
  },[accessRevision]);
  useEffect(()=>{
@@ -112,7 +116,7 @@ export function AdminSchoolWorkspace({kind,preferredLevel,onLevelChange}:{key?:s
    <div className="flex items-center gap-3"><div className="rounded-xl bg-blue-50 text-blue-900 p-3"><Icon className="h-6 w-6" aria-hidden="true"/></div><div><h1 className="text-xl font-bold text-slate-900">{titles[kind]}</h1><p className="text-sm text-slate-500">{kind==='TEACHERS'?'Tek hesap · kademe branşı ve atamaları':'Kademe bazlı kurum kayıtları'}</p></div></div>
    <button type="button" disabled={busy} onClick={recheckAccess} className={action}><RefreshCw className="inline h-4 w-4 mr-1" aria-hidden="true"/>Yetkiyi yenile</button>
   </header>
-  {allowed===null&&<p role="status" className="p-4 rounded-xl bg-white border text-sm">Yönetici yetkileri doğrulanıyor…</p>}
+  {allowed===null&&!error&&<p role="status" className="p-4 rounded-xl bg-white border text-sm">Yönetici yetkileri doğrulanıyor…</p>}
   {allowed?.length===0&&<p className="p-4 rounded-xl bg-amber-50 text-amber-900 text-sm">Bu hesap için aktif okul kademesi yetkisi bulunamadı.</p>}
   {allowed&&allowed.length>0&&<div className="flex gap-2 flex-wrap" aria-label="Okul kademesi">{allowed.map(l=><button key={l} type="button" disabled={busy} aria-pressed={l===level} onClick={()=>chooseLevel(l)} className={l===level?primary:action}>{SCHOOL_LEVEL_LABELS[l]}</button>)}</div>}
   {error&&!review&&<p ref={feedback} tabIndex={-1} role="alert" className="rounded-xl bg-amber-50 text-amber-900 p-3 text-sm">{error}</p>}

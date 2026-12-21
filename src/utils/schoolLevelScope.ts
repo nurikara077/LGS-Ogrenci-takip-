@@ -6,6 +6,12 @@
 export const SCHOOL_LEVELS = ['MIDDLE_SCHOOL', 'HIGH_SCHOOL'] as const;
 export type SchoolLevel = typeof SCHOOL_LEVELS[number];
 
+export class SchoolAccessDenied extends Error {
+  constructor() {
+    super('Bu hesapla panele erişim reddedildi.');
+  }
+}
+
 export const SCHOOL_LEVEL_LABELS: Record<SchoolLevel, string> = {
   MIDDLE_SCHOOL: 'Ortaokul',
   HIGH_SCHOOL: 'Lise',

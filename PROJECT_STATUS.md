@@ -95,7 +95,9 @@ Bu tablo son doğrulama anını gösterir. Belge commitleri dalın son kimliğin
 
 **030 · 21 Aralık 2026** · [Öğrenci ve paket SQL senaryoları](CHANGELOG.md) iki kademede geçti. Değişiklik yalnızca test ve belgelerde.
 
-**Önerilen sıradaki iş** · [032 – Panel hata mesajları ve sayaçlar](TASKS.md). Yetki ve servis hatalarını, yönetici rapor başlığını ve öğretmen sayaçlarını incele. Yayın öncesinde [023 dal envanterindeki](docs/teknik-inceleme-023.md) farklı çalışmaları ayrıca kontrol et.
+**032 · 22 Aralık 2026** · [Üç panelde hata mesajları, rapor başlıkları ve sayaçlar](CHANGELOG.md) yerel sentetik kontrolden geçti.
+
+**Görev durumu** · [001–046](TASKS.md) tamamlandı. Yeni görev numarası 047. Yayın öncesinde [023 dal envanterindeki](docs/teknik-inceleme-023.md) farklı çalışmaları ve [bilinen riskleri](KNOWN_ISSUES.md) değerlendir. Canlı yayın için ayrıca açık onay gerekir.
 
 ## Oturum devri
 

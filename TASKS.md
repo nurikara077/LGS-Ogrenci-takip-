@@ -36,7 +36,7 @@ Canlıdaki gerçek hesap kontrollerinde kullanıcı kendisi oturum açar. Onayla
 
 Aşağıdaki maddeler mevcut işlevlerde eksik kontrolü içindir. Önce geçerli kanıtları incele. Daha önce doğrulanmış ve etkilenmemiş senaryoları yeniden çalıştırma.
 
-- [x] **012** · Üç panelin menüleri, temel işlevleri ve hata durumları. Rol bazlı eksikleri listele. 21 Aralık 2026 · [Sentetik test sonuçları ve kapsam](CHANGELOG.md). Haftalık plan bulgusu 016 ile kapandı. Diğer bulgu için 032 kapsamına bak.
+- [x] **012** · Üç panelin menüleri, temel işlevleri ve hata durumları. Rol bazlı eksikleri listele. 21 Aralık 2026 · [Sentetik test sonuçları ve kapsam](CHANGELOG.md). Haftalık plan bulgusu 016 ile kapandı. Panel bulguları 032 ile kapandı.
 - [x] **013** · Sınıf, ders, öğrenci profili ve öğretmen atamaları. Kademe ve şube filtrelerini doğrula. 21 Aralık 2026 · [İnceleme sonuçları](CHANGELOG.md). Şube değişiminde açık kalan öğrenci formu 033 kapsamında.
 - [x] **014** · Kaynak, kitap, sayfa ve test takibi. Kısmi ilerleme, mükerrer kayıt engeli ve öğrenci bazlı renkler tutarlı olmalı.
   - 21 Aralık 2026 · [Test incelemesi](CHANGELOG.md) yapıldı. Sayaçlar 034 ile eşitlendi. 035 ile renkler eklendi. [Son kabul](CHANGELOG.md) geçti. SQL senaryosu 030 ile doğrulandı.
@@ -70,7 +70,7 @@ Aşağıdaki maddeler mevcut işlevlerde eksik kontrolü içindir. Önce geçerl
 
 - [x] **030** · 21 Aralık 2026 · İki kademede sayfa çakışması, istek tekrarı, paket onayı ve tekil gecikme bildirimi [yalıtılmış SQL testlerinde](CHANGELOG.md) doğrulandı.
 - [x] **031** · 21 Aralık 2026 · Staging önizleme ayarı düzeltildi. Kullanıcı yönetici, öğretmen ve öğrenci panellerinin test ortamında çalıştığını doğruladı. [Sonuç](CHANGELOG.md)
-- [ ] **032** · Yetki ve servis hatalarını ayır, yönetici rapor başlığını ve öğretmen sayaçlarını kontrol et. [Bulgular](KNOWN_ISSUES.md)
+- [x] **032** · 22 Aralık 2026 · Yetki reddi, servis hatası ve boş sonuç ayrıldı. Rapor başlıkları ve öğretmen sayaçları [tarayıcıda doğrulandı](CHANGELOG.md).
 - [x] **033** · 21 Aralık 2026 · Şube ve arama filtresi dışında kalan öğrenci formu kapanıyor. Kaydedilmemiş değişikliklerde geçiş için onay isteniyor. [Test sonuçları](CHANGELOG.md)
 - [x] **034** · 21 Aralık 2026 · Öğretmen ve öğrenci kitap ilerlemesi eşitlendi. 34 ortak kayıtta fark yok. [Doğrulama](CHANGELOG.md)
 - [x] **035** · 21 Aralık 2026 · Öğretmen kaynaklarında öğrenciye ve kitaba özel beş renkli sayfa takibi etkinleştirildi. [Sonuçlar](CHANGELOG.md)

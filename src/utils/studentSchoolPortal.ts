@@ -1,5 +1,5 @@
 import {parseHomeworkPackages,type HomeworkPackageList} from './homeworkPackage.js';
-import type {SchoolLevel} from './schoolLevelScope.js';
+import {SchoolAccessDenied,type SchoolLevel} from './schoolLevelScope.js';
 import {isSchoolLevel} from './teacherSchoolPortal.js';
 import {parseExamSnapshot,type ExamSnapshot} from './teacherSchoolExams.js';
 const fail=():never=>{throw Error('Invalid student portal response or input');};
@@ -57,5 +57,6 @@ export function parseStudentPortalWrite(v:unknown):StudentPortalWrite{
 export function parseStudentWriteResult(v:unknown,level:SchoolLevel,p:StudentPortalWrite){const r=obj(v);if(r.educationLevel!==level||r.requestId!==p.requestId||r.taskId!==p.taskId)return fail();return {completed:bool(r.completed),replayed:bool(r.replayed)};}
 export async function studentPortalRequest(action:'student-school-levels'|'student-school-portal'|'student-school-write',level:SchoolLevel|null,data:StudentPortalWrite|undefined,signal?:AbortSignal){
  const response=await fetch('/api/data',{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,educationLevel:level,data}),signal});
+ if(response.status===403 && action!=='student-school-write')throw new SchoolAccessDenied();
  const payload=await response.json();if(!response.ok||payload.success!==true)throw Error(response.status===409?'Kayıt değişti veya öğretmen tarafından onaylandı.':'Öğrenci işlemi doğrulanamadı.');return payload.data as unknown;
 }
