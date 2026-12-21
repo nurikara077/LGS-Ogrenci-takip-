@@ -31,9 +31,9 @@ export function TeacherSchoolExamResults({level,students,initialStudentId}:{key?
   {!visible&&!error&&studentId&&<p role="status" className="rounded-lg bg-white p-4">Sınav sonuçları doğrulanıyor…</p>}
   {visible&&visible.resultCount>visible.results.length&&<p className="text-xs text-amber-800">Son {visible.results.length} kayıt gösteriliyor.</p>}
   {visible&&rows.length>0&&<ExamProgress key={studentId+filter} results={rows}/>}
-  {visible&&rows.map(r=><article key={r.id} className="rounded-xl border bg-white p-4 space-y-3"><div className="flex flex-wrap justify-between gap-2"><div><h3 className="font-bold">{r.title}</h3><p className="text-xs text-slate-500">{r.examType} · {new Date(r.examDate+'T12:00:00Z').toLocaleDateString('tr-TR',{timeZone:'UTC'})}</p></div><div className="text-right"><strong className="text-2xl text-blue-900">{examRecordedNet(r).toLocaleString('tr-TR',{maximumFractionDigits:2})}</strong><span className="block text-xs text-slate-500">Kaydedilen bölüm neti</span></div></div>
+  {visible&&rows.map(r=>{const net=examRecordedNet(r);return <article key={r.id} className="rounded-xl border bg-white p-4 space-y-3"><div className="flex flex-wrap justify-between gap-2"><div><h3 className="font-bold">{r.title}</h3><p className="text-xs text-slate-500">{r.examType} · {new Date(r.examDate+'T12:00:00Z').toLocaleDateString('tr-TR',{timeZone:'UTC'})}</p></div>{net!==null&&<div className="text-right"><strong className="text-2xl text-blue-900">{net.toLocaleString('tr-TR',{maximumFractionDigits:2})}</strong><span className="block text-xs text-slate-500">Kaydedilen bölüm neti</span></div>}</div>
    <ExamScoreTable type={r.examType} scores={r.scores}/>
-  </article>)}
+  </article>;})}
   {visible&&!rows.length&&<p className="rounded-lg bg-white p-6 text-sm text-slate-500">Bu öğrenci için seçili türde sınav sonucu bulunamadı.</p>}
   </>}
  </section>;

@@ -40,7 +40,8 @@ export function parseExamSnapshot(v:unknown,l:SchoolLevel,studentId:string):Exam
     const known=LGS_EXAM_SUBJECTS.find(s=>s.key===getExamSubjectKey('',section))?.questionCount;
     if(known!==undefined&&correct+incorrect<=known)questionCount=known;
    }
-   if(questionCount!==null&&(questionCount<1||correct+incorrect>questionCount))return fail();
+   // Preserve historical LGS rows for review without blocking other results.
+   if(type!=='LGS'&&questionCount!==null&&(questionCount<1||correct+incorrect>questionCount))return fail();
    if(type!=='LGS'&&questionCount!==YKS_SECTIONS[type].find(s=>s.key===section)?.questions)return fail();
    return {section,correct,incorrect,questionCount};
   },y=>y.section);
@@ -74,7 +75,33 @@ export function parseYksCreate(v:unknown):YksCreate{
 export function parseYksCreateResult(v:unknown,p:YksCreate){const r=rec(v);if(r.educationLevel!=='HIGH_SCHOOL'||r.requestId!==p.requestId||r.createdCount!==p.rows.length||typeof r.replayed!=='boolean')return fail();return {educationLevel:'HIGH_SCHOOL' as const,requestId:p.requestId,createdCount:p.rows.length,replayed:r.replayed};}
 export function examSectionLabel(type:ExamType,section:string){return type==='LGS'?section:YKS_SECTIONS[type].find(x=>x.key===section)?.label??section;}
 export function examNet(type:ExamType,correct:number,incorrect:number){return Math.round((correct-incorrect/(type==='LGS'?3:4))*100)/100;}
-export function examRecordedNet(result:ExamResult){return examNet(result.examType,result.scores.reduce((n,s)=>n+s.correct,0),result.scores.reduce((n,s)=>n+s.incorrect,0));}
+type ScoreInput = YksScore & {questionCount?: number | null};
+
+export function lgsIssues(scores: ScoreInput[]): string[] {
+  const seen = new Set<string>();
+  const issues: string[] = [];
+  for (const {section, correct, incorrect, questionCount} of scores) {
+    const key = getExamSubjectKey('', section);
+    const maximum = LGS_EXAM_SUBJECTS.find(s => s.key === key)?.questionCount;
+    if (!key || !maximum) {
+      issues.push(section + ' · LGS dersi doğrulanamadı');
+      continue;
+    }
+    if (seen.has(key)) issues.push(section + ' · Ders tekrarlanmış');
+    seen.add(key);
+    const count = questionCount ?? maximum;
+    if (!Number.isSafeInteger(count) || count < 1 || count > maximum) {
+      issues.push(`${section} · Soru sayısı 1–${maximum} arasında olmalı`);
+    } else if (![correct, incorrect].every(n => Number.isSafeInteger(n) && n >= 0) || correct + incorrect > count) {
+      issues.push(`${section} · ${correct} doğru + ${incorrect} yanlış, sınır ${count} soru`);
+    }
+  }
+  return issues;
+}
+
+export function examRecordedNet(result:ExamResult){
+ if(result.examType==='LGS' && lgsIssues(result.scores).length) return null;
+ return examNet(result.examType,result.scores.reduce((n,s)=>n+s.correct,0),result.scores.reduce((n,s)=>n+s.incorrect,0));}
 // Exact student number AND displayed name. No surname-only or fuzzy matches.
 export function parseYksPastedRows(text:string,type:YksType,students:ExamStudent[]):YksRow[]{
  const sections=YKS_SECTIONS[type];
@@ -96,9 +123,11 @@ export function parseYksPastedRows(text:string,type:YksType,students:ExamStudent
 }
 
 /** A missing AYT section is outside the recorded denominator. */
-export function examBreakdown(type:ExamType, scores:(YksScore & {questionCount?:number|null})[]){
+export function examBreakdown(type:ExamType, scores:ScoreInput[]){
+ const issues=type==='LGS'?lgsIssues(scores):[];
+ if(issues.length)return {issues,rows:[],correct:null,incorrect:null,blank:null,net:null};
  const rows=scores.map(score=>{
-  const count=type==='LGS'?score.questionCount:YKS_SECTIONS[type].find(s=>s.key===score.section)?.questions;
+  const count=type==='LGS'?(score.questionCount??LGS_EXAM_SUBJECTS.find(s=>s.key===getExamSubjectKey('',score.section))?.questionCount):YKS_SECTIONS[type].find(s=>s.key===score.section)?.questions;
   return {...score,label:examSectionLabel(type,score.section),
    blank:count==null?null:count-score.correct-score.incorrect,
    net:examNet(type,score.correct,score.incorrect)};
@@ -106,5 +135,5 @@ export function examBreakdown(type:ExamType, scores:(YksScore & {questionCount?:
  const correct=rows.reduce((sum,r)=>sum+r.correct,0);
  const incorrect=rows.reduce((sum,r)=>sum+r.incorrect,0);
  const blank=rows.some(r=>r.blank===null)?null:rows.reduce((sum,r)=>sum+(r.blank??0),0);
- return {rows,correct,incorrect,blank,net:examNet(type,correct,incorrect)};
+ return {issues,rows,correct,incorrect,blank,net:examNet(type,correct,incorrect)};
 }

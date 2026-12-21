@@ -5,7 +5,7 @@ import {SCHOOL_LEVEL_LABELS,type SchoolLevel} from '../../utils/schoolLevelScope
 import {rankSitting,type ComparisonRow,ANALYTICS_CAP,compareGroups,parseExamAnalyticsFilter,parseExamAnalyticsSnapshot,summarizeComparison,type AnalyticsClass,type ExamAnalyticsFilter,type ExamAnalyticsSnapshot} from '../../utils/schoolExamAnalytics';
 import {downloadExamWorkbook,printExamReport,type ReportSection} from '../../utils/schoolExamReportExport';
 import {ExamProgress,ExamTrend} from './ExamProgress';
-import {YKS_SECTIONS,type ExamType} from '../../utils/teacherSchoolExams';
+import {lgsIssues,YKS_SECTIONS,type ExamType} from '../../utils/teacherSchoolExams';
 const field='block w-full rounded-lg border bg-white p-2 text-sm';
 const button='rounded-lg border bg-white px-3 py-2 text-sm font-semibold disabled:opacity-50';
 const fmt=(v:number|null)=>v===null?'—':v.toLocaleString('tr-TR',{maximumFractionDigits:2});
@@ -32,6 +32,7 @@ export function SchoolExamReport({level,canCorrect=false}:{canCorrect?:boolean;k
  useEffect(()=>{const refresh=()=>{if(document.visibilityState!=='hidden')reload();};const timer=window.setInterval(refresh,30000);window.addEventListener('focus',refresh);return()=>{window.clearInterval(timer);window.removeEventListener('focus',refresh);};},[]);
  const visible=data?.educationLevel===level&&JSON.stringify(data.filter)===key?data:null;
  const built=compareGroups(visible?.rows??[]),group=built.groups.find(g=>g.signature===signature)??built.groups[0],summary=summarizeComparison(group?.rows??[]);
+ const invalidLgs=level==='MIDDLE_SCHOOL'?(visible?.rows??[]).filter(row=>lgsIssues(row.result.scores).length):[];
  const selected=summary.students.find(s=>s.id===studentId);
  const classValue=filter.privateOnly?'PRIVATE':filter.classId===null?'ALL':'class:'+filter.classId;
  const [sitting,setSitting]=useState('');
@@ -79,7 +80,14 @@ export function SchoolExamReport({level,canCorrect=false}:{canCorrect?:boolean;k
   {visible&&visible.resultCount>ANALYTICS_CAP&&<p role="alert" className="rounded-xl bg-amber-50 p-4 text-sm">Bu aralıkta {visible.resultCount} kayıt var. Eksik bir rapor üretmemek için tarih aralığını daraltın veya bir sınıf seçin (en çok {ANALYTICS_CAP} kayıt).</p>}
   {visible&&visible.resultCount<=ANALYTICS_CAP&&<>
    <p className="text-xs text-slate-600">Ortalama kayıt başına hesaplanır; sınıf bilgisi öğrencinin güncel sınıfıdır. Sınava girmeyenler ve girilmeyen testler sıfır sayılmaz.</p>
-   {visible.invalidCount+built.excluded>0&&<p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900">{visible.invalidCount+built.excluded} kayıt, sonuç veya karşılaştırılabilir ders/soru bilgisi eksik olduğundan analize alınmadı.</p>}
+   {visible.invalidCount+built.excluded>0&&<p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900">{visible.invalidCount+built.excluded} kayıt analize alınmadı. {level==='MIDDLE_SCHOOL'?'LGS soru sınırlarını ve ders bilgilerini kontrol edin.':'Sonuç veya ders bilgileri karşılaştırmaya uygun değil.'}</p>}
+   {invalidLgs.length>0&&<details className="rounded-lg border bg-white p-3 text-sm">
+    <summary className="cursor-pointer">Geçersiz LGS sonuçları ({invalidLgs.length})</summary>
+    {invalidLgs.map(({result,name})=><div key={result.id} className="mt-3">
+     <strong>{name} · {result.title} · {result.examDate}</strong>
+     <ul className="list-disc pl-5">{lgsIssues(result.scores).map((issue,i)=><li key={i}>{issue}</li>)}</ul>
+    </div>)}
+   </details>}
    {!group?<p className="rounded-xl p-4 border bg-white text-sm">Seçili kapsamda karşılaştırılabilir sınav kaydı yok. ({visible.cohortCount} yetkili öğrenci)</p>:<>
     <div className="rounded-xl border bg-white p-4 flex flex-wrap gap-3 items-end justify-between"><label className="text-sm font-medium min-w-0 flex-1">Karşılaştırılacak test grubu<select className={field} value={group.signature} onChange={e=>{epoch.current++;setSignature(e.target.value);setStudentId('');}}>{built.groups.map(g=><option key={g.signature} value={g.signature}>{g.label} · {g.rows.length} kayıt</option>)}</select></label><div className="flex flex-wrap gap-2"><button className={button} disabled={exporting} onClick={()=>void xlsx()}>{exporting?'Hazırlanıyor…':'Excel indir'}</button><button className={button} onClick={()=>{setExportError('');try{printExamReport('Tarhan360 Sınav Analizi',meta,sections);}catch(e){setExportError(e instanceof Error?e.message:'PDF hazırlanamadı.');}}}>Yazdır / PDF</button></div></div>
     {exportError&&<p role="alert" className="text-sm text-rose-800">{exportError}</p>}

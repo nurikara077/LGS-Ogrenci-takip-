@@ -99,7 +99,7 @@ export function calculateExamResultMetrics(
       label: key ? LGS_EXAM_SUBJECTS.find((entry) => entry.key === key)?.label ?? subject.subjectName : subject.subjectName,
       ...(questionCount !== undefined ? {questionCount} : {}),
       blankCount,
-      net,
+      net: blankCount === null ? null : net,
     };
   }).sort((left, right) => {
     const leftOrder = left.key ? SUBJECT_ORDER.get(left.key) ?? Number.MAX_SAFE_INTEGER : Number.MAX_SAFE_INTEGER;

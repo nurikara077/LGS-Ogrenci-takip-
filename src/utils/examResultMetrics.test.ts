@@ -44,6 +44,7 @@ describe('LGS exam result metrics', () => {
     const metrics = calculateExamResultMetrics(invalid);
 
     expect(metrics.subjects[0].blankCount).toBeNull();
+    expect(metrics.subjects[0].net).toBeNull();
     expect(metrics.hasInvalidOrMissingScores).toBe(true);
     expect(metrics.totalNet).toBeNull();
     expect(metrics.successPercent).toBeNull();

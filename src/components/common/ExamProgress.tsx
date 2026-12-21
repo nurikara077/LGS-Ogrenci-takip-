@@ -53,6 +53,6 @@ export function ExamProgress({results}:{key?:string;results:ExamResult[]}){
    {!previous&&<p className="text-xs text-slate-600">Fark için başka bir günün karşılaştırılabilir sonucu gerekiyor.</p>}
   </div>
   <ExamTrend points={points} label="Ortalama net"/>
-  {built.excluded>0&&<p className="text-xs text-amber-900">{built.excluded} kayıt karşılaştırılabilir ders ve soru bilgisi olmadığından grafiğe alınmadı.</p>}
+  {built.excluded>0&&<p className="text-xs text-amber-900">{built.excluded} kayıt geçersiz veya eksik ders ve soru bilgisi nedeniyle grafiğe alınmadı.</p>}
  </section>;
 }

@@ -2,6 +2,12 @@
 
 Yeni kayıtları en üste ekle. Tarihi, görev numarasını, ortamı, kullanıcıya etkisini, doğrulamayı ve varsa bilinen commit bağlantısını yaz. Dağıtımı ayrıca doğruladıysan yayın durumunu kaydet.
 
+## 21 Aralık 2026 – 038 · LGS soru sınırları ve geçersiz sonuçlar
+
+- Testte Türkçe, Matematik ve Fen için en fazla 20, diğer üç LGS dersi için en fazla 10 soru kabul edilir. Geçerli kısa denemelerde kayıtlı daha düşük sınır kullanılır. Sayısı eksik eski kayıtlarda bilinen dersin standart sınırı denetlenir.
+- Öğretmen ve öğrenci kartları sınırı aşan sonuç için net yerine ders ve hata bilgisi gösterir. Analiz ekranında geçersiz LGS sonuçları ayrı listelenir. Bu kayıtlar ortalamaya, grafiğe ve sıralamaya katılmaz. Geçerli sonuçlar görünür kalır. Kayıt ve içe aktarma işlemleri değiştirilmedi.
+- 56 hedefli test ve tür denetimi geçti. Salt okunur sorgularda kaynak ve dört panel yanıtı için aynı 15 geçerli ve 5 sınır dışı sonuç belirlendi. 30 ders satırı sınır dışı. Canlıya erişilmedi. 040 kapsamındaki sınav deposu testleri bu çalıştırmaya dahil edilmedi.
+
 ## 21 Aralık 2026 – 017 · LGS karşılaştırması, kabul açık
 
 - [9bb2b5f](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/9bb2b5f8740abb445baad3cba71e92bf8e2ece8f) sabit test adresinde doğrulandı. Yalnızca test Supabase ortamında salt okunur karşılaştırma yapıldı. Yönetici ve öğretmen analizleri, öğretmen öğrenci detayı ve öğrenci yanıtları kaynakla eşleşti. 6 öğrenci, 20 sonuç, 120 ders satırı incelendi. 18 sonuçta soru sayısı yoktu. Bunların 13 tanesinde standart ders sınırları kullanılabildi.
@@ -31,6 +37,12 @@ Yeni kayıtları en üste ekle. Tarihi, görev numarasını, ortamı, kullanıc�
 
 - Testte öğretmen ve öğrenci haftalık planları aynı hesabı kullanıyor. Pazartesi sayfa sırası korunur. Ayrı kontrol tarihi yoksa çok günlük sayfa ödevinde teslim günü kontrol içindir. Kontrol teslimden sonraysa teslim günü çalışmaya açıktır. Aynı gün ödevleri korunur. Hatırlatma yeni bir teslim oluşturmaz.
 - 69 hedefli test, tür denetimi ve yalıtılmış kaynak, öğrenme ve ödev SQL senaryoları geçti. İki kademede pazar başlayan örnekte takip eden hafta ve ayrı teslim/kontrol tarihi doğrulandı. [Veritabanı kontrolü](DATABASE_CHANGES.md). Canlıya erişilmedi. 037 ve 016 son kabulü açık.
+
+## 21 Aralık 2026 – 038 · LGS soru sınırları ve geçersiz sonuçlar
+
+- Testte Türkçe, Matematik ve Fen için en fazla 20, diğer üç LGS dersi için en fazla 10 soru kabul edilir. Geçerli kısa denemelerde kayıtlı daha düşük sınır kullanılır. Sayısı eksik eski kayıtlarda bilinen dersin standart sınırı denetlenir.
+- Öğretmen ve öğrenci kartları sınırı aşan sonuç için net yerine ders ve hata bilgisi gösterir. Analiz ekranında geçersiz LGS sonuçları ayrı listelenir. Bu kayıtlar ortalamaya, grafiğe ve sıralamaya katılmaz. Geçerli sonuçlar görünür kalır. Kayıt ve içe aktarma işlemleri değiştirilmedi.
+- 56 hedefli test ve tür denetimi geçti. Salt okunur sorgularda kaynak ve dört panel yanıtı için aynı 15 geçerli ve 5 sınır dışı sonuç belirlendi. 30 ders satırı sınır dışı. Canlıya erişilmedi. 040 kapsamındaki sınav deposu testleri bu çalıştırmaya dahil edilmedi.
 
 ## 21 Aralık 2026 – 017 · LGS karşılaştırması, kabul açık
 

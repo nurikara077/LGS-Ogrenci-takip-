@@ -1,4 +1,4 @@
-import {parseExamSnapshot,YKS_SECTIONS,type ExamResult,type ExamType} from './teacherSchoolExams.js';
+import {lgsIssues,parseExamSnapshot,YKS_SECTIONS,type ExamResult,type ExamType} from './teacherSchoolExams.js';
 import {LGS_EXAM_SUBJECTS} from './examResultMetrics.js';
 import {getExamSubjectKey} from './examResultSubjects.js';
 import type {SchoolLevel} from './schoolLevelScope.js';
@@ -55,6 +55,7 @@ export type ComparableScore={key:string;label:string;questions:number;correct:nu
 export type ComparableResult={signature:string;label:string;full:boolean;questions:number;net:number;scores:ComparableScore[]};
 /** Compare only identical recorded subject sets AND question counts; never infer omitted tests as zero. */
 export function comparableResult(r:ExamResult):ComparableResult|null{
+ if(r.examType==='LGS'&&lgsIssues(r.scores).length)return null;
  const sections=r.examType==='LGS'?LGS_EXAM_SUBJECTS.map(s=>({key:s.key,label:s.label,questions:s.questionCount})):YKS_SECTIONS[r.examType];
  const scores:ComparableScore[]=[];
  for(const s of r.scores){

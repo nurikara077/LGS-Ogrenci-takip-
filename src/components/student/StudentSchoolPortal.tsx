@@ -161,11 +161,11 @@ function StudentProfile({selected,switchLevel}:{selected:SchoolLevel;switchLevel
   <ExamProgress key={examFilter} results={examRows}/>
   {data.exams.resultCount>data.exams.results.length&&<p className="text-sm">Son {data.exams.results.length} sınav gösteriliyor.</p>}
   {!examRows.length&&<p className={box}>Gösterilecek sınav sonucu yok.</p>}
-  {examRows.map(e=><article key={e.id} className={box}>
+  {examRows.map(e=>{const net=examRecordedNet(e);return <article key={e.id} className={box}>
    <div className="flex flex-wrap justify-between gap-2"><h2 className="font-bold">{e.examType} · {e.title}</h2>
-   <span className="text-sm text-slate-600">{dateLabel(e.examDate)} · {examRecordedNet(e).toLocaleString('tr-TR')} net</span></div>
+   <span className="text-sm text-slate-600">{dateLabel(e.examDate)}{net!==null&&' · '+net.toLocaleString('tr-TR')+' net'}</span></div>
    <ExamScoreTable type={e.examType} scores={e.scores}/>
-  </article>)}
+  </article>;})}
  </>}
  </main></>}
  {level&&showNotifications&&<SchoolNotificationsDialog level={level} model={notifications} onClose={()=>setShowNotifications(false)}/>}
