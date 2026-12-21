@@ -9,9 +9,11 @@ Son değerlendirme 21 Aralık 2026. Bir konuyu kapatırken tarihi, ortamı, kan�
 | Sınav testleri | examResultsRepository.test.ts içinde değişiklik öncesi ve sonrası 19 hata. Supabase taklidinde productionSchoolPortalEnabled eksik. | Eksik taklidi ve bağımsız liste beklentilerini incele, testleri yeniden çalıştır. | 029 |
 | Satır güvenliği | Bazı tablolarda RLS etkin ve istemci politikası yok. Bu durum yalnızca sunucudan erişilen tablolarda amaçlanmış olabilir. | Tablo bazında beklenen erişimi doğrula. Uyarı kaldırmak için genel erişim açma. | 007–008 |
 | Öğrenci SQL senaryosu | Yerel student-portal.sql provasında 3–4 ve 4–5 sayfaları çakıştı (LGS_PAGE_OVERLAP). İkinci giriş yalnızca 5. sayfayla yinelenince test şemasına uyarlanan yerel provada gecikme bildirimi sayısı beklentisi karşılanmadı. | Kayıt ve bildirim davranışını eksiksiz sentetik şemada incele. Uygulama hatası olduğu doğrulanmadı. | 030 |
-| Geri yükleme | Testte 53 tablonun satırları doğrulandı. CLI erişimi 403 verdi. Vercel hassas önizleme değişkenleri yerelde kullanılamadı. Özel PDF içeriği yedeklenemedi. Canlı geri yükleme kanıtı yok. | Yetkili test erişimiyle PDF içeriğini bağımsız geri yükle, boyut ve SHA-256 değerini karşılaştır. | 011 |
+| Canlı geri yükleme | 011 yalnızca test verilerini kapsadı. Canlı ortamda geri yükleme doğrulanmadı. | Onaylı bir canlı yayın öncesinde yedek ve kurtarma durumunu ayrıca değerlendir. | [Yayın prosedürü](DEPLOYMENT.md) |
 
 ## Kapanan konular
+
+- **011 · Test verisi ve PDF kurtarma** · 21 Aralık 2026. CLI erişimi 403 verdiği için kullanıcı PDF dosyasını kendisi indirip yerel doğrulama aracını çalıştırdı. Başarı bildirimiyle dosya kontrolü kapandı. Otomatik Storage erişimi doğrulanmadı. [Prova](DATABASE_CHANGES.md)
 
 - **006 · Geçiş öncesi kayıtların görünümü** · 21 Aralık 2026, canlı ortam. Kullanıcı kabulü ve salt okunur sorgular öğrenci durumlarını doğruladı. Dört pasif öğrencinin açık sınıf üyeliği bulunuyor. Hesapları pasif, kademe erişimleri kapalı ve aktif öğrenci listesinde görünmüyorlar. Üyelikler değiştirilmedi. [Kontrol sonuçları](CHANGELOG.md)
 

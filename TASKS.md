@@ -29,8 +29,8 @@ Canlıdaki gerçek hesap kontrollerinde kullanıcı kendisi oturum açar. Onayla
   - 21 Aralık 2026 · Test projesinde 13 iptal edilmiş oturum reddedildi. Çıkış, süre sınırı, tekrar kullanım ve kademe yetkisi iptali [yalıtılmış senaryoda](tests/sql/teacher-school-access/session-revocation.sql) doğrulandı.
 - [x] **010** · Veritabanı ve dosya depolaması için yedek kapsamını, maliyeti ve saklama yöntemini belirle.
   - 21 Aralık 2026 · Veritabanı ve özel dosyalar için [yedekleme planı](CHANGELOG.md) hazırlandı. Otomasyon etkinleştirilmedi.
-- [ ] **011** · Yalıtılmış ortamda geri yüklemeyi doğrula. Kurtarma adımlarını, veri karşılaştırmasını ve geri dönüş sınırlarını kaydet.
-  - 21 Aralık 2026 · Şifreli test verisi yedeğinde 53 tablo, 2.038 satır ve 256 anahtar kısıtı doğrulandı. Özel PDF içeriğine yetkili erişim ve dosya geri yükleme provası bekleniyor. [Kapsam](DATABASE_CHANGES.md)
+- [x] **011** · Yalıtılmış ortamda geri yüklemeyi doğrula. Kurtarma adımlarını, veri karşılaştırmasını ve geri dönüş sınırlarını kaydet.
+  - 21 Aralık 2026 · Şifreli test yedeğinden 53 tablo, 2.038 satır ve 256 anahtar kısıtı doğrulandı. Kullanıcı PDF-Dogrula.cmd ile 91.316 baytlık dosyanın geri yükleme kontrolünün geçtiğini bildirdi. [Kapsam](DATABASE_CHANGES.md)
 
 ## Aşama 3 – Modül eksikleri
 

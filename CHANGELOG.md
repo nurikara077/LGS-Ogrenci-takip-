@@ -2,10 +2,10 @@
 
 Yeni kayıtları en üste ekle. Tarihi, görev numarasını, ortamı, kullanıcıya etkisini, doğrulamayı ve varsa bilinen commit bağlantısını yaz. Dağıtımı ayrıca doğruladıysan yayın durumunu kaydet.
 
-## 21 Aralık 2026 – 011 · Yalıtılmış veri kurtarma provası kısmen tamamlandı
+## 21 Aralık 2026 – 011 · Test verileri ve PDF için yalıtılmış geri yükleme tamamlandı
 
 - Test projesi yalnızca okundu. Şifreli yerel kopyadan boş PGlite ortamında 2.038 satır yeniden oluşturuldu. Kaynak ve kurtarılan veri içerikleri, 50 birincil anahtar, 51 benzersizlik kısıtı ve 155 yabancı anahtar doğrulandı. [Kapsam ve sınırlar](DATABASE_CHANGES.md)
-- Özel PDF dosyası kurtarılamadı. Otomatik yedekleme, ücretli hizmet, uzak veritabanı değişikliği ve canlı erişim yok. Yedekler ve anahtarlar depoya eklenmedi.
+- Kullanıcı PDF-Dogrula.cmd sonucunun başarılı olduğunu bildirdi. Şifreli kopyadan geri açılan PDF için 91.316 bayt, SHA-256 ve birebir içerik karşılaştırması bu bildirime dayanıyor. Otomatik yedekleme, ücretli hizmet, uzak veritabanı değişikliği ve canlı erişim yok. Yedekler ve anahtarlar depoya eklenmedi.
 
 ## 21 Aralık 2026 – 010 · Yedekleme planı
 
