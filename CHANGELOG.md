@@ -4,6 +4,7 @@ Yeni kayıtları en üste ekle. Tarihi, görev numarasını, ortamı, kullanıc�
 
 ## 22 Aralık 2026 – 032 · Panel geri bildirimleri
 
+- [be6528b](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/be6528b2b5f80fd0588d1d35c750f7d3bd4351fa) test dağıtımı READY. Sabit test adresinin dalı ve dağıtım kimliği eşleşti. Ana sayfa, `/api/health` ve `/api/db-health` HTTP 200. Test veritabanında yalnızca bağlantı okuması yapıldı. Doğrudan dal güncellemesi için GitHub Actions çalışması yok. Canlıya erişilmedi.
 - Üç panelde ilk erişim sırasında HTTP 403 ile servis hataları ayrıldı. Yöneticiye yetki bulunmadığı, öğrenciye etkin profil bulunmadığı yalnızca başarılı boş listede gösteriliyor. Yeniden deneme önceki hatayı temizliyor.
 - Rapor başlığı yönetici ve öğretmen rolüne göre değişiyor. Öğretmen aramasında eşleşme ve toplam ayrı. Arama ilk 500 öğrenciyle sınırlıysa bu sınır belirtiliyor. Üç ödev sayacında yükleme, özet hatası ve gerçek sıfır değerleri ayrıldı.
 - [Tarayıcı testi](src/tests/panel-feedback.browser.test.ts) 390 × 844 boyutunda sentetik 503 → 403 → 200 yanıtları, boş liste, iki rapor başlığı, bir ve sıfır eşleşme, arama temizleme, eksik özet ve sıfır sayaçlarla geçti. 56 diğer hedefli test, TypeScript ve derleme başarılı. Vite 500 kB üzerindeki paketler için uyarı verdi. Gerçek hesap kullanılmadı. API yetki kuralları ve veritabanı değişmedi.
