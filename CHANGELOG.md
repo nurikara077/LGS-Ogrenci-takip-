@@ -2,6 +2,13 @@
 
 Yeni kayıtları en üste ekle. Tarihi, görev numarasını, ortamı, kullanıcıya etkisini, doğrulamayı ve varsa bilinen commit bağlantısını yaz. Dağıtımı ayrıca doğruladıysan yayın durumunu kaydet.
 
+## 21 Aralık 2026 – 019 · Toplu Excel kontrolü kısmen geçti
+
+- Sabit test adresi [15b5525](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/15b5525ee1d3d0dac6836a5f44631eccf3c0e849) READY. 9 dosyada 129 test geçti. Ortaokulda öğrenci adayları, altı ders çifti, eksik sütun ve tekrarlı satırlar kontrol edildi.
+- TYT, AYT ve YDT için ikişer öğrencili sentetik XLSX dosyaları ayrıştırıldı. Bellekteki PGlite denemesinde lise grubuna aynı isim ve numaralı ortaokul öğrencisi eklenince tüm işlem reddedildi. Aynı isteğin tekrarı yeni kayıt üretmedi. Yeni işlem kimliğiyle aynı sınav engellendi. Başlık değiştirildiğinde aynı içerik üç türde de yeniden kaydedildi.
+- Ortak içe aktarım tetikleyicisinin yerel provasında aynı içerik ve ters satır sırası engellendi. Farklı kademe kabul edildi. İçerik özeti olmayan eski kayıt örneğinin tekrarı bu kontrolden geçti. Bu bulgu başka kontrollerin her dosyayı kabul edeceği anlamına gelmez.
+- Test Supabase salt okunur kontrolünde önce ve sonra yedi içe aktarma vardı. İki özet yeniden hesaplamayla eşleşti, beş eski kayıtta özet yoktu. YKS sonuç ve işlem makbuzu sayıları sıfır kaldı. Gerçek kullanıcı oturumuyla yükleme yapılmadı. Kod ve SQL değişmedi. 043 açıldı.
+
 ## 21 Aralık 2026 – 018 · TYT, AYT ve YDT son kabulü geçti
 
 - Sabit test adresi [f04e918](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/f04e918c9b9bbbddd8ab41eee2fcc9813a3650bd) ile eşleşti. Vercel READY, ana sayfa ve iki sağlık kontrolü HTTP 200. Sekiz dosyada 50 test geçti.

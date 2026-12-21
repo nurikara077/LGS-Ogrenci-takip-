@@ -46,6 +46,7 @@ Aşağıdaki maddeler mevcut işlevlerde eksik kontrolü içindir. Önce geçerl
 - [x] **018** · TYT, AYT ve YDT sınavlarında bölümler, soru sınırları ve puan hesapları tutarlı olmalı.
   - 21 Aralık 2026 · f04e918 üzerinde dokuz bölüm, netler ve beş belge puanı son kabulü geçti. [Kanıt](CHANGELOG.md)
 - [ ] **019** · Toplu Excel yükleme. Kademe bazlı öğrenci ve ders eşleştirmesi ile mükerrer yükleme korumasını kontrol et.
+  - 21 Aralık 2026 · Eşleştirme kontrolleri geçti. [Mükerrer yükleme bulguları](CHANGELOG.md) nedeniyle 043 sonrası tekrar kontrol edilecek.
 - [ ] **020** · Sınıf ve kurum sıralamalarını eşit puanlar dahil doğrula. Örnek sıra `1, 2, 2, 4`.
 - [ ] **021** · Gelişim grafikleri ve raporlar. Önceki geçerli sınav karşılaştırması ve sınıf analizi aynı kayıtları kullanmalı.
 - [ ] **022** · Bildirim ve duyurular yalnızca yetkili hedef kitlede görünmeli.
@@ -79,5 +80,7 @@ Aşağıdaki maddeler mevcut işlevlerde eksik kontrolü içindir. Önce geçerl
 - [x] **041** · Canlı uygulama verileri ve tek PDF şifreli yedeklendi. Yerel geri yükleme, beş geçiş ve işlem geri alma provası geçti. [Kanıt](DATABASE_CHANGES.md).
 
 - [x] **042** · YKS raporunda beş belge puanı doğrulandı. Geçerli puanlar ve netler korundu. [Kontroller](CHANGELOG.md)
+
+- [ ] **043** · YKS’de farklı başlıkla aynı içeriğin, ortak sınavlarda içerik özeti olmayan eski kayıtların tekrar yüklenmesini ele al. Farklı sınavları ve kademeleri ayır, mevcut kayıtları koru.
 
 Yeni işlere sıradaki boş numarayı ver. Tamamlanan görevleri yeniden numaralandırma.
