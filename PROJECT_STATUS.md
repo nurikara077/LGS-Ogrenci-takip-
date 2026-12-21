@@ -5,7 +5,7 @@
 | Ortam | Yayın kaynağı | Son doğrulama |
 | --- | --- | --- |
 | [Canlı](https://lgs-ogrenci-takip.vercel.app) | `main` | `8fc74e7` · Ana sayfa ve iki sağlık uç noktası HTTP 200 |
-| [Test](https://lgs-ogrenci-takip-staging.vercel.app) | `staging` | `32af9dc` · 21 Aralık 2026 · 020 kapsamında kademe ayrımı doğrulandı. Ana sayfa ve iki sağlık kontrolü HTTP 200. |
+| [Test](https://lgs-ogrenci-takip-staging.vercel.app) | `staging` | `5d62cc6` · 21 Aralık 2026 · 020 sıralama son kabulü geçti. Ana sayfa ve iki sağlık kontrolü HTTP 200. |
 
 Bu tablo son doğrulama anını gösterir. Belge commitleri dalın son kimliğini değiştirebilir. Yeni oturumda GitHub dalını ve yayındaki sürümü ayrı kontrol et. Test ve canlı veritabanları ayrıdır.
 
@@ -73,7 +73,9 @@ Bu tablo son doğrulama anını gösterir. Belge commitleri dalın son kimliğin
 
 **044 · 21 Aralık 2026** · [Net ve belge puanı](CHANGELOG.md) için ayrı sıralamalar hazırlandı. Sınıf ve kurum kapsamında eşit puanlar farklı netlerle aynı sırayı aldı.
 
-**Önerilen sıradaki iş** · [020 – Sınıf ve kurum sıralamaları son kabulü](TASKS.md).
+**020 · 21 Aralık 2026** · [Son kabul](CHANGELOG.md) geçti. Sınıf ve kurum filtreleri, kademe ayrımı ve bağımsız puan ve net sıralamaları doğrulandı. 13 tablonun özetleri korundu.
+
+**Önerilen sıradaki iş** · [021 – Gelişim grafikleri ve raporlar](TASKS.md). Önceki geçerli sınav karşılaştırmasını ve sınıf analizini kontrol et.
 
 ## Oturum devri
 

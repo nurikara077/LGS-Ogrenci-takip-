@@ -47,8 +47,8 @@ Aşağıdaki maddeler mevcut işlevlerde eksik kontrolü içindir. Önce geçerl
   - 21 Aralık 2026 · f04e918 üzerinde dokuz bölüm, netler ve beş belge puanı son kabulü geçti. [Kanıt](CHANGELOG.md)
 - [x] **019** · Toplu Excel yükleme. Kademe bazlı öğrenci ve ders eşleştirmesi ile mükerrer yükleme korumasını kontrol et.
   - 21 Aralık 2026 · [Son kabul](CHANGELOG.md) 7a05f81 üzerinde geçti. Öğrenci, ders ve tekrar yükleme kontrolleri doğrulandı.
-- [ ] **020** · Sınıf ve kurum sıralamalarını eşit puanlar dahil doğrula. Örnek sıra `1, 2, 2, 4`.
-  - 21 Aralık 2026 · [Net sıralaması ve kademe ayrımı geçti](CHANGELOG.md). 044 ile belge puanı ayrıldı. Son kabul bekleniyor.
+- [x] **020** · Sınıf ve kurum sıralamalarını eşit puanlar dahil doğrula. Örnek sıra `1, 2, 2, 4`.
+  - 21 Aralık 2026 · [Son kabul](CHANGELOG.md) 5d62cc6 üzerinde geçti. Sınıf ve kurumda eşit puan ve eşit net ayrı ayrı 1, 2, 2, 4 sonucunu verdi.
 - [ ] **021** · Gelişim grafikleri ve raporlar. Önceki geçerli sınav karşılaştırması ve sınıf analizi aynı kayıtları kullanmalı.
 - [ ] **022** · Bildirim ve duyurular yalnızca yetkili hedef kitlede görünmeli.
 

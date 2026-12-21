@@ -2,6 +2,13 @@
 
 Yeni kayıtları en üste ekle. Tarihi, görev numarasını, ortamı, kullanıcıya etkisini, doğrulamayı ve varsa bilinen commit bağlantısını yaz. Dağıtımı ayrıca doğruladıysan yayın durumunu kaydet.
 
+## 21 Aralık 2026 – 020 · Sınıf ve kurum sıralamaları son kabulü geçti
+
+- [5d62cc6](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/5d62cc66df753ede5f7f56a00f61302936f162f7) sabit test adresinde READY. Ana sayfa ve iki sağlık kontrolü HTTP 200. Dokuz dosyada 106 otomatik test geçti.
+- Test Supabase projesinde iki geçici işlemde aynı adlı A ve B şubeleri iki kademede sınandı. LGS, TYT, AYT ve YDT için kurum ve sınıf sorguları doğru öğrencileri döndürdü. Yanlış kademe istekleri reddedildi. İki işlem de geri alındı. 13 tablonun satır sayıları ve SHA-256 özetleri değişmedi.
+- Yalıtılmış Chrome’da staging rapor bileşeni test sorgularından alınan sentetik sonuçlarla çalıştırıldı. Yönetici ve öğretmen görünümlerinde kurum → A → B → kurum geçişleri ile net, LGS, TYT, SAY, EA, SÖZ ve DİL düğmeleri sınandı. Gerçek hesapla giriş yapılmadı.
+- 480, 460, 460, 440 puanları farklı netlerle 1, 2, 2, 4 verdi. Farklı puanlarla 16, 13, 13, 10 net aynı sıra düzenini verdi. Puanı eksik beşinci öğrenci yalnız net listesinde kaldı. Uygulama kodu ve şema değişmedi.
+
 ## 21 Aralık 2026 – 044 · Net ve belge puanı sıralamaları
 
 - [3954bfa](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/3954bfa9f18c52c9253204985edf1c644555bc02) tabanlı staging raporlarında yönetici ve öğretmen filtrelenmiş denemede net veya belge puanı sırasını seçebilir. LGS, TYT, SAY, EA, SÖZ ve DİL bağımsız sıralanır. Excel ve yazdırma için ayrı tablolar hazırlanır. Öğrenci sonuç kartındaki mevcut sıralamalar net olarak etiketlendi.
