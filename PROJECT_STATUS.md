@@ -5,7 +5,7 @@
 | Ortam | Yayın kaynağı | Son doğrulama |
 | --- | --- | --- |
 | [Canlı](https://lgs-ogrenci-takip.vercel.app) | `main` | `8fc74e7` · Ana sayfa ve iki sağlık uç noktası HTTP 200 |
-| [Test](https://lgs-ogrenci-takip-staging.vercel.app) | `staging` | `7a05f81` · 21 Aralık 2026 · 019 Excel son kabulü geçti. Ana sayfa ve iki sağlık kontrolü HTTP 200. |
+| [Test](https://lgs-ogrenci-takip-staging.vercel.app) | `staging` | `32af9dc` · 21 Aralık 2026 · 020 kapsamında kademe ayrımı doğrulandı. Ana sayfa ve iki sağlık kontrolü HTTP 200. |
 
 Bu tablo son doğrulama anını gösterir. Belge commitleri dalın son kimliğini değiştirebilir. Yeni oturumda GitHub dalını ve yayındaki sürümü ayrı kontrol et. Test ve canlı veritabanları ayrıdır.
 
@@ -71,7 +71,9 @@ Bu tablo son doğrulama anını gösterir. Belge commitleri dalın son kimliğin
 
 **019 · 21 Aralık 2026** · [Son kabul](CHANGELOG.md) geçti. Sentetik Excel ve SQL kontrollerinden sonra 11 tablonun sayıları ve içerik özetleri aynı kaldı.
 
-**Önerilen sıradaki iş** · [020 – Sınıf ve kurum sıralamaları](TASKS.md). Eşit puanlarda 1, 2, 2, 4 sırasını kontrol et.
+**020 · 21 Aralık 2026** · [Net sıralaması](CHANGELOG.md) geçti. Eşit belge puanları farklı netlerde aynı sırayı paylaşmadığı için son kabul açık.
+
+**Önerilen sıradaki iş** · [044 – Belge puanına göre sıralama](TASKS.md).
 
 ## Oturum devri
 

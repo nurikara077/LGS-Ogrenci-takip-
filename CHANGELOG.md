@@ -2,6 +2,13 @@
 
 Yeni kayıtları en üste ekle. Tarihi, görev numarasını, ortamı, kullanıcıya etkisini, doğrulamayı ve varsa bilinen commit bağlantısını yaz. Dağıtımı ayrıca doğruladıysan yayın durumunu kaydet.
 
+## 21 Aralık 2026 – 020 · Sınıf ve kurum sıralamaları kısmen geçti
+
+- [32af9dc](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/32af9dc0ce9023d8e54816424248a1ea3ca98763) sabit test adresinde READY. Ana sayfa ve iki sağlık kontrolü HTTP 200. Dokuz dosyada 98 otomatik test geçti.
+- Test Supabase projesinde geçici kurum, iki kademe, her kademede A ve B sınıfları oluşturuldu. LGS, TYT, AYT ve YDT için sınıf ve kurum sorguları sırasıyla 4, 1 ve 5 doğru katılımcıyı döndürdü. Dört yanlış kademe isteği reddedildi. İşlem geri alındı. 12 tabloda satır sayıları ve SHA-256 özetleri aynı kaldı.
+- Sentetik rapor verileri staging koduyla yerel olarak işlendi. 16, 13, 13, 10 net sınıfta ve iki sınıflı dört kişilik kurum örneğinde 1, 2, 2, 4 sırasını verdi. Beşinci katılımcı 7 netle 5. oldu. [Rapor](src/components/common/SchoolExamReport.tsx) belge puanını gösteriyor ancak [sıralama](src/utils/schoolExamAnalytics.ts) toplam nete göre yapılıyor. 480, 460, 460, 440 puanlarında ortadaki iki net 14 ve 13 olduğunda 2. ve 3. sıralar ayrıldı. Tersine 460 ve 450 puan aynı nette aynı sırayı aldı. AYT örneğinde SAY kullanıldı.
+- Belge puanı kabul ölçütü açık. 044 kaydedildi. Oturumlu tarayıcı kontrolü yapılmadı. Uygulama ve veritabanı şeması değişmedi.
+
 ## 21 Aralık 2026 – 019 · Toplu Excel son kabulü geçti
 
 - Sabit test adresi [7a05f81](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/7a05f81e85935c3b863e172b523d323f9872468d) ile eşleşti. Vercel READY, ana sayfa ve iki sağlık kontrolü HTTP 200. Dokuz dosyada 129 test geçti.

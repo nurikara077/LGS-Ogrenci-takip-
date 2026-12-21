@@ -4,6 +4,7 @@ Son değerlendirme 21 Aralık 2026. Bir konuyu kapatırken tarihi, ortamı, kan�
 
 | Konu | Son gözlem | Kapanış ölçütü | Görev |
 | --- | --- | --- | --- |
+| Belge puanı sıralaması · Açık | 21 Aralık 2026 · 32af9dc üzerinde LGS, TYT, AYT ve YDT raporları nete göre sıralıyor. 460 puanlı iki öğrenci 14 ve 13 nette farklı sıra aldı. | Sınıf ve kurumda belge puanı eşitliği netlerden bağımsız doğrulanmalı. [Kanıt](CHANGELOG.md) | 020 / 044 |
 | Excel tekrar yükleme · Kapandı | 21 Aralık 2026 · Test geçişi 20261221194014 ile eski ortaokul içeriği ve farklı başlıklı aynı YKS grubu reddedildi. | [Geri alınan SQL testi](tests/sql/staging-duplicate-exam-batches.sql) geçti. 019 son kabulü 7a05f81 üzerinde 21 Aralık 2026 tarihinde geçti. | 043 |
 | YKS belge puanı · Kapandı | 21 Aralık 2026 · f04e918 üzerinde 018 son kabulünde hatalı puan gizlendi, geçerli puanlar ve netler korundu. | [Beş türde sınır ve iki aşamalı okuma testleri](CHANGELOG.md) geçti. | 042 |
 | Storage yedeği · Kapandı | 21 Aralık 2026 · CLI erişimi hâlâ sınırlı. Panelden indirilen PDF yedeklendi. | [Yerel geri yükleme](DATABASE_CHANGES.md) sırasında nesne yolu, sınav bağlantısı, boyut, ETag ve SHA-256 doğrulandı. | 041 |
