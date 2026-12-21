@@ -5,7 +5,7 @@
 | Ortam | Yayın kaynağı | Son doğrulama |
 | --- | --- | --- |
 | [Canlı](https://lgs-ogrenci-takip.vercel.app) | `main` | `8fc74e7` · Ana sayfa ve iki sağlık uç noktası HTTP 200 |
-| [Test](https://lgs-ogrenci-takip-staging.vercel.app) | `staging` | `14daaa5` · 21 Aralık 2026 · 046 performans iyileştirmeleri doğrulandı. Ana sayfa ve iki sağlık kontrolü HTTP 200. |
+| [Test](https://lgs-ogrenci-takip-staging.vercel.app) | `staging` | `9ca6e63` · 21 Aralık 2026 · 026 için sabit test adresi doğrulandı. Ana sayfa ve iki sağlık kontrolü HTTP 200. |
 
 Bu tablo son doğrulama anını gösterir. Belge commitleri dalın son kimliğini değiştirebilir. Yeni oturumda GitHub dalını ve yayındaki sürümü ayrı kontrol et. Test ve canlı veritabanları ayrıdır.
 
@@ -87,7 +87,9 @@ Bu tablo son doğrulama anını gösterir. Belge commitleri dalın son kimliğin
 
 **046 · 21 Aralık 2026** · [025 karşılaştırması](docs/performans-046.md) tamamlandı. Testte ilk JS ve CSS yükü yaklaşık %48 azaldı. Canlıya erişilmedi.
 
-**Önerilen sıradaki iş** · [026 – Telefon ve tablet kontrolleri](TASKS.md). Yayın öncesinde 027, 030, 032 ve 029 ile 040 arasındaki kayıt örtüşmesini değerlendir. [023 dal envanterindeki](docs/teknik-inceleme-023.md) farklı çalışmaları ayrıca kontrol et.
+**026 · 21 Aralık 2026** · [Üç rol ve iki ekran boyutunda sentetik kontroller](CHANGELOG.md) geçti. Gerçek cihaz ve gerçek oturum denenmedi. Uygulama ve veriler değişmedi.
+
+**Önerilen sıradaki iş** · [027 – Teknik belgelerin karşılaştırılması](TASKS.md). Yayın öncesinde 030, 032 ve 029 ile 040 arasındaki kayıt örtüşmesini değerlendir. [023 dal envanterindeki](docs/teknik-inceleme-023.md) farklı çalışmaları ayrıca kontrol et.
 
 ## Oturum devri
 

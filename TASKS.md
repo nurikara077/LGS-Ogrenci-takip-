@@ -60,7 +60,7 @@ Aşağıdaki maddeler mevcut işlevlerde eksik kontrolü içindir. Önce geçerl
   - 21 Aralık 2026 · [73 dalın envanteri, kod ve paket riskleri](docs/teknik-inceleme-023.md) kaydedildi. Silme yapılmadı.
 - [x] **024** · Sabit test adresini `staging` dalına bağla. 20 Aralık 2026 tarihinde `ca40f59` → `904f003` otomatik geçişi doğrulandı. Kullanıcı kapsamı test ortamıyla sınırladı. Canlı eşleşmesi sonraki onaylı yayında [yayın prosedürü](DEPLOYMENT.md) kapsamında kontrol edilecek.
 - [x] **025** · 21 Aralık 2026 · [Üç panelin başlangıç ölçümleri](docs/performans-025.md) kaydedildi. Sonraki ölçüm 046 kapsamında.
-- [ ] **026** · Telefon ve tablette giriş, menüler, tablolar, grafikler ve formları kontrol et.
+- [x] **026** · 21 Aralık 2026 · Üç panelde telefon ve tablet boyutlarında giriş, menü, tablo, grafik ve form kontrolleri geçti. [Sentetik kabul ve kapsam](CHANGELOG.md)
 - [ ] **027** · Eski teknik belgeleri son doğrulanmış davranışla karşılaştır. Tarihsel kayıtları koruyarak güncel belgelere yönlendir.
 
 - [x] **028** · Öğretmen panelinde sınıfa konu ödevi. Sınıf ve kitap seçildikten sonra kitaptaki konular görünsün. Önceden verilen konular seçilemesin ve yeni konunun yayımlanmış testleri birlikte atanabilsin.

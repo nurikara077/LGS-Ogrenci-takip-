@@ -2,6 +2,18 @@
 
 Yeni kayıtları en üste ekle. Tarihi, görev numarasını, ortamı, kullanıcıya etkisini, doğrulamayı ve varsa bilinen commit bağlantısını yaz. Dağıtımı ayrıca doğruladıysan yayın durumunu kaydet.
 
+## 21 Aralık 2026 – 026 · Telefon ve tablet kontrolleri
+
+[9ca6e63](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/9ca6e6379d9835d7bb63b4a7f7f8a39087c69258) sabit test adresinde READY. Ana sayfa, /api/health ve /api/db-health HTTP 200. Aynı commitin yerel Vite derlemesi Chrome dokunmatik emülasyonunda 390 × 844 ve 768 × 1024 dikey boyutlarda denendi. API ve oturum yanıtları sentetikti. Altı senaryoda boş giriş uyarısı, örnek hesapla giriş, ana menüden sınavlara geçiş, iki tarihli LGS grafiği, grafik verileri ve form alanlarına yazma geçti.
+
+| Rol | Form | Grafik genişliği telefon / tablet | En geniş tablonun yatay kaydırma mesafesi |
+| --- | --- | --- | --- |
+| Yönetici | Duyuru başlığı, mesaj ve alıcı önizlemesi | 300 / 670 px | 425 / 55 px |
+| Öğretmen | Bireysel ödev açıklaması | 332 / 702 px | 8 / 0 px |
+| Öğrenci | Kaynak çalışma notu | 324 / 686 px | 16 / 0 px |
+
+Tabloların kendi alanında yatay kaydırma sonuna ulaşıldı. Sayfa genişliği ekranı aşmadı. İlk denemede yönetici son sekmeye döndüğü ve öğretmen atama yanıtı eksik olduğu için form senaryoları bağımsız başlangıç ve tamamlanmış örnek yanıtlarla tekrarlandı. Son turda sayfa hatası gözlenmedi. Altı dosyada 47 otomatik test geçti. Fiziksel cihaz, Safari, gerçek hesap, gönderme ve kaydetme denenmedi. Uygulama kodu, ayarlar, veritabanı ve canlı ortam değiştirilmedi.
+
 ## 21 Aralık 2026 – 046 · Panel açılışı
 
 [14daaa5](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/14daaa5a0018ff21e5415124c44276af1c3f2814) staging test adresinde READY. Ana sayfa ve iki sağlık uç noktası HTTP 200. WebP logo, ekran bazlı yükleme ve alıcı kontrolünün ertelenmesiyle sentetik ilk görünüm medyanları yönetici için 441 → 345, öğretmen için 533 → 499, öğrenci için 594 → 508 ms oldu. [Ölçümler ve kapsam](docs/performans-046.md). TypeScript ve 48 test geçti. Test veritabanında yalnızca okuma yapıldı. Canlıya erişilmedi.
