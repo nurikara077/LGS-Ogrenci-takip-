@@ -34,7 +34,9 @@ Bu tablo son doğrulama anını gösterir. Belge commitleri dalın son kimliğin
 
 - 21 Aralık 2026 · 009 tamamlandı. Oturum iptal edildiğinde veya süre dolduğunda tekrar doğrulama reddedildi. Tek bir kademe izninin kaldırılması oturumu sonlandırmadan o kademeye erişimi engelledi. [Test kapsamı](CHANGELOG.md)
 
-**Sıradaki iş** · [010 – Yedekleme kapsamı](TASKS.md). Veritabanı ve yüklenmiş dosyalar için kapsamı, maliyeti ve saklama yöntemini belirle.
+- 21 Aralık 2026 · 010 tamamlandı. Test için ücretsiz, şifreli ve depo dışı yedek planlandı. Veritabanı ve Storage içerikleri ayrı kurtarılmalı. [Yedekleme planı](CHANGELOG.md)
+
+**Sıradaki iş** · [011 – Yalıtılmış geri yükleme](TASKS.md). Test veritabanı ve dosya kopyalarını ayrı bir ortamda karşılaştır.
 
 ## Oturum devri
 

@@ -9,7 +9,7 @@ Son değerlendirme 21 Aralık 2026. Bir konuyu kapatırken tarihi, ortamı, kan�
 | Sınav testleri | examResultsRepository.test.ts içinde değişiklik öncesi ve sonrası 19 hata. Supabase taklidinde productionSchoolPortalEnabled eksik. | Eksik taklidi ve bağımsız liste beklentilerini incele, testleri yeniden çalıştır. | 029 |
 | Satır güvenliği | Bazı tablolarda RLS etkin ve istemci politikası yok. Bu durum yalnızca sunucudan erişilen tablolarda amaçlanmış olabilir. | Tablo bazında beklenen erişimi doğrula. Uyarı kaldırmak için genel erişim açma. | 007–008 |
 | Öğrenci SQL senaryosu | Yerel student-portal.sql provasında 3–4 ve 4–5 sayfaları çakıştı (LGS_PAGE_OVERLAP). İkinci giriş yalnızca 5. sayfayla yinelenince test şemasına uyarlanan yerel provada gecikme bildirimi sayısı beklentisi karşılanmadı. | Kayıt ve bildirim davranışını eksiksiz sentetik şemada incele. Uygulama hatası olduğu doğrulanmadı. | 030 |
-| Geri yükleme | Son geçişte geri yüklenebilir yedek doğrulanmadı. | Veritabanı ve yüklenmiş dosyalar için kapsamın belgelenmesi ve yalıtılmış geri yükleme kanıtı | 010–011 |
+| Geri yükleme | 010 kapsamında yedekleme planı hazırlandı. Son canlı geçiş için geri yükleme doğrulanmadı. | Test veritabanı ve dosyaları için yalıtılmış kurtarma kanıtı | 011 |
 
 ## Kapanan konular
 

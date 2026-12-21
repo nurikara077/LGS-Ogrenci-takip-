@@ -27,7 +27,8 @@ Canlıdaki gerçek hesap kontrollerinde kullanıcı kendisi oturum açar. Onayla
   - 21 Aralık 2026 · Test projesinde salt okunur liste ve sahiplik kontrolleri geçti. İkinci kurum ve sınırlı kademe kontrolleri [yalıtılmış senaryoda](tests/sql/teacher-school-access/three-role-scope.sql) doğrulandı.
 - [x] **009** · Oturum sonlandırma, süre aşımı ve yetki iptalini test et. Geçersiz oturum yeniden açılamamalı.
   - 21 Aralık 2026 · Test projesinde 13 iptal edilmiş oturum reddedildi. Çıkış, süre sınırı, tekrar kullanım ve kademe yetkisi iptali [yalıtılmış senaryoda](tests/sql/teacher-school-access/session-revocation.sql) doğrulandı.
-- [ ] **010** · Veritabanı ve dosya depolaması için yedek kapsamını, maliyeti ve saklama yöntemini belirle.
+- [x] **010** · Veritabanı ve dosya depolaması için yedek kapsamını, maliyeti ve saklama yöntemini belirle.
+  - 21 Aralık 2026 · Veritabanı ve özel dosyalar için [yedekleme planı](CHANGELOG.md) hazırlandı. Otomasyon etkinleştirilmedi.
 - [ ] **011** · Yalıtılmış ortamda geri yüklemeyi doğrula. Kurtarma adımlarını, veri karşılaştırmasını ve geri dönüş sınırlarını kaydet.
 
 ## Aşama 3 – Modül eksikleri

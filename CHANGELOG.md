@@ -2,6 +2,13 @@
 
 Yeni kayıtları en üste ekle. Tarihi, görev numarasını, ortamı, kullanıcıya etkisini, doğrulamayı ve varsa bilinen commit bağlantısını yaz. Dağıtımı ayrıca doğruladıysan yayın durumunu kaydet.
 
+## 21 Aralık 2026 – 010 · Yedekleme planı
+
+- Free test ortamında ölçülen büyüklük 21 MB veritabanı ve 89 kB özel dosya. Uygulama şemaları, izinler, işlevler, veriler ve geçiş geçmişiyle birlikte Storage nesnelerini ayrı kopyala. Excel aktarımı fiziksel PDF gerektirmeyebilir. Dosya listesini gerçek nesnelerden çıkar.
+- Öneri olarak şifreli, erişimi kısıtlı depo dışı günlük veritabanı kopyalarını 14 gün, dosya kopyalarını 30 gün, haftalık tam kopyaları 8 hafta, aylıkları 12 ay ve yayın öncesi kopyaları 90 gün sakla. Kurumun saklama kararına göre ayarla. Bağımsız ikinci kopya, başarısızlık bildirimi ve aylık prova planla. Günlük düzende 24 saate kadar kayıp olabilir.
+- Mevcut yerel kapasiteyle ek hizmet bedeli olmadan prova yapılabilir. [Supabase fiyatları](https://supabase.com/pricing) incelemesinde Pro 25 USD/ay başlangıç ve 7 günlük veritabanı geçmişi, [PITR](https://supabase.com/docs/guides/platform/manage-your-usage/point-in-time-recovery) 7 gün için yaklaşık 100 USD/ay ek bedel. Aktarım ve depolama kotaları ayrıca değerlendirilir. Abonelik veya zamanlama etkinleştirilmedi.
+- [Kurtarma](https://supabase.com/docs/guides/platform/migrating-within-supabase/backup-restore) için boş, yalıtılmış hedefte roller, şema, veri ve dosyaları doğrula. Eski oturumları geçersiz kılmadan ve erişim sınırlarını kontrol etmeden uygulamaya bağlama. Canlı ortam kapsam dışı.
+
 ## 21 Aralık 2026 – 009 · Oturum ve yetki iptali
 
 - Test projesinde 266be7c sürümüyle salt okunur kontrol yapıldı. 15 kayıttan 13 iptal edilmiş oturum reddedildi. Süresi dolan 4 kayıt da bu gruptaydı. İki geçerli oturum kabul edildi. Oturum veya kullanıcı verisi değiştirilmedi. Canlıya bağlanılmadı.
