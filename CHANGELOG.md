@@ -2,6 +2,13 @@
 
 Yeni kayıtları en üste ekle. Tarihi, görev numarasını, ortamı, kullanıcıya etkisini, doğrulamayı ve varsa bilinen commit bağlantısını yaz. Dağıtımı ayrıca doğruladıysan yayın durumunu kaydet.
 
+## 21 Aralık 2026 – 016 · Haftalık plan son kabulü geçti
+
+- [25a188c](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/25a188ca8962bd41f6887588362580a6ca3abeb6) sabit test adresinde doğrulandı. Ana sayfa ve iki sağlık kontrolü HTTP 200. 81 hedefli test geçti.
+- Test veritabanında 10 profil için 9 Kasım 2026–3 Ocak 2027 arasında 80 haftalık yanıt kontrol edildi. 39 ödevde tarih, hedef, tamamlanma ve onay alanları eşleşti. 19 planlı, 18 tamamlanmış ve 2 geç tamamlanmış ödev vardı. Lisede görünür ödev yoktu.
+- Yayımlanan dosyalarla dış istekleri kapalı Chrome testinde iki kademede öğretmen ve öğrenci için sentetik yanıtlar kullanıldı. 21–27 Aralık ve 28 Aralık–3 Ocak gün gün karşılaştırıldı. 84–100 aralığı altı güne dağıldı. 12 soru ve 20 dakika toplam hedefi korundu. Pazar başlayan 31–39 aralığı pazartesi 34 ile devam etti. 30 Aralık teslim, 31 Aralık kontrol günüydü. İleri ve geri geçiş, yedi durum ve sıfır hedeflerin gizlenmesi geçti.
+- 13 tabloda 1.589 satırın içerik özetleri değişmedi. Gerçek hesapla teslim ve onay yapılmadı. Uygulama ve veritabanı değişmedi. Canlıya erişilmedi.
+
 ## 21 Aralık 2026 – 037 · Haftalık hedefler ve ödev durumları
 
 - [00a861e](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/00a861eb8ccd183eec85ecdb2161fa0293b1e5ec) sabit test adresinde READY. Ana sayfa, /api/health ve /api/db-health HTTP 200. Bu commit için GitHub Actions çalışması yok.
