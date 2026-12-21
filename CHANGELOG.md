@@ -2,6 +2,10 @@
 
 Yeni kayıtları en üste ekle. Tarihi, görev numarasını, ortamı, kullanıcıya etkisini, doğrulamayı ve varsa bilinen commit bağlantısını yaz. Dağıtımı ayrıca doğruladıysan yayın durumunu kaydet.
 
+## 22 Aralık 2026 – 049 · Altı değişikliğin birlikte provası
+
+[Yerel betik](database/reconcile/check-049.mjs) ile 028, 007, 034, 035, 036 ve 043 sırayla kaydedildi. [Ters yönde geri dönüş](docs/gecis-provasi-049.md) sonrası eklenen sınav verileri dahil mevcut alanlar korundu. Uygulama kodu ve uzak veritabanları değişmedi. Canlıya erişilmedi.
+
 ## 22 Aralık 2026 – 048 · 043 için salt okunur ön kontrol
 
 [Şema denetimi](database/reconcile/preflight-043.sql), [yerel test](database/reconcile/check-048.mjs) ve [sonuç kılavuzu](docs/sema-kontrolu-048.md) eklendi. 15 senaryo ve yerel portal şeması kontrolü geçti. Uygulama ve uzak veritabanları değişmedi. Canlıya erişilmedi.

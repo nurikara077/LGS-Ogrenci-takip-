@@ -101,7 +101,9 @@ Bu tablo son doğrulama anını gösterir. Belge commitleri dalın son kimliğin
 
 **048 · 22 Aralık 2026** · [043 ön kontrolü](docs/sema-kontrolu-048.md) hazırlandı. 15 sentetik senaryo ve yerel portal şeması kontrolü geçti. Uzak hedef doğrulaması açık.
 
-**Önerilen sonraki görev 049** · 028, 007, 034, 035, 036 ve 043 değişikliklerinin birlikte uygulanmasını ve geri dönüşünü yalıtılmış kopyada incele. 007 ve 043 için hedefe özgü farkları koru. Canlı erişim ve yayın ayrıca onay gerektirir.
+**049 · 22 Aralık 2026** · [Altı değişiklik ve geri dönüş](docs/gecis-provasi-049.md) bellekte doğrulandı. 50 tablonun ortak alanları ve yeni sınav kayıtları korundu. 043 özetleri geri dönüşten önce ayrıca korunmalı. Hedef uyumu doğrulanmadı.
+
+**Önerilen sonraki görev 050** · Veritabanı izinlerini ve güvenlik bulgularını depo kayıtları ve yalıtılmış ortamla sınırlandırarak değerlendir. Canlı erişim ve yayın ayrı onay gerektirir.
 
 ## Oturum devri
 

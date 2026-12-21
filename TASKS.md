@@ -97,4 +97,6 @@ Aşağıdaki maddeler mevcut işlevlerde eksik kontrolü içindir. Önce geçerl
 
 - [x] **048** · 22 Aralık 2026 · 043 için [salt okunur şema kontrolü ve sonuç kılavuzu](docs/sema-kontrolu-048.md) hazırlandı. Yerel testler geçti. Canlı uyumu henüz doğrulanmadı.
 
+- [x] **049** · 22 Aralık 2026 · [Altı SQL değişikliğinin birlikte uygulanması ve işlem sonrası geri dönüş](docs/gecis-provasi-049.md) sentetik kopyada geçti. Hedef şema uyumu açık.
+
 Yeni işlere sıradaki boş numarayı ver. Tamamlanan görevleri yeniden numaralandırma.
