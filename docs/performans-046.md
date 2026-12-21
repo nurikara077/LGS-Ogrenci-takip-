@@ -32,6 +32,10 @@
 | Öğrenci özeti, ortaokul | 31,468 | 30,200 |
 | Öğrenci özeti, lise | 15,087 | 14,616 |
 
+## Test yayını
+
+Vercel staging 14daaa5 READY. Sabit adreste yeni logo yolu ve derleme günlüğüyle eşleşen giriş JS dosyası doğrulandı. Ana sayfa ve iki sağlık kontrolü HTTP 200. Vercel derlemesinde ilk iki JavaScript ve iki CSS toplamı 1.866,72 → 971,93 kB, gzip tahmini 485,94 → 254,85 kB.
+
 ## Doğrulama
 
 Yönetici, öğretmen ve öğrenci için 18 açılış. Ayrıca sınav ekranlarına geçiş ayrı kontrol edildi. 9 dosyada 48 otomatik test geçti. Yeni Chrome testi tek kademe, çift kademe, erişim yokluğu, isteğe bağlı alıcı önizlemesi ve hedef değiştiğinde onayın kaldırılmasını kapsıyor. Gerçek duyuru gönderilmedi. Canlıya erişilmedi.

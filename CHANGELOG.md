@@ -2,6 +2,10 @@
 
 Yeni kayıtları en üste ekle. Tarihi, görev numarasını, ortamı, kullanıcıya etkisini, doğrulamayı ve varsa bilinen commit bağlantısını yaz. Dağıtımı ayrıca doğruladıysan yayın durumunu kaydet.
 
+## 21 Aralık 2026 – 046 · Panel açılışı
+
+[14daaa5](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/14daaa5a0018ff21e5415124c44276af1c3f2814) staging test adresinde READY. Ana sayfa ve iki sağlık uç noktası HTTP 200. WebP logo, ekran bazlı yükleme ve alıcı kontrolünün ertelenmesiyle sentetik ilk görünüm medyanları yönetici için 441 → 345, öğretmen için 533 → 499, öğrenci için 594 → 508 ms oldu. [Ölçümler ve kapsam](docs/performans-046.md). TypeScript ve 48 test geçti. Test veritabanında yalnızca okuma yapıldı. Canlıya erişilmedi.
+
 ## 21 Aralık 2026 – 025 · Performans incelemesi
 
 Staging cf8e31a üzerinde [18 sentetik açılış, sekiz sorgu senaryosu ve paket ölçümleri](docs/performans-025.md) kaydedildi. Test yayını ve iki sağlık kontrolü HTTP 200. Başarılı açılışta aynı kapsamlı API tekrarı görülmedi. Yalnızca belgeler güncellendi. Canlıya erişilmedi.

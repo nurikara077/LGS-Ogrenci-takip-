@@ -91,6 +91,6 @@ Aşağıdaki maddeler mevcut işlevlerde eksik kontrolü içindir. Önce geçerl
 
 - [x] **045** · LGS karnesi önceki geçerli sınavı grafikle aynı filtreli listeden seçiyor. [Doğrulama](CHANGELOG.md)
 
-- [ ] **046** · Onay sonrası logo, ortak paket ve duyuru sorgularını iyileştir. [025 ölçütleriyle](docs/performans-025.md) tekrar karşılaştır ve yetkileri doğrula.
+- [x] **046** · 21 Aralık 2026 · Logo ve ilk paket küçültüldü. Duyuru alıcıları istek üzerine doğrulanıyor. [025 ile karşılaştırma ve yetki testleri](docs/performans-046.md).
 
 Yeni işlere sıradaki boş numarayı ver. Tamamlanan görevleri yeniden numaralandırma.
