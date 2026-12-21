@@ -30,7 +30,7 @@ Bu tablo son doğrulama anını gösterir. Belge commitleri dalın son kimliğin
 
 - 21 Aralık 2026 · 007 kapsamında test projesinde dört sınav işlevinin arama yolu sabitlendi. Güvenlik danışmanında uyarı kalmadı. Canlı kapsam dışındaydı. 19 yerel test hatası 040 ile düzeltildi ve 029 kapatıldı. [SQL kaydı](DATABASE_CHANGES.md)
 
-- 21 Aralık 2026 · Görev 008 tamamlandı. Test veritabanında üç rolün sonuçları kapsamla eşleşti. İkinci kurum ve yetkisiz kademe kontrolleri sentetik verilerle geçti. Geniş öğrenci senaryosu ayrıca 030 kapsamında izleniyor. [Sonuçlar](CHANGELOG.md)
+- 21 Aralık 2026 · Görev 008 tamamlandı. Test veritabanında üç rolün sonuçları kapsamla eşleşti. İkinci kurum ve yetkisiz kademe kontrolleri sentetik verilerle geçti. Geniş öğrenci senaryosu 030 ile doğrulandı. [Sonuçlar](CHANGELOG.md)
 
 - 21 Aralık 2026 · 009 tamamlandı. Oturum iptal edildiğinde veya süre dolduğunda tekrar doğrulama reddedildi. Tek bir kademe izninin kaldırılması oturumu sonlandırmadan o kademeye erişimi engelledi. [Test kapsamı](CHANGELOG.md)
 
@@ -53,7 +53,7 @@ Bu tablo son doğrulama anını gösterir. Belge commitleri dalın son kimliğin
 
 - 21 Aralık 2026 · [014 son kabulü](CHANGELOG.md) tamamlandı. 34 sayaç ve 8.342 sayfa kontrolünde fark yok.
 
-- 21 Aralık 2026 · [015 tamamlandı](CHANGELOG.md). 39 görünür ödev eşleşti. İki kademede yalıtılmış teslim ve öğretmen onayı kontrolleri geçti. Test dosyası uyumu 030 kapsamında.
+- 21 Aralık 2026 · [015 tamamlandı](CHANGELOG.md). 39 görünür ödev eşleşti. İki kademede yalıtılmış teslim ve öğretmen onayı kontrolleri geçti. Test dosyası uyumu 030 ile doğrulandı.
 
 - 21 Aralık 2026 · [016 son kabulü](CHANGELOG.md) geçti. 036 ve 037 birlikte iki panelde doğrulandı.
 
@@ -93,7 +93,9 @@ Bu tablo son doğrulama anını gösterir. Belge commitleri dalın son kimliğin
 
 **029 · 21 Aralık 2026** · [040 sonuçlarının geçerliliği](CHANGELOG.md) doğrulandı. Sınav deposundaki 19 hata için ek düzeltme gerekmedi.
 
-**Önerilen sıradaki iş** · [030 – Yalıtılmış öğrenci portalı ve ödev testleri](TASKS.md). Çakışan sayfa aralıklarını ve gecikme bildirimini sentetik şemada incele. Yayın öncesinde 032 ve [023 dal envanterindeki](docs/teknik-inceleme-023.md) farklı çalışmaları ayrıca kontrol et.
+**030 · 21 Aralık 2026** · [Öğrenci ve paket SQL senaryoları](CHANGELOG.md) iki kademede geçti. Değişiklik yalnızca test ve belgelerde.
+
+**Önerilen sıradaki iş** · [032 – Panel hata mesajları ve sayaçlar](TASKS.md). Yetki ve servis hatalarını, yönetici rapor başlığını ve öğretmen sayaçlarını incele. Yayın öncesinde [023 dal envanterindeki](docs/teknik-inceleme-023.md) farklı çalışmaları ayrıca kontrol et.
 
 ## Oturum devri
 

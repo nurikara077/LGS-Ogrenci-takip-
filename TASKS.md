@@ -39,7 +39,7 @@ Aşağıdaki maddeler mevcut işlevlerde eksik kontrolü içindir. Önce geçerl
 - [x] **012** · Üç panelin menüleri, temel işlevleri ve hata durumları. Rol bazlı eksikleri listele. 21 Aralık 2026 · [Sentetik test sonuçları ve kapsam](CHANGELOG.md). Haftalık plan bulgusu 016 ile kapandı. Diğer bulgu için 032 kapsamına bak.
 - [x] **013** · Sınıf, ders, öğrenci profili ve öğretmen atamaları. Kademe ve şube filtrelerini doğrula. 21 Aralık 2026 · [İnceleme sonuçları](CHANGELOG.md). Şube değişiminde açık kalan öğrenci formu 033 kapsamında.
 - [x] **014** · Kaynak, kitap, sayfa ve test takibi. Kısmi ilerleme, mükerrer kayıt engeli ve öğrenci bazlı renkler tutarlı olmalı.
-  - 21 Aralık 2026 · [Test incelemesi](CHANGELOG.md) yapıldı. Sayaçlar 034 ile eşitlendi. 035 ile renkler eklendi. [Son kabul](CHANGELOG.md) geçti. SQL senaryosu 030 kapsamında.
+  - 21 Aralık 2026 · [Test incelemesi](CHANGELOG.md) yapıldı. Sayaçlar 034 ile eşitlendi. 035 ile renkler eklendi. [Son kabul](CHANGELOG.md) geçti. SQL senaryosu 030 ile doğrulandı.
 - [x] **015** · Bireysel ve toplu ödev oluşturma, teslim, öğretmen onayı ve sayaçlar aynı durumu göstermeli. 21 Aralık 2026 · [İki kademede kabul geçti](CHANGELOG.md).
 - [x] **016** · Haftalık plan, günlük dağılım ve kontrol günü iki panelde doğrulandı. 21 Aralık 2026 · [036 ve 037 sonrası son kabul](CHANGELOG.md).
 - [x] **017** · LGS ders, oturum ve toplam netleri üç panelde doğrulandı. 21 Aralık 2026 · [038–040 sonrası son kabul](CHANGELOG.md).
@@ -68,7 +68,7 @@ Aşağıdaki maddeler mevcut işlevlerde eksik kontrolü içindir. Önce geçerl
 
 - [x] **029** · 21 Aralık 2026 · 19 hata 040 ile giderildi. İlgili kaynaklar ve test verileri değişmediği için [51 testin sonuçları](CHANGELOG.md) geçerli.
 
-- [ ] **030** · Yalıtılmış öğrenci portalı ve ödev paketi testlerinde çakışan sayfa aralıklarını ve gecikmiş ödev bildirimini test şemasıyla karşılaştır. [Gözlem](KNOWN_ISSUES.md)
+- [x] **030** · 21 Aralık 2026 · İki kademede sayfa çakışması, istek tekrarı, paket onayı ve tekil gecikme bildirimi [yalıtılmış SQL testlerinde](CHANGELOG.md) doğrulandı.
 - [x] **031** · 21 Aralık 2026 · Staging önizleme ayarı düzeltildi. Kullanıcı yönetici, öğretmen ve öğrenci panellerinin test ortamında çalıştığını doğruladı. [Sonuç](CHANGELOG.md)
 - [ ] **032** · Yetki ve servis hatalarını ayır, yönetici rapor başlığını ve öğretmen sayaçlarını kontrol et. [Bulgular](KNOWN_ISSUES.md)
 - [x] **033** · 21 Aralık 2026 · Şube ve arama filtresi dışında kalan öğrenci formu kapanıyor. Kaydedilmemiş değişikliklerde geçiş için onay isteniyor. [Test sonuçları](CHANGELOG.md)

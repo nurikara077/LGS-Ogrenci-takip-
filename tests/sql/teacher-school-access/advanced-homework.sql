@@ -108,7 +108,17 @@ BEGIN
    p:=jsonb_build_object('requestId',gen_random_uuid(),'operation','TASK','taskId',taskid,'resourceId',NULL,'questions',0,'minutes',0,'startPage',1,'endPage',2,'notes','','entry',NULL);
    BEGIN PERFORM public.education_student_portal_write(o,other,l,p);RAISE EXCEPTION 'Other student submitted'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
    PERFORM public.education_student_portal_write(o,u,l,p);
-   PERFORM public.education_student_portal_write(o,u,l,p||jsonb_build_object('requestId',gen_random_uuid()));
+   -- A retry reuses the receipt. A different request must not count the same pages twice.
+   IF public.education_student_portal_write(o,u,l,p)->>'replayed' IS DISTINCT FROM 'true' THEN RAISE EXCEPTION 'Page retry lost (%)',l; END IF;
+   BEGIN
+    PERFORM public.education_student_portal_write(o,u,l,p||jsonb_build_object('requestId',gen_random_uuid()));
+    RAISE EXCEPTION 'Overlapping pages accepted (%)',l;
+   EXCEPTION
+    WHEN unique_violation THEN
+     IF l <> 'MIDDLE_SCHOOL' OR SQLERRM <> 'LGS_PAGE_OVERLAP' THEN RAISE; END IF;
+    WHEN SQLSTATE 'PT409' THEN
+     IF l <> 'HIGH_SCHOOL' OR SQLERRM <> 'PAGE_OVERLAP' THEN RAISE; END IF;
+   END;
    j:=public.education_student_portal_snapshot(o,u,l);
    IF j->'packages'->0->'parts'->0->>'percent'<>'50' OR j->'packages'->0->>'percent'<>'7' THEN RAISE EXCEPTION 'Repeated page progress %',j->'packages'; END IF;
    PERFORM public.education_student_portal_write(o,u,l,p||jsonb_build_object('requestId',gen_random_uuid(),'startPage',3,'endPage',4));

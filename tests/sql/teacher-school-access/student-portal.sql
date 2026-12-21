@@ -1,5 +1,6 @@
 DO $test$
 DECLARE o text:='edu-student-portal-'||gen_random_uuid(); a text:=o||'-teacher'; l public.education_level; k text; c text;b text; t text; sub text; u text; sid text; other text; r uuid; p jsonb; j jsonb; target jsonb; key uuid; qid text; did text; pageid text; tid text; tt uuid; today date:=(now() AT TIME ZONE 'Europe/Istanbul')::date;
+ overdue_task text; alert_id text; seen_id text; alert_count int;
 BEGIN
  IF has_function_privilege('anon','public.education_student_portal_snapshot(text,text,public.education_level)','EXECUTE')
  OR has_function_privilege('authenticated','public.education_student_portal_write(text,text,public.education_level,jsonb)','EXECUTE')
@@ -51,7 +52,18 @@ BEGIN
    j:=public.education_student_portal_write(o,u,l,p||jsonb_build_object('requestId',gen_random_uuid()));IF j->>'completed'<>'true' THEN RAISE EXCEPTION 'Duration completion';END IF;
    p:=p||jsonb_build_object('requestId',gen_random_uuid(),'taskId',pageid,'startPage',3,'endPage',4);
    j:=public.education_student_portal_write(o,u,l,p);IF j->>'completed'<>'false' THEN RAISE EXCEPTION 'Premature page completion';END IF;
-   j:=public.education_student_portal_write(o,u,l,p||jsonb_build_object('requestId',gen_random_uuid(),'startPage',4,'endPage',5));IF j->>'completed'<>'true' THEN RAISE EXCEPTION 'Page completion';END IF;
+   -- A retry reuses the receipt. A different request must not count the same pages twice.
+   IF public.education_student_portal_write(o,u,l,p)->>'replayed' IS DISTINCT FROM 'true' THEN RAISE EXCEPTION 'Page retry lost (%)',l; END IF;
+   BEGIN
+    PERFORM public.education_student_portal_write(o,u,l,p||jsonb_build_object('requestId',gen_random_uuid(),'startPage',4,'endPage',5));
+    RAISE EXCEPTION 'Overlapping pages accepted (%)',l;
+   EXCEPTION
+    WHEN unique_violation THEN
+     IF l <> 'MIDDLE_SCHOOL' OR SQLERRM <> 'LGS_PAGE_OVERLAP' THEN RAISE; END IF;
+    WHEN SQLSTATE 'PT409' THEN
+     IF l <> 'HIGH_SCHOOL' OR SQLERRM <> 'PAGE_OVERLAP' THEN RAISE; END IF;
+   END;
+   j:=public.education_student_portal_write(o,u,l,p||jsonb_build_object('requestId',gen_random_uuid(),'startPage',5,'endPage',5));IF j->>'completed' IS DISTINCT FROM 'true' THEN RAISE EXCEPTION 'Page completion';END IF;
    p:=p||jsonb_build_object('requestId',gen_random_uuid(),'operation','TEST','taskId',tid,'startPage',NULL,'endPage',NULL,'entry',jsonb_build_object('taskTestId',tt,'expectedRevision',0,'correct',8,'incorrect',2,'blank',2));
    j:=public.education_student_portal_write(o,u,l,p);IF j->>'completed'<>'true' THEN RAISE EXCEPTION 'Test completion';END IF;
    BEGIN PERFORM public.education_student_portal_write(o,u,l,p||jsonb_build_object('requestId',gen_random_uuid()));RAISE EXCEPTION 'Stale test accepted';EXCEPTION WHEN SQLSTATE 'PT409' THEN NULL;END;
@@ -65,10 +77,25 @@ BEGIN
    BEGIN PERFORM public.education_student_portal_write(o,u,l,p||jsonb_build_object('requestId',gen_random_uuid()));RAISE EXCEPTION 'duplicate';EXCEPTION WHEN SQLSTATE 'PT409' THEN NULL;END;
    IF NOT EXISTS(SELECT FROM jsonb_array_elements(public.education_student_portal_snapshot(o,u,l)->'study') x WHERE x->>'score' LIKE '%D 9%') THEN RAISE EXCEPTION 'missing score'; END IF;
    IF NOT EXISTS(SELECT FROM jsonb_array_elements(public.education_school_notifications_list(o,a,l)->'notifications') x WHERE x->>'type'='STUDY_RECORD_ENTERED') THEN RAISE EXCEPTION 'Missing study'; END IF;
-   PERFORM public.education_teacher_homework_create(o,a,l,jsonb_build_object('requestId',gen_random_uuid(),'studentId',sid,'teacherId',t,'subjectId',sub,'taskType','QUESTION_TARGET','title','Overdue','taskDate',today-2,'dueDate',today-1,'targetQuestions',12,'targetMinutes',NULL));
-   PERFORM public.education_school_notifications_list(o,u,l);
-   IF (SELECT count(*) FROM jsonb_array_elements(public.education_school_notifications_list(o,u,l)->'notifications') x WHERE x->>'type'='TASK_OVERDUE')<>1 THEN RAISE EXCEPTION 'Late alert duplicate or missing'; END IF;
+   j:= public.education_teacher_homework_create(o,a,l,jsonb_build_object('requestId',gen_random_uuid(),'studentId',sid,'teacherId',t,'subjectId',sub,'taskType','QUESTION_TARGET','title','Overdue','taskDate',today-2,'dueDate',today-1,'targetQuestions',12,'targetMinutes',NULL));
+   overdue_task:=j->>'id';
+   alert_id:=NULL;
+   FOR attempt IN 1..2 LOOP
+    j:=public.education_school_notifications_list(o,u,l);
+    SELECT count(*),min(x->>'id') INTO alert_count,seen_id
+    FROM jsonb_array_elements(j->'notifications') x WHERE x->>'type'='TASK_OVERDUE';
+    IF alert_count<>1 OR seen_id IS NULL OR (attempt=2 AND seen_id IS DISTINCT FROM alert_id) THEN
+     RAISE EXCEPTION 'Overdue alert mismatch (%, read %, count %)',l,attempt,alert_count;
+    END IF;
+    alert_id:=seen_id;
+   END LOOP;
+   IF EXISTS(SELECT FROM jsonb_array_elements(public.education_school_notifications_list(o,other,l)->'notifications') x
+     WHERE x->>'id'=alert_id) THEN RAISE EXCEPTION 'Other pupil saw overdue alert'; END IF;
    RESET ROLE;
+   SELECT count(*),min(n.id) FILTER (WHERE n.related_task_id=overdue_task AND n.related_student_id=sid)
+   INTO alert_count,seen_id FROM public.notifications n
+   WHERE n.organization_id=o AND n.education_level=l AND n.user_id=u AND n.type='TASK_OVERDUE';
+   IF alert_count<>1 OR seen_id IS DISTINCT FROM alert_id THEN RAISE EXCEPTION 'Stored overdue alert mismatch (%)',l; END IF;
    IF (SELECT count(*) FROM public.notifications WHERE organization_id=o AND education_level=l AND user_id=a AND related_student_id=sid AND type='TASK_COMPLETED')<>4 THEN RAISE EXCEPTION 'Teacher completion notifications';END IF;
    PERFORM public.education_teacher_homework_approval(o,a,l,qid,'PENDING',true);
    BEGIN PERFORM public.education_student_portal_write(o,u,l,p||jsonb_build_object('requestId',gen_random_uuid(),'operation','TASK','taskId',qid,'resourceId',NULL,'startPage',NULL,'endPage',NULL,'questions',1));RAISE EXCEPTION 'Approved task changed';EXCEPTION WHEN SQLSTATE 'PT409' THEN NULL;END;

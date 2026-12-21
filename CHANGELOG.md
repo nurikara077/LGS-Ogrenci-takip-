@@ -2,6 +2,15 @@
 
 Yeni kayıtları en üste ekle. Tarihi, görev numarasını, ortamı, kullanıcıya etkisini, doğrulamayı ve varsa bilinen commit bağlantısını yaz. Dağıtımı ayrıca doğruladıysan yayın durumunu kaydet.
 
+## 21 Aralık 2026 – 030 · Öğrenci portalı ve ödev paketi SQL testleri
+
+[1a982ab](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/1a982ab99272432fb846d4de49f7cba22e4d932b) temelinde iki testin eski beklentileri düzeltildi. Ortaokul ve lise senaryoları geçti.
+
+- [Öğrenci portalı](tests/sql/teacher-school-access/student-portal.sql) 3–4 sonrası 4–5 girişinin reddini ve yalnız 5. sayfayla tamamlanmayı denetliyor. [Ödev paketi](tests/sql/teacher-school-access/advanced-homework.sql) 1–2 tekrarından sonra parça ilerlemesini %50, paket ilerlemesini %7 olarak doğruluyor. Yedi parça tamamlandıktan sonra toplu onay geçti.
+- Aynı istek kimliğiyle gönderim iki testte de önceki sonucu döndürdü. Yeni kimlikle çakışma ortaokulda [23505 / LGS_PAGE_OVERLAP](docs/staging-migrations/lgs_page_submission_guard.sql), lisede [PT409 / PAGE_OVERLAP](docs/staging-migrations/high_school_page_progress.sql) verdi. Başka hatalar testi durdurur.
+- Dün teslim edilmesi gereken ödev için [gecikme bildirimi](docs/staging-migrations/school_study_and_overdue_notifications.sql) iki okumada aynı kimlikle bir kez göründü. Öğrenci, kademe ve ödev eşleşti. Diğer öğrenci bildirimi görmedi. Önceki sayım farkı yeniden üretilemedi, nedeni belirlenemedi.
+- Yalnızca bellekte PGlite 0.3.14 kullanıldı. [Portal provası](database/release/portal-check.mjs) temelinde 028 ve 034–036 geçişleri, etkin kayıt varsayılanları, [tekillik kısıtları](docs/schema-recovery/staging/constraints.sql), ödev okuma ve [yordam izinleri](docs/staging-migrations/teacher_portal_homework_preview.sql) yerel şemaya eklendi. Sentetik işlemler geri alındı. Uzak veritabanlarına veya canlı uygulamaya erişilmedi.
+
 ## 21 Aralık 2026 – 029 · Sınav deposundaki 19 hata kapatıldı
 
 007 sırasında görülen 19 hata [040 düzeltmesinde](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/08b7f9fc34f8b4ddc3bafb086841cf9bccb239fd) yeniden üretilip giderildi. [Test dosyası](api/_lib/examResultsRepository.test.ts) gerçek yapılandırma kontrolünü kullanıyor. Her test kendi eşleştirmesini kurabiliyor. Aynı önizlemeyi eşzamanlı kaydetme senaryosunda bir isteğin 409 ile reddedilmesi bekleniyor.
