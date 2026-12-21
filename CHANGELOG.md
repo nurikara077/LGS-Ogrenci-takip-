@@ -4,6 +4,9 @@ Yeni kayıtları en üste ekle. Tarihi, görev numarasını, ortamı, kullanıc�
 
 ## 21 Aralık 2026 – 036 · Günlük sayfa dağılımı ve kontrol günü
 
+- [28d5953](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/28d59535a6fb9dd57c9edde036ee6a3b2e5671d0) sabit test adresinde READY. Ana sayfa, /api/health ve /api/db-health HTTP 200. Bu commit için GitHub Actions çalışması yok.
+- Yayımlanan dosyalarla dış istekleri kapalı Chrome kontrolü geçti. Sentetik öğretmen ve öğrenci oturumlarında 84–100 sayfaları altı güne ayrıldı. Pazar 31–33 ile başlayan örnek pazartesi 34–36 ve salı 37–39 ile devam etti. Ayrı kontrol hatırlatması ve önceki haftaya dönüş doğrulandı. Gerçek hesapla uçtan uca teslim yapılmadı.
+
 - Testte öğretmen ve öğrenci haftalık planları aynı hesabı kullanıyor. Pazartesi sayfa sırası korunur. Ayrı kontrol tarihi yoksa çok günlük sayfa ödevinde teslim günü kontrol içindir. Kontrol teslimden sonraysa teslim günü çalışmaya açıktır. Aynı gün ödevleri korunur. Hatırlatma yeni bir teslim oluşturmaz.
 - 69 hedefli test, tür denetimi ve yalıtılmış kaynak, öğrenme ve ödev SQL senaryoları geçti. İki kademede pazar başlayan örnekte takip eden hafta ve ayrı teslim/kontrol tarihi doğrulandı. [Veritabanı kontrolü](DATABASE_CHANGES.md). Canlıya erişilmedi. 037 ve 016 son kabulü açık.
 
