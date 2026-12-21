@@ -2,6 +2,13 @@
 
 Test ve canlı Supabase projelerini ayrı izle. Her kayıt için tarih, ortam, geçiş adı, ilgili dosya, uygulama sonucu, veri kontrolü ve geri dönüş koşullarını yaz. Hazırlanmış SQL ile uygulanmış işlemi ayır. Gizli değerleri ve satır içeriklerini kaydetme.
 
+## 21 Aralık 2026 – 011 · Test verileri için yalıtılmış prova
+
+- 712389c üzerinde test projesi salt okunur işlemlerle incelendi. public (40), education_private (10), supabase_migrations (1) ve storage (buckets, objects) tablolarının satırları tek sorguda JSONB olarak şifrelendi. Şema bilgileri ayrı kopyalandı. Test sunucusunda DDL veya veri değişikliği yapılmadı.
+- Depo dışındaki tarhan-restore-011 klasöründe data.pgp64 ve schema.pgp64 şifreli, private.dpapi yerel Windows kullanıcı profiline bağlı. Aynı profil ve yerel bağımlılıklarla verify.ps1 çalıştırıldığında boş bellek içi PGlite açılır, türleriyle tablolar oluşturulur ve veriler yüklenir. 53 tablo ve 534 sütunda 2.038 satır geri alındı. Sıralanmış JSONB içerikleri ve SHA-256 özetleri eşleşti. İkinci kaynak okumasıyla birleşik özet de doğrulandı. 50 birincil anahtar, 51 benzersizlik ve 155 yabancı anahtar kısıtı başarıyla uygulandı.
+- Bu prova veri düzeyindedir. Yordamlar, tetikleyiciler, erişim politikaları ve tüm yönetilen hizmetler çalışır durumda geri kurulmadı. Geri yüklenen oturumları yeniden etkinleştirme. Prova sonunda bellekteki hedef kapandı. Kaynakta geri dönüş işlemi gerekmiyor. Kullanıcı profili kaybedilirse anahtar erişimi kaybolabilir.
+- Özel depoda tek dosyanın 91.316 baytlık içeriği kapsam dışında kaldı. Yalnızca nesne kaydı geri yüklendi. Yetkili test Storage erişimiyle dosya içeriğini ayrı şifreli kopyaya al, geri yükle ve yol, boyut ve SHA-256 ile doğrula. 011 açık.
+
 ## 21 Aralık 2026 – 007 · Yalnızca test ortamında uygulandı
 
 - [20261220210650 · staging_exam_search_path](database/staging-applied/20261220210650_staging_exam_search_path.sql) ile dört sınav işlevinin search_path ayarı boş değere sabitlendi. Tablo ve iç işlev başvuruları zaten şema adlarını içeriyordu. Gövdeler, sahipler ve izinler değişmedi. Sunucu rolünün EXECUTE yetkisi var, anon ve authenticated rollerinin yok. [Dört imza için doğrulama](tests/sql/staging-exam-search-path.sql) geçti.

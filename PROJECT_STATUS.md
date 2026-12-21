@@ -36,7 +36,9 @@ Bu tablo son doğrulama anını gösterir. Belge commitleri dalın son kimliğin
 
 - 21 Aralık 2026 · 010 tamamlandı. Test için ücretsiz, şifreli ve depo dışı yedek planlandı. Veritabanı ve Storage içerikleri ayrı kurtarılmalı. [Yedekleme planı](CHANGELOG.md)
 
-**Sıradaki iş** · [011 – Yalıtılmış geri yükleme](TASKS.md). Test veritabanı ve dosya kopyalarını ayrı bir ortamda karşılaştır.
+- 21 Aralık 2026 · 011 kısmen tamamlandı. Test verileri yerel bellekte yeniden oluşturuldu. Özel dosyanın yalnızca üstverisi kurtarıldı. Çalışan Supabase projesinin tamamı geri yüklenmedi. [Prova](DATABASE_CHANGES.md)
+
+**Sıradaki iş** · [011 – Dosya kurtarma](TASKS.md). Yetkili test Storage erişimiyle PDF içeriğini yedekle, yalıtılmış hedefte geri aç ve kaynakla karşılaştır.
 
 ## Oturum devri
 
