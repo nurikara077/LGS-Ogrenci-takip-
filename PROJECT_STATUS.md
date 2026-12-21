@@ -45,13 +45,15 @@ Bu tablo son doğrulama anını gösterir. Belge commitleri dalın son kimliğin
 - 21 Aralık 2026 · [013 incelemesi tamamlandı](CHANGELOG.md). Etkin profiller ve atamalar test listeleriyle eşleşti. Şube değişiminde açık kalan öğrenci formu 033 kapsamında düzeltildi.
 - 21 Aralık 2026 · [033 tamamlandı](CHANGELOG.md). Yönetici öğrenci listesinin dışında kalan düzenleme formu kapanıyor. Geçişten vazgeçilirse taslak korunuyor.
 
-- 21 Aralık 2026 · [014 incelemesi](CHANGELOG.md) tamamlandı. Kabul açık. İki kitapta 131 sayfa fark ve güncel öğretmen ekranında eksik sayfa renkleri bulundu.
+- 21 Aralık 2026 · [014 incelemesi](CHANGELOG.md) tamamlandı. İlk kontrolde bulunan iki sorun 034 ve 035 ile giderildi.
 
 - 21 Aralık 2026 · [034](CHANGELOG.md) ile 131 sayfalık fark giderildi. Test veritabanında iki kademede 34/34 eşleşme doğrulandı.
 
 - 21 Aralık 2026 · [035](CHANGELOG.md) ile öğretmen kaynaklarında beş renkli sayfa takibi açıldı. Durumlar ödev ve onay bilgisini, sayaçlar çalışma kaydı olan sayfaları gösterir.
 
-**Sıradaki iş** · [014 – Kaynak takibi son kabulü](TASKS.md). 034 ve 035 sonrasında sayaç ve renk kontrollerini birlikte değerlendir.
+- 21 Aralık 2026 · [014 son kabulü](CHANGELOG.md) tamamlandı. 34 sayaç ve 8.342 sayfa kontrolünde fark yok.
+
+**Sıradaki iş** · [015 – Ödev oluşturma, teslim, öğretmen onayı ve sayaçlar](TASKS.md).
 
 ## Oturum devri
 

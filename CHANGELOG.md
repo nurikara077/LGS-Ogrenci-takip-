@@ -2,6 +2,12 @@
 
 Yeni kayıtları en üste ekle. Tarihi, görev numarasını, ortamı, kullanıcıya etkisini, doğrulamayı ve varsa bilinen commit bağlantısını yaz. Dağıtımı ayrıca doğruladıysan yayın durumunu kaydet.
 
+## 21 Aralık 2026 – 014 · Kaynak takibi son kabulü geçti
+
+- Sabit test adresinde [c5f3e5f](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/c5f3e5f7c4e256ef5d1d6eebffd09283c98cc0e8) hazırdı. 035 dağıtımından beri yalnızca belgeler değişti. Aynı arayüz dosyaları Chrome içinde 390 ve 1440 pikselde sentetik verilerle sınandı. Beş renk, iki öğrencinin ayrımı, atanan sayfa sayacı, arama, yenileme ve sayfalama geçti.
+- Salt okunur test verisinde 22 kitap, 178 konu, 1.257 test ve 92 öğrenci–kitap eşleşmesi kontrol edildi. 34 ortak sayaç eşleşti. 8.342 sayfada renk farkı yok. Çalışma kayıtları 131 sayfa, öğretmen onayları 215 sayfa. İki gösterge ayrı anlam taşıyor.
+- 190 hedefli test geçti. İki kademede yalıtılmış SQL provasında kaynak, öğrenme, konu ödevi, kısmi ilerleme, çakışma reddi, istek tekrarı ve mükerrer test engeli geçti. Öğrenci senaryosunun geçici kopyası çakışmayı hata olarak bekledi ve kalan sayfaları ayrı girdi. Özgün dosya ve bildirim senaryosu 030 kapsamında açık. Gerçek hesapla yazma yapılmadı. 13 tabloda 1.589 kaydın içerik özetleri korundu. Canlıya erişilmedi.
+
 ## 21 Aralık 2026 – 035 · Öğrenciye özel beş renkli sayfa takibi
 
 - [2f0d382](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/2f0d382ebf7c33b4f13b3ef962f77a2a0977272e) sabit test adresinde doğrulandı. Ana sayfa, /api/health ve /api/db-health HTTP 200 döndürdü. Bu doğrudan staging gönderimi için GitHub Actions çalışması görünmedi.
