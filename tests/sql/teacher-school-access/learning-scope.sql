@@ -53,6 +53,15 @@ BEGIN
    IF j->>'studentCount'<>'1' OR j->'totals'->>'questions'<>'13' OR jsonb_array_length(j->'studyRecords')<>2 OR jsonb_array_length(j->'overdueTasks')<>1 THEN RAISE EXCEPTION 'Student detail %',j; END IF;
    j:=public.education_teacher_reports_preview(o,a,l,'MONTHLY',NULL,NULL);
    IF j->>'studentCount'<>'2' OR j->'totals'->>'questions'<>'15' THEN RAISE EXCEPTION 'Monthly scope %',j; END IF;
+   UPDATE public.tasks SET task_type='PAGE_TARGET',resource_id=b,start_page=31,end_page=39,task_date=monday+6,due_date=monday+9,control_date=monday+14 WHERE id=page_id;
+   j:=public.education_teacher_weekly_preview(o,a,l,o||'-p1'||k,monday+7);
+   IF j->'tasks'->0->>'id' IS DISTINCT FROM page_id OR (j->'tasks'->0->>'controlDate')::date IS DISTINCT FROM monday+14
+      THEN RAISE EXCEPTION 'Missing carry-over or review'; END IF;
+   j:=public.education_teacher_weekly_preview(o,a,l,o||'-p1'||k,monday+14);
+   IF j->>'taskCount' IS DISTINCT FROM '1' THEN RAISE EXCEPTION 'Missing review week'; END IF;
+   j:=public.education_teacher_weekly_preview(o,a,l,o||'-p1'||k,monday+21);
+   IF j->>'taskCount' IS DISTINCT FROM '0' THEN RAISE EXCEPTION 'Unexpected carry-over'; END IF;
+
    BEGIN PERFORM public.education_teacher_weekly_preview(o,a,l,o||'-p1'||k,monday+1);
       RAISE EXCEPTION 'Non-Monday accepted'; EXCEPTION WHEN invalid_parameter_value THEN NULL; END;
    BEGIN PERFORM public.education_teacher_reports_preview(o,a,l,'DAILY','fake-class',NULL);

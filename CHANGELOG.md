@@ -2,6 +2,11 @@
 
 Yeni kayıtları en üste ekle. Tarihi, görev numarasını, ortamı, kullanıcıya etkisini, doğrulamayı ve varsa bilinen commit bağlantısını yaz. Dağıtımı ayrıca doğruladıysan yayın durumunu kaydet.
 
+## 21 Aralık 2026 – 036 · Günlük sayfa dağılımı ve kontrol günü
+
+- Testte öğretmen ve öğrenci haftalık planları aynı hesabı kullanıyor. Pazartesi sayfa sırası korunur. Ayrı kontrol tarihi yoksa çok günlük sayfa ödevinde teslim günü kontrol içindir. Kontrol teslimden sonraysa teslim günü çalışmaya açıktır. Aynı gün ödevleri korunur. Hatırlatma yeni bir teslim oluşturmaz.
+- 69 hedefli test, tür denetimi ve yalıtılmış kaynak, öğrenme ve ödev SQL senaryoları geçti. İki kademede pazar başlayan örnekte takip eden hafta ve ayrı teslim/kontrol tarihi doğrulandı. [Veritabanı kontrolü](DATABASE_CHANGES.md). Canlıya erişilmedi. 037 ve 016 son kabulü açık.
+
 ## 21 Aralık 2026 – 016 · Haftalık plan incelendi, kabul açık
 
 - [3a75c7c](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/3a75c7cd2aea346dc663d2404fa507b7ee03f810) sabit test adresinde hazırdı. 9 Kasım–3 Ocak arasında 10 profil ve 8 hafta için 80 öğretmen sorgusu öğrenci yanıtlarıyla karşılaştırıldı. Ortaokulda 39 ödevin başlangıç, teslim, sayfa, hedef ve durum verileri eşleşti. 20 tamamlanan ödevden 2 tanesi geç tamamlanmıştı. 19 ödev gecikmişti. Lisede görünür ödev yoktu.

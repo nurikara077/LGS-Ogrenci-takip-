@@ -1,3 +1,5 @@
+import type {HomeworkRow} from '../../utils/teacherSchoolHomework';
+import {weeklyPlan} from '../../utils/homeworkSchedule';
 import React,{useEffect,useState} from 'react';
 import {ChevronLeft,ChevronRight,RefreshCw} from 'lucide-react';
 import type {SchoolLevel} from '../../utils/schoolLevelScope';
@@ -26,6 +28,7 @@ export function TeacherSchoolWeekly({level,students}:{key?:SchoolLevel;level:Sch
  const input={studentId,weekStart:week};
  const {state,error,refresh}=useFreshResult<WeekSnapshot>(async signal=>parseWeekSnapshot(await post('teacher-school-weekly-preview',level,input,signal),level,input),[level,studentId,week],Boolean(studentId));
  const visible=state&&state.studentId===studentId&&state.weekStart===week?state:null;
+ const plan=visible?weeklyPlan<HomeworkRow>(visible.tasks,week):null;
  return <section className="space-y-4" aria-label="Haftalık çalışma planı">
    <header className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="text-xl font-bold">Haftalık Çalışma Programlayıcı</h2><p className="text-sm text-slate-500">Ödevlerin öğrenci bazlı haftalık dağılımı</p></div><button className={control} type="button" onClick={refresh}>Yenile</button></header>
    <div className="rounded-xl border bg-white p-4 flex flex-wrap items-center gap-2">
@@ -38,9 +41,11 @@ export function TeacherSchoolWeekly({level,students}:{key?:SchoolLevel;level:Sch
    {!studentId&&<p className="rounded-xl bg-white p-4">Atanmış öğrenci yok.</p>}
    {studentId&&!visible&&!error&&<p role="status" className="rounded-xl bg-white p-4">Haftalık ödevler doğrulanıyor…</p>}
    {visible&&<>{visible.taskCount>visible.tasks.length&&<p className="text-xs text-amber-800">İlk {visible.tasks.length} görev gösteriliyor.</p>}
-    <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">{DAYS.map((day,i)=>{const date=addCalendarDays(week,i),tasks=visible.tasks.filter(t=>t.taskDate===date);return <article key={date} className="rounded-xl bg-white border border-slate-200 p-4">
-     <div className="flex justify-between items-center mb-3"><div><h3 className="font-semibold">{day}</h3><span className="text-xs text-slate-500">{fmt(date)}</span></div><span className="text-xs text-slate-600">{tasks.length} görev</span></div>
-     {tasks.map(t=><div key={t.id} className="rounded-lg bg-slate-50 p-3 mb-2 space-y-1"><div className="flex justify-between gap-2"><strong className="text-sm">{t.title||t.resourceName||'Ödev'}</strong><span className={`text-xs ${t.isCompleted?'text-emerald-700':'text-amber-800'}`}>{t.isCompleted?'Tamamlandı':'Bekliyor'}</span></div><p className="text-xs text-slate-500">{t.subjectName} · Son tarih {fmt(t.dueDate)}</p><p className="text-xs text-slate-600">{t.targetQuestions!==null?`${t.targetQuestions} soru · `:''}{t.targetMinutes!==null?`${t.targetMinutes} dk · `:''}{t.startPage&&t.endPage?`s. ${t.startPage}–${t.endPage}`:''}</p></div>)}
+    <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">{DAYS.map((day,i)=>{const date=addCalendarDays(week,i),tasks=plan?.get(date)??[];return <article key={date} className="rounded-xl bg-white border border-slate-200 p-4">
+     <div className="flex justify-between items-center mb-3"><div><h3 className="font-semibold">{day}</h3><span className="text-xs text-slate-500">{fmt(date)}</span></div><span className="text-xs text-slate-600">{tasks.filter(e=>!e.reminder).length} görev</span></div>
+     {tasks.map(({task:t,allocation,controlDate,reminder})=>reminder?
+       <div key={t.id} className="rounded-lg bg-indigo-50 text-sm p-3 mb-2">Kontrol günü · {t.title||t.resourceName||t.subjectName} · Teslim {fmt(t.dueDate)}</div>:
+       <div key={t.id} className="rounded-lg bg-slate-50 p-3 mb-2 space-y-1"><div className="flex justify-between gap-2"><strong className="text-sm">{t.title||t.resourceName||'Ödev'}</strong><span className={`text-xs ${t.isCompleted?'text-emerald-700':'text-amber-800'}`}>{t.isCompleted?'Tamamlandı':'Bekliyor'}</span></div><p className="text-xs text-slate-500">{t.subjectName} · Teslim {fmt(t.dueDate)}{controlDate&&' · Kontrol '+fmt(controlDate)}</p><p className="text-xs text-slate-600">{t.targetQuestions!==null?`${t.targetQuestions} soru · `:''}{t.targetMinutes!==null?`${t.targetMinutes} dk · `:''}{allocation?`Günlük hedef · s. ${allocation.startPage}–${allocation.endPage}`:''}</p></div>)}
      {!tasks.length&&<p className="text-xs text-slate-500">Ödev yok.</p>}</article>;})}</div></>}
  </section>;
 }

@@ -14,7 +14,7 @@ export interface HomeworkScheduleEntry {
   date: string;
 }
 
-export function hasHomeworkPages(task: Pick<DailyTask, 'startPage' | 'endPage'>): boolean {
+export function hasHomeworkPages(task: {startPage?: number | null; endPage?: number | null}): boolean {
   return Number.isSafeInteger(task.startPage) && Number.isSafeInteger(task.endPage)
     && task.startPage! > 0 && task.endPage! > 0;
 }
@@ -26,7 +26,11 @@ function calendarDay(date: string): number | undefined {
 }
 
 /** Assignment day is included; an explicit later control date is excluded. */
-export function distributeHomework(task: DailyTask): HomeworkAllocation[] {
+export function distributeHomework(task: {
+  taskDate: string; startDate?: string | null; dueDate?: string | null;
+  startPage?: number | null; endPage?: number | null;
+  isDeleted?: boolean; isPreJoinExempt?: boolean;
+}): HomeworkAllocation[] {
   if (task.isDeleted || task.isPreJoinExempt || !hasHomeworkPages(task)) return [];
   const start = task.startDate || task.taskDate;
   const firstDay = calendarDay(start);
@@ -45,6 +49,46 @@ export function distributeHomework(task: DailyTask): HomeworkAllocation[] {
     allocations.push({date: shiftDate(start, day), startPage: page, endPage, pageCount: endPage - page + 1});
   }
   return allocations;
+}
+
+type PlanTask = {
+  taskDate: string;
+  dueDate: string;
+  controlDate?: string | null;
+  startPage: number | null;
+  endPage: number | null;
+};
+
+export type PlanEntry<T> = {
+  task: T;
+  allocation?: HomeworkAllocation;
+  controlDate?: string;
+  reminder: boolean;
+};
+
+// Compute from the original start first. A Monday never resets the page cursor.
+export function weeklyPlan<T extends PlanTask>(tasks: T[], monday: string) {
+  const days = new Map<string, PlanEntry<T>[]>();
+  for (let i = 0; i < 7; i++) days.set(shiftDate(monday, i), []);
+  for (const task of tasks) {
+    const {taskDate, dueDate, startPage, endPage} = task;
+    const pages = hasHomeworkPages(task);
+    const explicit = task.controlDate && task.controlDate >= taskDate ? task.controlDate : undefined;
+    const controlDate = explicit ?? (pages && dueDate > taskDate ? dueDate : undefined);
+    if (pages) {
+      // A distinct later review allows work through the delivery day.
+      const stop = explicit && explicit > dueDate ? shiftDate(dueDate, 1) : controlDate ?? dueDate;
+      for (const allocation of distributeHomework({taskDate, dueDate: stop, startPage, endPage})) {
+        days.get(allocation.date)?.push({task, allocation, controlDate, reminder: false});
+      }
+    } else {
+      days.get(taskDate)?.push({task, controlDate, reminder: false});
+    }
+    if (controlDate && controlDate > taskDate) {
+      days.get(controlDate)?.push({task, controlDate, reminder: true});
+    }
+  }
+  return days;
 }
 
 export function homeworkScheduleEntries(

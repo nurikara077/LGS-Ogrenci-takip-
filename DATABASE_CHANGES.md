@@ -2,6 +2,12 @@
 
 Test ve canlı Supabase projelerini ayrı izle. Her kayıt için tarih, ortam, geçiş adı, ilgili dosya, uygulama sonucu, veri kontrolü ve geri dönüş koşullarını yaz. Hazırlanmış SQL ile uygulanmış işlemi ayır. Gizli değerleri ve satır içeriklerini kaydetme.
 
+## 21 Aralık 2026 – 036 · Haftalık plan · Yalnızca lgs-takip-staging
+
+- [weekly_page_schedule](supabase/migrations/20261221111536_weekly_page_schedule.sql) test ortamına 20261221112031 sürümüyle uygulandı. teacher_weekly_preview mevcut yetki sınırlarında önceki haftadan süren sayfa ödevlerini ve kontrol günlerini getiriyor. Bu yordam ve student_portal_snapshot ayrı kontrol tarihini de döndürüyor.
+- Yordam izinleri değişmedi. 13 tablo ve 1.589 satırın içerik özetleri korundu. 80 haftalık sorguda 39 ödevin tarih ve sayfa alanlarında fark yok. Canlıya uygulanmadı.
+- Geri dönüş için staging üzerinde yeni bir geçişte iki yordamın pg_get_functiondef çıktısını al. Öğretmen yordamındaki yeni SELECT h.* bloğunu geçişteki $old$ sorgusuyla değiştir. Her iki JSON nesnesinden yalnızca eklenen controlDate çiftini kaldır. Gövde özetlerini geçişin başındaki iki MD5 değeriyle karşılaştır, farklıysa dur. Önceki sürümlere CREATE OR REPLACE ile aynı işlemde dön ve yetkileri yeniden denetle. Arayüzü bir önceki staging sürümüne döndür.
+
 ## 21 Aralık 2026 – 035 · Sayfa durumları · Yalnızca lgs-takip-staging
 
 - [Geçiş](supabase/migrations/20261221103458_teacher_student_page_colors.sql) test projesine 20261221103824 · teacher_student_page_colors olarak uygulandı. Yalnızca education_private.teacher_resource_preview okuma yordamı değişti. Mevcut yetki kontrolleri, erişim izinleri ve sayaçlar korundu. Yordam her öğrenci için atanan kapsamla sınırlı, çakışmayan renk aralıkları döndürüyor.

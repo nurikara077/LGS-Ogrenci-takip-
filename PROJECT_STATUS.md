@@ -55,9 +55,9 @@ Bu tablo son doğrulama anını gösterir. Belge commitleri dalın son kimliğin
 
 - 21 Aralık 2026 · [015 tamamlandı](CHANGELOG.md). 39 görünür ödev eşleşti. İki kademede yalıtılmış teslim ve öğretmen onayı kontrolleri geçti. Test dosyası uyumu 030 kapsamında.
 
-- 21 Aralık 2026 · [016 incelemesi](CHANGELOG.md) yapıldı. 39 ödevin ortak alanları eşleşti. İki panelde günlük dağılım ve gösterim eksikleri var.
+- 21 Aralık 2026 · [016 incelemesi](CHANGELOG.md) yapıldı. 39 ödevin ortak alanları eşleşti. Günlük dağılım 036 ile düzeltildi. Hedef ve durum gösterimi 037 kapsamında açık.
 
-**Önerilen sıradaki iş** · [036 – Günlük dağılım ve kontrol tarihi](TASKS.md). Ardından 037 ve 016 son kabulü.
+**Önerilen sıradaki iş** · [037 – Haftalık hedef ve durum gösterimi](TASKS.md). Ardından 016 son kabulü.
 
 ## Oturum devri
 

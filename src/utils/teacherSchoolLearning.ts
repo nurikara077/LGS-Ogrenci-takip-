@@ -17,7 +17,11 @@ export function parseWeekSnapshot(v:unknown,level:SchoolLevel,p:WeekInput):WeekS
  const r=rec(v),weekEnd=addCalendarDays(p.weekStart,6);
  if(r.educationLevel!==level||r.studentId!==p.studentId||r.weekStart!==p.weekStart||r.weekEnd!==weekEnd)return fail();
  const parsed=parseHomeworkSnapshot({educationLevel:level,taskCount:r.taskCount,tasks:r.tasks,targets:[],targetCount:0,activeCount:0,overdueCount:0,pendingCount:0},level);
- if(parsed.tasks.some(t=>t.studentId!==p.studentId||t.taskDate<p.weekStart||t.taskDate>weekEnd))return fail();
+ if(parsed.tasks.some(t=>t.studentId!==p.studentId||t.taskDate>weekEnd||
+   (t.taskDate<p.weekStart &&
+    !(t.controlDate && t.controlDate>=p.weekStart && t.controlDate<=weekEnd) &&
+    !(t.startPage && t.endPage && t.dueDate>=p.weekStart &&
+      (!t.controlDate || t.controlDate<t.taskDate || t.controlDate>=p.weekStart)))))return fail();
  return {educationLevel:level,studentId:p.studentId,weekStart:p.weekStart,weekEnd,taskCount:parsed.taskCount,tasks:parsed.tasks};
 }
 export type ReportPeriod='DAILY'|'WEEKLY'|'MONTHLY';
