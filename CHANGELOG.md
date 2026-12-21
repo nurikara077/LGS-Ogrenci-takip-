@@ -2,6 +2,13 @@
 
 Yeni kayıtları en üste ekle. Tarihi, görev numarasını, ortamı, kullanıcıya etkisini, doğrulamayı ve varsa bilinen commit bağlantısını yaz. Dağıtımı ayrıca doğruladıysan yayın durumunu kaydet.
 
+## 21 Aralık 2026 – 021 · Gelişim grafikleri ve sınıf analizi son kabulü geçti
+
+- [30c3ef7](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/30c3ef7bdc8b383b36aa3030e14493823d0ce7a9) sabit test adresinde READY. Ana sayfa ve iki sağlık kontrolü HTTP 200. 12 dosyada 119 otomatik test geçti.
+- Yalıtılmış Chrome’da 1280 ve 390 piksel genişlikte LGS karnesi ile grafik karşılaştırıldı. Arama ve eğitim yılı birlikte seçildiğinde 40 ve 48 netin ortalaması 44, farkı +8 oldu. İlk görünür geçerli sınavda çizgi vardı. Eksik ve geçersiz sonuçlar atlandı. Filtreler kaldırılınca 46 → 48 farkı +2 oldu.
+- Aynı sentetik LGS verilerinde dört filtre durumunda tam sınav kimlikleri ve günlük netler eşleşti. Sınıf ortalamaları sırasıyla 43, 42, 44 ve 48 oldu. Yönetici ve öğretmen görünümlerinde LGS, TYT, AYT ve YDT için kurum ve şube geçişleri, aynı gün ortalaması ve ders gelişimi geçti.
+- Gerçek kullanıcı oturumu açılmadı. Test Supabase salt okunur kontrolünde 13 tablonun satır sayıları ve SHA-256 özetleri aynı kaldı. Yalnızca proje hafızası güncellendi.
+
 ## 21 Aralık 2026 – 045 · Filtrelenen sınavlarda net değişimi
 
 - [c69ea24](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/c69ea241ebd6d2e9906f84d01c3aa9fa58b3eaae) tabanlı staging değişikliğinde [Karneler](src/components/common/ExamResultsPanel.tsx) ve grafik [aynı filtreli sonuçları](src/utils/examResultOverview.ts) kullanıyor. Karşılaştırma eksik oturumları ve geçersiz netleri atlıyor. İlk geçerli sonuçta çizgi gösteriliyor.

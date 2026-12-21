@@ -49,8 +49,8 @@ Aşağıdaki maddeler mevcut işlevlerde eksik kontrolü içindir. Önce geçerl
   - 21 Aralık 2026 · [Son kabul](CHANGELOG.md) 7a05f81 üzerinde geçti. Öğrenci, ders ve tekrar yükleme kontrolleri doğrulandı.
 - [x] **020** · Sınıf ve kurum sıralamalarını eşit puanlar dahil doğrula. Örnek sıra `1, 2, 2, 4`.
   - 21 Aralık 2026 · [Son kabul](CHANGELOG.md) 5d62cc6 üzerinde geçti. Sınıf ve kurumda eşit puan ve eşit net ayrı ayrı 1, 2, 2, 4 sonucunu verdi.
-- [ ] **021** · Gelişim grafikleri ve raporlar. Önceki geçerli sınav karşılaştırması ve sınıf analizi aynı kayıtları kullanmalı.
-  - 21 Aralık 2026 · Grafik ve sınıf ortalamaları doğrulandı. [045 düzeltmesi](CHANGELOG.md) geçti. Birlikte son kabul bekleniyor.
+- [x] **021** · Gelişim grafikleri ve raporlar. Önceki geçerli sınav karşılaştırması ve sınıf analizi aynı kayıtları kullanmalı.
+  - 21 Aralık 2026 · [Son kabul](CHANGELOG.md) 30c3ef7 üzerinde geçti. Grafik, önceki geçerli sınav farkı ve sınıf analizi aynı filtreli kayıtlarla doğrulandı.
 - [ ] **022** · Bildirim ve duyurular yalnızca yetkili hedef kitlede görünmeli.
 
 ## Aşama 4 – Teknik düzen

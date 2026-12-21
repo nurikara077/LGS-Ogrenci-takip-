@@ -4,7 +4,7 @@ Son değerlendirme 21 Aralık 2026. Bir konuyu kapatırken tarihi, ortamı, kan�
 
 | Konu | Son gözlem | Kapanış ölçütü | Görev |
 | --- | --- | --- | --- |
-| LGS önceki sınav karşılaştırması · Kapandı | 21 Aralık 2026 · c69ea24 tabanlı 045 düzeltmesinde arama ve eğitim yılı birlikte uygulandığında 40 → 48 için +8 görüldü. | [İlk görünür geçerli sınav, eksik oturum ve filtre sıfırlama testleri](CHANGELOG.md) geçti. | 045 |
+| LGS önceki sınav karşılaştırması · Kapandı | 21 Aralık 2026 · 30c3ef7 üzerinde 021 son kabulünde arama ve eğitim yılı birlikte uygulandığında 40 → 48 için +8 görüldü. | [İlk görünür geçerli sınav, eksik oturum ve filtre sıfırlama testleri](CHANGELOG.md) geçti. | 045 |
 | Belge puanı sıralaması · Kapandı | 21 Aralık 2026 · 5d62cc6 üzerinde 020 son kabulünde 460 puanlı iki öğrenci 14 ve 13 netle aynı puan sırasını aldı. | [Sınıf ve kurum rapor testleri](CHANGELOG.md) geçti. | 044 |
 | Excel tekrar yükleme · Kapandı | 21 Aralık 2026 · Test geçişi 20261221194014 ile eski ortaokul içeriği ve farklı başlıklı aynı YKS grubu reddedildi. | [Geri alınan SQL testi](tests/sql/staging-duplicate-exam-batches.sql) geçti. 019 son kabulü 7a05f81 üzerinde 21 Aralık 2026 tarihinde geçti. | 043 |
 | YKS belge puanı · Kapandı | 21 Aralık 2026 · f04e918 üzerinde 018 son kabulünde hatalı puan gizlendi, geçerli puanlar ve netler korundu. | [Beş türde sınır ve iki aşamalı okuma testleri](CHANGELOG.md) geçti. | 042 |
