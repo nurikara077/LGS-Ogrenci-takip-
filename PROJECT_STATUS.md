@@ -5,7 +5,7 @@
 | Ortam | Yayın kaynağı | Son doğrulama |
 | --- | --- | --- |
 | [Canlı](https://lgs-ogrenci-takip.vercel.app) | `main` | `8fc74e7` · Ana sayfa ve iki sağlık uç noktası HTTP 200 |
-| [Test](https://lgs-ogrenci-takip-staging.vercel.app) | `staging` | `904f003` · Sabit adres başarılı staging derlemesine otomatik geçti (024) |
+| [Test](https://lgs-ogrenci-takip-staging.vercel.app) | `staging` | `233ee60` · 21 Aralık 2026 · Ana sayfa ve iki sağlık uç noktası HTTP 200 (012) |
 
 Bu tablo son doğrulama anını gösterir. Belge commitleri dalın son kimliğini değiştirebilir. Yeni oturumda GitHub dalını ve yayındaki sürümü ayrı kontrol et. Test ve canlı veritabanları ayrıdır.
 
@@ -25,7 +25,7 @@ Bu tablo son doğrulama anını gösterir. Belge commitleri dalın son kimliğin
 - 20 Aralık 2026 tarihinde canlı öğrenci kabulü (004) tamamlandı. Kullanıcı yalnızca kendi profilini, ödevlerini ve sınav sonuçlarını gördüğünü doğruladı. [Değişiklik geçmişi](CHANGELOG.md)
 - 20 Aralık 2026 tarihinde kademe geçişi (005) tamamlandı. Kullanıcı canlı yönetici oturumunda Ortaokul ve Lise arasında geçiş yaptığında sınıf, ders, kaynak, ödev ve sınav listelerinde önceki kademeden veri kalmadığını doğruladı. [Değişiklik geçmişi](CHANGELOG.md)
 - 21 Aralık 2026 · Geçiş öncesi kayıtların görünümü (006) doğrulandı. Canlı yönetici ekranındaki sayılar salt okunur sorgularla eşleşti. 20 aktif öğrencinin 2 tanesi sınıfsız, 6 öğrenci pasif. Kullanıcı geçmiş ödev, çalışma ve sınav kayıtlarını gördü. Yayın sonrası kabul aşaması (002–006) tamamlandı. [Değişiklik geçmişi](CHANGELOG.md)
-- Sınıfa konu ödevi (028) [`d63aacd`](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/d63aacdc887ed3cae8c235e4a741114a0a9b8a1e) sabit test adresinde hazır. Sentetik tarayıcı kontrolü, yalıtılmış SQL provası ve test veritabanı okuma kontrolü geçti. [Veritabanı kaydı](DATABASE_CHANGES.md)
+- Sınıfa konu ödevi (028) [`d63aacd`](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/d63aacdc887ed3cae8c235e4a741114a0a9b8a1e) test derlemesinde mevcut. Öğretmen oturumunda erişim henüz doğrulanmadı (031). Sentetik tarayıcı kontrolü, yalıtılmış SQL provası ve test veritabanı okuma kontrolü geçti. [Veritabanı kaydı](DATABASE_CHANGES.md)
 - Geri yükleme doğrulaması ve Supabase uyarıları [bilinen sorunlarda](KNOWN_ISSUES.md) kayıtlı.
 
 - 21 Aralık 2026 · 007 kapsamında test projesinde dört sınav işlevinin arama yolu sabitlendi. Güvenlik danışmanında uyarı kalmadı. Canlı kapsam dışındaydı. Önceden başarısız 19 yerel test 029 kapsamında kayıtlı. [SQL kaydı](DATABASE_CHANGES.md)
@@ -38,7 +38,9 @@ Bu tablo son doğrulama anını gösterir. Belge commitleri dalın son kimliğin
 
 - 21 Aralık 2026 · 011 tamamlandı. Test veritabanı satırları yalıtılmış ortamda doğrulandı. Kullanıcı özel PDF için başarılı yerel geri yükleme sonucunu bildirdi. Tam Supabase kurulumu ve canlı kurtarma kapsam dışındaydı. [Prova](DATABASE_CHANGES.md)
 
-**Sıradaki iş** · [012 – Üç panelin kontrolü](TASKS.md). Yönetici, öğretmen ve öğrenci panellerinde menüleri, temel işlevleri ve hata durumlarını incele. Eksikleri role göre listele.
+- 21 Aralık 2026 · Görev 012 tamamlandı. Üç panelde yerel sentetik inceleme yapıldı. Test adresinde oturumla panel seçimi açık. [Rol bazlı bulgular](KNOWN_ISSUES.md)
+
+**Sıradaki iş** · [013 – Sınıf, ders, öğrenci profili ve öğretmen atamaları](TASKS.md). Kademe ve şube filtrelerini doğrula.
 
 ## Oturum devri
 

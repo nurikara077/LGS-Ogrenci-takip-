@@ -4,6 +4,11 @@ Son değerlendirme 21 Aralık 2026. Bir konuyu kapatırken tarihi, ortamı, kan�
 
 | Konu | Son gözlem | Kapanış ölçütü | Görev |
 | --- | --- | --- | --- |
+| Test adresinde panel seçimi | 012 · Üç rolün yeni panelini etkileyen TEACHER_SCHOOL_PORTAL_PREVIEW yalnızca feat/tarhan360-school-level-foundation dalında görüldü. Test adresinde eski paneller açılabilir. | Üç test oturumunda panel seçimini ve öğretmenin konu ödevine erişimini doğrula. | 031 |
+| Yönetici | Raporlar ekranında öğretmen başlığı var. Yetki servisi 503 verdiğinde doğrulama hatasıyla birlikte yetki bulunamadığı yazıyor. | Role uygun başlığı ve kesintide yetkisizlik bildirilmediğini doğrula. | 031 |
+| Öğretmen | Boş arama sonucunda başlık toplamı gösteriyor. Ödev özeti alınamadığında üç sayaç boş, yalnızca birinde açıklama var. | Toplamı ve eşleşen sayıyı ayır, kesinti açıklamasının tüm sayaçları kapsadığını doğrula. | 031 |
+| Öğretmen haftalık planı | Üç boyutta sayfa aralığı görünüyor. T08 eski yazımı bekliyor. Aynı kayıttaki 12 soruluk hedef görünmedi. | Sayfa ve soru birlikte tanımlandığında beklenen gösterimi netleştir, iki paneli ve testi karşılaştır. | 016 |
+| Öğrenci | Boş kademe listesi ve servis kesintisi aynı profil uyarısını gösteriyor. | Bağlantı hatası ile etkin profil bulunmaması ayırt edilebilmeli. | 031 |
 | Canlıya özgü önceki bulgular | Önceki incelemede üç değişken arama yolu ve 19 tabloda istemci rollerine TRUNCATE, TRIGGER ve REFERENCES izinleri görüldü. Testte bu izinler yok. | Olası canlı işlem için ayrı onayla işlevleri, tetikleyicileri ve izinleri yeniden değerlendir. Test SQL dosyasını canlıda kullanma. | 007 |
 | İşlev izinleri | Önceki canlı incelemede rls_auto_enable için iki istemci uyarısı vardı. Testte bu işlev yok. | Ayrı onayla istemci ve PUBLIC çalıştırma izinlerini değerlendir. ensure_rls tetikleyicisini koru. | 007–008 |
 | Sınav testleri | examResultsRepository.test.ts içinde değişiklik öncesi ve sonrası 19 hata. Supabase taklidinde productionSchoolPortalEnabled eksik. | Eksik taklidi ve bağımsız liste beklentilerini incele, testleri yeniden çalıştır. | 029 |

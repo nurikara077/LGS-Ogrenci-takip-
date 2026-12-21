@@ -36,7 +36,7 @@ Canlıdaki gerçek hesap kontrollerinde kullanıcı kendisi oturum açar. Onayla
 
 Aşağıdaki maddeler mevcut işlevlerde eksik kontrolü içindir. Önce geçerli kanıtları incele. Daha önce doğrulanmış ve etkilenmemiş senaryoları yeniden çalıştırma.
 
-- [ ] **012** · Üç panelin menüleri, temel işlevleri ve hata durumları. Rol bazlı eksikleri listele.
+- [x] **012** · Üç panelin menüleri, temel işlevleri ve hata durumları. Rol bazlı eksikleri listele. 21 Aralık 2026 · [Sentetik test sonuçları ve kapsam](CHANGELOG.md). Açık bulgular 016 ve 031 kapsamında.
 - [ ] **013** · Sınıf, ders, öğrenci profili ve öğretmen atamaları. Kademe ve şube filtrelerini doğrula.
 - [ ] **014** · Kaynak, kitap, sayfa ve test takibi. Kısmi ilerleme, mükerrer kayıt engeli ve öğrenci bazlı renkler tutarlı olmalı.
 - [ ] **015** · Bireysel ve toplu ödev oluşturma, teslim, öğretmen onayı ve sayaçlar aynı durumu göstermeli.
@@ -62,5 +62,6 @@ Aşağıdaki maddeler mevcut işlevlerde eksik kontrolü içindir. Önce geçerl
 - [ ] **029** · Sınav deposu testlerindeki eksik Supabase taklidini ve kalan beklentileri incele. Yetki ve kurum sınırı kontrollerini koruyarak 19 başarısız testi doğrula.
 
 - [ ] **030** · Yalıtılmış öğrenci portalı testinde çakışan sayfa aralığını ve gecikmiş ödev bildirimini test şemasıyla karşılaştır. [Gözlem](KNOWN_ISSUES.md)
+- [ ] **031** · Test adresinde üç rolün hangi paneli açtığını oturumla doğrula. Önizleme ayarının dal kapsamını değerlendir. Yetki ve servis hatalarını ayır, rapor başlığını ve öğretmen sayaçlarını kontrol et. [Bulgular](KNOWN_ISSUES.md)
 
 Yeni işlere sıradaki boş numarayı ver. Tamamlanan görevleri yeniden numaralandırma.

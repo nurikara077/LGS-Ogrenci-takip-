@@ -2,6 +2,16 @@
 
 Yeni kayıtları en üste ekle. Tarihi, görev numarasını, ortamı, kullanıcıya etkisini, doğrulamayı ve varsa bilinen commit bağlantısını yaz. Dağıtımı ayrıca doğruladıysan yayın durumunu kaydet.
 
+## 21 Aralık 2026 – 012 · Üç panelin menü, işlev ve hata incelemesi
+
+- [233ee60](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/233ee60001aeb1d9232c54b0301951cbb4687f55) sürümünde sabit test adresi hazırdı. Ana sayfa, /api/health ve /api/db-health HTTP 200 döndürdü. Önizleme ayarı başka dala bağlı göründüğü için gerçek test hesaplarında hangi panelin açıldığı belirsiz (031).
+- Yerel testte sentetik verilerle yeni panellerin 22 menü ve sekmesi açıldı. Yetki veya profil isteğinde 503 benzetimi sonrasında üç rol de yeniden denemeyle toparlandı. [Açık bulgular](KNOWN_ISSUES.md)
+- Yönetici · Sınıflar, Öğrenciler, Deneme Sonuçları, Öğretmenler, Kaynaklar, Ödev Takibi, Katılım Tarihleri, Raporlar ve Veri Yönetimi açıldı. Rapor başlığı öğretmene ait. Servis kesintisinde yetki yok uyarısı da çıktı.
+- Öğretmen · Öğrencilerim, Ödev Ver, Ödevleri Yönet, Kaynaklarım, Haftalık Plan, Raporlar ve Deneme Sonuçları açıldı. Sonuçsuz aramada toplam değişmedi. Ödev özeti kesintisinde üç sayacın yalnızca birinde açıklama vardı.
+- Öğrenci · Ana sayfa, Ödevler, Kaynaklar, Çalışmalarım, Haftalık Plan ve Sınavlar açıldı. Boş listeler, yıl sınırında hafta değişimi ve AYT seçimi kontrol edildi. Profil hatasının nedeni ayırt edilemiyor.
+- Hedefli 188 test geçti. Yerel tarayıcı grubunda ilk turda 12 senaryodan 7 geçti. İki yönetici zaman aşımı daha uzun beklemeyle geçti. Sonuç 9/12. Öğretmen planında 1440, 768 ve 390 pikselde test “Sayfa: 10 - 12” beklerken “Sayfa 10 - 12 (3 sayfa)” görüldü. Sonraki kontrol çalışmadı. Ekran kayıtlarında aynı ödevin 12 soru hedefi görünmedi (016).
+- İnceleme tamamlandı. Gerçek hesaplarla uçtan uca kabul ve tüm test paketi çalıştırılmadı. Yalnızca belgeler güncellendi. Uygulama, ortam ayarları ve veritabanı kayıtları değiştirilmedi. Canlıya erişilmedi.
+
 ## 21 Aralık 2026 – 011 · Test verileri ve PDF için yalıtılmış geri yükleme tamamlandı
 
 - Test projesi yalnızca okundu. Şifreli yerel kopyadan boş PGlite ortamında 2.038 satır yeniden oluşturuldu. Kaynak ve kurtarılan veri içerikleri, 50 birincil anahtar, 51 benzersizlik kısıtı ve 155 yabancı anahtar doğrulandı. [Kapsam ve sınırlar](DATABASE_CHANGES.md)
