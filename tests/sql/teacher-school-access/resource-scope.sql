@@ -57,9 +57,31 @@ BEGIN
       OR j->'students'->1->>'completedPages' IS DISTINCT FROM '0' THEN
      RAISE EXCEPTION 'Class page totals or pupil isolation failed';
    END IF;
+   -- Only the first pupil has evidence. Cover precedence and the Istanbul deadline.
+   INSERT INTO public.tasks(id,organization_id,education_level,student_id,teacher_id,subject_id,resource_id,
+     title,task_type,task_date,due_date,status,verification_status,is_completed,student_completed_at,start_page,end_page,is_deleted)
+   SELECT o||'-color-'||k||n,o,l,o||'-p1'||k,t,s,b,'Pages','PAGE_TARGET',current_date-5,current_date-2,
+     CASE WHEN n IN (3,4,6) THEN 'COMPLETED' ELSE 'PLANNED' END,
+     CASE WHEN n IN (3,4,6) THEN 'VERIFIED' WHEN n=5 THEN 'REJECTED' ELSE 'PENDING' END,
+     n IN (3,4,6),CASE WHEN n=4 THEN now() WHEN n IN (3,6) THEN now()-interval '4 days' END,
+     n,n,n=6
+   FROM generate_series(3,7) n;
+   j:=public.education_teacher_resource_preview(o,a,l,b);
+   IF j->'students'->1->'pageColors' IS DISTINCT FROM '[]'::jsonb
+      OR NOT (j->'students'->0->'pageColors' @> '[{"start":1,"end":2,"color":"YELLOW"},
+        {"start":3,"end":3,"color":"GREEN"},{"start":4,"end":4,"color":"BLUE"},
+        {"start":5,"end":5,"color":"RED"},{"start":7,"end":7,"color":"RED"}]'::jsonb)
+      OR jsonb_array_length(j->'students'->0->'pageColors') IS DISTINCT FROM 6 THEN
+     RAISE EXCEPTION 'Page colors or student isolation failed';
+   END IF;
    UPDATE public.class_resource_assignments SET is_active=false WHERE id=o||'-cra'||k;
    j:=public.education_teacher_resource_preview(o,a,l,b);
    IF j->>'studentCount'<>'1' OR j->>'classCount'<>'0' OR j->'students'->0->>'source'<>'STUDENT' OR j->'students'->0->>'startPage'<>'3' THEN RAISE EXCEPTION 'Individual scope %',j; END IF;
+   IF NOT coalesce(j->'students'->0->'pageColors' @> '[{"start":19,"end":20,"color":"YELLOW"}]'::jsonb,false)
+      OR EXISTS (SELECT FROM jsonb_array_elements(j->'students'->0->'pageColors') v
+                 WHERE (v->>'start')::int<3 OR (v->>'end')::int>20) THEN
+     RAISE EXCEPTION 'Page colors outside assignment';
+   END IF;
    -- Individual scope 3..20 clips both ends. Only 3,4,5,19,20 count.
    p:=public.education_student_portal_snapshot(o,o||'-u1'||k,l);
    IF j->'students'->0->>'completedPages' IS DISTINCT FROM '9'

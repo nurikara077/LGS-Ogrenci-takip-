@@ -2,6 +2,13 @@
 
 Yeni kayıtları en üste ekle. Tarihi, görev numarasını, ortamı, kullanıcıya etkisini, doğrulamayı ve varsa bilinen commit bağlantısını yaz. Dağıtımı ayrıca doğruladıysan yayın durumunu kaydet.
 
+## 21 Aralık 2026 – 035 · Öğrenciye özel beş renkli sayfa takibi
+
+- Öğretmen ekranında Kaynaklarım → kitap → Atamalar ve ilerleme → Sayfa takibi. Her öğrenci için atanan sayfalar 100 sayfalık bölümler halinde açılır. Her renge simge, açıklama ve erişilebilir sayfa etiketi eklendi. Yenilemede açık bölüm korunuyor.
+- Yetkili ödevlerde öncelik sırasıyla geç onaylı mavi, onaylı yeşil, reddedilmiş kırmızı, teslim veya kısmi çalışma sarı ve gecikmiş kırmızıdır. Geri kalan sayfalar beyazdır. Gecikme öğrencinin teslimi ile kontrol tarihi karşılaştırılarak İstanbul saatine göre belirlenir.
+- [Test yordamı](DATABASE_CHANGES.md) öncesinde SQL testi hatayı gösterdi. Sonrasında iki kademede kaynak, öğrenme ve sınıfa konu ödevi senaryoları geçti. 190 hedefli test ve TypeScript kontrolü geçti. Yerel Chrome denemesinde iki öğrenci, beş durum, arama, bölüm geçişi ve yenileme doğrulandı.
+- Ortak 34 eşleşmede sayaçlar aynı kaldı. Test verisinde onaylı 215 sayfanın 131 tanesinde çalışma kaydı var. 84 sayfa ödev onayı nedeniyle yeşil, çalışma sayacına eklenmedi. 299 sayfa kırmızı. Sarı ve mavi durumlar sentetik verilerle denendi. Canlıya erişilmedi.
+
 ## 21 Aralık 2026 – 034 · Öğretmen ve öğrenci kitap ilerlemesi
 
 - Sabit test adresi [edd4d7b](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/edd4d7b556fe11cd208cc1f439d2a702ba3a2496) sürümüne geçti. Ana sayfa, /api/health ve /api/db-health HTTP 200 döndürdü. GitHub Actions üzerinde doğrudan staging gönderimi için çalışma görünmedi.

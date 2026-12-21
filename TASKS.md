@@ -39,7 +39,7 @@ Aşağıdaki maddeler mevcut işlevlerde eksik kontrolü içindir. Önce geçerl
 - [x] **012** · Üç panelin menüleri, temel işlevleri ve hata durumları. Rol bazlı eksikleri listele. 21 Aralık 2026 · [Sentetik test sonuçları ve kapsam](CHANGELOG.md). Açık bulgular 016 ve 032 kapsamında.
 - [x] **013** · Sınıf, ders, öğrenci profili ve öğretmen atamaları. Kademe ve şube filtrelerini doğrula. 21 Aralık 2026 · [İnceleme sonuçları](CHANGELOG.md). Şube değişiminde açık kalan öğrenci formu 033 kapsamında.
 - [ ] **014** · Kaynak, kitap, sayfa ve test takibi. Kısmi ilerleme, mükerrer kayıt engeli ve öğrenci bazlı renkler tutarlı olmalı.
-  - 21 Aralık 2026 · [Test incelemesi](CHANGELOG.md) yapıldı. Sayaçlar 034 ile eşitlendi. Renkler için 035 sonrasında kabulü yeniden doğrula. SQL senaryosu 030 kapsamında.
+  - 21 Aralık 2026 · [Test incelemesi](CHANGELOG.md) yapıldı. Sayaçlar 034 ile eşitlendi. 035 ile renkler eklendi. Son kabulü ayrıca doğrula. SQL senaryosu 030 kapsamında.
 - [ ] **015** · Bireysel ve toplu ödev oluşturma, teslim, öğretmen onayı ve sayaçlar aynı durumu göstermeli.
 - [ ] **016** · Haftalık plan, günlük dağılım ve kontrol günü iki panelde tutarlı olmalı.
 - [ ] **017** · LGS sınavları. Ders bazında doğru, yanlış, boş ve netler ile oturum ve toplam netleri karşılaştır.
@@ -67,6 +67,6 @@ Aşağıdaki maddeler mevcut işlevlerde eksik kontrolü içindir. Önce geçerl
 - [ ] **032** · Yetki ve servis hatalarını ayır, yönetici rapor başlığını ve öğretmen sayaçlarını kontrol et. [Bulgular](KNOWN_ISSUES.md)
 - [x] **033** · 21 Aralık 2026 · Şube ve arama filtresi dışında kalan öğrenci formu kapanıyor. Kaydedilmemiş değişikliklerde geçiş için onay isteniyor. [Test sonuçları](CHANGELOG.md)
 - [x] **034** · 21 Aralık 2026 · Öğretmen ve öğrenci kitap ilerlemesi eşitlendi. 34 ortak kayıtta fark yok. [Doğrulama](CHANGELOG.md)
-- [ ] **035** · Güncel öğretmen kaynak ekranında öğrenciye ve kitaba özel sayfa durumlarını renk ve metinle göster. Başka öğrencinin ilerlemesinin karışmadığını doğrula. [Bulgu](KNOWN_ISSUES.md)
+- [x] **035** · 21 Aralık 2026 · Öğretmen kaynaklarında öğrenciye ve kitaba özel beş renkli sayfa takibi etkinleştirildi. [Sonuçlar](CHANGELOG.md)
 
 Yeni işlere sıradaki boş numarayı ver. Tamamlanan görevleri yeniden numaralandırma.

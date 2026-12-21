@@ -2,7 +2,8 @@ import type {SchoolLevel} from './schoolLevelScope.js';
 export type ResourceSummary={id:string;name:string;publisher:string|null;subjectName:string;gradeLevel:number;totalPages:number|null;startPage:number|null;endPage:number|null;studentCount:number;classCount:number};
 export type ResourceTopic={id:string;name:string;unitName:string|null;startPage:number|null;endPage:number|null};
 export type ResourceTest={id:string;topicName:string;unitName:string|null;number:number;questions:number;startPage:number|null;endPage:number|null};
-export type ResourceStudent={id:string;name:string;className:string|null;source:'CLASS'|'STUDENT';startPage:number|null;endPage:number|null;completedPages:number;assignedCompletedPages:number;completedTests:number;homeworkCount:number;completedHomework:number;questions:number;minutes:number};
+export type PageBand={start:number;end:number;color:'GREEN'|'BLUE'|'YELLOW'|'RED'};
+export type ResourceStudent={id:string;pageColors?:PageBand[];name:string;className:string|null;source:'CLASS'|'STUDENT';startPage:number|null;endPage:number|null;completedPages:number;assignedCompletedPages:number;completedTests:number;homeworkCount:number;completedHomework:number;questions:number;minutes:number};
 export type ResourceList={educationLevel:SchoolLevel;resourceCount:number;resources:ResourceSummary[]};
 export type ResourceDetail={educationLevel:SchoolLevel;resourceId:string;studentCount:number;classCount:number;topicCount:number;testCount:number;questionCount:number;classes:{id:string;name:string}[];topics:ResourceTopic[];tests:ResourceTest[];students:ResourceStudent[]};
 const fail=()=>{throw new Error('Invalid teacher resource response');};
@@ -22,6 +23,17 @@ export function parseResourceList(raw:unknown,level:SchoolLevel):ResourceList{
  const resourceCount=count(r.resourceCount);if(resources.length!==Math.min(resourceCount,500))return fail();
  return {educationLevel:level,resources,resourceCount};
 }
+function parsePageBands(value:unknown,startPage:number|null,endPage:number|null):PageBand[]{
+ if(!Array.isArray(value))return fail();
+ let previous=0;
+ return value.map(item=>{
+  const band=record(item),start=count(band.start),end=count(band.end),color=band.color;
+  if(!startPage||!endPage||start<startPage||start<=previous||end<start||end>endPage)return fail();
+  if(color!=='BLUE'&&color!=='GREEN'&&color!=='YELLOW'&&color!=='RED')return fail();
+  previous=end;
+  return {start,end,color};
+ });
+}
 export function parseResourceDetail(raw:unknown,level:SchoolLevel,resourceId:string):ResourceDetail{
  const r=record(raw);if(r.educationLevel!==level||r.resourceId!==resourceId)return fail();
  const studentCount=count(r.studentCount),classCount=count(r.classCount),topicCount=count(r.topicCount),testCount=count(r.testCount),questionCount=count(r.questionCount);
@@ -35,7 +47,9 @@ export function parseResourceDetail(raw:unknown,level:SchoolLevel,resourceId:str
    if(x.source!=='CLASS'&&x.source!=='STUDENT')return fail();
    const completedPages=count(x.completedPages),assignedCompletedPages=count(x.assignedCompletedPages),completedTests=count(x.completedTests),homeworkCount=count(x.homeworkCount),completedHomework=count(x.completedHomework);
    if(assignedCompletedPages>completedPages||completedTests>testCount||completedHomework>homeworkCount)return fail();
-   return {id:str(x.id),name:str(x.name),className:nullable(x.className),source:x.source as 'CLASS'|'STUDENT',startPage:page(x.startPage),endPage:page(x.endPage),completedPages,assignedCompletedPages,completedTests,homeworkCount,completedHomework,questions:count(x.questions),minutes:count(x.minutes)};
+   const startPage=page(x.startPage),endPage=page(x.endPage);
+   const colors=x.pageColors===undefined?{}:{pageColors:parsePageBands(x.pageColors,startPage,endPage)};
+   return {id:str(x.id),name:str(x.name),className:nullable(x.className),source:x.source as 'CLASS'|'STUDENT',startPage,endPage,...colors,completedPages,assignedCompletedPages,completedTests,homeworkCount,completedHomework,questions:count(x.questions),minutes:count(x.minutes)};
  });
  if(classes.length!==Math.min(classCount,500)||topics.length!==Math.min(topicCount,500)||tests.length!==Math.min(testCount,2000)||students.length!==Math.min(studentCount,500))return fail();
  const shownQuestions=tests.reduce((sum,t)=>sum+t.questions,0);if(shownQuestions>questionCount||(testCount===tests.length&&shownQuestions!==questionCount))return fail();

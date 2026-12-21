@@ -1,4 +1,5 @@
 import React,{useEffect,useState} from 'react';
+import {StudentBookPages} from './StudentBookPages';
 import {BookOpen,ChevronLeft,RefreshCw} from 'lucide-react';
 import type {SchoolLevel} from '../../utils/schoolLevelScope';
 import {parseResourceList,parseResourceDetail,assignedPageProgress,type ResourceList,type ResourceDetail} from '../../utils/teacherSchoolResources';
@@ -12,6 +13,15 @@ export function TeacherSchoolResources({level}:{key?:SchoolLevel;level:SchoolLev
  const [list,setList]=useState<ResourceList|null>(null),[selected,setSelected]=useState<string|null>(null),[detail,setDetail]=useState<ResourceDetail|null>(null);
  const [version,setVersion]=useState(0),[err,setErr]=useState(''),[query,setQuery]=useState(''),[subject,setSubject]=useState('ALL');
  const [tab,setTab]=useState<'catalog'|'students'>('catalog'),[detailQuery,setDetailQuery]=useState('');
+ // Retain only the expanded page windows across periodic data reloads.
+ const [windows,setWindows]=useState(new Map<string,number>());
+ function showPages(key:string,position:number|undefined){
+  setWindows(current=>{
+   const next=new Map(current);
+   if(position===undefined)next.delete(key);else next.set(key,position);
+   return next;
+  });
+ }
  const reload=()=>{setList(null);setDetail(null);setErr('');setVersion(v=>v+1);};
  useEffect(()=>{
   const c=new AbortController();
@@ -45,7 +55,7 @@ export function TeacherSchoolResources({level}:{key?:SchoolLevel;level:SchoolLev
    <div className="flex flex-wrap gap-2"><input aria-label="Kitap ara" type="search" placeholder="Kitap veya yayınevi ara" value={query} onChange={e=>setQuery(e.target.value)} className="flex-1 min-w-40 rounded-lg border p-2 text-sm"/>
    <select aria-label="Ders filtresi" value={subject} onChange={e=>setSubject(e.target.value)} className="rounded-lg border p-2 text-sm"><option value="ALL">Tüm dersler</option>{[...new Set<string>(list.resources.map(b=>b.subjectName))].sort((a,b)=>a.localeCompare(b,'tr')).map(s=><option key={s}>{s}</option>)}</select></div>
    {list.resourceCount>list.resources.length&&<p className="mt-2 text-xs text-amber-800">İlk {list.resources.length} kaynak gösteriliyor.</p>}
-   <div className="mt-3 divide-y divide-slate-100">{filtered.map(b=><button key={b.id} type="button" onClick={()=>{setSelected(b.id);setTab('catalog');setDetailQuery('');setErr('');}} className="flex w-full text-left items-center gap-3 py-3">
+   <div className="mt-3 divide-y divide-slate-100">{filtered.map(b=><button key={b.id} type="button" onClick={()=>{setWindows(new Map());setSelected(b.id);setTab('catalog');setDetailQuery('');setErr('');}} className="flex w-full text-left items-center gap-3 py-3">
     <span className="rounded-lg bg-blue-50 p-3 text-blue-900"><BookOpen className="h-5 w-5"/></span><span className="flex-1"><strong className="block text-slate-900">{b.name}</strong><span className="text-xs text-slate-600">{b.publisher?b.publisher+' · ':''}{b.subjectName} · {b.gradeLevel}. sınıf</span><span className="block text-xs text-slate-500">{b.classCount} sınıf · {b.studentCount} öğrenci</span></span>
     <span className="text-sm text-blue-900">İncele →</span></button>)}
     {!filtered.length&&<p className="text-sm text-slate-500 py-6 text-center">Bu kapsamda atanmış kitap bulunamadı.</p>}
@@ -63,11 +73,14 @@ export function TeacherSchoolResources({level}:{key?:SchoolLevel;level:SchoolLev
        <h4 className="font-semibold">Atanmış sınıflar ({detail.classCount})</h4><p className="text-sm text-slate-600">{detail.classes.map(c=>c.name).join(' · ')||'Sınıf ataması yok'}</p>
        <h4 className="font-semibold">Öğrenci ilerlemesi</h4>
        <div className="space-y-2">{studentRows.map(s=>{const {completed,total,percent:pct}=assignedPageProgress(s);
+       const windowKey=JSON.stringify([level,book.id,s.id,s.startPage,s.endPage]);
        return <article key={s.id} className="rounded-lg border border-slate-200 p-3 space-y-2"><div className="flex justify-between gap-2 flex-wrap"><strong>{s.name}</strong><span className="text-sm text-slate-600">{s.className??'Bireysel'} · {s.source==='CLASS'?'Sınıf ataması':'Öğrenci ataması'}</span></div>
        <p className="text-xs text-slate-500">Atanan kapsam: {range(s.startPage,s.endPage)}</p>
        <div className="flex justify-between text-sm"><span>Atanan sayfalar: {total===null?'—':completed+'/'+total+' sayfa'}</span><strong>{pct===null?'—':`% ${pct.toLocaleString('tr-TR')}`}</strong></div>
        {pct!==null&&<div className="bg-slate-100 rounded-full h-2 overflow-hidden"><div className="bg-emerald-600 h-full" style={{width:`${pct}%`}}/></div>}
-       <div className="grid grid-cols-2 sm:grid-cols-4 text-sm gap-2"><span>Kitabın tamamı: {s.completedPages}/{book.totalPages??'—'} sayfa</span><span>{s.completedTests}/{detail.testCount} test</span><span>{s.completedHomework}/{s.homeworkCount} ödev</span><span>{s.questions} soru · {s.minutes} dk</span></div></article>})}
+       <div className="grid grid-cols-2 sm:grid-cols-4 text-sm gap-2"><span>Kitabın tamamı: {s.completedPages}/{book.totalPages??'—'} sayfa</span><span>{s.completedTests}/{detail.testCount} test</span><span>{s.completedHomework}/{s.homeworkCount} ödev</span><span>{s.questions} soru · {s.minutes} dk</span></div>
+       <StudentBookPages student={s} position={windows.get(windowKey)} onPosition={value=>showPages(windowKey,value)}/>
+       </article>})}
        {!studentRows.length&&<p className="text-sm text-slate-500">Gösterilecek öğrenci bulunamadı.</p>}</div>
        {detail.studentCount>detail.students.length&&<p className="text-xs text-amber-800">İlk {detail.students.length} öğrenci gösteriliyor.</p>}
      </>}</>}

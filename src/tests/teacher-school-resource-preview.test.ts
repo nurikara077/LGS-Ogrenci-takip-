@@ -1,3 +1,4 @@
+import {pageWindow} from '../components/teacher/StudentBookPages';
 import {describe,expect,it} from 'vitest';
 import {parseResourcePreviewInput,parseResourceList,parseResourceDetail,assignedPageProgress,resourcePagePercent} from '../utils/teacherSchoolResources';
 const H='HIGH_SCHOOL' as const;
@@ -22,6 +23,21 @@ describe('scoped teacher library contracts',()=>{
  it('rejects inconsistent detail, missing rows, duplicate students and invalid totals',()=>{
   for(const bad of [{...detail,studentCount:2},{...detail,questionCount:11},{...detail,students:[{...student,completedTests:2}]},
    {...detail,students:[{...student,assignedCompletedPages:21}]},{...detail,students:[student,student],studentCount:2}])expect(()=>parseResourceDetail(bad,H,book.id)).toThrow();
+ });
+ it('isolates sorted page bands and fills gaps with white',()=>{
+  const pageColors=[{start:1,end:2,color:'GREEN'},{start:3,end:3,color:'BLUE'},
+   {start:4,end:4,color:'RED'},{start:6,end:8,color:'YELLOW'}];
+  const raw={...detail,studentCount:2,students:[{...student,pageColors},{...student,id:'other',pageColors:[]}]};
+  const [first,other]=parseResourceDetail(raw,H,book.id).students;
+  expect(pageWindow(first.pageColors!,2,6)).toEqual(['GREEN','BLUE','RED','WHITE','YELLOW']);
+  expect(pageWindow(other.pageColors!,2,6)).toEqual(Array(5).fill('WHITE'));
+  expect(pageWindow([{start:99,end:102,color:'RED'}],101,103)).toEqual(['RED','RED','WHITE']);
+ });
+ it('rejects overlapping, inverted, unknown or out-of-assignment page colors',()=>{
+  const band={start:3,end:5,color:'BLUE'};
+  for(const pageColors of [[band,band],[{...band,start:7}],[{...band,color:'OTHER'}],[{...band,start:0}],[{...band,end:41}]]){
+   expect(()=>parseResourceDetail({...detail,students:[{...student,pageColors}]},H,book.id)).toThrow();
+  }
  });
  it('shows assigned progress independently of the full book',()=>{
   expect(assignedPageProgress(student)).toEqual({completed:20,total:40,percent:50});

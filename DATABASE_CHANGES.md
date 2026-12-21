@@ -2,6 +2,12 @@
 
 Test ve canlı Supabase projelerini ayrı izle. Her kayıt için tarih, ortam, geçiş adı, ilgili dosya, uygulama sonucu, veri kontrolü ve geri dönüş koşullarını yaz. Hazırlanmış SQL ile uygulanmış işlemi ayır. Gizli değerleri ve satır içeriklerini kaydetme.
 
+## 21 Aralık 2026 – 035 · Sayfa durumları · Yalnızca lgs-takip-staging
+
+- [Geçiş](supabase/migrations/20261221103458_teacher_student_page_colors.sql) test projesine 20261221103824 · teacher_student_page_colors olarak uygulandı. Yalnızca education_private.teacher_resource_preview okuma yordamı değişti. Mevcut yetki kontrolleri, erişim izinleri ve sayaçlar korundu. Yordam her öğrenci için atanan kapsamla sınırlı, çakışmayan renk aralıkları döndürüyor.
+- 13 tablodaki 1.589 satırın sıralı içerik özetleri aynı kaldı. 7 kitabın yanıtları yeni pageColors alanı dışında değişmedi. [SQL kabulü](tests/sql/teacher-school-access/resource-scope.sql) 034 ve 035 sonrasında yalıtılmış ortamda çalıştırılır.
+- Geri dönüş gerekirse önce test projesini ve yordam gövdesinin md5 değerini (a1885d16176a18ec84a4ad5fb92c2aa5) doğrula. Sonraki değişiklikleri ezme. Yeni bir test geçişinde [034 dosyasındaki](supabase/migrations/20261221101935_teacher_book_progress.sql) yalnızca CREATE OR REPLACE FUNCTION bloğunu uygula. Arayüzü önceki sürüme döndürüp yetki ve sayaçları kontrol et. Veri geri yüklemesi gerekmez.
+
 ## 21 Aralık 2026 – 034 · Kitap sayacı · Yalnızca lgs-takip-staging
 
 - [Sürümlü geçiş](supabase/migrations/20261221101935_teacher_book_progress.sql) test projesinde 20261221102207 adıyla kaydedilen teacher_book_progress geçişidir. education_private.teacher_resource_preview mevcut çalışma aralıklarını birleştirir. Silinen çalışmalar sayılmaz. Atanan aralık ve tüm kitap ayrı hesaplanır. Tablo veya kayıt değişikliği yok. İzinler ve boş search_path korundu.
