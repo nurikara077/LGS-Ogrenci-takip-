@@ -1,5 +1,8 @@
 # Ortak veritabanı geçiş provası
 
+> **Tarihsel kayıt · 21 Aralık 2026 güncellemesi** — Bu prova yalnızca yalıtılmış kopya içindir. 20 Aralık geçişinin uygulama kaydı aşağıdaki veritabanı günlüğündedir. [Proje durumu](../../PROJECT_STATUS.md) · [Veritabanı kaydı](../../DATABASE_CHANGES.md) · [Yayın prosedürü](../../DEPLOYMENT.md)
+
+
 Hedef, kademe ve okul portalı bulunan test şemasının yalıtılmış kopyasıdır. Başlangıç noktası b4b34f6 arşividir. Uygulama, Vercel ayarları ve otomatik Supabase geçiş dizini değişmez. Bu paket canlıda veya test sunucusunda çalıştırılmamalıdır.
 
 ## Kararlar

@@ -1,5 +1,8 @@
 # Tarhan360 • Eski LGS veritabanı için geçiş paketi
 
+> **Tarihsel kayıt · 21 Aralık 2026 güncellemesi** — 20 Aralık 2026 tarihinde birleşik portal geçişi uygulandı. Bu eski tek kademeli şema talimatlarını mevcut test veya canlı veritabanında yeniden çalıştırmayın. [Proje durumu](../../PROJECT_STATUS.md) · [Veritabanı kaydı](../../DATABASE_CHANGES.md) · [Yayın prosedürü](../../DEPLOYMENT.md)
+
+
 Kaynak sürüm 6a84de8. Paket mevcut tek kademeli veritabanı içindir. Staging veritabanına uygulanmaz. GitHub'a gönderilmesi SQL çalıştırmaz.
 
 ## Kapsam

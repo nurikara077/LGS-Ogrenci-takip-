@@ -1,5 +1,8 @@
 # Tarhan360 kaynak karşılaştırması
 
+> **Tarihsel kayıt · 21 Aralık 2026 güncellemesi** — Buradaki entegrasyon dalı ve pilot ayarları kaynak karşılaştırmasına aittir. Geliştirme dalı `staging`. Test adresi bu dalın Preview dağıtımını izler (024, 031). [Proje durumu](../PROJECT_STATUS.md) · [Veritabanı kaydı](../DATABASE_CHANGES.md) · [Yayın prosedürü](../DEPLOYMENT.md)
+
+
 Ortak dal `integration/reconcile-tarhan360`. Bu kayıt bir yayın onayı değildir.
 Canlı ve sabit test adresleri ile veritabanları değiştirilmedi.
 

@@ -1,5 +1,8 @@
 # Supabase SQL kaynak arşivi
 
+> **Tarihsel kayıt · 21 Aralık 2026 güncellemesi** — Bu envanter tek bir sürümdeki eksik tanımları kapsar. Tam yedek veya güncel kurulum paketi olarak kullanmayın. [Proje durumu](../../PROJECT_STATUS.md) · [Veritabanı kaydı](../../DATABASE_CHANGES.md) · [Yayın prosedürü](../../DEPLOYMENT.md)
+
+
 746e1015ea4495eb32d0c0ab9cacfde976d0e5e3 sürümünde test fikstürleri dışındaki SQL dosyalarında CREATE tanımı bulunmayan tablo ve fonksiyon adları esas alındı. Aynı adı taşıyan farklı imzalar ve mevcut tanımların sürüm farkları kapsam dışında. İki klasör birbirinden bağımsızdır.
 
 | Klasör | Tablo | public fonksiyonu | education_private fonksiyonu | Kısıt | Bağımsız indeks | Tetikleyici | Politika |

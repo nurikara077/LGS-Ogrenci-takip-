@@ -1,5 +1,8 @@
 # LGS geçiş adayı • aşama 1
 
+> **Tarihsel kayıt · 21 Aralık 2026 güncellemesi** — 20 Aralık 2026 tarihinde birleşik portal geçişi uygulandı. Bu eski tek kademeli şema talimatlarını mevcut test veya canlı veritabanında yeniden çalıştırmayın. [Proje durumu](../../PROJECT_STATUS.md) · [Veritabanı kaydı](../../DATABASE_CHANGES.md) · [Yayın prosedürü](../../DEPLOYMENT.md)
+
+
 Kaynak sürüm f710da5. Yalnız eski tek kademeli şema için. Otomatik dağıtıma bağlı değildir. Staging veritabanında, reconcile paketiyle birlikte veya mevcut auth_sessions üzerine çalıştırmayın.
 
 ## Yerel prova

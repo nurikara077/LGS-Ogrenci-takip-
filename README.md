@@ -1,23 +1,14 @@
-<div align="center">
-<img width="1200" height="475" alt="GHBanner" src="https://ai.google.dev/static/site-assets/images/share-ais-513315318.png" />
-</div>
+# Tarhan360
 
-# Run and deploy your AI Studio app
+Ortaokul (5–8) ve lise (9–12) öğrencilerinin ödev, çalışma ve sınav takibi için yönetici, öğretmen ve öğrenci panelleri.
 
-This contains everything you need to run your app locally.
+- [Proje durumu](PROJECT_STATUS.md) son doğrulanan sürümleri ve erişim kurallarını gösterir.
+- [Görev listesi](TASKS.md), [bilinen sorunlar](KNOWN_ISSUES.md) ve [değişiklik geçmişi](CHANGELOG.md) kabul sonuçlarını ve açık işleri içerir.
+- [Çalışma kuralları](AGENTS.md), [yayın prosedürü](DEPLOYMENT.md) ve [veritabanı kaydı](DATABASE_CHANGES.md) ortam seçimi ve geçişler için başvuru kaynaklarıdır.
 
-View your app in AI Studio: https://ai.studio/apps/e0acac7c-672b-4a70-a161-10da2f0c4342
+## Yerel geliştirme
 
-## Run Locally
-
-**Prerequisites:**  Node.js
-
-
-1. Install dependencies:
-   `npm install`
-2. Set the `GEMINI_API_KEY` in [.env.local](.env.local) to your Gemini API key
-3. Run the app:
-   `npm run dev`
+Node.js ve npm ile depo kökünde `npm ci`, ardından `npm run dev` çalıştırın. [Sunucu](server.ts) varsayılan olarak 3000 numaralı bağlantı noktasını kullanır. Varsayılan veri sağlayıcısı Supabase'dir. Giriş ve veri işlemleri için sunucuda yalnızca test ortamı yapılandırmasını kullanın. Gizli değerleri depoya eklemeyin.
 
 ## Data Provider
 
@@ -37,8 +28,11 @@ Preview runtime is restricted to that project and the staging Supabase ref.
 Other Vercel Preview deployments, including Previews in the Production
 project, fail closed before creating a Supabase client. Production runtime
 retains the existing staging-configuration guard; it does not add a new
-Production project identity requirement. The staging project's `production`
-target is not an application deployment target; its runtime is rejected. The
+Production project identity requirement. The [runtime guard](api/_lib/supabase.ts) also accepts the staging project's
+`production` target when the environment and target match and the staging
+Supabase configuration passes validation. This does not switch the test site
+to that target. The [test deployment](DEPLOYMENT.md) uses the staging branch
+on Preview with its own portal setting. The
 Production Vercel project's build command must remain unchanged. Vercel
 runtimes with missing or unsupported `VERCEL_ENV` values fail closed.
 Conflicting standard `VERCEL_ENV` and `VERCEL_TARGET_ENV` values also fail
@@ -61,6 +55,12 @@ this cleanup. After deployment, verify login and the student, teacher and
 administrator workflows before removing obsolete hosting configuration.
 
 ### Deneme sınavı sonuçları
+
+[Staging kabulünde](CHANGELOG.md) LGS oturum ve toplam netleri üç panelde doğrulandı (017). YKS raporunda beş belge puanı kontrol edildi (018). Sınıf ve kurum raporlarında net ve belge puanı ayrı sıralanır. Eşit sonuçlar aynı sırayı alır (020). Tekrar yükleme denetiminin kapsamı [043 geçişinde](DATABASE_CHANGES.md) kayıtlıdır.
+
+#### İlk PDF ve Excel aktarımının tarihsel kapsamı
+
+Aşağıdaki açıklama ilk aktarım sürümüne aittir. Güncel raporlamayı ve tüm geçişleri kapsamaz.
 
 Deneme sonuçları özelliği **sunucu taraflı özellik bayrağı** ile yönetilir. Production ortamında `EXAM_RESULTS_PRODUCTION_ENABLED` açıkça `true`/`1` yapılmadıkça özellik varsayılan olarak kapalıdır; bu durumda yönetici/öğretmen/öğrenci arayüzünde deneme sonuçları kartı, sekmesi ve paneli gösterilmez ve API işlemleri yetkilendirilmez. Staging Preview ortamında mevcut deneme sonuçları akışı çalışmaya devam eder. İstemci, gizli ortam değişkeni değerini okumaz; yalnızca kimlik doğrulamalı, salt okunur bir özellik-durumu kontrolüyle arayüz görünürlüğünü belirler.
 
@@ -112,7 +112,7 @@ subject, resource, and request idempotency before writing tasks.
 
 ## Admin Authentication
 
-The protected admin identity is Nuri Kara. Configure `ADMIN_EMAIL` and
+Configure `ADMIN_EMAIL` and
 `ADMIN_PASSWORD_HASH` only as server-side environment variables (for example
 in Vercel), never with a `VITE_` prefix. Generate the PBKDF2 hash outside the
 repository and do not store the plaintext password in source

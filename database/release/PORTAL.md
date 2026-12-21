@@ -1,5 +1,8 @@
 # Ortaokul ve lise portalı • birleşik geçiş
 
+> **Tarihsel kayıt · 21 Aralık 2026 güncellemesi** — 20 Aralık 2026 tarihinde birleşik portal geçişi uygulandı. Bu eski tek kademeli şema talimatlarını mevcut test veya canlı veritabanında yeniden çalıştırmayın. [Proje durumu](../../PROJECT_STATUS.md) · [Veritabanı kaydı](../../DATABASE_CHANGES.md) · [Yayın prosedürü](../../DEPLOYMENT.md)
+
+
 Bu seçenek henüz ilk geçiş yapılmamış eski LGS şeması içindir. Staging veritabanına uygulanmaz. Temel release.sql ile birlikte çalıştırmayın. Eski ve yeni uygulama sürümlerini aynı anda yazmaya açmayın.
 
 ## Paketi üretme

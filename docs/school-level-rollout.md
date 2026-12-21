@@ -1,5 +1,8 @@
 # Tarhan360 — Ortaokul ve lise kademe ayrımı
 
+> **Tarihsel kayıt · 21 Aralık 2026 güncellemesi** — Kademe alanlarının bulunmadığı ve öğretmen panelinin henüz etkin olmadığı notlar geçiş öncesine aittir. 20 Aralık geçişi kademe alanlarını ve portal işlevlerini kapsadı. Öğretmen erişimi etkin atamalara bağlıdır. [Proje durumu](../PROJECT_STATUS.md) · [Veritabanı kaydı](../DATABASE_CHANGES.md) · [Yayın prosedürü](../DEPLOYMENT.md)
+
+
 ## Ürün kararı
 - Tek kurum, tek yönetici paneli, tek öğretmen hesabı, tek ortak uygulama ve veri tabanı.
 - 5–8 ortaokul; 9–12 lise. Mevcut Tarhan360 görünümü ve özellikleri korunur.

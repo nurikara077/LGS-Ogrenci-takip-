@@ -61,7 +61,7 @@ Aşağıdaki maddeler mevcut işlevlerde eksik kontrolü içindir. Önce geçerl
 - [x] **024** · Sabit test adresini `staging` dalına bağla. 20 Aralık 2026 tarihinde `ca40f59` → `904f003` otomatik geçişi doğrulandı. Kullanıcı kapsamı test ortamıyla sınırladı. Canlı eşleşmesi sonraki onaylı yayında [yayın prosedürü](DEPLOYMENT.md) kapsamında kontrol edilecek.
 - [x] **025** · 21 Aralık 2026 · [Üç panelin başlangıç ölçümleri](docs/performans-025.md) kaydedildi. Sonraki ölçüm 046 kapsamında.
 - [x] **026** · 21 Aralık 2026 · Üç panelde telefon ve tablet boyutlarında giriş, menü, tablo, grafik ve form kontrolleri geçti. [Sentetik kabul ve kapsam](CHANGELOG.md)
-- [ ] **027** · Eski teknik belgeleri son doğrulanmış davranışla karşılaştır. Tarihsel kayıtları koruyarak güncel belgelere yönlendir.
+- [x] **027** · 21 Aralık 2026 · [README](README.md) güncellendi. On tarihsel belgenin içeriği korundu ve güncel kayıtlara bağlandı. [Karşılaştırma](CHANGELOG.md)
 
 - [x] **028** · Öğretmen panelinde sınıfa konu ödevi. Sınıf ve kitap seçildikten sonra kitaptaki konular görünsün. Önceden verilen konular seçilemesin ve yeni konunun yayımlanmış testleri birlikte atanabilsin.
   - 20 Aralık 2026 · Sentetik tarayıcı kontrolü ve yalıtılmış SQL provası geçti. Test veritabanı geçişi ve önizleme sağlık kontrolleri doğrulandı. İlgili görev: 015.

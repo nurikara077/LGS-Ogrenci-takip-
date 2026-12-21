@@ -1,4 +1,7 @@
 # Tarhan360 — Kademe geçişi kontrol listesi
+
+> **Tarihsel kayıt · 21 Aralık 2026 güncellemesi** — 16. satırdaki açık geçiş kaydı önceki aşamaya aittir. 20 Aralık geçişi kaydedildi. Üç rol, kademe değişimi ve eski kayıtların görünümü 002–006 kapsamında doğrulandı. [Proje durumu](../PROJECT_STATUS.md) · [Veritabanı kaydı](../DATABASE_CHANGES.md) · [Yayın prosedürü](../DEPLOYMENT.md)
+
 Tek kurum, tek yönetici paneli, tek öğretmen e-posta hesabı. Okul kademesi seçiminden sonra bütün veriler ve işlemler sunucuda yeniden yetkilendirilir. Ortaokul ve lise aynı işlevleri kullanır. 
    
 **Çalışma kuralı:** Her aşama staging şemasında yalnız sentetik/geri alınan veriyle, GitHub CI ve mümkünse uçtan uca tarayıcıyla kontrol edilir. Bir aşamanın kodlanması canlıda kullanılabilir olduğu anlamına gelmez. Canlıya alma en son; yedek, fark denetimi, geri dönüş planı ve kabul testleri olmadan birleştirme yok.

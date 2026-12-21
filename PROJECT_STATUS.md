@@ -89,7 +89,9 @@ Bu tablo son doğrulama anını gösterir. Belge commitleri dalın son kimliğin
 
 **026 · 21 Aralık 2026** · [Üç rol ve iki ekran boyutunda sentetik kontroller](CHANGELOG.md) geçti. Gerçek cihaz ve gerçek oturum denenmedi. Uygulama ve veriler değişmedi.
 
-**Önerilen sıradaki iş** · [027 – Teknik belgelerin karşılaştırılması](TASKS.md). Yayın öncesinde 030, 032 ve 029 ile 040 arasındaki kayıt örtüşmesini değerlendir. [023 dal envanterindeki](docs/teknik-inceleme-023.md) farklı çalışmaları ayrıca kontrol et.
+**027 · 21 Aralık 2026** · [Teknik belgeler](README.md) güncellendi. [Eski geçiş notları ve güncel davranış](CHANGELOG.md) ayrıldı.
+
+**Önerilen sıradaki iş** · [029 – Sınav deposu testlerini 040 sonuçlarıyla karşılaştır](TASKS.md). Geçerli test kanıtlarını kullan. Yayın öncesinde 030 ve 032 açıklarını değerlendir. [023 dal envanterindeki](docs/teknik-inceleme-023.md) farklı çalışmaları ayrıca kontrol et.
 
 ## Oturum devri
 

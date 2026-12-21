@@ -2,6 +2,14 @@
 
 Yeni kayıtları en üste ekle. Tarihi, görev numarasını, ortamı, kullanıcıya etkisini, doğrulamayı ve varsa bilinen commit bağlantısını yaz. Dağıtımı ayrıca doğruladıysan yayın durumunu kaydet.
 
+## 21 Aralık 2026 – 027 · Teknik belgeler
+
+[3a89567](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/3a895677ee6b6f696348bc713780b76d6955ecbf) temelinde yalnızca belgeler değişti. [README](README.md) artık [yerel komutları](package.json), [test hedefinin doğrulanmasını](api/_lib/supabase.ts) ve 017–020 sınav sonuçlarını gösteriyor. Eski AI Studio kurulumunun anahtar adımı kaldırıldı.
+
+- [Birleştirme](docs/birlestirme-durumu.md), [kademe planı](docs/school-level-rollout.md) ve [kontrol listesi](docs/school-level-checklist.md) için 002–006, 024 ve 031 sonuçları esas alındı.
+- [Şema arşivi](docs/schema-recovery/README.md), [ilk aşama](database/lgs-phase1/README.md), [ikinci aşama](database/education-phase2/README.md), [prova](database/reconcile/README.md), [temel paket](database/release/README.md), [portal paketi](database/release/PORTAL.md) ve [test geçmişi](database/staging-applied/README.md) ilgili [geçiş kayıtlarına](DATABASE_CHANGES.md) bağlandı. Eski içerikler korundu.
+- Göreli bağlantılar, arşiv metinleri ve Git farkı kontrol edildi. Uygulama testleri tekrarlanmadı. SQL çalıştırılmadı. Canlıya erişilmedi.
+
 ## 21 Aralık 2026 – 026 · Telefon ve tablet kontrolleri
 
 [9ca6e63](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/9ca6e6379d9835d7bb63b4a7f7f8a39087c69258) sabit test adresinde READY. Ana sayfa, /api/health ve /api/db-health HTTP 200. Aynı commitin yerel Vite derlemesi Chrome dokunmatik emülasyonunda 390 × 844 ve 768 × 1024 dikey boyutlarda denendi. API ve oturum yanıtları sentetikti. Altı senaryoda boş giriş uyarısı, örnek hesapla giriş, ana menüden sınavlara geçiş, iki tarihli LGS grafiği, grafik verileri ve form alanlarına yazma geçti.
