@@ -2,6 +2,13 @@
 
 Yeni kayıtları en üste ekle. Tarihi, görev numarasını, ortamı, kullanıcıya etkisini, doğrulamayı ve varsa bilinen commit bağlantısını yaz. Dağıtımı ayrıca doğruladıysan yayın durumunu kaydet.
 
+## 21 Aralık 2026 – 021 · Grafikler ve sınıf analizi kısmen geçti
+
+- Sabit test adresi [d7a3e0d](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/d7a3e0d011ecb42a0aa20f661b84bd83898c69db) ile eşleşti. Ana sayfa ve iki sağlık kontrolü HTTP 200. 12 dosyada 116 test geçti.
+- Yalıtılmış Chrome’da sentetik API yanıtlarıyla LGS, TYT, AYT ve YDT raporları yönetici ve öğretmen görünümlerinde sınandı. Kurum ve şube filtrelerinde sınıf ortalamaları A için 10,33 ve B için 19 çıktı. Aynı günün 10 ve 14 neti 12 olarak grafiğe girdi. Geçersiz kayıt atlandı. Günlük 8, 12, 16 dizisinde son ders farkı +4 oldu.
+- LGS Karneler ekranında filtresiz 46 → 48 farkı +2 doğru. Arama 46 neti gizleyince Analizler grafiği 38, 40, 48 ve ortalama 42 gösterdi. Karne 40 → 48 için +8 yerine +2 göstermeye devam etti. Eğitim yılı seçildiğinde ilk görünür 40 netlik kayıt önceki yılın 38 netiyle karşılaştırıldı. 045 açıldı.
+- Gerçek kullanıcı oturumu kullanılmadı. Test veritabanı salt okunur kontrol edildi. 13 tablonun sayıları ve SHA-256 özetleri aynı kaldı. Yalnızca proje hafızası değişti.
+
 ## 21 Aralık 2026 – 020 · Sınıf ve kurum sıralamaları son kabulü geçti
 
 - [5d62cc6](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/5d62cc66df753ede5f7f56a00f61302936f162f7) sabit test adresinde READY. Ana sayfa ve iki sağlık kontrolü HTTP 200. Dokuz dosyada 106 otomatik test geçti.

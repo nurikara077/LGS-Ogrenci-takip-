@@ -50,6 +50,7 @@ Aşağıdaki maddeler mevcut işlevlerde eksik kontrolü içindir. Önce geçerl
 - [x] **020** · Sınıf ve kurum sıralamalarını eşit puanlar dahil doğrula. Örnek sıra `1, 2, 2, 4`.
   - 21 Aralık 2026 · [Son kabul](CHANGELOG.md) 5d62cc6 üzerinde geçti. Sınıf ve kurumda eşit puan ve eşit net ayrı ayrı 1, 2, 2, 4 sonucunu verdi.
 - [ ] **021** · Gelişim grafikleri ve raporlar. Önceki geçerli sınav karşılaştırması ve sınıf analizi aynı kayıtları kullanmalı.
+  - 21 Aralık 2026 · Grafik ve sınıf ortalamaları doğrulandı. [LGS filtre uyuşmazlığı](CHANGELOG.md) nedeniyle 045 sonrası son kabul bekleniyor.
 - [ ] **022** · Bildirim ve duyurular yalnızca yetkili hedef kitlede görünmeli.
 
 ## Aşama 4 – Teknik düzen
@@ -85,5 +86,7 @@ Aşağıdaki maddeler mevcut işlevlerde eksik kontrolü içindir. Önce geçerl
 - [x] **043** · Eski ortak sınav ve yeniden adlandırılmış YKS yüklemeleri testte engellendi. [Geçiş ve doğrulama](DATABASE_CHANGES.md)
 
 - [x] **044** · Filtreli sınıf ve kurum raporlarında net ve belge puanı sıralamaları ayrıldı. [Eşitlik ve eksik puan testleri](CHANGELOG.md) geçti.
+
+- [ ] **045** · LGS Karneler ekranında önceki geçerli sınavı arama ve eğitim yılı filtrelerinden geçen sonuçlardan seç. İlk görünür geçerli sınavda fark gösterme. Geçersiz ve eksik sonuçları atlama davranışını koru.
 
 Yeni işlere sıradaki boş numarayı ver. Tamamlanan görevleri yeniden numaralandırma.
