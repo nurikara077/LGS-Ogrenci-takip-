@@ -5,7 +5,7 @@
 | Ortam | Yayın kaynağı | Son doğrulama |
 | --- | --- | --- |
 | [Canlı](https://lgs-ogrenci-takip.vercel.app) | `main` | `8fc74e7` · Ana sayfa ve iki sağlık uç noktası HTTP 200 |
-| [Test](https://lgs-ogrenci-takip-staging.vercel.app) | `staging` | `c256a76` · 21 Aralık 2026 · Sabit test adresi, iki sağlık kontrolü ve öğrenci filtresi doğrulandı (033) |
+| [Test](https://lgs-ogrenci-takip-staging.vercel.app) | `staging` | `7a5d3e7` · 21 Aralık 2026 · Sabit test adresi hazır, ana sayfa HTTP 200 (014) |
 
 Bu tablo son doğrulama anını gösterir. Belge commitleri dalın son kimliğini değiştirebilir. Yeni oturumda GitHub dalını ve yayındaki sürümü ayrı kontrol et. Test ve canlı veritabanları ayrıdır.
 
@@ -45,7 +45,9 @@ Bu tablo son doğrulama anını gösterir. Belge commitleri dalın son kimliğin
 - 21 Aralık 2026 · [013 incelemesi tamamlandı](CHANGELOG.md). Etkin profiller ve atamalar test listeleriyle eşleşti. Şube değişiminde açık kalan öğrenci formu 033 kapsamında düzeltildi.
 - 21 Aralık 2026 · [033 tamamlandı](CHANGELOG.md). Yönetici öğrenci listesinin dışında kalan düzenleme formu kapanıyor. Geçişten vazgeçilirse taslak korunuyor.
 
-**Sıradaki iş** · [014 – Kaynak, kitap, sayfa ve test takibi](TASKS.md). Kısmi ilerlemeyi, mükerrer kayıt engelini ve öğrenci bazlı renkleri doğrula.
+- 21 Aralık 2026 · [014 incelemesi](CHANGELOG.md) tamamlandı. Kabul açık. İki kitapta 131 sayfa fark ve güncel öğretmen ekranında eksik sayfa renkleri bulundu.
+
+**Önerilen sıradaki iş** · [034 – Kitap ilerlemesi](TASKS.md). Ardından 035 ile sayfa renklerini kontrol et ve 014 kabulünü yinele.
 
 ## Oturum devri
 

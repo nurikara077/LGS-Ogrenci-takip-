@@ -2,6 +2,15 @@
 
 Yeni kayıtları en üste ekle. Tarihi, görev numarasını, ortamı, kullanıcıya etkisini, doğrulamayı ve varsa bilinen commit bağlantısını yaz. Dağıtımı ayrıca doğruladıysan yayın durumunu kaydet.
 
+## 21 Aralık 2026 – 014 · Kaynak, sayfa ve test takibi incelendi
+
+- [7a5d3e7](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/7a5d3e7a9e8e684c5ad0564e575ff753b5b85c5d) test adresinde hazırdı. Supabase sorguları salt okunur işlemlerde çalıştı. Gerçek oturumla veri girişi yapılmadı. Uygulama, veritabanı ve canlı ortam değiştirilmedi.
+- Ortaokulda 14 kitap, 104 konu, 826 yayımlanmış test, lisede 8 kitap, 74 konu, 431 yayımlanmış test var. Katalogda sayfa sınırı ihlali görülmedi. 27 etkin sınıf–kitap ataması benzersiz. 92 öğrenci–kitap eşleşmesinde ve öğretmene görünen 7 kitapta test sayıları katalogla eşleşti.
+- Öğrenci ve öğretmen listelerindeki 34 ortak eşleşmenin 32 tanesi uyumlu. Bir öğrencinin iki kitabında 31/278 ve 100/200 ilerleme öğrenci tarafında çalışma kayıtlarıyla eşleşirken öğretmen tarafında iki sayaç da sıfırdı. Öğretmen sorgusu boş completed_pages tablosuna dayanıyor (034).
+- Üç etkin test sonucu pasif bir hesaba bağlı. Aynı katalog testi iki ayrı ödevde yer alıyor. Aynı ödev testi için çift kayıt yok. Etkin öğrencilerin dolu test sayaçları sentetik olarak sınandı.
+- Hedefli 187 test geçti. Yayımlanan arayüz Chrome içinde sentetik yanıtlarla sınandı. Aynı kitapta iki öğrenci için yüzde 50 ve yüzde 0 ile 1/1 ve 0/1 test doğru ayrıldı. Öğrenci araması ve tamamlanan test etiketi çalıştı. Öğretmen ekranında beş renkli sayfa görünümü eksik (035).
+- Geçici PGlite şemasında kaynak, öğrenme ve sınıfa konu ödevi senaryoları geçti. Özgün student-portal.sql çakışan 3–4 ve 4–5 girişlerinde LGS_PAGE_OVERLAP ile durdu (030). Yalnızca yerel kopyada çakışmanın reddini bekleyip kalan sayfaları ayrı girdik. İki kademede kısmi ilerleme, tekrar gönderim, test sonucu ve mükerrer kayıt kontrolleri geçti. Bu daraltılmış prova bildirim adımlarını kapsamıyor. [Açık bulgular](KNOWN_ISSUES.md)
+
 ## 21 Aralık 2026 – 033 · Şube değişiminde öğrenci seçimi düzeltildi
 
 - Sabit test adresi [c256a76](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/c256a76408e2107aba297bad37eaf3f2d27e0589) sürümünün hazır önizlemesine geçti. Ana sayfa, /api/health ve /api/db-health HTTP 200 döndürdü. Yayımlanan arayüz dosyaları Chrome içinde sentetik oturum ve verilerle tekrar sınandı. Şube, boş liste, bireysel, arama ve taslak kontrolleri geçti. Sayfa hatası ve kayıt isteği görülmedi. Gerçek hesap kullanılmadı. Doğrudan staging gönderimi için GitHub Actions çalışması bulunmadı.
