@@ -2,6 +2,11 @@
 
 Yeni kayıtları en üste ekle. Tarihi, görev numarasını, ortamı, kullanıcıya etkisini, doğrulamayı ve varsa bilinen commit bağlantısını yaz. Dağıtımı ayrıca doğruladıysan yayın durumunu kaydet.
 
+## 21 Aralık 2026 – 043 · Excel tekrar yükleme koruması
+
+- [6b1ab66](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/6b1ab6659384b34fef53e038f047c4e1148dcc33) tabanında yalnızca test veritabanına [20261221194014](DATABASE_CHANGES.md) uygulandı. Ortak sınavlarda özetsiz geçmiş satırlar karşılaştırılıyor. YKS’de aynı kurum, tarih ve türde öğrenci ve bölüm sonuçları aynıysa yeni başlık tekrar hakkı vermiyor.
+- Geçici kurumla yapılan SQL testi ve 129 otomatik test geçti. Yerel XLSX provasında satır ve bölüm sırası, işlem tekrarı, karışık kademe, farklı tarih ve farklı sonuçlar sınandı. Uygulama kodu değişmedi. Oturumlu tarayıcı yüklemesi yapılmadı.
+
 ## 21 Aralık 2026 – 019 · Toplu Excel kontrolü kısmen geçti
 
 - Sabit test adresi [15b5525](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/15b5525ee1d3d0dac6836a5f44631eccf3c0e849) READY. 9 dosyada 129 test geçti. Ortaokulda öğrenci adayları, altı ders çifti, eksik sütun ve tekrarlı satırlar kontrol edildi.

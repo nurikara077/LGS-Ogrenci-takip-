@@ -2,6 +2,13 @@
 
 Test ve canlı Supabase projelerini ayrı izle. Her kayıt için tarih, ortam, geçiş adı, ilgili dosya, uygulama sonucu, veri kontrolü ve geri dönüş koşullarını yaz. Hazırlanmış SQL ile uygulanmış işlemi ayır. Gizli değerleri ve satır içeriklerini kaydetme.
 
+## 21 Aralık 2026 – 043 · Yalnızca lgs-takip-staging
+
+- [20261221194014_guard_duplicate_exam_batches](supabase/migrations/20261221194014_guard_duplicate_exam_batches.sql) uygulandı. Ortak aktarımın mevcut özeti, aynı kurum ve kademedeki özetsiz eski aktarımların satırlarından hesaplanan değerle karşılaştırılır. Eski satırlara yazılmaz.
+- YKS makbuzunda yeni batch_digest alanı ve kurum bazlı benzersiz indeks var. Tarih, tür, öğrenci ve sıralanmış bölüm sonuçları kullanılır. Eski makbuzlar okuma sırasında karşılaştırılır. Aynı istek kimliğinin güvenli tekrarı korunur. Ortak kayıt yolları dosya biçiminden bağımsız çalışır. Farklı öğrenci alt kümeleri ayrı gruptur.
+- [SQL testi](tests/sql/staging-duplicate-exam-batches.sql) geçici kurumla geçti ve geri alındı. Önce ve sonra altı tablonun mevcut alanları SHA-256 ile eşleşti (7 aktarım, 34 satır, 11 öğrenci, 9 ders, 0 YKS sonuç ve 0 makbuz). Yeni üç işlev çağıranın yetkileriyle çalışıyor ve anonim veya oturum açmış rollere doğrudan açık değil.
+- Hatalı engelleme halinde hedefi doğrula, yeni makbuz özetlerini korumak için önce yedek al. [Yerel provası geçen geri dönüş](database/reconcile/rollback-043-duplicate-exam-batches.sql) yalnızca onayla uygulanır. Yeni tetikleyicileri, işlevleri, indeksi ve eklenen özet sütununu kaldırır. Eski korumalar devam eder. Test projesinde geri dönüş uygulanmadı.
+
 ## 21 Aralık 2026 – 041 · Canlıdan salt okunur yedek ve yerel PGlite provası
 
 - Depo dışında şifreli mantıksal yedek alındı. 39 public, 9 education_private, 1 geçiş geçmişi ve 2 Storage tablosu toplam 5.645 satır içeriyor. 187 işlev, 48 RLS politikası ve 11 sütun izni dahil şema ve yetkiler yerel kopyada kontrol edildi. Bu kopya aynı Windows profiline bağlı. Yönetilen hizmet yapılandırması ve ayrı cihazda kurtarma kapsam dışı.

@@ -67,9 +67,9 @@ Bu tablo son doğrulama anını gösterir. Belge commitleri dalın son kimliğin
 
 **018 · 21 Aralık 2026** · [YKS son kabulü](CHANGELOG.md) geçti. 042 düzeltmesiyle 50 test ve 12 sentetik rapor doğrulandı. Test veritabanına yazılmadı.
 
-**019 · 21 Aralık 2026** · [Excel kontrolü](CHANGELOG.md) kısmen geçti. Eşleştirme başarılı. Mükerrer yükleme korumasında iki açık durum var.
+**043 · 21 Aralık 2026** · [Mükerrer yükleme koruması](DATABASE_CHANGES.md) yalnızca test veritabanına uygulandı. Sentetik SQL testi ve 129 otomatik test geçti. Mevcut kayıtlar korundu.
 
-**Önerilen sıradaki iş** · [043 – Excel tekrar yükleme koruması](TASKS.md), ardından 019 son kabulü.
+**Önerilen sıradaki iş** · [019 – Toplu Excel yükleme son kabulü](TASKS.md).
 
 ## Oturum devri
 
