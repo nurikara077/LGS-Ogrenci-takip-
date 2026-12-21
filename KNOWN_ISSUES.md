@@ -5,7 +5,7 @@ Son değerlendirme 21 Aralık 2026. Bir konuyu kapatırken tarihi, ortamı, kan�
 | Konu | Son gözlem | Kapanış ölçütü | Görev |
 | --- | --- | --- | --- |
 | Kitap ilerlemesi · Kapandı | 21 Aralık 2026 · edd4d7b ve test geçişi 20261221102207 ile öğretmende eksik görünen 131 sayfa doğrulandı. | 34 ortak eşleşmede sayaçlar aynı. [Sonuçlar](CHANGELOG.md) | 034 |
-| Öğrenciye özel sayfa renkleri · Kapandı | 21 Aralık 2026 · Test geçişi 20261221103824 ile güncel öğretmen paneline sayfa takibi eklendi. | İki öğrencinin aynı kitaptaki sayfa durumları ayrıldı. [Sonuç](CHANGELOG.md) | 035 |
+| Öğrenciye özel sayfa renkleri · Kapandı | 21 Aralık 2026 · 2f0d382 ve test geçişi 20261221103824 ile güncel öğretmen paneline sayfa takibi eklendi. | İki öğrencinin aynı kitaptaki sayfa durumları ayrıldı. [Sonuç](CHANGELOG.md) | 035 |
 | Şube filtresi ve öğrenci formu · Kapandı | 21 Aralık 2026 · 013 sırasında saptanan sorun c256a76 sürümünde giderildi. Chrome testinde düzeltmeden önce tekrarlandı. Seçim artık filtrelenmiş listeyle sınırlı. | Şube, boş şube, bireysel ve arama geçişleri ile taslak iptal ve onay kontrolleri geçti. [033 doğrulaması](CHANGELOG.md) | 033 |
 | Test adresinde panel seçimi · Kapandı | 21 Aralık 2026 · Staging ayarı düzeltildi. b1f97be ile sentetik kontroller geçti. Kapanışta sabit test adresinde 9c15819 hazırdı. | Kullanıcı üç rolün de test ortamında çalıştığını doğruladı. [Kanıt](CHANGELOG.md) | 031 |
 | Yönetici | Raporlar ekranında öğretmen başlığı var. Yetki servisi 503 verdiğinde doğrulama hatasıyla birlikte yetki bulunamadığı yazıyor. | Role uygun başlığı ve kesintide yetkisizlik bildirilmediğini doğrula. | 032 |

@@ -4,6 +4,10 @@ Yeni kayıtları en üste ekle. Tarihi, görev numarasını, ortamı, kullanıc�
 
 ## 21 Aralık 2026 – 035 · Öğrenciye özel beş renkli sayfa takibi
 
+- [2f0d382](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/2f0d382ebf7c33b4f13b3ef962f77a2a0977272e) sabit test adresinde doğrulandı. Ana sayfa, /api/health ve /api/db-health HTTP 200 döndürdü. Bu doğrudan staging gönderimi için GitHub Actions çalışması görünmedi.
+- Yayımlanan arayüz ve stiller Chrome içinde 1440 ve 390 piksel genişliklerde sentetik öğretmen oturumuyla sınandı. Beş ayrı arka plan rengi, açıklamalar, iki öğrenci arasında ayrım, 100 sayfalık bölüm geçişi, arama, yenileme ve kart genişliği kontrolleri geçti. Gerçek kullanıcı oturumu kullanılmadı.
+- Test veritabanında 34 öğrenci–kitap eşleşmesindeki 8.342 sayfa bağımsız olarak hesaplandı. 215 yeşil, 299 kırmızı ve 7.828 beyaz sayfanın tamamı yordamla eşleşti. Atanan aralık dışında renk yok.
+
 - Öğretmen ekranında Kaynaklarım → kitap → Atamalar ve ilerleme → Sayfa takibi. Her öğrenci için atanan sayfalar 100 sayfalık bölümler halinde açılır. Her renge simge, açıklama ve erişilebilir sayfa etiketi eklendi. Yenilemede açık bölüm korunuyor.
 - Yetkili ödevlerde öncelik sırasıyla geç onaylı mavi, onaylı yeşil, reddedilmiş kırmızı, teslim veya kısmi çalışma sarı ve gecikmiş kırmızıdır. Geri kalan sayfalar beyazdır. Gecikme öğrencinin teslimi ile kontrol tarihi karşılaştırılarak İstanbul saatine göre belirlenir.
 - [Test yordamı](DATABASE_CHANGES.md) öncesinde SQL testi hatayı gösterdi. Sonrasında iki kademede kaynak, öğrenme ve sınıfa konu ödevi senaryoları geçti. 190 hedefli test ve TypeScript kontrolü geçti. Yerel Chrome denemesinde iki öğrenci, beş durum, arama, bölüm geçişi ve yenileme doğrulandı.
