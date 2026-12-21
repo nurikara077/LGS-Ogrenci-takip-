@@ -37,7 +37,7 @@ Canlıdaki gerçek hesap kontrollerinde kullanıcı kendisi oturum açar. Onayla
 Aşağıdaki maddeler mevcut işlevlerde eksik kontrolü içindir. Önce geçerli kanıtları incele. Daha önce doğrulanmış ve etkilenmemiş senaryoları yeniden çalıştırma.
 
 - [x] **012** · Üç panelin menüleri, temel işlevleri ve hata durumları. Rol bazlı eksikleri listele. 21 Aralık 2026 · [Sentetik test sonuçları ve kapsam](CHANGELOG.md). Açık bulgular 016 ve 032 kapsamında.
-- [ ] **013** · Sınıf, ders, öğrenci profili ve öğretmen atamaları. Kademe ve şube filtrelerini doğrula.
+- [x] **013** · Sınıf, ders, öğrenci profili ve öğretmen atamaları. Kademe ve şube filtrelerini doğrula. 21 Aralık 2026 · [İnceleme sonuçları](CHANGELOG.md). Şube değişiminde açık kalan öğrenci formu 033 kapsamında.
 - [ ] **014** · Kaynak, kitap, sayfa ve test takibi. Kısmi ilerleme, mükerrer kayıt engeli ve öğrenci bazlı renkler tutarlı olmalı.
 - [ ] **015** · Bireysel ve toplu ödev oluşturma, teslim, öğretmen onayı ve sayaçlar aynı durumu göstermeli.
 - [ ] **016** · Haftalık plan, günlük dağılım ve kontrol günü iki panelde tutarlı olmalı.
@@ -64,5 +64,6 @@ Aşağıdaki maddeler mevcut işlevlerde eksik kontrolü içindir. Önce geçerl
 - [ ] **030** · Yalıtılmış öğrenci portalı testinde çakışan sayfa aralığını ve gecikmiş ödev bildirimini test şemasıyla karşılaştır. [Gözlem](KNOWN_ISSUES.md)
 - [x] **031** · 21 Aralık 2026 · Staging önizleme ayarı düzeltildi. Kullanıcı yönetici, öğretmen ve öğrenci panellerinin test ortamında çalıştığını doğruladı. [Sonuç](CHANGELOG.md)
 - [ ] **032** · Yetki ve servis hatalarını ayır, yönetici rapor başlığını ve öğretmen sayaçlarını kontrol et. [Bulgular](KNOWN_ISSUES.md)
+- [ ] **033** · Öğrenciler ekranında şube filtresi değiştiğinde liste dışında kalan öğrencinin formunu kapat. Kaydedilmemiş değişiklikleri koru ve yanlış kayda işlem yapılamadığını doğrula. [Bulgu](KNOWN_ISSUES.md)
 
 Yeni işlere sıradaki boş numarayı ver. Tamamlanan görevleri yeniden numaralandırma.

@@ -5,7 +5,7 @@
 | Ortam | Yayın kaynağı | Son doğrulama |
 | --- | --- | --- |
 | [Canlı](https://lgs-ogrenci-takip.vercel.app) | `main` | `8fc74e7` · Ana sayfa ve iki sağlık uç noktası HTTP 200 |
-| [Test](https://lgs-ogrenci-takip-staging.vercel.app) | `staging` | `9c15819` · 21 Aralık 2026 · Sabit test adresinde hazır (031) |
+| [Test](https://lgs-ogrenci-takip-staging.vercel.app) | `staging` | `bb2236c` · 21 Aralık 2026 · Sabit test adresinde hazır (013) |
 
 Bu tablo son doğrulama anını gösterir. Belge commitleri dalın son kimliğini değiştirebilir. Yeni oturumda GitHub dalını ve yayındaki sürümü ayrı kontrol et. Test ve canlı veritabanları ayrıdır.
 
@@ -42,7 +42,9 @@ Bu tablo son doğrulama anını gösterir. Belge commitleri dalın son kimliğin
 
 - 21 Aralık 2026 · [031 tamamlandı](CHANGELOG.md). Test ortamındaki dal ayarı düzeltildi. Kullanıcı yönetici, öğretmen ve öğrenci panellerinin çalıştığını doğruladı.
 
-**Sıradaki iş** · [013 – Sınıf, ders, öğrenci profili ve öğretmen atamaları](TASKS.md). Kademe ve şube filtrelerini doğrula.
+- 21 Aralık 2026 · [013 incelemesi tamamlandı](CHANGELOG.md). Etkin profiller ve atamalar test listeleriyle eşleşti. Şube değişiminde önceki öğrenci formu açık kalabiliyor (033).
+
+**Sıradaki iş** · [014 – Kaynak, kitap, sayfa ve test takibi](TASKS.md). Kısmi ilerlemeyi, mükerrer kayıt engelini ve öğrenci bazlı renkleri doğrula.
 
 ## Oturum devri
 

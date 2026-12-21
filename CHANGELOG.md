@@ -2,6 +2,15 @@
 
 Yeni kayıtları en üste ekle. Tarihi, görev numarasını, ortamı, kullanıcıya etkisini, doğrulamayı ve varsa bilinen commit bağlantısını yaz. Dağıtımı ayrıca doğruladıysan yayın durumunu kaydet.
 
+## 21 Aralık 2026 – 013 · Kademe, şube, ders, profil ve atama incelemesi
+
+- Sabit test adresinde [bb2236c](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/bb2236c84da655ac387243de423687ead7ca60d9) hazırdı. Test Supabase projesinde salt okunur işlemlerle yönetici ve öğretmen liste işlevleri kurumun etkin kayıtlarıyla karşılaştırıldı. Kişisel veriler rapora alınmadı.
+- Ortaokulda 3 sınıf, 6 ders, 9 öğrenci profili, 3 sınıf–ders ataması ve 1 bireysel atama görüldü. İki sekizinci sınıf şubesinde 2 ve 6 öğrenci, beşinci sınıfta 0 öğrenci vardı. Sınıfsız 1 öğrenci bireysel atamayla öğretmen listesine girdi.
+- Lisede 4 sınıf, 2 ders, 1 öğrenci profili ve 2 sınıf–ders ataması vardı. Öğrenci dokuzuncu sınıftaydı. Pasif sınıf görünmedi.
+- 9 etkin öğrenci hesabının 10 kademe profili vardı. Aynı hesap ve kademede tekrar yoktu. Profil alanları, sınıf üyelikleri, öğretmen listeleri ve atamalar eşleşti. İki kademede aynı etkin öğretmen hesabı vardı. Başka kurumun ve pasif hesapların kayıtları yönetici listelerine girmedi.
+- 96 hedefli test geçti. Yayımlanan arayüzde dış istekler kapalıyken sentetik verilerle sınıf seviyesi, şube, bireysel öğrenci, boş liste, kademe geçişi ve öğretmenin ders ve şube gösterimi sınandı. İlk denemede iki ekran için örnek yanıt biçimi hatalıydı. Düzeltilince liste kontrolleri geçti. Şube değişiminde önceki öğrencinin formu açık kaldı. [033](KNOWN_ISSUES.md) kapsamında izleniyor.
+- Gerçek hesaplarla tarayıcı oturumu, oluşturma, düzenleme ve silme işlemleri denenmedi. Uygulama, ayarlar ve veritabanı değiştirilmedi. Canlı ortama erişilmedi.
+
 ## 21 Aralık 2026 – 031 · Test panellerinin doğrulaması tamamlandı
 
 - Vercel test projesinde yalnızca staging dalının Preview hedefi için panel ayarı eklendi. Önceki dal korundu. [b1f97be](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/b1f97be2ab4e1b8eabb94e4a152ed4b5e3756276) yeniden derlendi. Sabit test adresi dpl_44xVPshmDamffF834RprPZAJ9mX5 dağıtımına geçti. Ana sayfa, /api/health ve /api/db-health HTTP 200 döndürdü.
