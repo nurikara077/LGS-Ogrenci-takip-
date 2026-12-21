@@ -57,11 +57,11 @@ Bu tablo son doğrulama anını gösterir. Belge commitleri dalın son kimliğin
 
 - 21 Aralık 2026 · [016 son kabulü](CHANGELOG.md) geçti. 036 ve 037 birlikte iki panelde doğrulandı.
 
-- 21 Aralık 2026 · [017 incelemesinde](CHANGELOG.md) 15 geçerli ve 5 sınır dışı sonuç bulundu. Oturum netleri ayrı görünmüyor. Kabul açık.
+- 21 Aralık 2026 · [017 incelemesinde](CHANGELOG.md) 15 geçerli ve 5 sınır dışı sonuç bulundu. Oturum netleri 039 ile eklendi. 017 kabulü açık.
 
 - [038](CHANGELOG.md) ile sınır dışı LGS sonuçları korunarak kart ve analizlerde işaretlendi.
 
-**Önerilen sıradaki iş** · [039 – LGS sözel ve sayısal oturum netleri](TASKS.md). Ardından 040 ve 017 son kabulü.
+**Önerilen sıradaki iş** · [040 – Sınav deposu testleri](TASKS.md). Ardından 017 son kabulü.
 
 ## Oturum devri
 

@@ -1,4 +1,4 @@
-import {lgsIssues,parseExamSnapshot,YKS_SECTIONS,type ExamResult,type ExamType} from './teacherSchoolExams.js';
+import {lgsSessionNets,lgsIssues,parseExamSnapshot,YKS_SECTIONS,type ExamResult,type ExamType} from './teacherSchoolExams.js';
 import {LGS_EXAM_SUBJECTS} from './examResultMetrics.js';
 import {getExamSubjectKey} from './examResultSubjects.js';
 import type {SchoolLevel} from './schoolLevelScope.js';
@@ -87,7 +87,7 @@ export function summarizeComparison(rows:ComparisonRow[]){
   add(classMap,row.classId,row);add(studentMap,row.studentId,row);add(dates,row.result.examDate,row);
   for(const s of row.metrics.scores)add(subjects,s.key,s);
  }
- const summary=(a:ComparisonRow[])=>({attempts:a.length,students:new Set(a.map(r=>r.studentId)).size,averageNet:average(a.map(r=>r.metrics.net))});
+ const summary=(a:ComparisonRow[])=>({attempts:a.length,students:new Set(a.map(r=>r.studentId)).size,averageNet:a[0]?.result.examType==='LGS'?lgsSessionNets(a.map(r=>r.result.scores))?.total??null:average(a.map(r=>r.metrics.net))});
  return {total:summary(rows),
   classes:[...classMap].map(([id,a])=>({id,name:a[0].className??'Bireysel',...summary(a)})).sort((a,b)=>a.name.localeCompare(b.name,'tr')),
   students:[...studentMap].map(([id,a])=>({id,name:a[0].name,className:a[0].className??'Bireysel',...summary(a)})).sort((a,b)=>a.name.localeCompare(b.name,'tr')),

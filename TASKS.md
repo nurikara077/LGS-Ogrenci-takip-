@@ -43,7 +43,7 @@ Aşağıdaki maddeler mevcut işlevlerde eksik kontrolü içindir. Önce geçerl
 - [x] **015** · Bireysel ve toplu ödev oluşturma, teslim, öğretmen onayı ve sayaçlar aynı durumu göstermeli. 21 Aralık 2026 · [İki kademede kabul geçti](CHANGELOG.md).
 - [x] **016** · Haftalık plan, günlük dağılım ve kontrol günü iki panelde doğrulandı. 21 Aralık 2026 · [036 ve 037 sonrası son kabul](CHANGELOG.md).
 - [ ] **017** · LGS sınavları. Ders bazında doğru, yanlış, boş ve netler ile oturum ve toplam netleri karşılaştır.
-  - 21 Aralık 2026 · [Karşılaştırma](CHANGELOG.md) tamamlandı. 038 tamamlandı. 039 ve 040 sonrasında kabulü tekrar değerlendir.
+  - 21 Aralık 2026 · [Karşılaştırma](CHANGELOG.md) tamamlandı. 038 ve 039 tamamlandı. 040 sonrasında kabulü tekrar değerlendir.
 - [ ] **018** · TYT, AYT ve YDT sınavlarında bölümler, soru sınırları ve puan hesapları tutarlı olmalı.
 - [ ] **019** · Toplu Excel yükleme. Kademe bazlı öğrenci ve ders eşleştirmesi ile mükerrer yükleme korumasını kontrol et.
 - [ ] **020** · Sınıf ve kurum sıralamalarını eşit puanlar dahil doğrula. Örnek sıra `1, 2, 2, 4`.
@@ -73,7 +73,7 @@ Aşağıdaki maddeler mevcut işlevlerde eksik kontrolü içindir. Önce geçerl
 - [x] **037** · 21 Aralık 2026 · Haftalık karma hedefler ve durumlar iki panelde eşitlendi. [Sonuçlar](CHANGELOG.md)
 
 - [x] **038** · LGS soru sınırları ve geçersiz sonuçların gösterimi düzeltildi. [Kontroller](CHANGELOG.md)
-- [ ] **039** · LGS sözel ve sayısal oturum netlerini üç panelde doğrulanabilir göster. Toplamı yuvarlamadan önce hesapla. [Bulgu](KNOWN_ISSUES.md)
+- [x] **039** · Sözel, sayısal ve toplam netler üç panelde ortak hesapla gösteriliyor. [Sonuçlar](CHANGELOG.md)
 - [ ] **040** · Sınav deposu testlerindeki eksik yapılandırma taklidini, eşzamanlı kayıt ve inceleme kuyruğu hatalarını incele ve doğrula. [Bulgu](KNOWN_ISSUES.md)
 
 Yeni işlere sıradaki boş numarayı ver. Tamamlanan görevleri yeniden numaralandırma.

@@ -99,8 +99,32 @@ export function lgsIssues(scores: ScoreInput[]): string[] {
   return issues;
 }
 
+// A comparison group has the same subjects and question counts for each attempt.
+// Keep thirds as integers until the final division, including for group averages.
+export function lgsSessionNets(attempts: ScoreInput[][]) {
+  if (!attempts.length || attempts.some(scores => !scores.length || lgsIssues(scores).length)) return null;
+  const units = {verbal: 0, numeric: 0};
+  const questions = {verbal: 0, numeric: 0};
+  for (const scores of attempts) {
+    for (const score of scores) {
+      const key = getExamSubjectKey('', score.section);
+      const subject = LGS_EXAM_SUBJECTS.find(item => item.key === key)!;
+      units[subject.session] += 3 * score.correct - score.incorrect;
+      questions[subject.session] += score.questionCount ?? subject.questionCount;
+    }
+  }
+  const net = (thirds: number) => Math.round(thirds * 100 / (3 * attempts.length)) / 100;
+  return {
+    verbal: questions.verbal ? net(units.verbal) : null,
+    numeric: questions.numeric ? net(units.numeric) : null,
+    total: net(units.verbal + units.numeric),
+    verbalQuestions: questions.verbal / attempts.length,
+    numericQuestions: questions.numeric / attempts.length,
+  };
+}
+
 export function examRecordedNet(result:ExamResult){
- if(result.examType==='LGS' && lgsIssues(result.scores).length) return null;
+ if(result.examType==='LGS') return lgsSessionNets([result.scores])?.total ?? null;
  return examNet(result.examType,result.scores.reduce((n,s)=>n+s.correct,0),result.scores.reduce((n,s)=>n+s.incorrect,0));}
 // Exact student number AND displayed name. No surname-only or fuzzy matches.
 export function parseYksPastedRows(text:string,type:YksType,students:ExamStudent[]):YksRow[]{

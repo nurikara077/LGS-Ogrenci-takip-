@@ -2,6 +2,11 @@
 
 Yeni kayıtları en üste ekle. Tarihi, görev numarasını, ortamı, kullanıcıya etkisini, doğrulamayı ve varsa bilinen commit bağlantısını yaz. Dağıtımı ayrıca doğruladıysan yayın durumunu kaydet.
 
+## 21 Aralık 2026 – 039 · LGS oturum netleri
+
+- Öğretmen ve öğrenci detaylarında oturum netleri ve kayıtlı soru sayıları, yönetici ve öğretmen analizinde grup ortalamaları ile deneme sıralamasında öğrenci netleri gösteriliyor. Eksik oturum çizgiyle gösterilir. Kısa sınavlarda sadece kayıtlı dersler hesaba katılır. Geçersiz sonuçlar kapsam dışı kalır.
+- Her net doğru ve yanlış toplamlarından bağımsız hesaplanır. Test veritabanındaki 20 sonuçtan 15 geçerli örneğin birinde önce yuvarlamak 0,01 fark oluşturuyordu. 61 hedefli test ve TypeScript denetimi geçti. 040 kapsamındaki depo testleri ayrı. SQL değişmedi. Canlıya erişilmedi.
+
 ## 21 Aralık 2026 – 038 · LGS soru sınırları ve geçersiz sonuçlar
 
 - [1513bf7](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/1513bf748c5bf837fd8d0661759087f2f5ff9ce4) sabit test adresinde READY. Ana sayfa ve iki sağlık kontrolü HTTP 200. Bu commit için GitHub Actions çalışması yok.

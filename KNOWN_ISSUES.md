@@ -5,7 +5,7 @@ Son değerlendirme 21 Aralık 2026. Bir konuyu kapatırken tarihi, ortamı, kan�
 | Konu | Son gözlem | Kapanış ölçütü | Görev |
 | --- | --- | --- | --- |
 | LGS soru sınırı · Kapandı | 5 kaydın 30 ders satırında sınır aşımı sürüyor. Kayıtlar korundu. | Kartlarda net yerine uyarı gösteriliyor. Geçersiz sonuçlar karşılaştırma dışı. [Kontroller](CHANGELOG.md) | 038 |
-| LGS oturumları | Deneme detaylarında ve yönetici analizinde sözel ve sayısal netler ayrı görünmüyor. | İki oturumu ve doğrudan hesaplanan toplamı doğrula. | 039 |
+| LGS oturumları · Kapandı | Oturum netleri detay, sıralama ve analizde ayrı gösteriliyor. | Doğru ve yanlışlardan hesaplanan toplam yuvarlanıyor. [Kontroller](CHANGELOG.md) | 039 |
 | Sınav deposu testleri | 19 test başarısız. [Ayrıntılar](CHANGELOG.md) | Test taklidini ve kalan senaryoları yalıtılmış ortamda doğrula. | 040 |
 | Günlük dağılım ve kontrol tarihi · Kapandı | 036 ile iki panel ortak dağılım kullanıyor. Kontrol ve teslim tarihleri ayrıldı. | Haftalar arası ve aynı gün örnekleri doğrulandı. [Sonuçlar](CHANGELOG.md) | 036 |
 | Güncel haftalık plan kartları · Kapandı | 037 ile karma hedefler ve geç tamamlanma dahil ödev durumları eşitlendi. | Sıfır hedefler gizli. [Sonuçlar](CHANGELOG.md) | 037 |

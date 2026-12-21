@@ -5,7 +5,7 @@ import {SCHOOL_LEVEL_LABELS,type SchoolLevel} from '../../utils/schoolLevelScope
 import {rankSitting,type ComparisonRow,ANALYTICS_CAP,compareGroups,parseExamAnalyticsFilter,parseExamAnalyticsSnapshot,summarizeComparison,type AnalyticsClass,type ExamAnalyticsFilter,type ExamAnalyticsSnapshot} from '../../utils/schoolExamAnalytics';
 import {downloadExamWorkbook,printExamReport,type ReportSection} from '../../utils/schoolExamReportExport';
 import {ExamProgress,ExamTrend} from './ExamProgress';
-import {lgsIssues,YKS_SECTIONS,type ExamType} from '../../utils/teacherSchoolExams';
+import {lgsSessionNets,lgsIssues,YKS_SECTIONS,type ExamType} from '../../utils/teacherSchoolExams';
 const field='block w-full rounded-lg border bg-white p-2 text-sm';
 const button='rounded-lg border bg-white px-3 py-2 text-sm font-semibold disabled:opacity-50';
 const fmt=(v:number|null)=>v===null?'—':v.toLocaleString('tr-TR',{maximumFractionDigits:2});
@@ -48,8 +48,15 @@ export function SchoolExamReport({level,canCorrect=false}:{canCorrect?:boolean;k
  const attempts=sessions.get(current)??[];
  const ranking=rankSitting(attempts);
  const pointKeys=filter.examType==='AYT'?['SAY','EA','SÖZ']:[filter.examType==='YDT'?'DİL':filter.examType];
- const standings:ReportSection={title:'Deneme sıralaması',headers:['Sıra','Öğrenci','Güncel sınıf','Net','Net oranı (%)',...pointKeys.map(k=>k+' belge puanı')],
-  rows:ranking.map(({row,rank,net,rate})=>[rank,row.name,row.className??'Bireysel',net,rate,...pointKeys.map(k=>row.points?.[k]?.toLocaleString('tr-TR',{maximumFractionDigits:5})??'—')])};
+ const isLgs=filter.examType==='LGS';
+ const sessionMeans=isLgs&&group?lgsSessionNets(group.rows.map(row=>row.result.scores)):null;
+ const sessionColumns=(row:ComparisonRow)=>{
+  if(!isLgs)return [];
+  const nets=lgsSessionNets([row.result.scores]);
+  return [nets?.verbal??null,nets?.numeric??null];
+ };
+ const standings:ReportSection={title:'Deneme sıralaması',headers:['Sıra','Öğrenci','Güncel sınıf',...(isLgs?['Sözel net','Sayısal net','Toplam net']:['Net']),'Net oranı (%)',...pointKeys.map(k=>k+' belge puanı')],
+  rows:ranking.map(({row,rank,net,rate})=>[rank,row.name,row.className??'Bireysel',...sessionColumns(row),net,rate,...pointKeys.map(k=>row.points?.[k]?.toLocaleString('tr-TR',{maximumFractionDigits:5})??'—')])};
  const sections:ReportSection[]=[
   {title:'Sınıf ortalamaları',headers:['Güncel sınıf','Öğrenci','Kayıt','Ortalama net'],rows:summary.classes.map(s=>[s.name,s.students,s.attempts,s.averageNet])},
   {title:'Ders / test ortalamaları',headers:['Ders / test','Soru','Kayıt','Ort. doğru','Ort. yanlış','Ort. boş','Ort. net'],rows:summary.subjects.map(s=>[s.label,s.questions,s.attempts,s.averageCorrect,s.averageIncorrect,s.averageBlank,s.averageNet])},
@@ -92,6 +99,15 @@ export function SchoolExamReport({level,canCorrect=false}:{canCorrect?:boolean;k
     <div className="rounded-xl border bg-white p-4 flex flex-wrap gap-3 items-end justify-between"><label className="text-sm font-medium min-w-0 flex-1">Karşılaştırılacak test grubu<select className={field} value={group.signature} onChange={e=>{epoch.current++;setSignature(e.target.value);setStudentId('');}}>{built.groups.map(g=><option key={g.signature} value={g.signature}>{g.label} · {g.rows.length} kayıt</option>)}</select></label><div className="flex flex-wrap gap-2"><button className={button} disabled={exporting} onClick={()=>void xlsx()}>{exporting?'Hazırlanıyor…':'Excel indir'}</button><button className={button} onClick={()=>{setExportError('');try{printExamReport('Tarhan360 Sınav Analizi',meta,sections);}catch(e){setExportError(e instanceof Error?e.message:'PDF hazırlanamadı.');}}}>Yazdır / PDF</button></div></div>
     {exportError&&<p role="alert" className="text-sm text-rose-800">{exportError}</p>}
     <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">{[['Katılan öğrenci',summary.total.students+' / '+visible.cohortCount],['Sınav kaydı',String(summary.total.attempts)],['Ortalama net',fmt(summary.total.averageNet)],['Test grubu soru sayısı',String(group.questions)]].map(([name,value])=><div key={name} className="rounded-xl border bg-white p-4"><p className="text-xs text-slate-500">{name}</p><p className="font-bold text-2xl tabular-nums">{value}</p></div>)}</div>
+    {sessionMeans&&<section className="rounded-xl border bg-white p-4">
+     <h3 className="font-semibold">LGS net ortalamaları</h3>
+     <dl className="mt-2 grid grid-cols-3 gap-2 text-sm">
+      <div><dt>Sözel net</dt><dd className="font-bold">{fmt(sessionMeans.verbal)}</dd></div>
+      <div><dt>Sayısal net</dt><dd className="font-bold">{fmt(sessionMeans.numeric)}</dd></div>
+      <div><dt>Toplam net</dt><dd className="font-bold">{fmt(sessionMeans.total)}</dd></div>
+     </dl>
+     {!group.full&&<p className="mt-2 text-xs">Yalnızca kayıtlı dersler hesaba katıldı. Girilmeyen oturum çizgiyle gösterilir.</p>}
+    </section>}
     <section className="rounded-xl border bg-white p-4"><h3 className="font-semibold">Ortalama net gelişimi</h3><ExamTrend points={summary.dates.map(s=>({date:s.date,net:s.averageNet!,label:s.attempts+' kayıt'}))} label="Ortalama net"/></section>
     <div className="rounded-xl border bg-white p-4 space-y-2">
      <label className="text-sm font-semibold">Sıralanacak deneme<select className={field} value={current} onChange={e=>{epoch.current++;setSitting(e.target.value);setSaved(false);}}>

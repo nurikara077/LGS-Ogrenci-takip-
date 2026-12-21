@@ -1,5 +1,5 @@
 import React from 'react';
-import {examBreakdown,type ExamType,type ExamScore,type YksScore} from '../../utils/teacherSchoolExams';
+import {examBreakdown,lgsSessionNets,type ExamType,type ExamScore,type YksScore} from '../../utils/teacherSchoolExams';
 
 export function ExamScoreTable({type,scores}:{type:ExamType;scores:(ExamScore|YksScore)[]}){
  const total=examBreakdown(type,scores);
@@ -8,6 +8,8 @@ export function ExamScoreTable({type,scores}:{type:ExamType;scores:(ExamScore|Yk
   <ul className="my-2 list-disc pl-5">{total.issues.map((issue,i)=><li key={i}>{issue}</li>)}</ul>
   <p>Bu sınav için net hesaplanmadı. Sonuç grafiğe, ortalamaya ve sıralamaya alınmadı.</p>
  </div>;
+ const sessions=type==='LGS'?lgsSessionNets([scores]):null;
+ const partial=sessions && sessions.verbalQuestions+sessions.numericQuestions<90;
  const cells=(r:Pick<typeof total,'correct'|'incorrect'|'blank'|'net'>)=><>
   <td>{r.correct}</td><td>{r.incorrect}</td><td>{r.blank??'—'}</td>
   <td>{r.net?.toLocaleString('tr-TR',{maximumFractionDigits:2})}</td>
@@ -18,8 +20,18 @@ export function ExamScoreTable({type,scores}:{type:ExamType;scores:(ExamScore|Yk
    <tbody className="divide-y">{total.rows.map(r=><tr key={r.section}>
     <th scope="row" className="text-left py-2 font-medium">{r.label}</th>{cells(r)}
    </tr>)}</tbody>
-   <tfoot className="border-t font-semibold text-blue-900"><tr><th className="text-left py-2">Toplam</th>{cells(total)}</tr></tfoot>
+   <tfoot className="border-t font-semibold text-blue-900">
+    {sessions&&[
+      {label:'Sözel net',value:sessions.verbal,count:sessions.verbalQuestions},
+      {label:'Sayısal net',value:sessions.numeric,count:sessions.numericQuestions},
+    ].map(({label,value,count})=><tr key={label} className="bg-blue-50">
+      <th scope="row" colSpan={4} className="text-left p-2">{label}{count>0&&' · '+count+' soru'}</th>
+      <td className="pr-1">{value===null?'—':value.toLocaleString('tr-TR',{maximumFractionDigits:2})}</td>
+    </tr>)}
+    <tr><th scope="row" className="text-left py-2">{sessions?'Toplam net':'Toplam'}</th>{cells(total)}</tr>
+   </tfoot>
   </table>
+  {partial&&<p className="text-xs text-slate-600">Yalnızca kayıtlı dersler hesaba katıldı. Girilmeyen oturum çizgiyle gösterilir.</p>}
   {type==='AYT'&&scores.length<4&&<p className="text-xs text-slate-600">Yalnızca girilen testler toplama dahildir. Girilmeyen testler boş sayılmaz.</p>}
  </div>;
 }
