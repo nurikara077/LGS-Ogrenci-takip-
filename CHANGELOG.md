@@ -4,6 +4,10 @@ Yeni kayıtları en üste ekle. Tarihi, görev numarasını, ortamı, kullanıc�
 
 ## 21 Aralık 2026 – 038 · LGS soru sınırları ve geçersiz sonuçlar
 
+- [1513bf7](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/1513bf748c5bf837fd8d0661759087f2f5ff9ce4) sabit test adresinde READY. Ana sayfa ve iki sağlık kontrolü HTTP 200. Bu commit için GitHub Actions çalışması yok.
+- Yayımlanan dosyalarla dış istekleri kapalı Chrome kontrolünde yönetici, öğretmen ve öğrenci için sentetik örnekler geçti. Altı ders ve 58,33 net korundu. Hatalı 124 net ve ders netleri gizlendi. 10 ve 20 soru uyarıları doğrulandı. Yönetici ortalaması 58,33 kaldı. Gerçek kullanıcıyla işlem yapılmadı.
+- Yalıtılmış exam-scope ve exam-analytics SQL testleri geçti. Test veritabanında 18 tablo ve 1.652 satırın içerik özetleri korundu.
+
 - Testte Türkçe, Matematik ve Fen için en fazla 20, diğer üç LGS dersi için en fazla 10 soru kabul edilir. Geçerli kısa denemelerde kayıtlı daha düşük sınır kullanılır. Sayısı eksik eski kayıtlarda bilinen dersin standart sınırı denetlenir.
 - Öğretmen ve öğrenci kartları sınırı aşan sonuç için net yerine ders ve hata bilgisi gösterir. Analiz ekranında geçersiz LGS sonuçları ayrı listelenir. Bu kayıtlar ortalamaya, grafiğe ve sıralamaya katılmaz. Geçerli sonuçlar görünür kalır. Kayıt ve içe aktarma işlemleri değiştirilmedi.
 - 56 hedefli test ve tür denetimi geçti. Salt okunur sorgularda kaynak ve dört panel yanıtı için aynı 15 geçerli ve 5 sınır dışı sonuç belirlendi. 30 ders satırı sınır dışı. Canlıya erişilmedi. 040 kapsamındaki sınav deposu testleri bu çalıştırmaya dahil edilmedi.
@@ -39,6 +43,10 @@ Yeni kayıtları en üste ekle. Tarihi, görev numarasını, ortamı, kullanıc�
 - 69 hedefli test, tür denetimi ve yalıtılmış kaynak, öğrenme ve ödev SQL senaryoları geçti. İki kademede pazar başlayan örnekte takip eden hafta ve ayrı teslim/kontrol tarihi doğrulandı. [Veritabanı kontrolü](DATABASE_CHANGES.md). Canlıya erişilmedi. 037 ve 016 son kabulü açık.
 
 ## 21 Aralık 2026 – 038 · LGS soru sınırları ve geçersiz sonuçlar
+
+- [1513bf7](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/1513bf748c5bf837fd8d0661759087f2f5ff9ce4) sabit test adresinde READY. Ana sayfa ve iki sağlık kontrolü HTTP 200. Bu commit için GitHub Actions çalışması yok.
+- Yayımlanan dosyalarla dış istekleri kapalı Chrome kontrolünde yönetici, öğretmen ve öğrenci için sentetik örnekler geçti. Altı ders ve 58,33 net korundu. Hatalı 124 net ve ders netleri gizlendi. 10 ve 20 soru uyarıları doğrulandı. Yönetici ortalaması 58,33 kaldı. Gerçek kullanıcıyla işlem yapılmadı.
+- Yalıtılmış exam-scope ve exam-analytics SQL testleri geçti. Test veritabanında 18 tablo ve 1.652 satırın içerik özetleri korundu.
 
 - Testte Türkçe, Matematik ve Fen için en fazla 20, diğer üç LGS dersi için en fazla 10 soru kabul edilir. Geçerli kısa denemelerde kayıtlı daha düşük sınır kullanılır. Sayısı eksik eski kayıtlarda bilinen dersin standart sınırı denetlenir.
 - Öğretmen ve öğrenci kartları sınırı aşan sonuç için net yerine ders ve hata bilgisi gösterir. Analiz ekranında geçersiz LGS sonuçları ayrı listelenir. Bu kayıtlar ortalamaya, grafiğe ve sıralamaya katılmaz. Geçerli sonuçlar görünür kalır. Kayıt ve içe aktarma işlemleri değiştirilmedi.
