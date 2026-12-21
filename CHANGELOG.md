@@ -2,6 +2,13 @@
 
 Yeni kayıtları en üste ekle. Tarihi, görev numarasını, ortamı, kullanıcıya etkisini, doğrulamayı ve varsa bilinen commit bağlantısını yaz. Dağıtımı ayrıca doğruladıysan yayın durumunu kaydet.
 
+## 21 Aralık 2026 – 022 · Bildirim ve duyuru kabulü geçti
+
+- [c658184](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/c658184b4418f8b63759b53ea918967a41ea7f7b) sabit test adresinde READY. Ana sayfa ve iki sağlık kontrolü HTTP 200. Dört dosyada 12 otomatik test geçti.
+- Test Supabase üzerinde [bildirim kapsamı](tests/sql/teacher-school-access/notification-scope.sql) ve ek sentetik senaryolar geçti. İki kademede yetkili yönetici öğretmen veya öğrenci grubunu seçebildi. Öğretmen ve öğrenci gönderimi, yanlış kurum ve kademe, başkası adına okuma ve yetki iptali sonrası erişim engellendi. Pasif hesap hedef dışı kaldı. Alıcı değişince eski önizleme reddedildi, aynı isteğin tekrarı çift bildirim üretmedi.
+- Tekli ve toplu okuma diğer kademeyi veya aynı duyuruyu alan ikinci öğrenciyi etkilemedi. Ödev ve onay bildirimleri kontrol edildi. Yalıtılmış Chrome’da sentetik yanıtlarla 1280 ve 390 piksel genişlikte sayaçlar, kullanıcı ve kademe geçişleri, hedef değişiminde önizleme temizliği doğrulandı. Gerçek hesapla giriş yapılmadı.
+- Üç SQL denemesi geri alındı. 12 tablonun sayıları ve SHA-256 özetleri aynı kaldı. Mevcut 82 bildirim ve okunma durumları korundu. Uygulama kodu ve şema değişmedi.
+
 ## 21 Aralık 2026 – 021 · Gelişim grafikleri ve sınıf analizi son kabulü geçti
 
 - [30c3ef7](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/30c3ef7bdc8b383b36aa3030e14493823d0ce7a9) sabit test adresinde READY. Ana sayfa ve iki sağlık kontrolü HTTP 200. 12 dosyada 119 otomatik test geçti.

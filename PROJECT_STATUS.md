@@ -5,7 +5,7 @@
 | Ortam | Yayın kaynağı | Son doğrulama |
 | --- | --- | --- |
 | [Canlı](https://lgs-ogrenci-takip.vercel.app) | `main` | `8fc74e7` · Ana sayfa ve iki sağlık uç noktası HTTP 200 |
-| [Test](https://lgs-ogrenci-takip-staging.vercel.app) | `staging` | `30c3ef7` · 21 Aralık 2026 · 021 grafik ve sınıf analizi son kabulü geçti. Ana sayfa ve iki sağlık kontrolü HTTP 200. |
+| [Test](https://lgs-ogrenci-takip-staging.vercel.app) | `staging` | `c658184` · 21 Aralık 2026 · 022 bildirim ve duyuru kontrolleri geçti. Ana sayfa ve iki sağlık kontrolü HTTP 200. |
 
 Bu tablo son doğrulama anını gösterir. Belge commitleri dalın son kimliğini değiştirebilir. Yeni oturumda GitHub dalını ve yayındaki sürümü ayrı kontrol et. Test ve canlı veritabanları ayrıdır.
 
@@ -79,7 +79,9 @@ Bu tablo son doğrulama anını gösterir. Belge commitleri dalın son kimliğin
 
 **021 · 21 Aralık 2026** · [Son kabul](CHANGELOG.md) geçti. 119 test başarılı. Grafik ve karne karşılaştırmaları ile sınıf analizinde geçerli kayıtlar eşleşti.
 
-**Önerilen sıradaki iş** · [022 – Bildirim ve duyurular](TASKS.md). Yalnızca yetkili hedef kitlenin görebildiğini doğrula.
+**022 · 21 Aralık 2026** · [Bildirim ve duyuru kabulü](CHANGELOG.md) geçti. Geçici SQL işlemleri geri alındı. 82 mevcut bildirim dahil 12 tablonun içerik özetleri korundu.
+
+**Önerilen sıradaki iş** · [023 – Eski dallar ve kullanılmayan kod adayları](TASKS.md). Bağımlılıkları ve silme risklerini raporla.
 
 ## Oturum devri
 

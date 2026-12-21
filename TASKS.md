@@ -51,7 +51,8 @@ Aşağıdaki maddeler mevcut işlevlerde eksik kontrolü içindir. Önce geçerl
   - 21 Aralık 2026 · [Son kabul](CHANGELOG.md) 5d62cc6 üzerinde geçti. Sınıf ve kurumda eşit puan ve eşit net ayrı ayrı 1, 2, 2, 4 sonucunu verdi.
 - [x] **021** · Gelişim grafikleri ve raporlar. Önceki geçerli sınav karşılaştırması ve sınıf analizi aynı kayıtları kullanmalı.
   - 21 Aralık 2026 · [Son kabul](CHANGELOG.md) 30c3ef7 üzerinde geçti. Grafik, önceki geçerli sınav farkı ve sınıf analizi aynı filtreli kayıtlarla doğrulandı.
-- [ ] **022** · Bildirim ve duyurular yalnızca yetkili hedef kitlede görünmeli.
+- [x] **022** · Bildirim ve duyurular yalnızca yetkili hedef kitlede görünmeli.
+  - 21 Aralık 2026 · [Rol, kademe, hedef kitle ve okundu kontrolleri](CHANGELOG.md) c658184 üzerinde geçti.
 
 ## Aşama 4 – Teknik düzen
 
