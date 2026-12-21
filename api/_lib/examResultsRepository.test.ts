@@ -24,7 +24,8 @@ const {
   validateStagingSupabaseConfigurationMock: vi.fn(),
 }));
 
-vi.mock('./supabase.js', () => ({
+vi.mock('./supabase.js', async (importOriginal) => ({
+  productionSchoolPortalEnabled: (await importOriginal<typeof import('./supabase.js')>()).productionSchoolPortalEnabled,
   getSupabaseServerClient: getSupabaseServerClientMock,
   validateStagingSupabaseConfiguration: validateStagingSupabaseConfigurationMock,
 }));
@@ -211,7 +212,7 @@ async function syntheticHbsWorkbook() {
 }
 
 afterEach(() => {
-  vi.clearAllMocks();
+  vi.resetAllMocks();
   vi.unstubAllEnvs();
   vi.unstubAllGlobals();
 });
@@ -1126,6 +1127,8 @@ describe('exam result access and bulk PDF imports', () => {
   });
 
   it('atomically guards concurrent saves from the same signed preview token', async () => {
+    matchExamStudentMock.mockImplementation((row: {studentNumber?: string}) =>
+      row.studentNumber === '1001' ? 'student-1' : undefined);
     requireSupabaseAdminActorMock.mockResolvedValue({
       id: 'admin-user-1',
       organizationId: 'staging-org',
@@ -1156,6 +1159,12 @@ describe('exam result access and bulk PDF imports', () => {
 
     expect(results.filter((result) => result.status === 'fulfilled')).toHaveLength(1);
     expect(results.filter((result) => result.status === 'rejected')).toHaveLength(1);
+    expect(results.find(result => result.status === 'rejected')).toMatchObject({
+      reason: {statusCode: 409},
+    });
+    expect(client.rpc.mock.calls.map(([name]) => name)).toEqual([
+      'create_exam_result_import_once', 'create_exam_result_import_once',
+    ]);
     expect(client.rpc).toHaveBeenCalledTimes(2);
     const firstArgs = client.rpc.mock.calls[0]?.[1] as Record<string, unknown>;
     const secondArgs = client.rpc.mock.calls[1]?.[1] as Record<string, unknown>;
@@ -1356,7 +1365,13 @@ describe('exam result access and bulk PDF imports', () => {
     expect(getSupabaseServerClientMock).not.toHaveBeenCalled();
   });
 
-  it('falls back to base review columns when PostgREST has not refreshed the correction columns', async () => {
+  it.each([false, true])('falls back to base review columns without losing filters (portal %s)', async (portal) => {
+    vi.stubEnv('VERCEL', '1');
+    vi.stubEnv('VERCEL_PROJECT_ID', 'prj_AcaZNUogGu4WCmt7aP1fQDcXObpV');
+    vi.stubEnv('VERCEL_ENV', 'preview');
+    vi.stubEnv('VERCEL_TARGET_ENV', 'preview');
+    vi.stubEnv('SCHOOL_PORTAL_PRODUCTION', '0');
+    vi.stubEnv('TEACHER_SCHOOL_PORTAL_PREVIEW', portal ? '1' : '0');
     requireSupabaseAdminActorMock.mockResolvedValue({
       id: 'admin-user-1',
       organizationId: 'staging-org',
@@ -1364,15 +1379,20 @@ describe('exam result access and bulk PDF imports', () => {
       isActive: true,
     });
     const selectedColumns: string[] = [];
+    const filters: Record<string, unknown>[] = [];
     const from = vi.fn(() => {
       let columns = '';
       const builder = {
         select: vi.fn((value: string) => {
           columns = value;
           selectedColumns.push(value);
+          filters.push({});
           return builder;
         }),
-        eq: vi.fn(() => builder),
+        eq: vi.fn((key: string, value: unknown) => {
+          filters[filters.length - 1][key] = value;
+          return builder;
+        }),
         order: vi.fn(() => builder),
         limit: vi.fn(() => builder),
         then: (resolve: (value: {data: unknown; error: unknown}) => unknown) =>
@@ -1422,6 +1442,12 @@ describe('exam result access and bulk PDF imports', () => {
     }]);
     expect(from).toHaveBeenCalledWith('exam_result_import_rows');
     expect(selectedColumns).toHaveLength(2);
+    const scope = {
+      organization_id: 'staging-org',
+      status: 'NEEDS_REVIEW',
+      ...(portal ? {education_level: 'MIDDLE_SCHOOL'} : {}),
+    };
+    expect(filters).toEqual([scope, scope]);
     expect(selectedColumns[0]).toContain('corrected_by');
     expect(selectedColumns[1]).not.toContain('corrected_by');
   });

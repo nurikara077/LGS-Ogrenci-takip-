@@ -61,7 +61,9 @@ Bu tablo son doğrulama anını gösterir. Belge commitleri dalın son kimliğin
 
 - [038](CHANGELOG.md) ile sınır dışı LGS sonuçları korunarak kart ve analizlerde işaretlendi.
 
-**Önerilen sıradaki iş** · [040 – Sınav deposu testleri](TASKS.md). Ardından 017 son kabulü.
+- [040](CHANGELOG.md) ile sınav deposunun 19 başarısız testi düzeltildi. Uygulama ve veritabanı değişmedi.
+
+**Önerilen sıradaki iş** · [017 – LGS sınavları son kabulü](TASKS.md). 038–040 sonuçlarını birlikte doğrula.
 
 ## Oturum devri
 

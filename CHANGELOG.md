@@ -2,6 +2,13 @@
 
 Yeni kayıtları en üste ekle. Tarihi, görev numarasını, ortamı, kullanıcıya etkisini, doğrulamayı ve varsa bilinen commit bağlantısını yaz. Dağıtımı ayrıca doğruladıysan yayın durumunu kaydet.
 
+## 21 Aralık 2026 – 040 · Sınav deposu testleri
+
+- İlk çalıştırmada 50 testten 19 hatayı yeniden ürettik. Supabase test taklidine gerçek productionSchoolPortalEnabled yapılandırma kontrolü eklenince 50 test geçti. Veritabanı istemcisi ve aktörler sentetik kaldı.
+- Karışık sırada eşzamanlı kayıt testinin başka bir testin eşleştirmesine bağlı olduğu görüldü. Taklitler her testten sonra sıfırlanıyor. Eşzamanlı kayıt kendi öğrenci eşleştirmesini kuruyor. İki çağrının aynı tek kullanımlık kayıt yordamına gitmesi ve birinin 409 ile reddedilmesi doğrulandı. İnceleme kuyruğunun ikinci sorgusunda kurum, durum ve portal açıkken kademe filtresi korunuyor.
+- 51 depo testi normal sırada ve iki farklı karışık sırada geçti. Depo testleri dahil 138 hedefli test ve TypeScript denetimi başarılı. Test Supabase ortamında tek kullanımlık kayıt anahtarı salt okunur kontrol edildi. 19 tabloda 1.671 satırın içerik özetleri değişmedi. Gerçek eşzamanlı yazma yapılmadı.
+- Yalnızca test dosyası ve proje hafızası değişti. Canlıya erişilmedi. 017 son kabulü açık.
+
 ## 21 Aralık 2026 – 039 · LGS oturum netleri
 
 - [8d909da](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/8d909daf920041218158f106bec1f54f3b655792) sabit test adresinde READY. Ana sayfa ve iki sağlık kontrolü HTTP 200. GitHub Actions çalışması yok.

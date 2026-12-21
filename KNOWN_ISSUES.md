@@ -6,7 +6,7 @@ Son değerlendirme 21 Aralık 2026. Bir konuyu kapatırken tarihi, ortamı, kan�
 | --- | --- | --- | --- |
 | LGS soru sınırı · Kapandı | 5 kaydın 30 ders satırında sınır aşımı sürüyor. Kayıtlar korundu. | Kartlarda net yerine uyarı gösteriliyor. Geçersiz sonuçlar karşılaştırma dışı. [Kontroller](CHANGELOG.md) | 038 |
 | LGS oturumları · Kapandı | Oturum netleri detay, sıralama ve analizde ayrı gösteriliyor. | Doğru ve yanlışlardan hesaplanan toplam yuvarlanıyor. [Kontroller](CHANGELOG.md) | 039 |
-| Sınav deposu testleri | 19 test başarısız. [Ayrıntılar](CHANGELOG.md) | Test taklidini ve kalan senaryoları yalıtılmış ortamda doğrula. | 040 |
+| Sınav deposu testleri · Kapandı | Eksik yapılandırma işlevi ve testler arasında taşınan eşleştirme giderildi. | 51 depo testi normal ve karışık sırada geçti. [Sonuçlar](CHANGELOG.md) | 040 |
 | Günlük dağılım ve kontrol tarihi · Kapandı | 036 ile iki panel ortak dağılım kullanıyor. Kontrol ve teslim tarihleri ayrıldı. | Haftalar arası ve aynı gün örnekleri doğrulandı. [Sonuçlar](CHANGELOG.md) | 036 |
 | Güncel haftalık plan kartları · Kapandı | 037 ile karma hedefler ve geç tamamlanma dahil ödev durumları eşitlendi. | Sıfır hedefler gizli. [Sonuçlar](CHANGELOG.md) | 037 |
 | Kitap ilerlemesi · Kapandı | 21 Aralık 2026 · edd4d7b ve test geçişi 20261221102207 ile öğretmende eksik görünen 131 sayfa doğrulandı. | 34 ortak eşleşmede sayaçlar aynı. [Sonuçlar](CHANGELOG.md) | 034 |
