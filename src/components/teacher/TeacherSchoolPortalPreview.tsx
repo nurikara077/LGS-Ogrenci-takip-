@@ -1,5 +1,4 @@
 import {SchoolNotificationsDialog,useSchoolNotifications} from '../common/SchoolNotifications';
-import {TeacherSchoolExamResults} from './TeacherSchoolExamResults';
 import React, {useCallback, useEffect, useState} from 'react';
 import {ArrowUpRight, Pencil, Plus, ClipboardList, Clock3, CircleAlert, ArrowRight, BookOpen, CalendarDays, ClipboardCheck, GraduationCap, Library, RefreshCw, Users} from 'lucide-react';
 import {useApp} from '../../context/AppContext';
@@ -12,6 +11,8 @@ import {LgsCountdown} from '../common/LgsCountdown';
 import {formatFullTurkishDate, getLocalToday} from '../../utils/dateUtils';
 import {SCHOOL_LEVEL_LABELS, type SchoolLevel} from '../../utils/schoolLevelScope';
 import {parseTeacherPortalSnapshot, type TeacherPortalSnapshot} from '../../utils/teacherSchoolPortal';
+
+const TeacherSchoolExamResults = React.lazy(() => import('./TeacherSchoolExamResults').then(m => ({default: m.TeacherSchoolExamResults})));
 
 export async function fetchTeacherPortalPreview(level: SchoolLevel | null, signal: AbortSignal): Promise<TeacherPortalSnapshot> {
   const res = await fetch('/api/data', {

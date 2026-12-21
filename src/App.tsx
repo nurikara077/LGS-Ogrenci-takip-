@@ -1,36 +1,19 @@
-import {AdminSchoolExamWorkspace} from './components/admin/AdminSchoolExamWorkspace';
 import {StudentSchoolPortal} from './components/student/StudentSchoolPortal';
-import {AdminSchoolWorkspace} from './components/admin/AdminSchoolWorkspace';
 import type {SchoolLevel} from './utils/schoolLevelScope';
 import React, { useState, useEffect, useRef } from 'react';
 import { AppProvider, useApp } from './context/AppContext';
 import { Navbar } from './components/Navbar';
 import { EducationCatalogPilot } from './components/common/EducationCatalogPilot';
-import { TeacherDashboard } from './components/teacher/TeacherDashboard';
 import { TeacherSchoolPortalPreview } from './components/teacher/TeacherSchoolPortalPreview';
 import { StudentList } from './components/teacher/StudentList';
-import { StudentDetail } from './components/teacher/StudentDetail';
 import { TaskModal } from './components/teacher/TaskModal';
-import { ResourcesView } from './components/teacher/ResourcesView';
-import { TeacherReports } from './components/teacher/TeacherReports';
-import { TeacherTasksView } from './components/teacher/TeacherTasksView';
-import { WeeklyPlanner } from './components/teacher/WeeklyPlanner';
 import { StudentTodayTasksView } from './components/student/StudentTodayTasksView';
 import { StudentTasksView } from './components/student/StudentTasksView';
-import { StudentDashboard } from './components/student/StudentDashboard';
 import { StudentWeeklyProgram } from './components/student/StudentWeeklyProgram';
 import { StudentResourcesView } from './components/student/StudentResourcesView';
-import { StudentPerformanceView } from './components/student/StudentPerformanceView';
 import { InstituteDashboard } from './components/admin/InstituteDashboard';
-import { AdminTeachersView } from './components/admin/AdminTeachersView';
 import { AdminEducationAccessView } from './components/admin/AdminEducationAccessView';
 import { EducationDirectoryView, educationDirectoryEnabled } from './components/admin/EducationDirectoryView';
-import { AdminClassesView } from './components/admin/AdminClassesView';
-import { AdminTasksView } from './components/admin/AdminTasksView';
-import { AdminStudentMembershipsView } from './components/admin/AdminStudentMembershipsView';
-import { ClassDetailView } from './components/admin/ClassDetailView';
-import { DataManagementView } from './components/admin/DataManagementView';
-import { AdminExamResultsView } from './components/admin/AdminExamResultsView';
 import { HighSchoolHomeworkView } from './components/teacher/HighSchoolHomeworkView';
 import { ExamResultsPanel } from './components/common/ExamResultsPanel';
 import { NotificationsModal } from './components/common/NotificationsModal';
@@ -39,6 +22,24 @@ import { ForcePasswordChangeView } from './components/auth/ForcePasswordChangeVi
 import { resolveStudentNavigationTab } from './utils/studentNavigation';
 import { useExamResultsFeatureStatus } from './hooks/useExamResultsFeatureStatus';
 import { educationLevelPortalEnabled } from './hooks/useEducationLevelPortal';
+
+const AdminSchoolExamWorkspace = React.lazy(() => import('./components/admin/AdminSchoolExamWorkspace').then(m => ({default: m.AdminSchoolExamWorkspace})));
+const AdminSchoolWorkspace = React.lazy(() => import('./components/admin/AdminSchoolWorkspace').then(m => ({default: m.AdminSchoolWorkspace})));
+const TeacherDashboard = React.lazy(() => import('./components/teacher/TeacherDashboard').then(m => ({default: m.TeacherDashboard})));
+const StudentDetail = React.lazy(() => import('./components/teacher/StudentDetail').then(m => ({default: m.StudentDetail})));
+const ResourcesView = React.lazy(() => import('./components/teacher/ResourcesView').then(m => ({default: m.ResourcesView})));
+const TeacherReports = React.lazy(() => import('./components/teacher/TeacherReports').then(m => ({default: m.TeacherReports})));
+const TeacherTasksView = React.lazy(() => import('./components/teacher/TeacherTasksView').then(m => ({default: m.TeacherTasksView})));
+const WeeklyPlanner = React.lazy(() => import('./components/teacher/WeeklyPlanner').then(m => ({default: m.WeeklyPlanner})));
+const StudentDashboard = React.lazy(() => import('./components/student/StudentDashboard').then(m => ({default: m.StudentDashboard})));
+const StudentPerformanceView = React.lazy(() => import('./components/student/StudentPerformanceView').then(m => ({default: m.StudentPerformanceView})));
+const AdminTeachersView = React.lazy(() => import('./components/admin/AdminTeachersView').then(m => ({default: m.AdminTeachersView})));
+const AdminClassesView = React.lazy(() => import('./components/admin/AdminClassesView').then(m => ({default: m.AdminClassesView})));
+const AdminTasksView = React.lazy(() => import('./components/admin/AdminTasksView').then(m => ({default: m.AdminTasksView})));
+const AdminStudentMembershipsView = React.lazy(() => import('./components/admin/AdminStudentMembershipsView').then(m => ({default: m.AdminStudentMembershipsView})));
+const ClassDetailView = React.lazy(() => import('./components/admin/ClassDetailView').then(m => ({default: m.ClassDetailView})));
+const DataManagementView = React.lazy(() => import('./components/admin/DataManagementView').then(m => ({default: m.DataManagementView})));
+const AdminExamResultsView = React.lazy(() => import('./components/admin/AdminExamResultsView').then(m => ({default: m.AdminExamResultsView})));
 
 const educationAssessmentsEnabled =
   (import.meta as ImportMeta & {env?: Record<string, string | undefined>}).env?.VITE_EDUCATION_LEVEL_ASSESSMENTS === 'true';
@@ -49,7 +50,7 @@ function EducationPortalScreen({title, children}: {title: string; children: Reac
     <div className="tarhan-app-shell min-h-screen bg-slate-50 text-slate-900">
       <header className="flex items-center justify-between gap-4 border-b border-slate-200 bg-white px-4 py-3 sm:px-8">
         <div className="flex items-center gap-3 font-semibold">
-          <img src="/images/tarhan-logo.png" alt="Özel Tarhan Koleji" className="h-11 w-11 object-contain" />
+          <img src="/images/tarhan-logo-384.webp" alt="Özel Tarhan Koleji" className="h-11 w-11 object-contain" />
           <span>Tarhan360</span>
         </div>
         <button type="button" disabled={isLoggingOut} onClick={() => void logout()}
@@ -195,7 +196,7 @@ function MainAppContent() {
 
   if (isRestoringSession && (!hasSessionPreview || isolatedSchoolPortal || adminSchoolPortalPreview || currentUser.role === 'TEACHER' || currentUser.role === 'STUDENT')) {
     return <div className="tarhan-app-shell min-h-screen flex flex-col items-center justify-center gap-4" role="status">
-      <img src="/images/tarhan-logo.png" alt="Özel Tarhan Koleji" className="h-24 w-24 object-contain" />
+      <img src="/images/tarhan-logo-384.webp" alt="Özel Tarhan Koleji" className="h-24 w-24 object-contain" />
       <h1 className="text-xl font-bold text-slate-900">Başakşehir Tarhan Koleji</h1>
       <p className="text-sm text-slate-500">Tarhan360 · {portalLabel}</p>
     </div>;
@@ -340,7 +341,7 @@ function MainAppContent() {
   return (
     <div className={`tarhan-app-shell tarhan-panel min-h-screen flex flex-col font-sans antialiased selection:bg-blue-100 selection:text-blue-900${isResourceTab ? ' tarhan-resource-shell' : ''}${isTeacherDashboard ? ' tarhan-dashboard-shell' : ''}`} inert={isRestoringSession} aria-busy={isRestoringSession}>
       {isRestoringSession && <div role="status" className="fixed bottom-5 right-5 z-[100] flex items-center gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-lg">
-        <img src="/images/tarhan-logo.png" alt="Özel Tarhan Koleji" className="h-9 w-9 object-contain" />
+        <img src="/images/tarhan-logo-384.webp" alt="Özel Tarhan Koleji" className="h-9 w-9 object-contain" />
         <span className="text-sm font-semibold text-slate-700">Sayfa yenileniyor...</span>
       </div>}
       {/* Top Navigation */}
@@ -532,10 +533,37 @@ function MainAppContent() {
   );
 }
 
+class PanelBoundary extends React.Component<{children: React.ReactNode}> {
+  declare readonly props: {children: React.ReactNode};
+  state = {failed: false};
+
+  static getDerivedStateFromError() {
+    return {failed: true};
+  }
+
+  render() {
+    if (this.state.failed) {
+      return (
+        <div role="alert" className="p-6 text-center">
+          <p>Panel yüklenemedi. Bağlantınızı kontrol edin.</p>
+          <button className="mt-3 underline" onClick={() => window.location.reload()}>Yeniden yükle</button>
+        </div>
+      );
+    }
+    return (
+      <React.Suspense fallback={<div role="status" className="p-6 text-center">Yükleniyor…</div>}>
+        {this.props.children}
+      </React.Suspense>
+    );
+  }
+}
+
 export default function App() {
   return (
     <AppProvider>
-      <MainAppContent />
+      <PanelBoundary>
+        <MainAppContent />
+      </PanelBoundary>
     </AppProvider>
   );
 }

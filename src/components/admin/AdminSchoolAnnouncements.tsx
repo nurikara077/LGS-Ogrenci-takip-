@@ -3,7 +3,7 @@ import {Bell} from 'lucide-react';
 import type {SchoolLevel} from '../../utils/schoolLevelScope';
 import {SCHOOL_LEVEL_LABELS} from '../../utils/schoolLevelScope';
 import {schoolNotificationRequest,parseAudiencePreview,parseAnnouncementRequest,parseAnnouncementResult,type AnnouncementAudience,type AudiencePreview,type AnnouncementRequest} from '../../utils/schoolNotifications';
-const levels:SchoolLevel[]=['MIDDLE_SCHOOL','HIGH_SCHOOL'];
+import {adminSchoolRequest,parseAdminSchoolAccess} from '../../utils/adminSchoolManagement';
 const field='block w-full rounded-lg border border-slate-300 bg-white p-2 text-sm';
 export function AdminSchoolAnnouncements(){
  const [allowed,setAllowed]=useState<SchoolLevel[]>([]),[level,setLevel]=useState<SchoolLevel>('MIDDLE_SCHOOL'),[open,setOpen]=useState(false);
@@ -13,9 +13,14 @@ export function AdminSchoolAnnouncements(){
  const request=useRef<AbortController|null>(null);
  useEffect(()=>{
   const c=new AbortController();
-  void Promise.all(levels.map(async l=>{
-   try{parseAudiencePreview(await schoolNotificationRequest('admin-school-announcement-preview',l,{audience:'TEACHER'},c.signal),l,'TEACHER');return l;}catch{return null;}
-  })).then(rows=>{if(!c.signal.aborted){const valid=rows.filter((l):l is SchoolLevel=>l!==null);setAllowed(valid);if(valid[0])setLevel(valid[0]);}});
+  void adminSchoolRequest('admin-school-management-access',null,undefined,c.signal)
+   .then(parseAdminSchoolAccess)
+   .then(({allowedLevels})=>{
+    if(c.signal.aborted)return;
+    setAllowed(allowedLevels);
+    if(allowedLevels.length)setLevel(allowedLevels[0]);
+   })
+   .catch(()=>{if(!c.signal.aborted)setAllowed([]);});
   return()=>{c.abort();request.current?.abort();};
  },[]);
  if(!allowed.length)return null;

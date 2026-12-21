@@ -62,7 +62,7 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLoginSuccess }) => {
           <div className="space-y-5">
             <div className="flex items-center gap-3.5">
               <img
-                src="/images/tarhan-logo.png"
+                src="/images/tarhan-logo-384.webp"
                 alt="Özel Tarhan Koleji 1959"
                 className="w-16 h-16 sm:w-[4.5rem] sm:h-[4.5rem] object-contain shrink-0"
               />

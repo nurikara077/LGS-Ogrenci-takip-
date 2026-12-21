@@ -50,7 +50,7 @@ export const Navbar: React.FC<NavbarProps> = ({ activeTab, onBack, onOpenNotific
         <div className={scopedPortal ? "tarhan-nav-grid tarhan-nav-grid-school" : "tarhan-nav-grid"}>
           <div className="tarhan-brand">
             <img
-              src="/images/tarhan-logo.png"
+              src="/images/tarhan-logo-384.webp"
               alt="Özel Tarhan Koleji 1959"
               className="w-10 h-10 sm:w-11 sm:h-11 object-contain shrink-0"
             />

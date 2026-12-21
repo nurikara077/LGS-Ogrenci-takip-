@@ -1,6 +1,5 @@
 import {ExamScoreTable} from '../common/ExamScoreTable';
 import type {HomeworkPackage} from '../../utils/homeworkPackage';
-import {ExamProgress} from '../common/ExamProgress';
 import {weeklyPlan,type PlanEntry} from '../../utils/homeworkSchedule';
 import {weeklyStatus,weeklyTargets} from '../../utils/weeklyPresentation';
 import React,{useEffect,useRef,useState} from 'react';
@@ -13,6 +12,8 @@ import {examRecordedNet} from '../../utils/teacherSchoolExams';
 import {SchoolNotificationsDialog,useSchoolNotifications} from '../common/SchoolNotifications';
 import {YksCountdown} from '../common/YksCountdown';
 import {LgsCountdown} from '../common/LgsCountdown';
+
+const ExamProgress = React.lazy(() => import('../common/ExamProgress').then(m => ({default: m.ExamProgress})));
 const panels=[['home','Ana Sayfa',Home],['tasks','Ödevler',ClipboardList],['books','Kaynaklar',BookOpen],['study','Çalışmalarım',ChartNoAxesCombined],['week','Haftalık Plan',CalendarDays],['exams','Sınavlar',GraduationCap]] as const;
 type Panel=typeof panels[number][0];
 type Selection={task:StudentPortalTask;test?:StudentTaskTest}|{book:StudentPortalBook;test?:StudentTaskTest};
@@ -126,7 +127,7 @@ function StudentProfile({selected,switchLevel}:{selected:SchoolLevel;switchLevel
  const plan=panel==='week'&&week&&data?weeklyPlan<StudentPortalTask>(data.tasks,week):null;
  return <div className={`min-h-screen bg-slate-50 text-slate-900 ${level==='HIGH_SCHOOL'?'border-t-4 border-indigo-700':'border-t-4 border-sky-600'}`}>
  <header className={`sticky top-0 z-10 text-white shadow-sm ${level==='HIGH_SCHOOL'?'bg-indigo-950':'bg-slate-900'}`}><div className="mx-auto max-w-6xl px-4 py-3 flex flex-wrap items-center gap-3">
- <img src="/images/tarhan-logo.png" className="w-10 h-10 object-contain" alt="Tarhan Koleji"/><div className="flex-1 min-w-[170px]"><p className="font-bold leading-tight">{level?school:'Tarhan360'}</p><p className="text-xs text-slate-200">Öğrenci Portalı{data?.className?' · '+data.className:''}</p></div>
+ <img src="/images/tarhan-logo-384.webp" className="w-10 h-10 object-contain" alt="Tarhan Koleji"/><div className="flex-1 min-w-[170px]"><p className="font-bold leading-tight">{level?school:'Tarhan360'}</p><p className="text-xs text-slate-200">Öğrenci Portalı{data?.className?' · '+data.className:''}</p></div>
  {switchLevel&&<button disabled={busy} className="p-2 rounded hover:bg-white/10" onClick={switchLevel}>Kademe değiştir</button>}
  {level&&<button className="p-2 rounded hover:bg-white/10 relative" aria-label="Bildirimler" onClick={()=>setShowNotifications(true)}><Bell size={20}/>{!!notifications.data?.unreadCount&&<span className="absolute -top-1 -right-1 bg-red-600 rounded-full text-xs px-1">{notifications.data.unreadCount}</span>}</button>}
  <button disabled={busy||isLoggingOut} className="p-2 rounded hover:bg-white/10" aria-label="Çıkış" onClick={()=>void logout()}><LogOut size={20}/></button></div></header>
