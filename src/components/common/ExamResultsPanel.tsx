@@ -473,11 +473,11 @@ export const ExamResultsPanel: React.FC<ExamResultsPanelProps> = ({studentId, st
                   <p className="mt-1 font-bold tabular-nums text-slate-900">{selectedMetrics.successPercent === null ? '—' : `%${selectedMetrics.successPercent.toLocaleString('tr-TR', {maximumFractionDigits: 1})}`}</p>
                 </div>
                 <div className="rounded-xl bg-slate-50 p-3">
-                  <p className="text-xs font-medium text-slate-500">Sınıf sıralaması</p>
+                  <p className="text-xs font-medium text-slate-500">Sınıf net sıralaması</p>
                   <p className="mt-1 font-bold tabular-nums text-slate-900">{rankingLoading ? '…' : formatRank(rankings?.classRank ?? null, rankings?.classParticipantCount ?? 0)}</p>
                 </div>
                 <div className="rounded-xl bg-slate-50 p-3">
-                  <p className="text-xs font-medium text-slate-500">Kurum sıralaması</p>
+                  <p className="text-xs font-medium text-slate-500">Kurum net sıralaması</p>
                   <p className="mt-1 font-bold tabular-nums text-slate-900">{rankingLoading ? '…' : formatRank(rankings?.institutionRank ?? null, rankings?.institutionParticipantCount ?? 0)}</p>
                 </div>
                 <div className="rounded-xl bg-slate-50 p-3">

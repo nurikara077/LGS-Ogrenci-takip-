@@ -71,9 +71,9 @@ Bu tablo son doğrulama anını gösterir. Belge commitleri dalın son kimliğin
 
 **019 · 21 Aralık 2026** · [Son kabul](CHANGELOG.md) geçti. Sentetik Excel ve SQL kontrollerinden sonra 11 tablonun sayıları ve içerik özetleri aynı kaldı.
 
-**020 · 21 Aralık 2026** · [Net sıralaması](CHANGELOG.md) geçti. Eşit belge puanları farklı netlerde aynı sırayı paylaşmadığı için son kabul açık.
+**044 · 21 Aralık 2026** · [Net ve belge puanı](CHANGELOG.md) için ayrı sıralamalar hazırlandı. Sınıf ve kurum kapsamında eşit puanlar farklı netlerle aynı sırayı aldı.
 
-**Önerilen sıradaki iş** · [044 – Belge puanına göre sıralama](TASKS.md).
+**Önerilen sıradaki iş** · [020 – Sınıf ve kurum sıralamaları son kabulü](TASKS.md).
 
 ## Oturum devri
 

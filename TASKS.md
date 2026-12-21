@@ -48,7 +48,7 @@ Aşağıdaki maddeler mevcut işlevlerde eksik kontrolü içindir. Önce geçerl
 - [x] **019** · Toplu Excel yükleme. Kademe bazlı öğrenci ve ders eşleştirmesi ile mükerrer yükleme korumasını kontrol et.
   - 21 Aralık 2026 · [Son kabul](CHANGELOG.md) 7a05f81 üzerinde geçti. Öğrenci, ders ve tekrar yükleme kontrolleri doğrulandı.
 - [ ] **020** · Sınıf ve kurum sıralamalarını eşit puanlar dahil doğrula. Örnek sıra `1, 2, 2, 4`.
-  - 21 Aralık 2026 · [Net sıralaması ve kademe ayrımı geçti](CHANGELOG.md). Eşit belge puanı farklı netlerde ayrı sıra alıyor. 044 sonrası son kabul bekleniyor.
+  - 21 Aralık 2026 · [Net sıralaması ve kademe ayrımı geçti](CHANGELOG.md). 044 ile belge puanı ayrıldı. Son kabul bekleniyor.
 - [ ] **021** · Gelişim grafikleri ve raporlar. Önceki geçerli sınav karşılaştırması ve sınıf analizi aynı kayıtları kullanmalı.
 - [ ] **022** · Bildirim ve duyurular yalnızca yetkili hedef kitlede görünmeli.
 
@@ -84,6 +84,6 @@ Aşağıdaki maddeler mevcut işlevlerde eksik kontrolü içindir. Önce geçerl
 
 - [x] **043** · Eski ortak sınav ve yeniden adlandırılmış YKS yüklemeleri testte engellendi. [Geçiş ve doğrulama](DATABASE_CHANGES.md)
 
-- [ ] **044** · Sınıf ve kurum raporlarında belge puanına göre sıralamayı net sıralamasından ayır. AYT puan türü ve eksik puan davranışını netleştir. Eşit puanlarda farklı netlerle de 1, 2, 2, 4 örneğini doğrula.
+- [x] **044** · Filtreli sınıf ve kurum raporlarında net ve belge puanı sıralamaları ayrıldı. [Eşitlik ve eksik puan testleri](CHANGELOG.md) geçti.
 
 Yeni işlere sıradaki boş numarayı ver. Tamamlanan görevleri yeniden numaralandırma.

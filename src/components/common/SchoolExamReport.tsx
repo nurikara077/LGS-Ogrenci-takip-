@@ -2,7 +2,7 @@ import React,{useEffect,useRef,useState} from 'react';
 import {getLocalToday} from '../../utils/dateUtils';
 import {addCalendarDays} from '../../utils/teacherSchoolLearning';
 import {SCHOOL_LEVEL_LABELS,type SchoolLevel} from '../../utils/schoolLevelScope';
-import {pointKeysFor,rankSitting,type ComparisonRow,ANALYTICS_CAP,compareGroups,parseExamAnalyticsFilter,parseExamAnalyticsSnapshot,summarizeComparison,type AnalyticsClass,type ExamAnalyticsFilter,type ExamAnalyticsSnapshot} from '../../utils/schoolExamAnalytics';
+import {pointKeysFor,rankDocumentPoints,rankSitting,type ComparisonRow,ANALYTICS_CAP,compareGroups,parseExamAnalyticsFilter,parseExamAnalyticsSnapshot,summarizeComparison,type AnalyticsClass,type ExamAnalyticsFilter,type ExamAnalyticsSnapshot} from '../../utils/schoolExamAnalytics';
 import {downloadExamWorkbook,printExamReport,type ReportSection} from '../../utils/schoolExamReportExport';
 import {ExamProgress,ExamTrend} from './ExamProgress';
 import {lgsSessionNets,lgsIssues,YKS_SECTIONS,type ExamType} from '../../utils/teacherSchoolExams';
@@ -11,6 +11,22 @@ const button='rounded-lg border bg-white px-3 py-2 text-sm font-semibold disable
 const fmt=(v:number|null)=>v===null?'—':v.toLocaleString('tr-TR',{maximumFractionDigits:2});
 function DataTable({section}:{key?:string;section:ReportSection}){
  return <section className="rounded-xl border bg-white p-4 space-y-2"><h3 className="font-semibold">{section.title}</h3><div className="overflow-x-auto"><table className="w-full min-w-[480px] text-sm text-left"><thead className="text-slate-600"><tr>{section.headers.map((h,i)=><th key={i} className="p-2 whitespace-nowrap">{h}</th>)}</tr></thead><tbody className="divide-y">{section.rows.map((r,i)=><tr key={i}>{r.map((c,j)=><td key={j} className="p-2">{typeof c==='number'?fmt(c):c??'—'}</td>)}</tr>)}</tbody></table></div>{!section.rows.length&&<p className="text-sm text-slate-500">Kayıt bulunmuyor.</p>}</section>;
+}
+function SittingTables({net,points}:{key?:string;net:ReportSection;points:ReportSection[]}){
+ const [selected,setSelected]=useState(0);
+ const tables=[net,...points];
+ const active=tables[selected]??net;
+ return <div className="space-y-3">
+  <div role="group" aria-label="Sıralama ölçütü" className="flex flex-wrap gap-2">
+   {tables.map((table,i)=><button key={table.title} type="button" aria-pressed={table===active}
+     className={'rounded-lg border px-3 py-2 text-sm font-medium '+(table===active?'bg-slate-900 text-white':'bg-white text-slate-700 hover:bg-slate-50')}
+     onClick={()=>setSelected(i)}>{table.title}</button>)}
+  </div>
+  {active!==net&&<p role="status" className="text-sm text-slate-600">
+   {active.rows.length} / {net.rows.length} öğrenci için geçerli puan var. Bu puanı olmayanlar net sıralamasında kalır.
+  </p>}
+  <DataTable section={active}/>
+ </div>;
 }
 export function SchoolExamReport({level,canCorrect=false}:{canCorrect?:boolean;key?:string;level:SchoolLevel}){
  const types:ExamType[]=level==='MIDDLE_SCHOOL'?['LGS']:['TYT','AYT','YDT'];
@@ -55,13 +71,20 @@ export function SchoolExamReport({level,canCorrect=false}:{canCorrect?:boolean;k
   const nets=lgsSessionNets([row.result.scores]);
   return [nets?.verbal??null,nets?.numeric??null];
  };
- const standings:ReportSection={title:'Deneme sıralaması',headers:['Sıra','Öğrenci','Güncel sınıf',...(isLgs?['Sözel net','Sayısal net','Toplam net']:['Net']),'Net oranı (%)',...pointKeys.map(k=>k+' belge puanı')],
+ const standings:ReportSection={title:'Net sıralaması',headers:['Net sırası','Öğrenci','Güncel sınıf',...(isLgs?['Sözel net','Sayısal net','Toplam net']:['Net']),'Net oranı (%)',...pointKeys.map(k=>k+' belge puanı')],
   rows:ranking.map(({row,rank,net,rate})=>[rank,row.name,row.className??'Bireysel',...sessionColumns(row),net,rate,...pointKeys.map(k=>row.points?.[k]?.toLocaleString('tr-TR',{maximumFractionDigits:5})??'—')])};
+ const pointTables=pointKeys.map((k):ReportSection=>({
+  title:k+' puan sıralaması',
+  headers:['Puan sırası','Öğrenci','Güncel sınıf',k+' belge puanı','Net'],
+  rows:rankDocumentPoints(ranking,k).map(({row,rank,points,net})=>[
+   rank,row.name,row.className??'Bireysel',points.toLocaleString('tr-TR',{maximumFractionDigits:5}),net
+  ])
+ }));
  const sections:ReportSection[]=[
   {title:'Sınıf ortalamaları',headers:['Güncel sınıf','Öğrenci','Kayıt','Ortalama net'],rows:summary.classes.map(s=>[s.name,s.students,s.attempts,s.averageNet])},
   {title:'Ders / test ortalamaları',headers:['Ders / test','Soru','Kayıt','Ort. doğru','Ort. yanlış','Ort. boş','Ort. net'],rows:summary.subjects.map(s=>[s.label,s.questions,s.attempts,s.averageCorrect,s.averageIncorrect,s.averageBlank,s.averageNet])},
   {title:'Öğrenci ortalamaları',headers:['Öğrenci','Güncel sınıf','Kayıt','Ortalama net'],rows:summary.students.map(s=>[s.name,s.className,s.attempts,s.averageNet])},
-  {title:'Tarih bazında gelişim',headers:['Tarih','Öğrenci','Kayıt','Ortalama net'],rows:summary.dates.map(s=>[s.date,s.students,s.attempts,s.averageNet])},standings
+  {title:'Tarih bazında gelişim',headers:['Tarih','Öğrenci','Kayıt','Ortalama net'],rows:summary.dates.map(s=>[s.date,s.students,s.attempts,s.averageNet])},standings,...pointTables
  ];
  const meta=['Sıralama: '+current+' · Filtrelenen öğrenciler · Hariç tutulan tekrarlı kayıt: '+(attempts.length-ranking.length),SCHOOL_LEVEL_LABELS[level]+' · '+filter.examType+' · '+filter.from+' – '+filter.to,'Karşılaştırma: '+(group?.label??'—')+' · '+(group?.questions??0)+' soru',
   'Kapsam: '+(filter.privateOnly?'Bireysel':filter.classId===null?'Tüm yetkili öğrenciler':classes.find(c=>c.id===filter.classId)?.name??'Seçili sınıf'),
@@ -114,10 +137,10 @@ export function SchoolExamReport({level,canCorrect=false}:{canCorrect?:boolean;k
      <label className="text-sm font-semibold">Sıralanacak deneme<select className={field} value={current} onChange={e=>{epoch.current++;setSitting(e.target.value);setSaved(false);}}>
       {names.map(n=><option key={n} value={n}>{n}</option>)}
      </select></label>
-     <p className="text-xs text-slate-600">Sıralama yalnızca filtrelenen öğrencileri kapsar. Eşit netler aynı sırayı alır. Net oranı, netin soru sayısına bölünüp 100 ile çarpılmasıyla hesaplanır.</p>
+     <p className="text-xs text-slate-600">Sıralamalar seçili öğrenci grubunu kapsar. Eşit puanlar puan sıralamasında, eşit netler net sıralamasında aynı sırayı paylaşır (1, 2, 2, 4).</p>
      {ranking.length<attempts.length&&<p role="status" className="text-amber-800">{attempts.length-ranking.length} tekrarlı kayıt sıralamaya alınmadı.</p>}
     </div>
-    <DataTable section={standings}/>
+    <SittingTables key={filter.examType} net={standings} points={pointTables}/>
     {canCorrect&&<ReportedPoints key={key+group.signature+current} level={level} pointKeys={pointKeys} rows={attempts} reload={()=>{setSaved(true);reload();}}/>}
     {saved&&<p role="status">Değişiklik kaydedildi ve rapor yenilendi.</p>}
     {canCorrect&&level==='HIGH_SCHOOL'&&<YksCorrection key={key+group.signature+current} rows={attempts} reload={()=>{setSaved(true);reload();}}/>}

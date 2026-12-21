@@ -2,6 +2,12 @@
 
 Yeni kayıtları en üste ekle. Tarihi, görev numarasını, ortamı, kullanıcıya etkisini, doğrulamayı ve varsa bilinen commit bağlantısını yaz. Dağıtımı ayrıca doğruladıysan yayın durumunu kaydet.
 
+## 21 Aralık 2026 – 044 · Net ve belge puanı sıralamaları
+
+- [3954bfa](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/3954bfa9f18c52c9253204985edf1c644555bc02) tabanlı staging raporlarında yönetici ve öğretmen filtrelenmiş denemede net veya belge puanı sırasını seçebilir. LGS, TYT, SAY, EA, SÖZ ve DİL bağımsız sıralanır. Excel ve yazdırma için ayrı tablolar hazırlanır. Öğrenci sonuç kartındaki mevcut sıralamalar net olarak etiketlendi.
+- Eşit değerler aynı sırayı paylaşır. Eksik veya geçersiz puan o puan listesinden çıkarılır, net korunur. Sıfır geçerlidir. Mükerrer katılımlar iki listeden de çıkarılır.
+- 9 dosyada 106 otomatik test geçti. Sentetik React raporlarında iki rol, sınıf ve kurum kapsamları sınandı. 480, 460, 460, 440 puanları farklı netlere rağmen 1, 2, 2, 4 verdi. DİL Excel çıktısı bellekte tekrar açıldığında aynı sıralama korundu. Veritabanına yazılmadı. Oturumlu tarayıcı kabulü 020 kapsamında bekliyor.
+
 ## 21 Aralık 2026 – 020 · Sınıf ve kurum sıralamaları kısmen geçti
 
 - [32af9dc](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/32af9dc0ce9023d8e54816424248a1ea3ca98763) sabit test adresinde READY. Ana sayfa ve iki sağlık kontrolü HTTP 200. Dokuz dosyada 98 otomatik test geçti.

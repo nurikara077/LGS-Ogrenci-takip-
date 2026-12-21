@@ -5,6 +5,9 @@ import type {SchoolLevel} from './schoolLevelScope.js';
 export const ANALYTICS_CAP=2000;
 export type ExamAnalyticsFilter={examType:ExamType;from:string;to:string;classId:string|null;privateOnly:boolean};
 export const pointKeysFor=(type:ExamType):string[]=>type==='AYT'?['SAY','EA','SÖZ']:[type==='YDT'?'DİL':type];
+function validDocumentPoint(value:unknown):value is number {
+ return typeof value==='number'&&Number.isFinite(value)&&value>=0&&value<=500&&Number(value.toFixed(5))===value;
+}
 export type ExamAnalyticsRow={invalidPoints?:boolean;points?:Record<string,number>;revision?:string;studentId:string;name:string;classId:string|null;className:string|null;result:ExamResult};
 export type AnalyticsClass={id:string|null;name:string;studentCount:number};
 export type ExamAnalyticsSnapshot={educationLevel:SchoolLevel;filter:ExamAnalyticsFilter;classCount:number;classes:AnalyticsClass[];cohortCount:number;resultCount:number;invalidCount:number;rows:ExamAnalyticsRow[]};
@@ -49,7 +52,7 @@ export function parseExamAnalyticsSnapshot(v:unknown,level:SchoolLevel,filter:Ex
    if(meta.points!==undefined){
     if(!meta.points||typeof meta.points!=='object'||Array.isArray(meta.points))invalidPoints=true;
     else for(const [k,v] of Object.entries(meta.points)){
-     if(!allowed.includes(k)||typeof v!=='number'||!Number.isFinite(v)||v<0||v>500||Number(v.toFixed(5))!==v){
+     if(!allowed.includes(k)||!validDocumentPoint(v)){
       invalidPoints=true;
       continue;
      }
@@ -108,6 +111,20 @@ export function summarizeComparison(rows:ComparisonRow[]){
 }
 export function individualExamGroups(results:ExamResult[]){
  return compareGroups(results.map(result=>({studentId:'self',name:'',classId:null,className:null,result})));
+}
+
+/** Use the same eligible pupils as the net table. Recompute places after excluding missing points. */
+export function rankDocumentPoints(eligible:ReturnType<typeof rankSitting>,key:string){
+ const entries=eligible.flatMap(({row,net})=>{
+  const points=row.points?.[key];
+  return pointKeysFor(row.result.examType).includes(key)&&validDocumentPoint(points)?[{row,points,net}]:[];
+ });
+ entries.sort((a,b)=>b.points-a.points||a.row.name.localeCompare(b.row.name,'tr'));
+ let rank=0;
+ return entries.map((entry,index)=>{
+  if(index===0||entry.points!==entries[index-1].points)rank=index+1;
+  return {...entry,rank};
+ });
 }
 
 /** Within one comparable group, rank only unique pupils in one sitting. */
