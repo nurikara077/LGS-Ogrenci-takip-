@@ -5,7 +5,7 @@
 | Ortam | Yayın kaynağı | Son doğrulama |
 | --- | --- | --- |
 | [Canlı](https://lgs-ogrenci-takip.vercel.app) | `main` | `8fc74e7` · Ana sayfa ve iki sağlık uç noktası HTTP 200 |
-| [Test](https://lgs-ogrenci-takip-staging.vercel.app) | `staging` | `c658184` · 21 Aralık 2026 · 022 bildirim ve duyuru kontrolleri geçti. Ana sayfa ve iki sağlık kontrolü HTTP 200. |
+| [Test](https://lgs-ogrenci-takip-staging.vercel.app) | `staging` | `cf8e31a` · 21 Aralık 2026 · 025 performans incelemesi yapıldı. Ana sayfa ve iki sağlık kontrolü HTTP 200. |
 
 Bu tablo son doğrulama anını gösterir. Belge commitleri dalın son kimliğini değiştirebilir. Yeni oturumda GitHub dalını ve yayındaki sürümü ayrı kontrol et. Test ve canlı veritabanları ayrıdır.
 
@@ -83,7 +83,9 @@ Bu tablo son doğrulama anını gösterir. Belge commitleri dalın son kimliğin
 
 **023 · 21 Aralık 2026** · [Teknik inceleme](docs/teknik-inceleme-023.md) tamamlandı. 73 çalışma dalından 26’sı ilk inceleme adayı. Beş kaynak dosyası ve üç paket için kullanım doğrulaması önerildi. Hiçbir şey silinmedi.
 
-**Önerilen sıradaki iş** · [025 – Performans ölçümü](TASKS.md). Değişiklik öncesi karşılaştırma ölçütlerini kaydet.
+**025 · 21 Aralık 2026** · [Başlangıç ölçümü](docs/performans-025.md) tamamlandı. Tarayıcıda sentetik yanıtlar, test veritabanında salt okunur sorgular kullanıldı. İyileştirme uygulanmadı.
+
+**Önerilen sıradaki iş** · [026 – Telefon ve tablet kontrolleri](TASKS.md). Performans iyileştirmesi 046 için ayrıca onay bekliyor.
 
 ## Oturum devri
 

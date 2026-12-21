@@ -2,6 +2,10 @@
 
 Yeni kayıtları en üste ekle. Tarihi, görev numarasını, ortamı, kullanıcıya etkisini, doğrulamayı ve varsa bilinen commit bağlantısını yaz. Dağıtımı ayrıca doğruladıysan yayın durumunu kaydet.
 
+## 21 Aralık 2026 – 025 · Performans incelemesi
+
+Staging cf8e31a üzerinde [18 sentetik açılış, sekiz sorgu senaryosu ve paket ölçümleri](docs/performans-025.md) kaydedildi. Test yayını ve iki sağlık kontrolü HTTP 200. Başarılı açılışta aynı kapsamlı API tekrarı görülmedi. Yalnızca belgeler güncellendi. Canlıya erişilmedi.
+
 ## 21 Aralık 2026 – 023 · Teknik inceleme tamamlandı
 
 - [9a23756](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/9a2375687c65ac68804ddcb102362c86a11a7b10) temelinde [dal, dosya ve paket envanteri](docs/teknik-inceleme-023.md) hazırlandı. 73 çalışma dalı GitHub ile yeniden eşleştirildi. Açık beş PR kaynağı ve bir hedef dal koruma listesine alındı.

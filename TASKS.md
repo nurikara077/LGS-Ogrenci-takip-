@@ -59,7 +59,7 @@ Aşağıdaki maddeler mevcut işlevlerde eksik kontrolü içindir. Önce geçerl
 - [x] **023** · Eski dalları ve kullanılmayan kod adaylarını listele. Bağımlılıkları ve silme riskini bildir.
   - 21 Aralık 2026 · [73 dalın envanteri, kod ve paket riskleri](docs/teknik-inceleme-023.md) kaydedildi. Silme yapılmadı.
 - [x] **024** · Sabit test adresini `staging` dalına bağla. 20 Aralık 2026 tarihinde `ca40f59` → `904f003` otomatik geçişi doğrulandı. Kullanıcı kapsamı test ortamıyla sınırladı. Canlı eşleşmesi sonraki onaylı yayında [yayın prosedürü](DEPLOYMENT.md) kapsamında kontrol edilecek.
-- [ ] **025** · Performans sorunlarını ölç. Değişiklikten önce ve sonra aynı ölçütü kullan.
+- [x] **025** · 21 Aralık 2026 · [Üç panelin başlangıç ölçümleri](docs/performans-025.md) kaydedildi. Sonraki ölçüm 046 kapsamında.
 - [ ] **026** · Telefon ve tablette giriş, menüler, tablolar, grafikler ve formları kontrol et.
 - [ ] **027** · Eski teknik belgeleri son doğrulanmış davranışla karşılaştır. Tarihsel kayıtları koruyarak güncel belgelere yönlendir.
 
@@ -90,5 +90,7 @@ Aşağıdaki maddeler mevcut işlevlerde eksik kontrolü içindir. Önce geçerl
 - [x] **044** · Filtreli sınıf ve kurum raporlarında net ve belge puanı sıralamaları ayrıldı. [Eşitlik ve eksik puan testleri](CHANGELOG.md) geçti.
 
 - [x] **045** · LGS karnesi önceki geçerli sınavı grafikle aynı filtreli listeden seçiyor. [Doğrulama](CHANGELOG.md)
+
+- [ ] **046** · Onay sonrası logo, ortak paket ve duyuru sorgularını iyileştir. [025 ölçütleriyle](docs/performans-025.md) tekrar karşılaştır ve yetkileri doğrula.
 
 Yeni işlere sıradaki boş numarayı ver. Tamamlanan görevleri yeniden numaralandırma.
