@@ -81,7 +81,9 @@ Bu tablo son doğrulama anını gösterir. Belge commitleri dalın son kimliğin
 
 **022 · 21 Aralık 2026** · [Bildirim ve duyuru kabulü](CHANGELOG.md) geçti. Geçici SQL işlemleri geri alındı. 82 mevcut bildirim dahil 12 tablonun içerik özetleri korundu.
 
-**Önerilen sıradaki iş** · [023 – Eski dallar ve kullanılmayan kod adayları](TASKS.md). Bağımlılıkları ve silme risklerini raporla.
+**023 · 21 Aralık 2026** · [Teknik inceleme](docs/teknik-inceleme-023.md) tamamlandı. 73 çalışma dalından 26’sı ilk inceleme adayı. Beş kaynak dosyası ve üç paket için kullanım doğrulaması önerildi. Hiçbir şey silinmedi.
+
+**Önerilen sıradaki iş** · [025 – Performans ölçümü](TASKS.md). Değişiklik öncesi karşılaştırma ölçütlerini kaydet.
 
 ## Oturum devri
 
