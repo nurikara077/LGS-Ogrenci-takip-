@@ -4,6 +4,8 @@ Yeni kayıtları en üste ekle. Tarihi, görev numarasını, ortamı, kullanıc�
 
 ## 21 Aralık 2026 – 033 · Şube değişiminde öğrenci seçimi düzeltildi
 
+- Sabit test adresi [c256a76](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/c256a76408e2107aba297bad37eaf3f2d27e0589) sürümünün hazır önizlemesine geçti. Ana sayfa, /api/health ve /api/db-health HTTP 200 döndürdü. Yayımlanan arayüz dosyaları Chrome içinde sentetik oturum ve verilerle tekrar sınandı. Şube, boş liste, bireysel, arama ve taslak kontrolleri geçti. Sayfa hatası ve kayıt isteği görülmedi. Gerçek hesap kullanılmadı. Doğrudan staging gönderimi için GitHub Actions çalışması bulunmadı.
+
 - AdminSchoolWorkspace artık öğrenciyi yalnızca filtrelenmiş listeden seçiyor. Şube veya arama değişikliği öğrenciyi listeden çıkarırsa seçim temizleniyor. Önceki filtreye dönüldüğünde form kendiliğinden açılmıyor.
 - Düzenleme yapıldıysa seçimden çıkmadan önce onay isteniyor. İptal eski filtreyi ve taslağı koruyor. İşlem onay veya kayıt aşamasındayken şube ve arama filtreleri kilitleniyor.
 - AdminSchoolWorkspace.browser.test.ts içinde Chrome ile hata önce yeniden üretildi. Düzeltme sonrasında dolu ve boş şube, bireysel filtre, arama, eski seçime dönüş, taslak ve işlem onayı kontrolleri geçti. Sentetik isteklerle üç dosyada 12 test geçti. TypeScript denetimi başarılı. SQL ve kayıt değişikliği yapılmadı.
