@@ -2,6 +2,14 @@
 
 Yeni kayıtları en üste ekle. Tarihi, görev numarasını, ortamı, kullanıcıya etkisini, doğrulamayı ve varsa bilinen commit bağlantısını yaz. Dağıtımı ayrıca doğruladıysan yayın durumunu kaydet.
 
+## 21 Aralık 2026 – 029 · Sınav deposundaki 19 hata kapatıldı
+
+007 sırasında görülen 19 hata [040 düzeltmesinde](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/08b7f9fc34f8b4ddc3bafb086841cf9bccb239fd) yeniden üretilip giderildi. [Test dosyası](api/_lib/examResultsRepository.test.ts) gerçek yapılandırma kontrolünü kullanıyor. Her test kendi eşleştirmesini kurabiliyor. Aynı önizlemeyi eşzamanlı kaydetme senaryosunda bir isteğin 409 ile reddedilmesi bekleniyor.
+
+- Yönetici dışındaki rollerin erişimini sınırlayan testler korundu. İnceleme kuyruğundaki iki sorguda da kurum ve durum, portal açıkken ayrıca kademe filtresi denetleniyor.
+- 040 ile [1d5466e](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/1d5466e2e4b536facf5fa3e577369d1885a96797) karşılaştırıldı. Test dahil 21 yerel kaynak dosyası, test verileri, paket tanımları ve kilit dosyası aynı. 040’ta normal ve iki karışık sırada geçen 51 testin sonucu kullanıldı. Yeni test çalıştırılmadı.
+- Yalnızca proje hafızası güncellendi. Veritabanına ve canlı ortama erişilmedi.
+
 ## 21 Aralık 2026 – 027 · Teknik belgeler
 
 [3a89567](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/3a895677ee6b6f696348bc713780b76d6955ecbf) temelinde yalnızca belgeler değişti. [README](README.md) artık [yerel komutları](package.json), [test hedefinin doğrulanmasını](api/_lib/supabase.ts) ve 017–020 sınav sonuçlarını gösteriyor. Eski AI Studio kurulumunun anahtar adımı kaldırıldı.

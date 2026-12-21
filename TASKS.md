@@ -66,7 +66,7 @@ Aşağıdaki maddeler mevcut işlevlerde eksik kontrolü içindir. Önce geçerl
 - [x] **028** · Öğretmen panelinde sınıfa konu ödevi. Sınıf ve kitap seçildikten sonra kitaptaki konular görünsün. Önceden verilen konular seçilemesin ve yeni konunun yayımlanmış testleri birlikte atanabilsin.
   - 20 Aralık 2026 · Sentetik tarayıcı kontrolü ve yalıtılmış SQL provası geçti. Test veritabanı geçişi ve önizleme sağlık kontrolleri doğrulandı. İlgili görev: 015.
 
-- [ ] **029** · Sınav deposu testlerindeki eksik Supabase taklidini ve kalan beklentileri incele. Yetki ve kurum sınırı kontrollerini koruyarak 19 başarısız testi doğrula.
+- [x] **029** · 21 Aralık 2026 · 19 hata 040 ile giderildi. İlgili kaynaklar ve test verileri değişmediği için [51 testin sonuçları](CHANGELOG.md) geçerli.
 
 - [ ] **030** · Yalıtılmış öğrenci portalı ve ödev paketi testlerinde çakışan sayfa aralıklarını ve gecikmiş ödev bildirimini test şemasıyla karşılaştır. [Gözlem](KNOWN_ISSUES.md)
 - [x] **031** · 21 Aralık 2026 · Staging önizleme ayarı düzeltildi. Kullanıcı yönetici, öğretmen ve öğrenci panellerinin test ortamında çalıştığını doğruladı. [Sonuç](CHANGELOG.md)

@@ -28,7 +28,7 @@ Bu tablo son doğrulama anını gösterir. Belge commitleri dalın son kimliğin
 - Sınıfa konu ödevi (028) [`d63aacd`](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/d63aacdc887ed3cae8c235e4a741114a0a9b8a1e) test derlemesinde mevcut. Öğretmen panelinin çalıştığı kullanıcı tarafından doğrulandı (031). Sentetik tarayıcı kontrolü, yalıtılmış SQL provası ve test veritabanı okuma kontrolü geçti. [Veritabanı kaydı](DATABASE_CHANGES.md)
 - Geri yükleme doğrulaması ve Supabase uyarıları [bilinen sorunlarda](KNOWN_ISSUES.md) kayıtlı.
 
-- 21 Aralık 2026 · 007 kapsamında test projesinde dört sınav işlevinin arama yolu sabitlendi. Güvenlik danışmanında uyarı kalmadı. Canlı kapsam dışındaydı. Önceden başarısız 19 yerel test 029 kapsamında kayıtlı. [SQL kaydı](DATABASE_CHANGES.md)
+- 21 Aralık 2026 · 007 kapsamında test projesinde dört sınav işlevinin arama yolu sabitlendi. Güvenlik danışmanında uyarı kalmadı. Canlı kapsam dışındaydı. 19 yerel test hatası 040 ile düzeltildi ve 029 kapatıldı. [SQL kaydı](DATABASE_CHANGES.md)
 
 - 21 Aralık 2026 · Görev 008 tamamlandı. Test veritabanında üç rolün sonuçları kapsamla eşleşti. İkinci kurum ve yetkisiz kademe kontrolleri sentetik verilerle geçti. Geniş öğrenci senaryosu ayrıca 030 kapsamında izleniyor. [Sonuçlar](CHANGELOG.md)
 
@@ -91,7 +91,9 @@ Bu tablo son doğrulama anını gösterir. Belge commitleri dalın son kimliğin
 
 **027 · 21 Aralık 2026** · [Teknik belgeler](README.md) güncellendi. [Eski geçiş notları ve güncel davranış](CHANGELOG.md) ayrıldı.
 
-**Önerilen sıradaki iş** · [029 – Sınav deposu testlerini 040 sonuçlarıyla karşılaştır](TASKS.md). Geçerli test kanıtlarını kullan. Yayın öncesinde 030 ve 032 açıklarını değerlendir. [023 dal envanterindeki](docs/teknik-inceleme-023.md) farklı çalışmaları ayrıca kontrol et.
+**029 · 21 Aralık 2026** · [040 sonuçlarının geçerliliği](CHANGELOG.md) doğrulandı. Sınav deposundaki 19 hata için ek düzeltme gerekmedi.
+
+**Önerilen sıradaki iş** · [030 – Yalıtılmış öğrenci portalı ve ödev testleri](TASKS.md). Çakışan sayfa aralıklarını ve gecikme bildirimini sentetik şemada incele. Yayın öncesinde 032 ve [023 dal envanterindeki](docs/teknik-inceleme-023.md) farklı çalışmaları ayrıca kontrol et.
 
 ## Oturum devri
 
