@@ -4,6 +4,7 @@ Son değerlendirme 21 Aralık 2026. Bir konuyu kapatırken tarihi, ortamı, kan�
 
 | Konu | Son gözlem | Kapanış ölçütü | Görev |
 | --- | --- | --- | --- |
+| YKS belge puanı · Açık | 21 Aralık 2026 · 09c17b8 üzerinde sentetik rapor girdisinde başka sınavın anahtarı ve altı ondalık kabul edildi. Yanlış anahtar gösterilmiyor, fazla basamak yuvarlanıyor. Testte etkilenmiş kayıt yok. | Okuma kuralları kayıt doğrulamasıyla eşleşmeli. Geçerli netler korunmalı. | 018 / 042 |
 | Storage yedeği · Kapandı | 21 Aralık 2026 · CLI erişimi hâlâ sınırlı. Panelden indirilen PDF yedeklendi. | [Yerel geri yükleme](DATABASE_CHANGES.md) sırasında nesne yolu, sınav bağlantısı, boyut, ETag ve SHA-256 doğrulandı. | 041 |
 | LGS son kabulü · Kapandı | 21 Aralık 2026 · Test sürümü 08b7f9f üzerinde 038–040 birlikte doğrulandı. | [Ders, oturum, toplam ve geçersiz kayıt kontrolleri](CHANGELOG.md) geçti. | 017 |
 | LGS soru sınırı · Kapandı | 5 kaydın 30 ders satırında sınır aşımı sürüyor. Kayıtlar korundu. | Kartlarda net yerine uyarı gösteriliyor. Geçersiz sonuçlar karşılaştırma dışı. [Kontroller](CHANGELOG.md) | 038 |

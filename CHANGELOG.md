@@ -2,6 +2,12 @@
 
 Yeni kayıtları en üste ekle. Tarihi, görev numarasını, ortamı, kullanıcıya etkisini, doğrulamayı ve varsa bilinen commit bağlantısını yaz. Dağıtımı ayrıca doğruladıysan yayın durumunu kaydet.
 
+## 21 Aralık 2026 – 018 · YKS kontrolü, son kabul açık
+
+- [09c17b8](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/09c17b830d49942f2e9b46fe0d495ae3af3a51cc) staging kodunda 28 otomatik test geçti. Test adresinin iki sağlık kontrolü HTTP 200. Test veritabanı salt okunur incelendi. YKS sonucu ve lise belge puanı yoktu. Oturumlu ekran ve kalıcı kayıt denemesi yapılmadı.
+- Test SQL işlevi ile uygulama aynı sınırları verdi. TYT 40/20/40/20, AYT dört kez 40, YDT 80. Ortak sonuç tablosu ve analizde 26 geçerli örnek, 14 kısmi AYT kombinasyonu dahil, doğru − yanlış/4 ile eşleşti. 52 geçersiz giriş ve dokuz hatalı soru sayısı reddedildi. Girilmeyen AYT testleri boş sayılmadı.
+- TYT, SAY, EA, SÖZ ve DİL puanları belgeden giriliyor. Form ve SQL kayıt kuralı 0–500 ve en çok beş ondalık. [Rapor okuyucusu](src/utils/schoolExamAnalytics.ts) aralık dışını reddetti ancak 321.123456 ve YKS satırında LGS anahtarını kabul etti. [Rapor](src/components/common/SchoolExamReport.tsx) ilkini yuvarlıyor, diğerini göstermiyor. 042 açıldı. Uygulama ve veritabanı değişmedi.
+
 ## 21 Aralık 2026 – 041 · Canlı uygulama yedeği ve yerel geçiş provası tamamlandı
 
 - [a15d1a0](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/a15d1a0b73724737e763a3a880080ab49044b21f) temelindeki beş geçiş yerel kopyada sınandı. [Geri yükleme ve geri alma](DATABASE_CHANGES.md) geçti. Canlı uygulama ve kayıtlar değişmedi.
