@@ -2,6 +2,11 @@
 
 Yeni kayıtları en üste ekle. Tarihi, görev numarasını, ortamı, kullanıcıya etkisini, doğrulamayı ve varsa bilinen commit bağlantısını yaz. Dağıtımı ayrıca doğruladıysan yayın durumunu kaydet.
 
+## 21 Aralık 2026 – 041 · Canlı yedeği kısmen tamamlandı
+
+- [a15d1a0](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/a15d1a0b73724737e763a3a880080ab49044b21f) temelindeki beş geçiş yerel kopyada sınandı. [Geri yükleme ve geri alma](DATABASE_CHANGES.md) geçti. Canlı uygulama ve kayıtlar değişmedi.
+- Tek PDF’nin içeriği için Storage okuma yetkisi bekleniyor. Depoya yalnızca proje hafızası kaydedildi.
+
 ## 21 Aralık 2026 – 017 · LGS son kabulü geçti
 
 - Sabit test adresi [08b7f9f](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/08b7f9fc34f8b4ddc3bafb086841cf9bccb239fd) ile eşleşti. Ana sayfa ve iki sağlık kontrolü HTTP 200. 138 hedefli test ve yalıtılmış exam-scope ile exam-analytics SQL testleri geçti.
