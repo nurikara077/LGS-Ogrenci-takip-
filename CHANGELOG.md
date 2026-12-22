@@ -2,6 +2,10 @@
 
 Yeni kayıtları en üste ekle. Tarihi, görev numarasını, ortamı, kullanıcıya etkisini, doğrulamayı ve varsa bilinen commit bağlantısını yaz. Dağıtımı ayrıca doğruladıysan yayın durumunu kaydet.
 
+## 22 Aralık 2026 – 052 · Yayın öncesi veritabanı ve izin değerlendirmesi
+
+[Karar ve kapsam](docs/yayin-karari-052.md) kaydedildi. 15 şema senaryosu, izin denetimi, altı geçiş, geri dönüş ve özet kurtarma provası yerelde geçti. Canlıya erişilmedi. Yalnızca belgeler değişti. Yayın bekliyor.
+
 ## 22 Aralık 2026 – 051 · YKS özetlerinin kurtarma provası
 
 [011, 041 ve 049 kanıtları](docs/kurtarma-051.md) incelendi. 049 yerel betiğine isteğe bağlı kurtarma kontrolü eklendi. Yanlış kurum, eksik veya bozulmuş veri ve tekrar yükleme reddedildi. Uygulama değişmedi. Canlıya erişilmedi.

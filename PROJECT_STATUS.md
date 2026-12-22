@@ -109,9 +109,11 @@ Bu tablo son doğrulama anını gösterir. Belge commitleri dalın son kimliğin
 
 **051 · 22 Aralık 2026** · [YKS özetlerinin kurtarma provası](docs/kurtarma-051.md) sentetik ortamda geçti. Gerçek yedek ve bağımsız kurtarma 056 kapsamında yeniden doğrulanacak.
 
-**Önerilen sonraki görev 052** · Hedefe özgü izin ve 043 uyum konularını dikkate al. Canlı erişim ve yayın ayrı onay gerektirir.
+**052 · 22 Aralık 2026** · [Yerel uyumluluk ve izin incelemesi](docs/yayin-karari-052.md) tamamlandı. Hedef şema, izinler ve güncel kurtarma kanıtı doğrulanana kadar yayın beklemeli. Canlıya erişilmedi.
 
-**Yayın planı · 22 Aralık 2026** · 051 tamamlandı, 052 bekliyor. [054–058](TASKS.md) kapsamında eski dalların incelenmesi, son kabul, güncel yedek ve geçiş provası, onaylı yayın ve temizlik planlandı. Bu beş iş henüz başlatılmadı.
+**Önerilen sonraki görev 054** · [023 envanterini](docs/teknik-inceleme-023.md) güncelle. Açık PR ve özgün değişiklikleri staging ile karşılaştır. Dal silme.
+
+**Yayın planı · 22 Aralık 2026** · 051 ve 052 tamamlandı. [054–058](TASKS.md) kapsamında eski dalların incelenmesi, son kabul, güncel yedek ve geçiş provası, onaylı yayın ve temizlik planlandı. Bu beş iş henüz başlatılmadı.
 
 ## Oturum devri
 

@@ -2,6 +2,10 @@
 
 Test ve canlı Supabase projelerini ayrı izle. Her kayıt için tarih, ortam, geçiş adı, ilgili dosya, uygulama sonucu, veri kontrolü ve geri dönüş koşullarını yaz. Hazırlanmış SQL ile uygulanmış işlemi ayır. Gizli değerleri ve satır içeriklerini kaydetme.
 
+## 22 Aralık 2026 – 052 · Yalnızca yerel değerlendirme
+
+[Sentetik katalog ve izin sonuçları](docs/yayin-karari-052.md) 053 sonrası üretilen paketi kapsıyor. Geçişler ve ters işlemler yalnızca bellek içi kopyada denendi. Yeni SQL dosyası, uzak işlem ve kalıcı veri değişikliği yok. Hedef uyumu ve izinler açık.
+
 ## 22 Aralık 2026 – 051 · Yalnızca yerel PGlite
 
 [043 geri dönüşü ve yeniden uygulama](docs/kurtarma-051.md) sonrasında iki yeni YKS özeti şifreli deneme dosyasından kurtarıldı. 50 tablonun ortak alanları doğrulandı. Prova ortamı kapatıldı. Yeni geçiş, uzak SQL ve kalıcı veri değişikliği yok.

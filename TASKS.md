@@ -103,11 +103,13 @@ Aşağıdaki maddeler mevcut işlevlerde eksik kontrolü içindir. Önce geçerl
 
 - [x] **051** · 22 Aralık 2026 · [Yedek kanıtları ve YKS kurtarma provası](docs/kurtarma-051.md) incelendi. İki yeni özet geri yüklendi, iki eski boş değer korundu.
 
+- [x] **052** · 22 Aralık 2026 · [Yayın öncesi veritabanı ve izin değerlendirmesi](docs/yayin-karari-052.md) tamamlandı. Canlı uyumu, izinler ve güncel kurtarma kanıtı açık. Yayın bekliyor.
+
 - [x] **053** · 22 Aralık 2026 · [Üç ödev işlevinin sunucu izinleri](CHANGELOG.md) kurulum üreticisinde düzeltildi. Test projesindeki altı imza salt okunur doğrulandı. 053 tamamlandığında 051 ve 052 bekliyordu.
 
 ## Aşama 5 – Son kabul, canlı yayın ve temizlik
 
-[052 için oturum devrini](PROJECT_STATUS.md) koru. Her görev için ayrı rapor ver. Planın kaydedilmesi canlı erişim, yayın veya silme onayı vermez.
+[052 yayın kararını](docs/yayin-karari-052.md) dikkate al. Her görev için ayrı rapor ver. Planın kaydedilmesi canlı erişim, yayın veya silme onayı vermez.
 
 - [ ] **054** · [023 dal envanterini](docs/teknik-inceleme-023.md) güncelle. Açık PR’ları ve özgün değişiklik riski taşıyan dalları staging ile karşılaştır. Eksik işleri ve korunacak dalları gerekçeleriyle listele. İncelemede dal silme.
 - [ ] **055** · Test ortamında tüm otomatik testleri, derlemeyi ve üç panelin iki kademedeki temel işlevlerini, erişim sınırlarını ve mobil görünümünü doğrula. Yayına engel bulguları ve sınanan sürümü kaydet.
