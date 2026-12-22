@@ -2,6 +2,12 @@
 
 Yeni kayıtları en üste ekle. Tarihi, görev numarasını, ortamı, kullanıcıya etkisini, doğrulamayı ve varsa bilinen commit bağlantısını yaz. Dağıtımı ayrıca doğruladıysan yayın durumunu kaydet.
 
+## 22 Aralık 2026 – 062 · Sayfa kilitleri ve sınıf değişimi
+
+- Yerel [staging 0e8c97f](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/0e8c97fc247d6ea10e1d3e582feeb95767dbf7a6) ve aynı uygulama kodunu içeren 8c9e084 yerel derlemeleri kullanıldı. Üç boyutta da önceki test 5 istek beklerken 4 gördü. e2e/t08-synthetic-ui.pw.ts içinde 200 ms gecikme yerine sentetik yanıtların sırası kontrol ediliyor.
+- A → B → A geçişinde bekleyen A isteği paylaşıldı. B’nin boş yanıtı geldiğinde konu ve kayıt kapalı kaldı. A ve B için ilk istekler, A ataması sonrası yenileme ve B için ikinci kitap isteği ayrı doğrulandı. Önbelleğe dönüşte A sınıfında 2/2 kilit korundu. Sonraki atama sonrası 21–30 sayfaları iki öğrenci için yeniden doğrulandı.
+- Playwright sentetik Supabase 6/6 geçti. Üç ekran boyutunda iki ek tur 6/6 geçti. LOCAL_STORAGE 4/4 geçti. Bu modda atlanan iki hata ve yeniden deneme senaryosu Supabase modunda geçti. Vitest 110/110 ve TypeScript başarılı. Uygulama, veritabanı ve canlı sistem değişmedi. Tam kabul 055 kapsamında açık.
+
 ## 22 Aralık 2026 – 061 · Haftalık plan, görev dağılımı ve öğretmen raporları
 
 - Yerel [staging 7e0c005](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/7e0c0056806c293926a36896e11626bf187a22ad) üzerinde iki Vitest hatası yeniden üretildi. T04 testinde dinamik yükleme ve önceki pazar başlayan ödevin pazartesi 4–6, salı 7–9 sayfaları ile çarşamba kontrol günü doğrulandı. Görev oluşturma testindeki eski taskDate filtresi beklentisi bu davranış testiyle değiştirildi.

@@ -122,6 +122,6 @@ Aşağıdaki maddeler mevcut işlevlerde eksik kontrolü içindir. Önce geçerl
 
 - [x] **060** · 22 Aralık 2026 · İki Supabase taklidi tamamlandı. 17 hata giderildi. [Yerel staging doğrulaması](CHANGELOG.md) 18/18 hedef test, genişletilmiş grupta 113/113.
 - [x] **061** · 22 Aralık 2026 · Haftalık plan, gün dağılımı, hedefler ve öğretmen rapor başlığı doğrulandı. [70 Vitest ve 7 tarayıcı senaryosu](CHANGELOG.md) geçti.
-- [ ] **062** · T14 Supabase sayfa kilidi senaryolarında bekleme, sınıf değişimi ve önbellek davranışını üç ekran boyutunda doğrula. Sorunu gider ve eski yanıtla kaydı engelleyen kontrolleri koru.
+- [x] **062** · 22 Aralık 2026 · T14 sayfa kilitleri, geciken yanıt, sınıf değişimi ve önbellek üç boyutta doğrulandı. [Yerel sonuçlar](CHANGELOG.md).
 
 Yeni işlere sıradaki boş numarayı ver. Tamamlanan görevleri yeniden numaralandırma.

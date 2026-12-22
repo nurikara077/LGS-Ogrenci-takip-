@@ -256,7 +256,7 @@ async function prepareSyntheticSession(
   options: {
     includePageLockData?: boolean;
     failPageLockRequest?: boolean;
-    pageLockResponseDelayMs?: number;
+    beforePageLockResponse?: (request: SyntheticPageLockRequest) => Promise<void> | undefined;
     restrictLockedBookToClassA?: boolean;
     onDataAction?: (action: string | undefined, details?: SyntheticPageLockRequest) => void;
   } = {},
@@ -385,9 +385,7 @@ async function prepareSyntheticSession(
         }];
       });
       options.onDataAction?.(body.action, {...requestDetails, data: locks});
-      if (options.pageLockResponseDelayMs) {
-        await new Promise((resolve) => setTimeout(resolve, options.pageLockResponseDelayMs));
-      }
+      await options.beforePageLockResponse?.(requestDetails);
       await route.fulfill({json: {success: true, data: locks}});
       return;
     }
@@ -949,14 +947,27 @@ test('T26 sentetik öğretmen akışları – boş, tekli ve çoklu kontrol kay�
   }
 });
 
+function pendingResponse() {
+  let release!: () => void;
+  const pending = new Promise<void>((resolve) => { release = resolve; });
+  return {pending, release};
+}
+
 for (const viewport of VIEWPORTS) {
   test(`T14 sentetik sayfa kilitleri – ${viewport.name}`, async ({page}) => {
     await page.setViewportSize({width: viewport.width, height: viewport.height});
+    const classA = pendingResponse();
+    const classB = pendingResponse();
     const pageLockRequests: SyntheticPageLockRequest[] = [];
+    let batchWrites = 0;
     await prepareSyntheticSession(page, 'TEACHER', 1, {
       includePageLockData: true,
-      pageLockResponseDelayMs: 200,
+      beforePageLockResponse: ({classId}) => {
+        if (classId === 'class-a-synthetic') return classA.pending;
+        if (classId === 'class-b-synthetic') return classB.pending;
+      },
       onDataAction: (action, details) => {
+        if (action === 'task-create-class-batch') batchWrites++;
         if (action === 'task-page-lock-list' && details) pageLockRequests.push(details);
       },
     });
@@ -972,13 +983,35 @@ for (const viewport of VIEWPORTS) {
     const peerPriorTopic = topicSelect.locator('option[value="topic-page-lock-class-synthetic"]');
     const partiallyLockedTopic = topicSelect.locator('option[value="topic-page-lock-partial-synthetic"]');
     if (API_PAGE_LOCK_MOCK_ENABLED) {
-      await expect.poll(() => pageLockRequests.filter((request) =>
-        request.classId === 'class-a-synthetic'
-        && request.resourceId === 'book-page-lock-synthetic'
-      )).toHaveLength(1);
-      await expect(topicSelect).toBeDisabled();
-      await expect(form.getByRole('button', {name: 'Ödevi Ver'})).toBeDisabled();
-      await expect.poll(() => pageLockRequests[0]).toMatchObject({
+      const expectPending = async () => {
+        await expect(form.getByRole('status').filter({hasText: 'ödev geçmişi kontrol ediliyor'})).toBeVisible();
+        await expect(topicSelect).toBeDisabled();
+        await expect(form.getByRole('button', {name: 'Ödevi Ver'})).toBeDisabled();
+      };
+      try {
+        await expect.poll(() => pageLockRequests.map(r => r.classId)).toEqual(['class-a-synthetic']);
+        await expectPending();
+        await targetSelect.selectOption('class-b-synthetic');
+        await expect.poll(() => pageLockRequests[1]?.classId).toBe('class-b-synthetic');
+        await expectPending();
+        // Reuse A's in-flight request. B's empty response must not unlock A.
+        await targetSelect.selectOption('class-a-synthetic');
+        const stale = page.waitForResponse(response => {
+          const request = response.request();
+          if (request.method() !== 'POST') return false;
+          const body = request.postDataJSON();
+          return body?.action === 'task-page-lock-list' && body.classId === 'class-b-synthetic';
+        });
+        classB.release();
+        await (await stale).finished();
+        await expectPending();
+        expect(batchWrites).toBe(0);
+        expect(pageLockRequests.map(r => r.classId)).toEqual(['class-a-synthetic', 'class-b-synthetic']);
+      } finally {
+        classB.release();
+        classA.release();
+      }
+      expect(pageLockRequests[0]).toMatchObject({
         classId: 'class-a-synthetic',
         data: [{
           taskId: 'task-page-lock-class-peer-synthetic',
@@ -1061,7 +1094,16 @@ for (const viewport of VIEWPORTS) {
     await targetSelect.selectOption('class-a-synthetic');
     await expect(peerPriorTopic).toBeDisabled();
     if (API_PAGE_LOCK_MOCK_ENABLED) {
-      await expect.poll(() => pageLockRequests.filter((request) => request.classId !== undefined)).toHaveLength(5);
+      // A refreshed after the first write. Switching back to either cached book needs no fetch.
+      await expect(topicSelect).toBeEnabled();
+      await expect(form.getByText(/Bu kaynakta 2\/2 öğrencinin/)).toBeVisible();
+      expect(pageLockRequests.map(({classId, resourceId}) => [classId, resourceId])).toEqual([
+        ['class-a-synthetic', 'book-page-lock-synthetic'],
+        ['class-b-synthetic', 'book-page-lock-synthetic'],
+        ['class-a-synthetic', 'book-page-lock-synthetic'],
+        ['class-b-synthetic', 'book-page-lock-alternate-synthetic'],
+      ]);
+      expect(batchWrites).toBe(1);
     }
     const tasksBeforeCreate = await page.evaluate((prefix) => {
       return JSON.parse(localStorage.getItem(`${prefix}_dailyTasks`) || '[]') as Array<Record<string, unknown>>;
@@ -1083,6 +1125,7 @@ for (const viewport of VIEWPORTS) {
       expect(classALockRequests[1].data).toEqual(expect.arrayContaining([
         expect.objectContaining({startPage: 10, endPage: 20, studentId: 'student-profile-synthetic'}),
       ]));
+      expect(batchWrites).toBe(2);
       expect(classALockRequests[2].data).toEqual(expect.arrayContaining([
         expect.objectContaining({startPage: 21, endPage: 30, studentId: 'student-profile-synthetic'}),
         expect.objectContaining({startPage: 21, endPage: 30, studentId: 'student-profile-c-synthetic'}),
