@@ -1,6 +1,24 @@
 import {readFileSync} from 'node:fs';
 import {resolve} from 'node:path';
-import {describe, expect, it} from 'vitest';
+import {createElement} from 'react';
+import {renderToStaticMarkup} from 'react-dom/server';
+import {describe, expect, it, vi} from 'vitest';
+
+vi.mock('../context/AppContext', () => ({
+  useApp: () => ({
+    currentUser: {role: 'TEACHER', id: 'teacher'},
+    users: [], classes: [],
+    getTeacherStudents: () => [{id: 'student'}],
+    canTeacherAccessTask: () => true,
+    getTaskRealization: () => ({solvedPages: [], verificationStatus: 'PENDING'}),
+    dailyTasks: [{
+      id: 'task', studentId: 'student', teacherId: 'teacher', subjectId: 'math',
+      description: 'Dağıtım', taskDate: '2026-10-04', dueDate: '2026-10-07',
+      startPage: 1, endPage: 9, isCompleted: false,
+    }],
+  }),
+}));
+vi.mock('../components/teacher/WeeklyPlanControls', () => ({WeeklyPlanControls: () => null}));
 
 const read = (path: string) => readFileSync(resolve(process.cwd(), path), 'utf8');
 const app = read('src/App.tsx');
@@ -14,7 +32,7 @@ const store = read('src/repositories/supabase/SupabaseDataStore.ts');
 
 describe('T04 weekly planning and task creation contracts', () => {
   it('keeps the planner navigable and routes the featured dashboard action to standard task creation', () => {
-    expect(app).toContain("import { WeeklyPlanner } from './components/teacher/WeeklyPlanner';");
+    expect(app).toContain("React.lazy(() => import('./components/teacher/WeeklyPlanner')");
     expect(app).toContain("activeTab === 'teacher-planner'");
     expect(app).toContain('<WeeklyPlanner initialStudentId={selectedStudentId || undefined} />');
     expect(app).toContain("activeTab === 'teacher-task-create'");
@@ -27,6 +45,25 @@ describe('T04 weekly planning and task creation contracts', () => {
     expect(dashboard).not.toContain("title: 'Ödev Oluştur'");
     expect(navbar).not.toContain('aria-label="Haftalık Plan"');
     expect(dashboard).toContain("tab: 'teacher-planner'");
+  });
+
+  it('shows each portion on its assigned day across weeks and reserves the control day', async () => {
+    const {WeeklyPlanner} = await import('../components/teacher/WeeklyPlanner');
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(new Date('2026-10-05T12:00:00'));
+      const html = renderToStaticMarkup(createElement(WeeklyPlanner, {initialStudentId: 'student'}));
+      const text = html.replace(/<[^>]+>/g, ' ');
+      const monday = text.slice(text.indexOf('Pazartesi'), text.indexOf('Salı'));
+      const tuesday = text.slice(text.indexOf('Salı'), text.indexOf('Çarşamba'));
+      const wednesday = text.slice(text.indexOf('Çarşamba'), text.indexOf('Perşembe'));
+      expect(monday).toContain('Bugünün hedefi: Sayfa 4 - 6');
+      expect(tuesday).toContain('Bugünün hedefi: Sayfa 7 - 9');
+      expect(wednesday).toContain('Kontrol günü');
+      expect(text.match(/Bugünün hedefi/g)).toHaveLength(2);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('keeps weekly planning read-only for task creation and mutations', () => {

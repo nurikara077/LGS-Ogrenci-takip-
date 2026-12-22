@@ -115,11 +115,13 @@ Bu tablo son doğrulama anını gösterir. Belge commitleri dalın son kimliğin
 
 **059 · 22 Aralık 2026** · [Öğrenci paneli yönlendirme testi](src/tests/student-dashboard-app-routing.test.tsx) düzeltildi. 054 kapsamındaki 107 test geçti. Uygulama davranışı değişmedi.
 
-**055 · 22 Aralık 2026** · [Son kabul açık](docs/son-kabul-055.md). Derleme, TypeScript, 12 temel panel akışı ve yedi yerel veritabanı betiği geçti. 19 Vitest hatası ile T08 ve T14 sorunları açık.
+**055 · 22 Aralık 2026** · [Son kabul açık](docs/son-kabul-055.md). Derleme, TypeScript, 12 temel panel akışı ve yedi yerel veritabanı betiği geçti. İlk turda 19 Vitest hatası ile T08 ve T14 sorunları kaydedildi.
 
 **060 tamamlandı · 22 Aralık 2026** · Yerel staging, 9c484a8 tabanı. İki test dosyasında Supabase portal ayarı tamamlandı. [17 hata giderildi](CHANGELOG.md), 113/113 test ve TypeScript kontrolü geçti. Uygulama ve veritabanı değişmedi.
 
-**Önerilen sonraki görev 061** · Haftalık plan, görev dağılımı ve T08 rapor başlığını doğrula. 062 sonrasında 055’i tekrarla. [052 yayın kararı](docs/yayin-karari-052.md) beklemede.
+**061 tamamlandı · 22 Aralık 2026** · Yerel staging, 7e0c005 tabanı. [Haftalık plan ve rapor kontrolleri](CHANGELOG.md) geçti. 060 ve 061 ile ilk turdaki 19 Vitest hatası hedefli testlerde giderildi. Tam kabul açık.
+
+**Önerilen sonraki görev 062** · Sentetik Supabase modunda T14 sayfa kilitlerini üç ekran boyutunda doğrula. Ardından 055’i tekrarla. [052 yayın kararı](docs/yayin-karari-052.md) beklemede.
 
 **Yayın planı · 22 Aralık 2026** · 051 ve 052 tamamlandı. [054–058](TASKS.md) kapsamında eski dalların incelenmesi, son kabul, güncel yedek ve geçiş provası, onaylı yayın ve temizlik planlandı. 054 tamamlandı. 055 açık, 056–058 bekliyor.
 

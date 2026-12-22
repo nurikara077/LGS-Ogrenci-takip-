@@ -5,7 +5,7 @@ Son değerlendirme 22 Aralık 2026. Bir konuyu kapatırken tarihi, ortamı, kan�
 | Konu | Son gözlem | Kapanış ölçütü | Görev |
 | --- | --- | --- | --- |
 | API testleri | 22 Aralık 2026 · Yerel staging, 9c484a8 tabanında [055](docs/son-kabul-055.md) sırasında görülen 17 hata giderildi. | Kapandı. Yetki beklentileri korundu. [18/18 ve genişletilmiş 113/113](CHANGELOG.md). | 060 |
-| Plan ve rapor testleri | İki kaynak beklentisi ve üç T08 başlık kontrolü güncel kodla uyuşmuyor. | Plan dağılımını ve role göre başlığı doğrula. | 061 |
+| Plan ve rapor testleri | 22 Aralık 2026 · Yerel staging, 7e0c005 tabanı. Gün dağılımı, rol başlığı ve hedef beklentileri güncellendi. | Kapandı. [70/70 Vitest, 7/7 Playwright](CHANGELOG.md). | 061 |
 | Ödev sayfa kilitleri | T14 sentetik Supabase modunda üç boyutta da 5 yerine 4 sınıf isteği görüldü. | Kilitler ve bekleyen yanıtların güvenliğini ayrı doğrula. | 062 |
 | Eski öğrenci paneli yönlendirme testi · Kapandı | 22 Aralık 2026 · [054 bulgusu](docs/dal-incelemesi-054.md) 83727c0 üzerinde tekrarlandı. Test artık panel hazır olunca çıktıyı okuyor. | [Yönlendirme, menü ve stil beklentileri ile 107 hedefli kontrol geçti](CHANGELOG.md). | 059 |
 | Ödev işlevleri · Kurulum düzeltildi | 22 Aralık 2026 · [050 bulgusu](docs/yetki-incelemesi-050.md) 053 ile kapandı. Üretilen pakette üç çağrı geçti. Test projesindeki altı imza doğru. | [İzin kontrolü](CHANGELOG.md) yeni kurulumlarda çalışır. Mevcut canlı izinler ayrı onayla doğrulanmalı. | 050, 053 |

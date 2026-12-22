@@ -2,6 +2,12 @@
 
 Yeni kayıtları en üste ekle. Tarihi, görev numarasını, ortamı, kullanıcıya etkisini, doğrulamayı ve varsa bilinen commit bağlantısını yaz. Dağıtımı ayrıca doğruladıysan yayın durumunu kaydet.
 
+## 22 Aralık 2026 – 061 · Haftalık plan, görev dağılımı ve öğretmen raporları
+
+- Yerel [staging 7e0c005](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/7e0c0056806c293926a36896e11626bf187a22ad) üzerinde iki Vitest hatası yeniden üretildi. T04 testinde dinamik yükleme ve önceki pazar başlayan ödevin pazartesi 4–6, salı 7–9 sayfaları ile çarşamba kontrol günü doğrulandı. Görev oluşturma testindeki eski taskDate filtresi beklentisi bu davranış testiyle değiştirildi.
+- T08 öğretmen ekranında öğretmen başlığının görünmesi, yönetici başlığının bulunmaması, sınıf filtreleri, 10–12 sayfa aralığı ve ayrı ödevin 5 soruluk hedefi doğrulandı. Masaüstü, tablet ve telefonda öğretmen ve öğrenci akışları ile T26 standart ödev kaydı geçti. Uygulama kodu aynı olan 8c9e084 yerel derlemesi ve sentetik veriler kullanıldı.
+- Vitest 70/70, Playwright 7/7, TypeScript başarılı. Ek T14 turunda test sürecinde sağlayıcı tanımsızken üç hata görüldü. LOCAL_STORAGE açıkça seçilince 3/3 geçti. Supabase modu 062 kapsamında açık. Tam paket ve derleme 055 tekrarında çalıştırılacak. Canlıya ve veritabanına erişilmedi. Uygulama değişmedi.
+
 ## 22 Aralık 2026 – 060 · API testlerinde Supabase yapılandırması
 
 - Yerel staging, [9c484a8](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/9c484a8d9eab9701ade70c9a5b7f0230fb4d4773) tabanında 18 testten 17’si başarısız oldu. Portal ayarını okuyan işlev test taklitlerinde eksikti.

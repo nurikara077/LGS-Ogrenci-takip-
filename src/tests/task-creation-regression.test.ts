@@ -183,7 +183,6 @@ describe('task creation regression contract', () => {
     expect(taskModal).not.toContain('Haftanın Günü');
     expect(taskModal).not.toContain('value={dayOfWeek}');
     expect(taskModal).not.toContain('dayOfWeek,');
-    expect(weeklyPlanner).toContain('const tasksForDay = studentTasks.filter((t) => t.taskDate === dayDate);');
     expect(weeklyPlanner).not.toContain('studentTasks.filter((t) => t.dayOfWeek === day)');
     expect(weeklyPlanner).toContain("task.description || 'Ödev Görevi'");
   });

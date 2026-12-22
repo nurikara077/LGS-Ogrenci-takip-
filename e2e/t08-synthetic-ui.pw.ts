@@ -746,7 +746,8 @@ for (const viewport of VIEWPORTS) {
 
     await teacherMenu.getByRole('button', {name: /^Raporlar/}).click();
     const main = page.locator('main[data-active-tab="teacher-reports"]');
-    await expect(main.getByRole('heading', {name: 'Öğretmen Analiz & Raporlar'})).toBeVisible();
+    await expect(main.getByRole('heading', {name: 'Öğretmen Raporları', exact: true})).toBeVisible();
+    await expect(main.getByRole('heading', {name: 'Yönetici Raporları', exact: true})).toHaveCount(0);
     await expect(main.getByText('Efe Sentetik').first()).toBeVisible();
     await expect(main.getByText('Duru Sentetik').first()).toBeVisible();
     await page.getByLabel('Sınıf filtresi').selectOption('class-a-synthetic');
@@ -775,8 +776,9 @@ for (const viewport of VIEWPORTS) {
     await teacherMenu.getByRole('button', {name: /^Haftalık Plan/}).click();
     const planner = page.locator('main[data-active-tab="teacher-planner"]');
     await expect(planner.getByRole('heading', {name: 'Haftalık Çalışma Programlayıcı'})).toBeVisible();
-    await expect(planner.getByText('Sayfa: 10 - 12')).toBeVisible();
-    await expect(planner.getByText('12 Soru')).toBeVisible();
+    await expect(planner.getByText('Bugünün hedefi: Sayfa 10 - 12 (3 sayfa)', {exact: true})).toBeVisible();
+    await expect(planner.getByText('Hedef: 5 soru', {exact: true})).toBeVisible();
+    await expect(planner.getByText('Hedef: 12 soru', {exact: true})).toHaveCount(0);
     for (const day of ['Pazartesi', 'Salı', 'Çarşamba', 'Perşembe', 'Cuma', 'Cumartesi', 'Pazar']) {
       await expect(planner.getByText(day, {exact: true}).first()).toBeVisible();
     }
