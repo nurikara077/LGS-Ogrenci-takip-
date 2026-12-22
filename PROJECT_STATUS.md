@@ -5,7 +5,7 @@
 | Ortam | Yayın kaynağı | Son doğrulama |
 | --- | --- | --- |
 | [Canlı](https://lgs-ogrenci-takip.vercel.app) | `main` | `8fc74e7` · Ana sayfa ve iki sağlık uç noktası HTTP 200 |
-| [Test](https://lgs-ogrenci-takip-staging.vercel.app) | `staging` | [8c9e084](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/8c9e08456f2443a8dd3e85fef7fb7610156d3aa0) · 22 Aralık 2026 · Ana sayfa ve iki sağlık kontrolü HTTP 200. 055 açık. |
+| [Test](https://lgs-ogrenci-takip-staging.vercel.app) | `staging` | [8c9e084](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/8c9e08456f2443a8dd3e85fef7fb7610156d3aa0) · 22 Aralık 2026 · Ana sayfa ve iki sağlık kontrolü HTTP 200. 055 yerel kabulü 8caf7bc üzerinde geçti. Uzak sürüm yeniden kontrol edilmedi. |
 
 Bu tablo son doğrulama anını gösterir. Belge commitleri dalın son kimliğini değiştirebilir. Yeni oturumda GitHub dalını ve yayındaki sürümü ayrı kontrol et. Test ve canlı veritabanları ayrıdır.
 
@@ -115,7 +115,7 @@ Bu tablo son doğrulama anını gösterir. Belge commitleri dalın son kimliğin
 
 **059 · 22 Aralık 2026** · [Öğrenci paneli yönlendirme testi](src/tests/student-dashboard-app-routing.test.tsx) düzeltildi. 054 kapsamındaki 107 test geçti. Uygulama davranışı değişmedi.
 
-**055 · 22 Aralık 2026** · [Son kabul açık](docs/son-kabul-055.md). Derleme, TypeScript, 12 temel panel akışı ve yedi yerel veritabanı betiği geçti. İlk turda 19 Vitest hatası ile T08 ve T14 sorunları kaydedildi.
+**055 · 22 Aralık 2026** · [İlk kabul turu](docs/son-kabul-055.md). Derleme, TypeScript, 12 temel panel akışı ve yedi yerel veritabanı betiği geçti. İlk turda 19 Vitest hatası ile T08 ve T14 sorunları kaydedildi.
 
 **060 tamamlandı · 22 Aralık 2026** · Yerel staging, 9c484a8 tabanı. İki test dosyasında Supabase portal ayarı tamamlandı. [17 hata giderildi](CHANGELOG.md), 113/113 test ve TypeScript kontrolü geçti. Uygulama ve veritabanı değişmedi.
 
@@ -123,9 +123,11 @@ Bu tablo son doğrulama anını gösterir. Belge commitleri dalın son kimliğin
 
 **062 tamamlandı · 22 Aralık 2026** · Yerel staging, 0e8c97f tabanı. [T14 doğrulaması](CHANGELOG.md) sentetik Supabase modunda 6/6 ve yerel depolamada uygulanabilir 4/4 geçti. Uygulama kodu değişmedi.
 
-**Önerilen sonraki görev 055** · 060–062 sonrasında tam otomatik test paketini, derlemeyi ve üç panelin son kabulünü tekrarla. [052 yayın kararı](docs/yayin-karari-052.md) beklemede.
+**055 tamamlandı · 22 Aralık 2026** · Yerel staging [8caf7bc](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/8caf7bc87951516dccd1ea1a166f904204d4687f) · [Son kabul](docs/son-kabul-055.md) geçti. 1.865 Vitest, 22 farklı Playwright, 12 panel ve 7 veritabanı kontrolü ile TypeScript ve iki derleme başarılı.
 
-**Yayın planı · 22 Aralık 2026** · 051 ve 052 tamamlandı. [054–058](TASKS.md) kapsamında eski dalların incelenmesi, son kabul, güncel yedek ve geçiş provası, onaylı yayın ve temizlik planlandı. 054 tamamlandı. 055 açık, 056–058 bekliyor.
+**Önerilen sonraki görev 056** · Canlı yedekleme için açık onay alındığında güncel yedek ve yalıtılmış geri yükleme provası. [052 yayın kararı](docs/yayin-karari-052.md) beklemede.
+
+**Yayın planı · 22 Aralık 2026** · 051 ve 052 tamamlandı. [054–058](TASKS.md) kapsamında eski dalların incelenmesi, son kabul, güncel yedek ve geçiş provası, onaylı yayın ve temizlik planlandı. 054 ve 055 tamamlandı, 056–058 bekliyor.
 
 ## Oturum devri
 

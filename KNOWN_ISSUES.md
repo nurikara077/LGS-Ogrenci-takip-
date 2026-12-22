@@ -4,6 +4,7 @@ Son değerlendirme 22 Aralık 2026. Bir konuyu kapatırken tarihi, ortamı, kan�
 
 | Konu | Son gözlem | Kapanış ölçütü | Görev |
 | --- | --- | --- | --- |
+| 055 son kabul · Kapandı | 22 Aralık 2026 · Yerel staging 8caf7bc. İlk turdaki iki zaman aşımı tam tekrarda görülmedi. | [Son kabul](docs/son-kabul-055.md) geçti. Paket boyutu uyarısı sürüyor. check-049 çalıştırılırken PASS 051 çıktısını doğrula. | 055 |
 | API testleri | 22 Aralık 2026 · Yerel staging, 9c484a8 tabanında [055](docs/son-kabul-055.md) sırasında görülen 17 hata giderildi. | Kapandı. Yetki beklentileri korundu. [18/18 ve genişletilmiş 113/113](CHANGELOG.md). | 060 |
 | Plan ve rapor testleri | 22 Aralık 2026 · Yerel staging, 7e0c005 tabanı. Gün dağılımı, rol başlığı ve hedef beklentileri güncellendi. | Kapandı. [70/70 Vitest, 7/7 Playwright](CHANGELOG.md). | 061 |
 | Ödev sayfa kilitleri | 22 Aralık 2026 · Yerel staging, 0e8c97f tabanı. Dördüncü istekten sonra önceki kitaba dönüş önbellekten karşılanıyor. | Kapandı. [T14](CHANGELOG.md) eski sınıf yanıtının kaydı açmadığını ve atama sonrasında kilitlerin yenilendiğini doğruladı. | 062 |

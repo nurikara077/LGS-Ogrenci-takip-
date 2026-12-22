@@ -2,6 +2,11 @@
 
 Yeni kayıtları en üste ekle. Tarihi, görev numarasını, ortamı, kullanıcıya etkisini, doğrulamayı ve varsa bilinen commit bağlantısını yaz. Dağıtımı ayrıca doğruladıysan yayın durumunu kaydet.
 
+## 22 Aralık 2026 – 055 · Son kabul geçti
+
+- Yerel staging [8caf7bc](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/8caf7bc87951516dccd1ea1a166f904204d4687f) · [Son kabul](docs/son-kabul-055.md) tamamlandı. 1.865/1.865 Vitest, 22 farklı Playwright, 12 panel senaryosu ve 7 PGlite betiği geçti. TypeScript ve iki derleme başarılı. İlk turdaki iki zaman aşımı tekrarlanmadı. Paket boyutu uyarısı sürüyor.
+- Yalnızca proje hafızası güncellendi. Uzak kayıtlar, uygulama ve canlı ortam değişmedi. 056 için canlı yedekleme onayı bekleniyor.
+
 ## 22 Aralık 2026 – 062 · Sayfa kilitleri ve sınıf değişimi
 
 - Yerel [staging 0e8c97f](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/0e8c97fc247d6ea10e1d3e582feeb95767dbf7a6) ve aynı uygulama kodunu içeren 8c9e084 yerel derlemeleri kullanıldı. Üç boyutta da önceki test 5 istek beklerken 4 gördü. e2e/t08-synthetic-ui.pw.ts içinde 200 ms gecikme yerine sentetik yanıtların sırası kontrol ediliyor.
