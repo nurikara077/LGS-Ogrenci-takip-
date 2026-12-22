@@ -111,10 +111,12 @@ Aşağıdaki maddeler mevcut işlevlerde eksik kontrolü içindir. Önce geçerl
 
 [052 yayın kararını](docs/yayin-karari-052.md) dikkate al. Her görev için ayrı rapor ver. Planın kaydedilmesi canlı erişim, yayın veya silme onayı vermez.
 
-- [ ] **054** · [023 dal envanterini](docs/teknik-inceleme-023.md) güncelle. Açık PR’ları ve özgün değişiklik riski taşıyan dalları staging ile karşılaştır. Eksik işleri ve korunacak dalları gerekçeleriyle listele. İncelemede dal silme.
+- [x] **054** · 22 Aralık 2026 · [73 çalışma dalı ve beş açık PR](docs/dal-incelemesi-054.md) incelendi. Silme yapılmadı. Yönlendirme testi 059 kapsamında.
 - [ ] **055** · Test ortamında tüm otomatik testleri, derlemeyi ve üç panelin iki kademedeki temel işlevlerini, erişim sınırlarını ve mobil görünümünü doğrula. Yayına engel bulguları ve sınanan sürümü kaydet.
 - [ ] **056** · 051’deki kurtarma kanıtlarını değerlendir. Kullanıcının canlı yedekleme onayıyla veritabanı ve yüklenen dosyaların güncel yedeğini al. Geri yüklemeyi ve bekleyen geçişleri yalıtılmış ortamda prova et. Kayıt sayılarını, YKS özetlerini, dosya bütünlüğünü ve geri dönüş planını doğrula. Canlıda değişiklik yapma.
 - [ ] **057** · 043 hedef uyumunu, izinleri ve geri dönüş hazırlığını doğrula. Açık yayın onayından sonra [yayın prosedürünü](DEPLOYMENT.md) izle. Onaylı staging sürümünü main’e aktar, gerekli veritabanı geçişlerini uygula. Vercel sürümünü, dal içeriklerini, üç paneli ve kayıt bütünlüğünü doğrula. Kalan farkları raporla.
 - [ ] **058** · 054 envanterine göre yalnızca onaylanan dalları, kullanılmayan kodu ve bağımlılıkları temizle. Kod değişikliklerini önce staging’de test et. Son dal farklarını, açık işleri ve doğrulama sonuçlarını proje hafızasına kaydet. Yeni canlı yayın için ayrıca onay al.
+
+- [ ] **059** · Eski öğrenci paneli yönlendirme testinde sonradan yüklenen bileşeni bekle. Mevcut menü ve stil beklentilerini koru. [054 bulgusu](docs/dal-incelemesi-054.md) için hedefli testi ve 055 öncesinde ilgili kontrolleri doğrula.
 
 Yeni işlere sıradaki boş numarayı ver. Tamamlanan görevleri yeniden numaralandırma.

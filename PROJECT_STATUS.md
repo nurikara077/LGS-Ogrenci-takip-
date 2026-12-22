@@ -111,9 +111,11 @@ Bu tablo son doğrulama anını gösterir. Belge commitleri dalın son kimliğin
 
 **052 · 22 Aralık 2026** · [Yerel uyumluluk ve izin incelemesi](docs/yayin-karari-052.md) tamamlandı. Hedef şema, izinler ve güncel kurtarma kanıtı doğrulanana kadar yayın beklemeli. Canlıya erişilmedi.
 
-**Önerilen sonraki görev 054** · [023 envanterini](docs/teknik-inceleme-023.md) güncelle. Açık PR ve özgün değişiklikleri staging ile karşılaştır. Dal silme.
+**054 · 22 Aralık 2026** · [Dal ve PR incelemesi](docs/dal-incelemesi-054.md) tamamlandı. 107 testten 106 geçti. Dal veya PR değişikliği yapılmadı.
 
-**Yayın planı · 22 Aralık 2026** · 051 ve 052 tamamlandı. [054–058](TASKS.md) kapsamında eski dalların incelenmesi, son kabul, güncel yedek ve geçiş provası, onaylı yayın ve temizlik planlandı. Bu beş iş henüz başlatılmadı.
+**Önerilen sonraki görev 059** · Öğrenci paneli testini doğrula. Ardından 055 son kabulünde #73, #91 ve kaynak aramasıyla ilgili açık noktaları değerlendir.
+
+**Yayın planı · 22 Aralık 2026** · 051 ve 052 tamamlandı. [054–058](TASKS.md) kapsamında eski dalların incelenmesi, son kabul, güncel yedek ve geçiş provası, onaylı yayın ve temizlik planlandı. 054 tamamlandı. 055–058 bekliyor.
 
 ## Oturum devri
 
