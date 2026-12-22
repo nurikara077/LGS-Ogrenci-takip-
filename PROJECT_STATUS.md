@@ -103,7 +103,9 @@ Bu tablo son doğrulama anını gösterir. Belge commitleri dalın son kimliğin
 
 **049 · 22 Aralık 2026** · [Altı değişiklik ve geri dönüş](docs/gecis-provasi-049.md) bellekte doğrulandı. 50 tablonun ortak alanları ve yeni sınav kayıtları korundu. 043 özetleri geri dönüşten önce ayrıca korunmalı. Hedef uyumu doğrulanmadı.
 
-**Önerilen sonraki görev 050** · Veritabanı izinlerini ve güvenlik bulgularını depo kayıtları ve yalıtılmış ortamla sınırlandırarak değerlendir. Canlı erişim ve yayın ayrı onay gerektirir.
+**050 · 22 Aralık 2026** · [Yerel yetki incelemesi](docs/yetki-incelemesi-050.md) tamamlandı. Kurulum üreticisi üç ödev işlevinin sunucu izinlerini atlıyor. Geçici işlemde düzeltme doğrulandı ve geri alındı. Kalıcı düzeltme ve hedef kontrolü açık. Yayın beklemeli.
+
+**Önerilen sonraki görev 051** · Mevcut yedek ve kurtarma kanıtlarını incele. Yeni YKS özetlerinin korunmasını yalıtılmış örnekle değerlendir. Yayından önce 050 bulgusunu ayrıca kapat. Canlı erişim ve yayın ayrı onay gerektirir.
 
 ## Oturum devri
 

@@ -2,6 +2,10 @@
 
 Test ve canlı Supabase projelerini ayrı izle. Her kayıt için tarih, ortam, geçiş adı, ilgili dosya, uygulama sonucu, veri kontrolü ve geri dönüş koşullarını yaz. Hazırlanmış SQL ile uygulanmış işlemi ayır. Gizli değerleri ve satır içeriklerini kaydetme.
 
+## 22 Aralık 2026 – 050 · Yerel katalog ve izin kontrolü
+
+[Ödev yordamlarının](docs/yetki-incelemesi-050.md) özgün service_role izinleri yalnız bellekte geçici olarak uygulandı. Üç çağrı geçti. Geri alma sonrasında katalog raporu eşleşti. Uzak SQL veya kalıcı yetki değişikliği yapılmadı. Canlıya özgü önceki bulgular açık.
+
 ## 22 Aralık 2026 – 049 · Yalnızca bellekte geçiş ve geri dönüş
 
 [Prova raporu](docs/gecis-provasi-049.md) · Altı ayrı işlem ve ters sırada geri dönüş geçti. 50 tablonun ortak alanları, işlev tanımları ve karşılaştırılan izinler eşleşti. 043 ile eklenen batch_digest sütunu geri dönüşte kaldırıldı. Özet bellekte ayrıca doğrulandı. Uzak SQL çalıştırılmadı. 007 ve 043 hedef uyumu açık.

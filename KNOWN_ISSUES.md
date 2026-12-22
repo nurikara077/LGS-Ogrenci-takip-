@@ -4,6 +4,7 @@ Son değerlendirme 22 Aralık 2026. Bir konuyu kapatırken tarihi, ortamı, kan�
 
 | Konu | Son gözlem | Kapanış ölçütü | Görev |
 | --- | --- | --- | --- |
+| Ödev işlevleri · Açık | 22 Aralık 2026 · Yerel kurulum üreticisi çok satırlı izin komutunu atlıyor. Özet, oluşturma ve onay 42501 verdi. Geçici düzeltme geçti. | [050 incelemesi](docs/yetki-incelemesi-050.md) uyarınca üreticiyi düzelt, üç çağrıyı ve istemci sınırlarını doğrula. Hedef izinleri ayrıca kontrol et. | 050 |
 | Açılış maliyeti · Kapandı | 21 Aralık 2026 · 14daaa5 ile logo 51.248 bayta indi. Yönetici açılışı 5 → 4 API isteği. | [Üç panelin karşılaştırması ve kademe kontrolleri](docs/performans-046.md) geçti. İlk modül açılışında ek indirme olabilir. | 046 |
 | LGS önceki sınav karşılaştırması · Kapandı | 21 Aralık 2026 · 30c3ef7 üzerinde 021 son kabulünde arama ve eğitim yılı birlikte uygulandığında 40 → 48 için +8 görüldü. | [İlk görünür geçerli sınav, eksik oturum ve filtre sıfırlama testleri](CHANGELOG.md) geçti. | 045 |
 | Belge puanı sıralaması · Kapandı | 21 Aralık 2026 · 5d62cc6 üzerinde 020 son kabulünde 460 puanlı iki öğrenci 14 ve 13 netle aynı puan sırasını aldı. | [Sınıf ve kurum rapor testleri](CHANGELOG.md) geçti. | 044 |

@@ -2,6 +2,10 @@
 
 Yeni kayıtları en üste ekle. Tarihi, görev numarasını, ortamı, kullanıcıya etkisini, doğrulamayı ve varsa bilinen commit bağlantısını yaz. Dağıtımı ayrıca doğruladıysan yayın durumunu kaydet.
 
+## 22 Aralık 2026 – 050 · Veritabanı izin incelemesi
+
+[Salt okunur sorgu](database/reconcile/permissions-050.sql) ve [sentetik test](database/reconcile/check-050.mjs) eklendi. [Yerel portalda](docs/yetki-incelemesi-050.md) üç ödev çağrısındaki eksik izin doğrulandı. Kalıcı düzeltme uygulanmadı. Canlıya erişilmedi.
+
 ## 22 Aralık 2026 – 049 · Altı değişikliğin birlikte provası
 
 [Yerel betik](database/reconcile/check-049.mjs) ile 028, 007, 034, 035, 036 ve 043 sırayla kaydedildi. [Ters yönde geri dönüş](docs/gecis-provasi-049.md) sonrası eklenen sınav verileri dahil mevcut alanlar korundu. Uygulama kodu ve uzak veritabanları değişmedi. Canlıya erişilmedi.
