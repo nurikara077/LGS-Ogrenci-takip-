@@ -1,11 +1,11 @@
 # Tarhan360 – Proje durumu
 
-**Son doğrulanmış canlı uygulama yayını** · 20 Aralık 2026 · [`8fc74e7`](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/8fc74e75008da7be8095a4439e07c0c09032baf5)
+**Son doğrulanmış canlı uygulama yayını** · 22 Aralık 2026 · [057 yayın raporu](docs/yayin-057.md)
 
 | Ortam | Yayın kaynağı | Son doğrulama |
 | --- | --- | --- |
-| [Canlı](https://lgs-ogrenci-takip.vercel.app) | `main` | `8fc74e7` · Ana sayfa ve iki sağlık uç noktası HTTP 200 |
-| [Test](https://lgs-ogrenci-takip-staging.vercel.app) | `staging` | [8c9e084](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/8c9e08456f2443a8dd3e85fef7fb7610156d3aa0) · 22 Aralık 2026 · Ana sayfa ve iki sağlık kontrolü HTTP 200. 055 yerel kabulü 8caf7bc üzerinde geçti. Uzak sürüm yeniden kontrol edilmedi. |
+| [Canlı](https://lgs-ogrenci-takip.vercel.app) | main | 2bca3bb · Ana sayfa ve iki sağlık yanıtı HTTP 200. Üç rolün arayüzü sentetik oturumlarla geçti. |
+| [Test](https://lgs-ogrenci-takip-staging.vercel.app) | staging | 2bca3bb · Her iki sağlık yanıtı HTTP 200. |
 
 Bu tablo son doğrulama anını gösterir. Belge commitleri dalın son kimliğini değiştirebilir. Yeni oturumda GitHub dalını ve yayındaki sürümü ayrı kontrol et. Test ve canlı veritabanları ayrıdır.
 
@@ -133,9 +133,11 @@ Bu tablo son doğrulama anını gösterir. Belge commitleri dalın son kimliğin
 
 **065 tamamlandı · 22 Aralık 2026** · [Taşınabilir kurtarma](docs/kurtarma-065.md) aynı cihazda kısıtlı süreçlerle geçti. 51 tablo, 5.648 satır ve tek PDF doğrulandı.
 
-**Önerilen sonraki görev 057** · Hedef uyumunu, yedek güncelliğini ve kalıcı geçişlerin geri dönüşünü değerlendir. Harici kopya alınmadan devam onaylandı. Cihaz kaybı riski sürüyor. Yayın onayı yok.
+**057 tamamlandı** · [Yayın raporu](docs/yayin-057.md) · 5.648 önceki satır korundu. Harici yedek yok.
 
-**Yayın planı · 22 Aralık 2026** · 051 ve 052 tamamlandı. [054–058](TASKS.md) kapsamında eski dalların incelenmesi, son kabul, güncel yedek ve geçiş provası, onaylı yayın ve temizlik planlandı. 054–056 tamamlandı, 057–058 bekliyor.
+**Önerilen sonraki görev 058** · 054 envanterinden yalnızca açıkça onaylanan temizliği yap.
+
+**Yayın planı · 22 Aralık 2026** · 051 ve 052 tamamlandı. [054–058](TASKS.md) kapsamında eski dalların incelenmesi, son kabul, güncel yedek ve geçiş provası, onaylı yayın ve temizlik planlandı. 054–057 tamamlandı, 058 bekliyor.
 
 ## Oturum devri
 

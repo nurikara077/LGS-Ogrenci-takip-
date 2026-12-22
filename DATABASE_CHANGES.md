@@ -2,6 +2,10 @@
 
 Test ve canlı Supabase projelerini ayrı izle. Her kayıt için tarih, ortam, geçiş adı, ilgili dosya, uygulama sonucu, veri kontrolü ve geri dönüş koşullarını yaz. Hazırlanmış SQL ile uygulanmış işlemi ayır. Gizli değerleri ve satır içeriklerini kaydetme.
 
+## 22 Aralık 2026 – 057 · Canlı yayın
+
+[057 raporu](docs/yayin-057.md) · Canlı 20261222195038_tarhan_portal_release_057 içinde 028, 034, 035, 036, 063 ve 064 uygulandı. 5.648 eski satır korundu. Test veritabanı değişmedi. Yeni YKS özetleri korunmadan geri alma. Eski dosyaları tekrarlama.
+
 ## 22 Aralık 2026 – 056 · Son kabul
 
 [Yalıtılmış prova](docs/yedek-056.md) geçti. Bellekte 028 → 034 → 035 → 036 → 063 → 064 ve geri dönüş geçti. 064 açık işlemde geri alındı. 51 tablonun içerikleri korundu. Yeni YKS özetleri için kayıplı dönüş engellendi. Uzak SQL çalıştırılmadı.

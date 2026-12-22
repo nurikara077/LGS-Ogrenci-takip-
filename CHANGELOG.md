@@ -2,6 +2,10 @@
 
 Yeni kayıtları en üste ekle. Tarihi, görev numarasını, ortamı, kullanıcıya etkisini, doğrulamayı ve varsa bilinen commit bağlantısını yaz. Dağıtımı ayrıca doğruladıysan yayın durumunu kaydet.
 
+## 22 Aralık 2026 – 057 · Canlı yayın
+
+[057 raporu](docs/yayin-057.md) · 2bca3bb canlıya alındı. Konu ödevi, sayfa renkleri, haftalık plan, sınav ve panel iyileştirmeleri yayımlandı. 12 arayüz kontrolü sentetik oturumlarla geçti.
+
 ## 22 Aralık 2026 – 056 · Son kabul
 
 [Yalıtılmış prova](docs/yedek-056.md) geçti. 31 dosya, taşınabilir paket, 51 tablo, 5.648 satır ve PDF doğrulandı. Kullanıcı harici kopyasız devamı onayladı. Uygulama ve canlı değişmedi.
