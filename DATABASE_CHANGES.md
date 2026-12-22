@@ -2,6 +2,10 @@
 
 Test ve canlı Supabase projelerini ayrı izle. Her kayıt için tarih, ortam, geçiş adı, ilgili dosya, uygulama sonucu, veri kontrolü ve geri dönüş koşullarını yaz. Hazırlanmış SQL ile uygulanmış işlemi ayır. Gizli değerleri ve satır içeriklerini kaydetme.
 
+## 22 Aralık 2026 – 066 ve 067 · Canlı yayın
+
+[Yayın raporu](docs/yayin-066-067.md) · Canlıda 20261222204324_tarhan_topic_assignment_066_067 uygulandı. Geçiş geçmişine bir satır eklendi. 51 tabloda 5.650 eski kayıt korundu. Geri dönüş provası geçti. Ayrı test geçişlerini canlıda tekrarlama.
+
 ## 22 Aralık 2026 – 067 · Ortak ödev formu
 
 Yalnız lgs-takip-staging üzerinde [067 geçişi](supabase/migrations/20261222203045_unified_topic_assignment.sql) 20261222203519_unified_topic_assignment olarak uygulandı. Önkoşul 066. İki özel yardımcı ve iki güncellenen işlev katalog ve yazma sırasında öğrenci kapsamını denetler. Kontrol tarihi yalnız yeni konu ödevlerine kaydedilir. [Geri alınan senaryolar](tests/sql/teacher-school-access/class-topic-homework.sql) ortaokul ve lisede geçti. 50 uygulama tablosunun 1.973 satırı ve içerik özetleri korundu. Geri dönüş için önceki uygulama ile 028 seçenek işlevini ve 066 oluşturma işlevini geri yükle. Yeni görevleri ve kontrol tarihlerini koru. Kullanılmayan yardımcıları ancak bağımlılıkları kontrol ettikten sonra kaldır.

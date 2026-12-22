@@ -2,6 +2,10 @@
 
 Yeni kayıtları en üste ekle. Tarihi, görev numarasını, ortamı, kullanıcıya etkisini, doğrulamayı ve varsa bilinen commit bağlantısını yaz. Dağıtımı ayrıca doğruladıysan yayın durumunu kaydet.
 
+## 22 Aralık 2026 – 066 ve 067 · Canlı yayın
+
+[Yayın raporu](docs/yayin-066-067.md) · b2dd083 ile ortak sınıf ve öğrenci ödev ekranı, kısmi test seçimi, öğrenci bazlı tekrar kontrolü ve kontrol tarihi canlıya alındı. Sekiz arayüz senaryosu geçti.
+
 ## 22 Aralık 2026 – 067 · Ortak ödev formu
 
 Staging üzerinde sınıf ve bireysel öğrenci aynı konu ve test ekranını kullanır. Öğrencinin önceki sınıf ödevleri de dikkate alınır. Tamamı verilmiş konular ve verilmiş testler kilitlenir. Kontrol günü teslim tarihinden önce olamaz. 31 hedefli test, TypeScript kontrolü ve iki sentetik Chrome senaryosu geçti. Canlı değişmedi.

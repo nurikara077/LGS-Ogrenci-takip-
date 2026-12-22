@@ -133,8 +133,8 @@ Aşağıdaki maddeler mevcut işlevlerde eksik kontrolü içindir. Önce geçerl
 
 - [x] **065** · 22 Aralık 2026 · [Taşınabilir kurtarma](docs/kurtarma-065.md) ayrı anahtarla, eski profile erişmeden iki Node sürümünde geçti.
 
-- [x] **066** · 22 Aralık 2026 · Sınıf ödevinde test seçimi, soru toplamı ve öğrenci bazlı tekrar kontrolü test ortamında doğrulandı. Canlıya uygulanmadı.
+- [x] **066** · 22 Aralık 2026 · Sınıf ödevinde test seçimi, soru toplamı ve öğrenci bazlı tekrar kontrolü [canlıya alındı](docs/yayin-066-067.md).
 
-- [x] **067** · 22 Aralık 2026 · Sınıf ve bireysel öğrenci için kitap, konu, test ve tarih seçimi birleştirildi. İki kademede yalnızca test ortamında doğrulandı.
+- [x] **067** · 22 Aralık 2026 · Sınıf ve bireysel öğrenci için kitap, konu, test ve tarih seçimi birleştirildi. İki kademede doğrulandı ve [canlıya alındı](docs/yayin-066-067.md).
 
 Yeni işlere sıradaki boş numarayı ver. Tamamlanan görevleri yeniden numaralandırma.

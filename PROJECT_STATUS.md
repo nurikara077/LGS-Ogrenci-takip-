@@ -1,11 +1,11 @@
 # Tarhan360 – Proje durumu
 
-**Son doğrulanmış canlı uygulama yayını** · 22 Aralık 2026 · [057 yayın raporu](docs/yayin-057.md)
+**Son doğrulanmış canlı uygulama yayını** · 22 Aralık 2026 · [066 ve 067 yayın raporu](docs/yayin-066-067.md)
 
 | Ortam | Yayın kaynağı | Son doğrulama |
 | --- | --- | --- |
-| [Canlı](https://lgs-ogrenci-takip.vercel.app) | main | 2bca3bb · Ana sayfa ve iki sağlık yanıtı HTTP 200. Üç rolün arayüzü sentetik oturumlarla geçti. |
-| [Test](https://lgs-ogrenci-takip-staging.vercel.app) | staging | 2bca3bb · Her iki sağlık yanıtı HTTP 200. |
+| [Canlı](https://lgs-ogrenci-takip.vercel.app) | main | b2dd083 · Ana sayfa ve sağlık yanıtları HTTP 200. Ödev ekranında sekiz sentetik senaryo geçti. |
+| [Test](https://lgs-ogrenci-takip-staging.vercel.app) | staging | b2dd083 · Her iki sağlık yanıtı HTTP 200. |
 
 Bu tablo son doğrulama anını gösterir. Belge commitleri dalın son kimliğini değiştirebilir. Yeni oturumda GitHub dalını ve yayındaki sürümü ayrı kontrol et. Test ve canlı veritabanları ayrıdır.
 
@@ -135,9 +135,9 @@ Bu tablo son doğrulama anını gösterir. Belge commitleri dalın son kimliğin
 
 **057 tamamlandı** · [Yayın raporu](docs/yayin-057.md) · 5.648 önceki satır korundu. Harici yedek yok.
 
-**066 · Test ortamı** · 057 sonrasında staging dalında sınıf ödevi değişti. Testler tek tek seçilebilir. Her öğrenci yalnızca eksik testleri alır. Yeni ödev formundayken geçmiş gizlenir. Canlı 11e5561 sürümünde kaldı. [Veritabanı kaydı](DATABASE_CHANGES.md) incelenmeden yalnız arayüzü yayımlama.
+**066 · Canlı** · Testler tek tek seçilebilir. Öğrenciler yalnız eksik testleri alır. Yeni ödev formundayken geçmiş gizlenir.
 
-**067 · Test ortamı** · Ödev ver ekranı sınıf veya öğrenci seçimiyle başlar. Kitap, konu ve test seçiminden sonra başlangıç, teslim ve kontrol günü belirlenir. Kitapsız ödevler, sayfa aralığı ve paketler Diğer ödev seçenekleri altında. 066 ve 067 henüz canlıda yok. Yayın öncesinde iki geçişi de sırayla değerlendir.
+**067 · Canlı** · Ödev ver ekranı sınıf veya öğrenci seçimiyle başlar. Kitap, konu ve test seçiminden sonra başlangıç, teslim ve kontrol günü belirlenir. Kitapsız ödevler, sayfa aralığı ve paketler Diğer ödev seçenekleri altında. İki geçiş canlıda tek sürüm olarak uygulandı.
 
 **Önerilen sonraki görev 058** · 054 envanterinden yalnızca açıkça onaylanan temizliği yap.
 
