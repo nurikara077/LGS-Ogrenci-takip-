@@ -116,7 +116,7 @@ Aşağıdaki maddeler mevcut işlevlerde eksik kontrolü içindir. Önce geçerl
   - 22 Aralık 2026 · [8c9e084 sonuçları](docs/son-kabul-055.md) · İlk turdaki bulgular 060–062 ile kapandı.
   - 22 Aralık 2026 · [8caf7bc](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/8caf7bc87951516dccd1ea1a166f904204d4687f) · [Son kabul](docs/son-kabul-055.md) geçti. 1.865 Vitest, 22 farklı Playwright senaryosu, 12 panel kontrolü, 7 PGlite betiği, TypeScript ve iki derleme başarılı.
 - [ ] **056** · 051’deki kurtarma kanıtlarını değerlendir. Kullanıcının canlı yedekleme onayıyla veritabanı ve yüklenen dosyaların güncel yedeğini al. Geri yüklemeyi ve bekleyen geçişleri yalıtılmış ortamda prova et. Kayıt sayılarını, YKS özetlerini, dosya bütünlüğünü ve geri dönüş planını doğrula. Canlıda değişiklik yapma.
-  - 22 Aralık 2026 · [056 raporu](docs/yedek-056.md) · Şifreli yedek ve dört geçişin ters provası geçti. 043 uyarlaması, öğretmen izinleri ve bağımsız kurtarma açık.
+  - 22 Aralık 2026 · [056 raporu](docs/yedek-056.md) · Şifreli yedek ve dört geçişin ters provası geçti. [063 provası](docs/tekrar-korumasi-063.md) geçti. Öğretmen izinleri ve bağımsız kurtarma açık.
 - [ ] **057** · 043 hedef uyumunu, izinleri ve geri dönüş hazırlığını doğrula. Açık yayın onayından sonra [yayın prosedürünü](DEPLOYMENT.md) izle. Onaylı staging sürümünü main’e aktar, gerekli veritabanı geçişlerini uygula. Vercel sürümünü, dal içeriklerini, üç paneli ve kayıt bütünlüğünü doğrula. Kalan farkları raporla.
 - [ ] **058** · 054 envanterine göre yalnızca onaylanan dalları, kullanılmayan kodu ve bağımlılıkları temizle. Kod değişikliklerini önce staging’de test et. Son dal farklarını, açık işleri ve doğrulama sonuçlarını proje hafızasına kaydet. Yeni canlı yayın için ayrıca onay al.
 
@@ -125,5 +125,7 @@ Aşağıdaki maddeler mevcut işlevlerde eksik kontrolü içindir. Önce geçerl
 - [x] **060** · 22 Aralık 2026 · İki Supabase taklidi tamamlandı. 17 hata giderildi. [Yerel staging doğrulaması](CHANGELOG.md) 18/18 hedef test, genişletilmiş grupta 113/113.
 - [x] **061** · 22 Aralık 2026 · Haftalık plan, gün dağılımı, hedefler ve öğretmen rapor başlığı doğrulandı. [70 Vitest ve 7 tarayıcı senaryosu](CHANGELOG.md) geçti.
 - [x] **062** · 22 Aralık 2026 · T14 sayfa kilitleri, geciken yanıt, sınıf değişimi ve önbellek üç boyutta doğrulandı. [Yerel sonuçlar](CHANGELOG.md).
+
+- [x] **063** · 22 Aralık 2026 · 056 şemasında ortak sınav koruması korunarak YKS tekrar kontrolü ve geri dönüş sınandı. [063 provası](docs/tekrar-korumasi-063.md) geçti.
 
 Yeni işlere sıradaki boş numarayı ver. Tamamlanan görevleri yeniden numaralandırma.

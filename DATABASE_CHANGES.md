@@ -2,6 +2,10 @@
 
 Test ve canlı Supabase projelerini ayrı izle. Her kayıt için tarih, ortam, geçiş adı, ilgili dosya, uygulama sonucu, veri kontrolü ve geri dönüş koşullarını yaz. Hazırlanmış SQL ile uygulanmış işlemi ayır. Gizli değerleri ve satır içeriklerini kaydetme.
 
+## 22 Aralık 2026 – 063 · Yalıtılmış mükerrer sınav kontrolü
+
+[063 provası](docs/tekrar-korumasi-063.md) · 7d897db tabanında 056 yedeği bellekte geri yüklendi. 028, 034, 035, 036 ve 063 uygulama ve geri dönüşünde 51 tablonun 5.648 satırı eşleşti. Ortak sınav ve üç YKS türünde tekrar koruması doğrulandı. 85 test geçti. Uzak SQL ve otomatik geçiş yok.
+
 ## 22 Aralık 2026 – 056 · Canlıdan salt okunur yedek ve yerel prova
 
 [056 raporu](docs/yedek-056.md) · da64e1d üzerinde 51 tablo, 5.648 satır ve aynı sürümden doğrulanan tek PDF yedeklendi. 028, 034, 035 ve 036 yerel ortamda uygulandı ve geri çevrildi. 043 hedef şemasında durduruldu. YKS özetleri ayrı sentetik provada kurtarıldı. İzin ve bağımsız kurtarma konuları açık. Canlıda değişiklik yok.
