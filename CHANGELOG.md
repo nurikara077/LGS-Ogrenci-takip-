@@ -2,6 +2,10 @@
 
 Yeni kayıtları en üste ekle. Tarihi, görev numarasını, ortamı, kullanıcıya etkisini, doğrulamayı ve varsa bilinen commit bağlantısını yaz. Dağıtımı ayrıca doğruladıysan yayın durumunu kaydet.
 
+## 22 Aralık 2026 – 051 · YKS özetlerinin kurtarma provası
+
+[011, 041 ve 049 kanıtları](docs/kurtarma-051.md) incelendi. 049 yerel betiğine isteğe bağlı kurtarma kontrolü eklendi. Yanlış kurum, eksik veya bozulmuş veri ve tekrar yükleme reddedildi. Uygulama değişmedi. Canlıya erişilmedi.
+
 ## 22 Aralık 2026 – 054–058 · Yayın planı kaydedildi
 
 [Görev listesine](TASKS.md) beş açık iş ve kabul ölçütleri eklendi. İlk önerideki 047–051 numaraları mevcut işlerle çakıştığı için 054–058 kullanıldı. [Oturum devrinde](PROJECT_STATUS.md) sıradaki iş 051 olarak korundu. Yalnızca belgeler güncellendi. Yayın, veritabanı işlemi veya silme yapılmadı.

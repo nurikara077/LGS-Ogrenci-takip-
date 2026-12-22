@@ -30,7 +30,7 @@ Son değerlendirme 22 Aralık 2026. Bir konuyu kapatırken tarihi, ortamı, kan�
 | İşlev izinleri | Önceki canlı incelemede rls_auto_enable için iki istemci uyarısı vardı. Testte bu işlev yok. | Ayrı onayla istemci ve PUBLIC çalıştırma izinlerini değerlendir. ensure_rls tetikleyicisini koru. | 007–008 |
 | Satır güvenliği | Bazı tablolarda RLS etkin ve istemci politikası yok. Bu durum yalnızca sunucudan erişilen tablolarda amaçlanmış olabilir. | Tablo bazında beklenen erişimi doğrula. Uyarı kaldırmak için genel erişim açma. | 007–008 |
 | Öğrenci ve paket SQL testleri · Kapandı | 21 Aralık 2026 · 3–4 sonrasında 4–5 ve aynı aralığın yeni istekle gönderilmesi artık beklenen hatayla reddediliyor. | İki kademede tek gecikme bildirimi ve paket onayı [yerel provada](CHANGELOG.md) geçti. Önceki bildirim sayısı farkı yeniden üretilemedi. | 030 |
-| Canlı geri yükleme | 041 kapsamında şifreli yedek ve PDF yerelde doğrulandı. [049](docs/gecis-provasi-049.md) kaydedilmiş işlemlerin geri dönüşünü sentetik verilerle doğruladı. Ayrı cihazda kurtarma ve yeni YKS özetlerinin kalıcı yedekten dönüşü açık. | Onaylı bir canlı yayın öncesinde yedek ve kurtarma durumunu ayrıca değerlendir. | [Yayın prosedürü](DEPLOYMENT.md) |
+| Canlı geri yükleme | 041 kapsamında şifreli yedek ve PDF yerelde doğrulandı. [049](docs/gecis-provasi-049.md) kaydedilmiş işlemlerin geri dönüşünü sentetik verilerle doğruladı. [051](docs/kurtarma-051.md) şifreli geçici dosyadan sentetik YKS özetlerini geri yükledi. Kalıcı güncel yedekten ve ayrı cihazda kurtarma açık. | Onaylı bir canlı yayın öncesinde yedek ve kurtarma durumunu ayrıca değerlendir. | [Yayın prosedürü](DEPLOYMENT.md) |
 
 ## Kapanan konular
 

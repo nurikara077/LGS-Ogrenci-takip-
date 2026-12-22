@@ -4,7 +4,7 @@ import {execFileSync} from 'node:child_process';
 import {readFileSync} from 'node:fs';
 import {pgcrypto} from '@electric-sql/pglite/contrib/pgcrypto';
 const db=new PGlite({extensions:{pgcrypto}});
-const read=p=>readFileSync(p,'utf8');
+const read=p=>readFileSync(p,'utf8').replace(/\r\n/g,'\n');
 const run=s=>db.exec(s);
 // Run from database/release with the same in-memory starting point as portal-check.mjs.
 // The archive contains DDL only. Never accepts a URL, credentials or a data dump.
@@ -27,12 +27,12 @@ async function setup(){
  const initial=read('release.sql');
  for(const t of initial.match(/LOCK TABLE (.+) IN SHARE/)[1].split(', '))await run('alter table '+t+' enable row level security');
 
- const portal=execFileSync('python3',['-B','build.py','--with-portal','--apply-script'],{encoding:'utf8'});
+ const portal=execFileSync(process.env.PYTHON || 'python3',['-B','build.py','--with-portal','--apply-script'],{encoding:'utf8'});
  await run(`INSERT INTO public.organizations(id,name) VALUES('org','Demo');
  INSERT INTO public.users(id,organization_id,role,is_active) VALUES('admin','org','ADMIN',true),('s','org','STUDENT',true),('t','org','TEACHER',true);
  SET lgs.unassigned_reviewed='confirmed'; SET lgs.portal_org='org';SET lgs.portal_admin='admin';
  INSERT INTO students(id,organization_id,user_id) VALUES('p','org','s');`);
- await run(portal);
+ await run(portal.replace(/\r\n/g,'\n'));
  const base=read('../staging-applied/20261219200510_staging_fingerprint_future_exam_imports_only.sql');
 
  await run(`CREATE EXTENSION pgcrypto WITH SCHEMA extensions;
@@ -100,7 +100,7 @@ async function data(){
  }
  return result;
 }
-async function sample(i){
+async function sample(i,renamed=false){
  // Distinct dates and scores. Each pair must survive both commits and reversal.
  await atomic(`
    INSERT INTO public.exam_result_imports(id,organization_id,education_level,title,exam_date,pdf_path,pdf_sha256,created_by)
@@ -109,7 +109,7 @@ async function sample(i){
     VALUES('00000000-0000-0000-0000-00000000000${i}','org','MIDDLE_SCHOOL',1,'Exam ${i}',current_date,'Example','001',
     jsonb_build_array(jsonb_build_object('subject_id','MAT','correct',${i},'incorrect',1,'question_count',20)),'NEEDS_REVIEW');
    SELECT public.education_admin_yks_create('org','admin',jsonb_build_object(
-    'requestId',gen_random_uuid(),'examType','YDT','title','Sample ${i}','examDate',current_date-${i},
+    'requestId',gen_random_uuid(),'examType','YDT','title','${renamed?'Renamed':'Sample'} ${i}','examDate',current_date-${i},
     'rows',jsonb_build_array(jsonb_build_object('studentId','hs-p','expectedName','Synthetic','expectedNumber',NULL,
      'scores',jsonb_build_array(jsonb_build_object('section','LANGUAGE','correct',${i},'incorrect',1))))));`);
 }
@@ -177,6 +177,83 @@ async function rehearse(){
  await preflight();
  console.log('PASS: definitions, grants, schema and retained rows');
 }
-try {await rehearse();}
+// Optional 051 extension. Only the private synthetic instance above is used.
+async function verifyDigestRecovery(){
+ const {createCipheriv,createDecipheriv,randomBytes}=await import('node:crypto');
+ const {mkdtempSync,writeFileSync,unlinkSync,rmdirSync}=await import('node:fs');
+ const {tmpdir}=await import('node:os');
+ const {join}=await import('node:path');
+ const sql=steps.find(([id])=>id==='043')[1];
+ await atomic(sql);
+ await sample(3);
+ await sample(4);
+ const snapshot=()=>rows(`SELECT organization_id,request_key,payload_hash,saved_count,
+   encode(batch_digest,'hex') AS digest FROM education_private.yks_import_receipts
+   ORDER BY organization_id,request_key`);
+ const baseline=await data();
+ const all=await snapshot();
+ const records=all.filter(r=>r.digest!==null);
+ assert.equal(all.length,4);
+ assert.equal(records.length,2);
+ assert.equal(new Set(records.map(r=>r.digest)).size,2);
+ const key=randomBytes(32),iv=randomBytes(12);
+ const cipher=createCipheriv('aes-256-gcm',key,iv);
+ const body=Buffer.concat([cipher.update(JSON.stringify(records),'utf8'),cipher.final()]);
+ const dir=mkdtempSync(join(tmpdir(),'synthetic-051-'));
+ const file=join(dir,'receipts.bin');
+ const unpack=bytes=>{
+   const decipher=createDecipheriv('aes-256-gcm',key,bytes.subarray(0,12));
+   decipher.setAuthTag(bytes.subarray(12,28));
+   return JSON.parse(Buffer.concat([decipher.update(bytes.subarray(28)),decipher.final()]).toString('utf8'));
+ };
+ const restore=async entries=>db.transaction(async tx=>{
+   for(const r of entries){
+     const result=await tx.query(`UPDATE education_private.yks_import_receipts
+       SET batch_digest=decode($5,'hex')
+       WHERE organization_id=$1 AND request_key=$2 AND payload_hash=$3 AND saved_count=$4
+       AND batch_digest IS NULL AND education_private.yks_batch_digest(organization_id,request_key)=decode($5,'hex')
+       RETURNING 1`,[r.organization_id,r.request_key,r.payload_hash,r.saved_count,r.digest]);
+     assert.equal(result.rows.length,1,'receipt mismatch');
+   }
+   equal((await tx.query(`SELECT organization_id,request_key,payload_hash,saved_count,
+     encode(batch_digest,'hex') AS digest FROM education_private.yks_import_receipts
+     ORDER BY organization_id,request_key`)).rows,all,'incomplete restore');
+ });
+ try{
+   writeFileSync(file,Buffer.concat([iv,cipher.getAuthTag(),body]),{flag:'wx',mode:0o600});
+   equal(unpack(readFileSync(file)),records,'backup readback');
+   await run(read('../reconcile/rollback-043-duplicate-exam-batches.sql'));
+   await preflight();
+   equal(await data(),baseline,'business data lost during reversal');
+   await atomic(sql);
+   const empty=await snapshot();
+   assert.ok(empty.length===4 && empty.every(r=>r.digest===null));
+   const corrupt=readFileSync(file);
+   corrupt[corrupt.length-1]^=1;
+   assert.throws(()=>unpack(corrupt));
+   const backup=unpack(readFileSync(file));
+   await assert.rejects(restore(backup.slice(0,1)),/incomplete restore/);
+   equal(await snapshot(),empty,'partial restore leaked');
+   await assert.rejects(restore([backup[0],{...backup[1],organization_id:'other'}]),/receipt mismatch/);
+   equal(await snapshot(),empty,'wrong organization leaked');
+   await assert.rejects(restore([backup[0],{...backup[1],digest:backup[0].digest}]),/receipt mismatch/);
+   equal(await snapshot(),empty,'wrong digest leaked');
+   await restore(backup);
+   equal(await snapshot(),all,'restored digest mismatch');
+   await assert.rejects(sample(3,true),e=>e.code==='23505' && e.constraint==='yks_batch_once');
+   await run('ROLLBACK');
+   equal(await snapshot(),all,'duplicate receipt leaked');
+   equal(await data(),baseline,'business data changed');
+   console.log('PASS 051: 2 restored, 2 historical nulls, tamper, partial, scope, wrong digest, duplicate, '+Object.keys(baseline).length+' tables');
+ }finally{
+   key.fill(0);
+   unlinkSync(file);
+   rmdirSync(dir);
+ }
+}
+try {
+ await rehearse();
+ if(process.argv.includes('--verify-051'))await verifyDigestRecovery();
+}
 catch(e){console.error(e.code??'ERROR',e.message,e.where?.slice(-220)??'');process.exitCode=1;}
 finally {await db.close();}
