@@ -2,6 +2,10 @@
 
 Test ve canlı Supabase projelerini ayrı izle. Her kayıt için tarih, ortam, geçiş adı, ilgili dosya, uygulama sonucu, veri kontrolü ve geri dönüş koşullarını yaz. Hazırlanmış SQL ile uygulanmış işlemi ayır. Gizli değerleri ve satır içeriklerini kaydetme.
 
+## 22 Aralık 2026 – 056 · Son kabul
+
+[Yalıtılmış prova](docs/yedek-056.md) geçti. Bellekte 028 → 034 → 035 → 036 → 063 → 064 ve geri dönüş geçti. 064 açık işlemde geri alındı. 51 tablonun içerikleri korundu. Yeni YKS özetleri için kayıplı dönüş engellendi. Uzak SQL çalıştırılmadı.
+
 ## 22 Aralık 2026 – 065 · Taşınabilir kurtarma
 
 [Yerel prova](docs/kurtarma-065.md) · SQL geçişi yok. Bellekteki iki kurtarmada 51 tablo, 5.648 satır ve PDF doğrulandı. Özgün 056 yedeği korundu. Uzak veritabanlarına bağlanılmadı. Geri alma gerekmiyor.

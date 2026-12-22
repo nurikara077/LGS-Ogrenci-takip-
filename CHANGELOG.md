@@ -2,6 +2,10 @@
 
 Yeni kayıtları en üste ekle. Tarihi, görev numarasını, ortamı, kullanıcıya etkisini, doğrulamayı ve varsa bilinen commit bağlantısını yaz. Dağıtımı ayrıca doğruladıysan yayın durumunu kaydet.
 
+## 22 Aralık 2026 – 056 · Son kabul
+
+[Yalıtılmış prova](docs/yedek-056.md) geçti. 31 dosya, taşınabilir paket, 51 tablo, 5.648 satır ve PDF doğrulandı. Kullanıcı harici kopyasız devamı onayladı. Uygulama ve canlı değişmedi.
+
 ## 22 Aralık 2026 – 065 · Taşınabilir kurtarma
 
 [Yerel prova](docs/kurtarma-065.md) · 056 yedeği için Windows profiline bağlı olmayan şifreli paket ve ayrı anahtar hazırlandı. İki Node sürümü ve Windows başlatıcısı geçti. Harici kopyalar bekliyor. Uygulama değişmedi.

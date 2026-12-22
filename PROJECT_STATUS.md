@@ -125,7 +125,7 @@ Bu tablo son doğrulama anını gösterir. Belge commitleri dalın son kimliğin
 
 **055 tamamlandı · 22 Aralık 2026** · Yerel staging [8caf7bc](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/8caf7bc87951516dccd1ea1a166f904204d4687f) · [Son kabul](docs/son-kabul-055.md) geçti. 1.865 Vitest, 22 farklı Playwright, 12 panel ve 7 veritabanı kontrolü ile TypeScript ve iki derleme başarılı.
 
-**056 kısmen tamamlandı · 22 Aralık 2026** · [056 raporu](docs/yedek-056.md) · 51 tablo, 5.648 satır ve tek PDF doğrulandı. Dört geçiş yerel kopyada geri çevrildi. 043 ön kontrolü durdu.
+**056 tamamlandı · 22 Aralık 2026** · [Son kabul](docs/yedek-056.md) geçti. 51 tablo, 5.648 satır, PDF, 063 uyarlaması, 064 izinleri ve geri dönüş doğrulandı.
 
 **063 tamamlandı · 22 Aralık 2026** · [063 provası](docs/tekrar-korumasi-063.md) 056 kopyasında geçti. Ortak sınav koruması aynen kaldı. YKS geçişi yerel olarak doğrulandı. Otomatik yayın yapılmadı.
 
@@ -133,9 +133,9 @@ Bu tablo son doğrulama anını gösterir. Belge commitleri dalın son kimliğin
 
 **065 tamamlandı · 22 Aralık 2026** · [Taşınabilir kurtarma](docs/kurtarma-065.md) aynı cihazda kısıtlı süreçlerle geçti. 51 tablo, 5.648 satır ve tek PDF doğrulandı.
 
-**Önerilen sonraki görev 056** · ZIP ve ayrı anahtarın farklı harici ortamlarda saklandığını doğrula ve son kabulü yap. 057 için yayın onayı yok.
+**Önerilen sonraki görev 057** · Hedef uyumunu, yedek güncelliğini ve kalıcı geçişlerin geri dönüşünü değerlendir. Harici kopya alınmadan devam onaylandı. Cihaz kaybı riski sürüyor. Yayın onayı yok.
 
-**Yayın planı · 22 Aralık 2026** · 051 ve 052 tamamlandı. [054–058](TASKS.md) kapsamında eski dalların incelenmesi, son kabul, güncel yedek ve geçiş provası, onaylı yayın ve temizlik planlandı. 054 ve 055 tamamlandı, 056 açık, 057–058 bekliyor.
+**Yayın planı · 22 Aralık 2026** · 051 ve 052 tamamlandı. [054–058](TASKS.md) kapsamında eski dalların incelenmesi, son kabul, güncel yedek ve geçiş provası, onaylı yayın ve temizlik planlandı. 054–056 tamamlandı, 057–058 bekliyor.
 
 ## Oturum devri
 
