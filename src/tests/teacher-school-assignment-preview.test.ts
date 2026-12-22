@@ -47,14 +47,18 @@ describe('scoped class and resource homework contracts',()=>{
   expect(getAssignableTopicTests({...classTopics[0],tests:Array(MAX_ASSIGNMENT_TESTS+1).fill(twoTests[0])})).toHaveLength(MAX_ASSIGNMENT_TESTS+1);
   expect(getAssignableTopicTests({...classTopics[0],tests:[{...twoTests[0],remaining:0},{...twoTests[1],remaining:1}]})).toEqual([{...twoTests[1],remaining:1}]);
   expect(()=>parseAssignmentOptions({...options,tests:[],classTopics},H,target,null)).toThrow();
-  expect(()=>parseAssignmentOptions({...options,recipients:[options.recipients[0]],classTopics},H,student,'book')).toThrow();
+  expect(parseAssignmentOptions({...options,recipients:[options.recipients[0]],classTopics},H,student,'book').classTopics).toEqual(classTopics);
  });
- it('preserves the topic ID only on a full-class test assignment',()=>{
+ it('accepts a topic for a class or one authorized pupil and validates control dates',()=>{
   const payload={...input,topicId:'topic-1',taskType:'TEST_TARGET',startPage:null,endPage:null,
    testSelections:[{resourceTestId:key,expectedRevision:1}]};
   expect(parseAssignmentInput(payload)).toEqual(payload);
   expect(()=>parseAssignmentInput({...payload,selectionMode:'SELECTED'})).toThrow();
-  expect(()=>parseAssignmentInput({...payload,target:student,studentIds:['s1']})).toThrow();
+  const single={...payload,target:student,studentIds:['s1'],controlDate:'2027-01-03'};
+  expect(parseAssignmentInput(single).controlDate).toBe('2027-01-03');
+  expect(()=>parseAssignmentInput({...single,studentIds:['s2']})).toThrow();
+  expect(()=>parseAssignmentInput({...single,controlDate:'2026-12-30'})).toThrow();
+  expect(()=>parseAssignmentInput({...input,controlDate:'2027-01-03'})).toThrow();
   expect(()=>parseAssignmentInput({...input,topicId:'topic-1'})).toThrow();
  });
  it('only accepts simple tasks through class creation',()=>{

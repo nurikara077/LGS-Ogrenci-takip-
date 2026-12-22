@@ -1,4 +1,4 @@
--- 066. Use a disposable portal database. For high school set level to HIGH_SCHOOL and both grade values to 10.
+-- 067. Use a disposable portal database. For high school set level to HIGH_SCHOOL and both grade values to 10.
 DO $test$
 DECLARE
   org text := 'topic-homework-' || gen_random_uuid();
@@ -66,7 +66,7 @@ BEGIN
 
     input := jsonb_build_object(
       'target',target,'studentIds',jsonb_build_array(student),'requestId',gen_random_uuid(),'resourceId',book,
-      'taskType','TEST_TARGET','topicId',open_topic,'title',NULL,'taskDate',today,'dueDate',today+2,
+      'taskType','TEST_TARGET','topicId',open_topic,'title',NULL,'taskDate',today,'dueDate',today+2,'controlDate',today+3,
       'targetQuestions',NULL,'targetMinutes',NULL,'startPage',NULL,'endPage',NULL,'testSelections',
       jsonb_build_array(jsonb_build_object('resourceTestId',second_test,'expectedRevision',1),
         jsonb_build_object('resourceTestId',first_test,'expectedRevision',1))
@@ -99,7 +99,31 @@ BEGIN
     SET LOCAL ROLE service_role;
     list:=public.education_teacher_assignment_options(org,actor,level,jsonb_build_object('target',target,'resourceId',book))->'classTopics';
     IF NOT EXISTS (SELECT FROM jsonb_array_elements(list) t WHERE t->>'id'=open_topic AND t->>'assigned'='false' AND t#>>'{tests,2,remaining}'='2') THEN RAISE EXCEPTION 'New test unavailable'; END IF;
+    -- A new published test is available individually even after the class received the others.
+    target:=target||jsonb_build_object('recipientType','STUDENT','recipientId',student);
+    list:=public.education_teacher_assignment_options(org,actor,level,jsonb_build_object('target',target,'resourceId',book))->'classTopics';
+    IF NOT EXISTS (SELECT FROM jsonb_array_elements(list) t WHERE t->>'id'=open_topic AND t#>>'{tests,2,remaining}'='1' AND t#>>'{tests,0,remaining}'='0') THEN RAISE EXCEPTION 'Individual coverage'; END IF;
+    input:=input||jsonb_build_object('target',target,'requestId',gen_random_uuid(),'studentIds',jsonb_build_array(student),
+      'testSelections',jsonb_build_array(jsonb_build_object('resourceTestId',incoming_test,'expectedRevision',
+        (SELECT (t#>>'{tests,2,revision}')::int FROM jsonb_array_elements(list) t WHERE t->>'id'=open_topic))));
+    BEGIN
+      PERFORM public.education_teacher_assignment_create(org,actor,level,input||jsonb_build_object('controlDate',today));
+      RAISE EXCEPTION 'Early control accepted';
+    EXCEPTION WHEN SQLSTATE '22023' THEN NULL;
+    END;
+    result:=public.education_teacher_assignment_create(org,actor,level,input);
+    IF result->>'createdCount' IS DISTINCT FROM '1' THEN RAISE EXCEPTION 'Individual write'; END IF;
+    IF public.education_teacher_assignment_create(org,actor,level,input)->>'replayed' IS DISTINCT FROM 'true' THEN RAISE EXCEPTION 'Individual replay'; END IF;
+    BEGIN
+      PERFORM public.education_teacher_assignment_create(org,actor,level,input||jsonb_build_object('requestId',gen_random_uuid()));
+      RAISE EXCEPTION 'Individual duplicate';
+    EXCEPTION WHEN SQLSTATE 'PT409' THEN NULL;
+    END;
+    target:=target||jsonb_build_object('recipientType','CLASS','recipientId',class);
+    result:=public.education_teacher_assignment_create(org,actor,level,input||jsonb_build_object('target',target,'requestId',gen_random_uuid(),'studentIds',jsonb_build_array(student,student||'2')));
+    IF result->>'createdCount' IS DISTINCT FROM '1' OR result#>>'{taskRefs,0,studentId}' IS DISTINCT FROM student||'2' THEN RAISE EXCEPTION 'Class duplicate'; END IF;
     RESET ROLE;
+    IF (SELECT count(*) FROM public.tasks WHERE organization_id=org AND control_date=today+3)<>5 THEN RAISE EXCEPTION 'Control day missing'; END IF;
     RAISE SQLSTATE 'ZX001';
   EXCEPTION WHEN SQLSTATE 'ZX001' THEN NULL;
   END;

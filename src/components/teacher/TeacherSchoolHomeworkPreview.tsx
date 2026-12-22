@@ -122,16 +122,14 @@ export function TeacherSchoolHomeworkPreview({level,onBusy,initialView='ALL'}:{i
   return <section className="space-y-4" aria-label="Ödevlerim" aria-busy={busy||(!snapshot&&!failed)}>
     <div className="flex flex-wrap items-center justify-between gap-3">
       <div><h2 className="text-xl font-bold text-slate-900">{advancedOpen||formOpen||packageOpen?'Ödev ver':'Ödevlerim'}</h2><p className="text-sm text-slate-500">{SCHOOL_LEVEL_LABELS[level]}</p></div>
-      <div className="flex flex-wrap gap-2">
-        <button type="button" disabled={busy} onClick={refresh} className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm inline-flex items-center gap-2"><RefreshCw className="h-4 w-4"/> Yenile</button>
-        <button type="button" disabled={busy||!snapshot?.targets.length} onClick={()=>{setManagementId(null);setAdvancedOpen(false);setPackageOpen(false);setFormOpen(v=>!v);}} className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white inline-flex items-center gap-2 disabled:opacity-50"><Plus className="h-4 w-4"/> Bireysel ödev</button>
-        <button type="button" disabled={busy||!snapshot} onClick={()=>{setManagementId(null);setFormOpen(false);setPackageOpen(false);setAdvancedOpen(v=>!v);}} className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">Kitap / test / sınıf</button>
-        <button type="button" disabled={busy||!snapshot} onClick={()=>{setManagementId(null);setFormOpen(false);setAdvancedOpen(false);setPackageOpen(v=>!v);}} className="rounded-lg bg-blue-900 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">Ödev paketi</button>
-      </div>
+      {!advancedOpen&&!formOpen&&!packageOpen&&<div className="flex flex-wrap gap-2">
+        <button type="button" disabled={busy} onClick={refresh} className="rounded-lg border bg-white px-3 py-2 text-sm inline-flex items-center gap-2"><RefreshCw className="h-4 w-4"/> Yenile</button>
+        <button type="button" disabled={busy} onClick={()=>{setManagementId(null);setNotice(null);setAdvancedOpen(true);}} className="rounded-lg bg-blue-900 px-4 py-2 text-sm text-white inline-flex items-center gap-2"><Plus className="h-4 w-4"/> Ödev ver</button>
+      </div>}
     </div>
     {notice&&<p role={notice.error?'alert':'status'} className={`rounded-lg border p-3 text-sm ${notice.error?'border-amber-200 bg-amber-50 text-amber-900':'border-emerald-200 bg-emerald-50 text-emerald-800'}`}>{notice.text}</p>}
-    {packageOpen&&<TeacherHomeworkPackageForm level={level} post={post} onBusy={advancedBusy} onClose={()=>setPackageOpen(false)} onSaved={(students,parts)=>{setPackageOpen(false);setFilter('ALL');setNotice({error:false,text:`${students} öğrenciye ${parts} parçalı ödev paketi verildi.`});refresh();}}/>}
-    {advancedOpen&&<TeacherSchoolAssignmentForm level={level} post={post} onBusy={advancedBusy} onClose={()=>setAdvancedOpen(false)} onSaved={count=>{setAdvancedOpen(false);setFilter('ALL');setNotice({error:false,text:`${count} öğrenciye ödev verildi.`});refresh();}}/>}
+    {packageOpen&&<TeacherHomeworkPackageForm level={level} post={post} onBusy={advancedBusy} onClose={()=>{setPackageOpen(false);setAdvancedOpen(true);}} onSaved={(students,parts)=>{setPackageOpen(false);setFilter('ALL');setNotice({error:false,text:`${students} öğrenciye ${parts} parçalı ödev paketi verildi.`});refresh();}}/>}
+    {advancedOpen&&<TeacherSchoolAssignmentForm level={level} onIndividual={()=>{setAdvancedOpen(false);setFormOpen(true);}} onPackage={()=>{setAdvancedOpen(false);setPackageOpen(true);}} post={post} onBusy={advancedBusy} onClose={()=>setAdvancedOpen(false)} onSaved={count=>{setAdvancedOpen(false);setFilter('ALL');setNotice({error:false,text:`${count} öğrenciye ödev verildi.`});refresh();}}/>}
     {managementId&&<TeacherSchoolHomeworkManagement key={managementId} level={level} taskId={managementId} post={post}
       onBusy={advancedBusy} onClose={()=>setManagementId(null)} onSaved={(count,operation)=>{setManagementId(null);setNotice({error:false,text:`${count} ödev kaydı ${operation==='DELETE'?'silindi':'güncellendi'}.`});refresh();}}/>}
     {failed?<p role="alert" className="rounded-xl border border-amber-200 bg-white p-5">Kademe ödevleri doğrulanamadı. Yenileyin; önceki kayıtlar gösterilmiyor.</p>:!snapshot?
@@ -149,7 +147,7 @@ export function TeacherSchoolHomeworkPreview({level,onBusy,initialView='ALL'}:{i
       </section>}
       {formOpen&&<form onSubmit={e=>{e.preventDefault();submit();}} className="rounded-xl border border-slate-200 bg-white p-5 space-y-3">
         <h3 className="font-bold text-slate-900">Bireysel ödev ver</h3>
-        <p className="text-xs text-slate-600">Bu önizlemede kaynak gerektirmeyen bireysel ödevler verilebilir.</p>
+        <p className="text-xs text-slate-600">Kitap gerektirmeyen bireysel ödevler için kullanın.</p>
         <label className="block text-sm font-medium">Öğrenci ve ders<select required value={target} onChange={e=>setTarget(e.target.value)} disabled={busy} className="mt-1 block w-full rounded-lg border border-slate-300 p-2">
           <option value="">Seçiniz</option>{snapshot.targets.map(t=><option key={choiceKey(t)} value={choiceKey(t)}>{t.studentName} · {t.subjectName}</option>)}
         </select></label>
@@ -163,7 +161,7 @@ export function TeacherSchoolHomeworkPreview({level,onBusy,initialView='ALL'}:{i
           <label className="text-sm font-medium">Başlangıç<input required type="date" value={startDate} disabled={busy} onChange={e=>{setStartDate(e.target.value);if(e.target.value>dueDate)setDueDate(e.target.value);}} className="mt-1 block w-full rounded-lg border border-slate-300 p-2"/></label>
           <label className="text-sm font-medium">Son tarih<input required type="date" min={startDate} value={dueDate} disabled={busy} onChange={e=>setDueDate(e.target.value)} className="mt-1 block w-full rounded-lg border border-slate-300 p-2"/></label>
         </div>
-        <div className="flex gap-2 justify-end"><button type="button" disabled={busy} onClick={()=>setFormOpen(false)} className="rounded-lg border border-slate-300 px-4 py-2 text-sm">Vazgeç</button><button type="submit" disabled={busy||!snapshot.targets.some(t=>choiceKey(t)===target)} className="rounded-lg bg-blue-900 px-4 py-2 text-sm text-white disabled:opacity-50">{busy?'Kaydediliyor…':'Ödevi kaydet'}</button></div>
+        <div className="flex gap-2 justify-end"><button type="button" disabled={busy} onClick={()=>{setFormOpen(false);setAdvancedOpen(true);}} className="rounded-lg border border-slate-300 px-4 py-2 text-sm">Vazgeç</button><button type="submit" disabled={busy||!snapshot.targets.some(t=>choiceKey(t)===target)} className="rounded-lg bg-blue-900 px-4 py-2 text-sm text-white disabled:opacity-50">{busy?'Kaydediliyor…':'Ödevi kaydet'}</button></div>
       </form>}
       {!advancedOpen&&!packageOpen&&!formOpen&&<section className="rounded-xl border border-slate-200 bg-white p-4">
         <div className="flex flex-wrap gap-2 items-center">

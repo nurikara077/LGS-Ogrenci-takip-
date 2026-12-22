@@ -2,6 +2,10 @@
 
 Yeni kayıtları en üste ekle. Tarihi, görev numarasını, ortamı, kullanıcıya etkisini, doğrulamayı ve varsa bilinen commit bağlantısını yaz. Dağıtımı ayrıca doğruladıysan yayın durumunu kaydet.
 
+## 22 Aralık 2026 – 067 · Ortak ödev formu
+
+Staging üzerinde sınıf ve bireysel öğrenci aynı konu ve test ekranını kullanır. Öğrencinin önceki sınıf ödevleri de dikkate alınır. Tamamı verilmiş konular ve verilmiş testler kilitlenir. Kontrol günü teslim tarihinden önce olamaz. 31 hedefli test, TypeScript kontrolü ve iki sentetik Chrome senaryosu geçti. Canlı değişmedi.
+
 ## 22 Aralık 2026 – 066 · Öğrenci bazında test seçimi
 
 Yalnızca staging. Öğretmen ödev oluştururken geçmiş ve özet kutuları gizlenir. Kitap ve konu seçiminden sonra tüm yayımlanmış testler listelenir. Herkese verilmiş testler kilitlenir. Seçilen test ve soru toplamı ile test başına alıcı sayısı gösterilir. Sonradan gelen öğrenci veya yayımlanan yeni test konuyu yeniden açabilir. 31 Vitest kontrolü ve yerel Chrome form denemesi geçti.

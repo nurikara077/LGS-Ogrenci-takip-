@@ -137,6 +137,8 @@ Bu tablo son doğrulama anını gösterir. Belge commitleri dalın son kimliğin
 
 **066 · Test ortamı** · 057 sonrasında staging dalında sınıf ödevi değişti. Testler tek tek seçilebilir. Her öğrenci yalnızca eksik testleri alır. Yeni ödev formundayken geçmiş gizlenir. Canlı 11e5561 sürümünde kaldı. [Veritabanı kaydı](DATABASE_CHANGES.md) incelenmeden yalnız arayüzü yayımlama.
 
+**067 · Test ortamı** · Ödev ver ekranı sınıf veya öğrenci seçimiyle başlar. Kitap, konu ve test seçiminden sonra başlangıç, teslim ve kontrol günü belirlenir. Kitapsız ödevler, sayfa aralığı ve paketler Diğer ödev seçenekleri altında. 066 ve 067 henüz canlıda yok. Yayın öncesinde iki geçişi de sırayla değerlendir.
+
 **Önerilen sonraki görev 058** · 054 envanterinden yalnızca açıkça onaylanan temizliği yap.
 
 **Yayın planı · 22 Aralık 2026** · 051 ve 052 tamamlandı. [054–058](TASKS.md) kapsamında eski dalların incelenmesi, son kabul, güncel yedek ve geçiş provası, onaylı yayın ve temizlik planlandı. 054–057 tamamlandı, 058 bekliyor.

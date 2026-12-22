@@ -135,4 +135,6 @@ Aşağıdaki maddeler mevcut işlevlerde eksik kontrolü içindir. Önce geçerl
 
 - [x] **066** · 22 Aralık 2026 · Sınıf ödevinde test seçimi, soru toplamı ve öğrenci bazlı tekrar kontrolü test ortamında doğrulandı. Canlıya uygulanmadı.
 
+- [x] **067** · 22 Aralık 2026 · Sınıf ve bireysel öğrenci için kitap, konu, test ve tarih seçimi birleştirildi. İki kademede yalnızca test ortamında doğrulandı.
+
 Yeni işlere sıradaki boş numarayı ver. Tamamlanan görevleri yeniden numaralandırma.
