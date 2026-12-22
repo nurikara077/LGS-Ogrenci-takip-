@@ -4,6 +4,9 @@ Son değerlendirme 22 Aralık 2026. Bir konuyu kapatırken tarihi, ortamı, kan�
 
 | Konu | Son gözlem | Kapanış ölçütü | Görev |
 | --- | --- | --- | --- |
+| API testleri | [055](docs/son-kabul-055.md) · İki eksik Supabase taklidi, 17 hata. | Yetki beklentilerini değiştirmeden 18 testi doğrula. | 060 |
+| Plan ve rapor testleri | İki kaynak beklentisi ve üç T08 başlık kontrolü güncel kodla uyuşmuyor. | Plan dağılımını ve role göre başlığı doğrula. | 061 |
+| Ödev sayfa kilitleri | T14 sentetik Supabase modunda üç boyutta da 5 yerine 4 sınıf isteği görüldü. | Kilitler ve bekleyen yanıtların güvenliğini ayrı doğrula. | 062 |
 | Eski öğrenci paneli yönlendirme testi · Kapandı | 22 Aralık 2026 · [054 bulgusu](docs/dal-incelemesi-054.md) 83727c0 üzerinde tekrarlandı. Test artık panel hazır olunca çıktıyı okuyor. | [Yönlendirme, menü ve stil beklentileri ile 107 hedefli kontrol geçti](CHANGELOG.md). | 059 |
 | Ödev işlevleri · Kurulum düzeltildi | 22 Aralık 2026 · [050 bulgusu](docs/yetki-incelemesi-050.md) 053 ile kapandı. Üretilen pakette üç çağrı geçti. Test projesindeki altı imza doğru. | [İzin kontrolü](CHANGELOG.md) yeni kurulumlarda çalışır. Mevcut canlı izinler ayrı onayla doğrulanmalı. | 050, 053 |
 | Açılış maliyeti · Kapandı | 21 Aralık 2026 · 14daaa5 ile logo 51.248 bayta indi. Yönetici açılışı 5 → 4 API isteği. | [Üç panelin karşılaştırması ve kademe kontrolleri](docs/performans-046.md) geçti. İlk modül açılışında ek indirme olabilir. | 046 |

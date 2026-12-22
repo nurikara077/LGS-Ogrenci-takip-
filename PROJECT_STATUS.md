@@ -5,7 +5,7 @@
 | Ortam | Yayın kaynağı | Son doğrulama |
 | --- | --- | --- |
 | [Canlı](https://lgs-ogrenci-takip.vercel.app) | `main` | `8fc74e7` · Ana sayfa ve iki sağlık uç noktası HTTP 200 |
-| [Test](https://lgs-ogrenci-takip-staging.vercel.app) | `staging` | [be6528b](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/be6528b2b5f80fd0588d1d35c750f7d3bd4351fa) · 22 Aralık 2026 · 032 doğrulandı. Ana sayfa ve iki sağlık kontrolü HTTP 200. |
+| [Test](https://lgs-ogrenci-takip-staging.vercel.app) | `staging` | [8c9e084](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/8c9e08456f2443a8dd3e85fef7fb7610156d3aa0) · 22 Aralık 2026 · Ana sayfa ve iki sağlık kontrolü HTTP 200. 055 açık. |
 
 Bu tablo son doğrulama anını gösterir. Belge commitleri dalın son kimliğini değiştirebilir. Yeni oturumda GitHub dalını ve yayındaki sürümü ayrı kontrol et. Test ve canlı veritabanları ayrıdır.
 
@@ -115,9 +115,11 @@ Bu tablo son doğrulama anını gösterir. Belge commitleri dalın son kimliğin
 
 **059 · 22 Aralık 2026** · [Öğrenci paneli yönlendirme testi](src/tests/student-dashboard-app-routing.test.tsx) düzeltildi. 054 kapsamındaki 107 test geçti. Uygulama davranışı değişmedi.
 
-**Önerilen sonraki görev 055** · Tüm testleri ve derlemeyi çalıştır. Üç panelin iki kademedeki kabulünde #73, #91 ve kaynak aramasıyla ilgili açık noktaları değerlendir. [052 yayın kararı](docs/yayin-karari-052.md) beklemede.
+**055 · 22 Aralık 2026** · [Son kabul açık](docs/son-kabul-055.md). Derleme, TypeScript, 12 temel panel akışı ve yedi yerel veritabanı betiği geçti. 19 Vitest hatası ile T08 ve T14 sorunları açık.
 
-**Yayın planı · 22 Aralık 2026** · 051 ve 052 tamamlandı. [054–058](TASKS.md) kapsamında eski dalların incelenmesi, son kabul, güncel yedek ve geçiş provası, onaylı yayın ve temizlik planlandı. 054 tamamlandı. 055–058 bekliyor.
+**Önerilen sonraki görev 060** · API testlerini doğrula. Ardından 061 ve 062 sonrasında 055’i tekrarla. [052 yayın kararı](docs/yayin-karari-052.md) beklemede.
+
+**Yayın planı · 22 Aralık 2026** · 051 ve 052 tamamlandı. [054–058](TASKS.md) kapsamında eski dalların incelenmesi, son kabul, güncel yedek ve geçiş provası, onaylı yayın ve temizlik planlandı. 054 tamamlandı. 055 açık, 056–058 bekliyor.
 
 ## Oturum devri
 

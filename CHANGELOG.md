@@ -2,6 +2,10 @@
 
 Yeni kayıtları en üste ekle. Tarihi, görev numarasını, ortamı, kullanıcıya etkisini, doğrulamayı ve varsa bilinen commit bağlantısını yaz. Dağıtımı ayrıca doğruladıysan yayın durumunu kaydet.
 
+## 22 Aralık 2026 – 055 · Son kabul açık
+
+[8c9e084 kontrol raporu](docs/son-kabul-055.md) kaydedildi. Vitest 1.845/1.864. Playwright yerel modunda 16 geçti, 3 başarısız, 3 atlandı. Sağlayıcı modunda atlanan üçü geçti, üç sayfa kilidi senaryosu başarısız oldu. 060–062 açıldı. Yalnızca belgeler değişti. Canlıya erişilmedi.
+
 ## 22 Aralık 2026 – 059 · Öğrenci paneli yönlendirme testi
 
 Staging 83727c0 üzerinde [yönlendirme testinde](src/tests/student-dashboard-app-routing.test.tsx) beş kontrolden biri yalnız yükleme metnini gördü. React prerender ile yükleme tamamlandıktan sonra çıktı okunuyor. Mevcut yönlendirme, menü, kart sayısı ve CSS beklentileri korundu. Yerel sentetik testte 5/5 ve 054 kapsamındaki 12 dosyada 107/107 geçti. TypeScript denetimi geçti. Tam paket 055 kapsamında. Uygulama, veritabanı ve yayın ayarları değişmedi. Canlıya erişilmedi.
