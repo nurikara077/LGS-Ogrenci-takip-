@@ -125,9 +125,11 @@ Bu tablo son doğrulama anını gösterir. Belge commitleri dalın son kimliğin
 
 **055 tamamlandı · 22 Aralık 2026** · Yerel staging [8caf7bc](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/8caf7bc87951516dccd1ea1a166f904204d4687f) · [Son kabul](docs/son-kabul-055.md) geçti. 1.865 Vitest, 22 farklı Playwright, 12 panel ve 7 veritabanı kontrolü ile TypeScript ve iki derleme başarılı.
 
-**Önerilen sonraki görev 056** · Canlı yedekleme için açık onay alındığında güncel yedek ve yalıtılmış geri yükleme provası. [052 yayın kararı](docs/yayin-karari-052.md) beklemede.
+**056 kısmen tamamlandı · 22 Aralık 2026** · [056 raporu](docs/yedek-056.md) · 51 tablo, 5.648 satır ve tek PDF doğrulandı. Dört geçiş yerel kopyada geri çevrildi. 043 ön kontrolü durdu.
 
-**Yayın planı · 22 Aralık 2026** · 051 ve 052 tamamlandı. [054–058](TASKS.md) kapsamında eski dalların incelenmesi, son kabul, güncel yedek ve geçiş provası, onaylı yayın ve temizlik planlandı. 054 ve 055 tamamlandı, 056–058 bekliyor.
+**Sonraki adım** · 056 kapsamında hedefe uygun 043 provasını, üç iç öğretmen işlevinin izin değerlendirmesini ve bağımsız anahtar doğrulamasını tamamla. 057 yayın onayı yok.
+
+**Yayın planı · 22 Aralık 2026** · 051 ve 052 tamamlandı. [054–058](TASKS.md) kapsamında eski dalların incelenmesi, son kabul, güncel yedek ve geçiş provası, onaylı yayın ve temizlik planlandı. 054 ve 055 tamamlandı, 056 açık, 057–058 bekliyor.
 
 ## Oturum devri
 

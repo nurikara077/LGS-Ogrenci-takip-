@@ -2,6 +2,10 @@
 
 Yeni kayıtları en üste ekle. Tarihi, görev numarasını, ortamı, kullanıcıya etkisini, doğrulamayı ve varsa bilinen commit bağlantısını yaz. Dağıtımı ayrıca doğruladıysan yayın durumunu kaydet.
 
+## 22 Aralık 2026 – 056 · Canlıdan salt okunur yedek ve yerel prova
+
+[056 raporu](docs/yedek-056.md) · da64e1d üzerinde 51 tablo, 5.648 satır ve aynı sürümden doğrulanan tek PDF yedeklendi. 028, 034, 035 ve 036 yerel ortamda uygulandı ve geri çevrildi. 043 hedef şemasında durduruldu. YKS özetleri ayrı sentetik provada kurtarıldı. İzin ve bağımsız kurtarma konuları açık. Canlıda değişiklik yok.
+
 ## 22 Aralık 2026 – 055 · Son kabul geçti
 
 - Yerel staging [8caf7bc](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/8caf7bc87951516dccd1ea1a166f904204d4687f) · [Son kabul](docs/son-kabul-055.md) tamamlandı. 1.865/1.865 Vitest, 22 farklı Playwright, 12 panel senaryosu ve 7 PGlite betiği geçti. TypeScript ve iki derleme başarılı. İlk turdaki iki zaman aşımı tekrarlanmadı. Paket boyutu uyarısı sürüyor.
