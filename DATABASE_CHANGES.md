@@ -2,6 +2,10 @@
 
 Test ve canlı Supabase projelerini ayrı izle. Her kayıt için tarih, ortam, geçiş adı, ilgili dosya, uygulama sonucu, veri kontrolü ve geri dönüş koşullarını yaz. Hazırlanmış SQL ile uygulanmış işlemi ayır. Gizli değerleri ve satır içeriklerini kaydetme.
 
+## 22 Aralık 2026 – 064 · Öğretmen ve veritabanı izinleri
+
+[064 izin provası](docs/izin-provasi-064.md) · bdede81 tabanında yalnızca bellek içi kopyada 3 iç öğretmen imzasına sunucu erişimi verildi. 152 istemci izni kaldırıldı. Üç tabloda RLS, beş işlevde arama yolu ve olay tetikleyicisi sınandı. 51 tablo ve 5.648 satır değişmedi. 194 test geçti. Uzak erişim ve otomatik geçiş yok.
+
 ## 22 Aralık 2026 – 063 · Yalıtılmış mükerrer sınav kontrolü
 
 [063 provası](docs/tekrar-korumasi-063.md) · 7d897db tabanında 056 yedeği bellekte geri yüklendi. 028, 034, 035, 036 ve 063 uygulama ve geri dönüşünde 51 tablonun 5.648 satırı eşleşti. Ortak sınav ve üç YKS türünde tekrar koruması doğrulandı. 85 test geçti. Uzak SQL ve otomatik geçiş yok.

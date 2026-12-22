@@ -129,7 +129,9 @@ Bu tablo son doğrulama anını gösterir. Belge commitleri dalın son kimliğin
 
 **063 tamamlandı · 22 Aralık 2026** · [063 provası](docs/tekrar-korumasi-063.md) 056 kopyasında geçti. Ortak sınav koruması aynen kaldı. YKS geçişi yerel olarak doğrulandı. Otomatik yayın yapılmadı.
 
-**Önerilen sonraki görev 064** · Öğretmen ve istemci izinlerini yalıtılmış ortamda değerlendir. Bağımsız anahtar doğrulaması da 056 kapsamında açık. 057 için yayın onayı yok.
+**064 tamamlandı · 22 Aralık 2026** · [064 izin provası](docs/izin-provasi-064.md) 056 kopyasında tek başına ve 063 ile geçti. Uzak ortamlara uygulanmadı.
+
+**Önerilen sonraki görev 065** · Bağımsız anahtar erişimi ve yalıtılmış kurtarmayı doğrula. 056 açık. 057 için yayın onayı yok.
 
 **Yayın planı · 22 Aralık 2026** · 051 ve 052 tamamlandı. [054–058](TASKS.md) kapsamında eski dalların incelenmesi, son kabul, güncel yedek ve geçiş provası, onaylı yayın ve temizlik planlandı. 054 ve 055 tamamlandı, 056 açık, 057–058 bekliyor.
 
