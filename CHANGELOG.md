@@ -2,6 +2,10 @@
 
 Yeni kayıtları en üste ekle. Tarihi, görev numarasını, ortamı, kullanıcıya etkisini, doğrulamayı ve varsa bilinen commit bağlantısını yaz. Dağıtımı ayrıca doğruladıysan yayın durumunu kaydet.
 
+## 22 Aralık 2026 – 065 · Taşınabilir kurtarma
+
+[Yerel prova](docs/kurtarma-065.md) · 056 yedeği için Windows profiline bağlı olmayan şifreli paket ve ayrı anahtar hazırlandı. İki Node sürümü ve Windows başlatıcısı geçti. Harici kopyalar bekliyor. Uygulama değişmedi.
+
 ## 22 Aralık 2026 – 064 · Öğretmen ve veritabanı izinleri
 
 [064 izin provası](docs/izin-provasi-064.md) · bdede81 tabanında yalnızca bellek içi kopyada 3 iç öğretmen imzasına sunucu erişimi verildi. 152 istemci izni kaldırıldı. Üç tabloda RLS, beş işlevde arama yolu ve olay tetikleyicisi sınandı. 51 tablo ve 5.648 satır değişmedi. 194 test geçti. Uzak erişim ve otomatik geçiş yok.

@@ -116,7 +116,7 @@ Aşağıdaki maddeler mevcut işlevlerde eksik kontrolü içindir. Önce geçerl
   - 22 Aralık 2026 · [8c9e084 sonuçları](docs/son-kabul-055.md) · İlk turdaki bulgular 060–062 ile kapandı.
   - 22 Aralık 2026 · [8caf7bc](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/8caf7bc87951516dccd1ea1a166f904204d4687f) · [Son kabul](docs/son-kabul-055.md) geçti. 1.865 Vitest, 22 farklı Playwright senaryosu, 12 panel kontrolü, 7 PGlite betiği, TypeScript ve iki derleme başarılı.
 - [ ] **056** · 051’deki kurtarma kanıtlarını değerlendir. Kullanıcının canlı yedekleme onayıyla veritabanı ve yüklenen dosyaların güncel yedeğini al. Geri yüklemeyi ve bekleyen geçişleri yalıtılmış ortamda prova et. Kayıt sayılarını, YKS özetlerini, dosya bütünlüğünü ve geri dönüş planını doğrula. Canlıda değişiklik yapma.
-  - 22 Aralık 2026 · [056 raporu](docs/yedek-056.md) · Şifreli yedek ve dört geçişin ters provası geçti. [063 provası](docs/tekrar-korumasi-063.md) geçti. [064 izin provası](docs/izin-provasi-064.md) geçti. Bağımsız kurtarma açık.
+  - 22 Aralık 2026 · [056 raporu](docs/yedek-056.md) · Şifreli yedek ve dört geçişin ters provası geçti. [063 provası](docs/tekrar-korumasi-063.md) geçti. [064 izin provası](docs/izin-provasi-064.md) geçti. 065 geçti. Harici kopyaların doğrulanması ve son kabul bekliyor.
 - [ ] **057** · 043 hedef uyumunu, izinleri ve geri dönüş hazırlığını doğrula. Açık yayın onayından sonra [yayın prosedürünü](DEPLOYMENT.md) izle. Onaylı staging sürümünü main’e aktar, gerekli veritabanı geçişlerini uygula. Vercel sürümünü, dal içeriklerini, üç paneli ve kayıt bütünlüğünü doğrula. Kalan farkları raporla.
 - [ ] **058** · 054 envanterine göre yalnızca onaylanan dalları, kullanılmayan kodu ve bağımlılıkları temizle. Kod değişikliklerini önce staging’de test et. Son dal farklarını, açık işleri ve doğrulama sonuçlarını proje hafızasına kaydet. Yeni canlı yayın için ayrıca onay al.
 
@@ -129,5 +129,7 @@ Aşağıdaki maddeler mevcut işlevlerde eksik kontrolü içindir. Önce geçerl
 - [x] **063** · 22 Aralık 2026 · 056 şemasında ortak sınav koruması korunarak YKS tekrar kontrolü ve geri dönüş sınandı. [063 provası](docs/tekrar-korumasi-063.md) geçti.
 
 - [x] **064** · 22 Aralık 2026 · [064 izin provası](docs/izin-provasi-064.md) yalıtılmış kopyada geçti. 6 öğretmen imzası, 152 istemci izni, RLS ve geri alma doğrulandı.
+
+- [x] **065** · 22 Aralık 2026 · [Taşınabilir kurtarma](docs/kurtarma-065.md) ayrı anahtarla, eski profile erişmeden iki Node sürümünde geçti.
 
 Yeni işlere sıradaki boş numarayı ver. Tamamlanan görevleri yeniden numaralandırma.

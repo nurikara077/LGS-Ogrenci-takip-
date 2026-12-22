@@ -2,6 +2,10 @@
 
 Test ve canlı Supabase projelerini ayrı izle. Her kayıt için tarih, ortam, geçiş adı, ilgili dosya, uygulama sonucu, veri kontrolü ve geri dönüş koşullarını yaz. Hazırlanmış SQL ile uygulanmış işlemi ayır. Gizli değerleri ve satır içeriklerini kaydetme.
 
+## 22 Aralık 2026 – 065 · Taşınabilir kurtarma
+
+[Yerel prova](docs/kurtarma-065.md) · SQL geçişi yok. Bellekteki iki kurtarmada 51 tablo, 5.648 satır ve PDF doğrulandı. Özgün 056 yedeği korundu. Uzak veritabanlarına bağlanılmadı. Geri alma gerekmiyor.
+
 ## 22 Aralık 2026 – 064 · Öğretmen ve veritabanı izinleri
 
 [064 izin provası](docs/izin-provasi-064.md) · bdede81 tabanında yalnızca bellek içi kopyada 3 iç öğretmen imzasına sunucu erişimi verildi. 152 istemci izni kaldırıldı. Üç tabloda RLS, beş işlevde arama yolu ve olay tetikleyicisi sınandı. 51 tablo ve 5.648 satır değişmedi. 194 test geçti. Uzak erişim ve otomatik geçiş yok.
