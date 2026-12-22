@@ -2,6 +2,10 @@
 
 Test ve canlı Supabase projelerini ayrı izle. Her kayıt için tarih, ortam, geçiş adı, ilgili dosya, uygulama sonucu, veri kontrolü ve geri dönüş koşullarını yaz. Hazırlanmış SQL ile uygulanmış işlemi ayır. Gizli değerleri ve satır içeriklerini kaydetme.
 
+## 22 Aralık 2026 – 066 · Öğrenci bazında test seçimi
+
+Test Supabase üzerinde [066 geçişi](supabase/migrations/20261222200215_student_test_coverage.sql) 20261222200609_student_test_coverage olarak uygulandı. Önce 028 gereklidir. İki mevcut işlev ve bir özel yardımcı değişik öğrenci gruplarına yalnızca eksik testleri atar. Silinmiş veya pasif test bağlantıları ve sınıfa katılım öncesi değerlendirmeler kapsam dışıdır. [Senaryo](tests/sql/teacher-school-access/class-topic-homework.sql) yalıtılmış kopyada ve testte geri alınan işlemlerle doğrulandı. İki kademede kısmi seçim, tekrar, farklı öğrenci geçmişleri ve yeni test geçti. 50 tablodaki 1.972 satırın özetleri değişmedi. Canlıya uygulanmadı. Geri dönüşte yeni atamaları koru. Önceki uygulamaya dönüp 028 dosyasındaki katalog ve oluşturma işlevlerini CREATE OR REPLACE ile geri yükle. Yardımcıyı ancak bağımlılık kalmadığında kaldır.
+
 ## 22 Aralık 2026 – 057 · Canlı yayın
 
 [057 raporu](docs/yayin-057.md) · Canlı 20261222195038_tarhan_portal_release_057 içinde 028, 034, 035, 036, 063 ve 064 uygulandı. 5.648 eski satır korundu. Test veritabanı değişmedi. Yeni YKS özetleri korunmadan geri alma. Eski dosyaları tekrarlama.

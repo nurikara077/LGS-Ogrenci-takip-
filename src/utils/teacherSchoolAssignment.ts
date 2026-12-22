@@ -3,7 +3,7 @@ import type {SchoolLevel} from './schoolLevelScope.js';
 export type AssignmentTarget={recipientType:'STUDENT'|'CLASS';recipientId:string;teacherId:string;subjectId:string};
 export type AssignmentChoice=AssignmentTarget&{name:string;subjectName:string};
 export type AssignmentBook={id:string;name:string;startPage:number|null;endPage:number|null};
-export type AssignmentTest={id:string;topicName:string;number:number;questions:number;revision:number};
+export type AssignmentTest={id:string;topicName:string;number:number;questions:number;remaining?:number;revision:number};
 export type AssignmentTopic={id:string;name:string;startPage:number;endPage:number};
 export type ClassAssignmentTopic={id:string;name:string;unitName:string|null;assigned:boolean;tests:AssignmentTest[]};
 export type AssignmentOptions={educationLevel:SchoolLevel;recipients:{id:string;name:string}[];books:AssignmentBook[];tests:AssignmentTest[];topics?:AssignmentTopic[];classTopics?:ClassAssignmentTopic[]};
@@ -26,10 +26,11 @@ function array<T>(v:unknown,max:number,parse:(item:unknown)=>T,id:(t:T)=>string)
  if(!Array.isArray(v)||v.length>max)return fail();const result=v.map(parse);if(new Set(result.map(id)).size!==result.length)return fail();return result;
 }
 function parseTests(value:unknown):AssignmentTest[]{
- return array(value,2000,x=>{const t=object(x);return {id:uuid(t.id),topicName:str(t.topicName),number:int(t.number),questions:int(t.questions),revision:int(t.revision)};},t=>t.id);
+ return array(value,2000,x=>{const t=object(x);return {id:uuid(t.id),topicName:str(t.topicName),number:int(t.number),questions:int(t.questions),...(t.remaining===undefined?{}:{remaining:t.remaining===0?0:int(t.remaining)}),revision:int(t.revision)};},t=>t.id);
 }
 export function getAssignableTopicTests(topic:ClassAssignmentTopic|undefined):AssignmentTest[]{
- return topic&&!topic.assigned&&topic.tests.length<=MAX_ASSIGNMENT_TESTS?topic.tests:[];
+ if(!topic||topic.assigned)return [];
+ return topic.tests.filter(t=>t.remaining!==0);
 }
 export function assignmentTargetKey(t:AssignmentTarget){return JSON.stringify([t.recipientType,t.recipientId,t.teacherId,t.subjectId]);}
 export function parseAssignmentTarget(v:unknown):AssignmentTarget{
@@ -81,6 +82,6 @@ export function parseAssignmentInput(v:unknown):AssignmentInput{
  return {target,studentIds,...(Object.hasOwn(r,'selectionMode')?{selectionMode:r.selectionMode as 'ALL'|'SELECTED'}:{}),requestId:uuid(r.requestId),resourceId,taskType:kind as AssignmentKind,title,taskDate,dueDate,targetQuestions,targetMinutes,startPage,endPage,testSelections,...(topicId===undefined?{}:{topicId})};
 }
 export function parseAssignmentResult(v:unknown,level:SchoolLevel,input:AssignmentInput){
- const r=object(v);if(r.educationLevel!==level||r.requestId!==input.requestId||r.studentCount!==input.studentIds.length||r.createdCount!==input.studentIds.length||typeof r.replayed!=='boolean')return fail();
- return {educationLevel:level,requestId:input.requestId,studentCount:input.studentIds.length,createdCount:input.studentIds.length,replayed:r.replayed};
+ const r=object(v);if(r.educationLevel!==level||r.requestId!==input.requestId||r.createdCount!==r.studentCount||int(r.studentCount)>input.studentIds.length||(!input.topicId&&r.studentCount!==input.studentIds.length)||typeof r.replayed!=='boolean')return fail();
+ return {educationLevel:level,requestId:input.requestId,studentCount:int(r.studentCount),createdCount:int(r.createdCount),replayed:r.replayed};
 }

@@ -121,8 +121,8 @@ export function TeacherSchoolHomeworkPreview({level,onBusy,initialView='ALL'}:{i
   });
   return <section className="space-y-4" aria-label="Ödevlerim" aria-busy={busy||(!snapshot&&!failed)}>
     <div className="flex flex-wrap items-center justify-between gap-3">
-      <div><h2 className="text-xl font-bold text-slate-900">Ödevlerim</h2><p className="text-sm text-slate-500">{SCHOOL_LEVEL_LABELS[level]}</p></div>
-      <div className="flex gap-2">
+      <div><h2 className="text-xl font-bold text-slate-900">{advancedOpen||formOpen||packageOpen?'Ödev ver':'Ödevlerim'}</h2><p className="text-sm text-slate-500">{SCHOOL_LEVEL_LABELS[level]}</p></div>
+      <div className="flex flex-wrap gap-2">
         <button type="button" disabled={busy} onClick={refresh} className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm inline-flex items-center gap-2"><RefreshCw className="h-4 w-4"/> Yenile</button>
         <button type="button" disabled={busy||!snapshot?.targets.length} onClick={()=>{setManagementId(null);setAdvancedOpen(false);setPackageOpen(false);setFormOpen(v=>!v);}} className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white inline-flex items-center gap-2 disabled:opacity-50"><Plus className="h-4 w-4"/> Bireysel ödev</button>
         <button type="button" disabled={busy||!snapshot} onClick={()=>{setManagementId(null);setFormOpen(false);setPackageOpen(false);setAdvancedOpen(v=>!v);}} className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">Kitap / test / sınıf</button>
@@ -136,7 +136,7 @@ export function TeacherSchoolHomeworkPreview({level,onBusy,initialView='ALL'}:{i
       onBusy={advancedBusy} onClose={()=>setManagementId(null)} onSaved={(count,operation)=>{setManagementId(null);setNotice({error:false,text:`${count} ödev kaydı ${operation==='DELETE'?'silindi':'güncellendi'}.`});refresh();}}/>}
     {failed?<p role="alert" className="rounded-xl border border-amber-200 bg-white p-5">Kademe ödevleri doğrulanamadı. Yenileyin; önceki kayıtlar gösterilmiyor.</p>:!snapshot?
       <p role="status" className="rounded-xl border border-slate-200 bg-white p-5">Ödevler doğrulanıyor…</p>:<>
-      <section className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+      {!advancedOpen&&!packageOpen&&!formOpen&&<section className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         {[
           {label:'Tüm ödevler',value:snapshot.taskCount,Icon:BookOpen,id:'ALL' as const},
           {label:'Aktif ödevler',value:snapshot.activeCount,Icon:ClipboardList,id:'ACTIVE' as const},
@@ -146,7 +146,7 @@ export function TeacherSchoolHomeworkPreview({level,onBusy,initialView='ALL'}:{i
           className={`rounded-xl border bg-white p-4 text-left ${filter===id?'border-blue-700 ring-1 ring-blue-700':'border-slate-200'}`}>
           <Icon className="mb-2 h-5 w-5 text-slate-600"/><span className="block text-xs text-slate-600">{label}</span><strong className="text-2xl text-slate-900">{value}</strong>
         </button>)}
-      </section>
+      </section>}
       {formOpen&&<form onSubmit={e=>{e.preventDefault();submit();}} className="rounded-xl border border-slate-200 bg-white p-5 space-y-3">
         <h3 className="font-bold text-slate-900">Bireysel ödev ver</h3>
         <p className="text-xs text-slate-600">Bu önizlemede kaynak gerektirmeyen bireysel ödevler verilebilir.</p>
@@ -165,7 +165,7 @@ export function TeacherSchoolHomeworkPreview({level,onBusy,initialView='ALL'}:{i
         </div>
         <div className="flex gap-2 justify-end"><button type="button" disabled={busy} onClick={()=>setFormOpen(false)} className="rounded-lg border border-slate-300 px-4 py-2 text-sm">Vazgeç</button><button type="submit" disabled={busy||!snapshot.targets.some(t=>choiceKey(t)===target)} className="rounded-lg bg-blue-900 px-4 py-2 text-sm text-white disabled:opacity-50">{busy?'Kaydediliyor…':'Ödevi kaydet'}</button></div>
       </form>}
-      <section className="rounded-xl border border-slate-200 bg-white p-4">
+      {!advancedOpen&&!packageOpen&&!formOpen&&<section className="rounded-xl border border-slate-200 bg-white p-4">
         <div className="flex flex-wrap gap-2 items-center">
           {filters.map(f=><button type="button" key={f.id} onClick={()=>setFilter(f.id)} aria-pressed={f.id===filter} className={`rounded-lg px-3 py-2 text-xs font-semibold ${f.id===filter?'bg-slate-900 text-white':'bg-slate-100 text-slate-700'}`}>{f.label}</button>)}
           <input type="search" aria-label="Ödev ara" value={search} onChange={e=>setSearch(e.target.value)} placeholder="Öğrenci veya ödev ara" className="w-full sm:ml-auto sm:w-auto rounded-lg border border-slate-300 px-3 py-2 text-sm"/>
@@ -232,7 +232,7 @@ export function TeacherSchoolHomeworkPreview({level,onBusy,initialView='ALL'}:{i
           </li>)}
         </ul>
         {!rows.length&&<p className="py-6 text-center text-sm text-slate-500">Bu filtrede ödev bulunamadı.</p>}
-      </section>
+      </section>}
     </>}
   </section>;
 }

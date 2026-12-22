@@ -48,7 +48,8 @@ export function TeacherSchoolAssignmentForm({level,post,onBusy,onClose,onSaved}:
  const book=options?.books.find(b=>b.id===resource);
  const tests=options?.tests??[];
  const topic=options?.classTopics?.find(value=>value.id===topicId);
- const topicTests=getAssignableTopicTests(topic);
+ const available=getAssignableTopicTests(topic);
+ const topicTests=available.filter(t=>selected.includes(t.id));
  const chooseTarget=(v:string)=>{
   setSelectionMode('ALL');setSelectedStudents([]);setTargetKey(v);setOptions(null);setResource('');setSelected([]);setTopicId('');setTestQuery('');setLo('');setHi('');setError('');
   setKind(choices?.find(c=>assignmentTargetKey(c)===v)?.recipientType==='CLASS'?'TEST_TARGET':'PAGE_TARGET');
@@ -63,7 +64,7 @@ export function TeacherSchoolAssignmentForm({level,post,onBusy,onClose,onSaved}:
   if(!target||!options||busy||write.current)return;
   if(needsBook&&!book){setError('Kitap seçiniz.');return;}
   if(kind==='PAGE_TARGET'&&(!book?.startPage||!book.endPage||Number(lo)<book.startPage||Number(hi)>book.endPage)){setError('Sayfa aralığı kitabın atanmış sayfaları içinde olmalı.');return;}
-  if(classTopicMode&&!topicTests.length){setError('Ödev verilmemiş ve yayımlanmış testleri olan bir konu seçiniz.');return;}
+  if(classTopicMode&&(!topicTests.length||topicTests.length!==selected.length)){setError('Ödev verilmemiş ve yayımlanmış testleri olan bir konu seçiniz.');return;}
   if(kind==='TEST_TARGET'&&!classTopicMode&&selected.some(id=>!tests.some(t=>t.id===id))){setError('Test seçimi güncel değil.');return;}
   const students=selectionMode==='SELECTED'?selectedStudents:options.recipients.map(x=>x.id);
   if(!students.length||students.some(id=>!options.recipients.some(r=>r.id===id))){setError('Geçerli öğrenci seçimini kontrol edin.');return;}
@@ -83,7 +84,7 @@ export function TeacherSchoolAssignmentForm({level,post,onBusy,onClose,onSaved}:
  };
  const visibleTests=tests.filter(t=>!testQuery.trim()||(`${t.topicName} Test ${t.number}`).toLocaleLowerCase('tr-TR').includes(testQuery.trim().toLocaleLowerCase('tr-TR')));
  return <form onSubmit={e=>{e.preventDefault();void submit();}} className="rounded-xl border border-slate-200 bg-white p-5 space-y-3" aria-busy={busy}>
-  <h3 className="font-bold text-slate-900">Kitap, test veya sınıf ödevi ver</h3>
+  <h3 className="font-bold text-slate-900">Yeni ödev ver</h3>
   {error&&<p role="alert" className="rounded-lg bg-amber-50 text-amber-900 p-3 text-sm">{error}</p>}
   {!choices?<p role="status" className="text-sm text-slate-500">Yetkili seçenekler yükleniyor…</p>:
    <label className="block text-sm font-medium">Sınıf veya öğrenci ve ders<select required disabled={busy} value={targetKey} onChange={e=>chooseTarget(e.target.value)} className={field}>
@@ -115,18 +116,30 @@ export function TeacherSchoolAssignmentForm({level,post,onBusy,onClose,onSaved}:
     {options.classTopics===undefined?<p role="alert" className="text-sm text-amber-800">Konu ödevi seçenekleri alınamadı. Seçenekleri yenileyin.</p>:
      options.classTopics.length===0?<p className="text-sm text-slate-700">Bu kitapta konu bulunmuyor.</p>:<>
       <label className="block text-sm font-medium">Konu<select required className={field} value={topicId} disabled={busy}
-       onChange={e=>{setTopicId(e.target.value);setError('');}}>
+       onChange={e=>{const id=e.target.value;setTopicId(id);const eligible=getAssignableTopicTests(options.classTopics?.find(t=>t.id===id));setSelected(eligible.length<=MAX_ASSIGNMENT_TESTS?eligible.map(t=>t.id):[]);setError('');}}>
        <option value="">Konu seçiniz</option>
        {options.classTopics.map(t=><option key={t.id} value={t.id} disabled={t.assigned}>
-        {t.unitName?`${t.unitName} · `:''}{t.name}{t.assigned?' · Daha önce ödev verildi':''}
+        {t.unitName?`${t.unitName} · `:''}{t.name}{t.assigned?' · Tüm öğrencilere verildi':''}
        </option>)}
       </select></label>
       {topic&&!topic.assigned&&<div className="rounded-lg border border-slate-200 p-3 text-sm">
-       {topic.tests.length>0?<><p className="font-medium">Konudaki tüm testler · {topic.tests.length} test · {topic.tests.reduce((sum,t)=>sum+t.questions,0)} soru</p>
-        <ul className="mt-2 max-h-60 divide-y divide-slate-100 overflow-y-auto">
-         {topic.tests.map(t=><li key={t.id} className="py-2">Test {t.number} · {t.questions} soru</li>)}
+       {topic.tests.length>0?<><p role="status" className="font-semibold text-blue-900">Seçilen {topicTests.length} test · {topicTests.reduce((sum,t)=>sum+t.questions,0)} soru</p>
+        <p className="my-1 text-slate-600">Her öğrenciye yalnızca daha önce almadığı testler verilir.</p>
+        <div className="flex flex-wrap gap-3">
+         <button type="button" className="py-2 text-blue-800 disabled:opacity-50" disabled={busy||available.length>MAX_ASSIGNMENT_TESTS} onClick={()=>setSelected(available.map(t=>t.id))}>Tüm uygun testleri seç</button>
+         <button type="button" className="py-2 text-blue-800" disabled={busy} onClick={()=>setSelected([])}>Seçimi temizle</button>
+        </div>
+        <ul className="max-h-60 divide-y divide-slate-100 overflow-y-auto">
+         {topic.tests.map(t=><li key={t.id}>
+          <label className="flex flex-wrap items-center gap-2 py-3">
+           <input type="checkbox" checked={selected.includes(t.id)} disabled={busy||t.remaining===0||(!selected.includes(t.id)&&selected.length>=MAX_ASSIGNMENT_TESTS)}
+            onChange={e=>{const checked=e.currentTarget.checked;setSelected(prev=>checked?[...prev,t.id]:prev.filter(id=>id!==t.id));}}/>
+           Test {t.number} · {t.questions} soru
+           <span className="text-slate-600">{t.remaining===0?'Tüm öğrencilere verildi':t.remaining!==undefined? t.remaining+' öğrenciye verilecek':''}</span>
+          </label>
+         </li>)}
         </ul>
-        {topic.tests.length>MAX_ASSIGNMENT_TESTS&&<p role="alert">Bir ödevde en fazla {MAX_ASSIGNMENT_TESTS} test verilebilir.</p>}
+        {available.length>MAX_ASSIGNMENT_TESTS&&<p>Bir ödevde en fazla {MAX_ASSIGNMENT_TESTS} test seçebilirsiniz.</p>}
        </>:<p>Bu konuda yayımlanmış test bulunmuyor.</p>}
       </div>}
      </>}
@@ -141,7 +154,7 @@ export function TeacherSchoolAssignmentForm({level,post,onBusy,onClose,onSaved}:
      </div>
    </section>}
    {(kind==='QUESTION_TARGET'||kind==='DURATION_TARGET')&&<label className="block text-sm font-medium">{kind==='QUESTION_TARGET'?'Soru sayısı':'Dakika'}<input required className={field} type="number" min={1} max={kind==='QUESTION_TARGET'?10000:1440} value={amount} disabled={busy} onChange={e=>setAmount(e.target.value)}/></label>}
-   <p className="text-sm text-slate-700">{selectionMode==='SELECTED'?selectedStudents.length:options.recipients.length} öğrenciye ödev verilecek{selectionMode==='ALL'&&target.recipientType==='CLASS'?' (tüm aktif sınıf).':'.'}</p>
+   {!classTopicMode&&<p className="text-sm text-slate-700">{selectionMode==='SELECTED'?selectedStudents.length:options.recipients.length} öğrenciye ödev verilecek{selectionMode==='ALL'&&target.recipientType==='CLASS'?' (tüm aktif sınıf).':'.'}</p>}
   </>}
   <label className="block text-sm font-medium">Açıklama<textarea className={field} required={kind==='FREE_TASK'} maxLength={500} value={title} disabled={busy} onChange={e=>setTitle(e.target.value)} rows={2}/></label>
   <div className="grid grid-cols-2 gap-3"><label className="text-sm font-medium">Başlangıç<input required className={field} type="date" value={startDate} onChange={e=>{setStartDate(e.target.value);if(e.target.value>dueDate)setDueDate(e.target.value);}} disabled={busy}/></label>

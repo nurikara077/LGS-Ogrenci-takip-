@@ -2,6 +2,10 @@
 
 Yeni kayıtları en üste ekle. Tarihi, görev numarasını, ortamı, kullanıcıya etkisini, doğrulamayı ve varsa bilinen commit bağlantısını yaz. Dağıtımı ayrıca doğruladıysan yayın durumunu kaydet.
 
+## 22 Aralık 2026 – 066 · Öğrenci bazında test seçimi
+
+Yalnızca staging. Öğretmen ödev oluştururken geçmiş ve özet kutuları gizlenir. Kitap ve konu seçiminden sonra tüm yayımlanmış testler listelenir. Herkese verilmiş testler kilitlenir. Seçilen test ve soru toplamı ile test başına alıcı sayısı gösterilir. Sonradan gelen öğrenci veya yayımlanan yeni test konuyu yeniden açabilir. 31 Vitest kontrolü ve yerel Chrome form denemesi geçti.
+
 ## 22 Aralık 2026 – 057 · Canlı yayın
 
 [057 raporu](docs/yayin-057.md) · 2bca3bb canlıya alındı. Konu ödevi, sayfa renkleri, haftalık plan, sınav ve panel iyileştirmeleri yayımlandı. 12 arayüz kontrolü sentetik oturumlarla geçti.

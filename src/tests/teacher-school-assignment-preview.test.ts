@@ -44,7 +44,8 @@ describe('scoped class and resource homework contracts',()=>{
   expect(getAssignableTopicTests(result.classTopics?.[0])).toEqual(twoTests);
   expect(getAssignableTopicTests(result.classTopics?.[1])).toEqual([]);
   expect(getAssignableTopicTests(result.classTopics?.[2])).toEqual([]);
-  expect(getAssignableTopicTests({...classTopics[0],tests:Array(MAX_ASSIGNMENT_TESTS+1).fill(twoTests[0])})).toEqual([]);
+  expect(getAssignableTopicTests({...classTopics[0],tests:Array(MAX_ASSIGNMENT_TESTS+1).fill(twoTests[0])})).toHaveLength(MAX_ASSIGNMENT_TESTS+1);
+  expect(getAssignableTopicTests({...classTopics[0],tests:[{...twoTests[0],remaining:0},{...twoTests[1],remaining:1}]})).toEqual([{...twoTests[1],remaining:1}]);
   expect(()=>parseAssignmentOptions({...options,tests:[],classTopics},H,target,null)).toThrow();
   expect(()=>parseAssignmentOptions({...options,recipients:[options.recipients[0]],classTopics},H,student,'book')).toThrow();
  });
@@ -69,6 +70,13 @@ describe('scoped class and resource homework contracts',()=>{
   expect(()=>parseAssignmentOptions(options,H,target,null)).toThrow();
   expect(()=>parseAssignmentOptionsInput({target:{...target,actor:'forged'},resourceId:null})).toThrow();
   expect(parseAssignmentChoices({educationLevel:H,targets:[{...target,name:'9-A',subjectName:'Math'}]},H)).toHaveLength(1);
+ });
+ it('reports only students who still needed a selected topic test',()=>{
+  const part={educationLevel:H,requestId:key,studentCount:1,createdCount:1,replayed:false};
+  const topic=parseAssignmentInput({...input,topicId:'unit',taskType:'TEST_TARGET',startPage:null,endPage:null,testSelections:[{resourceTestId:key,expectedRevision:1}]});
+  expect(parseAssignmentResult(part,H,topic)).toEqual(part);
+  expect(()=>parseAssignmentResult(part,H,input)).toThrow();
+  for(const n of [0,3])expect(()=>parseAssignmentResult({...part,createdCount:n,studentCount:n},H,topic)).toThrow();
  });
  it('never acknowledges partial or wrong-school writes',()=>{
   const result={educationLevel:H,requestId:key,studentCount:2,createdCount:2,replayed:false};
