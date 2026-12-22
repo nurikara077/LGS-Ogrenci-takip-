@@ -113,7 +113,9 @@ Bu tablo son doğrulama anını gösterir. Belge commitleri dalın son kimliğin
 
 **054 · 22 Aralık 2026** · [Dal ve PR incelemesi](docs/dal-incelemesi-054.md) tamamlandı. 107 testten 106 geçti. Dal veya PR değişikliği yapılmadı.
 
-**Önerilen sonraki görev 059** · Öğrenci paneli testini doğrula. Ardından 055 son kabulünde #73, #91 ve kaynak aramasıyla ilgili açık noktaları değerlendir.
+**059 · 22 Aralık 2026** · [Öğrenci paneli yönlendirme testi](src/tests/student-dashboard-app-routing.test.tsx) düzeltildi. 054 kapsamındaki 107 test geçti. Uygulama davranışı değişmedi.
+
+**Önerilen sonraki görev 055** · Tüm testleri ve derlemeyi çalıştır. Üç panelin iki kademedeki kabulünde #73, #91 ve kaynak aramasıyla ilgili açık noktaları değerlendir. [052 yayın kararı](docs/yayin-karari-052.md) beklemede.
 
 **Yayın planı · 22 Aralık 2026** · 051 ve 052 tamamlandı. [054–058](TASKS.md) kapsamında eski dalların incelenmesi, son kabul, güncel yedek ve geçiş provası, onaylı yayın ve temizlik planlandı. 054 tamamlandı. 055–058 bekliyor.
 

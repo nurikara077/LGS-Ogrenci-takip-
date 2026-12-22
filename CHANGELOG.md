@@ -2,6 +2,10 @@
 
 Yeni kayıtları en üste ekle. Tarihi, görev numarasını, ortamı, kullanıcıya etkisini, doğrulamayı ve varsa bilinen commit bağlantısını yaz. Dağıtımı ayrıca doğruladıysan yayın durumunu kaydet.
 
+## 22 Aralık 2026 – 059 · Öğrenci paneli yönlendirme testi
+
+Staging 83727c0 üzerinde [yönlendirme testinde](src/tests/student-dashboard-app-routing.test.tsx) beş kontrolden biri yalnız yükleme metnini gördü. React prerender ile yükleme tamamlandıktan sonra çıktı okunuyor. Mevcut yönlendirme, menü, kart sayısı ve CSS beklentileri korundu. Yerel sentetik testte 5/5 ve 054 kapsamındaki 12 dosyada 107/107 geçti. TypeScript denetimi geçti. Tam paket 055 kapsamında. Uygulama, veritabanı ve yayın ayarları değişmedi. Canlıya erişilmedi.
+
 ## 22 Aralık 2026 – 054 · Dal ve PR incelemesi
 
 [023 envanteriyle karşılaştırma](docs/dal-incelemesi-054.md) tamamlandı. 73 dalın uçları aynı. 32 birleştirme kaydı doğrulandı. 107 hedefli testin biri başarısız oldu ve 059 açıldı. Yalnızca belgeler değişti. Dal silinmedi, canlıya erişilmedi.

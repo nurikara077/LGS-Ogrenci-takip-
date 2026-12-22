@@ -117,6 +117,6 @@ Aşağıdaki maddeler mevcut işlevlerde eksik kontrolü içindir. Önce geçerl
 - [ ] **057** · 043 hedef uyumunu, izinleri ve geri dönüş hazırlığını doğrula. Açık yayın onayından sonra [yayın prosedürünü](DEPLOYMENT.md) izle. Onaylı staging sürümünü main’e aktar, gerekli veritabanı geçişlerini uygula. Vercel sürümünü, dal içeriklerini, üç paneli ve kayıt bütünlüğünü doğrula. Kalan farkları raporla.
 - [ ] **058** · 054 envanterine göre yalnızca onaylanan dalları, kullanılmayan kodu ve bağımlılıkları temizle. Kod değişikliklerini önce staging’de test et. Son dal farklarını, açık işleri ve doğrulama sonuçlarını proje hafızasına kaydet. Yeni canlı yayın için ayrıca onay al.
 
-- [ ] **059** · Eski öğrenci paneli yönlendirme testinde sonradan yüklenen bileşeni bekle. Mevcut menü ve stil beklentilerini koru. [054 bulgusu](docs/dal-incelemesi-054.md) için hedefli testi ve 055 öncesinde ilgili kontrolleri doğrula.
+- [x] **059** · 22 Aralık 2026 · Öğrenci paneli yönlendirme testi bileşenin yüklenmesini bekliyor. [054 kapsamındaki 107 test geçti](CHANGELOG.md).
 
 Yeni işlere sıradaki boş numarayı ver. Tamamlanan görevleri yeniden numaralandırma.

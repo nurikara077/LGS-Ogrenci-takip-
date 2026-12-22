@@ -4,7 +4,7 @@ Son değerlendirme 22 Aralık 2026. Bir konuyu kapatırken tarihi, ortamı, kan�
 
 | Konu | Son gözlem | Kapanış ölçütü | Görev |
 | --- | --- | --- | --- |
-| Eski öğrenci paneli yönlendirme testi | [054 incelemesinde](docs/dal-incelemesi-054.md) statik çıktı yükleme durumunda kaldı. İki genişlikte sentetik Chrome kontrolü geçti. | Sonradan yüklenen paneli bekle ve mevcut beklentilerin geçtiğini doğrula. | 059 |
+| Eski öğrenci paneli yönlendirme testi · Kapandı | 22 Aralık 2026 · [054 bulgusu](docs/dal-incelemesi-054.md) 83727c0 üzerinde tekrarlandı. Test artık panel hazır olunca çıktıyı okuyor. | [Yönlendirme, menü ve stil beklentileri ile 107 hedefli kontrol geçti](CHANGELOG.md). | 059 |
 | Ödev işlevleri · Kurulum düzeltildi | 22 Aralık 2026 · [050 bulgusu](docs/yetki-incelemesi-050.md) 053 ile kapandı. Üretilen pakette üç çağrı geçti. Test projesindeki altı imza doğru. | [İzin kontrolü](CHANGELOG.md) yeni kurulumlarda çalışır. Mevcut canlı izinler ayrı onayla doğrulanmalı. | 050, 053 |
 | Açılış maliyeti · Kapandı | 21 Aralık 2026 · 14daaa5 ile logo 51.248 bayta indi. Yönetici açılışı 5 → 4 API isteği. | [Üç panelin karşılaştırması ve kademe kontrolleri](docs/performans-046.md) geçti. İlk modül açılışında ek indirme olabilir. | 046 |
 | LGS önceki sınav karşılaştırması · Kapandı | 21 Aralık 2026 · 30c3ef7 üzerinde 021 son kabulünde arama ve eğitim yılı birlikte uygulandığında 40 → 48 için +8 görüldü. | [İlk görünür geçerli sınav, eksik oturum ve filtre sıfırlama testleri](CHANGELOG.md) geçti. | 045 |
