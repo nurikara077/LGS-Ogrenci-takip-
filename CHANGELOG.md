@@ -2,6 +2,12 @@
 
 Yeni kayıtları en üste ekle. Tarihi, görev numarasını, ortamı, kullanıcıya etkisini, doğrulamayı ve varsa bilinen commit bağlantısını yaz. Dağıtımı ayrıca doğruladıysan yayın durumunu kaydet.
 
+## 22 Aralık 2026 – 053 · Öğretmen ödevi izinleri
+
+- [Kurulum üreticisi](database/release/portal.py) çok satırlı service_role komutunu koruyor. Önceki paketle karşılaştırmada yalnız bu komutun yeniden verilmesi ve [kurulum kontrolü](database/release/portal-end.sql) eklendi. Şema erişimi, üç dış ve üç iç imzanın yürütme izinleri işlem bitmeden denetleniyor.
+- [Yerel portal testi](database/release/portal-check.mjs) oluşturma, listeleme, öğrenci onayının reddi ve öğretmen onayını doğruladı. Kurulum ve geri alma kontrolleri geçti. Geçici şemada üç eksik sunucu izni ve altı fazla istemci izni ayrı ayrı denendi. Dokuz durumda da kontrol kurulumu durdurdu.
+- [Test veritabanındaki izinler](DATABASE_CHANGES.md) salt okunur kontrol edildi. Uygulama değişmedi. Canlıya erişilmedi. 053 kullanıcı önceliğiyle 051 ve 052 öncesinde yapıldı.
+
 ## 22 Aralık 2026 – 050 · Veritabanı izin incelemesi
 
 [Salt okunur sorgu](database/reconcile/permissions-050.sql) ve [sentetik test](database/reconcile/check-050.mjs) eklendi. [Yerel portalda](docs/yetki-incelemesi-050.md) üç ödev çağrısındaki eksik izin doğrulandı. Kalıcı düzeltme uygulanmadı. Canlıya erişilmedi.

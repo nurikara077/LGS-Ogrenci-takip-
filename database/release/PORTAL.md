@@ -5,6 +5,8 @@
 
 Bu seçenek henüz ilk geçiş yapılmamış eski LGS şeması içindir. Staging veritabanına uygulanmaz. Temel release.sql ile birlikte çalıştırmayın. Eski ve yeni uygulama sürümlerini aynı anda yazmaya açmayın.
 
+053 · Üretici, TO ifadesi sonraki satırda olan sunucu izinlerini de korur. Kurulum sonunda ödev özeti, oluşturma ve onay için üç iç ve üç dış işlev denetlenir. [Mevcut ortamların kontrolü](../../docs/yetki-incelemesi-050.md) için yalnız izinli hedefte katalog sorgusu kullanılır. Kurulum paketi mevcut izinleri onarmak amacıyla çalıştırılmaz.
+
 ## Paketi üretme
 
 Bu klasörde aynı Git sürümünden üretin. Üretici ağ bağlantısı açmaz ve SQL çalıştırmaz.

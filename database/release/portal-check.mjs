@@ -5,6 +5,39 @@ import {readFileSync} from 'node:fs';
 const db=new PGlite();
 const read=p=>readFileSync(p,'utf8');
 const run=s=>db.exec(s);
+async function checkHomeworkAccess(){
+ const audit=read('../reconcile/permissions-050.sql');
+ const {rows}=await db.query(audit);
+ const calls=rows.filter(r=>r.check_name==='homework_service');
+ assert.equal(calls.length,6);
+ assert.ok(calls.every(r=>r.detail==='ok'));
+ assert.ok(!rows.some(r=>r.check_name==='client_execute' && r.subject.includes('teacher_homework_')));
+ await run(`BEGIN;
+   UPDATE users SET display_name='Synthetic' WHERE id IN ('t','s');
+   INSERT INTO subjects(id,organization_id,name,code,education_level,is_active) VALUES('sub','org','Math','M','MIDDLE_SCHOOL',true);
+   INSERT INTO classes(id,organization_id,name,grade_level,academic_year,education_level,is_active) VALUES('c','org','A',8,'2026','MIDDLE_SCHOOL',true);
+   UPDATE students SET class_id='c' WHERE id='p';
+   INSERT INTO teachers(id,organization_id,user_id,branch_subject_id,education_level) VALUES('tp','org','t','sub','MIDDLE_SCHOOL');
+   INSERT INTO teacher_class_relations(id,organization_id,education_level,teacher_id,class_id,subject_id,is_active)
+     VALUES('rel','org','MIDDLE_SCHOOL','tp','c','sub',true);
+   SET LOCAL ROLE service_role;`);
+ const request='00000000-0000-0000-0000-000000000053';
+ const id='task-portal-'+request;
+ const rpc=async sql=>(await db.query('SELECT public.education_teacher_homework_'+sql+' AS result')).rows[0].result;
+ const args="'org','t','MIDDLE_SCHOOL'";
+ const created=await rpc(`create(${args},jsonb_build_object('requestId','${request}','studentId','p',
+   'teacherId','tp','subjectId','sub','taskType','QUESTION_TARGET','title','Synthetic','taskDate',current_date,
+   'dueDate',current_date,'targetQuestions',12,'targetMinutes',NULL))`);
+ assert.equal(created.id,id);
+ assert.equal((await rpc(`preview(${args})`)).taskCount,1);
+ await run(`RESET ROLE; UPDATE tasks SET is_completed=true,status='COMPLETED',student_completed_at=now()
+   WHERE id='${id}'; SET LOCAL ROLE service_role; SAVEPOINT actor_check`);
+ await assert.rejects(rpc(`approval('org','s','MIDDLE_SCHOOL','${id}','PENDING',true)`),{code:'42501'});
+ await run('ROLLBACK TO actor_check');
+ assert.equal((await rpc(`approval(${args},'${id}','PENDING',true)`)).verificationStatus,'VERIFIED');
+ await run('ROLLBACK');
+ console.log('PASS homework permissions, creation, preview, student denial and approval');
+}
 try{
  const fixture=read('../lgs-phase1/tests/fixture.sql');
  const tables=read('../../docs/schema-recovery/production/tables.sql').split('\n').filter(l=>l.startsWith('CREATE TABLE')).join('\n');
@@ -37,6 +70,7 @@ try{
  await run(portal.replace(/COMMIT;\s*$/, 'ROLLBACK;'));
  assert.equal((await db.query("select to_regclass('public.auth_sessions') v")).rows[0].v,null);
  await run(portal);
+ await checkHomeworkAccess();
  const value=async q=>(await db.query('select '+q+' as v')).rows[0].v;
  assert.equal(await value("(select count(*) from pg_proc where pronamespace='public'::regnamespace and proname like 'education_%' and (has_function_privilege('anon',oid,'execute') or has_function_privilege('authenticated',oid,'execute')))"),0);
  await run("update users set display_name='Demo Admin' where id='admin'");

@@ -2,6 +2,8 @@
 
 22 Aralık 2026 · [12688f8](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/12688f842d1a63ce411af9eda3172956b6a69ddb) temelinde yalnızca depo ve bellek içi PGlite 0.6.3 kullanıldı. Uzak ortamlara erişilmedi. **Öğretmen ödevi izinleri doğrulanana kadar yayın beklemeli.**
 
+**053 güncellemesi · 22 Aralık 2026** · Aşağıdaki tarihsel bulgu [kurulum üreticisinde giderildi](../CHANGELOG.md). Test projesindeki altı imza doğru. Canlıdaki durum bilinmiyor.
+
 ## Öğretmen ödevleri
 
 [API](../api/_lib/teacherHomeworkPreview.ts) özet, oluşturma ve onay işlemlerini service_role üzerinden çağırıyor. Dış işlevler çağıranın yetkileriyle çalıştığı için iç işlevlere de erişim gerekiyor.
@@ -16,7 +18,7 @@
 | İstemci rolleri | Denenen düzeltme anon veya authenticated rolüne yürütme izni eklemedi |
 | İşlem geri alındığında | Katalog raporu başlangıçla aynı |
 
-**Kalan iş** · İzinleri satır sonlarından bağımsız seçen bir düzeltmeyi ayrı değişiklik olarak sınamak ve üretilen pakette üç iç çağrının izinlerini doğrulamak. Hedefteki gerçek izinler ayrıca doğrulanmalı. Eski kurulum paketini yeniden çalıştırma veya tüm özel şemaya toplu izin verme. Bu incelemede üretici ve kalıcı izinler değiştirilmedi.
+**050 sonunda önerilen işlem** · İzinleri satır sonlarından bağımsız seçen bir düzeltmeyi ayrı değişiklik olarak sınamak ve üretilen pakette üç iç çağrının izinlerini doğrulamak. Hedefteki gerçek izinler ayrıca doğrulanmalı. Eski kurulum paketini yeniden çalıştırma veya tüm özel şemaya toplu izin verme. Bu incelemede üretici ve kalıcı izinler değiştirilmedi.
 
 ## Diğer bulgular
 

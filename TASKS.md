@@ -99,6 +99,8 @@ Aşağıdaki maddeler mevcut işlevlerde eksik kontrolü içindir. Önce geçerl
 
 - [x] **049** · 22 Aralık 2026 · [Altı SQL değişikliğinin birlikte uygulanması ve işlem sonrası geri dönüş](docs/gecis-provasi-049.md) sentetik kopyada geçti. Hedef şema uyumu açık.
 
-- [x] **050** · 22 Aralık 2026 · [Yerel izin incelemesi](docs/yetki-incelemesi-050.md) tamamlandı. Üç özel ödev işlevi için kurulum paketindeki izin eksikliği açık. Canlıya erişilmedi.
+- [x] **050** · 22 Aralık 2026 · [Yerel izin incelemesi](docs/yetki-incelemesi-050.md) tamamlandı. Kurulum paketindeki izin eksikliği 053 ile giderildi. Canlıya erişilmedi.
+
+- [x] **053** · 22 Aralık 2026 · [Üç ödev işlevinin sunucu izinleri](CHANGELOG.md) kurulum üreticisinde düzeltildi. Test projesindeki altı imza salt okunur doğrulandı. 051 ve 052 henüz yapılmadı.
 
 Yeni işlere sıradaki boş numarayı ver. Tamamlanan görevleri yeniden numaralandırma.

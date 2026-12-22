@@ -2,6 +2,12 @@
 
 Test ve canlı Supabase projelerini ayrı izle. Her kayıt için tarih, ortam, geçiş adı, ilgili dosya, uygulama sonucu, veri kontrolü ve geri dönüş koşullarını yaz. Hazırlanmış SQL ile uygulanmış işlemi ayır. Gizli değerleri ve satır içeriklerini kaydetme.
 
+## 22 Aralık 2026 – 053 · Portal kurulum paketi
+
+[050 incelemesinde](docs/yetki-incelemesi-050.md) eksik kalan teacher_homework_preview, teacher_homework_create ve teacher_homework_approval izinleri [üreticide](database/release/portal.py) düzeltildi. Kaynak izin komutunun tek alıcısı service_role. [Kurulum kontrolü](database/release/portal-end.sql) başarısızsa işlem tamamlanmaz. Yerel örnek kayıtlar geri alındı.
+
+lgs-takip-staging kimliği doğrulandı. Katalog sorgusunda üç public ve üç education_private imzasında sunucu rolünün şema ve yürütme izinleri mevcut, anon ve authenticated için yürütme izni yok. Uzaktaki izinlere veya kayıtlara yazılmadı. Geri alınacak uzak değişiklik yok. Bu düzeltme yalnız yeniden üretilen paketi etkiler. Eski kurulum paketini mevcut ortamlarda yeniden çalıştırma. Canlıda eksiklik doğrulanırsa yalnız eksik imzalar için ayrı onaylı geçiş ve geri dönüş planla.
+
 ## 22 Aralık 2026 – 050 · Yerel katalog ve izin kontrolü
 
 [Ödev yordamlarının](docs/yetki-incelemesi-050.md) özgün service_role izinleri yalnız bellekte geçici olarak uygulandı. Üç çağrı geçti. Geri alma sonrasında katalog raporu eşleşti. Uzak SQL veya kalıcı yetki değişikliği yapılmadı. Canlıya özgü önceki bulgular açık.

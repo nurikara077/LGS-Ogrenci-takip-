@@ -37,6 +37,31 @@ REVOKE EXECUTE ON FUNCTION education_private.assessment_rpc(text,text,public.edu
 GRANT EXECUTE ON FUNCTION education_private.assessment_write_level(),education_private.request_claim(text) TO service_role;
 GRANT UPDATE(id) ON public.resources,public.resource_tests,public.resource_topics,public.students TO lgs_education_runtime;
 GRANT SELECT(organization_id,task_id) ON public.class_task_prejoin_task_evaluations TO lgs_education_runtime;
+-- 053: public wrappers use SECURITY INVOKER. Both calls must be accessible
+-- to the server role without granting client roles direct execution.
+DO $homework_access$
+DECLARE signature text; fn regprocedure;
+BEGIN
+ IF NOT has_schema_privilege('service_role','public','USAGE')
+    OR NOT has_schema_privilege('service_role','education_private','USAGE')
+ THEN RAISE EXCEPTION 'Missing homework schema access'; END IF;
+ FOREACH signature IN ARRAY ARRAY[
+   'teacher_homework_preview(text,text,public.education_level)',
+   'teacher_homework_create(text,text,public.education_level,jsonb)',
+   'teacher_homework_approval(text,text,public.education_level,text,text,boolean)'
+ ] LOOP
+   FOREACH fn IN ARRAY ARRAY[
+     ('public.education_'||signature)::regprocedure,
+     ('education_private.'||signature)::regprocedure
+   ] LOOP
+     IF NOT has_function_privilege('service_role',fn,'EXECUTE')
+        OR has_function_privilege('anon',fn,'EXECUTE')
+        OR has_function_privilege('authenticated',fn,'EXECUTE')
+     THEN RAISE EXCEPTION 'Unexpected homework permissions for %',fn; END IF;
+   END LOOP;
+ END LOOP;
+END $homework_access$;
+
 REVOKE lgs_education_runtime FROM CURRENT_USER;
 
 -- Preserve current middle-school access only. Teacher rights come from assignments.
