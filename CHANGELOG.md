@@ -2,6 +2,10 @@
 
 Yeni kayıtları en üste ekle. Tarihi, görev numarasını, ortamı, kullanıcıya etkisini, doğrulamayı ve varsa bilinen commit bağlantısını yaz. Dağıtımı ayrıca doğruladıysan yayın durumunu kaydet.
 
+## 22 Aralık 2026 – 054–058 · Yayın planı kaydedildi
+
+[Görev listesine](TASKS.md) beş açık iş ve kabul ölçütleri eklendi. İlk önerideki 047–051 numaraları mevcut işlerle çakıştığı için 054–058 kullanıldı. [Oturum devrinde](PROJECT_STATUS.md) sıradaki iş 051 olarak korundu. Yalnızca belgeler güncellendi. Yayın, veritabanı işlemi veya silme yapılmadı.
+
 ## 22 Aralık 2026 – 053 · Öğretmen ödevi izinleri
 
 - [Kurulum üreticisi](database/release/portal.py) çok satırlı service_role komutunu koruyor. Önceki paketle karşılaştırmada yalnız bu komutun yeniden verilmesi ve [kurulum kontrolü](database/release/portal-end.sql) eklendi. Şema erişimi, üç dış ve üç iç imzanın yürütme izinleri işlem bitmeden denetleniyor.

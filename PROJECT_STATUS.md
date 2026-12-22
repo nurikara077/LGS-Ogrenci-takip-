@@ -109,6 +109,8 @@ Bu tablo son doğrulama anını gösterir. Belge commitleri dalın son kimliğin
 
 **Önerilen sonraki görev 051** · Mevcut yedek ve kurtarma kanıtlarını incele. Yeni YKS özetlerinin korunmasını yalıtılmış örnekle değerlendir. 052 öncesinde hedefe özgü açık izin ve 043 uyum konularını dikkate al. Canlı erişim ve yayın ayrı onay gerektirir.
 
+**Yayın planı · 22 Aralık 2026** · 051 ve 052 için mevcut sıra korunuyor. [054–058](TASKS.md) kapsamında eski dalların incelenmesi, son kabul, güncel yedek ve geçiş provası, onaylı yayın ve temizlik planlandı. Bu beş iş henüz başlatılmadı.
+
 ## Oturum devri
 
 Görev sonunda ilgili satırları güncelle. Son doğrulama tarihini, ortamı, sürümü, kalan işi ve kanıtı yaz. [Değişiklik geçmişi](CHANGELOG.md) ve [yayın adımları](DEPLOYMENT.md) ile tutarlılığı koru. `docs/` altındaki eski geçiş notlarını yazıldıkları tarihe göre değerlendir.
