@@ -41,7 +41,10 @@ vi.mock('../../api/_lib/supabaseActor.js', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../api/_lib/supabaseActor.js')>();
   return {...actual, requireSupabaseAdminActor: requireAdmin};
 });
-vi.mock('../../api/_lib/supabase.js', () => ({getSupabaseServerClient: () => client}));
+vi.mock('../../api/_lib/supabase.js', () => ({
+  getSupabaseServerClient: () => client,
+  productionSchoolPortalEnabled: () => false,
+}));
 import handler from '../../api/data.js';
 import {SupabaseActorAuthenticationError} from '../../api/_lib/supabaseActor.js';
 

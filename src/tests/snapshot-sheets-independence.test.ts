@@ -4,7 +4,10 @@ import {createFakeSupabase} from './helpers/fakeSupabase';
 import {buildDirectoryTables, ORG, type DirectoryTables} from './helpers/directoryFixture';
 
 const supabase = vi.hoisted(() => ({current: undefined as unknown}));
-vi.mock('../../api/_lib/supabase.js', () => ({getSupabaseServerClient: () => supabase.current}));
+vi.mock('../../api/_lib/supabase.js', () => ({
+  getSupabaseServerClient: () => supabase.current,
+  productionSchoolPortalEnabled: () => false,
+}));
 // Catalogs that already come from Supabase and are unrelated to this phase.
 vi.mock('../../api/_lib/supabaseResourcesRepository.js', () => ({readResources: async () => []}));
 vi.mock('../../api/_lib/supabaseResourceTopicsRepository.js', () => ({readResourceTopics: async () => []}));

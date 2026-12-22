@@ -117,7 +117,9 @@ Bu tablo son doğrulama anını gösterir. Belge commitleri dalın son kimliğin
 
 **055 · 22 Aralık 2026** · [Son kabul açık](docs/son-kabul-055.md). Derleme, TypeScript, 12 temel panel akışı ve yedi yerel veritabanı betiği geçti. 19 Vitest hatası ile T08 ve T14 sorunları açık.
 
-**Önerilen sonraki görev 060** · API testlerini doğrula. Ardından 061 ve 062 sonrasında 055’i tekrarla. [052 yayın kararı](docs/yayin-karari-052.md) beklemede.
+**060 tamamlandı · 22 Aralık 2026** · Yerel staging, 9c484a8 tabanı. İki test dosyasında Supabase portal ayarı tamamlandı. [17 hata giderildi](CHANGELOG.md), 113/113 test ve TypeScript kontrolü geçti. Uygulama ve veritabanı değişmedi.
+
+**Önerilen sonraki görev 061** · Haftalık plan, görev dağılımı ve T08 rapor başlığını doğrula. 062 sonrasında 055’i tekrarla. [052 yayın kararı](docs/yayin-karari-052.md) beklemede.
 
 **Yayın planı · 22 Aralık 2026** · 051 ve 052 tamamlandı. [054–058](TASKS.md) kapsamında eski dalların incelenmesi, son kabul, güncel yedek ve geçiş provası, onaylı yayın ve temizlik planlandı. 054 tamamlandı. 055 açık, 056–058 bekliyor.
 

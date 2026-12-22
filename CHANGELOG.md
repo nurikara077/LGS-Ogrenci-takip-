@@ -2,6 +2,12 @@
 
 Yeni kayıtları en üste ekle. Tarihi, görev numarasını, ortamı, kullanıcıya etkisini, doğrulamayı ve varsa bilinen commit bağlantısını yaz. Dağıtımı ayrıca doğruladıysan yayın durumunu kaydet.
 
+## 22 Aralık 2026 – 060 · API testlerinde Supabase yapılandırması
+
+- Yerel staging, [9c484a8](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/9c484a8d9eab9701ade70c9a5b7f0230fb4d4773) tabanında 18 testten 17’si başarısız oldu. Portal ayarını okuyan işlev test taklitlerinde eksikti.
+- snapshot-sheets-independence.test.ts ve teacher-schema-diagnostic.test.ts içinde productionSchoolPortalEnabled test ortamı için false döndürüyor. Oturum, rol ve kurum beklentileri korundu. Kullanıcıya yansıyan değişiklik yok.
+- Vitest hedef grubunda 18/18, bu grubu içeren 10 dosyada 113/113 geçti. tsc --noEmit başarılı. Veritabanına ve canlıya erişilmedi. Dağıtım kontrolü yapılmadı. Tam test paketi, tarayıcı kontrolleri ve derleme 061 ve 062 sonrasında 055 kapsamında tekrarlanacak.
+
 ## 22 Aralık 2026 – 055 · Son kabul açık
 
 [8c9e084 kontrol raporu](docs/son-kabul-055.md) kaydedildi. Vitest 1.845/1.864. Playwright yerel modunda 16 geçti, 3 başarısız, 3 atlandı. Sağlayıcı modunda atlanan üçü geçti, üç sayfa kilidi senaryosu başarısız oldu. 060–062 açıldı. Yalnızca belgeler değişti. Canlıya erişilmedi.

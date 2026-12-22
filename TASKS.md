@@ -120,7 +120,7 @@ Aşağıdaki maddeler mevcut işlevlerde eksik kontrolü içindir. Önce geçerl
 
 - [x] **059** · 22 Aralık 2026 · Öğrenci paneli yönlendirme testi bileşenin yüklenmesini bekliyor. [054 kapsamındaki 107 test geçti](CHANGELOG.md).
 
-- [ ] **060** · İki Supabase taklidindeki eksik portal ayarını tamamla. 17 hatayı gider, oturum, rol ve kurum beklentilerini koru.
+- [x] **060** · 22 Aralık 2026 · İki Supabase taklidi tamamlandı. 17 hata giderildi. [Yerel staging doğrulaması](CHANGELOG.md) 18/18 hedef test, genişletilmiş grupta 113/113.
 - [ ] **061** · Haftalık plan ve görev dağılımındaki iki eski kaynak beklentisini ve T08 rapor başlığını güncel davranışla doğrula.
 - [ ] **062** · T14 Supabase sayfa kilidi senaryolarında bekleme, sınıf değişimi ve önbellek davranışını üç ekran boyutunda doğrula. Sorunu gider ve eski yanıtla kaydı engelleyen kontrolleri koru.
 
