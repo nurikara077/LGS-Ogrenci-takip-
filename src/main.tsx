@@ -1,6 +1,9 @@
 import {StrictMode} from 'react';
 import {createRoot} from 'react-dom/client';
+import {clearLegacyPreAuthDirectory} from './utils/preAuthQuickMenu';
 import './index.css';
+
+clearLegacyPreAuthDirectory();
 
 // Keep the HTML opening screen visible until the application bundle is ready.
 void import('./App.tsx').then(({default: App}) => {

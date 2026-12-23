@@ -863,6 +863,28 @@ describe('/api/auth Supabase login and session restore', () => {
     );
   });
 
+  it.each([
+    ['ADMIN', 'INSTITUTE_ADMIN'],
+    ['TEACHER', 'TEACHER'],
+    ['STUDENT', 'STUDENT'],
+  ])('preserves %s login and remembered session without directory access', async (role, expectedRole) => {
+    const user = adminUser({role, id: role + '-test', email: role.toLowerCase() + '@example.test'});
+    const {initialPassword, passwordHash} = issueInitialCredential();
+    findAuthUserByEmail.mockResolvedValue(user);
+    findAuthUserById.mockResolvedValue(user);
+    findAuthCredentialByUserId.mockResolvedValue({userId: user.id, passwordHash, mustChangePassword: false});
+    const signedIn = await login({email: user.email, password: initialPassword, rememberMe: true});
+    expect(signedIn.statusCode).toBe(200);
+    const cookie = signedIn.cookie!.split(';')[0];
+    const denied = await login({action: 'quick-menu-directory'}, {cookie});
+    expect(denied.statusCode).toBe(403);
+    expect(denied.body).not.toHaveProperty('data');
+    expect(listAuthUsersByOrganization).not.toHaveBeenCalled();
+    const restored = await login({action: 'restore-session'}, {cookie});
+    expect(restored.body).toMatchObject({success: true, user: {id: user.id, role: expectedRole}});
+    expect((await login({action: 'logout'}, {cookie})).statusCode).toBe(200);
+  });
+
   it('keeps ADMIN and TEACHER sessions isolated across logout, re-login, and session restoration', async () => {
     const admin = adminUser({organizationId: 'admin-org'});
     const teacher = teacherUser({organizationId: 'teacher-org'});

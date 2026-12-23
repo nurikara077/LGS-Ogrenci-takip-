@@ -10,7 +10,6 @@ import {
   findAuthUserByEmail,
   findAuthUserById,
   findMustChangePasswordByUserId,
-  listMustChangePasswordByUserIds,
   listAuthUsersByOrganization,
   SupabaseAuthRepositoryError,
   updateForcedChangeAuthCredentialByUserId,
@@ -19,13 +18,11 @@ import {
 import {normalizeSupabaseRole} from './_lib/supabaseRole.js';
 import {
   createSupabaseStudent,
-  readQuickMenuStudentDirectory,
   StudentCreationRequestError,
 } from './_lib/supabaseStudentsRepository.js';
 import {requireSupabaseActor, SupabaseActorAuthenticationError} from './_lib/supabaseActor.js';
 import {isEducationLevelSelectionEnabled, listEducationLevelAccess} from './_lib/educationLevelAccess.js';
 import {isEducationLevel, resolveEducationLevelSelection} from '../src/utils/educationLevel.js';
-import {readActiveQuickMenuTeacherUserIds} from './_lib/supabaseTeachersRepository.js';
 import {isExamResultsFeatureEnabled} from './_lib/examResultsFeatureFlag.js';
 import {getSupabaseServerClient} from './_lib/supabase.js';
 
@@ -161,52 +158,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (!body) {
     return res.status(400).json({success: false, error: 'İstek gövdesi geçerli JSON değil.'});
   }
+  // Retired action: reject before the default login path can query accounts.
   if (body.action === 'quick-menu-directory') {
     res.setHeader?.('Cache-Control', 'no-store');
-    try {
-      const organizationId = TEACHER_ORGANIZATION_ID;
-      const [tenantUsers, teacherUserIds] = await Promise.all([
-        listAuthUsersByOrganization(organizationId),
-        readActiveQuickMenuTeacherUserIds(organizationId),
-      ]);
-      const organizationUsers = tenantUsers.filter((user) => user.organizationId === organizationId
-          && user.isActive === true
-          && Boolean(user.email?.trim()));
-      const teachers = organizationUsers.filter((user) =>
-        user.role === 'TEACHER' && teacherUserIds.has(user.id),
-      );
-      const studentAccounts = organizationUsers.filter((user) => user.role === 'STUDENT');
-      const studentDirectory = await readQuickMenuStudentDirectory(
-        organizationId,
-        new Set(studentAccounts.map((user) => user.id)),
-      );
-      const eligibleStudentIds = new Set(studentDirectory.studentProfiles.map((profile) => profile.userId));
-      const students = studentAccounts.filter((user) => eligibleStudentIds.has(user.id));
-      const directoryUsers = [...teachers, ...students];
-      const firstLoginByUserId = await listMustChangePasswordByUserIds(
-        directoryUsers.map((user) => user.id),
-      );
-      const toQuickMenuUser = (user: typeof directoryUsers[number]) => ({
-        id: user.id,
-        email: user.email!,
-        fullName: user.displayName,
-        role: user.role,
-        isActive: true,
-        mustChangePassword: firstLoginByUserId.get(user.id) === true,
-      });
-      return res.status(200).json({
-        success: true,
-        data: {
-          teachers: teachers.map(toQuickMenuUser),
-          students: students.map(toQuickMenuUser),
-          studentProfiles: studentDirectory.studentProfiles,
-          classes: studentDirectory.classes,
-        },
-      });
-    } catch {
-      console.error('PREAUTH_QUICK_MENU_DIRECTORY_READ_FAILED');
-      return res.status(503).json({success: false, error: 'Giriş kullanıcı listesi şu anda alınamıyor.'});
-    }
+    return res.status(403).json({success: false, error: 'Hesap listesi erişime kapalı.'});
   }
   if (body.action === 'logout') {
     res.setHeader?.('Cache-Control', 'no-store');
