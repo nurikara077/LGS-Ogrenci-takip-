@@ -139,4 +139,6 @@ Aşağıdaki maddeler mevcut işlevlerde eksik kontrolü içindir. Önce geçerl
 
 - [x] **068** · 23 Aralık 2026 · [Altı eski dal incelendi](docs/dal-incelemesi-068.md). 126 hedefli test geçti. Ürün kararları ve 058 temizliği açık.
 
+- [x] **069** · 23 Aralık 2026 · [Beş açık PR incelendi](docs/pr-incelemesi-069.md). 129 test geçti. 058 açık.
+
 Yeni işlere sıradaki boş numarayı ver. Tamamlanan görevleri yeniden numaralandırma.

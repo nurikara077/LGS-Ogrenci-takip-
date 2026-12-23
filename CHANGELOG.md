@@ -2,6 +2,10 @@
 
 Yeni kayıtları en üste ekle. Tarihi, görev numarasını, ortamı, kullanıcıya etkisini, doğrulamayı ve varsa bilinen commit bağlantısını yaz. Dağıtımı ayrıca doğruladıysan yayın durumunu kaydet.
 
+## 23 Aralık 2026 – 069 · Açık PR incelemesi
+
+[Beş PR karşılaştırıldı](docs/pr-incelemesi-069.md). 12 dosyada 129 test geçti. PR’lar açık bırakıldı. Yalnızca belgeler güncellendi.
+
 ## 23 Aralık 2026 – 068 · Altı eski dal
 
 [İnceleme](docs/dal-incelemesi-068.md) staging 6ba0bcc üzerinde yapıldı. 13 dosyada 126 hedefli test geçti. Yalnız proje hafızası güncellendi. Silme ve birleştirme yapılmadı.

@@ -141,7 +141,9 @@ Bu tablo son doğrulama anını gösterir. Belge commitleri dalın son kimliğin
 
 **068 tamamlandı · 23 Aralık 2026** · [Altı dal incelemesi](docs/dal-incelemesi-068.md) öğrenci kaynak araması, ilerleme kartı, kart düzeni ve alternatif Excel test dosyası farklarını kaydetti. Altı dal korundu.
 
-**Önerilen sonraki görev 069** · Açık beş PR’ın kapsamını güncel dallarla karşılaştır. 058 kapsamında silme veya kapatma onayı yok.
+**069 tamamlandı · 23 Aralık 2026** · [Beş PR incelemesi](docs/pr-incelemesi-069.md). #73 ve #103 kısmi, #91 ekran testi bekliyor. #88 ve #90 işlevleri mevcut. 058 açık.
+
+**Önerilen sonraki görev 070** · #73 kapsamındaki eski parola sıfırlama yollarını ve oturum geçersizleştirmeyi yalıtılmış ortamda incele.
 
 **Yayın planı · 22 Aralık 2026** · 051 ve 052 tamamlandı. [054–058](TASKS.md) kapsamında eski dalların incelenmesi, son kabul, güncel yedek ve geçiş provası, onaylı yayın ve temizlik planlandı. 054–057 tamamlandı, 058 bekliyor.
 
