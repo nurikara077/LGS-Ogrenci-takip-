@@ -2,6 +2,10 @@
 
 Yeni kayıtları en üste ekle. Tarihi, görev numarasını, ortamı, kullanıcıya etkisini, doğrulamayı ve varsa bilinen commit bağlantısını yaz. Dağıtımı ayrıca doğruladıysan yayın durumunu kaydet.
 
+## 23 Aralık 2026 – 058 · İlk dal temizliği
+
+- [26 eski dal](docs/dal-temizligi-058.md) yedekten geri yükleme ve son GitHub kontrolleri sonrasında silindi. Diğer 49 dal ve beş açık PR doğrulandı. Uygulama kodu ve veriler değişmedi.
+
 ## 23 Aralık 2026 – 076 · Geçici parola
 
 - [Eski hesap oluşturma yollarında](docs/hesap-olusturma-076.md) sunucuda hesap başına parola üretimi ve ilk giriş zorunluluğu doğrulandı. Arayüz sabit parola göstermiyor. 21 dosyada 349 test, TypeScript ve iki derleme geçti.

@@ -1,5 +1,7 @@
 # 058 · Dal, PR ve temizlik incelemesi
 
+> 23 Aralık 2026 güncellemesi · [İlk 26 dal silindi](dal-temizligi-058.md). Aşağıdaki bilgiler işlem öncesi durumu gösterir.
+
 23 Aralık 2026 · İnceleme tamamlandı. Temizlik onay bekliyor. [73 dalın tam listesi ve commit kimlikleri](dal-uclari-058.md)
 
 ## Karar özeti

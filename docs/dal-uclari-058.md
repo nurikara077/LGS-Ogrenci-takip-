@@ -1,5 +1,7 @@
 # 058 · GitHub dal uçları
 
+> 23 Aralık 2026 güncellemesi · [İlk 26 dal silindi](dal-temizligi-058.md). Aşağıdaki bilgiler işlem öncesi durumu gösterir.
+
 23 Aralık 2026 · [İnceleme raporu](temizlik-058.md) · staging `e118f69c3966ce06b3ad338f4773175333bc273e` · main `6ba0bcc7e62ca93f8a0b895dcd06c237a74189ce`
 
 Aşağıdaki 73 çalışma dalı için GitHub başvuru kimlikleri kaydedildi. Bu liste bağımsız bir yedek değildir. Fark, dalın staging geçmişinde olmayan commit sayısıdır. PR sütunu yalnızca dal ucuyla aynı kaynak commit’e sahip ve birleştirme commit’i staging geçmişinde olan PR’ları ve güncel açık kaynak veya hedef ilişkilerini gösterir. Gruplar [023 envanterinden](teknik-inceleme-023.md) alınmıştır. Silme onayı yoktur.
