@@ -143,4 +143,6 @@ Aşağıdaki maddeler mevcut işlevlerde eksik kontrolü içindir. Önce geçerl
 
 - [x] **070** · 23 Aralık 2026 · [Yalıtılmış parola ve oturum incelemesi](docs/parola-oturum-070.md). 126 test ve hedefli SQL geçti. İki güvenlik konusu açık.
 
+- [x] **073** · 23 Aralık 2026 · [Parola düzeltmesi yalıtılmış ortamda doğrulandı](docs/parola-duzeltme-073.md). Uygulama değişiklikleri yerel kopyada. Staging uygulamasına aktarılmadı.
+
 Yeni işlere sıradaki boş numarayı ver. Tamamlanan görevleri yeniden numaralandırma.

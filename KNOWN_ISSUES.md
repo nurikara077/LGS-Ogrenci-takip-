@@ -4,7 +4,7 @@ Son değerlendirme 23 Aralık 2026. Bir konuyu kapatırken tarihi, ortamı, kan�
 
 | Konu | Son gözlem | Kapanış ölçütü | Görev |
 | --- | --- | --- | --- |
-| Parola güvenliği · Açık | [070](docs/parola-oturum-070.md) · Portal sıfırlaması beş oturumu iptal etti. Zorunlu değişimde geçici parola yeniden istenmiyor. Eski akış sabit parola kullanıyor ve toplu iptal doğrulanamadı. | Eski yolları ve geçici parola teyidini ele al. Genel SQL örneğinde aktarım ve okuma izinlerini ayrıca incele. | 069, 070 |
+| Parola güvenliği · Yalıtılmış düzeltme hazır | [070](docs/parola-oturum-070.md) bulguları için [073 yerel yaması](docs/parola-duzeltme-073.md) doğrulandı. Uzak uygulamalar değişmedi. | Onayla staging uygulamasına aktar ve tarayıcıda doğrula. Genel SQL örneğinde aktarım ve okuma izinlerini ayrıca incele. | 069, 070, 073 |
 | Öğretmen onayı ve sınav önizlemesi · Açık | [069](docs/pr-incelemesi-069.md) · Tamamlanmadan onay ve geçmiş çalışma girişi okul portalında karşılanmıyor. | #103 için ürün kararı ve #91 için ekran testi bekleniyor. | 058, 069 |
 | Öğrenci kaynakları ve ana kartlar · Karar bekliyor | [068 raporu](docs/dal-incelemesi-068.md) · Okul portalında ders ve metin filtresi yok. Haftalık ve genel ilerleme ölçümleri farklı. | Arama, haftalık gösterim ve mobil düzen kararlarını kaydet. Görsel arşiv kararına kadar dalları koru. | 058, 068 |
 | 055 son kabul · Kapandı | 22 Aralık 2026 · Yerel staging 8caf7bc. İlk turdaki iki zaman aşımı tam tekrarda görülmedi. | [Son kabul](docs/son-kabul-055.md) geçti. Paket boyutu uyarısı sürüyor. check-049 çalıştırılırken PASS 051 çıktısını doğrula. | 055 |

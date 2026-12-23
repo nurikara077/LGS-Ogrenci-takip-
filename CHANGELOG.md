@@ -2,6 +2,10 @@
 
 Yeni kayıtları en üste ekle. Tarihi, görev numarasını, ortamı, kullanıcıya etkisini, doğrulamayı ve varsa bilinen commit bağlantısını yaz. Dağıtımı ayrıca doğruladıysan yayın durumunu kaydet.
 
+## 23 Aralık 2026 – 073 · Yalıtılmış parola düzeltmesi
+
+[073 raporu](docs/parola-duzeltme-073.md) · İlk giriş doğrulaması ve eski sıfırlama işlemlerinin kapatılması yerel kopyada sınandı. Staging dalına sadece belgeler kaydedildi.
+
 ## 23 Aralık 2026 – 070 · Parola ve oturum incelemesi
 
 [070 raporu](docs/parola-oturum-070.md) · 126 yerel test ve hedefli SQL geçti. Genel SQL örneğinin iki sınırlaması ve #73 açıkları kaydedildi. Yalnızca belgeler değişti.

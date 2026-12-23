@@ -145,7 +145,9 @@ Bu tablo son doğrulama anını gösterir. Belge commitleri dalın son kimliğin
 
 **070 tamamlandı · 23 Aralık 2026** · [Parola ve oturum raporu](docs/parola-oturum-070.md). Portal sıfırlamasında beş eski oturum reddedildi. Eski sıfırlama yolları ve geçici parola teyidi açık.
 
-**Önerilen sonraki görev 071** · #103 öğretmen onayı ve geçmiş çalışma girişini incele. #73 düzeltmesi için ayrıca karar bekleniyor.
+**073 tamamlandı · 23 Aralık 2026** · [Yerel düzeltme](docs/parola-duzeltme-073.md) 139 test, hedefli oturum provası ve derlemeden geçti. Yama yalnızca yerel kopyada. Uzak uygulamalarda 070 bulguları açık.
+
+**Önerilen sonraki görev 071** · #103 öğretmen onayı ve geçmiş çalışma girişini incele. 073 uygulama aktarımı ayrıca onay bekliyor.
 
 **Yayın planı · 22 Aralık 2026** · 051 ve 052 tamamlandı. [054–058](TASKS.md) kapsamında eski dalların incelenmesi, son kabul, güncel yedek ve geçiş provası, onaylı yayın ve temizlik planlandı. 054–057 tamamlandı, 058 bekliyor.
 
