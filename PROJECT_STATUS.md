@@ -151,7 +151,9 @@ Bu tablo son doğrulama anını gösterir. Belge commitleri dalın son kimliğin
 
 **074 staging doğrulandı** · [Öğretmen onayı ve geçmiş çalışma](docs/ogretmen-onayi-074.md) · d46cba1 ve test SQL geçişi doğrulandı. 66 hedefli test geçti. Canlıya alınmadı.
 
-**Önerilen sonraki görev 072** · #91 Excel ve PDF önizleme kabulünü test ortamında yap.
+**072 kısmi kabul** · [Excel ve PDF kontrolü](docs/sinav-yukleme-072.md). Eksik bilgi kontrolleri geçti. PDF’den algılanmış alanı düzeltme sorunu iki senaryoda tekrarlandı.
+
+**Önerilen sonraki görev 075** · PDF önizlemesi ve kaydında ad ve tarih seçimini eşitle, ardından 072 son kabulünü tekrarla.
 
 **Yayın planı · 22 Aralık 2026** · 051 ve 052 tamamlandı. [054–058](TASKS.md) kapsamında eski dalların incelenmesi, son kabul, güncel yedek ve geçiş provası, onaylı yayın ve temizlik planlandı. 054–057 tamamlandı, 058 bekliyor.
 

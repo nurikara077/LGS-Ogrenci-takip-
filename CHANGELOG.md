@@ -2,6 +2,10 @@
 
 Yeni kayıtları en üste ekle. Tarihi, görev numarasını, ortamı, kullanıcıya etkisini, doğrulamayı ve varsa bilinen commit bağlantısını yaz. Dağıtımı ayrıca doğruladıysan yayın durumunu kaydet.
 
+## 23 Aralık 2026 – 072 · Excel ve PDF sonuç girişi
+
+[072 raporu](docs/sinav-yukleme-072.md) · 115 hedefli test geçti. Beş ek senaryoda otomatik okunan PDF bilgilerinin düzeltilmesine ilişkin iki kayıt hatası doğrulandı. Yalnızca belgeler değişti.
+
 ## 23 Aralık 2026 – 074 · Doğrudan onay ve geçmiş çalışma
 
 [074 raporu](docs/ogretmen-onayi-074.md) · Öğretmen, öğrenci teslimini beklemeden uygun ödevi onaylayabilir ve geçmiş çalışmayı kitaplı veya kitapsız ekleyebilir. İki kademede staging kontrolü geçti.
