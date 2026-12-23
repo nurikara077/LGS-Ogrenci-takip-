@@ -30,7 +30,7 @@ export async function fetchSchoolHomework(level:SchoolLevel,signal:AbortSignal){
 }
 export async function createSchoolHomework(level:SchoolLevel,input:CreateHomeworkInput,signal:AbortSignal){
   const payload=parseCreateHomeworkInput(input);
-  return parseHomeworkMutation(await post('teacher-school-homework-create',level,payload,signal),level,'task-portal-'+payload.requestId.toLowerCase());
+  return parseHomeworkMutation(await post('teacher-school-homework-create',level,payload,signal),level,(payload.priorWork?'task-prior-':'task-portal-')+payload.requestId.toLowerCase());
 }
 export async function approveSchoolHomework(level:SchoolLevel,input:ApprovalInput,signal:AbortSignal){
   const payload=parseApprovalInput(input);
@@ -53,6 +53,26 @@ export function TeacherSchoolHomeworkPreview({level,onBusy,initialView='ALL'}:{i
   const [managementId,setManagementId]=useState<string|null>(null);
   const advancedBusy=useCallback((v:boolean)=>{setBusy(v);onBusy(v);},[onBusy]);
   const [target,setTarget]=useState('');
+  const [prior,setPrior]=useState(false);
+  const [books,setBooks]=useState<AssignmentOptions['books']>([]);
+  const [bookId,setBookId]=useState('');
+  const [bookError,setBookError]=useState(false);
+  const [fromPage,setFromPage]=useState('');
+  const [toPage,setToPage]=useState('');
+  const selectedBook=books.find(book=>book.id===bookId);
+  useEffect(()=>{
+    if(!prior||!target)return;
+    const [recipientId,teacherId,subjectId]=JSON.parse(target) as string[];
+    const recipient={recipientType:'STUDENT' as const,recipientId,teacherId,subjectId};
+    const c=new AbortController();
+    void post('teacher-school-assignment-options',level,{target:recipient,resourceId:null},c.signal)
+      .then(data=>{if(!c.signal.aborted)setBooks(parseAssignmentOptions(data,level,recipient,null).books);})
+      .catch(()=>{if(!c.signal.aborted)setBookError(true);});
+    return ()=>c.abort();
+  },[prior,target,level]);
+  function resetBook(){
+    setBooks([]);setBookId('');setBookError(false);setFromPage('');setToPage('');
+  }
   const [kind,setKind]=useState<SimpleHomeworkType>('FREE_TASK');
   const [title,setTitle]=useState('');
   const [amount,setAmount]=useState('');
@@ -67,11 +87,11 @@ export function TeacherSchoolHomeworkPreview({level,onBusy,initialView='ALL'}:{i
     return ()=>c.abort();
   },[level,revision]);
   useEffect(()=>{
-    if(!snapshot||busy||advancedOpen||packageOpen)return;
+    if(!snapshot||busy||formOpen||advancedOpen||packageOpen)return;
     const check=()=>{if(document.visibilityState!=='hidden'&&!pendingWrite.current)refresh();};
     const timer=window.setInterval(check,30000);window.addEventListener('focus',check);
     return ()=>{window.clearInterval(timer);window.removeEventListener('focus',check);};
-  },[snapshot,busy,refresh,advancedOpen,packageOpen]);
+  },[snapshot,busy,formOpen,refresh,advancedOpen,packageOpen]);
   useEffect(()=>()=>{pendingWrite.current?.abort();onBusy(false);},[onBusy]);
 
   const mutate=async (operation:(signal:AbortSignal)=>Promise<unknown>,success:string,after?:()=>void)=>{
@@ -90,15 +110,16 @@ export function TeacherSchoolHomeworkPreview({level,onBusy,initialView='ALL'}:{i
     const selected=snapshot?.targets.find(x=>choiceKey(x)===target);
     if(!selected||busy)return;
     const payload={studentId:selected.studentId,teacherId:selected.teacherId,subjectId:selected.subjectId,
-      taskType:kind,title:title.trim()||null,taskDate:startDate,dueDate,
+      ...(prior?{priorWork:true,resourceId:bookId||null,startPage:bookId?Number(fromPage):null,endPage:bookId?Number(toPage):null}:{}),
+      taskType:kind,title:title.trim()||null,taskDate:startDate,dueDate:prior?startDate:dueDate,
       targetQuestions:kind==='QUESTION_TARGET'?Number(amount):null,targetMinutes:kind==='DURATION_TARGET'?Number(amount):null};
     const signature=JSON.stringify(payload);
     if(retry.current?.signature!==signature)retry.current={signature,id:crypto.randomUUID()};
     let input:CreateHomeworkInput;
     try{input=parseCreateHomeworkInput({...payload,requestId:retry.current.id});}
     catch{setNotice({error:true,text:'Ödev açıklaması, hedef ve tarih bilgilerini kontrol edin.'});return;}
-    void mutate(signal=>createSchoolHomework(level,input,signal),'Ödev başarıyla verildi.',()=>{
-      retry.current=null;setTitle('');setAmount('');setFormOpen(false);setFilter('ALL');
+    void mutate(signal=>createSchoolHomework(level,input,signal),prior?'Geçmiş çalışma onaylı kaydedildi.':'Ödev başarıyla verildi.',()=>{
+      retry.current=null;setTitle('');setAmount('');setFormOpen(false);setFilter('ALL');setPrior(false);setTarget('');resetBook();setSearch('');
     });
   };
   const today=getLocalToday();
@@ -121,9 +142,12 @@ export function TeacherSchoolHomeworkPreview({level,onBusy,initialView='ALL'}:{i
   });
   return <section className="space-y-4" aria-label="Ödevlerim" aria-busy={busy||(!snapshot&&!failed)}>
     <div className="flex flex-wrap items-center justify-between gap-3">
-      <div><h2 className="text-xl font-bold text-slate-900">{advancedOpen||formOpen||packageOpen?'Ödev ver':'Ödevlerim'}</h2><p className="text-sm text-slate-500">{SCHOOL_LEVEL_LABELS[level]}</p></div>
+      <div><h2 className="text-xl font-bold text-slate-900">{prior?'Geçmiş çalışma':advancedOpen||formOpen||packageOpen?'Ödev ver':'Ödevlerim'}</h2><p className="text-sm text-slate-500">{SCHOOL_LEVEL_LABELS[level]}</p></div>
       {!advancedOpen&&!formOpen&&!packageOpen&&<div className="flex flex-wrap gap-2">
         <button type="button" disabled={busy} onClick={refresh} className="rounded-lg border bg-white px-3 py-2 text-sm inline-flex items-center gap-2"><RefreshCw className="h-4 w-4"/> Yenile</button>
+        <button type="button" disabled={busy||!snapshot} className="rounded-lg border border-blue-800 bg-white px-3 py-2 text-sm text-blue-900"
+          onClick={()=>{setManagementId(null);setNotice(null);setTarget('');setTitle('');setKind('FREE_TASK');resetBook();
+            setStartDate(getLocalToday());setPrior(true);setFormOpen(true);}}>Geçmiş çalışma ekle</button>
         <button type="button" disabled={busy} onClick={()=>{setManagementId(null);setNotice(null);setAdvancedOpen(true);}} className="rounded-lg bg-blue-900 px-4 py-2 text-sm text-white inline-flex items-center gap-2"><Plus className="h-4 w-4"/> Ödev ver</button>
       </div>}
     </div>
@@ -146,22 +170,37 @@ export function TeacherSchoolHomeworkPreview({level,onBusy,initialView='ALL'}:{i
         </button>)}
       </section>}
       {formOpen&&<form onSubmit={e=>{e.preventDefault();submit();}} className="rounded-xl border border-slate-200 bg-white p-5 space-y-3">
-        <h3 className="font-bold text-slate-900">Bireysel ödev ver</h3>
-        <p className="text-xs text-slate-600">Kitap gerektirmeyen bireysel ödevler için kullanın.</p>
-        <label className="block text-sm font-medium">Öğrenci ve ders<select required value={target} onChange={e=>setTarget(e.target.value)} disabled={busy} className="mt-1 block w-full rounded-lg border border-slate-300 p-2">
+        <h3 className="font-bold text-slate-900">{prior?'Geçmiş çalışmayı onayla':'Bireysel ödev ver'}</h3>
+        <p className="text-xs text-slate-600">{prior?'Kitap ve sayfa aralığı seçin veya çalışmayı açıklayın. Öğrenciye yeni ödev bildirimi gitmez.':'Kitap gerektirmeyen bireysel ödevler için kullanın.'}</p>
+        <label className="block text-sm font-medium">Öğrenci ve ders<select required value={target} onChange={e=>{resetBook();setTarget(e.target.value);}} disabled={busy} className="mt-1 block w-full rounded-lg border border-slate-300 p-2">
           <option value="">Seçiniz</option>{snapshot.targets.map(t=><option key={choiceKey(t)} value={choiceKey(t)}>{t.studentName} · {t.subjectName}</option>)}
         </select></label>
         {snapshot.targetCount>snapshot.targets.length&&<p className="text-xs text-amber-800">İlk {snapshot.targets.length} öğrenci-ders seçeneği gösteriliyor.</p>}
+        {prior?<fieldset disabled={busy} className="space-y-3">
+          <label className="block text-sm">Çalışma tarihi<input type="date" required max={getLocalToday()} value={startDate}
+            onChange={e=>setStartDate(e.target.value)} className="mt-1 block w-full rounded-lg border p-2"/></label>
+          {target&&<label className="block text-sm">Kitap (isteğe bağlı)
+            <select value={bookId} onChange={e=>{setBookId(e.target.value);setFromPage('');setToPage('');}} className="mt-1 block w-full rounded-lg border p-2">
+              <option value="">Kitapsız çalışma</option>
+              {books.map(book=><option key={book.id} value={book.id}>{book.name}</option>)}
+            </select>
+          </label>}
+          {bookError&&<p role="alert">Kitaplar alınamadı. Öğrenciyi tekrar seçin.</p>}
+          {selectedBook&&<div className="grid grid-cols-2 gap-3">
+            <label>İlk sayfa<input className="block w-full rounded-lg border p-2" type="number" min={selectedBook.startPage??1} max={selectedBook.endPage??undefined} required value={fromPage} onChange={e=>setFromPage(e.target.value)}/></label>
+            <label>Son sayfa<input className="block w-full rounded-lg border p-2" type="number" min={Number(fromPage)||selectedBook.startPage||1} max={selectedBook.endPage??undefined} required value={toPage} onChange={e=>setToPage(e.target.value)}/></label>
+          </div>}
+        </fieldset>:<>
         <label className="block text-sm font-medium">Ödev türü<select value={kind} onChange={e=>{setKind(e.target.value as SimpleHomeworkType);setAmount('');}} disabled={busy} className="mt-1 block w-full rounded-lg border border-slate-300 p-2">
           <option value="FREE_TASK">Serbest ödev</option><option value="QUESTION_TARGET">Soru hedefi</option><option value="DURATION_TARGET">Süre hedefi</option>
-        </select></label>
+        </select></label></>}
         {kind!=='FREE_TASK'&&<label className="block text-sm font-medium">{kind==='QUESTION_TARGET'?'Soru sayısı':'Süre (dakika)'}<input required type="number" min={1} max={kind==='QUESTION_TARGET'?10000:1440} step={1} value={amount} disabled={busy} onChange={e=>setAmount(e.target.value)} className="mt-1 block w-full rounded-lg border border-slate-300 p-2"/></label>}
-        <label className="block text-sm font-medium">Açıklama<textarea required={kind==='FREE_TASK'} maxLength={500} value={title} disabled={busy} onChange={e=>setTitle(e.target.value)} className="mt-1 block w-full rounded-lg border border-slate-300 p-2" rows={3}/></label>
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <label className="block text-sm font-medium">Açıklama<textarea required={!bookId&&kind==='FREE_TASK'} maxLength={500} value={title} disabled={busy} onChange={e=>setTitle(e.target.value)} className="mt-1 block w-full rounded-lg border border-slate-300 p-2" rows={3}/></label>
+        {!prior&&<div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <label className="text-sm font-medium">Başlangıç<input required type="date" value={startDate} disabled={busy} onChange={e=>{setStartDate(e.target.value);if(e.target.value>dueDate)setDueDate(e.target.value);}} className="mt-1 block w-full rounded-lg border border-slate-300 p-2"/></label>
           <label className="text-sm font-medium">Son tarih<input required type="date" min={startDate} value={dueDate} disabled={busy} onChange={e=>setDueDate(e.target.value)} className="mt-1 block w-full rounded-lg border border-slate-300 p-2"/></label>
-        </div>
-        <div className="flex gap-2 justify-end"><button type="button" disabled={busy} onClick={()=>{setFormOpen(false);setAdvancedOpen(true);}} className="rounded-lg border border-slate-300 px-4 py-2 text-sm">Vazgeç</button><button type="submit" disabled={busy||!snapshot.targets.some(t=>choiceKey(t)===target)} className="rounded-lg bg-blue-900 px-4 py-2 text-sm text-white disabled:opacity-50">{busy?'Kaydediliyor…':'Ödevi kaydet'}</button></div>
+        </div>}
+        <div className="flex gap-2 justify-end"><button type="button" disabled={busy} onClick={()=>{setFormOpen(false);if(prior){setPrior(false);setTarget('');resetBook();setTitle('');}else setAdvancedOpen(true);}} className="rounded-lg border border-slate-300 px-4 py-2 text-sm">Vazgeç</button><button type="submit" disabled={busy||!snapshot.targets.some(t=>choiceKey(t)===target)} className="rounded-lg bg-blue-900 px-4 py-2 text-sm text-white disabled:opacity-50">{busy?'Kaydediliyor…':prior?'Onaylı kaydet':'Ödevi kaydet'}</button></div>
       </form>}
       {!advancedOpen&&!packageOpen&&!formOpen&&<section className="rounded-xl border border-slate-200 bg-white p-4">
         <div className="flex flex-wrap gap-2 items-center">
@@ -225,7 +264,7 @@ export function TeacherSchoolHomeworkPreview({level,onBusy,initialView='ALL'}:{i
               <button type="button" disabled={busy} onClick={()=>{setAdvancedOpen(false);setFormOpen(false);setPackageOpen(false);setManagementId(t.id);}}
                 className="rounded-lg border border-slate-300 px-3 py-2 text-xs font-semibold">Kontrol / yönet</button>
               {t.canApprove&&<button type="button" disabled={busy} onClick={()=>{setManagementId(null);void mutate(signal=>approveSchoolHomework(level,{taskId:t.id,expected:t.verificationStatus,approved:t.verificationStatus!=='VERIFIED'},signal),t.verificationStatus==='VERIFIED'?'Onay geri alındı.':'Ödev onaylandı.');}}
-                className="rounded-lg border border-slate-300 px-3 py-2 text-xs font-semibold flex items-center gap-1"><CheckCircle2 className="h-4 w-4"/>{t.verificationStatus==='VERIFIED'?'Onayı geri al':'Onayla'}</button>}
+                className="rounded-lg border border-slate-300 px-3 py-2 text-xs font-semibold flex items-center gap-1"><CheckCircle2 className="h-4 w-4"/>{t.verificationStatus==='VERIFIED'?'Onayı geri al':t.isCompleted?'Onayla':'Doğrudan onayla'}</button>}
             </div>
           </li>)}
         </ul>

@@ -2,6 +2,14 @@
 
 Test ve canlı Supabase projelerini ayrı izle. Her kayıt için tarih, ortam, geçiş adı, ilgili dosya, uygulama sonucu, veri kontrolü ve geri dönüş koşullarını yaz. Hazırlanmış SQL ile uygulanmış işlemi ayır. Gizli değerleri ve satır içeriklerini kaydetme.
 
+## 23 Aralık 2026 – 074 · Yalnızca lgs-takip-staging
+
+[20261223081055 teacher_direct_prior_work](supabase/migrations/20261223081055_teacher_direct_prior_work.sql) üç özel işlevi güncelledi. CLI taslak dosyası uygulama sonrası uzak geçiş numarasıyla eşlendi. Öğretmen kapsamı mevcut görünürlük ve atama denetimlerinden geçiyor. Doğrudan onayda öğrenci teslim zamanı, soru sayısı ve test ilerlemesi yazılmıyor. Önceki durum verification_note alanındaki DIRECT_074 işaretiyle saklanıyor. Sadece teslimi ve önceki notu olmayan uygun bekleyen ödevler bu yola giriyor. Geçmiş çalışma tek işlemde onaylı oluşturuluyor.
+
+Önce ve sonra 47 ödevin içerik özeti aynı. 26 çalışma, 83 bildirim, 11 öğrenci, 7 ödev-test bağlantısı, 7 test ilerlemesi korundu. Üç işlev için anon ve authenticated doğrudan yürütme izni kapalı. İki kademe için sentetik uygunluk kontrolü geçti. Canlıya işlem yapılmadı.
+
+Geri dönüşte önce yeni işlemleri durdur, 074 ile oluşan onayları incele ve uygulama ile SQL uyumunu doğrula. [Önceki işlevler](docs/staging-migrations/rollback-074.sql) yalıtılmış provada geri yüklendi. Geri dönüş betiği yeni kayıtları silmez. Doğrudan onayların önceki durum bilgisini koruyacak plan olmadan geri dönme.
+
 ## 22 Aralık 2026 – 066 ve 067 · Canlı yayın
 
 [Yayın raporu](docs/yayin-066-067.md) · Canlıda 20261222204324_tarhan_topic_assignment_066_067 uygulandı. Geçiş geçmişine bir satır eklendi. 51 tabloda 5.650 eski kayıt korundu. Geri dönüş provası geçti. Ayrı test geçişlerini canlıda tekrarlama.
