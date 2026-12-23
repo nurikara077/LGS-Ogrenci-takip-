@@ -5,7 +5,8 @@ Son değerlendirme 23 Aralık 2026. Bir konuyu kapatırken tarihi, ortamı, kan�
 | Konu | Son gözlem | Kapanış ölçütü | Görev |
 | --- | --- | --- | --- |
 | Parola güvenliği · Staging doğrulandı | [073 raporu](docs/parola-duzeltme-073.md) · İlk giriş doğrulaması ve eski sıfırlama yollarının kapatılması e87baf8 ile test ortamında. | Gerçek hesapta parola değiştirilmedi. Canlı yayın ayrıca onay gerektirir. 070 genel SQL örneği ayrı inceleme bekliyor. | 069, 070, 073 |
-| Öğretmen onayı ve sınav önizlemesi · Açık | [069](docs/pr-incelemesi-069.md) · Tamamlanmadan onay ve geçmiş çalışma girişi okul portalında karşılanmıyor. | #103 için ürün kararı ve #91 için ekran testi bekleniyor. | 058, 069 |
+| Öğretmen onayı · Karar bekliyor | [071](docs/ogretmen-onayi-071.md) · Teslim öncesi onay ve geçmiş çalışmayı tek adımda onaylı kaydetme eksik. Teslimli tekil ödevde geri alma öğrenci kaydını korudu. | #103 için ayrı geliştirme kararı al. | 069, 071 |
+| Sınav önizlemesi · Açık | [069](docs/pr-incelemesi-069.md) · #91 için ekran testi bekleniyor. | Excel ve PDF önizlemesini kontrol et. | 058, 069 |
 | Öğrenci kaynakları ve ana kartlar · Karar bekliyor | [068 raporu](docs/dal-incelemesi-068.md) · Okul portalında ders ve metin filtresi yok. Haftalık ve genel ilerleme ölçümleri farklı. | Arama, haftalık gösterim ve mobil düzen kararlarını kaydet. Görsel arşiv kararına kadar dalları koru. | 058, 068 |
 | 055 son kabul · Kapandı | 22 Aralık 2026 · Yerel staging 8caf7bc. İlk turdaki iki zaman aşımı tam tekrarda görülmedi. | [Son kabul](docs/son-kabul-055.md) geçti. Paket boyutu uyarısı sürüyor. check-049 çalıştırılırken PASS 051 çıktısını doğrula. | 055 |
 | API testleri | 22 Aralık 2026 · Yerel staging, 9c484a8 tabanında [055](docs/son-kabul-055.md) sırasında görülen 17 hata giderildi. | Kapandı. Yetki beklentileri korundu. [18/18 ve genişletilmiş 113/113](CHANGELOG.md). | 060 |

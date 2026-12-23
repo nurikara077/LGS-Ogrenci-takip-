@@ -147,7 +147,9 @@ Bu tablo son doğrulama anını gösterir. Belge commitleri dalın son kimliğin
 
 **073 staging aktarımı tamamlandı** · [Kabul raporu](docs/parola-duzeltme-073.md). e87baf8 test adresinde doğrulandı. 139 test ve üç rolün sentetik ilk giriş kontrolü geçti. Canlı değişmedi.
 
-**Önerilen sonraki görev 071** · #103 öğretmen onayı ve geçmiş çalışma girişini incele.
+**071 incelemesi tamamlandı** · [Öğretmen onayı](docs/ogretmen-onayi-071.md) · 57 test geçti. Teslimli ödevde geri alma başarılı. Doğrudan onay ve onaylı geçmiş çalışma için geliştirme kararı bekleniyor.
+
+**Önerilen sonraki görev 072** · #91 Excel ve PDF önizleme kabulünü test ortamında yap.
 
 **Yayın planı · 22 Aralık 2026** · 051 ve 052 tamamlandı. [054–058](TASKS.md) kapsamında eski dalların incelenmesi, son kabul, güncel yedek ve geçiş provası, onaylı yayın ve temizlik planlandı. 054–057 tamamlandı, 058 bekliyor.
 

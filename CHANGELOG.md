@@ -2,6 +2,10 @@
 
 Yeni kayıtları en üste ekle. Tarihi, görev numarasını, ortamı, kullanıcıya etkisini, doğrulamayı ve varsa bilinen commit bağlantısını yaz. Dağıtımı ayrıca doğruladıysan yayın durumunu kaydet.
 
+## 23 Aralık 2026 – 071 · Öğretmen onayı
+
+[Chrome ve yalıtılmış SQL sonuçları](docs/ogretmen-onayi-071.md) kaydedildi. İki eksik işlev belirlendi. Yalnızca belgeler güncellendi.
+
 ## 23 Aralık 2026 – 073 · Staging aktarımı
 
 [İlk giriş ve parola sıfırlama](docs/parola-duzeltme-073.md) · e87baf8 test sitesinde doğrulandı. Üç rolün tarayıcı kontrolünde sentetik yanıtlar kullanıldı.

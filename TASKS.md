@@ -145,4 +145,6 @@ Aşağıdaki maddeler mevcut işlevlerde eksik kontrolü içindir. Önce geçerl
 
 - [x] **073** · 23 Aralık 2026 · [Parola güvenliği düzeltmesi ve staging kabulü](docs/parola-duzeltme-073.md). e87baf8, 139 test ve üç rolün sentetik tarayıcı kontrolü geçti. Canlıya alınmadı.
 
+- [x] **071** · 23 Aralık 2026 · [Öğretmen onayı ve geçmiş çalışma incelemesi](docs/ogretmen-onayi-071.md). Teslimli ödevde geri alma geçti. İki geliştirme açık.
+
 Yeni işlere sıradaki boş numarayı ver. Tamamlanan görevleri yeniden numaralandırma.
