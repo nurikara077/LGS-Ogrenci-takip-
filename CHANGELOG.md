@@ -2,6 +2,10 @@
 
 Yeni kayıtları en üste ekle. Tarihi, görev numarasını, ortamı, kullanıcıya etkisini, doğrulamayı ve varsa bilinen commit bağlantısını yaz. Dağıtımı ayrıca doğruladıysan yayın durumunu kaydet.
 
+## 23 Aralık 2026 – 070 · Parola ve oturum incelemesi
+
+[070 raporu](docs/parola-oturum-070.md) · 126 yerel test ve hedefli SQL geçti. Genel SQL örneğinin iki sınırlaması ve #73 açıkları kaydedildi. Yalnızca belgeler değişti.
+
 ## 23 Aralık 2026 – 069 · Açık PR incelemesi
 
 [Beş PR karşılaştırıldı](docs/pr-incelemesi-069.md). 12 dosyada 129 test geçti. PR’lar açık bırakıldı. Yalnızca belgeler güncellendi.

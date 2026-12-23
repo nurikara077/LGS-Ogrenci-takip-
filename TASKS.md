@@ -141,4 +141,6 @@ Aşağıdaki maddeler mevcut işlevlerde eksik kontrolü içindir. Önce geçerl
 
 - [x] **069** · 23 Aralık 2026 · [Beş açık PR incelendi](docs/pr-incelemesi-069.md). 129 test geçti. 058 açık.
 
+- [x] **070** · 23 Aralık 2026 · [Yalıtılmış parola ve oturum incelemesi](docs/parola-oturum-070.md). 126 test ve hedefli SQL geçti. İki güvenlik konusu açık.
+
 Yeni işlere sıradaki boş numarayı ver. Tamamlanan görevleri yeniden numaralandırma.

@@ -143,7 +143,9 @@ Bu tablo son doğrulama anını gösterir. Belge commitleri dalın son kimliğin
 
 **069 tamamlandı · 23 Aralık 2026** · [Beş PR incelemesi](docs/pr-incelemesi-069.md). #73 ve #103 kısmi, #91 ekran testi bekliyor. #88 ve #90 işlevleri mevcut. 058 açık.
 
-**Önerilen sonraki görev 070** · #73 kapsamındaki eski parola sıfırlama yollarını ve oturum geçersizleştirmeyi yalıtılmış ortamda incele.
+**070 tamamlandı · 23 Aralık 2026** · [Parola ve oturum raporu](docs/parola-oturum-070.md). Portal sıfırlamasında beş eski oturum reddedildi. Eski sıfırlama yolları ve geçici parola teyidi açık.
+
+**Önerilen sonraki görev 071** · #103 öğretmen onayı ve geçmiş çalışma girişini incele. #73 düzeltmesi için ayrıca karar bekleniyor.
 
 **Yayın planı · 22 Aralık 2026** · 051 ve 052 tamamlandı. [054–058](TASKS.md) kapsamında eski dalların incelenmesi, son kabul, güncel yedek ve geçiş provası, onaylı yayın ve temizlik planlandı. 054–057 tamamlandı, 058 bekliyor.
 
