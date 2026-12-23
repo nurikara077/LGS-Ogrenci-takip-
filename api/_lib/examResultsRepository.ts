@@ -2278,13 +2278,17 @@ export async function processExamResultPdf(
     const parsedDocument = parseExamResultsPdfPages(pages, subjects);
     assertParsedPdfRowSubjectLimits(parsedDocument.rows);
     const parsedRows: ParsedExamPdfRow[] = parsedDocument.rows;
+    // Match the edited fields signed at preview. Keep document precedence for legacy imports without a preview.
+    const hasPreview = input.previewToken !== undefined && input.previewToken !== null;
     const resolvedTitle = requiredText(
-      parsedDocument.detectedExamName || providedTitle || undefined,
+      hasPreview ? providedTitle || parsedDocument.detectedExamName : parsedDocument.detectedExamName || providedTitle,
       'Deneme adı',
       120,
     );
-    const resolvedExamDate = parseExamDate(parsedDocument.detectedExamDate || providedExamDate || undefined);
-    const previewClaims = input.previewToken !== undefined && input.previewToken !== null
+    const resolvedExamDate = parseExamDate(
+      hasPreview ? providedExamDate || parsedDocument.detectedExamDate : parsedDocument.detectedExamDate || providedExamDate,
+    );
+    const previewClaims = hasPreview
       ? decodeAndVerifyPdfPreviewToken(input.previewToken, actor, resolvedTitle, resolvedExamDate)
       : undefined;
     if (previewClaims?.corrected) {

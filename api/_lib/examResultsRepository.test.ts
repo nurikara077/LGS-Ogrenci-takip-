@@ -1667,7 +1667,7 @@ describe('exam result PDF preview (read-only)', () => {
     },
   ];
 
-  const createSyntheticPdfPreview = async () => {
+  const createSyntheticPdfPreview = async (title = 'Sentetik PDF', examDate = '2026-11-22', pdfSha256 = 'a'.repeat(64)) => {
     vi.stubEnv('NODE_ENV', 'test');
     vi.stubEnv('VERCEL', '1');
     vi.stubEnv('VERCEL_PROJECT_ID', 'prj_AcaZNUogGu4WCmt7aP1fQDcXObpV');
@@ -1692,13 +1692,45 @@ describe('exam result PDF preview (read-only)', () => {
     detectPdfMetadataMock.mockReturnValue({});
     matchExamStudentMock.mockReturnValue(undefined);
     const preview = await previewExamResultPdf('admin-1', {
-      title: 'Sentetik PDF',
-      examDate: '2026-11-22',
+      title,
+      examDate,
       pages: [{items: [{text: 'SYNTHETIC', x: 10, y: 20, width: 30}]}],
-      pdfSha256: 'a'.repeat(64),
+      pdfSha256,
     });
     return {preview, ...client};
   };
+
+  const pdfImportId = 'e0d9b6b9-59b2-4efb-8b12-9e35329aee11';
+  const fixtureDigest = createHash('sha256').update('%PDF-staging-fixture').digest('hex');
+
+  it.each([
+    ['Düzeltilen ad', '2026-11-22'],
+    ['Sentetik PDF', '2026-11-23'],
+    ['İki değişiklik', '2026-11-24'],
+    ['Sentetik PDF', '2026-11-22'],
+  ])('075 saves the previewed PDF title and date: %s, %s', async (title, examDate) => {
+    const {preview, rpc} = await createSyntheticPdfPreview(title, examDate, fixtureDigest);
+    extractExamPdfPagesMock.mockResolvedValue([]);
+    rpc.mockResolvedValue({data: {importId: pdfImportId, matchedCount: 0, pendingCount: 1}, error: null});
+    await processExamResultPdf('admin-1', {importId: pdfImportId, title, examDate, previewToken: preview.previewToken});
+    expect(rpc).toHaveBeenCalledExactlyOnceWith('create_exam_result_import_once', expect.objectContaining({
+      p_title: title,
+      p_exam_date: examDate,
+    }));
+  });
+
+  it.each([
+    ['Önizlenmeyen ad', '2026-11-22', fixtureDigest],
+    ['Sentetik PDF', '2026-11-23', fixtureDigest],
+    ['Sentetik PDF', '2026-11-22', 'b'.repeat(64)],
+  ])('075 rejects stale PDF metadata or a replaced file before saving (%s, %s)', async (title, examDate, digest) => {
+    const {preview, rpc} = await createSyntheticPdfPreview('Sentetik PDF', '2026-11-22', digest);
+    extractExamPdfPagesMock.mockResolvedValue([]);
+    await expect(processExamResultPdf('admin-1', {
+      importId: pdfImportId, title, examDate, previewToken: preview.previewToken,
+    })).rejects.toMatchObject({statusCode: 409});
+    expect(rpc).not.toHaveBeenCalled();
+  });
 
   it('önizleme üretir, eşleşme/uyarı döndürür ve Storage/DB yazımı yapmaz', async () => {
     vi.stubEnv('NODE_ENV', 'test');

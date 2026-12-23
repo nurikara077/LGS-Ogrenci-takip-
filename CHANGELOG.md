@@ -2,6 +2,10 @@
 
 Yeni kayıtları en üste ekle. Tarihi, görev numarasını, ortamı, kullanıcıya etkisini, doğrulamayı ve varsa bilinen commit bağlantısını yaz. Dağıtımı ayrıca doğruladıysan yayın durumunu kaydet.
 
+## 23 Aralık 2026 – 075 · PDF sınav bilgileri
+
+Staging için kayıt sırasında imzalı önizlemedeki ad ve tarih esas alındı. Yedi yeni senaryo dahil 122 hedefli test ve TypeScript kontrolü geçti. [072 bulgusu](docs/sinav-yukleme-072.md) için dağıtım kontrolü bekleniyor.
+
 ## 23 Aralık 2026 – 072 · Excel ve PDF sonuç girişi
 
 [072 raporu](docs/sinav-yukleme-072.md) · 115 hedefli test geçti. Beş ek senaryoda otomatik okunan PDF bilgilerinin düzeltilmesine ilişkin iki kayıt hatası doğrulandı. Yalnızca belgeler değişti.
