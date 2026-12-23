@@ -4,6 +4,7 @@ Son değerlendirme 23 Aralık 2026. Bir konuyu kapatırken tarihi, ortamı, kan�
 
 | Konu | Son gözlem | Kapanış ölçütü | Görev |
 | --- | --- | --- | --- |
+| Eski hesap oluşturma · Açık | [058 incelemesi](docs/temizlik-058.md) · Eski hesap oluşturma yollarında sabit başlangıç parolası kaldı. Okul portalı modunda bu yollar kapalı. | Eski mod açılmadan giderilmeli. PR #73 korunsun. | 058, 070, 073 |
 | Parola güvenliği · Staging doğrulandı | [073 raporu](docs/parola-duzeltme-073.md) · İlk giriş doğrulaması ve eski sıfırlama yollarının kapatılması e87baf8 ile test ortamında. | Gerçek hesapta parola değiştirilmedi. Canlı yayın ayrıca onay gerektirir. 070 genel SQL örneği ayrı inceleme bekliyor. | 069, 070, 073 |
 | Öğretmen onayı · Staging doğrulandı | [074](docs/ogretmen-onayi-074.md) · [071](docs/ogretmen-onayi-071.md) kapsamındaki iki eksik giderildi. | Canlı yayın ve #103 kapatma kararı ayrı tutuluyor. | 069, 071, 074 |
 | PDF sonuç girişi · Testte kapandı | [075](docs/pdf-kayit-075.md) sonrası [072 son kabulü](docs/sinav-yukleme-072.md) geçti. | #91 açık bırakıldı. Canlıya aktarılmadı. | 069, 072, 075 |

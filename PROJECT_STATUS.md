@@ -157,7 +157,9 @@ Bu tablo son doğrulama anını gösterir. Belge commitleri dalın son kimliğin
 
 **072 tamamlandı** · [Son kabul](docs/sinav-yukleme-072.md) · 2bad1d6 test dağıtımında Chrome kontrolleri geçti. 122 hedefli test ve dokuz ek senaryo başarılı.
 
-**Sıradaki görev 058** · Temizlik değerlendirmesini güncel dal farkları ve açık PR’larla tamamla. Silme, PR kapatma ve canlı yayın için onay yok.
+**058 · İnceleme tamamlandı** · [Rapor](docs/temizlik-058.md) ve [73 çalışma dalı](docs/dal-uclari-058.md) kaydedildi. Beş açık PR korunuyor. 247 test geçti, ek TypeScript kontrolünde 94 tanı kaldı. 073, 074 ve 075 main’e aktarılmadı.
+
+**Sıradaki görev 058** · Temizlik kararını bekle. Dal silme, PR kapatma, kod ve paket kaldırma veya canlı yayın için onay yok.
 
 **Yayın planı · 22 Aralık 2026** · 051 ve 052 tamamlandı. [054–058](TASKS.md) kapsamında eski dalların incelenmesi, son kabul, güncel yedek ve geçiş provası, onaylı yayın ve temizlik planlandı. 054–057 tamamlandı, 058 bekliyor.
 

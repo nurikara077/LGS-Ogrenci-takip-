@@ -2,6 +2,11 @@
 
 Yeni kayıtları en üste ekle. Tarihi, görev numarasını, ortamı, kullanıcıya etkisini, doğrulamayı ve varsa bilinen commit bağlantısını yaz. Dağıtımı ayrıca doğruladıysan yayın durumunu kaydet.
 
+## 23 Aralık 2026 – 058 · Temizlik incelemesi
+
+- [73 çalışma dalı](docs/dal-uclari-058.md), beş açık PR, beş bağlantısız kaynak dosyası ve üç paket adayı [raporlandı](docs/temizlik-058.md). 247 hedefli test geçti. Ek TypeScript denetimi 94 tanı verdi.
+- Yalnızca belgeler güncellendi. Silme, PR kapatma, veritabanı işlemi ve canlı yayın yapılmadı. Temizlik onay bekliyor.
+
 ## 23 Aralık 2026 – 072 · Son kabul
 
 [Excel ve PDF kabulü](docs/sinav-yukleme-072.md) staging 2bad1d6 üzerinde tamamlandı. Üç PDF düzeltme senaryosu, eksik bilgi ve kayıt kontrolleri geçti. Sadece proje hafızası güncellendi.
