@@ -2,6 +2,11 @@
 
 Yeni kayıtları en üste ekle. Tarihi, görev numarasını, ortamı, kullanıcıya etkisini, doğrulamayı ve varsa bilinen commit bağlantısını yaz. Dağıtımı ayrıca doğruladıysan yayın durumunu kaydet.
 
+## 23 Aralık 2026 – 076 · Geçici parola
+
+- [Eski hesap oluşturma yollarında](docs/hesap-olusturma-076.md) sunucuda hesap başına parola üretimi ve ilk giriş zorunluluğu doğrulandı. Arayüz sabit parola göstermiyor. 21 dosyada 349 test, TypeScript ve iki derleme geçti.
+- Uygulama d096677 yalnızca staging dalına gönderildi. Veritabanına yazılmadı. PR #73 açık kaldı.
+
 ## 23 Aralık 2026 – 058 · Temizlik incelemesi
 
 - [73 çalışma dalı](docs/dal-uclari-058.md), beş açık PR, beş bağlantısız kaynak dosyası ve üç paket adayı [raporlandı](docs/temizlik-058.md). 247 hedefli test geçti. Ek TypeScript denetimi 94 tanı verdi.

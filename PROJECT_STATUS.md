@@ -159,6 +159,8 @@ Bu tablo son doğrulama anını gösterir. Belge commitleri dalın son kimliğin
 
 **058 · İnceleme tamamlandı** · [Rapor](docs/temizlik-058.md) ve [73 çalışma dalı](docs/dal-uclari-058.md) kaydedildi. Beş açık PR korunuyor. 247 test geçti, ek TypeScript kontrolünde 94 tanı kaldı. 073, 074 ve 075 main’e aktarılmadı.
 
+**076 · Test ortamında tamamlandı** · [Doğrulama](docs/hesap-olusturma-076.md) · 23 Aralık 2026 · d096677 ile yeni hesaplara sunucuda rastgele geçici parola veriliyor. 349 test ve derlemeler geçti. 073, 074, 075 ve 076 için canlı yayın yapılmadı.
+
 **Sıradaki görev 058** · Temizlik kararını bekle. Dal silme, PR kapatma, kod ve paket kaldırma veya canlı yayın için onay yok.
 
 **Yayın planı · 22 Aralık 2026** · 051 ve 052 tamamlandı. [054–058](TASKS.md) kapsamında eski dalların incelenmesi, son kabul, güncel yedek ve geçiş provası, onaylı yayın ve temizlik planlandı. 054–057 tamamlandı, 058 bekliyor.
