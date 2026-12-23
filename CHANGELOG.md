@@ -2,6 +2,10 @@
 
 Yeni kayıtları en üste ekle. Tarihi, görev numarasını, ortamı, kullanıcıya etkisini, doğrulamayı ve varsa bilinen commit bağlantısını yaz. Dağıtımı ayrıca doğruladıysan yayın durumunu kaydet.
 
+## 23 Aralık 2026 – 077 · Hesap güvenliği incelemesi
+
+- [Oturumsuz dizin riski ve kurtarma sonuçları](docs/hesap-guvenligi-077.md) kaydedildi. 317 test ve dört yalıtılmış SQL senaryosu geçti. Uygulama, gerçek hesaplar ve açık PR değişmedi.
+
 ## 23 Aralık 2026 – 058 · Son PR kontrolü
 
 - [Beş PR incelendi](docs/pr-son-kontrol-058.md). #88, #90, #91 ve #103 birleştirilmeden kapatıldı. #73 açık kaldı. 30 dosyada 544 test geçti. Dal silinmedi.

@@ -165,7 +165,9 @@ Bu tablo son doğrulama anını gösterir. Belge commitleri dalın son kimliğin
 
 **058 · PR son kontrolü · 23 Aralık 2026** · [#88, #90, #91 ve #103 kapatıldı](docs/pr-son-kontrol-058.md). 49 dal korundu. 544 hedefli test geçti.
 
-**Sıradaki görev 058** · Tek açık PR #73 için giriş öncesi hesap dizini ve eski hesap kurtarma kapsamını değerlendir. Yeni PR kapatma, dal silme, kod veya paket kaldırma ve canlı yayın için onay yok.
+**077 · 23 Aralık 2026** · [İnceleme tamamlandı](docs/hesap-guvenligi-077.md). 317 test ve dört yalıtılmış kurtarma senaryosu geçti. Oturumsuz dizin yanıtı kişisel veri içerebiliyor. Kod değişmedi.
+
+**Önerilen sonraki adım** · Giriş öncesi dizini kapatma ve doğrulama. 058 kapsamında #73 açık. Geçici parola teslimi için karar bekleniyor. Başka değişiklik veya canlı yayın onayı yok.
 
 **Yayın planı · 22 Aralık 2026** · 051 ve 052 tamamlandı. [054–058](TASKS.md) kapsamında eski dalların incelenmesi, son kabul, güncel yedek ve geçiş provası, onaylı yayın ve temizlik planlandı. 054–057 tamamlandı, 058 bekliyor.
 

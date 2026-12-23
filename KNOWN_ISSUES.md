@@ -4,7 +4,7 @@ Son değerlendirme 23 Aralık 2026. Bir konuyu kapatırken tarihi, ortamı, kan�
 
 | Konu | Son gözlem | Kapanış ölçütü | Görev |
 | --- | --- | --- | --- |
-| #73 · Kapsam kararı | [Son kontrol](docs/pr-son-kontrol-058.md) · Giriş öncesi hesap dizini etkin. Eski sıfırlama yolları kapalı. | Eksik kimlik kaydı kurtarma ve dizin erişimi kararı bekliyor. PR açık. | 058, 073, 076 |
+| Giriş öncesi hesap dizini · Yüksek öncelik | [077](docs/hesap-guvenligi-077.md) · Giriş ekranı listeyi çağırmıyor ancak eski API oturum olmadan hesap ve sınıf bilgisi döndürüyor. | Oturumsuz dizin yanıtını kapat ve hesap verisi dönmediğini doğrula. Eksik parola kaydı kurtarma yalıtılmış testte geçti. #73 açık. | 058, 073, 076, 077 |
 | Eski hesap oluşturma · Staging doğrulandı | [076](docs/hesap-olusturma-076.md) · Dört eski giriş noktası için sabit parola kaldırıldı. | Mevcut hesapların parolaları değiştirilmedi. Eski istemciler yenilenmeli. PR #73 kararı ve canlı yayın ayrı. | 058, 070, 073, 076 |
 | Parola güvenliği · Staging doğrulandı | [073 raporu](docs/parola-duzeltme-073.md) · İlk giriş doğrulaması ve eski sıfırlama yollarının kapatılması e87baf8 ile test ortamında. | Gerçek hesapta parola değiştirilmedi. Canlı yayın ayrıca onay gerektirir. 070 genel SQL örneği ayrı inceleme bekliyor. | 069, 070, 073 |
 | Öğretmen onayı · Staging doğrulandı | [074](docs/ogretmen-onayi-074.md) · [071](docs/ogretmen-onayi-071.md) kapsamındaki iki eksik giderildi. | Canlı yayın ve #103 kapatma kararı ayrı tutuluyor. | 069, 071, 074 |
