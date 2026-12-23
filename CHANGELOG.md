@@ -2,6 +2,10 @@
 
 Yeni kayıtları en üste ekle. Tarihi, görev numarasını, ortamı, kullanıcıya etkisini, doğrulamayı ve varsa bilinen commit bağlantısını yaz. Dağıtımı ayrıca doğruladıysan yayın durumunu kaydet.
 
+## 23 Aralık 2026 – 058 · Son PR kontrolü
+
+- [Beş PR incelendi](docs/pr-son-kontrol-058.md). #88, #90, #91 ve #103 birleştirilmeden kapatıldı. #73 açık kaldı. 30 dosyada 544 test geçti. Dal silinmedi.
+
 ## 23 Aralık 2026 – 058 · İlk dal temizliği
 
 - [26 eski dal](docs/dal-temizligi-058.md) yedekten geri yükleme ve son GitHub kontrolleri sonrasında silindi. Diğer 49 dal ve beş açık PR doğrulandı. Uygulama kodu ve veriler değişmedi.

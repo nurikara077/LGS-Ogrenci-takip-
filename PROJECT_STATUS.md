@@ -163,7 +163,9 @@ Bu tablo son doğrulama anını gösterir. Belge commitleri dalın son kimliğin
 
 **058 · 23 Aralık 2026** · [26 dalın temizliği](docs/dal-temizligi-058.md) tamamlandı. GitHub’da 49 dal ve beş açık PR kaldı. Yerel geri yükleme doğrulandı.
 
-**Sıradaki görev 058** · Kalan işler için karar bekle. Başka dal silme, PR kapatma, kod veya paket kaldırma ve canlı yayın için onay yok.
+**058 · PR son kontrolü · 23 Aralık 2026** · [#88, #90, #91 ve #103 kapatıldı](docs/pr-son-kontrol-058.md). 49 dal korundu. 544 hedefli test geçti.
+
+**Sıradaki görev 058** · Tek açık PR #73 için giriş öncesi hesap dizini ve eski hesap kurtarma kapsamını değerlendir. Yeni PR kapatma, dal silme, kod veya paket kaldırma ve canlı yayın için onay yok.
 
 **Yayın planı · 22 Aralık 2026** · 051 ve 052 tamamlandı. [054–058](TASKS.md) kapsamında eski dalların incelenmesi, son kabul, güncel yedek ve geçiş provası, onaylı yayın ve temizlik planlandı. 054–057 tamamlandı, 058 bekliyor.
 
