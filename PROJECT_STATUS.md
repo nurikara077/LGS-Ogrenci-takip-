@@ -139,7 +139,9 @@ Bu tablo son doğrulama anını gösterir. Belge commitleri dalın son kimliğin
 
 **067 · Canlı** · Ödev ver ekranı sınıf veya öğrenci seçimiyle başlar. Kitap, konu ve test seçiminden sonra başlangıç, teslim ve kontrol günü belirlenir. Kitapsız ödevler, sayfa aralığı ve paketler Diğer ödev seçenekleri altında. İki geçiş canlıda tek sürüm olarak uygulandı.
 
-**Önerilen sonraki görev 058** · 054 envanterinden yalnızca açıkça onaylanan temizliği yap.
+**068 tamamlandı · 23 Aralık 2026** · [Altı dal incelemesi](docs/dal-incelemesi-068.md) öğrenci kaynak araması, ilerleme kartı, kart düzeni ve alternatif Excel test dosyası farklarını kaydetti. Altı dal korundu.
+
+**Önerilen sonraki görev 069** · Açık beş PR’ın kapsamını güncel dallarla karşılaştır. 058 kapsamında silme veya kapatma onayı yok.
 
 **Yayın planı · 22 Aralık 2026** · 051 ve 052 tamamlandı. [054–058](TASKS.md) kapsamında eski dalların incelenmesi, son kabul, güncel yedek ve geçiş provası, onaylı yayın ve temizlik planlandı. 054–057 tamamlandı, 058 bekliyor.
 

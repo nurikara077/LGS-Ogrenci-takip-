@@ -2,6 +2,10 @@
 
 Yeni kayıtları en üste ekle. Tarihi, görev numarasını, ortamı, kullanıcıya etkisini, doğrulamayı ve varsa bilinen commit bağlantısını yaz. Dağıtımı ayrıca doğruladıysan yayın durumunu kaydet.
 
+## 23 Aralık 2026 – 068 · Altı eski dal
+
+[İnceleme](docs/dal-incelemesi-068.md) staging 6ba0bcc üzerinde yapıldı. 13 dosyada 126 hedefli test geçti. Yalnız proje hafızası güncellendi. Silme ve birleştirme yapılmadı.
+
 ## 22 Aralık 2026 – 066 ve 067 · Canlı yayın
 
 [Yayın raporu](docs/yayin-066-067.md) · b2dd083 ile ortak sınıf ve öğrenci ödev ekranı, kısmi test seçimi, öğrenci bazlı tekrar kontrolü ve kontrol tarihi canlıya alındı. Sekiz arayüz senaryosu geçti.

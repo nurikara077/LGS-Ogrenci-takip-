@@ -137,4 +137,6 @@ Aşağıdaki maddeler mevcut işlevlerde eksik kontrolü içindir. Önce geçerl
 
 - [x] **067** · 22 Aralık 2026 · Sınıf ve bireysel öğrenci için kitap, konu, test ve tarih seçimi birleştirildi. İki kademede doğrulandı ve [canlıya alındı](docs/yayin-066-067.md).
 
+- [x] **068** · 23 Aralık 2026 · [Altı eski dal incelendi](docs/dal-incelemesi-068.md). 126 hedefli test geçti. Ürün kararları ve 058 temizliği açık.
+
 Yeni işlere sıradaki boş numarayı ver. Tamamlanan görevleri yeniden numaralandırma.
