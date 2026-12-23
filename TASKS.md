@@ -149,7 +149,7 @@ Aşağıdaki maddeler mevcut işlevlerde eksik kontrolü içindir. Önce geçerl
 
 - [x] **074** · 23 Aralık 2026 · [Doğrudan onay ve geçmiş çalışma](docs/ogretmen-onayi-074.md) staging ortamında doğrulandı. Canlıya alınmadı.
 
-- [ ] **072** · 23 Aralık 2026 · [Excel ve PDF kabulü](docs/sinav-yukleme-072.md) kısmi. PDF’den okunan ad veya tarih değişince kayıt reddediliyor. 075 sonrasında yeniden doğrula.
-- [ ] **075** · PDF önizlemesi ile kayıtta ad ve tarih önceliğini eşitle. Dosya ve tekrar kontrollerini koru. Uygulama onayı bekleniyor.
+- [ ] **072** · [Excel ve PDF son kabulü](docs/sinav-yukleme-072.md) · 075 engeli giderildi. Son kabul kararı bekleniyor.
+- [x] **075** · 23 Aralık 2026 · [PDF ad ve tarih düzeltmesi](docs/pdf-kayit-075.md) staging ortamında doğrulandı. 122 test geçti. Canlı değişmedi.
 
 Yeni işlere sıradaki boş numarayı ver. Tamamlanan görevleri yeniden numaralandırma.

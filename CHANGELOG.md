@@ -4,7 +4,7 @@ Yeni kayıtları en üste ekle. Tarihi, görev numarasını, ortamı, kullanıc�
 
 ## 23 Aralık 2026 – 075 · PDF sınav bilgileri
 
-Staging için kayıt sırasında imzalı önizlemedeki ad ve tarih esas alındı. Yedi yeni senaryo dahil 122 hedefli test ve TypeScript kontrolü geçti. [072 bulgusu](docs/sinav-yukleme-072.md) için dağıtım kontrolü bekleniyor.
+Staging için kayıt sırasında imzalı önizlemedeki ad ve tarih esas alındı. Yedi yeni senaryo dahil 122 hedefli test ve TypeScript kontrolü geçti. [1b78129 test dağıtımı ve Chrome doğrulaması](docs/pdf-kayit-075.md) tamamlandı. Canlı değişmedi.
 
 ## 23 Aralık 2026 – 072 · Excel ve PDF sonuç girişi
 

@@ -5,7 +5,7 @@
 | Ortam | Yayın kaynağı | Son doğrulama |
 | --- | --- | --- |
 | [Canlı](https://lgs-ogrenci-takip.vercel.app) | main | b2dd083 · Ana sayfa ve sağlık yanıtları HTTP 200. Ödev ekranında sekiz sentetik senaryo geçti. |
-| [Test](https://lgs-ogrenci-takip-staging.vercel.app) | staging | d46cba1 · İki sağlık yanıtı HTTP 200. [074 kabulü](docs/ogretmen-onayi-074.md) |
+| [Test](https://lgs-ogrenci-takip-staging.vercel.app) | staging | 1b78129 · İki sağlık yanıtı HTTP 200. [075 doğrulaması](docs/pdf-kayit-075.md) |
 
 Bu tablo son doğrulama anını gösterir. Belge commitleri dalın son kimliğini değiştirebilir. Yeni oturumda GitHub dalını ve yayındaki sürümü ayrı kontrol et. Test ve canlı veritabanları ayrıdır.
 
@@ -153,7 +153,9 @@ Bu tablo son doğrulama anını gösterir. Belge commitleri dalın son kimliğin
 
 **072 kısmi kabul** · [Excel ve PDF kontrolü](docs/sinav-yukleme-072.md). Eksik bilgi kontrolleri geçti. PDF’den algılanmış alanı düzeltme sorunu iki senaryoda tekrarlandı.
 
-**Önerilen sonraki görev 075** · PDF önizlemesi ve kaydında ad ve tarih seçimini eşitle, ardından 072 son kabulünü tekrarla.
+**075 tamamlandı** · [PDF kayıt raporu](docs/pdf-kayit-075.md) · Staging 1b78129 üzerinde ad ve tarih düzeltmeleri doğrulandı. Canlı yayın yapılmadı.
+
+**Sıradaki görev 072** · Excel ve PDF son kabulünü sonuçlandır. 058 temizlik değerlendirmesi de açık. Silme veya PR kapatma onayı yok.
 
 **Yayın planı · 22 Aralık 2026** · 051 ve 052 tamamlandı. [054–058](TASKS.md) kapsamında eski dalların incelenmesi, son kabul, güncel yedek ve geçiş provası, onaylı yayın ve temizlik planlandı. 054–057 tamamlandı, 058 bekliyor.
 
