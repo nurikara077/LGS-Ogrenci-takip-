@@ -1,12 +1,6 @@
 import {createHash} from 'node:crypto';
 import type {DataManagementPreview, DataManagementResult} from '../../src/types.js';
-import {hashPbkdf2Password} from './authCrypto.js';
-import {
-  createAuthCredentialIfMissing,
-  findAuthCredentialByUserId,
-  resetAuthCredentialIfUnchanged,
-  type SupabaseAuthCredential,
-} from './supabaseAuthRepository.js';
+
 import {requireSupabaseAdminActor} from './supabaseActor.js';
 import {getSupabaseServerClient} from './supabase.js';
 
@@ -15,7 +9,7 @@ export type StudentAccountOperation = 'STUDENT_DEACTIVATE' | 'STUDENT_PASSWORD_R
 export class StudentAccountManagementError extends Error {
   constructor(
     message: string,
-    readonly statusCode: 400 | 404 | 409 | 502,
+    readonly statusCode: 403 | 400 | 404 | 409 | 502,
   ) {
     super(message);
     this.name = 'StudentAccountManagementError';
@@ -108,16 +102,14 @@ async function buildPreview(
   sessionUserId: string,
   operation: StudentAccountOperation,
   studentId: string,
-): Promise<{preview: DataManagementPreview; credential: SupabaseAuthCredential | null}> {
+): Promise<{preview: DataManagementPreview}> {
+  if (operation !== 'STUDENT_DEACTIVATE') throw new StudentAccountManagementError('Use school account management.', 403);
   const actor = await requireSupabaseAdminActor(sessionUserId);
   const account = await readStudentAccount(actor.organizationId, studentId);
   if (!account.studentActive || !account.userActive) {
     throw new StudentAccountManagementError('Only active students can be managed here.', 409);
   }
 
-  const credential = operation === 'STUDENT_PASSWORD_RESET'
-    ? await findAuthCredentialByUserId(account.userId)
-    : null;
 
   const planToken = createHash('sha256').update([
     operation,
@@ -126,15 +118,14 @@ async function buildPreview(
     account.userId,
     account.studentActive,
     account.userActive,
-    credential?.passwordHash ?? '',
-    credential?.mustChangePassword ?? '',
+
   ].join('|')).digest('hex');
 
   const preview: DataManagementPreview = {
     operation,
     organizationId: actor.organizationId,
     studentId: account.studentId,
-    targetCount: operation === 'STUDENT_DEACTIVATE' ? 2 : 1,
+    targetCount: 2,
     protectedPrivateTutorCount: 0,
     protectedRecords: EMPTY_PROTECTED_RECORDS,
     planToken,
@@ -144,11 +135,11 @@ async function buildPreview(
       fullName: account.fullName,
       email: account.email,
       currentStatus: 'ACTIVE',
-      action: operation === 'STUDENT_DEACTIVATE' ? 'DEACTIVATE' : 'RESET_PASSWORD',
-      requiresPasswordChange: operation === 'STUDENT_PASSWORD_RESET',
+      action: 'DEACTIVATE',
+      requiresPasswordChange: false,
     },
   };
-  return {preview, credential};
+  return {preview};
 }
 
 export async function previewStudentAccountManagement(
@@ -215,38 +206,18 @@ export async function executeStudentAccountManagement(
   confirmation: string,
   planToken: string,
 ): Promise<DataManagementResult> {
-  const expectedConfirmation = operation === 'STUDENT_DEACTIVATE'
-    ? 'ÖĞRENCİYİ PASİFE AL'
-    : 'ŞİFREYİ 12345 YAP';
+  if (operation !== 'STUDENT_DEACTIVATE') throw new StudentAccountManagementError('Use school account management.', 403);
+  const expectedConfirmation = 'ÖĞRENCİYİ PASİFE AL';
   if (confirmation !== expectedConfirmation) {
     throw new StudentAccountManagementError('Confirmation text is invalid.', 400);
   }
 
-  const {preview, credential: expectedCredential} = await buildPreview(sessionUserId, operation, studentId);
+  const {preview} = await buildPreview(sessionUserId, operation, studentId);
   if (!planToken || planToken !== preview.planToken) {
     throw new StudentAccountManagementError('Preview is stale; request a new preview.', 409);
   }
 
-  if (operation === 'STUDENT_DEACTIVATE') {
-    await deactivateStudent(preview);
-  } else {
-    const userId = preview.studentAccountEffects?.userId;
-    if (!userId) {
-      throw new StudentAccountManagementError('Student password preview is invalid.', 409);
-    }
-    const passwordHash = hashPbkdf2Password('12345');
-    const updated = expectedCredential
-      ? await resetAuthCredentialIfUnchanged(
-        userId,
-        expectedCredential.passwordHash,
-        expectedCredential.mustChangePassword,
-        passwordHash,
-      )
-      : await createAuthCredentialIfMissing(userId, passwordHash);
-    if (!updated) {
-      throw new StudentAccountManagementError('Preview is stale; request a new preview.', 409);
-    }
-  }
+  await deactivateStudent(preview);
 
   return {
     ...preview,
@@ -255,8 +226,8 @@ export async function executeStudentAccountManagement(
     studentAccountEffects: preview.studentAccountEffects
       ? {
         ...preview.studentAccountEffects,
-        currentStatus: operation === 'STUDENT_DEACTIVATE' ? 'INACTIVE' : 'ACTIVE',
-        requiresPasswordChange: operation === 'STUDENT_PASSWORD_RESET',
+        currentStatus: 'INACTIVE',
+        requiresPasswordChange: false,
       }
       : undefined,
   };

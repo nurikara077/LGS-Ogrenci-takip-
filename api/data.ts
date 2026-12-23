@@ -89,11 +89,7 @@ import {
   StudentAccountManagementError,
   type StudentAccountOperation,
 } from './_lib/supabaseStudentAccountManagement.js';
-import {
-  executeTeacherPasswordReset,
-  previewTeacherPasswordReset,
-  TeacherPasswordResetError,
-} from './_lib/supabaseTeacherPasswordReset.js';
+
 import {diagnoseTeacherSchema} from './_lib/teacherSchemaDiagnostic.js';
 import {
   createSupabaseClassDailyTasks,
@@ -167,8 +163,7 @@ const PROTECTED_ADMIN_USER_IDS = new Set(['admin-nuri-kara', 'user-admin-kurum']
 const DATA_MANAGEMENT_OPERATIONS = new Set([
   'STUDENT_RESOURCE_ASSIGNMENTS',
   'STUDENT_DEACTIVATE',
-  'STUDENT_PASSWORD_RESET',
-  'TEACHER_PASSWORD_RESET',
+
   'INSTITUTIONAL_RELATIONS_BY_TEACHER',
   'INSTITUTIONAL_RELATIONS_ALL',
   'INSTITUTIONAL_RELATION_BY_ID',
@@ -178,8 +173,7 @@ const DATA_MANAGEMENT_OPERATIONS = new Set([
 const DATA_MANAGEMENT_CONFIRMATIONS: Record<string, string> = {
   STUDENT_RESOURCE_ASSIGNMENTS: 'KAYNAK ATAMALARINI TEMİZLE',
   STUDENT_DEACTIVATE: 'ÖĞRENCİYİ PASİFE AL',
-  STUDENT_PASSWORD_RESET: 'ŞİFREYİ 12345 YAP',
-  TEACHER_PASSWORD_RESET: 'ÖĞRETMEN ŞİFRESİNİ 12345 YAP',
+
   INSTITUTIONAL_RELATIONS_BY_TEACHER: 'ÖĞRENCİ ATAMALARINI TEMİZLE',
   INSTITUTIONAL_RELATIONS_ALL: 'TÜM KURUMSAL ATAMALARI TEMİZLE',
   INSTITUTIONAL_RELATION_BY_ID: 'TEK KURUMSAL ATAMAYI KALDIR',
@@ -1789,15 +1783,18 @@ async function handleAuthorizedDataRequest(
       error: 'Eski öğretmen arşiv yürütme işlemi artık desteklenmiyor.',
     });
   }
+    if (isDataManagementRequest && (operation === 'STUDENT_PASSWORD_RESET' || operation === 'TEACHER_PASSWORD_RESET')) {
+      return res.status(403).json({success: false, error: 'Şifre sıfırlamak için kademe yönetimini kullanın.'});
+    }
   if (isDataManagementRequest && !DATA_MANAGEMENT_OPERATIONS.has(operation)) {
     return res.status(400).json({ success: false, error: 'Geçersiz veri yönetimi işlemi.' });
   }
   if (isDataManagementRequest) {
     const expectedEntity = operation === 'STUDENT_RESOURCE_ASSIGNMENTS'
       ? 'OgrenciKaynakAtamalari'
-      : operation === 'STUDENT_DEACTIVATE' || operation === 'STUDENT_PASSWORD_RESET'
+      : operation === 'STUDENT_DEACTIVATE'
         ? 'Ogrenciler'
-      : operation === 'TEACHER_ARCHIVE' || operation === 'TEACHER_PASSWORD_RESET'
+      : operation === 'TEACHER_ARCHIVE'
         ? 'Ogretmenler' : 'OgretmenOgrenciIliskileri';
     if (body.entity !== expectedEntity) {
       return res.status(400).json({ success: false, error: 'Veri yönetimi entity eşleşmiyor.' });
@@ -1833,7 +1830,7 @@ async function handleAuthorizedDataRequest(
     }
   }
   if (isDataManagementRequest
-    && (operation === 'STUDENT_DEACTIVATE' || operation === 'STUDENT_PASSWORD_RESET')) {
+    && (operation === 'STUDENT_DEACTIVATE')) {
     res.setHeader('Cache-Control', 'no-store');
     const studentId = typeof managementData.studentId === 'string' ? managementData.studentId : '';
     try {
@@ -1882,44 +1879,7 @@ async function handleAuthorizedDataRequest(
       });
     }
   }
-  if (isDataManagementRequest && operation === 'TEACHER_PASSWORD_RESET') {
-    res.setHeader('Cache-Control', 'no-store');
-    const teacherId = typeof managementData.teacherId === 'string' ? managementData.teacherId : '';
-    try {
-      if (body.action === 'data-management-preview') {
-        return res.status(200).json({
-          success: true,
-          data: await previewTeacherPasswordReset(actorId, teacherId),
-        });
-      }
-      return res.status(200).json({
-        success: true,
-        data: await executeTeacherPasswordReset(
-          actorId,
-          teacherId,
-          String(managementData.confirmation || ''),
-          String(managementData.planToken || ''),
-        ),
-      });
-    } catch (error) {
-      if (error instanceof SupabaseActorAuthenticationError) {
-        return res.status(403).json({success: false, error: 'Bu işlem için ADMIN yetkisi gerekir.'});
-      }
-      if (error instanceof TeacherPasswordResetError) {
-        const messages: Record<number, string> = {
-          400: 'Öğretmen şifre sıfırlama isteği geçersiz.',
-          404: 'Öğretmen hesabı kurumunuzda bulunamadı.',
-          409: error.message.includes('stale')
-            ? 'Önizleme güncel değil; yeniden önizleme alın.'
-            : 'Öğretmen hesabı bu işlem için uygun değil.',
-          502: 'Öğretmen şifresi Supabase üzerinde sıfırlanamadı.',
-        };
-        return res.status(error.statusCode).json({success: false, error: messages[error.statusCode]});
-      }
-      console.error('SUPABASE_TEACHER_PASSWORD_RESET_FAILED');
-      return res.status(502).json({success: false, error: 'Öğretmen şifresi Supabase üzerinde sıfırlanamadı.'});
-    }
-  }
+
   if (isDataManagementRequest && operation === 'STUDENT_RESOURCE_ASSIGNMENTS') {
     res.setHeader('Cache-Control', 'no-store');
     try {

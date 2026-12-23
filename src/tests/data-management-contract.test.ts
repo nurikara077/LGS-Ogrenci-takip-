@@ -36,25 +36,22 @@ describe('Phase 1-2 data management contract', () => {
     expect(view).toContain('privateTutorRelations');
   });
 
-  it('adds tenant-scoped student deactivation and forced password reset controls', () => {
-    expect(view).toContain("runPreview('STUDENT_PASSWORD_RESET'");
+  it('retains deactivation and retires student password reset controls', () => {
+    expect(view).not.toContain("runPreview('STUDENT_PASSWORD_RESET'");
     expect(view).toContain("runPreview('STUDENT_DEACTIVATE'");
-    expect(view).toContain('Şifreyi 12345 yap');
+
     expect(view).toContain('Öğrenciyi pasife al');
-    expect(view).toContain('yeni bir şifre belirlemeden sisteme devam edemez');
-    expect(proxy).toContain("operation === 'STUDENT_DEACTIVATE' || operation === 'STUDENT_PASSWORD_RESET'");
+    expect(view).toContain('kademe yönetimini kullanın');
     expect(proxy).toContain('previewStudentAccountManagement');
     expect(proxy).toContain('executeStudentAccountManagement');
     expect(datastore).toContain("? 'Ogrenciler'");
     expect(view).toContain('studentId: preview.studentId');
   });
 
-  it('offers teacher password reset and routes its execute request to the teacher entity', () => {
-    expect(view).toContain("runPreview('TEACHER_PASSWORD_RESET')");
-    expect(view).toContain('ÖĞRETMEN ŞİFRESİNİ 12345 YAP');
-    expect(proxy).toContain('previewTeacherPasswordReset');
-    expect(proxy).toContain('executeTeacherPasswordReset');
-    expect(datastore).toContain("operation === 'TEACHER_ARCHIVE' || operation === 'TEACHER_PASSWORD_RESET'");
+  it('retires legacy teacher reset entry points', () => {
+    expect(view).not.toContain("runPreview('TEACHER_PASSWORD_RESET')");
+    expect(proxy).not.toContain('executeTeacherPasswordReset');
+    expect(proxy).toContain('Şifre sıfırlamak için kademe yönetimini kullanın.');
   });
 
   it('sends the selected profile IDs in both password reset execute requests', async () => {

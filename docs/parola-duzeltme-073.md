@@ -2,7 +2,7 @@
 
 23 Aralık 2026 · [070 bulguları](parola-oturum-070.md) · Başlangıç sürümü bff12ed
 
-Yalıtılmış çalışma tamamlandı. Uygulama değişiklikleri yalnızca yerel çalışma alanındaki `work/isolated-073` kopyasında. Bu commit sadece proje hafızasını günceller. Test sitesinde ve canlıda düzeltme etkin değil.
+İlk aşamada yalıtılmış çalışma tamamlandı. Uygulama değişiklikleri yalnızca yerel çalışma alanındaki `work/isolated-073` kopyasında. İlk commit sadece proje hafızasını günceller. İlk aşamada test ve canlı uygulamaları değişmedi.
 
 ## Kararlar
 
@@ -18,4 +18,8 @@ Yalıtılmış çalışma tamamlandı. Uygulama değişiklikleri yalnızca yerel
 
 ## Devam bilgisi
 
-Yerel yama `work/isolated-073/073.patch` sekiz uygulama ve yedi test dosyasını kapsıyor. SHA-256 `e7e6d1ff6616de4371bbfdb8a000ef71fed9c4721b1260f5d73d04e650487c69`. Başlangıç sürümünde git apply --check geçti. Yama GitHub’da saklanmıyor. Başka bilgisayardan devam için yerel kopya gerekir. Staging uygulamasına aktarım ve tarayıcı kabulü ayrı onay bekliyor. #73 açık kalıyor.
+Yerel yama `work/isolated-073/073.patch` sekiz uygulama ve yedi test dosyasını kapsıyor. SHA-256 `e7e6d1ff6616de4371bbfdb8a000ef71fed9c4721b1260f5d73d04e650487c69`. Başlangıç sürümünde git apply --check geçti. Yama GitHub’da saklanmıyor. Başka bilgisayardan devam için yerel kopya gerekir. İlk aşamadan sonra staging aktarımı ve tarayıcı kontrolü onaylandı. #73 açık kalıyor.
+
+## Staging aktarımı
+
+Onaylanan 15 dosya yerel yamayla karşılaştırıldı. 139 test geçti. Uzak tarayıcı kabul sonucu dağıtımdan sonra kaydedilecek. Canlı kapsam dışı.

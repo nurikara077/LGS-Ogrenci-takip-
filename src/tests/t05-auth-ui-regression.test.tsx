@@ -82,6 +82,12 @@ describe('T05 authentication UI regressions', () => {
     const html = renderToStaticMarkup(<ForcePasswordChangeView />);
 
     expect(html).toMatch(/<label[^>]*for="new-password"[^>]*>Yeni Şifre<\/label>/);
+    expect(html).toContain('for="temporary-password"');
+    const temporaryField = html.match(/<input[^>]*id="temporary-password"[^>]*>/)?.[0];
+    expect(temporaryField).toContain('type="password"');
+    expect(temporaryField).toMatch(/autocomplete="current-password"/i);
+    expect(temporaryField).toContain('required');
+    expect(html).not.toContain('12345');
     expect(html).toMatch(/<input[^>]*id="new-password"/);
     expect(html).toMatch(/<label[^>]*for="confirm-password"[^>]*>Yeni Şifre \(Tekrar\)<\/label>/);
     expect(html).toMatch(/<input[^>]*id="confirm-password"/);

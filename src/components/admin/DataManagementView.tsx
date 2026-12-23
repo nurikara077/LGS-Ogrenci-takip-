@@ -1,13 +1,13 @@
 import React, { useMemo, useState } from 'react';
-import { Archive, AlertTriangle, CheckSquare, KeyRound, Loader2, UserX } from 'lucide-react';
+import { Archive, AlertTriangle, CheckSquare, Loader2, UserX } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { DataManagementOperation, DataManagementPreview, DataManagementResult } from '../../types';
 
 const CONFIRMATIONS: Record<DataManagementOperation, string> = {
   STUDENT_RESOURCE_ASSIGNMENTS: 'KAYNAK ATAMALARINI TEMİZLE',
   STUDENT_DEACTIVATE: 'ÖĞRENCİYİ PASİFE AL',
-  STUDENT_PASSWORD_RESET: 'ŞİFREYİ 12345 YAP',
-  TEACHER_PASSWORD_RESET: 'ÖĞRETMEN ŞİFRESİNİ 12345 YAP',
+  STUDENT_PASSWORD_RESET: '',
+  TEACHER_PASSWORD_RESET: '',
   INSTITUTIONAL_RELATIONS_BY_TEACHER: 'ÖĞRENCİ ATAMALARINI TEMİZLE',
   INSTITUTIONAL_RELATIONS_ALL: 'TÜM KURUMSAL ATAMALARI TEMİZLE',
   INSTITUTIONAL_RELATION_BY_ID: 'TEK KURUMSAL ATAMAYI KALDIR',
@@ -243,7 +243,7 @@ export const DataManagementView: React.FC<{onNavigate?: (tab: string) => void}> 
                   <RelationList title="PRIVATE_TUTOR öğrenciler (korumalı)" relations={privateTutorRelations} studentName={studentName} />
                 </div>
                 <div className="mt-5 flex flex-wrap gap-2">
-                  <button type="button" disabled={busy || !teacherUser || teacherUser.isActive === false} onClick={() => runPreview('TEACHER_PASSWORD_RESET')} className="inline-flex items-center gap-2 rounded-lg bg-slate-900 px-3 py-2 text-sm font-semibold text-white disabled:opacity-50"><KeyRound className="h-4 w-4" /> Şifreyi 12345 yap</button>
+                  <span>Şifre sıfırlamak için kademe yönetimini kullanın.</span>
                   <button
                     type="button"
                     disabled={busy || selectedStudentIds.length === 0}
@@ -307,15 +307,7 @@ export const DataManagementView: React.FC<{onNavigate?: (tab: string) => void}> 
                   </p>
                 </div>
                 <div className="flex flex-wrap gap-2">
-                  <button
-                    type="button"
-                    disabled={busy || !selectedStudent.isActive}
-                    onClick={() => runPreview('STUDENT_PASSWORD_RESET', {studentId: selectedStudent.id})}
-                    className="inline-flex items-center gap-2 rounded-lg bg-slate-900 px-3 py-2 text-sm font-semibold text-white disabled:opacity-50"
-                  >
-                    <KeyRound className="h-4 w-4" />
-                    Şifreyi 12345 yap
-                  </button>
+
                   <button
                     type="button"
                     disabled={busy || !selectedStudent.isActive}
@@ -328,7 +320,7 @@ export const DataManagementView: React.FC<{onNavigate?: (tab: string) => void}> 
                 </div>
               </div>
               <div className="mt-5 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
-                Şifre sıfırlanınca öğrenci <strong>12345</strong> ile giriş yapar ve yeni bir şifre belirlemeden sisteme devam edemez.
+                Şifre sıfırlamak için kademe yönetimini kullanın.
               </div>
             </div>
           )}
@@ -350,14 +342,14 @@ export const DataManagementView: React.FC<{onNavigate?: (tab: string) => void}> 
               {preview.teacherAccountEffects ? (
                 <div className="mt-2 space-y-1 text-sm text-red-800">
                   <p><strong>{preview.teacherAccountEffects.fullName}</strong> · {preview.teacherAccountEffects.email}</p>
-                  <p>Öğretmenin parolası 12345 olarak sıfırlanacak ve ilk girişte parola değişikliği zorunlu olacak.</p>
+                  <p>Kademe yönetimini kullanın.</p>
                 </div>
               ) : preview.studentAccountEffects ? (
                 <div className="mt-2 space-y-1 text-sm text-red-800">
                   <p><strong>{preview.studentAccountEffects.fullName}</strong> · {preview.studentAccountEffects.email}</p>
                   <p>
                     {preview.studentAccountEffects.action === 'RESET_PASSWORD'
-                      ? 'Parola 12345 olarak sıfırlanacak ve ilk girişte parola değişikliği zorunlu olacak.'
+                      ? 'Kademe yönetimini kullanın.'
                       : 'Öğrencinin hesabı ve öğrenci profili pasife alınacak; giriş yapamayacak.'}
                   </p>
                 </div>

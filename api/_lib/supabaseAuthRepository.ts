@@ -363,6 +363,7 @@ export async function resetAuthCredentialIfUnchanged(
 export async function updateForcedChangeAuthCredentialByUserId(
   userId: string,
   passwordHash: string,
+  expectedPasswordHash: string,
 ): Promise<SupabaseAuthCredential | null> {
   try {
     const id = requiredValue(userId, 'userId');
@@ -371,6 +372,7 @@ export async function updateForcedChangeAuthCredentialByUserId(
       .from('auth_credentials')
       .update({password_hash: hash, must_change_password: false})
       .eq('user_id', id)
+      .eq('password_hash', requiredValue(expectedPasswordHash, 'expectedPasswordHash'))
       .eq('must_change_password', true)
       .select('user_id,password_hash,must_change_password')
       .maybeSingle();

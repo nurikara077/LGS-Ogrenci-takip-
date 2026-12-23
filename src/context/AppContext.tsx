@@ -152,7 +152,7 @@ interface AppContextType {
   hasSessionPreview: boolean;
   currentUser: User;
   login: (email: string, password?: string, userId?: string, rememberMe?: boolean) => Promise<{ success: boolean; message?: string; mustChangePassword?: boolean }>;
-  changePassword: (newPassword: string) => Promise<{ success: boolean; message?: string }>;
+  changePassword: (newPassword: string, currentPassword: string) => Promise<{ success: boolean; message?: string }>;
   logout: () => Promise<void>;
   switchUser: (userId: string) => void;
   users: User[];

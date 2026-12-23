@@ -569,8 +569,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
     if (
       user.isActive !== true
-      || (!credential.mustChangePassword
-        && (!currentPassword || !verifyPbkdf2Password(currentPassword, credential.passwordHash)))
+      || !currentPassword
+      || !verifyPbkdf2Password(currentPassword, credential.passwordHash)
     ) {
       return res.status(401).json({success: false, error: 'Mevcut şifre geçersiz.'});
     }
@@ -586,7 +586,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     const updatedCredential = isTeacherPortalPreviewEnabled()
       ? (await changePortalSessionPassword(req,credential.passwordHash,newPasswordHash)?{userId:user.id,mustChangePassword:false}:null)
       : credential.mustChangePassword
-      ? await updateForcedChangeAuthCredentialByUserId(user.id, newPasswordHash)
+      ? await updateForcedChangeAuthCredentialByUserId(user.id, newPasswordHash, credential.passwordHash)
       : await updateAuthCredentialByUserId(user.id, {
         passwordHash: newPasswordHash,
         mustChangePassword: false,

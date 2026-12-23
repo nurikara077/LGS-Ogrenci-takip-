@@ -409,8 +409,17 @@ describe('/api/auth Supabase user writes', () => {
     const cookie = initialLogin.cookie?.split(';')[0];
     expect(cookie).toBeTruthy();
 
+    const originalHash = storedCredential.passwordHash;
+    for (const currentPassword of [undefined, '', 'incorrect']) {
+      const denied = await requestWithSessionCookie({action:'change-password', currentPassword, newPassword}, cookie!);
+      expect(denied.statusCode).toBe(401);
+      expect(storedCredential).toMatchObject({passwordHash:originalHash, mustChangePassword:true});
+      expect(updateForcedChangeAuthCredentialByUserId).not.toHaveBeenCalled();
+      expect(updateAuthCredentialByUserId).not.toHaveBeenCalled();
+    }
     const changed = await requestWithSessionCookie({
       action: 'change-password',
+      currentPassword: temporaryPassword,
       newPassword,
     }, cookie!);
 
@@ -419,6 +428,7 @@ describe('/api/auth Supabase user writes', () => {
     expect(updateForcedChangeAuthCredentialByUserId).toHaveBeenCalledWith(
       teacher.id,
       expect.stringMatching(/^pbkdf2\$120000\$/),
+      originalHash,
     );
     expect(verifyPbkdf2Password(temporaryPassword, storedCredential.passwordHash)).toBe(false);
     expect(verifyPbkdf2Password(newPassword, storedCredential.passwordHash)).toBe(true);
@@ -441,6 +451,7 @@ describe('/api/auth Supabase user writes', () => {
 
     const result = await authenticatedRequest({
       action: 'change-password',
+      currentPassword: '12345',
       newPassword: '12345',
     }, student.id);
 
@@ -471,8 +482,8 @@ describe('/api/auth Supabase user writes', () => {
     const cookie = await sessionCookie(teacher.id);
 
     const results = await Promise.all([
-      requestWithSessionCookie({action: 'change-password', newPassword: firstNewPassword}, cookie),
-      requestWithSessionCookie({action: 'change-password', newPassword: secondNewPassword}, cookie),
+      requestWithSessionCookie({action: 'change-password', currentPassword: temporaryPassword, newPassword: firstNewPassword}, cookie),
+      requestWithSessionCookie({action: 'change-password', currentPassword: temporaryPassword, newPassword: secondNewPassword}, cookie),
     ]);
 
     expect(results.filter((result) => result.statusCode === 200)).toHaveLength(1);
@@ -497,6 +508,7 @@ describe('/api/auth Supabase user writes', () => {
 
     const result = await authenticatedRequest({
       action: 'change-password',
+      currentPassword: 'temporary-password',
       newPassword: 'selected-new-password',
     }, teacher.id);
 
@@ -517,6 +529,7 @@ describe('/api/auth Supabase user writes', () => {
 
     const result = await authenticatedRequest({
       action: 'change-password',
+      currentPassword: 'temporary-password',
       newPassword: 'selected-new-password',
     }, teacher.id);
 
