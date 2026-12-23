@@ -167,7 +167,9 @@ Bu tablo son doğrulama anını gösterir. Belge commitleri dalın son kimliğin
 
 **077 · 23 Aralık 2026** · [İnceleme tamamlandı](docs/hesap-guvenligi-077.md). 317 test ve dört yalıtılmış kurtarma senaryosu geçti. Oturumsuz dizin yanıtı kişisel veri içerebiliyor. Kod değişmedi.
 
-**Önerilen sonraki adım** · Giriş öncesi dizini kapatma ve doğrulama. 058 kapsamında #73 açık. Geçici parola teslimi için karar bekleniyor. Başka değişiklik veya canlı yayın onayı yok.
+**078 · 23 Aralık 2026** · [Test kabulü](docs/hesap-dizini-078.md) geçti. Staging 8653541 eski listeyi açılışta temizliyor ve dizin isteğini reddediyor. Canlıya yayın yapılmadı.
+
+**Sıradaki görev 058** · #73 için geçici parola teslimi kararı bekliyor. PR kapatma, ek temizlik veya canlı yayın yapılmadı.
 
 **Yayın planı · 22 Aralık 2026** · 051 ve 052 tamamlandı. [054–058](TASKS.md) kapsamında eski dalların incelenmesi, son kabul, güncel yedek ve geçiş provası, onaylı yayın ve temizlik planlandı. 054–057 tamamlandı, 058 bekliyor.
 

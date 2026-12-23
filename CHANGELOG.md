@@ -2,6 +2,10 @@
 
 Yeni kayıtları en üste ekle. Tarihi, görev numarasını, ortamı, kullanıcıya etkisini, doğrulamayı ve varsa bilinen commit bağlantısını yaz. Dağıtımı ayrıca doğruladıysan yayın durumunu kaydet.
 
+## 23 Aralık 2026 – 078 · Giriş öncesi hesap dizini
+
+- [Eski dizin kapatıldı ve liste önbelleği temizlendi](docs/hesap-dizini-078.md). Staging 8653541, 315 test, TypeScript, derlemeler ve üç rolün Chrome kontrolleri geçti. Mevcut kayıtlar ve canlı ortam değişmedi.
+
 ## 23 Aralık 2026 – 077 · Hesap güvenliği incelemesi
 
 - [Oturumsuz dizin riski ve kurtarma sonuçları](docs/hesap-guvenligi-077.md) kaydedildi. 317 test ve dört yalıtılmış SQL senaryosu geçti. Uygulama, gerçek hesaplar ve açık PR değişmedi.

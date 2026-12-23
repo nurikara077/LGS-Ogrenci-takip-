@@ -152,6 +152,7 @@ Aşağıdaki maddeler mevcut işlevlerde eksik kontrolü içindir. Önce geçerl
 - [x] **072** · 23 Aralık 2026 · [Excel ve PDF son kabulü](docs/sinav-yukleme-072.md) 075 sonrasında geçti. 122 hedefli test, dokuz ek senaryo ve Chrome kontrolü başarılı.
 - [x] **075** · 23 Aralık 2026 · [PDF ad ve tarih düzeltmesi](docs/pdf-kayit-075.md) staging ortamında doğrulandı. 122 test geçti. Canlı değişmedi.
 - [x] **076** · 23 Aralık 2026 · [Eski hesapların oluşturulması](docs/hesap-olusturma-076.md) için dört giriş noktasında sabit parola kaldırıldı. Staging d096677 doğrulandı. Mevcut hesaplara işlem yapılmadı.
-- [x] **077** · 23 Aralık 2026 · [Giriş öncesi dizin ve kurtarma incelemesi](docs/hesap-guvenligi-077.md) tamamlandı. Oturumsuz dizin riski açık. Dört kurtarma senaryosu geçti. #73 açık kaldı.
+- [x] **077** · 23 Aralık 2026 · [Dizin ve kurtarma incelemesi](docs/hesap-guvenligi-077.md) tamamlandı. Dört kurtarma senaryosu geçti. Dizin sorunu 078 ile staging’de giderildi.
+- [x] **078** · 23 Aralık 2026 · [Oturumsuz dizin kapatıldı](docs/hesap-dizini-078.md). Staging 8653541, 315 test, iki derleme ve üç rolde Chrome kontrolü geçti.
 
 Yeni işlere sıradaki boş numarayı ver. Tamamlanan görevleri yeniden numaralandırma.
