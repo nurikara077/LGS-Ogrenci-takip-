@@ -5,7 +5,7 @@
 | Ortam | Yayın kaynağı | Son doğrulama |
 | --- | --- | --- |
 | [Canlı](https://lgs-ogrenci-takip.vercel.app) | main | b2dd083 · Ana sayfa ve sağlık yanıtları HTTP 200. Ödev ekranında sekiz sentetik senaryo geçti. |
-| [Test](https://lgs-ogrenci-takip-staging.vercel.app) | staging | e87baf8 · İki sağlık yanıtı HTTP 200. [073 kabulü](docs/parola-duzeltme-073.md) |
+| [Test](https://lgs-ogrenci-takip-staging.vercel.app) | staging | d46cba1 · İki sağlık yanıtı HTTP 200. [074 kabulü](docs/ogretmen-onayi-074.md) |
 
 Bu tablo son doğrulama anını gösterir. Belge commitleri dalın son kimliğini değiştirebilir. Yeni oturumda GitHub dalını ve yayındaki sürümü ayrı kontrol et. Test ve canlı veritabanları ayrıdır.
 
@@ -148,6 +148,8 @@ Bu tablo son doğrulama anını gösterir. Belge commitleri dalın son kimliğin
 **073 staging aktarımı tamamlandı** · [Kabul raporu](docs/parola-duzeltme-073.md). e87baf8 test adresinde doğrulandı. 139 test ve üç rolün sentetik ilk giriş kontrolü geçti. Canlı değişmedi.
 
 **071 incelemesi tamamlandı** · [Öğretmen onayı](docs/ogretmen-onayi-071.md) · 57 test geçti. Teslimli ödevde geri alma başarılı. Doğrudan onay ve onaylı geçmiş çalışma için geliştirme kararı bekleniyor.
+
+**074 staging doğrulandı** · [Öğretmen onayı ve geçmiş çalışma](docs/ogretmen-onayi-074.md) · d46cba1 ve test SQL geçişi doğrulandı. 66 hedefli test geçti. Canlıya alınmadı.
 
 **Önerilen sonraki görev 072** · #91 Excel ve PDF önizleme kabulünü test ortamında yap.
 

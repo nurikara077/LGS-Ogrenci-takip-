@@ -147,4 +147,6 @@ Aşağıdaki maddeler mevcut işlevlerde eksik kontrolü içindir. Önce geçerl
 
 - [x] **071** · 23 Aralık 2026 · [Öğretmen onayı ve geçmiş çalışma incelemesi](docs/ogretmen-onayi-071.md). Teslimli ödevde geri alma geçti. İki geliştirme açık.
 
+- [x] **074** · 23 Aralık 2026 · [Doğrudan onay ve geçmiş çalışma](docs/ogretmen-onayi-074.md) staging ortamında doğrulandı. Canlıya alınmadı.
+
 Yeni işlere sıradaki boş numarayı ver. Tamamlanan görevleri yeniden numaralandırma.
