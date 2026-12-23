@@ -22,4 +22,10 @@ Yerel yama `work/isolated-073/073.patch` sekiz uygulama ve yedi test dosyasını
 
 ## Staging aktarımı
 
-Onaylanan 15 dosya yerel yamayla karşılaştırıldı. 139 test geçti. Uzak tarayıcı kabul sonucu dağıtımdan sonra kaydedilecek. Canlı kapsam dışı.
+[e87baf8](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/e87baf8d707978462c2b37b40954e25bc7264bdd) ile sekiz uygulama ve yedi test dosyası staging dalına aktarıldı. İçerikler yalıtılmış kopyayla eşleşti. 15 dosyada 139 test ve TypeScript kontrolü geçti. Vercel test projesinde sabit adresin dağıtımı dpl_4weXBxND63jEmZ4oXN2wb7wfB2D8, durumu READY ve kaynak commit kimliği e87baf8 olarak doğrulandı.
+
+### Tarayıcı kabulü
+
+- Korumalı [test adresi](https://lgs-ogrenci-takip-staging.vercel.app) yetkili Chrome oturumunda açıldı. Giriş ekranı ve iki sağlık uç noktası HTTP 200 döndü. Gerçek API oturumsuz parola değişikliği ve yönetim önizlemesi isteklerini HTTP 401 ile reddetti.
+- Dağıtılmış arayüzde öğrenci, öğretmen ve kurum yöneticisi için sentetik oturum ve API yanıtları kullanıldı. Öğrenci formu 375 piksel genişlikte kontrol edildi. Üç rolde de maskeli alan zorunluydu. Boşken istek gitmedi. Hatalı girişte uyarı çıktı ve geçici parola temizlendi. Doğru girişte iki parola beklenen alanlarda iletildi ve zorunlu değişim formu kapandı.
+- Mevcut hesaplarla parola değişimi veya yönetici sıfırlaması yapılmadı. Oturumlu sunucu işlemleri otomatik testlerde, oturum iptali önceki yalıtılmış SQL provasında doğrulandı. Uzak veritabanıyla uçtan uca parola değişimi sınanmadı. Koruma ayarları, uzak hesaplar, main ve canlı uygulama değişmedi.

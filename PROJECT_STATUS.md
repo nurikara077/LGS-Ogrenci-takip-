@@ -5,7 +5,7 @@
 | Ortam | Yayın kaynağı | Son doğrulama |
 | --- | --- | --- |
 | [Canlı](https://lgs-ogrenci-takip.vercel.app) | main | b2dd083 · Ana sayfa ve sağlık yanıtları HTTP 200. Ödev ekranında sekiz sentetik senaryo geçti. |
-| [Test](https://lgs-ogrenci-takip-staging.vercel.app) | staging | b2dd083 · Her iki sağlık yanıtı HTTP 200. |
+| [Test](https://lgs-ogrenci-takip-staging.vercel.app) | staging | e87baf8 · İki sağlık yanıtı HTTP 200. [073 kabulü](docs/parola-duzeltme-073.md) |
 
 Bu tablo son doğrulama anını gösterir. Belge commitleri dalın son kimliğini değiştirebilir. Yeni oturumda GitHub dalını ve yayındaki sürümü ayrı kontrol et. Test ve canlı veritabanları ayrıdır.
 
@@ -145,9 +145,9 @@ Bu tablo son doğrulama anını gösterir. Belge commitleri dalın son kimliğin
 
 **070 tamamlandı · 23 Aralık 2026** · [Parola ve oturum raporu](docs/parola-oturum-070.md). Portal sıfırlamasında beş eski oturum reddedildi. Eski sıfırlama yolları ve geçici parola teyidi açık.
 
-**073 tamamlandı · 23 Aralık 2026** · [Yerel düzeltme](docs/parola-duzeltme-073.md) 139 test, hedefli oturum provası ve derlemeden geçti. Yama yalnızca yerel kopyada. Uzak uygulamalarda 070 bulguları açık.
+**073 staging aktarımı tamamlandı** · [Kabul raporu](docs/parola-duzeltme-073.md). e87baf8 test adresinde doğrulandı. 139 test ve üç rolün sentetik ilk giriş kontrolü geçti. Canlı değişmedi.
 
-**Önerilen sonraki görev 071** · #103 öğretmen onayı ve geçmiş çalışma girişini incele. 073 uygulama aktarımı ayrıca onay bekliyor.
+**Önerilen sonraki görev 071** · #103 öğretmen onayı ve geçmiş çalışma girişini incele.
 
 **Yayın planı · 22 Aralık 2026** · 051 ve 052 tamamlandı. [054–058](TASKS.md) kapsamında eski dalların incelenmesi, son kabul, güncel yedek ve geçiş provası, onaylı yayın ve temizlik planlandı. 054–057 tamamlandı, 058 bekliyor.
 

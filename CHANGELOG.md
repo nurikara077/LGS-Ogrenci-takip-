@@ -2,6 +2,10 @@
 
 Yeni kayıtları en üste ekle. Tarihi, görev numarasını, ortamı, kullanıcıya etkisini, doğrulamayı ve varsa bilinen commit bağlantısını yaz. Dağıtımı ayrıca doğruladıysan yayın durumunu kaydet.
 
+## 23 Aralık 2026 – 073 · Staging aktarımı
+
+[İlk giriş ve parola sıfırlama](docs/parola-duzeltme-073.md) · e87baf8 test sitesinde doğrulandı. Üç rolün tarayıcı kontrolünde sentetik yanıtlar kullanıldı.
+
 ## 23 Aralık 2026 – 073 · Yalıtılmış parola düzeltmesi
 
 [073 raporu](docs/parola-duzeltme-073.md) · İlk giriş doğrulaması ve eski sıfırlama işlemlerinin kapatılması yerel kopyada sınandı. Staging dalına sadece belgeler kaydedildi.
