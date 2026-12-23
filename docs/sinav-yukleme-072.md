@@ -1,6 +1,19 @@
 # 072 · Excel ve PDF sonuç girişi
 
-23 Aralık 2026 · İnceleme tamamlandı. Kabul kısmi. PDF’den algılanmış bir adı veya tarihi elle değiştirme senaryosunda kayıt reddediliyor. #91 açık bırakıldı.
+23 Aralık 2026 · **Son kabul geçti.** [075 düzeltmesi](pdf-kayit-075.md) sonrasında 072 tamamlandı.
+
+## Son kabul
+
+[Sabit test adresi](https://lgs-ogrenci-takip-staging.vercel.app) · staging 2bad1d6 · Vercel dpl_DtdGH5qQ9ts24MzJ6mWs3EHEg6v2. 1b78129 ile 2bad1d6 arasındaki fark yalnızca belgelerdi. İki sağlık uç noktası da HTTP 200 döndü.
+
+- Chrome’da ortaokul sonuç girişinde Excel ve PDF için iki alanın da boş olması, yalnızca adın eksik veya boşluk olması ve yalnızca tarihin eksik olması sınandı. Önizleme açıldı, uyarılar gösterildi ve kayıt düğmesi pasif kaldı.
+- Excel bilgileri tamamlandığında önizleme yeniden doğrulandı. PDF dosyası veya alanları değişince eski önizleme kaldırıldı. PDF’den algılanmış yalnız ad, yalnız tarih ve ikisi birlikte değiştirildiğinde yeni önizleme ile kayıt isteğindeki bilgiler eşleşti. Açık onay öncesi yükleme veya kayıt isteği çıkmadı.
+- Yedi dosyada 122 hedefli test ile TypeScript kontrolü geçti. Geçici test kopyasında dokuz ek senaryo geçti. İki biçimde de eksik bilgiler, boşluk ve geçersiz tarih sunucuda 400 ile reddedildi. Kayıt yordamı çağrılmadı. Algılanmayan PDF alanları tamamlanınca yordam doğru bilgilerle bir kez çağrıldı.
+- Dağıtılmış arayüzde sentetik dosyalar ve API yanıtları, yalıtılmış sunucu testlerinde taklit veri deposu kullanıldı. Gerçek hesapla kalıcı içe aktarma, uzak dosya yükleme, tam test paketi veya canlı kontrolü yapılmadı. Uygulama ve mevcut kayıtlar değişmedi. #91 hakkında kapatma kararı verilmedi.
+
+## İlk inceleme · 075 öncesi
+
+İlk kabulde otomatik algılanan ad veya tarih değiştirildiğinde kayıt reddedildi. Aşağıdaki bulgular ilk sürüme aittir.
 
 ## Kapsam ve yöntem
 

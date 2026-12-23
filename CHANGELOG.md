@@ -2,6 +2,10 @@
 
 Yeni kayıtları en üste ekle. Tarihi, görev numarasını, ortamı, kullanıcıya etkisini, doğrulamayı ve varsa bilinen commit bağlantısını yaz. Dağıtımı ayrıca doğruladıysan yayın durumunu kaydet.
 
+## 23 Aralık 2026 – 072 · Son kabul
+
+[Excel ve PDF kabulü](docs/sinav-yukleme-072.md) staging 2bad1d6 üzerinde tamamlandı. Üç PDF düzeltme senaryosu, eksik bilgi ve kayıt kontrolleri geçti. Sadece proje hafızası güncellendi.
+
 ## 23 Aralık 2026 – 075 · PDF sınav bilgileri
 
 Staging için kayıt sırasında imzalı önizlemedeki ad ve tarih esas alındı. Yedi yeni senaryo dahil 122 hedefli test ve TypeScript kontrolü geçti. [1b78129 test dağıtımı ve Chrome doğrulaması](docs/pdf-kayit-075.md) tamamlandı. Canlı değişmedi.

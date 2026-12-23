@@ -25,4 +25,4 @@ Dağıtılmış arayüzde sentetik dosyalar ve API yanıtları kullanıldı. Son
 
 ## Devam
 
-075 tamamlandı. 072 son kabul kararı ve 058 temizlik değerlendirmesi açık. #91 kapatılmadı. Silme, birleştirme ve canlı yayın işlemleri için ayrı onay gerekiyor.
+075 tamamlandı. [072 son kabulü](sinav-yukleme-072.md) geçti. 058 temizlik değerlendirmesi açık. #91 kapatılmadı. Silme, birleştirme ve canlı yayın işlemleri için ayrı onay gerekiyor.

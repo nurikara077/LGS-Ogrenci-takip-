@@ -5,7 +5,7 @@
 | Ortam | Yayın kaynağı | Son doğrulama |
 | --- | --- | --- |
 | [Canlı](https://lgs-ogrenci-takip.vercel.app) | main | b2dd083 · Ana sayfa ve sağlık yanıtları HTTP 200. Ödev ekranında sekiz sentetik senaryo geçti. |
-| [Test](https://lgs-ogrenci-takip-staging.vercel.app) | staging | 1b78129 · İki sağlık yanıtı HTTP 200. [075 doğrulaması](docs/pdf-kayit-075.md) |
+| [Test](https://lgs-ogrenci-takip-staging.vercel.app) | staging | 2bad1d6 · İki sağlık yanıtı HTTP 200. [072 son kabul](docs/sinav-yukleme-072.md) |
 
 Bu tablo son doğrulama anını gösterir. Belge commitleri dalın son kimliğini değiştirebilir. Yeni oturumda GitHub dalını ve yayındaki sürümü ayrı kontrol et. Test ve canlı veritabanları ayrıdır.
 
@@ -151,11 +151,13 @@ Bu tablo son doğrulama anını gösterir. Belge commitleri dalın son kimliğin
 
 **074 staging doğrulandı** · [Öğretmen onayı ve geçmiş çalışma](docs/ogretmen-onayi-074.md) · d46cba1 ve test SQL geçişi doğrulandı. 66 hedefli test geçti. Canlıya alınmadı.
 
-**072 kısmi kabul** · [Excel ve PDF kontrolü](docs/sinav-yukleme-072.md). Eksik bilgi kontrolleri geçti. PDF’den algılanmış alanı düzeltme sorunu iki senaryoda tekrarlandı.
+**072 ilk inceleme** · Otomatik algılanan PDF bilgileri değiştirilince 409 hatası doğrulandı.
 
 **075 tamamlandı** · [PDF kayıt raporu](docs/pdf-kayit-075.md) · Staging 1b78129 üzerinde ad ve tarih düzeltmeleri doğrulandı. Canlı yayın yapılmadı.
 
-**Sıradaki görev 072** · Excel ve PDF son kabulünü sonuçlandır. 058 temizlik değerlendirmesi de açık. Silme veya PR kapatma onayı yok.
+**072 tamamlandı** · [Son kabul](docs/sinav-yukleme-072.md) · 2bad1d6 test dağıtımında Chrome kontrolleri geçti. 122 hedefli test ve dokuz ek senaryo başarılı.
+
+**Sıradaki görev 058** · Temizlik değerlendirmesini güncel dal farkları ve açık PR’larla tamamla. Silme, PR kapatma ve canlı yayın için onay yok.
 
 **Yayın planı · 22 Aralık 2026** · 051 ve 052 tamamlandı. [054–058](TASKS.md) kapsamında eski dalların incelenmesi, son kabul, güncel yedek ve geçiş provası, onaylı yayın ve temizlik planlandı. 054–057 tamamlandı, 058 bekliyor.
 
