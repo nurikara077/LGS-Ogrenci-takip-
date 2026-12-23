@@ -3,7 +3,7 @@ import {clearSession, issueSession, selectSessionEducationLevel, sessionEducatio
 import {verifiedPortalSessionUserId,issuePortalSession,revokePortalSession,changePortalSessionPassword} from './_lib/portalSession.js';
 import {requireCompletedPasswordChange} from './_lib/firstLoginGuard.js';
 import {requireMiddleSchoolPortalAccess} from './_lib/middleSchoolPortalAccess.js';
-import {hashPbkdf2Password, verifyPbkdf2Password} from './_lib/authCrypto.js';
+import {issueInitialCredential, hashPbkdf2Password, verifyPbkdf2Password} from './_lib/authCrypto.js';
 import {
   createAuthUserWithCredential,
   findAuthCredentialByUserId,
@@ -374,9 +374,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           notes: typeof body.notes === 'string' ? body.notes : undefined,
           isIndependent: body.isIndependent === true,
         });
+        res.setHeader('Cache-Control', 'no-store');
         return res.status(200).json({
           success: true,
           user: created.user,
+          initialPassword: created.initialPassword,
           studentProfile: created.studentProfile,
           relation: created.relation,
           created: true,
@@ -513,14 +515,17 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           }
         }
 
+        const {initialPassword, passwordHash} = issueInitialCredential();
         const createdUser = await createAuthUserWithCredential({
           id: requestedUserId,
           organizationId: actorOrganizationId,
           email,
           displayName: fullName,
           role,
-        }, hashPbkdf2Password('12345'), true);
+        }, passwordHash, true);
+        res.setHeader('Cache-Control', 'no-store');
         return res.status(200).json({
+          initialPassword,
           success: true,
           user: safeUser({
             id: createdUser.id,

@@ -3,6 +3,12 @@ import { pbkdf2Sync, randomBytes, timingSafeEqual } from 'node:crypto';
 export const PASSWORD_ITERATIONS = 120_000;
 export const PASSWORD_BYTES = 32;
 
+// Only the successful creation response carries the plaintext, never a profile.
+export function issueInitialCredential() {
+  const initialPassword = randomBytes(18).toString('base64url');
+  return {initialPassword, passwordHash: hashPbkdf2Password(initialPassword)};
+}
+
 export function hashPbkdf2Password(password: string): string {
   const salt = randomBytes(16).toString('hex');
   const derivedKey = pbkdf2Sync(password, Buffer.from(salt, 'hex'), PASSWORD_ITERATIONS, PASSWORD_BYTES, 'sha256');

@@ -1,4 +1,5 @@
-﻿import {issueSession} from '../../api/_lib/session';
+﻿import {verifyPbkdf2Password} from '../../api/_lib/authCrypto';
+import {issueSession} from '../../api/_lib/session';
 import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
 vi.mock('../../api/_lib/supabaseAuthRepository.js', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../api/_lib/supabaseAuthRepository.js')>();
@@ -1574,6 +1575,10 @@ describe('/api/data', () => {
       }},
     }, result);
     expect(result.statusCode).toBe(200);
+    const issued = (result.body as {data: {initialPassword: string}}).data.initialPassword;
+    expect(issued).toHaveLength(24);
+    expect(verifyPbkdf2Password(issued, createTeacher.mock.calls[0][1].passwordHash)).toBe(true);
+    expect(result.body).not.toHaveProperty('data.user.initialPassword');
     expect(createTeacher).toHaveBeenCalledWith('test-admin', expect.objectContaining({
       email: 'teacher@example.test', fullName: 'Teacher', branchSubjectId: undefined,
     }));
@@ -2169,7 +2174,6 @@ describe('/api/data', () => {
       data: {
         email: 'teacher@example.test',
         fullName: 'Teacher One',
-        initialPassword: '12345',
         branchSubjectId: 'subject-1',
         organizationId: 'forged-org',
       },
@@ -2182,6 +2186,8 @@ describe('/api/data', () => {
       passwordHash: expect.stringMatching(/^pbkdf2\$/),
     }));
     expect(JSON.stringify(createTeacher.mock.calls[0])).not.toContain('forged-org');
+    const issued = (createResult.body as {data: {initialPassword: string}}).data.initialPassword;
+    expect(verifyPbkdf2Password(issued, createTeacher.mock.calls[0][1].passwordHash)).toBe(true);
 
     const updateResult = response();
     await handler({method: 'POST', body: {

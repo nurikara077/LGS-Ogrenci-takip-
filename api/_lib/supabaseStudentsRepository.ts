@@ -1,7 +1,7 @@
 import {lgsTeacherScope} from './lgsTeacherScope.js';
 import type {StudentProfile, TeacherStudentRelation, User} from '../../src/types.js';
 import {createUniqueUserEmail} from '../../src/utils/accountUtils.js';
-import {hashPbkdf2Password} from './authCrypto.js';
+import {issueInitialCredential} from './authCrypto.js';
 import {
   createAuthUserWithCredential,
   findAuthUserByEmail,
@@ -26,6 +26,7 @@ export type CreateSupabaseStudentInput = {
 };
 
 export type CreatedSupabaseStudent = {
+  initialPassword: string;
   user: User;
   studentProfile: StudentProfile;
   relation?: TeacherStudentRelation;
@@ -260,7 +261,7 @@ export async function createSupabaseStudent(
   ]);
 
   const supabase = getSupabaseServerClient();
-  const passwordHash = hashPbkdf2Password('12345');
+  const {initialPassword, passwordHash} = issueInitialCredential();
   let user: SupabaseAuthUser | undefined;
   const maxAttempts = automaticEmail ? MAX_AUTOMATIC_EMAIL_ATTEMPTS : 1;
   for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
@@ -365,6 +366,7 @@ export async function createSupabaseStudent(
   }
 
   return {
+    initialPassword,
     user: {
       id: user.id,
       email: user.email ?? email,

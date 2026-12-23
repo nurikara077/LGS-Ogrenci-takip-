@@ -211,7 +211,7 @@ function MainAppContent() {
     );
   }
 
-  // If user is authenticated but must change initial password (12345)
+  // If user is authenticated but must change initial password
   if (isAuthenticated && currentUser?.mustChangePassword) {
     return <ForcePasswordChangeView />;
   }

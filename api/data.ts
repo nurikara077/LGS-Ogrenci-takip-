@@ -82,7 +82,7 @@ import {
   previewStudentResourceAssignmentCleanup,
   updateStudentResourceAssignment,
 } from './_lib/studentResourceAssignments.js';
-import {hashPbkdf2Password} from './_lib/authCrypto.js';
+import {issueInitialCredential} from './_lib/authCrypto.js';
 import {
   executeStudentAccountManagement,
   previewStudentAccountManagement,
@@ -1512,20 +1512,22 @@ async function handleAuthorizedDataRequest(
           if (
             typeof data.email !== 'string'
             || typeof data.fullName !== 'string'
-            || typeof data.initialPassword !== 'string'
           ) {
-            return res.status(400).json({success: false, error: 'email, fullName ve initialPassword zorunludur.'});
+            return res.status(400).json({success: false, error: 'email ve fullName zorunludur.'});
           }
+          const {initialPassword, passwordHash} = issueInitialCredential();
           const teacher = await createTeacher(actorId, {
             email: data.email,
             fullName: data.fullName,
-            passwordHash: hashPbkdf2Password(data.initialPassword),
+            passwordHash,
             branchSubjectId: typeof data.branchSubjectId === 'string' ? data.branchSubjectId : undefined,
           });
+          res.setHeader('Cache-Control', 'no-store');
           return res.status(200).json({
             success: true,
             data: {
               teacher,
+              initialPassword,
               user: {
                 id: teacher.userId,
                 email: data.email,
@@ -2034,23 +2036,25 @@ async function handleAuthorizedDataRequest(
         if (
           typeof data.email !== 'string'
           || typeof data.fullName !== 'string'
-          || typeof data.initialPassword !== 'string'
         ) {
           return res.status(400).json({
             success: false,
-            error: 'email, fullName ve initialPassword zorunludur.',
+            error: 'email ve fullName zorunludur.',
           });
         }
+        const {initialPassword, passwordHash} = issueInitialCredential();
         const teacher = await createTeacher(actorId, {
           email: data.email,
           fullName: data.fullName,
-          passwordHash: hashPbkdf2Password(data.initialPassword),
+          passwordHash,
           branchSubjectId: typeof data.branchSubjectId === 'string' ? data.branchSubjectId : undefined,
         });
+        res.setHeader('Cache-Control', 'no-store');
         return res.status(200).json({
           success: true,
           data: {
             teacher,
+            initialPassword,
             user: {
               id: teacher.userId,
               email: data.email,

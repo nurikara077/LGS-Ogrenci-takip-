@@ -257,7 +257,7 @@ export const AdminTeachersView: React.FC<AdminTeachersViewProps> = ({ onSelectTe
       setCreatedAccountInfo({
         name: `${firstName.trim()} ${lastName.trim()}`,
         email: created.generatedEmail || '',
-        initialPassword: created.initialPassword || '12345',
+        initialPassword: created.initialPassword ?? '',
       });
       setSuccessToast(`Öğretmen oluşturuldu. E-posta: ${created.generatedEmail || ''}`);
       setTimeout(() => setSuccessToast(''), 6000);
@@ -1038,9 +1038,10 @@ export const AdminTeachersView: React.FC<AdminTeachersViewProps> = ({ onSelectTe
                   Başlangıç Şifresi
                 </div>
                 <div className="flex items-center justify-between bg-white px-3 py-2 rounded-lg border border-slate-200 text-sm font-medium text-slate-900">
-                  <span className="select-all font-mono text-xs">{createdAccountInfo.initialPassword}</span>
+                  <span className="select-all break-all font-mono text-xs">{createdAccountInfo.initialPassword || "Parola alınamadı. Kademe yönetiminden sıfırlayın."}</span>
                   <button
                     type="button"
+                    disabled={!createdAccountInfo.initialPassword}
                     onClick={() => copyToClipboard(createdAccountInfo.initialPassword, 'password')}
                     className="text-slate-400 hover:text-purple-600 p-1"
                     title="Şifreyi Kopyala"
@@ -1054,7 +1055,7 @@ export const AdminTeachersView: React.FC<AdminTeachersViewProps> = ({ onSelectTe
             <div className="bg-amber-50 border border-amber-200 text-amber-800 text-xs px-3.5 py-2.5 rounded-xl flex items-start gap-2">
               <KeyRound className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
               <div className="leading-snug">
-                İlk girişte öğretmenden şifresini değiştirmesi istenecektir.
+                Geçici parola yalnızca bu ekranda gösterilir. İlk girişte öğretmenden şifresini değiştirmesi istenecektir.
               </div>
             </div>
 

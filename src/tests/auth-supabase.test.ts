@@ -1,6 +1,6 @@
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 import {issueSession, sessionUserId} from '../../api/_lib/session';
-import {hashPbkdf2Password, verifyPbkdf2Password} from '../../api/_lib/authCrypto';
+import {hashPbkdf2Password, issueInitialCredential, verifyPbkdf2Password} from '../../api/_lib/authCrypto';
 import {SupabaseAuthRepositoryError} from '../../api/_lib/supabaseAuthRepository.js';
 import {SupabaseActorAuthenticationError} from '../../api/_lib/supabaseActor.js';
 
@@ -164,6 +164,7 @@ beforeEach(() => {
     isActive: true,
   });
   createSupabaseStudent.mockResolvedValue({
+    initialPassword: issueInitialCredential().initialPassword,
     user: {
       id: 'user-student-1',
       email: 'new.student@tarhankoleji.k12.tr',
@@ -206,7 +207,7 @@ afterEach(() => {
 });
 
 describe('/api/auth Supabase user writes', () => {
-  it('routes create-student through the authenticated server flow and excludes credentials from the response', async () => {
+  it('routes create-student through the authenticated server flow and keeps the initial password separate from the profile', async () => {
     const fetchMock = vi.fn();
     vi.stubGlobal('fetch', fetchMock);
 
@@ -242,6 +243,7 @@ describe('/api/auth Supabase user writes', () => {
       success: true,
       user: {id: 'user-student-1', mustChangePassword: true},
       studentProfile: {id: 'sp-student-1', userId: 'user-student-1'},
+      initialPassword: expect.stringMatching(/^[A-Za-z0-9_-]{24}$/),
     });
     expect(JSON.stringify(result.body)).not.toMatch(/password_?hash|pbkdf2/i);
     expect(fetchMock).not.toHaveBeenCalled();
@@ -284,6 +286,9 @@ describe('/api/auth Supabase user writes', () => {
     expect(result.statusCode).toBe(200);
     expect(listAuthUsersByOrganization).toHaveBeenCalledWith('org-server');
     expect(createAuthUserWithCredential).toHaveBeenCalledOnce();
+    const issued = (result.body as {initialPassword: string}).initialPassword;
+    expect(verifyPbkdf2Password(issued, createAuthUserWithCredential.mock.calls[0][1])).toBe(true);
+    expect(result.body).not.toHaveProperty('user.initialPassword');
     expect(createAuthUserWithCredential).toHaveBeenCalledWith(expect.objectContaining({
       id: 'student-1',
       organizationId: 'org-server',
@@ -356,6 +361,22 @@ describe('/api/auth Supabase user writes', () => {
       expect.any(String),
       true,
     );
+  });
+
+  it('issues independent credentials and never returns one for an existing teacher', async () => {
+    const first = issueInitialCredential();
+    const second = issueInitialCredential();
+    expect(first.initialPassword === second.initialPassword).toBe(false);
+    expect(verifyPbkdf2Password(first.initialPassword, second.passwordHash)).toBe(false);
+    findAuthUserById.mockResolvedValue({...adminUser(), organizationId: 'kurum-1'});
+    findAuthUserByEmail.mockResolvedValue({
+      id: 'teacher-1', displayName: 'Teacher', email: 'teacher@example.test',
+      organizationId: 'kurum-1', role: 'TEACHER', isActive: true,
+    });
+    const result = await authenticatedRequest({action: 'create-user', role: 'TEACHER', fullName: 'Teacher'});
+    expect(result.body).toMatchObject({created: false, recovery: true});
+    expect(result.body).not.toHaveProperty('initialPassword');
+    expect(createAuthUserWithCredential).not.toHaveBeenCalled();
   });
 
   it('changes only the authenticated user password and clears must_change_password', async () => {
