@@ -9,6 +9,8 @@ Bu seçenek henüz ilk geçiş yapılmamış eski LGS şeması içindir. Staging
 
 074 · [Şema uyumu ve geri dönüş](../../docs/gecis-uyumu-088.md) ve [çift şema](../../docs/cift-sema-097.md) için homework074.py kullanılır. Birleşik kurulum kapsam işlevini education_private içinde oluşturur. 074 bu temel paketle otomatik uygulanmaz.
 
+[098 birleşik provası](../../docs/birlikte-gecis-098.md) için bu dizinde `node portal-check.mjs --check-098` çalıştırılır. HOLD uyarısı varsa ters SQL geçse bile eski onay yazmalarını açma.
+
 ## Paketi üretme
 
 Bu klasörde aynı Git sürümünden üretin. Üretici ağ bağlantısı açmaz ve SQL çalıştırmaz.

@@ -103,6 +103,10 @@ async function checkPortal(){
      AND relrowsecurity AND NOT relforcerowsecurity
      AND NOT EXISTS (SELECT FROM pg_policy WHERE polrelid=c.oid)`);
  assert.equal(privateTables.rows[0].secured,3,'089 private portal RLS');
+ if(process.argv.includes('--check-098')){
+   const {check098}=await import('./check-098.mjs');
+   return check098(db);
+ }
  if(process.argv.includes('--check-074')){
    const {check074}=await import('./check-074.mjs');
    return check074(db,checkHomeworkAccess);

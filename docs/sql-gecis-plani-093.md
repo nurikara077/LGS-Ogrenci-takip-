@@ -33,7 +33,7 @@
 
 ## Kalıcı işlem sonrası geri dönüş
 
-Önce etkilenen yazmaları durdur. Yeni kayıtları koru. Uyumlu ve onaylı önceki uygulamaya dön veya bağlantılı çağrıları durdur. Eski uygulama ortak parola ya da eski oturum davranışını yeniden açacaksa o sürüme otomatik dönme. **Yalnız bu yayında değişen nesneleri** ele al. İşlev geri kaldırma gerekmiyorsa uyumlu eklemeleri koru. Geçiş geçmişini silme.
+Önce etkilenen yazmaları durdur. [098 bulgusu](birlikte-gecis-098.md) nedeniyle DIRECT_074 kararları korunana kadar 074 geri dönüşünü beklet. Eski onay iptali önceki durum bilgisini silebilir. Yeni kayıtları koru. Uyumlu ve onaylı önceki uygulamaya dön veya bağlantılı çağrıları durdur. Eski uygulama ortak parola ya da eski oturum davranışını yeniden açacaksa o sürüme otomatik dönme. **Yalnız bu yayında değişen nesneleri** ele al. İşlev geri kaldırma gerekmiyorsa uyumlu eklemeleri koru. Geçiş geçmişini silme.
 
 | Ters inceleme sırası | Güvenli işlem |
 | --- | --- |

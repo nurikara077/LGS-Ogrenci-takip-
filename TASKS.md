@@ -186,4 +186,6 @@ Aşağıdaki maddeler mevcut işlevlerde eksik kontrolü içindir. Önce geçerl
 
 - [x] **097** · 24 Aralık 2026 · [074 çift şema desteği](docs/cift-sema-097.md) dört düzende yalıtılmış ileri ve geri geçişle doğrulandı.
 
+- [x] **098** · 24 Aralık 2026 · [Birleşik SQL provası](docs/birlikte-gecis-098.md) tamamlandı. Ters geçiş sonrası eski onay iptali riski açık.
+
 Yeni işlere sıradaki boş numarayı ver. Tamamlanan görevleri yeniden numaralandırma.

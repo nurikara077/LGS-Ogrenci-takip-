@@ -2,6 +2,10 @@
 
 Test ve canlı Supabase projelerini ayrı izle. Her kayıt için tarih, ortam, geçiş adı, ilgili dosya, uygulama sonucu, veri kontrolü ve geri dönüş koşullarını yaz. Hazırlanmış SQL ile uygulanmış işlemi ayır. Gizli değerleri ve satır içeriklerini kaydetme.
 
+## 24 Aralık 2026 – 098 · Bellek içinde toplu geri dönüş
+
+[074 → 080 → 081 → 082 provası](docs/birlikte-gecis-098.md) ve ters sıra geçti. Ters SQL yeni kayıtları korudu. Eski işlevle sonraki onay iptalinde önceki durum bilgisi kayboldu. Deneme geri alındı. DIRECT_074 kararları varsa güvenli dönüş doğrulanmadan önceki yazma yoluna geçme. Uzak işlem yok.
+
 ## 24 Aralık 2026 – 097 · Yalnızca yalıtılmış 074 provası
 
 [Çift şema desteği](docs/cift-sema-097.md) ile iki yardımcı ve farklı izinleri korundu. Dört düzende üç portal gövdesi geri döndü. Gerçek geri dönüş öncesi doğrudan onayları incele ve aynı şemayı kullan. Uzak işlem ve veri değişikliği yok.

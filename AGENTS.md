@@ -211,6 +211,11 @@ Bu talimat [LGS-Ogrenci-takip-](https://github.com/nurikara077/LGS-Ogrenci-takip
 - 1 · Staging 8e06c1b ve önceki 096 bulguları kullanıldı. İki kapsam yardımcısını koruyan şema ve gövde kontrolü eklendi.
 - 2 · [097](docs/cift-sema-097.md) tamamlandı. Dört yerel düzende ileri ve geri geçiş geçti. Uzak SQL ve canlı erişimi yok. 098 önerisi dört geçişin yalıtılmış birlikte provası.
 
+## Adım kaydı · 24 Aralık 2026 · 098
+
+- 1 · Staging 9fc4047 üzerinde dört geçiş birlikte, çift şemalı bellek ortamında sınandı. Ters SQL sonrasında 151 işlev ve 50 tablo kontrolü geçti.
+- 2 · [098](docs/birlikte-gecis-098.md) tamamlandı. Eski sürümde onay iptali DIRECT_074 işaretini siliyor ve ödev tamamlanmış kalıyor. Tanı işlemi geri alındı. 099 önerisi güvenli geri dönüş denetimi. Canlı erişimi yok.
+
 ## İş sırası
 
 1. **Canlıya geçiş sonrası kontroller** — Yönetici, öğretmen ve öğrenci girişi, kademe geçişi, kayıtların görünümü, iki kademeye yetkili yönetici ve sınıfsız öğrenciler.

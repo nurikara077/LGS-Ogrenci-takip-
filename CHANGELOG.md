@@ -2,6 +2,10 @@
 
 Yeni kayıtları en üste ekle. Tarihi, görev numarasını, ortamı, kullanıcıya etkisini, doğrulamayı ve varsa bilinen commit bağlantısını yaz. Dağıtımı ayrıca doğruladıysan yayın durumunu kaydet.
 
+## 24 Aralık 2026 – 098 · [Dört geçişin birlikte provası](docs/birlikte-gecis-098.md)
+
+Staging 9fc4047 tabanında yalıtılmış denetim eklendi. İleri ve ters SQL geçti. Eski sürümde onay iptali riski görüldü. Uygulama ve uzak veritabanları değişmedi.
+
 ## 24 Aralık 2026 – 097 · [074 çift şema desteği](docs/cift-sema-097.md)
 
 Staging’de 074 üreticisi, aynı kapsam yardımcısının iki şemada bulunduğu doğrulanmış düzende mevcut çağrıyı korur. Dört yalıtılmış düzende ileri ve geri geçiş geçti. Uygulama ve uzak veritabanları değişmedi.
