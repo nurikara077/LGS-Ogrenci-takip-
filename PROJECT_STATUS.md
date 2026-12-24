@@ -171,7 +171,7 @@ Bu tablo son doğrulama anını gösterir. Belge commitleri dalın son kimliğin
 
 **078 · 23 Aralık 2026** · [Test kabulü](docs/hesap-dizini-078.md) geçti. Staging 8653541 eski listeyi açılışta temizliyor ve dizin isteğini reddediyor. Canlıya yayın yapılmadı.
 
-**Sıradaki görev 058** · #73 taslağı için kapatma kararı, kalan temizlik, tam kabul ve olası yayın ayrı adımlardır.
+**Sıradaki görev 058** · [#73 kapsam kontrolü](docs/pr-73-kapsam-058.md) · PR açık. Önce eski ortak parolayla giriş politikası, zorunlu değişim ve kurum yöneticisi sayacı ele alınmalı. Kalan temizlik, tam kabul ve olası yayın ayrı adımlardır.
 
 **Yayın planı · 22 Aralık 2026** · 051 ve 052 tamamlandı. [054–058](TASKS.md) kapsamında eski dalların incelenmesi, son kabul, güncel yedek ve geçiş provası, onaylı yayın ve temizlik planlandı. 054–057 tamamlandı, 058 bekliyor.
 

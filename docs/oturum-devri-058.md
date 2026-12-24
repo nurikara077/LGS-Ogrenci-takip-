@@ -8,7 +8,7 @@
 
 ## PR #73 · Güncel karar
 
-[073](parola-duzeltme-073.md), [076](hesap-olusturma-076.md), [077](hesap-guvenligi-077.md) ve [078](hesap-dizini-078.md) sonrasında kalan yönetici sıfırlama farkı [babc48e ile testte giderildi](parola-teslimi-058.md). Sunucu üretir, yöneticiye ilk başarılı yanıtta bir kez gösterilir. Hesap sahibine güvenli teslim yöneticidedir. Yeni hesap ve pasif hesap etkinleştirme akışları bu değişikliğin dışında kaldı. [Taslak #73](https://github.com/nurikara077/LGS-Ogrenci-takip-/pull/73) main hedefli ve açık. Sırada kapatma kararı var. Onaysız kapatma, birleştirme veya yayın yapma.
+[073](parola-duzeltme-073.md), [076](hesap-olusturma-076.md), [077](hesap-guvenligi-077.md) ve [078](hesap-dizini-078.md) sonrasında kalan yönetici sıfırlama farkı [babc48e ile testte giderildi](parola-teslimi-058.md). Sunucu üretir, yöneticiye ilk başarılı yanıtta bir kez gösterilir. Hesap sahibine güvenli teslim yöneticidedir. Yeni hesap ve pasif hesap etkinleştirme akışları bu değişikliğin dışında kaldı. [Taslak #73](https://github.com/nurikara077/LGS-Ogrenci-takip-/pull/73) main hedefli ve açık. [Son kapsam kontrolünde](pr-73-kapsam-058.md) eski ortak parolanın 60 günlük geçişi, girişte zorunlu değişim ve yönetici sayacı eksik bulundu. İlk adım bu kapsamın kararlaştırılmasıdır. Onaysız kapatma, birleştirme veya yayın yapma.
 
 | Konu | Doğrulanmış durum |
 | --- | --- |
@@ -16,7 +16,7 @@
 | Yeni hesap | [076](hesap-olusturma-076.md) dört eski giriş noktasında sunucuda rastgele parola üretir. Güncel [kademe ekranı](../src/components/admin/AdminSchoolWorkspace.tsx) ayrı bir akıştır. |
 | Eksik parola kaydı | [077](hesap-guvenligi-077.md) ile iki rolde eksik ve mevcut kayıtlar için dört yalıtılmış kurtarma senaryosu geçti. Mevcut yordam eksik kaydı oluşturuyor, eski oturumları iptal ediyor. İkinci bir kurtarma yolu gerekmiyor. |
 | Giriş öncesi görünürlük | [078](hesap-dizini-078.md) ile eski liste isteği 403 dönüyor. Önbellek yeni sürüm açıldığında ilgili tarayıcıda temizleniyor. 315 hedefli test ve üç rolde sentetik Chrome kontrolü geçti. |
-| babc48e öncesindeki fark | [Yönetim ekranı](../src/components/admin/AdminLifecyclePanel.tsx) parolayı tarayıcıda üretebiliyor veya yöneticinin girmesine izin veriyor. Kaydetmeden önce not edilmesini istiyor ve başarıda formu temizliyor. [Sunucu](../api/_lib/adminLifecyclePreview.ts) parolayı özetleyerek veritabanına iletiyor. [PR kodu](https://github.com/nurikara077/LGS-Ogrenci-takip-/blob/89f05b615b94aab4d1bd379dae01c3e3df3aa806/api/auth.ts) sıfırlama parolasını sunucuda üretip başarılı kaydı doğruladıktan sonra no-store yanıtında döndürüyor. |
+| babc48e öncesindeki teslim farkı | [Yönetim ekranı](../src/components/admin/AdminLifecyclePanel.tsx) parolayı tarayıcıda üretebiliyor veya yöneticinin girmesine izin veriyor. Kaydetmeden önce not edilmesini istiyor ve başarıda formu temizliyor. [Sunucu](../api/_lib/adminLifecyclePreview.ts) parolayı özetleyerek veritabanına iletiyor. [PR kodu](https://github.com/nurikara077/LGS-Ogrenci-takip-/blob/89f05b615b94aab4d1bd379dae01c3e3df3aa806/api/auth.ts) sıfırlama parolasını sunucuda üretip başarılı kaydı doğruladıktan sonra no-store yanıtında döndürüyor. |
 
 ## 058 kapsamında kalan temizlik
 

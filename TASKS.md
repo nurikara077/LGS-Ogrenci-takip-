@@ -119,7 +119,7 @@ Aşağıdaki maddeler mevcut işlevlerde eksik kontrolü içindir. Önce geçerl
   - 22 Aralık 2026 · [056 raporu](docs/yedek-056.md) · Şifreli yedek ve dört geçişin ters provası geçti. [063 provası](docs/tekrar-korumasi-063.md) geçti. [064 izin provası](docs/izin-provasi-064.md) geçti. 065 geçti. Son kabul geçti. Kullanıcı harici kopya almadan devamı onayladı.
 - [x] **057** · 043 hedef uyumunu, izinleri ve geri dönüş hazırlığını doğrula. Açık yayın onayından sonra [yayın prosedürünü](DEPLOYMENT.md) izle. Onaylı staging sürümünü main’e aktar, gerekli veritabanı geçişlerini uygula. Vercel sürümünü, dal içeriklerini, üç paneli ve kayıt bütünlüğünü doğrula. Kalan farkları raporla.
   - 22 Aralık 2026 · [057 canlı yayın raporu](docs/yayin-057.md) · Kayıtlar korundu. Üç panelde 12 otomatik senaryo geçti.
-- [ ] **058** · [Devir planı](docs/oturum-devri-058.md). 26 dal silindi, dört PR kapatıldı. [Yönetici sıfırlaması](docs/parola-teslimi-058.md) staging’de doğrulandı. #73 kapatma kararı, kalan dal ve ürün kararları, kod ve paket taraması, onaylı temizlik, tam test ve üç panel kabulü bekliyor. Canlı yayın ayrı onay gerektirir.
+- [ ] **058** · [Devir planı](docs/oturum-devri-058.md). 26 dal silindi, dört PR kapatıldı. [Yönetici sıfırlaması](docs/parola-teslimi-058.md) staging’de doğrulandı. [#73 açık](docs/pr-73-kapsam-058.md). Eski ortak parola geçişi, zorunlu değişim, yönetici sayacı, son kabul, kalan dal ve ürün kararları, kod ve paket taraması, onaylı temizlik, tam test ve üç panel kabulü bekliyor. Canlı yayın ayrı onay gerektirir.
 
 - [x] **059** · 22 Aralık 2026 · Öğrenci paneli yönlendirme testi bileşenin yüklenmesini bekliyor. [054 kapsamındaki 107 test geçti](CHANGELOG.md).
 

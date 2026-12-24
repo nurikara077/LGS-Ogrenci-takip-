@@ -2,6 +2,10 @@
 
 Yeni kayıtları en üste ekle. Tarihi, görev numarasını, ortamı, kullanıcıya etkisini, doğrulamayı ve varsa bilinen commit bağlantısını yaz. Dağıtımı ayrıca doğruladıysan yayın durumunu kaydet.
 
+## 24 Aralık 2026 – 058 · PR #73 son kapsam kontrolü
+
+- [Kapsam farkları](docs/pr-73-kapsam-058.md) nedeniyle taslak açık bırakıldı. 334 hedefli test geçti. Yalnızca staging belgeleri değişti.
+
 ## 24 Aralık 2026 – 058 · Tek gösterim
 
 - [Parola teslimi](docs/parola-teslimi-058.md) staging babc48e ile doğrulandı. 334 test, iki derleme, dört SQL ve toplam on sentetik Chrome senaryosu geçti. Gerçek hesaplar ve canlı ortam değişmedi. AGENTS.md adım kaydı eklendi.

@@ -42,6 +42,12 @@ Bu talimat [LGS-Ogrenci-takip-](https://github.com/nurikara077/LGS-Ogrenci-takip
 
 - 7 · [058 doğrulaması](docs/parola-teslimi-058.md) tamamlandı. Test sitesinde iki sağlık kontrolü ve iki sentetik Chrome akışı geçti. Gerçek hesaplar korunuyor. Sırada #73 kararı ve 058 temizliği var.
 
+- 8 · Son kapsam kontrolünde taslak #73 ucu 89f05b6 ile staging 4cc4d7b karşılaştırıldı. README ve testlerde 60 günlük geçiş ve yönetici sayacı bulundu. Sırada güncel koddaki karşılıkları var.
+
+- 9 · Giriş ve yönetici kodu karşılaştırıldı. Süreli geçiş, eski parola kullanıldığında zorunlu değişim ve yönetici sayacı staging’de tam karşılanmıyor. #73 açık tutuldu. Sırada test kanıtı ve devir notu var.
+
+- 10 · [Son kapsam kontrolü](docs/pr-73-kapsam-058.md) tamamlandı. 19 dosyada 334 test geçti. PR açık. Sıradaki karar eski ortak parola politikası ve yönetici sayacı.
+
 ## İş sırası
 
 1. **Canlıya geçiş sonrası kontroller** — Yönetici, öğretmen ve öğrenci girişi, kademe geçişi, kayıtların görünümü, iki kademeye yetkili yönetici ve sınıfsız öğrenciler.
