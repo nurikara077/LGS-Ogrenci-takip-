@@ -16,6 +16,8 @@ Bu talimat [LGS-Ogrenci-takip-](https://github.com/nurikara077/LGS-Ogrenci-takip
 
 ## Çalışma kuralları
 
+- Her çalışma adımında AGENTS.md dosyasındaki adım kaydını görev numarası, yapılan işlem, doğrulama durumu ve sıradaki işle güncelle. Ayrıntılı kanıtları ilgili görev raporuna bağla. Gizli bilgi kaydetme.
+
 - Geliştirmeleri `staging` dalında yap. İstenmedikçe yeni dal, proje veya veritabanı oluşturma. Mevcut çalışan özellikleri ve kayıtları koru.
 - Açık yayın onayı olmadan `main` dalına gönderme, canlı veritabanına yazma, canlı Vercel ayarlarını veya alan adını değiştirme. Önceki bir yayına verilen onayı yeni yayında kullanma.
 - “Canlıya dokunma” talimatı varsa yalnızca izin verilen ortamda çalış. Canlıda salt okunur kontrol ayrıca istenmişse kapsamı o kontrolle sınırla.
@@ -23,6 +25,18 @@ Bu talimat [LGS-Ogrenci-takip-](https://github.com/nurikara077/LGS-Ogrenci-takip
 - Kişisel verileri, şifreleri, erişim anahtarlarını, çerezleri, ortam dosyalarını ve veritabanı dökümlerini GitHub'a, raporlara veya sohbet mesajlarına ekleme. Giriş gerekiyorsa kullanıcı bilgilerini kendisi girsin.
 - Ücret doğuracak veya kapsam dışı kalıcı bir işlemden önce onay al. Kapsam ve risk değişmedikçe aynı onayı tekrar isteme.
 - Gereksiz kredi tüketiminden kaçın. Geçerli test sonuçlarını kullan. Değişen işlevi, doğrudan etkilenen akışları ve ilgili yetki sınırlarını kontrol et. Yalnızca belge değiştiyse dosya, bağlantı ve Git farkı kontrolleri yeterlidir.
+
+## Adım kaydı · 24 Aralık 2026 · 058 / PR #73
+
+- 1 · Staging 94db310 kontrol edildi. Kapsam aktif öğrenci ve öğretmen için yönetici parola sıfırlaması. Sırada sunucu üretimi ve tek gösterim var.
+
+- 2 · Öğrenci ve öğretmen sıfırlamalarında sunucu üretimi, istek doğrulaması ve tekrar koruması eklendi. SQL değişmedi. Sırada yönetici ekranı ve testler var.
+
+- 3 · Yönetim ekranında sıfırlama için parola girişi kaldırıldı. Başarı penceresi kapanınca geçici değer temizleniyor. Sırada hata ve tekrar testleri var.
+
+- 4 · 334 test, TypeScript, arayüz ve sunucu derlemeleri, sekiz sentetik Chrome senaryosu geçti. Sırada yalıtılmış SQL tekrarı var.
+
+- 5 · Dört PGlite senaryosunda tekrar ilk parolayı korudu. İşlemler geri alındı. Sırada yalnızca staging dağıtımının doğrulanması var.
 
 ## İş sırası
 

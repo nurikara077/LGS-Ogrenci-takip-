@@ -7,8 +7,11 @@ export type LifecycleEntry={id:string;name:string;info:string;active:boolean;acc
 export type LifecycleDestination={id:string;name:string;educationLevel:SchoolLevel;gradeLevel:number;academicYear:string};
 export type LifecycleDirectory={educationLevel:SchoolLevel;kind:LifecycleKind;allowedLevels:SchoolLevel[];entryCount:number;entries:LifecycleEntry[];destinationCount:number;destinations:LifecycleDestination[]};
 type Common={requestId:string;entityId:string;expectedVersion:string};
-type PasswordOp='RESET_TEACHER_PASSWORD'|'REACTIVATE_TEACHER'|'RESET_STUDENT_PASSWORD';
-export type LifecycleMutation=(Common&{operation:PasswordOp;temporaryPassword:string})|(Common&{operation:'REACTIVATE_STUDENT';temporaryPassword:string;targetLevel:SchoolLevel;targetClassId:string|null;studentNumber:string|null})|(Common&{operation:'TRANSFER_STUDENT';targetLevel:SchoolLevel;targetClassId:string|null;studentNumber:string|null})|(Common&{operation:'RESOLVE_STUDENT_LEVEL'|'ARCHIVE_CLASS'|'RESTORE_CLASS'});
+export type ResetOp='RESET_TEACHER_PASSWORD'|'RESET_STUDENT_PASSWORD';
+export function isPasswordReset(op:LifecycleOp):op is ResetOp {
+ return op==='RESET_TEACHER_PASSWORD'||op==='RESET_STUDENT_PASSWORD';
+}
+export type LifecycleMutation=(Common&{operation:ResetOp})|(Common&{operation:'REACTIVATE_TEACHER';temporaryPassword:string})|(Common&{operation:'REACTIVATE_STUDENT';temporaryPassword:string;targetLevel:SchoolLevel;targetClassId:string|null;studentNumber:string|null})|(Common&{operation:'TRANSFER_STUDENT';targetLevel:SchoolLevel;targetClassId:string|null;studentNumber:string|null})|(Common&{operation:'RESOLVE_STUDENT_LEVEL'|'ARCHIVE_CLASS'|'RESTORE_CLASS'});
 const fail=():never=>{throw Error('Invalid lifecycle operation');};
 const obj=(v:unknown):Record<string,unknown>=>v&&typeof v==='object'&&!Array.isArray(v)?v as Record<string,unknown>:fail();
 const str=(v:unknown,max=1000)=>typeof v==='string'&&v.trim()&&v.length<=max?v:fail();
@@ -40,7 +43,11 @@ export function passwordForLifecycle(v:unknown){const p=str(v,128);if(p.length<1
 export function parseLifecycleMutation(v:unknown,l:SchoolLevel):LifecycleMutation{
  const r=obj(v),requestId=str(r.requestId,36).toLowerCase();if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(requestId))return fail();
  const common={requestId,entityId:str(r.entityId),expectedVersion:hash(r.expectedVersion)},base=['requestId','entityId','expectedVersion','operation'];const operation=r.operation;
- if(operation==='RESET_TEACHER_PASSWORD'||operation==='REACTIVATE_TEACHER'||operation==='RESET_STUDENT_PASSWORD'){exact(r,[...base,'temporaryPassword']);return {...common,operation,temporaryPassword:passwordForLifecycle(r.temporaryPassword)};}
+ if(operation==='RESET_TEACHER_PASSWORD'||operation==='RESET_STUDENT_PASSWORD'){
+  exact(r,base);
+  return {...common,operation};
+ }
+ if(operation==='REACTIVATE_TEACHER'){exact(r,[...base,'temporaryPassword']);return {...common,operation,temporaryPassword:passwordForLifecycle(r.temporaryPassword)};}
  if(operation==='TRANSFER_STUDENT'||operation==='REACTIVATE_STUDENT'){
   exact(r,[...base,'targetLevel','targetClassId','studentNumber',...(operation==='REACTIVATE_STUDENT'?['temporaryPassword']:[])]);
   const targetLevel=level(r.targetLevel);if((operation==='TRANSFER_STUDENT')===(targetLevel===l))return fail();
