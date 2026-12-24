@@ -2,6 +2,8 @@
 
 **24 Aralık 2026** · [103](docs/yayin-karari-103.md) · Yayın bekliyor. 101 yalnız staging’de etkin. Güncel kurtarma, hedef provası, yönetici erişimi ve yayın onayı açık. 092 ertelendi.
 
+[104](docs/kurtarma-kapsami-104.md) · 065 aracı tek PDF ile sınırlı. Excel kayıtları da PDF yolu içeriyor. Güncel tüm dosyaların kapsamı doğrulanmadı.
+
 **Son doğrulanmış canlı uygulama yayını** · 22 Aralık 2026 · [066 ve 067 yayın raporu](docs/yayin-066-067.md)
 
 | Ortam | Yayın kaynağı | Son doğrulama |

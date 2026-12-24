@@ -198,4 +198,6 @@ Aşağıdaki maddeler mevcut işlevlerde eksik kontrolü içindir. Önce geçerl
 
 - [x] **103** · 24 Aralık 2026 · [103](docs/yayin-karari-103.md) ile 097–102 yayın planına işlendi. Yayın bekliyor.
 
+- [x] **104** · 24 Aralık 2026 · [104](docs/kurtarma-kapsami-104.md) kurtarma kapsamı çevrimdışı incelendi. Çoklu dosya denetimi açık.
+
 Yeni işlere sıradaki boş numarayı ver. Tamamlanan görevleri yeniden numaralandırma.

@@ -2,6 +2,10 @@
 
 Yeni kayıtları en üste ekle. Tarihi, görev numarasını, ortamı, kullanıcıya etkisini, doğrulamayı ve varsa bilinen commit bağlantısını yaz. Dağıtımı ayrıca doğruladıysan yayın durumunu kaydet.
 
+## 24 Aralık 2026 – [104](docs/kurtarma-kapsami-104.md) · Çevrimdışı kurtarma kapsamı
+
+Sekiz sentetik dosya denetimi yapıldı. Çoklu nesne ve ters bağlantı kapsamı eksik. Yeni yedek alınmadı. SQL veya kurtarma kodu değişmedi.
+
 ## 24 Aralık 2026 – [103](docs/yayin-karari-103.md) · Yayın değerlendirmesi
 
 097–102 kanıtlarıyla yayın ve geri dönüş sırası güncellendi. 092 ertelenmiş durumda. 058 açık. Canlıya erişilmedi.

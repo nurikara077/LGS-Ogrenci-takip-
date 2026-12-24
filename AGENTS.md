@@ -243,6 +243,12 @@ Bu talimat [LGS-Ogrenci-takip-](https://github.com/nurikara077/LGS-Ogrenci-takip
 
 - 2 · [103](docs/yayin-karari-103.md) ile 093 ve yayın prosedürü güncellendi. 058 açık, 092 ertelendi. Yalnız belge ve Git denetimi. 104 önerisi çevrimdışı kurtarma kapsamı.
 
+## Adım kaydı · 24 Aralık 2026 · 104
+
+- 1 · 7fb10a2 yerel staging kaynağında kurtarma, paketleme ve sınav kayıt yolları incelendi. Sırada yalnız dosya ve bağlantı denetiminin sentetik sınır örnekleri var.
+
+- 2 · [104](docs/kurtarma-kapsami-104.md) sekiz sentetik örnekle tamamlandı. Tek dosya sınırı ve Excel kaynak belirsizliği doğrulandı. 105 önerisi çevrimdışı çoklu dosya denetimi.
+
 ## İş sırası
 
 1. **Canlıya geçiş sonrası kontroller** — Yönetici, öğretmen ve öğrenci girişi, kademe geçişi, kayıtların görünümü, iki kademeye yetkili yönetici ve sınıfsız öğrenciler.

@@ -22,6 +22,10 @@
 3. Uygulama değiştiyse test adresinde `/api/health` ve `/api/db-health` yanıtlarını ve etkilenen akışı kontrol et. Gerekli kullanıcı kabulünü doğrula. Test veritabanını canlı verilerle doldurma.
 4. [Tamamlanma raporunu](AGENTS.md) gönder. Test başarısı kendi başına canlı yayın onayı sağlamaz.
 
+### Dosya kurtarma kabulü
+
+[104](docs/kurtarma-kapsami-104.md) uyarınca tek PDF başarısıyla tüm dosyaları doğrulanmış sayma. Kaynak listesi, paket ve veritabanı bağlantılarını karşılaştır. Excel de pdf_path üretir. pdf_sha256 ham dosya özeti değildir. Belirsiz bağlantıları çözmeden tam kabul verme.
+
 ### SQL adaylarının sırası
 
 [103](docs/yayin-karari-103.md) kararındaki kurtarma, erişim, hedef provası ve yayın onayı koşullarını doğrula. Yeni yazmaları engelle. Uygulama kuyruğu ve veritabanındaki bekleyen işlemler boşalmadan başlama. Korumalı 074 → 080 → 081 → 082 → koşullu 089 sırasını yalnız gereken adımlara uygula.
