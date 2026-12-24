@@ -2,6 +2,10 @@
 
 Yeni kayıtları en üste ekle. Tarihi, görev numarasını, ortamı, kullanıcıya etkisini, doğrulamayı ve varsa bilinen commit bağlantısını yaz. Dağıtımı ayrıca doğruladıysan yayın durumunu kaydet.
 
+## 24 Aralık 2026 – 090 · [Yayın öncesi değerlendirme](docs/yayin-kabul-090.md)
+
+Staging c648385 test adresiyle eşleşti. 086 bulguları 087–089 kanıtlarıyla kapatıldı. Kurtarma ve geçiş hazırlığı açık. Yalnızca belgeler güncellendi. Uygulama, veri ve canlı ortam değişmedi.
+
 ## 24 Aralık 2026 – 089 · [Özel tablo güvenliği](docs/rls-089.md)
 
 Üç özel tabloda RLS açıldı. Portal kurulumuna aynı koruma ve kontrol eklendi. 43 yanıt değişmedi. Uygulama kodu ve canlı ortam değişmedi.

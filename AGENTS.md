@@ -172,6 +172,11 @@ Bu talimat [LGS-Ogrenci-takip-](https://github.com/nurikara077/LGS-Ogrenci-takip
 - 1 · Staging 106c73f üzerinde üç özel tablo ve yedi işlev incelendi. Sentetik kayıtlarla erişim ve geri dönüş doğrulandı.
 - 2 · [089](docs/rls-089.md) staging’de uygulandı. 50 tabloda RLS açık, 43 yanıt eşleşti. Birleşik kurulum kontrolü geçti. Sıradaki öneri 090 ile kabul kaydını güncellemek.
 
+## Adım kaydı · 24 Aralık 2026 · 090
+
+- 1 · Staging c648385 ile test dağıtımı eşleşti. 086–089 kanıtları ve son yayın kaydından itibaren beş SQL adayı incelendi.
+- 2 · [090](docs/yayin-kabul-090.md) tamamlandı. 058 açık. Test ve SQL tekrarı yok. Canlıya bağlanılmadı. 091 önerisi kurtarma hazırlığı.
+
 ## İş sırası
 
 1. **Canlıya geçiş sonrası kontroller** — Yönetici, öğretmen ve öğrenci girişi, kademe geçişi, kayıtların görünümü, iki kademeye yetkili yönetici ve sınıfsız öğrenciler.
