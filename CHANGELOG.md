@@ -2,6 +2,11 @@
 
 Yeni kayıtları en üste ekle. Tarihi, görev numarasını, ortamı, kullanıcıya etkisini, doğrulamayı ve varsa bilinen commit bağlantısını yaz. Dağıtımı ayrıca doğruladıysan yayın durumunu kaydet.
 
+## 24 Aralık 2026 – 058 · Oturum devri ve PR #73
+
+- [Son inceleme ve açık iş sırası](docs/oturum-devri-058.md) kaydedildi. Tek açık PR #73 ve 49 dal doğrulandı. #91 ve #103 için güncelliğini yitiren notlar düzeltildi.
+- Yalnızca staging belgeleri değişti. Uygulama, PR, veritabanı ve yayın işlemi yapılmadı.
+
 ## 23 Aralık 2026 – 078 · Giriş öncesi hesap dizini
 
 - [Eski dizin kapatıldı ve liste önbelleği temizlendi](docs/hesap-dizini-078.md). Staging 8653541, 315 test, TypeScript, derlemeler ve üç rolün Chrome kontrolleri geçti. Mevcut kayıtlar ve canlı ortam değişmedi.

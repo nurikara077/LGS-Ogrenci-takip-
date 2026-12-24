@@ -4,11 +4,12 @@ Son değerlendirme 23 Aralık 2026. Bir konuyu kapatırken tarihi, ortamı, kan�
 
 | Konu | Son gözlem | Kapanış ölçütü | Görev |
 | --- | --- | --- | --- |
+| #73 · Geçici parola teslimi açık | [24 Aralık incelemesi](docs/oturum-devri-058.md) · Yönetici geçici parolayı kayıt öncesinde görebiliyor. 077 kurtarmayı, 078 dizin engelini doğruladı. | Başarı sonrası tek gösterim, tekrar isteği ve hesap sahibine güvenli teslim kararını kaydet. PR açık. | 058, 073, 076–078 |
 | Giriş öncesi dizin · Staging’de giderildi | [078](docs/hesap-dizini-078.md) · HTTP 403 ve üç rolde temizlik doğrulandı. | Tarayıcı temizliği yeni sürüm açıldığında gerçekleşir. Canlı yayın ayrı onay gerektirir. #73 açık. | 058, 077, 078 |
 | Eski hesap oluşturma · Staging doğrulandı | [076](docs/hesap-olusturma-076.md) · Dört eski giriş noktası için sabit parola kaldırıldı. | Mevcut hesapların parolaları değiştirilmedi. Eski istemciler yenilenmeli. PR #73 kararı ve canlı yayın ayrı. | 058, 070, 073, 076 |
 | Parola güvenliği · Staging doğrulandı | [073 raporu](docs/parola-duzeltme-073.md) · İlk giriş doğrulaması ve eski sıfırlama yollarının kapatılması e87baf8 ile test ortamında. | Gerçek hesapta parola değiştirilmedi. Canlı yayın ayrıca onay gerektirir. 070 genel SQL örneği ayrı inceleme bekliyor. | 069, 070, 073 |
-| Öğretmen onayı · Staging doğrulandı | [074](docs/ogretmen-onayi-074.md) · [071](docs/ogretmen-onayi-071.md) kapsamındaki iki eksik giderildi. | Canlı yayın ve #103 kapatma kararı ayrı tutuluyor. | 069, 071, 074 |
-| PDF sonuç girişi · Testte kapandı | [075](docs/pdf-kayit-075.md) sonrası [072 son kabulü](docs/sinav-yukleme-072.md) geçti. | #91 açık bırakıldı. Canlıya aktarılmadı. | 069, 072, 075 |
+| Öğretmen onayı · Staging doğrulandı | [074](docs/ogretmen-onayi-074.md) · [071](docs/ogretmen-onayi-071.md) kapsamındaki iki eksik giderildi. | #103 kapatıldı. Canlı yayın bekliyor. | 069, 071, 074 |
+| PDF sonuç girişi · Testte kapandı | [075](docs/pdf-kayit-075.md) sonrası [072 son kabulü](docs/sinav-yukleme-072.md) geçti. | #91 kapatıldı. Canlıya aktarılmadı. | 069, 072, 075 |
 | Öğrenci kaynakları ve ana kartlar · Karar bekliyor | [068 raporu](docs/dal-incelemesi-068.md) · Okul portalında ders ve metin filtresi yok. Haftalık ve genel ilerleme ölçümleri farklı. | Arama, haftalık gösterim ve mobil düzen kararlarını kaydet. Görsel arşiv kararına kadar dalları koru. | 058, 068 |
 | 055 son kabul · Kapandı | 22 Aralık 2026 · Yerel staging 8caf7bc. İlk turdaki iki zaman aşımı tam tekrarda görülmedi. | [Son kabul](docs/son-kabul-055.md) geçti. Paket boyutu uyarısı sürüyor. check-049 çalıştırılırken PASS 051 çıktısını doğrula. | 055 |
 | API testleri | 22 Aralık 2026 · Yerel staging, 9c484a8 tabanında [055](docs/son-kabul-055.md) sırasında görülen 17 hata giderildi. | Kapandı. Yetki beklentileri korundu. [18/18 ve genişletilmiş 113/113](CHANGELOG.md). | 060 |
