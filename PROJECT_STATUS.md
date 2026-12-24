@@ -1,6 +1,6 @@
 # Tarhan360 – Proje durumu
 
-**24 Aralık 2026** · [091](docs/kurtarma-hazirligi-091.md) kurtarma değerlendirmesi tamamlandı. Yayın kabulü açık. [058 devir notu](docs/oturum-devri-058.md) güncellendi. Her adımda AGENTS.md güncellenir.
+**24 Aralık 2026** · [092](docs/cevrimdisi-kontrol-092.md) için çevrimdışı ZIP ve kurtarma sonucu bekleniyor. Yayın kabulü açık. [058 devir notu](docs/oturum-devri-058.md) güncellendi. Her adımda AGENTS.md güncellenir.
 
 **Son doğrulanmış canlı uygulama yayını** · 22 Aralık 2026 · [066 ve 067 yayın raporu](docs/yayin-066-067.md)
 

@@ -184,6 +184,11 @@ Bu talimat [LGS-Ogrenci-takip-](https://github.com/nurikara077/LGS-Ogrenci-takip
 
 - 3 · Kullanıcı ZIP ve 065 anahtarının ayrı güvenli ortamlarda saklandığını teyit etti. Teknik kurtarma doğrulaması açık.
 
+## Adım kaydı · 24 Aralık 2026 · 092
+
+- 1 · Staging 682e42f doğrulandı. Erişilen ZIP’ler tarayıcı test izleri. Windows diski ve ayrı kurtarma ortamına erişim yok.
+- 2 · [092](docs/cevrimdisi-kontrol-092.md) açık. Kullanıcı ayrı SHA-256 kaydı ve yönergenin mevcut olduğunu teyit etti. Çevrimdışı kontrol adımları iletildi. Gerçek ZIP karşılaştırması ve fark dahil kurtarma sonucu bekleniyor. Canlıya bağlanılmadı.
+
 ## İş sırası
 
 1. **Canlıya geçiş sonrası kontroller** — Yönetici, öğretmen ve öğrenci girişi, kademe geçişi, kayıtların görünümü, iki kademeye yetkili yönetici ve sınıfsız öğrenciler.

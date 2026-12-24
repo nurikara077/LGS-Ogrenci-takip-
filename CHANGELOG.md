@@ -2,6 +2,10 @@
 
 Yeni kayıtları en üste ekle. Tarihi, görev numarasını, ortamı, kullanıcıya etkisini, doğrulamayı ve varsa bilinen commit bağlantısını yaz. Dağıtımı ayrıca doğruladıysan yayın durumunu kaydet.
 
+## 24 Aralık 2026 – 092 · [Çevrimdışı doğrulama hazırlığı](docs/cevrimdisi-kontrol-092.md)
+
+Staging’de yalnızca kontrol yönergesi ve proje hafızası güncellendi. Windows ortamına erişilemediği için gerçek paket sınanmadı. Görev açık. Uygulama ve veritabanı değişmedi.
+
 ## 24 Aralık 2026 – 091 · [Kurtarma hazırlığı](docs/kurtarma-hazirligi-091.md)
 
 Staging 2270c2b üzerinde tarihsel yedek sonuçları ile araçların kapsamı karşılaştırıldı. Son paket ve anahtara bu ortamdan erişilemedi. Kullanıcı ayrı güvenli ortamlarda saklandıklarını teyit etti. Yalnızca belgeler güncellendi. Uygulama, veritabanı ve canlı ortam değişmedi.

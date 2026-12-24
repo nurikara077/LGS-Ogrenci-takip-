@@ -174,4 +174,6 @@ Aşağıdaki maddeler mevcut işlevlerde eksik kontrolü içindir. Önce geçerl
 
 - [x] **091** · 24 Aralık 2026 · [Kurtarma hazırlığı](docs/kurtarma-hazirligi-091.md) değerlendirildi. Yeni geri yükleme yapılmadı.
 
+- [ ] **092** · 24 Aralık 2026 · [Çevrimdışı ZIP ve kurtarma kontrolü](docs/cevrimdisi-kontrol-092.md). Güvenilir özet karşılaştırması ve şifreli fark dahil geri yükleme kanıtı bekleniyor.
+
 Yeni işlere sıradaki boş numarayı ver. Tamamlanan görevleri yeniden numaralandırma.
