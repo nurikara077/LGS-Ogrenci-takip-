@@ -2,6 +2,17 @@
 
 Yeni kayıtları en üste ekle. Tarihi, görev numarasını, ortamı, kullanıcıya etkisini, doğrulamayı ve varsa bilinen commit bağlantısını yaz. Dağıtımı ayrıca doğruladıysan yayın durumunu kaydet.
 
+## 25 Aralık 2026 · 058 · Canlıya geçiş tamamlandı
+
+[PR #104](https://github.com/nurikara077/LGS-Ogrenci-takip-/pull/104) · main [cb6ead3](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/cb6ead377e21db4bdfa0e178ab667a6f9cba3ac7). Yedek doğrulandı ve canlı veritabanı geçişi tamamlandı. Kullanıcının açtığı oturumlarda şu kontroller yapıldı.
+
+- **Yönetici** · Kullanıcı panelin açıldığını doğruladı.
+- **Öğretmen** · Panelde 20 öğrenci ve Ödevlerim ekranı görüntülendi.
+- **Öğrenci** · Oturum yeni sekmede açıldı. Ödevler, Çalışmalarım, 25 kitaplık kaynak listesi, kitap veya yayınevi araması ve ders filtresi görüntülendi. Haftalık ve genel ilerleme alanları açıldı.
+- **Veri sınırı** · 21–27 Aralık planında ödev ve bu hesapta gösterilecek sınav sonucu yoktu. Boş ekranlar hatasız açıldı. Dolu plan ve sonuç ayrıntıları sınanmadı.
+
+Rol kontrollerinde yükleme veya erişim hatası gözlenmedi. Kayıt değiştirme işlemleri denenmedi.
+
 ## 24 Aralık 2026 – [107](docs/aktarim-turu-107.md) · Yeni aktarım kaynakları
 
 lgs-takip-staging üzerinde [20261224193317](supabase/migrations/20261224193317_record_exam_upload_source.sql) uygulandı. Ortak aktarım ve YKS makbuzuna ayrı tür ve PDF özeti eklendi. İki yazıcının yetkileri ve eski kayıtlar korundu. Geri dönüşte yeni alanları silme.
