@@ -192,6 +192,8 @@ Aşağıdaki maddeler mevcut işlevlerde eksik kontrolü içindir. Önce geçerl
 
 - [x] **100** · 24 Aralık 2026 · [Eşzamanlı kilit provası](docs/kilit-provasi-100.md) tamamlandı. Geri dönüşten sonra yazabilen bekleyen onay nedeniyle güvenlik kabulü açık.
 
-- [x] **101** · 24 Aralık 2026 · [Bekleyen işlemlerin korunması](docs/bekleyen-islemler-101.md) yalıtılmış ortamda doğrulandı. Uzak kurulum bekliyor.
+- [x] **101** · 24 Aralık 2026 · [Bekleyen işlemlerin korunması](docs/bekleyen-islemler-101.md) yalıtılmış ortamda doğrulandı. Staging kurulumu için 102’ye bak.
+
+- [x] **102** · 24 Aralık 2026 · [102](docs/staging-koruma-102.md) staging’de 101 etkinleştirildi. Veri ve yetki karşılaştırmaları geçti.
 
 Yeni işlere sıradaki boş numarayı ver. Tamamlanan görevleri yeniden numaralandırma.

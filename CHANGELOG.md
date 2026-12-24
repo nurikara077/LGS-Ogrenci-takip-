@@ -2,6 +2,10 @@
 
 Yeni kayıtları en üste ekle. Tarihi, görev numarasını, ortamı, kullanıcıya etkisini, doğrulamayı ve varsa bilinen commit bağlantısını yaz. Dağıtımı ayrıca doğruladıysan yayın durumunu kaydet.
 
+## 24 Aralık 2026 – [102](docs/staging-koruma-102.md) · Staging 101 koruması
+
+Staging’de bekleyen onay ve geçmiş çalışma isteklerine 101 koruması uygulandı. Altı tablonun içerikleri ve işlev izinleri aynı kaldı. Canlıya erişilmedi.
+
 ## 24 Aralık 2026 – 101 · [Bekleyen öğretmen işlemleri](docs/bekleyen-islemler-101.md)
 
 074 üreticisi geri dönüş tamamlanınca bekleyen öğretmen onaylarını ve geçmiş çalışma isteklerini reddeder. Eski oluşturma yolunda geçmiş çalışma tekrarının yanlış ödev oluşturması önlendi. Yalıtılmış kontroller geçti. Uzak veritabanları değişmedi.

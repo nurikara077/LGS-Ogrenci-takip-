@@ -231,6 +231,12 @@ Bu talimat [LGS-Ogrenci-takip-](https://github.com/nurikara077/LGS-Ogrenci-takip
 - 1 · Staging 8b50d64 üzerinde 074 üreticisine kilit sonrası sürüm kontrolü ve mevcut kurulumlar için protect eklendi. Geri dönüşte geçmiş çalışma tekrarları engellendi.
 - 2 · [101](docs/bekleyen-islemler-101.md) dört bağlantılı PostgreSQL ve 074/098 yalıtılmış denetimlerinde geçti. Uzak SQL yok. 102 önerisi staging tanımlarını doğrulayıp protect geçişini değerlendirmek.
 
+## Adım kaydı · 24 Aralık 2026 · 102
+
+- 1 · 84107e0 ve lgs-takip-staging doğrulandı. 074 üç tanımı ve public yardımcısı eşleşti. Sırada kilitli protect ve karşılaştırma var.
+
+- 2 · [102](docs/staging-koruma-102.md) staging’de uygulandı. İki gövde, dört işlevin yetkileri, altı tablonun içeriği ve iki erişim reddi doğrulandı. Sıradaki öneri 103 yayın planını güncellemek.
+
 ## İş sırası
 
 1. **Canlıya geçiş sonrası kontroller** — Yönetici, öğretmen ve öğrenci girişi, kademe geçişi, kayıtların görünümü, iki kademeye yetkili yönetici ve sınıfsız öğrenciler.

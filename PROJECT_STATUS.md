@@ -1,6 +1,6 @@
 # Tarhan360 – Proje durumu
 
-**24 Aralık 2026** · [101](docs/bekleyen-islemler-101.md) bekleyen onay ve geçmiş çalışma koruması yalıtılmış ortamda geçti. Uzak kurulum yapılmadı. [095](docs/yayin-karari-095.md) kararıyla canlı yayın bekliyor. [092](docs/cevrimdisi-kontrol-092.md) ertelendi. Yeni yedek alınmadı. Yayın kabulü açık. [058 devir notu](docs/oturum-devri-058.md) güncellendi. Her adımda AGENTS.md güncellenir.
+**24 Aralık 2026** · [102](docs/staging-koruma-102.md) ile 101 staging veritabanında etkin. Kayıt ve yetki kontrolleri geçti. [095](docs/yayin-karari-095.md) yayın kararı bekliyor.
 
 **Son doğrulanmış canlı uygulama yayını** · 22 Aralık 2026 · [066 ve 067 yayın raporu](docs/yayin-066-067.md)
 

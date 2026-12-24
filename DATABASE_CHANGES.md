@@ -2,6 +2,10 @@
 
 Test ve canlı Supabase projelerini ayrı izle. Her kayıt için tarih, ortam, geçiş adı, ilgili dosya, uygulama sonucu, veri kontrolü ve geri dönüş koşullarını yaz. Hazırlanmış SQL ile uygulanmış işlemi ayır. Gizli değerleri ve satır içeriklerini kaydetme.
 
+## 24 Aralık 2026 – [102](docs/staging-koruma-102.md) · Staging 101 koruması
+
+lgs-takip-staging üzerinde [20261224191237](supabase/migrations/20261224191237_protect_pending_homework_writers.sql) uygulandı. İki yazıcı güncellendi. Altı tablo ve dört işlevin yetkileri korundu. Geri dönüş koşulları görev raporunda.
+
 ## 24 Aralık 2026 – 101 · 074 üreticisi ve geri dönüş kaynağı
 
 [101](docs/bekleyen-islemler-101.md) · Yeni up çıktısı korumalıdır. Eski 074 için protect yalnız iki yazıcıyı günceller. Down artık korumasız tanımı kabul etmez. Bekleyen iki yazma isteği ve eski sürümde geçmiş çalışma tekrarı reddedildi. Yalnız geçici PostgreSQL ve PGlite kullanıldı. Hiçbir uzak geçiş uygulanmadı.
