@@ -28,6 +28,8 @@
 
 ### 074 için şema seçimi
 
+[101](docs/bekleyen-islemler-101.md) sonrasında güncel üreticiyi kullan. Henüz uygulanmamış 074 için up, eski 074 kurulumu için tanımları doğrulayarak protect seç. Önceki yazmaların bitmesini bekle. Korumasız sürüme down uygulama.
+
 [088 denetimini](docs/gecis-uyumu-088.md) ve [097](docs/cift-sema-097.md) çift şema kontrolünü kullanın. İki yardımcı varsa mevcut çağrının şemasını koruyun. 074 uygulanmışsa tekrarlamayın. Gerekiyorsa ileri ve geri dönüş SQL’ini doğrulanmış işlev şemasıyla üretin. Birleşik kurulumda ham 074 dosyasını doğrudan çalıştırmayın. Yedek ve yayın onayı koşulları geçerlidir.
 
 ### Yönetici erişimi ve parola teslimi

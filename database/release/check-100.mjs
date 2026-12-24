@@ -58,7 +58,7 @@ try {
   rmSync(root+'/pw');
   ctl('start','-l',root+'/test.log','-o',`-c listen_addresses=${host} -p ${port} -c unix_socket_directories='' -c timezone=Europe/Istanbul`);
   started=true;
-  for(const name of ['teacher','reversal','observer']){
+  for(const name of ['teacher','reversal','observer','creator']){
     const db=new pg.Client({host,port,password,user:'postgres',database:'postgres',ssl:false,
       application_name:name,options:'-c statement_timeout=12000 -c idle_in_transaction_session_timeout=20000'});
     await db.connect();
@@ -67,10 +67,10 @@ try {
     assert.equal(await value(db,"inet_server_addr()='127.0.0.1'::inet AND current_setting('listen_addresses')='127.0.0.1'"),true);
   }
   const [teacher,reversal,observer]=sessions;
-  assert.equal(new Set(sessions.map(s=>s.processID)).size,3);
+  assert.equal(new Set(sessions.map(s=>s.processID)).size,4);
   console.log('Local PostgreSQL',await value(observer,"current_setting('server_version')"));
   await fixture(observer);
-  await races(teacher,reversal,observer);
+  await races(teacher,reversal,observer,sessions[3]);
 } finally {
   await Promise.allSettled(sessions.map(s=>s.end()));
   if(!started) {try{console.error(readFileSync(root+'/test.log','utf8').slice(-700));}catch{}}
@@ -78,7 +78,7 @@ try {
   rmSync(root,{recursive:true,force:true});
 }
 
-async function races(teacher,reversal,observer){
+async function races(teacher,reversal,observer,creator){
   const task='task-portal-00000000-0000-4000-8000-000000000100';
   const approval = (yes=true) => `public.education_teacher_homework_approval('org','t','MIDDLE_SCHOOL','${task}','${yes?'PENDING':'VERIFIED'}',${yes})`;
   const down=homework('down');
@@ -134,47 +134,50 @@ async function races(teacher,reversal,observer){
   console.log('PASS duplicate approval: second request rejected, one approved task');
   await undo();
 
+  const prior = `public.education_teacher_homework_create('org','t','MIDDLE_SCHOOL',jsonb_build_object(
+    'requestId','00000000-0000-4000-8000-000000000101','studentId','p','teacherId','tp','subjectId','math',
+    'taskType','FREE_TASK','title','Prior','priorWork',true,
+    'taskDate',(now() AT TIME ZONE 'Europe/Istanbul')::date,'dueDate',(now() AT TIME ZONE 'Europe/Istanbul')::date))`;
+  const writes = () => observer.query(`SELECT
+    (SELECT count(*) FROM tasks) tasks,(SELECT count(*) FROM audit_logs) logs,
+    (SELECT count(*) FROM notifications) notifications`).then(r=>r.rows);
   for(const finish of ['ROLLBACK','COMMIT']){
+    const before=await writes();
     await reversal.query(hold);
     assert.equal(await value(observer,`EXISTS(SELECT FROM pg_locks WHERE pid=${reversal.processID}
       AND relation='public.tasks'::regclass AND mode='ShareRowExclusiveLock' AND granted)`),true);
     await teacher.query(runAsTeacher);
+    await creator.query(runAsTeacher);
     const pending=queued(teacher);
+    const insertion=value(creator,prior).then(r=>r.id,e=>e.code);
     await block(teacher,reversal);
+    await block(creator,reversal);
     await state(false);
     await reversal.query(finish);
-    const outcome=await pending;
-    console.log('Observed queued approval after',finish,outcome);
-    await teacher.query(outcome==='VERIFIED'?'COMMIT':'ROLLBACK');
-    await state(outcome==='VERIFIED');
+    const [outcome,created]=await Promise.all([pending,insertion]);
     if(finish==='ROLLBACK'){
       assert.equal(outcome,'VERIFIED');
+      assert.equal(created,'task-prior-00000000-0000-4000-8000-000000000101');
+      // Discard the extra prior-work fixture so the next reversal has no protected decisions.
+      await creator.query('ROLLBACK');
+      await teacher.query('COMMIT');
+      await state(true);
       await undo();
+      console.log('PASS canceled reversal: both waiting requests can proceed');
     } else {
-      const upgraded=await value(observer,`(SELECT strpos(prosrc,'DIRECT_074:')>0 FROM pg_proc
-        WHERE oid='education_private.teacher_homework_approval(text,text,public.education_level,text,text,boolean)'::regprocedure)`);
-      assert.equal(upgraded,false);
-      if(outcome==='VERIFIED'){
-        // Probe the legacy path without persisting the revocation.
-        await teacher.query(runAsTeacher);
-        try {
-          const legacy=await value(teacher,approval(false));
-          assert.equal(legacy.verificationStatus,'PENDING');
-          await teacher.query('RESET ROLE');
-          const row=await value(teacher,`(SELECT verification_note IS NULL AND is_completed
-            AND student_completed_at IS NULL FROM tasks WHERE id='${task}')`);
-          const stats=await value(teacher,progress+"->'progress'");
-          console.log('Legacy revoke: marker lost with no student submission and still completed:',row,
-            'approved:',stats.overall.approved,'review:',stats.overall.review);
-        } finally {
-          await teacher.query('ROLLBACK');
-        }
-        await state(true);
-        console.error('HOLD: in-flight approval committed after legacy functions were restored');
-        process.exitCode=2;
-      } else {
-        assert.equal(outcome,'PT409','unexpected result for in-flight request');
-      }
+      assert.deepEqual([outcome,created],['PT409','PT409']);
+      await teacher.query('ROLLBACK');
+      await creator.query('ROLLBACK');
+      await assert.rejects(value(creator,prior),{code:'PT409'});
+      await state(false);
+      assert.deepEqual(await writes(),before);
+      console.log('PASS committed reversal: both rejected, prior retry blocked, progress and writes unchanged');
     }
   }
+  await observer.query(homework('up'));
+  await creator.query(runAsTeacher);
+  assert.equal((await value(creator,prior)).replayed,false);
+  await creator.query('COMMIT');
+  assert.equal(await value(observer,progress+"#>>'{progress,overall,approved}'"),'1');
+  console.log('PASS protected re-upgrade and prior work');
 }

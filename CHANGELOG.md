@@ -2,6 +2,10 @@
 
 Yeni kayıtları en üste ekle. Tarihi, görev numarasını, ortamı, kullanıcıya etkisini, doğrulamayı ve varsa bilinen commit bağlantısını yaz. Dağıtımı ayrıca doğruladıysan yayın durumunu kaydet.
 
+## 24 Aralık 2026 – 101 · [Bekleyen öğretmen işlemleri](docs/bekleyen-islemler-101.md)
+
+074 üreticisi geri dönüş tamamlanınca bekleyen öğretmen onaylarını ve geçmiş çalışma isteklerini reddeder. Eski oluşturma yolunda geçmiş çalışma tekrarının yanlış ödev oluşturması önlendi. Yalıtılmış kontroller geçti. Uzak veritabanları değişmedi.
+
 ## 24 Aralık 2026 – 100 · [Eşzamanlı kilit provası](docs/kilit-provasi-100.md)
 
 Staging için üç bağlantılı yerel test eklendi. Öğretmenin önce yazdığı işlem ve mükerrer istek korundu. Geri dönüş sırasında sıraya giren onay geçişten sonra kaydedilebildi. Eski sürümde iptal sonrası teslimsiz ödev inceleme bekliyor göründü. Uygulama ve uzak ortamlar değişmedi.

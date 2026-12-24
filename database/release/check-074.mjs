@@ -1,9 +1,26 @@
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
 import {execFileSync} from 'node:child_process';
 
 const script = (direction, schema, apply = true) => execFileSync('python3',
   ['-B', 'homework074.py', direction, '--schema', schema, ...(apply ? ['--apply-script'] : [])],
   {encoding:'utf8'});
+
+// Only the legacy create routine gains a rejection for priorWork after rollback.
+export function expectedReversal(records, field) {
+  const anchor = '  IF task_id IS NULL OR kind IS NULL';
+  const refusal = `  -- 101: never reinterpret a retried prior-work request as a regular assignment.
+  IF p_input->'priorWork'='true'::jsonb THEN
+    RAISE EXCEPTION 'Prior work unavailable after reversal' USING ERRCODE='PT409';
+  END IF;
+`;
+  const expected = structuredClone(records);
+  const matches = expected.filter(r=>r[field].includes(anchor) && r[field].includes('task-portal-'));
+  assert.equal(matches.length,1);
+  if (!matches[0][field].includes(refusal))
+    matches[0][field] = matches[0][field].replace(anchor,refusal+anchor);
+  return expected;
+}
 
 export async function check074(db, checkHomeworkAccess) {
   assert.equal(db.dataDir, 'memory://');
@@ -55,7 +72,19 @@ export async function check074(db, checkHomeworkAccess) {
     await run(script('up',schema,false));
     await verify(schema,false);
     assert.deepEqual(await bodies(), original);
-    await run(script('up',schema));
+    if (schema==='public' && !dual) {
+      // Recreate the historical 074 installation only in this disposable fixture.
+      await run(readFileSync('../../supabase/migrations/20261223081055_teacher_direct_prior_work.sql','utf8'));
+      await reject(script('down',schema), /074: unexpected portal/);
+      const legacy = await bodies();
+      await run(script('protect',schema,false));
+      assert.deepEqual(await bodies(),legacy);
+      await run(script('protect',schema));
+      await reject(script('protect',schema), /074: unexpected portal/);
+      console.log('PASS 101 existing 074 protection, dry run and repeat refusal');
+    } else {
+      await run(script('up',schema));
+    }
     await verify(schema,true);
     assert.deepEqual(await helpers(), before);
     await checkHomeworkAccess(true);
@@ -66,7 +95,7 @@ export async function check074(db, checkHomeworkAccess) {
     await run(script('down',schema));
     await verify(schema,false);
     assert.deepEqual(await helpers(), before);
-    assert.deepEqual(await bodies(), original);
+    assert.deepEqual(await bodies(), expectedReversal(original,'prosrc'));
     await checkHomeworkAccess(false);
     console.log('PASS 074 upgrade, approval, reversal, permissions:',dual?'dual':'single',schema);
   }

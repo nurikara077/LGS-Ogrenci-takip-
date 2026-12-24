@@ -192,4 +192,6 @@ Aşağıdaki maddeler mevcut işlevlerde eksik kontrolü içindir. Önce geçerl
 
 - [x] **100** · 24 Aralık 2026 · [Eşzamanlı kilit provası](docs/kilit-provasi-100.md) tamamlandı. Geri dönüşten sonra yazabilen bekleyen onay nedeniyle güvenlik kabulü açık.
 
+- [x] **101** · 24 Aralık 2026 · [Bekleyen işlemlerin korunması](docs/bekleyen-islemler-101.md) yalıtılmış ortamda doğrulandı. Uzak kurulum bekliyor.
+
 Yeni işlere sıradaki boş numarayı ver. Tamamlanan görevleri yeniden numaralandırma.

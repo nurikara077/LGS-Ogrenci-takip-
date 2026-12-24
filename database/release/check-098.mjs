@@ -1,4 +1,5 @@
 // Disposable integration rehearsal only. Never accept a connection string.
+import {expectedReversal} from './check-074.mjs';
 import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';
 import {readFileSync} from 'node:fs';
@@ -170,7 +171,7 @@ export async function check098(db) {
   assert.equal((await progress()).overall.approved,0);
   assert.equal(await scalar("(SELECT count(*)::int FROM tasks WHERE verification_note IS NOT NULL OR is_completed)"),0);
   await run(combined);
-  assert.deepEqual(await catalog(),before);
+  assert.deepEqual(await catalog(),expectedReversal(before,'ddl'));
   assert.deepEqual(await tables(),initialTables);
   assert.deepEqual(await data(),safe);
   await service(`DO $$ BEGIN
@@ -178,5 +179,5 @@ export async function check098(db) {
     IF public.education_student_portal_snapshot(${pupil})->>'taskCount' IS DISTINCT FROM '2'
       THEN RAISE EXCEPTION '099 original snapshot'; END IF;
   END $$;`);
-  console.log('PASS 099 safe reversal with no protected decisions, tables and functions',safe.length,before.length);
+  console.log('PASS 099 safe reversal with no protected decisions, tables and functions including prior-work refusal',safe.length,before.length);
 }

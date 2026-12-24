@@ -38,13 +38,15 @@ BEGIN
           AND encode(sha256(convert_to(btrim(p.prosrc,E' \n\r\t'),'UTF8')),'hex')='@scope_hash@') <> 2 THEN
       RAISE EXCEPTION '074: missing, ambiguous or incompatible teacher scope';
     END IF;
-    -- Require the exact pre-transition bodies, including the chosen qualified call.
+  END IF;
+  IF alternate IS NOT NULL OR @strict@ THEN
+    -- Pin all three bodies before patching or reversing a deployed revision.
     IF EXISTS (
-      SELECT FROM (VALUES @expected@) AS expected(sig,digest)
+      SELECT FROM (VALUES @expected@) AS expected(sig,digest,original)
       LEFT JOIN pg_proc p ON p.oid=to_regprocedure('education_private.' || expected.sig)
       WHERE p.oid IS NULL OR NOT p.prosecdef
          OR encode(sha256(convert_to(btrim(p.prosrc,E' \n\r\t'),'UTF8')),'hex')
-            IS DISTINCT FROM expected.digest
+            NOT IN (expected.digest,expected.original)
     ) THEN
       RAISE EXCEPTION '074: unexpected portal definitions';
     END IF;
@@ -72,6 +74,36 @@ def digest(body):
     return sha256(body.strip(' \n\r\t').encode('utf-8')).hexdigest()
 
 
+# The write lock conflicts with the rollback lock and stays until transaction end.
+# The separate SELECT in these VOLATILE routines must see a fresh catalog snapshot.
+WRITER = """  -- 101: locked writer
+  LOCK TABLE public.tasks IN ROW EXCLUSIVE MODE;
+  IF pg_catalog.current_setting('transaction_isolation') <> 'read committed'
+     OR NOT EXISTS (
+       SELECT FROM pg_catalog.pg_proc p
+       WHERE p.oid=pg_catalog.to_regprocedure('education_private.@signature@')
+         AND pg_catalog.strpos(p.prosrc,'-- 101: locked writer')>0
+     ) THEN
+    RAISE EXCEPTION 'Homework version changed' USING ERRCODE='PT409';
+  END IF;
+"""
+
+
+def protected_up(sql):
+    for sig, anchor in zip(PORTAL_SIGNATURES[1:], (
+        "  IF p_level IS NULL OR NOT (p_level=ANY(education_private.teacher_assignment_levels",
+        "  IF p_input->'priorWork'='true'::jsonb THEN\n",
+    )):
+        if sql.count(anchor) != 1:
+            raise ValueError('Review 074 writer entry')
+        guard = WRITER.replace('@signature@', sig)
+        if 'priorWork' in anchor:
+            sql = sql.replace(anchor, anchor + guard)
+        else:
+            sql = sql.replace(anchor, guard + anchor)
+    return sql
+
+
 def dual_checks(direction, schema):
     # Read the archived definition without executing any archive SQL.
     archive = (ROOT / 'docs/schema-recovery/staging/functions-public.sql').read_text(encoding='utf-8')
@@ -81,6 +113,8 @@ def dual_checks(direction, schema):
     scope_hash = digest(helper[1].split('$function$')[1])
     previous = SOURCES['down' if direction == 'up' else 'up'][0].read_text(encoding='utf-8')
     previous = previous.replace(CALL, schema + CALL[len('public'):])
+    if direction == 'down':
+        previous = protected_up(previous)
     parts = previous.split('$function$')
     if len(parts) != 7:
         raise ValueError('Review 074 reference bodies')
@@ -89,14 +123,20 @@ def dual_checks(direction, schema):
         name = sig.split('(')[0]
         if f'CREATE OR REPLACE FUNCTION education_private.{name}(' not in parts[index * 2]:
             raise ValueError('Review 074 reference order')
-        rows.append(f"('{sig}','{digest(parts[index * 2 + 1])}')")
+        body = parts[index * 2 + 1]
+        original = body
+        if direction == 'up' and index == 2:
+            # Both the original pre-074 baseline and the safe legacy reversal are valid.
+            start = body.index('  -- 101: never reinterpret')
+            original = body[:start] + body[body.index('  IF task_id IS NULL OR kind IS NULL',start):]
+        rows.append(f"('{sig}','{digest(body)}','{digest(original)}')")
     return scope_hash, ',\n        '.join(rows)
 
 
 def build(direction, schema, apply=False):
     if schema not in SCHEMAS:
         raise ValueError('Unknown teacher scope schema')
-    path, expected = SOURCES[direction]
+    path, expected = SOURCES['up' if direction == 'protect' else direction]
     sql = path.read_text(encoding='utf-8')
     if sql.count(CALL) != expected or sql.count('test_homework_teacher_scope') != expected:
         raise ValueError('Review 074 scope calls')
@@ -111,14 +151,20 @@ def build(direction, schema, apply=False):
     guard = PREFLIGHT.replace('@schema@', schema).replace('@other@', other)
     scope_hash, expected_rows = dual_checks(direction, schema)
     guard = guard.replace('@scope_hash@', scope_hash).replace('@expected@', expected_rows)
+    guard = guard.replace('@strict@', 'true' if direction != 'up' else 'false')
     body = sql.replace(CALL, schema + CALL[len('public'):])
+    if direction in ('up', 'protect'):
+        body = protected_up(body)
+        if direction == 'protect':
+            # Only replace the two verified existing writers. Drain pre-101 calls first.
+            body = body[body.index('CREATE OR REPLACE FUNCTION education_private.teacher_homework_approval('):]
     end = 'COMMIT;' if apply else 'ROLLBACK;'
     return f'BEGIN;\nSET LOCAL search_path = pg_catalog;\n{guard}\n{body}\n{end}\n'
 
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('direction', choices=SOURCES)
+    parser.add_argument('direction', choices=(*SOURCES, 'protect'))
     parser.add_argument('--schema', choices=SCHEMAS, required=True)
     parser.add_argument('--apply-script', action='store_true',
                         help='Emit COMMIT instead of the default ROLLBACK')

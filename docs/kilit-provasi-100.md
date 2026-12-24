@@ -4,6 +4,8 @@
 
 [099 koruması](geri-donus-korumasi-099.md) önceden kaydedilmiş kararları ve devam eden yazmayı algılıyor. Geri dönüş kilidi alındıktan sonra başlayan bir öğretmen çağrısı ise kilidi bekleyip eski işlevler geri geldikten sonra yeni biçimde karar yazabildi. **Yazma trafiği açıkken 074 geri dönüşü yapılmamalı.**
 
+> [101 güncellemesi](bekleyen-islemler-101.md) · Aşağıdaki sonuçlar 100 sürümüne aittir. Yeni üretici yalıtılmış denetimi geçti.
+
 ## Sonuçlar
 
 | Sıra | Gözlenen sonuç |

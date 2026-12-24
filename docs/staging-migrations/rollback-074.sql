@@ -6,6 +6,17 @@ BEGIN
     RAISE EXCEPTION '074: require a fresh read committed transaction';
   END IF;
   LOCK TABLE public.tasks IN SHARE ROW EXCLUSIVE MODE NOWAIT;
+  -- A pre-101 writer could resume after this transaction and write a stale decision.
+  IF EXISTS (
+    SELECT FROM (VALUES
+      ('education_private.teacher_homework_approval(text,text,public.education_level,text,text,boolean)'),
+      ('education_private.teacher_homework_create(text,text,public.education_level,jsonb)')
+    ) AS required(sig)
+    LEFT JOIN pg_catalog.pg_proc p ON p.oid=pg_catalog.to_regprocedure(required.sig)
+    WHERE coalesce(pg_catalog.strpos(p.prosrc,'-- 101: locked writer'),0)=0
+  ) THEN
+    RAISE EXCEPTION '074: install writer protection before reversal' USING ERRCODE='P7101';
+  END IF;
   IF pg_catalog.row_security_active('public.tasks'::regclass) THEN
     RAISE EXCEPTION '074: cannot verify all teacher decisions';
   END IF;
@@ -98,6 +109,10 @@ BEGIN
   IF p_level IS NULL OR NOT EXISTS (SELECT 1 FROM education_private.portal_homework_targets(p_org,p_actor,p_level) x
     WHERE x.student_id=student AND x.teacher_id=profile AND x.subject_id=subject) THEN
     RAISE EXCEPTION 'Assignment access required' USING ERRCODE='42501';
+  END IF;
+  -- 101: never reinterpret a retried prior-work request as a regular assignment.
+  IF p_input->'priorWork'='true'::jsonb THEN
+    RAISE EXCEPTION 'Prior work unavailable after reversal' USING ERRCODE='PT409';
   END IF;
   IF task_id IS NULL OR kind IS NULL OR kind NOT IN ('FREE_TASK','QUESTION_TARGET','DURATION_TARGET')
     OR start_day IS NULL OR due_day IS NULL OR due_day<start_day OR length(coalesce(instruction,''))>500

@@ -226,6 +226,11 @@ Bu talimat [LGS-Ogrenci-takip-](https://github.com/nurikara077/LGS-Ogrenci-takip
 - 1 · Staging f8d5125 üzerinde geçici PostgreSQL 17.6, iki işlem bağlantısı ve bağımsız gözlemciyle öğretmen onayları ve geri dönüş sınandı.
 - 2 · [100](docs/kilit-provasi-100.md) tamamlandı. Bekleyen onay eski sürüme geçildikten sonra yazılabildi. HOLD, çıkış 2. Canlı erişimi yok. 101 önerisi bekleyen yazmaları engellemek.
 
+## Adım kaydı · 24 Aralık 2026 · 101
+
+- 1 · Staging 8b50d64 üzerinde 074 üreticisine kilit sonrası sürüm kontrolü ve mevcut kurulumlar için protect eklendi. Geri dönüşte geçmiş çalışma tekrarları engellendi.
+- 2 · [101](docs/bekleyen-islemler-101.md) dört bağlantılı PostgreSQL ve 074/098 yalıtılmış denetimlerinde geçti. Uzak SQL yok. 102 önerisi staging tanımlarını doğrulayıp protect geçişini değerlendirmek.
+
 ## İş sırası
 
 1. **Canlıya geçiş sonrası kontroller** — Yönetici, öğretmen ve öğrenci girişi, kademe geçişi, kayıtların görünümü, iki kademeye yetkili yönetici ve sınıfsız öğrenciler.
