@@ -2,6 +2,10 @@
 
 Test ve canlı Supabase projelerini ayrı izle. Her kayıt için tarih, ortam, geçiş adı, ilgili dosya, uygulama sonucu, veri kontrolü ve geri dönüş koşullarını yaz. Hazırlanmış SQL ile uygulanmış işlemi ayır. Gizli değerleri ve satır içeriklerini kaydetme.
 
+## 24 Aralık 2026 – 081 · lgs-takip-staging
+
+Onaylı [20261224073221](supabase/migrations/20261224073221_student_book_search.sql) uygulandı. Özel okuma işlevi ve service_role için çağrı noktası eklendi. Mevcut işlevler ve veriler değişmedi. [081 kontrolleri](docs/ogrenci-kaynak-arama-081.md) geçti. Geri dönüş gerektiğinde önce uygulamayı önceki sürüme al. Bağımlılıkları kontrol et. Ayrı onayla önce public.education_student_book_search, ardından education_private.student_book_search işlevlerini (text,text,public.education_level,text,text,integer) imzasıyla kaldır. Diğer ortamlarda uygulamadan önce geçiş gerekir.
+
 ## 24 Aralık 2026 – 080 · lgs-takip-staging
 
 Onaylı [20261224071514](supabase/migrations/20261224071514_portal_rotate_password.sql) uygulandı. Yeni işlev çağıranın izinleriyle çalışır. Kontrol edilen dört rolden yalnız service_role çalıştırabildi. Kimlik kayıtları 13, oturumlar 18 olarak kaldı. [Geri alınan test](tests/sql/teacher-school-access/password-rotation.sql) altı senaryoda geçti. Geri dönüşte önce önceki uygulamaya dön, yeni işleve bağımlılık kalmadığını doğrula, ayrı onayla yalnız public.education_portal_session_rotate_password(text,uuid,text,text,uuid) işlevini kaldır. İptal edilmiş oturumları yeniden açma. Diğer ortamlarda uygulamadan önce geçiş gerekir.

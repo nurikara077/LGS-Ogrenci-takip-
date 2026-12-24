@@ -397,7 +397,7 @@ async function handleDataRequest(req: VercelRequest, res: VercelResponse) {
       return res.status(503).json({success:false});
     }
   }
-  if (specialAction === 'student-school-portal' || specialAction === 'student-school-write') {
+  if (specialAction === 'student-book-search' || specialAction === 'student-school-portal' || specialAction === 'student-school-write') {
     if (!isTeacherPortalPreviewEnabled()) return res.status(404).json({success:false,error:'Kademe öğrenci paneli bu ortamda etkin değil.'});
     const level=isSchoolLevel(body.educationLevel)?body.educationLevel:null;
     if ((body.educationLevel!=null&&!level)||(specialAction==='student-school-write'&&!level)) return res.status(400).json({success:false,error:'Geçersiz kademe.'});

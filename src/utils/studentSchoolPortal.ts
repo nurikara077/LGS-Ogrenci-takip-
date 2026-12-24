@@ -28,15 +28,34 @@ export function remainingPageRanges(raw:unknown,start:unknown,end:unknown):[numb
  });
 }
 export type StudentPortalTask={remainingPages?:[number,number][];id:string;title:string|null;subjectName:string;resourceName:string|null;kind:string;taskDate:string;dueDate:string;controlDate?:string;status:string;verificationStatus:string;completed:boolean;canSubmit:boolean;startPage:number|null;endPage:number|null;targetQuestions:number|null;targetMinutes:number|null;tests:StudentTaskTest[]};
-export type StudentPortalBook={id:string;name:string;subjectName:string;startPage:number;endPage:number;completedPages:number;tests:{id:string;revision?:number;topic:string;number:number;questions:number;completed:boolean}[]};
+export type StudentPortalBook={publisher?:string|null;id:string;name:string;subjectName:string;startPage:number;endPage:number;completedPages:number;tests:{id:string;revision?:number;topic:string;number:number;questions:number;completed:boolean}[]};
 export type StudentPortalStudy={score?:string|null;id:string;date:string;subjectName:string|null;resourceName:string|null;questions:number;minutes:number;startPage:number|null;endPage:number|null};
+function parseBooks(value:unknown,max:number){
+ const resources=list(value,max,x=>({id:str(x.id),name:str(x.name),...(x.publisher===undefined?{}:{publisher:nullable(x.publisher)}),subjectName:str(x.subjectName),startPage:int(x.startPage),endPage:int(x.endPage),completedPages:int(x.completedPages),tests:list(x.tests,1000,t=>({id:uuid(t.id),revision:t.revision===undefined?undefined:int(t.revision),topic:str(t.topic),number:int(t.number),questions:int(t.questions),completed:bool(t.completed)}))}));
+ if(resources.some(b=>b.startPage<1||b.endPage<b.startPage||b.completedPages>b.endPage-b.startPage+1))return fail();
+ return resources;
+}
+export type BookSearch={term:string;subject:string|null;page:number};
+export function parseBookSearch(input:unknown):BookSearch{
+ const v=obj(input);
+ if(Object.keys(v).some(k=>!['term','subject','page'].includes(k))||
+    typeof v.term!=='string'||v.term.length>100||v.term.includes('\0'))return fail();
+ return {term:v.term.trim(),subject:v.subject===null?null:str(v.subject),page:int(v.page,100000)};
+}
+export function parseBookResults(input:unknown,userId:string,level:SchoolLevel,page:number){
+ const r=obj(input);
+ if(r.userId!==userId||r.educationLevel!==level)return fail();
+ const total=int(r.total),subjects=list(r.subjects,10000,x=>({id:str(x.id),name:str(x.name)}));
+ const resources=parseBooks(r.resources,24);
+ if(resources.length!==Math.min(24,Math.max(0,total-page*24)))return fail();
+ return {userId,educationLevel:level,total,subjects,resources};
+}
 export type StudentPortalSnapshot={educationLevel:SchoolLevel;studentId:string;userId:string;name:string;className:string|null;today:string;taskCount:number;resourceCount:number;studyCount:number;tasks:StudentPortalTask[];resources:StudentPortalBook[];study:StudentPortalStudy[];exams:ExamSnapshot;packageCount?:HomeworkPackageList['packageCount'];packages?:HomeworkPackageList['packages'];};
 export function parseStudentPortalSnapshot(v:unknown,userId:string,requested:SchoolLevel|null=null):StudentPortalSnapshot{
  const r=obj(v);if(!isSchoolLevel(r.educationLevel)||r.userId!==userId||(requested!==null&&requested!==r.educationLevel))return fail();
  const tasks=list(r.tasks,500,x=>({id:str(x.id),title:nullable(x.title),subjectName:str(x.subjectName),resourceName:nullable(x.resourceName),kind:str(x.kind),taskDate:date(x.taskDate),dueDate:date(x.dueDate),...(x.controlDate==null?{}:{controlDate:date(x.controlDate)}),status:str(x.status),verificationStatus:str(x.verificationStatus),completed:bool(x.completed),canSubmit:bool(x.canSubmit),remainingPages:remainingPageRanges(x.remainingPages,x.startPage,x.endPage),startPage:ni(x.startPage),endPage:ni(x.endPage),targetQuestions:ni(x.targetQuestions),targetMinutes:ni(x.targetMinutes),tests:list(x.tests,1000,t=>({id:uuid(t.id),label:str(t.label),questions:int(t.questions),revision:int(t.revision),submitted:bool(t.submitted),correct:ni(t.correct),incorrect:ni(t.incorrect),blank:ni(t.blank)}))}));
  if(tasks.some(t=>t.canSubmit&&t.verificationStatus==='VERIFIED'||t.tests.some(x=>x.questions<1||(x.correct!==null&&x.incorrect!==null&&x.blank!==null&&x.correct+x.incorrect+x.blank!==x.questions))))return fail();
- const resources=list(r.resources,300,x=>({id:str(x.id),name:str(x.name),subjectName:str(x.subjectName),startPage:int(x.startPage),endPage:int(x.endPage),completedPages:int(x.completedPages),tests:list(x.tests,1000,t=>({id:uuid(t.id),revision:t.revision===undefined?undefined:int(t.revision),topic:str(t.topic),number:int(t.number),questions:int(t.questions),completed:bool(t.completed)}))}));
- if(resources.some(b=>b.startPage<1||b.endPage<b.startPage||b.completedPages>b.endPage-b.startPage+1))return fail();
+ const resources=parseBooks(r.resources,300);
  const study=list(r.study,300,x=>({id:str(x.id),date:date(x.date),score:nullable(x.score??null),subjectName:nullable(x.subjectName),resourceName:nullable(x.resourceName),questions:int(x.questions),minutes:int(x.minutes),startPage:ni(x.startPage),endPage:ni(x.endPage)}));
  const taskCount=int(r.taskCount),resourceCount=int(r.resourceCount),studyCount=int(r.studyCount),studentId=str(r.studentId);
  if(tasks.length!==Math.min(taskCount,500)||resources.length!==Math.min(resourceCount,300)||study.length!==Math.min(studyCount,300))return fail();
@@ -55,7 +74,7 @@ export function parseStudentPortalWrite(v:unknown):StudentPortalWrite{
  return {requestId:uuid(r.requestId),operation,taskId,resourceId,questions,minutes,startPage,endPage,notes:r.notes,entry};
 }
 export function parseStudentWriteResult(v:unknown,level:SchoolLevel,p:StudentPortalWrite){const r=obj(v);if(r.educationLevel!==level||r.requestId!==p.requestId||r.taskId!==p.taskId)return fail();return {completed:bool(r.completed),replayed:bool(r.replayed)};}
-export async function studentPortalRequest(action:'student-school-levels'|'student-school-portal'|'student-school-write',level:SchoolLevel|null,data:StudentPortalWrite|undefined,signal?:AbortSignal){
+export async function studentPortalRequest(action:'student-school-levels'|'student-school-portal'|'student-school-write'|'student-book-search',level:SchoolLevel|null,data:StudentPortalWrite|BookSearch|undefined,signal?:AbortSignal){
  const response=await fetch('/api/data',{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,educationLevel:level,data}),signal});
  if(response.status===403 && action!=='student-school-write')throw new SchoolAccessDenied();
  const payload=await response.json();if(!response.ok||payload.success!==true)throw Error(response.status===409?'Kayıt değişti veya öğretmen tarafından onaylandı.':'Öğrenci işlemi doğrulanamadı.');return payload.data as unknown;

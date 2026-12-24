@@ -37,3 +37,31 @@ describe('student portal API',()=>{
  });
  it('blocks legacy student data path for opted-in preview',async()=>{expect((await call('resource-state-read',{resourceIds:['book']})).status).toHaveBeenCalledWith(403);expect(rpc).not.toHaveBeenCalled();});
 });
+
+describe('student book search',()=>{
+ const search={term:'  Işık ',subject:'math',page:0};
+ it('uses the signed student and returns only validated book results',async()=>{
+  const data={educationLevel:H,userId:session.id,total:1,subjects:[{id:'math',name:'Matematik'}],
+   resources:[{id:'r',name:'Deneme',publisher:'Işık',subjectName:'Matematik',startPage:1,endPage:10,completedPages:4,tests:[]}]};
+  rpc.mockResolvedValueOnce({data});
+  const res=await call('student-book-search',search,H);
+  expect(res.json).toHaveBeenCalledWith({success:true,data});
+  expect(res.setHeader).toHaveBeenCalledWith('Cache-Control','no-store');
+  expect(rpc).toHaveBeenCalledExactlyOnceWith('education_student_book_search',{o:session.organizationId,a:session.id,l:H,term:'Işık',subject_filter:'math',page_number:0});
+  for(const invalid of [{...data,userId:'other'},{...data,educationLevel:M},{...data,total:2}]){
+   rpc.mockResolvedValueOnce({data:invalid});
+   expect((await call('student-book-search',search,H)).status).toHaveBeenCalledWith(502);
+  }
+ });
+ it('rejects invalid scope and input before any RPC',async()=>{
+  for(const role of ['TEACHER','ADMIN']){
+   actor.mockResolvedValueOnce({...session,role});
+   expect((await call('student-book-search',search,H)).status).toHaveBeenCalledWith(403);
+  }
+  for(const data of [{...search,page:-1},{...search,term:'x'.repeat(101)},{...search,studentId:'other'}]){
+   expect((await call('student-book-search',data,H)).status).toHaveBeenCalledWith(400);
+  }
+  expect((await call('student-book-search',search)).status).toHaveBeenCalledWith(400);
+  expect(rpc).not.toHaveBeenCalled();
+ });
+});

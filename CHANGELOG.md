@@ -2,6 +2,10 @@
 
 Yeni kayıtları en üste ekle. Tarihi, görev numarasını, ortamı, kullanıcıya etkisini, doğrulamayı ve varsa bilinen commit bağlantısını yaz. Dağıtımı ayrıca doğruladıysan yayın durumunu kaydet.
 
+## 24 Aralık 2026 – 081 · [Öğrenci kaynak araması](docs/ogrenci-kaynak-arama-081.md)
+
+Staging için kitap ve yayınevi araması ile ders filtresi eklendi. 223 hedefli test geçti. Mevcut kayıtlar korundu.
+
 ## 24 Aralık 2026 – 058 · [Altı dalın son incelemesi](docs/alti-dal-son-kontrol-058.md)
 
 9a8e2fa ile altı uç karşılaştırıldı. 227 hedefli test geçti. Dört dalda karar bekleniyor. İki güvenlik dalında işlev açığı bulunmadı. Silme, birleştirme veya uygulama değişikliği yapılmadı.

@@ -31,6 +31,8 @@ export const StudentResourcesView: React.FC = () => {
   const visibleIds = new Set([...assignedStudentBookIds(studentResources, classResourceAssignments, resources, studentId, currentStudent?.classId),
     ...dailyTasks.filter(task => task.studentId === studentId && !task.isDeleted).map(task => task.resourceId)]);
   const assignedResources = resources.filter(book => visibleIds.has(book.id) && !book.isDeleted && !book.isArchived && book.status !== 'ARCHIVED');
+  const [bookSearch, setBookSearch] = useState('');
+  useEffect(() => {setBookSearch(''); setSelectedSubjectFilter('ALL');}, [studentId]);
   const [selectedSubjectFilter, setSelectedSubjectFilter] = useState('ALL');
   const resourceListRef = useRef<HTMLDivElement>(null);
   const resourceDetailRef = useRef<HTMLDivElement>(null);
@@ -47,8 +49,11 @@ export const StudentResourcesView: React.FC = () => {
     ...subjects.filter(subject => !historySocialSubjects.some(historySubject => historySubject.id === subject.id)).map(subject => ({...subject, subjectIds: [subject.id]})),
   ];
   const selectedSubjectOption = subjectFilterOptions.find(option => option.id === selectedSubjectFilter);
+  const normalizeBookText = (value: string) => value.trim().toLocaleLowerCase('tr-TR').replaceAll('ı', 'i');
+  const query = normalizeBookText(bookSearch);
   const filteredAssignedResources = assignedResources.filter(book => {
-    return selectedSubjectFilter === 'ALL' || selectedSubjectOption?.subjectIds.includes(book.subjectId);
+    return (selectedSubjectFilter === 'ALL' || selectedSubjectOption?.subjectIds.includes(book.subjectId))
+      && (!query || [book.title, book.publisher].some(value => normalizeBookText(value).includes(query)));
   });
   const [selectedResourceId, setSelectedResourceId] = useState<string>(() => {
     const historyResourceId = typeof window !== 'undefined' ? window.history.state?.studentResourceId : undefined;
@@ -130,7 +135,7 @@ export const StudentResourcesView: React.FC = () => {
   }, [activeResource?.id]);
   useEffect(() => {
     if (resourceListRef.current) resourceListRef.current.scrollTop = 0;
-  }, [selectedSubjectFilter]);
+  }, [selectedSubjectFilter, bookSearch]);
   const activeAssignment = myAssignedBooks.find((sr) => sr.resourceId === activeResource?.id);
   const activeSubject = subjects.find((s) => s.id === activeResource?.subjectId);
   const activeTopics = resourceTopics.filter((t) => t.resourceId === activeResource?.id);
@@ -181,7 +186,14 @@ export const StudentResourcesView: React.FC = () => {
             <h2 className="text-sm font-bold text-slate-800">Kaynaklar</h2>
             <span className="text-xs text-slate-500">{filteredAssignedResources.length} kitap</span>
           </div>
-          {assignedResources.length > 1 && (
+          <div className="mb-3 flex gap-2">
+            <input type="search" aria-label="Kitap veya yayınevi" placeholder="Kitap veya yayınevi ara"
+              className="min-w-0 flex-1 rounded-lg border border-slate-300 px-3 py-2"
+              maxLength={100} value={bookSearch} onChange={e => setBookSearch(e.target.value)} />
+            <button type="button" className="text-sm font-semibold text-blue-700" aria-label="Filtreleri temizle"
+              onClick={() => {setBookSearch('');setSelectedSubjectFilter('ALL');}}>Temizle</button>
+          </div>
+          {assignedResources.length > 0 && (
             <div className="relative mb-3 shrink-0">
               <select
                 value={selectedSubjectFilter}
@@ -213,7 +225,7 @@ export const StudentResourcesView: React.FC = () => {
             </div>
           )}
           <div className="tarhan-student-resource-list space-y-2 lg:max-h-[calc(100vh-300px)] lg:min-h-48 lg:overflow-y-auto lg:pr-1" ref={resourceListRef} data-module-scroll-region>
-          {filteredAssignedResources.length === 0 ? <p className="rounded-xl bg-slate-50 p-4 text-sm text-slate-500">{assignedResources.length ? 'Seçili derste atanmış kaynak bulunamadı.' : 'Henüz sana atanmış kaynak yok.'}</p> : filteredAssignedResources.map(book => {
+          {filteredAssignedResources.length === 0 ? <p className="rounded-xl bg-slate-50 p-4 text-sm text-slate-500">{assignedResources.length ? 'Filtrelere uygun kitap bulunamadı.' : 'Henüz sana atanmış kaynak yok.'}</p> : filteredAssignedResources.map(book => {
             const homeworkProgress = resourceHomeworkProgress(book.id);
             const {completedPercentage, assignedCount, completedCount, verifiedPercentage, pendingPercentage, pendingCount} = homeworkProgress;
             return <button key={book.id} ref={activeResource?.id === book.id ? selectedResourceButtonRef : undefined} onClick={() => openMobileResourceDetail(book.id)}

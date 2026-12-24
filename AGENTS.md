@@ -104,6 +104,18 @@ Bu talimat [LGS-Ogrenci-takip-](https://github.com/nurikara077/LGS-Ogrenci-takip
 
 - 3 · [Altı dal son kontrolü](docs/alti-dal-son-kontrol-058.md) tamamlandı. Dört dalda ürün, arşiv veya test tercihi var. İki güvenlik dalında işlev açığı görülmedi. Silme yapılmadı. Sırada 058 kod ve bağımlılık envanteri var.
 
+## Adım kaydı · 24 Aralık 2026 · 081
+
+- 1 · 5d2ba28 temiz. Kitaplarda 300 sınırı ve ayrı yayınevi eksikliği doğrulandı. Yetkili listeyi sayfalı arama için kullan, önce yalıtılmış test yap.
+
+- 2 · Öğrenci rolü ve kademe denetimli okuma yolu hazırlandı. Ders ve metin süzme sayfalamadan önce yapılıyor. Sırada SQL provası ve ekran var.
+
+- 3 · Yalıtılmış SQL provasında 302 kitapla son sayfa, birleşik filtreler ve erişim denetimi geçti. Portal ve eski kaynak listesi güncellendi. Sırada API ve tarayıcı testleri var.
+
+- 4 · Vite ve sunucu derlemesi geçti. TypeScript bileşen anahtarı bildirimi düzeltildi. Yetki, sayfalama, geciken yanıt ve filtre temizleme testleri eklendi. Sırada tekrar doğrulama var.
+
+- 5 · 223 test, Chrome, TypeScript ve yalıtılmış SQL geçti. Onaylı 20261224073221 yalnız lgs-takip-staging üzerinde uygulandı. Sekiz örnekte kitap ve ilerleme karşılaştırması geçti. Sırada test adresi var.
+
 ## İş sırası
 
 1. **Canlıya geçiş sonrası kontroller** — Yönetici, öğretmen ve öğrenci girişi, kademe geçişi, kayıtların görünümü, iki kademeye yetkili yönetici ve sınıfsız öğrenciler.
