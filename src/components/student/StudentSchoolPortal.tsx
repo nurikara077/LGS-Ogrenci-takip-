@@ -1,3 +1,4 @@
+import {StudentProgress} from './StudentProgress';
 import {StudentBookSearch} from './StudentBookSearch';
 import {ExamScoreTable} from '../common/ExamScoreTable';
 import type {HomeworkPackage} from '../../utils/homeworkPackage';
@@ -146,13 +147,12 @@ function StudentProfile({selected,switchLevel}:{selected:SchoolLevel;switchLevel
  <div className="flex justify-between gap-3 items-center"><div><p className="text-xs font-semibold text-slate-500">{SCHOOL_LEVEL_LABELS[data.educationLevel]} · {dateLabel(data.today)}</p><h1 className="font-bold text-2xl">{panel==='home'?`Merhaba, ${data.name}`:panels.find(p=>p[0]===panel)?.[1]}</h1></div><button className={light} disabled={busy} onClick={()=>{setSelection(null);refresh();}} aria-label="Yenile"><RefreshCw size={17}/></button></div>
  {notice&&<p role="status" className="rounded-lg bg-emerald-50 text-emerald-800 p-3 text-sm">{notice}</p>}
  {selection&&<StudyForm key={'task' in selection?selection.task.id+(selection.test?.id??''):selection.book.id+(selection.test?.id??'')} selection={selection} submit={p=>void send(p)} cancel={()=>setSelection(null)} busy={busy} error={writeError}/>}
- {data.taskCount>data.tasks.length&&<p className="text-sm text-amber-800">Son {data.tasks.length} ödev gösteriliyor; eski kayıtlar bu önizlemede listelenmiyor.</p>}
+ {data.taskCount>data.tasks.length&&<p className="text-sm text-amber-800">Ayrıntı listesinde son {data.tasks.length} ödev gösteriliyor. İlerleme oranları tüm uygun ödevleri kapsıyor.</p>}
  {panel==='home'&&<>
  <button type="button" disabled={busy} onClick={()=>{setPanel('tasks');setFilter('all');setSelection(null);}} className="block w-full text-left rounded-2xl bg-blue-950 text-white p-5 sm:p-6 shadow-sm">
   <span className="flex flex-wrap gap-2 items-center justify-between"><span className="text-xl font-bold">Ödevlerim</span><span className="text-sm">Tümünü gör →</span></span>
-  <span className="block mt-3 text-sm">{data.tasks.filter(t=>t.completed).length} tamamlanan · {data.tasks.filter(t=>!t.completed).length} bekleyen · {data.tasks.filter(t=>!t.completed&&t.dueDate<data.today).length} geciken</span>
-  {data.tasks.length>0&&<span aria-hidden="true" className="block h-3 rounded-full bg-red-400 overflow-hidden mt-2"><span className="block h-full bg-emerald-400" style={{width:(100*data.tasks.filter(t=>t.completed).length/data.tasks.length)+'%'}}/></span>}
-  <span className="block mt-2 text-xs text-blue-100">Paket parçaları ayrı sayılır.{data.taskCount>data.tasks.length?' Listelenen '+data.tasks.length+' görev gösteriliyor.':''}</span>
+  {data.progress?<StudentProgress today={data.today} progress={data.progress}/>:<span className="block mt-3">İlerleme özeti alınamadı.</span>}
+  <span className="block mt-3 text-xs leading-5 text-blue-100">Yalnızca öğretmenin onayladığı ödevler ilerlemeye dahildir. Paket parçaları ayrı sayılır.</span>
  </button>
  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
  {([['week','Haftalık programım',CalendarDays],['books','Kaynaklarım',BookOpen],['study','Çalışmalarım',ChartNoAxesCombined]] as const).map(([key,label,Icon])=><button type="button" disabled={busy} key={key} className={box+' flex gap-2 items-center font-semibold text-blue-950 hover:bg-blue-50'} onClick={()=>{setSelection(null);setPanel(key);}}><Icon size={20}/>{label}</button>)}

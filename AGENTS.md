@@ -118,6 +118,14 @@ Bu talimat [LGS-Ogrenci-takip-](https://github.com/nurikara077/LGS-Ogrenci-takip
 
 - 6 · [081](docs/ogrenci-kaynak-arama-081.md) tamamlandı. 229868a sabit test adresinde doğrulandı. Sağlık 200, ortaokul ve lise sentetik Chrome kontrolleri geçti. Sıradaki öneri 082 ilerleme gösterimi.
 
+## Adım kaydı · 24 Aralık 2026 · 082
+
+- 1 · Staging 11193e3 ve onaylı test hedefi incelendi. Liste 500 ödevle sınırlı. Haftalık dağılım ve genel onay oranı için yetkili tam kümede okuma provası yapılacak.
+
+- 2 · 511 sentetik görevle 500 ayrıntı sınırı, boş hafta, onay ayrımı, ertesi haftaya taşan çalışmalar ve korunan eski yanıt sınandı. Portal kartları eklendi. Sırada eski panel ve testler var.
+
+- 3 · 278 hedefli test, TypeScript ve iki derleme geçti. 20261224074143 yalnız lgs-takip-staging üzerinde uygulandı. 9 ortaokul ve 1 lise profili eşleşti. Sırada staging dağıtımı ve Chrome var.
+
 ## İş sırası
 
 1. **Canlıya geçiş sonrası kontroller** — Yönetici, öğretmen ve öğrenci girişi, kademe geçişi, kayıtların görünümü, iki kademeye yetkili yönetici ve sınıfsız öğrenciler.

@@ -8,7 +8,7 @@ export async function runStudentSchoolPreview(user:string,level:SchoolLevel|null
  const common={o:actor.organizationId,a:actor.id};
  if(action==='student-school-portal'){
   if(input!==undefined)throw new StudentSchoolError(400);
-  const {data,error}=await getSupabaseServerClient().rpc('education_student_portal_snapshot',{...common,p_level:level});
+  const {data,error}=await getSupabaseServerClient().rpc('education_student_progress_snapshot',{...common,p_level:level});
   if(error)throw new StudentSchoolError(error.code==='42501'?403:502);
   try{return parseStudentPortalSnapshot(data,actor.id,level);}catch{throw new StudentSchoolError(502);}
  }

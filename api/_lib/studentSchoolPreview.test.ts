@@ -7,7 +7,8 @@ vi.mock('./firstLoginGuard.js',()=>({requireCompletedPasswordChange:guard}));
 import handler from '../data.js';
 const H='HIGH_SCHOOL',M='MIDDLE_SCHOOL';
 const session={id:'actual-user',organizationId:'actual-org',role:'STUDENT'};
-const snapshot={educationLevel:H,userId:session.id,studentId:'pupil',name:'Student',className:'9-A',today:'2026-12-17',taskCount:0,resourceCount:0,studyCount:0,tasks:[],resources:[],study:[],exams:{educationLevel:H,studentId:'pupil',resultCount:0,results:[]}};
+const counts={total:0,approved:0,open:0,overdue:0,review:0};
+const snapshot={progress:{weekly:counts,overall:counts},educationLevel:H,userId:session.id,studentId:'pupil',name:'Student',className:'9-A',today:'2026-12-17',taskCount:0,resourceCount:0,studyCount:0,tasks:[],resources:[],study:[],exams:{educationLevel:H,studentId:'pupil',resultCount:0,results:[]}};
 const p={requestId:'12345678-1234-4234-8234-123456789012',operation:'TASK',taskId:'task',resourceId:null,questions:4,minutes:10,startPage:null,endPage:null,notes:'',entry:null};
 const flag='TEACHER_SCHOOL_PORTAL_PREVIEW';
 beforeEach(()=>{vi.resetAllMocks();const old=process.env[flag];process.env[flag]='1';preview.mockReturnValue(true);guard.mockResolvedValue(session.id);actor.mockResolvedValue(session);rpc.mockResolvedValue({data:snapshot,error:null});return()=>{if(old===undefined)delete process.env[flag];else process.env[flag]=old;};});
@@ -16,7 +17,8 @@ describe('student portal API',()=>{
  it('derives account and school on the server; no caching',async()=>{
   const res=await call('student-school-portal');expect(res.status).toHaveBeenCalledWith(200);
   expect(res.setHeader).toHaveBeenCalledWith('Cache-Control','no-store');
-  expect(rpc).toHaveBeenCalledExactlyOnceWith('education_student_portal_snapshot',{o:session.organizationId,a:session.id,p_level:null});
+  expect(res.json).toHaveBeenCalledWith(expect.objectContaining({data:expect.objectContaining({progress:snapshot.progress})}));
+  expect(rpc).toHaveBeenCalledExactlyOnceWith('education_student_progress_snapshot',{o:session.organizationId,a:session.id,p_level:null});
  });
  it('blocks disabled, unauthenticated, non-student and malformed requests',async()=>{
   preview.mockReturnValueOnce(false);expect((await call('student-school-portal')).status).toHaveBeenCalledWith(404);
