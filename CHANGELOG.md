@@ -2,6 +2,10 @@
 
 Yeni kayıtları en üste ekle. Tarihi, görev numarasını, ortamı, kullanıcıya etkisini, doğrulamayı ve varsa bilinen commit bağlantısını yaz. Dağıtımı ayrıca doğruladıysan yayın durumunu kaydet.
 
+## 24 Aralık 2026 – 097 · [074 çift şema desteği](docs/cift-sema-097.md)
+
+Staging’de 074 üreticisi, aynı kapsam yardımcısının iki şemada bulunduğu doğrulanmış düzende mevcut çağrıyı korur. Dört yalıtılmış düzende ileri ve geri geçiş geçti. Uygulama ve uzak veritabanları değişmedi.
+
 ## 24 Aralık 2026 – 095 · [Yayın kararı](docs/yayin-karari-095.md)
 
 Staging 2a817ec ve test dağıtımı eşleşti. Mevcut kabul kanıtları, ertelenen 092 ve 093–094 planları karşılaştırıldı. Canlı yayın bekliyor. Yalnızca proje belgeleri değişti. Testler tekrarlanmadı.

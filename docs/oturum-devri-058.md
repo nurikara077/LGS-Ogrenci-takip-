@@ -4,7 +4,7 @@
 
 ## Buradan başla
 
-[AGENTS.md](../AGENTS.md) ve [proje durumu](../PROJECT_STATUS.md) ile başla. Her adımda AGENTS.md kaydını güncelle. 058 açık. [092](cevrimdisi-kontrol-092.md) ertelendi. Kullanıcı yeni yedek almadan devam etmek istiyor. [093](sql-gecis-plani-093.md) çevrimdışı SQL planı tamamlandı. [094](yonetici-erisim-094.md) yönetici erişimi ve parola teslim planı hazır. Gerçek giriş ve sayaç kontrolü yapılmadı. 095 kararı yayını bekletmek. 096 için salt okunur hedef incelemesi ancak ayrı izinle yapılabilir. Bu belge ek işlem yetkisi vermez.
+[AGENTS.md](../AGENTS.md) ve [proje durumu](../PROJECT_STATUS.md) ile başla. Her adımda AGENTS.md kaydını güncelle. 058 açık. [092](cevrimdisi-kontrol-092.md) ertelendi. Kullanıcı yeni yedek almadan devam etmek istiyor. [093](sql-gecis-plani-093.md) çevrimdışı SQL planı tamamlandı. [094](yonetici-erisim-094.md) yönetici erişimi ve parola teslim planı hazır. Gerçek giriş ve sayaç kontrolü yapılmadı. 095 kararı yayını bekletmek. 096 salt okunur incelemesi tamamlandı. [097](cift-sema-097.md) ile iki yardımcı korundu. 074 için gözlenen şema education_private. 098 önerisi 074, 080, 081 ve 082 için yalıtılmış birlikte prova. 089 koruması 096’da mevcuttu. Bu belge ek işlem yetkisi vermez.
 
 ## PR #73 · Güncel karar
 

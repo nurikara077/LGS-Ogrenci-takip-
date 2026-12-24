@@ -28,7 +28,7 @@
 
 ### 074 için şema seçimi
 
-[088 denetimini](docs/gecis-uyumu-088.md) kullanın. 074 uygulanmışsa tekrarlamayın. Gerekiyorsa ileri ve geri dönüş SQL’ini doğrulanmış işlev şemasıyla üretin. Birleşik kurulumda ham 074 dosyasını doğrudan çalıştırmayın. Yedek ve yayın onayı koşulları geçerlidir.
+[088 denetimini](docs/gecis-uyumu-088.md) ve [097](docs/cift-sema-097.md) çift şema kontrolünü kullanın. İki yardımcı varsa mevcut çağrının şemasını koruyun. 074 uygulanmışsa tekrarlamayın. Gerekiyorsa ileri ve geri dönüş SQL’ini doğrulanmış işlev şemasıyla üretin. Birleşik kurulumda ham 074 dosyasını doğrudan çalıştırmayın. Yedek ve yayın onayı koşulları geçerlidir.
 
 ### Yönetici erişimi ve parola teslimi
 

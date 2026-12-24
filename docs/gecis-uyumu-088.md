@@ -6,7 +6,7 @@
 
 [074](ogretmen-onayi-074.md) staging'de zaten uygulanmış durumda. Tekrar uygulamayın. [Geçiş kaynağı](../supabase/migrations/20261223081055_teacher_direct_prior_work.sql) ve [geri dönüş kaynağı](staging-migrations/rollback-074.sql) public şemasına yazılmıştır. [Birleşik kurulum](../database/release/portal.py) aynı işlevi education_private şemasına taşır. Geçmiş dosyalar değişmedi. Özel şemada ham dosyaları doğrudan çalıştırmak uyumsuzluğu yeniden üretir.
 
-074 henüz uygulanmamış bir kurulum için [üretici](../database/release/homework074.py) kullanılmalı. Hedefe erişim izni varsa önce aşağıdaki salt okunur sorguyla iki imzadan hangisinin var olduğunu belirleyin. İkisi birlikte varsa ya da ikisi de yoksa durun.
+074 henüz uygulanmamış bir kurulum için [üretici](../database/release/homework074.py) kullanılmalı. Hedefe erişim izni varsa önce aşağıdaki salt okunur sorguyla iki imzadan hangisinin var olduğunu belirleyin. İkisi de yoksa durun. İkisi birlikte varsa [097 çift şema denetimini](cift-sema-097.md) ve mevcut onay işlevinin kullandığı şemayı esas alın.
 
 ```sql
 SELECT to_regprocedure('public.test_homework_teacher_scope(text,text,text,text,text)') AS public_scope,

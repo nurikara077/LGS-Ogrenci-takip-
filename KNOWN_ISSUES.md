@@ -6,7 +6,7 @@ Son değerlendirme 24 Aralık 2026. Bir konuyu kapatırken tarihi, ortamı, kan�
 | --- | --- | --- | --- |
 | 058 yayın kabulü · Açık | [090](docs/yayin-kabul-090.md) · 086 bulguları testte kapandı. [093](docs/sql-gecis-plani-093.md) ile SQL planı hazırlandı. | [095](docs/yayin-karari-095.md) · Güncel kurtarma, hedef SQL provası, yönetici erişimi ve ayrı yayın onayı bekleniyor. | 058, 090, 095 |
 | Eski parola testleri · Kapandı | [087](docs/parola-testleri-087.md) · Üç senaryo geçti. | Güncel kademe akışı, tekrar yanıtı ve eski yolun kapalı olduğu doğrulandı. | 058, 086, 087 |
-| Yerel geçiş uyumu · Kapandı | [088](docs/gecis-uyumu-088.md) · İki şemada ileri ve geri dönüş geçti. | 074 için şemaya uygun çıktı kullan. Hedef yedeğiyle prova yayın öncesinde yapılacak. | 058, 074, 086, 088 |
+| Yerel geçiş uyumu · Kapandı | [088](docs/gecis-uyumu-088.md) · İki şemada ileri ve geri dönüş geçti. | [097](docs/cift-sema-097.md) ile çift şema da geçti. Hedef yedeğiyle prova açık. | 058, 074, 086, 088, 097 |
 | Staging RLS · Kapandı | [089](docs/rls-089.md) · Üç özel tabloda RLS açık. | Yeni kurulumda portal kontrolünü çalıştır. | 058, 064, 086, 089 |
 | #73 · Oturum yenileme testte giderildi | 24 Aralık 2026 · [080](docs/oturum-yenileme-080.md) · c2e663d ile üç rolde eski çerez reddedildi. | [PR #73 kapatıldı](docs/pr-73-kapanis-058.md). Canlıya uygulanmadı. | 058 / 080 |
 | #73 · Eski ortak parola testte engellendi | [079](docs/eski-parola-079.md) · Doğrudan ret, kurum toplamı ve kurtarma doğrulandı. | İki kademeye yetkili yönetici toplamı istek üzerine görür. [094](docs/yonetici-erisim-094.md) planı hazır. Gerçek yönetici erişimi ve etkilenen hesap sayısı doğrulanmadı. | 058, 079, 094 |

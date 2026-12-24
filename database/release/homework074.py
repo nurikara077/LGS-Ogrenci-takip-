@@ -1,5 +1,6 @@
 """Build the 074 upgrade or reversal offline, without changing migration history."""
 import argparse
+from hashlib import sha256
 from pathlib import Path
 import re
 
@@ -12,17 +13,41 @@ CALL = 'public.test_homework_teacher_scope(o,a,t.teacher_id,t.student_id,t.subje
 SCHEMAS = ('public', 'education_private')
 
 # Do not let CREATE OR REPLACE silently create a new function with default grants.
-PREFLIGHT = """
+PREFLIGHT = r"""
 DO $check074$
 DECLARE
   scope_name text := 'test_homework_teacher_scope(text,text,text,text,text)';
   helper regprocedure := to_regprocedure('@schema@.' || scope_name);
+  alternate regprocedure := to_regprocedure('@other@.' || scope_name);
   current_body text;
 BEGIN
-  IF helper IS NULL OR to_regprocedure('@other@.' || scope_name) IS NOT NULL
+  IF helper IS NULL
      OR NOT EXISTS (SELECT FROM pg_proc WHERE oid=helper AND prokind='f'
                     AND prorettype='boolean'::regtype AND NOT proretset) THEN
     RAISE EXCEPTION '074: missing, ambiguous or incompatible teacher scope';
+  END IF;
+  -- Different grants on the two helpers are intentional. Never change either ACL.
+  IF alternate IS NOT NULL THEN
+    IF (SELECT count(*) FROM pg_proc p JOIN pg_language l ON l.oid=p.prolang
+        WHERE p.oid IN (helper,alternate) AND p.prokind='f' AND l.lanname='sql'
+          AND p.prorettype='boolean'::regtype AND NOT p.proretset
+          AND p.proargnames=ARRAY['org','actor','teacher','student','subject']
+          AND p.provolatile='s' AND NOT p.prosecdef AND NOT p.proisstrict
+          AND p.proconfig=ARRAY['search_path=""']
+          AND p.proowner=(SELECT proowner FROM pg_proc WHERE oid=helper)
+          AND encode(sha256(convert_to(btrim(p.prosrc,E' \n\r\t'),'UTF8')),'hex')='@scope_hash@') <> 2 THEN
+      RAISE EXCEPTION '074: missing, ambiguous or incompatible teacher scope';
+    END IF;
+    -- Require the exact pre-transition bodies, including the chosen qualified call.
+    IF EXISTS (
+      SELECT FROM (VALUES @expected@) AS expected(sig,digest)
+      LEFT JOIN pg_proc p ON p.oid=to_regprocedure('education_private.' || expected.sig)
+      WHERE p.oid IS NULL OR NOT p.prosecdef
+         OR encode(sha256(convert_to(btrim(p.prosrc,E' \n\r\t'),'UTF8')),'hex')
+            IS DISTINCT FROM expected.digest
+    ) THEN
+      RAISE EXCEPTION '074: unexpected portal definitions';
+    END IF;
   END IF;
   SELECT prosrc INTO current_body FROM pg_proc WHERE oid =
     to_regprocedure('education_private.portal_homework_can_approve(text,text,public.education_level,public.tasks)');
@@ -36,6 +61,38 @@ END $check074$;
 """
 
 
+PORTAL_SIGNATURES = (
+    'portal_homework_can_approve(text,text,public.education_level,public.tasks)',
+    'teacher_homework_approval(text,text,public.education_level,text,text,boolean)',
+    'teacher_homework_create(text,text,public.education_level,jsonb)',
+)
+
+
+def digest(body):
+    return sha256(body.strip(' \n\r\t').encode('utf-8')).hexdigest()
+
+
+def dual_checks(direction, schema):
+    # Read the archived definition without executing any archive SQL.
+    archive = (ROOT / 'docs/schema-recovery/staging/functions-public.sql').read_text(encoding='utf-8')
+    helper = archive.split('CREATE OR REPLACE FUNCTION public.test_homework_teacher_scope(')
+    if len(helper) != 2:
+        raise ValueError('Review archived scope')
+    scope_hash = digest(helper[1].split('$function$')[1])
+    previous = SOURCES['down' if direction == 'up' else 'up'][0].read_text(encoding='utf-8')
+    previous = previous.replace(CALL, schema + CALL[len('public'):])
+    parts = previous.split('$function$')
+    if len(parts) != 7:
+        raise ValueError('Review 074 reference bodies')
+    rows = []
+    for index, sig in enumerate(PORTAL_SIGNATURES):
+        name = sig.split('(')[0]
+        if f'CREATE OR REPLACE FUNCTION education_private.{name}(' not in parts[index * 2]:
+            raise ValueError('Review 074 reference order')
+        rows.append(f"('{sig}','{digest(parts[index * 2 + 1])}')")
+    return scope_hash, ',\n        '.join(rows)
+
+
 def build(direction, schema, apply=False):
     if schema not in SCHEMAS:
         raise ValueError('Unknown teacher scope schema')
@@ -47,6 +104,8 @@ def build(direction, schema, apply=False):
         raise ValueError('Unexpected transaction control')
     other = next(name for name in SCHEMAS if name != schema)
     guard = PREFLIGHT.replace('@schema@', schema).replace('@other@', other)
+    scope_hash, expected_rows = dual_checks(direction, schema)
+    guard = guard.replace('@scope_hash@', scope_hash).replace('@expected@', expected_rows)
     body = sql.replace(CALL, schema + CALL[len('public'):])
     end = 'COMMIT;' if apply else 'ROLLBACK;'
     return f'BEGIN;\nSET LOCAL search_path = pg_catalog;\n{guard}\n{body}\n{end}\n'

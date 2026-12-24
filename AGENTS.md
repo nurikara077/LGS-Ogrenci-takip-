@@ -206,6 +206,11 @@ Bu talimat [LGS-Ogrenci-takip-](https://github.com/nurikara077/LGS-Ogrenci-takip
 - 1 · GitHub staging ve sabit test dağıtımı 2a817ec ile eşleşti. 089 sonrası yalnızca 13 belge değişti. Mevcut kanıtlar kullanıldı.
 - 2 · [095](docs/yayin-karari-095.md) tamamlandı. Yayın bekliyor. 058 açık, 092 ertelendi. Canlı erişimi yok. 096 salt okunur hedef incelemesi için ayrıca izin gerekiyor.
 
+## Adım kaydı · 24 Aralık 2026 · 097
+
+- 1 · Staging 8e06c1b ve önceki 096 bulguları kullanıldı. İki kapsam yardımcısını koruyan şema ve gövde kontrolü eklendi.
+- 2 · [097](docs/cift-sema-097.md) tamamlandı. Dört yerel düzende ileri ve geri geçiş geçti. Uzak SQL ve canlı erişimi yok. 098 önerisi dört geçişin yalıtılmış birlikte provası.
+
 ## İş sırası
 
 1. **Canlıya geçiş sonrası kontroller** — Yönetici, öğretmen ve öğrenci girişi, kademe geçişi, kayıtların görünümü, iki kademeye yetkili yönetici ve sınıfsız öğrenciler.

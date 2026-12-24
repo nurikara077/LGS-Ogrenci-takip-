@@ -23,8 +23,8 @@ export async function check074(db, checkHomeworkAccess) {
     assert.equal(body.split(schema+'.test_homework_teacher_scope(').length-1, upgraded ? 2 : 1);
     assert.equal(body.includes('DIRECT_074:'), upgraded);
   }
-  async function reject(sql) {
-    await assert.rejects(run(sql), /074: missing, ambiguous or incompatible teacher scope/);
+  async function reject(sql, reason = /074: missing, ambiguous or incompatible teacher scope/) {
+    await assert.rejects(run(sql), reason);
     await run('ROLLBACK');
   }
   await reject(script('up','public'));
@@ -36,22 +36,54 @@ export async function check074(db, checkHomeworkAccess) {
   await reject(script('up','education_private'));
   await run('ALTER FUNCTION education_private.scope_unavailable(text,text,text,text,text) RENAME TO test_homework_teacher_scope');
 
-  // The second layout is built only in this disposable database.
-  for (const schema of ['education_private','public']) {
-    if (schema === 'public') {
-      await run('ALTER FUNCTION education_private.'+scope+' SET SCHEMA public');
-      const {rows:[{ddl}]} = await db.query(`SELECT pg_get_functiondef(
-        'education_private.portal_homework_can_approve(text,text,public.education_level,public.tasks)'::regprocedure) AS ddl`);
-      await run(ddl.replaceAll('education_private.test_homework_teacher_scope(', 'public.test_homework_teacher_scope('));
+  const helpers = async () => (await db.query(`
+    SELECT oid, pg_get_functiondef(oid) AS ddl, proowner, proacl::text, proconfig,
+           has_function_privilege('service_role',oid,'EXECUTE') AS service
+    FROM pg_proc WHERE proname='test_homework_teacher_scope' ORDER BY oid`)).rows;
+  const bodies = async () => (await db.query(`
+    SELECT oid, prosrc FROM pg_proc WHERE pronamespace='education_private'::regnamespace
+    AND proname IN ('portal_homework_can_approve','teacher_homework_create','teacher_homework_approval')
+    ORDER BY oid`)).rows;
+  async function exercise(schema, dual = false) {
+    const before = await helpers();
+    const original = await bodies();
+    assert.equal(before.length, dual ? 2 : 1);
+    if (dual) {
+      assert.deepEqual(before.map(h => h.service).sort(), [false, true]);
+      await reject(script('up',schema==='public'?'education_private':'public'), /074: unexpected portal/);
     }
     await run(script('up',schema,false));
     await verify(schema,false);
+    assert.deepEqual(await bodies(), original);
     await run(script('up',schema));
     await verify(schema,true);
+    assert.deepEqual(await helpers(), before);
     await checkHomeworkAccess(true);
+    if (dual) {
+      await reject(script('up',schema), /074: unexpected portal/);
+      await reject(script('down',schema==='public'?'education_private':'public'), /074: unexpected portal/);
+    }
     await run(script('down',schema));
     await verify(schema,false);
+    assert.deepEqual(await helpers(), before);
+    assert.deepEqual(await bodies(), original);
     await checkHomeworkAccess(false);
-    console.log('PASS 074 upgrade, approval, reversal, permissions:',schema);
+    console.log('PASS 074 upgrade, approval, reversal, permissions:',dual?'dual':'single',schema);
   }
+  await exercise('education_private');
+  // Reproduce the two distinct grants in the disposable database only.
+  const [{ddl}] = await helpers();
+  await run(ddl.replace('FUNCTION education_private.', 'FUNCTION public.'));
+  await run(`REVOKE ALL ON FUNCTION public.${scope} FROM PUBLIC, anon, authenticated;
+    GRANT EXECUTE ON FUNCTION public.${scope} TO service_role`);
+  await run('ALTER FUNCTION public.'+scope+' VOLATILE');
+  await reject(script('up','education_private'));
+  await run('ALTER FUNCTION public.'+scope+' STABLE');
+  await exercise('education_private',true);
+  const {rows:[{approval}]} = await db.query(`SELECT pg_get_functiondef(
+    'education_private.portal_homework_can_approve(text,text,public.education_level,public.tasks)'::regprocedure) AS approval`);
+  await run(approval.replaceAll('education_private.test_homework_teacher_scope(', 'public.test_homework_teacher_scope('));
+  await exercise('public',true);
+  await run('ALTER FUNCTION education_private.'+scope+' RENAME TO scope_unavailable');
+  await exercise('public');
 }

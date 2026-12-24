@@ -7,7 +7,7 @@ Bu seçenek henüz ilk geçiş yapılmamış eski LGS şeması içindir. Staging
 
 053 · Üretici, TO ifadesi sonraki satırda olan sunucu izinlerini de korur. Kurulum sonunda ödev özeti, oluşturma ve onay için üç iç ve üç dış işlev denetlenir. [Mevcut ortamların kontrolü](../../docs/yetki-incelemesi-050.md) için yalnız izinli hedefte katalog sorgusu kullanılır. Kurulum paketi mevcut izinleri onarmak amacıyla çalıştırılmaz.
 
-074 · [Şema uyumu ve geri dönüş](../../docs/gecis-uyumu-088.md) için homework074.py kullanılır. Birleşik kurulum kapsam işlevini education_private içinde oluşturur. 074 bu temel paketle otomatik uygulanmaz.
+074 · [Şema uyumu ve geri dönüş](../../docs/gecis-uyumu-088.md) ve [çift şema](../../docs/cift-sema-097.md) için homework074.py kullanılır. Birleşik kurulum kapsam işlevini education_private içinde oluşturur. 074 bu temel paketle otomatik uygulanmaz.
 
 ## Paketi üretme
 

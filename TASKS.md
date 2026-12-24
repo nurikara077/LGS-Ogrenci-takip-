@@ -182,4 +182,8 @@ Aşağıdaki maddeler mevcut işlevlerde eksik kontrolü içindir. Önce geçerl
 
 - [x] **095** · 24 Aralık 2026 · [Nihai yayın karar listesi](docs/yayin-karari-095.md) hazırlandı. Yayın bekliyor. 058 açık, 092 ertelendi.
 
+- [x] **096** · 24 Aralık 2026 · Salt okunur inceleme sohbet içinde raporlandı. [097 bağlamı](docs/cift-sema-097.md) · 074 çift şema, 080–082 eksik, 089 mevcut.
+
+- [x] **097** · 24 Aralık 2026 · [074 çift şema desteği](docs/cift-sema-097.md) dört düzende yalıtılmış ileri ve geri geçişle doğrulandı.
+
 Yeni işlere sıradaki boş numarayı ver. Tamamlanan görevleri yeniden numaralandırma.
