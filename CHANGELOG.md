@@ -2,6 +2,10 @@
 
 Yeni kayıtları en üste ekle. Tarihi, görev numarasını, ortamı, kullanıcıya etkisini, doğrulamayı ve varsa bilinen commit bağlantısını yaz. Dağıtımı ayrıca doğruladıysan yayın durumunu kaydet.
 
+## 24 Aralık 2026 – 058 · [#73 kapanışı](docs/pr-73-kapanis-058.md)
+
+080 sonrasında 350 hedefli test ve 10 yalıtılmış senaryo geçti. #73 birleştirilmeden kapatıldı. Kaynak dal korundu. Staging üzerinde yalnız belgeler güncellendi.
+
 ## 24 Aralık 2026 – 080 · [Parola ve oturum](docs/oturum-yenileme-080.md)
 
 Staging için parola değişiminde oturum kimliği yenilendi. Tercih korundu. 350 test ve altı SQL senaryosu geçti. [c2e663d](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/c2e663d39106222a3d3d8e7a846f6314c402dc18) sabit test adresinde READY olarak doğrulandı. Sağlık ve veritabanı 200, oturumsuz geri yükleme ve parola değişimi 401 döndü. Çerez verilmedi. GitHub Actions kaydı görülmedi. #73 açık. Canlıya uygulanmadı.

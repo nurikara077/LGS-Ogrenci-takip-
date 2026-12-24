@@ -4,11 +4,11 @@ Son değerlendirme 24 Aralık 2026. Bir konuyu kapatırken tarihi, ortamı, kan�
 
 | Konu | Son gözlem | Kapanış ölçütü | Görev |
 | --- | --- | --- | --- |
-| #73 · Oturum yenileme testte giderildi | 24 Aralık 2026 · [080](docs/oturum-yenileme-080.md) · c2e663d ile üç rolde eski çerez reddedildi. | PR kabulünü ayrıca değerlendir. Canlıya uygulanmadı. | 058 / 080 |
-| #73 · Eski ortak parola testte engellendi | [079](docs/eski-parola-079.md) · Doğrudan ret, kurum toplamı ve kurtarma doğrulandı. | İki kademeye yetkili yönetici toplamı istek üzerine görür. Gerçek hesap sayısı ölçülmedi. #73 açık. | 058, 079 |
-| #73 · Sıfırlama testte doğrulandı | [058](docs/parola-teslimi-058.md) · Yalnızca ilk başarılı yanıtta gösterim. | Başarılı yanıt alınamadıysa yeni bir sıfırlama gerekir. #73 taslağı açık. | 058, 073, 076–078 |
-| Giriş öncesi dizin · Staging’de giderildi | [078](docs/hesap-dizini-078.md) · HTTP 403 ve üç rolde temizlik doğrulandı. | Tarayıcı temizliği yeni sürüm açıldığında gerçekleşir. Canlı yayın ayrı onay gerektirir. #73 açık. | 058, 077, 078 |
-| Eski hesap oluşturma · Staging doğrulandı | [076](docs/hesap-olusturma-076.md) · Dört eski giriş noktası için sabit parola kaldırıldı. | Mevcut hesapların parolaları değiştirilmedi. Eski istemciler yenilenmeli. PR #73 kararı ve canlı yayın ayrı. | 058, 070, 073, 076 |
+| #73 · Oturum yenileme testte giderildi | 24 Aralık 2026 · [080](docs/oturum-yenileme-080.md) · c2e663d ile üç rolde eski çerez reddedildi. | [PR #73 kapatıldı](docs/pr-73-kapanis-058.md). Canlıya uygulanmadı. | 058 / 080 |
+| #73 · Eski ortak parola testte engellendi | [079](docs/eski-parola-079.md) · Doğrudan ret, kurum toplamı ve kurtarma doğrulandı. | İki kademeye yetkili yönetici toplamı istek üzerine görür. Gerçek hesap sayısı ölçülmedi. | 058, 079 |
+| #73 · Sıfırlama testte doğrulandı | [058](docs/parola-teslimi-058.md) · Yalnızca ilk başarılı yanıtta gösterim. | Başarılı yanıt alınamadıysa yeni bir sıfırlama gerekir. | 058, 073, 076–078 |
+| Giriş öncesi dizin · Staging’de giderildi | [078](docs/hesap-dizini-078.md) · HTTP 403 ve üç rolde temizlik doğrulandı. | Tarayıcı temizliği yeni sürüm açıldığında gerçekleşir. Canlı yayın ayrı onay gerektirir. | 058, 077, 078 |
+| Eski hesap oluşturma · Staging doğrulandı | [076](docs/hesap-olusturma-076.md) · Dört eski giriş noktası için sabit parola kaldırıldı. | Mevcut hesapların parolaları değiştirilmedi. Eski istemciler yenilenmeli. Canlı yayın ayrı onay gerektirir. | 058, 070, 073, 076 |
 | Parola güvenliği · Staging doğrulandı | [073 raporu](docs/parola-duzeltme-073.md) · İlk giriş doğrulaması ve eski sıfırlama yollarının kapatılması e87baf8 ile test ortamında. | Gerçek hesapta parola değiştirilmedi. Canlı yayın ayrıca onay gerektirir. 070 genel SQL örneği ayrı inceleme bekliyor. | 069, 070, 073 |
 | Öğretmen onayı · Staging doğrulandı | [074](docs/ogretmen-onayi-074.md) · [071](docs/ogretmen-onayi-071.md) kapsamındaki iki eksik giderildi. | #103 kapatıldı. Canlı yayın bekliyor. | 069, 071, 074 |
 | PDF sonuç girişi · Testte kapandı | [075](docs/pdf-kayit-075.md) sonrası [072 son kabulü](docs/sinav-yukleme-072.md) geçti. | #91 kapatıldı. Canlıya aktarılmadı. | 069, 072, 075 |

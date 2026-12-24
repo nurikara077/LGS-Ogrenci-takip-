@@ -88,6 +88,14 @@ Bu talimat [LGS-Ogrenci-takip-](https://github.com/nurikara077/LGS-Ogrenci-takip
 
 - 6 · [080](docs/oturum-yenileme-080.md) tamamlandı. Sabit test adresi c2e663d sürümünde doğrulandı. Sağlık 200, iki oturumsuz işlem 401. Sırada 058 kapsamında #73 kabul değerlendirmesi var.
 
+## Adım kaydı · 24 Aralık 2026 · 058 / 080 sonrası #73
+
+- 1 · GitHub taslağı açık, uç 89f05b6 ve staging 85eb347 doğrulandı. Sırada kapsam ve test karşılaştırması var.
+
+- 2 · 31 dosyalık kapsam ve 079 kararı incelendi. 350 test, altı oturum ve dört kurtarma provası geçti. Sırada PR ucunun son kontrolü ve kapatma kararı var.
+
+- 3 · [#73 kapanışı](docs/pr-73-kapanis-058.md) GitHub’da doğrulandı. Birleştirme yok, kaynak 89f05b6 korundu. Açık PR kalmadı. 058 için kalan dal kararları ve kod taraması bekliyor.
+
 ## İş sırası
 
 1. **Canlıya geçiş sonrası kontroller** — Yönetici, öğretmen ve öğrenci girişi, kademe geçişi, kayıtların görünümü, iki kademeye yetkili yönetici ve sınıfsız öğrenciler.
