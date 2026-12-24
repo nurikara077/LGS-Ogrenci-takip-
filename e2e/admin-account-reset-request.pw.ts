@@ -1,6 +1,6 @@
 import {expect, test} from '@playwright/test';
 
-test('admin sends the selected student and teacher IDs when confirming password resets', async ({page}) => {
+test('kademe yönetimi doğru hesabı sıfırlar ve geçici şifreyi yalnızca ilk yanıtta gösterir', async ({page}) => {
   test.skip(process.env.VITE_DATA_STORE_PROVIDER !== 'SUPABASE', 'Requires the Supabase-provider build.');
   const admin = {
     id: 'admin-reset-test', email: 'admin@example.test', fullName: 'Test Yönetici',
@@ -35,15 +35,29 @@ test('admin sends the selected student and teacher IDs when confirming password 
     }],
     subjects: [], resources: [], resourceTopics: [], studentResources: [],
   };
-  const executeRequests: Array<Record<string, unknown>> = [];
+  const allowedLevels = ['MIDDLE_SCHOOL', 'HIGH_SCHOOL'];
+  const targets = [
+    {kind: 'STUDENTS', tab: /^Öğrenciler/, panel: /^Hesap, nakil/, operation: 'RESET_STUDENT_PASSWORD',
+      id: snapshot.studentProfiles[0].id, user: student, version: 'a'.repeat(64)},
+    {kind: 'TEACHERS', tab: /^Öğretmenler/, panel: /^Hesap güvenliği/, operation: 'RESET_TEACHER_PASSWORD',
+      id: teacher.id, user: teacher, version: 'b'.repeat(64)},
+  ];
+  type ResetRequest = {action: string; educationLevel: string; data: {
+    entityId: string; expectedVersion: string; requestId: string; operation: string;
+  }};
+  const requests: ResetRequest[] = [];
+  const legacyCalls: string[] = [];
+  const issued = new Set<string>();
+  const sample = 'SyntheticOnly'.padEnd(24, 'X');
+  let loseResponse = false;
 
   await page.addInitScript(() => { localStorage.clear(); sessionStorage.clear(); });
   await page.route('**/api/auth', async (route) => {
-    await route.fulfill({json: {success: true, user: admin}});
+    await route.fulfill({json: {success: true, user: admin, adminSchoolPortalPreview: true}});
   });
   await page.route('**/api/data', async (route) => {
     const body = route.request().postDataJSON() as {
-      action?: string; scope?: unknown; data?: {operation?: string; studentId?: string; teacherId?: string};
+      action: string; scope?: unknown; educationLevel?: string; data?: {kind?: string};
     };
     if (body.action === 'snapshot') {
       await route.fulfill({json: {success: true, data: {...snapshot, scope: body.scope}}});
@@ -58,59 +72,85 @@ test('admin sends the selected student and teacher IDs when confirming password 
       }}});
       return;
     }
-    if (body.action === 'data-management-preview') {
-      const isStudent = body.data?.operation === 'STUDENT_PASSWORD_RESET';
-      await route.fulfill({json: {success: true, data: {
-        operation: body.data?.operation,
-        organizationId: admin.organizationId,
-        ...(isStudent ? {studentId: body.data?.studentId} : {teacherId: body.data?.teacherId}),
-        targetCount: 1, protectedPrivateTutorCount: 0, planToken: 'preview-token',
-        ...(isStudent ? {studentAccountEffects: {
-          userId: student.id, fullName: student.fullName, email: student.email,
-          currentStatus: 'ACTIVE', action: 'RESET_PASSWORD', requiresPasswordChange: true,
-        }} : {teacherAccountEffects: {
-          userId: teacher.id, fullName: teacher.fullName, email: teacher.email,
-          requiresPasswordChange: true,
-        }}),
-      }}});
-      return;
+    const ok = (data: unknown) => route.fulfill({json: {success: true, data}});
+    const {action, educationLevel} = body;
+    const kind = body.data?.kind;
+    if (action === 'admin-school-management-access') return ok({allowedLevels});
+    if (action === 'admin-school-directory') {
+      return ok({allowedLevels, educationLevel, kind, teachers: [], teacherCount: 0,
+        students: [], studentCount: 0, classes: [], classCount: 0, subjects: [], subjectCount: 0,
+        resources: [], resourceCount: 0});
     }
-    if (body.action === 'data-management-execute') {
-      executeRequests.push(body as Record<string, unknown>);
-      await route.fulfill({json: {success: true, data: {
-        operation: body.data?.operation, organizationId: admin.organizationId,
-        targetCount: 1, cleanedCount: 1, residualCount: 0, planToken: 'preview-token',
-      }}});
-      return;
+    if (action === 'admin-lifecycle-directory') {
+      const target = targets.find(item => item.kind === kind);
+      if (!target) return route.abort();
+      const entry = {id: target.id, name: target.user.fullName, info: target.user.email,
+        active: true, accountActive: true, version: target.version, classId: null,
+        studentNumber: null, operations: [target.operation]};
+      return ok({allowedLevels, educationLevel, kind, entryCount: 2, destinationCount: 0, destinations: [],
+        entries: [{...entry, id: 'other', name: 'Başka kayıt', info: 'other@example.test'}, entry]});
     }
-    await route.fulfill({json: {success: true, data: []}});
+    if (action === 'admin-lifecycle-mutate') {
+      const request: ResetRequest = route.request().postDataJSON();
+      requests.push(request);
+      const {requestId, entityId, operation} = request.data;
+      const replayed = issued.has(requestId);
+      issued.add(requestId);
+      // Simulate a committed reset whose first response never reached the browser.
+      if (loseResponse && !replayed) return route.abort();
+      return ok({educationLevel, requestId, entityId, operation, newStudentId: null, replayed,
+        ...(!replayed ? {temporaryPassword: sample} : {})});
+    }
+    if (action === 'data-management-preview' || action === 'data-management-execute') legacyCalls.push(action);
+    return ok([]);
   });
 
-  await page.goto('/');
-  await page.getByRole('button', {name: /^Veri Yönetimi/}).click();
-  await page.getByRole('button', {name: 'Öğrenciler', exact: true}).click();
-  await page.getByLabel('Öğrenci seçin').selectOption('student-profile-reset-test');
-  await page.getByRole('button', {name: 'Şifreyi 12345 yap', exact: true}).click();
-  await page.getByPlaceholder('ŞİFREYİ 12345 YAP').fill('ŞİFREYİ 12345 YAP');
-  await page.getByRole('button', {name: 'Onayla ve uygula'}).click();
-  await expect.poll(() => executeRequests.length).toBe(1);
-  expect(executeRequests[0]).toMatchObject({
-    entity: 'Ogrenciler', data: {
-      operation: 'STUDENT_PASSWORD_RESET', studentId: 'student-profile-reset-test',
-      confirmation: 'ŞİFREYİ 12345 YAP', planToken: 'preview-token',
-    },
-  });
+  const dialog = page.getByRole('dialog', {name: 'Geçici şifre oluşturuldu'});
+  const assertCleared = async () => {
+    await expect(dialog).toHaveCount(0);
+    await expect(page.locator('body')).not.toContainText(sample);
+    expect(await page.evaluate(value => [localStorage, sessionStorage].some(
+      storage => JSON.stringify(storage).includes(value)), sample)).toBe(false);
+  };
 
-  await page.getByRole('button', {name: 'Öğretmenler', exact: true}).click();
-  await page.getByLabel('Öğretmen seçin').selectOption('teacher-profile-reset-test');
-  await page.getByRole('button', {name: 'Şifreyi 12345 yap', exact: true}).click();
-  await page.getByPlaceholder('ÖĞRETMEN ŞİFRESİNİ 12345 YAP').fill('ÖĞRETMEN ŞİFRESİNİ 12345 YAP');
-  await page.getByRole('button', {name: 'Onayla ve uygula'}).click();
-  await expect.poll(() => executeRequests.length).toBe(2);
-  expect(executeRequests[1]).toMatchObject({
-    entity: 'Ogretmenler', data: {
-      operation: 'TEACHER_PASSWORD_RESET', teacherId: 'teacher-profile-reset-test',
-      confirmation: 'ÖĞRETMEN ŞİFRESİNİ 12345 YAP', planToken: 'preview-token',
-    },
-  });
+  for (const target of targets) {
+    await page.goto('/');
+    await page.getByRole('button', {name: target.tab}).click();
+    for (const lost of [false, true]) {
+      loseResponse = lost;
+      const start = requests.length;
+      await page.getByRole('button', {name: target.panel}).click();
+      await page.getByRole('button', {name: new RegExp(target.user.fullName)}).click();
+      await page.getByRole('combobox', {name: /^İşlem/}).selectOption(target.operation);
+      await expect(page.getByText(/Onayınızdan sonra sunucu geçici şifre oluşturacak/)).toBeVisible();
+      await expect(page.locator('input[autocomplete="new-password"]')).toHaveCount(0);
+      await page.getByRole('button', {name: 'İşlemi kontrol et'}).click();
+      await assertCleared();
+      expect(requests).toHaveLength(start);
+      const confirm = page.getByRole('button', {name: 'Onayla ve kaydet'});
+      await confirm.click();
+      if (lost) {
+        await expect(page.getByText(/Sonuç doğrulanamadı/)).toBeVisible();
+        await assertCleared();
+        await confirm.click();
+        await expect(page.getByText(/Şifre tekrar gösterilemez/)).toBeVisible();
+        expect(requests[start + 1]).toEqual(requests[start]);
+      } else {
+        await expect(dialog).toContainText(target.user.fullName);
+        await expect(dialog.locator('code')).toHaveText(sample);
+        await dialog.getByRole('button', {name: 'Şifreyi gizle ve kapat'}).click();
+        await expect(page.getByText(/İlk girişte şifre değişikliği zorunludur/)).toBeVisible();
+      }
+      await assertCleared();
+      expect(requests).toHaveLength(start + (lost ? 2 : 1));
+      // Exact keys also rule out a password or password hash supplied by the client.
+      expect(requests[start]).toEqual({
+        action: 'admin-lifecycle-mutate', educationLevel: 'MIDDLE_SCHOOL',
+        data: {entityId: target.id, operation: target.operation, expectedVersion: target.version,
+          requestId: expect.stringMatching(/^[0-9a-f-]{36}$/i)},
+      });
+    }
+  }
+  expect(issued.size).toBe(4);
+  expect(legacyCalls).toEqual([]);
 });

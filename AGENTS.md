@@ -157,6 +157,11 @@ Bu talimat [LGS-Ogrenci-takip-](https://github.com/nurikara077/LGS-Ogrenci-takip
 - 2 · 1.897 Vitest ve 12 panel kontrolü geçti. 22 tarayıcı senaryosunda eski parola beklentili üç hata var. Sırada SQL uyumu ve kayıt kontrolü var.
 - 3 · [086 incelemesi](docs/son-kabul-086.md) tamamlandı. Sağlık yanıtları 200, incelenen kayıt ilişkileri tutarlı. 074 yerel şema farkı ve üç özel tablonun RLS durumu açık. Sırada eski testlerin güncellenmesi var. 058 kabulü açık.
 
+## Adım kaydı · 24 Aralık 2026 · 087
+
+- 1 · Staging d914a26 ve 086 hataları incelendi. İki test dosyası kademe yönetimine uyarlandı. Sırada üç hedefli senaryo var.
+- 2 · [087](docs/parola-testleri-087.md) tamamlandı. Üç Playwright senaryosu ve iki dosyanın TypeScript kontrolü geçti. Sıradaki öneri 088 ile 074 geçiş uyumu.
+
 ## İş sırası
 
 1. **Canlıya geçiş sonrası kontroller** — Yönetici, öğretmen ve öğrenci girişi, kademe geçişi, kayıtların görünümü, iki kademeye yetkili yönetici ve sınıfsız öğrenciler.

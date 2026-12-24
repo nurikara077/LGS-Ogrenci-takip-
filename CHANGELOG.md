@@ -2,6 +2,10 @@
 
 Yeni kayıtları en üste ekle. Tarihi, görev numarasını, ortamı, kullanıcıya etkisini, doğrulamayı ve varsa bilinen commit bağlantısını yaz. Dağıtımı ayrıca doğruladıysan yayın durumunu kaydet.
 
+## 24 Aralık 2026 – 087 · [Parola testleri](docs/parola-testleri-087.md)
+
+Staging üzerinde eski yönetim yolu ve güncel geçici parola teslimi için üç tarayıcı senaryosu güncellendi. Üçü de geçti. Uygulama davranışı değişmedi.
+
 ## 24 Aralık 2026 – 086 · [Yayın öncesi kabul](docs/son-kabul-086.md)
 
 Staging 50851ab üzerinde 1.897 Vitest ve 12 sentetik panel kontrolü geçti. 22 Playwright senaryosunun üçü eski parola düğmesini bekliyor. 074 şema farkı ve üç özel tabloda RLS değerlendirmesi açık. Uygulama ve uzak kayıtlar değişmedi.
