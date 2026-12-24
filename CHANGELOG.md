@@ -4,7 +4,7 @@ Yeni kayıtları en üste ekle. Tarihi, görev numarasını, ortamı, kullanıc�
 
 ## 24 Aralık 2026 – 082 · [Öğrenci ilerlemesi](docs/ogrenci-ilerleme-082.md)
 
-Staging için haftalık ve genel onay oranları ayrıldı. 278 hedefli test geçti. On profilin sayıları doğrulandı.
+Staging için haftalık ve genel onay oranları ayrıldı. 278 hedefli test geçti. On profilin sayıları doğrulandı. [c104d80](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/c104d8042584942243da6b54a0f4d00b389e500b) sabit test adresinde doğrulandı. Sağlık ve veritabanı istekleri 200 döndü. Chrome’da 375 ve 1440 piksel genişlikte sentetik yanıtlarla ortaokulda haftalık %25 ve genel %40, lisede boş hafta ve genel %40 görüntülendi. Yatay taşma görülmedi. Dört senaryoda da 081 kaynak araması geçti. GitHub Actions çalışması görülmedi.
 
 ## 24 Aralık 2026 – 081 · [Öğrenci kaynak araması](docs/ogrenci-kaynak-arama-081.md)
 

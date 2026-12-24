@@ -126,6 +126,8 @@ Bu talimat [LGS-Ogrenci-takip-](https://github.com/nurikara077/LGS-Ogrenci-takip
 
 - 3 · 278 hedefli test, TypeScript ve iki derleme geçti. 20261224074143 yalnız lgs-takip-staging üzerinde uygulandı. 9 ortaokul ve 1 lise profili eşleşti. Sırada staging dağıtımı ve Chrome var.
 
+- 4 · [082](docs/ogrenci-ilerleme-082.md) tamamlandı. c104d80 sabit test adresinde doğrulandı. İki kademe ve iki genişlikte dört Chrome senaryosu geçti. Sıradaki öneri 083 kart düzeni karşılaştırması.
+
 ## İş sırası
 
 1. **Canlıya geçiş sonrası kontroller** — Yönetici, öğretmen ve öğrenci girişi, kademe geçişi, kayıtların görünümü, iki kademeye yetkili yönetici ve sınıfsız öğrenciler.
