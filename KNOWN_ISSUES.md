@@ -51,7 +51,7 @@ Son değerlendirme 24 Aralık 2026. Bir konuyu kapatırken tarihi, ortamı, kan�
 | İşlev izinleri | Önceki canlı incelemede rls_auto_enable için iki istemci uyarısı vardı. Testte bu işlev yok. | 057 canlıda istemci ve PUBLIC erişimini kaldırdı. ensure_rls tetikleyicisini koru. | 007–008 |
 | Satır güvenliği | Bazı tablolarda RLS etkin ve istemci politikası yok. Bu durum yalnızca sunucudan erişilen tablolarda amaçlanmış olabilir. | 057 ile 48 uygulama tablosunda canlı RLS doğrulandı. Uyarı kaldırmak için genel erişim açma. | 007–008 |
 | Öğrenci ve paket SQL testleri · Kapandı | 21 Aralık 2026 · 3–4 sonrasında 4–5 ve aynı aralığın yeni istekle gönderilmesi artık beklenen hatayla reddediliyor. | İki kademede tek gecikme bildirimi ve paket onayı [yerel provada](CHANGELOG.md) geçti. Önceki bildirim sayısı farkı yeniden üretilemedi. | 030 |
-| Canlı geri yükleme · Açık | [091](docs/kurtarma-hazirligi-091.md) · Son belgelenen paket 066–067 öncesinden. Temel kopya, şifreli fark ve ayrı 065 anahtarı gerekiyor. | Ayrı saklama kullanıcı tarafından teyit edildi. [092](docs/cevrimdisi-kontrol-092.md) kapsamında tarihsel ZIP ve fark doğrulaması bekleniyor. Güncel yedek ve ek kopya ayrıca açık. | 058, 091 |
+| Canlı geri yükleme · Açık | [091](docs/kurtarma-hazirligi-091.md) · Son belgelenen paket 066–067 öncesinden. Temel kopya, şifreli fark ve ayrı 065 anahtarı gerekiyor. | Ayrı saklama kullanıcı tarafından teyit edildi. [092](docs/cevrimdisi-kontrol-092.md) kapsamında tarihsel ZIP ve fark doğrulaması ertelendi. Güncel yedek ve ek kopya ayrıca açık. | 058, 091 |
 
 ## Kapanan konular
 

@@ -1,6 +1,8 @@
 # 092 · 066–067 öncesi ZIP ve çevrimdışı kurtarma
 
-24 Aralık 2026 · Staging 682e42f · **Açık. Gerçek ZIP ve anahtarla doğrulama sonucu bekleniyor.**
+24 Aralık 2026 · Staging 682e42f · **Ertelendi. ZIP bütünlüğü ve anahtarla kurtarma doğrulanmadı.**
+
+Kullanıcı yedek almadan devam edilmesini istedi. Yeni yedek alınmadı. Mevcut ZIP’e ilişkin sonuç gelmediği için aşağıdaki adımlar sonraya bırakıldı. Bu karar canlı erişimi, yayın veya yayın öncesi kurtarma koşullarından feragat yetkisi vermiyor. 093 önerisi, mevcut staging dosyalarından çevrimdışı SQL geçiş ve geri dönüş sırasını hazırlamak.
 
 [091](kurtarma-hazirligi-091.md) sırasında kullanıcı ZIP ve anahtarın ayrı güvenli ortamlarda saklandığını teyit etti. 092 sırasında yenilenen ZIP’e ait ayrı SHA-256 kaydı ve paket yönergesinin de mevcut olduğunu bildirdi. Bu oturum Windows diskine ve harici ortamlara erişemiyor. Çalışma alanındaki iki ZIP tarayıcı test izidir. Yedek, anahtar ve paketle gelen fark doğrulayıcısı burada bulunmuyor. Mevcut kopyanın sağlamlığı ve anahtarın çalışması hakkında henüz yeni kanıt yok. Canlı bağlantısı, uzak SQL ve uygulama testi yapılmadı.
 

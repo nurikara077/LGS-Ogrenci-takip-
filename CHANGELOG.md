@@ -4,7 +4,7 @@ Yeni kayıtları en üste ekle. Tarihi, görev numarasını, ortamı, kullanıc�
 
 ## 24 Aralık 2026 – 092 · [Çevrimdışı doğrulama hazırlığı](docs/cevrimdisi-kontrol-092.md)
 
-Staging’de yalnızca kontrol yönergesi ve proje hafızası güncellendi. Windows ortamına erişilemediği için gerçek paket sınanmadı. Görev açık. Uygulama ve veritabanı değişmedi.
+Staging’de yalnızca kontrol yönergesi ve proje hafızası güncellendi. Windows ortamına erişilemediği için gerçek paket sınanmadı. Yeni yedek alınmadan devam edilmesi istendi. Doğrulama ertelendi. Uygulama ve veritabanı değişmedi.
 
 ## 24 Aralık 2026 – 091 · [Kurtarma hazırlığı](docs/kurtarma-hazirligi-091.md)
 
