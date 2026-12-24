@@ -4,7 +4,7 @@ Yeni kayıtları en üste ekle. Tarihi, görev numarasını, ortamı, kullanıc�
 
 ## 24 Aralık 2026 – 085 · [Arayüz ve paket temizliği](docs/temizlik-085.md)
 
-Staging üzerinde üç kullanılmayan bileşen ve üç paket kaldırıldı. Vite tekilleştirildi. İki kritik sunucu dosyası korundu. Temiz kurulum, 68 test, TypeScript ve derleme geçti. Görünür işlev değişikliği beklenmiyor.
+Staging üzerinde üç kullanılmayan bileşen ve üç paket kaldırıldı. Vite tekilleştirildi. İki kritik sunucu dosyası korundu. Temiz kurulum, 68 test, TypeScript ve derleme geçti. adf25d0 sabit test adresinde doğrulandı. Ana sayfa ve iki sağlık yanıtı HTTP 200.
 
 ## 24 Aralık 2026 – 084 · [Önizleme arşivi ve Excel girdisi](docs/arsiv-excel-084.md)
 

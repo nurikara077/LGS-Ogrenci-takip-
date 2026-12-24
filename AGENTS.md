@@ -149,6 +149,8 @@ Bu talimat [LGS-Ogrenci-takip-](https://github.com/nurikara077/LGS-Ogrenci-takip
 - 1 · Staging e12b19e ve kullanıcı onayı kontrol edildi. Üç bileşen ve üç paket kaldırıldı. Vite sunucu için korundu. İki kritik sunucu dosyasında fark yok. Sırada temiz kurulum ve hedefli doğrulama var.
 - 2 · [085](docs/temizlik-085.md) temiz kurulum, 68 test, TypeScript ve derleme kontrollerinden geçti. Sırada sabit staging adresi ve sağlık denetimi var.
 
+- 3 · [085](docs/temizlik-085.md) tamamlandı. adf25d0 sabit test adresinde doğrulandı. Ana sayfa ve iki sağlık yanıtı HTTP 200. Sırada 058 son kabulü var. Canlıya geçiş ayrı onay gerektirir.
+
 ## İş sırası
 
 1. **Canlıya geçiş sonrası kontroller** — Yönetici, öğretmen ve öğrenci girişi, kademe geçişi, kayıtların görünümü, iki kademeye yetkili yönetici ve sınıfsız öğrenciler.

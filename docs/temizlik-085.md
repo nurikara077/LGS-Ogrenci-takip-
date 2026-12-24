@@ -15,3 +15,9 @@ Yalıtılmış dizinde npm ci ile 434 paket kuruldu. npm ls --depth=0 geçti. Ü
 Standart TypeScript denetimi ve istemci ile sunucu derlemeleri geçti. App 658,53 kB ve ExcelJS 940,03 kB ile 500 kB uyarısı sürüyor. Kullanılmayan sembollere ilişkin ek denetim ve tam kabul tekrarlanmadı. 058 kapsamında ayrıca izlenecek.
 
 Geri dönüş gerekirse uygulama değişikliğinin beş dosyasını başlangıç sürümünden geri yükleyip temiz kurulum ve etkilenen kontrolleri çalıştırın. SQL geri dönüşü yok.
+
+## Test yayını
+
+[adf25d0](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/adf25d0faeca2d97fafa152913f331eff9584cc6) için lgs-ogrenci-takip-staging projesinin staging dağıtımı READY durumuna geçti. [Sabit test adresi](https://lgs-ogrenci-takip-staging.vercel.app) aynı dağıtımı sundu (dpl_3i7tdicjeff2fXfH9tvDUjKG9CBL). Ana sayfa, /api/health ve /api/db-health HTTP 200 döndü. Test veritabanı kontrolü salt okunurdu. İki kritik dosya Git üzerinden başlangıçla yeniden karşılaştırıldı, fark yok.
+
+Doğrudan dal kaydında GitHub Actions çalışması bulunmadı. CI çekme istekleri için tanımlı. Oturum açılarak üç panel kabulü yapılmadı. Bu adım 058 kapsamında. Canlıya erişilmedi.
