@@ -1,13 +1,13 @@
 # Tarhan360 – Proje durumu
 
-**24 Aralık 2026** · [085](docs/temizlik-085.md) tamamlandı. [058 devir notu](docs/oturum-devri-058.md) güncellendi. Her adımda AGENTS.md güncellenir.
+**24 Aralık 2026** · [086](docs/son-kabul-086.md) incelemesi tamamlandı. Yayın kabulü açık. [058 devir notu](docs/oturum-devri-058.md) güncellendi. Her adımda AGENTS.md güncellenir.
 
 **Son doğrulanmış canlı uygulama yayını** · 22 Aralık 2026 · [066 ve 067 yayın raporu](docs/yayin-066-067.md)
 
 | Ortam | Yayın kaynağı | Son doğrulama |
 | --- | --- | --- |
 | [Canlı](https://lgs-ogrenci-takip.vercel.app) | main | b2dd083 · Ana sayfa ve sağlık yanıtları HTTP 200. Ödev ekranında sekiz sentetik senaryo geçti. |
-| [Test](https://lgs-ogrenci-takip-staging.vercel.app) | staging | adf25d0 · [085](docs/temizlik-085.md) · Ana sayfa ve iki sağlık yanıtı HTTP 200. |
+| [Test](https://lgs-ogrenci-takip-staging.vercel.app) | staging | 50851ab · [086](docs/son-kabul-086.md) · Ana sayfa ve iki sağlık yanıtı HTTP 200. |
 
 Bu tablo son doğrulama anını gösterir. Belge commitleri dalın son kimliğini değiştirebilir. Yeni oturumda GitHub dalını ve yayındaki sürümü ayrı kontrol et. Test ve canlı veritabanları ayrıdır.
 
@@ -171,7 +171,7 @@ Bu tablo son doğrulama anını gösterir. Belge commitleri dalın son kimliğin
 
 **078 · 23 Aralık 2026** · [Test kabulü](docs/hesap-dizini-078.md) geçti. Staging 8653541 eski listeyi açılışta temizliyor ve dizin isteğini reddediyor. Canlıya yayın yapılmadı.
 
-**Sıradaki görev 058** · [#73 kapatıldı](docs/pr-73-kapanis-058.md). [Altı dal incelendi](docs/alti-dal-son-kontrol-058.md). Kaynak araması [081](docs/ogrenci-kaynak-arama-081.md) ile tamamlandı. [082](docs/ogrenci-ilerleme-082.md) ile ilerleme göstergeleri ayrıldı. [Kod ve paket taraması](docs/kod-taramasi-058.md) tamamlandı. [083](docs/ogrenci-kartlari-083.md) tamamlandı. [084](docs/arsiv-excel-084.md) ile önizlemeler yerel olarak arşivlendi. Sabit Excel girdileri korundu. [085](docs/temizlik-085.md) testte doğrulandı. Sırada 058 son kabulü var. Silme ve yayın ayrıca onaylanmalı.
+**Sıradaki görev 058** · [#73 kapatıldı](docs/pr-73-kapanis-058.md). [Altı dal incelendi](docs/alti-dal-son-kontrol-058.md). Kaynak araması [081](docs/ogrenci-kaynak-arama-081.md) ile tamamlandı. [082](docs/ogrenci-ilerleme-082.md) ile ilerleme göstergeleri ayrıldı. [Kod ve paket taraması](docs/kod-taramasi-058.md) tamamlandı. [083](docs/ogrenci-kartlari-083.md) tamamlandı. [084](docs/arsiv-excel-084.md) ile önizlemeler yerel olarak arşivlendi. Sabit Excel girdileri korundu. [085](docs/temizlik-085.md) testte doğrulandı. [086 incelemesi](docs/son-kabul-086.md) sonrasında üç eski test, 074 uyumu ve RLS farkı açık. Silme ve yayın ayrıca onaylanmalı.
 
 **Yayın planı · 22 Aralık 2026** · 051 ve 052 tamamlandı. [054–058](TASKS.md) kapsamında eski dalların incelenmesi, son kabul, güncel yedek ve geçiş provası, onaylı yayın ve temizlik planlandı. 054–057 tamamlandı, 058 bekliyor.
 

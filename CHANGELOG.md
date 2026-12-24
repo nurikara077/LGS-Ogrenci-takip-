@@ -2,6 +2,10 @@
 
 Yeni kayıtları en üste ekle. Tarihi, görev numarasını, ortamı, kullanıcıya etkisini, doğrulamayı ve varsa bilinen commit bağlantısını yaz. Dağıtımı ayrıca doğruladıysan yayın durumunu kaydet.
 
+## 24 Aralık 2026 – 086 · [Yayın öncesi kabul](docs/son-kabul-086.md)
+
+Staging 50851ab üzerinde 1.897 Vitest ve 12 sentetik panel kontrolü geçti. 22 Playwright senaryosunun üçü eski parola düğmesini bekliyor. 074 şema farkı ve üç özel tabloda RLS değerlendirmesi açık. Uygulama ve uzak kayıtlar değişmedi.
+
 ## 24 Aralık 2026 – 085 · [Arayüz ve paket temizliği](docs/temizlik-085.md)
 
 Staging üzerinde üç kullanılmayan bileşen ve üç paket kaldırıldı. Vite tekilleştirildi. İki kritik sunucu dosyası korundu. Temiz kurulum, 68 test, TypeScript ve derleme geçti. adf25d0 sabit test adresinde doğrulandı. Ana sayfa ve iki sağlık yanıtı HTTP 200.

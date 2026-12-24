@@ -119,7 +119,7 @@ Aşağıdaki maddeler mevcut işlevlerde eksik kontrolü içindir. Önce geçerl
   - 22 Aralık 2026 · [056 raporu](docs/yedek-056.md) · Şifreli yedek ve dört geçişin ters provası geçti. [063 provası](docs/tekrar-korumasi-063.md) geçti. [064 izin provası](docs/izin-provasi-064.md) geçti. 065 geçti. Son kabul geçti. Kullanıcı harici kopya almadan devamı onayladı.
 - [x] **057** · 043 hedef uyumunu, izinleri ve geri dönüş hazırlığını doğrula. Açık yayın onayından sonra [yayın prosedürünü](DEPLOYMENT.md) izle. Onaylı staging sürümünü main’e aktar, gerekli veritabanı geçişlerini uygula. Vercel sürümünü, dal içeriklerini, üç paneli ve kayıt bütünlüğünü doğrula. Kalan farkları raporla.
   - 22 Aralık 2026 · [057 canlı yayın raporu](docs/yayin-057.md) · Kayıtlar korundu. Üç panelde 12 otomatik senaryo geçti.
-- [ ] **058** · [Devir planı](docs/oturum-devri-058.md). 26 dal silindi, beş PR kapatıldı. [Yönetici sıfırlaması](docs/parola-teslimi-058.md) ve [079](docs/eski-parola-079.md) testte doğrulandı. [080 sonrası #73 kapatıldı](docs/pr-73-kapanis-058.md). [Altı dalın son kontrolü](docs/alti-dal-son-kontrol-058.md) tamamlandı. [Kod ve paket taraması](docs/kod-taramasi-058.md) tamamlandı. [083](docs/ogrenci-kartlari-083.md) görsel kontrolü geçti. [084](docs/arsiv-excel-084.md) ile iki dalın kararları kaydedildi. [085](docs/temizlik-085.md) test ortamında tamamlandı. Tam test ve üç panel kabulü bekliyor. Canlı yayın ayrı onay gerektirir.
+- [ ] **058** · [Devir planı](docs/oturum-devri-058.md). 26 dal silindi, beş PR kapatıldı. [Yönetici sıfırlaması](docs/parola-teslimi-058.md) ve [079](docs/eski-parola-079.md) testte doğrulandı. [080 sonrası #73 kapatıldı](docs/pr-73-kapanis-058.md). [Altı dalın son kontrolü](docs/alti-dal-son-kontrol-058.md) tamamlandı. [Kod ve paket taraması](docs/kod-taramasi-058.md) tamamlandı. [083](docs/ogrenci-kartlari-083.md) görsel kontrolü geçti. [084](docs/arsiv-excel-084.md) ile iki dalın kararları kaydedildi. [085](docs/temizlik-085.md) test ortamında tamamlandı. [086](docs/son-kabul-086.md) incelemesi tamamlandı. Üç tarayıcı testi, 074 uyumu ve RLS değerlendirmesi açık. Canlı yayın ayrı onay gerektirir.
 
 - [x] **059** · 22 Aralık 2026 · Öğrenci paneli yönlendirme testi bileşenin yüklenmesini bekliyor. [054 kapsamındaki 107 test geçti](CHANGELOG.md).
 
@@ -164,5 +164,6 @@ Aşağıdaki maddeler mevcut işlevlerde eksik kontrolü içindir. Önce geçerl
 - [x] **083** · [Öğrenci kartlarının görsel kontrolü](docs/ogrenci-kartlari-083.md). 24 Aralık 2026 · Dokuz görünüm incelendi. Uygulama değişmedi.
 - [x] **084** · 24 Aralık 2026 · [Önizleme arşivi ve Excel kararı](docs/arsiv-excel-084.md). Yedi dosya doğrulandı. Sabit test girdileri korundu.
 - [x] **085** · 24 Aralık 2026 · [Kod ve paket temizliği](docs/temizlik-085.md). adf25d0 testte doğrulandı. İki sunucu dosyası korundu.
+- [x] **086** · 24 Aralık 2026 · [Kabul incelemesi](docs/son-kabul-086.md) tamamlandı. Yayın kabulü 058 altında açık.
 
 Yeni işlere sıradaki boş numarayı ver. Tamamlanan görevleri yeniden numaralandırma.

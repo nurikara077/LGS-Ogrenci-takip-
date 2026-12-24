@@ -151,6 +151,12 @@ Bu talimat [LGS-Ogrenci-takip-](https://github.com/nurikara077/LGS-Ogrenci-takip
 
 - 3 · [085](docs/temizlik-085.md) tamamlandı. adf25d0 sabit test adresinde doğrulandı. Ana sayfa ve iki sağlık yanıtı HTTP 200. Sırada 058 son kabulü var. Canlıya geçiş ayrı onay gerektirir.
 
+## Adım kaydı · 24 Aralık 2026 · 086
+
+- 1 · Staging 50851ab ve adf25d0 arasındaki fark yalnız belge. 085 kurulum, TypeScript ve varsayılan derleme sonuçları kullanıldı. Sırada tam paket ve diğer sağlayıcı var.
+- 2 · 1.897 Vitest ve 12 panel kontrolü geçti. 22 tarayıcı senaryosunda eski parola beklentili üç hata var. Sırada SQL uyumu ve kayıt kontrolü var.
+- 3 · [086 incelemesi](docs/son-kabul-086.md) tamamlandı. Sağlık yanıtları 200, incelenen kayıt ilişkileri tutarlı. 074 yerel şema farkı ve üç özel tablonun RLS durumu açık. Sırada eski testlerin güncellenmesi var. 058 kabulü açık.
+
 ## İş sırası
 
 1. **Canlıya geçiş sonrası kontroller** — Yönetici, öğretmen ve öğrenci girişi, kademe geçişi, kayıtların görünümü, iki kademeye yetkili yönetici ve sınıfsız öğrenciler.
