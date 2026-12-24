@@ -2,6 +2,10 @@
 
 Yeni kayıtları en üste ekle. Tarihi, görev numarasını, ortamı, kullanıcıya etkisini, doğrulamayı ve varsa bilinen commit bağlantısını yaz. Dağıtımı ayrıca doğruladıysan yayın durumunu kaydet.
 
+## 24 Aralık 2026 – 083 · [Öğrenci kartları](docs/ogrenci-kartlari-083.md)
+
+Staging 43d5cf1 bileşenleriyle üç genişlikte dokuz görünüm incelendi. 27 kısayolda taşma veya çakışma görülmedi. Yalnızca belgeler değişti.
+
 ## 24 Aralık 2026 – 058 · [Kod ve paket taraması](docs/kod-taramasi-058.md)
 
 Staging 5bf3138 incelendi. İstemci derlendi. Ek TypeScript kontrolünde 94 tanı devam ediyor. Öğrenci kartlarının telefon düzeni CSS üzerinden doğrulandı. Görsel kontrol açık. Uygulama ve veriler değişmedi.

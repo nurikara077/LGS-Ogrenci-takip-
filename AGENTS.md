@@ -134,6 +134,11 @@ Bu talimat [LGS-Ogrenci-takip-](https://github.com/nurikara077/LGS-Ogrenci-takip
 - 2 · [Tarama](docs/kod-taramasi-058.md) tamamlandı. Beş dosya ve üç paket incelendi. İstemci derlendi, ek TypeScript kontrolünde 94 tanı sürdü. Sırada kart karşılaştırması var.
 - 3 · Üç genişlik için CSS kuralları karşılaştırıldı. Öğrenci ekranlarında telefon düzeni tek sütun. Chromium eksik olduğu için görsel kontrol açık. Sırada görsel doğrulama ve temizlik kararı var.
 
+## Adım kaydı · 24 Aralık 2026 · 083
+
+- 1 · Staging 43d5cf1 doğrulandı. Önceki derleme ve sentetik örneklerle yalıtılmış kart önizlemesi hazırlandı. Sırada üç genişlikte Chrome kontrolü var.
+- 2 · [083](docs/ogrenci-kartlari-083.md) tamamlandı. Dokuz görünümde 27 kısayol kontrol edildi. Taşma veya çakışma yok. 058 için sırada önizleme arşivi ve Excel girdisi kararı var.
+
 ## İş sırası
 
 1. **Canlıya geçiş sonrası kontroller** — Yönetici, öğretmen ve öğrenci girişi, kademe geçişi, kayıtların görünümü, iki kademeye yetkili yönetici ve sınıfsız öğrenciler.
