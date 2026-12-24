@@ -2,6 +2,10 @@
 
 Yeni kayıtları en üste ekle. Tarihi, görev numarasını, ortamı, kullanıcıya etkisini, doğrulamayı ve varsa bilinen commit bağlantısını yaz. Dağıtımı ayrıca doğruladıysan yayın durumunu kaydet.
 
+## 24 Aralık 2026 – 084 · [Önizleme arşivi ve Excel girdisi](docs/arsiv-excel-084.md)
+
+Staging aef3595 incelendi. Yedi eski önizlemenin yerel arşivi doğrulandı. Sabit Excel örnekleri korundu. Uygulama kodu değişmedi.
+
 ## 24 Aralık 2026 – 083 · [Öğrenci kartları](docs/ogrenci-kartlari-083.md)
 
 Staging 43d5cf1 bileşenleriyle üç genişlikte dokuz görünüm incelendi. 27 kısayolda taşma veya çakışma görülmedi. Yalnızca belgeler değişti.

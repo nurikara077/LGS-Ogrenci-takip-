@@ -139,6 +139,11 @@ Bu talimat [LGS-Ogrenci-takip-](https://github.com/nurikara077/LGS-Ogrenci-takip
 - 1 · Staging 43d5cf1 doğrulandı. Önceki derleme ve sentetik örneklerle yalıtılmış kart önizlemesi hazırlandı. Sırada üç genişlikte Chrome kontrolü var.
 - 2 · [083](docs/ogrenci-kartlari-083.md) tamamlandı. Dokuz görünümde 27 kısayol kontrol edildi. Taşma veya çakışma yok. 058 için sırada önizleme arşivi ve Excel girdisi kararı var.
 
+## Adım kaydı · 24 Aralık 2026 · 084
+
+- 1 · Staging aef3595 ve iki kaynak dal doğrulandı. Önizlemede ad bilgisi görüldü. Sırada yerel arşiv ve Excel karşılaştırması var.
+- 2 · [084](docs/arsiv-excel-084.md) tamamlandı. Yedi dosya çıkarılıp doğrulandı. Sabit Excel girdileri ve kaynak dallar korunuyor. Sırada 058 için temizlik kapsamı ve silme onayı var.
+
 ## İş sırası
 
 1. **Canlıya geçiş sonrası kontroller** — Yönetici, öğretmen ve öğrenci girişi, kademe geçişi, kayıtların görünümü, iki kademeye yetkili yönetici ve sınıfsız öğrenciler.
