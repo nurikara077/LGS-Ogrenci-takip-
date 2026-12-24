@@ -2,6 +2,10 @@
 
 Yeni kayıtları en üste ekle. Tarihi, görev numarasını, ortamı, kullanıcıya etkisini, doğrulamayı ve varsa bilinen commit bağlantısını yaz. Dağıtımı ayrıca doğruladıysan yayın durumunu kaydet.
 
+## 24 Aralık 2026 – [107](docs/aktarim-turu-107.md) · Yeni aktarım kaynakları
+
+lgs-takip-staging üzerinde [20261224193317](supabase/migrations/20261224193317_record_exam_upload_source.sql) uygulandı. Ortak aktarım ve YKS makbuzuna ayrı tür ve PDF özeti eklendi. İki yazıcının yetkileri ve eski kayıtlar korundu. Geri dönüşte yeni alanları silme.
+
 ## 24 Aralık 2026 – [106](docs/aktarim-kaynagi-106.md) · Staging aktarım türleri
 
 Salt okunur şema ve toplam kontrolünde yedi aktarım, bir eşleşen PDF nesnesi ve altı belirsiz kaynak görüldü. Kayıt, şema ve yedek değişikliği yok.

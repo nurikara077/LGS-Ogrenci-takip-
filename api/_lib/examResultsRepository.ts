@@ -1177,6 +1177,7 @@ async function saveExamResultImport(input: {
   title: string;
   examDate: string;
   pdfPath: string;
+  source: {kind: 'EXCEL'} | {kind: 'PDF'; sha256: string};
   contentSha256: string;
   createdBy: string;
   rows: Array<Record<string, unknown>>;
@@ -1197,7 +1198,8 @@ async function saveExamResultImport(input: {
     p_pdf_path: input.pdfPath,
     p_pdf_sha256: input.contentSha256,
     p_created_by: input.createdBy,
-    p_rows: input.rows,
+    // All RPC paths forward p_rows. Only the server sets this batch-level field.
+    p_rows: [{...input.rows[0], import_source: input.source}, ...input.rows.slice(1)],
   };
   if (input.previewReplayKey) {
     if (!input.previewExpiresAt || input.previewExpiresAt <= Date.now()) {
@@ -1433,6 +1435,7 @@ export async function processExamResultExcel(
       title,
       examDate,
       pdfPath: pdfObjectPath(actor, claims.importId),
+      source: {kind: 'EXCEL'},
       contentSha256: canonicalExamResultHash(title, examDate, savePayload.canonicalRows),
       createdBy: actor.id,
       rows: savePayload.databaseRows,
@@ -1457,6 +1460,7 @@ export async function processExamResultExcel(
     title,
     examDate,
     pdfPath: pdfObjectPath(actor, claims.importId),
+    source: {kind: 'EXCEL'},
     contentSha256: canonicalExamResultHash(title, examDate, savePayload.canonicalRows),
     createdBy: actor.id,
     rows: savePayload.databaseRows,
@@ -2258,6 +2262,7 @@ export async function processExamResultPdf(
         title: resolvedTitle,
         examDate: resolvedExamDate,
         pdfPath,
+        source: {kind: 'PDF', sha256: actualPdfSha256},
         contentSha256: resultSha256,
         createdBy: actor.id,
         rows: databaseRows,
@@ -2327,6 +2332,7 @@ export async function processExamResultPdf(
       title: resolvedTitle,
       examDate: resolvedExamDate,
       pdfPath,
+      source: {kind: 'PDF', sha256: actualPdfSha256},
       contentSha256: resultSha256,
       createdBy: actor.id,
       rows,

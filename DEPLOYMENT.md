@@ -32,6 +32,8 @@
 
 [093 planını](docs/sql-gecis-plani-093.md) kullan. 057 ve 066–067 birleşik kayıtlarını uzlaştır. Yalnız eksikleri provaya al. 089 eşdeğer koruma varsa atlanır. Yeni uygulama çağrıları başlamadan önce gerekli işlevleri ve izinleri doğrula.
 
+[107](docs/aktarim-turu-107.md) sonrasında 103 listesinin ardından iki sınav yazıcısını ve yeni sütunları ayrıca değerlendir. Gerekli 107 geçişi uygulamadan önce tamamlanmalı. YKS tarayıcı özetini sunucuda doğrulanmış sayma.
+
 ### 074 için şema seçimi
 
 [101](docs/bekleyen-islemler-101.md) sonrasında güncel üreticiyi kullan. Henüz uygulanmamış 074 için up, eski 074 kurulumu için tanımları doğrulayarak protect seç. Önceki yazmaların bitmesini bekle. Korumasız sürüme down uygulama. [102](docs/staging-koruma-102.md) staging’de uygulandı. Tekrarlama ve staging’e özel 20261224191237 geçişini başka hedefe otomatik taşıma.

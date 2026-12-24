@@ -204,4 +204,6 @@ Aşağıdaki maddeler mevcut işlevlerde eksik kontrolü içindir. Önce geçerl
 
 - [x] **106** · 24 Aralık 2026 · [106](docs/aktarim-kaynagi-106.md) geçmiş aktarım kaynakları incelendi. Altı kayda otomatik tür atanmadı.
 
+- [x] **107** · 24 Aralık 2026 · [107](docs/aktarim-turu-107.md) yeni yüklemelerde kaynak türü ve PDF özeti. Eski kayıtlar korunarak staging SQL uygulandı.
+
 Yeni işlere sıradaki boş numarayı ver. Tamamlanan görevleri yeniden numaralandırma.

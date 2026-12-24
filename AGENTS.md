@@ -261,6 +261,12 @@ Bu talimat [LGS-Ogrenci-takip-](https://github.com/nurikara077/LGS-Ogrenci-takip
 
 - 2 · [106](docs/aktarim-kaynagi-106.md) staging salt okunur incelemesi tamamlandı. Yedi aktarımda bir PDF nesnesi eşleşti, altı tür belirsiz. Sırada 107 önerisi yeni kayıtlarda açık kaynak türü.
 
+## Adım kaydı · 24 Aralık 2026 · 107
+
+- 1 · 28a48a7 ve staging hedefi doğrulandı. Yedi aktarımın altısı nesnesiz. Ortak yazıcı, önizleme ve kademe yolları incelendi. Sırada geriye uyumlu kaynak kaydı var.
+
+- 2 · [107](docs/aktarim-turu-107.md) SQL uygulandı. 79 ilgili test, TypeScript ve bellek içi SQL provası geçti. Yedi eski aktarım korundu. Sırada staging dağıtım kontrolü ve 108 önerisi kurtarma karşılaştırması.
+
 ## İş sırası
 
 1. **Canlıya geçiş sonrası kontroller** — Yönetici, öğretmen ve öğrenci girişi, kademe geçişi, kayıtların görünümü, iki kademeye yetkili yönetici ve sınıfsız öğrenciler.

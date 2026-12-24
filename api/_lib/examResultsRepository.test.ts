@@ -638,6 +638,7 @@ describe('exam result access and bulk PDF imports', () => {
       })).digest('hex'),
       p_rows: [
         {
+          import_source: {kind: 'PDF', sha256: createHash('sha256').update('%PDF-staging-fixture').digest('hex')},
           student_label: '1001 Ayşe Yılmaz',
           student_number: '1001',
           student_id: 'student-1',
@@ -1108,6 +1109,7 @@ describe('exam result access and bulk PDF imports', () => {
       p_preview_token_expires_at: expect.any(String),
       p_rows: expect.arrayContaining([
         expect.objectContaining({
+          import_source: {kind: 'EXCEL'},
           student_label: '1001 Ayşe Yılmaz · 8-A',
           student_number: '1001',
           student_id: 'student-1',
@@ -1716,6 +1718,7 @@ describe('exam result PDF preview (read-only)', () => {
     expect(rpc).toHaveBeenCalledExactlyOnceWith('create_exam_result_import_once', expect.objectContaining({
       p_title: title,
       p_exam_date: examDate,
+      p_rows: expect.arrayContaining([expect.objectContaining({import_source: {kind: 'PDF', sha256: fixtureDigest}})]),
     }));
   });
 

@@ -6,6 +6,8 @@
 
 [106](docs/aktarim-kaynagi-106.md) · Staging’de yedi ortaokul aktarımından birinin PDF nesnesiyle bağlantısı var. Altısının türü belirsiz.
 
+[107](docs/aktarim-turu-107.md) · Yeni aktarımlar için staging SQL uygulandı. Yedi eski aktarım değişmedi. Sunucu ve YKS tarayıcı özetleri ayrı tutuluyor.
+
 **Son doğrulanmış canlı uygulama yayını** · 22 Aralık 2026 · [066 ve 067 yayın raporu](docs/yayin-066-067.md)
 
 | Ortam | Yayın kaynağı | Son doğrulama |

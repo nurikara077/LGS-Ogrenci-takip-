@@ -35,6 +35,19 @@ describe('school exam preview endpoints',()=>{
   rpc.mockResolvedValueOnce({data:{educationLevel:H,requestId,createdCount:0,replayed:false},error:null});
   expect((await call('admin-school-yks-create',create)).status).toHaveBeenCalledWith(502);
  });
+ it('107 keeps device source on the receipt and rejects invalid file metadata',async()=>{
+  actor.mockResolvedValue({...session,role:'ADMIN'});
+  rpc.mockResolvedValue({data:{educationLevel:H,requestId,createdCount:1,replayed:false},error:null});
+  for(const fileSource of [{kind:'EXCEL'},{kind:'PDF',sha256:'a'.repeat(64)},{kind:'CSV'}]){
+   const p={...create,fileSource};
+   expect((await call('admin-school-yks-create',p)).status).toHaveBeenCalledWith(200);
+   expect(rpc).toHaveBeenLastCalledWith('education_admin_yks_create',{o:session.organizationId,a:session.id,p});
+  }
+  for(const fileSource of [{kind:'PDF'},{kind:'PDF',sha256:'bad'},{kind:'EXCEL',sha256:'a'.repeat(64)},{kind:'OTHER'}]){
+   expect((await call('admin-school-yks-create',{...create,fileSource})).status).toHaveBeenCalledWith(400);
+  }
+  expect(rpc).toHaveBeenCalledTimes(3);
+ });
  it('fails closed on revoked grants or mismatched student responses',async()=>{
   rpc.mockResolvedValueOnce({data:null,error:{code:'42501',message:'secret'}});const denied=await call('teacher-school-exam-preview',{studentId:'s1'});expect(denied.status).toHaveBeenCalledWith(403);expect(JSON.stringify(denied.json.mock.calls)).not.toContain('secret');
   rpc.mockResolvedValueOnce({data:{...snapshot,studentId:'other'},error:null});expect((await call('teacher-school-exam-preview',{studentId:'s1'})).status).toHaveBeenCalledWith(502);

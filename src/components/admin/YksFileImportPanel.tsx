@@ -1,7 +1,7 @@
 import React,{useEffect,useRef,useState} from 'react';
 import {readYksWorkbook,YKS_MAX_FILE_BYTES,suggestYksHeader,suggestYksMapping,parseYksMappedRows,readYksPdfPages,yksColumns,validYksMapping,type YksImportSheet,type YksColumnMapping} from '../../utils/yksFileImport';
 import {extractExamPdfPagesInBrowser} from '../../utils/examPdfClient';
-import type {YksType,ExamStudent,YksRow} from '../../utils/teacherSchoolExams';
+import type {YksType,ExamStudent,YksRow,YksFileSource} from '../../utils/teacherSchoolExams';
 const field='block w-full rounded-lg border border-slate-300 bg-white p-2 text-sm';
 const btn='rounded-lg border border-blue-800 px-4 py-2 text-blue-900 text-sm font-semibold disabled:opacity-50';
 function letter(i:number){let s='';for(let n=i+1;n>0;n=Math.floor((n-1)/26))s=String.fromCharCode(65+(n-1)%26)+s;return s;}
@@ -14,19 +14,20 @@ async function downloadTemplate(type:YksType){
  const data=await workbook.xlsx.writeBuffer(),url=URL.createObjectURL(new Blob([data as unknown as BlobPart],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));
  const a=document.createElement('a');a.href=url;a.download='Tarhan360-'+type+'-sonuc-sablonu.xlsx';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
-type Props={key?:string;type:YksType;students:ExamStudent[];locked:boolean;onReadingChange:(v:boolean)=>void;onInvalidate:()=>void;onPreview:(rows:YksRow[])=>void};
+type Props={key?:string;type:YksType;students:ExamStudent[];locked:boolean;onReadingChange:(v:boolean)=>void;onInvalidate:()=>void;onPreview:(rows:YksRow[],source:YksFileSource)=>void};
 export function YksFileImportPanel({type,students,locked,onReadingChange,onInvalidate,onPreview}:Props){
  const [sheets,setSheets]=useState<YksImportSheet[]>([]),[selected,setSelected]=useState(0),[header,setHeader]=useState(0),[start,setStart]=useState(1),[end,setEnd]=useState(1);
  const [mapping,setMapping]=useState<YksColumnMapping>({}),[kind,setKind]=useState<'XLSX'|'PDF'|null>(null),[fileName,setFileName]=useState(''),[error,setError]=useState(''),[reading,setReading]=useState(false);
  const [scan,setScan]=useState(false),[reviewed,setReviewed]=useState(false),[status,setStatus]=useState('');
  const epoch=useRef(0);
+ const [source,setSource]=useState<YksFileSource|null>(null);
  useEffect(()=>()=>{epoch.current++;},[]);
  const invalidate=()=>{setError('');onInvalidate();};
  const configure=(sheet:YksImportSheet,format:'XLSX'|'PDF')=>{
   const h=format==='PDF'?0:suggestYksHeader(sheet,type);setHeader(h);setStart(h+1);setEnd(sheet.rows.length-1);setMapping(suggestYksMapping(sheet.rows[h]??[],type));
  };
  const load=async(file:File|undefined)=>{
-  if(!file)return;const ticket=++epoch.current;setReviewed(false);setStatus('');invalidate();setSheets([]);setFileName('');setKind(null);setReading(true);onReadingChange(true);
+  if(!file)return;const ticket=++epoch.current;setReviewed(false);setStatus('');invalidate();setSheets([]);setFileName('');setKind(null);setSource(null);setReading(true);onReadingChange(true);
   try{
    if(!file.size||file.size>YKS_MAX_FILE_BYTES)throw Error('Dosya boyutu 1 bayt–5 MB arasında olmalıdır.');
    const bytes=await file.arrayBuffer();if(bytes.byteLength!==file.size||bytes.byteLength>YKS_MAX_FILE_BYTES)throw Error('Dosya boyutu doğrulanamadı.');
@@ -34,11 +35,16 @@ export function YksFileImportPanel({type,students,locked,onReadingChange,onInval
    if(!format)throw Error('XLSX veya PDF dosyası seçin.');
    if(format==='PDF'&&new TextDecoder().decode(bytes.slice(0,5))!=='%PDF-')throw Error('Geçerli PDF dosyası seçin.');
    if(scan&&format!=='PDF')throw Error('Tarama modu yalnızca PDF dosyaları içindir.');
+   // Compute before PDF parsing can transfer the ArrayBuffer to a worker.
+   const fileSource:YksFileSource=format==='PDF'
+     ? {kind:'PDF',sha256:Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),b=>b.toString(16).padStart(2,'0')).join('')}
+     : {kind:'EXCEL'};
+   if(epoch.current!==ticket)return;
    const result=format==='XLSX'?await readYksWorkbook(bytes):[readYksPdfPages(scan?
      await (await import('../../utils/yksScan')).readLocalScan(bytes,x=>{if(ticket===epoch.current)setStatus(x);},()=>ticket!==epoch.current):
      await extractExamPdfPagesInBrowser(bytes,{maxPages:20,maxItemsPerPage:8000}),type)];
    if(epoch.current!==ticket)return;
-   setSelected(0);setKind(format);setFileName(file.name);setSheets(result);configure(result[0],format);
+   setSelected(0);setSource(fileSource);setKind(format);setFileName(file.name);setSheets(result);configure(result[0],format);
   }catch(e){if(epoch.current===ticket)setError(e instanceof Error&&e.message?e.message:'Dosya okunamadı.');}
   finally{if(epoch.current===ticket){setReading(false);onReadingChange(false);}}
  };
@@ -46,7 +52,7 @@ export function YksFileImportPanel({type,students,locked,onReadingChange,onInval
  const busy=locked||reading;
  const setHeaderRow=(h:number)=>{if(!sheet)return;invalidate();setHeader(h);setStart(h+1);setMapping(suggestYksMapping(sheet.rows[h]??[],type));};
  const preview=()=>{
-  invalidate();try{if(!sheet)throw Error('Dosya seçin.');const rows=parseYksMappedRows(sheet,header,end,mapping,type,students,start);onPreview(rows);}
+  invalidate();try{if(!sheet||!source)throw Error('Dosya seçin.');const rows=parseYksMappedRows(sheet,header,end,mapping,type,students,start);onPreview(rows,source);}
   catch(e){setError(e instanceof Error?e.message:'Dosya doğrulanamadı.');}
  };
  return <div className="space-y-3 rounded-lg border border-slate-200 bg-slate-50 p-3">
