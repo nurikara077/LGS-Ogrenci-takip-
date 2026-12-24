@@ -4,7 +4,7 @@ Son değerlendirme 24 Aralık 2026. Bir konuyu kapatırken tarihi, ortamı, kan�
 
 | Konu | Son gözlem | Kapanış ölçütü | Görev |
 | --- | --- | --- | --- |
-| 058 yayın kabulü · Açık | [090](docs/yayin-kabul-090.md) · 086 bulguları testte kapandı. | Güncel yedek, bağımsız kopya, ayrı anahtar, yalıtılmış geri yükleme ve hedef farkı provası doğrulanmalı. Yayın ayrıca onaylanmalı. | 058, 090 |
+| 058 yayın kabulü · Açık | [090](docs/yayin-kabul-090.md) · 086 bulguları testte kapandı. [093](docs/sql-gecis-plani-093.md) ile SQL planı hazırlandı. | Güncel yedek, bağımsız kopya, ayrı anahtar, yalıtılmış geri yükleme ve hedef farkı provası doğrulanmalı. Yayın ayrıca onaylanmalı. | 058, 090 |
 | Eski parola testleri · Kapandı | [087](docs/parola-testleri-087.md) · Üç senaryo geçti. | Güncel kademe akışı, tekrar yanıtı ve eski yolun kapalı olduğu doğrulandı. | 058, 086, 087 |
 | Yerel geçiş uyumu · Kapandı | [088](docs/gecis-uyumu-088.md) · İki şemada ileri ve geri dönüş geçti. | 074 için şemaya uygun çıktı kullan. Hedef yedeğiyle prova yayın öncesinde yapılacak. | 058, 074, 086, 088 |
 | Staging RLS · Kapandı | [089](docs/rls-089.md) · Üç özel tabloda RLS açık. | Yeni kurulumda portal kontrolünü çalıştır. | 058, 064, 086, 089 |

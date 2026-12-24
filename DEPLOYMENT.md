@@ -22,6 +22,10 @@
 3. Uygulama değiştiyse test adresinde `/api/health` ve `/api/db-health` yanıtlarını ve etkilenen akışı kontrol et. Gerekli kullanıcı kabulünü doğrula. Test veritabanını canlı verilerle doldurma.
 4. [Tamamlanma raporunu](AGENTS.md) gönder. Test başarısı kendi başına canlı yayın onayı sağlamaz.
 
+### Beş SQL geçişinin sırası
+
+[093 planını](docs/sql-gecis-plani-093.md) kullan. 057 ve 066–067 birleşik kayıtlarını uzlaştır. Yalnız eksikleri provaya al. 089 eşdeğer koruma varsa atlanır. Yeni uygulama çağrıları başlamadan önce gerekli işlevleri ve izinleri doğrula.
+
 ### 074 için şema seçimi
 
 [088 denetimini](docs/gecis-uyumu-088.md) kullanın. 074 uygulanmışsa tekrarlamayın. Gerekiyorsa ileri ve geri dönüş SQL’ini doğrulanmış işlev şemasıyla üretin. Birleşik kurulumda ham 074 dosyasını doğrudan çalıştırmayın. Yedek ve yayın onayı koşulları geçerlidir.

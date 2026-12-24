@@ -191,6 +191,11 @@ Bu talimat [LGS-Ogrenci-takip-](https://github.com/nurikara077/LGS-Ogrenci-takip
 
 - 3 · Kullanıcı yedek almadan devam etmek istedi. 092 doğrulaması ertelendi. 093 önerisi staging dosyalarıyla çevrimdışı SQL planı. Yayın izni yok.
 
+## Adım kaydı · 24 Aralık 2026 · 093
+
+- 1 · Staging 4cc2ca5 ve kayıtlı b2dd083 sürümü arasında beş geçiş dosyası belirlendi. Uygulama çağrıları ve ters işlem koşulları incelendi.
+- 2 · [093](docs/sql-gecis-plani-093.md) çevrimdışı planı tamamlandı. 089 koşullu. Uzak SQL ve canlı erişimi yok. 094 önerisi eski ortak parola için kullanıcı destek planı.
+
 ## İş sırası
 
 1. **Canlıya geçiş sonrası kontroller** — Yönetici, öğretmen ve öğrenci girişi, kademe geçişi, kayıtların görünümü, iki kademeye yetkili yönetici ve sınıfsız öğrenciler.

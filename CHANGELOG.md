@@ -2,6 +2,10 @@
 
 Yeni kayıtları en üste ekle. Tarihi, görev numarasını, ortamı, kullanıcıya etkisini, doğrulamayı ve varsa bilinen commit bağlantısını yaz. Dağıtımı ayrıca doğruladıysan yayın durumunu kaydet.
 
+## 24 Aralık 2026 – 093 · [SQL geçiş ve geri dönüş planı](docs/sql-gecis-plani-093.md)
+
+Staging 4cc2ca5 üzerinde beş geçişin bağımlılıkları ve geri dönüş sınırları incelendi. 089 için önce mevcut korumayı kontrol et. Yalnızca belgeler değişti. Uygulama ve veritabanı değişmedi.
+
 ## 24 Aralık 2026 – 092 · [Çevrimdışı doğrulama hazırlığı](docs/cevrimdisi-kontrol-092.md)
 
 Staging’de yalnızca kontrol yönergesi ve proje hafızası güncellendi. Windows ortamına erişilemediği için gerçek paket sınanmadı. Yeni yedek alınmadan devam edilmesi istendi. Doğrulama ertelendi. Uygulama ve veritabanı değişmedi.

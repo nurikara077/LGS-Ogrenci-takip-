@@ -176,4 +176,6 @@ Aşağıdaki maddeler mevcut işlevlerde eksik kontrolü içindir. Önce geçerl
 
 - [ ] **092** · 24 Aralık 2026 · [Çevrimdışı ZIP ve kurtarma kontrolü](docs/cevrimdisi-kontrol-092.md). Ertelendi. Yeni yedek alınmadı. Özet ve fark dahil kurtarma doğrulanmadı.
 
+- [x] **093** · 24 Aralık 2026 · [Beş SQL geçişi](docs/sql-gecis-plani-093.md) için uygulama ve geri dönüş sırası hazırlandı. Hedef doğrulaması açık.
+
 Yeni işlere sıradaki boş numarayı ver. Tamamlanan görevleri yeniden numaralandırma.

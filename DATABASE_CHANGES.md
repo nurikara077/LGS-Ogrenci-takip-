@@ -2,6 +2,10 @@
 
 Test ve canlı Supabase projelerini ayrı izle. Her kayıt için tarih, ortam, geçiş adı, ilgili dosya, uygulama sonucu, veri kontrolü ve geri dönüş koşullarını yaz. Hazırlanmış SQL ile uygulanmış işlemi ayır. Gizli değerleri ve satır içeriklerini kaydetme.
 
+## 24 Aralık 2026 – 093 · Çevrimdışı plan
+
+[074 → 080 → 081 → 082 → koşullu 089](docs/sql-gecis-plani-093.md) sırası ve ters işlem koşulları hazırlandı. Hedef geçmişi ve tanımları onaylı incelemede doğrulanmalı. Staging üzerinde geçişleri tekrarlama. Bu görevde SQL yürütülmedi, kayıt değişmedi.
+
 ## 24 Aralık 2026 – 089 · [Özel tablo güvenliği](docs/rls-089.md)
 
 Staging’de [20261224182526_enable_private_portal_rls](supabase/migrations/20261224182526_enable_private_portal_rls.sql) uygulandı. Üç tablo önce ve sonra boştu. Doğrudan izin eklenmedi. Dolu tablo ve geri dönüş kontrolleri yalıtılmış ortamda geçti. Kalıcı geri dönüş koşulları görev raporunda. Canlı işlem yok.
