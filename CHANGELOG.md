@@ -2,6 +2,10 @@
 
 Yeni kayıtları en üste ekle. Tarihi, görev numarasını, ortamı, kullanıcıya etkisini, doğrulamayı ve varsa bilinen commit bağlantısını yaz. Dağıtımı ayrıca doğruladıysan yayın durumunu kaydet.
 
+## 24 Aralık 2026 – 058 · [Kod ve paket taraması](docs/kod-taramasi-058.md)
+
+Staging 5bf3138 incelendi. İstemci derlendi. Ek TypeScript kontrolünde 94 tanı devam ediyor. Öğrenci kartlarının telefon düzeni CSS üzerinden doğrulandı. Görsel kontrol açık. Uygulama ve veriler değişmedi.
+
 ## 24 Aralık 2026 – 082 · [Öğrenci ilerlemesi](docs/ogrenci-ilerleme-082.md)
 
 Staging için haftalık ve genel onay oranları ayrıldı. 278 hedefli test geçti. On profilin sayıları doğrulandı. [c104d80](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/c104d8042584942243da6b54a0f4d00b389e500b) sabit test adresinde doğrulandı. Sağlık ve veritabanı istekleri 200 döndü. Chrome’da 375 ve 1440 piksel genişlikte sentetik yanıtlarla ortaokulda haftalık %25 ve genel %40, lisede boş hafta ve genel %40 görüntülendi. Yatay taşma görülmedi. Dört senaryoda da 081 kaynak araması geçti. GitHub Actions çalışması görülmedi.

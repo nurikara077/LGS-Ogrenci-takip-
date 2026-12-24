@@ -21,8 +21,8 @@
 
 1. [26 dal silindi](dal-temizligi-058.md). [#88, #90, #91 ve #103 kapatıldı](pr-son-kontrol-058.md). [#73 de kapatıldı](pr-73-kapanis-058.md). GitHub’da 49 dal kaldı. 47 çalışma dalını koru. İlk listeyi yeniden silme işlemi için kullanma. Yerel Git yedeği başka bir bilgisayarda bulunmayabilir.
 2. [068](dal-incelemesi-068.md) kapsamındaki altı dalın [son karşılaştırması](alti-dal-son-kontrol-058.md) geçti. [081](ogrenci-kaynak-arama-081.md) ile kaynak arama ve ders filtresi testte tamamlandı. [082](ogrenci-ilerleme-082.md) ilerleme göstergelerini ayırdı. İki dal için mobil düzen, önizleme arşivi ve isteğe bağlı Excel test girdisi kararlarını kaydet. Güvenlik geçmişini koru. Diğer dallarda yeni bir silme onayı yok.
-3. [058 envanterini](temizlik-058.md) güncel kodda yeniden tara. Önceki beş aday QuickSwitchModal, StudentOverdueTasksView, ClassAnalytics, educationDatabaseClient ve supabaseUsersRepository. Son ikisinin tanılama ve kurtarma işlevini kontrol et. 078 ile preAuthQuickMenu artık açılışta kullanılıyor. Eski sınıflandırmaya dayanarak kaldırma.
-4. motion, autoprefixer ve @google/genai kullanımlarını ve Vite’ın iki listede tanımlanmasını yeniden incele. Önceki ek TypeScript taramasındaki 94 tanıyı yeniden ölç. Onaylı grupları ayrı ayrı temiz kurulum, test, derleme ve ilgili ekranlarla doğrula. 070 genel SQL örneğindeki sınıf aktarımı ve öğretmen etkinleştirme kontrollerini ayrı izle. Paket boyutu uyarısını da raporla.
+3. [Güncel tarama](kod-taramasi-058.md) tamamlandı. Öğrenci menüleri telefonda tek sütun. 083 önerisi için 375, 768 ve 1440 px görsel doğrulama kaldı. Önizlemeleri ve sabit Excel girdisini şimdilik koru.
+4. Beş dosya ve üç paket için kaldırma onayı yok. İki sunucu yardımcısını ve preAuthQuickMenu dosyasını koru. Vite sunucuda kullanılıyor. Ek TypeScript kontrolünde 94 tanı ve istemci derlemesinde boyut uyarısı sürdü. Onaylı grupları ayrı ayrı temiz kurulum, test, derleme ve ilgili ekranlarla doğrula. 070 genel SQL örneğindeki sınıf aktarımı ve öğretmen etkinleştirme kontrollerini ayrı izle.
 
 ## Son kabul ve olası yayın
 
