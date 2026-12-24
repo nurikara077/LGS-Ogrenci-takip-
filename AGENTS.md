@@ -249,6 +249,12 @@ Bu talimat [LGS-Ogrenci-takip-](https://github.com/nurikara077/LGS-Ogrenci-takip
 
 - 2 · [104](docs/kurtarma-kapsami-104.md) sekiz sentetik örnekle tamamlandı. Tek dosya sınırı ve Excel kaynak belirsizliği doğrulandı. 105 önerisi çevrimdışı çoklu dosya denetimi.
 
+## Adım kaydı · 24 Aralık 2026 · 105
+
+- 1 · d8f7ce9 doğrulandı. 065 aracı ve iki kademe kayıt akışı incelendi. Sırada aynı araçta dosya ve kayıt karşılaştırması var.
+
+- 2 · [105](docs/kurtarma-dogrulama-105.md) mevcut araçta tamamlandı. 18 hedefli test geçti. Gerçek yedek ve uzak erişim yok. Sırada 106 önerisi aktarım türü kanıtı.
+
 ## İş sırası
 
 1. **Canlıya geçiş sonrası kontroller** — Yönetici, öğretmen ve öğrenci girişi, kademe geçişi, kayıtların görünümü, iki kademeye yetkili yönetici ve sınıfsız öğrenciler.

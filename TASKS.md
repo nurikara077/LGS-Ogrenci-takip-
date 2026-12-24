@@ -200,4 +200,6 @@ Aşağıdaki maddeler mevcut işlevlerde eksik kontrolü içindir. Önce geçerl
 
 - [x] **104** · 24 Aralık 2026 · [104](docs/kurtarma-kapsami-104.md) kurtarma kapsamı çevrimdışı incelendi. Çoklu dosya denetimi açık.
 
+- [x] **105** · 24 Aralık 2026 · [105](docs/kurtarma-dogrulama-105.md) mevcut kurtarma aracında çoklu PDF, envanter ve aktarım bağlantıları. 18 test geçti.
+
 Yeni işlere sıradaki boş numarayı ver. Tamamlanan görevleri yeniden numaralandırma.

@@ -24,7 +24,7 @@
 
 ### Dosya kurtarma kabulü
 
-[104](docs/kurtarma-kapsami-104.md) uyarınca tek PDF başarısıyla tüm dosyaları doğrulanmış sayma. Kaynak listesi, paket ve veritabanı bağlantılarını karşılaştır. Excel de pdf_path üretir. pdf_sha256 ham dosya özeti değildir. Belirsiz bağlantıları çözmeden tam kabul verme.
+[104](docs/kurtarma-kapsami-104.md) uyarınca tek PDF başarısıyla tüm dosyaları doğrulanmış sayma. Kaynak listesi, paket ve veritabanı bağlantılarını karşılaştır. Excel de pdf_path üretir. pdf_sha256 ham dosya özeti değildir. Belirsiz bağlantıları çözmeden tam kabul verme. [105](docs/kurtarma-dogrulama-105.md) için bağımsız kaynak listesi ve aktarım türü kanıtı gerekir. LIMITED sonucunu yayın kanıtı sayma.
 
 ### SQL adaylarının sırası
 
