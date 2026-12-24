@@ -178,4 +178,6 @@ Aşağıdaki maddeler mevcut işlevlerde eksik kontrolü içindir. Önce geçerl
 
 - [x] **093** · 24 Aralık 2026 · [Beş SQL geçişi](docs/sql-gecis-plani-093.md) için uygulama ve geri dönüş sırası hazırlandı. Hedef doğrulaması açık.
 
+- [x] **094** · 24 Aralık 2026 · [Yönetici erişimi ve parola teslim planı](docs/yonetici-erisim-094.md) hazırlandı. Gerçek hesaplara işlem yapılmadı.
+
 Yeni işlere sıradaki boş numarayı ver. Tamamlanan görevleri yeniden numaralandırma.

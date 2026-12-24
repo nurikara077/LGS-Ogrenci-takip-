@@ -30,6 +30,10 @@
 
 [088 denetimini](docs/gecis-uyumu-088.md) kullanın. 074 uygulanmışsa tekrarlamayın. Gerekiyorsa ileri ve geri dönüş SQL’ini doğrulanmış işlev şemasıyla üretin. Birleşik kurulumda ham 074 dosyasını doğrudan çalıştırmayın. Yedek ve yayın onayı koşulları geçerlidir.
 
+### Yönetici erişimi ve parola teslimi
+
+[094 planına](docs/yonetici-erisim-094.md) göre yetkili yönetici erişimini ve güvenli teslim kanalını yayın öncesinde doğrula. Eski ortak parolayı yönetici dahil hiçbir rol kullanamaz. Yeni sürümde kurum toplamını ve yeniden giriş teyidini ayrı izle.
+
 ## 3. Onaylı canlı yayın
 
 1. Kullanıcının bu sürüm için açık onayını, değişiklik kapsamını, önceki çalışan dağıtımı ve geri dönüş seçeneklerini doğrula. Yedek ve geri yükleme durumunu doğru kaydet. Yedek belirsizse veri kaybı riskini kullanıcıya bildir. Doğrulanmamış bir geri yüklemeyi doğrulanmış olarak işaretleme.

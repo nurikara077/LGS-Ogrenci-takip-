@@ -196,6 +196,11 @@ Bu talimat [LGS-Ogrenci-takip-](https://github.com/nurikara077/LGS-Ogrenci-takip
 - 1 · Staging 4cc2ca5 ve kayıtlı b2dd083 sürümü arasında beş geçiş dosyası belirlendi. Uygulama çağrıları ve ters işlem koşulları incelendi.
 - 2 · [093](docs/sql-gecis-plani-093.md) çevrimdışı planı tamamlandı. 089 koşullu. Uzak SQL ve canlı erişimi yok. 094 önerisi eski ortak parola için kullanıcı destek planı.
 
+## Adım kaydı · 24 Aralık 2026 · 094
+
+- 1 · Staging bc81d8a üzerinde yönetici giriş ve değişim koşulları, sayaç, sıfırlama kapsamı ve tek gösterim incelendi. 087 sonrası uygulama ve tarayıcı senaryoları aynı.
+- 2 · [094](docs/yonetici-erisim-094.md) planı hazır. Gerçek hesap, SQL, canlı erişimi ve ileti gönderimi yok. 095 önerisi yayın karar listesini güncellemek.
+
 ## İş sırası
 
 1. **Canlıya geçiş sonrası kontroller** — Yönetici, öğretmen ve öğrenci girişi, kademe geçişi, kayıtların görünümü, iki kademeye yetkili yönetici ve sınıfsız öğrenciler.

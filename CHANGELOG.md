@@ -2,6 +2,10 @@
 
 Yeni kayıtları en üste ekle. Tarihi, görev numarasını, ortamı, kullanıcıya etkisini, doğrulamayı ve varsa bilinen commit bağlantısını yaz. Dağıtımı ayrıca doğruladıysan yayın durumunu kaydet.
 
+## 24 Aralık 2026 – 094 · [Yönetici erişimi ve parola teslimi](docs/yonetici-erisim-094.md)
+
+Staging bc81d8a için iki kademe yönetici erişimi, kullanıcı duyuru taslağı, tekil kurtarma ve yeniden giriş teyidi planlandı. Kod ve hesaplar değişmedi. Duyuru gönderilmedi. Mevcut kanıtlar kullanıldı.
+
 ## 24 Aralık 2026 – 093 · [SQL geçiş ve geri dönüş planı](docs/sql-gecis-plani-093.md)
 
 Staging 4cc2ca5 üzerinde beş geçişin bağımlılıkları ve geri dönüş sınırları incelendi. 089 için önce mevcut korumayı kontrol et. Yalnızca belgeler değişti. Uygulama ve veritabanı değişmedi.
