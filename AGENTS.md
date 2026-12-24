@@ -177,6 +177,11 @@ Bu talimat [LGS-Ogrenci-takip-](https://github.com/nurikara077/LGS-Ogrenci-takip
 - 1 · Staging c648385 ile test dağıtımı eşleşti. 086–089 kanıtları ve son yayın kaydından itibaren beş SQL adayı incelendi.
 - 2 · [090](docs/yayin-kabul-090.md) tamamlandı. 058 açık. Test ve SQL tekrarı yok. Canlıya bağlanılmadı. 091 önerisi kurtarma hazırlığı.
 
+## Adım kaydı · 24 Aralık 2026 · 091
+
+- 1 · Staging 2270c2b üzerinde 041, 056, 065 ve 066–067 öncesi kurtarma kanıtları, dosya erişimi ve yerel araçların kapsamı incelendi.
+- 2 · [091](docs/kurtarma-hazirligi-091.md) değerlendirmesi tamamlandı. Paket ve ayrı anahtar bu ortamda doğrulanamadı. Canlı erişimi yok. 092 önerisi çevrimdışı paket kontrolü.
+
 ## İş sırası
 
 1. **Canlıya geçiş sonrası kontroller** — Yönetici, öğretmen ve öğrenci girişi, kademe geçişi, kayıtların görünümü, iki kademeye yetkili yönetici ve sınıfsız öğrenciler.

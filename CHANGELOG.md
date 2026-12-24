@@ -2,6 +2,10 @@
 
 Yeni kayıtları en üste ekle. Tarihi, görev numarasını, ortamı, kullanıcıya etkisini, doğrulamayı ve varsa bilinen commit bağlantısını yaz. Dağıtımı ayrıca doğruladıysan yayın durumunu kaydet.
 
+## 24 Aralık 2026 – 091 · [Kurtarma hazırlığı](docs/kurtarma-hazirligi-091.md)
+
+Staging 2270c2b üzerinde tarihsel yedek sonuçları ile araçların kapsamı karşılaştırıldı. Son paket ve anahtara bu ortamdan erişilemedi. Yalnızca belgeler güncellendi. Uygulama, veritabanı ve canlı ortam değişmedi.
+
 ## 24 Aralık 2026 – 090 · [Yayın öncesi değerlendirme](docs/yayin-kabul-090.md)
 
 Staging c648385 test adresiyle eşleşti. 086 bulguları 087–089 kanıtlarıyla kapatıldı. Kurtarma ve geçiş hazırlığı açık. Yalnızca belgeler güncellendi. Uygulama, veri ve canlı ortam değişmedi.
