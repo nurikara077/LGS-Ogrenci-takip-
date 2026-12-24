@@ -22,6 +22,10 @@
 3. Uygulama değiştiyse test adresinde `/api/health` ve `/api/db-health` yanıtlarını ve etkilenen akışı kontrol et. Gerekli kullanıcı kabulünü doğrula. Test veritabanını canlı verilerle doldurma.
 4. [Tamamlanma raporunu](AGENTS.md) gönder. Test başarısı kendi başına canlı yayın onayı sağlamaz.
 
+### 074 için şema seçimi
+
+[088 denetimini](docs/gecis-uyumu-088.md) kullanın. 074 uygulanmışsa tekrarlamayın. Gerekiyorsa ileri ve geri dönüş SQL’ini doğrulanmış işlev şemasıyla üretin. Birleşik kurulumda ham 074 dosyasını doğrudan çalıştırmayın. Yedek ve yayın onayı koşulları geçerlidir.
+
 ## 3. Onaylı canlı yayın
 
 1. Kullanıcının bu sürüm için açık onayını, değişiklik kapsamını, önceki çalışan dağıtımı ve geri dönüş seçeneklerini doğrula. Yedek ve geri yükleme durumunu doğru kaydet. Yedek belirsizse veri kaybı riskini kullanıcıya bildir. Doğrulanmamış bir geri yüklemeyi doğrulanmış olarak işaretleme.

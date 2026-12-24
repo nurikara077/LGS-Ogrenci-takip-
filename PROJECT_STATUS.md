@@ -1,6 +1,6 @@
 # Tarhan360 – Proje durumu
 
-**24 Aralık 2026** · [087](docs/parola-testleri-087.md) tamamlandı. Yayın kabulü açık. [058 devir notu](docs/oturum-devri-058.md) güncellendi. Her adımda AGENTS.md güncellenir.
+**24 Aralık 2026** · [088](docs/gecis-uyumu-088.md) tamamlandı. Yayın kabulü açık. [058 devir notu](docs/oturum-devri-058.md) güncellendi. Her adımda AGENTS.md güncellenir.
 
 **Son doğrulanmış canlı uygulama yayını** · 22 Aralık 2026 · [066 ve 067 yayın raporu](docs/yayin-066-067.md)
 
@@ -171,7 +171,7 @@ Bu tablo son doğrulama anını gösterir. Belge commitleri dalın son kimliğin
 
 **078 · 23 Aralık 2026** · [Test kabulü](docs/hesap-dizini-078.md) geçti. Staging 8653541 eski listeyi açılışta temizliyor ve dizin isteğini reddediyor. Canlıya yayın yapılmadı.
 
-**Sıradaki görev 058** · [#73 kapatıldı](docs/pr-73-kapanis-058.md). [Altı dal incelendi](docs/alti-dal-son-kontrol-058.md). Kaynak araması [081](docs/ogrenci-kaynak-arama-081.md) ile tamamlandı. [082](docs/ogrenci-ilerleme-082.md) ile ilerleme göstergeleri ayrıldı. [Kod ve paket taraması](docs/kod-taramasi-058.md) tamamlandı. [083](docs/ogrenci-kartlari-083.md) tamamlandı. [084](docs/arsiv-excel-084.md) ile önizlemeler yerel olarak arşivlendi. Sabit Excel girdileri korundu. [085](docs/temizlik-085.md) testte doğrulandı. [087](docs/parola-testleri-087.md) ile üç eski test güncellendi ve geçti. 074 uyumu ve RLS farkı açık. Silme ve yayın ayrıca onaylanmalı.
+**Sıradaki görev 058** · [#73 kapatıldı](docs/pr-73-kapanis-058.md). [Altı dal incelendi](docs/alti-dal-son-kontrol-058.md). Kaynak araması [081](docs/ogrenci-kaynak-arama-081.md) ile tamamlandı. [082](docs/ogrenci-ilerleme-082.md) ile ilerleme göstergeleri ayrıldı. [Kod ve paket taraması](docs/kod-taramasi-058.md) tamamlandı. [083](docs/ogrenci-kartlari-083.md) tamamlandı. [084](docs/arsiv-excel-084.md) ile önizlemeler yerel olarak arşivlendi. Sabit Excel girdileri korundu. [085](docs/temizlik-085.md) testte doğrulandı. [087](docs/parola-testleri-087.md) ile üç eski test güncellendi ve geçti. [088](docs/gecis-uyumu-088.md) ile 074 uyumu yalıtılmış provada doğrulandı. RLS farkı açık. Silme ve yayın ayrıca onaylanmalı.
 
 **Yayın planı · 22 Aralık 2026** · 051 ve 052 tamamlandı. [054–058](TASKS.md) kapsamında eski dalların incelenmesi, son kabul, güncel yedek ve geçiş provası, onaylı yayın ve temizlik planlandı. 054–057 tamamlandı, 058 bekliyor.
 

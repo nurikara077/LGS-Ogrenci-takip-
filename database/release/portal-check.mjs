@@ -2,10 +2,10 @@ import assert from 'node:assert/strict';
 import {PGlite} from '@electric-sql/pglite';
 import {execFileSync} from 'node:child_process';
 import {readFileSync} from 'node:fs';
-const db=new PGlite();
+const db=new PGlite('memory://');
 const read=p=>readFileSync(p,'utf8');
 const run=s=>db.exec(s);
-async function checkHomeworkAccess(){
+async function checkHomeworkAccess(direct){
  const audit=read('../reconcile/permissions-050.sql');
  const {rows}=await db.query(audit);
  const calls=rows.filter(r=>r.check_name==='homework_service');
@@ -30,6 +30,32 @@ async function checkHomeworkAccess(){
    'dueDate',current_date,'targetQuestions',12,'targetMinutes',NULL))`);
  assert.equal(created.id,id);
  assert.equal((await rpc(`preview(${args})`)).taskCount,1);
+ if(direct){
+   // Exercise the scope-dependent TEST_TARGET path without changing the task.
+   await run(`RESET ROLE; SAVEPOINT target_074;
+     INSERT INTO public.task_tests(organization_id,education_level,task_id,student_id,resource_id,
+       resource_test_id,snapshot,question_count,sort_order,origin)
+     VALUES('org','MIDDLE_SCHOOL','${id}','p','book',gen_random_uuid(),'{}',10,1,'ASSIGNED')`);
+   const eligible=async actor=>(await db.query(`SELECT education_private.portal_homework_can_approve(
+     'org',$1,'MIDDLE_SCHOOL',jsonb_populate_record(t,'{"task_type":"TEST_TARGET"}')) AS ok
+     FROM public.tasks t WHERE id=$2`,[actor,id])).rows[0].ok;
+   assert.equal(await eligible('t'),true);
+   assert.equal(await eligible('s'),false);
+   await run('ROLLBACK TO target_074; SET LOCAL ROLE service_role; SAVEPOINT actor_074');
+   await assert.rejects(rpc(`approval('org','s','MIDDLE_SCHOOL','${id}','PENDING',true)`),{code:'42501'});
+   await run('ROLLBACK TO actor_074');
+   assert.equal((await rpc(`approval(${args},'${id}','PENDING',true)`)).verificationStatus,'VERIFIED');
+   assert.equal((await rpc(`approval(${args},'${id}','VERIFIED',false)`)).verificationStatus,'PENDING');
+   const prior=`create(${args},jsonb_build_object('requestId','00000000-0000-4000-8000-000000000074',
+     'studentId','p','teacherId','tp','subjectId','sub','taskType','FREE_TASK','title','Prior',
+     'taskDate',current_date,'dueDate',current_date,'priorWork',true))`;
+   assert.equal((await rpc(prior)).replayed,false);
+   assert.equal((await rpc(prior)).replayed,true);
+ }else if(direct===false){
+   await run('SAVEPOINT before_074');
+   await assert.rejects(rpc(`approval(${args},'${id}','PENDING',true)`),{code:'PT409'});
+   await run('ROLLBACK TO before_074');
+ }
  await run(`RESET ROLE; UPDATE tasks SET is_completed=true,status='COMPLETED',student_completed_at=now()
    WHERE id='${id}'; SET LOCAL ROLE service_role; SAVEPOINT actor_check`);
  await assert.rejects(rpc(`approval('org','s','MIDDLE_SCHOOL','${id}','PENDING',true)`),{code:'42501'});
@@ -38,7 +64,7 @@ async function checkHomeworkAccess(){
  await run('ROLLBACK');
  console.log('PASS homework permissions, creation, preview, student denial and approval');
 }
-try{
+async function checkPortal(){
  const fixture=read('../lgs-phase1/tests/fixture.sql');
  const tables=read('../../docs/schema-recovery/production/tables.sql').split('\n').filter(l=>l.startsWith('CREATE TABLE')).join('\n');
  await run(`CREATE SCHEMA extensions;
@@ -70,6 +96,10 @@ try{
  await run(portal.replace(/COMMIT;\s*$/, 'ROLLBACK;'));
  assert.equal((await db.query("select to_regclass('public.auth_sessions') v")).rows[0].v,null);
  await run(portal);
+ if(process.argv.includes('--check-074')){
+   const {check074}=await import('./check-074.mjs');
+   return check074(db,checkHomeworkAccess);
+ }
  await checkHomeworkAccess();
  const value=async q=>(await db.query('select '+q+' as v')).rows[0].v;
  assert.equal(await value("(select count(*) from pg_proc where pronamespace='public'::regnamespace and proname like 'education_%' and (has_function_privilege('anon',oid,'execute') or has_function_privilege('authenticated',oid,'execute')))"),0);
@@ -129,5 +159,6 @@ try{
    examDate:payload.examDate,studentId:'ph',requestId:payload.requestId});
  console.log('PASS audit constraint, tenant checks, rollback, replay');
  console.log('PASS combined rollback, install, access restrictions, school profiles, YDT creation, replay and isolation');
-}catch(e){console.log(e.message,e.where?.slice(0,200),e.query?.slice(Math.max(0,e.position-90),+e.position+100));process.exitCode=1}
+}
+try{await checkPortal()}catch(e){console.log(e.message,e.where?.slice(0,200),e.query?.slice(Math.max(0,e.position-90),+e.position+100));process.exitCode=1}
 finally{await db.close()}

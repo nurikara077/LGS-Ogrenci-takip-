@@ -5,7 +5,7 @@ Son değerlendirme 24 Aralık 2026. Bir konuyu kapatırken tarihi, ortamı, kan�
 | Konu | Son gözlem | Kapanış ölçütü | Görev |
 | --- | --- | --- | --- |
 | Eski parola testleri · Kapandı | [087](docs/parola-testleri-087.md) · Üç senaryo geçti. | Güncel kademe akışı, tekrar yanıtı ve eski yolun kapalı olduğu doğrulandı. | 058, 086, 087 |
-| Yerel geçiş uyumu | [086](docs/son-kabul-086.md) · 074 kapsam işlevinin şeması kurulum örneğinde farklı. | Hedefle eşdeğer kopyada geçiş ve geri dönüşü doğrula. | 058, 074, 086 |
+| Yerel geçiş uyumu · Kapandı | [088](docs/gecis-uyumu-088.md) · İki şemada ileri ve geri dönüş geçti. | 074 için şemaya uygun çıktı kullan. Hedef yedeğiyle prova yayın öncesinde yapılacak. | 058, 074, 086, 088 |
 | Staging RLS | [086](docs/son-kabul-086.md) · Üç özel tabloda RLS kapalı. İstemci şema erişimi yok. | 064 ile farkı incele ve kararı kaydet. | 058, 064, 086 |
 | #73 · Oturum yenileme testte giderildi | 24 Aralık 2026 · [080](docs/oturum-yenileme-080.md) · c2e663d ile üç rolde eski çerez reddedildi. | [PR #73 kapatıldı](docs/pr-73-kapanis-058.md). Canlıya uygulanmadı. | 058 / 080 |
 | #73 · Eski ortak parola testte engellendi | [079](docs/eski-parola-079.md) · Doğrudan ret, kurum toplamı ve kurtarma doğrulandı. | İki kademeye yetkili yönetici toplamı istek üzerine görür. Gerçek hesap sayısı ölçülmedi. | 058, 079 |
