@@ -86,6 +86,8 @@ Bu talimat [LGS-Ogrenci-takip-](https://github.com/nurikara077/LGS-Ogrenci-takip
 
 - 5 · Test projesinde altı SQL senaryosu geri alındı. Örnek hesap kalmadı. [080 raporu](docs/oturum-yenileme-080.md) hazır. Sırada staging sürüm kontrolü var.
 
+- 6 · [080](docs/oturum-yenileme-080.md) tamamlandı. Sabit test adresi c2e663d sürümünde doğrulandı. Sağlık 200, iki oturumsuz işlem 401. Sırada 058 kapsamında #73 kabul değerlendirmesi var.
+
 ## İş sırası
 
 1. **Canlıya geçiş sonrası kontroller** — Yönetici, öğretmen ve öğrenci girişi, kademe geçişi, kayıtların görünümü, iki kademeye yetkili yönetici ve sınıfsız öğrenciler.

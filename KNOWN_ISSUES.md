@@ -1,10 +1,10 @@
 # Tarhan360 – Bilinen sorunlar ve doğrulama bekleyen konular
 
-Son değerlendirme 23 Aralık 2026. Bir konuyu kapatırken tarihi, ortamı, kanıtı ve ilgili sürümü ekle. İnceleme bekleyen bir uyarıyı doğrulanmış hata olarak raporlama.
+Son değerlendirme 24 Aralık 2026. Bir konuyu kapatırken tarihi, ortamı, kanıtı ve ilgili sürümü ekle. İnceleme bekleyen bir uyarıyı doğrulanmış hata olarak raporlama.
 
 | Konu | Son gözlem | Kapanış ölçütü | Görev |
 | --- | --- | --- | --- |
-| #73 · Oturum yenileme açık | [079 sonrası kontrol](docs/pr-73-kabul-079-sonrasi.md) · Kullanıcının kendi parola değişiminden sonra önceki oturum kimliği dört senaryoda geçerli kaldı. | Önceki çerez reddedilmeli, yeni çerez oturum tercihini korumalı. | 058, 079 |
+| #73 · Oturum yenileme testte giderildi | 24 Aralık 2026 · [080](docs/oturum-yenileme-080.md) · c2e663d ile üç rolde eski çerez reddedildi. | PR kabulünü ayrıca değerlendir. Canlıya uygulanmadı. | 058 / 080 |
 | #73 · Eski ortak parola testte engellendi | [079](docs/eski-parola-079.md) · Doğrudan ret, kurum toplamı ve kurtarma doğrulandı. | İki kademeye yetkili yönetici toplamı istek üzerine görür. Gerçek hesap sayısı ölçülmedi. #73 açık. | 058, 079 |
 | #73 · Sıfırlama testte doğrulandı | [058](docs/parola-teslimi-058.md) · Yalnızca ilk başarılı yanıtta gösterim. | Başarılı yanıt alınamadıysa yeni bir sıfırlama gerekir. #73 taslağı açık. | 058, 073, 076–078 |
 | Giriş öncesi dizin · Staging’de giderildi | [078](docs/hesap-dizini-078.md) · HTTP 403 ve üç rolde temizlik doğrulandı. | Tarayıcı temizliği yeni sürüm açıldığında gerçekleşir. Canlı yayın ayrı onay gerektirir. #73 açık. | 058, 077, 078 |

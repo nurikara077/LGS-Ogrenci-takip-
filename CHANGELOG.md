@@ -4,7 +4,7 @@ Yeni kayıtları en üste ekle. Tarihi, görev numarasını, ortamı, kullanıc�
 
 ## 24 Aralık 2026 – 080 · [Parola ve oturum](docs/oturum-yenileme-080.md)
 
-Staging için parola değişiminde oturum kimliği yenilendi. Tercih korundu. 350 test ve altı SQL senaryosu geçti. Canlıya uygulanmadı.
+Staging için parola değişiminde oturum kimliği yenilendi. Tercih korundu. 350 test ve altı SQL senaryosu geçti. [c2e663d](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/c2e663d39106222a3d3d8e7a846f6314c402dc18) sabit test adresinde READY olarak doğrulandı. Sağlık ve veritabanı 200, oturumsuz geri yükleme ve parola değişimi 401 döndü. Çerez verilmedi. GitHub Actions kaydı görülmedi. #73 açık. Canlıya uygulanmadı.
 
 ## 24 Aralık 2026 – 058 · 079 sonrası PR #73 kontrolü
 
