@@ -4,6 +4,10 @@
 
 [066–067 yayın kaydındaki](yayin-066-067.md) b2dd083 ile inceleme sürümü arasındaki yerel geçiş dizini farkı beş dosya. Beşi de [staging geçmişinde](../DATABASE_CHANGES.md) kayıtlı. Test ortamında tekrar çalıştırma. Hedefin bugünkü durumu sorgulanmadı. [092](cevrimdisi-kontrol-092.md) ertelendi. Yeni yedek alınmadı.
 
+## [103](yayin-karari-103.md) güncellemesi
+
+096 gözlemi sürerse education_private çağrısını ve iki yardımcının ayrı izinlerini koru. 074 öncesinde güncel up ile 101 dahildir. Korumasız 074 için doğrulanmış protect kullan. Korumalı eşdeğeri atla. Staging’e özgü 102 dosyasını ve ham 074 dosyasını çalıştırma. 080–082 yalnız eksikse adaydır. 089 eşdeğerse atla. Yeni yazmaları durdurup uygulama kuyruğu ve kilit bekleyenler dahil açık istekleri bitirmeden başlama.
+
 ## Hedefe erişim onayından sonra karar
 
 1. Hedef proje, önceki çalışan dağıtım, aday sürüm ve geçiş geçmişini kaydet. [057](yayin-057.md) ve 066–067 birleşik kayıtlardır. Ayrı dosya numarasının eksikliği işlem gerekçesi değildir. Toplu geçiş çalıştırma.
@@ -33,12 +37,12 @@
 
 ## Kalıcı işlem sonrası geri dönüş
 
-Önce etkilenen yazmaları durdur ve devam eden istekleri bitir. [099 koruması](geri-donus-korumasi-099.md) ile toplu geri dönüşte güncel 074 down bloğunu diğer kaldırmalardan önce aynı işlem içinde çalıştır. P7099 halinde işlemin tamamını geri al. [098 bulgusu](birlikte-gecis-098.md) nedeniyle DIRECT_074 kararları korunana kadar 074 geri dönüşünü beklet. Eski onay iptali önceki durum bilgisini silebilir. Yeni kayıtları koru. Uyumlu ve onaylı önceki uygulamaya dön veya bağlantılı çağrıları durdur. Eski uygulama ortak parola ya da eski oturum davranışını yeniden açacaksa o sürüme otomatik dönme. **Yalnız bu yayında değişen nesneleri** ele al. İşlev geri kaldırma gerekmiyorsa uyumlu eklemeleri koru. Geçiş geçmişini silme.
+Önce etkilenen yazmaları durdur ve devam eden istekleri bitir. [099 koruması](geri-donus-korumasi-099.md) ile toplu geri dönüşte güncel 074 down bloğunu diğer kaldırmalardan önce aynı işlem içinde çalıştır. Yeni READ COMMITTED işleminde kilit alınamazsa, tüm kararlar görülemezse, P7101 veya P7099 halinde işlemin tamamını geri al. Yazmaları kapalı tut. Yalnız protect uygulanmışsa 074 down kullanma. [098 bulgusu](birlikte-gecis-098.md) nedeniyle DIRECT_074 kararları korunana kadar 074 geri dönüşünü beklet. Eski onay iptali önceki durum bilgisini silebilir. Yeni kayıtları koru. Uyumlu ve onaylı önceki uygulamaya dön veya bağlantılı çağrıları durdur. Eski uygulama ortak parola ya da eski oturum davranışını yeniden açacaksa o sürüme otomatik dönme. **Yalnız bu yayında değişen nesneleri** ele al. İşlev geri kaldırma gerekmiyorsa uyumlu eklemeleri koru. Geçiş geçmişini silme.
 
 | Ters inceleme sırası | Güvenli işlem |
 | --- | --- |
 | 089 | RLS’yi koru. Önceden açık tablolara dokunma. Sorunda önce okuyucunun sahibini ve yetkilerini incele. Koruma azaltmak ayrı karar ve onay gerektirir. |
-| 074 | DIRECT_074 işareti varsa dur. [Ters kaynağı](staging-migrations/rollback-074.sql) hedefin önceki üç tanımıyla karşılaştır. Eşleşirse güncel üreticinin down yönünü ileri geçişteki aynı şemayla kullan. Kayıt silme. |
+| 074 | DIRECT_074 işareti varsa dur. [Ters kaynağı](staging-migrations/rollback-074.sql) hedefin önceki üç tanımıyla karşılaştır. Geçmiş çalışmayı reddeden 101 farkı beklenir. Başka fark yoksa güncel üreticinin down yönünü ileri geçişteki aynı şemayla kullan. Kayıt silme. |
 | 082 | Çağıran kalmadığı doğrulanır ve kaldırma onaylanırsa önce public.education_student_progress_snapshot, sonra education_private.student_progress_snapshot. İmza (text,text,public.education_level). |
 | 081 | Aynı koşullarla önce public.education_student_book_search, sonra education_private.student_book_search. İmza (text,text,public.education_level,text,text,integer). |
 | 080 | Aynı koşullarla yalnız public.education_portal_session_rotate_password(text,uuid,text,text,uuid). Değişen parolaları geri yazma, iptal edilmiş oturumları canlandırma. |

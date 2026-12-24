@@ -2,6 +2,8 @@
 
 24 Aralık 2026 · **Karar: Yayını beklet.** Staging’de 086 bulguları kapandı. Güncel kurtarma, hedef SQL uyumu ve yönetici erişiminin uygulamalı doğrulaması açık. Bu sürüm için yayın onayı verilmedi. 095 değerlendirmesi tamamlandı, 058 yayın kabulü açık.
 
+> Tarihsel karar. 096–102 sonrasında [güncel yayın kararı ve açık koşullar](yayin-karari-103.md) geçerlidir.
+
 ## İncelenen sürüm
 
 GitHub [staging 2a817ec](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/2a817ecd152b14e64b52f5d36ab804488a861eac) ile [sabit test adresinin](https://lgs-ogrenci-takip-staging.vercel.app) READY dağıtımı dpl_BAZwQ77cKt2xcuQ12vqJFSmPmTAV eşleşti. 089 sonrasındaki 13 dosya farkının tamamı belgeydi. Uygulama ve paketler 085 sürümü adf25d0 ile aynı. Sonraki belge kaydı dal kimliğini değiştirir.

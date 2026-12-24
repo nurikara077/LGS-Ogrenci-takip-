@@ -2,6 +2,10 @@
 
 Yeni kayıtları en üste ekle. Tarihi, görev numarasını, ortamı, kullanıcıya etkisini, doğrulamayı ve varsa bilinen commit bağlantısını yaz. Dağıtımı ayrıca doğruladıysan yayın durumunu kaydet.
 
+## 24 Aralık 2026 – [103](docs/yayin-karari-103.md) · Yayın değerlendirmesi
+
+097–102 kanıtlarıyla yayın ve geri dönüş sırası güncellendi. 092 ertelenmiş durumda. 058 açık. Canlıya erişilmedi.
+
 ## 24 Aralık 2026 – [102](docs/staging-koruma-102.md) · Staging 101 koruması
 
 Staging’de bekleyen onay ve geçmiş çalışma isteklerine 101 koruması uygulandı. Altı tablonun içerikleri ve işlev izinleri aynı kaldı. Canlıya erişilmedi.

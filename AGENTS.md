@@ -237,6 +237,12 @@ Bu talimat [LGS-Ogrenci-takip-](https://github.com/nurikara077/LGS-Ogrenci-takip
 
 - 2 · [102](docs/staging-koruma-102.md) staging’de uygulandı. İki gövde, dört işlevin yetkileri, altı tablonun içeriği ve iki erişim reddi doğrulandı. Sıradaki öneri 103 yayın planını güncellemek.
 
+## Adım kaydı · 24 Aralık 2026 · 103
+
+- 1 · Staging 16a10dd doğrulandı. 095–102 kanıtları ve 092 ertelemesi incelendi. Sırada yayın sırası, durdurma koşulları ve açık kararlar var.
+
+- 2 · [103](docs/yayin-karari-103.md) ile 093 ve yayın prosedürü güncellendi. 058 açık, 092 ertelendi. Yalnız belge ve Git denetimi. 104 önerisi çevrimdışı kurtarma kapsamı.
+
 ## İş sırası
 
 1. **Canlıya geçiş sonrası kontroller** — Yönetici, öğretmen ve öğrenci girişi, kademe geçişi, kayıtların görünümü, iki kademeye yetkili yönetici ve sınıfsız öğrenciler.

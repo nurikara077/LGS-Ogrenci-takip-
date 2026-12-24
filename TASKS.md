@@ -196,4 +196,6 @@ Aşağıdaki maddeler mevcut işlevlerde eksik kontrolü içindir. Önce geçerl
 
 - [x] **102** · 24 Aralık 2026 · [102](docs/staging-koruma-102.md) staging’de 101 etkinleştirildi. Veri ve yetki karşılaştırmaları geçti.
 
+- [x] **103** · 24 Aralık 2026 · [103](docs/yayin-karari-103.md) ile 097–102 yayın planına işlendi. Yayın bekliyor.
+
 Yeni işlere sıradaki boş numarayı ver. Tamamlanan görevleri yeniden numaralandırma.

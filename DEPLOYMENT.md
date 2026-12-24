@@ -22,7 +22,9 @@
 3. Uygulama değiştiyse test adresinde `/api/health` ve `/api/db-health` yanıtlarını ve etkilenen akışı kontrol et. Gerekli kullanıcı kabulünü doğrula. Test veritabanını canlı verilerle doldurma.
 4. [Tamamlanma raporunu](AGENTS.md) gönder. Test başarısı kendi başına canlı yayın onayı sağlamaz.
 
-### Beş SQL geçişinin sırası
+### SQL adaylarının sırası
+
+[103](docs/yayin-karari-103.md) kararındaki kurtarma, erişim, hedef provası ve yayın onayı koşullarını doğrula. Yeni yazmaları engelle. Uygulama kuyruğu ve veritabanındaki bekleyen işlemler boşalmadan başlama. Korumalı 074 → 080 → 081 → 082 → koşullu 089 sırasını yalnız gereken adımlara uygula.
 
 [093 planını](docs/sql-gecis-plani-093.md) kullan. 057 ve 066–067 birleşik kayıtlarını uzlaştır. Yalnız eksikleri provaya al. 089 eşdeğer koruma varsa atlanır. Yeni uygulama çağrıları başlamadan önce gerekli işlevleri ve izinleri doğrula.
 
@@ -40,7 +42,7 @@
 
 1. Kullanıcının bu sürüm için açık onayını, değişiklik kapsamını, önceki çalışan dağıtımı ve geri dönüş seçeneklerini doğrula. Yedek ve geri yükleme durumunu doğru kaydet. Yedek belirsizse veri kaybı riskini kullanıcıya bildir. Doğrulanmamış bir geri yüklemeyi doğrulanmış olarak işaretleme.
 2. `main` güncellemesi otomatik yayın başlatabilir. Şema bağımlılığı varsa önceden dağıtım sırasını, yazma trafiğini ve alan adı geçişini planla. Önceki dağıtım kimliğini sakla.
-3. Onaylı uygulama sürümünü `main` dalına taşı. Yalnızca gerekli, doğrulanmış SQL farkını doğru projede planlanan sırayla uygula. Kayıt karşılaştırması veya yetki doğrulaması başarısız olursa yayını durdur.
+3. Önce onaylı SQL farkını doğru projede planlanan sırayla uygula. Kayıt, işlev veya yetki doğrulaması başarısız olursa dur. Kontroller geçince onaylı uygulama sürümünü `main` dalına taşı.
 4. Hazır dağıtımın tam commit kimliğini, üretim hedefini ve hizmet bağlantısını doğrula. Alan adının doğru dağıtıma gittiğini kontrol et. Geçici yayın ayarlarını geri yükle.
 5. Ana sayfa, sağlık yanıtları, oturum davranışı ve değişen özellikleri doğrula. Gerçek hesapla yapılmayan kontrolleri açıkça bildir. [Proje durumunu](PROJECT_STATUS.md), [değişiklik geçmişini](CHANGELOG.md) ve ilgili diğer dosyaları güncelleyip yayın raporu ver.
 
@@ -48,7 +50,7 @@
 
 **[100 bulgusu](docs/kilit-provasi-100.md)** · Yeni öğretmen yazmalarını engelle ve kilit bekleyenler dahil başlamış işlemlerin bitmesini doğrula. Geçiş boyunca engeli koru. Bu sağlanamıyorsa dönüşü başlatma. Tablo kilidi tek başına yeterli değil.
 
-[099 koruması](docs/geri-donus-korumasi-099.md) için güncel 074 down çıktısını kullan. Yazmaları durdur. Toplu dönüşte 074 kontrolünü diğer kaldırmalardan önce aynı işlemde çalıştır. P7099 durumunda geri al, işaretleri koru ve eski yazma yolunu açma.
+[099 koruması](docs/geri-donus-korumasi-099.md) için güncel 074 down çıktısını kullan. Yazmaları durdur. Toplu dönüşte 074 kontrolünü diğer kaldırmalardan önce aynı işlemde çalıştır. Kilit hatası, eksik görünürlük, P7101 veya P7099 durumunda işlemin tamamını geri al, işaretleri koru ve eski yazma yolunu açma.
 
 - İşlem henüz tamamlanmadıysa geri al ve hedefin durumunu doğrula. Bağlantı kesilirse geçiş geçmişini kontrol etmeden aynı SQL'i yeniden çalıştırma.
 - Şema değişikliği tamamlandıysa önceki uygulamanın veri ve yetki uyumluluğunu kontrol et. Uyumluysa onaylı geri dönüş planını uygula. Yeni kayıtları kaybettirecek otomatik silme veya sıfırlama yapma.

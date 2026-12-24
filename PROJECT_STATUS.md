@@ -1,6 +1,6 @@
 # Tarhan360 – Proje durumu
 
-**24 Aralık 2026** · [102](docs/staging-koruma-102.md) ile 101 staging veritabanında etkin. Kayıt ve yetki kontrolleri geçti. [095](docs/yayin-karari-095.md) yayın kararı bekliyor.
+**24 Aralık 2026** · [103](docs/yayin-karari-103.md) · Yayın bekliyor. 101 yalnız staging’de etkin. Güncel kurtarma, hedef provası, yönetici erişimi ve yayın onayı açık. 092 ertelendi.
 
 **Son doğrulanmış canlı uygulama yayını** · 22 Aralık 2026 · [066 ve 067 yayın raporu](docs/yayin-066-067.md)
 

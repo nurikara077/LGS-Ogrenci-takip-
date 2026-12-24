@@ -2,6 +2,10 @@
 
 Test ve canlı Supabase projelerini ayrı izle. Her kayıt için tarih, ortam, geçiş adı, ilgili dosya, uygulama sonucu, veri kontrolü ve geri dönüş koşullarını yaz. Hazırlanmış SQL ile uygulanmış işlemi ayır. Gizli değerleri ve satır içeriklerini kaydetme.
 
+## 24 Aralık 2026 – [103](docs/yayin-karari-103.md) · Yayın değerlendirmesi
+
+Yalnız plan güncellendi. 096 gözlemi sürüyorsa korumalı 074, 080, 081 ve 082 adaydır. 089 eşdeğerse atlanır. 102 staging’e özgüdür. SQL uygulanmadı.
+
 ## 24 Aralık 2026 – [102](docs/staging-koruma-102.md) · Staging 101 koruması
 
 lgs-takip-staging üzerinde [20261224191237](supabase/migrations/20261224191237_protect_pending_homework_writers.sql) uygulandı. İki yazıcı güncellendi. Altı tablo ve dört işlevin yetkileri korundu. Geri dönüş koşulları görev raporunda.
