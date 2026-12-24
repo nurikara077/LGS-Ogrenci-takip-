@@ -150,3 +150,13 @@ describe('advanced homework package endpoints',()=>{
   expect((await call('teacher-school-package-approve',approval)).status).toHaveBeenCalledWith(502);
  });
 });
+
+it('074 sends prior work through the scoped teacher RPC and validates the response id',async()=>{
+  const prior={...input,priorWork:true,dueDate:input.taskDate,resourceId:'book',startPage:1,endPage:5};
+  rpc.mockResolvedValue({data:{educationLevel:H,id:'task-prior-'+input.requestId,replayed:false},error:null});
+  const res=await call('teacher-school-homework-create',prior);
+  expect(res.status).toHaveBeenCalledWith(200);
+  expect(rpc).toHaveBeenCalledExactlyOnceWith('education_teacher_homework_create',{
+    p_org:session.organizationId,p_actor:session.id,p_level:H,p_input:prior,
+  });
+});

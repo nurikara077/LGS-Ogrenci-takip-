@@ -1,6 +1,6 @@
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 import {issueSession, sessionUserId} from '../../api/_lib/session';
-import {hashPbkdf2Password, verifyPbkdf2Password} from '../../api/_lib/authCrypto';
+import {hashPbkdf2Password, issueInitialCredential, verifyPbkdf2Password} from '../../api/_lib/authCrypto';
 import {SupabaseAuthRepositoryError} from '../../api/_lib/supabaseAuthRepository.js';
 import {SupabaseActorAuthenticationError} from '../../api/_lib/supabaseActor.js';
 
@@ -164,6 +164,7 @@ beforeEach(() => {
     isActive: true,
   });
   createSupabaseStudent.mockResolvedValue({
+    initialPassword: issueInitialCredential().initialPassword,
     user: {
       id: 'user-student-1',
       email: 'new.student@tarhankoleji.k12.tr',
@@ -206,7 +207,7 @@ afterEach(() => {
 });
 
 describe('/api/auth Supabase user writes', () => {
-  it('routes create-student through the authenticated server flow and excludes credentials from the response', async () => {
+  it('routes create-student through the authenticated server flow and keeps the initial password separate from the profile', async () => {
     const fetchMock = vi.fn();
     vi.stubGlobal('fetch', fetchMock);
 
@@ -242,6 +243,7 @@ describe('/api/auth Supabase user writes', () => {
       success: true,
       user: {id: 'user-student-1', mustChangePassword: true},
       studentProfile: {id: 'sp-student-1', userId: 'user-student-1'},
+      initialPassword: expect.stringMatching(/^[A-Za-z0-9_-]{24}$/),
     });
     expect(JSON.stringify(result.body)).not.toMatch(/password_?hash|pbkdf2/i);
     expect(fetchMock).not.toHaveBeenCalled();
@@ -284,6 +286,9 @@ describe('/api/auth Supabase user writes', () => {
     expect(result.statusCode).toBe(200);
     expect(listAuthUsersByOrganization).toHaveBeenCalledWith('org-server');
     expect(createAuthUserWithCredential).toHaveBeenCalledOnce();
+    const issued = (result.body as {initialPassword: string}).initialPassword;
+    expect(verifyPbkdf2Password(issued, createAuthUserWithCredential.mock.calls[0][1])).toBe(true);
+    expect(result.body).not.toHaveProperty('user.initialPassword');
     expect(createAuthUserWithCredential).toHaveBeenCalledWith(expect.objectContaining({
       id: 'student-1',
       organizationId: 'org-server',
@@ -358,6 +363,22 @@ describe('/api/auth Supabase user writes', () => {
     );
   });
 
+  it('issues independent credentials and never returns one for an existing teacher', async () => {
+    const first = issueInitialCredential();
+    const second = issueInitialCredential();
+    expect(first.initialPassword === second.initialPassword).toBe(false);
+    expect(verifyPbkdf2Password(first.initialPassword, second.passwordHash)).toBe(false);
+    findAuthUserById.mockResolvedValue({...adminUser(), organizationId: 'kurum-1'});
+    findAuthUserByEmail.mockResolvedValue({
+      id: 'teacher-1', displayName: 'Teacher', email: 'teacher@example.test',
+      organizationId: 'kurum-1', role: 'TEACHER', isActive: true,
+    });
+    const result = await authenticatedRequest({action: 'create-user', role: 'TEACHER', fullName: 'Teacher'});
+    expect(result.body).toMatchObject({created: false, recovery: true});
+    expect(result.body).not.toHaveProperty('initialPassword');
+    expect(createAuthUserWithCredential).not.toHaveBeenCalled();
+  });
+
   it('changes only the authenticated user password and clears must_change_password', async () => {
     const fetchMock = vi.fn();
     vi.stubGlobal('fetch', fetchMock);
@@ -409,8 +430,17 @@ describe('/api/auth Supabase user writes', () => {
     const cookie = initialLogin.cookie?.split(';')[0];
     expect(cookie).toBeTruthy();
 
+    const originalHash = storedCredential.passwordHash;
+    for (const currentPassword of [undefined, '', 'incorrect']) {
+      const denied = await requestWithSessionCookie({action:'change-password', currentPassword, newPassword}, cookie!);
+      expect(denied.statusCode).toBe(401);
+      expect(storedCredential).toMatchObject({passwordHash:originalHash, mustChangePassword:true});
+      expect(updateForcedChangeAuthCredentialByUserId).not.toHaveBeenCalled();
+      expect(updateAuthCredentialByUserId).not.toHaveBeenCalled();
+    }
     const changed = await requestWithSessionCookie({
       action: 'change-password',
+      currentPassword: temporaryPassword,
       newPassword,
     }, cookie!);
 
@@ -419,6 +449,7 @@ describe('/api/auth Supabase user writes', () => {
     expect(updateForcedChangeAuthCredentialByUserId).toHaveBeenCalledWith(
       teacher.id,
       expect.stringMatching(/^pbkdf2\$120000\$/),
+      originalHash,
     );
     expect(verifyPbkdf2Password(temporaryPassword, storedCredential.passwordHash)).toBe(false);
     expect(verifyPbkdf2Password(newPassword, storedCredential.passwordHash)).toBe(true);
@@ -428,6 +459,41 @@ describe('/api/auth Supabase user writes', () => {
     const newLogin = await login({email: teacher.email, password: newPassword});
     expect(newLogin.statusCode).toBe(200);
     expect(newLogin.body).toMatchObject({user: {id: teacher.id, mustChangePassword: false}});
+  });
+
+  it.each(['ADMIN','TEACHER','STUDENT'])('disables the retired password even for a matching %s account',async role=>{
+    const password='12345';
+    const user=adminUser({role});
+    const passwordHash=hashPbkdf2Password(password);
+    findAuthUserByEmail.mockResolvedValue(user);
+    findAuthCredentialByUserId.mockResolvedValue({userId:user.id,passwordHash,mustChangePassword:false});
+    vi.stubEnv('ADMIN_PASSWORD_HASH',passwordHash);
+    const denied=await login({email:user.email,password,rememberMe:true});
+    expect(denied.statusCode).toBe(401);
+    expect(denied.cookie).toBeUndefined();
+    expect(denied.body).toEqual({success:false,error:'Geçersiz e-posta adresi veya parola.'});
+    const change=await authenticatedRequest({action:'change-password',currentPassword:password,newPassword:crypto.randomUUID()});
+    expect(change.statusCode).toBe(401);
+    expect(updateAuthCredentialByUserId).not.toHaveBeenCalled();
+  });
+
+  it.each(['TEACHER','STUDENT'])('allows %s recovery with a unique temporary password and keeps the new password',async role=>{
+    const user=adminUser({role});
+    const issued=issueInitialCredential();
+    const credential={userId:user.id,passwordHash:issued.passwordHash,mustChangePassword:true};
+    findAuthUserByEmail.mockResolvedValue(user);
+    findAuthUserById.mockResolvedValue(user);
+    findAuthCredentialByUserId.mockResolvedValue(credential);
+    const initial=await login({email:user.email,password:issued.initialPassword});
+    expect(initial.body).toMatchObject({success:true,user:{mustChangePassword:true}});
+    const personal=crypto.randomUUID();
+    const changed=await login({action:'change-password',currentPassword:issued.initialPassword,newPassword:personal},{cookie:initial.cookie!.split(';')[0]});
+    expect(changed.statusCode).toBe(200);
+    const [,hash,previous]=updateForcedChangeAuthCredentialByUserId.mock.calls[0];
+    expect(previous===issued.passwordHash).toBe(true);
+    findAuthCredentialByUserId.mockResolvedValue({...credential,passwordHash:hash,mustChangePassword:false});
+    expect((await login({email:user.email,password:issued.initialPassword})).statusCode).toBe(401);
+    expect((await login({email:user.email,password:personal})).body).toMatchObject({success:true,user:{mustChangePassword:false}});
   });
 
   it('does not let a forced-change session keep the temporary password', async () => {
@@ -441,6 +507,7 @@ describe('/api/auth Supabase user writes', () => {
 
     const result = await authenticatedRequest({
       action: 'change-password',
+      currentPassword: '12345',
       newPassword: '12345',
     }, student.id);
 
@@ -471,8 +538,8 @@ describe('/api/auth Supabase user writes', () => {
     const cookie = await sessionCookie(teacher.id);
 
     const results = await Promise.all([
-      requestWithSessionCookie({action: 'change-password', newPassword: firstNewPassword}, cookie),
-      requestWithSessionCookie({action: 'change-password', newPassword: secondNewPassword}, cookie),
+      requestWithSessionCookie({action: 'change-password', currentPassword: temporaryPassword, newPassword: firstNewPassword}, cookie),
+      requestWithSessionCookie({action: 'change-password', currentPassword: temporaryPassword, newPassword: secondNewPassword}, cookie),
     ]);
 
     expect(results.filter((result) => result.statusCode === 200)).toHaveLength(1);
@@ -497,6 +564,7 @@ describe('/api/auth Supabase user writes', () => {
 
     const result = await authenticatedRequest({
       action: 'change-password',
+      currentPassword: 'temporary-password',
       newPassword: 'selected-new-password',
     }, teacher.id);
 
@@ -517,6 +585,7 @@ describe('/api/auth Supabase user writes', () => {
 
     const result = await authenticatedRequest({
       action: 'change-password',
+      currentPassword: 'temporary-password',
       newPassword: 'selected-new-password',
     }, teacher.id);
 
@@ -827,6 +896,28 @@ describe('/api/auth Supabase login and session restore', () => {
       expect.any(String),
       'admin-1',
     );
+  });
+
+  it.each([
+    ['ADMIN', 'INSTITUTE_ADMIN'],
+    ['TEACHER', 'TEACHER'],
+    ['STUDENT', 'STUDENT'],
+  ])('preserves %s login and remembered session without directory access', async (role, expectedRole) => {
+    const user = adminUser({role, id: role + '-test', email: role.toLowerCase() + '@example.test'});
+    const {initialPassword, passwordHash} = issueInitialCredential();
+    findAuthUserByEmail.mockResolvedValue(user);
+    findAuthUserById.mockResolvedValue(user);
+    findAuthCredentialByUserId.mockResolvedValue({userId: user.id, passwordHash, mustChangePassword: false});
+    const signedIn = await login({email: user.email, password: initialPassword, rememberMe: true});
+    expect(signedIn.statusCode).toBe(200);
+    const cookie = signedIn.cookie!.split(';')[0];
+    const denied = await login({action: 'quick-menu-directory'}, {cookie});
+    expect(denied.statusCode).toBe(403);
+    expect(denied.body).not.toHaveProperty('data');
+    expect(listAuthUsersByOrganization).not.toHaveBeenCalled();
+    const restored = await login({action: 'restore-session'}, {cookie});
+    expect(restored.body).toMatchObject({success: true, user: {id: user.id, role: expectedRole}});
+    expect((await login({action: 'logout'}, {cookie})).statusCode).toBe(200);
   });
 
   it('keeps ADMIN and TEACHER sessions isolated across logout, re-login, and session restoration', async () => {

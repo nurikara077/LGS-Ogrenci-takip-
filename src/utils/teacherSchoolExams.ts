@@ -16,7 +16,8 @@ export type ExamStudent={id:string;name:string;studentNumber:string|null;classNa
 export type ExamRoster={educationLevel:'HIGH_SCHOOL';studentCount:number;students:ExamStudent[]};
 export type YksScore={section:string;correct:number;incorrect:number};
 export type YksRow={studentId:string;expectedName:string;expectedNumber:string|null;scores:YksScore[]};
-export type YksCreate={requestId:string;examType:YksType;title:string;examDate:string;rows:YksRow[]};
+export type YksFileSource={kind:'PDF';sha256:string}|{kind:'EXCEL'|'CSV'|'TSV'|'TXT'};
+export type YksCreate={fileSource?:YksFileSource;requestId:string;examType:YksType;title:string;examDate:string;rows:YksRow[]};
 const fail=()=>{throw new Error('Invalid exam preview');};
 function rec(v:unknown):Record<string,unknown>{if(!v||typeof v!=='object'||Array.isArray(v))return fail();return v as Record<string,unknown>;}
 function str(v:unknown){if(typeof v!=='string'||!v.trim()||v.length>1000)return fail();return v;}
@@ -58,7 +59,21 @@ export function parseExamRoster(v:unknown):ExamRoster{
  return {educationLevel:'HIGH_SCHOOL',studentCount,students};
 }
 export function parseYksCreate(v:unknown):YksCreate{
- const r=rec(v);keys(r,['requestId','examType','title','examDate','rows']);
+ const r=rec(v);
+ keys(r,['requestId','examType','title','examDate','rows',...('fileSource' in r?['fileSource']:[])]);
+ let fileSource:YksFileSource|undefined;
+ if('fileSource' in r){
+  const source=rec(r.fileSource),kind=source.kind;
+  if(kind==='PDF'){
+   keys(source,['kind','sha256']);
+   if(typeof source.sha256!=='string'||!/^[0-9a-f]{64}$/.test(source.sha256))return fail();
+   fileSource={kind,sha256:source.sha256};
+  }else{
+   keys(source,['kind']);
+   if(kind!=='EXCEL'&&kind!=='CSV'&&kind!=='TSV'&&kind!=='TXT')return fail();
+   fileSource={kind};
+  }
+ }
  const requestId=str(r.requestId).toLowerCase(),type=examType(r.examType),title=str(r.title).trim(),examDate=date(r.examDate);
  if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(requestId)||title.length>120||examDate<'2000-01-01'||examDate>'2100-01-01')return fail();
  const rows=array(r.rows,100,x=>{
@@ -70,7 +85,7 @@ export function parseYksCreate(v:unknown):YksCreate{
   if(!scores.length||(type==='TYT'&&scores.length!==4)||(type==='YDT'&&scores.length!==1))return fail();
   return {studentId:str(x.studentId),expectedName:str(x.expectedName),expectedNumber:optional(x.expectedNumber),scores};
  },x=>x.studentId).sort((a,b)=>a.studentId.localeCompare(b.studentId));
- if(!rows.length)return fail();return {requestId,examType:type,title,examDate,rows};
+ if(!rows.length)return fail();return {requestId,examType:type,title,examDate,rows,...(fileSource?{fileSource}:{})};
 }
 export function parseYksCreateResult(v:unknown,p:YksCreate){const r=rec(v);if(r.educationLevel!=='HIGH_SCHOOL'||r.requestId!==p.requestId||r.createdCount!==p.rows.length||typeof r.replayed!=='boolean')return fail();return {educationLevel:'HIGH_SCHOOL' as const,requestId:p.requestId,createdCount:p.rows.length,replayed:r.replayed};}
 export function examSectionLabel(type:ExamType,section:string){return type==='LGS'?section:YKS_SECTIONS[type].find(x=>x.key===section)?.label??section;}

@@ -119,7 +119,7 @@ Aşağıdaki maddeler mevcut işlevlerde eksik kontrolü içindir. Önce geçerl
   - 22 Aralık 2026 · [056 raporu](docs/yedek-056.md) · Şifreli yedek ve dört geçişin ters provası geçti. [063 provası](docs/tekrar-korumasi-063.md) geçti. [064 izin provası](docs/izin-provasi-064.md) geçti. 065 geçti. Son kabul geçti. Kullanıcı harici kopya almadan devamı onayladı.
 - [x] **057** · 043 hedef uyumunu, izinleri ve geri dönüş hazırlığını doğrula. Açık yayın onayından sonra [yayın prosedürünü](DEPLOYMENT.md) izle. Onaylı staging sürümünü main’e aktar, gerekli veritabanı geçişlerini uygula. Vercel sürümünü, dal içeriklerini, üç paneli ve kayıt bütünlüğünü doğrula. Kalan farkları raporla.
   - 22 Aralık 2026 · [057 canlı yayın raporu](docs/yayin-057.md) · Kayıtlar korundu. Üç panelde 12 otomatik senaryo geçti.
-- [ ] **058** · 054 envanterine göre yalnızca onaylanan dalları, kullanılmayan kodu ve bağımlılıkları temizle. Kod değişikliklerini önce staging’de test et. Son dal farklarını, açık işleri ve doğrulama sonuçlarını proje hafızasına kaydet. Yeni canlı yayın için ayrıca onay al.
+- [ ] **058** · [Devir planı](docs/oturum-devri-058.md). 26 dal silindi, beş PR kapatıldı. [Yönetici sıfırlaması](docs/parola-teslimi-058.md) ve [079](docs/eski-parola-079.md) testte doğrulandı. [080 sonrası #73 kapatıldı](docs/pr-73-kapanis-058.md). [Altı dalın son kontrolü](docs/alti-dal-son-kontrol-058.md) tamamlandı. [Kod ve paket taraması](docs/kod-taramasi-058.md) tamamlandı. [083](docs/ogrenci-kartlari-083.md) görsel kontrolü geçti. [084](docs/arsiv-excel-084.md) ile iki dalın kararları kaydedildi. [085](docs/temizlik-085.md) test ortamında tamamlandı. [086](docs/son-kabul-086.md) incelemesi tamamlandı. [087](docs/parola-testleri-087.md) ile üç tarayıcı testi geçti. [088](docs/gecis-uyumu-088.md) ile 074 yerel şema farkı giderildi. [089](docs/rls-089.md) ile üç özel tablo korundu. [090](docs/yayin-kabul-090.md) ile inceleme tamamlandı. [091](docs/kurtarma-hazirligi-091.md) ile yedek hazırlığı incelendi. [095](docs/yayin-karari-095.md) kararıyla yayın bekliyor. Kurtarma, SQL provası ve yönetici erişimi açık. Canlı yayın ayrı onay gerektirir.
 
 - [x] **059** · 22 Aralık 2026 · Öğrenci paneli yönlendirme testi bileşenin yüklenmesini bekliyor. [054 kapsamındaki 107 test geçti](CHANGELOG.md).
 
@@ -136,5 +136,74 @@ Aşağıdaki maddeler mevcut işlevlerde eksik kontrolü içindir. Önce geçerl
 - [x] **066** · 22 Aralık 2026 · Sınıf ödevinde test seçimi, soru toplamı ve öğrenci bazlı tekrar kontrolü [canlıya alındı](docs/yayin-066-067.md).
 
 - [x] **067** · 22 Aralık 2026 · Sınıf ve bireysel öğrenci için kitap, konu, test ve tarih seçimi birleştirildi. İki kademede doğrulandı ve [canlıya alındı](docs/yayin-066-067.md).
+
+- [x] **068** · 23 Aralık 2026 · [Altı eski dal incelendi](docs/dal-incelemesi-068.md). 126 hedefli test geçti. Ürün kararları ve 058 temizliği açık.
+
+- [x] **069** · 23 Aralık 2026 · [Beş açık PR incelendi](docs/pr-incelemesi-069.md). 129 test geçti. 058 açık.
+
+- [x] **070** · 23 Aralık 2026 · [Yalıtılmış parola ve oturum incelemesi](docs/parola-oturum-070.md). 126 test ve hedefli SQL geçti. İki güvenlik konusu açık.
+
+- [x] **073** · 23 Aralık 2026 · [Parola güvenliği düzeltmesi ve staging kabulü](docs/parola-duzeltme-073.md). e87baf8, 139 test ve üç rolün sentetik tarayıcı kontrolü geçti. Canlıya alınmadı.
+
+- [x] **071** · 23 Aralık 2026 · [Öğretmen onayı ve geçmiş çalışma incelemesi](docs/ogretmen-onayi-071.md). Teslimli ödevde geri alma geçti. İki geliştirme açık.
+
+- [x] **074** · 23 Aralık 2026 · [Doğrudan onay ve geçmiş çalışma](docs/ogretmen-onayi-074.md) staging ortamında doğrulandı. Canlıya alınmadı.
+
+- [x] **072** · 23 Aralık 2026 · [Excel ve PDF son kabulü](docs/sinav-yukleme-072.md) 075 sonrasında geçti. 122 hedefli test, dokuz ek senaryo ve Chrome kontrolü başarılı.
+- [x] **075** · 23 Aralık 2026 · [PDF ad ve tarih düzeltmesi](docs/pdf-kayit-075.md) staging ortamında doğrulandı. 122 test geçti. Canlı değişmedi.
+- [x] **076** · 23 Aralık 2026 · [Eski hesapların oluşturulması](docs/hesap-olusturma-076.md) için dört giriş noktasında sabit parola kaldırıldı. Staging d096677 doğrulandı. Mevcut hesaplara işlem yapılmadı.
+- [x] **077** · 23 Aralık 2026 · [Dizin ve kurtarma incelemesi](docs/hesap-guvenligi-077.md) tamamlandı. Dört kurtarma senaryosu geçti. Dizin sorunu 078 ile staging’de giderildi.
+- [x] **078** · 23 Aralık 2026 · [Oturumsuz dizin kapatıldı](docs/hesap-dizini-078.md). Staging 8653541, 315 test, iki derleme ve üç rolde Chrome kontrolü geçti.
+- [x] **079** · 24 Aralık 2026 · [Ortak parola engeli, yönetici sayacı ve hesap kurtarma](docs/eski-parola-079.md) staging 0452284 üzerinde doğrulandı.
+
+- [x] **080** · 24 Aralık 2026 · [Oturum yenileme ve Beni hatırla](docs/oturum-yenileme-080.md) üç rolde doğrulandı. Staging c2e663d.
+
+- [x] **081** · [Kitap ve yayınevi araması, ders filtresi](docs/ogrenci-kaynak-arama-081.md). 24 Aralık 2026 · Staging 229868a, iki kademe doğrulandı.
+
+- [x] **082** · [Haftalık ve genel ilerleme](docs/ogrenci-ilerleme-082.md). 24 Aralık 2026 · Staging c104d80, iki kademe doğrulandı.
+- [x] **083** · [Öğrenci kartlarının görsel kontrolü](docs/ogrenci-kartlari-083.md). 24 Aralık 2026 · Dokuz görünüm incelendi. Uygulama değişmedi.
+- [x] **084** · 24 Aralık 2026 · [Önizleme arşivi ve Excel kararı](docs/arsiv-excel-084.md). Yedi dosya doğrulandı. Sabit test girdileri korundu.
+- [x] **085** · 24 Aralık 2026 · [Kod ve paket temizliği](docs/temizlik-085.md). adf25d0 testte doğrulandı. İki sunucu dosyası korundu.
+- [x] **086** · 24 Aralık 2026 · [Kabul incelemesi](docs/son-kabul-086.md) tamamlandı. Yayın kabulü 058 altında açık.
+- [x] **087** · 24 Aralık 2026 · [Parola testleri](docs/parola-testleri-087.md) güncellendi. Üç hedefli senaryo geçti.
+- [x] **088** · 24 Aralık 2026 · [074 şema uyumu](docs/gecis-uyumu-088.md) iki düzende ileri ve geri dönüşle doğrulandı. Uzak işlem yok.
+
+- [x] **089** · 24 Aralık 2026 · [Özel tablo RLS geçişi](docs/rls-089.md) staging’de uygulandı ve doğrulandı.
+
+- [x] **090** · 24 Aralık 2026 · [Yayın öncesi değerlendirme](docs/yayin-kabul-090.md) tamamlandı. 058 yayın kabulü açık.
+
+- [x] **091** · 24 Aralık 2026 · [Kurtarma hazırlığı](docs/kurtarma-hazirligi-091.md) değerlendirildi. Yeni geri yükleme yapılmadı.
+
+- [ ] **092** · 24 Aralık 2026 · [Çevrimdışı ZIP ve kurtarma kontrolü](docs/cevrimdisi-kontrol-092.md). Ertelendi. Yeni yedek alınmadı. Özet ve fark dahil kurtarma doğrulanmadı.
+
+- [x] **093** · 24 Aralık 2026 · [Beş SQL geçişi](docs/sql-gecis-plani-093.md) için uygulama ve geri dönüş sırası hazırlandı. Hedef doğrulaması açık.
+
+- [x] **094** · 24 Aralık 2026 · [Yönetici erişimi ve parola teslim planı](docs/yonetici-erisim-094.md) hazırlandı. Gerçek hesaplara işlem yapılmadı.
+
+- [x] **095** · 24 Aralık 2026 · [Nihai yayın karar listesi](docs/yayin-karari-095.md) hazırlandı. Yayın bekliyor. 058 açık, 092 ertelendi.
+
+- [x] **096** · 24 Aralık 2026 · Salt okunur inceleme sohbet içinde raporlandı. [097 bağlamı](docs/cift-sema-097.md) · 074 çift şema, 080–082 eksik, 089 mevcut.
+
+- [x] **097** · 24 Aralık 2026 · [074 çift şema desteği](docs/cift-sema-097.md) dört düzende yalıtılmış ileri ve geri geçişle doğrulandı.
+
+- [x] **098** · 24 Aralık 2026 · [Birleşik SQL provası](docs/birlikte-gecis-098.md) tamamlandı. Ters geçiş sonrası eski onay iptali riski açık.
+
+- [x] **099** · 24 Aralık 2026 · [074 dönüş koruması](docs/geri-donus-korumasi-099.md) eklendi. İşaretli kararlarla ret ve korunan karar yokken güvenli dönüş geçti.
+
+- [x] **100** · 24 Aralık 2026 · [Eşzamanlı kilit provası](docs/kilit-provasi-100.md) tamamlandı. Geri dönüşten sonra yazabilen bekleyen onay nedeniyle güvenlik kabulü açık.
+
+- [x] **101** · 24 Aralık 2026 · [Bekleyen işlemlerin korunması](docs/bekleyen-islemler-101.md) yalıtılmış ortamda doğrulandı. Staging kurulumu için 102’ye bak.
+
+- [x] **102** · 24 Aralık 2026 · [102](docs/staging-koruma-102.md) staging’de 101 etkinleştirildi. Veri ve yetki karşılaştırmaları geçti.
+
+- [x] **103** · 24 Aralık 2026 · [103](docs/yayin-karari-103.md) ile 097–102 yayın planına işlendi. Yayın bekliyor.
+
+- [x] **104** · 24 Aralık 2026 · [104](docs/kurtarma-kapsami-104.md) kurtarma kapsamı çevrimdışı incelendi. Çoklu dosya denetimi açık.
+
+- [x] **105** · 24 Aralık 2026 · [105](docs/kurtarma-dogrulama-105.md) mevcut kurtarma aracında çoklu PDF, envanter ve aktarım bağlantıları. 18 test geçti.
+
+- [x] **106** · 24 Aralık 2026 · [106](docs/aktarim-kaynagi-106.md) geçmiş aktarım kaynakları incelendi. Altı kayda otomatik tür atanmadı.
+
+- [x] **107** · 24 Aralık 2026 · [107](docs/aktarim-turu-107.md) yeni yüklemelerde kaynak türü ve PDF özeti. Eski kayıtlar korunarak staging SQL uygulandı.
 
 Yeni işlere sıradaki boş numarayı ver. Tamamlanan görevleri yeniden numaralandırma.

@@ -7,6 +7,12 @@ Bu seçenek henüz ilk geçiş yapılmamış eski LGS şeması içindir. Staging
 
 053 · Üretici, TO ifadesi sonraki satırda olan sunucu izinlerini de korur. Kurulum sonunda ödev özeti, oluşturma ve onay için üç iç ve üç dış işlev denetlenir. [Mevcut ortamların kontrolü](../../docs/yetki-incelemesi-050.md) için yalnız izinli hedefte katalog sorgusu kullanılır. Kurulum paketi mevcut izinleri onarmak amacıyla çalıştırılmaz.
 
+074 · [Şema uyumu ve geri dönüş](../../docs/gecis-uyumu-088.md) ve [çift şema](../../docs/cift-sema-097.md) için homework074.py kullanılır. Birleşik kurulum kapsam işlevini education_private içinde oluşturur. 074 bu temel paketle otomatik uygulanmaz.
+
+[098 birleşik provası](../../docs/birlikte-gecis-098.md) için bu dizinde `node portal-check.mjs --check-098` çalıştırılır. [099](../../docs/geri-donus-korumasi-099.md) ile bu denetim P7099 reddini ve işaretsiz güvenli dönüşü sınar.
+
+[100 kilit provası](../../docs/kilit-provasi-100.md) için ayrı yerel PostgreSQL ortamında `node check-100.mjs` kullanılır. [101](../../docs/bekleyen-islemler-101.md) ile bekleyen onay ve geçmiş çalışma istekleri birlikte sınanır. Mevcut 074 için protect seçeneğini incele.
+
 ## Paketi üretme
 
 Bu klasörde aynı Git sürümünden üretin. Üretici ağ bağlantısı açmaz ve SQL çalıştırmaz.

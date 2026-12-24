@@ -16,6 +16,8 @@ Bu talimat [LGS-Ogrenci-takip-](https://github.com/nurikara077/LGS-Ogrenci-takip
 
 ## Çalışma kuralları
 
+- Her çalışma adımında AGENTS.md dosyasındaki adım kaydını görev numarası, yapılan işlem, doğrulama durumu ve sıradaki işle güncelle. Ayrıntılı kanıtları ilgili görev raporuna bağla. Gizli bilgi kaydetme.
+
 - Geliştirmeleri `staging` dalında yap. İstenmedikçe yeni dal, proje veya veritabanı oluşturma. Mevcut çalışan özellikleri ve kayıtları koru.
 - Açık yayın onayı olmadan `main` dalına gönderme, canlı veritabanına yazma, canlı Vercel ayarlarını veya alan adını değiştirme. Önceki bir yayına verilen onayı yeni yayında kullanma.
 - “Canlıya dokunma” talimatı varsa yalnızca izin verilen ortamda çalış. Canlıda salt okunur kontrol ayrıca istenmişse kapsamı o kontrolle sınırla.
@@ -23,6 +25,247 @@ Bu talimat [LGS-Ogrenci-takip-](https://github.com/nurikara077/LGS-Ogrenci-takip
 - Kişisel verileri, şifreleri, erişim anahtarlarını, çerezleri, ortam dosyalarını ve veritabanı dökümlerini GitHub'a, raporlara veya sohbet mesajlarına ekleme. Giriş gerekiyorsa kullanıcı bilgilerini kendisi girsin.
 - Ücret doğuracak veya kapsam dışı kalıcı bir işlemden önce onay al. Kapsam ve risk değişmedikçe aynı onayı tekrar isteme.
 - Gereksiz kredi tüketiminden kaçın. Geçerli test sonuçlarını kullan. Değişen işlevi, doğrudan etkilenen akışları ve ilgili yetki sınırlarını kontrol et. Yalnızca belge değiştiyse dosya, bağlantı ve Git farkı kontrolleri yeterlidir.
+
+## Adım kaydı · 24 Aralık 2026 · 058 / PR #73
+
+- 1 · Staging 94db310 kontrol edildi. Kapsam aktif öğrenci ve öğretmen için yönetici parola sıfırlaması. Sırada sunucu üretimi ve tek gösterim var.
+
+- 2 · Öğrenci ve öğretmen sıfırlamalarında sunucu üretimi, istek doğrulaması ve tekrar koruması eklendi. SQL değişmedi. Sırada yönetici ekranı ve testler var.
+
+- 3 · Yönetim ekranında sıfırlama için parola girişi kaldırıldı. Başarı penceresi kapanınca geçici değer temizleniyor. Sırada hata ve tekrar testleri var.
+
+- 4 · 334 test, TypeScript, arayüz ve sunucu derlemeleri, sekiz sentetik Chrome senaryosu geçti. Sırada yalıtılmış SQL tekrarı var.
+
+- 5 · Dört PGlite senaryosunda tekrar ilk parolayı korudu. İşlemler geri alındı. Sırada yalnızca staging dağıtımının doğrulanması var.
+
+- 6 · Uygulama babc48e staging dalına gönderildi. Sabit test adresinde aynı commit READY. Sırada dağıtılan arayüzün kontrolü var.
+
+- 7 · [058 doğrulaması](docs/parola-teslimi-058.md) tamamlandı. Test sitesinde iki sağlık kontrolü ve iki sentetik Chrome akışı geçti. Gerçek hesaplar korunuyor. Sırada #73 kararı ve 058 temizliği var.
+
+- 8 · Son kapsam kontrolünde taslak #73 ucu 89f05b6 ile staging 4cc4d7b karşılaştırıldı. README ve testlerde 60 günlük geçiş ve yönetici sayacı bulundu. Sırada güncel koddaki karşılıkları var.
+
+- 9 · Giriş ve yönetici kodu karşılaştırıldı. Süreli geçiş, eski parola kullanıldığında zorunlu değişim ve yönetici sayacı staging’de tam karşılanmıyor. #73 açık tutuldu. Sırada test kanıtı ve devir notu var.
+
+- 10 · [Son kapsam kontrolü](docs/pr-73-kapsam-058.md) tamamlandı. 19 dosyada 334 test geçti. PR açık. Sıradaki karar eski ortak parola politikası ve yönetici sayacı.
+
+## Adım kaydı · 24 Aralık 2026 · 079
+
+- 1 · Staging 4c5fd48 ve çalışma alanı kontrol edildi. Geçiş süresi yok. Sırada giriş engeli, yönetici sayacı ve sentetik kurtarma doğrulaması var.
+
+- 2 · Eski değerin giriş ve parola değiştirmede kullanılmasına engel eklendi. İki kademe yetkili yönetici için kurum toplamı salt okunur hesaplanıyor. Sırada ekran ve testler var.
+
+- 3 · Öğrenciler ve Öğretmenler ekranlarında toplu sayı isteğe bağlı gösteriliyor. Sırada kapsam, kişisel parola ve kurtarma testleri var.
+
+- 4 · 20 dosyada 344 hedefli test ile Vite ve sunucu derlemeleri geçti. Sırada bellekte kurtarma provası ve TypeScript sonucu var.
+
+- 5 · Dört kurtarma senaryosu geçti ve geri alındı. TypeScript TS2322 için sayaç bileşenine isteğe bağlı key tipi eklendi. Son kontroller tekrar çalıştırılacak.
+
+- 6 · Tip düzeltmesinden sonra TypeScript, 344 test ve iki derleme geçti. Sırada sabit test adresinde dağıtım, yetki engeli ve sentetik Chrome kontrolü var.
+
+- 7 · Sabit test adresi staging 0452284 sürümünü sunuyor. Sırada sağlık, oturumsuz sayaç reddi ve Chrome kontrolleri var.
+
+- 8 · [079 tamamlandı](docs/eski-parola-079.md). Sağlık 200, oturumsuz sayaç 401, iki sentetik Chrome akışı geçti. Gerçek hesaplar ve canlı korunuyor. Sırada 058 kapsamında #73 değerlendirmesi var.
+
+## Adım kaydı · 24 Aralık 2026 · 058 / 079 sonrası kabul
+
+- 1 · Taslak #73 ucu 89f05b6, staging 1036469. Ölçüt 079 uyarınca doğrudan ret. Sırada oturum, sayaç ve kurtarma denetimi var.
+
+- 2 · 344 hedefli test geçti. PR’ın kendi parolasını değiştiren kullanıcı için de çerez yenileme istediği görüldü. Sırada oturum kimliğinin yalıtılmış kontrolü var.
+
+- 3 · [079 sonrası kabul](docs/pr-73-kabul-079-sonrasi.md) · Dört provada kullanıcı kendi parolasını değiştirince mevcut oturum kimliği geçerli kaldı. #73 açık. Sırada oturum yenileme ve çerez kontrolü var.
+
+## Adım kaydı · 24 Aralık 2026 · 080
+
+- 1 · Başlatan oturumun açık kaldığı doğrulandı. Test projesi ve onay kontrol edildi. Önce yalıtılmış prova yapılacak.
+
+- 2 · Tek işlemde iptal ve yenileme kodu hazırlandı. Tercih sunucudaki ilk süreden okunuyor. Sırada geri alma ve çerez kontrolleri var.
+
+- 3 · Bellekte altı SQL senaryosu geçti. Çakışmada geri alma doğrulandı, örnek kullanıcı kalmadı. Sırada üç rol için API testleri var.
+
+- 4 · 350 test ve derlemeler geçti. Onaylı geçiş yalnız lgs-takip-staging üzerinde uygulandı. Yetki kontrolü geçti, 18 oturum ve 13 kimlik kaydı korundu. Sırada tekrar çalıştırılabilir SQL testi var.
+
+- 5 · Test projesinde altı SQL senaryosu geri alındı. Örnek hesap kalmadı. [080 raporu](docs/oturum-yenileme-080.md) hazır. Sırada staging sürüm kontrolü var.
+
+- 6 · [080](docs/oturum-yenileme-080.md) tamamlandı. Sabit test adresi c2e663d sürümünde doğrulandı. Sağlık 200, iki oturumsuz işlem 401. Sırada 058 kapsamında #73 kabul değerlendirmesi var.
+
+## Adım kaydı · 24 Aralık 2026 · 058 / 080 sonrası #73
+
+- 1 · GitHub taslağı açık, uç 89f05b6 ve staging 85eb347 doğrulandı. Sırada kapsam ve test karşılaştırması var.
+
+- 2 · 31 dosyalık kapsam ve 079 kararı incelendi. 350 test, altı oturum ve dört kurtarma provası geçti. Sırada PR ucunun son kontrolü ve kapatma kararı var.
+
+- 3 · [#73 kapanışı](docs/pr-73-kapanis-058.md) GitHub’da doğrulandı. Birleştirme yok, kaynak 89f05b6 korundu. Açık PR kalmadı. 058 için kalan dal kararları ve kod taraması bekliyor.
+
+## Adım kaydı · 24 Aralık 2026 · 058 / altı dal
+
+- 1 · Altı uzak uç 068 ile aynı. Staging 9a8e2fa ile 75 yol karşılaştırıldı. Sırada işlev ve test kontrolleri var.
+
+- 2 · 16 commitin 15 yaması farklı. 14 yolun içeriği başka konumda da aynı biçimde bulunmadı. 22 dosyada 227 test geçti. Sırada dal kararları ve devir kaydı var.
+
+- 3 · [Altı dal son kontrolü](docs/alti-dal-son-kontrol-058.md) tamamlandı. Dört dalda ürün, arşiv veya test tercihi var. İki güvenlik dalında işlev açığı görülmedi. Silme yapılmadı. Sırada 058 kod ve bağımlılık envanteri var.
+
+## Adım kaydı · 24 Aralık 2026 · 081
+
+- 1 · 5d2ba28 temiz. Kitaplarda 300 sınırı ve ayrı yayınevi eksikliği doğrulandı. Yetkili listeyi sayfalı arama için kullan, önce yalıtılmış test yap.
+
+- 2 · Öğrenci rolü ve kademe denetimli okuma yolu hazırlandı. Ders ve metin süzme sayfalamadan önce yapılıyor. Sırada SQL provası ve ekran var.
+
+- 3 · Yalıtılmış SQL provasında 302 kitapla son sayfa, birleşik filtreler ve erişim denetimi geçti. Portal ve eski kaynak listesi güncellendi. Sırada API ve tarayıcı testleri var.
+
+- 4 · Vite ve sunucu derlemesi geçti. TypeScript bileşen anahtarı bildirimi düzeltildi. Yetki, sayfalama, geciken yanıt ve filtre temizleme testleri eklendi. Sırada tekrar doğrulama var.
+
+- 5 · 223 test, Chrome, TypeScript ve yalıtılmış SQL geçti. Onaylı 20261224073221 yalnız lgs-takip-staging üzerinde uygulandı. Sekiz örnekte kitap ve ilerleme karşılaştırması geçti. Sırada test adresi var.
+
+- 6 · [081](docs/ogrenci-kaynak-arama-081.md) tamamlandı. 229868a sabit test adresinde doğrulandı. Sağlık 200, ortaokul ve lise sentetik Chrome kontrolleri geçti. Sıradaki öneri 082 ilerleme gösterimi.
+
+## Adım kaydı · 24 Aralık 2026 · 082
+
+- 1 · Staging 11193e3 ve onaylı test hedefi incelendi. Liste 500 ödevle sınırlı. Haftalık dağılım ve genel onay oranı için yetkili tam kümede okuma provası yapılacak.
+
+- 2 · 511 sentetik görevle 500 ayrıntı sınırı, boş hafta, onay ayrımı, ertesi haftaya taşan çalışmalar ve korunan eski yanıt sınandı. Portal kartları eklendi. Sırada eski panel ve testler var.
+
+- 3 · 278 hedefli test, TypeScript ve iki derleme geçti. 20261224074143 yalnız lgs-takip-staging üzerinde uygulandı. 9 ortaokul ve 1 lise profili eşleşti. Sırada staging dağıtımı ve Chrome var.
+
+- 4 · [082](docs/ogrenci-ilerleme-082.md) tamamlandı. c104d80 sabit test adresinde doğrulandı. İki kademe ve iki genişlikte dört Chrome senaryosu geçti. Sıradaki öneri 083 kart düzeni karşılaştırması.
+
+## Adım kaydı · 24 Aralık 2026 · 058 / kod ve paket taraması
+
+- 1 · Staging 5bf3138 ve açık görev doğrulandı. Sırada kod taraması var.
+- 2 · [Tarama](docs/kod-taramasi-058.md) tamamlandı. Beş dosya ve üç paket incelendi. İstemci derlendi, ek TypeScript kontrolünde 94 tanı sürdü. Sırada kart karşılaştırması var.
+- 3 · Üç genişlik için CSS kuralları karşılaştırıldı. Öğrenci ekranlarında telefon düzeni tek sütun. Chromium eksik olduğu için görsel kontrol açık. Sırada görsel doğrulama ve temizlik kararı var.
+
+## Adım kaydı · 24 Aralık 2026 · 083
+
+- 1 · Staging 43d5cf1 doğrulandı. Önceki derleme ve sentetik örneklerle yalıtılmış kart önizlemesi hazırlandı. Sırada üç genişlikte Chrome kontrolü var.
+- 2 · [083](docs/ogrenci-kartlari-083.md) tamamlandı. Dokuz görünümde 27 kısayol kontrol edildi. Taşma veya çakışma yok. 058 için sırada önizleme arşivi ve Excel girdisi kararı var.
+
+## Adım kaydı · 24 Aralık 2026 · 084
+
+- 1 · Staging aef3595 ve iki kaynak dal doğrulandı. Önizlemede ad bilgisi görüldü. Sırada yerel arşiv ve Excel karşılaştırması var.
+- 2 · [084](docs/arsiv-excel-084.md) tamamlandı. Yedi dosya çıkarılıp doğrulandı. Sabit Excel girdileri ve kaynak dallar korunuyor. Sırada 058 için temizlik kapsamı ve silme onayı var.
+
+## Adım kaydı · 24 Aralık 2026 · 085
+
+- 1 · Staging e12b19e ve kullanıcı onayı kontrol edildi. Üç bileşen ve üç paket kaldırıldı. Vite sunucu için korundu. İki kritik sunucu dosyasında fark yok. Sırada temiz kurulum ve hedefli doğrulama var.
+- 2 · [085](docs/temizlik-085.md) temiz kurulum, 68 test, TypeScript ve derleme kontrollerinden geçti. Sırada sabit staging adresi ve sağlık denetimi var.
+
+- 3 · [085](docs/temizlik-085.md) tamamlandı. adf25d0 sabit test adresinde doğrulandı. Ana sayfa ve iki sağlık yanıtı HTTP 200. Sırada 058 son kabulü var. Canlıya geçiş ayrı onay gerektirir.
+
+## Adım kaydı · 24 Aralık 2026 · 086
+
+- 1 · Staging 50851ab ve adf25d0 arasındaki fark yalnız belge. 085 kurulum, TypeScript ve varsayılan derleme sonuçları kullanıldı. Sırada tam paket ve diğer sağlayıcı var.
+- 2 · 1.897 Vitest ve 12 panel kontrolü geçti. 22 tarayıcı senaryosunda eski parola beklentili üç hata var. Sırada SQL uyumu ve kayıt kontrolü var.
+- 3 · [086 incelemesi](docs/son-kabul-086.md) tamamlandı. Sağlık yanıtları 200, incelenen kayıt ilişkileri tutarlı. 074 yerel şema farkı ve üç özel tablonun RLS durumu açık. Sırada eski testlerin güncellenmesi var. 058 kabulü açık.
+
+## Adım kaydı · 24 Aralık 2026 · 087
+
+- 1 · Staging d914a26 ve 086 hataları incelendi. İki test dosyası kademe yönetimine uyarlandı. Sırada üç hedefli senaryo var.
+- 2 · [087](docs/parola-testleri-087.md) tamamlandı. Üç Playwright senaryosu ve iki dosyanın TypeScript kontrolü geçti. Sıradaki öneri 088 ile 074 geçiş uyumu.
+
+## Adım kaydı · 24 Aralık 2026 · 088
+
+- 1 · Staging 6b49fe1 kontrol edildi. 074 ileri ve geri dönüş kaynaklarında public, birleşik kurulumda education_private kullanıldığı doğrulandı. Sırada çevrimdışı üretici ve prova var.
+- 2 · [088](docs/gecis-uyumu-088.md) tamamlandı. İki şemada ileri ve geri dönüş, kapsam, yetki ve tekrar testleri geçti. Uzak SQL yok. Sırada 089 RLS değerlendirmesi var.
+
+## Adım kaydı · 24 Aralık 2026 · 089
+
+- 1 · Staging 106c73f üzerinde üç özel tablo ve yedi işlev incelendi. Sentetik kayıtlarla erişim ve geri dönüş doğrulandı.
+- 2 · [089](docs/rls-089.md) staging’de uygulandı. 50 tabloda RLS açık, 43 yanıt eşleşti. Birleşik kurulum kontrolü geçti. Sıradaki öneri 090 ile kabul kaydını güncellemek.
+
+## Adım kaydı · 24 Aralık 2026 · 090
+
+- 1 · Staging c648385 ile test dağıtımı eşleşti. 086–089 kanıtları ve son yayın kaydından itibaren beş SQL adayı incelendi.
+- 2 · [090](docs/yayin-kabul-090.md) tamamlandı. 058 açık. Test ve SQL tekrarı yok. Canlıya bağlanılmadı. 091 önerisi kurtarma hazırlığı.
+
+## Adım kaydı · 24 Aralık 2026 · 091
+
+- 1 · Staging 2270c2b üzerinde 041, 056, 065 ve 066–067 öncesi kurtarma kanıtları, dosya erişimi ve yerel araçların kapsamı incelendi.
+- 2 · [091](docs/kurtarma-hazirligi-091.md) değerlendirmesi tamamlandı. Paket ve ayrı anahtar bu ortamda doğrulanamadı. Canlı erişimi yok. 092 önerisi çevrimdışı paket kontrolü.
+
+- 3 · Kullanıcı ZIP ve 065 anahtarının ayrı güvenli ortamlarda saklandığını teyit etti. Teknik kurtarma doğrulaması açık.
+
+## Adım kaydı · 24 Aralık 2026 · 092
+
+- 1 · Staging 682e42f doğrulandı. Erişilen ZIP’ler tarayıcı test izleri. Windows diski ve ayrı kurtarma ortamına erişim yok.
+- 2 · [092](docs/cevrimdisi-kontrol-092.md) açık. Kullanıcı ayrı SHA-256 kaydı ve yönergenin mevcut olduğunu teyit etti. Çevrimdışı kontrol adımları iletildi. Gerçek ZIP karşılaştırması ve fark dahil kurtarma sonucu bekleniyor. Canlıya bağlanılmadı.
+
+- 3 · Kullanıcı yedek almadan devam etmek istedi. 092 doğrulaması ertelendi. 093 önerisi staging dosyalarıyla çevrimdışı SQL planı. Yayın izni yok.
+
+## Adım kaydı · 24 Aralık 2026 · 093
+
+- 1 · Staging 4cc2ca5 ve kayıtlı b2dd083 sürümü arasında beş geçiş dosyası belirlendi. Uygulama çağrıları ve ters işlem koşulları incelendi.
+- 2 · [093](docs/sql-gecis-plani-093.md) çevrimdışı planı tamamlandı. 089 koşullu. Uzak SQL ve canlı erişimi yok. 094 önerisi eski ortak parola için kullanıcı destek planı.
+
+## Adım kaydı · 24 Aralık 2026 · 094
+
+- 1 · Staging bc81d8a üzerinde yönetici giriş ve değişim koşulları, sayaç, sıfırlama kapsamı ve tek gösterim incelendi. 087 sonrası uygulama ve tarayıcı senaryoları aynı.
+- 2 · [094](docs/yonetici-erisim-094.md) planı hazır. Gerçek hesap, SQL, canlı erişimi ve ileti gönderimi yok. 095 önerisi yayın karar listesini güncellemek.
+
+## Adım kaydı · 24 Aralık 2026 · 095
+
+- 1 · GitHub staging ve sabit test dağıtımı 2a817ec ile eşleşti. 089 sonrası yalnızca 13 belge değişti. Mevcut kanıtlar kullanıldı.
+- 2 · [095](docs/yayin-karari-095.md) tamamlandı. Yayın bekliyor. 058 açık, 092 ertelendi. Canlı erişimi yok. 096 salt okunur hedef incelemesi için ayrıca izin gerekiyor.
+
+## Adım kaydı · 24 Aralık 2026 · 097
+
+- 1 · Staging 8e06c1b ve önceki 096 bulguları kullanıldı. İki kapsam yardımcısını koruyan şema ve gövde kontrolü eklendi.
+- 2 · [097](docs/cift-sema-097.md) tamamlandı. Dört yerel düzende ileri ve geri geçiş geçti. Uzak SQL ve canlı erişimi yok. 098 önerisi dört geçişin yalıtılmış birlikte provası.
+
+## Adım kaydı · 24 Aralık 2026 · 098
+
+- 1 · Staging 9fc4047 üzerinde dört geçiş birlikte, çift şemalı bellek ortamında sınandı. Ters SQL sonrasında 151 işlev ve 50 tablo kontrolü geçti.
+- 2 · [098](docs/birlikte-gecis-098.md) tamamlandı. Eski sürümde onay iptali DIRECT_074 işaretini siliyor ve ödev tamamlanmış kalıyor. Tanı işlemi geri alındı. 099 önerisi güvenli geri dönüş denetimi. Canlı erişimi yok.
+
+## Adım kaydı · 24 Aralık 2026 · 099
+
+- 1 · Staging a605f51 üzerinde 074 ters kaynağına kilitli karar kontrolü eklendi. Birleşik provada 074 koruması tüm kaldırmalardan önce çalışıyor.
+- 2 · [099](docs/geri-donus-korumasi-099.md) tamamlandı. İki engelleme ve güvenli dönüş geçti. Canlı erişimi yok. Yayın kabulü açık. 100 önerisi eşzamanlı yazma ve kilit çakışması provası.
+
+## Adım kaydı · 24 Aralık 2026 · 100
+
+- 1 · Staging f8d5125 üzerinde geçici PostgreSQL 17.6, iki işlem bağlantısı ve bağımsız gözlemciyle öğretmen onayları ve geri dönüş sınandı.
+- 2 · [100](docs/kilit-provasi-100.md) tamamlandı. Bekleyen onay eski sürüme geçildikten sonra yazılabildi. HOLD, çıkış 2. Canlı erişimi yok. 101 önerisi bekleyen yazmaları engellemek.
+
+## Adım kaydı · 24 Aralık 2026 · 101
+
+- 1 · Staging 8b50d64 üzerinde 074 üreticisine kilit sonrası sürüm kontrolü ve mevcut kurulumlar için protect eklendi. Geri dönüşte geçmiş çalışma tekrarları engellendi.
+- 2 · [101](docs/bekleyen-islemler-101.md) dört bağlantılı PostgreSQL ve 074/098 yalıtılmış denetimlerinde geçti. Uzak SQL yok. 102 önerisi staging tanımlarını doğrulayıp protect geçişini değerlendirmek.
+
+## Adım kaydı · 24 Aralık 2026 · 102
+
+- 1 · 84107e0 ve lgs-takip-staging doğrulandı. 074 üç tanımı ve public yardımcısı eşleşti. Sırada kilitli protect ve karşılaştırma var.
+
+- 2 · [102](docs/staging-koruma-102.md) staging’de uygulandı. İki gövde, dört işlevin yetkileri, altı tablonun içeriği ve iki erişim reddi doğrulandı. Sıradaki öneri 103 yayın planını güncellemek.
+
+## Adım kaydı · 24 Aralık 2026 · 103
+
+- 1 · Staging 16a10dd doğrulandı. 095–102 kanıtları ve 092 ertelemesi incelendi. Sırada yayın sırası, durdurma koşulları ve açık kararlar var.
+
+- 2 · [103](docs/yayin-karari-103.md) ile 093 ve yayın prosedürü güncellendi. 058 açık, 092 ertelendi. Yalnız belge ve Git denetimi. 104 önerisi çevrimdışı kurtarma kapsamı.
+
+## Adım kaydı · 24 Aralık 2026 · 104
+
+- 1 · 7fb10a2 yerel staging kaynağında kurtarma, paketleme ve sınav kayıt yolları incelendi. Sırada yalnız dosya ve bağlantı denetiminin sentetik sınır örnekleri var.
+
+- 2 · [104](docs/kurtarma-kapsami-104.md) sekiz sentetik örnekle tamamlandı. Tek dosya sınırı ve Excel kaynak belirsizliği doğrulandı. 105 önerisi çevrimdışı çoklu dosya denetimi.
+
+## Adım kaydı · 24 Aralık 2026 · 105
+
+- 1 · d8f7ce9 doğrulandı. 065 aracı ve iki kademe kayıt akışı incelendi. Sırada aynı araçta dosya ve kayıt karşılaştırması var.
+
+- 2 · [105](docs/kurtarma-dogrulama-105.md) mevcut araçta tamamlandı. 18 hedefli test geçti. Gerçek yedek ve uzak erişim yok. Sırada 106 önerisi aktarım türü kanıtı.
+
+## Adım kaydı · 24 Aralık 2026 · 106
+
+- 1 · 8ae8811 staging kaynağında ortak kayıt yolu ve düzeltme kaynakları incelendi. Sırada salt okunur toplu kapsam kontrolü var.
+
+- 2 · [106](docs/aktarim-kaynagi-106.md) staging salt okunur incelemesi tamamlandı. Yedi aktarımda bir PDF nesnesi eşleşti, altı tür belirsiz. Sırada 107 önerisi yeni kayıtlarda açık kaynak türü.
+
+## Adım kaydı · 24 Aralık 2026 · 107
+
+- 1 · 28a48a7 ve staging hedefi doğrulandı. Yedi aktarımın altısı nesnesiz. Ortak yazıcı, önizleme ve kademe yolları incelendi. Sırada geriye uyumlu kaynak kaydı var.
+
+- 2 · [107](docs/aktarim-turu-107.md) SQL uygulandı. 79 ilgili test, TypeScript ve bellek içi SQL provası geçti. Yedi eski aktarım korundu. Sırada staging dağıtım kontrolü ve 108 önerisi kurtarma karşılaştırması.
 
 ## İş sırası
 

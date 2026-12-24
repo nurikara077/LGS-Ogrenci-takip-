@@ -118,17 +118,27 @@ describe('server-side first-login API guard', () => {
     expect(findMustChangePasswordByUserIdMock).toHaveBeenCalledWith(userId);
     expect(fetchMock).not.toHaveBeenCalled();
 
+    const before = {...credential};
+    for (const currentPassword of [undefined, 'not-the-right-password']) {
+      const denied = response();
+      await authHandler({method:'POST', headers:{cookie},
+        body:{action:'change-password', currentPassword, newPassword:'user-selected-password'}}, denied);
+      expect(denied.statusCode).toBe(401);
+      expect(credential).toEqual(before);
+      expect(updateForcedChangeAuthCredentialByUserIdMock).not.toHaveBeenCalled();
+    }
     const changed = response();
     await authHandler({
       method: 'POST',
       headers: {cookie},
-      body: {action: 'change-password', newPassword: 'user-selected-password'},
+      body: {action: 'change-password', currentPassword: 'temporary-password', newPassword: 'user-selected-password'},
     }, changed);
     expect(changed.statusCode).toBe(200);
     expect(changed.body).toMatchObject({success: true, user: {id: userId, mustChangePassword: false}});
     expect(updateForcedChangeAuthCredentialByUserIdMock).toHaveBeenCalledWith(
       userId,
       expect.stringMatching(/^pbkdf2\$120000\$/),
+      before.passwordHash,
     );
 
     const allowed = response();
@@ -138,6 +148,15 @@ describe('server-side first-login API guard', () => {
       body: {entity: 'Kurumlar', action: 'list', role: 'ADMIN', id: 'spoofed-user'},
     }, allowed);
     expect(allowed.statusCode).toBe(410);
+    if (role === 'ADMIN') {
+      for (const action of ['data-management-preview','data-management-execute']) {
+        for (const operation of ['STUDENT_PASSWORD_RESET','TEACHER_PASSWORD_RESET']) {
+          const retired = response();
+          await dataHandler({method:'POST',headers:{cookie},body:{action,data:{operation}}},retired);
+          expect(retired.statusCode).toBe(403);
+        }
+      }
+    }
     expect(allowed.body).toEqual({
       success: false, error: 'Eski veri erişim işlemi artık desteklenmiyor.',
     });

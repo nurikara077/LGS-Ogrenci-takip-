@@ -17,6 +17,13 @@ export async function issuePortalSession(userId:string,passwordHash:string,remem
 }
 export async function revokePortalSession(req:Request){if(!isTeacherPortalPreviewEnabled())return;const token=signedSessionPayload(req);if(token?.sid)await call('education_portal_session_revoke',{p_user:token.id,p_sid:token.sid});}
 export async function changePortalSessionPassword(req:Request,oldHash:string,newHash:string){
- const token=signedSessionPayload(req);if(!token?.sid)return false;
- return call('education_portal_session_change_password',{p_user:token.id,p_sid:token.sid,p_old:oldHash,p_new:newHash});
+ const token=signedSessionPayload(req);
+ if(!token?.sid)return null;
+ const sid=randomUUID();
+ const {data,error}=await getSupabaseServerClient().rpc('education_portal_session_rotate_password',{
+   p_user:token.id,p_sid:token.sid,p_old:oldHash,p_new:newHash,p_next:sid,
+ });
+ if(error)throw Error('Session rotation failed.');
+ if(data!=='session' && data!=='remembered')return null;
+ return {sid,rememberMe:data==='remembered'};
 }

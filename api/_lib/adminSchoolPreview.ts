@@ -1,3 +1,4 @@
+import {countRetiredPasswords} from './retiredPasswordCount.js';
 import {isResourceOperation,parseResourceDetailInput,parseResourceDetail} from '../../src/utils/adminResourceManagement.js';
 import {createHmac} from 'node:crypto';
 import {hashPbkdf2Password} from './authCrypto.js';
@@ -5,7 +6,7 @@ import {getSupabaseServerClient} from './supabase.js';
 import {requireSupabaseActor,SupabaseActorAuthenticationError} from './supabaseActor.js';
 import {schoolLevelForGrade,type SchoolLevel} from '../../src/utils/schoolLevelScope.js';
 import {parseAdminSchoolAccess,parseDirectoryInput,parseAdminDirectory,parseAdminMutation,parseAdminMutationResult} from '../../src/utils/adminSchoolManagement.js';
-const actions=['admin-school-task-ids','admin-school-management-access','admin-school-directory','admin-school-resource-detail','admin-school-mutate'] as const;
+const actions=['admin-retired-password-count','admin-school-task-ids','admin-school-management-access','admin-school-directory','admin-school-resource-detail','admin-school-mutate'] as const;
 type Action=typeof actions[number];
 export function isAdminSchoolAction(v:unknown):v is Action{return actions.some(x=>x===v);}
 export class AdminSchoolError extends Error{constructor(readonly status:400|403|409|502){super('Admin school operation failed.');}}
@@ -14,6 +15,15 @@ export async function runAdminSchoolPreview(sessionId:string,level:SchoolLevel|n
  if(actor.role!=='ADMIN')throw new SupabaseActorAuthenticationError('Admin required.');
  const common={o:actor.organizationId,a:actor.id};let rpc:string,args:Record<string,unknown>;
  try{
+  if(action==='admin-retired-password-count'){
+   if(!level||input!==undefined)throw new AdminSchoolError(400);
+   const db=getSupabaseServerClient();
+   const access=await db.rpc('education_admin_school_access',common);
+   if(access.error)throw new AdminSchoolError(502);
+   if(parseAdminSchoolAccess(access.data).allowedLevels.length!==2)throw new AdminSchoolError(403);
+   try{return await countRetiredPasswords(db,actor.organizationId);}
+   catch{throw new AdminSchoolError(502);}
+  }
   if(action==='admin-school-management-access'){if(level!==null||input!==undefined)throw Error();rpc='education_admin_school_access';args=common;}
   else{
    if(!level)throw Error();

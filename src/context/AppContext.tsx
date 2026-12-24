@@ -152,7 +152,7 @@ interface AppContextType {
   hasSessionPreview: boolean;
   currentUser: User;
   login: (email: string, password?: string, userId?: string, rememberMe?: boolean) => Promise<{ success: boolean; message?: string; mustChangePassword?: boolean }>;
-  changePassword: (newPassword: string) => Promise<{ success: boolean; message?: string }>;
+  changePassword: (newPassword: string, currentPassword: string) => Promise<{ success: boolean; message?: string }>;
   logout: () => Promise<void>;
   switchUser: (userId: string) => void;
   users: User[];
@@ -1139,6 +1139,7 @@ export function upsertAuthenticatedUser(users: User[], authenticatedUser: User):
 }
 
 type ApiPayload = {
+  initialPassword?: unknown;
   success?: boolean;
   error?: string;
   examResultsEnabled?: boolean;
@@ -2160,7 +2161,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     studentNumber?: string;
     notes?: string;
     isIndependent: boolean;
-  }): Promise<{user: User; studentProfile: StudentProfile; relation?: TeacherStudentRelation}> {
+  }): Promise<{initialPassword?: string; user: User; studentProfile: StudentProfile; relation?: TeacherStudentRelation}> {
     const response = await fetch('/api/auth', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -2172,6 +2173,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
     return {
       user: payload.user,
+      initialPassword: typeof payload.initialPassword === 'string' ? payload.initialPassword : undefined,
       studentProfile: payload.studentProfile,
       relation: payload.relation,
     };
@@ -2260,7 +2262,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       return {
         ...newProfile,
         generatedEmail: newUser.email,
-        initialPassword: '12345',
+        initialPassword: created.initialPassword,
       };
     } catch (error: unknown) {
       const message = error instanceof Error ? error.message : 'Öğrenci Supabase kayıtlarına yazılamadı.';
@@ -2312,7 +2314,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       const result = await callSupabaseWrite('supabase-teacher-create', {
         email: newUser.email,
         fullName,
-        initialPassword: '12345',
         branchSubjectId: profile.branchSubjectId,
       });
       const persistedProfile = result.teacher as TeacherProfile;
@@ -2327,7 +2328,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       return {
         ...profile,
         generatedEmail: newUser.email,
-        initialPassword: '12345',
+        initialPassword: typeof result.initialPassword === 'string' ? result.initialPassword : undefined,
       };
     } catch (error: unknown) {
       const message = error instanceof Error && !/is not a function/i.test(error.message)

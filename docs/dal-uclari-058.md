@@ -1,0 +1,83 @@
+# 058 · GitHub dal uçları
+
+> 23 Aralık 2026 güncellemesi · [İlk 26 dal silindi](dal-temizligi-058.md). Aşağıdaki bilgiler işlem öncesi durumu gösterir.
+
+23 Aralık 2026 · [İnceleme raporu](temizlik-058.md) · staging `e118f69c3966ce06b3ad338f4773175333bc273e` · main `6ba0bcc7e62ca93f8a0b895dcd06c237a74189ce`
+
+Aşağıdaki 73 çalışma dalı için GitHub başvuru kimlikleri kaydedildi. Bu liste bağımsız bir yedek değildir. Fark, dalın staging geçmişinde olmayan commit sayısıdır. PR sütunu yalnızca dal ucuyla aynı kaynak commit’e sahip ve birleştirme commit’i staging geçmişinde olan PR’ları ve güncel açık kaynak veya hedef ilişkilerini gösterir. Gruplar [023 envanterinden](teknik-inceleme-023.md) alınmıştır. Silme onayı yoktur.
+
+| Grup | Dal | Tam commit kimliği | Fark | PR |
+| --- | --- | --- | ---: | --- |
+| İlk aday | `codex/admin-student-password-reset` | [a3b3df1addf0b18ed07356cce712cf8f744cf054](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/a3b3df1addf0b18ed07356cce712cf8f744cf054) | 0 | #79 birleşti |
+| İlk aday | `codex/exam-import-manual-corrections-20261122` | [9e97131a6f90e7e68f613539a96682f3d2ca3e6a](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/9e97131a6f90e7e68f613539a96682f3d2ca3e6a) | 0 | #94 birleşti |
+| İlk aday | `codex/exam-session-results` | [e07019fb6b6790676a80a396580015d865e20f0d](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/e07019fb6b6790676a80a396580015d865e20f0d) | 0 | #100 birleşti |
+| İlk aday | `codex/fix-account-password-reset` | [b4a43d2f5d22b3ba8499761e015c3d96b12f19e6](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/b4a43d2f5d22b3ba8499761e015c3d96b12f19e6) | 0 | #80 birleşti |
+| İlk aday | `codex/health-endpoint-47` | [a31e5a82027cd892e248d3ae75f909acf0e709cf](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/a31e5a82027cd892e248d3ae75f909acf0e709cf) | 0 | #48 birleşti |
+| İlk aday | `codex/partial-class-homework` | [7046e611e92af01c6b619acbb5dc13246e94343e](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/7046e611e92af01c6b619acbb5dc13246e94343e) | 0 | #84 birleşti |
+| İlk aday | `codex/private-student-book-visibility` | [a1024e01cb6d9c3c6c60df0fd2c1c58484e7c33b](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/a1024e01cb6d9c3c6c60df0fd2c1c58484e7c33b) | 0 | #26 birleşti |
+| İlk aday | `codex/remember-student-login` | [61070fe4426ce5331f0878a5059a50fbedbda0ca](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/61070fe4426ce5331f0878a5059a50fbedbda0ca) | 0 | #61 birleşti |
+| İlk aday | `codex/remove-teacher-dashboard-icons` | [4d51d6042e91b0ff02de72bdea03da4c8c819389](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/4d51d6042e91b0ff02de72bdea03da4c8c819389) | 0 | #75 birleşti |
+| İlk aday | `codex/secure-logout-credentials` | [0d8e5e2637d385dd7ced3673b8f7f3dad5d45ab3](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/0d8e5e2637d385dd7ced3673b8f7f3dad5d45ab3) | 0 | #76 birleşti |
+| İlk aday | `codex/student-homework-matrix` | [9e064f6d5863748d82b2d5e9e927e0b1ea77a156](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/9e064f6d5863748d82b2d5e9e927e0b1ea77a156) | 0 | #25 birleşti |
+| İlk aday | `codex/student-resource-sidebar-main` | [2a0bc37d0fd2bca820f9f53204560b3f8ccccfaf](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/2a0bc37d0fd2bca820f9f53204560b3f8ccccfaf) | 0 | #43 birleşti |
+| İlk aday | `copilot/exam-results-status-fix` | [b39be608886b413b474b042b135b385f7c43a487](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/b39be608886b413b474b042b135b385f7c43a487) | 0 | #95 birleşti |
+| İlk aday | `feat/exam-metadata-edit-auth` | [42cb6c7571abcffb0e61e6f6a6e939fb77cda2ca](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/42cb6c7571abcffb0e61e6f6a6e939fb77cda2ca) | 0 | #99 birleşti |
+| İlk aday | `feat/student-exam-net-summary` | [4cd062cd027b2d114d82773748d30c16090bff98](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/4cd062cd027b2d114d82773748d30c16090bff98) | 0 | #101 birleşti |
+| İlk aday | `feature/deneme-sonuclari` | [5e34fa289b7638a15fc6c53ee0e7d77958afde08](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/5e34fa289b7638a15fc6c53ee0e7d77958afde08) | 0 | #86 birleşti |
+| İlk aday | `feature/exam-import-excel-flexible` | [710231bb4fe4f0679a983c0b2afa846926506377](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/710231bb4fe4f0679a983c0b2afa846926506377) | 0 | #92 birleşti |
+| İlk aday | `feature/exam-import-excel-mapping-ui` | [88ceac72ebf99e94018fa86256005026da5d8105](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/88ceac72ebf99e94018fa86256005026da5d8105) | 0 | #93 birleşti |
+| İlk aday | `feature/pdf-preview-readonly` | [b994d8c8bec8a889c08722e75bd77b9be702845d](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/b994d8c8bec8a889c08722e75bd77b9be702845d) | 0 | #89 birleşti |
+| İlk aday | `feature/tarhan360-dashboard-desktop-fix` | [2007e103cd53b391eb594cbd655cdcc000e8099a](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/2007e103cd53b391eb594cbd655cdcc000e8099a) | 0 | #45 birleşti |
+| İlk aday | `feature/tarhan360-student-dashboard` | [cdacb437a262fb4a68c50fb936543bdea0ef8983](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/cdacb437a262fb4a68c50fb936543bdea0ef8983) | 0 | #44 birleşti |
+| İlk aday | `feature/tarhan360-today-tasks-completed-20261019` | [973818b1b7337741dc385259c7b28151f3a48ad0](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/973818b1b7337741dc385259c7b28151f3a48ad0) | 0 | #46 birleşti |
+| İlk aday | `fix/exam-social-inkilap-catalog-staging` | [5d33094f56b09bd86986df9b44276d0a5d67b7bb](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/5d33094f56b09bd86986df9b44276d0a5d67b7bb) | 0 | #98 birleşti |
+| İlk aday | `fix/okulistik-hbs-pdf-parse` | [88e2a37947ad2a44422f4e7d4c30316c5949946a](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/88e2a37947ad2a44422f4e7d4c30316c5949946a) | 0 | #87 birleşti |
+| İlk aday | `perf/class-homework-history-check` | [3b198fcd01c70fb062104282b0fc8ba2e41ec396](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/3b198fcd01c70fb062104282b0fc8ba2e41ec396) | 0 | #62 birleşti |
+| İlk aday | `test/fix-t08-t14-page-locks` | [59de167fb6c82861491bc9456f6ddbb013959c98](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/59de167fb6c82861491bc9456f6ddbb013959c98) | 0 | #97 birleşti |
+| PR kaynağı | `feat/teacher-direct-approval` | [80ea740369b0d2dd8eb4d87ab59fe1138ebe4be6](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/80ea740369b0d2dd8eb4d87ab59fe1138ebe4be6) | 0 | #103 açık |
+| PR kaynağı | `feature/exam-import-foundation` | [b3a8c78d194850d364ab604d34892b795e2d6fd0](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/b3a8c78d194850d364ab604d34892b795e2d6fd0) | 1 | #91 açık |
+| PR kaynağı | `fix/exam-upload-xlsx-validation` | [dabb7ab96ffa692c825d93200bfc74dd7aeb8079](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/dabb7ab96ffa692c825d93200bfc74dd7aeb8079) | 1 | #88 açık |
+| PR kaynağı | `fix/okulistik-puan-ana-ders-pdf` | [d75a17f15743742fa4bc9f30441cc2d3feb56bae](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/d75a17f15743742fa4bc9f30441cc2d3feb56bae) | 1 | #90 açık |
+| PR kaynağı | `security/auth-first-login-hardening-20261101` | [89f05b615b94aab4d1bd379dae01c3e3df3aa806](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/89f05b615b94aab4d1bd379dae01c3e3df3aa806) | 6 | #73 açık |
+| Özel referans | `feat/tarhan360-school-level-foundation` | [418462476aa899d0ba48f9d10bc62ef53e2c9398](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/418462476aa899d0ba48f9d10bc62ef53e2c9398) | 0 | #102 birleşti, #103 hedef |
+| Özel referans | `integration/reconcile-tarhan360` | [131d6e60dc75e8572c701d8135922618cfbabf23](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/131d6e60dc75e8572c701d8135922618cfbabf23) | 0 | — |
+| Birleşmiş PR | `ci/release-validation-20261111` | [88539cd6fec0c8a45004de96263716ade718e02a](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/88539cd6fec0c8a45004de96263716ade718e02a) | 2 | #82 birleşti |
+| Birleşmiş PR | `codex/combined-dashboard-20261025` | [b62013ac48254f18c071f4a4a616d2683897408c](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/b62013ac48254f18c071f4a4a616d2683897408c) | 3 | #54 birleşti |
+| Birleşmiş PR | `codex/consistent-portal-notices` | [030b7f0fd42b946154971c60cfda65462c15acc1](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/030b7f0fd42b946154971c60cfda65462c15acc1) | 1 | #30 birleşti |
+| Birleşmiş PR | `codex/fix-homework-history` | [b691d30f32d6f41c3a4b2f4eaa120c7aa88daab2](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/b691d30f32d6f41c3a4b2f4eaa120c7aa88daab2) | 1 | #60 birleşti |
+| Birleşmiş PR | `codex/private-student-homework-scope` | [2bceb825743d9c2a86d7bd99271fc5251bdcc70d](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/2bceb825743d9c2a86d7bd99271fc5251bdcc70d) | 1 | #29 birleşti |
+| Birleşmiş PR | `codex/resource-sidebar-groups` | [89d3222dcb5f2a8ebe838479ed518d7c286d62ca](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/89d3222dcb5f2a8ebe838479ed518d7c286d62ca) | 1 | #33 birleşti |
+| Birleşmiş PR | `codex/sticky-resource-search` | [e9ce1d7a72cc4329c98708c29829b5316f66e47f](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/e9ce1d7a72cc4329c98708c29829b5316f66e47f) | 1 | #31 birleşti |
+| Birleşmiş PR | `codex/sticky-resource-search-all-roles` | [4abb9e63b29d042783fac430f15a7c3658c74891](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/4abb9e63b29d042783fac430f15a7c3658c74891) | 1 | #32 birleşti |
+| Birleşmiş PR | `codex/student-homework-progress-bar-20261024` | [fcc3b08edeb68def8720a49644e2fbe8f49c4614](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/fcc3b08edeb68def8720a49644e2fbe8f49c4614) | 1 | #53 birleşti |
+| Birleşmiş PR | `feat/teacher-task-approval-toggle-20261029` | [4e36ac3a9b669446fa662a7d67ac44040453b761](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/4e36ac3a9b669446fa662a7d67ac44040453b761) | 2 | #59 birleşti |
+| Birleşmiş PR | `feature/arena-student-panel-20261103` | [e2c49acb862388720b836e876e543e839ac014b4](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/e2c49acb862388720b836e876e543e839ac014b4) | 1 | #74 birleşti |
+| Birleşmiş PR | `feature/maintenance-status-diagnostic` | [ccecdba1bad8c53afebe220a3ada4938ce1b5351](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/ccecdba1bad8c53afebe220a3ada4938ce1b5351) | 1 | #57 birleşti |
+| Birleşmiş PR | `feature/student-class-membership-pr-20261114` | [9a168357a0d12ff20694a336c55947cab27f0dae](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/9a168357a0d12ff20694a336c55947cab27f0dae) | 5 | #83 birleşti |
+| Birleşmiş PR | `feature/t06-teacher-task-auth` | [26bc1933ce5d21ce9818b05d640235da5736ecb1](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/26bc1933ce5d21ce9818b05d640235da5736ecb1) | 1 | #51 birleşti |
+| Birleşmiş PR | `feature/task-creation-maintenance-gate` | [42e00e9e7a30821c23954f224b8f1760c3661fa4](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/42e00e9e7a30821c23954f224b8f1760c3661fa4) | 1 | #56 birleşti |
+| Birleşmiş PR | `fix/class-batch-resource-authorization` | [1c1463cd8c4f55e9e56ac16cc54f5235e3269f05](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/1c1463cd8c4f55e9e56ac16cc54f5235e3269f05) | 1 | #64 birleşti |
+| Birleşmiş PR | `fix/class-page-lock-visual-regression` | [25ac2636c171898de9423d22e3ef17cf18b7797a](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/25ac2636c171898de9423d22e3ef17cf18b7797a) | 1 | #65 birleşti |
+| Birleşmiş PR | `fix/homework-history-validation` | [e729757c3f304126f6e5242341d163524c4247b3](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/e729757c3f304126f6e5242341d163524c4247b3) | 1 | #77 birleşti |
+| Birleşmiş PR | `fix/private-student-cross-subject-access-20261106` | [d35573ada96de2fb7fa4a7f8d4bb1248419db80a](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/d35573ada96de2fb7fa4a7f8d4bb1248419db80a) | 1 | #78 birleşti |
+| Birleşmiş PR | `fix/student-dashboard-ux-20261021` | [f7e94a59f11f3158cc418be0fefb32df55cb448a](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/f7e94a59f11f3158cc418be0fefb32df55cb448a) | 1 | #50 birleşti |
+| Birleşmiş PR | `fix/student-weekly-allocation-progress` | [a5966bdb397f1db9acc91fe813232269fe2b1b67](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/a5966bdb397f1db9acc91fe813232269fe2b1b67) | 1 | #49 birleşti |
+| Birleşmiş PR | `fix/task-page-history-readonly-20261101` | [4de1fe8007f3dd602e0999b9d2a52d1b6c582dfa](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/4de1fe8007f3dd602e0999b9d2a52d1b6c582dfa) | 1 | #69 birleşti |
+| Birleşmiş PR | `fix/task-page-lock-504-20261101` | [047f023d694702eac4a804e7cf65be5c852785a0](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/047f023d694702eac4a804e7cf65be5c852785a0) | 1 | #70 birleşti |
+| Birleşmiş PR | `fix/teacher-homework-review-20261029` | [02f413e8a26221747c8f9b4d7344bee1dfd122a2](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/02f413e8a26221747c8f9b4d7344bee1dfd122a2) | 1 | #58 birleşti |
+| Birleşmiş PR | `fix/teacher-homework-verification-sync-20261031` | [8d97e379c49687b148e7148f854a424f395472e9](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/8d97e379c49687b148e7148f854a424f395472e9) | 1 | #66 birleşti |
+| Birleşmiş PR | `fix/teacher-overdue-count-consistency-main-20261101` | [b7658a4f91ab140c4e25b4830729329e0cbc9917](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/b7658a4f91ab140c4e25b4830729329e0cbc9917) | 1 | #72 birleşti |
+| Birleşmiş PR | `fix/teacher-pending-counter-race-20261101` | [2b559c96688abcc8c749fefaf0ae5d4e4739da26](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/2b559c96688abcc8c749fefaf0ae5d4e4739da26) | 1 | #71 birleşti |
+| Birleşmiş PR | `perf/teacher-task-scope-batch-20261101` | [22ad68b0cbd8db148907dd6c1ef71d7d22a7ac00](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/22ad68b0cbd8db148907dd6c1ef71d7d22a7ac00) | 1 | #67 birleşti |
+| Birleşmiş PR | `release/teacher-given-assignments-20261119` | [dde8e4e0ca6e21afe0711347ef9a2739c0bc3392](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/dde8e4e0ca6e21afe0711347ef9a2739c0bc3392) | 1 | #85 birleşti |
+| Birleşmiş PR | `security/remove-demo-admin-bypass-20261108` | [13845afb0e9c005aa41bae6ca9b6b1dde1f54f78](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/13845afb0e9c005aa41bae6ca9b6b1dde1f54f78) | 9 | #81 birleşti |
+| Birleşmiş PR | `work/atomic-class-assignment-main-integration` | [3b89755737e17b8c254254ec81ae49480252831a](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/3b89755737e17b8c254254ec81ae49480252831a) | 3 | #55 birleşti |
+| Birleşmiş PR | `work/t20-teacher-integration` | [406677b890dda9e5ed38e63e697edda834f5a065](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/406677b890dda9e5ed38e63e697edda834f5a065) | 7 | #52 birleşti |
+| Eşdeğer yama | `codex/remove-search-unify-resource-groups` | [adc04e94130b9b56f65e2bd2ec16df2bbd989f1f](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/adc04e94130b9b56f65e2bd2ec16df2bbd989f1f) | 2 | — |
+| Eşdeğer yama | `perf/teacher-task-scope-main-20261101` | [610e6535ed217a98c1cee0c0cdf8588b07cdb6ab](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/610e6535ed217a98c1cee0c0cdf8588b07cdb6ab) | 1 | — |
+| Özgün risk | `arena/21fb5122-lgs-ogrenci-takip` | [6674bb050ef44d3aa945aa6f9cd359852c83266c](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/6674bb050ef44d3aa945aa6f9cd359852c83266c) | 1 | — |
+| Özgün risk | `cline/bpqb5dvf` | [392f20d269acb5898024e3875bcf277c7914550c](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/392f20d269acb5898024e3875bcf277c7914550c) | 6 | — |
+| Özgün risk | `codex/startup-data-loading` | [f749afa923301240fb319830bf7deff2ae4f8252](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/f749afa923301240fb319830bf7deff2ae4f8252) | 3 | — |
+| Özgün risk | `copilot/exam-import-auto-mapping` | [574b217dd8977c679164dee8edb39091c5c11c6d](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/574b217dd8977c679164dee8edb39091c5c11c6d) | 1 | — |
+| Özgün risk | `fix/login-logout-session-security` | [e7a550c566f22acd4d689c9f7adec0abce90a469](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/e7a550c566f22acd4d689c9f7adec0abce90a469) | 2 | — |
+| Özgün risk | `security/staging-supabase-failclosed-20261108` | [f3b3357705d395772176de40da1f62571c077d40](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/f3b3357705d395772176de40da1f62571c077d40) | 3 | — |

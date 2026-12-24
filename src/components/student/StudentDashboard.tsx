@@ -76,8 +76,17 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({onNavigateTab
     today,
     (task) => getTaskRealization(task.id).verificationStatus === 'VERIFIED',
   );
+  const weeklyProgress = summarizeStudentHomeworkProgress(
+    thisWeekEntries.map(({task}) => task).filter(isTaskIncludedInMetrics),
+    studentId,
+    today,
+    (task) => getTaskRealization(task.id).verificationStatus === 'VERIFIED',
+  );
+  const weeklyLabel = weeklyProgress.total
+    ? weeklyProgress.completed + ' / ' + weeklyProgress.total + ' onaylandı · %' + weeklyProgress.completedPercent
+    : 'Bu hafta ödev yok';
   const firstName = currentUser.fullName.trim().split(/\s+/)[0] || currentUser.fullName;
-  const pageCardLabel = `Ödevlerim. Bugünkü görevler ${todayTasks.length}, tamamlanan görevler ${completedTasks}, geciken ödevler ${overdueTasks.length}. Bugüne kadar verilen ${homeworkProgress.total} ödevin ${homeworkProgress.completed} tanesi öğretmen tarafından onaylandı, ${homeworkProgress.incomplete} tanesi tamamlanmadı veya onay bekliyor.`;
+  const pageCardLabel = `Ödevlerim. Bugünkü görevler ${todayTasks.length}, tamamlanan görevler ${completedTasks}, geciken ödevler ${overdueTasks.length}. Bugüne kadar verilen ${homeworkProgress.total} ödevin ${homeworkProgress.completed} tanesi öğretmen tarafından onaylandı, ${homeworkProgress.incomplete} tanesi tamamlanmadı veya onay bekliyor. Haftalık ilerleme: ${weeklyLabel}.`;
 
   return (
     <section className="student-dashboard" data-arena-student-dashboard>
@@ -140,9 +149,22 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({onNavigateTab
             </span>
           </span>
 
+          <span className="arena-student-progress" role="group" aria-label="Haftalık ilerleme">
+            <span className="arena-student-progress-heading">
+              <span className="arena-student-progress-title">Haftalık ilerleme</span>
+              <span className="arena-student-progress-total">{weeklyLabel}</span>
+            </span>
+            {weeklyProgress.total > 0 && (
+              <span className="arena-student-progress-bar" role="progressbar" aria-label="Haftalık onay oranı"
+                aria-valuemin={0} aria-valuemax={weeklyProgress.total} aria-valuenow={weeklyProgress.completed}>
+                <span className="arena-student-progress-complete" style={{width:weeklyProgress.completedPercent+'%'}} />
+                <span className="arena-student-progress-incomplete" style={{width:weeklyProgress.incompletePercent+'%'}} />
+              </span>
+            )}
+          </span>
           <span className="arena-student-progress" role="group" aria-label="Ödev tamamlama durumu">
             <span className="arena-student-progress-heading">
-              <span className="arena-student-progress-title">Ödev tamamlama durumu</span>
+              <span className="arena-student-progress-title">Genel ilerleme</span>
               {homeworkProgress.total > 0 && (
                 <span className="arena-student-progress-total">Bugüne kadar verilen {homeworkProgress.total} ödev</span>
               )}

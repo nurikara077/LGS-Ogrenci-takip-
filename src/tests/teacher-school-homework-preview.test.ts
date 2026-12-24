@@ -58,3 +58,21 @@ describe('scoped homework payloads',()=>{
     await expect(approveSchoolHomework(H,{taskId:'task',expected:'PENDING',approved:true},new AbortController().signal)).rejects.toThrow();
   });
 });
+
+describe('074 teacher evidence',()=>{
+  const prior={...input,priorWork:true,dueDate:input.taskDate,resourceId:null,startPage:null,endPage:null};
+  it('allows a scoped pending row to be approved without submission',()=>{
+    const pending={...task,status:'PLANNED',isCompleted:false};
+    expect(parseHomeworkSnapshot({...snapshot,pendingCount:0,tasks:[pending]},H).tasks[0].canApprove).toBe(true);
+    expect(()=>parseHomeworkSnapshot({...snapshot,tasks:[{...pending,verificationStatus:'REJECTED'}]},H)).toThrow();
+  });
+  it('accepts a dated description or a bounded book interval',()=>{
+    expect(parseCreateHomeworkInput(prior)).toEqual(prior);
+    const book={...prior,resourceId:'b',title:null,startPage:3,endPage:7};
+    expect(parseCreateHomeworkInput(book)).toEqual(book);
+  });
+  it.each([{title:null},{endPage:1},{resourceId:'b',startPage:8,endPage:4},
+    {targetQuestions:10},{taskDate:'2099-01-01',dueDate:'2099-01-01'},{verifiedBy:'other'}])('rejects invalid prior work %o',extra=>{
+    expect(()=>parseCreateHomeworkInput({...prior,...extra})).toThrow();
+  });
+});

@@ -2,6 +2,82 @@
 
 Test ve canlı Supabase projelerini ayrı izle. Her kayıt için tarih, ortam, geçiş adı, ilgili dosya, uygulama sonucu, veri kontrolü ve geri dönüş koşullarını yaz. Hazırlanmış SQL ile uygulanmış işlemi ayır. Gizli değerleri ve satır içeriklerini kaydetme.
 
+## 24 Aralık 2026 – [107](docs/aktarim-turu-107.md) · Yeni aktarım kaynakları
+
+lgs-takip-staging üzerinde [20261224193317](supabase/migrations/20261224193317_record_exam_upload_source.sql) uygulandı. Ortak aktarım ve YKS makbuzuna ayrı tür ve PDF özeti eklendi. İki yazıcının yetkileri ve eski kayıtlar korundu. Geri dönüşte yeni alanları silme.
+
+## 24 Aralık 2026 – [106](docs/aktarim-kaynagi-106.md) · Staging aktarım türleri
+
+Salt okunur şema ve toplam kontrolünde yedi aktarım, bir eşleşen PDF nesnesi ve altı belirsiz kaynak görüldü. Kayıt, şema ve yedek değişikliği yok.
+
+## 24 Aralık 2026 – [105](docs/kurtarma-dogrulama-105.md) · Staging kurtarma aracı
+
+Mevcut restore.cjs ve check-format.cjs güncellendi. Çoklu PDF, Excel kanıtı ve öğrenci sonuç bağlantıları için 18 hedefli test geçti. SQL, gerçek veri, yedek ve paket biçimi değişmedi.
+
+## 24 Aralık 2026 – [104](docs/kurtarma-kapsami-104.md) · Çevrimdışı kurtarma kapsamı
+
+Sekiz sentetik dosya denetimi yapıldı. Çoklu nesne ve ters bağlantı kapsamı eksik. Yeni yedek alınmadı. SQL veya kurtarma kodu değişmedi.
+
+## 24 Aralık 2026 – [103](docs/yayin-karari-103.md) · Yayın değerlendirmesi
+
+Yalnız plan güncellendi. 096 gözlemi sürüyorsa korumalı 074, 080, 081 ve 082 adaydır. 089 eşdeğerse atlanır. 102 staging’e özgüdür. SQL uygulanmadı.
+
+## 24 Aralık 2026 – [102](docs/staging-koruma-102.md) · Staging 101 koruması
+
+lgs-takip-staging üzerinde [20261224191237](supabase/migrations/20261224191237_protect_pending_homework_writers.sql) uygulandı. İki yazıcı güncellendi. Altı tablo ve dört işlevin yetkileri korundu. Geri dönüş koşulları görev raporunda.
+
+## 24 Aralık 2026 – 101 · 074 üreticisi ve geri dönüş kaynağı
+
+[101](docs/bekleyen-islemler-101.md) · Yeni up çıktısı korumalıdır. Eski 074 için protect yalnız iki yazıcıyı günceller. Down artık korumasız tanımı kabul etmez. Bekleyen iki yazma isteği ve eski sürümde geçmiş çalışma tekrarı reddedildi. Yalnız geçici PostgreSQL ve PGlite kullanıldı. Hiçbir uzak geçiş uygulanmadı.
+
+## 24 Aralık 2026 – 100 · Geçici yerel PostgreSQL
+
+[100](docs/kilit-provasi-100.md) · 074 ve 082 ile işlem sıraları sınandı. 55P03 ve P7099 korumaları çalıştı. Dönüş sırasında başlayan öğretmen onayı COMMIT sonrasında yazıldı. Eski iptal denemesi geri alındı ve geçici sunucu kaldırıldı. Uzak SQL ve kalıcı veri değişikliği yok.
+
+## 24 Aralık 2026 – 099 · Yalnızca geri dönüş kaynağı ve yerel prova
+
+[074 ters işlemi](docs/staging-migrations/rollback-074.sql) görev tablosunu kilitler ve DIRECT_074 işareti varsa P7099 ile durur. [099](docs/geri-donus-korumasi-099.md) kapsamında koruma öncesi hiçbir 082, 081 veya 080 işlevi kaldırılmadı. Engellenen işlemlerde kayıtlar değişmedi. Uzak SQL yok.
+
+## 24 Aralık 2026 – 098 · Bellek içinde toplu geri dönüş
+
+[074 → 080 → 081 → 082 provası](docs/birlikte-gecis-098.md) ve ters sıra geçti. Ters SQL yeni kayıtları korudu. Eski işlevle sonraki onay iptalinde önceki durum bilgisi kayboldu. Deneme geri alındı. DIRECT_074 kararları varsa güvenli dönüş doğrulanmadan önceki yazma yoluna geçme. Uzak işlem yok.
+
+## 24 Aralık 2026 – 097 · Yalnızca yalıtılmış 074 provası
+
+[Çift şema desteği](docs/cift-sema-097.md) ile iki yardımcı ve farklı izinleri korundu. Dört düzende üç portal gövdesi geri döndü. Gerçek geri dönüş öncesi doğrudan onayları incele ve aynı şemayı kullan. Uzak işlem ve veri değişikliği yok.
+
+## 24 Aralık 2026 – 093 · Çevrimdışı plan
+
+[074 → 080 → 081 → 082 → koşullu 089](docs/sql-gecis-plani-093.md) sırası ve ters işlem koşulları hazırlandı. Hedef geçmişi ve tanımları onaylı incelemede doğrulanmalı. Staging üzerinde geçişleri tekrarlama. Bu görevde SQL yürütülmedi, kayıt değişmedi.
+
+## 24 Aralık 2026 – 089 · [Özel tablo güvenliği](docs/rls-089.md)
+
+Staging’de [20261224182526_enable_private_portal_rls](supabase/migrations/20261224182526_enable_private_portal_rls.sql) uygulandı. Üç tablo önce ve sonra boştu. Doğrudan izin eklenmedi. Dolu tablo ve geri dönüş kontrolleri yalıtılmış ortamda geçti. Kalıcı geri dönüş koşulları görev raporunda. Canlı işlem yok.
+
+## 24 Aralık 2026 – 088 · Yalnızca yerel prova
+
+[074 ileri ve geri dönüş üreticisi](docs/gecis-uyumu-088.md) public ve education_private düzenlerinde bellek içinde doğrulandı. Uygulanmış geçiş ve geçmiş sürüm numarası korunuyor. Staging’de tekrar uygulanmayacak. Uzak SQL veya kayıt değişikliği yok. Geri dönüşte 074 kararlarını inceleyip aynı şemaya uygun down çıktısını kullanın.
+
+## 24 Aralık 2026 – 082 · lgs-takip-staging
+
+Onaylı [20261224074143](supabase/migrations/20261224074143_student_progress_snapshot.sql) uygulandı. Mevcut işlevleri değiştirmeyen salt okunur özet ve service_role çağrı noktası eklendi. [082](docs/ogrenci-ilerleme-082.md) kontrolünde 11 öğrenci, 47 ödev ve 26 çalışma sayıları korundu. Geri dönüşte önce önceki uygulamaya dön. Bağımlılık kontrolü ve ayrı onayla önce public.education_student_progress_snapshot, ardından education_private.student_progress_snapshot işlevlerini (text,text,public.education_level) imzasıyla kaldır. Diğer ortamlarda uygulama öncesinde bu geçiş gerekir.
+
+## 24 Aralık 2026 – 081 · lgs-takip-staging
+
+Onaylı [20261224073221](supabase/migrations/20261224073221_student_book_search.sql) uygulandı. Özel okuma işlevi ve service_role için çağrı noktası eklendi. Mevcut işlevler ve veriler değişmedi. [081 kontrolleri](docs/ogrenci-kaynak-arama-081.md) geçti. Geri dönüş gerektiğinde önce uygulamayı önceki sürüme al. Bağımlılıkları kontrol et. Ayrı onayla önce public.education_student_book_search, ardından education_private.student_book_search işlevlerini (text,text,public.education_level,text,text,integer) imzasıyla kaldır. Diğer ortamlarda uygulamadan önce geçiş gerekir.
+
+## 24 Aralık 2026 – 080 · lgs-takip-staging
+
+Onaylı [20261224071514](supabase/migrations/20261224071514_portal_rotate_password.sql) uygulandı. Yeni işlev çağıranın izinleriyle çalışır. Kontrol edilen dört rolden yalnız service_role çalıştırabildi. Kimlik kayıtları 13, oturumlar 18 olarak kaldı. [Geri alınan test](tests/sql/teacher-school-access/password-rotation.sql) altı senaryoda geçti. Geri dönüşte önce önceki uygulamaya dön, yeni işleve bağımlılık kalmadığını doğrula, ayrı onayla yalnız public.education_portal_session_rotate_password(text,uuid,text,text,uuid) işlevini kaldır. İptal edilmiş oturumları yeniden açma. Diğer ortamlarda uygulamadan önce geçiş gerekir.
+
+## 23 Aralık 2026 – 074 · Yalnızca lgs-takip-staging
+
+[20261223081055 teacher_direct_prior_work](supabase/migrations/20261223081055_teacher_direct_prior_work.sql) üç özel işlevi güncelledi. CLI taslak dosyası uygulama sonrası uzak geçiş numarasıyla eşlendi. Öğretmen kapsamı mevcut görünürlük ve atama denetimlerinden geçiyor. Doğrudan onayda öğrenci teslim zamanı, soru sayısı ve test ilerlemesi yazılmıyor. Önceki durum verification_note alanındaki DIRECT_074 işaretiyle saklanıyor. Sadece teslimi ve önceki notu olmayan uygun bekleyen ödevler bu yola giriyor. Geçmiş çalışma tek işlemde onaylı oluşturuluyor.
+
+Önce ve sonra 47 ödevin içerik özeti aynı. 26 çalışma, 83 bildirim, 11 öğrenci, 7 ödev-test bağlantısı, 7 test ilerlemesi korundu. Üç işlev için anon ve authenticated doğrudan yürütme izni kapalı. İki kademe için sentetik uygunluk kontrolü geçti. Canlıya işlem yapılmadı.
+
+Geri dönüşte önce yeni işlemleri durdur, 074 ile oluşan onayları incele ve uygulama ile SQL uyumunu doğrula. [Önceki işlevler](docs/staging-migrations/rollback-074.sql) yalıtılmış provada geri yüklendi. Geri dönüş betiği yeni kayıtları silmez. Doğrudan onayların önceki durum bilgisini koruyacak plan olmadan geri dönme.
+
 ## 22 Aralık 2026 – 066 ve 067 · Canlı yayın
 
 [Yayın raporu](docs/yayin-066-067.md) · Canlıda 20261222204324_tarhan_topic_assignment_066_067 uygulandı. Geçiş geçmişine bir satır eklendi. 51 tabloda 5.650 eski kayıt korundu. Geri dönüş provası geçti. Ayrı test geçişlerini canlıda tekrarlama.

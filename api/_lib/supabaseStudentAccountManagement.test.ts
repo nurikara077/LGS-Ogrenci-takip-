@@ -1,5 +1,5 @@
 import {beforeEach, describe, expect, it, vi} from 'vitest';
-import {verifyPbkdf2Password} from './authCrypto.js';
+
 
 const {
   actorMock,
@@ -83,54 +83,10 @@ beforeEach(() => {
 });
 
 describe('student account data management', () => {
-  it('scopes the preview to an active student in the admin organization', async () => {
-    const preview = await previewStudentAccountManagement('admin-1', 'STUDENT_PASSWORD_RESET', 'student-1');
-
-    expect(preview).toMatchObject({
-      operation: 'STUDENT_PASSWORD_RESET',
-      organizationId: 'org-1',
-      studentId: 'student-1',
-      targetCount: 1,
-      studentAccountEffects: {
-        userId: 'student-user-1',
-        fullName: 'Örnek Öğrenci',
-        action: 'RESET_PASSWORD',
-        requiresPasswordChange: true,
-      },
-    });
-    expect(preview.planToken).toMatch(/^[a-f0-9]{64}$/);
-    expect(credentialMock).toHaveBeenCalledWith('student-user-1');
-  });
-
-  it('resets the password to a PBKDF2 hash of 12345 and forces a password change', async () => {
-    const preview = await previewStudentAccountManagement('admin-1', 'STUDENT_PASSWORD_RESET', 'student-1');
-    const result = await executeStudentAccountManagement(
-      'admin-1',
-      'STUDENT_PASSWORD_RESET',
-      'student-1',
-      'ŞİFREYİ 12345 YAP',
-      preview.planToken,
-    );
-
-    expect(resetCredentialMock).toHaveBeenCalledTimes(1);
-    const [userId, oldHash, mustChange, passwordHash] = resetCredentialMock.mock.calls[0];
-    expect(userId).toBe('student-user-1');
-    expect(oldHash).toBe('pbkdf2$120000$old$hash');
-    expect(mustChange).toBe(false);
-    expect(passwordHash).not.toBe('12345');
-    expect(verifyPbkdf2Password('12345', passwordHash)).toBe(true);
-    expect(result).toMatchObject({cleanedCount: 1, residualCount: 0});
-  });
-
-  it('creates the first login credential when the student has no credential', async () => {
-    credentialMock.mockResolvedValue(null);
-    const preview = await previewStudentAccountManagement('admin-1', 'STUDENT_PASSWORD_RESET', 'student-1');
-    await executeStudentAccountManagement(
-      'admin-1', 'STUDENT_PASSWORD_RESET', 'student-1', 'ŞİFREYİ 12345 YAP', preview.planToken,
-    );
-    expect(createCredentialMock).toHaveBeenCalledTimes(1);
-    expect(verifyPbkdf2Password('12345', createCredentialMock.mock.calls[0][1])).toBe(true);
-    expect(resetCredentialMock).not.toHaveBeenCalled();
+  it('rejects retired student reset requests without reading or writing account data', async () => {
+    await expect(previewStudentAccountManagement('admin-1','STUDENT_PASSWORD_RESET','student-1')).rejects.toMatchObject({statusCode:403});
+    await expect(executeStudentAccountManagement('admin-1','STUDENT_PASSWORD_RESET','student-1','legacy','old-plan')).rejects.toMatchObject({statusCode:403});
+    for (const call of [actorMock,client.from,credentialMock,createCredentialMock,resetCredentialMock]) expect(call).not.toHaveBeenCalled();
   });
 
   it('deactivates both the login account and student profile after confirmation', async () => {
@@ -161,36 +117,16 @@ describe('student account data management', () => {
       .rejects.toMatchObject({statusCode: 409});
     tables.students[0].is_active = true;
 
-    const preview = await previewStudentAccountManagement('admin-1', 'STUDENT_PASSWORD_RESET', 'student-1');
+    const preview = await previewStudentAccountManagement('admin-1', 'STUDENT_DEACTIVATE', 'student-1');
     await expect(executeStudentAccountManagement(
-      'admin-1', 'STUDENT_PASSWORD_RESET', 'student-1', 'YANLIŞ', preview.planToken,
+      'admin-1', 'STUDENT_DEACTIVATE', 'student-1', 'YANLIŞ', preview.planToken,
     )).rejects.toMatchObject({statusCode: 400});
     await expect(executeStudentAccountManagement(
-      'admin-1', 'STUDENT_PASSWORD_RESET', 'student-1', 'ŞİFREYİ 12345 YAP', 'stale',
+      'admin-1', 'STUDENT_DEACTIVATE', 'student-1', 'ÖĞRENCİYİ PASİFE AL', 'stale',
     )).rejects.toMatchObject({statusCode: 409});
     expect(resetCredentialMock).not.toHaveBeenCalled();
   });
 
-  it('rejects a reset when the credential changed after preview', async () => {
-    const preview = await previewStudentAccountManagement('admin-1', 'STUDENT_PASSWORD_RESET', 'student-1');
-    credentialMock.mockResolvedValueOnce({
-      userId: 'student-user-1', passwordHash: 'another-hash', mustChangePassword: false,
-    });
-
-    await expect(executeStudentAccountManagement(
-      'admin-1', 'STUDENT_PASSWORD_RESET', 'student-1', 'ŞİFREYİ 12345 YAP', preview.planToken,
-    )).rejects.toMatchObject({statusCode: 409});
-    expect(resetCredentialMock).not.toHaveBeenCalled();
-  });
-
-  it('rejects a concurrent credential update before replacing the password', async () => {
-    const preview = await previewStudentAccountManagement('admin-1', 'STUDENT_PASSWORD_RESET', 'student-1');
-    resetCredentialMock.mockResolvedValueOnce(null);
-
-    await expect(executeStudentAccountManagement(
-      'admin-1', 'STUDENT_PASSWORD_RESET', 'student-1', 'ŞİFREYİ 12345 YAP', preview.planToken,
-    )).rejects.toMatchObject({statusCode: 409});
-  });
 
   it('keeps the student login active if profile deactivation fails', async () => {
     const preview = await previewStudentAccountManagement('admin-1', 'STUDENT_DEACTIVATE', 'student-1');

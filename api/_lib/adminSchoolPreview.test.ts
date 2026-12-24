@@ -1,9 +1,10 @@
 import {beforeEach,describe,expect,it,vi} from 'vitest';
-const {actor,rpc,preview,guard}=vi.hoisted(()=>({actor:vi.fn(),rpc:vi.fn(),preview:vi.fn(),guard:vi.fn()}));
-vi.mock('./supabase.js',async original=>{const actual=await original<typeof import('./supabase.js')>();return {...actual,getSupabaseServerClient:()=>({rpc})};});
+const {from,actor,rpc,preview,guard}=vi.hoisted(()=>({from:vi.fn(),actor:vi.fn(),rpc:vi.fn(),preview:vi.fn(),guard:vi.fn()}));
+vi.mock('./supabase.js',async original=>{const actual=await original<typeof import('./supabase.js')>();return {...actual,getSupabaseServerClient:()=>({rpc,from})};});
 vi.mock('./supabaseActor.js',async original=>{const actual=await original<typeof import('./supabaseActor.js')>();return {...actual,requireSupabaseActor:actor};});
 vi.mock('./teacherSchoolAccess.js',()=>({isTeacherSchoolAccessPreviewEnabled:preview,readEffectiveTeacherSchoolAccess:vi.fn()}));
 vi.mock('./firstLoginGuard.js',()=>({requireCompletedPasswordChange:guard}));
+import {hashPbkdf2Password,issueInitialCredential} from './authCrypto';
 import handler from '../data.js';
 const H='HIGH_SCHOOL',M='MIDDLE_SCHOOL',session={id:'real-admin',organizationId:'real-org',role:'ADMIN'},requestId='12345678-1234-4234-8234-123456789012';
 const mutation={requestId,operation:'SET_BRANCH',teacherUserId:'teacher',expectedProfileId:null,expectedBranchId:null,branchId:'subject'};
@@ -12,6 +13,61 @@ const flag='TEACHER_SCHOOL_PORTAL_PREVIEW';
 beforeEach(()=>{vi.resetAllMocks();const old=process.env[flag];process.env[flag]='1';preview.mockReturnValue(true);guard.mockResolvedValue(session.id);actor.mockResolvedValue(session);rpc.mockResolvedValue({data:model,error:null});return()=>{if(old===undefined)delete process.env[flag];else process.env[flag]=old;};});
 function response(){const res={status:vi.fn(),json:vi.fn(),setHeader:vi.fn()};res.status.mockReturnValue(res);res.json.mockReturnValue(res);return res;}
 async function call(action:string,data?:unknown,educationLevel:unknown=H){const res=response();await handler({method:'POST',body:{action,data,educationLevel,userId:'forged',organizationId:'forged'}},res);return res;}
+describe('retired password summary',()=>{
+ const action='admin-retired-password-count';
+ function page(rows:unknown[],count=rows.length){
+  const q={select:vi.fn().mockReturnThis(),eq:vi.fn().mockReturnThis(),in:vi.fn().mockReturnThis(),
+    order:vi.fn().mockReturnThis(),limit:vi.fn().mockReturnThis(),gt:vi.fn().mockReturnThis(),data:rows,count,error:null};
+  from.mockReturnValueOnce(q);
+  return q;
+ }
+ const member=(id:string,role='STUDENT')=>({id,role,organization_id:session.organizationId,is_active:true});
+ it('returns a number only, including zero after recovery, without modifying personal credentials',async()=>{
+  rpc.mockResolvedValue({data:{allowedLevels:[M,H]},error:null});
+  const old=hashPbkdf2Password('12345');
+  const personal=issueInitialCredential();
+  for(const expected of [2,0]){
+   const users=page([member('s'),member('t','TEACHER'),member('own'),member('missing')]);
+   const hash=expected?old:issueInitialCredential().passwordHash;
+   const creds=page([{user_id:'s',password_hash:hash},{user_id:'t',password_hash:hash},{user_id:'own',password_hash:personal.passwordHash}]);
+   const result=await call(action);
+   expect(result.status).toHaveBeenCalledWith(200);
+   expect(result.setHeader).toHaveBeenCalledWith('Cache-Control','no-store');
+   expect(result.json).toHaveBeenCalledWith({success:true,data:{count:expected}});
+   expect(users.eq).toHaveBeenCalledWith('organization_id',session.organizationId);
+   expect(users.eq).toHaveBeenCalledWith('is_active',true);
+   expect(users.in).toHaveBeenCalledWith('role',['STUDENT','TEACHER']);
+   expect(creds.in).toHaveBeenCalledWith('user_id',['s','t','own','missing']);
+  }
+ });
+ it('refuses non-admin users, limited access and caller-selected accounts',async()=>{
+  for(const role of ['STUDENT','TEACHER']){
+   actor.mockResolvedValueOnce({...session,role});
+   expect((await call(action)).status).toHaveBeenCalledWith(403);
+  }
+  rpc.mockResolvedValueOnce({data:{allowedLevels:[H]},error:null});
+  expect((await call(action)).status).toHaveBeenCalledWith(403);
+  expect((await call(action,{organizationId:'other'})).status).toHaveBeenCalledWith(400);
+  expect(from).not.toHaveBeenCalled();
+ });
+ it('rejects inconsistent scopes or incomplete reads rather than showing a false zero',async()=>{
+  rpc.mockResolvedValue({data:{allowedLevels:[M,H]},error:null});
+  for(const row of [{...member('s'),organization_id:'foreign'},{...member('s'),is_active:false},member('a','ADMIN')]){
+   page([row]);
+   expect((await call(action)).status).toHaveBeenCalledWith(502);
+  }
+  page([member('s')]);page([],1);
+  expect((await call(action)).status).toHaveBeenCalledWith(502);
+ });
+ it('continues past a full page and handles accounts without credentials',async()=>{
+  rpc.mockResolvedValueOnce({data:{allowedLevels:[M,H]},error:null});
+  page(Array.from({length:50},(_,i)=>member(String(i+100))));page([]);
+  const last=page([member('150')]);page([{user_id:'150',password_hash:hashPbkdf2Password('12345')}]);
+  expect((await call(action)).json).toHaveBeenCalledWith({success:true,data:{count:1}});
+  expect(last.gt).toHaveBeenCalledWith('id','149');
+ });
+});
+
 describe('admin school preview endpoints',()=>{
  it('uses session admin and selected directory level, no-store and preview gate',async()=>{
   const result=await call('admin-school-directory',{kind:'TEACHERS'});expect(result.status).toHaveBeenCalledWith(200);

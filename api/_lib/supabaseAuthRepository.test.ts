@@ -401,3 +401,11 @@ describe('Supabase auth repository', () => {
     })).rejects.toBeInstanceOf(SupabaseAuthRepositoryError);
   });
 });
+
+it('requires the verified hash and first-login flag when committing a forced change', async () => {
+  const {updateForcedChangeAuthCredentialByUserId} = await import('./supabaseAuthRepository.js');
+  results.push({data:null,error:null});
+  expect(await updateForcedChangeAuthCredentialByUserId('student','replacement','verified')).toBeNull();
+  expect(query.eq).toHaveBeenCalledWith('password_hash','verified');
+  expect(query.eq).toHaveBeenCalledWith('must_change_password',true);
+});

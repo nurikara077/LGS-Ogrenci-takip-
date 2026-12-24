@@ -102,10 +102,14 @@ BEGIN
     PERFORM public.education_teacher_homework_create(org,actor,'HIGH_SCHOOL',input||jsonb_build_object('requestId',gen_random_uuid(),'targetQuestions',0));
     RAISE EXCEPTION 'Invalid question count accepted';
   EXCEPTION WHEN invalid_parameter_value THEN NULL; END;
-  BEGIN
-    PERFORM public.education_teacher_homework_approval(org,actor,'HIGH_SCHOOL',high_id,'PENDING',true);
-    RAISE EXCEPTION 'Incomplete homework approved';
-  EXCEPTION WHEN SQLSTATE 'PT409' THEN NULL; END;
+  PERFORM public.education_teacher_homework_approval(org,actor,'HIGH_SCHOOL',high_id,'PENDING',true);
+  IF NOT EXISTS(SELECT 1 FROM public.tasks WHERE id=high_id AND verified_by=actor AND verification_status='VERIFIED'
+    AND is_completed AND student_completed_at IS NULL AND teacher_verified_at IS NOT NULL)
+    THEN RAISE EXCEPTION 'Direct approval lost teacher provenance'; END IF;
+  PERFORM public.education_teacher_homework_approval(org,actor,'HIGH_SCHOOL',high_id,'VERIFIED',false);
+  IF NOT EXISTS(SELECT 1 FROM public.tasks WHERE id=high_id AND NOT is_completed AND status='PLANNED'
+    AND student_completed_at IS NULL AND teacher_verified_at IS NULL AND verified_by IS NULL)
+    THEN RAISE EXCEPTION 'Direct undo did not restore plan'; END IF;
   UPDATE public.tasks SET is_completed=true,status='COMPLETED',student_completed_at=now() WHERE id=high_id;
   result:=public.education_teacher_homework_preview(org,actor,'HIGH_SCHOOL');
   IF result->>'pendingCount' IS DISTINCT FROM '1' OR result->'tasks'->0->>'canApprove' IS DISTINCT FROM 'true' THEN RAISE EXCEPTION 'Pending counter failed'; END IF;
@@ -115,7 +119,7 @@ BEGIN
   EXCEPTION WHEN SQLSTATE 'PT409' THEN NULL; END;
   result:=public.education_teacher_homework_approval(org,actor,'HIGH_SCHOOL',high_id,'PENDING',true);
   IF result->>'verificationStatus' IS DISTINCT FROM 'VERIFIED' OR
-    (SELECT count(*) FROM public.audit_logs WHERE entity_id=high_id AND action='TASK_VERIFIED')<>1 OR
+    (SELECT count(*) FROM public.audit_logs WHERE entity_id=high_id AND action='TASK_VERIFIED')<>2 OR
     (SELECT count(*) FROM public.notifications WHERE organization_id=org AND user_id=org||'-h' AND type='TASK_COMPLETED')<>1 THEN
     RAISE EXCEPTION 'Approval audit or notification failed';
   END IF;

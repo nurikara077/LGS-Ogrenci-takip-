@@ -6,21 +6,124 @@ const assert=require('node:assert/strict');
 const {open}=require('./format.cjs');
 const hash=(data,algorithm='sha256')=>createHash(algorithm).update(data).digest('hex');
 
-function checkPDF(doc,storage) {
-  const objects=doc['storage.objects'].rows;
-  assert.equal(objects.length,1);
-  assert.equal(storage.files.length,1);
-  const [object]=objects, [file]=storage.files;
-  assert.equal(object.bucket_id,storage.bucket);
-  assert.equal(file.path,object.name);
-  assert.ok(doc['public.exam_result_imports'].rows.some(row=>row.pdf_path===file.path));
-  const data=Buffer.from(file.content,'base64');
-  assert.equal(data.length,Number(object.metadata.size));
-  assert.equal(data.subarray(0,5).toString(),'%PDF-');
-  assert.ok(data.subarray(-2048).includes('%%EOF'));
-  assert.equal(hash(data,'md5'),String(object.metadata.eTag).replaceAll('"','').toLowerCase());
-  assert.equal(hash(data),file.sha.toLowerCase());
-  return data;
+const PDF_BUCKET='exam-result-pdfs';
+class RecoveryError extends Error {}
+function requireMatch(condition,code) {
+  if(!condition) throw new RecoveryError(code);
+}
+const text=value=>typeof value==='string' && value.trim().length>0;
+function index(rows,key) {
+  requireMatch(Array.isArray(rows),'INVALID_LIST');
+  const map=new Map();
+  for(const row of rows) {
+    const id=key(row);
+    requireMatch(text(id),'INVALID_ID');
+    requireMatch(!map.has(id),'DUPLICATE');
+    map.set(id,row);
+  }
+  return map;
+}
+
+function examPath(row) {
+  requireMatch(text(row.organization_id) && text(row.created_by) &&
+    /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/.test(row.id),'IMPORT_ID');
+  const filename=row.id+'.pdf';
+  if(row.education_level==='MIDDLE_SCHOOL') return filename;
+  requireMatch(row.education_level==='HIGH_SCHOOL','LEVEL');
+  return 'high-school/'+hash(row.organization_id+':'+row.created_by,'md5')+'/'+filename;
+}
+
+function checkResults(doc,imports) {
+  const seen=new Set(), expected=new Set();
+  const scope=(row,id)=>JSON.stringify([row.organization_id,row.education_level,id]);
+  const students=index(doc['public.students'].rows,r=>scope(r,r.id));
+  const users=index(doc['public.users'].rows,r=>JSON.stringify([r.organization_id,r.id]));
+  for(const entry of imports.values()) {
+    requireMatch(users.has(JSON.stringify([entry.organization_id,entry.created_by])),'IMPORT_OWNER');
+  }
+  const studentKey=row=>JSON.stringify([row.import_id,row.student_id]);
+  function parent(row) {
+    const entry=imports.get(row.import_id);
+    requireMatch(entry && row.organization_id===entry.organization_id &&
+      row.education_level===entry.education_level,'IMPORT_SCOPE');
+  }
+  for(const row of doc['public.exam_result_import_rows'].rows) {
+    parent(row);
+    seen.add(row.import_id);
+    if(row.status==='NEEDS_REVIEW' || row.status==='EXCLUDED') continue;
+    requireMatch(['APPROVED','AUTO_RECORDED'].includes(row.status) &&
+      text(row.student_id) && !expected.has(studentKey(row)),'IMPORT_ROW');
+    requireMatch(students.has(scope(row,row.student_id)),'STUDENT_SCOPE');
+    expected.add(studentKey(row));
+  }
+  requireMatch(seen.size===imports.size,'MISSING_ROWS');
+  for(const row of doc['public.student_exam_results'].rows) {
+    parent(row);
+    requireMatch(expected.delete(studentKey(row)),'UNEXPECTED_RESULT');
+  }
+  requireMatch(expected.size===0,'MISSING_RESULT');
+}
+
+function checkFiles(doc,storage,inventory) {
+  const strict=inventory!==undefined;
+  if(strict) requireMatch(inventory?.version===1,'INVENTORY_VERSION');
+  const bucketPath=(bucket,name)=>{
+    requireMatch(bucket===PDF_BUCKET,'UNSUPPORTED_BUCKET');
+    return name;
+  };
+  if(storage.bucket!==undefined) bucketPath(storage.bucket,'');
+  const objects=index(doc['storage.objects'].rows,o=>bucketPath(o.bucket_id,o.name));
+  const files=index(storage.files,f=>bucketPath(f.bucket===undefined?storage.bucket:f.bucket,f.path));
+  const imports=index(doc['public.exam_result_imports'].rows,r=>r.id);
+  const paths=index([...imports.values()],r=>r.pdf_path);
+  const sources=strict?index(inventory.files,f=>bucketPath(f.bucket,f.path)):null;
+  const kinds=strict?index(inventory.imports,r=>r.id):null;
+  if(strict) {
+    requireMatch(kinds.size===imports.size,'IMPORT_COUNT');
+    checkResults(doc,imports);
+  } else {
+    requireMatch(files.size>0,'EMPTY_WITHOUT_INVENTORY');
+  }
+  let excel=0;
+  for(const row of imports.values()) {
+    requireMatch(row.pdf_path===examPath(row),'IMPORT_PATH');
+    const kind=kinds?.get(row.id)?.kind;
+    if(strict) requireMatch(kind==='PDF' || kind==='EXCEL','UNKNOWN_KIND');
+    if(kind==='EXCEL') {
+      requireMatch(!objects.has(row.pdf_path) && !files.has(row.pdf_path),'EXCEL_CONFLICT');
+      excel++;
+    } else if(!files.has(row.pdf_path)) {
+      throw new RecoveryError(strict?'MISSING_PDF':'UNKNOWN_KIND');
+    }
+  }
+  for(const key of objects.keys()) requireMatch(files.has(key),'MISSING_FILE');
+  if(strict) for(const key of sources.keys()) requireMatch(files.has(key),'MISSING_SOURCE_FILE');
+  let bytes=0;
+  for(const [key,file] of files) {
+    const object=objects.get(key);
+    requireMatch(object,'EXTRA_FILE');
+    requireMatch(paths.has(key),'ORPHAN_FILE');
+    const encoded=file.content.replace(/\s/g,'');
+    const data=Buffer.from(encoded,'base64');
+    requireMatch(data.toString('base64')===encoded && data.length===Number(object.metadata.size),'FILE_SIZE_OR_ENCODING');
+    requireMatch(data.subarray(0,5).equals(Buffer.from('%PDF-')) && data.subarray(-2048).includes('%%EOF'),'PDF_MARKERS');
+    const sha=hash(data);
+    requireMatch(sha===file.sha.toLowerCase(),'FILE_DIGEST');
+    if(strict) {
+      const source=sources.get(key);
+      requireMatch(source && source.size===data.length && source.sha256===sha,'SOURCE_MISMATCH');
+    }
+    const tag=String(object.metadata.eTag).replace(/^"|"$/g,'').toLowerCase();
+    if(!strict || /^[a-f0-9]{32}$/.test(tag)) requireMatch(hash(data,'md5')===tag,'ETAG');
+    bytes+=data.length;
+  }
+  return {count:files.size,bytes,excel,strict};
+}
+
+function exportFiles(files,save) {
+  // Never interpret an object path as a local filename. Order matches storage.json.
+  files.forEach((file,i)=>save(files.length===1?'document.pdf':'document-'+(i+1)+'.pdf',
+    Buffer.from(file.content,'base64')));
 }
 
 const ident=s=>'"'+s.replaceAll('"','""')+'"';
@@ -115,8 +218,15 @@ async function restore(db,records) {
 }
 
 async function main() {
-  const [keyPath,option,dest,...extra]=process.argv.slice(2);
-  if(!keyPath || extra.length || (option && (option!=='--export' || !dest)))
+  const [keyPath,...args]=process.argv.slice(2);
+  let inventory;
+  if(args[0]==='--inventory') {
+    args.shift();
+    if(!args[0]) throw Error('Usage');
+    inventory=JSON.parse(fs.readFileSync(args.shift(),'utf8'));
+  }
+  const [option,dest]=args;
+  if(!keyPath || (args.length && (args.length!==2 || option!=='--export' || !dest)))
     throw Error('Usage');
   const key=fs.readFileSync(keyPath);
   const file=fs.readFileSync(path.join(__dirname,'backup.t360'));
@@ -124,19 +234,29 @@ async function main() {
   try { clear=open(file,key); } finally { key.fill(0); }
   const records=JSON.parse(clear.toString('utf8'));
   clear.fill(0);
-  const pdf=checkPDF(JSON.parse(records.data),JSON.parse(records.storage));
+  const storage=JSON.parse(records.storage);
+  const checked=checkFiles(JSON.parse(records.data),storage,inventory);
   const {PGlite}=require('@electric-sql/pglite');
   const {pgcrypto}=require('@electric-sql/pglite/contrib/pgcrypto');
   const {uuid_ossp}=require('@electric-sql/pglite/contrib/uuid_ossp');
   const db=new PGlite('memory://',{extensions:{pgcrypto,uuid_ossp}});
   try { await db.waitReady; await restore(db,records); } finally { await db.close(); }
-  console.log('PASS PDF bytes:',pdf.length,'SHA-256 and ETag');
+  if(checked.strict) console.log('PASS inventory PDFs:',checked.count,'bytes:',checked.bytes,'Excel:',checked.excel);
+  else {
+    console.log('PASS PDF bytes:',checked.bytes,'SHA-256 and ETag','files:',checked.count);
+    console.warn('LIMITED: package only. Source completeness not verified.');
+  }
   if(option==='--export') {
     fs.mkdirSync(dest,{mode:0o700});
     const save=(filename,data)=>fs.writeFileSync(path.join(dest,filename),data,{flag:'wx',mode:0o600});
     for(const part of ['data','schema','extra','acl2','cols2','storage'])save(part+'.json',records[part]);
-    save('document.pdf',pdf);
+    exportFiles(storage.files,save);
     console.log('PASS plaintext export');
   }
 }
-main().catch(()=>{console.error('Recovery failed. Check the key, package, runtime and output folder.');process.exitCode=1;});
+module.exports={checkFiles,exportFiles};
+if(require.main===module) main().catch(error=>{
+  console.error(error instanceof RecoveryError ? 'Recovery failed: '+error.message :
+    'Recovery failed. Check the key, package, inventory, runtime and output folder.');
+  process.exitCode=1;
+});

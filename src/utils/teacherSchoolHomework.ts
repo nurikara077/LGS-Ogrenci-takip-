@@ -16,6 +16,7 @@ export type HomeworkSnapshot = {
   targetCount:number;tasks:HomeworkRow[];targets:HomeworkTarget[];packageCount?:HomeworkPackageList['packageCount'];packages?:HomeworkPackageList['packages'];
 };
 export type CreateHomeworkInput = {
+  priorWork?:true;resourceId?:string|null;startPage?:number|null;endPage?:number|null;
   requestId:string;studentId:string;teacherId:string;subjectId:string;taskType:SimpleHomeworkType;
   title:string|null;taskDate:string;dueDate:string;targetQuestions:number|null;targetMinutes:number|null;
 };
@@ -56,7 +57,7 @@ export function parseHomeworkSnapshot(raw:unknown,level:SchoolLevel):HomeworkSna
     const t=record(raw);const taskDate=date(t.taskDate),dueDate=date(t.dueDate);
     const taskType=text(t.taskType),isCompleted=bool(t.isCompleted),canApprove=bool(t.canApprove),resourceName=nullableText(t.resourceName);
     if(dueDate<taskDate||!['FREE_TASK','QUESTION_TARGET','PAGE_TARGET','DURATION_TARGET','PERCENT_TARGET','TOPIC_TARGET','TEST_TARGET'].includes(taskType)
-      ||(canApprove&&(!isCompleted||(taskType==='TEST_TARGET'&&t.verificationStatus==='REJECTED')))
+      ||(canApprove&&((!isCompleted&&(t.verificationStatus!=='PENDING'||!['PLANNED','IN_PROGRESS','OVERDUE','INCOMPLETE'].includes(String(t.status))))||(taskType==='TEST_TARGET'&&t.verificationStatus==='REJECTED')))
       ||!['PLANNED','IN_PROGRESS','COMPLETED','LATE_COMPLETED','INCOMPLETE','OVERDUE'].includes(String(t.status)))throw new Error('Incorrect homework row');
     return {id:text(t.id),studentId:text(t.studentId),studentName:text(t.studentName),subjectName:text(t.subjectName),
       resourceName,title:nullableText(t.title),taskType,taskDate,dueDate,...(t.controlDate==null?{}:{controlDate:date(t.controlDate)}),status:text(t.status),verificationStatus:status(t.verificationStatus),
@@ -69,11 +70,21 @@ export function parseHomeworkSnapshot(raw:unknown,level:SchoolLevel):HomeworkSna
 }
 export function parseCreateHomeworkInput(raw:unknown):CreateHomeworkInput{
   const r=record(raw);
-  exactKeys(r,['requestId','studentId','teacherId','subjectId','taskType','title','taskDate','dueDate','targetQuestions','targetMinutes']);
+  const prior=r.priorWork===true;
+  exactKeys(r,[...(prior?['priorWork','resourceId','startPage','endPage']:[]),'requestId','studentId','teacherId','subjectId','taskType','title','taskDate','dueDate','targetQuestions','targetMinutes']);
   const requestId=text(r.requestId);
   if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(requestId)||!isSimpleHomeworkType(r.taskType))throw new Error('Invalid homework request');
   const title=nullableText(r.title)?.trim()||null;
   const taskDate=date(r.taskDate),dueDate=date(r.dueDate),targetQuestions=nullableInteger(r.targetQuestions),targetMinutes=nullableInteger(r.targetMinutes);
+  if(prior){
+    const resourceId=nullableText(r.resourceId),startPage=nullableInteger(r.startPage),endPage=nullableInteger(r.endPage);
+    const today=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Istanbul'}).format(new Date());
+    if(r.taskType!=='FREE_TASK'||targetQuestions!==null||targetMinutes!==null||taskDate!==dueDate||taskDate>today
+      ||(title?.length??0)>500||(resourceId===null?(!title||startPage!==null||endPage!==null)
+        :(!startPage||!endPage||endPage<startPage)))throw new Error('Invalid prior work');
+    return {requestId,studentId:text(r.studentId),teacherId:text(r.teacherId),subjectId:text(r.subjectId),
+      taskType:'FREE_TASK',title,taskDate,dueDate,targetQuestions:null,targetMinutes:null,priorWork:true,resourceId,startPage,endPage};
+  }
   const valid=r.taskType==='FREE_TASK'?Boolean(title)&&targetQuestions===null&&targetMinutes===null:
     r.taskType==='QUESTION_TARGET'?targetQuestions>=1&&targetQuestions<=10000&&targetMinutes===null:
       targetMinutes>=1&&targetMinutes<=1440&&targetQuestions===null;

@@ -91,7 +91,7 @@ export async function runTeacherHomeworkPreview(sessionUserId:string,level:Schoo
     else if(action==='teacher-school-homework-create'){
       const payload=parseCreateHomeworkInput(input);
       rpc='education_teacher_homework_create';params={...args,p_input:payload};
-      expectedId='task-portal-'+payload.requestId.toLowerCase();
+      expectedId=(payload.priorWork?'task-prior-':'task-portal-')+payload.requestId.toLowerCase();
     } else {
       const payload=parseApprovalInput(input);
       rpc='education_teacher_homework_approval';params={...args,p_task:payload.taskId,p_expected:payload.expected,p_approved:payload.approved};

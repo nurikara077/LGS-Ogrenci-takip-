@@ -13,7 +13,7 @@ const admin = {
 };
 
 for (const viewport of [{width: 1440, height: 900}, {width: 390, height: 844}]) {
-  test(`yönetici öğrenci hesabı işlemlerini görür (${viewport.width})`, async ({page}) => {
+  test(`eski veri yönetimi iki hesap türünde de şifre sıfırlamayı kademe yönetimine yönlendirir (${viewport.width})`, async ({page}) => {
     await page.setViewportSize(viewport);
     await page.addInitScript(({prefix, currentAdmin}) => {
       const studentUser = {
@@ -75,6 +75,11 @@ for (const viewport of [{width: 1440, height: 900}, {width: 390, height: 844}]) 
       await route.fulfill({json: {success: true, data: []}});
     });
 
+    const checkResetClosed = async () => {
+      await expect(page.getByText('Şifre sıfırlamak için kademe yönetimini kullanın.', {exact: true})).toBeVisible();
+      await expect(page.getByRole('button', {name: /şifre|parola/i})).toHaveCount(0);
+      await expect(page.locator('input[type="password"]')).toHaveCount(0);
+    };
     await page.goto('/');
     await page.getByRole('button', {name: /^Veri Yönetimi/}).click();
     await expect(page.getByRole('heading', {name: 'Veri Yönetimi', exact: true})).toBeVisible();
@@ -83,12 +88,11 @@ for (const viewport of [{width: 1440, height: 900}, {width: 390, height: 844}]) 
 
     await expect(page.getByRole('heading', {name: 'Ayşe Öğrenci', exact: true})).toBeVisible();
     await expect(page.getByText('ogrenci@example.test', {exact: true})).toBeVisible();
-    await expect(page.getByRole('button', {name: 'Şifreyi 12345 yap', exact: true})).toBeEnabled();
+    await checkResetClosed();
     await expect(page.getByRole('button', {name: 'Öğrenciyi pasife al', exact: true})).toBeEnabled();
-    await expect(page.getByText(/yeni bir şifre belirlemeden sisteme devam edemez/)).toBeVisible();
     await page.getByRole('button', {name: 'Öğretmenler', exact: true}).click();
     await page.getByLabel('Öğretmen seçin').selectOption('teacher-profile-account-test');
     await expect(page.getByRole('heading', {name: 'Can Öğretmen', exact: true})).toBeVisible();
-    await expect(page.getByRole('button', {name: 'Şifreyi 12345 yap', exact: true})).toBeEnabled();
+    await checkResetClosed();
   });
 }
