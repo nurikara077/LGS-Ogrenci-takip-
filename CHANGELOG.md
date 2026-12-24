@@ -4,7 +4,7 @@ Yeni kayıtları en üste ekle. Tarihi, görev numarasını, ortamı, kullanıc�
 
 ## 24 Aralık 2026 – 091 · [Kurtarma hazırlığı](docs/kurtarma-hazirligi-091.md)
 
-Staging 2270c2b üzerinde tarihsel yedek sonuçları ile araçların kapsamı karşılaştırıldı. Son paket ve anahtara bu ortamdan erişilemedi. Yalnızca belgeler güncellendi. Uygulama, veritabanı ve canlı ortam değişmedi.
+Staging 2270c2b üzerinde tarihsel yedek sonuçları ile araçların kapsamı karşılaştırıldı. Son paket ve anahtara bu ortamdan erişilemedi. Kullanıcı ayrı güvenli ortamlarda saklandıklarını teyit etti. Yalnızca belgeler güncellendi. Uygulama, veritabanı ve canlı ortam değişmedi.
 
 ## 24 Aralık 2026 – 090 · [Yayın öncesi değerlendirme](docs/yayin-kabul-090.md)
 

@@ -182,6 +182,8 @@ Bu talimat [LGS-Ogrenci-takip-](https://github.com/nurikara077/LGS-Ogrenci-takip
 - 1 · Staging 2270c2b üzerinde 041, 056, 065 ve 066–067 öncesi kurtarma kanıtları, dosya erişimi ve yerel araçların kapsamı incelendi.
 - 2 · [091](docs/kurtarma-hazirligi-091.md) değerlendirmesi tamamlandı. Paket ve ayrı anahtar bu ortamda doğrulanamadı. Canlı erişimi yok. 092 önerisi çevrimdışı paket kontrolü.
 
+- 3 · Kullanıcı ZIP ve 065 anahtarının ayrı güvenli ortamlarda saklandığını teyit etti. Teknik kurtarma doğrulaması açık.
+
 ## İş sırası
 
 1. **Canlıya geçiş sonrası kontroller** — Yönetici, öğretmen ve öğrenci girişi, kademe geçişi, kayıtların görünümü, iki kademeye yetkili yönetici ve sınıfsız öğrenciler.
