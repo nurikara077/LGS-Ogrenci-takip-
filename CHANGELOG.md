@@ -2,6 +2,10 @@
 
 Yeni kayıtları en üste ekle. Tarihi, görev numarasını, ortamı, kullanıcıya etkisini, doğrulamayı ve varsa bilinen commit bağlantısını yaz. Dağıtımı ayrıca doğruladıysan yayın durumunu kaydet.
 
+## 24 Aralık 2026 – 058 · [Altı dalın son incelemesi](docs/alti-dal-son-kontrol-058.md)
+
+9a8e2fa ile altı uç karşılaştırıldı. 227 hedefli test geçti. Dört dalda karar bekleniyor. İki güvenlik dalında işlev açığı bulunmadı. Silme, birleştirme veya uygulama değişikliği yapılmadı.
+
 ## 24 Aralık 2026 – 058 · [#73 kapanışı](docs/pr-73-kapanis-058.md)
 
 080 sonrasında 350 hedefli test ve 10 yalıtılmış senaryo geçti. #73 birleştirilmeden kapatıldı. Kaynak dal korundu. Staging üzerinde yalnız belgeler güncellendi.

@@ -96,6 +96,14 @@ Bu talimat [LGS-Ogrenci-takip-](https://github.com/nurikara077/LGS-Ogrenci-takip
 
 - 3 · [#73 kapanışı](docs/pr-73-kapanis-058.md) GitHub’da doğrulandı. Birleştirme yok, kaynak 89f05b6 korundu. Açık PR kalmadı. 058 için kalan dal kararları ve kod taraması bekliyor.
 
+## Adım kaydı · 24 Aralık 2026 · 058 / altı dal
+
+- 1 · Altı uzak uç 068 ile aynı. Staging 9a8e2fa ile 75 yol karşılaştırıldı. Sırada işlev ve test kontrolleri var.
+
+- 2 · 16 commitin 15 yaması farklı. 14 yolun içeriği başka konumda da aynı biçimde bulunmadı. 22 dosyada 227 test geçti. Sırada dal kararları ve devir kaydı var.
+
+- 3 · [Altı dal son kontrolü](docs/alti-dal-son-kontrol-058.md) tamamlandı. Dört dalda ürün, arşiv veya test tercihi var. İki güvenlik dalında işlev açığı görülmedi. Silme yapılmadı. Sırada 058 kod ve bağımlılık envanteri var.
+
 ## İş sırası
 
 1. **Canlıya geçiş sonrası kontroller** — Yönetici, öğretmen ve öğrenci girişi, kademe geçişi, kayıtların görünümü, iki kademeye yetkili yönetici ve sınıfsız öğrenciler.
