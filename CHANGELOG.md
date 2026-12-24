@@ -2,6 +2,10 @@
 
 Yeni kayıtları en üste ekle. Tarihi, görev numarasını, ortamı, kullanıcıya etkisini, doğrulamayı ve varsa bilinen commit bağlantısını yaz. Dağıtımı ayrıca doğruladıysan yayın durumunu kaydet.
 
+## 24 Aralık 2026 – 085 · [Arayüz ve paket temizliği](docs/temizlik-085.md)
+
+Staging üzerinde üç kullanılmayan bileşen ve üç paket kaldırıldı. Vite tekilleştirildi. İki kritik sunucu dosyası korundu. Temiz kurulum, 68 test, TypeScript ve derleme geçti. Görünür işlev değişikliği beklenmiyor.
+
 ## 24 Aralık 2026 – 084 · [Önizleme arşivi ve Excel girdisi](docs/arsiv-excel-084.md)
 
 Staging aef3595 incelendi. Yedi eski önizlemenin yerel arşivi doğrulandı. Sabit Excel örnekleri korundu. Uygulama kodu değişmedi.
