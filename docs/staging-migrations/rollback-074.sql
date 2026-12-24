@@ -1,4 +1,19 @@
--- Only after reviewing teacher decisions recorded since 074. No data changes.
+-- 099: keep the check and all three definitions in one statement even in autocommit.
+-- Generate the transaction with homework074.py down. Drain writers first.
+DO $rollback074$
+BEGIN
+  IF current_setting('transaction_isolation') <> 'read committed' THEN
+    RAISE EXCEPTION '074: require a fresh read committed transaction';
+  END IF;
+  LOCK TABLE public.tasks IN SHARE ROW EXCLUSIVE MODE NOWAIT;
+  IF pg_catalog.row_security_active('public.tasks'::regclass) THEN
+    RAISE EXCEPTION '074: cannot verify all teacher decisions';
+  END IF;
+  IF EXISTS (SELECT FROM public.tasks
+             WHERE pg_catalog.starts_with(verification_note, 'DIRECT_074:')) THEN
+    RAISE EXCEPTION '074: protected teacher decisions exist' USING ERRCODE='P7099';
+  END IF;
+
 CREATE OR REPLACE FUNCTION education_private.portal_homework_can_approve(o text, a text, l public.education_level, t public.tasks)
  RETURNS boolean
  LANGUAGE sql
@@ -118,3 +133,4 @@ BEGIN
 END;
 $function$
 ;
+END $rollback074$;

@@ -102,6 +102,11 @@ def build(direction, schema, apply=False):
         raise ValueError('Review 074 scope calls')
     if re.search(r'(?im)^\s*(?:BEGIN|COMMIT|ROLLBACK|END TRANSACTION);', sql):
         raise ValueError('Unexpected transaction control')
+    if direction == 'down' and not (
+        sql.index('DO $rollback074$') < sql.index("ERRCODE='P7099'") < sql.index('CREATE OR REPLACE')
+        and sql.rstrip().endswith('END $rollback074$;')
+    ):
+        raise ValueError('Missing 074 decision guard')
     other = next(name for name in SCHEMAS if name != schema)
     guard = PREFLIGHT.replace('@schema@', schema).replace('@other@', other)
     scope_hash, expected_rows = dual_checks(direction, schema)

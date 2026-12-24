@@ -129,33 +129,54 @@ export async function check098(db) {
   assert.notDeepEqual(written,initial);
   assert.equal(await scalar("(SELECT count(*)::int FROM tasks WHERE verification_note LIKE 'DIRECT_074:%')"),2);
   console.log('PASS combined session, search, approval, prior work, progress and student denial');
-  // Reverse committed steps, never reset the database or restore a snapshot.
-  for (const [,sigs] of [...changes].reverse()) {
-    await tx(sigs.map(sig => 'DROP FUNCTION '+sig+' RESTRICT;').join('\n'));
+  // 099: the guarded 074 reversal must succeed before removing any student API.
+  // Keep the full rehearsal atomic, including a failure in a later RESTRICT.
+  const down = homework('down');
+  assert.match(down,/COMMIT;\s*$/);
+  const removals = [...changes].reverse().flatMap(([,sigs]) =>
+    sigs.map(sig => 'DROP FUNCTION '+sig+' RESTRICT;')).join('\n');
+  const combined = down.replace(/COMMIT;\s*$/,removals+'\nCOMMIT;');
+  const upgraded = await catalog();
+  const progress = () => scalar(`public.education_student_progress_snapshot(${pupil})->'progress'`);
+  async function blocked(sql, expected) {
+    const contents = await data();
+    const summary = await progress();
+    assert.equal(summary.overall.approved,expected);
+    assert.equal(summary.weekly.approved,expected);
+    try {
+      await assert.rejects(run(sql),{code:'P7099'});
+    } finally {
+      await run('ROLLBACK');
+    }
+    assert.deepEqual(await catalog(),upgraded);
+    assert.deepEqual(await tables(),initialTables);
+    assert.deepEqual(await data(),contents);
+    assert.deepEqual(await progress(),summary);
+    await service(`DO $$ BEGIN ${sessionCheck} END $$;`);
   }
-  await run(homework('down'));
+  await blocked(combined,2);
+  assert.deepEqual(await data(),written);
+  console.log('PASS 099 blocked full reversal, preserved approvals, progress, sessions and APIs');
+
+  // Only the synthetic teacher may undo these fixture decisions via the current API.
+  // The rollback itself must never clear markers or alter student evidence.
+  const undo = id => service(`SELECT public.education_teacher_homework_approval(
+    ${teacher},'${id}','VERIFIED',false);`);
+  await undo(task);
+  await blocked(down,1);
+  console.log('PASS 099 prior work alone blocks standalone 074 reversal');
+  await undo('task-prior-'+newSid);
+  const safe = await data();
+  assert.equal((await progress()).overall.approved,0);
+  assert.equal(await scalar("(SELECT count(*)::int FROM tasks WHERE verification_note IS NOT NULL OR is_completed)"),0);
+  await run(combined);
   assert.deepEqual(await catalog(),before);
   assert.deepEqual(await tables(),initialTables);
-  assert.deepEqual(await data(),written);
+  assert.deepEqual(await data(),safe);
   await service(`DO $$ BEGIN
     ${sessionCheck}
     IF public.education_student_portal_snapshot(${pupil})->>'taskCount' IS DISTINCT FROM '2'
-      THEN RAISE EXCEPTION '098 original snapshot'; END IF;
+      THEN RAISE EXCEPTION '099 original snapshot'; END IF;
   END $$;`);
-  // Diagnostic only. Keep writes frozen after reversal until these decisions are reviewed.
-  await run('BEGIN; SET LOCAL ROLE service_role');
-  try {
-    const result = await scalar(`public.education_teacher_homework_approval(${teacher},'${task}','VERIFIED',false)`);
-    assert.equal(result.verificationStatus,'PENDING');
-    await run('RESET ROLE');
-    const state = await scalar(`(SELECT verification_note IS NULL AND is_completed FROM tasks WHERE id='${task}')`);
-    if (state) console.warn('HOLD: legacy revoke clears DIRECT_074 but leaves task completed');
-  } catch (error) {
-    if (error.code !== 'PT409') throw error;
-    console.log('Legacy revoke rejected for protected task');
-  } finally {
-    await run('ROLLBACK');
-  }
-  assert.deepEqual(await data(),written);
-  console.log('PASS 082 -> 081 -> 080 -> 074, preserved writes, sessions and original catalog',before.length,'functions');
+  console.log('PASS 099 safe reversal with no protected decisions, tables and functions',safe.length,before.length);
 }

@@ -33,15 +33,15 @@
 
 ## Kalıcı işlem sonrası geri dönüş
 
-Önce etkilenen yazmaları durdur. [098 bulgusu](birlikte-gecis-098.md) nedeniyle DIRECT_074 kararları korunana kadar 074 geri dönüşünü beklet. Eski onay iptali önceki durum bilgisini silebilir. Yeni kayıtları koru. Uyumlu ve onaylı önceki uygulamaya dön veya bağlantılı çağrıları durdur. Eski uygulama ortak parola ya da eski oturum davranışını yeniden açacaksa o sürüme otomatik dönme. **Yalnız bu yayında değişen nesneleri** ele al. İşlev geri kaldırma gerekmiyorsa uyumlu eklemeleri koru. Geçiş geçmişini silme.
+Önce etkilenen yazmaları durdur ve devam eden istekleri bitir. [099 koruması](geri-donus-korumasi-099.md) ile toplu geri dönüşte güncel 074 down bloğunu diğer kaldırmalardan önce aynı işlem içinde çalıştır. P7099 halinde işlemin tamamını geri al. [098 bulgusu](birlikte-gecis-098.md) nedeniyle DIRECT_074 kararları korunana kadar 074 geri dönüşünü beklet. Eski onay iptali önceki durum bilgisini silebilir. Yeni kayıtları koru. Uyumlu ve onaylı önceki uygulamaya dön veya bağlantılı çağrıları durdur. Eski uygulama ortak parola ya da eski oturum davranışını yeniden açacaksa o sürüme otomatik dönme. **Yalnız bu yayında değişen nesneleri** ele al. İşlev geri kaldırma gerekmiyorsa uyumlu eklemeleri koru. Geçiş geçmişini silme.
 
 | Ters inceleme sırası | Güvenli işlem |
 | --- | --- |
 | 089 | RLS’yi koru. Önceden açık tablolara dokunma. Sorunda önce okuyucunun sahibini ve yetkilerini incele. Koruma azaltmak ayrı karar ve onay gerektirir. |
+| 074 | DIRECT_074 işareti varsa dur. [Ters kaynağı](staging-migrations/rollback-074.sql) hedefin önceki üç tanımıyla karşılaştır. Eşleşirse güncel üreticinin down yönünü ileri geçişteki aynı şemayla kullan. Kayıt silme. |
 | 082 | Çağıran kalmadığı doğrulanır ve kaldırma onaylanırsa önce public.education_student_progress_snapshot, sonra education_private.student_progress_snapshot. İmza (text,text,public.education_level). |
 | 081 | Aynı koşullarla önce public.education_student_book_search, sonra education_private.student_book_search. İmza (text,text,public.education_level,text,text,integer). |
 | 080 | Aynı koşullarla yalnız public.education_portal_session_rotate_password(text,uuid,text,text,uuid). Değişen parolaları geri yazma, iptal edilmiş oturumları canlandırma. |
-| 074 | DIRECT_074 işaretli kararlar ve geçmiş çalışmalar için önceki durumu koruyan plan yoksa dur. [Ters kaynağı](staging-migrations/rollback-074.sql) hedefin önceki üç tanımıyla karşılaştır. Eşleşirse 088 üreticisinin down yönünü ileri geçişteki aynı şemayla kullan. Kayıt silme. |
 
 Kaldırma öncesi veritabanı bağımlılıklarını ve uygulama çağrılarını birlikte denetle. CASCADE kullanma. Son durumda başlangıç tanım ve izinleri, korunan yeni kayıtlar ve hizmet erişimini karşılaştır. Tam yedeğe dönerek aradaki yazmaları ezme.
 

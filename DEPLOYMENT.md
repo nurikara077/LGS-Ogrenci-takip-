@@ -44,6 +44,8 @@
 
 ## 4. Hata halinde
 
+[099 koruması](docs/geri-donus-korumasi-099.md) için güncel 074 down çıktısını kullan. Yazmaları durdur. Toplu dönüşte 074 kontrolünü diğer kaldırmalardan önce aynı işlemde çalıştır. P7099 durumunda geri al, işaretleri koru ve eski yazma yolunu açma.
+
 - İşlem henüz tamamlanmadıysa geri al ve hedefin durumunu doğrula. Bağlantı kesilirse geçiş geçmişini kontrol etmeden aynı SQL'i yeniden çalıştırma.
 - Şema değişikliği tamamlandıysa önceki uygulamanın veri ve yetki uyumluluğunu kontrol et. Uyumluysa onaylı geri dönüş planını uygula. Yeni kayıtları kaybettirecek otomatik silme veya sıfırlama yapma.
 - Etkilenen ortamı, gözlenen hatayı, kullanıcı etkisini, geri alınan adımları ve kalan riski raporla.

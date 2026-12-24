@@ -2,6 +2,10 @@
 
 Test ve canlı Supabase projelerini ayrı izle. Her kayıt için tarih, ortam, geçiş adı, ilgili dosya, uygulama sonucu, veri kontrolü ve geri dönüş koşullarını yaz. Hazırlanmış SQL ile uygulanmış işlemi ayır. Gizli değerleri ve satır içeriklerini kaydetme.
 
+## 24 Aralık 2026 – 099 · Yalnızca geri dönüş kaynağı ve yerel prova
+
+[074 ters işlemi](docs/staging-migrations/rollback-074.sql) görev tablosunu kilitler ve DIRECT_074 işareti varsa P7099 ile durur. [099](docs/geri-donus-korumasi-099.md) kapsamında koruma öncesi hiçbir 082, 081 veya 080 işlevi kaldırılmadı. Engellenen işlemlerde kayıtlar değişmedi. Uzak SQL yok.
+
 ## 24 Aralık 2026 – 098 · Bellek içinde toplu geri dönüş
 
 [074 → 080 → 081 → 082 provası](docs/birlikte-gecis-098.md) ve ters sıra geçti. Ters SQL yeni kayıtları korudu. Eski işlevle sonraki onay iptalinde önceki durum bilgisi kayboldu. Deneme geri alındı. DIRECT_074 kararları varsa güvenli dönüş doğrulanmadan önceki yazma yoluna geçme. Uzak işlem yok.

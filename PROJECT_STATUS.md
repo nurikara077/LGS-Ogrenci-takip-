@@ -1,6 +1,6 @@
 # Tarhan360 – Proje durumu
 
-**24 Aralık 2026** · [098](docs/birlikte-gecis-098.md) birleşik provası tamamlandı. Eski sürümde onay iptali riski açık. [095](docs/yayin-karari-095.md) kararıyla canlı yayın bekliyor. [092](docs/cevrimdisi-kontrol-092.md) ertelendi. Yeni yedek alınmadı. Yayın kabulü açık. [058 devir notu](docs/oturum-devri-058.md) güncellendi. Her adımda AGENTS.md güncellenir.
+**24 Aralık 2026** · [099](docs/geri-donus-korumasi-099.md) ile işaretli kararlar varken 074 geri dönüşü engellendi. [095](docs/yayin-karari-095.md) kararıyla canlı yayın bekliyor. [092](docs/cevrimdisi-kontrol-092.md) ertelendi. Yeni yedek alınmadı. Yayın kabulü açık. [058 devir notu](docs/oturum-devri-058.md) güncellendi. Her adımda AGENTS.md güncellenir.
 
 **Son doğrulanmış canlı uygulama yayını** · 22 Aralık 2026 · [066 ve 067 yayın raporu](docs/yayin-066-067.md)
 

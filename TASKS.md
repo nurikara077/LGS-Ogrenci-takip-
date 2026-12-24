@@ -188,4 +188,6 @@ Aşağıdaki maddeler mevcut işlevlerde eksik kontrolü içindir. Önce geçerl
 
 - [x] **098** · 24 Aralık 2026 · [Birleşik SQL provası](docs/birlikte-gecis-098.md) tamamlandı. Ters geçiş sonrası eski onay iptali riski açık.
 
+- [x] **099** · 24 Aralık 2026 · [074 dönüş koruması](docs/geri-donus-korumasi-099.md) eklendi. İşaretli kararlarla ret ve korunan karar yokken güvenli dönüş geçti.
+
 Yeni işlere sıradaki boş numarayı ver. Tamamlanan görevleri yeniden numaralandırma.

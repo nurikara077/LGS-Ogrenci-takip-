@@ -2,6 +2,8 @@
 
 24 Aralık 2026 · Staging 9fc4047 · **İleri geçiş ve ters SQL geçti. Eski sürümde onay işlemlerini yeniden açma kararı bekliyor.**
 
+> Güncelleme · [099](geri-donus-korumasi-099.md) ile riskli dönüş engellendi. Aşağıdaki sonuçlar 098 sürümüne aittir.
+
 ## Ortam
 
 [Hedefli denetim](../database/release/check-098.mjs), [portal denetleyicisi](../database/release/portal-check.mjs) üzerinden Node 24 ve PGlite 0.6.4 ile çalıştırıldı. Depo kökünden `cd database/release` ve `node portal-check.mjs --check-098` kullanılır. Betik yalnızca memory:// veritabanı kabul eder. Yeni test verisi sentetiktir. Uzak SQL, canlı erişimi, gerçek hesap ve yeni yedek yok.

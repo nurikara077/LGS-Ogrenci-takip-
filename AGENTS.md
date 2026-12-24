@@ -216,6 +216,11 @@ Bu talimat [LGS-Ogrenci-takip-](https://github.com/nurikara077/LGS-Ogrenci-takip
 - 1 · Staging 9fc4047 üzerinde dört geçiş birlikte, çift şemalı bellek ortamında sınandı. Ters SQL sonrasında 151 işlev ve 50 tablo kontrolü geçti.
 - 2 · [098](docs/birlikte-gecis-098.md) tamamlandı. Eski sürümde onay iptali DIRECT_074 işaretini siliyor ve ödev tamamlanmış kalıyor. Tanı işlemi geri alındı. 099 önerisi güvenli geri dönüş denetimi. Canlı erişimi yok.
 
+## Adım kaydı · 24 Aralık 2026 · 099
+
+- 1 · Staging a605f51 üzerinde 074 ters kaynağına kilitli karar kontrolü eklendi. Birleşik provada 074 koruması tüm kaldırmalardan önce çalışıyor.
+- 2 · [099](docs/geri-donus-korumasi-099.md) tamamlandı. İki engelleme ve güvenli dönüş geçti. Canlı erişimi yok. Yayın kabulü açık. 100 önerisi eşzamanlı yazma ve kilit çakışması provası.
+
 ## İş sırası
 
 1. **Canlıya geçiş sonrası kontroller** — Yönetici, öğretmen ve öğrenci girişi, kademe geçişi, kayıtların görünümü, iki kademeye yetkili yönetici ve sınıfsız öğrenciler.
