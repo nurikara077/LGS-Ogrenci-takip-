@@ -119,7 +119,7 @@ Aşağıdaki maddeler mevcut işlevlerde eksik kontrolü içindir. Önce geçerl
   - 22 Aralık 2026 · [056 raporu](docs/yedek-056.md) · Şifreli yedek ve dört geçişin ters provası geçti. [063 provası](docs/tekrar-korumasi-063.md) geçti. [064 izin provası](docs/izin-provasi-064.md) geçti. 065 geçti. Son kabul geçti. Kullanıcı harici kopya almadan devamı onayladı.
 - [x] **057** · 043 hedef uyumunu, izinleri ve geri dönüş hazırlığını doğrula. Açık yayın onayından sonra [yayın prosedürünü](DEPLOYMENT.md) izle. Onaylı staging sürümünü main’e aktar, gerekli veritabanı geçişlerini uygula. Vercel sürümünü, dal içeriklerini, üç paneli ve kayıt bütünlüğünü doğrula. Kalan farkları raporla.
   - 22 Aralık 2026 · [057 canlı yayın raporu](docs/yayin-057.md) · Kayıtlar korundu. Üç panelde 12 otomatik senaryo geçti.
-- [ ] **058** · [Devir planı](docs/oturum-devri-058.md). 26 dal silindi, dört PR kapatıldı. [Yönetici sıfırlaması](docs/parola-teslimi-058.md) staging’de doğrulandı. [#73 açık](docs/pr-73-kapsam-058.md). Eski ortak parola geçişi, zorunlu değişim, yönetici sayacı, son kabul, kalan dal ve ürün kararları, kod ve paket taraması, onaylı temizlik, tam test ve üç panel kabulü bekliyor. Canlı yayın ayrı onay gerektirir.
+- [ ] **058** · [Devir planı](docs/oturum-devri-058.md). 26 dal silindi, dört PR kapatıldı. [Yönetici sıfırlaması](docs/parola-teslimi-058.md) ve [079](docs/eski-parola-079.md) testte doğrulandı. #73 için son karar, kalan dal ve ürün kararları, kod ve paket taraması, onaylı temizlik, tam test ve üç panel kabulü bekliyor. Canlı yayın ayrı onay gerektirir.
 
 - [x] **059** · 22 Aralık 2026 · Öğrenci paneli yönlendirme testi bileşenin yüklenmesini bekliyor. [054 kapsamındaki 107 test geçti](CHANGELOG.md).
 
@@ -154,5 +154,6 @@ Aşağıdaki maddeler mevcut işlevlerde eksik kontrolü içindir. Önce geçerl
 - [x] **076** · 23 Aralık 2026 · [Eski hesapların oluşturulması](docs/hesap-olusturma-076.md) için dört giriş noktasında sabit parola kaldırıldı. Staging d096677 doğrulandı. Mevcut hesaplara işlem yapılmadı.
 - [x] **077** · 23 Aralık 2026 · [Dizin ve kurtarma incelemesi](docs/hesap-guvenligi-077.md) tamamlandı. Dört kurtarma senaryosu geçti. Dizin sorunu 078 ile staging’de giderildi.
 - [x] **078** · 23 Aralık 2026 · [Oturumsuz dizin kapatıldı](docs/hesap-dizini-078.md). Staging 8653541, 315 test, iki derleme ve üç rolde Chrome kontrolü geçti.
+- [x] **079** · 24 Aralık 2026 · [Ortak parola engeli, yönetici sayacı ve hesap kurtarma](docs/eski-parola-079.md) staging 0452284 üzerinde doğrulandı.
 
 Yeni işlere sıradaki boş numarayı ver. Tamamlanan görevleri yeniden numaralandırma.

@@ -8,7 +8,7 @@
 
 ## PR #73 · Güncel karar
 
-[073](parola-duzeltme-073.md), [076](hesap-olusturma-076.md), [077](hesap-guvenligi-077.md) ve [078](hesap-dizini-078.md) sonrasında kalan yönetici sıfırlama farkı [babc48e ile testte giderildi](parola-teslimi-058.md). Sunucu üretir, yöneticiye ilk başarılı yanıtta bir kez gösterilir. Hesap sahibine güvenli teslim yöneticidedir. Yeni hesap ve pasif hesap etkinleştirme akışları bu değişikliğin dışında kaldı. [Taslak #73](https://github.com/nurikara077/LGS-Ogrenci-takip-/pull/73) main hedefli ve açık. [Son kapsam kontrolünde](pr-73-kapsam-058.md) eski ortak parolanın 60 günlük geçişi, girişte zorunlu değişim ve yönetici sayacı eksik bulundu. İlk adım bu kapsamın kararlaştırılmasıdır. Onaysız kapatma, birleştirme veya yayın yapma.
+[073](parola-duzeltme-073.md), [076](hesap-olusturma-076.md), [077](hesap-guvenligi-077.md) ve [078](hesap-dizini-078.md) sonrasında kalan yönetici sıfırlama farkı [babc48e ile testte giderildi](parola-teslimi-058.md). Sunucu üretir, yöneticiye ilk başarılı yanıtta bir kez gösterilir. Hesap sahibine güvenli teslim yöneticidedir. Yeni hesap ve pasif hesap etkinleştirme akışları bu değişikliğin dışında kaldı. [Taslak #73](https://github.com/nurikara077/LGS-Ogrenci-takip-/pull/73) main hedefli ve açık. [Önceki eksikler](pr-73-kapsam-058.md) için [079](eski-parola-079.md) uygulandı. Kullanıcı kararıyla eski ortak parola beklemeden reddediliyor. 60 günlük geçiş başlatma. Yönetici sayacı ve kurtarma doğrulandı. PR kararını bu güncel kapsamla değerlendir. Onaysız kapatma, birleştirme veya yayın yapma.
 
 | Konu | Doğrulanmış durum |
 | --- | --- |
@@ -27,7 +27,7 @@
 
 ## Son kabul ve olası yayın
 
-- Main’e aktarılmamış uygulama işleri [073](parola-duzeltme-073.md), [074](ogretmen-onayi-074.md), [075](pdf-kayit-075.md), [076](hesap-olusturma-076.md) ve [078](hesap-dizini-078.md). 077 incelemedir. 058 parola teslimi de main’e aktarılmadı. Son doğrulanmış test uygulaması babc48e. Belge commit’i ile dağıtım kimliğini ayrı kontrol et.
+- Main’e aktarılmamış uygulama işleri [073](parola-duzeltme-073.md), [074](ogretmen-onayi-074.md), [075](pdf-kayit-075.md), [076](hesap-olusturma-076.md) ve [078](hesap-dizini-078.md). 077 incelemedir. 058 parola teslimi de main’e aktarılmadı. 079 da yalnızca staging’de. Son doğrulanmış test uygulaması 0452284. Belge commit’i ile dağıtım kimliğini ayrı kontrol et.
 - Son değişikliklerden sonra tüm otomatik testleri, TypeScript ve iki derlemeyi, üç paneli, oturumları, yetkileri ve değişen ekranları staging’de yeniden doğrula. Önceki hedefli testler yeni tam kabul yerine geçmez.
 - Son Git farkında tek sürümlü geçiş [074](../supabase/migrations/20261223081055_teacher_direct_prior_work.sql). Testte uygulandı. [Geri dönüş](staging-migrations/rollback-074.sql), [veritabanı kaydı](../DATABASE_CHANGES.md) ve [yayın prosedürünü](../DEPLOYMENT.md) kontrol et. Yayın öncesi güncel farkı ve izinleri yeniden değerlendir.
 - Yeni açık onay olmadan canlıya bağlanma, main’i değiştirme veya geçiş uygulama. Onaylı yayın hazırlığında veritabanı ve dosya yedeğinin güncelliğini, bağımsız kurtarma kopyasını ve ayrı anahtarı, yalıtılmış geri yükleme ve geçiş provasını doğrula. [065 provası](kurtarma-065.md) geçti. Önceki harici kopya istisnası yeni yayın için onay sayılmaz.

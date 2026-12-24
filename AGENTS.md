@@ -62,6 +62,10 @@ Bu talimat [LGS-Ogrenci-takip-](https://github.com/nurikara077/LGS-Ogrenci-takip
 
 - 6 · Tip düzeltmesinden sonra TypeScript, 344 test ve iki derleme geçti. Sırada sabit test adresinde dağıtım, yetki engeli ve sentetik Chrome kontrolü var.
 
+- 7 · Sabit test adresi staging 0452284 sürümünü sunuyor. Sırada sağlık, oturumsuz sayaç reddi ve Chrome kontrolleri var.
+
+- 8 · [079 tamamlandı](docs/eski-parola-079.md). Sağlık 200, oturumsuz sayaç 401, iki sentetik Chrome akışı geçti. Gerçek hesaplar ve canlı korunuyor. Sırada 058 kapsamında #73 değerlendirmesi var.
+
 ## İş sırası
 
 1. **Canlıya geçiş sonrası kontroller** — Yönetici, öğretmen ve öğrenci girişi, kademe geçişi, kayıtların görünümü, iki kademeye yetkili yönetici ve sınıfsız öğrenciler.
