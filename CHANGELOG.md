@@ -2,6 +2,10 @@
 
 Yeni kayıtları en üste ekle. Tarihi, görev numarasını, ortamı, kullanıcıya etkisini, doğrulamayı ve varsa bilinen commit bağlantısını yaz. Dağıtımı ayrıca doğruladıysan yayın durumunu kaydet.
 
+## 24 Aralık 2026 – 058 · Tek gösterim
+
+- [Parola teslimi](docs/parola-teslimi-058.md) staging babc48e ile doğrulandı. 334 test, iki derleme, dört SQL ve toplam on sentetik Chrome senaryosu geçti. Gerçek hesaplar ve canlı ortam değişmedi. AGENTS.md adım kaydı eklendi.
+
 ## 24 Aralık 2026 – 058 · Oturum devri ve PR #73
 
 - [Son inceleme ve açık iş sırası](docs/oturum-devri-058.md) kaydedildi. Tek açık PR #73 ve 49 dal doğrulandı. #91 ve #103 için güncelliğini yitiren notlar düzeltildi.

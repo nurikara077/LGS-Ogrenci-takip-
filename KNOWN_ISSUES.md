@@ -4,7 +4,7 @@ Son değerlendirme 23 Aralık 2026. Bir konuyu kapatırken tarihi, ortamı, kan�
 
 | Konu | Son gözlem | Kapanış ölçütü | Görev |
 | --- | --- | --- | --- |
-| #73 · Geçici parola teslimi açık | [24 Aralık incelemesi](docs/oturum-devri-058.md) · Yönetici geçici parolayı kayıt öncesinde görebiliyor. 077 kurtarmayı, 078 dizin engelini doğruladı. | Başarı sonrası tek gösterim, tekrar isteği ve hesap sahibine güvenli teslim kararını kaydet. PR açık. | 058, 073, 076–078 |
+| #73 · Sıfırlama testte doğrulandı | [058](docs/parola-teslimi-058.md) · Yalnızca ilk başarılı yanıtta gösterim. | Başarılı yanıt alınamadıysa yeni bir sıfırlama gerekir. #73 taslağı açık. | 058, 073, 076–078 |
 | Giriş öncesi dizin · Staging’de giderildi | [078](docs/hesap-dizini-078.md) · HTTP 403 ve üç rolde temizlik doğrulandı. | Tarayıcı temizliği yeni sürüm açıldığında gerçekleşir. Canlı yayın ayrı onay gerektirir. #73 açık. | 058, 077, 078 |
 | Eski hesap oluşturma · Staging doğrulandı | [076](docs/hesap-olusturma-076.md) · Dört eski giriş noktası için sabit parola kaldırıldı. | Mevcut hesapların parolaları değiştirilmedi. Eski istemciler yenilenmeli. PR #73 kararı ve canlı yayın ayrı. | 058, 070, 073, 076 |
 | Parola güvenliği · Staging doğrulandı | [073 raporu](docs/parola-duzeltme-073.md) · İlk giriş doğrulaması ve eski sıfırlama yollarının kapatılması e87baf8 ile test ortamında. | Gerçek hesapta parola değiştirilmedi. Canlı yayın ayrıca onay gerektirir. 070 genel SQL örneği ayrı inceleme bekliyor. | 069, 070, 073 |

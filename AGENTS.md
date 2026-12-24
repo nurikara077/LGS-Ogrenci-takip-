@@ -38,6 +38,10 @@ Bu talimat [LGS-Ogrenci-takip-](https://github.com/nurikara077/LGS-Ogrenci-takip
 
 - 5 · Dört PGlite senaryosunda tekrar ilk parolayı korudu. İşlemler geri alındı. Sırada yalnızca staging dağıtımının doğrulanması var.
 
+- 6 · Uygulama babc48e staging dalına gönderildi. Sabit test adresinde aynı commit READY. Sırada dağıtılan arayüzün kontrolü var.
+
+- 7 · [058 doğrulaması](docs/parola-teslimi-058.md) tamamlandı. Test sitesinde iki sağlık kontrolü ve iki sentetik Chrome akışı geçti. Gerçek hesaplar korunuyor. Sırada #73 kararı ve 058 temizliği var.
+
 ## İş sırası
 
 1. **Canlıya geçiş sonrası kontroller** — Yönetici, öğretmen ve öğrenci girişi, kademe geçişi, kayıtların görünümü, iki kademeye yetkili yönetici ve sınıfsız öğrenciler.

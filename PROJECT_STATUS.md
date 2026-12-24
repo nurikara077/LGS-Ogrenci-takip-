@@ -1,13 +1,13 @@
 # Tarhan360 – Proje durumu
 
-**Yeni sohbet · 24 Aralık 2026** · Önce [058 devir notunu ve PR #73 kararını](docs/oturum-devri-058.md) oku. Tek açık görev 058. İlk adım geçici parolanın ne zaman ve kime gösterileceğini kararlaştırmak. Önceki tarihli değerlendirmeler geçmiş kayıtlardır.
+**24 Aralık 2026** · [058 devir notu](docs/oturum-devri-058.md) · [Parola teslimi](docs/parola-teslimi-058.md) testte tamamlandı. Her adımda AGENTS.md güncellenir.
 
 **Son doğrulanmış canlı uygulama yayını** · 22 Aralık 2026 · [066 ve 067 yayın raporu](docs/yayin-066-067.md)
 
 | Ortam | Yayın kaynağı | Son doğrulama |
 | --- | --- | --- |
 | [Canlı](https://lgs-ogrenci-takip.vercel.app) | main | b2dd083 · Ana sayfa ve sağlık yanıtları HTTP 200. Ödev ekranında sekiz sentetik senaryo geçti. |
-| [Test](https://lgs-ogrenci-takip-staging.vercel.app) | staging | 8653541 · [078 doğrulaması](docs/hesap-dizini-078.md) · İki sağlık yanıtı 200, eski dizin 403. |
+| [Test](https://lgs-ogrenci-takip-staging.vercel.app) | staging | babc48e · [058](docs/parola-teslimi-058.md) · Sağlık kontrolleri 200, iki sentetik Chrome akışı geçti. |
 
 Bu tablo son doğrulama anını gösterir. Belge commitleri dalın son kimliğini değiştirebilir. Yeni oturumda GitHub dalını ve yayındaki sürümü ayrı kontrol et. Test ve canlı veritabanları ayrıdır.
 
@@ -171,7 +171,7 @@ Bu tablo son doğrulama anını gösterir. Belge commitleri dalın son kimliğin
 
 **078 · 23 Aralık 2026** · [Test kabulü](docs/hesap-dizini-078.md) geçti. Staging 8653541 eski listeyi açılışta temizliyor ve dizin isteğini reddediyor. Canlıya yayın yapılmadı.
 
-**Sıradaki görev 058** · [24 Aralık devir planı](docs/oturum-devri-058.md) · #73 açık. Parola teslimi, kalan temizlik, tam kabul ve olası yayın ayrı kararlar. Bu devirde yalnızca belgeler değişti.
+**Sıradaki görev 058** · #73 taslağı için kapatma kararı, kalan temizlik, tam kabul ve olası yayın ayrı adımlardır.
 
 **Yayın planı · 22 Aralık 2026** · 051 ve 052 tamamlandı. [054–058](TASKS.md) kapsamında eski dalların incelenmesi, son kabul, güncel yedek ve geçiş provası, onaylı yayın ve temizlik planlandı. 054–057 tamamlandı, 058 bekliyor.
 
