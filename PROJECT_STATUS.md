@@ -1,13 +1,13 @@
 # Tarhan360 – Proje durumu
 
-**24 Aralık 2026** · [094](docs/yonetici-erisim-094.md) yönetici erişimi ve parola teslim planı hazırlandı. [092](docs/cevrimdisi-kontrol-092.md) ertelendi. Yeni yedek alınmadı. Yayın kabulü açık. [058 devir notu](docs/oturum-devri-058.md) güncellendi. Her adımda AGENTS.md güncellenir.
+**24 Aralık 2026** · [095](docs/yayin-karari-095.md) kararıyla canlı yayın bekliyor. [092](docs/cevrimdisi-kontrol-092.md) ertelendi. Yeni yedek alınmadı. Yayın kabulü açık. [058 devir notu](docs/oturum-devri-058.md) güncellendi. Her adımda AGENTS.md güncellenir.
 
 **Son doğrulanmış canlı uygulama yayını** · 22 Aralık 2026 · [066 ve 067 yayın raporu](docs/yayin-066-067.md)
 
 | Ortam | Yayın kaynağı | Son doğrulama |
 | --- | --- | --- |
 | [Canlı](https://lgs-ogrenci-takip.vercel.app) | main | b2dd083 · Ana sayfa ve sağlık yanıtları HTTP 200. Ödev ekranında sekiz sentetik senaryo geçti. |
-| [Test](https://lgs-ogrenci-takip-staging.vercel.app) | staging | c648385 · [090](docs/yayin-kabul-090.md) · Sabit test adresi ve staging sürümü eşleşti. READY. |
+| [Test](https://lgs-ogrenci-takip-staging.vercel.app) | staging | 2a817ec · [095](docs/yayin-karari-095.md) · Sabit test adresi ve staging sürümü eşleşti. READY. |
 
 Bu tablo son doğrulama anını gösterir. Belge commitleri dalın son kimliğini değiştirebilir. Yeni oturumda GitHub dalını ve yayındaki sürümü ayrı kontrol et. Test ve canlı veritabanları ayrıdır.
 
