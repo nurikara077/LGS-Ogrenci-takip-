@@ -2,6 +2,10 @@
 
 Yeni kayıtları en üste ekle. Tarihi, görev numarasını, ortamı, kullanıcıya etkisini, doğrulamayı ve varsa bilinen commit bağlantısını yaz. Dağıtımı ayrıca doğruladıysan yayın durumunu kaydet.
 
+## 24 Aralık 2026 – [106](docs/aktarim-kaynagi-106.md) · Staging aktarım türleri
+
+Salt okunur şema ve toplam kontrolünde yedi aktarım, bir eşleşen PDF nesnesi ve altı belirsiz kaynak görüldü. Kayıt, şema ve yedek değişikliği yok.
+
 ## 24 Aralık 2026 – [105](docs/kurtarma-dogrulama-105.md) · Staging kurtarma aracı
 
 Mevcut restore.cjs ve check-format.cjs güncellendi. Çoklu PDF, Excel kanıtı ve öğrenci sonuç bağlantıları için 18 hedefli test geçti. SQL, gerçek veri, yedek ve paket biçimi değişmedi.

@@ -4,6 +4,8 @@
 
 [105](docs/kurtarma-dogrulama-105.md) · Staging dalındaki kurtarma aracı çoklu PDF ve bağımsız envanter denetimini destekliyor. 18 sentetik test geçti. Gerçek kaynak tamlığı doğrulanmadı.
 
+[106](docs/aktarim-kaynagi-106.md) · Staging’de yedi ortaokul aktarımından birinin PDF nesnesiyle bağlantısı var. Altısının türü belirsiz.
+
 **Son doğrulanmış canlı uygulama yayını** · 22 Aralık 2026 · [066 ve 067 yayın raporu](docs/yayin-066-067.md)
 
 | Ortam | Yayın kaynağı | Son doğrulama |

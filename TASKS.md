@@ -202,4 +202,6 @@ Aşağıdaki maddeler mevcut işlevlerde eksik kontrolü içindir. Önce geçerl
 
 - [x] **105** · 24 Aralık 2026 · [105](docs/kurtarma-dogrulama-105.md) mevcut kurtarma aracında çoklu PDF, envanter ve aktarım bağlantıları. 18 test geçti.
 
+- [x] **106** · 24 Aralık 2026 · [106](docs/aktarim-kaynagi-106.md) geçmiş aktarım kaynakları incelendi. Altı kayda otomatik tür atanmadı.
+
 Yeni işlere sıradaki boş numarayı ver. Tamamlanan görevleri yeniden numaralandırma.

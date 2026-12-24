@@ -255,6 +255,12 @@ Bu talimat [LGS-Ogrenci-takip-](https://github.com/nurikara077/LGS-Ogrenci-takip
 
 - 2 · [105](docs/kurtarma-dogrulama-105.md) mevcut araçta tamamlandı. 18 hedefli test geçti. Gerçek yedek ve uzak erişim yok. Sırada 106 önerisi aktarım türü kanıtı.
 
+## Adım kaydı · 24 Aralık 2026 · 106
+
+- 1 · 8ae8811 staging kaynağında ortak kayıt yolu ve düzeltme kaynakları incelendi. Sırada salt okunur toplu kapsam kontrolü var.
+
+- 2 · [106](docs/aktarim-kaynagi-106.md) staging salt okunur incelemesi tamamlandı. Yedi aktarımda bir PDF nesnesi eşleşti, altı tür belirsiz. Sırada 107 önerisi yeni kayıtlarda açık kaynak türü.
+
 ## İş sırası
 
 1. **Canlıya geçiş sonrası kontroller** — Yönetici, öğretmen ve öğrenci girişi, kademe geçişi, kayıtların görünümü, iki kademeye yetkili yönetici ve sınıfsız öğrenciler.
