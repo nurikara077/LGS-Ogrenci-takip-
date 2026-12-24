@@ -158,6 +158,6 @@ Aşağıdaki maddeler mevcut işlevlerde eksik kontrolü içindir. Önce geçerl
 
 - [x] **080** · 24 Aralık 2026 · [Oturum yenileme ve Beni hatırla](docs/oturum-yenileme-080.md) üç rolde doğrulandı. Staging c2e663d.
 
-- [ ] **081** · [Kitap ve yayınevi araması, ders filtresi](docs/ogrenci-kaynak-arama-081.md). Test dağıtımı bekleniyor.
+- [x] **081** · [Kitap ve yayınevi araması, ders filtresi](docs/ogrenci-kaynak-arama-081.md). 24 Aralık 2026 · Staging 229868a, iki kademe doğrulandı.
 
 Yeni işlere sıradaki boş numarayı ver. Tamamlanan görevleri yeniden numaralandırma.

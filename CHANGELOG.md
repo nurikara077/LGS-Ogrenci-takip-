@@ -4,7 +4,7 @@ Yeni kayıtları en üste ekle. Tarihi, görev numarasını, ortamı, kullanıc�
 
 ## 24 Aralık 2026 – 081 · [Öğrenci kaynak araması](docs/ogrenci-kaynak-arama-081.md)
 
-Staging için kitap ve yayınevi araması ile ders filtresi eklendi. 223 hedefli test geçti. Mevcut kayıtlar korundu.
+Staging için kitap ve yayınevi araması ile ders filtresi eklendi. 223 hedefli test geçti. Mevcut kayıtlar korundu. [229868a](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/229868a5c584068e2564135b2fe9d03610f6ee35) sabit test adresinde READY olarak doğrulandı. Uygulama ve veritabanı sağlık istekleri 200 döndü. Dağıtılan arayüzde sentetik API yanıtlarıyla ortaokul ve lise için arama, ders filtresi, boş durum ve temizleme Chrome’da geçti. GitHub Actions çalışması görülmedi.
 
 ## 24 Aralık 2026 – 058 · [Altı dalın son incelemesi](docs/alti-dal-son-kontrol-058.md)
 

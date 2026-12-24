@@ -116,6 +116,8 @@ Bu talimat [LGS-Ogrenci-takip-](https://github.com/nurikara077/LGS-Ogrenci-takip
 
 - 5 · 223 test, Chrome, TypeScript ve yalıtılmış SQL geçti. Onaylı 20261224073221 yalnız lgs-takip-staging üzerinde uygulandı. Sekiz örnekte kitap ve ilerleme karşılaştırması geçti. Sırada test adresi var.
 
+- 6 · [081](docs/ogrenci-kaynak-arama-081.md) tamamlandı. 229868a sabit test adresinde doğrulandı. Sağlık 200, ortaokul ve lise sentetik Chrome kontrolleri geçti. Sıradaki öneri 082 ilerleme gösterimi.
+
 ## İş sırası
 
 1. **Canlıya geçiş sonrası kontroller** — Yönetici, öğretmen ve öğrenci girişi, kademe geçişi, kayıtların görünümü, iki kademeye yetkili yönetici ve sınıfsız öğrenciler.
