@@ -96,6 +96,13 @@ async function checkPortal(){
  await run(portal.replace(/COMMIT;\s*$/, 'ROLLBACK;'));
  assert.equal((await db.query("select to_regclass('public.auth_sessions') v")).rows[0].v,null);
  await run(portal);
+ const privateTables=await db.query(`
+   SELECT count(*)::int AS secured FROM pg_class c
+   WHERE relnamespace='education_private'::regnamespace AND relkind='r'
+     AND relname IN ('catalogue_attempts','reported_exam_points','resource_editions')
+     AND relrowsecurity AND NOT relforcerowsecurity
+     AND NOT EXISTS (SELECT FROM pg_policy WHERE polrelid=c.oid)`);
+ assert.equal(privateTables.rows[0].secured,3,'089 private portal RLS');
  if(process.argv.includes('--check-074')){
    const {check074}=await import('./check-074.mjs');
    return check074(db,checkHomeworkAccess);

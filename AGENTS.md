@@ -167,6 +167,11 @@ Bu talimat [LGS-Ogrenci-takip-](https://github.com/nurikara077/LGS-Ogrenci-takip
 - 1 · Staging 6b49fe1 kontrol edildi. 074 ileri ve geri dönüş kaynaklarında public, birleşik kurulumda education_private kullanıldığı doğrulandı. Sırada çevrimdışı üretici ve prova var.
 - 2 · [088](docs/gecis-uyumu-088.md) tamamlandı. İki şemada ileri ve geri dönüş, kapsam, yetki ve tekrar testleri geçti. Uzak SQL yok. Sırada 089 RLS değerlendirmesi var.
 
+## Adım kaydı · 24 Aralık 2026 · 089
+
+- 1 · Staging 106c73f üzerinde üç özel tablo ve yedi işlev incelendi. Sentetik kayıtlarla erişim ve geri dönüş doğrulandı.
+- 2 · [089](docs/rls-089.md) staging’de uygulandı. 50 tabloda RLS açık, 43 yanıt eşleşti. Birleşik kurulum kontrolü geçti. Sıradaki öneri 090 ile kabul kaydını güncellemek.
+
 ## İş sırası
 
 1. **Canlıya geçiş sonrası kontroller** — Yönetici, öğretmen ve öğrenci girişi, kademe geçişi, kayıtların görünümü, iki kademeye yetkili yönetici ve sınıfsız öğrenciler.

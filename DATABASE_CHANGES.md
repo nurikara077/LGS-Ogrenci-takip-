@@ -2,6 +2,10 @@
 
 Test ve canlı Supabase projelerini ayrı izle. Her kayıt için tarih, ortam, geçiş adı, ilgili dosya, uygulama sonucu, veri kontrolü ve geri dönüş koşullarını yaz. Hazırlanmış SQL ile uygulanmış işlemi ayır. Gizli değerleri ve satır içeriklerini kaydetme.
 
+## 24 Aralık 2026 – 089 · [Özel tablo güvenliği](docs/rls-089.md)
+
+Staging’de [20261224182526_enable_private_portal_rls](supabase/migrations/20261224182526_enable_private_portal_rls.sql) uygulandı. Üç tablo önce ve sonra boştu. Doğrudan izin eklenmedi. Dolu tablo ve geri dönüş kontrolleri yalıtılmış ortamda geçti. Kalıcı geri dönüş koşulları görev raporunda. Canlı işlem yok.
+
 ## 24 Aralık 2026 – 088 · Yalnızca yerel prova
 
 [074 ileri ve geri dönüş üreticisi](docs/gecis-uyumu-088.md) public ve education_private düzenlerinde bellek içinde doğrulandı. Uygulanmış geçiş ve geçmiş sürüm numarası korunuyor. Staging’de tekrar uygulanmayacak. Uzak SQL veya kayıt değişikliği yok. Geri dönüşte 074 kararlarını inceleyip aynı şemaya uygun down çıktısını kullanın.

@@ -56,3 +56,4 @@ def portal():
     yield 'REVOKE EXECUTE ON ALL FUNCTIONS IN SCHEMA education_private FROM service_role;'
     yield '\n'.join(grants)
     yield read('portal-end.sql')
+    yield read('../../supabase/migrations/20261224182526_enable_private_portal_rls.sql')

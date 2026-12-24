@@ -119,7 +119,7 @@ Aşağıdaki maddeler mevcut işlevlerde eksik kontrolü içindir. Önce geçerl
   - 22 Aralık 2026 · [056 raporu](docs/yedek-056.md) · Şifreli yedek ve dört geçişin ters provası geçti. [063 provası](docs/tekrar-korumasi-063.md) geçti. [064 izin provası](docs/izin-provasi-064.md) geçti. 065 geçti. Son kabul geçti. Kullanıcı harici kopya almadan devamı onayladı.
 - [x] **057** · 043 hedef uyumunu, izinleri ve geri dönüş hazırlığını doğrula. Açık yayın onayından sonra [yayın prosedürünü](DEPLOYMENT.md) izle. Onaylı staging sürümünü main’e aktar, gerekli veritabanı geçişlerini uygula. Vercel sürümünü, dal içeriklerini, üç paneli ve kayıt bütünlüğünü doğrula. Kalan farkları raporla.
   - 22 Aralık 2026 · [057 canlı yayın raporu](docs/yayin-057.md) · Kayıtlar korundu. Üç panelde 12 otomatik senaryo geçti.
-- [ ] **058** · [Devir planı](docs/oturum-devri-058.md). 26 dal silindi, beş PR kapatıldı. [Yönetici sıfırlaması](docs/parola-teslimi-058.md) ve [079](docs/eski-parola-079.md) testte doğrulandı. [080 sonrası #73 kapatıldı](docs/pr-73-kapanis-058.md). [Altı dalın son kontrolü](docs/alti-dal-son-kontrol-058.md) tamamlandı. [Kod ve paket taraması](docs/kod-taramasi-058.md) tamamlandı. [083](docs/ogrenci-kartlari-083.md) görsel kontrolü geçti. [084](docs/arsiv-excel-084.md) ile iki dalın kararları kaydedildi. [085](docs/temizlik-085.md) test ortamında tamamlandı. [086](docs/son-kabul-086.md) incelemesi tamamlandı. [087](docs/parola-testleri-087.md) ile üç tarayıcı testi geçti. [088](docs/gecis-uyumu-088.md) ile 074 yerel şema farkı giderildi. RLS değerlendirmesi açık. Canlı yayın ayrı onay gerektirir.
+- [ ] **058** · [Devir planı](docs/oturum-devri-058.md). 26 dal silindi, beş PR kapatıldı. [Yönetici sıfırlaması](docs/parola-teslimi-058.md) ve [079](docs/eski-parola-079.md) testte doğrulandı. [080 sonrası #73 kapatıldı](docs/pr-73-kapanis-058.md). [Altı dalın son kontrolü](docs/alti-dal-son-kontrol-058.md) tamamlandı. [Kod ve paket taraması](docs/kod-taramasi-058.md) tamamlandı. [083](docs/ogrenci-kartlari-083.md) görsel kontrolü geçti. [084](docs/arsiv-excel-084.md) ile iki dalın kararları kaydedildi. [085](docs/temizlik-085.md) test ortamında tamamlandı. [086](docs/son-kabul-086.md) incelemesi tamamlandı. [087](docs/parola-testleri-087.md) ile üç tarayıcı testi geçti. [088](docs/gecis-uyumu-088.md) ile 074 yerel şema farkı giderildi. [089](docs/rls-089.md) ile üç özel tablo korundu. Canlı yayın ayrı onay gerektirir.
 
 - [x] **059** · 22 Aralık 2026 · Öğrenci paneli yönlendirme testi bileşenin yüklenmesini bekliyor. [054 kapsamındaki 107 test geçti](CHANGELOG.md).
 
@@ -167,5 +167,7 @@ Aşağıdaki maddeler mevcut işlevlerde eksik kontrolü içindir. Önce geçerl
 - [x] **086** · 24 Aralık 2026 · [Kabul incelemesi](docs/son-kabul-086.md) tamamlandı. Yayın kabulü 058 altında açık.
 - [x] **087** · 24 Aralık 2026 · [Parola testleri](docs/parola-testleri-087.md) güncellendi. Üç hedefli senaryo geçti.
 - [x] **088** · 24 Aralık 2026 · [074 şema uyumu](docs/gecis-uyumu-088.md) iki düzende ileri ve geri dönüşle doğrulandı. Uzak işlem yok.
+
+- [x] **089** · 24 Aralık 2026 · [Özel tablo RLS geçişi](docs/rls-089.md) staging’de uygulandı ve doğrulandı.
 
 Yeni işlere sıradaki boş numarayı ver. Tamamlanan görevleri yeniden numaralandırma.

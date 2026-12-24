@@ -2,6 +2,10 @@
 
 Yeni kayıtları en üste ekle. Tarihi, görev numarasını, ortamı, kullanıcıya etkisini, doğrulamayı ve varsa bilinen commit bağlantısını yaz. Dağıtımı ayrıca doğruladıysan yayın durumunu kaydet.
 
+## 24 Aralık 2026 – 089 · [Özel tablo güvenliği](docs/rls-089.md)
+
+Üç özel tabloda RLS açıldı. Portal kurulumuna aynı koruma ve kontrol eklendi. 43 yanıt değişmedi. Uygulama kodu ve canlı ortam değişmedi.
+
 ## 24 Aralık 2026 – 088 · [074 geçiş uyumu](docs/gecis-uyumu-088.md)
 
 Staging dalına 074 için şema denetimli çevrimdışı üretici eklendi. İki düzende ileri geçiş, geri dönüş, öğretmen kapsamı ve izin kontrolleri geçti. Uzak veritabanları ve uygulama değişmedi.
