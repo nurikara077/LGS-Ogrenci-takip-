@@ -461,6 +461,41 @@ describe('/api/auth Supabase user writes', () => {
     expect(newLogin.body).toMatchObject({user: {id: teacher.id, mustChangePassword: false}});
   });
 
+  it.each(['ADMIN','TEACHER','STUDENT'])('disables the retired password even for a matching %s account',async role=>{
+    const password='12345';
+    const user=adminUser({role});
+    const passwordHash=hashPbkdf2Password(password);
+    findAuthUserByEmail.mockResolvedValue(user);
+    findAuthCredentialByUserId.mockResolvedValue({userId:user.id,passwordHash,mustChangePassword:false});
+    vi.stubEnv('ADMIN_PASSWORD_HASH',passwordHash);
+    const denied=await login({email:user.email,password,rememberMe:true});
+    expect(denied.statusCode).toBe(401);
+    expect(denied.cookie).toBeUndefined();
+    expect(denied.body).toEqual({success:false,error:'Geçersiz e-posta adresi veya parola.'});
+    const change=await authenticatedRequest({action:'change-password',currentPassword:password,newPassword:crypto.randomUUID()});
+    expect(change.statusCode).toBe(401);
+    expect(updateAuthCredentialByUserId).not.toHaveBeenCalled();
+  });
+
+  it.each(['TEACHER','STUDENT'])('allows %s recovery with a unique temporary password and keeps the new password',async role=>{
+    const user=adminUser({role});
+    const issued=issueInitialCredential();
+    const credential={userId:user.id,passwordHash:issued.passwordHash,mustChangePassword:true};
+    findAuthUserByEmail.mockResolvedValue(user);
+    findAuthUserById.mockResolvedValue(user);
+    findAuthCredentialByUserId.mockResolvedValue(credential);
+    const initial=await login({email:user.email,password:issued.initialPassword});
+    expect(initial.body).toMatchObject({success:true,user:{mustChangePassword:true}});
+    const personal=crypto.randomUUID();
+    const changed=await login({action:'change-password',currentPassword:issued.initialPassword,newPassword:personal},{cookie:initial.cookie!.split(';')[0]});
+    expect(changed.statusCode).toBe(200);
+    const [,hash,previous]=updateForcedChangeAuthCredentialByUserId.mock.calls[0];
+    expect(previous===issued.passwordHash).toBe(true);
+    findAuthCredentialByUserId.mockResolvedValue({...credential,passwordHash:hash,mustChangePassword:false});
+    expect((await login({email:user.email,password:issued.initialPassword})).statusCode).toBe(401);
+    expect((await login({email:user.email,password:personal})).body).toMatchObject({success:true,user:{mustChangePassword:false}});
+  });
+
   it('does not let a forced-change session keep the temporary password', async () => {
     const student = teacherUser({id: 'student-1', role: 'STUDENT'});
     findAuthUserById.mockResolvedValue(student);

@@ -3,7 +3,7 @@ import {clearSession, issueSession, selectSessionEducationLevel, sessionEducatio
 import {verifiedPortalSessionUserId,issuePortalSession,revokePortalSession,changePortalSessionPassword} from './_lib/portalSession.js';
 import {requireCompletedPasswordChange} from './_lib/firstLoginGuard.js';
 import {requireMiddleSchoolPortalAccess} from './_lib/middleSchoolPortalAccess.js';
-import {issueInitialCredential, hashPbkdf2Password, verifyPbkdf2Password} from './_lib/authCrypto.js';
+import {isRetiredPassword, issueInitialCredential, hashPbkdf2Password, verifyPbkdf2Password} from './_lib/authCrypto.js';
 import {
   createAuthUserWithCredential,
   findAuthCredentialByUserId,
@@ -350,6 +350,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     }
 
     if (action === 'login') {
+      if (isRetiredPassword(password)) {
+        return res.status(401).json({success: false, error: 'Geçersiz e-posta adresi veya parola.'});
+      }
       const user = await findAuthUserByEmail(email);
       const normalizedRole = user ? normalizeSupabaseRole(user.role) : undefined;
       if (
@@ -507,6 +510,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     body.id = passwordActorId;
     // action === 'change-password'
     const newPassword = typeof body.newPassword === 'string' ? body.newPassword : '';
+    if (isRetiredPassword(newPassword)) return res.status(400).json({success: false, error: 'Bu şifre kullanılamaz.'});
     if (newPassword.length < 5) return res.status(400).json({success: false, error: 'Yeni şifre en az 5 karakter olmalıdır.'});
 
     const user = await findAuthUserById(passwordActorId);
@@ -530,12 +534,12 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     if (
       user.isActive !== true
       || !currentPassword
+      || isRetiredPassword(currentPassword)
       || !verifyPbkdf2Password(currentPassword, credential.passwordHash)
     ) {
       return res.status(401).json({success: false, error: 'Mevcut şifre geçersiz.'});
     }
-    if (newPassword === '12345'
-      || verifyPbkdf2Password(newPassword, credential.passwordHash)) {
+    if (verifyPbkdf2Password(newPassword, credential.passwordHash)) {
       return res.status(400).json({
         success: false,
         error: 'Yeni şifre başlangıç şifresi veya mevcut şifre ile aynı olamaz.',

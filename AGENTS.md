@@ -48,6 +48,20 @@ Bu talimat [LGS-Ogrenci-takip-](https://github.com/nurikara077/LGS-Ogrenci-takip
 
 - 10 · [Son kapsam kontrolü](docs/pr-73-kapsam-058.md) tamamlandı. 19 dosyada 334 test geçti. PR açık. Sıradaki karar eski ortak parola politikası ve yönetici sayacı.
 
+## Adım kaydı · 24 Aralık 2026 · 079
+
+- 1 · Staging 4c5fd48 ve çalışma alanı kontrol edildi. Geçiş süresi yok. Sırada giriş engeli, yönetici sayacı ve sentetik kurtarma doğrulaması var.
+
+- 2 · Eski değerin giriş ve parola değiştirmede kullanılmasına engel eklendi. İki kademe yetkili yönetici için kurum toplamı salt okunur hesaplanıyor. Sırada ekran ve testler var.
+
+- 3 · Öğrenciler ve Öğretmenler ekranlarında toplu sayı isteğe bağlı gösteriliyor. Sırada kapsam, kişisel parola ve kurtarma testleri var.
+
+- 4 · 20 dosyada 344 hedefli test ile Vite ve sunucu derlemeleri geçti. Sırada bellekte kurtarma provası ve TypeScript sonucu var.
+
+- 5 · Dört kurtarma senaryosu geçti ve geri alındı. TypeScript TS2322 için sayaç bileşenine isteğe bağlı key tipi eklendi. Son kontroller tekrar çalıştırılacak.
+
+- 6 · Tip düzeltmesinden sonra TypeScript, 344 test ve iki derleme geçti. Sırada sabit test adresinde dağıtım, yetki engeli ve sentetik Chrome kontrolü var.
+
 ## İş sırası
 
 1. **Canlıya geçiş sonrası kontroller** — Yönetici, öğretmen ve öğrenci girişi, kademe geçişi, kayıtların görünümü, iki kademeye yetkili yönetici ve sınıfsız öğrenciler.

@@ -131,6 +131,7 @@ export function AdminSchoolWorkspace({kind,preferredLevel,onLevelChange}:{key?:s
     {kind==='RESOURCES'&&<label className="text-sm font-medium">Ders<select className={field} value={subject} onChange={e=>setSubject(e.target.value)}><option value="ALL">Tümü</option>{visible.subjects.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select></label>}
     <button type="button" disabled={busy} onClick={reload} className={action}>Yenile</button>
    </div>
+   {allowed?.length===2 && level && (kind==='TEACHERS'||kind==='STUDENTS') && <RetiredPasswordCount key={kind+level+':'+revision} level={level} disabled={busy||Boolean(review)} />}
    {kind!=='RESOURCES'&&level&&<AdminLifecyclePanel key={level+':lifecycle:'+kind+':'+revision} level={level} kind={kind} disabled={busy||Boolean(review)} onBusyChange={setBusy} onSaved={message=>{setBusy(false);setNotice(message);setReview(null);setData(null);setRevision(v=>v+1);}}/>}
    {kind==='TEACHERS'?<>
     <div className="grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)] gap-4">
@@ -345,4 +346,39 @@ function SubjectCreator({busy,queue}:{key?:string;busy:boolean;queue:(p:unknown,
 }
 function DirectoryTable({columns,rows,count}:{columns:string[];rows:string[][];count:number}){
  return <div className="rounded-xl border bg-white overflow-hidden"><p className="p-3 text-sm font-semibold">{rows.length} / {count} kayıt</p><div className="overflow-x-auto"><table className="w-full text-sm text-left"><thead className="bg-slate-50 text-slate-600"><tr>{columns.map(c=><th key={c} className="px-4 py-2">{c}</th>)}</tr></thead><tbody className="divide-y">{rows.map((r,i)=><tr key={i}>{r.map((c,j)=><td key={j} className="px-4 py-3">{c}</td>)}</tr>)}</tbody></table></div>{!rows.length&&<p className="p-5 text-center text-sm text-slate-500">Bu filtrede kayıt yok.</p>}</div>;
+}
+
+function RetiredPasswordCount({level, disabled}: {key?: string; level: SchoolLevel; disabled: boolean}) {
+ const [result, setResult] = useState<number | 'loading' | 'error' | null>(null);
+ const active = useRef<AbortController | null>(null);
+ useEffect(() => () => active.current?.abort(), []);
+ async function refresh() {
+  if (active.current || disabled) return;
+  const request = new AbortController();
+  active.current = request;
+  setResult('loading');
+  try {
+   const response = await adminSchoolRequest('admin-retired-password-count', level, undefined, request.signal);
+   const count = (response as {count?: unknown})?.count;
+   if (typeof count !== 'number' || !Number.isSafeInteger(count) || count < 0) throw Error();
+   if (!request.signal.aborted) setResult(count);
+  } catch {
+   if (!request.signal.aborted) setResult('error');
+  } finally {
+   active.current = null;
+  }
+ }
+ return <section aria-label="Eski ortak parola" className="rounded-xl border bg-white p-4 flex flex-wrap items-center justify-between gap-3">
+  <div className="space-y-1">
+   <h2 className="font-semibold text-slate-900">Eski ortak parolayı kullanan hesaplar</h2>
+   <p className="text-sm text-slate-600">Kurum genelindeki aktif öğrenci ve öğretmenler. Eski parolayla giriş kapalı.</p>
+   <p aria-live="polite" className="text-sm font-semibold">
+    {typeof result === 'number' ? 'Toplam '+result+' hesap' : result === 'loading' ? 'Hesaplar kontrol ediliyor…' : result === 'error' ? 'Sayı alınamadı. Tekrar deneyin.' : null}
+   </p>
+   {typeof result === 'number' && result > 0 && <p className="text-sm text-amber-800">Giriş yapamayan kişinin kimliğini doğrulayıp hesap işlemlerinden geçici şifre oluşturun.</p>}
+  </div>
+  <button type="button" className={action} disabled={disabled || result === 'loading'} onClick={()=>void refresh()}>
+   {result === null ? 'Sayıyı göster' : 'Sayıyı yenile'}
+  </button>
+ </section>;
 }
