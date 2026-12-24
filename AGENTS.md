@@ -221,6 +221,11 @@ Bu talimat [LGS-Ogrenci-takip-](https://github.com/nurikara077/LGS-Ogrenci-takip
 - 1 · Staging a605f51 üzerinde 074 ters kaynağına kilitli karar kontrolü eklendi. Birleşik provada 074 koruması tüm kaldırmalardan önce çalışıyor.
 - 2 · [099](docs/geri-donus-korumasi-099.md) tamamlandı. İki engelleme ve güvenli dönüş geçti. Canlı erişimi yok. Yayın kabulü açık. 100 önerisi eşzamanlı yazma ve kilit çakışması provası.
 
+## Adım kaydı · 24 Aralık 2026 · 100
+
+- 1 · Staging f8d5125 üzerinde geçici PostgreSQL 17.6, iki işlem bağlantısı ve bağımsız gözlemciyle öğretmen onayları ve geri dönüş sınandı.
+- 2 · [100](docs/kilit-provasi-100.md) tamamlandı. Bekleyen onay eski sürüme geçildikten sonra yazılabildi. HOLD, çıkış 2. Canlı erişimi yok. 101 önerisi bekleyen yazmaları engellemek.
+
 ## İş sırası
 
 1. **Canlıya geçiş sonrası kontroller** — Yönetici, öğretmen ve öğrenci girişi, kademe geçişi, kayıtların görünümü, iki kademeye yetkili yönetici ve sınıfsız öğrenciler.

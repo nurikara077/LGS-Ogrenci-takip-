@@ -4,6 +4,7 @@ Son değerlendirme 24 Aralık 2026. Bir konuyu kapatırken tarihi, ortamı, kan�
 
 | Konu | Son gözlem | Kapanış ölçütü | Görev |
 | --- | --- | --- | --- |
+| Bekleyen öğretmen onayı · Açık | [100](docs/kilit-provasi-100.md) · Geri dönüş tamamlanınca bekleyen çağrı DIRECT_074 yazdı. Eski işlevle iptal ilerlemeyi bozdu. | Yazma trafiğini kapalı tut. Yarış koşulu giderilip yalıtılmış denetim geçmeden geri dönüşü onaylama. | 058, 099, 100 |
 | 074 geri dönüşü · Koruma eklendi | [098](docs/birlikte-gecis-098.md) · Eski işlev doğrudan onayla uyumsuz. [099](docs/geri-donus-korumasi-099.md) ile korunan kayıt varsa P7099 döner. | Çıktıyı güncel araçtan üret. İşaretleri silme. Eski yazma yolunu açma. | 058, 074, 098, 099 |
 | 058 yayın kabulü · Açık | [090](docs/yayin-kabul-090.md) · 086 bulguları testte kapandı. [093](docs/sql-gecis-plani-093.md) ile SQL planı hazırlandı. | [095](docs/yayin-karari-095.md) · Güncel kurtarma, hedef SQL provası, yönetici erişimi ve ayrı yayın onayı bekleniyor. | 058, 090, 095 |
 | Eski parola testleri · Kapandı | [087](docs/parola-testleri-087.md) · Üç senaryo geçti. | Güncel kademe akışı, tekrar yanıtı ve eski yolun kapalı olduğu doğrulandı. | 058, 086, 087 |

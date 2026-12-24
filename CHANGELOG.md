@@ -2,6 +2,10 @@
 
 Yeni kayıtları en üste ekle. Tarihi, görev numarasını, ortamı, kullanıcıya etkisini, doğrulamayı ve varsa bilinen commit bağlantısını yaz. Dağıtımı ayrıca doğruladıysan yayın durumunu kaydet.
 
+## 24 Aralık 2026 – 100 · [Eşzamanlı kilit provası](docs/kilit-provasi-100.md)
+
+Staging için üç bağlantılı yerel test eklendi. Öğretmenin önce yazdığı işlem ve mükerrer istek korundu. Geri dönüş sırasında sıraya giren onay geçişten sonra kaydedilebildi. Eski sürümde iptal sonrası teslimsiz ödev inceleme bekliyor göründü. Uygulama ve uzak ortamlar değişmedi.
+
 ## 24 Aralık 2026 – 099 · [Öğretmen kararlarının korunması](docs/geri-donus-korumasi-099.md)
 
 074 dönüşü işaretli kayıt varken duruyor. Yalıtılmış provada öğrenci ilerleme özeti ve öğretmen kararları korundu. Korunan kayıt yokken dönüş geçti. Uygulama ve uzak ortamlar değişmedi.

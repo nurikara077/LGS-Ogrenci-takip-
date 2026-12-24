@@ -190,4 +190,6 @@ Aşağıdaki maddeler mevcut işlevlerde eksik kontrolü içindir. Önce geçerl
 
 - [x] **099** · 24 Aralık 2026 · [074 dönüş koruması](docs/geri-donus-korumasi-099.md) eklendi. İşaretli kararlarla ret ve korunan karar yokken güvenli dönüş geçti.
 
+- [x] **100** · 24 Aralık 2026 · [Eşzamanlı kilit provası](docs/kilit-provasi-100.md) tamamlandı. Geri dönüşten sonra yazabilen bekleyen onay nedeniyle güvenlik kabulü açık.
+
 Yeni işlere sıradaki boş numarayı ver. Tamamlanan görevleri yeniden numaralandırma.

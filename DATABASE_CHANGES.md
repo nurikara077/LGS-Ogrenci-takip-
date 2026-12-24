@@ -2,6 +2,10 @@
 
 Test ve canlı Supabase projelerini ayrı izle. Her kayıt için tarih, ortam, geçiş adı, ilgili dosya, uygulama sonucu, veri kontrolü ve geri dönüş koşullarını yaz. Hazırlanmış SQL ile uygulanmış işlemi ayır. Gizli değerleri ve satır içeriklerini kaydetme.
 
+## 24 Aralık 2026 – 100 · Geçici yerel PostgreSQL
+
+[100](docs/kilit-provasi-100.md) · 074 ve 082 ile işlem sıraları sınandı. 55P03 ve P7099 korumaları çalıştı. Dönüş sırasında başlayan öğretmen onayı COMMIT sonrasında yazıldı. Eski iptal denemesi geri alındı ve geçici sunucu kaldırıldı. Uzak SQL ve kalıcı veri değişikliği yok.
+
 ## 24 Aralık 2026 – 099 · Yalnızca geri dönüş kaynağı ve yerel prova
 
 [074 ters işlemi](docs/staging-migrations/rollback-074.sql) görev tablosunu kilitler ve DIRECT_074 işareti varsa P7099 ile durur. [099](docs/geri-donus-korumasi-099.md) kapsamında koruma öncesi hiçbir 082, 081 veya 080 işlevi kaldırılmadı. Engellenen işlemlerde kayıtlar değişmedi. Uzak SQL yok.

@@ -11,6 +11,8 @@ Bu seçenek henüz ilk geçiş yapılmamış eski LGS şeması içindir. Staging
 
 [098 birleşik provası](../../docs/birlikte-gecis-098.md) için bu dizinde `node portal-check.mjs --check-098` çalıştırılır. [099](../../docs/geri-donus-korumasi-099.md) ile bu denetim P7099 reddini ve işaretsiz güvenli dönüşü sınar.
 
+[100 kilit provası](../../docs/kilit-provasi-100.md) için ayrı yerel PostgreSQL ortamında `node check-100.mjs` kullanılır. HOLD geri dönüş güvenlik kabulünü durdurur.
+
 ## Paketi üretme
 
 Bu klasörde aynı Git sürümünden üretin. Üretici ağ bağlantısı açmaz ve SQL çalıştırmaz.

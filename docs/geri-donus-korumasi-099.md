@@ -2,6 +2,8 @@
 
 24 Aralık 2026 · Staging a605f51 · **Koruma eklendi ve bellekte doğrulandı.** Uygulama, ileri geçiş, gerçek kayıtlar ve uzak ortamlar değişmedi.
 
+> [100 güncellemesi](kilit-provasi-100.md) · Dönüş sırasında sıraya giren bir onay eski sürüme geçildikten sonra kaydedilebildi. Yazmaları kapatmadan dönüş yapma.
+
 ## Karar
 
 [098](birlikte-gecis-098.md) sırasında eski onay iptalinin önceki durumu silebildiği görüldü. [074 ters kaynağı](staging-migrations/rollback-074.sql) artık public.tasks içinde verification_note alanı tam olarak `DIRECT_074:` ile başlayan tek kayıt bile bulursa P7099 ile durur. Durum, kurum, kademe ve silinme filtresi kullanılmaz. İşaretler otomatik temizlenmez. Öğretmen kararları geri alınmaz.
