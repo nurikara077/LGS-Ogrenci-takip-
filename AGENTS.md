@@ -267,6 +267,11 @@ Bu talimat [LGS-Ogrenci-takip-](https://github.com/nurikara077/LGS-Ogrenci-takip
 
 - 2 · [107](docs/aktarim-turu-107.md) SQL uygulandı. 79 ilgili test, TypeScript ve bellek içi SQL provası geçti. Yedi eski aktarım korundu. Sırada staging dağıtım kontrolü ve 108 önerisi kurtarma karşılaştırması.
 
+## Adım kaydı · 25 Aralık 2026 · 058 · Canlı yayın
+
+- 1 · Yedek doğrulandı, canlı veritabanı geçişi ve #104 yayını tamamlandı.
+- 2 · Üç rolün panel erişimi doğrulandı. [Sonuçlar](CHANGELOG.md) proje hafızasına işlendi. Sıradaki kontrol, veri olduğunda öğrenci planı ve sınav ayrıntıları.
+
 ## İş sırası
 
 1. **Canlıya geçiş sonrası kontroller** — Yönetici, öğretmen ve öğrenci girişi, kademe geçişi, kayıtların görünümü, iki kademeye yetkili yönetici ve sınıfsız öğrenciler.
