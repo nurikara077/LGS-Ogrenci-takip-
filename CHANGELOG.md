@@ -2,6 +2,10 @@
 
 Yeni kayıtları en üste ekle. Tarihi, görev numarasını, ortamı, kullanıcıya etkisini, doğrulamayı ve varsa bilinen commit bağlantısını yaz. Dağıtımı ayrıca doğruladıysan yayın durumunu kaydet.
 
+## 24 Aralık 2026 – 080 · [Parola ve oturum](docs/oturum-yenileme-080.md)
+
+Staging için parola değişiminde oturum kimliği yenilendi. Tercih korundu. 350 test ve altı SQL senaryosu geçti. Canlıya uygulanmadı.
+
 ## 24 Aralık 2026 – 058 · 079 sonrası PR #73 kontrolü
 
 - [Oturum yenileme farkı](docs/pr-73-kabul-079-sonrasi.md) nedeniyle taslak açık kaldı. 344 hedefli test geçti. Dört yalıtılmış SQL senaryosunda eksik doğrulandı. Yalnızca belgeler değişti.

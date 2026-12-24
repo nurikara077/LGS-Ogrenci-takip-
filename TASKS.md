@@ -157,3 +157,5 @@ Aşağıdaki maddeler mevcut işlevlerde eksik kontrolü içindir. Önce geçerl
 - [x] **079** · 24 Aralık 2026 · [Ortak parola engeli, yönetici sayacı ve hesap kurtarma](docs/eski-parola-079.md) staging 0452284 üzerinde doğrulandı.
 
 Yeni işlere sıradaki boş numarayı ver. Tamamlanan görevleri yeniden numaralandırma.
+
+- [ ] **080** · [Parola değişiminde oturum yenileme](docs/oturum-yenileme-080.md). Üç rol doğrulandı. Test dağıtımı bekleniyor.

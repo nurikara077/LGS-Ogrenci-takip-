@@ -74,6 +74,18 @@ Bu talimat [LGS-Ogrenci-takip-](https://github.com/nurikara077/LGS-Ogrenci-takip
 
 - 3 · [079 sonrası kabul](docs/pr-73-kabul-079-sonrasi.md) · Dört provada kullanıcı kendi parolasını değiştirince mevcut oturum kimliği geçerli kaldı. #73 açık. Sırada oturum yenileme ve çerez kontrolü var.
 
+## Adım kaydı · 24 Aralık 2026 · 080
+
+- 1 · Başlatan oturumun açık kaldığı doğrulandı. Test projesi ve onay kontrol edildi. Önce yalıtılmış prova yapılacak.
+
+- 2 · Tek işlemde iptal ve yenileme kodu hazırlandı. Tercih sunucudaki ilk süreden okunuyor. Sırada geri alma ve çerez kontrolleri var.
+
+- 3 · Bellekte altı SQL senaryosu geçti. Çakışmada geri alma doğrulandı, örnek kullanıcı kalmadı. Sırada üç rol için API testleri var.
+
+- 4 · 350 test ve derlemeler geçti. Onaylı geçiş yalnız lgs-takip-staging üzerinde uygulandı. Yetki kontrolü geçti, 18 oturum ve 13 kimlik kaydı korundu. Sırada tekrar çalıştırılabilir SQL testi var.
+
+- 5 · Test projesinde altı SQL senaryosu geri alındı. Örnek hesap kalmadı. [080 raporu](docs/oturum-yenileme-080.md) hazır. Sırada staging sürüm kontrolü var.
+
 ## İş sırası
 
 1. **Canlıya geçiş sonrası kontroller** — Yönetici, öğretmen ve öğrenci girişi, kademe geçişi, kayıtların görünümü, iki kademeye yetkili yönetici ve sınıfsız öğrenciler.

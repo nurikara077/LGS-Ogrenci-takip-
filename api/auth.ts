@@ -547,8 +547,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     }
 
     const newPasswordHash = hashPbkdf2Password(newPassword);
-    const updatedCredential = isTeacherPortalPreviewEnabled()
-      ? (await changePortalSessionPassword(req,credential.passwordHash,newPasswordHash)?{userId:user.id,mustChangePassword:false}:null)
+    const portal = isTeacherPortalPreviewEnabled();
+    const rotated = portal ? await changePortalSessionPassword(req, credential.passwordHash, newPasswordHash) : null;
+    const updatedCredential = portal
+      ? (rotated ? {userId:user.id,mustChangePassword:false} : null)
       : credential.mustChangePassword
       ? await updateForcedChangeAuthCredentialByUserId(user.id, newPasswordHash, credential.passwordHash)
       : await updateAuthCredentialByUserId(user.id, {
@@ -566,7 +568,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       throw new SupabaseAuthRepositoryError();
     }
     const normalizedRole = normalizeSupabaseRole(user.role);
-    return res.status(200).json({success: true, user: safeUser({
+    const changedUser = safeUser({
       id: user.id,
       email: user.email,
       fullName: user.displayName,
@@ -574,7 +576,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       organizationId: user.organizationId,
       isActive: user.isActive,
       mustChangePassword: updatedCredential.mustChangePassword,
-    })});
+    });
+    if (rotated) await issueSession(res, changedUser, rotated.rememberMe, rotated.sid);
+    return res.status(200).json({success: true, user: changedUser});
   } catch (error) {
     if (action === 'login' || action === 'change-password' || error instanceof SupabaseAuthRepositoryError) {
       return res.status(503).json({success: false, error: 'Kimlik doğrulama servisi kullanılamıyor.'});

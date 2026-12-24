@@ -2,6 +2,10 @@
 
 Test ve canlı Supabase projelerini ayrı izle. Her kayıt için tarih, ortam, geçiş adı, ilgili dosya, uygulama sonucu, veri kontrolü ve geri dönüş koşullarını yaz. Hazırlanmış SQL ile uygulanmış işlemi ayır. Gizli değerleri ve satır içeriklerini kaydetme.
 
+## 24 Aralık 2026 – 080 · lgs-takip-staging
+
+Onaylı [20261224071514](supabase/migrations/20261224071514_portal_rotate_password.sql) uygulandı. Yeni işlev çağıranın izinleriyle çalışır. Kontrol edilen dört rolden yalnız service_role çalıştırabildi. Kimlik kayıtları 13, oturumlar 18 olarak kaldı. [Geri alınan test](tests/sql/teacher-school-access/password-rotation.sql) altı senaryoda geçti. Geri dönüşte önce önceki uygulamaya dön, yeni işleve bağımlılık kalmadığını doğrula, ayrı onayla yalnız public.education_portal_session_rotate_password(text,uuid,text,text,uuid) işlevini kaldır. İptal edilmiş oturumları yeniden açma. Diğer ortamlarda uygulamadan önce geçiş gerekir.
+
 ## 23 Aralık 2026 – 074 · Yalnızca lgs-takip-staging
 
 [20261223081055 teacher_direct_prior_work](supabase/migrations/20261223081055_teacher_direct_prior_work.sql) üç özel işlevi güncelledi. CLI taslak dosyası uygulama sonrası uzak geçiş numarasıyla eşlendi. Öğretmen kapsamı mevcut görünürlük ve atama denetimlerinden geçiyor. Doğrudan onayda öğrenci teslim zamanı, soru sayısı ve test ilerlemesi yazılmıyor. Önceki durum verification_note alanındaki DIRECT_074 işaretiyle saklanıyor. Sadece teslimi ve önceki notu olmayan uygun bekleyen ödevler bu yola giriyor. Geçmiş çalışma tek işlemde onaylı oluşturuluyor.
