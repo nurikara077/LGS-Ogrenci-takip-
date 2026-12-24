@@ -2,6 +2,10 @@
 
 Yeni kayıtları en üste ekle. Tarihi, görev numarasını, ortamı, kullanıcıya etkisini, doğrulamayı ve varsa bilinen commit bağlantısını yaz. Dağıtımı ayrıca doğruladıysan yayın durumunu kaydet.
 
+## 24 Aralık 2026 – 058 · 079 sonrası PR #73 kontrolü
+
+- [Oturum yenileme farkı](docs/pr-73-kabul-079-sonrasi.md) nedeniyle taslak açık kaldı. 344 hedefli test geçti. Dört yalıtılmış SQL senaryosunda eksik doğrulandı. Yalnızca belgeler değişti.
+
 ## 24 Aralık 2026 – 079 · Eski ortak parola engeli
 
 - [079 raporu](docs/eski-parola-079.md) · Staging 0452284, kurum yöneticisi sayacı, 344 test, dört kurtarma provası, TypeScript, iki derleme ve iki sentetik Chrome akışı geçti. Gerçek hesaplar değişmedi.

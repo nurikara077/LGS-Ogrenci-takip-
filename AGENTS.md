@@ -66,6 +66,14 @@ Bu talimat [LGS-Ogrenci-takip-](https://github.com/nurikara077/LGS-Ogrenci-takip
 
 - 8 · [079 tamamlandı](docs/eski-parola-079.md). Sağlık 200, oturumsuz sayaç 401, iki sentetik Chrome akışı geçti. Gerçek hesaplar ve canlı korunuyor. Sırada 058 kapsamında #73 değerlendirmesi var.
 
+## Adım kaydı · 24 Aralık 2026 · 058 / 079 sonrası kabul
+
+- 1 · Taslak #73 ucu 89f05b6, staging 1036469. Ölçüt 079 uyarınca doğrudan ret. Sırada oturum, sayaç ve kurtarma denetimi var.
+
+- 2 · 344 hedefli test geçti. PR’ın kendi parolasını değiştiren kullanıcı için de çerez yenileme istediği görüldü. Sırada oturum kimliğinin yalıtılmış kontrolü var.
+
+- 3 · [079 sonrası kabul](docs/pr-73-kabul-079-sonrasi.md) · Dört provada kullanıcı kendi parolasını değiştirince mevcut oturum kimliği geçerli kaldı. #73 açık. Sırada oturum yenileme ve çerez kontrolü var.
+
 ## İş sırası
 
 1. **Canlıya geçiş sonrası kontroller** — Yönetici, öğretmen ve öğrenci girişi, kademe geçişi, kayıtların görünümü, iki kademeye yetkili yönetici ve sınıfsız öğrenciler.
