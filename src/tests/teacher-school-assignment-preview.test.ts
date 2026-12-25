@@ -1,5 +1,5 @@
 import {describe,expect,it} from 'vitest';
-import {getAssignableTopicTests,MAX_ASSIGNMENT_TESTS,parseAssignmentInput,parseAssignmentOptionsInput,parseAssignmentOptions,parseAssignmentChoices,parseAssignmentResult} from '../utils/teacherSchoolAssignment';
+import {forSelectedStudents,getAssignableTopicTests,MAX_ASSIGNMENT_TESTS,parseAssignmentInput,parseAssignmentOptionsInput,parseAssignmentOptions,parseAssignmentChoices,parseAssignmentResult} from '../utils/teacherSchoolAssignment';
 const H='HIGH_SCHOOL' as const;
 const target={recipientType:'CLASS' as const,recipientId:'class',teacherId:'teacher',subjectId:'subject'};
 const student={...target,recipientType:'STUDENT' as const,recipientId:'s1'};
@@ -53,7 +53,8 @@ describe('scoped class and resource homework contracts',()=>{
   const payload={...input,topicId:'topic-1',taskType:'TEST_TARGET',startPage:null,endPage:null,
    testSelections:[{resourceTestId:key,expectedRevision:1}]};
   expect(parseAssignmentInput(payload)).toEqual(payload);
-  expect(()=>parseAssignmentInput({...payload,selectionMode:'SELECTED'})).toThrow();
+  expect(parseAssignmentInput({...payload,selectionMode:'SELECTED',studentIds:['s2']}).studentIds).toEqual(['s2']);
+  expect(()=>parseAssignmentInput({...payload,target:student,selectionMode:'SELECTED',studentIds:['s1']})).toThrow();
   const single={...payload,target:student,studentIds:['s1'],controlDate:'2027-01-03'};
   expect(parseAssignmentInput(single).controlDate).toBe('2027-01-03');
   expect(()=>parseAssignmentInput({...single,studentIds:['s2']})).toThrow();
@@ -88,4 +89,19 @@ describe('scoped class and resource homework contracts',()=>{
   expect(()=>parseAssignmentResult({...result,createdCount:1},H,input)).toThrow();
   expect(()=>parseAssignmentResult({...result,educationLevel:'MIDDLE_SCHOOL'},H,input)).toThrow();
  });
+});
+
+it('locks covered topics and counts only missing tests for selected recipients',()=>{
+ const topic={id:'u',name:'Unit',unitName:null,assigned:false,
+  tests:[{...options.tests[0],remaining:1,missingStudentIds:['s2']}]};
+ const catalogue=parseAssignmentOptions({...options,classTopics:[topic]},H,target,'book').classTopics!;
+ expect(forSelectedStudents(catalogue,['s1'])[0].assigned).toBe(true);
+ expect(forSelectedStudents(catalogue,['s2'])[0].tests[0].remaining).toBe(1);
+ expect(forSelectedStudents(catalogue,['s1','s2'])[0].tests[0].remaining).toBe(1);
+ expect(forSelectedStudents(catalogue,[])[0].assigned).toBe(true);
+ expect(forSelectedStudents([{...topic,tests:[{...topic.tests[0],missingStudentIds:[],remaining:0}]}],['s2'])[0].assigned).toBe(true);
+ for(const ids of [['unknown'],['s2','s2'],[]]){
+  const invalid={...topic,tests:[{...topic.tests[0],missingStudentIds:ids}]};
+  expect(()=>parseAssignmentOptions({...options,classTopics:[invalid]},H,target,'book')).toThrow();
+ }
 });
