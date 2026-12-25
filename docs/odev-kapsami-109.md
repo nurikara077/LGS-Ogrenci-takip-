@@ -64,3 +64,13 @@ Bu kontroller için uygulama kodu veya şema değişmedi. Canlıda kayıt oluşt
 **Kayıt sayımı.** Silinen iki ödevin dört test bağlantısında `inactive_at` boş kaldı. İlk kontrolde yalnız bu alana bakıldığı için bağlantılar aktif sayıldı. Etkin eşleşmeleri sayarken bağlı ödevin de silinmemiş olması (`tasks.is_deleted = false`) gerekir. Eski bağlantılar yeniden atamayı engellemedi.
 
 Test işlemi geri alındı. Staging’de 47 ödev kaldı. Canlıda silme veya yeniden atama yapılmadı.
+
+## 110 · Özel öğrencinin ödevi silindikten sonra yeniden atama
+
+25 Aralık 2026’da staging veritabanında öğretmenin bireysel atama ve silme işlevleri sınandı. Sınıfa bağlı olmayan iki örnek öğrenciye aynı kitaptan iki testlik bir konu verildi.
+
+1. İki öğrenci için de konu kapandı. Bireysel silme işlemi yalnızca ikinci öğrencinin tek ödevini etkiledi.
+2. İkinci öğrenci için konunun iki testi de yeniden açıldı. İlk öğrencinin ödevi korundu ve konu onun için kapalı kaldı.
+3. İkinci öğrenciye aynı konu aynı tarihlerle yeniden verildi. Konu tekrar kapandı ve yeni bir tekrar isteği reddedildi.
+
+Son kontrolde iki aktif ödev ve dört benzersiz öğrenci-test eşleşmesi doğrulandı. Test işlemi geri alındı ve staging’de 47 ödev kaldı. Canlıda işlem yapılmadı.
