@@ -74,3 +74,16 @@ Test işlemi geri alındı. Staging’de 47 ödev kaldı. Canlıda silme veya ye
 3. İkinci öğrenciye aynı konu aynı tarihlerle yeniden verildi. Konu tekrar kapandı ve yeni bir tekrar isteği reddedildi.
 
 Son kontrolde iki aktif ödev ve dört benzersiz öğrenci-test eşleşmesi doğrulandı. Test işlemi geri alındı ve staging’de 47 ödev kaldı. Canlıda işlem yapılmadı.
+
+## 111 · Özel öğrencinin başladığı veya tamamladığı ödevin silinmesi
+
+25 Aralık 2026’da staging veritabanında sınıfa bağlı olmayan iki örnek öğrenciye ikişer test içeren bireysel ödev verildi. Öğrenciler başlamadan önce her iki ödev için de silme izni vardı.
+
+| Öğrencinin durumu | Silme izni | Güncel onayla silme | Öğrenci başlamadan alınan onayla silme |
+| --- | --- | --- | --- |
+| Bir testi çözdü (1/2, IN_PROGRESS) | Kapalı | Reddedildi | Reddedildi |
+| İki testi de çözdü (2/2, COMPLETED) | Kapalı | Reddedildi | Reddedildi |
+
+Öğretmenin silme işlevi dört isteği de PT409 koduyla reddetti. Denemelerden önce ve sonra ödev, çalışma ve test ilerleme kayıtları karşılaştırıldı. Hiçbiri değişmedi.
+
+Kontrol sunucu tarafında yapıldı. Test işlemi geri alındı ve staging’de 47 ödev kaldı. Canlıda işlem yapılmadı.
