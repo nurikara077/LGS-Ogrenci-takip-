@@ -52,3 +52,15 @@ Bu kontroller için uygulama kodu veya şema değişmedi. Canlıda kayıt oluşt
 - Konu ikinci öğrenci için açık kaldı. Atama başarılı oldu ve tekrar isteği reddedildi. İki öğrenci için toplam 2 ödev ve 4 benzersiz öğrenci-test eşleşmesi doğrulandı.
 - [Sınıf ve bireysel atama testi](../tests/sql/teacher-school-access/class-topic-homework.sql) geçti. Sınıfta verilen testler bireysel seçimde kapalı kaldı. Sonradan yayımlanan test bir öğrenciye bireysel verildiğinde, sonraki sınıf ataması yalnızca diğer öğrenciye ulaştı.
 - İki senaryonun işlemleri geri alındı. Her deneme sonunda staging’de 47 ödev vardı. Bu kontroller için kod, şema veya canlı sürüm değişmedi.
+
+## 110 · Toplu silme sonrası yeniden atama
+
+25 Aralık 2026’da staging veritabanında öğretmenin atama ve toplu silme işlevleri, iki örnek öğrenci ve iki yayımlanmış testle sınandı.
+
+1. İki öğrenciye aynı konu verildi. Konu kapandı ve tekrar isteği reddedildi.
+2. İki ödev tek işlemde silindi. Aktif ödev sayısı sıfıra indi. Konu yeniden açıldı ve her iki test için de iki öğrenci tekrar alıcı olarak göründü.
+3. Aynı konu iki öğrenciye yeniden verildi. İki aktif ödev ve dört benzersiz öğrenci-test eşleşmesi oluştu. Konu tekrar kapandı ve yeni bir atama isteği reddedildi.
+
+**Kayıt sayımı.** Silinen iki ödevin dört test bağlantısında `inactive_at` boş kaldı. İlk kontrolde yalnız bu alana bakıldığı için bağlantılar aktif sayıldı. Etkin eşleşmeleri sayarken bağlı ödevin de silinmemiş olması (`tasks.is_deleted = false`) gerekir. Eski bağlantılar yeniden atamayı engellemedi.
+
+Test işlemi geri alındı. Staging’de 47 ödev kaldı. Canlıda silme veya yeniden atama yapılmadı.
