@@ -281,6 +281,7 @@ Bu talimat [LGS-Ogrenci-takip-](https://github.com/nurikara077/LGS-Ogrenci-takip
 
 - 1 · Yedi konu ödevinde sınıf üyeliği değişmiş. [Grup doğrulaması](supabase/migrations/20261225123000_legacy_group_removal.sql) özgün kimlikleri doğrular, yalnızca öğretmen kapsamındaki başlanmamış kayıtları döndürür. Panel işlem sayısını onay öncesi gösterir.
 - 2 · [Staging testi](tests/sql/teacher-school-access/legacy-group-removal.sql) eski onayı reddetti, dört örneğin yalnızca ikisi silindi, test geri alındı. Staging 47 → 47. 34 hedefli test ve TypeScript geçti. Canlı önizlemede 10/10 grup doğrulandı, işlem geri alındı. Sırada CI ve onaylı yayın kontrolü var.
+- 3 · [PR #106](https://github.com/nurikara077/LGS-Ogrenci-takip-/pull/106) dört kontrolle geçti, main aada6b0. Staging ve canlı sağlık ile veritabanı bağlantısı başarılı. Staging kilitli atama ve iki kayıtlı onay kontrol edildi. Canlı grup fonksiyonu 10/10 kapsam denetimiyle uygulandı. Öğretmen panelinde yedi grubun tümü önizlemeyle eşleşti. Onaydan vazgeçildi, gerçek ödev silinmedi. Sırada yalnızca öğretmenin ihtiyaç duyduğu atama için kendi silme kararı var.
 
 ## İş sırası
 
