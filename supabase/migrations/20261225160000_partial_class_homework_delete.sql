@@ -1,9 +1,10 @@
 -- 111. Preserve the original scope checks and the locked token recheck.
 DO $patch$
-DECLARE f text; g text;
+DECLARE f text; g text; private_scope boolean;
 BEGIN
  IF (SELECT md5(prosrc) FROM pg_proc WHERE oid='education_private.portal_homework_manage_group(text,text,public.education_level,text)'::regprocedure) IS DISTINCT FROM '5b09a61b75b0b9f8c5d49fb78a83cb6a' THEN RAISE EXCEPTION 'Group resolver changed'; END IF;
- SELECT pg_get_functiondef(oid) INTO f FROM pg_proc WHERE pronamespace='education_private'::regnamespace AND proname='teacher_homework_management' AND md5(prosrc)='4e24a17e68b8790179acf5a0dc5b3703';
+ SELECT pg_get_functiondef(oid) INTO f FROM pg_proc WHERE pronamespace='education_private'::regnamespace AND proname='teacher_homework_management' AND md5(prosrc) IN ('4e24a17e68b8790179acf5a0dc5b3703','e49c7e7aa891a3cf1fdf9b1103d2f4fc');
+ private_scope:=position('education_private.test_homework_teacher_scope(' in f)>0;
  g:=replace(f,'can_edit:=can_edit AND can_delete', $edit$can_edit:=can_edit AND (seed.class_assignment_batch_id IS NULL OR n=(
  SELECT count(*) FROM public.tasks tx WHERE tx.organization_id=o AND tx.education_level=l
  AND tx.class_assignment_batch_id=seed.class_assignment_batch_id AND NOT tx.is_deleted))
@@ -35,6 +36,9 @@ BEGIN
    END;
  ELSIF seed.task_type='TEST_TARGET' THEN$write$);
  IF g IS NOT DISTINCT FROM f THEN RAISE EXCEPTION 'Writer changed'; END IF;
+ IF private_scope THEN
+   g:=replace(g,'public.test_homework_teacher_scope(','education_private.test_homework_teacher_scope(');
+ END IF;
  EXECUTE g;
 END $patch$;
 CREATE OR REPLACE FUNCTION education_private.portal_homework_manage_group(o text, a text, l public.education_level, p_task text)
