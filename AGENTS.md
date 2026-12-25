@@ -297,6 +297,8 @@ Bu talimat [LGS-Ogrenci-takip-](https://github.com/nurikara077/LGS-Ogrenci-takip
 - 2 · [Staging testi](tests/sql/teacher-school-access/partial-class-homework-delete.sql) dört öğrencide tamamlayan, başlayan ve iki durumun birlikte bulunduğu grupları sınadı. Bir öğrenci tamamladığında 3, bir öğrenci tamamlayıp bir diğeri başladığında 2, yalnız bir öğrenci başladığında 3 ödev silindi. Yalnız aynı alıcılar yeniden ödev aldı. Konu kapandı. Eski onay reddedildi. Çalışma ve ilerleme kayıtları değişmedi. Önceki dört test de geçti. Staging’de 47 ödev kaldı. Canlı provada yetki işlevinin farklı şemada olduğu görüldü. Her ortamın kendi yetki denetimi korundu. Güncel betik staging’de geçti ve canlı provada 10 grubun kapsamı değişmedi. 
 - 3 · [PR #107](https://github.com/nurikara077/LGS-Ogrenci-takip-/pull/107) dört kontrolden geçti ve main e2d01d1 ile yayımlandı. Canlıda üç SQL işlevi doğrulandı. On grubun kapsamı korundu. Uygulama ve veritabanı sağlık kontrolleri geçti. Canlıda gerçek ödev silinmedi.
 
+- 4 · [Özel öğrenci ödevlerinde silme kilidi](docs/odev-kapsami-109.md) staging’de doğrulandı. Başlanan ve tamamlanan ödevler için güncel ve eski onaylarla yapılan dört silme isteği reddedildi. Ödev, çalışma ve ilerleme kayıtları değişmedi. Test geri alındı. Silme kuralları değişirse iki durumu da yeniden sına.
+
 ## İş sırası
 
 1. **Canlıya geçiş sonrası kontroller** — Yönetici, öğretmen ve öğrenci girişi, kademe geçişi, kayıtların görünümü, iki kademeye yetkili yönetici ve sınıfsız öğrenciler.
