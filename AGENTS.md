@@ -272,6 +272,11 @@ Bu talimat [LGS-Ogrenci-takip-](https://github.com/nurikara077/LGS-Ogrenci-takip
 - 1 · Yedek doğrulandı, canlı veritabanı geçişi ve #104 yayını tamamlandı.
 - 2 · Üç rolün panel erişimi doğrulandı. [Sonuçlar](CHANGELOG.md) proje hafızasına işlendi. Sıradaki kontrol, veri olduğunda öğrenci planı ve sınav ayrıntıları.
 
+## Adım kaydı · 25 Aralık 2026 · 109
+
+- 1 · Canlı öğretmen ekranında konu ödevinde sınıf içi seçim yoktu. İncelenen 355 kayıt eski konu hedefi türündeydi. Bir grubun silme kapsamı doğrulanamadı. Canlı veriler değiştirilmedi.
+- 2 · [109](docs/odev-kapsami-109.md) kapsamında seçim, geçmiş, atama grupları ve SQL geçişi staging dalına kaydedildi. Yerel kopyada 91 test ve TypeScript geçti. Sırada test veritabanında SQL provası ve tarayıcı kabulü var.
+
 ## İş sırası
 
 1. **Canlıya geçiş sonrası kontroller** — Yönetici, öğretmen ve öğrenci girişi, kademe geçişi, kayıtların görünümü, iki kademeye yetkili yönetici ve sınıfsız öğrenciler.
