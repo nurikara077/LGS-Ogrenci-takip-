@@ -289,6 +289,8 @@ Bu talimat [LGS-Ogrenci-takip-](https://github.com/nurikara077/LGS-Ogrenci-takip
 
 - 4 · [Toplu silme sonrası yeniden atama](docs/odev-kapsami-109.md) staging’de geçti. İki ödev silinince konu açıldı. Yeniden atamada konu kapandı ve tekrar reddedildi. Test geri alındı. Kapsam hesabı değişirse silinmiş ödevlere bağlı testlerin sayılmadığını yeniden doğrula.
 
+- 5 · [Özel öğrenciye yeniden atama](docs/odev-kapsami-109.md) staging’de geçti. Bireysel silme yalnızca bir ödevi etkiledi. Aynı tarihlerle yeniden atama sonrası konu kapandı ve tekrar reddedildi. Diğer öğrencinin ödevi korundu. Test geri alındı. Silme mantığı değişirse her iki öğrencinin konu durumunu yeniden doğrula.
+
 ## İş sırası
 
 1. **Canlıya geçiş sonrası kontroller** — Yönetici, öğretmen ve öğrenci girişi, kademe geçişi, kayıtların görünümü, iki kademeye yetkili yönetici ve sınıfsız öğrenciler.
