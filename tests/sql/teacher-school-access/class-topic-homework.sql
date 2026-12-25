@@ -99,6 +99,36 @@ BEGIN
     SET LOCAL ROLE service_role;
     list:=public.education_teacher_assignment_options(org,actor,level,jsonb_build_object('target',target,'resourceId',book))->'classTopics';
     IF NOT EXISTS (SELECT FROM jsonb_array_elements(list) t WHERE t->>'id'=open_topic AND t->>'assigned'='false' AND t#>>'{tests,2,remaining}'='2') THEN RAISE EXCEPTION 'New test unavailable'; END IF;
+    -- 109. Exercise a strict subset and an ALL retry. Roll back this branch
+    -- before the independent assignment checks below.
+    BEGIN
+      input:=input||jsonb_build_object('requestId',gen_random_uuid(),'selectionMode','SELECTED',
+        'studentIds',jsonb_build_array(student),'testSelections',jsonb_build_array(
+        jsonb_build_object('resourceTestId',incoming_test,'expectedRevision',
+         (SELECT (t#>>'{tests,2,revision}')::int FROM jsonb_array_elements(list) t WHERE t->>'id'=open_topic))));
+      BEGIN
+        PERFORM public.education_teacher_assignment_create(org,actor,level,input||jsonb_build_object(
+          'requestId',gen_random_uuid(),'studentIds',jsonb_build_array('unrelated')));
+        RAISE EXCEPTION 'Out-of-scope student accepted';
+      EXCEPTION WHEN SQLSTATE '42501' THEN NULL;
+      END;
+      result:=public.education_teacher_assignment_create(org,actor,level,input);
+      IF result#>>'{taskRefs,0,studentId}' IS DISTINCT FROM student OR result->>'createdCount' IS DISTINCT FROM '1'
+      THEN RAISE EXCEPTION 'Selection not respected'; END IF;
+      list:=public.education_teacher_assignment_options(org,actor,level,jsonb_build_object('target',target,'resourceId',book))->'classTopics';
+      IF NOT EXISTS (SELECT FROM jsonb_array_elements(list) t WHERE t->>'id'=open_topic
+        AND t#>'{tests,2,missingStudentIds}'=jsonb_build_array(student||'2')) THEN RAISE EXCEPTION 'Wrong remaining students'; END IF;
+      result:=public.education_teacher_assignment_create(org,actor,level,input||jsonb_build_object(
+        'selectionMode','ALL','requestId',gen_random_uuid(),'studentIds',jsonb_build_array(student,student||'2')));
+      IF result#>>'{taskRefs,0,studentId}' IS DISTINCT FROM student||'2' OR result->>'createdCount' IS DISTINCT FROM '1'
+      THEN RAISE EXCEPTION 'ALL repeated a covered test'; END IF;
+      list:=public.education_teacher_assignment_options(org,actor,level,jsonb_build_object('target',target,'resourceId',book))->'classTopics';
+      IF NOT EXISTS (SELECT FROM jsonb_array_elements(list) t WHERE t->>'id'=open_topic AND t->>'assigned'='true')
+      THEN RAISE EXCEPTION 'Completed class not locked'; END IF;
+      RAISE SQLSTATE 'ZX109';
+    EXCEPTION WHEN SQLSTATE 'ZX109' THEN NULL;
+    END;
+    input:=input-'selectionMode';
     -- A new published test is available individually even after the class received the others.
     target:=target||jsonb_build_object('recipientType','STUDENT','recipientId',student);
     list:=public.education_teacher_assignment_options(org,actor,level,jsonb_build_object('target',target,'resourceId',book))->'classTopics';
