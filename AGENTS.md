@@ -291,6 +291,11 @@ Bu talimat [LGS-Ogrenci-takip-](https://github.com/nurikara077/LGS-Ogrenci-takip
 
 - 5 · [Özel öğrenciye yeniden atama](docs/odev-kapsami-109.md) staging’de geçti. Bireysel silme yalnızca bir ödevi etkiledi. Aynı tarihlerle yeniden atama sonrası konu kapandı ve tekrar reddedildi. Diğer öğrencinin ödevi korundu. Test geri alındı. Silme mantığı değişirse her iki öğrencinin konu durumunu yeniden doğrula.
 
+## Adım kaydı · 25 Aralık 2026 · 111
+
+- 1 · Bir öğrencinin ilerlemesi tüm sınıfta silmeyi engelliyordu. [SQL değişikliği](supabase/migrations/20261225160000_partial_class_homework_delete.sql) doğrulanmış konu ve test gruplarında yalnız başlanmamış ödevleri siler. Kısmi grupta düzenleme kapalıdır.
+- 2 · [Staging testi](tests/sql/teacher-school-access/partial-class-homework-delete.sql) dört öğrencide tamamlayan, başlayan ve iki durumun birlikte bulunduğu grupları sınadı. Bir öğrenci tamamladığında 3, bir öğrenci tamamlayıp bir diğeri başladığında 2, yalnız bir öğrenci başladığında 3 ödev silindi. Yalnız aynı alıcılar yeniden ödev aldı. Konu kapandı. Eski onay reddedildi. Çalışma ve ilerleme kayıtları değişmedi. Önceki dört test de geçti. Staging’de 47 ödev kaldı. Canlı provada yetki işlevinin farklı şemada olduğu görüldü. Her ortamın kendi yetki denetimi korundu. Güncel betik staging’de geçti ve canlı provada 10 grubun kapsamı değişmedi. Sırada yayın doğrulaması var.
+
 ## İş sırası
 
 1. **Canlıya geçiş sonrası kontroller** — Yönetici, öğretmen ve öğrenci girişi, kademe geçişi, kayıtların görünümü, iki kademeye yetkili yönetici ve sınıfsız öğrenciler.
