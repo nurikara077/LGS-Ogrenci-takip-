@@ -287,6 +287,8 @@ Bu talimat [LGS-Ogrenci-takip-](https://github.com/nurikara077/LGS-Ogrenci-takip
 - 2 · [Staging testi](tests/sql/teacher-school-access/legacy-group-removal.sql) eski onayı reddetti, dört örneğin yalnızca ikisi silindi, test geri alındı. Staging 47 → 47. 34 hedefli test ve TypeScript geçti. Canlı önizlemede 10/10 grup doğrulandı, işlem geri alındı. Sırada CI ve onaylı yayın kontrolü var.
 - 3 · [PR #106](https://github.com/nurikara077/LGS-Ogrenci-takip-/pull/106) dört kontrolle geçti, main aada6b0. Staging ve canlı sağlık ile veritabanı bağlantısı başarılı. Staging kilitli atama ve iki kayıtlı onay kontrol edildi. Canlı grup fonksiyonu 10/10 kapsam denetimiyle uygulandı. Öğretmen panelinde yedi grubun tümü önizlemeyle eşleşti. Onaydan vazgeçildi, gerçek ödev silinmedi. Sırada yalnızca öğretmenin ihtiyaç duyduğu atama için kendi silme kararı var.
 
+- 4 · [Toplu silme sonrası yeniden atama](docs/odev-kapsami-109.md) staging’de geçti. İki ödev silinince konu açıldı. Yeniden atamada konu kapandı ve tekrar reddedildi. Test geri alındı. Kapsam hesabı değişirse silinmiş ödevlere bağlı testlerin sayılmadığını yeniden doğrula.
+
 ## İş sırası
 
 1. **Canlıya geçiş sonrası kontroller** — Yönetici, öğretmen ve öğrenci girişi, kademe geçişi, kayıtların görünümü, iki kademeye yetkili yönetici ve sınıfsız öğrenciler.
