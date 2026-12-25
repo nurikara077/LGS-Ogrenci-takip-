@@ -47,6 +47,7 @@ export function TeacherSchoolHomeworkPreview({level,onBusy,initialView='ALL'}:{i
   const [filter,setFilter]=useState<Filter>(initialView==='CREATE'?'ALL':initialView);
   const [search,setSearch]=useState('');
   const [formOpen,setFormOpen]=useState(false);
+  const [draft,setDraft]=useState(0);
   const [advancedOpen,setAdvancedOpen]=useState(initialView==='CREATE');
  const [packageOpen,setPackageOpen]=useState(false);
   const [edit,setEdit]=useState<{row:string;operation:'EDIT'|'DELETE'|'TARGETS';oldTitle:string;oldStart:string;oldDue:string;title:string;taskDate:string;dueDate:string}|null>(null);
@@ -119,7 +120,7 @@ export function TeacherSchoolHomeworkPreview({level,onBusy,initialView='ALL'}:{i
     try{input=parseCreateHomeworkInput({...payload,requestId:retry.current.id});}
     catch{setNotice({error:true,text:'Ödev açıklaması, hedef ve tarih bilgilerini kontrol edin.'});return;}
     void mutate(signal=>createSchoolHomework(level,input,signal),prior?'Geçmiş çalışma onaylı kaydedildi.':'Ödev başarıyla verildi.',()=>{
-      retry.current=null;setTitle('');setAmount('');setFormOpen(false);setFilter('ALL');setPrior(false);setTarget('');resetBook();setSearch('');
+      retry.current=null;setTitle('');setAmount('');setFormOpen(false);setAdvancedOpen(!prior);setFilter('ALL');setPrior(false);setTarget('');resetBook();setSearch('');
     });
   };
   const today=getLocalToday();
@@ -132,6 +133,10 @@ export function TeacherSchoolHomeworkPreview({level,onBusy,initialView='ALL'}:{i
     if(filter==='VERIFIED')return t.verificationStatus==='VERIFIED';
     return true;
   });
+  const batches=new Map<string,HomeworkSnapshot['tasks'][number]>();
+  for(const row of snapshot?.tasks??[]){
+    if(row.batchId&&!batches.has(row.batchId))batches.set(row.batchId,row);
+  }
   const packageRows=(snapshot?.packages??[]).filter(p=>{
     if(!`${p.title} ${p.studentName}`.toLocaleLowerCase('tr-TR').includes(searchValue))return false;
     if(filter==='ACTIVE')return !p.completed&&p.dueDate>=today;
@@ -151,9 +156,10 @@ export function TeacherSchoolHomeworkPreview({level,onBusy,initialView='ALL'}:{i
         <button type="button" disabled={busy} onClick={()=>{setManagementId(null);setNotice(null);setAdvancedOpen(true);}} className="rounded-lg bg-blue-900 px-4 py-2 text-sm text-white inline-flex items-center gap-2"><Plus className="h-4 w-4"/> Ödev ver</button>
       </div>}
     </div>
+    {advancedOpen&&<button type="button" disabled={busy} className="rounded-lg border px-3 py-2" onClick={()=>{setAdvancedOpen(false);setFilter('ALL');setNotice(null);}}>Ödevleri Düzenle</button>}
     {notice&&<p role={notice.error?'alert':'status'} className={`rounded-lg border p-3 text-sm ${notice.error?'border-amber-200 bg-amber-50 text-amber-900':'border-emerald-200 bg-emerald-50 text-emerald-800'}`}>{notice.text}</p>}
-    {packageOpen&&<TeacherHomeworkPackageForm level={level} post={post} onBusy={advancedBusy} onClose={()=>{setPackageOpen(false);setAdvancedOpen(true);}} onSaved={(students,parts)=>{setPackageOpen(false);setFilter('ALL');setNotice({error:false,text:`${students} öğrenciye ${parts} parçalı ödev paketi verildi.`});refresh();}}/>}
-    {advancedOpen&&<TeacherSchoolAssignmentForm level={level} onIndividual={()=>{setAdvancedOpen(false);setFormOpen(true);}} onPackage={()=>{setAdvancedOpen(false);setPackageOpen(true);}} post={post} onBusy={advancedBusy} onClose={()=>setAdvancedOpen(false)} onSaved={count=>{setAdvancedOpen(false);setFilter('ALL');setNotice({error:false,text:`${count} öğrenciye ödev verildi.`});refresh();}}/>}
+    {packageOpen&&<TeacherHomeworkPackageForm level={level} post={post} onBusy={advancedBusy} onClose={()=>{setPackageOpen(false);setAdvancedOpen(true);}} onSaved={(students,parts)=>{setPackageOpen(false);setAdvancedOpen(true);setFilter('ALL');setNotice({error:false,text:`${students} öğrenciye ${parts} parçalı ödev paketi verildi.`});refresh();}}/>}
+    {advancedOpen&&<TeacherSchoolAssignmentForm key={draft} level={level} onIndividual={()=>{setAdvancedOpen(false);setFormOpen(true);}} onPackage={()=>{setAdvancedOpen(false);setPackageOpen(true);}} post={post} onBusy={advancedBusy} onClose={()=>setAdvancedOpen(false)} onSaved={count=>{setDraft(n=>n+1);setAdvancedOpen(true);setFilter('ALL');setNotice({error:false,text:`${count} öğrenciye ödev verildi.`});refresh();}}/>}
     {managementId&&<TeacherSchoolHomeworkManagement key={managementId} level={level} taskId={managementId} post={post}
       onBusy={advancedBusy} onClose={()=>setManagementId(null)} onSaved={(count,operation)=>{setManagementId(null);setNotice({error:false,text:`${count} ödev kaydı ${operation==='DELETE'?'silindi':'güncellendi'}.`});refresh();}}/>}
     {failed?<p role="alert" className="rounded-xl border border-amber-200 bg-white p-5">Kademe ödevleri doğrulanamadı. Yenileyin; önceki kayıtlar gösterilmiyor.</p>:!snapshot?
@@ -202,7 +208,19 @@ export function TeacherSchoolHomeworkPreview({level,onBusy,initialView='ALL'}:{i
         </div>}
         <div className="flex gap-2 justify-end"><button type="button" disabled={busy} onClick={()=>{setFormOpen(false);if(prior){setPrior(false);setTarget('');resetBook();setTitle('');}else setAdvancedOpen(true);}} className="rounded-lg border border-slate-300 px-4 py-2 text-sm">Vazgeç</button><button type="submit" disabled={busy||!snapshot.targets.some(t=>choiceKey(t)===target)} className="rounded-lg bg-blue-900 px-4 py-2 text-sm text-white disabled:opacity-50">{busy?'Kaydediliyor…':prior?'Onaylı kaydet':'Ödevi kaydet'}</button></div>
       </form>}
-      {!advancedOpen&&!packageOpen&&!formOpen&&<section className="rounded-xl border border-slate-200 bg-white p-4">
+      {!advancedOpen&&!packageOpen&&!formOpen&&filter==='ALL'&&batches.size>0&&
+      <section className="rounded-xl border bg-white p-4" aria-label="Sınıf atamaları">
+        <h3 className="font-semibold">Ödevleri Düzenle</h3>
+        <p className="text-sm">Her satır ayrı bir atamadır. İşlem kapsamı ve silme izni ayrıntıda doğrulanır.</p>
+        <ul className="max-h-72 divide-y overflow-y-auto">
+          {[...batches].map(([id,row])=><li key={id} className="flex flex-wrap justify-between gap-2 py-3">
+            <span><strong>{row.batchClassName}</strong> · {row.title||row.resourceName||TYPES[row.taskType]} · {row.taskDate} – {row.dueDate} · #{id.slice(-8)}</span>
+            <button type="button" disabled={busy} className="rounded border px-3 py-2"
+              onClick={()=>{setManagementId(row.id);setNotice(null);}}>Düzenle / sil</button>
+          </li>)}
+        </ul>
+      </section>}
+    {!advancedOpen&&!packageOpen&&!formOpen&&<section className="rounded-xl border border-slate-200 bg-white p-4">
         <div className="flex flex-wrap gap-2 items-center">
           {filters.map(f=><button type="button" key={f.id} onClick={()=>setFilter(f.id)} aria-pressed={f.id===filter} className={`rounded-lg px-3 py-2 text-xs font-semibold ${f.id===filter?'bg-slate-900 text-white':'bg-slate-100 text-slate-700'}`}>{f.label}</button>)}
           <input type="search" aria-label="Ödev ara" value={search} onChange={e=>setSearch(e.target.value)} placeholder="Öğrenci veya ödev ara" className="w-full sm:ml-auto sm:w-auto rounded-lg border border-slate-300 px-3 py-2 text-sm"/>
