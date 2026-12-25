@@ -2,6 +2,10 @@
 
 Yeni kayıtları en üste ekle. Tarihi, görev numarasını, ortamı, kullanıcıya etkisini, doğrulamayı ve varsa bilinen commit bağlantısını yaz. Dağıtımı ayrıca doğruladıysan yayın durumunu kaydet.
 
+## 25 Aralık 2026 · [109](docs/odev-kapsami-109.md) · Ödev verme ve yönetim
+
+Sınıf içinden öğrenci seçimi, eksik test hesabı ve eski konu ödevlerinin kontrolü eklendi. Kayıttan sonra form açık kalır. Sınıf atamaları gruplandı, silme korumaları korundu. [Staging kaydı](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/b1a2e71). Yerel kopyada 91 test ve TypeScript geçti. SQL ve tarayıcı kabulü bekliyor. Canlıya aktarılmadı.
+
 ## 25 Aralık 2026 · 058 · Canlıya geçiş tamamlandı
 
 [PR #104](https://github.com/nurikara077/LGS-Ogrenci-takip-/pull/104) · main [cb6ead3](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/cb6ead377e21db4bdfa0e178ab667a6f9cba3ac7). Yedek doğrulandı ve canlı veritabanı geçişi tamamlandı. Kullanıcının açtığı oturumlarda şu kontroller yapıldı.
