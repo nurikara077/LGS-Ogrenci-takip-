@@ -277,6 +277,8 @@ Bu talimat [LGS-Ogrenci-takip-](https://github.com/nurikara077/LGS-Ogrenci-takip
 - 1 · Canlı öğretmen ekranında konu ödevinde sınıf içi seçim yoktu. İncelenen 355 kayıt eski konu hedefi türündeydi. Bir grubun silme kapsamı doğrulanamadı. Canlı veriler değiştirilmedi.
 - 2 · [109](docs/odev-kapsami-109.md) kapsamında seçim, geçmiş, atama grupları ve SQL geçişi staging dalına kaydedildi. Yerel kopyada 91 test ve TypeScript geçti. Sırada test veritabanında SQL provası ve tarayıcı kabulü var.
 
+- 3 · [Canlı kontrolü ve staging kabulü](docs/odev-kapsami-109.md) tamamlandı. Canlıda 14 konu kapalıydı. Staging’de seçili öğrenci ve tüm sınıf yolları yalnız eksik öğrenciye atama yaptı. Konu kapanınca tekrar reddedildi. Örnek işlemler geri alındı. Formda 1, 2 ve 6 alıcı doğrulandı. Bu kural için bekleyen yayın yok. Atama mantığı değişirse iki yolu da yeniden sına.
+
 ## Adım kaydı · 25 Aralık 2026 · 110
 
 - 1 · Yedi konu ödevinde sınıf üyeliği değişmiş. [Grup doğrulaması](supabase/migrations/20261225123000_legacy_group_removal.sql) özgün kimlikleri doğrular, yalnızca öğretmen kapsamındaki başlanmamış kayıtları döndürür. Panel işlem sayısını onay öncesi gösterir.
