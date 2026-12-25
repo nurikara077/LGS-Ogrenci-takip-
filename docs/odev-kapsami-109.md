@@ -37,3 +37,18 @@ Yerel doğrulama için 083 proje kopyasına GitHub'dan okunan ilgili kaynaklar v
 - Öğretmen formunda 8A Fen Bilimleri için “Mevsimler ve İklim” konusunun 11 testinde alıcı sayıları seçimle birlikte 1, 2 ve 6 olarak doğrulandı. Kapsam değişince konu yeniden seçildi. Formdan ödev gönderilmedi.
 
 Bu kontroller için uygulama kodu veya şema değişmedi. Canlıda kayıt oluşturulmadı ya da silinmedi.
+
+## 25 Aralık 2026 · Özel öğrenciye ödev verme
+
+**Kural.** Aynı kitapta daha önce atanmış testler aynı öğrenciye tekrar verilmez. Konunun yayımlanmış tüm testleri verildiğinde konu o öğrenci için kapanır. Başka bir öğrencinin hakkı korunur. Konuya sonradan yeni bir test eklenirse yalnızca eksik test atanabilir.
+
+### Canlı öğretmen paneli
+
+“Özel öğrenci (bireysel)” listesindeki iki öğrenci için IQ 8. Sınıf Fen Bilimleri Soru Kütüphanesi kontrol edildi. Her iki seçimde de Mevsimler ve İklim, DNA ve Genetik Kod ve Basınç konuları “Verildi” olarak işaretli ve seçime kapalıydı. Madde ve Endüstri ile Basit Makineler seçilebiliyordu. Canlıda ödev gönderilmedi.
+
+### Staging doğrulaması
+
+- Sınıfa bağlı olmayan iki örnek öğrenci aynı özel ders öğretmenine ve kitaba bağlandı. İlk öğrenciye iki testlik konu verildi. Aynı istek yeniden gönderildiğinde yeni ödev oluşmadı. Konu kapandı ve tarihler değiştirilerek yapılan yeni istek de reddedildi.
+- Konu ikinci öğrenci için açık kaldı. Atama başarılı oldu ve tekrar isteği reddedildi. İki öğrenci için toplam 2 ödev ve 4 benzersiz öğrenci-test eşleşmesi doğrulandı.
+- [Sınıf ve bireysel atama testi](../tests/sql/teacher-school-access/class-topic-homework.sql) geçti. Sınıfta verilen testler bireysel seçimde kapalı kaldı. Sonradan yayımlanan test bir öğrenciye bireysel verildiğinde, sonraki sınıf ataması yalnızca diğer öğrenciye ulaştı.
+- İki senaryonun işlemleri geri alındı. Her deneme sonunda staging’de 47 ödev vardı. Bu kontroller için kod, şema veya canlı sürüm değişmedi.
