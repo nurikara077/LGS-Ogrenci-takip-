@@ -1,5 +1,7 @@
 # Tarhan360 – Proje durumu
 
+**25 Aralık 2026 · [110 · Özel öğrenciye yeniden atama](docs/odev-kapsami-109.md) doğrulandı.** Staging’de bireysel ödev silinince konu yalnızca ilgili öğrenciye yeniden açıldı. Aynı tarihlerle yeniden atama başarılı oldu. Konu tekrar kapandı ve diğer öğrencinin ödevi korundu. Test geri alındı.
+
 **25 Aralık 2026 · [110 · Toplu silme sonrası yeniden atama](docs/odev-kapsami-109.md) doğrulandı.** Staging’de iki ödev toplu silinince konu iki öğrenciye de yeniden açıldı. Aynı konu tekrar verildiğinde kapandı ve mükerrer atama reddedildi. Test geri alındı. Canlıda işlem yapılmadı.
 
 **25 Aralık 2026 · [109 · Özel öğrenci kontrolü](docs/odev-kapsami-109.md) tamamlandı.** Canlıda iki öğrenci için verilmiş konular seçime kapalıydı. Staging’de tarihi değiştirilen tekrar isteği reddedildi. Aynı konu diğer öğrenciye verilebildi. Sınıf ve bireysel atamalar arasında testler tekrarlanmadı. Örnek işlemler geri alındı. Yeni yayın gerekmiyor.
