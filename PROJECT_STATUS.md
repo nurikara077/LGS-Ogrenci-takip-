@@ -1,5 +1,7 @@
 # Tarhan360 – Proje durumu
 
+**25 Aralık 2026 · [109 · Özel öğrenci kontrolü](docs/odev-kapsami-109.md) tamamlandı.** Canlıda iki öğrenci için verilmiş konular seçime kapalıydı. Staging’de tarihi değiştirilen tekrar isteği reddedildi. Aynı konu diğer öğrenciye verilebildi. Sınıf ve bireysel atamalar arasında testler tekrarlanmadı. Örnek işlemler geri alındı. Yeni yayın gerekmiyor.
+
 **25 Aralık 2026 · [109 · Kısmi ödev ve tekrar kontrolü](docs/odev-kapsami-109.md) tamamlandı.** Canlıda 14 konu tüm sınıfa kapalıydı. Kısmi durumda test bulunmadı. Staging'de iki ayrı denemede yalnız eksik öğrenciye ödev verildi. Konu kapanınca tekrar reddedildi. Örnek kayıtlar geri alındı. Öğretmen formunda 1, 2 ve 6 alıcı doğrulandı. Son doğrulanan canlı sürüm [PR #106 · aada6b0](https://github.com/nurikara077/LGS-Ogrenci-takip-/pull/106). Kontroller yeni yayın gerektirmedi.
 
 **25 Aralık 2026 · 058 · Canlıya geçiş tamamlandı.** [PR #104](https://github.com/nurikara077/LGS-Ogrenci-takip-/pull/104) · main [cb6ead3](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/cb6ead377e21db4bdfa0e178ab667a6f9cba3ac7). Yönetici, öğretmen ve öğrenci panelleri açıldı. [Kontrol sonuçları](CHANGELOG.md) ve [kapsam sınırları](KNOWN_ISSUES.md) kaydedildi.
