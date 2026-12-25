@@ -2,6 +2,10 @@
 
 Test ve canlı Supabase projelerini ayrı izle. Her kayıt için tarih, ortam, geçiş adı, ilgili dosya, uygulama sonucu, veri kontrolü ve geri dönüş koşullarını yaz. Hazırlanmış SQL ile uygulanmış işlemi ayır. Gizli değerleri ve satır içeriklerini kaydetme.
 
+## 25 Aralık 2026 · [109](docs/odev-kapsami-109.md) · SQL hazırlandı
+
+[Seçili öğrenciler ve eski konu kapsamı](supabase/migrations/20261225093000_selected_topic_recipients.sql) staging dalına eklendi. Veritabanlarına uygulanmadı. Önce yalıtılmış işlemde [sınıf senaryosunu](tests/sql/teacher-school-access/class-topic-homework.sql) iki kademede çalıştır. Başarısız olursa işlemi geri al. Mevcut sınıf geçmişini silme.
+
 ## 25 Aralık 2026 · 058 · Canlı Supabase
 
 [PR #104](https://github.com/nurikara077/LGS-Ogrenci-takip-/pull/104) · main [cb6ead3](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/cb6ead377e21db4bdfa0e178ab667a6f9cba3ac7). Yayın öncesi yedek alındı ve doğrulandı. Canlı veritabanı geçişi tamamlandı. [Panel kontrollerinde](CHANGELOG.md) öğretmen ve öğrenci kayıtları görüntülendi. Bu kontrollerde iş verisi değiştirilmedi. Geri yükleme yapılmadı.
