@@ -206,4 +206,6 @@ Aşağıdaki maddeler mevcut işlevlerde eksik kontrolü içindir. Önce geçerl
 
 - [x] **107** · 24 Aralık 2026 · [107](docs/aktarim-turu-107.md) yeni yüklemelerde kaynak türü ve PDF özeti. Eski kayıtlar korunarak staging SQL uygulandı.
 
+- [ ] **109** · 25 Aralık 2026 · [109](docs/odev-kapsami-109.md) · Staging kodu kaydedildi. İki kademede SQL testi, eski konu kapsamı ve doğrulanamayan sınıf grupları kontrol edilecek. Canlı yayın bekliyor.
+
 Yeni işlere sıradaki boş numarayı ver. Tamamlanan görevleri yeniden numaralandırma.
