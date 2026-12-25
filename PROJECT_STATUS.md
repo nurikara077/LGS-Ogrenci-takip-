@@ -1,6 +1,12 @@
 # Tarhan360 – Proje durumu
 
-**25 Aralık 2026 · [109](docs/odev-kapsami-109.md) · Ödev düzeltmesi staging dalında.** Seçili öğrenciler, eski konu hedefleri ve toplu yönetim güncellendi. SQL geçişi ve işlevsel kabul bekliyor. Canlı sürüm cb6ead3 değişmedi.
+**25 Aralık 2026 · [110 · Özel öğrenciye yeniden atama](docs/odev-kapsami-109.md) doğrulandı.** Staging’de bireysel ödev silinince konu yalnızca ilgili öğrenciye yeniden açıldı. Aynı tarihlerle yeniden atama başarılı oldu. Konu tekrar kapandı ve diğer öğrencinin ödevi korundu. Test geri alındı.
+
+**25 Aralık 2026 · [110 · Toplu silme sonrası yeniden atama](docs/odev-kapsami-109.md) doğrulandı.** Staging’de iki ödev toplu silinince konu iki öğrenciye de yeniden açıldı. Aynı konu tekrar verildiğinde kapandı ve mükerrer atama reddedildi. Test geri alındı. Canlıda işlem yapılmadı.
+
+**25 Aralık 2026 · [109 · Özel öğrenci kontrolü](docs/odev-kapsami-109.md) tamamlandı.** Canlıda iki öğrenci için verilmiş konular seçime kapalıydı. Staging’de tarihi değiştirilen tekrar isteği reddedildi. Aynı konu diğer öğrenciye verilebildi. Sınıf ve bireysel atamalar arasında testler tekrarlanmadı. Örnek işlemler geri alındı. Yeni yayın gerekmiyor.
+
+**25 Aralık 2026 · [109 · Kısmi ödev ve tekrar kontrolü](docs/odev-kapsami-109.md) tamamlandı.** Canlıda 14 konu tüm sınıfa kapalıydı. Kısmi durumda test bulunmadı. Staging'de iki ayrı denemede yalnız eksik öğrenciye ödev verildi. Konu kapanınca tekrar reddedildi. Örnek kayıtlar geri alındı. Öğretmen formunda 1, 2 ve 6 alıcı doğrulandı. Son doğrulanan canlı sürüm [PR #106 · aada6b0](https://github.com/nurikara077/LGS-Ogrenci-takip-/pull/106). Kontroller yeni yayın gerektirmedi.
 
 **25 Aralık 2026 · 058 · Canlıya geçiş tamamlandı.** [PR #104](https://github.com/nurikara077/LGS-Ogrenci-takip-/pull/104) · main [cb6ead3](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/cb6ead377e21db4bdfa0e178ab667a6f9cba3ac7). Yönetici, öğretmen ve öğrenci panelleri açıldı. [Kontrol sonuçları](CHANGELOG.md) ve [kapsam sınırları](KNOWN_ISSUES.md) kaydedildi.
 

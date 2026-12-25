@@ -277,10 +277,24 @@ Bu talimat [LGS-Ogrenci-takip-](https://github.com/nurikara077/LGS-Ogrenci-takip
 - 1 · Canlı öğretmen ekranında konu ödevinde sınıf içi seçim yoktu. İncelenen 355 kayıt eski konu hedefi türündeydi. Bir grubun silme kapsamı doğrulanamadı. Canlı veriler değiştirilmedi.
 - 2 · [109](docs/odev-kapsami-109.md) kapsamında seçim, geçmiş, atama grupları ve SQL geçişi staging dalına kaydedildi. Yerel kopyada 91 test ve TypeScript geçti. Sırada test veritabanında SQL provası ve tarayıcı kabulü var.
 
+- 3 · [Canlı kontrolü ve staging kabulü](docs/odev-kapsami-109.md) tamamlandı. Canlıda 14 konu kapalıydı. Staging’de seçili öğrenci ve tüm sınıf yolları yalnız eksik öğrenciye atama yaptı. Konu kapanınca tekrar reddedildi. Örnek işlemler geri alındı. Formda 1, 2 ve 6 alıcı doğrulandı. Bu kural için bekleyen yayın yok. Atama mantığı değişirse iki yolu da yeniden sına.
+
+- 4 · [Özel öğrenci kontrolü](docs/odev-kapsami-109.md) tamamlandı. Canlı formda iki öğrenci için konu kilidi doğrulandı. Staging’de sınıfsız iki öğrenciyle tekrar reddi ve diğer öğrencinin atama hakkı sınandı. Sınıf ve bireysel atama geçişleri de geçti. İşlemler geri alındı. Atama mantığı değişirse iki senaryoyu yeniden çalıştır.
+
 ## Adım kaydı · 25 Aralık 2026 · 110
 
 - 1 · Yedi konu ödevinde sınıf üyeliği değişmiş. [Grup doğrulaması](supabase/migrations/20261225123000_legacy_group_removal.sql) özgün kimlikleri doğrular, yalnızca öğretmen kapsamındaki başlanmamış kayıtları döndürür. Panel işlem sayısını onay öncesi gösterir.
 - 2 · [Staging testi](tests/sql/teacher-school-access/legacy-group-removal.sql) eski onayı reddetti, dört örneğin yalnızca ikisi silindi, test geri alındı. Staging 47 → 47. 34 hedefli test ve TypeScript geçti. Canlı önizlemede 10/10 grup doğrulandı, işlem geri alındı. Sırada CI ve onaylı yayın kontrolü var.
+- 3 · [PR #106](https://github.com/nurikara077/LGS-Ogrenci-takip-/pull/106) dört kontrolle geçti, main aada6b0. Staging ve canlı sağlık ile veritabanı bağlantısı başarılı. Staging kilitli atama ve iki kayıtlı onay kontrol edildi. Canlı grup fonksiyonu 10/10 kapsam denetimiyle uygulandı. Öğretmen panelinde yedi grubun tümü önizlemeyle eşleşti. Onaydan vazgeçildi, gerçek ödev silinmedi. Sırada yalnızca öğretmenin ihtiyaç duyduğu atama için kendi silme kararı var.
+
+- 4 · [Toplu silme sonrası yeniden atama](docs/odev-kapsami-109.md) staging’de geçti. İki ödev silinince konu açıldı. Yeniden atamada konu kapandı ve tekrar reddedildi. Test geri alındı. Kapsam hesabı değişirse silinmiş ödevlere bağlı testlerin sayılmadığını yeniden doğrula.
+
+- 5 · [Özel öğrenciye yeniden atama](docs/odev-kapsami-109.md) staging’de geçti. Bireysel silme yalnızca bir ödevi etkiledi. Aynı tarihlerle yeniden atama sonrası konu kapandı ve tekrar reddedildi. Diğer öğrencinin ödevi korundu. Test geri alındı. Silme mantığı değişirse her iki öğrencinin konu durumunu yeniden doğrula.
+
+## Adım kaydı · 25 Aralık 2026 · 111
+
+- 1 · Bir öğrencinin ilerlemesi tüm sınıfta silmeyi engelliyordu. [SQL değişikliği](supabase/migrations/20261225160000_partial_class_homework_delete.sql) doğrulanmış konu ve test gruplarında yalnız başlanmamış ödevleri siler. Kısmi grupta düzenleme kapalıdır.
+- 2 · [Staging testi](tests/sql/teacher-school-access/partial-class-homework-delete.sql) dört öğrencide tamamlayan, başlayan ve iki durumun birlikte bulunduğu grupları sınadı. Bir öğrenci tamamladığında 3, bir öğrenci tamamlayıp bir diğeri başladığında 2, yalnız bir öğrenci başladığında 3 ödev silindi. Yalnız aynı alıcılar yeniden ödev aldı. Konu kapandı. Eski onay reddedildi. Çalışma ve ilerleme kayıtları değişmedi. Önceki dört test de geçti. Staging’de 47 ödev kaldı. Canlı provada yetki işlevinin farklı şemada olduğu görüldü. Her ortamın kendi yetki denetimi korundu. Güncel betik staging’de geçti ve canlı provada 10 grubun kapsamı değişmedi. Sırada yayın doğrulaması var.
 
 ## İş sırası
 
