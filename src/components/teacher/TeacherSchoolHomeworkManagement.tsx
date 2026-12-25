@@ -71,10 +71,10 @@ export function TeacherSchoolHomeworkManagement({level,taskId,post,onBusy,onClos
     </div>
    </div>}
    {detail.lockReason&&<p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900">{detail.lockReason}</p>}
-   {detail.isClass&&detail.groupCount>0&&(detail.canEdit||detail.canDelete)&&<p className="text-sm text-slate-600">İşlem sınıfın bu ödevdeki {detail.groupCount} kaydının tamamını etkiler.</p>}
+   {detail.isClass&&detail.groupCount>0&&(detail.canEdit||detail.canDelete)&&<p className="text-sm text-slate-600">İşlem yalnızca uygun {detail.groupCount} kaydı etkiler. Başlanmış ve tamamlanmış ödevler ile sınıftan ayrılan öğrencilerin kayıtları korunur.</p>}
    {!editing&&!confirmDelete&&<div className="flex flex-wrap gap-2">
     {detail.canEdit&&<button type="button" disabled={busy} onClick={()=>setEditing(true)} className="rounded-lg border border-slate-300 px-3 py-2 text-sm flex items-center gap-2"><Pencil className="h-4 w-4"/> Düzenle</button>}
-    {detail.canDelete&&<button type="button" disabled={busy} onClick={()=>setConfirmDelete(true)} className="rounded-lg border border-red-200 text-red-700 px-3 py-2 text-sm flex items-center gap-2"><Trash2 className="h-4 w-4"/> {detail.isClass?'Bu atamayı toplu sil':'Sil'}</button>}
+    {detail.canDelete&&<button type="button" disabled={busy} onClick={()=>setConfirmDelete(true)} className="rounded-lg border border-red-200 text-red-700 px-3 py-2 text-sm flex items-center gap-2"><Trash2 className="h-4 w-4"/> {detail.isClass?'Uygun kayıtları toplu sil':'Sil'}</button>}
    </div>}
    {editing&&detail.canEdit&&<form onSubmit={e=>{e.preventDefault();void submit('EDIT');}} className="space-y-3 border-t border-slate-200 pt-3">
     <label className="block text-sm font-medium">Açıklama<textarea className={field} required={detail.taskType==='FREE_TASK'} maxLength={500} disabled={busy} value={title} onChange={e=>setTitle(e.target.value)}/></label>
@@ -88,7 +88,7 @@ export function TeacherSchoolHomeworkManagement({level,taskId,post,onBusy,onClos
      <button type="submit" disabled={busy} className="rounded-lg bg-blue-900 px-4 py-2 text-sm text-white">{busy?'Kaydediliyor…':'Değişikliği kaydet'}</button></div>
    </form>}
    {confirmDelete&&detail.canDelete&&<div role="alert" className="rounded-lg border border-red-200 bg-red-50 p-3 space-y-3">
-    <p className="text-sm text-red-900">{detail.isClass?(detail.className??'Sınıf')+' · ':''}{detail.groupCount} planlanmış ödev kaydı silinecek. Öğrenci çalışma kayıtlarına dokunulmayacak. Devam edilsin mi?</p>
+    <p className="text-sm text-red-900">{detail.isClass?(detail.className??'Sınıf')+' · ':''}{detail.groupCount} başlanmamış ödev kaydı silinecek. Öğrenci çalışma kayıtlarına dokunulmayacak. Devam edilsin mi?</p>
     <div className="flex gap-2 justify-end"><button type="button" disabled={busy} onClick={()=>setConfirmDelete(false)} className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm">Vazgeç</button>
      <button type="button" disabled={busy} onClick={()=>void submit('DELETE')} className="rounded-lg bg-red-700 px-3 py-2 text-white text-sm">{busy?'Siliniyor…':'Silmeyi onayla'}</button></div>
    </div>}
