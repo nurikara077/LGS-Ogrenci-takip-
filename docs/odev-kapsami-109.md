@@ -17,4 +17,23 @@
 4. Form kayıttan sonra temizlenmeli. Yönetimde sınıf ve atama kimliğiyle tek grup görünmeli. Aynı adlı ödevler birleşmemeli. Silme yalnız sunucunun doğruladığı grup için onaydan sonra çalışmalı. Bir gönderim farklı eksik test kümeleri üretiyorsa her sunucu ataması ayrı kalır.
 5. Yönetim ekranında görülen doğrulanamayan grup için özgün atama yanıtı, geçerli grup üyeleri ve görünürlük koşulları karşılaştırılmadan silme kilidini değiştirme.
 
-Yerel doğrulama için 083 proje kopyasına GitHub'dan okunan ilgili kaynaklar ve değişiklikler uygulandı. 10 dosyada 91 Vitest testi, TypeScript ve Git farkı denetimi geçti. SQL ve tarayıcıda yazma senaryoları çalıştırılmadı.
+Yerel doğrulama için 083 proje kopyasına GitHub'dan okunan ilgili kaynaklar ve değişiklikler uygulandı. 10 dosyada 91 Vitest testi, TypeScript ve Git farkı denetimi geçti. Bu ilk yerel kontrolde SQL ve tarayıcıda yazma senaryoları çalıştırılmadı.
+
+## 25 Aralık 2026 · Kısmi atama ve tekrar kontrolü
+
+**Kural.** Aynı kitaptaki bir konu için her test yalnızca o testi almamış öğrencilere atanır. Tüm sınıf seçildiğinde önceki alıcılar dışarıda kalır. Yayımlanmış testlerin tamamını herkes aldığında konu kapanır.
+
+### Canlı · Salt okunur kontrol
+
+- 8-A Fen Bilimleri sınıfında 18 aktif öğrenci ve 9 kitap incelendi. Beş kitapta 14 konu “Verildi” olarak kapalıydı. Her birinde 18 farklı aktif öğrencinin kaydı vardı. Örnek kitapta tek ve iki öğrenci seçilince de kapalı konular seçilemedi.
+- Test içeren 8 kitapta 108 konu ve 838 yayımlanmış test vardı. 169 test herkes için kapalı, 669 test tüm sınıfa açıktı. Kısmi durumda test bulunmadığı için canlıda yeni atamayla deneme yapılmadı.
+- Güncel sınıf listesiyle geçmiş kayıtlar karşılaştırıldı. “Mevsimler ve İklim” konusunda 17 Ekim'de 17 öğrencinin kaydı vardı. 23 Kasım'daki atama yalnızca eksik öğrenciyi tamamladı. Bazı eski konu kayıtları farklı sayfa aralıklarını kapsıyor. Kapsamı değerlendirirken satır sayısı yerine farklı öğrenci sayısı kullanıldı.
+
+### Staging · Geçici atama ve öğretmen formu
+
+- [Konu ödevi testindeki](../tests/sql/teacher-school-access/class-topic-homework.sql) örnek verilerden uyarlanan senaryo, iki öğrenci ve iki yayımlanmış testle öğretmen atama işlevlerinde çalıştırıldı. İlk öğrenci ödevi aldı. Tekrar isteği reddedildi. Konu açık kaldı ve iki testte de yalnızca ikinci öğrenci eksik göründü.
+- Aynı ara durumdan iki ayrı yol denendi. Yalnız ikinci öğrenci seçildiğinde de “Tüm aktif sınıf” seçildiğinde de tek yeni ödev ikinci öğrenciye verildi. Her iki yolda toplam 2 ödev ve 4 benzersiz öğrenci-test eşleşmesi doğrulandı. Kalan öğrenci sayısı sıfıra indi, konu kapandı ve hem seçili öğrenci hem sınıf için tekrar reddedildi.
+- İşlem geri alındı. Geçici kurum ve ödevlerin kalmadığı doğrulandı. Staging'de 47 ödev kaldı.
+- Öğretmen formunda 8A Fen Bilimleri için “Mevsimler ve İklim” konusunun 11 testinde alıcı sayıları seçimle birlikte 1, 2 ve 6 olarak doğrulandı. Kapsam değişince konu yeniden seçildi. Formdan ödev gönderilmedi.
+
+Bu kontroller için uygulama kodu veya şema değişmedi. Canlıda kayıt oluşturulmadı ya da silinmedi.
