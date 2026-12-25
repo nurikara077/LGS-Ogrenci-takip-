@@ -1,12 +1,12 @@
 # Tarhan360 – Bilinen sorunlar ve doğrulama bekleyen konular
 
-Son değerlendirme 24 Aralık 2026. Bir konuyu kapatırken tarihi, ortamı, kanıtı ve ilgili sürümü ekle. İnceleme bekleyen bir uyarıyı doğrulanmış hata olarak raporlama.
+Son değerlendirme 25 Aralık 2026. Bir konuyu kapatırken tarihi, ortamı, kanıtı ve ilgili sürümü ekle. İnceleme bekleyen bir uyarıyı doğrulanmış hata olarak raporlama.
 
 | Konu | Son gözlem | Kapanış ölçütü | Görev |
 | --- | --- | --- | --- |
 | Bekleyen öğretmen işlemleri · Staging kapandı | [102](docs/staging-koruma-102.md) ile 101 etkin. | Canlı için ayrı karar ve hedefe uygun 074 üretimi gerekir. | 058, 100–102 |
 | 074 geri dönüşü · Koruma eklendi | [098](docs/birlikte-gecis-098.md) · Eski işlev doğrudan onayla uyumsuz. [099](docs/geri-donus-korumasi-099.md) ile korunan kayıt varsa P7099 döner. | Çıktıyı güncel araçtan üret. İşaretleri silme. Eski yazma yolunu açma. | 058, 074, 098, 099 |
-| 058 yayın kabulü · Açık | [090](docs/yayin-kabul-090.md) · 086 bulguları testte kapandı. [093](docs/sql-gecis-plani-093.md) ile SQL planı hazırlandı. | [103](docs/yayin-karari-103.md) · Güncel kurtarma, hedef provası, yazma ve kuyruk kontrolü, yönetici erişimi ve yayın onayı açık. | 058, 095, 103 |
+| 058 yayın kabulü · Panel erişimi doğrulandı | 25 Aralık 2026 · [Canlı yayın](CHANGELOG.md) cb6ead3. Üç panel açıldı. Öğrenci hesabında haftalık plan ve sınav sonuçları boştu. | Veri olduğunda dolu plan ve sonuç ayrıntıları ayrıca kontrol edilebilir. Salt okunur erişim kontrolü yazma ve kuyruk işlemlerini kapsamaz. | 058, 095, 103 |
 | Eski parola testleri · Kapandı | [087](docs/parola-testleri-087.md) · Üç senaryo geçti. | Güncel kademe akışı, tekrar yanıtı ve eski yolun kapalı olduğu doğrulandı. | 058, 086, 087 |
 | Yerel geçiş uyumu · Kapandı | [088](docs/gecis-uyumu-088.md) · İki şemada ileri ve geri dönüş geçti. | [097](docs/cift-sema-097.md) ile çift şema da geçti. Hedef yedeğiyle prova açık. | 058, 074, 086, 088, 097 |
 | Staging RLS · Kapandı | [089](docs/rls-089.md) · Üç özel tabloda RLS açık. | Yeni kurulumda portal kontrolünü çalıştır. | 058, 064, 086, 089 |

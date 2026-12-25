@@ -191,7 +191,7 @@ export function TeacherSchoolPortalPreview() {
               onClick={() => openHomework('ALL')}
             >
               <Pencil aria-hidden="true" />
-              <span><strong>Ödevleri Yönet</strong><small>Düzenle veya sil</small></span>
+              <span><strong>Ödevleri Düzenle</strong><small>Düzenle veya sil</small></span>
               <ArrowUpRight aria-hidden="true" />
             </button>
             <button
@@ -306,5 +306,3 @@ export function TeacherSchoolPortalPreview() {
     </div>
   );
 }
-
-

@@ -7,6 +7,10 @@
 
 İki Vercel projesi aynı depoyu kullanır. Proje adı, dal, tam commit kimliği, dağıtım hedefi ve Supabase projesini birlikte kontrol et. Gizli değerleri yazdırma.
 
+## 25 Aralık 2026 · 058 · Canlıya geçiş tamamlandı
+
+[PR #104](https://github.com/nurikara077/LGS-Ogrenci-takip-/pull/104) · main [cb6ead3](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/cb6ead377e21db4bdfa0e178ab667a6f9cba3ac7). Kullanıcı onayıyla staging b6b56fb içeriği main dalına alındı. [Canlı sitede](https://lgs-ogrenci-takip.vercel.app) üç rolün panel erişimi doğrulandı. [Yayın sonrası kontroller](CHANGELOG.md).
+
 ## 1. Değişikliğin kapsamı
 
 - **Yalnızca belgeler** · Dosya adlarını, bağlantıları, Git farkını ve uzak `staging` kaydını doğrula. Uygulama yayını, alan adı değişikliği ve SQL gerekmez.

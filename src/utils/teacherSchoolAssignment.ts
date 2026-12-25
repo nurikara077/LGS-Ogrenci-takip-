@@ -3,7 +3,7 @@ import type {SchoolLevel} from './schoolLevelScope.js';
 export type AssignmentTarget={recipientType:'STUDENT'|'CLASS';recipientId:string;teacherId:string;subjectId:string};
 export type AssignmentChoice=AssignmentTarget&{name:string;subjectName:string};
 export type AssignmentBook={id:string;name:string;startPage:number|null;endPage:number|null};
-export type AssignmentTest={id:string;topicName:string;number:number;questions:number;remaining?:number;revision:number};
+export type AssignmentTest={id:string;topicName:string;number:number;questions:number;remaining?:number;missingStudentIds?:string[];revision:number};
 export type AssignmentTopic={id:string;name:string;startPage:number;endPage:number};
 export type ClassAssignmentTopic={id:string;name:string;unitName:string|null;assigned:boolean;tests:AssignmentTest[]};
 export type AssignmentOptions={educationLevel:SchoolLevel;recipients:{id:string;name:string}[];books:AssignmentBook[];tests:AssignmentTest[];topics?:AssignmentTopic[];classTopics?:ClassAssignmentTopic[]};
@@ -26,7 +26,7 @@ function array<T>(v:unknown,max:number,parse:(item:unknown)=>T,id:(t:T)=>string)
  if(!Array.isArray(v)||v.length>max)return fail();const result=v.map(parse);if(new Set(result.map(id)).size!==result.length)return fail();return result;
 }
 function parseTests(value:unknown):AssignmentTest[]{
- return array(value,2000,x=>{const t=object(x);return {id:uuid(t.id),topicName:str(t.topicName),number:int(t.number),questions:int(t.questions),...(t.remaining===undefined?{}:{remaining:t.remaining===0?0:int(t.remaining)}),revision:int(t.revision)};},t=>t.id);
+ return array(value,2000,x=>{const t=object(x);return {id:uuid(t.id),topicName:str(t.topicName),number:int(t.number),questions:int(t.questions),...(t.remaining===undefined?{}:{remaining:t.remaining===0?0:int(t.remaining)}),...(t.missingStudentIds===undefined?{}:{missingStudentIds:array(t.missingStudentIds,1000,str,id=>id)}),revision:int(t.revision)};},t=>t.id);
 }
 export function getAssignableTopicTests(topic:ClassAssignmentTopic|undefined):AssignmentTest[]{
  if(!topic||topic.assigned)return [];
@@ -59,6 +59,9 @@ export function parseAssignmentOptions(v:unknown,level:SchoolLevel,target:Assign
  },t=>t.id);
  if((resourceId===null&&tests.length)||(resourceId!==null&&!books.some(b=>b.id===resourceId)))return fail();
  if(classTopics&&(resourceId===null||classTopics.some(t=>t.tests.some(test=>test.remaining!==undefined&&test.remaining>recipients.length))))return fail();
+ const allowed=new Set(recipients.map(r=>r.id));
+ if(classTopics?.some(topic=>topic.tests.some(test=>test.missingStudentIds!==undefined&&
+   (test.remaining!==test.missingStudentIds.length||test.missingStudentIds.some(id=>!allowed.has(id))))))return fail();
  return {educationLevel:level,recipients,books,tests,...(topics===undefined?{}:{topics}),...(classTopics===undefined?{}:{classTopics})};
 }
 export function parseAssignmentInput(v:unknown):AssignmentInput{
@@ -74,7 +77,7 @@ export function parseAssignmentInput(v:unknown):AssignmentInput{
  const topicId=Object.hasOwn(r,'topicId')?str(r.topicId):undefined;
  const controlDate=Object.hasOwn(r,'controlDate')?date(r.controlDate):undefined;
  if(controlDate!==undefined&&(!topicId||controlDate<dueDate))return fail();
- if(topicId!==undefined&&(kind!=='TEST_TARGET'||r.selectionMode==='SELECTED'))return fail();
+ if(topicId!==undefined&&kind!=='TEST_TARGET')return fail();
  const valid=kind==='FREE_TASK'?simple&&Boolean(title)&&targetQuestions===null&&targetMinutes===null:
   kind==='QUESTION_TARGET'?simple&&targetQuestions!==null&&targetQuestions<=10000&&targetMinutes===null:
   kind==='DURATION_TARGET'?simple&&targetMinutes!==null&&targetMinutes<=1440&&targetQuestions===null:
@@ -86,4 +89,15 @@ export function parseAssignmentInput(v:unknown):AssignmentInput{
 export function parseAssignmentResult(v:unknown,level:SchoolLevel,input:AssignmentInput){
  const r=object(v);if(r.educationLevel!==level||r.requestId!==input.requestId||r.createdCount!==r.studentCount||int(r.studentCount)>input.studentIds.length||(!input.topicId&&r.studentCount!==input.studentIds.length)||typeof r.replayed!=='boolean')return fail();
  return {educationLevel:level,requestId:input.requestId,studentCount:int(r.studentCount),createdCount:int(r.createdCount),replayed:r.replayed};
+}
+
+// Without per-student coverage a partial class count cannot identify recipients.
+export function forSelectedStudents(topics:ClassAssignmentTopic[], ids:string[]){
+ const selected=new Set(ids);
+ return topics.map(topic=>{
+  const tests=topic.tests.map(test=>({...test,
+   remaining:test.missingStudentIds?.filter(id=>selected.has(id)).length??0
+  }));
+  return {...topic,tests,assigned:topic.assigned||tests.every(test=>test.remaining===0)};
+ });
 }

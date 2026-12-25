@@ -1,5 +1,11 @@
 # Tarhan360 – Proje durumu
 
+**25 Aralık 2026 · [109](docs/odev-kapsami-109.md) · Ödev düzeltmesi staging dalında.** Seçili öğrenciler, eski konu hedefleri ve toplu yönetim güncellendi. SQL geçişi ve işlevsel kabul bekliyor. Canlı sürüm cb6ead3 değişmedi.
+
+**25 Aralık 2026 · 058 · Canlıya geçiş tamamlandı.** [PR #104](https://github.com/nurikara077/LGS-Ogrenci-takip-/pull/104) · main [cb6ead3](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/cb6ead377e21db4bdfa0e178ab667a6f9cba3ac7). Yönetici, öğretmen ve öğrenci panelleri açıldı. [Kontrol sonuçları](CHANGELOG.md) ve [kapsam sınırları](KNOWN_ISSUES.md) kaydedildi.
+
+## Önceki durum
+
 **24 Aralık 2026** · [103](docs/yayin-karari-103.md) · Yayın bekliyor. 101 yalnız staging’de etkin. Güncel kurtarma, hedef provası, yönetici erişimi ve yayın onayı açık. 092 ertelendi.
 
 [105](docs/kurtarma-dogrulama-105.md) · Staging dalındaki kurtarma aracı çoklu PDF ve bağımsız envanter denetimini destekliyor. 18 sentetik test geçti. Gerçek kaynak tamlığı doğrulanmadı.
@@ -8,11 +14,11 @@
 
 [107](docs/aktarim-turu-107.md) · Yeni aktarımlar için staging SQL uygulandı. Yedi eski aktarım değişmedi. Sunucu ve YKS tarayıcı özetleri ayrı tutuluyor.
 
-**Son doğrulanmış canlı uygulama yayını** · 22 Aralık 2026 · [066 ve 067 yayın raporu](docs/yayin-066-067.md)
+**Önceki canlı uygulama yayını** · 22 Aralık 2026 · [066 ve 067 yayın raporu](docs/yayin-066-067.md)
 
 | Ortam | Yayın kaynağı | Son doğrulama |
 | --- | --- | --- |
-| [Canlı](https://lgs-ogrenci-takip.vercel.app) | main | b2dd083 · Ana sayfa ve sağlık yanıtları HTTP 200. Ödev ekranında sekiz sentetik senaryo geçti. |
+| [Canlı](https://lgs-ogrenci-takip.vercel.app) | main | cb6ead3 · 25 Aralık 2026 · Yönetici, öğretmen ve öğrenci panelleri açıldı. |
 | [Test](https://lgs-ogrenci-takip-staging.vercel.app) | staging | 2a817ec · [095](docs/yayin-karari-095.md) · Sabit test adresi ve staging sürümü eşleşti. READY. |
 
 Bu tablo son doğrulama anını gösterir. Belge commitleri dalın son kimliğini değiştirebilir. Yeni oturumda GitHub dalını ve yayındaki sürümü ayrı kontrol et. Test ve canlı veritabanları ayrıdır.
@@ -179,7 +185,7 @@ Bu tablo son doğrulama anını gösterir. Belge commitleri dalın son kimliğin
 
 **Sıradaki görev 058** · [#73 kapatıldı](docs/pr-73-kapanis-058.md). [Altı dal incelendi](docs/alti-dal-son-kontrol-058.md). Kaynak araması [081](docs/ogrenci-kaynak-arama-081.md) ile tamamlandı. [082](docs/ogrenci-ilerleme-082.md) ile ilerleme göstergeleri ayrıldı. [Kod ve paket taraması](docs/kod-taramasi-058.md) tamamlandı. [083](docs/ogrenci-kartlari-083.md) tamamlandı. [084](docs/arsiv-excel-084.md) ile önizlemeler yerel olarak arşivlendi. Sabit Excel girdileri korundu. [085](docs/temizlik-085.md) testte doğrulandı. [087](docs/parola-testleri-087.md) ile üç eski test güncellendi ve geçti. [088](docs/gecis-uyumu-088.md) ile 074 uyumu yalıtılmış provada doğrulandı. [089](docs/rls-089.md) ile RLS farkı kapandı. [090](docs/yayin-kabul-090.md) sonrasında [091](docs/kurtarma-hazirligi-091.md) ile tarihsel yedekler incelendi. Güncel kurtarma ve hedef provası açık. Silme ve yayın ayrıca onaylanmalı.
 
-**Yayın planı · 22 Aralık 2026** · 051 ve 052 tamamlandı. [054–058](TASKS.md) kapsamında eski dalların incelenmesi, son kabul, güncel yedek ve geçiş provası, onaylı yayın ve temizlik planlandı. 054–057 tamamlandı, 058 bekliyor.
+**Yayın planı · 22 Aralık 2026** · 051 ve 052 tamamlandı. [054–058](TASKS.md) kapsamında eski dalların incelenmesi, son kabul, güncel yedek ve geçiş provası, onaylı yayın ve temizlik planlandı. 054–057 tamamlandı, 058 yayını 25 Aralık’ta tamamlandı.
 
 ## Oturum devri
 

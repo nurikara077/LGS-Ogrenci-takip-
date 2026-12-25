@@ -1,11 +1,11 @@
 import React,{useEffect,useRef,useState} from 'react';
 import type {SchoolLevel} from '../../utils/schoolLevelScope';
 import {getLocalToday} from '../../utils/dateUtils';
-import {assignmentTargetKey,getAssignableTopicTests,MAX_ASSIGNMENT_TESTS,parseAssignmentChoices,parseAssignmentInput,parseAssignmentOptions,parseAssignmentResult,type AssignmentChoice,type AssignmentInput,type AssignmentKind,type AssignmentOptions,type AssignmentTarget} from '../../utils/teacherSchoolAssignment';
+import {forSelectedStudents,assignmentTargetKey,getAssignableTopicTests,MAX_ASSIGNMENT_TESTS,parseAssignmentChoices,parseAssignmentInput,parseAssignmentOptions,parseAssignmentResult,type AssignmentChoice,type AssignmentInput,type AssignmentKind,type AssignmentOptions,type AssignmentTarget} from '../../utils/teacherSchoolAssignment';
 
 type Post=(action:string,level:SchoolLevel,data:unknown,signal:AbortSignal)=>Promise<unknown>;
 const field='mt-1 block w-full rounded-lg border border-slate-300 p-2';
-export function TeacherSchoolAssignmentForm({level,post,onBusy,onClose,onSaved,onIndividual,onPackage}:{onIndividual:()=>void;onPackage:()=>void;level:SchoolLevel;post:Post;onBusy:(v:boolean)=>void;onClose:()=>void;onSaved:(count:number)=>void}){
+export function TeacherSchoolAssignmentForm({level,post,onBusy,onClose,onSaved,onIndividual,onPackage}:{key?:number;onIndividual:()=>void;onPackage:()=>void;level:SchoolLevel;post:Post;onBusy:(v:boolean)=>void;onClose:()=>void;onSaved:(count:number)=>void}){
  const [choices,setChoices]=useState<AssignmentChoice[]|null>(null);
  const [targetKey,setTargetKey]=useState('');
  const [scope,setScope]=useState<'CLASS'|'STUDENT'>('CLASS');
@@ -50,7 +50,11 @@ export function TeacherSchoolAssignmentForm({level,post,onBusy,onClose,onSaved,o
  },[level,post,targetKey,choices,resource,needsBook,version]); // target derived from targetKey/choices; do not clear during pending write
  useEffect(()=>()=>{write.current?.abort();},[]);
  const book=options?.books.find(b=>b.id===resource);
- const topic=options?.classTopics?.find(value=>value.id===topicId);
+ const subset=selectionMode==='SELECTED';
+ const coverageMissing=subset&&options?.classTopics?.some(t=>t.tests.some(test=>!test.missingStudentIds));
+ const topics=subset&&options?.classTopics?forSelectedStudents(options.classTopics,selectedStudents):options?.classTopics;
+ const resetTopic=()=>{setTopicId('');setSelected([]);setError('');};
+ const topic=topics?.find(value=>value.id===topicId);
  const available=getAssignableTopicTests(topic);
  const topicTests=available.filter(t=>selected.includes(t.id));
  const chooseTarget=(v:string)=>{
@@ -59,7 +63,7 @@ export function TeacherSchoolAssignmentForm({level,post,onBusy,onClose,onSaved,o
  };
  const chooseKind=(v:AssignmentKind)=>{
   if(resource||needsBook!==(v==='PAGE_TARGET'||v==='TEST_TARGET'))setOptions(null);
-  if(v==='TEST_TARGET'&&target?.recipientType==='CLASS'){setSelectionMode('ALL');setSelectedStudents([]);}
+  // Keep the recipient scope when changing homework type.
   setKind(v);setResource('');setSelected([]);setTopicId('');setLo('');setHi('');setAmount('');setError('');
  };
  const chooseBook=(v:string)=>{setOptions(null);setResource(v);setSelected([]);setTopicId('');setLo('');setHi('');setError('');};
@@ -89,7 +93,7 @@ export function TeacherSchoolAssignmentForm({level,post,onBusy,onClose,onSaved,o
    <div className="grid grid-cols-2 gap-2">
     {(['CLASS','STUDENT'] as const).map(value=><label key={value} className={'flex cursor-pointer items-center justify-center gap-2 rounded-lg border px-2 py-3 text-sm font-medium '+(scope===value?'border-blue-700 bg-blue-50 text-blue-950':'border-slate-200 text-slate-700')}>
      <input type="radio" name="recipient" checked={scope===value} onChange={()=>{setScope(value);chooseTarget('');}}/>
-     {value==='CLASS'?'Sınıf':'Bireysel öğrenci'}
+     {value==='CLASS'?'Sınıf':'Özel öğrenci (bireysel)'}
     </label>)}
    </div>
   </fieldset>
@@ -105,13 +109,13 @@ export function TeacherSchoolAssignmentForm({level,post,onBusy,onClose,onSaved,o
    <button type="button" className="text-blue-800 underline" disabled={busy} onClick={()=>chooseKind('TEST_TARGET')}>Konu ve testlere dön</button>
   </div>}
   {!options?<p role="status" className="text-sm text-slate-500">Yetkili öğrenciler ve kaynaklar doğrulanıyor…</p>:<>
-   {target.recipientType==='CLASS'&&!topicMode&&<section className="space-y-2">
+   {target.recipientType==='CLASS'&&<section className="space-y-2">
     <label className="block text-sm font-medium">Öğrenci kapsamı<select className={field} disabled={busy} value={selectionMode}
-      onChange={e=>{setSelectionMode(e.target.value as 'ALL'|'SELECTED');setSelectedStudents([]);}}>
+      onChange={e=>{setSelectionMode(e.target.value as 'ALL'|'SELECTED');setSelectedStudents([]);resetTopic();}}>
       <option value="ALL">Tüm aktif sınıf</option><option value="SELECTED">Seçili öğrenciler</option></select></label>
     {selectionMode==='SELECTED'&&<div className="max-h-48 overflow-y-auto rounded-lg border border-slate-200 divide-y divide-slate-100">
       {options.recipients.map(r=><label key={r.id} className="flex items-center gap-2 p-2 text-sm"><input type="checkbox" disabled={busy}
-        checked={selectedStudents.includes(r.id)} onChange={e=>setSelectedStudents(prev=>e.target.checked?[...prev,r.id]:prev.filter(id=>id!==r.id))}/>{r.name}</label>)}
+        checked={selectedStudents.includes(r.id)} onChange={e=>{const checked=e.currentTarget.checked;resetTopic();setSelectedStudents(prev=>checked?[...prev,r.id]:prev.filter(id=>id!==r.id));}}/>{r.name}</label>)}
     </div>}
    </section>}
    {needsBook&&<label className="block text-sm font-medium">Kitap<select required value={resource} onChange={e=>chooseBook(e.target.value)} disabled={busy} className={field}>
@@ -123,13 +127,13 @@ export function TeacherSchoolAssignmentForm({level,post,onBusy,onClose,onSaved,o
     <p className="col-span-2 text-xs text-slate-500">Ortak sayfa aralığı: {book.startPage??'—'}–{book.endPage??'—'}</p>
    </div>}
    {topicMode&&book&&<section className="space-y-2" aria-label="Konu ve testleri">
-    {options.classTopics===undefined?<p role="alert" className="text-sm text-amber-800">Konu ödevi seçenekleri alınamadı. Seçenekleri yenileyin.</p>:
-     options.classTopics.length===0?<p className="text-sm text-slate-700">Bu kitapta konu bulunmuyor.</p>:<>
+    {subset&&!selectedStudents.length?<p>Önce öğrenci seçin.</p>:coverageMissing?<p role="alert">Öğrenci bazlı test bilgisi alınamadı. Seçenekleri yenileyin.</p>:topics===undefined?<p role="alert" className="text-sm text-amber-800">Konu ödevi seçenekleri alınamadı. Seçenekleri yenileyin.</p>:
+     topics.length===0?<p className="text-sm text-slate-700">Bu kitapta konu bulunmuyor.</p>:<>
       <label className="block text-sm font-medium">Konu<select required className={field} value={topicId} disabled={busy}
-       onChange={e=>{const id=e.target.value;setTopicId(id);const eligible=getAssignableTopicTests(options.classTopics?.find(t=>t.id===id));setSelected(eligible.length<=MAX_ASSIGNMENT_TESTS?eligible.map(t=>t.id):[]);setError('');}}>
+       onChange={e=>{const id=e.target.value;setTopicId(id);const eligible=getAssignableTopicTests(topics?.find(t=>t.id===id));setSelected(eligible.length<=MAX_ASSIGNMENT_TESTS?eligible.map(t=>t.id):[]);setError('');}}>
        <option value="">Konu seçiniz</option>
-       {options.classTopics.map(t=><option key={t.id} value={t.id} disabled={t.assigned||!t.tests.length}>
-        {t.unitName?`${t.unitName} · `:''}{t.name}{!t.tests.length?' · Test yok':t.assigned?' · Verildi':t.tests.some(test=>test.remaining!==undefined&&test.remaining<options.recipients.length)?' · Kısmen verildi':' · Verilmedi'}
+       {topics.map(t=><option key={t.id} value={t.id} disabled={t.assigned||!t.tests.length}>
+        {t.unitName?`${t.unitName} · `:''}{t.name}{!t.tests.length?' · Test yok':t.assigned?' · Verildi':t.tests.some(test=>test.remaining!==undefined&&test.remaining<(subset?selectedStudents.length:options.recipients.length))?' · Kısmen verildi':' · Verilmedi'}
        </option>)}
       </select></label>
       {topic&&!topic.assigned&&<div className="rounded-lg border border-slate-200 p-3 text-sm">

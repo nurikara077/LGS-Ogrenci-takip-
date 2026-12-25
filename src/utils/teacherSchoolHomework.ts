@@ -7,6 +7,7 @@ export type SimpleHomeworkType = typeof SIMPLE_HOMEWORK_TYPES[number];
 export type ApprovalStatus = 'PENDING'|'VERIFIED'|'REJECTED';
 export type HomeworkTarget = {studentId:string;studentName:string;teacherId:string;subjectId:string;subjectName:string};
 export type HomeworkRow = {
+  batchId?:string;batchClassName?:string;
   id:string;studentId:string;studentName:string;subjectName:string;resourceName:string|null;title:string|null;
   taskType:string;taskDate:string;dueDate:string;controlDate?:string;status:string;verificationStatus:ApprovalStatus;isCompleted:boolean;canApprove:boolean;
   targetQuestions:number|null;targetMinutes:number|null;startPage:number|null;endPage:number|null;
@@ -59,7 +60,8 @@ export function parseHomeworkSnapshot(raw:unknown,level:SchoolLevel):HomeworkSna
     if(dueDate<taskDate||!['FREE_TASK','QUESTION_TARGET','PAGE_TARGET','DURATION_TARGET','PERCENT_TARGET','TOPIC_TARGET','TEST_TARGET'].includes(taskType)
       ||(canApprove&&((!isCompleted&&(t.verificationStatus!=='PENDING'||!['PLANNED','IN_PROGRESS','OVERDUE','INCOMPLETE'].includes(String(t.status))))||(taskType==='TEST_TARGET'&&t.verificationStatus==='REJECTED')))
       ||!['PLANNED','IN_PROGRESS','COMPLETED','LATE_COMPLETED','INCOMPLETE','OVERDUE'].includes(String(t.status)))throw new Error('Incorrect homework row');
-    return {id:text(t.id),studentId:text(t.studentId),studentName:text(t.studentName),subjectName:text(t.subjectName),
+    return {id:text(t.id),studentId:text(t.studentId),studentName:text(t.studentName),
+      ...(t.batchId&&t.batchClassName?{batchId:text(t.batchId),batchClassName:text(t.batchClassName)}:{}),subjectName:text(t.subjectName),
       resourceName,title:nullableText(t.title),taskType,taskDate,dueDate,...(t.controlDate==null?{}:{controlDate:date(t.controlDate)}),status:text(t.status),verificationStatus:status(t.verificationStatus),
       isCompleted,canApprove,targetQuestions:nullableInteger(t.targetQuestions),targetMinutes:nullableInteger(t.targetMinutes),
       startPage:nullableInteger(t.startPage),endPage:nullableInteger(t.endPage)};
