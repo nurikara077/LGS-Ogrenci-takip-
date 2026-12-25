@@ -1,5 +1,7 @@
 # Tarhan360 – Proje durumu
 
+**25 Aralık 2026 · [109](docs/odev-kapsami-109.md) · Ödev düzeltmesi staging dalında.** Seçili öğrenciler, eski konu hedefleri ve toplu yönetim güncellendi. SQL geçişi ve işlevsel kabul bekliyor. Canlı sürüm cb6ead3 değişmedi.
+
 **25 Aralık 2026 · 058 · Canlıya geçiş tamamlandı.** [PR #104](https://github.com/nurikara077/LGS-Ogrenci-takip-/pull/104) · main [cb6ead3](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/cb6ead377e21db4bdfa0e178ab667a6f9cba3ac7). Yönetici, öğretmen ve öğrenci panelleri açıldı. [Kontrol sonuçları](CHANGELOG.md) ve [kapsam sınırları](KNOWN_ISSUES.md) kaydedildi.
 
 ## Önceki durum
