@@ -67,3 +67,13 @@ describe('student book search',()=>{
   expect(rpc).not.toHaveBeenCalled();
  });
 });
+
+it('loads a weekly page only for the session student',async()=>{
+ const weekStart='2026-12-14';
+ rpc.mockResolvedValueOnce({data:{...snapshot,weekStart},error:null});
+ expect((await call('student-school-portal',{weekStart,offset:0},H)).status).toHaveBeenCalledWith(200);
+ expect(rpc).toHaveBeenCalledWith('education_student_week_page',{o:session.organizationId,a:session.id,p_level:H,p_start:weekStart,p_offset:0});
+ for(const input of [{weekStart,offset:1},{weekStart,offset:0,studentId:'other'},{weekStart:'2026-12-15',offset:0}])
+  expect((await call('student-school-portal',input,H)).status).toHaveBeenCalledWith(400);
+ expect(rpc).toHaveBeenCalledTimes(1);
+});

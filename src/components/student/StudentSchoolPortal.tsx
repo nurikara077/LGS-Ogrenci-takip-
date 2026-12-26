@@ -1,3 +1,5 @@
+import {loadWeek} from '../../utils/weekPages';
+import {parseStudentWeek} from '../../utils/studentSchoolPortal';
 import {StudentProgress} from './StudentProgress';
 import {StudentBookSearch} from './StudentBookSearch';
 import {ExamScoreTable} from '../common/ExamScoreTable';
@@ -134,7 +136,30 @@ function StudentProfile({selected,switchLevel}:{selected:SchoolLevel;switchLevel
  const filteredPackages=(data?.packages??[]).filter(p=>filter==='all'||(filter==='completed'?p.completed:!p.completed));
  const filteredTasks=(data?.tasks??[]).filter(t=>!packageTaskIds.has(t.id)&&(filter==='all'||(filter==='completed'?t.completed:!t.completed)));
  const school=level==='HIGH_SCHOOL'?'Özel Başakşehir Tarhan Anadolu Lisesi':'Özel Başakşehir Tarhan Ortaokulu';
- const plan=panel==='week'&&week&&data?weeklyPlan<StudentPortalTask>(data.tasks,week):null;
+ const [weekly,setWeekly]=useState<{key:string;tasks:StudentPortalTask[]|null}|null>(null);
+ const weekKey=JSON.stringify([currentUser.id,selected,data?.studentId,week,rev]);
+ useEffect(()=>{
+   setWeekly(null);
+   if(panel!=='week'||!week||!data)return;
+   // A complete snapshot already contains every week. Only truncated histories need a separate query.
+   if(data.tasks.length===data.taskCount){
+     setWeekly({key:weekKey,tasks:data.tasks});
+     return;
+   }
+   const c=new AbortController();
+   void loadWeek<StudentPortalTask>(async offset=>{
+     const query={weekStart:week,offset};
+     const raw=await studentPortalRequest('student-school-portal',selected,query,c.signal);
+     const page=parseStudentWeek(raw,currentUser.id,selected,query);
+     if(page.studentId!==data.studentId)throw new Error('Student changed');
+     return page;
+   },c.signal).then(({tasks})=>{
+     if(!c.signal.aborted)setWeekly({key:weekKey,tasks});
+   }).catch(()=>{if(!c.signal.aborted)setWeekly({key:weekKey,tasks:null});});
+   return ()=>c.abort();
+ },[currentUser.id,selected,weekKey,data,panel,week]);
+ const shown=weekly?.key===weekKey?weekly:null;
+ const plan=panel==='week'&&week&&shown?.tasks?weeklyPlan<StudentPortalTask>(shown.tasks,week):null;
  return <div className={`min-h-screen bg-slate-50 text-slate-900 ${level==='HIGH_SCHOOL'?'border-t-4 border-indigo-700':'border-t-4 border-sky-600'}`}>
  <header className={`sticky top-0 z-10 text-white shadow-sm ${level==='HIGH_SCHOOL'?'bg-indigo-950':'bg-slate-900'}`}><div className="mx-auto max-w-6xl px-4 py-3 flex flex-wrap items-center gap-3">
  <img src="/images/tarhan-logo-384.webp" className="w-10 h-10 object-contain" alt="Tarhan Koleji"/><div className="flex-1 min-w-[170px]"><p className="font-bold leading-tight">{level?school:'Tarhan360'}</p><p className="text-xs text-slate-200">Öğrenci Portalı{data?.className?' · '+data.className:''}</p></div>
@@ -147,7 +172,7 @@ function StudentProfile({selected,switchLevel}:{selected:SchoolLevel;switchLevel
  <div className="flex justify-between gap-3 items-center"><div><p className="text-xs font-semibold text-slate-500">{SCHOOL_LEVEL_LABELS[data.educationLevel]} · {dateLabel(data.today)}</p><h1 className="font-bold text-2xl">{panel==='home'?`Merhaba, ${data.name}`:panels.find(p=>p[0]===panel)?.[1]}</h1></div><button className={light} disabled={busy} onClick={()=>{setSelection(null);refresh();}} aria-label="Yenile"><RefreshCw size={17}/></button></div>
  {notice&&<p role="status" className="rounded-lg bg-emerald-50 text-emerald-800 p-3 text-sm">{notice}</p>}
  {selection&&<StudyForm key={'task' in selection?selection.task.id+(selection.test?.id??''):selection.book.id+(selection.test?.id??'')} selection={selection} submit={p=>void send(p)} cancel={()=>setSelection(null)} busy={busy} error={writeError}/>}
- {data.taskCount>data.tasks.length&&<p className="text-sm text-amber-800">Ayrıntı listesinde son {data.tasks.length} ödev gösteriliyor. İlerleme oranları tüm uygun ödevleri kapsıyor.</p>}
+ {panel!=='week'&&data.taskCount>data.tasks.length&&<p className="text-sm text-amber-800">Ayrıntı listesinde son {data.tasks.length} ödev gösteriliyor. İlerleme oranları tüm uygun ödevleri kapsıyor.</p>}
  {panel==='home'&&<>
  <button type="button" disabled={busy} onClick={()=>{setPanel('tasks');setFilter('all');setSelection(null);}} className="block w-full text-left rounded-2xl bg-blue-950 text-white p-5 sm:p-6 shadow-sm">
   <span className="flex flex-wrap gap-2 items-center justify-between"><span className="text-xl font-bold">Ödevlerim</span><span className="text-sm">Tümünü gör →</span></span>
@@ -162,7 +187,10 @@ function StudentProfile({selected,switchLevel}:{selected:SchoolLevel;switchLevel
  {panel==='tasks'&&<><div className="flex flex-wrap gap-2">{(['open','completed','all'] as const).map(f=><button key={f} className={f===filter?button:light} onClick={()=>setFilter(f)}>{f==='open'?'Bekleyen':f==='completed'?'Tamamlanan':'Tümü'}</button>)}</div>{(data.packageCount??0)>(data.packages?.length??0)&&<p className="text-xs text-amber-800">En yeni 200 paket gruplanır, diğer ödevler ayrı gösterilir.</p>}{filteredPackages.map(p=><PackageCard key={p.id} p={p} tasks={data.tasks} today={data.today} onSelect={choose}/>)}{filteredTasks.map(t=><TaskCard key={t.id} t={t} today={data.today} onSelect={choose}/>)}{!filteredPackages.length&&!filteredTasks.length&&<p className={box}>Bu filtrede ödev yok.</p>}</>}
  {panel==='books'&&<StudentBookSearch key={JSON.stringify([currentUser.id,data.educationLevel])} level={data.educationLevel} userId={currentUser.id}>{b=><article key={b.id} className={box}><p className="text-sm text-slate-500">{b.subjectName}</p><h2 className="font-bold">{b.name}</h2>{b.publisher&&<p className="text-sm text-slate-600">{b.publisher}</p>}<p className="text-sm mt-2">Sayfa {b.startPage}–{b.endPage} · {b.completedPages}/{b.endPage-b.startPage+1} sayfa · {b.tests.filter(t=>t.completed).length}/{b.tests.length} listelenen test</p><progress className="w-full mt-2" max={b.endPage-b.startPage+1} value={b.completedPages}/><button className={button+' mt-3'} onClick={()=>choose({book:b})}>Çalışma kaydet</button>{b.tests.length>0&&<details className="mt-3"><summary className="text-sm font-semibold cursor-pointer">Test kataloğu</summary><ul className="max-h-60 overflow-auto text-sm divide-y mt-2">{b.tests.map(t=><li key={t.id} className="py-2">{t.topic} · Test {t.number} · {t.questions} soru{t.completed?' · Tamamlandı':t.revision&&<button type="button" className={light+' ml-2'} disabled={busy} onClick={()=>choose({book:b,test:{id:t.id,label:t.topic+' / '+t.number,questions:t.questions,revision:t.revision!,submitted:false,correct:null,incorrect:null,blank:null}})}>Sonuç gir</button>}</li>)}</ul>{b.tests.length===1000&&<p className="text-xs">İlk 1.000 test gösteriliyor.</p>}</details>}</article>}</StudentBookSearch>}
  {panel==='study'&&<><p className="text-sm text-slate-600">Son {data.study.length} çalışma kaydı</p>{!data.study.length&&<p className={box}>Henüz çalışma kaydı yok.</p>}{data.study.map(r=><article key={r.id} className={box}><div className="flex flex-wrap justify-between gap-2"><h3 className="font-semibold">{r.resourceName||r.subjectName||'Çalışma'}</h3><span className="text-sm text-slate-500">{dateLabel(r.date)}</span></div><p className="text-sm mt-2">{r.score&&<strong className="block">{r.score}</strong>}{r.questions} soru · {r.minutes} dakika{r.startPage!==null&&` · Sayfa ${r.startPage}–${r.endPage}`}</p></article>)}</>}
- {panel==='week'&&week&&<><div className="flex justify-between items-center gap-2"><button className={light} onClick={()=>setWeek(addCalendarDays(week,-7))}>Önceki</button><p className="text-sm font-bold">{dateLabel(week)} – {dateLabel(addCalendarDays(week,6))}</p><button className={light} onClick={()=>setWeek(addCalendarDays(week,7))}>Sonraki</button></div>{Array.from({length:7},(_,i)=>addCalendarDays(week,i)).map(d=><section key={d} className={box}><h2 className="font-bold mb-2">{new Date(d+'T12:00:00Z').toLocaleDateString('tr-TR',{weekday:'long',day:'numeric',month:'long',timeZone:'Europe/Istanbul'})}</h2>{plan?.get(d)?.map(entry=><TaskCard key={entry.task.id} entry={entry} t={entry.task} today={data.today} onSelect={choose}/>)}{!plan?.get(d)?.length&&<p className="text-sm text-slate-500">Planlanmış ödev yok.</p>}</section>)}</>}
+ {panel==='week'&&week&&<><div className="flex justify-between items-center gap-2"><button className={light} onClick={()=>setWeek(addCalendarDays(week,-7))}>Önceki</button><p className="text-sm font-bold">{dateLabel(week)} – {dateLabel(addCalendarDays(week,6))}</p><button className={light} onClick={()=>setWeek(addCalendarDays(week,7))}>Sonraki</button></div>
+ {!shown?<p role="status">Haftalık ödevler yükleniyor…</p>:!plan?
+ <p role="alert">Haftalık plan yüklenemedi. <button className={light} onClick={refresh}>Tekrar dene</button></p>:
+ Array.from({length:7},(_,i)=>addCalendarDays(week,i)).map(d=><section key={d} className={box}><h2 className="font-bold mb-2">{new Date(d+'T12:00:00Z').toLocaleDateString('tr-TR',{weekday:'long',day:'numeric',month:'long',timeZone:'Europe/Istanbul'})}</h2>{plan?.get(d)?.map(entry=><TaskCard key={entry.task.id} entry={entry} t={entry.task} today={data.today} onSelect={choose}/>)}{!plan?.get(d)?.length&&<p className="text-sm text-slate-500">Planlanmış ödev yok.</p>}</section>)}</>}
  {panel==='exams'&&<>
   {level==='HIGH_SCHOOL'&&<label className={box+' block'}>Sınav türü
     <select className={input+' mt-1'} value={examFilter} onChange={e=>setExamFilter(e.target.value)}>

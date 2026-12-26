@@ -2,7 +2,7 @@
 
 ## 26 Aralık 2026 · [122 · Haftalık plan](docs/haftalik-plan-122.md)
 
-122 açık. Güncel planlar ve onay ilerlemesi eşleşti. Eski haftada tek ödev öğrenci listesi dışında kalabiliyor. Öncelik 122 farkının çözümü. Sonraki plan maddesi 123.
+122 · Öğretmen planı seçilen haftayı 500 kayıtlık sayfalarla alır. Öğrenci planı tam listeyi kullanır, liste eksikse haftayı ayrıca sayfalar. İki kademede 510 ödevle 501/501 ve 1/1 kimlik eşleşmesi doğrulandı. Onay toplamı 502/509 olarak korundu. 98 hedefli test, TypeScript ve Vite derlemesi geçti. Staging SQL provası geri alındı. Kalıcı geçiş ve canlı yayın bekliyor.
 
 ## 26 Aralık 2026 · [121 · Ödev yönetimi](docs/odev-yonetimi-121.md)
 

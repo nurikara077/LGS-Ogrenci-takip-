@@ -4,7 +4,9 @@ Yeni kayıtları en üste ekle. Tarihi, görev numarasını, ortamı, kullanıc�
 
 ## 26 Aralık 2026 · [122 · Haftalık plan](docs/haftalik-plan-122.md)
 
-79 test geçti. İki kademede onay ve geri alma doğrulandı. Eski haftalarda 500 satır sınırının etkisi kaydedildi. Yalnız belgeler değişti.
+Öğretmen planı seçilen haftayı 500 kayıtlık sayfalarla alır. Öğrenci planı tam listeyi kullanır, liste eksikse haftayı ayrıca sayfalar. İki kademede 510 ödevle 501/501 ve 1/1 kimlik eşleşmesi doğrulandı. Onay toplamı 502/509 olarak korundu. 98 hedefli test, TypeScript ve Vite derlemesi geçti. Staging SQL provası geri alındı. Kalıcı geçiş ve canlı yayın bekliyor.
+
+İlk incelemede 79 test geçti. İki kademede onay ve geri alma doğrulandı. Eski haftalarda 500 satır sınırının etkisi kaydedildi. Yalnız belgeler değişti.
 
 ## 26 Aralık 2026 · [121 · Ödev yönetimi](docs/odev-yonetimi-121.md)
 
@@ -561,7 +563,7 @@ Staging cf8e31a üzerinde [18 sentetik açılış, sekiz sorgu senaryosu ve pake
 
 - Testte Türkçe, Matematik ve Fen için en fazla 20, diğer üç LGS dersi için en fazla 10 soru kabul edilir. Geçerli kısa denemelerde kayıtlı daha düşük sınır kullanılır. Sayısı eksik eski kayıtlarda bilinen dersin standart sınırı denetlenir.
 - Öğretmen ve öğrenci kartları sınırı aşan sonuç için net yerine ders ve hata bilgisi gösterir. Analiz ekranında geçersiz LGS sonuçları ayrı listelenir. Bu kayıtlar ortalamaya, grafiğe ve sıralamaya katılmaz. Geçerli sonuçlar görünür kalır. Kayıt ve içe aktarma işlemleri değiştirilmedi.
-- 56 hedefli test ve tür denetimi geçti. Salt okunur sorgularda kaynak ve dört panel yanıtı için aynı 15 geçerli ve 5 sınır dışı sonuç belirlendi. 30 ders satırı sınır dışı. Canlıya erişilmedi. 040 kapsamındaki sınav deposu testleri bu çalıştırmaya dahil edilmedi.
+- 98 hedefli test ve tür denetimi geçti. Salt okunur sorgularda kaynak ve dört panel yanıtı için aynı 15 geçerli ve 5 sınır dışı sonuç belirlendi. 30 ders satırı sınır dışı. Canlıya erişilmedi. 040 kapsamındaki sınav deposu testleri bu çalıştırmaya dahil edilmedi.
 
 ## 21 Aralık 2026 – 017 · LGS karşılaştırması, kabul açık
 

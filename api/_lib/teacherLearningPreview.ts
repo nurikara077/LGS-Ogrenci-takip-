@@ -14,7 +14,8 @@ export async function runTeacherLearningPreview(sessionUserId:string,level:Schoo
  const common={o:actor.organizationId,a:actor.id,l:level};
  let rpc:string,params:Record<string,unknown>;
  try{
-  if(action==='teacher-school-weekly-preview'){const p=parseWeekInput(input);rpc='education_teacher_weekly_preview';params={...common,p_student:p.studentId,p_start:p.weekStart};}
+  if(action==='teacher-school-weekly-preview'){const p=parseWeekInput(input);rpc=p.offset===undefined?'education_teacher_weekly_preview':'education_teacher_week_page';
+   params={...common,p_student:p.studentId,p_start:p.weekStart,...(p.offset===undefined?{}:{p_offset:p.offset})};}
   else{const p=parseReportInput(input);rpc='education_teacher_reports_preview';params={...common,p_period:p.period,p_class:p.classId,p_student:p.studentId};}
  }catch{throw new TeacherLearningPreviewError(400);}
  const {data,error}=await getSupabaseServerClient().rpc(rpc,params);
