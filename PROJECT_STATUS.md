@@ -1,5 +1,9 @@
 # Tarhan360 – Proje durumu
 
+## 26 Aralık 2026 · [118 · Ödev türleri ve tekrar engeli](docs/odev-kapsam-118.md)
+
+**118 tamamlandı.** İki kademede aynı kapsam gözlendi. Bağımsız sayfa ve test ödevleri aynı aralıkta birbirini engellemiyor. Belirsiz kayıtlar korundu. Sırada 119 alıcı seçimi var. 115 için 123 kanıtı bekleniyor.
+
 ## 26 Aralık 2026 · [117 · Silme ve yeniden atama](docs/odev-silme-117.md)
 
 **117 tamamlandı.** Güncel portalda iki kademede karma sınıf ve yeniden atama kabulü geçti. Eski konu grubunda üyelik değişirse lise kilitli kalıyor. Sırada 118 geçmiş kapsamı var. 115 için 123 kanıtı bekleniyor.

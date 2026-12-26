@@ -2,6 +2,10 @@
 
 Yeni kayıtları en üste ekle. Tarihi, görev numarasını, ortamı, kullanıcıya etkisini, doğrulamayı ve varsa bilinen commit bağlantısını yaz. Dağıtımı ayrıca doğruladıysan yayın durumunu kaydet.
 
+## 26 Aralık 2026 · [118 · Ödev türleri ve tekrar engeli](docs/odev-kapsam-118.md)
+
+Eski konu kimliği, tek tam sayfa eşleşmesi, bağımsız sayfa ve yeni test tekrarları karşılaştırıldı. PAGE_TARGET ile TEST_TARGET arasında iki yönde de tekrar mümkün. Kod ve kayıtlar değişmedi.
+
 ## 26 Aralık 2026 · [117 · Silme ve yeniden atama](docs/odev-silme-117.md)
 
 Güncel test ödevlerinde iki kademede yalnız başlanmamış kayıtlar silindi ve aynı öğrenciler yeniden aldı. Üyelik değişimindeki eski konu istisnası ile eski test yordamındaki lise hatası ayrı kaydedildi. Kod ve veriler değişmedi.

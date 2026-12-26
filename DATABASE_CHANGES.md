@@ -2,6 +2,10 @@
 
 Test ve canlı Supabase projelerini ayrı izle. Her kayıt için tarih, ortam, geçiş adı, ilgili dosya, uygulama sonucu, veri kontrolü ve geri dönüş koşullarını yaz. Hazırlanmış SQL ile uygulanmış işlemi ayır. Gizli değerleri ve satır içeriklerini kaydetme.
 
+## 26 Aralık 2026 · [118 · Ödev türleri ve tekrar engeli](docs/odev-kapsam-118.md)
+
+Testte yalnız şema ve toplu sayılar okundu. İki kademenin sentetik ödevleri bellek kopyasında sınandı ve geri alındı. Uzak SQL geçişi ve geçmiş dönüşümü yok.
+
 ## 26 Aralık 2026 · [117 · Silme ve yeniden atama](docs/odev-silme-117.md)
 
 Test projesinin yalnız şeması okundu. 110 ve 111 senaryoları boş PGlite kopyasında çalıştı. İşlemler geri alındı. Eski lise denemesinde 23503 görüldü. Güncel portal yolu geçti. Uzak SQL değişikliği yok.

@@ -387,6 +387,16 @@ Bu talimat [LGS-Ogrenci-takip-](https://github.com/nurikara077/LGS-Ogrenci-takip
 
 - 4 · [117](docs/odev-silme-117.md) tamamlandı. Üyelik değişen yeni test ödevinde iki kademede de eski onay reddedildi ve satırlar korundu. Eski gruptaki ortaokul istisnası kaydedildi. Sırada 118 var.
 
+## Adım kaydı · 26 Aralık 2026 · 118
+
+- 1 · Staging 28a76ac ve 109–117 kanıtları incelendi. Kimlikli konu, kimliksiz konu, ayrı sayfa türü ve test kayıtları karşılaştırılacak. Yalnız test projesinden salt okunur özet ve şema alınacak.
+
+- 2 · Testte silinmemiş 30 eski konu kaydı geçerli konu kimliğine bağlı. İki yeni ödevde üç etkin test bağlantısı var. Bellekte iki kademede 22 senaryo geçti. PAGE_TARGET aynı sayfalardaki testi kapatmadı. Sırada aynı sayfa isteğinin tekrarı ve yeni yayımlanan testin ayrımı var.
+
+- 3 · Yeni yayımlanan test ve sayfa tekrarları iki kademede sınandı. Aynı veya çakışan sayfa aralığı reddedildi. PAGE_TARGET ile TEST_TARGET aynı sayfalarda iki sırayla da kaydedilebildi. Sırada bulguları ve karar gerektiren kapsamı yazmak var.
+
+- 4 · [118](docs/odev-kapsam-118.md) karşılaştırması tamamlandı. İki kademede türler arası tekrar olasılığı kaydedildi. Belirsiz eşleşmeler dönüştürülmedi. Sırada 119 alıcı seçimi var.
+
 ## İş sırası
 
 [TASKS.md](TASKS.md#plan-112) içindeki altı aşamayı listelenen sırayla izle. 092 ve 109 eski numaralarıyla birer kez sayılır. Ertelenen işi kendiliğinden başlatma. Karşılanmayan bağımlılıkları ilgili satıra yaz. Plan onayı canlı erişimi, SQL uygulaması, silme veya yayın yetkisi vermez.
