@@ -31,7 +31,7 @@ Konu seçeneklerindeki kalan alıcı sayıları ile ilk testi kaydetme sonucu ka
 - Aynı sayfa ödevi aynı istek kimliğiyle yeniden gönderildiğinde tek kayıt kaldı. Yeni istekle aynı aralık veya 3–6 gibi çakışan aralık PT409 ile reddedildi.
 - 1–4 aralığı eski konu ödevinde kayıtlıysa aynı sayfa isteği hem kimlikli hem kimliksiz örnekte reddedildi.
 - Önce ilk test sonra 1–4 sayfa ödevi verildiğinde ikisi de kaydedildi. Tersi de mümkün. [Kapsam işlevi](../supabase/migrations/20261225110000_legacy_topic_exact_pages.sql) kimliksiz TOPIC_TARGET için dar bir eşleşme kullanıyor. Bağımsız PAGE_TARGET aynı kurala dahil değil.
-- Öğretmen aynı içeriği farklı türle tekrar verebilir. 120 ve 134 sırasında tam eşleşmede uyarı veya engel gerekip gerekmediğini değerlendir. Sayfa çalışması ile test çözümünün aynı amaçta olduğu varsayılmadı. Belirsiz geçmişi otomatik dönüştürme.
+- Öğretmen aynı içeriği farklı türle tekrar verebilir. [120](odev-sayilari-120.md) iki yönü doğruladı. 134 sırasında tam eşleşmede uyarı veya engel gerekip gerekmediğini değerlendir. Sayfa çalışması ile test çözümünün aynı amaçta olduğu varsayılmadı. Belirsiz geçmişi otomatik dönüştürme.
 
 ## Yöntem
 

@@ -2,6 +2,10 @@
 
 Yeni kayıtları en üste ekle. Tarihi, görev numarasını, ortamı, kullanıcıya etkisini, doğrulamayı ve varsa bilinen commit bağlantısını yaz. Dağıtımı ayrıca doğruladıysan yayın durumunu kaydet.
 
+## 26 Aralık 2026 · [120 · Kitap, konu ve test sayıları](docs/odev-sayilari-120.md)
+
+Yerel Chrome formu ve test şemasının bellek kopyası birlikte sınandı. 12 ve 10 soruluk testler doğru alıcılara gitti. Türler arası tekrar iki yönde sürdü. Kod değişmedi.
+
 ## 26 Aralık 2026 · [119 · Ödev alıcıları](docs/odev-alicilari-119.md)
 
 Tüm sınıf, seçili grup, bireysel ve sınıfsız hedefler doğrulandı. Mevcut değişince eski istekler kayıt oluşturmadan reddedildi. Geciken sınıf yanıtı son seçimi değiştirmedi.

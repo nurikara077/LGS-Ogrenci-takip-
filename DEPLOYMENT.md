@@ -7,6 +7,10 @@
 
 İki Vercel projesi aynı depoyu kullanır. Proje adı, dal, tam commit kimliği, dağıtım hedefi ve Supabase projesini birlikte kontrol et. Gizli değerleri yazdırma.
 
+## 26 Aralık 2026 · [120 · Kitap, konu ve test sayıları](docs/odev-sayilari-120.md)
+
+Staging 1a78625 ile yerel Chrome ve PGlite birlikte doğrulandı. Uzak panel oturumu, elle dağıtım ve ayar değişikliği yok. Canlıya erişilmedi.
+
 ## 26 Aralık 2026 · [119 · Ödev alıcıları](docs/odev-alicilari-119.md)
 
 Staging 82d6422 yerel kopyasında Chrome ve SQL ayrı sınandı. Uzak panel oturumu, manuel yayın veya ayar değişikliği yapılmadı. Canlıya erişilmedi.

@@ -405,6 +405,14 @@ Bu talimat [LGS-Ogrenci-takip-](https://github.com/nurikara077/LGS-Ogrenci-takip
 
 - 3 · [119](docs/odev-alicilari-119.md) tamamlandı. Mevcut değişimi ve gecikmiş yanıt dahil 16 SQL, 12 Chrome senaryosu geçti. Uzak kayıtlar değişmedi. Sırada 120 var.
 
+## Adım kaydı · 26 Aralık 2026 · 120
+
+- 1 · Staging 1a78625 ve 118 kapsam kaydı doğrulandı. Sırada test kataloğu, iki kademe için form ve SQL karşılaştırması ile türler arası tekrar kontrolü var.
+
+- 2 · Test kataloğunda 22 kitap, 178 konu, 1.257 yayımlanmış test ve 10.704 soru sayıldı. Chrome ile bellek SQL akışında 12 + 10 soru, kitap değişimi ve kilit iki kademede doğrulandı. Sekiz tekrar denemesinde 118 farkı sürdü. Sırada farklı alıcı geçmişleri var.
+
+- 3 · [120](docs/odev-sayilari-120.md) tamamlandı. Farklı geçmişlerde ilk test üç, ikinci test dört alıcıya gitti. Her öğrenci için iki test ve 22 soru doğrulandı. 118 farkı 134 için kaydedildi. Sırada 121 var.
+
 ## İş sırası
 
 [TASKS.md](TASKS.md#plan-112) içindeki altı aşamayı listelenen sırayla izle. 092 ve 109 eski numaralarıyla birer kez sayılır. Ertelenen işi kendiliğinden başlatma. Karşılanmayan bağımlılıkları ilgili satıra yaz. Plan onayı canlı erişimi, SQL uygulaması, silme veya yayın yetkisi vermez.

@@ -1,5 +1,9 @@
 # Tarhan360 – Proje durumu
 
+## 26 Aralık 2026 · [120 · Kitap, konu ve test sayıları](docs/odev-sayilari-120.md)
+
+**120 tamamlandı.** İki kademede sayılar, eksik alıcılar ve konu kilidi doğrulandı. 118 çakışması sürüyor. Sırada 121 ödev işlemleri ve ilerleme koruması var. 115 için 123 kanıtı bekleniyor.
+
 ## 26 Aralık 2026 · [119 · Ödev alıcıları](docs/odev-alicilari-119.md)
 
 **119 tamamlandı.** İki kademede 16 SQL ve 12 Chrome senaryosu geçti. Sırada 120 kitap, konu, test ve soru sayıları var. 118 türler arası tekrar kararı ve 115 için 123 kanıtı bekleniyor.
