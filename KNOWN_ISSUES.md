@@ -4,7 +4,7 @@ Son belge incelemesi 26 Aralık 2026. Aşağıdaki durumlar [112 planına](TASKS
 
 ## Öncelikli takip
 
-- **113** · [113 incelemesi](docs/ortam-karsilastirma-113.md) için iki Supabase geçmişine okuma erişimi bekleniyor. Test adresi staging dalına bağlı. Test projesinin farklı Production dalını temizlik öncesinde dikkate al.
+- **113 tamamlandı** · [113 incelemesi](docs/ortam-karsilastirma-113.md) ile 44 ortak sütun ve 33 işlev tanımında fark bulundu. 114–116 ve 145 için canlı şemayı esas al. Eski dal temizliğinde test projesinin Production dalını dikkate al.
 - **092 ertelendi** · Tarihsel ZIP ve fark için kurtarma kanıtı bekleniyor. Yeni paketi 114–115 ile ayrı izle. Çoklu PDF doğrulamasında yalnız sentetik testler yeterli olmaz.
 - **109 açık** · [Eksik kabul kanıtları](docs/odev-kapsami-109.md) iki kademede tamamlanacak. Grup silme ve yeniden atamayı 117 ile birlikte doğrula.
 - **123** · Altı eski aktarımda tür bilgisi belirsiz. Bağımsız kanıt olmadan toplu güncelleme yapma.

@@ -335,6 +335,12 @@ Bu talimat [LGS-Ogrenci-takip-](https://github.com/nurikara077/LGS-Ogrenci-takip
 
 - 3 · [113 raporu](docs/ortam-karsilastirma-113.md) ve görev durumları kaydedildi. Belge bağlantıları ve 40 görev kontrol edildi. 113 açık. Sırada yetkili oturumla test ve canlı geçiş geçmişlerini salt okunur karşılaştırmak var.
 
+- 4 · Yeni oturumla iki proje doğrulandı. Salt okunur sorguda testte 80, canlıda 19 geçiş kaydı var. 25 Aralık dosyalarının sürümleri iki geçmişte de yok. Sırada fiilî şema ve işlev karşılaştırması var.
+
+- 5 · İki şemada beş güncel işlev gövdesi dosyalarla eşleşti. İki ek işlevde 111 kontrolleri mevcut. Kapsam işlevinin şema adı farklı. 44 ortak sütunun tanımı farklı. Sırada karşılaştırma tablosu ve 114 devri var.
+
+- 6 · [113 tamamlandı](docs/ortam-karsilastirma-113.md). İki sabit adres ve geçiş geçmişleri doğrulandı. Şema farkları kaydedildi. Canlı ve veritabanları değişmedi. Sırada 114 yedekleme var. 109 kabulü açık.
+
 ## İş sırası
 
 [TASKS.md](TASKS.md#plan-112) içindeki altı aşamayı listelenen sırayla izle. 092 ve 109 eski numaralarıyla birer kez sayılır. Ertelenen işi kendiliğinden başlatma. Karşılanmayan bağımlılıkları ilgili satıra yaz. Plan onayı canlı erişimi, SQL uygulaması, silme veya yayın yetkisi vermez.

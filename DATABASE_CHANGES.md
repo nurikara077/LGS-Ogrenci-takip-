@@ -4,7 +4,7 @@ Test ve canlı Supabase projelerini ayrı izle. Her kayıt için tarih, ortam, g
 
 ## 26 Aralık 2026 · [113 incelemesi](docs/ortam-karsilastirma-113.md)
 
-Test ve canlı geçiş geçmişinin salt okunur sorgusu HTTP 403 aldı. 30 SQL dosyası iki dalda aynı. Uzak şema ve veri bütünlüğü doğrulanmadı. SQL değişikliği ve geri alma yok.
+Yetkili oturumla salt okunur karşılaştırma tamamlandı. Testte 80, canlıda 19 kayıt var. Beş işlev gövdesi 25 Aralık dosyalarındaki son tanımlarla eşleşti. 44 ortak sütunun tanımı farklı. Geçiş uygulanmadı. Veri kontrolü yapılmadı. Geri alma gerekmiyor.
 
 ## 26 Aralık 2026 · 112 · Geçiş kayıtlarının uzlaştırılması
 

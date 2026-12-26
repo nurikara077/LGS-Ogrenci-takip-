@@ -9,7 +9,7 @@
 
 ## 26 Aralık 2026 · [113 incelemesi](docs/ortam-karsilastirma-113.md)
 
-İki sabit adres doğru sürümde. Test adresi staging önizlemesine bağlı. Test projesinin varsayılan yayın dalı security/staging-supabase-failclosed-20261108. Ayar değişmedi. Test a73c8ba ve canlı e2d01d1 READY. Kod farkı yok. Supabase geçiş kayıtları için erişim bekleniyor.
+İki sabit adres doğru sürümde. Test adresi staging önizlemesine bağlı. Test projesinin varsayılan yayın dalı security/staging-supabase-failclosed-20261108. Ayar değişmedi. Kapanış kontrolünde test 1e4e631 ve canlı e2d01d1 READY. Şema farkları nedeniyle geçişleri hedef kopyasında prova et.
 
 ## 26 Aralık 2026 · 112 · Yayın kayıtlarını okuma
 

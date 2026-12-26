@@ -2,7 +2,7 @@
 
 ## 26 Aralık 2026 · [113 incelemesi](docs/ortam-karsilastirma-113.md)
 
-**113 açık.** Sırada yetkili Supabase oturumuyla iki geçiş geçmişini karşılaştırmak var. 114 yedeklemesi başlamadı. Test a73c8ba ve canlı e2d01d1 READY. Kod farkı yok. Supabase geçiş kayıtları için erişim bekleniyor.
+**113 tamamlandı.** Sırada 114 güncel yedekleme var. Sabit adresler 1e4e631 ve e2d01d1 sürümlerinde doğrulandı. Supabase geçmişleri ve şemalar farklı. 109 davranış kabulü açık. Yedekleme başlatılmadı.
 
 ## 26 Aralık 2026 · Görev 112 · Önceki devir
 
