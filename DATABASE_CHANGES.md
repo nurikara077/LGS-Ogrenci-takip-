@@ -2,9 +2,21 @@
 
 Test ve canlı Supabase projelerini ayrı izle. Her kayıt için tarih, ortam, geçiş adı, ilgili dosya, uygulama sonucu, veri kontrolü ve geri dönüş koşullarını yaz. Hazırlanmış SQL ile uygulanmış işlemi ayır. Gizli değerleri ve satır içeriklerini kaydetme.
 
+## 26 Aralık 2026 · 112 · Geçiş kayıtlarının uzlaştırılması
+
+Bu bölüm önceki adım kayıtlarına dayanır. 112 yalnız belge çalışmasıdır. Herhangi bir veritabanına bağlanılmadı. [113](TASKS.md#plan-112) sırasında izin verilen hedeflerde sürüm ve geçiş geçmişini karşılaştır. Hazırlık notuna dayanarak SQL dosyalarını yeniden uygulama.
+
+| Görev | Kaynak ve kayıtlı sonuç |
+| --- | --- |
+| 109 | [Seçili alıcılar](supabase/migrations/20261225093000_selected_topic_recipients.sql) ve [kısmi atama kontrolleri](docs/odev-kapsami-109.md). Kuralın çalıştığına dair kanıt mevcut. İki kademe ve hedefteki tam geçiş sürümü ayrıca doğrulanacak. |
+| 110 | [Grup doğrulama](supabase/migrations/20261225123000_legacy_group_removal.sql). [AGENTS.md](AGENTS.md) kayıtlarına göre staging testi geri alındı. aada6b0 yayınında 10 grubun kapsamı doğrulandı. |
+| 111 | [Kısmi silme](supabase/migrations/20261225160000_partial_class_homework_delete.sql). e2d01d1 yayını için üç işlev ve 10 grubun kapsamı doğrulandı. [Bireysel kilit kontrolü](docs/odev-kapsami-109.md) staging’de geri alındı. |
+
+Yeni geçiş veya geri dönüş gerekiyorsa 145 kapsamında hedef şemayı, kayıtları ve izinleri yalıtılmış kopyada doğrula. 25 Aralık yayın yedeğini 092 tarihsel ZIP doğrulamasından ayrı izle.
+
 ## 25 Aralık 2026 · [109](docs/odev-kapsami-109.md) · SQL hazırlandı
 
-[Seçili öğrenciler ve eski konu kapsamı](supabase/migrations/20261225093000_selected_topic_recipients.sql) staging dalına eklendi. Veritabanlarına uygulanmadı. Önce yalıtılmış işlemde [sınıf senaryosunu](tests/sql/teacher-school-access/class-topic-homework.sql) iki kademede çalıştır. Başarısız olursa işlemi geri al. Mevcut sınıf geçmişini silme.
+[Seçili öğrenciler ve eski konu kapsamı](supabase/migrations/20261225093000_selected_topic_recipients.sql) staging dalına eklendi. İlk hazırlık kaydı sırasında henüz uygulanmamıştı. Sonraki kontroller yukarıdadır. Yeni provada yalıtılmış işlemde [sınıf senaryosunu](tests/sql/teacher-school-access/class-topic-homework.sql) iki kademede çalıştır. Başarısız olursa işlemi geri al. Mevcut sınıf geçmişini silme.
 
 ## 25 Aralık 2026 · 058 · Canlı Supabase
 

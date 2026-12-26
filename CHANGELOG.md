@@ -2,13 +2,21 @@
 
 Yeni kayıtları en üste ekle. Tarihi, görev numarasını, ortamı, kullanıcıya etkisini, doğrulamayı ve varsa bilinen commit bağlantısını yaz. Dağıtımı ayrıca doğruladıysan yayın durumunu kaydet.
 
+## 26 Aralık 2026 · 112 · Proje hafızası ve [40 görevlik yol haritası](TASKS.md#plan-112)
+
+[83ff45d](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/83ff45d1b47b141b4a8f7bbe7a6ab6320aba5531) temel alındı. 058 devir notu tarihsel olarak ayrıldı. 092 ertelendi, 109 kısmi kabulde, 110 ve 111 tamamlandı. 108 için kanıt bulunmadı. Sıradaki iş 113. Altı aşamada 40 benzersiz görev ve dokuz belgedeki 701 yerel bağlantı kontrol edildi. Sadece Markdown belgeleri düzenlendi. Kod, veritabanı ve canlı ortam değişmedi.
+
 ## 26 Aralık 2026 · [083 · Öğrenci kartları](docs/ogrenci-kartlari-083.md)
 
 İki kademede altı Chrome görünümü ve üç Cline görünümü karşılaştırıldı. 084 arşivindeki yedi dosyanın sağlama değerleri doğrulandı. Tablet ve masaüstünde dört kart ilk ekrana sığdı. Telefonda dikey kaydırma gerekiyor. Yalnız belgeler güncellendi.
 
+## 25 Aralık 2026 · 110 ve 111 · 112 sırasında dizine eklenen kayıtlar
+
+[110 ve 111 kabul kanıtları](docs/odev-kapsami-109.md) ve [adım kayıtları](AGENTS.md) · 110 ile eski grup doğrulaması ve yeniden atama, 111 ile başlanmış ve tamamlanmış ödevlerin korunması doğrulandı. Kayıtlı yayınlar sırasıyla aada6b0 ve e2d01d1. 117 ortak kontrol olarak planlandı.
+
 ## 25 Aralık 2026 · [109](docs/odev-kapsami-109.md) · Ödev verme ve yönetim
 
-Sınıf içinden öğrenci seçimi, eksik test hesabı ve eski konu ödevlerinin kontrolü eklendi. Kayıttan sonra form açık kalır. Sınıf atamaları gruplandı, silme korumaları korundu. [Staging kaydı](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/b1a2e71). Yerel kopyada 91 test ve TypeScript geçti. SQL ve tarayıcı kabulü bekliyor. Canlıya aktarılmadı.
+Sınıf içinden öğrenci seçimi, eksik test hesabı ve eski konu ödevlerinin kontrolü eklendi. Kayıttan sonra form açık kalır. Sınıf atamaları gruplandı, silme korumaları korundu. [Staging kaydı](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/b1a2e71). Yerel kopyada 91 test ve TypeScript geçti. İlk kayıtta SQL ve tarayıcı kabulü bekliyordu. Sonraki kısmi kabul ve kalan doğrulamalar [109 raporundadır](docs/odev-kapsami-109.md).
 
 ## 25 Aralık 2026 · 058 · Canlıya geçiş tamamlandı
 

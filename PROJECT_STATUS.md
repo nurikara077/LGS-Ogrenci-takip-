@@ -1,5 +1,17 @@
 # Tarhan360 – Proje durumu
 
+## 26 Aralık 2026 · Görev 112 · Güncel devir
+
+**Sıradaki planlı görev 113.** [40 görevlik yol haritası](TASKS.md#plan-112) öncelik sırasını ve durumları gösterir. Son staging belge kontrolü 83ff45d üzerinde yapıldı. 112 yalnız belgelerdir. Güncel dağıtımlar ve veritabanları bu incelemede sorgulanmadı.
+
+- **Tamamlandı** · 058 yayını, 083 karşılaştırması, 084 arşiv kararı, 110 grup doğrulaması ve 111 kısmi silme. 117 bu iki silme davranışını birlikte sınayacak.
+- **Açık** · [109](docs/odev-kapsami-109.md) kısmi ve bireysel atama kontrolleri geçti. İki kademedeki SQL kanıtları, eski kayıtların kapsamı ve kayıt sonrası form kabulü uzlaştırılacak.
+- **Ertelendi** · [092](docs/cevrimdisi-kontrol-092.md) tarihsel paket doğrulaması. 25 Aralık yayın yedeği ayrı bir kayıttır. Güncel yedek ve kurtarma 114–115, altı geçmiş aktarımın türü 123 kapsamındadır.
+- **Kayıt boşluğu** · 108 için görev tanımı veya sonuç bulunamadı. Kanıt gelmeden numarayı başka işe verme.
+
+## Son kabul kayıtları
+
+
 **26 Aralık 2026 · [083 · Öğrenci kartları](docs/ogrenci-kartlari-083.md)** · Ek kontrol tamamlandı. Staging 42b48fc ile Cline karşılaştırıldı. Mevcut düzen korundu. Bu kontrol diğer görevlerin durumunu değiştirmedi.
 
 **25 Aralık 2026 · [111 · Özel öğrenci ödevlerinde silme kilidi](docs/odev-kapsami-109.md) staging’de doğrulandı.** Öğrenci ödeve başladığında veya ödevi tamamladığında sunucu silme işlemini engelledi. Önceden alınmış onay da geçersiz kaldı. Çalışma ve test ilerleme kayıtları korundu.
@@ -18,7 +30,7 @@
 
 ## Önceki durum
 
-**24 Aralık 2026** · [103](docs/yayin-karari-103.md) · Yayın bekliyor. 101 yalnız staging’de etkin. Güncel kurtarma, hedef provası, yönetici erişimi ve yayın onayı açık. 092 ertelendi.
+**24 Aralık 2026** · [103](docs/yayin-karari-103.md) kararında bekletilen 058 yayını 25 Aralık’ta tamamlandı. 092 ayrı ve ertelenmiş durumda.
 
 [105](docs/kurtarma-dogrulama-105.md) · Staging dalındaki kurtarma aracı çoklu PDF ve bağımsız envanter denetimini destekliyor. 18 sentetik test geçti. Gerçek kaynak tamlığı doğrulanmadı.
 
@@ -30,8 +42,8 @@
 
 | Ortam | Yayın kaynağı | Son doğrulama |
 | --- | --- | --- |
-| [Canlı](https://lgs-ogrenci-takip.vercel.app) | main | cb6ead3 · 25 Aralık 2026 · Yönetici, öğretmen ve öğrenci panelleri açıldı. |
-| [Test](https://lgs-ogrenci-takip-staging.vercel.app) | staging | 2a817ec · [095](docs/yayin-karari-095.md) · Sabit test adresi ve staging sürümü eşleşti. READY. |
+| [Canlı](https://lgs-ogrenci-takip.vercel.app) | main | 25 Aralık · 111 için e2d01d1 yayın kaydı. Üç panelin önceki kabulü 058 için cb6ead3. |
+| [Test](https://lgs-ogrenci-takip-staging.vercel.app) | staging | 26 Aralık · [083](docs/ogrenci-kartlari-083.md) sırasında 42b48fc doğrulandı. Ardından 83ff45d ile belgeler kaydedildi. |
 
 Bu tablo son doğrulama anını gösterir. Belge commitleri dalın son kimliğini değiştirebilir. Yeni oturumda GitHub dalını ve yayındaki sürümü ayrı kontrol et. Test ve canlı veritabanları ayrıdır.
 
@@ -42,7 +54,7 @@ Bu tablo son doğrulama anını gösterir. Belge commitleri dalın son kimliğin
 - Mevcut sınıfsız aktif öğrenciler ortaokulda sınıfsız bırakıldı. Pasifler pasif kaldı. Bu karar gelecekteki belirsiz kayıtlar için otomatik atama kuralı oluşturmaz.
 - Ödev ve sayfa ilerlemesi, haftalık dağılım, LGS ve lise sınavları, Excel eşleştirme, sıralama ve gelişim grafikleri için mevcut kod ve testlerden yararlan.
 
-## Son doğrulama ve açık işler
+## Tarihsel kabul kayıtları
 
 - Canlı geçişte 31 tablonun eski kayıtları karşılaştırıldı. Öğrenci, öğretmen, ödev, çalışma ve sınav sayılarında değişiklik gözlenmedi. [SQL kaydı](DATABASE_CHANGES.md)
 - Üç panelin veritabanı sorguları salt okunur kontrolde çalıştı.
@@ -167,7 +179,7 @@ Bu tablo son doğrulama anını gösterir. Belge commitleri dalın son kimliğin
 
 **068 tamamlandı · 23 Aralık 2026** · [Altı dal incelemesi](docs/dal-incelemesi-068.md) öğrenci kaynak araması, ilerleme kartı, kart düzeni ve alternatif Excel test dosyası farklarını kaydetti. Altı dal korundu.
 
-**069 tamamlandı · 23 Aralık 2026** · [Beş PR incelemesi](docs/pr-incelemesi-069.md). #73 ve #103 kısmi, #91 ekran testi bekliyor. #88 ve #90 işlevleri mevcut. 058 açık.
+**069 tamamlandı · 23 Aralık 2026** · [Beş PR incelemesi](docs/pr-incelemesi-069.md). İnceleme sonrasında beş PR da 058 kapsamında kapatıldı.
 
 **070 tamamlandı · 23 Aralık 2026** · [Parola ve oturum raporu](docs/parola-oturum-070.md). Portal sıfırlamasında beş eski oturum reddedildi. Eski sıfırlama yolları ve geçici parola teyidi açık.
 
@@ -195,7 +207,7 @@ Bu tablo son doğrulama anını gösterir. Belge commitleri dalın son kimliğin
 
 **078 · 23 Aralık 2026** · [Test kabulü](docs/hesap-dizini-078.md) geçti. Staging 8653541 eski listeyi açılışta temizliyor ve dizin isteğini reddediyor. Canlıya yayın yapılmadı.
 
-**Sıradaki görev 058** · [#73 kapatıldı](docs/pr-73-kapanis-058.md). [Altı dal incelendi](docs/alti-dal-son-kontrol-058.md). Kaynak araması [081](docs/ogrenci-kaynak-arama-081.md) ile tamamlandı. [082](docs/ogrenci-ilerleme-082.md) ile ilerleme göstergeleri ayrıldı. [Kod ve paket taraması](docs/kod-taramasi-058.md) tamamlandı. [083](docs/ogrenci-kartlari-083.md) tamamlandı. [084](docs/arsiv-excel-084.md) ile önizlemeler yerel olarak arşivlendi. Sabit Excel girdileri korundu. [085](docs/temizlik-085.md) testte doğrulandı. [087](docs/parola-testleri-087.md) ile üç eski test güncellendi ve geçti. [088](docs/gecis-uyumu-088.md) ile 074 uyumu yalıtılmış provada doğrulandı. [089](docs/rls-089.md) ile RLS farkı kapandı. [090](docs/yayin-kabul-090.md) sonrasında [091](docs/kurtarma-hazirligi-091.md) ile tarihsel yedekler incelendi. Güncel kurtarma ve hedef provası açık. Silme ve yayın ayrıca onaylanmalı.
+**058 tamamlandı** · [Önceki devir](docs/oturum-devri-058.md) ve [25 Aralık yayın kaydı](CHANGELOG.md) geçmiş kanıtlardır. Yeni çalışma sırası [112 planında](TASKS.md#plan-112).
 
 **Yayın planı · 22 Aralık 2026** · 051 ve 052 tamamlandı. [054–058](TASKS.md) kapsamında eski dalların incelenmesi, son kabul, güncel yedek ve geçiş provası, onaylı yayın ve temizlik planlandı. 054–057 tamamlandı, 058 yayını 25 Aralık’ta tamamlandı.
 

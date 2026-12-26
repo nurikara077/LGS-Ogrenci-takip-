@@ -7,10 +7,14 @@ Bu talimat [LGS-Ogrenci-takip-](https://github.com/nurikara077/LGS-Ogrenci-takip
 | Geliştirme ve test | `staging` | [Test sitesi](https://lgs-ogrenci-takip-staging.vercel.app) | Test Supabase projesi |
 | Canlı | `main` | [Canlı site](https://lgs-ogrenci-takip.vercel.app) | Canlı Supabase projesi |
 
+## Güncel çalışma planı
+
+[40 görevlik yol haritası](TASKS.md#plan-112) durum ve öncelik için ana kayıttır. Kullanıcının güncel talimatı önceliklidir. [Proje durumu](PROJECT_STATUS.md) son doğrulanan noktayı, [bilinen sorunlar](KNOWN_ISSUES.md) açık kanıtları gösterir. Tarihli adım kayıtları geçmişi anlatır. Eski bir “sırada” ifadesi tek başına yeni görev veya izin oluşturmaz.
+
 ## Her yeni oturumda
 
 1. [Proje durumunu](PROJECT_STATUS.md), [görevleri](TASKS.md) ve [bilinen sorunları](KNOWN_ISSUES.md) oku. [Değişiklik geçmişini](CHANGELOG.md), [veritabanı kaydını](DATABASE_CHANGES.md) ve [yayın prosedürünü](DEPLOYMENT.md) incele.
-2. Uzak `main` ve `staging` dallarının güncel commit kimliklerini, çalışma dalını ve kaydedilmemiş değişiklikleri kontrol et. Kullanıcının değişikliklerini koru. Belgelerdeki son sürüm zamanla değişebilir.
+2. Uzak staging sürümünü, çalışma dalını ve kaydedilmemiş değişiklikleri kontrol et. Kullanıcının değişikliklerini koru. Main sürümünü yalnız izin verilen kapsamda doğrula. Canlı erişimi yasaksa son belgelenen bilgiyi tarih ve kaynağıyla aktar.
 3. Kullanıcı talebini açık görevlerle eşleştir. İlgili kodu, testleri ve gerekiyorsa şemayı incele. Mevcut işlevleri yeniden yazmadan önce eksikliği belirle.
 4. Yapılacak işleri kısa bir liste halinde bildir. Kullanıcının onayladığı kapsamda ilerle. Görev listesindeki her madde otomatik uygulama izni vermez.
 
@@ -311,14 +315,21 @@ Bu talimat [LGS-Ogrenci-takip-](https://github.com/nurikara077/LGS-Ogrenci-takip
 
 - 3 · [083 · Öğrenci kartları](docs/ogrenci-kartlari-083.md) ek karşılaştırması tamamlandı. Görseller yerelde tutuldu. Uygulama değişmedi. Sonraki işler için güncel TASKS.md esas alınır.
 
+## Adım kaydı · 26 Aralık 2026 · 112
+
+- 1 · Staging 83ff45d doğrulandı. 092 ertelenmiş, 109 kısmen doğrulanmış. 110 ve 111 için kabul kanıtı mevcut. 108 için dayanak bulunamadı. Sırada öncelikli plan ve görev kayıtları var.
+
+- 2 · 40 görev altı aşamaya kaydedildi. 092 ve 109 taşındı. 110 ve 111 eklendi. 108 için kanıt bulunmadığından görev oluşturulmadı. Sırada yayın, risk ve devir notları var.
+
+- 3 · 058 devir notu tarihsel olarak ayrıldı. 083, 109, 110 ve 111 kanıtları proje durumuna bağlandı. Sırada açık riskler ve geçiş kayıtlarının uzlaştırılması var.
+
+- 4 · Risk ve geçiş notları tarihli kanıtlara bağlandı. Tarihsel 092, 058 yayın yedeği ve 114–115 ayrı tutuldu. Sırada numara, durum, kapsam ve bağlantı kontrolleri var.
+
+- 5 · [112](TASKS.md#plan-112) tamamlandı. 40 görev, altı aşama ve dokuz belgedeki 701 yerel bağlantı kontrol edildi. Kod ve veritabanı değişmedi. Sıradaki planlı görev 113. Ortam erişimi için güncel kullanıcı talimatını izle.
+
 ## İş sırası
 
-1. **Canlıya geçiş sonrası kontroller** — Yönetici, öğretmen ve öğrenci girişi, kademe geçişi, kayıtların görünümü, iki kademeye yetkili yönetici ve sınıfsız öğrenciler.
-2. **Veritabanı ve güvenlik** — Supabase uyarıları, rol ve kademe ayrımı, oturumlar, yedekleme ve geri yükleme.
-3. **Uygulama modülleri** — Üç panel, sınıf ve dersler, kaynaklar, ödevler, planlar, sınavlar, Excel, sıralamalar, raporlar ve bildirimler.
-4. **Teknik düzen** — Dal ve yayın bağlantıları, kullanılmayan kod, performans, mobil uyumluluk ve dokümantasyon.
-
-Her aşamanın görev numaraları ve kabul ölçütleri [TASKS.md](TASKS.md) içindedir. Kullanıcının verdiği güncel önceliği izle.
+[TASKS.md](TASKS.md#plan-112) içindeki altı aşamayı listelenen sırayla izle. 092 ve 109 eski numaralarıyla birer kez sayılır. Ertelenen işi kendiliğinden başlatma. Karşılanmayan bağımlılıkları ilgili satıra yaz. Plan onayı canlı erişimi, SQL uygulaması, silme veya yayın yetkisi vermez.
 
 ## Her geliştirmede
 

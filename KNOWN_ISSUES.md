@@ -1,25 +1,35 @@
 # Tarhan360 – Bilinen sorunlar ve doğrulama bekleyen konular
 
-Son değerlendirme 25 Aralık 2026. Bir konuyu kapatırken tarihi, ortamı, kanıtı ve ilgili sürümü ekle. İnceleme bekleyen bir uyarıyı doğrulanmış hata olarak raporlama.
+Son belge incelemesi 26 Aralık 2026. Aşağıdaki durumlar [112 planına](TASKS.md#plan-112) göre izlenir. Test kabulü, yayın ve canlı doğrulama ayrı kayıtlardır.
+
+## Öncelikli takip
+
+- **113** · Sürüm ve geçiş farklarını doğrula. 058, 110 ve 111 için yayın kayıtları var. Bunlar güncel ortam eşitliğini kanıtlamaz.
+- **092 ertelendi** · Tarihsel ZIP ve fark için kurtarma kanıtı bekleniyor. Yeni paketi 114–115 ile ayrı izle. Çoklu PDF doğrulamasında yalnız sentetik testler yeterli olmaz.
+- **109 açık** · [Eksik kabul kanıtları](docs/odev-kapsami-109.md) iki kademede tamamlanacak. Grup silme ve yeniden atamayı 117 ile birlikte doğrula.
+- **123** · Altı eski aktarımda tür bilgisi belirsiz. Bağımsız kanıt olmadan toplu güncelleme yapma.
+- **136 ve 142** · 070 genel SQL örneğindeki kapsam ile izin bulgularını ayrıca değerlendir. Kayıt boşluğu 108 için dayanak bulunmadı.
+
+## Tarihli bulgular ve takip ölçütleri
 
 | Konu | Son gözlem | Kapanış ölçütü | Görev |
 | --- | --- | --- | --- |
-| Bekleyen öğretmen işlemleri · Staging kapandı | [102](docs/staging-koruma-102.md) ile 101 etkin. | Canlı için ayrı karar ve hedefe uygun 074 üretimi gerekir. | 058, 100–102 |
+| Bekleyen öğretmen işlemleri · Staging kapandı | [102](docs/staging-koruma-102.md) ile 101 etkin. | Geçiş kaydını 113 ile doğrula. Yeni kurulumda 074 için hedef şemayı kontrol et. | 058, 100–102 |
 | 074 geri dönüşü · Koruma eklendi | [098](docs/birlikte-gecis-098.md) · Eski işlev doğrudan onayla uyumsuz. [099](docs/geri-donus-korumasi-099.md) ile korunan kayıt varsa P7099 döner. | Çıktıyı güncel araçtan üret. İşaretleri silme. Eski yazma yolunu açma. | 058, 074, 098, 099 |
 | 058 yayın kabulü · Panel erişimi doğrulandı | 25 Aralık 2026 · [Canlı yayın](CHANGELOG.md) cb6ead3. Üç panel açıldı. Öğrenci hesabında haftalık plan ve sınav sonuçları boştu. | Veri olduğunda dolu plan ve sonuç ayrıntıları ayrıca kontrol edilebilir. Salt okunur erişim kontrolü yazma ve kuyruk işlemlerini kapsamaz. | 058, 095, 103 |
 | Eski parola testleri · Kapandı | [087](docs/parola-testleri-087.md) · Üç senaryo geçti. | Güncel kademe akışı, tekrar yanıtı ve eski yolun kapalı olduğu doğrulandı. | 058, 086, 087 |
 | Yerel geçiş uyumu · Kapandı | [088](docs/gecis-uyumu-088.md) · İki şemada ileri ve geri dönüş geçti. | [097](docs/cift-sema-097.md) ile çift şema da geçti. Hedef yedeğiyle prova açık. | 058, 074, 086, 088, 097 |
 | Staging RLS · Kapandı | [089](docs/rls-089.md) · Üç özel tabloda RLS açık. | Yeni kurulumda portal kontrolünü çalıştır. | 058, 064, 086, 089 |
-| #73 · Oturum yenileme testte giderildi | 24 Aralık 2026 · [080](docs/oturum-yenileme-080.md) · c2e663d ile üç rolde eski çerez reddedildi. | [PR #73 kapatıldı](docs/pr-73-kapanis-058.md). Canlıya uygulanmadı. | 058 / 080 |
+| #73 · Oturum yenileme testte giderildi | 24 Aralık 2026 · [080](docs/oturum-yenileme-080.md) · c2e663d ile üç rolde eski çerez reddedildi. | [PR #73 kapatıldı](docs/pr-73-kapanis-058.md). Güncel sürüm karşılaştırması 113 kapsamında. | 058 / 080 |
 | #73 · Eski ortak parola testte engellendi | [079](docs/eski-parola-079.md) · Doğrudan ret, kurum toplamı ve kurtarma doğrulandı. | İki kademeye yetkili yönetici toplamı istek üzerine görür. [094](docs/yonetici-erisim-094.md) planı hazır. Gerçek yönetici erişimi ve etkilenen hesap sayısı doğrulanmadı. | 058, 079, 094 |
 | #73 · Sıfırlama testte doğrulandı | [058](docs/parola-teslimi-058.md) · Yalnızca ilk başarılı yanıtta gösterim. | Başarılı yanıt alınamadıysa yeni bir sıfırlama gerekir. | 058, 073, 076–078 |
 | Giriş öncesi dizin · Staging’de giderildi | [078](docs/hesap-dizini-078.md) · HTTP 403 ve üç rolde temizlik doğrulandı. | Tarayıcı temizliği yeni sürüm açıldığında gerçekleşir. Canlı yayın ayrı onay gerektirir. | 058, 077, 078 |
 | Eski hesap oluşturma · Staging doğrulandı | [076](docs/hesap-olusturma-076.md) · Dört eski giriş noktası için sabit parola kaldırıldı. | Mevcut hesapların parolaları değiştirilmedi. Eski istemciler yenilenmeli. Canlı yayın ayrı onay gerektirir. | 058, 070, 073, 076 |
 | Parola güvenliği · Staging doğrulandı | [073 raporu](docs/parola-duzeltme-073.md) · İlk giriş doğrulaması ve eski sıfırlama yollarının kapatılması e87baf8 ile test ortamında. | Gerçek hesapta parola değiştirilmedi. Canlı yayın ayrıca onay gerektirir. 070 genel SQL örneği ayrı inceleme bekliyor. | 069, 070, 073 |
-| Öğretmen onayı · Staging doğrulandı | [074](docs/ogretmen-onayi-074.md) · [071](docs/ogretmen-onayi-071.md) kapsamındaki iki eksik giderildi. | #103 kapatıldı. Canlı yayın bekliyor. | 069, 071, 074 |
+| Öğretmen onayı · Staging doğrulandı | [074](docs/ogretmen-onayi-074.md) · [071](docs/ogretmen-onayi-071.md) kapsamındaki iki eksik giderildi. | #103 kapatıldı. 058 yayını tamamlandı. İşlevin güncel sürümünü 113 ile karşılaştır. | 069, 071, 074 |
 | PDF sonuç girişi · Testte kapandı | [075](docs/pdf-kayit-075.md) sonrası [072 son kabulü](docs/sinav-yukleme-072.md) geçti. | #91 kapatıldı. Canlıya aktarılmadı. | 069, 072, 075 |
-| Öğrenci kaynakları · Testte giderildi | 24 Aralık 2026 · [081](docs/ogrenci-kaynak-arama-081.md) · 229868a ile arama ve ders süzme tüm yetkili kaynaklarda çalışıyor. | 302 kitaplık prova ve iki kademe geçti. Canlıya uygulanmadı. | 081 |
-| Haftalık ve genel ilerleme · Testte giderildi | 24 Aralık 2026 · [082](docs/ogrenci-ilerleme-082.md) · c104d80, yalnızca onaylananlar ilerleme sayılır. | 500 satır sınırı özetleri etkilemiyor. Canlıya uygulanmadı. | 082 |
+| Öğrenci kaynakları · Testte giderildi | 24 Aralık 2026 · [081](docs/ogrenci-kaynak-arama-081.md) · 229868a ile arama ve ders süzme tüm yetkili kaynaklarda çalışıyor. | 302 kitaplık prova ve iki kademe geçti. Güncel sürüm karşılaştırması 113 kapsamında. | 081 |
+| Haftalık ve genel ilerleme · Testte giderildi | 24 Aralık 2026 · [082](docs/ogrenci-ilerleme-082.md) · c104d80, yalnızca onaylananlar ilerleme sayılır. | 500 satır sınırı özetleri etkilemiyor. Güncel sürüm karşılaştırması 113 kapsamında. | 082 |
 | Ana kartlar ve test girdisi · Kapandı | [083](docs/ogrenci-kartlari-083.md) ve [084](docs/arsiv-excel-084.md) tamamlandı. | Yerel arşiv tek başına kalıcı yedek sayılmaz. Kaynak dalı ve sabit girdileri koru. | 058, 083, 084 |
 | 055 son kabul · Kapandı | 22 Aralık 2026 · Yerel staging 8caf7bc. İlk turdaki iki zaman aşımı tam tekrarda görülmedi. | [Son kabul](docs/son-kabul-055.md) geçti. Paket boyutu uyarısı sürüyor. check-049 çalıştırılırken PASS 051 çıktısını doğrula. | 055 |
 | API testleri | 22 Aralık 2026 · Yerel staging, 9c484a8 tabanında [055](docs/son-kabul-055.md) sırasında görülen 17 hata giderildi. | Kapandı. Yetki beklentileri korundu. [18/18 ve genişletilmiş 113/113](CHANGELOG.md). | 060 |
@@ -55,7 +65,7 @@ Son değerlendirme 25 Aralık 2026. Bir konuyu kapatırken tarihi, ortamı, kan�
 | Öğrenci ve paket SQL testleri · Kapandı | 21 Aralık 2026 · 3–4 sonrasında 4–5 ve aynı aralığın yeni istekle gönderilmesi artık beklenen hatayla reddediliyor. | İki kademede tek gecikme bildirimi ve paket onayı [yerel provada](CHANGELOG.md) geçti. Önceki bildirim sayısı farkı yeniden üretilemedi. | 030 |
 | Geçmiş aktarım türleri · Açık | [106](docs/aktarim-kaynagi-106.md) · Staging’de altı kayıt için Excel veya PDF ayrımı yapılamadı. | Türü tahmin etme. Geçmiş için bağımsız kanıt gerekli. [107](docs/aktarim-turu-107.md) yeni işlemleri kapsıyor. | 105, 106 |
 | Çoklu PDF · Kaynak kanıtı açık | [105](docs/kurtarma-dogrulama-105.md) · Mevcut araçta sentetik kapsam geçti. | Aynı veri anına ait güvenilir dosya listesi ve PDF/Excel tür kanıtı gerekli. LIMITED sonucu tam kabul değildir. | 065, 092, 104, 105 |
-| Canlı geri yükleme · Açık | [091](docs/kurtarma-hazirligi-091.md) · Son belgelenen paket 066–067 öncesinden. Temel kopya, şifreli fark ve ayrı 065 anahtarı gerekiyor. | Ayrı saklama kullanıcı tarafından teyit edildi. [092](docs/cevrimdisi-kontrol-092.md) kapsamında tarihsel ZIP ve fark doğrulaması ertelendi. Güncel yedek ve ek kopya ayrıca açık. | 058, 091 |
+| Kurtarma kanıtı · Kısmi | [092](docs/cevrimdisi-kontrol-092.md) eski paketi kapsar. 25 Aralık 058 yayın yedeği doğrulandı, geri yükleme yapılmadı. | Yeni veri anı için ayrı yedek, envanter ve yalıtılmış kurtarma kanıtı gerekli. | 092, 114, 115 |
 
 ## Kapanan konular
 
