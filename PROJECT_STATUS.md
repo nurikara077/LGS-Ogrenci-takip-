@@ -1,5 +1,67 @@
 # Tarhan360 – Proje durumu
 
+## 26 Aralık 2026 · [122 · Haftalık plan](docs/haftalik-plan-122.md)
+
+122 · Öğretmen planı seçilen haftayı 500 kayıtlık sayfalarla alır. Öğrenci planı tam listeyi kullanır, liste eksikse haftayı ayrıca sayfalar. İki kademede 510 ödevle 501/501 ve 1/1 kimlik eşleşmesi doğrulandı. Onay toplamı 502/509 olarak korundu. 98 hedefli test, TypeScript ve Vite derlemesi geçti. Staging SQL provası geri alındı. Kalıcı geçiş ve canlı yayın bekliyor.
+
+## 26 Aralık 2026 · [121 · Ödev yönetimi](docs/odev-yonetimi-121.md)
+
+İki kademede düzenleme, silme, yeniden atama, onay ve geri alma geçti. Kapsamsız eski lise çağrısının riski kayıtlı. Sırada 122 var.
+
+## 26 Aralık 2026 · [120 · Kitap, konu ve test sayıları](docs/odev-sayilari-120.md)
+
+**120 tamamlandı.** İki kademede sayılar, eksik alıcılar ve konu kilidi doğrulandı. 118 çakışması sürüyor. Sırada 121 ödev işlemleri ve ilerleme koruması var. 115 için 123 kanıtı bekleniyor.
+
+## 26 Aralık 2026 · [119 · Ödev alıcıları](docs/odev-alicilari-119.md)
+
+**119 tamamlandı.** İki kademede 16 SQL ve 12 Chrome senaryosu geçti. Sırada 120 kitap, konu, test ve soru sayıları var. 118 türler arası tekrar kararı ve 115 için 123 kanıtı bekleniyor.
+
+## 26 Aralık 2026 · [118 · Ödev türleri ve tekrar engeli](docs/odev-kapsam-118.md)
+
+**118 tamamlandı.** İki kademede aynı kapsam gözlendi. Bağımsız sayfa ve test ödevleri aynı aralıkta birbirini engellemiyor. Belirsiz kayıtlar korundu. Sırada 119 alıcı seçimi var. 115 için 123 kanıtı bekleniyor.
+
+## 26 Aralık 2026 · [117 · Silme ve yeniden atama](docs/odev-silme-117.md)
+
+**117 tamamlandı.** Güncel portalda iki kademede karma sınıf ve yeniden atama kabulü geçti. Eski konu grubunda üyelik değişirse lise kilitli kalıyor. Sırada 118 geçmiş kapsamı var. 115 için 123 kanıtı bekleniyor.
+
+## 26 Aralık 2026 · [109 · Ödev verme son kabulü](docs/odev-kapsami-109.md)
+
+**109 tamamlandı.** İki kademede konu ve test kapsamı, form temizliği ve grup ayrımı doğrulandı. Sırada 117 ortak silme ve yeniden atama kabulü var. 115, 123 kanıtını bekliyor. 092 ertelendi.
+
+## 26 Aralık 2026 · [116 · Sentetik rol kontrolleri](docs/rol-kapsami-116.md)
+
+**116 tamamlandı.** Yerel staging kopyasında 148/148 test geçti. Sırada 109 için kalan iki kademe ve form kontrolleri var. 115 için 123 kaynak kanıtı bekleniyor. 092 ertelendi.
+
+## 26 Aralık 2026 · [115 · Yalıtılmış geri yükleme](docs/yedek-115.md)
+
+**115 açık.** 114 paketinden 51 tablo ve 5.675 satır geri yüklendi. İlişkiler, 202 işlev gövdesi ve tek PDF doğrulandı. 105 kaynak türü kontrolü UNKNOWN_KIND verdi. Tam kabul için 123 kanıtı gerekiyor. Sıradaki bağımsız planlı iş 116.
+
+## 26 Aralık 2026 · [114 · Canlı yedeği](docs/yedek-114.md)
+
+**114 tamamlandı.** 51 tablo, 5.675 satır ve bir PDF için şifreli yedek doğrulandı. Sırada 115 yalıtılmış geri yükleme var. 105 denetimi UNKNOWN_KIND ile durdu. 109 ve 092 durumları değişmedi.
+
+## 26 Aralık 2026 · [113 incelemesi](docs/ortam-karsilastirma-113.md)
+
+**113 tamamlandı.** Sabit adresler 1e4e631 ve e2d01d1 sürümlerinde doğrulandı. Supabase geçmişleri ve şemalar farklı. 109 davranış kabulü açık.
+
+## 26 Aralık 2026 · Görev 112 · Önceki devir
+
+**Sıradaki planlı görev 113.** [40 görevlik yol haritası](TASKS.md#plan-112) öncelik sırasını ve durumları gösterir. Son staging belge kontrolü 83ff45d üzerinde yapıldı. 112 yalnız belgelerdir. Güncel dağıtımlar ve veritabanları bu incelemede sorgulanmadı.
+
+- **Tamamlandı** · 058 yayını, 083 karşılaştırması, 084 arşiv kararı, 110 grup doğrulaması ve 111 kısmi silme. 117 bu iki silme davranışını birlikte sınayacak.
+- **Açık** · [109](docs/odev-kapsami-109.md) kısmi ve bireysel atama kontrolleri geçti. İki kademedeki SQL kanıtları, eski kayıtların kapsamı ve kayıt sonrası form kabulü uzlaştırılacak.
+- **Ertelendi** · [092](docs/cevrimdisi-kontrol-092.md) tarihsel paket doğrulaması. 25 Aralık yayın yedeği ayrı bir kayıttır. Güncel yedek ve kurtarma 114–115, altı geçmiş aktarımın türü 123 kapsamındadır.
+- **Kayıt boşluğu** · 108 için görev tanımı veya sonuç bulunamadı. Kanıt gelmeden numarayı başka işe verme.
+
+## Son kabul kayıtları
+
+
+**26 Aralık 2026 · [083 · Öğrenci kartları](docs/ogrenci-kartlari-083.md)** · Ek kontrol tamamlandı. Staging 42b48fc ile Cline karşılaştırıldı. Mevcut düzen korundu. Bu kontrol diğer görevlerin durumunu değiştirmedi.
+
+**25 Aralık 2026 · [111 · Özel öğrenci ödevlerinde silme kilidi](docs/odev-kapsami-109.md) staging’de doğrulandı.** Öğrenci ödeve başladığında veya ödevi tamamladığında sunucu silme işlemini engelledi. Önceden alınmış onay da geçersiz kaldı. Çalışma ve test ilerleme kayıtları korundu.
+
+**25 Aralık 2026 · 111 · Kısmi toplu silme canlıda.** Başlanan ve tamamlanan sınıf konu ödevleri korunur. Silme sonrası yalnızca ödevi silinenler yeniden alıcı olur. [Üç staging senaryosu](tests/sql/teacher-school-access/partial-class-homework-delete.sql) geçti. [PR #107](https://github.com/nurikara077/LGS-Ogrenci-takip-/pull/107) dört kontrolden geçti ve main e2d01d1 ile yayımlandı. Canlıda üç SQL işlevi doğrulandı. On grubun kapsamı korundu. Uygulama ve veritabanı sağlık kontrolleri geçti. Canlıda gerçek ödev silinmedi.
+
 **25 Aralık 2026 · [110 · Özel öğrenciye yeniden atama](docs/odev-kapsami-109.md) doğrulandı.** Staging’de bireysel ödev silinince konu yalnızca ilgili öğrenciye yeniden açıldı. Aynı tarihlerle yeniden atama başarılı oldu. Konu tekrar kapandı ve diğer öğrencinin ödevi korundu. Test geri alındı.
 
 **25 Aralık 2026 · [110 · Toplu silme sonrası yeniden atama](docs/odev-kapsami-109.md) doğrulandı.** Staging’de iki ödev toplu silinince konu iki öğrenciye de yeniden açıldı. Aynı konu tekrar verildiğinde kapandı ve mükerrer atama reddedildi. Test geri alındı. Canlıda işlem yapılmadı.
@@ -12,7 +74,7 @@
 
 ## Önceki durum
 
-**24 Aralık 2026** · [103](docs/yayin-karari-103.md) · Yayın bekliyor. 101 yalnız staging’de etkin. Güncel kurtarma, hedef provası, yönetici erişimi ve yayın onayı açık. 092 ertelendi.
+**24 Aralık 2026** · [103](docs/yayin-karari-103.md) kararında bekletilen 058 yayını 25 Aralık’ta tamamlandı. 092 ayrı ve ertelenmiş durumda.
 
 [105](docs/kurtarma-dogrulama-105.md) · Staging dalındaki kurtarma aracı çoklu PDF ve bağımsız envanter denetimini destekliyor. 18 sentetik test geçti. Gerçek kaynak tamlığı doğrulanmadı.
 
@@ -24,8 +86,8 @@
 
 | Ortam | Yayın kaynağı | Son doğrulama |
 | --- | --- | --- |
-| [Canlı](https://lgs-ogrenci-takip.vercel.app) | main | cb6ead3 · 25 Aralık 2026 · Yönetici, öğretmen ve öğrenci panelleri açıldı. |
-| [Test](https://lgs-ogrenci-takip-staging.vercel.app) | staging | 2a817ec · [095](docs/yayin-karari-095.md) · Sabit test adresi ve staging sürümü eşleşti. READY. |
+| [Canlı](https://lgs-ogrenci-takip.vercel.app) | main | 25 Aralık · 111 için e2d01d1 yayın kaydı. Üç panelin önceki kabulü 058 için cb6ead3. |
+| [Test](https://lgs-ogrenci-takip-staging.vercel.app) | staging | 26 Aralık · [083](docs/ogrenci-kartlari-083.md) sırasında 42b48fc doğrulandı. Ardından 83ff45d ile belgeler kaydedildi. |
 
 Bu tablo son doğrulama anını gösterir. Belge commitleri dalın son kimliğini değiştirebilir. Yeni oturumda GitHub dalını ve yayındaki sürümü ayrı kontrol et. Test ve canlı veritabanları ayrıdır.
 
@@ -36,7 +98,7 @@ Bu tablo son doğrulama anını gösterir. Belge commitleri dalın son kimliğin
 - Mevcut sınıfsız aktif öğrenciler ortaokulda sınıfsız bırakıldı. Pasifler pasif kaldı. Bu karar gelecekteki belirsiz kayıtlar için otomatik atama kuralı oluşturmaz.
 - Ödev ve sayfa ilerlemesi, haftalık dağılım, LGS ve lise sınavları, Excel eşleştirme, sıralama ve gelişim grafikleri için mevcut kod ve testlerden yararlan.
 
-## Son doğrulama ve açık işler
+## Tarihsel kabul kayıtları
 
 - Canlı geçişte 31 tablonun eski kayıtları karşılaştırıldı. Öğrenci, öğretmen, ödev, çalışma ve sınav sayılarında değişiklik gözlenmedi. [SQL kaydı](DATABASE_CHANGES.md)
 - Üç panelin veritabanı sorguları salt okunur kontrolde çalıştı.
@@ -161,7 +223,7 @@ Bu tablo son doğrulama anını gösterir. Belge commitleri dalın son kimliğin
 
 **068 tamamlandı · 23 Aralık 2026** · [Altı dal incelemesi](docs/dal-incelemesi-068.md) öğrenci kaynak araması, ilerleme kartı, kart düzeni ve alternatif Excel test dosyası farklarını kaydetti. Altı dal korundu.
 
-**069 tamamlandı · 23 Aralık 2026** · [Beş PR incelemesi](docs/pr-incelemesi-069.md). #73 ve #103 kısmi, #91 ekran testi bekliyor. #88 ve #90 işlevleri mevcut. 058 açık.
+**069 tamamlandı · 23 Aralık 2026** · [Beş PR incelemesi](docs/pr-incelemesi-069.md). İnceleme sonrasında beş PR da 058 kapsamında kapatıldı.
 
 **070 tamamlandı · 23 Aralık 2026** · [Parola ve oturum raporu](docs/parola-oturum-070.md). Portal sıfırlamasında beş eski oturum reddedildi. Eski sıfırlama yolları ve geçici parola teyidi açık.
 
@@ -189,7 +251,7 @@ Bu tablo son doğrulama anını gösterir. Belge commitleri dalın son kimliğin
 
 **078 · 23 Aralık 2026** · [Test kabulü](docs/hesap-dizini-078.md) geçti. Staging 8653541 eski listeyi açılışta temizliyor ve dizin isteğini reddediyor. Canlıya yayın yapılmadı.
 
-**Sıradaki görev 058** · [#73 kapatıldı](docs/pr-73-kapanis-058.md). [Altı dal incelendi](docs/alti-dal-son-kontrol-058.md). Kaynak araması [081](docs/ogrenci-kaynak-arama-081.md) ile tamamlandı. [082](docs/ogrenci-ilerleme-082.md) ile ilerleme göstergeleri ayrıldı. [Kod ve paket taraması](docs/kod-taramasi-058.md) tamamlandı. [083](docs/ogrenci-kartlari-083.md) tamamlandı. [084](docs/arsiv-excel-084.md) ile önizlemeler yerel olarak arşivlendi. Sabit Excel girdileri korundu. [085](docs/temizlik-085.md) testte doğrulandı. [087](docs/parola-testleri-087.md) ile üç eski test güncellendi ve geçti. [088](docs/gecis-uyumu-088.md) ile 074 uyumu yalıtılmış provada doğrulandı. [089](docs/rls-089.md) ile RLS farkı kapandı. [090](docs/yayin-kabul-090.md) sonrasında [091](docs/kurtarma-hazirligi-091.md) ile tarihsel yedekler incelendi. Güncel kurtarma ve hedef provası açık. Silme ve yayın ayrıca onaylanmalı.
+**058 tamamlandı** · [Önceki devir](docs/oturum-devri-058.md) ve [25 Aralık yayın kaydı](CHANGELOG.md) geçmiş kanıtlardır. Yeni çalışma sırası [112 planında](TASKS.md#plan-112).
 
 **Yayın planı · 22 Aralık 2026** · 051 ve 052 tamamlandı. [054–058](TASKS.md) kapsamında eski dalların incelenmesi, son kabul, güncel yedek ve geçiş provası, onaylı yayın ve temizlik planlandı. 054–057 tamamlandı, 058 yayını 25 Aralık’ta tamamlandı.
 

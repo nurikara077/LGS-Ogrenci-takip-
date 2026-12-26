@@ -1,3 +1,4 @@
+import {weekOffset} from './weekPages.js';
 import type {SchoolLevel} from './schoolLevelScope.js';
 import {parseHomeworkSnapshot,type HomeworkRow} from './teacherSchoolHomework.js';
 const fail=()=>{throw new Error('Invalid teacher learning preview');};
@@ -10,19 +11,20 @@ function keys(r:Record<string,unknown>,k:string[]){if(Object.keys(r).length!==k.
 function array<T extends {id:string}>(v:unknown,max:number,fn:(r:Record<string,unknown>)=>T){if(!Array.isArray(v)||v.length>max)return fail();const result=v.map(x=>fn(rec(x)));if(new Set(result.map(x=>x.id)).size!==result.length)return fail();return result;}
 export function addCalendarDays(s:string,n:number){const d=new Date(date(s)+'T00:00:00Z');d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10);}
 export function schoolMonday(s:string){const d=new Date(date(s)+'T00:00:00Z');return addCalendarDays(s,-((d.getUTCDay()+6)%7));}
-export type WeekInput={studentId:string;weekStart:string};
+export type WeekInput={studentId:string;weekStart:string;offset?:number};
 export type WeekSnapshot={educationLevel:SchoolLevel;studentId:string;weekStart:string;weekEnd:string;taskCount:number;tasks:HomeworkRow[]};
-export function parseWeekInput(v:unknown):WeekInput{const r=rec(v);keys(r,['studentId','weekStart']);const weekStart=date(r.weekStart);if(weekStart!==schoolMonday(weekStart)||weekStart<'2000-01-01'||weekStart>'2100-01-01')return fail();return {studentId:str(r.studentId),weekStart};}
+export function parseWeekInput(v:unknown):WeekInput{const r=rec(v);keys(r,r.offset===undefined?['studentId','weekStart']:['studentId','weekStart','offset']);const weekStart=date(r.weekStart);if(weekStart!==schoolMonday(weekStart)||weekStart<'2000-01-01'||weekStart>'2100-01-01')return fail();return {studentId:str(r.studentId),weekStart,...(r.offset===undefined?{}:{offset:weekOffset(r.offset)})};}
 export function parseWeekSnapshot(v:unknown,level:SchoolLevel,p:WeekInput):WeekSnapshot{
  const r=rec(v),weekEnd=addCalendarDays(p.weekStart,6);
  if(r.educationLevel!==level||r.studentId!==p.studentId||r.weekStart!==p.weekStart||r.weekEnd!==weekEnd)return fail();
- const parsed=parseHomeworkSnapshot({educationLevel:level,taskCount:r.taskCount,tasks:r.tasks,targets:[],targetCount:0,activeCount:0,overdueCount:0,pendingCount:0},level);
+ const total=num(r.taskCount);
+ const parsed=parseHomeworkSnapshot({educationLevel:level,taskCount:num(total-(p.offset??0)),tasks:r.tasks,targets:[],targetCount:0,activeCount:0,overdueCount:0,pendingCount:0},level);
  if(parsed.tasks.some(t=>t.studentId!==p.studentId||t.taskDate>weekEnd||
    (t.taskDate<p.weekStart &&
     !(t.controlDate && t.controlDate>=p.weekStart && t.controlDate<=weekEnd) &&
     !(t.startPage && t.endPage && t.dueDate>=p.weekStart &&
       (!t.controlDate || t.controlDate<t.taskDate || t.controlDate>=p.weekStart)))))return fail();
- return {educationLevel:level,studentId:p.studentId,weekStart:p.weekStart,weekEnd,taskCount:parsed.taskCount,tasks:parsed.tasks};
+ return {educationLevel:level,studentId:p.studentId,weekStart:p.weekStart,weekEnd,taskCount:total,tasks:parsed.tasks};
 }
 export type ReportPeriod='DAILY'|'WEEKLY'|'MONTHLY';
 export type ReportInput={period:ReportPeriod;classId:string|null;studentId:string|null};

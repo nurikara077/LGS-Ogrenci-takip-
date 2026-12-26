@@ -69,10 +69,22 @@ export function parseStudentProgress(value:unknown,taskCount:number):StudentProg
  return {weekly,overall};
 }
 export type StudentPortalSnapshot={progress?:StudentProgressSummary;educationLevel:SchoolLevel;studentId:string;userId:string;name:string;className:string|null;today:string;taskCount:number;resourceCount:number;studyCount:number;tasks:StudentPortalTask[];resources:StudentPortalBook[];study:StudentPortalStudy[];exams:ExamSnapshot;packageCount?:HomeworkPackageList['packageCount'];packages?:HomeworkPackageList['packages'];};
-export function parseStudentPortalSnapshot(v:unknown,userId:string,requested:SchoolLevel|null=null):StudentPortalSnapshot{
- const r=obj(v);if(!isSchoolLevel(r.educationLevel)||r.userId!==userId||(requested!==null&&requested!==r.educationLevel))return fail();
+function parseTasks(r:Record<string,unknown>){
  const tasks=list(r.tasks,500,x=>({id:str(x.id),title:nullable(x.title),subjectName:str(x.subjectName),resourceName:nullable(x.resourceName),kind:str(x.kind),taskDate:date(x.taskDate),dueDate:date(x.dueDate),...(x.controlDate==null?{}:{controlDate:date(x.controlDate)}),status:str(x.status),verificationStatus:str(x.verificationStatus),completed:bool(x.completed),canSubmit:bool(x.canSubmit),remainingPages:remainingPageRanges(x.remainingPages,x.startPage,x.endPage),startPage:ni(x.startPage),endPage:ni(x.endPage),targetQuestions:ni(x.targetQuestions),targetMinutes:ni(x.targetMinutes),tests:list(x.tests,1000,t=>({id:uuid(t.id),label:str(t.label),questions:int(t.questions),revision:int(t.revision),submitted:bool(t.submitted),correct:ni(t.correct),incorrect:ni(t.incorrect),blank:ni(t.blank)}))}));
  if(tasks.some(t=>t.canSubmit&&t.verificationStatus==='VERIFIED'||t.tests.some(x=>x.questions<1||(x.correct!==null&&x.incorrect!==null&&x.blank!==null&&x.correct+x.incorrect+x.blank!==x.questions))))return fail();
+ return tasks;
+}
+export type StudentWeekQuery={weekStart:string;offset:number};
+export function parseStudentWeek(value:unknown,userId:string,level:SchoolLevel,query:StudentWeekQuery){
+ const r=obj(value);
+ if(r.educationLevel!==level||r.userId!==userId||r.weekStart!==query.weekStart)return fail();
+ const tasks=parseTasks(r),taskCount=int(r.taskCount);
+ if(tasks.length!==Math.min(500,taskCount-query.offset))return fail();
+ return {tasks,taskCount,studentId:str(r.studentId),userId,educationLevel:level,weekStart:query.weekStart};
+}
+export function parseStudentPortalSnapshot(v:unknown,userId:string,requested:SchoolLevel|null=null):StudentPortalSnapshot{
+ const r=obj(v);if(!isSchoolLevel(r.educationLevel)||r.userId!==userId||(requested!==null&&requested!==r.educationLevel))return fail();
+ const tasks=parseTasks(r);
  const resources=parseBooks(r.resources,300);
  const study=list(r.study,300,x=>({id:str(x.id),date:date(x.date),score:nullable(x.score??null),subjectName:nullable(x.subjectName),resourceName:nullable(x.resourceName),questions:int(x.questions),minutes:int(x.minutes),startPage:ni(x.startPage),endPage:ni(x.endPage)}));
  const taskCount=int(r.taskCount),resourceCount=int(r.resourceCount),studyCount=int(r.studyCount),studentId=str(r.studentId);
@@ -92,7 +104,7 @@ export function parseStudentPortalWrite(v:unknown):StudentPortalWrite{
  return {requestId:uuid(r.requestId),operation,taskId,resourceId,questions,minutes,startPage,endPage,notes:r.notes,entry};
 }
 export function parseStudentWriteResult(v:unknown,level:SchoolLevel,p:StudentPortalWrite){const r=obj(v);if(r.educationLevel!==level||r.requestId!==p.requestId||r.taskId!==p.taskId)return fail();return {completed:bool(r.completed),replayed:bool(r.replayed)};}
-export async function studentPortalRequest(action:'student-school-levels'|'student-school-portal'|'student-school-write'|'student-book-search',level:SchoolLevel|null,data:StudentPortalWrite|BookSearch|undefined,signal?:AbortSignal){
+export async function studentPortalRequest(action:'student-school-levels'|'student-school-portal'|'student-school-write'|'student-book-search',level:SchoolLevel|null,data:StudentPortalWrite|BookSearch|StudentWeekQuery|undefined,signal?:AbortSignal){
  const response=await fetch('/api/data',{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,educationLevel:level,data}),signal});
  if(response.status===403 && action!=='student-school-write')throw new SchoolAccessDenied();
  const payload=await response.json();if(!response.ok||payload.success!==true)throw Error(response.status===409?'Kayıt değişti veya öğretmen tarafından onaylandı.':'Öğrenci işlemi doğrulanamadı.');return payload.data as unknown;

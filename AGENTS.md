@@ -7,10 +7,14 @@ Bu talimat [LGS-Ogrenci-takip-](https://github.com/nurikara077/LGS-Ogrenci-takip
 | Geliştirme ve test | `staging` | [Test sitesi](https://lgs-ogrenci-takip-staging.vercel.app) | Test Supabase projesi |
 | Canlı | `main` | [Canlı site](https://lgs-ogrenci-takip.vercel.app) | Canlı Supabase projesi |
 
+## Güncel çalışma planı
+
+[40 görevlik yol haritası](TASKS.md#plan-112) durum ve öncelik için ana kayıttır. Kullanıcının güncel talimatı önceliklidir. [Proje durumu](PROJECT_STATUS.md) son doğrulanan noktayı, [bilinen sorunlar](KNOWN_ISSUES.md) açık kanıtları gösterir. Tarihli adım kayıtları geçmişi anlatır. Eski bir “sırada” ifadesi tek başına yeni görev veya izin oluşturmaz.
+
 ## Her yeni oturumda
 
 1. [Proje durumunu](PROJECT_STATUS.md), [görevleri](TASKS.md) ve [bilinen sorunları](KNOWN_ISSUES.md) oku. [Değişiklik geçmişini](CHANGELOG.md), [veritabanı kaydını](DATABASE_CHANGES.md) ve [yayın prosedürünü](DEPLOYMENT.md) incele.
-2. Uzak `main` ve `staging` dallarının güncel commit kimliklerini, çalışma dalını ve kaydedilmemiş değişiklikleri kontrol et. Kullanıcının değişikliklerini koru. Belgelerdeki son sürüm zamanla değişebilir.
+2. Uzak staging sürümünü, çalışma dalını ve kaydedilmemiş değişiklikleri kontrol et. Kullanıcının değişikliklerini koru. Main sürümünü yalnız izin verilen kapsamda doğrula. Canlı erişimi yasaksa son belgelenen bilgiyi tarih ve kaynağıyla aktar.
 3. Kullanıcı talebini açık görevlerle eşleştir. İlgili kodu, testleri ve gerekiyorsa şemayı incele. Mevcut işlevleri yeniden yazmadan önce eksikliği belirle.
 4. Yapılacak işleri kısa bir liste halinde bildir. Kullanıcının onayladığı kapsamda ilerle. Görev listesindeki her madde otomatik uygulama izni vermez.
 
@@ -294,16 +298,144 @@ Bu talimat [LGS-Ogrenci-takip-](https://github.com/nurikara077/LGS-Ogrenci-takip
 ## Adım kaydı · 25 Aralık 2026 · 111
 
 - 1 · Bir öğrencinin ilerlemesi tüm sınıfta silmeyi engelliyordu. [SQL değişikliği](supabase/migrations/20261225160000_partial_class_homework_delete.sql) doğrulanmış konu ve test gruplarında yalnız başlanmamış ödevleri siler. Kısmi grupta düzenleme kapalıdır.
-- 2 · [Staging testi](tests/sql/teacher-school-access/partial-class-homework-delete.sql) dört öğrencide tamamlayan, başlayan ve iki durumun birlikte bulunduğu grupları sınadı. Bir öğrenci tamamladığında 3, bir öğrenci tamamlayıp bir diğeri başladığında 2, yalnız bir öğrenci başladığında 3 ödev silindi. Yalnız aynı alıcılar yeniden ödev aldı. Konu kapandı. Eski onay reddedildi. Çalışma ve ilerleme kayıtları değişmedi. Önceki dört test de geçti. Staging’de 47 ödev kaldı. Canlı provada yetki işlevinin farklı şemada olduğu görüldü. Her ortamın kendi yetki denetimi korundu. Güncel betik staging’de geçti ve canlı provada 10 grubun kapsamı değişmedi. Sırada yayın doğrulaması var.
+- 2 · [Staging testi](tests/sql/teacher-school-access/partial-class-homework-delete.sql) dört öğrencide tamamlayan, başlayan ve iki durumun birlikte bulunduğu grupları sınadı. Bir öğrenci tamamladığında 3, bir öğrenci tamamlayıp bir diğeri başladığında 2, yalnız bir öğrenci başladığında 3 ödev silindi. Yalnız aynı alıcılar yeniden ödev aldı. Konu kapandı. Eski onay reddedildi. Çalışma ve ilerleme kayıtları değişmedi. Önceki dört test de geçti. Staging’de 47 ödev kaldı. Canlı provada yetki işlevinin farklı şemada olduğu görüldü. Her ortamın kendi yetki denetimi korundu. Güncel betik staging’de geçti ve canlı provada 10 grubun kapsamı değişmedi. 
+- 3 · [PR #107](https://github.com/nurikara077/LGS-Ogrenci-takip-/pull/107) dört kontrolden geçti ve main e2d01d1 ile yayımlandı. Canlıda üç SQL işlevi doğrulandı. On grubun kapsamı korundu. Uygulama ve veritabanı sağlık kontrolleri geçti. Canlıda gerçek ödev silinmedi.
+
+- 4 · [Özel öğrenci ödevlerinde silme kilidi](docs/odev-kapsami-109.md) staging’de doğrulandı. Başlanan ve tamamlanan ödevler için güncel ve eski onaylarla yapılan dört silme isteği reddedildi. Ödev, çalışma ve ilerleme kayıtları değişmedi. Test geri alındı. Silme kuralları değişirse iki durumu da yeniden sına.
+
+## Adım kaydı · 24 Aralık 2026 · 058 / 083
+
+- 1 · Staging 5bf3138 ve Cline 392f20d uzak uçları doğrulandı. Yedi önizleme yerel inceleme için ayrıldı. Sırada üç boyutta ölçüm var.
+
+## Adım kaydı · 26 Aralık 2026 · 083 / karşılaştırma
+
+- 1 · Staging 42b48fc ile 24 Aralık tarihli yerel not birleştirildi. 083 ve 084 raporları mevcut. Arşiv ile Cline 392f20d üç genişlikte aynı kart ölçülerini verdi. Sırada sabit test adresi var.
+
+- 2 · Test adresi 42b48fc dağıtımıyla eşleşti. İki kademede altı Chrome görünümü ve üç Cline görünümü karşılaştırıldı. Yedi dosya 084 listesiyle eşleşti. Sırada rapor ve belge kontrolü var.
+
+- 3 · [083 · Öğrenci kartları](docs/ogrenci-kartlari-083.md) ek karşılaştırması tamamlandı. Görseller yerelde tutuldu. Uygulama değişmedi. Sonraki işler için güncel TASKS.md esas alınır.
+
+## Adım kaydı · 26 Aralık 2026 · 112
+
+- 1 · Staging 83ff45d doğrulandı. 092 ertelenmiş, 109 kısmen doğrulanmış. 110 ve 111 için kabul kanıtı mevcut. 108 için dayanak bulunamadı. Sırada öncelikli plan ve görev kayıtları var.
+
+- 2 · 40 görev altı aşamaya kaydedildi. 092 ve 109 taşındı. 110 ve 111 eklendi. 108 için kanıt bulunmadığından görev oluşturulmadı. Sırada yayın, risk ve devir notları var.
+
+- 3 · 058 devir notu tarihsel olarak ayrıldı. 083, 109, 110 ve 111 kanıtları proje durumuna bağlandı. Sırada açık riskler ve geçiş kayıtlarının uzlaştırılması var.
+
+- 4 · Risk ve geçiş notları tarihli kanıtlara bağlandı. Tarihsel 092, 058 yayın yedeği ve 114–115 ayrı tutuldu. Sırada numara, durum, kapsam ve bağlantı kontrolleri var.
+
+- 5 · [112](TASKS.md#plan-112) tamamlandı. 40 görev, altı aşama ve dokuz belgedeki 701 yerel bağlantı kontrol edildi. Kod ve veritabanı değişmedi. Sıradaki planlı görev 113. Ortam erişimi için güncel kullanıcı talimatını izle.
+
+## Adım kaydı · 26 Aralık 2026 · 113
+
+- 1 · GitHub uçlarında yalnız 10 Markdown farkı bulundu. Her iki sabit Vercel adresi doğru dalın sürümünü READY durumunda sunuyor. Sırada Supabase geçmişlerinin karşılaştırılması var.
+
+- 2 · Test projesinin varsayılan yayın dalı eski güvenlik dalı. Sabit test adresi staging önizlemesine bağlı. Her iki Supabase projesinde salt okunur istek HTTP 403 aldı. Sırada kanıtları ve erişim engelini kaydetmek var.
+
+- 3 · [113 raporu](docs/ortam-karsilastirma-113.md) ve görev durumları kaydedildi. Belge bağlantıları ve 40 görev kontrol edildi. 113 açık. Sırada yetkili oturumla test ve canlı geçiş geçmişlerini salt okunur karşılaştırmak var.
+
+- 4 · Yeni oturumla iki proje doğrulandı. Salt okunur sorguda testte 80, canlıda 19 geçiş kaydı var. 25 Aralık dosyalarının sürümleri iki geçmişte de yok. Sırada fiilî şema ve işlev karşılaştırması var.
+
+- 5 · İki şemada beş güncel işlev gövdesi dosyalarla eşleşti. İki ek işlevde 111 kontrolleri mevcut. Kapsam işlevinin şema adı farklı. 44 ortak sütunun tanımı farklı. Sırada karşılaştırma tablosu ve 114 devri var.
+
+- 6 · [113 tamamlandı](docs/ortam-karsilastirma-113.md). İki sabit adres ve geçiş geçmişleri doğrulandı. Şema farkları kaydedildi. Canlı ve veritabanları değişmedi. Sırada 114 yedekleme var. 109 kabulü açık.
+
+## Adım kaydı · 26 Aralık 2026 · 114
+
+- 1 · 6362063 doğrulandı. Canlı envanterinde bir PDF ve 14 etiketsiz aktarım var. Tek nesne bir aktarım yoluyla eşleşiyor. Sırada tutarlı, şifreli yedek ve bağımsız kaynak kontrolü var.
+
+- 2 · Canlı PDF boyutu, ETag ve PDF işaretleri geçti. Şema sorgusu 51 tablo, iki görünüm ve 202 işlev döndürdü. Sırada tek sorguda veri anı, bağımsız özetler ve anahtar denetimi var.
+
+- 3 · 51 tablo, 5.675 satır ve PDF için bağımsız kaynak denetimi geçti. Ayrı anahtarla diskten doğrulandı. Yanlış anahtar ve bozuk kopya reddedildi. 105 denetimi UNKNOWN_KIND ile durdu. Sırada 115 için bu sınırı ve kurtarma adımlarını kaydetmek var.
+
+- 4 · [114 yedekleme](docs/yedek-114.md) tamamlandı. Mevcut dosya ve ayrı anahtar doğrulandı. 105 kaynak türü kabulü bekliyor. Sıradaki 115 yalnız yalıtılmış geri yükleme provasıdır.
+
+## Adım kaydı · 26 Aralık 2026 · 115
+
+- 1 · 5792e65 ve 114 paketinin iki SHA-256 özeti doğrulandı. Sırada bellekte veritabanı geri yüklemesi ve PDF sayfa kontrolü var. Canlı hedef kullanılmıyor.
+
+- 2 · Bellekte 51 tablo, 5.675 satır ve 202 işlev gövdesi eşleşti. PDF tek sayfa olarak açıldı. 105 UNKNOWN_KIND sonucu tekrarlandı. Sırada 277 kısıt içinde doğrulama işareti eksik olan tek kısıtın incelenmesi var.
+
+- 3 · [115 provası](docs/yedek-115.md) ikinci kez geçti. 111 yabancı anahtarın sonuncusu bellekte doğrulandı ve işlem geri alındı. 230 sonuç ve bağımsız tablo özetleri eşleşti. 115 tam kabulü 123 kanıtını bekliyor. Sıradaki bağımsız görev 116.
+
+## Adım kaydı · 26 Aralık 2026 · 116
+
+- 1 · Staging 8a4f191 doğrulandı. Üç rol için sentetik testler ve yerel Supabase taklitleri seçildi. Sırada kurum, kademe, sınıf ve atama kapsamı var. Uzak kayıt kullanılmayacak.
+
+- 2 · Yerel sentetik API ve kapsam grubunda 95/95, öğrenci ve öğretmen görünüm grubunda 49/49 test geçti. Sırada yönetici şube seçimi ve kademe kontrolleri var.
+
+- 3 · [116](docs/rol-kapsami-116.md) tamamlandı. Yönetici istekleri ve Chrome grubunda 4/4, toplamda 148/148 test geçti. Uzak kayıtlar kullanılmadı. Plan sırasına göre 109 kabulüne dönülecek.
+
+## Adım kaydı · 26 Aralık 2026 · 109 son kabul
+
+- 1 · Staging e187bcc doğrulandı. İki kademede sentetik SQL, geçmiş kapsamı, form temizliği ve grup ayrımı sınanacak. Test projesinden yalnız şema okunacak.
+
+- 2 · Test şemasının boş bellek kopyasında iki kademede sınıf, bireysel, kısmi seçim ve geçmiş sayfa kontrolleri geçti. Chrome’da dört form sıfırlama ve grup ayrımı geçti. 62/62 Vitest başarılı. Sırada katılım öncesi istisnası ve grup koruması var.
+
+- 3 · Grup onayı dört Chrome senaryosunda geçti. Üyeliği değişmiş eski grupta ortaokul istisnası lisede yok ve silme kilitli. İlk katılım öncesi testinde grup zamanını sonradan değiştirme engellendi. Sırada grubu doğru tarihle oluşturarak deneme var.
+
+- 4 · [109 tamamlandı](docs/odev-kapsami-109.md). Doğru grup tarihi ve doğrulanmış üyelikle katılım öncesi kayıtlar iki kademede hariç tutuldu. İki atama işlevinin rol izinleri doğrulandı. 117 sırada. Canlı ve mevcut kayıtlar değişmedi.
+
+## Adım kaydı · 26 Aralık 2026 · 117
+
+- 1 · Staging 02e7772 ve 110–111 testleri incelendi. Sırada boş test şemasında iki kademe için karma sınıf, eski grup, onay ve yeniden atama karşılaştırması var.
+
+- 2 · 111 özgün ortaokul senaryoları geçti. Lise uyarlamasında eski test_homework_submit çalışma kaydı 23503 ile durdu. Üyeliği sabit eski gruplar iki kademede geçti. Değişen üyelikte lisede kilit doğrulandı. Sırada panelin güncel TEST isteği ve yeniden atama var.
+
+- 3 · Panelin TEST girdisiyle karma sınıf senaryoları iki kademede geçti. Eski konu ödevlerinde dört silme ve yeniden atama karşılaştırması geçti. Sırada yeni test grubunda üyelik değişimi sonrası eski onayın kontrolü var.
+
+- 4 · [117](docs/odev-silme-117.md) tamamlandı. Üyelik değişen yeni test ödevinde iki kademede de eski onay reddedildi ve satırlar korundu. Eski gruptaki ortaokul istisnası kaydedildi. Sırada 118 var.
+
+## Adım kaydı · 26 Aralık 2026 · 118
+
+- 1 · Staging 28a76ac ve 109–117 kanıtları incelendi. Kimlikli konu, kimliksiz konu, ayrı sayfa türü ve test kayıtları karşılaştırılacak. Yalnız test projesinden salt okunur özet ve şema alınacak.
+
+- 2 · Testte silinmemiş 30 eski konu kaydı geçerli konu kimliğine bağlı. İki yeni ödevde üç etkin test bağlantısı var. Bellekte iki kademede 22 senaryo geçti. PAGE_TARGET aynı sayfalardaki testi kapatmadı. Sırada aynı sayfa isteğinin tekrarı ve yeni yayımlanan testin ayrımı var.
+
+- 3 · Yeni yayımlanan test ve sayfa tekrarları iki kademede sınandı. Aynı veya çakışan sayfa aralığı reddedildi. PAGE_TARGET ile TEST_TARGET aynı sayfalarda iki sırayla da kaydedilebildi. Sırada bulguları ve karar gerektiren kapsamı yazmak var.
+
+- 4 · [118](docs/odev-kapsam-118.md) karşılaştırması tamamlandı. İki kademede türler arası tekrar olasılığı kaydedildi. Belirsiz eşleşmeler dönüştürülmedi. Sırada 119 alıcı seçimi var.
+
+## Adım kaydı · 26 Aralık 2026 · 119
+
+- 1 · Staging 82d6422, alıcı kapsamı ve form sıfırlama kuralları incelendi. Sırada test projesinin salt okunur şemasından kurulan boş kopyada iki kademe ve dört alıcı yolu var.
+
+- 2 · İki kademede 12 SQL senaryosu ve 10 yerel Chrome akışı geçti. İstek alıcıları, satırlar ve test bağlantıları beklenen kümede. Sırada sınıf mevcudu değiştiğinde eski seçimin ve geciken form yanıtının kontrolü var.
+
+- 3 · [119](docs/odev-alicilari-119.md) tamamlandı. Mevcut değişimi ve gecikmiş yanıt dahil 16 SQL, 12 Chrome senaryosu geçti. Uzak kayıtlar değişmedi. Sırada 120 var.
+
+## Adım kaydı · 26 Aralık 2026 · 120
+
+- 1 · Staging 1a78625 ve 118 kapsam kaydı doğrulandı. Sırada test kataloğu, iki kademe için form ve SQL karşılaştırması ile türler arası tekrar kontrolü var.
+
+- 2 · Test kataloğunda 22 kitap, 178 konu, 1.257 yayımlanmış test ve 10.704 soru sayıldı. Chrome ile bellek SQL akışında 12 + 10 soru, kitap değişimi ve kilit iki kademede doğrulandı. Sekiz tekrar denemesinde 118 farkı sürdü. Sırada farklı alıcı geçmişleri var.
+
+- 3 · [120](docs/odev-sayilari-120.md) tamamlandı. Farklı geçmişlerde ilk test üç, ikinci test dört alıcıya gitti. Her öğrenci için iki test ve 22 soru doğrulandı. 118 farkı 134 için kaydedildi. Sırada 121 var.
+
+## Adım kaydı · 26 Aralık 2026 · 121
+
+- 1 · Staging 8b00f03 ve 074, 117 kapsamı incelendi. Sırada test şemasının boş kopyasında yönetim ve onay akışları ile eski lise çağrısının karşılaştırması var.
+
+- 2 · İki kademede düzenleme, kısmi silme, yeniden atama ve üç ilerleme durumunda onay ile geri alma geçti. Eski doğrudan lise çağrısı 23503 verdi. Sırada API yönlendirmesi ve uygulama testleri var.
+
+- 3 · [121 · Ödev yönetimi](docs/odev-yonetimi-121.md) tamamlandı. 39 uygulama testi geçti. Lise için portal ve kademe kapsamlı yordam geçti. Kapsamsız çağrının riski kaydedildi. Sırada 122 var.
+
+## Adım kaydı · 26 Aralık 2026 · 122
+
+- 1 · Staging 3a1de27 ve 016, 036, 037, 061 kayıtları kontrol edildi. Sırada iki panelde aynı sentetik haftanın karşılaştırılması var.
+
+- 2 · 79 test geçti. İki haftada kademe başına 16 plan satırı eşleşti. Haftalık 5 ödevin 1 tanesi onaylı. Sırada onay değişimi ve 500 satır sınırı var.
+
+- 3 · [122 · Haftalık plan](docs/haftalik-plan-122.md) açık kaldı. Onay ve geri alma geçti. 510 ödevli örnekte en eski haftada öğretmen 1, öğrenci 0 ödev gördü. Sırada haftalık liste farkını giderip tekrar sınamak var.
+
+- 4 · 122 · [Haftalık sayfa sorguları](supabase/migrations/20261226224500_week_pages.sql) ve [510 ödev testi](tests/sql/teacher-school-access/week-pages.sql) staging’de geçici işlemle doğrulandı. İki kademede 501/501 ve 1/1 kimlik eşleşti. 502/509 onay korundu. Yerel uygulamada 98 test, TypeScript ve iki derleme geçti. Sırada kalıcı SQL geçişi ve uygulama dağıtımı var.
+
+- 5 · [122](docs/haftalik-plan-122.md) · Öğretmen planı seçilen haftayı 500 kayıtlık sayfalarla alır. Öğrenci planı tam listeyi kullanır, liste eksikse haftayı ayrıca sayfalar. İki kademede 510 ödevle 501/501 ve 1/1 kimlik eşleşmesi doğrulandı. Onay toplamı 502/509 olarak korundu. 98 hedefli test, TypeScript ve Vite derlemesi geçti. Staging SQL provası geri alındı. Kalıcı geçiş ve canlı yayın bekliyor.
 
 ## İş sırası
 
-1. **Canlıya geçiş sonrası kontroller** — Yönetici, öğretmen ve öğrenci girişi, kademe geçişi, kayıtların görünümü, iki kademeye yetkili yönetici ve sınıfsız öğrenciler.
-2. **Veritabanı ve güvenlik** — Supabase uyarıları, rol ve kademe ayrımı, oturumlar, yedekleme ve geri yükleme.
-3. **Uygulama modülleri** — Üç panel, sınıf ve dersler, kaynaklar, ödevler, planlar, sınavlar, Excel, sıralamalar, raporlar ve bildirimler.
-4. **Teknik düzen** — Dal ve yayın bağlantıları, kullanılmayan kod, performans, mobil uyumluluk ve dokümantasyon.
-
-Her aşamanın görev numaraları ve kabul ölçütleri [TASKS.md](TASKS.md) içindedir. Kullanıcının verdiği güncel önceliği izle.
+[TASKS.md](TASKS.md#plan-112) içindeki altı aşamayı listelenen sırayla izle. 092 ve 109 eski numaralarıyla birer kez sayılır. Ertelenen işi kendiliğinden başlatma. Karşılanmayan bağımlılıkları ilgili satıra yaz. Plan onayı canlı erişimi, SQL uygulaması, silme veya yayın yetkisi vermez.
 
 ## Her geliştirmede
 

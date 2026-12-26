@@ -1,3 +1,6 @@
+import {weekOffset} from '../../src/utils/weekPages.js';
+import {parseWeekInput} from '../../src/utils/teacherSchoolLearning.js';
+import {parseStudentWeek} from '../../src/utils/studentSchoolPortal.js';
 import {getSupabaseServerClient} from './supabase.js';
 import {requireSupabaseActor,SupabaseActorAuthenticationError} from './supabaseActor.js';
 import {parseBookSearch,parseBookResults,parseStudentPortalSnapshot,parseStudentPortalWrite,parseStudentWriteResult} from '../../src/utils/studentSchoolPortal.js';
@@ -7,7 +10,19 @@ export async function runStudentSchoolPreview(user:string,level:SchoolLevel|null
  const actor=await requireSupabaseActor(user);if(actor.role!=='STUDENT')throw new SupabaseActorAuthenticationError('Student required.');
  const common={o:actor.organizationId,a:actor.id};
  if(action==='student-school-portal'){
-  if(input!==undefined)throw new StudentSchoolError(400);
+  if(input!==undefined){
+   if(!level||!input||typeof input!=='object'||Array.isArray(input)||Object.keys(input).length!==2)throw new StudentSchoolError(400);
+   let query;
+   try{
+    const {weekStart,offset}=input as Record<string,unknown>;
+    query={weekStart:parseWeekInput({studentId:actor.id,weekStart}).weekStart,offset:weekOffset(offset)};
+   }catch{throw new StudentSchoolError(400);}
+   const {data,error}=await getSupabaseServerClient().rpc('education_student_week_page',{
+    ...common,p_level:level,p_start:query.weekStart,p_offset:query.offset
+   });
+   if(error)throw new StudentSchoolError(error.code==='42501'?403:502);
+   try{return parseStudentWeek(data,actor.id,level,query);}catch{throw new StudentSchoolError(502);}
+  }
   const {data,error}=await getSupabaseServerClient().rpc('education_student_progress_snapshot',{...common,p_level:level});
   if(error)throw new StudentSchoolError(error.code==='42501'?403:502);
   try{return parseStudentPortalSnapshot(data,actor.id,level);}catch{throw new StudentSchoolError(502);}

@@ -2,9 +2,67 @@
 
 Yeni kayıtları en üste ekle. Tarihi, görev numarasını, ortamı, kullanıcıya etkisini, doğrulamayı ve varsa bilinen commit bağlantısını yaz. Dağıtımı ayrıca doğruladıysan yayın durumunu kaydet.
 
+## 26 Aralık 2026 · [122 · Haftalık plan](docs/haftalik-plan-122.md)
+
+Öğretmen planı seçilen haftayı 500 kayıtlık sayfalarla alır. Öğrenci planı tam listeyi kullanır, liste eksikse haftayı ayrıca sayfalar. İki kademede 510 ödevle 501/501 ve 1/1 kimlik eşleşmesi doğrulandı. Onay toplamı 502/509 olarak korundu. 98 hedefli test, TypeScript ve Vite derlemesi geçti. Staging SQL provası geri alındı. Kalıcı geçiş ve canlı yayın bekliyor.
+
+İlk incelemede 79 test geçti. İki kademede onay ve geri alma doğrulandı. Eski haftalarda 500 satır sınırının etkisi kaydedildi. Yalnız belgeler değişti.
+
+## 26 Aralık 2026 · [121 · Ödev yönetimi](docs/odev-yonetimi-121.md)
+
+39 uygulama testi ve yalıtılmış güncel akışlar geçti. İki eski SQL beklentisi ile kapsamsız lise çağrısı raporlandı. Yalnız belgeler değişti.
+
+## 26 Aralık 2026 · [120 · Kitap, konu ve test sayıları](docs/odev-sayilari-120.md)
+
+Yerel Chrome formu ve test şemasının bellek kopyası birlikte sınandı. 12 ve 10 soruluk testler doğru alıcılara gitti. Türler arası tekrar iki yönde sürdü. Kod değişmedi.
+
+## 26 Aralık 2026 · [119 · Ödev alıcıları](docs/odev-alicilari-119.md)
+
+Tüm sınıf, seçili grup, bireysel ve sınıfsız hedefler doğrulandı. Mevcut değişince eski istekler kayıt oluşturmadan reddedildi. Geciken sınıf yanıtı son seçimi değiştirmedi.
+
+## 26 Aralık 2026 · [118 · Ödev türleri ve tekrar engeli](docs/odev-kapsam-118.md)
+
+Eski konu kimliği, tek tam sayfa eşleşmesi, bağımsız sayfa ve yeni test tekrarları karşılaştırıldı. PAGE_TARGET ile TEST_TARGET arasında iki yönde de tekrar mümkün. Kod ve kayıtlar değişmedi.
+
+## 26 Aralık 2026 · [117 · Silme ve yeniden atama](docs/odev-silme-117.md)
+
+Güncel test ödevlerinde iki kademede yalnız başlanmamış kayıtlar silindi ve aynı öğrenciler yeniden aldı. Üyelik değişimindeki eski konu istisnası ile eski test yordamındaki lise hatası ayrı kaydedildi. Kod ve veriler değişmedi.
+
+## 26 Aralık 2026 · [109 · Ödev verme son kabulü](docs/odev-kapsami-109.md)
+
+İki kademede sentetik SQL ve dört Chrome senaryosu geçti. Altı dosyada 62/62 test başarılı. Üyeliği değişen eski grupta lise silme kilidi 117 için kaydedildi. Uygulama kodu ve kayıtlar değişmedi.
+
+## 26 Aralık 2026 · [116 · Sentetik rol kontrolleri](docs/rol-kapsami-116.md)
+
+Üç rolün kurum, kademe, sınıf ve atama kapsamı sentetik verilerle doğrulandı. Yönetici Chrome testi dahil 17 dosyada 148 test geçti. Uygulama kodu ve kayıtlar değişmedi.
+
+## 26 Aralık 2026 · [115 · Yalıtılmış geri yükleme](docs/yedek-115.md)
+
+İki bellek içi geri yükleme geçti. Paket, satır özetleri, işlev sahipleri, ilişkiler ve PDF sayfası doğrulandı. Eski aktarım türü kabulü açık. Uygulama ve uzak ortamlar değişmedi.
+
+## 26 Aralık 2026 · [114 · Canlı yedeği](docs/yedek-114.md)
+
+Canlı uygulama verisi ve tek PDF salt okunur alındı. Diskten doğrulama ve olumsuz anahtar kontrolleri geçti. 14 aktarımın kaynak etiketi boş. Geri yükleme 115 kapsamında. Uygulama kodu ve canlı kayıtlar değişmedi.
+
+## 26 Aralık 2026 · [113 incelemesi](docs/ortam-karsilastirma-113.md)
+
+113 tamamlandı. Yeni oturumla iki geçiş geçmişi ve şema karşılaştırıldı. Test 1e4e631 ve canlı e2d01d1 READY. 25 Aralık işlevleri mevcut. Kalan farklar kurtarma ve geçiş provasına kaydedildi. Yalnız staging belgeleri değişti.
+
+## 26 Aralık 2026 · 112 · Proje hafızası ve [40 görevlik yol haritası](TASKS.md#plan-112)
+
+[83ff45d](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/83ff45d1b47b141b4a8f7bbe7a6ab6320aba5531) temel alındı. 058 devir notu tarihsel olarak ayrıldı. 092 ertelendi, 109 kısmi kabulde, 110 ve 111 tamamlandı. 108 için kanıt bulunmadı. Sıradaki iş 113. Altı aşamada 40 benzersiz görev ve dokuz belgedeki 701 yerel bağlantı kontrol edildi. Sadece Markdown belgeleri düzenlendi. Kod, veritabanı ve canlı ortam değişmedi.
+
+## 26 Aralık 2026 · [083 · Öğrenci kartları](docs/ogrenci-kartlari-083.md)
+
+İki kademede altı Chrome görünümü ve üç Cline görünümü karşılaştırıldı. 084 arşivindeki yedi dosyanın sağlama değerleri doğrulandı. Tablet ve masaüstünde dört kart ilk ekrana sığdı. Telefonda dikey kaydırma gerekiyor. Yalnız belgeler güncellendi.
+
+## 25 Aralık 2026 · 110 ve 111 · 112 sırasında dizine eklenen kayıtlar
+
+[110 ve 111 kabul kanıtları](docs/odev-kapsami-109.md) ve [adım kayıtları](AGENTS.md) · 110 ile eski grup doğrulaması ve yeniden atama, 111 ile başlanmış ve tamamlanmış ödevlerin korunması doğrulandı. Kayıtlı yayınlar sırasıyla aada6b0 ve e2d01d1. 117 ortak kontrol olarak planlandı.
+
 ## 25 Aralık 2026 · [109](docs/odev-kapsami-109.md) · Ödev verme ve yönetim
 
-Sınıf içinden öğrenci seçimi, eksik test hesabı ve eski konu ödevlerinin kontrolü eklendi. Kayıttan sonra form açık kalır. Sınıf atamaları gruplandı, silme korumaları korundu. [Staging kaydı](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/b1a2e71). Yerel kopyada 91 test ve TypeScript geçti. SQL ve tarayıcı kabulü bekliyor. Canlıya aktarılmadı.
+Sınıf içinden öğrenci seçimi, eksik test hesabı ve eski konu ödevlerinin kontrolü eklendi. Kayıttan sonra form açık kalır. Sınıf atamaları gruplandı, silme korumaları korundu. [Staging kaydı](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/b1a2e71). Yerel kopyada 91 test ve TypeScript geçti. İlk kayıtta SQL ve tarayıcı kabulü bekliyordu. Sonraki kısmi kabul ve kalan doğrulamalar [109 raporundadır](docs/odev-kapsami-109.md).
 
 ## 25 Aralık 2026 · 058 · Canlıya geçiş tamamlandı
 
@@ -505,7 +563,7 @@ Staging cf8e31a üzerinde [18 sentetik açılış, sekiz sorgu senaryosu ve pake
 
 - Testte Türkçe, Matematik ve Fen için en fazla 20, diğer üç LGS dersi için en fazla 10 soru kabul edilir. Geçerli kısa denemelerde kayıtlı daha düşük sınır kullanılır. Sayısı eksik eski kayıtlarda bilinen dersin standart sınırı denetlenir.
 - Öğretmen ve öğrenci kartları sınırı aşan sonuç için net yerine ders ve hata bilgisi gösterir. Analiz ekranında geçersiz LGS sonuçları ayrı listelenir. Bu kayıtlar ortalamaya, grafiğe ve sıralamaya katılmaz. Geçerli sonuçlar görünür kalır. Kayıt ve içe aktarma işlemleri değiştirilmedi.
-- 56 hedefli test ve tür denetimi geçti. Salt okunur sorgularda kaynak ve dört panel yanıtı için aynı 15 geçerli ve 5 sınır dışı sonuç belirlendi. 30 ders satırı sınır dışı. Canlıya erişilmedi. 040 kapsamındaki sınav deposu testleri bu çalıştırmaya dahil edilmedi.
+- 98 hedefli test ve tür denetimi geçti. Salt okunur sorgularda kaynak ve dört panel yanıtı için aynı 15 geçerli ve 5 sınır dışı sonuç belirlendi. 30 ders satırı sınır dışı. Canlıya erişilmedi. 040 kapsamındaki sınav deposu testleri bu çalıştırmaya dahil edilmedi.
 
 ## 21 Aralık 2026 – 017 · LGS karşılaştırması, kabul açık
 

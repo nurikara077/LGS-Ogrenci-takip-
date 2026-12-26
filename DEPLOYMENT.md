@@ -7,6 +7,56 @@
 
 İki Vercel projesi aynı depoyu kullanır. Proje adı, dal, tam commit kimliği, dağıtım hedefi ve Supabase projesini birlikte kontrol et. Gizli değerleri yazdırma.
 
+## 26 Aralık 2026 · [122 · Haftalık plan](docs/haftalik-plan-122.md)
+
+Staging 3a1de27 kaynakları yerel testte doğrulandı. Yalnız belgeler güncellendi. Site sürümü ölçülmedi. Canlıya erişilmedi.
+
+## 26 Aralık 2026 · [121 · Ödev yönetimi](docs/odev-yonetimi-121.md)
+
+İncelenen staging kaynak sürümü 8b00f03. Yalnız belgeler güncellendi. Site sürümü ölçülmedi. Canlıya erişilmedi.
+
+## 26 Aralık 2026 · [120 · Kitap, konu ve test sayıları](docs/odev-sayilari-120.md)
+
+Staging 1a78625 ile yerel Chrome ve PGlite birlikte doğrulandı. Uzak panel oturumu, elle dağıtım ve ayar değişikliği yok. Canlıya erişilmedi.
+
+## 26 Aralık 2026 · [119 · Ödev alıcıları](docs/odev-alicilari-119.md)
+
+Staging 82d6422 yerel kopyasında Chrome ve SQL ayrı sınandı. Uzak panel oturumu, manuel yayın veya ayar değişikliği yapılmadı. Canlıya erişilmedi.
+
+## 26 Aralık 2026 · [118 · Ödev türleri ve tekrar engeli](docs/odev-kapsam-118.md)
+
+28a76ac üzerinde test şeması ve yerel SQL senaryoları kullanıldı. Uygulama sürümü ve dağıtım ayarları değiştirilmedi. Canlıya bağlanılmadı.
+
+## 26 Aralık 2026 · [117 · Silme ve yeniden atama](docs/odev-silme-117.md)
+
+02e7772 üzerinde SQL kabulü yerel test kopyasında tamamlandı. Uzak panel, canlı, dağıtım ayarları ve uygulama kodu değişmedi. Manuel dağıtım yapılmadı.
+
+## 26 Aralık 2026 · [109 · Ödev verme son kabulü](docs/odev-kapsami-109.md)
+
+Staging e187bcc yerel kopyasında Chrome sentetik API ile, SQL ise test şemasının bellek kopyasında doğrulandı. Uzak panel oturumu, dağıtım ve ayar değişikliği yapılmadı.
+
+## 26 Aralık 2026 · [116 · Sentetik rol kontrolleri](docs/rol-kapsami-116.md)
+
+Yerel staging 8a4f191 üzerinde sentetik testler geçti. Vercel adresleri kontrol edilmedi. Elle dağıtım veya ayar değişikliği yapılmadı.
+
+## 26 Aralık 2026 · [115 · Yalıtılmış geri yükleme](docs/yedek-115.md)
+
+114 paketinin yalıtılmış veritabanı provası ve PDF kontrolü geçti. UNKNOWN_KIND nedeniyle tam kabul bekliyor. Yayın kararı alınmadı.
+
+## 26 Aralık 2026 · [114 · Canlı yedeği](docs/yedek-114.md)
+
+Güncel paket ve ayrı anahtar yerelde doğrulandı. 115 provası bekliyor. Eski aktarım türleri belirsiz. Yayın, dağıtım veya veritabanına yazma yapılmadı.
+
+## 26 Aralık 2026 · [113 incelemesi](docs/ortam-karsilastirma-113.md)
+
+İki sabit adres doğru sürümde. Test adresi staging önizlemesine bağlı. Test projesinin varsayılan yayın dalı security/staging-supabase-failclosed-20261108. Ayar değişmedi. Kapanış kontrolünde test 1e4e631 ve canlı e2d01d1 READY. Şema farkları nedeniyle geçişleri hedef kopyasında prova et.
+
+## 26 Aralık 2026 · 112 · Yayın kayıtlarını okuma
+
+[113](TASKS.md#plan-112) ortam karşılaştırmasıdır. Yeni yayın kararı 143–146 kabul ve kurtarma kanıtlarından sonra 147’de ayrıca alınır. 148 yayın sonrası kontroldür. Önceki izinler yeni işlem yetkisi vermez.
+
+25 Aralık tarihli [adım kayıtlarına](AGENTS.md) göre 058 sonrasında 110 [PR #106](https://github.com/nurikara077/LGS-Ogrenci-takip-/pull/106) ile aada6b0, 111 [PR #107](https://github.com/nurikara077/LGS-Ogrenci-takip-/pull/107) ile e2d01d1 olarak yayımlandı. Bunlar geçmiş sürümlerdir. 112 kapsamında ortamlar yeniden doğrulanmadı.
+
 ## 25 Aralık 2026 · 058 · Canlıya geçiş tamamlandı
 
 [PR #104](https://github.com/nurikara077/LGS-Ogrenci-takip-/pull/104) · main [cb6ead3](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/cb6ead377e21db4bdfa0e178ab667a6f9cba3ac7). Kullanıcı onayıyla staging b6b56fb içeriği main dalına alındı. [Canlı sitede](https://lgs-ogrenci-takip.vercel.app) üç rolün panel erişimi doğrulandı. [Yayın sonrası kontroller](CHANGELOG.md).

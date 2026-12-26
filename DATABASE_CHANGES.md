@@ -2,9 +2,65 @@
 
 Test ve canlı Supabase projelerini ayrı izle. Her kayıt için tarih, ortam, geçiş adı, ilgili dosya, uygulama sonucu, veri kontrolü ve geri dönüş koşullarını yaz. Hazırlanmış SQL ile uygulanmış işlemi ayır. Gizli değerleri ve satır içeriklerini kaydetme.
 
+## 26 Aralık 2026 · [122 · Haftalık plan](docs/haftalik-plan-122.md)
+
+[Haftalık plan geçişi](supabase/migrations/20261226224500_week_pages.sql) iki özel işlev ve iki yalnız sunucuya açık çağrı ekler. Staging SQL provası geri alındı. Kalıcı geçiş ve canlı yayın bekliyor. Geri dönüşte önce önceki uygulamayı yükle, ardından public.education_student_week_page, public.education_teacher_week_page ve son olarak education_private.student_week_page, education_private.teacher_week_page işlevlerini kaldır. Tablolar değişmedi.
+
+## 26 Aralık 2026 · [121 · Ödev yönetimi](docs/odev-yonetimi-121.md)
+
+Test şeması salt okunur alındı. Bellekteki işlemler geri alındı. SQL geçişi veya uzak veri değişikliği yok.
+
+## 26 Aralık 2026 · [120 · Kitap, konu ve test sayıları](docs/odev-sayilari-120.md)
+
+Test projesinden şema ve katalog toplamları salt okunur alındı. Sentetik ödevler yalnız PGlite belleğinde oluşturulup geri alındı. Uzak yazma veya dönüşüm yok.
+
+## 26 Aralık 2026 · [119 · Ödev alıcıları](docs/odev-alicilari-119.md)
+
+Test şeması salt okunur alındı. PGlite üzerinde sentetik alıcı listeleri, ödev ve test satırları karşılaştırıldı. İşlemler geri alındı. Uzak SQL değişikliği yok.
+
+## 26 Aralık 2026 · [118 · Ödev türleri ve tekrar engeli](docs/odev-kapsam-118.md)
+
+Testte yalnız şema ve toplu sayılar okundu. İki kademenin sentetik ödevleri bellek kopyasında sınandı ve geri alındı. Uzak SQL geçişi ve geçmiş dönüşümü yok.
+
+## 26 Aralık 2026 · [117 · Silme ve yeniden atama](docs/odev-silme-117.md)
+
+Test projesinin yalnız şeması okundu. 110 ve 111 senaryoları boş PGlite kopyasında çalıştı. İşlemler geri alındı. Eski lise denemesinde 23503 görüldü. Güncel portal yolu geçti. Uzak SQL değişikliği yok.
+
+## 26 Aralık 2026 · [109 · Ödev verme son kabulü](docs/odev-kapsami-109.md)
+
+Testten yalnız şema tanımları okundu. Boş PGlite kopyasında 8. ve 10. sınıf senaryoları geri alındı. Uzak veritabanlarına yazılmadı. Canlı erişimi yok.
+
+## 26 Aralık 2026 · [116 · Sentetik rol kontrolleri](docs/rol-kapsami-116.md)
+
+Yalnız yerel test verileri kullanıldı. Uzak veritabanına bağlanılmadı. SQL değişikliği ve geri alma yok. Veritabanı politikaları bu çalışmada sınanmadı.
+
+## 26 Aralık 2026 · [115 · Yalıtılmış geri yükleme](docs/yedek-115.md)
+
+PGlite belleğinde 114 şeması kuruldu. 277 kısıttan test_homework_study_subject_fk yedekte NOT VALID idi. Yalnız yerel işlemde doğrulama geçti ve geri alındı. Uzak bağlantı veya kalıcı SQL değişikliği yok.
+
+## 26 Aralık 2026 · [114 · Canlı yedeği](docs/yedek-114.md)
+
+18.08.41 UTC · Canlıda yalnız okuma. SQL geçişi uygulanmadı. 51 tablonun sayı ve özetleri karşılaştırıldı. Storage envanteri ile tek PDF eşleşti. Geri alma gerekmedi.
+
+## 26 Aralık 2026 · [113 incelemesi](docs/ortam-karsilastirma-113.md)
+
+Yetkili oturumla salt okunur karşılaştırma tamamlandı. Testte 80, canlıda 19 kayıt var. Beş işlev gövdesi 25 Aralık dosyalarındaki son tanımlarla eşleşti. 44 ortak sütunun tanımı farklı. Geçiş uygulanmadı. Veri kontrolü yapılmadı. Geri alma gerekmiyor.
+
+## 26 Aralık 2026 · 112 · Geçiş kayıtlarının uzlaştırılması
+
+Bu bölüm önceki adım kayıtlarına dayanır. 112 yalnız belge çalışmasıdır. Herhangi bir veritabanına bağlanılmadı. [113](TASKS.md#plan-112) sırasında izin verilen hedeflerde sürüm ve geçiş geçmişini karşılaştır. Hazırlık notuna dayanarak SQL dosyalarını yeniden uygulama.
+
+| Görev | Kaynak ve kayıtlı sonuç |
+| --- | --- |
+| 109 | [Seçili alıcılar](supabase/migrations/20261225093000_selected_topic_recipients.sql) ve [kısmi atama kontrolleri](docs/odev-kapsami-109.md). Kuralın çalıştığına dair kanıt mevcut. İki kademe ve hedefteki tam geçiş sürümü ayrıca doğrulanacak. |
+| 110 | [Grup doğrulama](supabase/migrations/20261225123000_legacy_group_removal.sql). [AGENTS.md](AGENTS.md) kayıtlarına göre staging testi geri alındı. aada6b0 yayınında 10 grubun kapsamı doğrulandı. |
+| 111 | [Kısmi silme](supabase/migrations/20261225160000_partial_class_homework_delete.sql). e2d01d1 yayını için üç işlev ve 10 grubun kapsamı doğrulandı. [Bireysel kilit kontrolü](docs/odev-kapsami-109.md) staging’de geri alındı. |
+
+Yeni geçiş veya geri dönüş gerekiyorsa 145 kapsamında hedef şemayı, kayıtları ve izinleri yalıtılmış kopyada doğrula. 25 Aralık yayın yedeğini 092 tarihsel ZIP doğrulamasından ayrı izle.
+
 ## 25 Aralık 2026 · [109](docs/odev-kapsami-109.md) · SQL hazırlandı
 
-[Seçili öğrenciler ve eski konu kapsamı](supabase/migrations/20261225093000_selected_topic_recipients.sql) staging dalına eklendi. Veritabanlarına uygulanmadı. Önce yalıtılmış işlemde [sınıf senaryosunu](tests/sql/teacher-school-access/class-topic-homework.sql) iki kademede çalıştır. Başarısız olursa işlemi geri al. Mevcut sınıf geçmişini silme.
+[Seçili öğrenciler ve eski konu kapsamı](supabase/migrations/20261225093000_selected_topic_recipients.sql) staging dalına eklendi. İlk hazırlık kaydı sırasında henüz uygulanmamıştı. Sonraki kontroller yukarıdadır. Yeni provada yalıtılmış işlemde [sınıf senaryosunu](tests/sql/teacher-school-access/class-topic-homework.sql) iki kademede çalıştır. Başarısız olursa işlemi geri al. Mevcut sınıf geçmişini silme.
 
 ## 25 Aralık 2026 · 058 · Canlı Supabase
 
