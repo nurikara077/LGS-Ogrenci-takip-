@@ -2,7 +2,7 @@
 
 ## 26 Aralık 2026 · 112 ile uzlaştırılan durum
 
-- **109 açık.** Kısmi sınıf ataması, bireysel atama ve tekrar engeli için aşağıdaki kanıtlar geçerli. İki kademenin SQL sonuçlarını ve yetki kapsamını ayrı kaydet. Eski konu kimliklerinin ve tam sayfa eşleşmelerinin nasıl sayıldığını doğrula. Formun başarılı kayıt sonrasında temizlendiğini ve aynı adlı atamaların ayrı kaldığını doğrula. [113](../TASKS.md#plan-112) geçiş durumunu karşılaştıracak. Önceki hazırlık notundan yayın veya yeniden uygulama sonucu çıkarma.
+- **109 açık.** Kısmi sınıf ataması, bireysel atama ve tekrar engeli için aşağıdaki kanıtlar geçerli. İki kademenin SQL sonuçlarını ve yetki kapsamını ayrı kaydet. Eski konu kimliklerinin ve tam sayfa eşleşmelerinin nasıl sayıldığını doğrula. Formun başarılı kayıt sonrasında temizlendiğini ve aynı adlı atamaların ayrı kaldığını doğrula. [113](ortam-karsilastirma-113.md) dosya eşitliğini doğruladı. Uzak geçiş sürümleri HTTP 403 nedeniyle doğrulanamadı. Önceki hazırlık notundan yayın veya yeniden uygulama sonucu çıkarma.
 - **110 tamamlandı.** [PR #106](https://github.com/nurikara077/LGS-Ogrenci-takip-/pull/106) için aada6b0 kayıtlı. On grubun kapsamı ve öğretmen ekranında yedi atama doğrulandı. Gerçek silme yapılmadı. Aşağıdaki yeniden atama denemeleri staging’de geri alındı.
 - **111 tamamlandı.** [PR #107](https://github.com/nurikara077/LGS-Ogrenci-takip-/pull/107) için e2d01d1 kayıtlı. Üç karma sınıf senaryosunda sırasıyla 3, 2 ve 3 başlanmamış görev silindi. Bireysel kilitler ayrıca staging’de sınandı. 117 ortak kabul içindir.
 

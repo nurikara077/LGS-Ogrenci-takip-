@@ -7,14 +7,14 @@ Her numara bağımsız takip edilir. Tamamlanan işi işaretle, tarih ve kanıt�
 <a id="plan-112"></a>
 ## 26 Aralık 2026 · 40 görevlik yol haritası
 
-Öncelik yukarıdan aşağıya okunur. İlk sıradaki planlı iş **113**. 112 kapanışında 1 tamamlandı, 1 açık, 1 ertelendi ve 37 planlandı. 092 ve 109 mevcut numaralarıyla bu plana dahildir. 117, 110 ve 111'in birlikte doğrulanmasıdır.
+Öncelik yukarıdan aşağıya okunur. **113** Supabase erişimi bekliyor. 1 tamamlandı, 2 açık, 1 ertelendi ve 36 planlandı. 092 ve 109 mevcut numaralarıyla bu plana dahildir. 117, 110 ve 111'in birlikte doğrulanmasıdır.
 
 Her görevde durum, kanıt ve kalan işi aynı satırda güncelle. Tamamlandığında kutuyu işaretle. Açık işte kısmi kanıt vardır. Ertelenen iş yeni kararı bekler. Planlanan iş henüz başlamamıştır. Geçerli eski kanıtı sürümüyle kullan, değişen kapsamı yeniden sına. Her görev için ayrı rapor ver. Bu liste canlı erişim, yazma, silme veya yayın onayı vermez.
 
 ### 1 · Proje hafızası ve veri güvenliği · 6 görev
 
 - [x] **112** · **Tamamlandı** · 26 Aralık 2026 · [Hafıza ve görev durumu](CHANGELOG.md) uzlaştırıldı. Sadece belgeler değişti.
-- [ ] **113** · **Planlandı** · GitHub staging ve main, Vercel sürümleri ve Supabase geçişlerini karşılaştır. Kod, belge ve şema farklarını ayır. İzin verilmeyen hedefleri doğrulanamadı olarak belirt.
+- [ ] **113** · **Açık** · [113 incelemesi](docs/ortam-karsilastirma-113.md) kapsamında GitHub ve Vercel doğrulandı. İki Supabase projesinde HTTP 403 nedeniyle geçiş geçmişi ve şema karşılaştırması bekliyor.
 - [ ] **092** · **Ertelendi** · [066–067 öncesi çevrimdışı paket](docs/cevrimdisi-kontrol-092.md). Ayrı SHA-256 kaydı, temel kopya, fark ve anahtarla kurtarmayı doğrula. Yeni paket eski paketin kanıtı sayılmaz. Yeniden başlatma kararı bekliyor.
 - [ ] **114** · **Planlandı** · Güncel veritabanı ve yüklenen dosyaları aynı veri anına göre yedekle. Envanter, dosya boyutları, özet ve ayrı kurtarma anahtarını doğrula.
 - [ ] **115** · **Planlandı** · 114 paketini yalıtılmış ortamda geri yükle. Tablo sayıları, ilişkiler, özetler, PDF içerikleri ve aktarım bağlantılarını karşılaştır. [105](docs/kurtarma-dogrulama-105.md) kapsamını uygula.

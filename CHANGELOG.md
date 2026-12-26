@@ -2,6 +2,10 @@
 
 Yeni kayıtları en üste ekle. Tarihi, görev numarasını, ortamı, kullanıcıya etkisini, doğrulamayı ve varsa bilinen commit bağlantısını yaz. Dağıtımı ayrıca doğruladıysan yayın durumunu kaydet.
 
+## 26 Aralık 2026 · [113 incelemesi](docs/ortam-karsilastirma-113.md)
+
+Kısmi sonuç. Yalnız staging belgeleri güncellendi. Kod, canlı dağıtım ve veritabanları değişmedi. Test a73c8ba ve canlı e2d01d1 READY. Kod farkı yok. Supabase geçiş kayıtları için erişim bekleniyor.
+
 ## 26 Aralık 2026 · 112 · Proje hafızası ve [40 görevlik yol haritası](TASKS.md#plan-112)
 
 [83ff45d](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/83ff45d1b47b141b4a8f7bbe7a6ab6320aba5531) temel alındı. 058 devir notu tarihsel olarak ayrıldı. 092 ertelendi, 109 kısmi kabulde, 110 ve 111 tamamlandı. 108 için kanıt bulunmadı. Sıradaki iş 113. Altı aşamada 40 benzersiz görev ve dokuz belgedeki 701 yerel bağlantı kontrol edildi. Sadece Markdown belgeleri düzenlendi. Kod, veritabanı ve canlı ortam değişmedi.

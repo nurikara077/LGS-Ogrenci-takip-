@@ -1,6 +1,10 @@
 # Tarhan360 – Proje durumu
 
-## 26 Aralık 2026 · Görev 112 · Güncel devir
+## 26 Aralık 2026 · [113 incelemesi](docs/ortam-karsilastirma-113.md)
+
+**113 açık.** Sırada yetkili Supabase oturumuyla iki geçiş geçmişini karşılaştırmak var. 114 yedeklemesi başlamadı. Test a73c8ba ve canlı e2d01d1 READY. Kod farkı yok. Supabase geçiş kayıtları için erişim bekleniyor.
+
+## 26 Aralık 2026 · Görev 112 · Önceki devir
 
 **Sıradaki planlı görev 113.** [40 görevlik yol haritası](TASKS.md#plan-112) öncelik sırasını ve durumları gösterir. Son staging belge kontrolü 83ff45d üzerinde yapıldı. 112 yalnız belgelerdir. Güncel dağıtımlar ve veritabanları bu incelemede sorgulanmadı.
 

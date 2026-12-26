@@ -2,6 +2,10 @@
 
 Test ve canlı Supabase projelerini ayrı izle. Her kayıt için tarih, ortam, geçiş adı, ilgili dosya, uygulama sonucu, veri kontrolü ve geri dönüş koşullarını yaz. Hazırlanmış SQL ile uygulanmış işlemi ayır. Gizli değerleri ve satır içeriklerini kaydetme.
 
+## 26 Aralık 2026 · [113 incelemesi](docs/ortam-karsilastirma-113.md)
+
+Test ve canlı geçiş geçmişinin salt okunur sorgusu HTTP 403 aldı. 30 SQL dosyası iki dalda aynı. Uzak şema ve veri bütünlüğü doğrulanmadı. SQL değişikliği ve geri alma yok.
+
 ## 26 Aralık 2026 · 112 · Geçiş kayıtlarının uzlaştırılması
 
 Bu bölüm önceki adım kayıtlarına dayanır. 112 yalnız belge çalışmasıdır. Herhangi bir veritabanına bağlanılmadı. [113](TASKS.md#plan-112) sırasında izin verilen hedeflerde sürüm ve geçiş geçmişini karşılaştır. Hazırlık notuna dayanarak SQL dosyalarını yeniden uygulama.

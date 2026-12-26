@@ -327,6 +327,14 @@ Bu talimat [LGS-Ogrenci-takip-](https://github.com/nurikara077/LGS-Ogrenci-takip
 
 - 5 · [112](TASKS.md#plan-112) tamamlandı. 40 görev, altı aşama ve dokuz belgedeki 701 yerel bağlantı kontrol edildi. Kod ve veritabanı değişmedi. Sıradaki planlı görev 113. Ortam erişimi için güncel kullanıcı talimatını izle.
 
+## Adım kaydı · 26 Aralık 2026 · 113
+
+- 1 · GitHub uçlarında yalnız 10 Markdown farkı bulundu. Her iki sabit Vercel adresi doğru dalın sürümünü READY durumunda sunuyor. Sırada Supabase geçmişlerinin karşılaştırılması var.
+
+- 2 · Test projesinin varsayılan yayın dalı eski güvenlik dalı. Sabit test adresi staging önizlemesine bağlı. Her iki Supabase projesinde salt okunur istek HTTP 403 aldı. Sırada kanıtları ve erişim engelini kaydetmek var.
+
+- 3 · [113 raporu](docs/ortam-karsilastirma-113.md) ve görev durumları kaydedildi. Belge bağlantıları ve 40 görev kontrol edildi. 113 açık. Sırada yetkili oturumla test ve canlı geçiş geçmişlerini salt okunur karşılaştırmak var.
+
 ## İş sırası
 
 [TASKS.md](TASKS.md#plan-112) içindeki altı aşamayı listelenen sırayla izle. 092 ve 109 eski numaralarıyla birer kez sayılır. Ertelenen işi kendiliğinden başlatma. Karşılanmayan bağımlılıkları ilgili satıra yaz. Plan onayı canlı erişimi, SQL uygulaması, silme veya yayın yetkisi vermez.
