@@ -10,7 +10,7 @@ Son belge incelemesi 26 Aralık 2026. Aşağıdaki durumlar [112 planına](TASKS
 
 - **113 tamamlandı** · [113 incelemesi](docs/ortam-karsilastirma-113.md) ile 44 ortak sütun ve 33 işlev tanımında fark bulundu. 114–116 ve 145 için canlı şemayı esas al. Eski dal temizliğinde test projesinin Production dalını dikkate al.
 - **092 ertelendi** · Tarihsel ZIP ve fark için kurtarma kanıtı bekleniyor. Yeni paketi 114–115 ile ayrı izle. Çoklu PDF doğrulamasında yalnız sentetik testler yeterli olmaz.
-- **109 açık** · [Eksik kabul kanıtları](docs/odev-kapsami-109.md) iki kademede tamamlanacak. Grup silme ve yeniden atamayı 117 ile birlikte doğrula.
+- **109 tamamlandı** · [109 · Ödev verme son kabulü](docs/odev-kapsami-109.md) geçti. 117’de üyeliği değişen eski konu grubunda ortaokul istisnasını ve lise kilidini ayrı değerlendir. 118 kapsam karşılaştırması bekliyor.
 - **123** · Altı eski aktarımda tür bilgisi belirsiz. Bağımsız kanıt olmadan toplu güncelleme yapma.
 - **136 ve 142** · 070 genel SQL örneğindeki kapsam ile izin bulgularını ayrıca değerlendir. Kayıt boşluğu 108 için dayanak bulunmadı.
 

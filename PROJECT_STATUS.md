@@ -1,5 +1,9 @@
 # Tarhan360 – Proje durumu
 
+## 26 Aralık 2026 · [109 · Ödev verme son kabulü](docs/odev-kapsami-109.md)
+
+**109 tamamlandı.** İki kademede konu ve test kapsamı, form temizliği ve grup ayrımı doğrulandı. Sırada 117 ortak silme ve yeniden atama kabulü var. 115, 123 kanıtını bekliyor. 092 ertelendi.
+
 ## 26 Aralık 2026 · [116 · Sentetik rol kontrolleri](docs/rol-kapsami-116.md)
 
 **116 tamamlandı.** Yerel staging kopyasında 148/148 test geçti. Sırada 109 için kalan iki kademe ve form kontrolleri var. 115 için 123 kaynak kanıtı bekleniyor. 092 ertelendi.

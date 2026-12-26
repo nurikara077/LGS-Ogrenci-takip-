@@ -2,6 +2,10 @@
 
 Test ve canlı Supabase projelerini ayrı izle. Her kayıt için tarih, ortam, geçiş adı, ilgili dosya, uygulama sonucu, veri kontrolü ve geri dönüş koşullarını yaz. Hazırlanmış SQL ile uygulanmış işlemi ayır. Gizli değerleri ve satır içeriklerini kaydetme.
 
+## 26 Aralık 2026 · [109 · Ödev verme son kabulü](docs/odev-kapsami-109.md)
+
+Testten yalnız şema tanımları okundu. Boş PGlite kopyasında 8. ve 10. sınıf senaryoları geri alındı. Uzak veritabanlarına yazılmadı. Canlı erişimi yok.
+
 ## 26 Aralık 2026 · [116 · Sentetik rol kontrolleri](docs/rol-kapsami-116.md)
 
 Yalnız yerel test verileri kullanıldı. Uzak veritabanına bağlanılmadı. SQL değişikliği ve geri alma yok. Veritabanı politikaları bu çalışmada sınanmadı.

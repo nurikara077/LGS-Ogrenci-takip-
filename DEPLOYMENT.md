@@ -7,6 +7,10 @@
 
 İki Vercel projesi aynı depoyu kullanır. Proje adı, dal, tam commit kimliği, dağıtım hedefi ve Supabase projesini birlikte kontrol et. Gizli değerleri yazdırma.
 
+## 26 Aralık 2026 · [109 · Ödev verme son kabulü](docs/odev-kapsami-109.md)
+
+Staging e187bcc yerel kopyasında Chrome sentetik API ile, SQL ise test şemasının bellek kopyasında doğrulandı. Uzak panel oturumu, dağıtım ve ayar değişikliği yapılmadı.
+
 ## 26 Aralık 2026 · [116 · Sentetik rol kontrolleri](docs/rol-kapsami-116.md)
 
 Yerel staging 8a4f191 üzerinde sentetik testler geçti. Vercel adresleri kontrol edilmedi. Elle dağıtım veya ayar değişikliği yapılmadı.

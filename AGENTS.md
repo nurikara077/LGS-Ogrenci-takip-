@@ -367,6 +367,16 @@ Bu talimat [LGS-Ogrenci-takip-](https://github.com/nurikara077/LGS-Ogrenci-takip
 
 - 3 · [116](docs/rol-kapsami-116.md) tamamlandı. Yönetici istekleri ve Chrome grubunda 4/4, toplamda 148/148 test geçti. Uzak kayıtlar kullanılmadı. Plan sırasına göre 109 kabulüne dönülecek.
 
+## Adım kaydı · 26 Aralık 2026 · 109 son kabul
+
+- 1 · Staging e187bcc doğrulandı. İki kademede sentetik SQL, geçmiş kapsamı, form temizliği ve grup ayrımı sınanacak. Test projesinden yalnız şema okunacak.
+
+- 2 · Test şemasının boş bellek kopyasında iki kademede sınıf, bireysel, kısmi seçim ve geçmiş sayfa kontrolleri geçti. Chrome’da dört form sıfırlama ve grup ayrımı geçti. 62/62 Vitest başarılı. Sırada katılım öncesi istisnası ve grup koruması var.
+
+- 3 · Grup onayı dört Chrome senaryosunda geçti. Üyeliği değişmiş eski grupta ortaokul istisnası lisede yok ve silme kilitli. İlk katılım öncesi testinde grup zamanını sonradan değiştirme engellendi. Sırada grubu doğru tarihle oluşturarak deneme var.
+
+- 4 · [109 tamamlandı](docs/odev-kapsami-109.md). Doğru grup tarihi ve doğrulanmış üyelikle katılım öncesi kayıtlar iki kademede hariç tutuldu. İki atama işlevinin rol izinleri doğrulandı. 117 sırada. Canlı ve mevcut kayıtlar değişmedi.
+
 ## İş sırası
 
 [TASKS.md](TASKS.md#plan-112) içindeki altı aşamayı listelenen sırayla izle. 092 ve 109 eski numaralarıyla birer kez sayılır. Ertelenen işi kendiliğinden başlatma. Karşılanmayan bağımlılıkları ilgili satıra yaz. Plan onayı canlı erişimi, SQL uygulaması, silme veya yayın yetkisi vermez.

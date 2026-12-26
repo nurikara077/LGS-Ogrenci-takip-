@@ -1,8 +1,25 @@
 # 109 · Ödev kapsamı ve sınıf atamaları
 
-## 26 Aralık 2026 · 112 ile uzlaştırılan durum
+## 26 Aralık 2026 · 109 tamamlandı
 
-- **109 açık.** Kısmi sınıf ataması, bireysel atama ve tekrar engeli için aşağıdaki kanıtlar geçerli. İki kademenin SQL sonuçlarını ve yetki kapsamını ayrı kaydet. Eski konu kimliklerinin ve tam sayfa eşleşmelerinin nasıl sayıldığını doğrula. Formun başarılı kayıt sonrasında temizlendiğini ve aynı adlı atamaların ayrı kaldığını doğrula. [113](ortam-karsilastirma-113.md) iki ortamda güncel işlev gövdelerini doğruladı. 25 Aralık sürümleri iki geçmişte de ayrı kayıtlı değil. Önceki hazırlık notundan yayın veya yeniden uygulama sonucu çıkarma.
+[Staging e187bcc](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/e187bcc7b6edbf50212e9cad90838f2b1c5fbfc3) ve test Supabase projesinin salt okunur şema tanımları kullanıldı. Mevcut kayıtlar okunmadan 50 boş tablo, 212 işlev ve 73 politika PGlite belleğinde kuruldu. Yerel kurulumda denetim tablosunun otomatik kimlik alanı desteklendi. Uzak SQL geçişi yapılmadı. Test işlemleri geri alındı. Canlıya bağlanılmadı.
+
+| Kabul | Ortaokul · 8. sınıf | Lise · 10. sınıf |
+| --- | --- | --- |
+| [Konu ödevi](../tests/sql/teacher-school-access/class-topic-homework.sql) | Geçti | Kademe ve iki sınıf düzeyi değeri uyarlanarak geçti |
+| Seçili öğrenci, ardından tüm sınıf | Yalnız eksik öğrenci aldı | Yalnız eksik öğrenci aldı |
+| Kısmi test, tekrar, bireysel atama, kontrol tarihi | Geçti | Geçti |
+| Eski konu ve tam sayfa eşleşmesi | Geçti | Geçti |
+| Form temizliği ve atama ayrımı | Sınıf ve bireysel geçti | Sınıf ve bireysel geçti |
+
+- Kapsam dışı öğrenci reddedildi. Aynı istek ikinci kayıt oluşturmadı. Yeni istekle aynı testi tekrar verme engellendi. Herkes tüm testleri alınca konu kilitlendi. Yeni yayımlanan test, test bazlı atamada yeniden seçilebildi. Seçenek ve oluşturma işlevlerinde çalıştırma yetkisi service_role için var, anon ve authenticated için yok.
+- Ek sentetik SQL denemelerinde eski TOPIC_TARGET kimliği yeni yayımlanan test dahil aynı konuyu kapattı. Kimliksiz kayıtta yalnız tek yayımlanmış testle tam sayfa eşleşmesi sayıldı. Kısmi ve çakışan aralıklar, silinen kayıtlar ve üyelik öncesi atamalar engel oluşturmadı. İlk denemede değişmez grup tarihini güncelleme reddedildi. Son denemede grup doğru tarihle oluşturuldu ve üyelik tarihinin iki tarafı sınandı.
+- [Öğretmen bileşeni](../src/components/teacher/TeacherSchoolHomeworkPreview.tsx) yerel Chrome’da 390 × 844 boyutunda sentetik API ile sınandı. Beş testin ikisi kapalıydı. Seçim üç test ve 39 sorudan bir test ve 12 soruya indi. Başarıdan sonra hedef, kitap ve testler temizlendi. Aynı başlıklı üç öğrenci kaydı iki atama kimliğine göre iki satırda kaldı. Vazgeçme istek üretmedi. Onaydan sonra tek silme isteği taklit sunucuya gitti. Altı dosyada 62/62 Vitest geçti. Tarayıcı ve SQL ayrı sınandı.
+- [Eski grup denemesi](../tests/sql/teacher-school-access/legacy-group-removal.sql) ortaokulda yalnız iki uygun kayıtla geçti. Ortaokul beklentisi liseye taşındığında iki yerine sıfır kayıt döndü. [Grup yordamı](../supabase/migrations/20261225160000_partial_class_homework_delete.sql) üyeliği değişmiş eski TOPIC_TARGET grubu için istisnayı yalnız ortaokula tanıyor. Lisede silme kilidi ve sıfır kapsam ayrıca doğrulandı. Yetki genişletilmedi. Bu farkı 117 kapsamında izle. 118 daha geniş geçmiş karşılaştırmasıdır.
+
+## 26 Aralık 2026 · 112 sırasında kayıtlı önceki durum
+
+- **109 o tarihte açıktı.** Kısmi sınıf ataması, bireysel atama ve tekrar engeli için aşağıdaki kanıtlar geçerli. İki kademenin SQL sonuçlarını ve yetki kapsamını ayrı kaydet. Eski konu kimliklerinin ve tam sayfa eşleşmelerinin nasıl sayıldığını doğrula. Formun başarılı kayıt sonrasında temizlendiğini ve aynı adlı atamaların ayrı kaldığını doğrula. [113](ortam-karsilastirma-113.md) iki ortamda güncel işlev gövdelerini doğruladı. 25 Aralık sürümleri iki geçmişte de ayrı kayıtlı değil. Önceki hazırlık notundan yayın veya yeniden uygulama sonucu çıkarma.
 - **110 tamamlandı.** [PR #106](https://github.com/nurikara077/LGS-Ogrenci-takip-/pull/106) için aada6b0 kayıtlı. On grubun kapsamı ve öğretmen ekranında yedi atama doğrulandı. Gerçek silme yapılmadı. Aşağıdaki yeniden atama denemeleri staging’de geri alındı.
 - **111 tamamlandı.** [PR #107](https://github.com/nurikara077/LGS-Ogrenci-takip-/pull/107) için e2d01d1 kayıtlı. Üç karma sınıf senaryosunda sırasıyla 3, 2 ve 3 başlanmamış görev silindi. Bireysel kilitler ayrıca staging’de sınandı. 117 ortak kabul içindir.
 
