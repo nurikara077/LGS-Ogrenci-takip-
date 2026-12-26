@@ -397,6 +397,14 @@ Bu talimat [LGS-Ogrenci-takip-](https://github.com/nurikara077/LGS-Ogrenci-takip
 
 - 4 · [118](docs/odev-kapsam-118.md) karşılaştırması tamamlandı. İki kademede türler arası tekrar olasılığı kaydedildi. Belirsiz eşleşmeler dönüştürülmedi. Sırada 119 alıcı seçimi var.
 
+## Adım kaydı · 26 Aralık 2026 · 119
+
+- 1 · Staging 82d6422, alıcı kapsamı ve form sıfırlama kuralları incelendi. Sırada test projesinin salt okunur şemasından kurulan boş kopyada iki kademe ve dört alıcı yolu var.
+
+- 2 · İki kademede 12 SQL senaryosu ve 10 yerel Chrome akışı geçti. İstek alıcıları, satırlar ve test bağlantıları beklenen kümede. Sırada sınıf mevcudu değiştiğinde eski seçimin ve geciken form yanıtının kontrolü var.
+
+- 3 · [119](docs/odev-alicilari-119.md) tamamlandı. Mevcut değişimi ve gecikmiş yanıt dahil 16 SQL, 12 Chrome senaryosu geçti. Uzak kayıtlar değişmedi. Sırada 120 var.
+
 ## İş sırası
 
 [TASKS.md](TASKS.md#plan-112) içindeki altı aşamayı listelenen sırayla izle. 092 ve 109 eski numaralarıyla birer kez sayılır. Ertelenen işi kendiliğinden başlatma. Karşılanmayan bağımlılıkları ilgili satıra yaz. Plan onayı canlı erişimi, SQL uygulaması, silme veya yayın yetkisi vermez.

@@ -7,6 +7,10 @@
 
 İki Vercel projesi aynı depoyu kullanır. Proje adı, dal, tam commit kimliği, dağıtım hedefi ve Supabase projesini birlikte kontrol et. Gizli değerleri yazdırma.
 
+## 26 Aralık 2026 · [119 · Ödev alıcıları](docs/odev-alicilari-119.md)
+
+Staging 82d6422 yerel kopyasında Chrome ve SQL ayrı sınandı. Uzak panel oturumu, manuel yayın veya ayar değişikliği yapılmadı. Canlıya erişilmedi.
+
 ## 26 Aralık 2026 · [118 · Ödev türleri ve tekrar engeli](docs/odev-kapsam-118.md)
 
 28a76ac üzerinde test şeması ve yerel SQL senaryoları kullanıldı. Uygulama sürümü ve dağıtım ayarları değiştirilmedi. Canlıya bağlanılmadı.

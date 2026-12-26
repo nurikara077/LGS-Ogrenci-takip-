@@ -1,5 +1,9 @@
 # Tarhan360 – Proje durumu
 
+## 26 Aralık 2026 · [119 · Ödev alıcıları](docs/odev-alicilari-119.md)
+
+**119 tamamlandı.** İki kademede 16 SQL ve 12 Chrome senaryosu geçti. Sırada 120 kitap, konu, test ve soru sayıları var. 118 türler arası tekrar kararı ve 115 için 123 kanıtı bekleniyor.
+
 ## 26 Aralık 2026 · [118 · Ödev türleri ve tekrar engeli](docs/odev-kapsam-118.md)
 
 **118 tamamlandı.** İki kademede aynı kapsam gözlendi. Bağımsız sayfa ve test ödevleri aynı aralıkta birbirini engellemiyor. Belirsiz kayıtlar korundu. Sırada 119 alıcı seçimi var. 115 için 123 kanıtı bekleniyor.

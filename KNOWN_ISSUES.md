@@ -4,6 +4,8 @@ Son belge incelemesi 26 Aralık 2026. Aşağıdaki durumlar [112 planına](TASKS
 
 ## Öncelikli takip
 
+- **119 tamamlandı** · [119 · Ödev alıcıları](docs/odev-alicilari-119.md) kapsamında iki kademede eski alıcı taşınması görülmedi. 118’deki türler arası tekrar konusu açık kalıyor.
+
 - **118 tamamlandı · Karar bekliyor** · [118 · Ödev türleri ve tekrar engeli](docs/odev-kapsam-118.md) incelemesinde aynı sayfalar bağımsız PAGE_TARGET ve TEST_TARGET ile iki yönde de verilebildi. 120 ve 134 sırasında tam eşleşme için uyarı veya engel kararını değerlendir. Belirsiz kayıtları dönüştürme.
 
 - **116 tamamlandı** · [116 · Sentetik rol kontrolleri](docs/rol-kapsami-116.md) uygulama düzeyinde geçti. 113’teki şema ve politika farkları için uzak ortam eşdeğerliği sonucu çıkarma.
