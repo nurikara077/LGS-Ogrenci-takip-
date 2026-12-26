@@ -1,5 +1,9 @@
 # Tarhan360 – Proje durumu
 
+## 26 Aralık 2026 · [116 · Sentetik rol kontrolleri](docs/rol-kapsami-116.md)
+
+**116 tamamlandı.** Yerel staging kopyasında 148/148 test geçti. Sırada 109 için kalan iki kademe ve form kontrolleri var. 115 için 123 kaynak kanıtı bekleniyor. 092 ertelendi.
+
 ## 26 Aralık 2026 · [115 · Yalıtılmış geri yükleme](docs/yedek-115.md)
 
 **115 açık.** 114 paketinden 51 tablo ve 5.675 satır geri yüklendi. İlişkiler, 202 işlev gövdesi ve tek PDF doğrulandı. 105 kaynak türü kontrolü UNKNOWN_KIND verdi. Tam kabul için 123 kanıtı gerekiyor. Sıradaki bağımsız planlı iş 116.

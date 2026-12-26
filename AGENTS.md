@@ -359,6 +359,14 @@ Bu talimat [LGS-Ogrenci-takip-](https://github.com/nurikara077/LGS-Ogrenci-takip
 
 - 3 · [115 provası](docs/yedek-115.md) ikinci kez geçti. 111 yabancı anahtarın sonuncusu bellekte doğrulandı ve işlem geri alındı. 230 sonuç ve bağımsız tablo özetleri eşleşti. 115 tam kabulü 123 kanıtını bekliyor. Sıradaki bağımsız görev 116.
 
+## Adım kaydı · 26 Aralık 2026 · 116
+
+- 1 · Staging 8a4f191 doğrulandı. Üç rol için sentetik testler ve yerel Supabase taklitleri seçildi. Sırada kurum, kademe, sınıf ve atama kapsamı var. Uzak kayıt kullanılmayacak.
+
+- 2 · Yerel sentetik API ve kapsam grubunda 95/95, öğrenci ve öğretmen görünüm grubunda 49/49 test geçti. Sırada yönetici şube seçimi ve kademe kontrolleri var.
+
+- 3 · [116](docs/rol-kapsami-116.md) tamamlandı. Yönetici istekleri ve Chrome grubunda 4/4, toplamda 148/148 test geçti. Uzak kayıtlar kullanılmadı. Plan sırasına göre 109 kabulüne dönülecek.
+
 ## İş sırası
 
 [TASKS.md](TASKS.md#plan-112) içindeki altı aşamayı listelenen sırayla izle. 092 ve 109 eski numaralarıyla birer kez sayılır. Ertelenen işi kendiliğinden başlatma. Karşılanmayan bağımlılıkları ilgili satıra yaz. Plan onayı canlı erişimi, SQL uygulaması, silme veya yayın yetkisi vermez.

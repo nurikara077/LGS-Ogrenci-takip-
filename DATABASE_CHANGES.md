@@ -2,6 +2,10 @@
 
 Test ve canlı Supabase projelerini ayrı izle. Her kayıt için tarih, ortam, geçiş adı, ilgili dosya, uygulama sonucu, veri kontrolü ve geri dönüş koşullarını yaz. Hazırlanmış SQL ile uygulanmış işlemi ayır. Gizli değerleri ve satır içeriklerini kaydetme.
 
+## 26 Aralık 2026 · [116 · Sentetik rol kontrolleri](docs/rol-kapsami-116.md)
+
+Yalnız yerel test verileri kullanıldı. Uzak veritabanına bağlanılmadı. SQL değişikliği ve geri alma yok. Veritabanı politikaları bu çalışmada sınanmadı.
+
 ## 26 Aralık 2026 · [115 · Yalıtılmış geri yükleme](docs/yedek-115.md)
 
 PGlite belleğinde 114 şeması kuruldu. 277 kısıttan test_homework_study_subject_fk yedekte NOT VALID idi. Yalnız yerel işlemde doğrulama geçti ve geri alındı. Uzak bağlantı veya kalıcı SQL değişikliği yok.

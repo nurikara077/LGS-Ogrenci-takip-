@@ -7,6 +7,10 @@
 
 İki Vercel projesi aynı depoyu kullanır. Proje adı, dal, tam commit kimliği, dağıtım hedefi ve Supabase projesini birlikte kontrol et. Gizli değerleri yazdırma.
 
+## 26 Aralık 2026 · [116 · Sentetik rol kontrolleri](docs/rol-kapsami-116.md)
+
+Yerel staging 8a4f191 üzerinde sentetik testler geçti. Vercel adresleri kontrol edilmedi. Elle dağıtım veya ayar değişikliği yapılmadı.
+
 ## 26 Aralık 2026 · [115 · Yalıtılmış geri yükleme](docs/yedek-115.md)
 
 114 paketinin yalıtılmış veritabanı provası ve PDF kontrolü geçti. UNKNOWN_KIND nedeniyle tam kabul bekliyor. Yayın kararı alınmadı.

@@ -2,6 +2,10 @@
 
 Yeni kayıtları en üste ekle. Tarihi, görev numarasını, ortamı, kullanıcıya etkisini, doğrulamayı ve varsa bilinen commit bağlantısını yaz. Dağıtımı ayrıca doğruladıysan yayın durumunu kaydet.
 
+## 26 Aralık 2026 · [116 · Sentetik rol kontrolleri](docs/rol-kapsami-116.md)
+
+Üç rolün kurum, kademe, sınıf ve atama kapsamı sentetik verilerle doğrulandı. Yönetici Chrome testi dahil 17 dosyada 148 test geçti. Uygulama kodu ve kayıtlar değişmedi.
+
 ## 26 Aralık 2026 · [115 · Yalıtılmış geri yükleme](docs/yedek-115.md)
 
 İki bellek içi geri yükleme geçti. Paket, satır özetleri, işlev sahipleri, ilişkiler ve PDF sayfası doğrulandı. Eski aktarım türü kabulü açık. Uygulama ve uzak ortamlar değişmedi.

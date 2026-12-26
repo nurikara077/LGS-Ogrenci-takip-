@@ -4,6 +4,8 @@ Son belge incelemesi 26 Aralık 2026. Aşağıdaki durumlar [112 planına](TASKS
 
 ## Öncelikli takip
 
+- **116 tamamlandı** · [116 · Sentetik rol kontrolleri](docs/rol-kapsami-116.md) uygulama düzeyinde geçti. 113’teki şema ve politika farkları için uzak ortam eşdeğerliği sonucu çıkarma.
+
 - **115 ve 123** · [115 · Yalıtılmış geri yükleme](docs/yedek-115.md) ile mevcut PDF ve kayıtlar doğrulandı. 14 kaynak etiketi boş, 13 aktarım için dosya yok. 105 denetimi UNKNOWN_KIND ile duruyor. Bağımsız kanıt olmadan kaynak türü atama. Harici kopya teyidi yok.
 
 - **113 tamamlandı** · [113 incelemesi](docs/ortam-karsilastirma-113.md) ile 44 ortak sütun ve 33 işlev tanımında fark bulundu. 114–116 ve 145 için canlı şemayı esas al. Eski dal temizliğinde test projesinin Production dalını dikkate al.
