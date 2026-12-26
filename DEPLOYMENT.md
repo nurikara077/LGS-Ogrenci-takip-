@@ -7,6 +7,10 @@
 
 İki Vercel projesi aynı depoyu kullanır. Proje adı, dal, tam commit kimliği, dağıtım hedefi ve Supabase projesini birlikte kontrol et. Gizli değerleri yazdırma.
 
+## 26 Aralık 2026 · [122 · Haftalık plan](docs/haftalik-plan-122.md)
+
+Staging 3a1de27 kaynakları yerel testte doğrulandı. Yalnız belgeler güncellendi. Site sürümü ölçülmedi. Canlıya erişilmedi.
+
 ## 26 Aralık 2026 · [121 · Ödev yönetimi](docs/odev-yonetimi-121.md)
 
 İncelenen staging kaynak sürümü 8b00f03. Yalnız belgeler güncellendi. Site sürümü ölçülmedi. Canlıya erişilmedi.

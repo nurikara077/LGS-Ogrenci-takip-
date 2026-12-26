@@ -4,6 +4,8 @@ Son belge incelemesi 26 Aralık 2026. Aşağıdaki durumlar [112 planına](TASKS
 
 ## Öncelikli takip
 
+- [122 · Haftalık plan](docs/haftalik-plan-122.md) açık. Her iki kademede de son 500 ödev dışında kalan geçmiş hafta öğretmende 1, öğrencide 0 ödev gösterdi. Özetler korundu. Haftaya göre sorgu ve sayfalama sonrası yeniden kontrol gerekli.
+
 - **119 tamamlandı** · [119 · Ödev alıcıları](docs/odev-alicilari-119.md) kapsamında iki kademede eski alıcı taşınması görülmedi. 118’deki türler arası tekrar konusu açık kalıyor.
 
 - **118 tamamlandı · Karar bekliyor** · [118 · Ödev türleri ve tekrar engeli](docs/odev-kapsam-118.md) incelemesinde aynı sayfalar bağımsız PAGE_TARGET ve TEST_TARGET ile iki yönde de verilebildi. [120 · Kitap, konu ve test sayıları](docs/odev-sayilari-120.md) ile iki kademede tekrarlandı. 134 sırasında tam eşleşme için uyarı veya engel kararını değerlendir. Belirsiz kayıtları dönüştürme.

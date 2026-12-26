@@ -2,6 +2,10 @@
 
 Yeni kayıtları en üste ekle. Tarihi, görev numarasını, ortamı, kullanıcıya etkisini, doğrulamayı ve varsa bilinen commit bağlantısını yaz. Dağıtımı ayrıca doğruladıysan yayın durumunu kaydet.
 
+## 26 Aralık 2026 · [122 · Haftalık plan](docs/haftalik-plan-122.md)
+
+79 test geçti. İki kademede onay ve geri alma doğrulandı. Eski haftalarda 500 satır sınırının etkisi kaydedildi. Yalnız belgeler değişti.
+
 ## 26 Aralık 2026 · [121 · Ödev yönetimi](docs/odev-yonetimi-121.md)
 
 39 uygulama testi ve yalıtılmış güncel akışlar geçti. İki eski SQL beklentisi ile kapsamsız lise çağrısı raporlandı. Yalnız belgeler değişti.

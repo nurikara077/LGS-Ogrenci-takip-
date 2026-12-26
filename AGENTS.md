@@ -421,6 +421,14 @@ Bu talimat [LGS-Ogrenci-takip-](https://github.com/nurikara077/LGS-Ogrenci-takip
 
 - 3 · [121 · Ödev yönetimi](docs/odev-yonetimi-121.md) tamamlandı. 39 uygulama testi geçti. Lise için portal ve kademe kapsamlı yordam geçti. Kapsamsız çağrının riski kaydedildi. Sırada 122 var.
 
+## Adım kaydı · 26 Aralık 2026 · 122
+
+- 1 · Staging 3a1de27 ve 016, 036, 037, 061 kayıtları kontrol edildi. Sırada iki panelde aynı sentetik haftanın karşılaştırılması var.
+
+- 2 · 79 test geçti. İki haftada kademe başına 16 plan satırı eşleşti. Haftalık 5 ödevin 1 tanesi onaylı. Sırada onay değişimi ve 500 satır sınırı var.
+
+- 3 · [122 · Haftalık plan](docs/haftalik-plan-122.md) açık kaldı. Onay ve geri alma geçti. 510 ödevli örnekte en eski haftada öğretmen 1, öğrenci 0 ödev gördü. Sırada haftalık liste farkını giderip tekrar sınamak var.
+
 ## İş sırası
 
 [TASKS.md](TASKS.md#plan-112) içindeki altı aşamayı listelenen sırayla izle. 092 ve 109 eski numaralarıyla birer kez sayılır. Ertelenen işi kendiliğinden başlatma. Karşılanmayan bağımlılıkları ilgili satıra yaz. Plan onayı canlı erişimi, SQL uygulaması, silme veya yayın yetkisi vermez.

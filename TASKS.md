@@ -7,7 +7,7 @@ Her numara bağımsız takip edilir. Tamamlanan işi işaretle, tarih ve kanıt�
 <a id="plan-112"></a>
 ## 26 Aralık 2026 · 40 görevlik yol haritası
 
-Öncelik yukarıdan aşağıya okunur. 115 için 123 kanıtı bekleniyor. Sırada **122** var. 10 tamamlandı, 1 açık, 1 ertelendi ve 28 planlandı. 092 ve 109 mevcut numaralarıyla bu plana dahildir. 117, 110 ve 111'in birlikte doğrulanmasıdır.
+Öncelik yukarıdan aşağıya okunur. 115 için 123 kanıtı bekleniyor. **122** açık. Sonraki plan maddesi **123**. 10 tamamlandı, 2 açık, 1 ertelendi ve 27 planlandı. 092 ve 109 mevcut numaralarıyla bu plana dahildir. 117, 110 ve 111'in birlikte doğrulanmasıdır.
 
 Her görevde durum, kanıt ve kalan işi aynı satırda güncelle. Tamamlandığında kutuyu işaretle. Açık işte kısmi kanıt vardır. Ertelenen iş yeni kararı bekler. Planlanan iş henüz başlamamıştır. Geçerli eski kanıtı sürümüyle kullan, değişen kapsamı yeniden sına. Her görev için ayrı rapor ver. Bu liste canlı erişim, yazma, silme veya yayın onayı vermez.
 
@@ -28,7 +28,7 @@ Her görevde durum, kanıt ve kalan işi aynı satırda güncelle. Tamamlandığ
 - [x] **119** · **Tamamlandı** · 26 Aralık 2026 · [119 · Ödev alıcıları](docs/odev-alicilari-119.md) iki kademede 16 SQL ve 12 Chrome senaryosuyla doğrulandı.
 - [x] **120** · **Tamamlandı** · 26 Aralık 2026 · [120 · Kitap, konu ve test sayıları](docs/odev-sayilari-120.md) ile konu kilidi ve alıcı başına testler doğrulandı. 118 çakışması 134’e bağlı.
 - [x] **121** · **Tamamlandı** · [121 · Ödev yönetimi](docs/odev-yonetimi-121.md) iki kademede doğrulandı. Kapsamsız eski lise çağrısı ve eski SQL beklentileri raporlandı.
-- [ ] **122** · **Planlandı** · Öğretmen ve öğrenci haftalık planlarını, günlük dağılımı, teslim ve kontrol günlerini, onaylı ilerlemeyi karşılaştır.
+- [ ] **122** · **Açık** · [122 · Haftalık plan](docs/haftalik-plan-122.md) güncel dağılım, teslim, kontrol ve onayda eşleşti. Eski hafta ayrıntıları için 500 satır sınırını giderip yeniden karşılaştır.
 
 ### 3 · Sınav ve akademik takip · 7 görev
 

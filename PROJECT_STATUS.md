@@ -1,5 +1,9 @@
 # Tarhan360 – Proje durumu
 
+## 26 Aralık 2026 · [122 · Haftalık plan](docs/haftalik-plan-122.md)
+
+122 açık. Güncel planlar ve onay ilerlemesi eşleşti. Eski haftada tek ödev öğrenci listesi dışında kalabiliyor. Öncelik 122 farkının çözümü. Sonraki plan maddesi 123.
+
 ## 26 Aralık 2026 · [121 · Ödev yönetimi](docs/odev-yonetimi-121.md)
 
 İki kademede düzenleme, silme, yeniden atama, onay ve geri alma geçti. Kapsamsız eski lise çağrısının riski kayıtlı. Sırada 122 var.
