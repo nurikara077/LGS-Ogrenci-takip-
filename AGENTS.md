@@ -429,6 +429,8 @@ Bu talimat [LGS-Ogrenci-takip-](https://github.com/nurikara077/LGS-Ogrenci-takip
 
 - 3 · [122 · Haftalık plan](docs/haftalik-plan-122.md) açık kaldı. Onay ve geri alma geçti. 510 ödevli örnekte en eski haftada öğretmen 1, öğrenci 0 ödev gördü. Sırada haftalık liste farkını giderip tekrar sınamak var.
 
+- 4 · 122 · [Haftalık sayfa sorguları](supabase/migrations/20261226224500_week_pages.sql) ve [510 ödev testi](tests/sql/teacher-school-access/week-pages.sql) staging’de geçici işlemle doğrulandı. İki kademede 501/501 ve 1/1 kimlik eşleşti. 502/509 onay korundu. Yerel uygulamada 98 test, TypeScript ve iki derleme geçti. Sırada kalıcı SQL geçişi ve uygulama dağıtımı var.
+
 ## İş sırası
 
 [TASKS.md](TASKS.md#plan-112) içindeki altı aşamayı listelenen sırayla izle. 092 ve 109 eski numaralarıyla birer kez sayılır. Ertelenen işi kendiliğinden başlatma. Karşılanmayan bağımlılıkları ilgili satıra yaz. Plan onayı canlı erişimi, SQL uygulaması, silme veya yayın yetkisi vermez.
