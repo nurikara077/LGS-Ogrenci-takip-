@@ -1,8 +1,12 @@
 # Tarhan360 – Proje durumu
 
+## 26 Aralık 2026 · [114 · Canlı yedeği](docs/yedek-114.md)
+
+**114 tamamlandı.** 51 tablo, 5.675 satır ve bir PDF için şifreli yedek doğrulandı. Sırada 115 yalıtılmış geri yükleme var. 105 denetimi UNKNOWN_KIND ile durdu. 109 ve 092 durumları değişmedi.
+
 ## 26 Aralık 2026 · [113 incelemesi](docs/ortam-karsilastirma-113.md)
 
-**113 tamamlandı.** Sırada 114 güncel yedekleme var. Sabit adresler 1e4e631 ve e2d01d1 sürümlerinde doğrulandı. Supabase geçmişleri ve şemalar farklı. 109 davranış kabulü açık. Yedekleme başlatılmadı.
+**113 tamamlandı.** Sabit adresler 1e4e631 ve e2d01d1 sürümlerinde doğrulandı. Supabase geçmişleri ve şemalar farklı. 109 davranış kabulü açık.
 
 ## 26 Aralık 2026 · Görev 112 · Önceki devir
 

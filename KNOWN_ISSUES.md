@@ -4,6 +4,8 @@ Son belge incelemesi 26 Aralık 2026. Aşağıdaki durumlar [112 planına](TASKS
 
 ## Öncelikli takip
 
+- **115 ve 123** · [114 · Canlı yedeği](docs/yedek-114.md) tek mevcut PDF’yi içeriyor. Canlıda 14 etiketsiz aktarımın 13’ü için nesne bulunmuyor. UNKNOWN_KIND nedeniyle 105 tam kabulü bekliyor. Türü tahmin etme. Harici kopya teyidi yok.
+
 - **113 tamamlandı** · [113 incelemesi](docs/ortam-karsilastirma-113.md) ile 44 ortak sütun ve 33 işlev tanımında fark bulundu. 114–116 ve 145 için canlı şemayı esas al. Eski dal temizliğinde test projesinin Production dalını dikkate al.
 - **092 ertelendi** · Tarihsel ZIP ve fark için kurtarma kanıtı bekleniyor. Yeni paketi 114–115 ile ayrı izle. Çoklu PDF doğrulamasında yalnız sentetik testler yeterli olmaz.
 - **109 açık** · [Eksik kabul kanıtları](docs/odev-kapsami-109.md) iki kademede tamamlanacak. Grup silme ve yeniden atamayı 117 ile birlikte doğrula.

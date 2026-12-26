@@ -2,6 +2,10 @@
 
 Yeni kayıtları en üste ekle. Tarihi, görev numarasını, ortamı, kullanıcıya etkisini, doğrulamayı ve varsa bilinen commit bağlantısını yaz. Dağıtımı ayrıca doğruladıysan yayın durumunu kaydet.
 
+## 26 Aralık 2026 · [114 · Canlı yedeği](docs/yedek-114.md)
+
+Canlı uygulama verisi ve tek PDF salt okunur alındı. Diskten doğrulama ve olumsuz anahtar kontrolleri geçti. 14 aktarımın kaynak etiketi boş. Geri yükleme 115 kapsamında. Uygulama kodu ve canlı kayıtlar değişmedi.
+
 ## 26 Aralık 2026 · [113 incelemesi](docs/ortam-karsilastirma-113.md)
 
 113 tamamlandı. Yeni oturumla iki geçiş geçmişi ve şema karşılaştırıldı. Test 1e4e631 ve canlı e2d01d1 READY. 25 Aralık işlevleri mevcut. Kalan farklar kurtarma ve geçiş provasına kaydedildi. Yalnız staging belgeleri değişti.

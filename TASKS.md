@@ -7,7 +7,7 @@ Her numara bağımsız takip edilir. Tamamlanan işi işaretle, tarih ve kanıt�
 <a id="plan-112"></a>
 ## 26 Aralık 2026 · 40 görevlik yol haritası
 
-Öncelik yukarıdan aşağıya okunur. Sıradaki planlı görev **114**. 2 tamamlandı, 1 açık, 1 ertelendi ve 36 planlandı. 092 ve 109 mevcut numaralarıyla bu plana dahildir. 117, 110 ve 111'in birlikte doğrulanmasıdır.
+Öncelik yukarıdan aşağıya okunur. Sıradaki planlı görev **115**. 3 tamamlandı, 1 açık, 1 ertelendi ve 35 planlandı. 092 ve 109 mevcut numaralarıyla bu plana dahildir. 117, 110 ve 111'in birlikte doğrulanmasıdır.
 
 Her görevde durum, kanıt ve kalan işi aynı satırda güncelle. Tamamlandığında kutuyu işaretle. Açık işte kısmi kanıt vardır. Ertelenen iş yeni kararı bekler. Planlanan iş henüz başlamamıştır. Geçerli eski kanıtı sürümüyle kullan, değişen kapsamı yeniden sına. Her görev için ayrı rapor ver. Bu liste canlı erişim, yazma, silme veya yayın onayı vermez.
 
@@ -16,8 +16,8 @@ Her görevde durum, kanıt ve kalan işi aynı satırda güncelle. Tamamlandığ
 - [x] **112** · **Tamamlandı** · 26 Aralık 2026 · [Hafıza ve görev durumu](CHANGELOG.md) uzlaştırıldı. Sadece belgeler değişti.
 - [x] **113** · **Tamamlandı** · 26 Aralık 2026 · [113 incelemesi](docs/ortam-karsilastirma-113.md) ile GitHub, Vercel ve Supabase karşılaştırıldı. Şema farkları 114–116 ve 145 için kaydedildi.
 - [ ] **092** · **Ertelendi** · [066–067 öncesi çevrimdışı paket](docs/cevrimdisi-kontrol-092.md). Ayrı SHA-256 kaydı, temel kopya, fark ve anahtarla kurtarmayı doğrula. Yeni paket eski paketin kanıtı sayılmaz. Yeniden başlatma kararı bekliyor.
-- [ ] **114** · **Planlandı** · Güncel veritabanı ve yüklenen dosyaları aynı veri anına göre yedekle. Envanter, dosya boyutları, özet ve ayrı kurtarma anahtarını doğrula.
-- [ ] **115** · **Planlandı** · 114 paketini yalıtılmış ortamda geri yükle. Tablo sayıları, ilişkiler, özetler, PDF içerikleri ve aktarım bağlantılarını karşılaştır. [105](docs/kurtarma-dogrulama-105.md) kapsamını uygula.
+- [x] **114** · **Tamamlandı** · 26 Aralık 2026 · [114 · Canlı yedeği](docs/yedek-114.md) ile 51 tablo, bir PDF, envanter ve ayrı anahtar doğrulandı. Geçmiş kaynak türleri 115 ve 123 kapsamında.
+- [ ] **115** · **Planlandı** · 114 paketini yalıtılmış ortamda geri yükle. Tablo sayıları, ilişkiler, özetler, PDF içerikleri ve aktarım bağlantılarını karşılaştır. [105](docs/kurtarma-dogrulama-105.md) kapsamını uygula. UNKNOWN_KIND engelini ayrı raporla.
 - [ ] **116** · **Planlandı** · Yönetici, öğretmen ve öğrencinin kurum, kademe, atama ve öğrenci erişimini sentetik hesaplarla doğrula.
 
 ### 2 · Ödev sistemi · 7 görev
@@ -32,7 +32,7 @@ Her görevde durum, kanıt ve kalan işi aynı satırda güncelle. Tamamlandığ
 
 ### 3 · Sınav ve akademik takip · 7 görev
 
-- [ ] **123** · **Planlandı** · [106](docs/aktarim-kaynagi-106.md) kapsamındaki altı eski aktarımın kaynağını bağımsız kanıtla incele. Kanıtı olmayan türleri belirsiz bırak.
+- [ ] **123** · **Planlandı** · [106](docs/aktarim-kaynagi-106.md) kapsamındaki altı test aktarımı ile 114’teki 14 etiketsiz canlı aktarımın kaynağını bağımsız kanıtla incele. Kanıtı olmayan türleri belirsiz bırak.
 - [ ] **124** · **Planlandı** · Excel ve PDF yükleme, ad ve tarih düzeltme, kademe eşleştirme, önizleme ve mükerrer kayıt engelini sına.
 - [ ] **125** · **Planlandı** · LGS soru sınırları, doğru, yanlış, boş, ders, oturum ve toplam netleri ile puanı doğrula.
 - [ ] **126** · **Planlandı** · TYT, AYT ve YDT bölüm sınırlarını, netleri ve beş puan türünün belge doğrulamasını kontrol et.

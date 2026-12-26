@@ -7,6 +7,10 @@
 
 İki Vercel projesi aynı depoyu kullanır. Proje adı, dal, tam commit kimliği, dağıtım hedefi ve Supabase projesini birlikte kontrol et. Gizli değerleri yazdırma.
 
+## 26 Aralık 2026 · [114 · Canlı yedeği](docs/yedek-114.md)
+
+Güncel paket ve ayrı anahtar yerelde doğrulandı. 115 provası bekliyor. Eski aktarım türleri belirsiz. Yayın, dağıtım veya veritabanına yazma yapılmadı.
+
 ## 26 Aralık 2026 · [113 incelemesi](docs/ortam-karsilastirma-113.md)
 
 İki sabit adres doğru sürümde. Test adresi staging önizlemesine bağlı. Test projesinin varsayılan yayın dalı security/staging-supabase-failclosed-20261108. Ayar değişmedi. Kapanış kontrolünde test 1e4e631 ve canlı e2d01d1 READY. Şema farkları nedeniyle geçişleri hedef kopyasında prova et.

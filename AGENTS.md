@@ -341,6 +341,16 @@ Bu talimat [LGS-Ogrenci-takip-](https://github.com/nurikara077/LGS-Ogrenci-takip
 
 - 6 · [113 tamamlandı](docs/ortam-karsilastirma-113.md). İki sabit adres ve geçiş geçmişleri doğrulandı. Şema farkları kaydedildi. Canlı ve veritabanları değişmedi. Sırada 114 yedekleme var. 109 kabulü açık.
 
+## Adım kaydı · 26 Aralık 2026 · 114
+
+- 1 · 6362063 doğrulandı. Canlı envanterinde bir PDF ve 14 etiketsiz aktarım var. Tek nesne bir aktarım yoluyla eşleşiyor. Sırada tutarlı, şifreli yedek ve bağımsız kaynak kontrolü var.
+
+- 2 · Canlı PDF boyutu, ETag ve PDF işaretleri geçti. Şema sorgusu 51 tablo, iki görünüm ve 202 işlev döndürdü. Sırada tek sorguda veri anı, bağımsız özetler ve anahtar denetimi var.
+
+- 3 · 51 tablo, 5.675 satır ve PDF için bağımsız kaynak denetimi geçti. Ayrı anahtarla diskten doğrulandı. Yanlış anahtar ve bozuk kopya reddedildi. 105 denetimi UNKNOWN_KIND ile durdu. Sırada 115 için bu sınırı ve kurtarma adımlarını kaydetmek var.
+
+- 4 · [114 yedekleme](docs/yedek-114.md) tamamlandı. Mevcut dosya ve ayrı anahtar doğrulandı. 105 kaynak türü kabulü bekliyor. Sıradaki 115 yalnız yalıtılmış geri yükleme provasıdır.
+
 ## İş sırası
 
 [TASKS.md](TASKS.md#plan-112) içindeki altı aşamayı listelenen sırayla izle. 092 ve 109 eski numaralarıyla birer kez sayılır. Ertelenen işi kendiliğinden başlatma. Karşılanmayan bağımlılıkları ilgili satıra yaz. Plan onayı canlı erişimi, SQL uygulaması, silme veya yayın yetkisi vermez.
