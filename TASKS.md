@@ -7,7 +7,7 @@ Her numara bağımsız takip edilir. Tamamlanan işi işaretle, tarih ve kanıt�
 <a id="plan-112"></a>
 ## 26 Aralık 2026 · 40 görevlik yol haritası
 
-Öncelik yukarıdan aşağıya okunur. Sıradaki planlı görev **115**. 3 tamamlandı, 1 açık, 1 ertelendi ve 35 planlandı. 092 ve 109 mevcut numaralarıyla bu plana dahildir. 117, 110 ve 111'in birlikte doğrulanmasıdır.
+Öncelik yukarıdan aşağıya okunur. 115 için 123 kanıtı bekleniyor. Sıradaki bağımsız görev **116**. 3 tamamlandı, 2 açık, 1 ertelendi ve 34 planlandı. 092 ve 109 mevcut numaralarıyla bu plana dahildir. 117, 110 ve 111'in birlikte doğrulanmasıdır.
 
 Her görevde durum, kanıt ve kalan işi aynı satırda güncelle. Tamamlandığında kutuyu işaretle. Açık işte kısmi kanıt vardır. Ertelenen iş yeni kararı bekler. Planlanan iş henüz başlamamıştır. Geçerli eski kanıtı sürümüyle kullan, değişen kapsamı yeniden sına. Her görev için ayrı rapor ver. Bu liste canlı erişim, yazma, silme veya yayın onayı vermez.
 
@@ -17,7 +17,7 @@ Her görevde durum, kanıt ve kalan işi aynı satırda güncelle. Tamamlandığ
 - [x] **113** · **Tamamlandı** · 26 Aralık 2026 · [113 incelemesi](docs/ortam-karsilastirma-113.md) ile GitHub, Vercel ve Supabase karşılaştırıldı. Şema farkları 114–116 ve 145 için kaydedildi.
 - [ ] **092** · **Ertelendi** · [066–067 öncesi çevrimdışı paket](docs/cevrimdisi-kontrol-092.md). Ayrı SHA-256 kaydı, temel kopya, fark ve anahtarla kurtarmayı doğrula. Yeni paket eski paketin kanıtı sayılmaz. Yeniden başlatma kararı bekliyor.
 - [x] **114** · **Tamamlandı** · 26 Aralık 2026 · [114 · Canlı yedeği](docs/yedek-114.md) ile 51 tablo, bir PDF, envanter ve ayrı anahtar doğrulandı. Geçmiş kaynak türleri 115 ve 123 kapsamında.
-- [ ] **115** · **Planlandı** · 114 paketini yalıtılmış ortamda geri yükle. Tablo sayıları, ilişkiler, özetler, PDF içerikleri ve aktarım bağlantılarını karşılaştır. [105](docs/kurtarma-dogrulama-105.md) kapsamını uygula. UNKNOWN_KIND engelini ayrı raporla.
+- [ ] **115** · **Açık** · [115 · Yalıtılmış geri yükleme](docs/yedek-115.md) ile tablo, kayıt, ilişki, işlev ve PDF kontrolleri geçti. 123 kanıtıyla [105](docs/kurtarma-dogrulama-105.md) kaynak türü denetimini yeniden sına. UNKNOWN_KIND devam ediyor.
 - [ ] **116** · **Planlandı** · Yönetici, öğretmen ve öğrencinin kurum, kademe, atama ve öğrenci erişimini sentetik hesaplarla doğrula.
 
 ### 2 · Ödev sistemi · 7 görev

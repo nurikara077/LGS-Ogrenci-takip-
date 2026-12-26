@@ -2,6 +2,10 @@
 
 Yeni kayıtları en üste ekle. Tarihi, görev numarasını, ortamı, kullanıcıya etkisini, doğrulamayı ve varsa bilinen commit bağlantısını yaz. Dağıtımı ayrıca doğruladıysan yayın durumunu kaydet.
 
+## 26 Aralık 2026 · [115 · Yalıtılmış geri yükleme](docs/yedek-115.md)
+
+İki bellek içi geri yükleme geçti. Paket, satır özetleri, işlev sahipleri, ilişkiler ve PDF sayfası doğrulandı. Eski aktarım türü kabulü açık. Uygulama ve uzak ortamlar değişmedi.
+
 ## 26 Aralık 2026 · [114 · Canlı yedeği](docs/yedek-114.md)
 
 Canlı uygulama verisi ve tek PDF salt okunur alındı. Diskten doğrulama ve olumsuz anahtar kontrolleri geçti. 14 aktarımın kaynak etiketi boş. Geri yükleme 115 kapsamında. Uygulama kodu ve canlı kayıtlar değişmedi.

@@ -351,6 +351,14 @@ Bu talimat [LGS-Ogrenci-takip-](https://github.com/nurikara077/LGS-Ogrenci-takip
 
 - 4 · [114 yedekleme](docs/yedek-114.md) tamamlandı. Mevcut dosya ve ayrı anahtar doğrulandı. 105 kaynak türü kabulü bekliyor. Sıradaki 115 yalnız yalıtılmış geri yükleme provasıdır.
 
+## Adım kaydı · 26 Aralık 2026 · 115
+
+- 1 · 5792e65 ve 114 paketinin iki SHA-256 özeti doğrulandı. Sırada bellekte veritabanı geri yüklemesi ve PDF sayfa kontrolü var. Canlı hedef kullanılmıyor.
+
+- 2 · Bellekte 51 tablo, 5.675 satır ve 202 işlev gövdesi eşleşti. PDF tek sayfa olarak açıldı. 105 UNKNOWN_KIND sonucu tekrarlandı. Sırada 277 kısıt içinde doğrulama işareti eksik olan tek kısıtın incelenmesi var.
+
+- 3 · [115 provası](docs/yedek-115.md) ikinci kez geçti. 111 yabancı anahtarın sonuncusu bellekte doğrulandı ve işlem geri alındı. 230 sonuç ve bağımsız tablo özetleri eşleşti. 115 tam kabulü 123 kanıtını bekliyor. Sıradaki bağımsız görev 116.
+
 ## İş sırası
 
 [TASKS.md](TASKS.md#plan-112) içindeki altı aşamayı listelenen sırayla izle. 092 ve 109 eski numaralarıyla birer kez sayılır. Ertelenen işi kendiliğinden başlatma. Karşılanmayan bağımlılıkları ilgili satıra yaz. Plan onayı canlı erişimi, SQL uygulaması, silme veya yayın yetkisi vermez.

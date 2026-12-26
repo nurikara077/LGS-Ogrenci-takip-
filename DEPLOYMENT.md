@@ -7,6 +7,10 @@
 
 İki Vercel projesi aynı depoyu kullanır. Proje adı, dal, tam commit kimliği, dağıtım hedefi ve Supabase projesini birlikte kontrol et. Gizli değerleri yazdırma.
 
+## 26 Aralık 2026 · [115 · Yalıtılmış geri yükleme](docs/yedek-115.md)
+
+114 paketinin yalıtılmış veritabanı provası ve PDF kontrolü geçti. UNKNOWN_KIND nedeniyle tam kabul bekliyor. Yayın kararı alınmadı.
+
 ## 26 Aralık 2026 · [114 · Canlı yedeği](docs/yedek-114.md)
 
 Güncel paket ve ayrı anahtar yerelde doğrulandı. 115 provası bekliyor. Eski aktarım türleri belirsiz. Yayın, dağıtım veya veritabanına yazma yapılmadı.

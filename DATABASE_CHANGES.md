@@ -2,6 +2,10 @@
 
 Test ve canlı Supabase projelerini ayrı izle. Her kayıt için tarih, ortam, geçiş adı, ilgili dosya, uygulama sonucu, veri kontrolü ve geri dönüş koşullarını yaz. Hazırlanmış SQL ile uygulanmış işlemi ayır. Gizli değerleri ve satır içeriklerini kaydetme.
 
+## 26 Aralık 2026 · [115 · Yalıtılmış geri yükleme](docs/yedek-115.md)
+
+PGlite belleğinde 114 şeması kuruldu. 277 kısıttan test_homework_study_subject_fk yedekte NOT VALID idi. Yalnız yerel işlemde doğrulama geçti ve geri alındı. Uzak bağlantı veya kalıcı SQL değişikliği yok.
+
 ## 26 Aralık 2026 · [114 · Canlı yedeği](docs/yedek-114.md)
 
 18.08.41 UTC · Canlıda yalnız okuma. SQL geçişi uygulanmadı. 51 tablonun sayı ve özetleri karşılaştırıldı. Storage envanteri ile tek PDF eşleşti. Geri alma gerekmedi.

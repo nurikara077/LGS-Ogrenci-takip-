@@ -1,5 +1,9 @@
 # Tarhan360 – Proje durumu
 
+## 26 Aralık 2026 · [115 · Yalıtılmış geri yükleme](docs/yedek-115.md)
+
+**115 açık.** 114 paketinden 51 tablo ve 5.675 satır geri yüklendi. İlişkiler, 202 işlev gövdesi ve tek PDF doğrulandı. 105 kaynak türü kontrolü UNKNOWN_KIND verdi. Tam kabul için 123 kanıtı gerekiyor. Sıradaki bağımsız planlı iş 116.
+
 ## 26 Aralık 2026 · [114 · Canlı yedeği](docs/yedek-114.md)
 
 **114 tamamlandı.** 51 tablo, 5.675 satır ve bir PDF için şifreli yedek doğrulandı. Sırada 115 yalıtılmış geri yükleme var. 105 denetimi UNKNOWN_KIND ile durdu. 109 ve 092 durumları değişmedi.
