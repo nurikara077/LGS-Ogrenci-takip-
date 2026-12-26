@@ -413,6 +413,14 @@ Bu talimat [LGS-Ogrenci-takip-](https://github.com/nurikara077/LGS-Ogrenci-takip
 
 - 3 · [120](docs/odev-sayilari-120.md) tamamlandı. Farklı geçmişlerde ilk test üç, ikinci test dört alıcıya gitti. Her öğrenci için iki test ve 22 soru doğrulandı. 118 farkı 134 için kaydedildi. Sırada 121 var.
 
+## Adım kaydı · 26 Aralık 2026 · 121
+
+- 1 · Staging 8b00f03 ve 074, 117 kapsamı incelendi. Sırada test şemasının boş kopyasında yönetim ve onay akışları ile eski lise çağrısının karşılaştırması var.
+
+- 2 · İki kademede düzenleme, kısmi silme, yeniden atama ve üç ilerleme durumunda onay ile geri alma geçti. Eski doğrudan lise çağrısı 23503 verdi. Sırada API yönlendirmesi ve uygulama testleri var.
+
+- 3 · [121 · Ödev yönetimi](docs/odev-yonetimi-121.md) tamamlandı. 39 uygulama testi geçti. Lise için portal ve kademe kapsamlı yordam geçti. Kapsamsız çağrının riski kaydedildi. Sırada 122 var.
+
 ## İş sırası
 
 [TASKS.md](TASKS.md#plan-112) içindeki altı aşamayı listelenen sırayla izle. 092 ve 109 eski numaralarıyla birer kez sayılır. Ertelenen işi kendiliğinden başlatma. Karşılanmayan bağımlılıkları ilgili satıra yaz. Plan onayı canlı erişimi, SQL uygulaması, silme veya yayın yetkisi vermez.

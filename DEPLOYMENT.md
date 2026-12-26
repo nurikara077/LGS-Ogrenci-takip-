@@ -7,6 +7,10 @@
 
 İki Vercel projesi aynı depoyu kullanır. Proje adı, dal, tam commit kimliği, dağıtım hedefi ve Supabase projesini birlikte kontrol et. Gizli değerleri yazdırma.
 
+## 26 Aralık 2026 · [121 · Ödev yönetimi](docs/odev-yonetimi-121.md)
+
+İncelenen staging kaynak sürümü 8b00f03. Yalnız belgeler güncellendi. Site sürümü ölçülmedi. Canlıya erişilmedi.
+
 ## 26 Aralık 2026 · [120 · Kitap, konu ve test sayıları](docs/odev-sayilari-120.md)
 
 Staging 1a78625 ile yerel Chrome ve PGlite birlikte doğrulandı. Uzak panel oturumu, elle dağıtım ve ayar değişikliği yok. Canlıya erişilmedi.

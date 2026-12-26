@@ -7,7 +7,7 @@ Her numara bağımsız takip edilir. Tamamlanan işi işaretle, tarih ve kanıt�
 <a id="plan-112"></a>
 ## 26 Aralık 2026 · 40 görevlik yol haritası
 
-Öncelik yukarıdan aşağıya okunur. 115 için 123 kanıtı bekleniyor. Sırada **121** var. 9 tamamlandı, 1 açık, 1 ertelendi ve 29 planlandı. 092 ve 109 mevcut numaralarıyla bu plana dahildir. 117, 110 ve 111'in birlikte doğrulanmasıdır.
+Öncelik yukarıdan aşağıya okunur. 115 için 123 kanıtı bekleniyor. Sırada **122** var. 10 tamamlandı, 1 açık, 1 ertelendi ve 28 planlandı. 092 ve 109 mevcut numaralarıyla bu plana dahildir. 117, 110 ve 111'in birlikte doğrulanmasıdır.
 
 Her görevde durum, kanıt ve kalan işi aynı satırda güncelle. Tamamlandığında kutuyu işaretle. Açık işte kısmi kanıt vardır. Ertelenen iş yeni kararı bekler. Planlanan iş henüz başlamamıştır. Geçerli eski kanıtı sürümüyle kullan, değişen kapsamı yeniden sına. Her görev için ayrı rapor ver. Bu liste canlı erişim, yazma, silme veya yayın onayı vermez.
 
@@ -27,7 +27,7 @@ Her görevde durum, kanıt ve kalan işi aynı satırda güncelle. Tamamlandığ
 - [x] **118** · **Tamamlandı** · 26 Aralık 2026 · [118 · Ödev türleri ve tekrar engeli](docs/odev-kapsam-118.md) iki kademede karşılaştırıldı. Türler arası tekrar olasılığı kaydedildi. Dönüşüm yapılmadı.
 - [x] **119** · **Tamamlandı** · 26 Aralık 2026 · [119 · Ödev alıcıları](docs/odev-alicilari-119.md) iki kademede 16 SQL ve 12 Chrome senaryosuyla doğrulandı.
 - [x] **120** · **Tamamlandı** · 26 Aralık 2026 · [120 · Kitap, konu ve test sayıları](docs/odev-sayilari-120.md) ile konu kilidi ve alıcı başına testler doğrulandı. 118 çakışması 134’e bağlı.
-- [ ] **121** · **Planlandı** · Ödev silme, düzenleme, yeniden atama, doğrudan onay ve onayı geri alma işlemlerinde ilerleme ve kayıtların korunduğunu doğrula. 117’deki eski test_homework_submit çağrısının lise kullanımını ayrıca kontrol et.
+- [x] **121** · **Tamamlandı** · [121 · Ödev yönetimi](docs/odev-yonetimi-121.md) iki kademede doğrulandı. Kapsamsız eski lise çağrısı ve eski SQL beklentileri raporlandı.
 - [ ] **122** · **Planlandı** · Öğretmen ve öğrenci haftalık planlarını, günlük dağılımı, teslim ve kontrol günlerini, onaylı ilerlemeyi karşılaştır.
 
 ### 3 · Sınav ve akademik takip · 7 görev

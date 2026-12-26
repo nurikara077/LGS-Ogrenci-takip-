@@ -2,6 +2,10 @@
 
 Yeni kayıtları en üste ekle. Tarihi, görev numarasını, ortamı, kullanıcıya etkisini, doğrulamayı ve varsa bilinen commit bağlantısını yaz. Dağıtımı ayrıca doğruladıysan yayın durumunu kaydet.
 
+## 26 Aralık 2026 · [121 · Ödev yönetimi](docs/odev-yonetimi-121.md)
+
+39 uygulama testi ve yalıtılmış güncel akışlar geçti. İki eski SQL beklentisi ile kapsamsız lise çağrısı raporlandı. Yalnız belgeler değişti.
+
 ## 26 Aralık 2026 · [120 · Kitap, konu ve test sayıları](docs/odev-sayilari-120.md)
 
 Yerel Chrome formu ve test şemasının bellek kopyası birlikte sınandı. 12 ve 10 soruluk testler doğru alıcılara gitti. Türler arası tekrar iki yönde sürdü. Kod değişmedi.

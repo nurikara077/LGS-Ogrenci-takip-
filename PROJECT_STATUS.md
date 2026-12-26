@@ -1,5 +1,9 @@
 # Tarhan360 – Proje durumu
 
+## 26 Aralık 2026 · [121 · Ödev yönetimi](docs/odev-yonetimi-121.md)
+
+İki kademede düzenleme, silme, yeniden atama, onay ve geri alma geçti. Kapsamsız eski lise çağrısının riski kayıtlı. Sırada 122 var.
+
 ## 26 Aralık 2026 · [120 · Kitap, konu ve test sayıları](docs/odev-sayilari-120.md)
 
 **120 tamamlandı.** İki kademede sayılar, eksik alıcılar ve konu kilidi doğrulandı. 118 çakışması sürüyor. Sırada 121 ödev işlemleri ve ilerleme koruması var. 115 için 123 kanıtı bekleniyor.
