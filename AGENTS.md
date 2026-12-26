@@ -377,6 +377,16 @@ Bu talimat [LGS-Ogrenci-takip-](https://github.com/nurikara077/LGS-Ogrenci-takip
 
 - 4 · [109 tamamlandı](docs/odev-kapsami-109.md). Doğru grup tarihi ve doğrulanmış üyelikle katılım öncesi kayıtlar iki kademede hariç tutuldu. İki atama işlevinin rol izinleri doğrulandı. 117 sırada. Canlı ve mevcut kayıtlar değişmedi.
 
+## Adım kaydı · 26 Aralık 2026 · 117
+
+- 1 · Staging 02e7772 ve 110–111 testleri incelendi. Sırada boş test şemasında iki kademe için karma sınıf, eski grup, onay ve yeniden atama karşılaştırması var.
+
+- 2 · 111 özgün ortaokul senaryoları geçti. Lise uyarlamasında eski test_homework_submit çalışma kaydı 23503 ile durdu. Üyeliği sabit eski gruplar iki kademede geçti. Değişen üyelikte lisede kilit doğrulandı. Sırada panelin güncel TEST isteği ve yeniden atama var.
+
+- 3 · Panelin TEST girdisiyle karma sınıf senaryoları iki kademede geçti. Eski konu ödevlerinde dört silme ve yeniden atama karşılaştırması geçti. Sırada yeni test grubunda üyelik değişimi sonrası eski onayın kontrolü var.
+
+- 4 · [117](docs/odev-silme-117.md) tamamlandı. Üyelik değişen yeni test ödevinde iki kademede de eski onay reddedildi ve satırlar korundu. Eski gruptaki ortaokul istisnası kaydedildi. Sırada 118 var.
+
 ## İş sırası
 
 [TASKS.md](TASKS.md#plan-112) içindeki altı aşamayı listelenen sırayla izle. 092 ve 109 eski numaralarıyla birer kez sayılır. Ertelenen işi kendiliğinden başlatma. Karşılanmayan bağımlılıkları ilgili satıra yaz. Plan onayı canlı erişimi, SQL uygulaması, silme veya yayın yetkisi vermez.

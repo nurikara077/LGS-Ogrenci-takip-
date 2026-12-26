@@ -2,6 +2,10 @@
 
 Yeni kayıtları en üste ekle. Tarihi, görev numarasını, ortamı, kullanıcıya etkisini, doğrulamayı ve varsa bilinen commit bağlantısını yaz. Dağıtımı ayrıca doğruladıysan yayın durumunu kaydet.
 
+## 26 Aralık 2026 · [117 · Silme ve yeniden atama](docs/odev-silme-117.md)
+
+Güncel test ödevlerinde iki kademede yalnız başlanmamış kayıtlar silindi ve aynı öğrenciler yeniden aldı. Üyelik değişimindeki eski konu istisnası ile eski test yordamındaki lise hatası ayrı kaydedildi. Kod ve veriler değişmedi.
+
 ## 26 Aralık 2026 · [109 · Ödev verme son kabulü](docs/odev-kapsami-109.md)
 
 İki kademede sentetik SQL ve dört Chrome senaryosu geçti. Altı dosyada 62/62 test başarılı. Üyeliği değişen eski grupta lise silme kilidi 117 için kaydedildi. Uygulama kodu ve kayıtlar değişmedi.

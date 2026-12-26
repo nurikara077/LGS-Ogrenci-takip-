@@ -7,7 +7,7 @@ Her numara bağımsız takip edilir. Tamamlanan işi işaretle, tarih ve kanıt�
 <a id="plan-112"></a>
 ## 26 Aralık 2026 · 40 görevlik yol haritası
 
-Öncelik yukarıdan aşağıya okunur. 115 için 123 kanıtı bekleniyor. Sırada **117** kabulü var. 5 tamamlandı, 1 açık, 1 ertelendi ve 33 planlandı. 092 ve 109 mevcut numaralarıyla bu plana dahildir. 117, 110 ve 111'in birlikte doğrulanmasıdır.
+Öncelik yukarıdan aşağıya okunur. 115 için 123 kanıtı bekleniyor. Sırada **118** var. 6 tamamlandı, 1 açık, 1 ertelendi ve 32 planlandı. 092 ve 109 mevcut numaralarıyla bu plana dahildir. 117, 110 ve 111'in birlikte doğrulanmasıdır.
 
 Her görevde durum, kanıt ve kalan işi aynı satırda güncelle. Tamamlandığında kutuyu işaretle. Açık işte kısmi kanıt vardır. Ertelenen iş yeni kararı bekler. Planlanan iş henüz başlamamıştır. Geçerli eski kanıtı sürümüyle kullan, değişen kapsamı yeniden sına. Her görev için ayrı rapor ver. Bu liste canlı erişim, yazma, silme veya yayın onayı vermez.
 
@@ -23,11 +23,11 @@ Her görevde durum, kanıt ve kalan işi aynı satırda güncelle. Tamamlandığ
 ### 2 · Ödev sistemi · 7 görev
 
 - [x] **109** · **Tamamlandı** · 26 Aralık 2026 · [109 · Ödev verme son kabulü](docs/odev-kapsami-109.md) iki kademe SQL, dört Chrome senaryosu ve 62/62 test ile geçti.
-- [ ] **117** · **Planlandı** · 110 ve 111’i birlikte doğrula. Üyeliği değişmiş eski konu gruplarında ortaokul istisnasını ve lise kilidini ayrı kaydet. Karma sınıfta yalnız başlanmamış ödevler silinebilmeli. Eski onay reddedilmeli, yalnız etkilenenler yeniden alıcı olmalı.
+- [x] **117** · **Tamamlandı** · 26 Aralık 2026 · [117 · Silme ve yeniden atama](docs/odev-silme-117.md) iki kademede güncel portal yolu için geçti. Eski grup istisnası ve lise test yordamı farkı kaydedildi.
 - [ ] **118** · **Planlandı** · Eski konu, sayfa ve yeni test ödevlerinin kapsamını karşılaştır. Belirsiz eşleşmeleri otomatik dönüştürme.
 - [ ] **119** · **Planlandı** · Tüm sınıf, sınıftan seçim ve bireysel öğrenci yollarında alıcıları, sınıfsız öğrenciyi ve seçim değişimini doğrula.
 - [ ] **120** · **Planlandı** · Kitap, konu, test ve soru sayılarını kontrol et. Yalnız verilmemiş testler seçilebilmeli. Tam kapsamda konu kapanmalı.
-- [ ] **121** · **Planlandı** · Ödev silme, düzenleme, yeniden atama, doğrudan onay ve onayı geri alma işlemlerinde ilerleme ve kayıtların korunduğunu doğrula.
+- [ ] **121** · **Planlandı** · Ödev silme, düzenleme, yeniden atama, doğrudan onay ve onayı geri alma işlemlerinde ilerleme ve kayıtların korunduğunu doğrula. 117’deki eski test_homework_submit çağrısının lise kullanımını ayrıca kontrol et.
 - [ ] **122** · **Planlandı** · Öğretmen ve öğrenci haftalık planlarını, günlük dağılımı, teslim ve kontrol günlerini, onaylı ilerlemeyi karşılaştır.
 
 ### 3 · Sınav ve akademik takip · 7 görev
