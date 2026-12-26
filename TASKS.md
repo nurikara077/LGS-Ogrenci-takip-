@@ -161,7 +161,7 @@ Aşağıdaki maddeler mevcut işlevlerde eksik kontrolü içindir. Önce geçerl
 - [x] **081** · [Kitap ve yayınevi araması, ders filtresi](docs/ogrenci-kaynak-arama-081.md). 24 Aralık 2026 · Staging 229868a, iki kademe doğrulandı.
 
 - [x] **082** · [Haftalık ve genel ilerleme](docs/ogrenci-ilerleme-082.md). 24 Aralık 2026 · Staging c104d80, iki kademe doğrulandı.
-- [x] **083** · [Öğrenci kartlarının görsel kontrolü](docs/ogrenci-kartlari-083.md). 24 Aralık 2026 · Dokuz görünüm incelendi. Uygulama değişmedi.
+- [x] **083** · [Öğrenci kartlarının görsel kontrolü](docs/ogrenci-kartlari-083.md). 24 Aralık 2026 · Dokuz görünüm incelendi. 26 Aralık 2026 · Sabit test adresi 42b48fc ve Cline üç boyutta karşılaştırıldı. Yedi önizleme doğrulandı. Uygulama değişmedi.
 - [x] **084** · 24 Aralık 2026 · [Önizleme arşivi ve Excel kararı](docs/arsiv-excel-084.md). Yedi dosya doğrulandı. Sabit test girdileri korundu.
 - [x] **085** · 24 Aralık 2026 · [Kod ve paket temizliği](docs/temizlik-085.md). adf25d0 testte doğrulandı. İki sunucu dosyası korundu.
 - [x] **086** · 24 Aralık 2026 · [Kabul incelemesi](docs/son-kabul-086.md) tamamlandı. Yayın kabulü 058 altında açık.

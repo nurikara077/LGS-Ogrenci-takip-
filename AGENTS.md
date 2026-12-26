@@ -299,6 +299,18 @@ Bu talimat [LGS-Ogrenci-takip-](https://github.com/nurikara077/LGS-Ogrenci-takip
 
 - 4 · [Özel öğrenci ödevlerinde silme kilidi](docs/odev-kapsami-109.md) staging’de doğrulandı. Başlanan ve tamamlanan ödevler için güncel ve eski onaylarla yapılan dört silme isteği reddedildi. Ödev, çalışma ve ilerleme kayıtları değişmedi. Test geri alındı. Silme kuralları değişirse iki durumu da yeniden sına.
 
+## Adım kaydı · 24 Aralık 2026 · 058 / 083
+
+- 1 · Staging 5bf3138 ve Cline 392f20d uzak uçları doğrulandı. Yedi önizleme yerel inceleme için ayrıldı. Sırada üç boyutta ölçüm var.
+
+## Adım kaydı · 26 Aralık 2026 · 083 / karşılaştırma
+
+- 1 · Staging 42b48fc ile 24 Aralık tarihli yerel not birleştirildi. 083 ve 084 raporları mevcut. Arşiv ile Cline 392f20d üç genişlikte aynı kart ölçülerini verdi. Sırada sabit test adresi var.
+
+- 2 · Test adresi 42b48fc dağıtımıyla eşleşti. İki kademede altı Chrome görünümü ve üç Cline görünümü karşılaştırıldı. Yedi dosya 084 listesiyle eşleşti. Sırada rapor ve belge kontrolü var.
+
+- 3 · [083 · Öğrenci kartları](docs/ogrenci-kartlari-083.md) ek karşılaştırması tamamlandı. Görseller yerelde tutuldu. Uygulama değişmedi. Sonraki işler için güncel TASKS.md esas alınır.
+
 ## İş sırası
 
 1. **Canlıya geçiş sonrası kontroller** — Yönetici, öğretmen ve öğrenci girişi, kademe geçişi, kayıtların görünümü, iki kademeye yetkili yönetici ve sınıfsız öğrenciler.

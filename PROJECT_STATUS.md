@@ -1,5 +1,7 @@
 # Tarhan360 – Proje durumu
 
+**26 Aralık 2026 · [083 · Öğrenci kartları](docs/ogrenci-kartlari-083.md)** · Ek kontrol tamamlandı. Staging 42b48fc ile Cline karşılaştırıldı. Mevcut düzen korundu. Bu kontrol diğer görevlerin durumunu değiştirmedi.
+
 **25 Aralık 2026 · [111 · Özel öğrenci ödevlerinde silme kilidi](docs/odev-kapsami-109.md) staging’de doğrulandı.** Öğrenci ödeve başladığında veya ödevi tamamladığında sunucu silme işlemini engelledi. Önceden alınmış onay da geçersiz kaldı. Çalışma ve test ilerleme kayıtları korundu.
 
 **25 Aralık 2026 · 111 · Kısmi toplu silme canlıda.** Başlanan ve tamamlanan sınıf konu ödevleri korunur. Silme sonrası yalnızca ödevi silinenler yeniden alıcı olur. [Üç staging senaryosu](tests/sql/teacher-school-access/partial-class-homework-delete.sql) geçti. [PR #107](https://github.com/nurikara077/LGS-Ogrenci-takip-/pull/107) dört kontrolden geçti ve main e2d01d1 ile yayımlandı. Canlıda üç SQL işlevi doğrulandı. On grubun kapsamı korundu. Uygulama ve veritabanı sağlık kontrolleri geçti. Canlıda gerçek ödev silinmedi.

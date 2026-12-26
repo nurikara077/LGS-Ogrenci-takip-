@@ -2,6 +2,10 @@
 
 Yeni kayıtları en üste ekle. Tarihi, görev numarasını, ortamı, kullanıcıya etkisini, doğrulamayı ve varsa bilinen commit bağlantısını yaz. Dağıtımı ayrıca doğruladıysan yayın durumunu kaydet.
 
+## 26 Aralık 2026 · [083 · Öğrenci kartları](docs/ogrenci-kartlari-083.md)
+
+İki kademede altı Chrome görünümü ve üç Cline görünümü karşılaştırıldı. 084 arşivindeki yedi dosyanın sağlama değerleri doğrulandı. Tablet ve masaüstünde dört kart ilk ekrana sığdı. Telefonda dikey kaydırma gerekiyor. Yalnız belgeler güncellendi.
+
 ## 25 Aralık 2026 · [109](docs/odev-kapsami-109.md) · Ödev verme ve yönetim
 
 Sınıf içinden öğrenci seçimi, eksik test hesabı ve eski konu ödevlerinin kontrolü eklendi. Kayıttan sonra form açık kalır. Sınıf atamaları gruplandı, silme korumaları korundu. [Staging kaydı](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/b1a2e71). Yerel kopyada 91 test ve TypeScript geçti. SQL ve tarayıcı kabulü bekliyor. Canlıya aktarılmadı.
