@@ -7,6 +7,10 @@
 
 İki Vercel projesi aynı depoyu kullanır. Proje adı, dal, tam commit kimliği, dağıtım hedefi ve Supabase projesini birlikte kontrol et. Gizli değerleri yazdırma.
 
+## 27 Aralık 2026 · [135 · Bildirim ve duyuru kontrolleri](docs/bildirimler-135.md)
+
+Sabit test adresi staging 6f0c61f READY. SQL staging üzerinde, Chromium kontrolleri yerel sentetik yanıtlarla çalıştı. Yalnızca test ve belgeler değişti. Canlıya erişilmedi.
+
 ## 27 Aralık 2026 · [134-A · Test sayaçları](docs/test-sayaclari-134-a.md)
 
 Staging Supabase üzerinde 20261227103317 uygulandı ve iki kademede doğrulandı. Sabit test adresinde c106f97 READY doğrulandı. [c106f97](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/c106f97d30806756ebe1988685e53e110f2bfbff) SQL ve test içerir. Ön yüz, canlı ve dağıtım ayarları değişmedi.

@@ -2,6 +2,10 @@
 
 Yeni kayıtları en üste ekle. Tarihi, görev numarasını, ortamı, kullanıcıya etkisini, doğrulamayı ve varsa bilinen commit bağlantısını yaz. Dağıtımı ayrıca doğruladıysan yayın durumunu kaydet.
 
+## 27 Aralık 2026 · [135 · Bildirim ve duyuru kontrolleri](docs/bildirimler-135.md)
+
+Staging bildirim testi iki öğrenci, pasif alıcı, değişmiş hedef kitle, yönetici okuması, gecikme ve teslim senaryolarıyla genişletildi. 13 otomatik test ve geri alınan SQL kontrolleri geçti. Uygulama değişmedi.
+
 ## 27 Aralık 2026 · [134-A · Test sayaçları](docs/test-sayaclari-134-a.md)
 
 [c106f97](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/c106f97d30806756ebe1988685e53e110f2bfbff) ile staging öğretmen kitap sayacına bağımsız çözümler eklendi. İki kademede dört durum ve ikinci öğrenci ayrımı geçti. 83 hedefli test başarılı. [134 incelemesi](docs/kaynak-takibi-134.md) sırasında bulunan fark kapandı.

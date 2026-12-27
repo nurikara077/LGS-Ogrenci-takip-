@@ -1,5 +1,9 @@
 # Tarhan360 – Proje durumu
 
+## 27 Aralık 2026 · [135 · Bildirim ve duyuru kontrolleri](docs/bildirimler-135.md)
+
+135 iki kademede tamamlandı. Üç rol, hedef kitle ve okunma ayrımı geçti. 115 açık. Sırada 136 var.
+
 ## 27 Aralık 2026 · [134-A · Test sayaçları](docs/test-sayaclari-134-a.md)
 
 134 ve 134-A staging kabulü tamamlandı. Her iki kademede bağımsız ve ödev çözümleri tek sayılıyor. 115 açık. Sırada 135 var.
