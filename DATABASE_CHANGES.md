@@ -2,6 +2,10 @@
 
 Test ve canlı Supabase projelerini ayrı izle. Her kayıt için tarih, ortam, geçiş adı, ilgili dosya, uygulama sonucu, veri kontrolü ve geri dönüş koşullarını yaz. Hazırlanmış SQL ile uygulanmış işlemi ayır. Gizli değerleri ve satır içeriklerini kaydetme.
 
+## 27 Aralık 2026 · [143 · Otomatik test ve derlemeler](docs/testler-143.md)
+
+Yalnızca geçici PGlite ve PostgreSQL 17.12 üzerinde sentetik SQL denemeleri yapıldı. Altı portal testi ile onarım karşılaştırması başarısız. İki geçiş tanım farkında durdu. Uzak SQL veya kayıt değişikliği yok.
+
 ## 27 Aralık 2026 · [141 · Temizlik adaylarının tekrar kontrolü](docs/temizlik-141.md)
 
 01_sessions.sql ve 202612010001_auth_sessions.sql aynı Git içeriğine sahip. İki yol da korundu. SQL çalıştırılmadı, veritabanlarına erişilmedi.

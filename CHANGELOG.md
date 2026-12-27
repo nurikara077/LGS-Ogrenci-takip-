@@ -2,6 +2,10 @@
 
 Yeni kayıtları en üste ekle. Tarihi, görev numarasını, ortamı, kullanıcıya etkisini, doğrulamayı ve varsa bilinen commit bağlantısını yaz. Dağıtımı ayrıca doğruladıysan yayın durumunu kaydet.
 
+## 27 Aralık 2026 · [143 · Otomatik test ve derlemeler](docs/testler-143.md)
+
+Staging 0a1562d üzerinde 1.938 Vitest, 24 Playwright ve 25 biçim testi geçti. TypeScript ve iki sağlayıcının derlemeleri geçti. Yedi SQL dosyası başarısız, iki geçiş provası açık.
+
 ## 27 Aralık 2026 · [141 · Temizlik adaylarının tekrar kontrolü](docs/temizlik-141.md)
 
 793 dosyada içerik eşleşmesi ve 482 modülde kullanım tarandı. Standart TypeScript geçti. Ek denetim 90 tanı verdi. Hiçbir şey silinmedi.
