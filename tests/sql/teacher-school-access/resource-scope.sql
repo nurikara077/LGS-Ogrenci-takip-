@@ -74,6 +74,42 @@ BEGIN
       OR jsonb_array_length(j->'students'->0->'pageColors') IS DISTINCT FROM 6 THEN
      RAISE EXCEPTION 'Page colors or student isolation failed';
    END IF;
+   -- 134-A. Compare the same published test in both readers before narrowing the assignment.
+   target:=jsonb_build_object('recipientType','CLASS','recipientId',c,'teacherId',t,'subjectId',s);
+   -- Each case starts clean: neither, independent, assigned, both.
+   FOR step IN 0..3 LOOP
+    BEGIN
+     IF step IN (1,3) THEN
+       PERFORM public.education_student_portal_write(o,o||'-u1'||k,l,jsonb_build_object(
+         'requestId',gen_random_uuid(),'operation','STUDY','resourceId',b,'questions',11,'minutes',8,
+         'entry',jsonb_build_object('taskTestId',r,'expectedRevision',1,'correct',9,'incorrect',2,'blank',1)));
+     END IF;
+     IF step IN (2,3) THEN
+       PERFORM public.education_teacher_assignment_create(o,a,l,jsonb_build_object(
+         'target',target,'studentIds',jsonb_build_array(o||'-p1'||k),'selectionMode','SELECTED',
+         'requestId',gen_random_uuid(),'resourceId',b,'taskType','TEST_TARGET','title','Test work',
+         'taskDate',current_date,'dueDate',current_date+1,'controlDate',current_date+2,
+         'testSelections',jsonb_build_array(jsonb_build_object('resourceTestId',r,'expectedRevision',1))));
+       SELECT x.task_id,x.id INTO STRICT test_id,test_item FROM public.task_tests x
+       WHERE x.organization_id=o AND x.education_level=l AND x.student_id=o||'-p1'||k AND x.resource_test_id=r;
+       PERFORM public.education_student_portal_write(o,o||'-u1'||k,l,jsonb_build_object(
+         'requestId',gen_random_uuid(),'operation','TEST','taskId',test_id,'questions',0,'minutes',10,
+         'entry',jsonb_build_object('taskTestId',test_item,'expectedRevision',0,'correct',10,'incorrect',2,'blank',0)));
+     END IF;
+     j:=public.education_teacher_resource_preview(o,a,l,b);
+     FOR pupil IN 1..2 LOOP
+       p:=public.education_student_book_search(o,o||'-u'||pupil||k,l,'',NULL,0);
+       IF j->>'testCount' IS DISTINCT FROM '1'
+         OR j->'students'->(pupil-1)->>'id' IS DISTINCT FROM o||'-p'||pupil||k
+         OR j->'students'->(pupil-1)->>'completedTests' IS DISTINCT FROM (CASE WHEN pupil=1 AND step>0 THEN '1' ELSE '0' END)
+         OR p#>>'{resources,0,tests,0,id}' IS DISTINCT FROM r::text
+         OR (p#>>'{resources,0,tests,0,completed}')::boolean IS DISTINCT FROM (pupil=1 AND step>0)
+       THEN RAISE EXCEPTION 'Test counter mismatch level %, step %, pupil %',l,step,pupil; END IF;
+     END LOOP;
+     RAISE EXCEPTION USING ERRCODE='ZX134',MESSAGE='Rollback counter case';
+    EXCEPTION WHEN SQLSTATE 'ZX134' THEN NULL;
+    END;
+   END LOOP;
    UPDATE public.class_resource_assignments SET is_active=false WHERE id=o||'-cra'||k;
    j:=public.education_teacher_resource_preview(o,a,l,b);
    IF j->>'studentCount'<>'1' OR j->>'classCount'<>'0' OR j->'students'->0->>'source'<>'STUDENT' OR j->'students'->0->>'startPage'<>'3' THEN RAISE EXCEPTION 'Individual scope %',j; END IF;
