@@ -7,6 +7,10 @@
 
 İki Vercel projesi aynı depoyu kullanır. Proje adı, dal, tam commit kimliği, dağıtım hedefi ve Supabase projesini birlikte kontrol et. Gizli değerleri yazdırma.
 
+## 27 Aralık 2026 · [146 · Yayın hazırlığı](docs/yayin-hazirligi-146.md)
+
+1f35143 staging READY. 113 canlı dağıtım kaydı tarihsel. Yayın hazırlığı tamamlanmadı. Canlı ve main kapsam dışı.
+
 ## 27 Aralık 2026 · [144 · İki kademede panel kabulü](docs/paneller-144.md)
 
 Sabit test adresinde 41d18a9 ve 59f7e60 READY doğrulandı. 144 yalnızca belge güncellemesi. Canlıya erişilmedi.

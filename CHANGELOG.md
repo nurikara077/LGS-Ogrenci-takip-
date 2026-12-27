@@ -2,6 +2,10 @@
 
 Yeni kayıtları en üste ekle. Tarihi, görev numarasını, ortamı, kullanıcıya etkisini, doğrulamayı ve varsa bilinen commit bağlantısını yaz. Dağıtımı ayrıca doğruladıysan yayın durumunu kaydet.
 
+## 27 Aralık 2026 · [146 · Yayın hazırlığı](docs/yayin-hazirligi-146.md)
+
+145 çalıştırılmadı. 146 için iki şifreli dosyanın SHA-256 değerleri ve 115, 123, 143-A, 144 kanıtları incelendi. Uygulama ve veriler değişmedi.
+
 ## 27 Aralık 2026 · [144 · İki kademede panel kabulü](docs/paneller-144.md)
 
 Üç panelin iki kademede girişten çıkışa akışları yerel derlemede geçti. Uzak hesapla bütünleşik test yapılmadı. Uygulama değişmedi.

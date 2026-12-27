@@ -1,5 +1,9 @@
 # Tarhan360 – Proje durumu
 
+## 27 Aralık 2026 · [146 · Yayın hazırlığı](docs/yayin-hazirligi-146.md)
+
+145 kullanıcı talebiyle ertelendi. 146 açık. Yayın öncesi yedek güncelliği ve geri dönüş kabulü bekleniyor. 147 başlatılmadı.
+
 ## 27 Aralık 2026 · [144 · İki kademede panel kabulü](docs/paneller-144.md)
 
 144 katman bazında tamamlandı. Altı sentetik panel akışı, on tarayıcı testi ve 31 SQL dosyası geçti. 115 açık. Sırada 145 var.

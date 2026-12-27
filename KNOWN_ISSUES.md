@@ -4,6 +4,8 @@ Son belge incelemesi 27 Aralık 2026. Aşağıdaki durumlar [112 planına](TASKS
 
 ## Öncelikli takip
 
+- [146 · Yayın hazırlığı](docs/yayin-hazirligi-146.md) açık. 114 güncelliği ve 115 standart kurtarma kabulü kanıtlanmadı. 145 ertelendi. 147 bekliyor.
+
 - [144 · İki kademede panel kabulü](docs/paneller-144.md) · Altı akışta kritik hata görülmedi. 138 çoklu profil bildirim yetkisi ile 111 geçmiş farkı açık. Sentetik oturumlar uzak API kabulü sağlamaz.
 
 - [143-A · SQL testleri ve geçişler](docs/sql-143-a.md) · 143 yerel hataları kapandı. Staging işlevleri eşleşiyor ancak 111 geçmiş satırı yok. Geçişi körlemesine tekrarlama.
