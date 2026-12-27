@@ -615,6 +615,12 @@ Bu talimat [LGS-Ogrenci-takip-](https://github.com/nurikara077/LGS-Ogrenci-takip
 
 - 3 · [140 · Eski dallar](docs/eski-dallar-140.md) tamamlandı. 084 kararı korundu. Dal ve PR silinmedi. Sırada 141 var.
 
+## Adım kaydı · 27 Aralık 2026 · 141
+
+- 1 · Staging e950a70 ve 085 kapsamı doğrulandı. 482 kod dosyası tarandı.
+- 2 · İki sunucu modülü, yedi test bağımlılığı ve iki önizleme modülü ayrıldı. Standart TypeScript geçti. Ek denetimde 90 tanı var.
+- 3 · [141 · Kullanılmayan kod ve bağımlılıklar](docs/temizlik-141.md) tamamlandı. Silme ve canlı erişimi yok. Sırada 142 var.
+
 ## İş sırası
 
 [TASKS.md](TASKS.md#plan-112) içindeki altı aşamayı listelenen sırayla izle. 092 ve 109 eski numaralarıyla birer kez sayılır. Ertelenen işi kendiliğinden başlatma. Karşılanmayan bağımlılıkları ilgili satıra yaz. Plan onayı canlı erişimi, SQL uygulaması, silme veya yayın yetkisi vermez.

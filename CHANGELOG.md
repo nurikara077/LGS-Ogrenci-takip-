@@ -2,6 +2,10 @@
 
 Yeni kayıtları en üste ekle. Tarihi, görev numarasını, ortamı, kullanıcıya etkisini, doğrulamayı ve varsa bilinen commit bağlantısını yaz. Dağıtımı ayrıca doğruladıysan yayın durumunu kaydet.
 
+## 27 Aralık 2026 · [141 · Kullanılmayan kod ve bağımlılıklar](docs/temizlik-141.md)
+
+Staging e950a70 üzerinde 482 JS/TS dosyası ve 25 bağımlılık incelendi. Standart TypeScript ve npm ls geçti. Ek denetimde 90 tanı kaldı. Kullanıcı akışları değişmedi.
+
 ## 27 Aralık 2026 · [140 · Eski dallar](docs/eski-dallar-140.md)
 
 47 eski dal karşılaştırıldı. 32 birleşmiş PR kaynağı ve iki eşdeğer yama belirlendi. Silme veya PR değişikliği yapılmadı.

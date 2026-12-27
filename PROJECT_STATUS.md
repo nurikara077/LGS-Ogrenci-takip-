@@ -1,5 +1,9 @@
 # Tarhan360 – Proje durumu
 
+## 27 Aralık 2026 · [141 · Kullanılmayan kod ve bağımlılıklar](docs/temizlik-141.md)
+
+141 tamamlandı. 30/40 görev tamamlandı (%75). 115 açık, 084 arşiv doğrulaması bekliyor. Sırada 142 var.
+
 ## 27 Aralık 2026 · [140 · Eski dallar](docs/eski-dallar-140.md)
 
 140 tamamlandı. 47 dal incelendi. 084 için bağımsız arşiv doğrulanmadı. 115 açık. Sırada 141 var.

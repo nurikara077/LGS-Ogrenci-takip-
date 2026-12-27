@@ -7,7 +7,7 @@ Her numara bağımsız takip edilir. Tamamlanan işi işaretle, tarih ve kanıt�
 <a id="plan-112"></a>
 ## 26 Aralık 2026 · 40 görevlik yol haritası
 
-Öncelik yukarıdan aşağıya okunur. 115 için bağımsız kaynak envanteri bekleniyor. Sırada **141** var. 29 tamamlandı, 1 açık, 1 ertelendi ve 9 planlandı. 092 ve 109 mevcut numaralarıyla bu plana dahildir. 117, 110 ve 111'in birlikte doğrulanmasıdır.
+Öncelik yukarıdan aşağıya okunur. 115 için bağımsız kaynak envanteri bekleniyor. Sırada **142** var. 30 tamamlandı, 1 açık, 1 ertelendi ve 8 planlandı. 092 ve 109 mevcut numaralarıyla bu plana dahildir. 117, 110 ve 111'in birlikte doğrulanmasıdır.
 
 Her görevde durum, kanıt ve kalan işi aynı satırda güncelle. Tamamlandığında kutuyu işaretle. Açık işte kısmi kanıt vardır. Ertelenen iş yeni kararı bekler. Planlanan iş henüz başlamamıştır. Geçerli eski kanıtı sürümüyle kullan, değişen kapsamı yeniden sına. Her görev için ayrı rapor ver. Bu liste canlı erişim, yazma, silme veya yayın onayı vermez.
 
@@ -56,7 +56,7 @@ Her görevde durum, kanıt ve kalan işi aynı satırda güncelle. Tamamlandığ
 - [x] **138** · **Tamamlandı** · 27 Aralık 2026 · [138 · Panel açılışları ve sorgular](docs/performans-138.md) ile 025 ve 046 karşılaştırıldı. 18 açılışta gereksiz tekrar saptanmadı.
 - [x] **139** · **Tamamlandı** · 27 Aralık 2026 · [139 · Paket boyutları ve derleme uyarıları](docs/paketler-139.md) incelendi. Açılış yükü ve öncelikli iyileştirmeler ölçüldü. [139-A · Sekiz ekranın geç yüklenmesi](docs/paketler-139-a.md) staging’de tamamlandı (%17,6 azalma).
 - [x] **140** · **Tamamlandı** · 27 Aralık 2026 · [140 · Eski dallar](docs/eski-dallar-140.md) karşılaştırıldı. 34 aday, 13 koruma önerisi. Silme yapılmadı. 084 geçerli.
-- [ ] **141** · **Planlandı** · Kullanılmayan kod, dosya ve bağımlılıkları yeniden tara. [085](docs/temizlik-085.md) sonrası kalan adayları ve silme riskini açıkla.
+- [x] **141** · **Tamamlandı** · 27 Aralık 2026 · [141 · Kullanılmayan kod ve bağımlılıklar](docs/temizlik-141.md) tarandı. [085](docs/temizlik-085.md) sonrası silme riskleri kaydedildi. Silme yapılmadı.
 - [ ] **142** · **Planlandı** · Supabase yapılandırması, erişim izinleri ve güvenlik uyarılarını incele. Düzeltme etkilerini raporla.
 
 ### 6 · Nihai kabul ve yayın · 7 görev

@@ -4,6 +4,8 @@ Son belge incelemesi 27 Aralık 2026. Aşağıdaki durumlar [112 planına](TASKS
 
 ## Öncelikli takip
 
+- [141 · Kullanılmayan kod ve bağımlılıklar](docs/temizlik-141.md) · 36 dosyada 90 kullanılmayan kod tanısı var. İki sunucu modülü ve metadata.json için harici kullanım belirsiz. Silme yapılmadı.
+
 - [140 · Eski dallar](docs/eski-dallar-140.md) · 084 kaynak dosyaları eşleşti. Belgelenen yerel ZIP bu kopyada bulunmadı. Bağımsız yedek doğrulanmadan Cline dalını silme.
 
 - [139-A · Sekiz ekranın geç yüklenmesi](docs/paketler-139-a.md) · App 500 kB altına indi. ExcelJS ve npm uyarıları takipte. Geç yüklenen ekranların ilk ziyaretinde ek istek oluşabilir.
