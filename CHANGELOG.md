@@ -2,6 +2,10 @@
 
 Yeni kayıtları en üste ekle. Tarihi, görev numarasını, ortamı, kullanıcıya etkisini, doğrulamayı ve varsa bilinen commit bağlantısını yaz. Dağıtımı ayrıca doğruladıysan yayın durumunu kaydet.
 
+## 27 Aralık 2026 · [129 · Üç panelde sınav sonuçları](docs/roller-129.md)
+
+120 hedefli test, yalıtılmış SQL ve Chrome’da 24 görünüm doğrulandı. Yalnız belgeler değişti.
+
 ## 27 Aralık 2026 · [128 · Gelişim grafikleri](docs/gelisim-128.md)
 
 120 hedefli test, 32 SQL kapsam kontrolü, iki genişlikte LGS filtreleri, bireysel gelişim ve 20 rapor grafiği geçti. Yalnız belgeler değişti.

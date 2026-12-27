@@ -501,6 +501,14 @@ Bu talimat [LGS-Ogrenci-takip-](https://github.com/nurikara077/LGS-Ogrenci-takip
 
 - 3 · [128 · Gelişim grafikleri](docs/gelisim-128.md) testte tamamlandı. 32 SQL kapsam kontrolü geçti. Tek günlük filtrede kayıtsız şube boş kaldı. Sırada 129 var.
 
+## Adım kaydı · 27 Aralık 2026 · 129
+
+- 1 · Staging bcf126f doğrulandı. Üç panelde aynı sınav kimliği, puanlar ve yetkili kapsam için sentetik karşılaştırmaya başlandı.
+
+- 2 · 129 için 120 test ve yalıtılmış SQL geçti. 20 sonuç yönetici ve öğrenci yanıtlarıyla, yetkili 16 sonuç ayrıca öğretmen analizi ve önizlemesiyle eşleşti. Sentetik işlemler geri alındı. Sırada ekran doğrulaması var.
+
+- 3 · [129 · Üç panelde sınav sonuçları](docs/roller-129.md) testte tamamlandı. Chrome’da 24 görünüm ve iki kademede şube sınırları doğrulandı. Sırada 130 var.
+
 ## İş sırası
 
 [TASKS.md](TASKS.md#plan-112) içindeki altı aşamayı listelenen sırayla izle. 092 ve 109 eski numaralarıyla birer kez sayılır. Ertelenen işi kendiliğinden başlatma. Karşılanmayan bağımlılıkları ilgili satıra yaz. Plan onayı canlı erişimi, SQL uygulaması, silme veya yayın yetkisi vermez.

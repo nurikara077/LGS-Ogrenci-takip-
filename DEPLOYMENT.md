@@ -7,6 +7,10 @@
 
 İki Vercel projesi aynı depoyu kullanır. Proje adı, dal, tam commit kimliği, dağıtım hedefi ve Supabase projesini birlikte kontrol et. Gizli değerleri yazdırma.
 
+## 27 Aralık 2026 · [129 · Üç panelde sınav sonuçları](docs/roller-129.md)
+
+Sabit test adresi bcf126f sürümünde READY. Yerel Chrome’da sentetik panel karşılaştırmaları geçti. Uygulama değişikliği yok. Canlı ve main kapsam dışı kaldı.
+
 ## 27 Aralık 2026 · [128 · Gelişim grafikleri](docs/gelisim-128.md)
 
 Sabit test adresi cfd6409 sürümünde READY. Yerel Chrome’da sentetik grafik kontrolleri geçti. Uygulama değişikliği yok. Canlıya ve main dalına dokunulmadı.

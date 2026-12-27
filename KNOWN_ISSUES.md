@@ -4,6 +4,8 @@ Son belge incelemesi 27 Aralık 2026. Aşağıdaki durumlar [112 planına](TASKS
 
 ## Öncelikli takip
 
+- [129 · Üç panelde sınav sonuçları](docs/roller-129.md) kapsamında yeni hata bulunmadı. Eksik belge puanı bireysel sonuçta boş, analizde çizgi olarak görünüyor.
+
 - [128 · Gelişim grafikleri](docs/gelisim-128.md) kapsamında yeni hata bulunmadı. Karne önceki geçerli sınava, portal ders farkı önceki karşılaştırılabilir güne göre hesaplanıyor.
 
 - [127 · Sınıf ve kurum sıralamaları](docs/siralama-127.md) kapsamında yeni hata bulunmadı. Tümü seçeneği öğretmenin yetkili olduğu öğrencilerle sınırlı.
