@@ -7,7 +7,7 @@ Her numara bağımsız takip edilir. Tamamlanan işi işaretle, tarih ve kanıt�
 <a id="plan-112"></a>
 ## 26 Aralık 2026 · 40 görevlik yol haritası
 
-Öncelik yukarıdan aşağıya okunur. 115 için bağımsız kaynak envanteri bekleniyor. Sırada **138** var. 26 tamamlandı, 1 açık, 1 ertelendi ve 12 planlandı. 092 ve 109 mevcut numaralarıyla bu plana dahildir. 117, 110 ve 111'in birlikte doğrulanmasıdır.
+Öncelik yukarıdan aşağıya okunur. 115 için bağımsız kaynak envanteri bekleniyor. Sırada **139** var. 27 tamamlandı, 1 açık, 1 ertelendi ve 11 planlandı. 092 ve 109 mevcut numaralarıyla bu plana dahildir. 117, 110 ve 111'in birlikte doğrulanmasıdır.
 
 Her görevde durum, kanıt ve kalan işi aynı satırda güncelle. Tamamlandığında kutuyu işaretle. Açık işte kısmi kanıt vardır. Ertelenen iş yeni kararı bekler. Planlanan iş henüz başlamamıştır. Geçerli eski kanıtı sürümüyle kullan, değişen kapsamı yeniden sına. Her görev için ayrı rapor ver. Bu liste canlı erişim, yazma, silme veya yayın onayı vermez.
 
@@ -53,7 +53,7 @@ Her görevde durum, kanıt ve kalan işi aynı satırda güncelle. Tamamlandığ
 ### 5 · Performans ve teknik temizlik · 6 görev
 
 - [x] **137** · **Tamamlandı** · 27 Aralık 2026 · [137 · Üç panelin ekran kontrolleri](docs/paneller-137.md) telefon, tablet ve masaüstünde geçti. [083](docs/ogrenci-kartlari-083.md) ölçümleriyle karşılaştırıldı.
-- [ ] **138** · **Planlandı** · Panel açılışı, sorgular ve yinelenen istekleri aynı koşullarda ölç. 025 ve 046 ile karşılaştır.
+- [x] **138** · **Tamamlandı** · 27 Aralık 2026 · [138 · Panel açılışları ve sorgular](docs/performans-138.md) ile 025 ve 046 karşılaştırıldı. 18 açılışta gereksiz tekrar saptanmadı.
 - [ ] **139** · **Planlandı** · Paket boyutları ve derleme uyarılarını incele. Öncelikli iyileştirmeleri etkileriyle raporla.
 - [ ] **140** · **Planlandı** · Eski dalları güncel staging ile karşılaştır. [084](docs/arsiv-excel-084.md) arşiv kararını koru. Silme için ayrı onay gerekir.
 - [ ] **141** · **Planlandı** · Kullanılmayan kod, dosya ve bağımlılıkları yeniden tara. [085](docs/temizlik-085.md) sonrası kalan adayları ve silme riskini açıkla.

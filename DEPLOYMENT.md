@@ -7,6 +7,10 @@
 
 İki Vercel projesi aynı depoyu kullanır. Proje adı, dal, tam commit kimliği, dağıtım hedefi ve Supabase projesini birlikte kontrol et. Gizli değerleri yazdırma.
 
+## 27 Aralık 2026 · [138 · Panel açılışları ve sorgular](docs/performans-138.md)
+
+Sabit staging adresinde 5c27ace READY doğrulandı. Tarayıcı süreleri önceki yöntemle yerel Vite derlemesinde ölçüldü. Gerçek ağ ve yük testi yapılmadı. Canlıya erişilmedi.
+
 ## 27 Aralık 2026 · [137 · Üç panelin ekran kontrolleri](docs/paneller-137.md)
 
 Sabit staging adresinde 0ed80f1 READY. Onaylı geçici erişimle alınan dağıtım dosyaları Chromium’da sınandı. API yanıtları sentetikti. Canlıya erişilmedi.

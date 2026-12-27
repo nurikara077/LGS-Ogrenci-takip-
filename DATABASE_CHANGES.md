@@ -2,6 +2,10 @@
 
 Test ve canlı Supabase projelerini ayrı izle. Her kayıt için tarih, ortam, geçiş adı, ilgili dosya, uygulama sonucu, veri kontrolü ve geri dönüş koşullarını yaz. Hazırlanmış SQL ile uygulanmış işlemi ayır. Gizli değerleri ve satır içeriklerini kaydetme.
 
+## 27 Aralık 2026 · [138 · Panel açılışları ve sorgular](docs/performans-138.md)
+
+Sekiz staging sorgusu salt okunur işlemde ölçüldü ve ROLLBACK ile kapatıldı. Kimlik ve içerik çıkarılmadı. Şema ve kayıt değişikliği yok.
+
 ## 27 Aralık 2026 · [137 · Üç panelin ekran kontrolleri](docs/paneller-137.md)
 
 Sentetik oturum ve veri yanıtları kullanıldı. Uzak kayıt okunmadı veya değiştirilmedi. Geçiş ve geri dönüş uygulanmaz.

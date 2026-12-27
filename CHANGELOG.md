@@ -2,6 +2,10 @@
 
 Yeni kayıtları en üste ekle. Tarihi, görev numarasını, ortamı, kullanıcıya etkisini, doğrulamayı ve varsa bilinen commit bağlantısını yaz. Dağıtımı ayrıca doğruladıysan yayın durumunu kaydet.
 
+## 27 Aralık 2026 · [138 · Panel açılışları ve sorgular](docs/performans-138.md)
+
+025 ve 046 yöntemiyle ilk görünüm medyanları yönetici 241, öğretmen 301, öğrenci 357 ms. Sekiz staging sorgusu karşılaştırıldı. Uygulama kodu değişmedi.
+
 ## 27 Aralık 2026 · [137 · Üç panelin ekran kontrolleri](docs/paneller-137.md)
 
 Staging 0ed80f1 üzerinde 18 senaryoda 36 görünüm doğrulandı. 083 kart ölçümleriyle karşılaştırıldı. Uygulama değişmedi.
