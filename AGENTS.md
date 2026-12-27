@@ -509,6 +509,14 @@ Bu talimat [LGS-Ogrenci-takip-](https://github.com/nurikara077/LGS-Ogrenci-takip
 
 - 3 · [129 · Üç panelde sınav sonuçları](docs/roller-129.md) testte tamamlandı. Chrome’da 24 görünüm ve iki kademede şube sınırları doğrulandı. Sırada 130 var.
 
+## Adım kaydı · 27 Aralık 2026 · 130
+
+- 1 · Staging 49494fe doğrulandı. Yönetici menüleri, formlar, boş ve hatalı yanıtlar için yalıtılmış testler başlatıldı.
+
+- 2 · 130 için 57 uygulama testi, yedi yönetici SQL testi ve sınav analizi geçti. 10 menü hedefi doğrulandı. Katılım Tarihleri ve lise sınav girişinde hata iletisi sorunları bulundu. 121’deki eski öğretmen SQL beklentileri ayrıca doğrulandı. Sırada son karşılaştırma ve rapor var.
+
+- 3 · [130 · Yönetici kabulü](docs/yonetici-130.md) açık. Katılım listesi hatada boş görünüyor. Lise sonuç girişi liste hatasında açıklamasız kayboluyor. Sırada bu iki durumun düzeltilmesi ve son kabul var.
+
 ## İş sırası
 
 [TASKS.md](TASKS.md#plan-112) içindeki altı aşamayı listelenen sırayla izle. 092 ve 109 eski numaralarıyla birer kez sayılır. Ertelenen işi kendiliğinden başlatma. Karşılanmayan bağımlılıkları ilgili satıra yaz. Plan onayı canlı erişimi, SQL uygulaması, silme veya yayın yetkisi vermez.

@@ -2,6 +2,10 @@
 
 Yeni kayıtları en üste ekle. Tarihi, görev numarasını, ortamı, kullanıcıya etkisini, doğrulamayı ve varsa bilinen commit bağlantısını yaz. Dağıtımı ayrıca doğruladıysan yayın durumunu kaydet.
 
+## 27 Aralık 2026 · [130 · Yönetici kabulü](docs/yonetici-130.md)
+
+10 menü hedefi, 57 uygulama testi ve sekiz SQL senaryosu geçti. İki ekran hatası ve 121’deki eski öğretmen testi beklentileri kaydedildi. Yalnız belgeler değişti.
+
 ## 27 Aralık 2026 · [129 · Üç panelde sınav sonuçları](docs/roller-129.md)
 
 120 hedefli test, yalıtılmış SQL ve Chrome’da 24 görünüm doğrulandı. Yalnız belgeler değişti.
