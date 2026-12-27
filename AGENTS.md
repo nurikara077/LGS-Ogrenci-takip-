@@ -627,6 +627,14 @@ Bu talimat [LGS-Ogrenci-takip-](https://github.com/nurikara077/LGS-Ogrenci-takip
 - 2 · 50/50 RLS, 19 bilgi notu ve 41/41 yerel test doğrulandı. Yeni nesne izinleri takipte.
 - 3 · [142 · Staging Supabase izinleri](docs/supabase-142.md) tamamlandı. Veri, ayar ve yetki değişmedi. Canlıya erişilmedi. Sırada 143 var.
 
+## Adım kaydı · 27 Aralık 2026 · 141 tekrar kontrolü
+
+- 1 · 0a1562d üzerinde 482 modül ve 25 doğrudan bağımlılık yeniden tarandı. 142 kaydı korundu. Sırada tanıları ve aynı adlı değişkenleri ayırmak var.
+
+- 2 · 085 ile paket listeleri ve iki sunucu adayı aynı. Tek mükerrer SQL çifti farklı kurulum yollarında. Silme önerilmedi.
+
+- 3 · [141 · Temizlik adaylarının tekrar kontrolü](docs/temizlik-141.md) tamamlandı. Standart TypeScript geçti. Ek denetimde 90 tanı var. 142 tamamlandı, sırada 143 var.
+
 ## İş sırası
 
 [TASKS.md](TASKS.md#plan-112) içindeki altı aşamayı listelenen sırayla izle. 092 ve 109 eski numaralarıyla birer kez sayılır. Ertelenen işi kendiliğinden başlatma. Karşılanmayan bağımlılıkları ilgili satıra yaz. Plan onayı canlı erişimi, SQL uygulaması, silme veya yayın yetkisi vermez.

@@ -2,6 +2,10 @@
 
 Yeni kayıtları en üste ekle. Tarihi, görev numarasını, ortamı, kullanıcıya etkisini, doğrulamayı ve varsa bilinen commit bağlantısını yaz. Dağıtımı ayrıca doğruladıysan yayın durumunu kaydet.
 
+## 27 Aralık 2026 · [141 · Temizlik adaylarının tekrar kontrolü](docs/temizlik-141.md)
+
+793 dosyada içerik eşleşmesi ve 482 modülde kullanım tarandı. Standart TypeScript geçti. Ek denetim 90 tanı verdi. Hiçbir şey silinmedi.
+
 ## 27 Aralık 2026 · [142 · Staging Supabase izinleri](docs/supabase-142.md)
 
 Staging feae201 üzerinde 50 tabloda RLS açık. 19 bilgi notu ve yeni nesne izinleri değerlendirildi. 41 yerel test geçti. Kullanıcı erişimi değişmedi.

@@ -39,3 +39,17 @@ Standart `npm run lint` (tsc --noEmit) geçti. Ek `tsc --noEmit --noUnusedLocals
 - @types/express ve @types/node tür desteği veriyor. tsx ve typescript komut dosyalarında kullanılıyor.
 
 Yeni kurulum, derleme ve panel testi tekrarlanmadı. Kod, bağımlılık, kullanıcı verisi veya ortam ayarı değişmedi. Canlıya ve veritabanlarına erişilmedi. Sonraki görev 142.
+
+## Bağımsız tekrar kontrolü · 27 Aralık 2026
+
+[Staging 0a1562d](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/0a1562dd79ed958b215aeb2e42ff06a631dc1e09) üzerinde 793 izlenen dosya var. Önceki sayıya 141 ve 142 raporları eklendi. 482 kod dosyası içinde 11 girişten 237 modüle ulaşıldı. Sabit yerel yollar çözüldü. Yedi test modülü ve iki önizleme modülü korunmalı. [Kurtarma aracı](../database/recovery/pack.cjs) dışarıdan belirtilen kütüphaneyi dinamik olarak yüklüyor. Depo taraması harici araçları kapsamaz.
+
+### Kaldırma riskleri
+
+- [085](temizlik-085.md) uygulama sürümü adf25d0 ile karşılaştırıldığında package.json, package-lock.json ve iki sunucu adayı değişmemiş. 25 doğrudan paketin 17'si modüllerde, sekizi yukarıdaki araç, tür, varlık ve eş paket ilişkilerinde görüldü. Doğrulanmış paket adayı yok.
+- Git nesne kimliklerine göre tek birebir içerik tekrarı [ilk aşama oturum betiği](../database/lgs-phase1/01_sessions.sql) ve [sürümlü geçiş](../supabase/migrations/202612010001_auth_sessions.sql). İkisini de koru. Aynı içerik farklı kurulum yollarında kullanılabilir. Geçiş geçmişine dokunma.
+- İki Excel örneği farklı testlerce okunuyor. PR96 dosyasına iki, Tarhan360_Anonim_Test dosyasına üç kod dosyasında başvuru var. Bunlar ve PNG test girdisi silinmemeli.
+- [Çalışma kaydı](../api/_lib/supabaseStudyRecordsRepository.ts) düzenlenirken 475. satırdaki authorizedTask 495. satırda kaynak doğrulamasına aktarılıyor. Yalnız silme yolunda 517. satırdaki ayrı, atamasız bildirim aday. Aynı adlı değişkenleri topluca kaldırma. authorizeTask çağrısı ve kilit kontrolleri korunmalı.
+- [Sınav deposunda](../api/_lib/examResultsRepository.ts) verifyExcelPreviewToken ile kayıt yolunun çağırdığı decodeAndVerifyExcelPreviewToken farklı işlevler. İkincisi kullanımda. Soru sayısı ve önizleme doğrulamasının işlevsel kapsamı test edilmeden temizlik yapma.
+
+Standart TypeScript ve çevrimdışı npm ls --depth=0 geçti. Ek kullanılmayan sembol denetimi yine 36 dosyada 90 tanıyla sonuçlandı. İlk aday yedi simge. Bu kontrol kod, paket, veri veya ortam ayarını değiştirmedi. Yeni kurulum, derleme ve panel testleri yapılmadı. 142 kaydı korundu. Sırada 143 var.

@@ -56,7 +56,7 @@ Her görevde durum, kanıt ve kalan işi aynı satırda güncelle. Tamamlandığ
 - [x] **138** · **Tamamlandı** · 27 Aralık 2026 · [138 · Panel açılışları ve sorgular](docs/performans-138.md) ile 025 ve 046 karşılaştırıldı. 18 açılışta gereksiz tekrar saptanmadı.
 - [x] **139** · **Tamamlandı** · 27 Aralık 2026 · [139 · Paket boyutları ve derleme uyarıları](docs/paketler-139.md) incelendi. Açılış yükü ve öncelikli iyileştirmeler ölçüldü. [139-A · Sekiz ekranın geç yüklenmesi](docs/paketler-139-a.md) staging’de tamamlandı (%17,6 azalma).
 - [x] **140** · **Tamamlandı** · 27 Aralık 2026 · [140 · Eski dallar](docs/eski-dallar-140.md) karşılaştırıldı. 34 aday, 13 koruma önerisi. Silme yapılmadı. 084 geçerli.
-- [x] **141** · **Tamamlandı** · 27 Aralık 2026 · [141 · Kullanılmayan kod ve bağımlılıklar](docs/temizlik-141.md) tarandı. [085](docs/temizlik-085.md) sonrası silme riskleri kaydedildi. Silme yapılmadı.
+- [x] **141** · **Tamamlandı** · 27 Aralık 2026 · [141 · Kullanılmayan kod ve bağımlılıklar](docs/temizlik-141.md) tarandı. [085](docs/temizlik-085.md) sonrası silme riskleri kaydedildi. Silme yapılmadı. 0a1562d üzerinde tekrar doğrulandı. Silme yapılmadı.
 - [x] **142** · **Tamamlandı** · 27 Aralık 2026 · [142 · Staging Supabase izinleri](docs/supabase-142.md) ve yapılandırma incelendi. 19 bilgi notu ve düzeltme etkileri raporlandı. İzin değişmedi.
 
 ### 6 · Nihai kabul ve yayın · 7 görev

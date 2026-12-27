@@ -1,5 +1,9 @@
 # Tarhan360 – Proje durumu
 
+## 27 Aralık 2026 · [141 · Temizlik adaylarının tekrar kontrolü](docs/temizlik-141.md)
+
+141 tekrar kontrolü 142 sonrasında yapıldı. Öncelik yedi simge içe aktarımı. Uygulama değişmedi. 115 açık, sırada 143 var.
+
 ## 27 Aralık 2026 · [142 · Staging Supabase izinleri](docs/supabase-142.md)
 
 142 incelemesi tamamlandı. 31/40 görev tamamlandı (%77,5). 115 açık. Sırada 143 var.
