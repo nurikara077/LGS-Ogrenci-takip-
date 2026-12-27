@@ -45,7 +45,7 @@ Her görevde durum, kanıt ve kalan işi aynı satırda güncelle. Tamamlandığ
 - [x] **130** · **Tamamlandı** · [130 · Yönetici kabulü](docs/yonetici-130.md) menü, temel işlemler, boş liste, hata ve yeniden deneme kontrolleri testte geçti.
 - [x] **131** · **Tamamlandı** · [131 · Öğretmen paneli](docs/ogretmen-131.md) menü, atama, ödev, rapor ve hata kontrolleri geçti. Eski SQL beklentisi 143 öncesi takipte.
 - [x] **132** · **Tamamlandı** · [132 · Öğrenci paneli](docs/ogrenci-132.md) menü, profil, ödev, dolu ve boş plan ile sınav ayrıntıları testte doğrulandı.
-- [x] **133** · **Tamamlandı** · [133 · Kademe ve şube geçişleri](docs/kademe-gecisleri-133.md) için üç arayüz hatası giderildi. Beş Chrome senaryosu ve 118 hedefli test geçti. 6199473 sabit test adresinde READY.
+- [x] **133** · **Tamamlandı** · [133 · Kademe ve şube geçişleri](docs/kademe-gecisleri-133.md) için 6199473 düzeltmeleri 5c22047 üzerinde tekrar doğrulandı. Beş Chrome senaryosu dahil 126 test geçti.
 - [x] **134** · **Tamamlandı** · 27 Aralık 2026 · [134 · Kaynak ve öğrenci ilerlemesi](docs/kaynak-takibi-134.md) ve [134-A · Test sayaçları](docs/test-sayaclari-134-a.md) iki kademede geçti. 118 ve 120 için kesin eşleşmede uyarı önerildi.
 - [x] **135** · **Tamamlandı** · 27 Aralık 2026 · [135 · Bildirim ve duyuru kontrolleri](docs/bildirimler-135.md) iki kademede yönetici, öğretmen ve öğrenci için geçti. Hedef kitle ve okunma ayrımı doğrulandı.
 - [x] **136** · **Tamamlandı** · 27 Aralık 2026 · [136 · Parola ve oturum akışları](docs/parola-oturum-136.md) kapsamında parola üretimi, tek gösterim, ilk giriş, sıfırlama, oturum yenileme, Beni hatırla ve çıkış katman bazında geçti.

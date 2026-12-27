@@ -7,6 +7,10 @@
 
 İki Vercel projesi aynı depoyu kullanır. Proje adı, dal, tam commit kimliği, dağıtım hedefi ve Supabase projesini birlikte kontrol et. Gizli değerleri yazdırma.
 
+## 27 Aralık 2026 · [133 · Kademe ve şube geçişleri](docs/kademe-gecisleri-133.md) · Tekrar kontrolü
+
+Sabit test adresinde 5c22047 READY doğrulandı. Yalnız belgeler güncellendi. Canlı ve main kapsam dışı kaldı.
+
 ## 27 Aralık 2026 · [138 · Panel açılışları ve sorgular](docs/performans-138.md)
 
 Sabit staging adresinde 5c27ace READY doğrulandı. Tarayıcı süreleri önceki yöntemle yerel Vite derlemesinde ölçüldü. Gerçek ağ ve yük testi yapılmadı. Canlıya erişilmedi.

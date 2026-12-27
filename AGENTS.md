@@ -585,6 +585,12 @@ Bu talimat [LGS-Ogrenci-takip-](https://github.com/nurikara077/LGS-Ogrenci-takip
 - 2 · 18 açılış, 72 istek ve sekiz salt okunur staging sorgusu ölçüldü. Çoklu profil bildirim yetkisi ayrı takibe alındı.
 - 3 · [138 · Panel açılışları ve sorgular](docs/performans-138.md) tamamlandı. Kayıtlar ve canlı korundu. Sırada 139 var.
 
+## Adım kaydı · 27 Aralık 2026 · 133 tekrar kontrolü
+
+- 1 · 133 için güncel staging 5c22047 alındı. 6199473 düzeltmesi ve kayıtlı testler incelendi. Sonraki görevlerin durumunu koruyarak üç panelde geçişler tekrar sınanıyor.
+
+- 2 · [133 · Kademe ve şube geçişleri](docs/kademe-gecisleri-133.md) tekrar geçti. Sabit test sürümü 5c22047 READY. 126 test geçti. 134–138 durumları korundu. Sırada 139 var.
+
 ## İş sırası
 
 [TASKS.md](TASKS.md#plan-112) içindeki altı aşamayı listelenen sırayla izle. 092 ve 109 eski numaralarıyla birer kez sayılır. Ertelenen işi kendiliğinden başlatma. Karşılanmayan bağımlılıkları ilgili satıra yaz. Plan onayı canlı erişimi, SQL uygulaması, silme veya yayın yetkisi vermez.

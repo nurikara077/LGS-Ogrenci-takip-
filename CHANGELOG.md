@@ -2,6 +2,10 @@
 
 Yeni kayıtları en üste ekle. Tarihi, görev numarasını, ortamı, kullanıcıya etkisini, doğrulamayı ve varsa bilinen commit bağlantısını yaz. Dağıtımı ayrıca doğruladıysan yayın durumunu kaydet.
 
+## 27 Aralık 2026 · [133 · Kademe ve şube geçişleri](docs/kademe-gecisleri-133.md) · Tekrar kontrolü
+
+5c22047 üzerinde 18 dosyada 126 test geçti. Beş Chrome geçişi bu sayıya dahil. Uygulama kodu değiştirilmedi.
+
 ## 27 Aralık 2026 · [138 · Panel açılışları ve sorgular](docs/performans-138.md)
 
 025 ve 046 yöntemiyle ilk görünüm medyanları yönetici 241, öğretmen 301, öğrenci 357 ms. Sekiz staging sorgusu karşılaştırıldı. Uygulama kodu değişmedi.

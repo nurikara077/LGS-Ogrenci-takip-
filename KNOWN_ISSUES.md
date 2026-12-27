@@ -4,6 +4,8 @@ Son belge incelemesi 27 Aralık 2026. Aşağıdaki durumlar [112 planına](TASKS
 
 ## Öncelikli takip
 
+- [133 · Kademe ve şube geçişleri](docs/kademe-gecisleri-133.md) için 5c22047 üzerinde eski seçim, geciken yanıt veya taslak taşınması görülmedi. İptal edilen geçişte taslak korunuyor.
+
 - [138 · Panel açılışları ve sorgular](docs/performans-138.md) · Çoklu etkin öğrenci profilinde lise özeti döndü ancak bildirim yetkisi reddedildi. 135 kapsamını bu durumla genişletip beklenen erişim kuralını doğrula. Hesaplar değiştirilmedi.
 
 - [137 · Üç panelin ekran kontrolleri](docs/paneller-137.md) · İşleve engel olan taşma görülmedi. 375 × 812 ekranında dolu haftada son iki öğrenci kısayolunun tamamına ulaşmak için kaydırma gerekiyor.

@@ -2,6 +2,16 @@
 
 27 Aralık 2026 · [Staging başlangıcı f03f995](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/f03f9959931d0b633ebb367c6506a96430e2122e) · Testte tamamlandı.
 
+## 27 Aralık 2026 · Tekrar kontrolü
+
+[Staging 5c22047](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/5c2204787ae29fc525e2343de01247d313ed32f8) sabit test adresinde READY olarak doğrulandı. 6199473 ile gelen düzeltmeler bu sürümde mevcut. 18 dosyada 126 test geçti, başarısız veya atlanan test olmadı. Beş doğrudan geçiş senaryosu bu toplama dahil.
+
+- Yönetici şube değişiminden vazgeçince ilk seçim ve taslak korundu. Geçiş onaylandığında form kapandı. Tümü ve Bireysel seçenekleri, iki kademe ve gecikmiş eski yanıt doğrulandı. Sınıf adı ve kitap taslakları filtre geri alındığında açılmadı.
+- Öğretmende 8-A → 8-B geçişi eski öğrenci ve kitap seçeneklerini temizledi. Kademe değişiminden sonra ödev düzenleme alanında eski taslak görünmedi.
+- Öğrencide ortaokul → lise → ortaokul geçişinde önceki ödev, açık çalışma formu ve filtre taşınmadı.
+
+Bu beş senaryo yerel Chrome’da sentetik yanıtlarla çalıştı. Yazma isteği ve tarayıcı sayfa hatası kaydedilmedi. Gerçek hesap, uzak veritabanı, tam test paketi, derleme ve canlı ortam bu tekrarda kullanılmadı. Yalnız proje hafızası güncellendi. Yol haritasında 134–138 zaten tamamlandı. Sırada 139 var.
+
 ## Bulgular ve düzeltme
 
 | Geçiş | Önce | Sonra |

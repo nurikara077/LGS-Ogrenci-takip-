@@ -1,5 +1,9 @@
 # Tarhan360 – Proje durumu
 
+## 27 Aralık 2026 · [133 · Kademe ve şube geçişleri](docs/kademe-gecisleri-133.md) · Tekrar kontrolü
+
+133 güncel staging sürümünde tekrar geçti. 134–138 tamamlanmış durumda. 115 açık. 138’deki çoklu öğrenci profili bildirim kontrolü takipte. Sırada 139 var.
+
 ## 27 Aralık 2026 · [138 · Panel açılışları ve sorgular](docs/performans-138.md)
 
 138 tamamlandı. 18 açılışta 72 API isteği, aynı açılışta tekrar yok. Çoklu öğrenci profili bildirim yetkisi takipte. 115 açık. Sırada 139 var.

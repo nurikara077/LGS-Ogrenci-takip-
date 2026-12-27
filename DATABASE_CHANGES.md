@@ -2,6 +2,10 @@
 
 Test ve canlı Supabase projelerini ayrı izle. Her kayıt için tarih, ortam, geçiş adı, ilgili dosya, uygulama sonucu, veri kontrolü ve geri dönüş koşullarını yaz. Hazırlanmış SQL ile uygulanmış işlemi ayır. Gizli değerleri ve satır içeriklerini kaydetme.
 
+## 27 Aralık 2026 · [133 · Kademe ve şube geçişleri](docs/kademe-gecisleri-133.md) · Tekrar kontrolü
+
+133 tekrarında tarayıcı yanıtları sentetikti. Beş geçiş senaryosunda yazma isteği olmadı. Uzak veritabanı sorgulanmadı ve SQL değişmedi.
+
 ## 27 Aralık 2026 · [138 · Panel açılışları ve sorgular](docs/performans-138.md)
 
 Sekiz staging sorgusu salt okunur işlemde ölçüldü ve ROLLBACK ile kapatıldı. Kimlik ve içerik çıkarılmadı. Şema ve kayıt değişikliği yok.
