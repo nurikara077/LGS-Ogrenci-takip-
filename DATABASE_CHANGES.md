@@ -4,7 +4,7 @@ Test ve canlı Supabase projelerini ayrı izle. Her kayıt için tarih, ortam, g
 
 ## 26 Aralık 2026 · [122 · Haftalık plan](docs/haftalik-plan-122.md)
 
-Test şeması salt okunur alındı. PGlite üzerinde sentetik işlemler geri alındı. Uzak yazma, geçiş veya geri dönüş gereksinimi yok.
+[Haftalık plan geçişi](supabase/migrations/20261226224500_week_pages.sql) iki özel işlev ve iki yalnız sunucuya açık çağrı ekler. Staging SQL provası geri alındı. Kalıcı geçiş ve canlı yayın bekliyor. Geri dönüşte önce önceki uygulamayı yükle, ardından public.education_student_week_page, public.education_teacher_week_page ve son olarak education_private.student_week_page, education_private.teacher_week_page işlevlerini kaldır. Tablolar değişmedi.
 
 ## 26 Aralık 2026 · [121 · Ödev yönetimi](docs/odev-yonetimi-121.md)
 

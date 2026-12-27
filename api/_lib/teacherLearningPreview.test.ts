@@ -31,8 +31,15 @@ describe('teacher weekly and report preview endpoints',()=>{
  });
 });
 
-it('requests additional weekly rows within the selected teacher scope',async()=>{
+it('scopes paged weekly requests and rejects invalid offsets',async()=>{
+ expect((await call('teacher-school-weekly-preview',{...week,offset:0})).status).toHaveBeenCalledWith(200);
+ expect(rpc).toHaveBeenCalledWith('education_teacher_weekly_page',{o:session.organizationId,a:session.id,l:H,p_student:'s',p_start:week.weekStart,p_page:0});
+ expect((await call('teacher-school-weekly-preview',{...week,offset:-500})).status).toHaveBeenCalledWith(400);
+ expect(rpc).toHaveBeenCalledTimes(1);
+});
+
+it('maps offset 500 to the second database page',async()=>{
  rpc.mockResolvedValueOnce({data:null,error:{code:'42501'}});
- expect((await call('teacher-school-weekly-preview',{...week,page:1})).status).toHaveBeenCalledWith(403);
- expect(rpc).toHaveBeenCalledExactlyOnceWith('education_teacher_weekly_page',{o:session.organizationId,a:session.id,l:H,p_student:'s',p_start:week.weekStart,p_page:1});
+ expect((await call('teacher-school-weekly-preview',{...week,offset:500})).status).toHaveBeenCalledWith(403);
+ expect(rpc).toHaveBeenCalledWith('education_teacher_weekly_page',expect.objectContaining({p_page:1}));
 });

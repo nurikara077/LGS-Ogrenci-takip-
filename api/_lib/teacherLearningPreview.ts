@@ -1,3 +1,4 @@
+import {PAGE_SIZE} from '../../src/utils/weekPages.js';
 import {getSupabaseServerClient} from './supabase.js';
 import {requireSupabaseActor,SupabaseActorAuthenticationError} from './supabaseActor.js';
 import type {SchoolLevel} from '../../src/utils/schoolLevelScope.js';
@@ -14,7 +15,8 @@ export async function runTeacherLearningPreview(sessionUserId:string,level:Schoo
  const common={o:actor.organizationId,a:actor.id,l:level};
  let rpc:string,params:Record<string,unknown>;
  try{
-  if(action==='teacher-school-weekly-preview'){const p=parseWeekInput(input);rpc=p.page?'education_teacher_weekly_page':'education_teacher_weekly_preview';params={...common,p_student:p.studentId,p_start:p.weekStart,...(p.page?{p_page:p.page}:{})};}
+  if(action==='teacher-school-weekly-preview'){const p=parseWeekInput(input);rpc=p.offset===undefined?'education_teacher_weekly_preview':'education_teacher_weekly_page';
+   params={...common,p_student:p.studentId,p_start:p.weekStart,...(p.offset===undefined?{}:{p_page:p.offset/PAGE_SIZE})};}
   else{const p=parseReportInput(input);rpc='education_teacher_reports_preview';params={...common,p_period:p.period,p_class:p.classId,p_student:p.studentId};}
  }catch{throw new TeacherLearningPreviewError(400);}
  const {data,error}=await getSupabaseServerClient().rpc(rpc,params);

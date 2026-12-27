@@ -68,11 +68,18 @@ describe('student book search',()=>{
  });
 });
 
-it('loads a historical week only for the signed-in student',async()=>{
- const input={weekStart:'2026-12-14',page:0};
- rpc.mockResolvedValueOnce({data:{...snapshot,...input},error:null});
- expect((await call('student-week-page',input,H)).status).toHaveBeenCalledWith(200);
- expect(rpc).toHaveBeenCalledExactlyOnceWith('education_student_weekly_page',{o:session.organizationId,a:session.id,l:H,p_start:input.weekStart,p_page:0});
- expect((await call('student-week-page',{...input,studentId:'other'},H)).status).toHaveBeenCalledWith(400);
+it('loads a weekly page only for the session student',async()=>{
+ const weekStart='2026-12-14';
+ rpc.mockResolvedValueOnce({data:{...snapshot,weekStart},error:null});
+ expect((await call('student-school-portal',{weekStart,offset:0},H)).status).toHaveBeenCalledWith(200);
+ expect(rpc).toHaveBeenCalledWith('education_student_weekly_page',{o:session.organizationId,a:session.id,l:H,p_start:weekStart,p_page:0});
+ for(const input of [{weekStart,offset:1},{weekStart,offset:0,studentId:'other'},{weekStart:'2026-12-15',offset:0}])
+  expect((await call('student-school-portal',input,H)).status).toHaveBeenCalledWith(400);
  expect(rpc).toHaveBeenCalledTimes(1);
+});
+
+it('maps offset 500 to the second database page',async()=>{
+ rpc.mockResolvedValueOnce({data:null,error:{code:'42501'}});
+ expect((await call('student-school-portal',{weekStart:'2026-12-14',offset:500},H)).status).toHaveBeenCalledWith(403);
+ expect(rpc).toHaveBeenCalledWith('education_student_weekly_page',expect.objectContaining({p_page:1}));
 });

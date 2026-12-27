@@ -429,11 +429,13 @@ Bu talimat [LGS-Ogrenci-takip-](https://github.com/nurikara077/LGS-Ogrenci-takip
 
 - 3 · [122 · Haftalık plan](docs/haftalik-plan-122.md) açık kaldı. Onay ve geri alma geçti. 510 ödevli örnekte en eski haftada öğretmen 1, öğrenci 0 ödev gördü. Sırada haftalık liste farkını giderip tekrar sınamak var.
 
-- 4 · Geçmiş hafta farkı için kullanıcı yalnız test geçişini onayladı. Öğrenci kimliği ve öğretmen atamasını mevcut işlevlerden alan salt okunur hafta sayfaları hazırlandı. Sırada iki panel ve yalıtılmış sınamalar var.
+- 4 · 122 · [Haftalık sayfa sorguları](supabase/migrations/20261226224500_week_pages.sql) ve [510 ödev testi](tests/sql/teacher-school-access/week-pages.sql) staging’de geçici işlemle doğrulandı. İki kademede 501/501 ve 1/1 kimlik eşleşti. 502/509 onay korundu. Yerel uygulamada 98 test, TypeScript ve iki derleme geçti. Sırada kalıcı SQL geçişi ve uygulama dağıtımı var.
 
-- 5 · İki panel sayfaları birleştiriyor. Eksik veya tekrarlı yanıtta yarım plan yayımlanmıyor. Öğrenci seçim değişiminde önceki istek iptal ediliyor. Sırada iki kademede veri ve uygulama testleri var.
+- 5 · [122](docs/haftalik-plan-122.md) · Öğretmen planı seçilen haftayı 500 kayıtlık sayfalarla alır. Öğrenci planı tam listeyi kullanır, liste eksikse haftayı ayrıca sayfalar. İki kademede 510 ödevle 501/501 ve 1/1 kimlik eşleşmesi doğrulandı. Onay toplamı 502/509 olarak korundu. 98 hedefli test, TypeScript ve Vite derlemesi geçti. Staging SQL provası geri alındı. Kalıcı geçiş ve canlı yayın bekliyor.
 
-- 6 · İki kademede 501 ve 1 ödevli haftaların kimlikleri eşleşti. 88 test, TypeScript ve yerel derlemeler geçti. Onaylı 20261226193000 geçişi yalnız staging üzerinde uygulandı. Dört tablonun sayıları ve içerik özetleri değişmedi. Haftalık plandaki eski sınır uyarısı kaldırıldı. Sırada Chrome ve yayın kontrolü var.
+- 6 · 27 Aralık · 2847bca ile eşzamanlı hazırlanan 930763d birleştirildi. Gelen panel kodu korunarak kayıt ofsetleri kurulu 20261226193000 geçişinin sayfa numaralarına bağlandı. 20261226224500 taslağı uygulanmadı. Sırada birleşik kabul var.
+
+- 7 · Birleşik sürümde 91 test ve dört yerel Chrome senaryosu geçti. Kurulu test şemasının boş kopyasında iki kademede kimlikler 501/501 ve 1/1 eşleşti. Dört tablonun içerik özetleri geçiş öncesiyle aynı. Sırada staging sürüm kontrolü var.
 
 ## İş sırası
 
