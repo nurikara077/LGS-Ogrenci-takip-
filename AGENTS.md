@@ -479,6 +479,10 @@ Bu talimat [LGS-Ogrenci-takip-](https://github.com/nurikara077/LGS-Ogrenci-takip
 
 - 3 · [126 · YKS kabulü](docs/yks-kabul-126.md) açık. Yerel Chrome’da TYT 86, AYT 105,25 ve YDT 54,25 net eşleşti. Beş belge puanı yalnız analizlerde göründü. Önce bireysel sonuçları ele al.
 
+- 4 · 126 devamı. İki lise okuma işlevi incelendi. Beş puan için sonuç sürümü eşleşmesi ve iki bireysel ekran hazırlandı. Sırada yalıtılmış doğrulama var.
+
+- 5 · 126 için 109 test, derleme, yalıtılmış SQL ve yerel Chrome geçti. Onaylı 20261227100500 geçişi yalnız testte uygulandı. İki işlevin sahipleri, izinleri ve yedi tablonun içerikleri değişmedi. Sırada kurulu şema ve staging dağıtımı var.
+
 ## İş sırası
 
 [TASKS.md](TASKS.md#plan-112) içindeki altı aşamayı listelenen sırayla izle. 092 ve 109 eski numaralarıyla birer kez sayılır. Ertelenen işi kendiliğinden başlatma. Karşılanmayan bağımlılıkları ilgili satıra yaz. Plan onayı canlı erişimi, SQL uygulaması, silme veya yayın yetkisi vermez.

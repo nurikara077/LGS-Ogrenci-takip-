@@ -202,7 +202,7 @@ function StudentProfile({selected,switchLevel}:{selected:SchoolLevel;switchLevel
   {examRows.map(e=>{const net=examRecordedNet(e);return <article key={e.id} className={box}>
    <div className="flex flex-wrap justify-between gap-2"><h2 className="font-bold">{e.examType} · {e.title}</h2>
    <span className="text-sm text-slate-600">{dateLabel(e.examDate)}{net!==null&&' · '+net.toLocaleString('tr-TR')+' net'}</span></div>
-   <ExamScoreTable type={e.examType} scores={e.scores} lgsPoint={e.lgsPoint}/>
+   <ExamScoreTable type={e.examType} scores={e.scores} lgsPoint={e.lgsPoint} yksPoints={e.yksPoints}/>
   </article>;})}
  </>}
  </main></>}
