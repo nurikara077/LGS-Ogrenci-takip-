@@ -533,6 +533,14 @@ Bu talimat [LGS-Ogrenci-takip-](https://github.com/nurikara077/LGS-Ogrenci-takip
 
 - 3 · [131 · Öğretmen paneli](docs/ogretmen-131.md) işlev kontrolleri testte tamamlandı. 11 kısayol ve hata sonrası yenileme doğrulandı. Güncel onay senaryosu iki kademede geçti. Özgün SQL testi 143 öncesi takipte. Sırada 132 var.
 
+## Adım kaydı · 27 Aralık 2026 · 132
+
+- 1 · 132 staging 3fbde21 ve sabit test adresi doğrulandı. Öğrenci menüleri, profil, ödev, haftalık plan ve sınavlar için yalıtılmış kontroller başlatıldı.
+
+- 2 · 132 için 109 hedefli test ve 10 SQL senaryosu geçti. Altı menü, iki kademede dolu ve boş hafta, 501 ödevli geçmiş ve dört sınav türü doğrulandı. Sırada profil seçimi, formdan çıkış ve kontrol günü var.
+
+- 3 · [132 · Öğrenci paneli](docs/ogrenci-132.md) testte tamamlandı. Profil seçimi, kontrol günü ve kaydetmeden formdan çıkış iki kademede geçti. Sırada 133 var.
+
 ## İş sırası
 
 [TASKS.md](TASKS.md#plan-112) içindeki altı aşamayı listelenen sırayla izle. 092 ve 109 eski numaralarıyla birer kez sayılır. Ertelenen işi kendiliğinden başlatma. Karşılanmayan bağımlılıkları ilgili satıra yaz. Plan onayı canlı erişimi, SQL uygulaması, silme veya yayın yetkisi vermez.

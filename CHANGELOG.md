@@ -2,6 +2,10 @@
 
 Yeni kayıtları en üste ekle. Tarihi, görev numarasını, ortamı, kullanıcıya etkisini, doğrulamayı ve varsa bilinen commit bağlantısını yaz. Dağıtımı ayrıca doğruladıysan yayın durumunu kaydet.
 
+## 27 Aralık 2026 · [132 · Öğrenci paneli](docs/ogrenci-132.md)
+
+109 hedefli test ve 10 SQL senaryosu geçti. Öğrenci menüleri, profil, ödev filtreleri, boş ve dolu haftalar, 501 kayıtlı geçmiş ve sınav ayrıntıları doğrulandı. Yalnız belgeler değişti.
+
 ## 27 Aralık 2026 · [131 · Öğretmen paneli](docs/ogretmen-131.md) · Son kabul
 
 154 hedefli test ve 11 kısayol doğrulandı. 14 özgün SQL senaryosundan 13’ü geçti. Güncel kurallarla iki ek deneme geçti. Yalnız belgeler değişti.

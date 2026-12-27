@@ -4,6 +4,8 @@ Son belge incelemesi 27 Aralık 2026. Aşağıdaki durumlar [112 planına](TASKS
 
 ## Öncelikli takip
 
+- [132 · Öğrenci paneli](docs/ogrenci-132.md) kapsamında yeni hata görülmedi. 501 ödevli geçmişte de boş ve dolu hafta geçişi doğrulandı.
+
 - [131 · Öğretmen paneli](docs/ogretmen-131.md) işlev kontrolleri geçti. management-scope.sql eski doğrudan onay beklentisinde duruyor. 143 öncesi 121’deki test bakımı gerekli.
 
 - [130 · Yönetici kabulü](docs/yonetici-130.md) testte tamamlandı. Katılım ve lise sınav girişindeki iki liste hatası giderildi. Canlıya aktarılmadı.

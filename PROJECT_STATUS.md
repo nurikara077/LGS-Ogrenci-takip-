@@ -1,5 +1,9 @@
 # Tarhan360 – Proje durumu
 
+## 27 Aralık 2026 · [132 · Öğrenci paneli](docs/ogrenci-132.md)
+
+132 testte tamamlandı. 115 açık. Sırada 133 kademe, sınıf ve şube geçişleri var. 143 öncesi 121 ve 131’deki SQL test bakımı takipte.
+
 ## 27 Aralık 2026 · [131 · Öğretmen paneli](docs/ogretmen-131.md) · Son kabul
 
 131 işlev kontrolleri tamamlandı. 115 açık. Sırada 132 öğrenci paneli var. 143 öncesinde 121 ve 131’de belgelenen eski öğretmen SQL beklentileri ele alınmalı. Canlı yayın yapılmadı.
