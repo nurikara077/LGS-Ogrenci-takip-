@@ -1,3 +1,4 @@
+import {loadWeek} from '../../utils/weeklyPages';
 import type {HomeworkRow} from '../../utils/teacherSchoolHomework';
 import {weeklyPlan} from '../../utils/homeworkSchedule';
 import {weeklyStatus,weeklyTargets} from '../../utils/weeklyPresentation';
@@ -27,7 +28,10 @@ const control='rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm';
 export function TeacherSchoolWeekly({level,students}:{key?:SchoolLevel;level:SchoolLevel;students:PortalStudent[]}){
  const [studentId,setStudent]=useState(students[0]?.id??''),[week,setWeek]=useState(()=>schoolMonday(schoolToday()));
  const input={studentId,weekStart:week};
- const {state,error,refresh}=useFreshResult<WeekSnapshot>(async signal=>parseWeekSnapshot(await post('teacher-school-weekly-preview',level,input,signal),level,input),[level,studentId,week],Boolean(studentId));
+ const {state,error,refresh}=useFreshResult<WeekSnapshot>(signal=>loadWeek(async page=>{
+  const request=page?{...input,page}:input;
+  return parseWeekSnapshot(await post('teacher-school-weekly-preview',level,request,signal),level,request);
+ },signal),[level,studentId,week],Boolean(studentId));
  const visible=state&&state.studentId===studentId&&state.weekStart===week?state:null;
  const today=schoolToday();
  const plan=visible?weeklyPlan<HomeworkRow>(visible.tasks,week):null;

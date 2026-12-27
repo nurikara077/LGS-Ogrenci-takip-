@@ -30,3 +30,9 @@ describe('teacher weekly and report preview endpoints',()=>{
   rpc.mockResolvedValueOnce({data:{...snapshot,educationLevel:'MIDDLE_SCHOOL'},error:null});expect((await call('teacher-school-weekly-preview',week)).status).toHaveBeenCalledWith(502);
  });
 });
+
+it('requests additional weekly rows within the selected teacher scope',async()=>{
+ rpc.mockResolvedValueOnce({data:null,error:{code:'42501'}});
+ expect((await call('teacher-school-weekly-preview',{...week,page:1})).status).toHaveBeenCalledWith(403);
+ expect(rpc).toHaveBeenCalledExactlyOnceWith('education_teacher_weekly_page',{o:session.organizationId,a:session.id,l:H,p_student:'s',p_start:week.weekStart,p_page:1});
+});

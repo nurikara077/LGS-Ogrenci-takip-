@@ -429,6 +429,12 @@ Bu talimat [LGS-Ogrenci-takip-](https://github.com/nurikara077/LGS-Ogrenci-takip
 
 - 3 · [122 · Haftalık plan](docs/haftalik-plan-122.md) açık kaldı. Onay ve geri alma geçti. 510 ödevli örnekte en eski haftada öğretmen 1, öğrenci 0 ödev gördü. Sırada haftalık liste farkını giderip tekrar sınamak var.
 
+- 4 · Geçmiş hafta farkı için kullanıcı yalnız test geçişini onayladı. Öğrenci kimliği ve öğretmen atamasını mevcut işlevlerden alan salt okunur hafta sayfaları hazırlandı. Sırada iki panel ve yalıtılmış sınamalar var.
+
+- 5 · İki panel sayfaları birleştiriyor. Eksik veya tekrarlı yanıtta yarım plan yayımlanmıyor. Öğrenci seçim değişiminde önceki istek iptal ediliyor. Sırada iki kademede veri ve uygulama testleri var.
+
+- 6 · İki kademede 501 ve 1 ödevli haftaların kimlikleri eşleşti. 88 test, TypeScript ve yerel derlemeler geçti. Onaylı 20261226193000 geçişi yalnız staging üzerinde uygulandı. Dört tablonun sayıları ve içerik özetleri değişmedi. Haftalık plandaki eski sınır uyarısı kaldırıldı. Sırada Chrome ve yayın kontrolü var.
+
 ## İş sırası
 
 [TASKS.md](TASKS.md#plan-112) içindeki altı aşamayı listelenen sırayla izle. 092 ve 109 eski numaralarıyla birer kez sayılır. Ertelenen işi kendiliğinden başlatma. Karşılanmayan bağımlılıkları ilgili satıra yaz. Plan onayı canlı erişimi, SQL uygulaması, silme veya yayın yetkisi vermez.
