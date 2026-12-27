@@ -1,9 +1,11 @@
 // Run from database/release. No external database or credentials.
+import {execFileSync} from 'node:child_process';
 import assert from 'node:assert/strict';
 import {readFileSync, readdirSync} from 'node:fs';
 import {PGlite} from '@electric-sql/pglite';
 import {preparePortal} from './portal-test-setup.mjs';
 
+const target = process.argv.includes('--check-145');
 const db = new PGlite('memory://');
 const run = sql => db.exec(sql);
 const read = path => readFileSync(path, 'utf8').replaceAll('\r\n', '\n');
@@ -20,13 +22,17 @@ function functionDDL(path, name) {
 
 async function install() {
   await run(await preparePortal(run));
-  // As in check-098, keep both teacher scope helpers for the historical staging path.
-  const scope = 'test_homework_teacher_scope(text,text,text,text,text)';
-  const {rows} = await db.query("SELECT pg_get_functiondef($1::regprocedure) AS ddl", ['education_private.' + scope]);
-  await run(rows[0].ddl.replace('FUNCTION education_private.', 'FUNCTION public.'));
+  if (!target) {
+    // As in check-098, keep both teacher scope helpers for the historical staging path.
+    const scope = 'test_homework_teacher_scope(text,text,text,text,text)';
+    const {rows} = await db.query("SELECT pg_get_functiondef($1::regprocedure) AS ddl", ['education_private.' + scope]);
+    await run(rows[0].ddl.replace('FUNCTION education_private.', 'FUNCTION public.'));
+    await run(`
+      REVOKE ALL ON FUNCTION public.${scope} FROM PUBLIC,anon,authenticated;
+      GRANT EXECUTE ON FUNCTION public.${scope} TO service_role;
+    `);
+  }
   await run(`
-    REVOKE ALL ON FUNCTION public.${scope} FROM PUBLIC,anon,authenticated;
-    GRANT EXECUTE ON FUNCTION public.${scope} TO service_role;
     ALTER TABLE public.auth_credentials ADD PRIMARY KEY(user_id);
   `);
   assert.equal(db.dataDir, 'memory://');
@@ -46,7 +52,11 @@ async function install() {
     '20261222203045_unified_topic_assignment',
     // The generated 074 upgrade already includes protection. Replay the original before 102.
     '20261223081055_teacher_direct_prior_work',
-  ]) await run(migration(name));
+  ]) {
+    if (target && name.startsWith('20261223081055')) {
+      await run(execFileSync('python3', ['-B','homework074.py','up','--schema','education_private','--apply-script'], {encoding:'utf8'}));
+    } else await run(migration(name));
+  }
 
   for (const name of [
     '20261224071514_portal_rotate_password',
@@ -63,6 +73,9 @@ async function install() {
     '20261227100500_yks_individual_points',
     '20261227103317_teacher_catalogue_test_count',
   ]) {
+    // The private 074 generator already includes 102. Stop at the pre-122 target.
+    if (target && name.startsWith('20261224191237')) continue;
+    if (target && name.startsWith('20261226193000')) break;
     const sql = migration(name);
     if (name.startsWith('20261225160000_')) {
       // Rehearse the original Windows checkout and reject unrelated changes.
@@ -107,8 +120,7 @@ async function install() {
   console.log('PASS 102, 111 and six staging function bodies');
 }
 
-try {
-  await install();
+async function testPortal() {
   const dir = '../../tests/sql/teacher-school-access';
   const files = readdirSync(dir).filter(f => f.endsWith('.sql')).sort();
   assert.ok(files.length >= 31);
@@ -127,6 +139,14 @@ try {
   }
   console.log(passed + '/' + files.length);
   assert.equal(passed, files.length);
+}
+
+try {
+  await install();
+  if (target) {
+    const {rehearse} = await import('./check-145.mjs');
+    await rehearse(db);
+  } else await testPortal();
 } finally {
   await db.close();
 }

@@ -661,6 +661,12 @@ Bu talimat [LGS-Ogrenci-takip-](https://github.com/nurikara077/LGS-Ogrenci-takip
 
 - 2 · [146 · Yayın hazırlığı](docs/yayin-hazirligi-146.md) açık. 115 tam kabulü, yedeğin güncelliği ve hedefe uygun geri dönüş kanıtı eksik. 147 başlatılmadı.
 
+## Adım kaydı · 27 Aralık 2026 · 145 ek kanıt
+
+- 1 · Kullanıcı 144’ü atladı. Eşzamanlı gelen 1f35143 raporu korundu. Panel kabulü tekrarlanmadı.
+- 2 · Dört geçiş, geri dönüş, hata ve tekrar sınandı. Kayıt ve izin karşılaştırması geçti.
+- 3 · [145 · Geçiş ve geri dönüş](docs/gecis-145.md) kısmen tamamlandı. 114 kopyası bu ortamda yok. Uzak ortamlara erişilmedi. 145 ertelendi. 146 açık.
+
 ## İş sırası
 
 [TASKS.md](TASKS.md#plan-112) içindeki altı aşamayı listelenen sırayla izle. 092 ve 109 eski numaralarıyla birer kez sayılır. Ertelenen işi kendiliğinden başlatma. Karşılanmayan bağımlılıkları ilgili satıra yaz. Plan onayı canlı erişimi, SQL uygulaması, silme veya yayın yetkisi vermez.

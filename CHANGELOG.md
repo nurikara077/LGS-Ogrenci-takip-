@@ -6,6 +6,10 @@ Yeni kayıtları en üste ekle. Tarihi, görev numarasını, ortamı, kullanıc�
 
 145 çalıştırılmadı. 146 için iki şifreli dosyanın SHA-256 değerleri ve 115, 123, 143-A, 144 kanıtları incelendi. Uygulama ve veriler değişmedi.
 
+## 27 Aralık 2026 · [145 · Geçiş ve geri dönüş](docs/gecis-145.md)
+
+Dört geçiş, iki hata senaryosu, geri dönüş ve yeniden uygulama bellekte doğrulandı. Normal 143-A tekrarında 31/31 SQL testi geçti. Uygulama değişmedi.
+
 ## 27 Aralık 2026 · [144 · İki kademede panel kabulü](docs/paneller-144.md)
 
 Üç panelin iki kademede girişten çıkışa akışları yerel derlemede geçti. Uzak hesapla bütünleşik test yapılmadı. Uygulama değişmedi.

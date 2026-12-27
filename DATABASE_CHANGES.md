@@ -6,6 +6,10 @@ Test ve canlı Supabase projelerini ayrı izle. Her kayıt için tarih, ortam, g
 
 114 arşivi ve envanterinin disk özetleri eşleşti. 145 atlandı. Geçiş, geri yükleme ve uzak veritabanı erişimi yapılmadı.
 
+## 27 Aralık 2026 · [145 · Geçiş ve geri dönüş](docs/gecis-145.md)
+
+Yalnız PGlite üzerinde 122, 125, 126 ve 134-A denendi. 13 sentetik kayıt ve mevcut izinler korundu. Uzak SQL yok. Gerçek hedef kopyasında tekrar gerekli.
+
 ## 27 Aralık 2026 · [144 · İki kademede panel kabulü](docs/paneller-144.md)
 
 Yerel PGlite belleğinde 102 ve 111 kontrolleri, altı işlev ve 31 portal testi geçti. Python çıktısı geçici çalıştırıcıda LF biçimine çevrildi. Uzak SQL uygulanmadı. Kayıtlar korundu.

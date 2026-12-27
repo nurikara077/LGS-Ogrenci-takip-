@@ -11,6 +11,10 @@
 
 1f35143 staging READY. 113 canlı dağıtım kaydı tarihsel. Yayın hazırlığı tamamlanmadı. Canlı ve main kapsam dışı.
 
+## 27 Aralık 2026 · [145 · Geçiş ve geri dönüş](docs/gecis-145.md)
+
+Yayın yapılmadı. 145 sentetik kontrolü geçti. Gerçek hedef kopyası, 115 ve 146 kanıtları olmadan yayın kabulü verilmedi.
+
 ## 27 Aralık 2026 · [144 · İki kademede panel kabulü](docs/paneller-144.md)
 
 Sabit test adresinde 41d18a9 ve 59f7e60 READY doğrulandı. 144 yalnızca belge güncellemesi. Canlıya erişilmedi.
