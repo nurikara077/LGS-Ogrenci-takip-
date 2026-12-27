@@ -4,6 +4,10 @@
 
 140 tamamlandı. 47 dal incelendi. 084 için bağımsız arşiv doğrulanmadı. 115 açık. Sırada 141 var.
 
+## 27 Aralık 2026 · [139-A · Sekiz ekranın geç yüklenmesi](docs/paketler-139-a.md)
+
+139-A staging’de tamamlandı. Ortak açılış yükü %17,6 azaldı. Üç panel geçti. 115 ve çoklu profil bildirim kontrolü takipte. 140 ayrıca tamamlandı. Sırada 141 var.
+
 ## 27 Aralık 2026 · [139 · Paket boyutları ve derleme uyarıları](docs/paketler-139.md)
 
 139 bağımsız derlemeyle tekrar doğrulandı. Geç yükleme önerisi uygulamaya alınmadı.

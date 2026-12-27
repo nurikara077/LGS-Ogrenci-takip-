@@ -6,6 +6,10 @@ Test ve canlı Supabase projelerini ayrı izle. Her kayıt için tarih, ortam, g
 
 Veritabanına erişim, SQL veya kayıt değişikliği yok. Geri alma uygulanmaz.
 
+## 27 Aralık 2026 · [139-A · Sekiz ekranın geç yüklenmesi](docs/paketler-139-a.md)
+
+Yalnızca istemci yükleme düzeni değişti. Sentetik API kullanıldı. Veritabanına erişim, kayıt işlemi veya geçiş yok.
+
 ## 27 Aralık 2026 · [139 · Paket boyutları ve derleme uyarıları](docs/paketler-139.md)
 
 Yerel sentetik API yanıtları kullanıldı. Veritabanı erişimi, şema ve kayıt değişikliği yok. Geri dönüş uygulanmaz.

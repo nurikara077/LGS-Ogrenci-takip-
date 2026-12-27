@@ -54,7 +54,7 @@ Her görevde durum, kanıt ve kalan işi aynı satırda güncelle. Tamamlandığ
 
 - [x] **137** · **Tamamlandı** · 27 Aralık 2026 · [137 · Üç panelin ekran kontrolleri](docs/paneller-137.md) telefon, tablet ve masaüstünde geçti. [083](docs/ogrenci-kartlari-083.md) ölçümleriyle karşılaştırıldı.
 - [x] **138** · **Tamamlandı** · 27 Aralık 2026 · [138 · Panel açılışları ve sorgular](docs/performans-138.md) ile 025 ve 046 karşılaştırıldı. 18 açılışta gereksiz tekrar saptanmadı.
-- [x] **139** · **Tamamlandı** · 27 Aralık 2026 · [139 · Paket boyutları ve derleme uyarıları](docs/paketler-139.md) incelendi. Açılış yükü ve öncelikli iyileştirmeler ölçüldü.
+- [x] **139** · **Tamamlandı** · 27 Aralık 2026 · [139 · Paket boyutları ve derleme uyarıları](docs/paketler-139.md) incelendi. Açılış yükü ve öncelikli iyileştirmeler ölçüldü. [139-A · Sekiz ekranın geç yüklenmesi](docs/paketler-139-a.md) staging’de tamamlandı (%17,6 azalma).
 - [x] **140** · **Tamamlandı** · 27 Aralık 2026 · [140 · Eski dallar](docs/eski-dallar-140.md) karşılaştırıldı. 34 aday, 13 koruma önerisi. Silme yapılmadı. 084 geçerli.
 - [ ] **141** · **Planlandı** · Kullanılmayan kod, dosya ve bağımlılıkları yeniden tara. [085](docs/temizlik-085.md) sonrası kalan adayları ve silme riskini açıkla.
 - [ ] **142** · **Planlandı** · Supabase yapılandırması, erişim izinleri ve güvenlik uyarılarını incele. Düzeltme etkilerini raporla.

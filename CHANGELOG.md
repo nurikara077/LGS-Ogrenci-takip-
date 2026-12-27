@@ -6,6 +6,10 @@ Yeni kayıtları en üste ekle. Tarihi, görev numarasını, ortamı, kullanıc�
 
 47 eski dal karşılaştırıldı. 32 birleşmiş PR kaynağı ve iki eşdeğer yama belirlendi. Silme veya PR değişikliği yapılmadı.
 
+## 27 Aralık 2026 · [139-A · Sekiz ekranın geç yüklenmesi](docs/paketler-139-a.md)
+
+[f18f5b3](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/f18f5b3b2a3f6dcd47c1c008d7bc065d95e161f7) ile sekiz ekran talep anında yükleniyor. İlk görünüm medyanları 181, 263 ve 348 ms. 129 test ve iki kademede 36 görünüm geçti.
+
 ## 27 Aralık 2026 · [139 · Paket boyutları ve derleme uyarıları](docs/paketler-139.md)
 
 İkinci ölçümde staging sağlayıcısıyla aynı 987.960 bayt yeniden üretildi. Karşılaştırma adımları rapora eklendi.

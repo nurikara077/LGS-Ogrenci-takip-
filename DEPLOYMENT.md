@@ -11,6 +11,10 @@
 
 Test adresinde f18f5b3 READY doğrulandı. 139-A ayrı çalışma. 140 yalnız belge değişikliği. Canlıya erişilmedi.
 
+## 27 Aralık 2026 · [139-A · Sekiz ekranın geç yüklenmesi](docs/paketler-139-a.md)
+
+[f18f5b3](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/f18f5b3b2a3f6dcd47c1c008d7bc065d95e161f7) sabit staging adresinde READY. Vercel App paketi 485,37 kB. Canlıya erişilmedi.
+
 ## 27 Aralık 2026 · [139 · Paket boyutları ve derleme uyarıları](docs/paketler-139.md)
 
 Sabit test adresi d69fe73 READY. Giriş, App ve ExcelJS dosya adları yerel Supabase sağlayıcılı derlemeyle eşleşti.

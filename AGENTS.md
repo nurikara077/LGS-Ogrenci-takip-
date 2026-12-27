@@ -601,6 +601,12 @@ Bu talimat [LGS-Ogrenci-takip-](https://github.com/nurikara077/LGS-Ogrenci-takip
 
 - 5 · [139 tekrar ölçümü](docs/paketler-139.md) Vercel ile eşleşti. Sağlayıcı seçimi 4.747 baytlık farkı açıkladı. Uygulama ve kayıtlar korunuyor. Sırada 140 var.
 
+## Adım kaydı · 27 Aralık 2026 · 139-A
+
+- 1 · da19c20 ile sağlayıcı ve başlangıç ölçümü doğrulandı. Sekiz ekranın yüklenmesi ayrıldı.
+- 2 · [f18f5b3](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/f18f5b3b2a3f6dcd47c1c008d7bc065d95e161f7) staging READY. 129 test, TypeScript, derleme, 36 görünüm ve hata sonrası yeniden yükleme geçti.
+- 3 · [139-A · Sekiz ekranın geç yüklenmesi](docs/paketler-139-a.md) tamamlandı. 138 karşılaştırması raporda. Kayıtlar ve canlı korundu. 140 ayrıca tamamlandı. Sırada 141 var.
+
 ## Adım kaydı · 27 Aralık 2026 · 140
 
 - 1 · Staging da19c20 ve 47 eski çalışma dalı kaydedildi. Açık PR #108 eski dalları kullanmıyor. 084 kaynak dosyaları doğrulandı. Sırada geçmiş ve aktarım karşılaştırması var.
