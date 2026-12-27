@@ -4,6 +4,8 @@ Son belge incelemesi 27 Aralık 2026. Aşağıdaki durumlar [112 planına](TASKS
 
 ## Öncelikli takip
 
+- [140 · Eski dallar](docs/eski-dallar-140.md) · 084 kaynak dosyaları eşleşti. Belgelenen yerel ZIP bu kopyada bulunmadı. Bağımsız yedek doğrulanmadan Cline dalını silme.
+
 - [139 · Paket boyutları ve derleme uyarıları](docs/paketler-139.md) · App ve ExcelJS 500 kB üzerinde. Vercel npm kurulum betikleri ve cache-dir uyarıları takipte. Ekranları geç yükleme denemesi henüz uygulanmadı.
 
 - [133 · Kademe ve şube geçişleri](docs/kademe-gecisleri-133.md) için 5c22047 üzerinde eski seçim, geciken yanıt veya taslak taşınması görülmedi. İptal edilen geçişte taslak korunuyor.

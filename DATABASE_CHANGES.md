@@ -2,6 +2,10 @@
 
 Test ve canlı Supabase projelerini ayrı izle. Her kayıt için tarih, ortam, geçiş adı, ilgili dosya, uygulama sonucu, veri kontrolü ve geri dönüş koşullarını yaz. Hazırlanmış SQL ile uygulanmış işlemi ayır. Gizli değerleri ve satır içeriklerini kaydetme.
 
+## 27 Aralık 2026 · [140 · Eski dallar](docs/eski-dallar-140.md)
+
+Veritabanına erişim, SQL veya kayıt değişikliği yok. Geri alma uygulanmaz.
+
 ## 27 Aralık 2026 · [139 · Paket boyutları ve derleme uyarıları](docs/paketler-139.md)
 
 Yerel sentetik API yanıtları kullanıldı. Veritabanı erişimi, şema ve kayıt değişikliği yok. Geri dönüş uygulanmaz.

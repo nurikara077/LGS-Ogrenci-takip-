@@ -601,6 +601,14 @@ Bu talimat [LGS-Ogrenci-takip-](https://github.com/nurikara077/LGS-Ogrenci-takip
 
 - 5 · [139 tekrar ölçümü](docs/paketler-139.md) Vercel ile eşleşti. Sağlayıcı seçimi 4.747 baytlık farkı açıkladı. Uygulama ve kayıtlar korunuyor. Sırada 140 var.
 
+## Adım kaydı · 27 Aralık 2026 · 140
+
+- 1 · Staging da19c20 ve 47 eski çalışma dalı kaydedildi. Açık PR #108 eski dalları kullanmıyor. 084 kaynak dosyaları doğrulandı. Sırada geçmiş ve aktarım karşılaştırması var.
+
+- 2 · f18f5b3 üzerinde 47 dalın yama sonuçları doğrulandı. 32 birleşmiş PR, iki eşdeğer yama ve korunacak 13 dal belirlendi. Sırada rapor kontrolü var.
+
+- 3 · [140 · Eski dallar](docs/eski-dallar-140.md) tamamlandı. 084 kararı korundu. Dal ve PR silinmedi. Sırada 141 var.
+
 ## İş sırası
 
 [TASKS.md](TASKS.md#plan-112) içindeki altı aşamayı listelenen sırayla izle. 092 ve 109 eski numaralarıyla birer kez sayılır. Ertelenen işi kendiliğinden başlatma. Karşılanmayan bağımlılıkları ilgili satıra yaz. Plan onayı canlı erişimi, SQL uygulaması, silme veya yayın yetkisi vermez.

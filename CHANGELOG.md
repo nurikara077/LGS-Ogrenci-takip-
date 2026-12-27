@@ -2,6 +2,10 @@
 
 Yeni kayıtları en üste ekle. Tarihi, görev numarasını, ortamı, kullanıcıya etkisini, doğrulamayı ve varsa bilinen commit bağlantısını yaz. Dağıtımı ayrıca doğruladıysan yayın durumunu kaydet.
 
+## 27 Aralık 2026 · [140 · Eski dallar](docs/eski-dallar-140.md)
+
+47 eski dal karşılaştırıldı. 32 birleşmiş PR kaynağı ve iki eşdeğer yama belirlendi. Silme veya PR değişikliği yapılmadı.
+
 ## 27 Aralık 2026 · [139 · Paket boyutları ve derleme uyarıları](docs/paketler-139.md)
 
 İkinci ölçümde staging sağlayıcısıyla aynı 987.960 bayt yeniden üretildi. Karşılaştırma adımları rapora eklendi.

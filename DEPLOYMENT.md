@@ -7,6 +7,10 @@
 
 İki Vercel projesi aynı depoyu kullanır. Proje adı, dal, tam commit kimliği, dağıtım hedefi ve Supabase projesini birlikte kontrol et. Gizli değerleri yazdırma.
 
+## 27 Aralık 2026 · [140 · Eski dallar](docs/eski-dallar-140.md)
+
+Test adresinde f18f5b3 READY doğrulandı. 139-A ayrı çalışma. 140 yalnız belge değişikliği. Canlıya erişilmedi.
+
 ## 27 Aralık 2026 · [139 · Paket boyutları ve derleme uyarıları](docs/paketler-139.md)
 
 Sabit test adresi d69fe73 READY. Giriş, App ve ExcelJS dosya adları yerel Supabase sağlayıcılı derlemeyle eşleşti.
