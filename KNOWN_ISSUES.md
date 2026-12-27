@@ -4,6 +4,8 @@ Son belge incelemesi 27 Aralık 2026. Aşağıdaki durumlar [112 planına](TASKS
 
 ## Öncelikli takip
 
+- [125 · LGS kabulü](docs/lgs-kabul-125.md) açık. Belge puanı yönetici ve öğretmen analizlerinde aynı. Öğrenci sınav ekranı ve öğretmen bireysel sonuçları puan taşımıyor. Görünürlük kararı ve tekrar doğrulama bekliyor.
+
 - [124 · Excel ve PDF kabulü](docs/sinav-yukleme-124.md) testte geçti. Güncel yükleme doğrulaması geçmişteki etiketsiz aktarımların kaynağını belirlemez. 115 açık.
 
 - [122 · Haftalık plan](docs/haftalik-plan-122.md) testte giderildi. 500 sınırı geçmiş haftayı kesmiyor. 145 provasında 20261226193000 geçişini kullan. Eşzamanlı 20261226224500 taslağı testte uygulanmadı.

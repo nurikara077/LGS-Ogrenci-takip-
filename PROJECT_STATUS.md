@@ -1,5 +1,9 @@
 # Tarhan360 – Proje durumu
 
+## 27 Aralık 2026 · [125 · LGS kabulü](docs/lgs-kabul-125.md)
+
+125 açık. Üç panelde netler eşleşti. Belge puanı analizlerde var, öğrencinin sınav ekranında ve öğretmenin bireysel sonucunda yok. 115 de açık. Sonraki plan maddesi 126.
+
 ## 27 Aralık 2026 · [124 · Excel ve PDF kabulü](docs/sinav-yukleme-124.md)
 
 124 tamamlandı. İki kademede Excel ve PDF, önizleme, ad ve tarih düzeltmesi, öğrenci kapsamı ve mükerrerlik kontrolleri geçti. 115 açık. Sırada 125 var.

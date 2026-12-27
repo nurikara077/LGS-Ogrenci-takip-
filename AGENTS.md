@@ -455,6 +455,14 @@ Bu talimat [LGS-Ogrenci-takip-](https://github.com/nurikara077/LGS-Ogrenci-takip
 
 - 3 · [124 · Excel ve PDF kabulü](docs/sinav-yukleme-124.md) tamamlandı. Dört yerel Chrome senaryosu geçti. Uzak kayıtlar korunuyor. 115 açık. Sırada 125 LGS hesapları var.
 
+## Adım kaydı · 27 Aralık 2026 · 125
+
+- 1 · Staging d56bc01 kontrol edildi. Sırada soru sınırları, ders ve oturum netleri, puan kaynağı ve üç panelin sentetik karşılaştırması var.
+
+- 2 · 74 test ve iki SQL kapsam denemesi geçti. Aynı sentetik sınavda puan yönetici ve öğretmen analizinde var, öğretmen ayrıntısı ve öğrenci yanıtında yok. Sırada tam öğrenci yanıtıyla Chrome ve puan sınırları var.
+
+- 3 · [125 · LGS kabulü](docs/lgs-kabul-125.md) açık. Chrome’da üç panel 35,33 sözel, 23 sayısal ve 58,33 toplam net gösterdi. 412,34567 belge puanı yalnız analizlerde görüldü. Sırada bireysel puan görünürlüğü kararı var.
+
 ## İş sırası
 
 [TASKS.md](TASKS.md#plan-112) içindeki altı aşamayı listelenen sırayla izle. 092 ve 109 eski numaralarıyla birer kez sayılır. Ertelenen işi kendiliğinden başlatma. Karşılanmayan bağımlılıkları ilgili satıra yaz. Plan onayı canlı erişimi, SQL uygulaması, silme veya yayın yetkisi vermez.

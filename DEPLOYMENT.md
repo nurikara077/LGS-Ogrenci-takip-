@@ -7,6 +7,10 @@
 
 İki Vercel projesi aynı depoyu kullanır. Proje adı, dal, tam commit kimliği, dağıtım hedefi ve Supabase projesini birlikte kontrol et. Gizli değerleri yazdırma.
 
+## 27 Aralık 2026 · [125 · LGS kabulü](docs/lgs-kabul-125.md)
+
+Sabit test adresi d56bc01 sürümünde READY olarak doğrulandı. Chrome kontrolleri yerel sentetik yanıtlarla yapıldı. Uygulama yayını yapılmadı. Canlıya ve main dalına erişilmedi.
+
 ## 27 Aralık 2026 · [124 · Excel ve PDF kabulü](docs/sinav-yukleme-124.md)
 
 Sabit test adresinde Vercel eab815a için READY gösterdi. Chrome kabulü yerel ve sentetikti. Uygulama yayını yapılmadı. Canlıya ve main dalına erişilmedi.

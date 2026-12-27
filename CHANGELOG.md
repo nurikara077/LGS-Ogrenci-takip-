@@ -2,6 +2,10 @@
 
 Yeni kayıtları en üste ekle. Tarihi, görev numarasını, ortamı, kullanıcıya etkisini, doğrulamayı ve varsa bilinen commit bağlantısını yaz. Dağıtımı ayrıca doğruladıysan yayın durumunu kaydet.
 
+## 27 Aralık 2026 · [125 · LGS kabulü](docs/lgs-kabul-125.md)
+
+Staging d56bc01 üzerinde 74 hedefli test, ek hesap denemeleri, yalıtılmış SQL ve yerel Chrome karşılaştırması yapıldı. Puan görünürlüğü farkı kaydedildi. Yalnız belgeler değişti.
+
 ## 27 Aralık 2026 · [124 · Excel ve PDF kabulü](docs/sinav-yukleme-124.md)
 
 Staging eab815a için 139 test, dört yerel Chrome akışı ve iki yalıtılmış SQL dosyası geçti. Yalnız belgeler değişti.
