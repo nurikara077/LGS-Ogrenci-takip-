@@ -1,5 +1,9 @@
 # Tarhan360 – Proje durumu
 
+## 27 Aralık 2026 · 131 ara kayıt
+
+Öğretmen paneli incelemesi açık. Staging 89ea4b7 üzerinde 154 test ve 13 yalıtılmış SQL senaryosu geçti. management-scope.sql eski onay beklentisinde durdu (121). Sırada yerel Chrome ile menüler, boş durum ve hata kontrolleri, ardından rapor ve hafıza güncellemesi var. Uzak veritabanına yazılmadı. Canlıya dokunma.
+
 ## 27 Aralık 2026 · [130 · Yönetici kabulü](docs/yonetici-130.md) · Son kabul
 
 130 testte tamamlandı. İki ekranda liste hatası, boş durum ve yeniden deneme doğrulandı. 115 açık. Sırada 131 var.
