@@ -2,6 +2,10 @@
 
 Yeni kayıtları en üste ekle. Tarihi, görev numarasını, ortamı, kullanıcıya etkisini, doğrulamayı ve varsa bilinen commit bağlantısını yaz. Dağıtımı ayrıca doğruladıysan yayın durumunu kaydet.
 
+## 27 Aralık 2026 · [144 · İki kademede panel kabulü](docs/paneller-144.md)
+
+Üç panelin iki kademede girişten çıkışa akışları yerel derlemede geçti. Uzak hesapla bütünleşik test yapılmadı. Uygulama değişmedi.
+
 ## 27 Aralık 2026 · [143-A · SQL testleri ve geçişler](docs/sql-143-a.md)
 
 Staging üzerinde SQL provası ve üç test güncellendi. 111 önkoşulu aynı gövdenin iki satır sonunu tanıyor. 31/31 portal testi ve iki onarım kurulumu geçti. Kullanıcı akışları değişmedi.

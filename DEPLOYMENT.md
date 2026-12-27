@@ -7,6 +7,10 @@
 
 İki Vercel projesi aynı depoyu kullanır. Proje adı, dal, tam commit kimliği, dağıtım hedefi ve Supabase projesini birlikte kontrol et. Gizli değerleri yazdırma.
 
+## 27 Aralık 2026 · [144 · İki kademede panel kabulü](docs/paneller-144.md)
+
+Sabit test adresinde 41d18a9 ve 59f7e60 READY doğrulandı. 144 yalnızca belge güncellemesi. Canlıya erişilmedi.
+
 ## 27 Aralık 2026 · [143-A · SQL testleri ve geçişler](docs/sql-143-a.md)
 
 Staging test ve geçiş dosyaları güncellendi. Uzak SQL uygulanmadı. Uygulama kodu değişmedi. Test sitesi dağıtımı tekrar doğrulanmadı. Canlıya erişilmedi.

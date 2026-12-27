@@ -1,5 +1,9 @@
 # Tarhan360 – Proje durumu
 
+## 27 Aralık 2026 · [144 · İki kademede panel kabulü](docs/paneller-144.md)
+
+144 katman bazında tamamlandı. Altı sentetik panel akışı, on tarayıcı testi ve 31 SQL dosyası geçti. 115 açık. Sırada 145 var.
+
 ## 27 Aralık 2026 · [143-A · SQL testleri ve geçişler](docs/sql-143-a.md)
 
 143-A tamamlandı. Yedi dosya ve iki geçiş yerelde geçti. 111 geçmiş farkı izleniyor. 32/40 (%80), 115 açık. Sırada 144 var.

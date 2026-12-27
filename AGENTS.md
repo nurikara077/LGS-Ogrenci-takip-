@@ -647,6 +647,14 @@ Bu talimat [LGS-Ogrenci-takip-](https://github.com/nurikara077/LGS-Ogrenci-takip
 - 2 · Deneme şeması, üç SQL testi ve 111 satır sonu kontrolü güncellendi. 102 için özgün 074 kullanıldı.
 - 3 · [143-A · SQL testleri ve geçişler](docs/sql-143-a.md) tamamlandı. 31/31 portal testi, iki onarım kurulumu ve iki geçiş geçti. 111 geçmiş farkı korunuyor. Canlıya erişilmedi. Sırada 144 var.
 
+## Adım kaydı · 27 Aralık 2026 · 144
+
+- 1 · Staging 41d18a9 sabit test adresinde READY. Ayrı Supabase sağlayıcılı derleme ve altı dosyada on tarayıcı testi geçti. Sırada iki kademede altı panel akışı var.
+
+- 2 · Altı yerel Chrome akışı geçti. 143-A uygulama dosyalarını değiştirmedi. Sırada bellekte SQL tekrarı var.
+
+- 3 · [144 · İki kademede panel kabulü](docs/paneller-144.md) tamamlandı. 31/31 portal testi geçti. Gerçek hesap ve uzak API zinciri sınanmadı. Sırada 145 var.
+
 ## İş sırası
 
 [TASKS.md](TASKS.md#plan-112) içindeki altı aşamayı listelenen sırayla izle. 092 ve 109 eski numaralarıyla birer kez sayılır. Ertelenen işi kendiliğinden başlatma. Karşılanmayan bağımlılıkları ilgili satıra yaz. Plan onayı canlı erişimi, SQL uygulaması, silme veya yayın yetkisi vermez.

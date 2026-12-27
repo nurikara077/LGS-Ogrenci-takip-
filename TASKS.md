@@ -7,7 +7,7 @@ Her numara bağımsız takip edilir. Tamamlanan işi işaretle, tarih ve kanıt�
 <a id="plan-112"></a>
 ## 26 Aralık 2026 · 40 görevlik yol haritası
 
-Öncelik yukarıdan aşağıya okunur. 115 için bağımsız kaynak envanteri bekleniyor. Sırada **144** var. 32 tamamlandı, 1 açık, 1 ertelendi ve 6 planlandı. 092 ve 109 mevcut numaralarıyla bu plana dahildir. 117, 110 ve 111'in birlikte doğrulanmasıdır.
+Öncelik yukarıdan aşağıya okunur. 115 için bağımsız kaynak envanteri bekleniyor. Sırada **145** var. 33 tamamlandı, 1 açık, 1 ertelendi ve 5 planlandı. 092 ve 109 mevcut numaralarıyla bu plana dahildir. 117, 110 ve 111'in birlikte doğrulanmasıdır.
 
 Her görevde durum, kanıt ve kalan işi aynı satırda güncelle. Tamamlandığında kutuyu işaretle. Açık işte kısmi kanıt vardır. Ertelenen iş yeni kararı bekler. Planlanan iş henüz başlamamıştır. Geçerli eski kanıtı sürümüyle kullan, değişen kapsamı yeniden sına. Her görev için ayrı rapor ver. Bu liste canlı erişim, yazma, silme veya yayın onayı vermez.
 
@@ -62,7 +62,7 @@ Her görevde durum, kanıt ve kalan işi aynı satırda güncelle. Tamamlandığ
 ### 6 · Nihai kabul ve yayın · 7 görev
 
 - [x] **143** · **Tamamlandı** · 27 Aralık 2026 · [143 · Otomatik test ve derlemeler](docs/testler-143.md) aynı sürümde raporlandı. [143-A · SQL testleri ve geçişler](docs/sql-143-a.md) ile yedi başarısız dosya ve iki geçiş yerelde geçti.
-- [ ] **144** · **Planlandı** · Üç panelin uçtan uca kabulünü iki kademede yap. Bekleyen kritik kusurları kaydet.
+- [x] **144** · **Tamamlandı** · 27 Aralık 2026 · [144 · İki kademede panel kabulü](docs/paneller-144.md) katman bazında geçti. Altı sentetik akış, on tarayıcı testi ve 31 SQL dosyası. Uzak hesap sınanmadı.
 - [ ] **145** · **Planlandı** · Hedef şemaya uygun geçiş ve geri dönüşü yalıtılmış kopyada prova et. Kayıtları ve izinleri karşılaştır.
 - [ ] **146** · **Planlandı** · Yayın öncesi güncel yedek, geri yükleme kanıtı, geri dönüş koşulları ve sorumluları doğrula.
 - [ ] **147** · **Planlandı** · Yalnız kabul kontrolleri ve açık yayın onayı sonrası [yayın prosedürü](DEPLOYMENT.md) ile gerekli geçişleri ve staging–main eşitlemesini yap.
