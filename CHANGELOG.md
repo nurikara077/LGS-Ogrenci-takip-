@@ -2,6 +2,10 @@
 
 Yeni kayıtları en üste ekle. Tarihi, görev numarasını, ortamı, kullanıcıya etkisini, doğrulamayı ve varsa bilinen commit bağlantısını yaz. Dağıtımı ayrıca doğruladıysan yayın durumunu kaydet.
 
+## 27 Aralık 2026 · [130 · Yönetici kabulü](docs/yonetici-130.md) · Son kabul
+
+45d8d86 ile Katılım Tarihleri ve lise sonuç girişinde hata ve boş liste ayrıldı. Yeniden deneme yalnız listeyi okuyor. 73 test ve derleme geçti.
+
 ## 27 Aralık 2026 · [130 · Yönetici kabulü](docs/yonetici-130.md)
 
 10 menü hedefi, 57 uygulama testi ve sekiz SQL senaryosu geçti. İki ekran hatası ve 121’deki eski öğretmen testi beklentileri kaydedildi. Yalnız belgeler değişti.

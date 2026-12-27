@@ -4,7 +4,7 @@ Son belge incelemesi 27 Aralık 2026. Aşağıdaki durumlar [112 planına](TASKS
 
 ## Öncelikli takip
 
-- [130 · Yönetici kabulü](docs/yonetici-130.md) açık. Katılım listesi hatada boş görünüyor. Lise sonuç girişinde öğrenci listesi yüklenemeyince form açıklamasız kayboluyor. Hata, boş liste ve yeniden deneme ayrı doğrulanmalı.
+- [130 · Yönetici kabulü](docs/yonetici-130.md) testte tamamlandı. Katılım ve lise sınav girişindeki iki liste hatası giderildi. Canlıya aktarılmadı.
 
 - [129 · Üç panelde sınav sonuçları](docs/roller-129.md) kapsamında yeni hata bulunmadı. Eksik belge puanı bireysel sonuçta boş, analizde çizgi olarak görünüyor.
 

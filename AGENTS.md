@@ -523,6 +523,8 @@ Bu talimat [LGS-Ogrenci-takip-](https://github.com/nurikara077/LGS-Ogrenci-takip
 
 - 6 · 130 için 14 dosyada 73 test ve derleme geçti. Yerel Chrome’da hata, yeniden deneme, boş ve dolu yanıtlar ile erişim reddi doğrulandı. Katılım doğrulaması tekrarlanmadı. Sırada staging dağıtımı ve son kabul var.
 
+- 7 · [130 · Yönetici kabulü](docs/yonetici-130.md) testte tamamlandı. 45d8d86 sabit test adresinde READY. 115 açık. Sırada 131 var.
+
 ## İş sırası
 
 [TASKS.md](TASKS.md#plan-112) içindeki altı aşamayı listelenen sırayla izle. 092 ve 109 eski numaralarıyla birer kez sayılır. Ertelenen işi kendiliğinden başlatma. Karşılanmayan bağımlılıkları ilgili satıra yaz. Plan onayı canlı erişimi, SQL uygulaması, silme veya yayın yetkisi vermez.

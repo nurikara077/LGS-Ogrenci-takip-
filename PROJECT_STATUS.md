@@ -1,5 +1,9 @@
 # Tarhan360 – Proje durumu
 
+## 27 Aralık 2026 · [130 · Yönetici kabulü](docs/yonetici-130.md) · Son kabul
+
+130 testte tamamlandı. İki ekranda liste hatası, boş durum ve yeniden deneme doğrulandı. 115 açık. Sırada 131 var.
+
 ## 27 Aralık 2026 · [130 · Yönetici kabulü](docs/yonetici-130.md)
 
 130 açık. Katılım Tarihleri ve lise sonuç girişinin yükleme hataları düzeltilip yeniden doğrulanmalı. 115 açık. Sonraki plan maddesi 131.

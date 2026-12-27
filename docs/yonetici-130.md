@@ -1,13 +1,21 @@
 # 130 · Yönetici menüleri, temel işlemler ve hata durumları
 
-27 Aralık 2026 · [Staging 49494fe](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/49494fe06efb10e646c9372a725a947ac27c286e) · Açık
+27 Aralık 2026 · [Staging 45d8d86](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/45d8d86a61a91772263c590218798daae3a4d962) · Testte tamamlandı
 
-## Kabulü engelleyen iki durum
+## Son kabul
+
+- Katılım Tarihleri listesi yüklenemezse yalnız hata ve Tekrar dene görünür. Başarılı boş yanıt ile dolu liste ayrı gösterilir. Geçersiz liste yanıtı boş sayılmaz. Tarih doğrulama başarılı olup yenileme başarısız olduğunda tekrar deneme yalnız listeyi getirir. Sentetik isteklere göre bir doğrulama ve ardından iki okuma yapıldı.
+- Yönetici panelinde Lise → Sonuç girişi ekranında geçici öğrenci listesi hatası Tekrar dene ile giderilebiliyor. Liste boşsa açıklama ve Listeyi yenile gösteriliyor. Öğrenci geldiğinde form açılabiliyor. Erişim reddinde kayıt formu gösterilmiyor. Eski karma ekranın isteğe bağlı lise bölümü öğrenci listesi doğrulanmadan açılmıyor.
+- [Chrome testi](../src/components/admin/AdminListRecovery.browser.test.ts) dahil 14 dosyada 73 test geçti. Yerel Chrome’da gerçek yönetici bileşenleri sentetik yanıtlarla sınandı. HTTP 503, 403, boş ve dolu liste ile doğrulama sonrası yenileme kontrol edildi. Ortaokul sınav girişi de yeniden sınandı.
+- İlk derlemede kalan eski hata bloğu temizlendi. Son derleme başarılı, Vite paket boyutu uyarısı verdi. Sabit test adresinde 45d8d86 READY doğrulandı. Uzak hesapla giriş ve tüm test paketi yapılmadı. Veritabanına yazılmadı. Canlıya ve main dalına dokunulmadı.
+- Önceki incelemede kaydedilen öğretmen SQL testi uyumsuzluğu [121](odev-yonetimi-121.md) kapsamında izleniyor. Bu arayüz düzeltmesinde değiştirilmedi ve yeniden çalıştırılmadı.
+
+## İlk inceleme · 49494fe · Sonradan giderilen iki durum
 
 1. [Katılım Tarihleri](../src/components/admin/AdminStudentMembershipsView.tsx) açıldığında liste isteğine HTTP 503 döndürülürse “Katılım kayıtları yüklenemedi.” ve “Doğrulama bekleyen üyelik kaydı yok.” birlikte görünüyor. Ekranda yeniden deneme düğmesi yok. Hata varken boş durum gizlenmeli. Tekrar deneme sonrasında yalnız başarılı ve boş yanıt için kayıt yok iletisi gösterilmeli.
 2. [Lise sonuç girişi](../src/components/admin/AdminYksResultsSection.tsx) için yönetici kademe yetkisi doğrulandıktan sonra öğrenci listesi isteği HTTP 503 alırsa form kayboluyor. Yerel hata veya listeyi yeniden yükleme seçeneği görünmüyor. Ortaokulda aynı durumda açıklama ve Tekrar dene var. Yetkisiz durumda içerik göstermeden geçici hatayı ayırmak gerekiyor. Başarılı fakat boş lise listesinde seçim alanında yalnız “Seçiniz” var. Öğrenci olmadığını da açıkça belirtmek önerilir.
 
-Son kabulde iki ekran için hata → yeniden deneme → boş ve dolu yanıt akışlarını sınayın. Kod değişikliği yapılmadı.
+İki bulgunun son kabulü yukarıda kaydedildi.
 
 ## Doğrulanan kapsam
 
