@@ -7,7 +7,7 @@ Her numara bağımsız takip edilir. Tamamlanan işi işaretle, tarih ve kanıt�
 <a id="plan-112"></a>
 ## 26 Aralık 2026 · 40 görevlik yol haritası
 
-Öncelik yukarıdan aşağıya okunur. 115 için bağımsız kaynak envanteri bekleniyor. Sırada **133** var. 21 tamamlandı, 1 açık, 1 ertelendi ve 17 planlandı. 092 ve 109 mevcut numaralarıyla bu plana dahildir. 117, 110 ve 111'in birlikte doğrulanmasıdır.
+Öncelik yukarıdan aşağıya okunur. 115 için bağımsız kaynak envanteri bekleniyor. Sırada **133 son dağıtım doğrulaması** var. 21 tamamlandı, 2 açık, 1 ertelendi ve 16 planlandı. 092 ve 109 mevcut numaralarıyla bu plana dahildir. 117, 110 ve 111'in birlikte doğrulanmasıdır.
 
 Her görevde durum, kanıt ve kalan işi aynı satırda güncelle. Tamamlandığında kutuyu işaretle. Açık işte kısmi kanıt vardır. Ertelenen iş yeni kararı bekler. Planlanan iş henüz başlamamıştır. Geçerli eski kanıtı sürümüyle kullan, değişen kapsamı yeniden sına. Her görev için ayrı rapor ver. Bu liste canlı erişim, yazma, silme veya yayın onayı vermez.
 
@@ -45,7 +45,7 @@ Her görevde durum, kanıt ve kalan işi aynı satırda güncelle. Tamamlandığ
 - [x] **130** · **Tamamlandı** · [130 · Yönetici kabulü](docs/yonetici-130.md) menü, temel işlemler, boş liste, hata ve yeniden deneme kontrolleri testte geçti.
 - [x] **131** · **Tamamlandı** · [131 · Öğretmen paneli](docs/ogretmen-131.md) menü, atama, ödev, rapor ve hata kontrolleri geçti. Eski SQL beklentisi 143 öncesi takipte.
 - [x] **132** · **Tamamlandı** · [132 · Öğrenci paneli](docs/ogrenci-132.md) menü, profil, ödev, dolu ve boş plan ile sınav ayrıntıları testte doğrulandı.
-- [ ] **133** · **Planlandı** · Ortaokul, lise, sınıf ve şube geçişlerinde önceki seçim, veri ve düzenleme formunun kalmadığını doğrula.
+- [ ] **133** · **Açık** · [133 · Kademe ve şube geçişleri](docs/kademe-gecisleri-133.md) için üç arayüz hatası giderildi. Beş Chrome senaryosu ve 118 hedefli test geçti. Sabit test dağıtımı doğrulanacak.
 - [ ] **134** · **Planlandı** · Kaynak, kitap, sayfa, test, kısmi ilerleme ve beş renkli takibi öğrenci bazında karşılaştır. 118 ve 120’deki sayfa ve test çakışmasında kesin eşleşme için uyarı veya engel kararını değerlendir.
 - [ ] **135** · **Planlandı** · Bildirim, duyuru, hedef kitle ve okunma durumlarını rol ve kademe bazında doğrula.
 - [ ] **136** · **Planlandı** · Parola üretimi, tek gösterim, ilk giriş, sıfırlama, oturum yenileme, Beni hatırla ve çıkış akışlarını doğrula.

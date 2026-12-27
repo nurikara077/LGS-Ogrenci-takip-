@@ -541,6 +541,12 @@ Bu talimat [LGS-Ogrenci-takip-](https://github.com/nurikara077/LGS-Ogrenci-takip
 
 - 3 · [132 · Öğrenci paneli](docs/ogrenci-132.md) testte tamamlandı. Profil seçimi, kontrol günü ve kaydetmeden formdan çıkış iki kademede geçti. Sırada 133 var.
 
+## Adım kaydı · 27 Aralık 2026 · 133
+
+- 1 · Staging f03f995 ve sabit test adresi READY doğrulandı. Kademe, sınıf ve şube geçişleri için yalıtılmış Chrome denemeleri hazırlandı.
+- 2 · Üç hata yeniden üretildi: Tümü filtresine geçişte öğrenci formu kaldı, sınıf seviyesi geri seçilince ad taslağı açıldı, kaynak seviyesi değişince eski kitap formu kaldı. Kapsamlı kayıt ve SQL değişikliği yok.
+- 3 · [133 · Kademe ve şube geçişleri](docs/kademe-gecisleri-133.md) için üç hata giderildi. Beş Chrome senaryosu, 118 hedefli test, TypeScript ve iki derleme geçti. Sırada staging dağıtımının doğrulanması var.
+
 ## İş sırası
 
 [TASKS.md](TASKS.md#plan-112) içindeki altı aşamayı listelenen sırayla izle. 092 ve 109 eski numaralarıyla birer kez sayılır. Ertelenen işi kendiliğinden başlatma. Karşılanmayan bağımlılıkları ilgili satıra yaz. Plan onayı canlı erişimi, SQL uygulaması, silme veya yayın yetkisi vermez.

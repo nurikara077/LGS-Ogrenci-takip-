@@ -1,5 +1,9 @@
 # Tarhan360 – Proje durumu
 
+## 27 Aralık 2026 · [133 · Kademe ve şube geçişleri](docs/kademe-gecisleri-133.md)
+
+133 yerel staging kopyasında kabul edildi. Üç yönetici filtre/form kusuru giderildi. Beş sentetik Chrome senaryosu ve 118 hedefli test geçti. Test dağıtım doğrulaması bekliyor. 115 açık ve 143 öncesi SQL test bakımı takipte.
+
 ## 27 Aralık 2026 · [132 · Öğrenci paneli](docs/ogrenci-132.md)
 
 132 testte tamamlandı. 115 açık. Sırada 133 kademe, sınıf ve şube geçişleri var. 143 öncesi 121 ve 131’deki SQL test bakımı takipte.

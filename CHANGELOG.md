@@ -2,6 +2,10 @@
 
 Yeni kayıtları en üste ekle. Tarihi, görev numarasını, ortamı, kullanıcıya etkisini, doğrulamayı ve varsa bilinen commit bağlantısını yaz. Dağıtımı ayrıca doğruladıysan yayın durumunu kaydet.
 
+## 27 Aralık 2026 · [133 · Kademe ve şube geçişleri](docs/kademe-gecisleri-133.md)
+
+Yönetici ekranında şube/sınıf seviyesi geçişinde önceki düzenleme formu ve kaynak seçimi temizlenir; öğrenci taslağından ayrılmadan önce onay korunur. Beş Chrome senaryosu, 118 hedefli test, TypeScript ve derlemeler geçti. Staging dağıtımı bekliyor.
+
 ## 27 Aralık 2026 · [132 · Öğrenci paneli](docs/ogrenci-132.md)
 
 109 hedefli test ve 10 SQL senaryosu geçti. Öğrenci menüleri, profil, ödev filtreleri, boş ve dolu haftalar, 501 kayıtlı geçmiş ve sınav ayrıntıları doğrulandı. Yalnız belgeler değişti.

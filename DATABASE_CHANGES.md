@@ -2,6 +2,10 @@
 
 Test ve canlı Supabase projelerini ayrı izle. Her kayıt için tarih, ortam, geçiş adı, ilgili dosya, uygulama sonucu, veri kontrolü ve geri dönüş koşullarını yaz. Hazırlanmış SQL ile uygulanmış işlemi ayır. Gizli değerleri ve satır içeriklerini kaydetme.
 
+## 27 Aralık 2026 · [133 · Kademe ve şube geçişleri](docs/kademe-gecisleri-133.md)
+
+Yalnızca istemci durumu ve tarayıcı regresyon testi değişti. Supabase bağlantısı, SQL geçişi, uzak sorgu veya yazma yapılmadı. Sentetik tarayıcı istekleri yalıtıldı; mevcut kayıtlar üzerinde işlem yapılmadı.
+
 ## 27 Aralık 2026 · [132 · Öğrenci paneli](docs/ogrenci-132.md)
 
 Test şeması salt okunur alındı. Öğrenci işlemleri ve sınav karşılaştırmaları boş kopyada sınandı. Sentetik işlemler geri alındı. Uzak yazma veya geçiş yok.
