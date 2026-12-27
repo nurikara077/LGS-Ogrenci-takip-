@@ -12,12 +12,12 @@ Son belge incelemesi 26 Aralık 2026. Aşağıdaki durumlar [112 planına](TASKS
 
 - **116 tamamlandı** · [116 · Sentetik rol kontrolleri](docs/rol-kapsami-116.md) uygulama düzeyinde geçti. 113’teki şema ve politika farkları için uzak ortam eşdeğerliği sonucu çıkarma.
 
-- **115 ve 123** · [115 · Yalıtılmış geri yükleme](docs/yedek-115.md) ile mevcut PDF ve kayıtlar doğrulandı. 14 kaynak etiketi boş, 13 aktarım için dosya yok. 105 denetimi UNKNOWN_KIND ile duruyor. Bağımsız kanıt olmadan kaynak türü atama. Harici kopya teyidi yok.
+- **115 açık** · [123 · Aktarım kanıtları](docs/aktarim-kaniti-123.md) kapsamında 114 yedeğinde 3 Excel işareti ve 1 PDF bağlantısı bulundu. 10 kaynak belirsiz. 105 UNKNOWN_KIND ile durdu. Bağımsız envanter ve harici kopya teyidi bekliyor.
 
 - **113 tamamlandı** · [113 incelemesi](docs/ortam-karsilastirma-113.md) ile 44 ortak sütun ve 33 işlev tanımında fark bulundu. 114–116 ve 145 için canlı şemayı esas al. Eski dal temizliğinde test projesinin Production dalını dikkate al.
 - **092 ertelendi** · Tarihsel ZIP ve fark için kurtarma kanıtı bekleniyor. Yeni paketi 114–115 ile ayrı izle. Çoklu PDF doğrulamasında yalnız sentetik testler yeterli olmaz.
 - **109 ve 117 tamamlandı** · [117 · Silme ve yeniden atama](docs/odev-silme-117.md) kapsamında üyelik değişen eski konu grubu lisede kilitli kaldı. 111’in eski test_homework_submit yolu lise uyarlamasında 23503 verdi. Güncel portal geçti. [121 · Ödev yönetimi](docs/odev-yonetimi-121.md) kapsamında kademe ileten iki yol geçti. Kapsamsız çağrı riski ve yönetim SQL testinin eski onay ve silme beklentileri 143 öncesi ele alınmalı.
-- **123** · Altı eski aktarımda tür bilgisi belirsiz. Bağımsız kanıt olmadan toplu güncelleme yapma.
+- **123 incelemesi tamamlandı** · 011 ve 106 kapsamında 6 test aktarımının türü belirsiz. Kanıtsız etiketleme yapma.
 - **136 ve 142** · 070 genel SQL örneğindeki kapsam ile izin bulgularını ayrıca değerlendir. Kayıt boşluğu 108 için dayanak bulunmadı.
 
 ## Tarihli bulgular ve takip ölçütleri

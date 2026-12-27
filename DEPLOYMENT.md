@@ -7,6 +7,10 @@
 
 İki Vercel projesi aynı depoyu kullanır. Proje adı, dal, tam commit kimliği, dağıtım hedefi ve Supabase projesini birlikte kontrol et. Gizli değerleri yazdırma.
 
+## 27 Aralık 2026 · [123 · Aktarım kanıtları](docs/aktarim-kaniti-123.md)
+
+Staging 6dea1a4 üzerinden belge incelemesi yapıldı. Uygulama yayını yapılmadı. 115 tam kurtarma kabulü açık. Canlıya erişilmedi.
+
 ## 27 Aralık 2026 · [122 · Haftalık plan](docs/haftalik-plan-122.md)
 
 Sabit [test adresi](https://lgs-ogrenci-takip-staging.vercel.app) için Vercel staging dalındaki [c213d1b](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/c213d1b) sürümünü READY olarak gösterdi. Canlıya ve main dalına erişilmedi.

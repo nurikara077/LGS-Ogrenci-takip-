@@ -2,6 +2,10 @@
 
 Test ve canlı Supabase projelerini ayrı izle. Her kayıt için tarih, ortam, geçiş adı, ilgili dosya, uygulama sonucu, veri kontrolü ve geri dönüş koşullarını yaz. Hazırlanmış SQL ile uygulanmış işlemi ayır. Gizli değerleri ve satır içeriklerini kaydetme.
 
+## 27 Aralık 2026 · [123 · Aktarım kanıtları](docs/aktarim-kaniti-123.md)
+
+Uzak sorgu, SQL geçişi veya veri değişikliği yok. Kaynak türleri yalnız bellekte değerlendirildi. Yedekler değiştirilmedi.
+
 ## 27 Aralık 2026 · [122 · Haftalık plan](docs/haftalik-plan-122.md)
 
 [20261226193000_weekly_task_pages](supabase/migrations/20261226193000_weekly_task_pages.sql) kullanıcı onayıyla yalnız lgs-takip-staging üzerinde uygulandı ve geçiş geçmişi doğrulandı. İki özel okuma işlevi ve yalnız sunucudan çağrılan iki RPC eklendi. tasks, task_tests, study_records ve student_test_progress satır sayıları ve içerik özetleri değişmedi. 20261226224500 ayrı bir taslaktır, uygulanmadı. 145 provasında yinelenen taslağı geçiş listesinden ayır. Geri dönüş gerekirse önce uyumlu uygulamaya dön, sonra yalnız 20261226193000 geçişinin iki dış ve ardından iki özel işlevini kaldır.

@@ -1,5 +1,9 @@
 # Tarhan360 – Proje durumu
 
+## 27 Aralık 2026 · [123 · Aktarım kanıtları](docs/aktarim-kaniti-123.md)
+
+123 incelemesi tamamlandı. Testte 6, 114 yedeğinde 10 kaynak belirsiz. Üç Excel işareti ve bir PDF bağlantısı tam envanter sağlamıyor. 115 açık. Sırada 124 var.
+
 ## 27 Aralık 2026 · [122 · Haftalık plan](docs/haftalik-plan-122.md)
 
 İki kademede öğretmen ve öğrenci 501 ödevli haftada 501, en eski tek ödevli haftada 1 kayıt gösterdi. Ödev kimlikleri eşleşti. Sırada 123 var.

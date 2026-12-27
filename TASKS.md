@@ -7,7 +7,7 @@ Her numara bağımsız takip edilir. Tamamlanan işi işaretle, tarih ve kanıt�
 <a id="plan-112"></a>
 ## 26 Aralık 2026 · 40 görevlik yol haritası
 
-Öncelik yukarıdan aşağıya okunur. 115 için 123 kanıtı bekleniyor. Sırada **123** var. 11 tamamlandı, 1 açık, 1 ertelendi ve 27 planlandı. 092 ve 109 mevcut numaralarıyla bu plana dahildir. 117, 110 ve 111'in birlikte doğrulanmasıdır.
+Öncelik yukarıdan aşağıya okunur. 115 için bağımsız kaynak envanteri bekleniyor. Sırada **124** var. 12 tamamlandı, 1 açık, 1 ertelendi ve 26 planlandı. 092 ve 109 mevcut numaralarıyla bu plana dahildir. 117, 110 ve 111'in birlikte doğrulanmasıdır.
 
 Her görevde durum, kanıt ve kalan işi aynı satırda güncelle. Tamamlandığında kutuyu işaretle. Açık işte kısmi kanıt vardır. Ertelenen iş yeni kararı bekler. Planlanan iş henüz başlamamıştır. Geçerli eski kanıtı sürümüyle kullan, değişen kapsamı yeniden sına. Her görev için ayrı rapor ver. Bu liste canlı erişim, yazma, silme veya yayın onayı vermez.
 
@@ -17,7 +17,7 @@ Her görevde durum, kanıt ve kalan işi aynı satırda güncelle. Tamamlandığ
 - [x] **113** · **Tamamlandı** · 26 Aralık 2026 · [113 incelemesi](docs/ortam-karsilastirma-113.md) ile GitHub, Vercel ve Supabase karşılaştırıldı. Şema farkları 114–116 ve 145 için kaydedildi.
 - [ ] **092** · **Ertelendi** · [066–067 öncesi çevrimdışı paket](docs/cevrimdisi-kontrol-092.md). Ayrı SHA-256 kaydı, temel kopya, fark ve anahtarla kurtarmayı doğrula. Yeni paket eski paketin kanıtı sayılmaz. Yeniden başlatma kararı bekliyor.
 - [x] **114** · **Tamamlandı** · 26 Aralık 2026 · [114 · Canlı yedeği](docs/yedek-114.md) ile 51 tablo, bir PDF, envanter ve ayrı anahtar doğrulandı. Geçmiş kaynak türleri 115 ve 123 kapsamında.
-- [ ] **115** · **Açık** · [115 · Yalıtılmış geri yükleme](docs/yedek-115.md) ile tablo, kayıt, ilişki, işlev ve PDF kontrolleri geçti. 123 kanıtıyla [105](docs/kurtarma-dogrulama-105.md) kaynak türü denetimini yeniden sına. UNKNOWN_KIND devam ediyor.
+- [ ] **115** · **Açık** · [Geri yükleme](docs/yedek-115.md) ayrı sınandı. [123 · Aktarım kanıtları](docs/aktarim-kaniti-123.md) sonrasında 10 kaynak belirsiz. Bağımsız listeyle 105 ve standart kurtarma kabulünü tekrarla.
 - [x] **116** · **Tamamlandı** · 26 Aralık 2026 · [116 · Sentetik rol kontrolleri](docs/rol-kapsami-116.md) yerel staging kopyasında üç rol için geçti. 148/148. Uzak RLS kabulü kapsam dışı.
 
 ### 2 · Ödev sistemi · 7 görev
@@ -32,7 +32,7 @@ Her görevde durum, kanıt ve kalan işi aynı satırda güncelle. Tamamlandığ
 
 ### 3 · Sınav ve akademik takip · 7 görev
 
-- [ ] **123** · **Planlandı** · [106](docs/aktarim-kaynagi-106.md) kapsamındaki altı test aktarımı ile 114’teki 14 etiketsiz canlı aktarımın kaynağını bağımsız kanıtla incele. Kanıtı olmayan türleri belirsiz bırak.
+- [x] **123** · **Tamamlandı** · [123 · Aktarım kanıtları](docs/aktarim-kaniti-123.md) incelendi. Testte 6, 114 yedeğinde 10 kaynak belirsiz. Üç Excel işareti ve bir PDF bağlantısı kaydedildi. 115 açık.
 - [ ] **124** · **Planlandı** · Excel ve PDF yükleme, ad ve tarih düzeltme, kademe eşleştirme, önizleme ve mükerrer kayıt engelini sına.
 - [ ] **125** · **Planlandı** · LGS soru sınırları, doğru, yanlış, boş, ders, oturum ve toplam netleri ile puanı doğrula.
 - [ ] **126** · **Planlandı** · TYT, AYT ve YDT bölüm sınırlarını, netleri ve beş puan türünün belge doğrulamasını kontrol et.

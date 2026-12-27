@@ -1,5 +1,7 @@
 # 114 · Canlı uygulama yedeği
 
+27 Aralık 2026 · [123 incelemesi](aktarim-kaniti-123.md) · Üç Excel düzeltme etiketi ve bir PDF bağlantısı bulundu. On aktarım belirsiz. 105 sıkı denetimi geçmedi. 115 açık.
+
 26 Aralık 2026 · 18.08.41 UTC · Staging tabanı 6362063 · **Yedekleme ve mevcut nesne envanteri tamamlandı.** [115](../TASKS.md#plan-112) geri yükleme provası ve geçmiş kaynak türlerinin doğrulanması ayrı izlenir. Yayın kararı alınmadı.
 
 ## Veri anı ve kapsam

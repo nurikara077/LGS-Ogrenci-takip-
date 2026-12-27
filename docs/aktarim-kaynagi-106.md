@@ -1,5 +1,7 @@
 # 106 · Geçmiş sınav aktarımlarının kaynağı
 
+27 Aralık 2026 · [123 incelemesi](aktarim-kaniti-123.md) · 011 toplu dağılımı destekledi. Altı test aktarımının türü belirsiz.
+
 24 Aralık 2026 · [Staging 8ae8811](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/8ae88116bba2dd1ef31bd210c63dfccb0060d4c7) · **Bir PDF bağlantısı güçlü biçimde destekleniyor. Altı aktarımın türü belirsiz.** Yedi aktarımın hiçbirinde açık kaynak etiketi bulunmadı. Geçmiş kayıtları otomatik sınıflandırma.
 
 ## Staging’deki kapsam

@@ -1,5 +1,7 @@
 # 115 · 114 yedeğinin yalıtılmış geri yükleme provası
 
+27 Aralık 2026 · [123 incelemesi](aktarim-kaniti-123.md) · Üç Excel düzeltme etiketi ve bir PDF bağlantısı bulundu. On aktarım belirsiz. 105 sıkı denetimi geçmedi. 115 açık.
+
 26 Aralık 2026 · Staging tabanı 5792e65 · **Geri yükleme başarılı, kaynak türü kabulü açık.** Yalnız [114 paketinin](yedek-114.md) 18.08.41 UTC anı sınandı. Uzak veritabanı, Storage ve Vercel kullanılmadı. Yedek ve anahtar değişmedi.
 
 ## Yöntem ve kanıtlar

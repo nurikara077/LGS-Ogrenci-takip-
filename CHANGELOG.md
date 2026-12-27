@@ -2,6 +2,10 @@
 
 Yeni kayıtları en üste ekle. Tarihi, görev numarasını, ortamı, kullanıcıya etkisini, doğrulamayı ve varsa bilinen commit bağlantısını yaz. Dağıtımı ayrıca doğruladıysan yayın durumunu kaydet.
 
+## 27 Aralık 2026 · [123 · Aktarım kanıtları](docs/aktarim-kaniti-123.md)
+
+011, 065 ve 114 arşivleri yerelde karşılaştırıldı. 105 iki denemede UNKNOWN_KIND verdi. Yalnız belgeler güncellendi.
+
 ## 27 Aralık 2026 · [122 · Haftalık plan](docs/haftalik-plan-122.md)
 
 İki kademede öğretmen ve öğrenci 501 ödevli haftada 501, en eski tek ödevli haftada 1 kayıt gösterdi. Ödev kimlikleri eşleşti. Sırada 123 var. c213d1b sürümünde iki panel kayıtları 500’lük sayfalarda birleştiriyor. 91 hedefli test ve dört yerel Chrome senaryosu geçti.
