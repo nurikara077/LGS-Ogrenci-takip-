@@ -2,6 +2,10 @@
 
 Yeni kayıtları en üste ekle. Tarihi, görev numarasını, ortamı, kullanıcıya etkisini, doğrulamayı ve varsa bilinen commit bağlantısını yaz. Dağıtımı ayrıca doğruladıysan yayın durumunu kaydet.
 
+## 27 Aralık 2026 · [126 · YKS kabulü](docs/yks-kabul-126.md)
+
+95 hedefli test, yalıtılmış SQL ve yerel Chrome karşılaştırması kaydedildi. Yalnız belgeler değişti.
+
 ## 27 Aralık 2026 · [125 · LGS kabulü](docs/lgs-kabul-125.md) · Son kabul
 
 [d47a377](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/d47a377ad0f0db39cd07bf4f84186f707474c638) ile iki bireysel ekrana LGS belge puanı eklendi. 87 test, 12 yerel Chrome senaryosu, yalıtılmış SQL ve derlemeler geçti.

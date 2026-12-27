@@ -7,7 +7,7 @@ Her numara bağımsız takip edilir. Tamamlanan işi işaretle, tarih ve kanıt�
 <a id="plan-112"></a>
 ## 26 Aralık 2026 · 40 görevlik yol haritası
 
-Öncelik yukarıdan aşağıya okunur. 115 için bağımsız kaynak envanteri bekleniyor. Sırada **126** var. 14 tamamlandı, 1 açık, 1 ertelendi ve 24 planlandı. 092 ve 109 mevcut numaralarıyla bu plana dahildir. 117, 110 ve 111'in birlikte doğrulanmasıdır.
+Öncelik yukarıdan aşağıya okunur. 115 için bağımsız kaynak envanteri bekleniyor. **126** açık. Sonraki plan maddesi **127**. 14 tamamlandı, 2 açık, 1 ertelendi ve 23 planlandı. 092 ve 109 mevcut numaralarıyla bu plana dahildir. 117, 110 ve 111'in birlikte doğrulanmasıdır.
 
 Her görevde durum, kanıt ve kalan işi aynı satırda güncelle. Tamamlandığında kutuyu işaretle. Açık işte kısmi kanıt vardır. Ertelenen iş yeni kararı bekler. Planlanan iş henüz başlamamıştır. Geçerli eski kanıtı sürümüyle kullan, değişen kapsamı yeniden sına. Her görev için ayrı rapor ver. Bu liste canlı erişim, yazma, silme veya yayın onayı vermez.
 
@@ -35,7 +35,7 @@ Her görevde durum, kanıt ve kalan işi aynı satırda güncelle. Tamamlandığ
 - [x] **123** · **Tamamlandı** · [123 · Aktarım kanıtları](docs/aktarim-kaniti-123.md) incelendi. Testte 6, 114 yedeğinde 10 kaynak belirsiz. Üç Excel işareti ve bir PDF bağlantısı kaydedildi. 115 açık.
 - [x] **124** · **Tamamlandı** · [124 · Excel ve PDF kabulü](docs/sinav-yukleme-124.md) iki kademede ad ve tarih düzeltme, öğrenci eşleştirme, önizleme ve mükerrer kayıt kontrolleri geçti.
 - [x] **125** · **Tamamlandı** · [125 · LGS kabulü](docs/lgs-kabul-125.md) soru sınırları, doğru, yanlış, boş, ders ve oturum netleri, toplam ve belge puanı üç panelde doğrulandı.
-- [ ] **126** · **Planlandı** · TYT, AYT ve YDT bölüm sınırlarını, netleri ve beş puan türünün belge doğrulamasını kontrol et.
+- [ ] **126** · **Açık** · [126 · YKS kabulü](docs/yks-kabul-126.md) bölüm sınırları ve netlerde geçti. Beş belge puanının öğretmen ve öğrenci bireysel sonuçlarında görünürlüğünü ele al ve üç panelde yeniden doğrula.
 - [ ] **127** · **Planlandı** · Sınıf ve kurum sıralamalarında puan, net, kademe ve eşitlikte 1, 2, 2, 4 kuralını sına.
 - [ ] **128** · **Planlandı** · Gelişim grafiklerinde seçili filtrelerle önceki geçerli sınavı ve eksik sonuçları karşılaştır.
 - [ ] **129** · **Planlandı** · Aynı sınav kayıtlarının üç paneldeki değerlerini rol ve görünürlük sınırları içinde karşılaştır.

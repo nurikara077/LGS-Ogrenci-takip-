@@ -1,5 +1,9 @@
 # Tarhan360 – Proje durumu
 
+## 27 Aralık 2026 · [126 · YKS kabulü](docs/yks-kabul-126.md)
+
+126 açık. Dokuz bölüm ve netler eşleşti. Beş puan için bireysel görünürlük eksik. 115 açık, 127 sonraki plan maddesi.
+
 ## 27 Aralık 2026 · [125 · LGS kabulü](docs/lgs-kabul-125.md) · Son kabul
 
 125 testte tamamlandı. Öğretmen ve öğrenci bireysel sonuçları geçerli LGS belge puanını gösteriyor. Eksik puan boş, kayıtlı sıfır 0 olarak görünüyor. 115 açık. Sırada 126 var.

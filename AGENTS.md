@@ -471,6 +471,14 @@ Bu talimat [LGS-Ogrenci-takip-](https://github.com/nurikara077/LGS-Ogrenci-takip
 
 - 7 · [125 · LGS kabulü](docs/lgs-kabul-125.md) testte tamamlandı. Kurulu şemanın boş kopyasında tekrar sınandı. d47a377 sabit test adresinde READY. Sırada 126 var.
 
+## Adım kaydı · 27 Aralık 2026 · 126
+
+- 1 · Staging 8ec7910 kontrol edildi. Sırada üç sınavın dokuz bölümünde sınırlar, netler ve beş belge puanının üç panelde karşılaştırması var.
+
+- 2 · 15 dosyada 95 test geçti. Boş şema kopyasında 9 bölümün sınırları ve dört görünümde netler doğrulandı. Beş belge puanı iki analizde var, öğretmen ve öğrenci bireysel yanıtlarında yok. Sentetik işlemler geri alındı.
+
+- 3 · [126 · YKS kabulü](docs/yks-kabul-126.md) açık. Yerel Chrome’da TYT 86, AYT 105,25 ve YDT 54,25 net eşleşti. Beş belge puanı yalnız analizlerde göründü. Önce bireysel sonuçları ele al.
+
 ## İş sırası
 
 [TASKS.md](TASKS.md#plan-112) içindeki altı aşamayı listelenen sırayla izle. 092 ve 109 eski numaralarıyla birer kez sayılır. Ertelenen işi kendiliğinden başlatma. Karşılanmayan bağımlılıkları ilgili satıra yaz. Plan onayı canlı erişimi, SQL uygulaması, silme veya yayın yetkisi vermez.

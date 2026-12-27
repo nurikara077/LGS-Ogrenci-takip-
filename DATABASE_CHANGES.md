@@ -2,6 +2,10 @@
 
 Test ve canlı Supabase projelerini ayrı izle. Her kayıt için tarih, ortam, geçiş adı, ilgili dosya, uygulama sonucu, veri kontrolü ve geri dönüş koşullarını yaz. Hazırlanmış SQL ile uygulanmış işlemi ayır. Gizli değerleri ve satır içeriklerini kaydetme.
 
+## 27 Aralık 2026 · [126 · YKS kabulü](docs/yks-kabul-126.md)
+
+Test şeması salt okunur alındı. Boş kopyada öğretmen önizlemesi ve öğrenci ilerleme yanıtlarında YKS puanları eksik. İşlemler geri alındı. Uzak yazma ve geçiş yok.
+
 ## 27 Aralık 2026 · [125 · LGS kabulü](docs/lgs-kabul-125.md) · Son kabul
 
 [20261227094000_lgs_individual_points](supabase/migrations/20261227094000_lgs_individual_points.sql) yalnız lgs-takip-staging üzerinde onayla uygulandı. İlk işlemin geçmiş kaydındaki ayırıcı çakışması nedeniyle uygulanmadığı doğrulandı. İkinci işlemde geçiş ve geçmiş kaydı birlikte tamamlandı. İki özel okuma işlevinin kimlikleri, sahipleri ve yetkileri korundu. Yedi tablo sayım ve içerik özetleri eşleşti. Geri dönüş gerekirse önce uygulamayı önceki sürüme al. İki işlevde yalnız lgsPoint ekini geçişteki anchor ile değiştirerek önceki tanımları geri getir. Sonraki değişiklikleri ve puan tablosunu koru.

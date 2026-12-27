@@ -7,6 +7,10 @@
 
 İki Vercel projesi aynı depoyu kullanır. Proje adı, dal, tam commit kimliği, dağıtım hedefi ve Supabase projesini birlikte kontrol et. Gizli değerleri yazdırma.
 
+## 27 Aralık 2026 · [126 · YKS kabulü](docs/yks-kabul-126.md)
+
+Sabit test adresi 8ec7910 sürümünde READY görüldü. Yerel Chrome sentetik yanıtlarla sınandı. Canlıya ve main dalına dokunulmadı.
+
 ## 27 Aralık 2026 · [125 · LGS kabulü](docs/lgs-kabul-125.md) · Son kabul
 
 [Sabit test adresi](https://lgs-ogrenci-takip-staging.vercel.app) üzerinde Vercel staging dalındaki [d47a377](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/d47a377ad0f0db39cd07bf4f84186f707474c638) sürümünü READY gösterdi. Canlı ve main kullanılmadı.
