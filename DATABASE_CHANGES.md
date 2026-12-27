@@ -2,6 +2,10 @@
 
 Test ve canlı Supabase projelerini ayrı izle. Her kayıt için tarih, ortam, geçiş adı, ilgili dosya, uygulama sonucu, veri kontrolü ve geri dönüş koşullarını yaz. Hazırlanmış SQL ile uygulanmış işlemi ayır. Gizli değerleri ve satır içeriklerini kaydetme.
 
+## 27 Aralık 2026 · [143-A · SQL testleri ve geçişler](docs/sql-143-a.md)
+
+Staging salt okunur denetlendi. 102 kayıtlı, 111 geçmiş satırı yok. Altı işlevin normalleştirilmiş gövdesi eşleşti. Depodaki 111 kontrolü LF ve CRLF kabul ediyor. SQL yalnız yerel provada uygulandı. Uzak geçiş, kayıt veya geri alma yok.
+
 ## 27 Aralık 2026 · [143 · Otomatik test ve derlemeler](docs/testler-143.md)
 
 Yalnızca geçici PGlite ve PostgreSQL 17.12 üzerinde sentetik SQL denemeleri yapıldı. Altı portal testi ile onarım karşılaştırması başarısız. İki geçiş tanım farkında durdu. Uzak SQL veya kayıt değişikliği yok.

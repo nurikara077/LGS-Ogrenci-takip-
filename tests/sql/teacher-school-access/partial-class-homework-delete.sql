@@ -15,7 +15,7 @@ DECLARE
   second_test uuid := gen_random_uuid();
   incoming_test uuid := gen_random_uuid();
   today date := CURRENT_DATE;
-  level public.education_level := 'MIDDLE_SCHOOL';
+  level public.education_level; grade integer; item record; submitted integer;
   target jsonb;
   input jsonb;
   list jsonb;
@@ -26,20 +26,22 @@ BEGIN
     RAISE EXCEPTION 'Class topic RPCs must be server-only';
   END IF;
 
+  FOREACH level IN ARRAY ARRAY['MIDDLE_SCHOOL','HIGH_SCHOOL']::public.education_level[] LOOP
+  grade:=CASE WHEN level='MIDDLE_SCHOOL' THEN 8 ELSE 10 END;
   BEGIN
     INSERT INTO public.organizations(id,name,code) VALUES(org,'Synthetic class topic homework',org);
     INSERT INTO public.users(id,organization_id,email,display_name,role,is_active)
       VALUES(actor,org,actor||'@example.invalid','Teacher','TEACHER',true),
             (pupil,org,pupil||'@example.invalid','Pupil','STUDENT',true);
     INSERT INTO public.subjects(id,organization_id,education_level,name,code,is_active) VALUES(subject,org,level,'Math','m',true);
-    INSERT INTO public.classes(id,organization_id,education_level,name,grade_level,academic_year,is_active) VALUES(class,org,level,'Class',8,'2026-2027',true);
+    INSERT INTO public.classes(id,organization_id,education_level,name,grade_level,academic_year,is_active) VALUES(class,org,level,'Class',grade,'2026-2027',true);
     INSERT INTO public.teachers(id,organization_id,education_level,user_id,branch_subject_id,is_active) VALUES(profile,org,level,actor,subject,true);
     INSERT INTO public.teacher_class_relations(id,organization_id,education_level,teacher_id,class_id,subject_id,is_active)
       VALUES(org||'-relation',org,level,profile,class,subject,true);
     INSERT INTO public.user_education_level_access(organization_id,user_id,education_level) VALUES(org,pupil,level) ON CONFLICT DO NOTHING;
     INSERT INTO public.students(id,organization_id,education_level,user_id,class_id,is_active) VALUES(student,org,level,pupil,class,true);
     INSERT INTO public.resources(id,organization_id,education_level,grade_level,subject_id,name,total_pages,start_page,end_page,is_archived,is_deleted)
-      VALUES(book,org,level,8,subject,'Book',50,1,50,false,false);
+      VALUES(book,org,level,grade,subject,'Book',50,1,50,false,false);
     INSERT INTO public.class_resource_assignments(id,organization_id,education_level,class_id,resource_id,assigned_by,is_active)
       VALUES(org||'-assignment',org,level,class,book,actor,true);
     INSERT INTO public.resource_topics(id,organization_id,education_level,resource_id,name,start_page,end_page)
@@ -87,9 +89,16 @@ FOR scenario IN 1..3 LOOP
  RESET ROLE;
  FOR i IN 1..2 LOOP
  CONTINUE WHEN (scenario=1 AND i=2) OR (scenario=3 AND i=1);
- PERFORM public.test_homework_submit(org,case when i=1 then pupil else pupil||'2' end,gen_random_uuid()::text,
- (SELECT jsonb_build_object('taskId',tt.task_id,'entries',jsonb_agg(jsonb_build_object('taskTestId',tt.id,'expectedRevision',0,'correct',tt.question_count,'incorrect',0,'blank',0,'minutes',5))) FROM public.task_tests tt WHERE tt.organization_id=org AND tt.student_id=case when i=1 then student else student||'2' end AND (i=1 OR tt.resource_test_id=first_test) GROUP BY tt.task_id));
-
+ submitted:=0;
+ FOR item IN SELECT tt.* FROM public.task_tests tt WHERE tt.organization_id=org AND tt.education_level=level
+   AND tt.student_id=CASE WHEN i=1 THEN student ELSE student||'2' END
+   AND (i=1 OR tt.resource_test_id=first_test) ORDER BY tt.sort_order LOOP
+   PERFORM public.education_student_portal_write(org,CASE WHEN i=1 THEN pupil ELSE pupil||'2' END,level,
+     jsonb_build_object('requestId',gen_random_uuid(),'operation','TEST','questions',0,'taskId',item.task_id,'minutes',5,
+       'entry',jsonb_build_object('taskTestId',item.id,'expectedRevision',0,'correct',item.question_count,'incorrect',0,'blank',0)));
+   submitted:=submitted+1;
+ END LOOP;
+ IF submitted <> (CASE WHEN i=1 THEN 2 ELSE 1 END) THEN RAISE EXCEPTION 'Unexpected test count'; END IF;
  END LOOP;
  wanted:=CASE scenario WHEN 1 THEN ARRAY[student||'2',student||'3',student||'4'] WHEN 2 THEN ARRAY[student||'3',student||'4'] ELSE ARRAY[student,student||'3',student||'4'] END;
  saved:=(SELECT jsonb_build_array(
@@ -133,4 +142,5 @@ IF NOT EXISTS (SELECT FROM jsonb_array_elements(list) t WHERE t->>'id'=open_topi
 END LOOP;
 RAISE SQLSTATE 'ZX001';
 EXCEPTION WHEN SQLSTATE 'ZX001' THEN NULL; END;
+END LOOP;
 END $test$;

@@ -43,7 +43,7 @@ Her görevde durum, kanıt ve kalan işi aynı satırda güncelle. Tamamlandığ
 ### 4 · Üç panelin genel kabulü · 7 görev
 
 - [x] **130** · **Tamamlandı** · [130 · Yönetici kabulü](docs/yonetici-130.md) menü, temel işlemler, boş liste, hata ve yeniden deneme kontrolleri testte geçti.
-- [x] **131** · **Tamamlandı** · [131 · Öğretmen paneli](docs/ogretmen-131.md) menü, atama, ödev, rapor ve hata kontrolleri geçti. Eski SQL beklentisi 143 öncesi takipte.
+- [x] **131** · **Tamamlandı** · [131 · Öğretmen paneli](docs/ogretmen-131.md) menü, atama, ödev, rapor ve hata kontrolleri geçti. Eski SQL beklentisi 143-A ile güncellendi.
 - [x] **132** · **Tamamlandı** · [132 · Öğrenci paneli](docs/ogrenci-132.md) menü, profil, ödev, dolu ve boş plan ile sınav ayrıntıları testte doğrulandı.
 - [x] **133** · **Tamamlandı** · [133 · Kademe ve şube geçişleri](docs/kademe-gecisleri-133.md) için 6199473 düzeltmeleri 5c22047 üzerinde tekrar doğrulandı. Beş Chrome senaryosu dahil 126 test geçti.
 - [x] **134** · **Tamamlandı** · 27 Aralık 2026 · [134 · Kaynak ve öğrenci ilerlemesi](docs/kaynak-takibi-134.md) ve [134-A · Test sayaçları](docs/test-sayaclari-134-a.md) iki kademede geçti. 118 ve 120 için kesin eşleşmede uyarı önerildi.
@@ -61,7 +61,7 @@ Her görevde durum, kanıt ve kalan işi aynı satırda güncelle. Tamamlandığ
 
 ### 6 · Nihai kabul ve yayın · 7 görev
 
-- [x] **143** · **Tamamlandı** · 27 Aralık 2026 · [143 · Otomatik test ve derlemeler](docs/testler-143.md) aynı sürümde raporlandı. Yedi SQL dosyası başarısız, iki geçiş provası açık.
+- [x] **143** · **Tamamlandı** · 27 Aralık 2026 · [143 · Otomatik test ve derlemeler](docs/testler-143.md) aynı sürümde raporlandı. [143-A · SQL testleri ve geçişler](docs/sql-143-a.md) ile yedi başarısız dosya ve iki geçiş yerelde geçti.
 - [ ] **144** · **Planlandı** · Üç panelin uçtan uca kabulünü iki kademede yap. Bekleyen kritik kusurları kaydet.
 - [ ] **145** · **Planlandı** · Hedef şemaya uygun geçiş ve geri dönüşü yalıtılmış kopyada prova et. Kayıtları ve izinleri karşılaştır.
 - [ ] **146** · **Planlandı** · Yayın öncesi güncel yedek, geri yükleme kanıtı, geri dönüş koşulları ve sorumluları doğrula.

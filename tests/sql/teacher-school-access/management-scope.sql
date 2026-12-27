@@ -72,13 +72,25 @@ BEGIN
      'targetQuestions',(j->>'targetQuestions')::int,'targetMinutes',(j->>'targetMinutes')::int,'startPage',NULL,'endPage',NULL);
    j:=public.education_teacher_homework_manage(o,a,l,manage);
    IF j->>'affectedCount'<>'2' OR (SELECT count(*) FROM public.task_tests WHERE organization_id=o AND education_level=l AND resource_test_id=r AND inactive_at IS NULL)<>2 THEN RAISE EXCEPTION 'Test edit changed snapshots'; END IF;
+   -- Direct approval, stale retry and reversal must not fabricate a submission.
+   j:=public.education_teacher_homework_approval(o,a,l,test_id,'PENDING',true);
+   IF j->>'verificationStatus' IS DISTINCT FROM 'VERIFIED' THEN RAISE EXCEPTION 'Direct approval failed'; END IF;
    BEGIN PERFORM public.education_teacher_homework_approval(o,a,l,test_id,'PENDING',true);
-     RAISE EXCEPTION 'Incomplete test approved'; EXCEPTION WHEN SQLSTATE 'PT409' THEN NULL; END;
-   SELECT id INTO test_item FROM public.task_tests WHERE organization_id=o AND education_level=l AND task_id=test_id;
-   PERFORM education_private.assessment_rpc(o,o||'-u1'||k,l,'test_homework_submit',jsonb_build_object('key',gen_random_uuid()::text,'input',
-      jsonb_build_object('taskId',test_id,'entries',jsonb_build_array(jsonb_build_object('taskTestId',test_item,'expectedRevision',0,'correct',9,'incorrect',2,'blank',1,'minutes',15)))));
+     RAISE EXCEPTION 'Stale direct approval accepted'; EXCEPTION WHEN SQLSTATE 'PT409' THEN NULL; END;
+   j:=public.education_teacher_homework_approval(o,a,l,test_id,'VERIFIED',false);
+   IF j->>'verificationStatus' IS DISTINCT FROM 'PENDING' OR EXISTS (
+     SELECT FROM public.study_records WHERE organization_id=o AND task_id=test_id
+   ) THEN RAISE EXCEPTION 'Direct reversal changed student progress'; END IF;
+   SELECT id INTO STRICT test_item FROM public.task_tests WHERE organization_id=o AND education_level=l AND task_id=test_id;
+   PERFORM public.education_student_portal_write(o,o||'-u1'||k,l,jsonb_build_object(
+     'requestId',gen_random_uuid(),'operation','TEST','questions',0,'taskId',test_id,'minutes',15,
+     'entry',jsonb_build_object('taskTestId',test_item,'expectedRevision',0,'correct',9,'incorrect',2,'blank',1)));
    j:=public.education_teacher_homework_management(o,a,l,test_id);
-   IF j->>'canDelete'<>'false' OR j->>'studyCount'<>'1' OR j->'tests'->0->>'correct'<>'9' OR j->'tests'->0->>'completed'<>'true' THEN RAISE EXCEPTION 'Progress detail/lock % %',k,j; END IF;
+   -- 111 permits deletion of the untouched sibling only. Keep the submitted row locked.
+   IF (j @> '{"canDelete":true,"canEdit":false,"groupCount":1,"studyCount":1,"tests":[{"correct":9,"completed":true}]}'::jsonb) IS NOT TRUE
+     OR (SELECT array_agg(g.student_id) FROM education_private.portal_homework_manage_group(o,a,l,test_id) g)
+        IS DISTINCT FROM ARRAY[o||'-p2'||k]
+   THEN RAISE EXCEPTION 'Progress detail/lock % %',k,j; END IF;
    j:=public.education_teacher_homework_approval(o,a,l,test_id,'PENDING',true);
    IF j->>'verificationStatus'<>'VERIFIED' THEN RAISE EXCEPTION 'Test approval failed'; END IF;
    PERFORM public.education_teacher_homework_approval(o,a,l,test_id,'VERIFIED',false);

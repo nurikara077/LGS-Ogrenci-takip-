@@ -359,7 +359,11 @@ BEGIN
     INTO preserved_count
     FROM public.class_repair_protected_before AS snapshot
     JOIN public.tasks AS task ON task.id = snapshot.id
-   WHERE pg_catalog.to_jsonb(task) = snapshot.row_data;
+   -- The compatibility setup drops only the synthetic assigned_date column.
+   WHERE pg_catalog.to_jsonb(task) = CASE
+     WHEN pg_catalog.to_jsonb(task) ? 'assigned_date' THEN snapshot.row_data
+     ELSE snapshot.row_data - 'assigned_date'
+   END;
   IF preserved_count <> 8 THEN
     RAISE EXCEPTION 'Expected all eight pre-existing task rows to remain byte-for-byte unchanged.';
   END IF;

@@ -2,6 +2,10 @@
 
 Yeni kayıtları en üste ekle. Tarihi, görev numarasını, ortamı, kullanıcıya etkisini, doğrulamayı ve varsa bilinen commit bağlantısını yaz. Dağıtımı ayrıca doğruladıysan yayın durumunu kaydet.
 
+## 27 Aralık 2026 · [143-A · SQL testleri ve geçişler](docs/sql-143-a.md)
+
+Staging üzerinde SQL provası ve üç test güncellendi. 111 önkoşulu aynı gövdenin iki satır sonunu tanıyor. 31/31 portal testi ve iki onarım kurulumu geçti. Kullanıcı akışları değişmedi.
+
 ## 27 Aralık 2026 · [143 · Otomatik test ve derlemeler](docs/testler-143.md)
 
 Staging 0a1562d üzerinde 1.938 Vitest, 24 Playwright ve 25 biçim testi geçti. TypeScript ve iki sağlayıcının derlemeleri geçti. Yedi SQL dosyası başarısız, iki geçiş provası açık.

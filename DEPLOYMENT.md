@@ -7,6 +7,10 @@
 
 İki Vercel projesi aynı depoyu kullanır. Proje adı, dal, tam commit kimliği, dağıtım hedefi ve Supabase projesini birlikte kontrol et. Gizli değerleri yazdırma.
 
+## 27 Aralık 2026 · [143-A · SQL testleri ve geçişler](docs/sql-143-a.md)
+
+Staging test ve geçiş dosyaları güncellendi. Uzak SQL uygulanmadı. Uygulama kodu değişmedi. Test sitesi dağıtımı tekrar doğrulanmadı. Canlıya erişilmedi.
+
 ## 27 Aralık 2026 · [143 · Otomatik test ve derlemeler](docs/testler-143.md)
 
 Staging 0a1562d yerelde SUPABASE ve LOCAL_STORAGE ile derlendi. Vite ve esbuild geçti. ExcelJS 940,03 kB uyarısı sürüyor. Canlıya erişilmedi.

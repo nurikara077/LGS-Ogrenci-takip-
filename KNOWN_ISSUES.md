@@ -4,7 +4,7 @@ Son belge incelemesi 27 Aralık 2026. Aşağıdaki durumlar [112 planına](TASKS
 
 ## Öncelikli takip
 
-- [143 · Otomatik test ve derlemeler](docs/testler-143.md) · Yedi yerel SQL dosyası başarısız. 102 ve kısmi silme geçişlerinde şema farkı var. Üyelik, erişim, sınav, onay, teslim ve assigned_date karşılaştırmasını eşdeğer şemada yeniden sına.
+- [143-A · SQL testleri ve geçişler](docs/sql-143-a.md) · 143 yerel hataları kapandı. Staging işlevleri eşleşiyor ancak 111 geçmiş satırı yok. Geçişi körlemesine tekrarlama.
 
 - [141 · Temizlik adaylarının tekrar kontrolü](docs/temizlik-141.md) · İki sunucu dosyasının harici kullanımı belirsiz. Aynı adlı authorizedTask yalnız silme yolundaki bildirimde kullanılmıyor. Sürümlü SQL ve ilk kurulum betiği korunmalı.
 
@@ -26,7 +26,7 @@ Son belge incelemesi 27 Aralık 2026. Aşağıdaki durumlar [112 planına](TASKS
 
 - [136 · Parola ve oturum akışları](docs/parola-oturum-136.md) · Katman bazında yeni bir uygulama hatası görülmedi. Uzak web formundan uçtan uca giriş ve harici parola yöneticisi davranışı doğrulanmadı.
 
-- [135 · Bildirim ve duyuru kontrolleri](docs/bildirimler-135.md) · Staging’de bildirim ayrımı geçti. Yerel prova şemasında kademesiz eski bildirim varsayılan ortaokul değerini alabiliyor. 143 test bakımında staging ile aynı boş değer davranışını koru.
+- [135 · Bildirim ve duyuru kontrolleri](docs/bildirimler-135.md) · Staging’de bildirim ayrımı geçti. Yerel prova şemasında kademesiz eski bildirim varsayılan ortaokul değerini alabiliyor. 143-A provası staging boş değer davranışını koruyor.
 
 - [134-A · Test sayaçları](docs/test-sayaclari-134-a.md) · 134 bağımsız test sayacı farkı staging’de kapatıldı. Aynı test iki kanaldan çözüldüğünde 1/1 kaldı. 118 ve 120 için önerilen atama uyarısı ayrı bir kapsamdır.
 
@@ -34,7 +34,7 @@ Son belge incelemesi 27 Aralık 2026. Aşağıdaki durumlar [112 planına](TASKS
 
 - [132 · Öğrenci paneli](docs/ogrenci-132.md) kapsamında yeni hata görülmedi. 501 ödevli geçmişte de boş ve dolu hafta geçişi doğrulandı.
 
-- [131 · Öğretmen paneli](docs/ogretmen-131.md) işlev kontrolleri geçti. management-scope.sql eski doğrudan onay beklentisinde duruyor. 143 öncesi 121’deki test bakımı gerekli.
+- [131 · Öğretmen paneli](docs/ogretmen-131.md) işlev kontrolleri geçti. 143-A ile doğrudan onay ve kısmi silme testi geçti.
 
 - [130 · Yönetici kabulü](docs/yonetici-130.md) testte tamamlandı. Katılım ve lise sınav girişindeki iki liste hatası giderildi. Canlıya aktarılmadı.
 
@@ -62,7 +62,7 @@ Son belge incelemesi 27 Aralık 2026. Aşağıdaki durumlar [112 planına](TASKS
 
 - **113 tamamlandı** · [113 incelemesi](docs/ortam-karsilastirma-113.md) ile 44 ortak sütun ve 33 işlev tanımında fark bulundu. 114–116 ve 145 için canlı şemayı esas al. Eski dal temizliğinde test projesinin Production dalını dikkate al.
 - **092 ertelendi** · Tarihsel ZIP ve fark için kurtarma kanıtı bekleniyor. Yeni paketi 114–115 ile ayrı izle. Çoklu PDF doğrulamasında yalnız sentetik testler yeterli olmaz.
-- **109 ve 117 tamamlandı** · [117 · Silme ve yeniden atama](docs/odev-silme-117.md) kapsamında üyelik değişen eski konu grubu lisede kilitli kaldı. 111’in eski test_homework_submit yolu lise uyarlamasında 23503 verdi. Güncel portal geçti. [121 · Ödev yönetimi](docs/odev-yonetimi-121.md) kapsamında kademe ileten iki yol geçti. Kapsamsız çağrı riski ve yönetim SQL testinin eski onay ve silme beklentileri 143 öncesi ele alınmalı.
+- **109 ve 117 tamamlandı** · [117 · Silme ve yeniden atama](docs/odev-silme-117.md) kapsamında üyelik değişen eski konu grubu lisede kilitli kaldı. 111’in eski test_homework_submit yolu lise uyarlamasında 23503 verdi. Güncel portal geçti. [121 · Ödev yönetimi](docs/odev-yonetimi-121.md) kapsamında kademe ileten iki yol geçti. 143-A ile testler kademe iletiyor. Eski kapsamsız çağrıyı kullanma.
 - **123 incelemesi tamamlandı** · 011 ve 106 kapsamında 6 test aktarımının türü belirsiz. Kanıtsız etiketleme yapma.
 - **136 ve 142** · 070 genel SQL örneğindeki kapsam ile izin bulgularını ayrıca değerlendir. Kayıt boşluğu 108 için dayanak bulunmadı.
 

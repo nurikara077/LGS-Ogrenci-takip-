@@ -641,6 +641,12 @@ Bu talimat [LGS-Ogrenci-takip-](https://github.com/nurikara077/LGS-Ogrenci-takip
 - 2 · İlk tur atlamaları tamamlandı. 1.938 Vitest, 24 Playwright ve 25 biçim testi geçti.
 - 3 · [143 · Otomatik test ve derlemeler](docs/testler-143.md) raporlandı. Yedi SQL testi başarısız, iki kurulum engeli açık. Uzak veri ve canlı korunuyor. Sırada 144 var.
 
+## Adım kaydı · 27 Aralık 2026 · 143-A
+
+- 1 · Staging geçmişi ve işlevleri salt okunur incelendi. 41d18a9 belge güncellemesi korundu.
+- 2 · Deneme şeması, üç SQL testi ve 111 satır sonu kontrolü güncellendi. 102 için özgün 074 kullanıldı.
+- 3 · [143-A · SQL testleri ve geçişler](docs/sql-143-a.md) tamamlandı. 31/31 portal testi, iki onarım kurulumu ve iki geçiş geçti. 111 geçmiş farkı korunuyor. Canlıya erişilmedi. Sırada 144 var.
+
 ## İş sırası
 
 [TASKS.md](TASKS.md#plan-112) içindeki altı aşamayı listelenen sırayla izle. 092 ve 109 eski numaralarıyla birer kez sayılır. Ertelenen işi kendiliğinden başlatma. Karşılanmayan bağımlılıkları ilgili satıra yaz. Plan onayı canlı erişimi, SQL uygulaması, silme veya yayın yetkisi vermez.

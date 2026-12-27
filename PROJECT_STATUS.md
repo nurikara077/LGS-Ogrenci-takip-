@@ -1,5 +1,9 @@
 # Tarhan360 – Proje durumu
 
+## 27 Aralık 2026 · [143-A · SQL testleri ve geçişler](docs/sql-143-a.md)
+
+143-A tamamlandı. Yedi dosya ve iki geçiş yerelde geçti. 111 geçmiş farkı izleniyor. 32/40 (%80), 115 açık. Sırada 144 var.
+
 ## 27 Aralık 2026 · [143 · Otomatik test ve derlemeler](docs/testler-143.md)
 
 143 taraması tamamlandı. 32/40 görev tamamlandı (%80). SQL kabulü ve 115 açık. Sırada 144 var.
