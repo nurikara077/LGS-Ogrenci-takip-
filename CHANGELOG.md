@@ -2,6 +2,10 @@
 
 Yeni kayıtları en üste ekle. Tarihi, görev numarasını, ortamı, kullanıcıya etkisini, doğrulamayı ve varsa bilinen commit bağlantısını yaz. Dağıtımı ayrıca doğruladıysan yayın durumunu kaydet.
 
+## 27 Aralık 2026 · [127 · Sınıf ve kurum sıralamaları](docs/siralama-127.md)
+
+120 hedefli test ve Chrome’da 50 tablo karşılaştırması geçti. 1, 2, 2, 4 kuralı doğrulandı. Yalnız belgeler değişti.
+
 ## 27 Aralık 2026 · [126 · YKS kabulü](docs/yks-kabul-126.md) · Son kabul
 
 1c1bb0b ile öğretmen ve öğrenci bireysel sonuçlarında beş YKS puanı eklendi. Eksik değer boş kalıyor. 109 test, derleme ve sentetik Chrome kontrolleri geçti.

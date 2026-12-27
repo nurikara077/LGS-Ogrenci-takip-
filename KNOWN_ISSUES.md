@@ -4,6 +4,8 @@ Son belge incelemesi 27 Aralık 2026. Aşağıdaki durumlar [112 planına](TASKS
 
 ## Öncelikli takip
 
+- [127 · Sınıf ve kurum sıralamaları](docs/siralama-127.md) kapsamında yeni hata bulunmadı. Tümü seçeneği öğretmenin yetkili olduğu öğrencilerle sınırlı.
+
 - [126 · YKS kabulü](docs/yks-kabul-126.md) testte giderildi. Beş puan iki bireysel sonuç ekranında analizlerle eşleşti. Canlıya aktarılmadı.
 
 - [125 · LGS kabulü](docs/lgs-kabul-125.md) testte giderildi. Puan iki bireysel ekranda raporlarla eşleşti. Canlıya aktarılmadı.

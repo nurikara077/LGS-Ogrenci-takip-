@@ -485,6 +485,14 @@ Bu talimat [LGS-Ogrenci-takip-](https://github.com/nurikara077/LGS-Ogrenci-takip
 
 - 6 · [126 · YKS kabulü](docs/yks-kabul-126.md) testte tamamlandı. 1c1bb0b READY. Kurulu şemanın boş kopyasında ve yerel Chrome’da üç panel doğrulandı. Sırada 127 var.
 
+## Adım kaydı · 27 Aralık 2026 · 127
+
+- 1 · Staging 2a08857 doğrulandı. Sıralama işlevleri ve rapor filtreleri incelendi. Sırada sentetik sınıflarla iki kademenin puan ve net karşılaştırması var.
+
+- 2 · 127 için 17 dosyada 120 test geçti. Boş şema kopyasında dört sınavın kurum, A, B ve yetkili öğretmen kapsamları doğrulandı. Geçici veriler geri alındı. Sırada Chrome tablo kontrolleri var.
+
+- 3 · [127 · Sınıf ve kurum sıralamaları](docs/siralama-127.md) testte tamamlandı. 120 hedefli test ve 50 tablo karşılaştırması geçti. Sırada 128 var.
+
 ## İş sırası
 
 [TASKS.md](TASKS.md#plan-112) içindeki altı aşamayı listelenen sırayla izle. 092 ve 109 eski numaralarıyla birer kez sayılır. Ertelenen işi kendiliğinden başlatma. Karşılanmayan bağımlılıkları ilgili satıra yaz. Plan onayı canlı erişimi, SQL uygulaması, silme veya yayın yetkisi vermez.

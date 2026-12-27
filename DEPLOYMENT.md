@@ -7,6 +7,10 @@
 
 İki Vercel projesi aynı depoyu kullanır. Proje adı, dal, tam commit kimliği, dağıtım hedefi ve Supabase projesini birlikte kontrol et. Gizli değerleri yazdırma.
 
+## 27 Aralık 2026 · [127 · Sınıf ve kurum sıralamaları](docs/siralama-127.md)
+
+Sabit test adresinde 2a08857 READY görüldü. Yerel Chrome sentetik raporlarla sınandı. Uygulama değişikliği yok. Canlıya ve main dalına dokunulmadı.
+
 ## 27 Aralık 2026 · [126 · YKS kabulü](docs/yks-kabul-126.md) · Son kabul
 
 Sabit test adresi 1c1bb0b sürümünde READY. Üç panel yerel Chrome’da kurulu şemanın boş kopyasından üretilen sentetik sonuçlarla sınandı. Canlı ve main değişmedi.

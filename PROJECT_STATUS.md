@@ -1,5 +1,9 @@
 # Tarhan360 – Proje durumu
 
+## 27 Aralık 2026 · [127 · Sınıf ve kurum sıralamaları](docs/siralama-127.md)
+
+127 testte tamamlandı. Puan ve net sıraları ile kademe ve sınıf kapsamı doğrulandı. 115 açık. Sırada 128 var.
+
 ## 27 Aralık 2026 · [126 · YKS kabulü](docs/yks-kabul-126.md) · Son kabul
 
 126 testte tamamlandı. Beş YKS puanı bireysel ekranlarda analizlerle eşleşti. 115 açık. Sırada 127 var.

@@ -7,7 +7,7 @@ Her numara bağımsız takip edilir. Tamamlanan işi işaretle, tarih ve kanıt�
 <a id="plan-112"></a>
 ## 26 Aralık 2026 · 40 görevlik yol haritası
 
-Öncelik yukarıdan aşağıya okunur. 115 için bağımsız kaynak envanteri bekleniyor. Sırada **127** var. 15 tamamlandı, 1 açık, 1 ertelendi ve 23 planlandı. 092 ve 109 mevcut numaralarıyla bu plana dahildir. 117, 110 ve 111'in birlikte doğrulanmasıdır.
+Öncelik yukarıdan aşağıya okunur. 115 için bağımsız kaynak envanteri bekleniyor. Sırada **128** var. 16 tamamlandı, 1 açık, 1 ertelendi ve 22 planlandı. 092 ve 109 mevcut numaralarıyla bu plana dahildir. 117, 110 ve 111'in birlikte doğrulanmasıdır.
 
 Her görevde durum, kanıt ve kalan işi aynı satırda güncelle. Tamamlandığında kutuyu işaretle. Açık işte kısmi kanıt vardır. Ertelenen iş yeni kararı bekler. Planlanan iş henüz başlamamıştır. Geçerli eski kanıtı sürümüyle kullan, değişen kapsamı yeniden sına. Her görev için ayrı rapor ver. Bu liste canlı erişim, yazma, silme veya yayın onayı vermez.
 
@@ -36,7 +36,7 @@ Her görevde durum, kanıt ve kalan işi aynı satırda güncelle. Tamamlandığ
 - [x] **124** · **Tamamlandı** · [124 · Excel ve PDF kabulü](docs/sinav-yukleme-124.md) iki kademede ad ve tarih düzeltme, öğrenci eşleştirme, önizleme ve mükerrer kayıt kontrolleri geçti.
 - [x] **125** · **Tamamlandı** · [125 · LGS kabulü](docs/lgs-kabul-125.md) soru sınırları, doğru, yanlış, boş, ders ve oturum netleri, toplam ve belge puanı üç panelde doğrulandı.
 - [x] **126** · **Tamamlandı** · [126 · YKS kabulü](docs/yks-kabul-126.md) bölüm sınırları, netler, beş belge puanı ve eksik puan gösterimi testte doğrulandı.
-- [ ] **127** · **Planlandı** · Sınıf ve kurum sıralamalarında puan, net, kademe ve eşitlikte 1, 2, 2, 4 kuralını sına.
+- [x] **127** · **Tamamlandı** · [127 · Sınıf ve kurum sıralamaları](docs/siralama-127.md) için puan, net, kademe ve eşitlikte 1, 2, 2, 4 kuralı doğrulandı.
 - [ ] **128** · **Planlandı** · Gelişim grafiklerinde seçili filtrelerle önceki geçerli sınavı ve eksik sonuçları karşılaştır.
 - [ ] **129** · **Planlandı** · Aynı sınav kayıtlarının üç paneldeki değerlerini rol ve görünürlük sınırları içinde karşılaştır.
 

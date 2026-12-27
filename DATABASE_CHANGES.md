@@ -2,6 +2,10 @@
 
 Test ve canlı Supabase projelerini ayrı izle. Her kayıt için tarih, ortam, geçiş adı, ilgili dosya, uygulama sonucu, veri kontrolü ve geri dönüş koşullarını yaz. Hazırlanmış SQL ile uygulanmış işlemi ayır. Gizli değerleri ve satır içeriklerini kaydetme.
 
+## 27 Aralık 2026 · [127 · Sınıf ve kurum sıralamaları](docs/siralama-127.md)
+
+Salt okunur test şemasının boş kopyasında sınıf, kurum ve öğretmen kapsamları doğrulandı. Sentetik işlemler geri alındı. Geçiş ve uzak yazma yok.
+
 ## 27 Aralık 2026 · [126 · YKS kabulü](docs/yks-kabul-126.md) · Son kabul
 
 20261227100500_yks_individual_points yalnız onaylı test projesine uygulandı. İki okuma işlevi değişti. Sahipler ve izinler korundu. Yedi tablonun satır sayıları ve içerik özetleri eşleşti.
