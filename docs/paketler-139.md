@@ -28,3 +28,11 @@ Vite 6.4.5 ve sunucu derlemesi başarılı. Chromium 1280 × 800, yeni bağlam, 
 4. **Tarama maliyetini ayrı izle.** PDF, OCR ve grafiklerin geç yüklenmesini koru. [YKS taramasında](../src/utils/yksScan.ts) tekrarlı işlemde motor ve dil indirmelerini ölç. Önbellek ve sürüm yenilemesini incele. Öğrenci belgelerini saklama. Vite eşik değerini artırmak indirilen boyutu azaltmaz.
 
 Deneme kodu yayımlanmadı. Tüm modüller için işlev testi, gerçek ağ aktarımı ve yük testi yapılmadı. Sırada 140 var.
+
+## Bağımsız tekrar ölçümü · 27 Aralık 2026
+
+[Staging d69fe73](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/d69fe737f73c0b414720db0c9d90e31d239c6b82) sabit test adresinde READY. 7909bad ile arasındaki fark yalnızca belgeler. Node 20.11.0 ve Vite 6.4.5 ile iki ayrı yerel çıktı klasöründe Vite build ve manifest üretimi başarılı. esbuild sunucu çıktısı 641.654 bayt, kaynak haritası ayrıca 1.267.579 bayt. Sunucu derlemesinde uyarı yok. Proje dışı çıktı dizininin boşaltılmayacağı bildirimi yerel ölçüm düzenine ait.
+
+1. Manifestte index.html ile [main.tsx](../src/main.tsx) tarafından hemen çağrılan App girişinin statik bağımlılıklarını ve CSS dosyalarını birer kez say. HTML ve görselleri hariç tut. Dosya başına gzip boyutlarını topla.
+2. Sağlayıcıyı ayrıca belirtmeden 992.707 bayt, gzip 261.748 bayt ölçüldü. Yalnızca derleme sürecinde VITE_DATA_STORE_PROVIDER=supabase seçilince 987.960 bayt, gzip 260.343 bayt ölçüldü. 4.747 bayt fark App dosyasında. Karşılaştırmalarda ikinci ayarı kullan. Veritabanı bağlantısı gerekmedi.
+3. Vercel test günlüklerinde index-B-Gr8t98.js, App-cYTFDTWD.js ve exceljs.min-BXI1SH5n.js yerel ikinci derlemeyle eşleşti. 500 kB, cache-dir ve üç kurulum betiği uyarıları yeniden görüldü. OCR klasörü lisans dahil 6.207.100 bayt. Bu tekrarda tarayıcı, temiz kurulum ve tam test paketi çalıştırılmadı. Canlıya erişilmedi.

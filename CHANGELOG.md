@@ -4,6 +4,8 @@ Yeni kayıtları en üste ekle. Tarihi, görev numarasını, ortamı, kullanıc�
 
 ## 27 Aralık 2026 · [139 · Paket boyutları ve derleme uyarıları](docs/paketler-139.md)
 
+İkinci ölçümde staging sağlayıcısıyla aynı 987.960 bayt yeniden üretildi. Karşılaştırma adımları rapora eklendi.
+
 Vercel günlükleri ve yerel derleme incelendi. Üç rolde açılış dosyaları doğrulandı. Vite ve npm uyarıları ile öneriler kaydedildi. Yalnızca belgeler değişti.
 
 ## 27 Aralık 2026 · [133 · Kademe ve şube geçişleri](docs/kademe-gecisleri-133.md) · Tekrar kontrolü

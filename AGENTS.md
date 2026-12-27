@@ -597,6 +597,10 @@ Bu talimat [LGS-Ogrenci-takip-](https://github.com/nurikara077/LGS-Ogrenci-takip
 - 2 · Üç rolün açılışı ve yerel geç yükleme denemesi karşılaştırıldı. Ortak yük %17,6 azaldı. Deneme yayımlanmadı.
 - 3 · [139 · Paket boyutları ve derleme uyarıları](docs/paketler-139.md) tamamlandı. Kayıtlar ve canlı korundu. Sırada 140 var.
 
+- 4 · 7909bad yerel ölçümüyle eşzamanlı gelen d69fe73 belge kaydı korundu. Vercel staging d69fe73 READY. Sırada iki yerel derlemenin sağlayıcı farkını karşılaştırmak var.
+
+- 5 · [139 tekrar ölçümü](docs/paketler-139.md) Vercel ile eşleşti. Sağlayıcı seçimi 4.747 baytlık farkı açıkladı. Uygulama ve kayıtlar korunuyor. Sırada 140 var.
+
 ## İş sırası
 
 [TASKS.md](TASKS.md#plan-112) içindeki altı aşamayı listelenen sırayla izle. 092 ve 109 eski numaralarıyla birer kez sayılır. Ertelenen işi kendiliğinden başlatma. Karşılanmayan bağımlılıkları ilgili satıra yaz. Plan onayı canlı erişimi, SQL uygulaması, silme veya yayın yetkisi vermez.
