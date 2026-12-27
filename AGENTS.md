@@ -463,6 +463,12 @@ Bu talimat [LGS-Ogrenci-takip-](https://github.com/nurikara077/LGS-Ogrenci-takip
 
 - 3 · [125 · LGS kabulü](docs/lgs-kabul-125.md) açık. Chrome’da üç panel 35,33 sözel, 23 sayısal ve 58,33 toplam net gösterdi. 412,34567 belge puanı yalnız analizlerde görüldü. Sırada bireysel puan görünürlüğü kararı var.
 
+- 4 · Staging 3651634 doğrulandı. Bireysel puan için iki okuma işlevi ve ortak sonuç tablosu inceleniyor. Kapsam yalnız test.
+
+- 5 · Kullanıcı yalnız fzzjcwphfrzzrxdqkyvr test geçişini onayladı. Mevcut kademe, öğrenci ve puan sürümü eşleşmesiyle iki okuma işlevinin değişikliği hazırlandı. İki bireysel ekran geçerli sıfır dahil puanı gösteriyor. Sırada yalıtılmış testler var.
+
+- 6 · 87 test, TypeScript, iki derleme ve 12 yerel Chrome senaryosu geçti. İlk geçmiş kaydı ayırıcı hatasıyla uygulanmadı. Düzeltilen işlem 20261227094000 yalnız staging üzerinde doğrulandı. Yedi tablonun özetleri ve işlev yetkileri değişmedi. Sırada sabit test adresi var.
+
 ## İş sırası
 
 [TASKS.md](TASKS.md#plan-112) içindeki altı aşamayı listelenen sırayla izle. 092 ve 109 eski numaralarıyla birer kez sayılır. Ertelenen işi kendiliğinden başlatma. Karşılanmayan bağımlılıkları ilgili satıra yaz. Plan onayı canlı erişimi, SQL uygulaması, silme veya yayın yetkisi vermez.

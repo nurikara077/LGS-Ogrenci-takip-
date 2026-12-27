@@ -40,6 +40,27 @@ BEGIN
   IF j->>'cohortCount'<>'1' OR j->'rows'->0->>'studentId'<>p2 THEN RAISE EXCEPTION 'Class filter mismatch %',j; END IF;
   j:=public.education_school_exam_analytics(o,a,m,p||jsonb_build_object('examType','LGS'));
   IF j->>'resultCount'<>'1' OR j->'rows'->0->>'studentId'<>pm THEN RAISE EXCEPTION 'LGS scope mismatch %',j; END IF;
+  -- 125: both scoped individual views must use the current LGS revision.
+  IF public.education_teacher_exam_preview(o,t,m,pm)#>>'{results,0,lgsPoint}' IS NOT NULL
+    OR public.education_student_progress_snapshot(o,um,m)#>>'{exams,results,0,lgsPoint}' IS NOT NULL
+    THEN RAISE EXCEPTION 'Missing point became a number'; END IF;
+  edit:=jsonb_build_object('id',j#>>'{rows,0,result,id}','studentId',pm,'revision',j#>>'{rows,0,result,revision}',
+    'expected','{}'::jsonb,'points','{"LGS":412.34567}'::jsonb);
+  SET LOCAL ROLE service_role;
+  PERFORM public.education_save_exam_points(o,a,m,edit);
+  IF public.education_teacher_exam_preview(o,t,m,pm)#>>'{results,0,lgsPoint}' IS DISTINCT FROM '412.34567'
+    OR public.education_student_progress_snapshot(o,um,m)#>>'{exams,results,0,lgsPoint}' IS DISTINCT FROM '412.34567'
+    THEN RAISE EXCEPTION 'Missing individual LGS point'; END IF;
+  PERFORM public.education_save_exam_points(o,a,m,edit||jsonb_build_object('expected',edit->'points','points','{"LGS":0}'::jsonb));
+  IF public.education_teacher_exam_preview(o,t,m,pm)#>>'{results,0,lgsPoint}' IS DISTINCT FROM '0'
+    OR public.education_student_progress_snapshot(o,um,m)#>>'{exams,results,0,lgsPoint}' IS DISTINCT FROM '0'
+    THEN RAISE EXCEPTION 'Zero LGS point lost'; END IF;
+  RESET ROLE;
+  UPDATE public.student_exam_results SET subject_scores=jsonb_set(subject_scores,'{0,correct}','11')
+    WHERE organization_id=o AND student_id=pm AND import_id=imp;
+  IF public.education_teacher_exam_preview(o,t,m,pm)#>>'{results,0,lgsPoint}' IS NOT NULL
+    OR public.education_student_progress_snapshot(o,um,m)#>>'{exams,results,0,lgsPoint}' IS NOT NULL
+    THEN RAISE EXCEPTION 'Stale LGS point'; END IF;
   j:=public.education_school_exam_analytics(o,a,h,p||jsonb_build_object('from','2026-12-02'));
   IF j->>'resultCount'<>'0' THEN RAISE EXCEPTION 'Date filter mismatch'; END IF;
   UPDATE public.teacher_class_relations SET is_active=false WHERE id=o||'-rh';

@@ -1,7 +1,7 @@
 import React from 'react';
-import {examBreakdown,lgsSessionNets,type ExamType,type ExamScore,type YksScore} from '../../utils/teacherSchoolExams';
+import {validDocumentPoint,examBreakdown,lgsSessionNets,type ExamType,type ExamScore,type YksScore} from '../../utils/teacherSchoolExams';
 
-export function ExamScoreTable({type,scores}:{type:ExamType;scores:(ExamScore|YksScore)[]}){
+export function ExamScoreTable({type,scores,lgsPoint}:{type:ExamType;lgsPoint?:number;scores:(ExamScore|YksScore)[]}){
  const total=examBreakdown(type,scores);
  if(total.issues.length)return <div role="status" className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-950">
   <p className="font-semibold">Geçersiz LGS sonucu</p>
@@ -31,6 +31,10 @@ export function ExamScoreTable({type,scores}:{type:ExamType;scores:(ExamScore|Yk
     <tr><th scope="row" className="text-left py-2">{sessions?'Toplam net':'Toplam'}</th>{cells(total)}</tr>
    </tfoot>
   </table>
+  {type==='LGS'&&<dl className="mt-3 flex items-center justify-between gap-3 rounded-lg bg-blue-50 px-3 py-2 text-sm font-semibold text-blue-950">
+    <dt>LGS belge puanı</dt>
+    <dd className="tabular-nums">{validDocumentPoint(lgsPoint)?lgsPoint.toLocaleString('tr-TR',{maximumFractionDigits:5}):null}</dd>
+  </dl>}
   {partial&&<p className="text-xs text-slate-600">Yalnızca kayıtlı dersler hesaba katıldı. Girilmeyen oturum çizgiyle gösterilir.</p>}
   {type==='AYT'&&scores.length<4&&<p className="text-xs text-slate-600">Yalnızca girilen testler toplama dahildir. Girilmeyen testler boş sayılmaz.</p>}
  </div>;

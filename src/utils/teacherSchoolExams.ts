@@ -10,7 +10,10 @@ export const YKS_SECTIONS:Record<YksType,{key:string;label:string;questions:numb
  YDT:[{key:'LANGUAGE',label:'Yabancı Dil',questions:80}]
 };
 export type ExamScore={section:string;correct:number;incorrect:number;questionCount:number|null};
-export type ExamResult={id:string;examType:ExamType;title:string;examDate:string;scores:ExamScore[]};
+export function validDocumentPoint(value:unknown):value is number {
+ return typeof value==='number'&&Number.isFinite(value)&&value>=0&&value<=500&&Number(value.toFixed(5))===value;
+}
+export type ExamResult={lgsPoint?:number;id:string;examType:ExamType;title:string;examDate:string;scores:ExamScore[]};
 export type ExamSnapshot={educationLevel:SchoolLevel;studentId:string;resultCount:number;results:ExamResult[]};
 export type ExamStudent={id:string;name:string;studentNumber:string|null;className:string|null};
 export type ExamRoster={educationLevel:'HIGH_SCHOOL';studentCount:number;students:ExamStudent[]};
@@ -47,7 +50,8 @@ export function parseExamSnapshot(v:unknown,l:SchoolLevel,studentId:string):Exam
    return {section,correct,incorrect,questionCount};
   },y=>y.section);
   if(!scores.length||(type==='TYT'&&scores.length!==4)||(type==='YDT'&&scores.length!==1))return fail();
-  return {id:str(x.id),examType:type as ExamType,title:str(x.title),examDate:date(x.examDate),scores};
+  return {id:str(x.id),examType:type as ExamType,title:str(x.title),examDate:date(x.examDate),scores,
+    ...(type==='LGS'&&validDocumentPoint(x.lgsPoint)&&!lgsIssues(scores).length?{lgsPoint:x.lgsPoint}:{})};
  },x=>x.id);
  if(results.length!==Math.min(resultCount,200))return fail();
  return {educationLevel:l,studentId,resultCount,results};

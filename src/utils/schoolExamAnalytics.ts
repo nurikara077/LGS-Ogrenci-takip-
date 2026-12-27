@@ -1,13 +1,10 @@
-import {lgsSessionNets,lgsIssues,parseExamSnapshot,YKS_SECTIONS,type ExamResult,type ExamType} from './teacherSchoolExams.js';
+import {validDocumentPoint,lgsSessionNets,lgsIssues,parseExamSnapshot,YKS_SECTIONS,type ExamResult,type ExamType} from './teacherSchoolExams.js';
 import {LGS_EXAM_SUBJECTS} from './examResultMetrics.js';
 import {getExamSubjectKey} from './examResultSubjects.js';
 import type {SchoolLevel} from './schoolLevelScope.js';
 export const ANALYTICS_CAP=2000;
 export type ExamAnalyticsFilter={examType:ExamType;from:string;to:string;classId:string|null;privateOnly:boolean};
 export const pointKeysFor=(type:ExamType):string[]=>type==='AYT'?['SAY','EA','SÖZ']:[type==='YDT'?'DİL':type];
-function validDocumentPoint(value:unknown):value is number {
- return typeof value==='number'&&Number.isFinite(value)&&value>=0&&value<=500&&Number(value.toFixed(5))===value;
-}
 export type ExamAnalyticsRow={invalidPoints?:boolean;points?:Record<string,number>;revision?:string;studentId:string;name:string;classId:string|null;className:string|null;result:ExamResult};
 export type AnalyticsClass={id:string|null;name:string;studentCount:number};
 export type ExamAnalyticsSnapshot={educationLevel:SchoolLevel;filter:ExamAnalyticsFilter;classCount:number;classes:AnalyticsClass[];cohortCount:number;resultCount:number;invalidCount:number;rows:ExamAnalyticsRow[]};
