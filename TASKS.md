@@ -7,7 +7,7 @@ Her numara bağımsız takip edilir. Tamamlanan işi işaretle, tarih ve kanıt�
 <a id="plan-112"></a>
 ## 26 Aralık 2026 · 40 görevlik yol haritası
 
-Öncelik yukarıdan aşağıya okunur. 115 için bağımsız kaynak envanteri bekleniyor. **131** açık. 19 tamamlandı, 2 açık, 1 ertelendi ve 18 planlandı. 092 ve 109 mevcut numaralarıyla bu plana dahildir. 117, 110 ve 111'in birlikte doğrulanmasıdır.
+Öncelik yukarıdan aşağıya okunur. 115 için bağımsız kaynak envanteri bekleniyor. Sırada **132** var. 20 tamamlandı, 1 açık, 1 ertelendi ve 18 planlandı. 092 ve 109 mevcut numaralarıyla bu plana dahildir. 117, 110 ve 111'in birlikte doğrulanmasıdır.
 
 Her görevde durum, kanıt ve kalan işi aynı satırda güncelle. Tamamlandığında kutuyu işaretle. Açık işte kısmi kanıt vardır. Ertelenen iş yeni kararı bekler. Planlanan iş henüz başlamamıştır. Geçerli eski kanıtı sürümüyle kullan, değişen kapsamı yeniden sına. Her görev için ayrı rapor ver. Bu liste canlı erişim, yazma, silme veya yayın onayı vermez.
 
@@ -43,7 +43,7 @@ Her görevde durum, kanıt ve kalan işi aynı satırda güncelle. Tamamlandığ
 ### 4 · Üç panelin genel kabulü · 7 görev
 
 - [x] **130** · **Tamamlandı** · [130 · Yönetici kabulü](docs/yonetici-130.md) menü, temel işlemler, boş liste, hata ve yeniden deneme kontrolleri testte geçti.
-- [ ] **131** · **Açık** · Öğretmen menülerini, etkin atamaları, ödev ve rapor işlemlerini doğrula.
+- [x] **131** · **Tamamlandı** · [131 · Öğretmen paneli](docs/ogretmen-131.md) menü, atama, ödev, rapor ve hata kontrolleri geçti. Eski SQL beklentisi 143 öncesi takipte.
 - [ ] **132** · **Planlandı** · Öğrenci menülerini, profil, ödev, dolu ve boş plan ile sınav ayrıntılarını doğrula.
 - [ ] **133** · **Planlandı** · Ortaokul, lise, sınıf ve şube geçişlerinde önceki seçim, veri ve düzenleme formunun kalmadığını doğrula.
 - [ ] **134** · **Planlandı** · Kaynak, kitap, sayfa, test, kısmi ilerleme ve beş renkli takibi öğrenci bazında karşılaştır. 118 ve 120’deki sayfa ve test çakışmasında kesin eşleşme için uyarı veya engel kararını değerlendir.

@@ -7,6 +7,10 @@
 
 İki Vercel projesi aynı depoyu kullanır. Proje adı, dal, tam commit kimliği, dağıtım hedefi ve Supabase projesini birlikte kontrol et. Gizli değerleri yazdırma.
 
+## 27 Aralık 2026 · [131 · Öğretmen paneli](docs/ogretmen-131.md) · Son kabul
+
+Sabit test adresi 89ea4b7 ve belge ara kaydı 55d63d5 için READY. Yerel Chrome sentetik yanıtlarla sınandı. Uygulama yayını yok. Canlıya ve main dalına dokunulmadı.
+
 ## 27 Aralık 2026 · [130 · Yönetici kabulü](docs/yonetici-130.md) · Son kabul
 
 Sabit test adresinde 45d8d86 READY görüldü. Yerel derleme geçti. Canlıya ve main dalına dokunulmadı.

@@ -1,5 +1,9 @@
 # Tarhan360 – Proje durumu
 
+## 27 Aralık 2026 · [131 · Öğretmen paneli](docs/ogretmen-131.md) · Son kabul
+
+131 işlev kontrolleri tamamlandı. 115 açık. Sırada 132 öğrenci paneli var. 143 öncesinde 121 ve 131’de belgelenen eski öğretmen SQL beklentileri ele alınmalı. Canlı yayın yapılmadı.
+
 ## 27 Aralık 2026 · 131 ara kayıt
 
 Öğretmen paneli incelemesi açık. Staging 89ea4b7 üzerinde 154 test ve 13 yalıtılmış SQL senaryosu geçti. management-scope.sql eski onay beklentisinde durdu (121). Sırada yerel Chrome ile menüler, boş durum ve hata kontrolleri, ardından rapor ve hafıza güncellemesi var. Uzak veritabanına yazılmadı. Canlıya dokunma.

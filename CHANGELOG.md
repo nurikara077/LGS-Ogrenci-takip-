@@ -2,6 +2,10 @@
 
 Yeni kayıtları en üste ekle. Tarihi, görev numarasını, ortamı, kullanıcıya etkisini, doğrulamayı ve varsa bilinen commit bağlantısını yaz. Dağıtımı ayrıca doğruladıysan yayın durumunu kaydet.
 
+## 27 Aralık 2026 · [131 · Öğretmen paneli](docs/ogretmen-131.md) · Son kabul
+
+154 hedefli test ve 11 kısayol doğrulandı. 14 özgün SQL senaryosundan 13’ü geçti. Güncel kurallarla iki ek deneme geçti. Yalnız belgeler değişti.
+
 ## 27 Aralık 2026 · [130 · Yönetici kabulü](docs/yonetici-130.md) · Son kabul
 
 45d8d86 ile Katılım Tarihleri ve lise sonuç girişinde hata ve boş liste ayrıldı. Yeniden deneme yalnız listeyi okuyor. 73 test ve derleme geçti.

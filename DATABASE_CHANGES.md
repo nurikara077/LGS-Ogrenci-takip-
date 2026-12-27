@@ -2,6 +2,10 @@
 
 Test ve canlı Supabase projelerini ayrı izle. Her kayıt için tarih, ortam, geçiş adı, ilgili dosya, uygulama sonucu, veri kontrolü ve geri dönüş koşullarını yaz. Hazırlanmış SQL ile uygulanmış işlemi ayır. Gizli değerleri ve satır içeriklerini kaydetme.
 
+## 27 Aralık 2026 · [131 · Öğretmen paneli](docs/ogretmen-131.md) · Son kabul
+
+Test şeması salt okunur alındı. Atama, ödev ve rapor işlemleri boş kopyada sınandı. İşlemler geri alındı. Uzak yazma ve geçiş yok.
+
 ## 27 Aralık 2026 · [130 · Yönetici kabulü](docs/yonetici-130.md) · Son kabul
 
 130 son kabulünde veritabanı geçişi ve uzak yazma yok. Tarayıcıdaki kayıt doğrulaması ve liste istekleri sentetik yanıtlarla sınandı.

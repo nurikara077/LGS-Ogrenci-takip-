@@ -531,6 +531,8 @@ Bu talimat [LGS-Ogrenci-takip-](https://github.com/nurikara077/LGS-Ogrenci-takip
 
 - 2 · 131 ara kayıt. 25 dosyada 154 test, 14 SQL senaryosundan 13’ü geçti. management-scope.sql, 121’deki eski doğrudan onay beklentisinde durdu. Öğretmen menüleri, boş ve hatalı yanıtlar tarayıcıda doğrulanacak.
 
+- 3 · [131 · Öğretmen paneli](docs/ogretmen-131.md) işlev kontrolleri testte tamamlandı. 11 kısayol ve hata sonrası yenileme doğrulandı. Güncel onay senaryosu iki kademede geçti. Özgün SQL testi 143 öncesi takipte. Sırada 132 var.
+
 ## İş sırası
 
 [TASKS.md](TASKS.md#plan-112) içindeki altı aşamayı listelenen sırayla izle. 092 ve 109 eski numaralarıyla birer kez sayılır. Ertelenen işi kendiliğinden başlatma. Karşılanmayan bağımlılıkları ilgili satıra yaz. Plan onayı canlı erişimi, SQL uygulaması, silme veya yayın yetkisi vermez.
