@@ -1,5 +1,27 @@
 # 146 · Yayın öncesi yedek ve geri dönüş kontrolü
 
+## 27 Aralık 2026 · Üçüncü kontrol
+
+**146 açık, yayın kararı verilmedi.** [488e06f](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/488e06f147905db7ac354c0ae4ce4af213db34e1) tabanında standart kurtarma komutu sentetik bir şifreli paketle sınandı. Son belgelenen gerçek yedek [114](yedek-114.md), 26 Aralık 2026 saat 21.08.41 Türkiye saati. Arşiv ve bağımsız envanter erişilebilir çalışma alanında veya kayıtlı dosyalarda bulunmadı. Yeni bir yedeğin varlığı, önceki paketin güncelliği ve uzak dosyaların eksiksizliği bu turda doğrulanamadı. Canlı sisteme bağlanılmadı.
+
+### Gerçek kayıtların kanıt durumu
+
+[115](yedek-115.md) kapsamında gerçek yedeğin 51 tablo ve 5.675 satırı için ayrı veritabanı geri yükleme kanıtı var. 105 doğrulaması bilinmeyen kaynak türünde durduğu için standart yolun gerçek paketle kabulü açık. 115 tabanından bu incelemenin başlangıcına kadar kurtarma dizininin Git ağacı aynıydı. Bu turda yalnız testler ve belgeler değişti.
+
+[123 incelemesi](aktarim-kaniti-123.md) ile [107 kaynak kuralları](aktarim-turu-107.md) karşılaştırıldı. Erişilebilen dosyalarda, ilgili yazışmalarda ve staging geçmişinde işlem kimliğine bağlı yeni bir kaynak envanteri ya da yükleme makbuzu bulunamadı. Gerçek aktarım satırları bu turda tek tek açılamadı.
+
+- 14 etiketsiz başlıktan üçünde Excel düzeltme işareti, birinde tam yol ve baytları eşleşen PDF kanıtı var. Bunlar dört ayrı aktarım için destekleyici kanıt.
+- **10/10 belirsiz kaldı.** Önizleme kullanımı her iki akışta da mümkün. Ad ve tarih değişikliği dosya türünü göstermiyor. PDF yolunun bulunması yükleme kanıtı, dosyanın bulunmaması Excel kanıtı sayılmadı. Sonuç özeti ham PDF özeti olarak kullanılmadı.
+- Kapanış için aynı veri anındaki her aktarım kimliğini özgün yükleme kaydıyla eşleştir. PDF ise nesne yolunu, boyutunu ve ham dosya özetini de doğrula. Tür tahmini yapma. Anahtar, arşiv ve kişisel verileri depoya koyma.
+
+### Yalıtılmış deneyler
+
+1. Node 24 ve PGlite 0.6.4 ile `node --test database/recovery/check-format.cjs database/recovery/check-146.cjs` çalıştı. **27 geçti, 0 başarısız, 0 atlandı.** [İki yeni test](../database/recovery/check-146.cjs) mevcut [sentetik örneği](../database/recovery/synthetic-fixture.cjs) kullanıyor.
+2. Sentetik 14 aktarımlık listede son 10 konumun her birinin türü sırayla çıkarıldı. Hepsi UNKNOWN_KIND ile reddedildi. Ayrı bir pakette standart [restore.cjs](../database/recovery/restore.cjs) komutu eksik envanterle tabloları yüklemeden durdu. Tam test envanteriyle yeni bellek veritabanında altı tablo, 15 satır, iki PDF işaretli deneme dosyası ve bir Excel kaydı doğrulandı. Geçici dosyalar temizlendi. Gerçek PDF açma veya Storage geri yüklemesi yapılmadı.
+3. Ayrı bir sentetik şemada `node check-143.mjs --check-145` ile dört geçiş, yarıda kesilen işlemler, geri dönüş, kayıt ve izin eşitliği ve yeniden uygulama geçti. `node check-100.mjs` PostgreSQL 17.12 üzerinde bekleyen yazma ve çift onay korumalarını tekrar doğruladı. İki komut database/release dizininde çalıştı. Bu şema, kurtarma komutunun altı tabloluk örneğinden ayrıdır.
+
+Gerçek yedekle devam için yetkili yalıtılmış ortamda güncel arşiv, ayrı anahtar erişimi ve kaynağı doğrulanmış envanter birlikte hazır olmalı. O pakette standart geri yükleme ve geri yüklenen aynı kopyada ileri ve geri geçiş karşılaştırması geçmeden 147 başlatılmamalı. Aşağıdaki durdurma koşulları korunuyor.
+
 ## 27 Aralık 2026 · İkinci kontrol
 
 **Karar — 146 açık. 147 başlatılmadı.** [7711294](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/77112941232ab16568819f2a12dcd8eed83b0502) için staging proje kimliği, dal ve sabit [test adresi](https://lgs-ogrenci-takip-staging.vercel.app) eşleşti. Vercel dağıtımı dpl_EN7BCknxWYcqpDoak8SNuCxB1cjn READY. Bu kimlik yalnız test ortamına ait.

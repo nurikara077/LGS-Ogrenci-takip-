@@ -1,5 +1,9 @@
 # Tarhan360 – Proje durumu
 
+## 27 Aralık 2026 · [146 · Yayın hazırlığı](docs/yayin-hazirligi-146.md) · Üçüncü kontrol
+
+146 açık. 27/27 test ve sentetik geri dönüş geçti. Gerçek yedek bu ortamda bulunamadı. 10 aktarım için yeni kanıt yok. 115 ve hedef kopyası kabulü bekleniyor. 147 başlatılmadı.
+
 ## 27 Aralık 2026 · [146 · Yayın hazırlığı](docs/yayin-hazirligi-146.md) · İkinci kontrol
 
 146 açık. Son belgelenen yedek 26 Aralık 21.08.41 Türkiye saati. Standart geri yükleme ve hedef kopyasında dönüş kabulü eksik. 145 sentetik provası geçti. 147 başlatılmadı.

@@ -673,6 +673,12 @@ Bu talimat [LGS-Ogrenci-takip-](https://github.com/nurikara077/LGS-Ogrenci-takip
 - 2 · 25/25 biçim testi, 098, 100 ve 145 sentetik provası geçti. Uzak SQL ve canlı erişimi yapılmadı.
 - 3 · [146 ikinci kontrol](docs/yayin-hazirligi-146.md) açık. Yedek güncelliği, standart kurtarma, hedef geri dönüşü ve sorumlu teyidi bekleniyor. 147 başlatılmadı.
 
+## Adım kaydı · 27 Aralık 2026 · 146 üçüncü kontrol
+
+- 1 · 488e06f staging tabanı doğrulandı. Güncel arşiv ve bağımsız envanter bulunamadı. 10 gerçek aktarım için yeni makbuz yok.
+- 2 · 27/27 kurtarma testi geçti. Şifreli sentetik paket standart komutla geri yüklendi. Ayrı yalıtılmış kopyada dönüş ve kilit kontrolleri geçti.
+- 3 · [146 sonuç özeti](docs/kabul-146.md) kaydedildi. Gerçek paket ve aynı kopyada dönüş kanıtı açık. Canlıya erişilmedi. 147 başlatılmadı.
+
 ## İş sırası
 
 [TASKS.md](TASKS.md#plan-112) içindeki altı aşamayı listelenen sırayla izle. 092 ve 109 eski numaralarıyla birer kez sayılır. Ertelenen işi kendiliğinden başlatma. Karşılanmayan bağımlılıkları ilgili satıra yaz. Plan onayı canlı erişimi, SQL uygulaması, silme veya yayın yetkisi vermez.
