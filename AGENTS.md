@@ -493,6 +493,14 @@ Bu talimat [LGS-Ogrenci-takip-](https://github.com/nurikara077/LGS-Ogrenci-takip
 
 - 3 · [127 · Sınıf ve kurum sıralamaları](docs/siralama-127.md) testte tamamlandı. 120 hedefli test ve 50 tablo karşılaştırması geçti. Sırada 128 var.
 
+## Adım kaydı · 27 Aralık 2026 · 128
+
+- 1 · Staging cfd6409 doğrulandı. LGS karnesinin filtreleri ile okul portalının günlük karşılaştırması incelendi. Sırada sentetik grafik ve eksik sonuç kontrolleri var.
+
+- 2 · 128 için 120 hedefli test geçti. İki genişlikte karne ve grafik farkları, öğretmen ve öğrenci günlük ortalamaları ile 20 rapor grafiği doğrulandı. Sırada tek günlük filtre ve boş şube sonucu var.
+
+- 3 · [128 · Gelişim grafikleri](docs/gelisim-128.md) testte tamamlandı. 32 SQL kapsam kontrolü geçti. Tek günlük filtrede kayıtsız şube boş kaldı. Sırada 129 var.
+
 ## İş sırası
 
 [TASKS.md](TASKS.md#plan-112) içindeki altı aşamayı listelenen sırayla izle. 092 ve 109 eski numaralarıyla birer kez sayılır. Ertelenen işi kendiliğinden başlatma. Karşılanmayan bağımlılıkları ilgili satıra yaz. Plan onayı canlı erişimi, SQL uygulaması, silme veya yayın yetkisi vermez.

@@ -1,5 +1,9 @@
 # Tarhan360 – Proje durumu
 
+## 27 Aralık 2026 · [128 · Gelişim grafikleri](docs/gelisim-128.md)
+
+128 testte tamamlandı. Filtreli karne ve grafiklerde geçerli sonuçlar eşleşti. 115 açık. Sırada 129 var.
+
 ## 27 Aralık 2026 · [127 · Sınıf ve kurum sıralamaları](docs/siralama-127.md)
 
 127 testte tamamlandı. Puan ve net sıraları ile kademe ve sınıf kapsamı doğrulandı. 115 açık. Sırada 128 var.
