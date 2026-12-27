@@ -2,6 +2,10 @@
 
 Yeni kayıtları en üste ekle. Tarihi, görev numarasını, ortamı, kullanıcıya etkisini, doğrulamayı ve varsa bilinen commit bağlantısını yaz. Dağıtımı ayrıca doğruladıysan yayın durumunu kaydet.
 
+## 27 Aralık 2026 · [136 · Parola ve oturum akışları](docs/parola-oturum-136.md)
+
+İki kademede ilk giriş ve yönetici sıfırlaması için SQL testi, iki hatırlama tercihinde çıkış sonrası form temizliği için Playwright testi eklendi. 199 Vitest testi, ek üretim kontrolü, 5 Playwright ve 3 staging SQL testi geçti.
+
 ## 27 Aralık 2026 · [135 · Bildirim ve duyuru kontrolleri](docs/bildirimler-135.md)
 
 Staging bildirim testi iki öğrenci, pasif alıcı, değişmiş hedef kitle, yönetici okuması, gecikme ve teslim senaryolarıyla genişletildi. 13 otomatik test ve geri alınan SQL kontrolleri geçti. Uygulama değişmedi.

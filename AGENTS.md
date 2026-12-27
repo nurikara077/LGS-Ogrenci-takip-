@@ -567,6 +567,12 @@ Bu talimat [LGS-Ogrenci-takip-](https://github.com/nurikara077/LGS-Ogrenci-takip
 - 2 · İki kademede hedef kitle, yetki, okuma ve tekrar kontrolleri genişletildi. Onaylı staging SQL testi geri alındı. Sayımlar değişmedi.
 - 3 · [135 · Bildirim ve duyuru kontrolleri](docs/bildirimler-135.md) tamamlandı. 13 test ve yerel Chromium kontrolleri geçti. Canlıya erişilmedi. Sırada 136 var.
 
+## Adım kaydı · 27 Aralık 2026 · 136
+
+- 1 · Staging 204e168, sabit test adresi ve test veritabanı doğrulandı. Başlangıç sayımları alındı.
+- 2 · Geçici hesaplarda üç staging SQL testi geçti. İki kademede ilk giriş ve yönetici sıfırlaması, üç rolde oturum yenileme sınandı. İşlemler geri alındı.
+- 3 · [136 · Parola ve oturum akışları](docs/parola-oturum-136.md) katman bazında tamamlandı. 199 Vitest, ek parola üretimi ve beş yerel Playwright senaryosu geçti. Canlıya erişilmedi. Sırada 137 var.
+
 ## İş sırası
 
 [TASKS.md](TASKS.md#plan-112) içindeki altı aşamayı listelenen sırayla izle. 092 ve 109 eski numaralarıyla birer kez sayılır. Ertelenen işi kendiliğinden başlatma. Karşılanmayan bağımlılıkları ilgili satıra yaz. Plan onayı canlı erişimi, SQL uygulaması, silme veya yayın yetkisi vermez.

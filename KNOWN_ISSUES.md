@@ -4,6 +4,8 @@ Son belge incelemesi 27 Aralık 2026. Aşağıdaki durumlar [112 planına](TASKS
 
 ## Öncelikli takip
 
+- [136 · Parola ve oturum akışları](docs/parola-oturum-136.md) · Katman bazında yeni bir uygulama hatası görülmedi. Uzak web formundan uçtan uca giriş ve harici parola yöneticisi davranışı doğrulanmadı.
+
 - [135 · Bildirim ve duyuru kontrolleri](docs/bildirimler-135.md) · Staging’de bildirim ayrımı geçti. Yerel prova şemasında kademesiz eski bildirim varsayılan ortaokul değerini alabiliyor. 143 test bakımında staging ile aynı boş değer davranışını koru.
 
 - [134-A · Test sayaçları](docs/test-sayaclari-134-a.md) · 134 bağımsız test sayacı farkı staging’de kapatıldı. Aynı test iki kanaldan çözüldüğünde 1/1 kaldı. 118 ve 120 için önerilen atama uyarısı ayrı bir kapsamdır.
