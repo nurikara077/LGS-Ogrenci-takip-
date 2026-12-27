@@ -2,6 +2,10 @@
 
 Yeni kayıtları en üste ekle. Tarihi, görev numarasını, ortamı, kullanıcıya etkisini, doğrulamayı ve varsa bilinen commit bağlantısını yaz. Dağıtımı ayrıca doğruladıysan yayın durumunu kaydet.
 
+## 27 Aralık 2026 · [146 · Yayın hazırlığı](docs/yayin-hazirligi-146.md) · Üçüncü kontrol
+
+İki kurtarma testi eklendi. Şifreli sentetik paket standart komutla yüklendi. Kaynak türü eksikse işlem durdu. 27/27 geçti. Uygulama ve kurtarma aracı değişmedi.
+
 ## 27 Aralık 2026 · [146 · Yayın hazırlığı](docs/yayin-hazirligi-146.md) · İkinci kontrol
 
 7711294 üzerinde 25 kurtarma testi, karar ve kilit korumaları, sentetik ileri ve geri prova geçti. Gerçek yedek tekrar açılamadı. Kullanıcı verileri değişmedi.
