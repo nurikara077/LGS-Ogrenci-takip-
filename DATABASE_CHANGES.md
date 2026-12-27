@@ -2,6 +2,10 @@
 
 Test ve canlı Supabase projelerini ayrı izle. Her kayıt için tarih, ortam, geçiş adı, ilgili dosya, uygulama sonucu, veri kontrolü ve geri dönüş koşullarını yaz. Hazırlanmış SQL ile uygulanmış işlemi ayır. Gizli değerleri ve satır içeriklerini kaydetme.
 
+## 27 Aralık 2026 · [139 · Paket boyutları ve derleme uyarıları](docs/paketler-139.md)
+
+Yerel sentetik API yanıtları kullanıldı. Veritabanı erişimi, şema ve kayıt değişikliği yok. Geri dönüş uygulanmaz.
+
 ## 27 Aralık 2026 · [133 · Kademe ve şube geçişleri](docs/kademe-gecisleri-133.md) · Tekrar kontrolü
 
 133 tekrarında tarayıcı yanıtları sentetikti. Beş geçiş senaryosunda yazma isteği olmadı. Uzak veritabanı sorgulanmadı ve SQL değişmedi.

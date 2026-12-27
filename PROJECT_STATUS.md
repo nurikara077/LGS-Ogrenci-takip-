@@ -1,5 +1,9 @@
 # Tarhan360 – Proje durumu
 
+## 27 Aralık 2026 · [139 · Paket boyutları ve derleme uyarıları](docs/paketler-139.md)
+
+139 tamamlandı. Açılış 987,96 kB. Yerel denemede sekiz ekranın geç yüklenmesiyle 814,29 kB ölçüldü. Deneme yayımlanmadı. 115 ve çoklu profil bildirim kontrolü takipte. Sırada 140 var.
+
 ## 27 Aralık 2026 · [133 · Kademe ve şube geçişleri](docs/kademe-gecisleri-133.md) · Tekrar kontrolü
 
 133 güncel staging sürümünde tekrar geçti. 134–138 tamamlanmış durumda. 115 açık. 138’deki çoklu öğrenci profili bildirim kontrolü takipte. Sırada 139 var.

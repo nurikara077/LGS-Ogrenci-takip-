@@ -2,6 +2,10 @@
 
 Yeni kayıtları en üste ekle. Tarihi, görev numarasını, ortamı, kullanıcıya etkisini, doğrulamayı ve varsa bilinen commit bağlantısını yaz. Dağıtımı ayrıca doğruladıysan yayın durumunu kaydet.
 
+## 27 Aralık 2026 · [139 · Paket boyutları ve derleme uyarıları](docs/paketler-139.md)
+
+Vercel günlükleri ve yerel derleme incelendi. Üç rolde açılış dosyaları doğrulandı. Vite ve npm uyarıları ile öneriler kaydedildi. Yalnızca belgeler değişti.
+
 ## 27 Aralık 2026 · [133 · Kademe ve şube geçişleri](docs/kademe-gecisleri-133.md) · Tekrar kontrolü
 
 5c22047 üzerinde 18 dosyada 126 test geçti. Beş Chrome geçişi bu sayıya dahil. Uygulama kodu değiştirilmedi.

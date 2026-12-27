@@ -591,6 +591,12 @@ Bu talimat [LGS-Ogrenci-takip-](https://github.com/nurikara077/LGS-Ogrenci-takip
 
 - 2 · [133 · Kademe ve şube geçişleri](docs/kademe-gecisleri-133.md) tekrar geçti. Sabit test sürümü 5c22047 READY. 126 test geçti. 134–138 durumları korundu. Sırada 139 var.
 
+## Adım kaydı · 27 Aralık 2026 · 139
+
+- 1 · Staging 5c22047 derleme günlükleri ve güncel 7909bad kontrol edildi. 133 ek kaydı korundu.
+- 2 · Üç rolün açılışı ve yerel geç yükleme denemesi karşılaştırıldı. Ortak yük %17,6 azaldı. Deneme yayımlanmadı.
+- 3 · [139 · Paket boyutları ve derleme uyarıları](docs/paketler-139.md) tamamlandı. Kayıtlar ve canlı korundu. Sırada 140 var.
+
 ## İş sırası
 
 [TASKS.md](TASKS.md#plan-112) içindeki altı aşamayı listelenen sırayla izle. 092 ve 109 eski numaralarıyla birer kez sayılır. Ertelenen işi kendiliğinden başlatma. Karşılanmayan bağımlılıkları ilgili satıra yaz. Plan onayı canlı erişimi, SQL uygulaması, silme veya yayın yetkisi vermez.
