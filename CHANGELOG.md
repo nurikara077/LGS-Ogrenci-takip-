@@ -2,6 +2,10 @@
 
 Yeni kayıtları en üste ekle. Tarihi, görev numarasını, ortamı, kullanıcıya etkisini, doğrulamayı ve varsa bilinen commit bağlantısını yaz. Dağıtımı ayrıca doğruladıysan yayın durumunu kaydet.
 
+## 27 Aralık 2026 · [137 · Üç panelin ekran kontrolleri](docs/paneller-137.md)
+
+Staging 0ed80f1 üzerinde 18 senaryoda 36 görünüm doğrulandı. 083 kart ölçümleriyle karşılaştırıldı. Uygulama değişmedi.
+
 ## 27 Aralık 2026 · [136 · Parola ve oturum akışları](docs/parola-oturum-136.md)
 
 İki kademede ilk giriş ve yönetici sıfırlaması için SQL testi, iki hatırlama tercihinde çıkış sonrası form temizliği için Playwright testi eklendi. 199 Vitest testi, ek üretim kontrolü, 5 Playwright ve 3 staging SQL testi geçti.

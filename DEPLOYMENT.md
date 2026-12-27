@@ -7,6 +7,10 @@
 
 İki Vercel projesi aynı depoyu kullanır. Proje adı, dal, tam commit kimliği, dağıtım hedefi ve Supabase projesini birlikte kontrol et. Gizli değerleri yazdırma.
 
+## 27 Aralık 2026 · [137 · Üç panelin ekran kontrolleri](docs/paneller-137.md)
+
+Sabit staging adresinde 0ed80f1 READY. Onaylı geçici erişimle alınan dağıtım dosyaları Chromium’da sınandı. API yanıtları sentetikti. Canlıya erişilmedi.
+
 ## 27 Aralık 2026 · [136 · Parola ve oturum akışları](docs/parola-oturum-136.md)
 
 Sabit test adresinde staging 204e168 READY. Supabase oturum işlevleri staging üzerinde, tarayıcı testleri yerel derlemede sentetik API ile doğrulandı. Uzak web oturumu açılmadı. Canlıya erişilmedi.

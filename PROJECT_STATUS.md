@@ -1,5 +1,9 @@
 # Tarhan360 – Proje durumu
 
+## 27 Aralık 2026 · [137 · Üç panelin ekran kontrolleri](docs/paneller-137.md)
+
+137 tamamlandı. İki kademede üç rol ve üç boyut geçti. 115 açık. Sırada 138 var.
+
 ## 27 Aralık 2026 · [136 · Parola ve oturum akışları](docs/parola-oturum-136.md)
 
 136 katman bazında tamamlandı. Staging geçici hesapları geri alındı. 115 açık. Sırada 137 var.

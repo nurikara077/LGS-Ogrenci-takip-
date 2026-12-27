@@ -4,6 +4,8 @@ Son belge incelemesi 27 Aralık 2026. Aşağıdaki durumlar [112 planına](TASKS
 
 ## Öncelikli takip
 
+- [137 · Üç panelin ekran kontrolleri](docs/paneller-137.md) · İşleve engel olan taşma görülmedi. 375 × 812 ekranında dolu haftada son iki öğrenci kısayolunun tamamına ulaşmak için kaydırma gerekiyor.
+
 - [136 · Parola ve oturum akışları](docs/parola-oturum-136.md) · Katman bazında yeni bir uygulama hatası görülmedi. Uzak web formundan uçtan uca giriş ve harici parola yöneticisi davranışı doğrulanmadı.
 
 - [135 · Bildirim ve duyuru kontrolleri](docs/bildirimler-135.md) · Staging’de bildirim ayrımı geçti. Yerel prova şemasında kademesiz eski bildirim varsayılan ortaokul değerini alabiliyor. 143 test bakımında staging ile aynı boş değer davranışını koru.
