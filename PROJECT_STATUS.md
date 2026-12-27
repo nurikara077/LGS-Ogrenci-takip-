@@ -1,5 +1,9 @@
 # Tarhan360 – Proje durumu
 
+## 27 Aralık 2026 · [143 · Otomatik test ve derlemeler](docs/testler-143.md)
+
+143 taraması tamamlandı. 32/40 görev tamamlandı (%80). SQL kabulü ve 115 açık. Sırada 144 var.
+
 ## 27 Aralık 2026 · [142 · Staging Supabase izinleri](docs/supabase-142.md)
 
 142 incelemesi tamamlandı. 31/40 görev tamamlandı (%77,5). 115 açık. Sırada 143 var.

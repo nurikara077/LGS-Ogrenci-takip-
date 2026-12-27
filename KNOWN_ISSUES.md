@@ -4,6 +4,8 @@ Son belge incelemesi 27 Aralık 2026. Aşağıdaki durumlar [112 planına](TASKS
 
 ## Öncelikli takip
 
+- [143 · Otomatik test ve derlemeler](docs/testler-143.md) · Yedi yerel SQL dosyası başarısız. 102 ve kısmi silme geçişlerinde şema farkı var. Üyelik, erişim, sınav, onay, teslim ve assigned_date karşılaştırmasını eşdeğer şemada yeniden sına.
+
 - [142 · Staging Supabase izinleri](docs/supabase-142.md) · Yeni public nesnelerin varsayılan izinleri ve otomatik RLS takibi öncelikli. İki tetikleyici ve hizmet bakım izinleri değerlendirilmeli. 19 bilgi notu için erişim genişletme.
 
 - [141 · Kullanılmayan kod ve bağımlılıklar](docs/temizlik-141.md) · 36 dosyada 90 kullanılmayan kod tanısı var. İki sunucu modülü ve metadata.json için harici kullanım belirsiz. Silme yapılmadı.
