@@ -4,7 +4,7 @@ Son belge incelemesi 26 Aralık 2026. Aşağıdaki durumlar [112 planına](TASKS
 
 ## Öncelikli takip
 
-- [122 · Haftalık plan](docs/haftalik-plan-122.md) açık. Her iki kademede de son 500 ödev dışında kalan geçmiş hafta öğretmende 1, öğrencide 0 ödev gösterdi. Özetler korundu. Haftaya göre sorgu ve sayfalama sonrası yeniden kontrol gerekli.
+- [122 · Haftalık plan](docs/haftalik-plan-122.md) testte giderildi. 500 sınırı geçmiş haftayı kesmiyor. 145 provasında 20261226193000 geçişini kullan. Eşzamanlı 20261226224500 taslağı testte uygulanmadı.
 
 - **119 tamamlandı** · [119 · Ödev alıcıları](docs/odev-alicilari-119.md) kapsamında iki kademede eski alıcı taşınması görülmedi. 118’deki türler arası tekrar konusu açık kalıyor.
 

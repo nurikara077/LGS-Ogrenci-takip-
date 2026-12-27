@@ -437,6 +437,8 @@ Bu talimat [LGS-Ogrenci-takip-](https://github.com/nurikara077/LGS-Ogrenci-takip
 
 - 7 · Birleşik sürümde 91 test ve dört yerel Chrome senaryosu geçti. Kurulu test şemasının boş kopyasında iki kademede kimlikler 501/501 ve 1/1 eşleşti. Dört tablonun içerik özetleri geçiş öncesiyle aynı. Sırada staging sürüm kontrolü var.
 
+- 8 · 27 Aralık · [122 · Haftalık plan](docs/haftalik-plan-122.md) testte tamamlandı. c213d1b sabit test adresinde READY. Kurulu 20261226193000 için dört tablonun içerikleri korundu. 20261226224500 uygulanmadı. Sırada 123 var.
+
 ## İş sırası
 
 [TASKS.md](TASKS.md#plan-112) içindeki altı aşamayı listelenen sırayla izle. 092 ve 109 eski numaralarıyla birer kez sayılır. Ertelenen işi kendiliğinden başlatma. Karşılanmayan bağımlılıkları ilgili satıra yaz. Plan onayı canlı erişimi, SQL uygulaması, silme veya yayın yetkisi vermez.

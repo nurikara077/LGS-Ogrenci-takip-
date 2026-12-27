@@ -2,9 +2,13 @@
 
 Yeni kayıtları en üste ekle. Tarihi, görev numarasını, ortamı, kullanıcıya etkisini, doğrulamayı ve varsa bilinen commit bağlantısını yaz. Dağıtımı ayrıca doğruladıysan yayın durumunu kaydet.
 
+## 27 Aralık 2026 · [122 · Haftalık plan](docs/haftalik-plan-122.md)
+
+İki kademede öğretmen ve öğrenci 501 ödevli haftada 501, en eski tek ödevli haftada 1 kayıt gösterdi. Ödev kimlikleri eşleşti. Sırada 123 var. c213d1b sürümünde iki panel kayıtları 500’lük sayfalarda birleştiriyor. 91 hedefli test ve dört yerel Chrome senaryosu geçti.
+
 ## 26 Aralık 2026 · [122 · Haftalık plan](docs/haftalik-plan-122.md)
 
-Öğretmen planı seçilen haftayı 500 kayıtlık sayfalarla alır. Öğrenci planı tam listeyi kullanır, liste eksikse haftayı ayrıca sayfalar. İki kademede 510 ödevle 501/501 ve 1/1 kimlik eşleşmesi doğrulandı. Onay toplamı 502/509 olarak korundu. 98 hedefli test, TypeScript ve Vite derlemesi geçti. Staging SQL provası geri alındı. Kalıcı geçiş ve canlı yayın bekliyor.
+Öğretmen planı seçilen haftayı 500 kayıtlık sayfalarla alır. Öğrenci planı tam listeyi kullanır, liste eksikse haftayı ayrıca sayfalar. İki kademede 510 ödevle 501/501 ve 1/1 kimlik eşleşmesi doğrulandı. Onay toplamı 502/509 olarak korundu. 98 hedefli test, TypeScript ve Vite derlemesi geçti. Staging SQL provası geri alındı. Bu ilk prova daha sonra 27 Aralık kaydıyla güncellendi.
 
 İlk incelemede 79 test geçti. İki kademede onay ve geri alma doğrulandı. Eski haftalarda 500 satır sınırının etkisi kaydedildi. Yalnız belgeler değişti.
 

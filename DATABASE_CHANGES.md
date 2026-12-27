@@ -2,9 +2,13 @@
 
 Test ve canlı Supabase projelerini ayrı izle. Her kayıt için tarih, ortam, geçiş adı, ilgili dosya, uygulama sonucu, veri kontrolü ve geri dönüş koşullarını yaz. Hazırlanmış SQL ile uygulanmış işlemi ayır. Gizli değerleri ve satır içeriklerini kaydetme.
 
+## 27 Aralık 2026 · [122 · Haftalık plan](docs/haftalik-plan-122.md)
+
+[20261226193000_weekly_task_pages](supabase/migrations/20261226193000_weekly_task_pages.sql) kullanıcı onayıyla yalnız lgs-takip-staging üzerinde uygulandı ve geçiş geçmişi doğrulandı. İki özel okuma işlevi ve yalnız sunucudan çağrılan iki RPC eklendi. tasks, task_tests, study_records ve student_test_progress satır sayıları ve içerik özetleri değişmedi. 20261226224500 ayrı bir taslaktır, uygulanmadı. 145 provasında yinelenen taslağı geçiş listesinden ayır. Geri dönüş gerekirse önce uyumlu uygulamaya dön, sonra yalnız 20261226193000 geçişinin iki dış ve ardından iki özel işlevini kaldır.
+
 ## 26 Aralık 2026 · [122 · Haftalık plan](docs/haftalik-plan-122.md)
 
-[Haftalık plan geçişi](supabase/migrations/20261226224500_week_pages.sql) iki özel işlev ve iki yalnız sunucuya açık çağrı ekler. Staging SQL provası geri alındı. Kalıcı geçiş ve canlı yayın bekliyor. Geri dönüşte önce önceki uygulamayı yükle, ardından public.education_student_week_page, public.education_teacher_week_page ve son olarak education_private.student_week_page, education_private.teacher_week_page işlevlerini kaldır. Tablolar değişmedi.
+[Haftalık plan geçişi](supabase/migrations/20261226224500_week_pages.sql) iki özel işlev ve iki yalnız sunucuya açık çağrı ekler. Staging SQL provası geri alındı. Bu ilk prova daha sonra 27 Aralık kaydıyla güncellendi. Geri dönüşte önce önceki uygulamayı yükle, ardından public.education_student_week_page, public.education_teacher_week_page ve son olarak education_private.student_week_page, education_private.teacher_week_page işlevlerini kaldır. Tablolar değişmedi.
 
 ## 26 Aralık 2026 · [121 · Ödev yönetimi](docs/odev-yonetimi-121.md)
 

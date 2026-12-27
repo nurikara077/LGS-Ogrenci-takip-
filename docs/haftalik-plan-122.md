@@ -28,7 +28,7 @@ Genel özet iki denemede de 509 uygun ödevden 502 onaylı ödevi saydı. Yarın
 
 Öneri, öğrencinin seçili haftasını yetki kapsamında ayrı sorgulamak ve iki panelde de 500’ü aşan haftaları sayfalayarak almak. Kabul için iki örnekte de ödev kimliklerinin tam eşleşmesini ve onay oranlarının korunmasını yeniden sınayın. Kod değişmedi.
 
-## Kapsam
+## İlk incelemenin kapsamı
 
 11 dosyada 79 Vitest kontrolü geçti. [Öğretmen kapsamı](../tests/sql/teacher-school-access/learning-scope.sql) ve [öğrenci ilerlemesi](../tests/sql/teacher-school-access/student-progress.sql) ile ek karşılaştırmalar test şemasının boş PGlite kopyasında çalıştı. Lise için kademe ve sınıf uyarlaması yalnız bellekte yapıldı. 50 tablo, 212 işlev ve 73 politika salt okunur şema sorgusundan alındı. Denemeler geri alındı ve ödev tablosu boş kaldı. Uzak kayıtlar, canlı ve main değişmedi. Tarayıcı ve tam test paketi çalıştırılmadı.
 
@@ -38,4 +38,14 @@ Genel özet iki denemede de 509 uygun ödevden 502 onaylı ödevi saydı. Yarın
 
 [SQL testi](../tests/sql/teacher-school-access/week-pages.sql) her iki panelin sayfalarını beklenen sıralı kimliklerle karşılaştırır. Sentetik veriler geri alınır. [Uygulama testleri](../src/tests/week-pages.test.ts) eksik sayfa ve yinelenen kimlikleri de reddeder. Öğrencinin genel listesi ve ilerleme hesaplaması değişmedi.
 
-Staging SQL provası geri alındı. Kalıcı geçiş ve canlı yayın bekliyor.
+İlk SQL provası geri alındı.
+
+## 27 Aralık 2026 · Tamamlandı
+
+İki kademede öğretmen ve öğrenci 501 ödevli haftada 501, en eski tek ödevli haftada 1 kayıt gösterdi. Ödev kimlikleri eşleşti. Sırada 123 var.
+
+- 2847bca ile gelen sayfalama kodu korundu. c213d1b içinde iki API 0 ve 500 kayıt başlangıçlarını kurulu işlevlerin 0 ve 1 sayfa numaralarına çeviriyor. Genel ödev listesi 500 kayıtla sınırlı kalıyor. Haftalık plan gerekirse kendi sorgusunu kullanıyor.
+- Test geçişinden önce ve sonra ödev, ödev testi, çalışma ve test ilerlemesi tablolarının satır sayıları ve içerik özetleri eşleşti. [Kurulu geçiş](../supabase/migrations/20261226193000_weekly_task_pages.sql) ile aynı işi hedefleyen 20261226224500 taslağı uygulanmadı.
+- Güncellenen test şemasının boş kopyasında [iki kademe testi](../tests/sql/teacher-school-access/week-pages.sql) ve [ek kontroller](../tests/sql/teacher-school-access/weekly-pages.sql) çalıştı. Öğrenci ve öğretmen ayrıştırıcıları ile dağılımlar yeniden karşılaştırıldı. Genel onay 502/509, haftalık onay 1/5 kaldı. Denemeler geri alındı.
+- Birleşik sürümde 13 dosyada 91 Vitest kontrolü, TypeScript, Vite ve sunucu derlemesi geçti. Dört yerel Chrome senaryosu sentetik API yanıtlarıyla 501 farklı kartı, önceki haftaya geçişi ve önceki listenin temizlenmesini doğruladı. Test sitesinde gerçek hesapla oturum açılmadı. Tam test paketi çalıştırılmadı.
+- Sabit [test adresi](https://lgs-ogrenci-takip-staging.vercel.app) için Vercel staging dalındaki [c213d1b](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/c213d1b) sürümünü READY olarak gösterdi. Canlıya ve main dalına erişilmedi.
