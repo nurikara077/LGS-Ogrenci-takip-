@@ -9,7 +9,7 @@
 
 ## 27 Aralık 2026 · [133 · Kademe ve şube geçişleri](docs/kademe-gecisleri-133.md)
 
-Başlangıçta sabit test adresi f03f995 için READY ve staging proje kimliği doğrulandı. Yerel Chrome, TypeScript ve derleme kabulü geçti. Yeni staging uygulama dağıtımı henüz doğrulanmadı. Canlıya ve main dalına dokunulmadı.
+Başlangıçta sabit test adresi f03f995 için READY ve staging proje kimliği doğrulandı. Yerel Chrome, TypeScript ve derleme kabulü geçti. Sabit test adresinde 6199473 staging dalı, test Vercel projesi ve READY durumu doğrulandı. Canlıya ve main dalına dokunulmadı.
 
 ## 27 Aralık 2026 · [132 · Öğrenci paneli](docs/ogrenci-132.md)
 

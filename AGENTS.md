@@ -546,6 +546,7 @@ Bu talimat [LGS-Ogrenci-takip-](https://github.com/nurikara077/LGS-Ogrenci-takip
 - 1 · Staging f03f995 ve sabit test adresi READY doğrulandı. Kademe, sınıf ve şube geçişleri için yalıtılmış Chrome denemeleri hazırlandı.
 - 2 · Üç hata yeniden üretildi: Tümü filtresine geçişte öğrenci formu kaldı, sınıf seviyesi geri seçilince ad taslağı açıldı, kaynak seviyesi değişince eski kitap formu kaldı. Kapsamlı kayıt ve SQL değişikliği yok.
 - 3 · [133 · Kademe ve şube geçişleri](docs/kademe-gecisleri-133.md) için üç hata giderildi. Beş Chrome senaryosu, 118 hedefli test, TypeScript ve iki derleme geçti. Sırada staging dağıtımının doğrulanması var.
+- 4 · [133 · Son kabul](docs/kademe-gecisleri-133.md) tamamlandı. 6199473 sabit test adresinde READY. Canlı ve uzak kayıtlar korunuyor. Sırada 134 var.
 
 ## İş sırası
 

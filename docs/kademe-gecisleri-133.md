@@ -1,6 +1,6 @@
 # 133 · Kademe, sınıf ve şube geçişleri
 
-27 Aralık 2026 · [Staging başlangıcı f03f995](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/f03f9959931d0b633ebb367c6506a96430e2122e) · Yerel kabul geçti, dağıtım doğrulaması bekliyor.
+27 Aralık 2026 · [Staging başlangıcı f03f995](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/f03f9959931d0b633ebb367c6506a96430e2122e) · Testte tamamlandı.
 
 ## Bulgular ve düzeltme
 
@@ -22,4 +22,4 @@ Yönetici yetki yenilemesinde filtreler sıfırlanır. Önizleme veya yazma sır
 
 ## Dağıtım ve sonraki görev
 
-Başlangıçta test adresi f03f995 READY, proje lgs-ogrenci-takip-staging. Yeni dağıtım doğrulanınca 133 tamamlanacak. 134 kaynak/kitap/sayfa/test takibi sonraki plan maddesidir. 115 açık; 092 ertelendi. Canlı erişimi ve yayın yok.
+Başlangıçta test adresi f03f995 READY, proje lgs-ogrenci-takip-staging. Düzeltilen [6199473](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/6199473e9634aa3633020f9ad8d3bb0aa13f7752) için sabit test adresi ve Vercel proje kimliği doğrulandı: staging dalı, READY. 133 tamamlandı. 134 kaynak/kitap/sayfa/test takibi sonraki plan maddesidir. 115 açık; 092 ertelendi. Canlı erişimi ve yayın yok.

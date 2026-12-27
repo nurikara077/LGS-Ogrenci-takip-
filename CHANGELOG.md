@@ -4,7 +4,7 @@ Yeni kayıtları en üste ekle. Tarihi, görev numarasını, ortamı, kullanıc�
 
 ## 27 Aralık 2026 · [133 · Kademe ve şube geçişleri](docs/kademe-gecisleri-133.md)
 
-Yönetici ekranında şube/sınıf seviyesi geçişinde önceki düzenleme formu ve kaynak seçimi temizlenir; öğrenci taslağından ayrılmadan önce onay korunur. Beş Chrome senaryosu, 118 hedefli test, TypeScript ve derlemeler geçti. Staging dağıtımı bekliyor.
+Yönetici ekranında şube/sınıf seviyesi geçişinde önceki düzenleme formu ve kaynak seçimi temizlenir; öğrenci taslağından ayrılmadan önce onay korunur. Beş Chrome senaryosu, 118 hedefli test, TypeScript ve derlemeler geçti. [6199473](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/6199473e9634aa3633020f9ad8d3bb0aa13f7752) sabit test adresinde READY.
 
 ## 27 Aralık 2026 · [132 · Öğrenci paneli](docs/ogrenci-132.md)
 
