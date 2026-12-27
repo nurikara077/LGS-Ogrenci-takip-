@@ -1,5 +1,9 @@
 # Tarhan360 – Proje durumu
 
+## 27 Aralık 2026 · [142 · Staging Supabase izinleri](docs/supabase-142.md)
+
+142 incelemesi tamamlandı. 31/40 görev tamamlandı (%77,5). 115 açık. Sırada 143 var.
+
 ## 27 Aralık 2026 · [141 · Kullanılmayan kod ve bağımlılıklar](docs/temizlik-141.md)
 
 141 tamamlandı. 30/40 görev tamamlandı (%75). 115 açık, 084 arşiv doğrulaması bekliyor. Sırada 142 var.

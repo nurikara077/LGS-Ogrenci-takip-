@@ -2,6 +2,10 @@
 
 Test ve canlı Supabase projelerini ayrı izle. Her kayıt için tarih, ortam, geçiş adı, ilgili dosya, uygulama sonucu, veri kontrolü ve geri dönüş koşullarını yaz. Hazırlanmış SQL ile uygulanmış işlemi ayır. Gizli değerleri ve satır içeriklerini kaydetme.
 
+## 27 Aralık 2026 · [142 · Staging Supabase izinleri](docs/supabase-142.md)
+
+Staging üst verileri salt okunur incelendi. 169 portal işlevi ve 55 genel portal API imzası kontrol edildi. SQL geçişi, izin veya veri değişikliği yok. Geri alma gerekmiyor.
+
 ## 27 Aralık 2026 · [141 · Kullanılmayan kod ve bağımlılıklar](docs/temizlik-141.md)
 
 Veritabanlarına erişilmedi. SQL, kayıt değişikliği ve geri alma yok.

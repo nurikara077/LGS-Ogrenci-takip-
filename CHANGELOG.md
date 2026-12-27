@@ -2,6 +2,10 @@
 
 Yeni kayıtları en üste ekle. Tarihi, görev numarasını, ortamı, kullanıcıya etkisini, doğrulamayı ve varsa bilinen commit bağlantısını yaz. Dağıtımı ayrıca doğruladıysan yayın durumunu kaydet.
 
+## 27 Aralık 2026 · [142 · Staging Supabase izinleri](docs/supabase-142.md)
+
+Staging feae201 üzerinde 50 tabloda RLS açık. 19 bilgi notu ve yeni nesne izinleri değerlendirildi. 41 yerel test geçti. Kullanıcı erişimi değişmedi.
+
 ## 27 Aralık 2026 · [141 · Kullanılmayan kod ve bağımlılıklar](docs/temizlik-141.md)
 
 Staging e950a70 üzerinde 482 JS/TS dosyası ve 25 bağımlılık incelendi. Standart TypeScript ve npm ls geçti. Ek denetimde 90 tanı kaldı. Kullanıcı akışları değişmedi.

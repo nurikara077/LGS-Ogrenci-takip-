@@ -621,6 +621,12 @@ Bu talimat [LGS-Ogrenci-takip-](https://github.com/nurikara077/LGS-Ogrenci-takip
 - 2 · İki sunucu modülü, yedi test bağımlılığı ve iki önizleme modülü ayrıldı. Standart TypeScript geçti. Ek denetimde 90 tanı var.
 - 3 · [141 · Kullanılmayan kod ve bağımlılıklar](docs/temizlik-141.md) tamamlandı. Silme ve canlı erişimi yok. Sırada 142 var.
 
+## Adım kaydı · 27 Aralık 2026 · 142
+
+- 1 · feae201 ve staging Supabase kimliği eşleşti. Salt okunur izin incelemesi yapıldı.
+- 2 · 50/50 RLS, 19 bilgi notu ve 41/41 yerel test doğrulandı. Yeni nesne izinleri takipte.
+- 3 · [142 · Staging Supabase izinleri](docs/supabase-142.md) tamamlandı. Veri, ayar ve yetki değişmedi. Canlıya erişilmedi. Sırada 143 var.
+
 ## İş sırası
 
 [TASKS.md](TASKS.md#plan-112) içindeki altı aşamayı listelenen sırayla izle. 092 ve 109 eski numaralarıyla birer kez sayılır. Ertelenen işi kendiliğinden başlatma. Karşılanmayan bağımlılıkları ilgili satıra yaz. Plan onayı canlı erişimi, SQL uygulaması, silme veya yayın yetkisi vermez.

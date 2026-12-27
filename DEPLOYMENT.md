@@ -7,6 +7,10 @@
 
 İki Vercel projesi aynı depoyu kullanır. Proje adı, dal, tam commit kimliği, dağıtım hedefi ve Supabase projesini birlikte kontrol et. Gizli değerleri yazdırma.
 
+## 27 Aralık 2026 · [142 · Staging Supabase izinleri](docs/supabase-142.md)
+
+Staging proje kimliği eşleşti. Sunucu ve ön kontrol testleri 41/41 geçti. Ortam ayarı ve uygulama değişmedi. Canlıya erişilmedi.
+
 ## 27 Aralık 2026 · [141 · Kullanılmayan kod ve bağımlılıklar](docs/temizlik-141.md)
 
 Staging incelemesi yalnız belgeleri değiştirdi. Uygulama veya ortam ayarı değişmedi. Canlıya erişilmedi.
