@@ -7,6 +7,10 @@
 
 İki Vercel projesi aynı depoyu kullanır. Proje adı, dal, tam commit kimliği, dağıtım hedefi ve Supabase projesini birlikte kontrol et. Gizli değerleri yazdırma.
 
+## 27 Aralık 2026 · [134 · Kaynak ve öğrenci ilerlemesi](docs/kaynak-takibi-134.md)
+
+Sabit test adresinde staging projesi ve 2edff18 READY doğrulandı. Yerel tarayıcı sentetik SQL yanıtları kullandı. Uygulama değişmedi. Canlıya erişilmedi.
+
 ## 27 Aralık 2026 · [133 · Kademe ve şube geçişleri](docs/kademe-gecisleri-133.md)
 
 Başlangıçta sabit test adresi f03f995 için READY ve staging proje kimliği doğrulandı. Yerel Chrome, TypeScript ve derleme kabulü geçti. Sabit test adresinde 6199473 staging dalı, test Vercel projesi ve READY durumu doğrulandı. Canlıya ve main dalına dokunulmadı.

@@ -2,6 +2,10 @@
 
 Test ve canlı Supabase projelerini ayrı izle. Her kayıt için tarih, ortam, geçiş adı, ilgili dosya, uygulama sonucu, veri kontrolü ve geri dönüş koşullarını yaz. Hazırlanmış SQL ile uygulanmış işlemi ayır. Gizli değerleri ve satır içeriklerini kaydetme.
 
+## 27 Aralık 2026 · [134 · Kaynak ve öğrenci ilerlemesi](docs/kaynak-takibi-134.md)
+
+Yalnızca bellek içi PGlite ile sentetik kontrol yapıldı. Geri alma sonrası deneme ve çalışma kayıtları sıfır. Uzak test ve canlı veritabanına erişilmedi. Yeni geçiş veya geri dönüş gerekmiyor.
+
 ## 27 Aralık 2026 · [133 · Kademe ve şube geçişleri](docs/kademe-gecisleri-133.md)
 
 Yalnızca istemci durumu ve tarayıcı regresyon testi değişti. Supabase bağlantısı, SQL geçişi, uzak sorgu veya yazma yapılmadı. Sentetik tarayıcı istekleri yalıtıldı; mevcut kayıtlar üzerinde işlem yapılmadı.

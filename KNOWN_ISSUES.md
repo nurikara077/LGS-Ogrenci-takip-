@@ -4,6 +4,8 @@ Son belge incelemesi 27 Aralık 2026. Aşağıdaki durumlar [112 planına](TASKS
 
 ## Öncelikli takip
 
+- [134 · Kaynak ve öğrenci ilerlemesi](docs/kaynak-takibi-134.md) · İki kademede bağımsız katalog testi öğrenci sorgusunda tamamlandı, öğretmen kitap sayacında 0/1 kaldı. Aynı testin iki yoldan çözülmesinde tek sayım ve öğrenci ayrımı yeniden sınanmalı.
+
 - [133 · Kademe ve şube geçişleri](docs/kademe-gecisleri-133.md): Tümü filtresine geçiş, sınıf seviyesi geri dönüşü ve kaynak seviyesi değişiminde eski form sorunları testte giderildi. 6199473 sabit test adresinde READY. Canlıya aktarılmadı.
 
 - [132 · Öğrenci paneli](docs/ogrenci-132.md) kapsamında yeni hata görülmedi. 501 ödevli geçmişte de boş ve dolu hafta geçişi doğrulandı.

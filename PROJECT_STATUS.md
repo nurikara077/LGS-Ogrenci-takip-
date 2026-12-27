@@ -1,5 +1,9 @@
 # Tarhan360 – Proje durumu
 
+## 27 Aralık 2026 · [134 · Kaynak ve öğrenci ilerlemesi](docs/kaynak-takibi-134.md)
+
+134 açık. Sayfa, kısmi kapsam ve renk kontrolleri geçti. Bağımsız katalog çözümü öğretmen sayacında eksik. 135 öncesinde iki kademede sayaç eşitliği yeniden sınanmalı.
+
 ## 27 Aralık 2026 · [133 · Kademe ve şube geçişleri](docs/kademe-gecisleri-133.md)
 
 133 testte tamamlandı. Üç yönetici filtre/form kusuru giderildi. Beş sentetik Chrome senaryosu ve 118 hedefli test geçti. 6199473 sabit test adresinde READY. 115 açık ve 143 öncesi SQL test bakımı takipte. Sırada 134 var.

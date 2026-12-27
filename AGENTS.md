@@ -548,6 +548,12 @@ Bu talimat [LGS-Ogrenci-takip-](https://github.com/nurikara077/LGS-Ogrenci-takip
 - 3 · [133 · Kademe ve şube geçişleri](docs/kademe-gecisleri-133.md) için üç hata giderildi. Beş Chrome senaryosu, 118 hedefli test, TypeScript ve iki derleme geçti. Sırada staging dağıtımının doğrulanması var.
 - 4 · [133 · Son kabul](docs/kademe-gecisleri-133.md) tamamlandı. 6199473 sabit test adresinde READY. Canlı ve uzak kayıtlar korunuyor. Sırada 134 var.
 
+## Adım kaydı · 27 Aralık 2026 · 134
+
+- 1 · Staging 2edff18 ve sabit test adresi doğrulandı. Kaynak kapsamı yerelde incelendi.
+- 2 · 83 test, iki yalıtılmış SQL senaryosu ve Chromium’da 200 renk etiketi geçti. Bağımsız test çözümü ayrıca karşılaştırıldı.
+- 3 · [134 · Kaynak ve öğrenci ilerlemesi](docs/kaynak-takibi-134.md) açık. Öğretmen sayacında eksik çözüm iki kademede tekrarlandı. Sıradaki adım tekil test sayımını eşitleyip yeniden sınamak. Uzak kayıtlar ve canlı korundu.
+
 ## İş sırası
 
 [TASKS.md](TASKS.md#plan-112) içindeki altı aşamayı listelenen sırayla izle. 092 ve 109 eski numaralarıyla birer kez sayılır. Ertelenen işi kendiliğinden başlatma. Karşılanmayan bağımlılıkları ilgili satıra yaz. Plan onayı canlı erişimi, SQL uygulaması, silme veya yayın yetkisi vermez.
