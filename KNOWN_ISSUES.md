@@ -4,7 +4,7 @@ Son belge incelemesi 27 Aralık 2026. Aşağıdaki durumlar [112 planına](TASKS
 
 ## Öncelikli takip
 
-- [126 · YKS kabulü](docs/yks-kabul-126.md) açık. Beş YKS belge puanı analizlerde var, öğretmen ve öğrenci bireysel sonuç yanıtlarında ve ekranlarında yok.
+- [126 · YKS kabulü](docs/yks-kabul-126.md) testte giderildi. Beş puan iki bireysel sonuç ekranında analizlerle eşleşti. Canlıya aktarılmadı.
 
 - [125 · LGS kabulü](docs/lgs-kabul-125.md) testte giderildi. Puan iki bireysel ekranda raporlarla eşleşti. Canlıya aktarılmadı.
 

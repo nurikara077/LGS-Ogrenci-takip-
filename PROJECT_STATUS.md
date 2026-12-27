@@ -1,5 +1,9 @@
 # Tarhan360 – Proje durumu
 
+## 27 Aralık 2026 · [126 · YKS kabulü](docs/yks-kabul-126.md) · Son kabul
+
+126 testte tamamlandı. Beş YKS puanı bireysel ekranlarda analizlerle eşleşti. 115 açık. Sırada 127 var.
+
 ## 27 Aralık 2026 · [126 · YKS kabulü](docs/yks-kabul-126.md)
 
 126 açık. Dokuz bölüm ve netler eşleşti. Beş puan için bireysel görünürlük eksik. 115 açık, 127 sonraki plan maddesi.

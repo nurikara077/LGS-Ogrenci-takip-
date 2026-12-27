@@ -1,6 +1,17 @@
 # 126 · TYT, AYT ve YDT kabulü
 
-27 Aralık 2026 · [Staging 8ec7910](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/8ec79100d47749dc23271511d7a714cf886dfe7e) · Açık
+27 Aralık 2026 · [Staging 1c1bb0b](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/1c1bb0b) · Testte tamamlandı
+
+## Son kabul
+
+Öğretmen öğrenci sonuçlarında ve öğrenci sınavlarında TYT, AYT (SAY, EA, SÖZ) ve YDT (DİL) belge puanları yönetici ve öğretmen analizleriyle eşleşti. Eksik ve geçersiz değerler boş kalıyor. Kayıtlı sıfır ve 500 gösteriliyor. Hatalı bir AYT puanı diğerlerini etkilemiyor. Netler değişmedi.
+
+- Kullanıcı onayıyla yalnız lgs-takip-staging ortamında [20261227100500 geçişi](../supabase/migrations/20261227100500_yks_individual_points.sql) uygulandı. İki okuma işlevi mevcut kurum, kademe, öğrenci, sonuç kimliği ve içerik özetiyle eşleşen puanları döndürüyor. İşlev kimliği, sahibi ve izinleri korundu.
+- Öğrenci, öğretmen, sınav aktarımı, aktarım satırları, öğrenci sonuçları, YKS sonuçları ve belge puanları tablolarının satır sayıları ve içerik özetleri işlem öncesiyle eşleşti.
+- 16 dosyada 109 test ve derleme geçti. Vite paket boyutu uyarısı verdi. Geçiş öncesi provada ve kurulu test şemasının boş kopyasında analiz, erişim kapsamı, soru sınırları, beş puan ve eski sonuç sürümünün dışlanması sınandı. İşlemler geri alındı.
+- Yerel Chrome’da sentetik yanıtlarla üç panelde puanlar ve netler, iki bireysel ekranda boş alanlar doğrulandı. Sabit test adresinde 1c1bb0b READY görüldü. Uzak hesap oturumu, tüm test paketi ve canlı kontrolü yapılmadı.
+
+## İlk inceleme · 8ec7910
 
 Yönetici analizi, öğretmen sınıf analizi, öğretmen bireysel sonuçları ve öğrenci sınav ekranında aynı sentetik öğrencinin bölüm değerleri eşleşti. Tek öğrencinin analiz ortalamaları bireysel değerlerle karşılaştırıldı. Boş sayısı bölüm sınırından doğru ve yanlış çıkarılarak, net ise doğrudan yanlışın dörtte biri çıkarılarak kontrol edildi.
 
@@ -20,7 +31,7 @@ Yönetici analizi, öğretmen sınıf analizi, öğretmen bireysel sonuçları v
 
 ## Belge puanları
 
-TYT 411,12345, SAY 421,23456, EA 422,34567, SÖZ 423,45678 ve DİL 431,56789 iki analizde tam olarak korundu. Bunlar sentetik belge değerleridir. AYT toplamı girilen dört testin net toplamıdır. Öğretmen bireysel önizleme ve öğrenci ilerleme yanıtlarında YKS puanları yok. Her iki ekranda da beş değer görünmedi. Kabul için bu iki okuma yolunda ve arayüzde puan görünürlüğü ele alınmalı. Puanı olmayan sonuçlar ve geçerli netler yeniden sınanmalı.
+TYT 411,12345, SAY 421,23456, EA 422,34567, SÖZ 423,45678 ve DİL 431,56789 iki analizde tam olarak korundu. Bunlar sentetik belge değerleridir. AYT toplamı girilen dört testin net toplamıdır. İlk kontrolde iki bireysel yanıtta da puanlar eksikti. Yukarıdaki son kabulde giderildi.
 
 ## Kapsam ve kanıt
 
