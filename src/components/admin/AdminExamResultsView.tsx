@@ -1042,7 +1042,7 @@ const ExamEntry:React.FC<{hideYks:boolean;roster?:ExamStudent[];scopedStudents?:
 
   return (
     <section className="mx-auto max-w-5xl space-y-5 px-4 py-6">
-      {!hideYks&&<AdminYksResultsSection/>}
+      {!hideYks&&<AdminYksResultsSection embedded/>}
       <header>
         <p className="text-xs font-semibold uppercase tracking-[0.2em] text-blue-600">Yönetici araçları</p>
         <h1 className="mt-1 text-2xl font-bold text-slate-900">Deneme Sonuçları</h1>

@@ -7,19 +7,45 @@ import {getLocalToday} from '../../utils/dateUtils';
 const field='block w-full rounded-lg border border-slate-300 bg-white p-2 text-sm';
 async function post(action:string,data:unknown,signal:AbortSignal){
  const r=await fetch('/api/data',{method:'POST',credentials:'same-origin',cache:'no-store',signal,headers:{'Content-Type':'application/json'},body:JSON.stringify({action,educationLevel:'HIGH_SCHOOL',...(data===undefined?{}:{data})})});
+ if(action==='admin-school-yks-students' && [401,403,404].includes(r.status))throw new RosterUnavailable();
  if(!r.ok)throw Error(r.status===409?'Bu sınav sonucu zaten kayıtlı veya istek değişti.':'Sınav işlemi doğrulanamadı.');
  const x=await r.json();if(x?.success!==true)throw Error('Sınav işlemi doğrulanamadı.');return x.data as unknown;
 }
-/** Hidden if staging opt-in or the current shared admin's HIGH_SCHOOL grant is absent. */
-export function AdminYksResultsSection(){
+class RosterUnavailable extends Error {}
+export function AdminYksResultsSection({embedded=false}:{embedded?:boolean}={}){
+ const [revision,setRevision]=useState(0);
+ const [loadState,setLoadState]=useState<'loading'|'ready'|'error'|'unavailable'>('loading');
  const [roster,setRoster]=useState<ExamRoster|null>(null),[open,setOpen]=useState(false),[type,setType]=useState<YksType>('TYT'),[title,setTitle]=useState(''),[date,setDate]=useState(getLocalToday);
  const [mode,setMode]=useState<'SINGLE'|'PASTE'|'FILE'>('SINGLE'),[studentId,setStudent]=useState(''),[values,setValues]=useState<Record<string,{correct:string;incorrect:string}>>({}),[paste,setPaste]=useState('');
  const [pasteSource,setPasteSource]=useState<YksFileSource>();
  const [review,setReview]=useState<YksCreate|null>(null),[busy,setBusy]=useState(false),[notice,setNotice]=useState(''),[error,setError]=useState('');
  const request=useRef<AbortController|null>(null),fileEpoch=useRef(0);
  const [reading,setReading]=useState(false),[fileRevision,setFileRevision]=useState(0);const locked=busy||reading;
- useEffect(()=>{const c=new AbortController();void post('admin-school-yks-students',undefined,c.signal).then(x=>{if(!c.signal.aborted)setRoster(parseExamRoster(x));}).catch(()=>{if(!c.signal.aborted)setRoster(null);});return()=>{c.abort();request.current?.abort();fileEpoch.current++;};},[]);
- if(!roster)return null;
+ useEffect(()=>{
+  const c=new AbortController();
+  void post('admin-school-yks-students',undefined,c.signal).then(data=>{
+   if(c.signal.aborted)return;
+   setRoster(parseExamRoster(data));
+   setLoadState('ready');
+  }).catch(reason=>{
+   if(!c.signal.aborted)setLoadState(reason instanceof RosterUnavailable?'unavailable':'error');
+  });
+  return()=>{c.abort();request.current?.abort();fileEpoch.current++;};
+ },[revision]);
+ if(embedded&&!roster)return null;
+ if(loadState==='loading')return <p role="status">Lise öğrenci listesi yükleniyor…</p>;
+ if(loadState==='unavailable')return <p role="alert">Lise sonuç girişine erişilemiyor. Oturumunuzu ve kademe yetkinizi kontrol edin.</p>;
+ if(!roster||!roster.students.length){
+  const failed=loadState==='error';
+  return <section className="rounded-xl border bg-white p-4 space-y-3">
+   <p role={failed?'alert':'status'}>{failed
+    ?'Lise öğrenci listesi alınamadı. Bağlantınızı kontrol edip tekrar deneyin.'
+    :'Sonuç girilebilecek lise öğrencisi bulunamadı. Öğrenciler bölümündeki lise kayıtlarını kontrol edin.'}</p>
+   <button type="button" className="rounded-lg border px-4 py-2 font-semibold" onClick={()=>{
+    setLoadState('loading');setRevision(value=>value+1);
+   }}>{failed?'Tekrar dene':'Listeyi yenile'}</button>
+  </section>;
+ }
  const sections=YKS_SECTIONS[type],clear=()=>{setReview(null);setError('');setNotice('');};
  const loadFile=async(file:File|undefined)=>{
   if(!file)return;const epoch=++fileEpoch.current;clear();setPaste('');setPasteSource(undefined);setReading(true);

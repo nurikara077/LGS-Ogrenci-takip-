@@ -29,7 +29,13 @@ export const AdminStudentMembershipsView: React.FC = () => {
   const [busyId, setBusyId] = useState<string>();
   const [error, setError] = useState<string>();
   const [notice, setNotice] = useState<string>();
-  const [isLoading, setIsLoading] = useState(true);
+  const [revision, setRevision] = useState(0);
+  const [listState, setListState] = useState<'loading' | 'ready' | 'error' | 'denied'>('loading');
+  const reloadList = () => {
+    setListState('loading');
+    setError(undefined);
+    setRevision(value => value + 1);
+  };
 
   const loadRows = async (signal?: AbortSignal) => {
     const response = await fetch('/api/admin-student-class-memberships', {
@@ -40,29 +46,31 @@ export const AdminStudentMembershipsView: React.FC = () => {
       headers: {'Content-Type': 'application/json'},
       body: JSON.stringify({action: 'list'}),
     });
-    const payload = await response.json() as {success?: unknown; data?: unknown; error?: unknown};
-    if (!response.ok || payload.success !== true || !Array.isArray(payload.data)
-      || !payload.data.every(isMembershipReviewRow)) {
-      throw new Error(typeof payload.error === 'string' ? payload.error : 'Katılım kayıtları yüklenemedi.');
+    if (response.status === 401 || response.status === 403) {
+      if (!signal?.aborted) setListState('denied');
+      return;
     }
-    setRows(payload.data);
+    if (!response.ok) throw new Error('Katılım kayıtları yüklenemedi.');
+    const payload = await response.json();
+    if (payload?.success !== true || !Array.isArray(payload.data)
+      || !payload.data.every(isMembershipReviewRow)) {
+      throw new Error('Geçersiz katılım listesi.');
+    }
+    if (!signal?.aborted) {
+      setRows(payload.data);
+      setListState('ready');
+    }
   };
 
   useEffect(() => {
-    if (currentUser.role !== 'INSTITUTE_ADMIN') {
-      setIsLoading(false);
-      setError('Bu ekran yalnızca kurum yöneticilerine açıktır.');
-      return;
-    }
+    if (currentUser.role !== 'INSTITUTE_ADMIN') return;
     const controller = new AbortController();
-    void loadRows(controller.signal).catch((loadError: unknown) => {
-      if (controller.signal.aborted) return;
-      setError(loadError instanceof Error ? loadError.message : 'Katılım kayıtları yüklenemedi.');
-    }).finally(() => {
-      if (!controller.signal.aborted) setIsLoading(false);
+    setListState('loading');
+    void loadRows(controller.signal).catch(() => {
+      if (!controller.signal.aborted) setListState('error');
     });
     return () => controller.abort();
-  }, [currentUser.role]);
+  }, [currentUser.role, currentUser.id, revision]);
 
   const verifyMembership = async (row: MembershipReviewRow) => {
     const date = dates[row.id];
@@ -92,11 +100,7 @@ export const AdminStudentMembershipsView: React.FC = () => {
         throw new Error(typeof payload.error === 'string' ? payload.error : 'Katılım tarihi doğrulanamadı.');
       }
       setNotice('Katılım tarihi kanıtıyla birlikte doğrulandı ve denetim kaydına eklendi.');
-      try {
-        await loadRows();
-      } catch {
-        setError('Tarih doğrulandı; ancak bekleyen kayıt listesi yenilenemedi. Sayfayı yenileyerek güncel durumu alın.');
-      }
+      reloadList();
     } catch (verifyError: unknown) {
       setError(verifyError instanceof Error ? verifyError.message : 'Katılım tarihi doğrulanamadı.');
     } finally {
@@ -119,8 +123,15 @@ export const AdminStudentMembershipsView: React.FC = () => {
       {notice && <p role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800">{notice}</p>}
 
       <section className="space-y-3">
-        {isLoading ? (
+        {listState === 'loading' ? (
           <p role="status" className="rounded-2xl border border-slate-200 bg-white p-6 text-sm text-slate-600">Kayıtlar yükleniyor...</p>
+        ) : listState === 'denied' ? (
+          <p role="alert">Katılım kayıtlarına erişim doğrulanamadı. Oturumunuzu ve yetkinizi kontrol edin.</p>
+        ) : listState === 'error' ? (
+          <div className="rounded-xl border border-amber-200 bg-amber-50 p-4">
+            <p role="alert">Katılım kayıtları yüklenemedi. Bağlantınızı kontrol edip tekrar deneyin.</p>
+            <button type="button" className="mt-3 rounded-lg border bg-white px-4 py-2 font-semibold" onClick={reloadList}>Tekrar dene</button>
+          </div>
         ) : rows.length === 0 ? (
           <p className="rounded-2xl border border-slate-200 bg-white p-6 text-sm text-slate-600">Doğrulama bekleyen üyelik kaydı yok.</p>
         ) : rows.map((row) => {
