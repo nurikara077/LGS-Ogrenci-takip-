@@ -1,5 +1,34 @@
 # 146 · Yayın öncesi yedek ve geri dönüş kontrolü
 
+## 27 Aralık 2026 · İkinci kontrol
+
+**Karar — 146 açık. 147 başlatılmadı.** [7711294](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/77112941232ab16568819f2a12dcd8eed83b0502) için staging proje kimliği, dal ve sabit [test adresi](https://lgs-ogrenci-takip-staging.vercel.app) eşleşti. Vercel dağıtımı dpl_EN7BCknxWYcqpDoak8SNuCxB1cjn READY. Bu kimlik yalnız test ortamına ait.
+
+| Kontrol | Doğrulanan kanıt | Açık kalan |
+| --- | --- | --- |
+| Yedek | [114](yedek-114.md) 26 Aralık 2026 saat 21.08.41 Türkiye saati. Önceki 146 kontrolünde iki dosyanın özetleri eşleşti. | Bu oturumda arşiv ve envanter çalışma alanında veya kayıtlı dosyalarda bulunamadı. Özetler tekrar hesaplanmadı. Sonraki yazmalar, Storage değişiklikleri ve daha yeni yedek doğrulanmadı. |
+| Geri yükleme | [115](yedek-115.md) iki yalıtılmış oturumda 51 tablo, 5.675 satır, 202 işlev ve bir PDF doğruladı. 5792e65 ile 7711294 arasında database/recovery dizininin Git ağacı aynı. | Gerçek paket yeniden açılmadı. 115 ayrı veritabanı yordamını kullandı. [123](aktarim-kaniti-123.md) sonrasında 10 aktarımın türü belirsiz. Standart 105 kontrolü açık. |
+| Geri dönüş | [145 ek kanıtı](gecis-145.md) bu sürümde tekrarlandı. Geçiş, yarıda kesme, geri dönüş, tekrar uygulama ve izin karşılaştırması geçti. | Model 50 tablo, 13 sentetik satır ve 159 işlev içeriyor. 114 kopyasının yerini tutmuyor. 145 ertelenmiş durumda. |
+| Yayın yönetimi | [094](yonetici-erisim-094.md) ve [yayın prosedürü](../DEPLOYMENT.md) görevleri tanımlıyor. | Sürüme özel sorumlular, bakım zamanı, yönetici ve destek erişimi, kesin aday ve önceki uyumlu dağıtım teyit edilmedi. |
+
+### Tekrarlanan kontroller
+
+Aynı Git arşivinde, yalnız sentetik kayıtlarla dört komut sıfır çıkış kodu verdi. Uzak SQL, Storage veya canlı erişimi yapılmadı.
+
+- Depo kökünde `node --test database/recovery/check-format.cjs` ile 25/25 geçti. Atlanan yok. Bilinmeyen kaynak türünün reddi de sınandı.
+- database/release içinde `node portal-check.mjs --check-098` ile korumalı öğretmen kararlarına rağmen toplu dönüşün reddi ve korunan karar yokken güvenli dönüş doğrulandı.
+- `node check-100.mjs` yerel PostgreSQL 17.12 üzerinde [101 korumasını](bekleyen-islemler-101.md) doğruladı. Yinelenen onay reddedildi. Dönüş iptalinde bekleyen yazmalar sürdü. Tamamlanan dönüşte iki yazma da reddedildi ve ilerleme korundu.
+- `node check-143.mjs --check-145` ile dört geçiş, haftalık plan, sınav ve kaynak senaryoları geçti. Kesilen ileri ve geri işlemler öncesindeki durum korundu.
+
+### 146’yı kapatmak için
+
+1. Yedek sorumlusu yayın kesim anını kapsayan arşiv, bağımsız envanter, ayrı anahtar erişimi ve harici kopyayı doğrulasın. Kanıt olarak tarih, sürüm, özet eşleşmesi ve toplamları kaydet. Anahtarı veya kullanıcı kayıtlarını rapora koyma.
+2. Kurum sorumlusu 10 belirsiz aktarımın bağımsız kaynak kanıtını sağlasın. Kurtarma sorumlusu standart denetimi ve geri yüklemeyi yalıtılmış ortamda tamamlasın. Tür tahmin etme.
+3. Teknik sorumlu gerçek hedefin geri yüklenmiş kopyasında ileri ve geri işlemleri, kayıt ve izin karşılaştırmasını doğrulasın. Önceki dağıtım şemayla uyumlu değilse veya yazmalar durdurulamıyorsa geri dönüşü başlatma.
+4. Yayın sorumlusu bakım zamanı, destek ve yönetici erişimi ile sürüme özel onayı kaydetsin. Aşağıdaki durdurma koşulları geçerlidir.
+
+## İlk kontrolün tarihsel kaydı
+
 27 Aralık 2026 · [Staging 1f35143](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/1f35143dee548eb5210f7e5aa4c6528a92231802) sabit test adresinde READY. **146 açık. 147 başlatılmadı.** Kullanıcı 145’i atladı, hedef şemada ileri ve geri prova yapılmadı. Bu karar yayın izni vermiyor.
 
 ## Kanıtlar

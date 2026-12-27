@@ -2,6 +2,10 @@
 
 Yeni kayıtları en üste ekle. Tarihi, görev numarasını, ortamı, kullanıcıya etkisini, doğrulamayı ve varsa bilinen commit bağlantısını yaz. Dağıtımı ayrıca doğruladıysan yayın durumunu kaydet.
 
+## 27 Aralık 2026 · [146 · Yayın hazırlığı](docs/yayin-hazirligi-146.md) · İkinci kontrol
+
+7711294 üzerinde 25 kurtarma testi, karar ve kilit korumaları, sentetik ileri ve geri prova geçti. Gerçek yedek tekrar açılamadı. Kullanıcı verileri değişmedi.
+
 ## 27 Aralık 2026 · [146 · Yayın hazırlığı](docs/yayin-hazirligi-146.md)
 
 145 çalıştırılmadı. 146 için iki şifreli dosyanın SHA-256 değerleri ve 115, 123, 143-A, 144 kanıtları incelendi. Uygulama ve veriler değişmedi.

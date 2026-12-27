@@ -4,7 +4,7 @@ Son belge incelemesi 27 Aralık 2026. Aşağıdaki durumlar [112 planına](TASKS
 
 ## Öncelikli takip
 
-- [146 · Yayın hazırlığı](docs/yayin-hazirligi-146.md) açık. 114 güncelliği ve 115 standart kurtarma kabulü kanıtlanmadı. 145 ertelendi. 147 bekliyor.
+- [146 · Yayın hazırlığı](docs/yayin-hazirligi-146.md) açık. 114 güncelliği, 10 aktarımın türü, standart kurtarma ve hedef geri dönüşü açık. 145 sentetik tekrar geçti. Sorumlular teyitsiz. 147 bekliyor.
 
 - [145 · Geçiş ve geri dönüş](docs/gecis-145.md) · Sentetik prova geçti. Gerçek hedefin yalıtılmış kopyası bu çalışma alanında bulunmadı. 145 ertelendi.
 

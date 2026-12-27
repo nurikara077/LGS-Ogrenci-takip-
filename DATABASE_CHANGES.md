@@ -2,6 +2,10 @@
 
 Test ve canlı Supabase projelerini ayrı izle. Her kayıt için tarih, ortam, geçiş adı, ilgili dosya, uygulama sonucu, veri kontrolü ve geri dönüş koşullarını yaz. Hazırlanmış SQL ile uygulanmış işlemi ayır. Gizli değerleri ve satır içeriklerini kaydetme.
 
+## 27 Aralık 2026 · [146 · Yayın hazırlığı](docs/yayin-hazirligi-146.md) · İkinci kontrol
+
+Yalnız yalıtılmış PostgreSQL ve PGlite ile sentetik denemeler yapıldı. Uzak SQL, geri yükleme veya veri değişikliği yok. Gerçek hedef kopyası bekleniyor.
+
 ## 27 Aralık 2026 · [146 · Yayın hazırlığı](docs/yayin-hazirligi-146.md)
 
 114 arşivi ve envanterinin disk özetleri eşleşti. 145 atlandı. Geçiş, geri yükleme ve uzak veritabanı erişimi yapılmadı.

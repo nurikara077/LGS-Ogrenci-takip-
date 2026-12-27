@@ -667,6 +667,12 @@ Bu talimat [LGS-Ogrenci-takip-](https://github.com/nurikara077/LGS-Ogrenci-takip
 - 2 · Dört geçiş, geri dönüş, hata ve tekrar sınandı. Kayıt ve izin karşılaştırması geçti.
 - 3 · [145 · Geçiş ve geri dönüş](docs/gecis-145.md) kısmen tamamlandı. 114 kopyası bu ortamda yok. Uzak ortamlara erişilmedi. 145 ertelendi. 146 açık.
 
+## Adım kaydı · 27 Aralık 2026 · 146 devam
+
+- 1 · 7711294 staging READY. 114 ve 115 belgeleri ile kurtarma kodu karşılaştırıldı. Bu ortamda arşiv ve envanter yok.
+- 2 · 25/25 biçim testi, 098, 100 ve 145 sentetik provası geçti. Uzak SQL ve canlı erişimi yapılmadı.
+- 3 · [146 ikinci kontrol](docs/yayin-hazirligi-146.md) açık. Yedek güncelliği, standart kurtarma, hedef geri dönüşü ve sorumlu teyidi bekleniyor. 147 başlatılmadı.
+
 ## İş sırası
 
 [TASKS.md](TASKS.md#plan-112) içindeki altı aşamayı listelenen sırayla izle. 092 ve 109 eski numaralarıyla birer kez sayılır. Ertelenen işi kendiliğinden başlatma. Karşılanmayan bağımlılıkları ilgili satıra yaz. Plan onayı canlı erişimi, SQL uygulaması, silme veya yayın yetkisi vermez.
