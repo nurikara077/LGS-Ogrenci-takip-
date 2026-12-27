@@ -447,6 +447,14 @@ Bu talimat [LGS-Ogrenci-takip-](https://github.com/nurikara077/LGS-Ogrenci-takip
 
 - 3 · [123 · Aktarım kanıtları](docs/aktarim-kaniti-123.md) tamamlandı. 011 arşivi 106’daki altı belirsiz kaydın dağılımını destekledi. 114 için 10 kaynak belirsiz. 115 açık. Sırada 124 var.
 
+## Adım kaydı · 27 Aralık 2026 · 124
+
+- 1 · Staging eab815a ve 043, 072, 075, 107 kayıtları incelendi. Sırada sentetik Excel ve PDF girişleri, eşleştirme ve tekrar denetimi var.
+
+- 2 · 139 test geçti. 50 tablolu boş staging şemasında iki SQL senaryosu geçti. Geri alma sonrası beş sınav tablosunda sıfır kayıt kaldı. Sırada tarayıcıda dosya ve önizleme kontrolü var.
+
+- 3 · [124 · Excel ve PDF kabulü](docs/sinav-yukleme-124.md) tamamlandı. Dört yerel Chrome senaryosu geçti. Uzak kayıtlar korunuyor. 115 açık. Sırada 125 LGS hesapları var.
+
 ## İş sırası
 
 [TASKS.md](TASKS.md#plan-112) içindeki altı aşamayı listelenen sırayla izle. 092 ve 109 eski numaralarıyla birer kez sayılır. Ertelenen işi kendiliğinden başlatma. Karşılanmayan bağımlılıkları ilgili satıra yaz. Plan onayı canlı erişimi, SQL uygulaması, silme veya yayın yetkisi vermez.

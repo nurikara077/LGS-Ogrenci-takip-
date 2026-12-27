@@ -7,7 +7,7 @@ Her numara bağımsız takip edilir. Tamamlanan işi işaretle, tarih ve kanıt�
 <a id="plan-112"></a>
 ## 26 Aralık 2026 · 40 görevlik yol haritası
 
-Öncelik yukarıdan aşağıya okunur. 115 için bağımsız kaynak envanteri bekleniyor. Sırada **124** var. 12 tamamlandı, 1 açık, 1 ertelendi ve 26 planlandı. 092 ve 109 mevcut numaralarıyla bu plana dahildir. 117, 110 ve 111'in birlikte doğrulanmasıdır.
+Öncelik yukarıdan aşağıya okunur. 115 için bağımsız kaynak envanteri bekleniyor. Sırada **125** var. 13 tamamlandı, 1 açık, 1 ertelendi ve 25 planlandı. 092 ve 109 mevcut numaralarıyla bu plana dahildir. 117, 110 ve 111'in birlikte doğrulanmasıdır.
 
 Her görevde durum, kanıt ve kalan işi aynı satırda güncelle. Tamamlandığında kutuyu işaretle. Açık işte kısmi kanıt vardır. Ertelenen iş yeni kararı bekler. Planlanan iş henüz başlamamıştır. Geçerli eski kanıtı sürümüyle kullan, değişen kapsamı yeniden sına. Her görev için ayrı rapor ver. Bu liste canlı erişim, yazma, silme veya yayın onayı vermez.
 
@@ -33,7 +33,7 @@ Her görevde durum, kanıt ve kalan işi aynı satırda güncelle. Tamamlandığ
 ### 3 · Sınav ve akademik takip · 7 görev
 
 - [x] **123** · **Tamamlandı** · [123 · Aktarım kanıtları](docs/aktarim-kaniti-123.md) incelendi. Testte 6, 114 yedeğinde 10 kaynak belirsiz. Üç Excel işareti ve bir PDF bağlantısı kaydedildi. 115 açık.
-- [ ] **124** · **Planlandı** · Excel ve PDF yükleme, ad ve tarih düzeltme, kademe eşleştirme, önizleme ve mükerrer kayıt engelini sına.
+- [x] **124** · **Tamamlandı** · [124 · Excel ve PDF kabulü](docs/sinav-yukleme-124.md) iki kademede ad ve tarih düzeltme, öğrenci eşleştirme, önizleme ve mükerrer kayıt kontrolleri geçti.
 - [ ] **125** · **Planlandı** · LGS soru sınırları, doğru, yanlış, boş, ders, oturum ve toplam netleri ile puanı doğrula.
 - [ ] **126** · **Planlandı** · TYT, AYT ve YDT bölüm sınırlarını, netleri ve beş puan türünün belge doğrulamasını kontrol et.
 - [ ] **127** · **Planlandı** · Sınıf ve kurum sıralamalarında puan, net, kademe ve eşitlikte 1, 2, 2, 4 kuralını sına.

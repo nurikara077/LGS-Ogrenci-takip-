@@ -1,8 +1,10 @@
 # Tarhan360 – Bilinen sorunlar ve doğrulama bekleyen konular
 
-Son belge incelemesi 26 Aralık 2026. Aşağıdaki durumlar [112 planına](TASKS.md#plan-112) göre izlenir. Test kabulü, yayın ve canlı doğrulama ayrı kayıtlardır.
+Son belge incelemesi 27 Aralık 2026. Aşağıdaki durumlar [112 planına](TASKS.md#plan-112) göre izlenir. Test kabulü, yayın ve canlı doğrulama ayrı kayıtlardır.
 
 ## Öncelikli takip
+
+- [124 · Excel ve PDF kabulü](docs/sinav-yukleme-124.md) testte geçti. Güncel yükleme doğrulaması geçmişteki etiketsiz aktarımların kaynağını belirlemez. 115 açık.
 
 - [122 · Haftalık plan](docs/haftalik-plan-122.md) testte giderildi. 500 sınırı geçmiş haftayı kesmiyor. 145 provasında 20261226193000 geçişini kullan. Eşzamanlı 20261226224500 taslağı testte uygulanmadı.
 

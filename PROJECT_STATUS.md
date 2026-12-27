@@ -1,5 +1,9 @@
 # Tarhan360 – Proje durumu
 
+## 27 Aralık 2026 · [124 · Excel ve PDF kabulü](docs/sinav-yukleme-124.md)
+
+124 tamamlandı. İki kademede Excel ve PDF, önizleme, ad ve tarih düzeltmesi, öğrenci kapsamı ve mükerrerlik kontrolleri geçti. 115 açık. Sırada 125 var.
+
 ## 27 Aralık 2026 · [123 · Aktarım kanıtları](docs/aktarim-kaniti-123.md)
 
 123 incelemesi tamamlandı. Testte 6, 114 yedeğinde 10 kaynak belirsiz. Üç Excel işareti ve bir PDF bağlantısı tam envanter sağlamıyor. 115 açık. Sırada 124 var.

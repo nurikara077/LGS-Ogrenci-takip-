@@ -2,6 +2,10 @@
 
 Yeni kayıtları en üste ekle. Tarihi, görev numarasını, ortamı, kullanıcıya etkisini, doğrulamayı ve varsa bilinen commit bağlantısını yaz. Dağıtımı ayrıca doğruladıysan yayın durumunu kaydet.
 
+## 27 Aralık 2026 · [124 · Excel ve PDF kabulü](docs/sinav-yukleme-124.md)
+
+Staging eab815a için 139 test, dört yerel Chrome akışı ve iki yalıtılmış SQL dosyası geçti. Yalnız belgeler değişti.
+
 ## 27 Aralık 2026 · [123 · Aktarım kanıtları](docs/aktarim-kaniti-123.md)
 
 011, 065 ve 114 arşivleri yerelde karşılaştırıldı. 105 iki denemede UNKNOWN_KIND verdi. Yalnız belgeler güncellendi.

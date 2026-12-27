@@ -2,6 +2,10 @@
 
 Test ve canlı Supabase projelerini ayrı izle. Her kayıt için tarih, ortam, geçiş adı, ilgili dosya, uygulama sonucu, veri kontrolü ve geri dönüş koşullarını yaz. Hazırlanmış SQL ile uygulanmış işlemi ayır. Gizli değerleri ve satır içeriklerini kaydetme.
 
+## 27 Aralık 2026 · [124 · Excel ve PDF kabulü](docs/sinav-yukleme-124.md)
+
+Test şeması salt okunur alındı. PGlite denemeleri geri alındı. Beş sınav tablosu boş kaldı. Uzak yazma, geçiş ve geri dönüş ihtiyacı yok.
+
 ## 27 Aralık 2026 · [123 · Aktarım kanıtları](docs/aktarim-kaniti-123.md)
 
 Uzak sorgu, SQL geçişi veya veri değişikliği yok. Kaynak türleri yalnız bellekte değerlendirildi. Yedekler değiştirilmedi.
