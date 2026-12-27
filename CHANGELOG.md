@@ -2,6 +2,10 @@
 
 Yeni kayıtları en üste ekle. Tarihi, görev numarasını, ortamı, kullanıcıya etkisini, doğrulamayı ve varsa bilinen commit bağlantısını yaz. Dağıtımı ayrıca doğruladıysan yayın durumunu kaydet.
 
+## 27 Aralık 2026 · [134-A · Test sayaçları](docs/test-sayaclari-134-a.md)
+
+[c106f97](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/c106f97d30806756ebe1988685e53e110f2bfbff) ile staging öğretmen kitap sayacına bağımsız çözümler eklendi. İki kademede dört durum ve ikinci öğrenci ayrımı geçti. 83 hedefli test başarılı. [134 incelemesi](docs/kaynak-takibi-134.md) sırasında bulunan fark kapandı.
+
 ## 27 Aralık 2026 · [133 · Kademe ve şube geçişleri](docs/kademe-gecisleri-133.md)
 
 Yönetici ekranında şube/sınıf seviyesi geçişinde önceki düzenleme formu ve kaynak seçimi temizlenir; öğrenci taslağından ayrılmadan önce onay korunur. Beş Chrome senaryosu, 118 hedefli test, TypeScript ve derlemeler geçti. [6199473](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/6199473e9634aa3633020f9ad8d3bb0aa13f7752) sabit test adresinde READY.
@@ -724,7 +728,7 @@ Staging cf8e31a üzerinde [18 sentetik açılış, sekiz sorgu senaryosu ve pake
 
 ## 21 Aralık 2026 – 031 · Test panellerinin doğrulaması tamamlandı
 
-- Vercel test projesinde yalnızca staging dalının Preview hedefi için panel ayarı eklendi. Önceki dal korundu. [b1f97be](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/b1f97be2ab4e1b8eabb94e4a152ed4b5e3756276) yeniden derlendi. Sabit test adresi dpl_44xVPshmDamffF834RprPZAJ9mX5 dağıtımına geçti. Ana sayfa, /api/health ve /api/db-health HTTP 200 döndürdü.
+- Vercel test projesinde yalnızca staging dalının Preview hedefi için panel ayarı eklendi. Önceki dal korundu. [b1f97be](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/b1f97be2ab4e1b8eabb94e4a152ed4b5e3756276) yeniden derlendi. Sabit test adresi [önceki kayıttaki](https://github.com/nurikara077/LGS-Ogrenci-takip-/blob/090b07652a22eef6124af43f61061eee986ea3c7/CHANGELOG.md#L727) dağıtımına geçti. Ana sayfa, /api/health ve /api/db-health HTTP 200 döndürdü.
 - Bu dağıtımın arayüz dosyaları Chrome içinde yalıtılmış olarak çalıştırıldı. Oturum ve veri yanıtları sentetikti. Yönetici Sınıflar ekranında Ortaokul ve Lise arasında geçebildi. Öğretmen sınıf ve kitap seçince konuları gördü. Önceden verilen konu devre dışıydı. Öğrencide Haftalık Plan ve Sınavlar açıldı.
 - Kullanıcı test ortamında yönetici, öğretmen ve öğrenci panellerini kontrol ederek üçünün de çalıştığını bildirdi. Bu onayla 031 kapatıldı. Kapanış kontrolünde sabit test adresi [9c15819](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/9c15819fd453ddab544d06e889dd16ddf645cbad) sürümünde hazırdı. Bağımsız arayüz bulguları 032 kapsamında. Uygulama kodu, veritabanı kayıtları ve canlı ortam değiştirilmedi. [Ayar ve geri dönüş](DEPLOYMENT.md)
 
@@ -787,7 +791,7 @@ Staging cf8e31a üzerinde [18 sentetik açılış, sekiz sorgu senaryosu ve pake
 ## 20 Aralık 2026 – 024 · Sabit test adresinin otomatik güncellenmesi
 
 - Test projesinin varsayılan yayın dalı eski bir çalışma dalıydı. Sabit adres doğrudan `staging` önizlemelerine bağlandı. Vercel erişim koruması korunuyor.
-- Adres `8fc74e7` sürümünden `ca40f59` sürümüne, ardından [904f003](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/904f003f12aab9d7fe67db40b095db64bcf0e703) gönderilince otomatik olarak `dpl_FQQNKri4AG8Wm35dt8XHptbuWQZY` dağıtımına geçti. Sabit adreste yetkili ana sayfa ve iki sağlık isteği HTTP 200 döndü. Canlı ortam kapsam dışındaydı. SQL uygulanmadı.
+- Adres `8fc74e7` sürümünden `ca40f59` sürümüne, ardından [904f003](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/904f003f12aab9d7fe67db40b095db64bcf0e703) gönderilince otomatik olarak [önceki kayıttaki](https://github.com/nurikara077/LGS-Ogrenci-takip-/blob/090b07652a22eef6124af43f61061eee986ea3c7/CHANGELOG.md#L790) dağıtımına geçti. Sabit adreste yetkili ana sayfa ve iki sağlık isteği HTTP 200 döndü. Canlı ortam kapsam dışındaydı. SQL uygulanmadı.
 
 ## 20 Aralık 2026 – 028 · Sınıfa konu ödevi
 

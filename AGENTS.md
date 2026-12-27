@@ -554,6 +554,13 @@ Bu talimat [LGS-Ogrenci-takip-](https://github.com/nurikara077/LGS-Ogrenci-takip
 - 2 · 83 test, iki yalıtılmış SQL senaryosu ve Chromium’da 200 renk etiketi geçti. Bağımsız test çözümü ayrıca karşılaştırıldı.
 - 3 · [134 · Kaynak ve öğrenci ilerlemesi](docs/kaynak-takibi-134.md) açık. Öğretmen sayacında eksik çözüm iki kademede tekrarlandı. Sıradaki adım tekil test sayımını eşitleyip yeniden sınamak. Uzak kayıtlar ve canlı korundu.
 
+## Adım kaydı · 27 Aralık 2026 · 134-A
+
+- 1 · Staging 090b076 doğrulandı. Bağımsız çözüm eksikliği yerel testte yeniden üretildi.
+- 2 · [c106f97](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/c106f97d30806756ebe1988685e53e110f2bfbff) öğretmen sorgusuna yayımlı test kimliğine göre tekilleştirme ekledi. Yerelde geri dönüş ve tekrar uygulama geçti.
+- 3 · Onaylı staging SQL uygulandı. İki kademede dört senaryo ve ikinci öğrenci ayrımı doğrulandı. 83 test geçti. Kayıt sayıları ve yetkiler korundu. Canlıya erişilmedi.
+- 4 · [134-A · Test sayaçları](docs/test-sayaclari-134-a.md) tamamlandı. 134 kapandı. Sırada 135 var.
+
 ## İş sırası
 
 [TASKS.md](TASKS.md#plan-112) içindeki altı aşamayı listelenen sırayla izle. 092 ve 109 eski numaralarıyla birer kez sayılır. Ertelenen işi kendiliğinden başlatma. Karşılanmayan bağımlılıkları ilgili satıra yaz. Plan onayı canlı erişimi, SQL uygulaması, silme veya yayın yetkisi vermez.

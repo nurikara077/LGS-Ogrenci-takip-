@@ -2,6 +2,10 @@
 
 Test ve canlı Supabase projelerini ayrı izle. Her kayıt için tarih, ortam, geçiş adı, ilgili dosya, uygulama sonucu, veri kontrolü ve geri dönüş koşullarını yaz. Hazırlanmış SQL ile uygulanmış işlemi ayır. Gizli değerleri ve satır içeriklerini kaydetme.
 
+## 27 Aralık 2026 · [134-A · Test sayaçları](docs/test-sayaclari-134-a.md)
+
+Onaylı staging geçişi [20261227103317](supabase/migrations/20261227103317_teacher_catalogue_test_count.sql) uygulandı. Yalnızca öğretmen okuyucusu değişti. Beş tablo sayımı ve yetkiler korundu. Geri dönüş raporda ve yerelde sınandı. Canlıya erişilmedi.
+
 ## 27 Aralık 2026 · [134 · Kaynak ve öğrenci ilerlemesi](docs/kaynak-takibi-134.md)
 
 Yalnızca bellek içi PGlite ile sentetik kontrol yapıldı. Geri alma sonrası deneme ve çalışma kayıtları sıfır. Uzak test ve canlı veritabanına erişilmedi. Yeni geçiş veya geri dönüş gerekmiyor.

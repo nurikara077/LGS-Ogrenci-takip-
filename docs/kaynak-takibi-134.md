@@ -1,5 +1,7 @@
 # 134 · Kaynak ve öğrenci ilerlemesi
 
+**Güncelleme** · [134-A](test-sayaclari-134-a.md) ile sayaç farkı staging’de kapatıldı. Aşağıda ilk inceleme korunuyor.
+
 27 Aralık 2026 · [staging 2edff18](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/2edff18d615fd5cae03695a6bcdad23443acb99c) · **Kısmen tamamlandı**. İki kademede bağımsız test sayacı farklı çıktı.
 
 ## Yerel doğrulama

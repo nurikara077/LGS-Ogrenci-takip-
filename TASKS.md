@@ -7,7 +7,7 @@ Her numara bağımsız takip edilir. Tamamlanan işi işaretle, tarih ve kanıt�
 <a id="plan-112"></a>
 ## 26 Aralık 2026 · 40 görevlik yol haritası
 
-Öncelik yukarıdan aşağıya okunur. 115 için bağımsız kaynak envanteri bekleniyor. **134** sayaç farkı için açık. 22 tamamlandı, 2 açık, 1 ertelendi ve 15 planlandı. 092 ve 109 mevcut numaralarıyla bu plana dahildir. 117, 110 ve 111'in birlikte doğrulanmasıdır.
+Öncelik yukarıdan aşağıya okunur. 115 için bağımsız kaynak envanteri bekleniyor. Sırada **135** var. 23 tamamlandı, 1 açık, 1 ertelendi ve 15 planlandı. 092 ve 109 mevcut numaralarıyla bu plana dahildir. 117, 110 ve 111'in birlikte doğrulanmasıdır.
 
 Her görevde durum, kanıt ve kalan işi aynı satırda güncelle. Tamamlandığında kutuyu işaretle. Açık işte kısmi kanıt vardır. Ertelenen iş yeni kararı bekler. Planlanan iş henüz başlamamıştır. Geçerli eski kanıtı sürümüyle kullan, değişen kapsamı yeniden sına. Her görev için ayrı rapor ver. Bu liste canlı erişim, yazma, silme veya yayın onayı vermez.
 
@@ -46,7 +46,7 @@ Her görevde durum, kanıt ve kalan işi aynı satırda güncelle. Tamamlandığ
 - [x] **131** · **Tamamlandı** · [131 · Öğretmen paneli](docs/ogretmen-131.md) menü, atama, ödev, rapor ve hata kontrolleri geçti. Eski SQL beklentisi 143 öncesi takipte.
 - [x] **132** · **Tamamlandı** · [132 · Öğrenci paneli](docs/ogrenci-132.md) menü, profil, ödev, dolu ve boş plan ile sınav ayrıntıları testte doğrulandı.
 - [x] **133** · **Tamamlandı** · [133 · Kademe ve şube geçişleri](docs/kademe-gecisleri-133.md) için üç arayüz hatası giderildi. Beş Chrome senaryosu ve 118 hedefli test geçti. 6199473 sabit test adresinde READY.
-- [ ] **134** · **Açık** · 27 Aralık 2026 · [134 · Kaynak ve öğrenci ilerlemesi](docs/kaynak-takibi-134.md) kapsamında beş renk ve kısmi ilerleme geçti. Bağımsız test sayacı eşleşmedi. 118 ve 120 için kesin eşleşmede uyarı önerildi.
+- [x] **134** · **Tamamlandı** · 27 Aralık 2026 · [134 · Kaynak ve öğrenci ilerlemesi](docs/kaynak-takibi-134.md) ve [134-A · Test sayaçları](docs/test-sayaclari-134-a.md) iki kademede geçti. 118 ve 120 için kesin eşleşmede uyarı önerildi.
 - [ ] **135** · **Planlandı** · Bildirim, duyuru, hedef kitle ve okunma durumlarını rol ve kademe bazında doğrula.
 - [ ] **136** · **Planlandı** · Parola üretimi, tek gösterim, ilk giriş, sıfırlama, oturum yenileme, Beni hatırla ve çıkış akışlarını doğrula.
 
