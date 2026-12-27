@@ -2,6 +2,10 @@
 
 Test ve canlı Supabase projelerini ayrı izle. Her kayıt için tarih, ortam, geçiş adı, ilgili dosya, uygulama sonucu, veri kontrolü ve geri dönüş koşullarını yaz. Hazırlanmış SQL ile uygulanmış işlemi ayır. Gizli değerleri ve satır içeriklerini kaydetme.
 
+## 27 Aralık 2026 · [125 · LGS kabulü](docs/lgs-kabul-125.md) · Son kabul
+
+[20261227094000_lgs_individual_points](supabase/migrations/20261227094000_lgs_individual_points.sql) yalnız lgs-takip-staging üzerinde onayla uygulandı. İlk işlemin geçmiş kaydındaki ayırıcı çakışması nedeniyle uygulanmadığı doğrulandı. İkinci işlemde geçiş ve geçmiş kaydı birlikte tamamlandı. İki özel okuma işlevinin kimlikleri, sahipleri ve yetkileri korundu. Yedi tablo sayım ve içerik özetleri eşleşti. Geri dönüş gerekirse önce uygulamayı önceki sürüme al. İki işlevde yalnız lgsPoint ekini geçişteki anchor ile değiştirerek önceki tanımları geri getir. Sonraki değişiklikleri ve puan tablosunu koru.
+
 ## 27 Aralık 2026 · [125 · LGS kabulü](docs/lgs-kabul-125.md)
 
 Salt okunur test şemasının boş kopyasında puan kaydı sınandı. Sentetik işlemler geri alındı. Kalıcı SQL geçişi veya uzak yazma yok.

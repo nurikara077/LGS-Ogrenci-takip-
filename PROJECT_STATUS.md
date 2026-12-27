@@ -1,5 +1,9 @@
 # Tarhan360 – Proje durumu
 
+## 27 Aralık 2026 · [125 · LGS kabulü](docs/lgs-kabul-125.md) · Son kabul
+
+125 testte tamamlandı. Öğretmen ve öğrenci bireysel sonuçları geçerli LGS belge puanını gösteriyor. Eksik puan boş, kayıtlı sıfır 0 olarak görünüyor. 115 açık. Sırada 126 var.
+
 ## 27 Aralık 2026 · [125 · LGS kabulü](docs/lgs-kabul-125.md)
 
 125 açık. Üç panelde netler eşleşti. Belge puanı analizlerde var, öğrencinin sınav ekranında ve öğretmenin bireysel sonucunda yok. 115 de açık. Sonraki plan maddesi 126.

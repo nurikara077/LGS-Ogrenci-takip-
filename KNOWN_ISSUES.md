@@ -4,7 +4,7 @@ Son belge incelemesi 27 Aralık 2026. Aşağıdaki durumlar [112 planına](TASKS
 
 ## Öncelikli takip
 
-- [125 · LGS kabulü](docs/lgs-kabul-125.md) açık. Belge puanı yönetici ve öğretmen analizlerinde aynı. Öğrenci sınav ekranı ve öğretmen bireysel sonuçları puan taşımıyor. Görünürlük kararı ve tekrar doğrulama bekliyor.
+- [125 · LGS kabulü](docs/lgs-kabul-125.md) testte giderildi. Puan iki bireysel ekranda raporlarla eşleşti. Canlıya aktarılmadı.
 
 - [124 · Excel ve PDF kabulü](docs/sinav-yukleme-124.md) testte geçti. Güncel yükleme doğrulaması geçmişteki etiketsiz aktarımların kaynağını belirlemez. 115 açık.
 

@@ -469,6 +469,8 @@ Bu talimat [LGS-Ogrenci-takip-](https://github.com/nurikara077/LGS-Ogrenci-takip
 
 - 6 · 87 test, TypeScript, iki derleme ve 12 yerel Chrome senaryosu geçti. İlk geçmiş kaydı ayırıcı hatasıyla uygulanmadı. Düzeltilen işlem 20261227094000 yalnız staging üzerinde doğrulandı. Yedi tablonun özetleri ve işlev yetkileri değişmedi. Sırada sabit test adresi var.
 
+- 7 · [125 · LGS kabulü](docs/lgs-kabul-125.md) testte tamamlandı. Kurulu şemanın boş kopyasında tekrar sınandı. d47a377 sabit test adresinde READY. Sırada 126 var.
+
 ## İş sırası
 
 [TASKS.md](TASKS.md#plan-112) içindeki altı aşamayı listelenen sırayla izle. 092 ve 109 eski numaralarıyla birer kez sayılır. Ertelenen işi kendiliğinden başlatma. Karşılanmayan bağımlılıkları ilgili satıra yaz. Plan onayı canlı erişimi, SQL uygulaması, silme veya yayın yetkisi vermez.
