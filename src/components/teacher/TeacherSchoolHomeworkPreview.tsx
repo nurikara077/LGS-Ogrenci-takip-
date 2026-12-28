@@ -1,3 +1,4 @@
+import {AssignmentBookSelect} from './AssignmentBookSelect';
 import {parseHomeworkPart,type HomeworkPart,type HomeworkPackage} from '../../utils/homeworkPackage';
 import {parseAssignmentTarget,parseAssignmentOptions,type AssignmentOptions} from '../../utils/teacherSchoolAssignment';
 import {TeacherHomeworkPackageForm} from './TeacherHomeworkPackageForm';
@@ -186,10 +187,7 @@ export function TeacherSchoolHomeworkPreview({level,onBusy,initialView='ALL'}:{i
           <label className="block text-sm">Çalışma tarihi<input type="date" required max={getLocalToday()} value={startDate}
             onChange={e=>setStartDate(e.target.value)} className="mt-1 block w-full rounded-lg border p-2"/></label>
           {target&&<label className="block text-sm">Kitap (isteğe bağlı)
-            <select value={bookId} onChange={e=>{setBookId(e.target.value);setFromPage('');setToPage('');}} className="mt-1 block w-full rounded-lg border p-2">
-              <option value="">Kitapsız çalışma</option>
-              {books.map(book=><option key={book.id} value={book.id}>{book.name}</option>)}
-            </select>
+            <AssignmentBookSelect books={books} emptyLabel="Kitapsız çalışma" value={bookId} onChange={e=>{setBookId(e.target.value);setFromPage('');setToPage('');}} className="mt-1 block w-full rounded-lg border p-2"/>
           </label>}
           {bookError&&<p role="alert">Kitaplar alınamadı. Öğrenciyi tekrar seçin.</p>}
           {selectedBook&&<div className="grid grid-cols-2 gap-3">

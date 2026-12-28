@@ -1,3 +1,4 @@
+import {AssignmentBookSelect} from './AssignmentBookSelect';
 import React,{useEffect,useRef,useState} from 'react';
 import type {SchoolLevel} from '../../utils/schoolLevelScope';
 import {getLocalToday} from '../../utils/dateUtils';
@@ -71,7 +72,7 @@ export function TeacherHomeworkPackageForm({level,post,onBusy,onClose,onSaved}:{
    <div className="rounded-xl bg-slate-50 border p-3 space-y-3">
     <h4 className="font-semibold">Ödev parçası ekle</h4>
     <label className="block text-sm font-medium">Parça türü<select className={field} value={kind} disabled={busy} onChange={e=>{setKind(e.target.value as HomeworkPart['kind']);clearEditor();setError('');}}>{kinds.map(([v,name])=><option key={v} value={v}>{name}</option>)}</select></label>
-    {needsBook&&<label className="block text-sm font-medium">Kitap<select className={field} value={bookId} disabled={busy} onChange={e=>{setBookId(e.target.value);clearEditor();}}><option value="">Kitap seçin</option>{base.books.map(b=><option key={b.id} value={b.id}>{b.name}</option>)}</select></label>}
+    {needsBook&&<label className="block text-sm font-medium">Kitap<AssignmentBookSelect books={base.books} selectedIds={recipients} className={field} value={bookId} disabled={busy} onChange={e=>{setBookId(e.target.value);clearEditor();}}/></label>}
     {kind==='PAGE'&&book&&<div className="grid grid-cols-2 gap-2"><label className="text-sm">İlk sayfa<input className={field} type="number" min={book.startPage??1} max={book.endPage??undefined} value={lo} disabled={busy} onChange={e=>setLo(e.target.value)}/></label><label className="text-sm">Son sayfa<input className={field} type="number" min={lo||book.startPage||1} max={book.endPage??undefined} value={hi} disabled={busy} onChange={e=>setHi(e.target.value)}/></label><p className="col-span-2 text-xs text-slate-600">Atanmış aralık {book.startPage??'—'}–{book.endPage??'—'}</p></div>}
     {(kind==='TOPIC'||kind==='TEST')&&book&&!catalog&&<p role="status" className="text-sm">Katalog yükleniyor…</p>}
     {kind==='TOPIC'&&catalog&&<label className="block text-sm font-medium">Konu (tüm sayfaları)<select className={field} value={topicId} disabled={busy} onChange={e=>setTopicId(e.target.value)}><option value="">Konu seçiniz</option>{catalog.topics?.map(t=><option key={t.id} value={t.id}>{t.name} · s. {t.startPage}–{t.endPage}</option>)}</select>{!catalog.topics?.length&&<span className="text-xs text-amber-800">Yetkili sayfa aralığında konu bulunamadı.</span>}</label>}

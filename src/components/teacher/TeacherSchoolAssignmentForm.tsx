@@ -1,3 +1,4 @@
+import {AssignmentBookSelect} from './AssignmentBookSelect';
 import React,{useEffect,useRef,useState} from 'react';
 import type {SchoolLevel} from '../../utils/schoolLevelScope';
 import {getLocalToday} from '../../utils/dateUtils';
@@ -118,9 +119,7 @@ export function TeacherSchoolAssignmentForm({level,post,onBusy,onClose,onSaved,o
         checked={selectedStudents.includes(r.id)} onChange={e=>{const checked=e.currentTarget.checked;resetTopic();setSelectedStudents(prev=>checked?[...prev,r.id]:prev.filter(id=>id!==r.id));}}/>{r.name}</label>)}
     </div>}
    </section>}
-   {needsBook&&<label className="block text-sm font-medium">Kitap<select required value={resource} onChange={e=>chooseBook(e.target.value)} disabled={busy} className={field}>
-    <option value="">Kitap seçiniz</option>{options.books.map(b=><option key={b.id} value={b.id}>{b.name}</option>)}
-   </select>{!options.books.length&&<span className="text-xs text-amber-800">Atanmış kitap bulunamadı.</span>}</label>}
+   {needsBook&&<label className="block text-sm font-medium">Kitap<AssignmentBookSelect books={options.books} selectedIds={subset?selectedStudents:undefined} required value={resource} onChange={e=>chooseBook(e.target.value)} disabled={busy} className={field}/>{!options.books.length&&<span className="text-xs text-amber-800">Atanmış kitap bulunamadı.</span>}</label>}
    {kind==='PAGE_TARGET'&&book&&<div className="grid grid-cols-2 gap-3">
     <label className="text-sm font-medium">İlk sayfa<input className={field} type="number" required min={book.startPage??1} max={book.endPage??undefined} value={lo} disabled={busy} onChange={e=>setLo(e.target.value)}/></label>
     <label className="text-sm font-medium">Son sayfa<input className={field} type="number" required min={lo||book.startPage||1} max={book.endPage??undefined} value={hi} disabled={busy} onChange={e=>setHi(e.target.value)}/></label>

@@ -7,6 +7,10 @@
 
 İki Vercel projesi aynı depoyu kullanır. Proje adı, dal, tam commit kimliği, dağıtım hedefi ve Supabase projesini birlikte kontrol et. Gizli değerleri yazdırma.
 
+## 28 Aralık 2026 · [146 · Bireysel atama ve kitap seçimi](docs/kitap-secimi-146.md)
+
+Test adresindeki nihai davranış için hem uygulama hem de 20261228153300 gerekir. Canlıya yayın yok. Yalıtılmış doğrulama geçti. Test veritabanına uygulama onay bekliyor.
+
 ## 28 Aralık 2026 · [146 · Staging ödev testi](docs/staging-odev-146.md)
 
 20261228123845 yalnız staging’e uygulandı. İki kademede tarayıcı 6/6, SQL 8/8 geçti. Geçici veriler temizlendi. Önceki kayıtlar, altı yeni denetim olayı ve kapatılmış test oturumu korundu. Test adresi b6579fe READY. Uygulama kodu değişmedi. Canlıya erişilmedi.

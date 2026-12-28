@@ -9,6 +9,12 @@ const input={target,studentIds:['s1','s2'],requestId:key,resourceId:'book',taskT
 const options={educationLevel:H,recipients:[{id:'s1',name:'Pupil 1'},{id:'s2',name:'Pupil 2'}],
  books:[{id:'book',name:'Assigned book',startPage:1,endPage:30}],tests:[{id:key,topicName:'Unit',number:1,questions:12,revision:1}]};
 describe('scoped class and resource homework contracts',()=>{
+ it('limits book history to authorized recipients and keeps the publisher',()=>{
+  const book={...options.books[0],publisher:'Press',assignedStudentIds:['s1']};
+  const parse=(b:typeof book)=>parseAssignmentOptions({...options,books:[b]},H,target,'book').books;
+  expect(parse(book)).toEqual([book]);
+  expect(()=>parse({...book,assignedStudentIds:['outside']})).toThrow();
+ });
  it('validates class and individual page assignments and sorts the roster',()=>{
   expect(parseAssignmentInput({...input,studentIds:['s2','s1']})).toEqual(input);
   expect(parseAssignmentInput({...input,target:student,studentIds:['s1']}).studentIds).toEqual(['s1']);

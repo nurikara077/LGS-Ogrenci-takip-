@@ -34,7 +34,7 @@ BEGIN
    target:=jsonb_build_object('recipientType','CLASS','recipientId',c,'teacherId',t,'subjectId',s);
    ids:=jsonb_build_array(o||'-p1'||k,o||'-p2'||k);
    j:=public.education_teacher_assignment_options(o,a,l,'{}');
-   IF jsonb_array_length(j->'targets')<>3 THEN RAISE EXCEPTION 'Target isolation %',k; END IF;
+   IF jsonb_array_length(j->'targets') IS DISTINCT FROM 1 OR NOT j->'targets' @> jsonb_build_array(target) THEN RAISE EXCEPTION 'Target isolation %',k; END IF;
    j:=public.education_teacher_assignment_options(o,a,l,jsonb_build_object('target',target,'resourceId',b));
    IF jsonb_array_length(j->'recipients')<>2 OR jsonb_array_length(j->'books')<>1 OR jsonb_array_length(j->'tests')<>1 THEN
      RAISE EXCEPTION 'Book and test isolation %: %',k,j; END IF;

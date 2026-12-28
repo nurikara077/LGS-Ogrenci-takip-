@@ -2,7 +2,7 @@ import type {SchoolLevel} from './schoolLevelScope.js';
 
 export type AssignmentTarget={recipientType:'STUDENT'|'CLASS';recipientId:string;teacherId:string;subjectId:string};
 export type AssignmentChoice=AssignmentTarget&{name:string;subjectName:string};
-export type AssignmentBook={id:string;name:string;startPage:number|null;endPage:number|null};
+export type AssignmentBook={publisher?:string|null;assignedStudentIds?:string[];id:string;name:string;startPage:number|null;endPage:number|null};
 export type AssignmentTest={id:string;topicName:string;number:number;questions:number;remaining?:number;missingStudentIds?:string[];revision:number};
 export type AssignmentTopic={id:string;name:string;startPage:number;endPage:number};
 export type ClassAssignmentTopic={id:string;name:string;unitName:string|null;assigned:boolean;tests:AssignmentTest[]};
@@ -49,7 +49,14 @@ export function parseAssignmentOptions(v:unknown,level:SchoolLevel,target:Assign
  const r=object(v);if(r.educationLevel!==level)return fail();
  const recipients=array(r.recipients,100,x=>{const t=object(x);return {id:str(t.id),name:str(t.name)};},t=>t.id);
  if(!recipients.length||(target.recipientType==='STUDENT'&&(recipients.length!==1||recipients[0].id!==target.recipientId)))return fail();
- const books=array(r.books,500,x=>{const t=object(x);return {id:str(t.id),name:str(t.name),startPage:nullableInt(t.startPage),endPage:nullableInt(t.endPage)};},t=>t.id);
+ const roster=new Set(recipients.map(r=>r.id));
+ const books=array(r.books,500,x=>{
+  const t=object(x);
+  const assignedStudentIds=t.assignedStudentIds===undefined?undefined:array(t.assignedStudentIds,100,str,id=>id);
+  if(assignedStudentIds?.some(id=>!roster.has(id)))return fail();
+  return {id:str(t.id),name:str(t.name),startPage:nullableInt(t.startPage),endPage:nullableInt(t.endPage),
+   publisher:t.publisher===undefined?undefined:nullableStr(t.publisher),assignedStudentIds};
+ },t=>t.id);
  const tests=parseTests(r.tests);
  const topics=r.topics===undefined?undefined:array(r.topics,1000,x=>{const t=object(x),startPage=int(t.startPage),endPage=int(t.endPage);const book=books.find(b=>b.id===resourceId);if(!book||book.startPage===null||book.endPage===null||startPage<book.startPage||endPage>book.endPage||endPage<startPage)return fail();return {id:str(t.id),name:str(t.name),startPage,endPage};},t=>t.id);
  const classTopics=r.classTopics===undefined?undefined:array(r.classTopics,1000,x=>{

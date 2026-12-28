@@ -1,5 +1,9 @@
 # Tarhan360 – Proje durumu
 
+## 28 Aralık 2026 · [146 · Bireysel atama ve kitap seçimi](docs/kitap-secimi-146.md)
+
+Özel öğrenci listesi etkin bireysel atamalarla sınırlandı. Kitaplarda yayınevi ve seçili öğrencilere göre geçmiş gösteriliyor. 146 açık, 147 bekliyor. Yalıtılmış doğrulama geçti. Test veritabanına uygulama onay bekliyor.
+
 ## 28 Aralık 2026 · [146 · İlk tarayıcı turu](docs/tarayici-durum-146.md) ve güncel durum
 
 İki Test 1 teslim bekliyor. Onaylanan iki Test 2 silindi. [Ayrı prova](docs/staging-odev-146.md) 6/6 geçti. Yerel 114 ve 146 arşiv ve envanter özetleri 4/4 eşleşti. Gerçek işlem kimlikleri karşılaştırılmadı. 115 ve 146 açık. 147 bekliyor.

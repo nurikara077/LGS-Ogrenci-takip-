@@ -767,6 +767,12 @@ Bu talimat [LGS-Ogrenci-takip-](https://github.com/nurikara077/LGS-Ogrenci-takip
 
 - 29 · [146 · İlk tarayıcı turu](docs/tarayici-durum-146.md) · Yalnız iki Test 2 silindi. İki Test 1 teslim bekliyor. Sonraki ayrı provanın 6/6 sonucuyla karıştırma. 114 ve 146 yerel arşiv ve envanter özetleri 4/4 eşleşti. Sırada çevrimdışı kimlik kontrolü var.
 
+- 30 · 146 · Testte seçenek işlevinin gövdesi yerel modelle eşleşti. Bireysel kapsam, yayınevi ve öğrenciye göre kitap geçmişi için yalıtılmış prova sırada.
+
+- 31 · 146 · Yalıtılmış geçiş, geri dönüş, yeniden uygulama ve dört SQL senaryosu geçti. İki form ortak kitap seçimini kullanıyor. Sırada arayüz testleri ve sürüm kontrolü var.
+
+- 32 · [146 · Bireysel atama ve kitap seçimi](docs/kitap-secimi-146.md) · Altı SQL senaryosu, 103 test, iki kademede yerel Chrome, TypeScript ve derleme geçti. Yalıtılmış doğrulama geçti. Test veritabanına uygulama onay bekliyor. Sırada test işlevi ve sabit adres doğrulaması var.
+
 ## İş sırası
 
 [TASKS.md](TASKS.md#plan-112) içindeki altı aşamayı listelenen sırayla izle. 092 ve 109 eski numaralarıyla birer kez sayılır. Ertelenen işi kendiliğinden başlatma. Karşılanmayan bağımlılıkları ilgili satıra yaz. Plan onayı canlı erişimi, SQL uygulaması, silme veya yayın yetkisi vermez.

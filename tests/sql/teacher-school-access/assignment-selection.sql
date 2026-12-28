@@ -32,6 +32,16 @@ BEGIN
    INSERT INTO public.resource_tests(id,organization_id,education_level,resource_id,resource_topic_id,test_number,question_count,revision,state,evidence_ref)
       VALUES(r,o,l,b,o||'-topic'||k,1,12,1,'PUBLISHED','synthetic fixture');
    target:=jsonb_build_object('recipientType','CLASS','recipientId',c,'teacherId',t,'subjectId',s);
+   UPDATE public.resources SET publisher='Test Press' WHERE id=b AND organization_id=o;
+   INSERT INTO public.teacher_student_relations(id,organization_id,education_level,teacher_id,student_id,relation_type,is_active)
+     VALUES(o||'-direct'||k,o,l,t,o||'-p1'||k,'PRIVATE_TUTOR',true),
+           (o||'-inactive'||k,o,l,t,o||'-p2'||k,'PRIVATE_TUTOR',false);
+   j:=public.education_teacher_assignment_options(o,a,l,'{}') -> 'targets';
+   IF jsonb_array_length(j) IS DISTINCT FROM 2 OR NOT j @> jsonb_build_array(target,
+     jsonb_build_object('recipientType','STUDENT','recipientId',o||'-p1'||k)) THEN RAISE EXCEPTION 'Unexpected direct targets'; END IF;
+   j:=public.education_teacher_assignment_options(o,a,l,jsonb_build_object('target',target));
+   IF jsonb_array_length(j->'recipients') IS DISTINCT FROM 2 OR j#>>'{books,0,publisher}' IS DISTINCT FROM 'Test Press'
+      OR j#>'{books,0,assignedStudentIds}' IS DISTINCT FROM '[]'::jsonb THEN RAISE EXCEPTION 'Invalid initial catalog'; END IF;
    ids:=jsonb_build_array(o||'-p1'||k,o||'-p2'||k);
    p:=jsonb_build_object('target',target,'studentIds',jsonb_build_array(o||'-p1'||k),'requestId',gen_random_uuid(),'resourceId',b,
         'taskType','PAGE_TARGET','title','Selected pupil page','taskDate','2026-12-16','dueDate','2027-01-01','targetQuestions',NULL,
@@ -52,6 +62,8 @@ BEGIN
    SELECT id INTO c FROM public.tasks WHERE organization_id=o AND education_level=l AND task_type='TEST_TARGET';
    j:=public.education_teacher_homework_management(o,a,l,c);
    IF j->>'groupCount'<>'1' OR j->>'canDelete'<>'true' THEN RAISE EXCEPTION 'Selected batch management invalid'; END IF;
+   IF public.education_teacher_assignment_options(o,a,l,jsonb_build_object('target',target))#>'{books,0,assignedStudentIds}'
+      IS DISTINCT FROM jsonb_build_array(o||'-p1'||k) THEN RAISE EXCEPTION 'Invalid history'; END IF;
    j:=public.education_teacher_homework_manage(o,a,l,jsonb_build_object('taskId',c,'token',j->>'token','operation','DELETE'));
    IF j->>'affectedCount'<>'1' THEN RAISE EXCEPTION 'Selected test deletion invalid'; END IF;
   END LOOP;
