@@ -2,6 +2,10 @@
 
 Yeni kayıtları en üste ekle. Tarihi, görev numarasını, ortamı, kullanıcıya etkisini, doğrulamayı ve varsa bilinen commit bağlantısını yaz. Dağıtımı ayrıca doğruladıysan yayın durumunu kaydet.
 
+## 28 Aralık 2026 · [146 · Ödev yönetimi](docs/odev-yonetimi-146.md)
+
+İki kademede teslim edilmiş testin onayı ve geri alınması, sınıf testinin düzenlenmesi ve seçili öğrenci testinin silinmesi özgün işlevlerle 42501 verdi. Dar yetkili bellek denemesi geçti. Doğrudan onay ve kısmi silme iki durumda da geçti.
+
 ## 28 Aralık 2026 · [146 · Ödev yetkisi](docs/odev-izin-146.md)
 
 42501 yalnız bellek provasında giderildi. İki kademede oluşturma, tekrar ve teslim geçti. Genel RPC izni açılmadı. 5.677 kayıt ve 2.780 izin korundu. 146 açık, 147 beklemede.

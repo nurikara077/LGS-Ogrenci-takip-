@@ -725,6 +725,12 @@ Bu talimat [LGS-Ogrenci-takip-](https://github.com/nurikara077/LGS-Ogrenci-takip
 
 - 6 · [146 · Ödev yetkisi](docs/odev-izin-146.md) · 42501 yalnız bellek provasında giderildi. İki kademede oluşturma, tekrar ve teslim geçti. Genel RPC izni açılmadı. 5.677 kayıt ve 2.780 izin korundu. 146 açık, 147 beklemede. service_role denemeleri ve geri dönüş geçti. Sırada onay ve yönetim çağrılarını yalıtılmış incelemek var.
 
+- 7 · 662216c ve 121 senaryoları incelendi. İki kademede de test ödevi onay ve yönetim yolları 42501 verdi. Kısmi sınıf silme geçti. Sırada dar kapsamlı karşılaştırma var.
+
+- 8 · İki kademede teslim sonrası geri alma özgün işlevle 42501 verdi. Dar yetkili bellek karşılaştırmasında dört işlem de geçti. Sırada geçiş sonrası tekrar ve kayıt kontrolü var.
+
+- 9 · [146 · Ödev yönetimi](docs/odev-yonetimi-146.md) · İki kademede teslim edilmiş testin onayı ve geri alınması, sınıf testinin düzenlenmesi ve seçili öğrenci testinin silinmesi özgün işlevlerle 42501 verdi. Dar yetkili bellek denemesi geçti. Doğrudan onay ve kısmi silme iki durumda da geçti. Geçiş ve geri dönüş sonrası kayıtlar ve izinler korundu. Sırada sürümlü çözümün yalıtılmış değerlendirmesi var. 146 açık.
+
 ## İş sırası
 
 [TASKS.md](TASKS.md#plan-112) içindeki altı aşamayı listelenen sırayla izle. 092 ve 109 eski numaralarıyla birer kez sayılır. Ertelenen işi kendiliğinden başlatma. Karşılanmayan bağımlılıkları ilgili satıra yaz. Plan onayı canlı erişimi, SQL uygulaması, silme veya yayın yetkisi vermez.

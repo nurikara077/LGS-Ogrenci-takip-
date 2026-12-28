@@ -2,7 +2,7 @@
 
 ## 28 Aralık 2026 · Yeni yedek
 
-[İzin provası](izin-provasi-146.md) · 17 etkin izin farkı yalnız bellekte giderildi. 2.780 kontrol eşleşti. Dört geçiş ve iki geri dönüş 5.677 satırı korudu. [42501 düzeltmesi](odev-izin-146.md) iki kademede yalnız bellekte doğrulandı. 146 açık, 147 beklemede.
+[İzin provası](izin-provasi-146.md) · 17 etkin izin farkı yalnız bellekte giderildi. 2.780 kontrol eşleşti. Dört geçiş ve iki geri dönüş 5.677 satırı korudu. [42501 düzeltmesi](odev-izin-146.md) iki kademede yalnız bellekte doğrulandı. [Onay ve yönetim](odev-yonetimi-146.md) için özgün işlevlerde 42501 sürüyor. 146 açık, 147 beklemede.
 
 [İlk yedek raporu](yedek-146.md) 10.41.35 Türkiye saati anını kapsar. 51 tablo, 5.677 satır ve mevcut tek PDF doğrulandı. İlk ölçümde 17 fark vardı. 10 aktarım belirsiz. Yeni ZIP ve anahtarın ayrı harici kopyaları henüz teyit edilmedi. 146 açık. 147 başlatılmadı.
 

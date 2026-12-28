@@ -18,4 +18,4 @@ Her çalışmada önce aynı 42501 hatası aranır. teacher_assignment_create ve
 
 Haftalık sayfalar, sınav analizi, kesinti denemeleri, iki geri dönüş ve yeniden uygulama geçti. Her prova sonunda 51 tablonun 5.677 kaydı ve 2.780 etkin izin kontrolü eşleşti. 202 başlangıç işlevine dönüldü. PDF ve üç şifreli dosyanın bütünlüğü korundu. LIMITED sonucu geçmiş aktarım kaynaklarının eksikliğini gösteriyor.
 
-146 açık. Sırada aynı genel yordamı kullanan öğretmen onay ve yönetim yollarının yalıtılmış incelemesi var. 115, 10 belirsiz aktarım, yeni paket ve anahtarın ayrı harici teyidi, yayın sorumluları ve onay bekleniyor. 147 başlatılmadı.
+146 açık. [Onay ve yönetim incelemesi](odev-yonetimi-146.md) tamamlandı. Kalıcı geçiş yok. 115, 10 belirsiz aktarım, yeni paket ve anahtarın ayrı harici teyidi, yayın sorumluları ve onay bekleniyor. 147 başlatılmadı.

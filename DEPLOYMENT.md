@@ -7,6 +7,10 @@
 
 İki Vercel projesi aynı depoyu kullanır. Proje adı, dal, tam commit kimliği, dağıtım hedefi ve Supabase projesini birlikte kontrol et. Gizli değerleri yazdırma.
 
+## 28 Aralık 2026 · [146 · Ödev yönetimi](docs/odev-yonetimi-146.md)
+
+Özgün yönetim işlevlerinde 42501 yeniden üretildi. Dar yetkili deneme kalıcı geçiş içermiyor. 115 ve 146 açık, 147 beklemede.
+
 ## 28 Aralık 2026 · [146 · Ödev yetkisi](docs/odev-izin-146.md)
 
 42501 için yalıtılmış kanıt var. Kalıcı geçiş hazırlanmadı. Onay ve yönetim çağrıları, 115 ve 146 koşulları açık. Yayın beklemede.
