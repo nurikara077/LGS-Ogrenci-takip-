@@ -787,6 +787,10 @@ Bu talimat [LGS-Ogrenci-takip-](https://github.com/nurikara077/LGS-Ogrenci-takip
 
 - 39 · [146 · Basınç Test 37](docs/fen-brans-146.md) · Ana branş kontrolü korundu. Ödev ve paket ekranları uyumsuz test seçimini önceden engelliyor. Atamalar ve veritabanı değişmedi. 106 test, TypeScript, iki kademede yerel Chrome, eşleşen branşla yalıtılmış SQL ve derleme geçti. Sırada staging dağıtım kontrolü var.
 
+- 40 · [146 · Branş kontrolü](docs/fen-brans-146.md) · Sabit test adresinde 3c0fb98 READY doğrulandı. Gerçek öğretmen oturumunda 8A ve 9-A için ödev ve paket kontrolleri geçti. Ödev kaydedilmedi. Dokuz tablo özeti önceki ölçümle aynı. 146 açık. Sırada kalan yayın koşullarının değerlendirilmesi var.
+
+- 41 · 146 · İlk kutu etkileşiminde iki test seçimsiz göründü. Test 2 ile iki doğrudan tekrarda yalnız 11 soru değişti. Form kaydedilmeden kapandı. 146 açık.
+
 ## İş sırası
 
 [TASKS.md](TASKS.md#plan-112) içindeki altı aşamayı listelenen sırayla izle. 092 ve 109 eski numaralarıyla birer kez sayılır. Ertelenen işi kendiliğinden başlatma. Karşılanmayan bağımlılıkları ilgili satıra yaz. Plan onayı canlı erişimi, SQL uygulaması, silme veya yayın yetkisi vermez.

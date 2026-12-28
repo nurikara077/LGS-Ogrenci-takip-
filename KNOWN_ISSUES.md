@@ -4,7 +4,7 @@ Son belge incelemesi 28 Aralık 2026. Aşağıdaki durumlar [112 planına](TASKS
 
 ## Öncelikli takip
 
-- [146 · İlk tarayıcı turu](docs/tarayici-durum-146.md) · [146 · Basınç Test 37](docs/fen-brans-146.md) · 42501 ana branş uyuşmazlığı doğrulandı. Test seçimi önceden engelleniyor. [146 · Bireysel atama ve kitap seçimi](docs/kitap-secimi-146.md) · 20261228153300 yalnız lgs-takip-staging üzerinde uygulandı. İki kademede hedef, yayınevi ve ödev geçmişi eşleşti. Dokuz tablonun kayıt özetleri korundu.
+- [146 · İlk tarayıcı turu](docs/tarayici-durum-146.md) · [146 · Basınç Test 37](docs/fen-brans-146.md) · 42501 ana branş uyuşmazlığı doğrulandı. Test seçimi önceden engelleniyor. İki kademede öğretmen oturumuyla doğrulandı. [146 · Bireysel atama ve kitap seçimi](docs/kitap-secimi-146.md) · 20261228153300 yalnız lgs-takip-staging üzerinde uygulandı. İki kademede hedef, yayınevi ve ödev geçmişi eşleşti. Dokuz tablonun kayıt özetleri korundu.
 
 - [146 · İşlem kimliği kontrolü](docs/kimlik-146.md) · 146 arşiviyle gerçek kimlik kontrolü ve 114 ile tarihsel karşılaştırma bekleniyor. Sentetik eşleşme istisna kanıtı değildir.
 

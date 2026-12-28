@@ -2,6 +2,10 @@
 
 Yeni kayıtları en üste ekle. Tarihi, görev numarasını, ortamı, kullanıcıya etkisini, doğrulamayı ve varsa bilinen commit bağlantısını yaz. Dağıtımı ayrıca doğruladıysan yayın durumunu kaydet.
 
+## 28 Aralık 2026 · [146 · Branş kontrolü](docs/fen-brans-146.md)
+
+Test adresi 3c0fb98 READY. Gerçek öğretmen oturumunda 8A ve 9-A için ödev ve paket kontrolleri geçti. Ödev kaydedilmedi. Dokuz tablo özeti önceki ölçümle aynı. Canlıya erişilmedi. 146 açık, 147 bekliyor.
+
 ## 28 Aralık 2026 · [146 · Basınç Test 37](docs/fen-brans-146.md)
 
 Ana branş kontrolü korundu. Ödev ve paket ekranları uyumsuz test seçimini önceden engelliyor. Atamalar ve veritabanı değişmedi. 146 açık, 147 bekliyor.
