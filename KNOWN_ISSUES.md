@@ -4,6 +4,8 @@ Son belge incelemesi 28 Aralık 2026. Aşağıdaki durumlar [112 planına](TASKS
 
 ## Öncelikli takip
 
+- [146 · İlk tarayıcı turu](docs/tarayici-durum-146.md) · Fen kaydetme hatası açıklanmadı. Bireysel öğrenci kapsamı netleştirilecek. Kitap listesinde yayınevi ve geçmiş ödev durumu ayrışmıyor.
+
 - [146 · İşlem kimliği kontrolü](docs/kimlik-146.md) · 146 arşiviyle gerçek kimlik kontrolü ve 114 ile tarihsel karşılaştırma bekleniyor. Sentetik eşleşme istisna kanıtı değildir.
 
 - [146 · İstisna değerlendirmesi](docs/istisna-146.md) · On kaydın aynı kimliklerle eşleştiği doğrulanmadı. Yalnız sayıya dayalı istisna uygulanmaz. Risk kabulü tam teknik kabul veya yayın izni sağlamaz.

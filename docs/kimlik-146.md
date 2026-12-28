@@ -4,6 +4,10 @@
 
 **Gerçek kapsam doğrulanamadı.** Çalışma alanında ve erişilebilir kayıtlı dosyalarda 146 ve 114 yedekleri ile şifreli envanterleri bulunamadı. Kullanıcının iki harici kopya teyidi geçerli. Gerçek kimlikler okunmadı. Canlıya, uzak veritabanına ve Storage’a erişilmedi.
 
+## Sonraki yerel kontrol
+
+153a350 sonrasında bu bilgisayarda 114 ve 146 paketleri bulundu. İki backup.t360 ve iki inventory.t360 SHA-256 özeti ilgili raporlarla eşleşti. İçerikler bu kontrolde açılmadı. Bu bulgu MATCH sonucu değildir.
+
 ## Kapsam kuralı
 
 [İstisna taslağı](istisna-146.md) için aday küme yalnız doğrulanmış 146 paketinden türetilir. [Araç](../database/recovery/scope-146.cjs) güvenilir depo kopyasındaki [146](yedek-146.md) ve isteğe bağlı [114](yedek-114.md) raporlarından beklenen arşiv ve envanter özetlerini okur. Dosya özetleri, şifreli içerik ve yan envanter doğrulanmadan sonuç üretmez.

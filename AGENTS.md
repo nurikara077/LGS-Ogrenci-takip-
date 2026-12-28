@@ -761,6 +761,12 @@ Bu talimat [LGS-Ogrenci-takip-](https://github.com/nurikara077/LGS-Ogrenci-takip
 - 25 · 146 · 09500b2 üzerinde yalıtılmış kopyalar arandı. Gerçek paketler bulunamadı. Canlıya bağlanılmadı.
 - 26 · [146 · İşlem kimliği kontrolü](docs/kimlik-146.md) · Çevrimdışı karşılaştırma aracı hazır. 46/46 sentetik test ve dört komut denemesi geçti. Gerçek paketler erişilebilir değildi. On kimliğin kapsamı doğrulanmadı. 115 ve 146 açık, 147 bekliyor. Sırada yetkili yalıtılmış ortamda rapordaki denetim var.
 
+- 27 · İlk tarayıcı turu · Tarayıcı kabulü için b6579fe sabit test adresinde READY. Testte iki kademede etkin öğretmen atamaları, kaynak bağlantıları ve yayımlı testler var. Sırada gerçek test oturumu ve yalnız prova ödevleri var.
+
+- 28 · b6579fe test sitesinde iki kademede seçili test öğrencisine Matematik Test 1 oluşturuldu ve açıklama güncellendi. İlk Fen kaydı hata verdi, yeni satır oluşmadı. Her kademede Test 1 kilitli, Test 2 ayrı ve başlamamış. Sırada iki prova silme kontrolü ve öğrenci teslimi var.
+
+- 29 · [146 · İlk tarayıcı turu](docs/tarayici-durum-146.md) · Yalnız iki Test 2 silindi. İki Test 1 teslim bekliyor. Sonraki ayrı provanın 6/6 sonucuyla karıştırma. 114 ve 146 yerel arşiv ve envanter özetleri 4/4 eşleşti. Sırada çevrimdışı kimlik kontrolü var.
+
 ## İş sırası
 
 [TASKS.md](TASKS.md#plan-112) içindeki altı aşamayı listelenen sırayla izle. 092 ve 109 eski numaralarıyla birer kez sayılır. Ertelenen işi kendiliğinden başlatma. Karşılanmayan bağımlılıkları ilgili satıra yaz. Plan onayı canlı erişimi, SQL uygulaması, silme veya yayın yetkisi vermez.

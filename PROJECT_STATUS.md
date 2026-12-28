@@ -1,5 +1,9 @@
 # Tarhan360 – Proje durumu
 
+## 28 Aralık 2026 · [146 · İlk tarayıcı turu](docs/tarayici-durum-146.md) ve güncel durum
+
+İki Test 1 teslim bekliyor. Onaylanan iki Test 2 silindi. [Ayrı prova](docs/staging-odev-146.md) 6/6 geçti. Yerel 114 ve 146 arşiv ve envanter özetleri 4/4 eşleşti. Gerçek işlem kimlikleri karşılaştırılmadı. 115 ve 146 açık. 147 bekliyor.
+
 ## 28 Aralık 2026 · [146 · İşlem kimliği kontrolü](docs/kimlik-146.md)
 
 Çevrimdışı karşılaştırma aracı hazır. 46/46 sentetik test ve dört komut denemesi geçti. Gerçek paketler erişilebilir değildi. On kimliğin kapsamı doğrulanmadı. 115 ve 146 açık, 147 bekliyor.
