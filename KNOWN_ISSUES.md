@@ -6,7 +6,7 @@ Son belge incelemesi 28 Aralık 2026. Aşağıdaki durumlar [112 planına](TASKS
 
 - [146 · İlk tarayıcı turu](docs/tarayici-durum-146.md) · [146 · Basınç Test 37](docs/fen-brans-146.md) · 42501 ana branş uyuşmazlığı doğrulandı. Test seçimi önceden engelleniyor. İki kademede öğretmen oturumuyla doğrulandı. [146 · Bireysel atama ve kitap seçimi](docs/kitap-secimi-146.md) · 20261228153300 yalnız lgs-takip-staging üzerinde uygulandı. İki kademede hedef, yayınevi ve ödev geçmişi eşleşti. Dokuz tablonun kayıt özetleri korundu.
 
-- [146 · İşlem kimliği kontrolü](docs/kimlik-146.md) · 114 ve 146 paketlerinde 10/10 kimlik ve üç sınav tablosu eşleşti. Kaynak türleri hâlâ belirsiz, sonuç LIMITED. 20261228153300 önkoşulu 146 yedeğinde sağlanmıyor.
+- [146 · İşlem kimliği kontrolü](docs/kimlik-146.md) · 114 ve 146 paketlerinde 10/10 kimlik ve üç sınav tablosu eşleşti. Kaynak türleri hâlâ belirsiz, sonuç LIMITED. [146 · Katalog geçişi](docs/katalog-gecis-146.md) · 146 kopyasına özel 20261228163900 iki turda ileri ve geri geçti. 51 tablo, 5.677 satır ve izinler korundu. 20261228153300 ile birlikte çalıştırma. Tam sıra provası bekliyor.
 
 - [146 · İstisna değerlendirmesi](docs/istisna-146.md) · Aynı on kayıt iki yedekte doğrulandı. Özgün dosya türleri doğrulanmadı. Yalnız sayıya dayalı istisna uygulanmaz. Risk kabulü tam teknik kabul veya yayın izni sağlamaz.
 

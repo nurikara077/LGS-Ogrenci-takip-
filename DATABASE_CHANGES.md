@@ -2,6 +2,10 @@
 
 Test ve canlı Supabase projelerini ayrı izle. Her kayıt için tarih, ortam, geçiş adı, ilgili dosya, uygulama sonucu, veri kontrolü ve geri dönüş koşullarını yaz. Hazırlanmış SQL ile uygulanmış işlemi ayır. Gizli değerleri ve satır içeriklerini kaydetme.
 
+## 28 Aralık 2026 · [146 · Katalog geçişi](docs/katalog-gecis-146.md)
+
+146 kopyasına özel 20261228163900 iki turda ileri ve geri geçti. 51 tablo, 5.677 satır ve izinler korundu. 20261228153300 ile birlikte çalıştırma. Uzak uygulama yok. Tam sıra provası ve 115 kaynak kanıtı açık. 147 bekliyor.
+
 ## 28 Aralık 2026 · [146 · Yayın değerlendirmesi](docs/yayin-hazirligi-146.md)
 
 114 ve 146 paketlerinde 10/10 kimlik ve üç sınav tablosu eşleşti. Kaynak türleri hâlâ belirsiz, sonuç LIMITED. 20261228153300 önkoşulu 146 yedeğinde sağlanmıyor. 115 ve 146 açık. 147 başlatılmayacak. Sadece yerel kanıt ve staging incelendi. SQL uygulanmadı.
