@@ -7,6 +7,10 @@
 
 İki Vercel projesi aynı depoyu kullanır. Proje adı, dal, tam commit kimliği, dağıtım hedefi ve Supabase projesini birlikte kontrol et. Gizli değerleri yazdırma.
 
+## 28 Aralık 2026 · [146 · Yerel 114 kontrolü](docs/yayin-hazirligi-146.md)
+
+Sabit test adresi ead67e3 READY. 114 yedeğinin güncelliği ve standart geri yükleme kabulü açık. Yalnız belge değişikliği. Canlıya erişilmedi.
+
 ## 27 Aralık 2026 · [146 · Yayın hazırlığı](docs/yayin-hazirligi-146.md) · Üçüncü kontrol
 
 Gerçek arşiv ve bağımsız envanter olmadan güncellik doğrulanamadı. 146 açık. Yalıtılmış testler geçti. Canlıya erişilmedi ve 147 başlatılmadı.

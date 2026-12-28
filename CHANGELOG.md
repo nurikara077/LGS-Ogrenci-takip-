@@ -2,6 +2,10 @@
 
 Yeni kayıtları en üste ekle. Tarihi, görev numarasını, ortamı, kullanıcıya etkisini, doğrulamayı ve varsa bilinen commit bağlantısını yaz. Dağıtımı ayrıca doğruladıysan yayın durumunu kaydet.
 
+## 28 Aralık 2026 · [146 · Yerel 114 kontrolü](docs/yayin-hazirligi-146.md)
+
+Arşiv, envanter, anahtar ve PDF bellekte doğrulandı. 10 belirsiz aktarım için yerel günlükler ve makbuzlar yeniden tarandı. Uygulama değişmedi.
+
 ## 27 Aralık 2026 · [146 · Yayın hazırlığı](docs/yayin-hazirligi-146.md) · Üçüncü kontrol
 
 İki kurtarma testi eklendi. Şifreli sentetik paket standart komutla yüklendi. Kaynak türü eksikse işlem durdu. 27/27 geçti. Uygulama ve kurtarma aracı değişmedi.

@@ -1,5 +1,14 @@
 # 146 · Yayın öncesi yedek ve geri dönüş kontrolü
 
+## 28 Aralık 2026 · Yerel 114 paketi bulundu
+
+[Staging ead67e3](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/ead67e3459e74a8671d2bb8ce2e9f9da24e9b994) · **146 açık.** Kullanıcı yalnız yerel kanıtlarla ilerlenmesini istedi. 114 yedeği ve anahtarı için ayrı harici ortamlarda doğrulama yapıldığını teyit etti. Harici kopyalar bu oturumda doğrudan okunmadı. Önceki oturumun erişim sınırı bu bilgisayarda geçerli değil.
+
+- [114](yedek-114.md) arşivi ve şifreli envanteri için iki SHA-256 değeri eşleşti. Anahtar her iki dosyayı bellekte açtı. Envanter içerikleri ve manifest zamanı uyumlu. 51 tablo, 5.675 satır, 14 aktarım, 230 aktarım satırı ve 230 sonuç sayıldı. Tek PDF’nin yolu, 91.316 bayt boyutu, SHA-256 ve ETag değerleri doğrulandı. Açık veri diske yazılmadı.
+- 14 başlığın kaynak türü boş. Üç ayrı aktarımda Excel düzeltme etiketi, birinde arşivdeki PDF ile yol eşleşmesi var. [123](aktarim-kaniti-123.md) ile uyumlu. Kalan 10 kimliğe ait 167 aktarım satırı ve 167 sonuç ile bu kimlikleri içeren iki denetim kaydında açık Excel, XLSX veya PDF işareti bulunmadı. Dokuz yönetim yazma makbuzunda eşleşen kimlik yok. YKS makbuz tablosu boş. Bu bulgular eksik dosya veya Excel türü varsayımını desteklemek için yeterli değil.
+- [Kurtarma aracının](../database/recovery/restore.cjs) checkFiles ön kontrolü özgün envanterle UNKNOWN_KIND sonucunu verdi. Türler değiştirilmedi. Veritabanı geri yüklemesi başlatılmadı. [115](yedek-115.md) için önceki ayrı prova kanıtı geçerli. Standart kurtarmanın tamamlanması için aynı veri anına ait, aktarım kimlikleriyle eşleştirilebilen bağımsız yükleme kayıtları gerekiyor.
+- Paket 26 Aralık 2026 saat 21.08.41 Türkiye saati anına ait. O andan sonraki değişiklikler doğrulanmadı. 145 ertelenmiş durumda. Hedef kopyada dönüş, sorumlu teyidi ve yayın öncesi güncellik açık. 147 başlatılmadı. Canlıya, main dalına ve uzak veritabanlarına erişilmedi.
+
 ## 27 Aralık 2026 · Üçüncü kontrol
 
 **146 açık, yayın kararı verilmedi.** [488e06f](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/488e06f147905db7ac354c0ae4ce4af213db34e1) tabanında standart kurtarma komutu sentetik bir şifreli paketle sınandı. Son belgelenen gerçek yedek [114](yedek-114.md), 26 Aralık 2026 saat 21.08.41 Türkiye saati. Arşiv ve bağımsız envanter erişilebilir çalışma alanında veya kayıtlı dosyalarda bulunmadı. Yeni bir yedeğin varlığı, önceki paketin güncelliği ve uzak dosyaların eksiksizliği bu turda doğrulanamadı. Canlı sisteme bağlanılmadı.

@@ -679,6 +679,13 @@ Bu talimat [LGS-Ogrenci-takip-](https://github.com/nurikara077/LGS-Ogrenci-takip
 - 2 · 27/27 kurtarma testi geçti. Şifreli sentetik paket standart komutla geri yüklendi. Ayrı yalıtılmış kopyada dönüş ve kilit kontrolleri geçti.
 - 3 · [146 sonuç özeti](docs/kabul-146.md) kaydedildi. Gerçek paket ve aynı kopyada dönüş kanıtı açık. Canlıya erişilmedi. 147 başlatılmadı.
 
+## Adım kaydı · 28 Aralık 2026 · 146 yerel paket kontrolü
+
+- 1 · Staging ead67e3 ve sabit test adresi READY doğrulandı. Bu bilgisayarda 114 paketi bulundu. Arşiv ve envanter özetleri eşleşti.
+- 2 · İki dosya bellekte açıldı. PDF doğrulandı. Standart ön kontrol UNKNOWN_KIND ile durdu. Sırada bağımsız kaynak kanıtı var.
+
+- 3 · [146 · Yerel 114 kontrolü](docs/yayin-hazirligi-146.md) kaydedildi. Harici yedek ve ayrı anahtar kullanıcı teyitli. Yalnız yerel inceleme yapıldı. 10 kaynak belirsiz. 146 açık, 147 bekliyor.
+
 ## İş sırası
 
 [TASKS.md](TASKS.md#plan-112) içindeki altı aşamayı listelenen sırayla izle. 092 ve 109 eski numaralarıyla birer kez sayılır. Ertelenen işi kendiliğinden başlatma. Karşılanmayan bağımlılıkları ilgili satıra yaz. Plan onayı canlı erişimi, SQL uygulaması, silme veya yayın yetkisi vermez.

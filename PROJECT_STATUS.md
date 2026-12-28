@@ -1,5 +1,9 @@
 # Tarhan360 – Proje durumu
 
+## 28 Aralık 2026 · [146 · Yerel 114 kontrolü](docs/yayin-hazirligi-146.md)
+
+114 şifreli paketi bu bilgisayarda doğrulandı. Ayrı harici kopyalar kullanıcı teyitli. 115 ve 146 açık. Bağımsız yükleme kanıtı bekleniyor. 145 ertelendi. 147 başlatılmadı.
+
 ## 27 Aralık 2026 · [146 · Yayın hazırlığı](docs/yayin-hazirligi-146.md) · Üçüncü kontrol
 
 146 açık. 27/27 test ve sentetik geri dönüş geçti. Gerçek yedek bu ortamda bulunamadı. 10 aktarım için yeni kanıt yok. 115 ve hedef kopyası kabulü bekleniyor. 147 başlatılmadı.

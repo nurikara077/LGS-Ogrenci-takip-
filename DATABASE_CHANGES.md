@@ -2,6 +2,10 @@
 
 Test ve canlı Supabase projelerini ayrı izle. Her kayıt için tarih, ortam, geçiş adı, ilgili dosya, uygulama sonucu, veri kontrolü ve geri dönüş koşullarını yaz. Hazırlanmış SQL ile uygulanmış işlemi ayır. Gizli değerleri ve satır içeriklerini kaydetme.
 
+## 28 Aralık 2026 · [146 · Yerel 114 kontrolü](docs/yayin-hazirligi-146.md)
+
+Yerel 114 dosyaları bellekte doğrulandı. Özgün envanterle UNKNOWN_KIND yeniden görüldü. SQL ve geri yükleme çalıştırılmadı. Veri ve yedekler değişmedi.
+
 ## 27 Aralık 2026 · [146 · Yayın hazırlığı](docs/yayin-hazirligi-146.md) · Üçüncü kontrol
 
 Yalnız yalıtılmış deneme ortamlarında altı tablo ve 15 satır geri yüklendi, ayrı bir kopyada dört geçiş geri alındı. Uzak SQL ve gerçek veri değişikliği yok. 10 aktarım sınıflandırılmadı.
