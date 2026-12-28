@@ -2,6 +2,10 @@
 
 Test ve canlı Supabase projelerini ayrı izle. Her kayıt için tarih, ortam, geçiş adı, ilgili dosya, uygulama sonucu, veri kontrolü ve geri dönüş koşullarını yaz. Hazırlanmış SQL ile uygulanmış işlemi ayır. Gizli değerleri ve satır içeriklerini kaydetme.
 
+## 28 Aralık 2026 · [146 · 114 kopyasında geçiş ve geri dönüş](docs/yayin-hazirligi-146.md)
+
+Yalnız bellekte 122, 125, 126 ve 134-A uygulandı. 51 tablonun kayıtları ve mevcut izinler korundu. İşlev sayısı 202 → 206 → 202 oldu. Tekrar ve son dönüş geçti. Uzak SQL ve kalıcı değişiklik yok.
+
 ## 28 Aralık 2026 · [146 · Yalıtılmış geçmiş sınav kurtarması](docs/yayin-hazirligi-146.md)
 
 114 paketi geçici bellek veritabanında doğrulandı. 51 tablo ve 5.675 satır eşleşti. Paket özetleri korunuyor. Uzak veritabanı veya kalıcı veri değişmedi.

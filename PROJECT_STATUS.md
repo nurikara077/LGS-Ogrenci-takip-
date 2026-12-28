@@ -1,5 +1,9 @@
 # Tarhan360 – Proje durumu
 
+## 28 Aralık 2026 · [146 · 114 kopyasında geçiş ve geri dönüş](docs/yayin-hazirligi-146.md)
+
+145’in eksik gerçek kopya provası 146 kapsamında geçti. 34/40 tamamlandı. 115 ve 146 açık. Standart kurtarma, güncellik ve sorumlu teyidi bekleniyor.
+
 ## 28 Aralık 2026 · [146 · Yalıtılmış geçmiş sınav kurtarması](docs/yayin-hazirligi-146.md)
 
 Gerçek 114 paketi bellekte LIMITED sonucu ile geri yüklendi. 10 aktarımın kaynağı belirsiz. 115 ve 146 açık. 145 ertelendi. 147 bekliyor.

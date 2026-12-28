@@ -7,7 +7,7 @@ Her numara bağımsız takip edilir. Tamamlanan işi işaretle, tarih ve kanıt�
 <a id="plan-112"></a>
 ## 26 Aralık 2026 · 40 görevlik yol haritası
 
-Öncelik yukarıdan aşağıya okunur. 115 için bağımsız kaynak envanteri bekleniyor. **146** açık. 33 tamamlandı, 2 açık, 2 ertelendi ve 3 planlandı. 092 ve 109 mevcut numaralarıyla bu plana dahildir. 117, 110 ve 111'in birlikte doğrulanmasıdır.
+Öncelik yukarıdan aşağıya okunur. 115 için bağımsız kaynak envanteri bekleniyor. **146** açık. 34 tamamlandı, 2 açık, 1 ertelendi ve 3 planlandı. 092 ve 109 mevcut numaralarıyla bu plana dahildir. 117, 110 ve 111'in birlikte doğrulanmasıdır.
 
 Her görevde durum, kanıt ve kalan işi aynı satırda güncelle. Tamamlandığında kutuyu işaretle. Açık işte kısmi kanıt vardır. Ertelenen iş yeni kararı bekler. Planlanan iş henüz başlamamıştır. Geçerli eski kanıtı sürümüyle kullan, değişen kapsamı yeniden sına. Her görev için ayrı rapor ver. Bu liste canlı erişim, yazma, silme veya yayın onayı vermez.
 
@@ -63,8 +63,8 @@ Her görevde durum, kanıt ve kalan işi aynı satırda güncelle. Tamamlandığ
 
 - [x] **143** · **Tamamlandı** · 27 Aralık 2026 · [143 · Otomatik test ve derlemeler](docs/testler-143.md) aynı sürümde raporlandı. [143-A · SQL testleri ve geçişler](docs/sql-143-a.md) ile yedi başarısız dosya ve iki geçiş yerelde geçti.
 - [x] **144** · **Tamamlandı** · 27 Aralık 2026 · [144 · İki kademede panel kabulü](docs/paneller-144.md) katman bazında geçti. Altı sentetik akış, on tarayıcı testi ve 31 SQL dosyası. Uzak hesap sınanmadı.
-- [ ] **145** · **Ertelendi** · 27 Aralık 2026 kullanıcı talebiyle atlandı. [Sentetik prova](docs/gecis-145.md) ayrı çalışmada geçti. Gerçek hedef kopyası bekleniyor. · Hedef şemaya uygun geçiş ve geri dönüşü yalıtılmış kopyada prova et. Kayıtları ve izinleri karşılaştır.
-- [ ] **146** · **Açık** · 114 bellek provası LIMITED, 39/39 test geçti. Standart kabul bekliyor. Ayrı envanter yaklaşımı sentetik örnekte doğrulandı. [146 · Yayın hazırlığı](docs/yayin-hazirligi-146.md) · 28 Aralık yerel 114 dosyaları doğrulandı, ayrı harici kopyalar kullanıcı teyitli. 27/27 test, sentetik standart kurtarma ve ayrı geri dönüş geçti. 10 aktarım belirsiz. Güncel yedek, 115, hedef kopyası ve sorumlu teyidi bekleniyor. · Yayın öncesi güncel yedek, geri yükleme kanıtı, geri dönüş koşulları ve sorumluları doğrula.
+- [x] **145** · **Tamamlandı** · 28 Aralık 2026 · [Geçiş ve geri dönüş](docs/gecis-145.md) 146 kapsamında 114 yedeğiyle doğrulandı. Kayıtlar ve izinler korundu.
+- [ ] **146** · **Açık** · [146 · 114 kopyasında geçiş ve geri dönüş](docs/yayin-hazirligi-146.md) geçti. 114 LIMITED, ayrı harici kopyalar kullanıcı teyitli. 10 tür belirsiz. 115 standart kurtarma, yayın öncesi güncellik ve sorumlu teyidi bekleniyor.
 - [ ] **147** · **Planlandı** · 146 açıkken başlatma. · Yalnız kabul kontrolleri ve açık yayın onayı sonrası [yayın prosedürü](DEPLOYMENT.md) ile gerekli geçişleri ve staging–main eşitlemesini yap.
 - [ ] **148** · **Planlandı** · İzinli yayın sonrası üç paneli, dağıtımı, veri bütünlüğünü ve yüklenen dosyaları doğrula.
 - [ ] **149** · **Planlandı** · Son sürümleri, açık riskleri, ertelenen kararları ve kanıtları proje hafızasına işle. Kapanış raporu ver.

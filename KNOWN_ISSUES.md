@@ -10,9 +10,7 @@ Son belge incelemesi 28 Aralık 2026. Aşağıdaki durumlar [112 planına](TASKS
 
 - [146 · Yerel 114 kontrolü](docs/yayin-hazirligi-146.md) · Yerel dosyalara erişim sağlandı. Harici kopyalar kullanıcı teyitli. On aktarımın belirsizliği standart kurtarmayı engelliyor.
 
-- [146 · Yayın hazırlığı](docs/yayin-hazirligi-146.md) açık. 114 güncelliği, 10 aktarımın türü, standart kurtarma ve hedef geri dönüşü açık. 27 test ve sentetik tekrar geçti. Gerçek paketin standart geri yüklemesi ile aynı kopyada dönüş kanıtı yok. Sorumlular teyitsiz. 147 bekliyor.
-
-- [145 · Geçiş ve geri dönüş](docs/gecis-145.md) · Sentetik prova geçti. Gerçek hedefin yalıtılmış kopyası bu çalışma alanında bulunmadı. 145 ertelendi.
+- [146 · 114 kopyasında geçiş ve geri dönüş](docs/yayin-hazirligi-146.md) · 145 için beklenen kopya provası geçti. 114 sonrası güncellik, 115 tam kabulü ve yayın sorumluları açık. 147 bekliyor.
 
 - [144 · İki kademede panel kabulü](docs/paneller-144.md) · Altı akışta kritik hata görülmedi. 138 çoklu profil bildirim yetkisi ile 111 geçmiş farkı açık. Sentetik oturumlar uzak API kabulü sağlamaz.
 

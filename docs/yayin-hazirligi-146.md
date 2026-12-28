@@ -1,5 +1,31 @@
 # 146 · Yayın öncesi yedek ve geri dönüş kontrolü
 
+## 28 Aralık 2026 · 114 kopyasında geçiş ve geri dönüş geçti
+
+**146 açık.** [Staging e99de60](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/e99de605ebfc37ca85f78a8c96297a47aca71350) test adresinde READY. [114](yedek-114.md) arşivinin 26 Aralık 2026 21.08.41 Türkiye saati anına ait geri yüklenmiş kopyasıyla [145](gecis-145.md) kapsamı doğrulandı. Canlıya, main dalına ve uzak veritabanlarına erişilmedi.
+
+### Prova ve karşılaştırma
+
+İki bağımsız bellek oturumunda aynı sonuç alındı. Her oturumda [sınırlı kurtarma](../database/recovery/restore.cjs) tamamlandıktan sonra bağlantı kapatılmadan, aynı PGlite örneğinde [145 kontrolünün](../database/release/check-145.mjs) yerel uyarlaması çalıştı. Sentetik modelin başlangıç ALTER ve INSERT adımları kullanılmadı. İkinci turda her SQL dosyasından sonra ayrı kontrol yapıldı. Arşiv ve şifreli envanterin SHA-256 değerleri her turun öncesinde ve sonrasında 114 kaydıyla eşleşti.
+
+Başlangıçta dört sürüm numarası kopyanın geçiş geçmişinde yoktu. Dört yeni haftalık işlev mevcut değildi. Değişmesi beklenen üç işlevin başlangıç tanımları aynı oturumdan alındı. Geçişler tek işlemde dosya sırasıyla uygulandı. 20261226224500 taslağı dışarıda bırakıldı. Geçiş geçmişine kayıt eklenmedi.
+
+| Adım | İşlev farkı | Kayıtlar ve mevcut yetkiler |
+| --- | --- | --- |
+| 122 · 20261226193000 | İki public ve iki education_private haftalık okuma işlevi eklendi | Eşleşti |
+| 125 · 20261227094000 | teacher_exam_preview ve student_portal_snapshot LGS puanı için değişti | Eşleşti |
+| 126 · 20261227100500 | Aynı iki işlev YKS puanları için değişti | Eşleşti |
+| 134-A · 20261227103317 | teacher_resource_preview değişti | Eşleşti |
+
+- 48 uygulama tablosu ile Storage ve geçiş geçmişine ait üç tablonun her birinde satır sayısı ve tüm satırların sıralanmış JSONB içeriğinden alınan SHA-256 eşleşti. 51 tabloda 5.675 satır korundu. 230 aktarım satırı ve 230 öğrenci sonucu kapsamda.
+- Geri yüklenen şemalarda sahiplik, tablo, görünüm, mevcut dizi ve sütun izinleri, satır güvenliği bayrakları ve politikalar karşılaştırıldı. İkinci turda rol nitelikleri, üyelikler ve varsayılan izinler de eşleşti. 202 mevcut işlevin sahibi, izinleri, güvenlik modu ve yapılandırması korundu. 206 işlevli durumda yalnızca beklenen üç eski tanım değişti. Dört yeni işlevde service_role çalıştırabiliyor. anon, authenticated ve lgs_education_runtime çalıştıramıyor. Genel sarmalayıcılar çağıranın, özel işlevler sahibinin yetkisiyle çalışıyor.
+- İkinci geçişten sonra kasıtlı hata ve dört geçişten sonra işlem iptali başlangıcı korudu. Başarılı geçiş üzerinde week-pages, weekly-pages, exam-analytics ve resource-scope kontrolleri geçti. Test kayıtları geri alındı.
+- Geri dönüşte yeni dört işlev dıştan içe kaldırılıp üç tanım başlangıçtan geri kondu. Kasıtlı hatayla kesilen dönüş 206 işlevli durumu korudu. Başarılı dönüşte 202 işlev ve izinler başlangıçla eşleşti. Yeniden uygulama ilk geçişle, son geri dönüş başlangıçla eşleşti. Oturumlar kapatıldı.
+
+### Kabul sınırı
+
+Karşılaştırma geri yüklenen kopyanın kendi başlangıç durumuna göredir. Güncel canlı şema, hizmet düzeyi yetkiler, eşzamanlı canlı trafik veya sonradan eklenen kayıtlar için sonuç çıkarılamaz. Tek PDF (91.316 bayt) doğrulandı. Kaynak türleri değişmedi. 10 aktarım belirsiz olduğu için kurtarma sonucu LIMITED (2) kaldı. [115](yedek-115.md) standart kurtarma, yedek güncelliği ve yayın sorumlularının teyidi açık. 147 başlatılmadı.
+
 ## 28 Aralık 2026 · Yalıtılmış geçmiş sınav kurtarması
 
 **Alternatif mod doğrulandı. 146 açık, 147 bekliyor.** [61f7809](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/61f78097e0bcdc7e4e138a25b5219f075951d9ee) tabanındaki [kurtarma aracına](../database/recovery/restore.cjs) ayrı bir seçenek eklendi. Standart kontrol ve önceki paket içeriği korundu. Uygulama veya uzak SQL değişmedi.

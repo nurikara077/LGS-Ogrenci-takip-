@@ -1,5 +1,11 @@
 # 145 · Hedef şema için geçiş ve geri dönüş provası
 
+## 28 Aralık 2026 · 114 kopyası kabulü tamamlandı
+
+[146 · 114 kopyasında geçiş ve geri dönüş](yayin-hazirligi-146.md) kapsamında ertelenen prova aynı bellek veritabanında gerçekleştirildi. 51 tablo, 5.675 satır ve izinler korundu. İki turda da son geri dönüş başlangıçla eşleşti. Bu kabul 114 veri anı ile sınırlı. 115 ve 146 açık.
+
+## Önceki sentetik prova
+
 27 Aralık 2026 · [Staging 1f35143](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/1f35143dee548eb5210f7e5aa4c6528a92231802) · **Kısmi kabul**
 
 Dört geçiş yalıtılmış sentetik kopyada geçti. [114 yedeği](yedek-114.md) ve bağımsız envanter bu ortamda bulunmadı. Gerçek hedefin geri yüklenmiş kopyası üzerinde doğrulama açık. Canlıya, uzak Supabase'e ve Vercel'e erişilmedi. Bu çalışma yayın izni vermez.
@@ -23,6 +29,6 @@ Dört geçiş yalıtılmış sentetik kopyada geçti. [114 yedeği](yedek-114.md
 - İkinci geçişten sonra kasıtlı hata ve dört geçişten sonra işlem iptali başlangıç durumunu korudu. Kalıcı yerel uygulamadan sonra week-pages, weekly-pages, exam-analytics ve resource-scope geçti. Sınav örneğine zorunlu kaynak özeti ve iki bireysel görünümde AYT SAY puanı kontrolü eklendi.
 - Geri dönüşte yalnız yeni haftalık işlevler dıştan içe kaldırıldı, üç işlevin başlangıç tanımı aynı oturumdan geri yüklendi. Geri dönüşün sonundaki kasıtlı hata güncellenmiş durumu korudu. Başarılı geri dönüş başlangıçla, yeniden uygulama ilk geçişle eşleşti.
 
-## Açık kabul
+## 27 Aralık’ta açık kalan kabul koşulu
 
 [115](yedek-115.md) kapsamındaki gerçek yedekte 48 uygulama tablosu ve 202 işlev var. Sentetik prova tüm veri dağılımını, bağımlılıkları veya hedef izinlerini kanıtlamaz. Yetkili yalıtılmış ortamda yedek ve envanter doğrulanıp geri yüklenmeli. Yeniden boş model kurmadan, o kopyanın başlangıç tanımları ve izinleriyle dört geçişin gerekliliği kontrol edilmeli. Beklenmeyen tanım, izin veya kayıt farkında durulmalı. Geçiş ve geri dönüş o kopyada ayrıca karşılaştırılmadan 145 kapatılmamalı.
