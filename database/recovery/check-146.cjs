@@ -171,6 +171,43 @@ test('146 preserves ten unresolved imports together without establishing source 
       put(file,JSON.stringify(list));
       return run('--inventory',file);
     };
+    await t.test('pinned scope verifies identity independently of counts, without editing files',()=>{
+      const {readScope,compare}=require('./scope-146.cjs');
+      const digest=bytes=>require('node:crypto').createHash('sha256').update(bytes).digest('hex');
+      const hashes=[digest(backup),digest(side)];
+      const read=()=>readScope(dir,path.join(dir,'key'),hashes);
+      const original=read();
+      const known=imports.slice(4).map(r=>[r.organization_id,r.education_level,r.id]);
+      assert.deepEqual(new Set(original.scope.map(r=>JSON.stringify(r))),new Set(known.map(r=>JSON.stringify(r))));
+      const shuffled=read();
+      shuffled.scope.reverse();
+      compare(original,shuffled);
+      for(const field of [0,1,2]) {
+        const drift=structuredClone(original);
+        drift.scope[0][field]='changed';
+        assert.throws(()=>compare(original,drift),/CHECK_FAILED/);
+      }
+      const changed=structuredClone(original);
+      changed.rows[2][0].score='999';
+      assert.throws(()=>compare(original,changed),/CHECK_FAILED/);
+      const second=path.join(dir,'second');
+      fs.mkdirSync(second);
+      const other=structuredClone(doc);
+      const history=other['public.exam_result_import_rows'].rows;
+      history.find(r=>r.import_id===legacy.imports[3].id && r.manual_correction).manual_correction=null;
+      history.find(r=>r.import_id===legacy.imports[4].id).manual_correction={source:'EXCEL'};
+      const replacement=encrypt({...records,data:JSON.stringify(other)});
+      put('second/backup.t360',replacement);
+      put('second/inventory.t360',side);
+      const readSecond=pins=>readScope(second,path.join(dir,'key'),pins);
+      assert.throws(()=>readSecond(hashes),/CHECK_FAILED/);
+      const otherScope=readSecond([digest(replacement),hashes[1]]);
+      assert.equal(otherScope.scope.length,10);
+      assert.throws(()=>compare(original,otherScope),/CHECK_FAILED/);
+      const mismatch=encrypt({inventory});
+      fs.writeFileSync(path.join(second,'inventory.t360'),mismatch);
+      assert.throws(()=>readSecond([digest(replacement),digest(mismatch)]),/CHECK_FAILED/);
+    });
     await t.test('isolated mode checks all 706 rows but returns only LIMITED',()=>{
       const r=run('--legacy-isolated','.');
       assert.equal(r.status,2,r.stderr);

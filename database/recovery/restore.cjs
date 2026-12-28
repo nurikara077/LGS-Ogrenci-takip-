@@ -68,7 +68,14 @@ function checkFiles(doc,storage,inventory) {
   return validateFiles(doc,storage,inventory,false);
 }
 
-function validateFiles(doc,storage,inventory,legacy) {
+// Expose only validated, unresolved rows to the offline comparison. No CLI export.
+function unresolvedScope(doc,storage,inventory) {
+  const scope=[];
+  const summary=validateFiles(doc,storage,inventory,true,scope);
+  return {summary,scope};
+}
+
+function validateFiles(doc,storage,inventory,legacy,scope) {
   const strict=inventory!==undefined;
   if(legacy) requireMatch(strict,'INVENTORY_REQUIRED');
   if(strict) requireMatch(inventory?.version===1,'INVENTORY_VERSION');
@@ -108,7 +115,10 @@ function validateFiles(doc,storage,inventory,legacy) {
         unlabelled++;
         if(files.has(row.pdf_path)) linked++;
         else if(corrections.has(row.id)) excelHints++;
-        else uncertain++;
+        else {
+          uncertain++;
+          scope?.push([row.organization_id,row.education_level,row.id]);
+        }
         continue;
       }
       if(kind==='PDF') requireMatch(text(entry.sha) && entry.sha===sources.get(row.pdf_path)?.sha256,'PDF_SOURCE');
@@ -302,7 +312,7 @@ async function main() {
     console.log('PASS plaintext export');
   }
 }
-module.exports={checkFiles,exportFiles};
+module.exports={checkFiles,exportFiles,unresolvedScope};
 if(require.main===module) main().catch(error=>{
   console.error(error instanceof RecoveryError ? 'Recovery failed: '+error.message :
     'Recovery failed. Check the key, package, inventory, runtime and output folder.');
