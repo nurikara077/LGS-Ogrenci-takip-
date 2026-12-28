@@ -4,7 +4,7 @@ Son belge incelemesi 28 Aralık 2026. Aşağıdaki durumlar [112 planına](TASKS
 
 ## Öncelikli takip
 
-- [146 · İlk tarayıcı turu](docs/tarayici-durum-146.md) · Fen kaydetme hatası açıklanmadı. [146 · Bireysel atama ve kitap seçimi](docs/kitap-secimi-146.md) · Yalıtılmış doğrulama geçti. Test veritabanına uygulama onay bekliyor.
+- [146 · İlk tarayıcı turu](docs/tarayici-durum-146.md) · Fen kaydetme hatası açıklanmadı. [146 · Bireysel atama ve kitap seçimi](docs/kitap-secimi-146.md) · 20261228153300 yalnız lgs-takip-staging üzerinde uygulandı. İki kademede hedef, yayınevi ve ödev geçmişi eşleşti. Dokuz tablonun kayıt özetleri korundu.
 
 - [146 · İşlem kimliği kontrolü](docs/kimlik-146.md) · 146 arşiviyle gerçek kimlik kontrolü ve 114 ile tarihsel karşılaştırma bekleniyor. Sentetik eşleşme istisna kanıtı değildir.
 

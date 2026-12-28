@@ -4,7 +4,7 @@ Test ve canlı Supabase projelerini ayrı izle. Her kayıt için tarih, ortam, g
 
 ## 28 Aralık 2026 · [146 · Bireysel atama ve kitap seçimi](docs/kitap-secimi-146.md)
 
-20261228153300 yalnız seçenek okuma işlevini değiştirir. Geri dönüş dosyası ve altı SQL senaryosu yalıtılmış modelde doğrulandı. Yalıtılmış doğrulama geçti. Test veritabanına uygulama onay bekliyor.
+20261228153300 yalnız seçenek okuma işlevini değiştirir. Geri dönüş dosyası ve altı SQL senaryosu yalıtılmış modelde doğrulandı. 20261228153300 yalnız lgs-takip-staging üzerinde uygulandı. İki kademede hedef, yayınevi ve ödev geçmişi eşleşti. Dokuz tablonun kayıt özetleri korundu.
 
 ## 28 Aralık 2026 · [146 · Staging ödev testi](docs/staging-odev-146.md)
 

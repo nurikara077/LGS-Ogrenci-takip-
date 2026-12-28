@@ -773,6 +773,10 @@ Bu talimat [LGS-Ogrenci-takip-](https://github.com/nurikara077/LGS-Ogrenci-takip
 
 - 32 · [146 · Bireysel atama ve kitap seçimi](docs/kitap-secimi-146.md) · Altı SQL senaryosu, 103 test, iki kademede yerel Chrome, TypeScript ve derleme geçti. Yalıtılmış doğrulama geçti. Test veritabanına uygulama onay bekliyor. Sırada test işlevi ve sabit adres doğrulaması var.
 
+- 33 · [146 · Test geçişi](docs/kitap-secimi-146.md) · Kullanıcı onayı ve hedef doğrulandı. 20261228153300 yalnız lgs-takip-staging üzerinde uygulandı. İki kademede hedef, yayınevi ve ödev geçmişi eşleşti. Dokuz tablonun kayıt özetleri korundu. İşlev izinleri aynı. Sırada arayüz denetimi var.
+
+- 34 · 146 · Sabit test adresinde fe2b215, iki kademede sentetik Chrome ve 103 test doğrulandı. Form düzeltmesi tamamlandı. 146 açık. Sırada mevcut iki Test 1 için öğrenci teslimi ve öğretmen onay akışı var.
+
 ## İş sırası
 
 [TASKS.md](TASKS.md#plan-112) içindeki altı aşamayı listelenen sırayla izle. 092 ve 109 eski numaralarıyla birer kez sayılır. Ertelenen işi kendiliğinden başlatma. Karşılanmayan bağımlılıkları ilgili satıra yaz. Plan onayı canlı erişimi, SQL uygulaması, silme veya yayın yetkisi vermez.

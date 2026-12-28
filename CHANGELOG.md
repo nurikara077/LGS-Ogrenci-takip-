@@ -4,7 +4,7 @@ Yeni kayıtları en üste ekle. Tarihi, görev numarasını, ortamı, kullanıc�
 
 ## 28 Aralık 2026 · [146 · Bireysel atama ve kitap seçimi](docs/kitap-secimi-146.md)
 
-Özel öğrenci listesi etkin bireysel atamalarla sınırlandı. Kitaplarda yayınevi ve seçili öğrencilere göre geçmiş gösteriliyor. 146 açık, 147 bekliyor. Yalıtılmış doğrulama geçti. Test veritabanına uygulama onay bekliyor.
+Özel öğrenci listesi etkin bireysel atamalarla sınırlandı. Kitaplarda yayınevi ve seçili öğrencilere göre geçmiş gösteriliyor. 146 açık, 147 bekliyor. 20261228153300 yalnız lgs-takip-staging üzerinde uygulandı. İki kademede hedef, yayınevi ve ödev geçmişi eşleşti. Dokuz tablonun kayıt özetleri korundu.
 
 ## 28 Aralık 2026 · [146 · İlk tarayıcı turu](docs/tarayici-durum-146.md) ve güncel durum
 

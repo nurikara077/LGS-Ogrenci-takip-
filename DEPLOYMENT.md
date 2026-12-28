@@ -9,7 +9,7 @@
 
 ## 28 Aralık 2026 · [146 · Bireysel atama ve kitap seçimi](docs/kitap-secimi-146.md)
 
-Test adresindeki nihai davranış için hem uygulama hem de 20261228153300 gerekir. Canlıya yayın yok. Yalıtılmış doğrulama geçti. Test veritabanına uygulama onay bekliyor.
+Test adresindeki nihai davranış için hem uygulama hem de 20261228153300 gerekir. Canlıya yayın yok. 20261228153300 yalnız lgs-takip-staging üzerinde uygulandı. İki kademede hedef, yayınevi ve ödev geçmişi eşleşti. Dokuz tablonun kayıt özetleri korundu.
 
 ## 28 Aralık 2026 · [146 · Staging ödev testi](docs/staging-odev-146.md)
 
