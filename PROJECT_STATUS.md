@@ -1,5 +1,9 @@
 # Tarhan360 – Proje durumu
 
+## 28 Aralık 2026 · [146 · Staging ödev testi](docs/staging-odev-146.md)
+
+20261228123845 yalnız staging’e uygulandı. İki kademede tarayıcı 6/6, SQL 8/8 geçti. Geçici veriler temizlendi. Önceki kayıtlar, altı yeni denetim olayı ve kapatılmış test oturumu korundu. 146 açık, 115 ve yayın koşulları bekleniyor. 147 başlamadı.
+
 ## 28 Aralık 2026 · [146 · Test şemasına özel geçiş](docs/test-gecis-146.md)
 
 İki fark açıklandı. Test modelinde 42501 tekrarlanmadı. 20261228123845 yeni yetki gerektirmeden 8/8 senaryo ve iki geri dönüşten geçti. Uzağa uygulanmadı. İki geçiş alternatiftir. Uzak uygulama kararı yok. [Yedek](docs/yedek-146.md) LIMITED. 115, 146, 10 belirsiz aktarım ve harici teyit açık. 147 beklemede.

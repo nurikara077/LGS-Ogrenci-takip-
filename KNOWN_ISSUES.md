@@ -4,7 +4,7 @@ Son belge incelemesi 28 Aralık 2026. Aşağıdaki durumlar [112 planına](TASKS
 
 ## Öncelikli takip
 
-- [146 · Test şemasına özel geçiş](docs/test-gecis-146.md) · 20261228114602 testte uyumsuz. Teste özgü 20261228123845 yerelde geçti. service_role genel izni sınav ve ödev yollarınca kullanılıyor. Uzak yazma oturumu ve diğer hedefler doğrulanmadı.
+- [146 · Staging ödev testi](docs/staging-odev-146.md) · Testte geçti. 20261228114602 ile birleştirme. Diğer hedefler doğrulanmadı.
 
 - [146 · Yalıtılmış geçmiş sınav kurtarması](docs/yayin-hazirligi-146.md) · 114 sınırlı kurtarma geçti. Dosyaların eksiksizliği kanıtlanmadı. 10 tür belirsiz, standart kurtarma açık.
 

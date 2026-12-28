@@ -747,6 +747,9 @@ Bu talimat [LGS-Ogrenci-takip-](https://github.com/nurikara077/LGS-Ogrenci-takip
 
 - 17 · [146 · Test şemasına özel geçiş](docs/test-gecis-146.md) · İki fark açıklandı. Test modelinde 42501 tekrarlanmadı. 20261228123845 yeni yetki gerektirmeden 8/8 senaryo ve iki geri dönüşten geçti. Uzağa uygulanmadı. 20261228114602 ile birleştirme. Sırada isteğe bağlı test geçişine ilişkin karar var. 146 açık.
 
+- 18 · 146 · b6579fe doğrulandı. 20261228123845 staging’e uygulandı. Dört gövde ve 50 tablo kontrol edildi.
+- 19 · 146 · [146 · Staging ödev testi](docs/staging-odev-146.md) · SQL 8/8 ve tarayıcı 6/6 geçti. Geçici veriler temizlendi, değişmezlik kuralı etkin. Sırada 115 ve yedek teyidi var. 147 bekliyor.
+
 ## İş sırası
 
 [TASKS.md](TASKS.md#plan-112) içindeki altı aşamayı listelenen sırayla izle. 092 ve 109 eski numaralarıyla birer kez sayılır. Ertelenen işi kendiliğinden başlatma. Karşılanmayan bağımlılıkları ilgili satıra yaz. Plan onayı canlı erişimi, SQL uygulaması, silme veya yayın yetkisi vermez.

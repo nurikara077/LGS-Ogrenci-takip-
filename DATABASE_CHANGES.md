@@ -2,6 +2,10 @@
 
 Test ve canlı Supabase projelerini ayrı izle. Her kayıt için tarih, ortam, geçiş adı, ilgili dosya, uygulama sonucu, veri kontrolü ve geri dönüş koşullarını yaz. Hazırlanmış SQL ile uygulanmış işlemi ayır. Gizli değerleri ve satır içeriklerini kaydetme.
 
+## 28 Aralık 2026 · [146 · Staging ödev testi](docs/staging-odev-146.md)
+
+20261228123845 yalnız staging’e uygulandı. İki kademede tarayıcı 6/6, SQL 8/8 geçti. Geçici veriler temizlendi. Önceki kayıtlar, altı yeni denetim olayı ve kapatılmış test oturumu korundu. Supabase 20261228103926. Geçiş öncesi ve sonrası 50 tablo ve 2.013 satır eşleşti. Geri dönüş dosyası ve temizlik ayrıntıları raporda.
+
 ## 28 Aralık 2026 · [146 · Test şemasına özel geçiş](docs/test-gecis-146.md)
 
 [İleri](database/reconcile/20261228123845_staging_homework.sql) ve [geri SQL](database/reconcile/rollback-20261228123845_staging_homework.sql) yalnız test şemasının boş bellek modelinde çalıştı. Dört çağrı mevcut public girişine yönlendirildi. Genel yordam ve yetkiler korundu. 20261228114602 ayrı yedek modeli içindir.
