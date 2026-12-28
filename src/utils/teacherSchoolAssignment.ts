@@ -1,7 +1,8 @@
 import type {SchoolLevel} from './schoolLevelScope.js';
 
 export type AssignmentTarget={recipientType:'STUDENT'|'CLASS';recipientId:string;teacherId:string;subjectId:string};
-export type AssignmentChoice=AssignmentTarget&{name:string;subjectName:string};
+export const testBranchNotice='Bu ders ana branşınızla eşleşmediği için test ödevi veremezsiniz. Ders veya branş bilgisi hatalıysa yöneticinizle görüşün.';
+export type AssignmentChoice=AssignmentTarget&{canAssignTests?:boolean;name:string;subjectName:string};
 export type AssignmentBook={publisher?:string|null;assignedStudentIds?:string[];id:string;name:string;startPage:number|null;endPage:number|null};
 export type AssignmentTest={id:string;topicName:string;number:number;questions:number;remaining?:number;missingStudentIds?:string[];revision:number};
 export type AssignmentTopic={id:string;name:string;startPage:number;endPage:number};
@@ -43,7 +44,8 @@ export function parseAssignmentOptionsInput(v:unknown):{target:AssignmentTarget|
 }
 export function parseAssignmentChoices(v:unknown,level:SchoolLevel){
  const r=object(v);if(r.educationLevel!==level)return fail();
- return array(r.targets,1500,x=>{const t=object(x);return {...parseAssignmentTarget({recipientType:t.recipientType,recipientId:t.recipientId,teacherId:t.teacherId,subjectId:t.subjectId}),name:str(t.name),subjectName:str(t.subjectName)};},assignmentTargetKey);
+ return array<AssignmentChoice>(r.targets,1500,x=>{const t=object(x);if(t.canAssignTests!==undefined&&typeof t.canAssignTests!=='boolean')return fail();
+  return {...(typeof t.canAssignTests==='boolean'?{canAssignTests:t.canAssignTests}:{}),...parseAssignmentTarget({recipientType:t.recipientType,recipientId:t.recipientId,teacherId:t.teacherId,subjectId:t.subjectId}),name:str(t.name),subjectName:str(t.subjectName)};},assignmentTargetKey);
 }
 export function parseAssignmentOptions(v:unknown,level:SchoolLevel,target:AssignmentTarget,resourceId:string|null):AssignmentOptions{
  const r=object(v);if(r.educationLevel!==level)return fail();

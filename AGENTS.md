@@ -781,6 +781,12 @@ Bu talimat [LGS-Ogrenci-takip-](https://github.com/nurikara077/LGS-Ogrenci-takip
 
 - 36 · 146 · İki kademede teslim, öğretmen onayı ve geri alma 6/6 geçti. Prova geri alındı. İki ödev ilk durumunda, dokuz tablo özeti aynı. Tarayıcıdan kalıcı teslim yapılmadı. Sırada Fen Bilimleri kayıt hatasının incelenmesi var.
 
+- 37 · 146 · Basınç Test 37 tüm sınıf ve altı tekil seçimde 42501 verdi. Atama etkin, ana branş farklı. Yönetici ve veritabanı kuralları korunarak test seçimi öncesinde uyarı eklenecek.
+
+- 38 · 146 · Seçeneklere öğretmenin kendi kademe ve kurumundaki ana branş karşılaştırması eklendi. Form ve paket test seçimini önceden denetliyor. Sırada eşleşen ve eşleşmeyen ders testleri var.
+
+- 39 · [146 · Basınç Test 37](docs/fen-brans-146.md) · Ana branş kontrolü korundu. Ödev ve paket ekranları uyumsuz test seçimini önceden engelliyor. Atamalar ve veritabanı değişmedi. 106 test, TypeScript, iki kademede yerel Chrome, eşleşen branşla yalıtılmış SQL ve derleme geçti. Sırada staging dağıtım kontrolü var.
+
 ## İş sırası
 
 [TASKS.md](TASKS.md#plan-112) içindeki altı aşamayı listelenen sırayla izle. 092 ve 109 eski numaralarıyla birer kez sayılır. Ertelenen işi kendiliğinden başlatma. Karşılanmayan bağımlılıkları ilgili satıra yaz. Plan onayı canlı erişimi, SQL uygulaması, silme veya yayın yetkisi vermez.

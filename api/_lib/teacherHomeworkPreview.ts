@@ -1,3 +1,4 @@
+import {withAssessmentRequest} from './assessmentRequest.js';
 import {parseHomeworkPart,parseHomeworkPackageInput,parseHomeworkPackageResult,parsePackageApproval,parsePackageApprovalResult} from '../../src/utils/homeworkPackage.js';
 import {getSupabaseServerClient} from './supabase.js';
 import {requireSupabaseActor,SupabaseActorAuthenticationError} from './supabaseActor.js';
@@ -7,7 +8,7 @@ import {parseManagementDetailInput,parseHomeworkManagement,parseManagementInput,
 import type {SchoolLevel} from '../../src/utils/schoolLevelScope.js';
 
 export class TeacherHomeworkPreviewError extends Error{
-  constructor(readonly status:400|403|409|502){super('Homework preview operation failed.');}
+  constructor(readonly status:400|403|409|502,readonly reason?:'TEST_BRANCH_MISMATCH'){super('Homework preview operation failed.');}
 }
 export const HOMEWORK_PREVIEW_ACTIONS = ['teacher-school-homework-preview','teacher-school-homework-create','teacher-school-homework-approval','teacher-school-assignment-options','teacher-school-assignment-create','teacher-school-homework-management','teacher-school-homework-manage','teacher-school-package-create','teacher-school-package-approve','teacher-school-package-manage','teacher-school-package-targets'] as const;
 export type HomeworkPreviewAction = typeof HOMEWORK_PREVIEW_ACTIONS[number];
@@ -76,13 +77,31 @@ export async function runTeacherHomeworkPreview(sessionUserId:string,level:Schoo
     try{payload=isOptions?parseAssignmentOptionsInput(input):parseAssignmentInput(input);}catch{throw new TeacherHomeworkPreviewError(400);}
     const {data,error}=await getSupabaseServerClient().rpc(isOptions?'education_teacher_assignment_options':'education_teacher_assignment_create',{o:args.p_org,a:args.p_actor,l:level,p:payload});
     if(error){
+      if(!isOptions&&error.code==='42501'&&error.message==='Test ödevi için branş eşleşmesi gerekli'){
+        throw new TeacherHomeworkPreviewError(403,'TEST_BRANCH_MISMATCH');
+      }
       if(error.code==='42501'||error.code==='PT404')throw new TeacherHomeworkPreviewError(403);
       if(error.code==='PT409'||error.code==='23505'||String(error.message).includes('TASK_ASSIGNMENT_DUPLICATE'))throw new TeacherHomeworkPreviewError(409);
       if(['22023','22P02','22007','22008'].includes(error.code))throw new TeacherHomeworkPreviewError(400);
       throw new TeacherHomeworkPreviewError(502);
     }
     try{
-      if(isOptions){const parsed=parseAssignmentOptionsInput(input);return parsed.target?parseAssignmentOptions(data,level,parsed.target,parsed.resourceId):{educationLevel:level,targets:parseAssignmentChoices(data,level)};}
+      if(isOptions){
+        const parsed=parseAssignmentOptionsInput(input);
+        if(parsed.target)return parseAssignmentOptions(data,level,parsed.target,parsed.resourceId);
+        const targets=parseAssignmentChoices(data,level);
+        if(!targets.length)return {educationLevel:level,targets};
+        // The class assignment alone does not authorize a catalog test.
+        const profiles=await withAssessmentRequest({actor,level},async()=>getSupabaseServerClient()
+          .from('teachers').select('id,branch_subject_id')
+          .eq('organization_id',actor.organizationId).eq('user_id',actor.id)
+          .eq('education_level',level).eq('is_active',true));
+        if(profiles.error||!profiles.data)throw new TeacherHomeworkPreviewError(502);
+        const branches=new Map(profiles.data.map(row=>[row.id,row.branch_subject_id]));
+        return {educationLevel:level,targets:targets.map(t=>({
+          ...t,canAssignTests:branches.get(t.teacherId)===t.subjectId
+        }))};
+      }
       return parseAssignmentResult(data,level,parseAssignmentInput(input));
     }catch{throw new TeacherHomeworkPreviewError(502);}
   }

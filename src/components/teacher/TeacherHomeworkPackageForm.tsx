@@ -1,3 +1,4 @@
+import {testBranchNotice} from '../../utils/teacherSchoolAssignment';
 import {AssignmentBookSelect} from './AssignmentBookSelect';
 import React,{useEffect,useRef,useState} from 'react';
 import type {SchoolLevel} from '../../utils/schoolLevelScope';
@@ -62,7 +63,7 @@ export function TeacherHomeworkPackageForm({level,post,onBusy,onClose,onSaved}:{
  return <section className="rounded-xl bg-white border border-slate-200 p-4 sm:p-5 space-y-4" aria-busy={busy}>
   <div className="flex items-center justify-between gap-3"><h3 className="text-lg font-bold">Ödev paketi oluştur</h3><button type="button" className={action} disabled={busy} onClick={onClose}>Kapat</button></div>
   {error&&<p role="alert" className="bg-amber-50 text-amber-900 rounded-lg p-3 text-sm">{error}</p>}
-  <label className="block text-sm font-medium">Öğrenci / sınıf ve ders<select className={field} value={targetKey} disabled={busy||!choices} onChange={e=>{setTargetKey(e.target.value);setMode('ALL');setStudents([]);setParts([]);setBase(null);setBookId('');clearEditor();setError('');}}><option value="">{choices?'Seçiniz':'Yükleniyor…'}</option>{choices?.map(c=><option key={assignmentTargetKey(c)} value={assignmentTargetKey(c)}>{c.recipientType==='CLASS'?'Sınıf: ':'Öğrenci: '}{c.name} · {c.subjectName}</option>)}</select></label>
+  <label className="block text-sm font-medium">Öğrenci / sınıf ve ders<select className={field} value={targetKey} disabled={busy||!choices} onChange={e=>{setTargetKey(e.target.value);if(kind==='TEST')setKind('PAGE');setMode('ALL');setStudents([]);setParts([]);setBase(null);setBookId('');clearEditor();setError('');}}><option value="">{choices?'Seçiniz':'Yükleniyor…'}</option>{choices?.map(c=><option key={assignmentTargetKey(c)} value={assignmentTargetKey(c)}>{c.recipientType==='CLASS'?'Sınıf: ':'Öğrenci: '}{c.name} · {c.subjectName}</option>)}</select></label>
   {target&&!base&&<p role="status" className="text-sm">Öğrenci ve kitap kapsamı doğrulanıyor…</p>}
   {target&&base&&<>
    {target.recipientType==='CLASS'&&<div className="space-y-2"><label className="block text-sm font-medium">Öğrenci kapsamı<select className={field} value={mode} disabled={busy} onChange={e=>{setMode(e.target.value as typeof mode);setStudents([]);}}><option value="ALL">Tüm sınıf</option><option value="SELECTED">Seçili öğrenciler</option></select></label>
@@ -71,7 +72,8 @@ export function TeacherHomeworkPackageForm({level,post,onBusy,onClose,onSaved}:{
    <div className="grid sm:grid-cols-2 gap-3"><label className="text-sm font-medium">Başlangıç<input type="date" className={field} value={taskDate} onChange={e=>{setTaskDate(e.target.value);if(e.target.value>dueDate)setDueDate(e.target.value);}} disabled={busy}/></label><label className="text-sm font-medium">Son tarih<input type="date" className={field} min={taskDate} value={dueDate} onChange={e=>setDueDate(e.target.value)} disabled={busy}/></label></div>
    <div className="rounded-xl bg-slate-50 border p-3 space-y-3">
     <h4 className="font-semibold">Ödev parçası ekle</h4>
-    <label className="block text-sm font-medium">Parça türü<select className={field} value={kind} disabled={busy} onChange={e=>{setKind(e.target.value as HomeworkPart['kind']);clearEditor();setError('');}}>{kinds.map(([v,name])=><option key={v} value={v}>{name}</option>)}</select></label>
+    {choice?.canAssignTests===false&&<p role="status" className="text-sm text-amber-900">{testBranchNotice}</p>}
+    <label className="block text-sm font-medium">Parça türü<select className={field} value={kind} disabled={busy} onChange={e=>{setKind(e.target.value as HomeworkPart['kind']);clearEditor();setError('');}}>{kinds.map(([v,name])=><option disabled={v==='TEST'&&choice?.canAssignTests===false} key={v} value={v}>{name}</option>)}</select></label>
     {needsBook&&<label className="block text-sm font-medium">Kitap<AssignmentBookSelect books={base.books} selectedIds={recipients} className={field} value={bookId} disabled={busy} onChange={e=>{setBookId(e.target.value);clearEditor();}}/></label>}
     {kind==='PAGE'&&book&&<div className="grid grid-cols-2 gap-2"><label className="text-sm">İlk sayfa<input className={field} type="number" min={book.startPage??1} max={book.endPage??undefined} value={lo} disabled={busy} onChange={e=>setLo(e.target.value)}/></label><label className="text-sm">Son sayfa<input className={field} type="number" min={lo||book.startPage||1} max={book.endPage??undefined} value={hi} disabled={busy} onChange={e=>setHi(e.target.value)}/></label><p className="col-span-2 text-xs text-slate-600">Atanmış aralık {book.startPage??'—'}–{book.endPage??'—'}</p></div>}
     {(kind==='TOPIC'||kind==='TEST')&&book&&!catalog&&<p role="status" className="text-sm">Katalog yükleniyor…</p>}

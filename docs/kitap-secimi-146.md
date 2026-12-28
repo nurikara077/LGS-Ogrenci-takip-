@@ -20,4 +20,4 @@ Sayılar öğretmenler genelindeki seçeneklerdir. Lisede uygun bireysel atama y
 
 Önce ve sonra users, teachers, students, teacher_student_relations, resources, tasks, task_tests, study_records ve student_test_progress içerik özetleri aynı. Yeniden çalıştırılan 103 test ve iki kademede sentetik yerel Chrome kontrolü geçti.
 
-- Uzak testte yalnız seçenek okuma işlevi güncellendi. Gerçek hesapla yeni form kabulü yapılmadı. Canlıya erişilmedi. İki Test 1 korunuyor. Fen kayıt hatası açık. [Mevcut ödevlerin işlem provası](tarayici-durum-146.md) 6/6 geçti. 146 açık, 147 başlamadı.
+- Uzak testte yalnız seçenek okuma işlevi güncellendi. Gerçek hesapla yeni form kabulü yapılmadı. Canlıya erişilmedi. İki Test 1 korunuyor. [Fen branş kontrolü](fen-brans-146.md) doğrulandı. [Mevcut ödevlerin işlem provası](tarayici-durum-146.md) 6/6 geçti. 146 açık, 147 başlamadı.

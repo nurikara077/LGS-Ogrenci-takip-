@@ -2,6 +2,10 @@
 
 Yeni kayıtları en üste ekle. Tarihi, görev numarasını, ortamı, kullanıcıya etkisini, doğrulamayı ve varsa bilinen commit bağlantısını yaz. Dağıtımı ayrıca doğruladıysan yayın durumunu kaydet.
 
+## 28 Aralık 2026 · [146 · Basınç Test 37](docs/fen-brans-146.md)
+
+Ana branş kontrolü korundu. Ödev ve paket ekranları uyumsuz test seçimini önceden engelliyor. Atamalar ve veritabanı değişmedi. 146 açık, 147 bekliyor.
+
 ## 28 Aralık 2026 · [146 · Mevcut Test 1 ödevleri](docs/tarayici-durum-146.md)
 
 İki kademede teslim, öğretmen onayı ve geri alma 6/6 geçti. Prova geri alındı. İki ödev ilk durumunda, dokuz tablo özeti aynı. Sabit test adresi ebf85d8 READY. Bu turda uygulama, şema ve izin değişikliği yok. 146 açık, 147 bekliyor.

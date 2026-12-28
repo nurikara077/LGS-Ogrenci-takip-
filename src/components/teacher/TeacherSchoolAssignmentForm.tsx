@@ -2,7 +2,7 @@ import {AssignmentBookSelect} from './AssignmentBookSelect';
 import React,{useEffect,useRef,useState} from 'react';
 import type {SchoolLevel} from '../../utils/schoolLevelScope';
 import {getLocalToday} from '../../utils/dateUtils';
-import {forSelectedStudents,assignmentTargetKey,getAssignableTopicTests,MAX_ASSIGNMENT_TESTS,parseAssignmentChoices,parseAssignmentInput,parseAssignmentOptions,parseAssignmentResult,type AssignmentChoice,type AssignmentInput,type AssignmentKind,type AssignmentOptions,type AssignmentTarget} from '../../utils/teacherSchoolAssignment';
+import {testBranchNotice,forSelectedStudents,assignmentTargetKey,getAssignableTopicTests,MAX_ASSIGNMENT_TESTS,parseAssignmentChoices,parseAssignmentInput,parseAssignmentOptions,parseAssignmentResult,type AssignmentChoice,type AssignmentInput,type AssignmentKind,type AssignmentOptions,type AssignmentTarget} from '../../utils/teacherSchoolAssignment';
 
 type Post=(action:string,level:SchoolLevel,data:unknown,signal:AbortSignal)=>Promise<unknown>;
 const field='mt-1 block w-full rounded-lg border border-slate-300 p-2';
@@ -30,6 +30,7 @@ export function TeacherSchoolAssignmentForm({level,post,onBusy,onClose,onSaved,o
  const target:AssignmentTarget|null=choice?{recipientType:choice.recipientType,recipientId:choice.recipientId,teacherId:choice.teacherId,subjectId:choice.subjectId}:null;
  const needsBook=kind==='PAGE_TARGET'||kind==='TEST_TARGET';
  const topicMode=kind==='TEST_TARGET';
+ const blockedTest=topicMode&&choice?.canAssignTests===false;
  const individual=scope==='STUDENT';
  const targets=choices?.filter(c=>c.recipientType===scope)??[];
  useEffect(()=>{
@@ -69,7 +70,7 @@ export function TeacherSchoolAssignmentForm({level,post,onBusy,onClose,onSaved,o
  };
  const chooseBook=(v:string)=>{setOptions(null);setResource(v);setSelected([]);setTopicId('');setLo('');setHi('');setError('');};
  const submit=async()=>{
-  if(!target||!options||busy||write.current)return;
+  if(!target||!options||busy||write.current||blockedTest)return;
   if(needsBook&&!book){setError('Kitap seçiniz.');return;}
   if(kind==='PAGE_TARGET'&&(!book?.startPage||!book.endPage||Number(lo)<book.startPage||Number(hi)>book.endPage)){setError('Sayfa aralığı kitabın atanmış sayfaları içinde olmalı.');return;}
   if(topicMode&&(!topicTests.length||topicTests.length!==selected.length)){setError('Ödev verilmemiş ve yayımlanmış testleri olan bir konu seçiniz.');return;}
@@ -119,13 +120,14 @@ export function TeacherSchoolAssignmentForm({level,post,onBusy,onClose,onSaved,o
         checked={selectedStudents.includes(r.id)} onChange={e=>{const checked=e.currentTarget.checked;resetTopic();setSelectedStudents(prev=>checked?[...prev,r.id]:prev.filter(id=>id!==r.id));}}/>{r.name}</label>)}
     </div>}
    </section>}
-   {needsBook&&<label className="block text-sm font-medium">Kitap<AssignmentBookSelect books={options.books} selectedIds={subset?selectedStudents:undefined} required value={resource} onChange={e=>chooseBook(e.target.value)} disabled={busy} className={field}/>{!options.books.length&&<span className="text-xs text-amber-800">Atanmış kitap bulunamadı.</span>}</label>}
+   {blockedTest&&<p role="status" className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900">{testBranchNotice} Diğer ödev seçeneklerini kullanabilirsiniz.</p>}
+   {needsBook&&!blockedTest&&<label className="block text-sm font-medium">Kitap<AssignmentBookSelect books={options.books} selectedIds={subset?selectedStudents:undefined} required value={resource} onChange={e=>chooseBook(e.target.value)} disabled={busy} className={field}/>{!options.books.length&&<span className="text-xs text-amber-800">Atanmış kitap bulunamadı.</span>}</label>}
    {kind==='PAGE_TARGET'&&book&&<div className="grid grid-cols-2 gap-3">
     <label className="text-sm font-medium">İlk sayfa<input className={field} type="number" required min={book.startPage??1} max={book.endPage??undefined} value={lo} disabled={busy} onChange={e=>setLo(e.target.value)}/></label>
     <label className="text-sm font-medium">Son sayfa<input className={field} type="number" required min={lo||book.startPage||1} max={book.endPage??undefined} value={hi} disabled={busy} onChange={e=>setHi(e.target.value)}/></label>
     <p className="col-span-2 text-xs text-slate-500">Ortak sayfa aralığı: {book.startPage??'—'}–{book.endPage??'—'}</p>
    </div>}
-   {topicMode&&book&&<section className="space-y-2" aria-label="Konu ve testleri">
+   {topicMode&&!blockedTest&&book&&<section className="space-y-2" aria-label="Konu ve testleri">
     {subset&&!selectedStudents.length?<p>Önce öğrenci seçin.</p>:coverageMissing?<p role="alert">Öğrenci bazlı test bilgisi alınamadı. Seçenekleri yenileyin.</p>:topics===undefined?<p role="alert" className="text-sm text-amber-800">Konu ödevi seçenekleri alınamadı. Seçenekleri yenileyin.</p>:
      topics.length===0?<p className="text-sm text-slate-700">Bu kitapta konu bulunmuyor.</p>:<>
       <label className="block text-sm font-medium">Konu<select required className={field} value={topicId} disabled={busy}
@@ -173,7 +175,7 @@ export function TeacherSchoolAssignmentForm({level,post,onBusy,onClose,onSaved,o
   {error&&<button type="button" disabled={busy} onClick={()=>{chooseBook('');setVersion(v=>v+1);}} className="text-sm text-blue-800 underline">Tekrar dene</button>}
   <div className="flex flex-wrap justify-end gap-2">
    <button type="button" disabled={busy} onClick={onClose} className="rounded-lg border border-slate-300 px-4 py-2 text-sm">Vazgeç</button>
-   <button type="submit" disabled={busy||!options||!target||(selectionMode==='SELECTED'&&!selectedStudents.length)||(needsBook&&!book)||(topicMode&&!topicTests.length)} className="rounded-lg bg-blue-900 px-4 py-2 text-sm text-white disabled:opacity-50">{busy?'Kaydediliyor…':'Ödevi ver'}</button>
+   <button type="submit" disabled={busy||blockedTest||!options||!target||(selectionMode==='SELECTED'&&!selectedStudents.length)||(needsBook&&!book)||(topicMode&&!topicTests.length)} className="rounded-lg bg-blue-900 px-4 py-2 text-sm text-white disabled:opacity-50">{busy?'Kaydediliyor…':'Ödevi ver'}</button>
   </div>
   <details className="border-t pt-3 text-sm">
    <summary className="cursor-pointer font-medium text-slate-700">Diğer ödev seçenekleri</summary>

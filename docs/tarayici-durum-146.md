@@ -12,7 +12,7 @@
 
 Her kademede tek deneme öğrencisi seçildi. Açıklama değişince atama aynı kaldı. Silme öncesi iki ayrı Test 2 için sıfır ilerleme ve tek kayıt doğrulandı. Kullanıcının işlem anındaki onayıyla yalnız bu iki atama silindi. Her kademede iki yeni kaydın biri silinmiş, diğeri etkin. İki etkin Test 1 aynı test öğrenci hesabına ait. Önceden var olan ödevler üzerinde işlem yapılmadı.
 
-İlk ortaokul Fen Bilimleri denemesinde Basınç Test 37 için “Ödev işlemi doğrulanamadı” görüldü. Salt okunur kontrolde yeni görev yoktu. Kod ve neden doğrulanamadı. Matematikte başarılı sonuç bu hatayı kapatmaz.
+İlk ortaokul Fen Bilimleri denemesinde Basınç Test 37 için “Ödev işlemi doğrulanamadı” görüldü. Salt okunur kontrolde yeni görev yoktu. Sonraki incelemede 42501 ana branş uyuşmazlığı doğrulandı. [Düzeltme ve kapsam](fen-brans-146.md).
 
 ## Form bulguları
 
@@ -37,4 +37,4 @@ Sabit test sitesi ebf85d8 READY. Yalnız lgs-takip-staging üzerinde ilk turdan 
 
 Alt işlem geri alındı ve dış işlem ROLLBACK ile sonlandırıldı. Ayrı salt okunur kontrolde iki ödev de ilk durumunda, teslim ve çalışma kaydı yok. users, teachers, students, teacher_student_relations, resources, tasks, task_tests, student_test_progress ve study_records için birleşik içerik özeti önce ve sonra aynı. Canlıya erişilmedi.
 
-146 açık. Fen Bilimleri kayıt hatası ve yayın koşulları bekliyor. 147 başlamadı.
+146 açık. Yayın koşulları bekliyor. 147 başlamadı.

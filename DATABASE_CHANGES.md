@@ -2,6 +2,10 @@
 
 Test ve canlı Supabase projelerini ayrı izle. Her kayıt için tarih, ortam, geçiş adı, ilgili dosya, uygulama sonucu, veri kontrolü ve geri dönüş koşullarını yaz. Hazırlanmış SQL ile uygulanmış işlemi ayır. Gizli değerleri ve satır içeriklerini kaydetme.
 
+## 28 Aralık 2026 · [146 · Basınç Test 37](docs/fen-brans-146.md)
+
+Ana branş kontrolü korundu. Ödev ve paket ekranları uyumsuz test seçimini önceden engelliyor. Atamalar ve veritabanı değişmedi. 146 açık, 147 bekliyor.
+
 ## 28 Aralık 2026 · [146 · Mevcut Test 1 ödevleri](docs/tarayici-durum-146.md)
 
 İki kademede teslim, öğretmen onayı ve geri alma 6/6 geçti. Prova geri alındı. İki ödev ilk durumunda, dokuz tablo özeti aynı. Sabit test adresi ebf85d8 READY. Bu turda uygulama, şema ve izin değişikliği yok. 146 açık, 147 bekliyor.

@@ -441,6 +441,9 @@ async function handleDataRequest(req: VercelRequest, res: VercelResponse) {
       return res.status(200).json({success:true,data:await runTeacherHomeworkPreview(actorId,body.educationLevel,specialAction,body.data)});
     } catch (error) {
       const code=error instanceof SupabaseActorAuthenticationError ? 403 : error instanceof TeacherHomeworkPreviewError ? error.status : 502;
+      if(error instanceof TeacherHomeworkPreviewError&&error.reason==='TEST_BRANCH_MISMATCH'){
+        return res.status(403).json({success:false,reason:error.reason,error:'Test ödevi için ana branş eşleşmesi gerekiyor.'});
+      }
       return res.status(code).json({success:false,error:code===409?'Ödev durumu değişti. Yenileyip tekrar deneyin.':code===400?'Ödev bilgileri geçersiz.':'Ödev işlemi doğrulanamadı.'});
     }
   }
