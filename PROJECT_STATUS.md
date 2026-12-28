@@ -1,8 +1,8 @@
 # Tarhan360 – Proje durumu
 
-## 28 Aralık 2026 · [146 · Test uyumluluğu](docs/test-uyumu-146.md)
+## 28 Aralık 2026 · [146 · Test şemasına özel geçiş](docs/test-gecis-146.md)
 
-Testte dört ön geçiş mevcut. Beş gövdenin ikisi birebir eşleşti. Genel EXECUTE ve sahiplik devri koşulları sağlanmıyor. 20261228114602 uygulanmadı. Sırada yalıtılmış fark ve bağımlılık incelemesi var. [Yedek](docs/yedek-146.md) LIMITED. 115, 146, 10 belirsiz aktarım ve harici teyit açık. 147 beklemede.
+İki fark açıklandı. Test modelinde 42501 tekrarlanmadı. 20261228123845 yeni yetki gerektirmeden 8/8 senaryo ve iki geri dönüşten geçti. Uzağa uygulanmadı. İki geçiş alternatiftir. Uzak uygulama kararı yok. [Yedek](docs/yedek-146.md) LIMITED. 115, 146, 10 belirsiz aktarım ve harici teyit açık. 147 beklemede.
 
 ## 28 Aralık 2026 · [146 · 114 kopyasında geçiş ve geri dönüş](docs/yayin-hazirligi-146.md)
 

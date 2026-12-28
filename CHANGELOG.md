@@ -2,6 +2,10 @@
 
 Yeni kayıtları en üste ekle. Tarihi, görev numarasını, ortamı, kullanıcıya etkisini, doğrulamayı ve varsa bilinen commit bağlantısını yaz. Dağıtımı ayrıca doğruladıysan yayın durumunu kaydet.
 
+## 28 Aralık 2026 · [146 · Test şemasına özel geçiş](docs/test-gecis-146.md)
+
+İki fark açıklandı. Test modelinde 42501 tekrarlanmadı. 20261228123845 yeni yetki gerektirmeden 8/8 senaryo ve iki geri dönüşten geçti. Uzağa uygulanmadı.
+
 ## 28 Aralık 2026 · [146 · Test uyumluluğu](docs/test-uyumu-146.md)
 
 Testte dört ön geçiş mevcut. Beş gövdenin ikisi birebir eşleşti. Genel EXECUTE ve sahiplik devri koşulları sağlanmıyor. 20261228114602 uygulanmadı.

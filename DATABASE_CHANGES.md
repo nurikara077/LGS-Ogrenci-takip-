@@ -2,6 +2,10 @@
 
 Test ve canlı Supabase projelerini ayrı izle. Her kayıt için tarih, ortam, geçiş adı, ilgili dosya, uygulama sonucu, veri kontrolü ve geri dönüş koşullarını yaz. Hazırlanmış SQL ile uygulanmış işlemi ayır. Gizli değerleri ve satır içeriklerini kaydetme.
 
+## 28 Aralık 2026 · [146 · Test şemasına özel geçiş](docs/test-gecis-146.md)
+
+[İleri](database/reconcile/20261228123845_staging_homework.sql) ve [geri SQL](database/reconcile/rollback-20261228123845_staging_homework.sql) yalnız test şemasının boş bellek modelinde çalıştı. Dört çağrı mevcut public girişine yönlendirildi. Genel yordam ve yetkiler korundu. 20261228114602 ayrı yedek modeli içindir.
+
 ## 28 Aralık 2026 · [146 · Test uyumluluğu](docs/test-uyumu-146.md)
 
 Yalnız lgs-takip-staging katalog ve geçiş geçmişi okundu. Testte dört ön geçiş mevcut. Beş gövdenin ikisi birebir eşleşti. Genel EXECUTE ve sahiplik devri koşulları sağlanmıyor. 20261228114602 uygulanmadı. Rol, SQL ve kayıt değişikliği yok.

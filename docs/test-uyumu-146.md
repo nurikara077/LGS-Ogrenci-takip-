@@ -24,6 +24,8 @@
 - postgres özel şema ve dört işlevin sahibi, CREATE yetkili. Süper kullanıcı değil. cli_login_postgres bu role geçebilir. İki rol de lgs_education_runtime rolüne geçemiyor. lgs_education_runtime özel şemada USAGE sahibi, CREATE sahibi değil.
 - [PostgreSQL 17 sahiplik devri koşulları](https://www.postgresql.org/docs/17/sql-alterfunction.html) sağlanmıyor. Süper kullanıcı olmayan yürütücünün yeni sahibe geçebilmesi ve yeni sahibin şemada CREATE yetkisi olması gerekiyor. Mevcut sahip yetkisini devralan, şemada oluşturabilen ve hedef role geçebilen normal rol sayısı sıfır.
 
-## Sonraki adım
+## Takip
+
+[İki işlevin farkı ve alternatif geçiş](test-gecis-146.md) yalıtılmış ortamda doğrulandı. İlk inceleme sırasındaki öneri aşağıdadır.
 
 Yalnız yalıtılmış ortamda iki açıklanamayan gövde farkını ve service_role bağımlılıklarını incele. Teste uygun dağıtım yolunu mevcut yetkilerle prova et. Özet korumalarını atlama. Bu kontrolde SQL dosyaları, uzak roller, izinler ve veriler değiştirilmedi. Geçiş, geri dönüş ve işlevsel test çalıştırılmadı. 115 ve 146 açık, 147 beklemede.

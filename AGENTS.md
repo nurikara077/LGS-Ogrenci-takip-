@@ -741,6 +741,12 @@ Bu talimat [LGS-Ogrenci-takip-](https://github.com/nurikara077/LGS-Ogrenci-takip
 
 - 14 · [146 · Test uyumluluğu](docs/test-uyumu-146.md) · Testte dört ön geçiş mevcut. Beş gövdenin ikisi birebir eşleşti. Genel EXECUTE ve sahiplik devri koşulları sağlanmıyor. 20261228114602 uygulanmadı. Sırada yönetim ve genel yordam farkları ile service_role bağımlılıklarının yalıtılmış incelemesi var. 146 açık.
 
+- 15 · 83f2593 ve test katalogları salt okunur incelendi. Yönetimde public kapsam işlevi, genel yordamda sınav ve diğer ödev dalları bulundu. Sırada test şemasının boş yerel modelinde mevcut izinlerle geçiş var.
+
+- 16 · Boş test modelinde iki temel senaryo geçiş öncesinde geçti. 20261228123845 dosyaları sahiplik değişmeden ilk turu geçti. Sırada olumsuz rol, veri ve tam geri dönüş kontrolleri var.
+
+- 17 · [146 · Test şemasına özel geçiş](docs/test-gecis-146.md) · İki fark açıklandı. Test modelinde 42501 tekrarlanmadı. 20261228123845 yeni yetki gerektirmeden 8/8 senaryo ve iki geri dönüşten geçti. Uzağa uygulanmadı. 20261228114602 ile birleştirme. Sırada isteğe bağlı test geçişine ilişkin karar var. 146 açık.
+
 ## İş sırası
 
 [TASKS.md](TASKS.md#plan-112) içindeki altı aşamayı listelenen sırayla izle. 092 ve 109 eski numaralarıyla birer kez sayılır. Ertelenen işi kendiliğinden başlatma. Karşılanmayan bağımlılıkları ilgili satıra yaz. Plan onayı canlı erişimi, SQL uygulaması, silme veya yayın yetkisi vermez.

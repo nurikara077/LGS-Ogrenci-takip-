@@ -4,6 +4,8 @@
 
 [Sonraki salt okunur test kontrolü](test-uyumu-146.md) uyumsuzluk gösterdi. Bu rapordaki kabul yalnız yalıtılmış kopyayı kapsar.
 
+[Test alternatifi](test-gecis-146.md) ayrı şema içindir. İki geçiş birlikte uygulanmaz.
+
 | İşlem | Kaynak |
 | --- | --- |
 | İleri | [20261228114602_homework_dispatch.sql](../database/reconcile/20261228114602_homework_dispatch.sql) |

@@ -4,7 +4,7 @@ Son belge incelemesi 28 Aralık 2026. Aşağıdaki durumlar [112 planına](TASKS
 
 ## Öncelikli takip
 
-- [146 · Test uyumluluğu](docs/test-uyumu-146.md) · Testte dört ön geçiş mevcut. Beş gövdenin ikisi birebir eşleşti. Genel EXECUTE ve sahiplik devri koşulları sağlanmıyor. 20261228114602 uygulanmadı. Onayda satır sonu farkı var. Yönetim ve genel yordam farkları açıklanmadı. Yazma oturumu doğrulanmadı.
+- [146 · Test şemasına özel geçiş](docs/test-gecis-146.md) · 20261228114602 testte uyumsuz. Teste özgü 20261228123845 yerelde geçti. service_role genel izni sınav ve ödev yollarınca kullanılıyor. Uzak yazma oturumu ve diğer hedefler doğrulanmadı.
 
 - [146 · Yalıtılmış geçmiş sınav kurtarması](docs/yayin-hazirligi-146.md) · 114 sınırlı kurtarma geçti. Dosyaların eksiksizliği kanıtlanmadı. 10 tür belirsiz, standart kurtarma açık.
 
