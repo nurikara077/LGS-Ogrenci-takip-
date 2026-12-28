@@ -146,7 +146,12 @@ try {
   if (target) {
     const {rehearse} = await import('./check-145.mjs');
     await rehearse(db);
-  } else await testPortal();
+  } else {
+    // This in-memory baseline omits the two test page fields, like the 146 snapshot.
+    // Keep the pre-122 rehearsal above intact. The staging variant expects another body.
+    await run(read('../reconcile/20261228163900_snapshot_assignment_catalog.sql'));
+    await testPortal();
+  }
 } finally {
   await db.close();
 }

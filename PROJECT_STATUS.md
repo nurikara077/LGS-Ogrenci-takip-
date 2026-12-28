@@ -1,5 +1,9 @@
 # Tarhan360 – Proje durumu
 
+## 28 Aralık 2026 · [146 · Aday testleri](docs/aday-testleri-146.md)
+
+25a523f üzerinde 1.943 Vitest, 24 farklı tarayıcı senaryosu, 46 kurtarma ve 31 portal SQL testi geçti. TypeScript ve iki derleme başarılı. Yalnız yalıtılmış test kurulumunda katalog geçişi tamamlandı. 115 ve 146 açık, 147 bekliyor.
+
 ## 28 Aralık 2026 · [146 · Birleşik prova](docs/birlesik-gecis-146.md)
 
 146 arşivinde altı geçiş, ters sıra ve iki kesinti kontrolü geçti. 51 tablo, 5.677 satır, 2.780 etkin izin ve 11 sütun izni eşleşti. Yalnız yalıtılmış kopya doğrulandı. 115 ve 146 açık. 147 bekliyor. Uygulama, uzak veritabanları ve canlı değişmedi.

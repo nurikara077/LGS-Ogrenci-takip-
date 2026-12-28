@@ -807,6 +807,10 @@ Bu talimat [LGS-Ogrenci-takip-](https://github.com/nurikara077/LGS-Ogrenci-takip
 
 - 49 · [146 · Birleşik prova](docs/birlesik-gecis-146.md) · 146 arşivinde altı geçiş, ters sıra ve iki kesinti kontrolü geçti. 51 tablo, 5.677 satır, 2.780 etkin izin ve 11 sütun izni eşleşti. 111 dış anahtar ve üç şifreli dosya doğrulandı. Yalnız yalıtılmış kopya doğrulandı. 115 ve 146 açık. 147 bekliyor. Sırada bağımsız kaynak kanıtı ve güncel aday kabulü var.
 
+- 50 · 146 · 25a523f staging READY doğrulandı. Bağımsız makbuz bulunamadı. İlk portal SQL koşusunda 29/31, iki hedef listesi hatası var.
+- 51 · 146 · Test modelindeki eski katalog gövdesi doğrulandı. Yalnız yalıtılmış portal yoluna uyumlu geçiş eklendi. 31/31 ve ayrı 145 provası geçti.
+- 52 · [146 · Aday testleri](docs/aday-testleri-146.md) · 25a523f üzerinde 1.943 Vitest, 24 farklı tarayıcı senaryosu, 46 kurtarma ve 31 portal SQL testi geçti. TypeScript ve iki derleme başarılı. Yalnız yalıtılmış test kurulumunda katalog geçişi tamamlandı. 115 ve 146 açık, 147 bekliyor. Sırada 115 kaynak kanıtı ve üç rolün uzak kabulü var.
+
 ## İş sırası
 
 [TASKS.md](TASKS.md#plan-112) içindeki altı aşamayı listelenen sırayla izle. 092 ve 109 eski numaralarıyla birer kez sayılır. Ertelenen işi kendiliğinden başlatma. Karşılanmayan bağımlılıkları ilgili satıra yaz. Plan onayı canlı erişimi, SQL uygulaması, silme veya yayın yetkisi vermez.
