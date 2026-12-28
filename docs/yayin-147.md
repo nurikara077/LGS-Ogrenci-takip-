@@ -33,3 +33,13 @@ Canlı ortaokul panelinde 8-A sınıfından 18 ve bireysel atanmış 2 sınıfs�
 8-A Fen Bilimleri önizlemesinde aynı adlı kitaplar yayınevi ile ayrıldı. Önceki ödev işareti ve verilmiş üç konunun kilidi görüldü. Madde ve Endüstri için seçili 35 testin bağımsız toplamı gösterilen 233 soruyla eşleşti. Gönderim yapılmadı.
 
 7–13 Aralık haftasında günlük görevler, 14 Aralık kontrol günü, 21–27 Aralık ve 28 Aralık–3 Ocak boş planları görüldü. Kaynak listesi, LGS net ve puan alanları ile rapor ekranı açıldı. Ana menüye dönüldü. Canlı veri düzenlenmedi. Öğrenci kabulü ve son dal eşitlemesi bekliyor.
+
+## Öğrenci oturumu ve yayın kapanışı · 28 Aralık 2026
+
+**147 tamamlandı.** Canlıda öğrenci ana sayfasında rol ve sınıf göründü. Ödevler filtresinde 9 bekleyen ve 8 tamamlanan kart toplam 17 kartla eşleşti. Genel ilerleme 8/17, yuvarlanmış %47. Çalışmalarım ekranında 8 kart açıldı.
+
+7–13 Aralık planında 101–131 aralığındaki 31 sayfa yedi güne boşluk veya tekrar olmadan dağıtılmıştı. 14 Aralık kontrol günü ve 28 Aralık–3 Ocak boş haftası görüldü. Kaynaklarda 25 kitap, Limit aramasında 3 sonuç görüldü. Filtre temizlendi ve güncel haftaya dönüldü.
+
+Sınavlar ekranında yenilemeden sonra da sonuç yoktu. Salt okunur toplu sorguda bu sınıftaki ödev ve onay sayılarına uyan tek etkin profilde sonuç sayısı sıfırdı. Dolu sınav ayrıntısı bu oturumda doğrulanamadı. Başka bir hesaba erişim denenmedi.
+
+Üç oturumdan sonra 51 tablonun 49'u yedekle birebir eşleşti. Yalnız oturumlar 31→34 ve geçiş geçmişi 19→25 değişti. 2cdfc37 sonrası kabul notları yalnız belgeleri güncelledi. SQL tekrar çalıştırılmamalı. 148 için yönetici ödevlerindeki ad gösterimini ve sonuç bulunan yetkili öğrenci oturumunda sınav ayrıntısını incele. 148 başlatılmadı.

@@ -2,7 +2,7 @@
 
 ## 28 Aralık 2026 · Görev 147
 
-[147 · Öğretmen kontrolü](docs/yayin-147.md) · Canlı ortaokulda 18 sınıf öğrencisi ve 2 bireysel öğrenci etkin atama sayılarıyla eşleşti. Ödev önizlemesi, haftalık plan, kaynaklar, LGS ve raporlar açıldı. Yönetici ad gösterimi bulgusu açık. Öğrenci oturumu bekleniyor.
+[147 · Yayın tamamlandı](docs/yayin-147.md) · Altı geçiş uygulandı. Canlıda üç oturum kontrol edildi. Öğrenci ekranında 9 bekleyen, 8 tamamlanan ödev ve %47 ilerleme tutarlı. Oturum ve geçiş geçmişi dışında 49 tablo yedekle aynı. Yönetici ödevlerinde eksik ad gösterimi ve dolu öğrenci sınav ayrıntısı 148 kapsamında izlenecek.
 
 ## 28 Aralık 2026 · [146 · Kapanış ve harici kopya teyidi](docs/son-yedek-146.md)
 

@@ -2,7 +2,7 @@
 
 ## 28 Aralık 2026 · Görev 147
 
-[147 · Canlı yayın](docs/yayin-147.md) · 68ee0c2 iki adreste READY. Altı geçiş uygulandı. 50 veri ve Storage tablosu eşleşti. Yalnız geçiş geçmişi 19→25 oldu. Üç rolün oturumsuz isteği 401. Oturumlu kabul bekleniyor.
+[147 · Yayın tamamlandı](docs/yayin-147.md) · Altı geçiş uygulandı. Canlıda üç oturum kontrol edildi. Öğrenci ekranında 9 bekleyen, 8 tamamlanan ödev ve %47 ilerleme tutarlı. Oturum ve geçiş geçmişi dışında 49 tablo yedekle aynı. Yönetici ödevlerinde eksik ad gösterimi ve dolu öğrenci sınav ayrıntısı 148 kapsamında izlenecek.
 
 | Hedef | GitHub dalı | Vercel projesi ve sabit adres |
 | --- | --- | --- |

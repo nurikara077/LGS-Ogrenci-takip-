@@ -2,7 +2,7 @@
 
 ## 28 Aralık 2026 · Görev 147
 
-[147 · Yönetici kontrolü](docs/yayin-147.md) · İki adres 2cdfc37 READY. İki kademede sınıf, öğrenci ve ödev listeleri açıldı. Bazı ödevlerde öğrenci adı gösterilmiyor. 418 ödevin tümünde ilişkiler sağlam. Öğretmen kontrolü geçti. Öğrenci oturumu bekleniyor.
+[147 · Yayın tamamlandı](docs/yayin-147.md) · Altı geçiş uygulandı. Canlıda üç oturum kontrol edildi. Öğrenci ekranında 9 bekleyen, 8 tamamlanan ödev ve %47 ilerleme tutarlı. Oturum ve geçiş geçmişi dışında 49 tablo yedekle aynı. Yönetici ödevlerinde eksik ad gösterimi ve dolu öğrenci sınav ayrıntısı 148 kapsamında izlenecek.
 
 Son belge incelemesi 28 Aralık 2026. Aşağıdaki durumlar [112 planına](TASKS.md#plan-112) göre izlenir. Test kabulü, yayın ve canlı doğrulama ayrı kayıtlardır.
 
