@@ -140,9 +140,39 @@ export async function checkCombined146(db,eff,cols,{scoped=true,previous=false}=
     await check(current);
     console.log('PASS up',steps[i].slice(0,14),current.length);
   }
+  const keepSQL=read('../reconcile/rollback-146-keep-20261228223000.sql');
+  const retainFifth=()=>apply(4,keepSQL);
+  if(scoped){
+    // Compare the standalone package with the exact definitions captured
+    // before the upgrade, keeping only the four rewrites and private helpers.
+    const retained=states[6].filter(f=>!weekly.includes(f.name)).map(f=>{
+      if(![...changes[1],...changes[3],...changes[5]].includes(f.name))return f;
+      return initial.find(old=>old.sig===f.sig);
+    });
+    assert.equal(retained.length,213);
+    const fail=async (prepare,code)=>{
+      await assert.rejects(tx(async()=>{await run(prepare);await retainFifth();}),{code});
+      await check(states[6]);
+    };
+    await fail('ALTER VIEW education_private.hw146_tasks ALTER COLUMN education_level DROP DEFAULT','P7146');
+    await fail('REVOKE EXECUTE ON FUNCTION public.education_student_weekly_page(text,text,public.education_level,date,integer) FROM service_role','P7147');
+    // A dependent view blocks the last DROP, after all reader replacements.
+    await fail(`CREATE TEMP VIEW keep_dependency AS SELECT education_private.teacher_weekly_page(
+      'synthetic','synthetic','MIDDLE_SCHOOL','synthetic',current_date,0) AS result`,'2BP01');
+    await assert.rejects(tx(async()=>{await retainFifth();await run('SELECT 1/0');}),{code:'22012'});
+    await check(states[6]);
+    await tx(retainFifth);
+    await check(retained);
+    await assert.rejects(tx(retainFifth),{code:'P7147'});
+    await check(retained);
+    await batch([0,1,2,3,5],forward);
+    await check(states[6]);
+    console.log('PASS standalone retained rollback, drift, dependency, interruption, repeat and reapply');
+  }
   if(previous){
     const {checkPrevious146}=await import('./check-146-previous.mjs');
     await checkPrevious146(db,async keep=>{
+      if(keep&&scoped)return retainFifth();
       for(const i of back)if(!keep||i!==4)await apply(i,reverse[i]);
     });
     await check(states[6]);

@@ -4,6 +4,8 @@ Son belge incelemesi 28 Aralık 2026. Aşağıdaki durumlar [112 planına](TASKS
 
 ## Öncelikli takip
 
+- [146 · Kalıcı geri dönüş paketi](docs/geri-donus-paketi-146.md) · Tam geri dönüş 42501 üretir. Beşinci düzeltme korununca iki kademede 12/12 geçti. Kesim kopyasındaki karar işaretleri ve yeni bağımlılıklar tekrar kontrol edilmeli.
+
 - [146 · Önceki sürüm uyumu](docs/onceki-surum-146.md) · e2d01d1 API koduyla iki kademede yeni şemada ve yalnız beşinci geçiş korununca 12/12 test ödevi işlemi geçti. Tam geri dönüşte 12/12 işlem 42501 ve API 403 verdi. Etkilenen yazmaları açma. Tarayıcı ve gerçek oturum kapsam dışı.
 
 - [146 · Sahiplik devri olmadan beşinci geçiş](docs/devirsiz-gecis-146.md) · Yerel alternatif geçti. Özel görünümler ve işlev kopyaları kaynak değişiminde yeniden incelenmeli. Eski şemadaki 42501 ve kesim anı kontrolü açık.

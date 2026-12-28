@@ -131,6 +131,15 @@ export async function checkPrevious146(db,reverse){
       });
       await rollbackProbe(()=>attempt('create-retained',create),true);
       await attempt('page',()=>action('assignment-create',p));
+      const page=await task('PAGE_TARGET');
+      await sql('SAVEPOINT marker');
+      await attempt('direct',()=>action('homework-approval',{taskId:page,expected:'PENDING',approved:true}));
+      const marker=()=>one("SELECT starts_with(verification_note,'DIRECT_074:') AS protected FROM public.tasks WHERE id=$1",[page]);
+      assert.ok((await marker()).protected);
+      await assert.rejects(rollbackProbe(async()=>{},true),{code:'P7099'});
+      assert.ok((await marker()).protected);
+      await sql('ROLLBACK TO marker; RELEASE marker');
+      console.log('PASS protected 074 decision',level);
       await attempt('create',create);
       const taskId=await task('TEST_TARGET');
       const {id:taskTestId}=await one('SELECT id FROM public.task_tests WHERE organization_id=$1 AND task_id=$2',[org,taskId]);

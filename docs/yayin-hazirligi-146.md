@@ -6,7 +6,7 @@
 
 ### [Önceki sürümün yalıtılmış API testi](onceki-surum-146.md)
 
-e2d01d1 API koduyla iki kademede yeni şemada ve yalnız beşinci geçiş korununca 12/12 test ödevi işlemi geçti. Tam geri dönüşte 12/12 işlem 42501 ve API 403 verdi. Etkilenen yazmaları açma. 146 açık. Sırada geri dönüş paketinin yalıtılmış doğrulaması ve kesim hazırlığı var. 147 bekliyor.
+e2d01d1 API koduyla iki kademede yeni şemada ve yalnız beşinci geçiş korununca 12/12 test ödevi işlemi geçti. Tam geri dönüşte 12/12 işlem 42501 ve API 403 verdi. Etkilenen yazmaları açma. 146 açık. [Kalıcı paket](geri-donus-paketi-146.md) yalıtılmış kopyada doğrulandı. Sırada kesim hazırlığı var. 147 bekliyor.
 
 ### [Sahiplik devri gerektirmeyen alternatif](devirsiz-gecis-146.md)
 

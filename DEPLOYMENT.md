@@ -7,6 +7,10 @@
 
 İki Vercel projesi aynı depoyu kullanır. Proje adı, dal, tam commit kimliği, dağıtım hedefi ve Supabase projesini birlikte kontrol et. Gizli değerleri yazdırma.
 
+## 28 Aralık 2026 · [146 · Kalıcı geri dönüş paketi](docs/geri-donus-paketi-146.md)
+
+Yalıtılmış kopyada 6 → 4 → 3 → 2 → 1 geri alındı. 20261228223000 korundu. Eski API iki kademede 12/12 geçti. Korunan öğretmen kararlarında paket durdu. 51 tablo ve 5.677 satır korundu. Uzak ortamlara uygulanmadı. 146 açık. Kesim yedeği, hedef yetkileri, yeni prova ve yayın onayı bekliyor. 147 başlamadı.
+
 ## 28 Aralık 2026 · [146 · Önceki sürüm uyumu](docs/onceki-surum-146.md)
 
 e2d01d1 API koduyla iki kademede yeni şemada ve yalnız beşinci geçiş korununca 12/12 test ödevi işlemi geçti. Tam geri dönüşte 12/12 işlem 42501 ve API 403 verdi. Etkilenen yazmaları açma. Yalnız bellek kopyası ve sentetik aktörler kullanıldı. Canlıya erişilmedi. 146 açık. Sırada geri dönüş paketinin yalıtılmış doğrulaması ve kesim hazırlığı var. 147 bekliyor.
