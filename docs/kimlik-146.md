@@ -2,6 +2,12 @@
 
 28 Aralık 2026 · [Staging 09500b2](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/09500b2a089460b561de25c7f58de1f00254364a)
 
+## Güncel sonuç · Gerçek iki arşiv karşılaştırıldı
+
+Staging 935ad8f üzerinden scope-146.cjs çevrimdışı çalıştırıldı. Çıktı **MATCH 146/114: 10/10. LIMITED**, çıkış 2. Dört dosyanın beklenen SHA-256 değerleri ve şifreli envanterler doğrulandı. Adayların kurum, kademe ve aktarım kimliği kümeleri çift yönlü eşleşti. Aktarım başlıkları (14), aktarım satırları (230) ve öğrenci sonuçları (230) aynı sırada ve aynı içerikte. Kimlikler bellekte kaldı. Dosya türleri kanıtlanmadı. Bu sonuç yalnız bu iki veri anına ait. [Yayın değerlendirmesi](yayin-hazirligi-146.md) geçerlidir.
+
+## Önceki inceleme
+
 **Gerçek kapsam doğrulanamadı.** Çalışma alanında ve erişilebilir kayıtlı dosyalarda 146 ve 114 yedekleri ile şifreli envanterleri bulunamadı. Kullanıcının iki harici kopya teyidi geçerli. Gerçek kimlikler okunmadı. Canlıya, uzak veritabanına ve Storage’a erişilmedi.
 
 ## Sonraki yerel kontrol
@@ -35,4 +41,4 @@ Node 24.24.0 ve PGlite 0.6.4 ile geçici kopyada `node --test check-format.cjs c
 
 Ayrıca geçici sentetik raporlar ve şifreli paketlerle dört komut denemesi yapıldı. Tek paket sınırlı sonuç, eşleşen iki paket MATCH verdi. Yanlış anahtar ve aynı sayıda farklı adaylar STOP verdi. Çıktıda işlem kimliği görülmedi. Girdi dosyalarının özetleri çalıştırma öncesiyle eşleşti. Geçici dosyalar temizlendi.
 
-Gerçek paket üzerinde sonuç alınana kadar kimlik kapsamı açık. Eşleşme sağlansa bile [kaynak tamlığı](kurtarma-kabulu-146.md), istisna kararı ve yayın onayı ayrı değerlendirilir. 115 ve 146 açık, 147 başlamadı.
+İlk incelemede açık olan kimlik kapsamı yukarıdaki gerçek karşılaştırmayla bu iki paket için doğrulandı. Eşleşme sağlansa bile [kaynak tamlığı](kurtarma-kabulu-146.md), istisna kararı ve yayın onayı ayrı değerlendirilir. 115 ve 146 açık, 147 başlamadı.

@@ -1,5 +1,9 @@
 # Tarhan360 – Proje durumu
 
+## 28 Aralık 2026 · [146 · Yayın değerlendirmesi](docs/yayin-hazirligi-146.md)
+
+114 ve 146 paketlerinde 10/10 kimlik ve üç sınav tablosu eşleşti. Kaynak türleri hâlâ belirsiz, sonuç LIMITED. 20261228153300 önkoşulu 146 yedeğinde sağlanmıyor. 115 ve 146 açık. 147 başlatılmayacak. Sadece yerel kanıt ve staging incelendi. SQL uygulanmadı.
+
 ## 28 Aralık 2026 · [146 · Branş kontrolü](docs/fen-brans-146.md)
 
 Test adresi 3c0fb98 READY. Gerçek öğretmen oturumunda 8A ve 9-A için ödev ve paket kontrolleri geçti. Ödev kaydedilmedi. Dokuz tablo özeti önceki ölçümle aynı. Canlıya erişilmedi. 146 açık, 147 bekliyor.

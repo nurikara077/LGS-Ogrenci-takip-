@@ -791,6 +791,10 @@ Bu talimat [LGS-Ogrenci-takip-](https://github.com/nurikara077/LGS-Ogrenci-takip
 
 - 41 · 146 · İlk kutu etkileşiminde iki test seçimsiz göründü. Test 2 ile iki doğrudan tekrarda yalnız 11 soru değişti. Form kaydedilmeden kapandı. 146 açık.
 
+- 42 · [146 · Kimlikler](docs/kimlik-146.md) · Gerçek yerel arşivlerde MATCH 10/10, LIMITED (2). Sırada katalog geçiş önkoşulu var.
+
+- 43 · [146 · Yayın değerlendirmesi](docs/yayin-hazirligi-146.md) · 114 ve 146 paketlerinde 10/10 kimlik ve üç sınav tablosu eşleşti. Kaynak türleri hâlâ belirsiz, sonuç LIMITED. 20261228153300 önkoşulu 146 yedeğinde sağlanmıyor. 115 ve 146 açık. 147 başlatılmayacak. Sırada yalıtılmış katalog uyumu ve bağımsız kaynak kanıtı var.
+
 ## İş sırası
 
 [TASKS.md](TASKS.md#plan-112) içindeki altı aşamayı listelenen sırayla izle. 092 ve 109 eski numaralarıyla birer kez sayılır. Ertelenen işi kendiliğinden başlatma. Karşılanmayan bağımlılıkları ilgili satıra yaz. Plan onayı canlı erişimi, SQL uygulaması, silme veya yayın yetkisi vermez.

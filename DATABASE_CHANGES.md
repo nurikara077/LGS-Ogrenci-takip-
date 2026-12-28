@@ -2,6 +2,10 @@
 
 Test ve canlı Supabase projelerini ayrı izle. Her kayıt için tarih, ortam, geçiş adı, ilgili dosya, uygulama sonucu, veri kontrolü ve geri dönüş koşullarını yaz. Hazırlanmış SQL ile uygulanmış işlemi ayır. Gizli değerleri ve satır içeriklerini kaydetme.
 
+## 28 Aralık 2026 · [146 · Yayın değerlendirmesi](docs/yayin-hazirligi-146.md)
+
+114 ve 146 paketlerinde 10/10 kimlik ve üç sınav tablosu eşleşti. Kaynak türleri hâlâ belirsiz, sonuç LIMITED. 20261228153300 önkoşulu 146 yedeğinde sağlanmıyor. 115 ve 146 açık. 147 başlatılmayacak. Sadece yerel kanıt ve staging incelendi. SQL uygulanmadı.
+
 ## 28 Aralık 2026 · [146 · Basınç Test 37](docs/fen-brans-146.md)
 
 Ana branş kontrolü korundu. Ödev ve paket ekranları uyumsuz test seçimini önceden engelliyor. Atamalar ve veritabanı değişmedi. 146 açık, 147 bekliyor.

@@ -31,4 +31,4 @@ Her iki kopya da 706 satırı kendi başlangıcına göre korudu. İkisinde de 1
 3. Yetkili karar sahibi kabul ettiği riski, gerekçeyi, sürümü, tarihi, sorumluyu ve yeniden inceleme zamanını kaydetsin. Önerilen süre yalnız incelenen yedek ve sürümle sınırlıdır. Yeni aktarımlar [107 kurallarını](aktarim-turu-107.md) izlemeli.
 4. Kanıt bulunursa özgün türü ve varsa PDF yolunu, boyutunu ve ham dosya özetini bağımsız listeyle doğrula. Gerçek kayıtları değiştirmeden standart kurtarmayı yeniden sına. Kanıt sağlanamazsa mevcut plan kapsamında sınırlı sonuç açık kalır. Farklı bir yayın ölçütü istenirse bunun için ayrıca açık karar gerekir.
 
-**Durum** — Harici kopyalar için önceki kullanıcı teyidi geçerli. Kimlik kapsamı bu turda doğrulanmadı. Risk kabulü, kabul ölçütü değişikliği ve yayın onayı verilmedi.
+**Durum** — Harici kopyalar için önceki kullanıcı teyidi geçerli. Sonraki [gerçek karşılaştırma](kimlik-146.md) 10/10 eşleşti. Bu tespit kaynak belirsizliğini kaldırmaz. Risk kabulü, kabul ölçütü değişikliği ve yayın onayı verilmedi.
