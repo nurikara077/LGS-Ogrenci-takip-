@@ -2,6 +2,10 @@
 
 Test ve canlı Supabase projelerini ayrı izle. Her kayıt için tarih, ortam, geçiş adı, ilgili dosya, uygulama sonucu, veri kontrolü ve geri dönüş koşullarını yaz. Hazırlanmış SQL ile uygulanmış işlemi ayır. Gizli değerleri ve satır içeriklerini kaydetme.
 
+## 28 Aralık 2026 · [146 · Sürümlü ödev geçişi](docs/odev-gecis-146.md)
+
+[İleri SQL](database/reconcile/20261228114602_homework_dispatch.sql) ve [geri dönüş](database/reconcile/rollback-20261228114602_homework_dispatch.sql) yalnız yerel PGlite kopyasında doğrulandı. Dört sabit çağrı, genel izin yok. Geri dönüş eski 42501 davranışını geri getirir. Kayıtlar korundu.
+
 ## 28 Aralık 2026 · [146 · Ödev yönetimi](docs/odev-yonetimi-146.md)
 
 [Prova](database/release/check-146.mjs) onay ve yönetim için iki ek sabit işlemle genişletildi. Genel izin verilmedi. Tüm geçici SQL geri alındı. 5.677 satır ve 2.780 izin aynı. Uzak SQL değişmedi.

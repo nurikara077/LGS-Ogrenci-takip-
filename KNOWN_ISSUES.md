@@ -4,7 +4,7 @@ Son belge incelemesi 28 Aralık 2026. Aşağıdaki durumlar [112 planına](TASKS
 
 ## Öncelikli takip
 
-- [146 · Ödev yönetimi](docs/odev-yonetimi-146.md) · İki kademede teslim edilmiş testin onayı ve geri alınması, sınıf testinin düzenlenmesi ve seçili öğrenci testinin silinmesi özgün işlevlerle 42501 verdi. Dar yetkili bellek denemesi geçti. Doğrudan onay ve kısmi silme iki durumda da geçti. Kalıcı çözüm bekliyor. 10 belirsiz kaynak ve harici teyit açık.
+- [146 · Sürümlü ödev geçişi](docs/odev-gecis-146.md) · Yalıtılmış kabul geçti. Özgün 42501 geri dönüşte tekrar beklenir. Uzak hedef gövdeleri, sahiplik devri ve çalıştırma yetkileri doğrulanmadı. 10 belirsiz aktarım ve harici teyit açık.
 
 - [146 · Yalıtılmış geçmiş sınav kurtarması](docs/yayin-hazirligi-146.md) · 114 sınırlı kurtarma geçti. Dosyaların eksiksizliği kanıtlanmadı. 10 tür belirsiz, standart kurtarma açık.
 

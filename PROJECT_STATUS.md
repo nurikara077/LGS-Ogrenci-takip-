@@ -1,8 +1,8 @@
 # Tarhan360 – Proje durumu
 
-## 28 Aralık 2026 · [146 · Ödev yönetimi](docs/odev-yonetimi-146.md)
+## 28 Aralık 2026 · [146 · Sürümlü ödev geçişi](docs/odev-gecis-146.md)
 
-İki kademede teslim edilmiş testin onayı ve geri alınması, sınıf testinin düzenlenmesi ve seçili öğrenci testinin silinmesi özgün işlevlerle 42501 verdi. Dar yetkili bellek denemesi geçti. Doğrudan onay ve kısmi silme iki durumda da geçti. Kalıcı geçiş yok. 146 açık. 147 beklemede. [28 Aralık yedeği](docs/yedek-146.md) LIMITED. 115, 10 belirsiz aktarım ve harici teyit açık.
+20261228114602 ileri ve geri SQL hazır. İki kademede 8/8 senaryo ve iki tur geçti. 5.677 kayıt korundu. Uzak ortama uygulanmadı. Hedef uyumu ve sahiplik devri yetkisi bekliyor. [Yedek](docs/yedek-146.md) LIMITED. 115, 146, 10 belirsiz aktarım ve harici teyit açık. 147 beklemede.
 
 ## 28 Aralık 2026 · [146 · 114 kopyasında geçiş ve geri dönüş](docs/yayin-hazirligi-146.md)
 

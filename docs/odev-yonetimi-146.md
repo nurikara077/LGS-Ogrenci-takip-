@@ -25,4 +25,4 @@ Dört geçiş, kesinti kontrolleri, iki geri dönüş ve yeniden uygulama geçti
 
 ## Karar
 
-146 açık, 147 beklemede. Kalıcı geçiş yok. Sonraki adım dört sabit çağrı için en dar izinleri ve geri dönüşü içeren sürümlü geçişi yalıtılmış ortamda değerlendirmek. 115, 10 belirsiz aktarım, yeni yedek ve anahtarın ayrı harici teyidi, sorumlular ve yayın onayı bekleniyor.
+146 açık, 147 beklemede. [Sürümlü geçiş ve geri dönüş](odev-gecis-146.md) daha sonra yalnız bellekte doğrulandı. 115, 10 belirsiz aktarım, yeni yedek ve anahtarın ayrı harici teyidi, sorumlular ve yayın onayı bekleniyor.

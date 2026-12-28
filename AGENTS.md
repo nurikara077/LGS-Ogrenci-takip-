@@ -731,6 +731,12 @@ Bu talimat [LGS-Ogrenci-takip-](https://github.com/nurikara077/LGS-Ogrenci-takip
 
 - 9 · [146 · Ödev yönetimi](docs/odev-yonetimi-146.md) · İki kademede teslim edilmiş testin onayı ve geri alınması, sınıf testinin düzenlenmesi ve seçili öğrenci testinin silinmesi özgün işlevlerle 42501 verdi. Dar yetkili bellek denemesi geçti. Doğrudan onay ve kısmi silme iki durumda da geçti. Geçiş ve geri dönüş sonrası kayıtlar ve izinler korundu. Sırada sürümlü çözümün yalıtılmış değerlendirmesi var. 146 açık.
 
+- 10 · 28c5080 ve izin karşılaştırması incelendi. Sırada dört çağrının imzasını ve kaynak gövdesini doğrulayan sürümlü SQL ile ters işlemi hazırlamak var.
+
+- 11 · 20261228114602 ileri ve geri SQL ilk yalıtılmış turda geçti. Sırada dört geçiş üstünde iki kademe, kesinti ve yetki kontrolleri var.
+
+- 12 · [146 · Sürümlü ödev geçişi](docs/odev-gecis-146.md) · 20261228114602 ileri ve geri SQL hazır. İki kademede 8/8 senaryo ve iki tur geçti. 5.677 kayıt korundu. Uzak ortama uygulanmadı. Sırada hedef uyumu ve sahiplik devri yetkisinin değerlendirilmesi var. 146 açık, 147 beklemede.
+
 ## İş sırası
 
 [TASKS.md](TASKS.md#plan-112) içindeki altı aşamayı listelenen sırayla izle. 092 ve 109 eski numaralarıyla birer kez sayılır. Ertelenen işi kendiliğinden başlatma. Karşılanmayan bağımlılıkları ilgili satıra yaz. Plan onayı canlı erişimi, SQL uygulaması, silme veya yayın yetkisi vermez.
