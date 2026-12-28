@@ -2,9 +2,9 @@
 
 ## 28 Aralık 2026 · Güncel karar
 
-**Yayın beklemede.** 115 ve 146 açık. Önce 10 aktarımın bağımsız kaynak kanıtı ve standart kabul gerekli. Kesim anı, geri dönüş uyumu ve sürüme özel onay bekliyor. 147 başlatılmadı. Aşağıdaki tarihsel kayıtlardaki aday testi ve panel kontrolü eksikleri bu sürüm için kapandı.
+**Yayın beklemede.** 115 tamamlandı. Kullanıcı, 114 ve 146 yedeklerinde kimlikleri eşleşen on eski sınav aktarımının kaynak belirsizliğini kabul etti. Yalnız bu belirsizlik yayın engeli olmaktan çıktı. Teknik sonuç LIMITED olarak korunur. 146 açık. Sırada hedef ve geri dönüş uyumu, kesim anı kontrolleri ve sürüme özel onay var. 147 başlatılmadı.
 
-### Bu incelemede yeniden doğrulananlar
+### 4c03537 incelemesinde doğrulananlar
 
 - GitHub staging ve [test adresi](https://lgs-ogrenci-takip-staging.vercel.app/) aynı [4c03537](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/4c03537db02d9f1783f3ee22bb0339e043a97e9f) sürümünde, Vercel READY. 0c60971 ile fark altı Markdown dosyası. Birleşik prova kaydı 25a523f sonrasında belgeler dışında yalnız yerel SQL test hazırlığı değişti. Uygulama ve geçiş dosyaları aynı.
 - Yerel Vitest sonuç dosyasında 1.943 başarılı, 0 başarısız, 0 bekleyen test var. [146 yedek raporundaki](yedek-146.md) SHA-256 değerleri ZIP, şifreli veri, envanter ve izin dosyaları için yeniden hesaplanan değerlerle eşleşti. Anahtar açılmadı. Ayrı harici kopyalar önceki kullanıcı teyidine dayanıyor.
@@ -17,7 +17,7 @@
 
 ### Yayından önce sırayla kapatılacak koşullar
 
-1. **115 · Kaynak tamlığı.** [114 ve 146 karşılaştırmasında](kimlik-146.md) 10/10 kimlik ve üç sınav tablosu eşleşti. Bu eşleşme özgün dosya türünü kanıtlamıyor. 14 etiketsiz aktarımda bir PDF bağlantısı, üç Excel düzeltme işareti ve on belirsiz kaynak var. Dosya kaybı sonucuna varılamaz. Aynı döneme ait bağımsız yükleme listesi veya makbuzlarla her başlığı eşleştir. PDF için yol, boyut ve ham dosya özetini doğrula. Tür tahmin etme. [105](kurtarma-dogrulama-105.md) ve [standart kurtarma](kurtarma-kabulu-146.md) geçene kadar LIMITED sürer. [115 risk ve kabul şartları](sinirli-kurtarma-115.md) değerlendirildi. [Dar kapsamlı istisna](istisna-146.md) onaylanmadı.
+1. **146 · İstisnanın sınırını doğrula.** [115 kararı](sinirli-kurtarma-115.md) yalnız [eşleşen on aktarım](kimlik-146.md) için geçerlidir. Kesim provasındaki on aktarımı kurum, kademe ve aktarım kimliğiyle iki yönlü karşılaştır. Sayı tek başına yeterli olmaz. İlgili başlık, satır, sonuç ve ilişkileri doğrula. Mevcut dosyaların bütünlüğünü denetle. Kapsam değişirse, yeni belirsizlik, kanıtlanmış dosya eksikliği veya açıklanmamış veri farkı varsa dur ve yeniden değerlendir. Yeni kanıt çıkarsa incele. Tür tahmin etme.
 2. **146 · Hedef ve geri dönüş.** Yalnız izinli incelemede kesin sürümü, gerçek şema ve geçiş geçmişini, yürütücünün sahiplik devri yetkisini ve önceki dağıtımın uyumunu doğrula. [Prova sırasına](birlesik-gecis-146.md) staging alternatiflerini ekleme. Toplu otomatik geçiş çalıştırma. Geri dönüş eski 42501 hatasını da geri getiriyor. Önceki uygulamayı otomatik açma.
 3. **146 · Kesim ve onay.** [Yayın prosedürüne](../DEPLOYMENT.md) göre sorumluları, bakım aralığını, yönetici ve destek erişimini belirle. İzinli kesimde yazmaların durduğunu ve bekleyen işlemlerin bittiğini doğrula. Güncel yedeği, Storage envanterini, harici kopyaları ve anahtarı kontrol et. Yalıtılmış geri yükleme, ileri ve geri prova, veri ve izin karşılaştırması ile 074 korumasını doğrula. Aday değişirse etkilenen kontrolleri yenile. Tüm koşullar ve sürüme özel açık onay olmadan 147'ye geçme.
 

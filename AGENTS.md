@@ -818,6 +818,8 @@ Bu talimat [LGS-Ogrenci-takip-](https://github.com/nurikara077/LGS-Ogrenci-takip
 
 - 57 · [115 · Sınırlı kurtarma](docs/sinirli-kurtarma-115.md) · 46/46 sentetik test geçti. On aktarım için LIMITED yalnız yalıtılmış incelemeyi destekliyor. Risk kabulü verilmedi. 115 ve 146 açık, 147 bekliyor. Sırada bağımsız kaynak kanıtı ve standart kurtarma var.
 
+- 58 · [115 · Sınırlı risk kabulü](docs/sinirli-kurtarma-115.md) · 115 tamamlandı. Kullanıcı, 114 ve 146 yedeklerinde kimlikleri eşleşen on eski sınav aktarımının kaynak belirsizliğini kabul etti. Yalnız bu belirsizlik yayın engeli olmaktan çıktı. Teknik sonuç LIMITED olarak korunur. 146 açık. Sırada hedef ve geri dönüş uyumu, kesim anı kontrolleri ve sürüme özel onay var. 147 başlatılmadı.
+
 ## İş sırası
 
 [TASKS.md](TASKS.md#plan-112) içindeki altı aşamayı listelenen sırayla izle. 092 ve 109 eski numaralarıyla birer kez sayılır. Ertelenen işi kendiliğinden başlatma. Karşılanmayan bağımlılıkları ilgili satıra yaz. Plan onayı canlı erişimi, SQL uygulaması, silme veya yayın yetkisi vermez.

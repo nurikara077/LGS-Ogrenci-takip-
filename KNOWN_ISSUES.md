@@ -4,11 +4,13 @@ Son belge incelemesi 28 Aralık 2026. Aşağıdaki durumlar [112 planına](TASKS
 
 ## Öncelikli takip
 
+- [115 · Sınırlı risk kabulü](docs/sinirli-kurtarma-115.md) · 115 tamamlandı. Kullanıcı, 114 ve 146 yedeklerinde kimlikleri eşleşen on eski sınav aktarımının kaynak belirsizliğini kabul etti. Yalnız bu belirsizlik yayın engeli olmaktan çıktı. Teknik sonuç LIMITED olarak korunur. 146 açık. Sırada hedef ve geri dönüş uyumu, kesim anı kontrolleri ve sürüme özel onay var. 147 başlatılmadı.
+
 - [115 · Sınırlı kurtarma](docs/sinirli-kurtarma-115.md) · Mevcut sonuçlar eşleşse de özgün belgeyle itiraz incelemesi yapılamayabilir. Yeni belirsizlik veya doğrulanmış dosya eksikliği istisna dışıdır.
 
-- [146 · Son yayın değerlendirmesi](docs/yayin-hazirligi-146.md) · Geri dönüş eski 42501 hatasını da geri getiriyor. Önceki uygulamayı otomatik açma. 115 ve 146 açık. Önce 10 aktarımın bağımsız kaynak kanıtı ve standart kabul gerekli. Kesim anı, geri dönüş uyumu ve sürüme özel onay bekliyor. 147 başlatılmadı.
+- [146 · Son yayın değerlendirmesi](docs/yayin-hazirligi-146.md) · Geri dönüş eski 42501 hatasını da geri getiriyor. Önceki uygulamayı otomatik açma. 146 açık. Kesim anı, geri dönüş uyumu ve sürüme özel onay bekliyor. 147 başlatılmadı.
 
-- [146 · Gerçek panel oturumları](docs/panel-oturumlari-146.md) · Yönetici ve öğretmen oturumları iki kademede doğrulandı. Ana sayfada 8 sınıf, listelerde 7 aktif sınıf var. Bir lise sınıfı pasif. Kesinti sonrasında öğrenci kontrolü iki kademede tamamlandı. 115 ve 146 sürüyor, 147 bekliyor.
+- [146 · Gerçek panel oturumları](docs/panel-oturumlari-146.md) · Yönetici ve öğretmen oturumları iki kademede doğrulandı. Ana sayfada 8 sınıf, listelerde 7 aktif sınıf var. Bir lise sınıfı pasif. Kesinti sonrasında öğrenci kontrolü iki kademede tamamlandı. 146 sürüyor, 147 bekliyor.
 
 - [146 · Aday testleri](docs/aday-testleri-146.md) · Yerel panel testleri geçti. Uzak üç rol kabulü ve bağımsız kaynak kanıtı bekliyor. ExcelJS boyut uyarısı sürüyor.
 
@@ -20,7 +22,7 @@ Son belge incelemesi 28 Aralık 2026. Aşağıdaki durumlar [112 planına](TASKS
 
 - [146 · Kurtarma kabulü](docs/kurtarma-kabulu-146.md) · Aynı paket tam tür listesiyle geçerken her belirsiz başlık için PDF beklentisinde MISSING_PDF verdi. Dosya yokluğundan Excel türü çıkarılamaz.
 
-- [146 · Harici kopya teyidi](docs/yayin-hazirligi-146.md) · 28 Aralık yedeği ve anahtarı için iki ayrı harici kopya kullanıcı teyitli. Bağımsız yükleme listesi bulunamadı. 10 aktarım belirsiz. 115 ve 146 açık, 147 bekliyor.
+- [146 · Harici kopya teyidi](docs/yayin-hazirligi-146.md) · 28 Aralık yedeği ve anahtarı için iki ayrı harici kopya kullanıcı teyitli. Bağımsız yükleme listesi bulunamadı. 10 aktarım belirsiz. 146 açık, 147 bekliyor.
 
 - [146 · Staging ödev testi](docs/staging-odev-146.md) · Testte geçti. 20261228114602 ile birleştirme. Diğer hedefler doğrulanmadı.
 
@@ -30,7 +32,7 @@ Son belge incelemesi 28 Aralık 2026. Aşağıdaki durumlar [112 planına](TASKS
 
 - [146 · Yerel 114 kontrolü](docs/yayin-hazirligi-146.md) · Yerel dosyalara erişim sağlandı. Harici kopyalar kullanıcı teyitli. On aktarımın belirsizliği standart kurtarmayı engelliyor.
 
-- [146 · 114 kopyasında geçiş ve geri dönüş](docs/yayin-hazirligi-146.md) · 145 için beklenen kopya provası geçti. 114 sonrası güncellik, 115 tam kabulü ve yayın sorumluları açık. 147 bekliyor.
+- [146 · 114 kopyasında geçiş ve geri dönüş](docs/yayin-hazirligi-146.md) · 145 için beklenen kopya provası geçti. 114 sonrası güncellik, 115 istisnasının kapsam kontrolü ve yayın sorumluları açık. 147 bekliyor.
 
 - [144 · İki kademede panel kabulü](docs/paneller-144.md) · Altı akışta kritik hata görülmedi. 138 çoklu profil bildirim yetkisi ile 111 geçmiş farkı açık. Sentetik oturumlar uzak API kabulü sağlamaz.
 
@@ -78,7 +80,7 @@ Son belge incelemesi 28 Aralık 2026. Aşağıdaki durumlar [112 planına](TASKS
 
 - [125 · LGS kabulü](docs/lgs-kabul-125.md) testte giderildi. Puan iki bireysel ekranda raporlarla eşleşti. Canlıya aktarılmadı.
 
-- [124 · Excel ve PDF kabulü](docs/sinav-yukleme-124.md) testte geçti. Güncel yükleme doğrulaması geçmişteki etiketsiz aktarımların kaynağını belirlemez. 115 açık.
+- [124 · Excel ve PDF kabulü](docs/sinav-yukleme-124.md) testte geçti. Güncel yükleme doğrulaması geçmişteki etiketsiz aktarımların kaynağını belirlemez. 115 sınırlı risk kabulüyle kapandı.
 
 - [122 · Haftalık plan](docs/haftalik-plan-122.md) testte giderildi. 500 sınırı geçmiş haftayı kesmiyor. 145 provasında 20261226193000 geçişini kullan. Eşzamanlı 20261226224500 taslağı testte uygulanmadı.
 
@@ -88,7 +90,7 @@ Son belge incelemesi 28 Aralık 2026. Aşağıdaki durumlar [112 planına](TASKS
 
 - **116 tamamlandı** · [116 · Sentetik rol kontrolleri](docs/rol-kapsami-116.md) uygulama düzeyinde geçti. 113’teki şema ve politika farkları için uzak ortam eşdeğerliği sonucu çıkarma.
 
-- **115 açık** · [123 · Aktarım kanıtları](docs/aktarim-kaniti-123.md) kapsamında 114 yedeğinde 3 Excel işareti ve 1 PDF bağlantısı bulundu. 10 kaynak belirsiz. 105 UNKNOWN_KIND ile durdu. Bağımsız envanter ve harici kopya teyidi bekliyor.
+- **115 tamamlandı · Kalan risk** · [123 · Aktarım kanıtları](docs/aktarim-kaniti-123.md) kapsamında 114 yedeğinde 3 Excel işareti ve 1 PDF bağlantısı bulundu. 10 kaynak belirsiz. 105 UNKNOWN_KIND ile durdu. Tam kaynak kanıtı eksik. Harici kopyalar kullanıcı teyitli.
 
 - **113 tamamlandı** · [113 incelemesi](docs/ortam-karsilastirma-113.md) ile 44 ortak sütun ve 33 işlev tanımında fark bulundu. 114–116 ve 145 için canlı şemayı esas al. Eski dal temizliğinde test projesinin Production dalını dikkate al.
 - **092 ertelendi** · Tarihsel ZIP ve fark için kurtarma kanıtı bekleniyor. Yeni paketi 114–115 ile ayrı izle. Çoklu PDF doğrulamasında yalnız sentetik testler yeterli olmaz.

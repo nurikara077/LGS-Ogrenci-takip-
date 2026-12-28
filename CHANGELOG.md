@@ -2,7 +2,11 @@
 
 Yeni kayıtları en üste ekle. Tarihi, görev numarasını, ortamı, kullanıcıya etkisini, doğrulamayı ve varsa bilinen commit bağlantısını yaz. Dağıtımı ayrıca doğruladıysan yayın durumunu kaydet.
 
-## 28 Aralık 2026 · [115 · Sınırlı kurtarma](docs/sinirli-kurtarma-115.md)
+## 28 Aralık 2026 · [115 · Sınırlı risk kabulü](docs/sinirli-kurtarma-115.md)
+
+115 tamamlandı. Kullanıcı, 114 ve 146 yedeklerinde kimlikleri eşleşen on eski sınav aktarımının kaynak belirsizliğini kabul etti. Yalnız bu belirsizlik yayın engeli olmaktan çıktı. Teknik sonuç LIMITED olarak korunur. 146 açık. Sırada hedef ve geri dönüş uyumu, kesim anı kontrolleri ve sürüme özel onay var. 147 başlatılmadı. Yalnız belgeler değişti. Canlıya erişilmedi.
+
+## 28 Aralık 2026 · Karar öncesi inceleme · [115 · Sınırlı kurtarma](docs/sinirli-kurtarma-115.md)
 
 Staging 17168a4 READY. 46/46 sentetik test geçti. On aktarım için LIMITED yalnız yalıtılmış incelemeyi destekliyor. Risk kabulü verilmedi. 115 ve 146 açık, 147 bekliyor. Sırada bağımsız kaynak kanıtı ve standart kurtarma var. Gerçek kayıtlar ve canlı değişmedi.
 

@@ -7,6 +7,10 @@
 
 İki Vercel projesi aynı depoyu kullanır. Proje adı, dal, tam commit kimliği, dağıtım hedefi ve Supabase projesini birlikte kontrol et. Gizli değerleri yazdırma.
 
+## 28 Aralık 2026 · [115 · Sınırlı risk kabulü](docs/sinirli-kurtarma-115.md)
+
+115 tamamlandı. Kullanıcı, 114 ve 146 yedeklerinde kimlikleri eşleşen on eski sınav aktarımının kaynak belirsizliğini kabul etti. Yalnız bu belirsizlik yayın engeli olmaktan çıktı. Teknik sonuç LIMITED olarak korunur. 146 açık. Sırada hedef ve geri dönüş uyumu, kesim anı kontrolleri ve sürüme özel onay var. 147 başlatılmadı.
+
 ## 28 Aralık 2026 · [146 · Son yayın değerlendirmesi](docs/yayin-hazirligi-146.md)
 
 Yayın beklemede. Staging 4c03537 READY. Otomatik kontrollerden sonra yalnız belgeler değişti. Üç rol iki kademede doğrulandı. Yerel yedek özetleri 4/4 eşleşti. Geri dönüş eski 42501 hatasını da geri getiriyor. Önceki uygulamayı otomatik açma. 115 ve 146 açık. Önce 10 aktarımın bağımsız kaynak kanıtı ve standart kabul gerekli. Kesim anı, geri dönüş uyumu ve sürüme özel onay bekliyor. 147 başlatılmadı. Canlıya erişilmedi.
@@ -296,7 +300,9 @@ Güncel paket ve ayrı anahtar yerelde doğrulandı. 115 provası bekliyor. Eski
 
 ### Dosya kurtarma kabulü
 
-[104](docs/kurtarma-kapsami-104.md) uyarınca tek PDF başarısıyla tüm dosyaları doğrulanmış sayma. Kaynak listesi, paket ve veritabanı bağlantılarını karşılaştır. Excel de pdf_path üretir. pdf_sha256 ham dosya özeti değildir. Belirsiz bağlantıları çözmeden tam kabul verme. [105](docs/kurtarma-dogrulama-105.md) için bağımsız kaynak listesi ve aktarım türü kanıtı gerekir. LIMITED sonucunu yayın kanıtı sayma.
+[104](docs/kurtarma-kapsami-104.md) uyarınca tek PDF başarısıyla tüm dosyaları doğrulanmış sayma. Kaynak listesi, paket ve veritabanı bağlantılarını karşılaştır. Excel de pdf_path üretir. pdf_sha256 ham dosya özeti değildir. Belirsiz bağlantıları çözmeden tam kabul verme. [105](docs/kurtarma-dogrulama-105.md) için bağımsız kaynak listesi ve aktarım türü kanıtı gerekir. LIMITED tek başına yayın kanıtı değildir.
+
+**[115 · Sınırlı risk kabulü](docs/sinirli-kurtarma-115.md)** · 115 tamamlandı. Kullanıcı, 114 ve 146 yedeklerinde kimlikleri eşleşen on eski sınav aktarımının kaynak belirsizliğini kabul etti. Yalnız bu belirsizlik yayın engeli olmaktan çıktı. Teknik sonuç LIMITED olarak korunur. Kesim provasındaki on aktarımı kurum, kademe ve aktarım kimliğiyle iki yönlü karşılaştır. Sayı tek başına yeterli olmaz. İlgili başlık, satır, sonuç ve ilişkileri doğrula. Mevcut dosyaların bütünlüğünü denetle. Kapsam değişirse, yeni belirsizlik, kanıtlanmış dosya eksikliği veya açıklanmamış veri farkı varsa dur ve yeniden değerlendir. Yeni kanıt çıkarsa incele. Tür tahmin etme. Diğer tüm yedek, izin, geri dönüş ve yayın koşulları geçerlidir.
 
 ### SQL adaylarının sırası
 

@@ -2,6 +2,10 @@
 
 28 Aralık 2026 · [Staging 6cf7181](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/6cf7181c3cd87952f107c78c57d6bae16d6ad0f2)
 
+**[Güncel karar](sinirli-kurtarma-115.md)** · 115 tamamlandı. Kullanıcı, 114 ve 146 yedeklerinde kimlikleri eşleşen on eski sınav aktarımının kaynak belirsizliğini kabul etti. Yalnız bu belirsizlik yayın engeli olmaktan çıktı. Teknik sonuç LIMITED olarak korunur.
+
+## Karar öncesi değerlendirme
+
 **Öneri — On eski aktarım için kaynak belirsizliği ayrı bir risk olarak belgelenebilir. Bugün istisna onaylanmadı.** Mevcut kabul koşulları altında bu kayıt, [115](yedek-115.md) için eksik kaynak kanıtını tamamlamaz veya [146](yayin-hazirligi-146.md) için yayın engelini kaldırmaz. 147 bekliyor.
 
 ## Hangi risk kabul edilebilir?
@@ -31,4 +35,4 @@ Her iki kopya da 706 satırı kendi başlangıcına göre korudu. İkisinde de 1
 3. Yetkili karar sahibi kabul ettiği riski, gerekçeyi, sürümü, tarihi, sorumluyu ve yeniden inceleme zamanını kaydetsin. Önerilen süre yalnız incelenen yedek ve sürümle sınırlıdır. Yeni aktarımlar [107 kurallarını](aktarim-turu-107.md) izlemeli.
 4. Kanıt bulunursa özgün türü ve varsa PDF yolunu, boyutunu ve ham dosya özetini bağımsız listeyle doğrula. Gerçek kayıtları değiştirmeden standart kurtarmayı yeniden sına. Kanıt sağlanamazsa mevcut plan kapsamında sınırlı sonuç açık kalır. Farklı bir yayın ölçütü istenirse bunun için ayrıca açık karar gerekir.
 
-**Durum** — Harici kopyalar için önceki kullanıcı teyidi geçerli. Sonraki [gerçek karşılaştırma](kimlik-146.md) 10/10 eşleşti. Bu tespit kaynak belirsizliğini kaldırmaz. Risk kabulü, kabul ölçütü değişikliği ve yayın onayı verilmedi.
+**Karar öncesindeki durum** — Harici kopyalar için önceki kullanıcı teyidi geçerli. Sonraki [gerçek karşılaştırma](kimlik-146.md) 10/10 eşleşti. Bu tespit kaynak belirsizliğini kaldırmaz. Risk kabulü, kabul ölçütü değişikliği ve yayın onayı verilmedi.
