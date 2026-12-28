@@ -838,6 +838,8 @@ Bu talimat [LGS-Ogrenci-takip-](https://github.com/nurikara077/LGS-Ogrenci-takip
 
 - 67 · [147 · Yönetici kontrolü](docs/yayin-147.md) · İki adres 2cdfc37 READY. İki kademede sınıf, öğrenci ve ödev listeleri açıldı. Bazı ödevlerde öğrenci adı gösterilmiyor. 418 ödevin tümünde ilişkiler sağlam. Öğretmen ve öğrenci oturumları bekleniyor.
 
+- 68 · [147 · Öğretmen kontrolü](docs/yayin-147.md) · Canlı ortaokulda 18 sınıf öğrencisi ve 2 bireysel öğrenci etkin atama sayılarıyla eşleşti. Ödev önizlemesi, haftalık plan, kaynaklar, LGS ve raporlar açıldı. Yönetici ad gösterimi bulgusu açık. Öğrenci oturumu bekleniyor.
+
 ## İş sırası
 
 [TASKS.md](TASKS.md#plan-112) içindeki altı aşamayı listelenen sırayla izle. 092 ve 109 eski numaralarıyla birer kez sayılır. Ertelenen işi kendiliğinden başlatma. Karşılanmayan bağımlılıkları ilgili satıra yaz. Plan onayı canlı erişimi, SQL uygulaması, silme veya yayın yetkisi vermez.

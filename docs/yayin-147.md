@@ -25,3 +25,11 @@ Kullanıcı kesintiyi başlattı. Vercel paused ve API 503 doğrulandı. Şema, 
 Canlı ve test adresleri 2cdfc37 READY. Canlıda kurum yöneticisinin dokuz menüsü göründü. Ortaokulda 4 sınıf ve 20 öğrenci, lisede 2 sınıf ve 0 öğrenci listelendi. Ödev Takibi lisede boş, ortaokulda dolu. İlk kademe geri seçildi. Düzenleme yapılmadı.
 
 Bazı ödevlerde “Öğrenci kaydı bulunamadı” görüldü. Salt okunur incelemede 418 ödevin tamamının aynı kurum ve kademede öğrenci ve kullanıcı bağlantısı var. Boş ad yok. 22 ödev tek bir pasif öğrenci veya hesapla ilişkili. Pasif profilin ekrandaki listede yer almaması olası, satır bazında nedeni kesinleştirilmedi. AdminTasksView önceki canlı sürümle aynı. Bu bulguyu ayrıca incele. Öğretmen ve öğrenci oturumları bekleniyor.
+
+## Öğretmen oturumu · 28 Aralık 2026
+
+Canlı ortaokul panelinde 8-A sınıfından 18 ve bireysel atanmış 2 sınıfsız öğrenci göründü. Salt okunur etkin atama sorgusunda 20 öğrenciye erişen tek öğretmen için dağılım aynı. Kişi bazında kimlik karşılaştırılmadı.
+
+8-A Fen Bilimleri önizlemesinde aynı adlı kitaplar yayınevi ile ayrıldı. Önceki ödev işareti ve verilmiş üç konunun kilidi görüldü. Madde ve Endüstri için seçili 35 testin bağımsız toplamı gösterilen 233 soruyla eşleşti. Gönderim yapılmadı.
+
+7–13 Aralık haftasında günlük görevler, 14 Aralık kontrol günü, 21–27 Aralık ve 28 Aralık–3 Ocak boş planları görüldü. Kaynak listesi, LGS net ve puan alanları ile rapor ekranı açıldı. Ana menüye dönüldü. Canlı veri düzenlenmedi. Öğrenci kabulü ve son dal eşitlemesi bekliyor.

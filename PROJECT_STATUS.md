@@ -2,7 +2,7 @@
 
 ## 28 Aralık 2026 · Görev 147
 
-[147 · Yönetici kontrolü](docs/yayin-147.md) · İki adres 2cdfc37 READY. İki kademede sınıf, öğrenci ve ödev listeleri açıldı. Bazı ödevlerde öğrenci adı gösterilmiyor. 418 ödevin tümünde ilişkiler sağlam. Öğretmen ve öğrenci oturumları bekleniyor.
+[147 · Öğretmen kontrolü](docs/yayin-147.md) · Canlı ortaokulda 18 sınıf öğrencisi ve 2 bireysel öğrenci etkin atama sayılarıyla eşleşti. Ödev önizlemesi, haftalık plan, kaynaklar, LGS ve raporlar açıldı. Yönetici ad gösterimi bulgusu açık. Öğrenci oturumu bekleniyor.
 
 ## 28 Aralık 2026 · [146 · Kapanış ve harici kopya teyidi](docs/son-yedek-146.md)
 
