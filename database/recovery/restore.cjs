@@ -65,7 +65,12 @@ function checkResults(doc,imports) {
 }
 
 function checkFiles(doc,storage,inventory) {
+  return validateFiles(doc,storage,inventory,false);
+}
+
+function validateFiles(doc,storage,inventory,legacy) {
   const strict=inventory!==undefined;
+  if(legacy) requireMatch(strict,'INVENTORY_REQUIRED');
   if(strict) requireMatch(inventory?.version===1,'INVENTORY_VERSION');
   const bucketPath=(bucket,name)=>{
     requireMatch(bucket===PDF_BUCKET,'UNSUPPORTED_BUCKET');
@@ -84,10 +89,31 @@ function checkFiles(doc,storage,inventory) {
   } else {
     requireMatch(files.size>0,'EMPTY_WITHOUT_INVENTORY');
   }
-  let excel=0;
+  let excel=0,unlabelled=0,linked=0,excelHints=0,uncertain=0;
+  const corrections=new Set();
+  if(legacy) {
+    for(const row of doc['public.exam_result_import_rows'].rows) {
+      if(row.manual_correction?.source==='EXCEL') corrections.add(row.import_id);
+    }
+  }
   for(const row of imports.values()) {
     requireMatch(row.pdf_path===examPath(row),'IMPORT_PATH');
-    const kind=kinds?.get(row.id)?.kind;
+    const entry=kinds?.get(row.id);
+    const kind=entry?.kind;
+    if(legacy) {
+      requireMatch(entry && entry.path===row.pdf_path,'INVENTORY_IMPORT');
+      requireMatch(kind===row.source_kind && entry.sha===row.source_pdf_sha256,'SOURCE_CONFLICT');
+      // Only explicit historical nulls qualify. Never infer a type or edit a row.
+      if(kind===null && row.source_pdf_sha256===null) {
+        unlabelled++;
+        if(files.has(row.pdf_path)) linked++;
+        else if(corrections.has(row.id)) excelHints++;
+        else uncertain++;
+        continue;
+      }
+      if(kind==='PDF') requireMatch(text(entry.sha) && entry.sha===sources.get(row.pdf_path)?.sha256,'PDF_SOURCE');
+      if(kind==='EXCEL') requireMatch(entry.sha===null,'EXCEL_CONFLICT');
+    }
     if(strict) requireMatch(kind==='PDF' || kind==='EXCEL','UNKNOWN_KIND');
     if(kind==='EXCEL') {
       requireMatch(!objects.has(row.pdf_path) && !files.has(row.pdf_path),'EXCEL_CONFLICT');
@@ -117,6 +143,7 @@ function checkFiles(doc,storage,inventory) {
     if(!strict || /^[a-f0-9]{32}$/.test(tag)) requireMatch(hash(data,'md5')===tag,'ETAG');
     bytes+=data.length;
   }
+  if(legacy) return {count:files.size,bytes,excel,strict:false,unlabelled,linked,excelHints,uncertain};
   return {count:files.size,bytes,excel,strict};
 }
 
@@ -214,11 +241,20 @@ async function restore(db,records) {
     assert.ok(row.same && row.verified);
     count+=row.n;
   }
-  console.log('PASS tables:',tables.length,'rows:',count,'functions:',schema.functions.length,'policies:',schema.policies.length);
+  return ['tables:',tables.length,'rows:',count,'functions:',schema.functions.length,'policies:',schema.policies.length];
+}
+
+function readEncrypted(filename,key) {
+  const clear=open(fs.readFileSync(filename),key);
+  try { return JSON.parse(clear.toString('utf8')); } finally { clear.fill(0); }
 }
 
 async function main() {
   const [keyPath,...args]=process.argv.slice(2);
+  const legacy=args[0]==='--legacy-isolated';
+  if(legacy && (args.length!==2 || !args[1] || args[1].startsWith('--'))) throw Error('Usage');
+  const directory=legacy?path.resolve(args[1]):__dirname;
+  if(legacy) args.splice(0,2);
   let inventory;
   if(args[0]==='--inventory') {
     args.shift();
@@ -229,18 +265,30 @@ async function main() {
   if(!keyPath || (args.length && (args.length!==2 || option!=='--export' || !dest)))
     throw Error('Usage');
   const key=fs.readFileSync(keyPath);
-  const file=fs.readFileSync(path.join(__dirname,'backup.t360'));
-  let clear;
-  try { clear=open(file,key); } finally { key.fill(0); }
-  const records=JSON.parse(clear.toString('utf8'));
-  clear.fill(0);
+  let records;
+  try {
+    records=readEncrypted(path.join(directory,'backup.t360'),key);
+    if(legacy) {
+      inventory=readEncrypted(path.join(directory,'inventory.t360'),key).inventory;
+      assert.deepEqual(inventory,JSON.parse(records.inventory));
+    }
+  } finally { key.fill(0); }
   const storage=JSON.parse(records.storage);
-  const checked=checkFiles(JSON.parse(records.data),storage,inventory);
+  const checked=validateFiles(JSON.parse(records.data),storage,inventory,legacy);
   const {PGlite}=require('@electric-sql/pglite');
   const {pgcrypto}=require('@electric-sql/pglite/contrib/pgcrypto');
   const {uuid_ossp}=require('@electric-sql/pglite/contrib/uuid_ossp');
   const db=new PGlite('memory://',{extensions:{pgcrypto,uuid_ossp}});
-  try { await db.waitReady; await restore(db,records); } finally { await db.close(); }
+  let summary;
+  try { await db.waitReady; summary=await restore(db,records); } finally { await db.close(); }
+  if(legacy) {
+    console.warn('LIMITED: memory only. Source completeness not verified.',...summary,
+      'PDF files:',checked.count,'bytes:',checked.bytes,'unlabelled:',checked.unlabelled,
+      'linked files:',checked.linked,'Excel hints without file:',checked.excelHints,'unresolved:',checked.uncertain);
+    process.exitCode=2;
+    return;
+  }
+  console.log('PASS',...summary);
   if(checked.strict) console.log('PASS inventory PDFs:',checked.count,'bytes:',checked.bytes,'Excel:',checked.excel);
   else {
     console.log('PASS PDF bytes:',checked.bytes,'SHA-256 and ETag','files:',checked.count);

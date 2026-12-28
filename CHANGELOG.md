@@ -2,6 +2,10 @@
 
 Yeni kayıtları en üste ekle. Tarihi, görev numarasını, ortamı, kullanıcıya etkisini, doğrulamayı ve varsa bilinen commit bağlantısını yaz. Dağıtımı ayrıca doğruladıysan yayın durumunu kaydet.
 
+## 28 Aralık 2026 · [146 · Yalıtılmış geçmiş sınav kurtarması](docs/yayin-hazirligi-146.md)
+
+Kurtarma aracına açık seçimli --legacy-isolated eklendi. 39/39 test geçti. Varsayılan katı denetim korundu.
+
 ## 28 Aralık 2026 · [146 · UNKNOWN_KIND çözüm yolu](docs/yayin-hazirligi-146.md)
 
 Bellekte eksik tür, tam liste ve eksik PDF davranışı doğrulandı. Kayıtlar ve kod değişmedi.

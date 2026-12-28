@@ -688,6 +688,14 @@ Bu talimat [LGS-Ogrenci-takip-](https://github.com/nurikara077/LGS-Ogrenci-takip
 
 - 4 · [146 · UNKNOWN_KIND çözüm yolu](docs/yayin-hazirligi-146.md) sentetik listede sınandı. Gerçek kaynaklar için bağımsız envanter bekleniyor. Sıkı kontrolü koru.
 
+## Adım kaydı · 28 Aralık 2026 · 146 yalıtılmış geçmiş kayıt modu
+
+- 1 · 61f7809 tabanında 114 dosya özetleri ve boş tür alanları doğrulandı. Sırada sıkı yolu değiştirmeden yalnız bellek içi sınırlı kurtarma var.
+
+- 2 · --legacy-isolated yalnız şifreli eşleşen envanter ve bellek veritabanıyla çalışıyor. Gerçek 114 denemesi LIMITED döndü. 51 tablo ve 5.675 satır eşleşti. Sırada olumsuz senaryoların son tekrarı var.
+
+- 3 · [146 · Yalıtılmış geçmiş sınav kurtarması](docs/yayin-hazirligi-146.md) için 39/39 test geçti. Sınırlı mod çıkış kodu 2 verir. Sıkı yol 114 için UNKNOWN_KIND döndürüyor. 115 ve 146 açık. 147 başlatılmadı.
+
 ## İş sırası
 
 [TASKS.md](TASKS.md#plan-112) içindeki altı aşamayı listelenen sırayla izle. 092 ve 109 eski numaralarıyla birer kez sayılır. Ertelenen işi kendiliğinden başlatma. Karşılanmayan bağımlılıkları ilgili satıra yaz. Plan onayı canlı erişimi, SQL uygulaması, silme veya yayın yetkisi vermez.

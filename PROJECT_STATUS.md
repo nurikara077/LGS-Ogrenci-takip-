@@ -1,5 +1,9 @@
 # Tarhan360 – Proje durumu
 
+## 28 Aralık 2026 · [146 · Yalıtılmış geçmiş sınav kurtarması](docs/yayin-hazirligi-146.md)
+
+Gerçek 114 paketi bellekte LIMITED sonucu ile geri yüklendi. 10 aktarımın kaynağı belirsiz. 115 ve 146 açık. 145 ertelendi. 147 bekliyor.
+
 ## 28 Aralık 2026 · [146 · UNKNOWN_KIND çözüm yolu](docs/yayin-hazirligi-146.md)
 
 146 açık. Özgün kayıtlar korunarak ayrı kaynak listesi kullanılabilir. 10 tür belirsiz. 147 bekliyor.

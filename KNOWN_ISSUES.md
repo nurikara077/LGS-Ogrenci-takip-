@@ -4,6 +4,8 @@ Son belge incelemesi 28 Aralık 2026. Aşağıdaki durumlar [112 planına](TASKS
 
 ## Öncelikli takip
 
+- [146 · Yalıtılmış geçmiş sınav kurtarması](docs/yayin-hazirligi-146.md) · 114 sınırlı kurtarma geçti. Dosyaların eksiksizliği kanıtlanmadı. 10 tür belirsiz, standart kurtarma açık.
+
 - [146 · UNKNOWN_KIND çözüm yolu](docs/yayin-hazirligi-146.md) · Eksik kaynak türleri gerçek pakette çözülmedi. Sentetik doğrulama yalnız yöntemi sınar.
 
 - [146 · Yerel 114 kontrolü](docs/yayin-hazirligi-146.md) · Yerel dosyalara erişim sağlandı. Harici kopyalar kullanıcı teyitli. On aktarımın belirsizliği standart kurtarmayı engelliyor.

@@ -1,5 +1,31 @@
 # 146 · Yayın öncesi yedek ve geri dönüş kontrolü
 
+## 28 Aralık 2026 · Yalıtılmış geçmiş sınav kurtarması
+
+**Alternatif mod doğrulandı. 146 açık, 147 bekliyor.** [61f7809](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/61f78097e0bcdc7e4e138a25b5219f075951d9ee) tabanındaki [kurtarma aracına](../database/recovery/restore.cjs) ayrı bir seçenek eklendi. Standart kontrol ve önceki paket içeriği korundu. Uygulama veya uzak SQL değişmedi.
+
+### Kullanım ve sonuç
+
+Yalnızca güvenilir yerel paket üzerinde, ağdan yalıtılmış ortamda güncel depo aracını kullan. Paket klasöründe backup.t360 ve inventory.t360 bulunmalı. Anahtar dosyası ayrı kalmalı. Node 20.11.0 ve @electric-sql/pglite 0.3.15 ile sınandı. Aşağıdaki iki yol yer tutucudur.
+
+```text
+node database/recovery/restore.cjs ANAHTAR_DOSYASI --legacy-isolated PAKET_KLASORU
+```
+
+- Bu seçenek yalnız bellek içi PGlite kullanır. Uzak hedef, şifresiz dışa aktarım ve ek seçenek kabul etmez. İşlem sonunda bellek veritabanı kapatılır. Kaynak türü yazılmaz veya değiştirilmez.
+- Şifreli yan envanter ile paketteki liste eşleşmelidir. İki tarafta da açıkça null olan tür ve ham PDF özeti için dosya bağlantısı ve Excel düzeltme kanıtı ayrı sayılır. Alan eksikliği veya çelişki kabul edilmez. Kayıt ilişkileri, nesne yolları, beklenen PDF dosyaları, dosya boyutları ve özetleri, tablo içerikleri ile işlev gövdeleri denetlenir.
+- Sınırlı sonuç **LIMITED ve çıkış kodu 2** verir. Bu, eksiksiz kaynak kanıtı veya yayın onayı sağlamaz. Hata kodu 1. Standart kurtarma otomasyonunda 2 başarılı sonuç olarak yorumlanmamalı.
+
+### 114 paketiyle gözlem
+
+[114](yedek-114.md) veri anı 26 Aralık 2026 21.08.41 Türkiye saati. Arşiv ve envanterin SHA-256 değerleri işlemden önce ve sonra 114 kaydıyla aynı. Gerçek pakette sonuç LIMITED. 51 tabloda 5.675 satırın içerik ve özet karşılaştırması geçti. 202 işlev gövdesi kontrol edildi ve 48 politika kuruldu. Bu sayım tüm yetkilerin davranış testi değildir. 230 aktarım satırı ve 230 sınav sonucu korundu. Tek PDF (91.316 bayt) bellek içinde doğrulandı. Storage’a yükleme veya kalıcı geri dönüş yapılmadı.
+
+14 boş tür içinde bir PDF bağlantısı, üç dosyasız Excel düzeltme işareti ve 10 belirsiz aktarım var. Hiçbirine tür atanmadı. Standart checkFiles özgün envanterle yeniden UNKNOWN_KIND verdi. [115](yedek-115.md) kapanmadı. Kaynak envanteri, güncellik, hedef kopyada dönüş ve sorumlu teyitleri bekleniyor. 145 ertelendi. Canlıya erişilmedi.
+
+### Testler
+
+[Biçim](../database/recovery/check-format.cjs) ve [146](../database/recovery/check-146.cjs) testleri ayrı geçici çalışma dizininde 39/39 geçti. Atlanan yok. Sıkı ve sınırlı yol, yanlış envanter, beklenen PDF eksikliği, bilinmeyen geçersiz tür, kimlik ve kaynak uyuşmazlığı, bozuk dosya, eksik sonuç ve dışa aktarım engeli sınandı. Tüm uygulama testleri ve panel kabulü tekrarlanmadı. Geri dönüş için yeni seçeneği kullanmayı bırakmak yeterli. SQL geri dönüşü gerekmiyor.
+
 ## 28 Aralık 2026 · UNKNOWN_KIND çözüm yolu
 
 [facc662](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/facc6628cdb32e1e01fde644ebb006c9929ff5e8) · Sıkı denetim türü ayrı envanterden okuyor. Gerçek kayıtları, özgün şifreli dosyaları ve kurtarma aracını değiştirmeden şu yol izlenebilir.
