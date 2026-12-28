@@ -4,6 +4,10 @@
 
 **Yayın beklemede.** 115 tamamlandı. Kullanıcı, 114 ve 146 yedeklerinde kimlikleri eşleşen on eski sınav aktarımının kaynak belirsizliğini kabul etti. Yalnız bu belirsizlik yayın engeli olmaktan çıktı. Teknik sonuç LIMITED olarak korunur. 146 açık. Sırada hedef ve geri dönüş uyumu, kesim anı kontrolleri ve sürüme özel onay var. 147 başlatılmadı.
 
+### 28 Aralık 22.20 TSİ sonrası [hedef kontrolü](hedef-kontrol-146.md)
+
+Canlı salt okunur incelendi. 49/51 tablo aynı. Oturum ve bildirim farkları nedeniyle yeni kesim yedeği gerekli. PDF, 202 işlev ve 2.780 etkin izin eşleşti. Bellekte altı geçiş ve geri dönüş geçti. Beşinci adımın sahiplik devri mevcut normal rollerle yapılamıyor. Önceki dağıtım belirlendi. Uygulama uyumu henüz doğrulanmadı.
+
 ### 4c03537 incelemesinde doğrulananlar
 
 - GitHub staging ve [test adresi](https://lgs-ogrenci-takip-staging.vercel.app/) aynı [4c03537](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/4c03537db02d9f1783f3ee22bb0339e043a97e9f) sürümünde, Vercel READY. 0c60971 ile fark altı Markdown dosyası. Birleşik prova kaydı 25a523f sonrasında belgeler dışında yalnız yerel SQL test hazırlığı değişti. Uygulama ve geçiş dosyaları aynı.

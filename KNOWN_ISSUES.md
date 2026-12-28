@@ -4,6 +4,8 @@ Son belge incelemesi 28 Aralık 2026. Aşağıdaki durumlar [112 planına](TASKS
 
 ## Öncelikli takip
 
+- [146 · Canlı hedef ve geri dönüş](docs/hedef-kontrol-146.md) · Canlı salt okunur incelendi. 49/51 tablo aynı. Oturum ve bildirim farkları nedeniyle yeni kesim yedeği gerekli. PDF, 202 işlev ve 2.780 etkin izin eşleşti. Bellekte altı geçiş ve geri dönüş geçti. Beşinci adımın sahiplik devri mevcut normal rollerle yapılamıyor. 115 kapalı, 146 açık, 147 bekliyor. Sırada yetki artırmadan yalıtılmış çözüm ve geri dönüş uyumu var.
+
 - [115 · Sınırlı risk kabulü](docs/sinirli-kurtarma-115.md) · 115 tamamlandı. Kullanıcı, 114 ve 146 yedeklerinde kimlikleri eşleşen on eski sınav aktarımının kaynak belirsizliğini kabul etti. Yalnız bu belirsizlik yayın engeli olmaktan çıktı. Teknik sonuç LIMITED olarak korunur. 146 açık. Sırada hedef ve geri dönüş uyumu, kesim anı kontrolleri ve sürüme özel onay var. 147 başlatılmadı.
 
 - [115 · Sınırlı kurtarma](docs/sinirli-kurtarma-115.md) · Mevcut sonuçlar eşleşse de özgün belgeyle itiraz incelemesi yapılamayabilir. Yeni belirsizlik veya doğrulanmış dosya eksikliği istisna dışıdır.

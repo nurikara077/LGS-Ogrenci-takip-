@@ -2,6 +2,10 @@
 
 Test ve canlı Supabase projelerini ayrı izle. Her kayıt için tarih, ortam, geçiş adı, ilgili dosya, uygulama sonucu, veri kontrolü ve geri dönüş koşullarını yaz. Hazırlanmış SQL ile uygulanmış işlemi ayır. Gizli değerleri ve satır içeriklerini kaydetme.
 
+## 28 Aralık 2026 · [146 · Canlı hedef ve geri dönüş](docs/hedef-kontrol-146.md)
+
+Staging b1e684d ve main e2d01d1 READY. Canlı salt okunur incelendi. 49/51 tablo aynı. Oturum ve bildirim farkları nedeniyle yeni kesim yedeği gerekli. PDF, 202 işlev ve 2.780 etkin izin eşleşti. Bellekte altı geçiş ve geri dönüş geçti. Beşinci adımın sahiplik devri mevcut normal rollerle yapılamıyor. 115 kapalı, 146 açık, 147 bekliyor. Sırada yetki artırmadan yalıtılmış çözüm ve geri dönüş uyumu var. Uzak SQL yazması veya yayın yapılmadı.
+
 ## 28 Aralık 2026 · [146 · Birleşik prova](docs/birlesik-gecis-146.md)
 
 146 arşivinde altı geçiş, ters sıra ve iki kesinti kontrolü geçti. 51 tablo, 5.677 satır, 2.780 etkin izin ve 11 sütun izni eşleşti. Yalnız yalıtılmış kopya doğrulandı. 115 ve 146 açık. 147 bekliyor. Uygulama, uzak veritabanları ve canlı değişmedi.
