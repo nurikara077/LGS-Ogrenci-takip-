@@ -16,6 +16,12 @@ Başlangıçta GitHub main ve staging ile iki Vercel adresi f9f22da sürümünde
 
 - Yönetici · 147 oturumunda iki kademe açıldı. 418 ödevin öğrenci ve kullanıcı ilişkileri sağlam. Silinmemiş 375 ödevin 20'si pasif öğrenci ve hesapla ilişkili. [Dizin](../api/_lib/supabaseDirectoryRepository.ts) yalnız etkin profilleri döndürüyor. [Ödev ekranı](../src/components/admin/AdminTasksView.tsx) silinmemiş ödevi tutuyor ve profili bulamayınca eksik kayıt mesajı gösteriyor. Görünür satırlar filtreye bağlı. Öneri, testte erişim kapsamını genişletmeden pasif öğrenci ile eksik kaydı ayırmak. Hesapları etkinleştirme.
 - Öğretmen · 147 oturumunda 18 sınıf ve 2 bireysel öğrenci, 35 test ve 233 soru, haftalık plan, LGS, kaynaklar ve raporlar doğrulandı. Canlı yazma denenmedi.
-- Öğrenci · 147 oturumunda 9 bekleyen ve 8 tamamlanan ödev, %47 ilerleme, boş ve dolu hafta, kaynak araması ve sonuçsuz sınav ekranı doğrulandı. Dolu sonuç kontrolü için yetkili oturum bekleniyor.
+- Öğrenci · 147 oturumunda 9 bekleyen ve 8 tamamlanan ödev, %47 ilerleme, boş ve dolu hafta, kaynak araması ve sonuçsuz sınav ekranı doğrulandı.
 
-148 açık. Yönetici bulgusu ve dolu sınav görünümü kapanmadan tam kabul verilmedi. 149 başlatılmadı.
+## Sonuç bulunan öğrenci oturumu · 28 Aralık 2026
+
+Kullanıcının açtığı canlı öğrenci oturumunda 12 LGS sonucu incelendi. Doğru eksi yanlışın üçte biri hesabıyla 72/72 ders, 24/24 oturum ve 12/12 toplam net gösterim hassasiyetinde eşleşti. Doğru, yanlış ve boş toplamları 12/12 geçti. Yenileme sonrasında tablolar aynı kaldı. Öğrenci ana sayfasına dönüldü.
+
+Grafikte 90 soruluk 11 sınavın netleri tarih sırasıyla 11/11 eşleşti. 45 soruluk sınav ayrıntılarda mevcut. Aynı soru sayısı kuralı nedeniyle bu grafikte yer almıyor. 12 belge puanı alanı boş. Salt okunur toplu sorguda ortaokul sonuçlarının güncel sürümüne bağlı LGS belge puanı yok. Dolu puan gösterimi bu veriyle sınanamadı.
+
+**148 açık.** Öğrenci sınav kontrolü geçti. Yönetici ödevlerinde pasif hesap gösterimi tam kabulü bekletiyor. Öneri, yalnız testte uygun etiketi ve aktif öğrenci davranışını doğrulamak. 149 başlatılmadı. Bu adımda yalnız staging belgeleri güncellendi.
