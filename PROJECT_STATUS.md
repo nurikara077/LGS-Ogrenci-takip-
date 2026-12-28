@@ -1,5 +1,9 @@
 # Tarhan360 – Proje durumu
 
+## 28 Aralık 2026 · [146 · Güncel yedek ve prova](docs/son-yedek-146.md)
+
+22.59.17 TSİ canlı yedeği salt okunur alındı. 51 tablo, 5.678 satır ve bir PDF doğrulandı. Altı geçiş ve beşinci düzeltmeyi koruyan geri dönüş yalıtılmış kopyada geçti. Tam geri dönüşte 42501 sürüyor. Canlıda değişiklik yapılmadı. 146 açık. Yeni harici kopyalar, bakım aralığı, kesim anı ve yayın onayı bekliyor. 147 başlamadı.
+
 ## 28 Aralık 2026 · [146 · Kalıcı geri dönüş paketi](docs/geri-donus-paketi-146.md)
 
 Yalıtılmış kopyada 6 → 4 → 3 → 2 → 1 geri alındı. 20261228223000 korundu. Eski API iki kademede 12/12 geçti. Korunan öğretmen kararlarında paket durdu. 51 tablo ve 5.677 satır korundu. Uzak ortamlara uygulanmadı. 146 açık. Kesim yedeği, hedef yetkileri, yeni prova ve yayın onayı bekliyor. 147 başlamadı.

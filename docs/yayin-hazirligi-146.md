@@ -4,6 +4,10 @@
 
 **Yayın beklemede.** 115 tamamlandı. Kullanıcı, 114 ve 146 yedeklerinde kimlikleri eşleşen on eski sınav aktarımının kaynak belirsizliğini kabul etti. Yalnız bu belirsizlik yayın engeli olmaktan çıktı. Teknik sonuç LIMITED olarak korunur. 146 açık. Sırada hedef ve geri dönüş uyumu, kesim anı kontrolleri ve sürüme özel onay var. 147 başlatılmadı.
 
+### [22.59.17 TSİ · Güncel yedek](son-yedek-146.md)
+
+22.59.17 TSİ canlı yedeği salt okunur alındı. 51 tablo, 5.678 satır ve bir PDF doğrulandı. Altı geçiş ve beşinci düzeltmeyi koruyan geri dönüş yalıtılmış kopyada geçti. Tam geri dönüşte 42501 sürüyor. 146 açık. Yeni harici kopyalar, bakım aralığı, kesim anı ve yayın onayı bekliyor. 147 başlamadı.
+
 ### [Önceki sürümün yalıtılmış API testi](onceki-surum-146.md)
 
 e2d01d1 API koduyla iki kademede yeni şemada ve yalnız beşinci geçiş korununca 12/12 test ödevi işlemi geçti. Tam geri dönüşte 12/12 işlem 42501 ve API 403 verdi. Etkilenen yazmaları açma. 146 açık. [Kalıcı paket](geri-donus-paketi-146.md) yalıtılmış kopyada doğrulandı. Sırada kesim hazırlığı var. 147 bekliyor.

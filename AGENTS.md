@@ -828,6 +828,8 @@ Bu talimat [LGS-Ogrenci-takip-](https://github.com/nurikara077/LGS-Ogrenci-takip
 
 - 62 · [146 · Kalıcı geri dönüş paketi](docs/geri-donus-paketi-146.md) · Yalıtılmış kopyada 6 → 4 → 3 → 2 → 1 geri alındı. 20261228223000 korundu. Eski API iki kademede 12/12 geçti. Korunan öğretmen kararlarında paket durdu. 51 tablo ve 5.677 satır korundu. 146 açık. Kesim yedeği, hedef yetkileri, yeni prova ve yayın onayı bekliyor. 147 başlamadı.
 
+- 63 · [146 · Güncel yedek ve prova](docs/son-yedek-146.md) · 22.59.17 TSİ canlı yedeği salt okunur alındı. 51 tablo, 5.678 satır ve bir PDF doğrulandı. Altı geçiş ve beşinci düzeltmeyi koruyan geri dönüş yalıtılmış kopyada geçti. Tam geri dönüşte 42501 sürüyor. 146 açık. Yeni harici kopyalar, bakım aralığı, kesim anı ve yayın onayı bekliyor. 147 başlamadı.
+
 ## İş sırası
 
 [TASKS.md](TASKS.md#plan-112) içindeki altı aşamayı listelenen sırayla izle. 092 ve 109 eski numaralarıyla birer kez sayılır. Ertelenen işi kendiliğinden başlatma. Karşılanmayan bağımlılıkları ilgili satıra yaz. Plan onayı canlı erişimi, SQL uygulaması, silme veya yayın yetkisi vermez.

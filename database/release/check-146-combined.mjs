@@ -21,7 +21,7 @@ const changes=[[],['teacher_exam_preview','student_portal_snapshot'],['teacher_e
   ['teacher_resource_preview'],['teacher_assignment_create','student_portal_write','teacher_homework_manage','teacher_homework_approval'],
   ['teacher_assignment_options']].map(names=>names.map(n=>'education_private.'+n));
 
-export async function checkCombined146(db,eff,cols,{scoped=true,previous=false}={}){
+export async function checkCombined146(db,eff,cols,{scoped=true,previous=false,inventorySums}={}){
   const {steps,forward}=plan(scoped);
   assert.equal(db.dataDir,'memory://');
   const run=sql=>db.exec(sql);
@@ -71,7 +71,15 @@ export async function checkCombined146(db,eff,cols,{scoped=true,previous=false}=
     rows('SELECT oid,convalidated,pg_get_constraintdef(oid) AS def FROM pg_constraint WHERE connamespace IN (SELECT oid FROM pg_namespace WHERE nspname IN '+scope+') ORDER BY oid')
   ]);
   const baseline=await data(),security=await meta(),initial=await routines();
-  assert.equal(baseline.reduce((n,t)=>n+t.n,0),5677);
+  if(inventorySums===undefined){
+    assert.equal(baseline.reduce((n,t)=>n+t.n,0),5677);
+  }else{
+    // For a later snapshot bind every restored row count and digest to the
+    // separately read inventory, not just the previous archive's total.
+    assert.equal(Object.keys(inventorySums).length,baseline.length);
+    for(const {name,n,digest} of baseline)assert.deepEqual({n,digest},inventorySums[name]);
+    console.log('PASS independent snapshot inventory',baseline.length,baseline.reduce((n,t)=>n+t.n,0));
+  }
   assert.equal(initial.length,202);
   assert.equal(security[1].length,48);
   const check=async expected=>{
