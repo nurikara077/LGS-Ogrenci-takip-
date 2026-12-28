@@ -2,15 +2,18 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 const read=file=>readFileSync(new URL(file,import.meta.url),'utf8').replaceAll('\r','');
-const steps=[
-  "20261226193000_weekly_task_pages",
-  "20261227094000_lgs_individual_points",
-  "20261227100500_yks_individual_points",
-  "20261227103317_teacher_catalogue_test_count",
-  "20261228114602_homework_dispatch",
-  "20261228163900_snapshot_assignment_catalog"
-];
-const forward=steps.map((s,i)=>read((i<4?'../../supabase/migrations/':'../reconcile/')+s+'.sql'));
+function plan(scoped){
+  const steps=[
+    "20261226193000_weekly_task_pages",
+    "20261227094000_lgs_individual_points",
+    "20261227100500_yks_individual_points",
+    "20261227103317_teacher_catalogue_test_count",
+    scoped?"20261228223000_scoped_homework":"20261228114602_homework_dispatch",
+    "20261228163900_snapshot_assignment_catalog"
+  ];
+  const forward=steps.map((s,i)=>read((i<4?'../../supabase/migrations/':'../reconcile/')+s+'.sql'));
+  return {steps,forward};
+}
 const weekly=['public.education_student_weekly_page','public.education_teacher_weekly_page',
   'education_private.student_weekly_page','education_private.teacher_weekly_page'];
 const helper=['create','submit','manage','approval'].map(op=>'education_private.homework_146_'+op);
@@ -18,7 +21,8 @@ const changes=[[],['teacher_exam_preview','student_portal_snapshot'],['teacher_e
   ['teacher_resource_preview'],['teacher_assignment_create','student_portal_write','teacher_homework_manage','teacher_homework_approval'],
   ['teacher_assignment_options']].map(names=>names.map(n=>'education_private.'+n));
 
-export async function checkCombined146(db,eff,cols){
+export async function checkCombined146(db,eff,cols,{scoped=true}={}){
+  const {steps,forward}=plan(scoped);
   assert.equal(db.dataDir,'memory://');
   const run=sql=>db.exec(sql);
   const rows=async sql=>(await db.query(sql)).rows;
@@ -73,7 +77,13 @@ export async function checkCombined146(db,eff,cols){
   const check=async expected=>{
     await effective();
     assert.deepEqual(await data(),baseline);
-    assert.deepEqual(await meta(),security);
+    const currentMeta=await meta();
+    if(scoped && expected.some(f=>f.name==='education_private.hw146_assessment_rpc')){
+      const views=await rows("SELECT oid,relname FROM pg_class WHERE relnamespace='education_private'::regnamespace AND starts_with(relname,'hw146_') AND relkind='v'");
+      assert.equal(views.length,22);
+      currentMeta[0]=currentMeta[0].filter(r=>!views.some(v=>v.oid===r.oid));
+    }
+    assert.deepEqual(currentMeta,security);
     assert.deepEqual(await routines(),expected);
   };
   const states=[initial],reverse=[];
@@ -82,9 +92,9 @@ export async function checkCombined146(db,eff,cols){
     try{await work();await run('COMMIT');}catch(e){await run('ROLLBACK');throw e;}
   };
   const apply=async(i,sql)=>{
-    if(i!==4)await run('SET LOCAL ROLE postgres');
+    if(scoped||i!==4)await run('SET LOCAL ROLE postgres');
     await run(sql);
-    if(i!==4)await run('RESET ROLE');
+    if(scoped||i!==4)await run('RESET ROLE');
   };
   function validate(i,prior,current){
     const existing=current.filter(f=>prior.some(g=>g.sig===f.sig));
@@ -92,6 +102,16 @@ export async function checkCombined146(db,eff,cols){
     const metadata=list=>list.map(({ddl,...rest})=>rest);
     assert.deepEqual(metadata(existing),metadata(prior));
     assert.deepEqual(existing.filter((f,j)=>f.ddl!==prior[j].ddl).map(f=>f.name).sort(),[...changes[i]].sort());
+    if(scoped&&i===4){
+      assert.equal(added.length,11);
+      for(const f of added){
+        assert.ok(f.name.startsWith('education_private.hw146_'));
+        assert.equal(f.owner,'postgres');
+        assert.equal(f.prosecdef,false);
+        assert.deepEqual(f.allowed,['postgres']);
+      }
+      return read('../reconcile/rollback-'+steps[i]+'.sql');
+    }
     assert.deepEqual(added.map(f=>f.name).sort(),[...(i===0?weekly:i===4?helper:[])].sort());
     for(const f of added){
       assert.equal(f.owner,i===0?'postgres':'lgs_education_runtime');
@@ -129,7 +149,28 @@ export async function checkCombined146(db,eff,cols){
   await run('BEGIN');
   try{await run(pending[0].stmt);}finally{await run('ROLLBACK');}
   console.log('PASS 111 foreign keys, temporary validation rolled back');
-  await scenarios(run);
+  if(scoped){
+    const [rights]=await rows(`SELECT rolsuper,pg_has_role(oid,'lgs_education_runtime','SET') AS can_switch,
+      has_schema_privilege('lgs_education_runtime','education_private','CREATE') AS runtime_create
+      FROM pg_roles WHERE rolname='postgres'`);
+    assert.deepEqual(rights,{rolsuper:false,can_switch:false,runtime_create:false});
+    await assert.rejects(tx(()=>apply(4,forward[4])),/146 unexpected executor, lock or layout/);
+    console.log('PASS constrained executor and duplicate refusal');
+    // A non-owner cannot invoke the new dispatcher. Even its owner must satisfy
+    // the original actor/level guard. An unrelated later edit blocks rollback.
+    const call="SELECT education_private.hw146_assessment_rpc('missing','missing','HIGH_SCHOOL','test_homework_manage','{}')";
+    for(const role of ['service_role','anon','authenticated','postgres']){
+      await assert.rejects(tx(()=>run('SET LOCAL ROLE '+role+'; '+call)),{code:'42501'});
+    }
+    await assert.rejects(tx(async()=>{
+      await apply(5,reverse[5]);
+      await run('SET LOCAL ROLE postgres; ALTER VIEW education_private.hw146_tasks ALTER COLUMN education_level DROP DEFAULT; RESET ROLE');
+      await apply(4,reverse[4]);
+    }),{code:'P7146'});
+    await check(states[6]);
+    console.log('PASS denied direct access, invalid actor and rollback drift');
+  }
+  await scenarios(run,scoped);
   await catalog(run);
   await check(states[6]);
   await assert.rejects(batch(back,reverse,true),{code:'22012'});
@@ -147,7 +188,7 @@ export async function checkCombined146(db,eff,cols){
   console.log('PASS second atomic cycle, exact restoration');
 }
 
-async function scenarios(run){
+async function scenarios(run,scoped){
  const test=name=>read('../../tests/sql/teacher-school-access/'+name+'.sql');
  for(const name of ['week-pages','weekly-pages','exam-analytics','assignment-selection','management-scope','partial-class-homework-delete','resource-scope']){
    let sql=test(name);
@@ -170,6 +211,41 @@ async function scenarios(run){
    if(separate)assert.equal(sql.split(both).length,2);
    for(const level of separate?["'MIDDLE_SCHOOL'","'HIGH_SCHOOL'"]:['']){
      let sample=separate?sql.replace(both,level):sql;
+     if(scoped&&name==='management-scope'){
+       const at="   -- Direct approval, stale retry";
+       assert.ok(sample.includes(at));
+       sample=sample.replace(at,`
+   SET LOCAL ROLE postgres;
+   PERFORM education_private.set_catalog_scope(o,a,l);
+   PERFORM set_config('lgs.assessment_scope','on',true);
+   IF NOT EXISTS(SELECT FROM education_private.hw146_tasks WHERE id=test_id) THEN
+     RAISE EXCEPTION 'Scoped task missing';
+   END IF;
+   BEGIN
+     UPDATE education_private.hw146_homework_write_requests
+       SET education_level=CASE WHEN l='MIDDLE_SCHOOL' THEN 'HIGH_SCHOOL'::public.education_level
+                    ELSE 'MIDDLE_SCHOOL'::public.education_level END
+       WHERE organization_id=o;
+     RAISE EXCEPTION 'Wrong level update not blocked';
+   EXCEPTION WHEN SQLSTATE '44000' THEN NULL;
+   END;
+   PERFORM set_config('lgs.catalog_scope',jsonb_build_object('lgs_organization_id',o,
+     'lgs_education_level',CASE WHEN l='MIDDLE_SCHOOL' THEN 'HIGH_SCHOOL' ELSE 'MIDDLE_SCHOOL' END)::text,true);
+   IF EXISTS(SELECT FROM education_private.hw146_tasks WHERE id=test_id) THEN
+     RAISE EXCEPTION 'Wrong level visible';
+   END IF;
+   PERFORM set_config('lgs.catalog_scope',jsonb_build_object('lgs_organization_id',o||'-other',
+     'lgs_education_level',l)::text,true);
+   IF EXISTS(SELECT FROM education_private.hw146_tasks WHERE id=test_id) THEN
+     RAISE EXCEPTION 'Wrong organization visible';
+   END IF;
+   UPDATE education_private.hw146_tasks SET title='Out of scope' WHERE id=test_id;
+   IF FOUND THEN RAISE EXCEPTION 'Wrong organization writable'; END IF;
+   PERFORM set_config('lgs.catalog_scope','',true);
+   PERFORM set_config('lgs.assessment_scope','',true);
+   RESET ROLE;
+`+at);
+     }
      if(separate&&name!=='partial-class-homework-delete'){
        const op=/((?:j:=|PERFORM )public\.education_(?:teacher_homework_approval|teacher_homework_manage|teacher_assignment_create|student_portal_write)\([^;]+;)/g;
        sample=sample.replace(op,'SET LOCAL ROLE service_role; $1 RESET ROLE;');
