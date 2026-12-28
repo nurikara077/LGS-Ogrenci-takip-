@@ -1,5 +1,9 @@
 # Tarhan360 – Proje durumu
 
+## 28 Aralık 2026 · [146 · Kurtarma kabulü](docs/kurtarma-kabulu-146.md)
+
+45/45 test geçti. On belirsiz aktarım birlikte korundu. 706 sentetik satırın geri yüklenmesi kaynak tamlığını kanıtlamıyor. LIMITED korunuyor. 115 ve 146 açık, 147 bekliyor.
+
 ## 28 Aralık 2026 · [146 · Harici kopya teyidi](docs/yayin-hazirligi-146.md)
 
 28 Aralık yedeği ve anahtarı için iki ayrı harici kopya kullanıcı teyitli. Bağımsız yükleme listesi bulunamadı. 10 aktarım belirsiz. 115 ve 146 açık, 147 bekliyor.

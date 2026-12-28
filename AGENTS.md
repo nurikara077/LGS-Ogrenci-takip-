@@ -752,6 +752,9 @@ Bu talimat [LGS-Ogrenci-takip-](https://github.com/nurikara077/LGS-Ogrenci-takip
 
 - 20 · [146 · Harici kopya teyidi](docs/yayin-hazirligi-146.md) · fed2110 READY. 28 Aralık yedeği ve anahtarı için iki ayrı harici kopya kullanıcı teyitli. Bağımsız yükleme listesi bulunamadı. 10 aktarım belirsiz. 115 ve 146 açık, 147 bekliyor. Sırada özgün yükleme kanıtları ve standart kurtarma var.
 
+- 21 · 146 · 532da32 üzerinde yalıtılmış on belirsiz aktarım deneyi eklendi. Gerçek kayıt veya uzak SQL kullanılmadı.
+- 22 · [146 · Kurtarma kabulü](docs/kurtarma-kabulu-146.md) · 45/45 test geçti. On belirsiz aktarım birlikte korundu. 706 sentetik satırın geri yüklenmesi kaynak tamlığını kanıtlamıyor. LIMITED korunuyor. 115 ve 146 açık, 147 bekliyor. Sırada bağımsız yükleme kanıtları var.
+
 ## İş sırası
 
 [TASKS.md](TASKS.md#plan-112) içindeki altı aşamayı listelenen sırayla izle. 092 ve 109 eski numaralarıyla birer kez sayılır. Ertelenen işi kendiliğinden başlatma. Karşılanmayan bağımlılıkları ilgili satıra yaz. Plan onayı canlı erişimi, SQL uygulaması, silme veya yayın yetkisi vermez.
