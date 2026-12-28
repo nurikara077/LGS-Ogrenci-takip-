@@ -2,7 +2,7 @@
 
 ## 28 Aralık 2026 · Görev 147
 
-[147 · Canlı yayın](docs/yayin-147.md) · 68ee0c2 iki adreste READY. Altı geçiş uygulandı. 50 veri ve Storage tablosu eşleşti. Yalnız geçiş geçmişi 19→25 oldu. Üç rolün oturumsuz isteği 401. Oturumlu kabul bekleniyor.
+[147 · Yönetici kontrolü](docs/yayin-147.md) · İki adres 2cdfc37 READY. İki kademede sınıf, öğrenci ve ödev listeleri açıldı. Bazı ödevlerde öğrenci adı gösterilmiyor. 418 ödevin tümünde ilişkiler sağlam. Öğretmen ve öğrenci oturumları bekleniyor.
 
 Yeni kayıtları en üste ekle. Tarihi, görev numarasını, ortamı, kullanıcıya etkisini, doğrulamayı ve varsa bilinen commit bağlantısını yaz. Dağıtımı ayrıca doğruladıysan yayın durumunu kaydet.
 
