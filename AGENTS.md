@@ -703,6 +703,14 @@ Bu talimat [LGS-Ogrenci-takip-](https://github.com/nurikara077/LGS-Ogrenci-takip
 - 2 · [146 · 114 kopyasında geçiş ve geri dönüş](docs/yayin-hazirligi-146.md) iki turda geçti. Dört adımda kayıt, sahiplik ve izin kontrolleri eşleşti. Hata, iptal, dönüş ve tekrar doğrulandı.
 - 3 · 145’in hedef kopyası provası 114 anı için tamamlandı. 146 açık. 115, güncellik ve sorumlu teyidi bekleniyor. 147 başlatılmadı.
 
+## Adım kaydı · 28 Aralık 2026 · 146 yeni yedek
+
+- 1 · ffcbef7 staging tabanı ve canlı proje kimliği doğrulandı. Salt okunur işlem açık. İlk envanterde 51 tablo ve bir PDF görüldü. Sırada bağımsız karşılaştırma ve yerel kurtarma var.
+
+- 2 · 28 Aralık 10.41.35 Türkiye saati yedeği, şifreli envanter ve ayrı anahtar oluşturuldu. 51 tablo, 5.677 satır ve PDF doğrulandı. Kurtarma LIMITED. Sırada beş rolün izin farkları ve rapor var.
+
+- 3 · [146 · Yeni yedek ve kurtarma](docs/yedek-146.md) doğrulandı. 2.780 etkin izin karşılaştırmasında 17 fark var. 10 aktarım belirsiz. Yeni paketin ayrı harici kopyaları ve izin uyumu takipte. 147 başlamadı.
+
 ## İş sırası
 
 [TASKS.md](TASKS.md#plan-112) içindeki altı aşamayı listelenen sırayla izle. 092 ve 109 eski numaralarıyla birer kez sayılır. Ertelenen işi kendiliğinden başlatma. Karşılanmayan bağımlılıkları ilgili satıra yaz. Plan onayı canlı erişimi, SQL uygulaması, silme veya yayın yetkisi vermez.

@@ -1,5 +1,9 @@
 # Tarhan360 – Proje durumu
 
+## 28 Aralık 2026 · [146 · Yeni yedek ve kurtarma](docs/yedek-146.md)
+
+Son uygulama yedeği 28 Aralık 10.41.35 Türkiye saati. 5.677 satır ve bir PDF doğrulandı. Kurtarma LIMITED. 17 izin farkı ve 10 belirsiz kaynak açık. 115 ve 146 bekliyor.
+
 ## 28 Aralık 2026 · [146 · 114 kopyasında geçiş ve geri dönüş](docs/yayin-hazirligi-146.md)
 
 145’in eksik gerçek kopya provası 146 kapsamında geçti. 34/40 tamamlandı. 115 ve 146 açık. Standart kurtarma, güncellik ve sorumlu teyidi bekleniyor.

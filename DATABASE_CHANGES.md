@@ -2,6 +2,10 @@
 
 Test ve canlı Supabase projelerini ayrı izle. Her kayıt için tarih, ortam, geçiş adı, ilgili dosya, uygulama sonucu, veri kontrolü ve geri dönüş koşullarını yaz. Hazırlanmış SQL ile uygulanmış işlemi ayır. Gizli değerleri ve satır içeriklerini kaydetme.
 
+## 28 Aralık 2026 · [146 · Yeni yedek ve kurtarma](docs/yedek-146.md)
+
+Canlı uygulama yedeği salt okunur işlemle alındı. Yerel bellek kopyasında 51 tablo ve 5.677 satır eşleşti. Beş rol için 17 etkin izin farkı belgelendi. Uzak SQL yazması ve Storage değişikliği yapılmadı.
+
 ## 28 Aralık 2026 · [146 · 114 kopyasında geçiş ve geri dönüş](docs/yayin-hazirligi-146.md)
 
 Yalnız bellekte 122, 125, 126 ve 134-A uygulandı. 51 tablonun kayıtları ve mevcut izinler korundu. İşlev sayısı 202 → 206 → 202 oldu. Tekrar ve son dönüş geçti. Uzak SQL ve kalıcı değişiklik yok.

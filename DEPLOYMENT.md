@@ -7,6 +7,10 @@
 
 İki Vercel projesi aynı depoyu kullanır. Proje adı, dal, tam commit kimliği, dağıtım hedefi ve Supabase projesini birlikte kontrol et. Gizli değerleri yazdırma.
 
+## 28 Aralık 2026 · [146 · Yeni yedek ve kurtarma](docs/yedek-146.md)
+
+Canlıdan yalnız okuma yapıldı. Uygulama yayını veya main değişikliği yok. Yeni yedek için harici kopya ve izin uyumu açık. 147 bekliyor.
+
 ## 28 Aralık 2026 · [146 · 114 kopyasında geçiş ve geri dönüş](docs/yayin-hazirligi-146.md)
 
 Sabit test adresinde e99de60 READY. Prova 114 anına ait, yayın kararı verilmedi. 147 bekliyor. Canlıya erişilmedi.
