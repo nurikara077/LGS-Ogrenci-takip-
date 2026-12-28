@@ -2,6 +2,10 @@
 
 Yeni kayıtları en üste ekle. Tarihi, görev numarasını, ortamı, kullanıcıya etkisini, doğrulamayı ve varsa bilinen commit bağlantısını yaz. Dağıtımı ayrıca doğruladıysan yayın durumunu kaydet.
 
+## 28 Aralık 2026 · [146 · Ödev yetkisi](docs/odev-izin-146.md)
+
+42501 yalnız bellek provasında giderildi. İki kademede oluşturma, tekrar ve teslim geçti. Genel RPC izni açılmadı. 5.677 kayıt ve 2.780 izin korundu. 146 açık, 147 beklemede.
+
 ## 28 Aralık 2026 · [146 · İzin ve geri dönüş provası](docs/izin-provasi-146.md)
 
 17 etkin izin farkı yalnız bellekte giderildi. 2.780 kontrol eşleşti. Dört geçiş ve iki geri dönüş 5.677 satırı korudu. Öğretmen test ödevi oluştururken assessment_rpc için 42501 aldı. 146 açık, 147 beklemede.

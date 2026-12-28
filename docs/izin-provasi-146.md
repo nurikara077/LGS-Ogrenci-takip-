@@ -1,5 +1,7 @@
 # 146 · 28 Aralık yedeğinde izin ve geri dönüş provası
 
+[Sonraki 42501 provası](odev-izin-146.md) iki kademede geçti. Aşağıdaki bulgular ilk izin provasına aittir.
+
 **Kısmi kabul.** 17 etkin izin farkı yalnız bellek kopyasında giderildi. Geçiş ve geri dönüş veriyi korudu. Öğretmenin test ödevi oluşturma senaryosu 42501 verdi. 146 açık, 147 beklemede.
 
 ## Tekrar yöntemi ve sınırlar

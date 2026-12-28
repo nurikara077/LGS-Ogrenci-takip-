@@ -4,7 +4,7 @@ Son belge incelemesi 28 Aralık 2026. Aşağıdaki durumlar [112 planına](TASKS
 
 ## Öncelikli takip
 
-- [146 · İzin ve geri dönüş provası](docs/izin-provasi-146.md) · 17 fark bellek kopyasında kapandı. Standart araçta uyarlama yok. 42501 üç aşamada tekrarlandı. Kaynak testi yalnız geçici izinle geçti. 10 belirsiz kaynak ve yeni harici teyit bekliyor.
+- [146 · Ödev yetkisi](docs/odev-izin-146.md) · Oluşturma ve teslim yalnız yalıtılmış işlemde geçti. Standart kurtarıcı değişmedi. Aynı yordamı çağıran öğretmen onayı ve yönetimi henüz sınanmadı. 10 belirsiz kaynak ve harici teyit bekleniyor.
 
 - [146 · Yalıtılmış geçmiş sınav kurtarması](docs/yayin-hazirligi-146.md) · 114 sınırlı kurtarma geçti. Dosyaların eksiksizliği kanıtlanmadı. 10 tür belirsiz, standart kurtarma açık.
 

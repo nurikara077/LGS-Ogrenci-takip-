@@ -2,6 +2,10 @@
 
 Test ve canlı Supabase projelerini ayrı izle. Her kayıt için tarih, ortam, geçiş adı, ilgili dosya, uygulama sonucu, veri kontrolü ve geri dönüş koşullarını yaz. Hazırlanmış SQL ile uygulanmış işlemi ayır. Gizli değerleri ve satır içeriklerini kaydetme.
 
+## 28 Aralık 2026 · [146 · Ödev yetkisi](docs/odev-izin-146.md)
+
+[check-146.mjs](database/release/check-146.mjs) içinde oluşturma ve teslim iki sabit işlemle sınandı. Tüm SQL geri alındı. Uzak SQL değişmedi.
+
 ## 28 Aralık 2026 · [146 · İzin ve geri dönüş provası](docs/izin-provasi-146.md)
 
 Uzak SQL değişmedi. PGlite rol ve tetikleyici uyarlamasıyla 17 etkin fark kapandı. Ham katalogda 80 eksik ve 20 ek izin kaydı var. Deneme EXECUTE izni geri alındı.

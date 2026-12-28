@@ -719,6 +719,12 @@ Bu talimat [LGS-Ogrenci-takip-](https://github.com/nurikara077/LGS-Ogrenci-takip
 
 - 3 · [146 · İzin ve geri dönüş provası](docs/izin-provasi-146.md) tamamlandı. 2.780 izin eşleşti. Kaynak testi geçmedi. Atama çağrısı geçiş öncesi, sonrası ve dönüşte 42501 verdi. Geçici izin geri alındı. Sırada yalıtılmış yetki incelemesi var. 146 açık.
 
+- 4 · c291cda kopyasında dört çağrı ve sahipleri incelendi. Sırada genel RPC izni açmadan yalnız oluşturma ve teslimi sınamak var.
+
+- 5 · Bellek provasında iki sabit çağrı ile oluşturma ve teslim geçti. Seçili öğrenci ve tekrar denetimleri başarılı. Sırada service_role üzerinden oluşturma ve tam geri dönüş var.
+
+- 6 · [146 · Ödev yetkisi](docs/odev-izin-146.md) · 42501 yalnız bellek provasında giderildi. İki kademede oluşturma, tekrar ve teslim geçti. Genel RPC izni açılmadı. 5.677 kayıt ve 2.780 izin korundu. 146 açık, 147 beklemede. service_role denemeleri ve geri dönüş geçti. Sırada onay ve yönetim çağrılarını yalıtılmış incelemek var.
+
 ## İş sırası
 
 [TASKS.md](TASKS.md#plan-112) içindeki altı aşamayı listelenen sırayla izle. 092 ve 109 eski numaralarıyla birer kez sayılır. Ertelenen işi kendiliğinden başlatma. Karşılanmayan bağımlılıkları ilgili satıra yaz. Plan onayı canlı erişimi, SQL uygulaması, silme veya yayın yetkisi vermez.

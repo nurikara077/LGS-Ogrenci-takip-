@@ -38,4 +38,4 @@ Tarhan360-146-20261228.zip (5.969.394 bayt) içindeki sekiz dosya tek tek doğru
 | inventory.t360 | 10a16f93c8871872df374ebe30ccf3e5b8b9ba2633ea9817f465878be91ee168 |
 | permissions.t360 | 8e2dc9e20e660475015312f62068daa82e2af0e686ef80a5f8c6a38f7c5aef2c |
 
-114 için harici kopya teyidi bu yeni paket ve anahtarı kapsamaz. İkisini ayrı harici ortamlarda doğrula. 115 ve 146 açık. [Önceki prova](gecis-145.md) yalnız 114 anına ait. [Sonraki yalıtılmış provada](izin-provasi-146.md) 17 etkin fark giderildi, geçiş ve geri dönüş tekrarlandı. 42501 açık. Yeni yedek veri anından sonraki değişiklikleri kanıtlamaz. Sorumlular ve yayın onayı teyit edilmedi. 147 başlatılmadı.
+114 için harici kopya teyidi bu yeni paket ve anahtarı kapsamaz. İkisini ayrı harici ortamlarda doğrula. 115 ve 146 açık. [Önceki prova](gecis-145.md) yalnız 114 anına ait. [Sonraki yalıtılmış provada](izin-provasi-146.md) 17 etkin fark giderildi, geçiş ve geri dönüş tekrarlandı. [42501 denemesi](odev-izin-146.md) yalnız bellek kopyasında geçti. Yeni yedek veri anından sonraki değişiklikleri kanıtlamaz. Sorumlular ve yayın onayı teyit edilmedi. 147 başlatılmadı.

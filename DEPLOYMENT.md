@@ -7,6 +7,10 @@
 
 İki Vercel projesi aynı depoyu kullanır. Proje adı, dal, tam commit kimliği, dağıtım hedefi ve Supabase projesini birlikte kontrol et. Gizli değerleri yazdırma.
 
+## 28 Aralık 2026 · [146 · Ödev yetkisi](docs/odev-izin-146.md)
+
+42501 için yalıtılmış kanıt var. Kalıcı geçiş hazırlanmadı. Onay ve yönetim çağrıları, 115 ve 146 koşulları açık. Yayın beklemede.
+
 ## 28 Aralık 2026 · [146 · İzin ve geri dönüş provası](docs/izin-provasi-146.md)
 
 Yayın beklemede. 28 Aralık geçiş ve geri dönüş provası geçti. 42501 çözülmeden ve 115 ile 146 koşulları kapanmadan 147’ye geçme.
