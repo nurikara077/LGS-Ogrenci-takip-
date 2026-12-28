@@ -1,6 +1,10 @@
 # 146 · Yeni canlı yedek ve son yalıtılmış prova
 
-28 Aralık 2026 · 22.59.17 TSİ (19.59.17 UTC) · [Staging eec294c](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/eec294ced71e5834865ccefd30d2891bfdb1f692) tabanı. **Bu veri anı için prova geçti.** 146 açık, 147 başlatılmadı.
+28 Aralık 2026 · 22.59.17 TSİ (19.59.17 UTC) · [Staging eec294c](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/eec294ced71e5834865ccefd30d2891bfdb1f692) tabanı. **Bu veri anı için prova geçti.** **146 tamamlandı.** 147 başlatılmadı.
+
+## Kapanış · 28 Aralık 2026
+
+146 tamamlandı. Kullanıcı 22.59.17 TSİ yedeğinin ve ayrı kurtarma anahtarının harici kopyalarını doğruladığını bildirdi. Yerel dosya özetleri 4/4 eşleşti ve anahtarla bütünlük denetimi geçti. Harici ortamlar doğrudan incelenmedi. Önceki prova kanıtları kullanıldı. Bu adımda geri yükleme veya SQL çalıştırılmadı. Canlıya erişilmedi. 147 planlandı, başlatılmadı. Yayın onayı verilmedi. Bakım aralığında yazmaları durdurup bekleyen işlemleri, hedefi, yürütücü yetkilerini, 074 korumasını ve kesim anı güncelliğini doğrula. Fark varsa yeni yedek ve prova olmadan ilerleme.
 
 ## Kaynak ve kapsam
 
@@ -12,7 +16,7 @@
 
 ## Yerel paket
 
-Tarhan360-146-20261228-final.zip · 5.959.939 bayt · 8/8 dosya CRC ve içerik kontrolünü geçti. Yeni rastgele 32 baytlık anahtar ayrı, kullanıcı erişimiyle sınırlandırılmış yerel dizinde. ZIP kabuğu şifresiz, hassas üç dosya AES-256-GCM ile şifreli. Anahtar, yedek ve gerçek kimlikler Git dışında. Önceki arşiv ve anahtarı korundu. Yeni paketin ayrı harici kopyaları henüz teyit edilmedi.
+Tarhan360-146-20261228-final.zip · 5.959.939 bayt · 8/8 dosya CRC ve içerik kontrolünü geçti. Yeni rastgele 32 baytlık anahtar ayrı, kullanıcı erişimiyle sınırlandırılmış yerel dizinde. ZIP kabuğu şifresiz, hassas üç dosya AES-256-GCM ile şifreli. Anahtar, yedek ve gerçek kimlikler Git dışında. Önceki arşiv ve anahtarı korundu. Yeni paketin ayrı harici kopyaları kullanıcı teyitli.
 
 | Dosya | SHA-256 |
 | --- | --- |
@@ -32,4 +36,4 @@ Node 22.22.0 ve PGlite 0.3.15 kullanıldı. Paket doğrulayıcısı geçti. Ayr�
 
 ## Yayın sınırı
 
-Yazmalar durdurulmadı. Bu sonuç sonraki değişiklikleri kapsamaz. Harici kopyaları ayrı doğrula. İzinli bakım aralığında yazmaları durdurup bekleyen işlemleri boşalt. [Yayın koşullarına](yayin-hazirligi-146.md) göre gerçek yürütücüyü, 074 korumasını, kesim anının yedeğini ve veri güncelliğini doğrula. Fark varsa yeni yedekle provayı tekrarla. Gerçek tarayıcı, canlı eşzamanlı yük ve dağıtım bu turda sınanmadı. Yayın için ayrıca onay gerekir.
+Yazmalar durdurulmadı. Bu sonuç sonraki değişiklikleri kapsamaz. Paket değişirse harici kopya teyidini yenile. İzinli bakım aralığında yazmaları durdurup bekleyen işlemleri boşalt. [Yayın koşullarına](yayin-hazirligi-146.md) göre gerçek yürütücüyü, 074 korumasını, kesim anının yedeğini ve veri güncelliğini doğrula. Fark varsa yeni yedekle provayı tekrarla. Gerçek tarayıcı, canlı eşzamanlı yük ve dağıtım bu turda sınanmadı. Yayın için ayrıca onay gerekir.

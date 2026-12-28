@@ -2,23 +2,23 @@
 
 ## 28 Aralık 2026 · Güncel karar
 
-**Yayın beklemede.** 115 tamamlandı. Kullanıcı, 114 ve 146 yedeklerinde kimlikleri eşleşen on eski sınav aktarımının kaynak belirsizliğini kabul etti. Yalnız bu belirsizlik yayın engeli olmaktan çıktı. Teknik sonuç LIMITED olarak korunur. 146 açık. Sırada hedef ve geri dönüş uyumu, kesim anı kontrolleri ve sürüme özel onay var. 147 başlatılmadı.
+**Yayın beklemede.** 115 tamamlandı. Kullanıcı, 114 ve 146 yedeklerinde kimlikleri eşleşen on eski sınav aktarımının kaynak belirsizliğini kabul etti. Yalnız bu belirsizlik yayın engeli olmaktan çıktı. Teknik sonuç LIMITED olarak korunur. 146 tamamlandı. Kullanıcı 22.59.17 TSİ yedeğinin ve ayrı kurtarma anahtarının harici kopyalarını doğruladığını bildirdi. Yerel dosya özetleri 4/4 eşleşti ve anahtarla bütünlük denetimi geçti. 147 planlandı, başlatılmadı. Yayın onayı verilmedi. Bakım aralığında yazmaları durdurup bekleyen işlemleri, hedefi, yürütücü yetkilerini, 074 korumasını ve kesim anı güncelliğini doğrula. Fark varsa yeni yedek ve prova olmadan ilerleme.
 
 ### [22.59.17 TSİ · Güncel yedek](son-yedek-146.md)
 
-22.59.17 TSİ canlı yedeği salt okunur alındı. 51 tablo, 5.678 satır ve bir PDF doğrulandı. Altı geçiş ve beşinci düzeltmeyi koruyan geri dönüş yalıtılmış kopyada geçti. Tam geri dönüşte 42501 sürüyor. 146 açık. Yeni harici kopyalar, bakım aralığı, kesim anı ve yayın onayı bekliyor. 147 başlamadı.
+22.59.17 TSİ canlı yedeği salt okunur alındı. 51 tablo, 5.678 satır ve bir PDF doğrulandı. Altı geçiş ve beşinci düzeltmeyi koruyan geri dönüş yalıtılmış kopyada geçti. Tam geri dönüşte 42501 sürüyor. Harici kopyalar kullanıcı teyitli.
 
 ### [Önceki sürümün yalıtılmış API testi](onceki-surum-146.md)
 
-e2d01d1 API koduyla iki kademede yeni şemada ve yalnız beşinci geçiş korununca 12/12 test ödevi işlemi geçti. Tam geri dönüşte 12/12 işlem 42501 ve API 403 verdi. Etkilenen yazmaları açma. 146 açık. [Kalıcı paket](geri-donus-paketi-146.md) yalıtılmış kopyada doğrulandı. Sırada kesim hazırlığı var. 147 bekliyor.
+e2d01d1 API koduyla iki kademede yeni şemada ve yalnız beşinci geçiş korununca 12/12 test ödevi işlemi geçti. Tam geri dönüşte 12/12 işlem 42501 ve API 403 verdi. Etkilenen yazmaları açma. [Kalıcı paket](geri-donus-paketi-146.md) yalıtılmış kopyada doğrulandı. Sırada kesim hazırlığı var. 147 bekliyor.
 
 ### [Sahiplik devri gerektirmeyen alternatif](devirsiz-gecis-146.md)
 
-20261228223000 yalnız 146 bellek kopyasında sınandı. Yetki artırmadan altı ileri ve ters adım, iki kesinti ve iki kademede 8/8 senaryo geçti. 51 tablo, 5.677 satır, 2.780 etkin izin ve 11 sütun izni korundu. 20261228114602 yerine denendi. Uzak uygulama yok. 146 açık. Sırada önceki uygulamanın şema ve geri dönüş uyumu var. 147 bekliyor.
+20261228223000 yalnız 146 bellek kopyasında sınandı. Yetki artırmadan altı ileri ve ters adım, iki kesinti ve iki kademede 8/8 senaryo geçti. 51 tablo, 5.677 satır, 2.780 etkin izin ve 11 sütun izni korundu. 20261228114602 yerine denendi. Uzak uygulama yok. Önceki uygulamanın API uyumu daha sonra doğrulandı. 147 bekliyor.
 
 ### 28 Aralık 22.20 TSİ sonrası [hedef kontrolü](hedef-kontrol-146.md)
 
-Canlı salt okunur incelendi. 49/51 tablo aynı. Oturum ve bildirim farkları nedeniyle yeni kesim yedeği gerekli. PDF, 202 işlev ve 2.780 etkin izin eşleşti. Bellekte altı geçiş ve geri dönüş geçti. Beşinci adımın sahiplik devri mevcut normal rollerle yapılamıyor. Önceki dağıtım belirlendi. Uygulama uyumu henüz doğrulanmadı.
+Canlı salt okunur incelendi. 49/51 tablo aynı. Oturum ve bildirim farkları nedeniyle yeni kesim yedeği gerekli. PDF, 202 işlev ve 2.780 etkin izin eşleşti. Bellekte altı geçiş ve geri dönüş geçti. Beşinci adımın sahiplik devri mevcut normal rollerle yapılamıyor. Önceki dağıtım belirlendi. Bu ölçümden sonra 22.59.17 yedeği ve API uyumu doğrulandı.
 
 ### 4c03537 incelemesinde doğrulananlar
 
@@ -31,11 +31,11 @@ Canlı salt okunur incelendi. 49/51 tablo aynı. Oturum ve bildirim farkları ne
 - [Aday testleri](aday-testleri-146.md) kapsamında 24 farklı tarayıcı senaryosu, 46 kurtarma ve 31 portal SQL testi, tip kontrolü ve iki derleme geçti. [Üç gerçek rol](panel-oturumlari-146.md) iki kademede kontrol edildi. Yönetici kartındaki 8 toplam ve listedeki 7 aktif sınıf farkı pasif sınıfla açıklanıyor. Bu gösterim ve ExcelJS boyut uyarısı takip konusu.
 - [28 Aralık 10.41.35 TSİ kopyası](yedek-146.md) için 51 tablo, 5.677 satır ve tek PDF (91.316 bayt) doğrulandı. [Altı geçiş](birlesik-gecis-146.md), ters sıra ve iki kesinti kontrolü geçti. 2.780 etkin izin ve 11 sütun izni eşleşti. Bu kanıt yalnız yedek anını kapsar.
 
-### Yayından önce sırayla kapatılacak koşullar
+### 147 · Yayından önce sırayla doğrulanacak koşullar
 
-1. **146 · İstisnanın sınırını doğrula.** [115 kararı](sinirli-kurtarma-115.md) yalnız [eşleşen on aktarım](kimlik-146.md) için geçerlidir. Kesim provasındaki on aktarımı kurum, kademe ve aktarım kimliğiyle iki yönlü karşılaştır. Sayı tek başına yeterli olmaz. İlgili başlık, satır, sonuç ve ilişkileri doğrula. Mevcut dosyaların bütünlüğünü denetle. Kapsam değişirse, yeni belirsizlik, kanıtlanmış dosya eksikliği veya açıklanmamış veri farkı varsa dur ve yeniden değerlendir. Yeni kanıt çıkarsa incele. Tür tahmin etme.
-2. **146 · Hedef ve geri dönüş.** Yalnız izinli incelemede kesin sürümü, gerçek şema ve geçiş geçmişini, yürütücünün sahiplik devri yetkisini ve önceki dağıtımın uyumunu doğrula. [Prova sırasına](birlesik-gecis-146.md) staging alternatiflerini ekleme. Toplu otomatik geçiş çalıştırma. Geri dönüş eski 42501 hatasını da geri getiriyor. Önceki uygulamayı otomatik açma.
-3. **146 · Kesim ve onay.** [Yayın prosedürüne](../DEPLOYMENT.md) göre sorumluları, bakım aralığını, yönetici ve destek erişimini belirle. İzinli kesimde yazmaların durduğunu ve bekleyen işlemlerin bittiğini doğrula. Güncel yedeği, Storage envanterini, harici kopyaları ve anahtarı kontrol et. Yalıtılmış geri yükleme, ileri ve geri prova, veri ve izin karşılaştırması ile 074 korumasını doğrula. Aday değişirse etkilenen kontrolleri yenile. Tüm koşullar ve sürüme özel açık onay olmadan 147'ye geçme.
+1. **147 · İstisnanın sınırını doğrula.** [115 kararı](sinirli-kurtarma-115.md) yalnız [eşleşen on aktarım](kimlik-146.md) için geçerlidir. Kesim provasındaki on aktarımı kurum, kademe ve aktarım kimliğiyle iki yönlü karşılaştır. Sayı tek başına yeterli olmaz. İlgili başlık, satır, sonuç ve ilişkileri doğrula. Mevcut dosyaların bütünlüğünü denetle. Kapsam değişirse, yeni belirsizlik, kanıtlanmış dosya eksikliği veya açıklanmamış veri farkı varsa dur ve yeniden değerlendir. Yeni kanıt çıkarsa incele. Tür tahmin etme.
+2. **147 · Hedef ve geri dönüş.** Yalnız izinli incelemede kesin sürümü, gerçek şema ve geçiş geçmişini, [sahiplik devri gerektirmeyen beşinci adım](devirsiz-gecis-146.md) için yürütücü yetkilerini ve önceki dağıtımın uyumunu doğrula. [Prova sırasına](birlesik-gecis-146.md) staging alternatiflerini ekleme. Toplu otomatik geçiş çalıştırma. Tam geri dönüş eski 42501 hatasını da geri getiriyor. Önceki uygulamayı otomatik açma.
+3. **147 · Kesim ve onay.** [Yayın prosedürüne](../DEPLOYMENT.md) göre sorumluları, bakım aralığını, yönetici ve destek erişimini belirle. İzinli kesimde yazmaların durduğunu ve bekleyen işlemlerin bittiğini doğrula. Güncel yedeği, Storage envanterini, harici kopyaları ve anahtarı kontrol et. Yalıtılmış geri yükleme, ileri ve geri prova, veri ve izin karşılaştırması ile 074 korumasını doğrula. Aday değişirse etkilenen kontrolleri yenile. Tüm koşullar ve sürüme özel açık onay olmadan yayın yapma.
 
 ## 28 Aralık 2026 · Harici kopya teyidi ve kaynak incelemesi
 

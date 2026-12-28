@@ -4,7 +4,7 @@ Son belge incelemesi 28 Aralık 2026. Aşağıdaki durumlar [112 planına](TASKS
 
 ## Öncelikli takip
 
-- [146 · Güncel yedek ve prova](docs/son-yedek-146.md) · 146 açık. Yeni harici kopyalar, bakım aralığı, kesim anı ve yayın onayı bekliyor. 147 başlamadı. Önceki harici teyit bu paketi kapsamıyor. Canlı yazmalar devam etti.
+- [146 · Kapanış ve harici kopya teyidi](docs/son-yedek-146.md) · 146 tamamlandı. Kullanıcı 22.59.17 TSİ yedeğinin ve ayrı kurtarma anahtarının harici kopyalarını doğruladığını bildirdi. Yerel dosya özetleri 4/4 eşleşti ve anahtarla bütünlük denetimi geçti. 147 planlandı, başlatılmadı. Yayın onayı verilmedi. Bakım aralığında yazmaları durdurup bekleyen işlemleri, hedefi, yürütücü yetkilerini, 074 korumasını ve kesim anı güncelliğini doğrula. Fark varsa yeni yedek ve prova olmadan ilerleme.
 
 - [146 · Kalıcı geri dönüş paketi](docs/geri-donus-paketi-146.md) · Tam geri dönüş 42501 üretir. Beşinci düzeltme korununca iki kademede 12/12 geçti. Kesim kopyasındaki karar işaretleri ve yeni bağımlılıklar tekrar kontrol edilmeli.
 
@@ -12,15 +12,15 @@ Son belge incelemesi 28 Aralık 2026. Aşağıdaki durumlar [112 planına](TASKS
 
 - [146 · Sahiplik devri olmadan beşinci geçiş](docs/devirsiz-gecis-146.md) · Yerel alternatif geçti. Özel görünümler ve işlev kopyaları kaynak değişiminde yeniden incelenmeli. Eski şemadaki 42501 ve kesim anı kontrolü açık.
 
-- [146 · Canlı hedef ve geri dönüş](docs/hedef-kontrol-146.md) · Canlı salt okunur incelendi. 49/51 tablo aynı. Oturum ve bildirim farkları nedeniyle yeni kesim yedeği gerekli. PDF, 202 işlev ve 2.780 etkin izin eşleşti. Bellekte altı geçiş ve geri dönüş geçti. Beşinci adımın sahiplik devri mevcut normal rollerle yapılamıyor. 115 kapalı, 146 açık, 147 bekliyor. Sırada yetki artırmadan yalıtılmış çözüm ve geri dönüş uyumu var.
+- [146 · Canlı hedef ve geri dönüş](docs/hedef-kontrol-146.md) · Canlı salt okunur incelendi. 49/51 tablo aynı. Oturum ve bildirim farkları nedeniyle yeni kesim yedeği gerekli. PDF, 202 işlev ve 2.780 etkin izin eşleşti. Bellekte altı geçiş ve geri dönüş geçti. Beşinci adımın sahiplik devri mevcut normal rollerle yapılamıyor. 115 ve 146 tamamlandı. Sahiplik devri gerektirmeyen alternatif yalıtılmış ortamda geçti.
 
-- [115 · Sınırlı risk kabulü](docs/sinirli-kurtarma-115.md) · 115 tamamlandı. Kullanıcı, 114 ve 146 yedeklerinde kimlikleri eşleşen on eski sınav aktarımının kaynak belirsizliğini kabul etti. Yalnız bu belirsizlik yayın engeli olmaktan çıktı. Teknik sonuç LIMITED olarak korunur. 146 açık. Sırada hedef ve geri dönüş uyumu, kesim anı kontrolleri ve sürüme özel onay var. 147 başlatılmadı.
+- [115 · Sınırlı risk kabulü](docs/sinirli-kurtarma-115.md) · 115 tamamlandı. Kullanıcı, 114 ve 146 yedeklerinde kimlikleri eşleşen on eski sınav aktarımının kaynak belirsizliğini kabul etti. Yalnız bu belirsizlik yayın engeli olmaktan çıktı. Teknik sonuç LIMITED olarak korunur. 146 tamamlandı. Sırada hedef ve geri dönüş uyumu, kesim anı kontrolleri ve sürüme özel onay var. 147 başlatılmadı.
 
 - [115 · Sınırlı kurtarma](docs/sinirli-kurtarma-115.md) · Mevcut sonuçlar eşleşse de özgün belgeyle itiraz incelemesi yapılamayabilir. Yeni belirsizlik veya doğrulanmış dosya eksikliği istisna dışıdır.
 
-- [146 · Son yayın değerlendirmesi](docs/yayin-hazirligi-146.md) · Geri dönüş eski 42501 hatasını da geri getiriyor. Önceki uygulamayı otomatik açma. 146 açık. Kesim anı, geri dönüş uyumu ve sürüme özel onay bekliyor. 147 başlatılmadı.
+- [146 · Son yayın değerlendirmesi](docs/yayin-hazirligi-146.md) · Geri dönüş eski 42501 hatasını da geri getiriyor. Önceki uygulamayı otomatik açma. 146 tamamlandı. Kesim anı, geri dönüş uyumu ve sürüme özel onay bekliyor. 147 başlatılmadı.
 
-- [146 · Gerçek panel oturumları](docs/panel-oturumlari-146.md) · Yönetici ve öğretmen oturumları iki kademede doğrulandı. Ana sayfada 8 sınıf, listelerde 7 aktif sınıf var. Bir lise sınıfı pasif. Kesinti sonrasında öğrenci kontrolü iki kademede tamamlandı. 146 sürüyor, 147 bekliyor.
+- [146 · Gerçek panel oturumları](docs/panel-oturumlari-146.md) · Yönetici ve öğretmen oturumları iki kademede doğrulandı. Ana sayfada 8 sınıf, listelerde 7 aktif sınıf var. Bir lise sınıfı pasif. Kesinti sonrasında öğrenci kontrolü iki kademede tamamlandı. 146 tamamlandı, 147 bekliyor.
 
 - [146 · Aday testleri](docs/aday-testleri-146.md) · Yerel panel testleri geçti. Uzak üç rol kabulü ve bağımsız kaynak kanıtı bekliyor. ExcelJS boyut uyarısı sürüyor.
 
