@@ -4,6 +4,8 @@ Son belge incelemesi 28 Aralık 2026. Aşağıdaki durumlar [112 planına](TASKS
 
 ## Öncelikli takip
 
+- [146 · İstisna değerlendirmesi](docs/istisna-146.md) · On kaydın aynı kimliklerle eşleştiği doğrulanmadı. Yalnız sayıya dayalı istisna uygulanmaz. Risk kabulü tam teknik kabul veya yayın izni sağlamaz.
+
 - [146 · Kurtarma kabulü](docs/kurtarma-kabulu-146.md) · Aynı paket tam tür listesiyle geçerken her belirsiz başlık için PDF beklentisinde MISSING_PDF verdi. Dosya yokluğundan Excel türü çıkarılamaz.
 
 - [146 · Harici kopya teyidi](docs/yayin-hazirligi-146.md) · 28 Aralık yedeği ve anahtarı için iki ayrı harici kopya kullanıcı teyitli. Bağımsız yükleme listesi bulunamadı. 10 aktarım belirsiz. 115 ve 146 açık, 147 bekliyor.

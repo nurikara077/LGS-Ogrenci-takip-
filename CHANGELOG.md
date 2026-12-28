@@ -2,6 +2,10 @@
 
 Yeni kayıtları en üste ekle. Tarihi, görev numarasını, ortamı, kullanıcıya etkisini, doğrulamayı ve varsa bilinen commit bağlantısını yaz. Dağıtımı ayrıca doğruladıysan yayın durumunu kaydet.
 
+## 28 Aralık 2026 · [146 · İstisna değerlendirmesi](docs/istisna-146.md)
+
+Kaynak belirsizliği yalnız kimliği doğrulanan eski aktarımlar için risk olarak belgelenebilir. İki sentetik denemede 12/12 geçti. Aynı sayı farklı aktarım kümelerini gizleyebiliyor. İstisna onaylanmadı. LIMITED korunuyor. 115 ve 146 açık, 147 bekliyor.
+
 ## 28 Aralık 2026 · [146 · Kurtarma kabulü](docs/kurtarma-kabulu-146.md)
 
 45/45 test geçti. On belirsiz aktarım birlikte korundu. 706 sentetik satırın geri yüklenmesi kaynak tamlığını kanıtlamıyor. LIMITED korunuyor. 115 ve 146 açık, 147 bekliyor.

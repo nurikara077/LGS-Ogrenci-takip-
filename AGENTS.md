@@ -755,6 +755,9 @@ Bu talimat [LGS-Ogrenci-takip-](https://github.com/nurikara077/LGS-Ogrenci-takip
 - 21 · 146 · 532da32 üzerinde yalıtılmış on belirsiz aktarım deneyi eklendi. Gerçek kayıt veya uzak SQL kullanılmadı.
 - 22 · [146 · Kurtarma kabulü](docs/kurtarma-kabulu-146.md) · 45/45 test geçti. On belirsiz aktarım birlikte korundu. 706 sentetik satırın geri yüklenmesi kaynak tamlığını kanıtlamıyor. LIMITED korunuyor. 115 ve 146 açık, 147 bekliyor. Sırada bağımsız yükleme kanıtları var.
 
+- 23 · 146 · 6cf7181 üzerinde 115 ve 146 koşulları karşılaştırıldı. İki sentetik grupta sayı aynı, kimlik kapsamı farklı. 12/12 geçti.
+- 24 · [146 · İstisna değerlendirmesi](docs/istisna-146.md) · Karar taslak. Gerçek kayıtlar değişmedi. Sırada yalıtılmış kimlik karşılaştırması ve bağımsız kaynak kanıtı var. 115 ve 146 açık, 147 bekliyor.
+
 ## İş sırası
 
 [TASKS.md](TASKS.md#plan-112) içindeki altı aşamayı listelenen sırayla izle. 092 ve 109 eski numaralarıyla birer kez sayılır. Ertelenen işi kendiliğinden başlatma. Karşılanmayan bağımlılıkları ilgili satıra yaz. Plan onayı canlı erişimi, SQL uygulaması, silme veya yayın yetkisi vermez.
