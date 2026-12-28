@@ -1,10 +1,20 @@
 # 146 · Yayın öncesi yedek ve geri dönüş kontrolü
 
+## 28 Aralık 2026 · Harici kopya teyidi ve kaynak incelemesi
+
+Staging fed2110 READY. Kullanıcı [28 Aralık paketinin](yedek-146.md) ve ayrı anahtarın iki harici ortamda doğrulandığını bildirdi. Saklama teyidi tamamlandı. Yedek 10.41.35 Türkiye saati anına ait. Bu turda gerçek paket açılmadı, uzak veritabanına ve canlıya erişilmedi.
+
+Özgün makbuz listesinin varlığı bilinmiyor. Erişilebilir çalışma alanında ve kayıtlı dosya aramasında aynı veri anına ait bağımsız liste bulunamadı. [Önizleme tablosu](../supabase/migrations/202611220001_exam_result_manual_corrections.sql) işlem kimliği ve önizleme belirtecinin özetini tutuyor. Bu özet ham PDF özeti değildir. [Sunucu](../api/_lib/examResultsRepository.ts) ve [107](aktarim-turu-107.md) üzerinden yeni kaynak kaydının nasıl oluştuğu kontrol edildi. Eski kayıtlar için yeni tür kanıtı çıkmadı.
+
+[123](aktarim-kaniti-123.md) ve son yedek raporundaki 14 aktarımın üçünde Excel düzeltme işareti, birinde PDF bağlantısı var. Diğer 10 aktarım belirsiz. Staging arşivindeki altı belirsiz kayıt ayrı bir gruptur.
+
+**Sonraki kontrol** — Yetkili yalıtılmış ortamda özgün yükleme günlüğü veya makbuzlarını aktarım kimliğiyle eşleştir. Her başlığı tek kez kapsayan bağımsız listeyi [105](kurtarma-dogrulama-105.md) kurallarına göre doğrula. PDF için özgün yol, boyut ve ham dosya özeti gerekli. Eksik dosyayı Excel sayma. Liste bulunamazsa LIMITED sonucu korunur. Standart kurtarma, yayın anındaki güncellik ve aşağıdaki sorumluluk koşulları açık. 147 başlatılmadı.
+
 ## 28 Aralık 2026 · Yeni yedek
 
-[İzin provası](izin-provasi-146.md) · 17 etkin izin farkı yalnız bellekte giderildi. 2.780 kontrol eşleşti. Dört geçiş ve iki geri dönüş 5.677 satırı korudu. [42501 düzeltmesi](odev-izin-146.md) iki kademede yalnız bellekte doğrulandı. [Onay ve yönetim](odev-yonetimi-146.md) için [sürümlü geçiş](odev-gecis-146.md) yalnız bellekte doğrulandı. [İlk dosya testte uyumsuz](test-uyumu-146.md). [Test düzenine özgü geçiş](test-gecis-146.md) yalnız bellekte geçti. Canlı değerlendirilmedi. 146 açık, 147 beklemede.
+[İzin provası](izin-provasi-146.md) · 17 etkin izin farkı yalnız bellekte giderildi. 2.780 kontrol eşleşti. Dört geçiş ve iki geri dönüş 5.677 satırı korudu. [42501 düzeltmesi](odev-izin-146.md) iki kademede yalnız bellekte doğrulandı. [Onay ve yönetim](odev-yonetimi-146.md) için [sürümlü geçiş](odev-gecis-146.md) yalnız bellekte doğrulandı. [İlk dosya testte uyumsuz](test-uyumu-146.md). [Test düzenine özgü geçiş](test-gecis-146.md) sonrasında [staging uygulaması ve tarayıcı testleri](staging-odev-146.md) geçti. Canlı değerlendirilmedi. 146 açık, 147 beklemede.
 
-[İlk yedek raporu](yedek-146.md) 10.41.35 Türkiye saati anını kapsar. 51 tablo, 5.677 satır ve mevcut tek PDF doğrulandı. İlk ölçümde 17 fark vardı. 10 aktarım belirsiz. Yeni ZIP ve anahtarın ayrı harici kopyaları henüz teyit edilmedi. 146 açık. 147 başlatılmadı.
+[İlk yedek raporu](yedek-146.md) 10.41.35 Türkiye saati anını kapsar. 51 tablo, 5.677 satır ve mevcut tek PDF doğrulandı. İlk ölçümde 17 fark vardı. 10 aktarım belirsiz. Yeni ZIP ve anahtarın ayrı harici kopyaları kullanıcı tarafından teyit edildi. 146 açık. 147 başlatılmadı.
 
 ## 28 Aralık 2026 · 114 kopyasında geçiş ve geri dönüş geçti
 

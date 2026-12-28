@@ -750,6 +750,8 @@ Bu talimat [LGS-Ogrenci-takip-](https://github.com/nurikara077/LGS-Ogrenci-takip
 - 18 · 146 · b6579fe doğrulandı. 20261228123845 staging’e uygulandı. Dört gövde ve 50 tablo kontrol edildi.
 - 19 · 146 · [146 · Staging ödev testi](docs/staging-odev-146.md) · SQL 8/8 ve tarayıcı 6/6 geçti. Geçici veriler temizlendi, değişmezlik kuralı etkin. Sırada 115 ve yedek teyidi var. 147 bekliyor.
 
+- 20 · [146 · Harici kopya teyidi](docs/yayin-hazirligi-146.md) · fed2110 READY. 28 Aralık yedeği ve anahtarı için iki ayrı harici kopya kullanıcı teyitli. Bağımsız yükleme listesi bulunamadı. 10 aktarım belirsiz. 115 ve 146 açık, 147 bekliyor. Sırada özgün yükleme kanıtları ve standart kurtarma var.
+
 ## İş sırası
 
 [TASKS.md](TASKS.md#plan-112) içindeki altı aşamayı listelenen sırayla izle. 092 ve 109 eski numaralarıyla birer kez sayılır. Ertelenen işi kendiliğinden başlatma. Karşılanmayan bağımlılıkları ilgili satıra yaz. Plan onayı canlı erişimi, SQL uygulaması, silme veya yayın yetkisi vermez.

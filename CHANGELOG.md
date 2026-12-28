@@ -2,6 +2,10 @@
 
 Yeni kayıtları en üste ekle. Tarihi, görev numarasını, ortamı, kullanıcıya etkisini, doğrulamayı ve varsa bilinen commit bağlantısını yaz. Dağıtımı ayrıca doğruladıysan yayın durumunu kaydet.
 
+## 28 Aralık 2026 · [146 · Harici kopya teyidi](docs/yayin-hazirligi-146.md)
+
+28 Aralık yedeği ve anahtarı için iki ayrı harici kopya kullanıcı teyitli. Bağımsız yükleme listesi bulunamadı. 10 aktarım belirsiz. 115 ve 146 açık, 147 bekliyor.
+
 ## 28 Aralık 2026 · [146 · Staging ödev testi](docs/staging-odev-146.md)
 
 20261228123845 yalnız staging’e uygulandı. İki kademede tarayıcı 6/6, SQL 8/8 geçti. Geçici veriler temizlendi. Önceki kayıtlar, altı yeni denetim olayı ve kapatılmış test oturumu korundu. Öğretmen teslimi onayladı, diğer ödevi düzenledi ve sildi.

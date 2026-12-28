@@ -4,6 +4,8 @@ Son belge incelemesi 28 Aralık 2026. Aşağıdaki durumlar [112 planına](TASKS
 
 ## Öncelikli takip
 
+- [146 · Harici kopya teyidi](docs/yayin-hazirligi-146.md) · 28 Aralık yedeği ve anahtarı için iki ayrı harici kopya kullanıcı teyitli. Bağımsız yükleme listesi bulunamadı. 10 aktarım belirsiz. 115 ve 146 açık, 147 bekliyor.
+
 - [146 · Staging ödev testi](docs/staging-odev-146.md) · Testte geçti. 20261228114602 ile birleştirme. Diğer hedefler doğrulanmadı.
 
 - [146 · Yalıtılmış geçmiş sınav kurtarması](docs/yayin-hazirligi-146.md) · 114 sınırlı kurtarma geçti. Dosyaların eksiksizliği kanıtlanmadı. 10 tür belirsiz, standart kurtarma açık.
