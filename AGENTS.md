@@ -801,6 +801,12 @@ Bu talimat [LGS-Ogrenci-takip-](https://github.com/nurikara077/LGS-Ogrenci-takip
 
 - 46 · [146 · Katalog geçişi](docs/katalog-gecis-146.md) · 146 kopyasına özel 20261228163900 iki turda ileri ve geri geçti. 51 tablo, 5.677 satır ve izinler korundu. 20261228153300 ile birlikte çalıştırma. Dört yanlış sürüm denemesi reddedildi. Uzak uygulama yok. Tam sıra provası ve 115 kaynak kanıtı açık. 147 bekliyor.
 
+- 47 · 146 · Altı dosya belirlendi. Bellekte public şema sahipliği düzeltildi. 2.780 etkin izin ve 11 sütun izni eşleşti. İlk ileri deneme ve işlev testleri geçti. Sırada kesinti ve geri dönüş denetimi var.
+
+- 48 · 146 · İki tam tur ve iki kesinti geçti. İşlevler başlangıç tanımlarına döndü. Sırada doğrulanmamış dış anahtarın geçici kontrolü ve arşiv bütünlüğü var.
+
+- 49 · [146 · Birleşik prova](docs/birlesik-gecis-146.md) · 146 arşivinde altı geçiş, ters sıra ve iki kesinti kontrolü geçti. 51 tablo, 5.677 satır, 2.780 etkin izin ve 11 sütun izni eşleşti. 111 dış anahtar ve üç şifreli dosya doğrulandı. Yalnız yalıtılmış kopya doğrulandı. 115 ve 146 açık. 147 bekliyor. Sırada bağımsız kaynak kanıtı ve güncel aday kabulü var.
+
 ## İş sırası
 
 [TASKS.md](TASKS.md#plan-112) içindeki altı aşamayı listelenen sırayla izle. 092 ve 109 eski numaralarıyla birer kez sayılır. Ertelenen işi kendiliğinden başlatma. Karşılanmayan bağımlılıkları ilgili satıra yaz. Plan onayı canlı erişimi, SQL uygulaması, silme veya yayın yetkisi vermez.

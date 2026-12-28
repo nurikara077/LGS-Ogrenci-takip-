@@ -19,4 +19,4 @@
 
 ## Sınır
 
-İzin karşılaştırması yalıtılmış modelin başlangıcına göredir. Uzak hedef ve yürütücü hesap bu turda incelenmedi. Tam sürüm sırası, 115 için bağımsız kaynak kanıtı ve [yayın koşulları](yayin-hazirligi-146.md) açık. LIMITED sonucu değişmedi. Canlıya ve uzak test veritabanına erişilmedi.
+İzin karşılaştırması yalıtılmış modelin başlangıcına göredir. Uzak hedef ve yürütücü hesap bu turda incelenmedi. [Birleşik geçiş sırası](birlesik-gecis-146.md) aynı arşivde sonradan doğrulandı. 115 için bağımsız kaynak kanıtı ve [yayın koşulları](yayin-hazirligi-146.md) açık. LIMITED sonucu değişmedi. Canlıya ve uzak test veritabanına erişilmedi.

@@ -7,6 +7,10 @@
 
 İki Vercel projesi aynı depoyu kullanır. Proje adı, dal, tam commit kimliği, dağıtım hedefi ve Supabase projesini birlikte kontrol et. Gizli değerleri yazdırma.
 
+## 28 Aralık 2026 · [146 · Birleşik prova](docs/birlesik-gecis-146.md)
+
+146 arşivinde altı geçiş, ters sıra ve iki kesinti kontrolü geçti. 51 tablo, 5.677 satır, 2.780 etkin izin ve 11 sütun izni eşleşti. Yalnız yalıtılmış kopya doğrulandı. 115 ve 146 açık. 147 bekliyor. Uygulama, uzak veritabanları ve canlı değişmedi.
+
 ## 28 Aralık 2026 · [146 · Katalog geçişi](docs/katalog-gecis-146.md)
 
 146 kopyasına özel 20261228163900 iki turda ileri ve geri geçti. 51 tablo, 5.677 satır ve izinler korundu. 20261228153300 ile birlikte çalıştırma. Uzak uygulama yok. Tam sıra provası ve 115 kaynak kanıtı açık. 147 bekliyor.
