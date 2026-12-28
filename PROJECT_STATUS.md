@@ -1,5 +1,9 @@
 # Tarhan360 – Proje durumu
 
+## 28 Aralık 2026 · [146 · Gerçek panel oturumları](docs/panel-oturumlari-146.md)
+
+Yönetici ve öğretmen oturumları iki kademede doğrulandı. Ana sayfada 8 sınıf, listelerde 7 aktif sınıf var. Bir lise sınıfı pasif. Tarayıcı bağlantısı kesildiği için öğrenci kabulü açık. 115 ve 146 sürüyor, 147 bekliyor.
+
 ## 28 Aralık 2026 · [146 · Aday testleri](docs/aday-testleri-146.md)
 
 25a523f üzerinde 1.943 Vitest, 24 farklı tarayıcı senaryosu, 46 kurtarma ve 31 portal SQL testi geçti. TypeScript ve iki derleme başarılı. Yalnız yalıtılmış test kurulumunda katalog geçişi tamamlandı. 115 ve 146 açık, 147 bekliyor.

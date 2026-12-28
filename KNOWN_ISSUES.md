@@ -4,6 +4,8 @@ Son belge incelemesi 28 Aralık 2026. Aşağıdaki durumlar [112 planına](TASKS
 
 ## Öncelikli takip
 
+- [146 · Gerçek panel oturumları](docs/panel-oturumlari-146.md) · Yönetici ve öğretmen oturumları iki kademede doğrulandı. Ana sayfada 8 sınıf, listelerde 7 aktif sınıf var. Bir lise sınıfı pasif. Tarayıcı bağlantısı kesildiği için öğrenci kabulü açık. 115 ve 146 sürüyor, 147 bekliyor.
+
 - [146 · Aday testleri](docs/aday-testleri-146.md) · Yerel panel testleri geçti. Uzak üç rol kabulü ve bağımsız kaynak kanıtı bekliyor. ExcelJS boyut uyarısı sürüyor.
 
 - [146 · İlk tarayıcı turu](docs/tarayici-durum-146.md) · [146 · Basınç Test 37](docs/fen-brans-146.md) · 42501 ana branş uyuşmazlığı doğrulandı. Test seçimi önceden engelleniyor. İki kademede öğretmen oturumuyla doğrulandı. [146 · Bireysel atama ve kitap seçimi](docs/kitap-secimi-146.md) · 20261228153300 yalnız lgs-takip-staging üzerinde uygulandı. İki kademede hedef, yayınevi ve ödev geçmişi eşleşti. Dokuz tablonun kayıt özetleri korundu.
