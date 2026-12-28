@@ -1,5 +1,15 @@
 # 146 · Yayın öncesi yedek ve geri dönüş kontrolü
 
+## 28 Aralık 2026 · UNKNOWN_KIND çözüm yolu
+
+[facc662](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/facc6628cdb32e1e01fde644ebb006c9929ff5e8) · Sıkı denetim türü ayrı envanterden okuyor. Gerçek kayıtları, özgün şifreli dosyaları ve kurtarma aracını değiştirmeden şu yol izlenebilir.
+
+1. Aynı veri anındaki 14 aktarım kimliğini bağımsız yükleme makbuzu veya özgün sunucu günlüğüyle eşleştir. Üç Excel düzeltme işareti ve bir PDF bağlantısını da karşılaştır. Dosya yokluğundan Excel sonucu çıkarma.
+2. [105 biçiminde](kurtarma-dogrulama-105.md) ayrı ve erişimi kısıtlı bir doğrulama listesi oluştur. Her kimlik tam bir kez bulunmalı. Kanıtlı PDF için özgün dosya, tam nesne yolu, boyut ve ham SHA-256 gerekli. Kimlikleri ve kişisel verileri Git’e kaydetme.
+3. Eksik kanıt kalmazsa yalıtılmış ortamda standart kurtarmayı bu listeyle çalıştır. Sonucu [115](yedek-115.md) kapsamıyla karşılaştır. Kanıt bulunamazsa eski aktarımlar belirsiz kalır. Veritabanı kurtarma kanıtı ile dosya tamlığını ayrı raporla. 115 ve 146 açık kalır.
+
+Bellekte [sentetik örnekle](../database/recovery/synthetic-fixture.cjs) 14 aktarımın 10 türü yalnız envanter kopyasından çıkarıldı. Eksik sayısı 10’dan 1’e inen her durumda checkFiles UNKNOWN_KIND verdi. Bilinen türlerin tamamı geri konunca ön kontrol geçti. Dosyasız bir örneği PDF bekleyen liste MISSING_PDF ile reddedildi. Özgün deneme girdileri değişmedi. Örnek dağılımı gerçek kaynaklar için kanıt değildir. Gerçek paket geri yüklenmedi. Canlıya ve uzak veritabanlarına erişilmedi.
+
 ## 28 Aralık 2026 · Yerel 114 paketi bulundu
 
 [Staging ead67e3](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/ead67e3459e74a8671d2bb8ce2e9f9da24e9b994) · **146 açık.** Kullanıcı yalnız yerel kanıtlarla ilerlenmesini istedi. 114 yedeği ve anahtarı için ayrı harici ortamlarda doğrulama yapıldığını teyit etti. Harici kopyalar bu oturumda doğrudan okunmadı. Önceki oturumun erişim sınırı bu bilgisayarda geçerli değil.

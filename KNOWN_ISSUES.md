@@ -4,6 +4,8 @@ Son belge incelemesi 28 Aralık 2026. Aşağıdaki durumlar [112 planına](TASKS
 
 ## Öncelikli takip
 
+- [146 · UNKNOWN_KIND çözüm yolu](docs/yayin-hazirligi-146.md) · Eksik kaynak türleri gerçek pakette çözülmedi. Sentetik doğrulama yalnız yöntemi sınar.
+
 - [146 · Yerel 114 kontrolü](docs/yayin-hazirligi-146.md) · Yerel dosyalara erişim sağlandı. Harici kopyalar kullanıcı teyitli. On aktarımın belirsizliği standart kurtarmayı engelliyor.
 
 - [146 · Yayın hazırlığı](docs/yayin-hazirligi-146.md) açık. 114 güncelliği, 10 aktarımın türü, standart kurtarma ve hedef geri dönüşü açık. 27 test ve sentetik tekrar geçti. Gerçek paketin standart geri yüklemesi ile aynı kopyada dönüş kanıtı yok. Sorumlular teyitsiz. 147 bekliyor.
