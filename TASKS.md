@@ -17,7 +17,7 @@ Her görevde durum, kanıt ve kalan işi aynı satırda güncelle. Tamamlandığ
 - [x] **113** · **Tamamlandı** · 26 Aralık 2026 · [113 incelemesi](docs/ortam-karsilastirma-113.md) ile GitHub, Vercel ve Supabase karşılaştırıldı. Şema farkları 114–116 ve 145 için kaydedildi.
 - [ ] **092** · **Ertelendi** · [066–067 öncesi çevrimdışı paket](docs/cevrimdisi-kontrol-092.md). Ayrı SHA-256 kaydı, temel kopya, fark ve anahtarla kurtarmayı doğrula. Yeni paket eski paketin kanıtı sayılmaz. Yeniden başlatma kararı bekliyor.
 - [x] **114** · **Tamamlandı** · 26 Aralık 2026 · [114 · Canlı yedeği](docs/yedek-114.md) ile 51 tablo, bir PDF, envanter ve ayrı anahtar doğrulandı. Geçmiş kaynak türleri 115 ve 123 kapsamında.
-- [ ] **115** · **Açık** · [Geri yükleme](docs/yedek-115.md) ayrı sınandı. [123 · Aktarım kanıtları](docs/aktarim-kaniti-123.md) sonrasında 10 kaynak belirsiz. Bağımsız listeyle 105 ve standart kurtarma kabulünü tekrarla.
+- [ ] **115** · **Açık** · [115 · Sınırlı kurtarma](docs/sinirli-kurtarma-115.md) · 46/46 sentetik test geçti. LIMITED tam kabul sağlamıyor. [Geri yükleme](docs/yedek-115.md) ayrı sınandı. [123 · Aktarım kanıtları](docs/aktarim-kaniti-123.md) sonrasında 10 kaynak belirsiz. Bağımsız listeyle 105 ve standart kurtarma kabulünü tekrarla.
 - [x] **116** · **Tamamlandı** · 26 Aralık 2026 · [116 · Sentetik rol kontrolleri](docs/rol-kapsami-116.md) yerel staging kopyasında üç rol için geçti. 148/148. Uzak RLS kabulü kapsam dışı.
 
 ### 2 · Ödev sistemi · 7 görev

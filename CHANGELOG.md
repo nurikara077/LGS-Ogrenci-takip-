@@ -2,6 +2,10 @@
 
 Yeni kayıtları en üste ekle. Tarihi, görev numarasını, ortamı, kullanıcıya etkisini, doğrulamayı ve varsa bilinen commit bağlantısını yaz. Dağıtımı ayrıca doğruladıysan yayın durumunu kaydet.
 
+## 28 Aralık 2026 · [115 · Sınırlı kurtarma](docs/sinirli-kurtarma-115.md)
+
+Staging 17168a4 READY. 46/46 sentetik test geçti. On aktarım için LIMITED yalnız yalıtılmış incelemeyi destekliyor. Risk kabulü verilmedi. 115 ve 146 açık, 147 bekliyor. Sırada bağımsız kaynak kanıtı ve standart kurtarma var. Gerçek kayıtlar ve canlı değişmedi.
+
 ## 28 Aralık 2026 · [146 · Son yayın değerlendirmesi](docs/yayin-hazirligi-146.md)
 
 Yayın beklemede. Staging 4c03537 READY. Otomatik kontrollerden sonra yalnız belgeler değişti. Üç rol iki kademede doğrulandı. Yerel yedek özetleri 4/4 eşleşti. 115 ve 146 açık. Önce 10 aktarımın bağımsız kaynak kanıtı ve standart kabul gerekli. Kesim anı, geri dönüş uyumu ve sürüme özel onay bekliyor. 147 başlatılmadı. Canlıya erişilmedi.

@@ -816,6 +816,8 @@ Bu talimat [LGS-Ogrenci-takip-](https://github.com/nurikara077/LGS-Ogrenci-takip
 - 55 · [146 · Öğrenci kabulü](docs/panel-oturumlari-146.md) · Staging 9d67fc3. İki kademede öğrenci paneli, Ödevlerim, Bekleyen ve kaynaklar doğrulandı. Çıkıştan sonra yenilemede giriş ekranı kaldı. 115 ve 146 açık. Kaynağı belirsiz 10 aktarım için kurtarma kapsamı LIMITED. 147 başlatılmadı.
 - 56 · [146 · Son yayın değerlendirmesi](docs/yayin-hazirligi-146.md) · Yayın beklemede. Staging 4c03537 READY. Otomatik kontrollerden sonra yalnız belgeler değişti. Üç rol iki kademede doğrulandı. Yerel yedek özetleri 4/4 eşleşti. 115 ve 146 açık. Önce 10 aktarımın bağımsız kaynak kanıtı ve standart kabul gerekli. Kesim anı, geri dönüş uyumu ve sürüme özel onay bekliyor. 147 başlatılmadı.
 
+- 57 · [115 · Sınırlı kurtarma](docs/sinirli-kurtarma-115.md) · 46/46 sentetik test geçti. On aktarım için LIMITED yalnız yalıtılmış incelemeyi destekliyor. Risk kabulü verilmedi. 115 ve 146 açık, 147 bekliyor. Sırada bağımsız kaynak kanıtı ve standart kurtarma var.
+
 ## İş sırası
 
 [TASKS.md](TASKS.md#plan-112) içindeki altı aşamayı listelenen sırayla izle. 092 ve 109 eski numaralarıyla birer kez sayılır. Ertelenen işi kendiliğinden başlatma. Karşılanmayan bağımlılıkları ilgili satıra yaz. Plan onayı canlı erişimi, SQL uygulaması, silme veya yayın yetkisi vermez.
