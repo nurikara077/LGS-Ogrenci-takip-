@@ -20,6 +20,7 @@ function SchoolTasks({preferred,change}:{key?:string;preferred:SchoolLevel|null;
  const [levels,setLevels]=useState<SchoolLevel[]>([]);
  const [level,setLevel]=useState<SchoolLevel|null>(null);
  const [ids,setIds]=useState<Set<string>|null>(null);
+ const [passive,setPassive]=useState(new Map<string,string>());
  const [error,setError]=useState('');
  const [revision,setRevision]=useState(0);
  React.useEffect(()=>{
@@ -38,8 +39,16 @@ function SchoolTasks({preferred,change}:{key?:string;preferred:SchoolLevel|null;
   const c=new AbortController();
   void adminSchoolRequest('admin-school-task-ids',level,undefined,c.signal).then(result=>{
    if(c.signal.aborted)return;
-   const data=result as {educationLevel:unknown;ids:unknown};
+   const data=result as {educationLevel:unknown;ids:unknown;passiveStudents?:unknown};
    if(data.educationLevel!==level||!Array.isArray(data.ids)||!data.ids.every(id=>typeof id==='string'&&id.length))throw Error();
+   const names=new Map<string,string>();
+   const entries=data.passiveStudents??[];
+   if(!Array.isArray(entries))throw Error();
+   for(const entry of entries){
+    if(typeof entry?.studentId!=='string'||!entry.studentId||typeof entry.name!=='string'||!entry.name.trim())throw Error();
+    names.set(entry.studentId,entry.name.trim());
+   }
+   setPassive(names);
    setIds(new Set<string>(data.ids));
   }).catch(()=>{if(!c.signal.aborted)setError('Bu kademenin ödevleri doğrulanamadı. Yenile düğmesini kullanın.');});
   return ()=>c.abort();
@@ -52,11 +61,11 @@ function SchoolTasks({preferred,change}:{key?:string;preferred:SchoolLevel|null;
    }}>{SCHOOL_LEVEL_LABELS[l]}</button>)}
    <button type="button" className="ml-auto rounded-xl border bg-white px-4 py-3" onClick={()=>{setIds(null);setError('');setLevels([]);setLevel(null);setRevision(v=>v+1);}}>Yenile</button>
   </div>
-  {error?<p role="alert">{error}</p>:level&&ids?<TaskTable key={level} ids={ids}/>:<p role="status">Ödevler yükleniyor…</p>}
+  {error?<p role="alert">{error}</p>:level&&ids?<TaskTable key={level} ids={ids} passive={passive}/>:<p role="status">Ödevler yükleniyor…</p>}
  </section>;
 }
 
-function TaskTable({ids}:{key?:string;ids?:ReadonlySet<string>}){
+function TaskTable({ids,passive}:{key?:string;ids?:ReadonlySet<string>;passive?:ReadonlyMap<string,string>}){
   const {currentUser, dailyTasks, studentProfiles, teacherProfiles, users, resources, classes, getTaskRealization} = useApp();
   const [teacherFilter, setTeacherFilter] = useState('ALL');
   const [studentFilter, setStudentFilter] = useState('ALL');
@@ -73,9 +82,12 @@ function TaskTable({ids}:{key?:string;ids?:ReadonlySet<string>}){
     return users.find(item => item.id === (profile?.userId ?? id))?.fullName || 'Öğretmen kaydı bulunamadı';
   };
   const studentName = (id: string) => {
+    const inactive = passive?.get(id);
+    if (inactive) return inactive;
     const profile = studentProfiles.find(item => item.id === id);
     return users.find(item => item.id === profile?.userId)?.fullName || 'Öğrenci kaydı bulunamadı';
   };
+  const studentLabel = (id:string) => studentName(id) + (passive?.has(id) ? ' · Pasif öğrenci' : '');
   const studentIds = Array.from(new Set<string>(tasks.map(task => task.studentId))).sort((a,b) => studentName(a).localeCompare(studentName(b), 'tr'));
   const teacherIds = Array.from(new Set<string>(tasks.map(task => task.teacherId))).sort((a,b) => teacherName(a).localeCompare(teacherName(b), 'tr'));
   const rows = tasks.filter(task => {
@@ -87,7 +99,7 @@ function TaskTable({ids}:{key?:string;ids?:ReadonlySet<string>}){
       if (approval !== approvalFilter) return false;
     }
     const student = studentProfiles.find(item => item.id === task.studentId);
-    const name = users.find(item => item.id === student?.userId)?.fullName || '';
+    const name = studentLabel(task.studentId);
     const resource = resources.find(item => item.id === task.resourceId);
     return [name, classes.find(c=>c.id===student?.classId)?.name, teacherName(task.teacherId), resource?.title, task.description].join(' ').toLocaleLowerCase('tr').includes(search.trim().toLocaleLowerCase('tr'));
   }).sort((a,b) => (b.startDate || b.taskDate).localeCompare(a.startDate || a.taskDate));
@@ -105,7 +117,7 @@ function TaskTable({ids}:{key?:string;ids?:ReadonlySet<string>}){
       </select>
       <select aria-label="Öğrenci filtresi" value={studentFilter} onChange={e=>setStudentFilter(e.target.value)} className="min-w-0 rounded-xl border border-slate-200 px-3 py-2 text-sm">
         <option value="ALL">Tüm Öğrenciler</option>
-        {studentIds.map(id=><option key={id} value={id}>{studentName(id)}</option>)}
+        {studentIds.map(id=><option key={id} value={id}>{studentLabel(id)}</option>)}
       </select>
       <select aria-label="Onay durumu filtresi" value={approvalFilter} onChange={e=>setApprovalFilter(e.target.value)} className="rounded-xl border border-slate-200 px-3 py-2 text-sm">
         <option value="ALL">Tüm Onay Durumları</option><option value="VERIFIED">Onaylandı</option><option value="PENDING">Onaylanmadı</option><option value="REJECTED">Yapılmadı olarak işaretlendi</option>
@@ -117,7 +129,7 @@ function TaskTable({ids}:{key?:string;ids?:ReadonlySet<string>}){
         <thead className="bg-slate-50 text-xs text-slate-600"><tr>{['Öğretmen','Öğrenci / Sınıf','Kaynak / Ödev','Veriliş','Son Tarih','Gerçekleşme','Onay Durumu'].map(label=><th key={label} className="px-4 py-3">{label}</th>)}</tr></thead>
         <tbody className="divide-y divide-slate-100">{rows.map(task=>{
           const student = studentProfiles.find(item=>item.id===task.studentId);
-          const name = users.find(item=>item.id===student?.userId)?.fullName || 'Öğrenci kaydı bulunamadı';
+          const name = studentName(task.studentId);
           const resource = resources.find(item=>item.id===task.resourceId);
           const calc = task.isPreJoinExempt ? null : getTaskRealization(task.id);
           const approved = calc?.verificationStatus === 'VERIFIED';
@@ -130,7 +142,10 @@ function TaskTable({ids}:{key?:string;ids?:ReadonlySet<string>}){
               : 'Kaynak kaydı bulunamadı';
           return <tr key={task.id}>
             <td className="px-4 py-4 font-semibold">{teacherName(task.teacherId)}</td>
-            <td className="px-4 py-4">{name}<p className="text-xs text-slate-500">{classes.find(item=>item.id===student?.classId)?.name || 'Bireysel Özel Ders'}</p></td>
+            <td className="px-4 py-4">{name}
+              {passive?.has(task.studentId)
+                ? <span className="ml-2 inline-block rounded-full bg-slate-100 px-2 py-1 text-xs font-medium text-slate-700">Pasif öğrenci</span>
+                : student && <p className="text-xs text-slate-500">{classes.find(item=>item.id===student.classId)?.name || 'Bireysel Özel Ders'}</p>}</td>
             <td className="px-4 py-4">{resourceLabel}<p className="text-xs text-slate-500">{task.description}</p>{Number(task.startPage)>0&&Number(task.endPage)>=Number(task.startPage)&&<p className="text-xs">Sayfa {task.startPage} – {task.endPage}</p>}<TestHomeworkProgress task={task} /></td>
             <td className="px-4 py-4 whitespace-nowrap">{task.startDate || task.taskDate}</td>
             <td className="px-4 py-4 whitespace-nowrap">{due}{isTaskIncludedInMetrics(task) && due < today && !approved && !task.isCompleted && <p className="text-xs text-rose-600">Gecikmiş</p>}</td>

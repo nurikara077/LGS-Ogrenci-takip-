@@ -846,6 +846,8 @@ Bu talimat [LGS-Ogrenci-takip-](https://github.com/nurikara077/LGS-Ogrenci-takip
 
 - 71 · [148 · Öğrenci sınav kabulü](docs/kabul-148.md) · Canlı f9f22da. 12 LGS sonucunda 72 ders, 24 oturum ve 12 toplam net doğru. Grafik 11/11 eşleşti. Belge puanı olmayan sonuçlar boş. Veri ve PDF denetimi geçti. Tam kabul için yönetici ödevlerinde pasif hesap gösterimi açık. 149 başlamadı.
 
+- 72 · [148 · Pasif öğrenci](docs/kabul-148.md) · Yönetici ödevlerinde pasif ad ve etiket staging için düzeltildi. 47 test geçti. Test veritabanında iki ortaokul ödevi kapsama giriyor. Canlıya erişilmedi. Canlı kabul için ayrı yayın ve doğrulama bekleniyor.
+
 ## İş sırası
 
 [TASKS.md](TASKS.md#plan-112) içindeki altı aşamayı listelenen sırayla izle. 092 ve 109 eski numaralarıyla birer kez sayılır. Ertelenen işi kendiliğinden başlatma. Karşılanmayan bağımlılıkları ilgili satıra yaz. Plan onayı canlı erişimi, SQL uygulaması, silme veya yayın yetkisi vermez.

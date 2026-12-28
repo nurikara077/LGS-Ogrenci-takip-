@@ -25,3 +25,11 @@ Kullanıcının açtığı canlı öğrenci oturumunda 12 LGS sonucu incelendi. 
 Grafikte 90 soruluk 11 sınavın netleri tarih sırasıyla 11/11 eşleşti. 45 soruluk sınav ayrıntılarda mevcut. Aynı soru sayısı kuralı nedeniyle bu grafikte yer almıyor. 12 belge puanı alanı boş. Salt okunur toplu sorguda ortaokul sonuçlarının güncel sürümüne bağlı LGS belge puanı yok. Dolu puan gösterimi bu veriyle sınanamadı.
 
 **148 açık.** Öğrenci sınav kontrolü geçti. Yönetici ödevlerinde pasif hesap gösterimi tam kabulü bekletiyor. Öneri, yalnız testte uygun etiketi ve aktif öğrenci davranışını doğrulamak. 149 başlatılmadı. Bu adımda yalnız staging belgeleri güncellendi.
+
+## Pasif öğrenciler · 28 Aralık 2026 · Yalnız test
+
+[Sunucu](../api/_lib/adminSchoolPreview.ts) yönetici ve kademe denetiminden sonra yalnız o kurum ve kademenin silinmemiş ödevlerindeki öğrenci kimliklerini kullanır. Profil veya öğrenci hesabı pasifse ilgili ad ve öğrenci kimliği yöneticiye döner. Genel dizin, izinler ve hesap durumları değişmez. [Ödev satırı ve filtre](../src/components/admin/AdminTasksView.tsx) adı ve “Pasif öğrenci” etiketini gösterir. Eksik bağlantıya pasif etiketi verilmez. Sınıfı bilinmeyen pasif öğrenciye bireysel ders ibaresi eklenmez.
+
+- Test Supabase üzerinde yalnız okuma yapıldı. Ortaokulda silinmemiş 42 ödevin 40'ı aktif, ikisinde profil etkin ve hesap pasif. Lisede bir aktif ödev var. SQL geçişi ve kayıt değişikliği yok.
+- [Sunucu testi](../src/components/admin/adminSchoolRequests.test.ts) yetki, kapsam, profil ve hesap durumlarını sınadı. [Sentetik Chrome testi](../src/components/admin/AdminPassiveTasks.browser.test.ts) iki kademede satır, filtre, arama, eksik kayıt, silinmiş ödev ve kurum ayrımını doğruladı. Yedi dosyada 47 test ve TypeScript denetimi geçti. Uzak yönetici hesabıyla tarayıcı kontrolü yapılmadı.
+- Bu adımda canlıya erişilmedi. Düzeltme yalnız staging için hazırlandı. Canlı yayın sonrası kabul görevi 148 açık. 149 başlamadı.

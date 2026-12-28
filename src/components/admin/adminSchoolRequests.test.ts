@@ -22,7 +22,7 @@ it('only requests task ids in the active school and advances across full pages',
  expect(db.rpc).toHaveBeenCalledWith('education_admin_school_access',{o:'school',a:'admin'});
  expect(query.eq.mock.calls).toEqual(Array(2).fill([['organization_id','school'],['education_level','MIDDLE_SCHOOL'],['is_deleted',false]]).flat());
  expect(query.gt).toHaveBeenCalledWith('id','1499');
- expect(result).toEqual({educationLevel:'MIDDLE_SCHOOL',ids:Array.from({length:501},(_,i)=>String(1000+i))});
+ expect(result).toEqual({educationLevel:'MIDDLE_SCHOOL',passiveStudents:[],ids:Array.from({length:501},(_,i)=>String(1000+i))});
 });
 it('forwards validated new student fields to the student RPC without a plaintext password',async()=>{
  vi.stubEnv('AUTH_SESSION_SECRET','unit-test-only');
@@ -40,4 +40,22 @@ it('forwards validated new student fields to the student RPC without a plaintext
   expect(args.p).not.toHaveProperty('temporaryPassword');
   expect(args.p.passwordHash).toMatch(/^pbkdf2\$120000\$[0-9a-f]{32}\$[0-9a-f]{64}$/);
  }finally{vi.unstubAllEnvs();}
+});
+
+it('limits inactive names to students on authorized tasks and returns no account data',async()=>{
+ const page=(data:unknown[])=>({data,error:null,select:vi.fn().mockReturnThis(),eq:vi.fn().mockReturnThis(),
+  order:vi.fn().mockReturnThis(),limit:vi.fn().mockReturnThis(),in:vi.fn().mockReturnThis()});
+ const tasks=page([{id:'a',student_id:'s'},{id:'b',student_id:'s'},{id:'c',student_id:'active'},{id:'d',student_id:'disabled'}]);
+ const students=page([{id:'s',user_id:'u',is_active:false},{id:'unrelated',user_id:'other',is_active:false},
+  {id:'active',user_id:'a',is_active:true},{id:'disabled',user_id:'d',is_active:true}]);
+ const users=page([{id:'u',display_name:'Örnek Öğrenci',email:'private@example.invalid',is_active:true},
+  {id:'a',display_name:'Aktif',is_active:true},{id:'d',display_name:'Pasif Hesap',is_active:false}]);
+ db.from.mockReturnValueOnce(tasks).mockReturnValueOnce(students).mockReturnValueOnce(users);
+ const result=await runAdminSchoolPreview('test','MIDDLE_SCHOOL','admin-school-task-ids',undefined);
+ expect(db.from.mock.calls).toEqual([['tasks'],['students'],['users']]);
+ expect(students.eq.mock.calls).toEqual([['organization_id','school'],['education_level','MIDDLE_SCHOOL']]);
+ expect(students.in).toHaveBeenCalledWith('id',['s','active','disabled']);
+ expect(users.in).toHaveBeenCalledWith('id',['u','a','d']);
+ expect(users.eq.mock.calls).toEqual([['organization_id','school'],['role','STUDENT']]);
+ expect(result).toEqual({educationLevel:'MIDDLE_SCHOOL',ids:['a','b','c','d'],passiveStudents:[{studentId:'s',name:'Örnek Öğrenci'},{studentId:'disabled',name:'Pasif Hesap'}]});
 });

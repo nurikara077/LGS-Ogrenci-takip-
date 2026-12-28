@@ -2,7 +2,7 @@
 
 ## 28 Aralık 2026 · Görev 148
 
-[148 · Öğrenci sınav kabulü](docs/kabul-148.md) · Canlı f9f22da. 12 LGS sonucunda 72 ders, 24 oturum ve 12 toplam net doğru. Grafik 11/11 eşleşti. Belge puanı olmayan sonuçlar boş. Veri ve PDF denetimi geçti. Tam kabul için yönetici ödevlerinde pasif hesap gösterimi açık. 149 başlamadı.
+[148 · Pasif öğrenci](docs/kabul-148.md) · Yönetici ödevlerinde pasif ad ve etiket staging için düzeltildi. 47 test geçti. Test veritabanında iki ortaokul ödevi kapsama giriyor. Canlıya erişilmedi. Canlı kabul için ayrı yayın ve doğrulama bekleniyor.
 
 ## 28 Aralık 2026 · Görev 147
 
