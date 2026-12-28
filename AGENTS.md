@@ -832,6 +832,8 @@ Bu talimat [LGS-Ogrenci-takip-](https://github.com/nurikara077/LGS-Ogrenci-takip
 
 - 64 · [146 · Kapanış ve harici kopya teyidi](docs/son-yedek-146.md) · 146 tamamlandı. Kullanıcı 22.59.17 TSİ yedeğinin ve ayrı kurtarma anahtarının harici kopyalarını doğruladığını bildirdi. Yerel dosya özetleri 4/4 eşleşti ve anahtarla bütünlük denetimi geçti. 147 planlandı, başlatılmadı. Yayın onayı verilmedi. Bakım aralığında yazmaları durdurup bekleyen işlemleri, hedefi, yürütücü yetkilerini, 074 korumasını ve kesim anı güncelliğini doğrula. Fark varsa yeni yedek ve prova olmadan ilerleme.
 
+- 65 · [147 · Yayın denetimi](docs/yayin-147.md) · Sürüme özel koşullu yayın ve kısa bakım onaylandı. Yönetici erişimi ve destek teyidi alındı. İlk karşılaştırmada 51 tablo, PDF, işlevler ve izinler eşleşti. Vercel CLI etkileşimli bakım teyidi bekliyor. Canlı şema ve dağıtım değişmedi.
+
 ## İş sırası
 
 [TASKS.md](TASKS.md#plan-112) içindeki altı aşamayı listelenen sırayla izle. 092 ve 109 eski numaralarıyla birer kez sayılır. Ertelenen işi kendiliğinden başlatma. Karşılanmayan bağımlılıkları ilgili satıra yaz. Plan onayı canlı erişimi, SQL uygulaması, silme veya yayın yetkisi vermez.

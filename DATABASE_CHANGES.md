@@ -1,5 +1,9 @@
 # Tarhan360 – Veritabanı değişiklikleri
 
+## 28 Aralık 2026 · Görev 147
+
+[147 · Yayın denetimi](docs/yayin-147.md) · Sürüme özel koşullu yayın ve kısa bakım onaylandı. Yönetici erişimi ve destek teyidi alındı. İlk karşılaştırmada 51 tablo, PDF, işlevler ve izinler eşleşti. Vercel CLI etkileşimli bakım teyidi bekliyor. Canlı şema ve dağıtım değişmedi.
+
 Test ve canlı Supabase projelerini ayrı izle. Her kayıt için tarih, ortam, geçiş adı, ilgili dosya, uygulama sonucu, veri kontrolü ve geri dönüş koşullarını yaz. Hazırlanmış SQL ile uygulanmış işlemi ayır. Gizli değerleri ve satır içeriklerini kaydetme.
 
 ## 28 Aralık 2026 · [146 · Kapanış ve harici kopya teyidi](docs/son-yedek-146.md)

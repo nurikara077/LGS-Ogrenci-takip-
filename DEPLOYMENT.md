@@ -1,5 +1,9 @@
 # Tarhan360 – Test ve canlı yayın prosedürü
 
+## 28 Aralık 2026 · Görev 147
+
+[147 · Yayın denetimi](docs/yayin-147.md) · Sürüme özel koşullu yayın ve kısa bakım onaylandı. Yönetici erişimi ve destek teyidi alındı. İlk karşılaştırmada 51 tablo, PDF, işlevler ve izinler eşleşti. Vercel CLI etkileşimli bakım teyidi bekliyor. Canlı şema ve dağıtım değişmedi.
+
 | Hedef | GitHub dalı | Vercel projesi ve sabit adres |
 | --- | --- | --- |
 | Test | `staging` | [lgs-ogrenci-takip-staging](https://lgs-ogrenci-takip-staging.vercel.app) |

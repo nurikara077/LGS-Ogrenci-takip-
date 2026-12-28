@@ -1,5 +1,9 @@
 # Tarhan360 – Bilinen sorunlar ve doğrulama bekleyen konular
 
+## 28 Aralık 2026 · Görev 147
+
+[147 · Yayın denetimi](docs/yayin-147.md) · Sürüme özel koşullu yayın ve kısa bakım onaylandı. Yönetici erişimi ve destek teyidi alındı. İlk karşılaştırmada 51 tablo, PDF, işlevler ve izinler eşleşti. Vercel CLI etkileşimli bakım teyidi bekliyor. Canlı şema ve dağıtım değişmedi.
+
 Son belge incelemesi 28 Aralık 2026. Aşağıdaki durumlar [112 planına](TASKS.md#plan-112) göre izlenir. Test kabulü, yayın ve canlı doğrulama ayrı kayıtlardır.
 
 ## Öncelikli takip

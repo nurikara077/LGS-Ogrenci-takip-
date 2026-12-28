@@ -1,5 +1,9 @@
 # Tarhan360 – Değişiklik geçmişi
 
+## 28 Aralık 2026 · Görev 147
+
+[147 · Yayın denetimi](docs/yayin-147.md) · Sürüme özel koşullu yayın ve kısa bakım onaylandı. Yönetici erişimi ve destek teyidi alındı. İlk karşılaştırmada 51 tablo, PDF, işlevler ve izinler eşleşti. Vercel CLI etkileşimli bakım teyidi bekliyor. Canlı şema ve dağıtım değişmedi.
+
 Yeni kayıtları en üste ekle. Tarihi, görev numarasını, ortamı, kullanıcıya etkisini, doğrulamayı ve varsa bilinen commit bağlantısını yaz. Dağıtımı ayrıca doğruladıysan yayın durumunu kaydet.
 
 ## 28 Aralık 2026 · [146 · Kapanış ve harici kopya teyidi](docs/son-yedek-146.md)
