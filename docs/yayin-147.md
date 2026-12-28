@@ -13,3 +13,9 @@ GitHub main ve Vercel canlı e2d01d1, staging ve test adresi fc02668 READY. Dal 
 ## Bakım
 
 Vercel bağlantısı projeyi bulamadı. Doğrulanan tarhan2 hesabında CLI etkileşimli proje adı istiyor. Duraklatma doğrulanmadan canlı SQL veya dal gönderimi yapılmadı.
+
+## Canlıya geçiş · 28 Aralık 2026
+
+Kullanıcı kesintiyi başlattı. Vercel paused ve API 503 doğrulandı. Şema, işlev ve izin karşılaştırması tekrar geçti. Tek işlemde yürütücü, kilit, diğer etkin istemci işlemleri, 074 ve 51 tablonun içerik özetleri kontrol edildi. Sırasıyla 20261226193000, 20261227094000, 20261227100500, 20261227103317, 20261228223000 ve 20261228163900 uygulandı. İşlev sayısı 202→217. İşlem içi geri dönüş provası beşinci düzeltmeyi koruyarak 213 işlevi doğruladı. Alt işlem geri alındı ve 217 işlev korundu. Geçiş günlüğü eklenmeden önce 51/51 özet eşleşti.
+
+İşlem sonrasında 50 veri ve Storage tablosu aynı. Geçiş geçmişi 19→25. Önceki 2.780 etkin izin ve 11 sütun izni eşleşti. Bakım kaldırıldı. Main ve staging 68ee0c2, iki sabit adres de aynı sürümde READY. Canlı dağıtım dpl_3YbkSvCT27Rg2ckjeApGDLSew5A6. Yönetici, öğretmen ve öğrenci okuma istekleri oturumsuz 401 döndürdü. Kimlik doğrulanmış üç panel kabulü bekleniyor. SQL geçişlerini tekrarlama.

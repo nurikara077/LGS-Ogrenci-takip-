@@ -2,7 +2,7 @@
 
 ## 28 Aralık 2026 · Görev 147
 
-[147 · Yayın denetimi](docs/yayin-147.md) · Sürüme özel koşullu yayın ve kısa bakım onaylandı. Yönetici erişimi ve destek teyidi alındı. İlk karşılaştırmada 51 tablo, PDF, işlevler ve izinler eşleşti. Vercel CLI etkileşimli bakım teyidi bekliyor. Canlı şema ve dağıtım değişmedi.
+[147 · Canlı yayın](docs/yayin-147.md) · 68ee0c2 iki adreste READY. Altı geçiş uygulandı. 50 veri ve Storage tablosu eşleşti. Yalnız geçiş geçmişi 19→25 oldu. Üç rolün oturumsuz isteği 401. Oturumlu kabul bekleniyor.
 
 | Hedef | GitHub dalı | Vercel projesi ve sabit adres |
 | --- | --- | --- |
