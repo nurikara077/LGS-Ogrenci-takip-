@@ -7,6 +7,10 @@
 
 İki Vercel projesi aynı depoyu kullanır. Proje adı, dal, tam commit kimliği, dağıtım hedefi ve Supabase projesini birlikte kontrol et. Gizli değerleri yazdırma.
 
+## 28 Aralık 2026 · [146 · İzin ve geri dönüş provası](docs/izin-provasi-146.md)
+
+Yayın beklemede. 28 Aralık geçiş ve geri dönüş provası geçti. 42501 çözülmeden ve 115 ile 146 koşulları kapanmadan 147’ye geçme.
+
 ## 28 Aralık 2026 · [146 · Yeni yedek ve kurtarma](docs/yedek-146.md)
 
 Canlıdan yalnız okuma yapıldı. Uygulama yayını veya main değişikliği yok. Yeni yedek için harici kopya ve izin uyumu açık. 147 bekliyor.

@@ -2,7 +2,9 @@
 
 ## 28 Aralık 2026 · Yeni yedek
 
-[Son rapor](yedek-146.md) 10.41.35 Türkiye saati anını kapsar. 51 tablo, 5.677 satır ve mevcut tek PDF doğrulandı. 17 etkin izin farkı ve 10 belirsiz aktarım açık. Yeni ZIP ve anahtarın ayrı harici kopyaları henüz teyit edilmedi. 146 açık. 147 başlatılmadı.
+[İzin provası](izin-provasi-146.md) · 17 etkin izin farkı yalnız bellekte giderildi. 2.780 kontrol eşleşti. Dört geçiş ve iki geri dönüş 5.677 satırı korudu. Öğretmen test ödevi oluştururken assessment_rpc için 42501 aldı. 146 açık, 147 beklemede.
+
+[İlk yedek raporu](yedek-146.md) 10.41.35 Türkiye saati anını kapsar. 51 tablo, 5.677 satır ve mevcut tek PDF doğrulandı. İlk ölçümde 17 fark vardı. 10 aktarım belirsiz. Yeni ZIP ve anahtarın ayrı harici kopyaları henüz teyit edilmedi. 146 açık. 147 başlatılmadı.
 
 ## 28 Aralık 2026 · 114 kopyasında geçiş ve geri dönüş geçti
 

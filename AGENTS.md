@@ -711,6 +711,14 @@ Bu talimat [LGS-Ogrenci-takip-](https://github.com/nurikara077/LGS-Ogrenci-takip
 
 - 3 · [146 · Yeni yedek ve kurtarma](docs/yedek-146.md) doğrulandı. 2.780 etkin izin karşılaştırmasında 17 fark var. 10 aktarım belirsiz. Yeni paketin ayrı harici kopyaları ve izin uyumu takipte. 147 başlamadı.
 
+## Adım kaydı · 28 Aralık 2026 · 146 izin uyumu
+
+- 1 · c718b16 üzerinde 28 Aralık yedeği ve şifreli izin kanıtı seçildi. PGlite başlangıç rolü süper kullanıcı niteliğini korumak zorunda. Sırada yalnız bellek kopyasında kaynak rolünü ayırmak ve dört tetikleyiciyi doğrulamak var.
+
+- 2 · Yalıtılmış rol ayrımı ve dört tetikleyiciyle 17 etkin fark sıfırlandı. Dört geçiş, kesintiler ve geri dönüşler geçti. Kaynak testi 42501 verdi. Sırada aynı çağrının geçiş öncesi ve sonrası karşılaştırması var.
+
+- 3 · [146 · İzin ve geri dönüş provası](docs/izin-provasi-146.md) tamamlandı. 2.780 izin eşleşti. Kaynak testi geçmedi. Atama çağrısı geçiş öncesi, sonrası ve dönüşte 42501 verdi. Geçici izin geri alındı. Sırada yalıtılmış yetki incelemesi var. 146 açık.
+
 ## İş sırası
 
 [TASKS.md](TASKS.md#plan-112) içindeki altı aşamayı listelenen sırayla izle. 092 ve 109 eski numaralarıyla birer kez sayılır. Ertelenen işi kendiliğinden başlatma. Karşılanmayan bağımlılıkları ilgili satıra yaz. Plan onayı canlı erişimi, SQL uygulaması, silme veya yayın yetkisi vermez.

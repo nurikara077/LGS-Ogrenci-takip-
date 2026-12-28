@@ -1,8 +1,8 @@
 # Tarhan360 – Proje durumu
 
-## 28 Aralık 2026 · [146 · Yeni yedek ve kurtarma](docs/yedek-146.md)
+## 28 Aralık 2026 · [146 · İzin ve geri dönüş provası](docs/izin-provasi-146.md)
 
-Son uygulama yedeği 28 Aralık 10.41.35 Türkiye saati. 5.677 satır ve bir PDF doğrulandı. Kurtarma LIMITED. 17 izin farkı ve 10 belirsiz kaynak açık. 115 ve 146 bekliyor.
+17 etkin izin farkı yalnız bellekte giderildi. 2.780 kontrol eşleşti. Dört geçiş ve iki geri dönüş 5.677 satırı korudu. Öğretmen test ödevi oluştururken assessment_rpc için 42501 aldı. 146 açık, 147 beklemede. [28 Aralık yedeği](docs/yedek-146.md) LIMITED. 115, 10 belirsiz aktarım ve yeni harici kopya teyidi açık.
 
 ## 28 Aralık 2026 · [146 · 114 kopyasında geçiş ve geri dönüş](docs/yayin-hazirligi-146.md)
 

@@ -4,7 +4,7 @@ Son belge incelemesi 28 Aralık 2026. Aşağıdaki durumlar [112 planına](TASKS
 
 ## Öncelikli takip
 
-- [146 · Yeni yedek ve kurtarma](docs/yedek-146.md) · 28 Aralık paketinde sınırlı kurtarma geçti. 16 tetikleyici çalıştırma izni yerelde eksik, postgres için bir fazla izin var. 10 belirsiz kaynak sürüyor. Yeni paket ve anahtar için harici teyit bekleniyor.
+- [146 · İzin ve geri dönüş provası](docs/izin-provasi-146.md) · 17 fark bellek kopyasında kapandı. Standart araçta uyarlama yok. 42501 üç aşamada tekrarlandı. Kaynak testi yalnız geçici izinle geçti. 10 belirsiz kaynak ve yeni harici teyit bekliyor.
 
 - [146 · Yalıtılmış geçmiş sınav kurtarması](docs/yayin-hazirligi-146.md) · 114 sınırlı kurtarma geçti. Dosyaların eksiksizliği kanıtlanmadı. 10 tür belirsiz, standart kurtarma açık.
 

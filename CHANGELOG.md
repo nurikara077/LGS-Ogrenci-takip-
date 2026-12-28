@@ -2,6 +2,10 @@
 
 Yeni kayıtları en üste ekle. Tarihi, görev numarasını, ortamı, kullanıcıya etkisini, doğrulamayı ve varsa bilinen commit bağlantısını yaz. Dağıtımı ayrıca doğruladıysan yayın durumunu kaydet.
 
+## 28 Aralık 2026 · [146 · İzin ve geri dönüş provası](docs/izin-provasi-146.md)
+
+17 etkin izin farkı yalnız bellekte giderildi. 2.780 kontrol eşleşti. Dört geçiş ve iki geri dönüş 5.677 satırı korudu. Öğretmen test ödevi oluştururken assessment_rpc için 42501 aldı. 146 açık, 147 beklemede.
+
 ## 28 Aralık 2026 · [146 · Yeni yedek ve kurtarma](docs/yedek-146.md)
 
 Yeni şifreli paket ve ayrı anahtar oluşturuldu. Yerel veritabanında satır, dosya, şema ve etkin izinler karşılaştırıldı. Yalnız proje belgeleri güncellendi.
