@@ -2,6 +2,10 @@
 
 Yeni kayıtları en üste ekle. Tarihi, görev numarasını, ortamı, kullanıcıya etkisini, doğrulamayı ve varsa bilinen commit bağlantısını yaz. Dağıtımı ayrıca doğruladıysan yayın durumunu kaydet.
 
+## 28 Aralık 2026 · [146 · Test uyumluluğu](docs/test-uyumu-146.md)
+
+Testte dört ön geçiş mevcut. Beş gövdenin ikisi birebir eşleşti. Genel EXECUTE ve sahiplik devri koşulları sağlanmıyor. 20261228114602 uygulanmadı.
+
 ## 28 Aralık 2026 · [146 · Sürümlü ödev geçişi](docs/odev-gecis-146.md)
 
 20261228114602 ileri ve geri SQL hazır. İki kademede 8/8 senaryo ve iki tur geçti. 5.677 kayıt korundu. Uzak ortama uygulanmadı.

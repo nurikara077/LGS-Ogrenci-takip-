@@ -1,8 +1,8 @@
 # Tarhan360 – Proje durumu
 
-## 28 Aralık 2026 · [146 · Sürümlü ödev geçişi](docs/odev-gecis-146.md)
+## 28 Aralık 2026 · [146 · Test uyumluluğu](docs/test-uyumu-146.md)
 
-20261228114602 ileri ve geri SQL hazır. İki kademede 8/8 senaryo ve iki tur geçti. 5.677 kayıt korundu. Uzak ortama uygulanmadı. Hedef uyumu ve sahiplik devri yetkisi bekliyor. [Yedek](docs/yedek-146.md) LIMITED. 115, 146, 10 belirsiz aktarım ve harici teyit açık. 147 beklemede.
+Testte dört ön geçiş mevcut. Beş gövdenin ikisi birebir eşleşti. Genel EXECUTE ve sahiplik devri koşulları sağlanmıyor. 20261228114602 uygulanmadı. Sırada yalıtılmış fark ve bağımlılık incelemesi var. [Yedek](docs/yedek-146.md) LIMITED. 115, 146, 10 belirsiz aktarım ve harici teyit açık. 147 beklemede.
 
 ## 28 Aralık 2026 · [146 · 114 kopyasında geçiş ve geri dönüş](docs/yayin-hazirligi-146.md)
 

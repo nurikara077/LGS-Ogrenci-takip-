@@ -7,6 +7,10 @@
 
 İki Vercel projesi aynı depoyu kullanır. Proje adı, dal, tam commit kimliği, dağıtım hedefi ve Supabase projesini birlikte kontrol et. Gizli değerleri yazdırma.
 
+## 28 Aralık 2026 · [146 · Test uyumluluğu](docs/test-uyumu-146.md)
+
+Testte 20261228114602 mevcut haliyle uygulanmamalı. Gövde, genel erişim ve sahiplik koşulları uyumsuz. Yazma oturumu denenmedi. 147 beklemede.
+
 ## 28 Aralık 2026 · [146 · Sürümlü ödev geçişi](docs/odev-gecis-146.md)
 
 Otomatik geçiş dizini dışında. 145 sırasının ardından yalnız yalıtılmış provada geçti. Uzak uygulamadan önce kaynak sürümü, yürütücü ve sahiplik devri yetkisi doğrulanmalı. Geri dönüşte önce 20261228114602 geri alınır. Yayın onayı yok.

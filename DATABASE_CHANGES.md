@@ -2,6 +2,10 @@
 
 Test ve canlı Supabase projelerini ayrı izle. Her kayıt için tarih, ortam, geçiş adı, ilgili dosya, uygulama sonucu, veri kontrolü ve geri dönüş koşullarını yaz. Hazırlanmış SQL ile uygulanmış işlemi ayır. Gizli değerleri ve satır içeriklerini kaydetme.
 
+## 28 Aralık 2026 · [146 · Test uyumluluğu](docs/test-uyumu-146.md)
+
+Yalnız lgs-takip-staging katalog ve geçiş geçmişi okundu. Testte dört ön geçiş mevcut. Beş gövdenin ikisi birebir eşleşti. Genel EXECUTE ve sahiplik devri koşulları sağlanmıyor. 20261228114602 uygulanmadı. Rol, SQL ve kayıt değişikliği yok.
+
 ## 28 Aralık 2026 · [146 · Sürümlü ödev geçişi](docs/odev-gecis-146.md)
 
 [İleri SQL](database/reconcile/20261228114602_homework_dispatch.sql) ve [geri dönüş](database/reconcile/rollback-20261228114602_homework_dispatch.sql) yalnız yerel PGlite kopyasında doğrulandı. Dört sabit çağrı, genel izin yok. Geri dönüş eski 42501 davranışını geri getirir. Kayıtlar korundu.

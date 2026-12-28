@@ -4,7 +4,7 @@ Son belge incelemesi 28 Aralık 2026. Aşağıdaki durumlar [112 planına](TASKS
 
 ## Öncelikli takip
 
-- [146 · Sürümlü ödev geçişi](docs/odev-gecis-146.md) · Yalıtılmış kabul geçti. Özgün 42501 geri dönüşte tekrar beklenir. Uzak hedef gövdeleri, sahiplik devri ve çalıştırma yetkileri doğrulanmadı. 10 belirsiz aktarım ve harici teyit açık.
+- [146 · Test uyumluluğu](docs/test-uyumu-146.md) · Testte dört ön geçiş mevcut. Beş gövdenin ikisi birebir eşleşti. Genel EXECUTE ve sahiplik devri koşulları sağlanmıyor. 20261228114602 uygulanmadı. Onayda satır sonu farkı var. Yönetim ve genel yordam farkları açıklanmadı. Yazma oturumu doğrulanmadı.
 
 - [146 · Yalıtılmış geçmiş sınav kurtarması](docs/yayin-hazirligi-146.md) · 114 sınırlı kurtarma geçti. Dosyaların eksiksizliği kanıtlanmadı. 10 tür belirsiz, standart kurtarma açık.
 

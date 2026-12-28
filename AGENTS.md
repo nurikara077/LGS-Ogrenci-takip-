@@ -737,6 +737,10 @@ Bu talimat [LGS-Ogrenci-takip-](https://github.com/nurikara077/LGS-Ogrenci-takip
 
 - 12 · [146 · Sürümlü ödev geçişi](docs/odev-gecis-146.md) · 20261228114602 ileri ve geri SQL hazır. İki kademede 8/8 senaryo ve iki tur geçti. 5.677 kayıt korundu. Uzak ortama uygulanmadı. Sırada hedef uyumu ve sahiplik devri yetkisinin değerlendirilmesi var. 146 açık, 147 beklemede.
 
+- 13 · 522570c ve lgs-takip-staging bağlantısı doğrulandı. CLI salt okunur rolüyle dört ön geçiş ve beş imza bulundu. Sırada gövde farklarını ve sahiplik devri bulgularını kaydetmek var.
+
+- 14 · [146 · Test uyumluluğu](docs/test-uyumu-146.md) · Testte dört ön geçiş mevcut. Beş gövdenin ikisi birebir eşleşti. Genel EXECUTE ve sahiplik devri koşulları sağlanmıyor. 20261228114602 uygulanmadı. Sırada yönetim ve genel yordam farkları ile service_role bağımlılıklarının yalıtılmış incelemesi var. 146 açık.
+
 ## İş sırası
 
 [TASKS.md](TASKS.md#plan-112) içindeki altı aşamayı listelenen sırayla izle. 092 ve 109 eski numaralarıyla birer kez sayılır. Ertelenen işi kendiliğinden başlatma. Karşılanmayan bağımlılıkları ilgili satıra yaz. Plan onayı canlı erişimi, SQL uygulaması, silme veya yayın yetkisi vermez.

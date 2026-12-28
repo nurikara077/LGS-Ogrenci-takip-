@@ -2,6 +2,8 @@
 
 28 Aralık 2026 · 28c5080 tabanı · **Dosyalar hazır, yalıtılmış kabul geçti.** Otomatik Supabase dizini dışında tutulan bu dosyalar hiçbir uzak veritabanına uygulanmadı.
 
+[Sonraki salt okunur test kontrolü](test-uyumu-146.md) uyumsuzluk gösterdi. Bu rapordaki kabul yalnız yalıtılmış kopyayı kapsar.
+
 | İşlem | Kaynak |
 | --- | --- |
 | İleri | [20261228114602_homework_dispatch.sql](../database/reconcile/20261228114602_homework_dispatch.sql) |
