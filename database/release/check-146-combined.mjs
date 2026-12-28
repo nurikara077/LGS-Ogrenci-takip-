@@ -21,7 +21,7 @@ const changes=[[],['teacher_exam_preview','student_portal_snapshot'],['teacher_e
   ['teacher_resource_preview'],['teacher_assignment_create','student_portal_write','teacher_homework_manage','teacher_homework_approval'],
   ['teacher_assignment_options']].map(names=>names.map(n=>'education_private.'+n));
 
-export async function checkCombined146(db,eff,cols,{scoped=true}={}){
+export async function checkCombined146(db,eff,cols,{scoped=true,previous=false}={}){
   const {steps,forward}=plan(scoped);
   assert.equal(db.dataDir,'memory://');
   const run=sql=>db.exec(sql);
@@ -139,6 +139,13 @@ export async function checkCombined146(db,eff,cols,{scoped=true}={}){
     states.push(current);
     await check(current);
     console.log('PASS up',steps[i].slice(0,14),current.length);
+  }
+  if(previous){
+    const {checkPrevious146}=await import('./check-146-previous.mjs');
+    await checkPrevious146(db,async keep=>{
+      for(const i of back)if(!keep||i!==4)await apply(i,reverse[i]);
+    });
+    await check(states[6]);
   }
   // Check the previously unvalidated relationship without persisting a validation flag.
   const foreign=await rows(`SELECT convalidated,format('ALTER TABLE %s VALIDATE CONSTRAINT %I',conrelid::regclass,conname) AS stmt

@@ -7,6 +7,10 @@
 
 İki Vercel projesi aynı depoyu kullanır. Proje adı, dal, tam commit kimliği, dağıtım hedefi ve Supabase projesini birlikte kontrol et. Gizli değerleri yazdırma.
 
+## 28 Aralık 2026 · [146 · Önceki sürüm uyumu](docs/onceki-surum-146.md)
+
+e2d01d1 API koduyla iki kademede yeni şemada ve yalnız beşinci geçiş korununca 12/12 test ödevi işlemi geçti. Tam geri dönüşte 12/12 işlem 42501 ve API 403 verdi. Etkilenen yazmaları açma. Yalnız bellek kopyası ve sentetik aktörler kullanıldı. Canlıya erişilmedi. 146 açık. Sırada geri dönüş paketinin yalıtılmış doğrulaması ve kesim hazırlığı var. 147 bekliyor.
+
 ## 28 Aralık 2026 · [146 · Sahiplik devri olmadan beşinci geçiş](docs/devirsiz-gecis-146.md)
 
 20261228223000 yalnız 146 bellek kopyasında sınandı. Yetki artırmadan altı ileri ve ters adım, iki kesinti ve iki kademede 8/8 senaryo geçti. 51 tablo, 5.677 satır, 2.780 etkin izin ve 11 sütun izni korundu. Önceki beşinci geçişle birlikte çalıştırma. Uzak veritabanlarına uygulanmadı. 146 açık. Sırada önceki uygulamanın şema ve geri dönüş uyumu var. 147 bekliyor.
