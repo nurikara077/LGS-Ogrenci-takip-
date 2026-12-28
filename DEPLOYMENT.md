@@ -7,6 +7,10 @@
 
 İki Vercel projesi aynı depoyu kullanır. Proje adı, dal, tam commit kimliği, dağıtım hedefi ve Supabase projesini birlikte kontrol et. Gizli değerleri yazdırma.
 
+## 28 Aralık 2026 · [146 · Mevcut Test 1 ödevleri](docs/tarayici-durum-146.md)
+
+İki kademede teslim, öğretmen onayı ve geri alma 6/6 geçti. Prova geri alındı. İki ödev ilk durumunda, dokuz tablo özeti aynı. Sabit test adresi ebf85d8 READY. Bu turda uygulama, şema ve izin değişikliği yok. 146 açık, 147 bekliyor.
+
 ## 28 Aralık 2026 · [146 · Bireysel atama ve kitap seçimi](docs/kitap-secimi-146.md)
 
 Test adresindeki nihai davranış için hem uygulama hem de 20261228153300 gerekir. Canlıya yayın yok. 20261228153300 yalnız lgs-takip-staging üzerinde uygulandı. İki kademede hedef, yayınevi ve ödev geçmişi eşleşti. Dokuz tablonun kayıt özetleri korundu.

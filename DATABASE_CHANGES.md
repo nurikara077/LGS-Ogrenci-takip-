@@ -2,6 +2,10 @@
 
 Test ve canlı Supabase projelerini ayrı izle. Her kayıt için tarih, ortam, geçiş adı, ilgili dosya, uygulama sonucu, veri kontrolü ve geri dönüş koşullarını yaz. Hazırlanmış SQL ile uygulanmış işlemi ayır. Gizli değerleri ve satır içeriklerini kaydetme.
 
+## 28 Aralık 2026 · [146 · Mevcut Test 1 ödevleri](docs/tarayici-durum-146.md)
+
+İki kademede teslim, öğretmen onayı ve geri alma 6/6 geçti. Prova geri alındı. İki ödev ilk durumunda, dokuz tablo özeti aynı. Sabit test adresi ebf85d8 READY. Bu turda uygulama, şema ve izin değişikliği yok. 146 açık, 147 bekliyor.
+
 ## 28 Aralık 2026 · [146 · Bireysel atama ve kitap seçimi](docs/kitap-secimi-146.md)
 
 20261228153300 yalnız seçenek okuma işlevini değiştirir. Geri dönüş dosyası ve altı SQL senaryosu yalıtılmış modelde doğrulandı. 20261228153300 yalnız lgs-takip-staging üzerinde uygulandı. İki kademede hedef, yayınevi ve ödev geçmişi eşleşti. Dokuz tablonun kayıt özetleri korundu.

@@ -777,6 +777,10 @@ Bu talimat [LGS-Ogrenci-takip-](https://github.com/nurikara077/LGS-Ogrenci-takip
 
 - 34 · 146 · Sabit test adresinde fe2b215, iki kademede sentetik Chrome ve 103 test doğrulandı. Form düzeltmesi tamamlandı. 146 açık. Sırada mevcut iki Test 1 için öğrenci teslimi ve öğretmen onay akışı var.
 
+- 35 · [146 · Mevcut Test 1 ödevleri](docs/tarayici-durum-146.md) · 8A ve 9-A için birer bekleyen ödev doğrulandı. Kayıtları korumak için işlem içinde öğrenci ve öğretmen işlevleri seçildi.
+
+- 36 · 146 · İki kademede teslim, öğretmen onayı ve geri alma 6/6 geçti. Prova geri alındı. İki ödev ilk durumunda, dokuz tablo özeti aynı. Tarayıcıdan kalıcı teslim yapılmadı. Sırada Fen Bilimleri kayıt hatasının incelenmesi var.
+
 ## İş sırası
 
 [TASKS.md](TASKS.md#plan-112) içindeki altı aşamayı listelenen sırayla izle. 092 ve 109 eski numaralarıyla birer kez sayılır. Ertelenen işi kendiliğinden başlatma. Karşılanmayan bağımlılıkları ilgili satıra yaz. Plan onayı canlı erişimi, SQL uygulaması, silme veya yayın yetkisi vermez.
