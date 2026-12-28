@@ -812,7 +812,8 @@ Bu talimat [LGS-Ogrenci-takip-](https://github.com/nurikara077/LGS-Ogrenci-takip
 - 52 · [146 · Aday testleri](docs/aday-testleri-146.md) · 25a523f üzerinde 1.943 Vitest, 24 farklı tarayıcı senaryosu, 46 kurtarma ve 31 portal SQL testi geçti. TypeScript ve iki derleme başarılı. Yalnız yalıtılmış test kurulumunda katalog geçişi tamamlandı. 115 ve 146 açık, 147 bekliyor. Sırada 115 kaynak kanıtı ve üç rolün uzak kabulü var.
 
 - 53 · 146 · GitHub ve Vercel staging 0c60971 eşleşti. İki rolde giriş, kademe değişimi, listeler ve çıkış geçti.
-- 54 · [146 · Gerçek panel oturumları](docs/panel-oturumlari-146.md) · Yönetici ve öğretmen oturumları iki kademede doğrulandı. Ana sayfada 8 sınıf, listelerde 7 aktif sınıf var. Bir lise sınıfı pasif. Tarayıcı bağlantısı kesildiği için öğrenci kabulü açık. 115 ve 146 sürüyor, 147 bekliyor. Sırada öğrenci hesabıyla salt okunur kontrol var.
+- 54 · [146 · Gerçek panel oturumları](docs/panel-oturumlari-146.md) · Yönetici ve öğretmen oturumları iki kademede doğrulandı. Ana sayfada 8 sınıf, listelerde 7 aktif sınıf var. Bir lise sınıfı pasif. Kesinti sonrasında öğrenci kontrolü iki kademede tamamlandı. 115 ve 146 sürüyor, 147 bekliyor.
+- 55 · [146 · Öğrenci kabulü](docs/panel-oturumlari-146.md) · Staging 9d67fc3. İki kademede öğrenci paneli, Ödevlerim, Bekleyen ve kaynaklar doğrulandı. Çıkıştan sonra yenilemede giriş ekranı kaldı. 115 ve 146 açık. Kaynağı belirsiz 10 aktarım için kurtarma kapsamı LIMITED. 147 başlatılmadı.
 
 ## İş sırası
 

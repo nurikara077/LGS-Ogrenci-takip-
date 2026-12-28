@@ -14,6 +14,13 @@ Yönetici ana sayfası 8 sınıf gösterdi. Listelerde 3 ortaokul ve 4 lise sın
 
 ## Kapsam
 
-Öğrenci girişine geçilirken çalışma ortamı çevrimdışı oldu. Öğrenci oturumu açıldığı doğrulanmadı. Öğrenci paneli, Ödevlerim, Bekleyen filtresi, kaynaklar ve çıkış kontrolü bekliyor. Bu durum uygulama hatası olarak sayılmadı.
+İlk turdaki bağlantı kesintisinden sonra 28 Aralık 2026 tarihinde kullanıcı öğrenci hesabıyla giriş yaptı. [Staging 9d67fc3](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/9d67fc309f86db237e17b2fde4d7ae7fe4d1b3df) için READY doğrulandı.
+
+| Profil | Genel ilerleme | Ödevlerim | Bekleyen | Kaynaklar |
+| --- | --- | --- | --- | --- |
+| Ortaokul | 11/12 onaylı (%92) | 12 | 1 · Matematik Test 1 | 13 kitap |
+| Lise | 0/1 onaylı (%0) | 1 | 1 · Sayılar Test 1 | 2 kitap |
+
+Her iki haftalık kartta 0/1 onay ve 1 bekleyen görüldü. Ortaokulda filtre 11 onaylı ödevi dışarıda bıraktı. Lisede tek ödev zaten bekliyordu. Kademe değişiminde önceki liste kalmadı. Kitap veya yayınevi araması ve ders seçimi görünüyordu. Arama ve ders filtresi ayrıca denenmedi. Liseden çıkış yapıldığında ve sayfa yenilendiğinde giriş formu görüntülendi.
 
 Kayıt ekleme, düzenleme, silme, parola sıfırlama veya bildirim okuma işlemi yapılmadı. Normal giriş ve çıkış oturum işlemleridir. Tüm veritabanının öncesi ve sonrası karşılaştırılmadı. Canlıya erişilmedi. 115 ve 146 açık, 147 başlatılmadı.

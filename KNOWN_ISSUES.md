@@ -4,7 +4,7 @@ Son belge incelemesi 28 Aralık 2026. Aşağıdaki durumlar [112 planına](TASKS
 
 ## Öncelikli takip
 
-- [146 · Gerçek panel oturumları](docs/panel-oturumlari-146.md) · Yönetici ve öğretmen oturumları iki kademede doğrulandı. Ana sayfada 8 sınıf, listelerde 7 aktif sınıf var. Bir lise sınıfı pasif. Tarayıcı bağlantısı kesildiği için öğrenci kabulü açık. 115 ve 146 sürüyor, 147 bekliyor.
+- [146 · Gerçek panel oturumları](docs/panel-oturumlari-146.md) · Yönetici ve öğretmen oturumları iki kademede doğrulandı. Ana sayfada 8 sınıf, listelerde 7 aktif sınıf var. Bir lise sınıfı pasif. Kesinti sonrasında öğrenci kontrolü iki kademede tamamlandı. 115 ve 146 sürüyor, 147 bekliyor.
 
 - [146 · Aday testleri](docs/aday-testleri-146.md) · Yerel panel testleri geçti. Uzak üç rol kabulü ve bağımsız kaynak kanıtı bekliyor. ExcelJS boyut uyarısı sürüyor.
 

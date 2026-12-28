@@ -2,6 +2,10 @@
 
 Yeni kayıtları en üste ekle. Tarihi, görev numarasını, ortamı, kullanıcıya etkisini, doğrulamayı ve varsa bilinen commit bağlantısını yaz. Dağıtımı ayrıca doğruladıysan yayın durumunu kaydet.
 
+## 28 Aralık 2026 · [146 · Öğrenci kabulü](docs/panel-oturumlari-146.md)
+
+[Staging 9d67fc3](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/9d67fc309f86db237e17b2fde4d7ae7fe4d1b3df) READY. İki kademede öğrenci paneli, Ödevlerim, Bekleyen ve kaynaklar doğrulandı. Çıkıştan sonra yenilemede giriş ekranı kaldı. Yalnızca belgeler güncellendi.
+
 ## 28 Aralık 2026 · [146 · Gerçek panel oturumları](docs/panel-oturumlari-146.md)
 
 Yönetici ve öğretmen oturumları iki kademede doğrulandı. Ana sayfada 8 sınıf, listelerde 7 aktif sınıf var. Bir lise sınıfı pasif. Tarayıcı bağlantısı kesildiği için öğrenci kabulü açık. 115 ve 146 sürüyor, 147 bekliyor.

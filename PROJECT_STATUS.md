@@ -2,7 +2,7 @@
 
 ## 28 Aralık 2026 · [146 · Gerçek panel oturumları](docs/panel-oturumlari-146.md)
 
-Yönetici ve öğretmen oturumları iki kademede doğrulandı. Ana sayfada 8 sınıf, listelerde 7 aktif sınıf var. Bir lise sınıfı pasif. Tarayıcı bağlantısı kesildiği için öğrenci kabulü açık. 115 ve 146 sürüyor, 147 bekliyor.
+İki kademede öğrenci paneli, Ödevlerim, Bekleyen ve kaynaklar doğrulandı. Çıkıştan sonra yenilemede giriş ekranı kaldı. Yönetici ve öğretmen oturumları da iki kademede doğrulandı. Ana sayfada 8 sınıf, listelerde 7 aktif sınıf var. Bir lise sınıfı pasif. 115 ve 146 açık. Kaynağı belirsiz 10 aktarım için kurtarma kapsamı LIMITED. 147 başlatılmadı.
 
 ## 28 Aralık 2026 · [146 · Aday testleri](docs/aday-testleri-146.md)
 
