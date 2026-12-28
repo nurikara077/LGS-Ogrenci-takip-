@@ -1,5 +1,9 @@
 # Tarhan360 – Proje durumu
 
+## 28 Aralık 2026 · [146 · Son yayın değerlendirmesi](docs/yayin-hazirligi-146.md)
+
+Yayın beklemede. Staging 4c03537 READY. Otomatik kontrollerden sonra yalnız belgeler değişti. Üç rol iki kademede doğrulandı. Yerel yedek özetleri 4/4 eşleşti. 115 ve 146 açık. Önce 10 aktarımın bağımsız kaynak kanıtı ve standart kabul gerekli. Kesim anı, geri dönüş uyumu ve sürüme özel onay bekliyor. 147 başlatılmadı. Canlıya erişilmedi.
+
 ## 28 Aralık 2026 · [146 · Gerçek panel oturumları](docs/panel-oturumlari-146.md)
 
 İki kademede öğrenci paneli, Ödevlerim, Bekleyen ve kaynaklar doğrulandı. Çıkıştan sonra yenilemede giriş ekranı kaldı. Yönetici ve öğretmen oturumları da iki kademede doğrulandı. Ana sayfada 8 sınıf, listelerde 7 aktif sınıf var. Bir lise sınıfı pasif. 115 ve 146 açık. Kaynağı belirsiz 10 aktarım için kurtarma kapsamı LIMITED. 147 başlatılmadı.

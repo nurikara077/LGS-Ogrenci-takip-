@@ -7,6 +7,10 @@
 
 İki Vercel projesi aynı depoyu kullanır. Proje adı, dal, tam commit kimliği, dağıtım hedefi ve Supabase projesini birlikte kontrol et. Gizli değerleri yazdırma.
 
+## 28 Aralık 2026 · [146 · Son yayın değerlendirmesi](docs/yayin-hazirligi-146.md)
+
+Yayın beklemede. Staging 4c03537 READY. Otomatik kontrollerden sonra yalnız belgeler değişti. Üç rol iki kademede doğrulandı. Yerel yedek özetleri 4/4 eşleşti. Geri dönüş eski 42501 hatasını da geri getiriyor. Önceki uygulamayı otomatik açma. 115 ve 146 açık. Önce 10 aktarımın bağımsız kaynak kanıtı ve standart kabul gerekli. Kesim anı, geri dönüş uyumu ve sürüme özel onay bekliyor. 147 başlatılmadı. Canlıya erişilmedi.
+
 ## 28 Aralık 2026 · [146 · Birleşik prova](docs/birlesik-gecis-146.md)
 
 146 arşivinde altı geçiş, ters sıra ve iki kesinti kontrolü geçti. 51 tablo, 5.677 satır, 2.780 etkin izin ve 11 sütun izni eşleşti. Yalnız yalıtılmış kopya doğrulandı. 115 ve 146 açık. 147 bekliyor. Uygulama, uzak veritabanları ve canlı değişmedi.

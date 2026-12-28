@@ -814,6 +814,7 @@ Bu talimat [LGS-Ogrenci-takip-](https://github.com/nurikara077/LGS-Ogrenci-takip
 - 53 · 146 · GitHub ve Vercel staging 0c60971 eşleşti. İki rolde giriş, kademe değişimi, listeler ve çıkış geçti.
 - 54 · [146 · Gerçek panel oturumları](docs/panel-oturumlari-146.md) · Yönetici ve öğretmen oturumları iki kademede doğrulandı. Ana sayfada 8 sınıf, listelerde 7 aktif sınıf var. Bir lise sınıfı pasif. Kesinti sonrasında öğrenci kontrolü iki kademede tamamlandı. 115 ve 146 sürüyor, 147 bekliyor.
 - 55 · [146 · Öğrenci kabulü](docs/panel-oturumlari-146.md) · Staging 9d67fc3. İki kademede öğrenci paneli, Ödevlerim, Bekleyen ve kaynaklar doğrulandı. Çıkıştan sonra yenilemede giriş ekranı kaldı. 115 ve 146 açık. Kaynağı belirsiz 10 aktarım için kurtarma kapsamı LIMITED. 147 başlatılmadı.
+- 56 · [146 · Son yayın değerlendirmesi](docs/yayin-hazirligi-146.md) · Yayın beklemede. Staging 4c03537 READY. Otomatik kontrollerden sonra yalnız belgeler değişti. Üç rol iki kademede doğrulandı. Yerel yedek özetleri 4/4 eşleşti. 115 ve 146 açık. Önce 10 aktarımın bağımsız kaynak kanıtı ve standart kabul gerekli. Kesim anı, geri dönüş uyumu ve sürüme özel onay bekliyor. 147 başlatılmadı.
 
 ## İş sırası
 

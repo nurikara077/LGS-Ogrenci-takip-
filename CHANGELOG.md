@@ -2,6 +2,10 @@
 
 Yeni kayıtları en üste ekle. Tarihi, görev numarasını, ortamı, kullanıcıya etkisini, doğrulamayı ve varsa bilinen commit bağlantısını yaz. Dağıtımı ayrıca doğruladıysan yayın durumunu kaydet.
 
+## 28 Aralık 2026 · [146 · Son yayın değerlendirmesi](docs/yayin-hazirligi-146.md)
+
+Yayın beklemede. Staging 4c03537 READY. Otomatik kontrollerden sonra yalnız belgeler değişti. Üç rol iki kademede doğrulandı. Yerel yedek özetleri 4/4 eşleşti. 115 ve 146 açık. Önce 10 aktarımın bağımsız kaynak kanıtı ve standart kabul gerekli. Kesim anı, geri dönüş uyumu ve sürüme özel onay bekliyor. 147 başlatılmadı. Canlıya erişilmedi.
+
 ## 28 Aralık 2026 · [146 · Öğrenci kabulü](docs/panel-oturumlari-146.md)
 
 [Staging 9d67fc3](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/9d67fc309f86db237e17b2fde4d7ae7fe4d1b3df) READY. İki kademede öğrenci paneli, Ödevlerim, Bekleyen ve kaynaklar doğrulandı. Çıkıştan sonra yenilemede giriş ekranı kaldı. Yalnızca belgeler güncellendi.

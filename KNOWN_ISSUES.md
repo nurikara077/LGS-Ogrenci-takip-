@@ -4,6 +4,8 @@ Son belge incelemesi 28 Aralık 2026. Aşağıdaki durumlar [112 planına](TASKS
 
 ## Öncelikli takip
 
+- [146 · Son yayın değerlendirmesi](docs/yayin-hazirligi-146.md) · Geri dönüş eski 42501 hatasını da geri getiriyor. Önceki uygulamayı otomatik açma. 115 ve 146 açık. Önce 10 aktarımın bağımsız kaynak kanıtı ve standart kabul gerekli. Kesim anı, geri dönüş uyumu ve sürüme özel onay bekliyor. 147 başlatılmadı.
+
 - [146 · Gerçek panel oturumları](docs/panel-oturumlari-146.md) · Yönetici ve öğretmen oturumları iki kademede doğrulandı. Ana sayfada 8 sınıf, listelerde 7 aktif sınıf var. Bir lise sınıfı pasif. Kesinti sonrasında öğrenci kontrolü iki kademede tamamlandı. 115 ve 146 sürüyor, 147 bekliyor.
 
 - [146 · Aday testleri](docs/aday-testleri-146.md) · Yerel panel testleri geçti. Uzak üç rol kabulü ve bağımsız kaynak kanıtı bekliyor. ExcelJS boyut uyarısı sürüyor.

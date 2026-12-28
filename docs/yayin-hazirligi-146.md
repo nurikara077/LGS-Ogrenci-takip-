@@ -2,18 +2,24 @@
 
 ## 28 Aralık 2026 · Güncel karar
 
-**Yayın beklemede.** 115 ve 146 açık. 145, 114 kopyası için tamamlandı. 147 başlatılmadı. Aşağıdaki eski tarihli kontrollerin güncel karşılığı bu bölümde özetlenmiştir.
+**Yayın beklemede.** 115 ve 146 açık. Önce 10 aktarımın bağımsız kaynak kanıtı ve standart kabul gerekli. Kesim anı, geri dönüş uyumu ve sürüme özel onay bekliyor. 147 başlatılmadı. Aşağıdaki tarihsel kayıtlardaki aday testi ve panel kontrolü eksikleri bu sürüm için kapandı.
 
-- Önceki değerlendirmede GitHub staging 935ad8f, [sabit test adresi](https://lgs-ogrenci-takip-staging.vercel.app/) 3c0fb98 READY. Aradaki sekiz dosya yalnız belge. [Gerçek öğretmen kontrolü](fen-brans-146.md) ve [iki ödevin geri alınan provası](tarayici-durum-146.md) geçti. İlk kutu etkileşimindeki çift değişim iki tekrarda görülmedi. Bu turda uygulama değiştirilmedi.
-- [Gerçek karşılaştırma](kimlik-146.md) 10/10 eşleşti. [28 Aralık 10.41.35 TSİ yedeği](yedek-146.md) için önceki yalıtılmış kurtarma kanıtı 51 tablo, 5.677 satır ve 91.316 baytlık tek PDF içeriyor. Ayrı harici kopyalar kullanıcı teyitli. Bu turda yeniden yedek alınmadı. Canlı, main ve uzak veritabanları incelenmedi.
+### Bu incelemede yeniden doğrulananlar
 
-- [Birleşik prova](birlesik-gecis-146.md) · 146 arşivinde altı geçiş, ters sıra ve iki kesinti kontrolü geçti. 51 tablo, 5.677 satır, 2.780 etkin izin ve 11 sütun izni eşleşti. Ödev ve katalog için staging alternatifleri bu sıraya dahil edilmedi.
+- GitHub staging ve [test adresi](https://lgs-ogrenci-takip-staging.vercel.app/) aynı [4c03537](https://github.com/nurikara077/LGS-Ogrenci-takip-/commit/4c03537db02d9f1783f3ee22bb0339e043a97e9f) sürümünde, Vercel READY. 0c60971 ile fark altı Markdown dosyası. Birleşik prova kaydı 25a523f sonrasında belgeler dışında yalnız yerel SQL test hazırlığı değişti. Uygulama ve geçiş dosyaları aynı.
+- Yerel Vitest sonuç dosyasında 1.943 başarılı, 0 başarısız, 0 bekleyen test var. [146 yedek raporundaki](yedek-146.md) SHA-256 değerleri ZIP, şifreli veri, envanter ve izin dosyaları için yeniden hesaplanan değerlerle eşleşti. Anahtar açılmadı. Ayrı harici kopyalar önceki kullanıcı teyidine dayanıyor.
+- Bu turda testler, geri yükleme ve tarayıcı senaryoları tekrarlanmadı. Canlı, main ve uzak veritabanlarına erişilmedi. [113](ortam-karsilastirma-113.md) içindeki 26 Aralık e2d01d1 kaydı tarihsel, güncel geri dönüş hedefi doğrulanmadı.
 
-### Öncelik sırasıyla açık koşullar
+### Geçerliliği korunan kanıtlar
 
-1. **115 için kaynak kanıtını tamamla.** 14 etiketsiz başlıkta bir dosya bağlantısı ve üç Excel düzeltme işareti var. On kaynak belirsiz. Yerel outputs dizininde makbuz veya yükleme günlüğü adlarıyla eşleşen aday bulunmadı. Bu tarama kurumda belge olmadığı anlamına gelmez. Aynı ana ait bağımsız listeyle başlıkları bire bir doğrula. PDF varsa özgün yol, boyut ve ham dosya özetini karşılaştır. [105](kurtarma-dogrulama-105.md) ve standart kurtarma geçmeden LIMITED korunur. [İstisna](istisna-146.md) onaylanmadı.
-2. **Güncel adayın kabulünü yenile.** Tam otomatik testleri, derlemeyi ve üç paneli kesin adayda doğrula. Yalıtılmış prova uzak yürütücünün sahiplik devri yetkisini veya önceki dağıtımın şema uyumunu kanıtlamaz. İzinli kesim anında hedef ve yetki kontrolünü tekrarla. 20261228123845 ve 20261228153300 farklı başlangıçlar içindir. Toplu otomatik geçiş çalıştırma.
-3. **Yayın penceresini güvenceye al.** Sorumlular, yönetici ve destek erişimi, bakım zamanı, son uyumlu dağıtım, yazmaların durması, bekleyen işlemler ve 074 geri dönüş koruması [yayın prosedürü](../DEPLOYMENT.md) uyarınca teyit edilmeli. Canlı erişimi için izin alındığında kesim anının yedeği, dosyaları, bağımsız envanteri, harici kopyaları ve geri dönüş provası doğrulanmalı. Sürüme özel açık yayın onayı ayrıca gerekli.
+- [Aday testleri](aday-testleri-146.md) kapsamında 24 farklı tarayıcı senaryosu, 46 kurtarma ve 31 portal SQL testi, tip kontrolü ve iki derleme geçti. [Üç gerçek rol](panel-oturumlari-146.md) iki kademede kontrol edildi. Yönetici kartındaki 8 toplam ve listedeki 7 aktif sınıf farkı pasif sınıfla açıklanıyor. Bu gösterim ve ExcelJS boyut uyarısı takip konusu.
+- [28 Aralık 10.41.35 TSİ kopyası](yedek-146.md) için 51 tablo, 5.677 satır ve tek PDF (91.316 bayt) doğrulandı. [Altı geçiş](birlesik-gecis-146.md), ters sıra ve iki kesinti kontrolü geçti. 2.780 etkin izin ve 11 sütun izni eşleşti. Bu kanıt yalnız yedek anını kapsar.
+
+### Yayından önce sırayla kapatılacak koşullar
+
+1. **115 · Kaynak tamlığı.** [114 ve 146 karşılaştırmasında](kimlik-146.md) 10/10 kimlik ve üç sınav tablosu eşleşti. Bu eşleşme özgün dosya türünü kanıtlamıyor. 14 etiketsiz aktarımda bir PDF bağlantısı, üç Excel düzeltme işareti ve on belirsiz kaynak var. Dosya kaybı sonucuna varılamaz. Aynı döneme ait bağımsız yükleme listesi veya makbuzlarla her başlığı eşleştir. PDF için yol, boyut ve ham dosya özetini doğrula. Tür tahmin etme. [105](kurtarma-dogrulama-105.md) ve [standart kurtarma](kurtarma-kabulu-146.md) geçene kadar LIMITED sürer. [Dar kapsamlı istisna](istisna-146.md) onaylanmadı.
+2. **146 · Hedef ve geri dönüş.** Yalnız izinli incelemede kesin sürümü, gerçek şema ve geçiş geçmişini, yürütücünün sahiplik devri yetkisini ve önceki dağıtımın uyumunu doğrula. [Prova sırasına](birlesik-gecis-146.md) staging alternatiflerini ekleme. Toplu otomatik geçiş çalıştırma. Geri dönüş eski 42501 hatasını da geri getiriyor. Önceki uygulamayı otomatik açma.
+3. **146 · Kesim ve onay.** [Yayın prosedürüne](../DEPLOYMENT.md) göre sorumluları, bakım aralığını, yönetici ve destek erişimini belirle. İzinli kesimde yazmaların durduğunu ve bekleyen işlemlerin bittiğini doğrula. Güncel yedeği, Storage envanterini, harici kopyaları ve anahtarı kontrol et. Yalıtılmış geri yükleme, ileri ve geri prova, veri ve izin karşılaştırması ile 074 korumasını doğrula. Aday değişirse etkilenen kontrolleri yenile. Tüm koşullar ve sürüme özel açık onay olmadan 147'ye geçme.
 
 ## 28 Aralık 2026 · Harici kopya teyidi ve kaynak incelemesi
 
