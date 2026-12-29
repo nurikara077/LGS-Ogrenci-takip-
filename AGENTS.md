@@ -854,6 +854,8 @@ Bu talimat [LGS-Ogrenci-takip-](https://github.com/nurikara077/LGS-Ogrenci-takip
 
 - 75 · [092 · Çevrimdışı kurtarma](docs/cevrimdisi-kontrol-092.md) · 29 Aralık 2026 · Tamamlandı. Ayrı özet eşleşti. Temel yedek ve şifreli fark doğrulandı. 51 tablo, 5.650 satır, 193 işlev ve bir PDF geçti. Yol haritası 40/40. Yeni iş için kullanıcı kararı bekleniyor. Canlıya erişilmedi. Yalnız staging belgeleri güncellendi.
 
+- 76 · [092 · Kapanış belgeleri](docs/cevrimdisi-kontrol-092.md) · Kullanıcının eşitleme talebi üzerine c4e7f69 ile 44c6d71 karşılaştırıldı. Tek commit yalnız dokuz Markdown dosyasını değiştirdi. 40/40 kapanış kaydı korunuyor. Bu adım yalnız belge aktarımı ve dal doğrulaması kapsamındadır. Yeni görev başlatılmadı.
+
 ## İş sırası
 
 [TASKS.md](TASKS.md#plan-112) içindeki altı aşamayı listelenen sırayla izle. 092 ve 109 eski numaralarıyla birer kez sayılır. Ertelenen işi kendiliğinden başlatma. Karşılanmayan bağımlılıkları ilgili satıra yaz. Plan onayı canlı erişimi, SQL uygulaması, silme veya yayın yetkisi vermez.
