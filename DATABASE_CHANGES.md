@@ -1,5 +1,9 @@
 # Tarhan360 – Veritabanı değişiklikleri
 
+## 29 Aralık 2026 · Görev 151
+
+[151 · Harici yedek kontrolü ve dal eşitleme](docs/harici-151.md) · Veritabanı bağlantısı, SQL işlemi veya kayıt değişikliği yapılmadı.
+
 ## 29 Aralık 2026 · Görev 150
 
 [150 · Güncel uygulama yedeği](docs/yedek-150.md) · 29 Aralık 2026 · 12.41.34 TSİ · 51 tablo, 6.390 satır ve tek PDF yalıtılmış ortamda geri yüklendi. 115 kapsamındaki aynı 10 eski aktarım için LIMITED sürüyor. Harici kopyalar teyit edilmedi.

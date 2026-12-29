@@ -858,6 +858,8 @@ Bu talimat [LGS-Ogrenci-takip-](https://github.com/nurikara077/LGS-Ogrenci-takip
 
 - 77 · [150 · Güncel uygulama yedeği](docs/yedek-150.md) · 29 Aralık 2026 · 12.41.34 TSİ · 51 tablo, 6.390 satır ve tek PDF yalıtılmış ortamda geri yüklendi. 115 kapsamındaki aynı 10 eski aktarım için LIMITED sürüyor. Harici kopyalar teyit edilmedi. Canlıda yalnız okuma yapıldı. Yeni bir bağımsız iş seçilirse sıra 151. Yayın izni yok.
 
+- 78 · [151 · Harici yedek kontrolü ve dal eşitleme](docs/harici-151.md) · 29 Aralık 2026 · Yerel ZIP özeti ve ayrı anahtarla paket doğrulaması geçti. Harici kopyaların yolları bekleniyor. Başlangıç farkı yalnız sekiz belge. Sırada harici ZIP ve anahtarı ayrı fiziksel ortamlarda doğrulamak var.
+
 ## İş sırası
 
 [TASKS.md](TASKS.md#plan-112) içindeki altı aşamayı listelenen sırayla izle. 092 ve 109 eski numaralarıyla birer kez sayılır. Ertelenen işi kendiliğinden başlatma. Karşılanmayan bağımlılıkları ilgili satıra yaz. Plan onayı canlı erişimi, SQL uygulaması, silme veya yayın yetkisi vermez.

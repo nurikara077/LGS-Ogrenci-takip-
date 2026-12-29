@@ -6,6 +6,8 @@ Her numara bağımsız takip edilir. Tamamlanan işi işaretle, tarih ve kanıt�
 
 ## Yol haritası sonrası bağımsız görevler
 
+- [ ] **151** · [151 · Harici yedek kontrolü ve dal eşitleme](docs/harici-151.md) · Yerel ZIP özeti ve ayrı anahtarla paket doğrulaması geçti. Harici kopyaların yolları bekleniyor.
+
 - [x] **150** · **Tamamlandı** · [150 · Güncel uygulama yedeği](docs/yedek-150.md) · 29 Aralık 2026 · 12.41.34 TSİ · 51 tablo, 6.390 satır ve tek PDF yalıtılmış ortamda geri yüklendi. 115 kapsamındaki aynı 10 eski aktarım için LIMITED sürüyor. Harici kopyalar teyit edilmedi.
 
 <a id="plan-112"></a>
