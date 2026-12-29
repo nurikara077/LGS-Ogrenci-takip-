@@ -1,5 +1,11 @@
 # Tarhan360 – Değişiklik geçmişi
 
+## 29 Aralık 2026 · Görev 149
+
+[149 · Genel kapanış](docs/kapanis-149.md) · 29 Aralık 2026 · 39/40 tamamlandı. Yalnız 092 ertelendi. Açık veya planlanmış görev yok. Kapanış öncesi iki dal ve iki dağıtım 456a445, son uygulama değişikliği 2b9d850. Yeni iş için kullanıcı kararı bekleniyor.
+
+47 eski dalın kimlikleri eşleşti. PR #108 birleşmiş. Görev ve risk kayıtları uzlaştırıldı. Uygulama veya veritabanı değişikliği yapılmadı.
+
 ## 29 Aralık 2026 · Görev 148
 
 [148 · Canlı kabul tamamlandı](docs/kabul-148.md) · 2b9d850 yönetici ekranında doğrulandı. 393 görünür ödevin 20 satırında ad ve pasif etiketi var. Eksik ad mesajı kalmadı. 436 ödev korundu. SQL geçişi yok. Sırada 149 var.

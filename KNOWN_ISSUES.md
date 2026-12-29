@@ -1,5 +1,11 @@
 # Tarhan360 – Bilinen sorunlar ve doğrulama bekleyen konular
 
+## 29 Aralık 2026 · Görev 149
+
+[149 · Genel kapanış](docs/kapanis-149.md) · 29 Aralık 2026 · 39/40 tamamlandı. Yalnız 092 ertelendi. Açık veya planlanmış görev yok. Kapanış öncesi iki dal ve iki dağıtım 456a445, son uygulama değişikliği 2b9d850. Yeni iş için kullanıcı kararı bekleniyor.
+
+Güncel takip konuları yeni yedek, 115 kapsamı, geri dönüşte 42501, 111 geçmiş farkı, doğrulanmamış kısıt, test izinleri ve ödev türleri arasındaki çakışmadır. Pasif öğrenci gösterimi 148 ile kapandı.
+
 ## 29 Aralık 2026 · Görev 148
 
 [148 · Canlı kabul tamamlandı](docs/kabul-148.md) · 2b9d850 yönetici ekranında doğrulandı. 393 görünür ödevin 20 satırında ad ve pasif etiketi var. Eksik ad mesajı kalmadı. 436 ödev korundu. SQL geçişi yok. Sırada 149 var.
@@ -8,9 +14,9 @@
 
 [147 · Yayın tamamlandı](docs/yayin-147.md) · Altı geçiş uygulandı. Canlıda üç oturum kontrol edildi. Öğrenci ekranında 9 bekleyen, 8 tamamlanan ödev ve %47 ilerleme tutarlı. Oturum ve geçiş geçmişi dışında 49 tablo yedekle aynı. Yönetici ödevlerinde eksik ad gösterimi ve dolu öğrenci sınav ayrıntısı 148 kapsamında izlenecek.
 
-Son belge incelemesi 28 Aralık 2026. Aşağıdaki durumlar [112 planına](TASKS.md#plan-112) göre izlenir. Test kabulü, yayın ve canlı doğrulama ayrı kayıtlardır.
+Son belge incelemesi 29 Aralık 2026. Aşağıdaki durumlar [112 planına](TASKS.md#plan-112) göre izlenir. Test kabulü, yayın ve canlı doğrulama ayrı kayıtlardır.
 
-## Öncelikli takip
+## Önceki takip kayıtları
 
 - [146 · Kapanış ve harici kopya teyidi](docs/son-yedek-146.md) · 146 tamamlandı. Kullanıcı 22.59.17 TSİ yedeğinin ve ayrı kurtarma anahtarının harici kopyalarını doğruladığını bildirdi. Yerel dosya özetleri 4/4 eşleşti ve anahtarla bütünlük denetimi geçti. 147 planlandı, başlatılmadı. Yayın onayı verilmedi. Bakım aralığında yazmaları durdurup bekleyen işlemleri, hedefi, yürütücü yetkilerini, 074 korumasını ve kesim anı güncelliğini doğrula. Fark varsa yeni yedek ve prova olmadan ilerleme.
 
