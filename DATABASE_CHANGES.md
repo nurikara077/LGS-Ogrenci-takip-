@@ -1,5 +1,11 @@
 # Tarhan360 – Veritabanı değişiklikleri
 
+## 29 Aralık 2026 · Görev 150
+
+[150 · Güncel uygulama yedeği](docs/yedek-150.md) · 29 Aralık 2026 · 12.41.34 TSİ · 51 tablo, 6.390 satır ve tek PDF yalıtılmış ortamda geri yüklendi. 115 kapsamındaki aynı 10 eski aktarım için LIMITED sürüyor. Harici kopyalar teyit edilmedi.
+
+Uzak SQL yalnız salt okunur çalıştı. Yalıtılmış PGlite üzerinde 111 ilişki, 217 işlev, 24 görünüm, 48 politika, 25 tetikleyici, 3.625 etkin izin ve 11 sütun izni kontrol edildi. Yerel 16 izin uyarlaması canlıda uygulanmadı.
+
 ## 29 Aralık 2026 · Görev 092
 
 [092 · Çevrimdışı kurtarma](docs/cevrimdisi-kontrol-092.md) · 29 Aralık 2026 · Tamamlandı. Ayrı özet eşleşti. Temel yedek ve şifreli fark doğrulandı. 51 tablo, 5.650 satır, 193 işlev ve bir PDF geçti. Yol haritası 40/40. Yeni iş için kullanıcı kararı bekleniyor.

@@ -4,6 +4,10 @@ Her numara bağımsız takip edilir. Tamamlanan işi işaretle, tarih ve kanıt�
 
 - [x] **001** · Codex talimatını ve altı proje hafızası dosyasını `staging` köküne ekle. Dosya kapsamını ve bağlantıları doğrula.
 
+## Yol haritası sonrası bağımsız görevler
+
+- [x] **150** · **Tamamlandı** · [150 · Güncel uygulama yedeği](docs/yedek-150.md) · 29 Aralık 2026 · 12.41.34 TSİ · 51 tablo, 6.390 satır ve tek PDF yalıtılmış ortamda geri yüklendi. 115 kapsamındaki aynı 10 eski aktarım için LIMITED sürüyor. Harici kopyalar teyit edilmedi.
+
 <a id="plan-112"></a>
 ## 26 Aralık 2026 · 40 görevlik yol haritası
 

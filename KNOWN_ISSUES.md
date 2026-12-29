@@ -1,5 +1,11 @@
 # Tarhan360 – Bilinen sorunlar ve doğrulama bekleyen konular
 
+## 29 Aralık 2026 · Görev 150
+
+[150 · Güncel uygulama yedeği](docs/yedek-150.md) · 29 Aralık 2026 · 12.41.34 TSİ · 51 tablo, 6.390 satır ve tek PDF yalıtılmış ortamda geri yüklendi. 115 kapsamındaki aynı 10 eski aktarım için LIMITED sürüyor. Harici kopyalar teyit edilmedi.
+
+Aynı diskteki kopyalar fiziksel disk kaybına karşı yeterli değil. Arşiv ve anahtarı ayrı güvenli ortamlarda doğrula. Önceki yedeklerin harici teyidi bu paketi kapsamaz.
+
 ## 29 Aralık 2026 · Görev 092
 
 [092 · Çevrimdışı kurtarma](docs/cevrimdisi-kontrol-092.md) · 29 Aralık 2026 · Tamamlandı. Ayrı özet eşleşti. Temel yedek ve şifreli fark doğrulandı. 51 tablo, 5.650 satır, 193 işlev ve bir PDF geçti. Yol haritası 40/40. Yeni iş için kullanıcı kararı bekleniyor.
