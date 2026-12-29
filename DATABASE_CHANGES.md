@@ -1,8 +1,14 @@
 # Tarhan360 – Veritabanı değişiklikleri
 
+## 29 Aralık 2026 · Görev 092
+
+[092 · Çevrimdışı kurtarma](docs/cevrimdisi-kontrol-092.md) · 29 Aralık 2026 · Tamamlandı. Ayrı özet eşleşti. Temel yedek ve şifreli fark doğrulandı. 51 tablo, 5.650 satır, 193 işlev ve bir PDF geçti. Yol haritası 40/40. Yeni iş için kullanıcı kararı bekleniyor.
+
+İki ayrı bellek içi veritabanı kullanıldı. 057 adımı ve iki ek satır yalnız yalıtılmış kopyada uygulandı. Kalıcı SQL veya kayıt değişikliği yok.
+
 ## 29 Aralık 2026 · Görev 149
 
-[149 · Genel kapanış](docs/kapanis-149.md) · 29 Aralık 2026 · 39/40 tamamlandı. Yalnız 092 ertelendi. Açık veya planlanmış görev yok. Kapanış öncesi iki dal ve iki dağıtım 456a445, son uygulama değişikliği 2b9d850. Yeni iş için kullanıcı kararı bekleniyor.
+[149 · Genel kapanış](docs/kapanis-149.md) · 29 Aralık 2026 · 149 kapanışı sırasında 39/40 tamamlanmıştı. 092 daha sonra tamamlandı. Açık veya planlanmış görev yok. Kapanış öncesi iki dal ve iki dağıtım 456a445, son uygulama değişikliği 2b9d850. Yeni iş için kullanıcı kararı bekleniyor.
 
 Salt okunur geçmiş sayımı canlıda 25, testte 85, ortak 9 sürüm gösterdi. 111 geçmiş satırı iki ortamda da yok. Şemaya veya geçiş geçmişine yazılmadı.
 

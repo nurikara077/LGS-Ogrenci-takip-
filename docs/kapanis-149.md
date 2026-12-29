@@ -2,7 +2,7 @@
 
 29 Aralık 2026 | [Görev planı](../TASKS.md#plan-112) | [Canlı kabul](kabul-148.md)
 
-**Yayın ve kabul tamamlandı.** 40 görevden 39'u tamamlandı. 092 kullanıcı kararıyla ertelendi. Başlatılmış ve yarım kalmış bir plan görevi yok. Bu sonuç aşağıdaki teknik risklerin giderildiği anlamına gelmez.
+**Yayın ve kabul tamamlandı.** İlk kapanışta 39/40 görev tamamlanmıştı. 29 Aralık 2026 tarihli [092 doğrulaması](cevrimdisi-kontrol-092.md) ile 40/40 tamamlandı. Başlatılmış ve yarım kalmış bir plan görevi yok. Bu sonuç aşağıdaki teknik risklerin giderildiği anlamına gelmez.
 
 ## Sürüm ve doğrulama kapsamı
 
@@ -26,7 +26,7 @@
 2. **Geçiş farklarını dosya ve işlev bazında değerlendir.** 111 için 20261225160000 iki geçmişte de yok. [143-A](sql-143-a.md) testte eşdeğer davranışı incelemişti. Salt geçmiş farkından geçişleri yeniden uygulama. İki ortamda test_homework_study_subject_fk hâlâ NOT VALID. 148 canlı taramasında eşleşmeyen satır bulunmadı. Kısıt doğrulamasını önce testte planla. [Geri dönüş paketinde](geri-donus-paketi-146.md) beşinci düzeltmeyi koru. Tam dönüş 42501 hatasını geri getirir. 074 kararları, izinler ve yazma trafiği yeniden kontrol edilmeden geri dönüş başlatma.
 3. **Yetki ve erişim takibi.** [142](supabase-142.md) testte 19 bilgi notu kaydetti. Yeni nesnelerin varsayılan izinlerini, iki tetikleyici işlevini ve hizmet rolünün MAINTAIN gereksinimini ayrı incele. Staging erişimini yetkili hesapla kontrol et. Canlıda dolu belge puanı doğrulamasını uygun örnek olduğunda tamamla.
 4. **Ürün kararı.** [118](odev-kapsam-118.md) ve [134](kaynak-takibi-134.md) kapsamında eski sayfa ödevi ile test ödevinin kesişebildiği görüldü. Kesin eşleşmede uyarı önerildi. Belirsiz geçmişi otomatik dönüştürme.
-5. **Ertelenen 092.** [Eski çevrimdışı paketin](cevrimdisi-kontrol-092.md) temel kopyası, farkı, bağımsız özeti ve anahtarıyla kurtarma henüz doğrulanmadı. Yeni arşiv bu kanıtın yerini tutmaz. Kullanıcı yeniden başlatmadıkça erteleme sürer.
+5. **092 tamamlandı.** [Eski çevrimdışı paket](cevrimdisi-kontrol-092.md) ayrı anahtarla yalıtılmış ortamda doğrulandı. Harici medyanın fiziksel durumu ayrıca kontrol edilmedi.
 6. **İsteğe bağlı temizlik.** [139](paketler-139.md) paket boyutu uyarılarını, [141](temizlik-141.md) kullanılmayan sembol adaylarını içerir. Bu taramalar silme kararı değildir.
 
 ## Eski dallar ve yerel işler
@@ -37,4 +37,4 @@
 
 ## Sonraki oturum
 
-Önce [AGENTS.md](../AGENTS.md), [proje durumu](../PROJECT_STATUS.md) ve [riskleri](../KNOWN_ISSUES.md) oku. 149 kapanışından sonra otomatik sırada görev yok. Kullanıcı yeni iş seçerse yeni bağımsız numara 150. 092 kendi numarasıyla devam eder. Bu rapor yeni yayın veya silme izni vermez.
+Önce [AGENTS.md](../AGENTS.md), [proje durumu](../PROJECT_STATUS.md) ve [riskleri](../KNOWN_ISSUES.md) oku. 149 kapanışından sonra otomatik sırada görev yok. Kullanıcı yeni iş seçerse yeni bağımsız numara 150. 092 kapandı. Bu rapor yeni yayın veya silme izni vermez.

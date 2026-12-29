@@ -1,5 +1,26 @@
 # 092 · 066–067 öncesi ZIP ve çevrimdışı kurtarma
 
+## 29 Aralık 2026 · Tamamlandı
+
+Kullanıcı görevi yeniden başlattı. Aşağıdaki sonuçlar yerel tarihsel paket üzerinde doğrudan gözlemlendi. Harici ortamlardaki kopyalar ve ikinci bir fiziksel bilgisayar bu turda sınanmadı.
+
+| Kontrol | Sonuç |
+| --- | --- |
+| Yenilenmiş ZIP | Paket oluşturulurken ayrı kaydedilen SHA-256 ile eşleşti. Şifreli temel kopya ayrıca 065 arşivindekiyle birebir aynı. |
+| Bağımsız kurtarma | Yeni klasöre çıkarılan paketin kendi çalışma zamanı, bağımlılıkları ve ayrı anahtar kullanıldı. Kaynak depo, eski Windows profilinin DPAPI dosyaları ve uzak servisler gerekmedi. |
+| Temel kopya | 51 tablo, 5.648 satır, 187 işlev ve 48 politika doğrulandı. |
+| Şifreli fark | 057 geçişi ile bir oturum ve bir geçiş kaydı bellek içinde uygulandı. 51/51 içerik özeti ve 5.650 satır eşleşti. Oturum kullanılmadı. |
+| İşlevler | İkinci kurtarmada 22 Aralık tarihli ayrı referansa göre 193/193 imza, gövde özeti ve sahip eşleşti. |
+| Dosya | Tek PDF, 91.316 bayt. PDF başlığı, ETag, SHA-256 ve fark sonrası sınav bağlantısı doğrulandı. |
+
+İlk turda paket doğrulayıcısı değiştirilmeden çalıştı. İkinci turda ayrı bir kontrol kopyası son işlevleri ve PDF bağlantısını da sınadı. Her iki çalıştırma üç PASS satırı ve sıfır çıkış koduyla bitti. İkinci turun referansı ilk kurtarmanın girdisi değildi.
+
+Yalıtım süreç düzeyinde sağlandı. Node dosya okuma izinleri gerekli girdilerle sınırlandı, yazma ve alt süreç izni verilmedi. Ağ çağrıları süreç içinde engellendi. PGlite yalnız bellekte çalıştı. Bilgisayarın genel ağ ayarı değiştirilmedi. Açık veri dışa aktarılmadı. Canlı, main ve uzak veritabanları kullanılmadı.
+
+Kapsam [066–067 öncesi uygulama verisidir](yayin-066-067.md). Sonraki kayıtları ve yönetilen hizmetin tamamını kapsamaz. Güncel kurtarma hazırlığı için [genel kapanış](kapanis-149.md) koşulları geçerlidir.
+
+## Önceki karar ve doğrulama yönergesi
+
 24 Aralık 2026 · Staging 682e42f · **Ertelendi. ZIP bütünlüğü ve anahtarla kurtarma doğrulanmadı.**
 
 Kullanıcı yedek almadan devam edilmesini istedi. Yeni yedek alınmadı. Mevcut ZIP’e ilişkin sonuç gelmediği için aşağıdaki adımlar sonraya bırakıldı. Bu karar canlı erişimi, yayın veya yayın öncesi kurtarma koşullarından feragat yetkisi vermiyor. 093 önerisi, mevcut staging dosyalarından çevrimdışı SQL geçiş ve geri dönüş sırasını hazırlamak.

@@ -852,6 +852,8 @@ Bu talimat [LGS-Ogrenci-takip-](https://github.com/nurikara077/LGS-Ogrenci-takip
 
 - 74 · [149 · Genel kapanış](docs/kapanis-149.md) · 29 Aralık 2026 · 39/40 tamamlandı. Yalnız 092 ertelendi. Açık veya planlanmış görev yok. Kapanış öncesi iki dal ve iki dağıtım 456a445, son uygulama değişikliği 2b9d850. Yeni iş için kullanıcı kararı bekleniyor. Geçiş geçmişleri salt okunur karşılaştırıldı. Dal ve belge kontrolleri yapıldı. 092 kendiliğinden başlatılmaz.
 
+- 75 · [092 · Çevrimdışı kurtarma](docs/cevrimdisi-kontrol-092.md) · 29 Aralık 2026 · Tamamlandı. Ayrı özet eşleşti. Temel yedek ve şifreli fark doğrulandı. 51 tablo, 5.650 satır, 193 işlev ve bir PDF geçti. Yol haritası 40/40. Yeni iş için kullanıcı kararı bekleniyor. Canlıya erişilmedi. Yalnız staging belgeleri güncellendi.
+
 ## İş sırası
 
 [TASKS.md](TASKS.md#plan-112) içindeki altı aşamayı listelenen sırayla izle. 092 ve 109 eski numaralarıyla birer kez sayılır. Ertelenen işi kendiliğinden başlatma. Karşılanmayan bağımlılıkları ilgili satıra yaz. Plan onayı canlı erişimi, SQL uygulaması, silme veya yayın yetkisi vermez.

@@ -1,8 +1,14 @@
 # Tarhan360 – Proje durumu
 
+## 29 Aralık 2026 · Görev 092
+
+[092 · Çevrimdışı kurtarma](docs/cevrimdisi-kontrol-092.md) · 29 Aralık 2026 · Tamamlandı. Ayrı özet eşleşti. Temel yedek ve şifreli fark doğrulandı. 51 tablo, 5.650 satır, 193 işlev ve bir PDF geçti. Yol haritası 40/40. Yeni iş için kullanıcı kararı bekleniyor.
+
+149 kapanışındaki tek erteleme giderildi. Önceki tarihli durumlar tarihçedir. Sonraki bağımsız görev numarası 150. Canlı ve main bu turda kontrol edilmedi.
+
 ## 29 Aralık 2026 · Görev 149
 
-[149 · Genel kapanış](docs/kapanis-149.md) · 29 Aralık 2026 · 39/40 tamamlandı. Yalnız 092 ertelendi. Açık veya planlanmış görev yok. Kapanış öncesi iki dal ve iki dağıtım 456a445, son uygulama değişikliği 2b9d850. Yeni iş için kullanıcı kararı bekleniyor.
+[149 · Genel kapanış](docs/kapanis-149.md) · 29 Aralık 2026 · 149 kapanışı sırasında 39/40 tamamlanmıştı. 092 daha sonra tamamlandı. Açık veya planlanmış görev yok. Kapanış öncesi iki dal ve iki dağıtım 456a445, son uygulama değişikliği 2b9d850. Yeni iş için kullanıcı kararı bekleniyor.
 
 Önceki tarihli “sırada” ve “bekliyor” notları tarihsel kayıtlardır. Açık PR yok. Saklanan 083 notu geliştirme içermiyor.
 

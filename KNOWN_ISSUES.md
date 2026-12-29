@@ -1,8 +1,14 @@
 # Tarhan360 – Bilinen sorunlar ve doğrulama bekleyen konular
 
+## 29 Aralık 2026 · Görev 092
+
+[092 · Çevrimdışı kurtarma](docs/cevrimdisi-kontrol-092.md) · 29 Aralık 2026 · Tamamlandı. Ayrı özet eşleşti. Temel yedek ve şifreli fark doğrulandı. 51 tablo, 5.650 satır, 193 işlev ve bir PDF geçti. Yol haritası 40/40. Yeni iş için kullanıcı kararı bekleniyor.
+
+092 için doğrulama engeli kapandı. Fiziksel harici kopyalar bu turda sınanmadı. Güncel yedek, izin ve geçiş riskleri [149 raporunda](docs/kapanis-149.md) izlenir.
+
 ## 29 Aralık 2026 · Görev 149
 
-[149 · Genel kapanış](docs/kapanis-149.md) · 29 Aralık 2026 · 39/40 tamamlandı. Yalnız 092 ertelendi. Açık veya planlanmış görev yok. Kapanış öncesi iki dal ve iki dağıtım 456a445, son uygulama değişikliği 2b9d850. Yeni iş için kullanıcı kararı bekleniyor.
+[149 · Genel kapanış](docs/kapanis-149.md) · 29 Aralık 2026 · 149 kapanışı sırasında 39/40 tamamlanmıştı. 092 daha sonra tamamlandı. Açık veya planlanmış görev yok. Kapanış öncesi iki dal ve iki dağıtım 456a445, son uygulama değişikliği 2b9d850. Yeni iş için kullanıcı kararı bekleniyor.
 
 Güncel takip konuları yeni yedek, 115 kapsamı, geri dönüşte 42501, 111 geçmiş farkı, doğrulanmamış kısıt, test izinleri ve ödev türleri arasındaki çakışmadır. Pasif öğrenci gösterimi 148 ile kapandı.
 
