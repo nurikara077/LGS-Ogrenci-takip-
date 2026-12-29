@@ -1,8 +1,8 @@
 # Tarhan360 – Proje durumu
 
-## 28 Aralık 2026 · Görev 148
+## 29 Aralık 2026 · Görev 148
 
-[148 · Pasif öğrenci](docs/kabul-148.md) · Yönetici ödevlerinde pasif ad ve etiket staging için düzeltildi. 47 test geçti. Test veritabanında iki ortaokul ödevi kapsama giriyor. Canlıya erişilmedi. Canlı kabul için ayrı yayın ve doğrulama bekleniyor.
+[148 · Canlı kabul tamamlandı](docs/kabul-148.md) · 2b9d850 yönetici ekranında doğrulandı. 393 görünür ödevin 20 satırında ad ve pasif etiketi var. Eksik ad mesajı kalmadı. 436 ödev korundu. SQL geçişi yok. Sırada 149 var.
 
 ## 28 Aralık 2026 · Görev 147
 

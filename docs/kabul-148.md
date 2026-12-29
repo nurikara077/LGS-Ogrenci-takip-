@@ -1,5 +1,7 @@
 # 148 · Yayın sonrası kabul
 
+**29 Aralık 2026 · Tamamlandı.** Önceki açık durumlar tarihseldir. Sonuç belgenin sonundadır.
+
 28 Aralık 2026 · [Yayın raporu](yayin-147.md) · [Yedek kapsamı](son-yedek-146.md)
 
 ## Dağıtım ve erişim
@@ -33,3 +35,12 @@ Grafikte 90 soruluk 11 sınavın netleri tarih sırasıyla 11/11 eşleşti. 45 s
 - Test Supabase üzerinde yalnız okuma yapıldı. Ortaokulda silinmemiş 42 ödevin 40'ı aktif, ikisinde profil etkin ve hesap pasif. Lisede bir aktif ödev var. SQL geçişi ve kayıt değişikliği yok.
 - [Sunucu testi](../src/components/admin/adminSchoolRequests.test.ts) yetki, kapsam, profil ve hesap durumlarını sınadı. [Sentetik Chrome testi](../src/components/admin/AdminPassiveTasks.browser.test.ts) iki kademede satır, filtre, arama, eksik kayıt, silinmiş ödev ve kurum ayrımını doğruladı. Yedi dosyada 47 test ve TypeScript denetimi geçti. Uzak yönetici hesabıyla tarayıcı kontrolü yapılmadı.
 - Bu adımda canlıya erişilmedi. Düzeltme yalnız staging için hazırlandı. Canlı yayın sonrası kabul görevi 148 açık. 149 başlamadı.
+
+## 29 Aralık 2026 · Canlı kabul ve kapanış
+
+Kullanıcı onayıyla test edilen 2b9d850 sürümü main dalına gönderildi. İki GitHub dalı ve iki Vercel adresi aynı sürümde doğrulandı. Canlı dağıtım dpl_275EqduUUhSZDYNMUinNyS3MKqKb READY ve HTTP 200. SQL geçişi, hesap etkinleştirme veya yetki değişikliği yapılmadı.
+
+- Canlı yönetici oturumunda ortaokulda 393 görünür ödevin 20 satırında ad ve “Pasif öğrenci” etiketi birlikte göründü. Eksik ad mesajı sıfır. Tek pasif filtre seçeneği yalnız 20 satır getirdi. Filtre temizlenince 393 satır geri geldi. Lise boştu, önceki ad ve etiket kalmadı. Ortaokula dönüldüğünde sonuç tekrarlandı.
+- 146 yedeği anahtarla doğrulandı. Sonrasında yeni kayıtlar oluştuğu için uygulama yayınının hemen öncesinde 51 tablonun ayrı içerik özetleri alındı. Yeni yedek oluşturulmadı. Gece yayın kontrolünde 436 ödev dahil 49 tablonun özeti değişmedi. Eksik öğrenci veya kullanıcı bağlantısı yok.
+- 840 eski bildirim birebir korundu, 18 TASK_OVERDUE bildirimi eklendi. Oturum sayısı 40'tan 41'e çıktı. Yalnız okuma sorgusunda son açılan oturum hariç tutulup son iptal zamanı önceki boş değeriyle karşılaştırıldığında 40 eski satırın özeti eşleşti.
+- Önceki üç panel, ilişki, PDF ve öğrenci sınav kanıtları ile bu yönetici kontrolü birlikte değerlendirildi. 148 tamamlandı. 092 ertelenmiş durumda. 149 başlatılmadı.

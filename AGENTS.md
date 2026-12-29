@@ -848,6 +848,8 @@ Bu talimat [LGS-Ogrenci-takip-](https://github.com/nurikara077/LGS-Ogrenci-takip
 
 - 72 · [148 · Pasif öğrenci](docs/kabul-148.md) · Yönetici ödevlerinde pasif ad ve etiket staging için düzeltildi. 47 test geçti. Test veritabanında iki ortaokul ödevi kapsama giriyor. Canlıya erişilmedi. Canlı kabul için ayrı yayın ve doğrulama bekleniyor.
 
+- 73 · 29 Aralık 2026 · [148 · Canlı kabul tamamlandı](docs/kabul-148.md) · 2b9d850 yönetici ekranında doğrulandı. 393 görünür ödevin 20 satırında ad ve pasif etiketi var. Eksik ad mesajı kalmadı. 436 ödev korundu. SQL geçişi yok. Sırada 149 var.
+
 ## İş sırası
 
 [TASKS.md](TASKS.md#plan-112) içindeki altı aşamayı listelenen sırayla izle. 092 ve 109 eski numaralarıyla birer kez sayılır. Ertelenen işi kendiliğinden başlatma. Karşılanmayan bağımlılıkları ilgili satıra yaz. Plan onayı canlı erişimi, SQL uygulaması, silme veya yayın yetkisi vermez.
