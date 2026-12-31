@@ -1,5 +1,245 @@
 # Tarhan360 – Bilinen sorunlar ve doğrulama bekleyen konular
 
+## 1 Ocak 2027 · Görev 210 · Staging aktarımı
+
+[210 · Staging testleri](docs/staging-test-210.md) · Aday sürüm farkı kapandı. K3’te 320 px öğretmen alt sayfaları 201–733 px aşağıdan açıldı. Gerçek kullanıcı kararları ve mobil bulgular açık.
+
+## 31 Aralık 2026 · Görev 210
+
+[210 · Staging kabul raporu](docs/staging-kabul-210.md) · Staging 4b7f2bc sürümünde. Yerel değişiklikler dağıtılmadı. Kullanıcı kararları, mobil sorunlar ve kurtarma sınırı açık.
+
+## 31 Aralık 2026 · Görev 209
+
+[209 · Yalıtılmış karşılaştırma](docs/yalitilmis-kontrol-209.md) · Öğretmen mobil hazır süresi 266 → 494 ms. Mobil CLS 0,8337 ile yüksek kaldı. Yönetici mobil CLS 0 → 0,0387. Sınırlı kurtarma ve 151 açık.
+
+## 31 Aralık 2026 · Görev 208
+
+[208 · İşlevsel ve görsel regresyon](docs/regresyon-208.md) · Lise için 46 çekimde karşılaştırma ortaokul düzeniyle sınırlı. 36 çoklu kaynak adayı ve 5 değişmiş satır var. 206–207 bulguları kapanmadı.
+
+## 31 Aralık 2026 · Görev 207
+
+[207 · Görsel karşılaştırma ve gezinme](docs/gorsel-gezinme-207.md) · Öğretmen mobil açılışında kayma, 320 px dört alt ekranda başlangıç konumu ve öğrenci/öğretmen tarayıcı Geri davranışı açık.
+
+## 31 Aralık 2026 · Görev 206
+
+[206 · Mobil kullanım kontrolü](docs/mobil-kontrol-206.md) · 320 px öğretmen özetinde Aktif ödevler açıklamayla çakışıyor. Uzun sınıf adı dört genişlikte de kısalıyor. Bazı hedefler 44 px altında. Açık bulgular.
+
+## 31 Aralık 2026 · Görev 205
+
+[205 · Görsel karşılaştırma](docs/gorsel-karsilastirma-205.md) · 390 px öğrenci panelinde ayrı sayaçlar ilerleme bölümünü aşağı taşıyor. Uzun etiket ve dokunma kontrolleri 206’da.
+
+## 31 Aralık 2026 · Görev 204
+
+[204 · Yönetici raporları ve kademe yetkileri](docs/yonetici-raporlari-204.md) · Dizin sınırı nedeniyle eksik öğrenci, sınıf veya öğretmen listesi gelirse toplamlar gizlenir. Yetki veya bağlantı sorunu giderildikten sonra yeniden denenebilir.
+
+## 31 Aralık 2026 · Görev 203
+
+[203 · Güvenli parola sıfırlama](docs/parola-sifirlama-203.md) · Hesap güncel işlem listesinde bulunamazsa kısayol sıfırlama yapmaz. Öğretmen için iki kademe yetkisi gerekir.
+
+## 31 Aralık 2026 · Görev 202
+
+[202 · Şube detayı ve geçişler](docs/sube-detayi-202.md) · Yeni şube detayı 202 SQL işlevini gerektirir. Sorgu veya yetki kontrolü başarısız olursa eski şube verisi gösterilmez. Listeye dönüş ve yeniden deneme kullanılabilir.
+
+## 31 Aralık 2026 · Görev 201
+
+[201 · Yönetim kısayolları ve geri dönüş](docs/yonetim-kisayollari-201.md) · 201, menü erişimi ve geri dönüşü kapsar. Katılım Tarihleri, Raporlar ve Veri Yönetimi bağımsız ekranlardır. İçerik ve veri yetkilerinin ayrıntılı kontrolü 204 kapsamında.
+
+## 31 Aralık 2026 · Görev 200
+
+[200 · PDF ve Excel sınav aktarımı](docs/sinav-aktarimi-200.md) · 200. görev seçilebilir metinli PDF ve XLSX ile sınandı. OCR kapsam dışı. YKS dosya kaynağı istemci beyanıdır. Aynı toplu içeriğin tekrarı engellenir, farklı öğrenci kümeleri aynı toplu içerik sayılmaz.
+
+## 31 Aralık 2026 · Görev 199
+
+[199 · Sınav netleri ve belge puanları](docs/sinav-hesaplari-199.md) · Hatalı test satırları net ve karşılaştırma dışında kalır. Bireysel API yanıtı yapısal olarak geçersizse mevcut katı yanıt denetimi devam eder. Belge puanı yoksa ilgili alan boş kalır.
+
+## 31 Aralık 2026 · Görev 198
+
+[198 · Sınav sıralamaları ve ortalamalar](docs/sinav-siralamalari-198.md) · 198 SQL güncellemesi olmadan sınıf düzeyi bilgisi eksik kalabilir. Bu durumda düzey sırası ve ortalaması gizlenir. Şube ve seçili grup hesapları sürer.
+
+## 31 Aralık 2026 · Görev 197
+
+[197 · Net gelişimi ve ders grafikleri](docs/net-gelisimi-197.md) · Oturum saati bulunmadığından aynı günün sınavlarına sıra verilmez. Önceki gün, seçili sonuçlar içinde karşılaştırılabilen son farklı tarihtir. Tek tarih varsa değişim gösterilmez.
+
+## 31 Aralık 2026 · Görev 196
+
+[196 · Sınav sonuçlarını eşleştirme](docs/sinav-eslestirme-196.md) · Eski sonuçta öğrenci kimliği dış kapsamdan gelir. Kimliği değişmiş sınavlar otomatik birleştirilmez. Kısmi listede bulunmayan eski kayıt doğrulanmamış olarak işaretlenir.
+
+## 31 Aralık 2026 · Görev 195
+
+[195 · Toplu ödev işlemleri](docs/toplu-odev-islemleri-195.md) · Okul panelinde onayı geri almak beklemeye döndürür. Ret ve yeniden teslim için SQL testinde sentetik durum geçişi kullanıldı. Yeni arşiv önceden silinen notları geri getirmez.
+
+## 31 Aralık 2026 · Görev 194
+
+[194 · Teslim ve kontrol günleri](docs/haftalik-hatirlatmalar-194.md) · Önceki haftada başlayan ve yalnızca teslimi bu haftaya düşen sayfasız ödevler için 194 SQL güncellemesi gerekir. Teslim sayısı teslim tarihi gelen ödevleri gösterir.
+
+## 31 Aralık 2026 · Görev 193
+
+[193 · Haftalık planda günlük hedefler](docs/haftalik-gunluk-hedef-193.md) · 193 SQL işlevi olmadan görevler ve hedefler görünür. Günlük çalışma özeti alınamadığında sıfır gösterilmez.
+
+## 30 Aralık 2026 · Görev 192
+
+[192 · Ödev seçenekleri](docs/odev-secenekleri-192.md) · Öğrenci bazlı kapsam verisi bulunmayan eski kataloglarda sunucu denetimi geçerlidir. Eksik öğrenci listesi olmadan kısmi sayının kime ait olduğu varsayılmaz.
+
+## 30 Aralık 2026 · Görev 191
+
+[191 · Ödev alıcıları](docs/odev-alicilari-191.md) · Alıcı görünümü son doğrulanan listeye dayanır. Kayıt sırasında değişen yetki sunucuda yeniden denetlenir. Konu ödevinde kalan testler nedeniyle gerçek alıcı sayısı azalabilir.
+
+## 30 Aralık 2026 · Görev 190
+
+[190 · Hızlı ödev seçimi](docs/hizli-odev-190.md) · Tür taslakları yalnızca açık formun belleğinde tutulur. Formdan çıkma, yenileme ve kademe değişiminde kalıcı kayıt yoktur. Paket ve kitapsız ödevin kendi iptal davranışı değişmedi.
+
+## 30 Aralık 2026 · Görev 189
+
+[189 · Kaynak filtreleri](docs/kaynak-filtreleri-189.md) · Öğretmen filtreleri mevcut API tarafından döndürülen ilk 500 kitaba uygulanır. Ekranda sınır belirtilir. Öğrenci portalında mevcut sunucu araması ve ders seçimi korunur.
+
+## 30 Aralık 2026 · Görev 188
+
+[188 · Test sonuçları](docs/test-sonuclari-188.md) · Geçerli teslim yok ifadesi geri çekilmiş veya tutarsız sonuçları da kapsar. Önceki SQL sürümüyle yalnızca katalog özeti görünür. Ayrıntılı sonuçların gerçek katalog boyutunda performansı ölçülmedi.
+
+## 30 Aralık 2026 · Görev 187
+
+[187 · Katalog ilerlemesi](docs/katalog-ilerlemesi-187.md) · Katalog verisi gelmezse ilerleme alınamadı mesajı görünür. Testi olmayan konu ve üniteler paydaya girmez. Eski sayfa görevleri görünür kalır.
+
+## 30 Aralık 2026 · Görev 186
+
+[186 · Sayfa durumları](docs/sayfa-durumlari-186.md) · 186 işlevi olmadan eski kartlarda numaralar gösterilir. Eksik durum verisi atanmamış sayılmaz. Sayfa aralığı belirtilmeyen görevler yalnızca ödev grafiğine dahildir.
+
+## 30 Aralık 2026 · Görev 185
+
+[185 · Sayfa matrisi](docs/sayfa-matrisi-185.md) · Kitap sınırları gelmezse matris geçerli öğrenci aralığına döner ve bunu belirtir. Ödev bazında sayfa renklerinin ayrıştırılması 186 kapsamındadır.
+
+## 30 Aralık 2026 · Görev 184
+
+[184 · Kaynak bazlı ödev grafikleri](docs/kaynak-odev-grafikleri-184.md) · 184 SQL dosyası uygulanmamışsa 183 kartları çalışır ancak kişisel kartta ödev sayıları alınamadı mesajı görünür. Liste sınırı 500 kitaptır.
+
+## 30 Aralık 2026 · Görev 183
+
+[183 · Kitap kartları](docs/kitap-kartlari-183.md) · Yeni SQL işlevi kurulmadan öğretmen listesi eski veriye döner ve oran göstermez. Kişisel kitap sekmesi doğrulama hatası verir.
+
+## 30 Aralık 2026 · Görev 182
+
+[182 · İşlem geçmişi ve denetim izleri](docs/islem-gecmisi-182.md) · Geçmiş yalnızca erişilebilir görevlerde öğretmenin kendi son 100 işlemini kapsar. Silinen görevler ve başka kullanıcıların işlemleri listelenmez. SQL henüz uygulanmadı.
+
+## 30 Aralık 2026 · Görev 181
+
+[181 · Ders ve branş dağılımı](docs/ders-brans-181.md) · Branş kartları yalnızca öğretmenin ödevlerine bağlanabilen çalışmaları sayar. Serbest çalışma içeren genel raporlarla toplamlar farklı olabilir. SQL hedefe uygulanmadı.
+
+## 30 Aralık 2026 · Görev 180
+
+[180 · Günlük görevler ve çalışma kayıtları](docs/gunluk-kayitlar-180.md) · Bir gün için ilk 300 çalışma gösterilir. Yeni SQL işlevi kurulmadan çalışma kayıtları doğrulanamaz. Görevler bağımsız yüklenir.
+
+## 30 Aralık 2026 · Görev 179
+
+[179 · Görev tamamlama ve doğrulama](docs/gorev-dogrulama-179.md) · Haftalık dağılım yalnızca öğretmenin görebildiği görevleri kapsar. SQL değişikliği uygulanmadan eski rapordan onay sayısı türetilmez.
+
+## 30 Aralık 2026 · Görev 178
+
+[178 · Çalışma süresi](docs/calisma-suresi-178.md) · Eski sorgular boş süreyi sıfıra dönüştürür. SQL güncellenmeden bu ayrım güvenilir biçimde yapılamaz. Yeni haftalık süre özeti gelmezse öğretmen detayında bilgi alınamadığı belirtilir.
+
+## 30 Aralık 2026 · Görev 177
+
+[177 · Haftalık soru hedefi](docs/haftalik-soru-177.md) · Öğretmen yalnızca izinli kayıtları görür. Öğrencinin tüm çalışmalarıyla fark oluşabilir. Eksik dönem veya hedefsiz hafta için oran gösterilmez.
+
+## 30 Aralık 2026 · Görev 176
+
+[176 · Haftalık Programını Aç](docs/haftalik-plan-176.md) · Kaydırma konumu aynı sayfa oturumunda korunur. Liste kısalırsa tarayıcı konumu erişilebilir son noktaya sınırlar. Kademe değişiminde seçim sıfırlanır.
+
+## 30 Aralık 2026 · Görev 175
+
+[175 · Kaynak Ata](docs/kaynak-ata-175.md) · Öğretmen yeni kitap tanımlayamaz. Mevcut kaynak ve alıcı listelerinin kapsamı geçerlidir. Hedef listede yoksa atama açılmaz.
+
+## 30 Aralık 2026 · Görev 174
+
+[174 · Öğrenci bilgileri](docs/ogrenci-bilgileri-174.md) · Okul için kurum adı kullanılır. İzin tablosu başlangıçta boştur. İzin yönetim ekranı yoktur. SQL değişikliği hedef sisteme uygulanmadı.
+
+## 30 Aralık 2026 · Görev 173
+
+[173 · Öğrenci detayı](docs/ogrenci-detayi-173.md) · Detay yalnızca güncel yetki listesinin döndürdüğü öğrenciler için açılır. Okul, numara ve izinli iletişim alanları 174 kapsamında.
+
+## 30 Aralık 2026 · Görev 172
+
+[172 · Ödev durumları](docs/odev-durumlari-172.md) · Ret açıklaması servisten gelirse görünür. Yeni SQL değişikliği hedef veritabanına uygulanmadı.
+
+## 30 Aralık 2026 · Görev 171
+
+[171 · Çalışma filtreleri](docs/calisma-filtreleri-171.md) · Filtreler mevcut 300 çalışma kaydıyla sınırlıdır. Kaynak ve ders kimliği yerine adlar kullanılır. Aynı adlı kaynaklar aynı ders içinde birleşebilir.
+
+## 30 Aralık 2026 · Görev 170
+
+[170 · Ödev grafikleri](docs/odev-grafikleri-170.md) · Grafiklerde listelenebilen satırlar sayılır. 500 ödev veya 200 paket sınırı aşıldığında genel toplam farklı olabilir. Öğretmen onayında paket parçaları ayrı sayılır.
+
+## 29 Aralık 2026 · Görev 169
+
+[169 · Ders dağılımı](docs/ders-dagilimi-169.md) · Ders dağılımında yalnız çalışma kaydına eklenmiş ve soru sayısıyla tutarlı doğru, yanlış ve boş bilgileri başarıya girer. Kayıtlar ders adına göre gruplanır.
+
+## 29 Aralık 2026 · Görev 168
+
+[168 · Çalışma süresi](docs/sure-hedefi-168.md) · Öğrenci geçmişinde ödev bağlantısı bulunmadığından gerçekleşen süreye serbest çalışma da dahildir. Kesik geçmişte etkilenen dönem için yüzde gösterilmez.
+
+## 29 Aralık 2026 · Görev 167
+
+[167 · Soru toplamları](docs/soru-toplamlari-167.md) · 300 kayıt sınırının etkileyebileceği dönemler öğrenci ekranında belirtilir. Ayrı kimliklerle kaydedilen çalışmalar ayrı sayılır. Tekil soru kimlikleri mevcut değildir.
+
+## 29 Aralık 2026 · Görev 166
+
+[166 · Performansım ekranı](docs/performans-166.md) · Performansım ekranı son 300 çalışma ve 500 ödev ayrıntısıyla sınırlı. Kaynak adları aynı olan kitaplar sayfa karşılaştırmasında birleşebilir. Test tekrar kimliği aktarılmıyor.
+
+## 29 Aralık 2026 · Görev 165
+
+[165 · Performansım](docs/performans-karti-165.md) · Çalışma geçmişi son 300 kayıtla sınırlı. Günlük toplam eksik olabilecekse kart ve Çalışmalarım özeti bunu belirtir. Ayrı performans ekranı 166 kapsamında.
+
+## 29 Aralık 2026 · Görev 164
+
+[164 · Kaynaklarım](docs/kaynaklar-164.md) · Kaynak özeti panelin son yenilendiği andaki tüm atamaları kapsar. Başka bir oturumda atama değişirse Yenile ile güncellenir. Eksik veri sıfır ilerleme olarak gösterilmez.
+
+## 29 Aralık 2026 · Görev 163
+
+[163 · Haftalık Programım](docs/haftalik-program-163.md) · Haftalık program gelecek günlerin görevlerini de içerir. İlerleme kartı bugüne kadar verilen ödevleri temel alır. Bu yüzden toplamlar farklı olabilir.
+
+## 29 Aralık 2026 · Görev 162
+
+[162 · Öğrenci ilerleme kartları](docs/ilerleme-162.md) · Ödev bulunmayan dönem, henüz onay alınmayan dönem ve alınamayan özet ayrı gösterilir. 161 ayrıntı sınırı değişmedi.
+
+## 29 Aralık 2026 · Görev 161
+
+[161 · Geciken ödevler](docs/geciken-odevler-161.md) · 500 kayıt sınırı geciken ödev ayrıntılarına da uygulanır. Genel toplam alınamazsa eksik liste sıfır olarak sunulmaz.
+
+## 29 Aralık 2026 · Görev 160
+
+[160 · Tamamlanan görevler](docs/tamamlanan-gorevler-160.md) · Onaylı toplamı tüm geçmişi kapsayabilir. Ayrıntı görünümü en son 500 ödevle sınırlıdır. Eksik ayrıntı sayısı kullanıcıya açıklanır.
+
+## 29 Aralık 2026 · Görev 159
+
+[159 · Bugünkü görevler](docs/bugunku-gorevler-159.md) · Bugün için panelin son aldığı okul tarihi kullanılır. Gece boyunca açık kalan sayfada Yenile ile yeni tarih alınır. Eksik haftalık veri sıfır olarak gösterilmez.
+
+## 29 Aralık 2026 · Görev 158
+
+[158 · Öğrenci ana sayfası](docs/ogrenci-kartlari-158.md) · İki kademede 320–1920 px arası dokuz genişlikte kart taşması görülmedi. Yeni sayaçlar 159–161 kapsamında. 157 öğretmen paneli bulgusu ayrı ve açık.
+
+## 29 Aralık 2026 · Görev 157
+
+[157 · Yerel başlangıç ölçümleri](docs/baslangic-157.md) · Öğretmen paneli açılışında mobil CLS 0,8337, tablet 0,1079. ExcelJS uyarısı sürüyor. İki süre aşımı son tam turda tekrarlanmadı.
+
+## 29 Aralık 2026 · Görev 156
+
+[156 · Yerel yedek ve geri dönüş kontrolü](docs/kurtarma-156.md) · 150 için tek yerel disk görülüyor. Harici ortamlar ve ikinci cihaz henüz doğrulanmadı. 151 açık. 115 kapsamındaki 10 eski aktarımın kaynak türü belirsiz. 146 geri dönüş SQL’i güncel hedefte sınanmadı.
+
+## 29 Aralık 2026 · Görev 155
+
+[155 · Ekran referansları](docs/ekranlar-155.md) · Ö02 ve Ö04 için en yakın görünüm kullanıldı. D03, D05 ve Y11 kademe portalında eşdeğer giriş bekliyor. Görüntüler kaydırma altını doğrulamaz. Örnek hata durumları gerçek kesinti değildir.
+
+## 29 Aralık 2026 · Görev 154
+
+[154 · LGS ve Tarhan360 eşleştirmesi](docs/eslestirme-154.md) · Ö04 gecikmiş filtresi, Y11 kademe listesinden şube detayına geçiş, G09 sayfa inceleme ve G10 öğretmen denetim geçmişi eksik. Ödev kartı ve haftalık plan ret durumunu farklı ele alıyor. D01 başlığındaki sabit 8-A güncel LGS’de de var. Y01 genel bakış eski sürümde de gizli. Gerçek hesaplarla doğrulama yapılmadı.
+
+## 29 Aralık 2026 · Görev 153
+
+[153 · Eski LGS envanteri](docs/envanter-153.md) · Eski öğrenci özetindeki üç sayaç bağımsız düğme değildir. Geciken ve tamamlanan filtrelerine Ödevlerim içinden erişilir. Öğrenci detayındaki sabit “8-A” başlığı farklı şubelerde araştırılmalı. Bunlar eski sürüme ait gözlemlerdir.
+
+## 29 Aralık 2026 · Görev 152
+
+[152 · Sürüm doğrulaması](docs/referans-152.md) · 153–154 için kontrol edilecekler arasında Performansım ve öğrenci detayına erişim, sayaçlar, sayfa matrisi ve ret etiketi var. Örnek oturumda reddedilen ödev “Bekliyor” göründü. Kaynak yükleme ve ilerleme özeti eksik örnek yanıtlarla doğrulanamadı. Bunlar canlı ortam bulgusu değildir. 151 açık.
+
 ## 29 Aralık 2026 · Görev 151
 
 [151 · Harici yedek kontrolü ve dal eşitleme](docs/harici-151.md) · Tek fiziksel disk görüldü. Yerel kontrol harici kopyaların bütünlüğünü kanıtlamaz.

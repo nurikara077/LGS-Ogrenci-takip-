@@ -4,6 +4,107 @@ Her numara bağımsız takip edilir. Tamamlanan işi işaretle, tarih ve kanıt�
 
 - [x] **001** · Codex talimatını ve altı proje hafızası dosyasını `staging` köküne ekle. Dosya kapsamını ve bağlantıları doğrula.
 
+<a id="plan-152"></a>
+## 29 Aralık 2026 · LGS özelliklerini Tarhan360’a geri kazandırma
+
+152–209 tamamlandı. 210 staging aktarımı tamamlandı. K3 açık, kullanıcı kabulü bekliyor. 211 kapsam dışı. 151 bağımsız ve açık. Güncel durum için aşağıdaki kutuları izle.
+
+30 Kasım görünümünü güncel yetkiler ve kademe ayrımıyla birleştir. Önce mevcut karşılığı ara. Yeni ödev, sınav, bildirim ve hesap güvenliği özelliklerini koru. Canlı erişim ve yayın izni yok.
+
+### Faz 1 · Envanter ve başlangıç kontrolleri
+
+- [x] **152** · [Referans sürümleri ve başlangıç durumunu doğrula](docs/referans-152.md). Dalı, uzak sürümü ve yerel değişiklikleri kaydet.
+- [x] **153** · [153 · Eski LGS envanteri](docs/envanter-153.md) · [Kontrol dizini](docs/kontroller-153.md) · 30 Kasım LGS ekranlarını rol, giriş yolu, kart, sekme, düğme, grafik, filtre ve işlem bazında listele. Öğrenci ve sınıf detaylarını dahil et.
+- [x] **154** · [154 · LGS ve Tarhan360 eşleştirmesi](docs/eslestirme-154.md) · [553 arayüz tanımının karşılıkları](docs/kontrol-esleme-154.md) · Her öğeyi güncel LGS ve Tarhan360 ekranlarıyla eşleştir. Korunan, taşınan, eksik, bilinçli kısıtlanan ve doğrulanamayan işlevleri kanıtlarıyla ayır.
+- [x] **155** · [155 · Ekran referansları](docs/ekranlar-155.md) · Aynı örnek verilerle her sürümün kendi CSS kaynaklarından masaüstü, tablet ve mobil ekran görüntüleri al. Yükleme, boş ve hata durumlarını da kaydet.
+- [x] **156** · [156 · Yerel yedek ve geri dönüş kontrolü](docs/kurtarma-156.md) · Mevcut yedek ve geri dönüş kanıtlarını incele. Yalıtılmış ortamda kurtarma hazırlığını değerlendir. 151’in açık harici doğrulamasını ayrı izle.
+- [x] **157** · [157 · Yerel başlangıç ölçümleri](docs/baslangic-157.md) · Yerel otomatik test, derleme, tarayıcı hatası ve performans sonuçlarını başlangıç ölçümü olarak kaydet. Önceden var olan hataları ayır.
+
+### Faz 2 · Öğrenci ana paneli
+
+- [x] **158** · [158 · Öğrenci ana sayfası](docs/ogrenci-kartlari-158.md) · Eski kart düzenini, yazı ölçülerini, renk ve boşlukları yeni panele uyarla. Kademe, geri sayım, bildirim ve profil erişimini koru.
+- [x] **159** · [159 · Bugünkü görevler](docs/bugunku-gorevler-159.md) · Bugünkü görevler sayacını filtreli listeye bağla. Tarih sınırlarında sayı ile listeyi karşılaştır.
+- [x] **160** · [160 · Tamamlanan görevler](docs/tamamlanan-gorevler-160.md) · Tamamlanan görevler kartını geri getir. Teslim edilen ve öğretmen onaylı kayıtların kapsamını açıkça belirt.
+- [x] **161** · [161 · Geciken ödevler](docs/geciken-odevler-161.md) · Geciken ödev sayacını, uyarıyı ve doğrudan filtreli erişimi geri getir. Tamamlananları gecikmiş sayma.
+- [x] **162** · [162 · Öğrenci ilerleme kartları](docs/ilerleme-162.md) · Haftalık ve genel ilerlemeyi eski kart tasarımına yerleştir. Onay kuralını ve ödev bulunmayan durumu göster.
+- [x] **163** · [163 · Haftalık Programım](docs/haftalik-program-163.md) · Haftalık Programım kartında haftalık görev ve tamamlanma sayılarını planla eşleştir.
+- [x] **164** · [164 · Kaynaklarım](docs/kaynaklar-164.md) · Kaynaklarım kartında atanmış kitap sayısı, ilerleme ve tamamlanma özetini kaynak listesiyle doğrula.
+- [x] **165** · [165 · Performansım](docs/performans-karti-165.md) · Performansım kartını tamamlanan görev, günlük çalışma ve soru özetleriyle ekle. Çalışmalarım ve Sınavlar erişimini koru.
+
+### Faz 3 · Öğrenci performansı ve çalışma kayıtları
+
+- [x] **166** · [166 · Performansım ekranı](docs/performans-166.md) · Performansım ekranını öğrencinin kendi verileriyle aç. Eski göstergeleri mevcut çalışma geçmişiyle eşleştir.
+- [x] **167** · [167 · Soru toplamları](docs/soru-toplamlari-167.md) · Günlük, haftalık, aylık ve eğitim yılı soru toplamlarını doğrula. Tarih sınırlarında çift sayımı önle.
+- [x] **168** · [168 · Çalışma süresi](docs/sure-hedefi-168.md) · Hedef süre, gerçekleşen süre ve yüzdeyi göster. Hedef yokken yanıltıcı oran üretme.
+- [x] **169** · [169 · Ders dağılımı](docs/ders-dagilimi-169.md) · Ders bazında soru, süre ve başarı dağılımını ayrıntı kayıtlarıyla karşılaştır.
+- [x] **170** · [170 · Ödev grafikleri](docs/odev-grafikleri-170.md) · Ödev tamamlama, öğretmen onayı ve bekleyen görev grafiklerini liste sayılarıyla eşleştir.
+- [x] **171** · [171 · Çalışma filtreleri](docs/calisma-filtreleri-171.md) · Tarih aralığı, ders ve kaynak filtrelerini birlikte sınayıp temizleme ve boş sonuç durumlarını doğrula.
+- [x] **172** · [172 · Ödev durumları](docs/odev-durumlari-172.md) · Ret, gecikme, devam, teslim, onay ve geç tamamlama durumlarını ayır. Ret açıklamasını varsa göster. Kart, liste ve planda aynı örnekleri doğrula.
+
+### Faz 4 · Öğretmen için öğrenci detayı
+
+- [x] **173** · [173 · Öğrenci detayı](docs/ogrenci-detayi-173.md) · Öğrencilerim listesinden yetkili öğrenci detayına geçiş ekle. Çalışma raporu ve Sınavlar kısayollarını koru.
+- [x] **174** · [174 · Öğrenci bilgileri](docs/ogrenci-bilgileri-174.md) · Öğrencinin okul, sınıf, numara ve yalnızca izinli iletişim bilgilerini göster. Öğrenci değişiminde önceki veriyi temizle.
+- [x] **175** · [175 · Kaynak Ata](docs/kaynak-ata-175.md) · Kaynak Ata kısayolunu mevcut yetkili atama akışına bağla. Öğrenci ve kademe eşleşmesini denetle.
+- [x] **176** · [176 · Haftalık Programını Aç](docs/haftalik-plan-176.md) · Haftalık Programını Aç ile doğru öğrencinin planına git ve geri dönüşte liste konumunu koru.
+- [x] **177** · [177 · Haftalık soru hedefi](docs/haftalik-soru-177.md) · Haftalık soru hedefi, gerçekleşen sayı ve oranı öğrenci görünümüyle karşılaştır.
+- [x] **178** · [178 · Çalışma süresi](docs/calisma-suresi-178.md) · Hedef ve gerçekleşen çalışma sürelerini aynı birimde göster. Eksik süreyi sıfırdan ayır.
+- [x] **179** · [179 · Görev tamamlama ve doğrulama](docs/gorev-dogrulama-179.md) · Tamamlama ve öğretmen doğrulama kartlarında onaylı ve bekleyen sayıları ayrıştır.
+- [x] **180** · [180 · Günlük görevler ve çalışma kayıtları](docs/gunluk-kayitlar-180.md) · Günlük görevler ve çalışma kayıtları sekmesini tarih, durum ve ayrıntı bilgileriyle geri getir.
+- [x] **181** · [181 · Ders ve branş dağılımı](docs/ders-brans-181.md) · Ders ve branş dağılımını çoklu öğretmen senaryosunda doğrula. Yetkisiz öğretmenin kayıtlarını açma.
+- [x] **182** · [182 · İşlem geçmişi ve denetim izleri](docs/islem-gecmisi-182.md) · İşlem geçmişi ve denetim izlerini yetkiye göre göster. Geçmiş çalışma ekleme işlevini koru.
+
+### Faz 5 · Kaynaklar, sayfa matrisi ve testler
+
+- [x] **183** · [183 · Kitap kartları](docs/kitap-kartlari-183.md) · Eski kitap kartı düzenini yayınevi, ders, sayfa aralığı ve ilerleme bilgileriyle birleştir.
+- [x] **184** · [184 · Kaynak bazlı ödev grafikleri](docs/kaynak-odev-grafikleri-184.md) · Öğrenci detayında kaynak bazlı atanan, tamamlanan ve yapılmayan ödev grafiklerini göster.
+- [x] **185** · [185 · Sayfa matrisi](docs/sayfa-matrisi-185.md) · Sayfa matrisini kitap başlangıç ve bitiş sınırlarına göre oluştur. Mobilde sayfa numaralarını okunabilir tut.
+- [x] **186** · [186 · Sayfa durumları](docs/sayfa-durumlari-186.md) · Atanmış, tamamlanmış, yapılmamış ve atanmamış sayfaları metin ve renkle ayır. Çakışan aralıkları bir kez say.
+- [x] **187** · [187 · Katalog ilerlemesi](docs/katalog-ilerlemesi-187.md) · Ünite, konu ve test ilerlemesini sayfa ilerlemesinden ayrı göster. Eski sayfa ödevlerini koru.
+- [x] **188** · [188 · Test sonuçları](docs/test-sonuclari-188.md) · Test başına doğru, yanlış, boş, çözülen soru, teslim ve onay durumunu doğrula. Tekrar teslimi çift sayma.
+- [x] **189** · [189 · Kaynak filtreleri](docs/kaynak-filtreleri-189.md) · Kaynak, yayınevi, ders, sınıf ve ilerleme filtrelerini tek tek ve birlikte dene. Temizleme ve yeniden deneme akışını kontrol et.
+
+### Faz 6 · Ödev verme ve haftalık plan
+
+- [x] **190** · [190 · Hızlı ödev seçimi](docs/hizli-odev-190.md) · Eski formdaki hızlı erişimi yeni ödev formuyla birleştir. Taslakları, branş denetimini ve alternatif ödev seçeneklerini koru.
+- [x] **191** · [191 · Ödev alıcıları](docs/odev-alicilari-191.md) · Bireysel, tüm sınıf ve seçili öğrenci akışlarında alıcıları doğrula. Pasif ve yetkisiz kayıtları dışla.
+- [x] **192** · [192 · Ödev seçenekleri](docs/odev-secenekleri-192.md) · Sayfa, soru, süre, konu, test ve karma paket seçeneklerinde kalan testleri, sayfa çakışmasını ve branş kısıtlarını sınayıp doğrula.
+- [x] **193** · [193 · Haftalık planda günlük hedefler](docs/haftalik-gunluk-hedef-193.md) · Haftalık planda günlük hedefi, gerçekleşen soru ve süreyi göster. Test ödevlerinde eski süre bilgisini kontrol et.
+- [x] **194** · [194 · Teslim ve kontrol günleri](docs/haftalik-hatirlatmalar-194.md) · Kontrol günü, teslim günü ve günlük sayaçları eşleştir. Yalnız hatırlatma olan günü ve hafta geçişini sına.
+- [x] **195** · [195 · Toplu ödev işlemleri](docs/toplu-odev-islemleri-195.md) · Toplu düzenleme, silme, onay, ret ve yeniden teslimi sentetik verilerle sına. Başlanmış işleri ve geçmiş kararları koru.
+
+### Faz 7 · Sınavlar ve gelişim grafikleri
+
+- [x] **196** · [196 · Sınav sonuçlarını eşleştirme](docs/sinav-eslestirme-196.md) · Eski ve yeni sınav sonuçlarını öğrenci, ders, oturum ve sınav türü bazında eşleştir.
+- [x] **197** · [197 · Net gelişimi ve ders grafikleri](docs/net-gelisimi-197.md) · Net gelişimi, ders grafikleri ve önceki geçerli sınav karşılaştırmasını birden fazla tarih ve eksik sonuçlarla kontrol et.
+- [x] **198** · [198 · Sınav sıralamaları ve ortalamalar](docs/sinav-siralamalari-198.md) · Sınıf, şube ve kurum sıralamaları ile ortalamaları doğrula. Katılmayan öğrenciyi sıfır sayma.
+- [x] **199** · [199 · Sınav netleri ve belge puanları](docs/sinav-hesaplari-199.md) · LGS, TYT, AYT ve YDT hesaplarını ayrı doğrula. Belge puanı ile neti ayır ve geçersiz sonuçları dışla.
+- [x] **200** · [200 · PDF ve Excel sınav aktarımı](docs/sinav-aktarimi-200.md) · Örnek PDF ve Excel dosyalarıyla önizleme, öğrenci eşleştirme, mükerrer kayıt ve aktarımı yalıtılmış ortamda sına. Kaynak bilgilerini koru.
+
+### Faz 8 · Yönetici paneli
+
+- [x] **201** · [201 · Yönetim kısayolları ve geri dönüş](docs/yonetim-kisayollari-201.md) · Eski yönetim kısayollarını yeni kademe ekranlarına eşleştir. Yetkili yönetici için erişim ve geri dönüş yollarını doğrula.
+- [x] **202** · [202 · Şube detayı ve geçişler](docs/sube-detayi-202.md) · Sınıf detayında öğrenci, branş öğretmeni, kaynak listeleri ve şube geçişlerini doğrula. Eski düzenleme durumunu temizle.
+- [x] **203** · [203 · Güvenli parola sıfırlama](docs/parola-sifirlama-203.md) · Öğrenci ve öğretmen hesap yönetimini güvenli parola sıfırlamaya bağla. Ortak parola yöntemini geri getirme.
+- [x] **204** · [204 · Yönetici raporları ve kademe yetkileri](docs/yonetici-raporlari-204.md) · Yönetici raporları, sınıf analizleri, kurum istatistikleri ve veri yönetimini kademe yetkileriyle doğrula.
+
+### Faz 9 · Tasarım ve mobil uyumluluk
+
+- [x] **205** · [205 · Görsel karşılaştırma](docs/gorsel-karsilastirma-205.md) · Renk, yazı, kart, ikon, gölge, kenarlık ve boşlukları 155 referanslarıyla karşılaştır. Bilinçli farkları belgele.
+- [x] **206** · [206 · Mobil kullanım kontrolü](docs/mobil-kontrol-206.md) · Mobil menü, kart, tablo, grafik, açılır liste ve formlarda uzun adları, Türkçe karakterleri, dokunma alanlarını ve taşmayı kontrol et.
+- [x] **207** · [207 · Görsel karşılaştırma ve gezinme](docs/gorsel-gezinme-207.md) · Referans ekranlarla görsel karşılaştırmayı tüm hedef boyutlarda tekrarla. Yüklenme kaymalarını ve gezinme sorunlarını kaydet.
+
+### Faz 10 · Son doğrulama ve yayın kararı
+
+- [x] **208** · [208 · İşlevsel ve görsel regresyon](docs/regresyon-208.md) · Üç rol ve iki kademede işlevsel ve görsel regresyon testlerini çalıştır. 153–154 envanterindeki her satırı kanıta bağla.
+- [x] **209** · [209 · Yalıtılmış karşılaştırma](docs/yalitilmis-kontrol-209.md) · Yetkiler, veri izolasyonu, performans, kayıt bütünlüğü ve geri dönüşü yalıtılmış ortamda 157 ölçümleriyle karşılaştır.
+- [x] **210** · [210 · Staging kabul raporu](docs/staging-kabul-210.md) · [210 · Staging testleri](docs/staging-test-210.md) · 5 teknik geçiş, K3 açık. Kullanıcı kabulü 0/6. Staging kabulü için karşılaştırmalı rapor hazırla. Test ortamındaki kullanıcı kabulünü, açık riskleri ve sonuçları kaydet.
+- [ ] **211** · Yalnızca canlı yasağı kaldırılıp ayrıca açık yayın onayı verilirse kontrollü yayın, son kontroller ve belge kapanışını yap. Şu anda kapsam dışı.
+
+### Ortak kabul ölçütleri
+
+Her görevde ilgili rol, kademe, veri kapsamı, beklenen ve gözlenen sonuç, test kanıtı, kalan risk ve geri dönüş yolunu kaydet. Uygulama değişikliklerinde ilgili otomatik testleri, derlemeyi ve tarayıcı hatalarını kontrol et. Gerçek kullanıcı verisi yerine sentetik örnekler kullan. Görsel kontrollerde 320×568, 360×800, 390×844, 430×932, 768×1024, 1024×768, 1366×768, 1440×900 ve 1920×1080 boyutlarını kapsa.
+
 ## Yol haritası sonrası bağımsız görevler
 
 - [ ] **151** · [151 · Harici yedek kontrolü ve dal eşitleme](docs/harici-151.md) · Yerel ZIP özeti ve ayrı anahtarla paket doğrulaması geçti. Harici kopyaların yolları bekleniyor.

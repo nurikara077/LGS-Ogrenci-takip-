@@ -32,3 +32,7 @@ Beşinci düzeltmenin 11 özel işlevi, 22 görünümü ve dört çağrı deği�
 - 51 tablo ve 5.677 satırın özetleri, 48 politika, 2.780 etkin izin ve 11 sütun izni korundu. 111 yabancı anahtar sınandı. Yerel kurulumun [açık izin gösterimi farkı](izin-provasi-146.md) sürüyor. Sentetik işlemler geri alındı. 115 sonucu LIMITED olarak kaldı.
 
 **146 açık, 147 bekliyor.** [Hedef incelemesindeki](hedef-kontrol-146.md) oturum ve bildirim farkları nedeniyle kesim yedeği, gerçek yürütücü ve bu paketle yeni prova, bakım planı ve sürüme özel onay gerekli.
+
+## 29 Aralık 2026 · Sonraki kontrol
+
+[156 · Kurtarma hazırlığı](kurtarma-156.md) · Arşiv ve depo SQL dosyalarının özetleri yukarıdaki kayıtla eşleşti. SQL çalıştırılmadı.

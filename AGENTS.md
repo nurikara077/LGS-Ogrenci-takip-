@@ -9,7 +9,7 @@ Bu talimat [LGS-Ogrenci-takip-](https://github.com/nurikara077/LGS-Ogrenci-takip
 
 ## Güncel çalışma planı
 
-[40 görevlik yol haritası](TASKS.md#plan-112) durum ve öncelik için ana kayıttır. Kullanıcının güncel talimatı önceliklidir. [Proje durumu](PROJECT_STATUS.md) son doğrulanan noktayı, [bilinen sorunlar](KNOWN_ISSUES.md) açık kanıtları gösterir. Tarihli adım kayıtları geçmişi anlatır. Eski bir “sırada” ifadesi tek başına yeni görev veya izin oluşturmaz.
+[60 görevlik geri kazanım planı](TASKS.md#plan-152) durum ve öncelik için ana kayıttır. Kullanıcının güncel talimatı önceliklidir. [Proje durumu](PROJECT_STATUS.md) son doğrulanan noktayı, [bilinen sorunlar](KNOWN_ISSUES.md) açık kanıtları gösterir. Tarihli adım kayıtları geçmişi anlatır. Eski bir “sırada” ifadesi tek başına yeni görev veya izin oluşturmaz.
 
 ## Her yeni oturumda
 
@@ -29,6 +29,246 @@ Bu talimat [LGS-Ogrenci-takip-](https://github.com/nurikara077/LGS-Ogrenci-takip
 - Kişisel verileri, şifreleri, erişim anahtarlarını, çerezleri, ortam dosyalarını ve veritabanı dökümlerini GitHub'a, raporlara veya sohbet mesajlarına ekleme. Giriş gerekiyorsa kullanıcı bilgilerini kendisi girsin.
 - Ücret doğuracak veya kapsam dışı kalıcı bir işlemden önce onay al. Kapsam ve risk değişmedikçe aynı onayı tekrar isteme.
 - Gereksiz kredi tüketiminden kaçın. Geçerli test sonuçlarını kullan. Değişen işlevi, doğrudan etkilenen akışları ve ilgili yetki sınırlarını kontrol et. Yalnızca belge değiştiyse dosya, bağlantı ve Git farkı kontrolleri yeterlidir.
+
+## Adım kaydı · 1 Ocak 2027 · 210 · Staging aktarımı
+
+- [210 · Staging testleri](docs/staging-test-210.md) · Staging uygulama sürümü 2b03ceb. K3 kaydırma sorunu ve gerçek kullanıcı kabulü açık. 19 SQL dosyasını tekrar uygulama. 211 kapsam dışı.
+
+## Adım kaydı · 31 Aralık 2026 · 210
+
+- [210 · Staging kabul raporu](docs/staging-kabul-210.md) · 210 raporu tamamlandı. Yerel aday staging üzerinde doğrulanmadı. K1–K6 kullanıcı kararları bekliyor. 211 kapsam dışı, canlı yasağı sürüyor.
+
+## Adım kaydı · 31 Aralık 2026 · 209
+
+- [209 · Yalıtılmış karşılaştırma](docs/yalitilmis-kontrol-209.md) · 210 kabul raporunda 157 ve 209 sonuçlarını, 206–207 açıklarını ve LIMITED sınırını ayrı göster. 151 bağımsız ve açık.
+
+## Adım kaydı · 31 Aralık 2026 · 208
+
+- [208 · İşlevsel ve görsel regresyon](docs/regresyon-208.md) · 209’da 157 ölçümlerini temel al. Satır eşleşmesini bağımsız kullanıcı işlemi sayma. 206–207 bulguları açık.
+
+## Adım kaydı · 31 Aralık 2026 · 207
+
+- [207 · Görsel karşılaştırma ve gezinme](docs/gorsel-gezinme-207.md) · 208’de öğretmen mobil açılış kaymasını, 320 px kaydırma konumunu ve tarayıcı Geri davranışını açık bulgu olarak izle.
+
+## Adım kaydı · 31 Aralık 2026 · 206
+
+- [206 · Mobil kullanım kontrolü](docs/mobil-kontrol-206.md) · 207 karşılaştırmasında 320 px öğretmen özetini ve formdaki uzun sınıf seçimini izle.
+
+## Adım kaydı · 31 Aralık 2026 · 205
+
+- [205 · Görsel karşılaştırma](docs/gorsel-karsilastirma-205.md) · 155 PNG’lerini koru. 206’da mobil sayaçları, uzun adları ve dokunma alanlarını doğrula.
+
+## Adım kaydı · 31 Aralık 2026 · 204
+
+- [204 · Yönetici raporları ve kademe yetkileri](docs/yonetici-raporlari-204.md) · Kademe modunda kurum toplamlarını izinli dizin ve görev kimlikleriyle doğrula. Eski veri işlemlerini açma. Sırada 205 var.
+
+## Adım kaydı · 31 Aralık 2026 · 203
+
+- [203 · Güvenli parola sıfırlama](docs/parola-sifirlama-203.md) · Öğrenci profil kimliğini ve öğretmen hesap kimliğini güncel işlem izniyle doğrula. İstemciden parola gönderme. Ortak parola yöntemini açma. Sırada 204 var.
+
+## Adım kaydı · 31 Aralık 2026 · 202
+
+- [202 · Şube detayı ve geçişler](docs/sube-detayi-202.md) · Şube detayında kurum, kademe ve aktif sınıf kapsamını doğrula. Şube değişiminde eski isteği iptal et, form durumunu temizle. Bulunamayan şubeyi ilk kayıtla değiştirme. Sırada 203 var.
+
+## Adım kaydı · 31 Aralık 2026 · 201
+
+- [201 · Yönetim kısayolları ve geri dönüş](docs/yonetim-kisayollari-201.md) · Kaydedilmiş yönetim sekmelerini hesap rolüne göre doğrula. Kademe tercihini her ekranda güncel yetkiyle karşılaştır. Geri dönüşte kullanılan kısayola odaklan. Sırada 202 var.
+
+## Adım kaydı · 31 Aralık 2026 · 200
+
+- [200 · PDF ve Excel sınav aktarımı](docs/sinav-aktarimi-200.md) · PDF dosya özetini okuyucuya aktarmadan önce al. YKS Excel kaynağında EXCEL türünü koru. Önizleme, tekrar ve geri alma denemelerini bellek içinde çalıştır. Sırada 201 var.
+
+## Adım kaydı · 31 Aralık 2026 · 199
+
+- [199 · Sınav netleri ve belge puanları](docs/sinav-hesaplari-199.md) · Net, tablo ve karşılaştırma için ortak sınav doğrulamasını koru. Geçersiz belge puanı geçerli neti silmemeli. AYT’de girilmeyen bölümü boş soru sayma. Sırada 200 var.
+
+## Adım kaydı · 31 Aralık 2026 · 198
+
+- [198 · Sınav sıralamaları ve ortalamalar](docs/sinav-siralamalari-198.md) · Seçili denemede ortalama ve sıralama için aynı tekil geçerli katılımcıları kullan. Sıfır neti koru. Sınıf düzeyini şube adından çıkarsama. Öğretmen kapsamını kurum geneli olarak sunma.
+
+## Adım kaydı · 31 Aralık 2026 · 197
+
+- [197 · Net gelişimi ve ders grafikleri](docs/net-gelisimi-197.md) · Aynı öğrenci, sınav türü, ders kümesi ve soru sayılarıyla karşılaştır. Aynı tarihli sonuçların ortalamasını al. Farkları hesapladıktan sonra yuvarla.
+
+## Adım kaydı · 31 Aralık 2026 · 196
+
+- [196 · Sınav sonuçlarını eşleştirme](docs/sinav-eslestirme-196.md) · Sınavları yetkili kurum ve öğrenci kapsamında sonuç kimliğiyle karşılaştır. Eksik dersi sıfır sayma. 200 kayıt sınırında görünmeyen sonucu kayıp ilan etme.
+
+## Adım kaydı · 31 Aralık 2026 · 195
+
+- [195 · Toplu ödev işlemleri](docs/toplu-odev-islemleri-195.md) · Onayı geri alma ile reddi ayır. Başlanmış sınıf atamalarını topluca değiştirme. Ret notunu genel geçmiş yanıtına ekleme.
+
+## Adım kaydı · 31 Aralık 2026 · 194
+
+- [194 · Teslim ve kontrol günleri](docs/haftalik-hatirlatmalar-194.md) · Kontrol ve teslim aynı günse tek kart kullan. Hatırlatmaları çalışma, sayfa veya soru hedefine ekleme. Öğretmen ve öğrenci hafta sorgularını birlikte doğrula.
+
+## Adım kaydı · 31 Aralık 2026 · 193
+
+- [193 · Haftalık planda günlük hedefler](docs/haftalik-gunluk-hedef-193.md) · Soru ve süre hedefini başlangıç gününde bir kez say. Eski test hedefini gerçekleşen dakika olarak kullanma. Eksik süre, sıfır ve kayıtsız gün ayrımını koru.
+
+## Adım kaydı · 30 Aralık 2026 · 192
+
+- [192 · Ödev seçenekleri](docs/odev-secenekleri-192.md) · Paket parçaları aynı alıcılara gider. Test uygunluğunu alıcı değişiminde yeniden denetle. Tekil konu ödevinde öğrenci bazlı dağıtımı koru. Ortak uç sayfa çakışır.
+
+## Adım kaydı · 30 Aralık 2026 · 191
+
+- [191 · Ödev alıcıları](docs/odev-alicilari-191.md) · Bireysel kitaplı hedefte aktif özel öğretmen ilişkisini, sınıfta aktif ders ilişkisini doğrula. Seçimi güncel listeden düşen öğrenci varsa sessizce eksik gönderim yapma.
+
+## Adım kaydı · 30 Aralık 2026 · 190
+
+- [190 · Hızlı ödev seçimi](docs/hizli-odev-190.md) · Tür kısayollarını mevcut ödev formu üzerinden çalıştır. Branş ve alıcı denetimini atlama. Alternatif akıştan dönüşte yetkili seçenekleri yeniden yükle.
+
+## Adım kaydı · 30 Aralık 2026 · 189
+
+- [189 · Kaynak filtreleri](docs/kaynak-filtreleri-189.md) · Sınıf için kitap sınıf düzeyini kullan. Sayfa ilerlemesi bilinmeyen kitabı başlanmadı sayma. Hata sonrası aynı kapsamda seçimleri koru, öğrenci değişiminde sıfırla.
+
+## Adım kaydı · 30 Aralık 2026 · 188
+
+- [188 · Test sonuçları](docs/test-sonuclari-188.md) · Çözülen soru doğru ve yanlış toplamıdır. Tekrar teslimi test kimliğine göre tek say. Geri çekilen son teslim yerine eski sürümü kullanma. Bağımsız sonuçlara öğretmen onayı atama.
+
+## Adım kaydı · 30 Aralık 2026 · 187
+
+- [187 · Katalog ilerlemesi](docs/katalog-ilerlemesi-187.md) · Yalnızca kapsamdaki yayımlanmış testleri say. Aynı testin bağımsız ve ödeve bağlı sonuçlarını birleştir. Sayfa ödevlerini katalog verisine bağlama.
+
+## Adım kaydı · 30 Aralık 2026 · 186
+
+- [186 · Sayfa durumları](docs/sayfa-durumlari-186.md) · Ödev sayfası durumunu çalışma kaydından ayrı tut. Çakışma önceliği onay, ret, teslim, gecikme ve açık ödev sırasındadır. Her sayfayı yalnızca bir kez say.
+
+## Adım kaydı · 30 Aralık 2026 · 185
+
+- [185 · Sayfa matrisi](docs/sayfa-matrisi-185.md) · Kitabın ilk ve son sayfası dahildir. Öğrenci atamasını kitap sınırlarıyla değiştirme. Bir defada en çok 100 hücre göster.
+
+## Adım kaydı · 30 Aralık 2026 · 184
+
+- [184 · Kaynak bazlı ödev grafikleri](docs/kaynak-odev-grafikleri-184.md) · Ödevleri kitap kimliği ve yetkili öğretmen üzerinden say. Sayfa ilerlemesini ödev sayısından ayrı tut. Eksik sayıları sıfıra çevirme.
+
+## Adım kaydı · 30 Aralık 2026 · 183
+
+- [183 · Kitap kartları](docs/kitap-kartlari-183.md) · Öğretmen listesinde toplamı, öğrenci detayında yalnızca seçilen öğrencinin sayfalarını göster. Çakışan sayfaları iki kez sayma.
+
+## Adım kaydı · 30 Aralık 2026 · 182
+
+- [182 · İşlem geçmişi ve denetim izleri](docs/islem-gecmisi-182.md) · İşlem geçmişinde hem güncel görev erişimini hem işlem sahibini denetle. Ham günlük verisi ve notları aktarma. Geçmiş çalışmada öğrenci ve ders eşleşmesini koru. Sırada 183 var.
+
+## Adım kaydı · 30 Aralık 2026 · 181
+
+- [181 · Ders ve branş dağılımı](docs/ders-brans-181.md) · Dersleri kimlikle ayır. Aynı öğrencide aynı branşta bile başka öğretmenin ödevini veya çalışmasını toplama. Sırada 182 var.
+
+## Adım kaydı · 30 Aralık 2026 · 180
+
+- [180 · Günlük görevler ve çalışma kayıtları](docs/gunluk-kayitlar-180.md) · Günlük görevlerde haftalık plan kurallarını kullan. Çalışma kayıtlarını yalnızca görev kimliğiyle ilişkilendir. Serbest çalışmaları ayrı tut. Sırada 181 var.
+
+## Adım kaydı · 30 Aralık 2026 · 179
+
+- [179 · Görev tamamlama ve doğrulama](docs/gorev-dogrulama-179.md) · Tamamlanan görevler onaylı ve onay bekleyen teslimlerin toplamıdır. Ret ve teslim edilmemiş görevleri ayrı tut. Sırada 180 var.
+
+## Adım kaydı · 30 Aralık 2026 · 178
+
+- [178 · Çalışma süresi](docs/calisma-suresi-178.md) · Süre girilmemiş çalışmayı 0 dk olarak gösterme. Eksik sürede yüzde üretme. Öğretmen ve öğrenci haftalık sürelerinde pazartesiden bugüne kadar olan kayıtları kullan. Sırada 179 var.
+
+## Adım kaydı · 30 Aralık 2026 · 177
+
+- [177 · Haftalık soru hedefi](docs/haftalik-soru-177.md) · Haftalık soru hedefinde ödev tarihini, çözülen sayıda çalışma tarihini kullan. Öğretmenin rapor yetkisini koru. Sırada 178 var.
+
+## Adım kaydı · 30 Aralık 2026 · 176
+
+- [176 · Haftalık Programını Aç](docs/haftalik-plan-176.md) · Plan kısayolunda güncel kademe listesini doğrula. Seçilen öğrenci yoksa ilk öğrenciye geçme. Listeye dönüşte aramayı ve kaydırma konumunu koru. Sırada 177 var.
+
+## Adım kaydı · 30 Aralık 2026 · 175
+
+- [175 · Kaynak Ata](docs/kaynak-ata-175.md) · Kalıcı kitap atamasını yönetici onayında tut. Öğretmen kısayolunda güncel öğrenci, kademe ve alıcı eşleşmesini koru. Sırada 176 var.
+
+## Adım kaydı · 30 Aralık 2026 · 174
+
+- [174 · Öğrenci bilgileri](docs/ogrenci-bilgileri-174.md) · Öğrenci bilgilerini yalnızca doğrulanmış detay sorgusundan al. Listeye telefon ekleme. Öğrenci ve veli izinlerini birbirinden bağımsız tut. Sırada 175 var.
+
+## Adım kaydı · 30 Aralık 2026 · 173
+
+- [173 · Öğrenci detayı](docs/ogrenci-detayi-173.md) · Öğrenci detayını güncel kademe listesiyle doğrula. Liste ve detay kısayollarını koru. Sırada 174 var.
+
+## Adım kaydı · 30 Aralık 2026 · 172
+
+- [172 · Ödev durumları](docs/odev-durumlari-172.md) · Ortak durum kuralını ve yalnızca reddedilen ödeve ait açıklamayı koru. Sırada 173 var.
+
+## Adım kaydı · 30 Aralık 2026 · 171
+
+- [171 · Çalışma filtreleri](docs/calisma-filtreleri-171.md) · Çalışma filtreleri iki ekrana eklendi. Tek gün, iki sınır, uyumsuz kaynak, ters tarih, boş sonuç ve temizleme sınandı. Sırada 172 var.
+
+## Adım kaydı · 30 Aralık 2026 · 170
+
+- [170 · Ödev grafikleri](docs/odev-grafikleri-170.md) · Ödev grafikleri ve filtreler ortak satırlara bağlandı. Paket, boş liste, 501 kayıt ve doğrudan geçiş kontrol edildi. Sırada 171 var.
+
+## Adım kaydı · 29 Aralık 2026 · 169
+
+- [169 · Ders dağılımı](docs/ders-dagilimi-169.md) · Performansım ekranına ders bazında açılır dökümler eklendi. 86 test geçti. Soru ve dakika toplamları ile sonuç kapsamı doğrulandı. Sırada 170 var.
+
+## Adım kaydı · 29 Aralık 2026 · 168
+
+- [168 · Çalışma süresi](docs/sure-hedefi-168.md) · Süre hedefleri dört dönemde karşılaştırıldı. 83 test geçti. Hedefsiz ve eksik veride yüzde gizlendi. Sırada 169 var.
+
+## Adım kaydı · 29 Aralık 2026 · 167
+
+- [167 · Soru toplamları](docs/soru-toplamlari-167.md) · Dönemler tekil çalışma kayıtlarından hesaplandı. Yıl, ay, hafta, 1 Eylül ve artık gün sınırları doğrulandı. 78 test geçti. Sırada 168 var.
+
+## Adım kaydı · 29 Aralık 2026 · 166
+
+- [166 · Performansım ekranı](docs/performans-166.md) · Performansım bağımsız ekranı seçili öğrenci verilerine bağlandı. 73 test geçti. Profil geçişi ve bağlantılar doğrulandı. Sırada 167 var.
+
+## Adım kaydı · 29 Aralık 2026 · 165
+
+- [165 · Performansım](docs/performans-karti-165.md) · Performansım kartı ve Çalışmalarım özeti eklendi. 72 test geçti. Çalışmalarım ve Sınavlar erişimi doğrulandı. Sırada 166 var.
+
+## Adım kaydı · 29 Aralık 2026 · 164
+
+- [164 · Kaynaklarım](docs/kaynaklar-164.md) · Kaynaklarım kartı ve liste özeti eşleştirildi. 71 test geçti. 301 kitap ve 16 görünüm doğrulandı. Sırada 165 var.
+
+## Adım kaydı · 29 Aralık 2026 · 163
+
+- [163 · Haftalık Programım](docs/haftalik-program-163.md) · Kart ve plan aynı haftalık özetle çalışıyor. 65 test geçti. Çok günlük görev, kontrol günü, yıl geçişi ve 501 kayıt doğrulandı. Sırada 164 var.
+
+## Adım kaydı · 29 Aralık 2026 · 162
+
+- [162 · Öğrenci ilerleme kartları](docs/ilerleme-162.md) · İki dönem eski LGS kart stillerine taşındı. 64 test, TypeScript, derleme ve 16 görünüm geçti. Sırada 163 var.
+
+## Adım kaydı · 29 Aralık 2026 · 161
+
+- [161 · Geciken ödevler](docs/geciken-odevler-161.md) · Geciken ödev sayacı, uyarı ve filtre eklendi. 62 test ve iki kademede sekiz görünüm doğrulandı. Sırada 162 var.
+
+## Adım kaydı · 29 Aralık 2026 · 160
+
+- [160 · Tamamlanan görevler](docs/tamamlanan-gorevler-160.md) · Öğretmen onayı ve teslim ayrıldı. 501 kayıt, boş liste ve reddedilen teslim sınandı. 61 test geçti. Sırada 161 var.
+
+## Adım kaydı · 29 Aralık 2026 · 159
+
+- [159 · Bugünkü görevler](docs/bugunku-gorevler-159.md) · Günlük sayaç ve liste haftalık plandan üretildi. 5 tarih, 501 kayıt ve iki kademede 8 görünüm doğrulandı. 60 test, TypeScript ve derleme geçti. Sırada 160 var.
+
+## Adım kaydı · 29 Aralık 2026 · 158
+
+- [158 · Öğrenci ana sayfası](docs/ogrenci-kartlari-158.md) · Eski kart stilleri öğrenci portalına bağlandı. 18 görünüm, çift profil geçişi, menüler ve bildirimler doğrulandı. Yerel testler geçti. Sırada 159 var.
+
+## Adım kaydı · 29 Aralık 2026 · 157
+
+- [157 · Yerel başlangıç ölçümleri](docs/baslangic-157.md) · 1.945 Vitest, 24 farklı Playwright senaryosu, 46 kurtarma testi ve iki derleme geçti. 27 açılış ölçüldü. Canlı erişim yok. Sırada 158 var.
+
+## Adım kaydı · 29 Aralık 2026 · 156
+
+- [156 · Yerel yedek ve geri dönüş kontrolü](docs/kurtarma-156.md) · 150 doğrulama 0, bellek içi kurtarma LIMITED (2), 146 iki paket doğrulaması 0. Geri dönüş SQL özetleri eşleşti. 151 açık. Sırada 157 yerel başlangıç testleri var. Canlı erişim yok.
+
+## Adım kaydı · 29 Aralık 2026 · 155
+
+- [155 · Ekran referansları](docs/ekranlar-155.md) · 80 görünüm × 9 ölçü, PNG ve boyut kontrolleri geçti. 156 kurtarma kanıtları sırada. 151 bağımsız ve açık. Canlı erişim yok.
+
+## Adım kaydı · 29 Aralık 2026 · 154
+
+- [154 · LGS ve Tarhan360 eşleştirmesi](docs/eslestirme-154.md) · 28 sekme ve 12 ortak grup karşılaştırıldı. 553 tanım eşlendi. Yönetici özetinin üç görünümde de gizli olduğu yerel Chrome ile doğrulandı. Sırada 155 var. Aynı örnekleri ayrı sürüm stilleriyle kullan. Canlı erişim yok.
+
+## Adım kaydı · 29 Aralık 2026 · 153
+
+- [153 · Eski LGS envanteri](docs/envanter-153.md) · 28 sekme ve ortak görünümler kaynakla eşleştirildi. [Kontrol dizini](docs/kontroller-153.md) · 39 dosya, 553 tanım. Sırada 154 var. Güncel LGS ve kademe portalı için ayrı kanıt tut. Canlı erişim yok.
+
+## Adım kaydı · 29 Aralık 2026 · 152
+
+- [152 · Sürüm doğrulaması](docs/referans-152.md) · İki referans ve temiz başlangıç doğrulandı. Yerel ve uzak staging eşleşti. 153 ile envantere geçilecek. 151 açık. Canlı erişim yok. [Önceki plan](TASKS.md#plan-112) tarihsel kayıttır.
 
 ## Adım kaydı · 24 Aralık 2026 · 058 / PR #73
 

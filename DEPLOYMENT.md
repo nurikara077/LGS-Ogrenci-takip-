@@ -1,5 +1,245 @@
 # Tarhan360 – Test ve canlı yayın prosedürü
 
+## 1 Ocak 2027 · Görev 210 · Staging aktarımı
+
+[210 · Staging testleri](docs/staging-test-210.md) · 2b03ceb staging adresinde READY. 64 JS/CSS dosyası doğrulandı. Canlı işlem veya yayın onayı yok.
+
+## 31 Aralık 2026 · Görev 210
+
+[210 · Staging kabul raporu](docs/staging-kabul-210.md) · Staging dağıtım kimliği doğrulandı. Adayın kullanıcı kabulü bekliyor. Dağıtım yapılmadı ve yayın onayı yok.
+
+## 31 Aralık 2026 · Görev 209
+
+[209 · Yalıtılmış karşılaştırma](docs/yalitilmis-kontrol-209.md) · Yerel prova tamamlandı. 156 kurtarma sınırı sürüyor. Harici kopya doğrulaması, staging kabulü ve gerçek yayın bu kapsamda değil.
+
+## 31 Aralık 2026 · Görev 208
+
+[208 · İşlevsel ve görsel regresyon](docs/regresyon-208.md) · Yerel regresyon çalıştırıldı. Uygulama kodu değişmedi. Yayın yapılmadı.
+
+## 31 Aralık 2026 · Görev 207
+
+[207 · Görsel karşılaştırma ve gezinme](docs/gorsel-gezinme-207.md) · Yalıtılmış 204 derlemesi kullanıldı. Yayın yapılmadı.
+
+## 31 Aralık 2026 · Görev 206
+
+[206 · Mobil kullanım kontrolü](docs/mobil-kontrol-206.md) · Yerel Chromium ölçümü yapıldı. Uygulama değişikliği ve yayın yok.
+
+## 31 Aralık 2026 · Görev 205
+
+[205 · Görsel karşılaştırma](docs/gorsel-karsilastirma-205.md) · Yerel 204 derlemesi kullanıldı. Uygulama değişikliği ve yayın yok.
+
+## 31 Aralık 2026 · Görev 204
+
+[204 · Yönetici raporları ve kademe yetkileri](docs/yonetici-raporlari-204.md) · Ek ortam ayarı yok. Yerel kontroller sentetik verilerle yürütüldü. Yayın yapılmadı.
+
+## 31 Aralık 2026 · Görev 203
+
+[203 · Güvenli parola sıfırlama](docs/parola-sifirlama-203.md) · Yerel üretim derlemesi ve sentetik doğrulama tamamlandı. Yeni SQL veya ortam ayarı gerekmiyor. Yayın yapılmadı.
+
+## 31 Aralık 2026 · Görev 202
+
+[202 · Şube detayı ve geçişler](docs/sube-detayi-202.md) · Yeni ekran için 202 SQL işlevi gerekir. Onaylı dağıtımda önce SQL işlevinin ve servis rolü erişiminin hedef ortamda doğrulanması gerekir. Bu adımda uzak ortama işlem yapılmadı.
+
+## 31 Aralık 2026 · Görev 201
+
+[201 · Yönetim kısayolları ve geri dönüş](docs/yonetim-kisayollari-201.md) · Yeni SQL ve ortam ayarı gerekmiyor. Yerel üretim derlemesi yapıldı. Yayın yapılmadı.
+
+## 31 Aralık 2026 · Görev 200
+
+[200 · PDF ve Excel sınav aktarımı](docs/sinav-aktarimi-200.md) · Yalıtılmış kopyada 209 test, TypeScript ve üretim derlemesi geçti. Dosya yükleme servisine veya uzak veritabanına bağlanılmadı. Yayın yapılmadı.
+
+## 31 Aralık 2026 · Görev 199
+
+[199 · Sınav netleri ve belge puanları](docs/sinav-hesaplari-199.md) · Yerel Vite üretim derlemesi ve sentetik testler tamamlandı. Yeni SQL veya ortam ayarı gerekmiyor. Yayın yapılmadı.
+
+## 31 Aralık 2026 · Görev 198
+
+[198 · Sınav sıralamaları ve ortalamalar](docs/sinav-siralamalari-198.md) · 198 için mevcut school_exam_analytics fonksiyonunun sürümü ve admin_school_students grade_level alanı kontrol edilmeli. SQL yerelde hazırlandı. Dağıtım yapılmadı.
+
+## 31 Aralık 2026 · Görev 197
+
+[197 · Net gelişimi ve ders grafikleri](docs/net-gelisimi-197.md) · Yalnızca yerel üretim derlemesi ve sentetik tarayıcı testi yapıldı. Yeni SQL veya ortam ayarı gerekmiyor. Yayın yapılmadı.
+
+## 31 Aralık 2026 · Görev 196
+
+[196 · Sınav sonuçlarını eşleştirme](docs/sinav-eslestirme-196.md) · Çevrimdışı karşılaştırma yardımcısı için yeni SQL veya ortam değişkeni gerekmiyor. Yayın ve veri aktarımı yapılmadı.
+
+## 31 Aralık 2026 · Görev 195
+
+[195 · Toplu ödev işlemleri](docs/toplu-odev-islemleri-195.md) · Dağıtım yapılmadı. 195 SQL dosyası için hedef işlev sürümlerini, özel arşivin saklama süresini ve erişim yetkilerini dağıtımdan önce kontrol et. Geri dönüşte arşivi silme.
+
+## 31 Aralık 2026 · Görev 194
+
+[194 · Teslim ve kontrol günleri](docs/haftalik-hatirlatmalar-194.md) · Yayın yapılmadı. Üç işlevin tanımları doğrulanmalı. Beklenmeyen sorguda SQL güncellemesi durur. Geri dönüşte önceki üç işlev tanımını ve arayüzü birlikte geri yükle.
+
+## 31 Aralık 2026 · Görev 193
+
+[193 · Haftalık planda günlük hedefler](docs/haftalik-gunluk-hedef-193.md) · Yayın yapılmadı. Mevcut haftalık görev ve çalışma kapsamı işlevlerini doğrula. Geri dönüşte genel haftalık işlevi teacher_weekly_preview çağrısına döndür.
+
+## 30 Aralık 2026 · Görev 192
+
+[192 · Ödev seçenekleri](docs/odev-secenekleri-192.md) · Yayın yapılmadı. SQL veya ayar değişikliği gerekmez. Geri dönüşte paket formu ve teacherSchoolAssignment yardımcıları birlikte önceki sürüme alınabilir.
+
+## 30 Aralık 2026 · Görev 191
+
+[191 · Ödev alıcıları](docs/odev-alicilari-191.md) · Yayın yapılmadı. Alıcı işlevinin mevcut tanımı ve bağımlı yazma işlevleri karşılaştırılmalı. Geri dönüşte önceki doğrulanmış tanım ve arayüz birlikte kullanılmalı.
+
+## 30 Aralık 2026 · Görev 190
+
+[190 · Hızlı ödev seçimi](docs/hizli-odev-190.md) · Yayın yapılmadı. SQL veya yeni ayar gerekmiyor. Geri dönüşte TeacherSchoolAssignmentForm ve TeacherSchoolHomeworkPreview bileşenlerini birlikte önceki sürüme döndür.
+
+## 30 Aralık 2026 · Görev 189
+
+[189 · Kaynak filtreleri](docs/kaynak-filtreleri-189.md) · Yayın yapılmadı. Yeni SQL veya ayar gerekmez. Geri dönüşte 188 öğretmen kaynak bileşeni ve filtre yardımcılarını önceki sürüme döndür.
+
+## 30 Aralık 2026 · Görev 188
+
+[188 · Test sonuçları](docs/test-sonuclari-188.md) · Yayın yapılmadı. 183–187 bağımlılıkları doğrulanmalı. Geri dönüşte 187 özel işlev gövdesini CREATE OR REPLACE ile geri yükle.
+
+## 30 Aralık 2026 · Görev 187
+
+[187 · Katalog ilerlemesi](docs/katalog-ilerlemesi-187.md) · Yayın yapılmadı. 183–186 ve katalog bağımlılıkları doğrulanmalı. Geri dönüşte genel kart işlevini teacher_book_homework çağrısına döndür.
+
+## 30 Aralık 2026 · Görev 186
+
+[186 · Sayfa durumları](docs/sayfa-durumlari-186.md) · Yayın yapılmadı. 183–185 bağımlılıkları doğrulanmalı. Geri dönüşte 184 özel işlev gövdesini geri yükle ve 185 kitap sınırlarını koru.
+
+## 30 Aralık 2026 · Görev 185
+
+[185 · Sayfa matrisi](docs/sayfa-matrisi-185.md) · Yayın yapılmadı. 183 ve 184 sonrasında 185 işlev güncellemesi doğrulanmalı. Geri dönüşte 183 özel işlev gövdesini geri yükle, 184 genel işlevini koru.
+
+## 30 Aralık 2026 · Görev 184
+
+[184 · Kaynak bazlı ödev grafikleri](docs/kaynak-odev-grafikleri-184.md) · Yayın yapılmadı. Gelecekte 183 kartları ve portal_visible_homework bağımlılığı doğrulanmalı. Geri dönüşte önce 183 genel işlev gövdesini geri yükle.
+
+## 30 Aralık 2026 · Görev 183
+
+[183 · Kitap kartları](docs/kitap-kartlari-183.md) · Yayın yapılmadı. İleride önce kaynak ve öğrenci yetki işlevlerini, sonra kart SQL dosyasını ve API uyumunu denetle.
+
+## 30 Aralık 2026 · Görev 182
+
+[182 · İşlem geçmişi ve denetim izleri](docs/islem-gecmisi-182.md) · 20261230223000_teacher_task_history.sql mevcut öğretmen raporu ve ödev kapsamına bağlıdır. Geri dönüş sırası görev raporunda. Yayın ve hedef veritabanı işlemi yapılmadı.
+
+## 30 Aralık 2026 · Görev 181
+
+[181 · Ders ve branş dağılımı](docs/ders-brans-181.md) · 20261230220000_teacher_subject_distribution.sql öğretmen raporu ve ödev kapsamı işlevlerine bağlıdır. Geri dönüş sırası görev raporunda. Yayın ve hedef veritabanı işlemi yapılmadı.
+
+## 30 Aralık 2026 · Görev 180
+
+[180 · Günlük görevler ve çalışma kayıtları](docs/gunluk-kayitlar-180.md) · 20261230140000_teacher_day_study.sql öğretmen öğrenme raporu işlevlerine bağlıdır. Hedef veritabanına uygulanmadı. Yayın yapılmadı.
+
+## 30 Aralık 2026 · Görev 179
+
+[179 · Görev tamamlama ve doğrulama](docs/gorev-dogrulama-179.md) · 20261230130000_teacher_completion_counts.sql 178 süre güncellemesinin ardından uygulanmak üzere hazırlandı. Gerçek veritabanına uygulanmadı. Yayın yapılmadı.
+
+## 30 Aralık 2026 · Görev 178
+
+[178 · Çalışma süresi](docs/calisma-suresi-178.md) · 20261230124500_duration_presence.sql, 172 değişikliğinden ve teacher_portal_learning işlevlerinden sonra uygulanmak üzere hazırlandı. Hedef veritabanına uygulanmadı. Yayın yok.
+
+## 30 Aralık 2026 · Görev 177
+
+[177 · Haftalık soru hedefi](docs/haftalik-soru-177.md) · Yalnızca yerel derleme ve sentetik API kontrolleri yapıldı. Canlı erişim veya yayın yok.
+
+## 30 Aralık 2026 · Görev 176
+
+[176 · Haftalık Programını Aç](docs/haftalik-plan-176.md) · Yalnızca yerel derleme ve sentetik API kontrolleri yapıldı. Canlı erişim veya yayın yok.
+
+## 30 Aralık 2026 · Görev 175
+
+[175 · Kaynak Ata](docs/kaynak-ata-175.md) · Yerel kopyada sentetik API ile sınandı. Kayıt istekleri tarayıcı testinde yakalandı. Gerçek kayıt ve yayın yapılmadı.
+
+## 30 Aralık 2026 · Görev 174
+
+[174 · Öğrenci bilgileri](docs/ogrenci-bilgileri-174.md) · 20261230113000_teacher_student_detail.sql henüz uygulanmadı. RPC bulunmazsa temel öğrenci görünümü kullanılır. Hiçbir iletişim izni otomatik verilmez.
+
+## 30 Aralık 2026 · Görev 173
+
+[173 · Öğrenci detayı](docs/ogrenci-detayi-173.md) · Yerel derleme ve sentetik tarayıcı kontrolleri yapıldı. Canlı erişim veya yayın yok.
+
+## 30 Aralık 2026 · Görev 172
+
+[172 · Ödev durumları](docs/odev-durumlari-172.md) · Ret açıklamasının iki sorgudan iletilmesi için 20261230094500_student_rejection_reason.sql bekliyor. Yayın veya canlı erişim yapılmadı.
+
+## 30 Aralık 2026 · Görev 171
+
+[171 · Çalışma filtreleri](docs/calisma-filtreleri-171.md) · Yerel derleme ve sentetik oturum kontrolleri yapıldı. Canlı erişim veya yayın yok.
+
+## 30 Aralık 2026 · Görev 170
+
+[170 · Ödev grafikleri](docs/odev-grafikleri-170.md) · Yerel ön yüz derlemesi ve sentetik oturumlarla kontrol edildi. Canlı erişim veya yayın yok.
+
+## 29 Aralık 2026 · Görev 169
+
+[169 · Ders dağılımı](docs/ders-dagilimi-169.md) · Yerel Vite derlemesi ve sentetik tarayıcı kontrolleri yapıldı. Canlı erişim ve yayın yok.
+
+## 29 Aralık 2026 · Görev 168
+
+[168 · Çalışma süresi](docs/sure-hedefi-168.md) · Yerel derleme ve sentetik tarayıcı kontrolleri yapıldı. Canlı erişim ve yayın yok.
+
+## 29 Aralık 2026 · Görev 167
+
+[167 · Soru toplamları](docs/soru-toplamlari-167.md) · Yerel derleme ve sentetik tarayıcı kontrolleri yapıldı. Canlı erişim ve yayın yok.
+
+## 29 Aralık 2026 · Görev 166
+
+[166 · Performansım ekranı](docs/performans-166.md) · Yalnızca yerel derleme ve sentetik oturumlarla doğrulandı. Yayın ve canlı erişim yok.
+
+## 29 Aralık 2026 · Görev 165
+
+[165 · Performansım](docs/performans-karti-165.md) · Yerel ön yüz derlemesi ve sentetik kontroller yapıldı. Yayın ve canlı erişim yok.
+
+## 29 Aralık 2026 · Görev 164
+
+[164 · Kaynaklarım](docs/kaynaklar-164.md) · Yerel ön yüz derlemesi ve sentetik tarayıcı kontrolleri yapıldı. Canlı erişim ve yayın yok.
+
+## 29 Aralık 2026 · Görev 163
+
+[163 · Haftalık Programım](docs/haftalik-program-163.md) · Yerel ön yüz derlemesi ve sentetik tarayıcı kontrolleri yapıldı. Canlı erişim ve yayın yok.
+
+## 29 Aralık 2026 · Görev 162
+
+[162 · Öğrenci ilerleme kartları](docs/ilerleme-162.md) · Yerel ön yüz derlemesi ve sentetik tarayıcı kontrolleri geçti. Canlı erişim ve yayın yok.
+
+## 29 Aralık 2026 · Görev 161
+
+[161 · Geciken ödevler](docs/geciken-odevler-161.md) · Yerel derleme ve sentetik tarayıcı kontrolleri yapıldı. Canlı erişim ve yayın yok.
+
+## 29 Aralık 2026 · Görev 160
+
+[160 · Tamamlanan görevler](docs/tamamlanan-gorevler-160.md) · Yalnız yerel test ve derleme yapıldı. Yayın veya canlı erişim yok.
+
+## 29 Aralık 2026 · Görev 159
+
+[159 · Bugünkü görevler](docs/bugunku-gorevler-159.md) · Yerel Vite derlemesi ve TypeScript geçti. Yayın ve canlı erişim yok.
+
+## 29 Aralık 2026 · Görev 158
+
+[158 · Öğrenci ana sayfası](docs/ogrenci-kartlari-158.md) · Yerel ön yüz derlemesi geçti. Uzak staging 4b7f2bc. 158 yayımlanmadı. Canlı erişim yok.
+
+## 29 Aralık 2026 · Görev 157
+
+[157 · Yerel başlangıç ölçümleri](docs/baslangic-157.md) · 4b7f2bc iki sağlayıcı ayarıyla yerelde derlendi. Testler sentetik verilerle geçti. Yayın yapılmadı.
+
+## 29 Aralık 2026 · Görev 156
+
+[156 · Yerel yedek ve geri dönüş kontrolü](docs/kurtarma-156.md) · Yerel ve uzak staging 4b7f2bc. 146 geri dönüş paketinin özeti doğrulandı, SQL uygulanmadı. Güncel hedef uyumluluğu ve kesim yedeği ayrıca doğrulanmalı. Canlı erişim ve yayın izni yok.
+
+## 29 Aralık 2026 · Görev 155
+
+[155 · Ekran referansları](docs/ekranlar-155.md) · Uzak staging 4b7f2bc olarak doğrulandı. Tarayıcı oturumları yerel yürütüldü. Test ve canlı siteye erişilmedi. Gönderim veya dağıtım yapılmadı.
+
+## 29 Aralık 2026 · Görev 154
+
+[154 · LGS ve Tarhan360 eşleştirmesi](docs/eslestirme-154.md) · Uzak staging kimliği 4b7f2bc ile eşleşti. Yönetici kontrolleri yerel Chrome ve sentetik oturumlarla yapıldı. Test ve canlı siteye erişim, gönderim veya dağıtım yapılmadı.
+
+## 29 Aralık 2026 · Görev 153
+
+[153 · Eski LGS envanteri](docs/envanter-153.md) · Yerel ve uzak staging 4b7f2bc olarak doğrulandı. Dağıtım ve site kontrolü yapılmadı. Canlı erişim yasak.
+
+## 29 Aralık 2026 · Görev 152
+
+[152 · Sürüm doğrulaması](docs/referans-152.md) kapsamında dağıtım yapılmadı. Geçerli talimat canlı sisteme erişimi yasaklıyor. 211 yayın izni değildir. Önceki onaylar bu plan için geçerli değildir.
+
 ## 29 Aralık 2026 · Görev 151
 
 [151 · Harici yedek kontrolü ve dal eşitleme](docs/harici-151.md) · main f99af06 ile staging a9bfd33 arasındaki sekiz dosya Markdown belgesidir. Eşitleme kapsamı yalnızca belgelerdir.

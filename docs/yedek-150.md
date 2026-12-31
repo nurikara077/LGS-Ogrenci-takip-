@@ -29,3 +29,7 @@ Kaynakta 1.245 açık izin kaydı alındı. Yalıtılmış kopyada 16 işlev ça
 Paket doğrulayıcısı 0, bellek içi kurtarma 2 (LIMITED) döndürdü. [115 kabulü](sinirli-kurtarma-115.md) kapsamında [146 son arşiviyle](son-yedek-146.md) karşılaştırılan on belirsiz aktarımın kurum, kademe ve işlem kimliği kümesi aynı. 14 aktarım, 230 aktarım satırı, 230 öğrenci sonucu ve Storage nesne tablosu birebir eşleşti. Bir PDF bağlantısı ve üç Excel işareti mevcut. On aktarım için tür tahmini yapılmadı. Ek bir dosya bulunduğu veya kaybolduğu sonucu çıkarılamaz.
 
 Paket yönergesindeki doğrulama komutları yalnız bu tarihsel kapsam için kullanılmalı. ZIP ve ayrı anahtar aynı bilgisayarda farklı erişim kısıtlı klasörlerde bulunuyor. Harici kopya ve ikinci fiziksel bilgisayar doğrulaması yapılmadı. Yeni arşiv ve anahtar ayrı güvenli ortamlarda saklanmalı. 150 yeni bir yayın onayı değildir.
+
+## 29 Aralık 2026 · Sonraki kontrol
+
+[156 · Kurtarma hazırlığı](kurtarma-156.md) · Yerel paket tekrar doğrulandı. Bellek içi prova beklenen LIMITED (2) ile aynı sonuçları verdi.

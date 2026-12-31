@@ -1,5 +1,233 @@
 # Tarhan360 – Veritabanı değişiklikleri
 
+## 1 Ocak 2027 · Görev 210 · Staging aktarımı
+
+[210 · Staging testleri](docs/staging-test-210.md) · Yalnız lgs-takip-staging üzerinde 19 SQL dosyası tek işlemle uygulandı. Beş tablo sayısı korundu. Supabase geçiş geçmişi ayrıca yazılmadı. Yeniden çalıştırmadan önce uzlaştırın.
+
+## 31 Aralık 2026 · Görev 210
+
+[210 · Staging kabul raporu](docs/staging-kabul-210.md) · Kabul raporu hazırlığı sırasında veri veya şema değişmedi. Gerçek test veritabanı izinleri yeniden sınanmadı.
+
+## 31 Aralık 2026 · Görev 209
+
+[209 · Yalıtılmış karşılaştırma](docs/yalitilmis-kontrol-209.md) · Geçici PGlite ile 46 sentetik kurtarma testi geçti. Eksik kanıtta 706 satır kontrolü LIMITED sonucunu değiştirmedi. Kalıcı şema ve kayıtlar değişmedi.
+
+## 31 Aralık 2026 · Görev 208
+
+[208 · İşlevsel ve görsel regresyon](docs/regresyon-208.md) · Yerel sentetik rol ve kademe yanıtları kullanıldı. Şema ve gerçek kayıtlar değişmedi.
+
+## 31 Aralık 2026 · Görev 207
+
+[207 · Görsel karşılaştırma ve gezinme](docs/gorsel-gezinme-207.md) · Yerel sentetik oturumlarla ölçüm yapıldı. Veri ve şema değişmedi.
+
+## 31 Aralık 2026 · Görev 206
+
+[206 · Mobil kullanım kontrolü](docs/mobil-kontrol-206.md) · Form yerel olarak dolduruldu. Kayıt gönderilmedi. Şema değişmedi.
+
+## 31 Aralık 2026 · Görev 205
+
+[205 · Görsel karşılaştırma](docs/gorsel-karsilastirma-205.md) · Görsel inceleme yapıldı. Şema ve veri değişmedi.
+
+## 31 Aralık 2026 · Görev 204
+
+[204 · Yönetici raporları ve kademe yetkileri](docs/yonetici-raporlari-204.md) · Mevcut kademe dizinleri ve görev kimlikleri kullanıldı. SQL ve şema değişmedi.
+
+## 31 Aralık 2026 · Görev 203
+
+[203 · Güvenli parola sıfırlama](docs/parola-sifirlama-203.md) · Mevcut hesap işlemleri kullanıldı. SQL, şema ve gerçek hesap değişikliği yok.
+
+## 31 Aralık 2026 · Görev 202
+
+[202 · Şube detayı ve geçişler](docs/sube-detayi-202.md) · 20261231140000_admin_class_detail.sql salt okunur education_admin_school_class_detail işlevini ekler. Mevcut yönetici kapsamını kullanır. Yalnızca bellek içi PGlite üzerinde sınandı.
+
+## 31 Aralık 2026 · Görev 201
+
+[201 · Yönetim kısayolları ve geri dönüş](docs/yonetim-kisayollari-201.md) · 201 için veritabanı değişikliği yok. Yönetici ekranları yerel sentetik yanıtlarla sınandı.
+
+## 31 Aralık 2026 · Görev 200
+
+[200 · PDF ve Excel sınav aktarımı](docs/sinav-aktarimi-200.md) · Mevcut YKS kayıt işlevi, mükerrer aktarım tetikleyicisi ve 107. görevin YKS kaynak alanları bellek içi PGlite üzerinde sınandı. Yeni SQL veya kalıcı veri değişikliği yok.
+
+## 31 Aralık 2026 · Görev 199
+
+[199 · Sınav netleri ve belge puanları](docs/sinav-hesaplari-199.md) · Sınav sonuçları mevcut alanlardan hesaplanır. Veritabanı, şema veya kayıt değişikliği yapılmadı.
+
+## 31 Aralık 2026 · Görev 198
+
+[198 · Sınav sıralamaları ve ortalamalar](docs/sinav-siralamalari-198.md) · 20261231130000_exam_grade_scope.sql mevcut yetkili sınıf listesine gradeLevel ekler. Yalnızca bellek içi PostgreSQL üzerinde sınandı.
+
+## 31 Aralık 2026 · Görev 197
+
+[197 · Net gelişimi ve ders grafikleri](docs/net-gelisimi-197.md) · Ortak sınav grafiği mevcut sonuçlar üzerinden hesaplanır. Şema, sorgu veya kayıt değişmedi.
+
+## 31 Aralık 2026 · Görev 196
+
+[196 · Sınav sonuçlarını eşleştirme](docs/sinav-eslestirme-196.md) · Şema ve veri değişikliği yok. Öğretmen sınav önizleme sorgusu PGlite üzerinde sentetik kayıtlarla sınandı.
+
+## 31 Aralık 2026 · Görev 195
+
+[195 · Toplu ödev işlemleri](docs/toplu-odev-islemleri-195.md) · 20261231110000_class_decision_locks.sql iki eski sınıf işleminin kilidini güçlendirir ve değişen ret kararlarını education_private.task_rejection_archive içinde saklar. Yalnızca bellek içi test yapıldı.
+
+## 31 Aralık 2026 · Görev 194
+
+[194 · Teslim ve kontrol günleri](docs/haftalik-hatirlatmalar-194.md) · 20261231102000_week_delivery_days.sql üç haftalık okuma işlevinin tarih koşulunu genişletir. Tablolar değişmedi. Yalnızca bellek içi testte uygulandı.
+
+## 31 Aralık 2026 · Görev 193
+
+[193 · Haftalık planda günlük hedefler](docs/haftalik-gunluk-hedef-193.md) · 20261231095000_teacher_week_actuals.sql yetkili haftalık ilk yanıta yedi günlük çalışma toplamları ekler. Sadece bellek içi testte çalıştırıldı.
+
+## 30 Aralık 2026 · Görev 191
+
+[191 · Ödev alıcıları](docs/odev-alicilari-191.md) · 20261230235950_teacher_assignment_recipients.sql ortak alıcı işlevini günceller. Tablo ve izin değişikliği yoktur. Yalnızca bellek içi PGlite ile denendi.
+
+## 30 Aralık 2026 · Görev 188
+
+[188 · Test sonuçları](docs/test-sonuclari-188.md) · 20261230235930_teacher_test_results.sql kişisel katalog özetini her test için tek geçerli sonuçla üretir. Tablo ve yazma akışı değişmedi. Yalnızca bellek içi testte çalıştırıldı.
+
+## 30 Aralık 2026 · Görev 187
+
+[187 · Katalog ilerlemesi](docs/katalog-ilerlemesi-187.md) · 20261230235900_teacher_catalogue_progress.sql yetkili kişisel kartlara konu bazında test sayıları ekler. Yalnızca bellek içi testte çalıştırıldı.
+
+## 30 Aralık 2026 · Görev 186
+
+[186 · Sayfa durumları](docs/sayfa-durumlari-186.md) · 20261230235500_teacher_page_states.sql kişisel kartlara çakışmasız pageStates aralıkları ekler. Tablo ve izinler değişmedi. Sadece bellek içi testte uygulandı.
+
+## 30 Aralık 2026 · Görev 185
+
+[185 · Sayfa matrisi](docs/sayfa-matrisi-185.md) · 20261230234500_teacher_book_bounds.sql kart yanıtına bookStartPage ve bookEndPage ekler. Atama sınırları, tablolar ve izinler değişmedi. Sadece bellek içi testte uygulandı.
+
+## 30 Aralık 2026 · Görev 184
+
+[184 · Kaynak bazlı ödev grafikleri](docs/kaynak-odev-grafikleri-184.md) · 20261230233000_teacher_book_homework.sql, 183 kartlarına yalnızca öğrenci detayında ödev sayılarını ekler. Tablo değişmedi. Bellek içi test dışında uygulanmadı.
+
+## 30 Aralık 2026 · Görev 183
+
+[183 · Kitap kartları](docs/kitap-kartlari-183.md) · 20261230230000_teacher_book_cards.sql yetki kapsamındaki sayfaları birleştirir. Yalnızca bellek içi testte çalıştırıldı.
+
+## 30 Aralık 2026 · Görev 182
+
+[182 · İşlem geçmişi ve denetim izleri](docs/islem-gecmisi-182.md) · 20261230223000_teacher_task_history.sql mevcut yetkili görevler ile denetim kayıtlarını eşleştirir. Salt okunur işlevler geçici PGlite ortamında sınandı.
+
+## 30 Aralık 2026 · Görev 181
+
+[181 · Ders ve branş dağılımı](docs/ders-brans-181.md) · 20261230220000_teacher_subject_distribution.sql mevcut ders ve öğrenci yetkilerine bağlı salt okunur haftalık toplamlara hizmet eder. Geçici PGlite ortamında sınandı.
+
+## 30 Aralık 2026 · Görev 180
+
+[180 · Günlük görevler ve çalışma kayıtları](docs/gunluk-kayitlar-180.md) · 20261230140000_teacher_day_study.sql yetkili tek öğrenci ve gün için salt okunur çalışma sorgusu ekler. Mevcut öğretmen raporu ve görev görünürlüğü kullanılır. Geçici PGlite ortamında sınandı.
+
+## 30 Aralık 2026 · Görev 179
+
+[179 · Görev tamamlama ve doğrulama](docs/gorev-dogrulama-179.md) · 20261230130000_teacher_completion_counts.sql öğretmenin tek öğrenci için haftalık raporuna completionToDate alanını ekler. Mevcut toplamlar ve süre alanları korunur. Yalnızca geçici PGlite ortamında denendi.
+
+## 30 Aralık 2026 · Görev 178
+
+[178 · Çalışma süresi](docs/calisma-suresi-178.md) · 20261230124500_duration_presence.sql öğrenci özetini ve öğretmen raporunu günceller. Eksik süre işaretleri, eksik kayıt sayısı ve bugüne kadar haftalık süreler eklenir. Yalnızca geçici PGlite ortamında sınandı.
+
+## 30 Aralık 2026 · Görev 177
+
+[177 · Haftalık soru hedefi](docs/haftalik-soru-177.md) · Mevcut öğrenci özeti ve öğretmenin tek öğrencilik WEEKLY raporu kullanıldı. Yazma, yeni SQL veya şema değişikliği yok.
+
+## 30 Aralık 2026 · Görev 176
+
+[176 · Haftalık Programını Aç](docs/haftalik-plan-176.md) · Mevcut öğretmen öğrenci listesi ve teacher-school-weekly-preview sorguları kullanıldı. Yazma, yeni SQL veya şema değişikliği yok.
+
+## 30 Aralık 2026 · Görev 175
+
+[175 · Kaynak Ata](docs/kaynak-ata-175.md) · Mevcut yönetici ASSIGN_RESOURCE ve öğretmen kaynaklı ödev işlemleri kullanıldı. Yeni SQL, yetki veya şema değişikliği yok.
+
+## 30 Aralık 2026 · Görev 174
+
+[174 · Öğrenci bilgileri](docs/ogrenci-bilgileri-174.md) · 20261230113000_teacher_student_detail.sql özel izin tablosu ve yalnızca hizmet rolünün çağırabildiği detay sorgusunu ekler. Mevcut atama ve kademe denetimi korunur.
+
+## 30 Aralık 2026 · Görev 173
+
+[173 · Öğrenci detayı](docs/ogrenci-detayi-173.md) · Mevcut teacher-school-portal-preview sorgusu yeniden kullanıldı. Şema veya veri değişmedi.
+
+## 30 Aralık 2026 · Görev 172
+
+[172 · Ödev durumları](docs/odev-durumlari-172.md) · 20261230094500_student_rejection_reason.sql öğrenci özeti ve haftalık plan işlevlerine rejectionReason alanını ekler. Yalnızca geçici PGlite ortamında sınandı.
+
+## 30 Aralık 2026 · Görev 171
+
+[171 · Çalışma filtreleri](docs/calisma-filtreleri-171.md) · Seçili öğrenciye ait mevcut çalışma kayıtları tarayıcıda süzülür. Yeni sorgu, şema veya kayıt değişikliği yok.
+
+## 30 Aralık 2026 · Görev 170
+
+[170 · Ödev grafikleri](docs/odev-grafikleri-170.md) · Mevcut öğrenci ödev ve paket verileri kullanıldı. Sorgu, şema ve kayıt değişmedi.
+
+## 29 Aralık 2026 · Görev 169
+
+[169 · Ders dağılımı](docs/ders-dagilimi-169.md) · Mevcut öğrenci çalışma geçmişi ve sonuç metinleri kullanıldı. Yeni sorgu, şema veya kayıt değişikliği yok.
+
+## 29 Aralık 2026 · Görev 168
+
+[168 · Çalışma süresi](docs/sure-hedefi-168.md) · Mevcut ödev hedefleri ve çalışma dakikaları kullanıldı. Yeni sorgu, şema veya kayıt değişikliği yok.
+
+## 29 Aralık 2026 · Görev 167
+
+[167 · Soru toplamları](docs/soru-toplamlari-167.md) · Mevcut çalışma kayıtları ve okul tarihinden hesaplandı. Ek sorgu, şema veya veri değişikliği yok.
+
+## 29 Aralık 2026 · Görev 166
+
+[166 · Performansım ekranı](docs/performans-166.md) · Mevcut öğrenci profili, ödev, çalışma ve sınav verileri kullanıldı. Yeni sorgu, şema veya kayıt değişikliği yok.
+
+## 29 Aralık 2026 · Görev 165
+
+[165 · Performansım](docs/performans-karti-165.md) · Mevcut öğrenci özetindeki okul tarihi, görev onayları ve çalışma kayıtları kullanıldı. Yeni sorgu, şema veya kayıt değişikliği yok.
+
+## 29 Aralık 2026 · Görev 164
+
+[164 · Kaynaklarım](docs/kaynaklar-164.md) · Mevcut öğrenci özeti ve kitap arama uçları kullanıldı. 300 kitap üzerinde eksik sayfalar okunur. Yeni SQL, şema veya kayıt değişikliği yok.
+
+## 29 Aralık 2026 · Görev 163
+
+[163 · Haftalık Programım](docs/haftalik-program-163.md) · Haftalık planın mevcut verileri kullanıldı. Ek sorgu, şema veya kayıt değişikliği yok.
+
+## 29 Aralık 2026 · Görev 162
+
+[162 · Öğrenci ilerleme kartları](docs/ilerleme-162.md) · Mevcut haftalık ve genel özet kullanıldı. Sorgu, şema, veri ve onay kuralları değişmedi.
+
+## 29 Aralık 2026 · Görev 161
+
+[161 · Geciken ödevler](docs/geciken-odevler-161.md) · Mevcut okul tarihi, öğrenci ödevleri ve genel ilerleme özeti kullanıldı. Yeni sorgu, şema veya kayıt değişikliği yok.
+
+## 29 Aralık 2026 · Görev 160
+
+[160 · Tamamlanan görevler](docs/tamamlanan-gorevler-160.md) · Mevcut genel ilerleme özeti kullanıldı. Şema, sorgu, izin ve kayıt değişikliği yok.
+
+## 29 Aralık 2026 · Görev 159
+
+[159 · Bugünkü görevler](docs/bugunku-gorevler-159.md) · Mevcut öğrenci haftası sorgusu kullanıldı. Şema, izin ve yazma işlemleri değişmedi. Yalnız sentetik veriler sınandı.
+
+## 29 Aralık 2026 · Görev 158
+
+[158 · Öğrenci ana sayfası](docs/ogrenci-kartlari-158.md) · Yalnız öğrenci arayüzü değişti. Veri modeli, izinler ve sorgular aynı kaldı. Sentetik yanıtlarla çalışıldı.
+
+## 29 Aralık 2026 · Görev 157
+
+[157 · Yerel başlangıç ölçümleri](docs/baslangic-157.md) · 46 sentetik kurtarma testi geçti. Kalıcı veri veya şema değişmedi. Uzak veritabanına bağlanılmadı.
+
+## 29 Aralık 2026 · Görev 156
+
+[156 · Yerel yedek ve geri dönüş kontrolü](docs/kurtarma-156.md) · Yalnızca geçici PGlite belleğinde kurtarma yapıldı. 111 ilişki, 3.625 etkin izin ve 11 sütun izni denetlendi. Kalan izin farkı 0. Kalıcı veritabanı veya şema değişikliği yok.
+
+## 29 Aralık 2026 · Görev 155
+
+[155 · Ekran referansları](docs/ekranlar-155.md) · İstekler yerel örnek verilerle karşılandı. Gerçek veritabanı bağlantısı, SQL veya kayıt değişikliği yok.
+
+## 29 Aralık 2026 · Görev 154
+
+[154 · LGS ve Tarhan360 eşleştirmesi](docs/eslestirme-154.md) · Kaynak ve arayüz karşılaştırması yapıldı. Canlı veya test veritabanına bağlanılmadı. SQL, şema ve veri işlemi yok.
+
+## 29 Aralık 2026 · Görev 153
+
+[153 · Eski LGS envanteri](docs/envanter-153.md) · Kaynak üzerinden envanter çıkarıldı. SQL, veri aktarımı, yedek geri yükleme ve veritabanı bağlantısı yapılmadı.
+
+## 29 Aralık 2026 · Görev 152
+
+[152 · Sürüm doğrulaması](docs/referans-152.md) yalnızca Git ve belge çalışmasıdır. Veritabanı bağlantısı, SQL, geçiş veya kayıt işlemi yapılmadı. 156 için mevcut kurtarma kanıtları ayrıca incelenecek.
+
 ## 29 Aralık 2026 · Görev 151
 
 [151 · Harici yedek kontrolü ve dal eşitleme](docs/harici-151.md) · Veritabanı bağlantısı, SQL işlemi veya kayıt değişikliği yapılmadı.

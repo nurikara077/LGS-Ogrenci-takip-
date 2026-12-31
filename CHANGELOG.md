@@ -1,5 +1,245 @@
 # Tarhan360 – Değişiklik geçmişi
 
+## 1 Ocak 2027 · Görev 210 · Staging aktarımı
+
+[210 · Staging testleri](docs/staging-test-210.md) · Staging aktarımı ve altı senaryo kaydedildi. K3 açık. SQL kontrolleri ve sentetik tarayıcı sonuçları ayrı raporlandı.
+
+## 31 Aralık 2026 · Görev 210
+
+[210 · Staging kabul raporu](docs/staging-kabul-210.md) · 157 ile 206–209 sonuçları karşılaştırıldı. K1–K6 kabul tutanağı, açık riskler ve yeniden kontrol adımları kaydedildi.
+
+## 31 Aralık 2026 · Görev 209
+
+[209 · Yalıtılmış karşılaştırma](docs/yalitilmis-kontrol-209.md) · 157 kaynakları ve güncel sürüm aynı hedefli testlerle karşılaştırıldı. Yetki, kapsam, kayıt, geri dönüş ve performans raporu eklendi.
+
+## 31 Aralık 2026 · Görev 208
+
+[208 · İşlevsel ve görsel regresyon](docs/regresyon-208.md) · İki test güncellendi. Eksik TYT sonucu için ek test yazıldı. 100 görsel ve 553 kontrolün kanıtı dizine eklendi.
+
+## 31 Aralık 2026 · Görev 207
+
+[207 · Görsel karşılaştırma ve gezinme](docs/gorsel-gezinme-207.md) · 225 çekim, 450 referans karşılaştırması, 198 uygulama içi dönüş ve 27 tarayıcı Geri denemesi belgelendi.
+
+## 31 Aralık 2026 · Görev 206
+
+[206 · Mobil kullanım kontrolü](docs/mobil-kontrol-206.md) · Yedi görünümde dört mobil boyut sınandı. Öğretmen kartındaki çakışma, dar seçim alanları ve küçük hedefler belgelendi.
+
+## 31 Aralık 2026 · Görev 205
+
+[205 · Görsel karşılaştırma](docs/gorsel-karsilastirma-205.md) · 720 referansta renk dağılımı, 27 güncel ana panel çekiminde 54 karşılaştırma ve bilinçli farklar belgelendi.
+
+## 31 Aralık 2026 · Görev 204
+
+[204 · Yönetici raporları ve kademe yetkileri](docs/yonetici-raporlari-204.md) · Yönetici sınıf filtresi açıldı. Kademe modunda raporlar ve kurum istatistikleri izinli kayıtlarla sınırlandı. Veri yönetiminin dört bölümü kademe ekranlarına bağlandı.
+
+## 31 Aralık 2026 · Görev 203
+
+[203 · Güvenli parola sıfırlama](docs/parola-sifirlama-203.md) · Öğrenci ve öğretmen düzenleyicilerine şifre sıfırlama kısayolları eklendi. Hesap değişiminde önceki onay temizleniyor. Ortak parola yöntemi kapalı.
+
+## 31 Aralık 2026 · Görev 202
+
+[202 · Şube detayı ve geçişler](docs/sube-detayi-202.md) · Sınıflar ekranında şube detayı ve üç liste eklendi. Şube değişiminde düzenleme, seçim ve eski yanıtlar temizleniyor. 17 dosyada 80 test geçti.
+
+## 31 Aralık 2026 · Görev 201
+
+[201 · Yönetim kısayolları ve geri dönüş](docs/yonetim-kisayollari-201.md) · Yönetim sekmelerinde rol denetimi ve menüye dönerken odak geri yükleme eklendi. Geçmiş yoksa yönetici öğrenci detayından raporlara döner.
+
+## 31 Aralık 2026 · Görev 200
+
+[200 · PDF ve Excel sınav aktarımı](docs/sinav-aktarimi-200.md) · PDF ve Excel kaynak oluşturma kodu ortak yardımcıya taşındı. Sentetik dosyalardan YKS aktarımına, mükerrer kayıt ve geri almaya kadar yerel bütünleşme testi eklendi.
+
+## 31 Aralık 2026 · Görev 199
+
+[199 · Sınav netleri ve belge puanları](docs/sinav-hesaplari-199.md) · Dört sınav türünde geçersiz kayıt denetimi birleştirildi. Belge puanının kaynağı ve boş alanlar açıklandı. 22 dosyada 199 test geçti.
+
+## 31 Aralık 2026 · Görev 198
+
+[198 · Sınav sıralamaları ve ortalamalar](docs/sinav-siralamalari-198.md) · Deneme ortalamaları ve net sıralamaları rapora ve Excel çıktısı tanımına eklendi. Sıfır ve negatif netler katılımcı sayısına dahil edildi. 150 test geçti.
+
+## 31 Aralık 2026 · Görev 197
+
+[197 · Net gelişimi ve ders grafikleri](docs/net-gelisimi-197.md) · İlk gün farkı korundu. Önceki geçerli gün farkı ve seçilebilir ders grafikleri eklendi. Dar ekranda tarih sütunları satıra bölünebilir.
+
+## 31 Aralık 2026 · Görev 196
+
+[196 · Sınav sonuçlarını eşleştirme](docs/sinav-eslestirme-196.md) · LGS için altı ders, iki oturum ve dört sınav türünün ayrımı doğrulandı. 12 dosyada 79 test geçti.
+
+## 31 Aralık 2026 · Görev 195
+
+[195 · Toplu ödev işlemleri](docs/toplu-odev-islemleri-195.md) · Başlanmış sınıf atamaları korundu. Yerel karar geçmişi ve özel ret arşivi eklendi. 82 test geçti.
+
+## 31 Aralık 2026 · Görev 194
+
+[194 · Teslim ve kontrol günleri](docs/haftalik-hatirlatmalar-194.md) · Önceki haftadan gelen teslimler gösterilir. Hatırlatma günleri ile çalışma günleri ve günlük sayaçlar iki panelde eşleştirildi.
+
+## 31 Aralık 2026 · Görev 193
+
+[193 · Haftalık planda günlük hedefler](docs/haftalik-gunluk-hedef-193.md) · Haftalık planda her gün için hedefler, çözülen sorular ve kayıtlı süre gösteriliyor. Testteki eski süre hedef olarak açıklanıyor.
+
+## 30 Aralık 2026 · Görev 192
+
+[192 · Ödev seçenekleri](docs/odev-secenekleri-192.md) · Paket testlerinin alıcı uygunluğu gösterilir. Uygun olmayan seçimde kayıt kapatılır ve taslak korunur. Ortak sınır, ders branşı ve beş parçalı paket denetlendi.
+
+## 30 Aralık 2026 · Görev 191
+
+[191 · Ödev alıcıları](docs/odev-alicilari-191.md) · Alıcı denetimi bireysel ve sınıf ilişkileriyle eşleştirildi. Güncel olmayan seçimi temizleyip yeniden seçmeden gönderim engelleniyor.
+
+## 30 Aralık 2026 · Görev 190
+
+[190 · Hızlı ödev seçimi](docs/hizli-odev-190.md) · Ödev türü kısayolları eklendi. Ana taslak, paket ve kitapsız bireysel ödevden dönüşte korunuyor. Branş dışı test seçimi engelleniyor.
+
+## 30 Aralık 2026 · Görev 189
+
+[189 · Kaynak filtreleri](docs/kaynak-filtreleri-189.md) · İki öğretmen listesinde yayınevi, ders, sınıf ve sayfa ilerlemesi seçimi aramayla birleştirildi. Tekrar deneme ve filtre temizleme tarayıcıda sınandı.
+
+## 30 Aralık 2026 · Görev 188
+
+[188 · Test sonuçları](docs/test-sonuclari-188.md) · Kişisel kitap kartında test bazında doğru, yanlış, boş, çözülen soru, teslim ve ödev onayı gösterilir. Aynı test tekrar sayılmaz.
+
+## 30 Aralık 2026 · Görev 187
+
+[187 · Katalog ilerlemesi](docs/katalog-ilerlemesi-187.md) · Kitap kartlarında ünite, konu ve test sayaçları ile açılır konu listesi eklendi. Sayfa ödevleri ve matrisi korunuyor.
+
+## 30 Aralık 2026 · Görev 186
+
+[186 · Sayfa durumları](docs/sayfa-durumlari-186.md) · Öğrenci detayındaki matris açık, tamamlanmış, yapılmamış ve atanmamış sayfaları renk, simge ve açıklamalarla gösterir. Kitap toplamları bölüm değişince korunur.
+
+## 30 Aralık 2026 · Görev 185
+
+[185 · Sayfa matrisi](docs/sayfa-matrisi-185.md) · Kartlara açılır sayfa matrisi eklendi. Mevcut sayfa takibi kitap sınırlarını kullanıyor. Dar ekranda sayılar için hücre genişliği basamak sayısına göre değişiyor.
+
+## 30 Aralık 2026 · Görev 184
+
+[184 · Kaynak bazlı ödev grafikleri](docs/kaynak-odev-grafikleri-184.md) · Öğretmen öğrenci detayındaki kitap kartlarında ödev dağılımı ve ödev atanmamış kaynak açıklaması gösteriliyor.
+
+## 30 Aralık 2026 · Görev 183
+
+[183 · Kitap kartları](docs/kitap-kartlari-183.md) · Kitap kartları üç görünümde ortaklaştırıldı. Öğretmen öğrenci detayına Kitaplar sekmesi eklendi.
+
+## 30 Aralık 2026 · Görev 182
+
+[182 · İşlem geçmişi ve denetim izleri](docs/islem-gecmisi-182.md) · Öğrenci detayına İşlem geçmişi eklendi. Seçilen öğrenci için mevcut geçmiş çalışma formuna geçiş ve işlem sonrası geçmişe dönüş sağlandı.
+
+## 30 Aralık 2026 · Görev 181
+
+[181 · Ders ve branş dağılımı](docs/ders-brans-181.md) · Ders ve branş dağılımı sekmesi, haftalık soru hedefi, gerçekleşen sayı, süre ve kaynaklar eklendi. Aynı dersin farklı öğretmenlerinin kayıtları ayrı tutuldu.
+
+## 30 Aralık 2026 · Görev 180
+
+[180 · Günlük görevler ve çalışma kayıtları](docs/gunluk-kayitlar-180.md) · Öğrenci detayında haftalık özet ve günlük kayıtlar arasında geçiş, tarih seçimi, durum, hedef, sayfa, soru ve süre ayrıntıları eklendi.
+
+## 30 Aralık 2026 · Görev 179
+
+[179 · Görev tamamlama ve doğrulama](docs/gorev-dogrulama-179.md) · Görev tamamlama ve öğretmen doğrulaması kartları eklendi. Onaylı, onay bekleyen, reddedilen ve teslim edilmemiş görevler ayrı gösterilir.
+
+## 30 Aralık 2026 · Görev 178
+
+[178 · Çalışma süresi](docs/calisma-suresi-178.md) · Hedef ve gerçekleşen süreler dakika olarak gösterilir. Girilmemiş süre, 0 dk, eksik toplam ve kayıtsız dönem ayrılır. Eksik toplamda yüzde gizlenir.
+
+## 30 Aralık 2026 · Görev 177
+
+[177 · Haftalık soru hedefi](docs/haftalik-soru-177.md) · Öğretmen ve öğrenci kartlarında pazartesi–pazar hedefi, bugüne kadar çözülen soru ve tamamlanma yüzdesi birlikte gösterilir.
+
+## 30 Aralık 2026 · Görev 176
+
+[176 · Haftalık Programını Aç](docs/haftalik-plan-176.md) · Liste satırına ve öğrenci detayına Haftalık Programını Aç eklendi. Geri ve Öğrencilerime dön düğmeleri filtreli liste konumunu geri getirir. Genel Haftalık Plan girişi korunur.
+
+## 30 Aralık 2026 · Görev 175
+
+[175 · Kaynak Ata](docs/kaynak-ata-175.md) · Kaynak Ata yönetici için seçili öğrenciye sabitlenmiş atama önizlemesini açar. Öğretmen aynı öğrencinin kitaplarından sayfa veya test ödevi verebilir.
+
+## 30 Aralık 2026 · Görev 174
+
+[174 · Öğrenci bilgileri](docs/ogrenci-bilgileri-174.md) · Öğrenci detayına kurum, sınıf, öğrenci numarası ve izinli telefonlar eklendi. Yeni seçim yüklenirken önceki bilgiler temizlenir.
+
+## 30 Aralık 2026 · Görev 173
+
+[173 · Öğrenci detayı](docs/ogrenci-detayi-173.md) · Öğrencilerim listesi ve detayında Çalışma raporu ve Sınavlar kısayolları var. Listeye dönüş aramayı korur.
+
+## 30 Aralık 2026 · Görev 172
+
+[172 · Ödev durumları](docs/odev-durumlari-172.md) · Ret, gecikme, devam, teslim ve onay ayrıldı. Geç tamamlanan görevlerde onay durumu korunur. Ret açıklaması varsa gösterilir.
+
+## 30 Aralık 2026 · Görev 171
+
+[171 · Çalışma filtreleri](docs/calisma-filtreleri-171.md) · İki öğrenci ekranında tarih aralığı, ders ve kaynak birlikte seçilebilir. Kayıt, soru ve dakika toplamları ile boş sonuç ve tarih uyarıları eklendi.
+
+## 30 Aralık 2026 · Görev 170
+
+[170 · Ödev grafikleri](docs/odev-grafikleri-170.md) · Tamamlanan, bekleyen ve öğretmen onaylı grafikler ilgili ödev filtrelerini açıyor. Liste satır sayıları ve paket kapsamı görünür hale getirildi.
+
+## 29 Aralık 2026 · Görev 169
+
+[169 · Ders dağılımı](docs/ders-dagilimi-169.md) · Öğrencinin okul yılı soru ve süreleri derslere ayrıldı. Başarı hesabının payı, paydası ve çalışma satırları gösteriliyor.
+
+## 29 Aralık 2026 · Görev 168
+
+[168 · Çalışma süresi](docs/sure-hedefi-168.md) · Performansım ekranına dört dönem için süre karşılaştırması eklendi. Hedef yokken yüzde gösterilmez. Hedef aşılırsa fazla dakika belirtilir.
+
+## 29 Aralık 2026 · Görev 167
+
+[167 · Soru toplamları](docs/soru-toplamlari-167.md) · Gün, pazartesi başlayan hafta, takvim ayı ve 1 Eylül başlayan okul yılı için soru toplamları aynı geçmişten hesaplanıyor.
+
+## 29 Aralık 2026 · Görev 166
+
+[166 · Performansım ekranı](docs/performans-166.md) · Performansım kartı bağımsız ekranı açıyor. Okul yılı soruları, test teslim ve başarı bilgileri, Ekim–Kasım sayfa karşılaştırması ve sınav bağlantısı eklendi.
+
+## 29 Aralık 2026 · Görev 165
+
+[165 · Performansım](docs/performans-karti-165.md) · Performansım kartı öğretmen onaylı görev sayısını ve bugünün kayıt, dakika ve soru toplamlarını gösterir. Kart Çalışmalarım özetini açar.
+
+## 29 Aralık 2026 · Görev 164
+
+[164 · Kaynaklarım](docs/kaynaklar-164.md) · Kaynaklarım kartı ve liste başlığı aynı kitap sayısını, tamamlanan kitapları ve sayfa ilerlemesini gösteriyor. Arama ve ders filtreleri genel özeti değiştirmiyor.
+
+## 29 Aralık 2026 · Görev 163
+
+[163 · Haftalık Programım](docs/haftalik-program-163.md) · Haftalık Programım kartına ve plan başlığına tekil görev ile öğretmen onaylı görev sayıları eklendi. Kart geçerli haftayı açıyor.
+
+## 29 Aralık 2026 · Görev 162
+
+[162 · Öğrenci ilerleme kartları](docs/ilerleme-162.md) · Eski iki renkli ilerleme çubukları haftalık ve genel kartlara uygulandı. Ödev yoksa oran gizlenir.
+
+## 29 Aralık 2026 · Görev 161
+
+[161 · Geciken ödevler](docs/geciken-odevler-161.md) · Öğrenci paneline geciken ödev sayacı, koşullu uyarı ve Geciken filtresi eklendi. Tamamlananlar ve teslim günü henüz bitmeyenler dışarıda tutuldu.
+
+## 29 Aralık 2026 · Görev 160
+
+[160 · Tamamlanan görevler](docs/tamamlanan-gorevler-160.md) · Tamamlanan görevler kartı öğretmen onaylı listeyi açar. Bekleyen teslimler ayrı gösterilir. Reddedilen teslimin durum etiketi düzeltildi.
+
+## 29 Aralık 2026 · Görev 159
+
+[159 · Bugünkü görevler](docs/bugunku-gorevler-159.md) · Bugünkü görevler kartı Ödevler → Bugün filtresini açıyor. Tarih ve 500 kayıt sınırlarında sayı ile satırlar eşleşti.
+
+## 29 Aralık 2026 · Görev 158
+
+[158 · Öğrenci ana sayfası](docs/ogrenci-kartlari-158.md) · LGS kart düzeni, başlıklar, renkler ve boşluklar öğrenci ana sayfasına uyarlandı. İlerleme hesapları ve gezinme korundu.
+
+## 29 Aralık 2026 · Görev 157
+
+[157 · Yerel başlangıç ölçümleri](docs/baslangic-157.md) · Test sonuçları ve dokuz panel/ekran birleşiminin ölçümleri kaydedildi. Uygulama değişmedi.
+
+## 29 Aralık 2026 · Görev 156
+
+[156 · Yerel yedek ve geri dönüş kontrolü](docs/kurtarma-156.md) · 150 ZIP ve 347 dosya eşleşti. 150 ve iki 146 doğrulayıcısı 0 döndürdü. 150 bellek içi kurtarma LIMITED (2). Arşiv ve depodaki geri dönüş SQL özetleri eşleşti.
+
+## 29 Aralık 2026 · Görev 155
+
+[155 · Ekran referansları](docs/ekranlar-155.md) · 720 PNG ve boyutlara göre bağlantılı dizin eklendi. Oturum, yükleme, boş ve hata örnekleri dahil. Uygulama kodu değişmedi.
+
+## 29 Aralık 2026 · Görev 154
+
+[154 · LGS ve Tarhan360 eşleştirmesi](docs/eslestirme-154.md) · 30 Kasım d69f0cf ile 29 Aralık 4b7f2bc karşılaştırıldı. [553 arayüz tanımının karşılıkları](docs/kontrol-esleme-154.md) · Y01 görünürlüğü ve T06 yetki notu düzeltildi. Yalnız belgeler değişti.
+
+## 29 Aralık 2026 · Görev 153
+
+[153 · Eski LGS envanteri](docs/envanter-153.md) · 30 Kasım d69f0cf referansı için 39 dosyadaki 553 arayüz tanımı dizine alındı. [Kontrol dizini](docs/kontroller-153.md) · Yalnızca belgeler değişti.
+
+## 29 Aralık 2026 · Görev 152
+
+[152 · Sürüm doğrulaması](docs/referans-152.md) tamamlandı. 152–211 planı ve kabul ölçütleri eklendi. Yalnızca belgeler değişti. Uygulama ve veri değişikliği yok.
+
 ## 29 Aralık 2026 · Görev 151
 
 [151 · Harici yedek kontrolü ve dal eşitleme](docs/harici-151.md) · Yerel ZIP özeti ve ayrı anahtarla paket doğrulaması geçti. Harici kopyaların yolları bekleniyor.

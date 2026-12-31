@@ -37,3 +37,7 @@ Node 22.22.0 ve PGlite 0.3.15 kullanıldı. Paket doğrulayıcısı geçti. Ayr�
 ## Yayın sınırı
 
 Yazmalar durdurulmadı. Bu sonuç sonraki değişiklikleri kapsamaz. Paket değişirse harici kopya teyidini yenile. İzinli bakım aralığında yazmaları durdurup bekleyen işlemleri boşalt. [Yayın koşullarına](yayin-hazirligi-146.md) göre gerçek yürütücüyü, 074 korumasını, kesim anının yedeğini ve veri güncelliğini doğrula. Fark varsa yeni yedekle provayı tekrarla. Gerçek tarayıcı, canlı eşzamanlı yük ve dağıtım bu turda sınanmadı. Yayın için ayrıca onay gerekir.
+
+## 29 Aralık 2026 · Sonraki kontrol
+
+[156 · Kurtarma hazırlığı](kurtarma-156.md) · 28 Aralık tarihli iki 146 paketinin doğrulayıcıları ayrı anahtarlarla 0 döndürdü. Bu turda yalnız 150 geri yüklendi.

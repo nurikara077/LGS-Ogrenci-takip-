@@ -6,6 +6,95 @@ Ortaokul (5–8) ve lise (9–12) öğrencilerinin ödev, çalışma ve sınav t
 - [Görev listesi](TASKS.md), [bilinen sorunlar](KNOWN_ISSUES.md) ve [değişiklik geçmişi](CHANGELOG.md) kabul sonuçlarını ve açık işleri içerir.
 - [Çalışma kuralları](AGENTS.md), [yayın prosedürü](DEPLOYMENT.md) ve [veritabanı kaydı](DATABASE_CHANGES.md) ortam seçimi ve geçişler için başvuru kaynaklarıdır.
 
+- [60 görevlik geri kazanım planı](TASKS.md#plan-152) eski LGS ekranlarıyla güncel portalların karşılaştırmasını ve kabul ölçütlerini içerir.
+
+- [153 · Eski LGS envanteri](docs/envanter-153.md) ve [kaynak satırlarına bağlı arayüz dizini](docs/kontroller-153.md) 30 Kasım referansını açıklar.
+
+- [154 · LGS ve Tarhan360 eşleştirmesi](docs/eslestirme-154.md) ve [553 arayüz tanımının karşılıkları](docs/kontrol-esleme-154.md) iki güncel arayüzdeki farkları gösterir.
+
+- [155 · Ekran referansları](docs/ekranlar-155.md) · Eski LGS ve Tarhan360 için dokuz ekran boyutunda 720 PNG.
+
+- [156 · Yerel yedek ve geri dönüş kontrolü](docs/kurtarma-156.md) · Bellek içi prova ve harici kopyalara ilişkin açık kontroller.
+
+- [157 · Yerel başlangıç ölçümleri](docs/baslangic-157.md) · Üç panelin masaüstü, tablet ve mobil açılışları, testler ve derlemeler.
+
+- [158 · Öğrenci ana sayfası](docs/ogrenci-kartlari-158.md) · Öğrenci ana sayfası, ödev ve hızlı erişim kartları.
+
+- [159 · Bugünkü görevler](docs/bugunku-gorevler-159.md) · Bugüne planlanan görevlerin sayacı ve Ödevler → Bugün filtresi.
+
+- [160 · Tamamlanan görevler](docs/tamamlanan-gorevler-160.md) · Tamamlanan görevler kartı ve öğretmen onaylı ödevler.
+
+- [161 · Geciken ödevler](docs/geciken-odevler-161.md) · Geciken ödevler kartı, uyarısı ve doğrudan liste erişimi.
+
+- [162 · Öğrenci ilerleme kartları](docs/ilerleme-162.md) · Haftalık ve genel ilerleme, öğretmen onayı ve ödevsiz dönemler.
+
+- [163 · Haftalık Programım](docs/haftalik-program-163.md) · Haftalık Programım kartındaki görev ve öğretmen onayı sayıları.
+
+- [164 · Kaynaklarım](docs/kaynaklar-164.md) · Kaynaklarım kartında atanmış kitaplar, tamamlanan kitaplar ve toplam sayfa ilerlemesi.
+
+- [165 · Performansım](docs/performans-karti-165.md) · Performansım kartında öğretmen onaylı görevler ve günlük çalışma özeti.
+
+- [166 · Performansım ekranı](docs/performans-166.md) · Öğrencinin kendi okul yılı, test ve sayfa göstergeleri.
+
+- [167 · Soru toplamları](docs/soru-toplamlari-167.md) · Performansım ekranındaki günlük, haftalık, aylık ve okul yılı soru toplamları.
+
+- [168 · Çalışma süresi](docs/sure-hedefi-168.md) · Performansım ekranında dönemlik hedef süre, gerçekleşen dakika ve tamamlanma oranı.
+
+- [169 · Ders dağılımı](docs/ders-dagilimi-169.md) · Ders dağılımında soru, dakika ve başarı hesaplarının kayıt ayrıntıları.
+
+- [170 · Ödev grafikleri](docs/odev-grafikleri-170.md) · Performansım ekranındaki ödev grafikleri ve doğrudan filtreli liste erişimi.
+
+- [171 · Çalışma filtreleri](docs/calisma-filtreleri-171.md) · Performansım ve Çalışmalarım ekranlarında tarih, ders ve kaynak filtreleri.
+
+- [172 · Ödev durumları](docs/odev-durumlari-172.md) · Öğrenci kartları, ödev listesi ve haftalık planda ortak durum etiketleri ve ret açıklaması.
+
+- [173 · Öğrenci detayı](docs/ogrenci-detayi-173.md) · Öğrencilerim listesinden yetkili öğrenci detayına geçiş.
+
+- [174 · Öğrenci bilgileri](docs/ogrenci-bilgileri-174.md) · Öğrenci detayında kurum, sınıf, numara ve ayrı izinlere bağlı telefonlar.
+
+- [175 · Kaynak Ata](docs/kaynak-ata-175.md) · Öğrenci detayından yönetici için kaynak atama, öğretmen için atanmış kitaptan tek öğrenciye ödev verme.
+
+- [176 · Haftalık Programını Aç](docs/haftalik-plan-176.md) · Öğrencilerim listesinden veya öğrenci detayından seçili öğrencinin haftalık planına geçiş.
+
+- [177 · Haftalık soru hedefi](docs/haftalik-soru-177.md) · Öğrenci Performansım ve öğretmen öğrenci detayında haftalık soru hedefi, çözülen sayı ve tamamlanma oranı.
+
+- [178 · Çalışma süresi](docs/calisma-suresi-178.md) · Öğretmen öğrenci detayında ve Performansım ekranında dakika cinsinden süre hedefi ve gerçekleşen süre.
+
+- [179 · Görev tamamlama ve doğrulama](docs/gorev-dogrulama-179.md) · Öğretmen öğrenci detayında haftalık görev tamamlama ve öğretmen doğrulaması kartları.
+
+- [210 · Staging testleri](docs/staging-test-210.md) · Test ortamı 2b03ceb · K1–K6 sonuçları.
+- [210 · Staging kabul raporu](docs/staging-kabul-210.md) · Staging sürümü, yerel sonuçlar ve altı bekleyen kullanıcı kabul kaydı.
+- [209 · Yalıtılmış karşılaştırma](docs/yalitilmis-kontrol-209.md) · İki sürümde yetki, izolasyon, kayıt ve kurtarma kontrolleri ile 54 yerel açılış ölçümü.
+- [208 · İşlevsel ve görsel regresyon](docs/regresyon-208.md) · Üç rol, iki kademe, 100 ekran çekimi ve 553 satırlık kanıt dizini.
+- [207 · Görsel karşılaştırma ve gezinme](docs/gorsel-gezinme-207.md) · 25 görünüm, dokuz boyut ve iki referansla karşılaştırma.
+- [206 · Mobil kullanım kontrolü](docs/mobil-kontrol-206.md) · Mobil menü, tablo, grafik, kart, seçim ve form kontrolleri.
+- [205 · Görsel karşılaştırma](docs/gorsel-karsilastirma-205.md) · Üç ana panelin dokuz boyuttaki görsel farkları ve ölçüleri.
+- [204 · Yönetici raporları ve kademe yetkileri](docs/yonetici-raporlari-204.md) · Yönetici raporları, sınıf karşılaştırması ve kurum göstergeleri yetkili kademelerle sınırlıdır.
+- [203 · Güvenli parola sıfırlama](docs/parola-sifirlama-203.md) · Öğrenci ve öğretmen hesap ekranlarından geçici şifre oluşturma.
+- [202 · Şube detayı ve geçişler](docs/sube-detayi-202.md) · Sınıflar ekranından seçili şubenin öğrencileri, branş öğretmenleri ve atanmış kaynakları.
+- [201 · Yönetim kısayolları ve geri dönüş](docs/yonetim-kisayollari-201.md) · Eski yönetim kısayolları, kademe ekranları, yetkili erişim ve geri dönüş yolları.
+- [200 · PDF ve Excel sınav aktarımı](docs/sinav-aktarimi-200.md) · Sentetik PDF ve Excel ile öğrenci eşleştirme, aktarım, mükerrer kayıt ve kaynak doğrulaması.
+- [199 · Sınav netleri ve belge puanları](docs/sinav-hesaplari-199.md) · LGS, TYT, AYT ve YDT netleri, belge puanları ve geçersiz sonuç denetimleri.
+- [198 · Sınav sıralamaları ve ortalamalar](docs/sinav-siralamalari-198.md) · Seçili denemede sınıf düzeyi, şube ve yetkili grup sıralamaları ile katılımcı ortalamaları.
+- [197 · Net gelişimi ve ders grafikleri](docs/net-gelisimi-197.md) · Günlük net gelişimi, ders seçimi ve önceki geçerli gün karşılaştırması.
+- [196 · Sınav sonuçlarını eşleştirme](docs/sinav-eslestirme-196.md) · Eski LGS ve Tarhan360 sonuçlarının öğrenci, ders, oturum ve sınav türü eşleştirmesi.
+- [195 · Toplu ödev işlemleri](docs/toplu-odev-islemleri-195.md) · Sınıf ödevlerinin toplu düzenleme, silme ve karar geçmişi kontrolleri.
+- [194 · Teslim ve kontrol günleri](docs/haftalik-hatirlatmalar-194.md) · Öğretmen ve öğrenci haftalık planlarında günlük görev, teslim ve kontrol sayıları ile yalnızca hatırlatma olan günler.
+- [193 · Haftalık planda günlük hedefler](docs/haftalik-gunluk-hedef-193.md) · Öğretmen haftalık planında günlük soru ve süre hedefleri ile gerçekleşen çalışmalar ayrı gösterilir.
+- [192 · Ödev seçenekleri](docs/odev-secenekleri-192.md) · Karma pakette alıcıların tamamına uygun testler ve öğrenciye göre kalan test dağıtımı.
+- [191 · Ödev alıcıları](docs/odev-alicilari-191.md) · Ödev Ver formunda bireysel, tüm aktif sınıf ve seçili öğrenciler için alıcı listesi ve değişen seçim uyarısı.
+- [190 · Hızlı ödev seçimi](docs/hizli-odev-190.md) · Ödev Ver formunda alıcı ve dersten sonra tür kısayolları ve aynı oturumda türe göre taslaklar.
+- [189 · Kaynak filtreleri](docs/kaynak-filtreleri-189.md) · Öğretmen Kaynaklarım ve öğrenci detayındaki Kitaplar ekranında beş filtre, sonuç sayısı, temizleme ve tekrar deneme.
+- [188 · Test sonuçları](docs/test-sonuclari-188.md) · Öğrenci detayında Kitaplar → Katalog ilerlemesi → Test sonuçları altında soru sayıları, teslim ve ödev onayı.
+- [187 · Katalog ilerlemesi](docs/katalog-ilerlemesi-187.md) · Öğrenci detayındaki Kitaplar sekmesinde ünite, konu ve test ilerlemesi sayfa ilerlemesinden ayrı gösterilir.
+- [186 · Sayfa durumları](docs/sayfa-durumlari-186.md) · Öğrenci detayındaki Kitaplar sekmesinde dört renk, simge ve metinle benzersiz sayfa sayıları.
+- [185 · Sayfa matrisi](docs/sayfa-matrisi-185.md) · Öğrenci detayındaki Kitaplar sekmesinde ve Kaynaklarım sayfa takibinde kitap sınırlarına göre numaralı matris.
+- [184 · Kaynak bazlı ödev grafikleri](docs/kaynak-odev-grafikleri-184.md) · Öğrencilerim → öğrenci detayı → Kitaplar sekmesinde her kaynak için atanan, tamamlanan ve yapılmayan ödevler.
+- [183 · Kitap kartları](docs/kitap-kartlari-183.md) · Kaynaklarım ve öğrenci detayında yayınevi, ders, sayfa aralığı ve ilerleme.
+- [182 · İşlem geçmişi ve denetim izleri](docs/islem-gecmisi-182.md) · Öğrenci detayında yetkili görev geçmişi ve seçili öğrenci için geçmiş çalışma ekleme.
+- [181 · Ders ve branş dağılımı](docs/ders-brans-181.md) · Öğrenci detayında öğretmene ait yetkili derslerin haftalık dağılımı.
+- [180 · Günlük görevler ve çalışma kayıtları](docs/gunluk-kayitlar-180.md) · Öğretmen öğrenci detayında seçilen güne ait görevler ve çalışma kayıtları.
+
 ## Yerel geliştirme
 
 Node.js ve npm ile depo kökünde `npm ci`, ardından `npm run dev` çalıştırın. [Sunucu](server.ts) varsayılan olarak 3000 numaralı bağlantı noktasını kullanır. Varsayılan veri sağlayıcısı Supabase'dir. Giriş ve veri işlemleri için sunucuda yalnızca test ortamı yapılandırmasını kullanın. Gizli değerleri depoya eklemeyin.

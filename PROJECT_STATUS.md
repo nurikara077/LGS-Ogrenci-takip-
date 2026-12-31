@@ -1,5 +1,245 @@
 # Tarhan360 – Proje durumu
 
+## 1 Ocak 2027 · Görev 210 · Staging aktarımı
+
+[210 · Staging testleri](docs/staging-test-210.md) · Uygulama staging ortamına aktarıldı. 6 teknik senaryoda 5 geçiş ve 1 açık bulgu var. Kullanıcı onayı 0/6. 151 açık. 211 başlatılmadı.
+
+## 31 Aralık 2026 · Görev 210
+
+[210 · Staging kabul raporu](docs/staging-kabul-210.md) · 59/60 görev raporlandı (%98,3). Kullanıcı kabulü 0/6 doğrulandı. 151 açık, 211 kapsam dışı.
+
+## 31 Aralık 2026 · Görev 209
+
+[209 · Yalıtılmış karşılaştırma](docs/yalitilmis-kontrol-209.md) · 58/60 tamamlandı (%96,7). 151 bağımsız ve açık. Sırada 210 var.
+
+## 31 Aralık 2026 · Görev 208
+
+[208 · İşlevsel ve görsel regresyon](docs/regresyon-208.md) · 57/60 tamamlandı (%95). 151 bağımsız ve açık. Sırada 209 var.
+
+## 31 Aralık 2026 · Görev 207
+
+[207 · Görsel karşılaştırma ve gezinme](docs/gorsel-gezinme-207.md) · 56/60 tamamlandı (%93,3). 151 bağımsız ve açık. Sırada 208 var.
+
+## 31 Aralık 2026 · Görev 206
+
+[206 · Mobil kullanım kontrolü](docs/mobil-kontrol-206.md) · 55/60 tamamlandı (%91,7). 151 bağımsız ve açık. Sırada 207 var.
+
+## 31 Aralık 2026 · Görev 205
+
+[205 · Görsel karşılaştırma](docs/gorsel-karsilastirma-205.md) · 54/60 tamamlandı (%90). 151 bağımsız ve açık. Sırada 206 var.
+
+## 31 Aralık 2026 · Görev 204
+
+[204 · Yönetici raporları ve kademe yetkileri](docs/yonetici-raporlari-204.md) · 53/60 tamamlandı (%88,3). 151 bağımsız ve açık. Sırada 205 var.
+
+## 31 Aralık 2026 · Görev 203
+
+[203 · Güvenli parola sıfırlama](docs/parola-sifirlama-203.md) · 52/60 tamamlandı (%86,7). 151 açık. Sırada 204 var. Testler yerel ve sentetik verilerle yapıldı.
+
+## 31 Aralık 2026 · Görev 202
+
+[202 · Şube detayı ve geçişler](docs/sube-detayi-202.md) · 51/60 tamamlandı (%85). 151 açık. Sırada 203 var. Şube detayı yerel ortamda doğrulandı.
+
+## 31 Aralık 2026 · Görev 201
+
+[201 · Yönetim kısayolları ve geri dönüş](docs/yonetim-kisayollari-201.md) · 50/60 tamamlandı (%83,3). 151 açık. Sırada 202 var. Yerel ve sentetik doğrulama.
+
+## 31 Aralık 2026 · Görev 200
+
+[200 · PDF ve Excel sınav aktarımı](docs/sinav-aktarimi-200.md) · 49/60 tamamlandı (%81,7). 151 açık. Sırada 201 var. Sınav fazının yerel kontrolleri tamamlandı.
+
+## 31 Aralık 2026 · Görev 199
+
+[199 · Sınav netleri ve belge puanları](docs/sinav-hesaplari-199.md) · 48/60 tamamlandı (%80). 151 açık. Sırada 200 var. Doğrulama yerel ve sentetik.
+
+## 31 Aralık 2026 · Görev 198
+
+[198 · Sınav sıralamaları ve ortalamalar](docs/sinav-siralamalari-198.md) · 47/60 tamamlandı (%78,3). 151 açık. Sırada 199 var. Sadece yerel doğrulama yapıldı.
+
+## 31 Aralık 2026 · Görev 197
+
+[197 · Net gelişimi ve ders grafikleri](docs/net-gelisimi-197.md) · 46/60 tamamlandı (%76,7). 151 açık. Sırada 198 var. Yalnızca yerel doğrulama.
+
+## 31 Aralık 2026 · Görev 196
+
+[196 · Sınav sonuçlarını eşleştirme](docs/sinav-eslestirme-196.md) · 45/60 tamamlandı (%75). 151 açık. Sırada 197 var. Karşılaştırma yerel ve sentetik.
+
+## 31 Aralık 2026 · Görev 195
+
+[195 · Toplu ödev işlemleri](docs/toplu-odev-islemleri-195.md) · 44/60 tamamlandı (%73,3). 151 açık. Sırada 196 var. Yalnızca yerel doğrulama yapıldı.
+
+## 31 Aralık 2026 · Görev 194
+
+[194 · Teslim ve kontrol günleri](docs/haftalik-hatirlatmalar-194.md) · 43/60 tamamlandı (%71,7). 151 açık. Sırada 195 var. Yalnızca yerel geliştirme.
+
+## 31 Aralık 2026 · Görev 193
+
+[193 · Haftalık planda günlük hedefler](docs/haftalik-gunluk-hedef-193.md) · 42/60 tamamlandı (%70). 151 açık. Sırada 194 var. Yalnızca yerel geliştirme.
+
+## 30 Aralık 2026 · Görev 192
+
+[192 · Ödev seçenekleri](docs/odev-secenekleri-192.md) · 41/60 tamamlandı (%68,3). 151 açık. Sırada 193 var. Yalnızca yerel geliştirme.
+
+## 30 Aralık 2026 · Görev 191
+
+[191 · Ödev alıcıları](docs/odev-alicilari-191.md) · 40/60 tamamlandı (%66,7). 151 açık. Sırada 192 var. Yalnızca yerel geliştirme.
+
+## 30 Aralık 2026 · Görev 190
+
+[190 · Hızlı ödev seçimi](docs/hizli-odev-190.md) · 39/60 tamamlandı (%65). 151 açık. Sırada 191 var. Yalnızca yerel geliştirme.
+
+## 30 Aralık 2026 · Görev 189
+
+[189 · Kaynak filtreleri](docs/kaynak-filtreleri-189.md) · 38/60 tamamlandı (%63,3). 151 açık. Sırada 190 var. Yalnızca yerel geliştirme.
+
+## 30 Aralık 2026 · Görev 188
+
+[188 · Test sonuçları](docs/test-sonuclari-188.md) · 37/60 tamamlandı (%61,7). 151 açık. Sırada 189 var. Yalnızca yerel geliştirme.
+
+## 30 Aralık 2026 · Görev 187
+
+[187 · Katalog ilerlemesi](docs/katalog-ilerlemesi-187.md) · 36/60 tamamlandı (%60). 151 açık. Sırada 188 var. Yalnızca yerel geliştirme.
+
+## 30 Aralık 2026 · Görev 186
+
+[186 · Sayfa durumları](docs/sayfa-durumlari-186.md) · 35/60 tamamlandı (%58,3). 151 açık. Sırada 187 var. Yalnızca yerel geliştirme.
+
+## 30 Aralık 2026 · Görev 185
+
+[185 · Sayfa matrisi](docs/sayfa-matrisi-185.md) · 34/60 tamamlandı (%56,7). 151 açık. Sırada 186 var. Yalnızca yerel geliştirme.
+
+## 30 Aralık 2026 · Görev 184
+
+[184 · Kaynak bazlı ödev grafikleri](docs/kaynak-odev-grafikleri-184.md) · 33/60 tamamlandı (%55). 151 açık. Sırada 185 var. Yalnızca yerel geliştirme.
+
+## 30 Aralık 2026 · Görev 183
+
+[183 · Kitap kartları](docs/kitap-kartlari-183.md) · 32/60 tamamlandı. 151 açık. Sırada 184 var. Yalnızca yerel çalışma.
+
+## 30 Aralık 2026 · Görev 182
+
+[182 · İşlem geçmişi ve denetim izleri](docs/islem-gecmisi-182.md) · 31/60 tamamlandı. İşlem geçmişi ve mevcut geçmiş çalışma formu yerel ortamda sınandı. 151 açık. Sırada 183 var.
+
+## 30 Aralık 2026 · Görev 181
+
+[181 · Ders ve branş dağılımı](docs/ders-brans-181.md) · 30/60 tamamlandı. Üç öğretmenle yetki ayrımı yerel ortamda sınandı. 151 açık. Sırada 182 var.
+
+## 30 Aralık 2026 · Görev 180
+
+[180 · Günlük görevler ve çalışma kayıtları](docs/gunluk-kayitlar-180.md) · 29/60 tamamlandı. Tarihli günlük görevler ve çalışma kayıtları sekmesi yerel ortamda doğrulandı. 151 açık. Sırada 181 var.
+
+## 30 Aralık 2026 · Görev 179
+
+[179 · Görev tamamlama ve doğrulama](docs/gorev-dogrulama-179.md) · 28/60 tamamlandı. Öğrenci detayında tamamlama ve doğrulama sayıları yerel ortamda doğrulandı. 151 açık. Sırada 180 var.
+
+## 30 Aralık 2026 · Görev 178
+
+[178 · Çalışma süresi](docs/calisma-suresi-178.md) · 27/60 tamamlandı. Süre kartlarının yerel karşılaştırması yapıldı. 151 açık. Sırada 179 var.
+
+## 30 Aralık 2026 · Görev 177
+
+[177 · Haftalık soru hedefi](docs/haftalik-soru-177.md) · 26/60 tamamlandı. Haftalık soru kartları eş kapsamda karşılaştırıldı. 151 açık. Sırada 178 var.
+
+## 30 Aralık 2026 · Görev 176
+
+[176 · Haftalık Programını Aç](docs/haftalik-plan-176.md) · 25/60 tamamlandı. Öğrenciye özel haftalık plan geçişi yerel ortamda doğrulandı. 151 açık. Sırada 177 var.
+
+## 30 Aralık 2026 · Görev 175
+
+[175 · Kaynak Ata](docs/kaynak-ata-175.md) · 24/60 tamamlandı. Kaynak Ata iki rolün mevcut yetkileriyle çalışıyor. 151 açık. Sırada 176 var.
+
+## 30 Aralık 2026 · Görev 174
+
+[174 · Öğrenci bilgileri](docs/ogrenci-bilgileri-174.md) · 23/60 tamamlandı. Öğrenci detay bilgileri yerel ortamda doğrulandı. 151 açık. Sırada 175 var.
+
+## 30 Aralık 2026 · Görev 173
+
+[173 · Öğrenci detayı](docs/ogrenci-detayi-173.md) · 22/60 tamamlandı. Öğretmen panelinde öğrenci detayı yerel olarak açılıyor. 151 açık. Sırada 174 var.
+
+## 30 Aralık 2026 · Görev 172
+
+[172 · Ödev durumları](docs/odev-durumlari-172.md) · 21/60 tamamlandı. Öğrenci performansı ve çalışma kayıtları fazı tamamlandı. 151 açık. Sırada 173 var.
+
+## 30 Aralık 2026 · Görev 171
+
+[171 · Çalışma filtreleri](docs/calisma-filtreleri-171.md) · 20/60 tamamlandı. Çalışma filtreleri yerel staging çalışma ağacında. 151 açık. Sırada 172 var.
+
+## 30 Aralık 2026 · Görev 170
+
+[170 · Ödev grafikleri](docs/odev-grafikleri-170.md) · 19/60 tamamlandı. Ödev grafikleri yerel staging çalışma ağacında. 151 açık. Sırada 171 var.
+
+## 29 Aralık 2026 · Görev 169
+
+[169 · Ders dağılımı](docs/ders-dagilimi-169.md) · 18/60 tamamlandı. Ders dağılımı yerel staging çalışma ağacında. 151 açık. Sırada 170 var.
+
+## 29 Aralık 2026 · Görev 168
+
+[168 · Çalışma süresi](docs/sure-hedefi-168.md) · 17/60 tamamlandı. Süre karşılaştırması yerel staging çalışma ağacında. 151 açık. Sırada 169 var.
+
+## 29 Aralık 2026 · Görev 167
+
+[167 · Soru toplamları](docs/soru-toplamlari-167.md) · 16/60 tamamlandı. Öğrenci soru toplamları yerel staging çalışma ağacında. 151 açık. Sırada 168 var.
+
+## 29 Aralık 2026 · Görev 166
+
+[166 · Performansım ekranı](docs/performans-166.md) · 15/60 tamamlandı. Faz 3 başladı. Performansım ekranı yerel staging çalışma ağacında. 151 açık. Sırada 167 var.
+
+## 29 Aralık 2026 · Görev 165
+
+[165 · Performansım](docs/performans-karti-165.md) · 14/60 tamamlandı. Öğrenci ana paneli fazı tamamlandı. 151 açık. Sırada 166 var.
+
+## 29 Aralık 2026 · Görev 164
+
+[164 · Kaynaklarım](docs/kaynaklar-164.md) · 13/60 tamamlandı. Kaynaklarım özeti yerel staging çalışma ağacında. 151 açık. Sırada 165 var.
+
+## 29 Aralık 2026 · Görev 163
+
+[163 · Haftalık Programım](docs/haftalik-program-163.md) · 12/60 tamamlandı. Haftalık program özeti yerel staging çalışma ağacında. 151 açık. Sırada 164 var.
+
+## 29 Aralık 2026 · Görev 162
+
+[162 · Öğrenci ilerleme kartları](docs/ilerleme-162.md) · 11/60 tamamlandı. İlerleme kartları yerel staging çalışma ağacında. 151 açık. Sırada 163 var.
+
+## 29 Aralık 2026 · Görev 161
+
+[161 · Geciken ödevler](docs/geciken-odevler-161.md) · 10/60 tamamlandı. Geciken ödevler yerel staging çalışma ağacında. 151 açık. Sırada 162 var.
+
+## 29 Aralık 2026 · Görev 160
+
+[160 · Tamamlanan görevler](docs/tamamlanan-gorevler-160.md) · 9/60 tamamlandı. Öğretmen onaylı görevler kartı yerel staging çalışma ağacında. 151 açık. Sırada 161 var.
+
+## 29 Aralık 2026 · Görev 159
+
+[159 · Bugünkü görevler](docs/bugunku-gorevler-159.md) · 8/60 tamamlandı. Bugün filtresi yerel staging çalışma ağacında. Sırada 160 var. 151 açık.
+
+## 29 Aralık 2026 · Görev 158
+
+[158 · Öğrenci ana sayfası](docs/ogrenci-kartlari-158.md) · 7/60 tamamlandı. Öğrenci kartları yerel staging çalışma ağacında. Sırada 159 var. 151 açık.
+
+## 29 Aralık 2026 · Görev 157
+
+[157 · Yerel başlangıç ölçümleri](docs/baslangic-157.md) · 6/60 tamamlandı. Son testler geçti. Öğretmen mobil CLS 0,8337. 151 açık. Sırada 158 var.
+
+## 29 Aralık 2026 · Görev 156
+
+[156 · Yerel yedek ve geri dönüş kontrolü](docs/kurtarma-156.md) · 5/60 tamamlandı. 150 bellek içi provasında 51 tablo, 6.390 satır, bir PDF ve beklenen 10 belirsiz aktarım doğrulandı. 151 açık. Sırada 157 var.
+
+## 29 Aralık 2026 · Görev 155
+
+[155 · Ekran referansları](docs/ekranlar-155.md) · 38 eski LGS ve 42 Tarhan360 görünümü 9 ölçüde kaydedildi. 4/60 tamamlandı. Sırada 156 var. 151 harici doğrulama bekliyor.
+
+## 29 Aralık 2026 · Görev 154
+
+[154 · LGS ve Tarhan360 eşleştirmesi](docs/eslestirme-154.md) · 3/60 tamamlandı. 8 grup korundu, 6 taşındı, 20 kısmi, 4 eksik ve 2 kısıtlı. 155 görsel referanslar sırada. 151 açık.
+
+## 29 Aralık 2026 · Görev 153
+
+[153 · Eski LGS envanteri](docs/envanter-153.md) · 28 sekme, 12 ortak görünüm ve işlem grubu belgelendi. 154’te eski davranışları güncel LGS ve kademe portalıyla ayrı eşleştir. 151 açık.
+
+## 29 Aralık 2026 · Görev 152
+
+[60 görevlik geri kazanım planı](TASKS.md#plan-152) başladı. [152 · Sürüm doğrulaması](docs/referans-152.md) tamamlandı. Sırada 153 ile eski ekranların envanteri var. 151 harici doğrulama bekliyor. Canlı sisteme erişilmedi.
+
 ## 29 Aralık 2026 · Görev 151
 
 [151 · Harici yedek kontrolü ve dal eşitleme](docs/harici-151.md) · Yerel ZIP özeti ve ayrı anahtarla paket doğrulaması geçti. Harici kopyaların yolları bekleniyor.
