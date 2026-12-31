@@ -76,7 +76,7 @@ export const HomeTileGrid: React.FC<HomeTileGridProps> = ({
 
           if (!hasEnhancedPresentation) {
             return (
-              <button key={tab} type="button" className="tarhan-home-tile" onClick={() => onNavigate(tab)}>
+              <button key={tab} type="button" className="tarhan-home-tile" data-home-tab={tab} onClick={() => onNavigate(tab)}>
                 <span className="tarhan-home-tile-top">
                   <span className="tarhan-home-tile-icon"><Icon aria-hidden="true" /></span>
                   <ChevronRight className="tarhan-home-tile-arrow" aria-hidden="true" />
@@ -95,7 +95,7 @@ export const HomeTileGrid: React.FC<HomeTileGridProps> = ({
               key={tab}
               type="button"
               className={`tarhan-home-tile${featured ? ' is-featured' : ''}${tone ? ` tone-${tone}` : ''}`}
-              onClick={() => onNavigate(tab)}
+              data-home-tab={tab} onClick={() => onNavigate(tab)}
             >
               <span className="tarhan-home-tile-top">
                 <span className="tarhan-home-tile-icon"><Icon aria-hidden="true" /></span>

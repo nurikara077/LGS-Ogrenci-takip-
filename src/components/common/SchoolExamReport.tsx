@@ -2,7 +2,7 @@ import React,{useEffect,useRef,useState} from 'react';
 import {getLocalToday} from '../../utils/dateUtils';
 import {addCalendarDays} from '../../utils/teacherSchoolLearning';
 import {SCHOOL_LEVEL_LABELS,type SchoolLevel} from '../../utils/schoolLevelScope';
-import {pointKeysFor,rankDocumentPoints,rankSitting,type ComparisonRow,ANALYTICS_CAP,compareGroups,parseExamAnalyticsFilter,parseExamAnalyticsSnapshot,summarizeComparison,type AnalyticsClass,type ExamAnalyticsFilter,type ExamAnalyticsSnapshot} from '../../utils/schoolExamAnalytics';
+import {pointKeysFor,rankDocumentPoints,sittingBreakdown,type ComparisonRow,ANALYTICS_CAP,compareGroups,parseExamAnalyticsFilter,parseExamAnalyticsSnapshot,summarizeComparison,type AnalyticsClass,type ExamAnalyticsFilter,type ExamAnalyticsSnapshot} from '../../utils/schoolExamAnalytics';
 import {downloadExamWorkbook,printExamReport,type ReportSection} from '../../utils/schoolExamReportExport';
 import {ExamProgress,ExamTrend} from './ExamProgress';
 import {lgsSessionNets,lgsIssues,YKS_SECTIONS,type ExamType} from '../../utils/teacherSchoolExams';
@@ -62,7 +62,15 @@ export function SchoolExamReport({level,canCorrect=false}:{canCorrect?:boolean;k
  const names=Array.from(sessions.keys()).sort().reverse();
  const current=sessions.has(sitting)?sitting:names[0]??'';
  const attempts=sessions.get(current)??[];
- const ranking=rankSitting(attempts);
+ const breakdown=sittingBreakdown(attempts,visible?.classes??[]);
+ const ranking=breakdown.ranking;
+ const allClasses=filter.classId===null&&!filter.privateOnly;
+ const scope=allClasses?(canCorrect?'Kurum (seçili kademe)':'Yetkili grup'):'Filtrelenen grup';
+ const sittingSummary:ReportSection={title:'Seçili deneme ortalamaları',headers:['Kapsam','Katılımcı','Ortalama net'],rows:[
+   [scope,breakdown.total.participants,breakdown.total.averageNet],
+   ...breakdown.grades.map(g=>[g.grade+'. sınıf',g.participants,g.averageNet]),
+   ...breakdown.sections.map(c=>['Şube · '+c.name,c.participants,c.averageNet]),
+ ]};
  const pointKeys=pointKeysFor(filter.examType);
  const isLgs=filter.examType==='LGS';
  const sessionMeans=isLgs&&group?lgsSessionNets(group.rows.map(row=>row.result.scores)):null;
@@ -71,8 +79,8 @@ export function SchoolExamReport({level,canCorrect=false}:{canCorrect?:boolean;k
   const nets=lgsSessionNets([row.result.scores]);
   return [nets?.verbal??null,nets?.numeric??null];
  };
- const standings:ReportSection={title:'Net sıralaması',headers:['Net sırası','Öğrenci','Güncel sınıf',...(isLgs?['Sözel net','Sayısal net','Toplam net']:['Net']),'Net oranı (%)',...pointKeys.map(k=>k+' belge puanı')],
-  rows:ranking.map(({row,rank,net,rate})=>[rank,row.name,row.className??'Bireysel',...sessionColumns(row),net,rate,...pointKeys.map(k=>row.points?.[k]?.toLocaleString('tr-TR',{maximumFractionDigits:5})??'—')])};
+ const standings:ReportSection={title:'Net sıralaması',headers:[scope+' sırası','Öğrenci','Güncel sınıf','Sınıf düzeyi sırası','Şube sırası',...(isLgs?['Sözel net','Sayısal net','Toplam net']:['Net']),'Net oranı (%)',...pointKeys.map(k=>k+' belge puanı')],
+  rows:ranking.map(({row,rank,net,rate,gradeRank,sectionRank})=>[rank,row.name,row.className??'Bireysel',gradeRank,sectionRank,...sessionColumns(row),net,rate,...pointKeys.map(k=>row.points?.[k]?.toLocaleString('tr-TR',{maximumFractionDigits:5})??'—')])};
  const pointTables=pointKeys.map((k):ReportSection=>({
   title:k+' puan sıralaması',
   headers:['Puan sırası','Öğrenci','Güncel sınıf',k+' belge puanı','Net'],
@@ -84,7 +92,7 @@ export function SchoolExamReport({level,canCorrect=false}:{canCorrect?:boolean;k
   {title:'Sınıf ortalamaları',headers:['Güncel sınıf','Öğrenci','Kayıt','Ortalama net'],rows:summary.classes.map(s=>[s.name,s.students,s.attempts,s.averageNet])},
   {title:'Ders / test ortalamaları',headers:['Ders / test','Soru','Kayıt','Ort. doğru','Ort. yanlış','Ort. boş','Ort. net'],rows:summary.subjects.map(s=>[s.label,s.questions,s.attempts,s.averageCorrect,s.averageIncorrect,s.averageBlank,s.averageNet])},
   {title:'Öğrenci ortalamaları',headers:['Öğrenci','Güncel sınıf','Kayıt','Ortalama net'],rows:summary.students.map(s=>[s.name,s.className,s.attempts,s.averageNet])},
-  {title:'Tarih bazında gelişim',headers:['Tarih','Öğrenci','Kayıt','Ortalama net'],rows:summary.dates.map(s=>[s.date,s.students,s.attempts,s.averageNet])},standings,...pointTables
+  {title:'Tarih bazında gelişim',headers:['Tarih','Öğrenci','Kayıt','Ortalama net'],rows:summary.dates.map(s=>[s.date,s.students,s.attempts,s.averageNet])},sittingSummary,standings,...pointTables
  ];
  const meta=['Sıralama: '+current+' · Filtrelenen öğrenciler · Hariç tutulan tekrarlı kayıt: '+(attempts.length-ranking.length),SCHOOL_LEVEL_LABELS[level]+' · '+filter.examType+' · '+filter.from+' – '+filter.to,'Karşılaştırma: '+(group?.label??'—')+' · '+(group?.questions??0)+' soru',
   'Kapsam: '+(filter.privateOnly?'Bireysel':filter.classId===null?'Tüm yetkili öğrenciler':classes.find(c=>c.id===filter.classId)?.name??'Seçili sınıf'),
@@ -140,6 +148,9 @@ export function SchoolExamReport({level,canCorrect=false}:{canCorrect?:boolean;k
      <p className="text-xs text-slate-600">Sıralamalar seçili öğrenci grubunu kapsar. Eşit puanlar puan sıralamasında, eşit netler net sıralamasında aynı sırayı paylaşır (1, 2, 2, 4).</p>
      {ranking.length<attempts.length&&<p role="status" className="text-amber-800">{attempts.length-ranking.length} tekrarlı kayıt sıralamaya alınmadı.</p>}
     </div>
+    <p className="text-sm text-slate-600">Seçili denemede yalnızca tek geçerli sonucu olan öğrenciler sayılır. Katılmayanlar ortalamaya girmez. Sıfır net geçerli bir sonuçtur. Sınıf düzeyi ve şube sıraları seçili kapsam içindedir.</p>
+    {breakdown.missingGrade&&<p role="status" className="text-sm text-amber-800">Sınıf düzeyi bilgisi eksik olduğundan düzey sıralaması ve ortalaması gösterilmiyor.</p>}
+    <DataTable section={sittingSummary}/>
     <SittingTables key={filter.examType} net={standings} points={pointTables}/>
     {canCorrect&&<ReportedPoints key={key+group.signature+current} level={level} pointKeys={pointKeys} rows={attempts} reload={()=>{setSaved(true);reload();}}/>}
     {saved&&<p role="status">Değişiklik kaydedildi ve rapor yenilendi.</p>}

@@ -15,7 +15,7 @@ export const TASK_EDIT_LOCK_REASON =
   'Öğrenci ödevi Yaptım olarak işaretlediği için düzenleme kilitli.';
 
 export const CLASS_TASK_ASSIGNMENT_EDIT_LOCK_REASON =
-  'Sınıf atamasındaki en az bir öğrenci ödevi Yaptım olarak işaretlediği için tüm atama düzenlemeye kilitli.';
+  'Başlanmış, teslim edilmiş veya öğretmen kararı bulunan sınıf ataması topluca değiştirilemez.';
 
 export function isTaskEditLocked(task: TaskCompletionState): boolean {
   return ((task.taskType === 'TEST_TARGET' || task.task_type === 'TEST_TARGET')
@@ -37,5 +37,17 @@ export function getTaskEditLockReason(task: TaskCompletionState): string | undef
 export function getClassTaskAssignmentEditLockReason(
   tasks: readonly TaskCompletionState[],
 ): string | undefined {
-  return tasks.some(isTaskEditLocked) ? CLASS_TASK_ASSIGNMENT_EDIT_LOCK_REASON : undefined;
+  return tasks.some(task => isTaskEditLocked(task)
+    || (task.status != null && task.status !== 'PLANNED')
+    || task.verificationStatus === 'REJECTED' || task.verification_status === 'REJECTED'
+    || task.tests?.some(test => test.progress))
+    ? CLASS_TASK_ASSIGNMENT_EDIT_LOCK_REASON : undefined;
+}
+
+export function hasClassStudyRecords(
+  tasks: readonly {id: string}[],
+  records: readonly {dailyTaskId?: string; isDeleted?: boolean}[],
+): boolean {
+  const ids = new Set(tasks.map(task => task.id));
+  return records.some(record => !record.isDeleted && !!record.dailyTaskId && ids.has(record.dailyTaskId));
 }

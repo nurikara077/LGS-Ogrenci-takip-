@@ -1,6 +1,6 @@
 import {ClassExamReport} from "./ClassExamReport";
 import React, { useState } from 'react';
-import { useApp } from '../../context/AppContext';
+import {useAdminReportScope} from '../../hooks/useAdminReportScope';
 import { 
   AlertTriangle, 
   ArrowUpRight
@@ -17,17 +17,19 @@ interface TeacherReportsProps {
 
 export const TeacherReports: React.FC<TeacherReportsProps> = ({ onSelectStudent }) => {
   const { 
+    classes,
     studentProfiles, 
     examResultsEnabled,
     users, 
     dailyTasks, 
     studyRecords, 
     subjects, 
+    status,
     currentUser,
     getTeacherStudents,
     getTeacherVisibleTasks,
     getTeacherClasses,
-  } = useApp();
+  } = useAdminReportScope(false);
 
   const [timeRange, setTimeRange] = useState<'daily' | 'weekly' | 'monthly'>('weekly');
   const [selectedClass, setSelectedClass] = useState<string>('ALL');
@@ -43,7 +45,7 @@ export const TeacherReports: React.FC<TeacherReportsProps> = ({ onSelectStudent 
     ? studyRecords.filter((record) => visibleStudentIds.has(record.studentId)
       && isStudyRecordIncludedInMetrics(record, excludedTaskIds))
     : studyRecords.filter((record) => isStudyRecordIncludedInMetrics(record, excludedTaskIds));
-  const teacherClasses = currentUser.role === 'TEACHER' ? getTeacherClasses(currentUser.id) : [];
+  const teacherClasses = currentUser.role === 'TEACHER' ? getTeacherClasses(currentUser.id) : currentUser.role === 'INSTITUTE_ADMIN' ? classes : [];
   const today = getLocalToday();
   const {filteredStudents, filteredTasks, filteredStudyRecords, overdueTasks} = filterTeacherReportData({
     students: visibleStudents,
@@ -80,6 +82,7 @@ export const TeacherReports: React.FC<TeacherReportsProps> = ({ onSelectStudent 
       ? 'Henüz çalışma kaydı yok'
       : null;
 
+  if (status) return status;
   return (
     <div className="space-y-6">
       {testMetrics.assignments > 0 && <section className="space-y-1 rounded-xl border bg-white p-4">

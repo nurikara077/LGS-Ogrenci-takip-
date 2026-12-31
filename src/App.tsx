@@ -123,6 +123,7 @@ function MainAppContent() {
   const [managingEducationDirectory, setManagingEducationDirectory] = useState(false);
   const [highSchoolAssessment, setHighSchoolAssessment] = useState<'homework' | 'exams'>();
   const mainRef = useRef<HTMLElement>(null);
+  const adminReturnTile = useRef<string | null>(null);
   const previousIdentityRef = useRef(`${currentUser.id}:${currentUser.role}`);
 
   useEffect(() => {
@@ -133,6 +134,7 @@ function MainAppContent() {
 
     if (identityChanged) {
       setActiveTab(defaultTab);
+      adminReturnTile.current = null;
       setAdminSchoolLevel(null);
       setSelectedStudentId(null);
       setSelectedClassId(null);
@@ -186,13 +188,24 @@ function MainAppContent() {
   useEffect(() => {
     if (!isAuthenticated || isRestoringSession || !legacyPortalOpen) return;
     const frame = window.requestAnimationFrame(() => {
+      if (activeTab === 'admin-dashboard' && currentUser.role === 'INSTITUTE_ADMIN'
+        && !managingEducationAccess && adminReturnTile.current) {
+        const tile = Array.from<HTMLButtonElement>(mainRef.current?.querySelectorAll<HTMLButtonElement>('[data-home-tab]') ?? [])
+          .find(button => button.dataset.homeTab === adminReturnTile.current);
+        if (tile) {
+          tile.focus({preventScroll: true});
+          tile.scrollIntoView({block: 'nearest'});
+          adminReturnTile.current = null;
+          return;
+        }
+      }
       window.scrollTo({top: 0, left: 0, behavior: 'auto'});
       if (mainRef.current) mainRef.current.scrollTop = 0;
       mainRef.current?.querySelectorAll<HTMLElement>('[data-module-scroll-region]')
         .forEach((region) => { region.scrollTop = 0; });
     });
     return () => window.cancelAnimationFrame(frame);
-  }, [isAuthenticated, isRestoringSession, legacyPortalOpen, activeTab, selectedStudentId, selectedClassId]);
+  }, [isAuthenticated, isRestoringSession, legacyPortalOpen, activeTab, selectedStudentId, selectedClassId, managingEducationAccess, currentUser.role]);
 
   if (isRestoringSession && (!hasSessionPreview || isolatedSchoolPortal || adminSchoolPortalPreview || currentUser.role === 'TEACHER' || currentUser.role === 'STUDENT')) {
     return <div className="tarhan-app-shell min-h-screen flex flex-col items-center justify-center gap-4" role="status">
@@ -414,7 +427,7 @@ function MainAppContent() {
         {activeTab === 'student-detail' && selectedStudentId && (
           <StudentDetail
             studentId={selectedStudentId}
-            onBack={() => navigateBack('teacher-students')}
+            onBack={() => navigateBack(currentUser.role === 'INSTITUTE_ADMIN' ? 'admin-reports' : 'teacher-students')}
             onOpenPlanner={handleOpenPlannerForStudent}
             onOpenAssignResource={(sId) => {
               setSelectedStudentId(sId);
@@ -466,11 +479,15 @@ function MainAppContent() {
         )}
 
         {/* INSTITUTE ADMIN VIEWS */}
+        {currentUser.role === 'INSTITUTE_ADMIN' && <>
         {activeTab === 'admin-dashboard' && (
           <InstituteDashboard
             onSelectClass={handleSelectClass}
-            onNavigateTab={setActiveTab}
-            onManageEducationAccess={educationLevelPortalEnabled ? () => setManagingEducationAccess(true) : undefined}
+            onNavigateTab={tab => { adminReturnTile.current = tab; setActiveTab(tab); }}
+            onManageEducationAccess={educationLevelPortalEnabled ? () => {
+              adminReturnTile.current = 'admin-education-access';
+              setManagingEducationAccess(true);
+            } : undefined}
           />
         )}
 
@@ -515,6 +532,7 @@ function MainAppContent() {
             onSelectStudent={handleSelectStudent}
           />
         )}
+        </>}
       </main>
 
       {/* Notifications Modal */}

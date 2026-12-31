@@ -1,4 +1,4 @@
-import {YKS_SECTIONS,type YksType,type ExamStudent,type YksRow} from './teacherSchoolExams.js';
+import {YKS_SECTIONS,type YksType,type ExamStudent,type YksRow,type YksFileSource} from './teacherSchoolExams.js';
 import type {ExamPdfPage,ExamPdfTextItem} from '../types';
 export const YKS_MAX_FILE_BYTES=5*1024*1024;
 export const YKS_MAX_SHEET_ROWS=500;
@@ -214,4 +214,11 @@ export function readYksPdfPages(pages:ExamPdfPage[],type:YksType):YksImportSheet
  }
  if(rows.length<2)throw Error('PDF tablosunda öğrenci satırı bulunamadı.');
  return {name:'PDF tablosu',rows};
+}
+
+// PDF readers can transfer the buffer to a worker. Capture its source before reading.
+export async function yksFileSource(format:'PDF'|'XLSX', bytes:ArrayBuffer):Promise<YksFileSource>{
+  if(format==='XLSX') return {kind:'EXCEL'};
+  const digest=await crypto.subtle.digest('SHA-256',bytes);
+  return {kind:'PDF',sha256:Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,'0')).join('')};
 }

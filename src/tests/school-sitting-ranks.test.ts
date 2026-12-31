@@ -14,6 +14,11 @@ describe('document standings',()=>{
     const r=pupil(String(i),[10,13,14,16][i],{[key]:value});
     r.result.examType=type;
     const score=r.result.scores[0];
+    if(type==='TYT')r.result.scores.push(
+      {section:'TURKISH',questionCount:40,correct:0,incorrect:0},
+      {section:'SOCIAL',questionCount:20,correct:0,incorrect:0},
+      {section:'SCIENCE',questionCount:20,correct:0,incorrect:0}
+    );
     if(type==='YDT')Object.assign(score,{section:'LANGUAGE',questionCount:80});
     if(type==='LGS')Object.assign(score,{section:'Matematik',questionCount:20});
     return r;
@@ -31,6 +36,13 @@ describe('document standings',()=>{
   expect(order('SAY')).toEqual([['a',1],['b',2]]);
   expect(order('SÖZ')).toEqual([['c',1]]);
   expect(order('TYT')).toEqual([]);
+ });
+ it('excludes a math-only TYT result even when document points exist',()=>{
+  const incomplete=pupil('incomplete',16,{TYT:480});
+  incomplete.result.examType='TYT';
+  const comparison=compareGroups([incomplete]);
+  expect(comparison.groups).toHaveLength(0);
+  expect(comparison.excluded).toBe(1);
  });
  it('omits invalid points and duplicate attempts from point ranks',()=>{
   const net=eligible(pupil('a',13,{EA:460}),pupil('a',14,{EA:460}),pupil('b',20,{EA:501}),pupil('c',10,{EA:1.123456}),pupil('d',9,{EA:400}));

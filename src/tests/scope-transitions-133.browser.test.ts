@@ -17,7 +17,7 @@ const makeDirectory=(level:string,kind:string)=>{
  const resources=classes.map((c,i)=>({id:prefix+'book'+i,name:prefix+' Kitap '+i,gradeLevel:c.gradeLevel,subjectId:subjects[0].id,subjectName:subjects[0].name,totalPages:100}));
  return {allowedLevels:levels,educationLevel:level,kind,classes:kind==='RESOURCES'?[]:classes,classCount:kind==='RESOURCES'?0:classes.length,students:kind==='STUDENTS'?students:[],studentCount:kind==='STUDENTS'?students.length:0,subjects:kind==='RESOURCES'?subjects:[],subjectCount:kind==='RESOURCES'?subjects.length:0,resources:kind==='RESOURCES'?resources:[],resourceCount:kind==='RESOURCES'?resources.length:0,teachers:[],teacherCount:0};
 };
-async function setup(kind:string){
+async function setup(kind:string,studentDay?:(level:string)=>{today:string;tasks:Record<string,unknown>[];progress?:unknown;books?:import('../utils/studentSchoolPortal').StudentPortalBook[];study?:import('../utils/studentSchoolPortal').StudentPortalStudy[];packages?:unknown[]},revoked=()=>false,resourceTargets=false){
  const bundle=await build({stdin:{contents:`
  import React from 'react';import {createRoot} from 'react-dom/client';
  import {AdminSchoolWorkspace} from './src/components/admin/AdminSchoolWorkspace';
@@ -50,9 +50,9 @@ async function setup(kind:string){
   }
   if(action==='admin-school-resource-detail'){
    const item=makeDirectory(l,'RESOURCES').resources.find(r=>r.id===data.resourceId)!;
-   return ok(route,{educationLevel:l,resourceId:item.id,name:item.name,publisher:null,gradeLevel:item.gradeLevel,subjectId:item.subjectId,totalPages:100,startPage:1,endPage:100,version:'a'.repeat(64),units:[],unitCount:0,topics:[],topicCount:0,tests:[],testCount:0,targets:[],targetCount:0,assignments:[],assignmentCount:0});
+   return ok(route,{educationLevel:l,resourceId:item.id,name:item.name,publisher:null,gradeLevel:item.gradeLevel,subjectId:item.subjectId,totalPages:100,startPage:1,endPage:100,version:'a'.repeat(64),units:[],unitCount:0,topics:[],topicCount:0,tests:[],testCount:0,targets:resourceTargets&&item.id.endsWith("0")?[{kind:"STUDENT",id:prefix+"0",name:prefix+" Öğrenci 0"}]:[],targetCount:resourceTargets&&item.id.endsWith("0")?1:0,assignments:resourceTargets?[{id:"assigned",kind:"STUDENT",targetId:prefix+"1",name:prefix+" Öğrenci 1"}]:[],assignmentCount:resourceTargets?1:0});
   }
-  if(action==='teacher-school-portal-preview')return ok(route,{access:{assignedLevels:levels,grantedLevels:levels,allowedLevels:levels,defaultLevel:M,status:'READY'},educationLevel:l,studentCount:1,students:[{id:prefix+'pupil',name:prefix+' Öğrenci',className:grade+'-A',gradeLevel:grade,individuallyAssigned:false}]});
+  if(action==='teacher-school-portal-preview')return ok(route,{access:{assignedLevels:levels,grantedLevels:levels,allowedLevels:levels,defaultLevel:M,status:'READY'},educationLevel:l,studentCount:revoked()?0:1,students:revoked()?[]:[{id:prefix+'pupil',name:prefix+' Öğrenci',className:grade+'-A',gradeLevel:grade,individuallyAssigned:false}]});
   if(action==='teacher-school-homework-preview')return ok(route,{educationLevel:l,taskCount:1,activeCount:1,overdueCount:0,pendingCount:0,targetCount:0,tasks:[{id:prefix+'task',studentId:prefix+'pupil',studentName:prefix+' Öğrenci',subjectName:'Matematik',resourceName:null,title:prefix+' Ödev',taskType:'FREE_TASK',taskDate:day,dueDate:day,status:'PLANNED',verificationStatus:'PENDING',isCompleted:false,canApprove:false,targetQuestions:null,targetMinutes:null,startPage:null,endPage:null,batchId:prefix+'batch',batchClassName:grade+'-A'}],targets:[]});
   if(action==='teacher-school-homework-management')return ok(route,{educationLevel:l,id:data.taskId,token:'a'.repeat(32),groupCount:1,isClass:true,className:grade+'-A',canEdit:true,canDelete:true,lockReason:null,title:prefix+' Ödev',taskType:'FREE_TASK',taskDate:day,dueDate:day,targetQuestions:null,targetMinutes:null,startPage:null,endPage:null,studyCount:0,studyQuestions:0,studyMinutes:0,tests:[]});
   if(action==='teacher-school-assignment-options'){
@@ -61,6 +61,16 @@ async function setup(kind:string){
    return ok(route,{educationLevel:l,recipients:[{id:data.target.recipientId+'pupil',name:data.target.recipientId+' Öğrenci'}],books:[{id:data.target.recipientId+'book',name:data.target.recipientId+' Kitap',startPage:1,endPage:100}],tests:[]});
   }
   if(action==='student-school-levels')return ok(route,levels);
+  if(action==='student-book-search'&&studentDay){
+   const matches=(studentDay(l).books??[]).filter(b=>b.name.includes(data.term));
+   return ok(route,{educationLevel:l,userId:'account',total:matches.length,subjects:[],resources:matches.slice(data.page*24,data.page*24+24)});
+  }
+  if(action==='student-school-portal'&&studentDay){
+   const {today,tasks,progress,books=[],study=[],packages}=studentDay(l);
+   const rows=tasks.map((task,i)=>({id:String(i),title:'Görev '+i,subjectName:'Matematik',resourceName:null,kind:'FREE_TASK',taskDate:today,dueDate:today,status:'PENDING',verificationStatus:'PENDING',completed:false,canSubmit:true,startPage:null,endPage:null,targetQuestions:null,targetMinutes:null,tests:[],...task}));
+   const offset=data?.offset??0;
+   return ok(route,{educationLevel:l,studentId:'pupil',userId:'account',name:'Deneme',className:'8-A',today,progress,packages,packageCount:packages?.length,weekStart:data?.weekStart,taskCount:rows.length,resourceCount:books.length,studyCount:study.length,tasks:rows.slice(offset,offset+500),resources:books.slice(0,300),study:study.slice(0,300),exams:{educationLevel:l,studentId:'pupil',resultCount:0,results:[]}});
+  }
   if(action==='student-school-portal')return ok(route,{educationLevel:l,studentId:prefix+'pupil',userId:'account',name:prefix+' Öğrenci',className:grade+'-A',today:day,taskCount:1,resourceCount:0,studyCount:0,tasks:[{id:prefix+'task',title:prefix+' Ödev',subjectName:'Matematik',resourceName:null,kind:'FREE_TASK',taskDate:day,dueDate:day,status:'PENDING',verificationStatus:'PENDING',completed:false,canSubmit:true,startPage:null,endPage:null,targetQuestions:null,targetMinutes:null,tests:[]}],resources:[],study:[],exams:{educationLevel:l,studentId:prefix+'pupil',resultCount:0,results:[]}});
   if(/mutate|write|create|manage$|approval|delete|save/i.test(action))writes.push(action);
   return route.fulfill({status:403,body:'blocked synthetic request'});
@@ -151,3 +161,1372 @@ browserTest('133 student profile switch discards open study form and task filter
   await absent(note);expect(await button(p,'Tümü').count()).toBe(0);expect(s.writes).toEqual([]);expect(s.errors).toEqual([]);
  }finally{await s.close();}
 },30000);
+
+browserTest('159 today counter matches scheduled work across school dates and page boundaries',async()=>{
+ const tasks=[
+  {taskDate:'2026-12-31',dueDate:'2027-01-02',startPage:1,endPage:10},
+  {taskDate:'2027-01-01',dueDate:'2027-01-01',completed:true,canSubmit:false},
+  {taskDate:'2027-01-02',dueDate:'2027-01-02'},
+  {taskDate:'2026-12-31',dueDate:'2027-01-01',controlDate:'2027-01-02',startPage:11,endPage:20},
+ ];
+ let sample:{today:string;tasks:Record<string,unknown>[]}={today:'2026-12-31',tasks};
+ const s=await setup('STUDENT',()=>sample),p=s.page;
+ try{
+  await button(p,'Ortaokul').click();
+  async function check(today:string,ids:number[],rows:Record<string,unknown>[]=tasks){
+   sample={today,tasks:rows};
+   await button(p,'Yenile').click();
+   await button(p,'Bugünkü görevler '+ids.length).click();
+   const list=p.getByRole('region',{name:'Bugünkü görevler'});
+   await list.getByText('Bugünkü görevler ('+ids.length+')',{exact:false}).waitFor();
+   expect(await list.locator('article h3').allTextContents()).toEqual(ids.map(i=>'Görev '+i));
+   if(!ids.length)await list.getByText('Bugün için planlanmış görev yok.').waitFor();
+   await button(p,'Tümü').click();
+   await button(p,'Ana Sayfa').click();
+  }
+  await check('2026-12-31',[0,3]);
+  await check('2027-01-01',[0,1,3]);
+  await check('2027-01-02',[2]);
+  await check('2027-01-03',[]);
+  await check('2027-01-04',[500],[...Array(500).fill({taskDate:'2027-01-05',dueDate:'2027-01-05'}),{}]);
+  expect(s.errors).toEqual([]);expect(s.writes).toEqual([]);
+ }finally{await s.close();}
+},30000);
+
+browserTest('160 approved card separates pending deliveries and reports truncated details',async()=>{
+ const verified={verificationStatus:'VERIFIED',canSubmit:false,completed:true};
+ const tasks=[
+  verified,{completed:true,canSubmit:false},{status:'LATE_COMPLETED'},
+  {completed:true,verificationStatus:'REJECTED'}, {...verified,taskDate:'2026-12-28',dueDate:'2026-12-28'},{}
+ ];
+ let sample:{today:string;tasks:Record<string,unknown>[];progress?:unknown}={today:day,tasks};
+ const s=await setup('STUDENT',()=>sample),p=s.page;
+ try{
+  await button(p,'Ortaokul').click();
+  const card=(n:number)=>button(p,'Tamamlanan görevler '+n+' Yalnızca öğretmen onaylı');
+  await p.getByText(/teslim edilip onay bekleyen 2 görev/).waitFor();
+  await card(1).click();
+  const list=p.getByRole('region',{name:'Öğretmen onaylı görevler'});
+  await list.waitFor();
+  expect(await list.locator('article h3').allTextContents()).toEqual(['Görev 0']);
+  await button(p,'Tamamlanan').click();
+  await p.getByText('Görev 1',{exact:true}).waitFor();
+  await p.getByText('Reddedildi',{exact:true}).waitFor();
+  await button(p,'Ana Sayfa').click();
+  sample={today:day,tasks:[]};
+  await button(p,'Yenile').click();await card(0).click();
+  await list.getByText('Henüz öğretmen onaylı görev yok.').waitFor();
+  await button(p,'Ana Sayfa').click();
+  const counts={total:501,approved:2,review:0,open:499,overdue:0};
+  sample={today:day,tasks:[verified,...Array(499).fill({}),verified],progress:{weekly:counts,overall:counts}};
+  await button(p,'Yenile').click();await card(2).click();
+  await list.getByText('Son 500 ödev içinde 1 onaylı görev gösteriliyor.').waitFor();
+  expect(await list.locator('article').count()).toBe(1);
+  expect(s.errors).toEqual([]);expect(s.writes).toEqual([]);
+ }finally{await s.close();}
+},30000);
+
+browserTest('161 overdue card and warning open only unfinished past-due assignments',async()=>{
+ const past={taskDate:'2026-12-24',dueDate:'2026-12-26'};
+ const closed=[{...past,completed:true},{...past,status:'COMPLETED'},{...past,status:'LATE_COMPLETED'},
+   {...past,verificationStatus:'VERIFIED',canSubmit:false},{...past,completed:true,verificationStatus:'REJECTED'}];
+ const current=[{...past,dueDate:day,status:'OVERDUE'},{...past,dueDate:'2026-12-28'}];
+ let sample:{today:string;tasks:Record<string,unknown>[];progress?:unknown}={
+   today:day,tasks:[past,...closed,...current,{...past,dueDate:'2026-12-25',status:'IN_PROGRESS'}]};
+ const s=await setup('STUDENT',()=>sample),p=s.page;
+ try{
+  await button(p,'Ortaokul').click();
+  const list=p.getByRole('region',{name:'Geciken ödevler'});
+  for(const label of ['Geciken ödevler 2','Gecikenleri göster']){
+   await button(p,label).click();
+   await list.waitFor();
+   expect(await list.locator('article h3').allTextContents()).toEqual(['Görev 8','Görev 0']);
+   await button(p,'Ana Sayfa').click();
+  }
+  sample={today:day,tasks:[...closed,...current]};
+  await button(p,'Yenile').click();await button(p,'Geciken ödevler 0').waitFor();
+  expect(await button(p,'Gecikenleri göster').count()).toBe(0);
+  await button(p,'Ödevler').click();await button(p,'Geciken').click();
+  await list.getByText('Geciken ödevin yok.').waitFor();
+  await button(p,'Ana Sayfa').click();
+  const counts={total:501,approved:0,review:0,open:499,overdue:2};
+  sample={today:day,tasks:[past,...Array(499).fill({}),past],progress:{weekly:counts,overall:counts}};
+  await button(p,'Yenile').click();await button(p,'Geciken ödevler 2').click();
+  await list.getByText('Son 500 ödev içinde 1 geciken ödev gösteriliyor.').waitFor();
+  expect(s.errors).toEqual([]);expect(s.writes).toEqual([]);
+ }finally{await s.close();}
+},30000);
+
+browserTest('163 weekly card matches distinct scheduled tasks, approvals and current week navigation',async()=>{
+ const verified={verificationStatus:'VERIFIED',canSubmit:false,completed:true};
+ let sample:{today:string;tasks:Record<string,unknown>[]}={today:'2026-12-30',tasks:[
+  {...verified,taskDate:'2026-12-28',dueDate:'2026-12-31',startPage:1,endPage:12},
+  {taskDate:'2026-12-30',dueDate:'2026-12-30',completed:true,canSubmit:false},
+  {...verified,taskDate:'2026-12-27',dueDate:'2026-12-27',controlDate:'2026-12-29'},
+  {taskDate:'2027-01-03',dueDate:'2027-01-03'},
+  {...verified,taskDate:'2027-01-04',dueDate:'2027-01-04'}
+ ]};
+ const s=await setup('STUDENT',()=>sample),p=s.page;
+ try{
+  await button(p,'Ortaokul').click();
+  const card=button(p,'Haftalık programım');
+  const label='3 görev · 1 öğretmen onaylı';
+  await card.getByText(label,{exact:true}).waitFor();
+  await card.click();
+  await p.getByText(label,{exact:true}).waitFor();
+  expect(await p.getByRole('heading',{name:'Görev 0',exact:true}).count()).toBe(3);
+  expect(await p.getByRole('heading',{name:'Görev 2',exact:true}).count()).toBe(0);
+  await p.getByText(/Kontrol günü · Görev 2/).waitFor();
+  await button(p,'Sonraki').click();
+  await p.getByText('1 görev · 1 öğretmen onaylı',{exact:true}).waitFor();
+  await button(p,'Ana Sayfa').click();await card.getByText(label).click();
+  await p.getByText('28.12.2026 – 03.01.2027',{exact:true}).waitFor();
+  await button(p,'Ana Sayfa').click();
+  sample={today:day,tasks:[]};
+  await button(p,'Yenile').click();await card.getByText('Bu hafta görev yok.').waitFor();
+  await card.click();await p.getByText('0 görev · 0 öğretmen onaylı').waitFor();
+  await button(p,'Ana Sayfa').click();
+  sample={today:day,tasks:[...Array(500).fill({}),verified]};
+  await button(p,'Yenile').click();await card.getByText('501 görev · 1 öğretmen onaylı').waitFor();
+  expect(s.errors).toEqual([]);expect(s.writes).toEqual([]);
+ }finally{await s.close();}
+},30000);
+
+browserTest('164 book summary matches assigned ranges across filters and snapshot boundary',async()=>{
+ const book=(i:number,pages:number,done:number)=>({id:'b'+i,name:'Kitap '+i,subjectName:'Fen',startPage:11,endPage:10+pages,completedPages:done,tests:[]});
+ let books=[book(1,10,10),book(2,30,5),book(3,10,0)];
+ const s=await setup('STUDENT',()=>({today:day,tasks:[],books})),p=s.page;
+ try{
+  await button(p,'Ortaokul').click();
+  const card=button(p,'Kaynaklarım'),summary='3 kitap · 1 tamamlandı · 15/50 sayfa (%30)';
+  await card.getByText(summary).click();
+  const list=p.getByRole('region',{name:'Kitaplarım'});
+  await list.getByText('3 kitap',{exact:true}).waitFor();
+  expect(await list.locator('article').count()).toBe(3);
+  expect(await list.getByText('Tamamlandı',{exact:true}).count()).toBe(1);
+  await p.getByRole('searchbox').fill('Kitap 2');
+  await list.getByText('1 kitap',{exact:true}).waitFor();
+  await p.getByText(summary,{exact:true}).waitFor();
+  await button(p,'Ana Sayfa').click();
+  books=[];await button(p,'Yenile').click();
+  await card.getByText('Atanmış kaynak yok.').waitFor();
+  books=Array.from({length:301},(_,i)=>book(i,1,i===300?1:0));
+  await button(p,'Yenile').click();
+  await card.getByText(/301 kitap · 1 tamamlandı · 1\/301 sayfa/).click();
+  await list.getByText('301 kitap · Sayfa 1 / 13',{exact:true}).waitFor();
+  expect(await list.locator('article').count()).toBe(24);
+  expect(s.errors).toEqual([]);expect(s.writes).toEqual([]);
+ }finally{await s.close();}
+},30000);
+
+browserTest('165 performance shows approvals and school-day totals without losing study or exam access',async()=>{
+ const record=(id:string,date:string,questions:number,minutes:number)=>({id,date,questions,minutes,subjectName:'Fen',resourceName:null,startPage:null,endPage:null});
+ let study=[record('a',day,10,20),record('b',day,5,7),record('c','2026-12-26',80,90)];
+ const tasks=[{completed:true,canSubmit:false,verificationStatus:'VERIFIED'},{completed:true,canSubmit:false}];
+ const s=await setup('STUDENT',()=>({today:day,tasks,study})),p=s.page;
+ try{
+  await button(p,'Ortaokul').click();
+  const card=button(p,'Performansım'),label='Bugün · 2 çalışma · 27 dk · 15 soru';
+  await card.getByText('1 onaylı görev').waitFor();
+  await card.getByText(label).click();
+  await p.getByRole('region',{name:'Performansım'}).getByText(label).waitFor();
+  await p.getByText('Son 3 çalışma kaydı').waitFor();
+  await button(p,'Sınavlar').click();
+  await p.getByRole('heading',{name:'Sınavlar',exact:true}).waitFor();
+  await button(p,'Ana Sayfa').click();
+  await p.locator('.arena-student-menu').getByRole('button',{name:'Çalışmalarım'}).click();
+  await p.getByText('Son 3 çalışma kaydı').waitFor();
+  await button(p,'Ana Sayfa').click();
+  study=[];await button(p,'Yenile').click();
+  await card.getByText('Bugün · 0 çalışma · 0 dk · 0 soru').waitFor();
+  study=Array.from({length:301},(_,i)=>record(String(i),day,1,2));
+  await button(p,'Yenile').click();
+  await card.getByText('Son 300 kayıtta bugün · 300 çalışma · 600 dk · 300 soru').waitFor();
+  expect(s.errors).toEqual([]);expect(s.writes).toEqual([]);
+ }finally{await s.close();}
+},30000);
+
+browserTest('166 performance uses selected profile, merges overlapping pages and retains history links',async()=>{
+ const row=(id:string,date:string,questions:number,startPage:number,endPage:number)=>({id,date,questions,minutes:10,subjectName:'Fen',resourceName:'Kitap',startPage,endPage});
+ const test={id:'12345678-1234-4234-8234-123456789012',label:'Fen',questions:10,revision:1,submitted:true,correct:7,incorrect:2,blank:1};
+ const s=await setup('STUDENT',level=>({today:day,tasks:level===M?[{tests:[test],completed:true,canSubmit:false,verificationStatus:'VERIFIED'}]:[],
+   study:level===M?[row('a','2026-10-02',12,1,5),row('b','2026-10-01',10,4,7),row('c','2026-08-31',55,1,6)]:[]})),p=s.page;
+ try{
+  await button(p,'Ortaokul').click();await button(p,'Performansım').click();
+  const panel=p.getByRole('region',{name:'Performansım'});
+  await p.getByRole('heading',{name:'Performansım',exact:true}).waitFor();
+  await panel.getByText('22 soru',{exact:true}).waitFor();
+  expect(await panel.getByLabel('Soru toplamları',{exact:true}).locator('dd').allTextContents()).toEqual(['0 soru','0 soru','0 soru']);
+  await panel.getByText(/Ölçülen başarı %70/).waitFor();
+  await panel.getByText('7',{exact:true}).waitFor();
+  await panel.getByRole('button',{name:/Sınav sonuçlarım/}).click();
+  await p.getByRole('heading',{name:'Sınavlar',exact:true}).waitFor();
+  await button(p,'Ana Sayfa').click();await button(p,'Performansım').click();
+  await panel.getByRole('button',{name:/Çalışmalarım/}).click();
+  await p.getByRole('heading',{name:'Çalışmalarım',exact:true}).waitFor();
+  await button(p,'Kademe değiştir').click();await button(p,'Lise').click();await button(p,'Performansım').click();
+  await panel.locator('[aria-label="Okul yılı soru toplamı"]',{hasText:/^0 soru$/}).waitFor();
+  await panel.getByText('Bu dönem için sayfa kaydı yok.').waitFor();
+  expect(await panel.getByText(/Ölçülen başarı|22 soru/).count()).toBe(0);
+  expect(s.errors).toEqual([]);expect(s.writes).toEqual([]);
+ }finally{await s.close();}
+},30000);
+
+browserTest('168 duration panel hides ratios for missing goals and incomplete history',async()=>{
+ const record=(id:string,minutes:number)=>({id,date:day,minutes,questions:0,subjectName:'Fen',resourceName:null,startPage:null,endPage:null});
+ let tasks:Record<string,unknown>[]=[{targetMinutes:null}],study=[record('a',30)];
+ const s=await setup('STUDENT',()=>({today:day,tasks,study})),p=s.page;
+ try{
+  await button(p,'Ortaokul').click();await button(p,'Performansım').click();
+  const duration=p.getByRole('region',{name:'Çalışma süresi',exact:true});
+  const daily=duration.getByRole('region',{name:'Bugün çalışma süresi'});
+  await daily.getByText('Hedef belirlenmedi').waitFor();
+  await daily.getByText('Gerçekleşen 30 dk').waitFor();
+  expect(await duration.innerText()).not.toContain('%');
+  expect(await duration.locator('progress').count()).toBe(0);
+  tasks=[{targetMinutes:60}];await button(p,'Yenile').click();
+  await daily.getByText('Tamamlanma %50').waitFor();
+  study=[record('a',75)];await button(p,'Yenile').click();
+  await daily.getByText('Hedef 15 dk aşıldı.').waitFor();
+  study=Array.from({length:301},(_,i)=>record(String(i),1));await button(p,'Yenile').click();
+  await daily.getByText('Kayıtlarda görünen 300 dk').waitFor();
+  expect(await duration.innerText()).not.toContain('%');
+  expect(s.errors).toEqual([]);expect(s.writes).toEqual([]);
+ }finally{await s.close();}
+},30000);
+
+browserTest('169 subject details reconcile with the school year and exclude unscored rows from accuracy',async()=>{
+ const row=(id:string,subjectName:string,questions:number,minutes:number,score:string|null)=>({id,subjectName,questions,minutes,score,date:day,resourceName:'Kitap '+id,startPage:null,endPage:null});
+ const study=[row('a','Fen',8,15,'Test 1 · D 7 · Y 1 · B 2'),row('b','Fen',4,5,null),row('c','Türkçe',3,6,null),
+  {...row('d','Fen',90,90,null),date:'2026-08-31'}];
+ const s=await setup('STUDENT',()=>({today:day,tasks:[],study})),p=s.page;
+ try{
+  await button(p,'Ortaokul').click();await button(p,'Performansım').click();
+  const group=p.getByRole('region',{name:'Ders dağılımı'});
+  await group.getByText('Başarı %70 (7/10)').waitFor();
+  await group.getByText('Başarı verisi yok').waitFor();
+  await group.getByText('12 soru · 20 dk').click();
+  expect(await group.locator('li:visible').count()).toBe(2);
+  await group.getByText('8 soru · 15 dk',{exact:true}).waitFor();
+  await group.getByText('4 soru · 5 dk',{exact:true}).waitFor();
+  await group.getByText('3 soru · 6 dk',{exact:true}).first().click();
+  expect(await group.locator('li:visible').count()).toBe(3);
+  expect(await group.getByText(/Kitap d/).count()).toBe(0);
+  await p.locator('[aria-label="Okul yılı soru toplamı"]',{hasText:/^15 soru$/}).waitFor();
+  expect(s.errors).toEqual([]);expect(s.writes).toEqual([]);
+ }finally{await s.close();}
+},30000);
+
+browserTest('170 homework chart opens the same grouped, individual and approved rows',async()=>{
+ const verified={completed:true,verificationStatus:'VERIFIED',canSubmit:false};
+ const pack={id:'12345678-1234-4234-8234-123456789012',studentId:'pupil',studentName:'Deneme',title:'İki bölüm',taskDate:day,dueDate:day,percent:50,completed:false,verified:false,canApprove:false,
+  parts:[{taskId:'0',label:'A',position:1,percent:100,completed:true,verified:true},{taskId:'1',label:'B',position:2,percent:0,completed:false,verified:false}]};
+ let sample:{today:string;tasks:Record<string,unknown>[];packages?:unknown[]}={today:day,packages:[pack],
+   tasks:[verified,{},verified,{completed:true,canSubmit:false},{taskDate:'2026-12-28',dueDate:'2026-12-28'},{}]};
+ const s=await setup('STUDENT',()=>sample),p=s.page;
+ try{
+  await button(p,'Ortaokul').click();
+  const chart=p.getByRole('region',{name:'Ödev durumu'});
+  for(const [label,n,max] of [['Tamamlanan',2,5],['Bekleyen',3,5],['Öğretmen onaylı',2,5]] as const){
+   await button(p,'Performansım').click();
+   const bar=chart.getByRole('button',{name:label+' · '+n+' / '+max+' · Listeyi aç',exact:true});
+   await chart.waitFor();
+   expect(await bar.count()).toBe(1);
+   await bar.click();
+   await p.locator('button[aria-pressed=true]').filter({hasText:label}).waitFor();
+   const rows=label==='Öğretmen onaylı'?p.getByRole('region',{name:'Öğretmen onaylı görevler'}).locator('article'):p.locator('main > article');
+   expect(await rows.count()).toBe(n);
+   if(label==='Bekleyen')await p.getByText('İki bölüm',{exact:true}).waitFor();
+   await button(p,'Ana Sayfa').click();
+  }
+  sample={today:day,tasks:[]};await button(p,'Yenile').click();await button(p,'Performansım').click();
+  await chart.getByText('Gösterilecek ödev yok.').waitFor();
+  expect(await chart.locator('button').count()).toBe(0);
+  sample={today:day,tasks:[verified,...Array(499).fill({}),verified]};
+  await button(p,'Yenile').click();
+  await chart.getByText(/Grafikler yalnızca/).waitFor();
+  await chart.getByRole('button',{name:'Öğretmen onaylı · 1 / 500 · Listeyi aç'}).click();
+  await p.getByText('Son 500 ödev içinde 1 onaylı görev gösteriliyor.').waitFor();
+  expect(s.errors).toEqual([]);expect(s.writes).toEqual([]);
+ }finally{await s.close();}
+},30000);
+
+browserTest('171 combines inclusive dates, subject and resource on both student screens',async()=>{
+ const record=(id:string,date:string,subjectName:string|null,resourceName:string|null,questions:number)=>({
+  id,date,subjectName,resourceName,questions,minutes:5,startPage:1,endPage:2});
+ const study=[record('a',day,'Fen','Kitap A',10),record('b','2026-12-26','Fen','Kitap A',20),
+  record('c',day,'Fen','Kitap B',30),record('d',day,'Türkçe','Kitap A',40),record('e',day,null,null,5)];
+ const s=await setup('STUDENT',()=>({today:day,tasks:[],study})),p=s.page;
+ try{
+  await button(p,'Ortaokul').click();
+  for(const performance of [true,false]){
+   await p.locator('.arena-student-menu').getByRole('button',{name:performance?'Performansım':'Çalışmalarım'}).click();
+   const filters=p.getByRole('region',{name:'Çalışma filtreleri'});
+   const start=filters.getByLabel('Başlangıç tarihi'),end=filters.getByLabel('Bitiş tarihi');
+   const [subject,resource]=[filters.locator('select').nth(0),filters.locator('select').nth(1)];
+   const clear=button(p,'Filtreleri temizle');
+   const entries=performance?p.getByRole('region',{name:'Ders dağılımı'}).locator('li'):p.locator('main > article');
+   await filters.waitFor();expect(await entries.count()).toBe(5);
+   await start.fill('2026-12-26');await end.fill(day);
+   await subject.selectOption({label:'Fen'});await resource.selectOption({label:'Kitap A'});
+   await filters.getByText('2 kayıt · 30 soru · 10 dk').waitFor();
+   expect(await entries.count()).toBe(2);
+   await start.fill(day);await filters.getByText('1 kayıt · 10 soru · 5 dk').waitFor();
+   expect(await entries.count()).toBe(1);
+   await start.fill('2026-12-28');
+   await filters.getByRole('alert').waitFor();expect(await entries.count()).toBe(0);
+   await start.fill('2026-12-25');await end.fill('2026-12-25');
+   await filters.getByText('Bu filtrelere uygun çalışma kaydı yok.').waitFor();
+   expect(await entries.count()).toBe(0);
+   await clear.click();expect(await entries.count()).toBe(5);
+   for(const control of [start,end,subject,resource])expect(await control.inputValue()).toBe('');
+   await resource.selectOption({label:'Kitap B'});await subject.selectOption({label:'Türkçe'});
+   expect(await resource.inputValue()).toBe('');
+   await filters.getByText('1 kayıt · 40 soru · 5 dk').waitFor();
+   await clear.click();await resource.selectOption({label:'Kaynak belirtilmemiş'});
+   await filters.getByText('1 kayıt · 5 soru · 5 dk').waitFor();
+   await button(p,'Ana Sayfa').click();
+  }
+  expect(s.errors).toEqual([]);expect(s.writes).toEqual([]);
+ }finally{await s.close();}
+},30000);
+
+browserTest('172 matches status and rejection messages on home cards, lists and weekly plan',async()=>{
+ const reason='Eksik sayfaları tamamla.';
+ const tasks=[
+  {verificationStatus:'REJECTED',rejectionReason:reason},
+  {taskDate:'2026-12-26',dueDate:'2026-12-26'},
+  {status:'IN_PROGRESS',rejectionReason:'Gizli'},
+  {status:'COMPLETED',completed:true,canSubmit:false},
+  {verificationStatus:'VERIFIED',completed:true,canSubmit:false,rejectionReason:'Gizli'},
+  {status:'LATE_COMPLETED',completed:true,canSubmit:false},
+  {status:'LATE_COMPLETED',verificationStatus:'VERIFIED',completed:true,canSubmit:false},
+  {verificationStatus:'REJECTED',rejectionReason:'DIRECT_074:PENDING'},
+  {verificationStatus:'REJECTED',rejectionReason:'  '},
+ ];
+ const expected=['Reddedildi','Gecikmiş','Devam ediyor','Teslim edildi · Onay bekliyor','Onaylandı',
+   'Geç tamamlandı · Teslim edildi · Onay bekliyor','Geç tamamlandı · Onaylandı','Reddedildi','Reddedildi'];
+ const s=await setup('STUDENT',()=>({today:day,tasks})),p=s.page;
+ try{
+  await button(p,'Ortaokul').click();
+  async function verify(ids:number[]){
+   await p.getByText(reason,{exact:false}).waitFor();
+   for(const id of ids){
+    const row=p.locator('article').filter({has:p.getByRole('heading',{name:'Görev '+id,exact:true})});
+    expect(await row.getByText(expected[id],{exact:true}).count()).toBe(1);
+   }
+   expect(await p.getByText(/Ret açıklaması/).count()).toBe(1);
+   expect(await p.getByText(/Gizli|DIRECT_074/).count()).toBe(0);
+  }
+  await verify([0,1,2,7,8]);
+  await button(p,'Ödevler').click();await button(p,'Tümü').click();
+  await verify(tasks.map((_,i)=>i));
+  await button(p,'Haftalık Plan').click();await verify(tasks.map((_,i)=>i));
+  await button(p,'Ödevler').click();await button(p,'Bugün').click();
+  await verify([0,2,3,4,5,6,7,8]);
+  expect(s.errors).toEqual([]);expect(s.writes).toEqual([]);
+ }finally{await s.close();}
+},30000);
+
+browserTest('173 teacher detail rechecks roster, preserves search and clears revoked students',async()=>{
+ let revoke=false;
+ const s=await setup('TEACHER',undefined,()=>revoke),p=s.page;
+ try{
+  await p.setViewportSize({width:390,height:844});
+  const openList=()=>p.getByText('Öğrencilerim',{exact:true}).click();
+  const openDetail=()=>button(p,'Orta Öğrenci öğrenci detayı').click();
+  const panel=p.getByRole('region',{name:'Öğrenci detayı'});
+  await openList();
+  await p.getByLabel('Öğrenci ara').fill('8-A');
+  for(const name of ['Çalışma raporu','Sınavlar'])await button(p,name).waitFor();
+  await openDetail();
+  await panel.getByRole('heading',{name:'Orta Öğrenci'}).waitFor();
+  for(const name of ['Çalışma raporu','Sınavlar'])await panel.getByRole('button',{name}).waitFor();
+  await button(p,'Öğrencilerime dön').click();
+  expect(await p.getByLabel('Öğrenci ara').inputValue()).toBe('8-A');
+  revoke=true;
+  await openDetail();
+  await panel.getByRole('status').waitFor();
+  expect(await panel.innerText()).not.toContain('Orta Öğrenci');
+  expect(await panel.getByRole('button').count()).toBe(1);
+  revoke=false;
+  await p.getByLabel('Okul kademesi').selectOption(H);
+  await openList();
+  await button(p,'Lise Öğrenci öğrenci detayı').click();
+  await panel.getByRole('heading',{name:'Lise Öğrenci'}).waitFor();
+  expect(s.errors).toEqual([]);expect(s.writes).toEqual([]);
+ }finally{await s.close();}
+},20000);
+for(const detail of [true,false])for(const exam of [true,false]){
+ browserTest('173 shortcut '+(detail?'detail':'list')+' '+(exam?'exam':'report'),async()=>{
+  const s=await setup('TEACHER'),p=s.page;
+  try{
+   await p.setViewportSize({width:exam?390:1440,height:900});
+   await p.getByText('Öğrencilerim',{exact:true}).click();
+   if(detail)await button(p,'Orta Öğrenci öğrenci detayı').click();
+   const link=button(p,exam?'Sınavlar':'Çalışma raporu');
+   await link.waitFor();
+   expect(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+   const action=exam?'teacher-school-exam-preview':'teacher-school-reports-preview';
+   const request=p.waitForRequest(r=>r.postData()?.includes(action)===true);
+   await link.click();
+   expect((await request).postDataJSON()).toMatchObject({educationLevel:M,data:{studentId:'Ortapupil'}});
+  }finally{await s.close();}
+ },20000);
+}
+
+browserTest('174 detail clears old profile before next student resolves',async()=>{
+ const s=await setup('TEACHER'),p=s.page;
+ let release=()=>{};
+ const gate=new Promise<void>(resolve=>{release=resolve;});
+ try{
+  await p.setViewportSize({width:390,height:844});
+  await p.getByText('Öğrencilerim',{exact:true}).waitFor();
+  await p.route('**/api/data',async route=>{
+   const body=route.request().postDataJSON();
+   if(body.action!=='teacher-school-portal-preview')return route.fallback();
+   const id=body.detailStudentId;
+   if(id==='second')await gate;
+   const students=['Ortapupil','second'].map((key,i)=>({id:key,name:i?'İkinci':'İlk',className:'8-A',gradeLevel:8,individuallyAssigned:false}));
+   const detail=id==='Ortapupil'?{id,schoolName:'Birinci Kurum',studentNumber:'0017',permittedPhone:'111111',parentPhone:'Gizli'}:
+     {id,schoolName:'İkinci Kurum',studentNumber:'0023',permittedParentPhone:'222222',phone:'Gizli'};
+   return route.fulfill({json:{success:true,data:{access:{assignedLevels:[M,H],grantedLevels:[M,H],allowedLevels:[M,H],defaultLevel:M,status:'READY'},educationLevel:M,studentCount:2,students,detail}}});
+  });
+  await p.getByText('Öğrencilerim',{exact:true}).click();
+  await button(p,'Orta Öğrenci öğrenci detayı').click();
+  const panel=p.getByRole('region',{name:'Öğrenci detayı'});
+  await panel.getByText('0017').waitFor();
+  for(const value of ['Birinci Kurum','8-A','111111'])expect(await panel.innerText()).toContain(value);
+  expect(await panel.innerText()).not.toMatch(/Gizli|Veli telefonu/);
+  await button(p,'Öğrencilerime dön').click();
+  const pending=p.waitForRequest(r=>r.postData()?.includes('"detailStudentId":"second"')===true);
+  await button(p,'İkinci öğrenci detayı').click();
+  await pending;
+  expect(await p.locator('main').innerText()).not.toMatch(/0017|111111|Birinci Kurum/);
+  release();
+  await panel.getByText('0023').waitFor();
+  expect(await panel.innerText()).toContain('222222');
+  expect(await panel.innerText()).not.toMatch(/0017|111111|Birinci Kurum|Gizli|Öğrenci telefonu/);
+  expect(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+  expect(s.errors).toEqual([]);
+ }finally{release();await s.close();}
+},20000);
+
+browserTest('175 admin shortcut checks grade, target and duplicate before confirmation',async()=>{
+ const s=await setup('STUDENTS',undefined,undefined,true),p=s.page;
+ try{
+  await p.getByText('Orta Öğrenci 0',{exact:true}).click();
+  await button(p,'Kaynak Ata').click();
+  const select=p.getByLabel('Atanacak kaynak');
+  await select.waitFor();
+  expect(await select.locator('option[value="Ortabook2"]').count()).toBe(0);
+  await select.selectOption('Ortabook1');
+  await p.getByText(/öğrenci ve kademe eşleşmesi doğrulanamadı/).waitFor();
+  await select.selectOption('Ortabook0');
+  await button(p,'Kaynağı ata').click();
+  const review=p.getByRole('region',{name:'Yönetim işlemi önizlemesi'});
+  expect(await review.innerText()).toContain('Orta Kitap 0 → Orta Öğrenci 0');
+  expect(s.writes).toEqual([]);
+  await button(p,'Vazgeç').click();
+  await p.getByText('Orta Öğrenci 1',{exact:true}).click();
+  expect(await select.count()).toBe(0);
+  await button(p,'Kaynak Ata').click();
+  await select.selectOption('Ortabook0');
+  await p.getByText('Bu kaynak öğrenciye zaten atanmış.').waitFor();
+  await button(p,'Lise').click();
+  await p.getByText('Lise Öğrenci 0',{exact:true}).click();
+  await button(p,'Kaynak Ata').click();
+  await select.selectOption('Lisebook0');
+  await button(p,'Kaynağı ata').click();
+  const req=p.waitForRequest(r=>r.postData()?.includes('admin-school-mutate')===true);
+  await button(p,'Onayla ve kaydet').click();
+  expect((await req).postDataJSON()).toMatchObject({educationLevel:H,data:{operation:'ASSIGN_RESOURCE',kind:'STUDENT',targetId:'Lise0',resourceId:'Lisebook0'}});
+  expect(s.errors).toEqual([]);
+ }finally{await s.close();}
+},30000);
+
+browserTest('175 teacher shortcut restricts homework to verified pupil, clears on level change',async()=>{
+ const s=await setup('TEACHER'),p=s.page;
+ try{
+  await p.setViewportSize({width:390,height:844});
+  await p.getByText('Öğrencilerim',{exact:true}).click();
+  await button(p,'Orta Öğrenci öğrenci detayı').click();
+  await button(p,'Kaynak Ata').click();
+  const target=p.getByLabel('Sınıf ve ders');
+  await target.selectOption({index:1});
+  await p.getByText(/Öğrenci veya kaynak yetkisi doğrulanamadı/).waitFor();
+  expect(await p.getByLabel(/^Kitap/).count()).toBe(0);
+  let wrongLevel=true;
+  await p.route('**/api/data',async route=>{
+   const {action,data}=route.request().postDataJSON();
+   if(action!=='teacher-school-assignment-options'||!data.target)return route.fallback();
+   return route.fulfill({json:{success:true,data:{educationLevel:wrongLevel?H:M,recipients:[{id:'Ortapupil',name:'Orta Öğrenci'},{id:'other',name:'Başka öğrenci'}],books:[{id:'book',name:'Kitap A',startPage:1,endPage:100}],tests:[]}}});
+  });
+  await target.selectOption({index:0});await target.selectOption({index:1});
+  await p.getByText(/Öğrenci veya kaynak yetkisi doğrulanamadı/).waitFor();
+  wrongLevel=false;
+  await target.selectOption({index:0});await target.selectOption({index:1});
+  await p.getByLabel(/^Kitap/).waitFor();
+  expect(await p.getByLabel(/^Öğrenci kapsamı/).count()).toBe(0);
+  await p.getByText('Diğer ödev seçenekleri').click();
+  await button(p,'Sayfa aralığı').click();
+  await p.getByLabel(/^Kitap/).selectOption('book');
+  await p.getByLabel('İlk sayfa').fill('1');await p.getByLabel('Son sayfa').fill('4');
+  expect(s.writes).toEqual([]);
+  const req=p.waitForRequest(r=>r.postData()?.includes('teacher-school-assignment-create')===true);
+  await button(p,'Ödevi ver').click();
+  expect((await req).postDataJSON()).toMatchObject({educationLevel:M,data:{selectionMode:'SELECTED',studentIds:['Ortapupil'],resourceId:'book',taskType:'PAGE_TARGET'}});
+  await p.getByLabel('Okul kademesi').selectOption(H);
+  await p.getByText('Lise Öğretmen Portalı',{exact:true}).waitFor();
+  expect(await target.count()).toBe(0);
+  expect(s.errors).toEqual([]);
+ }finally{await s.close();}
+},30000);
+
+browserTest('176 student weekly shortcut preserves filtered list position and rejects stale access',async()=>{
+ const s=await setup('TEACHER'),p=s.page;
+ try{
+  await p.getByText('Öğrencilerim',{exact:true}).waitFor();
+  const weeks:string[]=[];
+  let revoked=false;
+  await p.route('**/api/data',async route=>{
+   const {action,data,educationLevel:l}=route.request().postDataJSON();
+   const ok=(value:unknown)=>route.fulfill({json:{success:true,data:value}});
+   if(action==='teacher-school-portal-preview'){
+    const grade=l===H?11:8;
+    const students=Array.from({length:55},(_,i)=>({id:l+i,name:'Öğrenci '+i,className:grade+'-A',gradeLevel:grade,individuallyAssigned:false})).filter(x=>!revoked||x.id!==l+'40');
+    return ok({access:{assignedLevels:[M,H],grantedLevels:[M,H],allowedLevels:[M,H],defaultLevel:M,status:'READY'},educationLevel:l,studentCount:students.length,students});
+   }
+   if(action==='teacher-school-weekly-preview'){
+    weeks.push(data.studentId);
+    const end=new Date(data.weekStart);end.setUTCDate(end.getUTCDate()+6);
+    return ok({educationLevel:l,studentId:data.studentId,weekStart:data.weekStart,weekEnd:end.toISOString().slice(0,10),taskCount:0,tasks:[]});
+   }
+   return route.fallback();
+  });
+  const level=p.getByLabel('Okul kademesi');
+  for(const l of [H,M]){
+   await p.setViewportSize({width:l===H?390:1440,height:700});
+   await level.selectOption(l);
+   await p.getByText('Öğrencilerim',{exact:true}).click();
+   const filter=p.getByLabel('Öğrenci ara');
+   const term=l===H?'11-A':'8-A';
+   await filter.fill(term);
+   const row=p.getByRole('listitem').filter({hasText:'Öğrenci 40'});
+   const shortcut='Haftalık Programını Aç';
+   const open=row.getByRole('button',{name:l===H?'Öğrenci 40 öğrenci detayı':shortcut});
+   await open.evaluate(el=>el.scrollIntoView({block:'center'}));
+   const y=await p.evaluate(()=>scrollY);
+   expect(y).toBeGreaterThan(0);
+   await open.click();
+   if(l===H)await button(p,shortcut).click();
+   await p.getByRole('heading',{name:'Pazartesi'}).waitFor();
+   expect(await p.getByLabel('Öğrenci',{exact:true}).inputValue()).toBe(l+'40');
+   expect(weeks.at(-1)).toBe(l+'40');
+   await button(p,'Sonraki hafta').click();
+   await p.getByRole('heading',{name:'Pazartesi'}).waitFor();
+   expect(weeks.at(-1)).toBe(l+'40');
+   await button(p,l===H?'Geri':'Öğrencilerime dön').click();
+   await row.waitFor();
+   expect(await filter.inputValue()).toBe(term);
+   expect(await p.evaluate(()=>scrollY)).toBe(y);
+  }
+  const before=weeks.length;
+  revoked=true;
+  await p.getByRole('listitem').filter({hasText:'Öğrenci 40'}).getByRole('button',{name:'Haftalık Programını Aç'}).click();
+  await p.getByText('Öğrenci güncel yetki listenizde bulunamadı.').waitFor();
+  expect(weeks.length).toBe(before);
+  await button(p,'Öğrencilerime dön').click();
+  await p.getByLabel('Öğrenci ara').waitFor();
+  await button(p,'Geri').click();
+  await p.getByText('Haftalık Plan',{exact:true}).click();
+  await p.getByRole('heading',{name:'Pazartesi'}).waitFor();
+  expect(weeks.at(-1)).toBe(M+'0');
+  expect(s.errors).toEqual([]);expect(s.writes).toEqual([]);
+ }finally{await s.close();}
+},40000);
+
+browserTest('177 same week and scope produce matching question cards on both panels',async()=>{
+ const today='2026-12-30',startDate='2026-12-28',endDate='2027-01-03';
+ const study=[['2027-01-01',50],[today,17],[startDate,23],['2026-12-27',200]].map(([date,questions],i)=>({id:String(i),date:String(date),questions:Number(questions),minutes:10,subjectName:'Fen',resourceName:null,startPage:null,endPage:null}));
+ const tasks=[{taskDate:'2027-01-04',targetQuestions:99},{taskDate:endDate,targetQuestions:30},{taskDate:startDate,targetQuestions:50}];
+ const card=(p:Page)=>p.getByRole('region',{name:'Haftalık soru hedefi',exact:true});
+ const result=async(p:Page)=>{
+  const c=card(p);await c.getByText('Tamamlanma %50',{exact:true}).waitFor();
+  return c.locator('strong,dd').allInnerTexts();
+ };
+ const student=await setup('STUDENT',()=>({today,tasks,study}));
+ try{
+  const p=student.page;
+  await button(p,'Ortaokul').click();await button(p,'Performansım').click();
+  expect(await result(p)).toEqual(['Tamamlanma %50','80 soru','40 soru']);
+  expect(student.errors).toEqual([]);
+ }finally{await student.close();}
+ const teacher=await setup('TEACHER'),p=teacher.page;
+ try{
+  await p.clock.setFixedTime(new Date(today+'T09:00:00Z'));
+  await p.setViewportSize({width:390,height:844});
+  let wrong=false;
+  await p.route('**/api/data',async route=>{
+   const {action,data,educationLevel}=route.request().postDataJSON();
+   if(action!=='teacher-school-reports-preview')return route.fallback();
+   const totals={tasks:2,completed:1,overdue:0,targetQuestions:80,targetMinutes:0,studyCount:3,questions:90,minutes:30};
+   const id=wrong?'other':'Ortapupil';
+   return route.fulfill({json:{success:true,data:{...data,studentId:id,educationLevel,startDate,endDate,studentCount:1,classes:[],totals,students:[{id,name:'Orta Öğrenci',className:'8-A',classId:'a',...totals}],studyRecords:study.slice(0,3),overdueTasks:[]}}});
+  });
+  await p.getByText('Öğrencilerim',{exact:true}).click();
+  const open=()=>button(p,'Orta Öğrenci öğrenci detayı').click();
+  await open();expect(await result(p)).toEqual(['Tamamlanma %50','80 soru','40 soru']);
+  await button(p,'Öğrencilerime dön').click();wrong=true;await open();
+  await p.getByText('Haftalık soru bilgisi doğrulanamadı.').waitFor();
+  expect(await card(p).count()).toBe(0);
+  expect(teacher.errors).toEqual([]);expect(teacher.writes).toEqual([]);
+ }finally{await teacher.close();}
+},40000);
+
+browserTest('178 minutes distinguish missing, measured zero and partial work in both views',async()=>{
+ const today='2026-12-30';
+ const row=(id:string,minutes:number,minutesMissing=false)=>({id,date:today,minutes,minutesMissing,questions:3,subjectName:'Fen',resourceName:null,startPage:null,endPage:null});
+ const samples=[
+  {study:[row('a',0,true)],text:'Süre girilmedi',rate:null},
+  {study:[row('a',0)],text:'0 dk',rate:0},
+  {study:[row('a',30),row('b',0,true)],text:'30 dk · 1 kayıtta süre eksik',rate:null},
+  {study:[row('a',30)],text:'30 dk',rate:50},
+  {study:[],text:'Çalışma kaydı yok',rate:null},
+ ];
+ let sample=samples[0];
+ for(const teacher of [false,true]){
+  const s=await setup(teacher?'TEACHER':'STUDENT',()=>({today,tasks:[{targetMinutes:60}],study:sample.study})),p=s.page;
+  try{
+   await p.setViewportSize({width:390,height:844});
+   if(teacher){
+    await p.clock.setFixedTime(new Date(today+'T09:00:00Z'));
+    await p.route('**/api/data',async route=>{
+     const {action,data,educationLevel}=route.request().postDataJSON();
+     if(action!=='teacher-school-reports-preview')return route.fallback();
+     const studyRecords=sample.study;
+     const duration={targetMinutes:60,minutes:studyRecords.reduce((n,r)=>n+r.minutes,0),studyCount:studyRecords.length,missingMinutes:studyRecords.filter(r=>r.minutesMissing).length};
+     const totals={...duration,tasks:1,completed:0,overdue:0,targetQuestions:0,questions:3*duration.studyCount};
+     return route.fulfill({json:{success:true,data:{...data,educationLevel,startDate:'2026-12-28',endDate:'2027-01-03',studentCount:1,classes:[],totals,students:[{id:'Ortapupil',name:'Orta Öğrenci',className:'8-A',classId:'a',...totals}],studyRecords,overdueTasks:[],durationToDate:{today,...duration}}}});
+    });
+    await p.getByText('Öğrencilerim',{exact:true}).click();
+   }else{sample=samples[0];await button(p,'Ortaokul').click();await button(p,'Performansım').click();}
+   const card=p.getByRole('region',{name:'Bu hafta çalışma süresi',exact:true});
+   for(const item of samples){
+    sample=item;
+    if(teacher)await button(p,'Orta Öğrenci öğrenci detayı').click();
+    else if(item!==samples[0])await button(p,'Yenile').click();
+    await card.getByText('Gerçekleşen '+item.text,{exact:true}).waitFor();
+    expect(await card.innerText()).toContain('Hedef 60 dk');
+    if(item.rate===null)expect(await card.innerText()).not.toContain('%');
+    else expect(await card.innerText()).toContain('Tamamlanma %'+item.rate);
+    if(teacher)await button(p,'Öğrencilerime dön').click();
+   }
+   expect(s.errors).toEqual([]);expect(s.writes).toEqual([]);
+  }finally{await s.close();}
+ }
+},60000);
+
+browserTest('179 weekly completion separates approved, pending, rejected and open tasks',async()=>{
+ const s=await setup('TEACHER'),p=s.page;
+ try{
+  const today='2026-12-30';
+  await p.clock.setFixedTime(new Date(today+'T09:00:00Z'));
+  let counts={total:7,approved:2,review:3,rejected:1,open:1};
+  await p.route('**/api/data',async route=>{
+   const {action,data,educationLevel}=route.request().postDataJSON();
+   if(action!=='teacher-school-reports-preview')return route.fallback();
+   const totals={tasks:counts.total,completed:counts.review,overdue:0,targetQuestions:0,questions:0,targetMinutes:0,studyCount:0,minutes:0};
+   return route.fulfill({json:{success:true,data:{...data,educationLevel,startDate:'2026-12-28',endDate:'2027-01-03',studentCount:1,classes:[],totals,students:[{...totals,id:data.studentId,name:'Test',className:null,classId:null}],studyRecords:[],overdueTasks:[],completionToDate:{today,...counts}}}});
+  });
+  await p.getByText('Öğrencilerim',{exact:true}).click();
+  const done=p.getByRole('region',{name:'Görev tamamlama',exact:true});
+  const verify=p.getByRole('region',{name:'Öğretmen doğrulaması',exact:true});
+  const open=()=>button(p,'Orta Öğrenci öğrenci detayı').click();
+  const back=()=>button(p,'Öğrencilerime dön').click();
+  await p.setViewportSize({width:390,height:844});
+  await open();
+  await done.getByText('5 / 7 tamamlandı').waitFor();
+  expect(await done.innerText()).toContain('Reddedildi · 1');
+  expect(await done.innerText()).toContain('Teslim edilmedi · 1');
+  expect(await verify.innerText()).toContain('Onaylandı · 2');
+  expect(await verify.innerText()).toContain('Onay bekliyor · 3');
+  expect(await verify.locator('progress').getAttribute('max')).toBe('5');
+  await back();
+  counts={total:2,approved:0,review:2,open:0,rejected:0};
+  await open();await verify.getByText('Onaylandı · 0').waitFor();
+  expect(await verify.innerText()).toContain('Onay bekliyor · 2');
+  await back();await p.setViewportSize({width:1440,height:900});
+  counts={total:0,approved:0,review:0,open:0,rejected:0};
+  await open();await done.getByText('Bu hafta henüz görev verilmedi.').waitFor();
+  await verify.getByText('Doğrulanacak teslim yok.').waitFor();
+  expect(await verify.locator('progress').count()).toBe(0);
+  expect(s.errors).toEqual([]);expect(s.writes).toEqual([]);
+ }finally{await s.close();}
+},40000);
+
+browserTest('180 daily tab keeps scoped records, dates and task status separate',async()=>{
+ const s=await setup('TEACHER'),p=s.page;
+ try{
+  const today='2026-12-30';
+  await p.clock.setFixedTime(new Date(today+'T09:00:00Z'));
+  let wrong=false;
+  await p.route('**/api/data',async route=>{
+   const {action,data,educationLevel}=route.request().postDataJSON();
+   const ok=(value:unknown)=>route.fulfill({json:{success:true,data:value}});
+   if(action==='teacher-school-weekly-preview'){
+    const task={id:'a',studentId:'Ortapupil',studentName:'Orta Öğrenci',subjectName:'Matematik',resourceName:'Kitap A',title:'Kesirler',taskType:'FREE_TASK',taskDate:today,dueDate:today,status:'COMPLETED',verificationStatus:'PENDING',isCompleted:true,canApprove:true,targetQuestions:40,targetMinutes:30,startPage:null,endPage:null};
+    return ok({educationLevel,...data,weekEnd:'2027-01-03',taskCount:1,tasks:[task]});
+   }
+   if(action==='teacher-school-day-study'){
+    const r={id:'r',date:today,subjectName:'Matematik',resourceName:'Kitap A',taskId:'a',taskTitle:'Kesirler',questions:10,minutes:0,startPage:4,endPage:6};
+    const records=data.date===today?[r,{...r,id:'b',minutes:null},{...r,id:'c',taskId:null,taskTitle:null,minutes:12}]:[];
+    return ok({educationLevel,...data,studentId:wrong?'other':data.studentId,records,studyCount:records.length});
+   }
+   return route.fallback();
+  });
+  await p.setViewportSize({width:390,height:844});
+  await p.getByText('Öğrencilerim',{exact:true}).click();
+  await button(p,'Orta Öğrenci öğrenci detayı').click();
+  await button(p,'Günlük görevler ve çalışma kayıtları').click();
+  const tasks=p.getByRole('region',{name:'Günlük görevler',exact:true});
+  const rows=p.getByRole('region',{name:'Çalışma kayıtları',exact:true});
+  await tasks.getByText('Bu görev için 2 çalışma kaydı').waitFor();
+  expect(await tasks.innerText()).toContain('Teslim edildi · Onay bekliyor');
+  expect(await tasks.innerText()).toContain('30.12.2026');
+  expect(await rows.getByRole('article').count()).toBe(3);
+  for(const label of ['Serbest çalışma','Süre girilmedi','0 dk','Sayfa 4–6'])expect(await rows.innerText()).toContain(label);
+  await button(p,'Sonraki gün').click();
+  await tasks.getByText('Bu gün için planlanmış görev yok.').waitFor();
+  await rows.getByText('Bu gün için çalışma kaydı yok.').waitFor();
+  expect(await rows.innerText()).not.toContain('Kesirler');
+  wrong=true;
+  await button(p,'Bugün').click();
+  await rows.getByRole('alert').waitFor();
+  await tasks.getByText('Kesirler').waitFor();
+  expect(await rows.getByRole('article').count()).toBe(0);
+  wrong=false;
+  await button(p,'Yenile').click();
+  await rows.getByText('Serbest çalışma').waitFor();
+  await button(p,'Haftalık özet').click();
+  expect(await rows.count()).toBe(0);
+  await button(p,'Öğrencilerime dön').click();
+  await p.getByLabel('Okul kademesi').selectOption(H);
+  await p.getByText('Öğrencilerim',{exact:true}).click();
+  await button(p,'Lise Öğrenci öğrenci detayı').click();
+  expect(await rows.count()).toBe(0);
+  expect(s.writes).toEqual([]);expect(s.errors).toEqual([]);
+ }finally{await s.close();}
+},40000);
+
+browserTest('181 authorized subjects isolate scope and clear results after revocation',async()=>{
+ const s=await setup('TEACHER'),p=s.page;
+ try{
+  await p.setViewportSize({width:390,height:844});
+  let mode='allow';
+  await p.route('**/api/data',async route=>{
+   const {action,data,educationLevel}=route.request().postDataJSON();
+   if(action!=='teacher-school-subjects')return route.fallback();
+   if(mode==='deny')return route.fulfill({status:403,json:{success:false}});
+   const row={id:'math',name:'Matematik',tasks:2,target:80,questions:60,minutes:30,studyCount:2,missingMinutes:1,resources:['Kaynak A']};
+   return route.fulfill({json:{success:true,data:{...data,educationLevel,today:'2026-12-30',subjects:mode==='empty'?[]:[row,{...row,id:'science',name:'Fen',target:0,resources:[]}]}}});
+  });
+  await p.getByText('Öğrencilerim',{exact:true}).click();
+  await button(p,'Orta Öğrenci öğrenci detayı').click();
+  const tab=button(p,'Ders ve branş dağılımı');
+  await tab.click();
+  const panel=p.getByRole('region',{name:'Ders ve branş dağılımı'});
+  await panel.getByText('Matematik').waitFor();
+  expect(await panel.getByRole('article').count()).toBe(2);
+  expect(await panel.innerText()).toContain('60 soru · %75');
+  expect(await panel.innerText()).toContain('1 kayıtta süre eksik');
+  expect(await panel.innerText()).toContain('Hedef belirlenmedi');
+  mode='deny';await button(p,'Yenile').click();
+  await panel.getByRole('alert').waitFor();
+  expect(await panel.innerText()).not.toContain('Kaynak A');
+  mode='empty';await button(p,'Yenile').click();
+  await panel.getByText(/görüntüleyebileceğiniz ders yok/).waitFor();
+  await button(p,'Haftalık özet').click();expect(await panel.count()).toBe(0);
+  await tab.click();await button(p,'Öğrencilerime dön').click();
+  await p.getByLabel('Okul kademesi').selectOption(H);
+  await p.getByText('Öğrencilerim',{exact:true}).click();
+  await button(p,'Lise Öğrenci öğrenci detayı').click();
+  expect(await tab.getAttribute('aria-pressed')).toBe('false');
+  expect(s.errors).toEqual([]);expect(s.writes).toEqual([]);
+ }finally{await s.close();}
+},40000);
+
+browserTest('182 scoped history and prior work return to same student',async()=>{
+ const s=await setup('TEACHER'),p=s.page;
+ try{
+  await p.setViewportSize({width:390,height:844});
+  let mode='allow';
+  const writes:unknown[]=[];
+  await p.route('**/api/data',async route=>{
+   const {action,data,educationLevel}=route.request().postDataJSON();
+   const ok=(value:unknown)=>route.fulfill({json:{success:true,data:value}});
+   if(action==='teacher-school-history'){
+    if(mode==='deny')return route.fulfill({status:403,json:{success:false}});
+    const events=mode==='empty'?[]:[{id:'log',at:'2026-12-30T09:00:00Z',action:writes.length?'PRIOR_WORK':'TASK_APPROVAL_REVOKED',subject:'Matematik',taskDate:'2026-12-29',title:'Kesirler',payload:{note:'Gizli'}}];
+    return ok({studentId:data.studentId,educationLevel,more:false,events});
+   }
+   if(action==='teacher-school-homework-preview'){
+    const targets=['Ortapupil','other'].map(studentId=>({studentId,studentName:studentId==='other'?'Diğer':'Orta Öğrenci',teacherId:'teacher',subjectId:'math',subjectName:'Matematik'}));
+    return ok({educationLevel,tasks:[],taskCount:0,targets,targetCount:2,activeCount:0,pendingCount:0,overdueCount:0});
+   }
+   if(action==='teacher-school-homework-create'){
+    writes.push(data);return ok({educationLevel,id:'task-prior-'+data.requestId,replayed:false});
+   }
+   return route.fallback();
+  });
+  await p.getByText('Öğrencilerim',{exact:true}).click();
+  await button(p,'Orta Öğrenci öğrenci detayı').click();
+  await button(p,'İşlem geçmişi').click();
+  const panel=p.getByRole('region',{name:'İşlem geçmişi ve denetim izleri'});
+  await panel.getByText('Onay geri alındı').waitFor();
+  expect(await panel.innerText()).toContain('12:00');
+  expect(await panel.innerText()).not.toContain('Gizli');
+  await button(p,'Geçmiş çalışma ekle').click();
+  const target=p.getByLabel('Öğrenci ve ders');
+  await target.waitFor();
+  expect(await target.locator('option').count()).toBe(2);
+  await button(p,'Vazgeç').click();
+  await panel.waitFor();expect(writes).toEqual([]);
+  await button(p,'Geçmiş çalışma ekle').click();
+  await target.selectOption({index:1});
+  await p.locator('form textarea').fill('Kesirler');
+  await button(p,'Onaylı kaydet').click();
+  await panel.getByText('Geçmiş çalışma onaylı eklendi').waitFor();
+  expect(writes).toHaveLength(1);
+  expect(writes[0]).toMatchObject({studentId:'Ortapupil',subjectId:'math',teacherId:'teacher',priorWork:true});
+  mode='deny';await panel.getByText('Yenile').click();await panel.getByRole('alert').waitFor();
+  expect(await panel.innerText()).not.toContain('Kesirler');
+  mode='empty';await panel.getByText('Yenile').click();await panel.getByText('Görüntülenebilir işlem yok.').waitFor();
+  await button(p,'Öğrencilerime dön').click();
+  await p.getByLabel('Okul kademesi').selectOption(H);
+  await p.getByText('Öğrencilerim',{exact:true}).click();
+  await button(p,'Lise Öğrenci öğrenci detayı').click();
+  expect(await panel.count()).toBe(0);
+  expect(s.errors).toEqual([]);expect(s.writes).toEqual([]);
+ }finally{await s.close();}
+},40000);
+
+browserTest('183 scoped book progress and library',async()=>{
+ const s=await setup('TEACHER'),p=s.page;
+ try{
+  await p.setViewportSize({width:390,height:844});
+  let mode='ok';
+  await p.route('**/api/data',async route=>{
+   const {action,data,educationLevel}=route.request().postDataJSON();
+   if(action!=='teacher-school-resource-preview')return route.fallback();
+   const book={id:'book',name:'Kesirler',publisher:'Örnek Yayınları',subjectName:'Matematik',gradeLevel:8,totalPages:100,startPage:11,endPage:30,studentCount:1,classCount:0,assignedPages:20,finishedPages:5};
+   if(data.cardsFor===null)Object.assign(book,{startPage:1,endPage:100,assignedPages:40,finishedPages:10,studentCount:2});
+   return route.fulfill({json:{success:true,data:{educationLevel,studentId:mode==='deny'?'other':data.cardsFor,resourceCount:1,resources:[book]}}});
+  });
+  await p.getByText('Öğrencilerim',{exact:true}).click();
+  await button(p,'Orta Öğrenci öğrenci detayı').click();
+  await button(p,'Kitaplar').click();
+  for(const label of ['Kesirler','Örnek Yayınları','Sayfa 11–30','%25','5/20 sayfa','15 sayfa kaldı'])await p.locator('article').getByText(label,{exact:true}).first().waitFor();
+  mode='deny';
+  await button(p,'Kitapları yenile').click();
+  await p.getByText('Kitaplar doğrulanamadı.').waitFor();
+  expect(await p.getByText('Kesirler').count()).toBe(0);
+  mode='ok';
+  await button(p,'Geri').click();
+  await button(p,'Geri').click();
+  await p.getByText('Kaynaklarım',{exact:true}).click();
+  await p.getByText('10/40 sayfa').waitFor();
+  await button(p,'Kesirler kitabını incele').waitFor();
+ }finally{await s.close();}
+},40000);
+
+browserTest('184 scoped homework charts per book',async()=>{
+ const s=await setup('TEACHER'),p=s.page;
+ try{
+  await p.setViewportSize({width:390,height:844});
+  let invalid=false;
+  await p.route('**/api/data',async route=>{
+   const {action,data,educationLevel}=route.request().postDataJSON();
+   if(action!=='teacher-school-resource-preview')return route.fallback();
+   const book={id:'book',name:'Kesirler',publisher:'Örnek Yayınları',subjectName:'Matematik',gradeLevel:8,totalPages:100,startPage:11,endPage:30,studentCount:1,classCount:0,assignedPages:20,finishedPages:5};
+   const resources=[{...book,homework:{assigned:5,completed:invalid?6:3}},{...book,id:'other',name:'Oran',homework:{assigned:0,completed:0}}];
+   return route.fulfill({json:{success:true,data:{educationLevel,studentId:data.cardsFor,resourceCount:2,resources}}});
+  });
+  await p.getByText('Öğrencilerim',{exact:true}).click();
+  await button(p,'Orta Öğrenci öğrenci detayı').click();
+  await button(p,'Kitaplar').click();
+  const chart=p.getByRole('figure',{name:'Kesirler ödev dağılımı'});
+  await chart.waitFor();
+  expect(await chart.locator('strong').allTextContents()).toEqual(['5','3','2']);
+  expect(await chart.locator('[aria-hidden] > div').evaluateAll(nodes=>nodes.map(n=>(n as HTMLElement).style.width))).toEqual(['100%','60%','40%']);
+  await p.getByText('Bu kaynaktan ödev atamadınız.').waitFor();
+  invalid=true;
+  await button(p,'Kitapları yenile').click();
+  await p.getByText('Kitaplar doğrulanamadı.').waitFor();
+  expect(await chart.count()).toBe(0);
+ }finally{await s.close();}
+},40000);
+
+browserTest('185 scoped book matrix uses book bounds and keeps assignment separate',async()=>{
+ const s=await setup('TEACHER'),p=s.page;
+ try{
+  await p.setViewportSize({width:390,height:844});
+  await p.route('**/api/data',async route=>{
+   const {action,data,educationLevel}=route.request().postDataJSON();
+   if(action!=='teacher-school-resource-preview')return route.fallback();
+   const book={id:'book',name:'Kesirler',publisher:'Örnek Yayınları',subjectName:'Matematik',gradeLevel:8,totalPages:1200,bookStartPage:993,bookEndPage:1104,startPage:1095,endPage:1102,studentCount:1,classCount:0,assignedPages:8,finishedPages:2,homework:{assigned:5,completed:3}};
+   return route.fulfill({json:{success:true,data:{educationLevel,studentId:data.cardsFor,resourceCount:1,resources:[book]}}});
+  });
+  await p.getByText('Öğrencilerim',{exact:true}).click();
+  await button(p,'Orta Öğrenci öğrenci detayı').click();
+  await button(p,'Kitaplar').click();
+  await p.getByText('Sayfa matrisi · 993–1104').click();
+  const matrix=p.getByRole('group',{name:'Kesirler sayfa numaraları'});
+  await matrix.waitFor();
+  const cells=matrix.getByRole('img');
+  expect(await cells.allTextContents()).toEqual(Array.from({length:100},(_,i)=>String(i+993)));
+  await button(p,'Sonraki').click();
+  await p.getByText('Sayfa 1093–1104').waitFor();
+  expect(await cells.allTextContents()).toEqual(Array.from({length:12},(_,i)=>String(i+1093)));
+  expect(await matrix.getByRole('img',{name:/Atama dışında/}).count()).toBe(4);
+  expect(await button(p,'Sonraki').isDisabled()).toBe(true);
+  await button(p,'Önceki').click();
+  await p.getByText('Sayfa 993–1092').waitFor();
+ }finally{await s.close();}
+},40000);
+
+browserTest('186 scoped page labels and counts across windows',async()=>{
+ const s=await setup('TEACHER'),p=s.page;
+ try{
+  await p.setViewportSize({width:390,height:844});
+  await p.route('**/api/data',async route=>{
+   const {action,data,educationLevel}=route.request().postDataJSON();
+   if(action!=='teacher-school-resource-preview')return route.fallback();
+   const book={id:'book',name:'Kesirler',publisher:'Örnek Yayınları',subjectName:'Matematik',gradeLevel:8,totalPages:1200,bookStartPage:993,bookEndPage:1104,startPage:1095,endPage:1102,studentCount:1,classCount:0,assignedPages:8,finishedPages:2,pageStates:[{start:1095,end:1097,state:"DONE"},{start:1098,end:1099,state:"MISSED"},{start:1101,end:1102,state:"ASSIGNED"}],homework:{assigned:5,completed:3}};
+   return route.fulfill({json:{success:true,data:{educationLevel,studentId:data.cardsFor,resourceCount:1,resources:[book]}}});
+  });
+  await p.getByText('Öğrencilerim',{exact:true}).click();
+  await button(p,'Orta Öğrenci öğrenci detayı').click();
+  await button(p,'Kitaplar').click();
+  await p.getByText('Sayfa matrisi · 993–1104').click();
+  const matrix=p.getByRole('group',{name:'Kesirler sayfa numaraları'});
+  await matrix.waitFor();
+  const cells=matrix.getByRole('img');
+  expect(await cells.count()).toBe(100);
+  await button(p,'Sonraki').click();
+  await p.getByText('Sayfa 1093–1104').waitFor();
+  expect(await cells.count()).toBe(12);
+  for(const [label,total,shown] of [['Atanmış',2,2],['Tamamlanmış',3,3],['Yapılmamış',2,2],['Atanmamış',105,5]] as const){
+   expect(await matrix.getByRole('img',{name:new RegExp(label+'$')}).count()).toBe(shown);
+   expect(await p.locator('li').filter({hasText:label}).locator('strong').textContent()).toBe(String(total));
+  }
+  expect(await button(p,'Sonraki').isDisabled()).toBe(true);
+  await button(p,'Önceki').click();
+  await p.getByText('Sayfa 993–1092').waitFor();
+ }finally{await s.close();}
+},40000);
+
+browserTest('187 scoped catalogue progress keeps legacy page homework',async()=>{
+ const s=await setup('TEACHER'),p=s.page;
+ try{
+  await p.setViewportSize({width:390,height:844});
+  await p.route('**/api/data',async route=>{
+   const {action,data,educationLevel}=route.request().postDataJSON();
+   if(action!=='teacher-school-resource-preview')return route.fallback();
+   const book={id:'book',name:'Kesirler',publisher:'Örnek Yayınları',subjectName:'Matematik',gradeLevel:8,totalPages:1200,bookStartPage:993,bookEndPage:1104,startPage:1095,endPage:1102,studentCount:1,classCount:0,assignedPages:8,finishedPages:2,catalogueTopics:[
+    {id:'q',name:'Pay ve payda',unitId:'1',unitName:'Kesirler',total:3,completed:3},
+    {id:'r',name:'Sıralama',unitId:'2',unitName:'Karşılaştırma',total:2,completed:1},
+    {id:'z',name:'Sayı doğrusu',unitId:'2',unitName:'Karşılaştırma',total:2,completed:2}],pageStates:[{start:1095,end:1097,state:"DONE"},{start:1098,end:1099,state:"MISSED"},{start:1101,end:1102,state:"ASSIGNED"}],homework:{assigned:5,completed:3}};
+   return route.fulfill({json:{success:true,data:{educationLevel,studentId:data.cardsFor,resourceCount:2,resources:[book,{...book,id:'old',name:'Eski kitap',catalogueTopics:[]}]}}});
+  });
+  await p.getByText('Öğrencilerim',{exact:true}).click();
+  await button(p,'Orta Öğrenci öğrenci detayı').click();
+  await button(p,'Kitaplar').click();
+  const section=p.getByRole('region',{name:'Kesirler katalog ilerlemesi'});
+  await section.waitFor();
+  expect(await section.locator('strong').allTextContents()).toEqual(['1/2','2/3','6/7','3/3','1/2','2/2']);
+  await section.getByText('Konu başına çözülen testler').click();
+  await section.getByText('Karşılaştırma · Sıralama').waitFor();
+  const legacy=p.locator('article').filter({hasText:'Eski kitap'});
+  await legacy.getByText('Bu kapsamda yayımlanmış test yok.').waitFor();
+  await legacy.getByText('2/8 sayfa').waitFor();
+  expect(await legacy.getByRole('figure').locator('strong').allTextContents()).toEqual(['5','3','2']);
+  await legacy.getByText('Sayfa matrisi · 993–1104').click();
+  await legacy.getByText('Ödev durumları · 112 sayfa').waitFor();
+ }finally{await s.close();}
+},40000);
+
+browserTest('188 scoped test results distinguish delivery and approval',async()=>{
+ const s=await setup('TEACHER'),p=s.page;
+ try{
+  await p.setViewportSize({width:390,height:844});
+  await p.route('**/api/data',async route=>{
+   const {action,data,educationLevel}=route.request().postDataJSON();
+   if(action!=='teacher-school-resource-preview')return route.fallback();
+   const book={id:'book',name:'Kesirler',publisher:'Örnek Yayınları',subjectName:'Matematik',gradeLevel:8,totalPages:1200,bookStartPage:993,bookEndPage:1104,startPage:1095,endPage:1102,studentCount:1,classCount:0,assignedPages:8,finishedPages:2,catalogueTopics:[
+    {id:'q',name:'Pay ve payda',unitId:'1',unitName:'Kesirler',total:5,completed:4,
+     tests:['VERIFIED','PENDING','REJECTED','INDEPENDENT',null].map((approval,i)=>({id:'test'+i,number:i+1,questions:10,
+      result:approval?{correct:7-i,incorrect:2+i,blank:1,approval}:null}))}],pageStates:[{start:1095,end:1097,state:"DONE"},{start:1098,end:1099,state:"MISSED"},{start:1101,end:1102,state:"ASSIGNED"}],homework:{assigned:5,completed:3}};
+   return route.fulfill({json:{success:true,data:{educationLevel,studentId:data.cardsFor,resourceCount:2,resources:[book,{...book,id:'old',name:'Eski kitap',catalogueTopics:[]}]}}});
+  });
+  await p.getByText('Öğrencilerim',{exact:true}).click();
+  await button(p,'Orta Öğrenci öğrenci detayı').click();
+  await button(p,'Kitaplar').click();
+  const section=p.getByRole('region',{name:'Kesirler katalog ilerlemesi'});
+  await section.waitFor();
+  await section.getByText('Test sonuçları').click();
+  for(const label of ['Doğru 7','Yanlış 2','Boş 1','Teslim edildi · Ödev onaylandı','Teslim edildi · Ödev onayı bekliyor','Teslim edildi · Ödev reddedildi','Bağımsız sonuç kaydedildi · Öğretmen onayı uygulanmaz','Geçerli teslim yok'])
+   await section.getByText(label,{exact:true}).first().waitFor();
+  expect(await section.getByText('Çözülen 9',{exact:true}).count()).toBe(4);
+  await section.getByText('4/5',{exact:true}).first().waitFor();
+  await section.getByText('Test sonuçları').click();
+ }finally{await s.close();}
+},40000);
+
+browserTest('189 scoped filters, empty results, retry and reset on both teacher lists',async()=>{
+ const s=await setup('TEACHER'),p=s.page;
+ try{
+  await p.setViewportSize({width:390,height:844});
+  let fail=false;
+  await p.route('**/api/data',async route=>{
+   const {action,data,educationLevel}=route.request().postDataJSON();
+   if(action!=='teacher-school-resource-preview')return route.fallback();
+   if(fail)return route.fulfill({status:503,json:{success:false}});
+   const base={publisher:'İz Yayınları',subjectName:'Matematik',gradeLevel:8,totalPages:100,startPage:11,endPage:30,studentCount:1,classCount:0,assignedPages:20,finishedPages:5,homework:{assigned:0,completed:0},catalogueTopics:[]};
+   const resources=[
+    {...base,id:'a',name:'Işık Matematik'},
+    {...base,id:'b',name:'Işık Fen',subjectName:'Fen',gradeLevel:7,finishedPages:20},
+    {...base,id:'c',name:'Geometri',publisher:'Denge',finishedPages:0},
+    {...base,id:'d',name:'Doğa',subjectName:'Fen',publisher:null,gradeLevel:7,assignedPages:null,finishedPages:null}
+   ];
+   return route.fulfill({json:{success:true,data:{educationLevel,studentId:data.cardsFor,resourceCount:4,resources}}});
+  });
+  await p.getByText('Öğrencilerim',{exact:true}).click();
+  await button(p,'Orta Öğrenci öğrenci detayı').click();
+  await button(p,'Kitaplar').click();
+  const fields=['Kaynak','Yayınevi','Ders','Sınıf','Sayfa ilerlemesi'];
+  const setField=async(i:number,value:string)=>{
+   if(!i)await p.getByLabel('Kitap ara',{exact:true}).fill(value);
+   else await p.getByLabel(fields[i]+' filtresi',{exact:true}).selectOption(value);
+  };
+  const titles=p.locator('article h3');
+  const all=['Işık Matematik','Işık Fen','Geometri','Doğa'];
+  for(const personal of [true,false]){
+   if(!personal){
+    await button(p,'Geri').click();
+    await button(p,'Geri').click();
+    await p.getByText('Kaynaklarım',{exact:true}).click();
+   }
+   await p.getByText('4 / 4 kitap gösteriliyor').waitFor();
+   const values=['ışık','İz Yayınları','Matematik','8','active'];
+   for(const [i,value] of values.entries()){
+    await setField(i,value);
+    expect(await titles.allTextContents()).toEqual(i<2?all.slice(0,2):i<4?[all[0],all[2]]:[all[0]]);
+    await button(p,'Filtreleri temizle').click();
+    expect(await titles.allTextContents()).toEqual(all);
+   }
+   for(const [progress,index] of [['done',1],['start',2],['unknown',3]] as const){
+    await setField(4,progress);
+    expect(await titles.allTextContents()).toEqual([all[index]]);
+   }
+   for(const [i,value] of values.entries())await setField(i,value);
+   expect(await titles.allTextContents()).toEqual([all[0]]);
+   await setField(3,'7');
+   await p.getByText('Filtrelere uygun kitap bulunamadı.').waitFor();
+   expect(await titles.count()).toBe(0);
+   await setField(3,'8');
+   fail=true;
+   await button(p,personal?'Kitapları yenile':'Yenile').click();
+   await button(p,'Tekrar dene').waitFor();
+   expect(await titles.count()).toBe(0);
+   fail=false;
+   await button(p,'Tekrar dene').click();
+   await p.getByText('1 / 4 kitap gösteriliyor').waitFor();
+   expect(await titles.allTextContents()).toEqual([all[0]]);
+   expect(await p.getByLabel('Kitap ara',{exact:true}).inputValue()).toBe(values[0]);
+   for(const i of [1,2,3,4])expect(await p.getByLabel(fields[i]+' filtresi',{exact:true}).inputValue()).toBe(values[i]);
+   await button(p,'Filtreleri temizle').click();
+   expect(await titles.allTextContents()).toEqual(all);
+  }
+ }finally{await s.close();}
+},60000);
+
+browserTest('190 scoped shortcuts preserve drafts without bypassing branch checks',async()=>{
+ const s=await setup('TEACHER'),p=s.page;
+ try{
+  await p.setViewportSize({width:390,height:844});
+  let writes=0;
+  await p.route('**/api/data',async route=>{
+   const {action,data,educationLevel}=route.request().postDataJSON();
+   if(action==='teacher-school-assignment-create'){writes++;return route.abort();}
+   if(action!=='teacher-school-assignment-options'||data.target)return route.fallback();
+   const targets=['A','B'].map(id=>({recipientType:'CLASS',recipientId:'Orta'+id,teacherId:'Ortateacher',subjectId:'Ortamath',
+    name:'8-'+id,subjectName:'Matematik',canAssignTests:id==='A'}));
+   return route.fulfill({json:{success:true,data:{educationLevel,targets}}});
+  });
+  await p.getByText('Ödev Ver',{exact:true}).click();
+  const target=p.getByLabel('Sınıf ve ders');
+  await target.selectOption({index:1});
+  await button(p,'Sayfa').click();
+  await p.getByLabel(/^Kitap/).selectOption('OrtaAbook');
+  const first=p.getByLabel('İlk sayfa'),last=p.getByLabel('Son sayfa');
+  await first.fill('11');await last.fill('25');
+  await p.getByLabel('Açıklama',{exact:true}).fill('Kesirler alıştırmaları');
+  await button(p,'Soru').click();
+  await p.getByLabel('Soru sayısı').fill('35');
+  await button(p,'Süre').click();
+  await p.getByLabel('Dakika').fill('20');
+  await button(p,'Serbest').click();
+  await p.getByLabel('Açıklama',{exact:true}).fill('Tekrar');
+  await button(p,'Soru').click();
+  expect(await p.getByLabel('Soru sayısı').inputValue()).toBe('35');
+  await button(p,'Süre').click();
+  expect(await p.getByLabel('Dakika').inputValue()).toBe('20');
+  await button(p,'Konu ve test').click();
+  await button(p,'Sayfa').click();
+  await first.waitFor();
+  expect(await first.inputValue()).toBe('11');
+  expect(await last.inputValue()).toBe('25');
+  expect(await p.locator('form textarea').inputValue()).toBe('Kesirler alıştırmaları');
+  await p.getByText('Diğer ödev seçenekleri').click();
+  await button(p,'Ödev paketi').click();
+  await p.getByText('Ödev paketi oluştur').waitFor();
+  await button(p,'Kapat').click();
+  await first.waitFor();
+  expect(await first.inputValue()).toBe('11');
+  await p.getByText('Diğer ödev seçenekleri').click();
+  await button(p,'Kitapsız bireysel ödev').click();
+  await p.getByLabel('Öğrenci ve ders').waitFor();
+  await button(p,'Vazgeç').click();
+  await first.waitFor();
+  expect(await last.inputValue()).toBe('25');
+  await target.selectOption({index:2});
+  await p.getByText(/Bu ders ana branşınızla/).waitFor();
+  expect(await button(p,'Konu ve test').isDisabled()).toBe(true);
+  expect(await button(p,'Ödevi ver').isDisabled()).toBe(true);
+  await button(p,'Soru').click();
+  await p.getByLabel('Soru sayısı').waitFor();
+  expect(await p.getByLabel('Soru sayısı').inputValue()).toBe('');
+  expect(await button(p,'Konu ve testlere dön').isDisabled()).toBe(true);
+  expect(writes).toBe(0);
+ }finally{await s.close();}
+},45000);
+
+browserTest('191 scoped roster checks all, selected, stale and individual recipients',async()=>{
+ const s=await setup('TEACHER'),p=s.page;
+ try{
+  await p.setViewportSize({width:390,height:844});
+  const roster=[{id:'p1',name:'Ada Kaya'},{id:'p2',name:'Deniz Arı'},{id:'p3',name:'Ela Can'}];
+  const single={id:'private',name:'Ege Yıldız'};
+  let changed=false,mismatch=false;
+  const writes:{studentIds:string[];selectionMode?:string}[]=[];
+  await p.route('**/api/data',async route=>{
+   const {action,data,educationLevel}=route.request().postDataJSON();
+   if(action==='teacher-school-assignment-create'){
+    writes.push(data);
+    return route.fulfill({json:{success:true,data:{educationLevel,requestId:data.requestId,createdCount:data.studentIds.length,studentCount:data.studentIds.length,replayed:false}}});
+   }
+   if(action!=='teacher-school-assignment-options')return route.fallback();
+   const base={teacherId:'teacher',subjectId:'math',subjectName:'Matematik',canAssignTests:true};
+   const targets=[{...base,recipientType:'CLASS',recipientId:'cl',name:'8-A'},{...base,recipientType:'STUDENT',recipientId:single.id,name:single.name}];
+   const recipients=data.target?.recipientType==='STUDENT'?[mismatch?roster[0]:single]:changed?roster.slice(1):roster;
+   return route.fulfill({json:{success:true,data:data.target?{educationLevel,recipients,books:[{id:'book',name:'Kesirler',startPage:1,endPage:50}],tests:[]}:{educationLevel,targets}}});
+  });
+  await p.getByText('Ödev Ver',{exact:true}).click();
+  const submit=button(p,'Ödevi ver'),target=p.getByLabel('Sınıf ve ders');
+  const send=async(ids:string[])=>{
+   await p.getByLabel('İlk sayfa').fill('5');
+   await p.getByLabel('Son sayfa').fill('9');
+   const count=writes.length;
+   await submit.click();
+   await p.getByText(ids.length+' öğrenciye ödev verildi.',{exact:true}).waitFor();
+   expect(writes.length).toBe(count+1);
+   expect(writes[count].studentIds).toEqual(ids);
+  };
+  await target.selectOption({index:1});
+  await button(p,'Sayfa').click();
+  await p.getByText('Alıcıları kontrol et (3)').waitFor();
+  await p.getByLabel(/^Kitap/).selectOption('book');
+  await send(['p1','p2','p3']);
+  expect(writes[0].selectionMode).toBeUndefined();
+  await target.selectOption({index:1});
+  await button(p,'Sayfa').click();
+  await p.getByLabel(/^Öğrenci kapsamı/).selectOption('SELECTED');
+  expect(await submit.isDisabled()).toBe(true);
+  await p.getByLabel('Ada Kaya',{exact:true}).check();
+  await p.getByLabel('Deniz Arı',{exact:true}).check();
+  changed=true;
+  await p.getByLabel(/^Kitap/).selectOption('book');
+  await p.getByText(/Alıcı listesi değişti/).waitFor();
+  expect(await submit.isDisabled()).toBe(true);
+  expect(await p.getByText('Ada Kaya',{exact:true}).count()).toBe(0);
+  await button(p,'Seçimi temizle').click();
+  await p.getByLabel('Deniz Arı',{exact:true}).check();
+  await p.getByText('Alıcıları kontrol et (1)').click();
+  await p.locator('details li').getByText('Deniz Arı',{exact:true}).waitFor();
+  await send(['p2']);
+  expect(writes[1].selectionMode).toBe('SELECTED');
+  await p.getByLabel('Özel öğrenci (bireysel)').check();
+  const privateTarget=p.getByLabel('Öğrenci ve ders');
+  mismatch=true;
+  await privateTarget.selectOption({index:1});
+  await p.getByText(/Öğrenci veya kaynak yetkisi doğrulanamadı/).waitFor();
+  expect(await submit.isDisabled()).toBe(true);
+  mismatch=false;
+  await button(p,'Tekrar dene').click();
+  await p.getByText('Alıcıları kontrol et (1)').waitFor();
+  await button(p,'Sayfa').click();
+  await p.getByLabel(/^Kitap/).selectOption('book');
+  await send(['private']);
+  expect(writes).toHaveLength(3);
+ }finally{await s.close();}
+},45000);
+
+browserTest('192 scoped remaining tests, page overlap and mixed package branch limits',async()=>{
+ const s=await setup('TEACHER'),p=s.page;
+ try{
+  await p.setViewportSize({width:390,height:844});
+  const tests=[[],['b'],['a','b']].map((missingStudentIds,i)=>({
+   id:'12345678-1234-4234-8234-12345678901'+i,number:i+1,questions:10,topicName:'Kesirler',revision:1,remaining:missingStudentIds.length,missingStudentIds
+  }));
+  const writes:any[]=[];
+  await p.route('**/api/data',async route=>{
+   const {action,data,educationLevel}=route.request().postDataJSON();
+   if(action==='teacher-school-package-create'){
+    writes.push(data);
+    return route.fulfill({json:{success:true,data:{educationLevel,requestId:data.requestId,studentCount:1,partCount:5,createdCount:5,replayed:false}}});
+   }
+   if(action!=='teacher-school-assignment-options')return route.fallback();
+   const targets=['Matematik','Fen'].map((subjectName,i)=>({recipientType:'CLASS',recipientId:'cl',teacherId:'t',subjectId:'s'+i,name:'8-A',subjectName,canAssignTests:i===0}));
+   const options={educationLevel,recipients:[{id:'a',name:'Ada'},{id:'b',name:'Deniz'}],books:[{id:'book',name:'Kitap A',startPage:1,endPage:100}],tests:[],...(data.resourceId?{
+    tests,topics:[{id:'q',name:'Kesirler',startPage:10,endPage:15}],classTopics:[{id:'q',name:'Kesirler',unitName:null,assigned:false,tests}]}:{})};
+   return route.fulfill({json:{success:true,data:data.target?options:{educationLevel,targets}}});
+  });
+  await p.getByText('Ödev Ver',{exact:true}).click();
+  await p.getByLabel('Sınıf ve ders').selectOption({index:1});
+  await p.getByLabel(/^Kitap/).selectOption('book');
+  await p.getByRole('combobox',{name:'Konu',exact:true}).selectOption('q');
+  await p.getByText('Seçilen 2 test · 20 soru').waitFor();
+  await p.getByText('Diğer ödev seçenekleri').click();
+  await button(p,'Ödev paketi').click();
+  const target=p.getByLabel('Öğrenci / sınıf ve ders'),kind=p.getByLabel(/^Parça türü/),add=button(p,'Pakete ekle'),save=button(p,'Paketi kaydet');
+  await target.selectOption({index:2});
+  await p.getByText(/Bu ders ana branşınızla/).waitFor();
+  expect(await kind.locator('option[value="TEST"]').evaluate(node=>(node as HTMLOptionElement).disabled)).toBe(true);
+  await target.selectOption({index:1});
+  await p.getByLabel('Paket başlığı').fill('Haftalık çalışma');
+  await p.getByLabel(/^Kitap/).selectOption('book');
+  await p.getByLabel('İlk sayfa').fill('5');
+  await p.getByLabel('Son sayfa').fill('10');
+  await add.click();
+  await kind.selectOption('TOPIC');
+  await p.getByLabel(/^Konu/).selectOption('q');
+  await add.click();
+  await p.getByText('Aynı kitaptaki sayfa aralıkları çakışıyor.').waitFor();
+  await button(p,'Kaldır').click();
+  await add.click();
+  await kind.selectOption('PAGE');
+  await p.getByLabel('İlk sayfa').fill('5');
+  await p.getByLabel('Son sayfa').fill('9');
+  await add.click();
+  await kind.selectOption('QUESTIONS');
+  await p.getByLabel('Soru sayısı').fill('35');
+  await add.click();
+  await kind.selectOption('MINUTES');
+  await p.getByLabel('Dakika').fill('20');
+  await add.click();
+  await kind.selectOption('TEST');
+  const testBox=(n:number)=>p.getByRole('checkbox',{name:new RegExp('Kesirler · Test '+n)});
+  await testBox(1).waitFor();
+  expect(await testBox(1).isDisabled()).toBe(true);
+  expect(await testBox(2).isDisabled()).toBe(true);
+  expect(await testBox(3).isEnabled()).toBe(true);
+  await p.getByLabel(/^Öğrenci kapsamı/).selectOption('SELECTED');
+  await p.getByLabel('Deniz',{exact:true}).check();
+  await testBox(2).check();
+  await add.click();
+  await p.getByLabel('Ada',{exact:true}).check();
+  await p.getByText(/Paketin testleri bu alıcıların/).waitFor();
+  expect(await save.isDisabled()).toBe(true);
+  await p.getByLabel('Ada',{exact:true}).uncheck();
+  expect(await save.isEnabled()).toBe(true);
+  await save.click();
+  await p.getByText('1 öğrenciye 5 parçalı ödev paketi verildi.').waitFor();
+  expect(writes).toHaveLength(1);
+  expect(writes[0]).toMatchObject({studentIds:['b'],parts:[{kind:'TOPIC',startPage:10,endPage:15},{kind:'PAGE',startPage:5,endPage:9},{kind:'QUESTIONS',amount:35},{kind:'MINUTES',amount:20},{kind:'TEST',testSelections:[{resourceTestId:tests[1].id,expectedRevision:1}]}]});
+ }finally{await s.close();}
+},60000);
+
+browserTest('193 scoped weekly actuals separate legacy test duration from recorded minutes',async()=>{
+ const s=await setup('TEACHER'),p=s.page;
+ try{
+  await p.clock.setFixedTime(new Date('2026-12-31T09:00:00Z'));
+  await p.setViewportSize({width:390,height:844});
+  await p.route('**/api/data',async route=>{
+   const {action,data,educationLevel}=route.request().postDataJSON();
+   if(action!=='teacher-school-weekly-preview')return route.fallback();
+   const {studentId,weekStart}=data;
+   const day=(i:number)=>new Date(Date.parse(weekStart)+i*86400000).toISOString().slice(0,10);
+   const current=weekStart==='2026-12-28';
+   const dailyStudy=Array.from({length:7},(_,i)=>({date:day(i),questions:0,minutes:0,studyCount:0,missingMinutes:0}));
+   if(current){
+    Object.assign(dailyStudy[0],{questions:27,minutes:12,studyCount:2,missingMinutes:1});
+    Object.assign(dailyStudy[1],{questions:5,studyCount:1,missingMinutes:1});
+    Object.assign(dailyStudy[2],{questions:9,studyCount:1});
+   }
+   const task={id:'legacy',studentId,studentName:'Orta Öğrenci',subjectName:'Matematik',resourceName:'Kitap A',title:'Kesirler testi',taskType:'TEST_TARGET',taskDate:day(0),dueDate:day(2),status:'PLANNED',verificationStatus:'PENDING',isCompleted:false,canApprove:false,targetQuestions:40,targetMinutes:30,startPage:null,endPage:null};
+   const tasks=current?[task,{...task,id:'new',taskDate:day(1),title:'Yeni test',targetMinutes:null,targetQuestions:10}]:[];
+   return route.fulfill({json:{success:true,data:{educationLevel,studentId,weekStart,weekEnd:day(6),dailyStudy,taskCount:tasks.length,tasks}}});
+  });
+  await p.getByText('Haftalık Plan',{exact:true}).click();
+  const plan=p.getByRole('region',{name:'Haftalık çalışma planı'});
+  for(const label of ['40 soru · 30 dk','27 soru · 12 dk · 1 kayıtta süre eksik','Testteki süre, kaydedilmiş hedeftir.','10 soru','5 soru · Süre girilmedi','9 soru · 0 dk','Çalışma kaydı yok','Henüz başlamadı'])
+   await plan.getByText(label,{exact:true}).first().waitFor();
+  expect(await plan.getByText('40 soru · 30 dk',{exact:true}).count()).toBe(1);
+  await button(p,'Sonraki hafta').click();
+  await plan.getByRole('heading',{name:'Pazartesi'}).waitFor();
+  await plan.getByText('Henüz başlamadı',{exact:true}).nth(6).waitFor();
+  expect(await plan.getByText(/27 soru/).count()).toBe(0);
+ }finally{await s.close();}
+},40000);
+
+browserTest('194 scoped week reminders and deliveries match on teacher and student plans',async()=>{
+ const today='2026-12-31',start='2026-12-28',next='2027-01-04';
+ const tasks=[
+  {title:'Soru tekrarı',taskDate:'2027-01-03',dueDate:next,targetQuestions:30},
+  {title:'Okuma',taskDate:'2027-01-03',dueDate:'2027-01-05',controlDate:'2027-01-05'},
+  {title:'Konu taraması',taskDate:'2027-01-03',dueDate:'2027-01-03',controlDate:'2027-01-06'}
+ ];
+ for(const role of ['TEACHER','STUDENT'] as const){
+  const s=await setup(role,()=>({today,tasks})),p=s.page;
+  try{
+   await p.clock.setFixedTime(new Date(today+'T09:00:00Z'));
+   await p.setViewportSize({width:390,height:844});
+   if(role==='TEACHER'){
+    await p.route('**/api/data',async route=>{
+     const {action,data,educationLevel}=route.request().postDataJSON();
+     if(action!=='teacher-school-weekly-preview')return route.fallback();
+     const {studentId,weekStart}=data;
+     const rows=tasks.map((t,i)=>({id:String(i),studentId,studentName:'Orta Öğrenci',subjectName:'Matematik',resourceName:null,taskType:'FREE_TASK',status:'PLANNED',verificationStatus:'PENDING',isCompleted:false,canApprove:false,targetQuestions:null,targetMinutes:null,startPage:null,endPage:null,...t}));
+     const dailyStudy=Array.from({length:7},(_,i)=>({date:new Date(Date.parse(weekStart)+i*86400000).toISOString().slice(0,10),questions:0,minutes:0,studyCount:0,missingMinutes:0}));
+     return route.fulfill({json:{success:true,data:{educationLevel,studentId,weekStart,weekEnd:dailyStudy[6].date,dailyStudy,taskCount:3,tasks:rows}}});
+    });
+    await p.getByText('Haftalık Plan',{exact:true}).click();
+   }else{
+    await button(p,'Ortaokul').click();
+    await button(p,'Haftalık programım').click();
+   }
+   const work=p.getByText('3 görev · 1 teslim',{exact:true});
+   await work.waitFor();
+   await button(p,role==='TEACHER'?'Sonraki hafta':'Sonraki').click();
+   for(const label of ['0 görev · 1 teslim','0 görev · 1 teslim · 1 kontrol','0 görev · 1 kontrol'])
+    await p.getByText(label+' · Yalnızca hatırlatma',{exact:true}).waitFor();
+   expect(await p.getByText(/Teslim günü · Soru tekrarı/).count()).toBe(1);
+   expect(await p.getByText(/Kontrol günü · Okuma/).count()).toBe(1);
+   expect(await p.getByText(/30 soru/).count()).toBe(0);
+   if(role==='STUDENT')await p.getByText('0 görev · 0 öğretmen onaylı',{exact:true}).waitFor();
+   await button(p,role==='TEACHER'?'Önceki hafta':'Önceki').click();
+   await work.waitFor();
+  }finally{await s.close();}
+ }
+},60000);

@@ -23,10 +23,15 @@ test.skipIf(!existsSync(chrome)&&!process.env.GITHUB_ACTIONS)('student book sear
    const subjects=[{id:'m',name:'Matematik'},{id:'f',name:'Fen'}];
    const books=Array.from({length:26},(_,i)=>({id:String(i),name:'Kitap '+i,publisher:i<2?'Işık':null,
      subjectName:subjects[i%2].name,startPage:1,endPage:10,completedPages:3,tests:[]}));
+   let retryOnce=true;
    await page.route('**/*',async route=>{
      if(route.request().resourceType()==='document')return route.fulfill({contentType:'text/html',body:'<meta charset="utf-8"><div id="root"></div>'});
      if(!route.request().url().endsWith('/api/data'))return route.abort();
      const {data:{term,subject,page},educationLevel}=route.request().postDataJSON();
+     if(term==='kitap 25'&&subject==='f'&&retryOnce){
+       retryOnce=false;
+       return route.fulfill({status:503,json:{success:false}});
+     }
      if(term==='hata')return route.fulfill({status:502,json:{success:false}});
      if(term==='eski')await new Promise(resolve=>setTimeout(resolve,700));
      const rows=books.filter(b=>(!subject||subjects.find(s=>s.id===subject)?.name===b.subjectName)
@@ -54,6 +59,13 @@ test.skipIf(!existsSync(chrome)&&!process.env.GITHUB_ACTIONS)('student book sear
    await page.getByText('Kitap 25',{exact:true}).waitFor();
    await page.waitForTimeout(800);
    expect(await page.locator('article').count()).toBe(1);
+   await select.selectOption('f');
+   await page.getByRole('alert').waitFor();
+   expect(await page.locator('article').count()).toBe(0);
+   await page.getByRole('button',{name:'Tekrar dene'}).click();
+   await page.getByText('Kitap 25',{exact:true}).waitFor();
+   expect(await search.inputValue()).toBe('kitap 25');
+   expect(await select.inputValue()).toBe('f');
    await search.fill('hata');
    await page.getByRole('alert').waitFor();
    await page.evaluate(()=>Reflect.get(window,'switchLevel')());

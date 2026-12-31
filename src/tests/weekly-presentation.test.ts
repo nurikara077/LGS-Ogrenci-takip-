@@ -1,5 +1,7 @@
+import {dayScheduleLabel,weeklyPlan} from '../utils/homeworkSchedule';
+import {parseWeekSnapshot} from '../utils/teacherSchoolLearning';
 import {describe,expect,it} from 'vitest';
-import {weeklyStatus,weeklyTargets} from '../utils/weeklyPresentation';
+import {dayTargets,weeklyStatus,weeklyTargets} from '../utils/weeklyPresentation';
 
 const today='2026-12-23';
 const task={startPage:84,endPage:100,targetQuestions:12,targetMinutes:15,dueDate:today};
@@ -27,4 +29,32 @@ describe('weekly teacher and student cards',()=>{
     expect(weeklyStatus({...row,isCompleted:done},today)).toBe(label);
     expect(weeklyStatus({...row,completed:done},today)).toBe(label);
   });
+});
+
+it('193 counts original targets once and validates daily study rows',()=>{
+ const tasks=[{taskDate:today,targetQuestions:40,targetMinutes:15},{taskDate:today,targetQuestions:null,targetMinutes:20}];
+ expect(dayTargets(tasks,today)).toBe('40 soru · 35 dk');
+ expect(dayTargets(tasks,'2026-12-24')).toBe('Belirlenmedi');
+ const input={studentId:'s',weekStart:'2026-12-21'};
+ const days=Array.from({length:7},(_,i)=>({date:'2026-12-'+(21+i),questions:0,minutes:0,missingMinutes:0,studyCount:0}));
+ const parse=(dailyStudy:unknown)=>parseWeekSnapshot({...input,weekEnd:'2026-12-27',educationLevel:'MIDDLE_SCHOOL',taskCount:0,tasks:[],dailyStudy},'MIDDLE_SCHOOL',input);
+ expect(parse(days).dailyStudy).toEqual(days);
+ expect(()=>parse(days.slice(1))).toThrow();
+ expect(()=>parse([days[1],...days.slice(1)])).toThrow();
+ expect(()=>parse([{...days[0],minutes:10},...days.slice(1)])).toThrow();
+});
+
+it('194 counts a delivery and control once each without creating extra work',()=>{
+ const monday='2027-01-04',prior='2027-01-03',later='2027-01-05';
+ const base={taskDate:prior,dueDate:monday,startPage:null,endPage:null};
+ const label=(row:typeof base&{controlDate?:string},d=monday)=>dayScheduleLabel(weeklyPlan([row],monday).get(d)!,d);
+ expect(label(base)).toBe('0 görev · 1 teslim · Yalnızca hatırlatma');
+ expect(label({...base,controlDate:monday})).toBe('0 görev · 1 teslim · 1 kontrol · Yalnızca hatırlatma');
+ expect(label({...base,taskDate:monday,controlDate:monday})).toBe('1 görev · 1 teslim · 1 kontrol');
+ const pages={...base,startPage:1,endPage:10,controlDate:later};
+ const plan=weeklyPlan([pages],monday);
+ expect(plan.get(monday)).toHaveLength(1);
+ expect(plan.get(monday)?.[0].allocation?.startPage).toBe(6);
+ expect(dayScheduleLabel(plan.get(monday)!,monday)).toBe('1 görev · 1 teslim');
+ expect(dayScheduleLabel(plan.get(later)!,later)).toBe('0 görev · 1 kontrol · Yalnızca hatırlatma');
 });

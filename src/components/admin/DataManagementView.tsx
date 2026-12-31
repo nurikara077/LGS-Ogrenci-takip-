@@ -46,6 +46,7 @@ export const TeacherArchivePreviewDetails: React.FC<{
 
 export const DataManagementView: React.FC<{onNavigate?: (tab: string) => void}> = ({onNavigate}) => {
   const {
+    adminSchoolPortalPreview,
     currentUser,
     teacherProfiles,
     studentProfiles,
@@ -173,6 +174,18 @@ export const DataManagementView: React.FC<{onNavigate?: (tab: string) => void}> 
   };
 
   if (currentUser.role !== 'INSTITUTE_ADMIN') return null;
+  if (adminSchoolPortalPreview) return (
+    <section className="space-y-4">
+      <h1 className="text-2xl font-bold">Veri Yönetimi</h1>
+      <p>İşlem yapmak için bir bölüm seçin. Yetkili olduğunuz kademeler bölüm açıldığında doğrulanır.</p>
+      <nav aria-label="Veri yönetimi bölümleri" className="flex flex-wrap gap-2">
+        {sections.map((section,i) => (
+          <button key={section} className="tarhan-button tarhan-button-secondary" disabled={!onNavigate}
+            onClick={()=>onNavigate?.(['admin-teachers','admin-students','admin-resources','admin-tasks'][i])}>{section}</button>
+        ))}
+      </nav>
+    </section>
+  );
 
   return (
     <section className="mx-auto max-w-6xl space-y-6 px-4 py-6">

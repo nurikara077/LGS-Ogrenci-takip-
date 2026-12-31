@@ -35,3 +35,14 @@ describe('teacher resource preview endpoint',()=>{
   expect((await call({resourceId:'book'})).status).toHaveBeenCalledWith(502);
  });
 });
+
+it('183 binds card reads to the session and rejects another pupil',async()=>{
+ const data={educationLevel:H,studentId:'s',resourceCount:0,resources:[]};
+ rpc.mockResolvedValue({data,error:null});
+ expect((await call({cardsFor:'s'})).status).toHaveBeenCalledWith(200);
+ expect(rpc).toHaveBeenCalledWith('education_teacher_book_cards',{o:'org',a:'t',l:H,p_student:'s'});
+ expect((await call({cardsFor:'other'})).status).toHaveBeenCalledWith(502);
+ expect((await call({cardsFor:'s',resourceId:null})).status).toHaveBeenCalledWith(400);
+ rpc.mockResolvedValue({data:null,error:{code:'42501'}});
+ expect((await call({cardsFor:'s'})).status).toHaveBeenCalledWith(403);
+});

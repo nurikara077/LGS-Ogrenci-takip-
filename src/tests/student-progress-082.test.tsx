@@ -31,6 +31,23 @@ describe('weekly and overall student progress',()=>{
   expect(html({...empty,total:1,review:1})).toContain('%0');
   expect(html({...empty,total:1,approved:1})).toContain('%100');
  });
+ it('162 shows both parts of the legacy bar and names the approval rule',()=>{
+  const view=html();
+  expect(view).toContain('Yalnızca öğretmenin onayladığı ödevler ilerlemeye dahildir.');
+  expect(view).toContain('arena-student-progress-complete" style="width:25%"');
+  expect(view).toContain('arena-student-progress-incomplete" style="width:75%"');
+  expect(view).toContain('aria-valuetext="360 / 600 · %60"');
+  expect(view).toContain('Onaylanmayan <strong>240 · %40</strong>');
+ });
+ it('162 distinguishes no assignments from submissions awaiting approval',()=>{
+  const none=html(empty,empty);
+  expect(none.match(/Bu dönemde ödev yok/g)).toHaveLength(2);
+  expect(none).not.toContain('%');
+  const pending={...empty,total:2,review:2};
+  const view=html(pending,pending);
+  expect(view).not.toContain('Bu dönemde ödev yok');
+  expect(view.match(/aria-valuetext="0 \/ 2 · %0"/g)).toHaveLength(2);
+ });
  it('rejects double counting, impossible subsets and invalid totals',()=>{
   for(const bad of [{...weekly,total:3},{...weekly,open:-1},{...weekly,total:14,review:11}]){
    expect(()=>parseStudentProgress({weekly:bad,overall},610)).toThrow();

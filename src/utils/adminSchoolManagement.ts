@@ -127,3 +127,23 @@ export async function adminSchoolRequest(action:string,level:SchoolLevel|null,da
  if(!r.ok)throw Error(r.status===409?'Kayıt değişti, zaten var veya geçmiş kayıtlar nedeniyle kilitli. Yeniden kontrol edin.':'Yetki veya işlem doğrulanamadı.');
  const payload=rec(await r.json());if(payload.success!==true)return fail();return payload.data;
 }
+
+export function parseClassDetailInput(input:unknown){
+ const value=rec(input);
+ keys(value,['classId']);
+ return str(value.classId);
+}
+
+export function parseClassDetail(input:unknown,level:SchoolLevel,classId:string){
+ const value=rec(input);
+ if(value.educationLevel!==level||value.classId!==classId)return fail();
+ function list<T extends {id:string}>(items:unknown,parse:(item:Record<string,unknown>)=>T){
+  if(!Array.isArray(items))return fail();
+  return arr(items,items.length,items.length,parse,row=>row.id);
+ }
+ return {educationLevel:level,classId,
+  students:list(value.students,x=>({id:str(x.id),name:str(x.name),number:opt(x.number)})),
+  teachers:list(value.teachers,x=>({id:str(x.id),name:str(x.name),subject:str(x.subject)})),
+  resources:list(value.resources,x=>({id:str(x.id),name:str(x.name),subject:opt(x.subject),archived:bool(x.archived)})),
+ };
+}

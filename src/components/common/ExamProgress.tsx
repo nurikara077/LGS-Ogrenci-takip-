@@ -1,9 +1,13 @@
 import React,{useState} from 'react';
 import {LineChart,Line,XAxis,YAxis,CartesianGrid,Tooltip,ResponsiveContainer} from 'recharts';
-import {individualExamGroups,rounded} from '../../utils/schoolExamAnalytics';
+import {dailyExamProgress,individualExamGroups,rounded} from '../../utils/schoolExamAnalytics';
 import type {ExamResult} from '../../utils/teacherSchoolExams';
 const fmt=(v:number)=>v.toLocaleString('tr-TR',{maximumFractionDigits:2});
 const dateLabel=(d:string)=>d.split('-').reverse().join('.');
+function columnDate(date:string){
+ const label=dateLabel(date);
+ return <time dateTime={date}>{label.slice(0,6)}<wbr/>{label.slice(6)}</time>;
+}
 export function ExamTrend({points,label='Net'}:{points:{date:string;net:number;label?:string}[];label?:string}){
  if(!points.length)return null;
  return <div className="space-y-2">
@@ -18,41 +22,49 @@ export function ExamTrend({points,label='Net'}:{points:{date:string;net:number;l
 }
 export function ExamProgress({results}:{key?:string;results:ExamResult[]}){
  const built=individualExamGroups(results),[chosen,setChosen]=useState('');
+ const [chart,setChart]=useState({group:'',key:''});
  const group=built.groups.find(g=>g.signature===chosen)??built.groups[0];
  if(!group)return results.length?<p className="text-sm text-slate-600">Karşılaştırılabilir sınav kaydı bulunamadı.</p>:null;
- const ordered=[...group.rows].sort((a,b)=>a.result.examDate.localeCompare(b.result.examDate)||a.result.id.localeCompare(b.result.id));
- // Same-day attempts are not ordered chronologically; graph by day mean rather than invented order.
- const byDate=new Map<string,number[]>();for(const r of ordered){const a=byDate.get(r.result.examDate)??[];a.push(r.metrics.net);byDate.set(r.result.examDate,a);}
- const points=[...byDate].map(([date,a])=>({date,net:rounded(a.reduce((n,v)=>n+v,0)/a.length),label:a.length+' kayıt'}));
- const delta=points.length>1?rounded(points[points.length-1].net-points[0].net):null;
- const latest=points[points.length-1].date;
- const previous=points[points.length-2]?.date;
- const dailyScores=(date:string)=>{
-  const rows=ordered.filter(row=>row.result.examDate===date);
-  return rows[0].metrics.scores.map(score=>{
-   const sum=rows.reduce((value,row)=>value+row.metrics.scores.find(item=>item.key===score.key)!.net,0);
-   return {...score,net:sum/rows.length};
-  });
- };
- const before=new Map((previous?dailyScores(previous):[]).map(score=>[score.key,score.net] as const));
- const scores=dailyScores(latest);
- return <section className="rounded-xl border bg-white p-4 space-y-3"><div className="flex flex-wrap justify-between gap-2 items-start"><div><h3 className="font-semibold">Net gelişimi</h3><p className="text-xs text-slate-500">Aynı test ve soru sayısı · günlük kayıt ortalaması</p></div><label className="text-sm">Karşılaştırma<select className="block max-w-full rounded border p-2 text-sm" value={group.signature} onChange={e=>setChosen(e.target.value)}>{built.groups.map(g=><option key={g.signature} value={g.signature}>{g.label}</option>)}</select></label></div>
-  <div className="grid grid-cols-2 gap-2"><div className="bg-slate-50 rounded-lg p-3"><span className="text-xs text-slate-500">Son gün ortalaması</span><strong className="block text-xl">{fmt(points[points.length-1].net)}</strong></div><div className="bg-slate-50 rounded-lg p-3"><span className="text-xs text-slate-500">İlk güne göre değişim</span><strong className="block text-xl">{delta===null?'—':(delta>0?'+':'')+fmt(delta)}</strong></div></div>
+ const {days,fromFirst:delta,fromPrevious}=dailyExamProgress(group.rows);
+ const latest=days[days.length-1].date;
+ const previous=days[days.length-2]?.date;
+ const before=new Map(days[days.length-2]?.scores.map(score=>[score.key,score.net] as const));
+ const scores=days[days.length-1].scores;
+ const subject=scores.find(score=>score.key===chart.key && chart.group===group.signature);
+ const points=days.map(({date,label,net,scores})=>({
+   date,label,net:rounded(subject ? scores.find(score=>score.key===subject.key)!.net : net),
+ }));
+ return <section className="rounded-xl border bg-white p-4 space-y-3"><div className="flex flex-wrap justify-between gap-2 items-start"><div><h3 className="font-semibold">Net gelişimi</h3><p className="text-xs text-slate-500">Aynı test ve soru sayısı · günlük kayıt ortalaması</p></div><label className="text-sm min-w-0 max-w-full">Karşılaştırma<select className="block max-w-full rounded border p-2 text-sm" value={group.signature} onChange={e=>{setChosen(e.target.value);setChart({group:'',key:''});}}>{built.groups.map(g=><option key={g.signature} value={g.signature}>{g.label}</option>)}</select></label></div>
+  {!group.full&&<p className="text-xs text-slate-600 break-words">{group.label}</p>}
+  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2"><div className="bg-slate-50 rounded-lg p-3"><span className="text-xs text-slate-500">Son gün ortalaması</span><strong className="block text-xl">{fmt(rounded(days[days.length-1].net))}</strong></div><div className="bg-slate-50 rounded-lg p-3"><span className="text-xs text-slate-500">İlk güne göre değişim</span><strong className="block text-xl">{delta===null?'—':(delta>0?'+':'')+fmt(delta)}</strong></div>
+   <div className="bg-slate-50 rounded-lg p-3">
+    <span className="text-xs text-slate-500">Önceki geçerli güne göre değişim</span>
+    <strong className="block text-xl">{fromPrevious===null?'—':(fromPrevious>0?'+':'')+fmt(fromPrevious)}</strong>
+    {previous&&<span className="text-xs text-slate-600">{dateLabel(previous)} → {dateLabel(latest)}</span>}
+   </div>
+  </div>
   <div className="overflow-x-auto">
-   <table className="w-full text-sm text-right tabular-nums">
+   <table className="w-full text-xs sm:text-sm text-right tabular-nums">
     <caption className="text-left font-semibold py-2">Ders bazında net gelişimi</caption>
-    <thead className="bg-slate-50"><tr><th className="text-left p-2">Ders</th>{previous&&<th className="p-2">{dateLabel(previous)}</th>}<th className="p-2">{dateLabel(latest)}</th>{previous&&<th className="p-2">Fark</th>}</tr></thead>
+    <thead className="bg-slate-50"><tr><th className="text-left p-1 sm:p-2">Ders</th>{previous&&<th className="p-1 sm:p-2">{columnDate(previous)}</th>}<th className="p-1 sm:p-2">{columnDate(latest)}</th>{previous&&<th className="p-1 sm:p-2">Fark</th>}</tr></thead>
     <tbody>{scores.map(score=>{
      const old=before.get(score.key);
      const diff=old===undefined?null:rounded(score.net-old);
-     return <tr key={score.key} className="border-t"><th scope="row" className="text-left p-2 font-medium">{score.label}</th>
-      {previous&&<td className="p-2">{old===undefined?'—':fmt(old)}</td>}<td className="p-2">{fmt(score.net)}</td>
-      {previous&&<td className={diff===null||diff===0?'p-2':diff>0?'p-2 text-emerald-800':'p-2 text-red-700'}>{diff===null?'—':(diff>0?'+':'')+fmt(diff)}</td>}</tr>;
+     return <tr key={score.key} className="border-t"><th scope="row" className="text-left p-1 sm:p-2 font-medium">{score.label}</th>
+      {previous&&<td className="p-1 sm:p-2">{old===undefined?'—':fmt(old)}</td>}<td className="p-1 sm:p-2">{fmt(score.net)}</td>
+      {previous&&<td className={diff===null||diff===0?'p-1 sm:p-2':diff>0?'p-1 sm:p-2 text-emerald-800':'p-1 sm:p-2 text-red-700'}>{diff===null?'—':(diff>0?'+':'')+fmt(diff)}</td>}</tr>;
     })}</tbody>
    </table>
    {!previous&&<p className="text-xs text-slate-600">Fark için başka bir günün karşılaştırılabilir sonucu gerekiyor.</p>}
   </div>
-  <ExamTrend points={points} label="Ortalama net"/>
+  <label className="block text-sm font-medium">Grafikte göster
+   <select className="block max-w-full rounded border p-2 text-sm" value={subject?.key??''}
+     onChange={e=>setChart({group:group.signature,key:e.target.value})}>
+    <option value="">Ortalama net</option>
+    {scores.map(score=><option key={score.key} value={score.key}>{score.label}</option>)}
+   </select>
+  </label>
+  <ExamTrend points={points} label={subject?subject.label+' neti':'Ortalama net'}/>
   {built.excluded>0&&<p className="text-xs text-amber-900">{built.excluded} kayıt geçersiz veya eksik ders ve soru bilgisi nedeniyle grafiğe alınmadı.</p>}
  </section>;
 }

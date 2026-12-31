@@ -19,6 +19,7 @@ export type TeacherPortalSnapshot = {
   educationLevel: SchoolLevel | null;
   studentCount: number;
   students: PortalStudent[];
+  detail?: {id:string;schoolName?:string;studentNumber?:string;permittedPhone?:string;permittedParentPhone?:string};
 };
 export function isSchoolLevel(value: unknown): value is SchoolLevel {
   return value === 'MIDDLE_SCHOOL' || value === 'HIGH_SCHOOL';
@@ -36,7 +37,7 @@ function levels(value: unknown): SchoolLevel[] {
 function same(a: SchoolLevel[], b: SchoolLevel[]) {
   return a.length === b.length && a.every((l,i) => l === b[i]);
 }
-export function parseTeacherPortalSnapshot(value: unknown, requested: SchoolLevel | null): TeacherPortalSnapshot {
+export function parseTeacherPortalSnapshot(value: unknown, requested: SchoolLevel | null, studentId?:string): TeacherPortalSnapshot {
   const r = object(value);
   const a = object(r.access);
   const allowed = levels(a.allowedLevels);
@@ -61,5 +62,13 @@ export function parseTeacherPortalSnapshot(value: unknown, requested: SchoolLeve
     ids.add(s.id);
     return {id:s.id,name:s.name,className:s.className as string|null,gradeLevel:s.gradeLevel as number|null,individuallyAssigned:s.individuallyAssigned};
   });
-  return {access:{assignedLevels:allowed,grantedLevels:allowed,allowedLevels:allowed,defaultLevel,status},educationLevel,studentCount:r.studentCount,students};
+  let detail: TeacherPortalSnapshot['detail'];
+  if (studentId && requested && ids.has(studentId) && r.detail != null) {
+    const d=object(r.detail);
+    if (d.id !== studentId) throw new Error('Invalid student detail');
+    const field=(v:unknown)=>typeof v==='string'?v.trim()||undefined:undefined;
+    detail={id:studentId,schoolName:field(d.schoolName),studentNumber:field(d.studentNumber),
+      permittedPhone:field(d.permittedPhone),permittedParentPhone:field(d.permittedParentPhone)};
+  }
+  return {...(detail?{detail}:{}),access:{assignedLevels:allowed,grantedLevels:allowed,allowedLevels:allowed,defaultLevel,status},educationLevel,studentCount:r.studentCount,students};
 }

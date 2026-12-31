@@ -423,8 +423,12 @@ async function handleDataRequest(req: VercelRequest, res: VercelResponse) {
     if (body.educationLevel != null && requestedLevel === null) {
       return res.status(400).json({success:false,error:'Geçersiz kademe.'});
     }
+    const studentId = body.detailStudentId;
+    if (studentId !== undefined && (!requestedLevel || typeof studentId !== 'string' || !studentId.trim() || studentId.length > 256)) {
+      return res.status(400).json({success:false,error:'Geçersiz öğrenci.'});
+    }
     try {
-      return res.status(200).json({success:true,data:await readTeacherPortalPreview(actorId,requestedLevel)});
+      return res.status(200).json({success:true,data:await readTeacherPortalPreview(actorId,requestedLevel,typeof studentId === 'string' ? studentId : undefined)});
     } catch (error) {
       return res.status(error instanceof SupabaseActorAuthenticationError ? 403 : 502)
         .json({success:false,error:'Kademe paneli doğrulanamadı.'});

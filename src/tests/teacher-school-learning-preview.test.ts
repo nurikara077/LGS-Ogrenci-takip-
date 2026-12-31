@@ -49,8 +49,11 @@ describe('teacher learning calendar and report contracts',()=>{
   expect(parseWeekInput(week)).toEqual(week);
   expect(parseWeekSnapshot(weekData,H,week)).toEqual(weekData);
   expect(()=>parseWeekInput({...week,weekStart:'2026-12-15'})).toThrow();
+  const carry={...task,taskDate:'2026-12-01'};
+  const {tasks}=parseWeekSnapshot({...weekData,tasks:[carry]},H,week);
+  expect(weeklyPlan(tasks,week.weekStart).get(task.dueDate)).toMatchObject([{reminder:true,deliveryOnly:true}]);
   for(const bad of [{...weekData,educationLevel:'MIDDLE_SCHOOL'},{...weekData,tasks:[{...task,studentId:'other'}]},
-    {...weekData,tasks:[{...task,taskDate:'2026-12-01'}]}])expect(()=>parseWeekSnapshot(bad,H,week)).toThrow();
+    {...weekData,tasks:[{...carry,dueDate:'2026-12-13'}]},{...weekData,tasks:[{...carry,dueDate:'2026-12-21'}]}])expect(()=>parseWeekSnapshot(bad,H,week)).toThrow();
  });
  it('accepts scoped study and historical overdue records, verifies totals',()=>{
   expect(parseReportInput(input)).toEqual(input);
@@ -64,4 +67,15 @@ describe('teacher learning calendar and report contracts',()=>{
   expect(()=>parseReportInput({...input,period:'UNKNOWN'})).toThrow();
   expect(()=>parseWeekInput({...week,weekStart:'2026-02-30'})).toThrow();
  });
+});
+
+it('179 validates weekly completion scope and mutually exclusive counts',()=>{
+ const p={...input,period:'WEEKLY' as const};
+ const counts={today:'2026-12-16',total:1,approved:0,review:1,open:0,rejected:0};
+ const report={...data,...p,startDate:'2026-12-14',endDate:'2026-12-20',completionToDate:counts};
+ expect(parseReportSnapshot(report,H,p).completionToDate).toEqual(counts);
+ for(const bad of [{approved:1},{review:-1},{review:1.5},{today:'2026-12-21'},{total:2,review:2}]){
+  expect(()=>parseReportSnapshot({...report,completionToDate:{...counts,...bad}},H,p)).toThrow();
+ }
+ expect(()=>parseReportSnapshot({...data,completionToDate:counts},H,input)).toThrow();
 });

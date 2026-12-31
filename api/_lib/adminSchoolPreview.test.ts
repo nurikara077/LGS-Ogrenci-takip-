@@ -202,3 +202,17 @@ it('imports only validated, selected-school creation rows through one atomic RPC
  expect((await call('admin-school-mutate',payload,H)).status).toHaveBeenCalledWith(200);
  expect(rpc).toHaveBeenCalledExactlyOnceWith('education_admin_school_resource_import',{o:session.organizationId,a:session.id,l:H,p:payload});
 });
+
+it('202 reads only a session-scoped class, validates branch identity and strips extra fields',async()=>{
+ const action='admin-school-class-detail';
+ const data={educationLevel:H,classId:'b',students:[{id:'p',name:'Ada',number:'001',phone:'hidden'}],teachers:[],resources:[]};
+ rpc.mockResolvedValue({data,error:null});
+ const response=await call(action,{classId:'b'});
+ expect(response.status).toHaveBeenCalledWith(200);
+ expect(JSON.stringify(response.json.mock.calls)).not.toContain('hidden');
+ expect(rpc).toHaveBeenCalledWith('education_admin_school_class_detail',{o:session.organizationId,a:session.id,l:H,p_class:'b'});
+ expect((await call(action,{classId:'a'})).status).toHaveBeenCalledWith(502);
+ expect((await call(action,{classId:'b',organizationId:'other'})).status).toHaveBeenCalledWith(400);
+ rpc.mockResolvedValue({data:null,error:{code:'42501'}});
+ expect((await call(action,{classId:'b'})).status).toHaveBeenCalledWith(403);
+});

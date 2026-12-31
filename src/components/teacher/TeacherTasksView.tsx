@@ -28,6 +28,8 @@ import {countTeacherOverdueTasks, getTeacherTaskDisplayStatus, isTeacherTaskOver
 import {isTaskIncludedInMetrics} from '../../utils/taskMetricEligibility';
 import {
   getClassTaskAssignmentEditLockReason,
+  hasClassStudyRecords,
+  CLASS_TASK_ASSIGNMENT_EDIT_LOCK_REASON,
   getTaskEditLockReason,
 } from '../../utils/taskAssignmentEditLock';
 import type {ClassTaskAssignment, DailyTask, StudyRecord} from '../../types';
@@ -368,11 +370,12 @@ export const TeacherTasksView: React.FC<TeacherTasksViewProps> = ({ onSelectStud
                       return getTaskScopeLabel(currentTask);
                     })));
                     const dueDates = Array.from(new Set(tasks.map((task) => task.dueDate || task.taskDate)));
-                    const canDelete = tasks.every((task) => {
+                    const editLockReason = getClassTaskAssignmentEditLockReason(tasks)
+                      ?? (hasClassStudyRecords(tasks, studyRecords) ? CLASS_TASK_ASSIGNMENT_EDIT_LOCK_REASON : undefined);
+                    const canDelete = !editLockReason && tasks.every((task) => {
                       const realization = getTaskRealization(task.id);
                       return canDeletePlannedTask(task, realization.verificationStatus === 'VERIFIED', studyRecords);
                     });
-                    const editLockReason = getClassTaskAssignmentEditLockReason(tasks);
                     return (
                       <tr key={assignment.assignmentId} data-testid={`class-assignment-${assignment.assignmentId}`}>
                         <td className="px-4 py-3">

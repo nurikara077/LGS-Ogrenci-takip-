@@ -5,8 +5,8 @@ import {hashPbkdf2Password} from './authCrypto.js';
 import {getSupabaseServerClient} from './supabase.js';
 import {requireSupabaseActor,SupabaseActorAuthenticationError} from './supabaseActor.js';
 import {schoolLevelForGrade,type SchoolLevel} from '../../src/utils/schoolLevelScope.js';
-import {parseAdminSchoolAccess,parseDirectoryInput,parseAdminDirectory,parseAdminMutation,parseAdminMutationResult} from '../../src/utils/adminSchoolManagement.js';
-const actions=['admin-retired-password-count','admin-school-task-ids','admin-school-management-access','admin-school-directory','admin-school-resource-detail','admin-school-mutate'] as const;
+import {parseClassDetail,parseClassDetailInput,parseAdminSchoolAccess,parseDirectoryInput,parseAdminDirectory,parseAdminMutation,parseAdminMutationResult} from '../../src/utils/adminSchoolManagement.js';
+const actions=['admin-retired-password-count','admin-school-task-ids','admin-school-management-access','admin-school-directory','admin-school-class-detail','admin-school-resource-detail','admin-school-mutate'] as const;
 type Action=typeof actions[number];
 export function isAdminSchoolAction(v:unknown):v is Action{return actions.some(x=>x===v);}
 export class AdminSchoolError extends Error{constructor(readonly status:400|403|409|502){super('Admin school operation failed.');}}
@@ -78,6 +78,7 @@ export async function runAdminSchoolPreview(sessionId:string,level:SchoolLevel|n
     return {educationLevel:level,ids,passiveStudents};
    }
    if(action==='admin-school-directory'){const kind=parseDirectoryInput(input).kind;rpc=kind==='STUDENTS'?'education_admin_school_student_directory':'education_admin_school_directory';args={...common,l:level,...(kind==='STUDENTS'?{}:{p_kind:kind})};}
+   else if(action==='admin-school-class-detail'){rpc='education_admin_school_class_detail';args={...common,l:level,p_class:parseClassDetailInput(input)};}
    else if(action==='admin-school-resource-detail'){rpc='education_admin_school_resource_detail';args={...common,l:level,p_resource:parseResourceDetailInput(input).resourceId};}
    else{
     const parsed=parseAdminMutation(input);
@@ -105,6 +106,7 @@ export async function runAdminSchoolPreview(sessionId:string,level:SchoolLevel|n
  try{
   if(action==='admin-school-management-access')return parseAdminSchoolAccess(data);
   if(!level)throw Error();
+  if(action==='admin-school-class-detail')return parseClassDetail(data,level,parseClassDetailInput(input));
   if(action==='admin-school-resource-detail')return parseResourceDetail(data,level,parseResourceDetailInput(input).resourceId);
   return action==='admin-school-directory'?parseAdminDirectory(data,level,parseDirectoryInput(input).kind):parseAdminMutationResult(data,level,parseAdminMutation(input));
  }catch{throw new AdminSchoolError(502);}

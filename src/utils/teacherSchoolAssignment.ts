@@ -110,3 +110,17 @@ export function forSelectedStudents(topics:ClassAssignmentTopic[], ids:string[])
   return {...topic,tests,assigned:topic.assigned||tests.every(test=>test.remaining===0)};
  });
 }
+
+// Package parts share one roster. Topic assignments can distribute tests individually.
+export function packageTestCoverage(catalog:AssignmentOptions){
+ const roster=catalog.recipients.map(r=>r.id);
+ const coverage=new Map<string,string[]>();
+ for(const topic of catalog.classTopics??[]){
+  for(const test of topic.tests){
+   if(topic.assigned||test.remaining===0)coverage.set(test.id,[]);
+   else if(test.missingStudentIds)coverage.set(test.id,test.missingStudentIds);
+   else if(test.remaining!==undefined)coverage.set(test.id,test.remaining===roster.length?roster:[]);
+  }
+ }
+ return coverage;
+}

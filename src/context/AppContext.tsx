@@ -75,6 +75,8 @@ import { canTeacherAssignResourceToStudent, createTeacherLibraryAccess } from '.
 import {countTeacherOverdueTasks, isTeacherTaskPendingVerification} from '../utils/teacherTaskStatus';
 import {
   getClassTaskAssignmentEditLockReason,
+  hasClassStudyRecords,
+  CLASS_TASK_ASSIGNMENT_EDIT_LOCK_REASON,
   getTaskEditLockReason,
 } from '../utils/taskAssignmentEditLock';
 import {persistCompletedTaskBeforeStudyRecord} from '../utils/homeworkCompletionPersistence';
@@ -4262,8 +4264,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       if (!teacher || currentTasks.some((task) => task.teacherId !== teacher.id)) {
         throw new Error('Yalnızca kendi sınıf ödev atamalarınızı düzenleyebilirsiniz.');
       }
-      const editLockReason = getClassTaskAssignmentEditLockReason(currentTasks);
-      if (editLockReason) throw new Error(editLockReason);
+    }
+    const editLockReason = getClassTaskAssignmentEditLockReason(currentTasks);
+    if (editLockReason || hasClassStudyRecords(currentTasks, studyRecords)) {
+      throw new Error(CLASS_TASK_ASSIGNMENT_EDIT_LOCK_REASON);
     }
 
     if (IS_SUPABASE_PROVIDER) {
@@ -4344,10 +4348,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         throw new Error('Yalnızca kendi sınıf ödev atamalarınızı silebilirsiniz.');
       }
     }
-    if (currentTasks.some((task) => task.isCompleted
-      || task.verificationStatus === 'VERIFIED'
-      || (task.status && task.status !== 'PLANNED')
-      || studyRecords.some((record) => record.dailyTaskId === task.id && record.isDeleted !== true))) {
+    if (getClassTaskAssignmentEditLockReason(currentTasks) || hasClassStudyRecords(currentTasks, studyRecords)) {
       throw new Error('Tamamlanan, ilerleme kaydı bulunan veya planlanmamış ödev içeren atama silinemez.');
     }
 

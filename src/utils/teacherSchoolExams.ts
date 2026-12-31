@@ -154,9 +154,34 @@ export function lgsSessionNets(attempts: ScoreInput[][]) {
   };
 }
 
+// Import previews omit questionCount. Persisted YKS rows must match the section limit.
+export function examScoreIssues(type: ExamType, scores: ScoreInput[]): string[] {
+  if (!scores.length) return ['Ders veya test sonucu bulunamadı.'];
+  if (type === 'LGS') return lgsIssues(scores);
+  const sections = YKS_SECTIONS[type];
+  const seen = new Set<string>();
+  const issues: string[] = [];
+  for (const {section, correct, incorrect, questionCount} of scores) {
+    const expected = sections.find(item => item.key === section);
+    if (!expected || seen.has(section)) {
+      issues.push(section + ' · Tanımsız veya tekrarlanan test');
+      continue;
+    }
+    seen.add(section);
+    if ((questionCount !== undefined && questionCount !== expected.questions)
+      || ![correct, incorrect].every(n => Number.isSafeInteger(n) && n >= 0)
+      || correct + incorrect > expected.questions) {
+      issues.push(expected.label + ' · Doğru, yanlış ve soru sayıları kontrol edilmeli.');
+    }
+  }
+  if (type !== 'AYT' && seen.size !== sections.length) issues.push(type + ' testleri eksik.');
+  return issues;
+}
+
 export function examRecordedNet(result:ExamResult){
  if(result.examType==='LGS') return lgsSessionNets([result.scores])?.total ?? null;
- return examNet(result.examType,result.scores.reduce((n,s)=>n+s.correct,0),result.scores.reduce((n,s)=>n+s.incorrect,0));}
+ return examBreakdown(result.examType,result.scores).net;
+}
 // Exact student number AND displayed name. No surname-only or fuzzy matches.
 export function parseYksPastedRows(text:string,type:YksType,students:ExamStudent[]):YksRow[]{
  const sections=YKS_SECTIONS[type];
@@ -179,7 +204,7 @@ export function parseYksPastedRows(text:string,type:YksType,students:ExamStudent
 
 /** A missing AYT section is outside the recorded denominator. */
 export function examBreakdown(type:ExamType, scores:ScoreInput[]){
- const issues=type==='LGS'?lgsIssues(scores):[];
+ const issues=examScoreIssues(type,scores);
  if(issues.length)return {issues,rows:[],correct:null,incorrect:null,blank:null,net:null};
  const rows=scores.map(score=>{
   const count=type==='LGS'?(score.questionCount??LGS_EXAM_SUBJECTS.find(s=>s.key===getExamSubjectKey('',score.section))?.questionCount):YKS_SECTIONS[type].find(s=>s.key===score.section)?.questions;

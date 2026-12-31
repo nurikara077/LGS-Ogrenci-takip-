@@ -624,6 +624,12 @@ export interface DailyTask {
   verifiedBy?: string;
   verifiedAt?: string;
   verificationNote?: string;
+  decisionHistory?: Array<{
+    status: 'VERIFIED' | 'REJECTED';
+    by?: string;
+    at?: string;
+    note?: string;
+  }>;
   originalTaskDate?: string;
   completionDate?: string;
   copiedFromTaskId?: string;

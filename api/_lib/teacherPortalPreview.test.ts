@@ -61,4 +61,23 @@ describe('staging-only teacher student portal',()=>{
     const res=response();await handler({method:'POST',body:{action:'list',entity:'Ogrenciler',educationLevel:H}},res);
     expect(res.status).toHaveBeenCalledWith(403);expect(rpc).not.toHaveBeenCalled();
   });
+  it('174 scopes detail to the session and drops raw contacts',async()=>{
+    const students=[{id:'pupil',name:'Test',gradeLevel:9,className:'9-A',individuallyAssigned:false}];
+    const profile={...data,students,studentCount:1,detail:{id:'pupil',studentNumber:'0003',permittedPhone:'111',email:'secret',phone:'secret',parentPhone:'secret'}};
+    rpc.mockResolvedValue({data:profile,error:null});
+    const res=response();
+    await handler({method:'POST',body:{action:'teacher-school-portal-preview',educationLevel:H,detailStudentId:'pupil',actorId:'fake',organizationId:'fake'}},res);
+    expect(rpc).toHaveBeenCalledWith('education_teacher_student_detail',{p_org:session.organizationId,p_actor:session.id,p_student:'pupil',p_level:H});
+    expect(res.json.mock.calls[0][0].data.detail).toMatchObject({studentNumber:'0003',permittedPhone:'111'});
+    expect(JSON.stringify(res.json.mock.calls)).not.toContain('secret');
+    expect((await readTeacherPortalPreview(session.id,H)).detail).toBeUndefined();
+    expect((await readTeacherPortalPreview(session.id,H,'other')).detail).toBeUndefined();
+    rpc.mockResolvedValue({data:{...profile,detail:{id:'other'}},error:null});
+    await expect(readTeacherPortalPreview(session.id,H,'pupil')).rejects.toThrow('Invalid student detail');
+  });
+  it('174 keeps basic detail available before migration',async()=>{
+    rpc.mockResolvedValueOnce({error:{code:'PGRST202'}});
+    expect(await readTeacherPortalPreview(session.id,H,'pupil')).toEqual(data);
+    expect(rpc).toHaveBeenLastCalledWith('education_teacher_portal_students_preview',expect.anything());
+  });
 });

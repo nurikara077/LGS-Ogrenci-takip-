@@ -482,6 +482,23 @@ export class LocalStorageDailyTaskRepository
     return items.filter((t) => t.weeklyPlanId === weeklyPlanId && !t.isDeleted);
   }
 
+  // Archive the outgoing decision in the same local write as the new state.
+  public override async update(id: string, updates: Partial<DailyTask>): Promise<DailyTask> {
+    if (!Object.hasOwn(updates, 'verificationStatus')) return super.update(id, updates);
+    const previous = this.rawLoad().find(task => task.id === id);
+    if (!previous || (previous.verificationStatus !== 'VERIFIED' && previous.verificationStatus !== 'REJECTED')
+      || previous.verificationStatus === updates.verificationStatus) return super.update(id, updates);
+    const reset = !updates.verificationStatus || updates.verificationStatus === 'PENDING';
+    return super.update(id, {
+      ...updates,
+      ...(reset ? {verifiedAt: undefined, verifiedBy: undefined, verificationNote: undefined} : {}),
+      decisionHistory: [...(previous.decisionHistory ?? []), {
+        status: previous.verificationStatus, by: previous.verifiedBy,
+        at: previous.verifiedAt, note: previous.verificationNote,
+      }],
+    });
+  }
+
   public async verifyTask(taskId: string, verifiedByUserId: string, note?: string): Promise<DailyTask> {
     return this.update(taskId, {
       verificationStatus: 'VERIFIED',

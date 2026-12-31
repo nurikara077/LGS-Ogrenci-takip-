@@ -24,7 +24,16 @@ interface ClassDetailViewProps {
   onSelectStudent: (studentId: string) => void;
 }
 
-export const ClassDetailView: React.FC<ClassDetailViewProps> = ({ classId: initialClassId, onBack, onSelectStudent }) => {
+export const ClassDetailView: React.FC<ClassDetailViewProps> = props =>
+  <ClassSelection key={props.classId} {...props}/>;
+
+function ClassSelection(props: ClassDetailViewProps & {key?:string}) {
+  const [selectedClassId,setSelectedClassId] = useState(props.classId);
+  return <BranchPanel key={selectedClassId} {...props} classId={selectedClassId} setSelectedClassId={setSelectedClassId}/>;
+}
+
+function BranchPanel({classId:selectedClassId,setSelectedClassId,onBack,onSelectStudent}:
+  ClassDetailViewProps & {key?:string;setSelectedClassId:(id:string)=>void}) {
   const { 
     resources, classResourceAssignments, assignResourceToClass, removeClassResourceAssignment, currentUser,
     classes, 
@@ -40,7 +49,7 @@ export const ClassDetailView: React.FC<ClassDetailViewProps> = ({ classId: initi
     removeTeacherFromClass
   } = useApp();
 
-  const [selectedClassId, setSelectedClassId] = useState(initialClassId || classes[0]?.id || 'class-8a');
+  const inScope = (item:{organizationId?:string}) => !item.organizationId || organizationIdsMatch(item.organizationId,currentUser.organizationId);
   const [showAddClassModal, setShowAddClassModal] = useState(false);
   const [showAssignTeacherModal, setShowAssignTeacherModal] = useState(false);
   const [newClassName, setNewClassName] = useState('');
@@ -73,17 +82,23 @@ export const ClassDetailView: React.FC<ClassDetailViewProps> = ({ classId: initi
     } finally { resourceLock.current = false; setResourceBusy(false); }
   };
 
-  const currentClass = classes.find((c) => c.id === selectedClassId) || classes[0];
+  const branches = classes.filter(c=>inScope(c)&&c.isActive!==false);
+  const currentClass = branches.find(c=>c.id===selectedClassId);
+  if(!currentClass)return <section role="status">Şube bulunamadı. <button type="button" onClick={onBack}>Geri</button></section>;
 
   // Students in this class
   const classStudents = studentProfiles.filter((s) => {
-    if (s.classId !== currentClass?.id) return false;
+    if (!inScope(s) || s.classId !== currentClass.id) return false;
     const user = users.find((u) => u.id === s.userId);
-    return user && user.isActive !== false;
+    return user && inScope(user) && user.isActive !== false;
   });
 
   // Teachers teaching in this class
-  const classTeacherRelations = teacherClassRelations.filter((tcr) => tcr.classId === currentClass?.id);
+  const classTeacherRelations = teacherClassRelations.filter(rel => {
+    if(rel.classId !== currentClass.id || rel.isActive === false || !inScope(rel)) return false;
+    const profile = teacherProfiles.find(t=>t.id===rel.teacherId && inScope(t));
+    return profile && users.some(u=>u.id===profile.userId && inScope(u) && u.isActive!==false);
+  });
 
   const handleCreateClass = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -182,11 +197,11 @@ export const ClassDetailView: React.FC<ClassDetailViewProps> = ({ classId: initi
               <div className="flex items-center gap-2">
                 <h1 className="text-xl font-bold text-slate-900">{currentClass.name} Şube Paneli</h1>
                 <select
-                  value={selectedClassId}
+                  aria-label="Şube seç" disabled={resourceBusy || isAssigning} value={selectedClassId}
                   onChange={(e) => setSelectedClassId(e.target.value)}
                   className="px-2.5 py-1 text-xs font-semibold bg-slate-50 border border-slate-200 rounded-lg text-slate-700 focus:outline-none focus:ring-1 focus:ring-purple-500"
                 >
-                  {classes.map((c) => (
+                  {branches.map((c) => (
                     <option key={c.id} value={c.id}>
                       {c.name} Şubesine Geç
                     </option>
@@ -194,7 +209,7 @@ export const ClassDetailView: React.FC<ClassDetailViewProps> = ({ classId: initi
                 </select>
               </div>
               <p className="text-xs text-slate-500 mt-0.5">
-                {currentClass.gradeLevel}. Sınıf • {classStudents.length} Öğrenci • 2026-2027 Eğitim Öğretim Yılı
+                {currentClass.gradeLevel}. Sınıf • {classStudents.length} Öğrenci • {currentClass.academicYear} Eğitim Öğretim Yılı
               </p>
             </div>
           </div>

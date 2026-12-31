@@ -18,7 +18,7 @@ const choiceKey=(t:HomeworkTarget)=>JSON.stringify([t.studentId,t.teacherId,t.su
 type Filter='ALL'|'ACTIVE'|'OVERDUE'|'PENDING'|'VERIFIED';
 const filters:{id:Filter;label:string}[]=[{id:'ALL',label:'Tümü'},{id:'ACTIVE',label:'Aktif'},{id:'OVERDUE',label:'Geciken'},{id:'PENDING',label:'Kontrol bekleyen'},{id:'VERIFIED',label:'Onaylanan'}];
 
-async function post(action:string,educationLevel:SchoolLevel,data:unknown,signal:AbortSignal){
+export async function post(action:string,educationLevel:SchoolLevel,data:unknown,signal:AbortSignal){
   const res=await fetch('/api/data',{method:'POST',credentials:'same-origin',cache:'no-store',signal,
     headers:{'Content-Type':'application/json'},body:JSON.stringify({action,educationLevel,...(data===undefined?{}:{data})})});
   if(res.status===403&&action==='teacher-school-assignment-create'){
@@ -43,7 +43,7 @@ export async function approveSchoolHomework(level:SchoolLevel,input:ApprovalInpu
   return parseHomeworkMutation(await post('teacher-school-homework-approval',level,payload,signal),level,payload.taskId,payload.approved?'VERIFIED':'PENDING');
 }
 
-export function TeacherSchoolHomeworkPreview({level,onBusy,initialView='ALL'}:{initialView?:Filter|'CREATE';key?:SchoolLevel;level:SchoolLevel;onBusy:(busy:boolean)=>void}){
+export function TeacherSchoolHomeworkPreview({level,onBusy,priorFor,initialView='ALL'}:{priorFor?:{studentId:string;finish:(saved:boolean)=>void};initialView?:Filter|'CREATE';key?:SchoolLevel;level:SchoolLevel;onBusy:(busy:boolean)=>void}){
   const [snapshot,setSnapshot]=useState<HomeworkSnapshot|null>(null);
   const [revision,setRevision]=useState(0);
   const [failed,setFailed]=useState(false);
@@ -52,7 +52,7 @@ export function TeacherSchoolHomeworkPreview({level,onBusy,initialView='ALL'}:{i
   const [notice,setNotice]=useState<{error:boolean;text:string}|null>(null);
   const [filter,setFilter]=useState<Filter>(initialView==='CREATE'?'ALL':initialView);
   const [search,setSearch]=useState('');
-  const [formOpen,setFormOpen]=useState(false);
+  const [formOpen,setFormOpen]=useState(Boolean(priorFor));
   const [draft,setDraft]=useState(0);
   const [advancedOpen,setAdvancedOpen]=useState(initialView==='CREATE');
  const [packageOpen,setPackageOpen]=useState(false);
@@ -60,7 +60,7 @@ export function TeacherSchoolHomeworkPreview({level,onBusy,initialView='ALL'}:{i
   const [managementId,setManagementId]=useState<string|null>(null);
   const advancedBusy=useCallback((v:boolean)=>{setBusy(v);onBusy(v);},[onBusy]);
   const [target,setTarget]=useState('');
-  const [prior,setPrior]=useState(false);
+  const [prior,setPrior]=useState(Boolean(priorFor));
   const [books,setBooks]=useState<AssignmentOptions['books']>([]);
   const [bookId,setBookId]=useState('');
   const [bookError,setBookError]=useState(false);
@@ -113,8 +113,9 @@ export function TeacherSchoolHomeworkPreview({level,onBusy,initialView='ALL'}:{i
       if(!c.signal.aborted){pendingWrite.current=null;setBusy(false);onBusy(false);refresh();}
     }
   };
+  const targets=snapshot?.targets.filter(t=>!priorFor||t.studentId===priorFor.studentId)??[];
   const submit=()=>{
-    const selected=snapshot?.targets.find(x=>choiceKey(x)===target);
+    const selected=targets.find(x=>choiceKey(x)===target);
     if(!selected||busy)return;
     const payload={studentId:selected.studentId,teacherId:selected.teacherId,subjectId:selected.subjectId,
       ...(prior?{priorWork:true,resourceId:bookId||null,startPage:bookId?Number(fromPage):null,endPage:bookId?Number(toPage):null}:{}),
@@ -126,6 +127,7 @@ export function TeacherSchoolHomeworkPreview({level,onBusy,initialView='ALL'}:{i
     try{input=parseCreateHomeworkInput({...payload,requestId:retry.current.id});}
     catch{setNotice({error:true,text:'Ödev açıklaması, hedef ve tarih bilgilerini kontrol edin.'});return;}
     void mutate(signal=>createSchoolHomework(level,input,signal),prior?'Geçmiş çalışma onaylı kaydedildi.':'Ödev başarıyla verildi.',()=>{
+      if(priorFor){priorFor.finish(true);return;}
       retry.current=null;setTitle('');setAmount('');setFormOpen(false);setAdvancedOpen(!prior);setFilter('ALL');setPrior(false);setTarget('');resetBook();setSearch('');
     });
   };
@@ -165,7 +167,7 @@ export function TeacherSchoolHomeworkPreview({level,onBusy,initialView='ALL'}:{i
     {advancedOpen&&<button type="button" disabled={busy} className="rounded-lg border px-3 py-2" onClick={()=>{setAdvancedOpen(false);setFilter('ALL');setNotice(null);}}>Ödevleri Düzenle</button>}
     {notice&&<p role={notice.error?'alert':'status'} className={`rounded-lg border p-3 text-sm ${notice.error?'border-amber-200 bg-amber-50 text-amber-900':'border-emerald-200 bg-emerald-50 text-emerald-800'}`}>{notice.text}</p>}
     {packageOpen&&<TeacherHomeworkPackageForm level={level} post={post} onBusy={advancedBusy} onClose={()=>{setPackageOpen(false);setAdvancedOpen(true);}} onSaved={(students,parts)=>{setPackageOpen(false);setAdvancedOpen(true);setFilter('ALL');setNotice({error:false,text:`${students} öğrenciye ${parts} parçalı ödev paketi verildi.`});refresh();}}/>}
-    {advancedOpen&&<TeacherSchoolAssignmentForm key={draft} level={level} onIndividual={()=>{setAdvancedOpen(false);setFormOpen(true);}} onPackage={()=>{setAdvancedOpen(false);setPackageOpen(true);}} post={post} onBusy={advancedBusy} onClose={()=>setAdvancedOpen(false)} onSaved={count=>{setDraft(n=>n+1);setAdvancedOpen(true);setFilter('ALL');setNotice({error:false,text:`${count} öğrenciye ödev verildi.`});refresh();}}/>}
+    {(advancedOpen||packageOpen||(formOpen&&!prior))&&<TeacherSchoolAssignmentForm paused={!advancedOpen} key={draft} level={level} onIndividual={()=>{setAdvancedOpen(false);setFormOpen(true);}} onPackage={()=>{setAdvancedOpen(false);setPackageOpen(true);}} post={post} onBusy={advancedBusy} onClose={()=>setAdvancedOpen(false)} onSaved={count=>{setDraft(n=>n+1);setAdvancedOpen(true);setFilter('ALL');setNotice({error:false,text:`${count} öğrenciye ödev verildi.`});refresh();}}/>}
     {managementId&&<TeacherSchoolHomeworkManagement key={managementId} level={level} taskId={managementId} post={post}
       onBusy={advancedBusy} onClose={()=>setManagementId(null)} onSaved={(count,operation)=>{setManagementId(null);setNotice({error:false,text:`${count} ödev kaydı ${operation==='DELETE'?'silindi':'güncellendi'}.`});refresh();}}/>}
     {failed?<p role="alert" className="rounded-xl border border-amber-200 bg-white p-5">Kademe ödevleri doğrulanamadı. Yenileyin; önceki kayıtlar gösterilmiyor.</p>:!snapshot?
@@ -185,8 +187,9 @@ export function TeacherSchoolHomeworkPreview({level,onBusy,initialView='ALL'}:{i
         <h3 className="font-bold text-slate-900">{prior?'Geçmiş çalışmayı onayla':'Bireysel ödev ver'}</h3>
         <p className="text-xs text-slate-600">{prior?'Kitap ve sayfa aralığı seçin veya çalışmayı açıklayın. Öğrenciye yeni ödev bildirimi gitmez.':'Kitap gerektirmeyen bireysel ödevler için kullanın.'}</p>
         <label className="block text-sm font-medium">Öğrenci ve ders<select required value={target} onChange={e=>{resetBook();setTarget(e.target.value);}} disabled={busy} className="mt-1 block w-full rounded-lg border border-slate-300 p-2">
-          <option value="">Seçiniz</option>{snapshot.targets.map(t=><option key={choiceKey(t)} value={choiceKey(t)}>{t.studentName} · {t.subjectName}</option>)}
+          <option value="">Seçiniz</option>{targets.map(t=><option key={choiceKey(t)} value={choiceKey(t)}>{t.studentName} · {t.subjectName}</option>)}
         </select></label>
+        {priorFor&&!targets.length&&<p role="status">Bu öğrenci için yetkili ders seçeneği bulunamadı.</p>}
         {snapshot.targetCount>snapshot.targets.length&&<p className="text-xs text-amber-800">İlk {snapshot.targets.length} öğrenci-ders seçeneği gösteriliyor.</p>}
         {prior?<fieldset disabled={busy} className="space-y-3">
           <label className="block text-sm">Çalışma tarihi<input type="date" required max={getLocalToday()} value={startDate}
@@ -209,7 +212,7 @@ export function TeacherSchoolHomeworkPreview({level,onBusy,initialView='ALL'}:{i
           <label className="text-sm font-medium">Başlangıç<input required type="date" value={startDate} disabled={busy} onChange={e=>{setStartDate(e.target.value);if(e.target.value>dueDate)setDueDate(e.target.value);}} className="mt-1 block w-full rounded-lg border border-slate-300 p-2"/></label>
           <label className="text-sm font-medium">Son tarih<input required type="date" min={startDate} value={dueDate} disabled={busy} onChange={e=>setDueDate(e.target.value)} className="mt-1 block w-full rounded-lg border border-slate-300 p-2"/></label>
         </div>}
-        <div className="flex gap-2 justify-end"><button type="button" disabled={busy} onClick={()=>{setFormOpen(false);if(prior){setPrior(false);setTarget('');resetBook();setTitle('');}else setAdvancedOpen(true);}} className="rounded-lg border border-slate-300 px-4 py-2 text-sm">Vazgeç</button><button type="submit" disabled={busy||!snapshot.targets.some(t=>choiceKey(t)===target)} className="rounded-lg bg-blue-900 px-4 py-2 text-sm text-white disabled:opacity-50">{busy?'Kaydediliyor…':prior?'Onaylı kaydet':'Ödevi kaydet'}</button></div>
+        <div className="flex gap-2 justify-end"><button type="button" disabled={busy} onClick={()=>{if(priorFor){priorFor.finish(false);return;}setFormOpen(false);if(prior){setPrior(false);setTarget('');resetBook();setTitle('');}else setAdvancedOpen(true);}} className="rounded-lg border border-slate-300 px-4 py-2 text-sm">Vazgeç</button><button type="submit" disabled={busy||!targets.some(t=>choiceKey(t)===target)} className="rounded-lg bg-blue-900 px-4 py-2 text-sm text-white disabled:opacity-50">{busy?'Kaydediliyor…':prior?'Onaylı kaydet':'Ödevi kaydet'}</button></div>
       </form>}
       {!advancedOpen&&!packageOpen&&!formOpen&&filter==='ALL'&&batches.size>0&&
       <section className="rounded-xl border bg-white p-4" aria-label="Sınıf atamaları">

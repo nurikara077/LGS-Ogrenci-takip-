@@ -32,3 +32,14 @@ export function weeklyStatus(task: WeeklyTask, today: string) {
   if (task.status === 'INCOMPLETE') return 'Eksik';
   return 'Bekliyor';
 }
+
+// Match report attribution. Page allocations and reminders must not multiply whole-task targets.
+export function dayTargets(tasks:readonly {taskDate:string;targetQuestions:number|null;targetMinutes:number|null}[],date:string){
+ let questions=0,minutes=0;
+ for(const task of tasks){
+  if(task.taskDate!==date)continue;
+  questions+=task.targetQuestions??0;
+  minutes+=task.targetMinutes??0;
+ }
+ return [questions?questions+' soru':'',minutes?minutes+' dk':''].filter(Boolean).join(' · ')||'Belirlenmedi';
+}

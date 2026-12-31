@@ -1,7 +1,7 @@
 import {AdminResourceImportPanel} from './AdminResourceImportPanel';
 import React,{useEffect,useState} from 'react';
 import type {AdminDirectory,SchoolResource} from '../../utils/adminSchoolManagement';
-import {adminSchoolRequest} from '../../utils/adminSchoolManagement';
+import {adminSchoolRequest,parseAdminDirectory,type SchoolStudent} from '../../utils/adminSchoolManagement';
 import {parseResourceDetail,type ResourceDetail,type ResourceTargetKind} from '../../utils/adminResourceManagement';
 import type {SchoolLevel} from '../../utils/schoolLevelScope';
 const field='block w-full rounded-lg border border-slate-300 bg-white p-2.5 text-sm';
@@ -61,7 +61,49 @@ function CreateResource({data,busy,queue,source}:{source?:ResourceDetail;data:Ad
   <button type="button" className={primary} disabled={busy||Boolean(rangeError)||sameName||!name.trim()||!subject||!total||!lo||!hi} onClick={()=>queue({requestId:crypto.randomUUID(),operation:'CREATE_RESOURCE',...(source?{previousId:source.resourceId,previousVersion:source.version}:{}),name,publisher:publisher.trim()||null,gradeLevel:Number(grade),subjectId:subject,totalPages:Number(total),startPage:Number(lo),endPage:Number(hi)},name.trim()+' · '+grade+'. sınıf · '+lo+'–'+hi+'. sayfa aralığıyla kaynak oluştur')}>Kaynağı kontrol et</button>
  </section>;
 }
-function ResourceDetailPanel({onSelect,directory,school,id,busy,queue}:{onSelect:(id:string)=>void;directory:AdminDirectory;key?:string;school:SchoolLevel;id:string;busy:boolean;queue:Queue}){
+export function StudentResourceShortcut({student,school,busy,queue,canAssign}:{
+ key?:string;student:SchoolStudent;school:SchoolLevel;busy:boolean;queue:Queue;canAssign:()=>boolean;
+}){
+ const [open,setOpen]=useState(false),[directory,setDirectory]=useState<AdminDirectory|null>(null);
+ const [book,setBook]=useState(''),[error,setError]=useState('');
+ useEffect(()=>{
+  if(!open)return;
+  const c=new AbortController();
+  void adminSchoolRequest('admin-school-directory',school,{kind:'RESOURCES'},c.signal)
+   .then(x=>parseAdminDirectory(x,school,'RESOURCES'))
+   .then(d=>{if(!c.signal.aborted)setDirectory(d);})
+   .catch(()=>{if(!c.signal.aborted)setError('Kaynak listesi doğrulanamadı.');});
+  return ()=>c.abort();
+ },[open,school]);
+ const books=directory?.resources.filter(r=>!r.archived&&(student.gradeLevel===null||r.gradeLevel===student.gradeLevel))??[];
+ const selected=books.find(r=>r.id===book);
+ const check=()=>{
+  if(canAssign())return true;
+  setError('Önce öğrenci değişikliklerini kaydedin.');
+  return false;
+ };
+ return <section className="rounded-xl border bg-white p-4 space-y-3">
+  <button type="button" disabled={busy} className={primary} aria-expanded={open} onClick={()=>{
+   if(!open&&!check())return;
+   setDirectory(null);setBook('');setError('');setOpen(!open);
+  }}>{open?'Atamayı kapat':'Kaynak Ata'}</button>
+  {error&&<p role="alert">{error}</p>}
+  {open&&<>
+   <h3 className="font-semibold">{student.name} · {student.className??'Bireysel'}</h3>
+   {!directory&&!error&&<p role="status">Kaynaklar yükleniyor…</p>}
+   {directory&&<>
+    <label className="block text-sm">Atanacak kaynak<select className={field} value={book} disabled={busy} onChange={e=>setBook(e.target.value)}>
+     <option value="">Kaynak seçiniz</option>{books.map(r=><option key={r.id} value={r.id}>{r.name} · {r.gradeLevel}. sınıf</option>)}
+    </select></label>
+    {!books.length&&<p role="status">Uygun kaynak bulunamadı.</p>}
+    {directory.resourceCount>directory.resources.length&&<p>Kaynak listesinin yalnızca ilk {directory.resources.length} kaydı gösteriliyor.</p>}
+    {selected&&<ResourceDetailPanel key={selected.id} school={school} directory={directory} id={selected.id} busy={busy}
+      student={student} onSelect={setBook} queue={(payload,label)=>{if(check())queue(payload,label);}}/>}
+   </>}
+  </>}
+ </section>;
+}
+function ResourceDetailPanel({student,onSelect,directory,school,id,busy,queue}:{student?:SchoolStudent;onSelect:(id:string)=>void;directory:AdminDirectory;key?:string;school:SchoolLevel;id:string;busy:boolean;queue:Queue}){
  const [edition,setEdition]=useState(false);
  const [data,setData]=useState<ResourceDetail|null>(null),[error,setError]=useState(''),[tab,setTab]=useState<'INFO'|'CATALOG'|'ASSIGN'>('CATALOG');
  useEffect(()=>{const c=new AbortController();setData(null);setError('');void adminSchoolRequest('admin-school-resource-detail',school,{resourceId:id},c.signal).then(x=>parseResourceDetail(x,school,id)).then(x=>{if(!c.signal.aborted)setData(x);}).catch(()=>{if(!c.signal.aborted)setError('Kaynak ayrıntısı doğrulanamadı.');});return()=>c.abort();},[school,id]);
@@ -72,6 +114,13 @@ function ResourceDetailPanel({onSelect,directory,school,id,busy,queue}:{onSelect
   <CreateResource data={directory} source={data} busy={busy} queue={queue}/>
  </div>;
  const base:Base=()=>({requestId:crypto.randomUUID(),resourceId:data.resourceId,expectedVersion:data.version});
+ if(student){
+  const duplicate=data.assignments.some(a=>a.kind==='STUDENT'&&a.targetId===student.id);
+  const eligible=!data.archived&&(student.gradeLevel===null||student.gradeLevel===data.gradeLevel)
+    &&data.targets.some(t=>t.kind==='STUDENT'&&t.id===student.id);
+  if(duplicate||!eligible)return <p role="status">{duplicate?'Bu kaynak öğrenciye zaten atanmış.':'Bu kaynak için öğrenci ve kademe eşleşmesi doğrulanamadı.'}</p>;
+  return <AssignmentEditor key={student.id} studentId={student.id} data={data} busy={busy} queue={queue} base={base}/>;
+ }
  const limited=data.unitCount>data.units.length||data.topicCount>data.topics.length||data.testCount>data.tests.length||data.targetCount>data.targets.length||data.assignmentCount>data.assignments.length;
  return <section className="space-y-3">
   <div className="rounded-xl border bg-white p-4 space-y-2"><h2 className="font-semibold text-lg">{data.name}</h2><button type="button" className={action} disabled={busy} onClick={()=>setEdition(true)}>Yeni baskı oluştur</button>
@@ -150,16 +199,18 @@ function Catalogue({data,busy,queue,base}:{data:ResourceDetail;busy:boolean;queu
   </section>
  </div>;
 }
-function AssignmentEditor({data,busy,queue,base}:{data:ResourceDetail;busy:boolean;queue:Queue;base:Base}){
- const [kind,setKind]=useState<ResourceTargetKind>('CLASS'),[targetId,setTargetId]=useState('');
+function AssignmentEditor({studentId,data,busy,queue,base}:{key?:string;studentId?:string;data:ResourceDetail;busy:boolean;queue:Queue;base:Base}){
+ const [kind,setKind]=useState<ResourceTargetKind>(studentId?'STUDENT':'CLASS'),[targetId,setTargetId]=useState(studentId??'');
  const targets=data.targets.filter(t=>t.kind===kind&&!data.assignments.some(a=>a.kind===kind&&a.targetId===t.id));
  const target=targets.find(t=>t.id===targetId);
+ const assign=()=>{if(target&&!busy)queue({...base(),operation:'ASSIGN_RESOURCE',kind,targetId},data.name+' → '+target.name+' ('+labels[kind]+')');};
+ if(studentId)return <button className={primary} type="button" disabled={busy||!target} onClick={assign}>Kaynağı ata</button>;
  return <div className="rounded-xl border bg-white p-4 space-y-3">
   <h3 className="font-semibold">Kaynak atamaları ({data.assignmentCount})</h3>
   <label className="text-sm font-medium">Atama türü<select className={field} disabled={busy} value={kind} onChange={e=>{setKind(e.target.value as ResourceTargetKind);setTargetId('');}}>{Object.entries(labels).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></label>
   <label className="text-sm font-medium">Hedef<select className={field} disabled={busy} value={targetId} onChange={e=>setTargetId(e.target.value)}><option value="">Seçiniz</option>{targets.map(t=><option key={t.id} value={t.id}>{t.name}</option>)}</select></label>
   <p className="text-xs text-slate-500">Seçili kademe, uygun sınıf seviyesi ve öğretmen branşıyla sınırlı.</p>
-  <button className={primary} type="button" disabled={busy||!target} onClick={()=>queue({...base(),operation:'ASSIGN_RESOURCE',kind,targetId},data.name+' → '+target?.name+' ('+labels[kind]+')')}>Kaynağı ata</button>
+  <button className={primary} type="button" disabled={busy||!target} onClick={assign}>Kaynağı ata</button>
   <div className="divide-y">{data.assignments.map(a=><div key={a.kind+':'+a.id} className="py-2 flex items-center justify-between gap-2"><span className="text-sm">{a.name} · <span className="text-xs text-slate-500">{labels[a.kind]}</span></span><button type="button" disabled={busy} className="text-xs rounded border border-rose-200 text-rose-800 px-2 py-1" onClick={()=>queue({...base(),operation:'REVOKE_RESOURCE',kind:a.kind,targetId:a.targetId,assignmentId:a.id},data.name+' · '+a.name+' atamasını kaldır; geçmiş kayıtlar silinmez.')}>Kaldır</button></div>)}</div>
   {!data.assignments.length&&<p className="text-sm text-slate-500">Aktif atama bulunmuyor.</p>}
  </div>;

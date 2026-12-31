@@ -1,6 +1,6 @@
 import {AdminSchoolAnnouncements} from './AdminSchoolAnnouncements';
 import React, { useState } from 'react';
-import { useApp } from '../../context/AppContext';
+import {useAdminReportScope} from '../../hooks/useAdminReportScope';
 import { 
   Building2, 
   Users, 
@@ -30,6 +30,7 @@ interface InstituteDashboardProps {
 
 export const InstituteDashboard: React.FC<InstituteDashboardProps> = ({ onSelectClass, onNavigateTab, onManageEducationAccess }) => {
   const { 
+    status,
     currentUser, 
     organizations, 
     classes, 
@@ -38,10 +39,10 @@ export const InstituteDashboard: React.FC<InstituteDashboardProps> = ({ onSelect
     users, 
     dailyTasks, 
     studyRecords 
-  } = useApp();
+  } = useAdminReportScope(true);
   const {enabled: examResultsEnabled} = useExamResultsFeatureStatus();
 
-  const currentOrg = organizations.find((organization) => organization.id === currentUser.organizationId) || organizations[0];
+  const currentOrg = organizations.find((organization) => organization.id === currentUser.organizationId);
   const institutionUsers = users.filter((user) => user.organizationId === currentOrg?.id);
   const institutionUserIds = new Set(institutionUsers.map((user) => user.id));
   const institutionStudents = studentProfiles.filter((student) => institutionUserIds.has(student.userId));
@@ -58,6 +59,7 @@ export const InstituteDashboard: React.FC<InstituteDashboardProps> = ({ onSelect
 
   return (
     <div className="admin-overview tarhan-home-page-only space-y-6">
+      {status}
       <HomeTileGrid
         subtitle={`${currentOrg?.name || 'Akademik Yönetim'} · Hoş geldiniz, ${currentUser.fullName.split(' ')[0]}`}
         onNavigate={tab => {
@@ -65,10 +67,10 @@ export const InstituteDashboard: React.FC<InstituteDashboardProps> = ({ onSelect
           else onNavigateTab(tab);
         }}
         items={[
-          {tab:'admin-classes',title:'Sınıflar',detail:`${institutionClasses.length} sınıf`,description:'Şubeleri ve sınıf bilgilerini yönetin.',Icon:Building2},
-          {tab:'admin-students',title:'Öğrenciler',detail:`${institutionStudents.length} öğrenci`,description:'Öğrenci kayıtlarına ve profillerine ulaşın.',Icon:Users},
+          {tab:'admin-classes',title:'Sınıflar',detail:status ? undefined : `${institutionClasses.length} sınıf`,description:'Şubeleri ve sınıf bilgilerini yönetin.',Icon:Building2},
+          {tab:'admin-students',title:'Öğrenciler',detail:status ? undefined : `${institutionStudents.length} öğrenci`,description:'Öğrenci kayıtlarına ve profillerine ulaşın.',Icon:Users},
           ...(examResultsEnabled === true ? [{tab:'admin-exam-results',title:'Deneme Sonuçları',description:'PDF yükleyin ve ders sonuçlarını kaydedin.',Icon:ClipboardList}] : []),
-          {tab:'admin-teachers',title:'Öğretmenler',detail:`${institutionTeacherCount} öğretmen`,description:'Branş ve öğretmen atamalarını yönetin.',Icon:GraduationCap},
+          {tab:'admin-teachers',title:'Öğretmenler',detail:status ? undefined : `${institutionTeacherCount} öğretmen`,description:'Branş ve öğretmen atamalarını yönetin.',Icon:GraduationCap},
           ...(onManageEducationAccess ? [{tab:'admin-education-access',title:'Kademe Yetkileri',description:'Kurum hesaplarının ortaokul ve lise erişimini düzenleyin.',Icon:ShieldCheck}] : []),
           {tab:'admin-resources',title:'Kaynaklar',description:'Kitap ve kaynak atamalarını yönetin.',Icon:BookOpen},
           {tab:'admin-tasks',title:'Ödev Takibi',description:'Ödevleri ve onayları inceleyin.',Icon:CheckCircle2},
@@ -115,6 +117,7 @@ export const InstituteDashboard: React.FC<InstituteDashboardProps> = ({ onSelect
         </div>
       </div>
 
+      {!status && <>
       {/* KPI Cards */}
       <div className="admin-overview-metrics grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs space-y-2">
@@ -287,6 +290,7 @@ export const InstituteDashboard: React.FC<InstituteDashboardProps> = ({ onSelect
         </div>
       </div>
 
+      </>}
       {/* Database & Multi-Tenant Status Modal */}
       <DatabaseStatusModal
         isOpen={isDbModalOpen}

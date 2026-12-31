@@ -4,7 +4,7 @@ import {pointKeysFor,validDocumentPoint,examBreakdown,lgsSessionNets,type ExamTy
 export function ExamScoreTable({type,scores,lgsPoint,yksPoints}:{type:ExamType;yksPoints?:Record<string,number>;lgsPoint?:number;scores:(ExamScore|YksScore)[]}){
  const total=examBreakdown(type,scores);
  if(total.issues.length)return <div role="status" className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-950">
-  <p className="font-semibold">Geçersiz LGS sonucu</p>
+  <p className="font-semibold">Geçersiz {type} sonucu</p>
   <ul className="my-2 list-disc pl-5">{total.issues.map((issue,i)=><li key={i}>{issue}</li>)}</ul>
   <p>Bu sınav için net hesaplanmadı. Sonuç grafiğe, ortalamaya ve sıralamaya alınmadı.</p>
  </div>;
@@ -31,6 +31,7 @@ export function ExamScoreTable({type,scores,lgsPoint,yksPoints}:{type:ExamType;y
     <tr><th scope="row" className="text-left py-2">{sessions?'Toplam net':'Toplam'}</th>{cells(total)}</tr>
    </tfoot>
   </table>
+  <p className="mt-2 text-xs text-slate-600">Belge puanı sınav belgesinden alınır. Netten hesaplanmaz. Geçerli puan yoksa alan boş kalır.</p>
   {pointKeysFor(type).map(key=>{
    const point=type==='LGS'?lgsPoint:yksPoints?.[key];
    return <dl key={key} className="mt-3 flex items-center justify-between gap-3 rounded-lg bg-blue-50 px-3 py-2 text-sm font-semibold text-blue-950">

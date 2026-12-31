@@ -1,5 +1,5 @@
 import React,{useEffect,useRef,useState} from 'react';
-import {readYksWorkbook,YKS_MAX_FILE_BYTES,suggestYksHeader,suggestYksMapping,parseYksMappedRows,readYksPdfPages,yksColumns,validYksMapping,type YksImportSheet,type YksColumnMapping} from '../../utils/yksFileImport';
+import {yksFileSource,readYksWorkbook,YKS_MAX_FILE_BYTES,suggestYksHeader,suggestYksMapping,parseYksMappedRows,readYksPdfPages,yksColumns,validYksMapping,type YksImportSheet,type YksColumnMapping} from '../../utils/yksFileImport';
 import {extractExamPdfPagesInBrowser} from '../../utils/examPdfClient';
 import type {YksType,ExamStudent,YksRow,YksFileSource} from '../../utils/teacherSchoolExams';
 const field='block w-full rounded-lg border border-slate-300 bg-white p-2 text-sm';
@@ -35,10 +35,7 @@ export function YksFileImportPanel({type,students,locked,onReadingChange,onInval
    if(!format)throw Error('XLSX veya PDF dosyası seçin.');
    if(format==='PDF'&&new TextDecoder().decode(bytes.slice(0,5))!=='%PDF-')throw Error('Geçerli PDF dosyası seçin.');
    if(scan&&format!=='PDF')throw Error('Tarama modu yalnızca PDF dosyaları içindir.');
-   // Compute before PDF parsing can transfer the ArrayBuffer to a worker.
-   const fileSource:YksFileSource=format==='PDF'
-     ? {kind:'PDF',sha256:Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),b=>b.toString(16).padStart(2,'0')).join('')}
-     : {kind:'EXCEL'};
+   const fileSource=await yksFileSource(format,bytes);
    if(epoch.current!==ticket)return;
    const result=format==='XLSX'?await readYksWorkbook(bytes):[readYksPdfPages(scan?
      await (await import('../../utils/yksScan')).readLocalScan(bytes,x=>{if(ticket===epoch.current)setStatus(x);},()=>ticket!==epoch.current):

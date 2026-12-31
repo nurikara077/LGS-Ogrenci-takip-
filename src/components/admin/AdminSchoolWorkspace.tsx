@@ -1,9 +1,9 @@
 import {AdminLifecyclePanel} from './AdminLifecyclePanel';
-import {AdminResourceManager} from './AdminResourceManager';
+import {AdminResourceManager,StudentResourceShortcut} from './AdminResourceManager';
 import React,{useEffect,useRef,useState} from 'react';
 import {RefreshCw,Users,Building2,BookOpen,GraduationCap} from 'lucide-react';
 import {SchoolAccessDenied,SCHOOL_LEVEL_LABELS,type SchoolLevel} from '../../utils/schoolLevelScope';
-import {adminSchoolRequest,parseAdminSchoolAccess,parseAdminDirectory,parseAdminMutationResult,parseAdminMutation,type AdminDirectory,type DirectoryKind,type TeacherAccount,type AdminSchoolMutation,type RelationKind,type SchoolClass,type SchoolStudent} from '../../utils/adminSchoolManagement';
+import {parseClassDetail,adminSchoolRequest,parseAdminSchoolAccess,parseAdminDirectory,parseAdminMutationResult,parseAdminMutation,type AdminDirectory,type DirectoryKind,type TeacherAccount,type AdminSchoolMutation,type RelationKind,type SchoolClass,type SchoolStudent} from '../../utils/adminSchoolManagement';
 
 const field='block w-full rounded-lg border border-slate-300 bg-white p-2.5 text-sm';
 const action='rounded-lg px-3 py-2 text-sm font-semibold border border-slate-300 bg-white text-slate-800 disabled:opacity-40';
@@ -25,6 +25,15 @@ export function AdminSchoolWorkspace({kind,preferredLevel,onLevelChange}:{key?:s
  const [busy,setBusy]=useState(false),[notice,setNotice]=useState(''),[review,setReview]=useState<{payload:AdminSchoolMutation;label:string}|null>(null);
  const [studentId,setStudentId]=useState('');
  const studentEdited=useRef(false);
+ const [resetId,setResetId]=useState('');
+ const startReset=(id:string)=>{
+  if(busy||review)return;
+  if(kind==='STUDENTS'&&studentEdited.current){
+   setError('Şifre sıfırlamadan önce öğrenci değişikliklerini kaydedin veya iptal edin.');
+   return;
+  }
+  setError('');setNotice('');setResetId(id);
+ };
  function selectStudent(id:string){
   if(id===studentId)return true;
   if(studentEdited.current&&!window.confirm('Öğrencinin kaydedilmemiş değişiklikleri silinecek. Devam etmek istiyor musunuz?'))return false;
@@ -103,6 +112,10 @@ export function AdminSchoolWorkspace({kind,preferredLevel,onLevelChange}:{key?:s
  const classes=visible?.classes.filter(c=>norm(c.name).includes(q)&&(grade==='ALL'||c.gradeLevel===Number(grade)))??[];
  const students=visible?.students.filter(s=>matchesStudent(s,q,classFilter))??[];
  const selectedStudent=students.find(s=>s.id===studentId);
+ const resetAccount=kind==='TEACHERS'&&visible?.allowedLevels.length===2
+  ? teachers.find(t=>t.id===teacherId) : kind==='STUDENTS'?selectedStudent:undefined;
+ const resetTarget=resetAccount?.id===resetId?resetAccount:undefined;
+ useEffect(()=>{if(resetId&&!resetTarget)setResetId('');},[resetId,resetTarget]);
  function changeFilters(search:string,branch:string){
   if(selectedStudent&&(branch!==classFilter||!matchesStudent(selectedStudent,norm(search),branch))&&!selectStudent(''))return;
   setQuery(search);
@@ -134,7 +147,7 @@ export function AdminSchoolWorkspace({kind,preferredLevel,onLevelChange}:{key?:s
     <button type="button" disabled={busy} onClick={reload} className={action}>Yenile</button>
    </div>
    {allowed?.length===2 && level && (kind==='TEACHERS'||kind==='STUDENTS') && <RetiredPasswordCount key={kind+level+':'+revision} level={level} disabled={busy||Boolean(review)} />}
-   {kind!=='RESOURCES'&&level&&<AdminLifecyclePanel key={level+':lifecycle:'+kind+':'+revision} level={level} kind={kind} disabled={busy||Boolean(review)} onBusyChange={setBusy} onSaved={message=>{setBusy(false);setNotice(message);setReview(null);setData(null);setRevision(v=>v+1);}}/>}
+   {kind!=='RESOURCES'&&level&&<AdminLifecyclePanel key={level+':lifecycle:'+kind+':'+revision+':'+(resetTarget?.id??'')} resetTarget={resetTarget} closeReset={()=>setResetId('')} level={level} kind={kind} disabled={busy||Boolean(review)} onBusyChange={setBusy} onSaved={message=>{setBusy(false);setNotice(message);setReview(null);setData(null);setRevision(v=>v+1);}}/>}
    {kind==='TEACHERS'?<>
     <div className="grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)] gap-4">
      <div className="rounded-xl border bg-white p-3 space-y-2"><h2 className="font-semibold">{teachers.length} / {visible.teacherCount} öğretmen hesabı</h2>
@@ -146,12 +159,13 @@ export function AdminSchoolWorkspace({kind,preferredLevel,onLevelChange}:{key?:s
       {!teachers.length&&<p className="text-sm text-slate-500 py-3">Öğretmen hesabı bulunamadı.</p>}
      </div>
      <div className="space-y-3">
+      {resetAccount&&<button type="button" disabled={lockFilters||!!resetTarget} className={action} onClick={()=>startReset(resetAccount.id)}>Öğretmen şifresini sıfırla</button>}
       {selected?<TeacherEditor key={level+':'+selected.id+':'+(selected.branchId??'none')+':'+revision} account={selected} data={visible} busy={busy||Boolean(review)} queue={queue}/>:<p className="rounded-xl p-5 border bg-white text-sm text-slate-500">Branş ve atama yönetimi için bir öğretmen hesabı seçin.</p>}
       <TeacherAccountCreator key={level+':account:'+revision} busy={busy||Boolean(review)} queue={queue}/>
       <SubjectCreator key={level+':'+revision} busy={busy||Boolean(review)} queue={queue}/>
      </div>
     </div>
-   </>:kind==='CLASSES'?<ClassManager key={level+':classes:'+grade+':'+revision} classes={classes} count={visible.classCount} grades={availableGrades} busy={busy||Boolean(review)} queue={queue}/>:kind==='STUDENTS'?<StudentManager key={level+':students:'+revision} students={students} selected={selectedStudent} selectStudent={selectStudent} onEdit={()=>{studentEdited.current=true;}} data={visible} saveError={error} busy={busy||Boolean(review)} queue={queue}/>:<AdminResourceManager key={level+':resources:'+revision} resources={resources} data={visible} selectedId={resourceId} onSelect={setResourceId} busy={busy||Boolean(review)} queue={queue}/>}
+   </>:kind==='CLASSES'?<ClassManager level={visible.educationLevel} key={level+':classes:'+grade+':'+revision} classes={classes} count={visible.classCount} grades={availableGrades} busy={busy||Boolean(review)} queue={queue}/>:kind==='STUDENTS'?<StudentManager startReset={startReset} resetting={!!resetTarget} key={level+':students:'+revision} students={students} selected={selectedStudent} selectStudent={selectStudent} canAssign={()=>!studentEdited.current} onEdit={()=>{studentEdited.current=true;setResetId('');}} data={visible} saveError={error} busy={busy||Boolean(review)} queue={queue}/>:<AdminResourceManager key={level+':resources:'+revision} resources={resources} data={visible} selectedId={resourceId} onSelect={setResourceId} busy={busy||Boolean(review)} queue={queue}/>}
    {review&&<section ref={confirmation} tabIndex={-1} className="rounded-xl bg-blue-50 border border-blue-200 p-4 space-y-2" aria-label="Yönetim işlemi önizlemesi"><h2 className="font-bold text-sm">{SCHOOL_LEVEL_LABELS[level!]} · İşlemi doğrulayın</h2><p className="text-sm">{review.label}</p>
       {error&&<p role="alert" className="rounded-lg bg-amber-50 text-amber-900 p-3 text-sm">{error} {review.payload.operation==='CREATE_STUDENT'&&'Bilgileri düzeltmek için Vazgeç’e basın.'}</p>}
       <div className="flex flex-wrap gap-2"><button type="button" disabled={busy} className={primary} onClick={()=>void save()}>{busy?'Kaydediliyor…':'Onayla ve kaydet'}</button><button type="button" disabled={busy} className={action} onClick={()=>{setReview(null);setError('');}}>Vazgeç</button></div></section>}
@@ -218,10 +232,55 @@ function TeacherAccountCreator({busy,queue}:{key?:string;busy:boolean;queue:(p:u
   </form>}
  </div>;
 }
-function ClassManager({classes,count,grades,busy,queue}:{key?:string;classes:SchoolClass[];count:number;grades:number[];busy:boolean;queue:(p:unknown,label:string)=>void}){
+function BranchDetail({level,branch,classes,select}:{key?:string;level:SchoolLevel;branch:SchoolClass;classes:SchoolClass[];select:(id:string)=>void}){
+ const [data,setData]=useState<ReturnType<typeof parseClassDetail>|null>(null);
+ const [failed,setFailed]=useState(false);
+ const [revision,retry]=useState(0);
+ useEffect(()=>{
+  const controller=new AbortController();
+  setData(null);setFailed(false);
+  void adminSchoolRequest('admin-school-class-detail',level,{classId:branch.id},controller.signal)
+   .then(value=>parseClassDetail(value,level,branch.id))
+   .then(result=>{if(!controller.signal.aborted)setData(result);})
+   .catch(()=>{if(!controller.signal.aborted)setFailed(true);});
+  return ()=>controller.abort();
+ },[level,branch.id,revision]);
+ return <section aria-label="Şube detayı" className="space-y-4">
+  <div className="rounded-xl border bg-white p-4 space-y-3">
+   <button type="button" className={action} onClick={()=>select('')}>Sınıf listesine dön</button>
+   <h2 className="text-xl font-bold break-words">{branch.name} · Şube detayı</h2>
+   <label className="block text-sm font-medium">Şube seç
+    <select className={field} value={branch.id} onChange={event=>select(event.target.value)}>
+     {classes.map(c=><option key={c.id} value={c.id}>{c.name} · {c.gradeLevel}. sınıf {c.academicYear}</option>)}
+    </select>
+   </label>
+  </div>
+  {failed?<div role="alert">Şube bilgileri doğrulanamadı. <button type="button" className={action} onClick={()=>retry(n=>n+1)}>Yeniden dene</button></div>
+   :!data?<p role="status">Şube bilgileri yükleniyor…</p>
+   :<div className="grid gap-3 lg:grid-cols-3">
+    {[
+     {title:'Öğrenciler',rows:data.students.map(s=>({id:s.id,name:s.name,note:s.number?'No '+s.number:'Numara belirtilmedi'}))},
+     {title:'Branş öğretmenleri',rows:data.teachers.map(t=>({id:t.id,name:t.name,note:t.subject}))},
+     {title:'Sınıfa atanan kaynaklar',rows:data.resources.map(b=>({id:b.id,name:b.name,note:[b.subject,b.archived?'Arşivde':''].filter(Boolean).join(' · ')}))},
+    ].map(({title,rows})=><section key={title} className="min-w-0 rounded-xl border bg-white p-4">
+     <h3 className="font-semibold">{title} ({rows.length})</h3>
+     {!rows.length?<p className="text-sm text-slate-600">Kayıt yok.</p>:<ul className="mt-2 divide-y">
+      {rows.map(row=><li key={row.id} className="py-2 break-words text-sm">{row.name}
+       {row.note&&<span className="block text-xs text-slate-600">{row.note}</span>}</li>)}
+     </ul>}
+    </section>)}
+   </div>}
+ </section>;
+}
+
+function ClassManager({classes,count,grades,busy,queue,level}:{level:SchoolLevel;key?:string;classes:SchoolClass[];count:number;grades:number[];busy:boolean;queue:(p:unknown,label:string)=>void}){
  const [name,setName]=useState(''),[grade,setGrade]=useState(String(grades[0])),[year,setYear]=useState(()=>{const d=new Date(),y=d.getMonth()>=8?d.getFullYear():d.getFullYear()-1;return y+'-'+(y+1);});
+ const [detailId,setDetailId]=useState('');
+ const branch=classes.find(c=>c.id===detailId);
+ useEffect(()=>{if(detailId&&!branch)setDetailId('');},[branch,detailId]);
  const [editId,setEditId]=useState(''),[editName,setEditName]=useState('');
  useEffect(()=>{if(editId&&!classes.some(c=>c.id===editId)){setEditId('');setEditName('');}},[classes,editId]);
+ if(branch)return <BranchDetail key={branch.id} branch={branch} classes={classes} level={level} select={setDetailId}/>;
  return <div className="space-y-4">
   <div className="rounded-xl border bg-white p-4 space-y-3"><h2 className="font-semibold">Yeni sınıf</h2>
    <div className="grid sm:grid-cols-3 gap-3">
@@ -234,14 +293,17 @@ function ClassManager({classes,count,grades,busy,queue}:{key?:string;classes:Sch
   <div className="rounded-xl border bg-white p-4 space-y-2"><h2 className="font-semibold">{classes.length} / {count} sınıf</h2>
    {classes.map(c=><div key={c.id} className="flex flex-wrap items-center gap-2 border-t py-3">
     <div className="flex-1 min-w-[130px]"><div className="font-medium text-sm">{c.name}</div><div className="text-xs text-slate-500">{c.gradeLevel}. sınıf</div></div>
+    <button type="button" disabled={busy} className={action} aria-label={c.name+' şube detayı'} onClick={()=>{
+     setEditId('');setEditName('');setDetailId(c.id);
+    }}>Şube detayı</button>
     {editId===c.id?<><input aria-label="Yeni sınıf adı" className={field+' sm:w-auto'} disabled={busy} maxLength={60} value={editName} onChange={e=>setEditName(e.target.value)}/><button type="button" disabled={busy||!editName.trim()||editName.trim()===c.name} className={primary} onClick={()=>queue({requestId:crypto.randomUUID(),operation:'RENAME_CLASS',classId:c.id,expectedName:c.name,expectedGradeLevel:c.gradeLevel,name:editName},c.name+' → '+editName.trim()+' (yalnız ad değişir)')}>Kontrol et</button><button type="button" className={action} disabled={busy} onClick={()=>setEditId('')}>Vazgeç</button></>:<button type="button" disabled={busy} className={action} onClick={()=>{setEditId(c.id);setEditName(c.name);}}>Adı düzenle</button>}
    </div>)}
    {!classes.length&&<p className="text-sm text-slate-500">Bu filtrede kayıt yok.</p>}
   </div>
  </div>;
 }
-function StudentManager({students,selected,selectStudent,onEdit,data,busy,queue,saveError}:{
- selected?:SchoolStudent;selectStudent:(id:string)=>boolean;onEdit:()=>void;saveError:string;key?:string;students:SchoolStudent[];data:AdminDirectory;busy:boolean;queue:(p:unknown,label:string)=>void}){
+function StudentManager({startReset,resetting,canAssign,students,selected,selectStudent,onEdit,data,busy,queue,saveError}:{
+ startReset:(id:string)=>void;resetting:boolean;canAssign:()=>boolean;selected?:SchoolStudent;selectStudent:(id:string)=>boolean;onEdit:()=>void;saveError:string;key?:string;students:SchoolStudent[];data:AdminDirectory;busy:boolean;queue:(p:unknown,label:string)=>void}){
  const [creating,setCreating]=useState(false);
  const selectedId=selected?.id;
  return <div className="grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)] gap-4">
@@ -252,7 +314,10 @@ function StudentManager({students,selected,selectStudent,onEdit,data,busy,queue,
    </button>)}
    {!students.length&&<p className="p-3 text-sm text-slate-500">Bu filtrede öğrenci yok.</p>}
   </div>
-  {creating?<StudentForm saveError={saveError} key="new" classes={data.classes} school={data.educationLevel} busy={busy} queue={queue}/>:selected?.edit?<StudentForm onEdit={onEdit} key={selected.id+':'+selected.edit.version} student={selected} classes={data.classes} school={data.educationLevel} busy={busy} queue={queue}/>:<p className="p-5 rounded-xl bg-white border text-sm text-slate-500">Öğrenci ekleyin veya düzenlemek için listeden bir öğrenci seçin.</p>}
+  {creating?<StudentForm saveError={saveError} key="new" classes={data.classes} school={data.educationLevel} busy={busy} queue={queue}/>:selected?.edit?<div className="min-w-0 space-y-3">
+   {selected.edit.singleSchool&&<button type="button" disabled={busy||resetting} className={action} onClick={()=>startReset(selected.id)}>Öğrenci şifresini sıfırla</button>}
+   <StudentResourceShortcut key={data.educationLevel+':'+selected.id} student={selected} school={data.educationLevel} busy={busy} queue={queue} canAssign={canAssign}/>
+   <StudentForm onEdit={onEdit} key={selected.id+':'+selected.edit.version} student={selected} classes={data.classes} school={data.educationLevel} busy={busy} queue={queue}/></div>:<p className="p-5 rounded-xl bg-white border text-sm text-slate-500">Öğrenci ekleyin veya düzenlemek için listeden bir öğrenci seçin.</p>}
  </div>;
 }
 function StudentForm({student,classes,school,busy,queue,saveError,onEdit}:{onEdit?:()=>void;saveError?:string;key?:string;student?:SchoolStudent;classes:SchoolClass[];school:SchoolLevel;busy:boolean;queue:(p:unknown,label:string)=>void}){

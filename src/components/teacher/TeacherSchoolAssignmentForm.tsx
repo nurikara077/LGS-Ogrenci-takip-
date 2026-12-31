@@ -6,10 +6,17 @@ import {testBranchNotice,forSelectedStudents,assignmentTargetKey,getAssignableTo
 
 type Post=(action:string,level:SchoolLevel,data:unknown,signal:AbortSignal)=>Promise<unknown>;
 const field='mt-1 block w-full rounded-lg border border-slate-300 p-2';
-export function TeacherSchoolAssignmentForm({level,post,onBusy,onClose,onSaved,onIndividual,onPackage}:{key?:number;onIndividual:()=>void;onPackage:()=>void;level:SchoolLevel;post:Post;onBusy:(v:boolean)=>void;onClose:()=>void;onSaved:(count:number)=>void}){
+const shortcuts=[
+ ['TEST_TARGET','Konu ve test'],['PAGE_TARGET','Sayfa'],['QUESTION_TARGET','Soru'],
+ ['DURATION_TARGET','Süre'],['FREE_TASK','Serbest']
+] as const;
+type KindDraft={resource:string;selected:string[];topicId:string;lo:string;hi:string;amount:string;title:string;startDate:string;dueDate:string;control:string};
+
+export function TeacherSchoolAssignmentForm({level,student,paused=false,post,onBusy,onClose,onSaved,onIndividual,onPackage}:{paused?:boolean;key?:number;student?:import('../../utils/teacherSchoolPortal').PortalStudent;onIndividual?:()=>void;onPackage?:()=>void;level:SchoolLevel;post:Post;onBusy:(v:boolean)=>void;onClose:()=>void;onSaved:(count:number)=>void}){
+ const drafts=useRef(new Map<AssignmentKind,KindDraft>());
  const [choices,setChoices]=useState<AssignmentChoice[]|null>(null);
  const [targetKey,setTargetKey]=useState('');
- const [scope,setScope]=useState<'CLASS'|'STUDENT'>('CLASS');
+ const [scope,setScope]=useState<'CLASS'|'STUDENT'>(student&&!student.className?'STUDENT':'CLASS');
  const [kind,setKind]=useState<AssignmentKind>('TEST_TARGET');
  const [resource,setResource]=useState('');
  const [options,setOptions]=useState<AssignmentOptions|null>(null);
@@ -26,47 +33,60 @@ export function TeacherSchoolAssignmentForm({level,post,onBusy,onClose,onSaved,o
  const controlDate=control&&control>=dueDate?control:dueDate;
  const write=useRef<AbortController|null>(null);
  const retry=useRef<{signature:string;id:string}|null>(null);
- const choice=choices?.find(c=>assignmentTargetKey(c)===targetKey);
+ const targets=choices?.filter(c=>c.recipientType===scope&&(!student||
+   (c.recipientType==='STUDENT'?c.recipientId===student.id:c.name===student.className)))??[];
+ const choice=targets.find(c=>assignmentTargetKey(c)===targetKey);
  const target:AssignmentTarget|null=choice?{recipientType:choice.recipientType,recipientId:choice.recipientId,teacherId:choice.teacherId,subjectId:choice.subjectId}:null;
  const needsBook=kind==='PAGE_TARGET'||kind==='TEST_TARGET';
  const topicMode=kind==='TEST_TARGET';
  const blockedTest=topicMode&&choice?.canAssignTests===false;
  const individual=scope==='STUDENT';
- const targets=choices?.filter(c=>c.recipientType===scope)??[];
+
  useEffect(()=>{
-  const c=new AbortController();setChoices(null);
+  setChoices(null);if(paused)return;
+  const c=new AbortController();
   void post('teacher-school-assignment-options',level,{target:null,resourceId:null},c.signal).then(raw=>{if(!c.signal.aborted)setChoices(parseAssignmentChoices(raw,level));})
    .catch(()=>{if(!c.signal.aborted)setError('Ödev seçenekleri doğrulanamadı. Yenileyin.');});
   return()=>c.abort();
- },[level,post,version]);
+ },[level,post,version,paused]);
  useEffect(()=>{
   setOptions(null);
-  if(!target||busy)return;
+  if(paused||!target||busy)return;
   const c=new AbortController();
   const book=needsBook&&resource?resource:null;
   void post('teacher-school-assignment-options',level,{target,resourceId:book},c.signal).then(raw=>{
    if(c.signal.aborted)return;
-   const data=parseAssignmentOptions(raw,level,target,book);setOptions(data);
+   const data=parseAssignmentOptions(raw,level,target,book);
+   if(student&&(!data.recipients.some(r=>r.id===student.id)||(target.recipientType==='STUDENT'&&data.recipients.length!==1)))throw Error();
+   setOptions(data);
   }).catch(()=>{if(!c.signal.aborted)setError('Öğrenci veya kaynak yetkisi doğrulanamadı. Yenileyin.');});
   return()=>c.abort();
- },[level,post,targetKey,choices,resource,needsBook,version]); // target derived from targetKey/choices; do not clear during pending write
+ },[level,post,targetKey,choices,resource,needsBook,version,student,paused]); // target derived from targetKey/choices; do not clear during pending write
  useEffect(()=>()=>{write.current?.abort();},[]);
  const book=options?.books.find(b=>b.id===resource);
  const subset=selectionMode==='SELECTED';
+ const recipients=options?.recipients.filter(r=>!subset||selectedStudents.includes(r.id))??[];
+ const staleSelection=!!options&&subset&&recipients.length!==selectedStudents.length;
  const coverageMissing=subset&&options?.classTopics?.some(t=>t.tests.some(test=>!test.missingStudentIds));
  const topics=subset&&options?.classTopics?forSelectedStudents(options.classTopics,selectedStudents):options?.classTopics;
- const resetTopic=()=>{setTopicId('');setSelected([]);setError('');};
+ const resetTopic=()=>{drafts.current.delete('TEST_TARGET');setTopicId('');setSelected([]);setError('');};
  const topic=topics?.find(value=>value.id===topicId);
  const available=getAssignableTopicTests(topic);
  const topicTests=available.filter(t=>selected.includes(t.id));
  const chooseTarget=(v:string)=>{
-  setSelectionMode('ALL');setSelectedStudents([]);setTargetKey(v);setOptions(null);setResource('');setSelected([]);setTopicId('');setLo('');setHi('');setError('');
+  drafts.current.clear();retry.current=null;
+  setSelectionMode(student&&scope==='CLASS'?'SELECTED':'ALL');setSelectedStudents(student?[student.id]:[]);setTargetKey(v);setOptions(null);setResource('');setSelected([]);setTopicId('');setLo('');setHi('');setError('');
   setKind('TEST_TARGET');setTitle('');setAmount('');
  };
  const chooseKind=(v:AssignmentKind)=>{
-  if(resource||needsBook!==(v==='PAGE_TARGET'||v==='TEST_TARGET'))setOptions(null);
-  // Keep the recipient scope when changing homework type.
-  setKind(v);setResource('');setSelected([]);setTopicId('');setLo('');setHi('');setAmount('');setError('');
+  if(v===kind||busy||!target||(v==='TEST_TARGET'&&choice?.canAssignTests===false))return;
+  drafts.current.set(kind,{resource,selected,topicId,lo,hi,amount,title,startDate,dueDate,control});
+  const saved=drafts.current.get(v);
+  const nextBook=saved?.resource??'';
+  if(resource!==nextBook||needsBook!==(v==='PAGE_TARGET'||v==='TEST_TARGET'))setOptions(null);
+  setKind(v);setResource(nextBook);setSelected(saved?.selected??[]);setTopicId(saved?.topicId??'');
+  setLo(saved?.lo??'');setHi(saved?.hi??'');setAmount(saved?.amount??'');setTitle(saved?.title??'');
+  setStartDate(saved?.startDate??startDate);setDueDate(saved?.dueDate??dueDate);setControl(saved?.control??'');setError('');
  };
  const chooseBook=(v:string)=>{setOptions(null);setResource(v);setSelected([]);setTopicId('');setLo('');setHi('');setError('');};
  const submit=async()=>{
@@ -74,7 +94,9 @@ export function TeacherSchoolAssignmentForm({level,post,onBusy,onClose,onSaved,o
   if(needsBook&&!book){setError('Kitap seçiniz.');return;}
   if(kind==='PAGE_TARGET'&&(!book?.startPage||!book.endPage||Number(lo)<book.startPage||Number(hi)>book.endPage)){setError('Sayfa aralığı kitabın atanmış sayfaları içinde olmalı.');return;}
   if(topicMode&&(!topicTests.length||topicTests.length!==selected.length)){setError('Ödev verilmemiş ve yayımlanmış testleri olan bir konu seçiniz.');return;}
-  const students=selectionMode==='SELECTED'?selectedStudents:options.recipients.map(x=>x.id);
+  if(staleSelection){setError('Alıcı listesi değişti. Öğrencileri yeniden seçin.');return;}
+  const students=recipients.map(r=>r.id);
+  if(student&&(!needsBook||students.length!==1||students[0]!==student.id)){setError('Öğrenci eşleşmesi doğrulanamadı.');return;}
   if(!students.length||students.some(id=>!options.recipients.some(r=>r.id===id))){setError('Geçerli öğrenci seçimini kontrol edin.');return;}
   const payload={target,studentIds:[...students].sort(),...(selectionMode==='SELECTED'?{selectionMode}:{}),resourceId:needsBook?resource:null,taskType:kind,title:title.trim()||null,
    taskDate:startDate,dueDate,targetQuestions:kind==='QUESTION_TARGET'?Number(amount):null,targetMinutes:kind==='DURATION_TARGET'?Number(amount):null,
@@ -89,8 +111,9 @@ export function TeacherSchoolAssignmentForm({level,post,onBusy,onClose,onSaved,o
   }catch(e){if(!c.signal.aborted)setError(e instanceof Error?e.message:'Ödev kaydedilemedi.');}
   finally{write.current=null;if(!c.signal.aborted){setBusy(false);onBusy(false);}}
  };
+ if(paused)return null;
  return <form onSubmit={e=>{e.preventDefault();void submit();}} className="rounded-xl border border-slate-200 bg-white p-5 space-y-3" aria-busy={busy}>
-  <fieldset disabled={busy}>
+  {(!student||(student.individuallyAssigned&&student.className))&&<fieldset disabled={busy}>
    <legend className="mb-2 text-sm font-semibold text-slate-900">Kime ödev verilecek?</legend>
    <div className="grid grid-cols-2 gap-2">
     {(['CLASS','STUDENT'] as const).map(value=><label key={value} className={'flex cursor-pointer items-center justify-center gap-2 rounded-lg border px-2 py-3 text-sm font-medium '+(scope===value?'border-blue-700 bg-blue-50 text-blue-950':'border-slate-200 text-slate-700')}>
@@ -98,7 +121,7 @@ export function TeacherSchoolAssignmentForm({level,post,onBusy,onClose,onSaved,o
      {value==='CLASS'?'Sınıf':'Özel öğrenci (bireysel)'}
     </label>)}
    </div>
-  </fieldset>
+  </fieldset>}
   {error&&<p role="alert" className="rounded-lg bg-amber-50 text-amber-900 p-3 text-sm">{error}</p>}
   {!choices?<p role="status" className="text-sm text-slate-500">Yetkili seçenekler yükleniyor…</p>:
    <label className="block text-sm font-medium">{individual?'Öğrenci':'Sınıf'} ve ders<select required disabled={busy} value={targetKey} onChange={e=>chooseTarget(e.target.value)} className={field}>
@@ -106,12 +129,22 @@ export function TeacherSchoolAssignmentForm({level,post,onBusy,onClose,onSaved,o
    </select></label>}
   {choices&&!targets.length&&<p role="status">Bu kademede uygun {individual?'öğrenci':'sınıf'} bulunamadı.</p>}
   {target&&<>
+  <fieldset disabled={busy} className="min-w-0 space-y-2">
+   <legend className="text-sm font-semibold text-slate-900">Hızlı ödev seçimi</legend>
+   <div className="flex flex-wrap gap-2">
+    {shortcuts.filter(([value])=>value==='TEST_TARGET'||value==='PAGE_TARGET'||(!student&&!individual)).map(([value,label])=>
+     <button type="button" key={value} aria-pressed={kind===value}
+      disabled={value==='TEST_TARGET'&&choice?.canAssignTests===false} onClick={()=>chooseKind(value)}
+      className="min-h-11 rounded-lg border px-3 py-2 text-sm font-medium aria-pressed:bg-blue-900 aria-pressed:text-white disabled:opacity-50">{label}</button>)}
+   </div>
+   <p className="text-xs leading-5 text-slate-600">Tür değiştirirken taslaklar bu formda korunur. Sınıf, öğrenci veya ders değişince önceki seçimleri kontrol edin.</p>
+  </fieldset>
   {!topicMode&&<div className="flex flex-wrap items-center justify-between gap-2 text-sm">
    <strong>{{PAGE_TARGET:'Sayfa aralığı',FREE_TASK:'Serbest ödev',QUESTION_TARGET:'Soru hedefi',DURATION_TARGET:'Süre hedefi',TEST_TARGET:''}[kind]}</strong>
-   <button type="button" className="text-blue-800 underline" disabled={busy} onClick={()=>chooseKind('TEST_TARGET')}>Konu ve testlere dön</button>
+   <button type="button" className="text-blue-800 underline" disabled={busy||choice?.canAssignTests===false} onClick={()=>chooseKind('TEST_TARGET')}>Konu ve testlere dön</button>
   </div>}
   {!options?<p role="status" className="text-sm text-slate-500">Yetkili öğrenciler ve kaynaklar doğrulanıyor…</p>:<>
-   {target.recipientType==='CLASS'&&<section className="space-y-2">
+   {!student&&target.recipientType==='CLASS'&&<section className="space-y-2">
     <label className="block text-sm font-medium">Öğrenci kapsamı<select className={field} disabled={busy} value={selectionMode}
       onChange={e=>{setSelectionMode(e.target.value as 'ALL'|'SELECTED');setSelectedStudents([]);resetTopic();}}>
       <option value="ALL">Tüm aktif sınıf</option><option value="SELECTED">Seçili öğrenciler</option></select></label>
@@ -120,7 +153,16 @@ export function TeacherSchoolAssignmentForm({level,post,onBusy,onClose,onSaved,o
         checked={selectedStudents.includes(r.id)} onChange={e=>{const checked=e.currentTarget.checked;resetTopic();setSelectedStudents(prev=>checked?[...prev,r.id]:prev.filter(id=>id!==r.id));}}/>{r.name}</label>)}
     </div>}
    </section>}
-   {blockedTest&&<p role="status" className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900">{testBranchNotice} Diğer ödev seçeneklerini kullanabilirsiniz.</p>}
+   {choice?.canAssignTests===false&&<p role="status" className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900">{testBranchNotice} Diğer ödev seçeneklerini kullanabilirsiniz.</p>}
+   {staleSelection?<div role="alert" className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900">
+    Alıcı listesi değişti. Öğrencileri yeniden seçin.
+    <button type="button" className="ml-2 underline" disabled={busy} onClick={()=>{setSelectedStudents([]);resetTopic();}}>Seçimi temizle</button>
+   </div>:!student&&recipients.length>0?<details className="rounded-lg border bg-slate-50 p-3 text-sm">
+    <summary className="cursor-pointer font-medium text-blue-900">Alıcıları kontrol et ({recipients.length})</summary>
+    <ul className="mt-2 max-h-40 space-y-1 overflow-y-auto [overflow-wrap:anywhere]">
+     {recipients.map(r=><li key={r.id}>{r.name}</li>)}
+    </ul>
+   </details>:!student&&subset?<p role="status" className="text-sm text-slate-600">En az bir öğrenci seçin.</p>:null}
    {needsBook&&!blockedTest&&<label className="block text-sm font-medium">Kitap<AssignmentBookSelect books={options.books} selectedIds={subset?selectedStudents:undefined} required value={resource} onChange={e=>chooseBook(e.target.value)} disabled={busy} className={field}/>{!options.books.length&&<span className="text-xs text-amber-800">Atanmış kitap bulunamadı.</span>}</label>}
    {kind==='PAGE_TARGET'&&book&&<div className="grid grid-cols-2 gap-3">
     <label className="text-sm font-medium">İlk sayfa<input className={field} type="number" required min={book.startPage??1} max={book.endPage??undefined} value={lo} disabled={busy} onChange={e=>setLo(e.target.value)}/></label>
@@ -161,7 +203,7 @@ export function TeacherSchoolAssignmentForm({level,post,onBusy,onClose,onSaved,o
    </section>}
 
    {(kind==='QUESTION_TARGET'||kind==='DURATION_TARGET')&&<label className="block text-sm font-medium">{kind==='QUESTION_TARGET'?'Soru sayısı':'Dakika'}<input required className={field} type="number" min={1} max={kind==='QUESTION_TARGET'?10000:1440} value={amount} disabled={busy} onChange={e=>setAmount(e.target.value)}/></label>}
-   {!topicMode&&<p className="text-sm text-slate-700">{selectionMode==='SELECTED'?selectedStudents.length:options.recipients.length} öğrenciye ödev verilecek{selectionMode==='ALL'&&target.recipientType==='CLASS'?' (tüm aktif sınıf).':'.'}</p>}
+   {!topicMode&&!staleSelection&&recipients.length>0&&<p className="text-sm text-slate-700">{recipients.length} öğrenciye ödev verilecek{selectionMode==='ALL'&&target.recipientType==='CLASS'?' (tüm aktif sınıf).':'.'}</p>}
   </>}
   {(!topicMode||topic)&&<>
    {!topicMode&&<label className="block text-sm font-medium">Açıklama<textarea className={field} required={kind==='FREE_TASK'} maxLength={500} value={title} disabled={busy} onChange={e=>setTitle(e.target.value)} rows={2}/></label>}
@@ -175,15 +217,15 @@ export function TeacherSchoolAssignmentForm({level,post,onBusy,onClose,onSaved,o
   {error&&<button type="button" disabled={busy} onClick={()=>{chooseBook('');setVersion(v=>v+1);}} className="text-sm text-blue-800 underline">Tekrar dene</button>}
   <div className="flex flex-wrap justify-end gap-2">
    <button type="button" disabled={busy} onClick={onClose} className="rounded-lg border border-slate-300 px-4 py-2 text-sm">Vazgeç</button>
-   <button type="submit" disabled={busy||blockedTest||!options||!target||(selectionMode==='SELECTED'&&!selectedStudents.length)||(needsBook&&!book)||(topicMode&&!topicTests.length)} className="rounded-lg bg-blue-900 px-4 py-2 text-sm text-white disabled:opacity-50">{busy?'Kaydediliyor…':'Ödevi ver'}</button>
+   <button type="submit" disabled={busy||blockedTest||!options||!target||staleSelection||!recipients.length||(needsBook&&!book)||(topicMode&&!topicTests.length)} className="rounded-lg bg-blue-900 px-4 py-2 text-sm text-white disabled:opacity-50">{busy?'Kaydediliyor…':'Ödevi ver'}</button>
   </div>
   <details className="border-t pt-3 text-sm">
    <summary className="cursor-pointer font-medium text-slate-700">Diğer ödev seçenekleri</summary>
    <div className="mt-3 flex flex-wrap gap-2">
     {target&&<button type="button" className="rounded-lg border p-2" disabled={busy} onClick={()=>chooseKind('PAGE_TARGET')}>Sayfa aralığı</button>}
-    {target&&!individual&&(['FREE_TASK','QUESTION_TARGET','DURATION_TARGET'] as const).map(k=><button type="button" className="rounded-lg border p-2" key={k} disabled={busy} onClick={()=>chooseKind(k)}>{{FREE_TASK:'Serbest ödev',QUESTION_TARGET:'Soru hedefi',DURATION_TARGET:'Süre hedefi'}[k]}</button>)}
-    <button type="button" className="rounded-lg border p-2" disabled={busy} onClick={onIndividual}>Kitapsız bireysel ödev</button>
-    <button type="button" className="rounded-lg border p-2" disabled={busy} onClick={onPackage}>Ödev paketi</button>
+    {!student&&target&&!individual&&(['FREE_TASK','QUESTION_TARGET','DURATION_TARGET'] as const).map(k=><button type="button" className="rounded-lg border p-2" key={k} disabled={busy} onClick={()=>chooseKind(k)}>{{FREE_TASK:'Serbest ödev',QUESTION_TARGET:'Soru hedefi',DURATION_TARGET:'Süre hedefi'}[k]}</button>)}
+    {onIndividual&&<button type="button" className="rounded-lg border p-2" disabled={busy} onClick={onIndividual}>Kitapsız bireysel ödev</button>}
+    {onPackage&&<button type="button" className="rounded-lg border p-2" disabled={busy} onClick={onPackage}>Ödev paketi</button>}
    </div>
    {topicMode&&target&&<label className="mt-3 block">Açıklama (isteğe bağlı)<textarea className={field} maxLength={500} value={title} disabled={busy} onChange={e=>setTitle(e.target.value)} rows={2}/></label>}
   </details>

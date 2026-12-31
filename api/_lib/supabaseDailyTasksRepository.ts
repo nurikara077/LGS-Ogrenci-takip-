@@ -24,6 +24,7 @@ import {teacherClassRelationsForTeacherRead} from './teacherClassRelations.js';
 import {
   CLASS_TASK_ASSIGNMENT_EDIT_LOCK_REASON,
   getTaskEditLockReason,
+  getClassTaskAssignmentEditLockReason,
 } from '../../src/utils/taskAssignmentEditLock.js';
 
 const TASK_COLUMNS = [
@@ -2213,7 +2214,7 @@ export async function updateSupabaseClassTaskAssignment(
   const assignmentId = requiredText(input.assignmentId, 'assignmentId');
   const scope = await classTaskActorScope(actor);
   const context = await findClassTaskAssignmentContext(actor, scope, assignmentId);
-  if (context.taskIds.some((taskId) => getTaskEditLockReason(context.tasksById.get(taskId)!))) {
+  if (getClassTaskAssignmentEditLockReason(context.taskIds.map(id => context.tasksById.get(id)!))) {
     throw new SupabaseDailyTaskError(CLASS_TASK_ASSIGNMENT_EDIT_LOCK_REASON, 409);
   }
 
@@ -2339,6 +2340,9 @@ export async function deleteSupabaseClassTaskAssignment(
       input: {assignmentId, delete: true}});
     if (isRecord(result) && Array.isArray(result.taskIds)) return {deletedTaskIds: result.taskIds as string[]};
     throw new SupabaseDailyTaskError('Test ödevi silme sonucu okunamadı.', 502);
+  }
+  if (getClassTaskAssignmentEditLockReason(context.taskIds.map(id => context.tasksById.get(id)!))) {
+    throw new SupabaseDailyTaskError(CLASS_TASK_ASSIGNMENT_EDIT_LOCK_REASON, 409);
   }
   const {data, error} = await getSupabaseServerClient().rpc('delete_class_tasks_atomic', {
     p_actor_id: actor.id,

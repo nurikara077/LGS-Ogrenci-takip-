@@ -64,6 +64,7 @@ export type PlanEntry<T> = {
   allocation?: HomeworkAllocation;
   controlDate?: string;
   reminder: boolean;
+  deliveryOnly?: true;
 };
 
 // Compute from the original start first. A Monday never resets the page cursor.
@@ -75,20 +76,39 @@ export function weeklyPlan<T extends PlanTask>(tasks: T[], monday: string) {
     const pages = hasHomeworkPages(task);
     const explicit = task.controlDate && task.controlDate >= taskDate ? task.controlDate : undefined;
     const controlDate = explicit ?? (pages && dueDate > taskDate ? dueDate : undefined);
+    let workOnDelivery = dueDate === taskDate;
     if (pages) {
       // A distinct later review allows work through the delivery day.
       const stop = explicit && explicit > dueDate ? shiftDate(dueDate, 1) : controlDate ?? dueDate;
       for (const allocation of distributeHomework({taskDate, dueDate: stop, startPage, endPage})) {
+        if (allocation.date === dueDate) workOnDelivery = true;
         days.get(allocation.date)?.push({task, allocation, controlDate, reminder: false});
       }
     } else {
       days.get(taskDate)?.push({task, controlDate, reminder: false});
+    }
+    if (!workOnDelivery && dueDate > taskDate && dueDate !== controlDate) {
+      days.get(dueDate)?.push({task, controlDate, reminder: true, deliveryOnly: true});
     }
     if (controlDate && controlDate > taskDate) {
       days.get(controlDate)?.push({task, controlDate, reminder: true});
     }
   }
   return days;
+}
+
+export function dayScheduleLabel<T extends PlanTask>(entries: readonly PlanEntry<T>[], date: string) {
+  let work = 0, deliveries = 0, controls = 0;
+  for (const entry of entries) {
+    if (!entry.reminder) work++;
+    if (entry.task.dueDate === date) deliveries++;
+    if (entry.controlDate === date) controls++;
+  }
+  const parts = [work + ' görev'];
+  if (deliveries) parts.push(deliveries + ' teslim');
+  if (controls) parts.push(controls + ' kontrol');
+  if (!work && entries.length) parts.push('Yalnızca hatırlatma');
+  return parts.join(' · ');
 }
 
 export function homeworkScheduleEntries(

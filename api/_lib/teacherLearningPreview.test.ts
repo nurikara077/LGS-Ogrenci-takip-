@@ -43,3 +43,63 @@ it('maps offset 500 to the second database page',async()=>{
  expect((await call('teacher-school-weekly-preview',{...week,offset:500})).status).toHaveBeenCalledWith(403);
  expect(rpc).toHaveBeenCalledWith('education_teacher_weekly_page',expect.objectContaining({p_page:1}));
 });
+
+it('180 checks actor, level, date, pupil and response rows for daily studies',async()=>{
+ const action='teacher-school-day-study',input={studentId:'s',date:'2026-12-17'};
+ const row={id:'r',date:input.date,subjectName:'Math',resourceName:null,taskId:null,taskTitle:null,minutes:null,questions:8,startPage:null,endPage:null,notes:'private'};
+ const result={educationLevel:H,...input,studyCount:1,records:[row]};
+ rpc.mockResolvedValueOnce({data:result,error:null});
+ const res=await call(action,input);
+ expect(res.status).toHaveBeenCalledWith(200);
+ expect(JSON.stringify(res.json.mock.calls)).not.toContain('private');
+ expect(rpc).toHaveBeenCalledWith('education_teacher_day_study',{o:'org',a:'teacher',l:H,p_student:'s',p_day:input.date});
+ for(const bad of [{...input,actorId:'fake'},{...input,date:'2026-02-30'}])expect((await call(action,bad)).status).toHaveBeenCalledWith(400);
+ for(const patch of [{educationLevel:'MIDDLE_SCHOOL'},{studentId:'other'},{date:'2026-12-18'},{records:[{...row,date:'2026-12-18'}]},{records:[row,row],studyCount:2}]){
+  rpc.mockResolvedValueOnce({data:{...result,...patch},error:null});
+  expect((await call(action,input)).status).toHaveBeenCalledWith(502);
+ }
+ rpc.mockResolvedValueOnce({error:{code:'42501'}});
+ expect((await call(action,input)).status).toHaveBeenCalledWith(403);
+ actor.mockResolvedValueOnce({...session,role:'STUDENT'});
+ expect((await call(action,input)).status).toHaveBeenCalledWith(403);
+});
+
+it('181 only trusts the current teacher and rejects unrelated subject responses',async()=>{
+ const action='teacher-school-subjects',input={studentId:'s'};
+ const row={id:'math',name:'Math',tasks:2,target:20,questions:10,minutes:5,studyCount:1,missingMinutes:0,resources:['A'],notes:'private'};
+ const result={educationLevel:H,...input,today:'2026-12-30',subjects:[row]};
+ rpc.mockResolvedValueOnce({data:result,error:null});
+ const res=await call(action,input);
+ expect(res.status).toHaveBeenCalledWith(200);
+ expect(JSON.stringify(res.json.mock.calls)).not.toContain('private');
+ expect(rpc).toHaveBeenCalledWith('education_teacher_subject_distribution',{o:'org',a:'teacher',l:H,p_student:'s'});
+ for(const extra of [{teacherId:'other'},{subjectId:'other'},{organizationId:'other'}])expect((await call(action,{...input,...extra})).status).toHaveBeenCalledWith(400);
+ for(const bad of [{studentId:'other'},{educationLevel:'MIDDLE_SCHOOL'},{subjects:[row,row]}]){
+  rpc.mockResolvedValueOnce({data:{...result,...bad},error:null});
+  expect((await call(action,input)).status).toHaveBeenCalledWith(502);
+ }
+ rpc.mockResolvedValueOnce({error:{code:'42501'}});
+ expect((await call(action,input)).status).toHaveBeenCalledWith(403);
+ actor.mockResolvedValueOnce({...session,role:'STUDENT'});
+ expect((await call(action,input)).status).toHaveBeenCalledWith(403);
+});
+
+it('182 limits history to authenticated teacher and strips raw audit fields',async()=>{
+ const action='teacher-school-history',input={studentId:'s'};
+ const item={id:'log',at:'2026-12-30T09:00:00+00:00',action:'TASK_VERIFIED',subject:'Math',title:'Review',taskDate:'2026-12-29',payload:{note:'private'},userId:'private'};
+ const result={educationLevel:H,...input,more:false,events:[item]};
+ rpc.mockResolvedValueOnce({data:result,error:null});
+ const res=await call(action,input);
+ expect(res.status).toHaveBeenCalledWith(200);
+ expect(JSON.stringify(res.json.mock.calls)).not.toContain('private');
+ expect(rpc).toHaveBeenCalledWith('education_teacher_task_history',{o:'org',a:'teacher',l:H,p_student:'s'});
+ expect((await call(action,{...input,userId:'other'})).status).toHaveBeenCalledWith(400);
+ for(const bad of [{studentId:'other'},{educationLevel:'MIDDLE_SCHOOL'},{events:[item,item]},{events:[{...item,action:'ADMIN_CHANGE'}]}]){
+  rpc.mockResolvedValueOnce({data:{...result,...bad},error:null});
+  expect((await call(action,input)).status).toHaveBeenCalledWith(502);
+ }
+ rpc.mockResolvedValueOnce({error:{code:'42501'}});
+ expect((await call(action,input)).status).toHaveBeenCalledWith(403);
+ actor.mockResolvedValueOnce({...session,role:'STUDENT'});
+ expect((await call(action,input)).status).toHaveBeenCalledWith(403);
+});

@@ -1,6 +1,6 @@
-import {pageWindow} from '../components/teacher/StudentBookPages';
+import {pageWindow,matrixWindow,pageDistribution} from '../components/teacher/StudentBookPages';
 import {describe,expect,it} from 'vitest';
-import {parseResourcePreviewInput,parseResourceList,parseResourceDetail,assignedPageProgress,resourcePagePercent} from '../utils/teacherSchoolResources';
+import {filterBooks,emptyBookFilters,catalogueProgress,parseResourcePreviewInput,parseResourceList,parseResourceDetail,assignedPageProgress,resourcePagePercent} from '../utils/teacherSchoolResources';
 const H='HIGH_SCHOOL' as const;
 const book={id:'book',name:'Book',publisher:null,subjectName:'Math',gradeLevel:9,totalPages:240,startPage:1,endPage:240,studentCount:1,classCount:0};
 const list={educationLevel:H,resourceCount:1,resources:[book]};
@@ -51,4 +51,60 @@ describe('scoped teacher library contracts',()=>{
   expect(resourcePagePercent(0,240)).toBe(0);
   expect(resourcePagePercent(20,null)).toBeNull();
  });
+});
+
+it('185 keeps inclusive non-one book bounds and clamps old offsets',()=>{
+ expect(matrixWindow(7,7)).toEqual({first:7,last:7,offset:0});
+ expect(matrixWindow(11,110,100)).toEqual({first:11,last:110,offset:0});
+ expect(matrixWindow(11,111,300)).toEqual({first:111,last:111,offset:100});
+ expect(matrixWindow(0,19)).toBeNull();
+ expect(matrixWindow(19,18)).toBeNull();
+ expect(matrixWindow(null,19)).toBeNull();
+});
+
+it('186 counts all book pages across windows and rejects overlapping intervals',()=>{
+ const ranges=[{start:95,end:104,state:'DONE' as const},{start:106,end:107,state:'MISSED' as const}];
+ const result=pageDistribution(ranges,5,108,105,108);
+ expect(result.counts).toEqual({DONE:10,MISSED:2,ASSIGNED:0,FREE:92});
+ expect(result.cells).toEqual(['FREE','MISSED','MISSED','FREE']);
+ const read=(pageStates:unknown)=>parseResourceList({...list,resources:[{...book,pageStates}]},H);
+ expect(read([]).resources[0].pageStates).toEqual([]);
+ expect(()=>read([...ranges,ranges[1]])).toThrow();
+ expect(()=>read([{start:1,end:241,state:'DONE'}])).toThrow();
+ expect(()=>read([{start:1,end:3,state:'BAD'}])).toThrow();
+});
+
+it('187 counts only fully solved units and topics and validates catalogue data',()=>{
+ const row={id:'one',name:'A',unitId:'u',unitName:'Unit',total:2,completed:2};
+ const topics=[row,{...row,id:'two',completed:1},{...row,id:'three',unitId:null,unitName:null}];
+ const read=(catalogueTopics:unknown)=>parseResourceList({...list,resources:[{...book,catalogueTopics}]},H).resources[0];
+ expect(catalogueProgress(read(topics).catalogueTopics!)).toEqual({units:1,completedUnits:0,topics:3,completedTopics:2,tests:6,solved:5});
+ expect(read([]).catalogueTopics).toEqual([]);
+ expect(()=>read([row,row])).toThrow();
+ expect(()=>read([{...row,completed:3}])).toThrow();
+ expect(()=>read([{...row,total:0,completed:0}])).toThrow();
+});
+
+it('188 checks test identity, counts, approval and delivery totals',()=>{
+ const result={correct:7,incorrect:2,blank:1,approval:'VERIFIED'};
+ const test={id:'t',number:1,questions:10,result};
+ const read=(tests:unknown[],completed=1)=>parseResourceList({...list,resources:[{...book,catalogueTopics:[
+  {id:'q',name:'Q',unitId:null,unitName:null,total:tests.length,completed,tests}
+ ]}]},H);
+ expect(read([test]).resources[0].catalogueTopics?.[0].tests?.[0].result).toEqual(result);
+ expect(()=>read([test,test],2)).toThrow();
+ expect(()=>read([test],0)).toThrow();
+ for(const invalid of [{blank:0},{incorrect:-1,blank:4},{correct:0,incorrect:0,blank:10},{approval:'OTHER'}])
+  expect(()=>read([{...test,result:{...result,...invalid}}])).toThrow();
+});
+
+it('189 handles Turkish search and keeps unavailable progress distinct from zero',()=>{
+ const books=[{...book,name:'Işık',publisher:'İz',assignedPages:10,finishedPages:0},{...book,id:'2',assignedPages:null,finishedPages:null}];
+ const ids=(f:Partial<typeof emptyBookFilters>)=>filterBooks(books,{...emptyBookFilters,...f}).map(b=>b.id);
+ expect(ids({query:' ışık ',publisher:'İz',subject:'Math',grade:'9',progress:'start'})).toEqual(['book']);
+ expect(ids({query:'iz'})).toEqual(['book']);
+ expect(ids({progress:'unknown'})).toEqual(['2']);
+ expect(ids({publisher:'Yayınevi belirtilmemiş'})).toEqual(['2']);
+ expect(ids({grade:'10'})).toEqual([]);
+ expect(ids({})).toEqual(['book','2']);
 });
