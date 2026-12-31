@@ -419,7 +419,9 @@ function StudentProfile({selected,switchLevel}:{selected:SchoolLevel;switchLevel
      <option value="ALL">Tüm sınavlar</option>{['TYT','AYT','YDT'].map(t=><option key={t}>{t}</option>)}
     </select></label>}
   <ExamProgress key={examFilter} results={examRows}/>
-  {data.exams.resultCount>data.exams.results.length&&<p className="text-sm">Son {data.exams.results.length} sınav gösteriliyor.</p>}
+  {data.exams.resultCount>200&&<p className="text-sm">Son 200 sınav kaydı incelendi.</p>}
+  {data.exams.incompleteTytCount && (examFilter==='ALL'||examFilter==='TYT') &&
+   <p role="status" className={box}>Bölümleri eksik olan {data.exams.incompleteTytCount} TYT sonucu gösterilmedi ve hesaplamalara katılmadı.</p>}
   {!examRows.length&&<p className={box}>Gösterilecek sınav sonucu yok.</p>}
   {examRows.map(e=>{const net=examRecordedNet(e);return <article key={e.id} className={box}>
    <div className="flex flex-wrap justify-between gap-2"><h2 className="font-bold">{e.examType} · {e.title}</h2>

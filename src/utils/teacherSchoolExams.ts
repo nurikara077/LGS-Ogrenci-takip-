@@ -25,7 +25,7 @@ function readYksPoints(type:YksType,raw:unknown):Record<string,number> {
  return points;
 }
 export type ExamResult={yksPoints?:Record<string,number>;lgsPoint?:number;id:string;examType:ExamType;title:string;examDate:string;scores:ExamScore[]};
-export type ExamSnapshot={educationLevel:SchoolLevel;studentId:string;resultCount:number;results:ExamResult[]};
+export type ExamSnapshot={incompleteTytCount?:number;educationLevel:SchoolLevel;studentId:string;resultCount:number;results:ExamResult[]};
 export type ExamStudent={id:string;name:string;studentNumber:string|null;className:string|null};
 export type ExamRoster={educationLevel:'HIGH_SCHOOL';studentCount:number;students:ExamStudent[]};
 export type YksScore={section:string;correct:number;incorrect:number};
@@ -44,7 +44,7 @@ function array<T>(v:unknown,max:number,parse:(x:Record<string,unknown>)=>T,id:(x
 }
 function examType(v:unknown):YksType{if(v==='TYT'||v==='AYT'||v==='YDT')return v;return fail();}
 export function parseExamPreviewInput(v:unknown){const r=rec(v);keys(r,['studentId']);return {studentId:str(r.studentId)};}
-export function parseExamSnapshot(v:unknown,l:SchoolLevel,studentId:string):ExamSnapshot{
+export function parseExamSnapshot(v:unknown,l:SchoolLevel,studentId:string,studentView=false):ExamSnapshot{
  const r=rec(v);if(r.educationLevel!==l||r.studentId!==studentId)return fail();
  const resultCount=int(r.resultCount),results=array(r.results,200,x=>{
   const type=l==='MIDDLE_SCHOOL'?(x.examType==='LGS'?'LGS':fail()):examType(x.examType);
@@ -60,13 +60,17 @@ export function parseExamSnapshot(v:unknown,l:SchoolLevel,studentId:string):Exam
    if(type!=='LGS'&&questionCount!==YKS_SECTIONS[type].find(s=>s.key===section)?.questions)return fail();
    return {section,correct,incorrect,questionCount};
   },y=>y.section);
-  if(!scores.length||(type==='TYT'&&scores.length!==4)||(type==='YDT'&&scores.length!==1))return fail();
+  if(type==='TYT' ? (!studentView && scores.length!==4) : (!scores.length || (type==='YDT' && scores.length!==1)))return fail();
   return {id:str(x.id),examType:type as ExamType,title:str(x.title),examDate:date(x.examDate),scores,
     ...(type!=='LGS'&&x.yksPoints!=null?{yksPoints:readYksPoints(type,x.yksPoints)}:{}),
     ...(type==='LGS'&&validDocumentPoint(x.lgsPoint)&&!lgsIssues(scores).length?{lgsPoint:x.lgsPoint}:{})};
  },x=>x.id);
- if(results.length!==Math.min(resultCount,200))return fail();
- return {educationLevel:l,studentId,resultCount,results};
+ // The API and browser both validate this snapshot. Count rows already omitted by the API.
+ const omitted=studentView && l==='HIGH_SCHOOL' && r.incompleteTytCount!==undefined ? int(r.incompleteTytCount) : 0;
+ if(results.length+omitted!==Math.min(resultCount,200))return fail();
+ const visible=studentView ? results.filter(row=>row.examType!=='TYT'||row.scores.length===4) : results;
+ const incompleteTytCount=omitted+results.length-visible.length;
+ return {educationLevel:l,studentId,resultCount,results:visible,...(incompleteTytCount?{incompleteTytCount}:{})};
 }
 export function parseExamRoster(v:unknown):ExamRoster{
  const r=rec(v);if(r.educationLevel!=='HIGH_SCHOOL')return fail();

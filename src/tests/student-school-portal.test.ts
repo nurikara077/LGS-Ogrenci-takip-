@@ -27,3 +27,26 @@ describe('student school portal',()=>{
   expect(()=>parseStudentWriteResult({educationLevel:'MIDDLE_SCHOOL',requestId:id,taskId:'task',completed:true,replayed:false},'HIGH_SCHOOL',p)).toThrow();
  });
 });
+
+describe('student TYT isolation',()=>{
+ const math={section:'MATH',correct:30,incorrect:8,questionCount:40};
+ const partial={id:'bad',examType:'TYT',title:'Partial',examDate:'2026-12-30',scores:[math]};
+ const full={...partial,id:'ok',scores:[math,{...math,section:'TURKISH'},...['SOCIAL','SCIENCE'].map(section=>({...math,section,correct:10,incorrect:2,questionCount:20}))]};
+ const parse=(results:unknown[],resultCount=results.length)=>parseStudentPortalSnapshot({...snapshot,exams:{...snapshot.exams,resultCount,results}},'account');
+ it('keeps complete results across server and browser parsing',()=>{
+  const data=parse([partial,full,{...partial,id:'ayt',examType:'AYT'}]);
+  expect(data.exams.results.map(x=>x.id)).toEqual(['ok','ayt']);
+  expect(data.exams).toMatchObject({resultCount:3,incompleteTytCount:1});
+  expect(parseStudentPortalSnapshot(data,'account')).toEqual(data);
+ });
+ it('does not turn missing sections into zero scores',()=>{
+  expect(parse([partial]).exams.results).toEqual([]);
+  expect(parse([{...partial,scores:[]}]).exams.results).toEqual([]);
+ });
+ it('still validates counts, duplicate ids, section values and other exam types',()=>{
+  expect(()=>parse([partial],2)).toThrow();
+  expect(()=>parse([partial,partial])).toThrow();
+  expect(()=>parse([{...partial,scores:[{...math,correct:50}]}])).toThrow();
+  expect(()=>parse([{...partial,examType:'YDT'}])).toThrow();
+ });
+});
