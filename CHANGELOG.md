@@ -2,7 +2,7 @@
 
 ## 1 Ocak 2027 · Görev 210 · Staging aktarımı
 
-[210 · Staging testleri](docs/staging-test-210.md) · Staging aktarımı ve altı senaryo kaydedildi. K3 açık. SQL kontrolleri ve sentetik tarayıcı sonuçları ayrı raporlandı.
+[210 · K3 tekrar testi](docs/k3-staging-210.md) · 502fdf9 staging · Teknik kontrol 6/6, kullanıcı onayı 0/6. Öğretmen ana panelinden açılan ekranlar üstten başlıyor. Listeye dönüş konumu korundu.
 
 ## 31 Aralık 2026 · Görev 210
 

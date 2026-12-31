@@ -7,7 +7,7 @@ Her numara bağımsız takip edilir. Tamamlanan işi işaretle, tarih ve kanıt�
 <a id="plan-152"></a>
 ## 29 Aralık 2026 · LGS özelliklerini Tarhan360’a geri kazandırma
 
-152–209 tamamlandı. 210 staging aktarımı tamamlandı. K3 açık, kullanıcı kabulü bekliyor. 211 kapsam dışı. 151 bağımsız ve açık. Güncel durum için aşağıdaki kutuları izle.
+152–209 tamamlandı. 210 staging aktarımı tamamlandı. K3 düzeltildi, kullanıcı kabulü bekliyor. 211 kapsam dışı. 151 bağımsız ve açık. Güncel durum için aşağıdaki kutuları izle.
 
 30 Kasım görünümünü güncel yetkiler ve kademe ayrımıyla birleştir. Önce mevcut karşılığı ara. Yeni ödev, sınav, bildirim ve hesap güvenliği özelliklerini koru. Canlı erişim ve yayın izni yok.
 
@@ -98,7 +98,7 @@ Her numara bağımsız takip edilir. Tamamlanan işi işaretle, tarih ve kanıt�
 
 - [x] **208** · [208 · İşlevsel ve görsel regresyon](docs/regresyon-208.md) · Üç rol ve iki kademede işlevsel ve görsel regresyon testlerini çalıştır. 153–154 envanterindeki her satırı kanıta bağla.
 - [x] **209** · [209 · Yalıtılmış karşılaştırma](docs/yalitilmis-kontrol-209.md) · Yetkiler, veri izolasyonu, performans, kayıt bütünlüğü ve geri dönüşü yalıtılmış ortamda 157 ölçümleriyle karşılaştır.
-- [x] **210** · [210 · Staging kabul raporu](docs/staging-kabul-210.md) · [210 · Staging testleri](docs/staging-test-210.md) · 5 teknik geçiş, K3 açık. Kullanıcı kabulü 0/6. Staging kabulü için karşılaştırmalı rapor hazırla. Test ortamındaki kullanıcı kabulünü, açık riskleri ve sonuçları kaydet.
+- [x] **210** · [210 · Staging kabul raporu](docs/staging-kabul-210.md) · [210 · Staging testleri](docs/staging-test-210.md) · [210 · K3 tekrar testi](docs/k3-staging-210.md) · 6 teknik geçiş, K3 kapandı. Kullanıcı kabulü 0/6. Staging kabulü için karşılaştırmalı rapor hazırla. Test ortamındaki kullanıcı kabulünü, açık riskleri ve sonuçları kaydet.
 - [ ] **211** · Yalnızca canlı yasağı kaldırılıp ayrıca açık yayın onayı verilirse kontrollü yayın, son kontroller ve belge kapanışını yap. Şu anda kapsam dışı.
 
 ### Ortak kabul ölçütleri

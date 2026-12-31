@@ -1,5 +1,7 @@
 # 210 · Staging aktarımı ve altı kabul senaryosu
 
+> [K3 tekrar testi](k3-staging-210.md) · 502fdf9 staging · Teknik kontrol 6/6, kullanıcı onayı 0/6. Öğretmen ana panelinden açılış sorunu giderildi. Aşağıdaki bulgular önceki ölçüme aittir.
+
 1 Ocak 2027 · [Test adresi](https://lgs-ogrenci-takip-staging.vercel.app) · [Aktarım öncesi rapor](staging-kabul-210.md)
 
 **Teknik sonuç** · Altı senaryo çalıştırıldı. Beşinde denenen adımlar geçti. K3’te başlangıç konumu sorunu tekrarlandı. Gerçek kullanıcı kararı 0/6. Canlı yayın onayı yok.

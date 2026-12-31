@@ -2,6 +2,8 @@
 
 ## 1 Ocak 2027 · Görev 210 · Staging aktarımı
 
+[210 · K3 tekrar testi](docs/k3-staging-210.md) · 502fdf9 için yalnızca salt okunur kontroller yapıldı. Şema ve veri değişmedi.
+
 [210 · Staging testleri](docs/staging-test-210.md) · Yalnız lgs-takip-staging üzerinde 19 SQL dosyası tek işlemle uygulandı. Beş tablo sayısı korundu. Supabase geçiş geçmişi ayrıca yazılmadı. Yeniden çalıştırmadan önce uzlaştırın.
 
 ## 31 Aralık 2026 · Görev 210

@@ -2,7 +2,7 @@
 
 ## 1 Ocak 2027 · Görev 210 · Staging aktarımı
 
-[210 · Staging testleri](docs/staging-test-210.md) · Uygulama staging ortamına aktarıldı. 6 teknik senaryoda 5 geçiş ve 1 açık bulgu var. Kullanıcı onayı 0/6. 151 açık. 211 başlatılmadı.
+[210 · K3 tekrar testi](docs/k3-staging-210.md) · 502fdf9 staging · Teknik kontrol 6/6, kullanıcı onayı 0/6. 151 açık. 211 başlatılmadı.
 
 ## 31 Aralık 2026 · Görev 210
 

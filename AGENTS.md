@@ -32,7 +32,7 @@ Bu talimat [LGS-Ogrenci-takip-](https://github.com/nurikara077/LGS-Ogrenci-takip
 
 ## Adım kaydı · 1 Ocak 2027 · 210 · Staging aktarımı
 
-- [210 · Staging testleri](docs/staging-test-210.md) · Staging uygulama sürümü 2b03ceb. K3 kaydırma sorunu ve gerçek kullanıcı kabulü açık. 19 SQL dosyasını tekrar uygulama. 211 kapsam dışı.
+- [210 · K3 tekrar testi](docs/k3-staging-210.md) · 502fdf9 staging · Teknik kontrol 6/6, kullanıcı onayı 0/6. 19 SQL dosyasını tekrar uygulama. 211 kapsam dışı.
 
 ## Adım kaydı · 31 Aralık 2026 · 210
 

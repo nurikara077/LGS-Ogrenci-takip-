@@ -2,7 +2,7 @@
 
 ## 1 Ocak 2027 · Görev 210 · Staging aktarımı
 
-[210 · Staging testleri](docs/staging-test-210.md) · Aday sürüm farkı kapandı. K3’te 320 px öğretmen alt sayfaları 201–733 px aşağıdan açıldı. Gerçek kullanıcı kararları ve mobil bulgular açık.
+[210 · K3 tekrar testi](docs/k3-staging-210.md) · 502fdf9 staging · Teknik kontrol 6/6, kullanıcı onayı 0/6. K3 kapandı. Diğer mobil bulgular ve gerçek kullanıcı kararları açık.
 
 ## 31 Aralık 2026 · Görev 210
 

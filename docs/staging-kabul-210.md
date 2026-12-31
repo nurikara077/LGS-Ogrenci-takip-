@@ -1,5 +1,7 @@
 # 210 · Staging kabul raporu
 
+> [K3 tekrar testi](k3-staging-210.md) · 502fdf9 staging · Teknik kontrol 6/6, kullanıcı onayı 0/6. Öğretmen ana panelinden açılış sorunu giderildi. Aşağıdaki bulgular önceki ölçüme aittir.
+
 **1 Ocak 2027 güncellemesi** · [Staging aktarımı ve K1–K6 sonuçları](staging-test-210.md). Aşağıdaki rapor aktarım öncesi durumu kaydeder.
 
 31 Aralık 2026 · Tarhan360 · [Test ortamı](https://lgs-ogrenci-takip-staging.vercel.app)

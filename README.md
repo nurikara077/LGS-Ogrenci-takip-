@@ -62,7 +62,7 @@ Ortaokul (5–8) ve lise (9–12) öğrencilerinin ödev, çalışma ve sınav t
 
 - [179 · Görev tamamlama ve doğrulama](docs/gorev-dogrulama-179.md) · Öğretmen öğrenci detayında haftalık görev tamamlama ve öğretmen doğrulaması kartları.
 
-- [210 · Staging testleri](docs/staging-test-210.md) · Test ortamı 2b03ceb · K1–K6 sonuçları.
+- [210 · K3 tekrar testi](docs/k3-staging-210.md) · 502fdf9 staging · Teknik kontrol 6/6, kullanıcı onayı 0/6. Altı senaryonun kanıtları.
 - [210 · Staging kabul raporu](docs/staging-kabul-210.md) · Staging sürümü, yerel sonuçlar ve altı bekleyen kullanıcı kabul kaydı.
 - [209 · Yalıtılmış karşılaştırma](docs/yalitilmis-kontrol-209.md) · İki sürümde yetki, izolasyon, kayıt ve kurtarma kontrolleri ile 54 yerel açılış ölçümü.
 - [208 · İşlevsel ve görsel regresyon](docs/regresyon-208.md) · Üç rol, iki kademe, 100 ekran çekimi ve 553 satırlık kanıt dizini.

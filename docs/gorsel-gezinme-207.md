@@ -1,5 +1,7 @@
 # 207 · Görsel karşılaştırma, yüklenme ve gezinme
 
+> [K3 tekrar testi](k3-staging-210.md) · 502fdf9 staging · Teknik kontrol 6/6, kullanıcı onayı 0/6. Öğretmen ana panelinden açılış sorunu giderildi. Aşağıdaki bulgular önceki ölçüme aittir.
+
 31 Aralık 2026 · [155 referansları](ekranlar-155.md) · [205 tasarım notları](gorsel-karsilastirma-205.md) · [206 mobil bulguları](mobil-kontrol-206.md)
 
 ## Kapsam
