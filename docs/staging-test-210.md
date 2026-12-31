@@ -1,5 +1,18 @@
 # 210 · Staging aktarımı ve altı kabul senaryosu
 
+> [210 · Eksik TYT tekrar testi](gercek-oturum-210.md) · 202e603 · Eksik TYT panel hatası staging’de kapandı. 36 test ve gerçek öğrenci oturumuyla tekrar doğrulandı.
+
+> [210 · Gerçek oturumlar](gercek-oturum-210.md) · 1 Ocak 2027 · Staging tarayıcı kontrolleri 6/6 geçti. Geçici erişimler kapatıldı. Kullanıcı kararı 0/6, yayın onayı yok.
+
+### İlk tur · Ek kontroller öncesi
+
+- K1 · Liseden ortaokula geçildi. Bugün 0 (boş gün mesajı), geciken 1, öğretmen onaylı 11. Kartlar doğru filtreleri açtı, liste sayıları eşleşti. Geciken başlığı onaylılarda yoktu. LGS net grafiği ve ders tablosu açıldı.
+- K2 · 28 Aralık–3 Ocak planında 1 görev ve 0 onay, kaynaklarda 2 kitap (0/484 sayfa) görüldü. Liste 2 kitap gösterdi. TYT, AYT ve YDT ayrı seçildi. Her biri boş sonuç gösterdi. Dolu sonuçta net ve belge puanı ayrımı bu profilde sınanamadı.
+- K3 · Gerçek öğretmen oturumunda 320×568 boyutunda öğrenciler (9), kaynaklar (5/5), haftalık plan, raporlar ve sınavlar açıldı. Yükleme sonrası beşinde de scrollY 0 px, yatay taşma yok. Geri dönüşler çalıştı.
+- K4 · Lise 9-A Matematik, 1 aktif alıcı. Serbest → Sayfa → Serbest geçişinde açıklama korundu. Ortaokula geçince LGS analizi açıldı. Yeni formda 8A/8B seçenekleri vardı, sınıf seçilmemişti, lise taslağı görünmedi. Ödev gönderilmedi.
+- K5 · İki kademeli kurum yöneticisiyle ortaokulda 3 sınıf, 9 öğrenci, 13 kaynak görüldü. 8A ad düzenlemesinden 8B detayına geçildi (2 öğrenci, 1 branş öğretmeni, 6 kaynak). Listeye dönünce düzenleme kapandı. Veri Yönetimi → Kaynaklar → Geri çalıştı. Raporlarda 8B ve 9-A seçilebildi. Yalnız ortaokul yetkisiyle lise izolasyonu ve önceki onayın temizliği bekliyor.
+- K6 · Lisede 4 sınıf, 1 öğrenci, 8 kaynak. Panel toplamı 7 sınıf ve 10 öğrenciyle eşleşti. Aynı öğretmen iki listede yer aldı, kurum toplamında bir kez sayıldı. İki kademeli yönetici sıfırlama düğmesini gördü, işlem başlatılmadı. 03.10.2026–01.01.2027 için TYT, AYT ve YDT analizlerinde 1 yetkili öğrenci, karşılaştırılabilir kayıt yok, sıfır ortalama gösterilmedi. Yalnız lise yetkisiyle düğmenin gizlendiği ayrıca sınanmalı.
+
 > [K3 tekrar testi](k3-staging-210.md) · 502fdf9 staging · Teknik kontrol 6/6, kullanıcı onayı 0/6. Öğretmen ana panelinden açılış sorunu giderildi. Aşağıdaki bulgular önceki ölçüme aittir.
 
 1 Ocak 2027 · [Test adresi](https://lgs-ogrenci-takip-staging.vercel.app) · [Aktarım öncesi rapor](staging-kabul-210.md)

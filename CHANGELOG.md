@@ -1,5 +1,9 @@
 # Tarhan360 – Değişiklik geçmişi
 
+> [210 · Eksik TYT tekrar testi](docs/gercek-oturum-210.md) · 202e603 · Eksik TYT panel hatası staging’de kapandı. 36 test ve gerçek öğrenci oturumuyla tekrar doğrulandı.
+
+> [210 · Gerçek oturumlar](docs/gercek-oturum-210.md) · 1 Ocak 2027 · Staging tarayıcı kontrolleri 6/6 geçti. Geçici erişimler kapatıldı. Kullanıcı kararı 0/6, yayın onayı yok.
+
 ## 1 Ocak 2027 · Görev 210 · Staging aktarımı
 
 [210 · K3 tekrar testi](docs/k3-staging-210.md) · 502fdf9 staging · Teknik kontrol 6/6, kullanıcı onayı 0/6. Öğretmen ana panelinden açılan ekranlar üstten başlıyor. Listeye dönüş konumu korundu.

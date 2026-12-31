@@ -1,5 +1,7 @@
 # Tarhan360 – Test ve canlı yayın prosedürü
 
+> [210 · Eksik TYT tekrar testi](docs/gercek-oturum-210.md) · 202e603 yalnız staging üzerinde READY. Chrome tekrar testi geçti.
+
 ## 1 Ocak 2027 · Görev 210 · Staging aktarımı
 
 [210 · K3 tekrar testi](docs/k3-staging-210.md) · 502fdf9 staging · Teknik kontrol 6/6, kullanıcı onayı 0/6. 64 JS/CSS dosyası yerel derlemeyle eşleşti. Canlı yayın onayı yok.

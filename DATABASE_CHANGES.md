@@ -1,5 +1,9 @@
 # Tarhan360 – Veritabanı değişiklikleri
 
+> [210 · Eksik TYT tekrar testi](docs/gercek-oturum-210.md) · Şema değişmedi. Üç geçici sınav temizlendi, geçici öğrenci kapatıldı.
+
+> [210 · Gerçek oturumlar](docs/gercek-oturum-210.md) · 1 Ocak 2027 · Dört geçici hesap kapatıldı. Örnek sınavlar ve puanlar temizlendi. Pasif kayıtlar ve denetim geçmişi korundu. Şema değişmedi.
+
 ## 1 Ocak 2027 · Görev 210 · Staging aktarımı
 
 [210 · K3 tekrar testi](docs/k3-staging-210.md) · 502fdf9 için yalnızca salt okunur kontroller yapıldı. Şema ve veri değişmedi.

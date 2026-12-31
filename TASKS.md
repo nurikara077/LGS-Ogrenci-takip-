@@ -1,5 +1,9 @@
 # Tarhan360 – Görev listesi
 
+> [210 · Eksik TYT tekrar testi](docs/gercek-oturum-210.md) · 202e603 · Eksik TYT panel hatası staging’de kapandı. 36 test ve gerçek öğrenci oturumuyla tekrar doğrulandı.
+
+> [210 · Gerçek oturumlar](docs/gercek-oturum-210.md) · 1 Ocak 2027 · Staging tarayıcı kontrolleri 6/6 geçti. Geçici erişimler kapatıldı. Kullanıcı kararı 0/6, yayın onayı yok.
+
 Her numara bağımsız takip edilir. Tamamlanan işi işaretle, tarih ve kanıtı [CHANGELOG.md](CHANGELOG.md) dosyasına ekle. Engel varsa [KNOWN_ISSUES.md](KNOWN_ISSUES.md) ile ilişkilendir. [AGENTS.md](AGENTS.md) uyarınca her görev için ayrı rapor ver.
 
 - [x] **001** · Codex talimatını ve altı proje hafızası dosyasını `staging` köküne ekle. Dosya kapsamını ve bağlantıları doğrula.

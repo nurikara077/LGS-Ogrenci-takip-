@@ -1,5 +1,9 @@
 # Tarhan360 – Bilinen sorunlar ve doğrulama bekleyen konular
 
+> [210 · Eksik TYT tekrar testi](docs/gercek-oturum-210.md) · 202e603 · Eksik TYT panel hatası staging’de kapandı. 36 test ve gerçek öğrenci oturumuyla tekrar doğrulandı.
+
+> [210 · Gerçek oturumlar](docs/gercek-oturum-210.md) · 1 Ocak 2027 · Eksik TYT bulgusu 202e603 ile kapandı.
+
 ## 1 Ocak 2027 · Görev 210 · Staging aktarımı
 
 [210 · K3 tekrar testi](docs/k3-staging-210.md) · 502fdf9 staging · Teknik kontrol 6/6, kullanıcı onayı 0/6. K3 kapandı. Diğer mobil bulgular ve gerçek kullanıcı kararları açık.

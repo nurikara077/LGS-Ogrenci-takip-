@@ -1,5 +1,9 @@
 # 210 · Staging kabul raporu
 
+> [210 · Eksik TYT tekrar testi](gercek-oturum-210.md) · 202e603 · Eksik TYT panel hatası staging’de kapandı. 36 test ve gerçek öğrenci oturumuyla tekrar doğrulandı.
+
+> [210 · Gerçek oturumlar](gercek-oturum-210.md) · 1 Ocak 2027 · Staging tarayıcı kontrolleri 6/6 geçti. Geçici erişimler kapatıldı. Kullanıcı kararı 0/6, yayın onayı yok.
+
 > [K3 tekrar testi](k3-staging-210.md) · 502fdf9 staging · Teknik kontrol 6/6, kullanıcı onayı 0/6. Öğretmen ana panelinden açılış sorunu giderildi. Aşağıdaki bulgular önceki ölçüme aittir.
 
 **1 Ocak 2027 güncellemesi** · [Staging aktarımı ve K1–K6 sonuçları](staging-test-210.md). Aşağıdaki rapor aktarım öncesi durumu kaydeder.

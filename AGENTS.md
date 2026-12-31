@@ -1,5 +1,9 @@
 # Tarhan360 – Codex çalışma talimatı
 
+> [210 · Eksik TYT tekrar testi](docs/gercek-oturum-210.md) · 202e603 · Eksik TYT panel hatası staging’de kapandı. 36 test ve gerçek öğrenci oturumuyla tekrar doğrulandı.
+
+> [210 · Gerçek oturumlar](docs/gercek-oturum-210.md) · 1 Ocak 2027 · Staging tarayıcı kontrolleri 6/6 geçti. Geçici erişimler kapatıldı. Kullanıcı kararı 0/6, yayın onayı yok.
+
 Bu talimat [LGS-Ogrenci-takip-](https://github.com/nurikara077/LGS-Ogrenci-takip-) deposunun tamamı için geçerlidir. Tarhan360, ortaokul ve lise öğrencilerinin akademik gelişimini takip eder. Kullanıcıyla Türkçe, sade ve kısa iletişim kur.
 
 | Ortam | GitHub dalı | Vercel adresi | Veritabanı |
