@@ -47,6 +47,14 @@ export function TeacherSchoolPortalPreview() {
   const [assigning,setAssigning]=useState(false);
   const [assigned,setAssigned]=useState(false);
   const [weeklyStudent,setWeeklyStudent]=useState<string|null>(null);
+  const previousView=React.useRef(view);
+  React.useLayoutEffect(()=>{
+    // Reset dashboard navigation before paint, without overriding list restoration.
+    if(previousView.current==='dashboard' && view!=='dashboard'){
+      window.scrollTo({top:0,left:0,behavior:'instant'});
+    }
+    previousView.current=view;
+  },[view]);
   const listPosition=React.useRef<number|null>(null);
   React.useLayoutEffect(()=>{
     if(view==='students'&&snapshot&&listPosition.current!==null){

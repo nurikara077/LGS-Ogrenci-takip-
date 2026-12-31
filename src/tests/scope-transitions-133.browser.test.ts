@@ -683,6 +683,31 @@ browserTest('175 teacher shortcut restricts homework to verified pupil, clears o
  }finally{await s.close();}
 },30000);
 
+browserTest('K3 teacher dashboard shortcuts open at the top on mobile',async()=>{
+ const s=await setup('TEACHER'),p=s.page;
+ try{
+  await p.setViewportSize({width:320,height:568});
+  // Keep both views scrollable so browser clamping cannot hide a stale offset.
+  await p.addStyleTag({content:'main { min-height: 1800px }'});
+  const menu=p.getByText('Öğretmen menüsü',{exact:true});
+  for(const label of ['Öğrencilerim','Kaynaklarım','Haftalık Plan','Raporlar','Deneme Sonuçları']){
+   await menu.waitFor();
+   const link=p.getByText(label,{exact:true}).first();
+   await link.evaluate(el=>{
+    window.scrollTo(0,400);
+    if(window.scrollY===0)throw Error('Fixture did not scroll');
+    (el.closest('button') as HTMLButtonElement).click();
+   });
+   await menu.waitFor({state:'hidden'});
+   await p.evaluate(()=>new Promise<void>(resolve=>requestAnimationFrame(()=>resolve())));
+   expect(await p.evaluate(()=>window.scrollY),label).toBe(0);
+   await button(p,'Geri').click();
+  }
+  await menu.waitFor();
+  expect(s.writes).toEqual([]);
+ }finally{await s.close();}
+},45000);
+
 browserTest('176 student weekly shortcut preserves filtered list position and rejects stale access',async()=>{
  const s=await setup('TEACHER'),p=s.page;
  try{
