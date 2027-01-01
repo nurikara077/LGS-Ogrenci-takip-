@@ -23,6 +23,7 @@ import {assessmentRpc} from './assessmentRpc.js';
 import type {EducationLevel} from '../../src/utils/educationLevel.js';
 import {getExamSocialSubjectVariant, getExamSubjectKey} from '../../src/utils/examResultSubjects.js';
 import {calculateExamResultMetrics} from '../../src/utils/examResultMetrics.js';
+import {buildExamStudentOptions} from '../../src/utils/examStudentOptions.js';
 import {
   DEFAULT_HBS_SUBJECT_QUESTION_COUNTS,
   detectPdfMetadata,
@@ -896,21 +897,27 @@ async function verifyTeacherStudentAccess(
   throw new ExamResultsRequestError('Bu öğrencinin sonuçlarına erişim yetkiniz yok.', 403);
 }
 
+type DirectoryExamStudent=ExamStudentMatchCandidate & {classId?:string};
 async function activeOrganizationStudents(
   organizationId: string,
-): Promise<ExamStudentMatchCandidate[]> {
+): Promise<DirectoryExamStudent[]> {
   const supabase = getSupabaseServerClient();
-  const {data: profiles, error: profileError} = await supabase
-    .from('students')
-    .select('id,organization_id,user_id,student_number,is_active')
-    .eq('education_level', examLevel())
-    .eq('organization_id', organizationId)
-    .eq('is_active', true);
-  if (profileError || !Array.isArray(profiles)) throw new Error('Exam result student directory lookup failed.');
+  // Do not treat a truncated roster as a unique name/number match.
+  const profiles: unknown[]=[];
+  for(let offset=0;;offset+=500){
+    const {data,error}=await supabase.from('students')
+      .select('id,organization_id,user_id,student_number,is_active,class_id')
+      .eq('education_level',examLevel()).eq('organization_id',organizationId).eq('is_active',true)
+      .order('id',{ascending:true}).range(offset,offset+499);
+    if(error||!Array.isArray(data))throw new Error('Exam result student directory lookup failed.');
+    profiles.push(...data);
+    if(data.length<500)break;
+  }
   const validProfiles = profiles.flatMap((profile): Array<{
     id: string;
     userId: string;
     studentNumber?: string;
+    classId?: string;
   }> => {
     if (!isRecord(profile)
       || profile.organization_id !== organizationId
@@ -921,6 +928,7 @@ async function activeOrganizationStudents(
     return [{
       id: profile.id,
       userId: profile.user_id,
+      ...(typeof profile.class_id==='string'&&profile.class_id.trim()?{classId:profile.class_id}:{}),
       ...(typeof profile.student_number === 'string' && profile.student_number.trim()
         ? {studentNumber: profile.student_number.trim()}
         : {}),
@@ -928,26 +936,21 @@ async function activeOrganizationStudents(
   });
   const userIds = [...new Set(validProfiles.map((profile) => profile.userId))];
   if (!userIds.length) return [];
-  const {data: users, error: userError} = await supabase
-    .from('users')
-    .select('id,organization_id,display_name,is_active')
-    .eq('organization_id', organizationId)
-    .eq('is_active', true)
-    .in('id', userIds);
-  if (userError || !Array.isArray(users)) throw new Error('Exam result student names lookup failed.');
   const names = new Map<string, string>();
-  for (const user of users) {
-    if (isRecord(user) && typeof user.id === 'string'
-      && user.organization_id === organizationId
-      && user.is_active === true
-      && typeof user.display_name === 'string') {
-      names.set(user.id, user.display_name);
+  for(let offset=0;offset<userIds.length;offset+=200){
+    const {data:users,error}=await supabase.from('users')
+      .select('id,organization_id,display_name,is_active').eq('organization_id',organizationId)
+      .eq('is_active',true).in('id',userIds.slice(offset,offset+200));
+    if(error||!Array.isArray(users))throw new Error('Exam result student names lookup failed.');
+    for(const user of users){
+      if(isRecord(user)&&typeof user.id==='string'&&user.organization_id===organizationId
+        &&user.is_active===true&&typeof user.display_name==='string')names.set(user.id,user.display_name);
     }
   }
   return validProfiles.flatMap((profile) => {
     const fullName = names.get(profile.userId);
     if (!fullName) return [];
-    return [{id: profile.id, fullName, ...(profile.studentNumber ? {studentNumber: profile.studentNumber} : {})}];
+    return [{id: profile.id, fullName, ...(profile.studentNumber ? {studentNumber: profile.studentNumber} : {}), ...(profile.classId?{classId:profile.classId}:{})}];
   });
 }
 
@@ -973,8 +976,27 @@ export async function listExamResultCandidates(sessionUserId: string) {
   requireStagingPreview();
   if (!assessmentRequest()) throw new ExamResultsRequestError('Kademe öğrenci listesi bu ortamda kapalı.', 404);
   const actor = await requireSupabaseAdminActor(sessionUserId);
-  return (await activeOrganizationStudents(actor.organizationId)).map(student => ({
-    id: student.id, name: student.fullName,
+  const students=await activeOrganizationStudents(actor.organizationId);
+  const classIds=[...new Set(students.flatMap(student=>student.classId?[student.classId]:[]))];
+  const classById=new Map<string,{name:string;gradeLevel:number}>();
+  for(let offset=0;offset<classIds.length;offset+=200){
+    const level=examLevel();
+    const {data,error}=await getSupabaseServerClient().from('classes')
+      .select('id,organization_id,education_level,name,grade_level,is_active')
+      .eq('organization_id',actor.organizationId).eq('education_level',level).eq('is_active',true).in('id',classIds.slice(offset,offset+200));
+    if(error||!Array.isArray(data))throw new Error('Exam candidate class lookup failed.');
+    for(const row of data){
+      if(!isRecord(row)||typeof row.id!=='string'||!classIds.includes(row.id)||row.organization_id!==actor.organizationId
+        ||row.education_level!==level||row.is_active!==true||typeof row.name!=='string'||!row.name.trim()
+        ||typeof row.grade_level!=='number'||!Number.isInteger(row.grade_level)
+        ||(level==='MIDDLE_SCHOOL'?(row.grade_level<5||row.grade_level>8):(row.grade_level<9||row.grade_level>12)))continue;
+      classById.set(row.id,{name:row.name,gradeLevel:row.grade_level});
+    }
+  }
+  // Only labels are returned. The complete school number is never added to this response.
+  return buildExamStudentOptions(students.map(student=>{
+    const studentClass=student.classId?classById.get(student.classId):undefined;
+    return {id:student.id,name:student.fullName,className:studentClass?.name,gradeLevel:studentClass?.gradeLevel,studentNumber:student.studentNumber};
   }));
 }
 

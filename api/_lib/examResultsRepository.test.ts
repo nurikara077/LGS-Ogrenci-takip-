@@ -3,6 +3,7 @@ import {createHash} from 'node:crypto';
 import {readFile} from 'node:fs/promises';
 import {Workbook} from 'exceljs';
 import {parseOkulistikExcel} from '../../src/utils/okulistikExcelParser.js';
+import {withAssessmentRequest} from './assessmentRequest.js';
 
 const {
   getSupabaseServerClientMock,
@@ -52,6 +53,7 @@ import {
   approveExamResultImportRow,
   createExamResultUpload,
   getStudentExamResultRankings,
+  listExamResultCandidates,
   listExamResultImports,
   listExamResultReviewRows,
   listStudentExamResults,
@@ -2095,4 +2097,61 @@ describe('exam result PDF preview (read-only)', () => {
       pdfSha256: 'a'.repeat(64),
     })).rejects.toMatchObject({statusCode: 400});
   });
+});
+
+
+describe('227 exam candidate context and unambiguous imports',()=>{
+ const actor={id:'admin-user-1',organizationId:'staging-org',role:'ADMIN' as const,isActive:true as const};
+ it('returns only active scoped candidates with verified class labels and masked numbers even after the first page',async()=>{
+  requireSupabaseAdminActorMock.mockResolvedValue(actor);
+  const profiles=Array.from({length:501},(_,index)=>({
+   table:'students',id:'p'+index,organization_id:actor.organizationId,user_id:'u'+index,is_active:true,
+   class_id:index===1?'c-b':index===2?'foreign-class':'c-a',
+   student_number:index===0?'SENTETIK-1001':index===500?'SENTETIK-1002':'SENTETIK-'+(2000+index),
+  }));
+  const names=profiles.map((profile,index)=>({table:'users',id:profile.user_id,organization_id:actor.organizationId,is_active:true,
+   display_name:[0,1,500].includes(index)?'Deneme Adaş':'Sentetik '+index}));
+  const classes=[
+   {table:'classes',id:'c-a',organization_id:actor.organizationId,education_level:'MIDDLE_SCHOOL',name:'8-A',grade_level:8,is_active:true},
+   {table:'classes',id:'c-b',organization_id:actor.organizationId,education_level:'MIDDLE_SCHOOL',name:'8-B',grade_level:8,is_active:true},
+   {table:'classes',id:'foreign-class',organization_id:'other-org',education_level:'MIDDLE_SCHOOL',name:'Yetkisiz Şube',grade_level:8,is_active:true},
+  ];
+  const queries:MockQuery[]=[];
+  const client=mockSupabase([...profiles,...names,...classes,
+   {...profiles[0],id:'other-level',education_level:'HIGH_SCHOOL'},
+   {...profiles[0],id:'other-org',organization_id:'other-org'},
+   {...profiles[0],id:'inactive',is_active:false}],queries);
+  const options=await withAssessmentRequest({actor,level:'MIDDLE_SCHOOL'},()=>listExamResultCandidates(actor.id));
+  const byId=new Map(options.map(x=>[x.id,x]));
+  expect(options).toHaveLength(501);
+  expect(byId.get('p0')).toMatchObject({label:'Deneme Adaş · 8. sınıf · 8-A · Okul no: ••01',ambiguous:false});
+  expect(byId.get('p500')).toMatchObject({label:'Deneme Adaş · 8. sınıf · 8-A · Okul no: ••02',ambiguous:false});
+  expect(byId.get('p1')).toMatchObject({label:'Deneme Adaş · 8. sınıf · 8-B',ambiguous:false});
+  expect(byId.get('p2')?.label).toContain('Sınıf/şube doğrulanamadı');
+  expect(JSON.stringify(options)).not.toContain('SENTETIK-');
+  expect(JSON.stringify(options)).not.toContain('Yetkisiz Şube');
+  expect(queries.filter(q=>q.table==='students').map(q=>q.start)).toEqual([0,500]);
+  expect(queries.filter(q=>q.table==='classes').every(q=>q.filters.some(f=>f[0]==='organization_id'&&f[1]===actor.organizationId)
+   &&q.filters.some(f=>f[0]==='education_level'&&f[1]==='MIDDLE_SCHOOL')&&q.filters.some(f=>f[0]==='is_active'&&f[1]===true))).toBe(true);
+  expect(client.rpc).not.toHaveBeenCalled();
+ });
+ it('keeps a duplicate name and duplicate school number in review instead of saving a student result',async()=>{
+  requireSupabaseAdminActorMock.mockResolvedValue(actor);
+  const {matchExamStudent}=await vi.importActual<typeof import('./examResultsPdf.js')>('./examResultsPdf.js');
+  matchExamStudentMock.mockImplementation(matchExamStudent);
+  const client=mockSupabase([...excelFixtures(),
+   {table:'students',id:'student-2',organization_id:actor.organizationId,user_id:'user-2',student_number:'1001',is_active:true},
+   {table:'users',id:'user-2',organization_id:actor.organizationId,display_name:'Ayşe Yılmaz',is_active:true}]);
+  vi.stubEnv('AUTH_SESSION_SECRET','synthetic-duplicate-preview-secret-for-testing-only');
+  const input={title:'Adaş sentetik sınav',examDate:'2026-11-18',rows:[syntheticExcelRows()[0]]};
+  const preview=await previewExamResultExcel(actor.id,input);
+  expect(preview).toMatchObject({matchedCount:0,pendingCount:1});
+  expect(preview.rows[0]).not.toHaveProperty('matchedStudentId');
+  expect(client.rpc).not.toHaveBeenCalled();
+  client.rpc.mockImplementation(async(_name:string,args:Record<string,unknown>)=>({data:{importId:args.p_import_id,matchedCount:0,pendingCount:1},error:null}));
+  const result=await processExamResultExcel(actor.id,{...input,previewToken:preview.previewToken});
+  expect(result).toMatchObject({matchedCount:0,pendingCount:1});
+  const args=client.rpc.mock.calls[0]?.[1] as Record<string,unknown>;
+  expect(args.p_rows).toEqual([expect.objectContaining({student_id:null,student_number:'1001'})]);
+ });
 });

@@ -1,4 +1,6 @@
 import {AdminYksResultsSection} from './AdminYksResultsSection';
+import {ExamStudentSelectOptions} from './ExamStudentSelectOptions';
+import {buildExamStudentOptions,parseExamStudentOptions,selectableExamStudent,type ExamStudentOption} from '../../utils/examStudentOptions';
 import React, {useEffect, useMemo, useRef, useState} from 'react';
 import {AlertTriangle, Check, FileSpreadsheet, FileText, Loader2, Pencil, Save, ShieldCheck, Upload, X} from 'lucide-react';
 import {useApp} from '../../context/AppContext';
@@ -65,7 +67,7 @@ async function sha256Hex(bytes: ArrayBuffer): Promise<string> {
 
 import {adminSchoolRequest,parseAdminDirectory} from '../../utils/adminSchoolManagement';
 
-type ExamStudent={id:string;name:string};
+type ExamStudent=ExamStudentOption;
 export const AdminExamResultsView: React.FC<{hideYks?:boolean;scopedStudents?:boolean}> = ({hideYks=false,scopedStudents=false}) => {
   if(!hideYks)return <ExamEntry scopedStudents={scopedStudents} hideYks={false}/>;
   return <MiddleSchoolEntry/>;
@@ -85,7 +87,7 @@ function MiddleSchoolEntry(){
           setError('Ortaokul öğrenci listesinin tamamı alınamadı. Eksik listeyle eşleştirme yapılamaz.');
           return;
         }
-        setRoster(data.students.map(({id,name})=>({id,name})).sort((a,b)=>a.name.localeCompare(b.name,'tr')));
+        setRoster(buildExamStudentOptions(data.students));
       }).catch(()=>{if(!c.signal.aborted)setError('Ortaokul öğrenci listesi alınamadı.');});
     return ()=>c.abort();
   },[revision]);
@@ -95,7 +97,7 @@ function MiddleSchoolEntry(){
 }
 
 const ExamEntry:React.FC<{hideYks:boolean;roster?:ExamStudent[];scopedStudents?:boolean}>=({hideYks,roster,scopedStudents=false})=>{
-  const {currentUser, studentProfiles, users} = useApp();
+  const {currentUser, studentProfiles, users, classes = []} = useApp();
   const [title, setTitle] = useState('');
   const [examDate, setExamDate] = useState('');
   const [file, setFile] = useState<File | null>(null);
@@ -132,27 +134,26 @@ const ExamEntry:React.FC<{hideYks:boolean;roster?:ExamStudent[];scopedStudents?:
   const [notice, setNotice] = useState('');
   const [excelDirty, setExcelDirty] = useState(false);
   const [pdfDirty, setPdfDirty] = useState(false);
-  const [stageStudentOptions, setStageStudentOptions] = useState<{id: string; name: string}[]>([]);
+  const [stageStudentOptions, setStageStudentOptions] = useState<ExamStudentOption[]>([]);
 
   const pdfFileKey = (selectedFile: File) =>
     `${selectedFile.name}|${selectedFile.size}|${selectedFile.lastModified}`;
 
-  const students = useMemo(() => scopedStudents ? stageStudentOptions : roster ?? studentProfiles
-    .filter((student) => student.organizationId === currentUser.organizationId)
-    .flatMap((student) => {
-      const user = users.find((candidate) => candidate.id === student.userId
-        && candidate.organizationId === currentUser.organizationId
-        && candidate.isActive);
-      return user ? [{id: student.id, name: user.fullName}] : [];
-    })
-    .sort((left, right) => left.name.localeCompare(right.name, 'tr')), [
-    currentUser.organizationId,
-    roster,
-    studentProfiles,
-    users,
-    scopedStudents,
-    stageStudentOptions,
-  ]);
+  const students = useMemo(() => {
+    if (scopedStudents) return stageStudentOptions;
+    if (roster) return roster;
+    if (!currentUser.organizationId) return [];
+    const classById = new Map(classes.filter(c=>c.organizationId===currentUser.organizationId&&c.isActive!==false).map(c=>[c.id,c]));
+    return buildExamStudentOptions(studentProfiles
+      .filter((student) => student.organizationId === currentUser.organizationId)
+      .flatMap((student) => {
+        const user = users.find((candidate) => candidate.id === student.userId
+          && candidate.organizationId === currentUser.organizationId
+          && candidate.isActive);
+        const studentClass=student.classId?classById.get(student.classId):undefined;
+        return user ? [{id:student.id,name:user.fullName,className:studentClass?.name,gradeLevel:studentClass?.gradeLevel,studentNumber:student.studentNumber}] : [];
+      }));
+  }, [currentUser.organizationId,roster,studentProfiles,users,classes,scopedStudents,stageStudentOptions]);
 
   useEffect(() => {
     if (!scopedStudents) return;
@@ -164,7 +165,7 @@ const ExamEntry:React.FC<{hideYks:boolean;roster?:ExamStudent[];scopedStudents?:
           throw new Error(responseError(payload, 'Kademe öğrenci listesi alınamadı.'));
         }
         if (!controller.signal.aborted) {
-          setStageStudentOptions(payload.data.sort((left, right) => left.name.localeCompare(right.name, 'tr')));
+          setStageStudentOptions(parseExamStudentOptions(payload.data));
         }
       }).catch(reason => {
         if (!controller.signal.aborted) setError(reason instanceof Error ? reason.message : 'Kademe öğrenci listesi alınamadı.');
@@ -958,8 +959,8 @@ const ExamEntry:React.FC<{hideYks:boolean;roster?:ExamStudent[];scopedStudents?:
 
   const approveRow = async (row: ExamResultReviewRow) => {
     const studentId = selectedStudents[row.id];
-    if (!studentId) {
-      setError('Onaylamak için öğrenci eşleştirin.');
+    if (!selectableExamStudent(students, studentId)) {
+      setError('Onaylamak için ayırt edilebilen yetkili bir öğrenci eşleştirin.');
       return;
     }
     setBusy(true);
@@ -1541,8 +1542,8 @@ const ExamEntry:React.FC<{hideYks:boolean;roster?:ExamStudent[];scopedStudents?:
                     <td className="p-2">
                       <select aria-label={`${row.studentNumber} öğrenci eşleştirmesi`} value={row.matchedStudentId || ''}
                         onChange={(e) => {
-                          const studentId = e.target.value || undefined;
-                          const matched = students.find((s) => s.id === studentId);
+                          const matched = selectableExamStudent(students, e.target.value);
+                          const studentId = matched?.id;
                           markExcelRowDirty((rows) => rows.map((r, i) => i !== rowIndex ? r : ({
                             ...r,
                             matchedStudentId: studentId,
@@ -1554,7 +1555,7 @@ const ExamEntry:React.FC<{hideYks:boolean;roster?:ExamStudent[];scopedStudents?:
                         disabled={busy || row.excluded}
                         className="w-48 rounded border border-slate-300 bg-white px-2 py-1">
                         <option value="">Eşleşmedi / İnceleme</option>
-                        {students.map((student) => <option key={student.id} value={student.id}>{student.name}</option>)}
+                        <ExamStudentSelectOptions students={students}/>
                       </select>
                     </td>
                     <td className="p-2">
@@ -1693,8 +1694,8 @@ const ExamEntry:React.FC<{hideYks:boolean;roster?:ExamStudent[];scopedStudents?:
                     <td className="p-2">
                       <select aria-label={`${row.studentLabel} öğrenci eşleştirmesi`} value={row.matchedStudentId || ''}
                         onChange={(e) => {
-                          const studentId = e.target.value || undefined;
-                          const matched = students.find((s) => s.id === studentId);
+                          const matched = selectableExamStudent(students, e.target.value);
+                          const studentId = matched?.id;
                           markPdfRowDirty((rows) => rows.map((r, i) => i !== rowIndex ? r : ({
                             ...r,
                             matchedStudentId: studentId,
@@ -1706,7 +1707,7 @@ const ExamEntry:React.FC<{hideYks:boolean;roster?:ExamStudent[];scopedStudents?:
                         disabled={busy || row.excluded}
                         className="w-48 rounded border border-slate-300 bg-white px-2 py-1">
                         <option value="">Eşleşmedi / İnceleme</option>
-                        {students.map((student) => <option key={student.id} value={student.id}>{student.name}</option>)}
+                        <ExamStudentSelectOptions students={students}/>
                       </select>
                     </td>
                     <td className="p-2">
@@ -1759,7 +1760,7 @@ const ExamEntry:React.FC<{hideYks:boolean;roster?:ExamStudent[];scopedStudents?:
       <section className="space-y-3" aria-labelledby="exam-results-review-heading">
         <header>
           <h2 id="exam-results-review-heading" className="text-lg font-bold text-slate-900">Öğrenci eşleştirme onayı</h2>
-          <p className="mt-1 text-sm text-slate-600">Sistemin eşleştiremediği satırları doğru öğrenci profiline bağlayın.</p>
+          <p className="mt-1 text-sm text-slate-600">Sistemin eşleştiremediği satırları doğru öğrenci profiline bağlayın. Aynı adlar sınıf/şube ve gerektiğinde maskeli okul numarasıyla ayrılır; ayrıştırılamayan adaylar seçilemez.</p>
         </header>
         {loadingReview ? (
           <p role="status" className="text-sm text-slate-500">Onay kuyruğu yükleniyor…</p>
@@ -1778,12 +1779,12 @@ const ExamEntry:React.FC<{hideYks:boolean;roster?:ExamStudent[];scopedStudents?:
             <div className="flex flex-col gap-2 sm:flex-row">
               <label className="flex-1 text-sm font-medium text-slate-700">
                 Eşleştirilecek öğrenci
-                <select value={selectedStudents[row.id] || ''} onChange={(event) => setSelectedStudents((current) => ({...current, [row.id]: event.target.value}))} className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2">
+                <select value={selectableExamStudent(students, selectedStudents[row.id])?.id || ''} onChange={(event) => setSelectedStudents((current) => ({...current, [row.id]: selectableExamStudent(students,event.target.value)?.id || ''}))} className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2">
                   <option value="">Öğrenci seçin</option>
-                  {students.map((student) => <option key={student.id} value={student.id}>{student.name}</option>)}
+                  <ExamStudentSelectOptions students={students}/>
                 </select>
               </label>
-              <button type="button" onClick={() => void approveRow(row)} disabled={busy || !selectedStudents[row.id]} className="inline-flex items-center justify-center gap-2 self-end rounded-lg bg-emerald-700 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">
+              <button type="button" onClick={() => void approveRow(row)} disabled={busy || !selectableExamStudent(students, selectedStudents[row.id])} className="inline-flex items-center justify-center gap-2 self-end rounded-lg bg-emerald-700 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">
                 <Check className="h-4 w-4" /> Onayla ve kaydet
               </button>
             </div>
