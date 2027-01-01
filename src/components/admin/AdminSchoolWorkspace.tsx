@@ -377,21 +377,26 @@ function StudentForm({student,classes,school,busy,queue,saveError,onEdit}:{onEdi
   retry.current=null;setLocalError('');setAttempted(false);
  }
  function generate(){clearFeedback();const raw=crypto.getRandomValues(new Uint8Array(18));if(passwordControl.current)passwordControl.current.value=Array.from(raw,x=>x.toString(16).padStart(2,'0')).join('')+'Aa!7';setShow(true);}
+ const selectedClass = classes.find(c => c.id === classId);
+ const classLabel = selectedClass ? selectedClass.name + (selectedClass.academicYear ? " · " + selectedClass.academicYear : "") : student?.classId === classId ? student?.className : "";
  return <form noValidate onSubmit={e=>{e.preventDefault();submit(e.currentTarget);}} onChange={()=>{onEdit?.();clearFeedback();}} className="rounded-xl border bg-white p-4 space-y-3">
   <h2 className="font-semibold">{student?'Öğrenci bilgileri':'Yeni öğrenci hesabı'}</h2>
   <p className="text-xs text-slate-500">{SCHOOL_LEVEL_LABELS[school]}</p>
   {(localError||(attempted&&saveError))&&<p id="student-save-error" role="alert" className="sticky top-2 z-10 rounded-lg border border-amber-400 bg-amber-50 text-amber-950 p-3 text-sm">{localError||saveError}</p>}
   <label className="text-sm font-medium">Ad soyad<input name="fullName" className={field} disabled={busy||Boolean(edit&&!edit.singleSchool)} maxLength={120} defaultValue={name} onChange={e=>setName(e.target.value)}/></label>
+  {name.length > 20 && <p aria-hidden="true" className="sm:hidden text-sm text-slate-600 [overflow-wrap:anywhere]">{name}</p>}
   <label className="text-sm font-medium">E-posta<input name="email" type="email" className={field} disabled={busy||Boolean(student)} autoComplete="off" maxLength={254} defaultValue={email} onChange={e=>setEmail(e.target.value)}/></label>
   {!student&&<>
    <label className="text-sm font-medium">Geçici şifre<input name="temporaryPassword" className={field} disabled={busy} type={show?'text':'password'} autoComplete="new-password" maxLength={128} ref={passwordControl}/></label>
    <div className="flex gap-2 flex-wrap"><button type="button" className={action} disabled={busy} onClick={generate}>Güçlü şifre üret</button><button type="button" className={action} disabled={busy} onClick={()=>setShow(v=>!v)}>{show?'Gizle':'Göster'}</button></div>
    <p className="text-xs text-slate-500">Geçici şifreyi güvenli şekilde iletin. En az 16 karakter; büyük/küçük harf, sayı ve özel karakter. İlk girişte değiştirilecektir.</p>
   </>}
-  <label className="text-sm font-medium">Sınıf<select name="classId" className={field} disabled={busy||Boolean(edit&&!edit.canMove)} value={classId} onChange={e=>setClassId(e.target.value)}>
+  <label className="text-sm font-medium">Sınıf<span className="mobile-choice"><select name="classId" className={field} disabled={busy||Boolean(edit&&!edit.canMove)} value={classId} onChange={e=>setClassId(e.target.value)}>
    <option value="">Bireysel öğrenci (sınıfsız)</option>{student?.classId&&!classes.some(c=>c.id===student.classId)&&<option value={student.classId}>{student.className}</option>}
    {classes.map(c=><option key={c.id} value={c.id}>{c.name}{c.academicYear?' · '+c.academicYear:''}</option>)}
-  </select></label>
+  </select>
+  <span aria-hidden="true">{classId ? classLabel : 'Bireysel öğrenci (sınıfsız)'}</span>
+  </span></label>
   {edit&&!edit.canMove&&<p className="text-xs text-amber-800">Aktif kurumsal öğretmen-öğrenci ilişkisini kontrol etmeden sınıf değiştirilemez.</p>}
   <label className="text-sm font-medium">Okul numarası<input name="studentNumber" className={field} disabled={busy} maxLength={50} defaultValue={student?.studentNumber??''}/></label>
   <div className="grid sm:grid-cols-2 gap-3">

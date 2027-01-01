@@ -60,6 +60,7 @@ export const Navbar: React.FC<NavbarProps> = ({ activeTab, onBack, onOpenNotific
                 {currentSchool && <span className="tarhan-school-context">{SCHOOL_LEVEL_LABELS[currentSchool]} Öğretmen Portalı</span>}
               </div>
               {canSwitchSchool && scopedPortal ? (
+                <span className="mobile-choice">
                 <select className="tarhan-school-select" aria-label="Okul kademesi"
                   value={currentSchool ?? ''} title={currentSchool ? SCHOOL_NAMES[currentSchool] : 'Okul doğrulanıyor'}
                   disabled={scopedPortal.busy || !currentSchool}
@@ -70,6 +71,8 @@ export const Navbar: React.FC<NavbarProps> = ({ activeTab, onBack, onOpenNotific
                   {!currentSchool && <option value="" disabled>Okul doğrulanıyor…</option>}
                   {scopedPortal.levels.map(level => <option key={level} value={level}>{SCHOOL_NAMES[level]}</option>)}
                 </select>
+                <span aria-hidden="true">{currentSchool ? SCHOOL_NAMES[currentSchool] : 'Okul doğrulanıyor…'}</span>
+                </span>
               ) : currentSchool ? (
                 <p className="tarhan-school-name" title={SCHOOL_NAMES[currentSchool]}>{SCHOOL_NAMES[currentSchool]}</p>
               ) : (

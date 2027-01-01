@@ -517,3 +517,29 @@ body { min-width: 0; overflow-x: hidden; }
   .tarhan-school-context { font-size:10px; }
   .tarhan-school-name { font-size:12px; }
 }
+
+.mobile-choice { display: contents; }
+.mobile-choice > span { display: none; }
+@media (max-width: 639px) {
+  #root :is(a[href], button, [role="button"], input:not([type="hidden"], [type="checkbox"], [type="radio"], .sr-only), select, textarea):not(.sr-only) {
+    min-width: 44px;
+    min-height: 44px;
+  }
+  /* Keep native selection, focus and keyboard behaviour over a wrapping label. */
+  .mobile-choice { display: block; position: relative; margin-top: 4px; }
+  .mobile-choice > select {
+    position: absolute; inset: 0; width: 100%; height: 100%; margin: 0;
+    opacity: 0; cursor: pointer;
+  }
+  .mobile-choice > span {
+    display: flex; align-items: center; min-height: 44px; padding: 8px 10px;
+    border: 1px solid #cbd5e1; border-radius: 8px; background: #f5f8fb;
+    color: var(--tarhan-navy); font-size: 14px; line-height: 1.4;
+    white-space: normal; overflow-wrap: anywhere; pointer-events: none;
+  }
+  .mobile-choice > span::after { content: "▾"; margin-left: auto; padding-left: 8px; }
+  .mobile-choice > select:focus-visible + span { outline: 2px solid #2563eb; }
+  .mobile-choice > select:disabled + span { opacity: .65; }
+  .tarhan-teacher-task-metric-copy { flex: 1; grid-template-columns: minmax(0, 1fr); overflow-wrap: anywhere; }
+  .tarhan-teacher-task-metric-copy small { grid-column: 1; grid-row: auto; }
+}
