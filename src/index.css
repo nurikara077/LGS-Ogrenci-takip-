@@ -545,10 +545,12 @@ body { min-width: 0; overflow-x: hidden; }
 }
 
 /* Keep the school selector and footer stable while the teacher snapshot loads. */
-@media (max-width: 639px) {
+@media (max-width: 1023px) {
   .tarhan-app-shell:has(.tarhan-teacher-dashboard) .tarhan-nav-grid-school .tarhan-brand {
     min-height: 64px;
   }
+}
+@media (max-width: 1199px) {
   .tarhan-main[aria-busy="true"]:has(> .tarhan-teacher-dashboard) {
     min-height: 100svh;
   }

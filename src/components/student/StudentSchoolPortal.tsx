@@ -207,11 +207,7 @@ function StudentProfile({selected,switchLevel}:{selected:SchoolLevel;switchLevel
  useEffect(()=>{
    setWeekly(null);
    if(!activeWeek||!data)return;
-   // A complete snapshot already contains every week. Only truncated histories need a separate query.
-   if(data.tasks.length===data.taskCount){
-     setWeekly({key:weekKey,tasks:data.tasks});
-     return;
-   }
+   if(data.tasks.length===data.taskCount)return;
    const c=new AbortController();
    void loadWeek<StudentPortalTask>(async offset=>{
      const query={weekStart:activeWeek,offset};
@@ -224,7 +220,12 @@ function StudentProfile({selected,switchLevel}:{selected:SchoolLevel;switchLevel
    }).catch(()=>{if(!c.signal.aborted)setWeekly({key:weekKey,tasks:null});});
    return ()=>c.abort();
  },[currentUser.id,selected,weekKey,data,activeWeek]);
- const shown=weekly?.key===weekKey?weekly:null;
+ // Present complete weeks in the first dashboard render. Only paged histories need async state.
+ const shown=useMemo(()=>{
+   if(!activeWeek||!data)return null;
+   if(data.tasks.length===data.taskCount)return {key:weekKey,tasks:data.tasks};
+   return weekly?.key===weekKey?weekly:null;
+ },[activeWeek,data,weekKey,weekly]);
  const plan=useMemo(()=>activeWeek&&shown?.tasks?weeklyPlan<StudentPortalTask>(shown.tasks,activeWeek):null,[activeWeek,shown]);
  // One assignment may span several workdays. Review-only entries are not work.
  const weekSummary=useMemo(()=>{
