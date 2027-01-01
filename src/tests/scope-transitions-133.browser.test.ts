@@ -2289,3 +2289,63 @@ browserTest('225 teacher counters, rows, mixed package and weekly student detail
   expect(s.writes).toEqual([]);expect(s.errors).toEqual([]);
  }finally{await s.close();}
 },60000);
+
+
+browserTest('226 teacher searches authorized books without losing class and subject',async()=>{
+ const s=await setup('TEACHER'),p=s.page;
+ try{
+  await p.setViewportSize({width:390,height:800});
+  const books=[
+   {id:'light',name:'Işık Matematik 8',publisher:'İz Yayınları',startPage:1,endPage:80,assignedStudentIds:['pupil']},
+   {id:'plus',name:'Işık Matematik 8 Plus',publisher:'Örnek Yayınları',startPage:1,endPage:80},
+   {id:'geometry',name:'İleri Geometri',publisher:'Işın Akademi',startPage:1,endPage:60},
+   {id:'unlabelled',name:'Çözüm Matematik',publisher:null,startPage:1,endPage:40}
+  ];
+  let reads=0;
+  await p.route('**/api/data',async route=>{
+   const {action,educationLevel,data}=route.request().postDataJSON();
+   if(action!=='teacher-school-assignment-options')return route.fallback();
+   reads++;
+   const ok=(fields:object)=>route.fulfill({json:{success:true,data:{educationLevel,...fields}}});
+   const prefix=educationLevel===H?'Lise':'Orta',grade=educationLevel===H?11:8;
+   if(!data.target)return ok({targets:['A','B'].map(c=>({recipientType:'CLASS',recipientId:prefix+c,teacherId:'t',subjectId:c==='A'?'math':'science',name:grade+'-'+c,subjectName:c==='A'?'Matematik':'Fen'}))});
+   const allowed=data.target.recipientId==='OrtaA'?books:[{id:prefix+'fen',name:prefix+' Fen',publisher:'Başka',startPage:1,endPage:40}];
+   return ok({recipients:[{id:'pupil',name:'Sentetik Öğrenci'}],books:allowed,tests:[]});
+  });
+  await p.getByText('Ödev Ver',{exact:true}).click();
+  const target=p.getByLabel('Sınıf ve ders',{exact:true}),book=p.getByLabel('Kitap',{exact:true}),search=p.getByRole('searchbox',{name:'Kaynak ara',exact:true});
+  const values=()=>book.locator('option').evaluateAll(options=>options.map(o=>(o as HTMLOptionElement).value));
+  await target.selectOption({label:'8-A · Matematik'});
+  const first=await target.inputValue();await search.waitFor();
+  expect(await values()).toEqual(['','light','plus','geometry','unlabelled']);
+  const before=reads;
+  await search.fill('ISIK');expect(await values()).toEqual(['','light','plus']);
+  await search.fill('ışık örnek');expect(await values()).toEqual(['','plus']);
+  await search.fill('İZ YAYINLARI');expect(await values()).toEqual(['','light']);
+  await search.fill('yetkisiz');expect(await values()).toEqual(['']);
+  await p.getByText('Aramaya uygun kaynak bulunamadı.',{exact:true}).waitFor();
+  await search.press('Enter');expect(s.writes).toEqual([]);
+  await button(p,'Aramayı temizle').click();
+  expect(await search.inputValue()).toBe('');expect(await target.inputValue()).toBe(first);
+  expect(await values()).toEqual(['','light','plus','geometry','unlabelled']);expect(reads).toBe(before);
+  await search.fill('Örnek');await book.selectOption('plus');
+  await expect.poll(()=>book.inputValue()).toBe('plus');await search.waitFor();
+  await search.fill('geometri');expect(await values()).toEqual(['','plus','geometry']);
+  expect(await book.locator('option[value="plus"]').textContent()).toContain('Seçili (arama dışında)');
+  expect(await book.inputValue()).toBe('plus');
+  await button(p,'Aramayı temizle').click();expect(await book.inputValue()).toBe('plus');expect(await target.inputValue()).toBe(first);
+  await target.selectOption({label:'8-B · Fen'});await search.waitFor();
+  expect(await search.inputValue()).toBe('');expect(await book.inputValue()).toBe('');expect(await values()).toEqual(['','Ortafen']);
+  await search.fill('ISIK');expect(await values()).toEqual(['']);
+  await p.getByText('Diğer ödev seçenekleri').click();
+  await button(p,'Ödev paketi').click();
+  await p.getByText('Ödev paketi oluştur',{exact:true}).waitFor();
+  const pkgTarget=p.getByLabel('Öğrenci / sınıf ve ders',{exact:true});
+  await pkgTarget.selectOption({label:'Sınıf: 8-A · Matematik'});await search.waitFor();
+  const packageScope=await pkgTarget.inputValue();
+  await search.fill('ISIK PLUS');expect(await values()).toEqual(['','plus']);
+  await button(p,'Aramayı temizle').click();expect(await pkgTarget.inputValue()).toBe(packageScope);
+  expect(await values()).toEqual(['','light','plus','geometry','unlabelled']);
+  expect(s.writes).toEqual([]);expect(s.errors).toEqual([]);
+ }finally{await s.close();}
+},30000);

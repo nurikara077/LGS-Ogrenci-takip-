@@ -28,7 +28,7 @@ Paket kartları ilgili parçaların durumunu özetler, ayrıca ödev sayılmaz. 
 ## Doğrulama
 
 - 20/20 hedefli Node senaryosu geçti (sekiz filtre, sıralama, arama, karma paket, ret, bugünkü son tarih ve 500 satır sınırı).
-- [Birim testleri](../src/tests/teacher-school-homework-status.test.ts) ve [Chromium senaryosu](../src/tests/scope-transitions-133.browser.test.ts) eklendi. Yerel ortamda proje bağımlılıkları ve Chromium ikilisi bulunmadığından tam uygulama testi başlatılmadı. İlk değişiklik staging üzerinde READY oldu. Sentetik öğrenci raporundaki iki gecikme satırı, eski rapor şemasıyla uyumlu olacak şekilde tamamlandı; son değişikliğin CI ve staging doğrulaması bekleniyor.
+- [Birim testleri](../src/tests/teacher-school-homework-status.test.ts) ve [Chromium senaryosu](../src/tests/scope-transitions-133.browser.test.ts) eklendi. Yerel ortamda proje bağımlılıkları ve Chromium ikilisi bulunmadığından tam uygulama testi başlatılmadı. İlk değişiklik staging üzerinde READY oldu. Sentetik öğrenci raporundaki iki gecikme satırı, eski rapor şemasıyla uyumlu olacak şekilde tamamlandı; son değişiklik staging üzerinde READY oldu. GitHub Actions 53192703802: 218/218 test dosyası, 225 tarayıcı senaryosu, TypeScript ve derleme başarıyla tamamlandı.
 - SQL, uzak veritabanı kayıtları, yedekler ve canlı ortam değiştirilmedi.
 
-Görev CI ve staging doğrulanıncaya kadar açık kalır. Ana görev listesi ve geçmiş operasyon belgeleri bu değişikliğe dahil edilmedi.
+CI ve staging kod doğrulaması tamamlandı. Yukarıda belirtilen eski haftalık ham gecikme hesabı farkı açık sınırlamadır. Ana görev listesi ve geçmiş operasyon belgeleri bu değişikliğe dahil edilmedi.

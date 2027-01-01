@@ -180,7 +180,7 @@ export function TeacherSchoolAssignmentForm({level,student,paused=false,post,onB
      {recipients.map(r=><li key={r.id}>{r.name}</li>)}
     </ul>
    </details>:!student&&subset?<p role="status" className="text-sm text-slate-600">En az bir öğrenci seçin.</p>:null}
-   {needsBook&&!blockedTest&&<label className="block text-sm font-medium">Kitap<AssignmentBookSelect books={options.books} selectedIds={subset?selectedStudents:undefined} required value={resource} onChange={e=>chooseBook(e.target.value)} disabled={busy} className={field}/>{!options.books.length&&<span className="text-xs text-amber-800">Atanmış kitap bulunamadı.</span>}</label>}
+   {needsBook&&!blockedTest&&<div><AssignmentBookSelect key={targetKey} books={options.books} selectedIds={subset?selectedStudents:undefined} required value={resource} onChange={e=>chooseBook(e.target.value)} disabled={busy} className={field}/>{!options.books.length&&<span className="text-xs text-amber-800">Atanmış kitap bulunamadı.</span>}</div>}
    {kind==='PAGE_TARGET'&&book&&<div className="grid grid-cols-2 gap-3">
     <label className="text-sm font-medium">İlk sayfa<input className={field} type="number" required min={book.startPage??1} max={book.endPage??undefined} value={lo} disabled={busy} onChange={e=>setLo(e.target.value)}/></label>
     <label className="text-sm font-medium">Son sayfa<input className={field} type="number" required min={lo||book.startPage||1} max={book.endPage??undefined} value={hi} disabled={busy} onChange={e=>setHi(e.target.value)}/></label>

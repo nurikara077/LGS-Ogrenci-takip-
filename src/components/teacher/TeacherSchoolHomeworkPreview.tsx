@@ -203,9 +203,7 @@ export function TeacherSchoolHomeworkPreview({level,onBusy,priorFor,review,initi
         {prior?<fieldset disabled={busy} className="space-y-3">
           <label className="block text-sm">Çalışma tarihi<input type="date" required max={getLocalToday()} value={startDate}
             onChange={e=>setStartDate(e.target.value)} className="mt-1 block w-full rounded-lg border p-2"/></label>
-          {target&&<label className="block text-sm">Kitap (isteğe bağlı)
-            <AssignmentBookSelect books={books} emptyLabel="Kitapsız çalışma" value={bookId} onChange={e=>{setBookId(e.target.value);setFromPage('');setToPage('');}} className="mt-1 block w-full rounded-lg border p-2"/>
-          </label>}
+          {target&&<AssignmentBookSelect key={target} books={books} label="Kitap (isteğe bağlı)" emptyLabel="Kitapsız çalışma" value={bookId} onChange={e=>{setBookId(e.target.value);setFromPage('');setToPage('');}} className="mt-1 block w-full rounded-lg border p-2"/>}
           {bookError&&<p role="alert">Kitaplar alınamadı. Öğrenciyi tekrar seçin.</p>}
           {selectedBook&&<div className="grid grid-cols-2 gap-3">
             <label>İlk sayfa<input className="block w-full rounded-lg border p-2" type="number" min={selectedBook.startPage??1} max={selectedBook.endPage??undefined} required value={fromPage} onChange={e=>setFromPage(e.target.value)}/></label>
