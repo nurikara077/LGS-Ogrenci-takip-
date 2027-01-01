@@ -3,11 +3,11 @@
 <a id="plan-212"></a>
 ## 1 Ocak 2027 · 212–235 geliştirme planı
 
-[İnceleme ve öncelik gerekçeleri](docs/inceleme-212.md) · 24 açık görev. İlk iş 212. Her maddede önce mevcut davranışı test et. Karşılanan ölçüt için kanıt ekle, yalnız eksik davranışı değiştir. Yeni özellikler öneridir. Bu plan canlı yayın veya uzak veri değişikliği onayı vermez.
+[İnceleme ve öncelik gerekçeleri](docs/inceleme-212.md) · 23 açık görev. Sırada 213. Her maddede önce mevcut davranışı test et. Karşılanan ölçüt için kanıt ekle, yalnız eksik davranışı değiştir. Yeni özellikler öneridir. Bu plan canlı yayın veya uzak veri değişikliği onayı vermez.
 
 ### 212–217 · Önce erişim ve kayıt güvenilirliği
 
-- [ ] **212** · **Oturum bekleme süresini sınırla** — startupSession.ts ve AppContext.tsx içinde yanıt vermeyen oturum isteğini süre sonunda iptal et. Gecikme, çevrimdışı durum ve tekrar denemede tek etkin istek kalsın. Doğrulama öncesinde panel açılmasın.
+- [x] **212** · [Test sonuçları](docs/oturum-212.md) · **Oturum bekleme süresini sınırla** — startupSession.ts ve AppContext.tsx içinde yanıt vermeyen oturum isteğini süre sonunda iptal et. Gecikme, çevrimdışı durum ve tekrar denemede tek etkin istek kalsın. Doğrulama öncesinde panel açılmasın.
 - [ ] **213** · **Alt ekran yükleme hatasından dönüş** — App.tsx içinde geç yüklenen bir ekranın dosyasını testte engelle. Kullanıcı anlaşılır hata görsün, menüye dönebilsin ve bağlantı yeniden kurulduğunda ekranı açabilsin. Otomatik yenileme döngüsü oluşmasın.
 - [ ] **214** · **Öğrenci tesliminde kayıp yanıt** — Sunucu kaydı tamamladıktan sonra yanıtın kaybolmasını sentetik veriyle canlandır. Tekrar denemede çalışma, soru sayısı ve teslim bir kez işlensin. Sonuç doğrulanana kadar başarı gösterilmesin.
 - [ ] **215** · **Öğretmen toplu ödevinde tekrar deneme** — Tek öğrenci, sınıf ve paket atamasında çift tıklamayı ve kesilen yanıtı sına. Hedef başına beklenen kayıt sayısını doğrula. Başarılı atamalar yinelenmeden eksik hedefler görülebilsin.

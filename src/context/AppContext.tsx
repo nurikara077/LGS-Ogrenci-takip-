@@ -1,4 +1,4 @@
-import {restoreSessionResponse} from '../utils/startupSession';
+import {takeSessionCheck} from '../utils/startupSession';
 import {priorWorkNote, schoolToday, teacherCompletionChange} from '../utils/teacherCompletion';
 import {isHomeworkCompleted} from '../utils/homeworkSchedule';
 import {legacyQuestionMetrics} from '../utils/testHomeworkMetrics';
@@ -144,6 +144,7 @@ import {
 interface AppContextType {
   isAuthenticated: boolean;
   isRestoringSession: boolean;
+  retrySession: (() => void) | null;
   isLoggingOut: boolean;
   educationPortal: ReturnType<typeof useEducationLevelPortal>;
   legacyPortalOpen: boolean;
@@ -1283,6 +1284,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [studentSchoolPortalPreview, setStudentSchoolPortalPreview] = useState(false);
   const isolatedSchoolPortal = teacherSchoolPortalPreview || studentSchoolPortalPreview;
   const [loginNotice, setLoginNotice] = useState<string | null>(null);
+  const [restoreFailed, setRestoreFailed] = useState(false);
+  const [restoreAttempt, setRestoreAttempt] = useState(0);
   const [isRestoringSession, setIsRestoringSession] = useState(true);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
   const [verifiedUser, setVerifiedUser] = useState<User>();
@@ -1857,14 +1860,19 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
   useEffect(() => {
     let disposed = false;
+    let active: ReturnType<typeof takeSessionCheck> | undefined;
     const restore = async () => {
+      active?.cancel();
+      const check = active = takeSessionCheck();
+      setRestoreFailed(false);
       setIsRestoringSession(true);
       const generation = sessionGeneration.current.next();
       const hadStoredSession = localStorage.getItem(`${STORAGE_KEY}_isAuthenticated`) === 'true'
         && !!localStorage.getItem(`${STORAGE_KEY}_currentUserId`);
       try {
-        const response = await restoreSessionResponse();
+        const response = await check.response;
         const payload = await readApiPayload(response);
+        if (check.signal.aborted) throw new Error('Oturum denetimi iptal edildi.');
         if (disposed || !sessionGeneration.current.current(generation)) return;
         if (response.ok && payload.success && payload.user && payload.user.isActive !== false) {
           acceptSession(payload.user, payload.examResultsEnabled, payload.teacherSchoolPortalPreview, payload.adminSchoolPortalPreview, payload.studentSchoolPortalPreview);
@@ -1877,16 +1885,20 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         }
         else throw new Error('Oturum do\u011frulanamad\u0131.');
       } catch {
-        if (!disposed && sessionGeneration.current.current(generation)) resetSessionView();
-        if (!disposed && sessionGeneration.current.current(generation)) setDataStoreError('Oturum do?rulanamad?. L\u00fctfen tekrar giri\u015f yap\u0131n.');
+        if (!disposed && sessionGeneration.current.current(generation)) {
+          resetSessionView();
+          setRestoreFailed(true);
+        }
       } finally {
+        check.finish();
+        if (active === check) active = undefined;
         if (!disposed && sessionGeneration.current.current(generation)) setIsRestoringSession(false);
       }
     };
     void restore();
     const unsubscribe = listenSessionChanges(window, () => { void restore(); });
-    return () => { disposed = true; sessionGeneration.current.next(); unsubscribe(); };
-  }, []);
+    return () => { disposed = true; active?.cancel(); sessionGeneration.current.next(); unsubscribe(); };
+  }, [restoreAttempt]);
 
   // Reactive Data Flow Listener (Requirement 8 - TEST 13)
   useEffect(() => {
@@ -5789,6 +5801,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       value={{
         isAuthenticated,
         isRestoringSession,
+        retrySession: restoreFailed ? () => setRestoreAttempt(n => n + 1) : null,
         isLoggingOut,
         educationPortal,
         legacyPortalOpen,

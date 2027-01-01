@@ -90,3 +90,17 @@ describe('student dashboard application routing', () => {
     expect(dashboardStyles).toContain('.arena-student-menu-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));');
   });
 });
+
+it.each(['STUDENT', 'TEACHER', 'INSTITUTE_ADMIN'])('keeps the %s panel closed until verification', async role => {
+  state.value = {
+    currentUser: {id: 'pending', role}, isAuthenticated: false, isRestoringSession: true,
+    hasSessionPreview: true, educationPortal: {status: {kind: 'idle'}}, legacyPortalOpen: true,
+  };
+  const pending = await new Response((await prerender(<App />)).prelude).text();
+  expect(pending).toContain('role="status"');
+  expect(pending).not.toContain('tarhan-panel');
+  state.value = {...state.value, isRestoringSession: false, retrySession: () => {}};
+  const failed = await new Response((await prerender(<App />)).prelude).text();
+  expect(failed).toContain('Tekrar dene');
+  expect(failed).not.toContain('tarhan-panel');
+});

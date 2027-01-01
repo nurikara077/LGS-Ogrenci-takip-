@@ -87,8 +87,7 @@ function getPortalLabel(role: string): string {
 }
 
 function MainAppContent() {
-  const { currentUser, isAuthenticated, isRestoringSession, hasSessionPreview, syncStatus, classResourceAssignmentsStatus, teacherSchoolPortalPreview, adminSchoolPortalPreview, studentSchoolPortalPreview, educationPortal, legacyPortalOpen } = useApp();
-  const isolatedSchoolPortal=teacherSchoolPortalPreview||studentSchoolPortalPreview;
+  const { currentUser, isAuthenticated, isRestoringSession, retrySession, hasSessionPreview, syncStatus, classResourceAssignmentsStatus, teacherSchoolPortalPreview, adminSchoolPortalPreview, studentSchoolPortalPreview, educationPortal, legacyPortalOpen } = useApp();
   const {status, select, selecting, selectionError, retry} = educationPortal;
   const levels = status.kind === 'ready' ? status.selection.levels : [];
   const portalLabel = getPortalLabel(currentUser.role);
@@ -207,7 +206,7 @@ function MainAppContent() {
     return () => window.cancelAnimationFrame(frame);
   }, [isAuthenticated, isRestoringSession, legacyPortalOpen, activeTab, selectedStudentId, selectedClassId, managingEducationAccess, currentUser.role]);
 
-  if (isRestoringSession && (!hasSessionPreview || isolatedSchoolPortal || adminSchoolPortalPreview || currentUser.role === 'TEACHER' || currentUser.role === 'STUDENT')) {
+  if (isRestoringSession) {
     return <div className="tarhan-app-shell min-h-screen flex flex-col items-center justify-center gap-4" role="status">
       <img src="/images/tarhan-logo-384.webp" alt="Özel Tarhan Koleji" className="h-24 w-24 object-contain" />
       <h1 className="text-xl font-bold text-slate-900">Başakşehir Tarhan Koleji</h1>
@@ -216,7 +215,14 @@ function MainAppContent() {
   }
 
   // If user is not authenticated, display LoginView
-  if (!isAuthenticated && !(isRestoringSession && hasSessionPreview)) {
+  if (retrySession) {
+    return <main className="tarhan-app-shell min-h-screen flex flex-col items-center justify-center gap-4 p-6 text-center">
+      <h1 className="text-xl font-bold text-slate-900">Oturum doğrulanamadı</h1>
+      <p role="alert">Bağlantınızı kontrol edip tekrar deneyin.</p>
+      <button type="button" onClick={retrySession} className="rounded-xl bg-blue-800 px-6 py-3 font-semibold text-white">Tekrar dene</button>
+    </main>;
+  }
+  if (!isAuthenticated) {
     return (
       <div className="tarhan-app-shell min-h-screen flex flex-col font-sans antialiased selection:bg-blue-100 selection:text-blue-900">
         <LoginView />
@@ -353,10 +359,6 @@ function MainAppContent() {
 
   return (
     <div className={`tarhan-app-shell tarhan-panel min-h-screen flex flex-col font-sans antialiased selection:bg-blue-100 selection:text-blue-900${isResourceTab ? ' tarhan-resource-shell' : ''}${isTeacherDashboard ? ' tarhan-dashboard-shell' : ''}`} inert={isRestoringSession} aria-busy={isRestoringSession}>
-      {isRestoringSession && <div role="status" className="fixed bottom-5 right-5 z-[100] flex items-center gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-lg">
-        <img src="/images/tarhan-logo-384.webp" alt="Özel Tarhan Koleji" className="h-9 w-9 object-contain" />
-        <span className="text-sm font-semibold text-slate-700">Sayfa yenileniyor...</span>
-      </div>}
       {/* Top Navigation */}
       <Navbar
         activeTab={activeTab}

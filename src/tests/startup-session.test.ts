@@ -1,8 +1,14 @@
 import {afterEach, expect, it, vi} from 'vitest';
 import {SESSION_CHANGE_KEY} from '../utils/sessionScope';
-import {cancelStartupSession, restoreSessionResponse, startSessionCheck} from '../utils/startupSession';
+import {cancelStartupSession, takeSessionCheck, SESSION_TIMEOUT_MS, startSessionCheck} from '../utils/startupSession';
+
+async function restoreSessionResponse() {
+  const check = takeSessionCheck();
+  try { return await check.response; } finally { check.finish(); }
+}
 
 afterEach(() => {
+  vi.useRealTimers();
   cancelStartupSession();
   vi.unstubAllGlobals();
 });
@@ -48,4 +54,36 @@ it('keeps unrelated storage writes and passes network errors to the provider', a
   await expect(restoreSessionResponse()).rejects.toThrow('offline');
   expect(fetch).toHaveBeenCalledTimes(1);
   expect((await restoreSessionResponse()).ok).toBe(true);
+});
+
+it('counts time before the provider mounts and cancels a stalled restore', async () => {
+  vi.useFakeTimers();
+  const {target, fetch} = setup();
+  fetch.mockImplementationOnce((_, options) => new Promise((_, reject) => {
+    options.signal!.addEventListener('abort', () => reject(new Error('aborted')));
+  }));
+  startSessionCheck(target);
+  vi.advanceTimersByTime(4000);
+  const first = takeSessionCheck();
+  vi.advanceTimersByTime(SESSION_TIMEOUT_MS - 4001);
+  expect(first.signal.aborted).toBe(false);
+  vi.advanceTimersByTime(1);
+  await expect(first.response).rejects.toThrow('aborted');
+  expect(first.signal.aborted).toBe(true);
+  expect((await restoreSessionResponse()).ok).toBe(true);
+  expect(fetch).toHaveBeenCalledTimes(2);
+  expect(vi.getTimerCount()).toBe(0);
+});
+
+it('keeps the deadline after headers and clears it on replacement', async () => {
+  vi.useFakeTimers();
+  setup();
+  const first = takeSessionCheck();
+  await first.response;
+  vi.advanceTimersByTime(SESSION_TIMEOUT_MS);
+  expect(first.signal.aborted).toBe(true);
+  const second = takeSessionCheck();
+  second.cancel();
+  expect(second.signal.aborted).toBe(true);
+  expect(vi.getTimerCount()).toBe(0);
 });

@@ -1,6 +1,8 @@
 # Tarhan360 – Bilinen sorunlar ve doğrulama bekleyen konular
 
-> 1 Ocak 2027 · [212–235 görev planı](TASKS.md#plan-212) ve [genel inceleme](docs/inceleme-212.md) eklendi. 24 görev açık. İlk iş 212 oturum bekleme süresi. 151 ve 210 açık maddeleri ayrı izleniyor. 211 yayın onayı yok.
+> 1 Ocak 2027 · [212 · Oturum doğrulama](docs/oturum-212.md) tamamlandı. 12 saniye sınırı, manuel tekrar ve doğrulama öncesi panel koruması. Yerelde 34/34 test ve 4/4 Chrome senaryosu geçti. Sırada 213.
+
+> 1 Ocak 2027 · [212–235 görev planı](TASKS.md#plan-212) ve [genel inceleme](docs/inceleme-212.md) eklendi. Plan başlangıcında 24 görev açıldı. 151 ve 210 açık maddeleri ayrı izleniyor. 211 yayın onayı yok.
 
 > [151 · Yerel yedek kontrolü](docs/harici-151.md) · 1 Ocak 2027 · ZIP özeti ve 347/347 dosya eşleşti. Anahtarla doğrulama geçti. Tek fiziksel disk görüldü. Harici doğrulama açık. 210 fiziksel cihaz testi kullanıcı kararıyla ertelendi. 211 için yayın onayı yok.
 
