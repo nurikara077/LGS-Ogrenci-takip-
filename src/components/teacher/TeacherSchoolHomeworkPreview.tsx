@@ -14,11 +14,13 @@ import {parseApprovalInput,parseCreateHomeworkInput,parseHomeworkMutation,type A
 
 import {TeacherSchoolHomeworkManagement} from './TeacherSchoolHomeworkManagement';
 import {TeacherSchoolAssignmentForm} from './TeacherSchoolAssignmentForm';
+import {schoolToday} from '../../utils/teacherCompletion';
+import {countHomeworkRows,homeworkListScope,homeworkStatusLabel,type HomeworkFilter} from '../../utils/teacherSchoolHomeworkStatus';
 
 const TYPES:Record<string,string>={FREE_TASK:'Serbest ödev',QUESTION_TARGET:'Soru hedefi',DURATION_TARGET:'Süre hedefi',PAGE_TARGET:'Sayfa hedefi',PERCENT_TARGET:'Yüzde hedefi',TOPIC_TARGET:'Konu hedefi',TEST_TARGET:'Test ödevi'};
 const choiceKey=(t:HomeworkTarget)=>JSON.stringify([t.studentId,t.teacherId,t.subjectId]);
-type Filter='ALL'|'ACTIVE'|'OVERDUE'|'PENDING'|'VERIFIED';
-const filters:{id:Filter;label:string}[]=[{id:'ALL',label:'Tümü'},{id:'ACTIVE',label:'Aktif'},{id:'OVERDUE',label:'Geciken'},{id:'PENDING',label:'Kontrol bekleyen'},{id:'VERIFIED',label:'Onaylanan'}];
+type Filter=HomeworkFilter;
+const filters:{id:Filter;label:string}[]=[{id:'ALL',label:'Tümü'},{id:'WAITING',label:'Teslim bekleyen'},{id:'ACTIVE',label:'Aktif'},{id:'OVERDUE',label:'Geciken'},{id:'DELIVERED',label:'Teslim edilen'},{id:'PENDING',label:'Kontrol bekleyen'},{id:'VERIFIED',label:'Onaylanan'},{id:'REJECTED',label:'Reddedilen'}];
 
 export async function createSchoolHomework(level:SchoolLevel,input:CreateHomeworkInput,signal:AbortSignal){
   const payload=parseCreateHomeworkInput(input);
@@ -149,28 +151,12 @@ export function TeacherSchoolHomeworkPreview({level,onBusy,priorFor,review,initi
       retry.current=null;setTitle('');setAmount('');setFormOpen(false);setAdvancedOpen(!prior);setFilter('ALL');setPrior(false);setTarget('');resetBook();setSearch('');
     });
   };
-  const today=getLocalToday();
-  const searchValue=search.trim().toLocaleLowerCase('tr-TR');
-  const rows=(snapshot?.tasks??[]).filter(t=>{
-    if(!`${t.studentName} ${t.subjectName} ${t.title??''} ${t.resourceName??''}`.toLocaleLowerCase('tr-TR').includes(searchValue))return false;
-    if(filter==='ACTIVE')return !t.isCompleted&&t.verificationStatus!=='VERIFIED'&&t.dueDate>=today;
-    if(filter==='OVERDUE')return !t.isCompleted&&t.verificationStatus!=='VERIFIED'&&t.dueDate<today;
-    if(filter==='PENDING')return t.isCompleted&&t.verificationStatus==='PENDING';
-    if(filter==='VERIFIED')return t.verificationStatus==='VERIFIED';
-    return true;
-  });
+  const today=schoolToday();
+  const {rows,counts,packageRows,ids,allById}=homeworkListScope(snapshot,search,filter,today);
   const batches=new Map<string,HomeworkSnapshot['tasks'][number]>();
   for(const row of snapshot?.tasks??[]){
     if(row.batchId&&!batches.has(row.batchId))batches.set(row.batchId,row);
   }
-  const packageRows=(snapshot?.packages??[]).filter(p=>{
-    if(!`${p.title} ${p.studentName}`.toLocaleLowerCase('tr-TR').includes(searchValue))return false;
-    if(filter==='ACTIVE')return !p.completed&&p.dueDate>=today;
-    if(filter==='OVERDUE')return !p.completed&&p.dueDate<today;
-    if(filter==='PENDING')return p.completed&&!p.verified;
-    if(filter==='VERIFIED')return p.verified;
-    return true;
-  });
   if(individual.recovery)return individual.recovery;
   return <section ref={list} className="space-y-4" aria-label="Ödevlerim" aria-busy={busy||(!snapshot&&!failed)}>
     <div className="flex flex-wrap items-center justify-between gap-3">
@@ -191,17 +177,21 @@ export function TeacherSchoolHomeworkPreview({level,onBusy,priorFor,review,initi
       onBusy={advancedBusy} onClose={()=>setManagementId(null)} onSaved={(count,operation)=>{setManagementId(null);setNotice({error:false,text:`${count} ödev kaydı ${operation==='DELETE'?'silindi':'güncellendi'}.`});refresh();}}/>}
     {failed?<p role="alert" className="rounded-xl border border-amber-200 bg-white p-5">Kademe ödevleri doğrulanamadı. Yenileyin; önceki kayıtlar gösterilmiyor.</p>:!snapshot?
       <p role="status" className="rounded-xl border border-slate-200 bg-white p-5">Ödevler doğrulanıyor…</p>:<>
-      {!advancedOpen&&!packageOpen&&!formOpen&&<section className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+      {!advancedOpen&&!packageOpen&&!formOpen&&<><section className="grid grid-cols-2 gap-3 sm:grid-cols-4" aria-label="Ödev durum sayaçları">
         {[
-          {label:'Tüm ödevler',value:snapshot.taskCount,Icon:BookOpen,id:'ALL' as const},
-          {label:'Aktif ödevler',value:snapshot.activeCount,Icon:ClipboardList,id:'ACTIVE' as const},
-          {label:'Kontrol bekleyen',value:snapshot.pendingCount,Icon:Clock3,id:'PENDING' as const},
-          {label:'Geciken ödevler',value:snapshot.overdueCount,Icon:CircleAlert,id:'OVERDUE' as const},
+          {label:'Tüm ödevler',value:counts.ALL,Icon:BookOpen,id:'ALL' as const},
+          {label:'Teslim bekleyen',value:counts.WAITING,Icon:ClipboardList,id:'WAITING' as const},
+          {label:'Aktif ödevler',value:counts.ACTIVE,Icon:ClipboardList,id:'ACTIVE' as const},
+          {label:'Geciken ödevler',value:counts.OVERDUE,Icon:CircleAlert,id:'OVERDUE' as const},
+          {label:'Teslim edilen',value:counts.DELIVERED,Icon:CheckCircle2,id:'DELIVERED' as const},
+          {label:'Kontrol bekleyen',value:counts.PENDING,Icon:Clock3,id:'PENDING' as const},
+          {label:'Onaylanan',value:counts.VERIFIED,Icon:CheckCircle2,id:'VERIFIED' as const},
+          {label:'Reddedilen',value:counts.REJECTED,Icon:CircleAlert,id:'REJECTED' as const},
         ].map(({label,value,Icon,id})=><button type="button" key={id} onClick={()=>setFilter(id)} aria-pressed={filter===id}
           className={`rounded-xl border bg-white p-4 text-left ${filter===id?'border-blue-700 ring-1 ring-blue-700':'border-slate-200'}`}>
           <Icon className="mb-2 h-5 w-5 text-slate-600"/><span className="block text-xs text-slate-600">{label}</span><strong className="text-2xl text-slate-900">{value}</strong>
         </button>)}
-      </section>}
+      </section><p className="text-xs text-slate-600">Sayaçlar öğrencinin her ödev satırını bir kez sayar; paket parçaları ayrıca paket olarak toplanmaz. Teslim edilen = kontrol bekleyen + onaylanan. Teslim bekleyen = aktif + geciken; reddedilenler bu grubun içindedir. Öğrenci detayındaki haftalık sayılar farklı tarih aralığını kapsar.</p></>}
       {formOpen&&<form onSubmit={e=>{e.preventDefault();submit();}} className="rounded-xl border border-slate-200 bg-white p-5 space-y-3">
         <h3 className="font-bold text-slate-900">{prior?'Geçmiş çalışmayı onayla':'Bireysel ödev ver'}</h3>
         <p className="text-xs text-slate-600">{prior?'Kitap ve sayfa aralığı seçin veya çalışmayı açıklayın. Öğrenciye yeni ödev bildirimi gitmez.':'Kitap gerektirmeyen bireysel ödevler için kullanın.'}</p>
@@ -250,13 +240,14 @@ export function TeacherSchoolHomeworkPreview({level,onBusy,priorFor,review,initi
           {filters.map(f=><button type="button" key={f.id} onClick={()=>setFilter(f.id)} aria-pressed={f.id===filter} className={`rounded-lg px-3 py-2 text-xs font-semibold ${f.id===filter?'bg-slate-900 text-white':'bg-slate-100 text-slate-700'}`}>{f.label}</button>)}
           <input type="search" aria-label="Ödev ara" value={search} onChange={e=>setSearch(e.target.value)} placeholder="Öğrenci veya ödev ara" className="w-full sm:ml-auto sm:w-auto rounded-lg border border-slate-300 px-3 py-2 text-sm"/>
         </div>
+        <p aria-live="polite" className="mt-2 text-sm text-slate-600">Gösterilen ödev satırı: {rows.length}</p>
         {!!snapshot.packages?.length&&<section className="mt-4 space-y-3" aria-label="Ödev paketleri"><div className="flex items-center justify-between gap-2"><h3 className="font-semibold">Ödev paketleri</h3><span className="text-xs text-slate-600">{packageRows.length} / {snapshot.packageCount} öğrenci paketi</span></div>
         {(snapshot.packageCount??0)>(snapshot.packages?.length??0)&&<p className="text-xs text-amber-800">En yeni 200 paket gösteriliyor.</p>}
         {!packageRows.length&&<p className="text-sm text-slate-500">Bu filtrede paket yok.</p>}
-        {packageRows.map(p=><article key={p.id+':'+p.studentId} className="rounded-xl border border-blue-100 bg-blue-50/50 p-3 space-y-2">
+        {packageRows.map(p=>{const known=p.parts.flatMap(part=>{const task=allById.get(part.taskId);return task?[task]:[];});const partCounts=countHomeworkRows(known,today);return <article key={p.id+':'+p.studentId} className="rounded-xl border border-blue-100 bg-blue-50/50 p-3 space-y-2">
           <div className="flex flex-wrap items-start justify-between gap-2"><div><h4 className="font-semibold">{p.title}</h4><p className="text-xs text-slate-600">{p.studentName} · {p.parts.length} parça · Son tarih: {p.dueDate}</p></div><span className="font-semibold text-blue-900">%{p.percent}</span></div>
           <progress max={100} value={p.percent} className="w-full h-2 accent-blue-800" aria-label="Ödev paketi ilerlemesi"/>
-          <div className="flex flex-wrap gap-2 items-center justify-between"><span className="text-xs text-slate-700">{p.verified?'Tamamı onaylandı':p.completed?'Tüm parçalar teslim edildi':'Devam ediyor'} · {p.parts.filter(x=>x.completed).length}/{p.parts.length} teslim</span>
+          <div className="flex flex-wrap gap-2 items-center justify-between"><span className="text-xs text-slate-700">{known.length===p.parts.length?<>{partCounts.DELIVERED}/{p.parts.length} geçerli teslim · {partCounts.VERIFIED} onaylı · {partCounts.PENDING} kontrol bekleyen · {partCounts.WAITING} teslim bekleyen</>:<>{known.length}/{p.parts.length} parça bu satır kapsamında; diğerlerinin ayrıntılı durumu doğrulanamadı.</>} · {p.parts.filter(part=>ids.has(part.taskId)).length} parça bu filtrede</span>
           {p.canApprove&&<button type="button" disabled={busy} className="rounded-lg bg-blue-900 px-3 py-2 text-sm font-semibold text-white" onClick={()=>{setManagementId(null);void mutate(async signal=>{const input=parsePackageApproval({packageId:p.id,studentId:p.studentId});return parsePackageApprovalResult(await post('teacher-school-package-approve',level,input,signal),level,input);},'Paketin tüm parçaları onaylandı.');}}>Paketi onayla</button>}</div>
           {snapshot.packages?.some(x=>x.id===p.id&&(x.completed||x.parts.some(part=>part.completed||part.percent>0)))?
             <p className="text-xs text-amber-900">Çalışma başladığı için paket düzenleme ve silme kilitli.</p>:
@@ -291,10 +282,10 @@ export function TeacherSchoolHomeworkPreview({level,onBusy,priorFor,review,initi
               <button key={operation} type="button" disabled={busy} className="rounded border bg-white px-3 py-2 text-xs font-semibold" onClick={()=>{setManagementId(null);setEdit({row:p.id+':'+p.studentId,operation,oldTitle:p.title,oldStart:p.taskDate,oldDue:p.dueDate,title:p.title,taskDate:p.taskDate,dueDate:p.dueDate});}}>
                 {operation==='TARGETS'?'Hedefleri düzenle':operation==='EDIT'?'Paketi düzenle':'Paketi sil'}
               </button>)}</div>}
-          <details className="text-sm"><summary className="cursor-pointer font-medium">Parça ilerlemeleri ve ayrıntıları</summary><ul className="mt-2 divide-y divide-blue-100">{p.parts.map(part=><li key={part.taskId} className="py-2 flex flex-wrap items-center justify-between gap-2"><span>{part.position}. {part.label}</span><div className="flex items-center gap-2"><span className="text-xs">%{part.percent} {part.verified?'· Onaylandı':part.completed?'· Teslim':''}</span><button type="button" className="rounded border bg-white px-2 py-1 text-xs" disabled={busy} onClick={()=>{setAdvancedOpen(false);setFormOpen(false);setPackageOpen(false);setManagementId(part.taskId);}}>Ayrıntı</button></div></li>)}</ul></details>
-        </article>)}
-        <p className="text-xs text-slate-500">Paket yüzdesi parça ilerlemelerinin eşit ağırlıklı ortalamasıdır. Aşağıdaki ödev listesi paket parçalarını da içerir.</p></section>}
-        {snapshot.taskCount>snapshot.tasks.length&&<p className="mt-3 text-sm text-amber-800">En yeni {snapshot.tasks.length} ödev gösteriliyor; filtre bu kayıtları kapsar.</p>}
+          <details className="text-sm"><summary className="cursor-pointer font-medium">Parça ilerlemeleri ve ayrıntıları</summary><ul className="mt-2 divide-y divide-blue-100">{p.parts.map(part=><li key={part.taskId} className="py-2 flex flex-wrap items-center justify-between gap-2"><span>{part.position}. {part.label}</span><div className="flex items-center gap-2"><span className="text-xs">%{part.percent} · {allById.has(part.taskId)?homeworkStatusLabel(allById.get(part.taskId)!,today):'Ayrıntılı durum bu satır kapsamı dışında'}</span><button type="button" className="rounded border bg-white px-2 py-1 text-xs" disabled={busy} onClick={()=>{setAdvancedOpen(false);setFormOpen(false);setPackageOpen(false);setManagementId(part.taskId);}}>Ayrıntı</button></div></li>)}</ul></details>
+        </article>})}
+        <p className="text-xs text-slate-500">Paket kartı tüm parçaları özetler. Sayaçlara yalnızca aşağıdaki ödev satırları dahil edilir; paket ayrıca sayılmaz. Paket yüzdesi parça ilerlemelerinin eşit ağırlıklı ortalamasıdır.</p></section>}
+        {snapshot.taskCount>snapshot.tasks.length&&<p className="mt-3 text-sm text-amber-800">{snapshot.taskCount} yetkili ödevden en yeni {snapshot.tasks.length} satır alınabildi. Sayaçlar ve filtreler yalnız bu satırları kapsar.</p>}
         <ul className="mt-3 divide-y divide-slate-100">
           {rows.map(t=><li key={t.id} className="py-4 flex flex-wrap items-center justify-between gap-3">
             <div className="min-w-0">
@@ -303,7 +294,7 @@ export function TeacherSchoolHomeworkPreview({level,onBusy,priorFor,review,initi
               <p className="text-xs text-slate-500">Son tarih: {t.dueDate}{t.targetQuestions? ` · ${t.targetQuestions} soru`:''}{t.targetMinutes? ` · ${t.targetMinutes} dk`:''}{t.startPage!==null&&t.endPage!==null?` · s. ${t.startPage}–${t.endPage}`:''}</p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
-              <span className="text-xs text-slate-600">{t.verificationStatus==='VERIFIED'?'Onaylandı':t.isCompleted?'Kontrol bekliyor':t.dueDate<today?'Gecikti':'Aktif'}</span>
+              <span className="text-xs text-slate-600">{homeworkStatusLabel(t,today)}</span>
               <button type="button" disabled={busy} data-review={'task-'+t.id} onClick={e=>{setAdvancedOpen(false);setFormOpen(false);setPackageOpen(false);inspect(t.id,e.currentTarget);}}
                 className="rounded-lg border border-slate-300 px-3 py-2 text-xs font-semibold">Kontrol / yönet</button>
               {t.canApprove&&<button type="button" disabled={busy} onClick={()=>{setManagementId(null);void mutate(signal=>approveSchoolHomework(level,{taskId:t.id,expected:t.verificationStatus,approved:t.verificationStatus!=='VERIFIED'},signal),t.verificationStatus==='VERIFIED'?'Onay geri alındı.':'Ödev onaylandı.');}}

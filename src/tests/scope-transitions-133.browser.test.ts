@@ -2235,3 +2235,57 @@ browserTest('224 teacher returns to the filtered submission in place and clears 
   await absent(panel);await absent(row);expect(s.writes).toEqual([]);expect(s.errors).toEqual([]);
  }finally{await s.close();}
 },45000);
+
+browserTest('225 teacher counters, rows, mixed package and weekly student detail reconcile',async()=>{
+ const s=await setup('TEACHER'),p=s.page;
+ try{
+  const today='2026-12-30',past='2026-12-29';
+  await p.clock.setFixedTime(new Date(today+'T09:00:00Z'));
+  await p.setViewportSize({width:390,height:760});
+  const row=(id:string,patch:Record<string,unknown>={})=>({id,studentId:'Ortapupil',studentName:'Orta Öğrenci',title:id,subjectName:'Matematik',resourceName:null,taskType:'FREE_TASK',taskDate:past,dueDate:today,status:'PLANNED',verificationStatus:'PENDING',isCompleted:false,canApprove:false,targetQuestions:null,targetMinutes:null,startPage:null,endPage:null,...patch});
+  const tasks=[row('approved',{status:'COMPLETED',isCompleted:true,verificationStatus:'VERIFIED'}),row('direct-approved',{verificationStatus:'VERIFIED',dueDate:past}),row('review',{status:'COMPLETED',isCompleted:true}),row('late-review',{status:'LATE_COMPLETED',dueDate:past}),row('legacy-review',{status:'COMPLETED'}),row('rejected-past',{status:'COMPLETED',isCompleted:true,verificationStatus:'REJECTED',dueDate:past}),row('rejected-today',{verificationStatus:'REJECTED'}),row('today'),row('overdue',{dueDate:past}),row('future',{studentId:'other',studentName:'Can',dueDate:'2026-12-31'})];
+  const packages=[{id:'12345678-1234-4234-8234-123456789012',studentId:'Ortapupil',studentName:'Orta Öğrenci',title:'Karma paket',taskDate:past,dueDate:today,percent:66,completed:false,verified:false,canApprove:false,parts:[{taskId:'review',label:'Teslim',position:1,percent:100,completed:true,verified:false},{taskId:'rejected-past',label:'Ret',position:2,percent:100,completed:true,verified:false},{taskId:'today',label:'Açık',position:3,percent:0,completed:false,verified:false}]}];
+  await p.route('**/api/data',async route=>{
+   const {action,educationLevel,data}=route.request().postDataJSON();
+   const ok=(fields:object)=>route.fulfill({json:{success:true,data:{educationLevel,...fields}}});
+   if(action==='teacher-school-homework-preview'){
+    if(educationLevel===H)return ok({taskCount:501,activeCount:501,pendingCount:0,overdueCount:0,targets:[],targetCount:0,tasks:Array.from({length:500},(_,i)=>row('Lise '+i,{studentId:'Lisepupil',studentName:'Lise Öğrenci'}))});
+    return ok({tasks,taskCount:tasks.length,targets:[],targetCount:0,activeCount:3,overdueCount:2,pendingCount:1,packages,packageCount:1});
+   }
+   if(action==='teacher-school-reports-preview'){
+    const totals={tasks:9,completed:3,overdue:2,targetQuestions:0,questions:0,targetMinutes:0,studyCount:0,minutes:0};
+    return ok({...data,startDate:'2026-12-28',endDate:'2027-01-03',studentCount:1,classes:[],totals,students:[{...totals,id:data.studentId,name:'Orta Öğrenci',className:null,classId:null}],studyRecords:[],overdueTasks:[],completionToDate:{today,total:9,approved:2,review:3,rejected:2,open:2}});
+   }
+   return route.fallback();
+  });
+  const dashboardPending=p.locator('.tarhan-teacher-task-metric.is-pending');
+  await p.getByText('Ödev Ver',{exact:true}).waitFor();
+  await p.evaluate(()=>window.dispatchEvent(new Event('focus')));
+  await expect.poll(()=>dashboardPending.locator('strong').textContent()).toBe('3');
+  await dashboardPending.click();
+  const summary=p.getByRole('region',{name:'Ödev durum sayaçları'}),listRows=p.locator('[data-review^="task-"]');
+  await p.getByText('Gösterilen ödev satırı: 3',{exact:true}).waitFor();
+  expect(await listRows.count()).toBe(3);
+  const pack=p.getByRole('region',{name:'Ödev paketleri'});
+  await pack.getByText('Karma paket',{exact:true}).waitFor();
+  expect(await pack.innerText()).toContain('1/3 geçerli teslim');
+  await p.getByLabel('Ödev ara').fill('Orta Öğrenci');
+  for(const [label,n] of [['Tüm ödevler',9],['Teslim bekleyen',4],['Aktif ödevler',2],['Geciken ödevler',2],['Teslim edilen',5],['Kontrol bekleyen',3],['Onaylanan',2],['Reddedilen',2]] as const){
+   const card=summary.getByRole('button',{name:new RegExp('^'+label)});
+   expect(await card.locator('strong').innerText()).toBe(String(n));
+   await card.click();await p.getByText('Gösterilen ödev satırı: '+n,{exact:true}).waitFor();expect(await listRows.count()).toBe(n);
+  }
+  expect(await p.getByText('Reddedildi · Gecikti',{exact:true}).count()).toBe(1);
+  await button(p,'Geri').click();await p.getByText('Öğrencilerim',{exact:true}).click();
+  await button(p,'Orta Öğrenci öğrenci detayı').click();
+  const done=p.getByRole('region',{name:'Görev tamamlama',exact:true}),verify=p.getByRole('region',{name:'Öğretmen doğrulaması',exact:true});
+  await done.getByText('5 / 9 tamamlandı').waitFor();
+  expect(await done.innerText()).toContain('Reddedildi · 2');expect(await done.innerText()).toContain('Teslim edilmedi · 2');
+  expect(await verify.innerText()).toContain('Onaylandı · 2');expect(await verify.innerText()).toContain('Onay bekliyor · 3');
+  await p.getByLabel('Okul kademesi').selectOption(H);await p.getByText('Lise Öğretmen Portalı',{exact:true}).waitFor();
+  const active=p.locator('.tarhan-teacher-task-metric.is-active');await expect.poll(()=>active.locator('strong').textContent()).toBe('500');
+  await p.getByText('Sayaçlar en yeni 500 / 501 yetkili ödev satırını kapsar.',{exact:true}).waitFor();await active.click();
+  await p.getByText('Gösterilen ödev satırı: 500',{exact:true}).waitFor();expect(await listRows.count()).toBe(500);
+  expect(s.writes).toEqual([]);expect(s.errors).toEqual([]);
+ }finally{await s.close();}
+},60000);

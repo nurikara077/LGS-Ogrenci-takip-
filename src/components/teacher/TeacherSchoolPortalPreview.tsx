@@ -7,6 +7,7 @@ import {useApp} from '../../context/AppContext';
 import {Navbar} from '../Navbar';
 import {schoolToday} from '../../utils/teacherCompletion';
 import {post as postHomework,fetchSchoolHomework} from '../../utils/teacherHomeworkRequest';
+import {countHomeworkRows,type HomeworkCounts} from '../../utils/teacherSchoolHomeworkStatus';
 import {YksCountdown} from '../common/YksCountdown';
 import {LgsCountdown} from '../common/LgsCountdown';
 import {formatFullTurkishDate, getLocalToday} from '../../utils/dateUtils';
@@ -168,13 +169,13 @@ export function TeacherSchoolPortalPreview() {
   };
   type Shortcut = 'ALL'|'CREATE'|'ACTIVE'|'PENDING'|'OVERDUE';
   const [shortcut,setShortcut]=useState<Shortcut>('ALL');
-  const [summary,setSummary]=useState<{level:SchoolLevel;counts:{activeCount:number;pendingCount:number;overdueCount:number}|null}|null>(null);
+  const [summary,setSummary]=useState<{level:SchoolLevel;counts:HomeworkCounts|null;total?:number}|null>(null);
   useEffect(()=>{
     setSummary(null);
     if(!selectedLevel || view!=='dashboard')return;
     const c=new AbortController();
-    void fetchSchoolHomework(selectedLevel,c.signal).then(({activeCount,pendingCount,overdueCount})=>{
-      if(!c.signal.aborted)setSummary({level:selectedLevel,counts:{activeCount,pendingCount,overdueCount}});
+    void fetchSchoolHomework(selectedLevel,c.signal).then(homework=>{
+      if(!c.signal.aborted)setSummary({level:selectedLevel,counts:countHomeworkRows(homework.tasks,schoolToday()),total:homework.taskCount});
     }).catch(()=>{if(!c.signal.aborted)setSummary({level:selectedLevel,counts:null});});
     return ()=>c.abort();
   },[selectedLevel,view,snapshot]);
@@ -407,20 +408,20 @@ export function TeacherSchoolPortalPreview() {
             <span className="tarhan-teacher-task-metric-icon"><ClipboardList aria-hidden="true" /></span>
             <span className="tarhan-teacher-task-metric-copy">
               <span>Aktif ödevler</span>
-              <strong>{metrics?.activeCount ?? '—'}</strong>
+              <strong>{metrics?.ACTIVE ?? '—'}</strong>
               <small>{metricHint('Aktif ödevleri görüntüle')}</small>
             </span>
             <ArrowRight aria-hidden="true" className="tarhan-teacher-task-metric-arrow" />
           </button>
           <button
             type="button"
-            className={`tarhan-teacher-task-metric is-pending${(metrics?.pendingCount ?? 0) > 0 ? ' has-pending' : ''}`}
+            className={`tarhan-teacher-task-metric is-pending${(metrics?.PENDING ?? 0) > 0 ? ' has-pending' : ''}`}
             onClick={() => openHomework('PENDING')}
           >
             <span className="tarhan-teacher-task-metric-icon"><Clock3 aria-hidden="true" /></span>
             <span className="tarhan-teacher-task-metric-copy">
               <span>Kontrol bekleyen</span>
-              <strong>{metrics?.pendingCount ?? '—'}</strong>
+              <strong>{metrics?.PENDING ?? '—'}</strong>
               <small>{metricHint('Kontrole git')}</small>
             </span>
             <ArrowRight aria-hidden="true" className="tarhan-teacher-task-metric-arrow" />
@@ -433,12 +434,13 @@ export function TeacherSchoolPortalPreview() {
             <span className="tarhan-teacher-task-metric-icon"><CircleAlert aria-hidden="true" /></span>
             <span className="tarhan-teacher-task-metric-copy">
               <span>Geciken ödevler</span>
-              <strong>{metrics?.overdueCount ?? '—'}</strong>
+              <strong>{metrics?.OVERDUE ?? '—'}</strong>
               <small>{metricHint('Geciken ödevleri gör')}</small>
             </span>
             <ArrowRight aria-hidden="true" className="tarhan-teacher-task-metric-arrow" />
           </button>
         </span>
+        {metrics&&summary?.total!==undefined&&summary.total>metrics.ALL&&<p className="mt-2 text-xs text-slate-600">Sayaçlar en yeni {metrics.ALL} / {summary.total} yetkili ödev satırını kapsar.</p>}
         <span className="tarhan-teacher-all-tasks-row">
           <button type="button" onClick={() => openHomework('ALL')}>
             Tüm ödevlerim <ArrowRight aria-hidden="true" />
