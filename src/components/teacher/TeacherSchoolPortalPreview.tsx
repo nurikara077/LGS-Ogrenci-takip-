@@ -1,3 +1,4 @@
+import {lazyPanel, PanelRecovery} from '../common/PanelRecovery';
 import {usePortalHistory} from '../../hooks/usePortalHistory';
 import {SchoolNotificationsDialog,useSchoolNotifications} from '../common/SchoolNotifications';
 import React, {useCallback, useEffect, useState} from 'react';
@@ -12,17 +13,17 @@ import {formatFullTurkishDate, getLocalToday} from '../../utils/dateUtils';
 import {SchoolAccessDenied,SCHOOL_LEVEL_LABELS, type SchoolLevel} from '../../utils/schoolLevelScope';
 import {parseTeacherPortalSnapshot, type TeacherPortalSnapshot} from '../../utils/teacherSchoolPortal';
 
-const TeacherHistory = React.lazy(() => import('./TeacherSchoolLearning').then(m => ({default: m.TeacherHistory})));
-const TeacherSubjects = React.lazy(() => import('./TeacherSchoolLearning').then(m => ({default: m.TeacherSubjects})));
-const TeacherDay = React.lazy(() => import('./TeacherSchoolLearning').then(m => ({default: m.TeacherDay})));
-const TeacherWeeklyQuestions = React.lazy(() => import('./TeacherSchoolLearning').then(m => ({default: m.TeacherWeeklyQuestions})));
-const TeacherSchoolWeekly = React.lazy(() => import('./TeacherSchoolLearning').then(m => ({default: m.TeacherSchoolWeekly})));
-const TeacherSchoolReports = React.lazy(() => import('./TeacherSchoolLearning').then(m => ({default: m.TeacherSchoolReports})));
-const TeacherSchoolResources = React.lazy(() => import('./TeacherSchoolResources').then(m => ({default: m.TeacherSchoolResources})));
-const TeacherStudentBooks = React.lazy(() => import('./TeacherSchoolResources').then(m => ({default: m.TeacherStudentBooks})));
-const TeacherSchoolAssignmentForm = React.lazy(() => import('./TeacherSchoolAssignmentForm').then(m => ({default: m.TeacherSchoolAssignmentForm})));
-const TeacherSchoolHomeworkPreview = React.lazy(() => import('./TeacherSchoolHomeworkPreview').then(m => ({default: m.TeacherSchoolHomeworkPreview})));
-const TeacherSchoolExamResults = React.lazy(() => import('./TeacherSchoolExamResults').then(m => ({default: m.TeacherSchoolExamResults})));
+const TeacherHistory = lazyPanel(() => import('./TeacherSchoolLearning').then(m => ({default: m.TeacherHistory})));
+const TeacherSubjects = lazyPanel(() => import('./TeacherSchoolLearning').then(m => ({default: m.TeacherSubjects})));
+const TeacherDay = lazyPanel(() => import('./TeacherSchoolLearning').then(m => ({default: m.TeacherDay})));
+const TeacherWeeklyQuestions = lazyPanel(() => import('./TeacherSchoolLearning').then(m => ({default: m.TeacherWeeklyQuestions})));
+const TeacherSchoolWeekly = lazyPanel(() => import('./TeacherSchoolLearning').then(m => ({default: m.TeacherSchoolWeekly})));
+const TeacherSchoolReports = lazyPanel(() => import('./TeacherSchoolLearning').then(m => ({default: m.TeacherSchoolReports})));
+const TeacherSchoolResources = lazyPanel(() => import('./TeacherSchoolResources').then(m => ({default: m.TeacherSchoolResources})));
+const TeacherStudentBooks = lazyPanel(() => import('./TeacherSchoolResources').then(m => ({default: m.TeacherStudentBooks})));
+const TeacherSchoolAssignmentForm = lazyPanel(() => import('./TeacherSchoolAssignmentForm').then(m => ({default: m.TeacherSchoolAssignmentForm})));
+const TeacherSchoolHomeworkPreview = lazyPanel(() => import('./TeacherSchoolHomeworkPreview').then(m => ({default: m.TeacherSchoolHomeworkPreview})));
+const TeacherSchoolExamResults = lazyPanel(() => import('./TeacherSchoolExamResults').then(m => ({default: m.TeacherSchoolExamResults})));
 
 function TeacherDashboardSkeleton() {
   // No portal data or interactive elements until the current request succeeds.
@@ -244,6 +245,7 @@ export function TeacherSchoolPortalPreview() {
             {selectedLevel === 'MIDDLE_SCHOOL' && <LgsCountdown today={today}/>}
             {selectedLevel === 'HIGH_SCHOOL' && <YksCountdown today={today}/>}
           </header>
+          <PanelRecovery key={view + ':' + selectedLevel} onHome={() => load(selectedLevel,true)}>
           <React.Suspense fallback={<p role="status">Yükleniyor…</p>}>
           {failure ? (
             <div role="alert" className="rounded-2xl border border-amber-200 bg-white p-6">
@@ -472,6 +474,7 @@ export function TeacherSchoolPortalPreview() {
             </>
           )}
           </React.Suspense>
+          </PanelRecovery>
         </section>
       </main>
       {selectedLevel&&notificationsOpen&&<SchoolNotificationsDialog key={selectedLevel} level={selectedLevel} model={schoolNotifications} onClose={()=>setNotificationsOpen(false)}/>}

@@ -32,7 +32,7 @@ const store = read('src/repositories/supabase/SupabaseDataStore.ts');
 
 describe('T04 weekly planning and task creation contracts', () => {
   it('keeps the planner navigable and routes the featured dashboard action to standard task creation', () => {
-    expect(app).toContain("React.lazy(() => import('./components/teacher/WeeklyPlanner')");
+    expect(app).toContain("lazyPanel(() => import('./components/teacher/WeeklyPlanner')");
     expect(app).toContain("activeTab === 'teacher-planner'");
     expect(app).toContain('<WeeklyPlanner initialStudentId={selectedStudentId || undefined} />');
     expect(app).toContain("activeTab === 'teacher-task-create'");

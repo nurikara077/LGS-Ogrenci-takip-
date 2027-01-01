@@ -1,3 +1,4 @@
+import {lazyPanel, PanelRecovery} from '../common/PanelRecovery';
 import {usePortalHistory} from '../../hooks/usePortalHistory';
 import {BookCard} from '../common/BookCard';
 import {StudentStudyFilters} from './StudentStudyFilters';
@@ -24,7 +25,7 @@ import {SchoolNotificationsDialog,useSchoolNotifications} from '../common/School
 import {YksCountdown} from '../common/YksCountdown';
 import {LgsCountdown} from '../common/LgsCountdown';
 
-const ExamProgress = React.lazy(() => import('../common/ExamProgress').then(m => ({default: m.ExamProgress})));
+const ExamProgress = lazyPanel(() => import('../common/ExamProgress').then(m => ({default: m.ExamProgress})));
 const panels=[['home','Ana Sayfa',Home],['tasks','Ödevler',ClipboardList],['books','Kaynaklar',BookOpen],['study','Çalışmalarım',ChartNoAxesCombined],['week','Haftalık Plan',CalendarDays],['exams','Sınavlar',GraduationCap]] as const;
 type Panel=typeof panels[number][0]|'performance';
 type Selection={task:StudentPortalTask;test?:StudentTaskTest}|{book:StudentPortalBook;test?:StudentTaskTest};
@@ -424,7 +425,9 @@ function StudentProfile({selected,switchLevel}:{selected:SchoolLevel;switchLevel
     <select className={input+' mt-1'} value={examFilter} onChange={e=>setExamFilter(e.target.value)}>
      <option value="ALL">Tüm sınavlar</option>{['TYT','AYT','YDT'].map(t=><option key={t}>{t}</option>)}
     </select></label>}
-  <ExamProgress key={examFilter} results={examRows}/>
+  <PanelRecovery onHome={() => {setPanel('home');window.scrollTo(0,0);}}>
+    <ExamProgress key={examFilter} results={examRows}/>
+  </PanelRecovery>
   {data.exams.resultCount>200&&<p className="text-sm">Son 200 sınav kaydı incelendi.</p>}
   {data.exams.incompleteTytCount && (examFilter==='ALL'||examFilter==='TYT') &&
    <p role="status" className={box}>Bölümleri eksik olan {data.exams.incompleteTytCount} TYT sonucu gösterilmedi ve hesaplamalara katılmadı.</p>}

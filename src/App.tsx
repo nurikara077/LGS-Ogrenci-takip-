@@ -1,3 +1,4 @@
+import {lazyPanel, PanelRecovery} from './components/common/PanelRecovery';
 import {StudentSchoolPortal} from './components/student/StudentSchoolPortal';
 import type {SchoolLevel} from './utils/schoolLevelScope';
 import React, { useState, useEffect, useRef } from 'react';
@@ -15,31 +16,31 @@ import { resolveStudentNavigationTab } from './utils/studentNavigation';
 import { useExamResultsFeatureStatus } from './hooks/useExamResultsFeatureStatus';
 import { educationLevelPortalEnabled } from './hooks/useEducationLevelPortal';
 
-const StudentList = React.lazy(() => import('./components/teacher/StudentList').then(m => ({default: m.StudentList})));
-const TaskModal = React.lazy(() => import('./components/teacher/TaskModal').then(m => ({default: m.TaskModal})));
-const StudentTodayTasksView = React.lazy(() => import('./components/student/StudentTodayTasksView').then(m => ({default: m.StudentTodayTasksView})));
-const StudentTasksView = React.lazy(() => import('./components/student/StudentTasksView').then(m => ({default: m.StudentTasksView})));
-const StudentWeeklyProgram = React.lazy(() => import('./components/student/StudentWeeklyProgram').then(m => ({default: m.StudentWeeklyProgram})));
-const StudentResourcesView = React.lazy(() => import('./components/student/StudentResourcesView').then(m => ({default: m.StudentResourcesView})));
-const HighSchoolHomeworkView = React.lazy(() => import('./components/teacher/HighSchoolHomeworkView').then(m => ({default: m.HighSchoolHomeworkView})));
-const ExamResultsPanel = React.lazy(() => import('./components/common/ExamResultsPanel').then(m => ({default: m.ExamResultsPanel})));
-const AdminSchoolExamWorkspace = React.lazy(() => import('./components/admin/AdminSchoolExamWorkspace').then(m => ({default: m.AdminSchoolExamWorkspace})));
-const AdminSchoolWorkspace = React.lazy(() => import('./components/admin/AdminSchoolWorkspace').then(m => ({default: m.AdminSchoolWorkspace})));
-const TeacherDashboard = React.lazy(() => import('./components/teacher/TeacherDashboard').then(m => ({default: m.TeacherDashboard})));
-const StudentDetail = React.lazy(() => import('./components/teacher/StudentDetail').then(m => ({default: m.StudentDetail})));
-const ResourcesView = React.lazy(() => import('./components/teacher/ResourcesView').then(m => ({default: m.ResourcesView})));
-const TeacherReports = React.lazy(() => import('./components/teacher/TeacherReports').then(m => ({default: m.TeacherReports})));
-const TeacherTasksView = React.lazy(() => import('./components/teacher/TeacherTasksView').then(m => ({default: m.TeacherTasksView})));
-const WeeklyPlanner = React.lazy(() => import('./components/teacher/WeeklyPlanner').then(m => ({default: m.WeeklyPlanner})));
-const StudentDashboard = React.lazy(() => import('./components/student/StudentDashboard').then(m => ({default: m.StudentDashboard})));
-const StudentPerformanceView = React.lazy(() => import('./components/student/StudentPerformanceView').then(m => ({default: m.StudentPerformanceView})));
-const AdminTeachersView = React.lazy(() => import('./components/admin/AdminTeachersView').then(m => ({default: m.AdminTeachersView})));
-const AdminClassesView = React.lazy(() => import('./components/admin/AdminClassesView').then(m => ({default: m.AdminClassesView})));
-const AdminTasksView = React.lazy(() => import('./components/admin/AdminTasksView').then(m => ({default: m.AdminTasksView})));
-const AdminStudentMembershipsView = React.lazy(() => import('./components/admin/AdminStudentMembershipsView').then(m => ({default: m.AdminStudentMembershipsView})));
-const ClassDetailView = React.lazy(() => import('./components/admin/ClassDetailView').then(m => ({default: m.ClassDetailView})));
-const DataManagementView = React.lazy(() => import('./components/admin/DataManagementView').then(m => ({default: m.DataManagementView})));
-const AdminExamResultsView = React.lazy(() => import('./components/admin/AdminExamResultsView').then(m => ({default: m.AdminExamResultsView})));
+const StudentList = lazyPanel(() => import('./components/teacher/StudentList').then(m => ({default: m.StudentList})));
+const TaskModal = lazyPanel(() => import('./components/teacher/TaskModal').then(m => ({default: m.TaskModal})));
+const StudentTodayTasksView = lazyPanel(() => import('./components/student/StudentTodayTasksView').then(m => ({default: m.StudentTodayTasksView})));
+const StudentTasksView = lazyPanel(() => import('./components/student/StudentTasksView').then(m => ({default: m.StudentTasksView})));
+const StudentWeeklyProgram = lazyPanel(() => import('./components/student/StudentWeeklyProgram').then(m => ({default: m.StudentWeeklyProgram})));
+const StudentResourcesView = lazyPanel(() => import('./components/student/StudentResourcesView').then(m => ({default: m.StudentResourcesView})));
+const HighSchoolHomeworkView = lazyPanel(() => import('./components/teacher/HighSchoolHomeworkView').then(m => ({default: m.HighSchoolHomeworkView})));
+const ExamResultsPanel = lazyPanel(() => import('./components/common/ExamResultsPanel').then(m => ({default: m.ExamResultsPanel})));
+const AdminSchoolExamWorkspace = lazyPanel(() => import('./components/admin/AdminSchoolExamWorkspace').then(m => ({default: m.AdminSchoolExamWorkspace})));
+const AdminSchoolWorkspace = lazyPanel(() => import('./components/admin/AdminSchoolWorkspace').then(m => ({default: m.AdminSchoolWorkspace})));
+const TeacherDashboard = lazyPanel(() => import('./components/teacher/TeacherDashboard').then(m => ({default: m.TeacherDashboard})));
+const StudentDetail = lazyPanel(() => import('./components/teacher/StudentDetail').then(m => ({default: m.StudentDetail})));
+const ResourcesView = lazyPanel(() => import('./components/teacher/ResourcesView').then(m => ({default: m.ResourcesView})));
+const TeacherReports = lazyPanel(() => import('./components/teacher/TeacherReports').then(m => ({default: m.TeacherReports})));
+const TeacherTasksView = lazyPanel(() => import('./components/teacher/TeacherTasksView').then(m => ({default: m.TeacherTasksView})));
+const WeeklyPlanner = lazyPanel(() => import('./components/teacher/WeeklyPlanner').then(m => ({default: m.WeeklyPlanner})));
+const StudentDashboard = lazyPanel(() => import('./components/student/StudentDashboard').then(m => ({default: m.StudentDashboard})));
+const StudentPerformanceView = lazyPanel(() => import('./components/student/StudentPerformanceView').then(m => ({default: m.StudentPerformanceView})));
+const AdminTeachersView = lazyPanel(() => import('./components/admin/AdminTeachersView').then(m => ({default: m.AdminTeachersView})));
+const AdminClassesView = lazyPanel(() => import('./components/admin/AdminClassesView').then(m => ({default: m.AdminClassesView})));
+const AdminTasksView = lazyPanel(() => import('./components/admin/AdminTasksView').then(m => ({default: m.AdminTasksView})));
+const AdminStudentMembershipsView = lazyPanel(() => import('./components/admin/AdminStudentMembershipsView').then(m => ({default: m.AdminStudentMembershipsView})));
+const ClassDetailView = lazyPanel(() => import('./components/admin/ClassDetailView').then(m => ({default: m.ClassDetailView})));
+const DataManagementView = lazyPanel(() => import('./components/admin/DataManagementView').then(m => ({default: m.DataManagementView})));
+const AdminExamResultsView = lazyPanel(() => import('./components/admin/AdminExamResultsView').then(m => ({default: m.AdminExamResultsView})));
 
 const educationAssessmentsEnabled =
   (import.meta as ImportMeta & {env?: Record<string, string | undefined>}).env?.VITE_EDUCATION_LEVEL_ASSESSMENTS === 'true';
@@ -282,9 +283,11 @@ function MainAppContent() {
         return <EducationPortalScreen title={exams ? 'Lise deneme sonuçları' : 'Lise test ödevleri'}>
           <button type="button" onClick={() => setHighSchoolAssessment(undefined)}
             className="tarhan-button tarhan-button-secondary mb-4">Panele dön</button>
+          <PanelRecovery onHome={() => setHighSchoolAssessment(undefined)}>
           {exams && currentUser.role === 'INSTITUTE_ADMIN' ? <AdminExamResultsView scopedStudents />
             : exams && currentUser.role === 'STUDENT' ? <ExamResultsPanel />
               : <HighSchoolHomeworkView role={currentUser.role} showExamResults={exams} />}
+          </PanelRecovery>
         </EducationPortalScreen>;
       }
       return <EducationPortalScreen title="Lise paneli">
@@ -352,9 +355,11 @@ function MainAppContent() {
   };
 
   if (activeTab === 'teacher-task-create' && currentUser.role === 'TEACHER') {
-    return <TaskModal isOpen fullScreen selectedStudentId={selectedStudentId || ''}
+    return <PanelRecovery onHome={() => setActiveTab(getDefaultTab(currentUser.role))}>
+      <TaskModal isOpen fullScreen selectedStudentId={selectedStudentId || ''}
       onStudentChange={setSelectedStudentId}
-      onClose={() => navigateBack(plannerReturnTab)}/>;
+      onClose={() => navigateBack(plannerReturnTab)}/>
+    </PanelRecovery>;
   }
 
   return (
@@ -394,6 +399,11 @@ function MainAppContent() {
       )}
       {/* Main Content Area */}
       <main ref={mainRef} className="tarhan-main flex-1" data-active-tab={activeTab}>
+        <PanelRecovery key={currentUser.id + ':' + activeTab} onHome={() => {
+          setSelectedStudentId(null);
+          setSelectedClassId(null);
+          setActiveTab(getDefaultTab(currentUser.role));
+        }}>
         {/* TEACHER VIEWS */}
         {activeTab === 'teacher-dashboard' && (
           <TeacherDashboard
@@ -535,6 +545,7 @@ function MainAppContent() {
           />
         )}
         </>}
+        </PanelRecovery>
       </main>
 
       {/* Notifications Modal */}

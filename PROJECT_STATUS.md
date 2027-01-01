@@ -1,6 +1,8 @@
 # Tarhan360 – Proje durumu
 
-> 1 Ocak 2027 · [212 · Oturum doğrulama](docs/oturum-212.md) tamamlandı. 12 saniye sınırı, manuel tekrar ve doğrulama öncesi panel koruması. Yerelde 34/34 test ve 4/4 Chrome senaryosu geçti. Sırada 213.
+> 1 Ocak 2027 · [213 · Alt ekran yükleme hatasından dönüş](docs/panel-213.md) tamamlandı. Yerelde 47/47 test ve üç rolde Chrome kontrolü geçti. Sırada 214.
+
+> 1 Ocak 2027 · [212 · Oturum doğrulama](docs/oturum-212.md) tamamlandı. 12 saniye sınırı, manuel tekrar ve doğrulama öncesi panel koruması. Yerelde 34/34 test ve 4/4 Chrome senaryosu geçti.
 
 > 1 Ocak 2027 · [212–235 görev planı](TASKS.md#plan-212) ve [genel inceleme](docs/inceleme-212.md) eklendi. Plan başlangıcında 24 görev açıldı. 151 ve 210 açık maddeleri ayrı izleniyor. 211 yayın onayı yok.
 
