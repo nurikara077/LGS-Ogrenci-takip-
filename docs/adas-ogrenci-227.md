@@ -16,6 +16,6 @@ Excel önizlemesi, PDF önizlemesi ve onay kuyruğunda adaylar yalnız öğrenci
 
 - 26/26 yerel hedefli Node kontrolü geçti: ayrı şube, aynı şube, Türkçe ad varyantları, maskelenmiş numara, maske çakışması, eksik bağlam, geçersiz seçim ve aday sözleşmesi.
 - [Seçim bileşeni testi](../src/tests/exam-student-options-227.test.tsx) ve [sunucu testleri](../api/_lib/examResultsRepository.test.ts) eklendi. Sunucu testleri 501 kayıt, yetkisiz sınıf, diğer kurum/kademe, eksik bilgi, maskeli çıktı ve çift okul numaralı adaşın öğrenci sonucu yerine incelemeye kalmasını sentetik kayıtla sınar.
-- CI ve staging dağıtım doğrulaması bekleniyor. Gerçek öğrenci kaydı kullanılmadı.
+- Staging dağıtımı READY oldu. 226 ve 227 birleşik CI'sında 220/220 dosya, 2123/2123 test geçti. TypeScript adımında sınıf haritasının iki tip hatası kaldı; 228'de açık tip tanımıyla düzeltildi. Yeni CI bekleniyor. Gerçek öğrenci kaydı kullanılmadı.
 
 Ana görev listesi ve geçmiş operasyon belgeleri bu değişikliğe dahil edilmedi.

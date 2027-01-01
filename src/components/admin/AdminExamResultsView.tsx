@@ -1,5 +1,7 @@
 import {AdminYksResultsSection} from './AdminYksResultsSection';
-import {ExamStudentSelectOptions} from './ExamStudentSelectOptions';
+import {ExamCandidatePicker} from './ExamCandidatePicker';
+import {ExamPageNavigation,ExamReviewNavigation} from './ExamReviewNavigation';
+import {examReviewPage,paginateExamItems,type ExamReviewFilter} from '../../utils/examReviewPagination';
 import {buildExamStudentOptions,parseExamStudentOptions,selectableExamStudent,type ExamStudentOption} from '../../utils/examStudentOptions';
 import React, {useEffect, useMemo, useRef, useState} from 'react';
 import {AlertTriangle, Check, FileSpreadsheet, FileText, Loader2, Pencil, Save, ShieldCheck, Upload, X} from 'lucide-react';
@@ -42,12 +44,7 @@ const EXAM_SUBJECT_COLUMNS: Array<{key: ExamSubjectKey; label: string}> = [
   {key: 'math', label: 'Matematik'},
   {key: 'science', label: 'Fen'},
 ];
-type ExcelPreviewDisplayGroup = 'matched' | 'unmatched' | 'excluded';
-const EXCEL_PREVIEW_GROUP_ORDER: Record<ExcelPreviewDisplayGroup, number> = {
-  matched: 0,
-  unmatched: 1,
-  excluded: 2,
-};
+type ExamMatchTarget={kind:'excel'|'pdf';key:number;label:string;selectedId?:string}|{kind:'review';key:string;label:string;selectedId?:string};
 
 function responseError(payload: unknown, fallback: string): string {
   if (payload && typeof payload === 'object' && 'error' in payload
@@ -135,6 +132,9 @@ const ExamEntry:React.FC<{hideYks:boolean;roster?:ExamStudent[];scopedStudents?:
   const [excelDirty, setExcelDirty] = useState(false);
   const [pdfDirty, setPdfDirty] = useState(false);
   const [stageStudentOptions, setStageStudentOptions] = useState<ExamStudentOption[]>([]);
+  const [excelFilter,setExcelFilter]=useState<ExamReviewFilter>('all'),[pdfFilter,setPdfFilter]=useState<ExamReviewFilter>('all');
+  const [excelPage,setExcelPage]=useState(0),[pdfPage,setPdfPage]=useState(0),[reviewPage,setReviewPage]=useState(0);
+  const [matchTarget,setMatchTarget]=useState<ExamMatchTarget|null>(null);
 
   const pdfFileKey = (selectedFile: File) =>
     `${selectedFile.name}|${selectedFile.size}|${selectedFile.lastModified}`;
@@ -143,7 +143,8 @@ const ExamEntry:React.FC<{hideYks:boolean;roster?:ExamStudent[];scopedStudents?:
     if (scopedStudents) return stageStudentOptions;
     if (roster) return roster;
     if (!currentUser.organizationId) return [];
-    const classById = new Map(classes.filter(c=>c.organizationId===currentUser.organizationId&&c.isActive!==false).map(c=>[c.id,c]));
+    const classById = new Map<string,{name:string;gradeLevel:number}>();
+    for(const c of classes)if(c.organizationId===currentUser.organizationId&&c.isActive!==false)classById.set(c.id,{name:c.name,gradeLevel:c.gradeLevel});
     return buildExamStudentOptions(studentProfiles
       .filter((student) => student.organizationId === currentUser.organizationId)
       .flatMap((student) => {
@@ -154,6 +155,8 @@ const ExamEntry:React.FC<{hideYks:boolean;roster?:ExamStudent[];scopedStudents?:
         return user ? [{id:student.id,name:user.fullName,className:studentClass?.name,gradeLevel:studentClass?.gradeLevel,studentNumber:student.studentNumber}] : [];
       }));
   }, [currentUser.organizationId,roster,studentProfiles,users,classes,scopedStudents,stageStudentOptions]);
+  const studentsById=useMemo(()=>new Map<string,ExamStudentOption>(students.map((s:ExamStudentOption)=>[s.id,s] as const)),[students]);
+  const matchLabel=(id:string|undefined,name?:string)=>id?(studentsById.get(id)?.label??name??'Eşleşen aday listede yok'):'Eşleşmedi / İnceleme';
 
   useEffect(() => {
     if (!scopedStudents) return;
@@ -235,7 +238,9 @@ const ExamEntry:React.FC<{hideYks:boolean;roster?:ExamStudent[];scopedStudents?:
 
   if (currentUser.role !== 'INSTITUTE_ADMIN') return null;
 
+  const resetPreviewNavigation=()=>{setExcelPage(0);setPdfPage(0);setExcelFilter('all');setPdfFilter('all');setMatchTarget(null);};
   const clearImportForm = () => {
+    resetPreviewNavigation();
     if (fileInputRef.current) fileInputRef.current.value = '';
     setTitle('');
     setExamDate('');
@@ -312,6 +317,27 @@ const ExamEntry:React.FC<{hideYks:boolean;roster?:ExamStudent[];scopedStudents?:
     if (input) input.value = '';
   };
 
+  const chooseMatch=(id:string|undefined)=>{
+    const target=matchTarget;
+    if(!target)return;
+    const matched=selectableExamStudent(students,id);
+    if(id&&!matched)return;
+    setMatchTarget(null);
+    if(target.selectedId===id)return;
+    if(target.kind==='review'){
+      if(reviewRows.some(row=>row.id===target.key))setSelectedStudents(current=>({...current,[target.key]:matched?.id||''}));
+      return;
+    }
+    if(target.kind==='excel')markExcelRowDirty(rows=>rows.map(row=>row.rowNumber!==target.key?row:({
+      ...row,matchedStudentId:matched?.id,matchedStudentName:matched?.name,manuallyCorrected:true,
+      correctedFields:withCorrectedField(row.correctedFields,'matchedStudentId')
+    })));
+    else markPdfRowDirty(rows=>rows.map(row=>row.index!==target.key?row:({
+      ...row,matchedStudentId:matched?.id,matchedStudentName:matched?.name,manuallyCorrected:true,
+      correctedFields:withCorrectedField(row.correctedFields,'matchedStudentId')
+    })));
+  };
+
   const refreshReviewRows = async () => {
     const reviewResponse = await fetch('/api/exam-results?action=review', {
       credentials: 'same-origin',
@@ -370,14 +396,10 @@ const ExamEntry:React.FC<{hideYks:boolean;roster?:ExamStudent[];scopedStudents?:
     || excelPreviewMetadata.examDate !== examDate
   ));
   const isExcelFile = file?.name.toLowerCase().endsWith('.xlsx');
-  const excelPreviewRowsForDisplay = useMemo(() => (excelPreview?.rows ?? [])
-    .map((row, rowIndex) => ({
-      row,
-      rowIndex,
-      group: row.excluded ? 'excluded' : row.matchedStudentId ? 'matched' : 'unmatched',
-    }))
-    .sort((left, right) => EXCEL_PREVIEW_GROUP_ORDER[left.group] - EXCEL_PREVIEW_GROUP_ORDER[right.group]
-      || left.rowIndex - right.rowIndex), [excelPreview?.rows]);
+  const excelPageInfo=useMemo(()=>examReviewPage(excelPreview?.rows??[],excelFilter,excelPage,true),[excelPreview?.rows,excelFilter,excelPage]);
+  const pdfPageInfo=useMemo(()=>examReviewPage(pdfPreview?.rows??[],pdfFilter,pdfPage),[pdfPreview?.rows,pdfFilter,pdfPage]);
+  const reviewPageInfo=useMemo(()=>paginateExamItems(reviewRows,reviewPage),[reviewRows,reviewPage]);
+  const excelPreviewRowsForDisplay=excelPageInfo.items;
 
   const validateExcelMapping = (mapping: ExamExcelMapping | null): string[] => {
     if (!mapping) return ['Excel sütun eşleştirmesi seçilmedi.'];
@@ -442,6 +464,7 @@ const ExamEntry:React.FC<{hideYks:boolean;roster?:ExamStudent[];scopedStudents?:
     const initialDate = file ? '' : examDate;
     setTitle(initialTitle);
     setExamDate(initialDate);
+    resetPreviewNavigation();
     setFile(selectedFile);
     setParsedExcelRows(null);
     setExcelPreview(null);
@@ -1470,6 +1493,7 @@ const ExamEntry:React.FC<{hideYks:boolean;roster?:ExamStudent[];scopedStudents?:
             <p className="mt-1 text-xs text-slate-500">Bu önizleme kalıcı kayıt oluşturmaz. Manuel düzeltmeler sunucuda yeniden doğrulanır ve imzalı önizleme ile kaydedilir. Hariç tutulan satırlar öğrenci sonucu oluşturmaz; denetim amacıyla EXCLUDED durumunda saklanır.</p>
             {excelDirty && <p className="mt-2 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-800">Düzeltme yaptınız. Kaydetmeden önce <strong>Düzeltmeleri doğrula</strong> adımı gerekir.</p>}
           </header>
+          <ExamReviewNavigation info={excelPageInfo} filter={excelFilter} onFilter={v=>{setExcelFilter(v);setExcelPage(0);}} onPage={setExcelPage} label="Excel sonuçları" disabled={busy}/>
           <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white">
             <table className="min-w-[1400px] w-full border-collapse text-left text-xs">
               <thead className="bg-slate-100 text-slate-700">
@@ -1485,15 +1509,15 @@ const ExamEntry:React.FC<{hideYks:boolean;roster?:ExamStudent[];scopedStudents?:
               </thead>
               <tbody>
                 {excelPreviewRowsForDisplay.map(({row, rowIndex, group}, displayIndex) => (
-                  <React.Fragment key={`${group}-${row.rowNumber}-${row.studentNumber}`}>
+                  <React.Fragment key={`${row.rowNumber}-${row.studentNumber}`}>
                     {(displayIndex === 0 || excelPreviewRowsForDisplay[displayIndex - 1]?.group !== group) && (
                       <tr className="border-t border-slate-200 bg-slate-100">
                         <th colSpan={EXAM_SUBJECT_COLUMNS.length + 6} className="p-2 text-left font-semibold text-slate-800">
                           {group === 'matched'
-                            ? `Otomatik eşleşen öğrenciler (${excelPreviewRowsForDisplay.filter((item) => item.group === group).length})`
+                            ? `Otomatik eşleşen öğrenciler (${excelPageInfo.counts[group]})`
                             : group === 'unmatched'
-                              ? `Manuel eşleştirme gereken öğrenciler (${excelPreviewRowsForDisplay.filter((item) => item.group === group).length})`
-                              : `Kayda dahil edilmeyen öğrenciler (${excelPreviewRowsForDisplay.filter((item) => item.group === group).length})`}
+                              ? `Manuel eşleştirme gereken öğrenciler (${excelPageInfo.counts[group]})`
+                              : `Kayda dahil edilmeyen öğrenciler (${excelPageInfo.counts[group]})`}
                         </th>
                       </tr>
                     )}
@@ -1540,23 +1564,11 @@ const ExamEntry:React.FC<{hideYks:boolean;roster?:ExamStudent[];scopedStudents?:
                       );
                     })}
                     <td className="p-2">
-                      <select aria-label={`${row.studentNumber} öğrenci eşleştirmesi`} value={row.matchedStudentId || ''}
-                        onChange={(e) => {
-                          const matched = selectableExamStudent(students, e.target.value);
-                          const studentId = matched?.id;
-                          markExcelRowDirty((rows) => rows.map((r, i) => i !== rowIndex ? r : ({
-                            ...r,
-                            matchedStudentId: studentId,
-                            matchedStudentName: matched?.name,
-                            manuallyCorrected: true,
-                            correctedFields: withCorrectedField(r.correctedFields, 'matchedStudentId'),
-                          })));
-                        }}
-                        disabled={busy || row.excluded}
-                        className="w-48 rounded border border-slate-300 bg-white px-2 py-1">
-                        <option value="">Eşleşmedi / İnceleme</option>
-                        <ExamStudentSelectOptions students={students}/>
-                      </select>
+                      <button type="button" aria-label={`${row.studentNumber} öğrenci eşleştirmesi`} disabled={busy||row.excluded}
+                        onClick={()=>setMatchTarget({kind:'excel',key:row.rowNumber,label:row.studentNumber,selectedId:row.matchedStudentId})}
+                        className="w-48 break-words rounded border border-slate-300 bg-white px-2 py-2 text-left disabled:opacity-50">
+                        {matchLabel(row.matchedStudentId,row.matchedStudentName)}
+                      </button>
                     </td>
                     <td className="p-2">
                       <label className="inline-flex items-center gap-2">
@@ -1622,6 +1634,7 @@ const ExamEntry:React.FC<{hideYks:boolean;roster?:ExamStudent[];scopedStudents?:
             <p className="mt-1 text-xs text-slate-500">Önizleme kalıcı kayıt oluşturmaz. Manuel düzeltmeler sunucuda yeniden doğrulanır ve imzalı önizleme ile kaydedilir. Hariç tutulan satırlar öğrenci sonucu oluşturmaz; denetim amacıyla EXCLUDED durumunda saklanır. Orijinal (düzeltmesiz) kayıtta sunucu PDF’yi depodan yeniden işler.</p>
             {pdfDirty && <p className="mt-2 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-800">Düzeltme yaptınız. Kaydetmeden önce <strong>Düzeltmeleri doğrula</strong> adımı gerekir.</p>}
           </header>
+          <ExamReviewNavigation info={pdfPageInfo} filter={pdfFilter} onFilter={v=>{setPdfFilter(v);setPdfPage(0);}} onPage={setPdfPage} label="PDF sonuçları" disabled={busy}/>
           <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white">
             <table className="min-w-[1400px] w-full border-collapse text-left text-xs">
               <thead className="bg-slate-100 text-slate-700">
@@ -1636,7 +1649,7 @@ const ExamEntry:React.FC<{hideYks:boolean;roster?:ExamStudent[];scopedStudents?:
                 </tr>
               </thead>
               <tbody>
-                {pdfPreview.rows.map((row, rowIndex) => (
+                {pdfPageInfo.items.map(({row,rowIndex}) => (
                   <tr key={`${row.index}-${row.studentLabel}`} className={`border-t border-slate-100 ${row.excluded ? 'bg-slate-100/70 text-slate-500' : ''}`}>
                     <td className="p-2">{row.index}</td>
                     <td className="p-2">{row.studentNumber || '—'}</td>
@@ -1692,23 +1705,11 @@ const ExamEntry:React.FC<{hideYks:boolean;roster?:ExamStudent[];scopedStudents?:
                       </td>
                     ))}
                     <td className="p-2">
-                      <select aria-label={`${row.studentLabel} öğrenci eşleştirmesi`} value={row.matchedStudentId || ''}
-                        onChange={(e) => {
-                          const matched = selectableExamStudent(students, e.target.value);
-                          const studentId = matched?.id;
-                          markPdfRowDirty((rows) => rows.map((r, i) => i !== rowIndex ? r : ({
-                            ...r,
-                            matchedStudentId: studentId,
-                            matchedStudentName: matched?.name,
-                            manuallyCorrected: true,
-                            correctedFields: withCorrectedField(r.correctedFields, 'matchedStudentId'),
-                          })));
-                        }}
-                        disabled={busy || row.excluded}
-                        className="w-48 rounded border border-slate-300 bg-white px-2 py-1">
-                        <option value="">Eşleşmedi / İnceleme</option>
-                        <ExamStudentSelectOptions students={students}/>
-                      </select>
+                      <button type="button" aria-label={`${row.studentLabel} öğrenci eşleştirmesi`} disabled={busy||row.excluded}
+                        onClick={()=>setMatchTarget({kind:'pdf',key:row.index,label:row.studentLabel,selectedId:row.matchedStudentId})}
+                        className="w-48 break-words rounded border border-slate-300 bg-white px-2 py-2 text-left disabled:opacity-50">
+                        {matchLabel(row.matchedStudentId,row.matchedStudentName)}
+                      </button>
                     </td>
                     <td className="p-2">
                       <label className="inline-flex items-center gap-2">
@@ -1762,11 +1763,12 @@ const ExamEntry:React.FC<{hideYks:boolean;roster?:ExamStudent[];scopedStudents?:
           <h2 id="exam-results-review-heading" className="text-lg font-bold text-slate-900">Öğrenci eşleştirme onayı</h2>
           <p className="mt-1 text-sm text-slate-600">Sistemin eşleştiremediği satırları doğru öğrenci profiline bağlayın. Aynı adlar sınıf/şube ve gerektiğinde maskeli okul numarasıyla ayrılır; ayrıştırılamayan adaylar seçilemez.</p>
         </header>
+        {!loadingReview&&reviewRows.length>0&&<ExamPageNavigation info={reviewPageInfo} onPage={setReviewPage} label="Onay kuyruğu" disabled={busy}/>}
         {loadingReview ? (
           <p role="status" className="text-sm text-slate-500">Onay kuyruğu yükleniyor…</p>
         ) : reviewRows.length === 0 ? (
           <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50 p-6 text-center text-sm text-slate-500">Onay bekleyen öğrenci eşleştirmesi yok.</div>
-        ) : reviewRows.map((row) => (
+        ) : reviewPageInfo.items.map((row) => (
           <article key={row.id} className="space-y-3 rounded-2xl border border-amber-200 bg-amber-50/50 p-5">
             <div className="flex items-start gap-3">
               <FileText className="mt-1 h-5 w-5 shrink-0 text-amber-700" />
@@ -1777,13 +1779,14 @@ const ExamEntry:React.FC<{hideYks:boolean;roster?:ExamStudent[];scopedStudents?:
               </div>
             </div>
             <div className="flex flex-col gap-2 sm:flex-row">
-              <label className="flex-1 text-sm font-medium text-slate-700">
+              <div className="flex-1 text-sm font-medium text-slate-700">
                 Eşleştirilecek öğrenci
-                <select value={selectableExamStudent(students, selectedStudents[row.id])?.id || ''} onChange={(event) => setSelectedStudents((current) => ({...current, [row.id]: selectableExamStudent(students,event.target.value)?.id || ''}))} className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2">
-                  <option value="">Öğrenci seçin</option>
-                  <ExamStudentSelectOptions students={students}/>
-                </select>
-              </label>
+                <button type="button" aria-label={`${row.studentLabel} öğrenci eşleştirmesi`} disabled={busy}
+                  onClick={()=>setMatchTarget({kind:'review',key:row.id,label:row.studentLabel,selectedId:selectableExamStudent(students,selectedStudents[row.id])?.id})}
+                  className="mt-1 w-full break-words rounded-lg border border-slate-300 bg-white px-3 py-2 text-left disabled:opacity-50">
+                  {matchLabel(selectableExamStudent(students,selectedStudents[row.id])?.id)}
+                </button>
+              </div>
               <button type="button" onClick={() => void approveRow(row)} disabled={busy || !selectableExamStudent(students, selectedStudents[row.id])} className="inline-flex items-center justify-center gap-2 self-end rounded-lg bg-emerald-700 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">
                 <Check className="h-4 w-4" /> Onayla ve kaydet
               </button>
@@ -1793,6 +1796,7 @@ const ExamEntry:React.FC<{hideYks:boolean;roster?:ExamStudent[];scopedStudents?:
       </section>
         </div>
       )}
+      {matchTarget&&activeTab==='enter'&&<ExamCandidatePicker students={students} label={matchTarget.label} selectedId={matchTarget.selectedId} onChoose={chooseMatch} onClose={()=>setMatchTarget(null)}/>}
     </section>
   );
 };

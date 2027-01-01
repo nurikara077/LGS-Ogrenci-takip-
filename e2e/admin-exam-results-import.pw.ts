@@ -221,7 +221,8 @@ test('real Okulistik workbook previews, handles unmatched students, bulk-saves, 
   await expect(page.getByText('Otomatik eşleşen öğrenciler (1)')).toBeVisible();
   await expect(page.getByText(`Manuel eşleştirme gereken öğrenciler (${previewRows.length - 1})`)).toBeVisible();
 
-  await page.getByLabel(/öğrenci eşleştirmesi/).nth(1).selectOption('exam-import-manual-match-profile');
+  await page.getByRole('button',{name:/öğrenci eşleştirmesi/}).nth(1).click();
+  await page.getByRole('dialog',{name:'Öğrenci seçimi'}).locator('[data-candidate-id="exam-import-manual-match-profile"]').click();
   await page.getByPlaceholder('Düzeltme nedeni').first().fill('Yerel uçtan uca test manuel eşleştirmesi.');
   await page.getByRole('button', {name: 'Düzeltmeleri doğrula'}).click();
   await expect(page.getByText(/Excel düzeltmeleri sunucuda doğrulandı/)).toBeVisible();

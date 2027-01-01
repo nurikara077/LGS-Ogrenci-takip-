@@ -16,6 +16,6 @@
 
 - 26/26 hedefli Node doğrulaması geçti: Türkçe yazım varyantları, yayınevi, birleşik arama, benzer adlar, boş sonuçlar, temizleme ve yetkili alt liste.
 - [Birim testi](../src/tests/assignment-book-search.test.ts) ve [tarayıcı senaryosu](../src/tests/scope-transitions-133.browser.test.ts) eklendi. Tarayıcı senaryosu tekil atama ve paket seçiciyi, sınıf/ders değişimini, seçimin korunmasını ve aramanın yeni istek oluşturmamasını sentetik kayıtlarla sınar.
-- İlk staging dağıtımı READY oldu. İlk CI çalışmasında 2115/2116 test geçti. Yeni tarayıcı senaryosundaki sınıf seçimi için tam etiket eşleşmesi zaman aşımına uğradı; mevcut başarılı senaryolardaki seçici ve sabit hedef kimliği kullanılarak düzeltildi. 227 değişikliğiyle aynı CI turunda doğrulanacak.
+- İlk staging dağıtımı READY oldu. İlk CI çalışmasında 2115/2116 test geçti. Yeni tarayıcı senaryosundaki sınıf seçimi için tam etiket eşleşmesi zaman aşımına uğradı; mevcut başarılı senaryolardaki seçici ve sabit hedef kimliği kullanılarak düzeltildi. 227 ile birlikte çalıştırılan CI'da 226 tarayıcı senaryosu ve 2123/2123 test geçti; 227'ye ait TypeScript düzeltmesi sonraki commit'e dahil edildi.
 
 Ana görev listesi ve geçmiş operasyon belgeleri bu değişikliğe dahil edilmedi.
