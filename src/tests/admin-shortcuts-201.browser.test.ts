@@ -57,7 +57,7 @@ it.skipIf(!existsSync(chrome)&&!process.env.GITHUB_ACTIONS)('201 opens administr
   const errors:string[]=[],calls:string[]=[];
   p.on('pageerror',e=>errors.push(e.message));
   const M='MIDDLE_SCHOOL',H='HIGH_SCHOOL';
-  let mixed=false;
+  let mixed=false, revokeOnHome=false;
   let allowedLevels=[M,H];
   await p.route('**/*',async route=>{
    const req=route.request();
@@ -66,7 +66,21 @@ it.skipIf(!existsSync(chrome)&&!process.env.GITHUB_ACTIONS)('201 opens administr
    if(req.method()!=='POST')return route.abort();
    const {action,educationLevel:l,data}=req.postDataJSON();
    const ok=(value:unknown)=>route.fulfill({json:{success:true,data:value}});
-   if(action==='admin-school-management-access')return ok({allowedLevels});
+   if(action==='admin-school-management-access'){
+     const snapshot=allowedLevels;
+     if(revokeOnHome){revokeOnHome=false;allowedLevels=[];}
+     return ok({allowedLevels:snapshot});
+   }
+   if(action==='admin-report-scope'){
+     if(l!==undefined||typeof data!=='boolean')errors.push('unexpected report input');
+     if(revokeOnHome){revokeOnHome=false;allowedLevels=[];}
+     if(!allowedLevels.length)return route.fulfill({status:403,json:{success:false}});
+     return ok({allowedLevels,scopes:allowedLevels.map(educationLevel=>{
+       const keys=mixed?(educationLevel===M?['m','x']:['h']):[];
+       return {educationLevel,classes:keys.slice(0,1),tasks:keys,teachers:data&&mixed?['t']:[],
+         students:keys.map(id=>({id,classId:keys[0]}))};
+     })});
+   }
    if(action==='list')return ok([]);
    if(action==='education-access-list')return ok({accounts:[],nextCursor:null});
    if(!allowedLevels.includes(l)){errors.push(action+':'+l);return route.abort();}
@@ -177,7 +191,10 @@ it.skipIf(!existsSync(chrome)&&!process.env.GITHUB_ACTIONS)('201 opens administr
   await tile('reports').click();
   await main.getByText('Ortaokul Öğrencisi',{exact:true}).waitFor();
   expect(await main.textContent()).not.toMatch(/12-B|Lise Öğrencisi|Dış Kurum/);
+  revokeOnHome=true;
   await back('reports');
+  await main.getByText(/Kademe verileri doğrulanamadı/).waitFor();
+  expect(errors).toEqual([]);
   allowedLevels=[];
   await tile('reports').click();
   await main.getByText(/Kademe verileri doğrulanamadı/).waitFor();

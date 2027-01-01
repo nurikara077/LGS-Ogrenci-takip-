@@ -1,30 +1,27 @@
 import {useEffect, useState} from 'react';
 import {useApp} from '../context/AppContext';
-import {adminSchoolRequest, parseAdminDirectory, parseAdminSchoolAccess} from '../utils/adminSchoolManagement';
+import {adminSchoolRequest, parseAdminSchoolAccess} from '../utils/adminSchoolManagement';
 
 export async function loadReportScope(signal: AbortSignal, includeTeachers: boolean) {
-  const request = adminSchoolRequest;
-  const {allowedLevels} = parseAdminSchoolAccess(await request('admin-school-management-access', null, undefined, signal));
-  if (!allowedLevels.length) throw Error();
-  return Promise.all(allowedLevels.map(async level => {
-    const directory = async (kind: 'STUDENTS' | 'TEACHERS') => parseAdminDirectory(
-      await request('admin-school-directory', level, {kind}, signal), level, kind);
-    const [students, teachers, tasks] = await Promise.all([
-      directory('STUDENTS'), includeTeachers ? directory('TEACHERS') : undefined,
-      request('admin-school-task-ids', level, undefined, signal)
-    ]);
-    if (students.studentCount !== students.students.length || students.classCount !== students.classes.length ||
-        (teachers && teachers.teacherCount !== teachers.teachers.length)) throw Error();
-    const data = tasks as {educationLevel: unknown; ids: unknown};
-    if (data.educationLevel !== level || !Array.isArray(data.ids) ||
-        !data.ids.every(id => typeof id === 'string' && id.length)) throw Error();
-    return {
-      classes: new Set(students.classes.map(c => c.id)),
-      students: new Map(students.students.map(s => [s.id, s.classId])),
-      teachers: new Set(teachers?.teachers.filter(t => t.assignedLevels.includes(level)).map(t => t.id)),
-      tasks: new Set<string>(data.ids)
-    };
-  }));
+  const response=await adminSchoolRequest('admin-report-scope',null,includeTeachers,signal);
+  const {allowedLevels}=parseAdminSchoolAccess(response);
+  const {scopes}=response as {scopes:unknown};
+  if(!allowedLevels.length||!Array.isArray(scopes)||scopes.length!==allowedLevels.length)throw Error();
+  const ids=(values:unknown)=>{
+    if(!Array.isArray(values)||values.some(id=>typeof id!=='string'||!id.length))throw Error();
+    return new Set<string>(values);
+  };
+  return allowedLevels.map(level=>{
+    const row=scopes.find(item=>item?.educationLevel===level);
+    if(!row||!Array.isArray(row.students))throw Error();
+    const students=new Map<string,string|null>();
+    for(const s of row.students){
+      if(!s||typeof s.id!=='string'||!s.id||students.has(s.id)||
+         !(s.classId===null||typeof s.classId==='string'&&s.classId))throw Error();
+      students.set(s.id,s.classId);
+    }
+    return {students,classes:ids(row.classes),teachers:ids(row.teachers),tasks:ids(row.tasks)};
+  });
 }
 
 type Scope = Awaited<ReturnType<typeof loadReportScope>>;

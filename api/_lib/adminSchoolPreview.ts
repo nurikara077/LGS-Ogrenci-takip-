@@ -6,7 +6,7 @@ import {getSupabaseServerClient} from './supabase.js';
 import {requireSupabaseActor,SupabaseActorAuthenticationError} from './supabaseActor.js';
 import {schoolLevelForGrade,type SchoolLevel} from '../../src/utils/schoolLevelScope.js';
 import {parseClassDetail,parseClassDetailInput,parseAdminSchoolAccess,parseDirectoryInput,parseAdminDirectory,parseAdminMutation,parseAdminMutationResult} from '../../src/utils/adminSchoolManagement.js';
-const actions=['admin-retired-password-count','admin-school-task-ids','admin-school-management-access','admin-school-directory','admin-school-class-detail','admin-school-resource-detail','admin-school-mutate'] as const;
+const actions=['admin-report-scope','admin-retired-password-count','admin-school-task-ids','admin-school-management-access','admin-school-directory','admin-school-class-detail','admin-school-resource-detail','admin-school-mutate'] as const;
 type Action=typeof actions[number];
 export function isAdminSchoolAction(v:unknown):v is Action{return actions.some(x=>x===v);}
 export class AdminSchoolError extends Error{constructor(readonly status:400|403|409|502){super('Admin school operation failed.');}}
@@ -35,11 +35,75 @@ async function passiveTaskStudents(db:ReturnType<typeof getSupabaseServerClient>
  return result;
 }
 
+type AdminDb=ReturnType<typeof getSupabaseServerClient>;
+async function taskIds(db:AdminDb,org:string,level:SchoolLevel){
+    const ids:string[]=[];
+    const students=new Set<string>();
+    let cursor:string|undefined;
+    for(;;){
+     let query=db.from('tasks').select('id,student_id').eq('organization_id',org).eq('education_level',level).eq('is_deleted',false).order('id').limit(500);
+     if(cursor)query=query.gt('id',cursor);
+     const page=await query;
+     if(page.error||!page.data)throw new AdminSchoolError(502);
+     for(const row of page.data){
+      if(typeof row.id!=='string'||!row.id)throw new AdminSchoolError(502);
+      ids.push(row.id);
+      if(typeof row.student_id==='string'&&row.student_id)students.add(row.student_id);
+     }
+     if(page.data.length<500)break;
+     if(cursor===ids[ids.length-1])throw new AdminSchoolError(502);
+     cursor=ids[ids.length-1];
+    }
+    return {ids,students};
+}
+
+// Resolve dashboard/report membership on the server. Never let a stale browser
+// permission response select the next directory or task request.
+async function reportScope(common:{o:string;a:string},includeTeachers:boolean){
+ const db=getSupabaseServerClient();
+ const access=async()=>{
+  const {data,error}=await db.rpc('education_admin_school_access',common);
+  if(error)throw new AdminSchoolError(error.code==='42501'?403:502);
+  return parseAdminSchoolAccess(data).allowedLevels;
+ };
+ const levels=await access();
+ if(!levels.length)throw new AdminSchoolError(403);
+ const requireSame=(now:SchoolLevel[])=>{
+  if(now.length!==levels.length||levels.some(l=>!now.includes(l)))throw new AdminSchoolError(403);
+ };
+ const rows=await Promise.all(levels.map(async l=>{
+  const directory=async(kind:'STUDENTS'|'TEACHERS')=>{
+   const {data,error}=kind==='STUDENTS'
+    ?await db.rpc('education_admin_school_student_directory',{...common,l})
+    :await db.rpc('education_admin_school_directory',{...common,l,p_kind:kind});
+   if(error)throw new AdminSchoolError(error.code==='42501'?403:502);
+   const d=parseAdminDirectory(data,l,kind);
+   requireSame(d.allowedLevels);
+   return d;
+  };
+  const [students,teachers]=await Promise.all([directory('STUDENTS'),includeTeachers?directory('TEACHERS'):undefined]);
+  if(students.studentCount!==students.students.length||students.classCount!==students.classes.length||
+     (teachers&&teachers.teacherCount!==teachers.teachers.length))throw new AdminSchoolError(502);
+  return {educationLevel:l,classes:students.classes.map(c=>c.id),
+   students:students.students.map(({id,classId})=>({id,classId})),
+   teachers:teachers?.teachers.filter(t=>t.assignedLevels.includes(l)).map(t=>t.id)??[]};
+ }));
+ requireSame(await access());
+ const scopes=await Promise.all(rows.map(async row=>({...row,tasks:(await taskIds(db,common.o,row.educationLevel)).ids})));
+ requireSame(await access());
+ return {allowedLevels:levels,scopes};
+}
+
 export async function runAdminSchoolPreview(sessionId:string,level:SchoolLevel|null,action:Action,input:unknown){
  const actor=await requireSupabaseActor(sessionId);
  if(actor.role!=='ADMIN')throw new SupabaseActorAuthenticationError('Admin required.');
  const common={o:actor.organizationId,a:actor.id};let rpc:string,args:Record<string,unknown>;
  try{
+  if(action==='admin-report-scope'){
+   if(level!==null||typeof input!=='boolean')throw new AdminSchoolError(400);
+   try{return await reportScope(common,input);}
+   catch(e){if(e instanceof AdminSchoolError)throw e;throw new AdminSchoolError(502);}
+  }
   if(action==='admin-retired-password-count'){
    if(!level||input!==undefined)throw new AdminSchoolError(400);
    const db=getSupabaseServerClient();
@@ -57,23 +121,7 @@ export async function runAdminSchoolPreview(sessionId:string,level:SchoolLevel|n
     const db=getSupabaseServerClient();
     const access=await db.rpc('education_admin_school_access',common);
     if(access.error||!parseAdminSchoolAccess(access.data).allowedLevels.includes(level))throw new AdminSchoolError(403);
-    const ids:string[]=[];
-    const students=new Set<string>();
-    let cursor:string|undefined;
-    for(;;){
-     let query=db.from('tasks').select('id,student_id').eq('organization_id',actor.organizationId).eq('education_level',level).eq('is_deleted',false).order('id').limit(500);
-     if(cursor)query=query.gt('id',cursor);
-     const page=await query;
-     if(page.error||!page.data)throw new AdminSchoolError(502);
-     for(const row of page.data){
-      if(typeof row.id!=='string'||!row.id)throw new AdminSchoolError(502);
-      ids.push(row.id);
-      if(typeof row.student_id==='string'&&row.student_id)students.add(row.student_id);
-     }
-     if(page.data.length<500)break;
-     if(cursor===ids[ids.length-1])throw new AdminSchoolError(502);
-     cursor=ids[ids.length-1];
-    }
+    const {ids,students}=await taskIds(db,actor.organizationId,level);
     const passiveStudents=await passiveTaskStudents(db,actor.organizationId,level,students);
     return {educationLevel:level,ids,passiveStudents};
    }

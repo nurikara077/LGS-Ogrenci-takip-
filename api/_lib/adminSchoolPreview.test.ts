@@ -216,3 +216,45 @@ it('202 reads only a session-scoped class, validates branch identity and strips 
  rpc.mockResolvedValue({data:null,error:{code:'42501'}});
  expect((await call(action,{classId:'b'})).status).toHaveBeenCalledWith(403);
 });
+
+describe('admin report scope',()=>{
+ const action='admin-report-scope';
+ const access=(allowedLevels:string[])=>({data:{allowedLevels},error:null});
+ const directory=(kind:string)=>({data:{...model,kind,allowedLevels:[H]},error:null});
+ function taskPage(){
+  const q={select:vi.fn().mockReturnThis(),eq:vi.fn().mockReturnThis(),order:vi.fn().mockReturnThis(),
+   limit:vi.fn().mockReturnThis(),data:[{id:'task'}],error:null};
+  from.mockReturnValue(q);
+  return q;
+ }
+ it('rejects browser-chosen levels and malformed inputs',async()=>{
+  expect((await call(action,true,H)).status).toHaveBeenCalledWith(400);
+  expect((await call(action,{level:M},null)).status).toHaveBeenCalledWith(400);
+  expect(rpc).not.toHaveBeenCalled();
+ });
+ it('stops before task lookup if access changes during the directory reads',async()=>{
+  rpc.mockResolvedValueOnce(access([H])).mockResolvedValueOnce(directory('STUDENTS'))
+   .mockResolvedValueOnce(directory('TEACHERS')).mockResolvedValueOnce(access([M]));
+  expect((await call(action,true,null)).status).toHaveBeenCalledWith(403);
+  expect(from).not.toHaveBeenCalled();
+ });
+ it('discards the entire response on revocation during task lookup',async()=>{
+  rpc.mockResolvedValueOnce(access([H])).mockResolvedValueOnce(directory('STUDENTS'))
+   .mockResolvedValueOnce(access([H])).mockResolvedValueOnce(access([]));
+  taskPage();
+  const result=await call(action,false,null);
+  expect(result.status).toHaveBeenCalledWith(403);
+  expect(JSON.stringify(result.json.mock.calls)).not.toContain('task');
+ });
+ it('uses server identity and returns only scoped identifiers',async()=>{
+  rpc.mockResolvedValue(access([H])).mockResolvedValueOnce(access([H])).mockResolvedValueOnce(directory('STUDENTS'));
+  const q=taskPage();
+  const result=await call(action,false,null);
+  expect(result.status).toHaveBeenCalledWith(200);
+  expect(q.eq).toHaveBeenCalledWith('education_level',H);
+  expect(q.eq).toHaveBeenCalledWith('organization_id',session.organizationId);
+  expect(result.json).toHaveBeenCalledWith({success:true,data:{allowedLevels:[H],scopes:[
+    {educationLevel:H,classes:[],teachers:[],students:[],tasks:['task']}
+  ]}});
+ });
+});

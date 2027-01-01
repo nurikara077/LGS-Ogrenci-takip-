@@ -500,7 +500,8 @@ async function handleDataRequest(req: VercelRequest, res: VercelResponse) {
   if (isAdminSchoolAction(specialAction)) {
     if (!isTeacherPortalPreviewEnabled()) return res.status(404).json({success:false,error:'Kademe yönetimi bu ortamda etkin değil.'});
     const level=isSchoolLevel(body.educationLevel)?body.educationLevel:null;
-    if ((specialAction==='admin-school-management-access' && body.educationLevel!=null) || (specialAction!=='admin-school-management-access'&&!level)) return res.status(400).json({success:false,error:'Geçersiz kademe.'});
+    const unscoped=specialAction==='admin-school-management-access'||specialAction==='admin-report-scope';
+    if (unscoped ? body.educationLevel!=null : !level) return res.status(400).json({success:false,error:'Geçersiz kademe.'});
     try {return res.status(200).json({success:true,data:await runAdminSchoolPreview(actorId,level,specialAction,body.data)});}
     catch(error){
       const code=error instanceof SupabaseActorAuthenticationError?403:error instanceof AdminSchoolError?error.status:502;
