@@ -3,7 +3,7 @@
 <a id="plan-212"></a>
 ## 1 Ocak 2027 · 212–235 geliştirme planı
 
-[İnceleme ve öncelik gerekçeleri](docs/inceleme-212.md) · 13 açık görev. Sırada 223. Her maddede önce mevcut davranışı test et. Karşılanan ölçüt için kanıt ekle, yalnız eksik davranışı değiştir. Yeni özellikler öneridir. Bu plan canlı yayın veya uzak veri değişikliği onayı vermez.
+[İnceleme ve öncelik gerekçeleri](docs/inceleme-212.md) · 12 açık görev. Sırada 224. Her maddede önce mevcut davranışı test et. Karşılanan ölçüt için kanıt ekle, yalnız eksik davranışı değiştir. Yeni özellikler öneridir. Bu plan canlı yayın veya uzak veri değişikliği onayı vermez.
 
 ### 212–217 · Önce erişim ve kayıt güvenilirliği
 
@@ -24,7 +24,7 @@
 
 ### 223–226 · Öğretmen iş akışları
 
-- [ ] **223** · **Atama öncesi alıcı özeti** — TeacherSchoolAssignmentForm içinde son onaydan önce kademe, sınıf, benzersiz öğrenci sayısı ve tarihi göster. Hedef değişince özeti yenile. Boş hedefte gönderimi engelle.
+- [x] **223** · [Test sonuçları](docs/alici-223.md) · **Atama öncesi alıcı özeti** — TeacherSchoolAssignmentForm içinde son onaydan önce kademe, sınıf, benzersiz öğrenci sayısı ve tarihi göster. Hedef değişince özeti yenile. Boş hedefte gönderimi engelle.
 - [ ] **224** · **Teslim inceleme sırasında konumu koru** — Ödev ve öğrenci filtrelerini seçip bir teslimi incele. Listeye dönünce filtre, sıra ve kaydırma korunsun. Kademe değişince eski seçim temizlensin.
 - [ ] **225** · **Ödev durumlarını uzlaştır** — Bekleyen, teslim edilen, onaylı ve geciken sayılarını tekil ve paket ödevlerde öğrenci detaylarıyla karşılaştır. Örtüşen durumları açıkla. Sayaçtan açılan liste aynı kapsamı versin.
 - [ ] **226** · **Kaynak aramayı kolaylaştır** — Öğretmen kaynak seçiminde Türkçe I/İ, yazar veya yayınevi ve benzer kitap adlarını sına. Yalnız izinli kaynaklar listelensin. Arama temizlenince önceki sınıf ve ders seçimi korunsun.

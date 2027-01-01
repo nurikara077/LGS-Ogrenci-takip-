@@ -2087,3 +2087,97 @@ for(const role of ['STUDENT','TEACHER'])browserTest('222 '+role+' notification o
   expect(s.writes).toEqual([]);expect(s.errors).toEqual([]);
  }finally{await s.close();}
 },45000);
+
+browserTest('223 updates the assignment summary for scope, dates and overlapping test recipients',async()=>{
+ const s=await setup('TEACHER'),p=s.page;
+ const writes:any[]=[];
+ try{
+  await p.setViewportSize({width:320,height:830});
+  if(process.env.ASSIGNMENT_CSS){
+   for(const file of readdirSync('dist/assets').filter(n=>n.endsWith('.css')))
+    await p.addStyleTag({path:'dist/assets/'+file});
+  }
+  const roster=[{id:'a',name:'Ada'},{id:'b',name:'Ada'},{id:'c',name:'Can'}];
+  const tests=[['a','b'],['b']].map((missingStudentIds,i)=>({
+   id:'12345678-1234-4234-8234-12345678901'+i,number:i+1,questions:10,topicName:'Kesirler',
+   revision:1,remaining:missingStudentIds.length,missingStudentIds
+  }));
+  await p.route('**/api/data',async route=>{
+   const {action,educationLevel,data}=route.request().postDataJSON();
+   const ok=(fields:object)=>route.fulfill({json:{success:true,data:{educationLevel,...fields}}});
+   if(action==='teacher-school-assignment-create'){
+    writes.push(data);
+    return ok({requestId:data.requestId,studentCount:1,createdCount:1,replayed:false});
+   }
+   if(action!=='teacher-school-assignment-options')return route.fallback();
+   const base={recipientType:'CLASS',teacherId:'t',subjectId:'math',subjectName:'Matematik'};
+   const grade=educationLevel===M?8:11;
+   if(!data.target)return ok({targets:[{...base,recipientId:'cl',name:grade+'-A'},
+    {...base,recipientId:'second',name:grade+'-B'},{...base,recipientType:'STUDENT',recipientId:'c',name:'Can'}]});
+   const recipients=data.target.recipientId==='cl'?roster:roster.slice(2);
+   return ok({recipients,books:[{id:'book',name:'Kitap',startPage:1,endPage:50}],tests:[],
+    ...(data.resourceId?{classTopics:[{id:'q',name:'Kesirler',unitName:null,assigned:false,tests}]}:{})});
+  });
+  await p.getByText('Ödev Ver',{exact:true}).click();
+  const summary=p.getByRole('region',{name:'Gönderim özeti'});
+  const target=p.getByLabel('Sınıf ve ders'),submit=button(p,'Ödevi ver');
+  const check=async(...expected:string[])=>{
+   await summary.waitFor();
+   for(const text of expected){
+    if(/^\d+ öğrenci$/.test(text))expect(await summary.locator('strong').textContent()).toBe(text);
+    else expect(await summary.textContent()).toContain(text);
+   }
+  };
+  expect(await submit.isDisabled()).toBe(true);
+  await target.selectOption({index:1});await button(p,'Soru').click();
+  await p.getByLabel('Soru sayısı').fill('15');
+  await p.getByLabel('Başlangıç',{exact:true}).fill('2027-01-06');
+  await p.getByLabel('Teslim',{exact:true}).fill('2027-01-10');
+  await check('Ortaokul','8-A','Matematik','3 öğrenci','06.01.2027','10.01.2027');
+  if(process.env.ASSIGNMENT_CSS)expect(await summary.evaluate(el=>el.scrollWidth<=el.clientWidth)).toBe(true);
+  const scope=p.getByLabel(/^Öğrenci kapsamı/);
+  await scope.selectOption('SELECTED');
+  await check('0 öğrenci');
+  expect(await submit.isDisabled()).toBe(true);
+  await submit.evaluate(el=>(el as HTMLButtonElement).form!.requestSubmit());
+  await p.getByLabel('Can',{exact:true}).check();
+  await check('1 öğrenci','Seçili öğrenciler');
+  expect(writes).toEqual([]);
+  await target.selectOption({index:2});await button(p,'Soru').click();
+  await check('8-B','1 öğrenci');
+  expect(await summary.textContent()).not.toContain('8-A');
+  await p.getByLabel('Özel öğrenci (bireysel)').check();
+  await absent(summary);
+  await p.getByLabel('Öğrenci ve ders').selectOption({index:1});await button(p,'Sayfa').click();
+  await check('Bireysel','Can','1 öğrenci');
+  await p.getByLabel('Okul kademesi').selectOption(H);
+  await p.getByText('Lise Öğretmen Portalı',{exact:true}).waitFor();
+  await absent(summary);
+  await p.getByText('Ödev Ver',{exact:true}).click();
+  await target.selectOption({index:1});
+  await p.getByLabel(/^Kitap/).selectOption('book');
+  await p.getByRole('combobox',{name:'Konu',exact:true}).selectOption('q');
+  await p.getByLabel('Başlangıç',{exact:true}).fill('2027-01-06');
+  await p.getByLabel('Teslim',{exact:true}).fill('2027-01-10');
+  await p.getByLabel('Kontrol',{exact:true}).fill('2027-01-12');
+  await check('Lise','11-A','2 öğrenci','12.01.2027');
+  await scope.selectOption('SELECTED');
+  await p.getByLabel('Can',{exact:true}).check();
+  expect(await submit.isDisabled()).toBe(true);
+  await p.getByLabel('Ada',{exact:true}).first().check();
+  await p.getByRole('combobox',{name:'Konu',exact:true}).selectOption('q');
+  await check('Seçili öğrenciler','1 öğrenci');
+  await scope.selectOption('ALL');
+  await p.getByRole('combobox',{name:'Konu',exact:true}).selectOption('q');
+  await p.getByRole('checkbox',{name:/Test 1/}).uncheck();
+  await check('1 öğrenci');
+  await p.getByRole('checkbox',{name:/Test 2/}).uncheck();
+  expect(await submit.isDisabled()).toBe(true);
+  await p.getByRole('checkbox',{name:/Test 2/}).check();
+  await submit.click();
+  await expect.poll(()=>writes.length).toBe(1);
+  expect(writes[0]).toMatchObject({studentIds:['a','b','c'],taskDate:'2027-01-06',dueDate:'2027-01-10',controlDate:'2027-01-12'});
+  expect(writes[0].testSelections).toHaveLength(1);
+  expect(s.errors).toEqual([]);
+ }finally{await s.close();}
+},60000);

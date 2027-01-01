@@ -1,11 +1,12 @@
 import {useAssignmentDelivery} from './useAssignmentDelivery';
 import {AssignmentBookSelect} from './AssignmentBookSelect';
 import React,{useEffect,useRef,useState} from 'react';
-import type {SchoolLevel} from '../../utils/schoolLevelScope';
+import {SCHOOL_LEVEL_LABELS,type SchoolLevel} from '../../utils/schoolLevelScope';
 import {getLocalToday} from '../../utils/dateUtils';
 import {testBranchNotice,forSelectedStudents,assignmentTargetKey,getAssignableTopicTests,MAX_ASSIGNMENT_TESTS,parseAssignmentChoices,parseAssignmentInput,parseAssignmentOptions,parseAssignmentResult,type AssignmentChoice,type AssignmentInput,type AssignmentKind,type AssignmentOptions,type AssignmentTarget} from '../../utils/teacherSchoolAssignment';
 
 type Post=(action:string,level:SchoolLevel,data:unknown,signal:AbortSignal)=>Promise<unknown>;
+const dateLabel=(date:string)=>date?date.split('-').reverse().join('.'):'Seçilmedi';
 const field='mt-1 block w-full rounded-lg border border-slate-300 p-2';
 const shortcuts=[
  ['TEST_TARGET','Konu ve test'],['PAGE_TARGET','Sayfa'],['QUESTION_TARGET','Soru'],
@@ -76,13 +77,19 @@ export function TeacherSchoolAssignmentForm({level,student,paused=false,post,onB
  const topicTests=available.filter(t=>selected.includes(t.id));
  // Aggregate counts alone cannot identify the pupils who still need a test.
  const missingByStudent=new Map<string,number[]>();
- if(topicMode&&!individual&&topicTests.length&&topicTests.every(t=>t.missingStudentIds!==undefined)){
+ const hasCoverage=topicMode&&!individual&&topicTests.length>0&&topicTests.every(t=>t.missingStudentIds!==undefined);
+ if(hasCoverage){
   for(const test of topicTests)for(const id of test.missingStudentIds??[]){
    const numbers=missingByStudent.get(id)??[];
    numbers.push(test.number);
    missingByStudent.set(id,numbers);
   }
  }
+ // The server checks the whole selected roster, even when only some pupils need a test.
+ const deliveryRecipients=topicMode&&!topicTests.length?[]:
+  hasCoverage?recipients.filter(r=>missingByStudent.has(r.id)):recipients;
+ const invalidTests=topicMode&&(!topicTests.length||topicTests.length!==selected.length);
+ const noRecipients=!deliveryRecipients.length||staleSelection;
  const chooseTarget=(v:string)=>{
   drafts.current.clear();retry.current=null;
   setSelectionMode(student&&scope==='CLASS'?'SELECTED':'ALL');setSelectedStudents(student?[student.id]:[]);setTargetKey(v);setOptions(null);setResource('');setSelected([]);setTopicId('');setLo('');setHi('');setError('');
@@ -103,11 +110,11 @@ export function TeacherSchoolAssignmentForm({level,student,paused=false,post,onB
   if(!target||!options||busy||blockedTest)return;
   if(needsBook&&!book){setError('Kitap seçiniz.');return;}
   if(kind==='PAGE_TARGET'&&(!book?.startPage||!book.endPage||Number(lo)<book.startPage||Number(hi)>book.endPage)){setError('Sayfa aralığı kitabın atanmış sayfaları içinde olmalı.');return;}
-  if(topicMode&&(!topicTests.length||topicTests.length!==selected.length)){setError('Ödev verilmemiş ve yayımlanmış testleri olan bir konu seçiniz.');return;}
+  if(invalidTests){setError('Ödev verilmemiş ve yayımlanmış testleri olan bir konu seçiniz.');return;}
   if(staleSelection){setError('Alıcı listesi değişti. Öğrencileri yeniden seçin.');return;}
   const students=recipients.map(r=>r.id);
   if(student&&(!needsBook||students.length!==1||students[0]!==student.id)){setError('Öğrenci eşleşmesi doğrulanamadı.');return;}
-  if(!students.length||students.some(id=>!options.recipients.some(r=>r.id===id))){setError('Geçerli öğrenci seçimini kontrol edin.');return;}
+  if(noRecipients||students.some(id=>!options.recipients.some(r=>r.id===id))){setError('Geçerli öğrenci seçimini kontrol edin.');return;}
   const payload={target,studentIds:[...students].sort(),...(selectionMode==='SELECTED'?{selectionMode}:{}),resourceId:needsBook?resource:null,taskType:kind,title:title.trim()||null,
    taskDate:startDate,dueDate,targetQuestions:kind==='QUESTION_TARGET'?Number(amount):null,targetMinutes:kind==='DURATION_TARGET'?Number(amount):null,
    startPage:kind==='PAGE_TARGET'?Number(lo):null,endPage:kind==='PAGE_TARGET'?Number(hi):null,
@@ -115,7 +122,7 @@ export function TeacherSchoolAssignmentForm({level,student,paused=false,post,onB
   const signature=JSON.stringify(payload);if(retry.current?.signature!==signature)retry.current={signature,id:crypto.randomUUID()};
   let input:AssignmentInput;try{input=parseAssignmentInput({...payload,requestId:retry.current.id});}catch{setError('Ödev bilgilerini, tarihleri ve hedefi kontrol edin.');return;}
   setError('');
-  await deliver({names:recipients.map(r=>r.name),send:async signal=>{
+  await deliver({names:deliveryRecipients.map(r=>r.name),send:async signal=>{
    const result=parseAssignmentResult(await post('teacher-school-assignment-create',level,input,signal),level,input);
    return ()=>{retry.current=null;onSaved(result.studentCount,students.length-result.studentCount);};
   }});
@@ -168,7 +175,7 @@ export function TeacherSchoolAssignmentForm({level,student,paused=false,post,onB
     Alıcı listesi değişti. Öğrencileri yeniden seçin.
     <button type="button" className="ml-2 underline" disabled={busy} onClick={()=>{setSelectedStudents([]);resetTopic();}}>Seçimi temizle</button>
    </div>:!student&&recipients.length>0?<details className="rounded-lg border bg-slate-50 p-3 text-sm">
-    <summary className="cursor-pointer font-medium text-blue-900">Alıcıları kontrol et ({recipients.length})</summary>
+    <summary className="cursor-pointer font-medium text-blue-900">{hasCoverage?'Seçilen öğrenciler':'Alıcıları kontrol et'} ({recipients.length})</summary>
     <ul className="mt-2 max-h-40 space-y-1 overflow-y-auto [overflow-wrap:anywhere]">
      {recipients.map(r=><li key={r.id}>{r.name}</li>)}
     </ul>
@@ -219,7 +226,6 @@ export function TeacherSchoolAssignmentForm({level,student,paused=false,post,onB
    </section>}
 
    {(kind==='QUESTION_TARGET'||kind==='DURATION_TARGET')&&<label className="block text-sm font-medium">{kind==='QUESTION_TARGET'?'Soru sayısı':'Dakika'}<input required className={field} type="number" min={1} max={kind==='QUESTION_TARGET'?10000:1440} value={amount} disabled={busy} onChange={e=>setAmount(e.target.value)}/></label>}
-   {!topicMode&&!staleSelection&&recipients.length>0&&<p className="text-sm text-slate-700">{recipients.length} öğrenciye ödev verilecek{selectionMode==='ALL'&&target.recipientType==='CLASS'?' (tüm aktif sınıf).':'.'}</p>}
   </>}
   {(!topicMode||topic)&&<>
    {!topicMode&&<label className="block text-sm font-medium">Açıklama<textarea className={field} required={kind==='FREE_TASK'} maxLength={500} value={title} disabled={busy} onChange={e=>setTitle(e.target.value)} rows={2}/></label>}
@@ -231,9 +237,30 @@ export function TeacherSchoolAssignmentForm({level,student,paused=false,post,onB
   </>}
   </>}
   {error&&<button type="button" disabled={busy} onClick={()=>{chooseBook('');setVersion(v=>v+1);}} className="text-sm text-blue-800 underline">Tekrar dene</button>}
+  {choice&&options&&!staleSelection&&!blockedTest&&(!topicMode||topic)&&
+   <section aria-label="Gönderim özeti" aria-live="polite" aria-atomic="true"
+    className="min-w-0 rounded-xl border border-blue-200 bg-blue-50 p-3 text-sm text-blue-950 [overflow-wrap:anywhere]">
+    <div className="flex flex-wrap items-center justify-between gap-2">
+     <h3 className="font-semibold">Gönderim özeti</h3>
+     <strong className="rounded-lg bg-white px-2 py-1 tabular-nums">
+      {deliveryRecipients.length} öğrenci
+     </strong>
+    </div>
+    <p className="mt-1 font-medium">{SCHOOL_LEVEL_LABELS[level]} · {individual?'Bireysel · ':''}{choice.name}{individual&&student?.className?' · '+student.className:''} · {choice.subjectName}</p>
+    {!individual&&<p className="text-xs">{subset?'Seçili öğrenciler':'Tüm aktif sınıf'}{student?' · '+student.name:''}</p>}
+    {hasCoverage&&deliveryRecipients.length<recipients.length&&
+     <p className="mt-1">{recipients.length-deliveryRecipients.length} öğrenci seçili testlerin tümünü daha önce aldı.</p>}
+    {topicMode&&topicTests.length>0&&!individual&&!hasCoverage&&<p className="mt-1">Seçilen öğrenci sayısı gösteriliyor. Yeni test alacakların kesin sayısı doğrulanamadı.</p>}
+    {invalidTests&&<p className="mt-1 font-medium">Uygun bir test seçin.</p>}
+    <dl className="mt-2 flex flex-wrap gap-x-5 gap-y-2 border-t border-blue-200 pt-2 tabular-nums">
+     <div><dt className="text-xs">Başlangıç</dt><dd>{dateLabel(startDate)}</dd></div>
+     <div><dt className="text-xs">Teslim</dt><dd>{dateLabel(dueDate)}</dd></div>
+     {topicMode&&<div><dt className="text-xs">Kontrol</dt><dd>{dateLabel(controlDate)}</dd></div>}
+    </dl>
+   </section>}
   <div className="flex flex-wrap justify-end gap-2">
    <button type="button" disabled={busy} onClick={onClose} className="rounded-lg border border-slate-300 px-4 py-2 text-sm">Vazgeç</button>
-   <button type="submit" disabled={busy||blockedTest||!options||!target||staleSelection||!recipients.length||(needsBook&&!book)||(topicMode&&!topicTests.length)} className="rounded-lg bg-blue-900 px-4 py-2 text-sm text-white disabled:opacity-50">{busy?'Kaydediliyor…':'Ödevi ver'}</button>
+   <button type="submit" disabled={busy||blockedTest||!options||!target||noRecipients||(needsBook&&!book)||invalidTests} className="rounded-lg bg-blue-900 px-4 py-2 text-sm text-white disabled:opacity-50">{busy?'Kaydediliyor…':'Ödevi ver'}</button>
   </div>
   <details className="border-t pt-3 text-sm">
    <summary className="cursor-pointer font-medium text-slate-700">Diğer ödev seçenekleri</summary>
