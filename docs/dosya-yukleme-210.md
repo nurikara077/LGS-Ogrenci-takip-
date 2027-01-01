@@ -53,3 +53,7 @@ Aynı sentetik öğrenciyle, statik yanıt başına 80 ms bekleme ve gecikmesiz 
 | Yerel deneme | 559,5 | 461,5 |
 
 Önceki 12,5 ms gerileme tekrarlanmadı. Aynı koşulda mevcut sürüm önceki sürümden 34,5 ms daha erken hazır oldu. Deneme ise mevcut sürümden 26,5 ms daha geç hazır olduğu için uygulamaya alınmadı. Bu sonuç fiziksel cihazda hızlanma garantisi vermez. Tek kademe ve yenileme istek sayısını denetleyen tarayıcı testi eklendi. Sırada fiziksel cihaz kontrolü var.
+
+## 1 Ocak 2027 · Cihaz testi ertelendi
+
+Kullanıcı fiziksel telefon ve tablet kontrolünü erteledi. Yerel staging 4b03cda üzerinde öğrenci paneli, haftalık program, öğretmen görünümü ve kademe geçişlerini kapsayan 8 dosyada 93/93 test geçti. Bu tur yeni performans ölçümü veya kullanıcı kabulü sayılmaz.
