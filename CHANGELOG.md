@@ -1,5 +1,7 @@
 # Tarhan360 – Değişiklik geçmişi
 
+> 1 Ocak 2027 · [217 · Staging otomatik kontrolleri](docs/ci-217.md) tamamlandı. Staging gönderimi ve taslak çekme isteği için belge, test, tip ve derleme kontrolleri geçti. Sırada 218.
+
 > 1 Ocak 2027 · [216 · Açık yönetici ekranında yetki değişimi](docs/yetki-216.md) tamamlandı. 107 hedefli test geçti. Genel Bakış ve raporlarda eski kapsam temizleniyor. Sırada 217.
 
 > 1 Ocak 2027 · [215 · Öğretmen ödevinde tekrar deneme](docs/atama-215.md) tamamlandı. 59 hedefli test ve bellek içi SQL provası geçti. Kayıp yanıtta aynı işlem kimliğiyle tekrar ve eksik test listesi eklendi.
