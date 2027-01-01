@@ -47,3 +47,12 @@ export async function schoolNotificationRequest(action:string,level:SchoolLevel,
  if(!response.ok)throw Error(response.status===409?'Alıcı listesi veya istek değişti. Yeniden kontrol edin.':'Bildirim işlemi doğrulanamadı.');
  const data=rec(await response.json());if(data.success!==true)return fail();return data.data;
 }
+
+export function parseNotificationTarget(value:unknown,level:SchoolLevel,id:string){
+ const data=rec(value);
+ if(data.educationLevel!==level||data.notificationId!==id)return fail();
+ if(data.target===null)return null;
+ const target=rec(data.target);
+ if(!Array.isArray(target.lines)||target.lines.length>16)return fail();
+ return {heading:str(target.heading,2000),lines:target.lines.map(line=>str(line,2000))};
+}

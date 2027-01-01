@@ -1,14 +1,21 @@
+import {notificationTarget} from './schoolNotificationTarget.js';
 import {getSupabaseServerClient} from './supabase.js';
 import {requireSupabaseActor,SupabaseActorAuthenticationError} from './supabaseActor.js';
 import type {SchoolLevel} from '../../src/utils/schoolLevelScope.js';
 import {parseNotificationScope,parseMarkInput,parseMarkResult,parseAudienceInput,parseAudiencePreview,parseAnnouncementRequest,parseAnnouncementResult} from '../../src/utils/schoolNotifications.js';
-const actions=['school-notifications-list','school-notifications-mark','admin-school-announcement-preview','admin-school-announcement-send'] as const;
+const actions=['school-notifications-list','school-notifications-target','school-notifications-mark','admin-school-announcement-preview','admin-school-announcement-send'] as const;
 export type SchoolNotificationAction=typeof actions[number];
 export function isSchoolNotificationAction(v:unknown):v is SchoolNotificationAction{return actions.some(a=>a===v);}
 export class SchoolNotificationError extends Error{constructor(readonly status:400|403|409|502){super('School notification operation failed.');}}
 export async function runSchoolNotificationPreview(sessionUserId:string,l:SchoolLevel,action:SchoolNotificationAction,input:unknown){
  const actor=await requireSupabaseActor(sessionUserId);
  if(action.startsWith('admin-')&&actor.role!=='ADMIN')throw new SupabaseActorAuthenticationError('Admin required.');
+ if(action==='school-notifications-target'){
+  let notificationId;
+  try{notificationId=parseMarkInput(input).notificationId;}catch{throw new SchoolNotificationError(400);}
+  if(!notificationId)throw new SchoolNotificationError(400);
+  return {educationLevel:l,notificationId,target:await notificationTarget(actor,l,notificationId)};
+ }
  const common={o:actor.organizationId,a:actor.id,l};let rpc:string,args:Record<string,unknown>;
  try{
   switch(action){

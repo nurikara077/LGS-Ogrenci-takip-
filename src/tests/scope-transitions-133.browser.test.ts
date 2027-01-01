@@ -2023,3 +2023,67 @@ browserTest('221 student exam filters switch the individual comparison independe
   expect(s.writes).toEqual([]);expect(s.errors).toEqual([]);
  }finally{await s.close();}
 },45000);
+
+for(const role of ['STUDENT','TEACHER'])browserTest('222 '+role+' notification opens its record and returns to the list',async()=>{
+ const s=await setup(role),p=s.page;
+ const items=Array.from({length:35},(_,i)=>({
+  id:'n'+i,userId:'account',type:i===0?'ANNOUNCEMENT':role==='TEACHER'?'STUDY_RECORD_ENTERED':'NEW_TASK',
+  title:'Bildirim '+i,message:'Sentetik metin',createdAt:'2026-12-01T09:00:00Z',isRead:false
+ }));
+ const requested:string[]=[];
+ try{
+  await p.route('**/api/data',async route=>{
+   const {action,educationLevel,data}=route.request().postDataJSON();
+   const ok=(fields:object)=>route.fulfill({json:{success:true,data:{educationLevel,...fields}}});
+   if(action==='school-notifications-list')return ok({notifications:items,notificationCount:35,unreadCount:35});
+   if(action!=='school-notifications-target')return route.fallback();
+   const {notificationId}=data;
+   requested.push(notificationId);
+   return ok({notificationId,target:notificationId==='n26'?{heading:'Seçili kayıt',lines:['Matematik','12 soru']}:null});
+  });
+  if(process.env.NOTIFICATION_CSS){
+   for(const name of readdirSync('dist/assets').filter(n=>n.endsWith('.css')))
+    await p.addStyleTag({path:'dist/assets/'+name});
+  }else await p.addStyleTag({content:'[role=dialog] .overflow-y-auto {max-height:320px;overflow:auto}'});
+  if(role==='STUDENT')await button(p,'Ortaokul').click();
+  else{
+   await p.getByText('Ödev Ver',{exact:true}).waitFor();
+   await p.evaluate(()=>window.dispatchEvent(new Event('focus')));
+  }
+  await button(p,'Bildirimler').click();
+  const dialog=p.getByRole('dialog');
+  const list=dialog.locator('div.divide-y');
+  await list.locator('article').first().waitFor();
+  const link=(i:number)=>list.locator('article').nth(i).getByRole('button',{name:/aç$/});
+  expect(await link(0).count()).toBe(0);
+  await link(26).scrollIntoViewIfNeeded();
+  const top=await list.evaluate(el=>el.scrollTop);
+  expect(top).toBeGreaterThan(0);
+  await link(26).click();
+  await dialog.getByText('Seçili kayıt').waitFor();
+  await dialog.getByText('12 soru').waitFor();
+  await p.evaluate(()=>history.back());
+  await link(26).waitFor();
+  expect(await list.evaluate(el=>el.scrollTop)).toBe(top);
+  expect(await link(26).evaluate(el=>el===document.activeElement)).toBe(true);
+  await link(27).click();
+  await dialog.getByText(/Bu kayıt açılamıyor/).waitFor();
+  expect(await dialog.getByText('Seçili kayıt').count()).toBe(0);
+  await dialog.getByRole('button',{name:/Bildirimlere dön/}).click();
+  await link(27).waitFor();
+  expect(await list.evaluate(el=>el.scrollTop)).toBe(top);
+  expect(requested).toEqual(['n26','n27']);
+  const y=await link(26).evaluate(el=>el.getBoundingClientRect().top);
+  await link(26).click();
+  await dialog.getByText('Seçili kayıt').waitFor();
+  items.unshift({...items[1],id:'new',title:'Yeni bildirim'});
+  items.pop();
+  await p.evaluate(()=>window.dispatchEvent(new Event('focus')));
+  await list.getByText('Yeni bildirim').waitFor({state:'attached'});
+  await p.keyboard.press('Escape');
+  await link(27).waitFor();
+  expect(await link(27).evaluate(el=>el===document.activeElement)).toBe(true);
+  expect(Math.abs(await link(27).evaluate(el=>el.getBoundingClientRect().top)-y)).toBeLessThan(2);
+  expect(s.writes).toEqual([]);expect(s.errors).toEqual([]);
+ }finally{await s.close();}
+},45000);

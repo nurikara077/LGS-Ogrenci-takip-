@@ -1,5 +1,7 @@
 # Tarhan360 – Bilinen sorunlar ve doğrulama bekleyen konular
 
+> 1 Ocak 2027 · [222 · Bildirimden ilgili kayda dönüş](docs/bildirim-222.md) tamamlandı. Öğrenci ve öğretmende kayıt ayrıntısı, güncel erişim ve listeye dönüş eklendi. 22 hedefli test ve iki Chromium senaryosu geçti. Sırada 223.
+
 > 1 Ocak 2027 · [221 · Öğrencinin sınav gelişimi](docs/sinav-221.md) tamamlandı. Son iki karşılaştırılabilir sınavın ders netleri ve farkları gösteriliyor. Günlük grafik korundu. 57 hedefli test ve öğrenci ekranı Chromium kontrolü geçti. Sırada 222.
 
 > 1 Ocak 2027 · [220 · Uzun ödev geçmişinde hata kurtarma](docs/hafta-220.md) tamamlandı. İki kademede gecikme, HTTP 503 ve yinelenen kimlik sonrası aynı haftada 501/501 ödev doğrulandı. Uygulama kodu korundu. Sırada 221.

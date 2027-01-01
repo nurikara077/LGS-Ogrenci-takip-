@@ -3,7 +3,7 @@
 <a id="plan-212"></a>
 ## 1 Ocak 2027 · 212–235 geliştirme planı
 
-[İnceleme ve öncelik gerekçeleri](docs/inceleme-212.md) · 14 açık görev. Sırada 222. Her maddede önce mevcut davranışı test et. Karşılanan ölçüt için kanıt ekle, yalnız eksik davranışı değiştir. Yeni özellikler öneridir. Bu plan canlı yayın veya uzak veri değişikliği onayı vermez.
+[İnceleme ve öncelik gerekçeleri](docs/inceleme-212.md) · 13 açık görev. Sırada 223. Her maddede önce mevcut davranışı test et. Karşılanan ölçüt için kanıt ekle, yalnız eksik davranışı değiştir. Yeni özellikler öneridir. Bu plan canlı yayın veya uzak veri değişikliği onayı vermez.
 
 ### 212–217 · Önce erişim ve kayıt güvenilirliği
 
@@ -20,7 +20,7 @@
 - [x] **219** · [Test sonuçları](docs/takvim-219.md) · **Bugün ve haftalık plan tutarlılığı** — Pazar gecesi, pazartesi sabahı ve yıl geçişini İstanbul saatine göre sına. Ana kart, günlük liste ve haftalık planda aynı ödev tek sayılıp yalnız kontrol günleri ayrı gösterilsin.
 - [x] **220** · [Test sonuçları](docs/hafta-220.md) · **Uzun ödev geçmişinde hata kurtarma** — İkinci sayfası geciken ve hata veren haftayı sına. Eksik yükleme boş hafta gibi görünmesin. Tekrar deneme seçilen haftayı korusun ve yinelenen satır üretmesin.
 - [x] **221** · [Test sonuçları](docs/sinav-221.md) · **Öğrencinin sınav gelişimini açıklama** — Aynı sınav türündeki son iki karşılaştırılabilir sonucu ders bazında göster. Farklı türleri karıştırma. Tek sınav, eksik ders ve sıfır net için ayrı örneklerle hesapları doğrula.
-- [ ] **222** · **Bildirimden ilgili kayda dönüş** — Öğrenci ve öğretmende mevcut bildirim hedeflerini listele. Geçerli hedef doğru kaydı açsın. Silinmiş veya erişimi kapanmış hedefte açıklama gösterilsin. Geri dönüşte liste konumu korunsun.
+- [x] **222** · [Test sonuçları](docs/bildirim-222.md) · **Bildirimden ilgili kayda dönüş** — Öğrenci ve öğretmende mevcut bildirim hedeflerini listele. Geçerli hedef doğru kaydı açsın. Silinmiş veya erişimi kapanmış hedefte açıklama gösterilsin. Geri dönüşte liste konumu korunsun.
 
 ### 223–226 · Öğretmen iş akışları
 
