@@ -2,6 +2,8 @@ name: CI
 
 on:
   pull_request:
+  push:
+    branches: [staging]
 
 permissions:
   contents: read
@@ -22,11 +24,14 @@ jobs:
           node-version: 24
           cache: npm
 
+      - name: Validate documentation and task numbers
+        run: npm run check:docs
+
       - name: Install dependencies
         run: npm ci
 
       - name: Run tests
-        run: npm test
+        run: npm test -- --maxWorkers=2
 
       - name: Run TypeScript checks
         run: npm run lint

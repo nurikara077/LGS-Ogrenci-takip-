@@ -15,9 +15,9 @@
 
 | Aday | Risk | Kanıt ve öneri |
 | --- | --- | --- |
-| [QuickSwitchModal](../src/components/common/QuickSwitchModal.tsx) | Düşük–orta | Giriş bağlantısı yok. resource-header-sticky testi Navbar içinde bulunmamasını denetliyor. Geçiş ve oturum açma akışlarını sınamadan bağlı yardımcıları kaldırma. |
-| [StudentOverdueTasksView](../src/components/student/StudentOverdueTasksView.tsx) | Orta | Uygulama bağlantısı yok. Kurtarma betiğinde ve kaynak karşılaştırmasında adı var. Öğrenci geciken ödevler ekranıyla eşdeğerliği doğrula. |
-| [ClassAnalytics](../src/components/teacher/ClassAnalytics.tsx) | Orta | Paket dışında. Tarihsel kurtarma listesinde yer alıyor. Öğretmen sınıf raporları ve önceki ekranın özelliklerini karşılaştır. |
+| [QuickSwitchModal](https://github.com/nurikara077/LGS-Ogrenci-takip-/blob/e12b19eb563fc13105e2fc3993019a2aaa8cc8f2/src/components/common/QuickSwitchModal.tsx) | Düşük–orta | Giriş bağlantısı yok. resource-header-sticky testi Navbar içinde bulunmamasını denetliyor. Geçiş ve oturum açma akışlarını sınamadan bağlı yardımcıları kaldırma. |
+| [StudentOverdueTasksView](https://github.com/nurikara077/LGS-Ogrenci-takip-/blob/e12b19eb563fc13105e2fc3993019a2aaa8cc8f2/src/components/student/StudentOverdueTasksView.tsx) | Orta | Uygulama bağlantısı yok. Kurtarma betiğinde ve kaynak karşılaştırmasında adı var. Öğrenci geciken ödevler ekranıyla eşdeğerliği doğrula. |
+| [ClassAnalytics](https://github.com/nurikara077/LGS-Ogrenci-takip-/blob/e12b19eb563fc13105e2fc3993019a2aaa8cc8f2/src/components/teacher/ClassAnalytics.tsx) | Orta | Paket dışında. Tarihsel kurtarma listesinde yer alıyor. Öğretmen sınıf raporları ve önceki ekranın özelliklerini karşılaştır. |
 | [supabaseUsersRepository](../api/_lib/supabaseUsersRepository.ts) | Yüksek | readShadowUsers için çağrı bulunamadı. Harici tanılama veya geçiş kullanımı olup olmadığını ayrıca denetle. |
 | [educationDatabaseClient](../api/_lib/educationDatabaseClient.ts) | Yüksek | Dış çağrı bulunamadı. Yetkilendirme ve kurtarma kapsamı nedeniyle [kaynak karşılaştırması](birlestirme-durumu.md) ile birlikte koru. |
 
