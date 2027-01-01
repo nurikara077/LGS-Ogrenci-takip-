@@ -1,5 +1,7 @@
 # Tarhan360 – Değişiklik geçmişi
 
+> 1 Ocak 2027 · [220 · Uzun ödev geçmişinde hata kurtarma](docs/hafta-220.md) tamamlandı. İki kademede gecikme, HTTP 503 ve yinelenen kimlik sonrası aynı haftada 501/501 ödev doğrulandı. Uygulama kodu korundu. Sırada 221.
+
 > 1 Ocak 2027 · [219 · Bugünkü görevler ve haftalık plan](docs/takvim-219.md) tamamlandı. Yenile sonrasında güncel hafta okul tarihini izliyor. Seçilmiş diğer haftalar korunuyor. 10 Chromium senaryosu ve 61 hedefli test geçti. Sırada 220.
 
 > 1 Ocak 2027 · [218 · Çalışma formundan ayrılma](docs/form-218.md) tamamlandı. Düzenlenmiş formdan ayrılmak için onay isteniyor. 7 Chromium senaryosu ve 21 hedefli test geçti. Sırada 219.

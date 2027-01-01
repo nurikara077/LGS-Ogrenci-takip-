@@ -1917,3 +1917,63 @@ for(const level of ['Ortaokul','Lise'])browserTest('219 Istanbul year and week b
   expect(s.writes).toEqual([]);expect(s.errors).toEqual([]);
  }finally{await s.close();}
 },45000);
+
+for(const level of ['Ortaokul','Lise'])browserTest('220 delayed second page and recovery on a historical week · '+level,async()=>{
+ const previous='2026-12-14',range='14.12.2026 – 20.12.2026';
+ const rows=Array.from({length:501},(_,i)=>({
+  id:'task-'+i,title:'Satır '+i,taskDate:previous,dueDate:previous,canSubmit:false
+ }));
+ const s=await setup('STUDENT',()=>({today:day,tasks:rows})),p=s.page;
+ const offsets:number[]=[];
+ let release=()=>{};
+ const gate=new Promise<void>(resolve=>{release=resolve;});
+ try{
+  await p.route('**/api/data',async route=>{
+   const {action,educationLevel,data}=route.request().postDataJSON();
+   if(action!=='student-school-portal'||!data?.weekStart)return route.fallback();
+   if(data.weekStart!==previous){
+    return route.fulfill({json:{success:true,data:{educationLevel,userId:'account',studentId:'pupil',
+     weekStart:data.weekStart,taskCount:0,tasks:[]}}});
+   }
+   offsets.push(data.offset);
+   if(data.offset===500&&offsets.length===2){
+    await gate;
+    return route.fulfill({status:503,json:{success:false}});
+   }
+   // The first retry repeats the last ID from page one instead of task-500.
+   if(data.offset===500)rows[500].id=offsets.length===4?rows[499].id:'task-500';
+   return route.fallback();
+  });
+  await button(p,level).click();
+  await button(p,'Haftalık programım').click();
+  const empty=p.getByText('Planlanmış ödev yok.',{exact:true});
+  await empty.first().waitFor();
+  expect(await empty.count()).toBe(7);
+  await button(p,'Önceki').click();
+  const selected=p.getByText(range,{exact:true});
+  const titles=p.locator('main article h3');
+  const incomplete=async()=>{
+   await selected.waitFor();
+   expect(await empty.count()).toBe(0);
+   expect(await titles.count()).toBe(0);
+   expect(await p.getByText(/^\d+ görev · \d+ öğretmen onaylı$/).count()).toBe(0);
+  };
+  await expect.poll(()=>offsets.length).toBe(2);
+  await p.getByText('Haftalık ödevler yükleniyor…',{exact:true}).waitFor();
+  await incomplete();
+  release();
+  const error=p.getByRole('alert').filter({hasText:'Haftalık plan yüklenemedi.'});
+  for(const count of [2,4]){
+   await expect.poll(()=>offsets.length).toBe(count);
+   await error.waitFor();
+   await incomplete();
+   await button(p,'Tekrar dene').click();
+  }
+  await p.getByText('501 görev · 0 öğretmen onaylı',{exact:true}).waitFor();
+  await selected.waitFor();
+  expect(await titles.allTextContents()).toEqual(rows.map(row=>row.title));
+  expect(await error.count()).toBe(0);
+  expect(offsets).toEqual([0,500,0,500,0,500]);
+  expect(s.writes).toEqual([]);expect(s.errors).toEqual([]);
+ }finally{release();await s.close();}
+},45000);
