@@ -1,3 +1,4 @@
+import {usePortalHistory} from '../../hooks/usePortalHistory';
 import {SchoolNotificationsDialog,useSchoolNotifications} from '../common/SchoolNotifications';
 import React, {useCallback, useEffect, useState} from 'react';
 import {ArrowUpRight, Pencil, Plus, ClipboardList, Clock3, CircleAlert, ArrowRight, BookOpen, CalendarDays, ClipboardCheck, GraduationCap, Library, RefreshCw, Users} from 'lucide-react';
@@ -156,6 +157,16 @@ export function TeacherSchoolPortalPreview() {
       load(selectedLevel,false);
     }
   };
+  usePortalHistory(selectedLevel ?? request.level, 'dashboard',
+    {view,reportStudent,weeklyStudent,shortcut,query,detailSection,dailyDate}, homeworkBusy, entry=>{
+      setAssigning(false);setAssigned(false);setNotificationsOpen(false);setPriorSaved(false);
+      setView(entry.view);setReportStudent(entry.reportStudent);setWeeklyStudent(entry.weeklyStudent);
+      setShortcut(entry.shortcut);setQuery(entry.query);setDetailSection(entry.detailSection);setDailyDate(entry.dailyDate);
+      if (entry.view === 'detail' || entry.view === 'prior' || entry.view === 'dashboard' || entry.view === 'students') {
+        load(selectedLevel ?? request.level,false,
+          entry.view === 'detail' || entry.view === 'prior' ? entry.reportStudent ?? undefined : undefined);
+      }
+    });
   const studentLinks = (id:string) => <>
     <button type="button" className="rounded-lg border px-2 py-1 text-xs text-blue-900" onClick={()=>{
       if(!selectedLevel||!snapshot?.students.some(s=>s.id===id))return;

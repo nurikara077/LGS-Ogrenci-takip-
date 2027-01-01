@@ -1,3 +1,4 @@
+import {usePortalHistory} from '../../hooks/usePortalHistory';
 import {BookCard} from '../common/BookCard';
 import {StudentStudyFilters} from './StudentStudyFilters';
 import {studentStudyPeriods} from '../../utils/studentStudyPeriods';
@@ -176,6 +177,10 @@ function StudentProfile({selected,switchLevel}:{selected:SchoolLevel;switchLevel
  useEffect(()=>{const c=new AbortController();void studentPortalRequest('student-school-portal',selected,undefined,c.signal).then(v=>parseStudentPortalSnapshot(v,currentUser.id,selected)).then(d=>{if(!c.signal.aborted){setData(d);setWeek(w=>w??schoolMonday(d.today));}}).catch(e=>{if(!c.signal.aborted){setFailure(e instanceof SchoolAccessDenied?e.message:'Öğrenci paneli yüklenemedi. Lütfen tekrar deneyin.');setData(null);}});return()=>c.abort();},[currentUser.id,rev,selected]);
  useEffect(()=>()=>mutation.current?.abort(),[currentUser.id]);
  const [examFilter,setExamFilter]=useState('ALL');
+ usePortalHistory(selected, 'home', {view:panel,filter,examFilter,week}, busy || isLoggingOut, entry=>{
+   setSelection(null);setWriteError(null);setShowNotifications(false);
+   setPanel(entry.view);setFilter(entry.filter);setExamFilter(entry.examFilter);setWeek(entry.week);
+ });
  const examRows=(data?.exams.results??[]).filter(e=>examFilter==='ALL'||e.examType===examFilter);
  const level=data?.educationLevel??null;
  const notifications=useSchoolNotifications(level,currentUser.id);
