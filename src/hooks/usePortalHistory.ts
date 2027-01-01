@@ -3,6 +3,7 @@ import {useEffect, useRef} from 'react';
 // Keep route details in this mounted portal only, never in a URL or persisted history.
 export function usePortalHistory<T extends {view: string}>(
   scope: string | null, home: string, route: T, busy: boolean, restore: (entry: T) => void,
+  canLeave: () => boolean = () => true,
 ) {
   const stack = useRef<{scope: string; token: string; entries: T[]; index: number} | null>(null);
 
@@ -31,12 +32,16 @@ export function usePortalHistory<T extends {view: string}>(
       const target = event.state?.index;
       if (event.state?.portal !== token || !Number.isInteger(target) || !entries[target]) {
         // A previous sign-in or school cannot supply a route for this portal.
+        if (!canLeave()) {
+          history.pushState({portal: token, index: current.index}, '');
+          return;
+        }
         stack.current = null;
         restore(entries[0]);
         return;
       }
       if (target === current.index) return;
-      if (busy) {
+      if (busy || !canLeave()) {
         history.go(current.index - target);
         return;
       }

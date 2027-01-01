@@ -176,8 +176,14 @@ browserTest('133 student profile switch discards open study form and task filter
   await button(p,'Ödevler').click();await button(p,'Tümü').click();
   await button(p,'Teslim et').click();
   const note=p.getByLabel('Not (isteğe bağlı)');await note.fill('ÖĞRENCİ TASLAK');
+  p.once('dialog',d=>d.dismiss());
+  await button(p,'Kademe değiştir').click();
+  expect(await note.inputValue()).toBe('ÖĞRENCİ TASLAK');
+  p.once('dialog',d=>d.accept());
   await button(p,'Kademe değiştir').click();await absent(note);await button(p,'Lise').click();
   await p.getByText('Merhaba, Lise Öğrenci',{exact:true}).waitFor();expect(await p.getByText('Orta Ödev',{exact:true}).count()).toBe(0);
+  await button(p,'Ödevler').click();await button(p,'Teslim et').click();
+  expect(await note.inputValue()).toBe('');
   await button(p,'Kademe değiştir').click();await button(p,'Ortaokul').click();await p.getByText('Merhaba, Orta Öğrenci',{exact:true}).waitFor();
   await absent(note);expect(await button(p,'Tümü').count()).toBe(0);expect(s.writes).toEqual([]);expect(s.errors).toEqual([]);
  }finally{await s.close();}
@@ -1607,6 +1613,7 @@ browserTest('214 lost delivery response reuses the request across a reopened for
    expect(await p.getByText(/Ödev teslim edildi/).count()).toBe(0);
   };
   await open();
+  p.once('dialog',d=>d.accept());
   await button(p,'Vazgeç').click();
   await open();
   await button(p,'Tekrar dene').click();
@@ -1770,3 +1777,79 @@ browserTest('215 timeout waits for manual retry and respects a revoked assignmen
   expect(s.errors).toEqual([]);
  }finally{await s.close();}
 },50000);
+
+for(const action of ['Geri','Kaynaklar','Vazgeç'] as const){
+ browserTest('218 empty and edited study form · '+action,async()=>{
+  const s=await setup('STUDENT'),p=s.page;
+  try{
+   const prompts:string[]=[];
+   let discard=false;
+   p.on('dialog',async d=>{
+    prompts.push(d.message());
+    if(discard)await d.accept();else await d.dismiss();
+   });
+   await button(p,'Ortaokul').click();
+   const open=async()=>{
+    if(action!=='Vazgeç'||!await button(p,'Teslim et').isVisible())await button(p,'Ödevler').click();
+    await button(p,'Teslim et').click();
+   };
+   const leave=async()=>{
+    if(action==='Geri')await p.evaluate(()=>history.back());
+    else await button(p,action).click();
+   };
+   const note=p.getByLabel('Not (isteğe bağlı)'),questions=p.getByLabel('Çözülen soru');
+   await button(p,'Ödevler').click();
+   await button(p,'Teslim et').click();
+   await note.waitFor();
+   await leave();await absent(note);
+   expect(prompts).toHaveLength(0);
+   await open();
+   await questions.fill('12');await note.fill('İkinci deneme');
+   const start=await p.evaluate(()=>history.state.index);
+   await leave();
+   await expect.poll(()=>prompts.length,{timeout:2000}).toBe(1);
+   await p.waitForFunction(i=>history.state.index===i,start);
+   expect(await questions.inputValue()).toBe('12');
+   expect(await note.inputValue()).toBe('İkinci deneme');
+   discard=true;
+   await leave();await absent(note);
+   expect(prompts).toHaveLength(2);
+   if(action==='Geri')await p.getByText('Merhaba, Orta Öğrenci',{exact:true}).waitFor();
+   if(action==='Kaynaklar')await p.getByRole('heading',{name:'Kaynaklar',exact:true}).first().waitFor();
+   await open();
+   expect(await note.inputValue()).toBe('');
+   await questions.fill('1');await questions.fill('0');
+   await button(p,'Vazgeç').click();await absent(note);
+   expect(prompts).toHaveLength(2);
+   expect(s.writes).toEqual([]);expect(s.errors).toEqual([]);
+  }finally{await s.close();}
+ },30000);
+}
+
+browserTest('218 prefilled pages, refresh and switching assignments',async()=>{
+ const s=await setup('STUDENT',()=>({today:day,tasks:[
+  {kind:'PAGE_TARGET',startPage:1,endPage:20,remainingPages:[[2,5],[9,12]]},{}
+ ]})),p=s.page;
+ try{
+  let prompts=0;
+  p.on('dialog',async d=>{prompts++;await d.dismiss();});
+  await button(p,'Ortaokul').click();
+  await button(p,'Ödevler').click();
+  const first=p.getByLabel('İlk sayfa');
+  await button(p,'Çalışma gir').click();
+  expect(await first.inputValue()).toBe('2');
+  await button(p,'Vazgeç').click();await absent(first);
+  expect(prompts).toBe(0);
+  await button(p,'Çalışma gir').click();
+  await button(p,'9–12').click();
+  await button(p,'Yenile').click();
+  await button(p,'Teslim et').click();
+  expect(prompts).toBe(2);
+  expect(await first.inputValue()).toBe('9');
+  expect(await p.getByLabel('Son sayfa').inputValue()).toBe('12');
+  await button(p,'2–5').click();
+  await button(p,'Teslim et').click();await absent(first);
+  expect(prompts).toBe(2);
+  expect(s.writes).toEqual([]);expect(s.errors).toEqual([]);
+ }finally{await s.close();}
+},30000);

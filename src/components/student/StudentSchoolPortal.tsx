@@ -13,7 +13,7 @@ import {ExamScoreTable} from '../common/ExamScoreTable';
 import type {HomeworkPackage} from '../../utils/homeworkPackage';
 import {dayScheduleLabel,weeklyPlan,type PlanEntry} from '../../utils/homeworkSchedule';
 import {weeklyStatus,weeklyTargets} from '../../utils/weeklyPresentation';
-import React,{useEffect,useMemo,useRef,useState} from 'react';
+import React,{useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react';
 import './StudentDashboard.css';
 import {TrendingUp,ArrowRight,ArrowUpRight,CircleAlert,CircleCheck,BookOpen,CalendarDays,ClipboardList,GraduationCap,Home,LogOut,Bell,RefreshCw,ChartNoAxesCombined} from 'lucide-react';
 import {useApp} from '../../context/AppContext';
@@ -111,10 +111,24 @@ function PackageCard({p,tasks,today,onSelect}:{key?:string;p:HomeworkPackage;tas
  </article>;
 }
 const uncertainWrite='Kayıt sonucu doğrulanamadı. Bağlantınızı kontrol edip bilgileri değiştirmeden tekrar deneyin.';
-function StudyForm({selection,submit,cancel,busy,error}:{key?:string;selection:Selection;submit:(p:StudentPortalWrite)=>void;cancel:()=>void;busy:boolean;error:string|null}){
+function studyKey(s:Selection){
+ return JSON.stringify(['task' in s?'task':'book','task' in s?s.task.id:s.book.id,s.test?.id]);
+}
+
+function StudyForm({selection,submit,cancel,busy,error,dirty}:{dirty:{current:boolean};key?:string;selection:Selection;submit:(p:StudentPortalWrite)=>void;cancel:()=>void;busy:boolean;error:string|null}){
  const task='task' in selection?selection.task:null,book='book' in selection?selection.book:null,test='test' in selection?selection.test:undefined;
  const [questions,setQuestions]=useState('0'),[minutes,setMinutes]=useState('0'),[lo,setLo]=useState(task?.kind==='PAGE_TARGET'?String(task.remainingPages?.[0]?.[0]??task.startPage??''):''),[hi,setHi]=useState(task?.kind==='PAGE_TARGET'?String(task.remainingPages?.[0]?.[1]??task.endPage??''):'');
  const [correct,setCorrect]=useState(String(test?.correct??0)),[incorrect,setIncorrect]=useState(String(test?.incorrect??0)),[blank,setBlank]=useState(String(test?.blank??test?.questions??0)),[notes,setNotes]=useState(''),[invalid,setInvalid]=useState(false);
+ const values=JSON.stringify([questions,minutes,lo,hi,correct,incorrect,blank,notes]);
+ const initial=useRef(values);
+ const changed=values!==initial.current;
+ useLayoutEffect(()=>{
+  if(!changed)return;
+  dirty.current=true;
+  const warn=(event:BeforeUnloadEvent)=>{event.preventDefault();event.returnValue=true;};
+  window.addEventListener('beforeunload',warn);
+  return ()=>{dirty.current=false;window.removeEventListener('beforeunload',warn);};
+ },[changed,dirty]);
  const outside=task?.remainingPages && !task.remainingPages.some(([a,b])=>Number(lo)>=a&&Number(hi)<=b&&Number(lo)<=Number(hi));
  const onSubmit=(e:React.FormEvent)=>{e.preventDefault();if(outside)return;setInvalid(false);try{
   const numbers=[questions,minutes,correct,incorrect,blank];if(numbers.some(x=>!/^\d+$/.test(x))||(lo&&!/^\d+$/.test(lo))||(hi&&!/^\d+$/.test(hi)))throw Error();
@@ -176,15 +190,29 @@ function StudentProfile({selected,switchLevel}:{selected:SchoolLevel;switchLevel
  const refresh=()=>{setData(null);setFailure('');setRev(n=>n+1);};
  useEffect(()=>{const c=new AbortController();void studentPortalRequest('student-school-portal',selected,undefined,c.signal).then(v=>parseStudentPortalSnapshot(v,currentUser.id,selected)).then(d=>{if(!c.signal.aborted){setData(d);setWeek(w=>w??schoolMonday(d.today));}}).catch(e=>{if(!c.signal.aborted){setFailure(e instanceof SchoolAccessDenied?e.message:'Öğrenci paneli yüklenemedi. Lütfen tekrar deneyin.');setData(null);}});return()=>c.abort();},[currentUser.id,rev,selected]);
  useEffect(()=>()=>{mutation.current?.abort();mutation.current=null;},[currentUser.id]);
+ const dirty=useRef(false);
+ const canLeave=()=>!dirty.current||window.confirm('Kaydedilmemiş değişikliklerin var. Kaydetmeden ayrılmak istiyor musun?');
+ const leaveForm=()=>{
+   if(mutation.current||!canLeave())return false;
+   setSelection(null);setWriteError(null);
+   return true;
+ };
  const [examFilter,setExamFilter]=useState('ALL');
  usePortalHistory(selected, 'home', {view:panel,filter,examFilter,week}, busy || isLoggingOut, entry=>{
    setSelection(null);setWriteError(null);setShowNotifications(false);
    setPanel(entry.view);setFilter(entry.filter);setExamFilter(entry.examFilter);setWeek(entry.week);
- });
+ },canLeave);
  const examRows=(data?.exams.results??[]).filter(e=>examFilter==='ALL'||e.examType===examFilter);
  const level=data?.educationLevel??null;
  const notifications=useSchoolNotifications(level,currentUser.id);
- const choose=(s:Selection)=>{setSelection(s);window.scrollTo({top:0,behavior:'smooth'});setWriteError(null);setNotice(null);};
+ const choose=(s:Selection)=>{
+   if(mutation.current)return;
+   if(!selection||studyKey(selection)!==studyKey(s)){
+     if(!canLeave())return;
+     setSelection(s);setWriteError(null);setNotice(null);
+   }
+   window.scrollTo({top:0,behavior:'smooth'});
+ };
  // Keep ambiguous attempts across form remounts in this profile only.
  const unresolved=useRef(new Map<string,string>());
  const send=async(input:StudentPortalWrite)=>{
@@ -216,7 +244,7 @@ function StudentProfile({selected,switchLevel}:{selected:SchoolLevel;switchLevel
      if(mutation.current===c){mutation.current=null;setBusy(false);}
    }
  };
- const openOverdue=()=>{setPanel('tasks');setFilter('overdue');setSelection(null);setWriteError(null);};
+ const openOverdue=()=>{if(leaveForm()){setPanel('tasks');setFilter('overdue');}};
  const bookSummary=useStudentBookSummary(data);
  const periods=useMemo(()=>data?studentStudyPeriods(data):null,[data]);
  const dailyStudy=periods?.dailyLabel??'';
@@ -270,15 +298,15 @@ function StudentProfile({selected,switchLevel}:{selected:SchoolLevel;switchLevel
  return <div className={`min-h-screen ${panel==="home"?"bg-[#f6f8fb]":"bg-slate-50"} text-slate-900 ${level==='HIGH_SCHOOL'?'border-t-4 border-indigo-700':'border-t-4 border-sky-600'}`}>
  <header className={`sticky top-0 z-10 text-white shadow-sm ${level==='HIGH_SCHOOL'?'bg-indigo-950':'bg-slate-900'}`}><div className="mx-auto max-w-6xl px-4 py-3 flex flex-wrap items-center gap-3">
  <img src="/images/tarhan-logo-384.webp" className="w-10 h-10 object-contain" alt="Tarhan Koleji"/><div className="flex-1 min-w-[170px]"><p className="font-bold leading-tight">{level?school:'Tarhan360'}</p><p className="text-xs text-slate-200">Öğrenci Portalı{data?.className?' · '+data.className:''}</p></div>
- {switchLevel&&<button disabled={busy} className="p-2 rounded hover:bg-white/10" onClick={switchLevel}>Kademe değiştir</button>}
+ {switchLevel&&<button disabled={busy} className="p-2 rounded hover:bg-white/10" onClick={()=>{if(canLeave())switchLevel();}}>Kademe değiştir</button>}
  {level&&<button className="p-2 rounded hover:bg-white/10 relative" aria-label="Bildirimler" onClick={()=>setShowNotifications(true)}><Bell size={20}/>{!!notifications.data?.unreadCount&&<span className="absolute -top-1 -right-1 bg-red-600 rounded-full text-xs px-1">{notifications.data.unreadCount}</span>}</button>}
- <button disabled={busy||isLoggingOut} className="p-2 rounded hover:bg-white/10" aria-label="Çıkış" onClick={()=>void logout()}><LogOut size={20}/></button></div></header>
+ <button disabled={busy||isLoggingOut} className="p-2 rounded hover:bg-white/10" aria-label="Çıkış" onClick={()=>{if(canLeave())void logout();}}><LogOut size={20}/></button></div></header>
  {!data?<main className="mx-auto max-w-lg p-5"><section className={box}>{failure?<><p role="alert" className="font-bold">{failure}</p><button className={button+' mt-4'} onClick={refresh}>Tekrar dene</button></>:<p role="status">Öğrenci paneli yükleniyor…</p>}</section></main>:<>
- <nav className="bg-white border-b overflow-x-auto" aria-label="Öğrenci menüsü"><div className="max-w-6xl mx-auto flex min-w-max px-4 gap-1">{panels.map(([key,label,Icon])=><button key={key} disabled={busy} aria-current={panel===key?'page':undefined} onClick={()=>{setPanel(key);setSelection(null);setWriteError(null);}} className={`flex gap-2 items-center px-3 py-3 text-sm font-semibold border-b-2 ${panel===key?'border-blue-700 text-blue-800':'border-transparent text-slate-600'}`}><Icon size={17}/>{label}</button>)}</div></nav>
+ <nav className="bg-white border-b overflow-x-auto" aria-label="Öğrenci menüsü"><div className="max-w-6xl mx-auto flex min-w-max px-4 gap-1">{panels.map(([key,label,Icon])=><button key={key} disabled={busy} aria-current={panel===key?'page':undefined} onClick={()=>{if(leaveForm())setPanel(key);}} className={`flex gap-2 items-center px-3 py-3 text-sm font-semibold border-b-2 ${panel===key?'border-blue-700 text-blue-800':'border-transparent text-slate-600'}`}><Icon size={17}/>{label}</button>)}</div></nav>
  <main className={panel==='home'?'tarhan-panel mx-auto max-w-[1264px] px-3 sm:px-8 pb-8 space-y-4':'max-w-6xl mx-auto p-4 sm:p-6 space-y-4'}>
- {panel!=='home'&&<div className="flex justify-between gap-3 items-center"><div><p className="text-xs font-semibold text-slate-500">{SCHOOL_LEVEL_LABELS[data.educationLevel]} · {dateLabel(data.today)}</p><h1 className="font-bold text-2xl">{panel==='performance'?'Performansım':panels.find(p=>p[0]===panel)?.[1]}</h1></div><button className={light} disabled={busy} onClick={()=>{setSelection(null);refresh();}} aria-label="Yenile"><RefreshCw size={17}/></button></div>}
+ {panel!=='home'&&<div className="flex justify-between gap-3 items-center"><div><p className="text-xs font-semibold text-slate-500">{SCHOOL_LEVEL_LABELS[data.educationLevel]} · {dateLabel(data.today)}</p><h1 className="font-bold text-2xl">{panel==='performance'?'Performansım':panels.find(p=>p[0]===panel)?.[1]}</h1></div><button className={light} disabled={busy} onClick={()=>{if(leaveForm())refresh();}} aria-label="Yenile"><RefreshCw size={17}/></button></div>}
  {notice&&<p role="status" className="rounded-lg bg-emerald-50 text-emerald-800 p-3 text-sm">{notice}</p>}
- {selection&&<StudyForm key={'task' in selection?selection.task.id+(selection.test?.id??''):selection.book.id+(selection.test?.id??'')} selection={selection} submit={p=>void send(p)} cancel={()=>setSelection(null)} busy={busy} error={writeError}/>}
+ {selection&&<StudyForm key={studyKey(selection)} dirty={dirty} selection={selection} submit={p=>void send(p)} cancel={leaveForm} busy={busy} error={writeError}/>}
  {panel!=='week'&&!(panel==='tasks'&&filter==='today')&&data.taskCount>data.tasks.length&&<p className="text-sm text-amber-800">Ayrıntı listesinde son {data.tasks.length} ödev gösteriliyor. İlerleme oranları tüm uygun ödevleri kapsıyor.</p>}
  {panel==='home'&&<>
  <div className="student-dashboard" data-arena-student-dashboard="">
@@ -289,14 +317,14 @@ function StudentProfile({selected,switchLevel}:{selected:SchoolLevel;switchLevel
          <h1>Merhaba, {data.name}</h1>
          <p className="arena-student-date">{new Date(data.today+'T12:00:00Z').toLocaleDateString('tr-TR',{dateStyle:'full',timeZone:'Europe/Istanbul'})}</p>
        </div>
-       <button className={light} disabled={busy} onClick={()=>{setSelection(null);refresh();}} aria-label="Yenile"><RefreshCw size={17}/></button>
+       <button className={light} disabled={busy} onClick={()=>{if(leaveForm())refresh();}} aria-label="Yenile"><RefreshCw size={17}/></button>
      </div>
      {level==='HIGH_SCHOOL'?<YksCountdown today={data.today}/>:<LgsCountdown today={data.today}/>}
    </div>
    <section className="student-homework-card" aria-label="Ödevlerim özeti">
      <span className="arena-student-homework-glow" aria-hidden="true"/>
      <span className="arena-student-homework-inner">
-       <button type="button" disabled={busy} onClick={()=>{setPanel('tasks');setFilter('all');setSelection(null);}} className="arena-student-homework-heading w-full text-left after:absolute after:inset-0 focus-visible:outline-white">
+       <button type="button" disabled={busy} onClick={()=>{if(leaveForm()){setPanel('tasks');setFilter('all');}}} className="arena-student-homework-heading w-full text-left after:absolute after:inset-0 focus-visible:outline-white">
          <span>
            <span className="arena-student-homework-eyebrow">ÖDEV TAKİBİ</span>
            <span className="arena-student-homework-title">Ödevlerim</span>
@@ -308,7 +336,7 @@ function StudentProfile({selected,switchLevel}:{selected:SchoolLevel;switchLevel
        <span className="mt-3 grid gap-3 md:grid-cols-3">
        <button type="button" disabled={busy} aria-label={'Bugünkü görevler'+(todayEntries?' '+todayEntries.length:'')}
          className="arena-student-metric relative w-full !flex-row !items-center !min-h-0 text-left hover:bg-white/10 focus-visible:outline-white"
-         onClick={()=>{setPanel('tasks');setFilter('today');setSelection(null);}}>
+         onClick={()=>{if(leaveForm()){setPanel('tasks');setFilter('today');}}}>
          <span className="arena-student-metric-icon"><CalendarDays aria-hidden="true"/></span>
          <span className="arena-student-metric-copy"><span>Bugünkü görevler</span>
            <strong aria-live="polite">{todayEntries?todayEntries.length:shown?'—':'…'}</strong>
@@ -316,7 +344,7 @@ function StudentProfile({selected,switchLevel}:{selected:SchoolLevel;switchLevel
          <ArrowRight className="ml-auto" size={16} aria-hidden="true"/>
        </button>
        <button type="button" disabled={busy} aria-label={'Tamamlanan görevler '+(completion?.counts?.approved??'—')+' Yalnızca öğretmen onaylı'} className="arena-student-metric relative w-full !flex-row !items-center !min-h-0 text-left hover:bg-white/10 focus-visible:outline-white"
-         onClick={()=>{setPanel('tasks');setFilter('approved');setSelection(null);}}>
+         onClick={()=>{if(leaveForm()){setPanel('tasks');setFilter('approved');}}}>
          <span className="arena-student-metric-icon is-complete"><CircleCheck aria-hidden="true"/></span>
          <span className="arena-student-metric-copy">
            <span>Tamamlanan görevler</span>
@@ -361,9 +389,10 @@ function StudentProfile({selected,switchLevel}:{selected:SchoolLevel;switchLevel
            aria-describedby={key==='performance'?'student-approved-total student-daily-summary':
              key==='week'?'student-week-summary':key==='books'?'student-book-summary':undefined}
            className="arena-student-menu-card" onClick={()=>{
+             if(!leaveForm())return;
              if(key==='week')setWeek(schoolMonday(data.today));
              window.scrollTo(0,0);
-             setSelection(null);setPanel(key);
+             setPanel(key);
            }}>
            <span className="arena-student-menu-card-top"><span className={'arena-student-menu-icon '+color}><Icon aria-hidden="true"/></span>
              {key==='week'&&<span className="arena-student-menu-badge">Bu hafta</span>}
@@ -424,9 +453,9 @@ function StudentProfile({selected,switchLevel}:{selected:SchoolLevel;switchLevel
  {panel==='books'&&<StudentBookSearch key={JSON.stringify([currentUser.id,data.educationLevel])} level={data.educationLevel} userId={currentUser.id}>{b=><BookCard key={b.id} book={b} done={b.completedPages} total={b.endPage-b.startPage+1}><p className="text-xs text-slate-600">{b.tests.filter(t=>t.completed).length}/{b.tests.length} listelenen test</p><button className={button+' mt-3'} onClick={()=>choose({book:b})}>Çalışma kaydet</button>{b.tests.length>0&&<details className="mt-3"><summary className="text-sm font-semibold cursor-pointer">Test kataloğu</summary><ul className="max-h-60 overflow-auto text-sm divide-y mt-2">{b.tests.map(t=><li key={t.id} className="py-2">{t.topic} · Test {t.number} · {t.questions} soru{t.completed?' · Tamamlandı':t.revision&&<button type="button" className={light+' ml-2'} disabled={busy} onClick={()=>choose({book:b,test:{id:t.id,label:t.topic+' / '+t.number,questions:t.questions,revision:t.revision!,submitted:false,correct:null,incorrect:null,blank:null}})}>Sonuç gir</button>}</li>)}</ul>{b.tests.length===1000&&<p className="text-xs">İlk 1.000 test gösteriliyor.</p>}</details>}</BookCard>}</StudentBookSearch>}
  {panel==='performance'&&periods&&completion&&<StudentPerformancePanel data={data} periods={periods} approved={completion?.counts?.approved}
    homework={completion.chart} showTasks={filter=>{
-     window.scrollTo(0,0);setFilter(filter);setPanel('tasks');setSelection(null);setWriteError(null);
+     if(leaveForm()){window.scrollTo(0,0);setFilter(filter);setPanel('tasks');}
    }}
-   open={key=>{window.scrollTo(0,0);setPanel(key);setSelection(null);setWriteError(null);}}/>}
+   open={key=>{if(leaveForm()){window.scrollTo(0,0);setPanel(key);}}}/>}
  {panel==='study'&&<>
  <section className={box} aria-label="Performansım">
    <h2 className="font-bold">Performansım</h2>

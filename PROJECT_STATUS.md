@@ -1,5 +1,7 @@
 # Tarhan360 – Proje durumu
 
+> 1 Ocak 2027 · [218 · Çalışma formundan ayrılma](docs/form-218.md) tamamlandı. Düzenlenmiş formdan ayrılmak için onay isteniyor. 7 Chromium senaryosu ve 21 hedefli test geçti. Sırada 219.
+
 > 1 Ocak 2027 · [217 · Staging otomatik kontrolleri](docs/ci-217.md) tamamlandı. Staging gönderimi ve taslak çekme isteği için belge, test, tip ve derleme kontrolleri geçti. Sırada 218.
 
 > 1 Ocak 2027 · [216 · Açık yönetici ekranında yetki değişimi](docs/yetki-216.md) tamamlandı. 107 hedefli test geçti. Genel Bakış ve raporlarda eski kapsam temizleniyor. Sırada 217.
