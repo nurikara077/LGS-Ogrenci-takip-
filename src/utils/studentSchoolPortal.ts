@@ -110,8 +110,12 @@ export function parseStudentPortalWrite(v:unknown):StudentPortalWrite{
  return {requestId:uuid(r.requestId),operation,taskId,resourceId,questions,minutes,startPage,endPage,notes:r.notes,entry};
 }
 export function parseStudentWriteResult(v:unknown,level:SchoolLevel,p:StudentPortalWrite){const r=obj(v);if(r.educationLevel!==level||r.requestId!==p.requestId||r.taskId!==p.taskId)return fail();return {completed:bool(r.completed),replayed:bool(r.replayed)};}
+export class StudentWriteRejected extends Error {}
 export async function studentPortalRequest(action:'student-school-levels'|'student-school-portal'|'student-school-write'|'student-book-search',level:SchoolLevel|null,data:StudentPortalWrite|BookSearch|StudentWeekQuery|undefined,signal?:AbortSignal){
  const response=await fetch('/api/data',{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,educationLevel:level,data}),signal});
+ if(action==='student-school-write'&&[400,401,403,409].includes(response.status)){
+   throw new StudentWriteRejected(response.status===409?'Kayıt değişti veya öğretmen tarafından onaylandı.':'Öğrenci işlemi doğrulanamadı.');
+ }
  if(response.status===403 && action!=='student-school-write')throw new SchoolAccessDenied();
  const payload=await response.json();if(!response.ok||payload.success!==true)throw Error(response.status===409?'Kayıt değişti veya öğretmen tarafından onaylandı.':'Öğrenci işlemi doğrulanamadı.');return payload.data as unknown;
 }

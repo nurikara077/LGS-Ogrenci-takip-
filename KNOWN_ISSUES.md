@@ -1,6 +1,8 @@
 # Tarhan360 – Bilinen sorunlar ve doğrulama bekleyen konular
 
-> 1 Ocak 2027 · [213 · Alt ekran yükleme hatasından dönüş](docs/panel-213.md) tamamlandı. Yerelde 47/47 test ve üç rolde Chrome kontrolü geçti. Sırada 214.
+> 1 Ocak 2027 · [214 · Öğrenci tesliminde kayıp yanıt](docs/teslim-214.md) tamamlandı. 24 hedefli test ve iki kademede bellek içi SQL provası geçti. Tekrar koruması açık profil boyunca geçerli. Sırada 215.
+
+> 1 Ocak 2027 · [213 · Alt ekran yükleme hatasından dönüş](docs/panel-213.md) tamamlandı. Yerelde 47/47 test ve üç rolde Chrome kontrolü geçti.
 
 > 1 Ocak 2027 · [212 · Oturum doğrulama](docs/oturum-212.md) tamamlandı. 12 saniye sınırı, manuel tekrar ve doğrulama öncesi panel koruması. Yerelde 34/34 test ve 4/4 Chrome senaryosu geçti.
 

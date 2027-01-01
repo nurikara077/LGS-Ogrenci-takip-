@@ -18,7 +18,7 @@ import './StudentDashboard.css';
 import {TrendingUp,ArrowRight,ArrowUpRight,CircleAlert,CircleCheck,BookOpen,CalendarDays,ClipboardList,GraduationCap,Home,LogOut,Bell,RefreshCw,ChartNoAxesCombined} from 'lucide-react';
 import {useApp} from '../../context/AppContext';
 import {SchoolAccessDenied,SCHOOL_LEVEL_LABELS,SCHOOL_LEVELS,type SchoolLevel} from '../../utils/schoolLevelScope';
-import {parseStudentPortalSnapshot,parseStudentPortalWrite,parseStudentWriteResult,studentPortalRequest,type StudentPortalSnapshot,type StudentPortalTask,type StudentPortalBook,type StudentPortalWrite,type StudentTaskTest} from '../../utils/studentSchoolPortal';
+import {parseStudentPortalSnapshot,parseStudentPortalWrite,parseStudentWriteResult,StudentWriteRejected,studentPortalRequest,type StudentPortalSnapshot,type StudentPortalTask,type StudentPortalBook,type StudentPortalWrite,type StudentTaskTest} from '../../utils/studentSchoolPortal';
 import {schoolMonday,addCalendarDays} from '../../utils/teacherSchoolLearning';
 import {examRecordedNet} from '../../utils/teacherSchoolExams';
 import {SchoolNotificationsDialog,useSchoolNotifications} from '../common/SchoolNotifications';
@@ -110,22 +110,21 @@ function PackageCard({p,tasks,today,onSelect}:{key?:string;p:HomeworkPackage;tas
   </details>;})}</div>
  </article>;
 }
+const uncertainWrite='Kayıt sonucu doğrulanamadı. Bağlantınızı kontrol edip bilgileri değiştirmeden tekrar deneyin.';
 function StudyForm({selection,submit,cancel,busy,error}:{key?:string;selection:Selection;submit:(p:StudentPortalWrite)=>void;cancel:()=>void;busy:boolean;error:string|null}){
  const task='task' in selection?selection.task:null,book='book' in selection?selection.book:null,test='test' in selection?selection.test:undefined;
  const [questions,setQuestions]=useState('0'),[minutes,setMinutes]=useState('0'),[lo,setLo]=useState(task?.kind==='PAGE_TARGET'?String(task.remainingPages?.[0]?.[0]??task.startPage??''):''),[hi,setHi]=useState(task?.kind==='PAGE_TARGET'?String(task.remainingPages?.[0]?.[1]??task.endPage??''):'');
  const [correct,setCorrect]=useState(String(test?.correct??0)),[incorrect,setIncorrect]=useState(String(test?.incorrect??0)),[blank,setBlank]=useState(String(test?.blank??test?.questions??0)),[notes,setNotes]=useState(''),[invalid,setInvalid]=useState(false);
  const outside=task?.remainingPages && !task.remainingPages.some(([a,b])=>Number(lo)>=a&&Number(hi)<=b&&Number(lo)<=Number(hi));
- const request=useRef<{serialized:string;id:string}|null>(null);
  const onSubmit=(e:React.FormEvent)=>{e.preventDefault();if(outside)return;setInvalid(false);try{
   const numbers=[questions,minutes,correct,incorrect,blank];if(numbers.some(x=>!/^\d+$/.test(x))||(lo&&!/^\d+$/.test(lo))||(hi&&!/^\d+$/.test(hi)))throw Error();
   if(test&&Number(correct)+Number(incorrect)+Number(blank)!==test.questions)throw Error();
   const bare={operation:book?'STUDY':test?'TEST':'TASK',taskId:task?.id??null,resourceId:book?.id??null,questions:test?(book?Number(correct)+Number(incorrect):0):Number(questions),minutes:Number(minutes),startPage:lo?Number(lo):null,endPage:hi?Number(hi):null,notes,entry:test?{taskTestId:test.id,expectedRevision:test.revision,correct:Number(correct),incorrect:Number(incorrect),blank:Number(blank)}:null};
-  const serialized=JSON.stringify(bare);if(request.current?.serialized!==serialized)request.current={serialized,id:crypto.randomUUID()};
-  submit(parseStudentPortalWrite({...bare,requestId:request.current.id}));
+  submit(parseStudentPortalWrite({...bare,requestId:crypto.randomUUID()}));
  }catch{setInvalid(true);}};
  const numeric=(label:string,v:string,set:(s:string)=>void,max:number,min=0,required=true)=><label className="text-sm font-semibold">{label}<input className={input+' mt-1'} type="number" min={min} max={max} step={1} required={required} value={v} onChange={e=>set(e.target.value)}/></label>;
  return <form onSubmit={onSubmit} className={box+' space-y-3'}><h2 className="font-bold text-lg">{test?`Test ${test.label} · ${test.questions} soru`:task?.title||task?.subjectName||book?.name}</h2>
- <fieldset disabled={busy} className="grid gap-3 sm:grid-cols-2">
+ <fieldset disabled={busy||error===uncertainWrite} className="grid gap-3 sm:grid-cols-2">
  {test?<>{numeric('Doğru',correct,setCorrect,test.questions)}{numeric('Yanlış',incorrect,setIncorrect,test.questions)}{numeric('Boş',blank,setBlank,test.questions)}</>:numeric('Çözülen soru',questions,setQuestions,10000)}
  {numeric('Çalışma süresi (dk)',minutes,setMinutes,1440)}
  {task?.remainingPages&&<div className="flex flex-wrap items-center gap-2 text-sm">Kalan sayfalar
@@ -135,7 +134,7 @@ function StudyForm({selection,submit,cancel,busy,error}:{key?:string;selection:S
  <label className="sm:col-span-2 text-sm font-semibold">Not (isteğe bağlı)<textarea className={input+' mt-1'} maxLength={1000} value={notes} onChange={e=>setNotes(e.target.value)}/></label></fieldset>
  {outside&&<p role="alert" className="text-sm text-red-700">Yalnızca tek bir kalan aralık içindeki sayfaları girin.</p>}
  {(invalid||error)&&<p role="alert" className="text-sm text-red-700">{invalid?'Soru, süre ve sayfa bilgilerini kontrol edin.':error}</p>}
- <div className="flex gap-2"><button className={button} disabled={busy||outside} type="submit">{busy?'Kaydediliyor…':'Kaydet'}</button><button type="button" className={light} disabled={busy} onClick={cancel}>Vazgeç</button></div></form>;
+ <div className="flex gap-2"><button className={button} disabled={busy||outside} type="submit">{busy?'Kaydediliyor…':error===uncertainWrite?'Tekrar dene':'Kaydet'}</button><button type="button" className={light} disabled={busy} onClick={cancel}>Vazgeç</button></div></form>;
 }
 export function StudentSchoolPortal(){
  const {currentUser,logout}=useApp();
@@ -176,7 +175,7 @@ function StudentProfile({selected,switchLevel}:{selected:SchoolLevel;switchLevel
  const mutation=useRef<AbortController|null>(null);
  const refresh=()=>{setData(null);setFailure('');setRev(n=>n+1);};
  useEffect(()=>{const c=new AbortController();void studentPortalRequest('student-school-portal',selected,undefined,c.signal).then(v=>parseStudentPortalSnapshot(v,currentUser.id,selected)).then(d=>{if(!c.signal.aborted){setData(d);setWeek(w=>w??schoolMonday(d.today));}}).catch(e=>{if(!c.signal.aborted){setFailure(e instanceof SchoolAccessDenied?e.message:'Öğrenci paneli yüklenemedi. Lütfen tekrar deneyin.');setData(null);}});return()=>c.abort();},[currentUser.id,rev,selected]);
- useEffect(()=>()=>mutation.current?.abort(),[currentUser.id]);
+ useEffect(()=>()=>{mutation.current?.abort();mutation.current=null;},[currentUser.id]);
  const [examFilter,setExamFilter]=useState('ALL');
  usePortalHistory(selected, 'home', {view:panel,filter,examFilter,week}, busy || isLoggingOut, entry=>{
    setSelection(null);setWriteError(null);setShowNotifications(false);
@@ -186,11 +185,37 @@ function StudentProfile({selected,switchLevel}:{selected:SchoolLevel;switchLevel
  const level=data?.educationLevel??null;
  const notifications=useSchoolNotifications(level,currentUser.id);
  const choose=(s:Selection)=>{setSelection(s);window.scrollTo({top:0,behavior:'smooth'});setWriteError(null);setNotice(null);};
- const send=async(p:StudentPortalWrite)=>{if(!level||mutation.current)return;const c=new AbortController();mutation.current=c;setBusy(true);setWriteError(null);try{
-   const result=parseStudentWriteResult(await studentPortalRequest('student-school-write',level,p,c.signal),level,p);
-   if(!c.signal.aborted){setSelection(null);setNotice(result.completed?p.taskId&&completion?.packageTaskIds.has(p.taskId)?'Paketin bu parçası teslim edildi.':'Ödev teslim edildi. Öğretmen onayı bekleniyor.':'Çalışman kaydedildi.');notifications.refresh();refresh();}
- }catch(e){if(!c.signal.aborted)setWriteError(e instanceof Error?e.message:'Kayıt doğrulanamadı. Aynı formu tekrar deneyin.');}
- finally{if(!c.signal.aborted){mutation.current=null;setBusy(false);}}};
+ // Keep ambiguous attempts across form remounts in this profile only.
+ const unresolved=useRef(new Map<string,string>());
+ const send=async(input:StudentPortalWrite)=>{
+   if(!level||!data||mutation.current)return;
+   const {requestId,...body}=input;
+   const key=JSON.stringify([currentUser.id,level,data.studentId,body]);
+   const p={...body,requestId:unresolved.current.get(key)??requestId};
+   const c=new AbortController();
+   mutation.current=c;
+   setBusy(true);
+   setWriteError(null);
+   setNotice(null);
+   const timer=setTimeout(()=>c.abort(),15000);
+   try{
+     const result=parseStudentWriteResult(await studentPortalRequest('student-school-write',level,p,c.signal),level,p);
+     if(c.signal.aborted)throw new Error();
+     unresolved.current.delete(key);
+     setSelection(null);setNotice(result.completed?p.taskId&&completion?.packageTaskIds.has(p.taskId)?'Paketin bu parçası teslim edildi.':'Ödev teslim edildi. Öğretmen onayı bekleniyor.':'Çalışman kaydedildi.');notifications.refresh();refresh();
+   }catch(e){
+     if(mutation.current!==c)return;
+     if(e instanceof StudentWriteRejected){
+       setWriteError(e.message);
+     }else{
+       unresolved.current.set(key,p.requestId);
+       setWriteError(uncertainWrite);
+     }
+   }finally{
+     clearTimeout(timer);
+     if(mutation.current===c){mutation.current=null;setBusy(false);}
+   }
+ };
  const openOverdue=()=>{setPanel('tasks');setFilter('overdue');setSelection(null);setWriteError(null);};
  const bookSummary=useStudentBookSummary(data);
  const periods=useMemo(()=>data?studentStudyPeriods(data):null,[data]);

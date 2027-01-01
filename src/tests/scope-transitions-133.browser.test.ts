@@ -1576,3 +1576,75 @@ browserTest('194 scoped week reminders and deliveries match on teacher and stude
   }finally{await s.close();}
  }
 },60000);
+
+browserTest('214 lost delivery response reuses the request across a reopened form and waits for confirmation',async()=>{
+ const s=await setup('STUDENT'),p=s.page;
+ try{
+  const attempts:Record<string,unknown>[]=[];
+  const saved=new Set<string>();
+  let questions=0;
+  await p.route('**/api/data',async route=>{
+   const {action,educationLevel,data}=route.request().postDataJSON();
+   if(action!=='student-school-write')return route.fallback();
+   attempts.push(data);
+   const replayed=saved.has(data.requestId);
+   if(!replayed){saved.add(data.requestId);questions+=data.questions;}
+   if(attempts.length===1)return route.abort('connectionreset');
+   const requestId=attempts.length===2?'unexpected':data.requestId;
+   return route.fulfill({json:{success:true,data:{educationLevel,requestId,taskId:data.taskId,completed:true,replayed}}});
+  });
+  await button(p,'Ortaokul').click();
+  await button(p,'Ödevler').click();
+  const open=async()=>{
+   await button(p,'Teslim et').click();
+   await p.getByLabel('Çözülen soru').fill('15');
+   await p.getByLabel('Çalışma süresi (dk)').fill('8');
+   await button(p,'Kaydet').click();
+   await p.getByText(/Kayıt sonucu doğrulanamadı/).waitFor();
+   expect(await p.getByText(/Ödev teslim edildi/).count()).toBe(0);
+  };
+  await open();
+  await button(p,'Vazgeç').click();
+  await open();
+  await button(p,'Tekrar dene').click();
+  await p.getByText('Ödev teslim edildi. Öğretmen onayı bekleniyor.').waitFor();
+  expect(attempts).toHaveLength(3);
+  expect(attempts[1]).toEqual(attempts[0]);
+  expect(attempts[2]).toEqual(attempts[0]);
+  expect([saved.size,questions]).toEqual([1,15]);
+  expect(s.errors).toEqual([]);
+ }finally{await s.close();}
+},45000);
+
+browserTest('214 stalled write offers a manual retry and clears the key after success',async()=>{
+ const s=await setup('STUDENT'),p=s.page;
+ try{
+  const ids:string[]=[];
+  await p.route('**/api/data',async route=>{
+   const {action,educationLevel,data}=route.request().postDataJSON();
+   if(action!=='student-school-write')return route.fallback();
+   ids.push(data.requestId);
+   if(ids.length===1)return;
+   return route.fulfill({json:{success:true,data:{educationLevel,requestId:data.requestId,taskId:data.taskId,completed:false,replayed:ids.length===2}}});
+  });
+  await button(p,'Ortaokul').click();
+  await button(p,'Ödevler').click();
+  const record=async()=>{
+   await button(p,'Teslim et').click();
+   await p.getByLabel('Çözülen soru').fill('7');
+   await button(p,'Kaydet').click();
+  };
+  await record();
+  await button(p,'Tekrar dene').waitFor({timeout:24000});
+  expect(ids).toHaveLength(1);
+  expect(await p.getByLabel('Çözülen soru').isDisabled()).toBe(true);
+  await button(p,'Tekrar dene').click();
+  await p.getByText('Çalışman kaydedildi.').waitFor();
+  await record();
+  await p.getByText('Çalışman kaydedildi.').waitFor();
+  expect(ids).toHaveLength(3);
+  expect(ids[1]).toBe(ids[0]);
+  expect(ids[2]).not.toBe(ids[0]);
+  expect(s.errors).toEqual([]);
+ }finally{await s.close();}
+},55000);
