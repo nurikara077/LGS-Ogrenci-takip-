@@ -1,6 +1,6 @@
 # Tarhan360 – Bilinen sorunlar ve doğrulama bekleyen konular
 
-> [1 Ocak 2027 · 210 ve 211 güncellemesi](docs/devir-211.md) · 4f50508 yayımlandı. Geri ve İleri ayrı ayrı 18/18 geçti. Staging SQL geçmişi 19/19. Sırada mobil yerleşim kayması, harici yedek ve kalan kabul kontrolleri var. Önceki yayın bekleme notları tarihseldir.
+> [1 Ocak 2027 · 210 ve 211 güncellemesi](docs/devir-211.md) · 4f50508 yayımlandı. Geri ve İleri ayrı ayrı 18/18 geçti. Staging SQL geçmişi 19/19. 210 · Öğretmen mobil kayması staging için azaltıldı, 16/16 test geçti. Cihaz, süre, harici yedek ve kabul kontrolleri açık. Önceki yayın bekleme notları tarihseldir.
 
 > [210 · Yönetici kademe geçişi](docs/yonetici-kademe-210.md) · 3b336ea · Eski kademe istekleri giderildi. Staging kontrolü ve iki işçili tam test turu 2064/2064 geçti.
 

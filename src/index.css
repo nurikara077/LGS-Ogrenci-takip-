@@ -543,3 +543,13 @@ body { min-width: 0; overflow-x: hidden; }
   .tarhan-teacher-task-metric-copy { flex: 1; grid-template-columns: minmax(0, 1fr); overflow-wrap: anywhere; }
   .tarhan-teacher-task-metric-copy small { grid-column: 1; grid-row: auto; }
 }
+
+/* Keep the school selector and footer stable while the teacher snapshot loads. */
+@media (max-width: 639px) {
+  .tarhan-app-shell:has(.tarhan-teacher-dashboard) .tarhan-nav-grid-school .tarhan-brand {
+    min-height: 64px;
+  }
+  .tarhan-main[aria-busy="true"]:has(> .tarhan-teacher-dashboard) {
+    min-height: 100svh;
+  }
+}
