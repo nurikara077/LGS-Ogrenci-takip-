@@ -3,14 +3,14 @@
 <a id="plan-212"></a>
 ## 1 Ocak 2027 · 212–235 geliştirme planı
 
-[İnceleme ve öncelik gerekçeleri](docs/inceleme-212.md) · 21 açık görev. Sırada 215. Her maddede önce mevcut davranışı test et. Karşılanan ölçüt için kanıt ekle, yalnız eksik davranışı değiştir. Yeni özellikler öneridir. Bu plan canlı yayın veya uzak veri değişikliği onayı vermez.
+[İnceleme ve öncelik gerekçeleri](docs/inceleme-212.md) · 20 açık görev. Sırada 216. Her maddede önce mevcut davranışı test et. Karşılanan ölçüt için kanıt ekle, yalnız eksik davranışı değiştir. Yeni özellikler öneridir. Bu plan canlı yayın veya uzak veri değişikliği onayı vermez.
 
 ### 212–217 · Önce erişim ve kayıt güvenilirliği
 
 - [x] **212** · [Test sonuçları](docs/oturum-212.md) · **Oturum bekleme süresini sınırla** — startupSession.ts ve AppContext.tsx içinde yanıt vermeyen oturum isteğini süre sonunda iptal et. Gecikme, çevrimdışı durum ve tekrar denemede tek etkin istek kalsın. Doğrulama öncesinde panel açılmasın.
 - [x] **213** · [Test sonuçları](docs/panel-213.md) · **Alt ekran yükleme hatasından dönüş** — App.tsx içinde geç yüklenen bir ekranın dosyasını testte engelle. Kullanıcı anlaşılır hata görsün, menüye dönebilsin ve bağlantı yeniden kurulduğunda ekranı açabilsin. Otomatik yenileme döngüsü oluşmasın.
 - [x] **214** · [Test sonuçları](docs/teslim-214.md) · **Öğrenci tesliminde kayıp yanıt** — Sunucu kaydı tamamladıktan sonra yanıtın kaybolmasını sentetik veriyle canlandır. Tekrar denemede çalışma, soru sayısı ve teslim bir kez işlensin. Sonuç doğrulanana kadar başarı gösterilmesin.
-- [ ] **215** · **Öğretmen toplu ödevinde tekrar deneme** — Tek öğrenci, sınıf ve paket atamasında çift tıklamayı ve kesilen yanıtı sına. Hedef başına beklenen kayıt sayısını doğrula. Başarılı atamalar yinelenmeden eksik hedefler görülebilsin.
+- [x] **215** · [Test sonuçları](docs/atama-215.md) · **Öğretmen toplu ödevinde tekrar deneme** — Tek öğrenci, sınıf ve paket atamasında çift tıklamayı ve kesilen yanıtı sına. Hedef başına beklenen kayıt sayısını doğrula. Başarılı atamalar yinelenmeden eksik hedefler görülebilsin.
 - [ ] **216** · **Açık ekranda yetki değişimi** — 204 raporundaki açık senaryoyu sentetik oturumla tamamla. Yetki kaldırılıp panel yeniden doğrulandığında eski liste ve rapor temizlensin. Geciken eski yanıt ekranı geri getirmesin.
 - [ ] **217** · **Staging otomatik kontrolleri** — ci.yml içine staging gönderimlerini ekle. Çekme isteği ve staging için test, tip kontrolü ve derlemeyi doğrula. Belge değişikliklerinde bağlantı ve görev numarası kontrolü çalışsın.
 

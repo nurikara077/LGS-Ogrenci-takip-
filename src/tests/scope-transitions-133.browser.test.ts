@@ -1453,6 +1453,9 @@ browserTest('192 scoped remaining tests, page overlap and mixed package branch l
   await p.getByLabel(/^Kitap/).selectOption('book');
   await p.getByRole('combobox',{name:'Konu',exact:true}).selectOption('q');
   await p.getByText('Seçilen 2 test · 20 soru').waitFor();
+  await p.getByText('Öğrenci bazında eksik testler').click();
+  await p.getByText('Ada · Test 3',{exact:true}).waitFor();
+  await p.getByText('Deniz · Test 2, 3',{exact:true}).waitFor();
   await p.getByText('Diğer ödev seçenekleri').click();
   await button(p,'Ödev paketi').click();
   const target=p.getByLabel('Öğrenci / sınıf ve ders'),kind=p.getByLabel(/^Parça türü/),add=button(p,'Pakete ekle'),save=button(p,'Paketi kaydet');
@@ -1648,3 +1651,122 @@ browserTest('214 stalled write offers a manual retry and clears the key after su
   expect(s.errors).toEqual([]);
  }finally{await s.close();}
 },55000);
+
+browserTest('215 double clicks and lost replies use one assignment per recipient and package part',async()=>{
+ const s=await setup('TEACHER'),p=s.page;
+ try{
+  await p.setViewportSize({width:390,height:844});
+  const roster=[{id:'a',name:'Ada'},{id:'b',name:'Deniz'}];
+  const attempts:any[]=[],saved=new Map<string,string>(),rows:string[]=[];
+  await p.route('**/api/data',async route=>{
+   const {action,data,educationLevel}=route.request().postDataJSON();
+   const ok=(result:unknown)=>route.fulfill({json:{success:true,data:result}});
+   if(action==='teacher-school-homework-preview'){
+    const targets=[{studentId:'a',studentName:'Ada',teacherId:'t',subjectId:'math',subjectName:'Matematik'}];
+    return ok({educationLevel,tasks:[],taskCount:0,targets,targetCount:1,activeCount:0,pendingCount:0,overdueCount:0});
+   }
+   if(action==='teacher-school-assignment-options'){
+    const target={teacherId:'t',subjectId:'math',subjectName:'Matematik',canAssignTests:true};
+    const targets=[{...target,recipientType:'CLASS',recipientId:'cl',name:'8-A'},{...target,recipientType:'STUDENT',recipientId:'a',name:'Ada'}];
+    return ok(data.target?{educationLevel,recipients:data.target.recipientType==='CLASS'?roster:roster.slice(0,1),books:[{id:'book',name:'Kesirler',startPage:1,endPage:50}],tests:[]}:{educationLevel,targets});
+   }
+   if(!['teacher-school-homework-create','teacher-school-assignment-create','teacher-school-package-create'].includes(action))return route.fallback();
+   attempts.push(data);
+   const {requestId,studentIds=[data.studentId],parts=[{}]}=data;
+   if(!saved.has(requestId)){
+    saved.set(requestId,JSON.stringify(data));
+    for(const id of studentIds)parts.forEach((_:unknown,i:number)=>rows.push(id+':'+i));
+    return route.abort('connectionreset');
+   }
+   if(saved.get(requestId)!==JSON.stringify(data))return route.fulfill({status:409});
+   if(data.parts&&attempts.filter(v=>v.requestId===requestId).length===2){
+    return ok({educationLevel,requestId,studentCount:2,partCount:2,createdCount:3,replayed:true});
+   }
+   if(data.studentId)return ok({educationLevel,id:'task-portal-'+requestId,replayed:true});
+   return ok({educationLevel,requestId,studentCount:studentIds.length,createdCount:studentIds.length*parts.length,
+    ...(data.parts?{partCount:parts.length}:{}),replayed:true});
+  });
+  const twice=async(label:string)=>{
+   await button(p,label).evaluate(el=>{(el as HTMLButtonElement).click();(el as HTMLButtonElement).click();});
+  };
+  const check=async(label:string,expected:string[],success:string)=>{
+   const before=attempts.length,offset=rows.length;
+   await twice(label);
+   const retry='Aynı gönderimi tekrar dene';
+   await button(p,retry).waitFor();
+   expect(attempts.length).toBe(before+1);
+   expect(await p.getByText(success,{exact:true}).count()).toBe(0);
+   await p.getByText('Sonucu doğrulanamayan öğrenciler ('+new Set(expected.map(x=>x[0])).size+')').click();
+   await p.getByRole('alert').locator('..').getByText('Ada',{exact:true}).waitFor();
+   await twice(retry);
+   if(label==='Paketi kaydet'){
+    await button(p,retry).waitFor();
+    expect(await p.getByText(success,{exact:true}).count()).toBe(0);
+    await twice(retry);
+   }
+   await p.getByText(success,{exact:true}).waitFor();
+   expect(attempts.length).toBe(before+(label==='Paketi kaydet'?3:2));
+   expect(attempts[before]).toEqual(attempts[before+1]);
+   expect(rows.slice(offset)).toEqual(expected);
+  };
+  await p.getByText('Ödev Ver',{exact:true}).click();
+  await p.getByLabel('Sınıf ve ders').selectOption({index:1});
+  await button(p,'Soru').click();
+  await p.getByLabel('Soru sayısı').fill('15');
+  await check('Ödevi ver',['a:0','b:0'],'2 öğrenciye ödev verildi.');
+  await p.getByLabel('Özel öğrenci (bireysel)').check();
+  await p.getByLabel('Öğrenci ve ders').selectOption({index:1});
+  await button(p,'Sayfa').click();
+  await p.getByLabel(/^Kitap/).selectOption('book');
+  await p.getByLabel('İlk sayfa').fill('1');
+  await p.getByLabel('Son sayfa').fill('5');
+  await check('Ödevi ver',['a:0'],'1 öğrenciye ödev verildi.');
+  await p.getByText('Diğer ödev seçenekleri').click();
+  await button(p,'Ödev paketi').click();
+  await p.getByLabel('Öğrenci / sınıf ve ders').selectOption({index:1});
+  await p.getByLabel('Paket başlığı').fill('Hafta');
+  await p.getByLabel(/^Parça türü/).selectOption('QUESTIONS');
+  await p.getByLabel('Soru sayısı').fill('10');
+  await button(p,'Pakete ekle').click();
+  await p.getByLabel(/^Parça türü/).selectOption('MINUTES');
+  await p.getByLabel('Dakika').fill('20');
+  await button(p,'Pakete ekle').click();
+  await check('Paketi kaydet',['a:0','a:1','b:0','b:1'],'2 öğrenciye 2 parçalı ödev paketi verildi.');
+  await p.getByText('Diğer ödev seçenekleri').click();
+  await button(p,'Kitapsız bireysel ödev').click();
+  await p.getByLabel('Öğrenci ve ders').selectOption({index:1});
+  await p.locator('form textarea').fill('Tekrar');
+  await check('Ödevi kaydet',['a:0'],'Ödev başarıyla verildi.');
+  expect(saved.size).toBe(4);
+  expect(s.errors).toEqual([]);
+ }finally{await s.close();}
+},60000);
+
+browserTest('215 timeout waits for manual retry and respects a revoked assignment',async()=>{
+ const s=await setup('TEACHER'),p=s.page;
+ try{
+  const ids:string[]=[];
+  await p.route('**/api/data',async route=>{
+   const {action,data}=route.request().postDataJSON();
+   if(action!=='teacher-school-assignment-create')return route.fallback();
+   ids.push(data.requestId);
+   if(ids.length===1)return;
+   return route.fulfill({status:403,json:{success:false}});
+  });
+  await p.getByText('Ödev Ver',{exact:true}).click();
+  await p.getByLabel('Sınıf ve ders').selectOption({index:1});
+  await button(p,'Soru').click();
+  await p.getByLabel('Soru sayısı').fill('15');
+  await button(p,'Ödevi ver').click();
+  const retry=button(p,'Aynı gönderimi tekrar dene');
+  await retry.waitFor({timeout:25000});
+  expect(ids).toHaveLength(1);
+  await retry.click();
+  await p.getByText('Ödev işlemi doğrulanamadı.',{exact:true}).waitFor();
+  expect(ids).toHaveLength(2);
+  expect(ids[0]).toBe(ids[1]);
+  expect(await retry.count()).toBe(0);
+  expect(await p.getByText(/öğrenciye ödev verildi/).count()).toBe(0);
+  expect(s.errors).toEqual([]);
+ }finally{await s.close();}
+},50000);

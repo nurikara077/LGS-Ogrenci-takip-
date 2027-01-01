@@ -1,6 +1,8 @@
 # Tarhan360 – Bilinen sorunlar ve doğrulama bekleyen konular
 
-> 1 Ocak 2027 · [214 · Öğrenci tesliminde kayıp yanıt](docs/teslim-214.md) tamamlandı. 24 hedefli test ve iki kademede bellek içi SQL provası geçti. Tekrar koruması açık profil boyunca geçerli. Sırada 215.
+> 1 Ocak 2027 · [215 · Öğretmen ödevinde tekrar deneme](docs/atama-215.md) tamamlandı. 59 hedefli test ve bellek içi SQL provası geçti. Kayıp yanıtta aynı işlem kimliğiyle tekrar ve eksik test listesi eklendi. Sırada 216.
+
+> 1 Ocak 2027 · [214 · Öğrenci tesliminde kayıp yanıt](docs/teslim-214.md) tamamlandı. 24 hedefli test ve iki kademede bellek içi SQL provası geçti. Tekrar koruması açık profil boyunca geçerli.
 
 > 1 Ocak 2027 · [213 · Alt ekran yükleme hatasından dönüş](docs/panel-213.md) tamamlandı. Yerelde 47/47 test ve üç rolde Chrome kontrolü geçti.
 

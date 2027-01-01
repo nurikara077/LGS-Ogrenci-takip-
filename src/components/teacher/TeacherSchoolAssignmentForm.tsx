@@ -1,3 +1,4 @@
+import {useAssignmentDelivery} from './useAssignmentDelivery';
 import {AssignmentBookSelect} from './AssignmentBookSelect';
 import React,{useEffect,useRef,useState} from 'react';
 import type {SchoolLevel} from '../../utils/schoolLevelScope';
@@ -12,7 +13,7 @@ const shortcuts=[
 ] as const;
 type KindDraft={resource:string;selected:string[];topicId:string;lo:string;hi:string;amount:string;title:string;startDate:string;dueDate:string;control:string};
 
-export function TeacherSchoolAssignmentForm({level,student,paused=false,post,onBusy,onClose,onSaved,onIndividual,onPackage}:{paused?:boolean;key?:number;student?:import('../../utils/teacherSchoolPortal').PortalStudent;onIndividual?:()=>void;onPackage?:()=>void;level:SchoolLevel;post:Post;onBusy:(v:boolean)=>void;onClose:()=>void;onSaved:(count:number)=>void}){
+export function TeacherSchoolAssignmentForm({level,student,paused=false,post,onBusy,onClose,onSaved,onIndividual,onPackage}:{paused?:boolean;key?:number;student?:import('../../utils/teacherSchoolPortal').PortalStudent;onIndividual?:()=>void;onPackage?:()=>void;level:SchoolLevel;post:Post;onBusy:(v:boolean)=>void;onClose:()=>void;onSaved:(count:number,remaining:number)=>void}){
  const drafts=useRef(new Map<AssignmentKind,KindDraft>());
  const [choices,setChoices]=useState<AssignmentChoice[]|null>(null);
  const [targetKey,setTargetKey]=useState('');
@@ -31,7 +32,7 @@ export function TeacherSchoolAssignmentForm({level,student,paused=false,post,onB
  const [error,setError]=useState('');const [busy,setBusy]=useState(false);const [version,setVersion]=useState(0);
  const [control,setControl]=useState('');
  const controlDate=control&&control>=dueDate?control:dueDate;
- const write=useRef<AbortController|null>(null);
+ const {deliver,recovery}=useAssignmentDelivery(level,v=>{setBusy(v);onBusy(v);},setError,onClose);
  const retry=useRef<{signature:string;id:string}|null>(null);
  const targets=choices?.filter(c=>c.recipientType===scope&&(!student||
    (c.recipientType==='STUDENT'?c.recipientId===student.id:c.name===student.className)))??[];
@@ -62,7 +63,7 @@ export function TeacherSchoolAssignmentForm({level,student,paused=false,post,onB
   }).catch(()=>{if(!c.signal.aborted)setError('Öğrenci veya kaynak yetkisi doğrulanamadı. Yenileyin.');});
   return()=>c.abort();
  },[level,post,targetKey,choices,resource,needsBook,version,student,paused]); // target derived from targetKey/choices; do not clear during pending write
- useEffect(()=>()=>{write.current?.abort();},[]);
+
  const book=options?.books.find(b=>b.id===resource);
  const subset=selectionMode==='SELECTED';
  const recipients=options?.recipients.filter(r=>!subset||selectedStudents.includes(r.id))??[];
@@ -73,6 +74,15 @@ export function TeacherSchoolAssignmentForm({level,student,paused=false,post,onB
  const topic=topics?.find(value=>value.id===topicId);
  const available=getAssignableTopicTests(topic);
  const topicTests=available.filter(t=>selected.includes(t.id));
+ // Aggregate counts alone cannot identify the pupils who still need a test.
+ const missingByStudent=new Map<string,number[]>();
+ if(topicMode&&!individual&&topicTests.length&&topicTests.every(t=>t.missingStudentIds!==undefined)){
+  for(const test of topicTests)for(const id of test.missingStudentIds??[]){
+   const numbers=missingByStudent.get(id)??[];
+   numbers.push(test.number);
+   missingByStudent.set(id,numbers);
+  }
+ }
  const chooseTarget=(v:string)=>{
   drafts.current.clear();retry.current=null;
   setSelectionMode(student&&scope==='CLASS'?'SELECTED':'ALL');setSelectedStudents(student?[student.id]:[]);setTargetKey(v);setOptions(null);setResource('');setSelected([]);setTopicId('');setLo('');setHi('');setError('');
@@ -90,7 +100,7 @@ export function TeacherSchoolAssignmentForm({level,student,paused=false,post,onB
  };
  const chooseBook=(v:string)=>{setOptions(null);setResource(v);setSelected([]);setTopicId('');setLo('');setHi('');setError('');};
  const submit=async()=>{
-  if(!target||!options||busy||write.current||blockedTest)return;
+  if(!target||!options||busy||blockedTest)return;
   if(needsBook&&!book){setError('Kitap seçiniz.');return;}
   if(kind==='PAGE_TARGET'&&(!book?.startPage||!book.endPage||Number(lo)<book.startPage||Number(hi)>book.endPage)){setError('Sayfa aralığı kitabın atanmış sayfaları içinde olmalı.');return;}
   if(topicMode&&(!topicTests.length||topicTests.length!==selected.length)){setError('Ödev verilmemiş ve yayımlanmış testleri olan bir konu seçiniz.');return;}
@@ -104,14 +114,14 @@ export function TeacherSchoolAssignmentForm({level,student,paused=false,post,onB
    ...(topicMode?{topicId,controlDate}:{}),testSelections:topicMode?topicTests.map(t=>({resourceTestId:t.id,expectedRevision:t.revision})):[]};
   const signature=JSON.stringify(payload);if(retry.current?.signature!==signature)retry.current={signature,id:crypto.randomUUID()};
   let input:AssignmentInput;try{input=parseAssignmentInput({...payload,requestId:retry.current.id});}catch{setError('Ödev bilgilerini, tarihleri ve hedefi kontrol edin.');return;}
-  const c=new AbortController();write.current=c;setBusy(true);onBusy(true);setError('');
-  try{
-   const result=parseAssignmentResult(await post('teacher-school-assignment-create',level,input,c.signal),level,input);
-   if(!c.signal.aborted){retry.current=null;onSaved(result.studentCount);}
-  }catch(e){if(!c.signal.aborted)setError(e instanceof Error?e.message:'Ödev kaydedilemedi.');}
-  finally{write.current=null;if(!c.signal.aborted){setBusy(false);onBusy(false);}}
+  setError('');
+  await deliver({names:recipients.map(r=>r.name),send:async signal=>{
+   const result=parseAssignmentResult(await post('teacher-school-assignment-create',level,input,signal),level,input);
+   return ()=>{retry.current=null;onSaved(result.studentCount,students.length-result.studentCount);};
+  }});
  };
  if(paused)return null;
+ if(recovery)return recovery;
  return <form onSubmit={e=>{e.preventDefault();void submit();}} className="rounded-xl border border-slate-200 bg-white p-5 space-y-3" aria-busy={busy}>
   {(!student||(student.individuallyAssigned&&student.className))&&<fieldset disabled={busy}>
    <legend className="mb-2 text-sm font-semibold text-slate-900">Kime ödev verilecek?</legend>
@@ -182,6 +192,12 @@ export function TeacherSchoolAssignmentForm({level,student,paused=false,post,onB
       {topic&&!topic.assigned&&<div className="rounded-lg border border-slate-200 p-3 text-sm">
        {topic.tests.length>0?<><p role="status" className="font-semibold text-blue-900">Seçilen {topicTests.length} test · {topicTests.reduce((sum,t)=>sum+t.questions,0)} soru</p>
         <p className="my-1 text-slate-600">{individual?'Daha önce verilen testler seçilemez.':'Her öğrenciye yalnızca daha önce almadığı testler verilir.'}</p>
+        {missingByStudent.size>0&&<details className="my-2">
+         <summary className="cursor-pointer text-blue-900">Öğrenci bazında eksik testler</summary>
+         <ul className="mt-2 max-h-48 overflow-auto">
+          {recipients.map(r=><li key={r.id}>{r.name} · {missingByStudent.has(r.id)?'Test '+missingByStudent.get(r.id)!.join(', '):'Yeni test yok'}</li>)}
+         </ul>
+        </details>}
         <div className="flex flex-wrap gap-3">
          <button type="button" className="py-2 text-blue-800 disabled:opacity-50" disabled={busy||available.length>MAX_ASSIGNMENT_TESTS} onClick={()=>setSelected(available.map(t=>t.id))}>Tüm uygun testleri seç</button>
          <button type="button" className="py-2 text-blue-800" disabled={busy} onClick={()=>setSelected([])}>Seçimi temizle</button>

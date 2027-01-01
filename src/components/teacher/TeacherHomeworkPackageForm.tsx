@@ -1,3 +1,4 @@
+import {useAssignmentDelivery} from './useAssignmentDelivery';
 import {testBranchNotice,packageTestCoverage} from '../../utils/teacherSchoolAssignment';
 import {AssignmentBookSelect} from './AssignmentBookSelect';
 import React,{useEffect,useRef,useState} from 'react';
@@ -16,7 +17,8 @@ export function TeacherHomeworkPackageForm({level,post,onBusy,onClose,onSaved}:{
  const [mode,setMode]=useState<'ALL'|'SELECTED'>('ALL'),[students,setStudents]=useState<string[]>([]),[parts,setParts]=useState<Draft[]>([]);
  const [kind,setKind]=useState<HomeworkPart['kind']>('PAGE'),[bookId,setBookId]=useState(''),[lo,setLo]=useState(''),[hi,setHi]=useState(''),[topicId,setTopicId]=useState(''),[tests,setTests]=useState<string[]>([]),[query,setQuery]=useState(''),[amount,setAmount]=useState(''),[instruction,setInstruction]=useState('');
  const [title,setTitle]=useState(''),[taskDate,setTaskDate]=useState(getLocalToday),[dueDate,setDueDate]=useState(getLocalToday),[busy,setBusy]=useState(false),[error,setError]=useState(''),[refresh,setRefresh]=useState(0);
- const retry=useRef<{body:string;id:string}|null>(null),write=useRef<AbortController|null>(null);
+ const retry=useRef<{body:string;id:string}|null>(null);
+ const {deliver,recovery}=useAssignmentDelivery(level,v=>{setBusy(v);onBusy(v);},setError,onClose);
  const choice=choices?.find(c=>assignmentTargetKey(c)===targetKey);
  const target:AssignmentTarget|null=choice?{recipientType:choice.recipientType,recipientId:choice.recipientId,teacherId:choice.teacherId,subjectId:choice.subjectId}:null;
  const book=base?.books.find(b=>b.id===bookId),needsBook=kind==='PAGE'||kind==='TOPIC'||kind==='TEST';
@@ -30,7 +32,7 @@ export function TeacherHomeworkPackageForm({level,post,onBusy,onClose,onSaved}:{
  useEffect(()=>{const c=new AbortController();setChoices(null);void post('teacher-school-assignment-options',level,{target:null,resourceId:null},c.signal).then(x=>parseAssignmentChoices(x,level)).then(x=>{if(!c.signal.aborted)setChoices(x);}).catch(()=>{if(!c.signal.aborted)setError('Yetkili öğrenci ve sınıflar alınamadı.');});return()=>c.abort();},[level,post,refresh]);
  useEffect(()=>{setBase(null);if(!target)return;const c=new AbortController();void post('teacher-school-assignment-options',level,{target,resourceId:null},c.signal).then(x=>parseAssignmentOptions(x,level,target,null)).then(x=>{if(!c.signal.aborted)setBase(x);}).catch(()=>{if(!c.signal.aborted)setError('Öğrenci/kaynak yetkileri doğrulanamadı.');});return()=>c.abort();},[level,post,targetKey,choices,refresh]);
  useEffect(()=>{setCatalog(null);if(!target||!bookId||!(kind==='TOPIC'||kind==='TEST'))return;const c=new AbortController();void post('teacher-school-assignment-options',level,{target,resourceId:bookId},c.signal).then(x=>parseAssignmentOptions(x,level,target,bookId)).then(x=>{if(!c.signal.aborted)setCatalog(x);}).catch(()=>{if(!c.signal.aborted)setError('Konu ve test listesi doğrulanamadı.');});return()=>c.abort();},[level,post,targetKey,choices,bookId,kind,refresh]);
- useEffect(()=>()=>write.current?.abort(),[]);
+
  const add=()=>{
   setError('');
   if(parts.length>=10){setError('Bir pakete en fazla 10 parça eklenebilir.');return;}
@@ -57,16 +59,19 @@ export function TeacherHomeworkPackageForm({level,post,onBusy,onClose,onSaved}:{
   }catch(e){setError(e instanceof Error&&e.message!=='Invalid homework package'?e.message:'Parça bilgilerini kontrol edin.');}
  };
  const submit=async()=>{
-  if(!target||!base||busy||write.current||invalidTests)return;
+  if(!target||!base||busy||invalidTests)return;
   setError('');
   const body={target,studentIds:[...recipients].sort(),...(mode==='SELECTED'?{selectionMode:mode}:{}),title:title.trim(),taskDate,dueDate,parts:parts.map(p=>p.part)};
   const serialized=JSON.stringify(body);if(retry.current?.body!==serialized)retry.current={body:serialized,id:crypto.randomUUID()};
   let input;try{input=parseHomeworkPackageInput({...body,requestId:retry.current.id});}catch{setError('Başlık, öğrenci, tarih ve parça bilgilerini kontrol edin (en çok 500 öğrenci × parça kaydı).');return;}
-  const c=new AbortController();write.current=c;setBusy(true);onBusy(true);
-  try{const result=parseHomeworkPackageResult(await post('teacher-school-package-create',level,input,c.signal),level,input);if(!c.signal.aborted){retry.current=null;onSaved(result.studentCount,result.partCount);}}
-  catch(e){if(!c.signal.aborted)setError((e instanceof Error?e.message:'İşlem doğrulanamadı.')+' Paket tamamen kaydedilir veya hiç kaydedilmez.');}
-  finally{write.current=null;if(!c.signal.aborted){setBusy(false);onBusy(false);}}
+  const names=base.recipients.filter(r=>input.studentIds.includes(r.id)).map(r=>r.name);
+  if(names.length!==input.studentIds.length){setError('Alıcı listesi değişti. Öğrencileri yeniden seçin.');return;}
+  await deliver({names,parts:input.parts.length,send:async signal=>{
+   const result=parseHomeworkPackageResult(await post('teacher-school-package-create',level,input,signal),level,input);
+   return ()=>{retry.current=null;onSaved(result.studentCount,result.partCount);};
+  }});
  };
+ if(recovery)return recovery;
  return <section className="rounded-xl bg-white border border-slate-200 p-4 sm:p-5 space-y-4" aria-busy={busy}>
   <div className="flex items-center justify-between gap-3"><h3 className="text-lg font-bold">Ödev paketi oluştur</h3><button type="button" className={action} disabled={busy} onClick={onClose}>Kapat</button></div>
   {error&&<p role="alert" className="bg-amber-50 text-amber-900 rounded-lg p-3 text-sm">{error}</p>}
