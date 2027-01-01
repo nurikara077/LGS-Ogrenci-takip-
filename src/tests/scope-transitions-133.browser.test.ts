@@ -17,7 +17,7 @@ const makeDirectory=(level:string,kind:string)=>{
  const resources=classes.map((c,i)=>({id:prefix+'book'+i,name:prefix+' Kitap '+i,gradeLevel:c.gradeLevel,subjectId:subjects[0].id,subjectName:subjects[0].name,totalPages:100}));
  return {allowedLevels:levels,educationLevel:level,kind,classes:kind==='RESOURCES'?[]:classes,classCount:kind==='RESOURCES'?0:classes.length,students:kind==='STUDENTS'?students:[],studentCount:kind==='STUDENTS'?students.length:0,subjects:kind==='RESOURCES'?subjects:[],subjectCount:kind==='RESOURCES'?subjects.length:0,resources:kind==='RESOURCES'?resources:[],resourceCount:kind==='RESOURCES'?resources.length:0,teachers:[],teacherCount:0};
 };
-async function setup(kind:string,studentDay?:(level:string)=>{today:string;tasks:Record<string,unknown>[];progress?:unknown;books?:import('../utils/studentSchoolPortal').StudentPortalBook[];study?:import('../utils/studentSchoolPortal').StudentPortalStudy[];packages?:unknown[]},revoked=()=>false,resourceTargets=false){
+async function setup(kind:string,studentDay?:(level:string)=>{today:string;tasks:Record<string,unknown>[];progress?:unknown;books?:import('../utils/studentSchoolPortal').StudentPortalBook[];study?:import('../utils/studentSchoolPortal').StudentPortalStudy[];packages?:unknown[]},revoked=()=>false,resourceTargets=false,studentLevels=levels){
  const bundle=await build({stdin:{contents:`
  import React from 'react';import {createRoot} from 'react-dom/client';
  import {AdminSchoolWorkspace} from './src/components/admin/AdminSchoolWorkspace';
@@ -32,6 +32,7 @@ async function setup(kind:string,studentDay?:(level:string)=>{today:string;tasks
  const browser=await chromium.launch(existsSync(chrome)?{executablePath:chrome}:{channel:'chrome'});
  const page=await browser.newPage();
  page.setDefaultTimeout(5000);
+ const studentReads:string[]=[];
  const writes:string[]=[],errors:string[]=[];
  page.on('pageerror',e=>errors.push(e.message));
  const ok=(route:Route,data:unknown)=>route.fulfill({json:{success:true,data}});
@@ -60,7 +61,11 @@ async function setup(kind:string,studentDay?:(level:string)=>{today:string;tasks
    if(!data.target)return ok(route,{educationLevel:l,targets:choices});
    return ok(route,{educationLevel:l,recipients:[{id:data.target.recipientId+'pupil',name:data.target.recipientId+' Öğrenci'}],books:[{id:data.target.recipientId+'book',name:data.target.recipientId+' Kitap',startPage:1,endPage:100}],tests:[]});
   }
-  if(action==='student-school-levels')return ok(route,levels);
+  if(action==='student-school-levels'){
+    studentReads.push('levels');
+    return ok(route,studentLevels);
+  }
+  if(action==='student-school-portal')studentReads.push(educationLevel);
   if(action==='student-book-search'&&studentDay){
    const matches=(studentDay(l).books??[]).filter(b=>b.name.includes(data.term));
    return ok(route,{educationLevel:l,userId:'account',total:matches.length,subjects:[],resources:matches.slice(data.page*24,data.page*24+24)});
@@ -77,7 +82,7 @@ async function setup(kind:string,studentDay?:(level:string)=>{today:string;tasks
  });
  await page.goto(origin+'/#'+kind);
  await page.addScriptTag({content:bundle.outputFiles[0].text});
- return {page,writes,errors,delayMiddle:()=>{delayed=true;},release,close:()=>browser.close()};
+ return {page,writes,errors,studentReads,delayMiddle:()=>{delayed=true;},release,close:()=>browser.close()};
 }
 const browserTest=test.skipIf(!existsSync(chrome)&&!process.env.GITHUB_ACTIONS);
 const button=(p:Page,name:string)=>p.getByRole('button',{name,exact:true});
@@ -148,6 +153,22 @@ browserTest('133 teacher class assignment and level change reset recipient and b
   expect(s.writes).toEqual([]);expect(s.errors).toEqual([]);
  }finally{await s.close();}
 },30000);
+browserTest('210 single-level student loads once, refresh rechecks access at 320px',async()=>{
+ const s=await setup('STUDENT',undefined,undefined,false,[M]),p=s.page;
+ try{
+  await p.setViewportSize({width:320,height:568});
+  const greeting=p.getByText('Merhaba, Orta Öğrenci',{exact:true});
+  await greeting.waitFor();
+  expect(s.studentReads).toEqual(['levels',M]);
+  expect(await button(p,'Kademe değiştir').count()).toBe(0);
+  await button(p,'Yenile').first().click();
+  await expect.poll(()=>s.studentReads.length).toBe(3);
+  await greeting.waitFor();
+  expect(s.studentReads).toEqual(['levels',M,M]);
+  expect(s.errors).toEqual([]);
+ }finally{await s.close();}
+},30000);
+
 browserTest('133 student profile switch discards open study form and task filter',async()=>{
  const s=await setup('STUDENT'),p=s.page;
  try{

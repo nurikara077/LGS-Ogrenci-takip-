@@ -1,5 +1,7 @@
 # Tarhan360 – Codex çalışma talimatı
 
+> [210 · 320 px tekrar ölçümü](docs/dosya-yukleme-210.md) · 1 Ocak 2027 · 108 açılışta önceki gerileme tekrarlanmadı. Mevcut sürüm 533 ms, yerel deneme 559,5 ms. Uygulama kodu korundu. Fiziksel cihaz kontrolü açık.
+
 > [210 · Dosya yükleme ölçümleri](docs/dosya-yukleme-210.md) · 1 Ocak 2027 · Başlangıç JS ve CSS toplamı gzip ile 245,81 → 215,84 kB. Sabit gecikmede genel ortanca 566 → 559 ms, 320 px ekran 12,5 ms daha geç hazır oldu. 124 hedefli test geçti. Fiziksel cihaz doğrulaması açık.
 
 > [210 · Öğrenci mobil açılışı](docs/ogrenci-mobil-acilis-210.md) · 1 Ocak 2027 · Oturum ve dosya gecikmeli testlerde 35,5–41 ms iyileşme. 100/100 hedefli test geçti. Yalnız dosya gecikmesinde kazanç doğrulanmadı. Fiziksel telefon ölçümü açık.

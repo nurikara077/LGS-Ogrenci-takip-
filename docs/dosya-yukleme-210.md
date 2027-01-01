@@ -41,3 +41,15 @@ Yerel üretim derlemeleri, Chromium 156, sentetik öğrenci. Her deneme yeni tar
 - 390 px öğretmen ana ekranında 80 ms sabit gecikmeyle 10 eşleştirilmiş denemede ortanca hazır olma süresi 517,5 → 451,5 ms. Kaynaklarım, Haftalık Plan, Raporlar ve Ödev Ver ilk girişte ilgili modülleri yükledi. Geri ile menüye dönüldü.
 - [Başlangıç dosyası kontrolü](../scripts/check-startup-assets.mjs) App ön yüklemesini, birleşik stilleri ve ayrı öğretmen modüllerini denetliyor. App betiği engellenip yeniden denendiğinde öğrenci paneli açıldı. Süresi dolmuş oturum ve sekme değişimi kontrol edildi.
 - Vite, TypeScript ve başlangıç dosyası kontrolü geçti. 15 dosyadaki 115 test ile ayrıca seçilen 9 kademe ve gezinme testi geçti. Tam paket çalıştırılmadı. ExcelJS büyük paket uyarısı sürüyor. Sırada fiziksel telefonda özellikle 320 px ilk çizimi ve öğretmen alt ekranlarına ilk girişi kontrol etmek var.
+
+## 210 · 320 px tekrar ölçümü · 1 Ocak 2027
+
+Aynı sentetik öğrenciyle, statik yanıt başına 80 ms bekleme ve gecikmesiz API koşulunda 899093a, 5f9fb6d ve tek kademede ara çizimi kaldıran yerel deneme karşılaştırıldı. Her sürüm için 18 açılışlık iki tur yapıldı. Altı olası sıralama dengelendi, ikinci turda sıra ters çevrildi. 108 açılışın sürüm başına 36 ölçümünden elde edilen ortancalar aşağıdadır.
+
+| Sürüm | Panel hazır (ms) | Haftalık veri hazır (ms) |
+| --- | ---: | ---: |
+| 899093a | 567,5 | 481,5 |
+| 5f9fb6d | 533 | 448 |
+| Yerel deneme | 559,5 | 461,5 |
+
+Önceki 12,5 ms gerileme tekrarlanmadı. Aynı koşulda mevcut sürüm önceki sürümden 34,5 ms daha erken hazır oldu. Deneme ise mevcut sürümden 26,5 ms daha geç hazır olduğu için uygulamaya alınmadı. Bu sonuç fiziksel cihazda hızlanma garantisi vermez. Tek kademe ve yenileme istek sayısını denetleyen tarayıcı testi eklendi. Sırada fiziksel cihaz kontrolü var.
