@@ -2254,7 +2254,7 @@ browserTest('225 teacher counters, rows, mixed package and weekly student detail
    }
    if(action==='teacher-school-reports-preview'){
     const totals={tasks:9,completed:3,overdue:2,targetQuestions:0,questions:0,targetMinutes:0,studyCount:0,minutes:0};
-    return ok({...data,startDate:'2026-12-28',endDate:'2027-01-03',studentCount:1,classes:[],totals,students:[{...totals,id:data.studentId,name:'Orta Öğrenci',className:null,classId:null}],studyRecords:[],overdueTasks:[],completionToDate:{today,total:9,approved:2,review:3,rejected:2,open:2}});
+    return ok({...data,startDate:'2026-12-28',endDate:'2027-01-03',studentCount:1,classes:[],totals,students:[{...totals,id:data.studentId,name:'Orta Öğrenci',className:null,classId:null}],studyRecords:[],overdueTasks:[{id:'late-review',title:'late-review',subjectName:'Matematik',resourceName:null,dueDate:past},{id:'overdue',title:'overdue',subjectName:'Matematik',resourceName:null,dueDate:past}],completionToDate:{today,total:9,approved:2,review:3,rejected:2,open:2}});
    }
    return route.fallback();
   });
