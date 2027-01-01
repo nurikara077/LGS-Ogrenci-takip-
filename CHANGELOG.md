@@ -1,5 +1,7 @@
 # Tarhan360 – Değişiklik geçmişi
 
+> [210 · Mobil ve tablet açılışı](docs/acilis-210.md) · 1 Ocak 2027 · Statik dosya başına 80 ms gecikmeli yerel testte dört panelin hazır olma süresi %12–32 kısaldı. İlk içerik 8–20 ms gecikti. 26/26 test geçti. Sırada fiziksel cihazda ve staging dağıtımında tekrar ölçüm var.
+
 > [1 Ocak 2027 · 210 ve 211 güncellemesi](docs/devir-211.md) · 4f50508 yayımlandı. Geri ve İleri ayrı ayrı 18/18 geçti. Staging SQL geçmişi 19/19. 210 · Öğretmen mobil kayması staging için azaltıldı, 16/16 test geçti. Cihaz, süre, harici yedek ve kabul kontrolleri açık. Önceki yayın bekleme notları tarihseldir.
 
 > [210 · Yönetici kademe geçişi](docs/yonetici-kademe-210.md) · 3b336ea · Eski kademe istekleri giderildi. Staging kontrolü ve iki işçili tam test turu 2064/2064 geçti.

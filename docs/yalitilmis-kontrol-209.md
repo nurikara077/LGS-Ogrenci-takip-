@@ -1,5 +1,7 @@
 # 209 · Yetki, veri izolasyonu, kayıt ve kurtarma karşılaştırması
 
+> [210 · Mobil ve tablet açılışı](acilis-210.md) · 1 Ocak 2027 · Statik dosya başına 80 ms gecikmeli yerel testte dört panelin hazır olma süresi %12–32 kısaldı. İlk içerik 8–20 ms gecikti. 26/26 test geçti. Sırada fiziksel cihazda ve staging dağıtımında tekrar ölçüm var.
+
 31 Aralık 2026 · [157 başlangıç ölçümü](baslangic-157.md) · [156 kurtarma sınırı](kurtarma-156.md) · [208 regresyon](regresyon-208.md)
 
 ## Kapsam
