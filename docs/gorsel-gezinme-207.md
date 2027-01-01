@@ -1,5 +1,7 @@
 # 207 · Görsel karşılaştırma, yüklenme ve gezinme
 
+> [1 Ocak 2027 · 210 ve 211 güncellemesi](devir-211.md) · 4f50508 yayımlandı. Geri ve İleri ayrı ayrı 18/18 geçti. Staging SQL geçmişi 19/19. Sırada mobil yerleşim kayması, harici yedek ve kalan kabul kontrolleri var. Önceki yayın bekleme notları tarihseldir.
+
 > [K3 tekrar testi](k3-staging-210.md) · 502fdf9 staging · Teknik kontrol 6/6, kullanıcı onayı 0/6. Öğretmen ana panelinden açılış sorunu giderildi. Aşağıdaki bulgular önceki ölçüme aittir.
 
 31 Aralık 2026 · [155 referansları](ekranlar-155.md) · [205 tasarım notları](gorsel-karsilastirma-205.md) · [206 mobil bulguları](mobil-kontrol-206.md)

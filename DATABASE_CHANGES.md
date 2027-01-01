@@ -1,5 +1,7 @@
 # Tarhan360 – Veritabanı değişiklikleri
 
+> [1 Ocak 2027 · 210 ve 211 güncellemesi](docs/devir-211.md) · 4f50508 yayımlandı. Geri ve İleri ayrı ayrı 18/18 geçti. Staging SQL geçmişi 19/19. Sırada mobil yerleşim kayması, harici yedek ve kalan kabul kontrolleri var. Önceki yayın bekleme notları tarihseldir.
+
 > [210 · Yönetici kademe geçişi](docs/yonetici-kademe-210.md) · 3b336ea · Geçici staging yöneticisi kapatıldı. Şema değişmedi.
 
 > [210 · Yayın hazırlığı](docs/yayin-hazirligi-210.md) · 1 Ocak 2027 · Staging geçiş geçmişinde 19 sürümden 0 eşleşme. Şemayla uzlaştırmadan yeniden uygulamayın. Salt okunur kontrol yapıldı.
