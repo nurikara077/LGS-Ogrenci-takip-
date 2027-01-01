@@ -1853,3 +1853,67 @@ browserTest('218 prefilled pages, refresh and switching assignments',async()=>{
   expect(s.writes).toEqual([]);expect(s.errors).toEqual([]);
  }finally{await s.close();}
 },30000);
+
+for(const level of ['Ortaokul','Lise'])browserTest('219 Istanbul year and week boundaries · '+level,async()=>{
+ const schoolDate=(utc:string)=>new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Istanbul'}).format(new Date(utc));
+ let today=schoolDate('2026-12-31T20:59:59Z');
+ const tasks=[
+  {taskDate:'2026-12-31',dueDate:'2027-01-02',startPage:1,endPage:10},
+  {taskDate:'2027-01-03',dueDate:'2027-01-05',startPage:11,endPage:22},
+  {taskDate:'2026-12-30',dueDate:'2026-12-30',controlDate:'2027-01-04'},
+  {taskDate:'2027-01-04',dueDate:'2027-01-04'}
+ ];
+ const s=await setup('STUDENT',()=>({today,tasks})),p=s.page;
+ try{
+  const card=button(p,'Haftalık programım');
+  const current='28.12.2026 – 03.01.2027',next='04.01.2027 – 10.01.2027';
+  const check=async(ids:number[],pages:string,total:number)=>{
+   const summary=total+' görev · 0 öğretmen onaylı';
+   await card.getByText(summary,{exact:true}).waitFor();
+   await button(p,'Bugünkü görevler '+ids.length).click();
+   const list=p.getByRole('region',{name:'Bugünkü görevler'});
+   await list.waitFor();
+   expect(await list.locator('article h3').allTextContents()).toEqual(ids.map(i=>'Görev '+i));
+   if(pages)await list.getByText('Günlük hedef · s. '+pages,{exact:true}).waitFor();
+   await button(p,'Haftalık Plan').click();
+   await p.getByText(summary,{exact:true}).waitFor();
+   const heading=new Date(today+'T12:00:00Z').toLocaleDateString('tr-TR',{weekday:'long',day:'numeric',month:'long',timeZone:'Europe/Istanbul'});
+   const section=p.locator('section').filter({has:p.getByRole('heading',{name:heading,exact:true})});
+   await section.waitFor();
+   expect(await section.locator('article h3').allTextContents()).toEqual(ids.map(i=>'Görev '+i));
+   if(pages)await section.getByText('Günlük hedef · s. '+pages,{exact:true}).waitFor();
+  };
+  await button(p,level).click();
+  await check([0],'1–5',3);
+  await button(p,'Ana Sayfa').click();
+  today=schoolDate('2026-12-31T21:00:00Z');
+  expect(today).toBe('2027-01-01');
+  await button(p,'Yenile').click();
+  await check([0],'6–10',3);
+  await button(p,'Ana Sayfa').click();
+  today=schoolDate('2027-01-03T20:59:59Z');
+  expect(today).toBe('2027-01-03');
+  await button(p,'Yenile').click();
+  await check([1],'11–16',3);
+  await p.getByText(current,{exact:true}).waitFor();
+  today=schoolDate('2027-01-03T21:00:00Z');
+  expect(today).toBe('2027-01-04');
+  await button(p,'Yenile').click();
+  await p.getByText('04.01.2027',{exact:false}).first().waitFor();
+  await p.getByText(next,{exact:true}).waitFor();
+  await p.getByText(/Kontrol günü · Görev 2/).waitFor();
+  await button(p,'Ana Sayfa').click();
+  await check([1,3],'17–22',2);
+  await button(p,'Önceki').click();
+  await button(p,'Yenile').click();
+  await p.getByText(current,{exact:true}).waitFor();
+  await button(p,'Ana Sayfa').click();
+  today='2027-01-05';
+  await button(p,'Yenile').click();
+  await button(p,'Haftalık Plan').click();
+  await p.getByText('0 görev · 1 teslim · 1 kontrol · Yalnızca hatırlatma',{exact:true}).waitFor();
+  await button(p,'Ana Sayfa').click();
+  await check([],'',2);
+  expect(s.writes).toEqual([]);expect(s.errors).toEqual([]);
+ }finally{await s.close();}
+},45000);

@@ -185,10 +185,14 @@ export function StudentSchoolPortal(){
 
 function StudentProfile({selected,switchLevel}:{selected:SchoolLevel;switchLevel?:()=>void}){
  const {currentUser,logout,isLoggingOut}=useApp();
- const [data,setData]=useState<StudentPortalSnapshot|null>(null),[failure,setFailure]=useState(''),[rev,setRev]=useState(0),[panel,setPanel]=useState<Panel>('home'),[week,setWeek]=useState<string|null>(null),[selection,setSelection]=useState<Selection|null>(null),[busy,setBusy]=useState(false),[writeError,setWriteError]=useState<string|null>(null),[notice,setNotice]=useState<string|null>(null),[showNotifications,setShowNotifications]=useState(false),[filter,setFilter]=useState<'all'|'open'|'completed'|'today'|'approved'|'overdue'>('open');
+ const [data,setData]=useState<StudentPortalSnapshot|null>(null),[failure,setFailure]=useState(''),[rev,setRev]=useState(0),[panel,setPanel]=useState<Panel>('home'),[selectedWeek,setSelectedWeek]=useState<string|null>(null),[selection,setSelection]=useState<Selection|null>(null),[busy,setBusy]=useState(false),[writeError,setWriteError]=useState<string|null>(null),[notice,setNotice]=useState<string|null>(null),[showNotifications,setShowNotifications]=useState(false),[filter,setFilter]=useState<'all'|'open'|'completed'|'today'|'approved'|'overdue'>('open');
+ // Only an explicit week choice is fixed. Follow the server's school date on refresh.
+ const currentWeek=data?schoolMonday(data.today):null;
+ const week=selectedWeek??currentWeek;
+ const moveWeek=(monday:string)=>setSelectedWeek(monday===currentWeek?null:monday);
  const mutation=useRef<AbortController|null>(null);
  const refresh=()=>{setData(null);setFailure('');setRev(n=>n+1);};
- useEffect(()=>{const c=new AbortController();void studentPortalRequest('student-school-portal',selected,undefined,c.signal).then(v=>parseStudentPortalSnapshot(v,currentUser.id,selected)).then(d=>{if(!c.signal.aborted){setData(d);setWeek(w=>w??schoolMonday(d.today));}}).catch(e=>{if(!c.signal.aborted){setFailure(e instanceof SchoolAccessDenied?e.message:'Öğrenci paneli yüklenemedi. Lütfen tekrar deneyin.');setData(null);}});return()=>c.abort();},[currentUser.id,rev,selected]);
+ useEffect(()=>{const c=new AbortController();void studentPortalRequest('student-school-portal',selected,undefined,c.signal).then(v=>parseStudentPortalSnapshot(v,currentUser.id,selected)).then(d=>{if(!c.signal.aborted){setData(d);}}).catch(e=>{if(!c.signal.aborted){setFailure(e instanceof SchoolAccessDenied?e.message:'Öğrenci paneli yüklenemedi. Lütfen tekrar deneyin.');setData(null);}});return()=>c.abort();},[currentUser.id,rev,selected]);
  useEffect(()=>()=>{mutation.current?.abort();mutation.current=null;},[currentUser.id]);
  const dirty=useRef(false);
  const canLeave=()=>!dirty.current||window.confirm('Kaydedilmemiş değişikliklerin var. Kaydetmeden ayrılmak istiyor musun?');
@@ -197,10 +201,16 @@ function StudentProfile({selected,switchLevel}:{selected:SchoolLevel;switchLevel
    setSelection(null);setWriteError(null);
    return true;
  };
+ const openPanel=(key:Panel,scroll=false)=>{
+   if(!leaveForm())return;
+   if(key==='week'&&panel!=='week')setSelectedWeek(null);
+   if(scroll)window.scrollTo(0,0);
+   setPanel(key);
+ };
  const [examFilter,setExamFilter]=useState('ALL');
- usePortalHistory(selected, 'home', {view:panel,filter,examFilter,week}, busy || isLoggingOut, entry=>{
+ usePortalHistory(selected, 'home', {view:panel,filter,examFilter,week:selectedWeek}, busy || isLoggingOut, entry=>{
    setSelection(null);setWriteError(null);setShowNotifications(false);
-   setPanel(entry.view);setFilter(entry.filter);setExamFilter(entry.examFilter);setWeek(entry.week);
+   setPanel(entry.view);setFilter(entry.filter);setExamFilter(entry.examFilter);setSelectedWeek(entry.week);
  },canLeave);
  const examRows=(data?.exams.results??[]).filter(e=>examFilter==='ALL'||e.examType===examFilter);
  const level=data?.educationLevel??null;
@@ -256,7 +266,7 @@ function StudentProfile({selected,switchLevel}:{selected:SchoolLevel;switchLevel
  const [weekly,setWeekly]=useState<{key:string;tasks:StudentPortalTask[]|null}|null>(null);
  // The dashboard and its filtered list share the same week, even after browsing another week.
  const showToday=panel==='home'||(panel==='tasks'&&filter==='today');
- const activeWeek=showToday&&data?schoolMonday(data.today):panel==='week'?week:null;
+ const activeWeek=showToday?currentWeek:panel==='week'?week:null;
  const weekKey=JSON.stringify([currentUser.id,selected,data?.studentId,activeWeek,rev]);
  useEffect(()=>{
    setWeekly(null);
@@ -302,7 +312,7 @@ function StudentProfile({selected,switchLevel}:{selected:SchoolLevel;switchLevel
  {level&&<button className="p-2 rounded hover:bg-white/10 relative" aria-label="Bildirimler" onClick={()=>setShowNotifications(true)}><Bell size={20}/>{!!notifications.data?.unreadCount&&<span className="absolute -top-1 -right-1 bg-red-600 rounded-full text-xs px-1">{notifications.data.unreadCount}</span>}</button>}
  <button disabled={busy||isLoggingOut} className="p-2 rounded hover:bg-white/10" aria-label="Çıkış" onClick={()=>{if(canLeave())void logout();}}><LogOut size={20}/></button></div></header>
  {!data?<main className="mx-auto max-w-lg p-5"><section className={box}>{failure?<><p role="alert" className="font-bold">{failure}</p><button className={button+' mt-4'} onClick={refresh}>Tekrar dene</button></>:<p role="status">Öğrenci paneli yükleniyor…</p>}</section></main>:<>
- <nav className="bg-white border-b overflow-x-auto" aria-label="Öğrenci menüsü"><div className="max-w-6xl mx-auto flex min-w-max px-4 gap-1">{panels.map(([key,label,Icon])=><button key={key} disabled={busy} aria-current={panel===key?'page':undefined} onClick={()=>{if(leaveForm())setPanel(key);}} className={`flex gap-2 items-center px-3 py-3 text-sm font-semibold border-b-2 ${panel===key?'border-blue-700 text-blue-800':'border-transparent text-slate-600'}`}><Icon size={17}/>{label}</button>)}</div></nav>
+ <nav className="bg-white border-b overflow-x-auto" aria-label="Öğrenci menüsü"><div className="max-w-6xl mx-auto flex min-w-max px-4 gap-1">{panels.map(([key,label,Icon])=><button key={key} disabled={busy} aria-current={panel===key?'page':undefined} onClick={()=>openPanel(key)} className={`flex gap-2 items-center px-3 py-3 text-sm font-semibold border-b-2 ${panel===key?'border-blue-700 text-blue-800':'border-transparent text-slate-600'}`}><Icon size={17}/>{label}</button>)}</div></nav>
  <main className={panel==='home'?'tarhan-panel mx-auto max-w-[1264px] px-3 sm:px-8 pb-8 space-y-4':'max-w-6xl mx-auto p-4 sm:p-6 space-y-4'}>
  {panel!=='home'&&<div className="flex justify-between gap-3 items-center"><div><p className="text-xs font-semibold text-slate-500">{SCHOOL_LEVEL_LABELS[data.educationLevel]} · {dateLabel(data.today)}</p><h1 className="font-bold text-2xl">{panel==='performance'?'Performansım':panels.find(p=>p[0]===panel)?.[1]}</h1></div><button className={light} disabled={busy} onClick={()=>{if(leaveForm())refresh();}} aria-label="Yenile"><RefreshCw size={17}/></button></div>}
  {notice&&<p role="status" className="rounded-lg bg-emerald-50 text-emerald-800 p-3 text-sm">{notice}</p>}
@@ -388,12 +398,7 @@ function StudentProfile({selected,switchLevel}:{selected:SchoolLevel;switchLevel
          <button type="button" disabled={busy} key={key} aria-label={label}
            aria-describedby={key==='performance'?'student-approved-total student-daily-summary':
              key==='week'?'student-week-summary':key==='books'?'student-book-summary':undefined}
-           className="arena-student-menu-card" onClick={()=>{
-             if(!leaveForm())return;
-             if(key==='week')setWeek(schoolMonday(data.today));
-             window.scrollTo(0,0);
-             setPanel(key);
-           }}>
+           className="arena-student-menu-card" onClick={()=>openPanel(key,true)}>
            <span className="arena-student-menu-card-top"><span className={'arena-student-menu-icon '+color}><Icon aria-hidden="true"/></span>
              {key==='week'&&<span className="arena-student-menu-badge">Bu hafta</span>}
              {key==='books'&&<span className="arena-student-menu-badge">Tüm kaynaklar</span>}
@@ -455,7 +460,7 @@ function StudentProfile({selected,switchLevel}:{selected:SchoolLevel;switchLevel
    homework={completion.chart} showTasks={filter=>{
      if(leaveForm()){window.scrollTo(0,0);setFilter(filter);setPanel('tasks');}
    }}
-   open={key=>{if(leaveForm()){window.scrollTo(0,0);setPanel(key);}}}/>}
+   open={key=>openPanel(key,true)}/>}
  {panel==='study'&&<>
  <section className={box} aria-label="Performansım">
    <h2 className="font-bold">Performansım</h2>
@@ -466,7 +471,7 @@ function StudentProfile({selected,switchLevel}:{selected:SchoolLevel;switchLevel
  <StudentStudyFilters records={data.study} scope="Yalnızca aşağıdaki çalışma kayıtları süzülür.">
  {rows=><>{!data.study.length&&<p className={box}>Henüz çalışma kaydı yok.</p>}{rows.map(r=><article key={r.id} className={box}><div className="flex flex-wrap justify-between gap-2"><h3 className="font-semibold">{r.resourceName||r.subjectName||'Çalışma'}</h3><span className="text-sm text-slate-500">{dateLabel(r.date)}</span></div><p className="text-sm mt-2">{r.score&&<strong className="block">{r.score}</strong>}{r.questions} soru · {r.minutesMissing?'Süre girilmedi':r.minutes+' dakika'}{r.startPage!==null&&` · Sayfa ${r.startPage}–${r.endPage}`}</p></article>)}</>}
  </StudentStudyFilters></>}
- {panel==='week'&&week&&<><div className="flex justify-between items-center gap-2"><button className={light} onClick={()=>setWeek(addCalendarDays(week,-7))}>Önceki</button><p className="text-sm font-bold">{dateLabel(week)} – {dateLabel(addCalendarDays(week,6))}</p><button className={light} onClick={()=>setWeek(addCalendarDays(week,7))}>Sonraki</button></div>
+ {panel==='week'&&week&&<><div className="flex justify-between items-center gap-2"><button className={light} onClick={()=>moveWeek(addCalendarDays(week,-7))}>Önceki</button><p className="text-sm font-bold">{dateLabel(week)} – {dateLabel(addCalendarDays(week,6))}</p><button className={light} onClick={()=>moveWeek(addCalendarDays(week,7))}>Sonraki</button></div>
  {weekSummary&&<div className={box}>
    <p className="font-semibold text-sm">{weekLabel}</p>
    <p className="mt-1 text-xs text-slate-600">Haftanın tüm görevleri dahildir. Birden çok güne yayılan ödevler bir kez sayılır. Teslim ve kontrol hatırlatmaları sayılmaz.</p>

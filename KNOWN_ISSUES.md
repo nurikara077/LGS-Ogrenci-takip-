@@ -1,5 +1,7 @@
 # Tarhan360 – Bilinen sorunlar ve doğrulama bekleyen konular
 
+> 1 Ocak 2027 · [219 · Bugünkü görevler ve haftalık plan](docs/takvim-219.md) tamamlandı. Yenile sonrasında güncel hafta okul tarihini izliyor. Seçilmiş diğer haftalar korunuyor. 10 Chromium senaryosu ve 61 hedefli test geçti. Sırada 220.
+
 > 1 Ocak 2027 · [218 · Çalışma formundan ayrılma](docs/form-218.md) tamamlandı. Düzenlenmiş formdan ayrılmak için onay isteniyor. 7 Chromium senaryosu ve 21 hedefli test geçti. Sırada 219.
 
 > 1 Ocak 2027 · [217 · Staging otomatik kontrolleri](docs/ci-217.md) tamamlandı. Staging gönderimi ve taslak çekme isteği için belge, test, tip ve derleme kontrolleri geçti. Sırada 218.
