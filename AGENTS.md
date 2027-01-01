@@ -1,5 +1,7 @@
 # Tarhan360 – Codex çalışma talimatı
 
+> [210 · Öğrenci mobil açılışı](docs/ogrenci-mobil-acilis-210.md) · 1 Ocak 2027 · Oturum ve dosya gecikmeli testlerde 35,5–41 ms iyileşme. 100/100 hedefli test geçti. Yalnız dosya gecikmesinde kazanç doğrulanmadı. Fiziksel telefon ölçümü açık.
+
 > [210 · Öğretmen yükleme kartları](docs/ogretmen-yukleme-210.md) · 1 Ocak 2027 · 320 px kart kayması 12,78 → 0 px. 14 genişlikte 42/42 konum ve 17/17 hedefli test geçti. Fiziksel cihazda büyük yazı kontrolü açık.
 
 > [210 · Tablet ve öğrenci açılışı](docs/tablet-mobil-210.md) · 1 Ocak 2027 · 768 px öğretmen kayması 0,1079 → 0,0011. Öğrenci haftalık içeriği daha erken hazır, genel kare süresi açık. 95/95 hedefli test geçti. Sırada cihazda çizim ve gecikme kontrolü var.

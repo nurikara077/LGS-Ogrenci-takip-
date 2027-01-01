@@ -1,3 +1,4 @@
+import {restoreSessionResponse} from '../utils/startupSession';
 import {priorWorkNote, schoolToday, teacherCompletionChange} from '../utils/teacherCompletion';
 import {isHomeworkCompleted} from '../utils/homeworkSchedule';
 import {legacyQuestionMetrics} from '../utils/testHomeworkMetrics';
@@ -1862,8 +1863,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       const hadStoredSession = localStorage.getItem(`${STORAGE_KEY}_isAuthenticated`) === 'true'
         && !!localStorage.getItem(`${STORAGE_KEY}_currentUserId`);
       try {
-        const response = await fetch('/api/auth', {method: 'POST', credentials: 'same-origin',
-          headers: {'Content-Type': 'application/json'}, body: JSON.stringify({action: 'restore-session'})});
+        const response = await restoreSessionResponse();
         const payload = await readApiPayload(response);
         if (disposed || !sessionGeneration.current.current(generation)) return;
         if (response.ok && payload.success && payload.user && payload.user.isActive !== false) {
