@@ -550,6 +550,12 @@ body { min-width: 0; overflow-x: hidden; }
     min-height: 64px;
   }
 }
+/* Keep room for a two-line school selector before and after verification. */
+@media (max-width: 374px) {
+  .tarhan-app-shell:has(.tarhan-teacher-dashboard) .tarhan-nav-grid-school .tarhan-brand {
+    min-height: 5rem;
+  }
+}
 @media (max-width: 1199px) {
   .tarhan-main[aria-busy="true"]:has(> .tarhan-teacher-dashboard) {
     min-height: 100svh;
@@ -566,10 +572,12 @@ body { min-width: 0; overflow-x: hidden; }
 .teacher-placeholder-copy > :last-child { opacity: .65; }
 .teacher-placeholder-action { width: 176px; height: 64px; border-radius: 14px; }
 @media (max-width: 639px) {
+  .tarhan-teacher-dashboard { --teacher-countdown-height: 84px; }
+  .tarhan-teacher-dashboard .arena-student-countdown { min-height: var(--teacher-countdown-height); }
   /* Reserve the countdown row before the verified school level arrives. */
   .tarhan-main[aria-busy="true"] .tarhan-teacher-dashboard .student-dashboard-heading::after {
     content: "";
-    min-height: 70px;
+    min-height: var(--teacher-countdown-height);
     border-radius: 17px;
     background: #e3ebf3;
   }
@@ -578,4 +586,11 @@ body { min-width: 0; overflow-x: hidden; }
 @media (prefers-reduced-motion: no-preference) {
   .teacher-skeleton { animation: teacher-loading 1.6s ease-in-out infinite alternate; }
   @keyframes teacher-loading { from { opacity: .85; } to { opacity: 1; } }
+}
+/* Reserve enough space for the longer exam dates when switching schools. */
+@media (max-width: 374px) {
+  .tarhan-teacher-dashboard { --teacher-countdown-height: 100px; }
+}
+@media (min-width: 640px) and (max-width: 1023px) {
+  .tarhan-teacher-dashboard .student-dashboard-heading { min-height: 84px; }
 }
