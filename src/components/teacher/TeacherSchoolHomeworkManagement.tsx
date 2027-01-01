@@ -1,4 +1,4 @@
-import React,{useEffect,useRef,useState} from 'react';
+import React,{useEffect,useLayoutEffect,useRef,useState} from 'react';
 import {Pencil,Trash2} from 'lucide-react';
 import type {SchoolLevel} from '../../utils/schoolLevelScope';
 import {parseHomeworkManagement,parseManagementInput,parseManagementResult,type HomeworkManagement,type ManagementInput} from '../../utils/teacherSchoolHomeworkManagement';
@@ -49,7 +49,12 @@ export function TeacherSchoolHomeworkManagement({level,taskId,post,onBusy,onClos
   }catch(e){if(!c.signal.aborted){setError(e instanceof Error?e.message:'İşlem doğrulanamadı.');setDetail(null);setEditing(false);setConfirmDelete(false);}}
   finally{write.current=null;if(!c.signal.aborted){setBusy(false);onBusy(false);}}
  };
- return <section aria-label="Ödev kontrolü ve yönetimi" aria-busy={busy||!detail&&!error} className="rounded-xl border border-slate-200 bg-white p-5 space-y-3">
+ const panel=useRef<HTMLElement>(null);
+ useLayoutEffect(()=>{
+  panel.current?.focus({preventScroll:true});
+  panel.current?.scrollIntoView({block:'start',behavior:'instant'});
+ },[taskId]);
+ return <section ref={panel} tabIndex={-1} style={{scrollMarginTop:96}} aria-label="Ödev kontrolü ve yönetimi" aria-busy={busy||!detail&&!error} className="rounded-xl border border-slate-200 bg-white p-5 space-y-3">
   <div className="flex flex-wrap justify-between gap-2 items-center"><h3 className="text-lg font-bold text-slate-900">Ödev kontrolü ve yönetimi</h3>
    <div className="flex gap-2"><button type="button" disabled={busy} onClick={refresh} className="rounded-lg border border-slate-300 px-3 py-2 text-sm">Yenile</button>
    <button type="button" disabled={busy} onClick={onClose} className="rounded-lg border border-slate-300 px-3 py-2 text-sm">Kapat</button></div></div>

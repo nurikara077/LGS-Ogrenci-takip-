@@ -1,7 +1,7 @@
 import {useEffect, useRef} from 'react';
 
 // Keep route details in this mounted portal only, never in a URL or persisted history.
-export function usePortalHistory<T extends {view: string}>(
+export function usePortalHistory<T extends {view: string; nested?: boolean}>(
   scope: string | null, home: string, route: T, busy: boolean, restore: (entry: T) => void,
   canLeave: () => boolean = () => true,
 ) {
@@ -17,7 +17,12 @@ export function usePortalHistory<T extends {view: string}>(
     }
     const current = stack.current;
     const {entries, index, token} = current;
-    if (entries[index].view === route.view) {
+    const sameView = entries[index].view === route.view;
+    if (sameView && entries[index].nested && !route.nested && entries[index-1]?.view === route.view) {
+      // Closing the detail in the UI consumes its history entry too.
+      entries[--current.index] = route;
+      history.back();
+    } else if (sameView && entries[index].nested === route.nested) {
       entries[index] = route;
     } else if (route.view === home && index > 0) {
       entries[0] = route;
@@ -25,7 +30,11 @@ export function usePortalHistory<T extends {view: string}>(
       history.go(-index);
     } else {
       entries.splice(index + 1, entries.length, route);
+      // The nested panel scrolls on mount. The list restores its own row on return.
+      const previousScroll = history.scrollRestoration;
+      if (route.nested) history.scrollRestoration = 'manual';
       history.pushState({portal: token, index: ++current.index}, '');
+      if (route.nested) history.scrollRestoration = previousScroll;
     }
 
     function pop(event: PopStateEvent) {

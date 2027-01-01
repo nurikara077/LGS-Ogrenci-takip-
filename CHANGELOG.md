@@ -1,5 +1,7 @@
 # Tarhan360 – Değişiklik geçmişi
 
+> 1 Ocak 2027 · [224 · Teslim incelemeden listeye dönüş](docs/teslim-224.md) tamamlandı. Üç dönüş yolunda filtre, sıra, satır konumu ve odak korunuyor. Kademe değişiminde seçimler temizleniyor. Sırada 225.
+
 > 1 Ocak 2027 · [223 · Atama öncesi alıcı özeti](docs/alici-223.md) tamamlandı. Kademe, hedef, ders, benzersiz alıcı sayısı ve tarihler gönderimden önce gösteriliyor. 37 hedefli test ve sekiz Chromium senaryosu geçti. Sırada 224.
 
 > 1 Ocak 2027 · [222 · Bildirimden ilgili kayda dönüş](docs/bildirim-222.md) tamamlandı. Öğrenci ve öğretmende kayıt ayrıntısı, güncel erişim ve listeye dönüş eklendi. 22 hedefli test ve iki Chromium senaryosu geçti. Sırada 223.

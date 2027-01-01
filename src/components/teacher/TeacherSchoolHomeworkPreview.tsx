@@ -6,7 +6,7 @@ import {parseHomeworkPart,type HomeworkPart,type HomeworkPackage} from '../../ut
 import {parseAssignmentTarget,parseAssignmentOptions,type AssignmentOptions} from '../../utils/teacherSchoolAssignment';
 import {TeacherHomeworkPackageForm} from './TeacherHomeworkPackageForm';
 import {parsePackageApproval,parsePackageApprovalResult} from '../../utils/homeworkPackage';
-import React,{useCallback,useEffect,useRef,useState} from 'react';
+import React,{useCallback,useEffect,useLayoutEffect,useRef,useState} from 'react';
 import {BookOpen,CheckCircle2,Clock3,ClipboardList,CircleAlert,Plus,RefreshCw} from 'lucide-react';
 import {SCHOOL_LEVEL_LABELS,type SchoolLevel} from '../../utils/schoolLevelScope';
 import {getLocalToday} from '../../utils/dateUtils';
@@ -29,7 +29,7 @@ export async function approveSchoolHomework(level:SchoolLevel,input:ApprovalInpu
   return parseHomeworkMutation(await post('teacher-school-homework-approval',level,payload,signal),level,payload.taskId,payload.approved?'VERIFIED':'PENDING');
 }
 
-export function TeacherSchoolHomeworkPreview({level,onBusy,priorFor,initialView='ALL'}:{priorFor?:{studentId:string;finish:(saved:boolean)=>void};initialView?:Filter|'CREATE';key?:SchoolLevel;level:SchoolLevel;onBusy:(busy:boolean)=>void}){
+export function TeacherSchoolHomeworkPreview({level,onBusy,priorFor,review,initialView='ALL'}:{review?:{id:string|null;setId:(id:string|null)=>void};priorFor?:{studentId:string;finish:(saved:boolean)=>void};initialView?:Filter|'CREATE';key?:SchoolLevel;level:SchoolLevel;onBusy:(busy:boolean)=>void}){
   const [snapshot,setSnapshot]=useState<HomeworkSnapshot|null>(null);
   const [revision,setRevision]=useState(0);
   const [failed,setFailed]=useState(false);
@@ -43,7 +43,25 @@ export function TeacherSchoolHomeworkPreview({level,onBusy,priorFor,initialView=
   const [advancedOpen,setAdvancedOpen]=useState(initialView==='CREATE');
  const [packageOpen,setPackageOpen]=useState(false);
   const [edit,setEdit]=useState<{row:string;operation:'EDIT'|'DELETE'|'TARGETS';oldTitle:string;oldStart:string;oldDue:string;title:string;taskDate:string;dueDate:string}|null>(null);
-  const [managementId,setManagementId]=useState<string|null>(null);
+  const [localId,setLocalId]=useState<string|null>(null);
+  const managementId=review?review.id:localId;
+  const setManagementId=review?review.setId:setLocalId;
+  const list=useRef<HTMLElement>(null);
+  const origin=useRef<{id:string;top:number;y:number}|null>(null);
+  const inspect=(id:string,button:HTMLButtonElement)=>{
+    origin.current={id:button.dataset.review!,top:button.getBoundingClientRect().top,y:window.scrollY};
+    setManagementId(id);
+  };
+  useLayoutEffect(()=>{
+    if(failed){origin.current=null;return;}
+    if(managementId||!snapshot||!origin.current)return;
+    const {id,top,y}=origin.current;
+    origin.current=null;
+    // A revalidated list can contain new DOM nodes or omit a deleted submission.
+    const trigger=list.current?.querySelector<HTMLButtonElement>(`[data-review="${CSS.escape(id)}"]`);
+    trigger?.focus({preventScroll:true});
+    window.scrollTo({top:trigger?window.scrollY+trigger.getBoundingClientRect().top-top:y,behavior:'instant'});
+  },[managementId,snapshot,failed]);
   const advancedBusy=useCallback((v:boolean)=>{if(v)setNotice(null);setBusy(v);onBusy(v);},[onBusy]);
   const [target,setTarget]=useState('');
   const [prior,setPrior]=useState(Boolean(priorFor));
@@ -154,15 +172,15 @@ export function TeacherSchoolHomeworkPreview({level,onBusy,priorFor,initialView=
     return true;
   });
   if(individual.recovery)return individual.recovery;
-  return <section className="space-y-4" aria-label="Ödevlerim" aria-busy={busy||(!snapshot&&!failed)}>
+  return <section ref={list} className="space-y-4" aria-label="Ödevlerim" aria-busy={busy||(!snapshot&&!failed)}>
     <div className="flex flex-wrap items-center justify-between gap-3">
       <div><h2 className="text-xl font-bold text-slate-900">{prior?'Geçmiş çalışma':advancedOpen||formOpen||packageOpen?'Ödev ver':'Ödevlerim'}</h2><p className="text-sm text-slate-500">{SCHOOL_LEVEL_LABELS[level]}</p></div>
       {!advancedOpen&&!formOpen&&!packageOpen&&<div className="flex flex-wrap gap-2">
         <button type="button" disabled={busy} onClick={refresh} className="rounded-lg border bg-white px-3 py-2 text-sm inline-flex items-center gap-2"><RefreshCw className="h-4 w-4"/> Yenile</button>
         <button type="button" disabled={busy||!snapshot} className="rounded-lg border border-blue-800 bg-white px-3 py-2 text-sm text-blue-900"
-          onClick={()=>{setManagementId(null);setNotice(null);setTarget('');setTitle('');setKind('FREE_TASK');resetBook();
+          onClick={()=>{origin.current=null;setManagementId(null);setNotice(null);setTarget('');setTitle('');setKind('FREE_TASK');resetBook();
             setStartDate(getLocalToday());setPrior(true);setFormOpen(true);}}>Geçmiş çalışma ekle</button>
-        <button type="button" disabled={busy} onClick={()=>{setManagementId(null);setNotice(null);setAdvancedOpen(true);}} className="rounded-lg bg-blue-900 px-4 py-2 text-sm text-white inline-flex items-center gap-2"><Plus className="h-4 w-4"/> Ödev ver</button>
+        <button type="button" disabled={busy} onClick={()=>{origin.current=null;setManagementId(null);setNotice(null);setAdvancedOpen(true);}} className="rounded-lg bg-blue-900 px-4 py-2 text-sm text-white inline-flex items-center gap-2"><Plus className="h-4 w-4"/> Ödev ver</button>
       </div>}
     </div>
     {advancedOpen&&<button type="button" disabled={busy} className="rounded-lg border px-3 py-2" onClick={()=>{setAdvancedOpen(false);setFilter('ALL');setNotice(null);}}>Ödevleri Düzenle</button>}
@@ -223,7 +241,7 @@ export function TeacherSchoolHomeworkPreview({level,onBusy,priorFor,initialView=
           {[...batches].map(([id,row])=><li key={id} className="flex flex-wrap justify-between gap-2 py-3">
             <span><strong>{row.batchClassName}</strong> · {row.title||row.resourceName||TYPES[row.taskType]} · {row.taskDate} – {row.dueDate} · #{id.slice(-8)}</span>
             <button type="button" disabled={busy} className="rounded border px-3 py-2"
-              onClick={()=>{setManagementId(row.id);setNotice(null);}}>Düzenle / sil</button>
+              data-review={'batch-'+row.id} onClick={e=>{inspect(row.id,e.currentTarget);setNotice(null);}}>Düzenle / sil</button>
           </li>)}
         </ul>
       </section>}
@@ -286,7 +304,7 @@ export function TeacherSchoolHomeworkPreview({level,onBusy,priorFor,initialView=
             </div>
             <div className="flex flex-wrap items-center gap-2">
               <span className="text-xs text-slate-600">{t.verificationStatus==='VERIFIED'?'Onaylandı':t.isCompleted?'Kontrol bekliyor':t.dueDate<today?'Gecikti':'Aktif'}</span>
-              <button type="button" disabled={busy} onClick={()=>{setAdvancedOpen(false);setFormOpen(false);setPackageOpen(false);setManagementId(t.id);}}
+              <button type="button" disabled={busy} data-review={'task-'+t.id} onClick={e=>{setAdvancedOpen(false);setFormOpen(false);setPackageOpen(false);inspect(t.id,e.currentTarget);}}
                 className="rounded-lg border border-slate-300 px-3 py-2 text-xs font-semibold">Kontrol / yönet</button>
               {t.canApprove&&<button type="button" disabled={busy} onClick={()=>{setManagementId(null);void mutate(signal=>approveSchoolHomework(level,{taskId:t.id,expected:t.verificationStatus,approved:t.verificationStatus!=='VERIFIED'},signal),t.verificationStatus==='VERIFIED'?'Onay geri alındı.':'Ödev onaylandı.');}}
                 className="rounded-lg border border-slate-300 px-3 py-2 text-xs font-semibold flex items-center gap-1"><CheckCircle2 className="h-4 w-4"/>{t.verificationStatus==='VERIFIED'?'Onayı geri al':t.isCompleted?'Onayla':'Doğrudan onayla'}</button>}

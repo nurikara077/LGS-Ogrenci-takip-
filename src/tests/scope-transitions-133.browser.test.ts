@@ -2181,3 +2181,57 @@ browserTest('223 updates the assignment summary for scope, dates and overlapping
   expect(s.errors).toEqual([]);
  }finally{await s.close();}
 },60000);
+
+browserTest('224 teacher returns to the filtered submission in place and clears review across levels',async()=>{
+ const s=await setup('TEACHER'),p=s.page;
+ try{
+  if(process.env.REVIEW_CSS)for(const file of readdirSync('dist/assets').filter(n=>n.endsWith('.css')))await p.addStyleTag({path:'dist/assets/'+file});
+  await p.setViewportSize({width:390,height:760});
+  const tasks=Array.from({length:42},(_,i)=>({
+   id:'task'+i,studentId:i%3?'a':'b',studentName:i%3?'Ada':'Ece',subjectName:'Matematik',resourceName:null,title:'Kesirler '+i,
+   taskType:'FREE_TASK',taskDate:'2027-01-01',dueDate:'2027-01-01',status:'COMPLETED',verificationStatus:i%4?'PENDING':'VERIFIED',
+   isCompleted:true,canApprove:true,targetQuestions:null,targetMinutes:null,startPage:null,endPage:null,batchId:null,batchClassName:null
+  }));
+  await p.route('**/api/data',async route=>{
+   const {action,educationLevel}=route.request().postDataJSON();
+   if(action!=='teacher-school-homework-preview'||educationLevel!==M)return route.fallback();
+   return route.fulfill({json:{success:true,data:{educationLevel,tasks,taskCount:42,targets:[],targetCount:0,activeCount:0,pendingCount:31,overdueCount:0}}});
+  });
+  await button(p,'Tüm ödevlerim').click();
+  const search=p.getByLabel('Ödev ara'),pending=button(p,'Kontrol bekleyen');
+  await search.fill('Ada');await pending.click();
+  const titles=p.locator('li p').filter({hasText:/^Kesirler /});
+  const order=tasks.filter(t=>t.studentId==='a'&&t.verificationStatus==='PENDING').map(t=>t.title);
+  expect(await titles.allTextContents()).toEqual(order);
+  const row=p.locator('li').filter({hasText:'Kesirler 29'}).getByRole('button',{name:'Kontrol / yönet'});
+  const panel=p.getByRole('region',{name:'Ödev kontrolü ve yönetimi'});
+  await row.evaluate(e=>e.scrollIntoView({block:'center'}));
+  const top=async()=>row.evaluate(e=>e.getBoundingClientRect().top);
+  const before=await top();
+  expect(await p.evaluate(()=>scrollY)).toBeGreaterThan(500);
+  for(const close of ['Kapat','Geri','browser']){
+   await row.click();await panel.waitFor();
+   expect(await panel.evaluate(e=>e.getBoundingClientRect().top)).toBeLessThan(400);
+   expect(await panel.evaluate(e=>e.getBoundingClientRect().top)).toBeGreaterThanOrEqual(0);
+   if(close==='browser'){
+    const refreshed=p.waitForResponse(r=>r.request().postDataJSON()?.action==='teacher-school-homework-preview');
+    await p.evaluate(()=>window.dispatchEvent(new Event('focus')));await refreshed;await row.waitFor();
+   }
+   if(close==='browser')await p.goBack();
+   else if(close==='Geri')await button(p,'Geri').click();
+   else await panel.getByRole('button',{name:'Kapat'}).click();
+   await absent(panel);
+   expect(await search.inputValue()).toBe('Ada');
+   expect(await pending.getAttribute('aria-pressed')).toBe('true');
+   expect(await titles.allTextContents()).toEqual(order);
+   expect(Math.abs(await top()-before)).toBeLessThan(2);
+   expect(await row.evaluate(e=>document.activeElement===e)).toBe(true);
+  }
+  await row.click();await panel.waitFor();
+  await p.getByLabel('Okul kademesi').selectOption(H);
+  await p.getByText('Lise Öğretmen Portalı',{exact:true}).waitFor();
+  await button(p,'Tüm ödevlerim').click();await search.waitFor();
+  expect(await search.inputValue()).toBe('');expect(await pending.getAttribute('aria-pressed')).toBe('false');
+  await absent(panel);await absent(row);expect(s.writes).toEqual([]);expect(s.errors).toEqual([]);
+ }finally{await s.close();}
+},45000);

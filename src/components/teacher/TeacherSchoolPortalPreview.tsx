@@ -110,12 +110,13 @@ export function TeacherSchoolPortalPreview() {
   },[view,snapshot]);
   const [reportStudent,setReportStudent] = useState<string|null>(null);
   const [query,setQuery] = useState('');
+  const [reviewId,setReviewId]=useState<string|null>(null);
   const [homeworkBusy,setHomeworkBusy] = useState(false);
   const [notificationsOpen,setNotificationsOpen] = useState(false);
   const load = useCallback((level:SchoolLevel|null, resetNavigation:boolean,studentId?:string) => {
     setSnapshot(null);
     setFailure('');
-    if (resetNavigation) {setPriorSaved(false);setDetailSection('summary');setDailyDate(null);setWeeklyStudent(null);listPosition.current=null;setAssigning(false);setAssigned(false);setNotificationsOpen(false);setView('dashboard');setReportStudent(null);setQuery('');window.scrollTo({top:0,left:0});}
+    if (resetNavigation) {setReviewId(null);setPriorSaved(false);setDetailSection('summary');setDailyDate(null);setWeeklyStudent(null);listPosition.current=null;setAssigning(false);setAssigned(false);setNotificationsOpen(false);setView('dashboard');setReportStudent(null);setQuery('');window.scrollTo({top:0,left:0});}
     setRequest(previous => ({level,studentId,revision:previous.revision+1}));
   }, []);
   useEffect(() => {
@@ -203,9 +204,9 @@ export function TeacherSchoolPortalPreview() {
     }
   };
   usePortalHistory(selectedLevel ?? request.level, 'dashboard',
-    {view,reportStudent,weeklyStudent,shortcut,query,detailSection,dailyDate}, homeworkBusy, entry=>{
+    {view,reportStudent,weeklyStudent,shortcut,query,detailSection,dailyDate,reviewId,nested:!!reviewId}, homeworkBusy, entry=>{
       setAssigning(false);setAssigned(false);setNotificationsOpen(false);setPriorSaved(false);
-      setView(entry.view);setReportStudent(entry.reportStudent);setWeeklyStudent(entry.weeklyStudent);
+      setReviewId(entry.reviewId);setView(entry.view);setReportStudent(entry.reportStudent);setWeeklyStudent(entry.weeklyStudent);
       setShortcut(entry.shortcut);setQuery(entry.query);setDetailSection(entry.detailSection);setDailyDate(entry.dailyDate);
       if (entry.view === 'detail' || entry.view === 'prior' || entry.view === 'dashboard' || entry.view === 'students') {
         load(selectedLevel ?? request.level,false,
@@ -231,7 +232,7 @@ export function TeacherSchoolPortalPreview() {
   return (
     <div className="tarhan-app-shell tarhan-panel min-h-screen flex flex-col font-sans">
       <Navbar activeTab={view === 'dashboard' ? 'teacher-dashboard' : view === 'homework' ? 'teacher-tasks' : view === 'resources' ? 'teacher-resources' : view === 'weekly' ? 'teacher-weekly' : view === 'reports' ? 'teacher-reports' : view === 'exams' ? 'teacher-exams' : 'teacher-students'}
-        onBack={() => {if(homeworkBusy)return;if(view==='prior')return finishPrior(false);if(view==='detail'||(view==='weekly'&&weeklyStudent))return backToStudents();setView('dashboard');setReportStudent(null);setQuery('');window.scrollTo({top:0,left:0});if(view==='homework'||view==='resources'||view==='weekly'||view==='reports'||view==='exams')load(selectedLevel,false);}} onOpenNotifications={() => {if(selectedLevel&&!homeworkBusy){schoolNotifications.refresh();setNotificationsOpen(true);}}}
+        onBack={() => {if(homeworkBusy)return;if(reviewId){setReviewId(null);return;}if(view==='prior')return finishPrior(false);if(view==='detail'||(view==='weekly'&&weeklyStudent))return backToStudents();setView('dashboard');setReportStudent(null);setQuery('');window.scrollTo({top:0,left:0});if(view==='homework'||view==='resources'||view==='weekly'||view==='reports'||view==='exams')load(selectedLevel,false);}} onOpenNotifications={() => {if(selectedLevel&&!homeworkBusy){schoolNotifications.refresh();setNotificationsOpen(true);}}}
         schoolPortal={{levels:snapshot?.access.allowedLevels ?? verifiedLevels,level:failure ? null : selectedLevel ?? (request.level && verifiedLevels.includes(request.level) ? request.level : null),busy:!snapshot||homeworkBusy,unreadCount:selectedLevel ? schoolNotifications.data?.unreadCount ?? 0 : undefined,onChange:switchLevel}} />
       {!snapshot && !failure && <p className="sr-only" role="status">Öğretmen paneli yükleniyor…</p>}
       <main className="tarhan-main flex-1" aria-busy={!snapshot && !failure}>
@@ -266,7 +267,7 @@ export function TeacherSchoolPortalPreview() {
             <TeacherSchoolHomeworkPreview key={selectedLevel} level={selectedLevel} onBusy={setHomeworkBusy}
               priorFor={{studentId:reportStudent,finish:finishPrior}}/>
           ) : view === 'homework' ? (
-            <TeacherSchoolHomeworkPreview initialView={shortcut} key={selectedLevel} level={selectedLevel} onBusy={setHomeworkBusy}/>
+            <TeacherSchoolHomeworkPreview review={{id:reviewId,setId:setReviewId}} initialView={shortcut} key={selectedLevel} level={selectedLevel} onBusy={setHomeworkBusy}/>
           ) : view === 'resources' ? (
             <TeacherSchoolResources key={selectedLevel} level={selectedLevel}/>
           ) : view === 'weekly' ? (
