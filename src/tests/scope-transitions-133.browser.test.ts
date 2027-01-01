@@ -1,4 +1,4 @@
-import {existsSync} from 'node:fs';
+import {existsSync,readdirSync} from 'node:fs';
 import {build} from 'esbuild';
 import {test,expect} from 'vitest';
 import {chromium, type Page, type Route} from 'playwright';
@@ -1976,4 +1976,50 @@ for(const level of ['Ortaokul','Lise'])browserTest('220 delayed second page and 
   expect(offsets).toEqual([0,500,0,500,0,500]);
   expect(s.writes).toEqual([]);expect(s.errors).toEqual([]);
  }finally{release();await s.close();}
+},45000);
+
+browserTest('221 student exam filters switch the individual comparison independently of daily averages',async()=>{
+ const s=await setup('STUDENT'),p=s.page;
+ try{
+  const results=[
+   ['AYT','10','MATH',9],['YDT','11','LANGUAGE',0],
+   ['AYT','12','MATH',12],['YDT','13','LANGUAGE',4]
+  ].map(([type,d,section,correct])=>({
+   id:type+'-'+d,examType:type,examDate:'2026-12-'+d,title:type+' Deneme '+d,
+   scores:[{section,correct,incorrect:0,questionCount:type==='YDT'?80:40}]
+  }));
+  await p.route('**/api/data',async route=>{
+   const {action,educationLevel}=route.request().postDataJSON();
+   if(action!=='student-school-portal')return route.fallback();
+   const studentId='pupil';
+   return route.fulfill({json:{success:true,data:{educationLevel,studentId,userId:'account',today:day,
+    name:'Deneme',className:'11-A',taskCount:0,resourceCount:0,studyCount:0,tasks:[],resources:[],study:[],
+    exams:{educationLevel,studentId,resultCount:results.length,results}}}});
+  });
+  if(process.env.EXAM_CSS_197){
+   for(const name of readdirSync('dist/assets').filter(n=>n.endsWith('.css')))
+    await p.addStyleTag({path:'dist/assets/'+name});
+  }
+  await button(p,'Lise').click();
+  await button(p,'Sınavlar').click();
+  const table=p.getByRole('table',{name:'Ders bazında netler'});
+  await table.waitFor();
+  expect(await table.locator('tbody td').allTextContents()).toEqual(['0','4','+4']);
+  await p.getByText('1 derste artış',{exact:true}).waitFor();
+  await p.getByLabel('Sınav türü').selectOption('AYT');
+  expect(await table.locator('tbody td').allTextContents()).toEqual(['9','12','+3']);
+  await p.getByText('AYT Deneme 10',{exact:true}).waitFor();
+  expect(await p.getByText('YDT Deneme 13',{exact:true}).count()).toBe(0);
+  if(process.env.EXAM_CSS_197){
+   for(const width of [320,390,768,1440]){
+    await p.setViewportSize({width,height:900});
+    expect(await table.evaluate(t=>t.scrollWidth<=t.parentElement!.clientWidth)).toBe(true);
+    expect(await p.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+   }
+  }
+  await p.getByLabel('Sınav türü').selectOption('TYT');
+  await p.getByText('Gösterilecek sınav sonucu yok.').waitFor();
+  expect(await table.count()).toBe(0);
+  expect(s.writes).toEqual([]);expect(s.errors).toEqual([]);
+ }finally{await s.close();}
 },45000);

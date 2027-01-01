@@ -485,7 +485,7 @@ function StudentProfile({selected,switchLevel}:{selected:SchoolLevel;switchLevel
      <option value="ALL">Tüm sınavlar</option>{['TYT','AYT','YDT'].map(t=><option key={t}>{t}</option>)}
     </select></label>}
   <PanelRecovery onHome={() => {setPanel('home');window.scrollTo(0,0);}}>
-    <ExamProgress key={examFilter} results={examRows}/>
+    <ExamProgress key={examFilter} results={examRows} studentComparison/>
   </PanelRecovery>
   {data.exams.resultCount>200&&<p className="text-sm">Son 200 sınav kaydı incelendi.</p>}
   {data.exams.incompleteTytCount && (examFilter==='ALL'||examFilter==='TYT') &&
