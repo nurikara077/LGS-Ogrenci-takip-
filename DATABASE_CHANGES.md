@@ -1,5 +1,9 @@
 # Tarhan360 – Veritabanı değişiklikleri
 
+> [210 · Yönetici kademe geçişi](docs/yonetici-kademe-210.md) · 3b336ea · Geçici staging yöneticisi kapatıldı. Şema değişmedi.
+
+> [210 · Yayın hazırlığı](docs/yayin-hazirligi-210.md) · 1 Ocak 2027 · Staging geçiş geçmişinde 19 sürümden 0 eşleşme. Şemayla uzlaştırmadan yeniden uygulamayın. Salt okunur kontrol yapıldı.
+
 > [210 · Eksik TYT tekrar testi](docs/gercek-oturum-210.md) · Şema değişmedi. Üç geçici sınav temizlendi, geçici öğrenci kapatıldı.
 
 > [210 · Gerçek oturumlar](docs/gercek-oturum-210.md) · 1 Ocak 2027 · Dört geçici hesap kapatıldı. Örnek sınavlar ve puanlar temizlendi. Pasif kayıtlar ve denetim geçmişi korundu. Şema değişmedi.

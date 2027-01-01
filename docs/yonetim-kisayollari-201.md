@@ -1,5 +1,7 @@
 # 201 · Yönetim kısayolları ve geri dönüş
 
+> [210 · Yönetici kademe geçişi](yonetici-kademe-210.md) · 3b336ea · Eski kademe istekleri giderildi. Staging kontrolü ve iki işçili tam test turu 2064/2064 geçti.
+
 30 Kasım LGS sürümü d69f0cf ile yerel Tarhan360 çalışma ağacı karşılaştırıldı. Eski dokuz kısayol korunuyor. Kademe Yetkileri yeni yönetim yoludur.
 
 | Kısayol | Tarhan360 hedefi | Denetlenen yol |

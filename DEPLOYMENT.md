@@ -1,5 +1,9 @@
 # Tarhan360 – Test ve canlı yayın prosedürü
 
+> [210 · Yönetici kademe geçişi](docs/yonetici-kademe-210.md) · 3b336ea · Eski kademe istekleri giderildi. Staging kontrolü ve iki işçili tam test turu 2064/2064 geçti.
+
+> [210 · Yayın hazırlığı](docs/yayin-hazirligi-210.md) · 1 Ocak 2027 · Yayını bekletin. SQL geçmişi, kurtarma ve kullanıcı kararları açık. 211 başlamadı.
+
 > [210 · Eksik TYT tekrar testi](docs/gercek-oturum-210.md) · 202e603 yalnız staging üzerinde READY. Chrome tekrar testi geçti.
 
 ## 1 Ocak 2027 · Görev 210 · Staging aktarımı
