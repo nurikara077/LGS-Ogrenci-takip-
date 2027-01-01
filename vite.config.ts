@@ -6,6 +6,7 @@ import {defineConfig} from 'vite';
 
 export default defineConfig(() => {
   return {
+    build: {cssCodeSplit: false},
     plugins: [react(), tailwindcss(),{
       // App is requested on every startup. Fetch it alongside the React entry,
       // but leave execution and the retry UI to main.tsx.
@@ -16,10 +17,8 @@ export default defineConfig(() => {
           chunk.type === 'chunk' && chunk.isDynamicEntry &&
           chunk.moduleIds.some(id => id.replaceAll('\\', '/').endsWith('/src/App.tsx')));
         if (app?.type !== 'chunk') return [];
-        const css = [...(app.viteMetadata?.importedCss ?? [])];
         return [
           {tag: 'link', attrs: {rel: 'modulepreload', crossorigin: true, href: '/' + app.fileName}},
-          ...css.map(file => ({tag: 'link', attrs: {rel: 'preload', as: 'style', crossorigin: true, href: '/' + file}})),
         ];
       },
     },{

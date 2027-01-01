@@ -1,5 +1,7 @@
 # 210 · Öğrenci mobil panelinin hazır olma süresi
 
+> [210 · Dosya yükleme ölçümleri](dosya-yukleme-210.md) · 1 Ocak 2027 · Başlangıç JS ve CSS toplamı gzip ile 245,81 → 215,84 kB. Sabit gecikmede genel ortanca 566 → 559 ms, 320 px ekran 12,5 ms daha geç hazır oldu. 124 hedefli test geçti. Fiziksel cihaz doğrulaması açık.
+
 1 Ocak 2027 · Önceki sürüm 5419a06. [Önceki açılış raporundaki](tablet-mobil-210.md) genel kare ölçütü korundu. Haftalık kartın erken görünmesi tek başına başarı sayılmadı.
 
 ## Değişiklik

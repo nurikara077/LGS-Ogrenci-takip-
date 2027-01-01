@@ -5,16 +5,23 @@ import {ArrowUpRight, Pencil, Plus, ClipboardList, Clock3, CircleAlert, ArrowRig
 import {useApp} from '../../context/AppContext';
 import {Navbar} from '../Navbar';
 import {schoolToday} from '../../utils/teacherCompletion';
-import {TeacherHistory,TeacherSubjects,TeacherDay,TeacherWeeklyQuestions,TeacherSchoolWeekly,TeacherSchoolReports} from './TeacherSchoolLearning';
-import {TeacherSchoolResources,TeacherStudentBooks} from './TeacherSchoolResources';
-import {TeacherSchoolAssignmentForm} from './TeacherSchoolAssignmentForm';
-import {post as postHomework,fetchSchoolHomework,TeacherSchoolHomeworkPreview} from './TeacherSchoolHomeworkPreview';
+import {post as postHomework,fetchSchoolHomework} from '../../utils/teacherHomeworkRequest';
 import {YksCountdown} from '../common/YksCountdown';
 import {LgsCountdown} from '../common/LgsCountdown';
 import {formatFullTurkishDate, getLocalToday} from '../../utils/dateUtils';
 import {SchoolAccessDenied,SCHOOL_LEVEL_LABELS, type SchoolLevel} from '../../utils/schoolLevelScope';
 import {parseTeacherPortalSnapshot, type TeacherPortalSnapshot} from '../../utils/teacherSchoolPortal';
 
+const TeacherHistory = React.lazy(() => import('./TeacherSchoolLearning').then(m => ({default: m.TeacherHistory})));
+const TeacherSubjects = React.lazy(() => import('./TeacherSchoolLearning').then(m => ({default: m.TeacherSubjects})));
+const TeacherDay = React.lazy(() => import('./TeacherSchoolLearning').then(m => ({default: m.TeacherDay})));
+const TeacherWeeklyQuestions = React.lazy(() => import('./TeacherSchoolLearning').then(m => ({default: m.TeacherWeeklyQuestions})));
+const TeacherSchoolWeekly = React.lazy(() => import('./TeacherSchoolLearning').then(m => ({default: m.TeacherSchoolWeekly})));
+const TeacherSchoolReports = React.lazy(() => import('./TeacherSchoolLearning').then(m => ({default: m.TeacherSchoolReports})));
+const TeacherSchoolResources = React.lazy(() => import('./TeacherSchoolResources').then(m => ({default: m.TeacherSchoolResources})));
+const TeacherStudentBooks = React.lazy(() => import('./TeacherSchoolResources').then(m => ({default: m.TeacherStudentBooks})));
+const TeacherSchoolAssignmentForm = React.lazy(() => import('./TeacherSchoolAssignmentForm').then(m => ({default: m.TeacherSchoolAssignmentForm})));
+const TeacherSchoolHomeworkPreview = React.lazy(() => import('./TeacherSchoolHomeworkPreview').then(m => ({default: m.TeacherSchoolHomeworkPreview})));
 const TeacherSchoolExamResults = React.lazy(() => import('./TeacherSchoolExamResults').then(m => ({default: m.TeacherSchoolExamResults})));
 
 function TeacherDashboardSkeleton() {
@@ -237,6 +244,7 @@ export function TeacherSchoolPortalPreview() {
             {selectedLevel === 'MIDDLE_SCHOOL' && <LgsCountdown today={today}/>}
             {selectedLevel === 'HIGH_SCHOOL' && <YksCountdown today={today}/>}
           </header>
+          <React.Suspense fallback={<p role="status">Yükleniyor…</p>}>
           {failure ? (
             <div role="alert" className="rounded-2xl border border-amber-200 bg-white p-6">
               <h2 className="font-semibold text-slate-800">{failure}</h2>
@@ -463,6 +471,7 @@ export function TeacherSchoolPortalPreview() {
               </section>
             </>
           )}
+          </React.Suspense>
         </section>
       </main>
       {selectedLevel&&notificationsOpen&&<SchoolNotificationsDialog key={selectedLevel} level={selectedLevel} model={schoolNotifications} onClose={()=>setNotificationsOpen(false)}/>}

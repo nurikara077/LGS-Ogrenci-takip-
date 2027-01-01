@@ -1,4 +1,5 @@
-import {testBranchNotice} from '../../utils/teacherSchoolAssignment';
+import {post,fetchSchoolHomework} from '../../utils/teacherHomeworkRequest';
+export {post,fetchSchoolHomework};
 import {AssignmentBookSelect} from './AssignmentBookSelect';
 import {parseHomeworkPart,type HomeworkPart,type HomeworkPackage} from '../../utils/homeworkPackage';
 import {parseAssignmentTarget,parseAssignmentOptions,type AssignmentOptions} from '../../utils/teacherSchoolAssignment';
@@ -8,7 +9,7 @@ import React,{useCallback,useEffect,useRef,useState} from 'react';
 import {BookOpen,CheckCircle2,Clock3,ClipboardList,CircleAlert,Plus,RefreshCw} from 'lucide-react';
 import {SCHOOL_LEVEL_LABELS,type SchoolLevel} from '../../utils/schoolLevelScope';
 import {getLocalToday} from '../../utils/dateUtils';
-import {parseApprovalInput,parseCreateHomeworkInput,parseHomeworkMutation,parseHomeworkSnapshot,type ApprovalInput,type CreateHomeworkInput,type HomeworkSnapshot,type HomeworkTarget,type SimpleHomeworkType} from '../../utils/teacherSchoolHomework';
+import {parseApprovalInput,parseCreateHomeworkInput,parseHomeworkMutation,type ApprovalInput,type CreateHomeworkInput,type HomeworkSnapshot,type HomeworkTarget,type SimpleHomeworkType} from '../../utils/teacherSchoolHomework';
 
 import {TeacherSchoolHomeworkManagement} from './TeacherSchoolHomeworkManagement';
 import {TeacherSchoolAssignmentForm} from './TeacherSchoolAssignmentForm';
@@ -18,22 +19,6 @@ const choiceKey=(t:HomeworkTarget)=>JSON.stringify([t.studentId,t.teacherId,t.su
 type Filter='ALL'|'ACTIVE'|'OVERDUE'|'PENDING'|'VERIFIED';
 const filters:{id:Filter;label:string}[]=[{id:'ALL',label:'Tümü'},{id:'ACTIVE',label:'Aktif'},{id:'OVERDUE',label:'Geciken'},{id:'PENDING',label:'Kontrol bekleyen'},{id:'VERIFIED',label:'Onaylanan'}];
 
-export async function post(action:string,educationLevel:SchoolLevel,data:unknown,signal:AbortSignal){
-  const res=await fetch('/api/data',{method:'POST',credentials:'same-origin',cache:'no-store',signal,
-    headers:{'Content-Type':'application/json'},body:JSON.stringify({action,educationLevel,...(data===undefined?{}:{data})})});
-  if(res.status===403&&action==='teacher-school-assignment-create'){
-    const failure=await res.json().catch(()=>null);
-    if(failure?.reason==='TEST_BRANCH_MISMATCH')throw new Error(testBranchNotice);
-  }
-  if(!res.ok&&res.status===409&&(action==='teacher-school-package-manage'||action==='teacher-school-package-targets'))throw new Error('Paket değişmiş, çalışma başlamış veya başka bir ödevle çakışıyor. İşlem yapılmadı. Listeyi yenileyin.');
-  if(!res.ok)throw new Error(res.status===409?'Ödev durumu değişti. Yenileyip tekrar deneyin.':res.status===400?'Ödev bilgilerini kontrol edin.':'Ödev işlemi doğrulanamadı.');
-  const p:unknown=await res.json();
-  if(!p||typeof p!=='object'||!('success' in p)||p.success!==true||!('data' in p))throw new Error('Ödev işlemi doğrulanamadı.');
-  return p.data;
-}
-export async function fetchSchoolHomework(level:SchoolLevel,signal:AbortSignal){
-  return parseHomeworkSnapshot(await post('teacher-school-homework-preview',level,undefined,signal),level);
-}
 export async function createSchoolHomework(level:SchoolLevel,input:CreateHomeworkInput,signal:AbortSignal){
   const payload=parseCreateHomeworkInput(input);
   return parseHomeworkMutation(await post('teacher-school-homework-create',level,payload,signal),level,(payload.priorWork?'task-prior-':'task-portal-')+payload.requestId.toLowerCase());
