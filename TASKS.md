@@ -1,5 +1,49 @@
 # Tarhan360 – Görev listesi
 
+<a id="plan-212"></a>
+## 1 Ocak 2027 · 212–235 geliştirme planı
+
+[İnceleme ve öncelik gerekçeleri](docs/inceleme-212.md) · 24 açık görev. İlk iş 212. Her maddede önce mevcut davranışı test et. Karşılanan ölçüt için kanıt ekle, yalnız eksik davranışı değiştir. Yeni özellikler öneridir. Bu plan canlı yayın veya uzak veri değişikliği onayı vermez.
+
+### 212–217 · Önce erişim ve kayıt güvenilirliği
+
+- [ ] **212** · **Oturum bekleme süresini sınırla** — startupSession.ts ve AppContext.tsx içinde yanıt vermeyen oturum isteğini süre sonunda iptal et. Gecikme, çevrimdışı durum ve tekrar denemede tek etkin istek kalsın. Doğrulama öncesinde panel açılmasın.
+- [ ] **213** · **Alt ekran yükleme hatasından dönüş** — App.tsx içinde geç yüklenen bir ekranın dosyasını testte engelle. Kullanıcı anlaşılır hata görsün, menüye dönebilsin ve bağlantı yeniden kurulduğunda ekranı açabilsin. Otomatik yenileme döngüsü oluşmasın.
+- [ ] **214** · **Öğrenci tesliminde kayıp yanıt** — Sunucu kaydı tamamladıktan sonra yanıtın kaybolmasını sentetik veriyle canlandır. Tekrar denemede çalışma, soru sayısı ve teslim bir kez işlensin. Sonuç doğrulanana kadar başarı gösterilmesin.
+- [ ] **215** · **Öğretmen toplu ödevinde tekrar deneme** — Tek öğrenci, sınıf ve paket atamasında çift tıklamayı ve kesilen yanıtı sına. Hedef başına beklenen kayıt sayısını doğrula. Başarılı atamalar yinelenmeden eksik hedefler görülebilsin.
+- [ ] **216** · **Açık ekranda yetki değişimi** — 204 raporundaki açık senaryoyu sentetik oturumla tamamla. Yetki kaldırılıp panel yeniden doğrulandığında eski liste ve rapor temizlensin. Geciken eski yanıt ekranı geri getirmesin.
+- [ ] **217** · **Staging otomatik kontrolleri** — ci.yml içine staging gönderimlerini ekle. Çekme isteği ve staging için test, tip kontrolü ve derlemeyi doğrula. Belge değişikliklerinde bağlantı ve görev numarası kontrolü çalışsın.
+
+### 218–222 · Öğrencinin günlük kullanımı
+
+- [ ] **218** · **Formdan ayrılırken emeği koru** — StudentSchoolPortal içindeki çalışma formunda Geri, menü ve iptali boş ve düzenlenmiş formda sına. Vazgeçince değerler korunsun. Profil değişiminde taslak taşınmasın.
+- [ ] **219** · **Bugün ve haftalık plan tutarlılığı** — Pazar gecesi, pazartesi sabahı ve yıl geçişini İstanbul saatine göre sına. Ana kart, günlük liste ve haftalık planda aynı ödev tek sayılıp yalnız kontrol günleri ayrı gösterilsin.
+- [ ] **220** · **Uzun ödev geçmişinde hata kurtarma** — İkinci sayfası geciken ve hata veren haftayı sına. Eksik yükleme boş hafta gibi görünmesin. Tekrar deneme seçilen haftayı korusun ve yinelenen satır üretmesin.
+- [ ] **221** · **Öğrencinin sınav gelişimini açıklama** — Aynı sınav türündeki son iki karşılaştırılabilir sonucu ders bazında göster. Farklı türleri karıştırma. Tek sınav, eksik ders ve sıfır net için ayrı örneklerle hesapları doğrula.
+- [ ] **222** · **Bildirimden ilgili kayda dönüş** — Öğrenci ve öğretmende mevcut bildirim hedeflerini listele. Geçerli hedef doğru kaydı açsın. Silinmiş veya erişimi kapanmış hedefte açıklama gösterilsin. Geri dönüşte liste konumu korunsun.
+
+### 223–226 · Öğretmen iş akışları
+
+- [ ] **223** · **Atama öncesi alıcı özeti** — TeacherSchoolAssignmentForm içinde son onaydan önce kademe, sınıf, benzersiz öğrenci sayısı ve tarihi göster. Hedef değişince özeti yenile. Boş hedefte gönderimi engelle.
+- [ ] **224** · **Teslim inceleme sırasında konumu koru** — Ödev ve öğrenci filtrelerini seçip bir teslimi incele. Listeye dönünce filtre, sıra ve kaydırma korunsun. Kademe değişince eski seçim temizlensin.
+- [ ] **225** · **Ödev durumlarını uzlaştır** — Bekleyen, teslim edilen, onaylı ve geciken sayılarını tekil ve paket ödevlerde öğrenci detaylarıyla karşılaştır. Örtüşen durumları açıkla. Sayaçtan açılan liste aynı kapsamı versin.
+- [ ] **226** · **Kaynak aramayı kolaylaştır** — Öğretmen kaynak seçiminde Türkçe I/İ, yazar veya yayınevi ve benzer kitap adlarını sına. Yalnız izinli kaynaklar listelensin. Arama temizlenince önceki sınıf ve ders seçimi korunsun.
+
+### 227–231 · Yönetici ve sınav işlemleri
+
+- [ ] **227** · **Adaş öğrenci eşleştirmesi** — AdminExamResultsView içindeki yalnız ad gösteren seçimde izinli sınıf, şube ve gerektiğinde maskeli okul numarası kullan. Aynı adlı iki adayın ayrılabildiğini ve belirsiz eşleşmenin otomatik kaydedilmediğini doğrula.
+- [ ] **228** · **Büyük sınav dosyasında inceleme** — 500 sentetik sonuç ve 1.000 adayla seçim sayısını, açılışı ve düzeltme süresini ölç. Tüm adayları her satırda çoğaltmayı kaldır. Sayfa ve filtre değişiminde düzeltmeler kaybolmasın.
+- [ ] **229** · **LGS aktarımını uçtan uca doğrula** — 200 çalışmasındaki taklit kayıt çağrısını yalıtılmış test deposuyla tamamla. Sentetik PDF ve Excel için önizleme, düzeltme, kayıt ve tekrar okuma toplamları eşleşsin. Yinelenen dosya ikinci sonuç üretmesin.
+- [ ] **230** · **Yönetici raporlarında veri kapsamı** — Eksik dizin, boş sınıf ve gerçek sıfır değerini ayrı göster. Ortaokul ve lise filtrelerinde rapor toplamlarını izinli satırlardan bağımsız hesaplayıp karşılaştır.
+- [ ] **231** · **Eski aktarımların kurtarma sınırı** — 156 ve 209 kayıtlarındaki on eski aktarım için eksik kanıt türünü ve karar gereksinimini listele. Sentetik provada eksik kaynak tam başarı sayılmasın. Gerçek veriye müdahale etme.
+
+### 232–235 · Ortak kalite ve kapanış
+
+- [ ] **232** · **Klavye ve büyük yazı kontrolü** — Üç rolde bildirim, çalışma ve ödev pencerelerini Tab, Shift+Tab ve Escape ile sına. Odak açan düğmeye dönsün. 320 ve 768 px tarayıcıda yüzde 200 metin büyütmeyle ana işlemler erişilebilir kalsın.
+- [ ] **233** · **Tekrarlanabilir hız ölçümü** — 210 ölçümlerini kişisel veri içermeyen bir test komutuna dönüştür. 320, 390 ve 768 px için rol ve gecikme koşulu başına en az 10 tekrar yap. Ortanca, p90, CLS ve aktarılan baytı aynı sürüm tabanıyla raporla.
+- [ ] **234** · **Tarayıcı ve SQL testlerini otomatikleştir** — scripts/run-e2e.mjs ile tests/sql altındaki yalıtılmış senaryoları ayrı kontrollerde çalıştır. Gerçek servis bilgisi gerektirmeyen örnekler seç. Atlanan testleri ve başarısızlıkları ayrı raporla.
+- [ ] **235** · **Sürüm kabul raporu** — 212–234 sonuçlarını, açık maddeleri ve geri alma adımlarını tek raporda topla. 210 K1–K6 teknik sonuçları ile kullanıcı kabulünü ayrı göster. 151, fiziksel cihaz ve 211 kararlarını kendi numaralarında bırak.
+
 > [151 · Yerel yedek kontrolü](docs/harici-151.md) · 1 Ocak 2027 · ZIP özeti ve 347/347 dosya eşleşti. Anahtarla doğrulama geçti. Tek fiziksel disk görüldü. Harici doğrulama açık. 210 fiziksel cihaz testi kullanıcı kararıyla ertelendi. 211 için yayın onayı yok.
 
 > [210 · 320 px tekrar ölçümü](docs/dosya-yukleme-210.md) · 1 Ocak 2027 · 108 açılışta önceki gerileme tekrarlanmadı. Mevcut sürüm 533 ms, yerel deneme 559,5 ms. Uygulama kodu korundu. Fiziksel cihaz kontrolü açık.

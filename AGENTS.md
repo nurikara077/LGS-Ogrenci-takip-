@@ -1,5 +1,7 @@
 # Tarhan360 – Codex çalışma talimatı
 
+> 1 Ocak 2027 · [212–235 görev planı](TASKS.md#plan-212) ve [genel inceleme](docs/inceleme-212.md) eklendi. 24 görev açık. İlk iş 212 oturum bekleme süresi. 151 ve 210 açık maddeleri ayrı izleniyor. 211 yayın onayı yok.
+
 > [151 · Yerel yedek kontrolü](docs/harici-151.md) · 1 Ocak 2027 · ZIP özeti ve 347/347 dosya eşleşti. Anahtarla doğrulama geçti. Tek fiziksel disk görüldü. Harici doğrulama açık. 210 fiziksel cihaz testi kullanıcı kararıyla ertelendi. 211 için yayın onayı yok.
 
 > [210 · 320 px tekrar ölçümü](docs/dosya-yukleme-210.md) · 1 Ocak 2027 · 108 açılışta önceki gerileme tekrarlanmadı. Mevcut sürüm 533 ms, yerel deneme 559,5 ms. Uygulama kodu korundu. Fiziksel cihaz kontrolü açık.
@@ -1126,7 +1128,7 @@ Bu talimat [LGS-Ogrenci-takip-](https://github.com/nurikara077/LGS-Ogrenci-takip
 
 ## İş sırası
 
-[TASKS.md](TASKS.md#plan-112) içindeki altı aşamayı listelenen sırayla izle. 092 ve 109 eski numaralarıyla birer kez sayılır. Ertelenen işi kendiliğinden başlatma. Karşılanmayan bağımlılıkları ilgili satıra yaz. Plan onayı canlı erişimi, SQL uygulaması, silme veya yayın yetkisi vermez.
+Güncel sıra [212–235 planında](TASKS.md#plan-212). Önceki planlar geçmiş kaydıdır. 092 ve 109 eski numaralarıyla birer kez sayılır. Ertelenen işi kendiliğinden başlatma. Karşılanmayan bağımlılıkları ilgili satıra yaz. Plan onayı canlı erişimi, SQL uygulaması, silme veya yayın yetkisi vermez.
 
 ## Her geliştirmede
 
