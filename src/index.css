@@ -555,3 +555,27 @@ body { min-width: 0; overflow-x: hidden; }
     min-height: 100svh;
   }
 }
+
+.teacher-skeleton { pointer-events: none; color: #dce5ee; }
+.teacher-skeleton .student-homework-card { color: rgb(222 238 255 / 19%); }
+.teacher-placeholder { display: block; min-height: 10px; border-radius: 6px; background: currentColor; }
+.teacher-skeleton .tarhan-teacher-task-metric { color: rgb(222 238 255 / 23%); }
+.teacher-skeleton .student-dashboard-link-card { color: #dce5ee; }
+.teacher-placeholder-icon { width: 42px; height: 42px; flex: none; border-radius: 13px; }
+.teacher-placeholder-copy { display: grid; gap: 10px; flex: 1; max-width: 170px; }
+.teacher-placeholder-copy > :last-child { opacity: .65; }
+.teacher-placeholder-action { width: 176px; height: 64px; border-radius: 14px; }
+@media (max-width: 639px) {
+  /* Reserve the countdown row before the verified school level arrives. */
+  .tarhan-main[aria-busy="true"] .tarhan-teacher-dashboard .student-dashboard-heading::after {
+    content: "";
+    min-height: 70px;
+    border-radius: 17px;
+    background: #e3ebf3;
+  }
+  .teacher-placeholder-action { width: 100%; height: 56px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .teacher-skeleton { animation: teacher-loading 1.6s ease-in-out infinite alternate; }
+  @keyframes teacher-loading { from { opacity: .85; } to { opacity: 1; } }
+}

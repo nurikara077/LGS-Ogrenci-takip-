@@ -41,6 +41,8 @@ test.skipIf(!executablePath && !process.env.GITHUB_ACTIONS)('panel access, searc
     const errors:string[]=[];
     page.on('pageerror',e=>errors.push(e.message));
     let status=503, summaryStatus=503;
+    let releaseTeacher!: () => void;
+    const teacherGate=new Promise<void>(resolve=>{releaseTeacher=resolve;});
     const levels=['MIDDLE_SCHOOL'];
     await page.route('**/*',async route=>{
       const url=route.request().url();
@@ -50,6 +52,7 @@ test.skipIf(!executablePath && !process.env.GITHUB_ACTIONS)('panel access, searc
       const reply=(data:unknown,code=status)=>route.fulfill({status:code,json:{success:code===200,data}});
       if(action==='admin-school-management-access')return reply({allowedLevels:[]});
       if(action==='student-school-levels')return reply([]);
+      if(action==='teacher-school-portal-preview')await teacherGate;
       if(action==='teacher-school-portal-preview')return reply({
         access:{assignedLevels:levels,grantedLevels:levels,allowedLevels:levels,defaultLevel:levels[0],status:'READY'},
         educationLevel:levels[0],studentCount:2,
@@ -71,6 +74,18 @@ test.skipIf(!executablePath && !process.env.GITHUB_ACTIONS)('panel access, searc
     for(const panel of ['admin','student','teacher']){
       status=503;
       await open(panel);
+      if(panel==='teacher'){
+        const loading=page.locator('main[aria-busy="true"] .teacher-skeleton[aria-hidden="true"]');
+        try {
+          // This component fixture omits index.css. The empty cards have no intrinsic height.
+          await loading.waitFor({state:'attached'});
+          expect(await loading.locator('.tarhan-teacher-task-metric').count()).toBe(4);
+          expect(await loading.locator('.student-dashboard-link-card').count()).toBe(4);
+          expect(await loading.locator('button,a,input,select,[tabindex]').count()).toBe(0);
+          expect(await loading.textContent()).toBe('');
+        } finally {releaseTeacher();}
+        await loading.waitFor({state:'detached'});
+      }
       await visible('bilgileri alınamadı');
       expect(await page.locator('body').innerText()).not.toMatch(/bulunamadı|erişim reddedildi/);
       const retry=page.getByRole('button',{name:panel==='admin'?'Yetkiyi yenile':'Tekrar dene'});

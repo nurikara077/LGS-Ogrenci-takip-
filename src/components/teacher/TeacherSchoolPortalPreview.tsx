@@ -17,6 +17,43 @@ import {parseTeacherPortalSnapshot, type TeacherPortalSnapshot} from '../../util
 
 const TeacherSchoolExamResults = React.lazy(() => import('./TeacherSchoolExamResults').then(m => ({default: m.TeacherSchoolExamResults})));
 
+function TeacherDashboardSkeleton() {
+  // No portal data or interactive elements until the current request succeeds.
+  const cards = (className: string) => [0, 1, 2, 3].map(index => (
+    <div key={index} className={className}>
+      <span className="teacher-placeholder teacher-placeholder-icon" />
+      <span className="teacher-placeholder-copy">
+        <span className="teacher-placeholder w-2/3" />
+        <span className="teacher-placeholder w-full" />
+      </span>
+    </div>
+  ));
+  return (
+    <div className="teacher-skeleton" aria-hidden="true">
+      <div className="student-homework-card tarhan-teacher-homework-card">
+        <div className="student-homework-top">
+          <span className="teacher-placeholder teacher-placeholder-icon" />
+          <div className="tarhan-teacher-homework-actions">
+            <span className="teacher-placeholder teacher-placeholder-action" />
+            <span className="teacher-placeholder teacher-placeholder-action" />
+          </div>
+        </div>
+        <span className="teacher-placeholder mt-3 h-6 w-36" />
+        <span className="teacher-placeholder mt-3 w-2/3 max-w-72" />
+        <span className="teacher-placeholder mt-6 w-24" />
+        <div className="tarhan-teacher-task-metrics">
+          {cards('tarhan-teacher-task-metric is-active')}
+        </div>
+        <span className="teacher-placeholder mt-5 ml-auto w-28" />
+      </div>
+      <span className="teacher-placeholder mb-4 h-5 w-40" />
+      <div className="student-dashboard-links tarhan-teacher-dashboard-links">
+        {cards('student-dashboard-link-card')}
+      </div>
+    </div>
+  );
+}
+
 export async function fetchTeacherPortalPreview(level: SchoolLevel | null, signal: AbortSignal, detailStudentId?:string): Promise<TeacherPortalSnapshot> {
   const res = await fetch('/api/data', {
     method:'POST', credentials:'same-origin', cache:'no-store', signal,
@@ -188,6 +225,7 @@ export function TeacherSchoolPortalPreview() {
       <Navbar activeTab={view === 'dashboard' ? 'teacher-dashboard' : view === 'homework' ? 'teacher-tasks' : view === 'resources' ? 'teacher-resources' : view === 'weekly' ? 'teacher-weekly' : view === 'reports' ? 'teacher-reports' : view === 'exams' ? 'teacher-exams' : 'teacher-students'}
         onBack={() => {if(homeworkBusy)return;if(view==='prior')return finishPrior(false);if(view==='detail'||(view==='weekly'&&weeklyStudent))return backToStudents();setView('dashboard');setReportStudent(null);setQuery('');window.scrollTo({top:0,left:0});if(view==='homework'||view==='resources'||view==='weekly'||view==='reports'||view==='exams')load(selectedLevel,false);}} onOpenNotifications={() => {if(selectedLevel&&!homeworkBusy){schoolNotifications.refresh();setNotificationsOpen(true);}}}
         schoolPortal={{levels:snapshot?.access.allowedLevels ?? verifiedLevels,level:failure ? null : selectedLevel ?? (request.level && verifiedLevels.includes(request.level) ? request.level : null),busy:!snapshot||homeworkBusy,unreadCount:selectedLevel ? schoolNotifications.data?.unreadCount ?? 0 : undefined,onChange:switchLevel}} />
+      {!snapshot && !failure && <p className="sr-only" role="status">Öğretmen paneli yükleniyor…</p>}
       <main className="tarhan-main flex-1" aria-busy={!snapshot && !failure}>
         <section className="student-dashboard tarhan-teacher-dashboard">
           <header className="student-dashboard-heading">
@@ -207,7 +245,7 @@ export function TeacherSchoolPortalPreview() {
               </button>
             </div>
           ) : !snapshot ? (
-            <p role="status" className="rounded-2xl border border-slate-200 bg-white p-6 text-slate-600">Kademe ve öğrenciler doğrulanıyor…</p>
+            <TeacherDashboardSkeleton />
           ) : !selectedLevel ? (
             <div className="rounded-2xl border border-slate-200 bg-white p-6">
               <h2 className="font-semibold text-slate-800">Henüz aktif atamanız bulunmuyor.</h2>

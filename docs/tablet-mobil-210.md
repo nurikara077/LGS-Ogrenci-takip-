@@ -1,5 +1,7 @@
 # 210 · Öğretmen tablet düzeni ve öğrenci mobil açılışı
 
+> [210 · Öğretmen yükleme kartları](ogretmen-yukleme-210.md) · 1 Ocak 2027 · Doğrulama sırasında sekiz boş kart gösteriliyor. 21 hedefli test geçti. 320 px ekranda yaklaşık 13 px kayma ve fiziksel cihaz kontrolü açık.
+
 1 Ocak 2027 · Önceki sürüm 794f658. Yerel üretim derlemeleri, Chromium 156 ve sentetik yanıtlarla karşılaştırıldı. Uygulama yetkileri, API sözleşmeleri ve veritabanı değişmedi.
 
 ## Öğretmen

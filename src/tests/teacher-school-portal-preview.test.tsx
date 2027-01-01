@@ -106,7 +106,10 @@ describe('teacher portal navigation',()=>{
   });
   it('renders a loading state before any authenticated data is verified',()=>{
     const html=renderToStaticMarkup(<TeacherSchoolPortalPreview/>);
-    expect(html).toContain('Kademe ve öğrenciler doğrulanıyor');
+    expect(html).toContain('Öğretmen paneli yükleniyor');
+    expect(html).toContain('aria-busy="true"');
+    expect(html).toContain('class="teacher-skeleton" aria-hidden="true"');
+    expect(html).not.toContain('Kademe ve öğrenciler doğrulanıyor');
     expect(html).not.toContain('Öğrencilerim');
   });
 });
