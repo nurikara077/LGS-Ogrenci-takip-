@@ -32,7 +32,7 @@ export const TeacherReports: React.FC<TeacherReportsProps> = ({ onSelectStudent 
   } = useAdminReportScope(false);
 
   const [timeRange, setTimeRange] = useState<'daily' | 'weekly' | 'monthly'>('weekly');
-  const [selectedClass, setSelectedClass] = useState<string>('ALL');
+  const [classFilter, setSelectedClass] = useState<string>('ALL');
   const visibleStudents = currentUser.role === 'TEACHER'
     ? getTeacherStudents(currentUser.id)
     : studentProfiles;
@@ -46,6 +46,12 @@ export const TeacherReports: React.FC<TeacherReportsProps> = ({ onSelectStudent 
       && isStudyRecordIncludedInMetrics(record, excludedTaskIds))
     : studyRecords.filter((record) => isStudyRecordIncludedInMetrics(record, excludedTaskIds));
   const teacherClasses = currentUser.role === 'TEACHER' ? getTeacherClasses(currentUser.id) : currentUser.role === 'INSTITUTE_ADMIN' ? classes : [];
+  const lostClass = currentUser.role === 'INSTITUTE_ADMIN' && classFilter !== 'ALL'
+    && !teacherClasses.some(c => c.id === classFilter);
+  const selectedClass = lostClass ? 'ALL' : classFilter;
+  React.useEffect(() => {
+    if (!status && lostClass) setSelectedClass('ALL');
+  }, [lostClass, status]);
   const today = getLocalToday();
   const {filteredStudents, filteredTasks, filteredStudyRecords, overdueTasks} = filterTeacherReportData({
     students: visibleStudents,

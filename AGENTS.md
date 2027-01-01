@@ -1,6 +1,8 @@
 # Tarhan360 – Codex çalışma talimatı
 
-> 1 Ocak 2027 · [215 · Öğretmen ödevinde tekrar deneme](docs/atama-215.md) tamamlandı. 59 hedefli test ve bellek içi SQL provası geçti. Kayıp yanıtta aynı işlem kimliğiyle tekrar ve eksik test listesi eklendi. Sırada 216.
+> 1 Ocak 2027 · [216 · Açık yönetici ekranında yetki değişimi](docs/yetki-216.md) tamamlandı. 107 hedefli test geçti. Genel Bakış ve raporlarda eski kapsam temizleniyor. Sırada 217.
+
+> 1 Ocak 2027 · [215 · Öğretmen ödevinde tekrar deneme](docs/atama-215.md) tamamlandı. 59 hedefli test ve bellek içi SQL provası geçti. Kayıp yanıtta aynı işlem kimliğiyle tekrar ve eksik test listesi eklendi.
 
 > 1 Ocak 2027 · [214 · Öğrenci tesliminde kayıp yanıt](docs/teslim-214.md) tamamlandı. 24 hedefli test ve iki kademede bellek içi SQL provası geçti. Tekrar koruması açık profil boyunca geçerli.
 

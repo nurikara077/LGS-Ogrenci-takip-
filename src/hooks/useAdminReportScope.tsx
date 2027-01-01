@@ -36,13 +36,49 @@ export function useAdminReportScope(includeTeachers = false) {
   useEffect(() => {
     setState(undefined);
     if (!key) return;
-    const controller = new AbortController();
-    loadReportScope(controller.signal,includeTeachers).then(scope => {
-      if (!controller.signal.aborted) setState({key,scope,failed:false});
-    }).catch(() => {
-      if (!controller.signal.aborted) setState({key,scope:[],failed:true});
-    });
-    return () => controller.abort();
+    let current: AbortController | undefined;
+    let deadline: number | undefined;
+    let renewal: number | undefined;
+    const clear = () => {
+      window.clearTimeout(deadline);
+      window.clearTimeout(renewal);
+      current?.abort();
+      current = undefined;
+    };
+    const revalidate = () => {
+      clear();
+      setState(undefined);
+      if (document.visibilityState === 'hidden') return;
+      const controller = new AbortController();
+      current = controller;
+      const fail = () => {
+        if (controller.signal.aborted) return;
+        window.clearTimeout(deadline);
+        controller.abort();
+        setState({key,scope:[],failed:true});
+      };
+      deadline = window.setTimeout(fail, 12000);
+      void loadReportScope(controller.signal,includeTeachers).then(scope => {
+        // An old response can finish parsing even after its request was cancelled.
+        if (controller.signal.aborted) return;
+        window.clearTimeout(deadline);
+        setState({key,scope,failed:false});
+        renewal = window.setTimeout(revalidate, 60000);
+      }).catch(fail);
+    };
+    const restore = (event: PageTransitionEvent) => {
+      if (event.persisted) revalidate();
+    };
+    revalidate();
+    document.addEventListener('visibilitychange',revalidate);
+    window.addEventListener('focus',revalidate);
+    window.addEventListener('pageshow',restore);
+    return () => {
+      clear();
+      document.removeEventListener('visibilitychange',revalidate);
+      window.removeEventListener('focus',revalidate);
+      window.removeEventListener('pageshow',restore);
+    };
   },[key,includeTeachers,retry]);
   const active = state?.key === key ? state : undefined;
   const scope = active?.scope ?? [];

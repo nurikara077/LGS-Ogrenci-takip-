@@ -203,6 +203,92 @@ it.skipIf(!existsSync(chrome)&&!process.env.GITHUB_ACTIONS)('201 opens administr
   await main.getByRole('button',{name:'Yeniden dene'}).click();
   await main.getByText('Lise Öğrencisi',{exact:true}).waitFor();
   expect(await main.textContent()).not.toContain('Ortaokul Öğrencisi');
+  // 216: keep the same screen open and change only server-side permissions.
+  const focus=()=>p.evaluate(()=>{window.dispatchEvent(new Event('focus'));});
+  allowedLevels=[M,H];
+  await focus();
+  await main.getByText('Ortaokul Öğrencisi',{exact:true}).waitFor();
+  await main.locator('select').filter({has:p.locator('option[value="h"]')}).selectOption('h');
+  await main.getByText('Lise Öğrencisi',{exact:true}).waitFor();
+  allowedLevels=[M];
+  await focus();
+  await main.getByText('Ortaokul Öğrencisi',{exact:true}).waitFor();
+  expect(await main.textContent()).not.toMatch(/12-B|Lise Öğrencisi/);
+
+  // Simulate a transport which finishes despite cancellation. Hold a valid
+  // response, revoke access, then release the response after the new denial.
+  const holdNext=()=>p.evaluate(()=>{
+    const native=window.fetch;
+    window.fetch=async (url,init)=>{
+      if(!String(init?.body).includes('admin-report-scope'))return native(url,init);
+      window.fetch=native;
+      const response=await native(url,{...init,signal:undefined});
+      await new Promise<void>(resolve=>{(window as any).releaseScope=resolve;});
+      return response;
+    };
+  });
+  const hold=async()=>{
+    await holdNext();
+    await focus();
+    await p.waitForFunction(()=>typeof (window as any).releaseScope==='function');
+    await main.getByText(/Kademe yetkileri kontrol ediliyor/).waitFor();
+    expect(await main.textContent()).not.toMatch(/12-B|Lise Öğrencisi|Ortaokul Öğrencisi|8-A/);
+  };
+  const denyAndRelease=async()=>{
+    allowedLevels=[];
+    await focus();
+    await main.getByText(/Kademe verileri doğrulanamadı/).waitFor();
+    await p.evaluate(async()=>{
+      (window as any).releaseScope();
+      delete (window as any).releaseScope;
+      await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+    });
+    expect(await main.textContent()).toContain('Kademe verileri doğrulanamadı');
+    expect(await main.textContent()).not.toMatch(/12-B|Lise Öğrencisi|Ortaokul Öğrencisi|8-A/);
+  };
+  await hold();
+  await denyAndRelease();
+  allowedLevels=[M,H];
+  await main.getByRole('button',{name:'Yeniden dene'}).click();
+  await main.getByText('Lise Öğrencisi',{exact:true}).waitFor();
+  await back('reports');
+  await expect.poll(()=>tile('students').textContent()).toContain('2 öğrenci');
+  await hold();
+  expect(await tile('students').textContent()).not.toContain('2 öğrenci');
+  await denyAndRelease();
+  expect(await main.locator('.admin-overview-metrics').count()).toBe(0);
+  allowedLevels=[H];
+  await p.evaluate(()=>window.dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true})));
+  await expect.poll(()=>tile('students').textContent()).toContain('1 öğrenci');
+  expect(await main.textContent()).not.toContain('8-A');
+  // Timer-driven revalidation and hidden-tab cleanup, without a real minute of waiting.
+  await p.clock.install();
+  const visibility=async (state:'hidden'|'visible')=>p.evaluate(value=>{
+    Object.defineProperty(document,'visibilityState',{configurable:true,value});
+    document.dispatchEvent(new Event('visibilitychange'));
+  },state);
+  await visibility('hidden');
+  await main.getByText(/Kademe yetkileri kontrol ediliyor/).waitFor();
+  expect(await main.textContent()).not.toContain('12-B');
+  allowedLevels=[M];
+  await visibility('visible');
+  await main.getByText('8-A',{exact:true}).first().waitFor({state:'attached'});
+  await holdNext();
+  await p.clock.fastForward(61000);
+  await p.waitForFunction(()=>typeof (window as any).releaseScope==='function');
+  await main.getByText(/Kademe yetkileri kontrol ediliyor/).waitFor();
+  expect(await main.textContent()).not.toContain('8-A');
+  await p.clock.fastForward(13000);
+  await main.getByText(/Kademe verileri doğrulanamadı/).waitFor();
+  await p.evaluate(()=>{(window as any).releaseScope();delete (window as any).releaseScope;});
+  allowedLevels=[H];
+  await main.getByRole('button',{name:'Yeniden dene'}).click();
+  await main.getByText('12-B',{exact:true}).first().waitFor({state:'attached'});
+  expect(await main.textContent()).not.toContain('8-A');
+  allowedLevels=[];
+  await p.clock.fastForward(61000);
+  await main.getByText(/Kademe verileri doğrulanamadı/).waitFor();
+  expect(await main.textContent()).not.toContain('12-B');
   expect(errors).toEqual([]);
  }finally{await browser.close();}
 },60000);

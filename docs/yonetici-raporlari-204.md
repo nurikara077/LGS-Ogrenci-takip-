@@ -27,3 +27,5 @@ Başka kurumun öğrencisi ve izinli görev listesinde bulunmayan ödev toplamla
 ## Sınırlar
 
 Dizin yanıtı belirtilen sayıdan kısa olduğunda eksik toplam gösterilmez. Kontroller arayüz ve mevcut sunucu sözleşmeleriyle sınırlıdır. Gerçek veritabanı izinleri, açık ekran sırasında anlık yetki değişimi ve canlı yazma işlemleri sınanmadı. Sunucu, SQL ve canlı sistem değişmedi.
+
+[216 · Açık yönetici ekranında yetki değişimi](yetki-216.md) · 1 Ocak 2027 tarihinde aynı ekran açıkken kapsam daralması, tam ret ve gecikmiş yanıt senaryoları sentetik oturumla doğrulandı.
