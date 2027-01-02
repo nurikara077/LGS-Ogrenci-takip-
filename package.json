@@ -13,6 +13,7 @@
     "check:docs": "node --test scripts/check-docs.specs.mjs && node scripts/check-docs.mjs",
     "lint": "tsc --noEmit",
     "test": "vitest run",
+    "perf:233": "vite build && node scripts/startup-233.mjs",
     "test:e2e": "node scripts/run-e2e.mjs"
   },
   "dependencies": {
