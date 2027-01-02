@@ -121,9 +121,14 @@ export function parseAdminMutationResult(v:unknown,l:SchoolLevel,p:AdminSchoolMu
  const r=rec(v);if(r.educationLevel!==l||r.requestId!==p.requestId||r.operation!==p.operation)return fail();
  return {educationLevel:l,requestId:p.requestId,operation:p.operation,entityId:str(r.entityId),changed:bool(r.changed),replayed:bool(r.replayed)};
 }
+export class IncompleteReportDirectory extends Error {}
 export async function adminSchoolRequest(action:string,level:SchoolLevel|null,data:unknown,signal:AbortSignal){
  const r=await fetch('/api/data',{method:'POST',credentials:'same-origin',cache:'no-store',signal,headers:{'Content-Type':'application/json'},body:JSON.stringify({action,...(level===null?{}:{educationLevel:level}),...(data===undefined?{}:{data})})});
  if(r.status===403 && action==='admin-school-management-access')throw new SchoolAccessDenied();
+ if(action==='admin-report-scope' && r.status===502){
+  const failure=await r.json().catch(()=>null);
+  if(failure?.reason==='INCOMPLETE_DIRECTORY')throw new IncompleteReportDirectory();
+ }
  if(!r.ok)throw Error(r.status===409?'Kayıt değişti, zaten var veya geçmiş kayıtlar nedeniyle kilitli. Yeniden kontrol edin.':'Yetki veya işlem doğrulanamadı.');
  const payload=rec(await r.json());if(payload.success!==true)return fail();return payload.data;
 }

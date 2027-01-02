@@ -156,7 +156,7 @@ export const InstituteDashboard: React.FC<InstituteDashboardProps> = ({ onSelect
             </div>
           </div>
           <div className="flex items-baseline gap-2">
-            <span className="text-3xl font-bold text-slate-900">%{overallRate}</span>
+            <span className="text-3xl font-bold text-slate-900">{totalTasks ? '%'+overallRate : 'Ödev yok'}</span>
             <span className="text-xs text-slate-500 font-medium">başarı</span>
           </div>
           <div className="w-full bg-slate-100 h-1.5 rounded-full overflow-hidden">
@@ -215,7 +215,7 @@ export const InstituteDashboard: React.FC<InstituteDashboardProps> = ({ onSelect
                   <span>{classTasks.length} ödev</span>
                 </div>
                 <div className="flex items-center gap-2">
-                  <span className="text-xs font-bold text-slate-800 shrink-0">%{rate}</span>
+                  <span className="text-xs font-bold text-slate-800 shrink-0">{!sIds.length ? 'Sınıf boş' : !classTasks.length ? 'Ödev yok' : '%'+rate}</span>
                   <div className="flex-1 bg-slate-100 h-2 rounded-full overflow-hidden">
                     <div
                       className={`h-full rounded-full ${rate >= 70 ? 'bg-emerald-500' : 'bg-amber-500'}`}
@@ -268,7 +268,7 @@ export const InstituteDashboard: React.FC<InstituteDashboardProps> = ({ onSelect
                     <td className="py-4 px-4 text-xs text-slate-600">{classTasks.length} ödev</td>
                     <td className="py-4 px-4">
                       <div className="flex items-center gap-2">
-                        <span className="text-xs font-bold text-slate-800">%{rate}</span>
+                        <span className="text-xs font-bold text-slate-800">{!sIds.length ? 'Sınıf boş' : !classTasks.length ? 'Ödev yok' : '%'+rate}</span>
                         <div className="w-24 bg-slate-100 h-2 rounded-full overflow-hidden">
                           <div
                             className={`h-full rounded-full ${rate >= 70 ? 'bg-emerald-500' : 'bg-amber-500'}`}

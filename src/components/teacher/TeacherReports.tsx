@@ -24,7 +24,7 @@ export const TeacherReports: React.FC<TeacherReportsProps> = ({ onSelectStudent 
     dailyTasks, 
     studyRecords, 
     subjects, 
-    status,
+    status, reportLevels=[], reportLevel, setReportLevel,
     currentUser,
     getTeacherStudents,
     getTeacherVisibleTasks,
@@ -82,9 +82,12 @@ export const TeacherReports: React.FC<TeacherReportsProps> = ({ onSelectStudent 
     ? Math.round((completedTasksCount / filteredTasks.length) * 100)
     : 0;
 
+  const admin=currentUser.role==='INSTITUTE_ADMIN';
+  const empty=admin && filteredStudents.length===0;
+  const recordedStudents=new Set(legacy.records.map(row=>row.studentId));
   const questionDataMessage = totalPlannedQuestions === 0
     ? 'Henüz hedef tanımlanmamış'
-    : totalActualQuestions === 0
+    : (admin ? !legacy.records.length : totalActualQuestions === 0)
       ? 'Henüz çalışma kaydı yok'
       : null;
 
@@ -107,6 +110,12 @@ export const TeacherReports: React.FC<TeacherReportsProps> = ({ onSelectStudent 
         </div>
 
         <div className="flex items-center gap-2 flex-wrap justify-end">
+          {admin && reportLevels.length>1 && <select aria-label="Kademe filtresi"
+            className="rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-2 text-sm"
+            value={reportLevel} onChange={event=>{setSelectedClass('ALL');setReportLevel(event.target.value);}}>
+            <option value="ALL">Tüm kademeler</option>
+            {reportLevels.map(level=><option key={level} value={level}>{level==='MIDDLE_SCHOOL'?'Ortaokul':'Lise'}</option>)}
+          </select>}
           {teacherClasses.length > 0 && (
             <label className="flex items-center gap-2 text-xs font-medium text-slate-600">
               <span className="sr-only">Sınıf filtresi</span>
@@ -161,8 +170,11 @@ export const TeacherReports: React.FC<TeacherReportsProps> = ({ onSelectStudent 
           studentIds={filteredStudents.map(s=>s.id)} />
       )}
 
+      {empty ? <p role="status" className="rounded-xl border bg-white p-5">
+        {selectedClass==='ALL'?'Bu kapsamda öğrenci yok.':'Bu sınıfta öğrenci yok.'}
+      </p> : <>
       {/* Aggregate KPI Comparison Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+      <div role="region" aria-label="Çalışma toplamları" className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         {/* Soru Karşılaştırma */}
         <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs space-y-3">
           <div className="flex items-center justify-between text-xs font-semibold text-slate-500 uppercase">
@@ -201,7 +213,7 @@ export const TeacherReports: React.FC<TeacherReportsProps> = ({ onSelectStudent 
           <div className="flex items-center justify-between text-xs font-semibold text-slate-500 uppercase">
             <span>Çalışma Süresi</span>
             <span className="text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded font-bold">
-              %{overallTimeRate}
+              {admin && !totalPlannedMinutes ? 'Hedef yok' : '%'+overallTimeRate}
             </span>
           </div>
           <div className="flex items-baseline justify-between">
@@ -226,7 +238,7 @@ export const TeacherReports: React.FC<TeacherReportsProps> = ({ onSelectStudent 
           <div className="flex items-center justify-between text-xs font-semibold text-slate-500 uppercase">
             <span>Görev Tamamlama</span>
             <span className="text-blue-700 bg-blue-50 px-2 py-0.5 rounded font-bold">
-              %{overallTaskRate}
+              {admin && !filteredTasks.length ? 'Ödev yok' : '%'+overallTaskRate}
             </span>
           </div>
           <div className="flex items-baseline justify-between">
@@ -280,7 +292,7 @@ export const TeacherReports: React.FC<TeacherReportsProps> = ({ onSelectStudent 
                       <div className="text-xs text-slate-500">
                         {summary.plannedQuestions === 0
                           ? 'Henüz hedef tanımlanmamış'
-                          : summary.actualQuestions === 0
+                          : (admin ? !recordedStudents.has(student.id) : summary.actualQuestions === 0)
                             ? 'Henüz çalışma kaydı yok'
                             : `${summary.actualQuestions} / ${summary.plannedQuestions} Soru • ${summary.actualMinutes} dk`}
                       </div>
@@ -288,7 +300,7 @@ export const TeacherReports: React.FC<TeacherReportsProps> = ({ onSelectStudent 
                   </div>
 
                   <div className="flex items-center gap-4">
-                    {summary.plannedQuestions > 0 && summary.actualQuestions > 0 && (
+                    {summary.plannedQuestions > 0 && (admin ? recordedStudents.has(student.id) : summary.actualQuestions > 0) && (
                       <div className="text-right">
                         <div className="text-xs font-bold text-slate-800 flex items-center justify-end gap-1">
                           <span>{summary.questionDisplayText} Soru</span>
@@ -353,6 +365,7 @@ export const TeacherReports: React.FC<TeacherReportsProps> = ({ onSelectStudent 
           </div>
         </div>
       </div>
+      </>}
     </div>
   );
 };

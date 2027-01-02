@@ -9,7 +9,7 @@ import {parseClassDetail,parseClassDetailInput,parseAdminSchoolAccess,parseDirec
 const actions=['admin-report-scope','admin-retired-password-count','admin-school-task-ids','admin-school-management-access','admin-school-directory','admin-school-class-detail','admin-school-resource-detail','admin-school-mutate'] as const;
 type Action=typeof actions[number];
 export function isAdminSchoolAction(v:unknown):v is Action{return actions.some(x=>x===v);}
-export class AdminSchoolError extends Error{constructor(readonly status:400|403|409|502){super('Admin school operation failed.');}}
+export class AdminSchoolError extends Error{constructor(readonly status:400|403|409|502,readonly incompleteDirectory=false){super('Admin school operation failed.');}}
 // Only resolve students referenced by the already authorized task list.
 async function passiveTaskStudents(db:ReturnType<typeof getSupabaseServerClient>,org:string,level:SchoolLevel,ids:Set<string>){
  const students=[...ids];
@@ -83,7 +83,7 @@ async function reportScope(common:{o:string;a:string},includeTeachers:boolean){
   };
   const [students,teachers]=await Promise.all([directory('STUDENTS'),includeTeachers?directory('TEACHERS'):undefined]);
   if(students.studentCount!==students.students.length||students.classCount!==students.classes.length||
-     (teachers&&teachers.teacherCount!==teachers.teachers.length))throw new AdminSchoolError(502);
+     (teachers&&teachers.teacherCount!==teachers.teachers.length))throw new AdminSchoolError(502,true);
   return {educationLevel:l,classes:students.classes.map(c=>c.id),
    students:students.students.map(({id,classId})=>({id,classId})),
    teachers:teachers?.teachers.filter(t=>t.assignedLevels.includes(l)).map(t=>t.id)??[]};

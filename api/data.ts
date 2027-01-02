@@ -505,6 +505,9 @@ async function handleDataRequest(req: VercelRequest, res: VercelResponse) {
     try {return res.status(200).json({success:true,data:await runAdminSchoolPreview(actorId,level,specialAction,body.data)});}
     catch(error){
       const code=error instanceof SupabaseActorAuthenticationError?403:error instanceof AdminSchoolError?error.status:502;
+      if(specialAction==='admin-report-scope' && error instanceof AdminSchoolError && error.incompleteDirectory){
+        return res.status(code).json({success:false,reason:'INCOMPLETE_DIRECTORY'});
+      }
       return res.status(code).json({success:false,error:code===409?'Kayıt değişti veya geçmiş nedeniyle kilitli.':'Kademe yönetimi doğrulanamadı.'});
     }
   }

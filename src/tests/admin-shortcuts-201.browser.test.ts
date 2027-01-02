@@ -40,8 +40,10 @@ it.skipIf(!existsSync(chrome)&&!process.env.GITHUB_ACTIONS)('201 opens administr
     if(location.pathname==='/scope'){
       context.users.push({id:'t',fullName:'Test Branş',role:'TEACHER',organizationId:'org'});
       context.teacherProfiles.push({id:'p',userId:'t'},{id:'p2',userId:'t'});
-      context.dailyTasks=['m','h','x','unlisted'].map(id=>({id,studentId:id==='unlisted'?'m':id,isCompleted:id==='m',taskDate:'2099-01-01'}));
-      context.classes=[{id:'m',name:'8-A'},{id:'h',name:'12-B'}].map(c=>({...c,organizationId:'org'}));
+      context.dailyTasks=['m','h','x','unlisted'].map(id=>({id,studentId:id==='unlisted'?'m':id,isCompleted:id==='m',targetQuestionCount:id==='m'?20:id==='h'?40:900,targetDurationMinutes:id==='m'?60:id==='h'?120:900}));
+      context.studyRecords=['m','h','x','unlisted'].map(id=>({id,dailyTaskId:id,studentId:id==='unlisted'?'m':id,
+        actualQuestionCount:id==='m'?12:id==='h'?0:800,actualDurationMinutes:id==='m'?45:id==='h'?0:800}));
+      context.classes=[{id:'empty',name:'8-C'},{id:'m',name:'8-A'},{id:'h',name:'12-B'}].map(c=>({...c,organizationId:'org'}));
       for(const [id,fullName] of [['m','Ortaokul Öğrencisi'],['h','Lise Öğrencisi'],['x','Dış Kurum']]){
         context.users.push({id,fullName,role:'STUDENT',organizationId:id==='x'?'other':'org'});
         context.studentProfiles.push({id,userId:id,classId:id==='x'?'m':id});
@@ -57,6 +59,7 @@ it.skipIf(!existsSync(chrome)&&!process.env.GITHUB_ACTIONS)('201 opens administr
   const errors:string[]=[],calls:string[]=[];
   p.on('pageerror',e=>errors.push(e.message));
   const M='MIDDLE_SCHOOL',H='HIGH_SCHOOL';
+  let incomplete=false;
   let mixed=false, revokeOnHome=false;
   let allowedLevels=[M,H];
   await p.route('**/*',async route=>{
@@ -72,12 +75,13 @@ it.skipIf(!existsSync(chrome)&&!process.env.GITHUB_ACTIONS)('201 opens administr
      return ok({allowedLevels:snapshot});
    }
    if(action==='admin-report-scope'){
+     if(incomplete)return route.fulfill({status:502,json:{success:false,reason:'INCOMPLETE_DIRECTORY'}});
      if(l!==undefined||typeof data!=='boolean')errors.push('unexpected report input');
      if(revokeOnHome){revokeOnHome=false;allowedLevels=[];}
      if(!allowedLevels.length)return route.fulfill({status:403,json:{success:false}});
      return ok({allowedLevels,scopes:allowedLevels.map(educationLevel=>{
        const keys=mixed?(educationLevel===M?['m','x']:['h']):[];
-       return {educationLevel,classes:keys.slice(0,1),tasks:keys,teachers:data&&mixed?['t']:[],
+       return {educationLevel,classes:mixed&&educationLevel===M?['m','empty']:keys.slice(0,1),tasks:keys,teachers:data&&mixed?['t']:[],
          students:keys.map(id=>({id,classId:keys[0]}))};
      })});
    }
@@ -179,6 +183,44 @@ it.skipIf(!existsSync(chrome)&&!process.env.GITHUB_ACTIONS)('201 opens administr
   expect(await tile('teachers').textContent()).toContain('1 öğretmen');
   expect(await main.locator('.admin-overview-metrics').textContent()).toContain('%50');
   await tile('reports').click();
+  await main.getByText('Lise Öğrencisi',{exact:true}).waitFor();
+  // 230: manually enumerated allowed rows, independent of the app's scope and metrics.
+  const levelFilter=main.getByLabel('Kademe filtresi',{exact:true});
+  const classFilter=main.getByLabel('Sınıf filtresi',{exact:true});
+  const allowedRows=[
+    {level:M,target:20,questions:12,minutes:45,done:1},
+    {level:H,target:40,questions:0,minutes:0,done:0}
+  ];
+  for(const level of [M,H,'ALL']){
+    await levelFilter.selectOption({value:level});
+    const rows=allowedRows.filter(r=>level==='ALL'||r.level===level);
+    const sum=(key:'target'|'questions'|'minutes'|'done')=>rows.reduce((n,r)=>n+r[key],0);
+    const cards=main.getByRole('region',{name:'Çalışma toplamları'});
+    const metrics=await cards.locator(':scope > div').allTextContents();
+    expect(metrics).toHaveLength(3);
+    expect(metrics[0]).toContain(sum('questions')+'çözüldü');
+    expect(metrics[0]).toContain('Hedef: '+sum('target'));
+    expect(metrics[1]).toContain('('+sum('minutes')+' dk)');
+    expect(metrics[2]).toContain(sum('done')+'tamamlanan');
+    expect(metrics[2]).toContain('Toplam: '+rows.length);
+    expect(metrics[2]).toContain('%'+Math.round(100*sum('done')/rows.length));
+    if(level===H){
+      expect(metrics[0]).toContain('%0');
+      expect(await main.innerText()).not.toMatch(/Ortaokul Öğrencisi|Henüz çalışma kaydı yok/);
+      expect(await classFilter.locator('option[value="m"]').count()).toBe(0);
+    }
+    if(level===M){
+      await classFilter.selectOption({value:'empty'});
+      await main.getByText('Bu sınıfta öğrenci yok.').waitFor();
+      expect(await cards.count()).toBe(0);
+    }
+  }
+  incomplete=true;
+  await p.evaluate(()=>window.dispatchEvent(new Event('focus')));
+  await main.getByText(/Dizin eksik/).waitFor();
+  expect(await main.getByRole('region',{name:'Çalışma toplamları'}).count()).toBe(0);
+  incomplete=false;
+  await main.getByRole('button',{name:'Yeniden dene'}).click();
   await main.getByText('Lise Öğrencisi',{exact:true}).waitFor();
   await main.locator('select').filter({has:p.locator('option[value="m"]')}).selectOption('m');
   expect(await main.innerText()).not.toContain('Lise Öğrencisi');
