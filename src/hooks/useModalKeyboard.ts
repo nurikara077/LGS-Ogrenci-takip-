@@ -9,7 +9,7 @@ export function useModalKeyboard<T extends HTMLElement>(open:boolean, close:()=>
     const panel=ref.current;
     if(!open || !panel)return;
     const opener=document.activeElement;
-    const controls=()=>Array.from(panel.querySelectorAll<HTMLElement>(selector)).filter(el=>
+    const controls=()=>Array.from<HTMLElement>(panel.querySelectorAll<HTMLElement>(selector)).filter(el=>
       !el.matches(':disabled') && el.tabIndex>=0 && !el.closest('[inert],[hidden]') &&
       el.getClientRects().length && getComputedStyle(el).visibility==='visible');
     const focusFirst=()=> (controls()[0]??panel).focus();

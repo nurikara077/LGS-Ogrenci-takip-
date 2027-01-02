@@ -11,3 +11,7 @@ Yönetici bildirimleri, öğrenci ve öğretmen okul bildirimleri, öğrenci ça
 320 × 640 ve 768 × 900 CSS pikselde kök yazı boyutu %200 (32 px) olarak ayarlanır. Altı pencere için iki genişlikte toplam 12 senaryo vardır. Gerçek bileşenler ve derlenmiş uygulama stilleri sentetik bağlamla açılır. Klavyeyle ana düğmeye ulaşma, ekranda görünürlük, odak döngüsü ve Escape sonrası açma düğmesine dönüş kontrol edilir.
 
 Bu bir bileşen provasıdır. Gerçek hesap, veri gönderimi, fiziksel cihaz, ekran okuyucu ve tam sayfa yakınlaştırması kapsam dışındadır. Sabit piksel değerleri kök yazı ayarıyla büyümez.
+
+## Sonuç
+
+[Chromium kontrolünde](https://github.com/nurikara077/LGS-Ogrenci-takip-/actions/runs/53268143750) 12/12 senaryo ve 2.130 test geçti. Bu çalışmanın tip denetiminde bulunan öğe türü hatası için odak listesinde HTMLElement türü açıkça belirtildi.
