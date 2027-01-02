@@ -594,3 +594,23 @@ body { min-width: 0; overflow-x: hidden; }
 @media (min-width: 640px) and (max-width: 1023px) {
   .tarhan-teacher-dashboard .student-dashboard-heading { min-height: 84px; }
 }
+
+/* Dialog actions must reflow when text grows independently of the viewport. */
+.modal-readable {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  overflow-y: auto;
+}
+.modal-readable :is(div,span,form,header,footer,select,input,textarea,button) { min-width: 0; }
+.modal-readable :is(button,select,input,textarea) { max-width: 100%; }
+.modal-readable button { white-space: normal; height: auto; }
+.modal-readable button:focus-visible { outline: 3px solid #2563eb; outline-offset: -3px; }
+.modal-readable > :is(header,footer,div:first-child) { flex-shrink: 0; }
+.modal-readable > :is(form,.overflow-y-auto) { min-height: 5rem; }
+.modal-readable .tarhan-button { font-size: .8125rem; }
+@media (max-width: 479px) {
+  .modal-readable > :is(header,footer,form,div:first-child),
+  .modal-readable article { padding: 12px; }
+  .modal-readable .grid-cols-2 { grid-template-columns: minmax(0,1fr); }
+  .modal-readable :is(form,footer,article) .flex { flex-wrap: wrap; }
+}

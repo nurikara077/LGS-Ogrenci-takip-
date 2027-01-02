@@ -1,3 +1,4 @@
+import {useModalKeyboard} from '../../hooks/useModalKeyboard';
 import {educationLevelPortalEnabled} from '../../hooks/useEducationLevelPortal';
 import {limitCatalogue} from '../../utils/limitCataloguePreview';
 import {LimitCataloguePreview} from './LimitCataloguePreview';
@@ -634,6 +635,7 @@ export const TaskModal: React.FC<TaskModalProps> = ({
     subjectId,
   ]);
 
+  const dialog=useModalKeyboard<HTMLDivElement>(isOpen,onClose,isSubmitting);
   if (!isOpen) return null;
 
   const handleTopicChange = (tId: string) => {
@@ -1057,7 +1059,7 @@ export const TaskModal: React.FC<TaskModalProps> = ({
   const isFullScreenView = fullScreen || isCreateView;
   return (
     <div className={isFullScreenView ? "fixed inset-0 z-50 bg-white flex" : "fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4"}>
-      <div className={isFullScreenView ? "tarhan-app-shell bg-white w-full h-[100dvh] flex flex-col overflow-hidden" : "bg-white w-full max-w-lg rounded-2xl shadow-xl border border-slate-200 overflow-hidden animate-in fade-in zoom-in-95 max-h-[95vh] flex flex-col"}>
+      <div ref={dialog} role="dialog" aria-modal="true" aria-label={editTask ? "Ödevi Düzenle" : "Yeni Ödev Ver"} tabIndex={-1} className={isFullScreenView ? "modal-readable tarhan-app-shell bg-white w-full h-[100dvh] flex flex-col overflow-hidden" : "modal-readable bg-white w-full max-w-lg rounded-2xl shadow-xl border border-slate-200 overflow-hidden animate-in fade-in zoom-in-95 max-h-[95vh] flex flex-col"}>
         {/* Modal Header */}
         <div className={isCreateView
           ? "p-5 bg-slate-900 border-b border-slate-800 flex items-center justify-between"
@@ -1084,6 +1086,7 @@ export const TaskModal: React.FC<TaskModalProps> = ({
             </p>
           </div>
           <button
+            aria-label={isFullScreenView ? undefined : "Ödev penceresini kapat"}
             onClick={onClose}
             className={`p-1.5 rounded-lg ${isCreateView ? 'text-white hover:bg-slate-800' : 'text-slate-400 hover:text-slate-600'}`}
           >

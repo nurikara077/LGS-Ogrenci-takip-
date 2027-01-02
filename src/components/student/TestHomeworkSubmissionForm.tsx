@@ -1,3 +1,4 @@
+import {useModalKeyboard} from '../../hooks/useModalKeyboard';
 import {useRef, useState} from 'react';
 import type {DailyTask} from '../../types';
 import {refreshTestHomework, testHomeworkRequest} from '../../repositories/supabase/TestHomeworkRepository';
@@ -11,6 +12,7 @@ export function TestHomeworkSubmissionForm({task, onClose, onSuccess}: {task: Da
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
 
+  const dialog=useModalKeyboard<HTMLElement>(true,onClose,saving);
   async function completeHomework() {
     if (!tests.length || locked || submitting.current) return;
     submitting.current = true;
@@ -31,7 +33,7 @@ export function TestHomeworkSubmissionForm({task, onClose, onSuccess}: {task: Da
   }
 
   return <div className="fixed inset-0 z-50 grid place-items-center bg-black/40 p-4">
-    <section role="dialog" aria-modal="true" aria-label="Ödev teslimi" className="w-full max-w-md space-y-4 rounded-xl bg-white p-5">
+    <section ref={dialog} tabIndex={-1} role="dialog" aria-modal="true" aria-label="Ödev teslimi" className="modal-readable max-h-[90dvh] overflow-y-auto w-full max-w-md space-y-4 rounded-xl bg-white p-5">
       <h2 className="font-bold">Ödev teslimi</h2>
       {tests.length > 0 ? <p>{tests.length} test · {questions} soru</p> : <p>Atanan test bilgisi alınamadı.</p>}
       {locked && <p>{task.isPreJoinExempt ? 'Bu ödevden muafsınız.' : 'Bu ödev tamamlandı.'}</p>}

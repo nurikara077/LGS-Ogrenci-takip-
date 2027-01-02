@@ -1,3 +1,4 @@
+import {useModalKeyboard} from '../../hooks/useModalKeyboard';
 import {remainingRanges} from '../../utils/pageProgress';
 import {hasHomeworkPages} from '../../utils/homeworkSchedule';
 import React, { useState, useEffect } from 'react';
@@ -61,6 +62,7 @@ export const StudyRecordModal: React.FC<StudyRecordModalProps> = ({ isOpen, onCl
     }
   }, [task?.id, isOpen, initialStart, initialEnd]);
 
+  const dialog=useModalKeyboard<HTMLDivElement>(isOpen && !!task && task.taskType!=='TEST_TARGET',onClose,saving);
   if (!isOpen || !task) return null;
   if (task.taskType === 'TEST_TARGET') {
     return <React.Fragment key={task.id}><TestHomeworkSubmissionForm task={task} onClose={onClose} onSuccess={onSuccess} /></React.Fragment>;
@@ -148,7 +150,7 @@ export const StudyRecordModal: React.FC<StudyRecordModalProps> = ({ isOpen, onCl
 
   return (
     <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
-      <div className="bg-white w-full max-w-lg rounded-2xl shadow-xl border border-slate-200 overflow-hidden animate-in fade-in zoom-in-95 max-h-[92vh] flex flex-col">
+      <div ref={dialog} role="dialog" aria-modal="true" aria-label="Ödev Bildirimi" tabIndex={-1} className="modal-readable bg-white w-full max-w-lg rounded-2xl shadow-xl border border-slate-200 overflow-hidden animate-in fade-in zoom-in-95 max-h-[92vh] flex flex-col">
         {/* Header */}
         <div className="p-5 border-b border-slate-100 flex items-center justify-between">
           <div>
@@ -157,7 +159,7 @@ export const StudyRecordModal: React.FC<StudyRecordModalProps> = ({ isOpen, onCl
               {resource ? getResourceDisplayName(resource) : 'Ödev Görevi'} • {task.dayOfWeek}
             </p>
           </div>
-          <button onClick={onClose} className="p-1.5 text-slate-400 hover:text-slate-600 rounded-lg">
+          <button aria-label="Çalışma penceresini kapat" onClick={onClose} className="p-1.5 text-slate-400 hover:text-slate-600 rounded-lg">
             <X className="w-5 h-5" />
           </button>
         </div>
@@ -197,7 +199,7 @@ export const StudyRecordModal: React.FC<StudyRecordModalProps> = ({ isOpen, onCl
             <label className="block text-xs font-semibold text-slate-700 mb-1">
               Öğretmenine Notun (İsteğe Bağlı)
             </label>
-            <textarea
+            <textarea aria-label="Öğretmenine notun"
               disabled={locked || saving}
               rows={2}
               value={notes}
