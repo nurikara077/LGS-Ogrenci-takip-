@@ -25,7 +25,7 @@ browserTest('228 full admin review uses one bounded candidate picker and keeps a
  import React from 'react';import {createRoot} from 'react-dom/client';
  import {AdminExamResultsView} from './src/components/admin/AdminExamResultsView';
  createRoot(document.getElementById('root')).render(<AdminExamResultsView hideYks/>);
- `,resolveDir:process.cwd(),loader:'tsx'},bundle:true,write:false,minify:true,loader:{'.css':'empty'},define:{'process.env.NODE_ENV':'"production"','import.meta.url':'http://localhost/module.js"'},plugins:[{name:'synthetic-exam-input',setup(b){
+ `,resolveDir:process.cwd(),loader:'tsx'},bundle:true,write:false,minify:true,loader:{'.css':'empty'},define:{'process.env.NODE_ENV':'"production"','import.meta.url':JSON.stringify('http://localhost/module.js')},plugins:[{name:'synthetic-exam-input',setup(b){
  b.onResolve({filter:/(AppContext|AdminYksResultsSection|examPdfClient|okulistikExcelParser|examImportFileValidation)$/},args=>({path:args.path.split('/').pop()!,namespace:'synthetic-exam'}));
  b.onLoad({filter:/.*/,namespace:'synthetic-exam'},args=>{
   if(args.path==='AppContext')return {contents:"export const useApp=()=>({currentUser:{role:'INSTITUTE_ADMIN',id:'admin',organizationId:'org'},studentProfiles:[],users:[],classes:[]})"};
