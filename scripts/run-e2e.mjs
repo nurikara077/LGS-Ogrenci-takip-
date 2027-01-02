@@ -11,6 +11,10 @@ const env = {
   ...process.env,
   VITE_DATA_STORE_PROVIDER: 'LOCAL_STORAGE',
   PLAYWRIGHT_OUTPUT_DIR: 'test-results-e2e',
+  ...(process.env.CI ? {
+    PLAYWRIGHT_BASE_URL: 'http://127.0.0.1:4194',
+    PLAYWRIGHT_JSON_OUTPUT_FILE: resolve('test-results-e2e/results.json'),
+  } : {}),
 };
 
 function run(command, args) {
@@ -29,4 +33,5 @@ run(process.execPath, [npmCli, 'run', 'build']);
 run(process.execPath, [
   resolve('node_modules', '@playwright', 'test', 'cli.js'),
   'test',
+  ...(process.env.CI ? ['--reporter=list,json','--forbid-only'] : []),
 ]);

@@ -17,6 +17,7 @@ export default defineConfig({
   outputDir: process.env.PLAYWRIGHT_OUTPUT_DIR || 'test-results',
   use: {
     baseURL,
+    launchOptions: process.env.CHROME_PATH ? {executablePath: process.env.CHROME_PATH} : undefined,
     browserName: 'chromium',
     timezoneId: 'Europe/Istanbul',
     trace: 'retain-on-failure',
