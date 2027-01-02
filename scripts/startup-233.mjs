@@ -9,7 +9,7 @@ import {strict as assert} from 'node:assert';
 
 const levels=['MIDDLE_SCHOOL'], educationLevel=levels[0], day='2026-12-29';
 const counts={total:1,approved:0,review:0,open:1,overdue:0};
-const roles={STUDENT:'Haftalık ilerleme',TEACHER:'Öğrencilerim',INSTITUTE_ADMIN:'Okul Geneli Ödev Tamamlama'};
+const roles={STUDENT:'Haftalık ilerleme',TEACHER:'Öğrencilerim',INSTITUTE_ADMIN:'0 öğrenci'};
 const modes={base:[0,0],static80:[80,0],session150:[80,150],size500:[80,0]};
 function reply(role,{action,scope,data}){
   const user={id:'account',role,organizationId:'org',fullName:'Test',email:'test@example.invalid',isActive:true,mustChangePassword:false};
@@ -105,7 +105,7 @@ async function measure(role,width,mode,round){
         }).observe({type,buffered:true});
       }
       function frame(){
-        if(document.body?.innerText.includes(target))requestAnimationFrame(()=>{m.ready=performance.now()});
+        if(document.body?.innerText.includes(target) && (target!=='0 öğrenci'||document.body.innerText.includes('Test · Hoş geldiniz, Test')))requestAnimationFrame(()=>{m.ready=performance.now()});
         else requestAnimationFrame(frame);
       }
       requestAnimationFrame(frame);
@@ -137,7 +137,7 @@ try{
       rows.push(row);console.log('RAW233',JSON.stringify(row));
     }
   }
-  const report=['# 233 · '+baseline.sha,baseline.assets+' · Chrome '+baseline.chrome,'','|Role|px|Mode|n|Ready median/p90 ms|CLS median/p90|Body bytes median/p90|FCP median/p90|LCP median/p90|Overflow|','|---|---|---|---|---|---|---|---|---|---|'];
+  const report=['# 233 · '+baseline.sha,baseline.assets+' · Chrome '+baseline.chrome,'','|Mode|px|Role|n|Ready median/p90 ms|CLS median/p90|Body bytes median/p90|FCP median/p90|LCP median/p90|Overflow|','|---|---|---|---|---|---|---|---|---|---|'];
   for(const group of conditions){
     const part=rows.filter(r=>r.role===group.role&&r.width===group.width&&r.mode===group.mode);
     assert.equal(part.length,10);
@@ -149,6 +149,5 @@ try{
     console.log('ROW233',JSON.stringify(result));
     report.push('|'+Object.values(result).map(x=>Array.isArray(x)?x.join('/'):x).join('|')+'|');
   }
-  report[3]='|Mode|px|Role|n|Ready median/p90 ms|CLS median/p90|Body bytes median/p90|FCP median/p90|LCP median/p90|Overflow|';
   if(process.env.GITHUB_STEP_SUMMARY)appendFileSync(process.env.GITHUB_STEP_SUMMARY,report.join('\n')+'\n');
 }finally{await browser.close();server.close()}
