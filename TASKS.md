@@ -3,7 +3,7 @@
 <a id="plan-212"></a>
 ## 1 Ocak 2027 · 212–235 geliştirme planı
 
-[İnceleme ve öncelik gerekçeleri](docs/inceleme-212.md) · 3 açık görev. 233 ayrı takip ediliyor. Sıradaki bağımsız görev 234. Her maddede önce mevcut davranışı test et. Karşılanan ölçüt için kanıt ekle, yalnız eksik davranışı değiştir. Yeni özellikler öneridir. Bu plan canlı yayın veya uzak veri değişikliği onayı vermez.
+[İnceleme ve öncelik gerekçeleri](docs/inceleme-212.md) · 2 açık görev. 233 ayrı takip ediliyor. 235 için 233 sonucu bekleniyor. Her maddede önce mevcut davranışı test et. Karşılanan ölçüt için kanıt ekle, yalnız eksik davranışı değiştir. Yeni özellikler öneridir. Bu plan canlı yayın veya uzak veri değişikliği onayı vermez.
 
 ### 212–217 · Önce erişim ve kayıt güvenilirliği
 
@@ -41,7 +41,7 @@
 
 - [x] **232** · [Test sonuçları](docs/klavye-232.md) · **Klavye ve büyük yazı kontrolü** — Üç rolde bildirim, çalışma ve ödev pencerelerini Tab, Shift+Tab ve Escape ile sına. Odak açan düğmeye dönsün. 320 ve 768 px tarayıcıda yüzde 200 metin büyütmeyle ana işlemler erişilebilir kalsın.
 - [ ] **233** · **Tekrarlanabilir hız ölçümü** — 210 ölçümlerini kişisel veri içermeyen bir test komutuna dönüştür. 320, 390 ve 768 px için rol ve gecikme koşulu başına en az 10 tekrar yap. Ortanca, p90, CLS ve aktarılan baytı aynı sürüm tabanıyla raporla.
-- [ ] **234** · **Tarayıcı ve SQL testlerini otomatikleştir** — scripts/run-e2e.mjs ile tests/sql altındaki yalıtılmış senaryoları ayrı kontrollerde çalıştır. Gerçek servis bilgisi gerektirmeyen örnekler seç. Atlanan testleri ve başarısızlıkları ayrı raporla.
+- [x] **234** · **Tarayıcı ve SQL testlerini otomatikleştir** — scripts/run-e2e.mjs ile tests/sql altındaki yalıtılmış senaryoları ayrı kontrollerde çalıştır. Gerçek servis bilgisi gerektirmeyen örnekler seç. Atlanan testleri ve başarısızlıkları ayrı raporla. [Sonuçlar](docs/izole-testler-234.md)
 - [ ] **235** · **Sürüm kabul raporu** — 212–234 sonuçlarını, açık maddeleri ve geri alma adımlarını tek raporda topla. 210 K1–K6 teknik sonuçları ile kullanıcı kabulünü ayrı göster. 151, fiziksel cihaz ve 211 kararlarını kendi numaralarında bırak.
 
 > [151 · Yerel yedek kontrolü](docs/harici-151.md) · 1 Ocak 2027 · ZIP özeti ve 347/347 dosya eşleşti. Anahtarla doğrulama geçti. Tek fiziksel disk görüldü. Harici doğrulama açık. 210 fiziksel cihaz testi kullanıcı kararıyla ertelendi. 211 için yayın onayı yok.

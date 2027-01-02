@@ -1,5 +1,7 @@
 # Tarhan360 – Bilinen sorunlar ve doğrulama bekleyen konular
 
+> 2 Ocak 2027 · [234 · Yalıtılmış testler](docs/izole-testler-234.md) tamamlandı. Tarayıcıda 19 geçti, Supabase yapılandırması gerektiren 5 test atlandı. Bellek içi SQL testlerinin 7’si geçti. Hata yok. Sürüm kabul raporu için 233 sonucu bekleniyor.
+
 > 2 Ocak 2027 · [225–232 kapanışı](docs/kapanis-225-232.md) tamamlandı. Yerelde 31/31 kontrol geçti. Eski haftalık gecikme hesabı farkı ve on eski aktarım için LIMITED sınırı sürüyor. 233 ayrı takip ediliyor. Sıradaki bağımsız görev 234.
 
 > 1 Ocak 2027 · [224 · Teslim incelemeden listeye dönüş](docs/teslim-224.md) tamamlandı. Üç dönüş yolunda filtre, sıra, satır konumu ve odak korunuyor. Kademe değişiminde seçimler temizleniyor. Sırada 225.
