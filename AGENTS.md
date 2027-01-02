@@ -1,5 +1,7 @@
 # Tarhan360 – Codex çalışma talimatı
 
+> 2 Ocak 2027 · [235 · Sürüm kabul raporu](docs/kabul-235.md) hazır. [233](docs/hiz-233.md) için 360 ölçüm doğrulandı. 212–235 planı 24/24 tamamlandı. 210 teknik geçiş 6/6, kullanıcı kabulü 0/6. Fiziksel cihaz denemeleri ertelendi. 151 ve 211 açık.
+
 > 2 Ocak 2027 · [234 · Yalıtılmış testler](docs/izole-testler-234.md) tamamlandı. Tarayıcıda 19 geçti, Supabase yapılandırması gerektiren 5 test atlandı. Bellek içi SQL testlerinin 7’si geçti. Hata yok. Sürüm kabul raporu için 233 sonucu bekleniyor.
 
 > 2 Ocak 2027 · [225–232 kapanışı](docs/kapanis-225-232.md) tamamlandı. Yerelde 31/31 kontrol geçti. Eski haftalık gecikme hesabı farkı ve on eski aktarım için LIMITED sınırı sürüyor. 233 ayrı takip ediliyor. Sıradaki bağımsız görev 234.
