@@ -259,6 +259,24 @@ function readEncrypted(filename,key) {
   try { return JSON.parse(clear.toString('utf8')); } finally { clear.fill(0); }
 }
 
+// Successful row checks alone cannot certify the source inventory.
+function reportRecovery(checked,summary,output=console) {
+  if(!checked.strict) {
+    if(checked.uncertain!==undefined) {
+      output.warn('LIMITED: memory only. Source completeness not verified.',...summary,
+        'PDF files:',checked.count,'bytes:',checked.bytes,'unlabelled:',checked.unlabelled,
+        'linked files:',checked.linked,'Excel hints without file:',checked.excelHints,'unresolved:',checked.uncertain);
+    } else {
+      output.warn('LIMITED: package only. Source completeness not verified.',...summary,
+        'PDF bytes:',checked.bytes,'SHA-256 and ETag','files:',checked.count);
+    }
+    return 2;
+  }
+  output.log('PASS',...summary);
+  output.log('PASS inventory PDFs:',checked.count,'bytes:',checked.bytes,'Excel:',checked.excel);
+  return 0;
+}
+
 async function main() {
   const [keyPath,...args]=process.argv.slice(2);
   const legacy=args[0]==='--legacy-isolated';
@@ -291,28 +309,17 @@ async function main() {
   const db=new PGlite('memory://',{extensions:{pgcrypto,uuid_ossp}});
   let summary;
   try { await db.waitReady; summary=await restore(db,records); } finally { await db.close(); }
-  if(legacy) {
-    console.warn('LIMITED: memory only. Source completeness not verified.',...summary,
-      'PDF files:',checked.count,'bytes:',checked.bytes,'unlabelled:',checked.unlabelled,
-      'linked files:',checked.linked,'Excel hints without file:',checked.excelHints,'unresolved:',checked.uncertain);
-    process.exitCode=2;
-    return;
-  }
-  console.log('PASS',...summary);
-  if(checked.strict) console.log('PASS inventory PDFs:',checked.count,'bytes:',checked.bytes,'Excel:',checked.excel);
-  else {
-    console.log('PASS PDF bytes:',checked.bytes,'SHA-256 and ETag','files:',checked.count);
-    console.warn('LIMITED: package only. Source completeness not verified.');
-  }
+  process.exitCode=reportRecovery(checked,summary);
+  if(legacy) return;
   if(option==='--export') {
     fs.mkdirSync(dest,{mode:0o700});
     const save=(filename,data)=>fs.writeFileSync(path.join(dest,filename),data,{flag:'wx',mode:0o600});
     for(const part of ['data','schema','extra','acl2','cols2','storage'])save(part+'.json',records[part]);
     exportFiles(storage.files,save);
-    console.log('PASS plaintext export');
+    console.log(checked.strict ? 'PASS plaintext export' : 'LIMITED: plaintext export');
   }
 }
-module.exports={checkFiles,exportFiles,unresolvedScope};
+module.exports={checkFiles,exportFiles,unresolvedScope,reportRecovery};
 if(require.main===module) main().catch(error=>{
   console.error(error instanceof RecoveryError ? 'Recovery failed: '+error.message :
     'Recovery failed. Check the key, package, inventory, runtime and output folder.');
