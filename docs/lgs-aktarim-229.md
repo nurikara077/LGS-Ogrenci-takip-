@@ -10,3 +10,5 @@
 Test dosya baytlarından başlar. Öğrenci eşleşmesini, kayıt öncesi deponun boş olduğunu, düzeltme gerekçesini, imzalı önizlemeyi, kayıt özetini ve öğrenci ekranının kullandığı okuma işlevini denetler. Aynı içerik için yeni önizleme oluşturulur. Kurum ve içerik özeti üzerindeki benzersiz kısıt ikinci yazmayı engeller. Uygulamanın 409 hatası döndürmesi ve ilk kaydın değişmemesi beklenir.
 
 Gerçek ayrıştırıcılar ve sunucu depo işlevleri kullanılır. Kimlik, dizin ve nesne depolama sentetiktir. SQLite bağdaştırıcısı kayıt RPC'sinin test karşılığıdır. PostgreSQL işlevleri, uzak erişim yetkileri ve tarayıcı bu kontrolün dışındadır.
+
+[2 Ocak 2027 · Kapanış kontrolü](kapanis-225-232.md) · Kabul ölçütleri doğrulandı.

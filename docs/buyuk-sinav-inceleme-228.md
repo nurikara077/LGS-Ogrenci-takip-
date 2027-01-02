@@ -19,3 +19,5 @@
 - [CI tarayıcı senaryosu](https://github.com/nurikara077/LGS-Ogrenci-takip-/actions/runs/53263609297) geçti. Tek koşuda PDF açılışı 295 ms, öğrenci eşleştirmesi 403 ms, Excel açılışı 158 ms, öğrenci eşleştirmesi 225 ms sürdü. Seçici kapalıyken 0, açıkken 25 aday görüntülendi. Bu koşuda 229 testleri kayıt öncesinde durdu. Gerçek kayıt veya veritabanı değişikliği yapılmadı.
 
 Ana görev listesi ve geçmiş operasyon belgeleri bu değişikliğe dahil edilmedi.
+
+[2 Ocak 2027 · Kapanış kontrolü](kapanis-225-232.md) · Kabul ölçütleri doğrulandı.

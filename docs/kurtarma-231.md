@@ -27,3 +27,5 @@
 - Eksiksiz sentetik envanter standart kontrolü geçti.
 
 Bu prova dosya, kapsam ve sonuç kodu işlevlerini bellekte çalıştırdı. 209'daki 706 satırlık PGlite provası tekrarlanmadı. Yeni yedek, gerçek arşiv erişimi, SQL işlemi veya canlı ortam değişikliği yapılmadı.
+
+[2 Ocak 2027 · Kapanış kontrolü](kapanis-225-232.md) · Kabul ölçütleri doğrulandı.

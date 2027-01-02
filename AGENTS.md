@@ -1,5 +1,7 @@
 # Tarhan360 – Codex çalışma talimatı
 
+> 2 Ocak 2027 · [225–232 kapanışı](docs/kapanis-225-232.md) tamamlandı. Yerelde 31/31 kontrol geçti. Eski haftalık gecikme hesabı farkı ve on eski aktarım için LIMITED sınırı sürüyor. 233 ayrı takip ediliyor. Sıradaki bağımsız görev 234.
+
 > 1 Ocak 2027 · [224 · Teslim incelemeden listeye dönüş](docs/teslim-224.md) tamamlandı. Üç dönüş yolunda filtre, sıra, satır konumu ve odak korunuyor. Kademe değişiminde seçimler temizleniyor. Sırada 225.
 
 > 1 Ocak 2027 · [223 · Atama öncesi alıcı özeti](docs/alici-223.md) tamamlandı. Kademe, hedef, ders, benzersiz alıcı sayısı ve tarihler gönderimden önce gösteriliyor. 37 hedefli test ve sekiz Chromium senaryosu geçti. Sırada 224.

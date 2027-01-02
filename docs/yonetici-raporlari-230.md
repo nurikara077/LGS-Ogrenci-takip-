@@ -13,3 +13,5 @@ Kademe filtresi yalnızca birden fazla kademeye erişimi olan yöneticiye açıl
 | Tüm kademeler | 60 | 12 | 45 | 1 / 2 | %50 |
 
 [İlk CI çalışmasında](https://github.com/nurikara077/LGS-Ogrenci-takip-/actions/runs/53264941039) tablodaki değerler tarayıcıda doğrulandı. 2.129 test geçti. Ardından görülen profil türü hatası için haritanın anahtar ve değer türleri açıkça belirtildi. Tarayıcı kontrolü sentetik veriler ve benzetilmiş API yanıtları kullanır. Boş sınıf, eksik dizin yanıtı ve yeniden deneme de sınanır. Gerçek kurum kayıtları okunmaz.
+
+[2 Ocak 2027 · Kapanış kontrolü](kapanis-225-232.md) · Kabul ölçütleri doğrulandı.

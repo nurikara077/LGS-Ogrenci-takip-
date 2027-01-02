@@ -15,3 +15,5 @@ Bu bir bileşen provasıdır. Gerçek hesap, veri gönderimi, fiziksel cihaz, ek
 ## Sonuç
 
 [Chromium kontrolünde](https://github.com/nurikara077/LGS-Ogrenci-takip-/actions/runs/53268143750) 12/12 senaryo ve 2.130 test geçti. Bu çalışmanın tip denetiminde bulunan öğe türü hatası için odak listesinde HTMLElement türü açıkça belirtildi.
+
+[2 Ocak 2027 · Kapanış kontrolü](kapanis-225-232.md) · Kabul ölçütleri doğrulandı.

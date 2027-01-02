@@ -19,3 +19,5 @@
 - İlk staging dağıtımı READY oldu. İlk CI çalışmasında 2115/2116 test geçti. Yeni tarayıcı senaryosundaki sınıf seçimi için tam etiket eşleşmesi zaman aşımına uğradı; mevcut başarılı senaryolardaki seçici ve sabit hedef kimliği kullanılarak düzeltildi. 227 ile birlikte çalıştırılan CI'da 226 tarayıcı senaryosu ve 2123/2123 test geçti; 227'ye ait TypeScript düzeltmesi sonraki commit'e dahil edildi.
 
 Ana görev listesi ve geçmiş operasyon belgeleri bu değişikliğe dahil edilmedi.
+
+[2 Ocak 2027 · Kapanış kontrolü](kapanis-225-232.md) · Kabul ölçütleri doğrulandı.

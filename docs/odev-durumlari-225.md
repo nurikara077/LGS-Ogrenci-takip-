@@ -32,3 +32,5 @@ Paket kartları ilgili parçaların durumunu özetler, ayrıca ödev sayılmaz. 
 - SQL, uzak veritabanı kayıtları, yedekler ve canlı ortam değiştirilmedi.
 
 CI ve staging kod doğrulaması tamamlandı. Yukarıda belirtilen eski haftalık ham gecikme hesabı farkı açık sınırlamadır. Ana görev listesi ve geçmiş operasyon belgeleri bu değişikliğe dahil edilmedi.
+
+[2 Ocak 2027 · Kapanış kontrolü](kapanis-225-232.md) · Kabul ölçütleri doğrulandı.

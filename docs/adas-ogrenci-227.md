@@ -19,3 +19,5 @@ Excel önizlemesi, PDF önizlemesi ve onay kuyruğunda adaylar yalnız öğrenci
 - Staging dağıtımı READY oldu. 226 ve 227 birleşik CI'sında 220/220 dosya, 2123/2123 test geçti. TypeScript adımında sınıf haritasının iki tip hatası kaldı; 228'de açık tip tanımıyla düzeltildi. Yeni CI bekleniyor. Gerçek öğrenci kaydı kullanılmadı.
 
 Ana görev listesi ve geçmiş operasyon belgeleri bu değişikliğe dahil edilmedi.
+
+[2 Ocak 2027 · Kapanış kontrolü](kapanis-225-232.md) · Kabul ölçütleri doğrulandı.
