@@ -32,7 +32,7 @@ browserTest('228 full admin review uses one bounded candidate picker and keeps a
   if(args.path==='AdminYksResultsSection')return {contents:'export const AdminYksResultsSection=()=>null'};
   if(args.path==='examPdfClient')return {contents:'export const extractExamPdfPagesInBrowser=async()=>[]'};
   if(args.path==='examImportFileValidation')return {contents:'export const validateExamImportFile=async()=>({valid:true})'};
-  return {contents:`export const EXCEL_SUBJECT_KEYS=${JSON.stringify(keys)};export const analyzeOkulistikExcel=async()=>({selectedSheetName:'Sheet1',sheets:[{sheetName:'Sheet1',compatible:true,suggestedMapping:${JSON.stringify(mapping)},columns:[]}]}); export const parseOkulistikExcelWithMapping=async()=>({rows:${JSON.stringify(excelRows)},detectedExamName:'Sentetik Excel',detectedExamDate:'2026-12-20'})`};
+  return {contents:`export const EXCEL_SUBJECT_KEYS=${JSON.stringify(keys)};export const analyzeOkulistikExcel=async()=>({selectedSheetName:'Sheet1',issues:[],sheets:[{sheetName:'Sheet1',compatible:true,suggestedMapping:${JSON.stringify(mapping)},columnOptions:[],warnings:[]}]}); export const parseOkulistikExcelWithMapping=async()=>({rows:${JSON.stringify(excelRows)},detectedExamName:'Sentetik Excel',detectedExamDate:'2026-12-20'})`};
  });
  }}]});
  const browser=await chromium.launch(existsSync(chrome)?{executablePath:chrome}:{channel:'chrome'});
@@ -81,8 +81,8 @@ browserTest('228 full admin review uses one bounded candidate picker and keeps a
   const pdfCorrection=await openPicker(pdf,'1000 Sentetik 0 öğrenci eşleştirmesi','candidate-999');
   await pdf.getByLabel('1000 Sentetik 0 düzeltme nedeni').fill('Sentetik PDF düzeltmesi');
   await pdf.getByLabel('1000 Sentetik 0 Matematik doğru').fill('12');
-  await pdf.getByLabel('PDF sonuçları sayfa',{exact:true}).selectOption('19');
-  expect(await pdf.getByRole('button',{name:'1499 Sentetik 499 öğrenci eşleştirmesi',exact:true}).count()).toBe(1);
+  await pdf.getByLabel('PDF sonuçları sayfa',{exact:true}).selectOption({value:'19'});
+  await expect.poll(()=>pdf.getByRole('button',{name:'1499 Sentetik 499 öğrenci eşleştirmesi',exact:true}).count()).toBe(1);
   await pdf.getByLabel('PDF sonuçları durum filtresi',{exact:true}).selectOption('matched');
   expect(await pdf.getByLabel('1000 Sentetik 0 düzeltme nedeni').inputValue()).toBe('Sentetik PDF düzeltmesi');
   expect(await pdf.getByLabel('1000 Sentetik 0 Matematik doğru').inputValue()).toBe('12');
@@ -100,8 +100,8 @@ browserTest('228 full admin review uses one bounded candidate picker and keeps a
   const excelCorrection=await openPicker(excel,'1000 öğrenci eşleştirmesi','candidate-998');
   await excel.getByLabel('1000 düzeltme nedeni').fill('Sentetik Excel düzeltmesi');
   await excel.getByLabel('1000 Matematik doğru').fill('13');
-  await excel.getByLabel('Excel sonuçları sayfa',{exact:true}).selectOption('19');
-  expect(await excel.getByRole('button',{name:'1499 öğrenci eşleştirmesi',exact:true}).count()).toBe(1);
+  await excel.getByLabel('Excel sonuçları sayfa',{exact:true}).selectOption({value:'19'});
+  await expect.poll(()=>excel.getByRole('button',{name:'1499 öğrenci eşleştirmesi',exact:true}).count()).toBe(1);
   await excel.getByLabel('Excel sonuçları durum filtresi',{exact:true}).selectOption('matched');
   expect(await excel.getByLabel('1000 düzeltme nedeni').inputValue()).toBe('Sentetik Excel düzeltmesi');
   expect(await excel.getByLabel('1000 Matematik doğru').inputValue()).toBe('13');
@@ -113,9 +113,9 @@ browserTest('228 full admin review uses one bounded candidate picker and keeps a
   const review=p.locator('section[aria-labelledby="exam-results-review-heading"]');
   expect(await review.getByRole('button',{name:/öğrenci eşleştirmesi/}).count()).toBe(25);
   await openPicker(review,'İnceleme 0 öğrenci eşleştirmesi','candidate-997');
-  await review.getByLabel('Onay kuyruğu sayfa',{exact:true}).selectOption('1');
-  expect(await review.getByRole('button',{name:'İnceleme 25 öğrenci eşleştirmesi',exact:true}).count()).toBe(1);
-  await review.getByLabel('Onay kuyruğu sayfa',{exact:true}).selectOption('0');
+  await review.getByLabel('Onay kuyruğu sayfa',{exact:true}).selectOption({value:'1'});
+  await expect.poll(()=>review.getByRole('button',{name:'İnceleme 25 öğrenci eşleştirmesi',exact:true}).count()).toBe(1);
+  await review.getByLabel('Onay kuyruğu sayfa',{exact:true}).selectOption({value:'0'});
   expect(await review.getByRole('button',{name:'İnceleme 0 öğrenci eşleştirmesi',exact:true}).textContent()).toContain('Aday 0997');
   expect(writes).toEqual([]);expect(errors).toEqual([]);
   console.log('228 METRICS '+JSON.stringify({sourceRows:500,candidates:1000,baselineCandidateOptions:500000,closedCandidateOptions:0,openCandidateOptions:25,pdfOpenMs:pdfOpen,pdfCorrectionMs:pdfCorrection,excelOpenMs:excelOpen,excelCorrectionMs:excelCorrection}));
