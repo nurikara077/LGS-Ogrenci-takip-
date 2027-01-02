@@ -16,6 +16,6 @@
 - Tek yerel örnek: 500 satırın ilk sayfasını hesaplama 0,47 ms; düzenlenen satırı bulma ve tekrar sayfalama 1,19 ms; 1.000 adayda üç kelimeli arama 10,71 ms. Bunlar Node veri işlemi süreleridir, tarayıcı açılış süreleri değildir.
 - [Tarayıcı senaryosu](../src/tests/exam-review-228.browser.test.ts) 500 PDF ve 500 Excel satırında 1.000 sentetik aday, tek seçici, filtre/sayfa dönüşü, tüm satırların doğrulamaya gönderilmesi ve onay kuyruğunu kapsar. Açılış ve eşleştirme süresini CI günlüğüne ölçer. Dosya ayrıştırma ve uzak API taklit edildiğinden sonuç gerçek ağ/dosya işleme süresi değildir.
 - [Birim kontrolleri](../src/tests/exam-review-pagination-228.test.ts) eklendi. 227'deki TypeScript harita tipi düzeltildi; 226 ve 227'nin önceki 2123/2123 test sonucu korundu.
-- CI tarayıcı ölçümü ve staging dağıtımı bekleniyor. Gerçek kayıt veya veritabanı değişikliği yapılmadı.
+- [CI tarayıcı senaryosu](https://github.com/nurikara077/LGS-Ogrenci-takip-/actions/runs/53263609297) geçti. Tek koşuda PDF açılışı 295 ms, öğrenci eşleştirmesi 403 ms, Excel açılışı 158 ms, öğrenci eşleştirmesi 225 ms sürdü. Seçici kapalıyken 0, açıkken 25 aday görüntülendi. Bu koşuda 229 testleri kayıt öncesinde durdu. Gerçek kayıt veya veritabanı değişikliği yapılmadı.
 
 Ana görev listesi ve geçmiş operasyon belgeleri bu değişikliğe dahil edilmedi.

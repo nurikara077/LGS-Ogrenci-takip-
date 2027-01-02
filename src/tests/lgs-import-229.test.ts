@@ -35,7 +35,7 @@ function from(table:string){
  };
 }
 vi.mock('../../api/_lib/supabaseActor',()=>({requireSupabaseActor:async()=>actor,requireSupabaseAdminActor:async()=>actor}));
-vi.mock('../../api/_lib/supabase',()=>({getSupabaseServerClient:()=>({from,storage:{from:()=>({
+vi.mock('../../api/_lib/supabase',()=>({productionSchoolPortalEnabled:()=>false,getSupabaseServerClient:()=>({from,storage:{from:()=>({
  download:async()=>({data:new Blob([Uint8Array.from(pdf)])}),remove:async()=>({error:null})
 })}})}));
 vi.mock('../../api/_lib/assessmentRpc',()=>({assessmentRpc:async(_:string,name:string,p:any)=>{
