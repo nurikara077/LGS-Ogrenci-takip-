@@ -111,7 +111,8 @@ export function useAdminReportScope(includeTeachers = false) {
   const owners = new Map(dailyTasks.map(t => [t.id,t.studentId]));
   const studyRecords = (app.studyRecords ?? []).filter(r => ids.has(r.studentId) &&
     (!r.dailyTaskId || owners.get(r.dailyTaskId) === r.studentId));
-  const profiles=new Map(app.studentProfiles.map(s=>[s.id,s] as const));
+  const profiles=new Map<string,{userId:string;organizationId?:string|null}>();
+  for(const profile of app.studentProfiles) profiles.set(profile.id,profile);
   const foreignUsers=new Set(app.users.filter(u=>u.organizationId && u.organizationId!==org).map(u=>u.id));
   const teacherIds=new Set(teacherProfiles.map(t=>t.userId));
   // Compare only the selected scope. Known foreign profiles must never enter totals.

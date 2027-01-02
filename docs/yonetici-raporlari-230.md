@@ -12,4 +12,4 @@ Kademe filtresi yalnızca birden fazla kademeye erişimi olan yöneticiye açıl
 | Lise | 40 | 0 | 0 | 0 / 1 | %0 |
 | Tüm kademeler | 60 | 12 | 45 | 1 / 2 | %50 |
 
-Tablo beklenen değerleri gösterir. Tarayıcı kontrolü sentetik veriler ve benzetilmiş API yanıtları kullanır. Boş sınıf, eksik dizin yanıtı ve yeniden deneme de sınanır. Gerçek kurum kayıtları okunmaz.
+[İlk CI çalışmasında](https://github.com/nurikara077/LGS-Ogrenci-takip-/actions/runs/53264941039) tablodaki değerler tarayıcıda doğrulandı. 2.129 test geçti. Ardından görülen profil türü hatası için haritanın anahtar ve değer türleri açıkça belirtildi. Tarayıcı kontrolü sentetik veriler ve benzetilmiş API yanıtları kullanır. Boş sınıf, eksik dizin yanıtı ve yeniden deneme de sınanır. Gerçek kurum kayıtları okunmaz.
